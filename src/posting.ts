@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 
 export type Role = 'admin' | 'cashier';
 export interface Actor { id: string; role: Role; permissions: string[] }
-export interface PostingPolicy { maxDiscountPercent: number; allowNegativeStock: boolean }
+export interface PostingPolicy { allowNegativeStock: boolean }
 export interface PostingResult { movementIds: number[] }
 
 interface BasePosting {
@@ -47,8 +47,6 @@ function assertActor(actor: Actor): void {
   if (!Array.isArray(actor.permissions) || actor.permissions.some((p) => typeof p !== 'string')) throw new Error('actor.permissions invalid');
 }
 function assertPolicy(policy: PostingPolicy): void {
-  assertFinite(policy.maxDiscountPercent, 'maxDiscountPercent');
-  if (policy.maxDiscountPercent < 0 || policy.maxDiscountPercent > 100) throw new Error('invalid discount policy');
   if (typeof policy.allowNegativeStock !== 'boolean') throw new Error('allowNegativeStock must be boolean');
 }
 function assertBase(input: BasePosting): void {
@@ -102,8 +100,10 @@ function stockAt(db: DatabaseSync, itemId: number, locationId: number): number {
   const row = db.prepare('SELECT qty FROM movement_stock WHERE item_id = ? AND location_id = ?').get(itemId, locationId) as { qty: number } | undefined;
   return row?.qty ?? 0;
 }
-function assertStockAvailable(db: DatabaseSync, itemId: number, locationId: number, qty: number, policy: PostingPolicy): void {
-  if (!policy.allowNegativeStock && stockAt(db, itemId, locationId) < qty) throw new Error('insufficient stock');
+function assertStockAvailable(db: DatabaseSync, itemId: number, locationId: number, qty: number, policy: PostingPolicy, actor: Actor): void {
+  if (stockAt(db, itemId, locationId) >= qty) return;
+  if (!policy.allowNegativeStock) throw new Error('insufficient stock');
+  if (actor.role !== 'admin') throw new Error('negative stock override requires admin');
 }
 function averageCost(db: DatabaseSync, itemId: number): number {
   const valued = db.prepare(`
@@ -140,14 +140,14 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
   const discountPercent = input.discountPercent ?? 0;
   assertFinite(discountPercent, 'discountPercent'); assertFinite(input.unitPrice, 'unitPrice');
   return executePosting(db, input.idempotencyKey, { op: 'sale', input, policy }, () => {
-    if (discountPercent < 0 || discountPercent > policy.maxDiscountPercent) throw new Error(`discount above cap ${policy.maxDiscountPercent}`);
+    if (discountPercent < 0 || discountPercent > 100) throw new Error('discount percent must be between 0 and 100');
     if (input.unitPrice < 0) throw new Error('unitPrice must be zero or positive');
     const listPrice = itemPrice(db, input.itemId);
     if (input.actor.role !== 'admin' && input.unitPrice !== listPrice && !input.actor.permissions.includes('price_override')) throw new Error('price_override permission required');
     const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
     const cost = averageCost(db, input.itemId);
     if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
-    assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy);
+    assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor);
     return { movementIds: [insertMovement(db, {
       type: 'sale', itemId: input.itemId, qty: -input.qty, fromLoc: input.locationId, toLoc: null,
       refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
@@ -160,7 +160,7 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
   assertBase(input); assertId(input.fromLocationId, 'fromLocationId'); assertId(input.toLocationId, 'toLocationId'); assertPositiveQty(input.qty); assertPolicy(policy);
   if (input.fromLocationId === input.toLocationId) throw new Error('transfer locations must differ');
   return executePosting(db, input.idempotencyKey, { op: 'transfer', input, policy }, () => {
-    assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy);
+    assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy, input.actor);
     const cost = averageCost(db, input.itemId);
     const refId = input.refId ?? input.idempotencyKey;
     const outId = insertMovement(db, {
@@ -187,7 +187,7 @@ export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: Posti
       assertFinite(unitCost, 'unitCost');
       if (unitCost < 0) throw new Error('unitCost must be zero or positive');
     } else {
-      assertStockAvailable(db, input.itemId, input.locationId, -input.qty, policy);
+      assertStockAvailable(db, input.itemId, input.locationId, -input.qty, policy, input.actor);
       unitCost = averageCost(db, input.itemId);
     }
     const negative = input.qty < 0;
@@ -223,7 +223,7 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
       const inverseQty = -original.qty;
       const originalLocation = original.qty < 0 ? original.from_loc : original.to_loc;
       if (originalLocation === null) throw new Error('cannot reverse movement without stock location');
-      if (inverseQty < 0) assertStockAvailable(db, original.item_id, originalLocation, -inverseQty, policy);
+      if (inverseQty < 0) assertStockAvailable(db, original.item_id, originalLocation, -inverseQty, policy, input.actor);
       movementIds.push(insertMovement(db, {
         type: 'reversal', itemId: original.item_id, qty: inverseQty,
         fromLoc: inverseQty < 0 ? originalLocation : null,

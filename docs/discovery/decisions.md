@@ -84,3 +84,17 @@ Yang TIDAK berubah (fisika, bukan opini):
   oracle bagaimana fitur dipakai dalam praktik
 - Parity matrix menjadi master checklist kelengkapan: tiap fitur katalog punya status
   evidence -> spec -> built -> verified-in-store
+
+## D8 - Posting policy final pertama (diputuskan Patrick, 30 Nov)
+
+1. Cost basis resmi pembukuan = moving average (AVG), parity dengan Ketoko dan penting untuk shadow pilot.
+   Ledger tetap menyimpan fakta mentah; FIFO nanti boleh menjadi view analitis alternatif (F8), bukan metode resmi awal.
+2. Negative stock = block sebagai default. Admin override boleh, tetapi harus tercatat actor-nya.
+   Jalur koreksi kasir yang proper dirancang nanti di modul kasir; sekarang cukup block + admin override tercatat.
+3. Discount TANPA cap persentase. Satu-satunya floor = harga modal moving average.
+   Alasan pemilik: margin per item beda-beda, cap persen tunggal pasti salah untuk sebagian item.
+   Price override tetap permission dan semua tercatat.
+4. Rounding = nilai asli, tanpa aturan pembulatan. Known edge case: diskon persen dapat menghasilkan pecahan rupiah;
+   aturan boleh ditinjau ulang nanti.
+5. Gerbang drill-down berubah dari ujian chat menjadi sesi hands-on: Patrick harus membaca rows nyata,
+   memprediksi efek reversal sebelum dijalankan, lalu menemukan buktinya sendiri di rows.

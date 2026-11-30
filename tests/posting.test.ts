@@ -15,7 +15,7 @@ import {
 const admin: Actor = { id: 'owner', role: 'admin', permissions: [] };
 const cashier: Actor = { id: 'kasir-pagi', role: 'cashier', permissions: [] };
 const priceCashier: Actor = { id: 'kasir-sore', role: 'cashier', permissions: ['price_override'] };
-const policy: PostingPolicy = { maxDiscountPercent: 20, allowNegativeStock: false };
+const policy: PostingPolicy = { allowNegativeStock: false };
 
 function openDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
@@ -48,12 +48,11 @@ test('sale posts negative movement and validates price against average cost', ()
   assert.deepEqual({ ...row }, { qty: -2, unit_price: 12000, discount_percent: 10 });
 });
 
-test('sale rejects unknown cost, below-cost effective price, and discount above cap', () => {
+test('sale rejects unknown cost and below-cost effective price', () => {
   const db = openDb();
   assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-no-cost' }, policy), /cost unknown/i);
   postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-1' });
   assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: admin, deviceId: 'dev', idempotencyKey: 'sale-cheap' }, policy), /below cost/i);
-  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, discountPercent: 21, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-discount' }, policy), /discount/i);
 });
 
 test('cashier needs price_override permission to change item price', () => {
@@ -67,7 +66,8 @@ test('negative stock is blocked by default and explicit policy can allow it', ()
   const db = openDb();
   postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-1' });
   assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 2, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-short' }, policy), /insufficient stock/i);
-  const loose = postSale(db, { itemId: 1, locationId: 1, qty: 2, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-allowed' }, { ...policy, allowNegativeStock: true });
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 2, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-cashier-override' }, { ...policy, allowNegativeStock: true }), /admin/);
+  const loose = postSale(db, { itemId: 1, locationId: 1, qty: 2, unitPrice: 12000, actor: admin, deviceId: 'dev', idempotencyKey: 'sale-allowed' }, { ...policy, allowNegativeStock: true });
   assert.ok(loose.movementIds[0] > 0);
 });
 
@@ -113,7 +113,7 @@ test('runtime numeric validation rejects NaN discount and malformed policy', () 
   const db = openDb();
   postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-1' });
   assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, discountPercent: Number.NaN, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-nan' }, policy), /finite/);
-  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-bad-policy' }, { maxDiscountPercent: Number.NaN, allowNegativeStock: false }), /finite/);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-bad-policy' }, { allowNegativeStock: undefined as unknown as boolean }), /boolean/);
 });
 
 test('zero-cost purchase remains a valid cost basis', () => {
@@ -145,4 +145,20 @@ test('reversal cannot silently drive stock negative and actor is persisted', () 
   assert.throws(() => postReversal(db, { refId: 'purchase-1', actor: admin, deviceId: 'dev', idempotencyKeyPrefix: 'rev-negative' }, policy), /insufficient stock/i);
   const row = db.prepare('SELECT actor_id FROM movements ORDER BY id LIMIT 1').get() as { actor_id: string };
   assert.equal(row.actor_id, 'owner');
+});
+
+
+test('deep discount is allowed when effective price stays above moving-average cost', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-1' });
+  assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 1000000, discountPercent: 99, actor: priceCashier, deviceId: 'dev', idempotencyKey: 'sale-deep-discount' }, policy));
+});
+
+test('moving-average cost resets after depletion and blends on repurchase', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-old' });
+  postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-old' }, policy);
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 16000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-new' });
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 15000, actor: priceCashier, deviceId: 'dev', idempotencyKey: 'sale-under-new-cost' }, policy), /below cost/);
+  assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 16000, actor: priceCashier, deviceId: 'dev', idempotencyKey: 'sale-at-new-cost' }, policy));
 });

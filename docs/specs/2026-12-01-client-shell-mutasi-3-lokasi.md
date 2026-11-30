@@ -1,6 +1,6 @@
 # Spec: Client Shell + Mutasi 3 Lokasi — V1
 
-Status: draft menunggu approval Patrick. Belum boleh implementasi.
+Status: approved oleh Patrick, 1 Des 2026. Siap masuk implementation plan.
 
 ## Objective
 
@@ -162,10 +162,10 @@ Ledger tetap immutable. Status workflow boleh berada di header/dokumen transfer;
 - Hardware printing/customer display.
 - Drag/drop dashboard.
 
-## Open questions untuk Patrick
+## Approved decisions
 
-1. **Transfer semantics:** instruksi terbaru adalah `dikirim → diterima` + in-transit terpisah. Ini menggantikan preferensi discovery lama “langsung muncul di tujuan”. Konfirmasi sebagai D10?
-2. **Frontend stack:** pilih React + Vite atau vanilla TypeScript + server-rendered HTML? Rekomendasi awal: React + Vite karena shell akan tumbuh besar; vanilla lebih kecil tapi akan cepat sulit dirawat.
-3. **In-transit bucket:** satu pseudo-location global `in-transit`, atau satu per lane (`utama→cabang`)? Rekomendasi awal: satu global + transfer header menyimpan lane.
-4. **Transfer draft:** apakah draft belum menggerakkan stok sama sekali? Rekomendasi awal: ya, stok bergerak hanya saat `dikirim`.
-5. **Kasir V1:** apakah sale cukup tunai tunggal tanpa kembalian/payment detail?
+1. Transfer `dikirim → diterima` + in-transit terpisah resmi menjadi D10.
+2. Frontend memakai React + Vite. Ini deviasi sah dari rencana vanilla demo tipis karena layar kasir padat-interaktif dan akan tumbuh besar.
+3. Satu pseudo-location global `in-transit`; lane asal/tujuan disimpan sekali di transfer header.
+4. Draft transfer tidak menggerakkan stok. Draft adalah niat; ledger mencatat kenyataan.
+5. Kasir V1 tunai tunggal tanpa payment detail. Iterasi berikutnya setelah slice ini wajib kembalian (`terima uang → hitung kembalian`), bukan backlog terbuka.

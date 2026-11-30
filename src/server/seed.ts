@@ -1,0 +1,11 @@
+import type { DatabaseSync } from 'node:sqlite';
+
+export function ensureDevSeed(db: DatabaseSync): void {
+  db.exec(`
+    INSERT OR IGNORE INTO locations(id, name) VALUES
+      (1, 'utama'), (2, 'cabang'), (3, 'gudang');
+    INSERT OR IGNORE INTO items(id, sku, name, price, barcode, unit) VALUES
+      (1, 'SP-59', 'rautan kenko besar SP-59', 12000, 'SP-59', 'pcs'),
+      (2, 'BUKU-38', 'buku tulis 38 lembar', 5500, 'BUKU-38', 'pcs');
+  `);
+}

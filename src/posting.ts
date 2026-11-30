@@ -54,6 +54,7 @@ function assertPolicy(policy: PostingPolicy): void {
 function assertBase(input: BasePosting): void {
   assertId(input.itemId, 'itemId'); assertActor(input.actor); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
   if (input.refId !== undefined) assertText(input.refId, 'refId');
+  if (input.note !== undefined && typeof input.note !== 'string') throw new Error('note must be string');
 }
 function stableStringify(value: unknown): string {
   if (value === undefined) return 'undefined';

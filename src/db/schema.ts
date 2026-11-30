@@ -130,6 +130,7 @@ function userVersion(db: DatabaseSync): number {
 }
 
 export function applyMigrations(db: DatabaseSync): void {
+  db.exec('PRAGMA busy_timeout = 1000');
   const currentVersion = userVersion(db);
   if (currentVersion > SCHEMA_VERSION) throw new Error(`database schema ${currentVersion} is newer than supported ${SCHEMA_VERSION}`);
   if (currentVersion === SCHEMA_VERSION) {

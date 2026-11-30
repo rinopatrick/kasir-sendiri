@@ -34,6 +34,9 @@ function assertText(value: string, name: string): void {
 function assertId(value: number, name: string): void {
   if (!Number.isSafeInteger(value) || value <= 0) throw new Error(`${name} must be a positive integer`);
 }
+function assertTransferLocationId(value: number, name: string): void {
+  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${name} must be zero or positive integer`);
+}
 function assertFinite(value: number, name: string): void {
   if (!Number.isFinite(value)) throw new Error(`${name} must be finite`);
 }
@@ -64,10 +67,26 @@ function stableStringify(value: unknown): string {
 function payloadHash(payload: unknown): string {
   return createHash('sha256').update(stableStringify(payload)).digest('hex');
 }
-function transacted<T>(db: DatabaseSync, work: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try { const result = work(); db.exec('COMMIT'); return result; }
-  catch (error) { db.exec('ROLLBACK'); throw error; }
+const transactionDepths = new WeakMap<DatabaseSync, number>();
+
+export function transacted<T>(db: DatabaseSync, work: () => T): T {
+  const depth = transactionDepths.get(db) ?? 0;
+  if (depth === 0) {
+    db.exec('BEGIN IMMEDIATE');
+    transactionDepths.set(db, 1);
+    try { const result = work(); db.exec('COMMIT'); return result; }
+    catch (error) { db.exec('ROLLBACK'); throw error; }
+    finally { transactionDepths.delete(db); }
+  }
+  const name = `posting_sp_${depth}`;
+  db.exec(`SAVEPOINT ${name}`);
+  transactionDepths.set(db, depth + 1);
+  try { const result = work(); db.exec(`RELEASE SAVEPOINT ${name}`); return result; }
+  catch (error) {
+    db.exec(`ROLLBACK TO SAVEPOINT ${name}`);
+    db.exec(`RELEASE SAVEPOINT ${name}`);
+    throw error;
+  } finally { transactionDepths.set(db, depth); }
 }
 function executePosting(db: DatabaseSync, key: string, payload: unknown, write: () => PostingResult): PostingResult {
   return transacted(db, () => {
@@ -157,7 +176,7 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
 }
 
 export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: PostingPolicy): PostingResult {
-  assertBase(input); assertId(input.fromLocationId, 'fromLocationId'); assertId(input.toLocationId, 'toLocationId'); assertPositiveQty(input.qty); assertPolicy(policy);
+  assertBase(input); assertTransferLocationId(input.fromLocationId, 'fromLocationId'); assertTransferLocationId(input.toLocationId, 'toLocationId'); assertPositiveQty(input.qty); assertPolicy(policy);
   if (input.fromLocationId === input.toLocationId) throw new Error('transfer locations must differ');
   return executePosting(db, input.idempotencyKey, { op: 'transfer', input, policy }, () => {
     assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy, input.actor);

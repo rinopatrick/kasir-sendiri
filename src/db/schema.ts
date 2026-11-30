@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -124,6 +124,29 @@ CREATE TABLE posting_requests (
 );
 `;
 
+const MIGRATION_0004 = `
+INSERT OR IGNORE INTO locations(id, name) VALUES (0, 'in-transit');
+CREATE TABLE transfer_documents (
+  id INTEGER PRIMARY KEY,
+  ref_id TEXT NOT NULL UNIQUE,
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  qty REAL NOT NULL CHECK (qty > 0),
+  from_loc INTEGER NOT NULL REFERENCES locations(id),
+  to_loc INTEGER NOT NULL REFERENCES locations(id),
+  status TEXT NOT NULL CHECK (status IN ('draft', 'dikirim', 'diterima')),
+  note TEXT,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  sent_by TEXT,
+  sent_at TEXT,
+  received_by TEXT,
+  received_at TEXT,
+  CHECK (from_loc <> to_loc)
+);
+CREATE INDEX transfer_documents_status_idx ON transfer_documents(status);
+CREATE INDEX transfer_documents_item_idx ON transfer_documents(item_id);
+`;
+
 function userVersion(db: DatabaseSync): number {
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
   return row?.user_version ?? 0;
@@ -145,6 +168,7 @@ export function applyMigrations(db: DatabaseSync): void {
     if (versionInTransaction < 1) db.exec(MIGRATION_0001);
     if (versionInTransaction < 2) db.exec(MIGRATION_0002);
     if (versionInTransaction < 3) db.exec(MIGRATION_0003);
+    if (versionInTransaction < 4) db.exec(MIGRATION_0004);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

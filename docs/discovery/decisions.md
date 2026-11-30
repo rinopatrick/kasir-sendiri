@@ -105,3 +105,12 @@ Yang TIDAK berubah (fisika, bukan opini):
 2. Yang ditiru = arsitektur informasi dan alur (posisi tombol, tabel, urutan kerja), BUKAN skin enterprise desktop tahun 2010. Eksekusi visual harus modern dan bersih.
 3. ANTI-SLOP: dilarang generic AI UI — gradient ungu, card generik tanpa tujuan, hero besar tidak relevan. Setiap layar wajib lolos review anti-slop sebelum merge.
 4. Grounding: layout digali dari evidence nyata layar Ketoko di docs/discovery, bukan imajinasi.
+
+## D10 - Transfer berstatus dan in-transit global (diputuskan Patrick, 1 Des)
+
+1. Workflow transfer resmi = `dikirim -> diterima`; in-transit terlihat terpisah. Ini menggantikan preferensi discovery lama yang menganggap transfer langsung muncul di tujuan.
+2. Draft transfer adalah niat dan tidak menggerakkan stok. Movement ledger hanya mencatat kenyataan: stok bergerak saat dikirim/diterima.
+3. In-transit memakai satu pseudo-location global; lane asal/tujuan disimpan sekali di transfer header, lalu tampilan dihitung dari fakta itu.
+4. Client shell memakai React + Vite. Ini deviasi sah dari rencana vanilla demo tipis karena layar kasir padat-interaktif dan aplikasi akan tumbuh ke ratusan layar.
+5. Kasir V1 tunai tunggal tanpa payment detail. Iterasi berikutnya setelah slice ini wajib kembalian (`terima uang -> hitung kembalian`); itu napas operasional kasir, bukan backlog terbuka.
+

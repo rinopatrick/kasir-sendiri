@@ -242,6 +242,19 @@ Konsekuensi arsitektur: server pusat tidak boleh hanya hidup sebagai proses desk
 
 ---
 
+## Amendemen D8 - posting policy final pertama (2026-11-30)
+
+D3 direvisi sebagian: hak ubah harga tetap granular/permission dan tercatat, tetapi **diskon tidak lagi memakai cap persentase tunggal**. Satu-satunya floor adalah harga modal moving average. Alasan pemilik: margin per item berbeda, cap tunggal pasti salah untuk sebagian item.
+
+Posting policy awal yang final:
+
+- Cost basis resmi = moving average/AVG; FIFO hanya backlog view analitis F8.
+- Negative stock default block; admin override boleh dan tercatat.
+- Rounding memakai nilai asli; pecahan rupiah dari diskon adalah known edge case.
+- Gerbang drill-down modul posting berbentuk sesi hands-on pada rows nyata, bukan ujian hapalan.
+
+---
+
 ## Review gate
 
 Belum lanjut ke implementation plan sampai Patrick baca dan setuju, dan memilih A atau B di atas.

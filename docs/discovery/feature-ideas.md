@@ -39,3 +39,9 @@ Catatan arsitektur: ringan by design — index cuma puluhan/hundreds entri + key
 tulis tangan, pencocokan token, nol AI, jalan offline, instan. Biaya sebenarnya bukan
 komputasi tapi authoring sinonim — dan itu harus ditulis orang yang tahu bahasa user (Patrick).
 Satu mesin search yang sama dengan F1 (token fleksibel) — satu filosofi search box.
+
+## F8 - FIFO sebagai view analitis alternatif (keputusan Patrick, 30 Nov)
+
+Moving average (AVG) adalah metode resmi pembukuan, parity dengan Ketoko dan penting untuk shadow pilot.
+Tetapi ledger menyimpan kebenaran mentah, jadi nanti tambahkan FIFO sebagai view analitis alternatif di laporan.
+User bisa memilih melihat laba versi AVG atau FIFO. Ini bukan pengganti pembukuan resmi; ini lensa analisis.

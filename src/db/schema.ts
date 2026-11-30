@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -112,6 +112,18 @@ DROP TABLE movements;
 ALTER TABLE movements_v2 RENAME TO movements;
 ` + MOVEMENT_OBJECTS;
 
+const MIGRATION_0003 = `
+DROP INDEX IF EXISTS movements_reversal_of_idx;
+CREATE UNIQUE INDEX movements_one_reversal_idx ON movements(reversal_of) WHERE reversal_of IS NOT NULL;
+ALTER TABLE movements ADD COLUMN actor_id TEXT NOT NULL DEFAULT 'unknown';
+CREATE TABLE posting_requests (
+  idempotency_key TEXT PRIMARY KEY,
+  payload_hash TEXT NOT NULL,
+  result_json TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+`;
+
 function userVersion(db: DatabaseSync): number {
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
   return row?.user_version ?? 0;
@@ -119,15 +131,21 @@ function userVersion(db: DatabaseSync): number {
 
 export function applyMigrations(db: DatabaseSync): void {
   const currentVersion = userVersion(db);
-  if (currentVersion >= SCHEMA_VERSION) {
+  if (currentVersion > SCHEMA_VERSION) throw new Error(`database schema ${currentVersion} is newer than supported ${SCHEMA_VERSION}`);
+  if (currentVersion === SCHEMA_VERSION) {
     db.exec('PRAGMA foreign_keys = ON');
     return;
   }
   db.exec('PRAGMA foreign_keys = OFF');
-  db.exec('BEGIN');
+  db.exec('BEGIN IMMEDIATE');
   try {
-    if (currentVersion < 1) db.exec(MIGRATION_0001);
-    if (currentVersion < 2) db.exec(MIGRATION_0002);
+    const versionInTransaction = userVersion(db);
+    if (versionInTransaction > SCHEMA_VERSION) throw new Error(`database schema ${versionInTransaction} is newer than supported ${SCHEMA_VERSION}`);
+    if (versionInTransaction < 1) db.exec(MIGRATION_0001);
+    if (versionInTransaction < 2) db.exec(MIGRATION_0002);
+    if (versionInTransaction < 3) db.exec(MIGRATION_0003);
+    const violations = db.prepare('PRAGMA foreign_key_check').all();
+    if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
     db.exec('COMMIT');
   } catch (error) {

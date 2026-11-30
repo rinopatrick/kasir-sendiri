@@ -88,16 +88,16 @@ test('transfer posts atomic out/in pair sharing one ref', () => {
 test('adjust posts signed stock correction and validates negative availability', () => {
   const db = openDb();
   postPurchase(db, { itemId: 1, locationId: 1, qty: 2, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-1' });
-  postAdjust(db, { itemId: 1, locationId: 1, qty: -1, actor: admin, deviceId: 'dev', idempotencyKey: 'adj-1' }, policy);
+  postAdjust(db, { itemId: 1, locationId: 1, qty: -1, actor: admin, deviceId: 'dev', idempotencyKey: 'adj-1', note: 'koreksi stok opname' }, policy);
   assert.equal(stock(db, 1), 1);
-  assert.throws(() => postAdjust(db, { itemId: 1, locationId: 1, qty: -2, actor: admin, deviceId: 'dev', idempotencyKey: 'adj-2' }, policy), /insufficient stock/i);
+  assert.throws(() => postAdjust(db, { itemId: 1, locationId: 1, qty: -2, actor: admin, deviceId: 'dev', idempotencyKey: 'adj-2', note: 'koreksi stok opname' }, policy), /insufficient stock/i);
 });
 
 test('reversal is admin-only, writes inverse rows, preserves original, and cannot repeat', () => {
   const db = openDb();
   postPurchase(db, { itemId: 1, locationId: 1, qty: 4, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-1', refId: 'purchase-1' });
-  assert.throws(() => postReversal(db, { refId: 'purchase-1', actor: cashier, deviceId: 'dev', idempotencyKeyPrefix: 'rev' }), /admin/i);
-  const result = postReversal(db, { refId: 'purchase-1', actor: admin, deviceId: 'dev', idempotencyKeyPrefix: 'rev' });
+  assert.throws(() => postReversal(db, { refId: 'purchase-1', actor: cashier, deviceId: 'dev', idempotencyKeyPrefix: 'rev' }, policy), /admin/i);
+  const result = postReversal(db, { refId: 'purchase-1', actor: admin, deviceId: 'dev', idempotencyKeyPrefix: 'rev' }, policy);
   assert.equal(result.movementIds.length, 1);
   assert.equal(stock(db, 1), 0);
   const rows = db.prepare("SELECT COUNT(*) AS count, SUM(qty) AS net FROM movements WHERE ref_id = 'purchase-1'").get() as { count: number; net: number };
@@ -106,5 +106,43 @@ test('reversal is admin-only, writes inverse rows, preserves original, and canno
   assert.equal(reversal.type, 'reversal');
   assert.equal(reversal.qty, -4);
   assert.ok(reversal.reversal_of > 0);
-  assert.throws(() => postReversal(db, { refId: 'purchase-1', actor: admin, deviceId: 'dev', idempotencyKeyPrefix: 'rev2' }), /already reversed/i);
+  assert.throws(() => postReversal(db, { refId: 'purchase-1', actor: admin, deviceId: 'dev', idempotencyKeyPrefix: 'rev2' }, policy), /already reversed/i);
+});
+
+test('runtime numeric validation rejects NaN discount and malformed policy', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-1' });
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, discountPercent: Number.NaN, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-nan' }, policy), /finite/);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-bad-policy' }, { maxDiscountPercent: Number.NaN, allowNegativeStock: false }), /finite/);
+});
+
+test('zero-cost purchase remains a valid cost basis', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 0, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-zero' });
+  assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-zero-cost' }, policy));
+});
+
+test('positive adjust requires cost and cashier cannot use adjust as hidden cancellation', () => {
+  const db = openDb();
+  assert.throws(() => postAdjust(db, { itemId: 1, locationId: 1, qty: 1, actor: admin, deviceId: 'dev', idempotencyKey: 'adj-no-cost', note: 'opening' }, policy), /unitCost/);
+  assert.throws(() => postAdjust(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: cashier, deviceId: 'dev', idempotencyKey: 'adj-cashier', note: 'hidden cancel' }, policy), /inventory_adjust/);
+});
+
+test('idempotent retry returns original movement ids without duplicating stock', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-1' });
+  const input = { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-idem' };
+  const first = postSale(db, input, policy);
+  const second = postSale(db, input, policy);
+  assert.deepEqual(second, first);
+  assert.equal(stock(db, 1), 0);
+});
+
+test('reversal cannot silently drive stock negative and actor is persisted', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-1', refId: 'purchase-1' });
+  postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-1' }, policy);
+  assert.throws(() => postReversal(db, { refId: 'purchase-1', actor: admin, deviceId: 'dev', idempotencyKeyPrefix: 'rev-negative' }, policy), /insufficient stock/i);
+  const row = db.prepare('SELECT actor_id FROM movements ORDER BY id LIMIT 1').get() as { actor_id: string };
+  assert.equal(row.actor_id, 'owner');
 });

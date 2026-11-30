@@ -1,20 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { createHash } from 'node:crypto';
 
 export type Role = 'admin' | 'cashier';
-export interface Actor {
-  id: string;
-  role: Role;
-  permissions: string[];
-}
-
-export interface PostingPolicy {
-  maxDiscountPercent: number;
-  allowNegativeStock: boolean;
-}
-
-export interface PostingResult {
-  movementIds: number[];
-}
+export interface Actor { id: string; role: Role; permissions: string[] }
+export interface PostingPolicy { maxDiscountPercent: number; allowNegativeStock: boolean }
+export interface PostingResult { movementIds: number[] }
 
 interface BasePosting {
   itemId: number;
@@ -24,210 +14,222 @@ interface BasePosting {
   refId?: string;
   note?: string;
 }
+export interface PurchasePosting extends BasePosting { locationId: number; qty: number; unitCost: number }
+export interface SalePosting extends BasePosting { locationId: number; qty: number; unitPrice: number; discountPercent?: number }
+export interface TransferPosting extends BasePosting { fromLocationId: number; toLocationId: number; qty: number }
+export interface AdjustPosting extends BasePosting { locationId: number; qty: number; unitCost?: number }
+export interface ReversalPosting { refId: string; actor: Actor; deviceId: string; idempotencyKeyPrefix: string; note?: string }
 
-export interface PurchasePosting extends BasePosting {
-  locationId: number;
-  qty: number;
-  unitCost: number;
-}
-
-export interface SalePosting extends BasePosting {
-  locationId: number;
-  qty: number;
-  unitPrice: number;
-  discountPercent?: number;
-}
-
-export interface TransferPosting extends BasePosting {
-  fromLocationId: number;
-  toLocationId: number;
-  qty: number;
-}
-
-export interface AdjustPosting extends BasePosting {
-  locationId: number;
-  qty: number;
-}
-
-export interface ReversalPosting {
-  refId: string;
-  actor: Actor;
-  deviceId: string;
-  idempotencyKeyPrefix: string;
-  note?: string;
-}
-
+type MovementType = 'sale' | 'purchase' | 'transfer' | 'adjust' | 'bundle_out' | 'reversal';
 interface MovementInsert {
-  type: 'sale' | 'purchase' | 'transfer' | 'adjust' | 'bundle_out' | 'reversal';
-  itemId: number;
-  qty: number;
-  fromLoc: number | null;
-  toLoc: number | null;
-  refId: string;
-  deviceId: string;
-  idempotencyKey: string;
-  unitCost?: number | null;
-  unitPrice?: number | null;
-  discountPercent?: number | null;
-  reversalOf?: number | null;
-  note?: string | null;
+  type: MovementType; itemId: number; qty: number; fromLoc: number | null; toLoc: number | null;
+  refId: string; deviceId: string; idempotencyKey: string; actorId: string;
+  unitCost?: number | null; unitPrice?: number | null; discountPercent?: number | null;
+  reversalOf?: number | null; note?: string | null;
 }
 
+function assertText(value: string, name: string): void {
+  if (typeof value !== 'string' || value.trim().length === 0) throw new Error(`${name} must be non-empty`);
+}
+function assertId(value: number, name: string): void {
+  if (!Number.isSafeInteger(value) || value <= 0) throw new Error(`${name} must be a positive integer`);
+}
+function assertFinite(value: number, name: string): void {
+  if (!Number.isFinite(value)) throw new Error(`${name} must be finite`);
+}
+function assertPositiveQty(qty: number): void {
+  assertFinite(qty, 'qty');
+  if (qty <= 0) throw new Error('qty must be positive');
+}
+function assertActor(actor: Actor): void {
+  assertText(actor.id, 'actor.id');
+  if (actor.role !== 'admin' && actor.role !== 'cashier') throw new Error('actor.role invalid');
+  if (!Array.isArray(actor.permissions) || actor.permissions.some((p) => typeof p !== 'string')) throw new Error('actor.permissions invalid');
+}
+function assertPolicy(policy: PostingPolicy): void {
+  assertFinite(policy.maxDiscountPercent, 'maxDiscountPercent');
+  if (policy.maxDiscountPercent < 0 || policy.maxDiscountPercent > 100) throw new Error('invalid discount policy');
+  if (typeof policy.allowNegativeStock !== 'boolean') throw new Error('allowNegativeStock must be boolean');
+}
+function assertBase(input: BasePosting): void {
+  assertId(input.itemId, 'itemId'); assertActor(input.actor); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
+  if (input.refId !== undefined) assertText(input.refId, 'refId');
+}
+function stableStringify(value: unknown): string {
+  if (value === undefined) return 'undefined';
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  const object = value as Record<string, unknown>;
+  return `{${Object.keys(object).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(object[key])}`).join(',')}}`;
+}
+function payloadHash(payload: unknown): string {
+  return createHash('sha256').update(stableStringify(payload)).digest('hex');
+}
+function transacted<T>(db: DatabaseSync, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try { const result = work(); db.exec('COMMIT'); return result; }
+  catch (error) { db.exec('ROLLBACK'); throw error; }
+}
+function executePosting(db: DatabaseSync, key: string, payload: unknown, write: () => PostingResult): PostingResult {
+  return transacted(db, () => {
+    const hash = payloadHash(payload);
+    const existing = db.prepare('SELECT payload_hash, result_json FROM posting_requests WHERE idempotency_key = ?').get(key) as { payload_hash: string; result_json: string } | undefined;
+    if (existing) {
+      if (existing.payload_hash !== hash) throw new Error('idempotency key conflict');
+      return JSON.parse(existing.result_json) as PostingResult;
+    }
+    const result = write();
+    db.prepare('INSERT INTO posting_requests(idempotency_key, payload_hash, result_json) VALUES (?, ?, ?)').run(key, hash, JSON.stringify(result));
+    return result;
+  });
+}
 function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
   const result = db.prepare(`
     INSERT INTO movements(
       type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key,
-      unit_cost, unit_price, discount_percent, reversal_of, note
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      unit_cost, unit_price, discount_percent, reversal_of, note, actor_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     movement.type, movement.itemId, movement.qty, movement.fromLoc, movement.toLoc,
     movement.refId, movement.deviceId, movement.idempotencyKey,
-    movement.unitCost ?? null, movement.unitPrice ?? null,
-    movement.discountPercent ?? null, movement.reversalOf ?? null, movement.note ?? null,
+    movement.unitCost ?? null, movement.unitPrice ?? null, movement.discountPercent ?? null,
+    movement.reversalOf ?? null, movement.note ?? null, movement.actorId,
   );
   return Number(result.lastInsertRowid);
 }
-
 function stockAt(db: DatabaseSync, itemId: number, locationId: number): number {
   const row = db.prepare('SELECT qty FROM movement_stock WHERE item_id = ? AND location_id = ?').get(itemId, locationId) as { qty: number } | undefined;
   return row?.qty ?? 0;
 }
-
-function assertPositiveQty(qty: number): void {
-  if (!Number.isFinite(qty) || qty <= 0) throw new Error('qty must be positive');
-}
-
 function assertStockAvailable(db: DatabaseSync, itemId: number, locationId: number, qty: number, policy: PostingPolicy): void {
   if (!policy.allowNegativeStock && stockAt(db, itemId, locationId) < qty) throw new Error('insufficient stock');
 }
-
 function averageCost(db: DatabaseSync, itemId: number): number {
-  const row = db.prepare(`
+  const valued = db.prepare(`
     SELECT SUM(qty * unit_cost) AS cost_sum, SUM(qty) AS qty_sum
-    FROM movements
-    WHERE item_id = ? AND unit_cost IS NOT NULL
+    FROM movements WHERE item_id = ? AND unit_cost IS NOT NULL
   `).get(itemId) as { cost_sum: number | null; qty_sum: number | null };
-  if (!row.cost_sum || !row.qty_sum || row.qty_sum <= 0) throw new Error('cost unknown: purchase movement with unit_cost required');
-  return row.cost_sum / row.qty_sum;
+  const stock = db.prepare('SELECT COALESCE(SUM(qty), 0) AS qty FROM movement_stock WHERE item_id = ?').get(itemId) as { qty: number };
+  const costedQty = valued.qty_sum ?? 0;
+  if (stock.qty - costedQty > 1e-9) throw new Error('cost unknown: unvalued stock exists');
+  if (valued.cost_sum === null || valued.qty_sum === null || valued.qty_sum <= 0) throw new Error('cost unknown: purchase movement with unit_cost required');
+  return valued.cost_sum / valued.qty_sum;
 }
-
 function itemPrice(db: DatabaseSync, itemId: number): number {
   const row = db.prepare('SELECT price FROM items WHERE id = ?').get(itemId) as { price: number } | undefined;
   if (!row) throw new Error('item not found');
   return row.price;
 }
-
-function transacted<T>(db: DatabaseSync, work: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = work();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
+function canAdjust(actor: Actor): boolean {
+  return actor.role === 'admin' || actor.permissions.includes('inventory_adjust');
 }
 
 export function postPurchase(db: DatabaseSync, input: PurchasePosting): PostingResult {
-  assertPositiveQty(input.qty);
-  if (!Number.isFinite(input.unitCost) || input.unitCost < 0) throw new Error('unitCost must be zero or positive');
-  const movementId = insertMovement(db, {
+  assertBase(input); assertId(input.locationId, 'locationId'); assertPositiveQty(input.qty); assertFinite(input.unitCost, 'unitCost');
+  if (input.unitCost < 0) throw new Error('unitCost must be zero or positive');
+  return executePosting(db, input.idempotencyKey, { op: 'purchase', input }, () => ({ movementIds: [insertMovement(db, {
     type: 'purchase', itemId: input.itemId, qty: input.qty, fromLoc: null, toLoc: input.locationId,
     refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
-    unitCost: input.unitCost, note: input.note,
-  });
-  return { movementIds: [movementId] };
+    actorId: input.actor.id, unitCost: input.unitCost, note: input.note,
+  })] }));
 }
 
 export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPolicy): PostingResult {
-  assertPositiveQty(input.qty);
+  assertBase(input); assertId(input.locationId, 'locationId'); assertPositiveQty(input.qty); assertPolicy(policy);
   const discountPercent = input.discountPercent ?? 0;
-  if (discountPercent < 0 || discountPercent > policy.maxDiscountPercent) throw new Error(`discount above cap ${policy.maxDiscountPercent}`);
-  if (!Number.isFinite(input.unitPrice) || input.unitPrice < 0) throw new Error('unitPrice must be zero or positive');
-  const listPrice = itemPrice(db, input.itemId);
-  if (input.actor.role !== 'admin' && input.unitPrice !== listPrice && !input.actor.permissions.includes('price_override')) {
-    throw new Error('price_override permission required');
-  }
-  const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
-  const cost = averageCost(db, input.itemId);
-  if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
-  assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy);
-  const movementId = insertMovement(db, {
-    type: 'sale', itemId: input.itemId, qty: -input.qty, fromLoc: input.locationId, toLoc: null,
-    refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
-    unitPrice: input.unitPrice, discountPercent, note: input.note,
+  assertFinite(discountPercent, 'discountPercent'); assertFinite(input.unitPrice, 'unitPrice');
+  return executePosting(db, input.idempotencyKey, { op: 'sale', input, policy }, () => {
+    if (discountPercent < 0 || discountPercent > policy.maxDiscountPercent) throw new Error(`discount above cap ${policy.maxDiscountPercent}`);
+    if (input.unitPrice < 0) throw new Error('unitPrice must be zero or positive');
+    const listPrice = itemPrice(db, input.itemId);
+    if (input.actor.role !== 'admin' && input.unitPrice !== listPrice && !input.actor.permissions.includes('price_override')) throw new Error('price_override permission required');
+    const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
+    const cost = averageCost(db, input.itemId);
+    if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
+    assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy);
+    return { movementIds: [insertMovement(db, {
+      type: 'sale', itemId: input.itemId, qty: -input.qty, fromLoc: input.locationId, toLoc: null,
+      refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
+      actorId: input.actor.id, unitCost: cost, unitPrice: input.unitPrice, discountPercent, note: input.note,
+    })] };
   });
-  return { movementIds: [movementId] };
 }
 
 export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: PostingPolicy): PostingResult {
-  assertPositiveQty(input.qty);
+  assertBase(input); assertId(input.fromLocationId, 'fromLocationId'); assertId(input.toLocationId, 'toLocationId'); assertPositiveQty(input.qty); assertPolicy(policy);
   if (input.fromLocationId === input.toLocationId) throw new Error('transfer locations must differ');
-  assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy);
-  const refId = input.refId ?? input.idempotencyKey;
-  return transacted(db, () => {
+  return executePosting(db, input.idempotencyKey, { op: 'transfer', input, policy }, () => {
+    assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy);
+    const cost = averageCost(db, input.itemId);
+    const refId = input.refId ?? input.idempotencyKey;
     const outId = insertMovement(db, {
       type: 'transfer', itemId: input.itemId, qty: -input.qty, fromLoc: input.fromLocationId, toLoc: input.toLocationId,
-      refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:out`, note: input.note,
+      refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:out`, actorId: input.actor.id, unitCost: cost, note: input.note,
     });
     const inId = insertMovement(db, {
       type: 'transfer', itemId: input.itemId, qty: input.qty, fromLoc: input.fromLocationId, toLoc: input.toLocationId,
-      refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:in`, note: input.note,
+      refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:in`, actorId: input.actor.id, unitCost: cost, note: input.note,
     });
     return { movementIds: [outId, inId] };
   });
 }
 
 export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: PostingPolicy): PostingResult {
-  if (!Number.isFinite(input.qty) || input.qty === 0) throw new Error('adjust qty must be non-zero');
-  if (input.qty < 0) assertStockAvailable(db, input.itemId, input.locationId, -input.qty, policy);
-  const negative = input.qty < 0;
-  const movementId = insertMovement(db, {
-    type: 'adjust', itemId: input.itemId, qty: input.qty,
-    fromLoc: negative ? input.locationId : null, toLoc: negative ? null : input.locationId,
-    refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey, note: input.note,
+  assertBase(input); assertId(input.locationId, 'locationId'); assertFinite(input.qty, 'qty'); assertPolicy(policy);
+  if (input.qty === 0) throw new Error('adjust qty must be non-zero');
+  if (!canAdjust(input.actor)) throw new Error('inventory_adjust permission required');
+  if (!input.note || input.note.trim().length === 0) throw new Error('adjust note required');
+  return executePosting(db, input.idempotencyKey, { op: 'adjust', input, policy }, () => {
+    let unitCost = input.unitCost;
+    if (input.qty > 0) {
+      if (unitCost === undefined) throw new Error('positive adjust requires unitCost');
+      assertFinite(unitCost, 'unitCost');
+      if (unitCost < 0) throw new Error('unitCost must be zero or positive');
+    } else {
+      assertStockAvailable(db, input.itemId, input.locationId, -input.qty, policy);
+      unitCost = averageCost(db, input.itemId);
+    }
+    const negative = input.qty < 0;
+    return { movementIds: [insertMovement(db, {
+      type: 'adjust', itemId: input.itemId, qty: input.qty,
+      fromLoc: negative ? input.locationId : null, toLoc: negative ? null : input.locationId,
+      refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
+      actorId: input.actor.id, unitCost, note: input.note,
+    })] };
   });
-  return { movementIds: [movementId] };
 }
 
 interface MovementRow {
-  id: number;
-  item_id: number;
-  qty: number;
-  from_loc: number | null;
-  to_loc: number | null;
-  unit_cost: number | null;
-  unit_price: number | null;
-  discount_percent: number | null;
+  id: number; item_id: number; qty: number; from_loc: number | null; to_loc: number | null;
+  unit_cost: number | null; unit_price: number | null; discount_percent: number | null;
 }
 
-export function postReversal(db: DatabaseSync, input: ReversalPosting): PostingResult {
+export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: PostingPolicy): PostingResult {
+  assertActor(input.actor); assertText(input.refId, 'refId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKeyPrefix, 'idempotencyKeyPrefix'); assertPolicy(policy);
   if (input.actor.role !== 'admin') throw new Error('reversal requires admin');
-  const originals = db.prepare(`
-    SELECT id, item_id, qty, from_loc, to_loc, unit_cost, unit_price, discount_percent
-    FROM movements
-    WHERE ref_id = ? AND reversal_of IS NULL
-    ORDER BY id
-  `).all(input.refId) as unknown as MovementRow[];
-  if (originals.length === 0) throw new Error('movement ref not found');
-  for (const original of originals) {
-    const existing = db.prepare('SELECT COUNT(*) AS count FROM movements WHERE reversal_of = ?').get(original.id) as { count: number };
-    if (existing.count > 0) throw new Error('movement ref already reversed');
-  }
-  return transacted(db, () => {
+  return executePosting(db, input.idempotencyKeyPrefix, { op: 'reversal', input, policy }, () => {
+    const originals = db.prepare(`
+      SELECT id, item_id, qty, from_loc, to_loc, unit_cost, unit_price, discount_percent
+      FROM movements WHERE ref_id = ? AND reversal_of IS NULL ORDER BY id
+    `).all(input.refId) as unknown as MovementRow[];
+    if (originals.length === 0) throw new Error('movement ref not found');
+    for (const original of originals) {
+      const existing = db.prepare('SELECT COUNT(*) AS count FROM movements WHERE reversal_of = ?').get(original.id) as { count: number };
+      if (existing.count > 0) throw new Error('movement ref already reversed');
+    }
     const movementIds: number[] = [];
     for (const original of originals) {
       const inverseQty = -original.qty;
       const originalLocation = original.qty < 0 ? original.from_loc : original.to_loc;
       if (originalLocation === null) throw new Error('cannot reverse movement without stock location');
+      if (inverseQty < 0) assertStockAvailable(db, original.item_id, originalLocation, -inverseQty, policy);
       movementIds.push(insertMovement(db, {
         type: 'reversal', itemId: original.item_id, qty: inverseQty,
         fromLoc: inverseQty < 0 ? originalLocation : null,
         toLoc: inverseQty > 0 ? originalLocation : null,
         refId: input.refId, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKeyPrefix}:${original.id}`,
-        unitCost: original.unit_cost, unitPrice: original.unit_price,
+        actorId: input.actor.id, unitCost: original.unit_cost, unitPrice: original.unit_price,
         discountPercent: original.discount_percent, reversalOf: original.id, note: input.note,
       }));
     }

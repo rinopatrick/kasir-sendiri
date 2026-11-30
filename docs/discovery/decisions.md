@@ -98,3 +98,10 @@ Yang TIDAK berubah (fisika, bukan opini):
    aturan boleh ditinjau ulang nanti.
 5. Gerbang drill-down berubah dari ujian chat menjadi sesi hands-on: Patrick harus membaca rows nyata,
    memprediksi efek reversal sebelum dijalankan, lalu menemukan buktinya sendiri di rows.
+
+## D9 - Arah UI KasirSendiri (diputuskan Patrick, 30 Nov)
+
+1. FAMILIARITY-FIRST: layout, susunan layar, dan alur kerja mengikuti kebiasaan operasional Ketoko yang sudah dihafal kasir dan pemilik toko — zero retraining cost.
+2. Yang ditiru = arsitektur informasi dan alur (posisi tombol, tabel, urutan kerja), BUKAN skin enterprise desktop tahun 2010. Eksekusi visual harus modern dan bersih.
+3. ANTI-SLOP: dilarang generic AI UI — gradient ungu, card generik tanpa tujuan, hero besar tidak relevan. Setiap layar wajib lolos review anti-slop sebelum merge.
+4. Grounding: layout digali dari evidence nyata layar Ketoko di docs/discovery, bukan imajinasi.

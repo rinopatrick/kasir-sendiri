@@ -1,0 +1,109 @@
+# Parity Matrix Master — Ketoko → KasirSendiri
+
+Dokumen ini inventaris hidup, bukan desain. Semua row mulai pada lifecycle `evidence` sampai ada modul/spec tersendiri yang mengubahnya.
+
+## Lifecycle
+
+`evidence → spec → built → verified-in-store`
+
+- `evidence`: ada bukti fitur di teardown/observasi.
+- `spec`: perilaku dan keputusan produk sudah ditulis.
+- `built`: implementasi terverifikasi teknis.
+- `verified-in-store`: terbukti dipakai/benar di toko nyata.
+
+## Aturan evidence
+
+- Sumber utama: `docs/discovery/teardown-ketoko.md` dari binary KetokoD.exe.
+- Sumber runtime/toko: `docs/discovery/teardown-round2.md` dan `docs/discovery/what-i-understand.md`.
+- Tidak ada fitur dari asumsi. Nama item mentah dipertahankan bila evidence berupa resource/config key.
+
+## Rekonsiliasi cakupan
+
+| Kategori | Target teardown | Rows matrix | Status |
+|---|---:|---:|---|
+| menu/resource | 76 | 76 | exact |
+| laporan | 66 | 0 | pending |
+| config key | 71 | 0 | pending |
+| hardware feature | feature-level | 0 | pending |
+
+## Matrix
+
+| ID | Modul | Kategori | Item | Lifecycle | Evidence |
+|---|---|---|---|---|---|
+
+| M001 | sistem | menu/resource | `dd.png` | evidence | `docs/discovery/teardown-ketoko.md:15` |
+| M002 | sistem | menu/resource | `kun_bukubesar.png` | evidence | `docs/discovery/teardown-ketoko.md:16` |
+| M003 | sistem | menu/resource | `kun_depositpel.png` | evidence | `docs/discovery/teardown-ketoko.md:17` |
+| M004 | sistem | menu/resource | `kun_depositsup.png` | evidence | `docs/discovery/teardown-ketoko.md:18` |
+| M005 | sistem | menu/resource | `kun_jurnal.png` | evidence | `docs/discovery/teardown-ketoko.md:19` |
+| M006 | sistem | menu/resource | `kun_kaskeluar.png` | evidence | `docs/discovery/teardown-ketoko.md:20` |
+| M007 | sistem | menu/resource | `kun_kasmasuk.png` | evidence | `docs/discovery/teardown-ketoko.md:21` |
+| M008 | sistem | menu/resource | `kun_kastrf.png` | evidence | `docs/discovery/teardown-ketoko.md:22` |
+| M009 | sistem | menu/resource | `kun_saldoawal.png` | evidence | `docs/discovery/teardown-ketoko.md:23` |
+| M010 | sistem | menu/resource | `kun_settingperk.png` | evidence | `docs/discovery/teardown-ketoko.md:24` |
+| M011 | sistem | menu/resource | `ssets_64.png` | evidence | `docs/discovery/teardown-ketoko.md:25` |
+| M012 | sistem | menu/resource | `ssets_sub_64.png` | evidence | `docs/discovery/teardown-ketoko.md:26` |
+| M013 | sistem | menu/resource | `ackup.png` | evidence | `docs/discovery/teardown-ketoko.md:27` |
+| M014 | sistem | menu/resource | `ank.png` | evidence | `docs/discovery/teardown-ketoko.md:28` |
+| M015 | sistem | menu/resource | `arcode_64.png` | evidence | `docs/discovery/teardown-ketoko.md:29` |
+| M016 | sistem | menu/resource | `ayar_hutang.png` | evidence | `docs/discovery/teardown-ketoko.md:30` |
+| M017 | sistem | menu/resource | `ustdisplay.png` | evidence | `docs/discovery/teardown-ketoko.md:31` |
+| M018 | sistem | menu/resource | `atabasebackup.png` | evidence | `docs/discovery/teardown-ketoko.md:32` |
+| M019 | sistem | menu/resource | `atasheet.png` | evidence | `docs/discovery/teardown-ketoko.md:33` |
+| M020 | sistem | menu/resource | `elete.png` | evidence | `docs/discovery/teardown-ketoko.md:34` |
+| M021 | sistem | menu/resource | `iskon.png` | evidence | `docs/discovery/teardown-ketoko.md:35` |
+| M022 | sistem | menu/resource | `ownload.png` | evidence | `docs/discovery/teardown-ketoko.md:36` |
+| M023 | sistem | menu/resource | `dit.png` | evidence | `docs/discovery/teardown-ketoko.md:37` |
+| M024 | sistem | menu/resource | `money.png` | evidence | `docs/discovery/teardown-ketoko.md:38` |
+| M025 | sistem | menu/resource | `xcel.png` | evidence | `docs/discovery/teardown-ketoko.md:39` |
+| M026 | sistem | menu/resource | `xit.png` | evidence | `docs/discovery/teardown-ketoko.md:40` |
+| M027 | sistem | menu/resource | `opay.png` | evidence | `docs/discovery/teardown-ketoko.md:41` |
+| M028 | sistem | menu/resource | `roup.png` | evidence | `docs/discovery/teardown-ketoko.md:42` |
+| M029 | sistem | menu/resource | `udang.png` | evidence | `docs/discovery/teardown-ketoko.md:43` |
+| M030 | sistem | menu/resource | `ome.png` | evidence | `docs/discovery/teardown-ketoko.md:44` |
+| M031 | sistem | menu/resource | `nformasi.png` | evidence | `docs/discovery/teardown-ketoko.md:45` |
+| M032 | sistem | menu/resource | `tem.png` | evidence | `docs/discovery/teardown-ketoko.md:46` |
+| M033 | sistem | menu/resource | `tem_keluar.png` | evidence | `docs/discovery/teardown-ketoko.md:47` |
+| M034 | sistem | menu/resource | `tem_masuk.png` | evidence | `docs/discovery/teardown-ketoko.md:48` |
+| M035 | sistem | menu/resource | `tem_opename.png` | evidence | `docs/discovery/teardown-ketoko.md:49` |
+| M036 | sistem | menu/resource | `tem_saldoawal.png` | evidence | `docs/discovery/teardown-ketoko.md:50` |
+| M037 | sistem | menu/resource | `tem_stok_min.png` | evidence | `docs/discovery/teardown-ketoko.md:51` |
+| M038 | sistem | menu/resource | `abatan.png` | evidence | `docs/discovery/teardown-ketoko.md:52` |
+| M039 | sistem | menu/resource | `enis.png` | evidence | `docs/discovery/teardown-ketoko.md:53` |
+| M040 | sistem | menu/resource | `enis_sub.png` | evidence | `docs/discovery/teardown-ketoko.md:54` |
+| M041 | sistem | menu/resource | `artu_stok.png` | evidence | `docs/discovery/teardown-ketoko.md:55` |
+| M042 | sistem | menu/resource | `asir.png` | evidence | `docs/discovery/teardown-ketoko.md:56` |
+| M043 | sistem | menu/resource | `etokoappl2.png` | evidence | `docs/discovery/teardown-ketoko.md:57` |
+| M044 | sistem | menu/resource | `aporan.png` | evidence | `docs/discovery/teardown-ketoko.md:58` |
+| M045 | sistem | menu/resource | `og-data.png` | evidence | `docs/discovery/teardown-ketoko.md:59` |
+| M046 | sistem | menu/resource | `ogout.png` | evidence | `docs/discovery/teardown-ketoko.md:60` |
+| M047 | sistem | menu/resource | `erek.png` | evidence | `docs/discovery/teardown-ketoko.md:61` |
+| M048 | sistem | menu/resource | `nu_pengaturan.png` | evidence | `docs/discovery/teardown-ketoko.md:62` |
+| M049 | sistem | menu/resource | `ngkir.png` | evidence | `docs/discovery/teardown-ketoko.md:63` |
+| M050 | sistem | menu/resource | `elanggan.png` | evidence | `docs/discovery/teardown-ketoko.md:64` |
+| M051 | sistem | menu/resource | `embelian.png` | evidence | `docs/discovery/teardown-ketoko.md:65` |
+| M052 | sistem | menu/resource | `enjualan.png` | evidence | `docs/discovery/teardown-ketoko.md:66` |
+| M053 | sistem | menu/resource | `enjualan_point.png` | evidence | `docs/discovery/teardown-ketoko.md:67` |
+| M054 | sistem | menu/resource | `erakitan.png` | evidence | `docs/discovery/teardown-ketoko.md:68` |
+| M055 | sistem | menu/resource | `eriode.png` | evidence | `docs/discovery/teardown-ketoko.md:69` |
+| M056 | sistem | menu/resource | `esanan.png` | evidence | `docs/discovery/teardown-ketoko.md:70` |
+| M057 | sistem | menu/resource | `oint.png` | evidence | `docs/discovery/teardown-ketoko.md:71` |
+| M058 | sistem | menu/resource | `rintmob.png` | evidence | `docs/discovery/teardown-ketoko.md:72` |
+| M059 | sistem | menu/resource | `eturbeli.png` | evidence | `docs/discovery/teardown-ketoko.md:73` |
+| M060 | sistem | menu/resource | `eturjual.png` | evidence | `docs/discovery/teardown-ketoko.md:74` |
+| M061 | sistem | menu/resource | `ales.png` | evidence | `docs/discovery/teardown-ketoko.md:75` |
+| M062 | sistem | menu/resource | `atuan.png` | evidence | `docs/discovery/teardown-ketoko.md:76` |
+| M063 | sistem | menu/resource | `ervice_order.png` | evidence | `docs/discovery/teardown-ketoko.md:77` |
+| M064 | sistem | menu/resource | `hare_128.png` | evidence | `docs/discovery/teardown-ketoko.md:78` |
+| M065 | sistem | menu/resource | `hareinfo.png` | evidence | `docs/discovery/teardown-ketoko.md:79` |
+| M066 | sistem | menu/resource | `ticky_note.png` | evidence | `docs/discovery/teardown-ketoko.md:80` |
+| M067 | sistem | menu/resource | `upplier.png` | evidence | `docs/discovery/teardown-ketoko.md:81` |
+| M068 | sistem | menu/resource | `eknisi.png` | evidence | `docs/discovery/teardown-ketoko.md:82` |
+| M069 | sistem | menu/resource | `erminal.png` | evidence | `docs/discovery/teardown-ketoko.md:83` |
+| M070 | sistem | menu/resource | `ransfer_item.png` | evidence | `docs/discovery/teardown-ketoko.md:84` |
+| M071 | sistem | menu/resource | `nit_service.png` | evidence | `docs/discovery/teardown-ketoko.md:85` |
+| M072 | sistem | menu/resource | `pdate.png` | evidence | `docs/discovery/teardown-ketoko.md:86` |
+| M073 | sistem | menu/resource | `pload.png` | evidence | `docs/discovery/teardown-ketoko.md:87` |
+| M074 | sistem | menu/resource | `serakses01.png` | evidence | `docs/discovery/teardown-ketoko.md:88` |
+| M075 | sistem | menu/resource | `ilayah.png` | evidence | `docs/discovery/teardown-ketoko.md:89` |
+| M076 | sistem | menu/resource | `.png` | evidence | `docs/discovery/teardown-ketoko.md:90` |

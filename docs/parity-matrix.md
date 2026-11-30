@@ -22,7 +22,7 @@ Dokumen ini inventaris hidup, bukan desain. Semua row mulai pada lifecycle `evid
 | Kategori | Target teardown | Rows matrix | Status |
 |---|---:|---:|---|
 | menu/resource | 76 | 76 | exact |
-| laporan | 66 | 0 | pending |
+| laporan | 66 | 66 | exact |
 | config key | 71 | 0 | pending |
 | hardware feature | feature-level | 0 | pending |
 
@@ -107,3 +107,69 @@ Dokumen ini inventaris hidup, bukan desain. Semua row mulai pada lifecycle `evid
 | M074 | sistem | menu/resource | `serakses01.png` | evidence | `docs/discovery/teardown-ketoko.md:88` |
 | M075 | sistem | menu/resource | `ilayah.png` | evidence | `docs/discovery/teardown-ketoko.md:89` |
 | M076 | sistem | menu/resource | `.png` | evidence | `docs/discovery/teardown-ketoko.md:90` |
+| R001 | laporan | laporan | `aporan` | evidence | `docs/discovery/teardown-ketoko.md:94` |
+| R002 | akuntansi-kas | laporan | `aporan Buku Bantu Hutang` | evidence | `docs/discovery/teardown-ketoko.md:95` |
+| R003 | akuntansi-kas | laporan | `aporan Buku Besar` | evidence | `docs/discovery/teardown-ketoko.md:96` |
+| R004 | penjualan | laporan | `aporan Buku Pembantu Piutang` | evidence | `docs/discovery/teardown-ketoko.md:97` |
+| R005 | akuntansi-kas | laporan | `aporan Daftar Perkiraan` | evidence | `docs/discovery/teardown-ketoko.md:98` |
+| R006 | service | laporan | `aporan Daftar Teknisi` | evidence | `docs/discovery/teardown-ketoko.md:99` |
+| R007 | service | laporan | `aporan Daftar Unit Service` | evidence | `docs/discovery/teardown-ketoko.md:100` |
+| R008 | akuntansi-kas | laporan | `aporan Data Aset` | evidence | `docs/discovery/teardown-ketoko.md:101` |
+| R009 | akuntansi-kas | laporan | `aporan Data Jurnal` | evidence | `docs/discovery/teardown-ketoko.md:102` |
+| R010 | akuntansi-kas | laporan | `aporan Deposit` | evidence | `docs/discovery/teardown-ketoko.md:103` |
+| R011 | penjualan | laporan | `aporan Deposit Pelanggan` | evidence | `docs/discovery/teardown-ketoko.md:104` |
+| R012 | pembelian | laporan | `aporan Deposit Supplier` | evidence | `docs/discovery/teardown-ketoko.md:105` |
+| R013 | akuntansi-kas | laporan | `aporan Grafik Kas` | evidence | `docs/discovery/teardown-ketoko.md:106` |
+| R014 | penjualan | laporan | `aporan Grafik Penjualan Harian` | evidence | `docs/discovery/teardown-ketoko.md:107` |
+| R015 | akuntansi-kas | laporan | `aporan Hutang` | evidence | `docs/discovery/teardown-ketoko.md:108` |
+| R016 | akuntansi-kas | laporan | `aporan Hutang Beredar` | evidence | `docs/discovery/teardown-ketoko.md:109` |
+| R017 | inventory | laporan | `aporan Item Keluar` | evidence | `docs/discovery/teardown-ketoko.md:110` |
+| R018 | inventory | laporan | `aporan Item Masuk` | evidence | `docs/discovery/teardown-ketoko.md:111` |
+| R019 | inventory | laporan | `aporan Item Opname` | evidence | `docs/discovery/teardown-ketoko.md:112` |
+| R020 | inventory | laporan | `aporan Item Tidak Laku` | evidence | `docs/discovery/teardown-ketoko.md:113` |
+| R021 | inventory | laporan | `aporan Item Transfer` | evidence | `docs/discovery/teardown-ketoko.md:114` |
+| R022 | akuntansi-kas | laporan | `aporan Kas` | evidence | `docs/discovery/teardown-ketoko.md:115` |
+| R023 | akuntansi-kas | laporan | `aporan Kas Keluar` | evidence | `docs/discovery/teardown-ketoko.md:116` |
+| R024 | akuntansi-kas | laporan | `aporan Kas Masuk` | evidence | `docs/discovery/teardown-ketoko.md:117` |
+| R025 | akuntansi-kas | laporan | `aporan Kas Transfer` | evidence | `docs/discovery/teardown-ketoko.md:118` |
+| R026 | akuntansi-kas | laporan | `aporan Keuangan` | evidence | `docs/discovery/teardown-ketoko.md:119` |
+| R027 | penjualan | laporan | `aporan Komisi Sales` | evidence | `docs/discovery/teardown-ketoko.md:120` |
+| R028 | service | laporan | `aporan Komisi Teknisi` | evidence | `docs/discovery/teardown-ketoko.md:121` |
+| R029 | laporan | laporan | `aporan Laba Jual` | evidence | `docs/discovery/teardown-ketoko.md:122` |
+| R030 | master-data | laporan | `aporan Master` | evidence | `docs/discovery/teardown-ketoko.md:123` |
+| R031 | akuntansi-kas | laporan | `aporan Mutasi Hutang` | evidence | `docs/discovery/teardown-ketoko.md:124` |
+| R032 | inventory | laporan | `aporan Mutasi Item` | evidence | `docs/discovery/teardown-ketoko.md:125` |
+| R033 | penjualan | laporan | `aporan Mutasi Piutang` | evidence | `docs/discovery/teardown-ketoko.md:126` |
+| R034 | akuntansi-kas | laporan | `aporan Pembayaran E-Money` | evidence | `docs/discovery/teardown-ketoko.md:127` |
+| R035 | akuntansi-kas | laporan | `aporan Pembayaran Hutang` | evidence | `docs/discovery/teardown-ketoko.md:128` |
+| R036 | akuntansi-kas | laporan | `aporan Pembayaran Kartu Bayar` | evidence | `docs/discovery/teardown-ketoko.md:129` |
+| R037 | penjualan | laporan | `aporan Pembayaran Komisi Sales` | evidence | `docs/discovery/teardown-ketoko.md:130` |
+| R038 | penjualan | laporan | `aporan Pembayaran Piutang` | evidence | `docs/discovery/teardown-ketoko.md:131` |
+| R039 | pembelian | laporan | `aporan Pembelian` | evidence | `docs/discovery/teardown-ketoko.md:132` |
+| R040 | pembelian | laporan | `aporan Pembelian Per Item` | evidence | `docs/discovery/teardown-ketoko.md:133` |
+| R041 | penjualan | laporan | `aporan Penjualan` | evidence | `docs/discovery/teardown-ketoko.md:134` |
+| R042 | penjualan | laporan | `aporan Penjualan per Item` | evidence | `docs/discovery/teardown-ketoko.md:135` |
+| R043 | pembelian | laporan | `aporan Penjualan per Supplier` | evidence | `docs/discovery/teardown-ketoko.md:136` |
+| R044 | akuntansi-kas | laporan | `aporan Penyusutan` | evidence | `docs/discovery/teardown-ketoko.md:137` |
+| R045 | inventory | laporan | `aporan Perakitan` | evidence | `docs/discovery/teardown-ketoko.md:138` |
+| R046 | inventory | laporan | `aporan Perakitan Per Item` | evidence | `docs/discovery/teardown-ketoko.md:139` |
+| R047 | inventory | laporan | `aporan Persediaan` | evidence | `docs/discovery/teardown-ketoko.md:140` |
+| R048 | inventory | laporan | `aporan Pesanan Item Transfer` | evidence | `docs/discovery/teardown-ketoko.md:141` |
+| R049 | pembelian | laporan | `aporan Pesanan Pembelian` | evidence | `docs/discovery/teardown-ketoko.md:142` |
+| R050 | penjualan | laporan | `aporan Pesanan Penjualan` | evidence | `docs/discovery/teardown-ketoko.md:143` |
+| R051 | inventory | laporan | `aporan Pesanan Perakitan` | evidence | `docs/discovery/teardown-ketoko.md:144` |
+| R052 | penjualan | laporan | `aporan Piutang` | evidence | `docs/discovery/teardown-ketoko.md:145` |
+| R053 | penjualan | laporan | `aporan Piutang Beredar` | evidence | `docs/discovery/teardown-ketoko.md:146` |
+| R054 | penjualan | laporan | `aporan Piutang Per Sales` | evidence | `docs/discovery/teardown-ketoko.md:147` |
+| R055 | penjualan | laporan | `aporan Piutang Per Wilayah` | evidence | `docs/discovery/teardown-ketoko.md:148` |
+| R056 | penjualan | laporan | `aporan Point Pelanggan` | evidence | `docs/discovery/teardown-ketoko.md:149` |
+| R057 | inventory | laporan | `aporan Proses Jadi` | evidence | `docs/discovery/teardown-ketoko.md:150` |
+| R058 | inventory | laporan | `aporan Proses Jadi Per Item` | evidence | `docs/discovery/teardown-ketoko.md:151` |
+| R059 | pembelian | laporan | `aporan Retur Pembelian` | evidence | `docs/discovery/teardown-ketoko.md:152` |
+| R060 | penjualan | laporan | `aporan Retur Penjualan` | evidence | `docs/discovery/teardown-ketoko.md:153` |
+| R061 | service | laporan | `aporan Riwayat Unit Service` | evidence | `docs/discovery/teardown-ketoko.md:154` |
+| R062 | service | laporan | `aporan Service` | evidence | `docs/discovery/teardown-ketoko.md:155` |
+| R063 | service | laporan | `aporan Service Order (SPK)` | evidence | `docs/discovery/teardown-ketoko.md:156` |
+| R064 | inventory | laporan | `aporan Stok Alokasi` | evidence | `docs/discovery/teardown-ketoko.md:157` |
+| R065 | akuntansi-kas | laporan | `aporan Umur Hutang` | evidence | `docs/discovery/teardown-ketoko.md:158` |
+| R066 | penjualan | laporan | `aporan Umur Piutang` | evidence | `docs/discovery/teardown-ketoko.md:159` |

@@ -24,7 +24,7 @@ Dokumen ini inventaris hidup, bukan desain. Semua row mulai pada lifecycle `evid
 | menu/resource | 76 | 76 | exact |
 | laporan | 66 | 66 | exact |
 | config key | 71 | 71 | exact |
-| hardware feature | feature-level | 0 | pending |
+| hardware feature | feature-level | 9 | distilled; lihat catatan |
 
 ## Matrix
 
@@ -244,3 +244,20 @@ Dokumen ini inventaris hidup, bukan desain. Semua row mulai pada lifecycle `evid
 | C069 | inventory | config key | `engaturanUmumData.TRS_KONFIRM_STOK_HABIS` | evidence | `docs/discovery/teardown-ketoko.md:231` |
 | C070 | config | config key | `engaturanUmumData.TRS_MEREK_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:232` |
 | C071 | config | config key | `engaturanUmumData.TRS_SALES_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:233` |
+| H001 | hardware | hardware | Cetak/desain barcode produk | evidence | `docs/discovery/teardown-ketoko.md:315`, `:329`, `:334`, `:339`, `:344` |
+| H002 | hardware | hardware | Cetak barcode diskon/periode promo | evidence | `docs/discovery/teardown-ketoko.md:335`, `:336` |
+| H003 | hardware | hardware | Kode barcode per satuan item | evidence | `docs/discovery/teardown-ketoko.md:313`, `:322-327`, `:343` |
+| H004 | hardware | hardware | Barcode timbangan berat | evidence | `docs/discovery/teardown-ketoko.md:182-188`, `:342` |
+| H005 | hardware | hardware | Customer display kasir | evidence | `docs/discovery/teardown-ketoko.md:163-172`, `:316`, `:338`, `:345-351` |
+| H006 | hardware | hardware | Cash drawer / kas laci | evidence | `docs/discovery/teardown-ketoko.md:317`, `:328`, `:330-333` |
+| H007 | hardware | hardware | Printer thermal POS untuk struk | evidence | `docs/discovery/teardown-ketoko.md:314`, `:318`, `:337`, `:340-341`; `docs/discovery/what-i-understand.md:26`, `:29` |
+| H008 | hardware | hardware | Printer besar untuk faktur | evidence | `docs/discovery/what-i-understand.md:27`, `:29` |
+| H009 | hardware | hardware | Barcode scanner sebagai input kasir | evidence | `docs/discovery/what-i-understand.md:28-29` |
+
+## Catatan rekonsiliasi
+
+- **Menu/resource 76 exact.** Beberapa resource adalah ikon aksi/UI umum (`add.png`, `edit.png`, `x.png`), bukan fitur bisnis independen. Tetap dimasukkan karena teardown menghitung resource PNG sebagai peta menu/fitur; matrix adalah inventaris evidence, bukan kurasi desain.
+- **Laporan 66 exact.** Satu row adalah label generik `Laporan`; 65 sisanya nama laporan spesifik. Label generik tetap dimasukkan agar rekonsiliasi dengan teardown exact.
+- **Config key 71 exact.** Config key belum berarti fitur user-facing satu-ke-satu; beberapa key adalah opsi teknis/view. Mereka tetap inventory permukaan kustomisasi.
+- **Hardware 9 distilled, bukan 40.** Angka 40 di teardown adalah jumlah string evidence mentah, bukan fitur. String itu berisi duplikat, label UI, config fragment, resource path, dan fungsi printer. Matrix men-distill menjadi fitur hardware yang punya evidence, plus observasi hardware toko di `what-i-understand.md`.
+- Semua row berstatus `evidence`. Tidak ada desain/spec yang dibuat di modul ini.

@@ -23,7 +23,7 @@ Dokumen ini inventaris hidup, bukan desain. Semua row mulai pada lifecycle `evid
 |---|---:|---:|---|
 | menu/resource | 76 | 76 | exact |
 | laporan | 66 | 66 | exact |
-| config key | 71 | 0 | pending |
+| config key | 71 | 71 | exact |
 | hardware feature | feature-level | 0 | pending |
 
 ## Matrix
@@ -173,3 +173,74 @@ Dokumen ini inventaris hidup, bukan desain. Semua row mulai pada lifecycle `evid
 | R064 | inventory | laporan | `aporan Stok Alokasi` | evidence | `docs/discovery/teardown-ketoko.md:157` |
 | R065 | akuntansi-kas | laporan | `aporan Umur Hutang` | evidence | `docs/discovery/teardown-ketoko.md:158` |
 | R066 | penjualan | laporan | `aporan Umur Piutang` | evidence | `docs/discovery/teardown-ketoko.md:159` |
+| C001 | hardware | config key | `ustDispSetData.KASIR_CUSTDISP_AKTIF` | evidence | `docs/discovery/teardown-ketoko.md:163` |
+| C002 | hardware | config key | `ustDispSetData.KASIR_CUSTDISP_DEVICE` | evidence | `docs/discovery/teardown-ketoko.md:164` |
+| C003 | hardware | config key | `ustDispSetData.KASIR_CUSTDISP_DISPNAME` | evidence | `docs/discovery/teardown-ketoko.md:165` |
+| C004 | hardware | config key | `ustDispSetData.KASIR_CUSTDISP_DISPNAME_PR` | evidence | `docs/discovery/teardown-ketoko.md:166` |
+| C005 | hardware | config key | `ustDispSetData.KASIR_CUSTDISP_INTERFACE` | evidence | `docs/discovery/teardown-ketoko.md:167` |
+| C006 | hardware | config key | `ustDispSetData.KASIR_CUSTDISP_KETR1` | evidence | `docs/discovery/teardown-ketoko.md:168` |
+| C007 | hardware | config key | `ustDispSetData.KASIR_CUSTDISP_KETR2` | evidence | `docs/discovery/teardown-ketoko.md:169` |
+| C008 | hardware | config key | `ustDispSetData.KASIR_CUSTDISP_OPTION` | evidence | `docs/discovery/teardown-ketoko.md:170` |
+| C009 | hardware | config key | `ustDispSetData.KASIR_CUSTDISP_PARITY` | evidence | `docs/discovery/teardown-ketoko.md:171` |
+| C010 | hardware | config key | `ustDispSetData.KASIR_CUSTDISP_PORT` | evidence | `docs/discovery/teardown-ketoko.md:172` |
+| C011 | hardware | config key | `iniPrinterData.CMP_LOGO_KASIR_RATIO` | evidence | `docs/discovery/teardown-ketoko.md:173` |
+| C012 | config | config key | `engaturanUmumData.CFG_AKTIF_PEMBULATAN_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:174` |
+| C013 | master-data | config key | `engaturanUmumData.CFG_ITEM_PEMBULATAN` | evidence | `docs/discovery/teardown-ketoko.md:175` |
+| C014 | akuntansi-kas | config key | `engaturanUmumData.CFG_PILIHAN_BIAYA` | evidence | `docs/discovery/teardown-ketoko.md:176` |
+| C015 | penjualan | config key | `engaturanUmumData.CFG_TAMPILHUPI_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:177` |
+| C016 | akuntansi-kas | config key | `engaturanUmumData.DEFAULT_PAJAK` | evidence | `docs/discovery/teardown-ketoko.md:178` |
+| C017 | config | config key | `engaturanUmumData.DEF_JATUH_TEMPO` | evidence | `docs/discovery/teardown-ketoko.md:179` |
+| C018 | config | config key | `engaturanUmumData.DEF_PEL_UMUM` | evidence | `docs/discovery/teardown-ketoko.md:180` |
+| C019 | master-data | config key | `engaturanUmumData.DESIGN_REPORT_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:181` |
+| C020 | inventory | config key | `engaturanUmumData.DIGIT_BERAT_TIMBANGAN` | evidence | `docs/discovery/teardown-ketoko.md:182` |
+| C021 | inventory | config key | `engaturanUmumData.DIGIT_FLAG_TIMBANGAN` | evidence | `docs/discovery/teardown-ketoko.md:183` |
+| C022 | inventory | config key | `engaturanUmumData.DIGIT_KD_ITEM_TIMBANGAN` | evidence | `docs/discovery/teardown-ketoko.md:184` |
+| C023 | inventory | config key | `engaturanUmumData.FLAG_TIMBANGAN1` | evidence | `docs/discovery/teardown-ketoko.md:185` |
+| C024 | inventory | config key | `engaturanUmumData.FLAG_TIMBANGAN2` | evidence | `docs/discovery/teardown-ketoko.md:186` |
+| C025 | inventory | config key | `engaturanUmumData.FLAG_TIMBANGAN3` | evidence | `docs/discovery/teardown-ketoko.md:187` |
+| C026 | inventory | config key | `engaturanUmumData.FLAG_TIMBANGAN_STATUS_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:188` |
+| C027 | master-data | config key | `engaturanUmumData.ITEM_MODE_BARIS` | evidence | `docs/discovery/teardown-ketoko.md:189` |
+| C028 | master-data | config key | `engaturanUmumData.ITEM_MODE_EDIT` | evidence | `docs/discovery/teardown-ketoko.md:190` |
+| C029 | master-data | config key | `engaturanUmumData.ITEM_MODE_TAMPIL` | evidence | `docs/discovery/teardown-ketoko.md:191` |
+| C030 | inventory | config key | `engaturanUmumData.ITEM_TBG_GR` | evidence | `docs/discovery/teardown-ketoko.md:192` |
+| C031 | inventory | config key | `engaturanUmumData.ITEM_TBG_KG` | evidence | `docs/discovery/teardown-ketoko.md:193` |
+| C032 | master-data | config key | `engaturanUmumData.JML_DIGIT_HARGA` | evidence | `docs/discovery/teardown-ketoko.md:194` |
+| C033 | master-data | config key | `engaturanUmumData.JML_DIGIT_JUMLAH` | evidence | `docs/discovery/teardown-ketoko.md:195` |
+| C034 | akuntansi-kas | config key | `engaturanUmumData.JML_DIGIT_PAJAK` | evidence | `docs/discovery/teardown-ketoko.md:196` |
+| C035 | penjualan | config key | `engaturanUmumData.JML_DIGIT_POT` | evidence | `docs/discovery/teardown-ketoko.md:197` |
+| C036 | master-data | config key | `engaturanUmumData.LIMIT_PAGE_SEARCH` | evidence | `docs/discovery/teardown-ketoko.md:198` |
+| C037 | penjualan | config key | `engaturanUmumData.MIN_PROFIT_JUAL` | evidence | `docs/discovery/teardown-ketoko.md:199` |
+| C038 | config | config key | `engaturanUmumData.MODE_DEPOSIT_DEPT` | evidence | `docs/discovery/teardown-ketoko.md:200` |
+| C039 | penjualan | config key | `engaturanUmumData.MODE_INPUT_HUPI` | evidence | `docs/discovery/teardown-ketoko.md:201` |
+| C040 | penjualan | config key | `engaturanUmumData.MODE_INPUT_KASIR` | evidence | `docs/discovery/teardown-ketoko.md:202` |
+| C041 | penjualan | config key | `engaturanUmumData.MODE_INPUT_KODEITEM_BARCODE` | evidence | `docs/discovery/teardown-ketoko.md:203` |
+| C042 | inventory | config key | `engaturanUmumData.MODE_INPUT_TRF_ITEM` | evidence | `docs/discovery/teardown-ketoko.md:204` |
+| C043 | config | config key | `engaturanUmumData.MODE_LACI_STATUS_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:205` |
+| C044 | config | config key | `engaturanUmumData.MODE_MODUL_TERBUKA` | evidence | `docs/discovery/teardown-ketoko.md:206` |
+| C045 | config | config key | `engaturanUmumData.MODE_PILIH_ITEM_TRS` | evidence | `docs/discovery/teardown-ketoko.md:207` |
+| C046 | config | config key | `engaturanUmumData.MODE_PISAH_NOTRANS_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:208` |
+| C047 | penjualan | config key | `engaturanUmumData.MODE_POT_RET_HUPI` | evidence | `docs/discovery/teardown-ketoko.md:209` |
+| C048 | master-data | config key | `engaturanUmumData.MSTR_EDIT_SHOW_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:210` |
+| C049 | penjualan | config key | `engaturanUmumData.OPSI_CEK_POTBAYAR_KREDIT` | evidence | `docs/discovery/teardown-ketoko.md:211` |
+| C050 | config | config key | `engaturanUmumData.OPSI_TAMPIL_STS_BYR_LNS_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:212` |
+| C051 | penjualan | config key | `engaturanUmumData.OPSI_TERMHRG_TAMPILGAMBAR_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:213` |
+| C052 | inventory | config key | `engaturanUmumData.OPSI_TERMHRG_TAMPILSTOK_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:214` |
+| C053 | config | config key | `engaturanUmumData.OPSI_TMPL_LABELSUPEL_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:215` |
+| C054 | config | config key | `engaturanUmumData.PIL_OPSI_NILAI_PEMBULATAN` | evidence | `docs/discovery/teardown-ketoko.md:216` |
+| C055 | akuntansi-kas | config key | `engaturanUmumData.PJKPPN_TO_HPP` | evidence | `docs/discovery/teardown-ketoko.md:217` |
+| C056 | inventory | config key | `engaturanUmumData.SET_AKUN_PERS_GUDANG_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:218` |
+| C057 | config | config key | `engaturanUmumData.SET_ALAMAT_LOGIN_KANTOR_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:219` |
+| C058 | akuntansi-kas | config key | `engaturanUmumData.SET_JENIS_PAJAK` | evidence | `docs/discovery/teardown-ketoko.md:220` |
+| C059 | akuntansi-kas | config key | `engaturanUmumData.SET_TIPE_PPN` | evidence | `docs/discovery/teardown-ketoko.md:221` |
+| C060 | config | config key | `engaturanUmumData.SHOW_IMAGE_TRS_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:222` |
+| C061 | inventory | config key | `engaturanUmumData.STOK_CEK_HABIS` | evidence | `docs/discovery/teardown-ketoko.md:223` |
+| C062 | config | config key | `engaturanUmumData.TIME_ZONE` | evidence | `docs/discovery/teardown-ketoko.md:224` |
+| C063 | inventory | config key | `engaturanUmumData.TRS_BATCHEXP_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:225` |
+| C064 | config | config key | `engaturanUmumData.TRS_EDIT_SHOW_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:226` |
+| C065 | config | config key | `engaturanUmumData.TRS_ITEM_ACCPNOL` | evidence | `docs/discovery/teardown-ketoko.md:227` |
+| C066 | penjualan | config key | `engaturanUmumData.TRS_JUAL_GNTI_PEL` | evidence | `docs/discovery/teardown-ketoko.md:228` |
+| C067 | penjualan | config key | `engaturanUmumData.TRS_JUAL_KONFIRM_HP_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:229` |
+| C068 | config | config key | `engaturanUmumData.TRS_KETDET_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:230` |
+| C069 | inventory | config key | `engaturanUmumData.TRS_KONFIRM_STOK_HABIS` | evidence | `docs/discovery/teardown-ketoko.md:231` |
+| C070 | config | config key | `engaturanUmumData.TRS_MEREK_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:232` |
+| C071 | config | config key | `engaturanUmumData.TRS_SALES_VIEW` | evidence | `docs/discovery/teardown-ketoko.md:233` |

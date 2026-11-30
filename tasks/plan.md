@@ -1,49 +1,30 @@
-# Implementation Plan: Posting Engine
+# Implementation Plan: Parity Matrix Master
 
-Source spec: `docs/specs/2026-11-29-kasir-sendiri-full-parity-design.md`; decisions: `docs/discovery/decisions.md` D1-D8.
+Source spec: `docs/specs/2026-11-29-kasir-sendiri-full-parity-design.md`; evidence: `docs/discovery/teardown-ketoko.md`, `docs/discovery/teardown-round2.md`, `docs/discovery/what-i-understand.md`.
 
 ## Overview
 
-Build the first business-rule slice on top of the immutable movement ledger: posting sale, purchase, transfer, adjust, and reversal with validation that matches store practice. This slice stays service-level; no HTTP API/auth/UI yet.
+Compile a living inventory of every evidenced Ketoko feature into `docs/parity-matrix.md`. This module is inventory only: every row starts at lifecycle `evidence`; no feature is designed or specified here.
 
-## Architecture Decisions
+## Rules
 
-- TypeScript service functions are the contract shared later by offline client and server (D6).
-- Movements remain immutable; reversal creates inverse rows and never deletes (D2).
-- Sale price validation uses cost evidence stored on purchase movements (`unit_cost`).
-- Negative stock default is block; admin override is allowed and actor-audited (D8).
-- Transfer follows Patrick's rule: immediate systemic movement out/in, atomically, with one shared `ref_id`.
+- Evidence is the source of truth; no invented features.
+- Reconcile exact counts: 66 reports, 76 menu/resource entries, 71 config keys.
+- Hardware is feature-level, distilled from raw hardware evidence plus runtime/store evidence; raw-string count must be explained.
+- Group rows by module for later prioritization.
+- Incremental commits per completed section.
 
 ## Task List
 
-### Phase 1: Contract + schema
-- [x] Task 1: Add posting types and schema v2 columns for cost/price/discount metadata.
-- [x] Task 2: Add failing tests for validation and posting semantics.
+- [ ] Task 1: Create matrix format, lifecycle legend, reconciliation rules.
+- [ ] Task 2: Compile 76 menu/resource entries with exact evidence lines.
+- [ ] Task 3: Compile 66 report entries with exact evidence lines.
+- [ ] Task 4: Compile 71 config keys with exact evidence lines.
+- [ ] Task 5: Distill evidenced hardware features and reconcile raw evidence count.
+- [ ] Task 6: Validate counts automatically/manually, then request adversarial completeness review.
 
-### Checkpoint: Red proof
-- [x] `npm test` fails for missing posting service/schema behavior.
+## Acceptance Criteria
 
-### Phase 2: Implementation
-- [x] Task 3: Implement schema migration v2.
-- [x] Task 4: Implement posting service for sale/purchase/transfer/adjust/reversal.
-- [x] Task 5: Verify stock drill-down and reversal behavior from test DB.
-
-### Checkpoint: Green
-- [x] `npm run verify` passes.
-
-### Phase 3: Quality gates
-- [x] Task 6: Add GitHub Actions CI running `npm run verify` on every push/PR.
-- [x] Task 7: Run adversarial fresh-context review, fix valid findings.
-- [x] Task 8: Run final code-quality review and prepare merge.
-
-## Risks and Mitigations
-
-| Risk | Impact | Mitigation |
-|---|---|---|
-| Negative-stock policy not yet explicitly decided | Wrong blocking behavior in store | Conservative default + explicit policy object + ownership gate |
-| Cost model too simple for full accounting | Laba inaccurate later | Store immutable unit_cost on purchase movements now; refine weighted-average/FIFO later |
-| Roles/auth not built yet | Cannot fully enforce admin identity | Actor contract is explicit service input; real auth comes in security phase |
-
-## Open Questions for Patrick Gate
-
-D8 resolved the original open questions: moving average is official; negative stock blocks by default with audited admin override; no percentage discount cap; raw fractional values retained. Hands-on gate result is recorded in `docs/gates/2026-11-30-posting-engine-hands-on.md`.
+- Every row has category, module, item name, evidence path+line, and lifecycle `evidence`.
+- Counts reconcile exactly or discrepancies are explicitly explained.
+- No row is marked `spec`, `built`, or `verified-in-store`.

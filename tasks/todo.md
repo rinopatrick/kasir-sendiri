@@ -10,7 +10,7 @@
 
 ## Task 2: Red tests for business rules
 **Acceptance criteria:**
-- [x] Tests cover sale price floor, discount cap, negative stock, atomic transfer, reversal-not-delete
+- [x] Tests cover sale price floor, negative stock, no-cap discount floor, atomic transfer, reversal-not-delete
 **Verification:** `npm test` fails before implementation
 **Dependencies:** Task 1
 
@@ -26,3 +26,7 @@
 
 ## Task 7-8: Reviews
 **Acceptance criteria:** adversarial findings fixed or explicitly rejected with reason; final review clean
+
+## Gate result
+
+- [x] Hands-on drill-down gate passed; record: `docs/gates/2026-11-30-posting-engine-hands-on.md`

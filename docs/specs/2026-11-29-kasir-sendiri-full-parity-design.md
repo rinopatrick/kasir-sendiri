@@ -1,10 +1,10 @@
 # Design — KasirSendiri Full Parity
 
-**Status:** Dipilih Patrick pada 2026-11-29. Mensupersede spec `2026-11-29-kasir-sendiri-design.md` untuk cakupan fitur. Menunggu review sebelum plan.
+**Status:** Dipilih Patrick pada 2026-11-29; diamendemen 2026-11-30 oleh D1–D7. D7 menetapkan target akhir 100% parity katalog Ketoko plus perbaikan pemilik dan remote visibility. Mensupersede spec `2026-11-29-kasir-sendiri-design.md` untuk cakupan fitur.
 
 **Keputusan:** Semua fitur Ketoko.co.id harus ada. Tidak ada yang dikurangi.
 
-**Target:** Feature parity penuh (21+ fitur), 3 lokasi, hybrid offline-sync, tanpa biaya langganan.
+**Target:** 100% parity katalog Ketoko (66 laporan, 76 menu, 71 config key, modul hardware), 3 lokasi, online-first dengan offline darurat, remote visibility lintas lokasi, perbaikan F1–F7, tanpa biaya langganan.
 
 ---
 
@@ -187,6 +187,58 @@ Timeline 30 hari tetap menjadi jalur CV/bukti, tetapi pembangunan produk berjala
 | Bulan 4–6 | Phase 4 + F3–F6 | akuntansi penuh, dashboard bisnis, aging, reorder, mobile/native/API sesuai prioritas |
 
 Estimasi jujur full parity tetap **±6 bulan full-time**, dengan audit parity sebagai alat prioritisasi. Gerbang kepemilikan tetap menentukan modul selesai; kalender tidak boleh menimpa pemahaman Patrick.
+
+---
+
+## Revisi D7 — 100% parity katalog + remote visibility (2026-11-30)
+
+**Keputusan final:** target akhir adalah **semua fitur yang ada di katalog Ketoko ter-clone sebagai reimplementasi independen**, ditambah perbaikan yang lahir dari kebutuhan pemilik: search fleksibel, offline darurat, drill-down angka, F1–F7, dan remote visibility. Tidak ada pemangkasan scope berdasarkan “fitur tidak dipakai”; fitur jarang dipakai tetap dibangun sebagai asuransi kelengkapan, tetapi urutannya mengikuti prioritas operasional.
+
+### Konteks yang mengubah scope
+
+- Tools ini internal untuk satu toko keluarga; adopsi bersifat binary: dipakai atau ditolak papa.
+- Papa, pemilik bisnis di Bengkulu, sudah menjelajahi semua fitur Ketoko dan menjadi oracle perilaku nyata.
+- Patrick di Jogja; visibilitas remote adalah kebutuhan pribadi pemilik/pengawas, bukan sekadar fitur toko.
+- AI menurunkan biaya build per fitur, tetapi tidak menurunkan syarat pemahaman Patrick.
+
+### Risiko yang diterima pemilik
+
+- Timeline memanjang: katalog berisi 66 laporan, 76 menu, 71 config key, akuntansi penuh, dan integrasi hardware.
+- Bottleneck utama adalah gerbang kepemilikan: tiap modul harus bisa dijelaskan Patrick.
+- Sebagian fitur mungkin jarang atau tidak pernah dipakai; tetap dianggap asuransi kelengkapan.
+
+### Yang tidak berubah
+
+- Tidak ada big bang. Pengiriman tetap per modul/irisan, terverifikasi, TDD, CI gate, dan review adversarial.
+- Evidence teardown/REA hanya referensi perilaku dan kelengkapan. Dilarang menyalin kode hasil decompile.
+- Audit parity bukan pemangkas scope. Fungsinya: menentukan urutan prioritas, menyusun behavioral spec, dan menjadi master checklist kelengkapan.
+- Setiap fitur katalog punya status hidup: `evidence -> spec -> built -> verified-in-store`.
+
+## Remote visibility — requirement kelas satu
+
+KasirSendiri harus menyediakan cara aman bagi Patrick/pemilik untuk memantau data toko live dari luar jaringan toko. Contoh: toko beroperasi di Bengkulu, Patrick berada di Jogja dan tetap dapat melihat penjualan, stok, mutasi, kas, dan status sync terkini.
+
+Requirement minimum:
+
+1. **Read-only monitoring lebih dulu.** Remote viewer awal tidak perlu bisa mengubah data; kemampuan aksi remote dibahas terpisah.
+2. **Authenticated, tidak anonim.** Data toko tidak boleh terekspos publik hanya karena repo atau deployment bersifat public.
+3. **Live/near-live.** Data remote berasal dari server otoritatif atau feed replication dengan jeda yang jelas dan terlihat di UI.
+4. **Drill-down.** Angka ringkas harus bisa ditelusuri ke movement/transaksi sumber, konsisten dengan ledger.
+5. **Multi-lokasi.** Viewer harus membedakan lokasi utama, cabang, dan gudang.
+6. **Status operasional.** Viewer menunjukkan kapan data terakhir tersinkron dan apakah ada antrian offline/konflik.
+
+Konsekuensi arsitektur: server pusat tidak boleh hanya hidup sebagai proses desktop lokal yang tidak bisa dijangkau dari luar. Topologi final — VPS/cloud kecil, reverse tunnel, VPN/Tailscale, atau kombinasi — adalah **keputusan arsitektur besar yang harus diputuskan Patrick** sebelum implementasi remote access. Posting engine lokal tidak menunggu keputusan ini, tetapi API dan event log tidak boleh dirancang bertentangan dengannya.
+
+### Peran parity matrix master
+
+`docs/parity-matrix.md` menjadi checklist hidup seluruh katalog: setiap laporan, menu, config key, dan modul hardware satu baris. Status minimum:
+
+| Status | Arti |
+|---|---|
+| `evidence` | ada bukti perilaku/identifier/dokumentasi |
+| `spec` | perilaku ditulis sebagai requirement yang dapat dites |
+| `built` | implementasi terverifikasi test/CI |
+| `verified-in-store` | papa/Patrick memverifikasi di operasi nyata |
 
 ---
 

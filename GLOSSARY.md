@@ -5,3 +5,6 @@
 - **online-first**: operasi normal memakai server pusat; offline hanya darurat.
 - **stok**: hasil agregasi movement per item per lokasi, bukan kolom mutable.
 - **transfer**: pasangan movement keluar/masuk dengan `ref_id` yang sama.
+
+- **remote visibility**: kemampuan authenticated memantau data toko live/near-live dari luar jaringan toko, awalnya read-only dengan drill-down ke sumber movement.
+- **parity matrix master**: checklist hidup semua fitur katalog dengan status evidence → spec → built → verified-in-store.

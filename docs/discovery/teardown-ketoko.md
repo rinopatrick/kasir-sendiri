@@ -1,0 +1,434 @@
+# Teardown Ketoko.co.id — evidence dari binary KetokoD.exe
+
+Sumber: `C:\Program Files (x86)\Inspirasibiz\Ketoko.co.id Desktop\KetokoD.exe`
+(sha256 2d5686097a1716f366609f59eae6a461bed5a6d6d1c0893f3b6535fc3881062a)
+- Assembly: KetokoWPF v2.3.0.0, .NET Framework 4.7.1, x86, WPF (DevExpress v16.2)
+- 5.390 types, 42.391 methods, tidak di-obfuscate
+- Backend: PHP — https://psx-svc-001.ketoko.id (dari ktks.db / ttsurl)
+- Data utama di server mereka (SaaS); lokal cuma cache/config + template laporan .mrt (Stimulsoft)
+- Template laporan lokal: Faktur_Jual1.mrt, Laporan_Laba_Rugi.mrt, Laporan_Laba_RugiYTD.mrt
+
+Semua string di bawah diekstrak statis dari binary — bukti fitur, bukan rumor.
+
+## Resource PNG (peta menu/fitur) (76)
+
+- `add.png`
+- `akun_bukubesar.png`
+- `akun_depositpel.png`
+- `akun_depositsup.png`
+- `akun_jurnal.png`
+- `akun_kaskeluar.png`
+- `akun_kasmasuk.png`
+- `akun_kastrf.png`
+- `akun_saldoawal.png`
+- `akun_settingperk.png`
+- `assets_64.png`
+- `assets_sub_64.png`
+- `backup.png`
+- `bank.png`
+- `barcode_64.png`
+- `bayar_hutang.png`
+- `custdisplay.png`
+- `databasebackup.png`
+- `datasheet.png`
+- `delete.png`
+- `diskon.png`
+- `download.png`
+- `edit.png`
+- `emoney.png`
+- `excel.png`
+- `exit.png`
+- `gopay.png`
+- `group.png`
+- `gudang.png`
+- `home.png`
+- `informasi.png`
+- `item.png`
+- `item_keluar.png`
+- `item_masuk.png`
+- `item_opename.png`
+- `item_saldoawal.png`
+- `item_stok_min.png`
+- `jabatan.png`
+- `jenis.png`
+- `jenis_sub.png`
+- `kartu_stok.png`
+- `kasir.png`
+- `ketokoappl2.png`
+- `laporan.png`
+- `log-data.png`
+- `logout.png`
+- `merek.png`
+- `mnu_pengaturan.png`
+- `ongkir.png`
+- `pelanggan.png`
+- `pembelian.png`
+- `penjualan.png`
+- `penjualan_point.png`
+- `perakitan.png`
+- `periode.png`
+- `pesanan.png`
+- `point.png`
+- `printmob.png`
+- `returbeli.png`
+- `returjual.png`
+- `sales.png`
+- `satuan.png`
+- `service_order.png`
+- `share_128.png`
+- `shareinfo.png`
+- `sticky_note.png`
+- `supplier.png`
+- `teknisi.png`
+- `terminal.png`
+- `transfer_item.png`
+- `unit_service.png`
+- `update.png`
+- `upload.png`
+- `userakses01.png`
+- `wilayah.png`
+- `x.png`
+
+## Nama laporan (66)
+
+- `Laporan`
+- `Laporan Buku Bantu Hutang`
+- `Laporan Buku Besar`
+- `Laporan Buku Pembantu Piutang`
+- `Laporan Daftar Perkiraan`
+- `Laporan Daftar Teknisi`
+- `Laporan Daftar Unit Service`
+- `Laporan Data Aset`
+- `Laporan Data Jurnal`
+- `Laporan Deposit`
+- `Laporan Deposit Pelanggan`
+- `Laporan Deposit Supplier`
+- `Laporan Grafik Kas`
+- `Laporan Grafik Penjualan Harian`
+- `Laporan Hutang`
+- `Laporan Hutang Beredar`
+- `Laporan Item Keluar`
+- `Laporan Item Masuk`
+- `Laporan Item Opname`
+- `Laporan Item Tidak Laku`
+- `Laporan Item Transfer`
+- `Laporan Kas`
+- `Laporan Kas Keluar`
+- `Laporan Kas Masuk`
+- `Laporan Kas Transfer`
+- `Laporan Keuangan`
+- `Laporan Komisi Sales`
+- `Laporan Komisi Teknisi`
+- `Laporan Laba Jual`
+- `Laporan Master`
+- `Laporan Mutasi Hutang`
+- `Laporan Mutasi Item`
+- `Laporan Mutasi Piutang`
+- `Laporan Pembayaran E-Money`
+- `Laporan Pembayaran Hutang`
+- `Laporan Pembayaran Kartu Bayar`
+- `Laporan Pembayaran Komisi Sales`
+- `Laporan Pembayaran Piutang`
+- `Laporan Pembelian`
+- `Laporan Pembelian Per Item`
+- `Laporan Penjualan`
+- `Laporan Penjualan per Item`
+- `Laporan Penjualan per Supplier`
+- `Laporan Penyusutan`
+- `Laporan Perakitan`
+- `Laporan Perakitan Per Item`
+- `Laporan Persediaan`
+- `Laporan Pesanan Item Transfer`
+- `Laporan Pesanan Pembelian`
+- `Laporan Pesanan Penjualan`
+- `Laporan Pesanan Perakitan`
+- `Laporan Piutang`
+- `Laporan Piutang Beredar`
+- `Laporan Piutang Per Sales`
+- `Laporan Piutang Per Wilayah`
+- `Laporan Point Pelanggan`
+- `Laporan Proses Jadi`
+- `Laporan Proses Jadi Per Item`
+- `Laporan Retur Pembelian`
+- `Laporan Retur Penjualan`
+- `Laporan Riwayat Unit Service`
+- `Laporan Service`
+- `Laporan Service Order (SPK)`
+- `Laporan Stok Alokasi`
+- `Laporan Umur Hutang`
+- `Laporan Umur Piutang`
+
+## Config keys (permukaan kustomisasi) (71)
+
+- `CustDispSetData.KASIR_CUSTDISP_AKTIF`
+- `CustDispSetData.KASIR_CUSTDISP_DEVICE`
+- `CustDispSetData.KASIR_CUSTDISP_DISPNAME`
+- `CustDispSetData.KASIR_CUSTDISP_DISPNAME_PR`
+- `CustDispSetData.KASIR_CUSTDISP_INTERFACE`
+- `CustDispSetData.KASIR_CUSTDISP_KETR1`
+- `CustDispSetData.KASIR_CUSTDISP_KETR2`
+- `CustDispSetData.KASIR_CUSTDISP_OPTION`
+- `CustDispSetData.KASIR_CUSTDISP_PARITY`
+- `CustDispSetData.KASIR_CUSTDISP_PORT`
+- `MiniPrinterData.CMP_LOGO_KASIR_RATIO`
+- `PengaturanUmumData.CFG_AKTIF_PEMBULATAN_VIEW`
+- `PengaturanUmumData.CFG_ITEM_PEMBULATAN`
+- `PengaturanUmumData.CFG_PILIHAN_BIAYA`
+- `PengaturanUmumData.CFG_TAMPILHUPI_VIEW`
+- `PengaturanUmumData.DEFAULT_PAJAK`
+- `PengaturanUmumData.DEF_JATUH_TEMPO`
+- `PengaturanUmumData.DEF_PEL_UMUM`
+- `PengaturanUmumData.DESIGN_REPORT_VIEW`
+- `PengaturanUmumData.DIGIT_BERAT_TIMBANGAN`
+- `PengaturanUmumData.DIGIT_FLAG_TIMBANGAN`
+- `PengaturanUmumData.DIGIT_KD_ITEM_TIMBANGAN`
+- `PengaturanUmumData.FLAG_TIMBANGAN1`
+- `PengaturanUmumData.FLAG_TIMBANGAN2`
+- `PengaturanUmumData.FLAG_TIMBANGAN3`
+- `PengaturanUmumData.FLAG_TIMBANGAN_STATUS_VIEW`
+- `PengaturanUmumData.ITEM_MODE_BARIS`
+- `PengaturanUmumData.ITEM_MODE_EDIT`
+- `PengaturanUmumData.ITEM_MODE_TAMPIL`
+- `PengaturanUmumData.ITEM_TBG_GR`
+- `PengaturanUmumData.ITEM_TBG_KG`
+- `PengaturanUmumData.JML_DIGIT_HARGA`
+- `PengaturanUmumData.JML_DIGIT_JUMLAH`
+- `PengaturanUmumData.JML_DIGIT_PAJAK`
+- `PengaturanUmumData.JML_DIGIT_POT`
+- `PengaturanUmumData.LIMIT_PAGE_SEARCH`
+- `PengaturanUmumData.MIN_PROFIT_JUAL`
+- `PengaturanUmumData.MODE_DEPOSIT_DEPT`
+- `PengaturanUmumData.MODE_INPUT_HUPI`
+- `PengaturanUmumData.MODE_INPUT_KASIR`
+- `PengaturanUmumData.MODE_INPUT_KODEITEM_BARCODE`
+- `PengaturanUmumData.MODE_INPUT_TRF_ITEM`
+- `PengaturanUmumData.MODE_LACI_STATUS_VIEW`
+- `PengaturanUmumData.MODE_MODUL_TERBUKA`
+- `PengaturanUmumData.MODE_PILIH_ITEM_TRS`
+- `PengaturanUmumData.MODE_PISAH_NOTRANS_VIEW`
+- `PengaturanUmumData.MODE_POT_RET_HUPI`
+- `PengaturanUmumData.MSTR_EDIT_SHOW_VIEW`
+- `PengaturanUmumData.OPSI_CEK_POTBAYAR_KREDIT`
+- `PengaturanUmumData.OPSI_TAMPIL_STS_BYR_LNS_VIEW`
+- `PengaturanUmumData.OPSI_TERMHRG_TAMPILGAMBAR_VIEW`
+- `PengaturanUmumData.OPSI_TERMHRG_TAMPILSTOK_VIEW`
+- `PengaturanUmumData.OPSI_TMPL_LABELSUPEL_VIEW`
+- `PengaturanUmumData.PIL_OPSI_NILAI_PEMBULATAN`
+- `PengaturanUmumData.PJKPPN_TO_HPP`
+- `PengaturanUmumData.SET_AKUN_PERS_GUDANG_VIEW`
+- `PengaturanUmumData.SET_ALAMAT_LOGIN_KANTOR_VIEW`
+- `PengaturanUmumData.SET_JENIS_PAJAK`
+- `PengaturanUmumData.SET_TIPE_PPN`
+- `PengaturanUmumData.SHOW_IMAGE_TRS_VIEW`
+- `PengaturanUmumData.STOK_CEK_HABIS`
+- `PengaturanUmumData.TIME_ZONE`
+- `PengaturanUmumData.TRS_BATCHEXP_VIEW`
+- `PengaturanUmumData.TRS_EDIT_SHOW_VIEW`
+- `PengaturanUmumData.TRS_ITEM_ACCPNOL`
+- `PengaturanUmumData.TRS_JUAL_GNTI_PEL`
+- `PengaturanUmumData.TRS_JUAL_KONFIRM_HP_VIEW`
+- `PengaturanUmumData.TRS_KETDET_VIEW`
+- `PengaturanUmumData.TRS_KONFIRM_STOK_HABIS`
+- `PengaturanUmumData.TRS_MEREK_VIEW`
+- `PengaturanUmumData.TRS_SALES_VIEW`
+
+## API/web hints (29)
+
+- `"Ketoko.co.id Edisi Desktop Windows`
+- `#Login Aplikasi Ketoko.co.id Desktop`
+- `$Update Aplikasi Ketoko.co.id Desktop`
+- `,KetokoCore.Apps.TrxTools.DiskonPromoOnline+`
+- `/KetokoCore.Apps.TrxTools.DiskonPromoOnline+`
+- `/Resources/ketokoappl2.png`
+- `/Resources/ketokowpf.ico`
+- `=KetokoCore.Apps.Akuntansi.Penyusutan.PenyusutanProsesOnline+`
+- `@KetokoWPF, Version=2.3.0.0, Culture=neutral, PublicKeyToken=null`
+- `Daftar Ketoko Share`
+- `KETOKOWPF.EXE`
+- `Ketoko.co.id`
+- `Ketoko.co.id Desktop`
+- `Ketoko.co.id Desktop 1.0.0.0`
+- `KetokoCore.Apps.Akuntansi.Penyusutan`
+- `KetokoCore.Apps.TrxTools`
+- `KetokoCore.Model.Master`
+- `KetokoWPF`
+- `KetokoWPF.Properties`
+- `KetokoWPF.Properties.Resources.resources`
+- `KetokoWPF.Utils`
+- `KetokoWPF.Utils.BrowserBehavior`
+- `KetokoWPF.exe`
+- `KetokoWPF.exe.licenses`
+- `KetokoWPF.g.resources`
+- `OM4. Pada ketoko mobile, Modul Timbangan berlaku pada menu Penjualan dan Kasir.`
+- `XV2. Pada website ketoko.co.id, Modul Timbangan hanya berlaku pada menu Kasir Mode Lama.`
+- `ZX3. Pada ketoko desktop, Modul Timbangan berlaku pada menu Penjualan dan Kasir Mode Lama.`
+- `clr-namespace:KetokoWPF.Utils`
+
+## Import/Excel (40)
+
+- ` Excel`
+- ` Excel `
+- ` Excel-`
+- ` Excel. `
+- ` Import Data Pelanggan dari Excel`
+- ` Microsoft Excel `
+- ` bir Excel sayfas`
+- ` import`
+- ` zostavu s excelovsk`
+- `/Resources/excel.png`
+- `ButImport`
+- `Excel`
+- `Export Excel`
+- `IMPORT DATA STOK OPNAME`
+- `IMPORT DATASHEET ITEM`
+- `IMPORT SALDO AWAL ITEM`
+- `Import`
+- `Import Dari Excel`
+- `Import Data Item Jumlah`
+- `Import Data Item Level`
+- `Import Data Item Satu Harga `
+- `Import Data Item Satuan`
+- `Import Data Item Varian Jumlah`
+- `Import Data Item Varian Level`
+- `Import Data Sales dari Excel`
+- `Import Data Supplier dari Excel`
+- `Import Excel`
+- `Import Header :`
+- `ImportHeader`
+- `ImportHeader+$`
+- `InfoImport`
+- `InfoImport+`
+- `NCryptImportKey`
+- `an az excel t`
+- `ch excelovsk`
+- `es vers Excel. uniquement pour les valeurs num`
+- `get_ImportHeader`
+- `get_InfoImport`
+- `k import`
+- `ky excelovsk`
+
+## Hardware (40)
+
+- ` como un marco, pero sin relaci`
+- `'%PerbaikanNilaiSaldoHeader.KodeBarcode+$`
+- `.Penting : Logo hanya untuk printer POS thermal`
+- `/Resources/barcode_64.png`
+- `/Resources/custdisplay.png`
+- `Aktifkan Mode Kas Laci`
+- `AuthCetakOjMiniPrinter`
+- `Barcode`
+- `Barcode :`
+- `Barcode : `
+- `BarcodeSource`
+- `BarcodeSource+`
+- `Barcode_Satuan1`
+- `Barcode_Satuan2`
+- `Barcode_Satuan3`
+- `Barcode_Satuan4`
+- `Buka Laci [F2]`
+- `ButCetakBarcode`
+- `ButKasLaci`
+- `Cashdrawer`
+- `Cashdrawer :`
+- `Cashdrawer+`
+- `Cetak Barcode`
+- `Cetak Barcode Diskon Periode`
+- `Cetak Barcode Periode Promo`
+- `ClosePrinter`
+- `CustDispSetData`
+- `Desain Barcode :`
+- `EndDocPrinter`
+- `EndPagePrinter`
+- `HF1. Berat yang dipakai pada barcode timbangan adalah dalam satuan GRAM.`
+- `ItemSatuan.KodeBarcode+$`
+- `Jumlah barcode dicetak : `
+- `KASIR_CUSTDISP_AKTIF`
+- `KASIR_CUSTDISP_DEVICE`
+- `KASIR_CUSTDISP_DISPNAME`
+- `KASIR_CUSTDISP_DISPNAME_PR`
+- `KASIR_CUSTDISP_INTERFACE`
+- `KASIR_CUSTDISP_KETR1`
+- `KASIR_CUSTDISP_KETR2`
+
+## Fitur bisnis (point/deposit/hutang/retur/bundle/opname/dll) (80)
+
+- ` /Resources/akun_depositsaldo.png`
+- ` /Resources/jual_bayarpiutang.png`
+- ` Data Akun Pesanan Pembelian / PO`
+- ` Data Akun Pesanan Penjualan / SO`
+- ` Laporan Retur Penjualan per Item`
+- `!Laporan Buku Hutang Per Transaksi`
+- `"/Resources/pesan_transfer_item.png`
+- `"Laporan Buku Piutang Per Transaksi`
+- `"Laporan Pesanan Penjualan per Item`
+- `#/Resources/akun_saldoawalhutang.png`
+- `$"Mode Retur Pembelian dan Penjualan`
+- `$"Opsi Input Item pada Transfer Item`
+- `$/Resources/akun_saldoawalpiutang.png`
+- `$DBOU = Deposit Keluar (Dikembalikan)`
+- `&$PengaturanUmumData.MODE_DEPOSIT_DEPT+#`
+- `'%PerbaikanPointPelHeader.KodePelanggan+`
+- `(DBIN = Deposit Masuk (Kirim Ke Supplier)`
+- `(Tampil Tombol Ambil Point di Penjualan :`
+- `(le point ou le d`
+- `*Pengingat Hutang Piutang Sudah Jatuh Tempo`
+- `*Tampil Reminder Hutang Piutang`
+- `-Daftar Item yang masuk dalam Daftar Rakitan :`
+- `.,PengaturanUmumData.SET_AKUN_PERS_GUDANG_VIEW+`
+- `.Copy setting akuntansi dari dept atau gudang ?`
+- `0Biaya Overhead yang masuk dalam Daftar Rakitan :`
+- `4Biaya Tenaga Kerja yang masuk dalam Daftar Rakitan :`
+- `53Persediaan Barang Menggunakan Akun pada Dept/Gudang`
+- `64Opsi cek saldo deposit supplier/pelanggan per gudang`
+- `;9Stok barang yang diambil dari gudang yang dipilih diatas.`
+- `ACC_BELI_DEPOSIT`
+- `ACC_JUAL_DEPOSIT`
+- `ACC_RB_DEPOSIT`
+- `ACC_RJ_DEPOSIT`
+- `AProses ini berfungsi untuk menutup dan mengambil point pelanggan.`
+- `AccData.ACC_BELI_DEPOSIT+$`
+- `AccData.ACC_JUAL_DEPOSIT+$`
+- `AccData.ACC_RB_DEPOSIT+$`
+- `AccData.ACC_RJ_DEPOSIT+$`
+- `Acc_Deposit`
+- `Acc_Dppesanan`
+- `AcceptsReturn`
+- `Akses Gudang :`
+- `Ambil Point`
+- `Bayar Deposit :`
+- `Bayar Hutang`
+- `Bayar Piutang`
+- `BayarHeader.TotalRetur+`
+- `BeliHeader.DPPesanan+`
+- `BeliHeader.JmlDeposit+`
+- `ButHutang`
+- `ButNextHutang`
+- `ButNextPiutang`
+- `ButPiutang`
+- `ButPrevHutang`
+- `ButPrevPiutang`
+- `ButTambahHutang`
+- `ButTambahPiutang`
+- `ButTutupPoint`
+- `Cabang`
+- `DCDPPesanan`
+- `DPPesanan`
+- `DPPesananSisa`
+- `Daftar Proses Perakitan`
+- `DaftarGudang`
+- `Dana Deposit di Supplier :`
+- `Data Akun Hutang Piutang`
+- `Data Akun Retur Pembelian`
+- `Data Akun Retur Penjualan`
+- `Data Hutang`
+- `Data Piutang`
+- `DataDetail.Gudang+$`
+- `DataDetailRakitan`
+- `DataListHutang`
+- `DataListHutang+$`
+- `DataListPiutang`
+- `DataListPiutang+$`
+- `DataRakitanBarang`
+- `DataRakitanBarang+`
+- `DataRakitanBiaya`
+- `DataRakitanBiaya+`

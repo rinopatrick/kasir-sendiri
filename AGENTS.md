@@ -15,6 +15,7 @@ Invoke the skill when its phase arrives. Naming a skill is not enough; if the ha
 - Before merging any change → `code-review-and-quality`
 - Receiving review feedback → `receiving-code-review`
 - When parity-matrix items move into execution → `to-issues` + `triage`
+- Reverse-engineering/behavioral research → `reverse-engineer-anything`
 
 ### Canonical issue triage labels
 

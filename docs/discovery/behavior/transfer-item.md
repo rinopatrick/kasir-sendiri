@@ -30,6 +30,12 @@ Pesanan transfer serupa tetapi berbasis `PesanItTrfHeader/Detail`; `ReadOnlyDite
 
 `Keluar Dari` disabled; `Masuk Ke` combo non-text-editable; pesanan readonly+lookup; qty numerik; grid daftar dan ringkasan readonly. `ReadOnlyDiterima` adalah validasi state eksplisit di level view-model.
 
+## Pertanyaan keputusan terbuka
+
+> Bukan spec dan bukan kesalahan implementasi. Kandidat keputusan D-series; diputuskan saat modul transfer diperdalam.
+
+- Ketoko memakai lifecycle dua lapis (pesanan transfer → transfer aktual). KasirSendiri V1 memakai satu lifecycle (draft→dikirim→diterima). Adopsi dua-lapis atau pertahankan simplifikasi — diputuskan saat modul transfer diperdalam.
+
 ## Pertanyaan terbuka
 
 - Status exact pesanan transfer dan transisi legalnya.

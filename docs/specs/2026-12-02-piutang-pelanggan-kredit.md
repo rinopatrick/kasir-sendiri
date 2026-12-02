@@ -249,7 +249,7 @@ Error API harus membedakan validasi input, pelanggan tidak valid, limit blocked,
 - Always: validasi server-side, transaksi atomic untuk uang+inventory+piutang, immutable documents, audit actor.
 - Always: TDD, `npm run verify`, screenshot evidence untuk UI.
 - Ask first: auth/permission model baru, dependency baru, import/migration data produksi, UI admin penuh.
-- Never: dokumen piutang manual bebas, delete/update allocation posted, reversal inventory dianggap refund, hardcode tepat tiga dimensi limit, payment gateway/QR dinamis.
+- Never: dokumen piutang manual bebas, delete/update allocation posted, reversal inventory dianggap refund, hardcode tepat tiga dimensi limit, payment gateway/QR dinamis, permission enforcement yang hanya kosmetik client-side.
 
 ## Decision points yang harus dijawab owner sebelum implementasi
 
@@ -258,7 +258,7 @@ Error API harus membedakan validasi input, pelanggan tidak valid, limit blocked,
 3. **Default enforcement awal.** Untuk toko owner, tiap dimensi default `allow`, `warn`, atau `block`? Rekomendasi draft: `warn` agar visibilitas muncul tanpa mengganggu operasional awal, tetapi ini keputusan owner.
 4. **Scope enforcement.** Storewide saja atau perlu override per pelanggan? Rekomendasi schema menyiapkan override, UI hanya storewide dulu.
 5. **Override saat `block`.** Apakah block benar-benar berhenti, atau admin/supervisor dapat override berpermission? Jika override wajib ada, auth/permission menjadi prerequisite yang lebih besar.
-6. **Auth/permission prerequisite.** Apakah owner menerima V1 piutang dengan actor masih client-asserted seperti slice payment, atau modul auth/permission minimal harus dibangun dulu? Rekomendasi jujur: core piutang bisa dibangun dulu, tetapi write-off/override/manual correction tidak boleh masuk sebelum permission nyata.
+6. **Auth/permission prerequisite.** Apakah owner menerima V1 piutang dengan actor masih client-asserted seperti slice payment, atau modul auth/permission minimal harus dibangun dulu? Rekomendasi jujur: core piutang dapat dibangun dulu hanya bila owner sadar identitas masih trust-based; write-off/override/manual correction tidak boleh masuk sebelum permission nyata. Jika permission ikut dibangun, otoritasnya wajib server-side dan coverage endpoint harus total; UI hanya menyembunyikan, bukan mengamankan.
 7. **Pelanggan wajib untuk kredit.** Rekomendasi: ya, tidak ada kredit walk-in. Mohon konfirmasi.
 8. **Jatuh tempo per transaksi.** Apakah kasir boleh mengubah default due date pelanggan saat sale? Jika pelanggan belum punya default, apakah kasir wajib mengisi atau sale ditolak? Rekomendasi: due date wajib untuk kredit; kasir boleh mengisi/mengubah sebagai data tercatat, tanpa cap hardcoded; batas operasional configurable bila dibutuhkan.
 9. **Semantics `total_paid`.** Setujukah pemisahan `total_tendered` vs `total_financed` agar kredit tidak dianggap uang masuk? Rekomendasi: ya.

@@ -5,7 +5,7 @@ Status: draft untuk review owner.
 ## Keputusan owner final
 
 1. Split payment nyata: dialog pembayaran multi-baris; Tunai, QRIS, Transfer/Debit dapat diisi independen. Total Bayar adalah jumlah semua kanal; selisih dinamis menampilkan kurang/kembali.
-2. QRIS adalah kanal first-class tersendiri dengan settlement bank, bukan debit. Settlement bank awal toko: Sinarmas.
+2. QRIS adalah kanal first-class tersendiri dengan settlement bank, bukan debit. Fakta lapangan owner 2026-12-02: toko tidak punya EDC sama sekali; selama ini catatan debit Sinarmas memang uang QRIS, tidak ada kartu debit tercampur. Settlement bank awal toko: Sinarmas. Bank/e-money tetap master data extensible sesuai visi produk generik.
 3. Kredit ditunda satu iterasi karena menyeret piutang/pelanggan; modul sendiri.
 4. Bank adalah master data kecil yang dapat ditambah. Evidence dropdown/master Ketoko: BCA, MANDIRI, BRI, BSI, NANO, BTN.
 5. Sesi laci dibuka dengan modal awal dan ditutup dengan input hitung fisik. Sistem menghitung serta mencatat selisih. Ini diferensiasi dari Ketoko. Aktor/kasir bernama.
@@ -41,8 +41,21 @@ Kasir dapat menyimpan penjualan dengan pembayaran multi-kanal, menghitung kurang
 - Kredit/piutang/pelanggan.
 - Struk/print fisik/customer display.
 - Settlement reconciliation bank lanjutan.
+- Attachment bukti bayar/transaction-row evidence.
 - Sinkronisasi offline.
 - Edit/hapus pembayaran setelah posting; koreksi tetap reversal/admin sesuai prinsip permissioning.
+
+## Rekomendasi scope — attachment bukti bayar
+
+Evidence owner 2026-12-02: kasir memfoto bukti QRIS lalu mengirimnya ke grup WhatsApp toko. Praktik ini berfungsi ganda sebagai monitoring remote pemilik, sehingga memperkuat pain visibilitas.
+
+Rekomendasi jujur: **jangan masukkan attachment ke scope slice payment ini; jadikan slice berikutnya persis sesudahnya**. Alasan: slice payment sudah memuat tiga perubahan berisiko tinggi sekaligus — split payment multi-kanal, master bank, dan sesi laci/hitung fisik. Attachment menambah permukaan file storage, kompresi/retensi, linking immutable ke transaksi, akses/privasi, dan UX upload/capture. Memaksakannya sekarang meningkatkan risiko payment correctness dan drawer reconciliation setengah matang.
+
+Namun desain slice ini tidak boleh menutup jalan: payment allocation dan/atau sale harus cukup stabil untuk nanti diberi attachment generik tanpa rewrite. Attachment iterasi berikutnya harus generik, bukan khusus QRIS: bukti QRIS, nota supplier, bukti kirim, dan dokumen transaksi lain.
+
+## Postur delivery
+
+Owner 2026-12-02: bangun dengan ketelitian penuh, jangan seadanya. Pipeline spec-spec berikutnya boleh disusun paralel selama tidak menyentuh file yang sama dengan implementasi aktif; conveyor tidak boleh nganggur. Disiplin serial merge di shared codebase tetap tidak berubah.
 
 ## Acceptance criteria
 

@@ -1,6 +1,6 @@
 # Draft Spec — Iterasi Kasir: Pembayaran Multi-Kanal, Kembalian, dan Sesi Laci
 
-Status: draft untuk review owner.
+Status: final sebagai input implementasi owner 2026-12-02; menunggu gerbang review owner.
 
 ## Keputusan owner final
 
@@ -73,10 +73,13 @@ Owner 2026-12-02: bangun dengan ketelitian penuh, jangan seadanya. Pipeline spec
 
 1. Kembalian dianggap keluar dari laci tunai. Karena itu expected cash sesi = modal awal + allocation tunai - total kembalian.
 2. Satu sesi laci terbuka per location+device; kasir bernama dicatat pada sesi dan sale.
-3. Kanal awal dikonfigurasi sebagai data master: cash, qris, transfer_debit; QRIS tetap pencatatan murni tanpa integrasi.
+3. Kanal awal dikonfigurasi sebagai data master: cash, qris, transfer_debit; QRIS tetap pencatatan murni tanpa integrasi. Kanal yang memengaruhi laci tunai juga bersifat data (`affects_cash_drawer`), bukan hardcoded `cash`.
 4. Allocation non-tunai wajib memilih bank/e-money settlement; tunai tidak.
 5. Nominal allocation adalah uang yang diterima gross; kelebihan gabungan menjadi kembalian.
 6. Attachment tidak masuk scope slice ini sesuai rekomendasi; keputusan final tetap di gerbang owner.
+7. Aktor penutup laci dicatat terpisah (`closed_by`); V1 shell mengirim kasir sesi sebagai penutup default sampai ada evidence kebutuhan aktor penutup berbeda.
+8. V1 shell menyediakan pemilihan lokasi kerja; satu device shell masih memakai device id `client-shell` sampai identitas device/auth dibuat.
+9. Reversal pembayaran/refund belum dimodelkan di slice ini karena kanal refund bisa berbeda dari kanal penerimaan; otomatis membalik payment allocation berpotensi mencatat fiksi. Ini decision point iterasi reversal/refund. Movement inventory reversal yang sudah ada tidak boleh dianggap refund uang otomatis.
 
 ## Backlog / iterasi berikutnya — evidence owner 2026-12-02
 

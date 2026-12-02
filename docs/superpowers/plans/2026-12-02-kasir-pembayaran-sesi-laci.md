@@ -14,6 +14,9 @@
 4. Non-cash allocations require a settlement bank/e-money row. Cash does not.
 5. Payment allocation amounts are gross tendered amounts; overpayment becomes combined change.
 6. Attachments are not in this slice, as recommended in spec.
+7. Drawer-closing actor is stored separately (`closed_by`); V1 shell submits the session cashier as the default closer until evidence requires a different closer.
+8. V1 shell exposes a working-location selector, while device identity remains the fixed `client-shell` until auth/device modeling exists.
+9. Payment refund/reversal is not modeled here because refund channels can differ from tender channels; existing inventory reversal must not be treated as automatic money refund.
 
 ## Tasks
 

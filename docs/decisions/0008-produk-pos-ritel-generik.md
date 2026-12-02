@@ -27,3 +27,16 @@ KasirSendiri adalah **produk POS ritel generik**, bukan sistem internal yang keb
 ## Scope saat ini
 
 Tidak ada perubahan scope untuk slice payment yang sedang berjalan. Decision ini constraint untuk semua modeling ke depan.
+
+## Misi verbatim pemilik toko
+
+Misi dari pemilik toko — ayah owner, pemilik sesungguhnya, dituturkan owner 2026-12-02:
+
+> aplikasi baru yang GRATIS, semua fitur Ketoko ada, dan lebih bagus.
+
+Implikasi permanen: constraint gratis berarti tidak ada dependency berlisensi/berlangganan dalam stack. Ini sudah selaras dengan arsitektur local-first SQLite saat ini, tetapi harus menjadi checklist permanen untuk setiap keputusan dependency ke depan:
+
+- dependency runtime tidak boleh memerlukan lisensi berbayar/subscription;
+- service eksternal wajib bersifat opsional, bukan syarat menjalankan POS;
+- fitur inti harus tetap berjalan tanpa biaya recurring;
+- jika suatu dependency gratis hanya untuk tier tertentu atau punya copyleft/commercial restriction, keputusan harus dievaluasi eksplisit sebelum masuk.

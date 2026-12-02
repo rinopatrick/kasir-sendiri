@@ -106,11 +106,23 @@ Yang TIDAK berubah (fisika, bukan opini):
 3. ANTI-SLOP: dilarang generic AI UI — gradient ungu, card generik tanpa tujuan, hero besar tidak relevan. Setiap layar wajib lolos review anti-slop sebelum merge.
 4. Grounding: layout digali dari evidence nyata layar Ketoko di docs/discovery, bukan imajinasi.
 
-## D10 - Transfer berstatus dan in-transit global (diputuskan Patrick, 1 Des)
+## D10 - Transfer berstatus dan in-transit global (diputuskan Patrick, 1 Des; SUPERSEDED oleh D10A, 2 Des)
 
 1. Workflow transfer resmi = `dikirim -> diterima`; in-transit terlihat terpisah. Ini menggantikan preferensi discovery lama yang menganggap transfer langsung muncul di tujuan.
 2. Draft transfer adalah niat dan tidak menggerakkan stok. Movement ledger hanya mencatat kenyataan: stok bergerak saat dikirim/diterima.
 3. In-transit memakai satu pseudo-location global; lane asal/tujuan disimpan sekali di transfer header, lalu tampilan dihitung dari fakta itu.
 4. Client shell memakai React + Vite. Ini deviasi sah dari rencana vanilla demo tipis karena layar kasir padat-interaktif dan aplikasi akan tumbuh ke ratusan layar.
 5. Kasir V1 tunai tunggal tanpa payment detail. Iterasi berikutnya setelah slice ini wajib kembalian (`terima uang -> hitung kembalian`); itu napas operasional kasir, bukan backlog terbuka.
+
+## D10A - Amandemen D10: transfer instan tanpa in-transit (diputuskan Patrick, 2 Des)
+
+Evidence owner dari gerbang Kartu Stok: praktik toko tidak pernah menanyakan status barang-di-jalan ke komputer; pertanyaan itu selalu diselesaikan lewat telepon ke pemilik. Komputer di toko ini adalah kaca spion/pencatatan belakangan, bukan instrumen live.
+
+Rationale owner: kalau tidak ada yang pernah menutup status terima, angka in-transit menumpuk menjadi fiksi permanen. Fitur yang bohong lebih buruk daripada fitur yang tidak ada.
+
+Keputusan baru:
+1. Transfer satu langkah instan: posting langsung memindahkan stok dari lokasi asal ke tujuan secara atomik.
+2. Tidak ada status draft/dikirim/diterima dan tidak ada pseudo-location in-transit.
+3. Movement ledger tetap immutable: baris transfer menyimpan tanggal, qty, ref, lane, actor; koreksi tetap lewat reversal.
+4. React+Vite dan catatan kasir V1 dari D10 tetap berlaku; hanya bagian workflow transfer/in-transit yang superseded.
 

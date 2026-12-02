@@ -34,9 +34,6 @@ function assertText(value: string, name: string): void {
 function assertId(value: number, name: string): void {
   if (!Number.isSafeInteger(value) || value <= 0) throw new Error(`${name} must be a positive integer`);
 }
-function assertTransferLocationId(value: number, name: string): void {
-  if (!Number.isSafeInteger(value) || value < 0) throw new Error(`${name} must be zero or positive integer`);
-}
 function assertFinite(value: number, name: string): void {
   if (!Number.isFinite(value)) throw new Error(`${name} must be finite`);
 }
@@ -176,7 +173,7 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
 }
 
 export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: PostingPolicy): PostingResult {
-  assertBase(input); assertTransferLocationId(input.fromLocationId, 'fromLocationId'); assertTransferLocationId(input.toLocationId, 'toLocationId'); assertPositiveQty(input.qty); assertPolicy(policy);
+  assertBase(input); assertId(input.fromLocationId, 'fromLocationId'); assertId(input.toLocationId, 'toLocationId'); assertPositiveQty(input.qty); assertPolicy(policy);
   if (input.fromLocationId === input.toLocationId) throw new Error('transfer locations must differ');
   return executePosting(db, input.idempotencyKey, { op: 'transfer', input, policy }, () => {
     assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy, input.actor);

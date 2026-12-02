@@ -7,8 +7,8 @@ Status: approved oleh Patrick, 1 Des 2026. Siap masuk implementation plan.
 Membuat client shell pertama untuk operasional toko dengan tiga irisan yang saling membuktikan movement ledger:
 
 1. **Kasir sederhana** — scan/input item, qty, lihat total, simpan penjualan.
-2. **Stok 3 lokasi** — tabel manusiawi untuk utama/cabang/gudang/in-transit, dengan drill-down ke movement rows.
-3. **Transfer berstatus** — workflow `dikirim → diterima`; stok in-transit terlihat terpisah, bukan langsung masuk tujuan.
+2. **Stok 3 lokasi** — tabel manusiawi untuk utama/cabang/gudang, dengan drill-down ke movement rows.
+3. **Transfer instan** — satu langkah atomik dari lokasi asal ke tujuan, tanpa status pending/in-transit.
 
 User utama: kasir pagi dan pemilik sore. Sukses berarti kasir bisa input penjualan sederhana, pemilik bisa membaca stok lintas lokasi, dan transfer tidak menjadi angka magic.
 
@@ -58,7 +58,6 @@ Tabel ringkasan per item:
 - utama
 - cabang
 - gudang
-- in-transit
 - total
 
 Klik angka/lokasi membuka **Kartu Stok** per item+lokasi, mengikuti behavioral reference `docs/discovery/behavior/kartu-stok.md`:
@@ -72,22 +71,22 @@ Klik angka/lokasi membuka **Kartu Stok** per item+lokasi, mengikuti behavioral r
 
 Requirement eksplisit: tabel manusiawi, bukan JSON.
 
-### 4. Transfer berstatus
+### 4. Transfer instan
 
 Workflow:
 
-1. Buat transfer draft/permintaan dari lokasi asal ke tujuan.
-2. `dikirim` memindahkan stok keluar dari asal ke pseudo-location/system bucket `in-transit`.
-3. In-transit terlihat terpisah di tabel stok.
-4. `diterima` memindahkan stok dari in-transit ke tujuan.
-5. Transfer yang belum diterima tetap bisa dilacak lewat ref/dokumen transfer.
+1. User mencatat transfer dari lokasi asal ke tujuan.
+2. Posting langsung memindahkan stok secara atomik dari asal ke tujuan.
+3. Tidak ada draft, status dikirim/diterima, atau in-transit.
+4. Riwayat transfer diturunkan dari immutable movement rows ber-`ref_id`.
+5. Kartu Stok tetap menampilkan transfer sebagai keluar di asal dan masuk di tujuan.
 
-Ledger tetap immutable. Status workflow boleh berada di header/dokumen transfer; movement rows tetap fakta stok. Koreksi tetap reversal/adjust, bukan edit movement.
+Ledger tetap immutable. Koreksi tetap reversal/adjust, bukan edit movement.
 
 ## Proposed technical direction
 
 - Backend awal: Node TypeScript service layer memakai schema/posting engine yang sudah ada.
-- Schema perlu diekstensi untuk transfer header/status dan pseudo-location `in-transit`.
+- Tidak perlu schema transfer header/status; movement ledger yang ada cukup.
 - Frontend: web client TypeScript.
 - Styling: CSS khusus operational UI; bukan template visual generik.
 
@@ -142,10 +141,10 @@ Ledger tetap immutable. Status workflow boleh berada di header/dokumen transfer;
 
 1. Kasir dapat membuat sale valid minimal satu item dan melihat total.
 2. Sale yang melanggar floor/permission/negative stock ditolak dengan pesan manusiawi.
-3. Stok utama/cabang/gudang/in-transit dihitung dari movement rows, bukan kolom mutable.
+3. Stok utama/cabang/gudang dihitung dari movement rows, bukan kolom mutable.
 4. Drill-down angka stok menampilkan movement rows dalam tabel yang bisa dibaca manusia.
-5. Transfer `dikirim` menurunkan stok asal dan menaikkan in-transit, belum menaikkan tujuan.
-6. Transfer `diterima` menurunkan in-transit dan menaikkan tujuan.
+5. Transfer instan menurunkan stok asal dan menaikkan tujuan dalam satu posting atomik.
+6. Riwayat transfer dapat dilacak lewat ref movement rows.
 7. Semua flow di atas tercakup test.
 8. UI lolos review anti-slop sebelum merge.
 
@@ -167,8 +166,7 @@ Ledger tetap immutable. Status workflow boleh berada di header/dokumen transfer;
 
 ## Approved decisions
 
-1. Transfer `dikirim → diterima` + in-transit terpisah resmi menjadi D10.
+1. D10 workflow berstatus/in-transit **superseded** oleh D10A: transfer instan tanpa in-transit, berdasarkan evidence owner bahwa komputer toko adalah kaca spion pencatatan belakangan.
 2. Frontend memakai React + Vite. Ini deviasi sah dari rencana vanilla demo tipis karena layar kasir padat-interaktif dan akan tumbuh besar.
-3. Satu pseudo-location global `in-transit`; lane asal/tujuan disimpan sekali di transfer header.
-4. Draft transfer tidak menggerakkan stok. Draft adalah niat; ledger mencatat kenyataan.
-5. Kasir V1 tunai tunggal tanpa payment detail. Iterasi berikutnya setelah slice ini wajib kembalian (`terima uang → hitung kembalian`), bukan backlog terbuka.
+3. Riwayat transfer diturunkan dari movement rows ber-ref; tidak ada transfer header/status terpisah.
+4. Kasir V1 tunai tunggal tanpa payment detail. Iterasi berikutnya setelah slice ini wajib kembalian (`terima uang → hitung kembalian`), bukan backlog terbuka.

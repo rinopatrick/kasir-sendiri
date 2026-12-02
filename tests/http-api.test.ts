@@ -41,25 +41,23 @@ test('sale endpoint posts sale and validation errors are human-readable JSON', a
   await close(server);
 });
 
-test('transfer endpoint sequence follows draft send receive stock lifecycle', async () => {
+test('transfer endpoint posts instant transfer without in-transit or lifecycle actions', async () => {
   const { server, port } = await fixture();
-  const created = await call(port, 'POST', '/api/transfers', { itemId: 1, fromLoc: 1, toLoc: 2, qty: 1 });
-  assert.equal(created.status, 201); assert.equal(created.json.status, 'draft');
-  assert.equal((await call(port, 'POST', `/api/transfers/${created.json.id}/send`, { idempotencyKey: 'send-api-1' })).status, 200);
-  let stock = (await call(port, 'GET', '/api/stock/summary')).json;
+  const created = await call(port, 'POST', '/api/transfers', { itemId: 1, fromLoc: 1, toLoc: 2, qty: 1, idempotencyKey: 'transfer-api-1', note: 'restock cabang' });
+  assert.equal(created.status, 201); assert.match(created.json.refId, /^TRF-/); assert.equal('status' in created.json, false);
+  const stock = (await call(port, 'GET', '/api/stock/summary')).json;
   const row = stock.find((entry: { sku: string }) => entry.sku === 'SP-59');
-  assert.equal(row.quantities['0'], 1); assert.equal(row.quantities['2'] ?? 0, 0);
-  assert.equal((await call(port, 'POST', `/api/transfers/${created.json.id}/receive`, { idempotencyKey: 'receive-api-1' })).status, 200);
-  stock = (await call(port, 'GET', '/api/stock/summary')).json;
-  const rowAfter = stock.find((entry: { sku: string }) => entry.sku === 'SP-59');
-  assert.equal(rowAfter.quantities['0'], 0); assert.equal(rowAfter.quantities['2'], 1);
+  assert.equal(row.quantities['1'], 4); assert.equal(row.quantities['2'], 1); assert.equal(row.quantities['0'] ?? 0, 0);
+  const transfers = (await call(port, 'GET', '/api/transfers')).json;
+  assert.equal(transfers[0].qty, 1); assert.equal(transfers[0].note, 'restock cabang'); assert.equal('status' in transfers[0], false);
+  assert.equal((await call(port, 'POST', '/api/transfers/1/send', { idempotencyKey: 'obsolete' })).status, 404);
   await close(server);
 });
 
 test('bootstrap and movement drilldown endpoints return operational data', async () => {
   const { server, port } = await fixture();
   const boot = (await call(port, 'GET', '/api/bootstrap')).json;
-  assert.equal(boot.locations.some((row: { name: string }) => row.name === 'in-transit'), true);
+  assert.equal(boot.locations.some((row: { name: string }) => row.name === 'in-transit'), false);
   assert.equal(boot.items.some((row: { sku: string }) => row.sku === 'SP-59'), true);
   const rows = (await call(port, 'GET', '/api/items/1/movements?locationId=1')).json;
   assert.equal(rows[0].type, 'purchase');

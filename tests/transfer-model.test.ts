@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextTransferAction } from '../src/client/screens/transfer-model.ts';
+import { transferLane } from '../src/client/screens/transfer-model.ts';
 
-test('next action follows draft dikirim diterima', () => {
-  assert.equal(nextTransferAction('draft'), 'send');
-  assert.equal(nextTransferAction('dikirim'), 'receive');
-  assert.equal(nextTransferAction('diterima'), null);
+test('transfer lane uses source and destination names', () => {
+  assert.equal(transferLane({ refId: 'TRF-1', itemId: 1, qty: 2, fromLoc: 1, toLoc: 2, createdAt: '', actorId: '', note: null }, [{ id: 1, name: 'utama' }, { id: 2, name: 'cabang' }]), 'utama → cabang');
 });

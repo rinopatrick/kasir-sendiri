@@ -1,7 +1,7 @@
 import { createServer as createNodeServer, type Server } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { postSale, type Actor, type PostingPolicy } from '../posting.ts';
-import { createTransferDraft, listTransfers, receiveTransfer, sendTransfer } from '../transfers.ts';
+import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
 
 const saleActor: Actor = { id: 'kasir-ui', role: 'cashier', permissions: [] };
@@ -63,20 +63,12 @@ export function createServer(db: DatabaseSync): Server {
       }
       if (req.method === 'POST' && path === '/api/transfers') {
         const body = asRecord(await readBody(req));
-        const id = createTransferDraft(db, {
+        const result = postInstantTransfer(db, {
           itemId: num(body, 'itemId'), fromLoc: num(body, 'fromLoc'), toLoc: num(body, 'toLoc'), qty: num(body, 'qty'),
-          actor: transferActor, note: typeof body.note === 'string' ? body.note : undefined,
-        });
-        return sendJson(res, 201, listTransfers(db).find((transfer) => transfer.id === id));
-      }
-      const actionMatch = path.match(/^\/api\/transfers\/(\d+)\/(send|receive)$/);
-      if (req.method === 'POST' && actionMatch) {
-        const body = asRecord(await readBody(req));
-        const input = { actor: transferActor, deviceId, idempotencyKey: text(body, 'idempotencyKey') };
-        const result = actionMatch[2] === 'send'
-          ? sendTransfer(db, Number(actionMatch[1]), input, policy)
-          : receiveTransfer(db, Number(actionMatch[1]), input, policy);
-        return sendJson(res, 200, result);
+          actor: transferActor, deviceId, idempotencyKey: text(body, 'idempotencyKey'),
+          note: typeof body.note === 'string' ? body.note : undefined,
+        }, policy);
+        return sendJson(res, 201, listTransfers(db).find((transfer) => transfer.refId === result.refId));
       }
       sendJson(res, 404, { error: 'not found' });
     } catch (error) {

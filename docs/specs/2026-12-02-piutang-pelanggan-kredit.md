@@ -8,6 +8,7 @@ Status: proposed for owner review, 2026-12-02. **Implementasi dilarang mulai seb
 - `docs/discovery/behavior/kas-masuk-keluar-pembayaran.md` — `Bayar Kredit` sebagai kanal kasir; dokumen piutang ditarik, tidak diketik manual; pembayaran piutang multi-dokumen.
 - `docs/discovery/behavior/penjualan-kasir.md` — pelanggan dan jatuh tempo ada di layar kasir.
 - `docs/discovery/behavior/migrasi-ekspor-data.md` — piutang berjalan dapat diekspor sebagai sisa per faktur; template pembuka berisi customer, no transaksi asal, tanggal, tanggal jatuh tempo, sisa, tipe.
+- `docs/discovery/behavior/permission-hak-akses.md` — Ketoko memiliki permission granular `mKasirAktifKredit` untuk jual kredit dan `mBayarPiutang` untuk pembayaran piutang, di dalam matriks modul × open/new/edit/delete.
 - `docs/decisions/0007-visibilitas-di-atas-pembatasan.md` — enforcement limit configurable; audit adalah enforcement utama.
 - `docs/decisions/0008-produk-pos-ritel-generik.md` — tidak ada cap arbitrer; dimensi limit dan perilaku enforcement harus data/config, bukan konstanta.
 - `docs/decisions/0009-payment-ppob-remote-visibility.md` — config-driven enforcement sejalan dengan doktrin owner.
@@ -164,6 +165,7 @@ Decision point penting: apakah `total_paid` dipertahankan sebagai jumlah seluruh
 
 - Kasir membuat piutang manual tanpa sale — harus impossible di API normal.
 - Kasir memakai kredit untuk pelanggan umum/walk-in — harus ditolak kecuali owner mengizinkan.
+- Kasir tanpa hak menjual kredit atau menekan pembayaran piutang — capability permission harus dimodelkan meski enforcement auth penuh masih decision point.
 - Kasir membayar piutang memakai kanal kredit sehingga piutang berpindah/berlipat tanpa uang masuk — harus ditolak.
 - Kasir menaikkan limit pelanggan lalu berjualan kredit — perubahan limit harus audit dan permission/admin surface menjadi decision point.
 - Kasir membayar faktur yang sama dua kali lewat retry/double-click — idempotency harus mencegah duplikasi.
@@ -271,6 +273,7 @@ Error API harus membedakan validasi input, pelanggan tidak valid, limit blocked,
 18. **Scope pelanggan/lokasi.** Apakah limit dan outstanding pelanggan dihitung global across semua lokasi, atau per lokasi? Rekomendasi: global untuk risk customer, dengan origin location tetap tercatat per faktur untuk reporting; pembayaran dapat dilakukan di lokasi mana pun selama audit location/device jelas.
 19. **Sesi laci untuk cicilan.** Apakah pembayaran piutang di kasir wajib terikat open drawer session seperti sale, termasuk bila seluruh pembayaran non-tunai? Rekomendasi: ya untuk operasional kasir; jalur backoffice tanpa laci bisa ditambah nanti bila ada evidence.
 20. **Pembuatan pelanggan dari kasir.** Apakah kasir boleh membuat pelanggan baru inline saat transaksi, atau pelanggan hanya dibuat lewat master/admin? Rekomendasi: kasir boleh membuat identitas minimal inline untuk throughput, tetapi limit kredit/enforcement hanya lewat permukaan admin yang diaudit.
+21. **Permission kredit/piutang.** Evidence Ketoko memiliki `mKasirAktifKredit` dan `mBayarPiutang` sebagai permission terpisah. Apakah KasirSendiri mengikuti pemisahan ini? Rekomendasi: ya, modelkan capability `credit-sale` dan `receivable-payment` terpisah walau enforcement auth nyata mungkin slice prerequisite/berikutnya.
 
 ## Asumsi desain yang dipakai hanya untuk menyusun draft, bukan keputusan final
 

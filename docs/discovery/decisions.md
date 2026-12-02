@@ -126,3 +126,9 @@ Keputusan baru:
 3. Movement ledger tetap immutable: baris transfer menyimpan tanggal, qty, ref, lane, actor; koreksi tetap lewat reversal.
 4. React+Vite dan catatan kasir V1 dari D10 tetap berlaku; hanya bagian workflow transfer/in-transit yang superseded.
 
+
+## Owner direction — permissioning through visibility, not removal (2026-12-02)
+
+Owner direction 2026-12-02: fitur koreksi tidak dihapus karena takut fraud; yang diatur adalah aksesnya. Permukaan kasir harus minimal: barang masuk, barang keluar/penjualan. Koreksi stok/opname adalah wilayah pemilik. Fraud ditangani lewat visibilitas audit — semua tercatat dan bisa dicek belakangan — bukan dengan mempreteli sistem.
+
+Prinsip ini menjaga sistem tetap operasional lengkap tanpa membuka kuasa berlebih di meja kasir. Permissioning menentukan siapa boleh memakai fitur; immutable audit trail memastikan penyalahgunaan terlihat.

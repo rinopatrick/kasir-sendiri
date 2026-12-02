@@ -32,12 +32,25 @@ async function close(server: import('node:http').Server): Promise<void> {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 }
 
-test('sale endpoint posts sale and validation errors are human-readable JSON', async () => {
+test('sale endpoint posts atomic split payment sale through open drawer session', async () => {
   const { server, port } = await fixture();
-  const response = await call(port, 'POST', '/api/sales', { itemId: 1, locationId: 1, qty: 2, unitPrice: 12000, idempotencyKey: 'sale-api-1' });
-  assert.equal(response.status, 201);
-  const bad = await call(port, 'POST', '/api/sales', { itemId: 1, locationId: 1, qty: 99, unitPrice: 12000, idempotencyKey: 'sale-api-2' });
-  assert.equal(bad.status, 400); assert.match(bad.json.error, /insufficient stock/i);
+  const bank = await call(port, 'POST', '/api/banks', { name: 'BCA', kind: 'bank' });
+  assert.equal(bank.status, 201);
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, cashierId: 'kasir-pagi', openingFloat: 100000, idempotencyKey: 'open-api-1' });
+  assert.equal(opened.status, 201);
+  const sale = await call(port, 'POST', '/api/sales', {
+    locationId: 1, cashSessionId: opened.json.sessionId, cashierId: 'kasir-pagi', idempotencyKey: 'sale-api-1',
+    lines: [{ itemId: 1, qty: 2, unitPrice: 12000 }],
+    payments: [{ channelCode: 'cash', amount: 15000 }, { channelCode: 'qris', amount: 10000, bankId: bank.json.id }],
+  });
+  assert.equal(sale.status, 201); assert.equal(sale.json.total, 24000); assert.equal(sale.json.totalPaid, 25000); assert.equal(sale.json.change, 1000);
+  const underpaid = await call(port, 'POST', '/api/sales', {
+    locationId: 1, cashSessionId: opened.json.sessionId, cashierId: 'kasir-pagi', idempotencyKey: 'sale-api-2',
+    lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }], payments: [{ channelCode: 'cash', amount: 1000 }],
+  });
+  assert.equal(underpaid.status, 400); assert.match(underpaid.json.error, /payment total/i);
+  const closed = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.json.sessionId, countedCash: 113500, cashierId: 'kasir-pagi', idempotencyKey: 'close-api-1' });
+  assert.equal(closed.status, 201); assert.equal(closed.json.expectedCash, 114000); assert.equal(closed.json.difference, -500);
   await close(server);
 });
 
@@ -59,6 +72,9 @@ test('bootstrap and movement drilldown endpoints return operational data', async
   const boot = (await call(port, 'GET', '/api/bootstrap')).json;
   assert.equal(boot.locations.some((row: { name: string }) => row.name === 'in-transit'), false);
   assert.equal(boot.items.some((row: { sku: string }) => row.sku === 'SP-59'), true);
+  assert.equal(boot.banks.some((row: { name: string }) => row.name === 'Sinarmas'), true);
+  assert.deepEqual(boot.paymentChannels.map((row: { code: string }) => row.code), ['cash', 'qris', 'transfer_debit']);
+  assert.equal(boot.openDrawerSession, null);
   const rows = (await call(port, 'GET', '/api/items/1/movements?locationId=1')).json;
   assert.equal(rows[0].type, 'purchase');
   const card = (await call(port, 'GET', '/api/items/1/movements?locationId=1&view=kartu-stok')).json;

@@ -766,3 +766,228 @@ Format setiap kasus: prekondisi, aktor, dampak, evidence Ketoko yang relevan, ko
 - Status rekonsiliasi eksplisit: belum dicek, cocok, selisih, tidak ditemukan.
 
 **Residual risk.** Tanpa integrasi bank, sistem tidak dapat membuktikan kebenaran pembayaran secara real-time. Risiko residual sedang-tinggi sampai attachment dan rekonsiliasi settlement rutin berjalan.
+
+## 7. Matriks kontrol V1 vs iterasi berikutnya
+
+Prinsip staging: **jangan menunggu semua kontrol sempurna**, tetapi jangan memakai produk di toko nyata tanpa control plane minimum. Minimum bukan berarti semua modul selesai; minimum berarti setiap modul yang diaktifkan tidak dapat dipakai untuk menghapus jejak atau memanipulasi uang/stok tanpa terlihat.
+
+### 7.1 Definisi tahap
+
+- **V1-minimum**: wajib ada sebelum KasirSendiri dipakai operasional toko nyata untuk modul terkait.
+- **V1.5 / berikutnya**: kontrol tinggi nilai yang dapat menyusul setelah workflow dasar stabil.
+- **Nanti / opsional**: penguatan evidentiary, otomatisasi, atau integrasi yang berguna tetapi tidak boleh menghambat fondasi.
+
+### 7.2 Matriks kontrol
+
+| Area kontrol | Abuse case utama | V1-minimum sebelum toko nyata | V1.5 / berikutnya | Nanti / opsional |
+|---|---|---|---|---|
+| Identitas user & sesi | Semua | User bernama; tidak ada akun kasir bersama; actor tercatat di sale/session/audit; role kasir/admin/owner | Device registration nyata; sesi login lebih ketat; review user berkala | MFA/Passkey untuk owner/remote; kebijakan lockout lanjutan |
+| Permission registry & enforcement | AC-09, AC-13, AC-14 | Matriks modul × buka/baru/edit/void; capability sensitif; enforcement server/service; coverage 100% route/command; registry tervalidasi | Effective access viewer; permission diff report; approval untuk permission sensitif | Time-bound permission; temporary elevation; policy simulation |
+| Threshold & approval | AC-01..AC-06, AC-10, AC-16 | Threshold untuk diskon/override/retur/koreksi/potongan piutang; reason wajib; approval sederhana untuk exception | Antrian approval persisted dengan status lengkap; notifikasi owner; escalation | SLA approval, delegasi approval, multi-level approval |
+| Immutable posting & reversal | AC-04, AC-06, AC-09 | Sale/payment/movement/kas/piutang posted immutable; koreksi dengan reversal/counter-entry; tidak ada delete fisik | Void/reversal report lintas modul; reversal reason taxonomy | Hash/sequence integrity chain; external evidence copy |
+| Audit append-only | AC-09, AC-12..AC-14 | Audit actor/action/object/waktu/device/lokasi/old→new untuk aksi sensitif; tidak ada UI edit/delete audit; owner break-glass access | Audit search/export investigasi; integrity gap report | Hash chaining, tamper-evident replica, SIEM-like export |
+| Sesi laci & rekonsiliasi kas | AC-07, AC-08, AC-16 | Modal awal; expected cash; counted cash wajib; difference tercatat; actor pembuka/penutup; buka manual audited; kas manual masuk sesi | Blind count/second count optional; cash variance digest; session timeline visual | Integrasi sensor/printer drawer feedback bila hardware mendukung |
+| Pembayaran non-tunai | AC-17 | Allocation immutable; kanal dan settlement wajib; reversal tidak otomatis mengarang kanal; laporan per settlement | Attachment bukti generik; status rekonsiliasi bank/e-money; exception queue | Rekonsiliasi semi-otomatis dari mutasi bank yang diimpor manual |
+| Harga, diskon, HPP/margin | AC-01..AC-03, AC-15 | Harga kasir default locked; diskon manual dibatasi; jual di bawah HPP default blokir/approval; HPP/margin hidden dari kasir | Margin exception report; promo engine teraudit; price change preview | Price approval workflow penuh; simulation dampak margin |
+| Retur/refund | AC-04, AC-09 | Retur default terikat sale asal; qty tidak melebihi sisa; settlement eksplisit; retur posted reversal-only; exception approval | Attachment/bukti retur; retur tanpa referensi dengan workflow khusus; pola retur per pelanggan | Integrasi serial/batch verification; customer return profile |
+| Piutang/kredit | AC-05, AC-06 | Pelanggan wajib terdaftar/terverifikasi; piutang per dokumen; cicilan multi-dokumen; limit configurable; lunas dihitung; potongan/write-off berizin | Credit limit override approval; aging digest; double allocation invariant test/write audit | Scoring risiko pelanggan; integrasi reminder; dedup pelanggan |
+| Opname, adjustment, transfer stok | AC-10, AC-11 | Adjustment berkategori alasan; actor/qty/nilai before-after; import batch preview; transfer status kirim/terima/selisih | Opname session/count sheet/variance review; transfer in-transit aging | Blind count multi-user; barcode/batch-guided count; variance analytics |
+| Backup/restore/export | AC-12, AC-14 | Owner/admin tertinggi only; restore reason+warning+audit; pre-restore backup/marker; export permission aware | Backup registry/hash; restore continuity report; export audit per dataset | Encrypted backup dengan key escrow yang diputuskan owner; off-device audit copy |
+| Alert & laporan investigasi | Semua | Minimal laporan deterministik: selisih kas, void/refund, diskon/override, koreksi stok, permission change, backup/restore, non-tunai belum rekonsiliasi | Daily owner digest; drill-down temuan → dokumen → actor → audit | Alert real-time remote; anomaly scoring; watchlist pelanggan/item/user |
+| Remote visibility | AC-13..AC-15, outsider | Read-only owner visibility lebih aman sebagai awal; login audited; minimasi data; tidak ada operasi admin sensitif sebelum kontrol sesi kuat | MFA/Passkey; device/session list; revoke session; granular remote read scopes | Zero-trust tunnel/relay gratis yang dievaluasi eksplisit; audit replication |
+| Teknisi/support | AC-09, AC-12, AC-14 | Tidak ada shared credential; perubahan data lewat aplikasi/endpoint teraudit; owner paham batas kontrol direct DB | Support mode time-bound dengan approval owner dan audit | Signed support actions, tamper-evident maintenance log, database access broker |
+
+### 7.3 Minimum control plane yang direkomendasikan sebelum toko nyata
+
+Minimum ini adalah gerbang go-live. Bila salah satu belum ada, modul terkait sebaiknya belum dipakai untuk uang/stok nyata.
+
+1. **User bernama dan role-based access.** Tidak ada kasir berbagi akun; kasir/admin/owner memiliki permission berbeda.
+2. **Server/service-side enforcement dengan coverage 100%.** Client menyembunyikan UI, tetapi service menolak aksi tidak sah. Tidak ada route/command sensitif di luar permission registry.
+3. **Posted immutable + reversal-only correction.** Sale, payment allocation, movement stok, retur, pembayaran piutang, kas manual, dan opname/adjustment tidak bisa dihapus fisik setelah posted.
+4. **Audit append-only untuk aksi sensitif.** Minimal mencatat actor, action, object, waktu, device/lokasi, nilai lama/baru, alasan, dan approver bila ada.
+5. **Owner break-glass audit access.** Tidak ada konfigurasi yang membuat owner kehilangan akses membaca audit.
+6. **Sesi laci dengan hitung fisik wajib.** Expected cash, counted cash, difference, actor pembuka/penutup, dan event buka manual tercatat.
+7. **Kontrol harga/diskon/HPP.** Harga kasir default locked; diskon manual dibatasi; jual di bawah HPP default blokir/approval; HPP/margin tidak terlihat oleh kasir.
+8. **Retur/refund terikat dokumen asal.** Qty tidak melebihi sisa yang dapat diretur; exception tanpa referensi memerlukan approval; settlement eksplisit.
+9. **Koreksi stok/nilai berkategori alasan dan before-after.** Import massal dan operasi batch harus ada preview/batch audit.
+10. **Piutang per dokumen dengan pembayaran teralokasi aman.** Tidak ada piutang/payment fiktif lewat input manual bebas; status lunas dihitung; potongan/write-off berizin.
+11. **Backup/restore/export sebagai permission tertinggi.** Restore berwarning, reason, audit, dan pre-restore marker/backup.
+12. **Laporan investigasi dasar.** Owner dapat melihat selisih kas, refund/void, diskon/override, koreksi stok, permission change, backup/restore, dan pembayaran non-tunai belum rekonsiliasi.
+
+## 8. Decision points untuk owner
+
+Setiap poin memerlukan keputusan eksplisit agar threat model tidak menjadi prinsip abstrak. Rekomendasi default dipilih untuk postur aman yang tetap realistis untuk toko kecil.
+
+### D1. Seberapa ketat model permission awal?
+
+**Pertanyaan:** Apakah KasirSendiri memakai boolean saja seperti Ketoko, atau boolean + threshold + approval?
+
+**Rekomendasi default:** **boolean + threshold + approval sederhana**. Boolean tetap menjadi permukaan yang mudah dipahami; threshold hanya untuk aksi bernilai; approval bukan workflow engine besar, cukup antrian/persetujuan teraudit.
+
+### D2. Apakah transaksi posted boleh dihapus?
+
+**Pertanyaan:** Apakah tetap menyediakan “hapus” untuk transaksi posted demi familiarity?
+
+**Rekomendasi default:** **Tidak ada delete fisik.** Label UI boleh memakai “batalkan/void”, tetapi secara data berarti reversal/counter-entry. Draft/pending boleh dihapus.
+
+### D3. Default hak kasir untuk diskon manual?
+
+**Pertanyaan:** Apakah kasir boleh memberi diskon manual tanpa approval?
+
+**Rekomendasi default:** **Tidak boleh pada awal go-live**, atau maksimal persen kecil yang diputuskan owner. Diskon promo sah didefinisikan terpusat. Pengecualian memakai approval admin/owner.
+
+### D4. Apakah kasir boleh mengubah harga jual?
+
+**Pertanyaan:** Apakah harga di kasir terkunci atau dapat diubah?
+
+**Rekomendasi default:** **Terkunci.** Override harga adalah hak khusus dengan threshold dan audit. Perubahan master harga tetap mungkin untuk admin/owner, tetapi old→new tercatat.
+
+### D5. Kebijakan jual di bawah HPP/margin minimum?
+
+**Pertanyaan:** Blokir total, warning, atau boleh dengan permission?
+
+**Rekomendasi default:** **Blokir untuk kasir; admin/owner dapat approve exception.** Jangan hanya warning karena warning cepat menjadi kebiasaan klik-lanjut.
+
+### D6. Apakah kasir boleh melihat HPP/margin?
+
+**Pertanyaan:** Apakah visibilitas HPP/margin dibuka untuk kasir agar memahami diskon?
+
+**Rekomendasi default:** **Tidak.** Kasir cukup melihat harga jual, stok yang relevan, dan aturan diskon. HPP/margin hanya owner/admin keuangan.
+
+### D7. Bagaimana retur tanpa struk/transaksi asal ditangani?
+
+**Pertanyaan:** Apakah retur tanpa referensi dilarang atau tetap dilayani?
+
+**Rekomendasi default:** **Tetap dimungkinkan sebagai exception**, tetapi memerlukan permission/approval, alasan, dan batas nilai. Retur normal harus terikat dokumen asal dan qty sisa.
+
+### D8. Apakah tutup sesi laci memakai blind count?
+
+**Pertanyaan:** Apakah kasir melihat expected cash sebelum menginput hitung fisik?
+
+**Rekomendasi default V1:** **Wajib input hitung fisik; expected boleh disembunyikan dari kasir bila secara UX memungkinkan, tetapi minimal selisih dicatat dan tidak dapat diubah setelah submit.** Blind count/second count dapat menjadi opsi iterasi berikutnya.
+
+### D9. Siapa boleh buka laci manual?
+
+**Pertanyaan:** Apakah kasir memerlukan buka manual untuk operasional printer/laci?
+
+**Rekomendasi default:** **Default mati untuk kasir; admin/owner boleh dengan reason.** Semua event tetap audit dan masuk timeline sesi.
+
+### D10. Bagaimana piutang dan limit kredit ditegakkan?
+
+**Pertanyaan:** Saat limit pelanggan terlampaui, apakah sistem blokir, warning, atau approval?
+
+**Rekomendasi default:** **Blokir untuk kasir; owner/admin dapat approve override dengan alasan.** Kredit hanya untuk pelanggan terdaftar/terverifikasi. Walk-in tidak boleh kredit.
+
+### D11. Bagaimana potongan pelunasan/write-off piutang dikontrol?
+
+**Pertanyaan:** Apakah potongan pembayaran piutang dianggap diskon biasa atau write-off?
+
+**Rekomendasi default:** **Jenis alokasi terpisah.** Nilai kecil boleh oleh admin dalam threshold; di atas itu approval owner. Selalu ada alasan dan tidak boleh tercampur sebagai uang tunai masuk.
+
+### D12. Apakah status lunas piutang boleh dioverride manual?
+
+**Pertanyaan:** Apakah perlu checkbox lunas manual seperti Ketoko?
+
+**Rekomendasi default:** **Tidak.** Status lunas dihitung dari alokasi dan reversal. Bila ada kasus hukum/operasional khusus, gunakan write-off/adjustment berdokumen, bukan checkbox bebas.
+
+### D13. Bagaimana opname dan koreksi stok dimodelkan?
+
+**Pertanyaan:** Apakah tetap cepat per item seperti Ketoko, atau sesi opname berlapis?
+
+**Rekomendasi default:** **V1 adjustment harus ber-alasan dan ber-actor; target desain penuh adalah sesi opname dengan count sheet, variance review, lalu posting.** Bila sesi penuh terlalu besar untuk slice awal, jangan aktifkan import massal/batch repair sebelum preview dan audit batch ada.
+
+### D14. Apakah operasi batch maintenance stok boleh ada?
+
+**Pertanyaan:** Apakah fitur seperti perbaikan saldo/alokasi satu-klik tetap disediakan?
+
+**Rekomendasi default:** **Tidak untuk user operasional.** Bila diperlukan, jadikan maintenance mode berpermission tinggi dengan preview, output perubahan, audit, dan idealnya approval owner.
+
+### D15. Bagaimana backup/restore diproduksi?
+
+**Pertanyaan:** Siapa boleh backup/export/restore, dan apakah restore boleh dilakukan tanpa jejak kontinuitas?
+
+**Rekomendasi default:** **Owner-only atau owner-approved.** Restore wajib warning, reason, audit, pre-restore backup/marker. Export database/audit tidak boleh lebih luas daripada permission layar.
+
+### D16. Bagaimana audit dilindungi?
+
+**Pertanyaan:** Apakah cukup append-only di SQLite lokal, atau perlu hash chain/replika eksternal?
+
+**Rekomendasi default:** **V1 append-only + owner break-glass + integrity gap detection.** Hash chain dan replika eksternal dinilai setelah remote visibility architecture diputuskan, karena keduanya bergantung pada boundary yang sama.
+
+### D17. Bagaimana remote visibility dibuka tanpa memperluas risiko?
+
+**Pertanyaan:** Apakah remote access awal hanya read-only atau langsung admin penuh?
+
+**Rekomendasi default:** **Read-only owner visibility dulu.** Jangan buka operasi permission/backup/restore/koreksi melalui remote access sebelum session/device control dan approval kuat. MFA/passkey menjadi prioritas begitu remote access nyata.
+
+### D18. Bagaimana bukti QRIS/transfer ditangani?
+
+**Pertanyaan:** Apakah attachment bukti wajib untuk semua non-tunai atau hanya di atas nominal tertentu?
+
+**Rekomendasi default:** **Attachment generik menjadi slice tepat setelah payment.** Untuk operasional nyata, wajibkan attachment untuk non-tunai di atas threshold; idealnya semua bila UX cukup cepat. Jangan memakai payment gateway berbayar hanya untuk masalah ini.
+
+### D19. Bagaimana approval dieksekusi di toko kecil?
+
+**Pertanyaan:** Approval harus asynchronous queue, PIN supervisor di tempat, atau keduanya?
+
+**Rekomendasi default:** **Keduanya dengan model data yang sama.** Supervisor dapat approve langsung di device kasir dengan kredensial/PIN, dan owner dapat approve asynchronous dari daftar approval. Yang penting keputusan tercatat sebagai objek approval, bukan sekadar “admin mengetik password”.
+
+### D20. Seberapa ketat alert awal?
+
+**Pertanyaan:** Apakah owner ingin alert real-time untuk setiap anomali atau digest harian?
+
+**Rekomendasi default:** **Digest harian + critical alert segera.** Critical meliputi restore/backup, permission change sensitif, selisih kas besar, double allocation/invariant breach, dan audit gap. Sisanya masuk digest agar owner tidak lelah alert.
+
+### D21. Bagaimana perlakuan teknisi/support?
+
+**Pertanyaan:** Apakah teknisi boleh mengakses database/perangkat untuk support?
+
+**Rekomendasi default:** **Tidak ada shared credential dan tidak ada perubahan data bisnis langsung di database sebagai praktik normal.** Support sensitif harus time-bound, disetujui owner, dan teraudit. Untuk akses OS/database langsung, toko perlu prosedur operasional di luar aplikasi.
+
+### D22. Apakah akun owner boleh melakukan semua hal?
+
+**Pertanyaan:** Apakah owner superuser mutlak atau tetap dibatasi demi keselamatan operasional?
+
+**Rekomendasi default:** **Owner boleh melihat dan menyetujui semua, tetapi tindakan destruktif tetap melalui konfirmasi, reason, dan audit.** “Bisa melakukan” tidak berarti “tanpa jejak”. Break-glass untuk pemulihan harus ada, bukan jalur kerja harian.
+
+## 9. Rekomendasi arsitektur data investigasi
+
+Agar kontrol di atas benar-benar dapat dipakai, model data perlu menyediakan hubungan berikut secara eksplisit:
+
+1. `actor/user` terpisah dari nama tampilan; actor tidak pernah null untuk event bisnis.
+2. `location` dan `device` sebagai master/registry, bukan string bebas.
+3. `business document` immutable dengan status draft/posted/voided/reversed.
+4. `ledger entry` untuk inventory movement, payment allocation, cash movement, receivable allocation, dan adjustment.
+5. `approval` sebagai objek: requester, approver, action type, subject, threshold evaluation, reason, decision, expiry.
+6. `audit event` append-only dengan reference ke document/approval/session/device/location.
+7. `cash drawer session` dan seluruh cash movement terkait.
+8. `attachment` generik yang dapat menaut ke sale, payment allocation, retur, kas manual, opname, transfer, dan backup/restore bila relevan.
+9. `reconciliation status` untuk non-tunai dan kas/bank.
+10. `import/maintenance batch` sebagai first-class object agar perubahan massal dapat diaudit sebagai satu batch maupun per baris.
+
+Tanpa hubungan ini, kontrol detection dan investigation hanya akan menjadi daftar laporan terpisah yang sulit dipertanggungjawabkan.
+
+## 10. Prinsip implementasi bertahap yang aman
+
+1. **Aktifkan modul hanya bersama kontrol minimalnya.** Jangan mengaktifkan retur sebelum retur anchor/reversal/audit ada; jangan mengaktifkan kredit sebelum limit/allocations/write-off terkontrol.
+2. **Uji invariant, bukan hanya happy path.** Contoh invariant: total allocation tidak melebihi pembayaran, payment tidak double allocated, qty retur tidak melebihi sisa, expected cash benar, posted tidak berubah, audit ada untuk aksi sensitif.
+3. **Fraud control harus tetap cepat di kasir.** Bila kontrol membuat antrean lambat, kasir akan mencari jalan pintas. Approval harus ringan, keyboard-first, dan jelas.
+4. **Laporan owner harus drill-down.** Angka agregat tanpa dokumen sumber tidak cukup untuk investigasi.
+5. **Konfigurasi generik, default aman.** Toko lain dapat mengatur threshold/approval sesuai risikonya, tetapi default produk tidak boleh longgar hanya karena toko pertama mempercayai semua pegawai.
+6. **Jangan meniru celah Ketoko yang sudah terbukti.** Route tanpa permission, enforcement client-side, sesi laci tanpa hitung fisik, opname tanpa alasan, batch repair tanpa preview, dan akses audit yang bisa hilang adalah anti-pattern yang harus dicegah sejak data model.
+
+## 11. Kesimpulan
+
+Threat terbesar KasirSendiri bukan serangan teknis canggih, melainkan **penyalahgunaan fitur sah oleh insider** yang kemudian ditutupi dengan edit/hapus, restore, koreksi stok, atau hilangnya akses audit. Evidence Ketoko menunjukkan banyak capability kontrol sebenarnya sudah dikenali oleh POS tradisional, tetapi sering berhenti sebagai permission boolean, coverage tidak penuh, enforcement tidak jelas, dan audit permukaan terlalu tipis.
+
+Arah desain yang direkomendasikan:
+
+- pertahankan kesederhanaan matriks permission yang dipahami pemilik toko;
+- tambahkan threshold dan approval hanya pada aksi fraud-critical;
+- jadikan immutable ledger dan append-only audit fondasi semua modul uang/stok/piutang;
+- pisahkan visibilitas informasi dari hak aksi, terutama HPP/margin;
+- jadikan sesi laci dan rekonsiliasi non-tunai sebagai kontrol operasional harian;
+- perlakukan permission change, backup/restore, export, dan audit sebagai serangan meta terhadap seluruh sistem;
+- bangun laporan investigasi yang bisa drill-down ke dokumen, actor, approval, dan audit.
+
+Dengan minimum control plane pada bagian 7.3, KasirSendiri sudah jauh lebih aman daripada parity POS biasa tanpa harus menunggu semua fitur lanjutan. Tanpa minimum itu, produk berisiko hanya mengulang masalah yang membuat owner membutuhkan sistem baru: transaksi ada, tetapi kebenaran ekonominya tidak dapat dipertahankan saat terjadi perselisihan.

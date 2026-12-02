@@ -1,6 +1,7 @@
 import { createServer as createNodeServer, type Server } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
-import { postSale, type Actor, type PostingPolicy } from '../posting.ts';
+import type { Actor, PostingPolicy } from '../posting.ts';
+import { closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
 
@@ -40,11 +41,27 @@ export function createServer(db: DatabaseSync): Server {
       const url = new URL(req.url ?? '/', 'http://localhost');
       const path = url.pathname;
       if (req.method === 'GET' && path === '/api/bootstrap') {
-        sendJson(res, 200, { locations: getLocations(db), items: getItems(db), stock: getStockSummary(db), transfers: listTransfers(db) });
+        sendJson(res, 200, { locations: getLocations(db), items: getItems(db), stock: getStockSummary(db), transfers: listTransfers(db), banks: listBanks(db), paymentChannels: listPaymentChannels(db), openDrawerSessions: listOpenDrawerSessions(db, deviceId) });
         return;
       }
       if (req.method === 'GET' && path === '/api/stock/summary') return sendJson(res, 200, getStockSummary(db));
       if (req.method === 'GET' && path === '/api/transfers') return sendJson(res, 200, listTransfers(db));
+      if (req.method === 'GET' && path === '/api/banks') return sendJson(res, 200, listBanks(db));
+      if (req.method === 'POST' && path === '/api/banks') {
+        const body = asRecord(await readBody(req));
+        const kind = body.kind === undefined ? 'bank' : body.kind;
+        if (kind !== 'bank' && kind !== 'e_money') throw new Error('bank kind invalid');
+        return sendJson(res, 201, createBank(db, { name: text(body, 'name'), kind }));
+      }
+      if (req.method === 'POST' && path === '/api/drawer/open') {
+        const body = asRecord(await readBody(req));
+        return sendJson(res, 201, openDrawerSession(db, { locationId: num(body, 'locationId'), cashierId: text(body, 'cashierId'), openingFloat: num(body, 'openingFloat'), deviceId, idempotencyKey: text(body, 'idempotencyKey') }));
+      }
+      if (req.method === 'POST' && path === '/api/drawer/close') {
+        const body = asRecord(await readBody(req));
+        const cashierId = text(body, 'cashierId');
+        return sendJson(res, 201, closeDrawerSession(db, { sessionId: num(body, 'sessionId'), countedCash: num(body, 'countedCash'), actor: { id: cashierId, role: 'cashier', permissions: [] }, deviceId, idempotencyKey: text(body, 'idempotencyKey') }));
+      }
       const movementsMatch = path.match(/^\/api\/items\/(\d+)\/movements$/);
       if (req.method === 'GET' && movementsMatch) {
         const location = url.searchParams.get('locationId');
@@ -54,10 +71,12 @@ export function createServer(db: DatabaseSync): Server {
       }
       if (req.method === 'POST' && path === '/api/sales') {
         const body = asRecord(await readBody(req));
-        const result = postSale(db, {
-          itemId: num(body, 'itemId'), locationId: num(body, 'locationId'), qty: num(body, 'qty'),
-          unitPrice: num(body, 'unitPrice'), discountPercent: typeof body.discountPercent === 'number' ? body.discountPercent : undefined,
-          actor: saleActor, deviceId, idempotencyKey: text(body, 'idempotencyKey'),
+        if (!Array.isArray(body.lines) || !Array.isArray(body.payments)) throw new Error('lines and payments must be arrays');
+        const cashierId = text(body, 'cashierId');
+        const result = postSaleDocument(db, {
+          locationId: num(body, 'locationId'), cashSessionId: num(body, 'cashSessionId'),
+          actor: { ...saleActor, id: cashierId }, deviceId, idempotencyKey: text(body, 'idempotencyKey'),
+          lines: body.lines as SaleDocumentLine[], payments: body.payments as PaymentInput[],
         }, policy);
         return sendJson(res, 201, result);
       }

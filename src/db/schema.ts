@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -130,6 +130,79 @@ UPDATE locations SET code = UPPER(SUBSTR(name, 1, 3)) WHERE code IS NULL;
 CREATE UNIQUE INDEX locations_code_idx ON locations(code) WHERE code IS NOT NULL;
 `;
 
+const MIGRATION_0005 = `
+CREATE TABLE banks (
+  id INTEGER PRIMARY KEY,
+  name TEXT COLLATE NOCASE NOT NULL UNIQUE,
+  kind TEXT NOT NULL DEFAULT 'bank' CHECK (kind IN ('bank', 'e_money')),
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE TABLE payment_channels (
+  code TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  requires_bank INTEGER NOT NULL CHECK (requires_bank IN (0, 1)),
+  affects_cash_drawer INTEGER NOT NULL DEFAULT 0 CHECK (affects_cash_drawer IN (0, 1)),
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+INSERT INTO payment_channels(code, name, requires_bank, affects_cash_drawer, sort_order) VALUES
+  ('cash', 'Tunai', 0, 1, 1),
+  ('qris', 'QRIS', 1, 0, 2),
+  ('transfer_debit', 'Transfer/Debit', 1, 0, 3);
+CREATE TABLE cash_sessions (
+  id INTEGER PRIMARY KEY,
+  location_id INTEGER NOT NULL REFERENCES locations(id),
+  cashier_id TEXT NOT NULL,
+  opening_float REAL NOT NULL CHECK (opening_float >= 0),
+  opened_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  closed_at TEXT,
+  expected_cash REAL,
+  counted_cash REAL,
+  difference REAL,
+  close_note TEXT,
+  closed_by TEXT,
+  device_id TEXT NOT NULL,
+  open_idempotency_key TEXT NOT NULL UNIQUE,
+  close_idempotency_key TEXT UNIQUE
+);
+CREATE UNIQUE INDEX cash_sessions_one_open_idx ON cash_sessions(location_id, device_id) WHERE closed_at IS NULL;
+CREATE TABLE sale_documents (
+  ref_id TEXT PRIMARY KEY,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  location_id INTEGER NOT NULL REFERENCES locations(id),
+  cash_session_id INTEGER NOT NULL REFERENCES cash_sessions(id),
+  total REAL NOT NULL CHECK (total >= 0),
+  total_paid REAL NOT NULL CHECK (total_paid >= 0),
+  change_amount REAL NOT NULL CHECK (change_amount >= 0),
+  actor_id TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE TABLE payment_allocations (
+  id INTEGER PRIMARY KEY,
+  sale_ref TEXT NOT NULL REFERENCES sale_documents(ref_id),
+  channel_code TEXT NOT NULL REFERENCES payment_channels(code),
+  bank_id INTEGER REFERENCES banks(id),
+  amount REAL NOT NULL CHECK (amount >= 0),
+  idempotency_key TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+CREATE INDEX payment_allocations_sale_idx ON payment_allocations(sale_ref);
+CREATE TRIGGER sale_documents_no_update BEFORE UPDATE ON sale_documents BEGIN
+  SELECT RAISE(ABORT, 'sale documents immutable: write reversal/correction rows instead');
+END;
+CREATE TRIGGER sale_documents_no_delete BEFORE DELETE ON sale_documents BEGIN
+  SELECT RAISE(ABORT, 'sale documents immutable: write reversal/correction rows instead');
+END;
+CREATE TRIGGER payment_allocations_no_update BEFORE UPDATE ON payment_allocations BEGIN
+  SELECT RAISE(ABORT, 'payment allocations immutable: write reversal/correction rows instead');
+END;
+CREATE TRIGGER payment_allocations_no_delete BEFORE DELETE ON payment_allocations BEGIN
+  SELECT RAISE(ABORT, 'payment allocations immutable: write reversal/correction rows instead');
+END;
+`;
+
 function userVersion(db: DatabaseSync): number {
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
   return row?.user_version ?? 0;
@@ -152,6 +225,7 @@ export function applyMigrations(db: DatabaseSync): void {
     if (versionInTransaction < 2) db.exec(MIGRATION_0002);
     if (versionInTransaction < 3) db.exec(MIGRATION_0003);
     if (versionInTransaction < 4) db.exec(MIGRATION_0004);
+    if (versionInTransaction < 5) db.exec(MIGRATION_0005);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

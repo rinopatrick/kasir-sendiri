@@ -1,15 +1,57 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { apiPost } from '../api';
 import { rupiah } from '../format';
-import type { Bootstrap } from '../types';
-import { lineSubtotal, saleTotal, type SaleLine } from './kasir-model';
+import type { Bootstrap, DrawerSession } from '../types';
+import { lineSubtotal, paymentSettlement, saleTotal, type PaymentAllocationInput, type SaleLine } from './kasir-model';
+
+function moneyInput(value: string): number {
+  if (value.trim() === '') return 0;
+  return Number(value);
+}
 
 export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onPosted: () => void }) {
   const [scan, setScan] = useState(''); const [qty, setQty] = useState('1');
   const [lines, setLines] = useState<SaleLine[]>([]); const [error, setError] = useState<string | null>(null);
-  const [posting, setPosting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null); const [posting, setPosting] = useState(false);
+  const [cashierName, setCashierName] = useState(''); const [openingFloat, setOpeningFloat] = useState('');
+  const [locationId, setLocationId] = useState<number | null>(null);
+  const [countedCash, setCountedCash] = useState(''); const [closeReport, setCloseReport] = useState<DrawerSession | null>(null);
+  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [bankSelections, setBankSelections] = useState<Record<string, string>>({});
+  const [bankName, setBankName] = useState(''); const [bankKind, setBankKind] = useState<'bank' | 'e_money'>('bank');
+  const saleIdempotencyKey = useRef(crypto.randomUUID());
+  const saleInFlight = useRef(false);
+  const activeLocationId = locationId ?? bootstrap.locations[0]?.id ?? 0;
+  const session = bootstrap.openDrawerSessions.find((candidate) => candidate.locationId === activeLocationId) ?? null;
+  const activeLocationName = bootstrap.locations.find((location) => location.id === activeLocationId)?.name ?? '—';
+  const total = saleTotal(lines);
+  const activeBanks = bootstrap.banks.filter((bank) => bank.active);
+
+  function selectedBank(channelCode: string): string {
+    const selected = bankSelections[channelCode];
+    if (selected && activeBanks.some((bank) => String(bank.id) === selected)) return selected;
+    return String(activeBanks[0]?.id ?? '');
+  }
+  function paymentInputs(): PaymentAllocationInput[] {
+    return bootstrap.paymentChannels.map((channel) => {
+      const settlementBankId = channel.requiresBank ? selectedBank(channel.code) : '';
+      return {
+        channelCode: channel.code,
+        amount: moneyInput(amounts[channel.code] ?? ''),
+        bankId: settlementBankId ? Number(settlementBankId) : undefined,
+      };
+    }).filter((payment) => payment.amount > 0);
+  }
+  const payments = paymentInputs();
+  const settlement = paymentSettlement(total, payments);
+  const invalidAmount = bootstrap.paymentChannels.some((channel) => {
+    const raw = amounts[channel.code] ?? '';
+    return raw.trim() !== '' && (!Number.isFinite(Number(raw)) || Number(raw) < 0);
+  });
+  const missingBank = bootstrap.paymentChannels.some((channel) => channel.requiresBank && moneyInput(amounts[channel.code] ?? '') > 0 && !selectedBank(channel.code));
+
   function addLine(event: React.FormEvent): void {
-    event.preventDefault(); setError(null);
+    event.preventDefault(); setError(null); setNotice(null);
     const needle = scan.trim().toLowerCase();
     const item = bootstrap.items.find((candidate) => candidate.sku.toLowerCase() === needle);
     const quantity = Number(qty);
@@ -18,27 +60,113 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
     setLines((current) => [...current.filter((line) => line.item.id !== item.id), { item, qty: quantity, unitPrice: item.price, discountPercent: 0 }]);
     setScan(''); setQty('1');
   }
-  async function submitSale(): Promise<void> {
-    setPosting(true); setError(null);
-    const submissionId = crypto.randomUUID();
+  async function openDrawer(event: React.FormEvent): Promise<void> {
+    event.preventDefault(); setPosting(true); setError(null); setNotice(null);
     try {
-      for (const line of lines) {
-        await apiPost('/api/sales', { itemId: line.item.id, locationId: 1, qty: line.qty, unitPrice: line.unitPrice, discountPercent: line.discountPercent, idempotencyKey: `${submissionId}:${line.item.id}` });
-      }
-      setLines([]); setScan(''); onPosted();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal menyimpan penjualan'); }
+      await apiPost('/api/drawer/open', { locationId: activeLocationId, cashierId: cashierName, openingFloat: Number(openingFloat), idempotencyKey: crypto.randomUUID() });
+      setCountedCash(''); setCloseReport(null); onPosted();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal membuka laci'); }
     finally { setPosting(false); }
   }
+  async function closeDrawer(event: React.FormEvent): Promise<void> {
+    event.preventDefault(); if (!session) return;
+    setPosting(true); setError(null); setNotice(null);
+    try {
+      const closed = await apiPost<DrawerSession>('/api/drawer/close', { sessionId: session.sessionId, countedCash: Number(countedCash), cashierId: session.cashierId, idempotencyKey: crypto.randomUUID() });
+      setCloseReport(closed); setCountedCash(''); onPosted();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal menutup laci'); }
+    finally { setPosting(false); }
+  }
+  async function addBank(event: React.FormEvent): Promise<void> {
+    event.preventDefault(); setPosting(true); setError(null);
+    try {
+      await apiPost('/api/banks', { name: bankName, kind: bankKind });
+      setBankName(''); onPosted();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal menambah bank'); }
+    finally { setPosting(false); }
+  }
+  async function submitSale(): Promise<void> {
+    if (!session) { setError('Buka sesi laci dulu sebelum menyimpan penjualan.'); return; }
+    if (invalidAmount) { setError('Nominal pembayaran harus angka nol atau lebih.'); return; }
+    if (missingBank) { setError('Bank settlement wajib dipilih untuk kanal non-tunai.'); return; }
+    if (settlement.shortage > 0) { setError(`Pembayaran kurang ${rupiah(settlement.shortage)}.`); return; }
+    if (saleInFlight.current) return;
+    saleInFlight.current = true;
+    setPosting(true); setError(null); setNotice(null);
+    const submissionId = saleIdempotencyKey.current;
+    try {
+      const result = await apiPost<{ refId: string; change: number }>('/api/sales', {
+        locationId: session.locationId, cashSessionId: session.sessionId, cashierId: session.cashierId, idempotencyKey: submissionId,
+        lines: lines.map((line) => ({ itemId: line.item.id, qty: line.qty, unitPrice: line.unitPrice, discountPercent: line.discountPercent })),
+        payments,
+      });
+      saleIdempotencyKey.current = crypto.randomUUID();
+      setLines([]); setScan(''); setQty('1'); setAmounts({});
+      setNotice(`Penjualan ${result.refId} tersimpan. Kembalian ${rupiah(result.change)}.`);
+      onPosted();
+    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal menyimpan penjualan'); }
+    finally { saleInFlight.current = false; setPosting(false); }
+  }
+
   return <section className="module-screen">
-    <form className="scan-form" onSubmit={addLine}>
-      <label>Scan / kode item<input autoFocus value={scan} onChange={(event) => setScan(event.target.value)} /></label>
-      <label>Qty<input inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} /></label>
-      <button type="submit">Tambah</button>
-    </form>
-    {error && <p className="error-banner">{error}</p>}
-    <table className="dense-table"><thead><tr><th>Kode</th><th>Item</th><th className="num">Qty</th><th className="num">Harga</th><th className="num">Diskon %</th><th className="num">Subtotal</th></tr></thead>
-      <tbody>{lines.map((line) => <tr key={line.item.id}><td>{line.item.sku}</td><td>{line.item.name}</td><td className="num">{line.qty}</td><td className="num">{rupiah(line.unitPrice)}</td><td className="num">{line.discountPercent}</td><td className="num">{rupiah(lineSubtotal(line))}</td></tr>)}</tbody></table>
-    {lines.length === 0 && <p className="empty-state">Scan item pertama untuk mulai transaksi.</p>}
-    <footer className="total-bar"><span>Total</span><strong>{rupiah(saleTotal(lines))}</strong><button disabled={lines.length === 0 || posting} onClick={submitSale}>{posting ? 'Menyimpan…' : 'Simpan Penjualan'}</button></footer>
+    <section className="drawer-panel" aria-label="Sesi laci">
+      <div className="drawer-location"><label>Lokasi kerja<select value={activeLocationId} onChange={(event) => setLocationId(Number(event.target.value))}>{bootstrap.locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>
+      {session ? <form className="drawer-form" onSubmit={closeDrawer}>
+        <span><strong>Sesi laci</strong> #{session.sessionId} · {activeLocationName} · {session.cashierId}</span>
+        <span>Modal awal <strong>{rupiah(session.openingFloat)}</strong></span>
+        <label>Hitung fisik<input inputMode="decimal" value={countedCash} onChange={(event) => setCountedCash(event.target.value)} required /></label>
+        <button type="submit" disabled={posting || countedCash.trim() === ''}>Tutup Laci</button>
+      </form> : <form className="drawer-form" onSubmit={openDrawer}>
+        <strong>Buka sesi laci</strong>
+        <label>Kasir<input value={cashierName} onChange={(event) => setCashierName(event.target.value)} required /></label>
+        <label>Modal awal<input inputMode="decimal" value={openingFloat} onChange={(event) => setOpeningFloat(event.target.value)} required /></label>
+        <button type="submit" disabled={posting}>Buka Laci</button>
+      </form>}
+      {closeReport && <p className="close-report" role="status">Laci #{closeReport.sessionId} tutup: seharusnya <strong>{rupiah(closeReport.expectedCash ?? 0)}</strong>, hitung fisik <strong>{rupiah(closeReport.countedCash ?? 0)}</strong>, selisih <strong>{rupiah(closeReport.difference ?? 0)}</strong>.</p>}
+    </section>
+
+    {error && <p className="error-banner" role="alert">{error}</p>}
+    {notice && <p className="success-banner" role="status">{notice}</p>}
+
+    <div className="cashier-workspace">
+      <div className="sale-entry">
+        <form className="scan-form" onSubmit={addLine}>
+          <label>Scan / kode item<input autoFocus value={scan} onChange={(event) => setScan(event.target.value)} /></label>
+          <label>Qty<input inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} /></label>
+          <button type="submit">Tambah</button>
+        </form>
+        <table className="dense-table"><thead><tr><th>Kode</th><th>Item</th><th className="num">Qty</th><th className="num">Harga</th><th className="num">Diskon %</th><th className="num">Subtotal</th></tr></thead>
+          <tbody>{lines.map((line) => <tr key={line.item.id}><td>{line.item.sku}</td><td>{line.item.name}</td><td className="num">{line.qty}</td><td className="num">{rupiah(line.unitPrice)}</td><td className="num">{line.discountPercent}</td><td className="num">{rupiah(lineSubtotal(line))}</td></tr>)}</tbody></table>
+        {lines.length === 0 && <p className="empty-state">Scan item pertama untuk mulai transaksi.</p>}
+      </div>
+
+      <aside className="payment-panel" aria-label="Pembayaran">
+        <h2>Pembayaran</h2>
+        <table className="dense-table small payment-table"><thead><tr><th>Kanal</th><th>Bank / Settlement</th><th className="num">Nominal</th></tr></thead><tbody>
+          {bootstrap.paymentChannels.map((channel) => <tr key={channel.code}>
+            <td>{channel.name}</td>
+            <td>{channel.requiresBank ? <select aria-label={`Bank ${channel.name}`} value={selectedBank(channel.code)} onChange={(event) => setBankSelections((current) => ({ ...current, [channel.code]: event.target.value }))}>
+              <option value="">Pilih bank</option>{activeBanks.map((bank) => <option key={bank.id} value={bank.id}>{bank.name}</option>)}
+            </select> : <span className="muted">—</span>}</td>
+            <td><input aria-label={`Nominal ${channel.name}`} inputMode="decimal" value={amounts[channel.code] ?? ''} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void submitSale(); } }} onChange={(event) => setAmounts((current) => ({ ...current, [channel.code]: event.target.value }))} /></td>
+          </tr>)}
+        </tbody></table>
+        <dl className="payment-summary">
+          <div><dt>Total belanja</dt><dd>{rupiah(total)}</dd></div>
+          <div><dt>Total bayar</dt><dd>{rupiah(settlement.totalPaid)}</dd></div>
+          <div><dt>Kurang</dt><dd>{rupiah(settlement.shortage)}</dd></div>
+          <div className="change-row"><dt>Kembali</dt><dd>{rupiah(settlement.change)}</dd></div>
+        </dl>
+        <form className="bank-form" onSubmit={addBank}>
+          <strong>Bank / e-money</strong>
+          <input aria-label="Nama bank" placeholder="Nama bank" value={bankName} onChange={(event) => setBankName(event.target.value)} required />
+          <select aria-label="Jenis bank" value={bankKind} onChange={(event) => setBankKind(event.target.value === 'e_money' ? 'e_money' : 'bank')}><option value="bank">Bank</option><option value="e_money">E-money</option></select>
+          <button type="submit" disabled={posting || bankName.trim() === ''}>Tambah</button>
+        </form>
+        <p className="bank-list">{bootstrap.banks.map((bank) => bank.name).join(' · ')}</p>
+      </aside>
+    </div>
+
+    <footer className="total-bar"><span>Total</span><strong>{rupiah(total)}</strong><button disabled={lines.length === 0 || posting || !session} onClick={submitSale}>{posting ? 'Menyimpan…' : 'Simpan Penjualan'}</button></footer>
   </section>;
 }

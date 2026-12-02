@@ -85,13 +85,13 @@ export function transacted<T>(db: DatabaseSync, work: () => T): T {
     throw error;
   } finally { transactionDepths.set(db, depth); }
 }
-function executePosting(db: DatabaseSync, key: string, payload: unknown, write: () => PostingResult): PostingResult {
+export function executePosting<T extends object>(db: DatabaseSync, key: string, payload: unknown, write: () => T): T {
   return transacted(db, () => {
     const hash = payloadHash(payload);
     const existing = db.prepare('SELECT payload_hash, result_json FROM posting_requests WHERE idempotency_key = ?').get(key) as { payload_hash: string; result_json: string } | undefined;
     if (existing) {
       if (existing.payload_hash !== hash) throw new Error('idempotency key conflict');
-      return JSON.parse(existing.result_json) as PostingResult;
+      return JSON.parse(existing.result_json) as T;
     }
     const result = write();
     db.prepare('INSERT INTO posting_requests(idempotency_key, payload_hash, result_json) VALUES (?, ?, ?)').run(key, hash, JSON.stringify(result));
@@ -141,7 +141,7 @@ function currentPeriod(): string {
   const now = new Date();
   return `${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getFullYear()).slice(-2)}`;
 }
-function nextDocumentRef(db: DatabaseSync, typeCode: 'JL' | 'BL' | 'TR', locationId: number): string {
+export function nextDocumentRef(db: DatabaseSync, typeCode: 'JL' | 'BL' | 'TR', locationId: number): string {
   const row = db.prepare("SELECT COUNT(DISTINCT ref_id) AS count FROM movements WHERE ref_id GLOB '*/*' || ? || '/*'").get(typeCode) as { count: number };
   return `${row.count + 1}/${typeCode}/${locationCode(db, locationId)}/${currentPeriod()}`;
 }

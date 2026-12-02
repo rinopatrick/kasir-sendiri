@@ -63,6 +63,10 @@ test('bootstrap and movement drilldown endpoints return operational data', async
   assert.equal(boot.items.some((row: { sku: string }) => row.sku === 'SP-59'), true);
   const rows = (await call(port, 'GET', '/api/items/1/movements?locationId=1')).json;
   assert.equal(rows[0].type, 'purchase');
+  const card = (await call(port, 'GET', '/api/items/1/movements?locationId=1&view=kartu-stok')).json;
+  assert.equal(card.saldoAwal + card.totalMasuk - card.totalKeluar, card.saldoAkhir);
+  assert.equal(typeof card.rows[0].masuk, 'number');
+  assert.equal(typeof card.rows[0].saldo, 'number');
   assert.equal((await call(port, 'GET', '/api/nope')).status, 404);
   await close(server);
 });

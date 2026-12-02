@@ -61,16 +61,14 @@ Tabel ringkasan per item:
 - in-transit
 - total
 
-Klik angka/lokasi membuka tabel movement rows:
+Klik angka/lokasi membuka **Kartu Stok** per item+lokasi, mengikuti behavioral reference `docs/discovery/behavior/kartu-stok.md`:
 
-- tanggal
-- type
-- qty signed
-- dari/ke
-- actor
-- ref
-- cost/price bila ada
-- reversal link bila ada
+- filter bulan + tahun + gudang
+- kolom tanggal, jenis manusiawi, no/ref, keterangan, masuk, keluar, saldo berjalan
+- ringkasan saldo awal, total masuk, total keluar, saldo akhir
+- aritmetika wajib rekonsiliasi: `saldo awal + masuk - keluar = saldo akhir`
+- jenis memakai kata manusiawi (`penjualan`, `pembelian`, `transfer`), bukan kode cryptic
+- matrix overview semua item tetap ada sebagai peta; Kartu Stok adalah investigasi per item+lokasi
 
 Requirement eksplisit: tabel manusiawi, bukan JSON.
 
@@ -161,6 +159,11 @@ Ledger tetap immutable. Status workflow boleh berada di header/dokumen transfer;
 - Report laba/piutang/hutang.
 - Hardware printing/customer display.
 - Drag/drop dashboard.
+
+## Iterasi berikutnya yang eksplisit
+
+1. Kembalian kasir (`terima uang → hitung kembalian`).
+2. `Buka Transaksi` dari row Kartu Stok ke detail dokumen sumber.
 
 ## Approved decisions
 

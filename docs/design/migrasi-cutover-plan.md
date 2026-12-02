@@ -664,3 +664,177 @@ Rekomendasi default:
 - setelah itu, postur default adalah **fix-forward** di KasirSendiri, kecuali ada kegagalan catastrophic yang membuat sistem tidak dapat dipakai sama sekali.
 
 Batas exact harus diputuskan owner sebelum freeze, bukan saat krisis.
+
+## 11. Data yang tidak bisa atau belum layak dimigrasi
+
+### 11.1 Tidak bisa dimigrasi lewat jalur produk Ketoko
+
+| Data | Alasan | Perlakuan |
+|---|---|---|
+| Backup cloud Ketoko | restore-only ke sistem Ketoko; tidak ada unduhan portabel | tidak dipakai untuk migrasi; minta arsip laporan saja |
+| Konfigurasi/setting toko | tidak ada ekspor terstruktur | dokumentasikan manual keputusan yang masih relevan; jangan menyalin config 1:1 |
+| User dan permission | tidak ada ekspor; model permission KasirSendiri harus lebih jelas | petakan ulang user/peran secara manual |
+| Template/design laporan custom | tidak ada jalur ekspor | desain ulang hanya bila masih dibutuhkan |
+| Audit trail historis | bukan data yang tersedia sebagai ekspor terstruktur | mulai audit trail baru di KasirSendiri |
+| Histori movement/kartu stok lengkap | laporan visual/semi-manual; rekonstruksi berisiko | arsip read-only; jangan diposting ulang sebagai ledger live |
+| Histori pembayaran detail lintas dokumen | mungkin tersedia lewat laporan, tetapi massal tidak bersih | yang wajib adalah sisa per dokumen; histori jadi arsip |
+
+### 11.2 Belum layak dimigrasi untuk go-live pertama
+
+| Data | Mengapa belum layak | Rekomendasi |
+|---|---|---|
+| Histori penjualan detail seluruh periode | ekspor massal tidak tersedia; e-Faktur hanya subset pajak | arsip laporan/e-Faktur; migrasi opsional setelah POS stabil |
+| Histori pembelian detail seluruh periode | hanya laporan visual | arsip per tahun/supplier; ambil harga beli terakhir bila perlu |
+| Serial number historis | status serial sulit diverifikasi massal | migrasikan serial yang masih tersedia/beredar saja bila modul serial siap |
+| Poin pelanggan | bergantung kelanjutan program loyalitas dan kesiapan fitur | jangan blocking; import saldo pembuka hanya setelah owner memutuskan program berlanjut |
+| Gambar dan metadata share item | tidak memengaruhi kasir inti | migrasi bertahap untuk item aktif prioritas |
+| Komposisi rakitan kompleks | perlu validasi labor/overhead dan efek stok | migrasikan hanya rakitan yang aktif dipakai; sisanya arsip |
+| Akuntansi lengkap/COA/jurnal historis | proyek akuntansi terpisah dari POS cutover | mulai dengan saldo pembuka akuntansi pada tanggal terpisah bila diminta |
+
+### 11.3 Keputusan manual yang pasti dibutuhkan
+
+Keputusan berikut tidak bisa dijawab tool migrasi:
+
+1. **Duplikat item/pelanggan/supplier** — mana yang bertahan, mana yang digabung, dan bagaimana referensi lama disimpan.
+2. **Item discontinued tetapi masih ada stok** — jual habis, retur, write-off, atau aktifkan sementara.
+3. **Pelanggan lama tanpa piutang** — ikut dimigrasi atau diarsipkan.
+4. **Supplier lama tanpa hutang** — ikut dimigrasi atau diarsipkan.
+5. **Harga level/qty-break yang tidak lengkap** — dilengkapi manual, disederhanakan, atau fitur dimatikan untuk item tertentu.
+6. **Piutang sangat lama/bermasalah** — tetap dibuka, ditandai sengketa, atau write-off sebelum cutover.
+7. **Hutang yang tidak lagi diakui supplier** — tetap dibuka atau diselesaikan/dikoreksi sebelum cutover.
+8. **Selisih stok fisik vs sistem** — angka mana yang menjadi stok pembuka dan siapa menanggung selisih.
+9. **HPP pembuka** — memakai HPP rata-rata/terakhir Ketoko atau nilai hasil penilaian ulang.
+10. **Batch/expired/serial** — apakah fitur tersebut dipakai sejak hari pertama atau ditunda.
+11. **Program poin** — dilanjutkan, dihentikan dengan penebusan terakhir, atau direset.
+12. **Histori transaksi** — arsip read-only, ekstraksi manual terbatas, atau permintaan vendor export.
+13. **Akuntansi** — apakah go-live POS boleh mendahului migrasi akuntansi lengkap.
+14. **Retensi Ketoko** — berapa lama instalasi/akses lama disimpan untuk referensi read-only dan siapa yang masih boleh membukanya.
+
+### 11.4 Verifikasi terbuka sebelum freeze
+
+Evidence static menyisakan pertanyaan yang harus dijawab sebelum final runbook dianggap executable:
+
+1. Apakah `menulapmasteritemfull` benar-benar memuat seluruh harga level, qty-break, dan SKU?
+2. Apakah ekspor grid desktop tersedia konsisten di semua layar list yang dibutuhkan?
+3. Bagaimana schema exact sampel CSV/XML e-Faktur dari installasi toko ini?
+4. Apakah `datasheet` dapat menjadi jalur ekspor/impor item format penuh?
+5. Apakah vendor bersedia menyediakan ekspor data manual bila diminta?
+6. Apakah barcode melekat pada item atau pada tiap satuan dalam data aktual toko?
+7. Bagaimana perlakuan batch/expired/serial pada data stok aktual?
+
+Setiap jawaban harus dicatat dengan bukti file/laporan, bukan asumsi.
+
+## 12. Decision points owner dan rekomendasi default
+
+| ID | Keputusan owner | Opsi | Rekomendasi default | Batas waktu |
+|---|---|---|---|---|
+| D1 | Scope histori transaksi | (a) tidak migrasi, arsip read-only; (b) ekstraksi manual terbatas; (c) minta vendor export; (d) kombinasi | **(d) arsip lengkap + coba vendor export paralel, tetapi jangan blocking go-live** | sebelum dry-run 2 |
+| D2 | Tanggal cut-off | akhir bulan, awal bulan, hari sepi, atau tanggal operasional lain | **akhir hari sepi setelah toko tutup; hindari tanggal gajian/peak** | H-21 |
+| D3 | Scope gudang/cabang hari pertama | semua lokasi sekaligus atau bertahap | **semua lokasi yang saling berbagi stok/pelanggan harus satu cutover; jangan setengah lokasi untuk entitas yang sama** | H-21 |
+| D4 | Hitung fisik stok | full count atau ABC/parsial | **full count untuk item aktif bernilai/fast-moving; ABC hanya bila full count tidak mungkin** | H-7 |
+| D5 | Metode nilai persediaan pembuka | HPP rata-rata/terakhir Ketoko atau penilaian ulang | **HPP rata-rata/terakhir pada cut-off, dengan exception tertulis** | H-7 |
+| D6 | Kelengkapan harga level/qty-break | migrasikan penuh, sederhanakan, atau matikan sebagian | **migrasikan penuh untuk item/pelanggan yang masih aktif memakai; sederhanakan hanya data mati** | sebelum dry-run 2 |
+| D7 | Enforcement limit kredit | blokir, warning, atau override berpermission | **warning + blokir saat melewati batas keras; override hanya owner/manager berpermission** | sebelum pilot |
+| D8 | Piutang lama bermasalah | tetap buka, tandai sengketa, atau write-off | **tetap buka per dokumen kecuali owner memutus write-off; jangan hilangkan diam-diam** | H-7 |
+| D9 | Hutang lama bermasalah | tetap buka, konfirmasi supplier, atau koreksi | **konfirmasi supplier untuk nilai besar; sisanya tetap buka sampai keputusan tertulis** | H-7 |
+| D10 | Program poin pelanggan | lanjut, tebus akhir, atau reset | **jangan blocking; default reset/hentikan kecuali program aktif dan fitur KasirSendiri siap** | H-14 |
+| D11 | Serial/batch/expired | aktif sejak hari pertama atau ditunda | **aktif hanya bila modul dan data bersih siap; jika tidak, tunda resmi dan jangan input setengah jalan** | H-14 |
+| D12 | Scope akuntansi | POS dulu atau POS+akuntansi bersamaan | **POS dulu; akuntansi saldo pembuka menyusul sebagai proyek terpisah** | H-14 |
+| D13 | Durasi shadow pilot | 1 hari, 3–5 hari, atau lebih | **3–5 hari kerja + satu hari ramai bila memungkinkan** | H-21 |
+| D14 | Toleransi selisih | ketat atau longgar per area | **nol rupiah untuk piutang/hutang/deposit; pembulatan sangat kecil hanya untuk valuasi persediaan** | sebelum dry-run 2 |
+| D15 | Batas rollback | sebelum transaksi pertama, akhir hari pertama, atau lebih lama | **akhir hari pertama go-live; setelah itu fix-forward kecuali catastrophic failure** | sebelum freeze |
+| D16 | Retensi Ketoko | uninstall cepat atau simpan read-only | **simpan akses/read-only minimal 90 hari atau sesuai kebutuhan pajak/audit** | H+7 |
+| D17 | Penanganan duplicate master | gabung, biarkan, atau arsip | **gabung hanya dengan mapping eksplisit; jangan hapus entitas yang punya saldo/dokumen** | sebelum dry-run 2 |
+| D18 | Go-live bila modul kredit belum siap | tunda cutover atau larang kredit baru sementara | **tunda cutover penuh jika kredit adalah operasional material; jangan memaksa toko berhenti menerima kredit mendadak** | sebelum pilot |
+| D19 | QRIS/payment gateway | integrasi atau pencatatan murni | **tetap pencatatan murni sesuai decision 0009; bukan decision migrasi baru** | sudah ditetapkan |
+| D20 | Sign-off akhir | owner sendiri atau delegasi | **owner sendiri untuk saldo pembuka dan go-live; delegasi hanya untuk checklist teknis** | H-hari |
+
+### 12.1 Keputusan yang tidak boleh diambil diam-diam oleh operator
+
+- mengubah angka stok/piutang/hutang agar “cocok”;
+- menggabung pelanggan/supplier/item tanpa mapping;
+- menghapus dokumen beredar yang sulit dimigrasi;
+- mengubah tanggal cut-off setelah freeze dimulai;
+- memasukkan histori transaksi sebagai posting live;
+- membuka kembali input Ketoko setelah freeze tanpa keputusan abort;
+- menurunkan toleransi rekonsiliasi setelah melihat selisih.
+
+## 13. Critical path cutover
+
+Critical path adalah rangkaian yang bila terlambat akan menggeser go-live, bukan sekadar daftar semua pekerjaan.
+
+| ID | Aktivitas critical path | Bergantung pada | Output gate |
+|---|---|---|---|
+| C1 | Kesiapan modul KasirSendiri untuk scope go-live | implementasi produk di luar dokumen ini | payment, stok, pelanggan/piutang, pembelian/hutang, laporan minimum siap |
+| C2 | Verifikasi jalur ekstraksi Ketoko pada data nyata | akses desktop/laporan produksi | bukti master item full, grid export, piutang/hutang, stok, e-Faktur/datasheet |
+| C3 | Keputusan owner D1–D20 | C1 dan evidence kualitas data | scope, toleransi, rollback limit, histori ditetapkan |
+| C4 | Ekstraksi dan cleansing master | C2 | file master bersih + exception log |
+| C5 | Dry-run 1 | C4 | daftar gap teknis/data tertutup |
+| C6 | Dry-run 2/rehearsal | perbaikan C5 | end-to-end import lulus dan durasi masuk freeze window |
+| C7 | Shadow pilot 3–5 hari | C6 dan modul operasional siap | dua hari berturut-turut cocok dalam toleransi |
+| C8 | Freeze operasional Ketoko | C7 + sign-off rencana | input Ketoko berhenti pada cut-off |
+| C9 | Hitung fisik dan keputusan stok final | C8 | stok pembuka final disetujui owner |
+| C10 | Import final saldo pembuka | C9 + file final piutang/hutang/deposit/kas | semua saldo pembuka masuk produksi |
+| C11 | Rekonsiliasi final dan smoke test | C10 | tidak ada selisih material; skenario kasir berhasil |
+| C12 | Owner sign-off go-live | C11 | KasirSendiri menjadi system of record |
+| C13 | Stabilisasi H+1/H+7 | C12 | rekon harian bersih; Ketoko read-only; cutover dinyatakan selesai |
+
+Pekerjaan penting tetapi tidak di critical path go-live: migrasi gambar item, metadata share, histori transaksi detail, akuntansi lengkap, poin bila tidak dipakai, dan data serial historis. Pekerjaan tersebut boleh berjalan paralel atau setelah stabilisasi asalkan tidak mengubah saldo live.
+
+Risiko critical path terbesar:
+
+1. modul piutang/pelanggan belum siap padahal kredit operasional material;
+2. harga level/qty-break tidak terekspor lengkap;
+3. hitung fisik memakan waktu lebih lama dari freeze window;
+4. piutang/hutang tidak memiliki referensi dokumen yang konsisten;
+5. keputusan histori transaksi diambil terlambat;
+6. smoke test pembayaran gagal pada split payment/kembalian/expected cash;
+7. rollback tidak diputuskan cepat sehingga dua sistem sama-sama berubah.
+
+## 14. Paket artefak akhir cutover
+
+Pada akhir cutover, folder evidence final harus berisi minimal:
+
+1. keputusan owner D1–D20 yang sudah diisi;
+2. file ekspor asli Ketoko;
+3. file import final KasirSendiri;
+4. log baris gagal/ditolak dan exception log;
+5. rekonsiliasi master;
+6. rekonsiliasi stok qty dan nilai persediaan;
+7. rekonsiliasi piutang per pelanggan/dokumen;
+8. rekonsiliasi hutang per supplier/dokumen;
+9. rekonsiliasi deposit/poin/kas/bank;
+10. count sheet fisik bertanda tangan;
+11. hasil shadow pilot harian;
+12. bukti dry-run final;
+13. bukti smoke test H-hari;
+14. formulir sign-off master, saldo pembuka, dan go-live;
+15. catatan rollback/abort bila sempat terjadi;
+16. daftar akses Ketoko read-only dan lokasi arsip.
+
+Tanpa paket ini, migrasi dianggap selesai secara teknis tetapi belum selesai secara tata kelola.
+
+## 15. Template keputusan go/no-go H-hari
+
+| Pertanyaan | Ya/Tidak | Catatan |
+|---|---|---|
+| Master item/pelanggan/supplier final sudah sign-off? | | |
+| Count item aktif dan harga sampel benar? | | |
+| Stok pembuka sudah sesuai keputusan hitung fisik? | | |
+| Total nilai persediaan dalam toleransi? | | |
+| Piutang per pelanggan dan per dokumen cocok? | | |
+| Hutang per supplier dan per dokumen cocok? | | |
+| Deposit/kas/bank pembuka cocok? | | |
+| Smoke test penjualan tunai/QRIS/split payment berhasil? | | |
+| Buka/tutup sesi laci dipahami kasir? | | |
+| Rollback owner contact dan batas keputusan sudah jelas? | | |
+| Prosedur transaksi manual darurat sudah siap? | | |
+| Owner menyetujui go-live? | | |
+
+**Keputusan H-hari:** GO / NO-GO / GO dengan exception bernomor dan batas penyelesaian.
+
+## 16. Postur akhir rencana
+
+Rencana ini sengaja konservatif. Kualitas migrasi tidak diukur dari berapa banyak data lama berhasil dipindahkan, tetapi dari apakah toko dapat beroperasi keesokan hari dengan stok, piutang, hutang, kas, dan harga yang dapat dipertanggungjawabkan. Data historis tetap bernilai, tetapi tidak boleh membajak critical path bila kebenaran saldo pembuka belum aman.
+
+Implementasi tool migrasi, mapper file, atau import engine berada di luar dokumen ini. Dokumen ini menjadi runbook operasional dan bahan keputusan owner; setiap spesifikasi teknis turunan harus ditulis terpisah dan tetap mengikuti ownership gate.

@@ -9,7 +9,7 @@ Constraint utama: fitur inti POS harus **gratis total**, berjalan local-first/of
 1. **Packaging utama: installer desktop Electron** untuk PC kasir Windows, berisi backend lokal Node+SQLite dan UI web yang sama. Browser tetap menjadi mode akses sekunder di jaringan toko. PWA bukan pengganti installer kasir karena printer/cash drawer, lifecycle service, dan update backend tidak berada dalam kendali browser.
 2. **Auto-update: GitHub Releases + updater aplikasi**, tetapi update tidak pernah diam-diam di tengah shift. Update menunggu laci ditutup/toko tutup, membuat backup terverifikasi, lalu menjalankan migrasi schema dalam transaksi dengan fallback restore.
 3. **Backup: snapshot SQLite memakai Online Backup API atau `VACUUM INTO`**, bukan copy file `.db`/`.sqlite` mentah. Rotasi lokal di PC + USB/NAS; offsite opsional terenkripsi dengan rclone `crypt` ke storage milik owner. Restore drill terjadwal adalah bagian produk, bukan dokumentasi saja.
-4. **Remote access default: Tailscale Personal** dengan satu node per PC server toko dan perangkat owner. Ia bekerja tanpa membuka port router, toleran terhadap CGNAT karena NAT traversal/relay, dan tier Personal resmi gratis untuk 6 user. Cloudflare Tunnel private network adalah alternatif kuat tetapi lebih banyak konfigurasi Zero Trust/WARP; Oracle VPS+WireGuard adalah fallback teknis; port forwarding+DDNS tidak direkomendasikan.
+4. **Remote access default: NetBird Cloud Free** karena €0 untuk sampai 5 user/100 machine, WireGuard end-to-end, toleran CGNAT, tidak perlu membuka port router/domain, dan mendukung setup key untuk enrolment server toko. **Cloudflare Zero Trust private hostname + WARP adalah alternatif compliance-safe paling kuat** bila butuh sampai 50 user atau owner sudah memakai Cloudflare, tetapi setupnya jauh lebih kompleks dan onboarding Free meminta detail pembayaran. **Tailscale Personal ditolak untuk POS komersial** karena dokumentasi/pricing resminya menyatakan non-commercial use. Oracle VPS+WireGuard adalah fallback bebas control-plane tetapi operasional berat; port forwarding+DDNS tidak direkomendasikan.
 5. **Print struk: lewati dialog print browser** untuk jalur kasir utama. Backend/device layer mengirim ESC/POS langsung ke printer atau memakai spooler OS; cash drawer dikick lewat printer ESC/POS. QZ Tray adalah opsi integrasi cepat tetapi bukan default karena biner gratisnya memunculkan trust dialog kecuali dukungan premium dibeli.
 6. **Multi-lokasi: satu installation/system-of-record per lokasi fisik yang terpisah jaringan.** Tidak ada sinkronisasi transaksi antar-toko pada V1. Owner mengakses dashboard masing-masing toko lewat overlay network. Gudang yang satu gedung/LAN dengan utama dapat menjadi location di install yang sama; cabang luar gedung install sendiri.
 
@@ -21,9 +21,11 @@ Constraint utama: fitur inti POS harus **gratis total**, berjalan local-first/of
 - rclone: free software berlisensi MIT. Referensi: [rclone licence](https://rclone.org/licence/).
 - QZ Tray: open source LGPL 2.1, tetapi binary resmi qz.io memiliki restriction yang mendorong premium support; lihat bagian printing sebelum memilihnya.
 - Google Account menyertakan sampai 15 GB storage tanpa biaya yang dibagi Drive/Gmail/Photos. Ini dapat menjadi offsite opsional, bukan dependency fitur inti. Referensi: [Google storage](https://support.google.com/drive/answer/9312312).
-- Tailscale Personal dan Cloudflare Zero Trust Free adalah free tier layanan pihak ketiga, bukan lisensi self-hosted. Karena itu keduanya boleh menjadi opsi deployment, tetapi aplikasi POS tidak boleh berhenti berfungsi jika akun/free tier berubah.
+- Tailscale Personal, Cloudflare Zero Trust Free, dan NetBird Free adalah free tier layanan pihak ketiga, bukan lisensi self-hosted. Karena itu semuanya hanya boleh menjadi lapisan deployment remote access yang dapat diganti, dan aplikasi POS tidak boleh berhenti berfungsi jika akun/free tier berubah.
+- Batas lisensi penting: Tailscale Personal resmi untuk **non-commercial use**, sehingga tidak cocok untuk deployment operasional toko. Referensi: [Tailscale pricing](https://tailscale.com/pricing), [Tailscale downgrade plan](https://tailscale.com/docs/account/manage-plans/downgrade-plan). Cloudflare Free justru diposisikan untuk tim/organisasi sampai 50 user. Referensi: [Cloudflare Zero Trust pricing](https://www.cloudflare.com/plans/zero-trust-services/).
+- NetBird Cloud Free didokumentasikan untuk sampai 5 user/100 machine dan Terms cloud-nya memang berorientasi customer bisnis. Namun repository NetBird memiliki campuran BSD-3-Clause dan AGPLv3 untuk komponen server; EULA on-premise juga memiliki bahasa license komersial/PoC. Kesimpulan aman: **NetBird Cloud Free boleh dievaluasi sebagai SaaS overlay, tetapi self-host NetBird production jangan dianggap otomatis bebas tanpa review legal eksplisit**. Referensi: [NetBird plans](https://docs.netbird.io/manage/settings/plans-and-billing), [NetBird license](https://github.com/netbirdio/netbird/blob/main/LICENSE), [NetBird self-hosted EULA](https://netbird.io/self-hosted-EULA).
 
-**Prinsip:** dependency open-source gratis boleh menjadi bagian inti; layanan cloud/free tier hanya boleh menjadi lapisan akses/backup opsional. Jika owner menolak dependency eksternal sama sekali, fallback self-host WireGuard/backup lokal harus tetap tersedia walau lebih sulit dioperasikan.
+**Prinsip:** dependency open-source gratis boleh menjadi bagian inti; layanan cloud/free tier hanya boleh menjadi lapisan akses/backup opsional. Untuk layanan free tier, “gratis” saja tidak cukup—lisensi/ToS harus mengizinkan commercial use atau setidaknya tidak melarangnya secara eksplisit. Jika owner menolak dependency eksternal sama sekali, fallback self-host WireGuard/backup lokal harus tetap tersedia walau lebih sulit dioperasikan.
 
 ---
 
@@ -55,6 +57,30 @@ PWA berguna sebagai pengalaman browser yang cache-friendly, tetapi service worke
 - Browser+server lokal tetap didukung sebagai mode backoffice/second screen pada tablet/PC lain di LAN, tetapi bukan jalur instalasi pertama untuk kasir non-teknis.
 - Jangan memilih Tauri sekarang hanya karena installer kecil. Tauri layak dievaluasi ulang jika ukuran/resource Electron terbukti masalah nyata atau jika backend dipindah ke Rust/Go.
 
+### Topology proses target di PC kasir
+
+```text
+┌────────────────────────────────────────────────────────────┐
+│ Electron app                                               │
+│                                                            │
+│  main process: supervisor/lifecycle/updater/status         │
+│       │                                                    │
+│       ├─ utilityProcess/fork: backend POS lokal            │
+│       │     ├─ HTTP API localhost                          │
+│       │     ├─ SQLite + backup/migration                   │
+│       │     └─ printer/cash-drawer adapter                 │
+│       │                                                    │
+│       └─ BrowserWindow renderer: UI web kasir              │
+└────────────────────────────────────────────────────────────┘
+             │ optional LAN browser            │ optional overlay owner access
+             ▼                                 ▼
+      device lain di toko               owner remote di overlay privat
+```
+
+Electron `utilityProcess.fork` resmi membuat child process dengan Node.js/message port. Ini memberi isolasi lebih baik daripada menaruh backend langsung di main process: backend dapat crash/restart tanpa mematikan window kasir, sedangkan renderer tetap tidak perlu akses Node/hardware. Referensi: [Electron utilityProcess](https://github.com/electron/electron/blob/main/docs/api/utility-process.md).
+
+Keputusan topology ini juga menjaga testability: backend POS tetap service HTTP+SQLite biasa yang dapat dijalankan tanpa Electron di development/CI. Electron hanya packaging, supervision, updater, dan integrasi desktop. Jika nanti mode server-LAN harus berjalan sebelum user login Windows, backend dapat dipromosikan menjadi Windows service; itu peningkatan operasional, bukan arsitektur berbeda.
+
 **Decision points owner**
 
 1. Apakah target perangkat kasir pertama memang Windows PC/mini-PC? Jika Android tablet menjadi target utama, keputusan packaging harus dibuka lagi.
@@ -79,7 +105,7 @@ Masalah utama POS bukan mengunduh installer; masalahnya adalah **schema SQLite b
 3. Installer baru di-download dan hash/signature diverifikasi sebelum diterapkan.
 4. Saat aplikasi baru pertama start:
    - buat backup snapshot pre-migration;
-   - jalankan migrasi dalam transaksi SQLite per versi;
+   - jalankan migrasi dalam transaksi SQLite per versi; transaksi SQLite bersifat atomic/durable bahkan terhadap crash/power failure menurut dokumentasi resmi, tetapi itu tidak menghapus kebutuhan backup karena migrasi yang sukses secara teknis bisa saja salah secara logika. Referensi: [SQLite transactional](https://sqlite.org/transactional.html), [SQLite transactions](https://sqlite.org/lang_transaction.html);
    - catat `schema_version`, app version, waktu, dan hasil migrasi;
    - jalankan smoke check database dan service.
 5. Jika migrasi gagal: jangan lanjut menjalankan POS. Tampilkan layar recovery, restore snapshot pre-migration, dan jalankan kembali binary versi lama bila masih tersedia.
@@ -88,7 +114,7 @@ Masalah utama POS bukan mengunduh installer; masalahnya adalah **schema SQLite b
 
 ### Batas gratis dan risiko
 
-- GitHub Releases dapat menjadi hosting artifact gratis, tetapi ini bergantung pada repo publik dan Terms/limits GitHub; bukan jaminan infrastruktur sendiri.
+- GitHub Releases dapat menjadi hosting artifact gratis. Dokumentasi GitHub menyebut sampai 1000 asset per release, masing-masing di bawah 2 GiB, tanpa limit total size/bandwidth release. Ini tetap bergantung pada repo publik/Terms GitHub dan bukan jaminan infrastruktur sendiri. Referensi: [GitHub about releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases).
 - Code signing OS tingkat publik bisa berbiaya. Windows unsigned installer dapat menimbulkan SmartScreen warning; macOS auto-update resmi mensyaratkan signed app. Ini bukan biaya fitur inti, tetapi memengaruhi UX install pertama.
 - Tauri mewajibkan private signing key; jika key hilang, update untuk user lama tidak dapat diterbitkan. Jika memilih Electron updater yang tidak mewajibkan signature artifact, kita tetap harus menambahkan verifikasi hash/signature di release process agar kompromi hosting tidak langsung menjadi kompromi semua toko.
 
@@ -151,41 +177,61 @@ UI harus membedakan:
 
 | Opsi | Gratis? | CGNAT/internet toko | Setup non-teknis | Keamanan | Risiko/kelemahan | Penilaian |
 |---|---|---|---|---|---|---|
-| **Tailscale Personal** | Resmi Personal $0, hingga 6 user dan unlimited user devices menurut pricing saat riset; pricing juga menyebut sampai 50 tagged resources awal. | Baik: NAT traversal; bila direct gagal, relay DERP/peer relay tetap end-to-end encrypted. | Relatif mudah: install client di server toko dan device owner; identity login. | WireGuard end-to-end; ACL/tag dapat membatasi device. | Bergantung pada control plane/relay Tailscale; batas 6 user/50 tagged resources; perubahan pricing masa depan. | **Default rekomendasi.** |
-| **Cloudflare Tunnel private network + WARP** | Zero Trust Free mencakup sampai 50 user menurut dokumentasi billing; tunnel outbound-only. | Sangat baik; tidak perlu inbound port/firewall change. | Lebih sulit: Zero Trust org, tunnel, routes, enrollment WARP, split tunnel. Dokumentasi setup bahkan menyebut input payment details meski Free tidak dicharge. | Kuat bila policy benar; WARP menjadi client. | Lebih banyak bagian; akses private IP tidak sama dengan publish web app. Private route tidak mensyaratkan public hostname, sedangkan publish application tetap butuh domain aktif di Cloudflare. | **Alternatif kuat**, terutama bila owner sudah memakai Cloudflare. |
-| **Oracle Always Free + WireGuard relay** | Always Free ada, tetapi kapasitas/region tidak selalu tersedia dan operasional VPS tetap tanggung jawab owner. | Baik jika VPS publik stabil dan semua lokasi connect keluar. | Sulit untuk non-teknis. | WireGuard kuat, tetapi hardening VPS/key rotation/firewall/update manual. | Operasional berat, single point of failure, risiko reclaim/kapasitas, keamanan server jadi tanggung jawab kita. | Fallback teknis, bukan default produk. |
-| **Port forwarding + DDNS** | Bisa gratis jika ISP memberi IP publik dan owner punya domain/DDNS gratis. | Sering gagal pada CGNAT; IP dinamis. | Sulit dan berbeda tiap router/ISP. | Membuka POS ke Internet; misconfiguration berbahaya. | Serangan internet, sertifikat, router berbeda, ISP berubah. | Tidak direkomendasikan kecuali darurat dengan IP allowlist/VPN tambahan. |
+| **Cloudflare Tunnel private hostname/network + WARP** | Zero Trust Free resmi $0 untuk sampai 50 user; pricing menyebut application connector tidak memerlukan IP publik dan tidak punya throughput limitation. | Sangat baik; `cloudflared` outbound-only, tidak perlu inbound port/firewall change. | Paling rumit di antara opsi cloud gratis: Zero Trust org, tunnel, private hostname route, enrollment WARP, split tunnel. Dokumentasi setup menyebut input payment details meski Free tidak dicharge. | Kuat bila enrollment/policy benar, tetapi Cloudflare berada di trust boundary traffic; tidak end-to-end WireGuard seperti NetBird/Tailscale. | Lebih banyak konsep; browser tetap melihat HTTP private hostname sebagai “not secure” kecuali sertifikat internal diurus. | **Alternatif compliance-safe paling kuat.** |
+| **NetBird Cloud Free** | Free €0 untuk sampai 5 user dan 100 machine menurut docs/pricing; ToS cloud memang ditulis untuk customer bisnis, tidak ada larangan commercial-use eksplisit yang ditemukan pada riset ini. | Baik: WireGuard P2P dengan relay fallback, tanpa inbound port. | Relatif mudah dan paling mirip pengalaman Tailscale: install/login client di server toko dan device owner; server dapat memakai setup key. | WireGuard end-to-end, access group/private DNS/network route. | Vendor lebih kecil; limit 5 user; fitur reverse proxy masih beta/shared best-effort, jadi jangan dijadikan dependency utama. | **Default rekomendasi, dengan validasi ulang pricing/ToS saat implementasi.** |
+| **Tailscale Personal** | Personal $0 hingga 6 user, tetapi pricing/docs resmi menyatakan Personal untuk **non-commercial use**. | Sangat baik: NAT traversal; relay DERP/peer relay tetap end-to-end encrypted WireGuard. | Paling mudah; Tailscale Serve bahkan dapat menyediakan HTTPS tailnet. | WireGuard end-to-end; ACL/tag kuat. | Tidak compliant untuk operasional toko komersial; berubah menjadi paid bila dipakai sebagai business plan. | **Ditolak sebagai default karena constraint gratis total.** |
+| **Oracle Always Free + WireGuard relay** | Always Free ada dan tidak berakhir, tetapi signup umumnya meminta kartu untuk verifikasi; akun idle dapat dianggap abandoned dan kapasitas/region tidak selalu tersedia. | Baik jika VPS publik stabil dan semua lokasi connect keluar; tidak butuh domain karena endpoint dapat memakai IP publik VPS. | Sulit untuk non-teknis. | WireGuard kuat, tetapi hardening VPS/key rotation/firewall/update manual sepenuhnya tanggung jawab owner/produk. | Operasional berat, single point of failure, risiko reclaim/kapasitas, patching VPS, backup key/config, dan monitoring. | **Fallback bebas control-plane, bukan default produk.** |
+| **Port forwarding + DDNS** | Bisa gratis jika ISP memberi IP publik dan owner punya domain/DDNS gratis. | Sering gagal pada CGNAT; IP dinamis; perilaku tiap ISP/router berbeda. | Sulit dan tidak konsisten. | Membuka POS ke Internet; misconfiguration berbahaya. | Serangan internet, TLS/sertifikat, router berbeda, ISP berubah, CGNAT. | **Ditolak kecuali darurat dengan IP allowlist/VPN tambahan.** |
 
 Referensi utama:
 
-- [Tailscale pricing](https://tailscale.com/pricing) dan [free plans](https://tailscale.com/docs/account/manage-plans/free-plans-discounts): Personal free, saat riset 6 user.
-- [Tailscale connection types](https://tailscale.com/docs/reference/connection-types) dan [DERP servers](https://tailscale.com/docs/reference/derp-servers): direct/relay tetap encrypted WireGuard.
-- [Cloudflare Zero Trust Free 50 users](https://developers.cloudflare.com/changelog/product/billing/) serta [Cloudflare device-to-network](https://developers.cloudflare.com/cloudflare-one/setup/replace-vpn/device-to-network/): tunnel outbound-only, tidak perlu inbound firewall change, client memakai Cloudflare One Client/WARP.
+- [Tailscale pricing](https://tailscale.com/pricing) dan [downgrade plan](https://tailscale.com/docs/account/manage-plans/downgrade-plan): Personal free sampai 6 user tetapi explicitly “non-commercial”/“not intended for commercial use”.
+- [Tailscale connection types](https://tailscale.com/docs/reference/connection-types) dan [DERP servers](https://tailscale.com/docs/reference/derp-servers): direct/relay tetap encrypted WireGuard. Teknologi ini bagus; masalahnya lisensi free tier untuk POS komersial.
+- [Cloudflare Zero Trust pricing](https://www.cloudflare.com/plans/zero-trust-services/): Free $0 untuk tim di bawah/sampai 50 user; halaman pricing juga menyebut application connector tidak memerlukan IP publik dan tidak punya throughput limitation. [Cloudflare device-to-network](https://developers.cloudflare.com/cloudflare-one/setup/replace-vpn/device-to-network/): tunnel outbound-only, tidak perlu inbound firewall change, client memakai Cloudflare One Client/WARP.
 - [Cloudflare Connect an IP/CIDR](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/private-net/cloudflared/connect-cidr/): route private network memerlukan Cloudflare One Client dan split tunnel configuration.
+- [Cloudflare private hostname routing](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/private-net/cloudflared/connect-private-hostname/): private hostname dapat diarahkan melalui tunnel dan client WARP; hostname route berguna bila IP aplikasi dinamis.
 - [Cloudflare Tunnel public app prerequisites](https://developers.cloudflare.com/tunnel/get-started/): publish application memerlukan domain di Cloudflare.
-- [Oracle Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) dan [OCI Free Tier](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm): resource Always Free ada, tetapi capacity/akun/region tetap risiko.
+- [NetBird plans](https://docs.netbird.io/manage/settings/plans-and-billing) dan [NetBird Terms](https://netbird.io/terms): Free sampai 5 user/100 machine; ToS cloud ditulis untuk customer bisnis. [NetBird reverse proxy](https://docs.netbird.io/manage/reverse-proxy) masih beta sehingga tidak menjadi dependency utama.
+- [Oracle Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm), [OCI Free Tier](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier.htm), dan [OCI Free Tier FAQ](https://www.oracle.com/cloud/free/faq/): resource Always Free ada, tetapi signup/kartu/idle-account/capacity tetap risiko.
 - [WireGuard quick start](https://www.wireguard.com/quickstart/): setup manual key/interface/endpoint.
+
+### Nuansa Cloudflare: private network vs public hostname
+
+Cloudflare punya dua pola yang sering tertukar:
+
+1. **Private network route + WARP/Cloudflare One Client**: cocok untuk akses private IP/hostname dari device yang enrolled. Ini tidak mensyaratkan public hostname/domain aplikasi, tetapi owner harus memasang dan enrollment client di setiap device yang dipakai.
+2. **Public hostname + Cloudflare Access**: cocok jika owner ingin membuka POS dari browser apa pun tanpa install client. Tunnel tetap outbound-only, tetapi aplikasi memang mendapat hostname Internet-facing yang harus dilindungi Access policy. Pola ini mensyaratkan domain aktif di Cloudflare; domain umumnya biaya tahunan, sehingga melanggar constraint gratis kecuali owner sudah memiliki domain.
+
+Karena requirement owner adalah “dari mana saja”, bukan “dari browser orang lain tanpa install apa pun”, **client-based overlay pada device owner** adalah pendekatan yang paling seimbang antara gratis/commercial-compliant dan tidak membuka service ke Internet. Di antara opsi client-based, NetBird lebih sederhana; Cloudflare private hostname+WARP adalah alternatif bila skala user/vendor Cloudflare lebih penting daripada kesederhanaan. Jika owner ternyata menuntut akses dari browser arbitrer tanpa install client, keputusan berubah: Cloudflare Access public hostname perlu dievaluasi serius, tetapi syarat domain berpotensi melanggar constraint gratis kecuali domain sudah dimiliki untuk kebutuhan lain.
+
+Quick Tunnel `trycloudflare.com` bukan solusi produksi: URL bersifat sementara/berubah, tidak ada uptime guarantee, dan dokumen resmi menempatkannya untuk testing/development. Referensi: [Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
 
 ### Desain remote access yang direkomendasikan
 
 1. Setiap lokasi memiliki **satu server POS lokal** yang menjalankan backend dan database.
-2. Server POS menjalankan Tailscale sebagai service. Node diberi tag per lokasi, misalnya `tag:store-main`, `tag:store-branch`, bukan memakai identitas kasir personal.
-3. Owner memakai Tailscale di laptop/HP. Kasir tidak perlu akun remote.
-4. Backend tetap bind ke localhost/LAN/private interface sesuai kebutuhan. Remote access tidak boleh berarti backend terbuka ke internet publik.
-5. POS tetap memiliki authentication/authorization aplikasi. Tailscale adalah network access control, bukan pengganti login POS.
-6. ACL default: owner device hanya boleh mengakses port UI/API server toko; tidak ada akses antar kasir atau antar toko kecuali dinyatakan perlu. Remote desktop/SSH dibatasi device admin.
-7. Mode visibility awal harus read-only atau role owner yang sangat dibatasi; tidak ada mutasi transaksi dari remote sebelum audit/permission matang.
-8. Jika internet mati, POS lokal tetap berjalan penuh. Remote visibility memang tidak tersedia saat itu; ini konsekuensi local-first yang benar, bukan kegagalan sistem.
+2. Server POS menjalankan NetBird client sebagai Windows service. Server toko adalah *machine peer*, bukan identitas kasir; enrolment memakai one-off/reusable **setup key** yang dibuat saat provisioning dan disimpan di secret store installer/admin. NetBird resmi mendukung unattended registration dengan setup key dan silent installation Windows. Referensi: [NetBird setup keys](https://docs.netbird.io/manage/peers/register-machines-using-setup-keys), [NetBird Windows install](https://docs.netbird.io/get-started/install/windows).
+3. HP/laptop owner memakai NetBird client dengan login user/SSO. Jangan memakai setup key untuk device user; dokumentasi NetBird sendiri mengingatkan bahwa setup-key peer tidak memiliki identitas user yang dapat diautentikasi ulang. Referensi: [NetBird bootstrap peers](https://docs.netbird.io/manage/peers/bootstrap-via-config-file).
+4. Kelompokkan peer per lokasi, misalnya `store:utama`, `store:cabang`, dan grup akses `owner-readonly`. Access control default hanya memperbolehkan device owner/admin mencapai port UI/API server toko; tidak ada akses peer-to-peer antar toko kecuali nanti ada kebutuhan eksplisit.
+5. Backend POS tidak dibuka ke internet publik. Backend listen pada interface LAN/NetBird yang memang dibutuhkan, dengan firewall host membatasi port POS. Jalur tunggal `127.0.0.1` tidak cukup untuk NetBird karena traffic owner masuk melalui interface overlay, bukan loopback.
+6. Owner membuka dashboard melalui IP/private DNS overlay, misalnya `http://<netbird-ip-toko>:<port>`. Traffic dibungkus WireGuard end-to-end; bahkan bila direct path gagal dan relay dipakai, relay hanya meneruskan traffic yang sudah terenkripsi. Referensi: [NetBird NAT/connectivity](https://docs.netbird.io/about-netbird/understanding-nat-and-connectivity), [NetBird how it works](https://docs.netbird.io/about-netbird/how-netbird-works).
+7. Namun browser tetap menampilkan HTTP sebagai “not secure” karena browser tidak tahu overlay WireGuard sudah terenkripsi. Ini trade-off UX/keamanan yang harus eksplisit. Untuk V1 read-only owner, HTTP-di-dalam-WireGuard dapat diterima **hanya bila** POS tetap memakai login aplikasi, session binding yang aman, dan port tidak terekspos publik. Jika owner menolak indikator HTTP atau butuh browser arbitrer, pindah ke jalur Cloudflare Access public hostname atau reverse proxy HTTPS yang dibiayai/dimiliki owner.
+8. NetBird Reverse Proxy dapat menyediakan TLS/authentication, tetapi saat riset masih beta dan cloud-hosted reverse proxy bersifat shared best-effort; jangan menjadikannya dependency inti sampai status produksi/free tier jelas. Referensi: [NetBird reverse proxy](https://docs.netbird.io/manage/reverse-proxy).
+9. Mode visibility awal read-only atau role owner yang sangat dibatasi; tidak ada mutasi transaksi dari remote sebelum audit/permission matang. Network access control bukan pengganti authentication/authorization POS.
+10. Jika internet mati, POS lokal tetap berjalan penuh. Remote visibility memang tidak tersedia saat itu; ini konsekuensi local-first yang benar, bukan kegagalan sistem.
 
-Mengapa bukan Cloudflare sebagai default? Untuk owner teknis, Cloudflare private network sangat valid. Tetapi setup Zero Trust org, tunnel route, enrollment WARP, dan split tunnel lebih rumit daripada “install Tailscale lalu login”. Selain itu, model public hostname yang mudah dipahami justru memerlukan domain dan dapat terekspos publik bila Access policy salah. Produk untuk pemilik toko non-teknis harus meminimalkan jumlah konsep jaringan.
+### Jalur alternatif Cloudflare bila NetBird tidak dipilih
+
+Cloudflare tetap menjadi fallback arsitektur yang baik, terutama bila owner butuh >5 user atau sudah memakai Cloudflare. Implementasinya per store: `cloudflared` sebagai service outbound-only, satu named tunnel per lokasi, route private hostname/IP ke server POS, lalu owner memakai Cloudflare One Client/WARP. Private hostname routing modern memerlukan Gateway proxy serta konfigurasi split tunnel/local domain fallback yang benar; bukan sekadar membuat tunnel. Karena itu jalur ini harus dibungkus wizard/runbook visual, bukan diserahkan mentah ke pemilik non-teknis.
 
 **Decision points owner**
 
-1. Apakah owner bersedia memakai akun Tailscale pribadi/bisnis kecil sebagai dependency control-plane gratis? Ini bukan recurring cost, tetapi tetap dependency eksternal.
-2. Berapa orang yang perlu akses remote dan berapa node toko yang akan ditag? Jika lebih dari 6 user atau mendekati 50 tagged resources, Tailscale Personal tidak cukup dan harus memilih Cloudflare Free/self-host/keputusan biaya.
-3. Apakah owner keberatan Cloudflare meminta detail pembayaran saat onboarding Free walau tidak dicharge? Ini penting bila memilih alternatif Cloudflare.
-4. Apakah akses remote murni read-only dulu? Rekomendasi: ya.
-5. Apakah IP/hostname LAN kasir perlu tetap diakses device lain di toko, atau cukup satu layar kasir lokal? Ini menentukan bind backend dan firewall.
+1. Apakah owner menerima NetBird sebagai dependency control-plane gratis setelah membaca pricing/ToS terbaru? Pricing/ToS harus dicek ulang tepat sebelum implementasi karena free tier vendor dapat berubah.
+2. Berapa orang yang perlu akses remote? Jika lebih dari 5 user NetBird Free, pilih Cloudflare Free sampai 50 user atau keputusan biaya/self-host.
+3. Apakah “dari mana saja” berarti dari HP/laptop owner yang boleh diinstall client, atau harus dari browser arbitrer tanpa install client? Browser arbitrer mengarah ke Cloudflare Access public hostname dan syarat domain.
+4. Apakah owner menerima indikator browser HTTP untuk dashboard yang sebenarnya berjalan di dalam WireGuard, atau valid HTTPS tanpa warning adalah requirement keras? Ini menentukan apakah domain/reverse proxy produksi diperlukan.
+5. Apakah akses remote murni read-only dulu? Rekomendasi: ya.
+6. Apakah owner keberatan Cloudflare/Oracle meminta detail kartu untuk verifikasi meskipun tidak dicharge? Ini memengaruhi pilihan fallback.
+7. Apakah owner bersedia memelihara VPS WireGuard sendiri jika suatu saat menolak semua control-plane pihak ketiga? Jika tidak, dependency cloud gratis harus diterima sebagai trade-off.
 
 ---
 
@@ -224,9 +270,10 @@ ADR 0008 menetapkan produk ritel generik tanpa cap arbitrer dan assortment per l
 
 - **Satu install per jaringan fisik/lokasi operasional.** Toko utama dan gudang yang berada dalam satu LAN/gedung dapat menjadi dua `location` dalam satu install bila mereka berbagi server yang sama dan operasionalnya memang saling bergantung real-time.
 - **Cabang luar gedung adalah install terpisah dengan database sendiri.** Cabang harus tetap bisa jualan walau internet atau koneksi ke utama mati.
-- **Tidak ada sinkronisasi transaksi antar-toko pada V1.** Owner membuka masing-masing dashboard lewat Tailscale. Ini menjawab pain monitoring tanpa membangun distributed consensus/conflict resolution.
+- **Tidak ada sinkronisasi transaksi antar-toko pada V1.** Owner membuka masing-masing dashboard lewat overlay privat per toko. Ini menjawab pain monitoring tanpa membangun distributed consensus/conflict resolution.
 - **Jangan membuat sync kasual berbasis copy database/file.** Ledger inventory/payment immutable tidak aman digabung dengan file copy atau merge sederhana.
 - Masa depan dapat menambah **hub read-only/aggregator**: setiap toko mengirim snapshot/event append-only ke hub yang owner kontrol. Hub untuk reporting konsolidasi, bukan sumber kebenaran transaksi. Bahkan ini harus optional dan tidak boleh membuat fitur inti bergantung pada cloud.
+- Master data perlu dipisahkan dari transaction sync. Pada V1, item/harga/akun dikelola per toko atau dengan export-import manual yang diaudit. Jika nanti owner butuh katalog pusat, bentuk yang aman adalah **template catalog/versioned publish satu arah** ke toko, bukan merge database multi-master. Harga/assortment lokal tetap override berdasarkan permission.
 
 ### Mengapa sync penuh tidak direkomendasikan sekarang
 
@@ -254,24 +301,24 @@ Itu adalah produk distributed-system tersendiri, bukan detail deployment. Untuk 
 
 | Risiko | Mitigasi |
 |---|---|
-| Free tier Tailscale/Cloudflare berubah | Abstraksi remote-access di deployment docs/runbook; tidak hardcode asumsi ke logic POS. Evaluasi ulang sebelum dependency masuk installer. |
+| Free tier NetBird/Cloudflare berubah atau ToS disalahpahami | Abstraksi remote-access di deployment docs/runbook; tidak hardcode asumsi ke logic POS. Validasi pricing/ToS tepat sebelum implementasi dan sediakan fallback WireGuard. |
 | Internet toko mati | POS lokal tetap full; remote visibility memang offline. Jangan pernah membuat transaksi lokal menunggu cloud. |
 | Backup ada tetapi tidak bisa direstore | Verifikasi integrity dan restore drill otomatis/terjadwal. |
 | Update merusak database | Backup pre-migration terverifikasi, install setelah tutup laci, rollback binary+snapshot. |
 | SmartScreen/unsigned installer mengganggu onboarding | Dokumentasi installer jelas; pertimbangkan certificate hanya sebagai keputusan biaya owner, bukan dependency fitur inti. |
 | Port printer/hardware berbeda antar toko | Printer profile configurable per location/device; jangan hardcode model printer. |
-| Cloudflare/Tailscale salah konfigurasi membuka akses | Default deny, ACL minimum, backend tetap auth, tidak publish public hostname tanpa review. |
+| NetBird/Cloudflare salah konfigurasi membuka akses | Default deny, access group/ACL minimum, backend tetap auth, tidak publish public hostname tanpa review. |
 
 ## Rekomendasi keputusan akhir
 
-**Adopsi arsitektur “local server per store + Electron kiosk + Tailscale owner access + snapshot backup terenkripsi”.** Ini adalah kombinasi paling kecil yang memenuhi seluruh constraint: gratis untuk fitur inti, local-first/offline, kasir non-teknis, printer/cash drawer realistis, dan owner dapat mengakses dari luar kota tanpa membuka POS ke internet publik.
+**Adopsi arsitektur “local server per store + Electron kiosk + NetBird/overlay owner access + snapshot backup terenkripsi”.** Ini adalah kombinasi paling kecil yang memenuhi seluruh constraint: gratis untuk fitur inti, local-first/offline, kasir non-teknis, printer/cash drawer realistis, dan owner dapat mengakses dari luar kota tanpa membuka POS ke internet publik. Cloudflare Zero Trust Free adalah cadangan resmi yang lebih scalable tetapi lebih kompleks; WireGuard self-hosted adalah escape hatch bila semua control-plane pihak ketiga ditolak.
 
 Tahapan implementasi arsitektur yang disarankan:
 
 1. Rancang service boundary backend lokal dan health/status endpoint.
 2. Prototype Electron shell yang menjalankan backend lokal, auto-start, dan menampilkan status service.
 3. Prototype printing ESC/POS pada hardware target paling umum.
-4. Prototype Tailscale satu toko + device owner, termasuk ACL read-only owner.
+4. Prototype NetBird satu toko + device owner, termasuk access group read-only owner; bandingkan empiris dengan proof-of-concept Cloudflare private hostname sebelum mengunci installer.
 5. Prototype backup snapshot/restore drill sebelum auto-update.
 6. Baru kemudian rancang auto-update dengan migrasi database dan rollback.
 

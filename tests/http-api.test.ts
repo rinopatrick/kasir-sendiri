@@ -34,10 +34,14 @@ async function close(server: import('node:http').Server): Promise<void> {
 
 test('sale endpoint posts atomic split payment sale through open drawer session', async () => {
   const { server, port } = await fixture();
+  const invalidBank = await call(port, 'POST', '/api/banks', { name: 'Crypto Exchange', kind: 'crypto' });
+  assert.equal(invalidBank.status, 400);
   const bank = await call(port, 'POST', '/api/banks', { name: 'BCA', kind: 'bank' });
   assert.equal(bank.status, 201);
   const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, cashierId: 'kasir-pagi', openingFloat: 100000, idempotencyKey: 'open-api-1' });
   assert.equal(opened.status, 201);
+  const bootAfterOpen = (await call(port, 'GET', '/api/bootstrap')).json;
+  assert.equal(bootAfterOpen.openDrawerSessions.some((row: { sessionId: number }) => row.sessionId === opened.json.sessionId), true);
   const sale = await call(port, 'POST', '/api/sales', {
     locationId: 1, cashSessionId: opened.json.sessionId, cashierId: 'kasir-pagi', idempotencyKey: 'sale-api-1',
     lines: [{ itemId: 1, qty: 2, unitPrice: 12000 }],
@@ -49,6 +53,8 @@ test('sale endpoint posts atomic split payment sale through open drawer session'
     lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }], payments: [{ channelCode: 'cash', amount: 1000 }],
   });
   assert.equal(underpaid.status, 400); assert.match(underpaid.json.error, /payment total/i);
+  const missingCount = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.json.sessionId, cashierId: 'kasir-pagi', idempotencyKey: 'close-api-missing-count' });
+  assert.equal(missingCount.status, 400);
   const closed = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.json.sessionId, countedCash: 113500, cashierId: 'kasir-pagi', idempotencyKey: 'close-api-1' });
   assert.equal(closed.status, 201); assert.equal(closed.json.expectedCash, 114000); assert.equal(closed.json.difference, -500);
   await close(server);
@@ -74,7 +80,7 @@ test('bootstrap and movement drilldown endpoints return operational data', async
   assert.equal(boot.items.some((row: { sku: string }) => row.sku === 'SP-59'), true);
   assert.equal(boot.banks.some((row: { name: string }) => row.name === 'Sinarmas'), true);
   assert.deepEqual(boot.paymentChannels.map((row: { code: string }) => row.code), ['cash', 'qris', 'transfer_debit']);
-  assert.equal(boot.openDrawerSession, null);
+  assert.deepEqual(boot.openDrawerSessions, []);
   const rows = (await call(port, 'GET', '/api/items/1/movements?locationId=1')).json;
   assert.equal(rows[0].type, 'purchase');
   const card = (await call(port, 'GET', '/api/items/1/movements?locationId=1&view=kartu-stok')).json;

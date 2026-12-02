@@ -1,7 +1,7 @@
 import { createServer as createNodeServer, type Server } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Actor, PostingPolicy } from '../posting.ts';
-import { closeDrawerSession, createBank, getOpenDrawerSession, listBanks, listPaymentChannels, openDrawerSession, postSaleDocument, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
+import { closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
 
@@ -41,7 +41,7 @@ export function createServer(db: DatabaseSync): Server {
       const url = new URL(req.url ?? '/', 'http://localhost');
       const path = url.pathname;
       if (req.method === 'GET' && path === '/api/bootstrap') {
-        sendJson(res, 200, { locations: getLocations(db), items: getItems(db), stock: getStockSummary(db), transfers: listTransfers(db), banks: listBanks(db), paymentChannels: listPaymentChannels(db), openDrawerSession: getOpenDrawerSession(db, 1, deviceId) });
+        sendJson(res, 200, { locations: getLocations(db), items: getItems(db), stock: getStockSummary(db), transfers: listTransfers(db), banks: listBanks(db), paymentChannels: listPaymentChannels(db), openDrawerSessions: listOpenDrawerSessions(db, deviceId) });
         return;
       }
       if (req.method === 'GET' && path === '/api/stock/summary') return sendJson(res, 200, getStockSummary(db));
@@ -49,7 +49,9 @@ export function createServer(db: DatabaseSync): Server {
       if (req.method === 'GET' && path === '/api/banks') return sendJson(res, 200, listBanks(db));
       if (req.method === 'POST' && path === '/api/banks') {
         const body = asRecord(await readBody(req));
-        return sendJson(res, 201, createBank(db, { name: text(body, 'name'), kind: body.kind === 'e_money' ? 'e_money' : 'bank' }));
+        const kind = body.kind === undefined ? 'bank' : body.kind;
+        if (kind !== 'bank' && kind !== 'e_money') throw new Error('bank kind invalid');
+        return sendJson(res, 201, createBank(db, { name: text(body, 'name'), kind }));
       }
       if (req.method === 'POST' && path === '/api/drawer/open') {
         const body = asRecord(await readBody(req));

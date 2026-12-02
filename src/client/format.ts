@@ -1,5 +1,6 @@
 export function rupiah(value: number): string {
-  return `Rp${new Intl.NumberFormat('id-ID', { maximumFractionDigits: 8 }).format(value)}`;
+  const formatted = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 8 }).format(Math.abs(value));
+  return `${value < 0 ? '-' : ''}Rp${formatted}`;
 }
 export function movementLocationLabel(fromName: string | null, toName: string | null): string {
   if (fromName && toName) return `${fromName} → ${toName}`;

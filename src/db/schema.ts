@@ -133,7 +133,7 @@ CREATE UNIQUE INDEX locations_code_idx ON locations(code) WHERE code IS NOT NULL
 const MIGRATION_0005 = `
 CREATE TABLE banks (
   id INTEGER PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  name TEXT COLLATE NOCASE NOT NULL UNIQUE,
   kind TEXT NOT NULL DEFAULT 'bank' CHECK (kind IN ('bank', 'e_money')),
   active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
@@ -142,13 +142,14 @@ CREATE TABLE payment_channels (
   code TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   requires_bank INTEGER NOT NULL CHECK (requires_bank IN (0, 1)),
+  affects_cash_drawer INTEGER NOT NULL DEFAULT 0 CHECK (affects_cash_drawer IN (0, 1)),
   active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0, 1)),
   sort_order INTEGER NOT NULL DEFAULT 0
 );
-INSERT INTO payment_channels(code, name, requires_bank, sort_order) VALUES
-  ('cash', 'Tunai', 0, 1),
-  ('qris', 'QRIS', 1, 2),
-  ('transfer_debit', 'Transfer/Debit', 1, 3);
+INSERT INTO payment_channels(code, name, requires_bank, affects_cash_drawer, sort_order) VALUES
+  ('cash', 'Tunai', 0, 1, 1),
+  ('qris', 'QRIS', 1, 0, 2),
+  ('transfer_debit', 'Transfer/Debit', 1, 0, 3);
 CREATE TABLE cash_sessions (
   id INTEGER PRIMARY KEY,
   location_id INTEGER NOT NULL REFERENCES locations(id),
@@ -160,6 +161,7 @@ CREATE TABLE cash_sessions (
   counted_cash REAL,
   difference REAL,
   close_note TEXT,
+  closed_by TEXT,
   device_id TEXT NOT NULL,
   open_idempotency_key TEXT NOT NULL UNIQUE,
   close_idempotency_key TEXT UNIQUE

@@ -51,6 +51,21 @@ test('atomic multi-line sale records split payments and combined change', () => 
     { channel_code: 'cash', bank_id: null, amount: 15000 },
     { channel_code: 'qris', bank_id: bank.id, amount: 10000 },
   ]);
+  assert.throws(() => db.prepare('UPDATE payment_allocations SET amount = amount + 1 WHERE sale_ref = ?').run(result.refId), /payment allocations immutable/);
+  assert.throws(() => db.prepare('DELETE FROM sale_documents WHERE ref_id = ?').run(result.refId), /sale documents immutable/);
+});
+test('sale can be split across cash qris and transfer debit in one atomic document', () => {
+  const db = openDb(); const { bank, session } = fixture(db);
+  const input = saleInput(session.sessionId, bank.id, 'sale-doc-three-channels');
+  input.payments = [
+    { channelCode: 'cash', amount: 10000 },
+    { channelCode: 'qris', amount: 9000, bankId: bank.id },
+    { channelCode: 'transfer_debit', amount: 6000, bankId: bank.id },
+  ];
+  const result = postSaleDocument(db, input, policy);
+  assert.equal(result.total, 24000); assert.equal(result.totalPaid, 25000); assert.equal(result.change, 1000);
+  const channels = db.prepare('SELECT channel_code FROM payment_allocations WHERE sale_ref = ? ORDER BY id').all(result.refId) as Array<{ channel_code: string }>;
+  assert.deepEqual(channels.map((row) => row.channel_code), ['cash', 'qris', 'transfer_debit']);
 });
 
 test('underpayment is rejected atomically without sale movements or allocations', () => {
@@ -70,9 +85,22 @@ test('sale document retry is idempotent and keeps original ref', () => {
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 1);
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 2);
 });
+test('cash allocation rejects a meaningless settlement bank', () => {
+  const db = openDb(); const { bank, session } = fixture(db);
+  const input = saleInput(session.sessionId, bank.id, 'sale-cash-with-bank');
+  input.payments = [{ channelCode: 'cash', amount: 24000, bankId: bank.id }];
+  assert.throws(() => postSaleDocument(db, input, policy), /settlement bank not allowed/);
+});
+
 
 test('non-cash allocation requires active settlement bank', () => {
   const db = openDb(); const { session } = fixture(db);
   const input = saleInput(session.sessionId, 999);
   assert.throws(() => postSaleDocument(db, input, policy), /settlement bank not found or inactive/);
+});
+
+test('duplicate bank names are rejected with operational error', () => {
+  const db = openDb(); createBank(db, { name: 'Sinarmas', kind: 'bank' });
+  assert.throws(() => createBank(db, { name: 'Sinarmas', kind: 'bank' }), /bank name already exists/);
+  assert.throws(() => createBank(db, { name: 'sinarmas', kind: 'bank' }), /bank name already exists/);
 });

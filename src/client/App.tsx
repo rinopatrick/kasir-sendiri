@@ -16,9 +16,9 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, [refresh]);
   return <main className="app-shell">
-    <nav className="module-nav" aria-label="Modul utama"><strong>KasirSendiri</strong><a href="#/kasir" aria-current={route === '#/kasir' ? 'page' : undefined}>Kasir</a><a href="#/stok" aria-current={route === '#/stok' ? 'page' : undefined}>Stok</a><a href="#/transfer" aria-current={route === '#/transfer' ? 'page' : undefined}>Transfer</a></nav>
-    {error && <p className="error-banner">{error}</p>}
-    {!bootstrap && !error && <p className="loading">Memuat data operasional…</p>}
+    <nav className="module-nav" aria-label="Modul utama"><h1>KasirSendiri</h1><a href="#/kasir" aria-current={route === '#/kasir' ? 'page' : undefined}>Kasir</a><a href="#/stok" aria-current={route === '#/stok' ? 'page' : undefined}>Stok</a><a href="#/transfer" aria-current={route === '#/transfer' ? 'page' : undefined}>Transfer</a></nav>
+    {error && <p className="error-banner" role="alert">{error}</p>}
+    {!bootstrap && !error && <p className="loading" role="status">Memuat data operasional…</p>}
     {bootstrap && route === '#/kasir' && <KasirScreen bootstrap={bootstrap} onPosted={refresh} />}
     {bootstrap && route === '#/stok' && <StockScreen bootstrap={bootstrap} />}
     {bootstrap && route === '#/transfer' && <TransferScreen bootstrap={bootstrap} onChanged={refresh} />}

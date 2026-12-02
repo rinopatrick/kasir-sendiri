@@ -12,4 +12,10 @@ export interface MovementRow {
 }
 export interface StockCardRow extends MovementRow { masuk: number; keluar: number; saldo: number }
 export interface StockCard { saldoAwal: number; saldoAkhir: number; totalMasuk: number; totalKeluar: number; rows: StockCardRow[] }
-export interface Bootstrap { locations: LocationRow[]; items: ItemRow[]; stock: StockSummaryRow[]; transfers: TransferRecord[] }
+export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
+export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
+export interface DrawerSession {
+  sessionId: number; locationId: number; cashierId: string; openingFloat: number; openedAt: string;
+  closedAt: string | null; expectedCash: number | null; countedCash: number | null; difference: number | null; deviceId: string; closedBy: string | null;
+}
+export interface Bootstrap { locations: LocationRow[]; items: ItemRow[]; stock: StockSummaryRow[]; transfers: TransferRecord[]; banks: Bank[]; paymentChannels: PaymentChannel[]; openDrawerSessions: DrawerSession[] }

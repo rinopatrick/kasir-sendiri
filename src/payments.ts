@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { executePosting, nextDocumentRef, postSale, transacted, type Actor, type PostingPolicy, type PostingResult } from './posting.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
-export interface PaymentChannel { code: string; name: string; requiresBank: boolean; active: boolean; sortOrder: number }
+export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
 export interface PaymentInput { channelCode: string; amount: number; bankId?: number }
 export interface SaleDocumentLine { itemId: number; qty: number; unitPrice: number; discountPercent?: number }
 export interface SaleDocumentInput {
@@ -14,7 +14,7 @@ export interface SaleDocumentResult extends PostingResult {
 }
 export interface DrawerSession {
   sessionId: number; locationId: number; cashierId: string; openingFloat: number; openedAt: string;
-  closedAt: string | null; expectedCash: number | null; countedCash: number | null; difference: number | null; deviceId: string;
+  closedAt: string | null; expectedCash: number | null; countedCash: number | null; difference: number | null; deviceId: string; closedBy: string | null;
 }
 export interface OpenDrawerInput { locationId: number; cashierId: string; openingFloat: number; deviceId: string; idempotencyKey: string }
 export interface CloseDrawerInput { sessionId: number; countedCash: number; actor: Actor; deviceId: string; idempotencyKey: string; note?: string }
@@ -34,14 +34,14 @@ function bankFrom(row: Record<string, unknown>): Bank {
   return { id: Number(row.id), name: String(row.name), kind: row.kind === 'e_money' ? 'e_money' : 'bank', active: Boolean(row.active) };
 }
 function channelFrom(row: Record<string, unknown>): PaymentChannel {
-  return { code: String(row.code), name: String(row.name), requiresBank: Boolean(row.requires_bank), active: Boolean(row.active), sortOrder: Number(row.sort_order) };
+  return { code: String(row.code), name: String(row.name), requiresBank: Boolean(row.requires_bank), affectsCashDrawer: Boolean(row.affects_cash_drawer), active: Boolean(row.active), sortOrder: Number(row.sort_order) };
 }
 function sessionFrom(row: Record<string, unknown>): DrawerSession {
   return {
     sessionId: Number(row.id), locationId: Number(row.location_id), cashierId: String(row.cashier_id),
     openingFloat: Number(row.opening_float), openedAt: String(row.opened_at), closedAt: row.closed_at === null ? null : String(row.closed_at),
     expectedCash: row.expected_cash === null ? null : Number(row.expected_cash), countedCash: row.counted_cash === null ? null : Number(row.counted_cash),
-    difference: row.difference === null ? null : Number(row.difference), deviceId: String(row.device_id),
+    difference: row.difference === null ? null : Number(row.difference), deviceId: String(row.device_id), closedBy: row.closed_by === null ? null : String(row.closed_by),
   };
 }
 
@@ -49,6 +49,7 @@ export function createBank(db: DatabaseSync, input: { name: string; kind?: 'bank
   assertText(input.name, 'bank name');
   const kind = input.kind ?? 'bank';
   if (kind !== 'bank' && kind !== 'e_money') throw new Error('bank kind invalid');
+  if (db.prepare('SELECT id FROM banks WHERE name = ? COLLATE NOCASE').get(input.name.trim())) throw new Error('bank name already exists');
   const result = db.prepare('INSERT INTO banks(name, kind) VALUES (?, ?)').run(input.name.trim(), kind);
   return { id: Number(result.lastInsertRowid), name: input.name.trim(), kind, active: true };
 }
@@ -80,9 +81,8 @@ export function openDrawerSession(db: DatabaseSync, input: OpenDrawerInput): Dra
     return sessionFrom(row);
   });
 }
-export function getOpenDrawerSession(db: DatabaseSync, locationId: number, deviceId: string): DrawerSession | null {
-  const row = db.prepare('SELECT * FROM cash_sessions WHERE location_id = ? AND device_id = ? AND closed_at IS NULL ORDER BY id DESC').get(locationId, deviceId) as Record<string, unknown> | undefined;
-  return row ? sessionFrom(row) : null;
+export function listOpenDrawerSessions(db: DatabaseSync, deviceId: string): DrawerSession[] {
+  return (db.prepare('SELECT * FROM cash_sessions WHERE device_id = ? AND closed_at IS NULL ORDER BY location_id, id').all(deviceId) as Array<Record<string, unknown>>).map(sessionFrom);
 }
 
 export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, policy: PostingPolicy): SaleDocumentResult {
@@ -106,6 +106,8 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
       if (channel.requires_bank) {
         if (payment.bankId === undefined) throw new Error('settlement bank required');
         assertId(payment.bankId, 'payment bankId'); activeBank(db, payment.bankId);
+      } else if (payment.bankId !== undefined) {
+        throw new Error('settlement bank not allowed for this channel');
       }
       return sum + payment.amount;
     }, 0);
@@ -130,20 +132,20 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
 }
 
 export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): CloseDrawerResult {
-  assertId(input.sessionId, 'sessionId'); assertMoney(input.countedCash, 'countedCash'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
+  assertId(input.sessionId, 'sessionId'); assertMoney(input.countedCash, 'countedCash'); assertText(input.actor.id, 'actor.id'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
   return executePosting(db, input.idempotencyKey, { op: 'close-drawer', input }, () => transacted(db, () => {
     const session = openSession(db, input.sessionId);
     if (session.deviceId !== input.deviceId) throw new Error('drawer session device mismatch');
     const cashIn = db.prepare(`
       SELECT COALESCE(SUM(pa.amount), 0) AS amount
       FROM payment_allocations pa JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
-      WHERE sd.cash_session_id = ? AND pa.channel_code = 'cash'
+      WHERE sd.cash_session_id = ? AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1)
     `).get(input.sessionId) as { amount: number };
     const changes = db.prepare('SELECT COALESCE(SUM(change_amount), 0) AS amount FROM sale_documents WHERE cash_session_id = ?').get(input.sessionId) as { amount: number };
     const expectedCash = session.openingFloat + cashIn.amount - changes.amount;
     const difference = input.countedCash - expectedCash;
-    db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), expected_cash = ?, counted_cash = ?, difference = ?, close_note = ?, close_idempotency_key = ? WHERE id = ?")
-      .run(expectedCash, input.countedCash, difference, input.note ?? null, input.idempotencyKey, input.sessionId);
+    db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), expected_cash = ?, counted_cash = ?, difference = ?, close_note = ?, closed_by = ?, close_idempotency_key = ? WHERE id = ?")
+      .run(expectedCash, input.countedCash, difference, input.note ?? null, input.actor.id, input.idempotencyKey, input.sessionId);
     const row = db.prepare('SELECT * FROM cash_sessions WHERE id = ?').get(input.sessionId) as Record<string, unknown>;
     return sessionFrom(row) as CloseDrawerResult;
   }));

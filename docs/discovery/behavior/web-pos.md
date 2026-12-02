@@ -135,4 +135,55 @@ Implikasi: web POS dalam beberapa hal **lebih lengkap** dari yang berhasil dipet
 
 ---
 
-*(Bagian 2 dst. menyusul — eksplorasi live read-only setelah kredensial tersedia.)*
+## Bagian 2 — Penilaian Visibilitas Remote (evidence static)
+
+Ini jawaban sementara untuk pain owner "tidak bisa mantau dari jauh", berdasar evidence static. Verifikasi live menyusul.
+
+**Evidence bahwa visibilitas remote adalah fitur inti produk:**
+
+1. **Halaman login sendiri memasarkannya**: "Analitik & Laporan Keuangan **Real-time**", "Integrasi Omnichannel & **Multi-Cabang**", "cloud ERP" — [login-form.png](../ui-reference/web-pos/login-form.png).
+2. **Arsitektur cloud-native**: data di cloud vendor + **Firebase Realtime Database** — client manapun (desktop/web/mobile) adalah view ke data yang sama. Realtime sync adalah bawaan arsitektur, bukan fitur tambahan.
+3. **Dashboard multi-cabang**: string `Omzet Penjualan Pertahun Berdasarkan Cabang` — perbandingan omzet antar cabang dalam satu dashboard. Plus `Omzet Penjualan Per Tahun`, `Penjualan Item Terbaik`, `Penjualan Terbaik 4 Bulan Terakhir`, stok fisik/tersedia/alokasi.
+4. **~75 route laporan** — seluruh laporan desktop (penjualan, laba, stok, piutang/hutang umur + jatuh tempo, kas, komisi, item tidak laku, mutasi) bisa dibuka dari browser di mana saja.
+5. **`logaktivitas`** — audit trail aktivitas user terlihat remote.
+6. **`paymentgateway`/`infopayment`** — status pembayaran online terlihat remote.
+7. **Ketoko Shop mobile** (Play Store/App Store, wave 3) — kemungkinan client ketiga ke data yang sama.
+
+**Satu-satunya penjaga potensial: `SET_ALAMAT_LOGIN_KANTOR`.** Jika setting ini membatasi login hanya dari jaringan/alamat toko, visibilitas remote secara fitur terkunci oleh konfigurasi, bukan oleh ketiadaan kapabilitas. Ini harus diverifikasi live — pertanyaan terbuka nomor satu untuk sesi berikutnya.
+
+**Hipotesis untuk pain owner:** kapabilitas monitoring remote kemungkinan besar **sudah ada dan aktif** di langganan toko — yang hilang adalah (a) pengetahuan bahwa web client ini ada dan bisa dipakai owner sendiri, (b) akun user khusus owner dengan hak akses laporan, atau (c) setting `SET_ALAMAT_LOGIN_KANTOR` perlu disesuaikan. Verifikasi live akan memastikan yang mana.
+
+## Bagian 3 — Status eksplorasi live
+
+**TERBLOKIR menunggu kredensial.** Dua permintaan `request_secret` (3 field: ID Perusahaan, User ID, Password — sesuai form login aktual) diajukan 2026-12-02 dan keduanya kedaluwarsa tanpa respons; transport long-poll bridge hanya bertahan ~5 menit per sesi tunggu.
+
+**Untuk melanjutkan** (sesi berikutnya):
+1. Owner mengisi prompt `request_secret` saat sesi agen aktif menunggu (jendela ~5 menit), atau menyampaikan lewat jalur yang disepakati.
+2. Rute eksplorasi terencana (read-only, tanpa satu klik mutasi):
+   - `/home` — dashboard: KPI apa yang live, apakah multi-cabang terlihat, seberapa realtime
+   - struktur menu sidebar aktual (permission-driven, tidak bisa diekstrak static)
+   - `/menulaporan` + satu laporan penjualan — filter/granularitas/kecepatan
+   - `/logaktivitas` — apa yang tercatat, apakah cukup untuk investigasi fraud
+   - `/kasirlist` — list transaksi kasir (aman, read-only) — jangan pernah buka `kasirad*`
+   - `/listitem` + `/kartustok` — visibilitas stok remote
+   - verifikasi `SET_ALAMAT_LOGIN_KANTOR` aktif atau tidak (faktanya sederhana: bisakah login dari luar toko sama sekali)
+3. Screenshot ke `docs/discovery/ui-reference/web-pos/`; jika password/data sensitif tampil di capture, screenshot dibuang.
+
+## Pertanyaan terbuka (gabungan)
+
+1. Apakah login dari luar jaringan toko dimungkinkan (`SET_ALAMAT_LOGIN_KANTOR`)? — penentu utama visibilitas remote.
+2. Apakah akuntansi penuh/marketplace/PPOB/log-aktivitas juga ada di desktop (tersembunyi/permission) atau cloud-only?
+3. Nilai-nilai `METHOD_HPP` yang tersedia dan apa yang dipakai toko.
+4. Enforcement `MIN_PROFIT_JUAL` dan `STOK_CEK_HABIS` — blokir atau warning.
+5. Apa yang disync Firebase realtime — data transaksi, notifikasi, atau status saja.
+6. Empat mode kasir web vs klasik+pending di desktop toko — mapping dan perbedaan persisnya.
+7. `modulterbuka`/`MODE_MODUL_TERBUKA` — modul apa yang tetap beroperasi saat periode terkunci.
+8. Apakah user permission (`aksesuser`/`aksesuserkelompok`) bisa membuat akun view-only untuk owner — relevan untuk pemakaian monitoring sehari-hari.
+
+## Temuan paling mengejutkan (sementara, static)
+
+1. **Web POS bukan companion — ini sistem penuh** (300+ route): akuntansi lengkap (neraca, laba-rugi YTD, penyusutan aset, tutup buku) yang di desktop hampir tak terlihat, marketplace, PPOB, price checker, backup/restore dari browser.
+2. **Pain "tidak bisa mantau remote" kemungkinan bukan karena fitur tidak ada** — vendor memasarkan "Analitik & Laporan Keuangan Real-time" tepat di halaman login produk yang sudah dilanggan toko.
+3. **`METHOD_HPP`, `STOK_CEK_HABIS`, `MIN_PROFIT_JUAL` semuanya setting konfigurabel** — banyak "keterbatasan" yang terlihat di desktop toko mungkin pilihan konfigurasi, bukan batas produk.
+4. **Snap dan QRIS flag terpisah** (`USR_APP_AKTIFSNAP`/`USR_APP_AKTIFQRIS`) — dua kanal payment gateway berbeda, memperkuat indikasi Midtrans Snap.
+5. **Integrasi Facebook/Instagram catalog + timbangan digital + printer Bluetooth** ada di permukaan konfigurasi web client.

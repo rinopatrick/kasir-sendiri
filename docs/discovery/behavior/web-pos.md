@@ -86,6 +86,53 @@ Web POS ternyata **bukan companion terbatas** — ini sistem POS+backoffice penu
 - `Stok Fisik` / `Stok Tersedia` / `Stok Alokasi`
 - `Kas Laci` + `Kas laci kosong. Apakah akan dilanjutkan?` — kas laci juga ada di web
 
+### 1.4 Konfigurasi runtime — 169 key preferensi terpetakan
+
+Bundle mengandung modul konfigurasi (cluster `CMP_NAMA`…) dengan 169 key. Temuan behavioral penting yang menjawab/mengubah asumsi dari analisis desktop:
+
+**Costing & validasi stok — jawaban atas pertanyaan terbuka wave 2:**
+- `METHOD_HPP` — metode HPP adalah **setting**, bukan hardcoded AVG. Varian nilai tidak terlihat static, tapi rekap laba desktop yang "semuanya AVG" mungkin karena toko memang diset AVG.
+- `STOK_CEK_HABIS` + `TRS_KONFIRM_STOK_HABIS` — ada mekanisme cek stok habis dengan konfirmasi saat transaksi. Artinya **stok minus bisa ditolak atau diwarning** tergantung setting — enforcement-nya konfigurabel, bukan bawaan tetap.
+- `MIN_PROFIT_JUAL` — ada pengaturan **profit minimum penjualan**! Enforcement (blokir/warning) tidak terlihat static.
+- `PJKPPN_TO_HPP` — opsi PPN masuk ke HPP.
+
+**Flag per user (permission granular):**
+- `USR_APP_STSLOCKTGL` — kunci tanggal transaksi per user
+- `USR_APP_AKTIFSNAP` / `USR_APP_AKTIFQRIS` — **Snap dan QRIS adalah flag terpisah** — memperkuat indikasi Midtrans Snap (wave 3) dan QRIS sebagai kanal berbeda
+- `USR_APP_RESTOREDB` — restore database adalah permission per user!
+- `USR_APP_OPSIEMONEY` / `OPSIKASIR`/`OPSIRAKIT` / `OPSISERVICE` — visibilitas modul per user
+- `USR_LOGIN_DEP` — user terikat departemen/lokasi
+- `SET_ALAMAT_LOGIN_KANTOR` — pembatasan alamat login kantor (kemungkinan pembatasan akses dari luar jaringan toko — **sangat relevan untuk visibilitas remote**: jika aktif, owner tidak bisa login dari luar!)
+
+**Multi-cabang & infrastruktur:**
+- `ID_TOKO`, `MULTI_SERVER`, `SH_SHARE`, `SH_ORDER` — arsitektur multi-toko/multi-server; online order punya toggle sendiri
+- `MODE_INPUT_KASIR` — mode kasir adalah setting (jelaskan 4 mode kasir di web)
+- `MODE_PEMBAYARAN`, `OPSI_PG_ECOMMERCE` — payment gateway e-commerce
+- `MODE_MODUL_TERBUKA` — cocok dengan route `modulterbuka`; kemungkinan modul yang bisa beroperasi saat periode tutup/lock
+
+**Hardware kasir:** cluster `PRT_*` — printer via IP/USB/**Bluetooth**, autocutter, cash drawer, ukuran kertas, jumlah print nota, logo nota. Web client bisa print struk langsung ke printer kasir.
+
+**Lainnya:** `TRS_BATCHEXP` (batch/expiry), `TRS_JUAL_KONFIRM_HP` (konfirmasi penjualan via HP), integrasi **Facebook/Instagram catalog** (`FB_ACCESS_TOKEN`, `FB_CATALOG_ID`, `FB_IG_BISNIS_ID`), `FLAG_TIMBANGAN` (timbangan digital), `TIME_ZONE`, format angka/tanggal granular (`JML_DIGIT_HARGA` dll).
+
+### 1.5 Perbandingan desktop vs web (dari static)
+
+| Area | Desktop WPF | Web POS |
+|---|---|---|
+| Kasir | klasik+pending (toko), mode lain ada | **4 mode** eksplisit (`kasirad` + mode2/3/4) |
+| Retur flex | ada | ada (`returjualflex`, `returbeliflex`) |
+| Laporan | rekap/detail/grafik per modul | ~75 route laporan — setara/lebih lengkap |
+| Akuntansi | hampir tak terlihat di evidence desktop (1 layar jurnal jujur) | **penuh**: jurnal, buku besar, neraca 3 varian, laba rugi + YTD, aset+penyusutan, tutup buku tahunan |
+| Service order | ada (tersembunyi) | ada + **`dashboardservice`** khusus |
+| Marketplace | tidak terlihat | **pesanan marketplace + pengaturan + item versi mp** |
+| PPOB | tidak terlihat | **ada** (`pengaturanppob` + callback URL) |
+| Log aktivitas | tidak terlihat | **ada** (`logaktivitas`) |
+| Backup/restore | tidak terlihat di evidence | **ada di browser** (`listbackup`, `restorebackup`) |
+| Verifikasi pelanggan | tidak terlihat | ada (`listpelverifikasi`) |
+| Price checker | tidak terlihat | ada (`terminalharga`) |
+| Ketoko Share | 22 layar di desktop | ada juga di web (20+ route `share*`) |
+
+Implikasi: web POS dalam beberapa hal **lebih lengkap** dari yang berhasil dipetakan di desktop (akuntansi penuh, marketplace, PPOB, log aktivitas). Dua kemungkinan: (a) desktop memang punya tapi tersembunyi di balik encrypted resources/permission, atau (b) fitur-fitur itu cloud-only. Ini pertanyaan terbuka penting.
+
 ---
 
 *(Bagian 2 dst. menyusul — eksplorasi live read-only setelah kredensial tersedia.)*

@@ -233,3 +233,243 @@ Evidence menunjukkan histori transaksi adalah area paling rentan hilang. Jalur y
 4. permintaan ekspor langsung ke vendor — di luar produk, belum terbukti dilayani.
 
 Karena itu histori transaksi **opsional dan terpisah** dari cutover operasional. Jangan mengorbankan akurasi saldo pembuka hanya demi memasukkan histori yang tidak lengkap.
+
+## 5. Urutan migrasi yang benar dan dependency
+
+### 5.1 Prinsip dependency
+
+Urutan migrasi ditentukan oleh referensi data, bukan oleh urutan layar di Ketoko. Master referensi harus ada sebelum data yang menunjuknya. Saldo pembuka hanya boleh masuk setelah master terkait valid. Histori transaksi tidak boleh diposting sebelum saldo pembuka stabil, dan idealnya tidak diposting sebagai transaksi operasional sama sekali.
+
+### 5.2 Urutan wajib
+
+| Urutan | Tahap | Isi | Dependency | Gate keluar |
+|---:|---|---|---|---|
+| 0 | Persiapan cutover | tanggal cut-off, daftar gudang, keputusan scope histori, toleransi selisih, template mapping | keputusan owner | daftar keputusan ditandatangani |
+| 1 | Referensi struktural | lokasi/gudang, satuan, jenis, subjenis, merek, rak, pajak, akun, bank/e-money, kanal pembayaran, grup pelanggan | tidak bergantung master transaksi | count referensi cocok; tidak ada kode kosong/duplikat |
+| 2 | User dan permission | akun user KasirSendiri, peran, hak approval | desain permission baru | uji login/permission per peran |
+| 3 | Master pihak | supplier, pelanggan, sales | grup pelanggan, wilayah bila ada, referensi pajak | count cocok; pelanggan/supplier aktif lengkap |
+| 4 | Master item dasar | item barang/jasa/rakitan/non-inventory/biaya/varian | satuan, jenis, merek, rak, pajak, supplier | count item cocok; tipe dan status jual benar |
+| 5 | Detail item lanjutan | multi-satuan, barcode per satuan, SKU, konversi, harga level, qty-break, varian ukuran×warna, komposisi rakitan | item dasar | sampel harga/konversi benar; exception disetujui |
+| 6 | Stok pembuka | qty fisik final per item-gudang-satuan/varian dan nilai pembuka | item, lokasi, satuan/varian; hitung fisik freeze | nilai/qty stok rekonsiliasi dan owner sign-off |
+| 7 | Piutang pembuka | dokumen piutang beredar per pelanggan | pelanggan, tanggal cut-off | total per pelanggan dan total global cocok |
+| 8 | Hutang pembuka | dokumen hutang beredar per supplier | supplier, tanggal cut-off | total per supplier dan total global cocok |
+| 9 | Deposit dan poin pembuka | deposit pelanggan/supplier, saldo poin bila dilanjutkan | pelanggan/supplier, fitur terkait | saldo per pihak cocok |
+| 10 | Kas/bank pembuka | modal laci awal, saldo bank settlement awal | master bank/kas, sesi laci | saldo kasir pertama siap |
+| 11 | Histori transaksi opsional | arsip/read-only import histori bila diputuskan | master item/pihak; keputusan owner | tidak memengaruhi saldo pembuka; rekonsiliasi terpisah |
+| 12 | Go-live operasional | transaksi baru di KasirSendiri | semua gate wajib hijau | smoke test hari-H berhasil |
+
+### 5.3 Mengapa urutan ini tidak boleh dibalik
+
+1. **Item tanpa satuan/pajak/klasifikasi akan menghasilkan data ambigu.** Referensi harus ada dulu.
+2. **Stok tanpa item dan gudang tidak memiliki makna.** Stok pembuka juga memerlukan keputusan varian/satuan agar konversi tidak salah.
+3. **Piutang/hutang tanpa master pelanggan/supplier tidak dapat ditagih/dibayar dengan benar.**
+4. **Deposit dan poin bergantung pada pihak yang sama** tetapi tidak menentukan stok, sehingga masuk setelah piutang/hutang.
+5. **Histori transaksi paling akhir** karena hanya bernilai referensi. Jika dimigrasikan terlalu awal, ada risiko transaksi historis ikut mengubah stok/piutang/hutang yang sudah ditetapkan sebagai saldo pembuka.
+6. **Kas/bank pembuka dilakukan paling dekat dengan go-live** karena saldo laci dan settlement berubah setiap hari.
+
+### 5.4 Circular dependency item-supplier
+
+Master item dapat menunjuk supplier utama, sedangkan supplier mungkin ingin menampilkan daftar item terkait. Karena itu gunakan pendekatan dua-pass:
+
+1. import supplier minimal terlebih dahulu;
+2. import item dengan referensi supplier;
+3. bila ada data supplier yang bergantung pada statistik/item, lengkapi setelah item valid.
+
+### 5.5 Aturan saldo pembuka vs histori
+
+Saldo pembuka adalah posisi pada cut-off. Histori transaksi adalah penjelasan masa lalu. Keduanya tidak boleh dihitung ganda.
+
+Contoh: piutang pembuka Rp2.000.000 untuk faktur A sudah merupakan sisa pada cut-off. Jika invoice historis faktur A juga diposting sebagai penjualan live, sistem akan menganggap piutang baru muncul lagi. Karena itu histori hanya boleh masuk ke area arsip/read-only atau dimuat dengan flag non-posting.
+
+## 6. Validasi dan rekonsiliasi
+
+### 6.1 Level validasi
+
+1. **Validasi file** — format, encoding, kolom wajib, tipe data, duplikat kode.
+2. **Validasi referensial** — setiap item punya satuan/jenis valid; setiap piutang punya pelanggan; setiap stok punya item+gudang valid.
+3. **Validasi bisnis** — tidak ada qty negatif tanpa alasan, konversi nol, harga kosong untuk item aktif, tanggal jatuh tempo sebelum tanggal dokumen tanpa penjelasan.
+4. **Validasi finansial** — total piutang, hutang, deposit, nilai persediaan, kas/bank cocok dengan sumber atau exception.
+5. **Validasi operasional** — kasir dapat menjual item dengan harga/satuan benar; pembayaran multi-kanal dan sesi laci berjalan; item jasa tidak memotong stok.
+6. **Validasi sampel dokumen** — struk/faktur/pembelian/piutang tertentu dibandingkan satu per satu dengan sumber.
+
+### 6.2 Rekonsiliasi minimum
+
+| Area | Kontrol yang dibandingkan | Toleransi rekomendasi |
+|---|---|---|
+| Master item | count sumber aktif vs count KasirSendiri; count per tipe item | 0 selisih setelah exception disetujui |
+| Multi-satuan | count satuan per item; sampel konversi | 0 selisih untuk item aktif yang dijual |
+| Harga | sampel harga level/qty-break; checksum total harga bila memungkinkan | 0 selisih untuk sampel; semua exception terdokumentasi |
+| Pelanggan | count master; count pelanggan kredit aktif | 0 selisih untuk pelanggan dengan piutang |
+| Supplier | count master; count supplier dengan hutang | 0 selisih untuk supplier dengan hutang |
+| Stok qty | total baris stok; qty per item-gudang-varian; total unit fisik | 0 selisih pada file final; selisih fisik vs sistem harus ada keputusan tertulis |
+| Nilai persediaan | total nilai pembuka vs valuasi sumber/keputusan owner | idealnya 0; pembulatan maksimal Rp1 per baris dan total maksimal Rp1.000 atau 0,01% dari total, mana yang lebih kecil |
+| Piutang | total sisa per pelanggan dan per dokumen | 0 selisih rupiah untuk dokumen beredar; perbedaan tanggal/jatuh tempo harus diperbaiki |
+| Hutang | total sisa per supplier dan per dokumen | 0 selisih rupiah |
+| Deposit | saldo per pelanggan/supplier | 0 selisih rupiah |
+| Kas/bank | modal laci dan saldo settlement pembuka | 0 selisih rupiah |
+| Histori opsional | count dan total per periode bila dimigrasi | hanya untuk rekonsiliasi arsip; tidak menjadi gate go-live bila owner memutuskan histori tidak blocking |
+
+### 6.3 Sampel wajib
+
+Minimal sampel berikut dibandingkan manual:
+
+- 20 item aktif atau 1% item aktif, mana yang lebih besar;
+- 10 item multi-satuan, jika ada;
+- 10 item dengan harga level/qty-break, jika ada;
+- 10 varian ukuran×warna, jika ada;
+- 5 item jasa/non-inventory, jika ada;
+- 10 pelanggan dengan piutang terbesar;
+- 10 supplier dengan hutang terbesar;
+- 5 faktur piutang lama/mendekati jatuh tempo;
+- 5 faktur hutang lama/mendekati jatuh tempo;
+- 10 struk penjualan acak dari minggu shadow pilot;
+- 5 faktur pembelian acak, bila histori/referensi pembelian dipakai.
+
+### 6.4 Bukti rekonsiliasi
+
+Setiap tahap harus menghasilkan satu paket bukti bernama konsisten, misalnya `rekonsiliasi-<area>-<tanggal>.xlsx/pdf`, berisi:
+
+1. count sumber;
+2. count hasil import;
+3. count ditolak;
+4. count exception disetujui;
+5. total qty/nilai/rupiah;
+6. daftar 10 selisih terbesar;
+7. nama pemeriksa;
+8. keputusan owner.
+
+Tanpa paket bukti ini, tahap dianggap belum selesai walaupun import teknis sukses.
+
+### 6.5 Sign-off owner
+
+Owner menandatangani tiga gerbang berbeda:
+
+1. **Sign-off data master** — master item/pelanggan/supplier dan harga siap.
+2. **Sign-off saldo pembuka** — stok, piutang, hutang, deposit, kas/bank benar per cut-off.
+3. **Sign-off go-live** — pilot cukup stabil dan toko boleh berpindah.
+
+Sign-off tidak berarti tidak ada exception; sign-off berarti owner memahami dan menyetujui daftar exception yang tersisa.
+
+## 7. Dry-run import
+ import
+
+### 7.1 Jumlah dan environment
+
+Minimal dua dry-run penuh di environment staging/lokal uji, ditambah dry-run ketiga bila ada kegagalan material atau perubahan mapping besar.
+
+- **Dry-run 1 — discovery:** fokus menemukan masalah format, field hilang, duplikasi, dan volume exception. Boleh gagal; output utama adalah daftar perbaikan.
+- **Dry-run 2 — rehearsal:** memakai data yang sudah dibersihkan dan prosedur final. Harus selesai end-to-end tanpa intervensi improvisasi.
+- **Dry-run 3 — final rehearsal:** wajib jika dry-run 2 masih menghasilkan exception kritikal, jika file sumber berubah signifikan, atau jika durasi import belum memenuhi freeze window.
+
+Dry-run tidak dilakukan di produksi. Data produksi KasirSendiri hanya menerima import final setelah freeze dan setelah backup/baseline awal dibuat.
+
+### 7.2 Data yang dicek pada setiap dry-run
+
+1. Semua count master dan count per tipe.
+2. Semua row yang ditolak beserta alasan.
+3. Duplikat kode item/barcode/SKU/pelanggan/supplier.
+4. Item aktif tanpa harga jual atau satuan.
+5. Item stok-tracked yang keliru menjadi non-tracked, dan sebaliknya.
+6. Multi-satuan dengan konversi nol/negatif.
+7. Pelanggan kredit tanpa default jatuh tempo atau tanpa mapping limit.
+8. Piutang/hutang tanpa nomor dokumen/tanggal/jatuh tempo.
+9. Stok pembuka untuk item tidak dikenal atau gudang tidak dikenal.
+10. Total nilai persediaan, total piutang, total hutang, total deposit.
+11. Sampel kasir: scan barcode, ubah satuan, harga level, split payment, kembalian, tutup sesi laci.
+12. Sampel laporan: stok, piutang umur, hutang, nilai persediaan.
+
+### 7.3 Kriteria lulus dry-run
+
+Dry-run dianggap lulus hanya jika:
+
+- 100% baris kritikal masuk atau memiliki exception yang disetujui owner;
+- tidak ada row piutang/hutang beredar yang hilang tanpa penjelasan;
+- tidak ada item aktif dengan barcode/satuan yang salah pada sampel;
+- total finansial sesuai toleransi;
+- durasi end-to-end masuk ke freeze window dengan cadangan minimal 30%;
+- prosedur rollback/replay diuji, bukan hanya ditulis;
+- daftar masalah dry-run sebelumnya sudah ditutup.
+
+### 7.4 Aturan reset environment
+
+Setiap dry-run harus dapat di-reset agar tidak ada residu import. Bila reset penuh belum tersedia di KasirSendiri, gunakan database/file environment baru per dry-run. Jangan mengandalkan penghapusan manual karena berisiko meninggalkan saldo ganda.
+
+## 8. Shadow pilot / parallel run
+
+### 8.1 Tujuan
+
+Shadow pilot membuktikan bahwa KasirSendiri dapat meniru hasil operasional Ketoko tanpa membahayakan toko. Selama pilot, **Ketoko tetap system of record**. KasirSendiri tidak dipakai untuk keputusan stok, penagihan, atau kas harian sampai owner sign-off.
+
+### 8.2 Model pilot yang direkomendasikan
+
+Gunakan model **replay terkendali**, bukan double-entry di depan pelanggan:
+
+1. Toko beroperasi normal di Ketoko.
+2. Di akhir hari atau pada jam sepi, operator memasukkan ulang/replay transaksi terpilih ke KasirSendiri pilot.
+3. Transaksi yang direplay minimal mencakup penjualan tunai, QRIS, transfer/debit, split payment, retur bila ada, pembelian/stok masuk bila modul siap, pembayaran piutang, dan koreksi stok.
+4. Hasil harian dibandingkan: total penjualan, total per kanal pembayaran, kembalian, expected cash sesi, stok item sampel, piutang baru/cicilan.
+
+Model ini lebih aman daripada meminta kasir melayani pelanggan dua kali di dua sistem secara real-time. Double-entry real-time hanya boleh dilakukan untuk satu kasir terlatih dan volume kecil bila owner ingin menguji UX langsung.
+
+### 8.3 Durasi
+
+Rekomendasi default: **3–5 hari kerja normal** plus satu hari ramai/peak bila memungkinkan. Durasi boleh lebih pendek hanya jika volume transaksi kecil dan semua skenario penting sudah tercakup.
+
+### 8.4 Skenario yang wajib muncul selama pilot
+
+- Penjualan tunai pas, kurang tidak boleh final, dan lebih/kembali.
+- Split payment tunai + QRIS dan/atau transfer/debit.
+- QRIS dicatat sebagai kanal terpisah dengan settlement bank.
+- Buka/tutup sesi laci dengan hitung fisik dan selisih.
+- Penjualan item multi-satuan dan barcode per satuan.
+- Penjualan item dengan harga level/grup pelanggan bila dipakai.
+- Penjualan item qty-break bila dipakai.
+- Penjualan item jasa tanpa memotong stok.
+- Penjualan kredit partial/full bila modul kredit sudah menjadi scope go-live.
+- Pembayaran piutang partial untuk beberapa dokumen.
+- Penerimaan pembelian yang menambah stok dan/atau hutang.
+- Koreksi/opname kecil dengan alasan dan jejak audit.
+- Retur/koreksi bila fitur sudah masuk scope operasional.
+
+### 8.5 Perbandingan harian
+
+Buat tabel harian sederhana:
+
+| Kontrol | Ketoko | KasirSendiri | Selisih | Keputusan |
+|---|---:|---:|---:|---|
+| Total penjualan gross | | | | |
+| Total diskon/potongan | | | | |
+| Total pajak bila relevan | | | | |
+| Total net sales | | | | |
+| Tunai diterima | | | | |
+| QRIS per settlement bank | | | | |
+| Transfer/debit per bank | | | | |
+| Kredit baru | | | | |
+| Cicilan piutang | | | | |
+| Expected cash laci | | | | |
+| Counted cash laci | | | | |
+| Qty keluar item sampel | | | | |
+| Qty masuk pembelian | | | | |
+
+### 8.6 Kriteria keberhasilan pilot
+
+Pilot dianggap berhasil bila selama minimal dua hari berturut-turut:
+
+- total penjualan dan pembayaran cocok dalam toleransi;
+- expected cash KasirSendiri dapat dijelaskan sampai ke allocation payment;
+- tidak ada sale ganda/hilang karena retry/idempotency;
+- tidak ada item jasa yang memotong stok;
+- tidak ada harga salah pada sampel barcode/satuan/level;
+- laporan akhir hari dapat dipakai owner tanpa interpretasi manual berlebihan;
+- tidak ada blocker UX yang membuat kasir tidak dapat menyelesaikan transaksi dalam waktu wajar.
+
+### 8.7 Kondisi menghentikan pilot
+
+Hentikan pilot dan perbaiki dulu bila terjadi salah satu:
+
+- total pembayaran/penjualan berbeda material dan tidak bisa dijelaskan;
+- stok bergerak salah arah atau item jasa memotong stok;
+- kasir tidak dapat menyelesaikan split payment/kembalian dengan benar;
+- piutang tidak terbentuk per dokumen sumber;
+- sesi laci tidak dapat ditutup atau expected cash tidak masuk akal;
+- data pilot corrupt/tidak dapat direplay ulang.

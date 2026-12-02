@@ -6,12 +6,24 @@ Constraint utama: fitur inti POS harus **gratis total**, berjalan local-first/of
 
 ## Ringkasan rekomendasi
 
-1. **Packaging utama: installer desktop Electron** untuk PC kasir Windows, berisi/ menjalankan backend lokal Node+SQLite dan UI web yang sama. Browser tetap menjadi mode akses sekunder di jaringan toko. PWA bukan pengganti installer kasir karena printer/cash drawer, lifecycle service, dan update backend tidak berada dalam kendali browser.
+1. **Packaging utama: installer desktop Electron** untuk PC kasir Windows, berisi backend lokal Node+SQLite dan UI web yang sama. Browser tetap menjadi mode akses sekunder di jaringan toko. PWA bukan pengganti installer kasir karena printer/cash drawer, lifecycle service, dan update backend tidak berada dalam kendali browser.
 2. **Auto-update: GitHub Releases + updater aplikasi**, tetapi update tidak pernah diam-diam di tengah shift. Update menunggu laci ditutup/toko tutup, membuat backup terverifikasi, lalu menjalankan migrasi schema dalam transaksi dengan fallback restore.
 3. **Backup: snapshot SQLite memakai Online Backup API atau `VACUUM INTO`**, bukan copy file `.db`/`.sqlite` mentah. Rotasi lokal di PC + USB/NAS; offsite opsional terenkripsi dengan rclone `crypt` ke storage milik owner. Restore drill terjadwal adalah bagian produk, bukan dokumentasi saja.
 4. **Remote access default: Tailscale Personal** dengan satu node per PC server toko dan perangkat owner. Ia bekerja tanpa membuka port router, toleran terhadap CGNAT karena NAT traversal/relay, dan tier Personal resmi gratis untuk 6 user. Cloudflare Tunnel private network adalah alternatif kuat tetapi lebih banyak konfigurasi Zero Trust/WARP; Oracle VPS+WireGuard adalah fallback teknis; port forwarding+DDNS tidak direkomendasikan.
 5. **Print struk: lewati dialog print browser** untuk jalur kasir utama. Backend/device layer mengirim ESC/POS langsung ke printer atau memakai spooler OS; cash drawer dikick lewat printer ESC/POS. QZ Tray adalah opsi integrasi cepat tetapi bukan default karena biner gratisnya memunculkan trust dialog kecuali dukungan premium dibeli.
 6. **Multi-lokasi: satu installation/system-of-record per lokasi fisik yang terpisah jaringan.** Tidak ada sinkronisasi transaksi antar-toko pada V1. Owner mengakses dashboard masing-masing toko lewat overlay network. Gudang yang satu gedung/LAN dengan utama dapat menjadi location di install yang sama; cabang luar gedung install sendiri.
+
+## Inventaris lisensi dan biaya dependency
+
+- Electron: open source berlisensi MIT dan disebut gratis untuk pemakaian komersial maupun personal. Referensi: [Electron license](https://github.com/electron/electron/blob/main/LICENSE), [why Electron](https://github.com/electron/electron/blob/main/docs/why-electron.md).
+- Tauri: open source dengan lisensi MIT atau Apache-2.0 sesuai komponen. Referensi: [Tauri architecture/license](https://github.com/tauri-apps/tauri/blob/dev/ARCHITECTURE.md), [Tauri LICENSE.spdx](https://github.com/tauri-apps/tauri/blob/dev/LICENSE.spdx).
+- SQLite: public domain; boleh dipakai/didistribusikan untuk tujuan komersial tanpa royalti. Referensi: [SQLite copyright](https://sqlite.org/copyright.html).
+- rclone: free software berlisensi MIT. Referensi: [rclone licence](https://rclone.org/licence/).
+- QZ Tray: open source LGPL 2.1, tetapi binary resmi qz.io memiliki restriction yang mendorong premium support; lihat bagian printing sebelum memilihnya.
+- Google Account menyertakan sampai 15 GB storage tanpa biaya yang dibagi Drive/Gmail/Photos. Ini dapat menjadi offsite opsional, bukan dependency fitur inti. Referensi: [Google storage](https://support.google.com/drive/answer/9312312).
+- Tailscale Personal dan Cloudflare Zero Trust Free adalah free tier layanan pihak ketiga, bukan lisensi self-hosted. Karena itu keduanya boleh menjadi opsi deployment, tetapi aplikasi POS tidak boleh berhenti berfungsi jika akun/free tier berubah.
+
+**Prinsip:** dependency open-source gratis boleh menjadi bagian inti; layanan cloud/free tier hanya boleh menjadi lapisan akses/backup opsional. Jika owner menolak dependency eksternal sama sekali, fallback self-host WireGuard/backup lokal harus tetap tersedia walau lebih sulit dioperasikan.
 
 ---
 
@@ -31,7 +43,7 @@ Electron secara resmi membundel Chromium dan Node.js dalam binary, dan main proc
 
 Tauri memakai WebView sistem dan core Rust, sehingga installer kecil. Namun core memiliki akses penuh OS dan frontend berkomunikasi lewat IPC; backend Node yang ada harus dijadikan sidecar/proses terpisah atau dipindahkan ke Rust. Ini menambah risiko engineering untuk tim/produk awal. Referensi: [Tauri architecture](https://v2.tauri.app/concept/architecture/), [Tauri process model](https://v2.tauri.app/concept/process-model/), [Tauri IPC](https://v2.tauri.app/concept/inter-process-communication/).
 
-PWA berguna sebagai pengalaman browser yang cache-friendly, tetapi service worker pada dasarnya meng-cache/mengupdate aset frontend; ia tidak mengelola service Windows, SQLite, migrasi database, printer service, atau startup PC. Referensi: [MDN offline operation](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Offline_and_background_operation), [MDN service worker update](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/update).
+PWA berguna sebagai pengalaman browser yang cache-friendly, tetapi service worker pada dasarnya meng-cache/mengupdate aset frontend; ia tidak mengelola service Windows, SQLite, migrasi database, printer service, atau startup PC. Ada juga batasan deployment penting: service worker memerlukan secure context. `localhost` umumnya aman, tetapi akses PWA ke `http://192.168.x.x` di LAN toko tidak setara dengan localhost dan dapat memaksa sertifikat/hostname internal yang sulit untuk pemilik non-teknis. Referensi: [MDN offline operation](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Offline_and_background_operation), [MDN service worker update](https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerRegistration/update).
 
 ### Rekomendasi arsitektur
 
@@ -108,7 +120,7 @@ SQLite resmi memperingatkan bahwa copy file database secara eksternal dapat berm
    - mingguan: 8 minggu;
    - sebelum update/migrasi: jangan pernah dirotasi otomatis selama versi itu masih menjadi rollback target.
 5. Lokasi lokal minimal dua: disk internal PC + USB/NAS. USB tidak boleh bergantung pada inisiatif kasir; UI harus memperlihatkan status “backup terakhir berhasil/gagal” besar dan tidak ambigu.
-6. Offsite opsional terenkripsi. Rclone `crypt` melakukan client-side encryption sehingga data tersimpan terenkripsi di backend storage. Referensi: [rclone crypt](https://rclone.org/crypt/), [rclone Google Drive](https://rclone.org/drive/). Owner dapat memilih Google Drive/OneDrive/NAS lain. Storage eksternal harus opsional: POS tetap penuh tanpa cloud.
+6. Offsite opsional terenkripsi. Rclone `crypt` melakukan client-side encryption sehingga data tersimpan terenkripsi di backend storage. Referensi: [rclone crypt](https://rclone.org/crypt/), [rclone Google Drive](https://rclone.org/drive/). Google Account menyertakan sampai 15 GB storage tanpa biaya bersama Gmail/Photos, sehingga dapat menjadi opsi awal bila kuota owner cukup. Referensi: [Google storage](https://support.google.com/drive/answer/9312312). Owner juga dapat memilih OneDrive/NAS lain. Storage eksternal harus opsional: POS tetap penuh tanpa cloud.
 7. Kunci/password backup disimpan terpisah dari database. Recovery key harus dicetak/disimpan owner; jika hilang, backup terenkripsi tidak dapat dipulihkan.
 8. Restore drill: seminggu/bulan sekali aplikasi melakukan restore uji ke file sementara, membuka snapshot, integrity check, dan menampilkan hasil. Minimal sekali per periode owner melakukan restore latihan ke environment non-produksi.
 
@@ -139,8 +151,8 @@ UI harus membedakan:
 
 | Opsi | Gratis? | CGNAT/internet toko | Setup non-teknis | Keamanan | Risiko/kelemahan | Penilaian |
 |---|---|---|---|---|---|---|
-| **Tailscale Personal** | Resmi Personal $0, hingga 6 user dan unlimited user devices menurut pricing saat riset. | Baik: NAT traversal; bila direct gagal, relay DERP/peer relay tetap end-to-end encrypted. | Relatif mudah: install client di server toko dan device owner; identity login. | WireGuard end-to-end; ACL/tag dapat membatasi device. | Bergantung pada control plane/relay Tailscale; batas 6 user; perubahan pricing masa depan. | **Default rekomendasi.** |
-| **Cloudflare Tunnel private network + WARP** | Zero Trust Free mencakup sampai 50 user menurut dokumentasi billing; tunnel outbound-only. | Sangat baik; tidak perlu inbound port/firewall change. | Lebih sulit: Zero Trust org, tunnel, routes, enrollment WARP, split tunnel. Dokumentasi setup bahkan menyebut input payment details meski Free tidak dicharge. | Kuat bila policy benar; WARP menjadi client. | Lebih banyak bagian; akses private IP tidak sama dengan publish web app. Public hostname tetap butuh domain aktif di Cloudflare. | **Alternatif kuat**, terutama bila owner sudah memakai Cloudflare. |
+| **Tailscale Personal** | Resmi Personal $0, hingga 6 user dan unlimited user devices menurut pricing saat riset; pricing juga menyebut sampai 50 tagged resources awal. | Baik: NAT traversal; bila direct gagal, relay DERP/peer relay tetap end-to-end encrypted. | Relatif mudah: install client di server toko dan device owner; identity login. | WireGuard end-to-end; ACL/tag dapat membatasi device. | Bergantung pada control plane/relay Tailscale; batas 6 user/50 tagged resources; perubahan pricing masa depan. | **Default rekomendasi.** |
+| **Cloudflare Tunnel private network + WARP** | Zero Trust Free mencakup sampai 50 user menurut dokumentasi billing; tunnel outbound-only. | Sangat baik; tidak perlu inbound port/firewall change. | Lebih sulit: Zero Trust org, tunnel, routes, enrollment WARP, split tunnel. Dokumentasi setup bahkan menyebut input payment details meski Free tidak dicharge. | Kuat bila policy benar; WARP menjadi client. | Lebih banyak bagian; akses private IP tidak sama dengan publish web app. Private route tidak mensyaratkan public hostname, sedangkan publish application tetap butuh domain aktif di Cloudflare. | **Alternatif kuat**, terutama bila owner sudah memakai Cloudflare. |
 | **Oracle Always Free + WireGuard relay** | Always Free ada, tetapi kapasitas/region tidak selalu tersedia dan operasional VPS tetap tanggung jawab owner. | Baik jika VPS publik stabil dan semua lokasi connect keluar. | Sulit untuk non-teknis. | WireGuard kuat, tetapi hardening VPS/key rotation/firewall/update manual. | Operasional berat, single point of failure, risiko reclaim/kapasitas, keamanan server jadi tanggung jawab kita. | Fallback teknis, bukan default produk. |
 | **Port forwarding + DDNS** | Bisa gratis jika ISP memberi IP publik dan owner punya domain/DDNS gratis. | Sering gagal pada CGNAT; IP dinamis. | Sulit dan berbeda tiap router/ISP. | Membuka POS ke Internet; misconfiguration berbahaya. | Serangan internet, sertifikat, router berbeda, ISP berubah. | Tidak direkomendasikan kecuali darurat dengan IP allowlist/VPN tambahan. |
 
@@ -170,7 +182,7 @@ Mengapa bukan Cloudflare sebagai default? Untuk owner teknis, Cloudflare private
 **Decision points owner**
 
 1. Apakah owner bersedia memakai akun Tailscale pribadi/bisnis kecil sebagai dependency control-plane gratis? Ini bukan recurring cost, tetapi tetap dependency eksternal.
-2. Berapa orang yang perlu akses remote: owner saja, owner+keluarga, atau manajer cabang? Jika lebih dari 6 user, Tailscale Personal tidak cukup dan harus memilih Cloudflare Free/self-host/keputusan biaya.
+2. Berapa orang yang perlu akses remote dan berapa node toko yang akan ditag? Jika lebih dari 6 user atau mendekati 50 tagged resources, Tailscale Personal tidak cukup dan harus memilih Cloudflare Free/self-host/keputusan biaya.
 3. Apakah owner keberatan Cloudflare meminta detail pembayaran saat onboarding Free walau tidak dicharge? Ini penting bila memilih alternatif Cloudflare.
 4. Apakah akses remote murni read-only dulu? Rekomendasi: ya.
 5. Apakah IP/hostname LAN kasir perlu tetap diakses device lain di toko, atau cukup satu layar kasir lokal? Ini menentukan bind backend dan firewall.

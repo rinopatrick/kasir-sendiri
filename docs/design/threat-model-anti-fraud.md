@@ -480,3 +480,289 @@ Format setiap kasus: prekondisi, aktor, dampak, evidence Ketoko yang relevan, ko
 - Snapshot closure immutable sehingga angka tidak berubah setelah investigasi dimulai.
 
 **Residual risk.** Hitung fisik dapat dimanipulasi bila kasir menghitung sendiri tanpa pengawasan. Risiko residual sedang; blind count/second count dan CCTV/prosedur toko adalah kontrol non-aplikasi pelengkap.
+
+### AC-09 — Mengedit atau menghapus transaksi posted
+
+**Prekondisi.** Aktor memiliki akses edit/hapus pada transaksi penjualan, retur, pembayaran, kas, transfer, opname, atau dokumen lain yang sudah posted. Bila enforcement hanya di client, aktor bahkan tidak perlu diberi permission resmi.
+
+**Aktor.** Admin paling mungkin; kasir bila permission salah; teknisi/developer bila melalui database atau endpoint tidak terlindungi.
+
+**Dampak.** Semua kontrol deteksi runtuh karena fakta histori berubah. Sale dapat dihilangkan setelah uang diambil, retur fiktif dapat dihapus setelah investigasi dimulai, dan laporan tidak lagi merepresentasikan kejadian nyata.
+
+**Evidence Ketoko.** List retur menampilkan Edit/Hapus; kas masuk/keluar memiliki `Hapus` aktif bahkan di form entry; sesi laci juga memiliki aksi hapus. Audit permukaan hanya `User1`/`User2`, tanpa alasan edit atau nilai sebelum. Permission model memiliki `medit`/`mdel`, tetapi ada 20 route sensitif di luar coverage matriks dan enforcement server masih pertanyaan terbuka.
+
+**Kontrol pencegahan.**
+
+- Dokumen posted immutable secara default; tidak ada delete fisik untuk transaksi bisnis.
+- Permission “hapus” dipetakan menjadi void/reversal, dengan reason wajib.
+- Edit hanya boleh untuk draft/pending; setelah posting koreksi harus reversal atau adjustment terpisah.
+- Semua endpoint/command diuji memiliki permission key dan server-side enforcement.
+- Operasi void/refund di atas threshold memerlukan approval.
+
+**Kontrol deteksi.**
+
+- Alert frekuensi void/reversal per actor dan per dokumen.
+- Gap detection pada nomor dokumen dan ledger sequence.
+- Laporan dokumen posted yang direversal dalam waktu singkat setelah posting atau setelah tutup sesi.
+
+**Kontrol investigasi.**
+
+- Reversal harus menaut dokumen asal, nilai asal, nilai pembalik, actor, alasan, approver, dan waktu.
+- Audit registry membedakan edit draft, posting, void, reversal, dan adjustment.
+- Investigasi dapat membandingkan laporan sebelum/sesudah reversal tanpa kehilangan fakta asal.
+
+**Residual risk.** Direct database manipulation oleh teknisi tetap mungkin pada deployment lokal bila akses OS tidak dikendalikan. Risiko residual sedang; integritas aplikasi harus dilengkapi kontrol backup, hash/sequence audit, dan prosedur support.
+
+### AC-10 — Koreksi stok atau nilai persediaan fiktif
+
+**Prekondisi.** Aktor dapat menginput opname, mengimpor hitung fisik massal, menjalankan perbaikan saldo/alokasi, atau mengoreksi nilai persediaan tanpa review. Jalur ini dapat dipakai menyesuaikan sistem agar cocok dengan stok yang sudah dicuri.
+
+**Aktor.** Admin gudang/toko; kasir bila permission salah; teknisi; kesalahan operasional juga sangat mungkin karena import massal dan tombol batch.
+
+**Dampak.** Stok fisik hilang tetapi sistem cocok; shrinkage tidak pernah terlihat; HPP/nilai persediaan termanipulasi; laporan mutasi dan laba rugi salah.
+
+**Evidence Ketoko.** Opname Ketoko adalah posting cepat per item atau import Excel, bukan sesi berlapis dengan count sheet/approval. Tidak ada field kategori alasan; list tidak menampilkan user. Hapus record opname tersedia tanpa edit. Perbaikan saldo/alokasi adalah operasi batch satu-klik tanpa preview yang terlihat. Perbaikan nilai secara eksplisit membuat record penyesuaian dan jurnal, dengan peringatan inline bahwa fitur berbahaya jika dipakai sembarangan.
+
+**Kontrol pencegahan.**
+
+- Adjustment stok/nilai wajib kategori alasan: rusak, hilang, expired, koreksi admin, selisih opname, selisih transfer, atau lainnya dengan catatan.
+- Opname idealnya berbentuk sesi: daftar item/count sheet, input fisik, variance review, posting final; minimal V1 tetap mencatat actor dan alasan per adjustment.
+- Import massal harus memiliki batch id, preview baris valid/invalid, ringkasan dampak qty/nilai, dan konfirmasi final.
+- Operasi batch maintenance tidak boleh satu-klik tanpa preview; harus ada laporan rencana perubahan dan output hasil.
+- Threshold qty/nilai; adjustment besar memerlukan approval.
+
+**Kontrol deteksi.**
+
+- Alert adjustment di luar sesi opname, adjustment item fast-moving, adjustment berulang untuk item sama, atau adjustment tepat menutup selisih kas/stok.
+- Laporan shrinkage per alasan, lokasi, actor, item, dan nilai HPP.
+- Rekonsiliasi transfer/retur/sale terhadap adjustment berurutan dalam waktu dekat.
+
+**Kontrol investigasi.**
+
+- Movement ledger menampilkan qty sebelum/sesudah, nilai sebelum/sesudah, actor, reason, dokumen sumber, batch/gudang.
+- Import batch dapat dibuka ulang sebagai objek investigasi, bukan hanya hasil akhir.
+- Audit harus membedakan opname fisik, koreksi manual, import, dan maintenance batch.
+
+**Residual risk.** Owner/admin tetap memerlukan jalur koreksi sah; kontrol tidak dapat membuktikan kebenaran fisik. Risiko residual sedang; kunci utamanya adalah alasan, preview, approval, dan pola.
+
+### AC-11 — Transfer stok fiktif
+
+**Prekondisi.** Sistem memiliki transfer antar lokasi/gudang. Aktor dapat membuat transfer keluar yang tidak pernah diterima, transfer masuk fiktif, memanipulasi qty/item, atau memakai transfer sebagai penampung stok hilang.
+
+**Aktor.** Admin gudang, kasir lintas lokasi bila diberi akses, kurir/pihak operasional luar sebagai kolaborator fisik.
+
+**Dampak.** Stok berpindah di atas kertas tetapi hilang secara fisik; selisih tersebar antar lokasi sehingga sulit diatribusikan; lokasi tujuan dapat menerima stok fiktif untuk menutupi kekurangan.
+
+**Evidence Ketoko.** Dokumen sumber wajib tidak memuat teardown khusus transfer stok, tetapi spec payment menyebut transfer instan slice sebelumnya dan kebutuhan Kartu Stok tetap hijau. Evidence retur/opname menunjukkan pola umum bahwa jejak user/alasan tidak selalu kuat. Karena itu kontrol transfer dirancang dari prinsip ledger investigasi, bukan dari copy implementasi.
+
+**Kontrol pencegahan.**
+
+- Transfer harus memiliki status jelas: draft, dikirim, diterima, selisih, direversal/void.
+- Lokasi asal dan tujuan wajib; user dibatasi scope lokasi/gudang sesuai permission.
+- Penerimaan tidak otomatis diasumsikan sama dengan pengiriman; qty diterima diinput dan selisih menjadi objek terpisah.
+- Transfer posted tidak dihapus; koreksi dengan reversal.
+- Transfer bernilai/qty besar atau antar lokasi tertentu dapat memerlukan approval.
+
+**Kontrol deteksi.**
+
+- Alert transfer dikirim lama tidak diterima, selisih transfer berulang, atau transfer pulang-pergi tanpa kebutuhan bisnis.
+- Laporan per item/gudang: transfer keluar tanpa penerimaan, transfer masuk tanpa pengiriman, dan aging in-transit.
+- Korelasi adjustment stok setelah transfer untuk mendeteksi penutupan selisih.
+
+**Kontrol investigasi.**
+
+- Satu dokumen transfer menaut movement keluar, movement in-transit, movement masuk, selisih, actor pengirim/penerima, dan alasan.
+- Kartu stok per lokasi harus dapat menjelaskan transfer sebagai penyebab perubahan saldo.
+- Bila batch/expiry relevan, batch ikut dilacak dalam transfer.
+
+**Residual risk.** Aplikasi tidak dapat membuktikan kurir fisik mengirim barang; bukti serah terima/CCTV tetap kontrol operasional. Risiko residual sedang.
+
+### AC-12 — Backup/restore untuk menghapus jejak
+
+**Prekondisi.** Aktor dapat membuat backup, membawa file backup keluar, merestore backup lama, atau memakai clear database. Setelah restore, transaksi dan audit yang terjadi setelah backup bisa hilang dari sistem operasional.
+
+**Aktor.** Admin dengan hak teknis; teknisi/developer; outsider yang mendapat akses device/file; owner yang tidak sadar dampaknya juga dapat melakukan kesalahan destruktif.
+
+**Dampak.** Kehilangan seluruh audit/transaksi, manipulasi histori, kebocoran data pelanggan/HPP melalui backup, atau pemulihan ke keadaan sebelum fraud terlihat.
+
+**Evidence Ketoko.** Permission inventory memiliki `mBackup`, `mRestore`, dan bahkan `mClearDB`; route `/restorebackup`, `/listbackup`, dan `/pengaturandb` termasuk route sensitif yang berada di luar matriks permission. Ada flag `USR_APP_RESTOREDB`, tetapi coverage tetap menjadi pelajaran utama.
+
+**Kontrol pencegahan.**
+
+- Backup, restore, export database, import massal, dan clear/reset data adalah permission level tertinggi; tidak ada route di luar registry.
+- Restore wajib konfirmasi berlapis, menampilkan umur backup dan dampak, serta reason wajib.
+- Restore mencatat pre-restore marker dan post-restore marker; idealnya sistem membuat backup pre-restore otomatis.
+- Backup harus dilindungi akses file/credential; jika enkripsi dipilih, key management menjadi decision point owner.
+- Tidak ada fitur “clear database” untuk produksi kecuali mode setup/maintenance yang diawasi owner.
+
+**Kontrol deteksi.**
+
+- Alert setiap backup/export/restore dan perubahan konfigurasi database.
+- Laporan continuity: sequence audit/ledger sebelum dan sesudah restore.
+- Alert backup yang dibuat tepat sebelum fraud window lalu restore setelahnya.
+
+**Kontrol investigasi.**
+
+- Audit operasional minimal harus survive di luar database utama atau dalam backup pre-restore.
+- Registry backup menyimpan id, waktu, actor, lokasi penyimpanan logical, ukuran/hash bila tersedia.
+- Setelah restore, sistem menampilkan banner/marker permanen bahwa continuity histori terputus.
+
+**Residual risk.** Siapa pun dengan akses OS penuh dapat menyalin atau mengganti file SQLite di luar aplikasi. Risiko residual tinggi untuk aktor teknis tanpa kontrol perangkat; aplikasi harus jujur bahwa boundary OS tidak dapat diselesaikan hanya di POS.
+
+### AC-13 — Perubahan permission oleh admin untuk membuka fraud
+
+**Prekondisi.** Admin dapat mengubah kelompok akses, menambah user, memberi hak edit/hapus/diskon/retur/koreksi, atau mengubah scope lokasi/gudang. Perubahan dapat dilakukan sementara untuk melakukan fraud lalu dikembalikan.
+
+**Aktor.** Admin toko; owner yang salah konfigurasi; teknisi support; outsider yang mengambil alih akun admin.
+
+**Dampak.** Semua kontrol prevention dapat dimatikan secara sah di permukaan. Fraud kemudian tampak dilakukan user biasa padahal permission telah dimanipulasi.
+
+**Evidence Ketoko.** Permission Ketoko berbasis kelompok akses dan matriks modul × verb, plus flag per-user. Ini model yang kuat, tetapi tidak terlihat jejak permission-change audit; cakupan logaktivitas masih pertanyaan terbuka. Ada juga typo permission key di produksi, menunjukkan perlunya registry validation.
+
+**Kontrol pencegahan.**
+
+- Permission change adalah audit event wajib dengan old→new; tidak ada mode silent.
+- Perubahan permission sensitif memerlukan approval owner atau setidaknya aktor berbeda dari penerima hak.
+- Default kelompok baru tanpa delete/void, tanpa capability fraud-sensitive, dan tanpa akses audit admin penuh.
+- Permission registry divalidasi: tidak ada typo, key yatim, route tanpa key, atau duplikat.
+- Sesi aktif harus terevaluasi ulang sesuai policy saat permission dicabut; jangan bergantung pada login ulang yang tidak jelas.
+
+**Kontrol deteksi.**
+
+- Alert hak sensitif diberikan/dicabut dalam jendela pendek, terutama di luar jam kerja.
+- Laporan user berhak tinggi: siapa bisa void/refund/koreksi/backup/permission.
+- Diff permission harian per kelompok/user/lokasi.
+
+**Kontrol investigasi.**
+
+- Timeline permission harus dapat dikorelasikan dengan transaksi fraud: hak diberikan kapan, fraud terjadi kapan, hak dicabut kapan.
+- Audit menyimpan actor pengubah, target, key, nilai lama/baru, alasan, dan approver.
+- Owner dapat melihat effective access seorang user pada waktu tertentu, bukan hanya konfigurasi sekarang.
+
+**Residual risk.** Owner yang memberi approval palsu tetap dapat membuka akses. Risiko residual sedang; kontrol terbaik adalah transparansi effective access dan review berkala.
+
+### AC-14 — Audit log dihapus, dimatikan, atau dikunci dari owner
+
+**Prekondisi.** Aktor memiliki hak administratif/audit/database. Ia dapat menghapus baris audit, mematikan logging, mengubah permission akses log, memakai clear database, atau merestore backup lama.
+
+**Aktor.** Admin berhak tinggi, teknisi/developer, outsider dengan akses device/database; bukan kasir biasa bila permission benar.
+
+**Dampak.** Investigasi berhenti, kontrol lain kehilangan nilai evidentiary, dan fraud sulit dibedakan dari kesalahan data. Ini adalah meta-attack terhadap seluruh threat model.
+
+**Evidence Ketoko.** Ada key `mLogAktivitas`, artinya akses ke log audit sendiri dapat dikunci. Dokumen permission secara eksplisit memperingatkan bahwa admin tidak hati-hati dapat membuat sistem tanpa satu pun user operasional yang bisa audit. `mClearDB` juga ada sebagai permission key.
+
+**Kontrol pencegahan.**
+
+- Audit append-only secara desain; tidak ada UI delete/edit audit.
+- Minimal satu akun owner/break-glass selalu bisa membaca audit dan tidak dapat dikunci oleh admin biasa.
+- Permission `audit.manage` terpisah dari `audit.read`; mengubah konfigurasi audit sendiri diaudit.
+- Audit event sensitif ditulis atomically dengan aksi bisnis; bila audit gagal, aksi sensitif gagal.
+- Sequence/hash chain atau mekanisme integritas ringan dapat menjadi opsi nanti, tetapi V1 minimal harus mencegah edit melalui aplikasi.
+
+**Kontrol deteksi.**
+
+- Gap pada sequence audit, periode tanpa audit padahal ada transaksi, atau jam audit tidak konsisten.
+- Alert akses/ubah permission audit, clear data, restore, atau direct maintenance mode.
+- Heartbeat audit internal untuk membuktikan sistem masih mencatat.
+
+**Kontrol investigasi.**
+
+- Owner dapat mengekspor audit dalam format read-only untuk investigasi.
+- Audit akses audit sendiri: siapa membaca/mengekspor/mengubah konfigurasi log.
+- Marker restore/backup dan gap sequence ditampilkan sebagai fakta, bukan disembunyikan.
+
+**Residual risk.** Aktor dengan kontrol penuh atas device/DB dapat memanipulasi file lokal. Risiko residual tinggi tanpa kontrol device dan salinan audit eksternal. Remote visibility masa depan dapat menjadi jalur evidence duplication bila dirancang aman.
+
+### AC-15 — Eksploitasi visibilitas HPP, harga beli, dan margin
+
+**Prekondisi.** Kasir atau user yang tidak membutuhkan informasi margin dapat melihat HPP, harga beli, laporan laba, atau margin per item/transaksi. Informasi itu dipakai untuk menentukan diskon maksimal yang masih aman, berkolusi, atau menyembunyikan fraud di dalam margin.
+
+**Aktor.** Kasir, admin gudang, outsider yang melihat layar/backup, atau mantan pegawai yang masih memiliki akses.
+
+**Dampak.** Fraud menjadi lebih presisi dan sulit terdeteksi; informasi komersial bocor ke kompetitor/supplier/pelanggan; insider dapat menjual tepat di atas HPP atau tepat di bawah threshold monitoring.
+
+**Evidence Ketoko.** Permission behavior memiliki banyak kunci visibilitas informasi: `mTampilHP`, `mTampilHPMstDta`, `mTampilHPDataSheet`, `mTampilHPItemMasuk`, `mHppDasar`, visibilitas harga jual, stok, grafik, dan laporan laba. Ini membuktikan kontrol informasi adalah bagian inti anti-fraud, bukan sekadar UI preference.
+
+**Kontrol pencegahan.**
+
+- Visibilitas HPP/margin/harga beli dipisah per konteks: master item, kasir, pencarian item, laporan, pembelian, dashboard.
+- Kasir default tidak melihat HPP/margin; cukup melihat harga jual dan stok yang diperlukan.
+- Laporan laba detail dan buku besar dibatasi owner/admin keuangan.
+- Export data mengikuti permission visibilitas; jangan sampai user tanpa akses layar dapat mengekspor data yang sama.
+- Pesan validasi tidak membocorkan HPP exact kepada user yang tidak berhak.
+
+**Kontrol deteksi.**
+
+- Alert user tanpa kebutuhan mencoba membuka laporan sensitif atau melakukan export.
+- Audit akses report sensitif, bukan hanya perubahan data.
+- Pola diskon tepat di bawah threshold atau tepat di atas HPP dapat menandakan kebocoran informasi.
+
+**Kontrol investigasi.**
+
+- Audit permission visibility change dan report access.
+- Investigasi fraud diskon harus memeriksa apakah pelaku memiliki akses HPP/margin pada saat itu.
+- Diff effective visibility per user/kelompok dari waktu ke waktu.
+
+**Residual risk.** Informasi dapat bocor lewat layar yang terlihat publik, struk, export, atau komunikasi manusia. Risiko residual sedang; minimasi akses mengurangi skala tetapi tidak menghapus kebocoran sosial.
+
+### AC-16 — Kas keluar, kas masuk, atau transfer kas fiktif
+
+**Prekondisi.** Aktor dapat membuat dokumen kas manual atau transfer antar akun tanpa bukti/approval. Jalur ini dapat dipakai mengeluarkan uang, memindahkan saldo antar akun untuk menutupi selisih, atau membuat penerimaan fiktif.
+
+**Aktor.** Admin/kasir yang memiliki akses kas manual; owner yang melakukan kesalahan input; teknisi bila akses langsung.
+
+**Dampak.** Uang tunai/bank keluar tanpa dasar bisnis; selisih laci disamarkan; saldo akun kas/bank tidak cocok dengan bukti eksternal.
+
+**Evidence Ketoko.** Kas masuk/keluar menggunakan satu akun kas/bank header dan banyak akun lawan; transfer kas adalah dokumen kelas-satu. Tombol hapus aktif di kas masuk/keluar, dan list kas tidak menampilkan user buat/edit. Ini membuat permukaan audit lebih tipis daripada retur.
+
+**Kontrol pencegahan.**
+
+- Kas masuk/keluar manual wajib kategori lawan yang valid, reason, dan attachment opsional/wajib berdasarkan threshold.
+- Transfer kas memakai dokumen khusus dengan akun asal/tujuan berbeda dan validasi server.
+- Posted tidak dihapus; reversal berjejak.
+- Operasi di atas threshold atau tanpa bukti memerlukan approval.
+
+**Kontrol deteksi.**
+
+- Rekonsiliasi saldo sistem per akun terhadap hitung kas/settlement bank.
+- Alert kas keluar manual berulang kecil, transfer bolak-balik, atau dokumen kas tepat sebelum tutup sesi.
+- Laporan user/akun lawan/kategori paling sering dipakai.
+
+**Kontrol investigasi.**
+
+- Audit user, device, lokasi, reason, akun, attachment, reversal, dan approver.
+- Link kas manual ke sesi laci bila `affects_cash_drawer`.
+- Drill-down agregat akun ke dokumen sumber.
+
+**Residual risk.** Tidak semua pengeluaran kecil punya bukti kuat; kebijakan terlalu ketat membebani operasional. Risiko residual sedang.
+
+### AC-17 — Manipulasi pembayaran non-tunai tanpa integrasi
+
+**Prekondisi.** QRIS/transfer/debit dicatat manual tanpa callback gateway. Kasir dapat mengklaim pembayaran QRIS padahal pelanggan tidak membayar, memakai QRIS pribadi, salah memilih settlement bank, atau menggunakan bukti pembayaran lama.
+
+**Aktor.** Kasir; pelanggan yang berkolusi/berbohong; admin yang merekonsiliasi.
+
+**Dampak.** Sale tampak lunas non-tunai tetapi uang tidak masuk rekening toko; settlement bank salah; rekonsiliasi pemilik menjadi manual dan lemah; tunai yang seharusnya ada dapat disembunyikan dengan mengubah kanal.
+
+**Evidence Ketoko.** Keputusan owner menegaskan QRIS tetap pencatatan murni tanpa gateway; fitur payment gateway Ketoko tidak ditiru. Spec payment menyebut praktik nyata kasir memfoto bukti QRIS dan mengirim ke grup WhatsApp sebagai monitoring remote, tetapi attachment sengaja ditunda ke slice berikutnya.
+
+**Kontrol pencegahan.**
+
+- Payment allocation immutable per kanal; non-tunai wajib settlement bank/e-money.
+- Attachment generik menjadi prioritas tepat setelah slice payment: bukti QRIS/transfer/nota dapat ditautkan.
+- Perubahan kanal setelah posting tidak diizinkan; koreksi melalui reversal dengan reason.
+- Nomor referensi/bukti dapat diminta sesuai konfigurasi kanal/nominal.
+
+**Kontrol deteksi.**
+
+- Rekonsiliasi harian total QRIS/transfer per settlement vs mutasi bank/e-money.
+- Alert transaksi non-tunai tanpa attachment setelah fitur attachment aktif, nominal tidak wajar, atau kanal berubah melalui reversal.
+- Laporan kanal per kasir untuk melihat bias tidak normal antara tunai/non-tunai.
+
+**Kontrol investigasi.**
+
+- Link sale → allocation → settlement account → attachment → reversal/refund.
+- Audit actor yang menginput kanal/nominal/referensi dan actor yang memeriksa rekonsiliasi.
+- Status rekonsiliasi eksplisit: belum dicek, cocok, selisih, tidak ditemukan.
+
+**Residual risk.** Tanpa integrasi bank, sistem tidak dapat membuktikan kebenaran pembayaran secara real-time. Risiko residual sedang-tinggi sampai attachment dan rekonsiliasi settlement rutin berjalan.

@@ -1,0 +1,61 @@
+# Draft Spec — Iterasi Kasir: Pembayaran Multi-Kanal, Kembalian, dan Sesi Laci
+
+Status: draft untuk review owner.
+
+## Keputusan owner final
+
+1. Split payment nyata: dialog pembayaran multi-baris; Tunai, QRIS, Transfer/Debit dapat diisi independen. Total Bayar adalah jumlah semua kanal; selisih dinamis menampilkan kurang/kembali.
+2. QRIS adalah kanal first-class tersendiri dengan settlement bank, bukan debit. Settlement bank awal toko: Sinarmas.
+3. Kredit ditunda satu iterasi karena menyeret piutang/pelanggan; modul sendiri.
+4. Bank adalah master data kecil yang dapat ditambah. Evidence dropdown/master Ketoko: BCA, MANDIRI, BRI, BSI, NANO, BTN.
+5. Sesi laci dibuka dengan modal awal dan ditutup dengan input hitung fisik. Sistem menghitung serta mencatat selisih. Ini diferensiasi dari Ketoko. Aktor/kasir bernama.
+6. Struk/print fisik out of scope slice ini; backlog eksplisit.
+
+## Evidence
+
+- docs/discovery/behavior/penjualan-kasir.md
+- docs/discovery/behavior/kas-masuk-keluar-pembayaran.md
+- docs/discovery/ui-reference/pembayaran-ketoko-dialog-2026-12-02.png
+- docs/discovery/ui-reference/pembayaran-ketoko-dropdown-bank-2026-12-02.png
+- docs/discovery/ui-reference/pembayaran-ketoko-master-bank-emoney-2026-12-02.png
+
+## Tujuan slice
+
+Kasir dapat menyimpan penjualan dengan pembayaran multi-kanal, menghitung kurang/kembali secara benar, dan jejak kasir/laci cukup kuat untuk rekonsiliasi pemilik.
+
+## Scope V1
+
+- Payment dialog/section multi-baris untuk Tunai, QRIS, Transfer/Debit.
+- Setiap non-tunai wajib memilih bank settlement/tujuan.
+- Total bayar, kurang, kembali live.
+- Sale tidak final jika total bayar < total belanja; kembalian dihitung dari kelebihan total bayar.
+- Payment allocation tersimpan immutable bersama sale/posting reference.
+- Master bank kecil: daftar dan tambah bank.
+- Sesi laci per kasir/location/device: buka dengan modal awal, tutup dengan hitung fisik, sistem mencatat expected cash, counted cash, dan selisih.
+- Kasir bernama pada sesi dan sale.
+- UI dense, keyboard-first, familiarity-first, anti-slop.
+- Evidence screenshot akhir.
+
+## Out of scope eksplisit
+
+- Kredit/piutang/pelanggan.
+- Struk/print fisik/customer display.
+- Settlement reconciliation bank lanjutan.
+- Sinkronisasi offline.
+- Edit/hapus pembayaran setelah posting; koreksi tetap reversal/admin sesuai prinsip permissioning.
+
+## Acceptance criteria
+
+- Split payment tunai+QRIS+transfer dapat disimpan atomically dalam satu sale.
+- Total bayar = jumlah allocation; selisih benar untuk kurang, pas, dan kembali.
+- QRIS punya kanal terpisah dan settlement bank Sinarmas dalam evidence demo.
+- Retry/idempotency tidak menduplikasi sale atau payment allocation.
+- Movement ledger sale tetap immutable dan payment allocation tidak mengubah moving-average inventory logic.
+- Sesi laci mencatat actor, opened_at, opening_float, closed_at, counted_cash, expected_cash, difference.
+- Tutup laci tanpa input hitung fisik ditolak.
+- Kartu Stok dan transfer instan slice sebelumnya tetap hijau.
+- Screenshot Kasir payment, master bank, dan sesi laci tersedia untuk gerbang owner.
+
+## Open decision points baru
+
+Belum ada; semua keputusan utama sudah final dari owner. Detail implementasi non-produk diselesaikan lewat TDD.

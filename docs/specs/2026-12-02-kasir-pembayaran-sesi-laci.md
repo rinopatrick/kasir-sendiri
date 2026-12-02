@@ -69,9 +69,14 @@ Owner 2026-12-02: bangun dengan ketelitian penuh, jangan seadanya. Pipeline spec
 - Kartu Stok dan transfer instan slice sebelumnya tetap hijau.
 - Screenshot Kasir payment, master bank, dan sesi laci tersedia untuk gerbang owner.
 
-## Open decision points baru
+## Asumsi implementasi untuk review owner
 
-Belum ada; semua keputusan utama sudah final dari owner. Detail implementasi non-produk diselesaikan lewat TDD.
+1. Kembalian dianggap keluar dari laci tunai. Karena itu expected cash sesi = modal awal + allocation tunai - total kembalian.
+2. Satu sesi laci terbuka per location+device; kasir bernama dicatat pada sesi dan sale.
+3. Kanal awal dikonfigurasi sebagai data master: cash, qris, transfer_debit; QRIS tetap pencatatan murni tanpa integrasi.
+4. Allocation non-tunai wajib memilih bank/e-money settlement; tunai tidak.
+5. Nominal allocation adalah uang yang diterima gross; kelebihan gabungan menjadi kembalian.
+6. Attachment tidak masuk scope slice ini sesuai rekomendasi; keputusan final tetap di gerbang owner.
 
 ## Backlog / iterasi berikutnya — evidence owner 2026-12-02
 

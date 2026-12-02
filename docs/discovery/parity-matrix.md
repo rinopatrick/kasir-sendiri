@@ -42,6 +42,7 @@ Sumber: [`ketoko.co.id`](https://ketoko.co.id/) (halaman fitur + FAQ + pricing),
 3. Laporan apa yang benar-benar dibaca tiap hari/pekan? (omzet, stok, laba, piutang, dll.)
 4. Barcode: dicetak atau barang sudah ada barcode dari supplier?
 5. Berapa orang yang login ke Kasir dalam sehari?
+6. Temuan teardown: Ketoko punya empat mode layar kasir (form klasik, mode dengan pending, mode touch/visual library, dan mode service-oriented). Mode mana yang benar-benar dipakai/dikenal pemilik dan kasir di toko? Apakah pemilihan mode dilakukan per workstation, per user, atau tidak pernah disadari? Jawaban ini menentukan baseline familiarity-first untuk layar kasir KasirSendiri.
 
 ## Keputusan yang mengikuti
 

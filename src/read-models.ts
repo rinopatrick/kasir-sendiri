@@ -1,0 +1,75 @@
+import type { DatabaseSync } from 'node:sqlite';
+
+export interface LocationRow { id: number; name: string }
+export interface ItemRow { id: number; sku: string; name: string; price: number; unit: string }
+export interface StockSummaryRow extends ItemRow { quantities: Record<string, number>; total: number }
+export interface MovementRow {
+  id: number; type: string; qty: number; fromLocationName: string | null; toLocationName: string | null;
+  refId: string | null; createdAt: string; actorId: string; unitCost: number | null; unitPrice: number | null;
+  discountPercent: number | null; reversalOf: number | null; note: string | null;
+}
+
+export function getLocations(db: DatabaseSync): LocationRow[] {
+  return db.prepare('SELECT id, name FROM locations ORDER BY CASE WHEN id = 0 THEN 1 ELSE 0 END, id').all() as unknown as LocationRow[];
+}
+export function getItems(db: DatabaseSync): ItemRow[] {
+  return db.prepare('SELECT id, sku, name, price, unit FROM items ORDER BY name').all() as unknown as ItemRow[];
+}
+export function getStockSummary(db: DatabaseSync): StockSummaryRow[] {
+  const quantities = db.prepare('SELECT item_id, location_id, qty FROM movement_stock').all() as Array<{ item_id: number; location_id: number; qty: number }>;
+  const byItem = new Map<number, Record<string, number>>();
+  for (const row of quantities) {
+    const entry = byItem.get(row.item_id) ?? {};
+    entry[String(row.location_id)] = row.qty;
+    byItem.set(row.item_id, entry);
+  }
+  return getItems(db).map((item) => {
+    const itemQuantities = byItem.get(item.id) ?? {};
+    return { ...item, quantities: itemQuantities, total: Object.values(itemQuantities).reduce((sum, qty) => sum + qty, 0) };
+  });
+}
+export interface StockCardRow extends MovementRow { masuk: number; keluar: number; saldo: number }
+export interface StockCard { saldoAwal: number; saldoAkhir: number; totalMasuk: number; totalKeluar: number; rows: StockCardRow[] }
+export function getStockCard(db: DatabaseSync, itemId: number, locationId: number, from?: string, to?: string): StockCard {
+  const rows = getItemMovements(db, itemId, locationId).reverse();
+  let saldoAwal = 0; const result: StockCardRow[] = []; let totalMasuk = 0; let totalKeluar = 0;
+  for (const row of rows) {
+    const day = row.createdAt.slice(0, 10);
+    const before = (from && day < from) || (to && day > to);
+    if (before) { if (from && day < from) saldoAwal += row.qty; continue; }
+    const masuk = row.qty > 0 ? row.qty : 0; const keluar = row.qty < 0 ? -row.qty : 0;
+    totalMasuk += masuk; totalKeluar += keluar;
+    const previous = result.length === 0 ? saldoAwal : result[result.length - 1].saldo;
+    result.push({ ...row, masuk, keluar, saldo: previous + row.qty });
+  }
+  return { saldoAwal, totalMasuk, totalKeluar, saldoAkhir: saldoAwal + totalMasuk - totalKeluar, rows: result };
+}
+
+export function getItemMovements(db: DatabaseSync, itemId: number, locationId?: number): MovementRow[] {
+  if (!Number.isSafeInteger(itemId) || itemId <= 0) throw new Error('itemId must be a positive integer');
+  const params: number[] = [itemId];
+  let locationFilter = '';
+  if (locationId !== undefined) {
+    if (!Number.isSafeInteger(locationId) || locationId < 0) throw new Error('locationId must be zero or positive integer');
+    locationFilter = 'AND ((m.qty < 0 AND m.from_loc = ?) OR (m.qty > 0 AND m.to_loc = ?))';
+    params.push(locationId, locationId);
+  }
+  const rows = db.prepare(`
+    SELECT m.id, m.type, m.qty, lf.name AS from_location_name, lt.name AS to_location_name,
+      m.ref_id, m.created_at, m.actor_id, m.unit_cost, m.unit_price, m.discount_percent, m.reversal_of, m.note
+    FROM movements m
+    LEFT JOIN locations lf ON lf.id = m.from_loc
+    LEFT JOIN locations lt ON lt.id = m.to_loc
+    WHERE m.item_id = ? ${locationFilter}
+    ORDER BY m.id DESC
+  `).all(...params) as Array<Record<string, unknown>>;
+  return rows.map((row) => ({
+    id: Number(row.id), type: String(row.type), qty: Number(row.qty),
+    fromLocationName: row.from_location_name === null ? null : String(row.from_location_name),
+    toLocationName: row.to_location_name === null ? null : String(row.to_location_name),
+    refId: row.ref_id === null ? null : String(row.ref_id), createdAt: String(row.created_at), actorId: String(row.actor_id),
+    unitCost: row.unit_cost === null ? null : Number(row.unit_cost), unitPrice: row.unit_price === null ? null : Number(row.unit_price),
+    discountPercent: row.discount_percent === null ? null : Number(row.discount_percent),
+    reversalOf: row.reversal_of === null ? null : Number(row.reversal_of), note: row.note === null ? null : String(row.note),
+  }));
+}

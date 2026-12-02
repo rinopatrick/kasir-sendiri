@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -124,6 +124,12 @@ CREATE TABLE posting_requests (
 );
 `;
 
+const MIGRATION_0004 = `
+ALTER TABLE locations ADD COLUMN code TEXT;
+UPDATE locations SET code = UPPER(SUBSTR(name, 1, 3)) WHERE code IS NULL;
+CREATE UNIQUE INDEX locations_code_idx ON locations(code) WHERE code IS NOT NULL;
+`;
+
 function userVersion(db: DatabaseSync): number {
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
   return row?.user_version ?? 0;
@@ -145,6 +151,7 @@ export function applyMigrations(db: DatabaseSync): void {
     if (versionInTransaction < 1) db.exec(MIGRATION_0001);
     if (versionInTransaction < 2) db.exec(MIGRATION_0002);
     if (versionInTransaction < 3) db.exec(MIGRATION_0003);
+    if (versionInTransaction < 4) db.exec(MIGRATION_0004);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

@@ -242,3 +242,114 @@ Permission key yang disarankan:
 - `customer.credit_hold.write` — hold/unhold kredit pelanggan.
 
 Semua enforcement tetap server-side. Digest di client hanya menyembunyikan UI; CLI/scheduler pun harus memakai aturan scope yang sama. Setiap perubahan recipient, mode detail, snooze, dan hold harus teraudit: actor, waktu, nilai lama/baru, lokasi.
+
+## 6. Rekomendasi arsitektur V1 dan roadmap
+
+### Arsitektur V1 yang gratis dan sederhana
+
+```text
+SQLite lokal
+   │
+   ▼
+Reminder Engine bersama ── saat app dibuka ──▶ In-app digest/inbox
+   │                                                │
+   └─ saat Task Scheduler run ─▶ Outbox lokal ──────┤
+                                  │                ▼
+                                  ├─ Telegram adapter    Audit/log
+                                  └─ Email adapter (opt-in fallback)
+```
+
+Komponen logis, bukan permintaan implementasi sekarang:
+
+1. **Reminder engine** — satu pure domain service untuk menghitung bucket, dedupe, snooze, dan revalidasi. Dipakai aplikasi dan CLI scheduler agar perilaku tidak bercabang.
+2. **Reminder configuration** — jadwal, timezone, bucket aktif, jam kirim, mode ringkas/detail, quiet day, recipient, scope lokasi.
+3. **Outbox/notification event** — penyimpanan dedupe dan status delivery; menjadi sumber audit dan retry.
+4. **In-app digest** — inbox/banner/dashboard piutang dengan filter dan aksi inti.
+5. **CLI reminder agent** — executable kecil lokal yang dapat dipanggil Task Scheduler; tidak perlu Windows Service V1.
+6. **Telegram adapter** — kirim digest `sendMessage` HTTPS keluar; polling callback bukan kebutuhan inti V1.
+7. **Email adapter** — fallback opt-in bila owner menolak Telegram.
+8. **Scheduler setup wizard** — membuat/update/menghapus task Windows, test run, menampilkan status terakhir, dan menjelaskan keterbatasan PC mati/sleep.
+
+### Perilaku operasional V1
+
+- In-app digest selalu tersedia meskipun Telegram/email/scheduler tidak dikonfigurasi.
+- Telegram/email adalah **opsional**; POS tetap berfungsi penuh tanpa internet.
+- Jika run gagal, UI menampilkan status terakhir: belum pernah jalan, sukses, gagal, atau terlewat karena PC mati.
+- Retry maksimal terbatas pada hari yang sama; jangan mengirim digest kemarin sebagai pesan baru kecuali dengan label jelas "run terlewat".
+- CLI tidak melakukan mutasi piutang apa pun selain status/outbox reminder. Pembayaran, hold, dan koreksi tetap melalui use case bisnis aplikasi.
+- Semua konfigurasi disimpan sebagai data, bukan hardcode, sesuai decision produk generik.
+
+### Setup Telegram yang direkomendasikan
+
+1. Owner membuat bot gratis lewat BotFather.
+2. Wizard meminta token sekali, lalu uji koneksi.
+3. Admin pairing penerima dengan kode sekali pakai.
+4. Owner memilih mode ringkas/detail, jam kirim, lokasi scope, dan recipient.
+5. Wizard membuat scheduled task dan menjalankan test digest dummy/non-sensitif.
+6. UI menampilkan kanal aktif, recipient terverifikasi, waktu kirim terakhir, dan error terakhir.
+
+### Roadmap opsi lanjutan
+
+1. **V1.1 — callback Telegram ringan** untuk snooze/acknowledge dengan confirmation; mutasi finansial tetap membuka aplikasi.
+2. **V1.2 — Windows Service** bila mode server toko 24/7 terbukti dibutuhkan.
+3. **V1.3 — ntfy/Gotify self-hosted** untuk pengguna teknis yang ingin notifikasi tanpa Telegram, dengan catatan self-hosting memerlukan server/VM sendiri.
+4. **V1.4 — integrasi remote visibility** yang diputuskan di decision 0009; link reminder menjadi actionable dari luar kota.
+5. **V2 — customer-facing reminders** ke pelanggan institusi. Ini domain berbeda: consent, template resmi, bahasa bisnis, bukti faktur, dan risiko relasi pelanggan. Tidak boleh dicampur dengan reminder internal owner.
+6. **V2 — escalation policy** berbasis umur overdue, promise-to-pay yang lewat, dan auto-recommend hold.
+7. **Bukan roadmap inti:** WhatsApp resmi/SMS karena recurring cost; dapat dipertimbangkan hanya sebagai add-on opsional yang tidak pernah menjadi syarat fitur inti.
+
+## 7. Decision points untuk owner
+
+| # | Pertanyaan owner | Rekomendasi default |
+|---:|---|---|
+| 1 | Apakah kanal eksternal pertama Telegram? | **Ya, opt-in.** In-app tetap wajib; Telegram gratis dan mobile push paling realistis. |
+| 2 | Apakah scheduler lokal Windows masuk V1? | **Ya, opsional-primer.** User-level Task Scheduler; Windows Service ditunda. |
+| 3 | Jam kirim harian? | **07:00 waktu lokal lokasi**, configurable. |
+| 4 | Zona waktu? | **`Asia/Jakarta` default**, disimpan sebagai IANA timezone per tenant/lokasi. |
+| 5 | Definisi overdue? | **`D > due_date`**, dokumen due hari ini tidak disebut overdue. |
+| 6 | Frekuensi overdue? | **Maksimal sekali per hari dalam satu digest**, dengan snooze. |
+| 7 | Mode privasi default? | **Ringkas**; detail hanya opt-in untuk owner/admin/finance di chat privat. |
+| 8 | Siapa penerima default? | Owner/admin semua lokasi; finance/manager hanya lokasi scope-nya; kasir tidak menerima eksternal. |
+| 9 | Aksi yang tersedia dari reminder? | Buka daftar, catat pembayaran, catat follow-up/promise-to-pay, snooze, hold/unhold berpermission. |
+| 10 | Apakah overdue otomatis hold pelanggan? | **Tidak di V1.** Reminder merekomendasikan; hold tetap keputusan berpermission agar tidak merusak relasi/operasional karena data pembayaran sering terlambat dicatat. |
+| 11 | Apakah grup Telegram boleh? | **Boleh tetapi bukan default**, hanya mode ringkas dan setelah admin sadar semua anggota grup melihat. |
+| 12 | Retensi log delivery? | **90 hari** untuk detail/error teknis; audit bisnis follow-up dapat lebih lama. |
+| 13 | Apakah email disediakan? | **Fallback opt-in**, bukan prioritas build pertama. |
+| 14 | Apakah WhatsApp/SMS disiapkan? | **Tidak untuk inti** karena recurring cost/risiko; hanya add-on masa depan opsional. |
+| 15 | Apakah reminder dikirim ke pelanggan? | **Tidak di V1.** V1 hanya internal owner/staff. Customer-facing perlu desain consent/template terpisah. |
+
+## Risiko utama dan mitigasi
+
+1. **PC toko mati/sleep saat jadwal** — mitigasi: status terlewat terlihat, digest saat app dibuka, opsi catch-up run berlabel jelas.
+2. **Pembayaran sudah terjadi tetapi belum dicatat** — mitigasi: frasa "per data aplikasi", aksi cepat catat pembayaran, revalidasi pre-send.
+3. **Telegram bocor/diteruskan** — mitigasi: mode ringkas default, pairing allowlist, cabut recipient, tanpa detail transaksi sensitif.
+4. **Bot token dicuri** — mitigasi: proteksi lokal, tidak masuk log, rotasi token, hak bot dibatasi hanya mengirim ke chat pairing.
+5. **Reminder fatigue** — mitigasi: digest gabungan, sekali per hari, snooze, prioritas nominal/umur, bukan pesan per faktur.
+6. **Permission bocor lewat CLI** — mitigasi: satu authorization service/server-side untuk aplikasi dan agent.
+7. **Owner mengira notifikasi dijamin sampai** — mitigasi: UI menampilkan status delivery terakhir; Telegram/email adalah best-effort, in-app inbox tetap authoritative.
+
+## Kesimpulan rekomendasi akhir
+
+Desain yang paling sesuai constraint adalah **local-first hybrid yang jujur terhadap batas fisik**:
+
+- in-app digest sebagai authoritative reminder;
+- Task Scheduler lokal untuk menutup kondisi aplikasi tertutup;
+- Telegram Bot gratis sebagai kanal mobile opt-in;
+- email sebagai fallback, bukan dependency;
+- tidak memakai WhatsApp/SMS/Web Push wajib karena biaya atau kebutuhan server.
+
+Keputusan ini tidak menyelesaikan remote visibility penuh dari decision 0009, tetapi tidak bergantung padanya. Reminder tetap bernilai sebagai awareness harian, sedangkan aksi berat menunggu aplikasi dapat diakses. Jika nanti remote access tersedia, arsitektur ini langsung menjadi lebih kuat tanpa mengubah semantik reminder.
+
+## Sumber teknis utama
+
+- Microsoft Task Scheduler: https://learn.microsoft.com/en-us/windows/win32/taskschd/task-scheduler-start-page
+- Microsoft task security context: https://learn.microsoft.com/en-us/windows/win32/taskschd/security-contexts-for-running-tasks
+- MDN Push API: https://developer.mozilla.org/en-US/docs/Web/API/Push_API
+- web.dev Push Notifications overview: https://web.dev/articles/push-notifications-overview
+- W3C Badging API: https://w3c.github.io/badging/
+- Telegram Bot API: https://core.telegram.org/bots/api
+- Telegram bot capabilities/limits: https://core.telegram.org/bots#4-how-are-bots-different-from-humans
+- Meta WhatsApp pricing: https://developers.facebook.com/docs/whatsapp/pricing/
+- Google sending limits: https://support.google.com/a/answer/166852
+- Google app passwords: https://support.google.com/accounts/answer/185833
+- IANA Time Zone Database: https://www.iana.org/time-zones

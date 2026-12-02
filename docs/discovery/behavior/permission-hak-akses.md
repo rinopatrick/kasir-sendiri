@@ -72,4 +72,61 @@ Dari konfigurasi wave 4: `USR_APP_STSLOCKTGL`, `USR_APP_OPSIEMONEY`, `USR_APP_OP
 
 ---
 
-*(Bagian 2-3 menyusul — celah & evaluasi, doktrin untuk KasirSendiri.)*
+## Bagian 2 — Evaluasi: kekuatan dan celah model Ketoko
+
+### 2.1 Kekuatan yang layak ditiru
+
+1. **Verb `mdel`/`medit` granular per modul** — operasi paling berbahaya (hapus/edit transaksi posted) bisa dimatikan per kelompok tanpa mematikan operasi lain. Ini kontrol anti-fraud struktural yang menjawab sebagian besar pain investigasi owner.
+2. **Kontrol informasi, bukan hanya aksi** — visibilitas HPP/harga jual/stok diatur terpisah per konteks layar. Kasir bisa jualan tanpa pernah tahu margin.
+3. **Capability keys kasir lengkap** — hampir semua celah fraud yang teridentifikasi di wave 2-3 punya tombol permission-nya: jual di bawah HPP, diskon, ubah harga, buka laci manual, pending, edit baris, kredit.
+4. **Notifikasi per modul per user** — fondasi sistem alerting berbasis permission.
+5. **Landing page per user** — "Langsung Tampil Modul Kasir/Terminal Harga/Dashboard Service" — UX role-based yang sederhana dan efektif.
+6. **Pembatasan gudang per user** (`mUserAksesGdg` + `USR_LOGIN_DEP`) — multi-lokasi access scoping.
+
+### 2.2 Celah yang terbukti dari evidence
+
+1. **20 route tanpa `nameaccess`** — termasuk `/perbaikansaldo`, `/perbaikanstokalokasi` (koreksi stok batch!), `/restorebackup`, `/listbackup`, `/pengaturandb`, `/eksporcsv`, `/menulaporan`, `/startingdb`. Sebagian mungkin digerbang flag `USR_APP_*` (restore memang dicek `USR_APP_RESTOREDB` di client), tetapi secara struktural ada layar sensitif yang tidak masuk matriks permission sama sekali. **Produk permission sebagus apapun gagal jika coverage-nya tidak total.**
+2. **Enforcement client-side** — pengecekan memakai `userauth.AllowAccess` di JavaScript client. Client web bisa dimodifikasi/di-bypass; otorisasi sejati harus server-side. Tidak bisa dibuktikan static apakah API server ikut menolak — **pertanyaan terbuka kritis** (lihat di bawah).
+3. **Tidak ada evidensi approval workflow** — semua permission bersifat boleh/tidak mutlak. Tidak ada konsep "kasir boleh retur tapi harus approval supervisor" — yang ada hanya kunci total atau bebas total. Ini plafon modelnya.
+4. **`mClearDB` ada sebagai permission key** — artinya kemampuan menghapus seluruh database memang fitur yang bisa diberikan ke non-developer. Berbahaya by design meski bisa dikunci.
+5. **Log aktivitas dikunci permission** (`mLogAktivitas`) — admin yang tidak hati-hati bisa membuat sistem di mana tidak ada satu pun user operasional yang bisa audit.
+6. **Inkonsistensi key** — `mPromosi` vs `mPrmosi` (typo), `mLapJLSsuplier` (typo) — key permission yang salah ketik tetap hidup di produksi; menunjukkan tidak ada validasi sistematis atas namespace permission.
+
+### 2.3 Yang tidak terlihat sama sekali
+
+- Tidak ada permission per-field/per-nilai (mis. "boleh diskon maksimal 10%") — hanya boolean per capability.
+- Tidak ada permission per-cabang yang eksplisit di luar `mUserAksesGdg`/`USR_LOGIN_DEP`.
+- Tidak ada time-bound atau session-bound permission (mis. hak koreksi hanya saat opname).
+- Tidak ada jejak permission-change audit (siapa mengubah hak siapa) — `logaktivitas` mungkin mencakup, tidak terbukti.
+
+## Bagian 3 — Doktrin permissioning untuk KasirSendiri
+
+Doktrin owner: **"fitur ada, akses diatur admin"**. Rekomendasi berlapis, melampaui Ketoko tanpa kehilangan kesederhanaan:
+
+1. **Tiru persis matriks modul × (buka/baru/edit/hapus) per kelompok** — terbukti cukup sederhana untuk dipahami pemilik toko non-teknis, dan cukup kuat untuk 90% kebutuhan. Jangan bikin model yang lebih rumit dari ini di permukaan.
+2. **Wajibkan coverage 100% route/fitur** — celah terbesar Ketoko bukan modelnya tapi kelengkapannya. Aturan arsitektur KasirSendiri: tidak ada endpoint yang bisa tayang tanpa key permission; enforcement **server-side** sebagai satu-satunya otoritas (client hanya menyembunyikan UI).
+3. **Naik satu tingkat untuk aksi fraud-critical: tambah dimensi nilai & approval.** Ketoko boolean; KasirSendiri cukup menambah dua hal kecil dengan payoff besar:
+   - ambang numerik opsional per capability (diskon maksimal %, void maksimal Rp, jual di bawah HPP ya/tidak/≤x%),
+   - status "perlu approval" sebagai nilai ketiga selain boleh/tidak — diimplementasikan sebagai antrian approval sederhana, bukan workflow engine.
+4. **Pisahkan tiga jenis key secara eksplisit dalam namespace**: visibilitas section, akses modul+verb, capability halus — supaya layar pengaturan bisa menyajikan tiga tab sederhana: Menu, Modul, Hak Khusus. Ketoko mencampur semuanya dalam satu daftar raksasa 246 key — sulit diaudit.
+5. **Permission-change harus selalu teraudit** — siapa mengubah hak siapa, kapan, nilai lama→baru; dan `logaktivitas` tidak boleh bisa dikunci untuk minimal satu akun owner (break-glass auditor).
+6. **Default aman**: kelompok baru mulai tanpa `mdel` di semua modul transaksi dan tanpa capability fraud-sensitive — admin menyalakan, bukan mematikan.
+7. **Pertahankan flag per-user untuk personalisasi ringan** (landing page, lokasi, notifikasi) — dua lapis ini terbukti berguna; yang salah adalah menaruh hal sensitif di lapis personal.
+
+## Pertanyaan terbuka
+
+1. **Apakah server menolak request tanpa hak, atau enforcement murni client-side?** — menentukan apakah permission Ketoko keamanan nyata atau sekadar kosmetik UI. Cara uji (read-only, sesi live berikutnya): login user terbatas, coba akses URL modul terlarang langsung.
+2. Bagaimana user dipetakan ke kelompok — satu user satu kelompok, atau multi? (`USR_LOGIN_DEP` menunjukkan atribut user disimpan terpisah.)
+3. Apakah `mopen` dimatikan berarti modul hilang dari menu atau tampil tapi tertolak.
+4. Apakah perubahan permission berlaku realtime atau perlu login ulang (sesi caching).
+5. Cakupan `logaktivitas` — apakah perubahan permission tercatat.
+6. Apakah `mKsrKunciClose` berarti kasir tidak bisa menutup sesi laci tanpa otorisasi lebih tinggi — jika ya, itu satu-satunya evidence approval-like behavior.
+7. Apakah verb `mnew`/`medit`/`mdel` benar-benar diterapkan di semua grid modul, atau hanya modul tertentu (coverage verb juga bisa bocor).
+
+## Temuan paling mengejutkan
+
+1. **Celah fraud wave 2-3 ternyata punya tombol permission-nya semua** — hapus/edit/diskon/jual di bawah HPP/buka laci manual/pending/koreksi stok. Sistem Ketoko sudah menyediakan alat pengamanan yang dibutuhkan owner; persoalan owner kemungkinan besar adalah konfigurasi, bukan kapabilitas — pola yang sama dengan visibilitas remote.
+2. **20 route sensitif berada di luar matriks sepenuhnya** — termasuk koreksi stok batch, restore backup, dan pengaturan database. Coverage, bukan model, adalah kelemahan sesungguhnya.
+3. **`mClearDB` — hapus seluruh database — adalah permission key yang bisa dicentang** untuk user biasa.
+4. **Typo hidup di namespace permission produksi** (`mPrmosi`, `mLapJLSsuplier`) — bukti tidak ada validasi sistematis, dan pengingat bahwa key permission adalah API yang harus dijaga seperti API publik.
+5. **Enforcement di client JavaScript** — jika server tidak ikut memvalidasi, seluruh matriks ini bisa dilompati siapa pun dengan DevTools. Pertanyaan nomor satu untuk sesi live berikutnya.

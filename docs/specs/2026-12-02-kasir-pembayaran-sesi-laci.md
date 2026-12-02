@@ -59,3 +59,10 @@ Kasir dapat menyimpan penjualan dengan pembayaran multi-kanal, menghitung kurang
 ## Open decision points baru
 
 Belum ada; semua keputusan utama sudah final dari owner. Detail implementasi non-produk diselesaikan lewat TDD.
+
+## Backlog / iterasi berikutnya — evidence owner 2026-12-02
+
+1. Jasa print/fotocopy/cetak foto di cabang adalah workflow jasa-dulu-bayar-kemudian tanpa order/titipan/DP (dunia-A, dikonfirmasi owner). Kesimpulan: dijual sebagai item jasa biasa per lembar/ukuran; tidak butuh service-order mode.
+2. Konsekuensi model data untuk iterasi item master: item jasa tidak memotong stok. Posting engine harus membedakan barang tracked vs jasa non-tracked. Ini decision point iterasi item master, bukan scope slice payment ini.
+3. Pending transaksi naik prioritas menjadi kebutuhan inti workflow cabang: struk print diparkir selama pekerjaan berjalan, kasir melayani antrian lain, struk dipanggil kembali saat print selesai. Masuk kompas layar kasir iterasi berikutnya.
+4. Assortment berbeda per lokasi: jasa print ada di cabang, tidak di utama. Pertanyaan desain terbuka: apakah item dibatasi per lokasi atau hanya praktik operasionalnya yang berbeda.

@@ -473,3 +473,194 @@ Hentikan pilot dan perbaiki dulu bila terjadi salah satu:
 - piutang tidak terbentuk per dokumen sumber;
 - sesi laci tidak dapat ditutup atau expected cash tidak masuk akal;
 - data pilot corrupt/tidak dapat direplay ulang.
+
+## 9. Freeze window cutover
+
+### 9.1 Definisi freeze
+
+Freeze adalah periode ketika input operasional di Ketoko dihentikan agar saldo akhir dapat diekstrak, dimigrasikan, dan direkonsiliasi tanpa berubah. Freeze bukan berarti toko tutup total; artinya sistem lama berhenti menjadi tempat input. Bila toko tetap melayani pelanggan selama masa transisi, transaksi dicatat manual sementara dan direplay ke KasirSendiri setelah sistem baru aktif.
+
+### 9.2 H-14 sampai H-7 — penguncian persiapan
+
+Selesaikan sebelum H-7:
+
+- scope migrasi dan scope yang tidak dimigrasi disetujui owner;
+- daftar modul KasirSendiri yang menjadi prasyarat go-live sudah hijau;
+- dry-run 1 dan dry-run 2 selesai;
+- shadow pilot selesai atau sedang dalam hari terakhir dengan hasil memenuhi kriteria;
+- mapping user/permission KasirSendiri disetujui;
+- daftar exception master data sudah bersih atau punya keputusan;
+- tidak ada perubahan besar struktur harga/item yang direncanakan masuk saat minggu cutover.
+
+Larangan mulai H-7:
+
+- tidak membuat skema harga baru kecuali emergency;
+- tidak mengubah struktur satuan/konversi item aktif;
+- tidak membuat gudang/cabang baru;
+- tidak menghapus/menggabung pelanggan atau supplier yang masih punya saldo;
+- tidak melakukan perbaikan batch saldo/alokasi di Ketoko kecuali ada keputusan tertulis, karena efeknya tidak transparan.
+
+### 9.3 H-7 — final rehearsal dan kesiapan orang
+
+Checklist H-7:
+
+1. Jalankan dry-run final di staging memakai data mendekati final.
+2. Ukur durasi tiap tahap dan pastikan total masuk freeze window dengan cadangan minimal 30%.
+3. Uji rollback rehearsal: bagaimana kembali ke Ketoko jika import final gagal.
+4. Siapkan count sheet stok per gudang/rak.
+5. Tetapkan PIC per area: item/harga, stok, piutang, hutang, kas/bank, kasir.
+6. Latih kasir pada skenario utama KasirSendiri.
+7. Umumkan ke staf: kapan input Ketoko berhenti, apa yang dilakukan saat sistem down, dan siapa yang berhak memutuskan abort.
+8. Kunci daftar item/pelanggan/supplier yang boleh berubah setelah H-1.
+
+### 9.4 H-2 — penyelesaian transaksi menggantung
+
+- Kejar faktur pembelian yang sudah diterima tetapi belum diinput.
+- Pastikan retur, cicilan piutang, pembayaran hutang, deposit, dan kas kecil sudah masuk Ketoko.
+- Klarifikasi piutang/hutang yang disengketakan.
+- Tandai dokumen yang tidak akan selesai sebelum cut-off; dokumen tersebut tetap menjadi saldo pembuka.
+- Cetak/arsipkan laporan besar yang dibutuhkan sebagai referensi read-only.
+
+### 9.5 H-1 — hari terakhir Ketoko
+
+Pagi/siang:
+
+1. Umumkan cut-off final ke semua kasir.
+2. Input semua transaksi administratif yang tertunda.
+3. Tutup pembelian/penerimaan barang yang sudah fisik masuk.
+4. Pastikan semua pembayaran piutang/hutang yang sudah diterima/dibayar tercatat.
+5. Tidak ada transaksi backdate setelah jam cut-off disepakati.
+
+Setelah toko tutup:
+
+1. Tutup sesi kasir/laci Ketoko seperti prosedur normal.
+2. Bekukan input Ketoko. Setelah titik ini, tidak ada sale, pembelian, retur, pembayaran piutang/hutang, opname, atau master data baru di Ketoko.
+3. Ambil ekspor/laporan final:
+   - stok per gudang;
+   - nilai persediaan/HPP per item-gudang;
+   - piutang per transaksi dan aging;
+   - hutang per transaksi dan aging;
+   - deposit pelanggan/supplier;
+   - penjualan hari itu dan total pembayaran per kanal;
+   - master delta bila ada perubahan sejak snapshot terakhir.
+4. Lakukan hitung fisik stok sesuai count sheet. Bila full count tidak selesai semalam, gunakan rencana bertahap yang sudah disetujui owner, tetapi area fast-moving/high-value wajib selesai.
+5. Bandingkan fisik vs sistem dan buat daftar exception.
+6. Owner memutuskan angka final stok pembuka.
+7. Siapkan file final import KasirSendiri.
+
+### 9.6 H-hari sebelum toko buka — final import dan go/no-go
+
+1. Buat baseline/backup environment produksi KasirSendiri sebelum import final.
+2. Import referensi/master final bila ada delta.
+3. Import stok pembuka final.
+4. Import piutang pembuka final.
+5. Import hutang pembuka final.
+6. Import deposit/poin/kas-bank pembuka.
+7. Jalankan rekonsiliasi final dan bandingkan dengan bukti H-1.
+8. Jalankan smoke test operasional tanpa pelanggan:
+   - buka sesi laci dengan modal awal;
+   - scan/jual sampel item multi-satuan;
+   - split payment tunai+QRIS;
+   - hitung kembalian;
+   - batalkan/void hanya lewat jalur reversal yang benar bila diuji;
+   - tutup sesi uji di environment/mode yang tidak mengotori data produksi, atau gunakan transaksi reversal resmi sesuai desain sistem;
+   - cek laporan stok/piutang/hutang.
+9. Bersihkan transaksi smoke test sesuai prosedur resmi agar tidak tercampur dengan transaksi nyata.
+10. Owner memberi keputusan **go/no-go**.
+11. Jika go: buka sesi laci pertama KasirSendiri dan mulai input transaksi baru hanya di KasirSendiri.
+
+### 9.7 Kapan input berhenti di Ketoko dan mulai di KasirSendiri
+
+- **Input Ketoko berhenti:** setelah toko tutup H-1 dan semua transaksi hari H-1 sudah diposting. Titik ini adalah cut-off.
+- **Input KasirSendiri mulai:** setelah import final, rekonsiliasi, smoke test, dan sign-off owner selesai pada H-hari sebelum transaksi nyata pertama.
+- **Jeda input:** bila ada jeda antara cut-off dan go-live, transaksi darurat dicatat manual di form cadangan, lalu direplay ke KasirSendiri setelah aktif. Tidak boleh diinput balik ke Ketoko karena akan merusak cut-off.
+
+### 9.8 H+1 sampai H+7 — stabilisasi
+
+1. Rekonsiliasi harian penjualan/payment channel/expected cash.
+2. Pantau item fast-moving untuk stok dan harga.
+3. Pantau piutang/hutang yang jatuh tempo.
+4. Kunci Ketoko menjadi read-only/reference; jangan input transaksi baru.
+5. Kumpulkan masalah UX kasir tanpa mengubah data secara manual.
+6. Putuskan kapan masa rollback praktis berakhir dan cutover dinyatakan selesai.
+
+## 10. Rollback plan
+
+### 10.1 Prinsip rollback
+
+Rollback bukan tombol teknis tunggal. Karena Ketoko dan KasirSendiri adalah dua sistem operasional, rollback adalah keputusan bisnis untuk mengembalikan system of record ke Ketoko dan membawa balik perubahan yang terlanjur terjadi di KasirSendiri. Semakin lama KasirSendiri dipakai live, semakin mahal rollback.
+
+Karena itu ada tiga zona berbeda:
+
+1. **Zona A — sebelum input Ketoko dibekukan:** abort murah; cukup batalkan migrasi.
+2. **Zona B — setelah freeze tetapi sebelum transaksi nyata pertama di KasirSendiri:** abort masih relatif aman; Ketoko dibuka kembali, KasirSendiri produksi di-reset/diarsip.
+3. **Zona C — setelah transaksi nyata di KasirSendiri:** rollback harus membawa balik transaksi baru ke Ketoko atau memutuskan cut-off baru. Ini berisiko dan harus menjadi keputusan owner.
+
+### 10.2 Kondisi abort
+
+Abort wajib dipertimbangkan bila terjadi salah satu:
+
+- total piutang/hutang/stok/nilai persediaan final tidak cocok di luar toleransi dan penyebabnya belum ditemukan;
+- baris kritikal hilang: pelanggan dengan piutang, supplier dengan hutang, item aktif dengan stok, atau dokumen beredar;
+- kasir tidak dapat menyimpan penjualan dengan benar;
+- split payment/kembalian/expected cash salah;
+- item jasa atau non-inventory memotong stok;
+- harga/satuan/barcode salah untuk item aktif material;
+- piutang baru tidak terbentuk per dokumen sumber;
+- data produksi corrupt, duplikat massal, atau tidak dapat diaudit;
+- sistem tidak cukup stabil untuk melayani pelanggan pada jam operasional;
+- printer/perangkat critical path tidak bekerja dan tidak ada prosedur manual cadangan.
+
+### 10.3 Prosedur abort Zona A/B
+
+1. Umumkan abort kepada PIC; hentikan semua import.
+2. Bekukan sementara input di kedua sistem selama penilaian.
+3. Simpan evidence: file import, log, database/backup KasirSendiri, rekonsiliasi terakhir.
+4. Jika belum ada transaksi nyata di KasirSendiri, buka kembali Ketoko sebagai system of record.
+5. Input transaksi manual darurat yang terjadi selama freeze ke Ketoko bila transaksi itu belum pernah masuk sistem mana pun.
+6. Reset atau arsipkan environment produksi KasirSendiri agar tidak dipakai separuh jalan.
+7. Catat root cause, perbaikan, dan tanggal percobaan ulang.
+
+### 10.4 Prosedur abort Zona C — setelah transaksi nyata
+
+1. Umumkan freeze input pada KasirSendiri dan jangan langsung membuka Ketoko sebelum delta terkendali.
+2. Ekspor/catat semua transaksi yang terjadi di KasirSendiri sejak go-live:
+   - penjualan per invoice beserta item/qty/harga/diskon/pajak;
+   - payment allocation per kanal/bank;
+   - kembalian dan sesi laci;
+   - penjualan kredit baru dan cicilan piutang;
+   - pembelian/penerimaan stok dan hutang baru;
+   - pembayaran hutang;
+   - retur/koreksi/opname;
+   - perubahan master item/pelanggan/supplier/harga.
+3. Tentukan metode carry-back:
+   - **itemized re-entry** bila volume kecil dan akurasi lebih penting;
+   - **ringkasan harian + lampiran detail** bila volume besar dan owner menerima detail tidak masuk Ketoko satu per satu;
+   - **cut-off baru** bila Ketoko tidak realistis diperbaiki dan keputusan sebenarnya adalah melanjutkan KasirSendiri/fix-forward, bukan rollback.
+4. Masukkan delta ke Ketoko sesuai metode yang dipilih.
+5. Rekonsiliasi ulang stok, piutang, hutang, kas/bank di Ketoko.
+6. Baru setelah rekonsiliasi cocok, Ketoko dibuka lagi untuk operasional.
+7. KasirSendiri dibekukan/reset agar tidak ada dua system of record.
+
+### 10.5 Data yang wajib dibawa balik ke Ketoko
+
+| Data | Mengapa wajib |
+|---|---|
+| Penjualan dan item detail | memengaruhi stok, laporan penjualan, pajak, dan audit |
+| Payment allocation per kanal | memengaruhi kas/bank/QRIS settlement |
+| Sesi laci dan hitung fisik | memengaruhi kontrol kasir dan selisih kas |
+| Piutang baru dan cicilan | memengaruhi penagihan pelanggan |
+| Hutang baru dan pembayaran | memengaruhi kewajiban supplier |
+| Pembelian/penerimaan barang | memengaruhi stok dan hutang |
+| Retur/koreksi/opname | memengaruhi qty dan nilai persediaan |
+| Master data baru/berubah | diperlukan agar transaksi balik valid |
+
+### 10.6 Batas waktu rollback
+
+Rekomendasi default:
+
+- rollback Zona B boleh diputuskan kapan pun sebelum transaksi nyata pertama;
+- rollback Zona C hanya realistis sampai **akhir hari pertama go-live** atau sampai volume transaksi masih dapat direplay itemized tanpa mengorbankan operasional;
+- setelah itu, postur default adalah **fix-forward** di KasirSendiri, kecuali ada kegagalan catastrophic yang membuat sistem tidak dapat dipakai sama sekali.
+
+Batas exact harus diputuskan owner sebelum freeze, bukan saat krisis.

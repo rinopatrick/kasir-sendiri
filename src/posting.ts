@@ -132,6 +132,20 @@ function averageCost(db: DatabaseSync, itemId: number): number {
   if (valued.cost_sum === null || valued.qty_sum === null || valued.qty_sum <= 0) throw new Error('cost unknown: purchase movement with unit_cost required');
   return valued.cost_sum / valued.qty_sum;
 }
+function locationCode(db: DatabaseSync, locationId: number): string {
+  const row = db.prepare('SELECT name, code FROM locations WHERE id = ?').get(locationId) as { name: string; code: string | null } | undefined;
+  if (!row) throw new Error('location not found');
+  return row.code ?? row.name.replace(/[^a-z0-9]/gi, '').slice(0, 3).toUpperCase();
+}
+function currentPeriod(): string {
+  const now = new Date();
+  return `${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getFullYear()).slice(-2)}`;
+}
+function nextDocumentRef(db: DatabaseSync, typeCode: 'JL' | 'BL' | 'TR', locationId: number): string {
+  const row = db.prepare("SELECT COUNT(DISTINCT ref_id) AS count FROM movements WHERE ref_id GLOB '*/*' || ? || '/*'").get(typeCode) as { count: number };
+  return `${row.count + 1}/${typeCode}/${locationCode(db, locationId)}/${currentPeriod()}`;
+}
+
 function itemPrice(db: DatabaseSync, itemId: number): number {
   const row = db.prepare('SELECT price FROM items WHERE id = ?').get(itemId) as { price: number } | undefined;
   if (!row) throw new Error('item not found');
@@ -146,7 +160,7 @@ export function postPurchase(db: DatabaseSync, input: PurchasePosting): PostingR
   if (input.unitCost < 0) throw new Error('unitCost must be zero or positive');
   return executePosting(db, input.idempotencyKey, { op: 'purchase', input }, () => ({ movementIds: [insertMovement(db, {
     type: 'purchase', itemId: input.itemId, qty: input.qty, fromLoc: null, toLoc: input.locationId,
-    refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
+    refId: input.refId ?? nextDocumentRef(db, 'BL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
     actorId: input.actor.id, unitCost: input.unitCost, note: input.note,
   })] }));
 }
@@ -166,7 +180,7 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor);
     return { movementIds: [insertMovement(db, {
       type: 'sale', itemId: input.itemId, qty: -input.qty, fromLoc: input.locationId, toLoc: null,
-      refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
+      refId: input.refId ?? nextDocumentRef(db, 'JL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost: cost, unitPrice: input.unitPrice, discountPercent, note: input.note,
     })] };
   });
@@ -178,7 +192,7 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
   return executePosting(db, input.idempotencyKey, { op: 'transfer', input, policy }, () => {
     assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy, input.actor);
     const cost = averageCost(db, input.itemId);
-    const refId = input.refId ?? input.idempotencyKey;
+    const refId = input.refId ?? nextDocumentRef(db, 'TR', input.fromLocationId);
     const outId = insertMovement(db, {
       type: 'transfer', itemId: input.itemId, qty: -input.qty, fromLoc: input.fromLocationId, toLoc: input.toLocationId,
       refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:out`, actorId: input.actor.id, unitCost: cost, note: input.note,

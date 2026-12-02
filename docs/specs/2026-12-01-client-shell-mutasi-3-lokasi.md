@@ -63,10 +63,13 @@ Tabel ringkasan per item:
 Klik angka/lokasi membuka **Kartu Stok** per item+lokasi, mengikuti behavioral reference `docs/discovery/behavior/kartu-stok.md`:
 
 - filter bulan + tahun + gudang
+- tanggal row memakai datetime sampai menit karena urutan beberapa transaksi dalam hari yang sama penting untuk investigasi
+- kolom kantor/cabang per baris
 - kolom tanggal, jenis manusiawi, no/ref, keterangan, masuk, keluar, saldo berjalan
 - ringkasan saldo awal, total masuk, total keluar, saldo akhir
 - aritmetika wajib rekonsiliasi: `saldo awal + masuk - keluar = saldo akhir`
 - jenis memakai kata manusiawi (`penjualan`, `pembelian`, `transfer`), bukan kode cryptic
+- nomor dokumen memakai pola `nomor-urut/tipe/cabang/periode` (contoh `39839/JL/UTM/1026`); kode tipe singkat sah sebagai identifier dokumen, tetapi tidak ditiru sebagai label kolom
 - matrix overview semua item tetap ada sebagai peta; Kartu Stok adalah investigasi per item+lokasi
 
 Requirement eksplisit: tabel manusiawi, bukan JSON.

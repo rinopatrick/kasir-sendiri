@@ -162,3 +162,12 @@ test('moving-average cost resets after depletion and blends on repurchase', () =
   assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 15000, actor: priceCashier, deviceId: 'dev', idempotencyKey: 'sale-under-new-cost' }, policy), /below cost/);
   assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 16000, actor: priceCashier, deviceId: 'dev', idempotencyKey: 'sale-at-new-cost' }, policy));
 });
+
+test('document refs use structured sequence type branch period format', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-doc' });
+  postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-doc' }, policy);
+  const refs = db.prepare("SELECT type, ref_id FROM movements WHERE ref_id LIKE '%/%/%' ORDER BY id").all() as Array<{ type: string; ref_id: string }>;
+  assert.match(refs[0].ref_id, /^\d+\/BL\/UTA\/\d{4}$/);
+  assert.match(refs[1].ref_id, /^\d+\/JL\/UTA\/\d{4}$/);
+});

@@ -44,7 +44,7 @@ test('sale endpoint posts sale and validation errors are human-readable JSON', a
 test('transfer endpoint posts instant transfer without in-transit or lifecycle actions', async () => {
   const { server, port } = await fixture();
   const created = await call(port, 'POST', '/api/transfers', { itemId: 1, fromLoc: 1, toLoc: 2, qty: 1, idempotencyKey: 'transfer-api-1', note: 'restock cabang' });
-  assert.equal(created.status, 201); assert.match(created.json.refId, /^TRF-/); assert.equal('status' in created.json, false);
+  assert.equal(created.status, 201); assert.match(created.json.refId, /^\d+\/TR\/UTM\/\d{4}$/); assert.equal('status' in created.json, false);
   const stock = (await call(port, 'GET', '/api/stock/summary')).json;
   const row = stock.find((entry: { sku: string }) => entry.sku === 'SP-59');
   assert.equal(row.quantities['1'], 4); assert.equal(row.quantities['2'], 1); assert.equal(row.quantities['0'] ?? 0, 0);

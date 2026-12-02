@@ -10,3 +10,6 @@ export function movementLocationLabel(fromName: string | null, toName: string | 
 export function signedQty(value: number): string {
   return value > 0 ? `+${value}` : String(value);
 }
+export function formatDateTime(iso: string): string {
+  return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
+}

@@ -19,21 +19,15 @@ function assertInput(input: InstantTransferInput): void {
   if (!Number.isFinite(input.qty) || input.qty <= 0) throw new Error('qty must be positive');
   if (input.fromLoc === input.toLoc) throw new Error('transfer locations must differ');
 }
-function nextRefId(db: DatabaseSync): string {
-  const row = db.prepare("SELECT COUNT(DISTINCT ref_id) AS count FROM movements WHERE type = 'transfer'").get() as { count: number };
-  return `TRF-${String(row.count + 1).padStart(6, '0')}`;
-}
-
 export function postInstantTransfer(db: DatabaseSync, input: InstantTransferInput, policy: PostingPolicy): InstantTransferResult {
   assertInput(input);
   return transacted(db, () => {
-    const existing = db.prepare('SELECT ref_id FROM movements WHERE idempotency_key = ?').get(`${input.idempotencyKey}:out`) as { ref_id: string } | undefined;
-    const refId = existing?.ref_id ?? nextRefId(db);
     const result = postTransfer(db, {
       itemId: input.itemId, fromLocationId: input.fromLoc, toLocationId: input.toLoc, qty: input.qty,
-      actor: input.actor, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey, refId, note: input.note,
+      actor: input.actor, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey, note: input.note,
     }, policy);
-    return { ...result, refId };
+    const row = db.prepare('SELECT ref_id FROM movements WHERE id = ?').get(result.movementIds[0]) as { ref_id: string };
+    return { ...result, refId: row.ref_id };
   });
 }
 

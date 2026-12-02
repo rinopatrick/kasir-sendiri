@@ -27,7 +27,7 @@ test('instant transfer moves stock atomically from source to destination', () =>
   const db = purchased();
   const result = postInstantTransfer(db, { itemId: 1, qty: 2, fromLoc: 1, toLoc: 2, actor: admin, deviceId: 'dev', idempotencyKey: 'transfer-1', note: 'restock cabang' }, policy);
   assert.equal(stock(db, 1), 3); assert.equal(stock(db, 2), 2); assert.equal(stock(db, 0), 0);
-  assert.match(result.refId, /^TRF-/);
+  assert.match(result.refId, /^\d+\/TR\/UTA\/\d{4}$/);
   const rows = db.prepare("SELECT type, qty, ref_id FROM movements WHERE type = 'transfer' ORDER BY qty").all() as Array<{ qty: number; ref_id: string }>;
   assert.deepEqual(rows.map((row) => row.qty), [-2, 2]);
   assert.equal(new Set(rows.map((row) => row.ref_id)).size, 1);

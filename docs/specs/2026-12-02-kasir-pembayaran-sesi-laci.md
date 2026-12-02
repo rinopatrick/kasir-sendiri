@@ -1,6 +1,6 @@
-# Draft Spec — Iterasi Kasir: Pembayaran Multi-Kanal, Kembalian, dan Sesi Laci
+# Spec — Iterasi Kasir: Pembayaran Multi-Kanal, Kembalian, dan Sesi Laci
 
-Status: final sebagai input implementasi owner 2026-12-02; menunggu gerbang review owner.
+Status: implemented di `main` lewat PR #4 (merge commit `b7fd9f3`, 2026-12-02); outcomes gerbang owner tercatat di `docs/decisions/0010-payment-gate-refund-direction.md`.
 
 ## Keputusan owner final
 
@@ -71,15 +71,15 @@ Owner 2026-12-02: bangun dengan ketelitian penuh, jangan seadanya. Pipeline spec
 
 ## Asumsi implementasi untuk review owner
 
-1. Kembalian dianggap keluar dari laci tunai. Karena itu expected cash sesi = modal awal + allocation tunai - total kembalian.
+1. Kembalian dianggap keluar dari laci tunai. Karena itu expected cash sesi = modal awal + allocation kanal yang memengaruhi laci - total kembalian. **Dikonfirmasi owner di gerbang PR #4.**
 2. Satu sesi laci terbuka per location+device; kasir bernama dicatat pada sesi dan sale.
 3. Kanal awal dikonfigurasi sebagai data master: cash, qris, transfer_debit; QRIS tetap pencatatan murni tanpa integrasi. Kanal yang memengaruhi laci tunai juga bersifat data (`affects_cash_drawer`), bukan hardcoded `cash`.
 4. Allocation non-tunai wajib memilih bank/e-money settlement; tunai tidak.
 5. Nominal allocation adalah uang yang diterima gross; kelebihan gabungan menjadi kembalian.
-6. Attachment tidak masuk scope slice ini sesuai rekomendasi; keputusan final tetap di gerbang owner.
+6. Attachment tidak masuk scope slice ini sesuai rekomendasi. **Dikonfirmasi owner di gerbang PR #4; attachment tetap kandidat slice berikutnya.**
 7. Aktor penutup laci dicatat terpisah (`closed_by`); V1 shell mengirim kasir sesi sebagai penutup default sampai ada evidence kebutuhan aktor penutup berbeda.
 8. V1 shell menyediakan pemilihan lokasi kerja; satu device shell masih memakai device id `client-shell` sampai identitas device/auth dibuat.
-9. Reversal pembayaran/refund belum dimodelkan di slice ini karena kanal refund bisa berbeda dari kanal penerimaan; otomatis membalik payment allocation berpotensi mencatat fiksi. Ini decision point iterasi reversal/refund. Movement inventory reversal yang sudah ada tidak boleh dianggap refund uang otomatis.
+9. Reversal pembayaran/refund belum dimodelkan di slice ini karena kanal refund bisa berbeda dari kanal penerimaan; otomatis membalik payment allocation berpotensi mencatat fiksi. Movement inventory reversal yang sudah ada tidak boleh dianggap refund uang otomatis. **Dipertajam owner di ADR 0010: refund akan dibangun nyata pada iterasi retur/refund, permission-gated, dengan kanal pengembalian yang dipilih eksplisit.**
 
 ## Backlog / iterasi berikutnya — evidence owner 2026-12-02
 

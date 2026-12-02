@@ -2,7 +2,7 @@ import { createServer as createNodeServer, type Server } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { postSale, type Actor, type PostingPolicy } from '../posting.ts';
 import { createTransferDraft, listTransfers, receiveTransfer, sendTransfer } from '../transfers.ts';
-import { getItemMovements, getItems, getLocations, getStockSummary } from '../read-models.ts';
+import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
 
 const saleActor: Actor = { id: 'kasir-ui', role: 'cashier', permissions: [] };
 const transferActor: Actor = { id: 'owner-ui', role: 'admin', permissions: [] };
@@ -48,7 +48,8 @@ export function createServer(db: DatabaseSync): Server {
       const movementsMatch = path.match(/^\/api\/items\/(\d+)\/movements$/);
       if (req.method === 'GET' && movementsMatch) {
         const location = url.searchParams.get('locationId');
-        sendJson(res, 200, getItemMovements(db, Number(movementsMatch[1]), location === null ? undefined : Number(location)));
+        if (url.searchParams.get("view") === "kartu-stok") sendJson(res, 200, getStockCard(db, Number(movementsMatch[1]), Number(location ?? 1), url.searchParams.get("from") ?? undefined, url.searchParams.get("to") ?? undefined));
+        else sendJson(res, 200, getItemMovements(db, Number(movementsMatch[1]), location === null ? undefined : Number(location)));
         return;
       }
       if (req.method === 'POST' && path === '/api/sales') {

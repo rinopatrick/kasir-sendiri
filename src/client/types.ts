@@ -12,4 +12,6 @@ export interface MovementRow {
   refId: string | null; createdAt: string; actorId: string; unitCost: number | null; unitPrice: number | null;
   discountPercent: number | null; reversalOf: number | null; note: string | null;
 }
+export interface StockCardRow extends MovementRow { masuk: number; keluar: number; saldo: number }
+export interface StockCard { saldoAwal: number; saldoAkhir: number; totalMasuk: number; totalKeluar: number; rows: StockCardRow[] }
 export interface Bootstrap { locations: LocationRow[]; items: ItemRow[]; stock: StockSummaryRow[]; transfers: TransferDocument[] }

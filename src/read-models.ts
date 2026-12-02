@@ -28,6 +28,23 @@ export function getStockSummary(db: DatabaseSync): StockSummaryRow[] {
     return { ...item, quantities: itemQuantities, total: Object.values(itemQuantities).reduce((sum, qty) => sum + qty, 0) };
   });
 }
+export interface StockCardRow extends MovementRow { masuk: number; keluar: number; saldo: number }
+export interface StockCard { saldoAwal: number; saldoAkhir: number; totalMasuk: number; totalKeluar: number; rows: StockCardRow[] }
+export function getStockCard(db: DatabaseSync, itemId: number, locationId: number, from?: string, to?: string): StockCard {
+  const rows = getItemMovements(db, itemId, locationId).reverse();
+  let saldoAwal = 0; const result: StockCardRow[] = []; let totalMasuk = 0; let totalKeluar = 0;
+  for (const row of rows) {
+    const day = row.createdAt.slice(0, 10);
+    const before = (from && day < from) || (to && day > to);
+    if (before) { if (from && day < from) saldoAwal += row.qty; continue; }
+    const masuk = row.qty > 0 ? row.qty : 0; const keluar = row.qty < 0 ? -row.qty : 0;
+    totalMasuk += masuk; totalKeluar += keluar;
+    const previous = result.length === 0 ? saldoAwal : result[result.length - 1].saldo;
+    result.push({ ...row, masuk, keluar, saldo: previous + row.qty });
+  }
+  return { saldoAwal, totalMasuk, totalKeluar, saldoAkhir: saldoAwal + totalMasuk - totalKeluar, rows: result };
+}
+
 export function getItemMovements(db: DatabaseSync, itemId: number, locationId?: number): MovementRow[] {
   if (!Number.isSafeInteger(itemId) || itemId <= 0) throw new Error('itemId must be a positive integer');
   const params: number[] = [itemId];

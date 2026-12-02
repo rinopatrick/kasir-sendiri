@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { postPurchase, postSale, type Actor, type PostingPolicy } from '../src/posting.ts';
-import { getItemMovements, getStockSummary } from '../src/read-models.ts';
+import { getItemMovements, getStockSummary, getStockCard } from '../src/read-models.ts';
 
 const admin: Actor = { id: 'owner', role: 'admin', permissions: [] };
 const cashier: Actor = { id: 'kasir-pagi', role: 'cashier', permissions: [] };
@@ -33,4 +33,13 @@ test('movement drill-down returns signed human-readable rows newest first', () =
   assert.equal(rows[0].actorId, 'kasir-pagi');
   assert.equal(rows[1].type, 'purchase');
   assert.equal(rows[1].qty, 10);
+});
+
+test('stock card separates masuk keluar and reconciles running balance', () => {
+  const now = new Date(); const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  const card = getStockCard(openDb(), 1, 1, `${month}-01`, `${month}-31`);
+  assert.equal(card.saldoAwal, 0); assert.equal(card.totalMasuk, 10); assert.equal(card.totalKeluar, 3); assert.equal(card.saldoAkhir, 7);
+  assert.equal(card.rows[0].masuk, 10); assert.equal(card.rows[0].keluar, 0); assert.equal(card.rows[0].saldo, 10);
+  assert.equal(card.rows[1].masuk, 0); assert.equal(card.rows[1].keluar, 3); assert.equal(card.rows[1].saldo, 7);
+  assert.equal(card.saldoAwal + card.totalMasuk - card.totalKeluar, card.saldoAkhir);
 });

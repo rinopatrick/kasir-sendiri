@@ -1,34 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { apiGet } from '../api';
-import { rupiah, signedQty } from '../format';
-import type { Bootstrap, ItemRow, LocationRow, MovementRow } from '../types';
-import { locationColumns, movementDescription, movementTypeLabel } from './stock-model';
+import { movementTypeLabel, locationColumns } from './stock-model';
+import type { Bootstrap, ItemRow, LocationRow, StockCard } from '../types';
 
+const now = new Date();
 export function StockScreen({ bootstrap }: { bootstrap: Bootstrap }) {
   const columns = locationColumns(bootstrap.locations);
   const [selected, setSelected] = useState<{ item: ItemRow; location: LocationRow } | null>(null);
-  const [movements, setMovements] = useState<MovementRow[]>([]);
-  const [state, setState] = useState<'idle' | 'loading' | 'error'>('idle');
-  const [error, setError] = useState('');
-  async function drill(item: ItemRow, location: LocationRow): Promise<void> {
-    setSelected({ item, location }); setState('loading');
-    try { setMovements(await apiGet<MovementRow[]>(`/api/items/${item.id}/movements?locationId=${location.id}`)); setState('idle'); }
-    catch (err) { setError(err instanceof Error ? err.message : 'Gagal membaca movement'); setState('error'); }
+  const [bulan, setBulan] = useState(now.getMonth() + 1); const [tahun, setTahun] = useState(now.getFullYear());
+  const [card, setCard] = useState<StockCard | null>(null); const [error, setError] = useState('');
+  async function load(item = selected?.item, location = selected?.location, b = bulan, y = tahun) {
+    if (!item || !location) return;
+    const from = `${y}-${String(b).padStart(2, '0')}-01`; const to = `${y}-${String(b).padStart(2, '0')}-31`;
+    try { setCard(await apiGet<StockCard>(`/api/items/${item.id}/movements?locationId=${location.id}&view=kartu-stok&from=${from}&to=${to}`)); setError(''); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Gagal membaca kartu stok'); }
   }
-  return <section className="module-screen split-screen">
-    <div>
-      <h1>Stok</h1>
-      <table className="dense-table"><thead><tr><th>Kode</th><th>Item</th>{columns.map((location) => <th className="num" key={location.id}>{location.name}</th>)}<th className="num">Total</th></tr></thead>
-        <tbody>{bootstrap.stock.map((item) => <tr key={item.id}><td>{item.sku}</td><td>{item.name}</td>{columns.map((location) => <td className="num" key={location.id}><button className="qty-link" aria-label={`Drill down ${item.sku} di ${location.name}`} onClick={() => void drill(item, location)}>{item.quantities[String(location.id)] ?? 0}</button></td>)}<td className="num strong">{item.total}</td></tr>)}</tbody></table>
-    </div>
-    <aside className="drill-panel">
-      <h2>{selected ? `Movement ${selected.item.sku} · ${selected.location.name}` : 'Drill-down movement'}</h2>
-      {state === 'loading' && <p>Memuat movement…</p>}
-      {state === 'error' && <p className="error-banner">{error}</p>}
-      {!selected && <p className="empty-state">Klik angka stok untuk membaca movement rows.</p>}
-      {selected && state === 'idle' && movements.length > 0 && <table className="dense-table small"><thead><tr><th>Tanggal</th><th>Jenis</th><th className="num">Qty</th><th>Dari/Ke</th><th>Aktor</th><th>Ref</th><th className="num">Modal</th><th className="num">Harga</th><th>Catatan</th></tr></thead>
-        <tbody>{movements.map((row) => <tr key={row.id} className={row.type === 'reversal' ? 'reversal-row' : ''}><td>{row.createdAt.slice(0, 19).replace('T', ' ')}</td><td>{movementTypeLabel(row.type)}{row.reversalOf ? ` #${row.reversalOf}` : ''}</td><td className="num">{signedQty(row.qty)}</td><td>{movementDescription(row)}</td><td>{row.actorId}</td><td>{row.refId ?? '—'}</td><td className="num">{row.unitCost === null ? '—' : rupiah(row.unitCost)}</td><td className="num">{row.unitPrice === null ? '—' : rupiah(row.unitPrice)}</td><td>{row.note ?? '—'}</td></tr>)}</tbody></table>}
-      {selected && state === 'idle' && movements.length === 0 && <p className="empty-state">Belum ada movement pada lokasi ini.</p>}
-    </aside>
-  </section>;
+  useEffect(() => { void load(); }, [bulan, tahun]);
+  function drill(item: ItemRow, location: LocationRow) { setSelected({ item, location }); void load(item, location); }
+  return <section className="module-screen split-screen"><div><h1>Stok</h1><table className="dense-table"><thead><tr><th>Kode</th><th>Item</th>{columns.map((l) => <th className="num" key={l.id}>{l.name}</th>)}<th className="num">Total</th></tr></thead><tbody>{bootstrap.stock.map((item) => <tr key={item.id}><td>{item.sku}</td><td>{item.name}</td>{columns.map((l) => <td className="num" key={l.id}><button className="qty-link" aria-label={`Drill down ${item.sku} di ${l.name}`} onClick={() => drill(item, l)}>{item.quantities[String(l.id)] ?? 0}</button></td>)}<td className="num strong">{item.total}</td></tr>)}</tbody></table></div>
+  <aside className="drill-panel"><h2>{selected ? `Kartu Stok ${selected.item.sku} · ${selected.location.name}` : 'Kartu Stok'}</h2>{!selected && <p className="empty-state">Klik angka stok untuk membuka kartu stok.</p>}{selected && <><form className="scan-form card-filter"><label>Bulan<select value={bulan} onChange={(e) => setBulan(Number(e.target.value))}>{Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label><label>Tahun<input value={tahun} onChange={(e) => setTahun(Number(e.target.value))} /></label><label>Gudang<input readOnly value={selected.location.name} /></label></form>{error && <p className="error-banner">{error}</p>}{card && <><div className="stock-summary"><span>Saldo Awal <strong>{card.saldoAwal}</strong></span><span>Masuk <strong>{card.totalMasuk}</strong></span><span>Keluar <strong>{card.totalKeluar}</strong></span><span>Saldo Akhir <strong>{card.saldoAkhir}</strong></span></div><table className="dense-table small"><thead><tr><th>Tanggal</th><th>Jenis</th><th>No/Ref</th><th>Keterangan</th><th className="num">Masuk</th><th className="num">Keluar</th><th className="num">Saldo</th></tr></thead><tbody>{card.rows.map((row) => <tr key={row.id}><td>{row.createdAt.slice(0, 10)}</td><td>{movementTypeLabel(row.type)}</td><td>{row.refId ?? '—'}</td><td>{row.note ?? '—'}</td><td className="num">{row.masuk || ''}</td><td className="num">{row.keluar || ''}</td><td className="num strong">{row.saldo}</td></tr>)}</tbody></table><p className="empty-state">Rekonsiliasi: {card.saldoAwal} + {card.totalMasuk} - {card.totalKeluar} = {card.saldoAkhir}. Link buka detail transaksi: iterasi berikutnya.</p></>}</>}</aside></section>;
 }

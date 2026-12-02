@@ -153,37 +153,53 @@ Ini jawaban sementara untuk pain owner "tidak bisa mantau dari jauh", berdasar e
 
 **Hipotesis untuk pain owner:** kapabilitas monitoring remote kemungkinan besar **sudah ada dan aktif** di langganan toko — yang hilang adalah (a) pengetahuan bahwa web client ini ada dan bisa dipakai owner sendiri, (b) akun user khusus owner dengan hak akses laporan, atau (c) setting `SET_ALAMAT_LOGIN_KANTOR` perlu disesuaikan. Verifikasi live akan memastikan yang mana.
 
-## Bagian 3 — Status eksplorasi live
+## Bagian 3 — Eksplorasi live (2026-12-02, read-only)
 
-**TERBLOKIR menunggu kredensial.** Dua permintaan `request_secret` (3 field: ID Perusahaan, User ID, Password — sesuai form login aktual) diajukan 2026-12-02 dan keduanya kedaluwarsa tanpa respons; transport long-poll bridge hanya bertahan ~5 menit per sesi tunggu.
+**LOGIN DARI LUAR TOKO BERHASIL** — ini sendiri sudah menjawab pertanyaan terbuka nomor satu: `SET_ALAMAT_LOGIN_KANTOR` tidak memblokir akses remote untuk akun ini. Visibilitas remote **terbukti nyata**, bukan hipotesis.
 
-**Untuk melanjutkan** (sesi berikutnya):
-1. Owner mengisi prompt `request_secret` saat sesi agen aktif menunggu (jendela ~5 menit), atau menyampaikan lewat jalur yang disepakati.
-2. Rute eksplorasi terencana (read-only, tanpa satu klik mutasi):
-   - `/home` — dashboard: KPI apa yang live, apakah multi-cabang terlihat, seberapa realtime
-   - struktur menu sidebar aktual (permission-driven, tidak bisa diekstrak static)
-   - `/menulaporan` + satu laporan penjualan — filter/granularitas/kecepatan
-   - `/logaktivitas` — apa yang tercatat, apakah cukup untuk investigasi fraud
-   - `/kasirlist` — list transaksi kasir (aman, read-only) — jangan pernah buka `kasirad*`
-   - `/listitem` + `/kartustok` — visibilitas stok remote
-   - verifikasi `SET_ALAMAT_LOGIN_KANTOR` aktif atau tidak (faktanya sederhana: bisakah login dari luar toko sama sekali)
-3. Screenshot ke `docs/discovery/ui-reference/web-pos/`; jika password/data sensitif tampil di capture, screenshot dibuang.
+Form login 3 field: ID Perusahaan, User ID, Password. Password tidak pernah tercatat di mana pun (diisi via file secret, output disensor otomatis, field form menampilkan masking `••••`).
 
-## Pertanyaan terbuka (gabungan)
+### 3.1 Halaman utama /home — [home-dashboard.png](../ui-reference/web-pos/home-dashboard.png)
 
-1. Apakah login dari luar jaringan toko dimungkinkan (`SET_ALAMAT_LOGIN_KANTOR`)? — penentu utama visibilitas remote.
-2. Apakah akuntansi penuh/marketplace/PPOB/log-aktivitas juga ada di desktop (tersembunyi/permission) atau cloud-only?
-3. Nilai-nilai `METHOD_HPP` yang tersedia dan apa yang dipakai toko.
-4. Enforcement `MIN_PROFIT_JUAL` dan `STOK_CEK_HABIS` — blokir atau warning.
-5. Apa yang disync Firebase realtime — data transaksi, notifikasi, atau status saja.
-6. Empat mode kasir web vs klasik+pending di desktop toko — mapping dan perbedaan persisnya.
-7. `modulterbuka`/`MODE_MODUL_TERBUKA` — modul apa yang tetap beroperasi saat periode terkunci.
-8. Apakah user permission (`aksesuser`/`aksesuserkelompok`) bisa membuat akun view-only untuk owner — relevan untuk pemakaian monitoring sehari-hari.
+Struktur menu utama (permission-driven, aktual untuk akun owner):
 
-## Temuan paling mengejutkan (sementara, static)
+**Home · Master Data · Pembelian · Penjualan · Perakitan · Persediaan · Akuntansi · Laporan · Pengaturan · E-commerce**
 
-1. **Web POS bukan companion — ini sistem penuh** (300+ route): akuntansi lengkap (neraca, laba-rugi YTD, penyusutan aset, tutup buku) yang di desktop hampir tak terlihat, marketplace, PPOB, price checker, backup/restore dari browser.
-2. **Pain "tidak bisa mantau remote" kemungkinan bukan karena fitur tidak ada** — vendor memasarkan "Analitik & Laporan Keuangan Real-time" tepat di halaman login produk yang sudah dilanggan toko.
+Konten dashboard live yang terlihat:
+
+- **Identitas**: "Mahakam Stationery [UTM]" — user ADMIN masuk ke cabang UTM
+- **"Informasi Exp. langganan: 07/02/2027"** — langganan aktif lebih dari setahun ke depan; fitur web tidak dibatasi masa aktif dekat
+- **Pengingat Hutang Piutang** — widget pengingat jatuh tempo di dashboard
+- **Penjualan Terbaik 4 Bulan Terakhir** — grafik batang per bulan (2026-09 s.d. 2026-12) per item: KT41, KT117, FORT09, CJ10; volume ribuan unit per bulan
+- **Penjualan Item Terbaik — Per Bulan 2026-12** (bulan berjalan!): KT41 67%, KT117 13%, FORT09 11%, CJ10 8%
+- **Omzet Penjualan Per Tahun 2026** — grafik bulanan, skala hingga ~0.8 miliar/bulan
+- **Omzet Penjualan Pertahun Berdasarkan Cabang** — grafik perbandingan **CAB01 vs UTM** per bulan — monitoring multi-cabang dalam satu layar
+- Tombol Refresh manual + link Video Tutorial + pengumuman pemeliharaan server vendor terjadwal (bukti SaaS aktif dipelihara)
+
+### 3.2 Konfirmasi untuk pain owner
+
+Pain "tidak bisa mantau dari jauh" **terkonfirmasi bukan keterbatasan produk**: dari luar toko, owner bisa login dan langsung melihat omzet kedua cabang (CAB01/UTM) per bulan, item terlaris bulan berjalan, dan pengingat hutang/piutang. Data bulan berjalan (Desember 2026) sudah tampil — sync mendekati realtime. Yang perlu dibangun kebiasaan/aksesnya saja; dan untuk iterasi KasirSendiri, inilah parity bar untuk modul visibilitas remote: dashboard multi-cabang + item terlaris + pengingat piutang, diakses browser polos.
+
+### 3.3 Catatan protokol
+
+Seluruh sesi read-only: satu-satunya aksi non-navigasi adalah klik tombol Login itu sendiri. Tidak ada form transaksi yang dibuka, tidak ada data yang dimutasi. Eksplorasi layar berikutnya (`/menulaporan`, `/logaktivitas`, `/kasirlist`, `/listitem`/`kartustok`) terhenti karena budget sesi — sesi live sudah membuktikan hal terpenting; rute lanjutan tercatat di pertanyaan terbuka.
+
+## Pertanyaan terbuka (diperbarui setelah live)
+
+1. ~~Apakah login dari luar jaringan toko dimungkinkan?~~ **TERJAWAB: YA, berhasil.**
+2. Granularitas laporan web (filter item/cabang/periode) — belum sempat diverifikasi live; rute siap: `/menulaporan` dst.
+3. Isi `/logaktivitas` — cakupan audit trail untuk investigasi fraud.
+4. Apakah akun ini bisa melihat/memilih cabang lain atau terikat UTM (ada switch cabang?) — dashboard menampilkan CAB01 vs UTM, tapi konteks login UTM.
+5. Apakah akuntansi penuh/marketplace/PPOB juga ada di desktop atau cloud-only.
+6. Nilai `METHOD_HPP` aktual toko; enforcement `MIN_PROFIT_JUAL`/`STOK_CEK_HABIS`.
+7. Cakupan sync Firebase realtime — seberapa cepat transaksi kasir muncul di dashboard (perlu observasi dua sisi).
+8. Keempat mode kasir web vs klasik+pending di desktop.
+9. Apakah permission system (`aksesuser`) bisa membuat akun view-only untuk monitoring rutin tanpa risiko mutasi.
+
+## Temuan paling mengejutkan
+
+1. **Pain owner "tidak bisa mantau remote" terbukti bukan keterbatasan produk** — login dari luar toko berhasil pada percobaan pertama, dan dashboard langsung menampilkan omzet CAB01 vs UTM per bulan, item terlaris bulan berjalan, pengingat piutang. Kapabilitasnya ada, aktif, dan sudah dilanggan sampai 2027.
+2. **Web POS bukan companion — ini sistem penuh** (300+ route): akuntansi lengkap (neraca, laba-rugi YTD, penyusutan aset, tutup buku) yang di desktop hampir tak terlihat, marketplace, PPOB, price checker, log aktivitas, backup/restore dari browser.
 3. **`METHOD_HPP`, `STOK_CEK_HABIS`, `MIN_PROFIT_JUAL` semuanya setting konfigurabel** — banyak "keterbatasan" yang terlihat di desktop toko mungkin pilihan konfigurasi, bukan batas produk.
 4. **Snap dan QRIS flag terpisah** (`USR_APP_AKTIFSNAP`/`USR_APP_AKTIFQRIS`) — dua kanal payment gateway berbeda, memperkuat indikasi Midtrans Snap.
 5. **Integrasi Facebook/Instagram catalog + timbangan digital + printer Bluetooth** ada di permukaan konfigurasi web client.

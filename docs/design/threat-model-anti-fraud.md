@@ -224,3 +224,259 @@ Attachment tidak dipaksakan masuk slice payment awal, tetapi model payment alloc
 ### 5.10 Backup/restore sebagai operasi sensitif
 
 Backup dan restore adalah fitur operasional yang sah, tetapi juga jalur menghapus jejak. Restore harus menjadi operasi berizin tinggi, teraudit, menampilkan peringatan dampak, dan mencatat baseline/post-restore marker. Setelah restore, sistem harus tetap dapat menjawab: backup apa, dibuat kapan, oleh siapa, direstore kapan, oleh siapa, dan transaksi apa yang hilang karena rollback waktu bila dapat dibandingkan.
+
+## 6. Abuse cases konkret
+
+Format setiap kasus: prekondisi, aktor, dampak, evidence Ketoko yang relevan, kontrol pencegahan, kontrol deteksi, kontrol investigasi, dan residual risk. Tingkat risiko mengasumsikan kontrol belum dibangun; rekomendasi residual mengasumsikan kontrol minimum V1 diterapkan.
+
+### AC-01 — Diskon sembarangan
+
+**Prekondisi.** Kasir/admin dapat mengisi potongan item atau potongan transaksi, baik karena memang ada fitur diskon maupun karena harga/potongan tidak dikunci. Diskon bisa kecil dan berulang sehingga tidak terlihat pada satu transaksi.
+
+**Aktor.** Kasir sebagai pelaku utama; admin dapat melakukan dalam skala lebih besar; pelanggan dapat menjadi pihak luar yang diuntungkan.
+
+**Dampak.** Margin hilang tanpa terlihat sebagai pencurian tunai; harga realisasi menjadi tidak konsisten; pelanggan tertentu dapat menerima perlakuan khusus; laporan laba menjadi menyesatkan.
+
+**Evidence Ketoko.** Permission behavior menunjukkan key `mAktifPotJual` untuk mengaktifkan potongan penjualan, tetapi modelnya boolean. Retur mode flex juga membuat potongan editable. Tidak terlihat permission bernilai seperti “maksimal 10%” maupun approval workflow.
+
+**Kontrol pencegahan.**
+
+- Permission `sales.discount.create` terpisah dari kemampuan membuat sale.
+- Threshold per item/per transaksi/per hari, misalnya diskon maksimal X% atau Rp Y tanpa approval.
+- Di atas threshold masuk antrian approval supervisor/owner dengan alasan wajib.
+- Diskon karena promo terpisah dari diskon manual; promo memakai definisi master/aturan yang teraudit.
+- Server/service menghitung ulang diskon dan total; client tidak menjadi sumber kebenaran.
+
+**Kontrol deteksi.**
+
+- Laporan diskon manual per kasir, jam, pelanggan, item, dan persen diskon.
+- Alert diskon berulang kecil yang agregatnya besar, diskon tepat di bawah threshold, atau diskon pada pelanggan tertentu.
+- Perbandingan margin transaksi sebelum/sesudah diskon terhadap baseline item.
+
+**Kontrol investigasi.**
+
+- Audit nilai harga list, diskon, harga final, alasan, approver bila ada, dan actor.
+- Drill-down dari agregat kasir ke dokumen sale dan reversal/refund terkait.
+- Korelasi dengan pending transaction, retur, dan pelanggan berulang.
+
+**Residual risk.** Kolusi owner/admin sah tetap dapat memberi diskon besar bila approval dilakukan oleh pihak yang sama. Risiko turun dari tinggi ke sedang bila threshold, approval, dan laporan pola tersedia.
+
+### AC-02 — Mengubah harga jual secara tidak sah
+
+**Prekondisi.** Kasir/admin dapat mengubah harga di kasir, mengubah master harga, atau memanfaatkan mekanisme update harga dari pembelian. Perubahan dapat dilakukan hanya untuk satu transaksi atau permanen di master.
+
+**Aktor.** Kasir untuk manipulasi transaksi; admin untuk manipulasi master; teknisi bila mengubah database langsung.
+
+**Dampak.** Margin hilang, harga antar lokasi tidak konsisten, pelanggan tertentu diuntungkan, dan histori harga tidak dapat dipercaya. Bila digabung dengan pembelian, harga jual bisa diubah otomatis tanpa review.
+
+**Evidence Ketoko.** Permission behavior mencatat `mAktifHrgJual` untuk mengubah harga jual di transaksi, `mKunciHJJual` untuk mengunci harga jual, dan `mUpdateHJBeli` untuk memperbarui harga jual dari pembelian. Ini membuktikan kontrol harga sudah dikenali sebagai capability sensitif, tetapi tetap boolean.
+
+**Kontrol pencegahan.**
+
+- Default kasir: harga jual terkunci; override harga memerlukan permission khusus.
+- Threshold perubahan transaksi, misalnya maksimal turun X% dari harga list.
+- Perubahan master harga memakai audit old→new dan dapat mewajibkan approval bila dampaknya luas.
+- Perubahan otomatis dari pembelian harus memiliki mode review/preview, bukan selalu langsung aktif.
+- Riwayat harga immutable; sale menyimpan harga yang dipakai saat posting.
+
+**Kontrol deteksi.**
+
+- Laporan perubahan harga master dan override harga transaksi per actor.
+- Alert harga di bawah floor/minimum, perubahan mendekati jam tutup, atau perubahan lalu transaksi besar.
+- Diff harga aktif per lokasi/item dibanding snapshot sebelumnya.
+
+**Kontrol investigasi.**
+
+- Audit harus menunjukkan nilai lama, nilai baru, actor, device/lokasi, waktu, dan dokumen pertama yang memakai harga baru.
+- Jejak transaksi harus membedakan harga dari master, harga override, diskon, dan promo.
+- Bila override direversal, reversal tidak menghapus fakta override awal.
+
+**Residual risk.** Admin/owner yang sah dapat mengubah harga untuk keperluan bisnis; sistem tidak bisa membedakan niat tanpa konteks. Risiko residual sedang, terutama untuk kolusi, tetapi jejak old→new membuat penyembunyian sulit.
+
+### AC-03 — Menjual di bawah HPP atau margin minimum
+
+**Prekondisi.** Sistem mengizinkan harga final di bawah HPP/margin minimum, baik melalui override harga, diskon, promo salah konfigurasi, atau permission khusus. HPP bisa berubah karena moving average sehingga pelaku memanfaatkan momen nilai rendah/tinggi.
+
+**Aktor.** Kasir/admin; pelanggan penerima manfaat; kadang kesalahan admin saat mengatur promo atau update harga.
+
+**Dampak.** Toko menjual dengan kerugian langsung; stok keluar tanpa kontribusi margin; pola dapat menjadi transfer value ke pelanggan tertentu atau jalur mengosongkan stok secara sah di permukaan.
+
+**Evidence Ketoko.** Ada key `mKsrJualMinHPP` untuk boleh jual di bawah HPP dan `mKsrMinProfit` terkait profit minimum; keputusan owner juga mencatat config behavioral seperti `MIN_PROFIT_JUAL` dan `METHOD_HPP` sebagai referensi doctrine configurable. Artinya kontrol ini memang kebutuhan nyata POS, bukan teori.
+
+**Kontrol pencegahan.**
+
+- Validasi server/service saat posting: harga final per item dan margin transaksi dibanding HPP/floor.
+- Tiga mode configurable: blokir, izinkan dengan permission khusus, atau izinkan dengan approval.
+- Override di bawah HPP wajib alasan dan tercatat terpisah dari diskon biasa.
+- Kasir tidak perlu melihat HPP untuk sistem dapat menolak; pesan error tidak membocorkan HPP exact bila visibilitas HPP dimatikan.
+
+**Kontrol deteksi.**
+
+- Laporan transaksi/item dengan margin negatif atau di bawah floor.
+- Alert pola: repeat item, repeat pelanggan, repeat kasir, waktu berdekatan dengan perubahan harga/HPP.
+- Agregasi kerugian estimasi per actor dan per lokasi.
+
+**Kontrol investigasi.**
+
+- Snapshot HPP/margin saat posting harus tersimpan bersama sale line, karena HPP bergerak.
+- Investigasi harus dapat melihat apakah kerugian berasal dari diskon, override harga, promo, atau kesalahan HPP.
+- Audit perubahan HPP/master item harus dapat dikorelasikan dengan transaksi anomali.
+
+**Residual risk.** HPP moving-average yang salah dapat membuat alert false-positive/negative. Risiko residual sedang sampai kontrol integritas HPP/koreksi nilai matang.
+
+### AC-04 — Refund/retur fiktif
+
+**Prekondisi.** Aktor dapat membuat retur/refund tanpa barang benar-benar kembali, tanpa referensi transaksi asal, atau dengan harga/qty tidak sesuai. Settlement dapat berupa tunai, deposit, atau potong piutang sehingga uang/klaim keluar meski barang fiktif.
+
+**Aktor.** Kasir untuk retur tunai kecil; admin untuk retur besar/mode bebas; pelanggan atau orang luar sebagai penerima uang/barang.
+
+**Dampak.** Uang tunai keluar, deposit/piutang dimanipulasi, stok tercatat naik padahal fisik tidak ada, dan histori pelanggan dipalsukan. Ini salah satu jalur fraud paling kuat karena menyentuh kas dan stok sekaligus.
+
+**Evidence Ketoko.** Retur standar memiliki referensi transaksi asal dan jangkar qty terjual, tetapi mode flex menghilangkan jangkar tersebut serta membuat harga/potongan editable. Edit/hapus retur tersedia dari list tanpa approval yang terlihat. Settlement dapat melalui deposit, tunai/DP, atau potong piutang. Tidak terbukti static bahwa qty retur dibatasi ≤ qty asal.
+
+**Kontrol pencegahan.**
+
+- Default retur harus memilih dokumen penjualan asal dan qty tidak boleh melebihi qty yang masih dapat diretur.
+- Retur tanpa referensi adalah exception berpermission tinggi/approval, dengan alasan wajib.
+- Settlement tunai, deposit, dan potong piutang dimodelkan eksplisit; reversal stok tidak otomatis dianggap refund uang.
+- Retur posted tidak dihapus; koreksi memakai reversal.
+- Bila batch/expiry relevan, retur harus memilih batch yang valid.
+
+**Kontrol deteksi.**
+
+- Alert retur tanpa referensi, retur melebihi pola normal, retur tunai berturut-turut, atau retur setelah shift sepi.
+- Laporan retur per kasir/pelanggan/item dan rasio retur terhadap penjualan.
+- Rekonsiliasi stok fisik vs stok retur masuk; alert item yang sering diretur tetapi tidak pernah terlihat fisik.
+
+**Kontrol investigasi.**
+
+- Link wajib: retur → sale asal → payment allocation → reversal inventory → settlement uang/piutang/deposit.
+- Audit aktor, approver, alasan, qty, harga, batch, device/lokasi, dan waktu.
+- Bukti fisik/attachment opsional untuk retur bernilai besar atau tanpa referensi.
+
+**Residual risk.** Retur sah memang sering tidak membawa struk; terlalu ketat dapat mengganggu layanan. Risiko residual sedang; dikendalikan dengan threshold dan approval, bukan larangan total.
+
+### AC-05 — Piutang fiktif
+
+**Prekondisi.** Aktor dapat membuat sale kredit atau saldo awal piutang untuk pelanggan fiktif/kolusi, atau mengubah parameter pelanggan agar limit tidak menghalangi. Piutang fiktif dapat dipakai menyembunyikan uang tunai yang sebenarnya sudah diambil atau mengeluarkan stok tanpa niat penagihan nyata.
+
+**Aktor.** Kasir bila boleh jual kredit; admin yang menguasai master pelanggan/limit/saldo awal; pelanggan luar sebagai kolaborator.
+
+**Dampak.** Stok keluar tanpa prospek pembayaran, laporan piutang mengembung, uang tunai dapat disamarkan sebagai “belum dibayar”, dan write-off masa depan menjadi jalur penghapusan beban.
+
+**Evidence Ketoko.** Kredit di kasir adalah kanal pembayaran dan bisa partial. Master pelanggan memiliki limit hari, jumlah, nominal, dan jatuh tempo default. Saldo awal piutang dapat diinput/import. Pembayaran piutang menarik dokumen beredar, yang merupakan kontrol anti-fiktif dari sisi pembayaran.
+
+**Kontrol pencegahan.**
+
+- Sale kredit wajib pelanggan terverifikasi; walk-in/customer umum tidak bisa kredit.
+- Limit tiga dimensi per pelanggan tetap configurable: umur, jumlah dokumen, nominal; pelanggaran memakai mode blokir/warning/approval.
+- Perubahan limit/jatuh tempo pelanggan teraudit dan bila berdampak besar memerlukan approval.
+- Saldo awal piutang adalah batch migrasi berizin tinggi dengan bukti sumber, bukan input bebas harian.
+- Piutang lahir hanya dari sale posted, reversal/penyesuaian terdokumentasi, atau saldo awal teraudit.
+
+**Kontrol deteksi.**
+
+- Aging piutang dan mutasi per pelanggan/sales/wilayah/lokasi.
+- Alert piutang baru untuk pelanggan baru, limit berubah tepat sebelum transaksi, atau pelanggan yang tidak pernah membayar.
+- Laporan piutang tanpa aktivitas pembayaran atau dengan alamat/telepon duplikat antar pelanggan.
+
+**Kontrol investigasi.**
+
+- Piutang harus drill-down ke dokumen sumber, actor pembuat, approver limit bila ada, dan histori perubahan master pelanggan.
+- Audit saldo awal harus menyimpan batch id, file/import reference, nilai per dokumen, dan actor.
+- Write-off/potongan harus terpisah dari pembayaran normal.
+
+**Residual risk.** Owner sendiri dapat menyetujui pelanggan berisiko sebagai keputusan bisnis. Risiko residual sedang; sistem tidak menghilangkan risiko kredit, hanya membuatnya sadar dan terdokumentasi.
+
+### AC-06 — Pembayaran piutang fiktif atau double allocation
+
+**Prekondisi.** Aktor dapat menginput pembayaran piutang tanpa uang benar-benar diterima, mengalokasikan satu pembayaran ke beberapa dokumen secara keliru/curang, memberi potongan pelunasan berlebihan, atau menandai lunas manual.
+
+**Aktor.** Kasir penerima pembayaran; admin back-office; pelanggan yang ingin statusnya dibersihkan.
+
+**Dampak.** Piutang hilang tanpa uang masuk; kas/bank tidak cocok dengan pembukuan; pelanggan kolusi terbebas dari tagihan; uang pembayaran pelanggan lain dapat dipakai menutupi piutang pihak ketiga.
+
+**Evidence Ketoko.** Pembayaran piutang menarik dokumen beredar, mendukung cicilan partial dan multi-dokumen, serta memiliki potongan per dokumen. Checkbox `Lunas` enabled manual dan menjadi celah kontrol yang eksplisit disebut evidence. Tombol hapus ada meskipun collapsed di form.
+
+**Kontrol pencegahan.**
+
+- Dokumen piutang tidak boleh diketik manual; harus diambil dari open receivable.
+- Total alokasi tidak boleh melebihi pembayaran; satu dokumen tidak boleh dialokasikan melebihi sisa; concurrency/idempotency mencegah double allocation.
+- Potongan pelunasan/write-off adalah jenis alokasi terpisah dengan permission/threshold/approval.
+- Status lunas selalu dihitung dari alokasi dan reversal; tidak ada checkbox manual bebas.
+- Pembayaran posted tidak diedit/dihapus; koreksi dengan reversal yang memilih kanal uang secara eksplisit.
+
+**Kontrol deteksi.**
+
+- Rekonsiliasi pembayaran piutang per kas/bank/kanal terhadap kas masuk dan settlement.
+- Alert potongan tinggi, pembayaran pas jam tutup, reversal pembayaran, atau pelanggan yang lunas tanpa cash movement.
+- Laporan double allocation/over-allocation yang seharusnya nol; bila muncul berarti integritas rusak dan harus critical alert.
+
+**Kontrol investigasi.**
+
+- Link pembayaran → dokumen piutang → sale asal → kas/bank settlement → reversal bila ada.
+- Audit perubahan alokasi, actor, alasan, nominal potongan, dan approver.
+- Riwayat status lunas dihitung ulang dan dapat dibandingkan dengan status yang tampil kepada pelanggan.
+
+**Residual risk.** Bila bukti bank tidak diverifikasi, pembayaran non-tunai fiktif tetap bisa tercatat. Risiko residual sedang sampai attachment/rekonsiliasi settlement matang.
+
+### AC-07 — Membuka laci manual tanpa transaksi sah
+
+**Prekondisi.** Laci kasir dapat dibuka manual melalui printer/perangkat atau tombol aplikasi. Kasir dapat mengambil uang tanpa transaksi penjualan/refund yang sah.
+
+**Aktor.** Kasir; orang lain yang mendapat akses ke perangkat kasir saat kasir lengah; admin/teknisi yang menguji device.
+
+**Dampak.** Kehilangan tunai langsung dan investigasi sulit karena tidak ada dokumen bisnis. Bila event tidak dicatat, selisih kas terlihat seperti kesalahan hitung.
+
+**Evidence Ketoko.** Permission behavior memiliki `mOpenCDManual`, bukti bahwa buka laci manual adalah capability sensitif yang memang dipisahkan. Spec KasirSendiri juga memodelkan sesi laci dan kasir bernama.
+
+**Kontrol pencegahan.**
+
+- Permission `cashdrawer.open_manual` terpisah dan default mati untuk kasir biasa.
+- Buka manual wajib alasan cepat dari daftar kategori + catatan opsional.
+- Event dikaitkan ke sesi aktif, kasir, device, lokasi, dan waktu; bila tidak ada sesi aktif, event tetap dicatat sebagai security event.
+- Untuk perangkat yang tidak memberi feedback hardware, UI mencatat intent/perintah buka laci dengan honest limitation.
+
+**Kontrol deteksi.**
+
+- Alert frekuensi buka manual per kasir/device, buka tanpa transaksi berdekatan, dan buka di luar jam normal.
+- Rekonsiliasi event buka manual terhadap selisih kas sesi.
+
+**Kontrol investigasi.**
+
+- Timeline sesi menunjukkan sale, refund, kas masuk/keluar, ambil kas, dan buka manual dalam satu urutan waktu.
+- Audit mencatat actor login, bukan hanya nama device.
+
+**Residual risk.** Aplikasi tidak dapat membuktikan laci fisik benar-benar terbuka bila hardware tidak melaporkan status. Risiko residual sedang; kontrol terbaik adalah pola event + rekonsiliasi selisih.
+
+### AC-08 — Selisih kasir disembunyikan
+
+**Prekondisi.** Sistem tidak meminta hitung fisik, aktor dapat menghapus sesi/transaksi, mencatat kas masuk/keluar fiktif, mengubah identitas device, atau mengatur angka agar selisih tampak kecil.
+
+**Aktor.** Kasir sebagai pelaku utama; admin yang membantu menutupi; teknisi bila mengubah data langsung.
+
+**Dampak.** Kecurangan kecil berulang tidak pernah menjadi investigasi; owner kehilangan kepercayaan pada laporan kas; fraud refund/buka laci menjadi sulit dipisahkan dari kesalahan hitung.
+
+**Evidence Ketoko.** Ketoko memiliki siklus kas laci dengan modal awal, masuk/keluar, saldo akhir, user, shift, dan komputer. Tetapi tidak terlihat input hitung fisik/blind count; saldo akhir tampak murni saldo sistem. Sesi dapat dihapus dari list tanpa bukti static adanya kunci, dan `CompName` editable. Spec KasirSendiri secara eksplisit memilih hitung fisik dan selisih sebagai diferensiasi.
+
+**Kontrol pencegahan.**
+
+- Tutup sesi wajib input counted cash; sistem menghitung expected cash dan difference.
+- Sesi dan transaksi kas tidak dapat dihapus; koreksi dengan reversal/adjustment berjejak.
+- Identitas device berasal dari registrasi device/system, bukan input manual.
+- Kas masuk/keluar/ambil kas yang memengaruhi laci harus masuk expected cash dan berkategori.
+- Selisih di atas threshold dapat memerlukan catatan/approval penutup kedua.
+
+**Kontrol deteksi.**
+
+- Alert selisih absolut/persen di atas ambang, selisih berulang kecil, dan pola selisih selalu negatif/positif per kasir.
+- Laporan selisih per kasir/lokasi/device/shift dan korelasi dengan refund, buka manual, atau kas keluar.
+- Alert sesi terlalu panjang/tidak ditutup atau penutupan massal oleh admin.
+
+**Kontrol investigasi.**
+
+- Laporan detail sesi: modal awal, allocation tunai, kembalian, kas manual, penarikan, expected, counted, difference, actor pembuka/penutup.
+- Drill-down ke seluruh transaksi dan audit event dalam rentang sesi.
+- Snapshot closure immutable sehingga angka tidak berubah setelah investigasi dimulai.
+
+**Residual risk.** Hitung fisik dapat dimanipulasi bila kasir menghitung sendiri tanpa pengawasan. Risiko residual sedang; blind count/second count dan CCTV/prosedur toko adalah kontrol non-aplikasi pelengkap.

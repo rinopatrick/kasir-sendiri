@@ -14,6 +14,7 @@ Status: draft untuk owner gate; documentation-only. Spec ini menurunkan prerequi
 8. ADR 0010: refund harus nyata, permission-gated, dan kanal uang keluar eksplisit; reversal inventory bukan refund uang otomatis.
 9. Existing schema/payment implementation: `movements` immutable dan reversal-only; `sale_documents`/`payment_allocations` immutable; `banks`, `payment_channels`, dan `cash_sessions` sudah ada; pembelian inventory tidak membawa bukti settlement utang/tunai.
 10. Threat model anti-fraud: posted dokumen/journal immutable, koreksi reversal-only, audit append-only, dan jejak lengkap adalah control plane minimum.
+11. Owner gate `accounting-core` 2026-12-03: COA seed disetujui; cutover memakai evidence nyata tanpa mengarang; non-cash tender sederhana bagi user dengan custody internal otomatis/akurat; drawer variance record-first; stok strictly per-location; money fixed precision.
 
 ## Objective
 
@@ -22,8 +23,9 @@ Setelah modul ini ada, setiap dokumen bisnis bernilai uang dapat diposting sebag
 ## Assumptions untuk dikoreksi owner saat gate
 
 1. Mata uang operasional V1 adalah IDR. Struktur tidak boleh melarang multi-currency masa depan, tetapi implementasi multi-currency bukan scope V1.
+   - Stok dan availability adalah strictly per-location. Stok toko A bukan stok toko B; sale/transfer/opname/adjustment tidak boleh memakai company-wide aggregate sebagai availability. Aggregate company-wide hanya read model analitis optional/permissioned.
 2. COA minimum di spec ini adalah seed/default produk, bukan hukum tetap. Admin/owner berpermission dapat menambah akun dan mengubah mapping dengan audit; akun sistem yang dipakai posting rule tidak boleh dihapus sembarangan.
-3. Rekomendasi cutover adalah **clean cutover ber-evidence**, bukan backfill penuh semua transaksi lama, karena data purchase existing tidak membuktikan apakah barang dibayar tunai, transfer, atau masih utang.
+3. Clean cutover ber-evidence disetujui owner, tetapi bukan alasan membuang evidence nyata. Jika data Ketoko/data operasional memang memiliki cara bayar/settlement pembelian yang valid, migration/backfill boleh memakainya. Jika field/evidence tidak ada atau tidak dapat diekstrak, sistem tidak boleh mengarang. Opening balance tetap berdasarkan evidence dan approval.
 4. Tax/PPN belum menjadi fitur operasional existing. Accounting core harus punya treatment exact, tetapi tidak boleh mengaktifkan/meng-infer PPN untuk transaksi lama tanpa konfigurasi pajak eksplisit.
 5. Drawer cash count adalah evidence rekonsiliasi operasional. Selisih kas tidak boleh otomatis menjadi expense/income tanpa dokumen keputusan/approval yang eksplisit.
 
@@ -203,20 +205,27 @@ Cash change bukan revenue/expense. Net asset effect harus mencerminkan gross ten
 - overpayment tidak boleh membuat AR negatif. Outcome eksplisit: change cash, reject, atau credit `2200 Deposit Pelanggan` bila deposit lane sudah aktif dan dokumennya valid.
 - Pembayaran lintas lokasi boleh memiliki line kas/bank berdimensi lokasi penerimaan dan line piutang berdimensi origin invoice.
 
-### 4. Settlement channel non-tunai
+### 4. Settlement channel non-tunai yang sederhana bagi user
 
-Payment QRIS/transfer/debit recording-only awalnya bukan bukti uang masuk bank. Saat sale:
+Owner menolak workflow settlement manual yang merepotkan. Keputusan final:
 
-- Dr `1020 Clearing Channel Settlement`, dimension channel + bank tujuan;
-- bukan Dr `1010 Bank Settlement` hanya karena user memilih bank.
+- jika kasir menyatakan QRIS/transfer/debit diterima, tender langsung diterima secara operasional dan sale selesai tanpa langkah settlement tambahan;
+- kasir tidak boleh melihat/beban istilah teknis “clearing”; bahasa user tetap sederhana seperti “QRIS diterima”;
+- internal accounting tetap tidak boleh berbohong tentang custody. Solusinya adalah channel/asset mapping otomatis, bukan pekerjaan manual kasir.
 
-Saat ada settlement confirmation document:
+Setiap payment channel memiliki custody mapping eksplisit dan configurable:
 
-- Dr `1010 Bank Settlement` sebesar amount net yang terbukti masuk;
-- Dr `5200 Biaya Kanal Pembayaran` sebesar fee yang terbukti/dinyatakan dokumen settlement;
-- Cr `1020 Clearing Channel Settlement` sebesar gross yang diselesaikan.
+1. `cash_drawer`: Dr `1000 Kas di Laci`.
+2. `bank_direct`: dipakai hanya bila model channel memang berarti user telah menerima/memverifikasi uang di bank/e-money; Dr `1010 Bank Settlement` dengan bank dimension.
+3. `provider_custody`: dipakai bila uang secara akuntansi masih klaim/custody channel/provider; Dr `1020 Clearing Channel Settlement` sebagai asset internal yang akurat.
 
-Jika settlement penuh tanpa fee: Dr `1010`, Cr `1020` amount sama. Partial settlement harus menyisakan clearing exact dan aging dapat dibaca. Settlement confirmation adalah dokumen permissioned/audited; attachment/evidence detail boleh lane berikutnya, tetapi amount/date/bank/channel/reference wajib.
+Untuk `provider_custody`, saldo `1020` bukan “pekerjaan kasir yang belum selesai”; ia adalah representation asset yang valid. Settlement movement ke `1010` terjadi otomatis/invisible ketika evidence settlement/bank mutation yang sesuai mapping tersedia:
+
+- Dr `1010 Bank Settlement` sebesar amount net;
+- Dr `5200 Biaya Kanal Pembayaran` sebesar fee yang terbukti;
+- Cr `1020 Clearing Channel Settlement` sebesar gross.
+
+Jika tidak ada evidence settlement baru, saldo tetap di `1020` dan itu tidak dianggap error. Reconciliation/exception tooling untuk mismatch, duplicate, fee, atau delayed settlement boleh ada sebagai permukaan optional/permissioned, tetapi bukan workflow normal kasir dan bukan syarat sale. Jangan menampilkan istilah clearing sebagai beban user.
 
 ### 5. Purchase inventory dengan settlement valid
 
@@ -225,7 +234,7 @@ Ketika purchasing/payable module menyediakan dokumen settlement:
 - Dr `1200 Persediaan Barang Dagang` sebesar cost barang diterima;
 - Cr `2000 Utang Usaha` bila belum dibayar, atau Cr `1000`/`1020`/`1010` sesuai bukti settlement bila langsung dibayar.
 
-Existing `movements(type='purchase')` tidak cukup untuk memilih salah satu credit di atas. Accounting-core tidak boleh mengarang credit cash/AP untuk purchase lama.
+Existing `movements(type='purchase')` di KasirSendiri tidak cukup untuk memilih salah satu credit di atas. Namun owner mengklarifikasi bahwa data operasional/Ketoko dapat memiliki cara bayar yang jelas. Migration/backfill boleh memakai evidence nyata itu bila valid dan extractable; accounting-core tidak boleh mengarang credit cash/AP untuk purchase lama ketika evidence tidak ada.
 
 Biaya tambahan/landed cost, retur pembelian, dan payable payment adalah territory purchasing/payables berikutnya; account structure tidak boleh menutupnya.
 
@@ -236,7 +245,7 @@ Transfer tidak mengubah total asset, tetapi lokasi dimension berubah:
 - Dr `1200 Persediaan` location tujuan sebesar qty × unit cost transfer;
 - Cr `1200 Persediaan` location asal sebesar amount sama.
 
-Jika implementation memutuskan tidak memposting dimensi lokasi sebagai journal finansial terpisah, maka inventory valuation by location harus tetap derivable dari movement ledger dan reconciliation journal-operational wajib ada. Rekomendasi draft: posting dimensi inventory transfer agar GL by location konsisten.
+Keputusan owner final: stok strictly per-location adalah source of truth. Transfer harus memindahkan qty/value dari location A ke location B; sale, transfer, opname, dan adjustment tidak boleh memakai company-wide pool sebagai availability. Karena itu posting inventory transfer memakai dimensi lokasi seperti di atas agar GL by location konsisten. Laporan company-wide aggregate boleh ada hanya sebagai tampilan analitis optional/permissioned, bukan operational truth.
 
 ### 7. Inventory adjustment
 
@@ -258,7 +267,7 @@ Jika implementation memutuskan tidak memposting dimensi lokasi sebagai journal f
   - short accepted: Dr `5300 Selisih Kas` / Cr `1000 Kas di Laci` sebesar shortage;
   - over accepted: Dr `1000 Kas di Laci` / Cr `5300 Selisih Kas` sebesar overage.
 - Policy boleh memutuskan approval threshold, tetapi jejak count, expected, decision, actor, approver, reason tidak dapat dimatikan.
-- Jika owner memilih auto-post pada close, itu harus konfigurasi eksplisit yang masih membuat dokumen decision teraudit. Rekomendasi draft: tidak auto-post; buat reconciliation item yang harus diputuskan.
+- Keputusan owner final: close drawer cukup record-first — hitung, beritahukan, dan simpan expected/counted/difference; jangan paksa kasir menjalankan workflow akuntansi saat tutup laci. Selisih tidak auto-post buta menjadi expense/income. Variance yang belum diputuskan tetap terlihat sebagai review/exception state sampai reconciliation decision berpermission menyelesaikannya.
 
 ### 10. Refund/retur masa depan
 
@@ -289,35 +298,26 @@ Jika implementation memutuskan tidak memposting dimensi lokasi sebagai journal f
 
 ## Backfill dan cutover transaksi existing
 
-### Keputusan draft yang direkomendasikan
+### Keputusan owner final
 
-Gunakan **clean cutover ber-evidence** sebagai default produksi:
+Gunakan **clean cutover ber-evidence**, dengan klarifikasi bahwa “clean” berarti tidak mengarang, bukan membuang evidence nyata:
 
 1. Pilih cutover datetime eksplisit per installation.
-2. Semua transaksi operational sebelum cutover tetap dapat dibaca sebagai history/audit, tetapi tidak otomatis di-backfill menjadi financial journal lengkap.
-3. Opening balance journal dibuat pada cutover dari evidence yang owner/admin approved:
-   - inventory qty/value per item/location derived dari movement ledger sebagai starting point, lalu direview/disesuaikan lewat dokumen opening balance;
-   - cash on hand per location/drawer dari physical count;
+2. Gunakan semua evidence nyata yang tersedia dari Ketoko/data operasional selama evidence valid, extractable, dan dapat diaudit. Jika dokumen pembelian/pembayaran lama memiliki cara bayar/settlement yang valid, migration/backfill boleh memakainya.
+3. Jika field/evidence memang tidak ada atau tidak dapat diekstrak, jangan dipalsukan. Bagian yang tidak lengkap masuk opening balance/reconciliation yang owner/admin approved, bukan journal fiktif.
+4. Opening balance journal dibuat pada cutover dari evidence yang owner/admin approved:
+   - inventory qty/value strictly per item/location derived dari movement/evidence sebagai starting point, lalu direview/disesuaikan lewat dokumen opening balance;
+   - cash on hand per location/drawer dari physical count/evidence nyata;
    - bank balances dari evidence external/rekening;
-   - clearing channel amount dari review settlement outstanding;
+   - channel custody/clearing amount dari evidence settlement yang tersedia;
    - AR opening balance dari dokumen opening piutang resmi pada migration lane;
    - offset seluruh opening balance ke `3900 Opening Balance Equity` agar balanced.
-4. Setelah cutover, setiap dokumen baru wajib diposting real-time atomic.
-5. Migration/cutover module memiliki UI/procedure detail; accounting-core menyediakan account, journal contract, validation, dan invariant.
+5. Setelah cutover, setiap dokumen baru wajib diposting real-time atomic.
+6. Migration/cutover module memiliki UI/procedure detail; accounting-core menyediakan account, journal contract, validation, dan invariant.
 
-### Mengapa tidak full backfill
+Partial backfill ber-evidence boleh ada bila sumbernya cukup lengkap untuk dokumen tersebut. Ia tidak boleh dipresentasikan sebagai rekonstruksi finansial lengkap bila ada area yang evidence-nya hilang. Area yang hilang harus diselesaikan lewat opening balance/reconciliation eksplisit.
 
-Full backfill tampak rapi tetapi tidak production-grade dengan data existing:
-
-- purchase movement tidak menyimpan apakah barang dibayar cash, transfer, atau masih utang;
-- opening float tidak membuktikan sumber/kepemilikan kas;
-- QRIS/transfer allocation menyimpan bank tujuan, bukan bukti settled;
-- drawer close difference bukan keputusan finansial final;
-- memaksa backfill akan menulis journal fiktif, melanggar receivables target contract.
-
-Partial backfill sale-only boleh disediakan sebagai report reconciliation opsional masa depan, tetapi tidak boleh dipresentasikan sebagai laporan finansial lengkap karena sisi inventory/purchase/cash opening tidak lengkap. Owner gate dapat memutuskan berbeda, tetapi konsekuensi evidence ini harus eksplisit.
-
-### Backfill bila owner tetap meminta rekonstruksi historis
+### Syarat backfill/rekonstruksi historis ber-evidence
 
 Syarat minimum:
 
@@ -360,16 +360,18 @@ Syarat minimum:
 ### Exact posting behavior
 
 - Sale cash/non-cash, discount, credit sale, AR payment, settlement fee, transfer inventory, adjustment, purchase dengan settlement valid, dan reversal mengikuti debit/credit rules spec.
-- QRIS/transfer/debit masuk clearing, bukan bank settled, sampai settlement confirmation ada.
+- QRIS/transfer/debit diposting sesuai custody mapping channel (`bank_direct` atau `provider_custody`) tanpa langkah kerja tambahan kasir; bahasa user tetap sederhana dan saldo custody internal akurat.
 - Cash change tidak menjadi revenue/expense dan net asset effect benar.
+- Drawer variance dihitung/disimpan/ditampilkan sebagai review state, tidak auto-post buta, dan reconciliation decision berpermission menghasilkan journal yang benar.
+- Availability dan valuation sale/transfer/opname/adjustment strictly per-location; company-wide aggregate bukan operational truth.
 - COGS memakai unit cost tercatat pada movement, bukan recalculation mundur yang berubah.
 - Cross-location AR payment membawa lokasi settlement dan origin location invoice secara benar.
 
 ### Cutover/reconciliation
 
 - Clean cutover menghasilkan opening journal balanced dengan offset `3900`.
-- Operational history lama tetap terbaca tetapi tidak dipalsukan sebagai financial backfill.
-- Inventory valuation journal dapat direkonsiliasi ke movement-derived qty/value pada cutover.
+- Operational history lama tetap terbaca; evidence nyata boleh dipakai untuk partial backfill, sedangkan evidence hilang tidak dipalsukan.
+- Inventory valuation journal dapat direkonsiliasi ke movement-derived qty/value strictly per-location pada cutover.
 - Trial balance, GL detail, clearing aging, dan inventory valuation drill-down kembali ke dokumen sumber.
 
 ### Security/audit
@@ -422,17 +424,25 @@ Implementation nanti wajib menambah test journal/posting/cutover ke verification
 - Migration import UI/detail opening balances; itu `migration-cutover`.
 - Implementasi `receivables-core`.
 
-## Open questions untuk owner gate
+## Keputusan owner final 2026-12-03
 
-1. **Setujui COA seed minimum di atas?** Terutama nama/kode Indonesia, akun `1030`, `2200`, `3900`, `5100`, `5200`, `5300`.
-2. **Setujui clean cutover ber-evidence sebagai default?** Atau owner tetap meminta full/partial historical backfill dengan batas evidence yang dijelaskan?
-3. **Treatment discount:** setuju diskon eksplisit sebagai contra revenue `4100`, sedangkan price override biasa bukan accounting discount?
-4. **PPN:** setuju default `none`, exact support inclusive/exclusive hanya aktif setelah tax config eksplisit, dan tidak ada inferensi pajak transaksi lama?
-5. **Settlement:** setuju QRIS/transfer/debit selalu clearing sampai settlement confirmation manual/permissioned ada? Apakah confirmation manual cukup untuk V1?
-6. **Drawer short/over:** setuju tidak auto-post saat close, melainkan reconciliation decision eksplisit/approval? Atau owner ingin auto-post configurable sejak awal?
-7. **Inventory transfer:** setuju posting Dr/Cr `1200` per location dimension agar GL by location konsisten, atau cukup operational ledger + reconciliation?
-8. **Money representation:** setuju journal baru memakai integer minor unit/fixed precision dan konversi `REAL` lama hanya pada boundary migration/backfill?
+1. COA seed minimum disetujui; kode/nama seed bukan hukum tetap, tetapi semantics/mapping eksplisit dan extensible/configurable oleh admin/owner berpermission.
+2. Clean cutover ber-evidence disetujui: gunakan evidence nyata yang tersedia; jangan mengarang evidence yang hilang; opening balance berbasis evidence + approval.
+3. Discount treatment disetujui: diskon eksplisit sebagai contra revenue; price override biasa bukan otomatis accounting discount.
+4. PPN default `none`, configurable exact inclusive/exclusive/rates, tanpa inferensi transaksi lama.
+5. QRIS/transfer/debit harus sederhana bagi user: tender langsung diterima operasional, tanpa workflow settlement manual normal; internal custody/accounting harus akurat dan otomatis/invisible.
+6. Drawer variance record-first: dihitung, diberitahukan, disimpan, dan tetap terlihat sebagai review/exception state; tidak auto-post buta; keputusan finansial lewat reconciliation decision berpermission.
+7. Stok strictly per-location adalah source of truth; company-wide aggregate hanya analitik optional/permissioned.
+8. Journal baru memakai integer minor unit/fixed precision, bukan float drift.
+
+## Pertanyaan teknis untuk implementation plan, bukan decision produk yang masih terbuka
+
+1. Representasi minor unit exact di SQLite/TypeScript dan boundary konversi dari `REAL` existing.
+2. Bentuk channel custody mapping seed/default per payment channel aktif tanpa hardcode satu toko.
+3. Evidence/import format settlement atau bank mutation yang dapat memindahkan provider custody ke bank secara otomatis.
+4. UI exception/reconciliation minimum yang tetap permissioned tetapi tidak membebani kasir.
+5. Detail batching/idempotency cutover di `migration-cutover`.
 
 ## Gerbang owner berikutnya
 
-Owner diminta menyetujui atau mengoreksi kontrak target ini sebelum implementation planning `accounting-core`. Lane ini tetap documentation-only. **Jangan merge PR, mengubah schema/src/tests, atau memulai implementasi tanpa instruksi owner eksplisit.**
+Owner sudah memberi izin menulis spec `customer-credit-policy` setelah amend ini. Lane berikutnya tetap documentation-only. **Jangan merge PR, mengubah schema/src/tests, atau memulai implementasi tanpa instruksi owner eksplisit.**

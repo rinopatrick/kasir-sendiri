@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { getPermissionDefinition, LOCATION_REQUIRED_PERMISSION_KEYS, PERMISSION_KEYS, validatePermissionRegistry } from './permission-registry.ts';
+import { getPermissionDefinition, LOCATION_REQUIRED_PERMISSION_KEYS, PERMISSION_KEYS, PIN_SESSION_ALLOWED_KEYS, validatePermissionRegistry } from './permission-registry.ts';
 import type {
   ActionPolicyContext,
   ActionPolicyDecision,
@@ -25,6 +25,7 @@ export const AUTH_CONFIG_DEFAULTS = Object.freeze({
 } as const);
 
 const LOCATION_REQUIRED_PERMISSION_SET = new Set<string>(LOCATION_REQUIRED_PERMISSION_KEYS);
+const PIN_SESSION_ALLOWED_PERMISSION_SET = new Set<string>(PIN_SESSION_ALLOWED_KEYS);
 
 const SELF_PERMISSIONS = [
   'auth.session.read_self',
@@ -223,6 +224,7 @@ interface ActorSessionRow {
   session_device_id: string;
   session_auth_version: number;
   session_is_remote: number;
+  session_credential_kind: 'password' | 'pin';
   expires_at: string;
   idle_expires_at: string;
   revoked_at: string | null;
@@ -250,6 +252,7 @@ function validateActorSession(
       s.device_id AS session_device_id,
       s.auth_version AS session_auth_version,
       s.is_remote AS session_is_remote,
+      s.credential_kind AS session_credential_kind,
       s.expires_at,
       s.idle_expires_at,
       s.revoked_at,
@@ -272,6 +275,7 @@ function validateActorSession(
     return { valid: false, reason: 'session authorization version is stale' };
   }
   if ((Number(row.session_is_remote) === 1) !== actor.isRemote) return { valid: false, reason: 'session remote context does not match actor' };
+  if (row.session_credential_kind !== actor.credentialKind) return { valid: false, reason: 'session credential kind does not match actor' };
   if (row.device_type !== actor.deviceType) return { valid: false, reason: 'session device type does not match actor' };
   const deviceLocationId = row.device_location_id === null ? null : Number(row.device_location_id);
   if (deviceLocationId !== actor.locationId) return { valid: false, reason: 'session device location does not match actor' };
@@ -308,6 +312,9 @@ export function requireCapability(
 ): EffectiveAccess {
   const session = validateActorSession(db, actor);
   if (!session.valid) return systemDeny(key, session.reason, actor.sessionId);
+  if (actor.credentialKind === 'pin' && !PIN_SESSION_ALLOWED_PERMISSION_SET.has(key)) {
+    return systemDeny(key, `PIN session cannot use capability outside approved POS scope: ${key}`, actor.sessionId);
+  }
 
   const base = getEffectiveAccess(db, actor.userId, key);
   if (!base.allowed) return base;

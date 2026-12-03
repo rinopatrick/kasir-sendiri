@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
-import { hashPassword, hashPin } from '../src/identity/credentials.ts';
+import { hashPassword, hashPin, verifyPassword, verifyPin } from '../src/identity/credentials.ts';
 import {
   bumpUserAuthVersion,
   loginWithPassword,
@@ -14,6 +14,7 @@ import {
   revokeUserSessions,
   rotateSession,
 } from '../src/identity/session-service.ts';
+import * as sessionServiceInternals from '../src/identity/session-service.ts';
 import type { DeviceType } from '../src/identity/types.ts';
 
 const PASSWORD = 'correct horse battery staple';
@@ -146,6 +147,7 @@ interface SessionRow {
   csrf_hash: string;
   auth_version: number;
   is_remote: number;
+  credential_kind: 'password' | 'pin';
   created_at: string;
   last_seen_at: string;
   expires_at: string;
@@ -156,7 +158,7 @@ interface SessionRow {
 
 function sessionRow(db: DatabaseSync, sessionId: string): SessionRow {
   const row = db.prepare(`
-    SELECT id, user_id, device_id, token_hash, csrf_hash, auth_version, is_remote, created_at, last_seen_at, expires_at, idle_expires_at, revoked_at, revocation_reason
+    SELECT id, user_id, device_id, token_hash, csrf_hash, auth_version, is_remote, credential_kind, created_at, last_seen_at, expires_at, idle_expires_at, revoked_at, revocation_reason
     FROM auth_sessions
     WHERE id = ?
   `).get(sessionId) as SessionRow | undefined;
@@ -193,6 +195,7 @@ test('password login creates opaque hashed session bound to device and resolve r
   assert.notEqual(row.csrf_hash, issued.csrfToken);
   assert.equal(row.token_hash.includes(issued.sessionToken), false);
   assert.equal(row.csrf_hash.includes(issued.csrfToken), false);
+  assert.equal(row.credential_kind, 'password');
   assert.equal(Object.values(issued).includes(fixture.deviceSecret), false);
   assert.equal(row.token_hash.includes(fixture.deviceSecret), false);
 
@@ -207,6 +210,7 @@ test('password login creates opaque hashed session bound to device and resolve r
   assert.deepEqual(actor.roles, ['owner']);
   assert.equal(actor.isRemote, false);
   assert.equal(actor.authVersion, 1);
+  assert.equal(actor.credentialKind, 'password');
 });
 
 test('password credential failures use one generic error throttle then lock correct password', () => {
@@ -293,7 +297,9 @@ test('PIN login succeeds only for enabled cashier pin on local counter with sale
   const issued = loginWithPin(db, { username: fixture.username, pin: PIN, deviceSecret: fixture.deviceSecret, isRemote: false });
   assert.ok(issued.sessionToken);
   assert.equal(issued.isRemote, false);
+  assert.equal(sessionRow(db, issued.sessionId).credential_kind, 'pin');
   const actor = resolveSession(db, issued.sessionToken, fixture.deviceSecret);
+  assert.equal(actor.credentialKind, 'pin');
   assert.equal(actor.username, 'cashier');
   assert.deepEqual(actor.roles, ['cashier']);
   assert.equal(actor.deviceType, 'counter');
@@ -547,11 +553,65 @@ test('rotateSession revokes old token and issues fresh working token csrf and ex
 
   const actor = resolveSession(db, rotated.sessionToken, fixture.deviceSecret);
   assert.equal(actor.sessionId, rotated.sessionId);
+  assert.equal(actor.credentialKind, 'password');
   const newRow = sessionRow(db, rotated.sessionId);
+  assert.equal(newRow.credential_kind, 'password');
   assert.equal(newRow.token_hash, sha256Hex(rotated.sessionToken));
   assert.equal(newRow.csrf_hash, sha256Hex(rotated.csrfToken));
   assert.equal(Date.parse(newRow.expires_at) - Date.parse(newRow.created_at), minuteMs(720));
   assert.equal(Date.parse(newRow.idle_expires_at) - Date.parse(newRow.last_seen_at), minuteMs(30));
+});
+
+test('rotateSession preserves PIN credential kind', () => {
+  const db = openDb();
+  const fixture = seedPinFixture(db);
+  const original = loginWithPin(db, { username: fixture.username, pin: PIN, deviceSecret: fixture.deviceSecret, isRemote: false });
+
+  const rotated = rotateSession(db, original.sessionId);
+  assert.equal(sessionRow(db, original.sessionId).credential_kind, 'pin');
+  assert.equal(sessionRow(db, rotated.sessionId).credential_kind, 'pin');
+  assert.equal(resolveSession(db, rotated.sessionToken, fixture.deviceSecret).credentialKind, 'pin');
+});
+
+test('process-local dummy login verifiers are valid random scrypt material without plaintext credentials', () => {
+  const material = sessionServiceInternals.getLoginDummyVerifierMaterialForTesting?.();
+  assert.ok(material, 'dummy verifier testing material must be exposed');
+  assert.notEqual(material.passwordVerifier, material.pinVerifier);
+  const verifierPattern = /^scrypt\$v1\$32768\$8\$1\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]{43})$/;
+  const passwordParts = material.passwordVerifier.match(verifierPattern);
+  const pinParts = material.pinVerifier.match(verifierPattern);
+  assert.ok(passwordParts, 'password dummy must use the canonical scrypt verifier format');
+  assert.ok(pinParts, 'PIN dummy must use the canonical scrypt verifier format');
+  assert.notEqual(passwordParts[1], pinParts[1], 'dummy salts must be independent random material');
+  assert.notEqual(passwordParts[2], pinParts[2], 'dummy keys must be independent random material');
+  assert.equal(material.passwordVerifier.includes(PASSWORD), false);
+  assert.equal(material.pinVerifier.includes(PIN), false);
+  assert.equal(verifyPassword(PASSWORD, material.passwordVerifier), false);
+  assert.equal(verifyPin(PIN, material.pinVerifier), false);
+});
+
+test('unknown inactive and verifier-missing users retain generic login failures after valid device resolution', () => {
+  for (const scenario of [
+    { kind: 'password', username: 'missing-user', status: undefined },
+    { kind: 'password', username: 'owner', status: 'disabled' },
+    { kind: 'pin', username: 'missing-user', status: undefined },
+    { kind: 'pin', username: 'cashier', status: 'disabled' },
+    { kind: 'pin', username: 'cashier', status: 'active', disableUserPin: true },
+  ] as const) {
+    const db = openDb();
+    const device = insertDevice(db);
+    if (scenario.status !== undefined) {
+      if (scenario.kind === 'password') insertUser(db, { roleKey: 'owner', status: scenario.status });
+      else insertUser(db, { id: 'user-cashier', username: 'cashier', roleKey: 'cashier', status: scenario.status, pinEnabled: scenario.disableUserPin !== true });
+    }
+
+    const input = { username: scenario.username, deviceSecret: device.secret, isRemote: false };
+    const invoke = scenario.kind === 'password'
+      ? () => loginWithPassword(db, { ...input, password: PASSWORD })
+      : () => loginWithPin(db, { ...input, pin: PIN });
+    assert.throws(invoke, (error: unknown) => error instanceof Error && error.message === 'invalid credentials', `${scenario.kind} ${scenario.status ?? 'missing'}`);
+    assert.equal((db.prepare('SELECT COUNT(*) AS count FROM auth_sessions').get() as { count: number }).count, 0);
+  }
 });
 
 test('local and remote sessions use distinct bounded expiry policies', () => {

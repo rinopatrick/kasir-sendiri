@@ -136,11 +136,12 @@ function insertSession(
     expiresAt?: string;
     idleExpiresAt?: string;
     revokedAt?: string | null;
+    credentialKind?: 'password' | 'pin';
   },
 ): void {
   db.prepare(`
-    INSERT INTO auth_sessions(id, user_id, device_id, token_hash, csrf_hash, auth_version, is_remote, expires_at, idle_expires_at, revoked_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO auth_sessions(id, user_id, device_id, token_hash, csrf_hash, auth_version, is_remote, credential_kind, expires_at, idle_expires_at, revoked_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     input.id,
     input.userId,
@@ -149,6 +150,7 @@ function insertSession(
     `csrf-hash-${input.id}`,
     input.authVersion ?? 1,
     input.isRemote ? 1 : 0,
+    input.credentialKind ?? 'password',
     input.expiresAt ?? '2099-01-01T00:00:00.000Z',
     input.idleExpiresAt ?? '2099-01-01T01:00:00.000Z',
     input.revokedAt ?? null,
@@ -166,6 +168,7 @@ function seedActor(
     isRemote?: boolean;
     scopeMode?: 'all' | 'selected';
     authVersion?: number;
+    credentialKind?: 'password' | 'pin';
   } = {},
 ): ActorContext {
   const userId = options.userId ?? 'user-1';
@@ -176,7 +179,7 @@ function seedActor(
   const authVersion = options.authVersion ?? 1;
   insertUser(db, userId, { scopeMode: options.scopeMode ?? 'all', authVersion });
   insertDevice(db, deviceId, userId, { type: deviceType, locationId });
-  insertSession(db, { id: sessionId, userId, deviceId, authVersion, isRemote: options.isRemote ?? false });
+  insertSession(db, { id: sessionId, userId, deviceId, authVersion, isRemote: options.isRemote ?? false, credentialKind: options.credentialKind ?? 'password' });
   return {
     userId,
     username: userId,
@@ -188,6 +191,7 @@ function seedActor(
     roles: [],
     isRemote: options.isRemote ?? false,
     authVersion,
+    credentialKind: options.credentialKind ?? 'password',
   };
 }
 
@@ -231,6 +235,25 @@ function permissionSet(db: DatabaseSync, key: string): Set<string> {
   `).all(roleId(db, key)) as Array<{ permission_key: string }>;
   return new Set(rows.map((row) => row.permission_key));
 }
+
+test('PIN session allowed key registry is the exact owner-approved POS scope', () => {
+  assert.deepEqual([...(permissionRegistry.PIN_SESSION_ALLOWED_KEYS ?? [])], [
+    'auth.session.read_self',
+    'auth.session.logout_self',
+    'auth.secret.change_self',
+    'bootstrap.read',
+    'inventory.stock.read',
+    'inventory.movement.read',
+    'payment.bank.read',
+    'drawer.read',
+    'drawer.open',
+    'drawer.close',
+    'sale.create',
+    'approval.request',
+  ]);
+  assert.ok(Object.isFrozen(permissionRegistry.PIN_SESSION_ALLOWED_KEYS));
+  for (const key of permissionRegistry.PIN_SESSION_ALLOWED_KEYS ?? []) assert.ok(PERMISSION_KEYS.includes(key), `${key} must be registered`);
+});
 
 test('permission registry contains the exact keys route registries and metadata required by the plan', () => {
   assert.deepEqual([...PERMISSION_KEYS], EXPECTED_PERMISSION_KEYS);
@@ -934,4 +957,69 @@ test('evaluateActionPolicy returns deny for deny rules allows when no rule match
   const allowed = evaluateActionPolicy(db2, actor2, 'sale.price_override', { locationId: 1, amountMinor: 100 });
   assert.deepEqual(allowed, { decision: 'allow', ruleId: null, reason: allowed.reason });
   assert.equal(allowed.ruleId, null);
+});
+
+test('PIN sessions are denied administrative and sensitive capabilities even for owner users and user overrides', () => {
+  const db = openDb();
+  seedIdentityRoles(db);
+  const pinActor = seedActor(db, { userId: 'owner-pin', sessionId: 'session-owner-pin', deviceId: 'device-owner-pin', credentialKind: 'pin' });
+  const passwordActor = seedActor(db, { userId: 'owner-password', sessionId: 'session-owner-password', deviceId: 'device-owner-password' });
+  assignRole(db, pinActor.userId, 'owner');
+  assignRole(db, passwordActor.userId, 'owner');
+  insertUserOverride(db, pinActor.userId, 'audit.read', 'allow');
+
+  const deniedKeys = [
+    'auth.user.read',
+    'auth.user.manage',
+    'auth.device.read',
+    'auth.device.manage',
+    'auth.config.manage',
+    'audit.read',
+    'inventory.cost.read',
+    'inventory.adjust.create',
+    'inventory.transfer.create',
+    'sale.price_override',
+    'approval.decide.sale.price_override',
+  ] as const;
+  for (const key of deniedKeys) {
+    assert.equal(requireCapability(db, pinActor, key, { locationId: 1 }).allowed, false, `PIN owner must be denied ${key}`);
+    assert.equal(requireCapability(db, passwordActor, key, { locationId: 1 }).allowed, true, `password owner control must retain ${key}`);
+  }
+});
+
+test('PIN sessions retain only the approved POS keys subject to normal permission and location rules', () => {
+  const db = openDb();
+  seedIdentityRoles(db);
+  const actor = seedActor(db, { userId: 'pin-pos-owner', sessionId: 'session-pin-pos', deviceId: 'device-pin-pos', credentialKind: 'pin' });
+  assignRole(db, actor.userId, 'owner');
+  const globallyAllowed = ['auth.session.read_self', 'auth.session.logout_self', 'auth.secret.change_self', 'bootstrap.read', 'payment.bank.read', 'approval.request'] as const;
+  for (const key of globallyAllowed) assert.equal(requireCapability(db, actor, key).allowed, true, key);
+  const locationAllowed = ['inventory.stock.read', 'inventory.movement.read', 'drawer.read', 'drawer.open', 'drawer.close', 'sale.create'] as const;
+  for (const key of locationAllowed) assert.equal(requireCapability(db, actor, key, { locationId: 1 }).allowed, true, key);
+
+  insertUserOverride(db, actor.userId, 'sale.create', 'deny');
+  assert.equal(requireCapability(db, actor, 'sale.create', { locationId: 1 }).allowed, false, 'normal deny override still applies inside PIN-allowed set');
+
+  const scopedDb = openDb();
+  seedIdentityRoles(scopedDb);
+  const selectedActor = seedActor(scopedDb, { userId: 'pin-selected', sessionId: 'session-pin-selected', deviceId: 'device-pin-selected', credentialKind: 'pin', scopeMode: 'selected', deviceType: 'backoffice' });
+  assignRole(scopedDb, selectedActor.userId, 'owner');
+  assert.equal(requireCapability(scopedDb, selectedActor, 'sale.create', { locationId: 1 }).allowed, false, 'PIN-allowed key still requires normal user location scope');
+});
+
+test('PIN permission changes invalidate through auth version and actor credential kind must match the session row', () => {
+  const db = openDb();
+  seedIdentityRoles(db);
+  const actor = seedActor(db, { userId: 'pin-versioned', sessionId: 'session-pin-versioned', deviceId: 'device-pin-versioned', credentialKind: 'pin' });
+  assignRole(db, actor.userId, 'owner');
+  assert.equal(requireCapability(db, actor, 'sale.create', { locationId: 1 }).allowed, true);
+  db.prepare('UPDATE auth_users SET auth_version = auth_version + 1 WHERE id = ?').run(actor.userId);
+  assert.equal(requireCapability(db, actor, 'sale.create', { locationId: 1 }).allowed, false, 'stale PIN actor auth version must fail closed');
+
+  const db2 = openDb();
+  seedIdentityRoles(db2);
+  const mismatched = seedActor(db2, { userId: 'pin-mismatch', sessionId: 'session-pin-mismatch', deviceId: 'device-pin-mismatch', credentialKind: 'pin' });
+  assignRole(db2, mismatched.userId, 'owner');
+  mismatched.credentialKind = 'password';
+  assert.equal(requireCapability(db2, mismatched, 'sale.create', { locationId: 1 }).allowed, false, 'actor credential kind cannot diverge from the authoritative session row');
 });

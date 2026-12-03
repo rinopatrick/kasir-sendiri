@@ -2,6 +2,7 @@ export type PermissionEffect = 'allow' | 'deny';
 export type UserStatus = 'active' | 'disabled' | 'suspended';
 export type DeviceType = 'counter' | 'backoffice' | 'owner_remote';
 export type DeviceStatus = 'active' | 'revoked';
+export type CredentialKind = 'password' | 'pin';
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled' | 'revoked' | 'consumed';
 
 export interface ActorContext {
@@ -15,6 +16,7 @@ export interface ActorContext {
   roles: string[];
   isRemote: boolean;
   authVersion: number;
+  credentialKind: CredentialKind;
 }
 
 export interface EffectiveAccess {

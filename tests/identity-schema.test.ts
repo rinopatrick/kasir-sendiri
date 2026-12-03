@@ -56,7 +56,7 @@ test('schema v6 creates the complete identity access table set with planned colu
     auth_user_location_scopes: ['user_id', 'location_id'],
     auth_devices: ['id', 'name', 'type', 'location_id', 'status', 'secret_hash', 'enrolled_by', 'enrolled_at', 'revoked_at', 'revocation_reason'],
     auth_device_enrollments: ['id', 'code_hash', 'code_salt', 'device_name', 'device_type', 'location_id', 'created_by', 'created_at', 'expires_at', 'used_at', 'created_device_id'],
-    auth_sessions: ['id', 'user_id', 'device_id', 'token_hash', 'csrf_hash', 'auth_version', 'is_remote', 'created_at', 'last_seen_at', 'expires_at', 'idle_expires_at', 'revoked_at', 'revocation_reason'],
+    auth_sessions: ['id', 'user_id', 'device_id', 'token_hash', 'csrf_hash', 'auth_version', 'is_remote', 'credential_kind', 'created_at', 'last_seen_at', 'expires_at', 'idle_expires_at', 'revoked_at', 'revocation_reason'],
     auth_user_roles: ['user_id', 'role_id', 'assigned_by', 'assigned_at'],
     auth_config: ['key', 'value_json', 'updated_by', 'updated_at'],
     auth_login_throttle: ['username_key', 'device_id', 'failed_count', 'locked_until', 'updated_at'],
@@ -108,6 +108,7 @@ test('identity schema enforces uniqueness foreign keys and check constraints', (
   assert.throws(() => db.prepare('INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (\'user-owner\', 999)').run(), /FOREIGN KEY|constraint/i);
   assert.throws(() => db.prepare("INSERT INTO auth_devices(id, name, type, status, secret_hash) VALUES ('device-bad', 'Bad Device', 'mobile', 'active', 'hash')").run(), /CHECK|constraint/i);
   assert.throws(() => db.prepare("INSERT INTO auth_sessions(id, user_id, device_id, token_hash, csrf_hash, auth_version, expires_at, idle_expires_at) VALUES ('session-bad-user', 'missing-user', 'device-counter', 'other-token', 'csrf', 1, '2099-01-01T00:00:00.000Z', '2099-01-01T01:00:00.000Z')").run(), /FOREIGN KEY|constraint/i);
+  assert.throws(() => db.prepare("INSERT INTO auth_sessions(id, user_id, device_id, token_hash, csrf_hash, auth_version, credential_kind, expires_at, idle_expires_at) VALUES ('session-bad-kind', 'user-owner', 'device-counter', 'other-token-kind', 'csrf-kind', 1, 'magic', '2099-01-01T00:00:00.000Z', '2099-01-01T01:00:00.000Z')").run(), /CHECK|constraint/i);
   assert.throws(() => db.prepare("INSERT INTO auth_policy_rules(id, action_type, subject_type, created_by) VALUES ('policy-bad', 'sale.discount', 'team', 'user-owner')").run(), /CHECK|constraint/i);
   assert.throws(() => db.prepare("INSERT INTO approvals(id, action_type, status, payload_version, payload_hash, payload_snapshot_json, payload_summary_json, requester_user_id, requester_session_id, requester_device_id, request_reason, expires_at) VALUES ('approval-bad', 'sale.discount', 'void', 1, 'hash', '{}', '{}', 'user-owner', 'session-owner', 'device-counter', 'bad state', '2099-01-01T00:00:00.000Z')").run(), /CHECK|constraint/i);
   assert.throws(() => db.prepare("INSERT INTO audit_events(action, outcome, occurred_at) VALUES ('test.bad', 'unknown', 'now')").run(), /CHECK|constraint/i);

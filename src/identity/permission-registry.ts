@@ -51,6 +51,21 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
 
 export const PERMISSION_KEYS: readonly string[] = Object.freeze(PERMISSION_DEFINITIONS.map((definition) => definition.key));
 
+export const PIN_SESSION_ALLOWED_KEYS: readonly string[] = Object.freeze([
+  'auth.session.read_self',
+  'auth.session.logout_self',
+  'auth.secret.change_self',
+  'bootstrap.read',
+  'inventory.stock.read',
+  'inventory.movement.read',
+  'payment.bank.read',
+  'drawer.read',
+  'drawer.open',
+  'drawer.close',
+  'sale.create',
+  'approval.request',
+]);
+
 export const LOCATION_REQUIRED_PERMISSION_KEYS: readonly string[] = Object.freeze([
   'inventory.stock.read',
   'inventory.movement.read',

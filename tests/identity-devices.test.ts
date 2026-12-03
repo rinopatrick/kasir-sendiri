@@ -96,6 +96,7 @@ function seedActor(
     roles: [],
     isRemote: options.isRemote ?? false,
     authVersion: 1,
+    credentialKind: 'password',
   };
 }
 
@@ -104,6 +105,33 @@ function insertSessionOnDevice(db: DatabaseSync, sessionId: string, userId: stri
     INSERT INTO auth_sessions(id, user_id, device_id, token_hash, csrf_hash, auth_version, is_remote, expires_at, idle_expires_at)
     VALUES (?, ?, ?, ?, ?, 1, 0, '2099-01-01T00:00:00.000Z', '2099-01-01T00:30:00.000Z')
   `).run(sessionId, userId, deviceId, `token-${sessionId}`, `csrf-${sessionId}`);
+}
+
+function insertEnrollmentFixture(
+  db: DatabaseSync,
+  input: {
+    id: string;
+    code: string;
+    salt: string;
+    createdBy: string;
+    createdAt: string;
+    expiresAt?: string;
+    usedAt?: string | null;
+  },
+): void {
+  db.prepare(`
+    INSERT INTO auth_device_enrollments(id, code_hash, code_salt, device_name, device_type, location_id, created_by, created_at, expires_at, used_at)
+    VALUES (?, ?, ?, ?, 'counter', 1, ?, ?, ?, ?)
+  `).run(
+    input.id,
+    sha256Hex(`${input.salt}:${input.code}`),
+    input.salt,
+    `Fixture ${input.id}`,
+    input.createdBy,
+    input.createdAt,
+    input.expiresAt ?? '2099-01-01T00:00:00.000Z',
+    input.usedAt ?? null,
+  );
 }
 
 function enrollmentRow(db: DatabaseSync, enrollmentId: string): {
@@ -414,4 +442,57 @@ test('revokeDevice validates reason device existence and authorization', () => {
   assert.throws(() => revokeDevice(db, cashier, consumed.deviceId, 'unauthorized attempt'), /access denied/i);
   const device = db.prepare('SELECT status FROM auth_devices WHERE id = ?').get(consumed.deviceId) as { status: string };
   assert.equal(device.status, 'active');
+});
+
+test('consumeDeviceEnrollment requires the conditional exactly-once update to claim one row', () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  const enrollment = createDeviceEnrollment(db, actor, { deviceName: 'Claimed once', deviceType: 'counter', locationId: 1 });
+  db.exec('CREATE TRIGGER ignore_enrollment_claim BEFORE UPDATE ON auth_device_enrollments BEGIN SELECT RAISE(IGNORE); END');
+
+  assert.throws(() => consumeDeviceEnrollment(db, enrollment.code), /invalid|expired|enrollment/i);
+  assert.equal(enrollmentRow(db, enrollment.enrollmentId).used_at, null);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM auth_devices WHERE name = 'Claimed once'").get() as { count: number }).count, 0);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'auth.device.enrolled'").get() as { count: number }).count, 0);
+});
+test('used or expired colliding plaintext rows do not shadow a later valid enrollment', () => {
+  for (const firstState of ['used', 'expired'] as const) {
+    const db = openDb();
+    seedActor(db);
+    const code = '0192837465';
+    insertEnrollmentFixture(db, {
+      id: `collision-${firstState}`,
+      code,
+      salt: 'salt-first-collision',
+      createdBy: 'owner-user',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      expiresAt: firstState === 'expired' ? '2000-01-01T00:00:00.000Z' : '2099-01-01T00:00:00.000Z',
+      usedAt: firstState === 'used' ? '2026-01-01T00:01:00.000Z' : null,
+    });
+    insertEnrollmentFixture(db, {
+      id: `collision-valid-${firstState}`,
+      code,
+      salt: 'salt-second-collision',
+      createdBy: 'owner-user',
+      createdAt: '2026-01-01T00:02:00.000Z',
+    });
+
+    const consumed = consumeDeviceEnrollment(db, code);
+    assert.ok(consumed.deviceId);
+    assert.equal(enrollmentRow(db, `collision-valid-${firstState}`).created_device_id, consumed.deviceId);
+    assert.equal(enrollmentRow(db, `collision-${firstState}`).created_device_id, null);
+  }
+});
+
+test('multiple valid plaintext collisions fail closed without consuming or creating a device', () => {
+  const db = openDb();
+  seedActor(db);
+  const code = '9988776655';
+  insertEnrollmentFixture(db, { id: 'valid-collision-a', code, salt: 'salt-valid-a', createdBy: 'owner-user', createdAt: '2026-01-01T00:00:00.000Z' });
+  insertEnrollmentFixture(db, { id: 'valid-collision-b', code, salt: 'salt-valid-b', createdBy: 'owner-user', createdAt: '2026-01-01T00:01:00.000Z' });
+
+  assert.throws(() => consumeDeviceEnrollment(db, code), /invalid|expired|enrollment/i);
+  assert.equal(enrollmentRow(db, 'valid-collision-a').used_at, null);
+  assert.equal(enrollmentRow(db, 'valid-collision-b').used_at, null);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM auth_devices').get() as { count: number }).count, 1, 'only the actor device may exist');
 });

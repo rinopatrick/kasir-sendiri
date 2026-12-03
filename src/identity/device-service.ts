@@ -183,26 +183,25 @@ function hashEquals(leftHex: string, rightHex: string): boolean {
   return left.length === right.length && timingSafeEqual(left, right);
 }
 
-function findEnrollmentByCode(db: DatabaseSync, code: string): EnrollmentRow | undefined {
+function findEnrollmentsByCode(db: DatabaseSync, code: string): EnrollmentRow[] {
   const rows = db.prepare(`
     SELECT id, code_hash, code_salt, device_name, device_type, location_id, created_by, expires_at, used_at
     FROM auth_device_enrollments
+    ORDER BY created_at ASC, id ASC
   `).all() as unknown as EnrollmentRow[];
-  for (const row of rows) {
-    const candidateHash = sha256Hex(`${row.code_salt}:${code}`);
-    if (hashEquals(row.code_hash, candidateHash)) return row;
-  }
-  return undefined;
+  return rows.filter((row) => hashEquals(row.code_hash, sha256Hex(`${row.code_salt}:${code}`)));
 }
 
 export function consumeDeviceEnrollment(db: DatabaseSync, code: string): ConsumedDeviceEnrollment {
   return withImmediateTransaction(db, () => {
     if (typeof code !== 'string' || !/^[0-9]{10}$/.test(code)) throw new Error(INVALID_ENROLLMENT_MESSAGE);
-    const enrollment = findEnrollmentByCode(db, code);
+    const matchingEnrollments = findEnrollmentsByCode(db, code);
     const nowMs = Date.now();
-    if (!enrollment || enrollment.used_at !== null || !(Date.parse(enrollment.expires_at) > nowMs)) {
+    const validEnrollments = matchingEnrollments.filter((row) => row.used_at === null && Date.parse(row.expires_at) > nowMs);
+    if (validEnrollments.length !== 1) {
       throw new Error(INVALID_ENROLLMENT_MESSAGE);
     }
+    const enrollment = validEnrollments[0];
 
     const deviceId = `dev_${randomUUID()}`;
     const deviceSecret = randomBytes(32).toString('base64url');
@@ -220,11 +219,12 @@ export function consumeDeviceEnrollment(db: DatabaseSync, code: string): Consume
       enrollment.created_by,
       nowIso,
     );
-    db.prepare(`
+    const claim = db.prepare(`
       UPDATE auth_device_enrollments
       SET used_at = ?, created_device_id = ?
       WHERE id = ? AND used_at IS NULL
     `).run(nowIso, deviceId, enrollment.id);
+    if (Number(claim.changes) !== 1) throw new Error(INVALID_ENROLLMENT_MESSAGE);
 
     insertAuditEvent(db, {
       actorUserId: enrollment.created_by,

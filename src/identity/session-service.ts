@@ -8,7 +8,7 @@ import {
   verifyPassword,
   verifyPin,
 } from './credentials.ts';
-import type { ActorContext, DeviceType, IssuedSession } from './types.ts';
+import type { ActorContext, CredentialKind, DeviceType, IssuedSession } from './types.ts';
 
 const INVALID_CREDENTIALS_MESSAGE = 'invalid credentials';
 const INVALID_SESSION_MESSAGE = 'invalid session';
@@ -18,6 +18,29 @@ const REMOTE_ABSOLUTE_FALLBACK_MINUTES = 480;
 const REMOTE_IDLE_FALLBACK_MINUTES = 15;
 const MAX_ABSOLUTE_MINUTES = 1440;
 const MAX_IDLE_MINUTES = 240;
+
+const DUMMY_SCRYPT_COST = 32768;
+const DUMMY_SCRYPT_BLOCK_SIZE = 8;
+const DUMMY_SCRYPT_PARALLELIZATION = 1;
+
+function createRandomDummyVerifier(): string {
+  // Deliberately random verifier material, not a hash of any plaintext credential. Construction does no scrypt work.
+  const salt = randomBytes(16).toString('base64url');
+  const key = randomBytes(32).toString('base64url');
+  return `scrypt$v1$${DUMMY_SCRYPT_COST}$${DUMMY_SCRYPT_BLOCK_SIZE}$${DUMMY_SCRYPT_PARALLELIZATION}$${salt}$${key}`;
+}
+
+const DUMMY_PASSWORD_VERIFIER = createRandomDummyVerifier();
+const DUMMY_PIN_VERIFIER = createRandomDummyVerifier();
+const CANONICAL_VERIFIER_PATTERN = /^scrypt\$v1\$32768\$8\$1\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/;
+
+export function getLoginDummyVerifierMaterialForTesting(): { passwordVerifier: string; pinVerifier: string } {
+  return { passwordVerifier: DUMMY_PASSWORD_VERIFIER, pinVerifier: DUMMY_PIN_VERIFIER };
+}
+
+function canonicalVerifierOrNull(verifier: unknown): string | null {
+  return typeof verifier === 'string' && CANONICAL_VERIFIER_PATTERN.test(verifier) ? verifier : null;
+}
 
 export interface PasswordLoginInput {
   username: string;
@@ -57,6 +80,7 @@ interface SessionJoinRow {
   session_id: string;
   session_auth_version: number;
   session_is_remote: number;
+  session_credential_kind: CredentialKind;
   expires_at: string;
   idle_expires_at: string;
   revoked_at: string | null;
@@ -141,9 +165,12 @@ function resolveActiveDevice(db: DatabaseSync, deviceSecret: unknown): DeviceAut
   const rows = db.prepare(`
     SELECT id, type, location_id, status, secret_hash
     FROM auth_devices
-    WHERE secret_hash = ? AND status = 'active'
+    WHERE secret_hash = ?
   `).all(secretHash) as unknown as DeviceAuthRow[];
-  return rows.length === 1 ? rows[0] : null;
+  const activeRows = rows.filter((row) => row.status === 'active');
+  if (activeRows.length === 1) return activeRows[0];
+  if (activeRows.length === 0 && rows.length === 1) return rows[0];
+  return null;
 }
 
 function findUserByUsername(db: DatabaseSync, usernameKey: string): UserAuthRow | undefined {
@@ -177,6 +204,7 @@ function insertSessionRecord(
     deviceId: string;
     authVersion: number;
     isRemote: boolean;
+    credentialKind: CredentialKind;
   },
 ): IssuedSession {
   const sessionId = `ses_${randomUUID()}`;
@@ -193,9 +221,9 @@ function insertSessionRecord(
 
   db.prepare(`
     INSERT INTO auth_sessions(
-      id, user_id, device_id, token_hash, csrf_hash, auth_version, is_remote,
+      id, user_id, device_id, token_hash, csrf_hash, auth_version, is_remote, credential_kind,
       created_at, last_seen_at, expires_at, idle_expires_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     sessionId,
     input.userId,
@@ -204,6 +232,7 @@ function insertSessionRecord(
     csrfHash,
     input.authVersion,
     input.isRemote ? 1 : 0,
+    input.credentialKind,
     createdAt,
     createdAt,
     expiresAt,
@@ -242,32 +271,42 @@ function login(
   const credential = credentialKind === 'password'
     ? (input as PasswordLoginInput).password
     : (input as PinLoginInput).pin;
-  if (typeof credential !== 'string' || credential.length === 0) {
+  if (typeof credential !== 'string') {
     registerFailure(db, usernameKey, device.id);
   }
 
   const user = findUserByUsername(db, usernameKey);
-  if (!user || user.status !== 'active') registerFailure(db, usernameKey, device.id);
+  const activeUser = user !== undefined && user.status === 'active';
+  const deviceUsable = device.status === 'active';
 
   if (credentialKind === 'password') {
-    if (!verifyPassword(credential, user.password_verifier)) registerFailure(db, usernameKey, device.id);
-  } else {
-    const pinGloballyEnabled = readBooleanConfig(db, 'pin.enabled', false);
-    const hasPosPermission = getEffectiveAccess(db, user.id, 'sale.create').allowed
-      && hasPosLocationScope(db, user, device.location_id);
-    if (
-      !pinGloballyEnabled
-      || Number(user.pin_enabled) !== 1
-      || typeof user.pin_verifier !== 'string'
-      || device.type !== 'counter'
-      || isRemote
-      || !hasPosPermission
-    ) {
+    const realVerifier = activeUser ? canonicalVerifierOrNull(user.password_verifier) : null;
+    const verifierForDominantWork = realVerifier ?? DUMMY_PASSWORD_VERIFIER;
+    const credentialMatches = verifyPassword(credential, verifierForDominantWork);
+    if (!deviceUsable || !activeUser || realVerifier === null || credential.length === 0 || !credentialMatches) {
       registerFailure(db, usernameKey, device.id);
     }
-    if (!verifyPin(credential, user.pin_verifier)) registerFailure(db, usernameKey, device.id);
+  } else {
+    const pinGloballyEnabled = readBooleanConfig(db, 'pin.enabled', false);
+    const realVerifier = activeUser && Number(user.pin_enabled) === 1 ? canonicalVerifierOrNull(user.pin_verifier) : null;
+    const hasPosPermission = activeUser
+      && getEffectiveAccess(db, user.id, 'sale.create').allowed
+      && hasPosLocationScope(db, user, device.location_id);
+    const eligible = deviceUsable
+      && activeUser
+      && pinGloballyEnabled
+      && realVerifier !== null
+      && device.type === 'counter'
+      && !isRemote
+      && hasPosPermission;
+    const verifierForDominantWork = eligible ? realVerifier : DUMMY_PIN_VERIFIER;
+    const credentialMatches = verifyPin(credential, verifierForDominantWork);
+    if (!eligible || credential.length === 0 || !credentialMatches) {
+      registerFailure(db, usernameKey, device.id);
+    }
   }
 
+  if (!user) invalidCredentials();
   return withImmediateTransaction(db, () => {
     clearLoginFailures(db, usernameKey, device.id);
     return insertSessionRecord(db, {
@@ -275,6 +314,7 @@ function login(
       deviceId: device.id,
       authVersion: Number(user.auth_version),
       isRemote,
+      credentialKind,
     });
   });
 }
@@ -301,6 +341,7 @@ function getSessionByTokenAndDeviceSecret(db: DatabaseSync, sessionToken: string
       s.id AS session_id,
       s.auth_version AS session_auth_version,
       s.is_remote AS session_is_remote,
+      s.credential_kind AS session_credential_kind,
       s.expires_at,
       s.idle_expires_at,
       s.revoked_at,
@@ -368,6 +409,7 @@ export function resolveSession(db: DatabaseSync, sessionToken: string, deviceSec
       roles: activeRoleKeys(db, row.user_id),
       isRemote: Number(row.session_is_remote) === 1,
       authVersion: Number(row.user_auth_version),
+      credentialKind: row.session_credential_kind,
     };
   });
 }
@@ -408,6 +450,7 @@ function getSessionRowById(db: DatabaseSync, sessionId: string): SessionJoinRow 
       s.id AS session_id,
       s.auth_version AS session_auth_version,
       s.is_remote AS session_is_remote,
+      s.credential_kind AS session_credential_kind,
       s.expires_at,
       s.idle_expires_at,
       s.revoked_at,
@@ -445,6 +488,7 @@ export function rotateSession(db: DatabaseSync, sessionId: string): IssuedSessio
       deviceId: row.device_id,
       authVersion: Number(row.user_auth_version),
       isRemote: Number(row.session_is_remote) === 1,
+      credentialKind: row.session_credential_kind,
     });
   });
 }

@@ -288,6 +288,7 @@ CREATE TABLE auth_sessions (
   csrf_hash TEXT NOT NULL,
   auth_version INTEGER NOT NULL,
   is_remote INTEGER NOT NULL DEFAULT 0 CHECK (is_remote IN (0,1)),
+  credential_kind TEXT NOT NULL DEFAULT 'password' CHECK (credential_kind IN ('password','pin')),
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   last_seen_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   expires_at TEXT NOT NULL,

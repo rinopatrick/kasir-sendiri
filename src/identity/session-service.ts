@@ -1,0 +1,450 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { getEffectiveAccess } from './authorization.ts';
+import {
+  assertLoginAllowed,
+  clearLoginFailures,
+  registerLoginFailure,
+  verifyPassword,
+  verifyPin,
+} from './credentials.ts';
+import type { ActorContext, DeviceType, IssuedSession } from './types.ts';
+
+const INVALID_CREDENTIALS_MESSAGE = 'invalid credentials';
+const INVALID_SESSION_MESSAGE = 'invalid session';
+const LOCAL_ABSOLUTE_FALLBACK_MINUTES = 720;
+const LOCAL_IDLE_FALLBACK_MINUTES = 30;
+const REMOTE_ABSOLUTE_FALLBACK_MINUTES = 480;
+const REMOTE_IDLE_FALLBACK_MINUTES = 15;
+const MAX_ABSOLUTE_MINUTES = 1440;
+const MAX_IDLE_MINUTES = 240;
+
+export interface PasswordLoginInput {
+  username: string;
+  password: string;
+  deviceSecret: string;
+  isRemote?: boolean;
+}
+
+export interface PinLoginInput {
+  username: string;
+  pin: string;
+  deviceSecret: string;
+  isRemote?: boolean;
+}
+
+interface DeviceAuthRow {
+  id: string;
+  type: DeviceType;
+  location_id: number | null;
+  status: 'active' | 'revoked';
+  secret_hash: string;
+}
+
+interface UserAuthRow {
+  id: string;
+  username: string;
+  display_name: string;
+  status: 'active' | 'disabled' | 'suspended';
+  password_verifier: string;
+  pin_verifier: string | null;
+  pin_enabled: number;
+  location_scope_mode: 'all' | 'selected';
+  auth_version: number;
+}
+
+interface SessionJoinRow {
+  session_id: string;
+  session_auth_version: number;
+  session_is_remote: number;
+  expires_at: string;
+  idle_expires_at: string;
+  revoked_at: string | null;
+  user_id: string;
+  username: string;
+  display_name: string;
+  user_status: 'active' | 'disabled' | 'suspended';
+  user_auth_version: number;
+  device_id: string;
+  device_type: DeviceType;
+  device_location_id: number | null;
+  device_status: 'active' | 'revoked';
+}
+
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+function invalidCredentials(): never {
+  throw new Error(INVALID_CREDENTIALS_MESSAGE);
+}
+
+function invalidSession(): never {
+  throw new Error(INVALID_SESSION_MESSAGE);
+}
+
+function withImmediateTransaction<T>(db: DatabaseSync, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+function normalizeUsername(username: unknown): string | null {
+  if (typeof username !== 'string') return null;
+  const normalized = username.trim().normalize('NFKC').toLowerCase();
+  return normalized.length === 0 ? null : normalized;
+}
+
+function readJsonConfig(db: DatabaseSync, key: string): unknown {
+  const row = db.prepare('SELECT value_json FROM auth_config WHERE key = ?').get(key) as { value_json: string } | undefined;
+  if (!row) return undefined;
+  try {
+    return JSON.parse(row.value_json) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+function readBoundedPositiveIntegerConfig(db: DatabaseSync, key: string, fallback: number, maximum: number): number {
+  const value = readJsonConfig(db, key);
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0 || value > maximum) return fallback;
+  return value;
+}
+
+function readBooleanConfig(db: DatabaseSync, key: string, fallback: boolean): boolean {
+  const value = readJsonConfig(db, key);
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function sessionPolicyMinutes(db: DatabaseSync, isRemote: boolean): { absoluteMinutes: number; idleMinutes: number } {
+  if (isRemote) {
+    return {
+      absoluteMinutes: readBoundedPositiveIntegerConfig(db, 'session.remoteAdmin.absoluteMinutes', REMOTE_ABSOLUTE_FALLBACK_MINUTES, MAX_ABSOLUTE_MINUTES),
+      idleMinutes: readBoundedPositiveIntegerConfig(db, 'session.remoteAdmin.idleMinutes', REMOTE_IDLE_FALLBACK_MINUTES, MAX_IDLE_MINUTES),
+    };
+  }
+  return {
+    absoluteMinutes: readBoundedPositiveIntegerConfig(db, 'session.counter.absoluteMinutes', LOCAL_ABSOLUTE_FALLBACK_MINUTES, MAX_ABSOLUTE_MINUTES),
+    idleMinutes: readBoundedPositiveIntegerConfig(db, 'session.counter.idleMinutes', LOCAL_IDLE_FALLBACK_MINUTES, MAX_IDLE_MINUTES),
+  };
+}
+
+function resolveActiveDevice(db: DatabaseSync, deviceSecret: unknown): DeviceAuthRow | null {
+  if (typeof deviceSecret !== 'string' || deviceSecret.length === 0) return null;
+  const secretHash = sha256Hex(deviceSecret);
+  const rows = db.prepare(`
+    SELECT id, type, location_id, status, secret_hash
+    FROM auth_devices
+    WHERE secret_hash = ? AND status = 'active'
+  `).all(secretHash) as unknown as DeviceAuthRow[];
+  return rows.length === 1 ? rows[0] : null;
+}
+
+function findUserByUsername(db: DatabaseSync, usernameKey: string): UserAuthRow | undefined {
+  return db.prepare(`
+    SELECT id, username, display_name, status, password_verifier, pin_verifier, pin_enabled, location_scope_mode, auth_version
+    FROM auth_users
+    WHERE username = ? COLLATE NOCASE
+  `).get(usernameKey) as UserAuthRow | undefined;
+}
+
+function registerFailure(db: DatabaseSync, usernameKey: string, deviceId: string): never {
+  registerLoginFailure(db, usernameKey, deviceId);
+  invalidCredentials();
+}
+
+function hasPosLocationScope(db: DatabaseSync, user: UserAuthRow, locationId: number | null): boolean {
+  if (locationId === null) return false;
+  if (user.location_scope_mode === 'all') return true;
+  const scoped = db.prepare(`
+    SELECT 1 AS found
+    FROM auth_user_location_scopes
+    WHERE user_id = ? AND location_id = ?
+  `).get(user.id, locationId) as { found: number } | undefined;
+  return scoped !== undefined;
+}
+
+function insertSessionRecord(
+  db: DatabaseSync,
+  input: {
+    userId: string;
+    deviceId: string;
+    authVersion: number;
+    isRemote: boolean;
+  },
+): IssuedSession {
+  const sessionId = `ses_${randomUUID()}`;
+  const sessionToken = randomBytes(32).toString('base64url');
+  // Canonical CSRF encoding: lowercase hex SHA-256 of UTF-8 `${sessionToken}:csrf`.
+  const csrfToken = sha256Hex(`${sessionToken}:csrf`);
+  const tokenHash = sha256Hex(sessionToken);
+  const csrfHash = sha256Hex(csrfToken);
+  const policy = sessionPolicyMinutes(db, input.isRemote);
+  const nowMs = Date.now();
+  const createdAt = new Date(nowMs).toISOString();
+  const expiresAt = new Date(nowMs + policy.absoluteMinutes * 60_000).toISOString();
+  const idleExpiresAt = new Date(nowMs + policy.idleMinutes * 60_000).toISOString();
+
+  db.prepare(`
+    INSERT INTO auth_sessions(
+      id, user_id, device_id, token_hash, csrf_hash, auth_version, is_remote,
+      created_at, last_seen_at, expires_at, idle_expires_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    sessionId,
+    input.userId,
+    input.deviceId,
+    tokenHash,
+    csrfHash,
+    input.authVersion,
+    input.isRemote ? 1 : 0,
+    createdAt,
+    createdAt,
+    expiresAt,
+    idleExpiresAt,
+  );
+
+  return {
+    sessionId,
+    userId: input.userId,
+    deviceId: input.deviceId,
+    csrfToken,
+    expiresAt,
+    idleExpiresAt,
+    isRemote: input.isRemote,
+    sessionToken,
+  };
+}
+
+function login(
+  db: DatabaseSync,
+  input: PasswordLoginInput | PinLoginInput,
+  credentialKind: 'password' | 'pin',
+): IssuedSession {
+  if (typeof input !== 'object' || input === null) invalidCredentials();
+  const device = resolveActiveDevice(db, input.deviceSecret);
+  if (!device) invalidCredentials();
+
+  const usernameKey = normalizeUsername(input.username);
+  if (usernameKey === null) invalidCredentials();
+  assertLoginAllowed(db, usernameKey, device.id);
+
+  if (input.isRemote !== undefined && typeof input.isRemote !== 'boolean') {
+    registerFailure(db, usernameKey, device.id);
+  }
+  const isRemote = input.isRemote === true;
+  const credential = credentialKind === 'password'
+    ? (input as PasswordLoginInput).password
+    : (input as PinLoginInput).pin;
+  if (typeof credential !== 'string' || credential.length === 0) {
+    registerFailure(db, usernameKey, device.id);
+  }
+
+  const user = findUserByUsername(db, usernameKey);
+  if (!user || user.status !== 'active') registerFailure(db, usernameKey, device.id);
+
+  if (credentialKind === 'password') {
+    if (!verifyPassword(credential, user.password_verifier)) registerFailure(db, usernameKey, device.id);
+  } else {
+    const pinGloballyEnabled = readBooleanConfig(db, 'pin.enabled', false);
+    const hasPosPermission = getEffectiveAccess(db, user.id, 'sale.create').allowed
+      && hasPosLocationScope(db, user, device.location_id);
+    if (
+      !pinGloballyEnabled
+      || Number(user.pin_enabled) !== 1
+      || typeof user.pin_verifier !== 'string'
+      || device.type !== 'counter'
+      || isRemote
+      || !hasPosPermission
+    ) {
+      registerFailure(db, usernameKey, device.id);
+    }
+    if (!verifyPin(credential, user.pin_verifier)) registerFailure(db, usernameKey, device.id);
+  }
+
+  return withImmediateTransaction(db, () => {
+    clearLoginFailures(db, usernameKey, device.id);
+    return insertSessionRecord(db, {
+      userId: user.id,
+      deviceId: device.id,
+      authVersion: Number(user.auth_version),
+      isRemote,
+    });
+  });
+}
+
+export function loginWithPassword(db: DatabaseSync, input: PasswordLoginInput): IssuedSession {
+  return login(db, input, 'password');
+}
+
+export function loginWithPin(db: DatabaseSync, input: PinLoginInput): IssuedSession {
+  return login(db, input, 'pin');
+}
+
+function parseTime(value: string): number {
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+function getSessionByTokenAndDeviceSecret(db: DatabaseSync, sessionToken: string, deviceSecret: string): SessionJoinRow | undefined {
+  if (typeof sessionToken !== 'string' || sessionToken.length === 0 || typeof deviceSecret !== 'string' || deviceSecret.length === 0) {
+    return undefined;
+  }
+  return db.prepare(`
+    SELECT
+      s.id AS session_id,
+      s.auth_version AS session_auth_version,
+      s.is_remote AS session_is_remote,
+      s.expires_at,
+      s.idle_expires_at,
+      s.revoked_at,
+      u.id AS user_id,
+      u.username,
+      u.display_name,
+      u.status AS user_status,
+      u.auth_version AS user_auth_version,
+      d.id AS device_id,
+      d.type AS device_type,
+      d.location_id AS device_location_id,
+      d.status AS device_status
+    FROM auth_sessions s
+    JOIN auth_users u ON u.id = s.user_id
+    JOIN auth_devices d ON d.id = s.device_id
+    WHERE s.token_hash = ? AND d.secret_hash = ?
+  `).get(sha256Hex(sessionToken), sha256Hex(deviceSecret)) as SessionJoinRow | undefined;
+}
+
+function validateSessionRow(row: SessionJoinRow | undefined, nowMs: number): asserts row is SessionJoinRow {
+  if (!row) invalidSession();
+  if (row.user_status !== 'active') invalidSession();
+  if (row.device_status !== 'active') invalidSession();
+  if (row.revoked_at !== null) invalidSession();
+  if (!(parseTime(row.expires_at) > nowMs)) invalidSession();
+  if (!(parseTime(row.idle_expires_at) > nowMs)) invalidSession();
+  if (Number(row.session_auth_version) !== Number(row.user_auth_version)) invalidSession();
+}
+
+function activeRoleKeys(db: DatabaseSync, userId: string): string[] {
+  const rows = db.prepare(`
+    SELECT r.key AS key
+    FROM auth_user_roles ur
+    JOIN auth_roles r ON r.id = ur.role_id
+    WHERE ur.user_id = ? AND r.active = 1
+    ORDER BY r.key ASC
+  `).all(userId) as Array<{ key: string }>;
+  return rows.map((row) => row.key);
+}
+
+export function resolveSession(db: DatabaseSync, sessionToken: string, deviceSecret: string): ActorContext {
+  return withImmediateTransaction(db, () => {
+    const nowMs = Date.now();
+    const row = getSessionByTokenAndDeviceSecret(db, sessionToken, deviceSecret);
+    validateSessionRow(row, nowMs);
+
+    const policy = sessionPolicyMinutes(db, Number(row.session_is_remote) === 1);
+    const nowIso = new Date(nowMs).toISOString();
+    const idleExpiresAt = new Date(nowMs + policy.idleMinutes * 60_000).toISOString();
+    const result = db.prepare(`
+      UPDATE auth_sessions
+      SET last_seen_at = ?, idle_expires_at = ?
+      WHERE id = ? AND revoked_at IS NULL
+    `).run(nowIso, idleExpiresAt, row.session_id);
+    if (Number(result.changes) !== 1) invalidSession();
+
+    return {
+      userId: row.user_id,
+      username: row.username,
+      displayName: row.display_name,
+      sessionId: row.session_id,
+      deviceId: row.device_id,
+      deviceType: row.device_type,
+      locationId: row.device_location_id,
+      roles: activeRoleKeys(db, row.user_id),
+      isRemote: Number(row.session_is_remote) === 1,
+      authVersion: Number(row.user_auth_version),
+    };
+  });
+}
+
+export function logout(db: DatabaseSync, sessionId: string): void {
+  if (typeof sessionId !== 'string' || sessionId.trim().length === 0) throw new TypeError('session id must be non-empty');
+  db.prepare(`
+    UPDATE auth_sessions
+    SET revoked_at = ?, revocation_reason = 'logout'
+    WHERE id = ? AND revoked_at IS NULL
+  `).run(new Date().toISOString(), sessionId);
+}
+
+export function revokeUserSessions(db: DatabaseSync, userId: string, reason: string): void {
+  if (typeof userId !== 'string' || userId.trim().length === 0) throw new TypeError('user id must be non-empty');
+  if (typeof reason !== 'string' || reason.trim().length === 0) throw new TypeError('session revocation reason must be non-empty');
+  db.prepare(`
+    UPDATE auth_sessions
+    SET revoked_at = ?, revocation_reason = ?
+    WHERE user_id = ? AND revoked_at IS NULL
+  `).run(new Date().toISOString(), reason.trim(), userId);
+}
+
+export function bumpUserAuthVersion(db: DatabaseSync, userId: string): void {
+  if (typeof userId !== 'string' || userId.trim().length === 0) throw new TypeError('user id must be non-empty');
+  const result = db.prepare(`
+    UPDATE auth_users
+    SET auth_version = auth_version + 1, updated_at = ?
+    WHERE id = ?
+  `).run(new Date().toISOString(), userId);
+  if (Number(result.changes) !== 1) throw new Error('user not found');
+}
+
+function getSessionRowById(db: DatabaseSync, sessionId: string): SessionJoinRow | undefined {
+  if (typeof sessionId !== 'string' || sessionId.length === 0) return undefined;
+  return db.prepare(`
+    SELECT
+      s.id AS session_id,
+      s.auth_version AS session_auth_version,
+      s.is_remote AS session_is_remote,
+      s.expires_at,
+      s.idle_expires_at,
+      s.revoked_at,
+      u.id AS user_id,
+      u.username,
+      u.display_name,
+      u.status AS user_status,
+      u.auth_version AS user_auth_version,
+      d.id AS device_id,
+      d.type AS device_type,
+      d.location_id AS device_location_id,
+      d.status AS device_status
+    FROM auth_sessions s
+    JOIN auth_users u ON u.id = s.user_id
+    JOIN auth_devices d ON d.id = s.device_id
+    WHERE s.id = ?
+  `).get(sessionId) as SessionJoinRow | undefined;
+}
+
+export function rotateSession(db: DatabaseSync, sessionId: string): IssuedSession {
+  return withImmediateTransaction(db, () => {
+    const nowMs = Date.now();
+    const row = getSessionRowById(db, sessionId);
+    validateSessionRow(row, nowMs);
+
+    const revoked = db.prepare(`
+      UPDATE auth_sessions
+      SET revoked_at = ?, revocation_reason = 'rotated'
+      WHERE id = ? AND revoked_at IS NULL
+    `).run(new Date(nowMs).toISOString(), row.session_id);
+    if (Number(revoked.changes) !== 1) invalidSession();
+
+    return insertSessionRecord(db, {
+      userId: row.user_id,
+      deviceId: row.device_id,
+      authVersion: Number(row.user_auth_version),
+      isRemote: Number(row.session_is_remote) === 1,
+    });
+  });
+}

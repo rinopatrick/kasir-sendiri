@@ -230,7 +230,7 @@ Aturan evaluation:
 
 1. Outstanding dan open count menggunakan global customer exposure across locations.
 2. Projected nominal/count memasukkan transaksi baru; overdue days berasal dari dokumen existing karena dokumen baru belum overdue.
-3. Limit equality exact dalam draft ini: enforcement terpicu saat projected value **melebihi** limit (`>`), sehingga limit adalah maksimum yang masih boleh. Owner dapat mengoreksi di gate; bila disetujui, test vector implementation wajib mengunci boundary equality ini.
+3. Limit equality final: enforcement terpicu saat projected value **melebihi** limit (`>`), sehingga limit adalah maksimum inklusif yang masih boleh. Test vector implementation wajib mengunci boundary equality ini.
 4. `days_overdue` dihitung pada business date precision: `max(0, business_date - due_date)` dalam whole calendar days; contoh due 10 Januari dievaluasi 11 Januari berarti 1 hari overdue. Payment term/due date tidak dicampur dengan tolerance ini.
 5. Evaluation dilakukan server-side dalam transaction/locking strategy yang mencegah dua sale concurrent sama-sama lolos projected limit. Exact concurrency mechanism adalah implementation decision, tetapi invariant race-free wajib.
 6. Snapshot evaluation disimpan pada sale/receivable document. Snapshot tidak menggantikan audit event.
@@ -464,4 +464,4 @@ Implementation nanti wajib menambah test customer/policy/evaluation/inline/admin
 
 ## Gerbang owner berikutnya
 
-Owner diminta menyetujui atau mengoreksi kontrak target ini sebelum implementation planning `customer-credit-policy`. Lane ini tetap documentation-only. **Jangan merge PR, mengubah schema/src/tests, atau memulai implementasi tanpa instruksi owner eksplisit.**
+Owner telah menyetujui kontrak target ini. Lane planning berikutnya adalah implementation planning `identity-access` sesuai build order yang disetujui, bukan implementation planning `customer-credit-policy`. Dokumen ini tetap specification-only. **Jangan merge PR, mengubah schema/src/tests, atau memulai implementasi tanpa instruksi owner eksplisit.**

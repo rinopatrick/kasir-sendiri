@@ -36,6 +36,7 @@ Koreksi typo owner pada paket yang sama: frasa “audit length jelas” berarti 
 7. **Reminder final mengikuti lane desain reminder.** V1 internal owner/admin/staff; in-app digest source of truth dan wajib; Windows Task Scheduler lokal opsional-primer; Telegram Bot opt-in; privacy ringkas default; email fallback; WhatsApp/SMS bukan inti; default 07:00 waktu lokal lokasi dengan IANA timezone default `Asia/Jakarta`.
 8. **Retur/deposit/refund tetap capability berikutnya.** Direction owner fleksibel/configurable: cash, deposit, atau potong piutang. Itu tidak diimplementasikan diam-diam dalam receivables core.
 9. **Migration opening balance disiapkan sejak schema/contract, tetapi import production adalah migration slice permission-gated dan teraudit.**
+10. **Klarifikasi `credit_enabled=false` 2026-12-03.** Flag itu hard stop untuk kasir, tetapi exception sekali pakai boleh ada melalui owner/admin approval. POS membuat approval request terikat customer, amount, isi/hash transaksi, cashier, device/location, dan reason. Owner/admin harus melihat konteks dan approve eksplisit. Sistem boleh menerbitkan one-time code sebagai transport/UX, tetapi authority tetap approval object server-side. Kode sekali pakai, cepat expired (5–15 menit configurable), terikat transaksi exact, invalid bila nominal/cart berubah, wrong attempts dibatasi, consume atomic, dan semua request/approve/reject/use/expired/revoked teraudit. Tidak ada master/reusable/unbound code. Setelah transaksi exception selesai, customer tetap `credit_enabled=false`.
 
 ## Alternatif yang ditolak owner
 

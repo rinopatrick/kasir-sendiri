@@ -178,7 +178,7 @@ Exact account mapping milik `accounting-core`; spec ini hanya mengikat semantic 
 3. Di payment dialog, kasir mengisi kanal uang nyata dan/atau kanal bertipe `creates_receivable`.
 4. Jika financed amount > 0:
    - counterparty wajib valid sesuai policy admin;
-   - `credit_enabled` harus true; `credit_enabled=false` berarti kredit baru tidak boleh diposting. Perubahan flag hanya lewat permukaan admin berpermission yang teraudit, bukan override transaksi diam-diam;
+   - `credit_enabled` harus true; `credit_enabled=false` berarti kasir hard-stop dan kredit baru tidak boleh diposting tanpa exception approval sekali pakai yang sah. Perubahan flag hanya lewat permukaan admin berpermission yang teraudit, bukan override transaksi diam-diam;
    - due date wajib terisi, default global 10 hari configurable, customer default dapat menimpa, perubahan per transaksi hanya berpermission dan tercatat;
    - server mengevaluasi projected state global customer setelah sale: outstanding nominal, jumlah dokumen open, overdue days/tolerance, manual hold, dan dimensi tambahan yang admin datakan.
 5. Hasil evaluasi:
@@ -222,7 +222,15 @@ Exact account mapping milik `accounting-core`; spec ini hanya mengikat semantic 
 1. Manual hold adalah data policy customer yang berpermission dan teraudit, dimiliki `customer-credit-policy`.
 2. Hold/block hanya memblokir transaksi kredit baru. Cash sale dan pembayaran piutang tetap boleh.
 3. Override block bukan catatan teks bebas. Ia harus approval/exception object yang valid, berisi actor/approver/reason/waktu/konteks, dan terhubung ke sale.
-4. Approval tidak boleh retroaktif ditulis seolah-olah block tidak pernah terjadi; evaluation awal dan override final keduanya tercatat.
+4. Untuk `credit_enabled=false`, exception harus transaction-bound dan sekali pakai:
+   - POS membuat approval request yang terikat customer, amount, isi/hash transaksi, cashier, device/location, dan reason;
+   - owner/admin melihat konteks itu dan approve/reject eksplisit;
+   - sistem boleh menerbitkan one-time code sebagai transport/UX approval, tetapi kode hanya bukti/transport; authority tetap approval object server-side;
+   - kode sekali pakai, cepat expired (default target 5–15 menit, configurable), terikat transaksi exact, invalid bila nominal/cart berubah, wrong attempts dibatasi, dan consume harus atomic;
+   - tidak ada master code, reusable code, static override code, atau kode yang dibuat tanpa transaksi spesifik;
+   - semua request/approve/reject/use/expired/revoked tercatat audit penuh;
+   - setelah transaksi exception selesai, customer tetap `credit_enabled=false`.
+5. Approval tidak boleh retroaktif ditulis seolah-olah block tidak pernah terjadi; evaluation awal dan override final keduanya tercatat.
 
 ## Threat model dan abuse cases wajib
 
@@ -281,6 +289,7 @@ Nama route belum final, tetapi boundary capability-nya:
 - Due date wajib; global default 10 hari configurable, customer override menang, transaction override hanya berpermission dan teraudit.
 - Policy allow/warn/block bekerja pada projected state global dan sesuai matrix configurable.
 - Block rollback total; approval override valid tercatat sebagai exception object; sale tunai tetap dapat dilakukan.
+- Exception untuk `credit_enabled=false` hanya dapat dipakai sekali, terikat exact transaction, expired sesuai konfigurasi, invalid bila amount/cart berubah, membatasi wrong attempts, consume atomic, dan customer tetap `credit_enabled=false` sesudahnya.
 
 ### Pembayaran piutang
 
@@ -391,4 +400,4 @@ Tidak ada decision produk owner piutang yang masih terbuka dari 25 poin di atas.
 
 Owner diminta menilai capability map dan revised spec ini sebagai satu paket. Jika disetujui, lane berikutnya adalah menulis spec `identity-access`, lalu `accounting-core`. **Jangan merge atau memulai implementasi tanpa owner gate eksplisit.**
 
-Review focus khusus: draft ini menginterpretasikan `credit_enabled=false` sebagai hard stop yang hanya dapat diubah lewat permukaan admin teraudit, berbeda dari block enforcement limit yang dapat dioverride lewat approval object. Jika owner bermaksud `credit_enabled=false` juga dapat dioverride per transaksi, koreksi sebelum menyetujui spec.
+Klarifikasi owner 2026-12-03 sudah final: `credit_enabled=false` adalah hard stop untuk kasir, tetapi exception sekali pakai boleh terjadi melalui approval owner/admin yang transaction-bound. One-time code hanya transport/UX; authority tetap approval object server-side. Tidak ada master/reusable/static override code, dan customer tetap `credit_enabled=false` setelah exception selesai.

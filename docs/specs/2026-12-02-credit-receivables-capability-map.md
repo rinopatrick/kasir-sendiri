@@ -65,7 +65,7 @@ Catatan dependency:
 
 - Permission/approval: `unauthenticated` → actor terautentikasi; aksi sensitif `allowed`, `denied`, `pending approval`, `approved`, `rejected`, `expired`.
 - Dokumen bisnis: draft/input → posted immutable → open/partially settled/settled → reversal/correction berpermission bila perlu. Tidak ada delete fisik untuk dokumen posted.
-- Credit evaluation: `allow`/`warn`/`block`; block hanya dapat berlanjut lewat approval object valid, dan baik block maupun override tercatat.
+- Credit evaluation: `allow`/`warn`/`block`; block hanya dapat berlanjut lewat approval object valid, dan baik block maupun override tercatat. Untuk `credit_enabled=false`, kasir hard-stop tetapi owner/admin dapat memberi exception sekali pakai yang terikat exact transaction; one-time code hanya transport/UX, sedangkan authority tetap approval object server-side.
 - Piutang: open → partially paid → paid/derived settled; opening balance hanya masuk lewat migration resmi; retur/deposit settlement datang dari modul settlement, bukan edit saldo.
 - Reminder: candidate → outbox pending → sent/skipped/failed/ack/snoozed sesuai modul reminder; reminder tidak memutasi piutang.
 
@@ -79,7 +79,7 @@ Catatan dependency:
 
 ## Interface boundaries
 
-- `identity-access` menyediakan actor context, authorization decision, approval object, dan audit event writer. Modul lain tidak boleh membaca role mentah lalu menginterpretasikan sendiri.
+- `identity-access` menyediakan actor context, authorization decision, approval object, approval one-time-code transport bila diperlukan, dan audit event writer. Modul lain tidak boleh membaca role mentah lalu menginterpretasikan sendiri atau menganggap kode sebagai otoritas.
 - `accounting-core` menyediakan posting API/idempotent journal service. Modul bisnis mengirim dokumen/event bermakna; mereka tidak menulis journal line langsung tanpa posting rule.
 - `customer-credit-policy` menyediakan evaluasi kredit projected-state dan resolusi policy global → tier → customer. Kasir boleh menampilkan hasilnya, tetapi server tetap otoritas final.
 - `receivables-core` menyediakan open items, outstanding exact, due date exact, payment allocation, dan events/facts untuk reminder/reporting/accounting.

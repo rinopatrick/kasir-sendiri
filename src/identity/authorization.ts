@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { getPermissionDefinition, PERMISSION_KEYS, validatePermissionRegistry } from './permission-registry.ts';
+import { getPermissionDefinition, LOCATION_REQUIRED_PERMISSION_KEYS, PERMISSION_KEYS, validatePermissionRegistry } from './permission-registry.ts';
 import type {
   ActionPolicyContext,
   ActionPolicyDecision,
@@ -9,7 +9,7 @@ import type {
   PermissionEffect,
 } from './types.ts';
 
-export const AUTH_CONFIG_DEFAULTS = {
+export const AUTH_CONFIG_DEFAULTS = Object.freeze({
   'pin.enabled': true,
   'pin.length': 6,
   'password.minLength': 12,
@@ -22,7 +22,9 @@ export const AUTH_CONFIG_DEFAULTS = {
   'approval.codeLength': 6,
   'approval.codeExpiryMinutes': 10,
   'approval.maxWrongAttempts': 5,
-} as const;
+} as const);
+
+const LOCATION_REQUIRED_PERMISSION_SET = new Set<string>(LOCATION_REQUIRED_PERMISSION_KEYS);
 
 const SELF_PERMISSIONS = [
   'auth.session.read_self',
@@ -236,7 +238,10 @@ function parseIsoTime(value: string): number {
   return Number.isFinite(time) ? time : Number.NaN;
 }
 
-function validateActorSession(db: DatabaseSync, actor: ActorContext): { valid: true } | { valid: false; reason: string } {
+function validateActorSession(
+  db: DatabaseSync,
+  actor: ActorContext,
+): { valid: true; deviceLocationId: number | null } | { valid: false; reason: string } {
   if (!actor.sessionId || !actor.userId || !actor.deviceId) return { valid: false, reason: 'actor session context is incomplete' };
   const row = db.prepare(`
     SELECT
@@ -273,7 +278,7 @@ function validateActorSession(db: DatabaseSync, actor: ActorContext): { valid: t
   const now = Date.now();
   if (!(parseIsoTime(row.expires_at) > now)) return { valid: false, reason: 'session is expired' };
   if (!(parseIsoTime(row.idle_expires_at) > now)) return { valid: false, reason: 'session idle timeout is expired' };
-  return { valid: true };
+  return { valid: true, deviceLocationId };
 }
 
 export function canAccessLocation(db: DatabaseSync, actor: ActorContext, locationId: number): boolean {
@@ -282,6 +287,7 @@ export function canAccessLocation(db: DatabaseSync, actor: ActorContext, locatio
   if (!location) return false;
   const session = validateActorSession(db, actor);
   if (!session.valid) return false;
+  if (session.deviceLocationId !== null && session.deviceLocationId !== locationId) return false;
 
   const user = getUserAccessRow(db, actor.userId);
   if (!user || user.status !== 'active') return false;
@@ -307,6 +313,9 @@ export function requireCapability(
   if (!base.allowed) return base;
 
   const effectiveLocationId = context.locationId === undefined ? actor.locationId : context.locationId;
+  if (LOCATION_REQUIRED_PERMISSION_SET.has(key) && effectiveLocationId === null) {
+    return systemDeny(key, `location is required for operational capability: ${key}`, actor.sessionId);
+  }
   if (effectiveLocationId !== null) {
     if (!Number.isInteger(effectiveLocationId) || !canAccessLocation(db, actor, effectiveLocationId)) {
       return systemDeny(key, `location scope mismatch for location ${String(effectiveLocationId)}`, actor.locationId === null ? null : String(actor.locationId));
@@ -346,7 +355,7 @@ interface PolicyRuleRow {
   subject_id: string | null;
   location_id: number | null;
   metric: string;
-  operator: 'gt';
+  operator: string;
   limit_value: string | null;
   requires_approval: number;
   deny: number;
@@ -406,17 +415,34 @@ function comparePolicyRules(locationId: number | null, left: PolicyRuleRow, righ
   return 0;
 }
 
-function parseIntegerMinorText(value: string, label: string): bigint {
-  if (!/^-?\d+$/.test(value)) throw new Error(`${label} must be an integer minor-unit value`);
+function parseIntegerMinorText(value: string): bigint | null {
+  if (!/^-?\d+$/.test(value)) return null;
   return BigInt(value);
 }
 
+function isValidActionType(actionType: unknown): actionType is string {
+  return typeof actionType === 'string' && /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/.test(actionType);
+}
+
+/**
+ * Evaluates the policy overlay for an already authenticated actor. `allow` means
+ * only "no policy objection"; it is not permission authorization. Callers must
+ * still pass `requireCapability` for the relevant permission before acting.
+ */
 export function evaluateActionPolicy(
   db: DatabaseSync,
   actor: ActorContext,
   actionType: string,
   context: ActionPolicyContext = {},
 ): ActionPolicyDecision {
+  const principal = validateActorSession(db, actor);
+  if (!principal.valid) {
+    return { decision: 'deny', ruleId: null, reason: `invalid principal for policy evaluation: ${principal.reason}` };
+  }
+  if (!isValidActionType(actionType)) {
+    return { decision: 'deny', ruleId: null, reason: 'malformed action type for policy evaluation' };
+  }
+
   const locationId = context.locationId === undefined ? actor.locationId : context.locationId;
   if (locationId !== null && !Number.isInteger(locationId)) throw new TypeError('context.locationId must be an integer location id');
   if (context.amountMinor !== undefined && !Number.isSafeInteger(context.amountMinor)) {
@@ -437,11 +463,27 @@ export function evaluateActionPolicy(
   candidates.sort((left, right) => comparePolicyRules(locationId, left, right));
   const rule = candidates[0];
 
+  if (rule.metric !== 'amount_minor') {
+    return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} uses unsupported metric: ${rule.metric}` };
+  }
+  if (rule.operator !== 'gt') {
+    return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} uses unsupported operator: ${rule.operator}` };
+  }
+  if (![0, 1].includes(Number(rule.requires_approval)) || ![0, 1].includes(Number(rule.deny))) {
+    return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has malformed decision flags` };
+  }
+
   let thresholdExceeded = true;
   if (rule.limit_value !== null) {
+    if (typeof rule.limit_value !== 'string') {
+      return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has malformed limit_value shape` };
+    }
+    const limit = parseIntegerMinorText(rule.limit_value);
+    if (limit === null) {
+      return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has malformed integer minor-unit limit_value` };
+    }
     if (context.amountMinor === undefined) throw new TypeError('context.amountMinor must be an integer minor-unit value');
     const amount = BigInt(context.amountMinor);
-    const limit = parseIntegerMinorText(rule.limit_value, 'policy limit_value');
     thresholdExceeded = amount > limit;
   }
 

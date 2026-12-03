@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
+import * as permissionRegistry from '../src/identity/permission-registry.ts';
 import {
+  ALL_ROUTE_PERMISSIONS,
   IDENTITY_ROUTE_PERMISSIONS,
+  INTERNAL_SURFACE_PERMISSIONS,
   PERMISSION_DEFINITIONS,
   PERMISSION_KEYS,
   PUBLIC_ROUTES,
@@ -34,6 +37,24 @@ const EXPECTED_PERMISSION_KEYS = [
   'auth.session.read_self', 'auth.session.logout_self', 'auth.secret.change_self',
   'auth.device.read', 'auth.device.manage', 'auth.session.revoke_other', 'auth.config.manage', 'auth.policy.read', 'auth.policy.manage',
   'audit.read', 'audit.export', 'remote.admin', 'backup.create', 'backup.restore',
+];
+
+const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
+  'inventory.stock.read',
+  'inventory.movement.read',
+  'inventory.cost.read',
+  'inventory.transfer.read',
+  'inventory.transfer.create',
+  'inventory.purchase.create',
+  'inventory.adjust.create',
+  'inventory.reversal.create',
+  'inventory.negative_stock.override',
+  'drawer.read',
+  'drawer.open',
+  'drawer.close',
+  'drawer.close_other',
+  'sale.create',
+  'sale.price_override',
 ];
 
 const SELF_KEYS = ['auth.session.read_self', 'auth.session.logout_self', 'auth.secret.change_self'];
@@ -232,11 +253,38 @@ test('permission registry contains the exact keys route registries and metadata 
     { method: 'POST', path: '/api/auth/login' },
     { method: 'POST', path: '/api/auth/login-pin' },
   ]);
-  assert.equal(IDENTITY_ROUTE_PERMISSIONS.length, 29);
-  assert.deepEqual(
-    IDENTITY_ROUTE_PERMISSIONS.find((route) => route.method === 'POST' && route.path === '/api/approvals/:id/decision'),
+  assert.deepEqual([...IDENTITY_ROUTE_PERMISSIONS], [
+    { method: 'GET', path: '/api/auth/me', permission: 'auth.session.read_self' },
+    { method: 'POST', path: '/api/auth/logout', permission: 'auth.session.logout_self' },
+    { method: 'POST', path: '/api/auth/change-secret', permission: 'auth.secret.change_self' },
+    { method: 'GET', path: '/api/auth/users', permission: 'auth.user.read' },
+    { method: 'POST', path: '/api/auth/users', permission: 'auth.user.manage' },
+    { method: 'PATCH', path: '/api/auth/users/:id', permission: 'auth.user.manage' },
+    { method: 'POST', path: '/api/auth/users/:id/disable', permission: 'auth.user.manage' },
+    { method: 'POST', path: '/api/auth/users/:id/enable', permission: 'auth.user.manage' },
+    { method: 'POST', path: '/api/auth/users/:id/unlock', permission: 'auth.user.manage' },
+    { method: 'POST', path: '/api/auth/users/:id/reset-secret', permission: 'auth.user.manage' },
+    { method: 'GET', path: '/api/auth/roles', permission: 'auth.role.read' },
+    { method: 'POST', path: '/api/auth/roles', permission: 'auth.role.manage' },
+    { method: 'PATCH', path: '/api/auth/roles/:id', permission: 'auth.permission.manage' },
+    { method: 'GET', path: '/api/auth/effective-access', permission: 'auth.user.read' },
+    { method: 'GET', path: '/api/auth/devices', permission: 'auth.device.read' },
+    { method: 'POST', path: '/api/auth/devices/enrollments', permission: 'auth.device.manage' },
+    { method: 'POST', path: '/api/auth/devices/:id/revoke', permission: 'auth.device.manage' },
+    { method: 'GET', path: '/api/auth/config', permission: 'auth.config.manage' },
+    { method: 'PATCH', path: '/api/auth/config', permission: 'auth.config.manage' },
+    { method: 'GET', path: '/api/auth/policies', permission: 'auth.policy.read' },
+    { method: 'POST', path: '/api/auth/policies', permission: 'auth.policy.manage' },
+    { method: 'PATCH', path: '/api/auth/policies/:id', permission: 'auth.policy.manage' },
+    { method: 'POST', path: '/api/approvals', permission: 'approval.request' },
+    { method: 'GET', path: '/api/approvals', permission: 'approval.read' },
+    { method: 'GET', path: '/api/approvals/:id', permission: 'approval.read' },
     { method: 'POST', path: '/api/approvals/:id/decision', permission: 'approval.decide.sale.price_override', dynamicByActionType: true },
-  );
+    { method: 'POST', path: '/api/approvals/:id/cancel', permission: 'approval.request' },
+    { method: 'GET', path: '/api/audit', permission: 'audit.read' },
+    { method: 'GET', path: '/api/audit/export', permission: 'audit.export' },
+  ]);
+  assert.deepEqual([...permissionRegistry.LOCATION_REQUIRED_PERMISSION_KEYS], EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS);
 
   const definitions = new Map(PERMISSION_DEFINITIONS.map((definition) => [definition.key, definition]));
   assert.equal(definitions.get('backup.create')?.status, 'reserved-future');
@@ -257,19 +305,19 @@ test('permission registry contains the exact keys route registries and metadata 
 
 test('registry validation rejects typo duplicate orphan missing route permission and invalid dynamic metadata', () => {
   assert.throws(
-    () => validatePermissionRegistry({ keys: ['sale.create'], routes: [{ method: 'POST', path: '/x', permission: 'sale.crete' }] }),
+    () => validatePermissionRegistry({ keys: ['sale.create'], routes: [{ method: 'POST', path: '/x', permission: 'sale.crete' }], surfaces: [] }),
     /unknown permission/i,
   );
   assert.throws(
-    () => validatePermissionRegistry({ keys: ['sale.create', 'sale.create'], routes: [{ method: 'POST', path: '/x', permission: 'sale.create' }] }),
+    () => validatePermissionRegistry({ keys: ['sale.create', 'sale.create'], routes: [{ method: 'POST', path: '/x', permission: 'sale.create' }], surfaces: [] }),
     /duplicate permission/i,
   );
   assert.throws(
-    () => validatePermissionRegistry({ keys: ['sale.create', 'custom.unused'], routes: [{ method: 'POST', path: '/x', permission: 'sale.create' }] }),
+    () => validatePermissionRegistry({ keys: ['sale.create', 'custom.unused'], routes: [{ method: 'POST', path: '/x', permission: 'sale.create' }], surfaces: [] }),
     /orphan permission/i,
   );
   assert.throws(
-    () => validatePermissionRegistry({ keys: ['sale.create'], routes: [{ method: 'POST', path: '/x', permission: '' }] }),
+    () => validatePermissionRegistry({ keys: ['sale.create'], routes: [{ method: 'POST', path: '/x', permission: '' }], surfaces: [] }),
     /route.*permission/i,
   );
   assert.throws(
@@ -279,6 +327,7 @@ test('registry validation rejects typo duplicate orphan missing route permission
         { method: 'POST', path: '/x', permission: 'sale.create' },
         { method: 'POST', path: '/x', permission: 'sale.create' },
       ],
+      surfaces: [],
     }),
     /duplicate route/i,
   );
@@ -286,9 +335,189 @@ test('registry validation rejects typo duplicate orphan missing route permission
     () => validatePermissionRegistry({
       keys: ['sale.create'],
       routes: [{ method: 'POST', path: '/x', permission: 'sale.create', dynamicByActionType: true }],
+      surfaces: [],
     }),
     /dynamic approval/i,
   );
+});
+
+test('dynamic approval route validation is pinned and covers future approval decision keys only through the canonical row', () => {
+  const saleRoute = { method: 'POST', path: '/x-sale', permission: 'sale.create' } as const;
+  const canonicalDecisionRoute = {
+    method: 'POST',
+    path: '/api/approvals/:id/decision',
+    permission: 'approval.decide.sale.price_override',
+    dynamicByActionType: true,
+  } as const;
+  const keys = ['sale.create', 'approval.decide.sale.price_override', 'approval.decide.future_action'];
+
+  assert.doesNotThrow(() => validatePermissionRegistry({
+    keys,
+    routes: [saleRoute, canonicalDecisionRoute],
+    surfaces: [],
+  }), 'canonical dynamic row must cover current and future approval.decide.* keys');
+
+  for (const badRoute of [
+    { method: 'POST', path: '/api/approvals/:id/decide', permission: 'approval.decide.sale.price_override', dynamicByActionType: true },
+    { method: 'GET', path: '/api/approvals/:id/decision', permission: 'approval.decide.sale.price_override', dynamicByActionType: true },
+  ] as const) {
+    assert.throws(
+      () => validatePermissionRegistry({ keys, routes: [saleRoute, badRoute], surfaces: [] }),
+      /canonical|dynamic approval/i,
+      `${badRoute.method} ${badRoute.path} must not be dynamic`,
+    );
+  }
+
+  assert.throws(
+    () => validatePermissionRegistry({
+      keys: ['sale.create', 'approval.decide.sale.price_override'],
+      routes: [saleRoute],
+      surfaces: [],
+    }),
+    /dynamic approval coverage|orphan permission/i,
+    'missing canonical dynamic row must leave approval decision keys uncovered',
+  );
+
+  assert.throws(
+    () => validatePermissionRegistry({
+      keys: ['sale.create', 'approval.decide.sale.price_override'],
+      routes: [saleRoute, { method: 'POST', path: '/api/approvals/:id/decision', permission: 'approval.decide.sale.price_override' }],
+      surfaces: [],
+    }),
+    /dynamic approval coverage|canonical|orphan permission/i,
+    'canonical path without dynamic metadata must not cover approval decision keys',
+  );
+
+  assert.throws(
+    () => validatePermissionRegistry({
+      keys: ['sale.create', 'approval.decide.sale.price_override'],
+      routes: [saleRoute, { method: 'POST', path: '/api/other-decision', permission: 'approval.decide.sale.price_override' }],
+      surfaces: [],
+    }),
+    /dynamic approval coverage|orphan permission/i,
+    'an arbitrary non-dynamic route must not cover approval decision keys',
+  );
+
+  assert.throws(
+    () => validatePermissionRegistry({
+      keys: ['sale.create', 'approval.decide.*'],
+      routes: [saleRoute, { method: 'POST', path: '/api/approvals/:id/decision', permission: 'approval.decide.*', dynamicByActionType: true }],
+      surfaces: [],
+    }),
+    /wildcard|concrete|dynamic approval/i,
+    'dynamic permission metadata must be a concrete registered key, not a wildcard',
+  );
+});
+
+test('registry validation rejects invalid public routes and malformed internal surfaces', () => {
+  const saleRoute = { method: 'POST', path: '/x-sale', permission: 'sale.create' } as const;
+  const validSurface = {
+    category: 'domain',
+    surface: 'domain:test-sale-guard',
+    permission: 'sale.create',
+    justification: 'Test permissioned domain surface.',
+  } as const;
+
+  assert.doesNotThrow(() => validatePermissionRegistry({
+    keys: ['sale.create'],
+    routes: [],
+    surfaces: [validSurface],
+  }), 'a valid permissioned internal surface covers its permission key');
+
+  assert.throws(
+    () => validatePermissionRegistry({
+      keys: ['sale.create'],
+      routes: [saleRoute],
+      publicRoutes: [{ method: 'POST', path: '/x-sale' }],
+    }),
+    /overlap|public route/i,
+    'public routes must not overlap protected routes',
+  );
+  assert.throws(
+    () => validatePermissionRegistry({
+      keys: ['sale.create'],
+      routes: [saleRoute],
+      publicRoutes: [{ method: 'GET', path: '/public' }, { method: 'GET', path: '/public' }],
+    }),
+    /duplicate public route/i,
+  );
+
+  const invalidSurfaces = [
+    [{ ...validSurface }, { ...validSurface }],
+    [{ ...validSurface, surface: '' }],
+    [{ ...validSurface, justification: '   ' }],
+    [{ ...validSurface, permission: 'sale.unknown' }],
+    [{ ...validSurface, permission: null }],
+    [{ category: 'system-process', surface: 'process:bad', permission: 'sale.create', justification: 'Must stay unpermissioned.' }],
+  ];
+  for (const surfaces of invalidSurfaces) {
+    assert.throws(
+      () => validatePermissionRegistry({ keys: ['sale.create'], routes: [saleRoute], surfaces: surfaces as never }),
+      /surface/i,
+      `invalid surface fixture should fail: ${JSON.stringify(surfaces[0])}`,
+    );
+  }
+});
+
+test('exported security registries are runtime frozen against casual mutation', () => {
+  for (const registry of [
+    PERMISSION_DEFINITIONS,
+    PERMISSION_KEYS,
+    ROUTE_PERMISSIONS,
+    PUBLIC_ROUTES,
+    IDENTITY_ROUTE_PERMISSIONS,
+    ALL_ROUTE_PERMISSIONS,
+    INTERNAL_SURFACE_PERMISSIONS,
+    permissionRegistry.LOCATION_REQUIRED_PERMISSION_KEYS,
+  ]) {
+    assert.ok(Object.isFrozen(registry), 'registry array must be frozen');
+  }
+  for (const entry of [
+    ...PERMISSION_DEFINITIONS,
+    ...ROUTE_PERMISSIONS,
+    ...PUBLIC_ROUTES,
+    ...IDENTITY_ROUTE_PERMISSIONS,
+    ...INTERNAL_SURFACE_PERMISSIONS,
+  ]) {
+    assert.ok(Object.isFrozen(entry), 'registry entry must be frozen');
+  }
+  assert.ok(Object.isFrozen(AUTH_CONFIG_DEFAULTS));
+  assert.throws(() => {
+    (PERMISSION_DEFINITIONS[0] as { key: string }).key = 'mutated';
+  }, TypeError);
+});
+
+test('internal surface registry explicitly models permissioned and justified unpermissioned surfaces', () => {
+  const summary = INTERNAL_SURFACE_PERMISSIONS.map((surface) => ({
+    category: surface.category,
+    surface: surface.surface,
+    permission: surface.permission,
+  }));
+  assert.deepEqual(summary, [
+    { category: 'read-model', surface: 'read-model:inventory-cost-visibility', permission: 'inventory.cost.read' },
+    { category: 'domain', surface: 'domain:inventory.purchase.create', permission: 'inventory.purchase.create' },
+    { category: 'domain', surface: 'domain:inventory.adjust.create', permission: 'inventory.adjust.create' },
+    { category: 'domain', surface: 'domain:inventory.reversal.create', permission: 'inventory.reversal.create' },
+    { category: 'domain', surface: 'domain:inventory.negative-stock-override', permission: 'inventory.negative_stock.override' },
+    { category: 'read-model', surface: 'read-model:drawer-session-visibility', permission: 'drawer.read' },
+    { category: 'domain', surface: 'domain:drawer.close-other', permission: 'drawer.close_other' },
+    { category: 'domain', surface: 'domain:sale.price-override', permission: 'sale.price_override' },
+    { category: 'domain', surface: 'domain:auth.session.revoke-other', permission: 'auth.session.revoke_other' },
+    { category: 'authorization-modifier', surface: 'session:remote-restriction', permission: 'remote.admin' },
+    { category: 'system-process', surface: 'process:startup-migration-seed', permission: null },
+    { category: 'development-harness', surface: 'scripts/posting-gate.ts', permission: null },
+    { category: 'public-local-break-glass', surface: 'scripts/recover-owner.ts', permission: null },
+  ]);
+
+  const bySurface = new Map(INTERNAL_SURFACE_PERMISSIONS.map((surface) => [surface.surface, surface]));
+  assert.match(bySurface.get('process:startup-migration-seed')?.justification ?? '', /system process/i);
+  assert.match(bySurface.get('process:startup-migration-seed')?.justification ?? '', /does not mutate business documents/i);
+  assert.match(bySurface.get('scripts/posting-gate.ts')?.justification ?? '', /artifacts\/posting-gate\.db/i);
+  assert.match(bySurface.get('scripts/posting-gate.ts')?.justification ?? '', /fixtures rather than production authority/i);
+  const recovery = bySurface.get('scripts/recover-owner.ts')?.justification ?? '';
+  for (const requiredPhrase of [/sole future public-local break-glass/i, /interactive TTY/i, /physical machine/i, /no static credential/i, /forensic audit/i]) {
+    assert.match(recovery, requiredPhrase);
+  }
 });
 
 test('seedIdentityRoles creates exactly the approved owner admin cashier matrix idempotently', () => {
@@ -478,7 +707,70 @@ test('location scope all means all valid locations and selected means explicit r
 
   db.prepare('UPDATE auth_users SET location_scope_mode = ? WHERE id = ?').run('all', actor.userId);
   assert.equal(canAccessLocation(db, actor, 1), true);
-  assert.equal(canAccessLocation(db, actor, 2), true);
+  assert.equal(canAccessLocation(db, actor, 2), false, 'a location-bound device cannot cross its enrolled location even when user scope is all');
+});
+
+test('location-required capabilities deny null invalid out-of-scope and cross-device targets', () => {
+  const db = openDb();
+  seedIdentityRoles(db);
+  const actor = seedActor(db, { scopeMode: 'all' });
+  assignRole(db, actor.userId, 'cashier');
+
+  assert.equal(requireCapability(db, actor, 'sale.create').allowed, true, 'bound counter can use its enrolled location by default');
+  for (const context of [{ locationId: null }, { locationId: 1.5 }, { locationId: 999 }] as const) {
+    const access = requireCapability(db, actor, 'sale.create', context);
+    assert.equal(access.allowed, false, `sale.create must reject target ${String(context.locationId)}`);
+    assert.equal(access.effect, 'deny');
+  }
+
+  assert.equal(requireCapability(db, actor, 'sale.create', { locationId: 2 }).allowed, false, 'location-bound counter cannot target another valid location');
+  assert.equal(canAccessLocation(db, actor, 2), false, 'device binding applies inside canAccessLocation');
+
+  const db2 = openDb();
+  seedIdentityRoles(db2);
+  const selectedActor = seedActor(db2, { userId: 'selected-user', sessionId: 'selected-session', deviceId: 'selected-device', scopeMode: 'selected' });
+  assignRole(db2, selectedActor.userId, 'cashier');
+  assert.equal(requireCapability(db2, selectedActor, 'sale.create', { locationId: 1 }).allowed, false, 'explicit in-device location still requires user location scope');
+  db2.prepare('INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (?, ?)').run(selectedActor.userId, 1);
+  assert.equal(requireCapability(db2, selectedActor, 'sale.create', { locationId: 1 }).allowed, true);
+  db2.prepare('INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (?, ?)').run(selectedActor.userId, 2);
+  assert.equal(requireCapability(db2, selectedActor, 'sale.create', { locationId: 2 }).allowed, false, 'user scope cannot override device location binding');
+});
+
+test('null-location backoffice and owner_remote actors use explicit valid operational locations through user scope', () => {
+  for (const deviceType of ['backoffice', 'owner_remote'] as const) {
+    const db = openDb();
+    seedIdentityRoles(db);
+    const actor = seedActor(db, {
+      userId: `${deviceType}-user`,
+      sessionId: `${deviceType}-session`,
+      deviceId: `${deviceType}-device`,
+      deviceType,
+      locationId: null,
+      isRemote: deviceType === 'owner_remote',
+      scopeMode: 'all',
+    });
+    assignRole(db, actor.userId, 'cashier');
+
+    assert.equal(requireCapability(db, actor, 'sale.create').allowed, false, 'operational capability cannot infer a null target location');
+    assert.equal(requireCapability(db, actor, 'sale.create', { locationId: null }).allowed, false, 'explicit null must not bypass location requirement');
+    assert.equal(requireCapability(db, actor, 'sale.create', { locationId: 1 }).allowed, true, `${deviceType} can use an explicit valid in-scope location`);
+  }
+
+  const db = openDb();
+  seedIdentityRoles(db);
+  const selectedActor = seedActor(db, {
+    userId: 'unbound-selected-user',
+    sessionId: 'unbound-selected-session',
+    deviceId: 'unbound-selected-device',
+    deviceType: 'backoffice',
+    locationId: null,
+    scopeMode: 'selected',
+  });
+  assignRole(db, selectedActor.userId, 'cashier');
+  assert.equal(requireCapability(db, selectedActor, 'sale.create', { locationId: 2 }).allowed, false, 'unbound device still obeys selected user scope');
+  db.prepare('INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (?, ?)').run(selectedActor.userId, 2);
+  assert.equal(requireCapability(db, selectedActor, 'sale.create', { locationId: 2 }).allowed, true, 'unbound device can use explicit selected scope location');
 });
 
 test('remote-restricted capabilities require normal permission and remote.admin on remote sessions', () => {
@@ -499,13 +791,38 @@ test('remote-restricted capabilities require normal permission and remote.admin 
   insertUserOverride(db, actor.userId, 'sale.create', 'allow');
   assert.equal(
     requireCapability(db, actor, 'sale.create', { locationId: null }).allowed,
+    false,
+    'operational sale capability is location-required, so explicit null must fail closed even though it is not remote-restricted',
+  );
+  assert.equal(
+    requireCapability(db, actor, 'sale.create', { locationId: 1 }).allowed,
     true,
-    'operational sale capability must not automatically require remote.admin',
+    'the same remote actor can use a valid explicit operational location without remote.admin because sale.create is not remote-restricted',
   );
 
   const localActor = seedActor(db, { userId: 'local-user', sessionId: 'local-session', deviceId: 'local-device', isRemote: false });
   insertUserOverride(db, localActor.userId, 'payment.bank.manage', 'allow');
   assert.equal(requireCapability(db, localActor, 'payment.bank.manage', { locationId: null }).allowed, true);
+});
+
+test('evaluateActionPolicy fails closed for invalid session principal or malformed action type', () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100 }).decision, 'allow');
+
+  db.prepare('UPDATE auth_sessions SET revoked_at = ? WHERE id = ?').run('2098-01-01T00:00:00.000Z', actor.sessionId);
+  const invalidSession = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100 });
+  assert.equal(invalidSession.decision, 'deny');
+  assert.equal(invalidSession.ruleId, null);
+  assert.match(invalidSession.reason, /session|principal/i);
+
+  const db2 = openDb();
+  const validActor = seedActor(db2, { userId: 'user-2', sessionId: 'session-2', deviceId: 'device-2' });
+  for (const actionType of ['', '   ', 'bad action type', '*']) {
+    const decision = evaluateActionPolicy(db2, validActor, actionType, { locationId: 1, amountMinor: 100 });
+    assert.equal(decision.decision, 'deny', `malformed action type ${JSON.stringify(actionType)} must deny`);
+    assert.equal(decision.ruleId, null);
+  }
 });
 
 test('evaluateActionPolicy applies user role global precedence exactly', () => {
@@ -580,6 +897,25 @@ test('evaluateActionPolicy compares integer minor units with strict greater-than
     () => evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1 }),
     /amountMinor|integer/i,
   );
+});
+
+test('evaluateActionPolicy denies unsupported policy metric or malformed limit shape', () => {
+  for (const fixture of [
+    { id: 'unsupported-metric', metric: 'quantity', limitValue: '100', reasonPattern: /unsupported metric/i },
+    { id: 'malformed-limit', metric: 'amount_minor', limitValue: 'not-an-integer', reasonPattern: /unsupported|invalid|malformed/i },
+  ] as const) {
+    const db = openDb();
+    const actor = seedActor(db);
+    db.prepare(`
+      INSERT INTO auth_policy_rules(id, action_type, subject_type, subject_id, location_id, metric, operator, limit_value, requires_approval, deny, priority, active, created_by)
+      VALUES (?, 'sale.price_override', 'user', ?, NULL, ?, 'gt', ?, 1, 0, 0, 1, 'test-owner')
+    `).run(fixture.id, actor.userId, fixture.metric, fixture.limitValue);
+
+    const decision = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 101 });
+    assert.equal(decision.decision, 'deny', `${fixture.id} must fail closed`);
+    assert.equal(decision.ruleId, fixture.id);
+    assert.match(decision.reason, fixture.reasonPattern);
+  }
 });
 
 test('evaluateActionPolicy returns deny for deny rules allows when no rule matches and ignores inactive or wrong-scope rules', () => {

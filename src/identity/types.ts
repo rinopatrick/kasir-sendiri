@@ -59,11 +59,24 @@ export interface PermissionDefinition {
   remoteRestricted: boolean;
 }
 
-export interface InternalSurfacePermission {
+export type PermissionedInternalSurfaceCategory = 'read-model' | 'domain' | 'authorization-modifier';
+export type NonPermissionedInternalSurfaceCategory = 'system-process' | 'development-harness' | 'public-local-break-glass';
+
+export interface PermissionedInternalSurface {
+  category: PermissionedInternalSurfaceCategory;
   surface: string;
   permission: string;
   justification: string;
 }
+
+export interface NonPermissionedInternalSurface {
+  category: NonPermissionedInternalSurfaceCategory;
+  surface: string;
+  permission: null;
+  justification: string;
+}
+
+export type InternalSurfacePermission = PermissionedInternalSurface | NonPermissionedInternalSurface;
 
 export interface CapabilityContext {
   locationId?: number | null;
@@ -75,6 +88,10 @@ export interface ActionPolicyContext {
 }
 
 export interface ActionPolicyDecision {
+  /**
+   * Policy-overlay outcome only. `allow` means "no policy objection"; it is not
+   * permission authorization, and callers must still pass `requireCapability`.
+   */
   decision: 'allow' | 'deny' | 'require-approval';
   ruleId: string | null;
   reason: string;

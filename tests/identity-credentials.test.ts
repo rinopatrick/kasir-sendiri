@@ -26,8 +26,14 @@ function setConfig(db: DatabaseSync, key: string, value: unknown): void {
 }
 
 function expireLock(db: DatabaseSync, usernameKey = 'kasir', deviceId = 'dev-1'): void {
-  db.prepare('UPDATE auth_login_throttle SET locked_until = ? WHERE username_key = ? AND device_id = ?')
-    .run('2000-01-01T00:00:00.000Z', usernameKey, deviceId);
+  const row = db.prepare('SELECT locked_until, updated_at FROM auth_login_throttle WHERE username_key = ? AND device_id = ?')
+    .get(usernameKey, deviceId) as { locked_until: string; updated_at: string } | undefined;
+  assert.ok(row, 'test fixture requires an existing throttle row');
+  const durationMs = Date.parse(row.locked_until) - Date.parse(row.updated_at);
+  assert.ok(durationMs > 0, 'test fixture requires a valid positive lock snapshot');
+  const expiredStartMs = Date.parse('2000-01-01T00:00:00.000Z');
+  db.prepare('UPDATE auth_login_throttle SET locked_until = ?, updated_at = ? WHERE username_key = ? AND device_id = ?')
+    .run(new Date(expiredStartMs + durationMs).toISOString(), new Date(expiredStartMs).toISOString(), usernameKey, deviceId);
 }
 
 function assertLockDuration(lockedUntil: string | null, expectedMinutes: number, toleranceMs = 1500): void {
@@ -255,4 +261,158 @@ test('lockout error is generic and helpers never need to query auth_users', () =
   assert.ok(error instanceof Error);
   assert.equal(error.message, 'login temporarily locked');
   assert.equal(error.message.includes('definitely-not-a-user'), false);
+});
+
+test('password hashing supports explicit owner-legal minimums while default remains twelve', () => {
+  const tenCharacters = 'abcdefghij';
+  const elevenCharacters = 'abcdefghijk';
+
+  assert.throws(() => assertPasswordPolicy(tenCharacters), /12|twelve/i);
+  assert.throws(() => hashPassword(tenCharacters), /12|twelve/i);
+  assert.throws(() => hashPassword(elevenCharacters), /12|twelve/i);
+
+  assert.doesNotThrow(() => assertPasswordPolicy(tenCharacters, 10));
+  const tenVerifier = hashPassword(tenCharacters, 10);
+  assert.equal(verifyPassword(tenCharacters, tenVerifier), true);
+  const elevenVerifier = hashPassword(elevenCharacters, 11);
+  assert.equal(verifyPassword(elevenCharacters, elevenVerifier), true);
+
+  for (const policy of [9, 0, -1, 10.5, Number.NaN]) {
+    assert.throws(() => assertPasswordPolicy(tenCharacters, policy), /minimum|10|integer/i);
+    assert.throws(() => hashPassword(tenCharacters, policy), /minimum|10|integer/i);
+  }
+});
+
+test('pin hashing supports explicit configured lengths while default remains exactly six', () => {
+  for (const length of [4, 5, 7, 8] as const) {
+    const pin = '1'.repeat(length);
+    assert.throws(() => hashPin(pin), /exactly 6|6 digit/i, `length ${length} must not satisfy the implicit default`);
+    const verifier = hashPin(pin, length);
+    assert.equal(verifyPin(pin, verifier), true);
+    assert.throws(() => hashPin('1'.repeat(length + 1), length), /digit/i);
+  }
+
+  for (const lengthPolicy of [3, 9, 4.5, Number.NaN]) {
+    assert.throws(() => hashPin('1234', lengthPolicy), /length policy|4.*8|integer/i);
+  }
+});
+
+test('raising maxFailures after expired lock preserves snapshot and continuation doubles prior duration', () => {
+  const db = openDb();
+  for (let index = 0; index < 5; index += 1) registerLoginFailure(db, 'kasir', 'dev-1');
+  const initial = registerLoginFailure(db, 'kasir', 'dev-1');
+  assert.equal(initial.lockedUntil !== null, true, 'failure during active lock returns current lock');
+
+  expireLock(db);
+  setConfig(db, 'login.maxFailures', 8);
+  const snapshot = db.prepare('SELECT locked_until, updated_at, failed_count FROM auth_login_throttle WHERE username_key = ? AND device_id = ?')
+    .get('kasir', 'dev-1') as { locked_until: string; updated_at: string; failed_count: number };
+  assert.equal(snapshot.failed_count, 5);
+
+  for (const expectedCount of [6, 7]) {
+    const belowThreshold = registerLoginFailure(db, 'kasir', 'dev-1');
+    assert.equal(belowThreshold.lockedUntil, null, `failure count ${expectedCount} remains below raised threshold`);
+    const row = db.prepare('SELECT locked_until, updated_at, failed_count FROM auth_login_throttle WHERE username_key = ? AND device_id = ?')
+      .get('kasir', 'dev-1') as { locked_until: string; updated_at: string; failed_count: number };
+    assert.equal(row.failed_count, expectedCount);
+    assert.equal(row.locked_until, snapshot.locked_until, 'expired snapshot must survive below-threshold failures');
+    assert.equal(row.updated_at, snapshot.updated_at, 'updated_at is lock-state transition time, not failed-attempt time');
+  }
+
+  const thresholdReached = registerLoginFailure(db, 'kasir', 'dev-1');
+  assertLockDuration(thresholdReached.lockedUntil, 10);
+});
+
+test('lowering maxFailures after expired progression continues from actual prior duration', () => {
+  const db = openDb();
+  for (let index = 0; index < 5; index += 1) registerLoginFailure(db, 'kasir', 'dev-1');
+
+  expireLock(db);
+  const tenMinuteLock = registerLoginFailure(db, 'kasir', 'dev-1');
+  assertLockDuration(tenMinuteLock.lockedUntil, 10);
+
+  expireLock(db);
+  setConfig(db, 'login.maxFailures', 1);
+  const continuation = registerLoginFailure(db, 'kasir', 'dev-1');
+  assertLockDuration(continuation.lockedUntil, 20, 2000);
+});
+
+test('malformed expired prior lock snapshots fail closed at the sixty minute cap', () => {
+  for (const fixture of [
+    {
+      name: 'non-positive duration',
+      updatedAt: '2024-01-01T00:00:00.000Z',
+      lockedUntil: '2000-01-01T00:00:00.000Z',
+    },
+    {
+      name: 'over-cap duration',
+      updatedAt: '2000-01-01T00:00:00.000Z',
+      lockedUntil: '2000-01-01T01:01:00.000Z',
+    },
+    {
+      name: 'non-minute duration',
+      updatedAt: '2000-01-01T00:00:00.000Z',
+      lockedUntil: '2000-01-01T00:05:30.000Z',
+    },
+  ] as const) {
+    const db = openDb();
+    db.prepare(`
+      INSERT INTO auth_login_throttle(username_key, device_id, failed_count, locked_until, updated_at)
+      VALUES ('kasir', 'dev-1', 4, ?, ?)
+    `).run(fixture.lockedUntil, fixture.updatedAt);
+
+    const result = registerLoginFailure(db, 'kasir', 'dev-1');
+    assertLockDuration(result.lockedUntil, 60, 2000);
+  }
+});
+
+test('malformed stored active locked_until remains active and is not overwritten by attempts', () => {
+  const db = openDb();
+  db.prepare(`
+    INSERT INTO auth_login_throttle(username_key, device_id, failed_count, locked_until, updated_at)
+    VALUES ('kasir', 'dev-1', 5, 'not-a-date', '2024-01-01T00:00:00.000Z')
+  `).run();
+
+  assert.throws(() => assertLoginAllowed(db, 'kasir', 'dev-1'), /locked/i);
+  const result = registerLoginFailure(db, 'kasir', 'dev-1');
+  assert.equal(result.lockedUntil, 'not-a-date');
+  const row = db.prepare('SELECT failed_count, locked_until FROM auth_login_throttle WHERE username_key = ? AND device_id = ?')
+    .get('kasir', 'dev-1') as { failed_count: number; locked_until: string };
+  assert.equal(row.failed_count, 5);
+  assert.equal(row.locked_until, 'not-a-date');
+});
+
+test('malformed JSON config falls back to owner-approved throttle defaults', () => {
+  const db = openDb();
+  db.prepare('INSERT INTO auth_config(key, value_json, updated_by) VALUES (?, ?, NULL)').run('login.maxFailures', 'not-json');
+  db.prepare('INSERT INTO auth_config(key, value_json, updated_by) VALUES (?, ?, NULL)').run('login.initialLockMinutes', '{broken');
+
+  for (let index = 0; index < 4; index += 1) assert.equal(registerLoginFailure(db, 'kasir', 'dev-1').lockedUntil, null);
+  const fifth = registerLoginFailure(db, 'kasir', 'dev-1');
+  assertLockDuration(fifth.lockedUntil, 5, 2000);
+});
+
+test('throttle rows are separated by device id', () => {
+  const db = openDb();
+  for (let index = 0; index < 5; index += 1) registerLoginFailure(db, 'kasir', 'dev-1');
+  assert.throws(() => assertLoginAllowed(db, 'kasir', 'dev-1'), /locked/i);
+  assert.doesNotThrow(() => assertLoginAllowed(db, 'kasir', 'dev-2'));
+  assert.equal(registerLoginFailure(db, 'kasir', 'dev-2').lockedUntil, null);
+
+  const rows = db.prepare('SELECT username_key, device_id FROM auth_login_throttle ORDER BY device_id').all() as Array<{ username_key: string; device_id: string }>;
+  assert.deepEqual(rows.map((row) => ({ username_key: row.username_key, device_id: row.device_id })), [
+    { username_key: 'kasir', device_id: 'dev-1' },
+    { username_key: 'kasir', device_id: 'dev-2' },
+  ]);
+});
+
+test('high persisted failed_count remains capped at sixty minutes without exponent arithmetic overflow', () => {
+  const db = openDb();
+  db.prepare(`
+    INSERT INTO auth_login_throttle(username_key, device_id, failed_count, locked_until, updated_at)
+    VALUES ('kasir', 'dev-1', 1000000, '2000-01-01T01:00:00.000Z', '2000-01-01T00:00:00.000Z')
+  `).run();
+
+  const result = registerLoginFailure(db, 'kasir', 'dev-1');
+  assertLockDuration(result.lockedUntil, 60, 2000);
 });

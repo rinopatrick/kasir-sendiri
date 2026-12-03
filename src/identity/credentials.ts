@@ -7,23 +7,29 @@ const SCRYPT_P = 1;
 const KEY_LENGTH = 32;
 const SALT_LENGTH = 16;
 const MAXMEM = 64 * 1024 * 1024;
-const PASSWORD_MIN_LENGTH = 12;
+const PASSWORD_DEFAULT_MIN_LENGTH = 12;
+const PASSWORD_ABSOLUTE_MIN_LENGTH = 10;
 const PIN_DEFAULT_LENGTH = 6;
 const PIN_MIN_POLICY_LENGTH = 4;
 const PIN_MAX_POLICY_LENGTH = 8;
 const DEFAULT_MAX_FAILURES = 5;
 const DEFAULT_INITIAL_LOCK_MINUTES = 5;
 const MAX_LOCK_MINUTES = 60;
+const MINUTE_MS = 60_000;
+const LOCK_SNAPSHOT_TOLERANCE_MS = 5;
 const LOCKOUT_ERROR_MESSAGE = 'login temporarily locked';
 
 function assertPasswordString(password: string): void {
   if (typeof password !== 'string') throw new TypeError('password must be a string');
 }
 
-export function assertPasswordPolicy(password: string): void {
+export function assertPasswordPolicy(password: string, minLengthPolicy = PASSWORD_DEFAULT_MIN_LENGTH): void {
+  if (!Number.isInteger(minLengthPolicy) || minLengthPolicy < PASSWORD_ABSOLUTE_MIN_LENGTH) {
+    throw new TypeError(`password minimum length policy must be an integer of at least ${PASSWORD_ABSOLUTE_MIN_LENGTH}`);
+  }
   assertPasswordString(password);
-  if ([...password].length < PASSWORD_MIN_LENGTH) {
-    throw new Error(`password must be at least ${PASSWORD_MIN_LENGTH} characters`);
+  if ([...password].length < minLengthPolicy) {
+    throw new Error(`password must be at least ${minLengthPolicy} characters`);
   }
 }
 
@@ -67,8 +73,8 @@ function verifySecret(secret: string, verifier: string): boolean {
   return timingSafeEqual(candidate, expectedKey);
 }
 
-export function hashPassword(password: string): string {
-  assertPasswordPolicy(password);
+export function hashPassword(password: string, minLengthPolicy?: number): string {
+  assertPasswordPolicy(password, minLengthPolicy);
   return hashSecret(password);
 }
 
@@ -76,8 +82,8 @@ export function verifyPassword(password: string, verifier: string): boolean {
   return verifySecret(password, verifier);
 }
 
-export function hashPin(pin: string): string {
-  assertPinPolicy(pin);
+export function hashPin(pin: string, lengthPolicy?: number): string {
+  assertPinPolicy(pin, lengthPolicy);
   return hashSecret(pin);
 }
 
@@ -165,6 +171,46 @@ function upsertThrottleRow(
   `).run(usernameKey, deviceId, failedCount, lockedUntil, updatedAt);
 }
 
+function updateFailedCountOnly(db: DatabaseSync, usernameKey: string, deviceId: string, failedCount: number): void {
+  db.prepare('UPDATE auth_login_throttle SET failed_count = ? WHERE username_key = ? AND device_id = ?')
+    .run(failedCount, usernameKey, deviceId);
+}
+
+type PriorLockSnapshot =
+  | { kind: 'none' }
+  | { kind: 'valid'; durationMinutes: number }
+  | { kind: 'malformed' };
+
+function readPriorLockSnapshot(row: LoginThrottleRow | undefined): PriorLockSnapshot {
+  if (!row || row.locked_until === null) return { kind: 'none' };
+  const lockedUntilMs = Date.parse(row.locked_until);
+  const lockStartedMs = Date.parse(row.updated_at);
+  if (!Number.isFinite(lockedUntilMs) || !Number.isFinite(lockStartedMs)) return { kind: 'malformed' };
+
+  const durationMs = lockedUntilMs - lockStartedMs;
+  if (durationMs <= 0) return { kind: 'malformed' };
+  const remainderMs = durationMs % MINUTE_MS;
+  const lowerMinutes = (durationMs - remainderMs) / MINUTE_MS;
+  const roundsUp = remainderMs > (MINUTE_MS / 2);
+  const durationMinutes = lowerMinutes + (roundsUp ? 1 : 0);
+  const roundingDistanceMs = roundsUp ? MINUTE_MS - remainderMs : remainderMs;
+  const nearestMinuteMs = durationMinutes * MINUTE_MS;
+  if (durationMinutes < 1 || roundingDistanceMs > LOCK_SNAPSHOT_TOLERANCE_MS) {
+    return { kind: 'malformed' };
+  }
+  if (nearestMinuteMs > (MAX_LOCK_MINUTES * MINUTE_MS) + LOCK_SNAPSHOT_TOLERANCE_MS) {
+    return { kind: 'malformed' };
+  }
+  return { kind: 'valid', durationMinutes: Math.min(durationMinutes, MAX_LOCK_MINUTES) };
+}
+
+function nextLockMinutes(row: LoginThrottleRow | undefined, initialLockMinutes: number): number {
+  const snapshot = readPriorLockSnapshot(row);
+  if (snapshot.kind === 'malformed') return MAX_LOCK_MINUTES;
+  if (snapshot.kind === 'valid') return Math.min(MAX_LOCK_MINUTES, snapshot.durationMinutes * 2);
+  return initialLockMinutes;
+}
+
 export function registerLoginFailure(db: DatabaseSync, username: string, deviceId: string): { lockedUntil: string | null } {
   const usernameKey = normalizeUsername(username);
   const deviceKey = normalizeDeviceId(deviceId);
@@ -178,15 +224,21 @@ export function registerLoginFailure(db: DatabaseSync, username: string, deviceI
   }
 
   const failedCount = (row?.failed_count ?? 0) + 1;
-  let lockedUntil: string | null = null;
   if (failedCount >= config.maxFailures) {
-    const progressionStep = failedCount - config.maxFailures;
-    const lockMinutes = Math.min(MAX_LOCK_MINUTES, config.initialLockMinutes * (2 ** progressionStep));
-    lockedUntil = new Date(nowMs + lockMinutes * 60_000).toISOString();
+    const lockMinutes = nextLockMinutes(row, config.initialLockMinutes);
+    const lockedUntil = new Date(nowMs + (lockMinutes * MINUTE_MS)).toISOString();
+    upsertThrottleRow(db, usernameKey, deviceKey, failedCount, lockedUntil, nowIso);
+    return { lockedUntil };
   }
 
-  upsertThrottleRow(db, usernameKey, deviceKey, failedCount, lockedUntil, nowIso);
-  return { lockedUntil };
+  // updated_at is the last lock-state transition time, not a failed-attempt timestamp.
+  // Below-threshold failures must preserve any expired locked_until/updated_at snapshot.
+  if (row) {
+    updateFailedCountOnly(db, usernameKey, deviceKey, failedCount);
+  } else {
+    upsertThrottleRow(db, usernameKey, deviceKey, failedCount, null, nowIso);
+  }
+  return { lockedUntil: null };
 }
 
 export function clearLoginFailures(db: DatabaseSync, username: string, deviceId: string): void {

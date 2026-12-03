@@ -27,7 +27,7 @@ Invoke the skill when its phase arrives. Naming a skill is not enough; if the ha
 
 ### Review and ownership
 
-- Implementation stays serial; subagents are only for adversarial/read-only review and research.
+- Implementation stays serial. When Patrick explicitly authorizes implementation subagents for a module, use exactly one writing implementation subagent per task, one at a time; no parallel write subagents, and the main lane orchestrates, integrates, and verifies between tasks. Review/adversarial/research subagents remain read-only.
 - Every module stops at Patrick's ownership gate unless Patrick explicitly exempts that module.
 - Evidence from Ketoko teardown is behavioral reference only. Never copy decompiled implementation.
 - Parity rows move `evidence → spec → built → verified-in-store`; do not skip states silently.

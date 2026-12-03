@@ -337,6 +337,22 @@ test('lowering maxFailures after expired progression continues from actual prior
   assertLockDuration(continuation.lockedUntil, 20, 2000);
 });
 
+test('helper-written lock snapshot is an exact integral minute duration', () => {
+  const db = openDb();
+  for (let index = 0; index < 5; index += 1) registerLoginFailure(db, 'kasir', 'dev-1');
+
+  const row = db.prepare('SELECT locked_until, updated_at FROM auth_login_throttle WHERE username_key = ? AND device_id = ?')
+    .get('kasir', 'dev-1') as { locked_until: string; updated_at: string };
+  const lockedUntilMs = Date.parse(row.locked_until);
+  const lockStartedMs = Date.parse(row.updated_at);
+  assert.equal(Number.isFinite(lockedUntilMs), true);
+  assert.equal(Number.isFinite(lockStartedMs), true);
+  const durationMs = lockedUntilMs - lockStartedMs;
+  assert.equal(durationMs, 5 * 60_000);
+  assert.equal(durationMs % 60_000, 0);
+  assert.equal(Number.isInteger(durationMs / 60_000), true);
+});
+
 test('malformed expired prior lock snapshots fail closed at the sixty minute cap', () => {
   for (const fixture of [
     {
@@ -353,6 +369,21 @@ test('malformed expired prior lock snapshots fail closed at the sixty minute cap
       name: 'non-minute duration',
       updatedAt: '2000-01-01T00:00:00.000Z',
       lockedUntil: '2000-01-01T00:05:30.000Z',
+    },
+    {
+      name: 'five minutes plus four milliseconds',
+      updatedAt: '2000-01-01T00:00:00.000Z',
+      lockedUntil: '2000-01-01T00:05:00.004Z',
+    },
+    {
+      name: 'five minutes fifty-nine seconds nine hundred ninety-five milliseconds',
+      updatedAt: '2000-01-01T00:00:00.000Z',
+      lockedUntil: '2000-01-01T00:05:59.995Z',
+    },
+    {
+      name: 'sixty minutes plus one millisecond',
+      updatedAt: '2000-01-01T00:00:00.000Z',
+      lockedUntil: '2000-01-01T01:00:00.001Z',
     },
   ] as const) {
     const db = openDb();

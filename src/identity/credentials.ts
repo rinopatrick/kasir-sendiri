@@ -16,7 +16,6 @@ const DEFAULT_MAX_FAILURES = 5;
 const DEFAULT_INITIAL_LOCK_MINUTES = 5;
 const MAX_LOCK_MINUTES = 60;
 const MINUTE_MS = 60_000;
-const LOCK_SNAPSHOT_TOLERANCE_MS = 5;
 const LOCKOUT_ERROR_MESSAGE = 'login temporarily locked';
 
 function assertPasswordString(password: string): void {
@@ -188,20 +187,12 @@ function readPriorLockSnapshot(row: LoginThrottleRow | undefined): PriorLockSnap
   if (!Number.isFinite(lockedUntilMs) || !Number.isFinite(lockStartedMs)) return { kind: 'malformed' };
 
   const durationMs = lockedUntilMs - lockStartedMs;
-  if (durationMs <= 0) return { kind: 'malformed' };
-  const remainderMs = durationMs % MINUTE_MS;
-  const lowerMinutes = (durationMs - remainderMs) / MINUTE_MS;
-  const roundsUp = remainderMs > (MINUTE_MS / 2);
-  const durationMinutes = lowerMinutes + (roundsUp ? 1 : 0);
-  const roundingDistanceMs = roundsUp ? MINUTE_MS - remainderMs : remainderMs;
-  const nearestMinuteMs = durationMinutes * MINUTE_MS;
-  if (durationMinutes < 1 || roundingDistanceMs > LOCK_SNAPSHOT_TOLERANCE_MS) {
+  if (durationMs <= 0 || durationMs % MINUTE_MS !== 0) return { kind: 'malformed' };
+  const durationMinutes = durationMs / MINUTE_MS;
+  if (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > MAX_LOCK_MINUTES) {
     return { kind: 'malformed' };
   }
-  if (nearestMinuteMs > (MAX_LOCK_MINUTES * MINUTE_MS) + LOCK_SNAPSHOT_TOLERANCE_MS) {
-    return { kind: 'malformed' };
-  }
-  return { kind: 'valid', durationMinutes: Math.min(durationMinutes, MAX_LOCK_MINUTES) };
+  return { kind: 'valid', durationMinutes };
 }
 
 function nextLockMinutes(row: LoginThrottleRow | undefined, initialLockMinutes: number): number {

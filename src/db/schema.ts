@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -203,6 +203,192 @@ CREATE TRIGGER payment_allocations_no_delete BEFORE DELETE ON payment_allocation
 END;
 `;
 
+const MIGRATION_0006 = `
+CREATE TABLE auth_users (
+  id TEXT PRIMARY KEY,
+  username TEXT COLLATE NOCASE NOT NULL UNIQUE,
+  display_name TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('active','disabled','suspended')),
+  password_verifier TEXT NOT NULL,
+  pin_verifier TEXT,
+  pin_enabled INTEGER NOT NULL DEFAULT 0 CHECK (pin_enabled IN (0,1)),
+  must_change_password INTEGER NOT NULL DEFAULT 0 CHECK (must_change_password IN (0,1)),
+  location_scope_mode TEXT NOT NULL DEFAULT 'all' CHECK (location_scope_mode IN ('all','selected')),
+  auth_version INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  disabled_at TEXT,
+  disabled_reason TEXT
+);
+CREATE TABLE auth_roles (
+  id TEXT PRIMARY KEY,
+  key TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  system INTEGER NOT NULL DEFAULT 0 CHECK (system IN (0,1)),
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1))
+);
+CREATE TABLE auth_user_roles (
+  user_id TEXT NOT NULL REFERENCES auth_users(id),
+  role_id TEXT NOT NULL REFERENCES auth_roles(id),
+  assigned_by TEXT REFERENCES auth_users(id),
+  assigned_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (user_id, role_id)
+);
+CREATE TABLE auth_role_permissions (
+  role_id TEXT NOT NULL REFERENCES auth_roles(id),
+  permission_key TEXT NOT NULL,
+  effect TEXT NOT NULL CHECK (effect IN ('allow','deny')),
+  PRIMARY KEY (role_id, permission_key)
+);
+CREATE TABLE auth_user_permission_overrides (
+  user_id TEXT NOT NULL REFERENCES auth_users(id),
+  permission_key TEXT NOT NULL,
+  effect TEXT NOT NULL CHECK (effect IN ('allow','deny')),
+  reason TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (user_id, permission_key)
+);
+CREATE TABLE auth_user_location_scopes (
+  user_id TEXT NOT NULL REFERENCES auth_users(id),
+  location_id INTEGER NOT NULL REFERENCES locations(id),
+  PRIMARY KEY (user_id, location_id)
+);
+CREATE TABLE auth_devices (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  type TEXT NOT NULL CHECK (type IN ('counter','backoffice','owner_remote')),
+  location_id INTEGER REFERENCES locations(id),
+  status TEXT NOT NULL CHECK (status IN ('active','revoked')),
+  secret_hash TEXT NOT NULL,
+  enrolled_by TEXT REFERENCES auth_users(id),
+  enrolled_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  revoked_at TEXT,
+  revocation_reason TEXT
+);
+CREATE TABLE auth_device_enrollments (
+  id TEXT PRIMARY KEY,
+  code_hash TEXT NOT NULL UNIQUE,
+  code_salt TEXT NOT NULL,
+  device_name TEXT NOT NULL,
+  device_type TEXT NOT NULL CHECK (device_type IN ('counter','backoffice','owner_remote')),
+  location_id INTEGER REFERENCES locations(id),
+  created_by TEXT NOT NULL REFERENCES auth_users(id),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_device_id TEXT REFERENCES auth_devices(id)
+);
+CREATE TABLE auth_sessions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES auth_users(id),
+  device_id TEXT NOT NULL REFERENCES auth_devices(id),
+  token_hash TEXT NOT NULL UNIQUE,
+  csrf_hash TEXT NOT NULL,
+  auth_version INTEGER NOT NULL,
+  is_remote INTEGER NOT NULL DEFAULT 0 CHECK (is_remote IN (0,1)),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  last_seen_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  expires_at TEXT NOT NULL,
+  idle_expires_at TEXT NOT NULL,
+  revoked_at TEXT,
+  revocation_reason TEXT
+);
+CREATE TABLE auth_config (
+  key TEXT PRIMARY KEY,
+  value_json TEXT NOT NULL,
+  updated_by TEXT REFERENCES auth_users(id),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE auth_login_throttle (
+  username_key TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  failed_count INTEGER NOT NULL DEFAULT 0,
+  locked_until TEXT,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  PRIMARY KEY (username_key, device_id)
+);
+CREATE TABLE auth_policy_rules (
+  id TEXT PRIMARY KEY,
+  action_type TEXT NOT NULL,
+  subject_type TEXT NOT NULL CHECK (subject_type IN ('global','role','user')),
+  subject_id TEXT,
+  location_id INTEGER REFERENCES locations(id),
+  metric TEXT NOT NULL DEFAULT 'amount_minor',
+  operator TEXT NOT NULL DEFAULT 'gt' CHECK (operator IN ('gt')),
+  limit_value TEXT,
+  requires_approval INTEGER NOT NULL DEFAULT 0 CHECK (requires_approval IN (0,1)),
+  deny INTEGER NOT NULL DEFAULT 0 CHECK (deny IN (0,1)),
+  priority INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1 CHECK (active IN (0,1)),
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE approvals (
+  id TEXT PRIMARY KEY,
+  action_type TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected','expired','cancelled','revoked','consumed')),
+  payload_version INTEGER NOT NULL,
+  payload_hash TEXT NOT NULL,
+  payload_snapshot_json TEXT NOT NULL,
+  payload_summary_json TEXT NOT NULL,
+  requester_user_id TEXT NOT NULL REFERENCES auth_users(id),
+  requester_session_id TEXT NOT NULL,
+  requester_device_id TEXT NOT NULL,
+  requester_location_id INTEGER,
+  request_reason TEXT NOT NULL,
+  requested_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  expires_at TEXT NOT NULL,
+  approver_user_id TEXT REFERENCES auth_users(id),
+  approver_session_id TEXT,
+  approver_device_id TEXT,
+  decision_reason TEXT,
+  decided_at TEXT,
+  code_hash TEXT,
+  code_salt TEXT,
+  code_expires_at TEXT,
+  wrong_attempts INTEGER NOT NULL DEFAULT 0,
+  consumed_at TEXT,
+  consumed_by TEXT,
+  consumed_session_id TEXT,
+  consume_idempotency_key TEXT UNIQUE,
+  revoked_at TEXT,
+  revoked_by TEXT,
+  revoke_reason TEXT
+);
+CREATE TABLE audit_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  occurred_at TEXT NOT NULL,
+  actor_user_id TEXT,
+  actor_session_id TEXT,
+  actor_device_id TEXT,
+  location_id INTEGER,
+  is_remote INTEGER CHECK (is_remote IS NULL OR is_remote IN (0,1)),
+  action TEXT NOT NULL,
+  object_type TEXT,
+  object_id TEXT,
+  outcome TEXT NOT NULL CHECK (outcome IN ('success','denied','error')),
+  reason TEXT,
+  before_json TEXT,
+  after_json TEXT,
+  payload_hash TEXT,
+  approval_id TEXT,
+  correlation_id TEXT,
+  network_context_json TEXT
+);
+CREATE INDEX audit_events_action_idx ON audit_events(action, occurred_at);
+CREATE INDEX audit_events_actor_idx ON audit_events(actor_user_id, occurred_at);
+CREATE INDEX audit_events_object_idx ON audit_events(object_type, object_id, occurred_at);
+CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON audit_events BEGIN
+  SELECT RAISE(ABORT, 'audit immutable: append correction events instead');
+END;
+CREATE TRIGGER audit_events_no_delete BEFORE DELETE ON audit_events BEGIN
+  SELECT RAISE(ABORT, 'audit immutable: append correction events instead');
+END;
+`;
+
 function userVersion(db: DatabaseSync): number {
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
   return row?.user_version ?? 0;
@@ -226,6 +412,7 @@ export function applyMigrations(db: DatabaseSync): void {
     if (versionInTransaction < 3) db.exec(MIGRATION_0003);
     if (versionInTransaction < 4) db.exec(MIGRATION_0004);
     if (versionInTransaction < 5) db.exec(MIGRATION_0005);
+    if (versionInTransaction < 6) db.exec(MIGRATION_0006);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

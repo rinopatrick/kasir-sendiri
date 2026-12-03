@@ -14,6 +14,7 @@ Status: draft untuk owner gate; documentation-only. Spec ini menurunkan modul `c
 8. Ketoko migration evidence `docs/discovery/behavior/migrasi-ekspor-data.md`: template pelanggan dan saldo awal piutang memuat referensi customer/faktur/tanggal/jatuh tempo/sisa/tipe.
 9. Owner practice evidence: pelanggan kredit dominan institusi, tempo berbeda per pelanggan, pembayaran sering dicatat belakangan, reminder proaktif diferensiasi, HOLD/block praktik nyata tetapi pelanggan tepat waktu tidak boleh diganggu.
 10. ADR 0007/0008: visibilitas/audit di atas pembatasan buta; produk POS ritel generik; tidak ada policy atau jumlah dimensi hardcode satu toko.
+11. Owner gate `customer-credit-policy` 2026-12-03: default customer/tier adalah `umum`; default credit disabled; manual hold block-only; contact person optional; duplicate warning + manual merge masuk V1; equality `>` disetujui; type berbeda dari tier/group komersial. Screenshot owner tentang grup pelanggan Ketoko dengan Potongan/Level Harga adalah behavioral reference saja, bukan requirement menyalin rows/nama persis.
 
 ## Objective
 
@@ -24,7 +25,7 @@ Setelah modul ini ada, admin/owner dapat mengelola pelanggan individu/institusi 
 1. Customer adalah counterparty party master. Supplier/employee/owner-counterparty dapat memakai konsep party yang lebih generic nanti, tetapi modul ini hanya mengimplementasikan customer/credit policy.
 2. `customer_type` dan `customer_tier` adalah dua konsep berbeda:
    - type: klasifikasi identitas/bentuk pihak, seed `individual` dan `organization`;
-   - tier/group: klasifikasi komersial/risiko untuk policy, misalnya grup pelanggan. Seed dapat minimal dan admin dapat menambah.
+   - tier/group: klasifikasi komersial/risiko untuk policy, misalnya grup pelanggan. Owner memutuskan seed/default category adalah `umum`; tier lain dapat dibuat admin. Evidence Ketoko menunjukkan grup komersial dapat berhubungan dengan Potongan/Level Harga, tetapi pricing/discount engine berada di luar scope modul ini.
 3. Dimensi limit inti mengikuti evidence/owner decisions: nominal outstanding, jumlah dokumen open, dan overdue tolerance days. Struktur harus extensible, tetapi custom dimension engine penuh tidak perlu dibangun sebelum ada evidence kebutuhan.
 4. Customer master bukan CRM lengkap, pricing engine, loyalty engine, tax filing, atau reminder engine.
 5. Default due days global awal tetap 10 hari configurable sesuai owner decision sebelumnya.
@@ -57,7 +58,7 @@ Customer minimum:
 - phone/email/address/city/region optional;
 - notes internal optional;
 - identity/source: dibuat dari `admin`, `cashier_inline`, `migration_import`, atau sumber resmi lain;
-- verification status (`unverified`, `verified`, atau model setara) bila owner menyetujui workflow verifikasi;
+- verification status (`unverified`, `verified`, atau model setara); default `unverified` informational/warning dan tidak auto-block;
 - external reference/migration source reference nullable;
 - created/updated actor/device/location/time metadata yang immutable sebagai audit, bukan overwrite history.
 
@@ -84,7 +85,7 @@ Seed minimum:
 - `individual`;
 - `organization`.
 
-Type configurable/extensible oleh admin berpermission. Type menggambarkan bentuk counterparty dan dapat memiliki requirement metadata, misalnya apakah contact person direkomendasikan/diwajibkan. Requirement ini adalah business policy configurable, bukan hardcode.
+Type configurable/extensible oleh admin berpermission. Type menggambarkan bentuk counterparty, bukan tiering bisnis. Type dapat memiliki metadata requirement optional, tetapi owner memutuskan contact person **tidak wajib secara default** untuk individual/organization/credit customer; credit enablement tidak bergantung pada minimal contact person kecuali admin sengaja mengkonfigurasi business rule masa depan.
 
 ### 4. Customer tier/group
 
@@ -97,7 +98,7 @@ Tier/group configurable master data:
 - policy override set per tier;
 - audit perubahan.
 
-Tier adalah level resolution policy antara global dan customer. Seed tidak perlu banyak; produk tidak boleh meng-hardcode jumlah tier.
+Tier adalah level resolution policy antara global dan customer. Seed/default wajib minimal `umum`; customer baru masuk `umum` bila admin tidak mengatur lain. Nama/rows komersial seperti General/Bronze/Silver/Gold hanya contoh behavioral reference dan tidak boleh menjadi hard requirement atau hardcoded count. Tier dapat berkaitan dengan pricing/discount di produk lain/masa depan, tetapi implementation price-level/discount engine bukan scope `customer-credit-policy`.
 
 ### 5. Credit control customer
 
@@ -111,7 +112,7 @@ Per customer:
 - notes/reason credit internal;
 - policy version/effective updated metadata.
 
-Default `credit_enabled` untuk customer baru adalah konfigurasi admin. Rekomendasi draft: `false` untuk inline cashier creation kecuali owner memilih default lain, karena permission kredit adalah admin surface. Owner perlu memutuskan ini di gate.
+Keputusan owner final: customer baru default masuk tier/category `umum`, dan default `credit_enabled` untuk customer/umum adalah **false**. Pelanggan umum tidak bisa kredit secara default. Ini tetap business policy configurable: admin/owner berpermission dapat mengubah default atau mengaktifkan kredit untuk kategori/customer tertentu, dengan audit penuh.
 
 ## Limit dimensions dan semantics exact
 
@@ -186,7 +187,7 @@ Contoh:
 Manual hold adalah data policy customer, bukan komentar bebas:
 
 - state active/inactive;
-- mode `block` untuk V1; mode warn-only dapat ditambah kemudian bila owner memutuskan perlu;
+- mode `block` untuk V1 sesuai keputusan owner; warn-only hold tidak perlu untuk V1;
 - reason wajib;
 - created/changed actor, device/location, timestamp;
 - optional valid-until;
@@ -242,16 +243,31 @@ Minimum inline fields:
 
 - display name;
 - type (`individual`/`organization` atau default yang admin konfigurasi);
-- phone atau contact person minimal bila policy menghendaki;
+- phone/contact person optional/informational bila user mengisi; tidak wajib secara default;
 - notes/reference optional.
 
 Boundary kontrol:
 
 - Kasir tidak boleh mengatur `credit_enabled`, limit, enforcement override, tier policy, atau manual hold kecuali ia memang punya permission admin yang sama. UI kasir tidak boleh menampilkan permukaan itu sebagai bagian normal inline creation.
 - Record inline harus jelas sumbernya (`cashier_inline`) dan audit actor/device/location.
-- Duplicate warning harus ada bila nama/phone mirip, tetapi exact duplicate matching/merge adalah owner/open implementation decision.
+- Duplicate warning wajib ada bila nama/phone mirip. Merge/resolution manual masuk V1 sesuai keputusan owner; tidak ada auto-merge.
 - Customer inline dapat digunakan untuk cash sale. Apakah dapat langsung digunakan untuk credit tergantung effective `credit_enabled` default dan approval/exception flow.
-- Verification status default `unverified` bila workflow verification disetujui. Apakah unverified memengaruhi credit adalah policy configurable; rekomendasi draft: warning saja, bukan block otomatis, sampai owner memutuskan.
+- Verification status default `unverified`. Keputusan owner final: `unverified` tidak boleh auto-block; ia warning/informational saja kecuali admin/owner mengkonfigurasi business rule berbeda.
+
+## Duplicate warning dan manual merge/resolution V1
+
+Owner memutuskan duplicate handling V1 bukan warning-only. Kontrak minimum:
+
+1. **Warning non-destructive.** Saat create/edit/inline creation, sistem memperingatkan kandidat duplikat berdasarkan nama/phone yang dinormalisasi dan/atau kemiripan deterministic yang implementation plan definisikan. Warning tidak memblokir otomatis dan tidak melakukan merge.
+2. **Resolution manual eksplisit.** Merge hanya dapat dijalankan user berpermission. User memilih canonical/surviving customer dan satu atau lebih duplicate/merged-away customer secara eksplisit.
+3. **Preview dampak sebelum commit.** UI/API harus menampilkan dampak pada open receivables, closed/historical documents, sales/payment history, contact persons, verification/credit status, holds, dan future references sebelum user confirm.
+4. **Credit policy tidak silently naik.** Default canonical mempertahankan credit policy-nya. Jika duplicate memiliki `credit_enabled`, limit, due days, tier, atau hold berbeda, konflik harus terlihat; perubahan policy canonical hanya boleh bila user berpermission memilih eksplisit dan audit mencatat old→new. Merge tidak boleh diam-diam membuat customer menjadi credit-enabled.
+5. **Tidak ada auto-merge/delete.** Duplicate customer tidak dihapus. Record merged-away diberi status terminal seperti `merged`, `merged_into` reference, timestamp/actor/reason, dan tidak dapat dipakai untuk dokumen baru.
+6. **Immutability/lineage.** Posted sales/receivables/payments/journal lines tidak boleh direwrite untuk memalsukan history. Read model harus dapat menampilkan effective canonical customer sekaligus original customer/merge lineage. Referensi dokumen lama tetap dapat di-drill-down.
+7. **Atomic dan idempotent.** Merge plan, policy conflict choices, status changes, dan audit event commit atomically. Retry dengan idempotency key/payload sama mengembalikan hasil awal; payload berbeda ditolak. Concurrent merge pada customer yang sama harus conflict, bukan double-merge.
+8. **Audit penuh.** Audit mencatat canonical, merged-away ids, reason, actor/approver, waktu/device/location, impact counts, policy choices, dan merge plan/version.
+
+Exact matching score, UI batching, dan apakah unmerge tooling tersedia adalah implementation-plan detail; tidak boleh mengorbankan invariant di atas.
 
 ## Admin UI minimum
 
@@ -278,7 +294,14 @@ UI customer+limit harus operasional, bukan schema tanpa permukaan admin.
 - manage types/tiers active status, names, descriptions;
 - edit global defaults;
 - edit tier override policy;
-- tidak ada hardcoded tier count/names.
+- tidak ada hardcoded tier count/names; seed/default `umum` jelas dan dapat digunakan tanpa konfigurasi tambahan.
+
+### Duplicate resolution UI
+
+- menampilkan kandidat duplikat dan alasan kemiripan;
+- memilih canonical/surviving customer eksplisit;
+- preview impact counts/konflik credit policy sebelum commit;
+- confirm berpermission, teraudit, dan tidak ada auto-merge/delete.
 
 ### Manual hold UI
 
@@ -298,7 +321,7 @@ Permission keys exact dapat diturunkan di implementation plan, tetapi capability
 - manage tier/type/global enforcement;
 - set/unset manual hold;
 - read customer credit audit;
-- merge/resolve duplicates bila fitur itu masuk scope implementation.
+- merge/resolve duplicates secara manual dengan preview dampak dan audit penuh.
 
 Audit append-only minimum:
 
@@ -309,6 +332,7 @@ Audit append-only minimum:
 - perubahan due days/limit/action/global/tier/customer policy;
 - manual hold set/unset/change;
 - inline creation source and verification status change;
+- duplicate merge plan/commit, canonical/merged-away mapping, policy conflict choices, dan impact counts;
 - evaluation warn/block/approval override references;
 - sensitive read/export sesuai identity-access policy.
 
@@ -367,9 +391,12 @@ Audit harus menjawab actor, approver bila ada, action, object, old→new, reason
 
 ### Inline/admin/audit
 
-- Kasir berpermission dapat membuat customer minimal inline tanpa akses ke credit controls.
+- Kasir berpermission dapat membuat customer minimal inline tanpa akses ke credit controls; default tier `umum` dan default credit disabled berlaku.
 - Admin UI minimum dapat mengedit customer+limit dan melihat effective policy.
 - Semua perubahan credit policy/hold/type/tier/global config audit old→new dan permissioned.
+- Duplicate warning muncul; manual merge permissioned/atomic/idempotent, mempertahankan lineage, tidak auto-merge/delete, dan tidak silently menaikkan credit policy.
+- Contact person optional terbukti tidak menghalangi creation/credit enablement default.
+- `unverified` default warning/informational dan tidak auto-block kecuali policy diubah admin berpermission.
 - Unauthorized negative tests membuktikan server-side enforcement, bukan UI-only.
 
 ## Commands
@@ -418,15 +445,22 @@ Implementation nanti wajib menambah test customer/policy/evaluation/inline/admin
 - Tax calculation/e-faktur.
 - Full CRM marketing/consent management.
 
-## Open questions untuk owner gate
+## Keputusan owner final 2026-12-03
 
-1. **Default `credit_enabled` customer baru.** Rekomendasi draft: `false` untuk inline cashier creation kecuali admin/owner mengubah default; perlu keputusan final.
-2. **Manual hold mode.** Apakah V1 cukup block-only, atau perlu mode warn juga?
-3. **Verification workflow.** Apakah status unverified informational saja, warning, atau dapat menjadi block condition configurable?
-4. **Contact person requirement.** Apakah organization wajib minimal satu contact person sebelum credit enabled, atau hanya warning/rekomendasi?
-5. **Duplicate handling.** Apakah V1 cukup warning kemiripan nama/phone, atau merge/duplicate resolution harus masuk implementation pertama?
-6. **Equality semantics.** Rekomendasi draft: enforcement terpicu saat projected value `>` limit, jadi limit adalah maksimum yang masih boleh. Perlu konfirmasi.
-7. **Seed tiers/types.** Apakah cukup seed type `individual`/`organization` tanpa tier bisnis awal, atau owner ingin seed tier tertentu?
+1. Customer baru default masuk tier/category `umum`; default `credit_enabled` untuk customer/umum adalah false, configurable oleh admin/owner berpermission dengan audit.
+2. Manual hold V1 block-only; warn-only hold deferred.
+3. Verification configurable; default `unverified` warning/informational dan tidak auto-block.
+4. Contact person optional/informational; tidak menjadi hard requirement default untuk credit/organization.
+5. Duplicate warning dan manual merge/resolution masuk V1; tidak ada auto-merge, canonical eksplisit, preview dampak wajib, lineage/audit lama tidak hilang.
+6. Limit adalah maksimum inklusif yang masih boleh; enforcement terpicu saat projected value `>` limit.
+7. `individual`/`organization` adalah customer type, bukan tier bisnis. Tier/group komersial configurable; seed/default `umum`; evidence Potongan/Level Harga Ketoko adalah behavioral reference, sedangkan pricing/discount engine di luar scope modul ini.
+
+## Pertanyaan teknis untuk implementation plan, bukan decision produk yang masih terbuka
+
+1. Exact duplicate normalization/scoring dan deterministic tie-breaker.
+2. Exact merge plan schema, conflict UI, concurrency locking, dan apakah unmerge tooling dibutuhkan kemudian.
+3. Exact permission keys dan apakah merge memerlukan approver berbeda untuk customer credit-enabled.
+4. Exact verification status workflow ringan yang tidak merepotkan kasir.
 
 ## Gerbang owner berikutnya
 

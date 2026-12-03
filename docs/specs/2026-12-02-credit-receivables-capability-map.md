@@ -22,7 +22,7 @@ Owner/admin toko mendapat sistem kredit pelanggan yang production-grade: identit
 
 | Module id | Responsibility | Depends on | Spec status |
 |---|---|---|---|
-| `identity-access` | User bernama, role/capability registry, authentication/authorization server-side, permission boolean + threshold + approval, coverage endpoint total, device/location actor context, security audit trail, approval/exception object | — | draft ditulis di `2026-12-03-identity-access.md`; menunggu owner gate |
+| `identity-access` | User bernama, role/capability registry, authentication/authorization server-side, permission boolean + threshold + approval, coverage endpoint total, device/location actor context, security audit trail, approval/exception object | — | target contract diamend sesuai owner gate di `2026-12-03-identity-access.md`; implementasi masih terkunci |
 | `accounting-core` | Chart of accounts, journal double-entry balanced, immutable posted journal, reversal-only correction, posting rules/map, akun piutang dan kas/bank, counterparty/location dimensions | `identity-access` | belum ditulis; prerequisite |
 | `customer-credit-policy` | Master pelanggan institusi/individu, tipe/tier configurable, contact person, `credit_enabled`, payment term/default due days, limit dimensions, enforcement matrix global/tier/customer, manual hold, audit perubahan kredit | `identity-access`, `accounting-core` | belum ditulis; dipecah dari spec piutang lama |
 | `receivables-core` | Kanal kredit di sale, dokumen piutang system-generated per faktur/opening source, cicilan multi-faktur, counter vs backoffice payment, tender vs allocation, journal consequences piutang/kas/bank, read model open items minimum | `customer-credit-policy` | direvisi di `2026-12-02-piutang-pelanggan-kredit.md` |
@@ -110,4 +110,4 @@ Pertanyaan berikut harus dijawab di spec modul masing-masing, bukan dengan diam-
 
 Owner gate 2026-12-03 sudah menyetujui module boundary dan build order di atas, menyetujui penulisan spec `identity-access` lalu `accounting-core`, serta menerima `receivables-core` yang direvisi sebagai kontrak target tanpa membuka implementasi.
 
-Lane `identity-access` sudah menghasilkan draft `docs/specs/2026-12-03-identity-access.md`. Gerbang berikutnya adalah review/approval spec tersebut. Implementasi tetap terkunci; setelah `identity-access` disetujui sebagai kontrak target, lane docs berikutnya adalah spec `accounting-core`, tetap docs-only sampai owner gate eksplisit.
+Lane `identity-access` sudah menghasilkan draft `docs/specs/2026-12-03-identity-access.md` dan owner sudah memberi keputusan final untuk amend credential/PIN, remote full admin, approval delivery, recovery, serta doctrine configurable-vs-invariant. Implementasi tetap terkunci. Lane docs berikutnya adalah spec `accounting-core`, tetap docs-only sampai owner gate eksplisit.

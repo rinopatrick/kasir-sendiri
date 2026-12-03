@@ -12,6 +12,7 @@ Status: draft untuk owner gate 2026-12-03. Dokumentasi-only. **Tidak ada impleme
 6. ADR 0009: remote visibility harus bekerja dari mana saja, tetapi network access tidak menggantikan authentication/authorization aplikasi.
 7. ADR 0011: auth/permission dan accounting production-grade adalah prerequisite piutang.
 8. Design deployment: POS tetap local-first/offline; overlay network seperti NetBird hanya lapisan akses remote, bukan identity provider dan bukan authorization boundary.
+9. Owner gate `identity-access` 2026-12-03: user/role/permission configurable; username + password wajib; PIN optional/configurable; remote full admin boleh sebagai permission eksplisit yang aman; approval V1 cukup in-app queue + one-time numeric code; business guardrails configurable, tetapi security/evidence invariant tidak dapat dimatikan.
 
 ## Objective
 
@@ -31,7 +32,7 @@ Success berarti toko dapat memakai user bernama tanpa akun kasir bersama, owner 
 2. Server lokal Node tetap menjadi boundary otoritas. “Server-side” berarti service/domain boundary yang tidak dapat diubah client, bukan harus cloud.
 3. Satu installation per lokasi/toko pada V1 deployment; location di dalam satu installation dapat lebih dari satu. User dapat dibatasi ke location tertentu.
 4. Remote owner visibility tetap memakai overlay network yang diputuskan di lane deployment; `identity-access` hanya menjamin autentikasi/otorisasi aplikasi.
-5. Password/secret policy harus realistis untuk kasir non-teknis. Spec ini membedakan credential penuh dan PIN cepat opsional; exact UX adalah open decision, tetapi invariant keamanannya tidak boleh dikorbankan.
+5. Password/secret policy harus realistis untuk kasir non-teknis. Username + password adalah credential wajib; PIN cepat adalah opsi configurable yang dapat dinonaktifkan admin berpermission. Invariant keamanan tidak boleh dikorbankan oleh UX.
 6. Modul ini menyiapkan approval generic yang dipakai credit/price/discount/refund/stock/migration. Ia tidak mengimplementasikan business policy modul-modul itu.
 
 ## Scope V1
@@ -40,7 +41,7 @@ Success berarti toko dapat memakai user bernama tanpa akun kasir bersama, owner 
 
 - User adalah manusia bernama/unik. Tidak ada akun kasir bersama untuk operasional normal.
 - User memiliki status `active`, `disabled`, `locked`/`suspended` sesuai state machine eksplisit; user disabled tidak dapat login atau memakai session lama.
-- Role adalah bundle permission yang admin/owner dapat konfigurasi. Seed awal minimum: `owner`, `admin`, `cashier`.
+- Role adalah bundle permission yang admin/owner berpermission dapat konfigurasi. Seed awal `owner`, `admin`, `cashier` hanya default, bukan business policy saklek; role, permission assignment, dan user-specific override dapat dikustom selama seluruh perubahan berpermission dan teraudit.
 - Permission assignment mendukung role dan user-specific override bila memang dibutuhkan. Setiap perubahan teraudit old→new, actor, approver bila sensitif, reason, waktu, device/location.
 - Owner/break-glass minimal selalu dapat membaca audit dan tidak dapat dikunci keluar oleh admin biasa. Sistem harus menolak konfigurasi yang menghapus owner/break-glass terakhir atau membuat tidak ada user yang dapat membaca audit. Owner tetap tidak boleh bertindak tanpa jejak; tindakan destruktif tetap reason/confirmation/audit.
 - Tidak ada shared credential, hardcoded owner password, default password produksi, atau hidden superuser.
@@ -69,7 +70,7 @@ Kasir membutuhkan throughput. Bila PIN cepat dipakai, ia bukan password master d
 - PIN hanya membuka session/scoped mode kasir sesuai policy. Sensitive action tetap memerlukan credential penuh, approver, atau approval object.
 - User-visible language harus jelas: “PIN cepat kasir” bukan “password owner”.
 
-Open decision owner: apakah V1 memakai password penuh saja untuk semua, atau password penuh + PIN cepat kasir pada device terdaftar. Rekomendasi draft: password penuh + PIN cepat scoped untuk counter, karena realitas throughput kasir.
+Keputusan owner final: **username + password wajib; PIN optional/configurable.** PIN cepat boleh ada untuk throughput counter, tetapi tidak boleh dipaksakan. Admin berpermission dapat mematikan PIN bila tidak diperlukan; perubahan konfigurasi itu sendiri berpermission dan teraudit. PIN tidak pernah menjadi master credential dan tidak boleh menggantikan credential penuh/re-auth untuk aksi sensitif.
 
 ### 4. Permission registry, capability model, dan effective access
 
@@ -107,9 +108,22 @@ Model generic:
 - Semua nilai configurable; tidak ada cap arbitrary ala satu toko di code.
 - Business module memakai service identity-access, bukan menginterpretasikan role mentah sendiri.
 
+Doctrine owner final: **semua aturan bisnis configurable, tetapi tidak ada mode invisible.** Admin/user berpermission boleh mematikan atau mengubah business guardrails seperti credit block, threshold, approval-required-or-not, multi-tender, PIN, allow/warn/block, dan customer-required-for-credit. Namun security/evidence invariant berikut non-disableable:
+
+- authorization tetap server/service-side, bukan UI-only;
+- credential tetap hash/memory-hard verifier, bukan plaintext/reversible;
+- client-asserted actor/role/permission/device tidak pernah menjadi authority;
+- tidak ada master/static/reusable approval code;
+- approval consume tetap atomic/exactly-once dan transaction-bound;
+- audit security trail tidak dapat dimatikan untuk aksi sensitif atau perubahan konfigurasi;
+- posted audit/journal/dokumen bisnis tidak dapat dihapus tanpa jejak; koreksi lewat reversal/correction di modul bisnis;
+- perubahan permission/policy sendiri harus tercatat dan berpermission.
+
+Dengan kata lain, admin boleh mematikan aturan bisnis; admin tidak boleh mematikan fakta bahwa perubahan/aksi sensitif tercatat.
+
 Contoh penggunaan awal, bukan cap final:
 
-- diskon/price override di atas threshold memerlukan approval;
+- diskon/price override di atas threshold memerlukan approval bila policy mengaktifkannya;
 - adjustment/transfer stok bernilai/qty besar dapat memerlukan approval;
 - backdating pembayaran melewati jumlah hari tertentu memerlukan approval;
 - `credit_enabled=false` selalu hard-stop kasir dan hanya dapat lanjut lewat approval exception transaction-bound;
@@ -154,9 +168,11 @@ Untuk approval asynchronous, sistem boleh menerbitkan one-time code agar approve
 - code sekali pakai, expiry cepat 5–15 menit configurable, wrong attempts dibatasi, dan consume atomic;
 - code/approval terikat exact transaction payload;
 - salah memasukkan code teraudit dan tidak membocorkan apakah code hampir benar;
-- format exact (numeric/alphanumeric length) diputuskan pada implementation plan dengan trade-off UX/bruteforce; invariant di atas tidak negotiable.
+- owner menyetujui numeric pendek sebagai format acceptable selama seluruh kontrol di atas ada; tidak perlu scope creep alphanumeric/notification eksternal untuk V1.
 
 Approval juga harus mendukung approver hadir di device yang sama melalui re-auth/confirmation eksplisit. Model datanya tetap approval object yang sama.
+
+Keputusan delivery owner final: V1 cukup **in-app approval queue + one-time code**. Tidak perlu email/Telegram/WhatsApp/SMS atau dependency eksternal untuk approval V1. Adapter eksternal boleh deferred dan tidak boleh menjadi syarat POS berjalan.
 
 ### 7. Device dan location actor context
 
@@ -165,7 +181,7 @@ Approval juga harus mendukung approver hadir di device yang sama melalui re-auth
 - Device assignment/location change teraudit. Device revoked tidak dapat memakai session baru; policy menentukan session lama ikut invalid atau tidak.
 - Actor context server-side minimum: user id, role/effective permission snapshot reference, session id, device id/type, location id, network/interface context yang tersedia, waktu server.
 - IP/network context boleh dicatat untuk investigasi tetapi bukan credential/authorization utama.
-- Remote access dibedakan sebagai session/device context. V1 dapat membatasi remote ke read-only/scope tertentu sampai owner memutuskan mutasi remote aman; overlay network tidak mengubah permission aplikasi.
+- Remote access dibedakan sebagai session/device context. Owner memutuskan **remote full admin boleh**, tetapi sebagai permission eksplisit seperti `remote.admin` atau key setara: tidak otomatis dimiliki semua admin/user, device harus enrolled/known, session valid, transport terenkripsi, dan seluruh aksi teraudit. Aksi sensitif tetap dapat meminta re-auth/approval bila policy aktif. Remote permission tidak mengubah local-first: transaksi counter tetap berjalan tanpa internet/cloud.
 
 ### 8. Audit security trail
 
@@ -202,6 +218,16 @@ Invariant:
 - export audit permission-gated dan teraudit.
 
 Hash chaining/tamper-evident replication adalah peningkatan yang sangat diinginkan tetapi tidak boleh dijadikan klaim palsu: pada deployment lokal, attacker dengan kontrol penuh database/OS tetap risiko residual. Spec ini mewajibkan sequence/gap detection, immutability aplikasi, owner access, backup/restore markers, dan desain yang siap untuk hash chaining/off-device copy pada iterasi berikutnya.
+
+### 9. Emergency recovery lokal
+
+Owner menyetujui perlunya emergency recovery, dengan bentuk final:
+
+- recovery hanya melalui akses lokal/physical-access ke installation, bukan remote backdoor;
+- recovery harus forensik dan audit jelas: siapa menjalankan, kapan, dari device apa, alasan apa, user apa yang dipulihkan/dibuat, dan apa yang berubah;
+- tidak ada hidden backdoor, hardcoded master password, vendor superuser, atau static recovery code;
+- recovery flow tidak boleh menghapus audit, journal, dokumen bisnis, atau jejak lockout sebelumnya;
+- runbook exact adalah implementation/operations decision berikutnya, tetapi invariant di atas non-negotiable.
 
 ## Retrofit endpoint existing yang wajib masuk implementation pertama
 
@@ -363,10 +389,10 @@ UI boleh menyembunyikan action, tetapi potongan di atas atau service equivalent 
 ### Ask first
 
 - Menambah dependency authentication/crypto/session.
-- Memilih exact session transport cookie vs bearer dan exact PIN/password UX.
+- Memilih exact session transport cookie vs bearer, algorithm/parameter credential hashing, dan detail UX login/unlock.
 - Menambah MFA/passkey/WebAuthn atau integrasi identity eksternal.
 - Mengubah packaging Electron/service/remote deployment.
-- Menambah remote mutation/approval dari luar jaringan lokal.
+- Mengubah remote security model di luar permission eksplisit `remote.admin` yang owner setujui.
 - Menambah hash chaining/off-device audit replication.
 
 ### Never
@@ -382,6 +408,7 @@ UI boleh menyembunyikan action, tetapi potongan di atas atau service equivalent 
 ## Out of scope V1 / deferred
 
 - MFA/passkey/WebAuthn untuk owner/remote: penting tetapi iterasi berikutnya setelah session/device foundation stabil.
+- Email/Telegram/WhatsApp/SMS approval delivery: deferred; V1 in-app queue + one-time code sudah final.
 - Hash chaining/off-device audit replication/SIEM-like export: disiapkan, bukan klaim V1.
 - Time-bound temporary elevation dan policy simulation: iterasi berikutnya.
 - Remote identity provider/cloud SSO: melanggar local-first bila menjadi syarat; hanya opsional masa depan.
@@ -389,24 +416,24 @@ UI boleh menyembunyikan action, tetapi potongan di atas atau service equivalent 
 - Backup/restore implementation: permission/audit contract disediakan di sini; fitur backup sendiri lane deployment/operasional.
 - Implementasi `accounting-core`, customer, piutang, reminder, deposit, migration.
 
-## Open questions untuk owner gate
+## Keputusan owner final 2026-12-03
 
-1. **Credential UX V1.** Password penuh untuk semua, atau password penuh + PIN cepat kasir terdaftar? Rekomendasi draft: password + PIN scoped untuk counter.
-2. **Role model awal.** Cukup seed `owner/admin/cashier` dengan role configurable, atau user-specific override harus masuk implementation pertama? Rekomendasi: role configurable + user override minimum karena evidence/threat model membutuhkannya, tetapi UI override harus sangat audited.
-3. **Remote scope awal.** Setelah auth ada, apakah remote owner tetap read-only dulu atau boleh approval/admin tertentu? Rekomendasi: read-only + approval decision saja bila owner membutuhkan, mutasi konfigurasi sensitif tetap on-site sampai device/session remote matang.
-4. **Approval delivery.** Apakah queue in-app + one-time code cukup untuk V1, atau perlu notifikasi eksternal segera? Rekomendasi: queue in-app + code dulu; Telegram/email adalah adapter masa depan mengikuti reminder/notification lane.
-5. **Exact seed permissions/threshold defaults.** Owner perlu menyetujui matrix awal yang akan diturunkan di implementation plan; defaults harus aman tetapi tidak menghambat operasi.
-6. **Approval code format.** Numeric pendek paling mudah di kasir tetapi entropy rendah; alphanumeric lebih kuat tetapi lambat. Rekomendasi diputuskan dengan wrong-attempt/lockout/expiry sebagai kontrol utama.
-7. **Emergency recovery.** Bagaimana owner memulihkan akses bila semua owner/admin terkunci tanpa membuka backdoor? Perlu runbook recovery lokal yang disetujui owner dan teraudit/forensik.
+1. User management configurable; admin/owner berpermission dapat membuat user dan mengatur akses berbeda-beda tanpa membuka privilege escalation tak terkendali.
+2. Username + password wajib; PIN optional/configurable dan dapat dimatikan admin berpermission.
+3. Role + permission configurable; seed `owner/admin/cashier` hanya default, bukan kebijakan saklek.
+4. Remote full admin boleh sebagai permission eksplisit seperti `remote.admin`, dengan device enrolled/known, session valid, transport terenkripsi, audit penuh, dan re-auth/approval sesuai policy.
+5. Approval delivery V1 cukup in-app queue + one-time numeric code; adapter eksternal deferred.
+6. Emergency recovery harus lokal/physical-access, forensik/audit jelas, tanpa hidden backdoor/master password/vendor superuser.
+7. Business guardrails configurable dan dapat dimatikan/diubah user berpermission; security/evidence invariant tetap non-disableable.
+
+## Pertanyaan teknis untuk implementation plan, bukan decision produk yang masih terbuka
+
+1. Exact seed permission matrix, threshold defaults, lockout/expiry defaults yang aman tetapi operasional.
+2. Exact algorithm/parameter credential hashing yang tersedia production-grade di runtime repo.
+3. Exact session transport cookie vs bearer sesuai packaging Electron/browser/overlay.
+4. Detail runbook physical recovery: bukti kehadiran/otorisasi apa yang cukup tanpa menjadi security theater.
+5. Kapan hash chaining/off-device audit copy masuk iterasi berikutnya.
 
 ## Gerbang owner berikutnya
 
-Owner diminta menyetujui atau mengoreksi:
-
-1. scope `identity-access` di atas sebagai kontrak target production-grade;
-2. invariant credential/session/permission/approval/audit;
-3. retrofit matrix endpoint existing;
-4. open questions credential UX, remote scope, approval delivery, role model, dan recovery;
-5. izin menulis spec `accounting-core` berikutnya.
-
-**Jangan merge PR atau memulai implementasi `identity-access` tanpa owner gate eksplisit.**
+Owner sudah memberi izin menulis spec `accounting-core` setelah amend ini. Lane berikutnya tetap documentation-only. **Jangan merge PR atau memulai implementasi `identity-access` tanpa instruksi owner eksplisit.**

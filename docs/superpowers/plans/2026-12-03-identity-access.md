@@ -1,6 +1,6 @@
 # Identity Access Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development in the owner-approved serial mode to implement this plan task-by-task: exactly one writing implementation subagent per task, one at a time, with main-lane integration/verification between tasks. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Mengganti actor client-asserted KasirSendiri dengan user bernama, autentikasi local-first, authorization server-side, device/location context, approval transaction-bound, dan audit security trail production-grade untuk semua endpoint existing.
 
@@ -10,7 +10,7 @@
 
 ## Status lane
 
-Dokumen ini **implementation planning documentation only**. Ia bukan izin implementasi. Jangan mengubah `src`, schema migration production, tests implementation, atau merge PR sampai owner menyetujui plan ini dan memberi instruksi eksplisit.
+Dokumen ini awalnya implementation planning documentation only. Pada 2026-12-03 owner memberi izin implementasi `identity-access` dengan execution mode serial implementation subagents. Implementasi boleh dimulai pada branch implementation khusus, tetapi izin ini **bukan** izin merge, bukan izin scope creep, dan bukan izin implementasi modul lain.
 
 ## Sumber otoritas
 
@@ -38,25 +38,30 @@ Dokumen ini **implementation planning documentation only**. Ia bukan izin implem
 - UI implementation nanti wajib memakai `frontend-ui-engineering` + `no-ai-design-slop`; anti-slop review sebelum merge UI.
 - Plan ini tidak mengimplementasikan `accounting-core`, customer, piutang, backup/restore, atau deployment overlay.
 
-## Owner decision points yang masih terbuka
+## Owner decision points final/tersisa
 
-Ini bukan untuk membuka ulang product decisions final. Ini adalah parameter operasional/teknis yang memang butuh owner judgment sebelum implementation dimulai.
+Product/security decisions utama sudah final dan tidak boleh dibuka diam-diam. Parameter final owner:
 
-| Decision | Rekomendasi plan | Mengapa butuh owner |
+- Permission matrix: owner full power; admin non-owner template manager masa depan yang default restricted tetapi configurable; cashier counter-only.
+- Admin default tidak otomatis mendapat HPP/cost, bank manage, negative stock override, approval decide price override, audit export, role/security/config management, remote admin, backup/restore.
+- Anti-escalation: actor hanya dapat memberi permission yang actor sendiri effective-allow.
+- Password minimum 12, configurable tetapi tidak boleh di bawah 10.
+- PIN optional/configurable; default enabled 6 digit, range 4-8 atau disabled.
+- Counter/backoffice session 12 jam absolute + 30 menit idle; remote admin 8 jam absolute + 15 menit idle.
+- Login 5 failed attempts → lock 5 menit progressive dalam safe bounds.
+- Approval code 6 digit, expiry 10 menit, max 5 wrong attempts.
+- Device enrollment code numeric 10 digit, expiry 15 menit.
+- User baru wajib ganti password pada first login.
+- Audit export V1 JSON array redacted, permission-gated, maksimal 10.000 rows atau explicit date range.
+- Recovery lokal/physical-only, forensic audit, no hidden backdoor/master credential.
+
+Yang masih menjadi owner/deployment decision dan tidak boleh diputuskan silent oleh implementation:
+
+| Decision | Rekomendasi plan | Mengapa butuh owner/deployment judgment |
 |---|---|---|
-| Seed permission matrix owner/admin/cashier | Owner semua key; admin operasional luas tetapi tanpa `auth.permission.manage`, `remote.admin`, atau security-management keys otomatis; cashier hanya counter keys | Ini menentukan kekuasaan default admin toko dan risiko privilege escalation |
-| Session transport | HttpOnly `SameSite=Strict` session cookie + CSRF token header; tidak localStorage | Berpengaruh pada packaging browser/Electron/reverse proxy dan remote access |
-| Credential hashing | built-in `crypto.scrypt`, format versioned `scrypt$v1`; benchmark parameter pada PC target sebelum final | Trade-off keamanan vs hardware toko 4GB/PC lama |
-| Password/PIN policy | password minimum 12 tanpa forced character class; PIN default 6 digit, configurable 4-8, dapat disabled | Usability kasir vs brute-force resistance |
-| Session expiry | counter/backoffice absolute 12 jam + idle 30 menit; remote admin absolute 8 jam + idle 15 menit; configurable | Usability shift kasir vs risiko device ditinggal |
-| Login lockout | 5 failed attempts → backoff/lock 5 menit, lalu progressive; configurable, audit, no user enumeration | Terlalu ketat dapat menjadi sabotase antar-user |
-| Approval numeric code | 6 digit default, expiry 10 menit, max 5 wrong attempts; configurable 6-8 digit dan 5-15 menit | Owner sudah setuju numeric pendek; panjang/usability exact masih parameter |
-| Device enrollment | admin membuat one-time enrollment code; device baru menukar code sekali untuk HttpOnly device cookie | UX onboarding counter/remote device perlu persetujuan operasional |
-| Cashier seed visibility | cashier boleh melihat item/stock yang diperlukan untuk menjual, tetapi tidak HPP/cost, audit, bank management, permission, atau user admin | Menentukan seberapa banyak data operasional yang terlihat di counter |
-| Recovery proof | CLI lokal interactive yang menolak non-TTY, meminta frasa konfirmasi dan credential owner baru, menulis audit forensic | Physical access sendiri tidak bisa dibuktikan software; owner harus setuju runbook ini cukup |
-| Remote-sensitive boundary | Remote operational permission tetap berlaku; administrative/sensitive capability memerlukan `remote.admin` selain permission normal bila session non-loopback | Owner sudah menyetujui remote full admin, tetapi boundary exact menentukan seberapa luas akses admin dari luar kota |
-| Initial password user baru | User buatan admin wajib ganti password pada first login (`must_change_password`) | Mencegah admin/owner berbagi password permanen, tetapi menambah satu langkah onboarding |
-| Remote transport | overlay/TLS ditentukan lane deployment; `identity-access` hanya menandai remote context dan menolak plaintext berbahaya sesuai config | Keputusan deployment berada di luar modul ini |
+| Credential hashing parameters exact | `crypto.scrypt` format versioned `scrypt$v1`, benchmark pada PC target dalam safe envelope | Trade-off keamanan vs hardware toko 4GB/PC lama |
+| Remote transport | overlay/TLS ditentukan lane deployment; implementation menandai remote context dan tidak diam-diam insecure | TLS/reverse proxy/Electron packaging berada di luar modul ini |
+| Recovery proof/runbook evidence | CLI lokal interactive non-TTY refusal, frasa konfirmasi, credential owner baru, forensic audit | Software tidak dapat membuktikan physical access; owner menilai evidence operasional yang cukup |
 
 ## File structure
 
@@ -619,11 +624,12 @@ export interface PermissionDefinition {
 `seedIdentityRoles(db)` membuat role system `owner`, `admin`, `cashier` hanya bila belum ada. Semua role seed memiliki self keys `auth.session.read_self`, `auth.session.logout_self`, dan `auth.secret.change_self` agar user dapat membaca session sendiri, logout, dan mengganti credential sendiri tanpa admin. Rekomendasi matrix default:
 
 - `owner`: semua `PERMISSION_KEYS`.
-- `admin`: operational keys (`inventory.*` **kecuali** `inventory.cost.read`, `payment.bank.*`, `drawer.*`, `sale.*`), `approval.read`, `approval.decide.sale.price_override`, `auth.user.read`, `auth.user.manage`, `auth.device.read`, `auth.device.manage`; **tidak** `inventory.cost.read` secara otomatis bila owner ingin HPP owner-only, **tidak** `auth.permission.manage`, `auth.role.manage`, `auth.config.manage`, `auth.policy.manage`, `backup.create`, `backup.restore`, atau `remote.admin` secara otomatis.
-- `cashier`: `bootstrap.read`, `inventory.stock.read`, `inventory.movement.read` tanpa `inventory.cost.read`, `payment.bank.read`, `drawer.read`, `drawer.open`, `drawer.close`, `sale.create`, `approval.request`.
-- `inventory.negative_stock.override` tidak diberikan ke cashier seed; owner/admin hanya mendapatkannya bila matrix final owner mengizinkan.
+- `admin`: self keys; `bootstrap.read`; `inventory.stock.read`, `inventory.movement.read`, `inventory.transfer.read`, `inventory.transfer.create`, `inventory.purchase.create`; `payment.bank.read`; `drawer.read`, `drawer.open`, `drawer.close`; `sale.create`; `approval.request`, `approval.read`; `auth.user.read`, `auth.user.manage`, `auth.device.read`, `auth.device.manage`.
+- `admin` default **tidak** mendapat `inventory.cost.read`, `inventory.adjust.create`, `inventory.reversal.create`, `inventory.negative_stock.override`, `payment.bank.manage`, `drawer.close_other`, `sale.price_override`, semua `approval.decide.*`, `auth.role.manage`, `auth.permission.manage`, `auth.session.revoke_other`, `auth.config.manage`, `auth.policy.read`, `auth.policy.manage`, `audit.read`, `audit.export`, `remote.admin`, `backup.create`, atau `backup.restore`.
+- `cashier`: self keys; `bootstrap.read`, `inventory.stock.read`, `inventory.movement.read` tanpa `inventory.cost.read`, `payment.bank.read`, `drawer.read`, `drawer.open`, `drawer.close`, `sale.create`, `approval.request`.
+- `inventory.negative_stock.override` adalah permission exact untuk negative-stock override. Tidak ada admin magic; owner mendapatkannya lewat full power, admin/cashier tidak default, dan owner dapat mengubah matrix nanti dengan audit.
 
-Matrix ini harus ditampilkan ke owner di gate; implementation tidak boleh menganggapnya final bila owner mengubah.
+Matrix ini final sebagai default seed owner-approved. Owner dapat mengubahnya melalui permission management yang teraudit; implementation tidak perlu meminta ulang kecuali ingin menyimpang dari matrix ini.
 
 - [ ] **Step 5: Run tests and confirm pass**
 
@@ -1695,13 +1701,18 @@ Setelah implementation plan disetujui dan saat execution selesai, reviewer harus
 9. **Migrations:** existing data tidak direwrite; migration v5→v6 repeatability dan FK check pass.
 10. **Docs drift:** plan ini, spec, capability map, dan implementation behavior tidak saling bertentangan.
 
-## Execution handoff yang dikunci owner gate
+## Execution handoff owner-approved
 
 Plan complete dan saved to `docs/superpowers/plans/2026-12-03-identity-access.md`.
 
-Jika owner nanti memberi izin implementation eksplisit, dua execution options yang tersedia:
+Owner mengizinkan execution mode **serial implementation subagents**:
 
-1. **Subagent-Driven (recommended)** — fresh subagent per task, review antara task, cocok untuk task besar ini.
-2. **Inline Execution** — execute task-by-task dalam satu session menggunakan executing-plans dengan checkpoint.
+- tepat satu writing implementation subagent per task;
+- serial, tidak parallel write;
+- main lane tetap orchestrator/integrator;
+- main lane review dan verify hasil tiap task sebelum task berikutnya;
+- review/adversarial/research subagents tetap read-only;
+- TDD red-green-refactor wajib untuk setiap behavior;
+- berhenti hanya pada clean checkpoint hijau, blocker nyata, ambiguity owner-level, atau context/run limit.
 
-Keduanya saat ini **terkunci**. Jangan mulai execution, jangan merge PR, dan jangan mengubah implementation code tanpa instruksi owner eksplisit.
+Execution boleh dimulai pada branch implementation khusus. Ini tetap bukan izin merge, bukan izin mengubah modul lain, dan bukan izin scope creep.

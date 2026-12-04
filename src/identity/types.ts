@@ -116,8 +116,10 @@ export interface AuditEventRow {
   id: number;
   occurredAt: string;
   actorUserId: string | null;
+  actorSessionId: string | null;
   actorDeviceId: string | null;
   locationId: number | null;
+  isRemote: boolean | null;
   action: string;
   objectType: string | null;
   objectId: string | null;

@@ -28,15 +28,23 @@ export interface AuditReadFilter {
 function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+function isPlainObject(value: object): boolean {
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
 function sensitiveKey(key: string): boolean {
   const lower = key.toLowerCase();
   return SENSITIVE_KEY_PARTS.some((part) => lower.includes(part));
 }
+function setExactKey(out: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
+}
 export function redactAuditPayload(value: unknown): unknown {
   if (Array.isArray(value)) return value.map((entry) => redactAuditPayload(entry));
   if (isObject(value)) {
+    if (!isPlainObject(value)) throw new Error('audit payload objects must be plain objects');
     const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) out[key] = sensitiveKey(key) ? REDACTED : redactAuditPayload(entry);
+    for (const [key, entry] of Object.entries(value)) setExactKey(out, key, sensitiveKey(key) ? REDACTED : redactAuditPayload(entry));
     return out;
   }
   return value;
@@ -62,19 +70,15 @@ function normalize(value: unknown, depth = 0, seen = new Set<object>()): unknown
     seen.delete(value);
     return out;
   }
+  if (!isPlainObject(value)) throw new Error('audit payload objects must be plain objects');
   const entries = Object.entries(value as Record<string, unknown>);
   if (entries.length > AUDIT_PAYLOAD_MAX_BREADTH) throw new Error('audit payload object exceeds maximum breadth');
   const out: Record<string, unknown> = {};
-  for (const [key, entry] of entries) out[key] = sensitiveKey(key) ? REDACTED : normalize(entry, depth + 1, seen);
+  for (const [key, entry] of entries) setExactKey(out, key, sensitiveKey(key) ? REDACTED : normalize(entry, depth + 1, seen));
   seen.delete(value);
   return out;
 }
-function normalizedPayload(value: unknown): unknown {
-  return normalize(value);
-}
-function jsonPayload(value: unknown): string | null {
-  if (value === undefined) return null;
-  const normalized = normalizedPayload(value);
+function storedJsonText(normalized: unknown): string {
   let text = JSON.stringify(normalized);
   const bytes = Buffer.byteLength(text);
   if (bytes > AUDIT_PAYLOAD_MAX_SERIALIZED_BYTES) text = JSON.stringify({ truncated: true, originalBytes: bytes });
@@ -96,13 +100,13 @@ function canonicalSerialize(value: unknown): string {
   throw new Error('audit payload is not JSON serializable');
 }
 
-function payloadHash(before: unknown, after: unknown): string | null {
-  if (before === undefined && after === undefined) return null;
-  const normalized = {
-    before: before === undefined ? null : normalizedPayload(before),
-    after: after === undefined ? null : normalizedPayload(after),
+function normalizedPayloadHash(beforeNormalized: unknown, afterNormalized: unknown): string | null {
+  if (beforeNormalized === undefined && afterNormalized === undefined) return null;
+  const canonical = {
+    before: beforeNormalized === undefined ? null : beforeNormalized,
+    after: afterNormalized === undefined ? null : afterNormalized,
   };
-  return createHash('sha256').update(canonicalSerialize(normalized), 'utf8').digest('hex');
+  return createHash('sha256').update(canonicalSerialize(canonical), 'utf8').digest('hex');
 }
 
 export function assertAuditWriteAllowedForAction(action: string): void {
@@ -114,6 +118,10 @@ export function assertAuditWriteAllowedForAction(action: string): void {
 
 function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: string, internal = false): number {
   if (!internal) assertAuditWriteAllowedForAction(event.action);
+  // Each side is normalized exactly once; the same normalized representation feeds both the
+  // stored JSON and the canonical payload hash, so the hash always commits to what is stored.
+  const beforeNormalized = event.before === undefined ? undefined : normalize(event.before);
+  const afterNormalized = event.after === undefined ? undefined : normalize(event.after);
   const result = db.prepare(`
     INSERT INTO audit_events(
       occurred_at, actor_user_id, actor_session_id, actor_device_id, location_id, is_remote,
@@ -132,9 +140,9 @@ function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: strin
     event.objectId ?? null,
     event.outcome,
     event.reason ?? null,
-    jsonPayload(event.before),
-    jsonPayload(event.after),
-    payloadHash(event.before, event.after),
+    beforeNormalized === undefined ? null : storedJsonText(beforeNormalized),
+    afterNormalized === undefined ? null : storedJsonText(afterNormalized),
+    normalizedPayloadHash(beforeNormalized, afterNormalized),
     event.approvalId ?? null,
     event.correlationId ?? null,
   );
@@ -189,7 +197,27 @@ function assertOptionalNonEmptyString(value: string | undefined, name: string): 
   }
 }
 
+function sanitizedFilterSummary(filter: AuditReadFilter): Record<string, unknown> {
+  const summary: Record<string, unknown> = {};
+  if (filter.action !== undefined) summary.action = filter.action;
+  if (filter.actionPrefix !== undefined) summary.actionPrefix = filter.actionPrefix;
+  if (filter.actorUserId !== undefined) summary.actorUserId = filter.actorUserId;
+  if (filter.objectType !== undefined) summary.objectType = filter.objectType;
+  if (filter.objectId !== undefined) summary.objectId = filter.objectId;
+  if (filter.outcome !== undefined) summary.outcome = filter.outcome;
+  if (filter.occurredFrom !== undefined) summary.occurredFrom = filter.occurredFrom;
+  if (filter.occurredTo !== undefined) summary.occurredTo = filter.occurredTo;
+  if (filter.limit !== undefined) summary.limit = filter.limit;
+  return summary;
+}
+
 export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: AuditReadFilter = {}): AuditEventRow[] {
+  if (db.isTransaction) {
+    throw new Error('readAuditEvents must not run inside a caller transaction: the audit.read self-audit must commit in a separate transaction');
+  }
+  if (filter === null || typeof filter !== 'object' || Array.isArray(filter)) {
+    throw new Error('audit filter must be a non-null object');
+  }
   const access = requireCapability(db, actor, 'audit.read');
   if (!access.allowed) throw new Error('audit.read denied');
   if (filter.action !== undefined && filter.actionPrefix !== undefined) throw new Error('audit filter cannot combine action and actionPrefix');
@@ -233,8 +261,10 @@ export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: A
     id: Number(row.id),
     occurredAt: row.occurred_at,
     actorUserId: row.actor_user_id,
+    actorSessionId: row.actor_session_id,
     actorDeviceId: row.actor_device_id,
     locationId: row.location_id,
+    isRemote: row.is_remote === null || row.is_remote === undefined ? null : Number(row.is_remote) === 1,
     action: row.action,
     objectType: row.object_type,
     objectId: row.object_id,
@@ -246,24 +276,20 @@ export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: A
     correlationId: row.correlation_id,
   })) as AuditEventRow[];
 
-  const writeSelfAudit = (): void => {
+  // Caller transactions are rejected up front, so this self-audit always commits in its own
+  // separate transaction and cannot be silently rolled back by the caller.
+  db.exec('BEGIN IMMEDIATE');
+  try {
     insertAudit(db, {
       actor,
       action: 'audit.read',
       outcome: 'success',
-      after: { rowCount: mapped.length, filter: redactAuditPayload(filter) },
+      after: { rowCount: mapped.length, filter: sanitizedFilterSummary(filter) },
     }, new Date().toISOString(), true);
-  };
-  if (db.isTransaction) writeSelfAudit();
-  else {
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      writeSelfAudit();
-      db.exec('COMMIT');
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
   }
   return mapped;
 }

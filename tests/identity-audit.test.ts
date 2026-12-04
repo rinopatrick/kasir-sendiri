@@ -60,6 +60,150 @@ test('read authorizes filters self-audits once redacts legacy rows and hides inv
  for(const row of legacy) assert.equal(JSON.stringify(row).includes(secret),false); assert.equal(rows(db).at(-1).after_json.includes(secret),false);
 });
 
+test('read rejects inside caller transaction before query and writes no self-audit',()=>{
+ const db=openDb(),owner=actor(db);
+ writeAuditEvent(db,{actor:owner,action:'sale.create',outcome:'success'});
+ db.exec('BEGIN');
+ assert.throws(()=>readAuditEvents(db,owner,{}),/separate transaction/);
+ db.exec('ROLLBACK');
+ assert.equal(rows(db).filter(r=>r.action==='audit.read').length,0,'rejected read must not write audit.read inside caller transaction');
+ const out=readAuditEvents(db,owner,{});
+ assert.ok(out.length>=1,'outside-transaction read must still work');
+ assert.equal(rows(db).filter(r=>r.action==='audit.read').length,1);
+});
+
+test('payload hash commits to the single normalized representation actually stored',()=>{
+ const db=openDb();
+ let nextValue=1;
+ const evil:Record<string,unknown>={};
+ Object.defineProperty(evil,'v',{enumerable:true,configurable:true,get:()=>nextValue++});
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:evil});
+ const stored=rows(db).at(-1);
+ const storedValue=JSON.parse(stored.after_json).v as number;
+ assert.equal(nextValue,storedValue+1,'mutable getter must be read exactly once across storage and hashing');
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:{v:storedValue}});
+ const reference=rows(db).at(-1);
+ assert.equal(stored.payload_hash,reference.payload_hash,'hash must commit to the value actually stored, not a second read');
+});
+
+test('non-plain objects are rejected and own __proto__ keys survive normalization and redaction',()=>{
+ const db=openDb();
+ class Payload{ x=1; }
+ for(const bad of [{when:new Date(0)},{m:new Map()},new Payload(),new Date(0),new Map()]) {
+   assert.throws(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:bad}),/plain/i);
+ }
+ for(const bad of [new Date(0),new Map(),new Payload(),{when:new Date(0)}]) {
+   assert.throws(()=>redactAuditPayload(bad),/plain/i);
+ }
+ const nullProto=Object.create(null) as Record<string,unknown>; nullProto.ok=1;
+ assert.doesNotThrow(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:nullProto}));
+ assert.doesNotThrow(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:{arr:[1,2,{nested:true}]}}));
+ const withProto=JSON.parse('{"__proto__":{"tokenValue":"abc","keep":1},"safe":2}');
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:withProto});
+ const parsed=JSON.parse(rows(db).at(-1).after_json);
+ assert.ok(Object.prototype.hasOwnProperty.call(parsed,'__proto__'),'stored json must preserve enumerable own __proto__ key');
+ assert.deepEqual(parsed.__proto__,{tokenValue:'[redacted]',keep:1});
+ assert.equal(parsed.safe,2);
+ const redacted=redactAuditPayload(JSON.parse('{"__proto__":{"secretKey":"x"},"a":1}')) as any;
+ assert.ok(Object.prototype.hasOwnProperty.call(redacted,'__proto__'),'redaction must preserve enumerable own __proto__ key');
+ assert.deepEqual(redacted.__proto__,{secretKey:'[redacted]'});
+ assert.equal(({} as any).secretKey,undefined,'no prototype pollution');
+ assert.equal(({} as any).tokenValue,undefined,'no prototype pollution');
+});
+
+test('undefined filter fields behave as absent and malformed filter roots fail before query',()=>{
+ const db=openDb(),owner=actor(db);
+ writeAuditEvent(db,{actor:owner,action:'sale.create',outcome:'success'});
+ const out=readAuditEvents(db,owner,{action:undefined,limit:undefined});
+ assert.ok(out.length>=1,'explicitly undefined filter fields must behave as absent');
+ const selfAudit=rows(db).filter(r=>r.action==='audit.read').at(-1);
+ assert.ok(selfAudit,'successful read must write self-audit');
+ const meta=JSON.parse(selfAudit.after_json);
+ assert.equal('action' in meta.filter,false,'undefined filter fields must be omitted from self-audit metadata');
+ assert.equal('limit' in meta.filter,false);
+ for(const bad of [null,[],'x',5]) {
+   assert.throws(()=>readAuditEvents(db,owner,bad as any),/filter/i);
+ }
+ assert.equal(rows(db).filter(r=>r.action==='audit.read').length,1,'malformed filters must fail before query and write nothing');
+});
+
+test('every sensitive key family redacts recursively case-insensitively and no plaintext reaches rows or self-audit',()=>{
+ const db=openDb(),owner=actor(db);
+ const material='plaintext-secret-material-x9';
+ const payload={
+  PASSWORD:material,pinCode:material,Token:material,topSecret:material,SessionId:material,csrfToken:material,authCode:material,VERIFIER:material,
+  nested:[{password:material,inner:{PIN:material}}],keep:'visible'
+ };
+ writeAuditEvent(db,{actor:owner,action:'sale.create',outcome:'success',before:payload,after:payload});
+ const raw=rows(db).at(-1);
+ for(const col of ['before_json','after_json']) {
+  assert.equal(raw[col].includes(material),false,`${col} must not contain plaintext secret material`);
+  for(const key of ['PASSWORD','pinCode','Token','topSecret','SessionId','csrfToken','authCode','VERIFIER','password','PIN']) {
+    assert.ok(raw[col].includes(`"${key}"`),`sensitive key ${key} itself remains visible`);
+  }
+  assert.ok(raw[col].includes('[redacted]'));
+  assert.ok(raw[col].includes('visible'),'non-sensitive values survive');
+ }
+ const out=readAuditEvents(db,owner,{});
+ assert.ok(out.length>=1);
+ for(const row of out) assert.equal(JSON.stringify(row).includes(material),false,'returned rows must not contain plaintext secret material');
+ for(const r of rows(db).filter(r=>r.action==='audit.read')) {
+  assert.equal(String(r.before_json).includes(material),false,'self-audit before_json must not contain plaintext secret material');
+  assert.equal(String(r.after_json).includes(material),false,'self-audit metadata must not contain plaintext secret material');
+ }
+});
+
+test('actor location session and remote context derive into audit row and read model',()=>{
+ const db=openDb(),owner=actor(db);
+ const located={...owner,locationId:1};
+ const remote={...owner,isRemote:true};
+ writeAuditEvent(db,{actor:located,action:'sale.create',outcome:'success'});
+ writeAuditEvent(db,{actor:remote,action:'sale.void',outcome:'success'});
+ writeAuditEvent(db,{actor:null,action:'system.boot',outcome:'success'});
+ const rs=rows(db);
+ assert.equal(rs[0].location_id,1,'actor locationId must be derived into the audit row');
+ assert.equal(rs[0].is_remote,0);
+ assert.equal(rs[1].is_remote,1);
+ assert.equal(rs[2].actor_session_id,null);
+ assert.equal(rs[2].is_remote,null);
+ const out=readAuditEvents(db,owner,{actionPrefix:'sale.'});
+ assert.equal(out.length,2);
+ const createRow=out.find(r=>r.action==='sale.create');
+ assert.equal(createRow?.actorSessionId,owner.sessionId);
+ assert.equal(createRow?.isRemote,false);
+ assert.equal(createRow?.locationId,1);
+ const voidRow=out.find(r=>r.action==='sale.void');
+ assert.equal(voidRow?.isRemote,true);
+ assert.equal(voidRow?.actorSessionId,owner.sessionId);
+ const sys=readAuditEvents(db,owner,{action:'system.boot'});
+ assert.equal(sys[0].actorSessionId,null,'system events expose null session in read model');
+ assert.equal(sys[0].isRemote,null,'system events expose null remote context in read model');
+});
+
+test('LIKE prefixes escape percent underscore and backslash literally',()=>{
+ const db=openDb(),owner=actor(db);
+ const ts='2020-01-01T00:00:00.000Z';
+ for(const action of ['sale_a','saleXa','sale\\a','sale%a']) {
+   db.prepare('INSERT INTO audit_events(occurred_at,action,outcome) VALUES (?,?,?)').run(ts,action,'success');
+ }
+ const underscore=readAuditEvents(db,owner,{actionPrefix:'sale_'});
+ assert.deepEqual(underscore.map(r=>r.action),['sale_a'],'underscore in prefix must be literal, not a wildcard');
+ const backslash=readAuditEvents(db,owner,{actionPrefix:'sale\\'});
+ assert.deepEqual(backslash.map(r=>r.action),['sale\\a'],'backslash in prefix must be literal, not an escape');
+ const percent=readAuditEvents(db,owner,{actionPrefix:'sale%'});
+ assert.deepEqual(percent.map(r=>r.action),['sale%a'],'percent in prefix must be literal, not a wildcard');
+});
+
+test('clock rollback detection and business event roll back together when business insertion fails',()=>{
+ const db=openDb();
+ db.prepare("INSERT INTO audit_events(occurred_at,action,outcome) VALUES (?,'seed.event','success')").run(new Date(Date.now()+10000).toISOString());
+ db.exec("CREATE TRIGGER reject_business_audit BEFORE INSERT ON audit_events WHEN NEW.action='sale.create' BEGIN SELECT RAISE(ABORT,'forced business failure'); END");
+ assert.throws(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success'}),/forced business failure/);
+ assert.equal(rows(db).length,1,'no partial detection or business row may survive rollback');
+ assert.equal(rows(db).filter(r=>r.action==='security.clock_rollback_detected').length,0,'detection row must roll back atomically with the failed business event');
+ assert.equal(rows(db)[0].action,'seed.event');
+});
+
 test('read ordering wildcard literal prefixes default and clamped limits are exact',()=>{
  const db=openDb(),owner=actor(db);
  db.prepare("INSERT INTO audit_events(occurred_at,action,outcome) VALUES ('2020-01-01T00:00:00.000Z','sale%literal','success')").run();

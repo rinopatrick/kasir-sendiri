@@ -276,6 +276,8 @@ export function buildSalePriceOverrideApprovalInput(db: DatabaseSync, rawPayload
   assertId(cashSessionId as number, 'payload cashSessionId');
   if (!Array.isArray(rawLines) || rawLines.length === 0) throw new TypeError('approval payload lines must be a non-empty array');
   if (!Array.isArray(rawPayments) || rawPayments.length === 0) throw new TypeError('approval payload payments must be a non-empty array');
+  if (rawLines.length > CANONICAL_PAYLOAD_MAX_BREADTH) throw new TypeError(`approval payload lines breadth exceeds maximum breadth ${CANONICAL_PAYLOAD_MAX_BREADTH}`);
+  if (rawPayments.length > CANONICAL_PAYLOAD_MAX_BREADTH) throw new TypeError(`approval payload payments breadth exceeds maximum breadth ${CANONICAL_PAYLOAD_MAX_BREADTH}`);
   const lines = rawLines.map((line): SaleDocumentLine => {
     if (!isPlainObject(line)) throw new TypeError('approval payload line must be an object');
     assertNoUnknownKeys(line, APPROVAL_LINE_KEYS, 'approval payload line');

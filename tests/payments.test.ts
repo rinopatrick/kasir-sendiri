@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { postPurchase, postSale, type Actor, type PostingPolicy } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
-import { createBank, openDrawerSession, postSaleDocument } from '../src/payments.ts';
+import { buildSalePriceOverrideApprovalInput, createBank, openDrawerSession, postSaleDocument } from '../src/payments.ts';
 
 const purchaser: Actor = testActor(['inventory.purchase.create'], { id: 'owner' });
 const bankManager: Actor = testActor(['payment.bank.manage'], { id: 'owner' });
@@ -258,4 +258,25 @@ test('duplicate bank names are rejected with operational error', () => {
   const db = openDb(); createBank(db, { name: 'Sinarmas', kind: 'bank', actor: bankManager });
   assert.throws(() => createBank(db, { name: 'Sinarmas', kind: 'bank', actor: bankManager }), /bank name already exists/);
   assert.throws(() => createBank(db, { name: 'sinarmas', kind: 'bank', actor: bankManager }), /bank name already exists/);
+});
+
+
+test('approval payload breadth caps reject oversized lines and payments before per-line item lookups', () => {
+  const db = openDb();
+  const oversizedLines = Array.from({ length: 501 }, () => ({ itemId: 999999, qty: 1, unitPrice: 1 }));
+  const validPayment = [{ channelCode: 'cash', amount: 1 }];
+  for (const [label, payload] of [
+    ['lines', { locationId: 1, cashSessionId: 1, lines: oversizedLines, payments: validPayment }],
+    ['payments', { locationId: 1, cashSessionId: 1, lines: [{ itemId: 1, qty: 1, unitPrice: 1 }], payments: Array.from({ length: 501 }, () => ({ channelCode: 'cash', amount: 1 })) }],
+  ] as const) {
+    let caught: unknown;
+    try {
+      buildSalePriceOverrideApprovalInput(db, payload, 'oversized breadth probe');
+    } catch (error) {
+      caught = error;
+    }
+    assert.ok(caught instanceof Error, `${label} breadth must reject`);
+    assert.match(caught.message, /breadth|at most|maximum/i, `${label} must fail on breadth before lookup`);
+    assert.doesNotMatch(caught.message, /item not found/i, `${label} must reject before per-line item lookups`);
+  }
 });

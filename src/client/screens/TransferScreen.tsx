@@ -7,6 +7,7 @@ export function TransferScreen({ bootstrap, onChanged }: { bootstrap: Bootstrap;
   const physical = bootstrap.locations.filter((location) => location.id !== 0);
   const [itemId, setItemId] = useState(''); const [fromLoc, setFromLoc] = useState('1'); const [toLoc, setToLoc] = useState('2'); const [qty, setQty] = useState('1'); const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const transfers = bootstrap.transfers ?? [];
   async function createTransfer(event: React.FormEvent): Promise<void> {
     event.preventDefault(); setError(null);
     const quantity = Number(qty);
@@ -31,7 +32,8 @@ export function TransferScreen({ bootstrap, onChanged }: { bootstrap: Bootstrap;
       <button disabled={busy} type="submit">Catat Transfer</button>
     </form>{error && <p className="error-banner">{error}</p>}
     <table className="dense-table"><thead><tr><th>Ref</th><th>Item</th><th className="num">Qty</th><th>Lane</th><th>Tanggal</th><th>Aktor</th><th>Keterangan</th></tr></thead>
-      <tbody>{bootstrap.transfers.map((transfer) => <tr key={transfer.refId}><td>{transfer.refId}</td><td>{itemName(transfer.itemId)}</td><td className="num">{transfer.qty}</td><td>{transferLane(transfer, bootstrap.locations)}</td><td>{transfer.createdAt.slice(0, 16).replace('T', ' ')}</td><td>{transfer.actorId}</td><td>{transfer.note ?? '—'}</td></tr>)}</tbody></table>
-    {bootstrap.transfers.length === 0 && <p className="empty-state">Belum ada transfer. Catat transfer pertama.</p>}
+      <tbody>{transfers.map((transfer) => <tr key={transfer.refId}><td>{transfer.refId}</td><td>{itemName(transfer.itemId)}</td><td className="num">{transfer.qty}</td><td>{transferLane(transfer, bootstrap.locations)}</td><td>{transfer.createdAt.slice(0, 16).replace('T', ' ')}</td><td>{transfer.actorId}</td><td>{transfer.note ?? '—'}</td></tr>)}</tbody></table>
+    {bootstrap.transfers === undefined && <p className="empty-state">Riwayat transfer tidak tersedia untuk hak akses akun ini.</p>}
+    {bootstrap.transfers !== undefined && transfers.length === 0 && <p className="empty-state">Belum ada transfer. Catat transfer pertama.</p>}
   </section>;
 }

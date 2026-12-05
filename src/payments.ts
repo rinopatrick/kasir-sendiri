@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { executePosting, nextDocumentRef, postSale, transacted, type Actor, type PostingPolicy, type PostingResult } from './posting.ts';
+import { canonicalActorPayloadInput, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingPolicy, type PostingResult } from './posting.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
@@ -89,7 +89,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
   assertId(input.locationId, 'locationId'); assertId(input.cashSessionId, 'cashSessionId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
   if (!Array.isArray(input.lines) || input.lines.length === 0) throw new Error('sale lines required');
   if (!Array.isArray(input.payments) || input.payments.length === 0) throw new Error('payments required');
-  return executePosting(db, input.idempotencyKey, { op: 'sale-document', input, policy }, () => transacted(db, () => {
+  return executePosting(db, input.idempotencyKey, { op: 'sale-document', input: canonicalActorPayloadInput(input), policy }, () => transacted(db, () => {
     const session = openSession(db, input.cashSessionId);
     if (session.locationId !== input.locationId) throw new Error('drawer session location mismatch');
     if (session.deviceId !== input.deviceId) throw new Error('drawer session device mismatch');
@@ -133,9 +133,13 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
 
 export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): CloseDrawerResult {
   assertId(input.sessionId, 'sessionId'); assertMoney(input.countedCash, 'countedCash'); assertText(input.actor.id, 'actor.id'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
-  return executePosting(db, input.idempotencyKey, { op: 'close-drawer', input }, () => transacted(db, () => {
+  if (!input.actor.permissions.includes('drawer.close')) throw new PostingPermissionError('drawer.close');
+  return executePosting(db, input.idempotencyKey, { op: 'close-drawer', input: canonicalActorPayloadInput(input) }, () => transacted(db, () => {
     const session = openSession(db, input.sessionId);
     if (session.deviceId !== input.deviceId) throw new Error('drawer session device mismatch');
+    if (session.cashierId !== input.actor.id && !input.actor.permissions.includes('drawer.close_other')) {
+      throw new PostingPermissionError('drawer.close_other');
+    }
     const cashIn = db.prepare(`
       SELECT COALESCE(SUM(pa.amount), 0) AS amount
       FROM payment_allocations pa JOIN sale_documents sd ON sd.ref_id = pa.sale_ref

@@ -13,7 +13,7 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
   const [scan, setScan] = useState(''); const [qty, setQty] = useState('1');
   const [lines, setLines] = useState<SaleLine[]>([]); const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null); const [posting, setPosting] = useState(false);
-  const [cashierName, setCashierName] = useState(''); const [openingFloat, setOpeningFloat] = useState('');
+  const [openingFloat, setOpeningFloat] = useState('');
   const [locationId, setLocationId] = useState<number | null>(null);
   const [countedCash, setCountedCash] = useState(''); const [closeReport, setCloseReport] = useState<DrawerSession | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
@@ -22,10 +22,12 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
   const saleIdempotencyKey = useRef(crypto.randomUUID());
   const saleInFlight = useRef(false);
   const activeLocationId = locationId ?? bootstrap.locations[0]?.id ?? 0;
-  const session = bootstrap.openDrawerSessions.find((candidate) => candidate.locationId === activeLocationId) ?? null;
+  const openDrawerSessions = bootstrap.openDrawerSessions ?? [];
+  const banks = bootstrap.banks ?? [];
+  const session = openDrawerSessions.find((candidate) => candidate.locationId === activeLocationId) ?? null;
   const activeLocationName = bootstrap.locations.find((location) => location.id === activeLocationId)?.name ?? '—';
   const total = saleTotal(lines);
-  const activeBanks = bootstrap.banks.filter((bank) => bank.active);
+  const activeBanks = banks.filter((bank) => bank.active);
 
   function selectedBank(channelCode: string): string {
     const selected = bankSelections[channelCode];
@@ -63,7 +65,7 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
   async function openDrawer(event: React.FormEvent): Promise<void> {
     event.preventDefault(); setPosting(true); setError(null); setNotice(null);
     try {
-      await apiPost('/api/drawer/open', { locationId: activeLocationId, cashierId: cashierName, openingFloat: Number(openingFloat), idempotencyKey: crypto.randomUUID() });
+      await apiPost('/api/drawer/open', { locationId: activeLocationId, openingFloat: Number(openingFloat), idempotencyKey: crypto.randomUUID() });
       setCountedCash(''); setCloseReport(null); onPosted();
     } catch (err) { setError(err instanceof Error ? err.message : 'Gagal membuka laci'); }
     finally { setPosting(false); }
@@ -72,7 +74,7 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
     event.preventDefault(); if (!session) return;
     setPosting(true); setError(null); setNotice(null);
     try {
-      const closed = await apiPost<DrawerSession>('/api/drawer/close', { sessionId: session.sessionId, countedCash: Number(countedCash), cashierId: session.cashierId, idempotencyKey: crypto.randomUUID() });
+      const closed = await apiPost<DrawerSession>('/api/drawer/close', { sessionId: session.sessionId, countedCash: Number(countedCash), idempotencyKey: crypto.randomUUID() });
       setCloseReport(closed); setCountedCash(''); onPosted();
     } catch (err) { setError(err instanceof Error ? err.message : 'Gagal menutup laci'); }
     finally { setPosting(false); }
@@ -96,7 +98,7 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
     const submissionId = saleIdempotencyKey.current;
     try {
       const result = await apiPost<{ refId: string; change: number }>('/api/sales', {
-        locationId: session.locationId, cashSessionId: session.sessionId, cashierId: session.cashierId, idempotencyKey: submissionId,
+        locationId: session.locationId, cashSessionId: session.sessionId, idempotencyKey: submissionId,
         lines: lines.map((line) => ({ itemId: line.item.id, qty: line.qty, unitPrice: line.unitPrice, discountPercent: line.discountPercent })),
         payments,
       });
@@ -118,7 +120,6 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
         <button type="submit" disabled={posting || countedCash.trim() === ''}>Tutup Laci</button>
       </form> : <form className="drawer-form" onSubmit={openDrawer}>
         <strong>Buka sesi laci</strong>
-        <label>Kasir<input value={cashierName} onChange={(event) => setCashierName(event.target.value)} required /></label>
         <label>Modal awal<input inputMode="decimal" value={openingFloat} onChange={(event) => setOpeningFloat(event.target.value)} required /></label>
         <button type="submit" disabled={posting}>Buka Laci</button>
       </form>}
@@ -163,7 +164,7 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
           <select aria-label="Jenis bank" value={bankKind} onChange={(event) => setBankKind(event.target.value === 'e_money' ? 'e_money' : 'bank')}><option value="bank">Bank</option><option value="e_money">E-money</option></select>
           <button type="submit" disabled={posting || bankName.trim() === ''}>Tambah</button>
         </form>
-        <p className="bank-list">{bootstrap.banks.map((bank) => bank.name).join(' · ')}</p>
+        <p className="bank-list">{banks.map((bank) => bank.name).join(' · ')}</p>
       </aside>
     </div>
 

@@ -5,17 +5,20 @@ import type { AddressInfo } from 'node:net';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import { applyMigrations } from '../src/db/schema.ts';
 import { createDeviceEnrollment } from '../src/identity/device-service.ts';
+import { hashPassword } from '../src/identity/credentials.ts';
 import type { ActorContext } from '../src/identity/types.ts';
 import { postPurchase, type Actor } from '../src/posting.ts';
+import { testActor } from './helpers/posting-actor.ts';
 import { createServer } from '../src/server/http.ts';
+import { DEVICE_COOKIE } from '../src/server/router.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
 
-const admin: Actor = { id: 'owner', role: 'admin', permissions: [] };
+const purchaser: Actor = testActor(['inventory.purchase.create'], { id: 'owner' });
 const OWNER_PASSWORD = 'owner test password';
 
 async function fixture() {
   const db = new DatabaseSync(':memory:'); applyMigrations(db); ensureDevSeed(db);
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 5, unitCost: 8000, actor: admin, deviceId: 'test', idempotencyKey: 'buy' });
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 5, unitCost: 8000, actor: purchaser, deviceId: 'test', idempotencyKey: 'buy' });
   const server = createServer(db);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
@@ -97,6 +100,72 @@ async function authenticate(port: number, db: DatabaseSync): Promise<Record<stri
   };
 }
 
+const TEST_USER_PASSWORD = 'operational test password';
+const passwordVerifiers = new Map<string, string>();
+function cachedPasswordVerifier(password: string): string {
+  const cached = passwordVerifiers.get(password);
+  if (cached !== undefined) return cached;
+  const verifier = hashPassword(password);
+  passwordVerifiers.set(password, verifier);
+  return verifier;
+}
+
+function roleId(db: DatabaseSync, key: string): string {
+  const row = db.prepare('SELECT id FROM auth_roles WHERE key = ?').get(key) as { id: string } | undefined;
+  assert.ok(row, `missing role ${key}`);
+  return row.id;
+}
+
+function insertTestUser(
+  db: DatabaseSync,
+  input: { id: string; username: string; roleKey?: string; permissions?: string[] },
+): void {
+  const id = input.id;
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier, pin_enabled, must_change_password, location_scope_mode, auth_version)
+    VALUES (?, ?, ?, 'active', ?, 0, 0, 'all', 1)
+  `).run(id, input.username, input.username, cachedPasswordVerifier(TEST_USER_PASSWORD));
+  db.prepare('INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES (?, ?, ?)')
+    .run(id, roleId(db, input.roleKey ?? 'cashier'), id);
+  for (const permission of input.permissions ?? []) {
+    db.prepare(`
+      INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by)
+      VALUES (?, ?, 'allow', 'test fixture explicit capability', ?)
+    `).run(id, permission, id);
+  }
+}
+
+function insertTestRole(db: DatabaseSync, key: string, permissions: readonly string[]): void {
+  const id = `role_${key}`;
+  db.prepare('INSERT INTO auth_roles(id, key, name, description, system, active) VALUES (?, ?, ?, ?, 0, 1)')
+    .run(id, key, key, 'test fixture role');
+  for (const permission of permissions) {
+    db.prepare('INSERT INTO auth_role_permissions(role_id, permission_key, effect) VALUES (?, ?, ?)')
+      .run(id, permission, 'allow');
+  }
+}
+
+async function loginTestUser(port: number, ownerAuth: Record<string, string>, username: string): Promise<Record<string, string>> {
+  const deviceCookie = ownerAuth.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+  assert.ok(deviceCookie, 'test device cookie missing');
+  const login = await call(port, 'POST', '/api/auth/login', { username, password: TEST_USER_PASSWORD }, { cookie: deviceCookie });
+  assert.equal(login.status, 200);
+  const loginCookies = login.headers['set-cookie'];
+  assert.ok(Array.isArray(loginCookies));
+  return {
+    cookie: loginCookies.map((cookie) => cookie.split(';')[0]).join('; '),
+    'x-csrf-token': login.json.csrfToken,
+  };
+}
+
+function authorizationDenials(db: DatabaseSync, objectId: string): Array<Record<string, unknown>> {
+  return db.prepare(`
+    SELECT * FROM audit_events
+    WHERE action = 'authorization.denied' AND object_id = ?
+    ORDER BY id
+  `).all(objectId) as Array<Record<string, unknown>>;
+}
+
 test('sale endpoint posts atomic split payment sale through open drawer session', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });
@@ -157,4 +226,121 @@ test('bootstrap and movement drilldown endpoints return operational data', async
   assert.equal(typeof card.rows[0].masuk, 'number');
   assert.equal(typeof card.rows[0].saldo, 'number');
   assert.equal((await call(port, 'GET', '/api/nope', undefined, auth)).status, 404);
+});
+
+test('bootstrap filters embedded operational collections by exact visibility', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  insertTestRole(db, 'bootstrap_probe', ['bootstrap.read']);
+  insertTestUser(db, { id: 'usr_bootstrap_probe', username: 'bootstrap-probe', roleKey: 'bootstrap_probe' });
+  const probeAuth = await loginTestUser(port, ownerAuth, 'bootstrap-probe');
+
+  const ownerBoot = (await call(port, 'GET', '/api/bootstrap', undefined, ownerAuth)).json;
+  for (const key of ['items', 'locations', 'paymentChannels', 'stock', 'transfers', 'banks', 'openDrawerSessions']) {
+    assert.equal(key in ownerBoot, true, `owner bootstrap missing ${key}`);
+  }
+
+  const response = await call(port, 'GET', '/api/bootstrap', undefined, probeAuth);
+  assert.equal(response.status, 200);
+  assert.equal(Array.isArray(response.json.locations), true, 'location master data remains bootstrap.read visibility');
+  assert.equal(Array.isArray(response.json.items), true, 'item master data remains bootstrap.read visibility');
+  assert.equal(Array.isArray(response.json.paymentChannels), true, 'payment channel master data remains bootstrap.read visibility');
+  for (const key of ['stock', 'transfers', 'banks', 'openDrawerSessions']) {
+    assert.equal(key in response.json, false, `${key} must be omitted without its exact visibility key`);
+  }
+});
+
+test('movement cost fields require inventory.cost.read in movement and stock-card responses', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  insertTestUser(db, { id: 'usr_costless_cashier', username: 'costless-cashier' });
+  const cashierAuth = await loginTestUser(port, ownerAuth, 'costless-cashier');
+
+  const ownerRows = (await call(port, 'GET', '/api/items/1/movements?locationId=1', undefined, ownerAuth)).json;
+  assert.equal(ownerRows[0].unitCost, 8000);
+  const ownerCard = (await call(port, 'GET', '/api/items/1/movements?locationId=1&view=kartu-stok', undefined, ownerAuth)).json;
+  assert.equal(ownerCard.rows[0].unitCost, 8000);
+
+  const cashierRowsResponse = await call(port, 'GET', '/api/items/1/movements?locationId=1', undefined, cashierAuth);
+  assert.equal(cashierRowsResponse.status, 200);
+  assert.equal('unitCost' in cashierRowsResponse.json[0], false, 'cashier without inventory.cost.read must not receive unitCost');
+  const cashierCardResponse = await call(port, 'GET', '/api/items/1/movements?locationId=1&view=kartu-stok', undefined, cashierAuth);
+  assert.equal(cashierCardResponse.status, 200);
+  assert.equal('unitCost' in cashierCardResponse.json.rows[0], false, 'stock-card rows must apply the same cost visibility filter');
+});
+
+test('closing another user drawer requires drawer.close_other and denial is audited without mutation', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  insertTestUser(db, { id: 'usr_drawer_cashier_one', username: 'drawer-cashier-one' });
+  insertTestUser(db, { id: 'usr_drawer_cashier_two', username: 'drawer-cashier-two' });
+  const cashierOne = await loginTestUser(port, ownerAuth, 'drawer-cashier-one');
+  const cashierTwo = await loginTestUser(port, ownerAuth, 'drawer-cashier-two');
+
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'close-other-open' }, cashierOne);
+  assert.equal(opened.status, 201);
+  const denied = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.json.sessionId, countedCash: 100000, idempotencyKey: 'close-other-denied' }, cashierTwo);
+  assert.equal(denied.status, 403);
+  assert.equal((db.prepare('SELECT closed_at FROM cash_sessions WHERE id = ?').get(opened.json.sessionId) as { closed_at: string | null }).closed_at, null);
+  const denials = authorizationDenials(db, '/api/drawer/close');
+  assert.equal(denials.length, 1);
+  const after = JSON.parse(String(denials[0].after_json)) as Record<string, unknown>;
+  assert.equal(after.permission, 'drawer.close_other');
+
+  const closed = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.json.sessionId, countedCash: 100000, idempotencyKey: 'close-other-owner' }, ownerAuth);
+  assert.equal(closed.status, 201);
+  assert.equal(closed.json.closedBy, closed.json.closedBy);
+  assert.notEqual(closed.json.closedBy, opened.json.cashierId);
+});
+
+test('sale price override uses exact capability and writes authorization denial audit', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  insertTestUser(db, { id: 'usr_plain_sale_cashier', username: 'plain-sale-cashier' });
+  insertTestUser(db, { id: 'usr_override_sale_cashier', username: 'override-sale-cashier', permissions: ['sale.price_override'] });
+  const plainAuth = await loginTestUser(port, ownerAuth, 'plain-sale-cashier');
+  const overrideAuth = await loginTestUser(port, ownerAuth, 'override-sale-cashier');
+
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'price-open' }, plainAuth);
+  assert.equal(opened.status, 201);
+  const saleBody = {
+    locationId: 1,
+    cashSessionId: opened.json.sessionId,
+    idempotencyKey: 'price-sale-denied',
+    lines: [{ itemId: 1, qty: 1, unitPrice: 11000 }],
+    payments: [{ channelCode: 'cash', amount: 11000 }],
+  };
+  const denied = await call(port, 'POST', '/api/sales', saleBody, plainAuth);
+  assert.equal(denied.status, 403);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
+  const denials = authorizationDenials(db, '/api/sales');
+  assert.equal(denials.length, 1);
+  const after = JSON.parse(String(denials[0].after_json)) as Record<string, unknown>;
+  assert.equal(after.permission, 'sale.price_override');
+
+  const allowed = await call(port, 'POST', '/api/sales', { ...saleBody, idempotencyKey: 'price-sale-allowed' }, overrideAuth);
+  assert.equal(allowed.status, 201);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 1);
+});
+
+test('cashier cannot create banks or transfers without exact mutation capability', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  insertTestUser(db, { id: 'usr_operational_cashier', username: 'operational-cashier' });
+  const cashierAuth = await loginTestUser(port, ownerAuth, 'operational-cashier');
+
+  const bank = await call(port, 'POST', '/api/banks', { name: 'Forbidden Bank', kind: 'bank', idempotencyKey: 'bank-forbidden' }, cashierAuth);
+  assert.equal(bank.status, 403);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM banks WHERE name = ?').get('Forbidden Bank') as { count: number }).count, 0);
+
+  const transfer = await call(port, 'POST', '/api/transfers', { itemId: 1, fromLoc: 1, toLoc: 2, qty: 1, idempotencyKey: 'transfer-forbidden' }, cashierAuth);
+  assert.equal(transfer.status, 403);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE idempotency_key = 'transfer-forbidden:out'").get() as { count: number }).count, 0);
+  assert.ok(authorizationDenials(db, '/api/banks').length > 0);
+  assert.ok(authorizationDenials(db, '/api/transfers').length > 0);
 });

@@ -32,7 +32,7 @@ import {
   rotateSessionForCredentialChange,
 } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext, IssuedSession } from '../identity/types.ts';
-import type { Actor, PostingPolicy } from '../posting.ts';
+import { PostingPermissionError, type Actor, type PostingPolicy } from '../posting.ts';
 import { closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
@@ -132,8 +132,6 @@ const SAFE_VALIDATION_MESSAGES = new Set([
   'location not found',
   'item not found',
   'discount percent must be between 0 and 100',
-  'price_override permission required',
-  'negative stock override requires admin',
   'password or pin is required',
 ]);
 
@@ -667,27 +665,36 @@ function handleUpdatePolicy(context: RouteContext): unknown {
   return adminEndpoint(() => updatePolicyRule(context.db, requireActor(context), context.params.id, context.body, adminOptions(context)));
 }
 
-function legacyPermissions(db: DatabaseSync, actor: ActorContext): string[] {
-  const permissions: string[] = [];
-  if (requireCapability(db, actor, 'sale.price_override', { locationId: actor.locationId }).allowed) permissions.push('price_override');
-  if (requireCapability(db, actor, 'inventory.adjust.create', { locationId: actor.locationId }).allowed) permissions.push('inventory_adjust');
-  return permissions;
+function exactPermissions(db: DatabaseSync, actor: ActorContext, locationId: number | null): string[] {
+  return PERMISSION_KEYS.filter((permission) => requireCapability(db, actor, permission, { locationId }).allowed);
 }
 
-function domainActor(db: DatabaseSync, actor: ActorContext): Actor {
+function domainActor(db: DatabaseSync, actor: ActorContext, locationId: number | null = actor.locationId): Actor {
   return {
     id: actor.userId,
-    // Legacy posting roles are not authority for identity permissions. Keep the
-    // least-privileged legacy role and translate only the legacy permission flags.
-    role: 'cashier',
-    permissions: legacyPermissions(db, actor),
+    permissions: exactPermissions(db, actor, locationId),
+    sessionId: actor.sessionId,
+    deviceId: actor.deviceId,
   };
 }
 
-function operational<T>(work: () => T): T {
+function operational<T>(context: RouteContext, routePath: string, work: () => T): T {
   try {
     return work();
   } catch (error) {
+    if (error instanceof PostingPermissionError) {
+      writeAuditEvent(context.db, {
+        actor: context.actor,
+        action: 'authorization.denied',
+        objectType: 'http_route',
+        objectId: routePath,
+        outcome: 'denied',
+        reason: `missing exact permission: ${error.permission}`,
+        after: { permission: error.permission, method: context.request.method },
+        networkContext: context.networkContext,
+      });
+      throw new ApiError(403, 'forbidden', 'access denied');
+    }
     validationError(error);
   }
 }
@@ -745,22 +752,33 @@ function scopedItemMovements(db: DatabaseSync, itemId: number, locationIds: read
   return [...byId.values()].sort((left, right) => right.id - left.id);
 }
 
+function locationsWithPermission(db: DatabaseSync, actor: ActorContext, locationIds: readonly number[], permission: string): number[] {
+  return locationIds.filter((locationId) => requireCapability(db, actor, permission, { locationId }).allowed);
+}
+
 function handleOperationalBootstrap(context: RouteContext): Record<string, unknown> {
   const actor = requireActor(context);
   const locationIds = readLocationScope(context.db, context.request, actor);
-  return {
+  const response: Record<string, unknown> = {
     locations: getLocations(context.db),
     items: getItems(context.db),
-    stock: scopedStockSummary(context.db, locationIds),
-    transfers: scopedTransfers(context.db, locationIds),
-    banks: listBanks(context.db),
     paymentChannels: listPaymentChannels(context.db),
-    openDrawerSessions: listOpenDrawerSessions(context.db, actor.deviceId),
   };
+  const stockLocationIds = locationsWithPermission(context.db, actor, locationIds, 'inventory.stock.read');
+  if (stockLocationIds.length > 0) response.stock = scopedStockSummary(context.db, stockLocationIds);
+  const transferLocationIds = locationsWithPermission(context.db, actor, locationIds, 'inventory.transfer.read');
+  if (transferLocationIds.length > 0) response.transfers = scopedTransfers(context.db, transferLocationIds);
+  if (requireCapability(context.db, actor, 'payment.bank.read', { locationId: actor.locationId }).allowed) {
+    response.banks = listBanks(context.db);
+  }
+  if (locationsWithPermission(context.db, actor, locationIds, 'drawer.read').length > 0) {
+    response.openDrawerSessions = listOpenDrawerSessions(context.db, actor.deviceId);
+  }
+  return response;
 }
 
 function handleCreateBank(context: RouteContext): { status: number; body: unknown } {
-  return operational(() => {
+  return operational(context, '/api/banks', () => {
     const body = asRecord(context.body);
     const kind = body.kind === undefined ? 'bank' : body.kind;
     if (kind !== 'bank' && kind !== 'e_money') throw new TypeError('bank kind invalid');
@@ -770,7 +788,7 @@ function handleCreateBank(context: RouteContext): { status: number; body: unknow
 
 function handleOpenDrawer(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
-  return operational(() => {
+  return operational(context, '/api/drawer/open', () => {
     const body = asRecord(context.body);
     return {
       status: 201,
@@ -785,16 +803,22 @@ function handleOpenDrawer(context: RouteContext): { status: number; body: unknow
   });
 }
 
+function drawerSessionLocation(db: DatabaseSync, sessionId: number): number | null {
+  const row = db.prepare('SELECT location_id FROM cash_sessions WHERE id = ?').get(sessionId) as { location_id: number } | undefined;
+  return row === undefined ? null : Number(row.location_id);
+}
+
 function handleCloseDrawer(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
-  return operational(() => {
+  return operational(context, '/api/drawer/close', () => {
     const body = asRecord(context.body);
+    const sessionId = num(body, 'sessionId');
     return {
       status: 201,
       body: closeDrawerSession(context.db, {
-        sessionId: num(body, 'sessionId'),
+        sessionId,
         countedCash: num(body, 'countedCash'),
-        actor: domainActor(context.db, actor),
+        actor: domainActor(context.db, actor, drawerSessionLocation(context.db, sessionId)),
         deviceId: actor.deviceId,
         idempotencyKey: text(body, 'idempotencyKey'),
         note: optionalText(body, 'note'),
@@ -803,17 +827,31 @@ function handleCloseDrawer(context: RouteContext): { status: number; body: unkno
   });
 }
 
+function omitCostFields<T extends { unitCost?: number | null }>(rows: readonly T[]): Array<Omit<T, 'unitCost'>> {
+  return rows.map((row) => {
+    const { unitCost: _unitCost, ...withoutCost } = row;
+    return withoutCost;
+  });
+}
+
+function canReadCosts(db: DatabaseSync, actor: ActorContext, locationIds: readonly number[]): boolean {
+  return locationIds.length > 0 && locationIds.every((locationId) => requireCapability(db, actor, 'inventory.cost.read', { locationId }).allowed);
+}
+
 function handleItemMovements(context: RouteContext): unknown {
   const itemId = Number(context.params.id);
   if (!Number.isInteger(itemId) || itemId <= 0) throw new ApiError(400, 'validation', 'item id must be a positive integer');
   const actor = requireActor(context);
   const locationIds = readLocationScope(context.db, context.request, actor);
+  const includeCosts = canReadCosts(context.db, actor, locationIds);
   const url = new URL(context.request.url ?? '/', 'http://localhost');
   if (url.searchParams.get('view') === 'kartu-stok') {
     if (locationIds.length !== 1) throw new ApiError(403, 'forbidden', 'access denied');
-    return getStockCard(context.db, itemId, locationIds[0], url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
+    const card = getStockCard(context.db, itemId, locationIds[0], url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
+    return includeCosts ? card : { ...card, rows: omitCostFields(card.rows) };
   }
-  return scopedItemMovements(context.db, itemId, locationIds);
+  const rows = scopedItemMovements(context.db, itemId, locationIds);
+  return includeCosts ? rows : omitCostFields(rows);
 }
 
 function handleStockSummary(context: RouteContext): unknown {
@@ -828,13 +866,14 @@ function handleTransferList(context: RouteContext): unknown {
 
 function handleSale(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
-  return operational(() => {
+  return operational(context, '/api/sales', () => {
     const body = asRecord(context.body);
     if (!Array.isArray(body.lines) || !Array.isArray(body.payments)) throw new TypeError('lines and payments must be arrays');
+    const locationId = num(body, 'locationId');
     const result = postSaleDocument(context.db, {
-      locationId: num(body, 'locationId'),
+      locationId,
       cashSessionId: num(body, 'cashSessionId'),
-      actor: domainActor(context.db, actor),
+      actor: domainActor(context.db, actor, locationId),
       deviceId: actor.deviceId,
       idempotencyKey: text(body, 'idempotencyKey'),
       lines: body.lines as SaleDocumentLine[],
@@ -846,14 +885,15 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
 
 function handleTransfer(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
-  return operational(() => {
+  return operational(context, '/api/transfers', () => {
     const body = asRecord(context.body);
+    const fromLoc = num(body, 'fromLoc');
     const result = postInstantTransfer(context.db, {
       itemId: num(body, 'itemId'),
-      fromLoc: num(body, 'fromLoc'),
+      fromLoc,
       toLoc: num(body, 'toLoc'),
       qty: num(body, 'qty'),
-      actor: domainActor(context.db, actor),
+      actor: domainActor(context.db, actor, fromLoc),
       deviceId: actor.deviceId,
       idempotencyKey: text(body, 'idempotencyKey'),
       note: optionalText(body, 'note'),

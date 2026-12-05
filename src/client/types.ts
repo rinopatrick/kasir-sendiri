@@ -7,7 +7,7 @@ export interface TransferRecord {
 }
 export interface MovementRow {
   id: number; type: string; qty: number; fromLocationName: string | null; toLocationName: string | null;
-  refId: string | null; createdAt: string; actorId: string; unitCost: number | null; unitPrice: number | null;
+  refId: string | null; createdAt: string; actorId: string; unitCost?: number | null; unitPrice: number | null;
   discountPercent: number | null; reversalOf: number | null; note: string | null;
 }
 export interface StockCardRow extends MovementRow { masuk: number; keluar: number; saldo: number }
@@ -18,4 +18,15 @@ export interface DrawerSession {
   sessionId: number; locationId: number; cashierId: string; openingFloat: number; openedAt: string;
   closedAt: string | null; expectedCash: number | null; countedCash: number | null; difference: number | null; deviceId: string; closedBy: string | null;
 }
-export interface Bootstrap { locations: LocationRow[]; items: ItemRow[]; stock: StockSummaryRow[]; transfers: TransferRecord[]; banks: Bank[]; paymentChannels: PaymentChannel[]; openDrawerSessions: DrawerSession[] }
+export interface Bootstrap {
+  locations: LocationRow[];
+  items: ItemRow[];
+  paymentChannels: PaymentChannel[];
+  // Embedded operational collections are omitted by the server when the actor
+  // lacks their exact visibility capability. Consumers must treat them as
+  // absent rather than as empty authoritative state.
+  stock?: StockSummaryRow[];
+  transfers?: TransferRecord[];
+  banks?: Bank[];
+  openDrawerSessions?: DrawerSession[];
+}

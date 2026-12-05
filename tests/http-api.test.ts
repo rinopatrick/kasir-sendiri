@@ -292,7 +292,10 @@ test('closing another user drawer requires drawer.close_other and denial is audi
 
   const closed = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.json.sessionId, countedCash: 100000, idempotencyKey: 'close-other-owner' }, ownerAuth);
   assert.equal(closed.status, 201);
-  assert.equal(closed.json.closedBy, closed.json.closedBy);
+  const ownerUser = db.prepare("SELECT id FROM auth_users WHERE username = 'owner'").get() as { id: string };
+  assert.equal(closed.json.closedBy, ownerUser.id, 'server must report the authenticated owner as the closer');
+  const persisted = db.prepare('SELECT closed_by FROM cash_sessions WHERE id = ?').get(opened.json.sessionId) as { closed_by: string };
+  assert.equal(persisted.closed_by, ownerUser.id, 'server must persist the authenticated owner as the closer');
   assert.notEqual(closed.json.closedBy, opened.json.cashierId);
 });
 

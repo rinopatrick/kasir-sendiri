@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { apiGet } from './api';
+import { useEffect, useRef, useState } from 'react';
+import { apiGet, setAuthInvalidListener } from './api';
 import {
   getAuthMe,
   getAuthStatus,
@@ -58,6 +58,11 @@ function AuthShell() {
     return () => { cancelled = true; };
   }, []);
 
+  const meRef = useRef<AuthMe | null>(null);
+  meRef.current = me;
+  const suppressAuthInvalidRef = useRef(false);
+  const recoveryInFlightRef = useRef(false);
+
   function authenticated(nextMe: AuthMe): void {
     setMe(nextMe);
     setAuthError(null);
@@ -69,18 +74,70 @@ function AuthShell() {
     authenticated(nextMe);
   }
 
-  async function endSession(kind: 'logout' | 'switch'): Promise<void> {
-    if (me === null) return;
+  /**
+   * Centralized recovery for session-invalidating responses. The shell
+   * first re-reads /api/auth/me: when the session is secretly still valid
+   * (stale CSRF token after rotation) the client state is silently renewed
+   * and nothing else changes. When the session is truly gone the shell must
+   * reach a deterministic state rather than keep acting as if a dead session
+   * were alive.
+   */
+  async function recoverInvalidSession(): Promise<void> {
+    if (suppressAuthInvalidRef.current) return;
+    if (meRef.current === null) return;
+    if (recoveryInFlightRef.current) return;
+    recoveryInFlightRef.current = true;
     try {
-      await logoutRequest(me.csrfToken);
+      let fresh: AuthMe | null = null;
+      try {
+        fresh = await getAuthMe();
+      } catch {
+        fresh = null;
+      }
+      if (meRef.current === null) return;
+      if (fresh !== null) {
+        setMe(fresh);
+        setAuthError(null);
+        return;
+      }
       setMe(null);
       setAuthError(null);
-      setLoginNotice(kind === 'switch'
-        ? 'Sesi pengguna sebelumnya ditutup. Masuk dengan akun berikutnya.'
-        : 'Anda sudah keluar dengan aman.');
-    } catch (error) {
-      setAuthError(humanizeApiError(error, 'Logout belum berhasil. Coba lagi.'));
+      setLoginNotice('Sesi berakhir. Masuk lagi untuk melanjutkan.');
+    } finally {
+      recoveryInFlightRef.current = false;
     }
+  }
+
+  useEffect(() => {
+    setAuthInvalidListener(() => { void recoverInvalidSession(); });
+    return () => setAuthInvalidListener(null);
+    // The listener reads live state through refs only, so it is registered
+    // once for the shell lifetime instead of re-registering per render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function endSession(kind: 'logout' | 'switch'): Promise<void> {
+    if (me === null) return;
+    // Deliberate exits coordinate locally: a 401 from the logout itself must
+    // not re-enter the central recovery flow, and a failed logout must never
+    // dead-end the exit path — an unreachable or already-dead server session
+    // expires on its own server-side schedule either way.
+    suppressAuthInvalidRef.current = true;
+    let serverLogoutCompleted = true;
+    try {
+      await logoutRequest(me.csrfToken);
+    } catch {
+      serverLogoutCompleted = false;
+    } finally {
+      suppressAuthInvalidRef.current = false;
+    }
+    setMe(null);
+    setAuthError(null);
+    setLoginNotice(kind === 'switch'
+      ? 'Sesi pengguna sebelumnya ditutup. Masuk dengan akun berikutnya.'
+      : serverLogoutCompleted
+        ? 'Anda sudah keluar dengan aman.'
+        : 'Anda sudah keluar dari perangkat ini.');
   }
 
   const state = nextAuthState({ loading, requiresSetup, me });

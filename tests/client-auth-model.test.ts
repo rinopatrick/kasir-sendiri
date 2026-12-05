@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { apiPost } from '../src/client/api.ts';
+import { apiGet, apiPost, setAuthInvalidListener, type AuthInvalidSignal } from '../src/client/api.ts';
 import {
   authMeFromPayload,
   getAuthStatus,
@@ -201,6 +201,46 @@ test('pin login availability derives from server auth status rather than remembe
   assert.equal(pinLoginAvailable({ hasUsers: false, requiresSetup: true, pinLoginAvailable: false }), false);
   assert.equal(pinLoginAvailable(null), false);
   assert.equal(pinLoginAvailable(undefined), false);
+});
+
+test('api layer notifies the auth-invalid listener only for session-invalidating codes', async () => {
+  const signals: AuthInvalidSignal[] = [];
+  setAuthInvalidListener((signal) => { signals.push(signal); });
+  try {
+    installFetch(() => jsonResponse(401, { error: 'authentication required', code: 'unauthenticated' }));
+    await assert.rejects(apiGet('/api/bootstrap'));
+    assert.equal(signals.length, 1);
+    assert.deepEqual(signals[0], { status: 401, code: 'unauthenticated', path: '/api/bootstrap' });
+
+    installFetch(() => jsonResponse(403, { error: 'invalid csrf token', code: 'invalid_csrf' }));
+    await assert.rejects(apiPost('/api/sales', {}, { csrfToken: 'stale' }));
+    assert.equal(signals.length, 2);
+    assert.deepEqual(signals[1], { status: 403, code: 'invalid_csrf', path: '/api/sales' });
+
+    // A failed login is a credential rejection, not a session invalidation:
+    // treating it as auth-invalid would loop the relock flow during reauth.
+    installFetch(() => jsonResponse(401, { error: 'invalid credentials', code: 'invalid_credentials' }));
+    await assert.rejects(apiPost('/api/auth/login', { username: 'x', password: 'y' }));
+    assert.equal(signals.length, 2, 'invalid_credentials must not signal session invalidation');
+
+    // Plain permission denials keep their local draft-preserving error path;
+    // re-authentication cannot grant a missing capability.
+    installFetch(() => jsonResponse(403, { error: 'access denied', code: 'forbidden' }));
+    await assert.rejects(apiPost('/api/transfers', {}, { csrfToken: 'valid' }));
+    assert.equal(signals.length, 2, 'forbidden must not signal session invalidation');
+
+    installFetch(() => jsonResponse(200, { ok: true }));
+    await apiGet('/api/auth/status');
+    assert.equal(signals.length, 2, 'successful responses never signal');
+  } finally {
+    setAuthInvalidListener(null);
+  }
+});
+
+test('api layer tolerates a missing or clearing auth-invalid listener', async () => {
+  setAuthInvalidListener(null);
+  installFetch(() => jsonResponse(401, { error: 'authentication required', code: 'unauthenticated' }));
+  await assert.rejects(apiGet('/api/bootstrap'), /authentication required/);
 });
 
 test('human-readable auth errors avoid enumeration and preserve cashier draft context', () => {

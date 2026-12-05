@@ -854,6 +854,14 @@ export function cancelApproval(db: DatabaseSync, actor: ActorContext, approvalId
     };
     const row = readApproval(db, approvalId);
     if (!row) return deny('approval not found');
+    // Lazy expiry precedes every lifecycle transition, exactly as in decide:
+    // a row whose validity window has closed can only ever become expired —
+    // cancelling or revoking it would falsify the audit trail with a
+    // transition the timeline forbids.
+    if ((row.status === 'pending' || row.status === 'approved') && isClockExpired(row.expires_at, Date.now())) {
+      transitionToExpired(db, row);
+      return deny('approval expired', { status: 'expired' });
+    }
     const access = requireCapability(db, actor, 'approval.request');
     if (!access.allowed) return deny(ACCESS_DENIED_MESSAGE, { status: row.status });
     if (row.requester_user_id !== actor.userId) return deny('only the requester can cancel this approval', { status: row.status });
@@ -894,6 +902,13 @@ export function revokeApproval(db: DatabaseSync, actor: ActorContext, approvalId
     };
     const row = readApproval(db, approvalId);
     if (!row) return deny('approval not found');
+    // Lazy expiry precedes every lifecycle transition, exactly as in decide:
+    // an expired pending/approved row can only transition to expired, never
+    // to revoked.
+    if ((row.status === 'pending' || row.status === 'approved') && isClockExpired(row.expires_at, Date.now())) {
+      transitionToExpired(db, row);
+      return deny('approval expired', { status: 'expired' });
+    }
     const payloadLocationId = payloadLocationScope(row);
     if (payloadLocationId === null) {
       return deny('approval payload location is invalid', { status: row.status, actionType: row.action_type });

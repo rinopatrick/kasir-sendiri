@@ -1412,6 +1412,74 @@ test('revoke of consumed approval is illegal', () => {
   assert.equal(approvalRow(db, requested.id).status, 'consumed');
 });
 
+test('cancel of expired pending approval lazily expires it instead of cancelling', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const requested = requestApproval(db, cashier, saleRequestInput());
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), requested.id);
+  // The row is already past its validity window: the honest lifecycle fact is
+  // expiry, never a cancellation of something that no longer exists. Cancelling
+  // it would falsify the audit trail with a transition the timeline forbids.
+  assert.throws(() => cancelApproval(db, cashier, requested.id), /expired/);
+  assert.equal(approvalRow(db, requested.id).status, 'expired', 'expired rows must not transition to cancelled');
+  assert.equal(approvalRow(db, requested.id).revoked_at, null);
+  assert.deepEqual(
+    approvalAuditRows(db, requested.id).map((r) => r.action),
+    ['approval.requested', 'approval.expired', 'approval.cancel_denied'],
+  );
+  const denial = approvalAuditRows(db, requested.id).at(-1);
+  assert.equal(denial?.outcome, 'denied');
+  assert.equal(denial?.reason, 'approval expired');
+});
+
+test('revoke of expired pending or approved approval lazily expires it instead of revoking', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+
+  const pending = requestApproval(db, cashier, saleRequestInput());
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), pending.id);
+  assert.throws(() => revokeApproval(db, owner, pending.id, 'too late'), /expired/);
+  assert.equal(approvalRow(db, pending.id).status, 'expired', 'expired pending rows must not transition to revoked');
+  assert.equal(approvalRow(db, pending.id).revoked_at, null);
+  assert.equal(approvalRow(db, pending.id).revoked_by, null);
+  assert.deepEqual(
+    approvalAuditRows(db, pending.id).map((r) => r.action),
+    ['approval.requested', 'approval.expired', 'approval.revoke_denied'],
+  );
+
+  const { requested: approved } = requestAndApprove(db, cashier, owner);
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), approved.id);
+  assert.throws(() => revokeApproval(db, owner, approved.id, 'too late'), /expired/);
+  assert.equal(approvalRow(db, approved.id).status, 'expired', 'expired approved rows must not transition to revoked');
+  assert.equal(approvalRow(db, approved.id).revoked_at, null);
+  assert.deepEqual(
+    approvalAuditRows(db, approved.id).map((r) => r.action),
+    ['approval.requested', 'approval.approved', 'approval.expired', 'approval.revoke_denied'],
+  );
+  const denial = approvalAuditRows(db, approved.id).at(-1);
+  assert.equal(denial?.outcome, 'denied');
+  assert.equal(denial?.reason, 'approval expired');
+});
+
+test('cancel and revoke of not-yet-expired approvals still transition normally', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  // Control for the lazy-expiry ordering: while the validity window is still
+  // open the cancel/revoke transitions remain legal, so the expiry gate only
+  // ever engages on rows whose clock has actually run out.
+  const pending = requestApproval(db, cashier, saleRequestInput());
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() + 60_000).toISOString(), pending.id);
+  cancelApproval(db, cashier, pending.id);
+  assert.equal(approvalRow(db, pending.id).status, 'cancelled');
+
+  const second = requestApproval(db, cashier, saleRequestInput());
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() + 60_000).toISOString(), second.id);
+  revokeApproval(db, owner, second.id, 'masih berlaku');
+  assert.equal(approvalRow(db, second.id).status, 'revoked');
+});
+
 test('cancel and revoke enforce string caps before writes and accept exact boundaries', () => {
   const db = openDb();
   const cashier = seedCashier(db);

@@ -5,11 +5,42 @@ import type { ActorContext, AuditEventInput, AuditEventRow, AuditNetworkContext 
 
 const REDACTED = '[redacted]';
 const SENSITIVE_KEY_PARTS = ['password', 'pin', 'token', 'secret', 'session', 'csrf', 'code', 'verifier', 'authorization', 'cookie'];
-// These exact key names are configuration/state booleans, not credential material.
-// Keep the broad PIN/secret redaction families intact while preserving security-audit
-// old→new facts such as whether PIN authentication was enabled or which non-secret
-// PIN length policy was configured.
-const NON_SECRET_AUDIT_KEYS = new Set(['pin.enabled', 'pin.length', 'pinenabled', 'pinchanged', 'pincleared']);
+// Exact-key exceptions for security facts that are booleans, counts, durations,
+// or fixed reason enums — never credential material. Keys are compared after
+// lowercasing and stripping every non-alphanumeric separator, so `pin.enabled`,
+// `pinEnabled`, and `pin_enabled` are the same fact. The broad substring families
+// above stay the fail-safe default: any key not curated here that merely contains
+// a secret-material word still redacts, because mistaking a secret for a fact is
+// far worse than redacting a fact. Facts ending in a secret noun (for example
+// `mustChangePassword`) would collide with real secret keys under suffix rules,
+// which is exactly why exceptions are exact whole keys rather than patterns.
+const NON_SECRET_AUDIT_KEYS = new Set([
+  // PIN configuration and credential-state booleans.
+  'pinenabled',
+  'pinlength',
+  'pinchanged',
+  'pincleared',
+  // Password policy and credential-reset facts.
+  'mustchangepassword',
+  'passwordreset',
+  'passwordchanged',
+  'passwordminlength',
+  // Session revocation outcomes: boolean flags, never tokens.
+  'sessionsrevoked',
+  'sessionrevocationreason',
+  // Session timeout configuration durations.
+  'sessioncounterabsoluteminutes',
+  'sessioncounteridleminutes',
+  'sessionremoteadminabsoluteminutes',
+  'sessionremoteadminidleminutes',
+  // Approval code policy dimensions (lengths/expiries, never codes).
+  'approvalcodelength',
+  'approvalcodeexpiryminutes',
+]);
+
+function normalizedFactKey(key: string): string {
+  return key.toLowerCase().replace(/[^a-z0-9]/g, '');
+}
 export const AUDIT_PAYLOAD_MAX_DEPTH = 8;
 export const AUDIT_PAYLOAD_MAX_BREADTH = 50;
 export const AUDIT_PAYLOAD_MAX_STRING_LENGTH = 500;
@@ -42,8 +73,8 @@ function isPlainObject(value: object): boolean {
   return proto === Object.prototype || proto === null;
 }
 function sensitiveKey(key: string): boolean {
+  if (NON_SECRET_AUDIT_KEYS.has(normalizedFactKey(key))) return false;
   const lower = key.toLowerCase();
-  if (NON_SECRET_AUDIT_KEYS.has(lower)) return false;
   return SENSITIVE_KEY_PARTS.some((part) => lower.includes(part));
 }
 function setExactKey(out: Record<string, unknown>, key: string, value: unknown): void {

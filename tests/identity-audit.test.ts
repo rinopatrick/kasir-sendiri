@@ -416,3 +416,48 @@ test('exotic array lengths and throwing element access fail with clean errors',(
  assert.ok(accessError instanceof Error,'throwing element access must be converted to an Error');
  assert.match(String(accessError.message),/array element access/i);
 });
+
+test('non-secret security facts survive redaction while actual secret material never does',()=>{
+ const db=openDb(),a=actor(db);
+ const facts={
+  mustChangePassword:true,passwordReset:true,passwordChanged:false,sessionsRevoked:true,
+  pinEnabled:true,pinChanged:false,pinCleared:false,'pin.enabled':false,'pin.length':4,
+  'password.minLength':20,'session.counter.idleMinutes':30,'session.counter.absoluteMinutes':720,
+  'session.remoteAdmin.idleMinutes':15,'session.remoteAdmin.absoluteMinutes':480,
+  'approval.codeLength':6,'approval.codeExpiryMinutes':10,sessionRevocationReason:'device-revoked',
+ };
+ assert.deepEqual(redactAuditPayload(facts),facts,'boolean count duration and reason security facts must survive redaction');
+ const secretMaterial='plaintext-credential-material-x7';
+ const secrets={
+  password:secretMaterial,temporaryPassword:secretMaterial,pin:'654321',sessionToken:secretMaterial,
+  csrfToken:secretMaterial,token:secretMaterial,secret:secretMaterial,verifier:secretMaterial,
+  authorization:secretMaterial,cookie:secretMaterial,code:'482910',enrollmentCode:'482910',
+  passwordVerifier:secretMaterial,deviceSecret:secretMaterial,pinVerifier:secretMaterial,
+ };
+ const redactedSecrets=redactAuditPayload(secrets) as Record<string,unknown>;
+ for(const key of Object.keys(secrets)) assert.equal(redactedSecrets[key],'[redacted]',`secret material key ${key} must redact`);
+ writeAuditEvent(db,{actor:a,action:'auth.secret.reset',objectType:'auth_user',objectId:'u-x',outcome:'success',
+  before:{mustChangePassword:false,pinEnabled:false},
+  after:{...facts,temporaryPassword:secretMaterial,nested:{sessionToken:secretMaterial}}});
+ const row=rows(db).at(-1);
+ for(const col of ['before_json','after_json']){
+  assert.equal(String(row[col]).includes(secretMaterial),false,`${col} must never store secret material`);
+  assert.equal(String(row[col]).includes('654321'),false,`${col} must never store PIN material`);
+ }
+ const afterParsed=JSON.parse(String(row.after_json));
+ assert.equal(afterParsed.mustChangePassword,true,'mustChangePassword fact must survive write-time normalization');
+ assert.equal(afterParsed.passwordReset,true,'passwordReset fact must survive write-time normalization');
+ assert.equal(afterParsed.sessionsRevoked,true,'sessionsRevoked fact must survive write-time normalization');
+ assert.equal(afterParsed.sessionRevocationReason,'device-revoked','session revocation reason fact must survive');
+ assert.equal(afterParsed['password.minLength'],20,'password policy config fact must survive');
+ assert.equal(afterParsed['session.counter.idleMinutes'],30,'session timeout config fact must survive');
+ assert.equal(afterParsed['approval.codeLength'],6,'approval code length config fact must survive');
+ assert.equal(afterParsed.temporaryPassword,'[redacted]','temporary password material must redact at write time');
+ assert.equal(afterParsed.nested.sessionToken,'[redacted]','nested session token material must redact at write time');
+ const beforeParsed=JSON.parse(String(row.before_json));
+ assert.equal(beforeParsed.mustChangePassword,false,'false boolean facts must survive redaction too');
+ assert.equal(beforeParsed.pinEnabled,false);
+ const out=readAuditEvents(db,a,{action:'auth.secret.reset'});
+ assert.equal(JSON.stringify(out).includes(secretMaterial),false,'read model must never expose secret material');
+ assert.ok(JSON.stringify(out).includes('device-revoked'),'read model must keep non-secret revocation facts');
+});

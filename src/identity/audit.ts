@@ -291,6 +291,7 @@ function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: strin
   const beforeText = beforeNormalized === undefined ? null : storedJsonText(beforeNormalized);
   const afterText = afterNormalized === undefined ? null : storedJsonText(afterNormalized);
   const networkContextText = serializeAuditNetworkContext(event.networkContext);
+  const isRemote = event.actor?.isRemote;
   const result = db.prepare(`
     INSERT INTO audit_events(
       occurred_at, actor_user_id, actor_session_id, actor_device_id, location_id, is_remote,
@@ -303,7 +304,7 @@ function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: strin
     event.actor?.sessionId ?? null,
     event.actor?.deviceId ?? null,
     event.actor?.locationId ?? null,
-    event.actor ? (event.actor.isRemote ? 1 : 0) : null,
+    event.actor === null || isRemote === undefined || isRemote === null ? null : (isRemote ? 1 : 0),
     event.action,
     event.objectType ?? null,
     event.objectId ?? null,

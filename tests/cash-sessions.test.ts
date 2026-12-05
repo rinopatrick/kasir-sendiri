@@ -3,16 +3,17 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { postPurchase, type Actor, type PostingPolicy } from '../src/posting.ts';
+import { testActor } from './helpers/posting-actor.ts';
 import { closeDrawerSession, createBank, openDrawerSession, postSaleDocument } from '../src/payments.ts';
 
-const admin: Actor = { id: 'owner', role: 'admin', permissions: [] };
-const cashier: Actor = { id: 'kasir-pagi', role: 'cashier', permissions: [] };
+const purchaser: Actor = testActor(['inventory.purchase.create'], { id: 'owner' });
+const cashier: Actor = testActor(['sale.create', 'drawer.close'], { id: 'kasir-pagi' });
 const policy: PostingPolicy = { allowNegativeStock: false };
 function openDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:'); applyMigrations(db);
   db.exec("INSERT INTO locations(id, name, code) VALUES (1, 'utama', 'UTM')");
   db.exec("INSERT INTO items(id, sku, name, price) VALUES (1, 'SP-59', 'rautan', 12000)");
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: admin, deviceId: 'dev', idempotencyKey: 'buy-1' });
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'buy-1' });
   return db;
 }
 

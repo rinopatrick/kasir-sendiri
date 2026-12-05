@@ -107,8 +107,16 @@ export interface AuditNetworkContext {
   transport?: 'http' | 'https' | null;
 }
 
+export interface AuditActor {
+  userId: string;
+  sessionId?: string;
+  deviceId?: string;
+  locationId?: number | null;
+  isRemote?: boolean | null;
+}
+
 export interface AuditEventInput {
-  actor: ActorContext | null;
+  actor: ActorContext | AuditActor | null;
   action: string;
   objectType?: string;
   objectId?: string;

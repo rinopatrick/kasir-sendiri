@@ -8,6 +8,7 @@ import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { hashPassword } from '../src/identity/credentials.ts';
 import type { Actor } from '../src/posting.ts';
+import { testActor } from './helpers/posting-actor.ts';
 import { postPurchase } from '../src/posting.ts';
 import { createServer } from '../src/server/http.ts';
 import { DEVICE_COOKIE } from '../src/server/router.ts';
@@ -159,7 +160,7 @@ function insertSingleLocationAdmin(db: DatabaseSync): void {
 }
 
 function seedScopedOperationalData(db: DatabaseSync): { localTransferRef: string; foreignTransferRef: string } {
-  const directAdmin: Actor = { id: 'usr_direct_read_scope_fixture', role: 'admin', permissions: [] };
+  const directAdmin: Actor = testActor(['inventory.purchase.create', 'inventory.transfer.create'], { id: 'usr_direct_read_scope_fixture', deviceId: 'direct-read-scope-fixture' });
   for (const [locationId, qty] of [[1, 5], [2, 7], [3, 11]] as const) {
     postPurchase(db, {
       itemId: 1,

@@ -1,10 +1,30 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
+import { writeAuditEvent } from './identity/audit.ts';
 
-export type Role = 'admin' | 'cashier';
-export interface Actor { id: string; role: Role; permissions: string[] }
+export interface PostingActor {
+  id: string;
+  permissions: string[];
+  sessionId?: string;
+  deviceId?: string;
+}
+/**
+ * Compatibility alias for older internal call sites. The shape is deliberately
+ * capability-only: no role claim is part of posting authority.
+ */
+export type Actor = PostingActor;
 export interface PostingPolicy { allowNegativeStock: boolean }
 export interface PostingResult { movementIds: number[] }
+
+export class PostingPermissionError extends Error {
+  readonly permission: string;
+
+  constructor(permission: string) {
+    super(`${permission} permission required`);
+    this.name = 'PostingPermissionError';
+    this.permission = permission;
+  }
+}
 
 interface BasePosting {
   itemId: number;
@@ -43,8 +63,19 @@ function assertPositiveQty(qty: number): void {
 }
 function assertActor(actor: Actor): void {
   assertText(actor.id, 'actor.id');
-  if (actor.role !== 'admin' && actor.role !== 'cashier') throw new Error('actor.role invalid');
-  if (!Array.isArray(actor.permissions) || actor.permissions.some((p) => typeof p !== 'string')) throw new Error('actor.permissions invalid');
+  if (!Array.isArray(actor.permissions) || actor.permissions.some((permission) => typeof permission !== 'string' || permission.length === 0 || permission.length > 120)) {
+    throw new Error('actor.permissions invalid');
+  }
+  if (actor.sessionId !== undefined && typeof actor.sessionId !== 'string') throw new Error('actor.sessionId invalid');
+  if (actor.deviceId !== undefined && typeof actor.deviceId !== 'string') throw new Error('actor.deviceId invalid');
+}
+
+function hasPermission(actor: Actor, permission: string): boolean {
+  return actor.permissions.includes(permission);
+}
+
+function requirePostingPermission(actor: Actor, permission: string): void {
+  if (!hasPermission(actor, permission)) throw new PostingPermissionError(permission);
 }
 function assertPolicy(policy: PostingPolicy): void {
   if (typeof policy.allowNegativeStock !== 'boolean') throw new Error('allowNegativeStock must be boolean');
@@ -61,6 +92,15 @@ function stableStringify(value: unknown): string {
   const object = value as Record<string, unknown>;
   return `{${Object.keys(object).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(object[key])}`).join(',')}}`;
 }
+
+export function canonicalActorPayloadInput<T extends { actor: Actor }>(input: T): T {
+  // Authority snapshots are evaluated on every invocation, but they are not the
+  // business payload protected by idempotency. Keeping only the stable actor id
+  // lets a retry survive session rotation or unrelated capability grants while
+  // still distinguishing the same operational key submitted by another user.
+  return { ...input, actor: { id: input.actor.id, permissions: [] } };
+}
+
 function payloadHash(payload: unknown): string {
   return createHash('sha256').update(stableStringify(payload)).digest('hex');
 }
@@ -116,10 +156,51 @@ function stockAt(db: DatabaseSync, itemId: number, locationId: number): number {
   const row = db.prepare('SELECT qty FROM movement_stock WHERE item_id = ? AND location_id = ?').get(itemId, locationId) as { qty: number } | undefined;
   return row?.qty ?? 0;
 }
-function assertStockAvailable(db: DatabaseSync, itemId: number, locationId: number, qty: number, policy: PostingPolicy, actor: Actor): void {
-  if (stockAt(db, itemId, locationId) >= qty) return;
+interface NegativeStockOverride {
+  itemId: number;
+  locationId: number;
+  requestedQty: number;
+  availableQty: number;
+}
+
+function assertStockAvailable(db: DatabaseSync, itemId: number, locationId: number, qty: number, policy: PostingPolicy, actor: Actor): NegativeStockOverride | null {
+  const availableQty = stockAt(db, itemId, locationId);
+  if (availableQty >= qty) return null;
   if (!policy.allowNegativeStock) throw new Error('insufficient stock');
-  if (actor.role !== 'admin') throw new Error('negative stock override requires admin');
+  requirePostingPermission(actor, 'inventory.negative_stock.override');
+  return { itemId, locationId, requestedQty: qty, availableQty };
+}
+
+function auditNegativeStockOverride(
+  db: DatabaseSync,
+  actor: Actor,
+  deviceId: string,
+  idempotencyKey: string,
+  operation: 'sale' | 'transfer' | 'adjust' | 'reversal',
+  override: NegativeStockOverride,
+): void {
+  writeAuditEvent(db, {
+    actor: {
+      userId: actor.id,
+      sessionId: actor.sessionId,
+      deviceId: actor.deviceId ?? deviceId,
+      locationId: override.locationId,
+      isRemote: null,
+    },
+    action: 'inventory.negative_stock.override',
+    objectType: 'inventory_item',
+    objectId: String(override.itemId),
+    outcome: 'success',
+    after: {
+      permission: 'inventory.negative_stock.override',
+      operation,
+      itemId: override.itemId,
+      locationId: override.locationId,
+      requestedQty: override.requestedQty,
+      availableQty: override.availableQty,
+    },
+    correlationId: idempotencyKey,
+  });
 }
 function averageCost(db: DatabaseSync, itemId: number): number {
   const valued = db.prepare(`
@@ -151,14 +232,11 @@ function itemPrice(db: DatabaseSync, itemId: number): number {
   if (!row) throw new Error('item not found');
   return row.price;
 }
-function canAdjust(actor: Actor): boolean {
-  return actor.role === 'admin' || actor.permissions.includes('inventory_adjust');
-}
-
 export function postPurchase(db: DatabaseSync, input: PurchasePosting): PostingResult {
   assertBase(input); assertId(input.locationId, 'locationId'); assertPositiveQty(input.qty); assertFinite(input.unitCost, 'unitCost');
   if (input.unitCost < 0) throw new Error('unitCost must be zero or positive');
-  return executePosting(db, input.idempotencyKey, { op: 'purchase', input }, () => ({ movementIds: [insertMovement(db, {
+  requirePostingPermission(input.actor, 'inventory.purchase.create');
+  return executePosting(db, input.idempotencyKey, { op: 'purchase', input: canonicalActorPayloadInput(input) }, () => ({ movementIds: [insertMovement(db, {
     type: 'purchase', itemId: input.itemId, qty: input.qty, fromLoc: null, toLoc: input.locationId,
     refId: input.refId ?? nextDocumentRef(db, 'BL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
     actorId: input.actor.id, unitCost: input.unitCost, note: input.note,
@@ -169,28 +247,34 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
   assertBase(input); assertId(input.locationId, 'locationId'); assertPositiveQty(input.qty); assertPolicy(policy);
   const discountPercent = input.discountPercent ?? 0;
   assertFinite(discountPercent, 'discountPercent'); assertFinite(input.unitPrice, 'unitPrice');
-  return executePosting(db, input.idempotencyKey, { op: 'sale', input, policy }, () => {
+  requirePostingPermission(input.actor, 'sale.create');
+  return executePosting(db, input.idempotencyKey, { op: 'sale', input: canonicalActorPayloadInput(input), policy }, () => {
     if (discountPercent < 0 || discountPercent > 100) throw new Error('discount percent must be between 0 and 100');
     if (input.unitPrice < 0) throw new Error('unitPrice must be zero or positive');
     const listPrice = itemPrice(db, input.itemId);
-    if (input.actor.role !== 'admin' && input.unitPrice !== listPrice && !input.actor.permissions.includes('price_override')) throw new Error('price_override permission required');
+    if ((input.unitPrice !== listPrice || discountPercent !== 0) && !hasPermission(input.actor, 'sale.price_override')) {
+      throw new PostingPermissionError('sale.price_override');
+    }
     const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
     const cost = averageCost(db, input.itemId);
     if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
-    assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor);
-    return { movementIds: [insertMovement(db, {
+    const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor);
+    const movementId = insertMovement(db, {
       type: 'sale', itemId: input.itemId, qty: -input.qty, fromLoc: input.locationId, toLoc: null,
       refId: input.refId ?? nextDocumentRef(db, 'JL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost: cost, unitPrice: input.unitPrice, discountPercent, note: input.note,
-    })] };
+    });
+    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'sale', negativeOverride);
+    return { movementIds: [movementId] };
   });
 }
 
 export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: PostingPolicy): PostingResult {
   assertBase(input); assertId(input.fromLocationId, 'fromLocationId'); assertId(input.toLocationId, 'toLocationId'); assertPositiveQty(input.qty); assertPolicy(policy);
   if (input.fromLocationId === input.toLocationId) throw new Error('transfer locations must differ');
-  return executePosting(db, input.idempotencyKey, { op: 'transfer', input, policy }, () => {
-    assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy, input.actor);
+  requirePostingPermission(input.actor, 'inventory.transfer.create');
+  return executePosting(db, input.idempotencyKey, { op: 'transfer', input: canonicalActorPayloadInput(input), policy }, () => {
+    const negativeOverride = assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy, input.actor);
     const cost = averageCost(db, input.itemId);
     const refId = input.refId ?? nextDocumentRef(db, 'TR', input.fromLocationId);
     const outId = insertMovement(db, {
@@ -201,6 +285,7 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
       type: 'transfer', itemId: input.itemId, qty: input.qty, fromLoc: input.fromLocationId, toLoc: input.toLocationId,
       refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:in`, actorId: input.actor.id, unitCost: cost, note: input.note,
     });
+    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'transfer', negativeOverride);
     return { movementIds: [outId, inId] };
   });
 }
@@ -208,25 +293,28 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
 export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: PostingPolicy): PostingResult {
   assertBase(input); assertId(input.locationId, 'locationId'); assertFinite(input.qty, 'qty'); assertPolicy(policy);
   if (input.qty === 0) throw new Error('adjust qty must be non-zero');
-  if (!canAdjust(input.actor)) throw new Error('inventory_adjust permission required');
+  requirePostingPermission(input.actor, 'inventory.adjust.create');
   if (!input.note || input.note.trim().length === 0) throw new Error('adjust note required');
-  return executePosting(db, input.idempotencyKey, { op: 'adjust', input, policy }, () => {
+  return executePosting(db, input.idempotencyKey, { op: 'adjust', input: canonicalActorPayloadInput(input), policy }, () => {
     let unitCost = input.unitCost;
+    let negativeOverride: NegativeStockOverride | null = null;
     if (input.qty > 0) {
       if (unitCost === undefined) throw new Error('positive adjust requires unitCost');
       assertFinite(unitCost, 'unitCost');
       if (unitCost < 0) throw new Error('unitCost must be zero or positive');
     } else {
-      assertStockAvailable(db, input.itemId, input.locationId, -input.qty, policy, input.actor);
+      negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, -input.qty, policy, input.actor);
       unitCost = averageCost(db, input.itemId);
     }
     const negative = input.qty < 0;
-    return { movementIds: [insertMovement(db, {
+    const movementId = insertMovement(db, {
       type: 'adjust', itemId: input.itemId, qty: input.qty,
       fromLoc: negative ? input.locationId : null, toLoc: negative ? null : input.locationId,
       refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost, note: input.note,
-    })] };
+    });
+    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'adjust', negativeOverride);
+    return { movementIds: [movementId] };
   });
 }
 
@@ -237,8 +325,8 @@ interface MovementRow {
 
 export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: PostingPolicy): PostingResult {
   assertActor(input.actor); assertText(input.refId, 'refId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKeyPrefix, 'idempotencyKeyPrefix'); assertPolicy(policy);
-  if (input.actor.role !== 'admin') throw new Error('reversal requires admin');
-  return executePosting(db, input.idempotencyKeyPrefix, { op: 'reversal', input, policy }, () => {
+  requirePostingPermission(input.actor, 'inventory.reversal.create');
+  return executePosting(db, input.idempotencyKeyPrefix, { op: 'reversal', input: canonicalActorPayloadInput(input), policy }, () => {
     const originals = db.prepare(`
       SELECT id, item_id, qty, from_loc, to_loc, unit_cost, unit_price, discount_percent
       FROM movements WHERE ref_id = ? AND reversal_of IS NULL ORDER BY id
@@ -253,7 +341,8 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
       const inverseQty = -original.qty;
       const originalLocation = original.qty < 0 ? original.from_loc : original.to_loc;
       if (originalLocation === null) throw new Error('cannot reverse movement without stock location');
-      if (inverseQty < 0) assertStockAvailable(db, original.item_id, originalLocation, -inverseQty, policy, input.actor);
+      let negativeOverride: NegativeStockOverride | null = null;
+      if (inverseQty < 0) negativeOverride = assertStockAvailable(db, original.item_id, originalLocation, -inverseQty, policy, input.actor);
       movementIds.push(insertMovement(db, {
         type: 'reversal', itemId: original.item_id, qty: inverseQty,
         fromLoc: inverseQty < 0 ? originalLocation : null,
@@ -263,6 +352,7 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
         actorId: input.actor.id, unitCost: original.unit_cost, unitPrice: original.unit_price,
         discountPercent: original.discount_percent, reversalOf: original.id, note: input.note,
       }));
+      if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, `${input.idempotencyKeyPrefix}:${original.id}`, 'reversal', negativeOverride);
     }
     return { movementIds };
   });

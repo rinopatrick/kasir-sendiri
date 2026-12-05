@@ -13,6 +13,7 @@ import { createDeviceEnrollment } from '../src/identity/device-service.ts';
 import { PERMISSION_KEYS, PUBLIC_ROUTES, ROUTE_PERMISSIONS } from '../src/identity/permission-registry.ts';
 import type { ActorContext } from '../src/identity/types.ts';
 import { postPurchase, type Actor } from '../src/posting.ts';
+import { testActor } from './helpers/posting-actor.ts';
 import { createServer, createRouteDefinitions } from '../src/server/http.ts';
 import {
   createRouter,
@@ -685,7 +686,7 @@ test('change-secret requires reauth rotates current session revokes other sessio
 test('client asserted cashier role device and permissions are ignored for sales', async (t) => {
   const fixture = await startFixture({ bootstrap: true });
   t.after(async () => { await close(fixture.server); });
-  const directAdmin: Actor = { id: 'usr_direct_fixture_owner', role: 'admin', permissions: [] };
+  const directAdmin: Actor = testActor(['inventory.purchase.create'], { id: 'usr_direct_fixture_owner', deviceId: 'direct-fixture' });
   postPurchase(fixture.db, {
     itemId: 1,
     locationId: 1,
@@ -745,7 +746,7 @@ test('client asserted cashier role device and permissions are ignored for sales'
 test('location-bound actors cannot use client-supplied locations outside the device binding', async (t) => {
   const fixture = await startFixture({ bootstrap: true });
   t.after(async () => { await close(fixture.server); });
-  const directAdmin: Actor = { id: 'usr_direct_location_fixture', role: 'admin', permissions: [] };
+  const directAdmin: Actor = testActor(['inventory.purchase.create'], { id: 'usr_direct_location_fixture', deviceId: 'direct-location-fixture' });
   postPurchase(fixture.db, {
     itemId: 1,
     locationId: 1,

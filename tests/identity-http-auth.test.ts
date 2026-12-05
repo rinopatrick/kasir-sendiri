@@ -497,7 +497,7 @@ test('first owner bootstrap works once then closes forever with hashed secrets a
   t.after(async () => { await close(fixture.server); });
 
   const initial = await callRaw(fixture.port, 'GET', '/api/auth/status');
-  assert.deepEqual(initial.json, { hasUsers: false, requiresSetup: true });
+  assert.deepEqual(initial.json, { hasUsers: false, requiresSetup: true, pinLoginAvailable: false });
 
   const first = await callRaw(fixture.port, 'POST', '/api/auth/bootstrap-owner', {
     username: OWNER_USERNAME,
@@ -524,7 +524,7 @@ test('first owner bootstrap works once then closes forever with hashed secrets a
   assert.equal(sessionCookie.includes(sessionToken), true);
   assert.equal(deviceCookie.includes(deviceSecret), true);
 
-  assert.deepEqual((await callRaw(fixture.port, 'GET', '/api/auth/status')).json, { hasUsers: true, requiresSetup: false });
+  assert.deepEqual((await callRaw(fixture.port, 'GET', '/api/auth/status')).json, { hasUsers: true, requiresSetup: false, pinLoginAvailable: false });
   const second = await callRaw(fixture.port, 'POST', '/api/auth/bootstrap-owner', {
     username: 'second-owner',
     displayName: 'Second Owner',
@@ -798,6 +798,41 @@ test('pin login is counter scoped and me reflects the PIN session capability cei
   assert.equal(me.json.permissions.includes('auth.user.manage'), false);
   assert.equal(me.json.permissions.includes('payment.bank.manage'), false);
   assert.equal(me.text.includes(PIN), false);
+});
+
+test('auth status derives pin login availability from server config and the resolved device cookie', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+
+  // The pre-auth login screen cannot inspect the HttpOnly device cookie, so the
+  // server resolves it: PIN entry is offered only when the global pin.enabled
+  // config allows it and the device presenting this exact browser is an active
+  // counter device. No user row, secret, or device inventory material leaks.
+  const anonymous = await callRaw(fixture.port, 'GET', '/api/auth/status');
+  assert.equal(anonymous.status, 200);
+  assert.deepEqual(anonymous.json, { hasUsers: true, requiresSetup: false, pinLoginAvailable: false });
+
+  const backofficeDevice = await callRaw(fixture.port, 'GET', '/api/auth/status', undefined, { cookies: deviceOnlyCookies(fixture) });
+  assert.equal(backofficeDevice.json.pinLoginAvailable, false, 'backoffice devices never offer PIN entry');
+
+  insertCounterDevice(fixture.db, fixture.bootstrapJson.user.id);
+  const counterCookies: CookieJar = new Map([[DEVICE_COOKIE, COUNTER_SECRET]]);
+  const counter = await callRaw(fixture.port, 'GET', '/api/auth/status', undefined, { cookies: counterCookies });
+  assert.equal(counter.json.pinLoginAvailable, true, 'active counter device with pin.enabled config must offer PIN entry');
+  assert.equal(counter.text.includes('pin_enabled'), false);
+  assert.equal(counter.text.includes('verifier'), false);
+
+  fixture.db.prepare("UPDATE auth_config SET value_json = 'false' WHERE key = 'pin.enabled'").run();
+  const disabled = await callRaw(fixture.port, 'GET', '/api/auth/status', undefined, { cookies: counterCookies });
+  assert.equal(disabled.json.pinLoginAvailable, false, 'admin-disabled PIN config must hide PIN entry even on counter devices');
+  fixture.db.prepare("UPDATE auth_config SET value_json = 'true' WHERE key = 'pin.enabled'").run();
+
+  fixture.db.prepare("UPDATE auth_devices SET status = 'revoked' WHERE id = 'dev_counter_http'").run();
+  const revoked = await callRaw(fixture.port, 'GET', '/api/auth/status', undefined, { cookies: counterCookies });
+  assert.equal(revoked.json.pinLoginAvailable, false, 'revoked devices never offer PIN entry');
+
+  const unknownDevice = await callRaw(fixture.port, 'GET', '/api/auth/status', undefined, { cookies: new Map([[DEVICE_COOKIE, 'invented-device-secret']]) });
+  assert.equal(unknownDevice.json.pinLoginAvailable, false);
 });
 
 test('change-secret requires reauth rotates current session revokes other sessions and audits atomically', async (t) => {

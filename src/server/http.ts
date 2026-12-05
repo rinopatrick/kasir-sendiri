@@ -282,9 +282,40 @@ function effectivePermissions(db: DatabaseSync, actor: ActorContext): string[] {
   return PERMISSION_KEYS.filter((permission) => requireCapability(db, actor, permission, { locationId: actor.locationId }).allowed);
 }
 
+function readBooleanAuthConfig(db: DatabaseSync, key: string): boolean {
+  const row = db.prepare('SELECT value_json FROM auth_config WHERE key = ?')
+    .get(key) as { value_json: string } | undefined;
+  if (row === undefined) return false;
+  try {
+    return JSON.parse(row.value_json) === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pre-auth PIN-entry visibility is resolved server-side because the browser
+ * cannot inspect the HttpOnly device cookie. The composite mirrors the PIN
+ * login eligibility surface that does not depend on a specific user: global
+ * pin.enabled config, an active counter device resolved from the presented
+ * device credential, and a non-remote network context. Per-user PIN state is
+ * deliberately absent — exposing it before authentication would be a user
+ * enumeration channel, and the login endpoint remains the enforcement
+ * authority either way.
+ */
+function pinLoginAvailableForRequest(context: RouteContext): boolean {
+  if (context.isRemote) return false;
+  if (!readBooleanAuthConfig(context.db, 'pin.enabled')) return false;
+  const secret = context.deviceSecret;
+  if (secret === null || secret.length === 0) return false;
+  const device = context.db.prepare('SELECT type, status FROM auth_devices WHERE secret_hash = ?')
+    .get(sha256Hex(secret)) as { type: string; status: string } | undefined;
+  return device !== undefined && device.status === 'active' && device.type === 'counter';
+}
+
 function handleStatus(context: RouteContext): Record<string, unknown> {
   const count = Number((context.db.prepare('SELECT COUNT(*) AS count FROM auth_users').get() as { count: number }).count);
-  return { hasUsers: count > 0, requiresSetup: count === 0 };
+  return { hasUsers: count > 0, requiresSetup: count === 0, pinLoginAvailable: pinLoginAvailableForRequest(context) };
 }
 
 function handleBootstrapOwner(context: RouteContext): { status: number; body: Record<string, unknown>; cookies: RouteCookie[] } {

@@ -103,9 +103,9 @@ test('auth shell routes setup login and authenticated states deterministically',
 
 test('auth status client preserves the exact setup contract', async () => {
   installFetch((path) => path === '/api/auth/status'
-    ? jsonResponse(200, { hasUsers: false, requiresSetup: true })
+    ? jsonResponse(200, { hasUsers: false, requiresSetup: true, pinLoginAvailable: false })
     : jsonResponse(404, { error: 'not found', code: 'not_found' }));
-  assert.deepEqual(await getAuthStatus(), { hasUsers: false, requiresSetup: true });
+  assert.deepEqual(await getAuthStatus(), { hasUsers: false, requiresSetup: true, pinLoginAvailable: false });
   assert.equal((fetchCalls[0].init as RequestInit | undefined)?.credentials, 'same-origin');
 });
 
@@ -191,11 +191,16 @@ test('forced credential change is explicit shell state derived from me', () => {
   assert.equal(requiresForcedCredentialChange({ ...ownerMe, mustChangePassword: true }), true);
 });
 
-test('pin login section follows counter device capability only', () => {
-  assert.equal(pinLoginAvailable('counter'), true);
-  assert.equal(pinLoginAvailable('backoffice'), false);
-  assert.equal(pinLoginAvailable('owner_remote'), false);
+test('pin login availability derives from server auth status rather than remembered device type', () => {
+  // The HttpOnly device cookie is invisible to the client, so shell PIN entry
+  // visibility comes from the server-resolved auth status composite (global
+  // pin.enabled config + active counter device + non-remote context), never
+  // from in-memory device type state that a fresh reload cannot reproduce.
+  assert.equal(pinLoginAvailable({ hasUsers: true, requiresSetup: false, pinLoginAvailable: true }), true);
+  assert.equal(pinLoginAvailable({ hasUsers: true, requiresSetup: false, pinLoginAvailable: false }), false);
+  assert.equal(pinLoginAvailable({ hasUsers: false, requiresSetup: true, pinLoginAvailable: false }), false);
   assert.equal(pinLoginAvailable(null), false);
+  assert.equal(pinLoginAvailable(undefined), false);
 });
 
 test('human-readable auth errors avoid enumeration and preserve cashier draft context', () => {

@@ -9,6 +9,7 @@ import {
   pinLoginAvailable,
   requiresForcedCredentialChange,
   visibleModules,
+  type AuthStatus,
 } from './auth.ts';
 import { ApiError, type AuthMe, type Bootstrap } from './types';
 import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, UserMenu } from './screens/AuthScreens';
@@ -26,7 +27,7 @@ function AuthShell() {
   const [me, setMe] = useState<AuthMe | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [loginNotice, setLoginNotice] = useState<string | null>(null);
-  const [lastDeviceType, setLastDeviceType] = useState<AuthMe['deviceType'] | null>(null);
+  const [pinStatus, setPinStatus] = useState<AuthStatus | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,12 +36,12 @@ function AuthShell() {
         const status = await getAuthStatus();
         if (cancelled) return;
         setRequiresSetup(status.requiresSetup);
+        setPinStatus(status);
         if (!status.requiresSetup) {
           try {
             const currentMe = await getAuthMe();
             if (cancelled) return;
             setMe(currentMe);
-            setLastDeviceType(currentMe.deviceType);
           } catch (error) {
             if (!(error instanceof ApiError && error.status === 401) && !cancelled) {
               setAuthError(humanizeApiError(error, 'Gagal membaca sesi aktif.'));
@@ -59,7 +60,6 @@ function AuthShell() {
 
   function authenticated(nextMe: AuthMe): void {
     setMe(nextMe);
-    setLastDeviceType(nextMe.deviceType);
     setAuthError(null);
     setLoginNotice(null);
   }
@@ -91,7 +91,7 @@ function AuthShell() {
   if (state === 'login') {
     return <LoginScreen
       onAuthenticated={authenticated}
-      pinAvailable={pinLoginAvailable(lastDeviceType)}
+      pinAvailable={pinLoginAvailable(pinStatus)}
       notice={loginNotice}
       shellError={authError}
     />;

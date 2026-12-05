@@ -4,6 +4,7 @@ import { ApiError, type AuthMe } from './types.ts';
 export interface AuthStatus {
   hasUsers: boolean;
   requiresSetup: boolean;
+  pinLoginAvailable: boolean;
 }
 
 export interface AuthStateInput {
@@ -77,8 +78,15 @@ export function requiresForcedCredentialChange(me: AuthMe): boolean {
   return me.mustChangePassword === true;
 }
 
-export function pinLoginAvailable(deviceType: AuthMe['deviceType'] | null | undefined): boolean {
-  return deviceType === 'counter';
+/**
+ * PIN entry visibility is a server-resolved composite (global pin.enabled
+ * config, active counter device resolved from the HttpOnly device cookie, and
+ * non-remote context). The client deliberately never falls back to remembered
+ * device state: a fresh reload cannot reproduce memory, and device type alone
+ * says nothing about the admin-controlled pin.enabled switch.
+ */
+export function pinLoginAvailable(status: AuthStatus | null | undefined): boolean {
+  return status?.pinLoginAvailable === true;
 }
 
 export function hasPermission(me: AuthMe, permission: string): boolean {

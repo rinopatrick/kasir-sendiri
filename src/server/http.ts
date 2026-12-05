@@ -47,6 +47,7 @@ import {
   type RouteDefinition,
   type RouteLocationSelector,
 } from './router.ts';
+import { writeBoundedAuthenticatedAuthorizationDenial } from './authenticated-denial-audit.ts';
 import { createHash } from 'node:crypto';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
@@ -698,80 +699,24 @@ function postingAuditContext(actor: ActorContext, context: RouteContext): Postin
   };
 }
 
-interface AuthenticatedDenialWindow {
-  startedAt: number;
-  audited: number;
-  suppressed: number;
-}
-
-interface AuthenticatedDenialAdmission {
-  write: boolean;
-  suppressed: number;
-}
-
-const AUTHENTICATED_DENIAL_WINDOW_MS = 60_000;
-const AUTHENTICATED_DENIAL_MAX_AUDITS_PER_WINDOW = 8;
-
-function createAuthenticatedDenialLimiter(): (actorKey: string) => AuthenticatedDenialAdmission {
-  const windows = new Map<string, AuthenticatedDenialWindow>();
-  return (actorKey) => {
-    const now = Date.now();
-    for (const [key, state] of windows) {
-      if (now - state.startedAt >= AUTHENTICATED_DENIAL_WINDOW_MS && state.suppressed === 0) windows.delete(key);
-    }
-    let state = windows.get(actorKey);
-    if (state === undefined || now - state.startedAt >= AUTHENTICATED_DENIAL_WINDOW_MS) {
-      state = {
-        startedAt: now,
-        audited: 0,
-        // A carry-over is emitted on the first audited row in the next window;
-        // dropping the count would silently erase repeated privilege probes.
-        suppressed: state?.suppressed ?? 0,
-      };
-      windows.set(actorKey, state);
-    }
-    if (state.audited >= AUTHENTICATED_DENIAL_MAX_AUDITS_PER_WINDOW) {
-      state.suppressed += 1;
-      return { write: false, suppressed: 0 };
-    }
-    state.audited += 1;
-    const suppressed = state.suppressed;
-    state.suppressed = 0;
-    return { write: true, suppressed };
-  };
-}
-
-const authenticatedDenialLimiters = new WeakMap<DatabaseSync, ReturnType<typeof createAuthenticatedDenialLimiter>>();
-function authenticatedDenialLimiter(db: DatabaseSync): ReturnType<typeof createAuthenticatedDenialLimiter> {
-  const existing = authenticatedDenialLimiters.get(db);
-  if (existing !== undefined) return existing;
-  const created = createAuthenticatedDenialLimiter();
-  authenticatedDenialLimiters.set(db, created);
-  return created;
-}
-
 function operational<T>(context: RouteContext, routePath: string, work: () => T): T {
+  const actor = requireActor(context);
   try {
     return work();
   } catch (error) {
     if (error instanceof PostingPermissionError) {
-      const admission = authenticatedDenialLimiter(context.db)(context.actor?.userId ?? 'unknown');
-      if (admission.write) {
-        writeAuditEvent(context.db, {
-          actor: context.actor,
-          action: 'authorization.denied',
-          objectType: 'http_route',
-          objectId: routePath,
-          outcome: 'denied',
-          reason: `missing exact permission: ${error.permission}`,
-          after: {
-            permission: error.permission,
-            method: context.request.method,
-            suppressedAuthenticatedDenials: admission.suppressed,
-          },
-          networkContext: context.networkContext,
-        });
-      }
+      writeBoundedAuthenticatedAuthorizationDenial(context.db, {
+        actor,
+        permissionKey: error.permission,
+        objectType: 'http_route',
+        objectId: routePath,
+        reason: `missing exact permission: ${error.permission}`,
+        after: {
+          permission: error.permission,
+          method: context.request.method,
+        },
+        networkContext: context.networkContext,
+      });
       throw new ApiError(403, 'forbidden', 'access denied');
     }
     validationError(error);

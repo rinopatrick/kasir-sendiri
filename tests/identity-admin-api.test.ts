@@ -313,7 +313,13 @@ test('admin route table is registered and cashier is forbidden from every admini
   }
   const denials = auditRows(fixture.db, 'authorization.denied')
     .filter((row) => row.actor_user_id === 'usr_cashier_admin_test');
-  assert.ok(denials.length >= deniedRoutes.length, 'every cashier administration denial must be audited');
+  assert.equal(denials.length, 17, 'same-permission administration flooding must be compacted while distinct probes remain detailed');
+  const suppressedTotal = denials.reduce((sum, row) => {
+    const after = JSON.parse(String(row.after_json)) as Record<string, unknown>;
+    return sum + Number(after.suppressedAuthenticatedDenials ?? 0);
+  }, 0);
+  assert.equal(suppressedTotal, 2, 'the two excess auth.user.manage probes must be accounted exactly once');
+  assert.equal(denials.length + suppressedTotal, deniedRoutes.length, 'written rows plus compacted counts must reconcile with every administration denial');
 });
 
 test('admin seed can manage ordinary users and devices but remains restricted from role config policy and audit powers', async (t) => {

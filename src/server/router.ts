@@ -6,6 +6,7 @@ import { requireCapability } from '../identity/authorization.ts';
 import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
 import { resolveSession } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext } from '../identity/types.ts';
+import { writeBoundedAuthenticatedAuthorizationDenial } from './authenticated-denial-audit.ts';
 
 export const SESSION_COOKIE = 'ks_session';
 export const DEVICE_COOKIE = 'ks_device';
@@ -489,12 +490,11 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
           || (route.method === 'POST' && route.path === '/api/auth/change-secret')
           || (route.method === 'POST' && route.path === '/api/auth/logout');
         if (forcedCredentialChange && !allowedDuringForcedChange) {
-          writeAuditEvent(db, {
+          writeBoundedAuthenticatedAuthorizationDenial(db, {
             actor,
-            action: 'authorization.denied',
+            permissionKey: route.permission!,
             objectType: 'http_route',
             objectId: route.path,
-            outcome: 'denied',
             reason: 'password change required before other access',
             after: { method: route.method, passwordChangeRequired: true },
             networkContext,
@@ -536,12 +536,11 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
           }
         }
         if (deniedAccess !== null) {
-          writeAuditEvent(db, {
+          writeBoundedAuthenticatedAuthorizationDenial(db, {
             actor,
-            action: 'authorization.denied',
+            permissionKey: route.permission!,
             objectType: 'http_route',
             objectId: route.path,
-            outcome: 'denied',
             reason: deniedAccess.reason,
             after: { permission: route.permission, method: route.method, requestedLocationIds },
             networkContext,

@@ -861,7 +861,7 @@ test('an unbound in-scope device can use an explicit location as a selector with
   assert.equal(opened.json.deviceId, enrolled.json.deviceId);
 });
 
-test('unauthenticated rejection auditing is bounded per source while authenticated denials remain fully audited', async (t) => {
+test('unauthenticated rejection auditing is bounded per source while low-volume authenticated denials remain fully audited', async (t) => {
   const fixture = await startFixture();
   t.after(async () => { await close(fixture.server); });
   const countAction = (action: string): number => Number(
@@ -912,7 +912,7 @@ test('unauthenticated rejection auditing is bounded per source while authenticat
   for (let attempt = 0; attempt < 3; attempt += 1) {
     assert.equal((await authedCall(cashierFixture, 'GET', '/api/transfers', undefined, { csrf: false })).status, 403);
   }
-  assert.equal(countAction('authorization.denied') - beforeDenials, 3, 'authenticated authorization denials must not be sampled or suppressed');
+  assert.equal(countAction('authorization.denied') - beforeDenials, 3, 'low-volume authenticated authorization denials must remain below the detail cap');
 });
 
 test('unauthenticated rejection auditing has a global rolling cap across rotating source addresses', async (t) => {
@@ -973,7 +973,7 @@ test('unauthenticated rejection auditing has a global rolling cap across rotatin
   for (let attempt = 0; attempt < 3; attempt += 1) {
     assert.equal((await authedCall(cashierFixture, 'GET', '/api/transfers', undefined, { csrf: false })).status, 403);
   }
-  assert.equal(countAction('authorization.denied') - beforeDenials, 3, 'the unauthenticated audit cap must never suppress authenticated denial audits');
+  assert.equal(countAction('authorization.denied') - beforeDenials, 3, 'the unauthenticated audit cap must not alter low-volume authenticated denial detail');
 });
 
 test('malformed percent encoding in a route segment is a clean client error', async (t) => {

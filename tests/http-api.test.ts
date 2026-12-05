@@ -166,6 +166,33 @@ function authorizationDenials(db: DatabaseSync, objectId: string): Array<Record<
   `).all(objectId) as Array<Record<string, unknown>>;
 }
 
+function actorAuthorizationDenials(db: DatabaseSync, actorUserId: string): Array<Record<string, unknown>> {
+  return db.prepare(`
+    SELECT * FROM audit_events
+    WHERE action = 'authorization.denied' AND actor_user_id = ?
+    ORDER BY id
+  `).all(actorUserId) as Array<Record<string, unknown>>;
+}
+
+function denialAfter(row: Record<string, unknown>): Record<string, unknown> {
+  return JSON.parse(String(row.after_json)) as Record<string, unknown>;
+}
+
+function suppressedDenialCount(row: Record<string, unknown>): number {
+  return Number(denialAfter(row).suppressedAuthenticatedDenials ?? 0);
+}
+
+async function loginPermissionlessUser(
+  port: number,
+  db: DatabaseSync,
+  ownerAuth: Record<string, string>,
+  input: { id: string; username: string },
+): Promise<Record<string, string>> {
+  insertTestRole(db, 'permissionless', []);
+  insertTestUser(db, { ...input, roleKey: 'permissionless' });
+  return loginTestUser(port, ownerAuth, input.username);
+}
+
 test('sale endpoint posts atomic split payment sale through open drawer session', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });
@@ -357,7 +384,7 @@ test('cashier cannot create banks or transfers without exact mutation capability
   assert.ok(authorizationDenials(db, '/api/transfers').length > 0);
 });
 
-test('authenticated domain denial audits are capped per actor window with compact suppression counting', async (t) => {
+test('authenticated domain denial audits are capped per actor permission window with compact suppression counting', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });
   const ownerAuth = await authenticate(port, db);
@@ -370,7 +397,7 @@ test('authenticated domain denial audits are capped per actor window with compac
   const base = realNow();
   try {
     Date.now = () => base;
-    for (let index = 0; index < 9; index += 1) {
+    for (let index = 0; index < 6; index += 1) {
       const denied = await call(port, 'POST', '/api/sales', {
         locationId: 1,
         cashSessionId: opened.json.sessionId,
@@ -394,9 +421,135 @@ test('authenticated domain denial audits are capped per actor window with compac
   }
 
   const denials = authorizationDenials(db, '/api/sales');
-  assert.equal(denials.length, 9, 'ten attempts must produce at most eight rows in the first window plus one follow-up row');
-  const followUpAfter = JSON.parse(String(denials[8].after_json)) as Record<string, unknown>;
-  assert.equal(followUpAfter.suppressedAuthenticatedDenials, 1);
+  assert.equal(denials.length, 5, 'seven attempts must produce four same-permission rows in the first window plus one follow-up row');
+  const afters = denials.map((row) => JSON.parse(String(row.after_json)) as Record<string, unknown>);
+  assert.ok(afters.every((after) => after.permission === 'sale.price_override'), 'the flood must reach the domain price-override capability check');
+  assert.deepEqual(afters.map((after) => after.suppressedAuthenticatedDenials), [0, 0, 0, 0, 2]);
+});
+
+test('authenticated middleware denial audits are capped per actor permission window', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  const probeAuth = await loginPermissionlessUser(port, db, ownerAuth, { id: 'usr_middleware_denial_probe', username: 'middleware-denial-probe' });
+
+  const realNow = Date.now;
+  const base = realNow();
+  try {
+    Date.now = () => base;
+    for (let index = 0; index < 6; index += 1) {
+      assert.equal((await call(port, 'GET', '/api/transfers', undefined, probeAuth)).status, 403);
+    }
+    Date.now = () => base + 61_000;
+    assert.equal((await call(port, 'GET', '/api/transfers', undefined, probeAuth)).status, 403);
+  } finally {
+    Date.now = realNow;
+  }
+
+  const rows = actorAuthorizationDenials(db, 'usr_middleware_denial_probe')
+    .filter((row) => row.object_id === '/api/transfers');
+  assert.equal(rows.length, 5, 'router middleware must compact a same-permission flood to four rows in one window');
+  const afters = rows.map(denialAfter);
+  assert.ok(afters.every((after) => after.permission === 'inventory.transfer.read'));
+  assert.deepEqual(afters.map((after) => after.suppressedAuthenticatedDenials), [0, 0, 0, 0, 2]);
+});
+
+test('distinct permission probes retain detail while same-key spam is compactly accounted', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  const probeAuth = await loginPermissionlessUser(port, db, ownerAuth, { id: 'usr_distinct_denial_probe', username: 'distinct-denial-probe' });
+
+  const realNow = Date.now;
+  const base = realNow();
+  try {
+    Date.now = () => base;
+    for (let index = 0; index < 6; index += 1) {
+      assert.equal((await call(port, 'GET', '/api/transfers', undefined, probeAuth)).status, 403);
+    }
+    assert.equal((await call(port, 'GET', '/api/auth/users', undefined, probeAuth)).status, 403);
+    assert.equal((await call(port, 'POST', '/api/banks', {}, probeAuth)).status, 403);
+  } finally {
+    Date.now = realNow;
+  }
+
+  const rows = actorAuthorizationDenials(db, 'usr_distinct_denial_probe');
+  assert.equal(rows.length, 6, 'two distinct probes must retain rows even after four same-key transfer rows');
+  const afters = rows.map(denialAfter);
+  const countByPermission = new Map<string, number>();
+  for (const after of afters) {
+    const permission = String(after.permission);
+    countByPermission.set(permission, (countByPermission.get(permission) ?? 0) + 1);
+  }
+  assert.equal(countByPermission.get('inventory.transfer.read'), 4);
+  assert.equal(countByPermission.get('auth.user.read'), 1);
+  assert.equal(countByPermission.get('payment.bank.manage'), 1);
+  const suppressedTotal = rows.reduce((sum, row) => sum + suppressedDenialCount(row), 0);
+  assert.equal(suppressedTotal, 2, 'the two same-key excess probes must be accounted exactly once');
+  assert.equal(rows.length + suppressedTotal, 8, 'written rows plus compacted counts must reconcile with every denial attempt');
+});
+
+test('permission-key rotation cannot exceed the global per-actor denial audit backstop', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  const probeAuth = await loginPermissionlessUser(port, db, ownerAuth, { id: 'usr_rotating_denial_probe', username: 'rotating-denial-probe' });
+  const probes: Array<{ method: string; path: string; permission: string }> = [
+    { method: 'GET', path: '/api/bootstrap', permission: 'bootstrap.read' },
+    { method: 'GET', path: '/api/stock/summary', permission: 'inventory.stock.read' },
+    { method: 'GET', path: '/api/items/1/movements', permission: 'inventory.movement.read' },
+    { method: 'GET', path: '/api/transfers', permission: 'inventory.transfer.read' },
+    { method: 'GET', path: '/api/banks', permission: 'payment.bank.read' },
+    { method: 'GET', path: '/api/auth/users', permission: 'auth.user.read' },
+    { method: 'POST', path: '/api/auth/users', permission: 'auth.user.manage' },
+    { method: 'GET', path: '/api/auth/roles', permission: 'auth.role.read' },
+    { method: 'POST', path: '/api/auth/roles', permission: 'auth.role.manage' },
+    { method: 'PATCH', path: '/api/auth/roles/role_permissionless', permission: 'auth.permission.manage' },
+    { method: 'GET', path: '/api/auth/devices', permission: 'auth.device.read' },
+    { method: 'POST', path: '/api/auth/devices/enrollments', permission: 'auth.device.manage' },
+    { method: 'GET', path: '/api/auth/config', permission: 'auth.config.manage' },
+    { method: 'GET', path: '/api/auth/policies', permission: 'auth.policy.read' },
+    { method: 'POST', path: '/api/auth/policies', permission: 'auth.policy.manage' },
+    { method: 'POST', path: '/api/transfers', permission: 'inventory.transfer.create' },
+    { method: 'POST', path: '/api/banks', permission: 'payment.bank.manage' },
+    { method: 'POST', path: '/api/drawer/open', permission: 'drawer.open' },
+  ];
+  assert.equal(new Set(probes.map((probe) => probe.permission)).size, probes.length, 'rotation fixture must use distinct permission keys');
+
+  const realNow = Date.now;
+  const base = realNow();
+  const probe = async (input: { method: string; path: string }): Promise<void> => {
+    const body = input.method === 'GET' ? undefined : {};
+    assert.equal((await call(port, input.method, input.path, body, probeAuth)).status, 403);
+  };
+  try {
+    Date.now = () => base;
+    for (let round = 0; round < 4; round += 1) {
+      for (const input of probes.slice(0, 16)) await probe(input);
+    }
+    assert.equal(actorAuthorizationDenials(db, 'usr_rotating_denial_probe').length, 64, 'four rows per key may fill exactly the global backstop');
+
+    await probe(probes[16]);
+    await probe(probes[16]);
+    assert.equal(actorAuthorizationDenials(db, 'usr_rotating_denial_probe').length, 64, 'rotation to a seventeenth key must not exceed the global backstop');
+
+    Date.now = () => base + 59_999;
+    await probe(probes[17]);
+    assert.equal(actorAuthorizationDenials(db, 'usr_rotating_denial_probe').length, 64, 'a fresh key at the final instant of the same window must not re-arm the global ceiling');
+
+    Date.now = () => base + 60_000;
+    await probe(probes[16]);
+  } finally {
+    Date.now = realNow;
+  }
+
+  const rows = actorAuthorizationDenials(db, 'usr_rotating_denial_probe');
+  assert.equal(rows.length, 65, 'only the first next-window probe may add a row after the capped window');
+  const bankManageRows = rows.filter((row) => denialAfter(row).permission === 'payment.bank.manage');
+  assert.equal(bankManageRows.length, 1, 'the seventeenth key must retain detail in the next window');
+  assert.equal(suppressedDenialCount(bankManageRows[0]), 3, 'two rotated probes and one same-window fresh-key probe must be carried exactly once');
+  const suppressedTotal = rows.reduce((sum, row) => sum + suppressedDenialCount(row), 0);
+  assert.equal(rows.length + suppressedTotal, 68, 'written rows plus compacted counts must reconcile with every rotated denial attempt');
 });
 
 test('bank creation writes atomic audit with server-derived actor and network context', async (t) => {

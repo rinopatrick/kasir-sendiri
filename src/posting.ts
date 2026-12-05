@@ -307,7 +307,7 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
   });
 }
 
-export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: PostingPolicy): PostingResult {
+export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: PostingPolicy, auditContext: PostingAuditContext = {}): PostingResult {
   assertBase(input); assertId(input.locationId, 'locationId'); assertFinite(input.qty, 'qty'); assertPolicy(policy);
   if (input.qty === 0) throw new Error('adjust qty must be non-zero');
   requirePostingPermission(input.actor, 'inventory.adjust.create');
@@ -330,7 +330,7 @@ export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: Posti
       refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost, note: input.note,
     });
-    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'adjust', negativeOverride);
+    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'adjust', negativeOverride, auditContext);
     return { movementIds: [movementId] };
   });
 }
@@ -340,7 +340,7 @@ interface MovementRow {
   unit_cost: number | null; unit_price: number | null; discount_percent: number | null;
 }
 
-export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: PostingPolicy): PostingResult {
+export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: PostingPolicy, auditContext: PostingAuditContext = {}): PostingResult {
   assertActor(input.actor); assertText(input.refId, 'refId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKeyPrefix, 'idempotencyKeyPrefix'); assertPolicy(policy);
   requirePostingPermission(input.actor, 'inventory.reversal.create');
   return executePosting(db, input.idempotencyKeyPrefix, { op: 'reversal', input: canonicalActorPayloadInput(input), policy }, () => {
@@ -369,7 +369,7 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
         actorId: input.actor.id, unitCost: original.unit_cost, unitPrice: original.unit_price,
         discountPercent: original.discount_percent, reversalOf: original.id, note: input.note,
       }));
-      if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, `${input.idempotencyKeyPrefix}:${original.id}`, 'reversal', negativeOverride);
+      if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, `${input.idempotencyKeyPrefix}:${original.id}`, 'reversal', negativeOverride, auditContext);
     }
     return { movementIds };
   });

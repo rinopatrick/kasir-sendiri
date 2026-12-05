@@ -38,6 +38,31 @@ export function assertPasswordPolicy(password: string, minLengthPolicy = PASSWOR
   }
 }
 
+const PASSWORD_MAX_POLICY_MIN_LENGTH = 128;
+
+/**
+ * Reads the owner-configured `password.minLength` policy from auth_config,
+ * falling back to the built-in default when the row is missing or malformed.
+ * The accepted range matches the config PATCH validator (10..128); anything
+ * outside it cannot have been written through the configuration API and is
+ * treated as corrupt, so the safe default applies instead.
+ */
+export function readPasswordMinLengthPolicy(db: DatabaseSync): number {
+  const row = db.prepare('SELECT value_json FROM auth_config WHERE key = \'password.minLength\'')
+    .get() as { value_json: string } | undefined;
+  if (row) {
+    try {
+      const value: unknown = JSON.parse(row.value_json);
+      if (typeof value === 'number' && Number.isInteger(value) && value >= PASSWORD_ABSOLUTE_MIN_LENGTH && value <= PASSWORD_MAX_POLICY_MIN_LENGTH) {
+        return value;
+      }
+    } catch {
+      // Malformed stored JSON falls through to the default below.
+    }
+  }
+  return PASSWORD_DEFAULT_MIN_LENGTH;
+}
+
 export function assertPinPolicy(pin: string, lengthPolicy = PIN_DEFAULT_LENGTH): void {
   if (!Number.isInteger(lengthPolicy) || lengthPolicy < PIN_MIN_POLICY_LENGTH || lengthPolicy > PIN_MAX_POLICY_LENGTH) {
     throw new TypeError(`PIN length policy must be an integer between ${PIN_MIN_POLICY_LENGTH} and ${PIN_MAX_POLICY_LENGTH}`);

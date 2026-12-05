@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from './audit.ts';
 import { getEffectiveAccess } from './authorization.ts';
-import { hashPassword, hashPin } from './credentials.ts';
+import { hashPassword, hashPin, readPasswordMinLengthPolicy } from './credentials.ts';
 import { PERMISSION_KEYS } from './permission-registry.ts';
 import { bumpUserAuthVersion, revokeUserSessions } from './session-service.ts';
 import type {
@@ -817,7 +817,7 @@ export function createUser(db: DatabaseSync, actor: ActorContext, rawInput: unkn
   );
   assertActorCanAssignLocations(db, actor, locationScope.mode, locationScope.locationIds, audit, options);
 
-  const passwordVerifier = hashPassword(input.password);
+  const passwordVerifier = hashPassword(input.password, readPasswordMinLengthPolicy(db));
   const userId = `usr_${randomUUID()}`;
   const time = nowIso();
   return withImmediateTransaction(db, () => {

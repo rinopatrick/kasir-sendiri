@@ -648,6 +648,49 @@ test('reactivating an inactive role requires possessing every key in its templat
   assert.equal(ownerReactivate.json.active, true);
 });
 
+test('configured password minLength policy is enforced in create-user and change-secret', async (t) => {
+  const fixture = await startFixture(t);
+  const patch = await ownerCall(fixture, 'PATCH', '/api/auth/config', {
+    values: { 'password.minLength': 20 },
+    reason: 'raise password floor for shared counter room',
+  });
+  assert.equal(patch.status, 200, patch.text);
+
+  const shortCreate = await ownerCall(fixture, 'POST', '/api/auth/users', {
+    username: 'shortpass',
+    displayName: 'Short Pass',
+    password: 'a'.repeat(15),
+    roles: ['cashier'],
+    locationScopeMode: 'all',
+  });
+  assert.equal(shortCreate.status, 400, `password below configured floor must be rejected: ${shortCreate.text}`);
+  assert.equal(fixture.db.prepare('SELECT COUNT(*) AS count FROM auth_users WHERE username = \'shortpass\'').get()?.count, 0);
+
+  const okCreate = await ownerCall(fixture, 'POST', '/api/auth/users', {
+    username: 'longpass',
+    displayName: 'Long Pass',
+    password: 'b'.repeat(20),
+    roles: ['cashier'],
+    locationScopeMode: 'all',
+  });
+  assert.equal(okCreate.status, 201, okCreate.text);
+
+  const login = await loginUser(fixture, 'longpass', 'b'.repeat(20));
+  const weakChange = await callAs(fixture.port, login, 'POST', '/api/auth/change-secret', {
+    currentPassword: 'b'.repeat(20),
+    password: 'c'.repeat(15),
+  });
+  assert.equal(weakChange.status, 400, `change-secret below configured floor must be a validation error: ${weakChange.text}`);
+  const stillVerifies = await loginUser(fixture, 'longpass', 'b'.repeat(20));
+  assert.ok(stillVerifies.cookies.size > 0, 'rejected weak change must not rotate the credential');
+
+  const strongChange = await callAs(fixture.port, login, 'POST', '/api/auth/change-secret', {
+    currentPassword: 'b'.repeat(20),
+    password: 'd'.repeat(20),
+  });
+  assert.equal(strongChange.status, 200, strongChange.text);
+});
+
 test('owner role final audit reader and last active owner protections reject lockout configurations', async (t) => {
   const fixture = await startFixture(t);
   insertUser(fixture.db, { username: 'admin', roleKey: 'admin' });

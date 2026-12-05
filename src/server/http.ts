@@ -22,7 +22,7 @@ import {
 import { writeAuditEvent } from '../identity/audit.ts';
 import { canAccessLocation, requireCapability } from '../identity/authorization.ts';
 import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
-import { assertLoginAllowed, checkLoginSourceAttempt, clearLoginFailures, hashPassword, hashPin, recordLoginSourceFailure, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
+import { assertLoginAllowed, checkLoginSourceAttempt, clearLoginFailures, hashPassword, hashPin, readPasswordMinLengthPolicy, recordLoginSourceFailure, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
 import { consumeDeviceEnrollment, createDeviceEnrollment, revokeDevice } from '../identity/device-service.ts';
 import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
 import {
@@ -478,8 +478,18 @@ function handleChangeSecret(context: RouteContext): { status: number; body: Reco
   if (!hasPassword && !hasPin) validationError(new TypeError('password or pin is required'));
   if (hasPassword && typeof body.password !== 'string') validationError(new TypeError('password must be string'));
   if (hasPin && typeof body.pin !== 'string') validationError(new TypeError('pin must be string'));
-  const passwordVerifier = hasPassword ? hashPassword(body.password as string) : null;
-  const pinVerifier = hasPin ? hashPin(body.pin as string) : null;
+  // Credential policy violations (configured password.minLength, PIN shape) are
+  // client input validation failures, not server errors. Hashing happens outside
+  // the write transaction and is mapped through the sanitized validation channel
+  // so weak secrets are rejected with 400 before any rotation or audit write.
+  let passwordVerifier: string | null = null;
+  let pinVerifier: string | null = null;
+  try {
+    passwordVerifier = hasPassword ? hashPassword(body.password as string, readPasswordMinLengthPolicy(context.db)) : null;
+    pinVerifier = hasPin ? hashPin(body.pin as string) : null;
+  } catch (error) {
+    validationError(error);
+  }
 
   const rotated = withImmediateTransaction(context.db, () => {
     const nowIso = new Date().toISOString();

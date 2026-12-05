@@ -723,13 +723,17 @@ test('revokeApproval enforces the payload location against the approver location
   const scopedApprover = seedScopedApprover(db);
   const { requested } = requestAndApprove(db, cashier, owner);
 
-  assert.throws(() => revokeApproval(db, scopedApprover, requested.id, 'cabang tidak berhak'), /access denied/);
+  assert.throws(() => revokeApproval(db, scopedApprover, requested.id, 'cabang tidak berhak'), /not found/);
   assert.equal(approvalRow(db, requested.id).status, 'approved', 'out-of-scope revoke must not mutate state');
   const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.revoke_denied');
   assert.equal(denials.length, 1, 'out-of-scope revoke must be audited exactly once');
   assert.equal(denials[0].outcome, 'denied');
   assert.equal(denials[0].reason, 'access denied');
   assert.equal(denials[0].actor_user_id, scopedApprover.userId);
+
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), requested.id);
+  assert.throws(() => revokeApproval(db, scopedApprover, requested.id, 'cabang tidak berhak'), /not found/, 'expiry must remain invisible for out-of-scope revoke probes');
+  assert.equal(approvalRow(db, requested.id).status, 'approved', 'out-of-scope revoke probes must not run lazy expiry');
 
   // Control: the scoped approver revokes a location-2 pending approval.
   const inScopePayload = { ...SALE_PAYLOAD, locationId: 2 };
@@ -743,7 +747,7 @@ test('revokeApproval fails closed when the payload location is malformed or abse
   const cashier = seedCashier(db);
   const owner = seedOwner(db);
   const requested = requestApproval(db, cashier, { actionType: 'sale.price_override', payload: { noLocation: true }, reason: 'payload rusak' });
-  assert.throws(() => revokeApproval(db, owner, requested.id, 'lokasi tidak jelas'), /access denied|location/i);
+  assert.throws(() => revokeApproval(db, owner, requested.id, 'lokasi tidak jelas'), /not found/);
   assert.equal(approvalRow(db, requested.id).status, 'pending', 'fail-closed revoke denial must not mutate state');
   const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.revoke_denied');
   assert.equal(denials.length, 1, 'fail-closed revoke denial must be audited');
@@ -1385,7 +1389,7 @@ test('cancel of approved approval is illegal and revoke requires decide permissi
   const { requested, decided } = requestAndApprove(db, cashier, owner);
 
   assert.throws(() => cancelApproval(db, cashier, requested.id), /pending/, 'approved approvals cannot be cancelled');
-  assert.throws(() => revokeApproval(db, cashier, requested.id, 'cashier tries'), /access denied/);
+  assert.throws(() => revokeApproval(db, cashier, requested.id, 'cashier tries'), /not found/, 'without decide scope the revoke target is externally invisible');
 
   revokeApproval(db, owner, requested.id, 'transaksi dibatalkan pelanggan');
   const row = approvalRow(db, requested.id);
@@ -1746,6 +1750,9 @@ test('approval detail uses the same decide action and location scope as the queu
   assert.equal(readApprovalDetail(db, scoped, local.id).id, local.id, 'in-scope decide authority can read detail');
   assert.throws(() => readApprovalDetail(db, scoped, branch.id), /not found/, 'out-of-scope detail must be indistinguishable from missing');
   assert.throws(() => readApprovalDetail(db, scoped, `${branch.id}-missing`), /not found/);
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), branch.id);
+  assert.throws(() => readApprovalDetail(db, scoped, branch.id), /not found/, 'expiry must remain invisible for out-of-scope detail probes');
+  assert.equal(approvalRow(db, branch.id).status, 'pending', 'out-of-scope detail probes must not run lazy expiry');
 
   const adminReadOnly = seedActor(db, { userId: 'detail-read-only', username: 'detail-read-only', roleKey: 'admin' });
   assert.throws(() => readApprovalDetail(db, adminReadOnly, local.id), /not found/, 'approval.read without decide scope must not expose full payload detail');

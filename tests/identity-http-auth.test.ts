@@ -1273,7 +1273,7 @@ test('approval cancel endpoint cancels own pending request and revokes through d
   const ownId = own.json.approval.id;
   assert.equal((await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${ownId}/cancel`, {})).status, 400, 'revoke reason is required');
   const adminRevoke = await callAs(fixture, adminAuth, 'POST', `/api/approvals/${ownId}/cancel`, { reason: 'admin mencoba' });
-  assert.equal(adminRevoke.status, 403, adminRevoke.text);
+  assert.equal(adminRevoke.status, 404, adminRevoke.text, 'a request-capable nonrequester without decide scope receives missing-object semantics');
   const cancelled = await callAs(fixture, cashierAuth, 'POST', `/api/approvals/${ownId}/cancel`, {});
   assert.equal(cancelled.status, 200, cancelled.text);
   assert.equal(cancelled.json.approval.status, 'cancelled');

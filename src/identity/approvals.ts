@@ -763,18 +763,22 @@ export function listApprovalQueue(
 }
 
 /**
- * Detail read for the explicit `approval.read` visibility capability. Unlike
- * the worklist queue, detail visibility is not decide authority: an operator
- * granted approval.read can inspect the redacted/domain metadata for audit and
- * coordination, while only scope-entitled approvers can act on it.
+ * Detail read for `approval.read` plus the same decide action/location scope
+ * as the queue. Scope is evaluated before lazy expiry: an out-of-scope id is
+ * externally identical to a missing id and cannot even cause lifecycle writes.
  */
 export function readApprovalDetail(db: DatabaseSync, actor: ActorContext, approvalId: string): ApprovalRecord {
   assertApprovalIdInput(approvalId);
   actor = snapshotValidActor(actor);
   assertApprovalReadCapability(db, actor);
-  expireApprovals(db);
-  const row = readApproval(db, approvalId);
+  let row = readApproval(db, approvalId);
   if (!row || !canActorDecideRow(db, actor, row)) throw new Error('approval not found');
+  if ((row.status === 'pending' || row.status === 'approved') && isClockExpired(row.expires_at, Date.now())) {
+    row = withinTransaction(db, () => {
+      transitionToExpired(db, row as ApprovalRow);
+      return readApproval(db, (row as ApprovalRow).id) ?? row;
+    }) as ApprovalRow;
+  }
   return toRecord(row);
 }
 
@@ -1171,21 +1175,29 @@ export function revokeApproval(db: DatabaseSync, actor: ActorContext, approvalId
       auditRevokeDenied(db, actor, approvalId, message, after);
       return { error: message };
     };
+    const denyHidden = (auditReason: string, after?: Record<string, unknown>): { error: string } => {
+      auditRevokeDenied(db, actor, approvalId, auditReason, after);
+      return { error: 'approval not found' };
+    };
     const row = readApproval(db, approvalId);
     if (!row) return deny('approval not found');
-    // Lazy expiry precedes every lifecycle transition, exactly as in decide:
+    // Scope authorization is deliberately evaluated before expiry/status. The
+    // internal row must be read to derive that scope, but malformed or
+    // inaccessible scope is externally indistinguishable from a missing row
+    // and cannot trigger lazy-expiry writes or lifecycle oracles.
+    const payloadLocationId = payloadLocationScope(row);
+    if (payloadLocationId === null) {
+      return denyHidden('approval payload location is invalid', { status: row.status, actionType: row.action_type });
+    }
+    const access = requireCapability(db, actor, decideCapabilityKey(row.action_type), { locationId: payloadLocationId });
+    if (!access.allowed) return denyHidden(ACCESS_DENIED_MESSAGE, { status: row.status, actionType: row.action_type });
+    // Only inside the authorized scope does lifecycle state become visible:
     // an expired pending/approved row can only transition to expired, never
     // to revoked.
     if ((row.status === 'pending' || row.status === 'approved') && isClockExpired(row.expires_at, Date.now())) {
       transitionToExpired(db, row);
       return deny('approval expired', { status: 'expired' });
     }
-    const payloadLocationId = payloadLocationScope(row);
-    if (payloadLocationId === null) {
-      return deny('approval payload location is invalid', { status: row.status, actionType: row.action_type });
-    }
-    const access = requireCapability(db, actor, decideCapabilityKey(row.action_type), { locationId: payloadLocationId });
-    if (!access.allowed) return deny(ACCESS_DENIED_MESSAGE, { status: row.status, actionType: row.action_type });
     if (row.status !== 'pending' && row.status !== 'approved') return deny('approval is not pending or approved', { status: row.status });
     const nowIso = new Date().toISOString();
     const updated = db.prepare(`

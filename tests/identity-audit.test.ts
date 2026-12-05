@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
@@ -211,4 +212,138 @@ test('read ordering wildcard literal prefixes default and clamped limits are exa
  for(let i=0;i<205;i++)db.prepare('INSERT INTO audit_events(occurred_at,action,outcome) VALUES (?,?,?)').run(new Date(Date.UTC(2021,0,1)+i*1000).toISOString(),'bulk.event','success');
  const page=readAuditEvents(db,owner,{action:'bulk.event'});assert.equal(page.length,50);assert.equal(readAuditEvents(db,owner,{action:'bulk.event',limit:999}).length,200);
  for(let i=1;i<page.length;i++)assert.ok(Date.parse(page[i-1].occurredAt)>Date.parse(page[i].occurredAt)||(page[i-1].occurredAt===page[i].occurredAt&&page[i-1].id>page[i].id));assert.throws(()=>readAuditEvents(db,owner,{limit:'50' as any}),/limit/);assert.throws(()=>readAuditEvents(db,owner,{action:''}),/action/);
+});
+
+test('authorization and cookie keys redact recursively case-insensitively in stored json and redact helper',()=>{
+ const db=openDb();
+ const bearer='Bearer live-bearer-token-xyzzy';
+ const cookieValue='sessionid=abc123cookiestring';
+ const payload={headers:{Authorization:bearer,Cookie:cookieValue,'x-custom':'ok'},nested:[{authorization:bearer},{COOKIE:cookieValue},{'Set-Cookie':cookieValue}],keep:'visible'};
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',before:payload,after:payload});
+ const raw=rows(db).at(-1);
+ for(const col of ['before_json','after_json']){
+  for(const sensitive of [bearer,cookieValue,'abc123cookiestring']) assert.equal(raw[col].includes(sensitive),false,`${col} must not contain captured header values`);
+  assert.ok(raw[col].includes('[redacted]'));
+  assert.ok(raw[col].includes('visible'),'non-sensitive values survive');
+ }
+ const parsed=JSON.parse(raw.after_json);
+ assert.equal(parsed.headers.Authorization,'[redacted]');
+ assert.equal(parsed.headers.Cookie,'[redacted]');
+ assert.equal(parsed.headers['x-custom'],'ok');
+ assert.equal(parsed.nested[0].authorization,'[redacted]');
+ assert.equal(parsed.nested[1].COOKIE,'[redacted]');
+ assert.equal(parsed.nested[2]['Set-Cookie'],'[redacted]');
+ assert.deepEqual(redactAuditPayload({Authorization:'bearer-x',jar:{cookie:'c=1'},keep:1}),{Authorization:'[redacted]',jar:{cookie:'[redacted]'},keep:1});
+});
+
+test('arrays with overridden instance or subclass map are still normalized and redacted intrinsically',()=>{
+ const db=openDb();
+ const secret='array-map-bypass-secret';
+ const patched=[{token:secret},2];
+ (patched as any).map=function map(){ return Array.prototype.slice.call(this); };
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:{items:patched}});
+ const stored=JSON.parse(rows(db).at(-1).after_json);
+ assert.deepEqual(stored,{items:[{token:'[redacted]'},2]},'instance-overridden map must not bypass normalization or redaction');
+ class EvilArray extends Array<unknown> {
+  map(...args:any[]):any{ return Array.prototype.slice.call(this); }
+ }
+ const evil=new EvilArray();
+ evil.push({password:secret},5);
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:{items:evil}});
+ const stored2=JSON.parse(rows(db).at(-1).after_json);
+ assert.deepEqual(stored2,{items:[{password:'[redacted]'},5]},'subclass-overridden map must not bypass normalization or redaction');
+ for(const r of rows(db)) assert.equal(String(r.after_json).includes(secret),false,'overridden map must never leak plaintext into stored rows');
+ assert.deepEqual(redactAuditPayload(patched),[{token:'[redacted]'},2],'exported redaction must not invoke user-controlled map');
+});
+
+test('read filter properties are snapshotted once so mutable getters stay consistent everywhere',()=>{
+ const db=openDb(),owner=actor(db);
+ writeAuditEvent(db,{actor:owner,action:'sale.create',outcome:'success'});
+ writeAuditEvent(db,{actor:owner,action:'sale.void',outcome:'success'});
+ let reads=0;
+ const filter:any={};
+ Object.defineProperty(filter,'action',{enumerable:true,configurable:true,get:()=>{reads+=1;return reads===1?'sale.create':'sale.void';}});
+ const out=readAuditEvents(db,owner,filter);
+ assert.equal(reads,1,'filter.action getter must be read exactly once');
+ assert.ok(out.length>=1,'snapshotted first-read value must drive the query');
+ for(const r of out) assert.equal(r.action,'sale.create','query must use the snapshotted first-read value');
+ const selfAudit=rows(db).filter(r=>r.action==='audit.read').at(-1);
+ assert.ok(selfAudit,'successful read must write self-audit');
+ const meta=JSON.parse(selfAudit.after_json);
+ assert.equal(meta.filter.action,'sale.create','self-audit summary must match the value actually queried');
+});
+
+test('shared-reference DAG expansion is bounded by a node budget instead of hanging',()=>{
+ const db=openDb();
+ // Amplify within per-node depth/breadth limits: 4 levels of 20 keys all referencing one shared child.
+ // Expansion multiplies to ~168k visited nodes from a tiny input; a budget must cut this off fast.
+ let node:any={leaf:'x'};
+ for(let level=0;level<4;level++){
+  const parent:any={};
+  for(let k=0;k<20;k++)parent['k'+String(k).padStart(2,'0')]=node;
+  node=parent;
+ }
+ const startedAt=Date.now();
+ assert.throws(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:node}),/node/i);
+ assert.ok(Date.now()-startedAt<10000,'budgeted failure must return quickly rather than hanging');
+ const shared={v:1};
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:{a:shared,b:shared,c:[shared]}});
+ const parsed=JSON.parse(rows(db).at(-1).after_json);
+ assert.deepEqual(parsed,{a:{v:1},b:{v:1},c:[{v:1}]},'moderate sharing within budget must still write normally');
+ const circular:any={};circular.self=circular;
+ assert.throws(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:circular}),/circular/i,'circular detection must keep working');
+});
+
+test('payload hash recomputes from the exact stored before and after json including truncated payloads',()=>{
+ const db=openDb();
+ const hash=(before:string|null,after:string|null)=>createHash('sha256').update(`${before??''}\n${after??''}`,'utf8').digest('hex');
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',before:{a:1,nested:{b:'x'}},after:{c:2}});
+ let stored=rows(db).at(-1);
+ assert.equal(stored.payload_hash,hash(stored.before_json,stored.after_json),'hash must recompute from the stored row json');
+ const big:Record<string,string>={};
+ for(let i=0;i<20;i++)big['k'+String(i).padStart(2,'0')]='x'.repeat(300);
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:big});
+ stored=rows(db).at(-1);
+ assert.ok(stored.after_json.includes('truncated'),'oversized payload must store the truncation summary');
+ assert.equal(stored.payload_hash,hash(stored.before_json,stored.after_json),'hash must recompute for truncated payloads');
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',before:{q:1}});
+ stored=rows(db).at(-1);
+ assert.equal(stored.payload_hash,hash(stored.before_json,stored.after_json),'before-only hash must recompute with empty after side');
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success'});
+ stored=rows(db).at(-1);
+ assert.equal(stored.payload_hash,null,'payload-less events keep null hash');
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',before:{b:2,a:1}});
+ const reversed=rows(db).at(-1);
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',before:{a:1,b:2}});
+ const forward=rows(db).at(-1);
+ assert.equal(reversed.payload_hash,forward.payload_hash,'key-order-insensitive payloads must still hash identically');
+ assert.equal(reversed.before_json,forward.before_json,'stored json must be canonical for key order');
+});
+
+test('exported redactAuditPayload rejects circular input with a clean error instead of stack overflow',()=>{
+ const circular:any={a:1};circular.self=circular;
+ let caught:any;
+ try{redactAuditPayload(circular);}catch(error){caught=error;}
+ assert.ok(caught,'circular input must throw');
+ assert.equal(caught instanceof RangeError,false,'must not be a stack overflow RangeError');
+ assert.match(String(caught.message),/circular/i);
+ const nested:any={arr:[]};nested.arr.push(nested);
+ assert.throws(()=>redactAuditPayload(nested),/circular/i,'cycles through arrays must also be rejected');
+ assert.deepEqual(redactAuditPayload({token:'x',keep:[1,{pin:'2'}]}),{token:'[redacted]',keep:[1,{pin:'[redacted]'}]},'acyclic input still redacts normally');
+});
+
+test('read filter strings over 500 chars reject with validation error while 500 chars are accepted',()=>{
+ const db=openDb(),owner=actor(db);
+ writeAuditEvent(db,{actor:owner,action:'sale.create',outcome:'success'});
+ const over='a'.repeat(501);
+ for(const key of ['action','actionPrefix','actorUserId','objectType','objectId'] as const){
+  assert.throws(()=>readAuditEvents(db,owner,{[key]:over} as any),/audit filter/i,`${key} over 500 chars must reject with a filter validation error, not a post-query self-audit failure`);
+ }
+ assert.throws(()=>readAuditEvents(db,owner,{occurredFrom:'x'.repeat(501)} as any),/audit filter|date/i,'occurredFrom over 500 chars must reject');
+ const ok=readAuditEvents(db,owner,{action:'a'.repeat(500)});
+ assert.equal(ok.length,0,'exactly 500 chars is accepted and simply matches nothing');
+ const selfAudit=rows(db).filter(r=>r.action==='audit.read').at(-1);
+ assert.ok(selfAudit,'accepted boundary-length filter must still write its self-audit');
+ const meta=JSON.parse(selfAudit.after_json);
+ assert.equal(meta.filter.action,'a'.repeat(500),'boundary-length filter survives self-audit normalization');
 });

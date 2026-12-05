@@ -4,11 +4,13 @@ import { requireCapability } from './authorization.ts';
 import type { ActorContext, AuditEventInput, AuditEventRow } from './types.ts';
 
 const REDACTED = '[redacted]';
-const SENSITIVE_KEY_PARTS = ['password', 'pin', 'token', 'secret', 'session', 'csrf', 'code', 'verifier'];
+const SENSITIVE_KEY_PARTS = ['password', 'pin', 'token', 'secret', 'session', 'csrf', 'code', 'verifier', 'authorization', 'cookie'];
 export const AUDIT_PAYLOAD_MAX_DEPTH = 8;
 export const AUDIT_PAYLOAD_MAX_BREADTH = 50;
 export const AUDIT_PAYLOAD_MAX_STRING_LENGTH = 500;
 export const AUDIT_PAYLOAD_MAX_SERIALIZED_BYTES = 4096;
+export const AUDIT_PAYLOAD_MAX_NODES = 10000;
+export const AUDIT_FILTER_MAX_STRING_LENGTH = 500;
 const CLOCK_SKEW_TOLERANCE_MS = 2000;
 const ACTION_PATTERN = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/;
 const RESERVED_ACTIONS = new Set(['audit.read', 'audit.export', 'security.clock_rollback_detected']);
@@ -40,17 +42,41 @@ function setExactKey(out: Record<string, unknown>, key: string, value: unknown):
   Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
 }
 export function redactAuditPayload(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map((entry) => redactAuditPayload(entry));
+  return redactValue(value, new Set());
+}
+
+function redactValue(value: unknown, seen: Set<object>): unknown {
+  if (Array.isArray(value)) {
+    if (seen.has(value)) throw new Error('audit payload must not be circular');
+    seen.add(value);
+    // Copy by numeric index iteration: invoking user-controlled value.map would let a patched
+    // or subclassed array bypass redaction.
+    const out: unknown[] = new Array(value.length);
+    for (let index = 0; index < value.length; index++) out[index] = redactValue(value[index], seen);
+    seen.delete(value);
+    return out;
+  }
   if (isObject(value)) {
     if (!isPlainObject(value)) throw new Error('audit payload objects must be plain objects');
+    if (seen.has(value)) throw new Error('audit payload must not be circular');
+    seen.add(value);
     const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) setExactKey(out, key, sensitiveKey(key) ? REDACTED : redactAuditPayload(entry));
+    for (const [key, entry] of Object.entries(value)) setExactKey(out, key, sensitiveKey(key) ? REDACTED : redactValue(entry, seen));
+    seen.delete(value);
     return out;
   }
   return value;
 }
 
-function normalize(value: unknown, depth = 0, seen = new Set<object>()): unknown {
+interface NormalizeState {
+  remainingNodes: number;
+}
+
+function normalizePayload(value: unknown): unknown {
+  return normalize(value, 0, new Set(), { remainingNodes: AUDIT_PAYLOAD_MAX_NODES });
+}
+
+function normalize(value: unknown, depth: number, seen: Set<object>, state: NormalizeState): unknown {
   if (value === null || typeof value === 'boolean') return value;
   if (typeof value === 'string') {
     if (value.length > AUDIT_PAYLOAD_MAX_STRING_LENGTH) throw new Error('audit payload string exceeds maximum length');
@@ -63,18 +89,34 @@ function normalize(value: unknown, depth = 0, seen = new Set<object>()): unknown
   if (typeof value !== 'object') throw new Error('audit payload is not JSON serializable');
   if (seen.has(value)) throw new Error('audit payload must not be circular');
   if (depth >= AUDIT_PAYLOAD_MAX_DEPTH) throw new Error('audit payload exceeds maximum depth');
+  // Non-circular shared references (DAGs) are re-expanded on every visit, so depth and breadth
+  // bounds alone cannot prevent exponential blowup inside the business transaction. Cap the
+  // total number of visited container nodes instead.
+  state.remainingNodes -= 1;
+  if (state.remainingNodes < 0) throw new Error('audit payload exceeds maximum node count');
   seen.add(value);
   if (Array.isArray(value)) {
     if (value.length > AUDIT_PAYLOAD_MAX_BREADTH) throw new Error('audit payload array exceeds maximum breadth');
-    const out = value.map((entry) => normalize(entry, depth + 1, seen));
+    // Copy by numeric index iteration: invoking user-controlled value.map would let a patched
+    // or subclassed array bypass normalization and redaction. Holes normalize to null, matching
+    // how JSON.stringify would serialize them.
+    const out: unknown[] = new Array(value.length);
+    for (let index = 0; index < value.length; index++) {
+      out[index] = normalize(index in value ? value[index] : null, depth + 1, seen, state);
+    }
     seen.delete(value);
     return out;
   }
   if (!isPlainObject(value)) throw new Error('audit payload objects must be plain objects');
   const entries = Object.entries(value as Record<string, unknown>);
   if (entries.length > AUDIT_PAYLOAD_MAX_BREADTH) throw new Error('audit payload object exceeds maximum breadth');
+  // Keys are emitted in sorted order so the stored JSON text is canonical with respect to input
+  // key ordering; payload_hash can then commit to the exact stored text while remaining
+  // key-order insensitive. Object.entries has already materialized every value exactly once,
+  // so sorting cannot trigger additional user-defined getter reads.
+  entries.sort(([first], [second]) => (first < second ? -1 : first > second ? 1 : 0));
   const out: Record<string, unknown> = {};
-  for (const [key, entry] of entries) setExactKey(out, key, sensitiveKey(key) ? REDACTED : normalize(entry, depth + 1, seen));
+  for (const [key, entry] of entries) setExactKey(out, key, sensitiveKey(key) ? REDACTED : normalize(entry, depth + 1, seen, state));
   seen.delete(value);
   return out;
 }
@@ -84,29 +126,13 @@ function storedJsonText(normalized: unknown): string {
   if (bytes > AUDIT_PAYLOAD_MAX_SERIALIZED_BYTES) text = JSON.stringify({ truncated: true, originalBytes: bytes });
   return text;
 }
-function canonicalNumber(value: number): string {
-  const text = value.toFixed(6).replace(/(?:\.0+|(\.\d*?)0+)$/, '$1').replace(/\.$/, '');
-  return text === '-0' ? '0' : text;
-}
-function canonicalSerialize(value: unknown): string {
-  if (value === null) return 'null';
-  if (typeof value === 'number') return canonicalNumber(value);
-  if (typeof value === 'string') return JSON.stringify(value);
-  if (typeof value === 'boolean') return value ? 'true' : 'false';
-  if (Array.isArray(value)) return `[${value.map((entry) => canonicalSerialize(entry)).join(',')}]`;
-  if (isObject(value)) {
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalSerialize(value[key])}`).join(',')}}`;
-  }
-  throw new Error('audit payload is not JSON serializable');
-}
-
-function normalizedPayloadHash(beforeNormalized: unknown, afterNormalized: unknown): string | null {
-  if (beforeNormalized === undefined && afterNormalized === undefined) return null;
-  const canonical = {
-    before: beforeNormalized === undefined ? null : beforeNormalized,
-    after: afterNormalized === undefined ? null : afterNormalized,
-  };
-  return createHash('sha256').update(canonicalSerialize(canonical), 'utf8').digest('hex');
+function storedPayloadHash(beforeText: string | null, afterText: string | null): string | null {
+  if (beforeText === null && afterText === null) return null;
+  // The hash commits to the exact stored before_json/after_json text so any stored row can
+  // independently recompute and verify its own hash. Sides absent from storage contribute the
+  // empty string. JSON.stringify output never contains raw control characters, so the '\n'
+  // separator cannot appear inside either stored text and the split point is unambiguous.
+  return createHash('sha256').update(`${beforeText ?? ''}\n${afterText ?? ''}`, 'utf8').digest('hex');
 }
 
 export function assertAuditWriteAllowedForAction(action: string): void {
@@ -118,10 +144,16 @@ export function assertAuditWriteAllowedForAction(action: string): void {
 
 function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: string, internal = false): number {
   if (!internal) assertAuditWriteAllowedForAction(event.action);
-  // Each side is normalized exactly once; the same normalized representation feeds both the
-  // stored JSON and the canonical payload hash, so the hash always commits to what is stored.
-  const beforeNormalized = event.before === undefined ? undefined : normalize(event.before);
-  const afterNormalized = event.after === undefined ? undefined : normalize(event.after);
+  // Each side is normalized exactly once, so user-defined getters are read exactly once. The
+  // stored JSON text is derived from that single normalization and payload_hash commits to the
+  // exact stored before_json/after_json text (post-truncation), so a stored row can always
+  // independently recompute and verify its own hash. An explicit null top-level payload is
+  // stored as absent: the read model has always exposed both as null, so the distinction was
+  // never observable, and the hash must not diverge for rows that read identically.
+  const beforeNormalized = event.before == null ? undefined : normalizePayload(event.before);
+  const afterNormalized = event.after == null ? undefined : normalizePayload(event.after);
+  const beforeText = beforeNormalized === undefined ? null : storedJsonText(beforeNormalized);
+  const afterText = afterNormalized === undefined ? null : storedJsonText(afterNormalized);
   const result = db.prepare(`
     INSERT INTO audit_events(
       occurred_at, actor_user_id, actor_session_id, actor_device_id, location_id, is_remote,
@@ -140,9 +172,9 @@ function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: strin
     event.objectId ?? null,
     event.outcome,
     event.reason ?? null,
-    beforeNormalized === undefined ? null : storedJsonText(beforeNormalized),
-    afterNormalized === undefined ? null : storedJsonText(afterNormalized),
-    normalizedPayloadHash(beforeNormalized, afterNormalized),
+    beforeText,
+    afterText,
+    storedPayloadHash(beforeText, afterText),
     event.approvalId ?? null,
     event.correlationId ?? null,
   );
@@ -195,6 +227,9 @@ function assertOptionalNonEmptyString(value: string | undefined, name: string): 
   if (value !== undefined && (typeof value !== 'string' || value.trim().length === 0)) {
     throw new Error(`audit filter ${name} must be a non-empty string`);
   }
+  if (typeof value === 'string' && value.length > AUDIT_FILTER_MAX_STRING_LENGTH) {
+    throw new Error(`audit filter ${name} must be at most ${AUDIT_FILTER_MAX_STRING_LENGTH} characters`);
+  }
 }
 
 function sanitizedFilterSummary(filter: AuditReadFilter): Record<string, unknown> {
@@ -218,38 +253,54 @@ export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: A
   if (filter === null || typeof filter !== 'object' || Array.isArray(filter)) {
     throw new Error('audit filter must be a non-null object');
   }
+  // Snapshot every filter field into local constants exactly once up front. Mutable getters or
+  // proxies must not be able to present different values to validation, the query, and the
+  // self-audit summary; only these snapshots are used below.
+  const f: AuditReadFilter = {
+    action: filter.action,
+    actionPrefix: filter.actionPrefix,
+    actorUserId: filter.actorUserId,
+    objectType: filter.objectType,
+    objectId: filter.objectId,
+    outcome: filter.outcome,
+    occurredFrom: filter.occurredFrom,
+    occurredTo: filter.occurredTo,
+    limit: filter.limit,
+  };
   const access = requireCapability(db, actor, 'audit.read');
   if (!access.allowed) throw new Error('audit.read denied');
-  if (filter.action !== undefined && filter.actionPrefix !== undefined) throw new Error('audit filter cannot combine action and actionPrefix');
-  if (filter.occurredFrom !== undefined && !validDate(filter.occurredFrom)) throw new Error('occurredFrom must parse as a date');
-  if (filter.occurredTo !== undefined && !validDate(filter.occurredTo)) throw new Error('occurredTo must parse as a date');
-  if (filter.limit !== undefined && (typeof filter.limit !== 'number' || !Number.isInteger(filter.limit) || filter.limit <= 0)) {
+  if (f.action !== undefined && f.actionPrefix !== undefined) throw new Error('audit filter cannot combine action and actionPrefix');
+  if (f.occurredFrom !== undefined && !validDate(f.occurredFrom)) throw new Error('occurredFrom must parse as a date');
+  if (f.occurredTo !== undefined && !validDate(f.occurredTo)) throw new Error('occurredTo must parse as a date');
+  if (f.limit !== undefined && (typeof f.limit !== 'number' || !Number.isInteger(f.limit) || f.limit <= 0)) {
     throw new Error('audit limit must be a positive integer');
   }
-  const limit = Math.min(filter.limit ?? 50, 200);
-  assertOptionalNonEmptyString(filter.action, 'action');
-  assertOptionalNonEmptyString(filter.actionPrefix, 'actionPrefix');
-  assertOptionalNonEmptyString(filter.actorUserId, 'actorUserId');
-  assertOptionalNonEmptyString(filter.objectType, 'objectType');
-  assertOptionalNonEmptyString(filter.objectId, 'objectId');
-  if (filter.outcome !== undefined && !['success', 'denied', 'error'].includes(filter.outcome)) throw new Error('audit filter outcome is invalid');
+  const limit = Math.min(f.limit ?? 50, 200);
+  assertOptionalNonEmptyString(f.action, 'action');
+  assertOptionalNonEmptyString(f.actionPrefix, 'actionPrefix');
+  assertOptionalNonEmptyString(f.actorUserId, 'actorUserId');
+  assertOptionalNonEmptyString(f.objectType, 'objectType');
+  assertOptionalNonEmptyString(f.objectId, 'objectId');
+  assertOptionalNonEmptyString(f.occurredFrom, 'occurredFrom');
+  assertOptionalNonEmptyString(f.occurredTo, 'occurredTo');
+  if (f.outcome !== undefined && !['success', 'denied', 'error'].includes(f.outcome)) throw new Error('audit filter outcome is invalid');
 
   const where: string[] = [];
   const args: any[] = [];
   const exact = (column: string, value: string | undefined): void => {
     if (value !== undefined) { where.push(`${column} = ?`); args.push(value); }
   };
-  exact('action', filter.action);
-  exact('actor_user_id', filter.actorUserId);
-  exact('object_type', filter.objectType);
-  exact('object_id', filter.objectId);
-  exact('outcome', filter.outcome);
-  if (filter.actionPrefix !== undefined) {
+  exact('action', f.action);
+  exact('actor_user_id', f.actorUserId);
+  exact('object_type', f.objectType);
+  exact('object_id', f.objectId);
+  exact('outcome', f.outcome);
+  if (f.actionPrefix !== undefined) {
     where.push("action LIKE ? ESCAPE '\\'");
-    args.push(`${escapeLike(filter.actionPrefix)}%`);
+    args.push(`${escapeLike(f.actionPrefix)}%`);
   }
-  if (filter.occurredFrom !== undefined) { where.push('occurred_at >= ?'); args.push(new Date(Date.parse(filter.occurredFrom)).toISOString()); }
-  if (filter.occurredTo !== undefined) { where.push('occurred_at <= ?'); args.push(new Date(Date.parse(filter.occurredTo)).toISOString()); }
+  if (f.occurredFrom !== undefined) { where.push('occurred_at >= ?'); args.push(new Date(Date.parse(f.occurredFrom)).toISOString()); }
+  if (f.occurredTo !== undefined) { where.push('occurred_at <= ?'); args.push(new Date(Date.parse(f.occurredTo)).toISOString()); }
 
   const rows = db.prepare(`
     SELECT * FROM audit_events
@@ -284,7 +335,7 @@ export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: A
       actor,
       action: 'audit.read',
       outcome: 'success',
-      after: { rowCount: mapped.length, filter: sanitizedFilterSummary(filter) },
+      after: { rowCount: mapped.length, filter: sanitizedFilterSummary(f) },
     }, new Date().toISOString(), true);
     db.exec('COMMIT');
   } catch (error) {

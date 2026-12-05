@@ -412,7 +412,7 @@ function auditSessionRejection(
 function normalizeHandlerResult(result: unknown): Required<Pick<RouteResult, 'status'>> & Omit<RouteResult, 'status'> {
   if (typeof result === 'object' && result !== null) {
     const candidate = result as RouteResult;
-    if ('status' in candidate || 'body' in candidate || 'headers' in candidate || 'cookies' in candidate) {
+    if (typeof candidate.status === 'number' || 'body' in candidate || 'headers' in candidate || 'cookies' in candidate) {
       return {
         status: candidate.status ?? 200,
         body: candidate.body,
@@ -480,6 +480,26 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
             auditSessionRejection(db, sessionToken, deviceSecret, networkContext, unauthenticatedAuditLimiter);
           }
           throw new ApiError(401, 'unauthenticated', 'authentication required');
+        }
+
+        const credentialState = db.prepare('SELECT must_change_password FROM auth_users WHERE id = ?')
+          .get(actor.userId) as { must_change_password: number } | undefined;
+        const forcedCredentialChange = credentialState !== undefined && Number(credentialState.must_change_password) === 1;
+        const allowedDuringForcedChange = (route.method === 'GET' && route.path === '/api/auth/me')
+          || (route.method === 'POST' && route.path === '/api/auth/change-secret')
+          || (route.method === 'POST' && route.path === '/api/auth/logout');
+        if (forcedCredentialChange && !allowedDuringForcedChange) {
+          writeAuditEvent(db, {
+            actor,
+            action: 'authorization.denied',
+            objectType: 'http_route',
+            objectId: route.path,
+            outcome: 'denied',
+            reason: 'password change required before other access',
+            after: { method: route.method, passwordChangeRequired: true },
+            networkContext,
+          });
+          throw new ApiError(403, 'password_change_required', 'password change required');
         }
 
         if (route.csrf) {

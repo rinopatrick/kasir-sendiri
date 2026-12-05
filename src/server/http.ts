@@ -1,10 +1,29 @@
 import type { Server } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
+import {
+  AdminServiceError,
+  createPolicyRule,
+  createRole,
+  createUser,
+  effectiveAccessForUser,
+  listDevices,
+  listPolicyRules,
+  listRoles,
+  listUsers,
+  readAuthConfig,
+  resetUserSecret,
+  setUserStatus,
+  unlockUser,
+  updateAuthConfig,
+  updatePolicyRule,
+  updateRole,
+  updateUser,
+} from '../identity/admin-service.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { canAccessLocation, requireCapability } from '../identity/authorization.ts';
 import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
 import { assertLoginAllowed, checkLoginSourceAttempt, clearLoginFailures, hashPassword, hashPin, recordLoginSourceFailure, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
-import { consumeDeviceEnrollment } from '../identity/device-service.ts';
+import { consumeDeviceEnrollment, createDeviceEnrollment, revokeDevice } from '../identity/device-service.ts';
 import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
 import {
   loginWithPassword,
@@ -484,7 +503,7 @@ function handleChangeSecret(context: RouteContext): { status: number; body: Reco
       after: {
         passwordChanged: passwordVerifier !== null,
         pinChanged: pinVerifier !== null,
-        pinEnabled: pinVerifier !== null ? true : undefined,
+        ...(pinVerifier !== null ? { pinEnabled: true } : {}),
       },
       networkContext: context.networkContext,
     });
@@ -501,6 +520,141 @@ function handleChangeSecret(context: RouteContext): { status: number; body: Reco
     },
     cookies: [sessionCookie(rotated.sessionToken)],
   };
+}
+
+function adminEndpoint<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    if (error instanceof AdminServiceError) throw new ApiError(error.status, error.code, error.message);
+    if (error instanceof Error && error.message === 'access denied') throw new ApiError(403, 'forbidden', 'access denied');
+    if (error instanceof Error && error.message === 'device not found') throw new ApiError(404, 'not_found', 'resource not found');
+    validationError(error);
+  }
+}
+
+function adminOptions(context: RouteContext): { networkContext: RouteContext['networkContext'] } {
+  return { networkContext: context.networkContext };
+}
+
+function handleListUsers(context: RouteContext): unknown {
+  return adminEndpoint(() => listUsers(context.db));
+}
+
+function handleCreateUser(context: RouteContext): { status: number; body: unknown } {
+  return adminEndpoint(() => ({
+    status: 201,
+    body: createUser(context.db, requireActor(context), context.body, adminOptions(context)),
+  }));
+}
+
+function handleUpdateUser(context: RouteContext): unknown {
+  return adminEndpoint(() => updateUser(context.db, requireActor(context), context.params.id, context.body, adminOptions(context)));
+}
+
+function handleSetUserStatus(context: RouteContext, disabled: boolean): unknown {
+  return adminEndpoint(() => setUserStatus(context.db, requireActor(context), context.params.id, disabled, context.body, adminOptions(context)));
+}
+
+function handleUnlockUser(context: RouteContext): unknown {
+  return adminEndpoint(() => unlockUser(context.db, requireActor(context), context.params.id, context.body, adminOptions(context)));
+}
+
+function handleResetUserSecret(context: RouteContext): unknown {
+  return adminEndpoint(() => resetUserSecret(context.db, requireActor(context), context.params.id, context.body, adminOptions(context)));
+}
+
+function handleListRoles(context: RouteContext): unknown {
+  return adminEndpoint(() => listRoles(context.db));
+}
+
+function handleCreateRole(context: RouteContext): { status: number; body: unknown } {
+  return adminEndpoint(() => ({
+    status: 201,
+    body: createRole(context.db, requireActor(context), context.body, adminOptions(context)),
+  }));
+}
+
+function handleUpdateRole(context: RouteContext): unknown {
+  return adminEndpoint(() => updateRole(context.db, requireActor(context), context.params.id, context.body, adminOptions(context)));
+}
+
+function handleEffectiveAccess(context: RouteContext): unknown {
+  return adminEndpoint(() => {
+    const url = new URL(context.request.url ?? '/', 'http://localhost');
+    const userId = url.searchParams.get('userId');
+    if (userId === null) throw new AdminServiceError(400, 'validation', 'invalid request');
+    return effectiveAccessForUser(context.db, userId);
+  });
+}
+
+function handleListDevices(context: RouteContext): unknown {
+  return adminEndpoint(() => listDevices(context.db));
+}
+
+function handleCreateDeviceEnrollment(context: RouteContext): { status: number; body: unknown } {
+  return adminEndpoint(() => {
+    const body = asRecord(context.body);
+    const keys = Object.keys(body).sort();
+    if (keys.some((key) => !['deviceName', 'deviceType', 'locationId'].includes(key))) throw new TypeError('request contains unknown fields');
+    const created = createDeviceEnrollment(context.db, requireActor(context), {
+      deviceName: body.deviceName as string,
+      deviceType: body.deviceType as never,
+      locationId: body.locationId === undefined ? null : body.locationId as number | null,
+    }, context.networkContext);
+    return { status: 201, body: created };
+  });
+}
+
+function handleRevokeDevice(context: RouteContext): unknown {
+  return adminEndpoint(() => {
+    const body = asRecord(context.body);
+    const keys = Object.keys(body);
+    if (keys.some((key) => key !== 'reason')) throw new TypeError('request contains unknown fields');
+    const reason = text(body, 'reason');
+    revokeDevice(context.db, requireActor(context), context.params.id, reason);
+    const device = listDevices(context.db).find((candidate) => candidate.id === context.params.id);
+    if (!device) throw new AdminServiceError(404, 'not_found', 'resource not found');
+    return device;
+  });
+}
+
+function handleReadConfig(context: RouteContext): unknown {
+  return adminEndpoint(() => readAuthConfig(context.db));
+}
+
+function handleUpdateConfig(context: RouteContext): unknown {
+  return adminEndpoint(() => {
+    const body = asRecord(context.body);
+    let values: unknown;
+    let reason: unknown;
+    if (Object.prototype.hasOwnProperty.call(body, 'values')) {
+      const keys = Object.keys(body);
+      if (keys.some((key) => key !== 'values' && key !== 'reason')) throw new TypeError('request contains unknown fields');
+      values = body.values;
+      reason = body.reason;
+    } else {
+      const { reason: directReason, ...directValues } = body;
+      values = directValues;
+      reason = directReason;
+    }
+    return updateAuthConfig(context.db, requireActor(context), values, reason, adminOptions(context));
+  });
+}
+
+function handleListPolicies(context: RouteContext): unknown {
+  return adminEndpoint(() => listPolicyRules(context.db));
+}
+
+function handleCreatePolicy(context: RouteContext): { status: number; body: unknown } {
+  return adminEndpoint(() => ({
+    status: 201,
+    body: createPolicyRule(context.db, requireActor(context), context.body, adminOptions(context)),
+  }));
+}
+
+function handleUpdatePolicy(context: RouteContext): unknown {
+  return adminEndpoint(() => updatePolicyRule(context.db, requireActor(context), context.params.id, context.body, adminOptions(context)));
 }
 
 function legacyPermissions(db: DatabaseSync, actor: ActorContext): string[] {
@@ -724,6 +878,18 @@ const drawerCloseLocationSelector: RouteLocationSelector = ({ db, body }) => {
   return row === undefined ? undefined : Number(row.location_id);
 };
 
+const deviceEnrollmentLocationSelector: RouteLocationSelector = ({ body }) => {
+  if (typeof body === 'object' && body !== null && !Array.isArray(body)
+    && (body as Record<string, unknown>).locationId === null) return null;
+  return integerBodyField(body, 'locationId');
+};
+
+const deviceRevokeLocationSelector: RouteLocationSelector = ({ db, params }) => {
+  const row = db.prepare('SELECT location_id FROM auth_devices WHERE id = ?')
+    .get(params.id) as { location_id: number | null } | undefined;
+  return row === undefined ? undefined : row.location_id;
+};
+
 function requiredRoute(
   method: RouteDefinition['method'],
   path: string,
@@ -750,6 +916,25 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('GET', '/api/auth/me', 'auth.session.read_self', false, handleMe),
     requiredRoute('POST', '/api/auth/logout', 'auth.session.logout_self', true, handleLogout),
     requiredRoute('POST', '/api/auth/change-secret', 'auth.secret.change_self', true, handleChangeSecret),
+    requiredRoute('GET', '/api/auth/users', 'auth.user.read', false, handleListUsers),
+    requiredRoute('POST', '/api/auth/users', 'auth.user.manage', true, handleCreateUser),
+    requiredRoute('PATCH', '/api/auth/users/:id', 'auth.user.manage', true, handleUpdateUser),
+    requiredRoute('POST', '/api/auth/users/:id/disable', 'auth.user.manage', true, (context) => handleSetUserStatus(context, true)),
+    requiredRoute('POST', '/api/auth/users/:id/enable', 'auth.user.manage', true, (context) => handleSetUserStatus(context, false)),
+    requiredRoute('POST', '/api/auth/users/:id/unlock', 'auth.user.manage', true, handleUnlockUser),
+    requiredRoute('POST', '/api/auth/users/:id/reset-secret', 'auth.user.manage', true, handleResetUserSecret),
+    requiredRoute('GET', '/api/auth/roles', 'auth.role.read', false, handleListRoles),
+    requiredRoute('POST', '/api/auth/roles', 'auth.role.manage', true, handleCreateRole),
+    requiredRoute('PATCH', '/api/auth/roles/:id', 'auth.permission.manage', true, handleUpdateRole),
+    requiredRoute('GET', '/api/auth/effective-access', 'auth.user.read', false, handleEffectiveAccess),
+    requiredRoute('GET', '/api/auth/devices', 'auth.device.read', false, handleListDevices),
+    requiredRoute('POST', '/api/auth/devices/enrollments', 'auth.device.manage', true, handleCreateDeviceEnrollment, deviceEnrollmentLocationSelector),
+    requiredRoute('POST', '/api/auth/devices/:id/revoke', 'auth.device.manage', true, handleRevokeDevice, deviceRevokeLocationSelector),
+    requiredRoute('GET', '/api/auth/config', 'auth.config.manage', false, handleReadConfig),
+    requiredRoute('PATCH', '/api/auth/config', 'auth.config.manage', true, handleUpdateConfig),
+    requiredRoute('GET', '/api/auth/policies', 'auth.policy.read', false, handleListPolicies),
+    requiredRoute('POST', '/api/auth/policies', 'auth.policy.manage', true, handleCreatePolicy),
+    requiredRoute('PATCH', '/api/auth/policies/:id', 'auth.policy.manage', true, handleUpdatePolicy),
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),

@@ -5,6 +5,11 @@ import type { ActorContext, AuditEventInput, AuditEventRow, AuditNetworkContext 
 
 const REDACTED = '[redacted]';
 const SENSITIVE_KEY_PARTS = ['password', 'pin', 'token', 'secret', 'session', 'csrf', 'code', 'verifier', 'authorization', 'cookie'];
+// These exact key names are configuration/state booleans, not credential material.
+// Keep the broad PIN/secret redaction families intact while preserving security-audit
+// old→new facts such as whether PIN authentication was enabled or which non-secret
+// PIN length policy was configured.
+const NON_SECRET_AUDIT_KEYS = new Set(['pin.enabled', 'pin.length', 'pinenabled', 'pinchanged', 'pincleared']);
 export const AUDIT_PAYLOAD_MAX_DEPTH = 8;
 export const AUDIT_PAYLOAD_MAX_BREADTH = 50;
 export const AUDIT_PAYLOAD_MAX_STRING_LENGTH = 500;
@@ -38,6 +43,7 @@ function isPlainObject(value: object): boolean {
 }
 function sensitiveKey(key: string): boolean {
   const lower = key.toLowerCase();
+  if (NON_SECRET_AUDIT_KEYS.has(lower)) return false;
   return SENSITIVE_KEY_PARTS.some((part) => lower.includes(part));
 }
 function setExactKey(out: Record<string, unknown>, key: string, value: unknown): void {

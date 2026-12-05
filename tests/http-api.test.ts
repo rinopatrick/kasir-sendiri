@@ -548,6 +548,12 @@ test('permission-key rotation cannot exceed the global per-actor denial audit ba
     { method: 'POST', path: '/api/drawer/open', permission: 'drawer.open' },
   ];
   assert.equal(new Set(probes.map((probe) => probe.permission)).size, probes.length, 'rotation fixture must use distinct permission keys');
+  db.prepare(`
+    INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by)
+    VALUES (?, 'sale.create', 'allow', 'rotation cross-path fixture', ?)
+  `).run('usr_rotating_denial_probe', 'usr_rotating_denial_probe');
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'rotation-cross-path-open' }, ownerAuth);
+  assert.equal(opened.status, 201);
 
   const realNow = Date.now;
   const base = realNow();
@@ -563,8 +569,16 @@ test('permission-key rotation cannot exceed the global per-actor denial audit ba
     assert.equal(actorAuthorizationDenials(db, 'usr_rotating_denial_probe').length, 64, 'four rows per key may fill exactly the global backstop');
 
     await probe(probes[16]);
-    await probe(probes[16]);
-    assert.equal(actorAuthorizationDenials(db, 'usr_rotating_denial_probe').length, 64, 'rotation to a seventeenth key must not exceed the global backstop');
+    const domainDenied = await call(port, 'POST', '/api/sales', {
+      locationId: 1,
+      cashSessionId: opened.json.sessionId,
+      idempotencyKey: 'rotation-cross-path-domain-denial',
+      lines: [{ itemId: 1, qty: 1, unitPrice: 11000 }],
+      payments: [{ channelCode: 'cash', amount: 11000 }],
+    }, probeAuth);
+    assert.equal(domainDenied.status, 403);
+    assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
+    assert.equal(actorAuthorizationDenials(db, 'usr_rotating_denial_probe').length, 64, 'middleware rotation and domain denials must share the global backstop');
 
     Date.now = () => base + 59_999;
     await probe(probes[17]);
@@ -580,7 +594,8 @@ test('permission-key rotation cannot exceed the global per-actor denial audit ba
   assert.equal(rows.length, 65, 'only the first next-window probe may add a row after the capped window');
   const bankManageRows = rows.filter((row) => denialAfter(row).permission === 'payment.bank.manage');
   assert.equal(bankManageRows.length, 1, 'the seventeenth key must retain detail in the next window');
-  assert.equal(suppressedDenialCount(bankManageRows[0]), 3, 'two rotated probes and one same-window fresh-key probe must be carried exactly once');
+  assert.equal(suppressedDenialCount(bankManageRows[0]), 3, 'one rotated middleware probe, one domain probe, and one same-window fresh-key probe must be carried exactly once');
+  assert.equal(rows.filter((row) => denialAfter(row).permission === 'sale.price_override').length, 0, 'the domain probe must be compacted rather than written outside the shared cap');
   const suppressedTotal = rows.reduce((sum, row) => sum + suppressedDenialCount(row), 0);
   assert.equal(rows.length + suppressedTotal, 68, 'written rows plus compacted counts must reconcile with every rotated denial attempt');
 });

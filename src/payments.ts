@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { canonicalActorPayloadInput, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingPolicy, type PostingResult } from './posting.ts';
+import { writeAuditEvent } from './identity/audit.ts';
+import { canonicalActorPayloadInput, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
@@ -45,13 +46,38 @@ function sessionFrom(row: Record<string, unknown>): DrawerSession {
   };
 }
 
-export function createBank(db: DatabaseSync, input: { name: string; kind?: 'bank' | 'e_money' }): Bank {
+export function createBank(
+  db: DatabaseSync,
+  input: { name: string; kind?: 'bank' | 'e_money'; actor: Actor },
+  auditContext: PostingAuditContext = {},
+): Bank {
   assertText(input.name, 'bank name');
+  assertText(input.actor.id, 'actor.id');
+  if (!Array.isArray(input.actor.permissions)) throw new Error('actor.permissions invalid');
+  if (!input.actor.permissions.includes('payment.bank.manage')) throw new PostingPermissionError('payment.bank.manage');
   const kind = input.kind ?? 'bank';
   if (kind !== 'bank' && kind !== 'e_money') throw new Error('bank kind invalid');
-  if (db.prepare('SELECT id FROM banks WHERE name = ? COLLATE NOCASE').get(input.name.trim())) throw new Error('bank name already exists');
-  const result = db.prepare('INSERT INTO banks(name, kind) VALUES (?, ?)').run(input.name.trim(), kind);
-  return { id: Number(result.lastInsertRowid), name: input.name.trim(), kind, active: true };
+  return transacted(db, () => {
+    if (db.prepare('SELECT id FROM banks WHERE name = ? COLLATE NOCASE').get(input.name.trim())) throw new Error('bank name already exists');
+    const result = db.prepare('INSERT INTO banks(name, kind) VALUES (?, ?)').run(input.name.trim(), kind);
+    const bank = { id: Number(result.lastInsertRowid), name: input.name.trim(), kind, active: true };
+    writeAuditEvent(db, {
+      actor: {
+        userId: input.actor.id,
+        sessionId: input.actor.sessionId,
+        deviceId: input.actor.deviceId,
+        locationId: auditContext.locationId ?? null,
+        isRemote: auditContext.isRemote ?? null,
+      },
+      action: 'payment.bank.create',
+      objectType: 'payment_bank',
+      objectId: String(bank.id),
+      outcome: 'success',
+      after: { name: bank.name, kind: bank.kind, active: bank.active },
+      networkContext: auditContext.networkContext,
+    });
+    return bank;
+  });
 }
 export function listBanks(db: DatabaseSync): Bank[] {
   return (db.prepare('SELECT * FROM banks ORDER BY name').all() as Array<Record<string, unknown>>).map(bankFrom);

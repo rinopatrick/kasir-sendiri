@@ -791,11 +791,23 @@ function handleOperationalBootstrap(context: RouteContext): Record<string, unkno
 }
 
 function handleCreateBank(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
   return operational(context, '/api/banks', () => {
     const body = asRecord(context.body);
     const kind = body.kind === undefined ? 'bank' : body.kind;
     if (kind !== 'bank' && kind !== 'e_money') throw new TypeError('bank kind invalid');
-    return { status: 201, body: createBank(context.db, { name: text(body, 'name'), kind }) };
+    return {
+      status: 201,
+      body: createBank(context.db, {
+        name: text(body, 'name'),
+        kind,
+        actor: domainActor(context.db, actor, actor.locationId),
+      }, {
+        locationId: actor.locationId,
+        isRemote: actor.isRemote,
+        networkContext: context.networkContext,
+      }),
+    };
   });
 }
 

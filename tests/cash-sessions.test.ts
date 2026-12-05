@@ -7,6 +7,7 @@ import { testActor } from './helpers/posting-actor.ts';
 import { closeDrawerSession, createBank, openDrawerSession, postSaleDocument } from '../src/payments.ts';
 
 const purchaser: Actor = testActor(['inventory.purchase.create'], { id: 'owner' });
+const bankManager: Actor = testActor(['payment.bank.manage'], { id: 'owner' });
 const cashier: Actor = testActor(['sale.create', 'drawer.close'], { id: 'kasir-pagi' });
 const policy: PostingPolicy = { allowNegativeStock: false };
 function openDb(): DatabaseSync {
@@ -19,7 +20,7 @@ function openDb(): DatabaseSync {
 
 test('drawer close requires physical count and records expected counted difference', () => {
   const db = openDb();
-  const bank = createBank(db, { name: 'Sinarmas', kind: 'bank' });
+  const bank = createBank(db, { name: 'Sinarmas', kind: 'bank', actor: bankManager });
   const opened = openDrawerSession(db, { locationId: 1, cashierId: cashier.id, openingFloat: 100000, deviceId: 'dev', idempotencyKey: 'open-1' });
   postSaleDocument(db, {
     locationId: 1, cashSessionId: opened.sessionId, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-1',
@@ -55,7 +56,7 @@ test('cash expectation follows configurable drawer-affecting channel rather than
 
 test('sale is rejected after drawer close and close retry stays idempotent', () => {
   const db = openDb();
-  const bank = createBank(db, { name: 'Sinarmas', kind: 'bank' });
+  const bank = createBank(db, { name: 'Sinarmas', kind: 'bank', actor: bankManager });
   const opened = openDrawerSession(db, { locationId: 1, cashierId: cashier.id, openingFloat: 100000, deviceId: 'dev', idempotencyKey: 'open-close-retry' });
   const sale = {
     locationId: 1, cashSessionId: opened.sessionId, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-before-close',

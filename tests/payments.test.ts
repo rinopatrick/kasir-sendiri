@@ -7,6 +7,7 @@ import { testActor } from './helpers/posting-actor.ts';
 import { createBank, openDrawerSession, postSaleDocument } from '../src/payments.ts';
 
 const purchaser: Actor = testActor(['inventory.purchase.create'], { id: 'owner' });
+const bankManager: Actor = testActor(['payment.bank.manage'], { id: 'owner' });
 const cashier: Actor = testActor(['sale.create'], { id: 'kasir-pagi' });
 const policy: PostingPolicy = { allowNegativeStock: false };
 
@@ -20,7 +21,7 @@ function openDb(): DatabaseSync {
   return db;
 }
 function fixture(db: DatabaseSync) {
-  const bank = createBank(db, { name: 'Sinarmas', kind: 'bank' });
+  const bank = createBank(db, { name: 'Sinarmas', kind: 'bank', actor: bankManager });
   const session = openDrawerSession(db, { locationId: 1, cashierId: cashier.id, openingFloat: 100000, deviceId: 'dev', idempotencyKey: 'open-1' });
   return { bank, session };
 }
@@ -101,7 +102,7 @@ test('non-cash allocation requires active settlement bank', () => {
 });
 
 test('duplicate bank names are rejected with operational error', () => {
-  const db = openDb(); createBank(db, { name: 'Sinarmas', kind: 'bank' });
-  assert.throws(() => createBank(db, { name: 'Sinarmas', kind: 'bank' }), /bank name already exists/);
-  assert.throws(() => createBank(db, { name: 'sinarmas', kind: 'bank' }), /bank name already exists/);
+  const db = openDb(); createBank(db, { name: 'Sinarmas', kind: 'bank', actor: bankManager });
+  assert.throws(() => createBank(db, { name: 'Sinarmas', kind: 'bank', actor: bankManager }), /bank name already exists/);
+  assert.throws(() => createBank(db, { name: 'sinarmas', kind: 'bank', actor: bankManager }), /bank name already exists/);
 });

@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { writeAuditEvent } from './identity/audit.ts';
+import type { AuditNetworkContext } from './identity/types.ts';
 
 export interface PostingActor {
   id: string;
@@ -14,6 +15,11 @@ export interface PostingActor {
  */
 export type Actor = PostingActor;
 export interface PostingPolicy { allowNegativeStock: boolean }
+export interface PostingAuditContext {
+  locationId?: number | null;
+  isRemote?: boolean | null;
+  networkContext?: AuditNetworkContext;
+}
 export interface PostingResult { movementIds: number[] }
 
 export class PostingPermissionError extends Error {

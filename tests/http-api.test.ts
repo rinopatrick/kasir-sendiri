@@ -354,6 +354,34 @@ test('cashier cannot create banks or transfers without exact mutation capability
   assert.ok(authorizationDenials(db, '/api/transfers').length > 0);
 });
 
+test('bank creation writes atomic audit with server-derived actor and network context', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+
+  const bank = await call(port, 'POST', '/api/banks', { name: 'Audit Bank', kind: 'bank' }, ownerAuth);
+  assert.equal(bank.status, 201);
+  const owner = db.prepare("SELECT id FROM auth_users WHERE username = 'owner'").get() as { id: string };
+  const device = db.prepare("SELECT id FROM auth_devices WHERE name = 'API cross-location backoffice'").get() as { id: string };
+  const session = db.prepare('SELECT id FROM auth_sessions WHERE user_id = ? AND device_id = ?').get(owner.id, device.id) as { id: string };
+  const audits = db.prepare("SELECT * FROM audit_events WHERE action = 'payment.bank.create' AND object_id = ?")
+    .all(String(bank.json.id)) as Array<Record<string, unknown>>;
+  assert.equal(audits.length, 1);
+  const audit = audits[0];
+  assert.equal(audit.actor_user_id, owner.id);
+  assert.equal(audit.actor_session_id, session.id);
+  assert.equal(audit.actor_device_id, device.id);
+  assert.equal(audit.is_remote, 0);
+  assert.equal(audit.outcome, 'success');
+  assert.equal(audit.object_type, 'payment_bank');
+  const after = JSON.parse(String(audit.after_json)) as Record<string, unknown>;
+  assert.deepEqual({ name: after.name, kind: after.kind, active: after.active }, { name: 'Audit Bank', kind: 'bank', active: true });
+  const network = JSON.parse(String(audit.network_context_json)) as Record<string, unknown>;
+  assert.equal(network.isLoopback, true);
+  assert.equal(network.transport, 'http');
+  assert.equal(typeof network.remoteAddress, 'string');
+});
+
 test('negative-stock override is reachable only after audited business config enables it', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });

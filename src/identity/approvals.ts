@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from './audit.ts';
 import { canAccessLocation, requireCapability } from './authorization.ts';
 import { PERMISSION_KEYS } from './permission-registry.ts';
-import { CANONICAL_PAYLOAD_VERSION, canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
+import { CANONICAL_PAYLOAD_MAX_BREADTH, CANONICAL_PAYLOAD_VERSION, canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
 import type { ActorContext, ApprovalConsumeInput, ApprovalRecord, ApprovalStatus } from './types.ts';
 
 const APPROVAL_ID_PREFIX = 'apr_';
@@ -175,6 +175,140 @@ function canonicalSummaryObject(summary: Record<string, unknown> | undefined): R
     throw new TypeError(`approval summary is invalid or exceeds resource caps: ${detail}`);
   }
   return parsePayloadSnapshot(canonical);
+}
+
+// ---------------------------------------------------------------------------
+// canonical approval payload validation
+// ---------------------------------------------------------------------------
+
+type CanonicalApprovalPayloadValidator = (payload: Record<string, unknown>, actionType: string) => void;
+
+const CANONICAL_DECIMAL_TEXT_PATTERN = /^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/;
+
+function assertCanonicalExactKeys(value: Record<string, unknown>, allowed: readonly string[], label: string): void {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) throw new TypeError(`approval payload ${label} contains unknown field ${key}`);
+  }
+  for (const key of allowed) {
+    if (!Object.prototype.hasOwnProperty.call(value, key)) {
+      throw new TypeError(`approval payload ${label} is missing required field ${key}`);
+    }
+  }
+}
+
+function assertCanonicalObject(value: unknown, label: string): Record<string, unknown> {
+  if (!isPlainObject(value)) throw new TypeError(`approval payload ${label} must be an object`);
+  return value;
+}
+
+function assertCanonicalPositiveInteger(value: unknown, label: string): void {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    throw new TypeError(`approval payload ${label} must be a positive integer`);
+  }
+}
+
+function assertCanonicalDecimalText(value: unknown, label: string, positive: boolean): void {
+  if (typeof value !== 'string' || !CANONICAL_DECIMAL_TEXT_PATTERN.test(value)) {
+    throw new TypeError(`approval payload ${label} must be decimal text`);
+  }
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric)) throw new TypeError(`approval payload ${label} must be finite decimal text`);
+  if (JSON.stringify(numeric) !== value) throw new TypeError(`approval payload ${label} must be canonical decimal text`);
+  if (positive ? numeric <= 0 : numeric < 0) {
+    throw new TypeError(`approval payload ${label} must be ${positive ? 'positive' : 'zero or positive'}`);
+  }
+}
+
+function assertCanonicalNonEmptyArray(value: unknown, label: string): unknown[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new TypeError(`approval payload ${label} must be a non-empty array`);
+  }
+  if (value.length > CANONICAL_PAYLOAD_MAX_BREADTH) {
+    throw new TypeError(`approval payload ${label} breadth exceeds maximum breadth ${CANONICAL_PAYLOAD_MAX_BREADTH}`);
+  }
+  return value;
+}
+
+function assertCanonicalNonEmptyString(value: unknown, label: string): void {
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new TypeError(`approval payload ${label} must be a non-empty string`);
+  }
+}
+
+const SALE_PRICE_OVERRIDE_PAYLOAD_KEYS = ['actionType', 'locationId', 'cashSessionId', 'lines', 'payments', 'listPrices', 'reason'] as const;
+const SALE_PRICE_OVERRIDE_LINE_KEYS = ['itemId', 'qty', 'unitPrice', 'discountPercent'] as const;
+const SALE_PRICE_OVERRIDE_PAYMENT_KEYS = ['channelCode', 'bankId', 'amount'] as const;
+const SALE_PRICE_OVERRIDE_LIST_PRICE_KEYS = ['itemId', 'unitPrice'] as const;
+
+/**
+ * Exact structural contract of the canonical sale.price_override payload. The
+ * HTTP request validator still owns database-dependent business validation
+ * (current items, prices, and genuine override presence); this service-side
+ * validator owns the trust invariant of the bytes actually stored and hashed:
+ * exact keys, exact primitive types, positive integer identifiers/scopes, and
+ * decimal quantities/money in their canonical string representation. It runs
+ * on the parsed canonical snapshot rather than the caller object, so validating
+ * never re-invokes caller-controlled getters.
+ */
+function assertCanonicalSalePriceOverridePayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, SALE_PRICE_OVERRIDE_PAYLOAD_KEYS, 'sale price override');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  assertCanonicalPositiveInteger(payload.cashSessionId, 'cashSessionId');
+  assertCanonicalNonEmptyString(payload.reason, 'reason');
+
+  const lines = assertCanonicalNonEmptyArray(payload.lines, 'lines');
+  const lineItemIds = new Set<number>();
+  for (const rawLine of lines) {
+    const line = assertCanonicalObject(rawLine, 'line');
+    assertCanonicalExactKeys(line, SALE_PRICE_OVERRIDE_LINE_KEYS, 'line');
+    assertCanonicalPositiveInteger(line.itemId, 'line itemId');
+    lineItemIds.add(Number(line.itemId));
+    assertCanonicalDecimalText(line.qty, 'line qty', true);
+    assertCanonicalDecimalText(line.unitPrice, 'line unitPrice', false);
+    assertCanonicalDecimalText(line.discountPercent, 'line discountPercent', false);
+  }
+
+  const payments = assertCanonicalNonEmptyArray(payload.payments, 'payments');
+  for (const rawPayment of payments) {
+    const payment = assertCanonicalObject(rawPayment, 'payment');
+    assertCanonicalExactKeys(payment, SALE_PRICE_OVERRIDE_PAYMENT_KEYS, 'payment');
+    assertCanonicalNonEmptyString(payment.channelCode, 'payment channelCode');
+    if (payment.bankId !== null) assertCanonicalPositiveInteger(payment.bankId, 'payment bankId');
+    assertCanonicalDecimalText(payment.amount, 'payment amount', true);
+  }
+
+  const listPrices = assertCanonicalNonEmptyArray(payload.listPrices, 'listPrices');
+  const listPriceItemIds = new Set<number>();
+  for (const rawListPrice of listPrices) {
+    const listPrice = assertCanonicalObject(rawListPrice, 'listPrices entry');
+    assertCanonicalExactKeys(listPrice, SALE_PRICE_OVERRIDE_LIST_PRICE_KEYS, 'listPrices entry');
+    assertCanonicalPositiveInteger(listPrice.itemId, 'listPrices entry itemId');
+    const itemId = Number(listPrice.itemId);
+    if (listPriceItemIds.has(itemId)) throw new TypeError('approval payload listPrices contains a duplicate itemId');
+    listPriceItemIds.add(itemId);
+    assertCanonicalDecimalText(listPrice.unitPrice, 'listPrices entry unitPrice', false);
+  }
+  if (listPriceItemIds.size !== lineItemIds.size || ![...lineItemIds].every((itemId) => listPriceItemIds.has(itemId))) {
+    throw new TypeError('approval payload listPrices must cover exactly the line item ids');
+  }
+}
+
+/**
+ * Service-side action validator registry. The HTTP layer has a per-action raw
+ * payload normalizer, but requestApproval is also callable by internal service
+ * code; the canonical object it stores must therefore be validated here as
+ * defense in depth. Unsupported action types fail closed rather than becoming
+ * arbitrary JSON approval rows.
+ */
+const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalApprovalPayloadValidator>> = Object.freeze({
+  'sale.price_override': assertCanonicalSalePriceOverridePayload,
+});
+
+function assertCanonicalApprovalPayload(actionType: string, payload: Record<string, unknown>): void {
+  const validator = CANONICAL_APPROVAL_PAYLOAD_VALIDATORS[actionType];
+  if (validator === undefined) throw new TypeError('unsupported approval action type');
+  validator(payload, actionType);
 }
 
 function toRecord(row: ApprovalRow): ApprovalRecord {
@@ -383,7 +517,11 @@ export function requestApproval(db: DatabaseSync, actor: ActorContext, input: Ap
   const requesterSummary = canonicalSummaryObject(summary);
   // Canonicalize exactly once: both the stored snapshot and the bound hash derive
   // from this single representation, so a mutating getter cannot split them.
+  // Validate the parsed canonical bytes rather than the caller object. That keeps
+  // the single-read getter invariant while ensuring the exact representation
+  // persisted below is the representation the action validator accepted.
   const payloadSnapshot = canonicalJson(payload);
+  assertCanonicalApprovalPayload(actionType, parsePayloadSnapshot(payloadSnapshot));
   const payloadHash = sha256Hex(payloadSnapshot);
   const payloadSummary = { ...requesterSummary, actionType, reason };
 
@@ -667,12 +805,17 @@ const APPROVAL_QUEUE_MAX_SCAN_ROWS = 500;
 const APPROVAL_QUEUE_EXPIRY_BATCH_SIZE = 100;
 const APPROVAL_DECIDE_PERMISSION_PREFIX = 'approval.decide.';
 
-// SQL extraction of the payload-bound location. json_valid guards the path
-// extraction so a corrupted snapshot can never error the whole queue read; a
-// missing, malformed, or non-numeric payload location extracts as SQL NULL or
-// a non-integer value, never matches the integer location list, and fails
-// closed exactly like payloadLocationScope does in JavaScript.
+// SQL extraction of the payload-bound location. json_valid guards both path
+// operations so a corrupted snapshot can never error the whole queue read. The
+// type discriminator is as important as the extracted value: SQLite has no
+// boolean storage type, so json_extract(true) returns integer 1, and a real
+// JSON 1.0 compares numerically equal to integer location 1 even though neither
+// shape is an exact JSON integer. Only json_type='integer' may enter the
+// location equality prefilter; every boolean, real, text, object, array, null,
+// missing, or malformed shape fails closed exactly like payloadLocationScope
+// does in JavaScript.
 const QUEUE_LOCATION_EXTRACT_SQL = "CASE WHEN json_valid(payload_snapshot_json) THEN json_extract(payload_snapshot_json, '$.locationId') END";
+const QUEUE_LOCATION_TYPE_SQL = "CASE WHEN json_valid(payload_snapshot_json) THEN json_type(payload_snapshot_json, '$.locationId') END";
 
 function registeredDecideActionTypes(): string[] {
   return PERMISSION_KEYS
@@ -719,7 +862,7 @@ function queueScopeDiscrimination(db: DatabaseSync, actor: ActorContext): QueueS
   const typePlaceholders = actionTypes.map(() => '?').join(', ');
   const locationPlaceholders = locationIds.map(() => '?').join(', ');
   return {
-    where: `(action_type IN (${typePlaceholders})) AND ((${QUEUE_LOCATION_EXTRACT_SQL}) IN (${locationPlaceholders}))`,
+    where: `(action_type IN (${typePlaceholders})) AND ((${QUEUE_LOCATION_TYPE_SQL}) = 'integer') AND ((${QUEUE_LOCATION_EXTRACT_SQL}) IN (${locationPlaceholders}))`,
     args: [...actionTypes, ...locationIds],
   };
 }

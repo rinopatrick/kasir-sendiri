@@ -130,6 +130,38 @@ function approvalRow(db: DatabaseSync, id: string): Record<string, any> {
   return db.prepare('SELECT * FROM approvals WHERE id = ?').get(id) as Record<string, any>;
 }
 
+/**
+ * Inserts a legacy/bypass-shaped row directly. Approval request validation is
+ * deliberately not involved: queue and lifecycle fail-closed behavior must
+ * remain safe for rows written before validation hardened or by any future
+ * write-path bug.
+ */
+function insertRawApprovalRow(
+  db: DatabaseSync,
+  requester: ActorContext,
+  input: { id: string; payloadSnapshot: string; requestedAt: string; actionType?: string; reason?: string },
+): void {
+  db.prepare(`
+    INSERT INTO approvals(
+      id, action_type, status, payload_version, payload_hash, payload_snapshot_json, payload_summary_json,
+      requester_user_id, requester_session_id, requester_device_id, requester_location_id,
+      request_reason, requested_at, expires_at
+    ) VALUES (?, ?, 'pending', 1, ?, ?, '{}', ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    input.id,
+    input.actionType ?? 'sale.price_override',
+    createHash('sha256').update(input.payloadSnapshot, 'utf8').digest('hex'),
+    input.payloadSnapshot,
+    requester.userId,
+    requester.sessionId,
+    requester.deviceId,
+    requester.locationId,
+    input.reason ?? 'raw bypass-shaped test row',
+    input.requestedAt,
+    '2099-01-01T00:00:00.000Z',
+  );
+}
+
 function countApprovals(db: DatabaseSync): number {
   return (db.prepare('SELECT COUNT(*) AS c FROM approvals').get() as { c: number }).c;
 }
@@ -313,20 +345,20 @@ test('requestApproval derives stored snapshot and payload hash from one canonica
   const db = openDb();
   const cashier = seedCashier(db);
   let reads = 0;
-  const payload: Record<string, unknown> = {};
-  Object.defineProperty(payload, 'value', {
+  const payload: Record<string, unknown> = { ...SALE_PAYLOAD };
+  Object.defineProperty(payload, 'locationId', {
     enumerable: true,
     get() {
       reads += 1;
-      return reads;
+      return reads === 1 ? 1 : 2;
     },
   });
 
   const record = requestApproval(db, cashier, { actionType: 'sale.price_override', payload, reason: 'getter consistency' });
   const row = approvalRow(db, record.id);
-  assert.equal(reads, 1, 'a value-mutating getter must be read exactly once');
-  assert.equal(row.payload_snapshot_json, '{"value":1}');
-  assert.equal(row.payload_hash, canonicalPayloadHash({ value: 1 }), 'hash commits to the same single canonical representation as the stored snapshot');
+  assert.equal(reads, 1, 'a value-mutating getter must be read exactly once even though canonical validation runs');
+  assert.equal(row.payload_snapshot_json, canonicalJson(SALE_PAYLOAD));
+  assert.equal(row.payload_hash, canonicalPayloadHash(SALE_PAYLOAD), 'hash commits to the same single canonical representation as the stored snapshot');
   assert.equal(record.payloadHash, row.payload_hash);
 });
 
@@ -386,6 +418,15 @@ test('requestApproval requires approval.request capability and validates input',
   const noRole = seedActor(db, { userId: 'norole', username: 'norole', roleKey: null });
   assert.throws(() => requestApproval(db, noRole, saleRequestInput()), /access denied/);
   assert.throws(() => requestApproval(db, cashier, { ...saleRequestInput(), actionType: 'BAD TYPE!' }), /action type/);
+  assert.throws(
+    () => requestApproval(db, cashier, {
+      actionType: 'sale.void',
+      payload: { ...SALE_PAYLOAD, actionType: 'sale.void' },
+      reason: 'unsupported action',
+    }),
+    /unsupported approval action type/,
+    'well-formed but unregistered action types must fail closed rather than becoming arbitrary JSON approvals',
+  );
   assert.throws(() => requestApproval(db, cashier, { ...saleRequestInput(), reason: '  ' }), /reason/);
   assert.throws(() => requestApproval(db, cashier, { ...saleRequestInput(), payload: 'not-an-object' }), /payload/);
   assert.throws(() => requestApproval(db, cashier, { ...saleRequestInput(), payload: [1, 2] }), /payload/);
@@ -394,7 +435,85 @@ test('requestApproval requires approval.request capability and validates input',
   assert.equal(auditRows(db).length, 0, 'invalid requests write no audit');
 });
 
-test('requestApproval enforces string length caps before any write and accepts exact boundaries', () => {
+test('requestApproval rejects non-integer canonical payload locations before any write', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const malformedLocations: unknown[] = [true, false, '1', 1.5, 0, -1, null, {}, []];
+
+  for (const locationId of malformedLocations) {
+    assert.throws(
+      () => requestApproval(db, cashier, {
+        actionType: 'sale.price_override',
+        payload: { ...SALE_PAYLOAD, locationId },
+        reason: 'lokasi tidak valid',
+      }),
+      /locationId/,
+      `malformed canonical location must be rejected at request time: ${JSON.stringify(locationId)}`,
+    );
+  }
+  assert.equal(countApprovals(db), 0, 'malformed payload locations persist no approval');
+  assert.equal(auditRows(db).length, 0, 'malformed payload locations write no audit');
+
+  const legitimate = requestApproval(db, cashier, saleRequestInput());
+  assert.equal(approvalRow(db, legitimate.id).status, 'pending', 'legitimate positive-integer locations remain accepted');
+});
+
+test('requestApproval validates exact canonical sale payload field types and structure', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const line = SALE_PAYLOAD.lines[0];
+  const payment = SALE_PAYLOAD.payments[0];
+  const listPrice = SALE_PAYLOAD.listPrices[0];
+  const withoutTopLevelKey = (key: keyof typeof SALE_PAYLOAD): Record<string, unknown> => {
+    const copy: Record<string, unknown> = { ...SALE_PAYLOAD };
+    delete copy[key];
+    return copy;
+  };
+  const malformedPayloads: Array<[string, Record<string, unknown>]> = [
+    ['unknown top-level field', { ...SALE_PAYLOAD, unexpected: true }],
+    ['missing lines', withoutTopLevelKey('lines')],
+    ['missing payments', withoutTopLevelKey('payments')],
+    ['missing listPrices', withoutTopLevelKey('listPrices')],
+    ['action type mismatch', { ...SALE_PAYLOAD, actionType: 'sale.void' }],
+    ['text cash session', { ...SALE_PAYLOAD, cashSessionId: '10' }],
+    ['fractional cash session', { ...SALE_PAYLOAD, cashSessionId: 10.5 }],
+    ['numeric line item id type confusion', { ...SALE_PAYLOAD, lines: [{ ...line, itemId: '1' }] }],
+    ['fractional line item id', { ...SALE_PAYLOAD, lines: [{ ...line, itemId: 1.5 }] }],
+    ['numeric qty instead of decimal text', { ...SALE_PAYLOAD, lines: [{ ...line, qty: 2 }] }],
+    ['non-numeric qty text', { ...SALE_PAYLOAD, lines: [{ ...line, qty: 'two' }] }],
+    ['non-canonical qty decimal text', { ...SALE_PAYLOAD, lines: [{ ...line, qty: '02' }] }],
+    ['non-canonical unit price decimal text', { ...SALE_PAYLOAD, lines: [{ ...line, unitPrice: '12000.0' }] }],
+    ['boolean unit price', { ...SALE_PAYLOAD, lines: [{ ...line, unitPrice: true }] }],
+    ['unknown line field', { ...SALE_PAYLOAD, lines: [{ ...line, injected: true }] }],
+    ['numeric payment amount instead of decimal text', { ...SALE_PAYLOAD, payments: [{ ...payment, amount: 24000 }] }],
+    ['non-string payment channel', { ...SALE_PAYLOAD, payments: [{ ...payment, channelCode: 1 }] }],
+    ['text payment bank id', { ...SALE_PAYLOAD, payments: [{ ...payment, bankId: '1' }] }],
+    ['unknown payment field', { ...SALE_PAYLOAD, payments: [{ ...payment, injected: true }] }],
+    ['numeric list price instead of decimal text', { ...SALE_PAYLOAD, listPrices: [{ ...listPrice, unitPrice: 15000 }] }],
+    ['list price for an item not in the cart', { ...SALE_PAYLOAD, listPrices: [{ itemId: 2, unitPrice: '15000' }] }],
+    ['duplicate list price item', { ...SALE_PAYLOAD, listPrices: [listPrice, listPrice] }],
+    ['blank payload reason', { ...SALE_PAYLOAD, reason: '   ' }],
+  ];
+
+  for (const [name, payload] of malformedPayloads) {
+    assert.throws(
+      () => requestApproval(db, cashier, {
+        actionType: 'sale.price_override',
+        payload,
+        reason: 'canonical shape validation',
+      }),
+      /approval payload/,
+      `${name} must be rejected before request storage`,
+    );
+  }
+  assert.equal(countApprovals(db), 0, 'malformed canonical payloads persist no approval');
+  assert.equal(auditRows(db).length, 0, 'malformed canonical payloads write no audit');
+
+  const legitimate = requestApproval(db, cashier, saleRequestInput());
+  assert.equal(approvalRow(db, legitimate.id).status, 'pending', 'the exact canonical sale shape remains accepted');
+});
+
+test('requestApproval enforces string length caps before any write and accepts exact actor and reason boundaries', () => {
   const db = openDb();
   const cashier = seedCashier(db);
   const overCapIdentifier = 'a'.repeat(IDENTIFIER_MAX_LENGTH + 1);
@@ -436,12 +555,11 @@ test('requestApproval enforces string length caps before any write and accepts e
     deviceId: 'd'.repeat(IDENTIFIER_MAX_LENGTH),
   });
   const boundary = requestApproval(db, boundaryActor, {
-    actionType: 'a'.repeat(IDENTIFIER_MAX_LENGTH),
+    actionType: 'sale.price_override',
     payload: SALE_PAYLOAD,
     reason: 'x'.repeat(REASON_MAX_LENGTH),
   });
   const row = approvalRow(db, boundary.id);
-  assert.equal(row.action_type.length, IDENTIFIER_MAX_LENGTH, 'exactly-at-cap action type is accepted');
   assert.equal(row.request_reason.length, REASON_MAX_LENGTH, 'exactly-at-cap request reason is accepted');
   assert.equal(row.requester_user_id.length, IDENTIFIER_MAX_LENGTH, 'exactly-at-cap actor user id is accepted');
   assert.equal(row.requester_session_id.length, IDENTIFIER_MAX_LENGTH, 'exactly-at-cap actor session id is accepted');
@@ -692,24 +810,31 @@ test('decideApproval fails closed when the payload location is malformed or abse
   const db = openDb();
   const cashier = seedCashier(db);
   const owner = seedOwner(db);
-  for (const malformed of [
+  const malformedPayloads = [
     { noLocation: true },
     { locationId: '1' },
     { locationId: 0 },
     { locationId: 1.5 },
     { locationId: null },
-  ]) {
-    const requested = requestApproval(db, cashier, { actionType: 'sale.price_override', payload: malformed, reason: 'payload rusak' });
+  ];
+  malformedPayloads.forEach((malformed, index) => {
+    const approvalId = `malformed-decide-location-${index}`;
+    insertRawApprovalRow(db, cashier, {
+      id: approvalId,
+      payloadSnapshot: canonicalJson(malformed),
+      requestedAt: '2029-01-01T00:00:00.000Z',
+      reason: 'payload rusak',
+    });
     assert.throws(
-      () => decideApproval(db, owner, requested.id, 'approve', 'lokasi tidak jelas'),
+      () => decideApproval(db, owner, approvalId, 'approve', 'lokasi tidak jelas'),
       /not found/,
       `even a scope-all owner must fail closed with missing-object semantics on malformed payload location: ${JSON.stringify(malformed)}`,
     );
-    assert.equal(approvalRow(db, requested.id).status, 'pending', 'fail-closed denial must not mutate state');
-    const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.decide_denied');
+    assert.equal(approvalRow(db, approvalId).status, 'pending', 'fail-closed denial must not mutate state');
+    const denials = approvalAuditRows(db, approvalId).filter((r) => r.action === 'approval.decide_denied');
     assert.equal(denials.length, 1, 'fail-closed decide denial must be audited');
     assert.equal(denials[0].outcome, 'denied');
-  }
+  });
 });
 
 test('revokeApproval enforces the payload location against the approver location scope', () => {
@@ -742,10 +867,15 @@ test('revokeApproval fails closed when the payload location is malformed or abse
   const db = openDb();
   const cashier = seedCashier(db);
   const owner = seedOwner(db);
-  const requested = requestApproval(db, cashier, { actionType: 'sale.price_override', payload: { noLocation: true }, reason: 'payload rusak' });
-  assert.throws(() => revokeApproval(db, owner, requested.id, 'lokasi tidak jelas'), /not found/);
-  assert.equal(approvalRow(db, requested.id).status, 'pending', 'fail-closed revoke denial must not mutate state');
-  const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.revoke_denied');
+  insertRawApprovalRow(db, cashier, {
+    id: 'malformed-revoke-location',
+    payloadSnapshot: canonicalJson({ noLocation: true }),
+    requestedAt: '2029-01-01T00:00:00.000Z',
+    reason: 'payload rusak',
+  });
+  assert.throws(() => revokeApproval(db, owner, 'malformed-revoke-location', 'lokasi tidak jelas'), /not found/);
+  assert.equal(approvalRow(db, 'malformed-revoke-location').status, 'pending', 'fail-closed revoke denial must not mutate state');
+  const denials = approvalAuditRows(db, 'malformed-revoke-location').filter((r) => r.action === 'approval.revoke_denied');
   assert.equal(denials.length, 1, 'fail-closed revoke denial must be audited');
   assert.equal(denials[0].outcome, 'denied');
 });
@@ -1890,6 +2020,118 @@ test('approval queue page and lazy expiry work are bounded with deterministic FI
   const expiryWrites = auditRows(db).filter((row) => row.action === 'approval.expired');
   assert.ok(expiryWrites.length <= 100, `lazy expiry on a read must be batched/bounded, got ${expiryWrites.length}`);
 });
+
+test('approval queue excludes non-integer JSON payload location types exactly', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const scopedApprover = seedActor(db, {
+    userId: 'json-type-scoped-approver',
+    username: 'json-type-scoped-approver',
+    roleKey: null,
+    deviceType: 'backoffice',
+    locationId: null,
+    locationScopeMode: 'selected',
+    locationScopes: [1],
+  });
+  allowPermissions(db, scopedApprover, ['approval.read', 'approval.decide.sale.price_override']);
+
+  // These literals exercise the exact SQLite json_type discrimination matrix:
+  // true/false extract as integers 1/0, 1.0 compares numerically equal to 1,
+  // and text/object/array shapes must never satisfy location equality either.
+  const poisonShapes: Array<[string, string, string, number]> = [
+    ['true', 'true', 'true', 1],
+    ['real-one', '1.0', 'real', 1],
+    ['false', 'false', 'false', 0],
+    ['numeric-string', '"1"', 'text', 0],
+    ['object', '{"nested":1}', 'object', 0],
+    ['array', '[1]', 'array', 0],
+    ['null', 'null', 'null', 0],
+  ];
+  for (const shape of poisonShapes) {
+    const [, literal, expectedJsonType, expectedEqualityMatch] = shape;
+    const payloadSnapshot = `{"locationId":${literal}}`;
+    const semantics = db.prepare(`
+      SELECT json_type(?, '$.locationId') AS json_type,
+        (json_extract(?, '$.locationId') IN (1)) AS equality_matches
+    `).get(payloadSnapshot, payloadSnapshot) as { json_type: string | null; equality_matches: number };
+    assert.equal(semantics.json_type, expectedJsonType, `SQLite json_type matrix for ${literal}`);
+    assert.equal(Number(semantics.equality_matches), expectedEqualityMatch, `SQLite numeric equality matrix for ${literal}`);
+  }
+  poisonShapes.forEach(([name, literal], index) => {
+    insertRawApprovalRow(db, cashier, {
+      id: `json-type-poison-${name}`,
+      payloadSnapshot: `{"locationId":${literal}}`,
+      requestedAt: new Date(Date.parse('2029-01-01T00:00:00.000Z') + index * 1000).toISOString(),
+    });
+  });
+  insertRawApprovalRow(db, cashier, {
+    id: 'json-type-poison-malformed-json',
+    payloadSnapshot: 'not-json',
+    requestedAt: '2029-01-01T00:00:10.000Z',
+  });
+  const legitimate = requestApproval(db, cashier, saleRequestInput());
+  db.prepare('UPDATE approvals SET requested_at = ? WHERE id = ?')
+    .run('2030-01-01T00:00:00.000Z', legitimate.id);
+
+  const queue = listApprovalQueue(db, scopedApprover, { status: 'pending' });
+  assert.deepEqual(
+    queue.map((approval) => approval.id),
+    [legitimate.id],
+    'only an exact JSON integer location may satisfy the SQL location prefilter',
+  );
+});
+
+test('approval queue scan budget cannot be consumed by legacy malformed-location poison shapes', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const scopedApprover = seedActor(db, {
+    userId: 'poison-starvation-scoped-approver',
+    username: 'poison-starvation-scoped-approver',
+    roleKey: null,
+    deviceType: 'backoffice',
+    locationId: null,
+    locationScopeMode: 'selected',
+    locationScopes: [1],
+  });
+  allowPermissions(db, scopedApprover, ['approval.read', 'approval.decide.sale.price_override']);
+
+  // Direct insertion simulates rows written before request validation hardened
+  // or by any future write-path bug. More than the 500-row scan budget of true
+  // rows extract as integer 1 in SQLite; the mixed trailing shapes cover the
+  // rest of the bypass matrix even though true alone is the starvation driver.
+  const poisonLiterals = [
+    ...Array.from({ length: 510 }, () => 'true'),
+    '1.0',
+    'false',
+    '"1"',
+    '{"nested":1}',
+    '[1]',
+    'null',
+  ];
+  poisonLiterals.forEach((literal, index) => {
+    insertRawApprovalRow(db, cashier, {
+      id: `starvation-poison-${index}`,
+      payloadSnapshot: `{"locationId":${literal}}`,
+      requestedAt: new Date(Date.parse('2029-01-01T00:00:00.000Z') + index * 1000).toISOString(),
+    });
+  });
+  const legitimate = requestApproval(db, cashier, saleRequestInput());
+  db.prepare('UPDATE approvals SET requested_at = ? WHERE id = ?')
+    .run('2030-01-01T00:00:00.000Z', legitimate.id);
+
+  const queue = listApprovalQueue(db, scopedApprover, { status: 'pending' });
+  assert.deepEqual(
+    queue.map((approval) => approval.id),
+    [legitimate.id],
+    'malformed-location poison rows must neither fill the page nor consume scan budget ahead of legitimate work',
+  );
+  assert.equal(
+    countWhere(db, 'approvals', "status = 'pending'"),
+    poisonLiterals.length + 1,
+    'the regression is visibility/scan discrimination, not deletion or expiry of the bypass-shaped rows',
+  );
+});
+
 test('approval queue scope discrimination cannot be starved by out-of-scope noise volume', () => {
   const db = openDb();
   const cashier = seedCashier(db);
@@ -1921,12 +2163,17 @@ test('approval queue scope discrimination cannot be starved by out-of-scope nois
   // if undecidable action rows leaked into a full-scope queue, they would
   // occupy the first page ahead of every decidable row.
   for (let index = 0; index < 550; index += 1) {
-    const noise = requestApproval(db, cashier, {
+    // Unsupported action types are rejected at request time, so this noise is
+    // intentionally inserted as legacy/corrupt rows rather than through the
+    // hardened request path. The queue must still discriminate it exactly.
+    insertRawApprovalRow(db, cashier, {
+      id: `action-noise-${index}`,
       actionType: 'sale.void',
-      payload: { ...SALE_PAYLOAD, locationId: 1 },
+      payloadSnapshot: canonicalJson({ ...SALE_PAYLOAD, locationId: 1 }),
       reason: `action-noise-${index}`,
+      requestedAt: noiseRequestedAt(noiseIndex),
     });
-    stampNoise(noise.id);
+    noiseIndex += 1;
   }
   for (let index = 0; index < 550; index += 1) {
     const noise = requestApproval(db, cashier, {

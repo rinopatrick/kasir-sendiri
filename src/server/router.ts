@@ -68,6 +68,14 @@ export interface RouteDefinition {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   path: string;
   permission?: string;
+  /**
+   * Additional permissions accepted as alternatives to the primary permission.
+   * This models lifecycle endpoints whose correct actor depends on request
+   * state (for example requester-cancel versus approver-revoke). The union is
+   * only a route gate; the service layer remains authoritative for state and
+   * target scope. Every listed key must still be a compile-time registry key.
+   */
+  alternativePermissions?: readonly string[];
   auth: RouteAuthMode;
   csrf: boolean;
   handler: RouteHandler;
@@ -120,6 +128,16 @@ function assertValidRoute(route: RouteDefinition, seen: Set<string>): void {
   if (route.auth === 'public' && route.permission !== undefined) throw new TypeError('public routes must not carry a permission');
   if (route.auth === 'required' && (route.permission === undefined || !PERMISSION_KEY_SET.has(route.permission))) {
     throw new TypeError(`invalid route permission: ${String(route.permission)}`);
+  }
+  if (route.alternativePermissions !== undefined) {
+    if (route.auth !== 'required') throw new TypeError('public routes cannot declare alternative permissions');
+    if (!Array.isArray(route.alternativePermissions)) throw new TypeError('route alternative permissions must be an array');
+    const seenPermissions = new Set<string>([route.permission!]);
+    for (const permission of route.alternativePermissions) {
+      if (typeof permission !== 'string' || !PERMISSION_KEY_SET.has(permission)) throw new TypeError(`invalid route alternative permission: ${String(permission)}`);
+      if (seenPermissions.has(permission)) throw new TypeError(`duplicate route permission alternative: ${permission}`);
+      seenPermissions.add(permission);
+    }
   }
   if (typeof route.csrf !== 'boolean') throw new TypeError('route csrf must be boolean');
   if (route.csrf && route.auth !== 'required') throw new TypeError('public routes cannot require CSRF');
@@ -532,11 +550,21 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
           : [selected];
         const effectiveValues = selectedValues.length === 0 ? [undefined] : selectedValues;
         const requestedLocationIds = effectiveValues.map((value) => value === undefined ? actor!.locationId : value);
+        const permissionCandidates = [route.permission!, ...(route.alternativePermissions ?? [])];
         let deniedAccess: ReturnType<typeof requireCapability> | null = null;
         for (const locationId of requestedLocationIds) {
-          const access = requireCapability(db, actor, route.permission!, { locationId });
-          if (!access.allowed) {
-            deniedAccess = access;
+          let locationAllowed = false;
+          let lastDenied: ReturnType<typeof requireCapability> | null = null;
+          for (const permission of permissionCandidates) {
+            const access = requireCapability(db, actor, permission, { locationId });
+            if (access.allowed) {
+              locationAllowed = true;
+              break;
+            }
+            lastDenied = access;
+          }
+          if (!locationAllowed) {
+            deniedAccess = lastDenied;
             break;
           }
         }
@@ -547,7 +575,7 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
             objectType: 'http_route',
             objectId: route.path,
             reason: deniedAccess.reason,
-            after: { permission: route.permission, method: route.method, requestedLocationIds },
+            after: { permission: route.permission, alternativePermissions: route.alternativePermissions ?? [], method: route.method, requestedLocationIds },
             networkContext,
           });
           throw new ApiError(403, 'forbidden', 'access denied');

@@ -1067,6 +1067,8 @@ function handleRequestApproval(context: RouteContext): { status: number; body: u
     if (validator === undefined) throw new TypeError('unsupported approval action type');
     const reason = text(body, 'reason');
     const validated = validator(context.db, body.payload, reason);
+    const access = requireCapability(context.db, actor, 'approval.request', { locationId: validated.payload.locationId as number });
+    if (!access.allowed) throw new Error('access denied');
     const approval = requestApproval(context.db, actor, {
       actionType,
       payload: validated.payload,
@@ -1452,7 +1454,15 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('GET', '/api/approvals', 'approval.read', false, handleApprovalQueue),
     requiredRoute('GET', '/api/approvals/:id', 'approval.read', false, handleApprovalDetail),
     requiredRoute('POST', '/api/approvals/:id/decision', 'approval.decide.sale.price_override', true, handleApprovalDecision),
-    requiredRoute('POST', '/api/approvals/:id/cancel', 'approval.request', true, handleApprovalCancel),
+    {
+      method: 'POST',
+      path: '/api/approvals/:id/cancel',
+      permission: 'approval.request',
+      alternativePermissions: ['approval.decide.sale.price_override'],
+      auth: 'required',
+      csrf: true,
+      handler: handleApprovalCancel,
+    },
     requiredRoute('GET', '/api/audit', 'audit.read', false, handleAuditRead),
     requiredRoute('GET', '/api/audit/export', 'audit.export', false, handleAuditExport),
 

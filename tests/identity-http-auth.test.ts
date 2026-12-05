@@ -1229,7 +1229,9 @@ test('approval queue API shows decision context but never plaintext code after c
 test('approval queue API filters to the reader decide scope and validates query shape', async (t) => {
   const fixture = await startFixture({ bootstrap: true });
   t.after(async () => { await close(fixture.server); });
-  const cashierAuth = await loginCashier(fixture);
+  const unboundDevice = await enrollDeviceCookies(fixture, null);
+  const cashier = insertCashier(fixture.db);
+  const cashierAuth = await loginFixtureUser(fixture, cashier.username, unboundDevice);
   const ownerAuth = { cookies: fixture.cookies, csrfToken: fixture.csrfToken };
   const local = await createSaleApproval(fixture, cashierAuth, 1, 'lokal');
   const branch = await createSaleApproval(fixture, cashierAuth, 2, 'cabang');
@@ -1438,6 +1440,46 @@ test('approval decision reauthentication uses the failure-only source spray ceil
   });
   assert.equal(changeSecret.status, 423, 'change-secret reauthentication must not bypass the same source spray ceiling');
   assert.equal(auditText(fixture.db).includes('definitely wrong password'), false);
+});
+
+
+test('approval cancel surface lets a decide-scoped approver revoke without approval.request', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const unboundDevice = await enrollDeviceCookies(fixture, null);
+  const cashier = insertCashier(fixture.db);
+  const cashierAuth = await loginFixtureUser(fixture, cashier.username, unboundDevice);
+  insertTestIdentityUser(fixture.db, {
+    id: 'usr_decide_only_revoker',
+    username: 'decide-only-revoker',
+    roleKey: null,
+    permissions: ['approval.decide.sale.price_override'],
+    locationScopeMode: 'selected',
+    locationScopes: [1],
+  });
+  const decideOnlyAuth = await loginFixtureUser(fixture, 'decide-only-revoker', unboundDevice);
+  const created = await createSaleApproval(fixture, cashierAuth, 1, 'revoke scoped');
+  const revoked = await callAs(fixture, decideOnlyAuth, 'POST', `/api/approvals/${created.json.approval.id}/cancel`, { reason: 'tidak jadi disetujui' });
+  assert.equal(revoked.status, 200, revoked.text);
+  assert.equal(revoked.json.approval.status, 'revoked');
+});
+
+test('approval request validates payload location existence and requester access scope before creating', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  // loginCashier uses the bootstrap device bound to location 1, so location 2
+  // is outside both the device binding and any requester access scope.
+  const cashierAuth = await loginCashier(fixture);
+  const countApprovals = () => (fixture.db.prepare('SELECT COUNT(*) AS count FROM approvals').get() as { count: number }).count;
+  const before = countApprovals();
+  for (const locationId of [2, 999]) {
+    const response = await callAs(fixture, cashierAuth, 'POST', '/api/approvals', saleApprovalApiRequest(locationId, `lokasi-${locationId}`));
+    assert.equal(response.status, 403, `location ${locationId}: ${response.text}`);
+    assert.equal(response.json.code, 'forbidden');
+  }
+  assert.equal(countApprovals(), before, 'out-of-scope/nonexistent locations must not persist approval requests');
+  const local = await callAs(fixture, cashierAuth, 'POST', '/api/approvals', saleApprovalApiRequest(1, 'lokal valid'));
+  assert.equal(local.status, 201, local.text);
 });
 
 // ---------------------------------------------------------------------------

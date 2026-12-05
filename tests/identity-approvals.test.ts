@@ -1890,3 +1890,81 @@ test('approval queue page and lazy expiry work are bounded with deterministic FI
   const expiryWrites = auditRows(db).filter((row) => row.action === 'approval.expired');
   assert.ok(expiryWrites.length <= 100, `lazy expiry on a read must be batched/bounded, got ${expiryWrites.length}`);
 });
+test('approval queue scope discrimination cannot be starved by out-of-scope noise volume', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  seedOwner(db);
+  // The approver can decide sale.price_override only at location 1.
+  const scopedApprover = seedActor(db, {
+    userId: 'starvation-scoped-approver',
+    username: 'starvation-scoped-approver',
+    roleKey: null,
+    deviceType: 'backoffice',
+    locationId: null,
+    locationScopeMode: 'selected',
+    locationScopes: [1],
+  });
+  allowPermissions(db, scopedApprover, ['approval.read', 'approval.decide.sale.price_override']);
+
+  // Two independent noise classes, each large enough to exhaust the legacy
+  // 500-row scan budget on its own, all FIFO-ahead of every in-scope row:
+  // location noise the approver cannot access, and action noise at the
+  // approver's own location that nobody can decide because the action type
+  // has no registered decide permission.
+  const noiseRequestedAt = (index: number) => new Date(Date.parse('2029-01-01T00:00:00.000Z') + index * 1000).toISOString();
+  let noiseIndex = 0;
+  const stampNoise = (id: string) => {
+    db.prepare('UPDATE approvals SET requested_at = ? WHERE id = ?').run(noiseRequestedAt(noiseIndex), id);
+    noiseIndex += 1;
+  };
+  // Action noise is stamped FIFO-first so the owner assertion below is strong:
+  // if undecidable action rows leaked into a full-scope queue, they would
+  // occupy the first page ahead of every decidable row.
+  for (let index = 0; index < 550; index += 1) {
+    const noise = requestApproval(db, cashier, {
+      actionType: 'sale.void',
+      payload: { ...SALE_PAYLOAD, locationId: 1 },
+      reason: `action-noise-${index}`,
+    });
+    stampNoise(noise.id);
+  }
+  for (let index = 0; index < 550; index += 1) {
+    const noise = requestApproval(db, cashier, {
+      actionType: 'sale.price_override',
+      payload: { ...SALE_PAYLOAD, locationId: 2, cashSessionId: 11 },
+      reason: `location-noise-${index}`,
+    });
+    stampNoise(noise.id);
+  }
+
+  const inScopeIds: string[] = [];
+  for (let index = 0; index < 3; index += 1) {
+    const requested = requestApproval(db, cashier, { ...saleRequestInput(), reason: `in-scope-${index}` });
+    inScopeIds.push(requested.id);
+    db.prepare('UPDATE approvals SET requested_at = ? WHERE id = ?')
+      .run(new Date(Date.parse('2030-01-01T00:00:00.000Z') + index * 1000).toISOString(), requested.id);
+  }
+
+  // The queue contract holds regardless of out-of-scope volume: the approver
+  // sees exactly their decide-entitled pending set in FIFO order even though
+  // more than a thousand noise rows sit ahead of it in the scan order.
+  const queue = listApprovalQueue(db, scopedApprover, { status: 'pending' });
+  assert.deepEqual(queue.map((approval) => approval.id), inScopeIds, 'in-scope approvals must not be hidden behind out-of-scope noise');
+  for (const row of queue) {
+    assert.equal(row.actionType, 'sale.price_override');
+    assert.equal(row.payloadSnapshot.locationId, 1);
+  }
+
+  // The unfiltered read model agrees: every noise row still exists, so the
+  // visibility above is discrimination rather than noise expiry or deletion.
+  const pendingCount = countWhere(db, 'approvals', "status = 'pending'");
+  assert.equal(pendingCount, 1103, 'noise rows remain pending and merely out of scope');
+
+  // Action-type noise must not leak into anyone's queue, including full-scope
+  // owners, because unregistered decide actions are default-deny for everyone.
+  const ownerActor = seedActor(db, { userId: 'starvation-owner', username: 'starvation-owner', roleKey: 'owner' });
+  const ownerQueue = listApprovalQueue(db, ownerActor, { status: 'pending' });
+  assert.equal(ownerQueue.some((approval) => approval.actionType === 'sale.void'), false, 'undecidable action noise must be invisible even to owners');
+  assert.equal(ownerQueue.length, 100, 'owner page fills with genuine decide-entitled rows in FIFO order');
+  assert.equal(ownerQueue.every((approval) => approval.actionType === 'sale.price_override'), true);
+});

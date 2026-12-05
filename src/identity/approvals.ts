@@ -1,7 +1,8 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from './audit.ts';
-import { requireCapability } from './authorization.ts';
+import { canAccessLocation, requireCapability } from './authorization.ts';
+import { PERMISSION_KEYS } from './permission-registry.ts';
 import { CANONICAL_PAYLOAD_VERSION, canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
 import type { ActorContext, ApprovalConsumeInput, ApprovalRecord, ApprovalStatus } from './types.ts';
 
@@ -664,6 +665,64 @@ export const APPROVAL_QUEUE_PAGE_SIZE = 100;
 const APPROVAL_QUEUE_SCAN_BATCH_SIZE = 100;
 const APPROVAL_QUEUE_MAX_SCAN_ROWS = 500;
 const APPROVAL_QUEUE_EXPIRY_BATCH_SIZE = 100;
+const APPROVAL_DECIDE_PERMISSION_PREFIX = 'approval.decide.';
+
+// SQL extraction of the payload-bound location. json_valid guards the path
+// extraction so a corrupted snapshot can never error the whole queue read; a
+// missing, malformed, or non-numeric payload location extracts as SQL NULL or
+// a non-integer value, never matches the integer location list, and fails
+// closed exactly like payloadLocationScope does in JavaScript.
+const QUEUE_LOCATION_EXTRACT_SQL = "CASE WHEN json_valid(payload_snapshot_json) THEN json_extract(payload_snapshot_json, '$.locationId') END";
+
+function registeredDecideActionTypes(): string[] {
+  return PERMISSION_KEYS
+    .filter((key) => key.startsWith(APPROVAL_DECIDE_PERMISSION_PREFIX))
+    .map((key) => key.slice(APPROVAL_DECIDE_PERMISSION_PREFIX.length));
+}
+
+interface QueueScopeDiscrimination {
+  where: string;
+  args: Array<string | number>;
+}
+
+/**
+ * Decide-scope discrimination computed once per queue read and pushed into
+ * the query layer. The location dimension follows the same enumeration
+ * pattern as the operational read models: locations are small master data, so
+ * the exact accessible set is computed through the authoritative
+ * canAccessLocation semantics (user scope mode, selected scopes, device
+ * location binding, existence) rather than re-derived approximately in SQL.
+ * The action-type dimension probes every registered `approval.decide.*` key
+ * at the actor's accessible locations and keeps the type when any probe
+ * allows it. Under the current capability model the type dimension is
+ * location-independent (grant/deny evaluation, PIN restriction, and
+ * remote-restriction never vary by location; only canAccessLocation does), so
+ * the first probe settles every type and the Cartesian filter (decidable
+ * types × accessible locations) is an exact pre-filter for the authoritative
+ * per-row canActorDecideRow check. The multi-location probe is deliberate
+ * hardening: even if a future grant model became location-dependent, a
+ * visible row always passes its own (type, location) probe pair, so the
+ * pre-filter can never produce false negatives — at worst noise, which the
+ * per-row check still rejects. Rows with unregistered or undecidable action
+ * types, inaccessible or unproven payload locations, and malformed payload
+ * locations are excluded in SQL before any row is scanned, so out-of-scope
+ * volume can never consume scan budget.
+ */
+function queueScopeDiscrimination(db: DatabaseSync, actor: ActorContext): QueueScopeDiscrimination | null {
+  const locationIds = (db.prepare('SELECT id FROM locations ORDER BY id ASC').all() as Array<{ id: number }>)
+    .map((row) => Number(row.id))
+    .filter((locationId) => canAccessLocation(db, actor, locationId));
+  if (locationIds.length === 0) return null;
+  const actionTypes = registeredDecideActionTypes()
+    .filter((actionType) => locationIds.some((locationId) => requireCapability(db, actor, decideCapabilityKey(actionType), { locationId }).allowed));
+  if (actionTypes.length === 0) return null;
+  const typePlaceholders = actionTypes.map(() => '?').join(', ');
+  const locationPlaceholders = locationIds.map(() => '?').join(', ');
+  return {
+    where: `(action_type IN (${typePlaceholders})) AND ((${QUEUE_LOCATION_EXTRACT_SQL}) IN (${locationPlaceholders}))`,
+    args: [...actionTypes, ...locationIds],
+  };
+}
 
 function expireApprovalsBatch(db: DatabaseSync, limit: number, nowMs = Date.now()): number {
   return withinTransaction(db, () => {
@@ -697,11 +756,17 @@ function logicalQueueStatusWhere(status: ApprovalStatus | undefined, nowIso: str
 
 /**
  * Bounded operator worklist read. The first page is at most 100 visible rows
- * in FIFO `requested_at,id` order. Scope filtering necessarily happens in the
- * authorization service, so the reader scans bounded 100-row keyset batches
- * and never scans more than 500 candidate rows in one call. Lazy expiry on
- * this read is likewise amortized in batches of at most 100 transitions per
- * sweep instead of turning one queue read into an unbounded mass write.
+ * in FIFO `requested_at,id` order. Decide scope is discriminated inside the
+ * query layer — the exact decidable action types and accessible locations are
+ * filtered in SQL — so out-of-scope noise is never scanned at all: arbitrary
+ * volumes of undecidable-action or inaccessible-location rows can neither
+ * hide nor starve in-scope pending work. The scan still proceeds in bounded
+ * 100-row keyset batches with the 500-row scan budget as defense in depth,
+ * but that budget now binds only exact pre-filtered in-scope candidates,
+ * which are visible almost without exception, so a page fills within one or
+ * two batches. Lazy expiry on this read is likewise amortized in batches of
+ * at most 100 transitions per sweep instead of turning one queue read into an
+ * unbounded mass write.
  */
 export function listApprovalQueue(
   db: DatabaseSync,
@@ -715,6 +780,9 @@ export function listApprovalQueue(
   const nowIso = new Date(nowMs).toISOString();
   expireApprovalsBatch(db, APPROVAL_QUEUE_EXPIRY_BATCH_SIZE, nowMs);
 
+  const scope = queueScopeDiscrimination(db, actor);
+  if (scope === null) return [];
+
   const logical = logicalQueueStatusWhere(normalizedFilter.status, nowIso);
   const visible: ApprovalRecord[] = [];
   let cursorRequestedAt: string | null = null;
@@ -722,11 +790,13 @@ export function listApprovalQueue(
   let scanned = 0;
   while (visible.length < APPROVAL_QUEUE_PAGE_SIZE && scanned < APPROVAL_QUEUE_MAX_SCAN_ROWS) {
     const clauses: string[] = [];
-    const args: string[] = [];
+    const args: Array<string | number> = [];
     if (logical.where !== '') {
       clauses.push(`(${logical.where})`);
       args.push(...logical.args);
     }
+    clauses.push(`(${scope.where})`);
+    args.push(...scope.args);
     if (cursorRequestedAt !== null && cursorId !== null) {
       clauses.push('(requested_at > ? OR (requested_at = ? AND id > ?))');
       args.push(cursorRequestedAt, cursorRequestedAt, cursorId);

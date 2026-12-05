@@ -1,10 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { IDENTITY_ROUTE_PERMISSIONS, PUBLIC_ROUTES, ROUTE_PERMISSIONS, validatePermissionRegistry } from '../src/identity/permission-registry.ts';
 import { createRouteDefinitions } from '../src/server/http.ts';
+
+function sourceFiles(path: string): string[] {
+  const entries = readdirSync(path, { withFileTypes: true });
+  return entries.flatMap((entry) => {
+    const child = join(path, entry.name);
+    if (entry.isDirectory()) return sourceFiles(child);
+    return /\.(?:ts|tsx)$/.test(entry.name) ? [child.replaceAll('\\', '/')] : [];
+  });
+}
+
+function scanScopeFiles(): string[] {
+  return [
+    ...sourceFiles('src/server'),
+    ...sourceFiles('src/client'),
+    'src/posting.ts',
+    'src/payments.ts',
+    'src/transfers.ts',
+    'src/read-models.ts',
+  ];
+}
 
 test('permission and public registries explicitly classify every route exactly once', () => {
   validatePermissionRegistry();
@@ -32,17 +53,37 @@ test('permission and public registries explicitly classify every route exactly o
   db.close();
 });
 
-test('legacy client shell constants are absent from runtime authority', () => {
-  const source = readFileSync('src/server/http.ts', 'utf8');
-  assert.equal(source.includes("deviceId = 'client-shell'"), false);
-  assert.equal(source.includes('kasir-ui'), false);
-  assert.equal(source.includes('owner-ui'), false);
-  assert.equal(source.includes('negative stock override requires admin'), false);
-  assert.equal(source.includes('inventory_adjust'), false);
+test('legacy authority markers are absent across server client and posting trust-boundary sources', () => {
+  const files = scanScopeFiles();
+  for (const required of [
+    'src/server/http.ts',
+    'src/client/screens/KasirScreen.tsx',
+    'src/posting.ts',
+    'src/payments.ts',
+    'src/transfers.ts',
+    'src/read-models.ts',
+  ]) {
+    assert.ok(files.includes(required), `scan scope must include ${required}`);
+  }
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8');
+    for (const marker of ["deviceId = 'client-shell'", 'kasir-ui', 'owner-ui', 'negative stock override requires admin', 'inventory_adjust']) {
+      assert.equal(source.includes(marker), false, `${file} must not contain legacy authority marker ${marker}`);
+    }
+  }
 });
 
-test('client shell does not submit actor authority fields', () => {
-  const source = readFileSync('src/client/screens/KasirScreen.tsx', 'utf8');
-  assert.equal(source.includes('cashierId:'), false, 'client must rely on the server-derived session user rather than submitting cashierId');
-  assert.equal(source.includes('role:'), false, 'client must not submit role claims');
+test('client shell does not submit actor authority fields anywhere in the client source', () => {
+  const propertyUse = /\b(?:cashierId|role)\s*:/;
+  // Read-model interfaces may describe server-returned cashierId data; those
+  // type annotations end as a standalone property declaration and are not
+  // client-supplied authority. Object-literal payload properties cannot use
+  // that exact declaration shape, so they remain forbidden everywhere.
+  const primitiveTypeAnnotation = /\b(?:cashierId|role)\??\s*:\s*(?:string|number|boolean)(?:\s*\|\s*(?:string|number|boolean|null|undefined))*\s*;/g;
+  for (const file of sourceFiles('src/client')) {
+    const source = readFileSync(file, 'utf8');
+    const scrubbedTypes = source.replace(primitiveTypeAnnotation, '');
+    const violations = scrubbedTypes.split(/\r?\n/).filter((line) => propertyUse.test(line));
+    assert.deepEqual(violations, [], `${file} must rely on server-derived session user and must not submit role claims`);
+  }
 });

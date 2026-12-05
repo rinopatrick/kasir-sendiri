@@ -1642,14 +1642,16 @@ test('approval queue contains only actions and locations the reader can decide w
 
   const ownerQueue = listApprovalQueue(db, owner, { status: 'pending' });
   assert.deepEqual(ownerQueue.map((approval) => approval.id).sort(), [first.id, second.id].sort());
-  assert.equal(ownerQueue[0].payloadSummary.reason, 'harga khusus');
-  assert.equal(ownerQueue[0].requesterUserId, cashier.userId);
-  assert.equal(ownerQueue[0].requesterDeviceId, cashier.deviceId);
-  assert.equal(ownerQueue[0].requesterLocationId, cashier.locationId);
-  assert.equal(typeof ownerQueue[0].expiresAt, 'string');
-  assert.equal(Object.prototype.hasOwnProperty.call(ownerQueue[0], 'code'), false);
-  assert.equal(Object.prototype.hasOwnProperty.call(ownerQueue[0], 'codeHash'), false);
-  assert.equal(Object.prototype.hasOwnProperty.call(ownerQueue[0], 'codeSalt'), false);
+  const ownerFirst = ownerQueue.find((approval) => approval.id === first.id);
+  assert.ok(ownerFirst);
+  assert.equal(ownerFirst.payloadSummary.reason, 'harga khusus');
+  assert.equal(ownerFirst.requesterUserId, cashier.userId);
+  assert.equal(ownerFirst.requesterDeviceId, cashier.deviceId);
+  assert.equal(ownerFirst.requesterLocationId, cashier.locationId);
+  assert.equal(typeof ownerFirst.expiresAt, 'string');
+  assert.equal(Object.prototype.hasOwnProperty.call(ownerFirst, 'code'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(ownerFirst, 'codeHash'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(ownerFirst, 'codeSalt'), false);
 
   const scopedApprover = seedActor(db, {
     userId: 'scoped-approver',

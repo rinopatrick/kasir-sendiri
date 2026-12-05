@@ -568,7 +568,7 @@ test('approval decision requires password reauthentication and issues the code e
     decision: 'approve',
     reason: 'ok',
   }, context.ownerAuth);
-  assert.equal(noReauth.status, 403);
+  assert.equal(noReauth.status, 400, 'missing password is input-shape invalid before reauthentication semantics');
 
   const wrongPassword = await call(context.port, 'POST', `/api/approvals/${approvalId}/decision`, {
     decision: 'approve',

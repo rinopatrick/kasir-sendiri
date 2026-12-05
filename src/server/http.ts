@@ -19,7 +19,7 @@ import {
   updateRole,
   updateUser,
 } from '../identity/admin-service.ts';
-import { cancelOrRevokeApproval, decideApproval, listApprovalQueue, readApprovalDetail, requestApproval, type ApprovalQueueFilter } from '../identity/approvals.ts';
+import { assertApprovalDecisionTarget, cancelOrRevokeApproval, decideApproval, listApprovalQueue, readApprovalDetail, requestApproval, type ApprovalQueueFilter } from '../identity/approvals.ts';
 import { exportAuditEvents, readAuditEvents, writeAuditEvent, type AuditReadFilter } from '../identity/audit.ts';
 import { canAccessLocation, requireCapability } from '../identity/authorization.ts';
 import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
@@ -1219,15 +1219,24 @@ function assertDecisionReauthentication(context: RouteContext, actor: ActorConte
 
 function handleApprovalDecision(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
-  const body = asRecord(context.body);
-  for (const key of Object.keys(body)) {
-    if (!['decision', 'reason', 'password'].includes(key)) throw new ApiError(400, 'validation', 'invalid request');
-  }
-  assertDecisionReauthentication(context, actor, body.password);
   try {
+    // Deliberate ordering, shared with the service gate: validate input shape,
+    // authorize the target's action/location scope, evaluate existence and
+    // lifecycle status only inside that authorized scope, then reauthenticate,
+    // and only then mutate. Malformed, missing, out-of-scope, expired, or
+    // terminal targets therefore cannot consume or clear reauthentication
+    // state as a password-correctness oracle.
+    const body = asRecord(context.body);
+    for (const key of Object.keys(body)) {
+      if (!['decision', 'reason', 'password'].includes(key)) throw new TypeError('approval decision contains unknown fields');
+    }
     const decision = body.decision;
     if (decision !== 'approve' && decision !== 'reject') throw new TypeError('approval decision must be approve or reject');
     const reason = text(body, 'reason');
+    if (typeof body.password !== 'string' || body.password.length === 0) throw new TypeError('password must be non-empty string');
+
+    assertApprovalDecisionTarget(context.db, actor, context.params.id);
+    assertDecisionReauthentication(context, actor, body.password);
     const result = decideApproval(context.db, actor, context.params.id, decision, reason);
     // The plaintext one-time code is returned exactly once, here, to the
     // approver. It is transport material for the cashier, never stored or

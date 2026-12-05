@@ -549,8 +549,8 @@ test('decideApproval rejects self-decision, missing permission, and invalid inpu
   assert.equal(approvalRow(db, ownRequest.id).status, 'pending', 'self-decision attempt must not mutate state');
 
   const requested = requestApproval(db, cashier, saleRequestInput());
-  assert.throws(() => decideApproval(db, cashier, requested.id, 'approve', 'self'), /own|access denied/);
-  assert.throws(() => decideApproval(db, admin, requested.id, 'approve', 'admin tries'), /access denied/);
+  assert.throws(() => decideApproval(db, cashier, requested.id, 'approve', 'self'), /not found/, 'without decide authority the target is invisible before self-decision semantics');
+  assert.throws(() => decideApproval(db, admin, requested.id, 'approve', 'admin tries'), /not found/);
   assert.throws(() => decideApproval(db, owner, requested.id, 'approve', ''), /reason/);
   assert.throws(() => decideApproval(db, owner, requested.id, 'maybe' as any, 'bad decision'), /decision/);
   assert.throws(() => decideApproval(db, owner, 'apr-does-not-exist', 'approve', 'missing'), /not found/);
@@ -606,7 +606,7 @@ test('decideApproval denial paths write exactly one denied audit per attempt', (
   assert.equal(denials[0].actor_user_id, owner.userId);
 
   const requested = requestApproval(db, cashier, saleRequestInput());
-  assert.throws(() => decideApproval(db, admin, requested.id, 'approve', 'admin tries'), /access denied/);
+  assert.throws(() => decideApproval(db, admin, requested.id, 'approve', 'admin tries'), /not found/);
   denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.decide_denied');
   assert.equal(denials.length, 1, 'access-denied decision must be audited exactly once');
   assert.equal(denials[0].outcome, 'denied');
@@ -653,7 +653,7 @@ test('decideApproval enforces the payload location against the approver location
   // location 2, so the decide capability must be evaluated against location 1
   // and deny even though the approver holds the granular permission.
   const outOfScope = requestApproval(db, cashier, saleRequestInput());
-  assert.throws(() => decideApproval(db, scopedApprover, outOfScope.id, 'approve', 'cabang saja'), /access denied/);
+  assert.throws(() => decideApproval(db, scopedApprover, outOfScope.id, 'approve', 'cabang saja'), /not found/);
   assert.equal(approvalRow(db, outOfScope.id).status, 'pending', 'out-of-scope decision must not mutate state');
   const denials = approvalAuditRows(db, outOfScope.id).filter((r) => r.action === 'approval.decide_denied');
   assert.equal(denials.length, 1, 'out-of-scope decide must be audited exactly once');
@@ -683,7 +683,7 @@ test('decideApproval binds location-scoped devices to their own location for the
     locationId: 2,
   });
   const requested = requestApproval(db, cashier, saleRequestInput());
-  assert.throws(() => decideApproval(db, deviceBoundApprover, requested.id, 'approve', 'device lain'), /access denied/);
+  assert.throws(() => decideApproval(db, deviceBoundApprover, requested.id, 'approve', 'device lain'), /not found/);
   assert.equal(approvalRow(db, requested.id).status, 'pending');
 });
 
@@ -701,8 +701,8 @@ test('decideApproval fails closed when the payload location is malformed or abse
     const requested = requestApproval(db, cashier, { actionType: 'sale.price_override', payload: malformed, reason: 'payload rusak' });
     assert.throws(
       () => decideApproval(db, owner, requested.id, 'approve', 'lokasi tidak jelas'),
-      /access denied|location/i,
-      `even a scope-all owner must fail closed on malformed payload location: ${JSON.stringify(malformed)}`,
+      /not found/,
+      `even a scope-all owner must fail closed with missing-object semantics on malformed payload location: ${JSON.stringify(malformed)}`,
     );
     assert.equal(approvalRow(db, requested.id).status, 'pending', 'fail-closed denial must not mutate state');
     const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.decide_denied');

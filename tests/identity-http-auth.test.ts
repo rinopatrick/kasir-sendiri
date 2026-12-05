@@ -217,10 +217,14 @@ async function loginWithPasswordOnFixture(
   return callRaw(fixture.port, 'POST', '/api/auth/login', { username, password }, { cookies: deviceOnlyCookies(fixture) });
 }
 
-async function loginFixtureUser(fixture: Fixture, username: string): Promise<{ cookies: CookieJar; csrfToken: string }> {
-  const login = await loginWithPasswordOnFixture(fixture, username, CASHIER_PASSWORD);
+async function loginFixtureUser(
+  fixture: Fixture,
+  username: string,
+  deviceCookies: CookieJar = deviceOnlyCookies(fixture),
+): Promise<{ cookies: CookieJar; csrfToken: string }> {
+  const login = await callRaw(fixture.port, 'POST', '/api/auth/login', { username, password: CASHIER_PASSWORD }, { cookies: deviceCookies });
   assert.equal(login.status, 200, login.text);
-  const cookies = deviceOnlyCookies(fixture);
+  const cookies = new Map(deviceCookies);
   storeCookies(cookies, login.headers);
   return { cookies, csrfToken: login.json.csrfToken };
 }
@@ -258,6 +262,17 @@ function bootstrapActor(fixture: Fixture): ActorContext {
     authVersion: 1,
     credentialKind: 'password',
   };
+}
+
+async function enrollDeviceCookies(fixture: Fixture, locationId: number | null): Promise<CookieJar> {
+  const enrollment = createDeviceEnrollment(fixture.db, bootstrapActor(fixture), {
+    deviceName: `HTTP test unbound device ${crypto.randomUUID()}`,
+    deviceType: 'backoffice',
+    locationId,
+  });
+  const enrolled = await callRaw(fixture.port, 'POST', '/api/auth/enroll-device', { code: enrollment.code });
+  assert.equal(enrolled.status, 201, enrolled.text);
+  return cookieJarFrom(enrolled.headers);
 }
 
 function insertCounterDevice(db: DatabaseSync, enrolledBy: string): void {
@@ -1279,6 +1294,122 @@ test('approval cancel endpoint cancels own pending request and revokes through d
     SELECT action FROM audit_events WHERE approval_id = ? AND action IN ('approval.revoked', 'approval.revoke_denied') ORDER BY id
   `).all(approvedId) as Array<{ action: string }>;
   assert.deepEqual(lifecycle.map((row) => row.action), ['approval.revoked']);
+});
+
+test('approval decision hides out-of-scope targets uniformly before reauthentication', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const unboundDevice = await enrollDeviceCookies(fixture, null);
+  const cashier = insertCashier(fixture.db);
+  const cashierAuth = await loginFixtureUser(fixture, cashier.username, unboundDevice);
+  insertTestIdentityUser(fixture.db, {
+    id: 'usr_scoped_decider_http',
+    username: 'scoped-decider',
+    roleKey: null,
+    permissions: ['approval.decide.sale.price_override'],
+    locationScopeMode: 'selected',
+    locationScopes: [1],
+  });
+  const scopedAuth = await loginFixtureUser(fixture, 'scoped-decider', unboundDevice);
+
+  const local = await createSaleApproval(fixture, cashierAuth, 1, 'lokal');
+  const branch = await createSaleApproval(fixture, cashierAuth, 2, 'cabang');
+  const decisionBody = { decision: 'approve', reason: 'ok', password: CASHIER_PASSWORD };
+  const reauthEventCount = () => (
+    fixture.db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action IN ('auth.reauth.success', 'auth.reauth.failure')")
+      .get() as { count: number }
+  ).count;
+
+  const missing = await callAs(fixture, scopedAuth, 'POST', '/api/approvals/apr_missing/decision', decisionBody);
+  assert.equal(missing.status, 404, missing.text);
+  const beforeOutOfScope = reauthEventCount();
+  const outOfScope = await callAs(fixture, scopedAuth, 'POST', `/api/approvals/${branch.json.approval.id}/decision`, decisionBody);
+  assert.equal(outOfScope.status, 404, outOfScope.text);
+  assert.deepEqual(outOfScope.json, missing.json, 'out-of-scope and nonexistent decision targets must be externally indistinguishable');
+  assert.equal(reauthEventCount(), beforeOutOfScope, 'out-of-scope probes must never reach reauthentication');
+  assert.equal(
+    (fixture.db.prepare('SELECT status FROM approvals WHERE id = ?').get(branch.json.approval.id) as { status: string }).status,
+    'pending',
+    'out-of-scope probes must not mutate lifecycle state',
+  );
+
+  fixture.db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?')
+    .run(new Date(Date.now() - 1000).toISOString(), branch.json.approval.id);
+  const expiredOutOfScope = await callAs(fixture, scopedAuth, 'POST', `/api/approvals/${branch.json.approval.id}/decision`, decisionBody);
+  assert.equal(expiredOutOfScope.status, 404, expiredOutOfScope.text);
+  assert.deepEqual(expiredOutOfScope.json, missing.json, 'expiry state must not leak for out-of-scope ids');
+  assert.equal(
+    (fixture.db.prepare('SELECT status FROM approvals WHERE id = ?').get(branch.json.approval.id) as { status: string }).status,
+    'pending',
+    'out-of-scope lazy expiry must not run during a decision probe',
+  );
+
+  fixture.db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?')
+    .run(new Date(Date.now() - 1000).toISOString(), local.json.approval.id);
+  const beforeInScopeExpired = reauthEventCount();
+  const inScopeExpired = await callAs(fixture, scopedAuth, 'POST', `/api/approvals/${local.json.approval.id}/decision`, decisionBody);
+  assert.equal(inScopeExpired.status, 409, inScopeExpired.text);
+  assert.equal(reauthEventCount(), beforeInScopeExpired, 'in-scope expired status is evaluated before reauthentication');
+
+  const positiveCreation = await createSaleApproval(fixture, cashierAuth, 1, 'positive in scope');
+  const positive = await callAs(fixture, scopedAuth, 'POST', `/api/approvals/${positiveCreation.json.approval.id}/decision`, decisionBody);
+  assert.equal(positive.status, 200, positive.text);
+});
+
+test('approval decision validates input shape and target before committing reauthentication state', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const cashierAuth = await loginCashier(fixture);
+  const ownerAuth = { cookies: fixture.cookies, csrfToken: fixture.csrfToken };
+  const created = await createSaleApproval(fixture, cashierAuth);
+  const approvalId = created.json.approval.id;
+  const reauthEventCount = () => (
+    fixture.db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action IN ('auth.reauth.success', 'auth.reauth.failure')")
+      .get() as { count: number }
+  ).count;
+  const throttleRowCount = () => (
+    fixture.db.prepare('SELECT COUNT(*) AS count FROM auth_login_throttle').get() as { count: number }
+  ).count;
+  const validDecision = { decision: 'approve', reason: 'ok', password: OWNER_PASSWORD };
+
+  const initialReauthEvents = reauthEventCount();
+  const initialThrottleRows = throttleRowCount();
+  const invalidProbes: Array<[string, string, Record<string, unknown>, number]> = [
+    ['missing password', `/api/approvals/${approvalId}/decision`, { decision: 'approve', reason: 'ok' }, 400],
+    ['invalid decision enum', `/api/approvals/${approvalId}/decision`, { ...validDecision, decision: 'maybe' }, 400],
+    ['blank reason', `/api/approvals/${approvalId}/decision`, { ...validDecision, reason: '   ' }, 400],
+    ['nonexistent target', '/api/approvals/apr_missing/decision', validDecision, 404],
+  ];
+  for (const [label, path, body, expectedStatus] of invalidProbes) {
+    const response = await callAs(fixture, ownerAuth, 'POST', path, body);
+    assert.equal(response.status, expectedStatus, `${label}: ${response.text}`);
+    assert.equal(reauthEventCount(), initialReauthEvents, `${label} must not write reauth success/failure audit`);
+    assert.equal(throttleRowCount(), initialThrottleRows, `${label} must not write or clear reauth throttle state`);
+  }
+
+  const rejected = await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${approvalId}/decision`, {
+    decision: 'reject', reason: 'tidak layak', password: OWNER_PASSWORD,
+  });
+  assert.equal(rejected.status, 200, rejected.text);
+  const afterValidRejectReauthEvents = reauthEventCount();
+  const terminalProbe = await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${approvalId}/decision`, validDecision);
+  assert.equal(terminalProbe.status, 409, terminalProbe.text);
+  assert.equal(reauthEventCount(), afterValidRejectReauthEvents, 'terminal-status probes must not commit reauth state');
+
+  const expiredCreation = await createSaleApproval(fixture, cashierAuth, 1, 'expired target');
+  const expiredId = expiredCreation.json.approval.id;
+  fixture.db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?')
+    .run(new Date(Date.now() - 1000).toISOString(), expiredId);
+  const beforeExpiredProbe = reauthEventCount();
+  const expiredProbe = await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${expiredId}/decision`, validDecision);
+  assert.equal(expiredProbe.status, 409, expiredProbe.text);
+  assert.equal(reauthEventCount(), beforeExpiredProbe, 'expired-target probes must not commit reauth state');
+
+  const fresh = await createSaleApproval(fixture, cashierAuth, 1, 'positive control');
+  const beforePositive = reauthEventCount();
+  const positive = await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${fresh.json.approval.id}/decision`, validDecision);
+  assert.equal(positive.status, 200, positive.text);
+  assert.equal(reauthEventCount(), beforePositive + 1, 'a valid in-scope pending decision still performs exactly one reauth');
 });
 
 test('approval decision reauthentication uses the failure-only source spray ceiling shared with password reauthentication', async (t) => {

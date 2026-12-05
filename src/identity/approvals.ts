@@ -435,6 +435,81 @@ type DecisionOutcome =
   | { kind: 'error'; message: string }
   | { kind: 'decided'; record: ApprovalRecord; code?: string };
 
+type DecisionGateResult =
+  | { ok: true; row: ApprovalRow }
+  | { ok: false; message: string; auditReason: string; after?: Record<string, unknown> };
+
+/**
+ * Ordered decision-target gate shared by the HTTP reauth boundary and the
+ * mutation itself. The target row must be read to derive its scope, but the
+ * externally thrown result treats an unreadable scope exactly like a missing
+ * row: capability/location authorization happens before expiry or lifecycle
+ * status is evaluated, so out-of-scope probes cannot distinguish existence,
+ * expiry, or terminal state. Audit keeps the truthful internal denial reason;
+ * the caller-visible error is intentionally uniform.
+ */
+function evaluateDecisionTarget(db: DatabaseSync, actor: ActorContext, approvalId: string): DecisionGateResult {
+  const row = readApproval(db, approvalId);
+  if (!row) return { ok: false, message: 'approval not found', auditReason: 'approval not found' };
+
+  const payloadLocationId = payloadLocationScope(row);
+  if (payloadLocationId === null) {
+    return {
+      ok: false,
+      message: 'approval not found',
+      auditReason: 'approval payload location is invalid',
+      after: { status: row.status, actionType: row.action_type },
+    };
+  }
+  const access = requireCapability(db, actor, decideCapabilityKey(row.action_type), { locationId: payloadLocationId });
+  if (!access.allowed) {
+    return {
+      ok: false,
+      message: 'approval not found',
+      auditReason: ACCESS_DENIED_MESSAGE,
+      after: { status: row.status, actionType: row.action_type },
+    };
+  }
+
+  if ((row.status === 'pending' || row.status === 'approved') && isClockExpired(row.expires_at, Date.now())) {
+    transitionToExpired(db, row);
+    return { ok: false, message: 'approval expired', auditReason: 'approval expired', after: { status: 'expired' } };
+  }
+  if (row.status !== 'pending') {
+    return { ok: false, message: 'approval is not pending', auditReason: 'approval is not pending', after: { status: row.status } };
+  }
+  if (row.requester_user_id === actor.userId) {
+    return {
+      ok: false,
+      message: 'requester cannot decide their own approval request',
+      auditReason: 'requester cannot decide their own approval request',
+      after: { status: row.status },
+    };
+  }
+  return { ok: true, row };
+}
+
+function writeDecisionGateDenial(db: DatabaseSync, actor: ActorContext, approvalId: string, result: Extract<DecisionGateResult, { ok: false }>): void {
+  auditDecisionDenied(db, actor, approvalId, result.auditReason, result.after);
+}
+
+/**
+ * Validates that the actor may reauthenticate for a decision against this
+ * target. This preflight performs no decision mutation; the mutation path
+ * re-evaluates the same gate inside its own transaction after reauth because
+ * lifecycle state can race between the two phases.
+ */
+export function assertApprovalDecisionTarget(db: DatabaseSync, actor: ActorContext, approvalId: string): void {
+  assertApprovalIdInput(approvalId);
+  actor = snapshotValidActor(actor);
+  const result = withinTransaction(db, () => {
+    const evaluation = evaluateDecisionTarget(db, actor, approvalId);
+    if (!evaluation.ok) writeDecisionGateDenial(db, actor, approvalId, evaluation);
+    return evaluation;
+  });
+  if (!result.ok) throw new Error(result.message);
+}
+
 export function decideApproval(
   db: DatabaseSync,
   actor: ActorContext,
@@ -453,22 +528,12 @@ export function decideApproval(
       auditDecisionDenied(db, actor, approvalId, message, after);
       return { kind: 'error', message };
     };
-    const row = readApproval(db, approvalId);
-    if (!row) return deny('approval not found');
-    if ((row.status === 'pending' || row.status === 'approved') && isClockExpired(row.expires_at, Date.now())) {
-      transitionToExpired(db, row);
-      return deny('approval expired', { status: 'expired' });
+    const gate = evaluateDecisionTarget(db, actor, approvalId);
+    if (!gate.ok) {
+      writeDecisionGateDenial(db, actor, approvalId, gate);
+      return { kind: 'error', message: gate.message };
     }
-    if (row.status !== 'pending') return deny('approval is not pending', { status: row.status });
-    if (row.requester_user_id === actor.userId) {
-      return deny('requester cannot decide their own approval request', { status: row.status });
-    }
-    const payloadLocationId = payloadLocationScope(row);
-    if (payloadLocationId === null) {
-      return deny('approval payload location is invalid', { status: row.status, actionType: row.action_type });
-    }
-    const access = requireCapability(db, actor, decideCapabilityKey(row.action_type), { locationId: payloadLocationId });
-    if (!access.allowed) return deny(ACCESS_DENIED_MESSAGE, { status: row.status, actionType: row.action_type });
+    const row = gate.row;
 
     const nowMs = Date.now();
     const decidedAt = new Date(nowMs).toISOString();

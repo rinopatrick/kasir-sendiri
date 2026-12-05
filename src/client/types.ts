@@ -1,3 +1,27 @@
+export interface AuthMe {
+  userId: string;
+  username: string;
+  displayName: string;
+  mustChangePassword: boolean;
+  roles: string[];
+  permissions: string[];
+  deviceId: string;
+  deviceType: 'counter' | 'backoffice' | 'owner_remote';
+  locationId: number | null;
+  isRemote: boolean;
+  csrfToken: string;
+}
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export interface LocationRow { id: number; name: string }
 export interface ItemRow { id: number; sku: string; name: string; price: number; unit: string }
 export interface StockSummaryRow extends ItemRow { quantities: Record<string, number>; total: number }

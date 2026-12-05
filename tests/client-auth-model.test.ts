@@ -1,0 +1,209 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { apiPost } from '../src/client/api.ts';
+import {
+  authMeFromPayload,
+  getAuthStatus,
+  humanizeApiError,
+  login,
+  nextAuthState,
+  pinLoginAvailable,
+  requiresForcedCredentialChange,
+  visibleModuleHrefs,
+} from '../src/client/auth.ts';
+import { ApiError, type AuthMe } from '../src/client/types.ts';
+
+interface FetchCall {
+  input: unknown;
+  init: RequestInit | undefined;
+}
+
+const fetchCalls: FetchCall[] = [];
+
+function installWindowStorage(): void {
+  const makeStorage = () => {
+    const values = new Map<string, string>();
+    return {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+      clear: () => { values.clear(); },
+    };
+  };
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { localStorage: makeStorage(), sessionStorage: makeStorage() },
+  });
+}
+
+function jsonResponse(status: number, payload: unknown): Response {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => payload,
+  } as Response;
+}
+
+function installFetch(handler: (path: string, init: RequestInit | undefined) => Response | Promise<Response>): void {
+  fetchCalls.length = 0;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    fetchCalls.push({ input, init });
+    return handler(String(input), init);
+  }) as typeof fetch;
+}
+
+function lastFetchHeaders(): Record<string, string> {
+  return (fetchCalls.at(-1)?.init?.headers ?? {}) as Record<string, string>;
+}
+
+installWindowStorage();
+
+const ownerMe: AuthMe = {
+  userId: 'usr_owner',
+  username: 'owner',
+  displayName: 'Pemilik Toko',
+  mustChangePassword: false,
+  roles: ['owner'],
+  permissions: [
+    'bootstrap.read',
+    'inventory.stock.read',
+    'inventory.movement.read',
+    'inventory.transfer.read',
+    'inventory.transfer.create',
+    'payment.bank.read',
+    'payment.bank.manage',
+    'drawer.read',
+    'drawer.open',
+    'drawer.close',
+    'sale.create',
+  ],
+  deviceId: 'dev_backoffice',
+  deviceType: 'backoffice',
+  locationId: 1,
+  isRemote: false,
+  csrfToken: 'csrf-owner',
+};
+
+test('api client sends csrf header and never stores session token in localStorage', async () => {
+  installFetch(() => jsonResponse(200, { ok: true }));
+  await apiPost('/api/auth/logout', {}, { csrfToken: 'csrf-test' });
+  assert.equal(lastFetchHeaders()['x-csrf-token'], 'csrf-test');
+  assert.equal(window.localStorage.getItem('session'), null);
+  assert.equal(window.localStorage.getItem('csrf'), null);
+  assert.equal(window.sessionStorage.getItem('session'), null);
+  assert.equal(window.sessionStorage.getItem('csrf'), null);
+});
+
+test('auth shell routes setup login and authenticated states deterministically', () => {
+  assert.deepEqual(nextAuthState({ loading: true }), 'loading');
+  assert.deepEqual(nextAuthState({ loading: false, requiresSetup: true }), 'setup');
+  assert.deepEqual(nextAuthState({ loading: false, requiresSetup: false, me: null }), 'login');
+  assert.deepEqual(nextAuthState({ loading: false, requiresSetup: false, me: ownerMe }), 'authenticated');
+});
+
+test('auth status client preserves the exact setup contract', async () => {
+  installFetch((path) => path === '/api/auth/status'
+    ? jsonResponse(200, { hasUsers: false, requiresSetup: true })
+    : jsonResponse(404, { error: 'not found', code: 'not_found' }));
+  assert.deepEqual(await getAuthStatus(), { hasUsers: false, requiresSetup: true });
+  assert.equal((fetchCalls[0].init as RequestInit | undefined)?.credentials, 'same-origin');
+});
+
+test('login rehydrates the flattened AuthMe contract from the server session', async () => {
+  installFetch((path) => {
+    if (path === '/api/auth/login') {
+      return jsonResponse(200, {
+        user: { id: 'usr_owner', username: 'owner', displayName: 'Pemilik Toko', mustChangePassword: false },
+        device: { id: 'dev_backoffice', type: 'backoffice', locationId: 1 },
+        session: { isRemote: false },
+        csrfToken: 'csrf-login',
+      });
+    }
+    if (path === '/api/auth/me') {
+      return jsonResponse(200, {
+        user: { id: 'usr_owner', username: 'owner', displayName: 'Pemilik Toko', mustChangePassword: false },
+        roles: ['owner'],
+        permissions: ownerMe.permissions,
+        device: { id: 'dev_backoffice', type: 'backoffice', locationId: 1 },
+        locationId: 1,
+        session: { isRemote: false },
+        csrfToken: 'csrf-me',
+      });
+    }
+    return jsonResponse(404, { error: 'not found', code: 'not_found' });
+  });
+
+  const me = await login('owner', 'owner correct password');
+  assert.equal(me.userId, 'usr_owner');
+  assert.equal(me.csrfToken, 'csrf-me');
+  assert.deepEqual(me.roles, ['owner']);
+  assert.deepEqual(fetchCalls.map((call) => String(call.input)), ['/api/auth/login', '/api/auth/me']);
+  assert.equal((fetchCalls[0].init as RequestInit).credentials, 'same-origin');
+  assert.equal((fetchCalls[1].init as RequestInit).credentials, 'same-origin');
+});
+
+test('auth payload mapper produces the exact shared AuthMe shape', () => {
+  const mapped = authMeFromPayload({
+    user: { id: 'usr_owner', username: 'owner', displayName: 'Pemilik Toko', mustChangePassword: false },
+    roles: ['owner'],
+    permissions: ['sale.create'],
+    device: { id: 'dev_backoffice', type: 'backoffice', locationId: 1 },
+    locationId: 1,
+    session: { isRemote: false },
+    csrfToken: 'csrf-me',
+  });
+  assert.deepEqual(Object.keys(mapped).sort(), [
+    'csrfToken',
+    'deviceId',
+    'deviceType',
+    'displayName',
+    'isRemote',
+    'locationId',
+    'mustChangePassword',
+    'permissions',
+    'roles',
+    'userId',
+    'username',
+  ].sort());
+});
+
+test('permission filtering hides modules the actor cannot use while server remains authority', () => {
+  const cashier: AuthMe = {
+    ...ownerMe,
+    roles: ['cashier'],
+    permissions: [
+      'bootstrap.read',
+      'inventory.stock.read',
+      'inventory.movement.read',
+      'payment.bank.read',
+      'drawer.read',
+      'drawer.open',
+      'drawer.close',
+      'sale.create',
+    ],
+  };
+  assert.deepEqual(visibleModuleHrefs(cashier), ['#/kasir', '#/stok']);
+  assert.deepEqual(visibleModuleHrefs(ownerMe), ['#/kasir', '#/stok', '#/transfer']);
+});
+
+test('forced credential change is explicit shell state derived from me', () => {
+  assert.equal(requiresForcedCredentialChange(ownerMe), false);
+  assert.equal(requiresForcedCredentialChange({ ...ownerMe, mustChangePassword: true }), true);
+});
+
+test('pin login section follows counter device capability only', () => {
+  assert.equal(pinLoginAvailable('counter'), true);
+  assert.equal(pinLoginAvailable('backoffice'), false);
+  assert.equal(pinLoginAvailable('owner_remote'), false);
+  assert.equal(pinLoginAvailable(null), false);
+});
+
+test('human-readable auth errors avoid enumeration and preserve cashier draft context', () => {
+  assert.equal(
+    humanizeApiError(new ApiError('invalid credentials', 401, 'invalid_credentials')),
+    'username atau password tidak cocok.',
+  );
+  assert.match(humanizeApiError(new ApiError('access denied', 403, 'forbidden')), /hak akses/i);
+  assert.match(humanizeApiError(new ApiError('access denied', 403, 'forbidden')), /tidak dihapus/i);
+  assert.match(humanizeApiError(new ApiError('invalid csrf token', 403, 'invalid_csrf')), /sesi/i);
+});

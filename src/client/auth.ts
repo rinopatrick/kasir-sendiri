@@ -1,0 +1,214 @@
+import { apiGet, apiPost } from './api.ts';
+import { ApiError, type AuthMe } from './types.ts';
+
+export interface AuthStatus {
+  hasUsers: boolean;
+  requiresSetup: boolean;
+}
+
+export interface AuthStateInput {
+  loading: boolean;
+  requiresSetup?: boolean;
+  me?: AuthMe | null;
+}
+
+export type AuthShellState = 'loading' | 'setup' | 'login' | 'authenticated';
+
+export interface ClientModule {
+  href: '#/kasir' | '#/stok' | '#/transfer';
+  label: string;
+  permissions: readonly string[];
+}
+
+export const CLIENT_MODULES: readonly ClientModule[] = Object.freeze([
+  Object.freeze({ href: '#/kasir' as const, label: 'Kasir', permissions: Object.freeze(['sale.create', 'drawer.open', 'drawer.close', 'drawer.read']) }),
+  Object.freeze({ href: '#/stok' as const, label: 'Stok', permissions: Object.freeze(['inventory.stock.read', 'inventory.movement.read']) }),
+  Object.freeze({ href: '#/transfer' as const, label: 'Transfer', permissions: Object.freeze(['inventory.transfer.read', 'inventory.transfer.create']) }),
+]);
+
+interface AuthWireUser {
+  id: string;
+  username: string;
+  displayName: string;
+  mustChangePassword: boolean;
+}
+
+interface AuthWireDevice {
+  id: string;
+  type: AuthMe['deviceType'];
+  locationId: number | null;
+}
+
+interface AuthWireSession {
+  isRemote: boolean;
+}
+
+export interface AuthMePayload {
+  user: AuthWireUser;
+  roles: string[];
+  permissions: string[];
+  device: AuthWireDevice;
+  locationId?: number | null;
+  session: AuthWireSession;
+  csrfToken: string | null;
+}
+
+export interface BootstrapOwnerInput {
+  username: string;
+  displayName: string;
+  password: string;
+  deviceName: string;
+  locationId: number;
+}
+
+export interface ChangeSecretInput {
+  currentPassword: string;
+  password: string;
+}
+
+export function nextAuthState(state: AuthStateInput): AuthShellState {
+  if (state.loading) return 'loading';
+  if (state.requiresSetup === true) return 'setup';
+  if (state.me == null) return 'login';
+  return 'authenticated';
+}
+
+export function requiresForcedCredentialChange(me: AuthMe): boolean {
+  return me.mustChangePassword === true;
+}
+
+export function pinLoginAvailable(deviceType: AuthMe['deviceType'] | null | undefined): boolean {
+  return deviceType === 'counter';
+}
+
+export function hasPermission(me: AuthMe, permission: string): boolean {
+  return me.permissions.includes(permission);
+}
+
+export function hasAnyPermission(me: AuthMe, permissions: readonly string[]): boolean {
+  const granted = new Set(me.permissions);
+  return permissions.some((permission) => granted.has(permission));
+}
+
+export function visibleModules(me: AuthMe): ClientModule[] {
+  return CLIENT_MODULES.filter((module) => hasAnyPermission(me, module.permissions));
+}
+
+export function visibleModuleHrefs(me: AuthMe): string[] {
+  return visibleModules(me).map((module) => module.href);
+}
+
+function validationMessage(message: string): string {
+  const exact = new Map<string, string>([
+    ['insufficient stock', 'Stok tidak cukup untuk transaksi ini. Periksa qty atau stok lokasi.'],
+    ['payment total is less than sale total', 'Nominal pembayaran masih kurang dari total belanja.'],
+    ['open drawer session required', 'Buka sesi laci dulu sebelum menyimpan penjualan.'],
+    ['drawer session location mismatch', 'Sesi laci tidak cocok dengan lokasi kerja.'],
+    ['drawer session device mismatch', 'Sesi laci ini hanya dapat dipakai dari perangkat yang sama.'],
+    ['sale lines required', 'Scan atau tambah item dulu sebelum menyimpan penjualan.'],
+    ['payments required', 'Isi nominal pembayaran dulu.'],
+    ['settlement bank required', 'Pilih bank settlement untuk kanal non-tunai.'],
+    ['transfer locations must differ', 'Lokasi asal dan tujuan transfer harus berbeda.'],
+    ['locationId does not reference an existing location', 'ID lokasi tidak ditemukan. Periksa nomor lokasi toko.'],
+    ['resource already exists', 'Data yang sama sudah ada. Periksa lagi isian Anda.'],
+  ]);
+  const known = exact.get(message);
+  if (known !== undefined) return known;
+  const passwordLength = /^password must be at least (\d+) characters$/.exec(message);
+  if (passwordLength) return `Password minimal ${passwordLength[1]} karakter.`;
+  const pinLength = /^PIN must be exactly (\d+) digits$/.exec(message);
+  if (pinLength) return `PIN harus tepat ${pinLength[1]} digit angka.`;
+  return 'Input belum valid. Periksa isian, lalu coba lagi.';
+}
+
+export function humanizeApiError(error: unknown, fallback = 'Terjadi kesalahan. Coba lagi atau hubungi pemilik toko.'): string {
+  if (!(error instanceof ApiError)) {
+    return 'Tidak dapat terhubung ke server lokal. Pastikan server KasirSendiri aktif.';
+  }
+  const draftNote = 'Isian yang sudah ada tidak dihapus.';
+  switch (error.code) {
+    case 'invalid_credentials':
+      return 'username atau password tidak cocok.';
+    case 'locked':
+      return 'Login terkunci sementara. Tunggu beberapa menit, lalu coba lagi.';
+    case 'unauthenticated':
+      return `Sesi berakhir. Masuk lagi untuk melanjutkan; ${draftNote}`;
+    case 'forbidden':
+      return `Server menolak aksi ini karena hak akses akun tidak cukup. ${draftNote}`;
+    case 'invalid_csrf':
+      return `Sesi berubah atau sudah tidak valid. Muat ulang/masuk lagi untuk melanjutkan; ${draftNote}`;
+    case 'password_change_required':
+      return 'Password akun ini wajib diganti sebelum memakai modul lain.';
+    case 'reauthentication_failed':
+      return 'Password konfirmasi tidak cocok.';
+    case 'approval_required':
+      return `Aksi ini membutuhkan approval. ${draftNote}`;
+    case 'approval_invalid':
+      return `Kode atau payload approval tidak cocok. ${draftNote}`;
+    case 'approval_expired':
+      return `Approval sudah kedaluwarsa. Minta approval baru. ${draftNote}`;
+    case 'approval_consumed':
+      return `Approval ini sudah dipakai. Minta approval baru bila aksi harus diulang. ${draftNote}`;
+    case 'validation':
+    case 'invalid_request':
+      return validationMessage(error.message);
+    case 'conflict':
+      return `Data berbenturan dengan perubahan lain. Muat ulang data, lalu coba lagi; ${draftNote}`;
+    case 'not_found':
+      return 'Data tidak ditemukan atau sudah berubah.';
+    default:
+      if (error.status >= 500) return 'Server sedang bermasalah. Coba lagi; bila berulang, hubungi pemilik toko.';
+      return fallback;
+  }
+}
+
+export function authMeFromPayload(payload: AuthMePayload): AuthMe {
+  if (typeof payload.csrfToken !== 'string' || payload.csrfToken.length === 0) {
+    throw new Error('auth response missing csrf token');
+  }
+  return {
+    userId: payload.user.id,
+    username: payload.user.username,
+    displayName: payload.user.displayName,
+    mustChangePassword: payload.user.mustChangePassword,
+    roles: [...payload.roles],
+    permissions: [...payload.permissions],
+    deviceId: payload.device.id,
+    deviceType: payload.device.type,
+    locationId: payload.locationId === undefined ? payload.device.locationId : payload.locationId,
+    isRemote: payload.session.isRemote,
+    csrfToken: payload.csrfToken,
+  };
+}
+
+export async function getAuthStatus(): Promise<AuthStatus> {
+  return apiGet<AuthStatus>('/api/auth/status');
+}
+
+export async function getAuthMe(): Promise<AuthMe> {
+  return authMeFromPayload(await apiGet<AuthMePayload>('/api/auth/me'));
+}
+
+export async function login(username: string, password: string): Promise<AuthMe> {
+  await apiPost('/api/auth/login', { username, password });
+  return getAuthMe();
+}
+
+export async function loginPin(username: string, pin: string): Promise<AuthMe> {
+  await apiPost('/api/auth/login-pin', { username, pin });
+  return getAuthMe();
+}
+
+export async function bootstrapOwner(input: BootstrapOwnerInput): Promise<AuthMe> {
+  await apiPost('/api/auth/bootstrap-owner', input);
+  return getAuthMe();
+}
+
+export async function changeSecret(input: ChangeSecretInput, csrfToken: string): Promise<AuthMe> {
+  await apiPost('/api/auth/change-secret', input, { csrfToken });
+  return getAuthMe();
+}
+
+export async function logout(csrfToken?: string): Promise<void> {
+  await apiPost('/api/auth/logout', {}, { csrfToken });
+}

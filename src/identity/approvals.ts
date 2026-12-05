@@ -185,11 +185,22 @@ function toRecord(row: ApprovalRow): ApprovalRecord {
     payloadSnapshot: parsePayloadSnapshot(row.payload_snapshot_json),
     payloadSummary: parseSummary(row.payload_summary_json),
     requesterUserId: row.requester_user_id,
+    requesterDeviceId: row.requester_device_id,
+    requesterLocationId: row.requester_location_id,
+    requestReason: row.request_reason,
     requestedAt: row.requested_at,
     expiresAt: row.expires_at,
     approverUserId: row.approver_user_id,
+    approverDeviceId: row.approver_device_id,
+    decisionReason: row.decision_reason,
+    decidedAt: row.decided_at,
+    codeExpiresAt: row.code_expires_at,
     wrongAttempts: Number(row.wrong_attempts),
     consumedAt: row.consumed_at,
+    consumedBy: row.consumed_by,
+    revokedAt: row.revoked_at,
+    revokedBy: row.revoked_by,
+    revokeReason: row.revoke_reason,
   };
 }
 
@@ -530,6 +541,120 @@ export function decideApproval(
 
   if (outcome.kind === 'error') throw new Error(outcome.message);
   return { approval: outcome.record, code: outcome.code };
+}
+
+// ---------------------------------------------------------------------------
+// queue/detail read models
+// ---------------------------------------------------------------------------
+
+const APPROVAL_STATUSES: readonly ApprovalStatus[] = Object.freeze([
+  'pending',
+  'approved',
+  'rejected',
+  'expired',
+  'cancelled',
+  'revoked',
+  'consumed',
+]);
+
+export interface ApprovalQueueFilter {
+  status?: ApprovalStatus;
+}
+
+function assertApprovalQueueFilter(filter: ApprovalQueueFilter): ApprovalQueueFilter {
+  if (typeof filter !== 'object' || filter === null || Array.isArray(filter)) {
+    throw new TypeError('approval queue filter must be an object');
+  }
+  // Snapshot once so a mutating getter cannot present one status to validation
+  // and another to the query below.
+  const status = filter.status;
+  for (const key of Object.keys(filter)) {
+    if (key !== 'status') throw new TypeError('approval queue filter contains unknown fields');
+  }
+  if (status !== undefined && !APPROVAL_STATUSES.includes(status)) {
+    throw new TypeError('approval queue status is invalid');
+  }
+  return status === undefined ? {} : { status };
+}
+
+function assertApprovalReadCapability(db: DatabaseSync, actor: ActorContext): void {
+  const access = requireCapability(db, actor, 'approval.read');
+  if (!access.allowed) throw new Error(ACCESS_DENIED_MESSAGE);
+}
+
+/**
+ * Queue worklist authorization. `approval.read` is the visibility gate, but the
+ * queue itself is an approver worklist: rows are included only when the same
+ * granular, payload-location-scoped decide capability used by decide/revoke is
+ * effective. Rows whose bound location cannot be proven fail closed and are
+ * omitted for everyone.
+ */
+function canActorDecideRow(db: DatabaseSync, actor: ActorContext, row: ApprovalRow): boolean {
+  const locationId = payloadLocationScope(row);
+  if (locationId === null) return false;
+  return requireCapability(db, actor, decideCapabilityKey(row.action_type), { locationId }).allowed;
+}
+
+export function listApprovalQueue(
+  db: DatabaseSync,
+  actor: ActorContext,
+  filter: ApprovalQueueFilter = {},
+): ApprovalRecord[] {
+  const normalizedFilter = assertApprovalQueueFilter(filter);
+  actor = snapshotValidActor(actor);
+  assertApprovalReadCapability(db, actor);
+  // Lazy expiry precedes filtering so expired work is never presented as live
+  // pending/approved work and the lifecycle audit ordering stays truthful.
+  expireApprovals(db);
+
+  const args: string[] = [];
+  let where = '';
+  if (normalizedFilter.status !== undefined) {
+    where = 'WHERE status = ?';
+    args.push(normalizedFilter.status);
+  }
+  const rows = db.prepare(`
+    SELECT * FROM approvals
+    ${where}
+    ORDER BY requested_at ASC, id ASC
+  `).all(...args) as unknown as ApprovalRow[];
+  return rows.filter((row) => canActorDecideRow(db, actor, row)).map((row) => toRecord(row));
+}
+
+/**
+ * Detail read for the explicit `approval.read` visibility capability. Unlike
+ * the worklist queue, detail visibility is not decide authority: an operator
+ * granted approval.read can inspect the redacted/domain metadata for audit and
+ * coordination, while only scope-entitled approvers can act on it.
+ */
+export function readApprovalDetail(db: DatabaseSync, actor: ActorContext, approvalId: string): ApprovalRecord {
+  assertApprovalIdInput(approvalId);
+  actor = snapshotValidActor(actor);
+  assertApprovalReadCapability(db, actor);
+  expireApprovals(db);
+  const row = readApproval(db, approvalId);
+  if (!row) throw new Error('approval not found');
+  return toRecord(row);
+}
+
+/**
+ * HTTP cancel surface orchestration. The wire endpoint is singular, but the
+ * underlying lifecycle operation is requester-cancel for the requester and
+ * capability-scoped revoke for everyone else. Branching before invoking either
+ * transition prevents a revoker from first generating a false cancel_denied
+ * audit merely because the endpoint shares one URL.
+ */
+export function cancelOrRevokeApproval(
+  db: DatabaseSync,
+  actor: ActorContext,
+  approvalId: string,
+  reason?: string,
+): ApprovalRecord {
+  assertApprovalIdInput(approvalId);
+  const row = readApproval(db, approvalId);
+  if (!row) throw new Error('approval not found');
+  if (row.requester_user_id === actor.userId) return cancelApproval(db, actor, approvalId);
+  return revokeApproval(db, actor, approvalId, reason ?? '');
 }
 
 // ---------------------------------------------------------------------------

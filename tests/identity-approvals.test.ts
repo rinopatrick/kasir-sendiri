@@ -11,6 +11,8 @@ import {
   consumeApproval,
   decideApproval,
   expireApprovals,
+  listApprovalQueue,
+  readApprovalDetail,
   requestApproval,
   revokeApproval,
   validateApprovalForConsumption,
@@ -1611,4 +1613,104 @@ test('expireApprovals validates nowIso and is a no-op when nothing is expired', 
   assert.throws(() => expireApprovals(db, 'not-a-date'), /date/i);
   assert.doesNotThrow(() => expireApprovals(db));
   assert.equal(expireApprovals(db), 0);
+});
+
+// ---------------------------------------------------------------------------
+// Task 11 queue/detail read models
+// ---------------------------------------------------------------------------
+
+function allowPermissions(db: DatabaseSync, actor: ActorContext, permissions: readonly string[]): void {
+  for (const permission of permissions) {
+    db.prepare(`
+      INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by)
+      VALUES (?, ?, 'allow', 'approval queue test fixture', ?)
+    `).run(actor.userId, permission, actor.userId);
+  }
+}
+
+test('approval queue contains only actions and locations the reader can decide with decision context', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const first = requestApproval(db, cashier, { ...saleRequestInput(), reason: 'harga khusus' });
+  const branchPayload = { ...SALE_PAYLOAD, locationId: 2, cashSessionId: 11 };
+  const second = requestApproval(db, cashier, {
+    actionType: 'sale.price_override',
+    payload: branchPayload,
+    reason: 'harga khusus cabang',
+  });
+
+  const ownerQueue = listApprovalQueue(db, owner, { status: 'pending' });
+  assert.deepEqual(ownerQueue.map((approval) => approval.id).sort(), [first.id, second.id].sort());
+  assert.equal(ownerQueue[0].payloadSummary.reason, 'harga khusus');
+  assert.equal(ownerQueue[0].requesterUserId, cashier.userId);
+  assert.equal(ownerQueue[0].requesterDeviceId, cashier.deviceId);
+  assert.equal(ownerQueue[0].requesterLocationId, cashier.locationId);
+  assert.equal(typeof ownerQueue[0].expiresAt, 'string');
+  assert.equal(Object.prototype.hasOwnProperty.call(ownerQueue[0], 'code'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(ownerQueue[0], 'codeHash'), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(ownerQueue[0], 'codeSalt'), false);
+
+  const scopedApprover = seedActor(db, {
+    userId: 'scoped-approver',
+    username: 'scoped-approver',
+    roleKey: null,
+    deviceType: 'backoffice',
+    locationId: 1,
+    locationScopeMode: 'selected',
+    locationScopes: [1],
+  });
+  allowPermissions(db, scopedApprover, ['approval.read', 'approval.decide.sale.price_override']);
+  const scopedQueue = listApprovalQueue(db, scopedApprover, { status: 'pending' });
+  assert.deepEqual(scopedQueue.map((approval) => approval.id), [first.id], 'location-scoped approver must not see branch approval work');
+  assert.equal(scopedQueue[0].payloadSnapshot.locationId, 1);
+
+  const admin = seedActor(db, { userId: 'admin-reader', username: 'admin-reader', roleKey: 'admin' });
+  assert.deepEqual(listApprovalQueue(db, admin, { status: 'pending' }), [], 'approval.read alone is visibility, not decide authority');
+  assert.throws(() => listApprovalQueue(db, cashier, { status: 'pending' }), /access denied/, 'cashier has no approval.read');
+  assert.throws(() => listApprovalQueue(db, owner, { status: 'bogus' as never }), /status/i);
+  assert.throws(() => listApprovalQueue(db, owner, null as never), /filter/i);
+});
+
+test('approval detail exposes lifecycle metadata but never the plaintext code after decision', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const requested = requestApproval(db, cashier, saleRequestInput());
+
+  const admin = seedActor(db, { userId: 'admin-detail-reader', username: 'admin-detail-reader', roleKey: 'admin' });
+  const pendingDetail = readApprovalDetail(db, admin, requested.id);
+  assert.equal(pendingDetail.id, requested.id, 'approval.read is an explicit visibility grant even without decide authority');
+  assert.equal(pendingDetail.status, 'pending');
+  assert.equal(pendingDetail.requestReason, 'harga khusus pelanggan lama');
+  assert.equal(pendingDetail.requesterDeviceId, cashier.deviceId);
+
+  const decided = decideApproval(db, owner, requested.id, 'approve', 'layak disetujui');
+  assert.match(decided.code ?? '', /^\d{6}$/);
+  const detail = readApprovalDetail(db, owner, requested.id);
+  assert.equal(detail.status, 'approved');
+  assert.equal(detail.approverUserId, owner.userId);
+  assert.equal(detail.approverDeviceId, owner.deviceId);
+  assert.equal(detail.decisionReason, 'layak disetujui');
+  assert.equal(typeof detail.decidedAt, 'string');
+  assert.equal(typeof detail.codeExpiresAt, 'string');
+  assert.equal(Object.prototype.hasOwnProperty.call(detail, 'code'), false);
+  assert.equal(Object.values(detail).includes(decided.code), false, 'plaintext code must not be re-readable as a value');
+  assert.throws(() => readApprovalDetail(db, cashier, requested.id), /access denied/);
+  assert.throws(() => readApprovalDetail(db, owner, `${requested.id}-missing`), /not found/);
+});
+
+test('approval queue lazily expires rows before applying the status filter', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const expired = requestApproval(db, cashier, saleRequestInput());
+  const live = requestApproval(db, cashier, saleRequestInput());
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?')
+    .run(new Date(Date.now() - 1000).toISOString(), expired.id);
+
+  assert.deepEqual(listApprovalQueue(db, owner, { status: 'pending' }).map((approval) => approval.id), [live.id]);
+  assert.deepEqual(listApprovalQueue(db, owner, { status: 'expired' }).map((approval) => approval.id), [expired.id]);
+  assert.equal(approvalRow(db, expired.id).status, 'expired');
+  assert.equal(approvalAuditRows(db, expired.id).some((row) => row.action === 'approval.expired'), true);
 });

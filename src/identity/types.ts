@@ -156,11 +156,22 @@ export interface ApprovalRecord {
   payloadSnapshot: Record<string, unknown>;
   payloadSummary: Record<string, unknown>;
   requesterUserId: string;
+  requesterDeviceId: string;
+  requesterLocationId: number | null;
+  requestReason: string;
   requestedAt: string;
   expiresAt: string;
   approverUserId: string | null;
+  approverDeviceId: string | null;
+  decisionReason: string | null;
+  decidedAt: string | null;
+  codeExpiresAt: string | null;
   wrongAttempts: number;
   consumedAt: string | null;
+  consumedBy: string | null;
+  revokedAt: string | null;
+  revokedBy: string | null;
+  revokeReason: string | null;
 }
 
 export interface ApprovalConsumeInput {

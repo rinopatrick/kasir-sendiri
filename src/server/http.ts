@@ -19,7 +19,7 @@ import {
   updateRole,
   updateUser,
 } from '../identity/admin-service.ts';
-import { decideApproval, requestApproval } from '../identity/approvals.ts';
+import { cancelOrRevokeApproval, decideApproval, listApprovalQueue, readApprovalDetail, requestApproval, type ApprovalQueueFilter } from '../identity/approvals.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { canAccessLocation, requireCapability } from '../identity/authorization.ts';
 import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
@@ -500,24 +500,7 @@ function handleChangeSecret(context: RouteContext): { status: number; body: Reco
   const body = asRecord(context.body);
   const currentPassword = body.currentPassword;
   if (typeof currentPassword !== 'string' || currentPassword.length === 0) validationError(new TypeError('currentPassword must be non-empty string'));
-  try {
-    assertLoginAllowed(context.db, actor.username, actor.deviceId);
-  } catch (error) {
-    if (error instanceof Error && error.message === 'login temporarily locked') {
-      auditReauth(context, actor, 'auth.reauth.failure', 'denied');
-      throw new ApiError(423, 'locked', 'reauthentication temporarily locked');
-    }
-    throw error;
-  }
-  const user = context.db.prepare('SELECT password_verifier FROM auth_users WHERE id = ?')
-    .get(actor.userId) as { password_verifier: string } | undefined;
-  if (!user || !verifyPassword(currentPassword, user.password_verifier)) {
-    withImmediateTransaction(context.db, () => {
-      registerLoginFailure(context.db, actor.username, actor.deviceId);
-      auditReauth(context, actor, 'auth.reauth.failure', 'denied');
-    });
-    throw new ApiError(403, 'reauthentication_failed', 'reauthentication failed');
-  }
+  beginPasswordReauthentication(context, actor, currentPassword);
 
   const hasPassword = body.password !== undefined;
   const hasPin = body.pin !== undefined;
@@ -539,7 +522,6 @@ function handleChangeSecret(context: RouteContext): { status: number; body: Reco
 
   const rotated = withImmediateTransaction(context.db, () => {
     const nowIso = new Date().toISOString();
-    clearLoginFailures(context.db, actor.username, actor.deviceId);
     if (passwordVerifier !== null) {
       context.db.prepare('UPDATE auth_users SET password_verifier = ?, must_change_password = 0, updated_at = ? WHERE id = ?')
         .run(passwordVerifier, nowIso, actor.userId);
@@ -549,7 +531,7 @@ function handleChangeSecret(context: RouteContext): { status: number; body: Reco
         .run(pinVerifier, nowIso, actor.userId);
     }
     const replacement = rotateSessionForCredentialChange(context.db, actor.sessionId, 'credential_changed');
-    auditReauth(context, actor, 'auth.reauth.success', 'success');
+    completePasswordReauthentication(context, actor);
     writeAuditEvent(context.db, {
       actor,
       action: 'auth.secret.change',
@@ -1097,6 +1079,84 @@ function handleRequestApproval(context: RouteContext): { status: number; body: u
   }
 }
 
+function singleQueryValue(url: URL, key: string): string | undefined {
+  const values = url.searchParams.getAll(key);
+  if (values.length > 1) throw new TypeError(`${key} query parameter must appear at most once`);
+  return values[0];
+}
+
+function approvalQueueFilterFromRequest(context: RouteContext): ApprovalQueueFilter {
+  const url = new URL(context.request.url ?? '/', 'http://localhost');
+  const keys = new Set(url.searchParams.keys());
+  for (const key of keys) {
+    if (key !== 'status') throw new TypeError('approval queue query contains unknown fields');
+  }
+  const status = singleQueryValue(url, 'status');
+  if (status === undefined) return {};
+  // Runtime validation of the wire string happens in the approval service so
+  // route parsing cannot become a second, divergent policy source.
+  return { status: status as ApprovalQueueFilter['status'] };
+}
+
+function approvalReadError(error: unknown): never {
+  if (error instanceof Error) {
+    if (error.message === 'approval not found') throw new ApiError(404, 'not_found', 'resource not found');
+    if (error.message === 'access denied') throw new ApiError(403, 'forbidden', 'access denied');
+  }
+  validationError(error);
+}
+
+function handleApprovalQueue(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    return { status: 200, body: listApprovalQueue(context.db, actor, approvalQueueFilterFromRequest(context)) };
+  } catch (error) {
+    approvalReadError(error);
+  }
+}
+
+function handleApprovalDetail(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    return { status: 200, body: { approval: readApprovalDetail(context.db, actor, context.params.id) } };
+  } catch (error) {
+    approvalReadError(error);
+  }
+}
+
+function cancelOrRevokeError(error: unknown): never {
+  if (error instanceof Error) {
+    if (error.message === 'approval not found') throw new ApiError(404, 'not_found', 'resource not found');
+    if (error.message === 'access denied' || error.message === 'only the requester can cancel this approval') {
+      throw new ApiError(403, 'forbidden', 'access denied');
+    }
+    if ([
+      'approval expired',
+      'approval is not pending',
+      'approval is not pending or approved',
+      'approval already consumed',
+    ].includes(error.message)) {
+      throw new ApiError(409, 'conflict', error.message);
+    }
+  }
+  validationError(error);
+}
+
+function handleApprovalCancel(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    const body = context.body === undefined ? {} : asRecord(context.body);
+    for (const key of Object.keys(body)) {
+      if (key !== 'reason') throw new TypeError('approval cancellation contains unknown fields');
+    }
+    const reason = optionalText(body, 'reason');
+    const approval = cancelOrRevokeApproval(context.db, actor, context.params.id, reason);
+    return { status: 200, body: { approval } };
+  } catch (error) {
+    cancelOrRevokeError(error);
+  }
+}
+
 /**
  * Password reauthentication for approval decisions, following the exact
  * change-secret trust pattern: throttled through the shared login failure
@@ -1104,7 +1164,20 @@ function handleRequestApproval(context: RouteContext): { status: number; body: u
  * failure counter. The approver password is verified in memory only and never
  * persisted, logged, or echoed.
  */
-function assertDecisionReauthentication(context: RouteContext, actor: ActorContext, password: unknown): void {
+/**
+ * Begins password reauthentication before any sensitive state transition. This
+ * deliberately shares the login failure namespaces in both dimensions:
+ * per-account/device counter for credential brute force and the failure-only
+ * source ceiling for cross-account spraying. Successful reauthentication does
+ * not clear or consume source budget; only failures do.
+ */
+function beginPasswordReauthentication(context: RouteContext, actor: ActorContext, password: unknown): void {
+  const sourceKey = loginAttemptThrottleKey(context.db, context.networkContext, context.deviceSecret);
+  const sourceDecision = checkLoginSourceAttempt(context.db, sourceKey);
+  if (!sourceDecision.allowed) {
+    if (sourceDecision.becameLocked) auditReauth(context, actor, 'auth.reauth.failure', 'denied');
+    throw new ApiError(423, 'locked', 'reauthentication temporarily locked');
+  }
   try {
     assertLoginAllowed(context.db, actor.username, actor.deviceId);
   } catch (error) {
@@ -1116,17 +1189,32 @@ function assertDecisionReauthentication(context: RouteContext, actor: ActorConte
   }
   const user = context.db.prepare('SELECT password_verifier FROM auth_users WHERE id = ?')
     .get(actor.userId) as { password_verifier: string } | undefined;
-  if (!user || typeof password !== 'string' || password.length === 0 || !verifyPassword(password, user.password_verifier)) {
+  const shapeValid = typeof password === 'string' && password.length > 0;
+  // Verify a fixed-shape candidate even when the field is missing so malformed
+  // input and a wrong password follow the same expensive failure path rather
+  // than creating a practical shape/timing oracle. The explicit shapeValid
+  // conjunct means that candidate can never authenticate by coincidence.
+  const candidate = shapeValid ? password as string : 'reauthentication-probe';
+  const passwordMatches = user !== undefined && verifyPassword(candidate, user.password_verifier);
+  if (!shapeValid || !passwordMatches) {
     withImmediateTransaction(context.db, () => {
       registerLoginFailure(context.db, actor.username, actor.deviceId);
+      recordLoginSourceFailure(context.db, sourceKey);
       auditReauth(context, actor, 'auth.reauth.failure', 'denied');
     });
     throw new ApiError(403, 'reauthentication_failed', 'reauthentication failed');
   }
-  withImmediateTransaction(context.db, () => {
-    clearLoginFailures(context.db, actor.username, actor.deviceId);
-    auditReauth(context, actor, 'auth.reauth.success', 'success');
-  });
+}
+
+/** Completes an already verified reauthentication inside the caller's atomic transition. */
+function completePasswordReauthentication(context: RouteContext, actor: ActorContext): void {
+  clearLoginFailures(context.db, actor.username, actor.deviceId);
+  auditReauth(context, actor, 'auth.reauth.success', 'success');
+}
+
+function assertDecisionReauthentication(context: RouteContext, actor: ActorContext, password: unknown): void {
+  beginPasswordReauthentication(context, actor, password);
+  withImmediateTransaction(context.db, () => completePasswordReauthentication(context, actor));
 }
 
 function handleApprovalDecision(context: RouteContext): { status: number; body: unknown } {
@@ -1273,7 +1361,10 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     // which is what the registry's dynamicByActionType contract means. Queue,
     // detail, cancel, and audit read surfaces remain the later queue-API task.
     requiredRoute('POST', '/api/approvals', 'approval.request', true, handleRequestApproval),
+    requiredRoute('GET', '/api/approvals', 'approval.read', false, handleApprovalQueue),
+    requiredRoute('GET', '/api/approvals/:id', 'approval.read', false, handleApprovalDetail),
     requiredRoute('POST', '/api/approvals/:id/decision', 'approval.decide.sale.price_override', true, handleApprovalDecision),
+    requiredRoute('POST', '/api/approvals/:id/cancel', 'approval.request', true, handleApprovalCancel),
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),

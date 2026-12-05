@@ -35,11 +35,17 @@ test('permission and public registries explicitly classify every route exactly o
   assert.ok(routes.length > 0);
   const actual = routes.map((route) => `${route.method} ${route.path} ${route.auth} ${route.permission ?? 'public'}`).sort();
   // Extended administration routes join the implemented expectation exactly as
-  // their HTTP handlers land: task 10 implemented approval request and decision;
-  // the queue/detail/cancel/audit surfaces remain registered-but-unimplemented.
+  // their HTTP handlers land. The audit read/export surfaces are added to this
+  // list only when their handlers land.
+  const implementedExtendedRouteKeys = new Set([
+    'POST /api/approvals',
+    'GET /api/approvals',
+    'GET /api/approvals/:id',
+    'POST /api/approvals/:id/decision',
+    'POST /api/approvals/:id/cancel',
+  ]);
   const implementedExtendedRoutes = EXTENDED_ADMIN_ROUTE_PERMISSIONS.filter((route) =>
-    (route.method === 'POST' && route.path === '/api/approvals')
-    || (route.method === 'POST' && route.path === '/api/approvals/:id/decision'));
+    implementedExtendedRouteKeys.has(`${route.method} ${route.path}`));
   const expectedRequired = [...ROUTE_PERMISSIONS, ...AUTH_ROUTE_PERMISSIONS, ...implementedExtendedRoutes]
     .map((route) => `${route.method} ${route.path} required ${route.permission}`);
   const expectedPublic = PUBLIC_ROUTES.map((route) => `${route.method} ${route.path} public public`);

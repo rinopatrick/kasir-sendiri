@@ -173,15 +173,39 @@ function pinVerifier(): string {
   return cachedPinVerifier;
 }
 
-function insertCashier(db: DatabaseSync): { id: string; username: string } {
-  const id = 'usr_cashier_http';
+function insertTestIdentityUser(
+  db: DatabaseSync,
+  input: {
+    id: string;
+    username: string;
+    roleKey?: 'owner' | 'admin' | 'cashier' | null;
+    permissions?: readonly string[];
+    locationScopeMode?: 'all' | 'selected';
+    locationScopes?: readonly number[];
+  },
+): { id: string; username: string } {
   db.prepare(`
     INSERT INTO auth_users(id, username, display_name, status, password_verifier, pin_verifier, pin_enabled, location_scope_mode, auth_version)
-    VALUES (?, 'cashier', 'Counter Cashier', 'active', ?, NULL, 0, 'all', 1)
-  `).run(id, cashierVerifier());
-  db.prepare('INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES (?, ?, ?)')
-    .run(id, roleId(db, 'cashier'), id);
-  return { id, username: 'cashier' };
+    VALUES (?, ?, ?, 'active', ?, NULL, 0, ?, 1)
+  `).run(input.id, input.username, `User ${input.username}`, cashierVerifier(), input.locationScopeMode ?? 'all');
+  for (const locationId of input.locationScopes ?? []) {
+    db.prepare('INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (?, ?)').run(input.id, locationId);
+  }
+  if (input.roleKey !== null && input.roleKey !== undefined) {
+    db.prepare('INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES (?, ?, ?)')
+      .run(input.id, roleId(db, input.roleKey), input.id);
+  }
+  for (const permission of input.permissions ?? []) {
+    db.prepare(`
+      INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by)
+      VALUES (?, ?, 'allow', 'http test fixture explicit capability', ?)
+    `).run(input.id, permission, input.id);
+  }
+  return { id: input.id, username: input.username };
+}
+
+function insertCashier(db: DatabaseSync): { id: string; username: string } {
+  return insertTestIdentityUser(db, { id: 'usr_cashier_http', username: 'cashier', roleKey: 'cashier' });
 }
 
 async function loginWithPasswordOnFixture(
@@ -192,13 +216,31 @@ async function loginWithPasswordOnFixture(
   return callRaw(fixture.port, 'POST', '/api/auth/login', { username, password }, { cookies: deviceOnlyCookies(fixture) });
 }
 
-async function loginCashier(fixture: Fixture): Promise<{ cookies: CookieJar; csrfToken: string; userId: string }> {
-  const cashier = insertCashier(fixture.db);
-  const login = await loginWithPasswordOnFixture(fixture, cashier.username, CASHIER_PASSWORD);
-  assert.equal(login.status, 200);
+async function loginFixtureUser(fixture: Fixture, username: string): Promise<{ cookies: CookieJar; csrfToken: string }> {
+  const login = await loginWithPasswordOnFixture(fixture, username, CASHIER_PASSWORD);
+  assert.equal(login.status, 200, login.text);
   const cookies = deviceOnlyCookies(fixture);
   storeCookies(cookies, login.headers);
-  return { cookies, csrfToken: login.json.csrfToken, userId: cashier.id };
+  return { cookies, csrfToken: login.json.csrfToken };
+}
+
+async function loginCashier(fixture: Fixture): Promise<{ cookies: CookieJar; csrfToken: string; userId: string }> {
+  const cashier = insertCashier(fixture.db);
+  const login = await loginFixtureUser(fixture, cashier.username);
+  return { ...login, userId: cashier.id };
+}
+
+function callAs(
+  fixture: Fixture,
+  auth: { cookies: CookieJar; csrfToken: string },
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<RawResponse> {
+  return callRaw(fixture.port, method, path, body, {
+    cookies: auth.cookies,
+    headers: { 'x-csrf-token': auth.csrfToken },
+  });
 }
 
 function bootstrapActor(fixture: Fixture): ActorContext {
@@ -1090,6 +1132,180 @@ test('change-secret reauthentication failures are throttled like login brute for
   assert.match(lockedCorrect.json.error, /locked/i);
   assert.equal((fixture.db.prepare('SELECT auth_version FROM auth_users WHERE username = ?').get(OWNER_USERNAME) as { auth_version: number }).auth_version, 1);
   assert.ok(auditRows(fixture.db).filter((row) => row.action === 'auth.reauth.failure').length >= 2);
+});
+
+// ---------------------------------------------------------------------------
+// Task 11 approval queue/detail/cancel API
+// ---------------------------------------------------------------------------
+
+function saleApprovalApiRequest(locationId = 1, reason = 'harga khusus'): Record<string, unknown> {
+  return {
+    actionType: 'sale.price_override',
+    reason,
+    payload: {
+      locationId,
+      cashSessionId: 1,
+      lines: [{ itemId: 1, qty: 2, unitPrice: 11000 }],
+      payments: [{ channelCode: 'cash', amount: 22000 }],
+    },
+  };
+}
+
+async function createSaleApproval(
+  fixture: Fixture,
+  cashierAuth: { cookies: CookieJar; csrfToken: string },
+  locationId = 1,
+  reason = 'harga khusus',
+): Promise<RawResponse> {
+  const response = await callAs(fixture, cashierAuth, 'POST', '/api/approvals', saleApprovalApiRequest(locationId, reason));
+  assert.equal(response.status, 201, response.text);
+  return response;
+}
+
+function containsExactKeyOrValue(value: unknown, key: string, expected: unknown): boolean {
+  if (Array.isArray(value)) return value.some((entry) => containsExactKeyOrValue(entry, key, expected));
+  if (typeof value !== 'object' || value === null) return value === expected;
+  return Object.entries(value as Record<string, unknown>).some(([entryKey, entry]) => entryKey === key || containsExactKeyOrValue(entry, key, expected));
+}
+
+test('approval queue API shows decision context but never plaintext code after creation or decision response', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const cashierAuth = await loginCashier(fixture);
+  const ownerAuth = { cookies: fixture.cookies, csrfToken: fixture.csrfToken };
+
+  const created = await createSaleApproval(fixture, cashierAuth);
+  const approvalId = created.json.approval.id;
+  assert.equal(created.json.approval.payloadSummary.reason, 'harga khusus');
+  assert.equal('code' in created.json.approval, false);
+
+  const queue = await callAs(fixture, ownerAuth, 'GET', '/api/approvals?status=pending');
+  assert.equal(queue.status, 200, queue.text);
+  assert.equal(Array.isArray(queue.json), true);
+  const queued = queue.json.find((approval: any) => approval.id === approvalId);
+  assert.ok(queued, 'created approval missing from pending owner queue');
+  assert.equal(queued.payloadSummary.reason, 'harga khusus');
+  assert.equal('code' in queued, false);
+  assert.equal(queued.payloadSnapshot.locationId, 1);
+  assert.equal(typeof queued.expiresAt, 'string');
+  assert.equal(typeof queued.requesterDeviceId, 'string');
+
+  const decision = await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${approvalId}/decision`, {
+    decision: 'approve',
+    reason: 'ok',
+    password: OWNER_PASSWORD,
+  });
+  assert.equal(decision.status, 200, decision.text);
+  assert.match(decision.json.code, /^\d{6}$/);
+  const plaintextCode = decision.json.code;
+
+  const detail = await callAs(fixture, ownerAuth, 'GET', `/api/approvals/${approvalId}`);
+  assert.equal(detail.status, 200, detail.text);
+  assert.equal(detail.json.approval.status, 'approved');
+  assert.equal(detail.json.approval.decisionReason, 'ok');
+  assert.equal(typeof detail.json.approval.codeExpiresAt, 'string');
+  assert.equal(containsExactKeyOrValue(detail.json, 'code', plaintextCode), false, 'detail must never echo the plaintext code or key');
+  const approvedQueue = await callAs(fixture, ownerAuth, 'GET', '/api/approvals?status=approved');
+  assert.equal(approvedQueue.status, 200);
+  assert.equal(containsExactKeyOrValue(approvedQueue.json, 'code', plaintextCode), false, 'queue must never echo the plaintext code or key');
+});
+
+test('approval queue API filters to the reader decide scope and validates query shape', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const cashierAuth = await loginCashier(fixture);
+  const ownerAuth = { cookies: fixture.cookies, csrfToken: fixture.csrfToken };
+  const local = await createSaleApproval(fixture, cashierAuth, 1, 'lokal');
+  const branch = await createSaleApproval(fixture, cashierAuth, 2, 'cabang');
+
+  insertTestIdentityUser(fixture.db, {
+    id: 'usr_scoped_approval_http',
+    username: 'scoped-approver',
+    roleKey: 'cashier',
+    permissions: ['approval.read', 'approval.decide.sale.price_override'],
+    locationScopeMode: 'selected',
+    locationScopes: [1],
+  });
+  const scopedAuth = await loginFixtureUser(fixture, 'scoped-approver');
+  const scopedQueue = await callAs(fixture, scopedAuth, 'GET', '/api/approvals?status=pending');
+  assert.equal(scopedQueue.status, 200, scopedQueue.text);
+  assert.deepEqual(scopedQueue.json.map((approval: any) => approval.id), [local.json.approval.id]);
+  assert.equal(scopedQueue.text.includes(branch.json.approval.id), false, 'out-of-scope approval id must not appear in the queue');
+
+  insertTestIdentityUser(fixture.db, { id: 'usr_admin_queue_http', username: 'admin-queue', roleKey: 'admin' });
+  const adminAuth = await loginFixtureUser(fixture, 'admin-queue');
+  const adminQueue = await callAs(fixture, adminAuth, 'GET', '/api/approvals?status=pending');
+  assert.equal(adminQueue.status, 200, adminQueue.text);
+  assert.deepEqual(adminQueue.json, [], 'admin approval.read alone must not turn the approver worklist into decide visibility');
+
+  assert.equal((await callAs(fixture, ownerAuth, 'GET', '/api/approvals?status=bogus')).status, 400);
+  assert.equal((await callAs(fixture, ownerAuth, 'GET', '/api/approvals?status=pending&status=approved')).status, 400);
+  assert.equal((await callAs(fixture, ownerAuth, 'GET', '/api/approvals?unexpected=1')).status, 400);
+});
+
+test('approval cancel endpoint cancels own pending request and revokes through decide permission with reason', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const cashierAuth = await loginCashier(fixture);
+  const ownerAuth = { cookies: fixture.cookies, csrfToken: fixture.csrfToken };
+  insertTestIdentityUser(fixture.db, { id: 'usr_admin_cancel_http', username: 'admin-cancel', roleKey: 'admin' });
+  const adminAuth = await loginFixtureUser(fixture, 'admin-cancel');
+
+  const own = await createSaleApproval(fixture, cashierAuth);
+  const ownId = own.json.approval.id;
+  assert.equal((await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${ownId}/cancel`, {})).status, 400, 'revoke reason is required');
+  const adminRevoke = await callAs(fixture, adminAuth, 'POST', `/api/approvals/${ownId}/cancel`, { reason: 'admin mencoba' });
+  assert.equal(adminRevoke.status, 403, adminRevoke.text);
+  const cancelled = await callAs(fixture, cashierAuth, 'POST', `/api/approvals/${ownId}/cancel`, {});
+  assert.equal(cancelled.status, 200, cancelled.text);
+  assert.equal(cancelled.json.approval.status, 'cancelled');
+
+  const pending = await createSaleApproval(fixture, cashierAuth);
+  const pendingRevoked = await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${pending.json.approval.id}/cancel`, { reason: 'owner membatalkan' });
+  assert.equal(pendingRevoked.status, 200, pendingRevoked.text);
+  assert.equal(pendingRevoked.json.approval.status, 'revoked');
+
+  const approved = await createSaleApproval(fixture, cashierAuth);
+  const approvedId = approved.json.approval.id;
+  const decision = await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${approvedId}/decision`, {
+    decision: 'approve', reason: 'setuju', password: OWNER_PASSWORD,
+  });
+  assert.equal(decision.status, 200, decision.text);
+  const approvedRevoked = await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${approvedId}/cancel`, { reason: 'kode tidak jadi dipakai' });
+  assert.equal(approvedRevoked.status, 200, approvedRevoked.text);
+  assert.equal(approvedRevoked.json.approval.status, 'revoked');
+  const lifecycle = fixture.db.prepare(`
+    SELECT action FROM audit_events WHERE approval_id = ? AND action IN ('approval.revoked', 'approval.revoke_denied') ORDER BY id
+  `).all(approvedId) as Array<{ action: string }>;
+  assert.deepEqual(lifecycle.map((row) => row.action), ['approval.revoked']);
+});
+
+test('approval decision reauthentication uses the failure-only source spray ceiling shared with password reauthentication', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const cashierAuth = await loginCashier(fixture);
+  const ownerAuth = { cookies: fixture.cookies, csrfToken: fixture.csrfToken };
+  fixture.db.prepare('INSERT OR REPLACE INTO auth_config(key, value_json, updated_by) VALUES (?, ?, NULL)')
+    .run('login.sourceMaxAttempts', '1');
+  const created = await createSaleApproval(fixture, cashierAuth);
+  const approvalId = created.json.approval.id;
+
+  const wrong = await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${approvalId}/decision`, {
+    decision: 'approve', reason: 'ok', password: 'definitely wrong password',
+  });
+  assert.equal(wrong.status, 403);
+  const correctAfterSourceFailure = await callAs(fixture, ownerAuth, 'POST', `/api/approvals/${approvalId}/decision`, {
+    decision: 'approve', reason: 'ok', password: OWNER_PASSWORD,
+  });
+  assert.equal(correctAfterSourceFailure.status, 423, 'the second attempt must close the fixed failure-only source window before password verification');
+  assert.equal((fixture.db.prepare('SELECT status FROM approvals WHERE id = ?').get(approvalId) as { status: string }).status, 'pending');
+
+  const changeSecret = await authedCall(fixture, 'POST', '/api/auth/change-secret', {
+    currentPassword: OWNER_PASSWORD,
+    password: NEW_OWNER_PASSWORD,
+  });
+  assert.equal(changeSecret.status, 423, 'change-secret reauthentication must not bypass the same source spray ceiling');
+  assert.equal(auditText(fixture.db).includes('definitely wrong password'), false);
 });
 
 test('bootstrap owner rejects non-loopback first boot by default', (t) => {

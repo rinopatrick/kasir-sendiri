@@ -454,6 +454,39 @@ test('authenticated middleware denial audits are capped per actor permission win
   assert.deepEqual(afters.map((after) => after.suppressedAuthenticatedDenials), [0, 0, 0, 0, 2]);
 });
 
+test('late distinct permission keys are not re-armed by the actor window edge', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  const probeAuth = await loginPermissionlessUser(port, db, ownerAuth, { id: 'usr_late_key_denial_probe', username: 'late-key-denial-probe' });
+
+  const realNow = Date.now;
+  const base = realNow();
+  try {
+    Date.now = () => base;
+    assert.equal((await call(port, 'GET', '/api/bootstrap', undefined, probeAuth)).status, 403);
+
+    Date.now = () => base + 30_000;
+    for (let index = 0; index < 5; index += 1) {
+      assert.equal((await call(port, 'GET', '/api/transfers', undefined, probeAuth)).status, 403);
+    }
+
+    Date.now = () => base + 61_000;
+    assert.equal((await call(port, 'GET', '/api/transfers', undefined, probeAuth)).status, 403);
+
+    Date.now = () => base + 91_000;
+    assert.equal((await call(port, 'GET', '/api/transfers', undefined, probeAuth)).status, 403);
+  } finally {
+    Date.now = realNow;
+  }
+
+  const rows = actorAuthorizationDenials(db, 'usr_late_key_denial_probe')
+    .filter((row) => row.object_id === '/api/transfers');
+  assert.equal(rows.length, 5, 'the actor-window reset must not re-arm a permission key whose own sixty-second window is still active');
+  const afters = rows.map(denialAfter);
+  assert.deepEqual(afters.map((after) => after.suppressedAuthenticatedDenials), [0, 0, 0, 0, 2]);
+});
+
 test('distinct permission probes retain detail while same-key spam is compactly accounted', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });

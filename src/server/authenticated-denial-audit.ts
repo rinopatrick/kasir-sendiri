@@ -9,11 +9,16 @@ const AUTHENTICATED_DENIAL_MAX_PER_ACTOR = 64;
 const UNREGISTERED_PERMISSION_BUCKET = '(unregistered-permission)';
 const PERMISSION_KEY_SET = new Set(PERMISSION_KEYS);
 
-interface AuthenticatedDenialWindow {
+interface PermissionDenialWindow {
   startedAt: number;
   audited: number;
+}
+
+interface AuthenticatedDenialWindow {
+  actorWindowStartedAt: number;
+  audited: number;
   suppressed: number;
-  auditedByPermission: Map<string, number>;
+  auditedByPermission: Map<string, PermissionDenialWindow>;
 }
 
 interface AuthenticatedDenialAdmission {
@@ -35,45 +40,65 @@ function boundedPermissionBucket(permissionKey: string): string {
  * rows. Detail is keyed by actor|permission because the action is constant for
  * every row while `after.permission` is the forensic dimension that
  * distinguishes independent probes. Each actor has one fixed sixty-second
- * window shared by all per-key counters, so expiring or evicting an actor
- * cannot re-arm a key inside the same window. Four rows are emitted per
- * permission key, subject to a sixty-four-row actor backstop.
+ * global backstop window, while each actor|permission detail counter has its
+ * own fixed sixty-second window anchored at that key's first use. Resetting or
+ * evicting the actor backstop never clears an active per-key window, so window
+ * edges cannot re-arm a key early. Four rows are emitted per permission key,
+ * subject to a sixty-four-row actor backstop.
  *
  * Suppressed denials increment one actor-wide carry-over counter. The next
  * emitted row for that actor reports and clears the count even when that row
  * is for a different permission; this keeps accounting complete without
  * storing unbounded per-key spam. A window carrying a non-zero count is
- * retained until a later row can carry it, while zero-count expired windows
- * are evicted only after their window has ended.
+ * retained until a later row can carry it. Zero-count actor state is evicted
+ * only after both its backstop window and every detail window have ended.
  */
 function createAuthenticatedDenialLimiter(): AuthenticatedDenialLimiter {
   const windows = new Map<string, AuthenticatedDenialWindow>();
   return (actorUserId, permissionKey) => {
     const now = Date.now();
+    const expired = (startedAt: number): boolean => now - startedAt >= AUTHENTICATED_DENIAL_WINDOW_MS;
     for (const [key, state] of windows) {
-      if (now - state.startedAt >= AUTHENTICATED_DENIAL_WINDOW_MS && state.suppressed === 0) windows.delete(key);
+      if (state.suppressed !== 0 || !expired(state.actorWindowStartedAt)) continue;
+      let hasActivePermissionWindow = false;
+      for (const [permission, permissionState] of state.auditedByPermission) {
+        if (expired(permissionState.startedAt)) state.auditedByPermission.delete(permission);
+        else hasActivePermissionWindow = true;
+      }
+      if (!hasActivePermissionWindow) windows.delete(key);
     }
 
     let state = windows.get(actorUserId);
-    if (state === undefined || now - state.startedAt >= AUTHENTICATED_DENIAL_WINDOW_MS) {
+    if (state === undefined) {
       state = {
-        startedAt: now,
+        actorWindowStartedAt: now,
         audited: 0,
-        suppressed: state?.suppressed ?? 0,
+        suppressed: 0,
         auditedByPermission: new Map(),
       };
       windows.set(actorUserId, state);
+    } else if (expired(state.actorWindowStartedAt)) {
+      // The global backstop rolls into a new window independently. Active
+      // per-key windows intentionally survive this edge so a late key cannot
+      // be re-armed before its own sixty seconds have elapsed.
+      state.actorWindowStartedAt = now;
+      state.audited = 0;
     }
 
     const permissionBucket = boundedPermissionBucket(permissionKey);
-    const auditedForPermission = state.auditedByPermission.get(permissionBucket) ?? 0;
-    if (state.audited >= AUTHENTICATED_DENIAL_MAX_PER_ACTOR || auditedForPermission >= AUTHENTICATED_DENIAL_MAX_PER_PERMISSION) {
+    let permissionState = state.auditedByPermission.get(permissionBucket);
+    if (permissionState === undefined || expired(permissionState.startedAt)) {
+      permissionState = { startedAt: now, audited: 0 };
+      state.auditedByPermission.set(permissionBucket, permissionState);
+    }
+
+    if (state.audited >= AUTHENTICATED_DENIAL_MAX_PER_ACTOR || permissionState.audited >= AUTHENTICATED_DENIAL_MAX_PER_PERMISSION) {
       state.suppressed += 1;
       return { write: false, suppressed: 0 };
     }
 
     state.audited += 1;
-    state.auditedByPermission.set(permissionBucket, auditedForPermission + 1);
+    permissionState.audited += 1;
     const suppressed = state.suppressed;
     state.suppressed = 0;
     return { write: true, suppressed };

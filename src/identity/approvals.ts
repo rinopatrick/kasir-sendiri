@@ -12,9 +12,12 @@ const DEFAULT_CODE_EXPIRY_MINUTES = 10;
 const MIN_CODE_EXPIRY_MINUTES = 5;
 const MAX_CODE_EXPIRY_MINUTES = 15;
 const DEFAULT_MAX_WRONG_ATTEMPTS = 5;
-const MAX_WRONG_ATTEMPTS_BOUND = 10;
+const MAX_WRONG_ATTEMPTS_BOUND = 5;
 const ACTION_TYPE_PATTERN = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 const ACCESS_DENIED_MESSAGE = 'access denied';
+const VALIDATION_MARKER_PREFIX = 'approval-validation:v1';
+const VALIDATION_MARKER_NONCE_LENGTH = 36;
+const VALIDATION_MARKER_EXPIRY_LENGTH = 13;
 
 export interface ApprovalRequestInput {
   actionType: string;
@@ -177,6 +180,25 @@ function transitionToExpired(db: DatabaseSync, row: ApprovalRow): boolean {
   return true;
 }
 
+function auditDecisionDenied(
+  db: DatabaseSync,
+  actor: ActorContext,
+  approvalId: string,
+  reason: string,
+  after?: Record<string, unknown>,
+): void {
+  writeAuditEvent(db, {
+    actor,
+    action: 'approval.decide_denied',
+    objectType: 'approval',
+    objectId: approvalId,
+    outcome: 'denied',
+    reason,
+    approvalId,
+    after,
+  });
+}
+
 function decideCapabilityKey(actionType: string): string {
   return `approval.decide.${actionType}`;
 }
@@ -208,8 +230,10 @@ export function requestApproval(db: DatabaseSync, actor: ActorContext, input: Ap
   assertCapability(db, actor, 'approval.request');
 
   const reason = input.reason.trim();
+  // Canonicalize exactly once: both the stored snapshot and the bound hash derive
+  // from this single representation, so a mutating getter cannot split them.
   const payloadSnapshot = canonicalJson(input.payload);
-  const payloadHash = canonicalPayloadHash(input.payload);
+  const payloadHash = sha256Hex(payloadSnapshot);
   const payloadSummary = { ...(input.summary ?? {}), actionType: input.actionType, reason };
 
   return withinTransaction(db, () => {
@@ -275,18 +299,22 @@ export function decideApproval(
   const normalizedReason = reason.trim();
 
   const outcome = withinTransaction(db, (): DecisionOutcome => {
+    const deny = (message: string, after?: Record<string, unknown>): DecisionOutcome => {
+      auditDecisionDenied(db, actor, approvalId, message, after);
+      return { kind: 'error', message };
+    };
     const row = readApproval(db, approvalId);
-    if (!row) return { kind: 'error', message: 'approval not found' };
+    if (!row) return deny('approval not found');
     if ((row.status === 'pending' || row.status === 'approved') && isClockExpired(row.expires_at, Date.now())) {
       transitionToExpired(db, row);
-      return { kind: 'error', message: 'approval expired' };
+      return deny('approval expired', { status: 'expired' });
     }
-    if (row.status !== 'pending') return { kind: 'error', message: 'approval is not pending' };
+    if (row.status !== 'pending') return deny('approval is not pending', { status: row.status });
     if (row.requester_user_id === actor.userId) {
-      return { kind: 'error', message: 'requester cannot decide their own approval request' };
+      return deny('requester cannot decide their own approval request', { status: row.status });
     }
     const access = requireCapability(db, actor, decideCapabilityKey(row.action_type));
-    if (!access.allowed) return { kind: 'error', message: ACCESS_DENIED_MESSAGE };
+    if (!access.allowed) return deny(ACCESS_DENIED_MESSAGE, { status: row.status, actionType: row.action_type });
 
     const nowMs = Date.now();
     const decidedAt = new Date(nowMs).toISOString();
@@ -396,8 +424,84 @@ function validateConsumeInputShape(input: ApprovalConsumeInput): NormalizedConsu
 }
 
 type ConsumptionEvaluation =
-  | { ok: true; row: ApprovalRow }
-  | { ok: false; message: string };
+  | { ok: true; row: ApprovalRow; payloadHash: string }
+  | { ok: false; message: string; details?: Record<string, unknown>; spentValidationMarker?: string };
+
+// SQLite cannot commit an independent marker invalidation from inside a caller-owned
+// business transaction that later rolls back. The row update remains the persistent
+// invalidation for committed consume outcomes; these small process-local registries
+// close the rollback-reuse hole for the lifetime of the marker in the serving process.
+// They also fail closed across restart/deploy boundaries: a proof not issued by this
+// process is never accepted, so the caller must simply preflight again. Entries are
+// random nonces bounded by the approval/code expiry and are pruned lazily.
+const issuedValidationMarkers = new Map<string, number>();
+const spentValidationMarkers = new Map<string, number>();
+
+function pruneValidationMarkerMemory(nowMs: number): void {
+  for (const markers of [issuedValidationMarkers, spentValidationMarkers]) {
+    for (const [marker, expiresAtMs] of markers) {
+      if (!(expiresAtMs > nowMs)) markers.delete(marker);
+    }
+  }
+}
+
+function validationExpiryMs(row: ApprovalRow): number {
+  return parseTime(row.code_expires_at ?? row.expires_at);
+}
+
+function validationExpiryText(expiresAtMs: number): string {
+  return String(Math.trunc(expiresAtMs)).padStart(VALIDATION_MARKER_EXPIRY_LENGTH, '0');
+}
+
+function validationMarkerPrefixFor(payloadHash: string, input: NormalizedConsumeInput, expiresAtMs: number): string {
+  // Every bound component is represented by a fixed-length digest so the marker is
+  // compact, unambiguous, and does not duplicate session identifiers in the row.
+  return [
+    VALIDATION_MARKER_PREFIX,
+    payloadHash,
+    sha256Hex(input.idempotencyKey),
+    sha256Hex(input.actor.userId),
+    sha256Hex(input.actor.sessionId),
+    validationExpiryText(expiresAtMs),
+  ].join(':') + ':';
+}
+
+function newValidationMarker(payloadHash: string, input: NormalizedConsumeInput, expiresAtMs: number): string {
+  // The marker is deliberately distinct from the final idempotency record. It binds
+  // the immutable payload hash, caller consumption key, actor user/session, and
+  // validation expiry, while the random nonce makes every successful preflight a
+  // fresh proof.
+  return `${validationMarkerPrefixFor(payloadHash, input, expiresAtMs)}${randomUUID()}`;
+}
+
+function validationMarkerMatches(row: ApprovalRow, input: NormalizedConsumeInput, payloadHash: string, nowMs: number): boolean {
+  const marker = row.consume_idempotency_key;
+  if (marker === null) return false;
+  const expiresAtMs = validationExpiryMs(row);
+  if (!(expiresAtMs > nowMs)) return false;
+  pruneValidationMarkerMemory(nowMs);
+  if (!issuedValidationMarkers.has(marker) || spentValidationMarkers.has(marker)) return false;
+  const expectedPrefix = validationMarkerPrefixFor(payloadHash, input, expiresAtMs);
+  return marker.startsWith(expectedPrefix)
+    && marker.length === expectedPrefix.length + VALIDATION_MARKER_NONCE_LENGTH;
+}
+
+function spendValidationMarker(row: ApprovalRow, nowMs: number): void {
+  const marker = row.consume_idempotency_key;
+  if (marker === null) return;
+  pruneValidationMarkerMemory(nowMs);
+  issuedValidationMarkers.delete(marker);
+  spentValidationMarkers.set(marker, validationExpiryMs(row));
+}
+
+function invalidateSpentValidationMarker(db: DatabaseSync, approvalId: string, marker: string | undefined): void {
+  if (marker === undefined) return;
+  db.prepare(`
+    UPDATE approvals
+    SET consume_idempotency_key = NULL
+    WHERE id = ? AND status = 'approved' AND consumed_at IS NULL AND consume_idempotency_key = ?
+  `).run(approvalId, marker);
+}
 
 function auditConsumeDenied(
   db: DatabaseSync,
@@ -418,12 +522,18 @@ function auditConsumeDenied(
   });
 }
 
+function denialDetails(phase: 'validate' | 'consume', outcome: { details?: Record<string, unknown> }): Record<string, unknown> {
+  return { phase, ...(outcome.details ?? {}) };
+}
+
 /**
  * Evaluates whether the consume input may proceed against the current row.
- * In `preflight` mode wrong-attempt increments, denial audits, and lazy expiry
- * transitions are written inside the caller's transaction scope; in `inline`
- * mode the evaluation is read-only because the business transaction owns
- * commit/rollback and preflight already accounted for any code failure.
+ * In `preflight` mode wrong-attempt increments and lazy expiry transitions are
+ * written in the independent preflight transaction. In `inline` mode no code
+ * comparison may even begin unless a matching committed preflight marker exists;
+ * otherwise a caller transaction could use rollback as a free code oracle.
+ * Denial audit writes are performed by the caller so exactly one denial event is
+ * emitted for each validate/consume outcome.
  */
 function evaluateConsumption(db: DatabaseSync, input: NormalizedConsumeInput, mode: 'preflight' | 'inline'): ConsumptionEvaluation {
   const access = requireCapability(db, input.actor, 'approval.request');
@@ -445,69 +555,146 @@ function evaluateConsumption(db: DatabaseSync, input: NormalizedConsumeInput, mo
   if (row.payload_version !== CANONICAL_PAYLOAD_VERSION) return { ok: false, message: 'approval payload version is unsupported' };
   const payloadHash = canonicalPayloadHash(input.payload);
   if (payloadHash !== row.payload_hash) {
-    if (mode === 'preflight') {
-      auditConsumeDenied(db, input, 'approval payload mismatch', { attemptedPayloadHash: payloadHash });
-    }
-    return { ok: false, message: 'approval payload mismatch' };
+    return { ok: false, message: 'approval payload mismatch', details: { attemptedPayloadHash: payloadHash } };
   }
 
   if (Number(row.wrong_attempts) >= maxWrongAttempts(db)) return { ok: false, message: 'approval code locked' };
-  if (row.code_hash === null || row.code_salt === null) return { ok: false, message: 'invalid approval code' };
+  let spentValidationMarker: string | undefined;
+  if (mode === 'inline') {
+    if (!validationMarkerMatches(row, input, payloadHash, nowMs)) {
+      return { ok: false, message: 'approval consumption validation missing' };
+    }
+    spentValidationMarker = row.consume_idempotency_key ?? undefined;
+    // Spending happens before any code comparison. Even if the caller rolls back the
+    // database transaction, this process will not honor the same proof again; a fresh
+    // independent preflight is required for an exact retry.
+    spendValidationMarker(row, nowMs);
+  }
+  const proofSpentDetail = mode === 'inline' ? { validationProofSpent: true } : {};
+  if (row.code_hash === null || row.code_salt === null) {
+    return { ok: false, message: 'invalid approval code', details: proofSpentDetail, spentValidationMarker };
+  }
   if (row.code_expires_at !== null && isClockExpired(row.code_expires_at, nowMs)) {
-    return { ok: false, message: 'approval expired' };
+    return { ok: false, message: 'approval expired', details: proofSpentDetail, spentValidationMarker };
   }
 
   const candidateHash = sha256Hex(`${row.code_salt}:${input.code}`);
   if (!hashEquals(row.code_hash, candidateHash)) {
+    let wrongAttempts: number | undefined;
     if (mode === 'preflight') {
+      wrongAttempts = Number(row.wrong_attempts) + 1;
       db.prepare('UPDATE approvals SET wrong_attempts = wrong_attempts + 1 WHERE id = ?').run(row.id);
-      auditConsumeDenied(db, input, 'invalid approval code', { wrongAttempts: Number(row.wrong_attempts) + 1 });
     }
-    return { ok: false, message: 'invalid approval code' };
+    const details = wrongAttempts === undefined ? proofSpentDetail : { wrongAttempts };
+    return { ok: false, message: 'invalid approval code', details, spentValidationMarker };
   }
-  return { ok: true, row };
+  return { ok: true, row, payloadHash };
 }
 
 /**
  * Preflight validation before the business transaction starts. Runs outside any
- * caller transaction so wrong-attempt counting and denial audits commit
- * independently even when the business posting never runs or fails later.
+ * caller transaction so wrong-attempt counting, denial audits, and the persisted
+ * validation proof commit independently even when the business posting never runs
+ * or fails later. The marker is stored in `consume_idempotency_key` while
+ * consumed_at and the consume actor columns remain NULL; a successful consume
+ * atomically replaces it with the final consume metadata, so the proof cannot
+ * produce two committed consumes.
  */
 export function validateApprovalForConsumption(db: DatabaseSync, input: ApprovalConsumeInput): void {
   if (db.isTransaction) {
     throw new Error('validateApprovalForConsumption must not run inside a caller transaction: wrong-attempt counting must commit independently');
   }
   const normalized = validateConsumeInputShape(input);
-  const outcome = withImmediateTransaction(db, () => evaluateConsumption(db, normalized, 'preflight'));
+  const outcome = withImmediateTransaction(db, (): ConsumptionEvaluation => {
+    const evaluation = evaluateConsumption(db, normalized, 'preflight');
+    if (!evaluation.ok) {
+      auditConsumeDenied(db, normalized, evaluation.message, denialDetails('validate', evaluation));
+      return evaluation;
+    }
+
+    const row = evaluation.row;
+    const marker = newValidationMarker(evaluation.payloadHash, normalized, validationExpiryMs(row));
+    const persisted = db.prepare(`
+      UPDATE approvals
+      SET consume_idempotency_key = ?
+      WHERE id = ? AND status = 'approved' AND consumed_at IS NULL
+    `).run(marker, row.id);
+    if (Number(persisted.changes) !== 1) {
+      const failure: ConsumptionEvaluation = { ok: false, message: 'approval consumption validation conflict' };
+      auditConsumeDenied(db, normalized, failure.message, denialDetails('validate', failure));
+      return failure;
+    }
+    writeAuditEvent(db, {
+      actor: normalized.actor,
+      action: 'approval.consume_validated',
+      objectType: 'approval',
+      objectId: row.id,
+      outcome: 'success',
+      approvalId: row.id,
+      after: {
+        phase: 'validate',
+        payloadHash: evaluation.payloadHash,
+        validatedBy: normalized.actor.userId,
+        validationExpiresAt: row.code_expires_at ?? row.expires_at,
+      },
+      correlationId: normalized.idempotencyKey,
+    });
+    pruneValidationMarkerMemory(Date.now());
+    issuedValidationMarkers.set(marker, validationExpiryMs(row));
+    spentValidationMarkers.delete(marker);
+    return evaluation;
+  });
   if (!outcome.ok) throw new Error(outcome.message);
 }
 
 /**
  * Conditional exactly-once consume. When called inside the business transaction
- * the consume, its audit, and the business posting commit or roll back together.
- * When called standalone it performs the independent-commit preflight first and
- * then consumes in its own transaction.
+ * the consume, validation-marker invalidation, consume audit, and the business
+ * posting commit or roll back together. When called standalone it performs the
+ * independent-commit preflight first and then consumes in its own transaction.
  */
 export function consumeApproval(db: DatabaseSync, input: ApprovalConsumeInput): ApprovalRecord {
   const normalized = validateConsumeInputShape(input);
   if (!db.isTransaction) {
     validateApprovalForConsumption(db, input);
   }
-  return withinTransaction(db, () => {
+  const execution = withinTransaction(db, (): { error?: { message: string }; record?: ApprovalRecord } => {
     const outcome = evaluateConsumption(db, normalized, 'inline');
-    if (!outcome.ok) throw new Error(outcome.message);
+    if (!outcome.ok) {
+      invalidateSpentValidationMarker(db, normalized.approvalId, outcome.spentValidationMarker);
+      auditConsumeDenied(db, normalized, outcome.message, denialDetails('consume', outcome));
+      return { error: { message: outcome.message } };
+    }
     const row = outcome.row;
+    const idempotencyConflict = db.prepare('SELECT id FROM approvals WHERE consume_idempotency_key = ?').get(normalized.idempotencyKey) as { id: string } | undefined;
+    if (idempotencyConflict) {
+      invalidateSpentValidationMarker(db, row.id, row.consume_idempotency_key ?? undefined);
+      const message = 'consume idempotency key conflict';
+      auditConsumeDenied(db, normalized, message, { phase: 'consume', validationProofSpent: true });
+      return { error: { message } };
+    }
     const nowIso = new Date().toISOString();
     const updated = db.prepare(`
       UPDATE approvals
       SET status = 'consumed', consumed_at = ?, consumed_by = ?, consumed_session_id = ?, consume_idempotency_key = ?
       WHERE id = ? AND status = 'approved' AND consumed_at IS NULL
-    `).run(nowIso, normalized.actor.userId, normalized.actor.sessionId, normalized.idempotencyKey, row.id);
+        AND consume_idempotency_key = ?
+    `).run(
+      nowIso,
+      normalized.actor.userId,
+      normalized.actor.sessionId,
+      normalized.idempotencyKey,
+      row.id,
+      row.consume_idempotency_key,
+    );
     if (Number(updated.changes) !== 1) {
       const current = readApproval(db, row.id);
-      if (!current) throw new Error('approval not found');
-      if (current.status === 'consumed') throw new Error('approval already consumed');
-      throw new Error(`approval cannot be consumed while ${current.status}`);
+      let message = 'approval consumption validation missing';
+      if (!current) message = 'approval not found';
+      else if (current.status === 'consumed') message = 'approval already consumed';
+      else if (current.status !== 'approved') message = `approval cannot be consumed while ${current.status}`;
+      auditConsumeDenied(db, normalized, message, { phase: 'consume' });
+      return { error: { message } };
     }
     writeAuditEvent(db, {
       actor: normalized.actor,
@@ -522,8 +709,10 @@ export function consumeApproval(db: DatabaseSync, input: ApprovalConsumeInput): 
     });
     const consumedRow = readApproval(db, row.id);
     if (!consumedRow) throw new Error('approval not found');
-    return toRecord(consumedRow);
+    return { record: toRecord(consumedRow) };
   });
+  if (execution.error) throw new Error(execution.error.message);
+  return execution.record as ApprovalRecord;
 }
 
 // ---------------------------------------------------------------------------

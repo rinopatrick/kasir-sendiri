@@ -155,30 +155,56 @@ test('canonicalJson is stable across key ordering and nested objects but arrays 
   assert.equal(canonicalJson({ b: 1, a: 2 }), '{"a":2,"b":1}');
 });
 
-test('canonicalJson normalizes numbers to decimal strings with at most 6 fraction digits', () => {
+test('canonicalJson uses exact shortest-round-trip numbers and close distinct numbers hash differently', () => {
   assert.equal(canonicalJson(2), '2');
   assert.equal(canonicalJson(2.5), '2.5');
   assert.equal(canonicalJson(-2.5), '-2.5');
   assert.equal(canonicalJson(1.5), '1.5');
   assert.equal(canonicalJson(15000), '15000');
-  assert.equal(canonicalJson(0.1 + 0.2), canonicalJson(0.3), 'float noise collapses at 6 fraction digits');
-  assert.equal(canonicalJson(0.30000000000000004), canonicalJson(0.3));
-  assert.equal(canonicalJson(2.500000), '2.5');
-  assert.equal(canonicalJson(2.000000), '2');
   assert.equal(canonicalJson(0), '0');
-  assert.equal(canonicalJson(15000), canonicalJson(15000.0000001), 'fraction beyond 6 digits rounds away');
+  assert.equal(canonicalJson(-0), '0', 'JSON number semantics canonicalize negative zero as zero');
+  assert.equal(canonicalJson(0.1 + 0.2), '0.30000000000000004');
+  assert.notEqual(canonicalJson(0.30000000000000004), canonicalJson(0.3), 'distinct doubles must not collapse');
+  assert.notEqual(canonicalJson(0.0000001), canonicalJson(0.0000002), 'sub-micro unit differences remain exact');
+  assert.notEqual(
+    canonicalPayloadHash({ amount: 0.0000001 }),
+    canonicalPayloadHash({ amount: 0.0000002 }),
+    'numerically close but distinct payloads must hash differently',
+  );
+  assert.equal(canonicalPayloadHash({ amount: 0.0000001 }), canonicalPayloadHash({ amount: 0.0000001 }), 'same payload hashes identically');
+  assert.equal(canonicalJson(1e21), JSON.stringify(1e21));
+  assert.equal(canonicalJson(Number.MIN_VALUE), JSON.stringify(Number.MIN_VALUE));
   assert.throws(() => canonicalJson(Number.NaN), /finite/);
   assert.throws(() => canonicalJson(Number.POSITIVE_INFINITY), /finite/);
   assert.throws(() => canonicalJson({ v: Number.NEGATIVE_INFINITY }), /finite/);
 });
 
-test('canonicalJson makes undefined explicit and distinct from absent and null', () => {
-  assert.equal(canonicalJson({ a: undefined }), '{"a":undefined}');
-  assert.notEqual(canonicalJson({ a: undefined }), canonicalJson({}), 'present-undefined differs from absent');
-  assert.notEqual(canonicalJson({ a: undefined }), canonicalJson({ a: null }), 'undefined differs from null');
+test('canonicalJson follows JSON semantics for undefined object properties and array holes', () => {
+  assert.equal(canonicalJson({ a: undefined }), '{}', 'undefined object properties are dropped');
+  assert.equal(canonicalJson({ a: undefined, b: 1 }), '{"b":1}');
   assert.equal(canonicalJson({ a: null }), '{"a":null}');
-  assert.equal(canonicalJson([undefined]), '[undefined]');
-  assert.notEqual(canonicalJson([undefined]), canonicalJson([null]));
+  assert.equal(canonicalJson([undefined]), '[null]');
+  assert.equal(canonicalJson(new Array(1)), '[null]', 'array holes canonicalize as null');
+  assert.equal(canonicalJson([undefined]), canonicalJson(new Array(1)), 'holes and undefined elements share JSON array semantics');
+  assert.equal(canonicalJson({ a: [undefined, null], b: undefined }), '{"a":[null,null]}');
+});
+
+test('canonicalJson enforces depth breadth node string and byte budgets with clean errors', () => {
+  let deep: unknown = { leaf: 1 };
+  for (let index = 0; index < 32; index += 1) deep = { next: deep };
+  assert.throws(() => canonicalJson(deep), /maximum depth/);
+
+  assert.throws(() => canonicalJson({ values: Array.from({ length: 501 }, () => 1) }), /maximum breadth/);
+  const wideObject: Record<string, number> = {};
+  for (let index = 0; index < 501; index += 1) wideObject[`k${index}`] = index;
+  assert.throws(() => canonicalJson(wideObject), /maximum breadth/);
+
+  const branching = Array.from({ length: 30 }, () => Array.from({ length: 500 }, () => 1));
+  assert.throws(() => canonicalJson({ values: branching }), /maximum node count/);
+  assert.throws(() => canonicalJson({ value: 'x'.repeat(2049) }), /maximum string length/);
+
+  const byteHeavy = Array.from({ length: 499 }, () => 'x'.repeat(140));
+  assert.throws(() => canonicalJson({ values: byteHeavy }), /maximum serialized byte size/);
 });
 
 test('canonicalJson rejects circular, non-plain, and non-json values', () => {
@@ -267,6 +293,27 @@ test('requestApproval stores pending approval with canonical hash, expiry, summa
   assert.equal(audits[0].object_id, record.id);
   assert.equal(audits[0].actor_user_id, cashier.userId);
   assert.ok(audits[0].after_json.includes(record.payloadHash), 'audit binds the payload hash');
+});
+
+test('requestApproval derives stored snapshot and payload hash from one canonicalization pass', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  let reads = 0;
+  const payload: Record<string, unknown> = {};
+  Object.defineProperty(payload, 'value', {
+    enumerable: true,
+    get() {
+      reads += 1;
+      return reads;
+    },
+  });
+
+  const record = requestApproval(db, cashier, { actionType: 'sale.price_override', payload, reason: 'getter consistency' });
+  const row = approvalRow(db, record.id);
+  assert.equal(reads, 1, 'a value-mutating getter must be read exactly once');
+  assert.equal(row.payload_snapshot_json, '{"value":1}');
+  assert.equal(row.payload_hash, canonicalPayloadHash({ value: 1 }), 'hash commits to the same single canonical representation as the stored snapshot');
+  assert.equal(record.payloadHash, row.payload_hash);
 });
 
 test('requestApproval requires approval.request capability and validates input', () => {
@@ -360,6 +407,29 @@ test('decideApproval rejects self-decision, missing permission, and invalid inpu
   assert.equal(approvalRow(db, requested.id).status, 'pending');
 });
 
+test('decideApproval denial paths write exactly one denied audit per attempt', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const admin = seedActor(db, { userId: 'admin-user', username: 'admin', roleKey: 'admin' });
+
+  const ownRequest = requestApproval(db, owner, saleRequestInput());
+  assert.throws(() => decideApproval(db, owner, ownRequest.id, 'approve', 'self'), /own/);
+  let denials = approvalAuditRows(db, ownRequest.id).filter((r) => r.action === 'approval.decide_denied');
+  assert.equal(denials.length, 1, 'self-decision denial must be audited exactly once');
+  assert.equal(denials[0].outcome, 'denied');
+  assert.equal(denials[0].reason, 'requester cannot decide their own approval request');
+  assert.equal(denials[0].actor_user_id, owner.userId);
+
+  const requested = requestApproval(db, cashier, saleRequestInput());
+  assert.throws(() => decideApproval(db, admin, requested.id, 'approve', 'admin tries'), /access denied/);
+  denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.decide_denied');
+  assert.equal(denials.length, 1, 'access-denied decision must be audited exactly once');
+  assert.equal(denials[0].outcome, 'denied');
+  assert.equal(denials[0].reason, 'access denied');
+  assert.equal(denials[0].actor_user_id, admin.userId);
+});
+
 test('decideApproval on expired pending approval lazily expires it with audit', () => {
   const db = openDb();
   const cashier = seedCashier(db);
@@ -370,7 +440,9 @@ test('decideApproval on expired pending approval lazily expires it with audit', 
   const row = approvalRow(db, requested.id);
   assert.equal(row.status, 'expired', 'expiry transition must be persisted');
   const actions = approvalAuditRows(db, requested.id).map((r) => r.action);
-  assert.deepEqual(actions, ['approval.requested', 'approval.expired']);
+  assert.deepEqual(actions, ['approval.requested', 'approval.expired', 'approval.decide_denied']);
+  assert.equal(approvalAuditRows(db, requested.id).at(-1)?.outcome, 'denied');
+  assert.equal(approvalAuditRows(db, requested.id).at(-1)?.reason, 'approval expired');
 });
 
 // ---------------------------------------------------------------------------
@@ -401,8 +473,13 @@ test('approval decision issues one-time code and consume is atomic exactly once'
     /already consumed|invalid/,
     'retry with a different idempotency key must not consume twice',
   );
-  const actions = approvalAuditRows(db, requested.id).map((r) => r.action);
-  assert.deepEqual(actions, ['approval.requested', 'approval.approved', 'approval.consumed']);
+  const lifecycleActions = approvalAuditRows(db, requested.id).map((r) => r.action).filter((action) => action !== 'approval.consume_denied');
+  assert.deepEqual(lifecycleActions, ['approval.requested', 'approval.approved', 'approval.consume_validated', 'approval.consumed']);
+  assert.equal(
+    approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consume_denied').length,
+    2,
+    'both post-consume retries are independently audited as denials',
+  );
 });
 
 test('changed payload, expired approval, and wrong code are rejected', () => {
@@ -453,8 +530,11 @@ test('wrong attempts count atomically and lock at exactly 5 even for the correct
   assert.equal(approvalRow(db, requested.id).status, 'approved', 'lockout does not change lifecycle status');
 
   const denialAudits = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consume_denied');
-  assert.equal(denialAudits.length, 5, 'every wrong code attempt is audited');
+  assert.equal(denialAudits.length, 7, 'five wrong-code attempts plus both locked probes are audited exactly once each');
+  assert.equal(denialAudits.filter((r) => r.reason === 'invalid approval code').length, 5);
+  assert.equal(denialAudits.filter((r) => r.reason === 'approval code locked').length, 2);
   for (const audit of denialAudits) {
+    assert.equal(audit.outcome, 'denied');
     assert.equal(audit.after_json.includes(wrongCode), false, 'audit must not leak the attempted code');
   }
 });
@@ -479,7 +559,7 @@ test('wrong-attempt increments commit independently even though validation throw
   assert.equal(denialAudits[1].after_json.includes('harga khusus'), false, 'denial audit must not embed payload contents');
 });
 
-test('validateApprovalForConsumption preflight passes without mutating and refuses caller transactions', () => {
+test('validateApprovalForConsumption persists a bound one-use validation marker and refuses caller transactions', () => {
   const db = openDb();
   const cashier = seedCashier(db);
   const owner = seedOwner(db);
@@ -490,11 +570,238 @@ test('validateApprovalForConsumption preflight passes without mutating and refus
   const row = approvalRow(db, requested.id);
   assert.equal(row.status, 'approved', 'preflight must not consume');
   assert.equal(row.wrong_attempts, 0, 'preflight with correct code must not increment');
-  assert.equal(row.consumed_at, null);
+  assert.equal(row.consumed_at, null, 'validation is not consumption');
+  assert.equal(row.consumed_by, null, 'validation must not masquerade as consumption metadata');
+  assert.equal(row.consumed_session_id, null, 'validation must not masquerade as consumption session metadata');
+  assert.notEqual(row.consume_idempotency_key, null, 'actor-bound validation marker is persisted before the business transaction');
+  assert.notEqual(row.consume_idempotency_key, input.idempotencyKey, 'the pre-consume marker is distinguishable from the final idempotency record');
+
+  const validationAudits = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consume_validated');
+  assert.equal(validationAudits.length, 1, 'successful validation writes exactly one success audit');
+  assert.equal(validationAudits[0].outcome, 'success');
+  assert.ok(validationAudits[0].after_json.includes(requested.payloadHash), 'validation audit binds the exact payload hash');
 
   db.exec('BEGIN IMMEDIATE');
   assert.throws(() => validateApprovalForConsumption(db, input), /transaction/);
   db.exec('ROLLBACK');
+});
+
+test('consume inside a business transaction requires committed preflight proof before any code comparison', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const input = consumeInputFor(requested.id, decided.code, cashier);
+
+  assert.throws(
+    () => transacted(db, () => {
+      consumeApproval(db, input);
+    }),
+    /validation|preflight/,
+    'even the correct code cannot consume inside a business transaction without preflight proof',
+  );
+  assert.equal(approvalRow(db, requested.id).status, 'approved');
+  assert.equal(approvalRow(db, requested.id).consumed_at, null);
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 0);
+
+  const wrongCode = decided.code === '000000' ? '000001' : '000000';
+  assert.throws(
+    () => transacted(db, () => {
+      consumeApproval(db, { ...input, code: wrongCode, idempotencyKey: 'unvalidated-guess' });
+    }),
+    /validation|preflight/,
+    'an unvalidated wrong-code guess must be rejected before it can act as an oracle',
+  );
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 0, 'unvalidated in-transaction guesses never reach code comparison');
+});
+
+test('validation marker is actor key and payload bound and consume denial is audited', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const otherCashier = seedCashier(db, '-2');
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const input = consumeInputFor(requested.id, decided.code, cashier);
+  validateApprovalForConsumption(db, input);
+
+  const mismatched = { ...input, actor: otherCashier, idempotencyKey: 'different-consume-key' };
+  transacted(db, () => {
+    assert.throws(() => consumeApproval(db, mismatched), /validation|preflight/);
+  });
+  const row = approvalRow(db, requested.id);
+  assert.equal(row.status, 'approved', 'a mismatched validation marker must not consume');
+  assert.equal(row.consumed_at, null);
+
+  const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consume_denied');
+  assert.equal(denials.length, 1, 'the consume denial is audited exactly once');
+  assert.equal(denials[0].outcome, 'denied');
+  assert.equal(denials[0].reason, 'approval consumption validation missing');
+  assert.equal(denials[0].actor_user_id, otherCashier.userId);
+});
+
+test('one preflight cannot consume twice even when the first consume used the valid proof', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const input = consumeInputFor(requested.id, decided.code, cashier);
+  validateApprovalForConsumption(db, input);
+
+  transacted(db, () => {
+    consumeApproval(db, input);
+  });
+  assert.equal(approvalRow(db, requested.id).status, 'consumed');
+
+  transacted(db, () => {
+    assert.throws(() => consumeApproval(db, input), /already consumed|validation|preflight/);
+  });
+  assert.equal(
+    approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consumed').length,
+    1,
+    'the validation proof cannot produce a second consumed audit or state transition',
+  );
+});
+
+test('consume idempotency key conflict is rejected with exactly one denial audit', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const first = requestAndApprove(db, cashier, owner);
+  consumeApproval(db, consumeInputFor(first.requested.id, first.decided.code, cashier, { idempotencyKey: 'shared-consume-key' }));
+
+  const second = requestAndApprove(db, cashier, owner);
+  const input = consumeInputFor(second.requested.id, second.decided.code, cashier, { idempotencyKey: 'shared-consume-key' });
+  validateApprovalForConsumption(db, input);
+  transacted(db, () => {
+    assert.throws(() => consumeApproval(db, input), /idempotency/i);
+  });
+  assert.equal(approvalRow(db, second.requested.id).status, 'approved', 'idempotency conflict must not consume');
+  const denials = approvalAuditRows(db, second.requested.id).filter((r) => r.action === 'approval.consume_denied');
+  assert.equal(denials.length, 1, 'idempotency conflict is audited exactly once');
+  assert.equal(denials[0].outcome, 'denied');
+  assert.equal(denials[0].reason, 'consume idempotency key conflict');
+});
+
+test('validation proof is single-use across a rolled-back business transaction and fresh preflight restores retry', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const input = consumeInputFor(requested.id, decided.code, cashier);
+  validateApprovalForConsumption(db, input);
+
+  assert.throws(() => transacted(db, () => {
+    consumeApproval(db, input);
+    throw new Error('business posting failed');
+  }), /business posting failed/);
+  assert.equal(approvalRow(db, requested.id).status, 'approved', 'the rolled-back posting did not consume the approval');
+
+  transacted(db, () => {
+    assert.throws(
+      () => consumeApproval(db, input),
+      /validation|preflight/,
+      'the original validation proof must remain single-use even though the business transaction rolled back',
+    );
+  });
+
+  validateApprovalForConsumption(db, input);
+  transacted(db, () => {
+    consumeApproval(db, input);
+  });
+  assert.equal(approvalRow(db, requested.id).status, 'consumed', 'a fresh preflight permits the exact retry within expiry');
+});
+
+test('failed consume invalidates its validation proof when the caller keeps the transaction', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const input = consumeInputFor(requested.id, decided.code, cashier);
+  validateApprovalForConsumption(db, input);
+  const wrongCode = decided.code === '000000' ? '000001' : '000000';
+
+  transacted(db, () => {
+    assert.throws(() => consumeApproval(db, { ...input, code: wrongCode }), /invalid approval code/);
+  });
+  transacted(db, () => {
+    assert.throws(() => consumeApproval(db, input), /validation|preflight/, 'the failed consume must consume its validation proof');
+  });
+  assert.equal(approvalRow(db, requested.id).status, 'approved');
+  assert.equal(approvalRow(db, requested.id).consumed_at, null);
+});
+
+test('wrong-code preflight increments survive rolled-back business work while in-transaction guesses stay uncounted', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const wrongCode = decided.code === '111111' ? '111112' : '111111';
+  const wrongInput = consumeInputFor(requested.id, wrongCode, cashier);
+
+  assert.throws(() => validateApprovalForConsumption(db, wrongInput), /invalid approval code/);
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 1);
+
+  assert.throws(() => transacted(db, () => {
+    db.prepare("INSERT INTO items(id, sku, name, price) VALUES (902, 'RB2', 'rolled back', 100)").run();
+    throw new Error('business rollback');
+  }), /business rollback/);
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 1, 'the independent preflight increment is unaffected by business rollback');
+  assert.equal(countWhere(db, 'items', 'id = 902'), 0);
+
+  assert.throws(() => transacted(db, () => {
+    consumeApproval(db, { ...wrongInput, idempotencyKey: 'unvalidated-in-transaction' });
+  }), /validation|preflight/);
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 1, 'the bypass path is closed rather than silently unaudited');
+});
+
+test('max wrong attempts clamps configured ten to the owner maximum five and never resurrects a lock', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  db.prepare('UPDATE approvals SET wrong_attempts = 5 WHERE id = ?').run(requested.id);
+  db.prepare("UPDATE auth_config SET value_json = '10' WHERE key = 'approval.maxWrongAttempts'").run();
+
+  assert.throws(
+    () => validateApprovalForConsumption(db, consumeInputFor(requested.id, decided.code, cashier)),
+    /locked/,
+    'configuring ten must resolve no higher than the owner-fixed maximum of five',
+  );
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 5, 'locked attempt count is not extended');
+});
+
+test('validate denial paths write exactly one denied audit with the probing reason', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const noRole = seedActor(db, { userId: 'norole', username: 'norole', roleKey: null });
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+
+  const denialRows = () => approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consume_denied');
+  assert.throws(() => validateApprovalForConsumption(db, consumeInputFor(requested.id, decided.code, noRole)), /access denied/);
+  assert.equal(denialRows().filter((r) => r.reason === 'access denied').length, 1);
+  assert.equal(denialRows().at(-1)?.outcome, 'denied');
+
+  assert.throws(
+    () => validateApprovalForConsumption(db, { ...consumeInputFor(requested.id, decided.code, cashier), actionType: 'inventory.adjust.create' }),
+    /action type/,
+  );
+  assert.equal(denialRows().filter((r) => r.reason === 'approval action type mismatch').length, 1);
+
+  db.prepare('UPDATE approvals SET wrong_attempts = 5 WHERE id = ?').run(requested.id);
+  assert.throws(() => validateApprovalForConsumption(db, consumeInputFor(requested.id, decided.code, cashier)), /locked/);
+  assert.equal(denialRows().filter((r) => r.reason === 'approval code locked').length, 1);
+
+  const expiredPair = requestAndApprove(db, cashier, owner);
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), expiredPair.requested.id);
+  assert.throws(
+    () => validateApprovalForConsumption(db, consumeInputFor(expiredPair.requested.id, expiredPair.decided.code, cashier)),
+    /expired/,
+  );
+  const expiredDenials = approvalAuditRows(db, expiredPair.requested.id).filter((r) => r.action === 'approval.consume_denied');
+  assert.equal(expiredDenials.length, 1, 'expired validation denial is audited exactly once');
+  assert.equal(expiredDenials[0].outcome, 'denied');
+  assert.equal(expiredDenials[0].reason, 'approval expired');
 });
 
 test('consume inside business transaction rolls back with business failure and commits with success', () => {
@@ -503,8 +810,10 @@ test('consume inside business transaction rolls back with business failure and c
   const owner = seedOwner(db);
 
   const first = requestAndApprove(db, cashier, owner);
+  const firstInput = consumeInputFor(first.requested.id, first.decided.code, cashier);
+  validateApprovalForConsumption(db, firstInput);
   assert.throws(() => transacted(db, () => {
-    consumeApproval(db, consumeInputFor(first.requested.id, first.decided.code, cashier));
+    consumeApproval(db, firstInput);
     db.prepare("INSERT INTO items(id, sku, name, price) VALUES (900, 'RB1', 'rollback item', 100)").run();
     throw new Error('business posting failed');
   }), /business posting failed/);
@@ -519,8 +828,10 @@ test('consume inside business transaction rolls back with business failure and c
   assert.equal(countWhere(db, 'items', 'id = 900'), 0);
 
   const second = requestAndApprove(db, cashier, owner);
+  const secondInput = consumeInputFor(second.requested.id, second.decided.code, cashier);
+  validateApprovalForConsumption(db, secondInput);
   transacted(db, () => {
-    consumeApproval(db, consumeInputFor(second.requested.id, second.decided.code, cashier));
+    consumeApproval(db, secondInput);
     db.prepare("INSERT INTO items(id, sku, name, price) VALUES (901, 'OK1', 'committed item', 100)").run();
   });
   assert.equal(approvalRow(db, second.requested.id).status, 'consumed');
@@ -539,14 +850,16 @@ test('consume retry after business rollback still works with the same exact inpu
   const { requested, decided } = requestAndApprove(db, cashier, owner);
   const input = consumeInputFor(requested.id, decided.code, cashier);
 
+  validateApprovalForConsumption(db, input);
   assert.throws(() => transacted(db, () => {
     consumeApproval(db, input);
     throw new Error('posting failure');
   }), /posting failure/);
   assert.equal(approvalRow(db, requested.id).status, 'approved');
 
+  validateApprovalForConsumption(db, input);
   const consumed = consumeApproval(db, input);
-  assert.equal(consumed.status, 'consumed', 'exact retry after rollback is allowed within expiry');
+  assert.equal(consumed.status, 'consumed', 'exact retry after rollback is allowed after a fresh preflight within expiry');
 });
 
 test('audit write failure rolls back the approval state change atomically', () => {
@@ -568,8 +881,12 @@ test('audit write failure rolls back the approval state change atomically', () =
   assert.equal(undecidedRow.code_hash, null, 'no code material may persist when the decision audit fails');
 
   const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const input = consumeInputFor(requested.id, decided.code, cashier);
+  validateApprovalForConsumption(db, input);
   db.exec(`CREATE TRIGGER reject_audit_test BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit forced failure'); END`);
-  assert.throws(() => consumeApproval(db, consumeInputFor(requested.id, decided.code, cashier)), /forced failure/);
+  assert.throws(() => transacted(db, () => {
+    consumeApproval(db, input);
+  }), /forced failure/);
   db.exec('DROP TRIGGER reject_audit_test');
   const row = approvalRow(db, requested.id);
   assert.equal(row.status, 'approved', 'consume state change must roll back when its audit fails');
@@ -745,6 +1062,9 @@ test('consume and preflight reject pending and rejected approvals without side e
   );
   assert.equal(approvalRow(db, pending.id).status, 'pending');
   assert.equal(approvalRow(db, pending.id).wrong_attempts, 0, 'no code exists so no attempt is counted');
+  const pendingDenials = approvalAuditRows(db, pending.id).filter((r) => r.action === 'approval.consume_denied');
+  assert.equal(pendingDenials.length, 1, 'the pending consume denial is audited even though it is not a code guess');
+  assert.equal(pendingDenials[0].outcome, 'denied');
 
   const rejected = requestApproval(db, cashier, saleRequestInput());
   decideApproval(db, owner, rejected.id, 'reject', 'tidak bisa');
@@ -752,16 +1072,19 @@ test('consume and preflight reject pending and rejected approvals without side e
     () => validateApprovalForConsumption(db, consumeInputFor(rejected.id, '123456', cashier)),
     /rejected/,
   );
+  assert.equal(
+    approvalAuditRows(db, rejected.id).filter((r) => r.action === 'approval.consume_denied').length,
+    1,
+    'the validate rejection writes exactly one audit',
+  );
   assert.throws(
     () => consumeApproval(db, consumeInputFor(rejected.id, '123456', cashier)),
     /rejected/,
   );
   assert.equal(approvalRow(db, rejected.id).wrong_attempts, 0);
-  assert.equal(
-    approvalAuditRows(db, rejected.id).filter((r) => r.action === 'approval.consume_denied').length,
-    0,
-    'non-approved consume rejections are state errors, not code guesses',
-  );
+  const rejectedDenials = approvalAuditRows(db, rejected.id).filter((r) => r.action === 'approval.consume_denied');
+  assert.equal(rejectedDenials.length, 2, 'the separate validate and consume rejections are each audited exactly once');
+  assert.ok(rejectedDenials.every((r) => r.outcome === 'denied' && typeof r.reason === 'string' && r.reason.includes('rejected')));
 });
 
 test('wrong attempt on expired approval fails as expired without counting', () => {

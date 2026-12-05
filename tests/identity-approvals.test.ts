@@ -42,6 +42,8 @@ function seedActor(
     credentialKind?: 'password' | 'pin';
     sessionId?: string;
     deviceId?: string;
+    locationScopeMode?: 'all' | 'selected';
+    locationScopes?: number[];
   },
 ): ActorContext {
   const deviceId = options.deviceId ?? `${options.userId}-device`;
@@ -50,8 +52,11 @@ function seedActor(
   const credentialKind = options.credentialKind ?? 'password';
   db.prepare(`
     INSERT INTO auth_users(id, username, display_name, status, password_verifier, location_scope_mode, auth_version)
-    VALUES (?, ?, ?, 'active', 'test-verifier', 'all', 1)
-  `).run(options.userId, options.username, `User ${options.username}`);
+    VALUES (?, ?, ?, 'active', 'test-verifier', ?, 1)
+  `).run(options.userId, options.username, `User ${options.username}`, options.locationScopeMode ?? 'all');
+  for (const scopeLocationId of options.locationScopes ?? []) {
+    db.prepare('INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (?, ?)').run(options.userId, scopeLocationId);
+  }
   if (options.roleKey) {
     db.prepare('INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES (?, ?, ?)')
       .run(options.userId, roleId(db, options.roleKey), options.userId);
@@ -620,6 +625,122 @@ test('decideApproval on expired pending approval lazily expires it with audit', 
   assert.deepEqual(actions, ['approval.requested', 'approval.expired', 'approval.decide_denied']);
   assert.equal(approvalAuditRows(db, requested.id).at(-1)?.outcome, 'denied');
   assert.equal(approvalAuditRows(db, requested.id).at(-1)?.reason, 'approval expired');
+});
+
+// ---------------------------------------------------------------------------
+// decide/revoke payload location scope
+// ---------------------------------------------------------------------------
+
+function seedScopedApprover(db: DatabaseSync, suffix = ''): ActorContext {
+  // Holds the full owner role, so the granular decide capability is never the
+  // denial reason: only the user location scope can decide the outcome.
+  return seedActor(db, {
+    userId: `scoped-approver${suffix}`,
+    username: `scoped-approver${suffix}`,
+    roleKey: 'owner',
+    locationScopeMode: 'selected',
+    locationScopes: [2],
+  });
+}
+
+test('decideApproval enforces the payload location against the approver location scope', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const scopedApprover = seedScopedApprover(db);
+  // The payload targets location 1; the approver's selected scope covers only
+  // location 2, so the decide capability must be evaluated against location 1
+  // and deny even though the approver holds the granular permission.
+  const outOfScope = requestApproval(db, cashier, saleRequestInput());
+  assert.throws(() => decideApproval(db, scopedApprover, outOfScope.id, 'approve', 'cabang saja'), /access denied/);
+  assert.equal(approvalRow(db, outOfScope.id).status, 'pending', 'out-of-scope decision must not mutate state');
+  const denials = approvalAuditRows(db, outOfScope.id).filter((r) => r.action === 'approval.decide_denied');
+  assert.equal(denials.length, 1, 'out-of-scope decide must be audited exactly once');
+  assert.equal(denials[0].outcome, 'denied');
+  assert.equal(denials[0].reason, 'access denied');
+  assert.equal(denials[0].actor_user_id, scopedApprover.userId);
+
+  // Control: the same approver decides a location-2 payload, which is inside
+  // the selected scope, proving the denial above is location-scoped rather
+  // than a capability or session artifact.
+  const inScopePayload = { ...SALE_PAYLOAD, locationId: 2 };
+  const inScope = requestApproval(db, cashier, { actionType: 'sale.price_override', payload: inScopePayload, reason: 'lokasi cabang' });
+  const decided = decideApproval(db, scopedApprover, inScope.id, 'approve', 'dalam scope');
+  assert.equal(decided.approval.status, 'approved');
+});
+
+test('decideApproval binds location-scoped devices to their own location for the payload scope', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  // A scope-'all' approver on a location-2-bound device must not decide
+  // location-1 payloads: the device binding is part of canAccessLocation.
+  const deviceBoundApprover = seedActor(db, {
+    userId: 'device-bound-approver',
+    username: 'device-bound-approver',
+    roleKey: 'owner',
+    deviceType: 'counter',
+    locationId: 2,
+  });
+  const requested = requestApproval(db, cashier, saleRequestInput());
+  assert.throws(() => decideApproval(db, deviceBoundApprover, requested.id, 'approve', 'device lain'), /access denied/);
+  assert.equal(approvalRow(db, requested.id).status, 'pending');
+});
+
+test('decideApproval fails closed when the payload location is malformed or absent', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  for (const malformed of [
+    { noLocation: true },
+    { locationId: '1' },
+    { locationId: 0 },
+    { locationId: 1.5 },
+    { locationId: null },
+  ]) {
+    const requested = requestApproval(db, cashier, { actionType: 'sale.price_override', payload: malformed, reason: 'payload rusak' });
+    assert.throws(
+      () => decideApproval(db, owner, requested.id, 'approve', 'lokasi tidak jelas'),
+      /access denied|location/i,
+      `even a scope-all owner must fail closed on malformed payload location: ${JSON.stringify(malformed)}`,
+    );
+    assert.equal(approvalRow(db, requested.id).status, 'pending', 'fail-closed denial must not mutate state');
+    const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.decide_denied');
+    assert.equal(denials.length, 1, 'fail-closed decide denial must be audited');
+    assert.equal(denials[0].outcome, 'denied');
+  }
+});
+
+test('revokeApproval enforces the payload location against the approver location scope', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const scopedApprover = seedScopedApprover(db);
+  const { requested } = requestAndApprove(db, cashier, owner);
+
+  assert.throws(() => revokeApproval(db, scopedApprover, requested.id, 'cabang tidak berhak'), /access denied/);
+  assert.equal(approvalRow(db, requested.id).status, 'approved', 'out-of-scope revoke must not mutate state');
+  const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.revoke_denied');
+  assert.equal(denials.length, 1, 'out-of-scope revoke must be audited exactly once');
+  assert.equal(denials[0].outcome, 'denied');
+  assert.equal(denials[0].reason, 'access denied');
+  assert.equal(denials[0].actor_user_id, scopedApprover.userId);
+
+  // Control: the scoped approver revokes a location-2 pending approval.
+  const inScopePayload = { ...SALE_PAYLOAD, locationId: 2 };
+  const inScope = requestApproval(db, cashier, { actionType: 'sale.price_override', payload: inScopePayload, reason: 'lokasi cabang' });
+  const revoked = revokeApproval(db, scopedApprover, inScope.id, 'batal cabang');
+  assert.equal(revoked.status, 'revoked');
+});
+
+test('revokeApproval fails closed when the payload location is malformed or absent', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const requested = requestApproval(db, cashier, { actionType: 'sale.price_override', payload: { noLocation: true }, reason: 'payload rusak' });
+  assert.throws(() => revokeApproval(db, owner, requested.id, 'lokasi tidak jelas'), /access denied|location/i);
+  assert.equal(approvalRow(db, requested.id).status, 'pending', 'fail-closed revoke denial must not mutate state');
+  const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.revoke_denied');
+  assert.equal(denials.length, 1, 'fail-closed revoke denial must be audited');
+  assert.equal(denials[0].outcome, 'denied');
 });
 
 // ---------------------------------------------------------------------------

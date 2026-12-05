@@ -284,6 +284,29 @@ function decideCapabilityKey(actionType: string): string {
   return `approval.decide.${actionType}`;
 }
 
+/**
+ * Location scope the approval payload binds, or null when the stored payload
+ * cannot prove one. Decide/revoke authority is scoped to the location the
+ * exception will operate on — an approver of one branch must not approve or
+ * revoke another branch's overrides — so the capability check runs against
+ * this payload location through the same canAccessLocation semantics the rest
+ * of the system uses. Extraction is fail-closed by contract: a missing,
+ * non-integer, non-positive, or unparseable payload location yields null and
+ * the caller must deny, because an exception whose operating location cannot
+ * be proven has no scope in which anyone is authorized to grant it.
+ */
+function payloadLocationScope(row: ApprovalRow): number | null {
+  let payload: Record<string, unknown>;
+  try {
+    payload = parsePayloadSnapshot(row.payload_snapshot_json);
+  } catch {
+    return null;
+  }
+  const locationId = payload.locationId;
+  if (typeof locationId !== 'number' || !Number.isSafeInteger(locationId) || locationId <= 0) return null;
+  return locationId;
+}
+
 function assertCapability(db: DatabaseSync, actor: ActorContext, key: string): void {
   const access = requireCapability(db, actor, key);
   if (!access.allowed) throw new Error(ACCESS_DENIED_MESSAGE);
@@ -429,7 +452,11 @@ export function decideApproval(
     if (row.requester_user_id === actor.userId) {
       return deny('requester cannot decide their own approval request', { status: row.status });
     }
-    const access = requireCapability(db, actor, decideCapabilityKey(row.action_type));
+    const payloadLocationId = payloadLocationScope(row);
+    if (payloadLocationId === null) {
+      return deny('approval payload location is invalid', { status: row.status, actionType: row.action_type });
+    }
+    const access = requireCapability(db, actor, decideCapabilityKey(row.action_type), { locationId: payloadLocationId });
     if (!access.allowed) return deny(ACCESS_DENIED_MESSAGE, { status: row.status, actionType: row.action_type });
 
     const nowMs = Date.now();
@@ -867,7 +894,11 @@ export function revokeApproval(db: DatabaseSync, actor: ActorContext, approvalId
     };
     const row = readApproval(db, approvalId);
     if (!row) return deny('approval not found');
-    const access = requireCapability(db, actor, decideCapabilityKey(row.action_type));
+    const payloadLocationId = payloadLocationScope(row);
+    if (payloadLocationId === null) {
+      return deny('approval payload location is invalid', { status: row.status, actionType: row.action_type });
+    }
+    const access = requireCapability(db, actor, decideCapabilityKey(row.action_type), { locationId: payloadLocationId });
     if (!access.allowed) return deny(ACCESS_DENIED_MESSAGE, { status: row.status, actionType: row.action_type });
     if (row.status !== 'pending' && row.status !== 'approved') return deny('approval is not pending or approved', { status: row.status });
     const nowIso = new Date().toISOString();

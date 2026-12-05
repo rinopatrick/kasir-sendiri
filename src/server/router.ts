@@ -44,6 +44,7 @@ export interface RouteLocationInput {
   request: IncomingMessage;
   body: unknown;
   params: Readonly<Record<string, string>>;
+  actor: ActorContext;
 }
 
 export type RouteLocationSelectorResult = number | null | undefined | readonly (number | null | undefined)[];
@@ -273,10 +274,10 @@ function errorPayload(error: ApiError): { error: string; code: string } {
 
 const UNAUTHENTICATED_AUDIT_WINDOW_MS = 60_000;
 const UNAUTHENTICATED_AUDIT_MAX_KEYS = 1024;
+const UNAUTHENTICATED_AUDIT_GLOBAL_MAX_PER_WINDOW = 32;
 
 interface UnauthenticatedAuditBucket {
   windowStartedAtMs: number;
-  suppressedCount: number;
 }
 
 interface UnauthenticatedAuditDecision {
@@ -287,15 +288,19 @@ interface UnauthenticatedAuditDecision {
 type UnauthenticatedAuditLimiter = (key: string, nowMs: number) => UnauthenticatedAuditDecision;
 
 /**
- * Fixed-window, per-source sampler for unauthenticated rejection noise. The
- * first rejection for one source/action in a window is written immediately;
- * later duplicates are counted in memory and the count is carried into the
- * first audited event of the next window. Authenticated actor events never use
- * this limiter. The key set is bounded so the sampler itself cannot be used
- * for memory amplification.
+ * Per-source sampler plus process-wide rolling ceiling for unauthenticated
+ * rejection noise. The first rejection for one source/action in a fixed source
+ * window is a candidate audit row, but at most thirty-two candidates across
+ * all sources/actions are written in any rolling sixty-second window. Every
+ * unaudited rejection increments one process-wide counter, carried into the
+ * next written audit row. The rolling timestamps and counter are independent
+ * of the bounded key map, so source rotation or key eviction cannot re-arm
+ * audit growth. Authenticated actor events never use this limiter.
  */
 function createUnauthenticatedAuditLimiter(): UnauthenticatedAuditLimiter {
   const buckets = new Map<string, UnauthenticatedAuditBucket>();
+  const rollingAuditTimesMs: number[] = [];
+  let suppressedSinceLastAudit = 0;
 
   const evictExpiredOrOldest = (nowMs: number): void => {
     for (const [key, bucket] of buckets) {
@@ -313,17 +318,30 @@ function createUnauthenticatedAuditLimiter(): UnauthenticatedAuditLimiter {
     if (oldestKey !== null) buckets.delete(oldestKey);
   };
 
+  const suppress = (): UnauthenticatedAuditDecision => {
+    suppressedSinceLastAudit += 1;
+    return { audit: false, suppressedCount: suppressedSinceLastAudit };
+  };
+
   return (key, nowMs) => {
-    const existing = buckets.get(key);
-    if (existing !== undefined && nowMs - existing.windowStartedAtMs < UNAUTHENTICATED_AUDIT_WINDOW_MS) {
-      existing.suppressedCount += 1;
-      return { audit: false, suppressedCount: existing.suppressedCount };
+    while (rollingAuditTimesMs.length > 0 && nowMs - rollingAuditTimesMs[0] >= UNAUTHENTICATED_AUDIT_WINDOW_MS) {
+      rollingAuditTimesMs.shift();
     }
 
-    const carriedSuppressed = existing?.suppressedCount ?? 0;
+    const existing = buckets.get(key);
+    if (existing !== undefined && nowMs - existing.windowStartedAtMs < UNAUTHENTICATED_AUDIT_WINDOW_MS) {
+      return suppress();
+    }
+    if (rollingAuditTimesMs.length >= UNAUTHENTICATED_AUDIT_GLOBAL_MAX_PER_WINDOW) {
+      return suppress();
+    }
+
     if (existing === undefined && buckets.size >= UNAUTHENTICATED_AUDIT_MAX_KEYS) evictExpiredOrOldest(nowMs);
-    buckets.set(key, { windowStartedAtMs: nowMs, suppressedCount: 0 });
-    return { audit: true, suppressedCount: carriedSuppressed };
+    buckets.set(key, { windowStartedAtMs: nowMs });
+    rollingAuditTimesMs.push(nowMs);
+    const suppressedCount = suppressedSinceLastAudit;
+    suppressedSinceLastAudit = 0;
+    return { audit: true, suppressedCount };
   };
 }
 
@@ -483,7 +501,7 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
 
         const selected = route.location === undefined
           ? undefined
-          : route.location({ db, request, body, params });
+          : route.location({ db, request, body, params, actor: actor! });
         const selectedValues: readonly (number | null | undefined)[] = isLocationSelectorArray(selected)
           ? selected
           : [selected];

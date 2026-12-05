@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import type { AddressInfo } from 'node:net';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import { applyMigrations } from '../src/db/schema.ts';
+import { createDeviceEnrollment } from '../src/identity/device-service.ts';
+import type { ActorContext } from '../src/identity/types.ts';
 import { postPurchase, type Actor } from '../src/posting.ts';
 import { createServer } from '../src/server/http.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
@@ -17,7 +19,7 @@ async function fixture() {
   const server = createServer(db);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
-  return { server, port };
+  return { db, server, port };
 }
 
 function call(
@@ -48,7 +50,7 @@ async function close(server: import('node:http').Server): Promise<void> {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 }
 
-async function authenticate(port: number): Promise<Record<string, string>> {
+async function authenticate(port: number, db: DatabaseSync): Promise<Record<string, string>> {
   const bootstrap = await call(port, 'POST', '/api/auth/bootstrap-owner', {
     username: 'owner',
     displayName: 'Owner',
@@ -57,18 +59,48 @@ async function authenticate(port: number): Promise<Record<string, string>> {
     locationId: 1,
   });
   assert.equal(bootstrap.status, 201);
-  const setCookie = bootstrap.headers['set-cookie'];
-  assert.ok(Array.isArray(setCookie));
+
+  // Legacy operational tests intentionally exercise cross-location read models.
+  // Use the approved shape for that visibility: a null-location backoffice device.
+  const bootstrapActor: ActorContext = {
+    userId: bootstrap.json.user.id,
+    username: bootstrap.json.user.username,
+    displayName: bootstrap.json.user.displayName,
+    sessionId: bootstrap.json.session.id,
+    deviceId: bootstrap.json.device.id,
+    deviceType: bootstrap.json.device.type,
+    locationId: bootstrap.json.device.locationId,
+    roles: ['owner'],
+    isRemote: bootstrap.json.session.isRemote,
+    authVersion: 1,
+    credentialKind: 'password',
+  };
+  const enrollment = createDeviceEnrollment(db, bootstrapActor, {
+    deviceName: 'API cross-location backoffice',
+    deviceType: 'backoffice',
+    locationId: null,
+  });
+  const enrolled = await call(port, 'POST', '/api/auth/enroll-device', { code: enrollment.code });
+  assert.equal(enrolled.status, 201);
+  const enrolledCookie = enrolled.headers['set-cookie'];
+  assert.ok(Array.isArray(enrolledCookie));
+  const login = await call(port, 'POST', '/api/auth/login', {
+    username: 'owner',
+    password: OWNER_PASSWORD,
+  }, { cookie: enrolledCookie.map((cookie) => cookie.split(';')[0]).join('; ') });
+  assert.equal(login.status, 200);
+  const loginCookies = login.headers['set-cookie'];
+  assert.ok(Array.isArray(loginCookies));
   return {
-    cookie: setCookie.map((cookie) => cookie.split(';')[0]).join('; '),
-    'x-csrf-token': bootstrap.json.csrfToken,
+    cookie: loginCookies.map((cookie) => cookie.split(';')[0]).join('; '),
+    'x-csrf-token': login.json.csrfToken,
   };
 }
 
 test('sale endpoint posts atomic split payment sale through open drawer session', async (t) => {
-  const { server, port } = await fixture();
+  const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });
-  const auth = await authenticate(port);
+  const auth = await authenticate(port, db);
   const invalidBank = await call(port, 'POST', '/api/banks', { name: 'Crypto Exchange', kind: 'crypto' }, auth);
   assert.equal(invalidBank.status, 400);
   const bank = await call(port, 'POST', '/api/banks', { name: 'BCA', kind: 'bank' }, auth);
@@ -95,9 +127,9 @@ test('sale endpoint posts atomic split payment sale through open drawer session'
 });
 
 test('transfer endpoint posts instant transfer without in-transit or lifecycle actions', async (t) => {
-  const { server, port } = await fixture();
+  const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });
-  const auth = await authenticate(port);
+  const auth = await authenticate(port, db);
   const created = await call(port, 'POST', '/api/transfers', { itemId: 1, fromLoc: 1, toLoc: 2, qty: 1, idempotencyKey: 'transfer-api-1', note: 'restock cabang' }, auth);
   assert.equal(created.status, 201); assert.match(created.json.refId, /^\d+\/TR\/UTM\/\d{4}$/); assert.equal('status' in created.json, false);
   const stock = (await call(port, 'GET', '/api/stock/summary', undefined, auth)).json;
@@ -109,9 +141,9 @@ test('transfer endpoint posts instant transfer without in-transit or lifecycle a
 });
 
 test('bootstrap and movement drilldown endpoints return operational data', async (t) => {
-  const { server, port } = await fixture();
+  const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });
-  const auth = await authenticate(port);
+  const auth = await authenticate(port, db);
   const boot = (await call(port, 'GET', '/api/bootstrap', undefined, auth)).json;
   assert.equal(boot.locations.some((row: { name: string }) => row.name === 'in-transit'), false);
   assert.equal(boot.items.some((row: { sku: string }) => row.sku === 'SP-59'), true);

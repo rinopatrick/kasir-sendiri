@@ -1,9 +1,9 @@
 import type { Server } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from '../identity/audit.ts';
-import { requireCapability } from '../identity/authorization.ts';
+import { canAccessLocation, requireCapability } from '../identity/authorization.ts';
 import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
-import { assertLoginAllowed, clearLoginFailures, consumeLoginSourceAttempt, hashPassword, hashPin, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
+import { assertLoginAllowed, checkLoginSourceAttempt, clearLoginFailures, hashPassword, hashPin, recordLoginSourceFailure, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
 import { consumeDeviceEnrollment } from '../identity/device-service.ts';
 import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
 import {
@@ -336,10 +336,8 @@ function handleLogin(context: RouteContext, credentialKind: 'password' | 'pin'):
   cookies: RouteCookie[];
 } {
   const body = asRecord(context.body);
-  const sourceDecision = consumeLoginSourceAttempt(
-    context.db,
-    loginAttemptThrottleKey(context.db, context.networkContext, context.deviceSecret),
-  );
+  const sourceKey = loginAttemptThrottleKey(context.db, context.networkContext, context.deviceSecret);
+  const sourceDecision = checkLoginSourceAttempt(context.db, sourceKey);
   if (!sourceDecision.allowed) {
     if (sourceDecision.becameLocked) {
       writeAuditEvent(context.db, {
@@ -371,6 +369,9 @@ function handleLogin(context: RouteContext, credentialKind: 'password' | 'pin'):
       }, { networkContext: context.networkContext });
     return loginSuccessResponse(context.db, issued, deviceSecret);
   } catch (error) {
+    if (error instanceof Error && (error.message === 'invalid credentials' || error.message === 'login temporarily locked')) {
+      recordLoginSourceFailure(context.db, sourceKey);
+    }
     loginError(error);
   }
 }
@@ -527,13 +528,67 @@ function operational<T>(work: () => T): T {
   }
 }
 
+function allLocationIds(db: DatabaseSync): number[] {
+  return (db.prepare('SELECT id FROM locations ORDER BY id').all() as Array<{ id: number }>)
+    .map((row) => Number(row.id));
+}
+
+function queryLocationSelectorValue(request: RouteContext['request']): number | undefined {
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  const raw = url.searchParams.get('locationId');
+  if (raw === null || !/^\d+$/.test(raw)) return undefined;
+  return Number(raw);
+}
+
+/**
+ * Resolves the exact location set an operational read will return. An explicit
+ * well-formed selector is the scope even when it is later denied; absent or
+ * malformed selectors fall back to every location the authoritative actor can
+ * access. Because bound devices fail canAccessLocation outside their enrolled
+ * location, their fallback is naturally the device location. Null-location
+ * backoffice devices can aggregate exactly the user-scoped locations.
+ */
+function readLocationScope(db: DatabaseSync, request: RouteContext['request'], actor: ActorContext): number[] {
+  const explicit = queryLocationSelectorValue(request);
+  if (explicit !== undefined) return [explicit];
+  return allLocationIds(db).filter((locationId) => canAccessLocation(db, actor, locationId));
+}
+
+function scopedStockSummary(db: DatabaseSync, locationIds: readonly number[]): ReturnType<typeof getStockSummary> {
+  const allowed = new Set(locationIds.map((locationId) => String(locationId)));
+  return getStockSummary(db).map((row) => {
+    const quantities = Object.fromEntries(
+      Object.entries(row.quantities).filter(([locationId]) => allowed.has(locationId)),
+    );
+    return {
+      ...row,
+      quantities,
+      total: Object.values(quantities).reduce((sum, qty) => sum + qty, 0),
+    };
+  });
+}
+
+function scopedTransfers(db: DatabaseSync, locationIds: readonly number[]): ReturnType<typeof listTransfers> {
+  const allowed = new Set(locationIds);
+  return listTransfers(db).filter((transfer) => allowed.has(transfer.fromLoc) || allowed.has(transfer.toLoc));
+}
+
+function scopedItemMovements(db: DatabaseSync, itemId: number, locationIds: readonly number[]): ReturnType<typeof getItemMovements> {
+  const byId = new Map<number, ReturnType<typeof getItemMovements>[number]>();
+  for (const locationId of locationIds) {
+    for (const row of getItemMovements(db, itemId, locationId)) byId.set(row.id, row);
+  }
+  return [...byId.values()].sort((left, right) => right.id - left.id);
+}
+
 function handleOperationalBootstrap(context: RouteContext): Record<string, unknown> {
   const actor = requireActor(context);
+  const locationIds = readLocationScope(context.db, context.request, actor);
   return {
     locations: getLocations(context.db),
     items: getItems(context.db),
-    stock: getStockSummary(context.db),
-    transfers: listTransfers(context.db),
+    stock: scopedStockSummary(context.db, locationIds),
+    transfers: scopedTransfers(context.db, locationIds),
     banks: listBanks(context.db),
     paymentChannels: listPaymentChannels(context.db),
     openDrawerSessions: listOpenDrawerSessions(context.db, actor.deviceId),
@@ -587,12 +642,24 @@ function handleCloseDrawer(context: RouteContext): { status: number; body: unkno
 function handleItemMovements(context: RouteContext): unknown {
   const itemId = Number(context.params.id);
   if (!Number.isInteger(itemId) || itemId <= 0) throw new ApiError(400, 'validation', 'item id must be a positive integer');
+  const actor = requireActor(context);
+  const locationIds = readLocationScope(context.db, context.request, actor);
   const url = new URL(context.request.url ?? '/', 'http://localhost');
-  const location = url.searchParams.get('locationId');
   if (url.searchParams.get('view') === 'kartu-stok') {
-    return getStockCard(context.db, itemId, Number(location ?? 1), url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
+    if (locationIds.length !== 1) throw new ApiError(403, 'forbidden', 'access denied');
+    return getStockCard(context.db, itemId, locationIds[0], url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
   }
-  return getItemMovements(context.db, itemId, location === null ? undefined : Number(location));
+  return scopedItemMovements(context.db, itemId, locationIds);
+}
+
+function handleStockSummary(context: RouteContext): unknown {
+  const actor = requireActor(context);
+  return scopedStockSummary(context.db, readLocationScope(context.db, context.request, actor));
+}
+
+function handleTransferList(context: RouteContext): unknown {
+  const actor = requireActor(context);
+  return scopedTransfers(context.db, readLocationScope(context.db, context.request, actor));
 }
 
 function handleSale(context: RouteContext): { status: number; body: unknown } {
@@ -641,11 +708,13 @@ function bodyLocationSelector(key: string): RouteLocationSelector {
   return ({ body }) => integerBodyField(body, key);
 }
 
-const movementQueryLocationSelector: RouteLocationSelector = ({ request }) => {
+const readQueryLocationSelector: RouteLocationSelector = ({ db, request, actor }) => readLocationScope(db, request, actor);
+
+const movementQueryLocationSelector: RouteLocationSelector = ({ db, request, actor }) => {
+  const locationIds = readLocationScope(db, request, actor);
   const url = new URL(request.url ?? '/', 'http://localhost');
-  const raw = url.searchParams.get('locationId');
-  if (raw === null || !/^\d+$/.test(raw)) return undefined;
-  return Number(raw);
+  if (url.searchParams.get('view') === 'kartu-stok' && locationIds.length !== 1) return null;
+  return locationIds;
 };
 
 const drawerCloseLocationSelector: RouteLocationSelector = ({ db, body }) => {
@@ -682,10 +751,10 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('POST', '/api/auth/logout', 'auth.session.logout_self', true, handleLogout),
     requiredRoute('POST', '/api/auth/change-secret', 'auth.secret.change_self', true, handleChangeSecret),
 
-    requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap),
-    requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, (context) => getStockSummary(context.db)),
+    requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
+    requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),
     requiredRoute('GET', '/api/items/:id/movements', 'inventory.movement.read', false, handleItemMovements, movementQueryLocationSelector),
-    requiredRoute('GET', '/api/transfers', 'inventory.transfer.read', false, (context) => listTransfers(context.db)),
+    requiredRoute('GET', '/api/transfers', 'inventory.transfer.read', false, handleTransferList, readQueryLocationSelector),
     // A transfer's operating authority is its source location; the destination
     // is the transfer target inherent to inventory.transfer.create.
     requiredRoute('POST', '/api/transfers', 'inventory.transfer.create', true, handleTransfer, bodyLocationSelector('fromLoc')),

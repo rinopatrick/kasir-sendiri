@@ -76,7 +76,7 @@ function callRaw(
   method: string,
   path: string,
   body?: unknown,
-  options: { cookies?: CookieJar; headers?: Record<string, string> } = {},
+  options: { cookies?: CookieJar; headers?: Record<string, string>; localAddress?: string } = {},
 ): Promise<RawResponse> {
   return new Promise((resolve, reject) => {
     const payload = body === undefined ? '' : JSON.stringify(body);
@@ -89,7 +89,7 @@ function callRaw(
     if (options.cookies && options.cookies.size > 0) {
       headers.cookie = [...options.cookies.entries()].map(([name, value]) => `${name}=${value}`).join('; ');
     }
-    const req = request({ host: '127.0.0.1', port, path, method, headers }, (res) => {
+    const req = request({ host: '127.0.0.1', port, path, method, headers, localAddress: options.localAddress }, (res) => {
       let text = '';
       res.on('data', (chunk) => { text += chunk; });
       res.on('end', () => {
@@ -914,6 +914,67 @@ test('unauthenticated rejection auditing is bounded per source while authenticat
   assert.equal(countAction('authorization.denied') - beforeDenials, 3, 'authenticated authorization denials must not be sampled or suppressed');
 });
 
+test('unauthenticated rejection auditing has a global rolling cap across rotating source addresses', async (t) => {
+  const fixture = await startFixture();
+  t.after(async () => { await close(fixture.server); });
+  const countAction = (action: string): number => Number(
+    (fixture.db.prepare('SELECT COUNT(*) AS count FROM audit_events WHERE action = ?').get(action) as { count: number }).count,
+  );
+  const probe = async (index: number): Promise<RawResponse> => callRaw(
+    fixture.port,
+    'GET',
+    '/api/bootstrap',
+    undefined,
+    { localAddress: `127.0.0.${index + 2}` },
+  );
+
+  const realNow = Date.now;
+  let limiterNowMs = realNow();
+  Date.now = () => limiterNowMs;
+  try {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      assert.equal((await probe(attempt)).status, 401, 'every probe must still be rejected while audit is capped');
+    }
+    assert.equal(countAction('auth.authentication.required'), 32, 'rotating source addresses must not evade the process-wide audit cap');
+
+    limiterNowMs += 30_000;
+    for (let attempt = 40; attempt < 50; attempt += 1) {
+      assert.equal((await probe(attempt)).status, 401);
+    }
+    assert.equal(countAction('auth.authentication.required'), 32, 'the rolling global window must not be re-armed by fresh source keys');
+
+    limiterNowMs += 31_000;
+    assert.equal((await probe(50)).status, 401);
+    assert.equal(countAction('auth.authentication.required'), 33, 'exactly one new audit carrier is allowed after the rolling window expires');
+    const rows = fixture.db.prepare(`
+      SELECT after_json FROM audit_events WHERE action = 'auth.authentication.required' ORDER BY id
+    `).all() as Array<{ after_json: string }>;
+    const summary = JSON.parse(rows[rows.length - 1].after_json) as Record<string, unknown>;
+    assert.equal(summary.suppressedUnauthenticatedRejections, 18, 'suppressed rotating-source probes must be compactly summarized');
+  } finally {
+    Date.now = realNow;
+  }
+
+  const bootstrap = await callRaw(fixture.port, 'POST', '/api/auth/bootstrap-owner', {
+    username: OWNER_USERNAME,
+    displayName: 'Store Owner',
+    password: OWNER_PASSWORD,
+    deviceName: 'Owner backoffice',
+    locationId: 1,
+  });
+  assert.equal(bootstrap.status, 201);
+  fixture.cookies = cookieJarFrom(bootstrap.headers);
+  fixture.csrfToken = bootstrap.json.csrfToken;
+  fixture.bootstrapJson = bootstrap.json;
+  const cashier = await loginCashier(fixture);
+  const cashierFixture = { ...fixture, cookies: cashier.cookies, csrfToken: cashier.csrfToken };
+  const beforeDenials = countAction('authorization.denied');
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    assert.equal((await authedCall(cashierFixture, 'GET', '/api/transfers', undefined, { csrf: false })).status, 403);
+  }
+  assert.equal(countAction('authorization.denied') - beforeDenials, 3, 'the unauthenticated audit cap must never suppress authenticated denial audits');
+});
+
 test('malformed percent encoding in a route segment is a clean client error', async (t) => {
   const fixture = await startFixture();
   t.after(async () => { await close(fixture.server); });
@@ -944,6 +1005,33 @@ test('password spraying across usernames from one source hits the login source c
     .run(new Date(Date.now() - 120_000).toISOString());
   const legitimate = await loginWithPasswordOnFixture(fixture, OWNER_USERNAME, OWNER_PASSWORD);
   assert.equal(legitimate.status, 200, 'ordinary users can log in again after the fixed source window expires');
+});
+
+test('rapid successful logins never consume the anti-spray source ceiling and failures still engage it', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const upsertConfig = fixture.db.prepare('INSERT OR REPLACE INTO auth_config(key, value_json, updated_by) VALUES (?, ?, NULL)');
+  upsertConfig.run('login.sourceMaxAttempts', '2');
+  upsertConfig.run('login.sourceWindowSeconds', '60');
+  const sourceRowCount = (): number => Number(
+    (fixture.db.prepare("SELECT COUNT(*) AS count FROM auth_login_throttle WHERE username_key = 'login-source'").get() as { count: number }).count,
+  );
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const login = await loginWithPasswordOnFixture(fixture, OWNER_USERNAME, OWNER_PASSWORD);
+    assert.equal(login.status, 200, `legitimate rapid login ${attempt + 1} must not self-lock the shared source`);
+  }
+  assert.equal(sourceRowCount(), 0, 'successful authentication must not write anti-spray attempt state');
+
+  const wrongPasswordBody = { username: OWNER_USERNAME, password: 'not the owner password' };
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const failure = await callRaw(fixture.port, 'POST', '/api/auth/login', wrongPasswordBody, { cookies: deviceOnlyCookies(fixture) });
+    assert.equal(failure.status, 401);
+  }
+  assert.equal(sourceRowCount(), 1, 'failed authentication must be counted in the source window');
+  const locked = await callRaw(fixture.port, 'POST', '/api/auth/login', wrongPasswordBody, { cookies: deviceOnlyCookies(fixture) });
+  assert.equal(locked.status, 423, 'the failure-driven anti-spray ceiling must still engage');
+  assert.match(locked.json.error, /locked|rate/i);
 });
 
 test('login source ceiling is per enrolled device with remote source as the unenrolled fallback', async (t) => {

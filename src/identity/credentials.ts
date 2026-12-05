@@ -280,19 +280,25 @@ function withImmediateTransactionIfNeeded<T>(db: DatabaseSync, work: () => T): T
 }
 
 /**
- * Consumes one login attempt in a fixed per-device-or-source window chosen by
- * the caller. This is deliberately separate from the per-(username, device)
- * account lockout above: password spraying rotates usernames, but it cannot
- * rotate an enrolled-device or server-observed source key without distinct
- * device/network sources. Attempts are counted before any scrypt verification
- * so reaching the ceiling blocks further CPU work. Probes while the window is
- * closed do not extend it.
+ * Checks whether a fixed per-device-or-source failure window is closed before
+ * any expensive credential verification. This control is deliberately separate
+ * from the per-(username, device) account lockout above: password spraying
+ * rotates usernames, but it cannot rotate an enrolled-device or server-observed
+ * source key without distinct device/network sources.
+ *
+ * Security semantics: only authentication failures consume the ceiling. A
+ * successful login neither writes nor clears this source bucket, so legitimate
+ * busy-counter sign-ons cannot self-lock, and an attacker who interleaves one
+ * known-good login cannot reset spray protection. Once failures reach the
+ * configured maximum, the first subsequent attempt inside the same fixed
+ * window lazily closes that window and is denied before scrypt verification;
+ * probes while the window is closed do not extend it.
  *
  * Owner-tunable safe bounds are read from auth_config:
  * - login.sourceMaxAttempts: positive integer, clamped to at most 30, default 20
  * - login.sourceWindowSeconds: 10..300 seconds, default 60
  */
-export function consumeLoginSourceAttempt(db: DatabaseSync, sourceKey: string): LoginSourceAttemptDecision {
+export function checkLoginSourceAttempt(db: DatabaseSync, sourceKey: string): LoginSourceAttemptDecision {
   const normalizedSourceKey = normalizeDeviceId(sourceKey);
   return withImmediateTransactionIfNeeded(db, () => {
     const config = readSourceRateConfig(db);
@@ -307,17 +313,49 @@ export function consumeLoginSourceAttempt(db: DatabaseSync, sourceKey: string): 
     const inCurrentWindow = row !== undefined
       && Number.isFinite(previousWindowStartMs)
       && nowMs - previousWindowStartMs < windowMs;
-    const windowStartMs = inCurrentWindow ? previousWindowStartMs : nowMs;
-    const attempts = inCurrentWindow && row !== undefined ? Number(row.failed_count) + 1 : 1;
-    const windowStartIso = new Date(windowStartMs).toISOString();
-
-    if (attempts > config.maxAttempts) {
-      const lockedUntil = new Date(windowStartMs + windowMs).toISOString();
-      upsertThrottleRow(db, LOGIN_SOURCE_THROTTLE_NAMESPACE, normalizedSourceKey, attempts, lockedUntil, windowStartIso);
+    if (row !== undefined && inCurrentWindow && Number(row.failed_count) >= config.maxAttempts) {
+      const lockedUntil = new Date(previousWindowStartMs + windowMs).toISOString();
+      upsertThrottleRow(
+        db,
+        LOGIN_SOURCE_THROTTLE_NAMESPACE,
+        normalizedSourceKey,
+        Number(row.failed_count),
+        lockedUntil,
+        new Date(previousWindowStartMs).toISOString(),
+      );
       return { allowed: false, lockedUntil, becameLocked: true };
     }
-
-    upsertThrottleRow(db, LOGIN_SOURCE_THROTTLE_NAMESPACE, normalizedSourceKey, attempts, null, windowStartIso);
     return { allowed: true };
+  });
+}
+
+/**
+ * Records one failed authentication in the source window. Successful logins
+ * must never call this function; that failure-only accounting is the intended
+ * anti-spray semantic documented on checkLoginSourceAttempt.
+ */
+export function recordLoginSourceFailure(db: DatabaseSync, sourceKey: string): void {
+  const normalizedSourceKey = normalizeDeviceId(sourceKey);
+  withImmediateTransactionIfNeeded(db, () => {
+    const config = readSourceRateConfig(db);
+    const nowMs = Date.now();
+    const windowMs = config.windowSeconds * 1000;
+    const row = getThrottleRow(db, LOGIN_SOURCE_THROTTLE_NAMESPACE, normalizedSourceKey);
+    if (row && isLockActive(row.locked_until, nowMs)) return;
+
+    const previousWindowStartMs = row === undefined ? Number.NaN : Date.parse(row.updated_at);
+    const inCurrentWindow = row !== undefined
+      && Number.isFinite(previousWindowStartMs)
+      && nowMs - previousWindowStartMs < windowMs;
+    const windowStartMs = inCurrentWindow ? previousWindowStartMs : nowMs;
+    const failures = inCurrentWindow && row !== undefined ? Number(row.failed_count) + 1 : 1;
+    upsertThrottleRow(
+      db,
+      LOGIN_SOURCE_THROTTLE_NAMESPACE,
+      normalizedSourceKey,
+      failures,
+      null,
+      new Date(windowStartMs).toISOString(),
+    );
   });
 }

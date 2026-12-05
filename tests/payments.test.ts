@@ -79,6 +79,34 @@ test('underpayment is rejected atomically without sale movements or allocations'
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM payment_allocations').get() as { count: number }).count, 0);
 });
 
+test('rollback-poisoned sale documents consume probe budget for floor-passing override lines', () => {
+  const db = openDb(); const { session } = fixture(db);
+  const prober = testActor(['sale.create', 'sale.price_override'], { id: 'usr_rollback_prober' });
+  // A poisoned trailing line rolls the document back after the probe line's
+  // floor check passed, so without budget accounting the accept bit would be
+  // free: no sale ever posts, yet the distinguishable error pair still
+  // discloses the floor. Every floor bit observed without a committed sale
+  // must consume the same per actor+item budget as a direct floor rejection.
+  const poisonedProbe = (key: string) => postSaleDocument(db, {
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: key,
+    lines: [
+      { itemId: 1, qty: 1, unitPrice: 11000 },
+      { itemId: 1, qty: 100, unitPrice: 12000 },
+    ],
+    payments: [{ channelCode: 'cash', amount: 2_000_000 }],
+  }, policy);
+  for (let round = 0; round < 4; round += 1) {
+    assert.throws(() => poisonedProbe(`rollback-probe-${round}`), /insufficient stock/i);
+  }
+  assert.throws(() => postSaleDocument(db, {
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: 'rollback-probe-after-cap',
+    lines: [{ itemId: 1, qty: 1, unitPrice: 11000 }],
+    payments: [{ channelCode: 'cash', amount: 11000 }],
+  }, policy), /price override validation limited/i, 'rollback-freed probe bits must consume the shared budget');
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 0, 'poisoned probes must never post a sale');
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
+});
+
 test('sale document retry is idempotent and keeps original ref', () => {
   const db = openDb(); const { bank, session } = fixture(db);
   const first = postSaleDocument(db, saleInput(session.sessionId, bank.id), policy);

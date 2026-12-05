@@ -349,21 +349,20 @@ test('sale price override uses exact capability and writes authorization denial 
   const denied = await call(port, 'POST', '/api/sales', saleBody, plainAuth);
   assert.equal(denied.status, 403);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
+  // sale.price_override alone is the override capability: cost visibility is a
+  // separate read permission and must not gate exercising the override.
   const costBlindOverride = await call(port, 'POST', '/api/sales', { ...saleBody, idempotencyKey: 'price-sale-cost-blind' }, overrideAuth);
-  assert.equal(costBlindOverride.status, 403);
-  assert.deepEqual(costBlindOverride.json, denied.json, 'cost-blind override denial must be indistinguishable from other capability denials');
-  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
+  assert.equal(costBlindOverride.status, 201);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 1);
 
   const denials = authorizationDenials(db, '/api/sales');
-  assert.equal(denials.length, 2);
+  assert.equal(denials.length, 1);
   const firstAfter = JSON.parse(String(denials[0].after_json)) as Record<string, unknown>;
-  const secondAfter = JSON.parse(String(denials[1].after_json)) as Record<string, unknown>;
   assert.equal(firstAfter.permission, 'sale.price_override');
-  assert.equal(secondAfter.permission, 'inventory.cost.read');
 
   const allowed = await call(port, 'POST', '/api/sales', { ...saleBody, idempotencyKey: 'price-sale-allowed' }, costAwareAuth);
   assert.equal(allowed.status, 201);
-  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 1);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 2);
 });
 
 test('cashier cannot create banks or transfers without exact mutation capability', async (t) => {

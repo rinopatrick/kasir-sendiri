@@ -145,6 +145,7 @@ const SAFE_VALIDATION_MESSAGES = new Set([
   'location not found',
   'item not found',
   'discount percent must be between 0 and 100',
+  'price override validation limited for this item',
   'password or pin is required',
 ]);
 

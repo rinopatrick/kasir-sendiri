@@ -204,22 +204,93 @@ test('price and discount overrides require exact sale.price_override capability'
   assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, discountPercent: 10, actor: overrideSeller, deviceId: 'dev', idempotencyKey: 'discount-override-allowed' }, policy));
 });
 
-test('price override requires cost visibility so accept/reject cannot oracle HPP', () => {
+test('price override requires only sale.price_override while the cost floor binds everyone', () => {
   const db = openDb();
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 2, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'cost-oracle-purchase' });
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 3, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'cost-oracle-purchase' });
   const overrideOnlySeller = testActor(['sale.create', 'sale.price_override'], { id: 'usr_override_without_cost' });
-  const costAwareOverrideSeller = testActor(['sale.create', 'sale.price_override', 'inventory.cost.read'], { id: 'usr_override_with_cost' });
 
-  // Both sides of the hidden moving-average floor must produce the same
-  // permission failure shape for an override actor who cannot read cost.
-  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: overrideOnlySeller, deviceId: 'dev', idempotencyKey: 'override-above-floor' }, policy), /inventory\.cost\.read/);
-  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: overrideOnlySeller, deviceId: 'dev', idempotencyKey: 'override-below-floor' }, policy), /inventory\.cost\.read/);
+  // Per the spec capability matrix, sale.price_override alone is the override
+  // capability: cost visibility is a separate read permission and must not
+  // gate exercising an override.
+  assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: overrideOnlySeller, deviceId: 'dev', idempotencyKey: 'override-above-floor' }, policy));
+  // The legacy business cost floor still binds override holders exactly as it
+  // binds everyone else; it is not a capability to bypass.
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: overrideOnlySeller, deviceId: 'dev', idempotencyKey: 'override-below-floor' }, policy), /below cost/i);
+  // An actor without sale.price_override stays denied on either side of the floor.
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: seller, deviceId: 'dev', idempotencyKey: 'no-override-above-floor' }, policy), /sale\.price_override/);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: seller, deviceId: 'dev', idempotencyKey: 'no-override-below-floor' }, policy), /sale\.price_override/);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 1);
+});
+
+test('probes that cannot post consume the same failure budget on either side of the floor', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'stock-oracle-purchase' });
+  const prober = testActor(['sale.create', 'sale.price_override'], { id: 'usr_stock_oracle_prober' });
+
+  // Oversize-qty probes can never post a sale, so without budget accounting
+  // they would be free oracle bits: the below-cost error and the
+  // insufficient-stock error are distinguishable, and each pair discloses one
+  // bit of the hidden floor. Every floor bit observed without a committed sale
+  // must consume the same per actor+item failure budget, whichever side of the
+  // floor the probe landed on and whichever validation actually rejected it.
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 50, unitPrice: 7900, actor: prober, deviceId: 'dev', idempotencyKey: 'stock-probe-below-1' }, policy), /below cost/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 50, unitPrice: 11000, actor: prober, deviceId: 'dev', idempotencyKey: 'stock-probe-above-1' }, policy), /insufficient stock/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 50, unitPrice: 7900, actor: prober, deviceId: 'dev', idempotencyKey: 'stock-probe-below-2' }, policy), /below cost/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 50, unitPrice: 11000, actor: prober, deviceId: 'dev', idempotencyKey: 'stock-probe-above-2' }, policy), /insufficient stock/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: prober, deviceId: 'dev', idempotencyKey: 'stock-probe-after-cap' }, policy), /price override validation limited/i, 'free probes on either side of the floor must consume the same budget');
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 0);
+});
 
-  // Cost visibility is an additional anti-oracle authorization precondition,
-  // not a new capability to violate the business cost floor.
-  assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: costAwareOverrideSeller, deviceId: 'dev', idempotencyKey: 'cost-aware-override-above-floor' }, policy));
-  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: costAwareOverrideSeller, deviceId: 'dev', idempotencyKey: 'cost-aware-override-below-floor' }, policy), /below cost/i);
+test('successful override sales never consume probe budget', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 100, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'success-control-purchase' });
+  const busySeller = testActor(['sale.create', 'sale.price_override'], { id: 'usr_busy_override_cashier' });
+  // A busy cashier legitimately overriding the same item all hour must not be
+  // throttled: a committed sale is itself the oracle's cost, so successes
+  // carry no budget. Well past the failure cap of four, overrides must still post.
+  for (let index = 0; index < 8; index += 1) {
+    assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: busySeller, deviceId: 'dev', idempotencyKey: `busy-override-${index}` }, policy));
+  }
+});
+
+test('failed price override floor probes are capped per actor and item then uniformly blocked', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 100, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'probe-cap-purchase' });
+  db.exec("INSERT INTO items(id, sku, name, price) VALUES (2, 'SP-60', 'second probe item', 12000)");
+  postPurchase(db, { itemId: 2, locationId: 1, qty: 100, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'probe-cap-purchase-2' });
+  const prober = testActor(['sale.create', 'sale.price_override'], { id: 'usr_floor_prober' });
+  const secondProber = testActor(['sale.create', 'sale.price_override'], { id: 'usr_floor_prober_two' });
+
+  const realNow = Date.now;
+  const base = realNow();
+  try {
+    Date.now = () => base;
+    // The free probe bits: four below-cost failures inside one hour stay
+    // humane so legitimate mistyped overrides keep their corrective feedback.
+    for (let index = 0; index < 4; index += 1) {
+      assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: prober, deviceId: 'dev', idempotencyKey: `probe-fail-${index}` }, policy), /below cost/i);
+    }
+    // After the failure budget is spent, override attempts are uniformly
+    // blocked before the floor is evaluated: probing below the floor can no
+    // more fail at the floor than probing above it can succeed, so no further
+    // accept/reject bit exists in either direction.
+    assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: prober, deviceId: 'dev', idempotencyKey: 'probe-blocked-below' }, policy), /price override validation limited/i);
+    assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: prober, deviceId: 'dev', idempotencyKey: 'probe-blocked-above' }, policy), /price override validation limited/i);
+    assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, discountPercent: 5, actor: prober, deviceId: 'dev', idempotencyKey: 'probe-blocked-discount' }, policy), /price override validation limited/i, 'discount probes share the same item budget');
+    assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 0, 'blocked attempts must never post');
+
+    // The block is scoped per actor+item: another item or another actor is unaffected.
+    assert.doesNotThrow(() => postSale(db, { itemId: 2, locationId: 1, qty: 1, unitPrice: 11000, actor: prober, deviceId: 'dev', idempotencyKey: 'probe-other-item' }, policy));
+    assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: secondProber, deviceId: 'dev', idempotencyKey: 'probe-other-actor' }, policy));
+    // Plain list-price sales are never probe bits and stay open even while blocked.
+    assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: prober, deviceId: 'dev', idempotencyKey: 'probe-list-price-sale' }, policy));
+
+    // After the one-hour window the override capability works again.
+    Date.now = () => base + 3_600_000;
+    assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: prober, deviceId: 'dev', idempotencyKey: 'probe-after-window' }, policy));
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 test('negative stock override requires exact capability and is audited atomically', () => {

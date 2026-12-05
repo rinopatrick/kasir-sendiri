@@ -112,14 +112,59 @@ function payloadHash(payload: unknown): string {
 }
 const transactionDepths = new WeakMap<DatabaseSync, number>();
 
+interface PendingFloorProbe {
+  actorId: string;
+  itemId: number;
+}
+
+/**
+ * Floor evaluations observed inside the currently open outermost posting
+ * transaction. A probe represents one accept/reject bit of the confidential
+ * cost floor an override actor is positioned to observe. The bit is paid for
+ * when its sale commits — a real, audited, stock-moving document — so settled
+ * probes are dropped on commit. On rollback no sale exists, yet the caller
+ * already observed the bit through the failure, so every distinct actor+item
+ * probe consumes one unit of the override failure budget. Fail-fast posting
+ * callers never catch inside the transaction, so the outermost boundary is
+ * the exact settle point for every current flow.
+ */
+const pendingFloorProbes = new WeakMap<DatabaseSync, PendingFloorProbe[]>();
+
+function recordFloorProbe(db: DatabaseSync, actorId: string, itemId: number): void {
+  const pending = pendingFloorProbes.get(db);
+  if (pending !== undefined) {
+    pending.push({ actorId, itemId });
+    return;
+  }
+  pendingFloorProbes.set(db, [{ actorId, itemId }]);
+}
+
+function settleFloorProbes(db: DatabaseSync, committed: boolean): void {
+  const pending = pendingFloorProbes.get(db);
+  if (pending === undefined) return;
+  pendingFloorProbes.delete(db);
+  if (committed) return;
+  const charged = new Set<string>();
+  for (const probe of pending) {
+    const key = `${probe.actorId}|${probe.itemId}`;
+    if (charged.has(key)) continue;
+    charged.add(key);
+    priceOverrideFloorLimiter(db).recordFailure(probe.actorId, probe.itemId);
+  }
+}
+
 export function transacted<T>(db: DatabaseSync, work: () => T): T {
   const depth = transactionDepths.get(db) ?? 0;
   if (depth === 0) {
     db.exec('BEGIN IMMEDIATE');
     transactionDepths.set(db, 1);
-    try { const result = work(); db.exec('COMMIT'); return result; }
+    let committed = false;
+    try { const result = work(); db.exec('COMMIT'); committed = true; return result; }
     catch (error) { db.exec('ROLLBACK'); throw error; }
-    finally { transactionDepths.delete(db); }
+    finally {
+      transactionDepths.delete(db);
+      settleFloorProbes(db, committed);
+    }
   }
   const name = `posting_sp_${depth}`;
   db.exec(`SAVEPOINT ${name}`);
@@ -240,6 +285,83 @@ function itemPrice(db: DatabaseSync, itemId: number): number {
   if (!row) throw new Error('item not found');
   return row.price;
 }
+
+const PRICE_OVERRIDE_FLOOR_WINDOW_MS = 3_600_000;
+const PRICE_OVERRIDE_FLOOR_MAX_FAILURES = 4;
+
+interface PriceOverrideFloorWindow {
+  startedAt: number;
+  failures: number;
+}
+
+interface PriceOverrideFloorLimiter {
+  blocked(actorId: string, itemId: number): boolean;
+  recordFailure(actorId: string, itemId: number): void;
+}
+
+/**
+ * Process-local fixed-window limiter for price-override floor probes, keyed
+ * by actor|item. The moving-average cost floor is confidential HPP-derived
+ * data, so every accept/reject outcome an override holder observes against it
+ * discloses one bit of cost. A probe is charged whenever that bit is observed
+ * without a committed sale: direct floor rejections, oversize-qty probes that
+ * can never post, and rollback-poisoned document lines all settle here,
+ * because the caller learned the accept/reject distinction while the ledger
+ * stayed unchanged. Successful overrides are never charged — a committed
+ * sale is itself the cost of the bit.
+ *
+ * Four charged probes per actor+item fit inside one fixed one-hour window so
+ * a cashier who mistypes a price keeps corrective feedback, then every
+ * further override attempt for that pair is uniformly blocked before the
+ * floor is evaluated. Once blocked, probing below the floor can no more fail
+ * at the floor than probing above it can succeed, so the accept/reject bit
+ * disappears in both directions and binary search becomes impractical: at
+ * most four free bits per item per hour, with every additional bit costing a
+ * real audited sale. The window is anchored at the first charge and never
+ * re-armed by blocked attempts. State is process-local memory, so it
+ * correctly survives the transaction rollback of each rejected probe.
+ */
+function createPriceOverrideFloorLimiter(): PriceOverrideFloorLimiter {
+  const windows = new Map<string, PriceOverrideFloorWindow>();
+  const key = (actorId: string, itemId: number): string => `${actorId}|${itemId}`;
+  const activeWindow = (actorId: string, itemId: number): PriceOverrideFloorWindow | undefined => {
+    const windowKey = key(actorId, itemId);
+    const window = windows.get(windowKey);
+    if (window === undefined) return undefined;
+    if (Date.now() - window.startedAt >= PRICE_OVERRIDE_FLOOR_WINDOW_MS) {
+      windows.delete(windowKey);
+      return undefined;
+    }
+    return window;
+  };
+  return {
+    blocked(actorId, itemId) {
+      const window = activeWindow(actorId, itemId);
+      return window !== undefined && window.failures >= PRICE_OVERRIDE_FLOOR_MAX_FAILURES;
+    },
+    recordFailure(actorId, itemId) {
+      const now = Date.now();
+      for (const [windowKey, window] of windows) {
+        if (now - window.startedAt >= PRICE_OVERRIDE_FLOOR_WINDOW_MS) windows.delete(windowKey);
+      }
+      const existing = activeWindow(actorId, itemId);
+      if (existing !== undefined) {
+        existing.failures += 1;
+        return;
+      }
+      windows.set(key(actorId, itemId), { startedAt: now, failures: 1 });
+    },
+  };
+}
+
+const priceOverrideFloorLimiters = new WeakMap<DatabaseSync, PriceOverrideFloorLimiter>();
+function priceOverrideFloorLimiter(db: DatabaseSync): PriceOverrideFloorLimiter {
+  const existing = priceOverrideFloorLimiters.get(db);
+  if (existing !== undefined) return existing;
+  const created = createPriceOverrideFloorLimiter();
+  priceOverrideFloorLimiters.set(db, created);
+  return created;
+}
 export function postPurchase(db: DatabaseSync, input: PurchasePosting): PostingResult {
   assertBase(input); assertId(input.locationId, 'locationId'); assertPositiveQty(input.qty); assertFinite(input.unitCost, 'unitCost');
   if (input.unitCost < 0) throw new Error('unitCost must be zero or positive');
@@ -260,20 +382,32 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     if (discountPercent < 0 || discountPercent > 100) throw new Error('discount percent must be between 0 and 100');
     if (input.unitPrice < 0) throw new Error('unitPrice must be zero or positive');
     const listPrice = itemPrice(db, input.itemId);
-    if (input.unitPrice !== listPrice || discountPercent !== 0) {
+    const isOverride = input.unitPrice !== listPrice || discountPercent !== 0;
+    if (isOverride) {
       if (!hasPermission(input.actor, 'sale.price_override')) {
         throw new PostingPermissionError('sale.price_override');
       }
-      // The cost floor is derived from confidential moving-average HPP. If an
-      // override actor without cost visibility could probe both sides of that
-      // floor, every 201/400 pair would disclose one bit of HPP and binary
-      // search would recover it. Cost visibility is therefore a uniform
-      // precondition for exercising any price/discount override, before the
-      // floor is evaluated; it is not permission to sell below the floor.
-      requirePostingPermission(input.actor, 'inventory.cost.read');
+      // The cost floor is derived from confidential moving-average HPP, so
+      // every accept/reject pair an override holder observes against it
+      // discloses one bit of cost. Once the actor+item failure budget is
+      // spent, further override attempts are uniformly blocked here, before
+      // the floor is evaluated: probing below the floor can then no more fail
+      // at the floor than probing above it can succeed, and the oracle bit
+      // disappears in both directions.
+      if (priceOverrideFloorLimiter(db).blocked(input.actor.id, input.itemId)) {
+        throw new Error('price override validation limited for this item');
+      }
     }
+    // The floor itself is pre-identity legacy business logic (the only price
+    // floor in the parity spec) and binds every sale uniformly; it is not a
+    // capability anyone can bypass. Override attempts record a floor probe
+    // just before the comparison: whichever way the validation ends, the bit
+    // is either paid for by the committed sale or charged to the probe budget
+    // when the transaction settles rolled back. List-price sales cannot vary
+    // their probe point, so they never record probes.
     const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
     const cost = averageCost(db, input.itemId);
+    if (isOverride) recordFloorProbe(db, input.actor.id, input.itemId);
     if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
     const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor);
     const movementId = insertMovement(db, {

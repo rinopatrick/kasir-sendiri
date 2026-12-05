@@ -1373,6 +1373,21 @@ export function updateRole(db: DatabaseSync, actor: ActorContext, rawRoleId: str
   const keysBeingSet = permissionDiff.changedKeys.filter((permission) => afterPermissions[permission] !== undefined);
   assertActorCanAssignPermissionKeys(db, actor, keysBeingSet, audit, options);
   assertActorCanRemoveDenyEntries(db, actor, removedDenyKeys(beforePermissions, afterPermissions, permissionDiff.changedKeys), audit, options);
+  // Reactivating a dormant role instant-grants its whole template to every
+  // assignee with no per-key assignment check, so it is a bulk grant of the
+  // post-patch template. The actor must effective-allow every key in it —
+  // allow entries because they grant power, deny entries because they are
+  // authority-control decisions over keys the actor may not control.
+  if (!beforeView.active && active) {
+    assertActorPossessesPermissionKeys(
+      db,
+      actor,
+      Object.keys(afterPermissions),
+      audit,
+      options,
+      (key) => `actor cannot reactivate role carrying permission ${key} without effective-allowing it`,
+    );
+  }
 
   const affectedUserRows = db.prepare('SELECT user_id FROM auth_user_roles WHERE role_id = ?').all(roleId) as Array<{ user_id: string }>;
   const guardAudit = {

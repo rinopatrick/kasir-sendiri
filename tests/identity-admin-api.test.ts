@@ -611,6 +611,43 @@ test('owner role permission template is immutable through the admin API even for
   assert.equal('sale.price_override' in tighten.json.permissions, false);
 });
 
+test('reactivating an inactive role requires possessing every key in its template', async (t) => {
+  const fixture = await startFixture(t);
+  const adminUser = insertUser(fixture.db, { username: 'admin', roleKey: 'admin' });
+  addUserOverride(fixture.db, adminUser.id, 'auth.role.manage', 'allow', fixture.ownerId);
+  addUserOverride(fixture.db, adminUser.id, 'auth.permission.manage', 'allow', fixture.ownerId);
+  const admin = await loginUser(fixture, 'admin');
+  const dormantId = insertRoleWithPermissions(fixture.db, 'dormant', ['sale.create', 'sale.price_override']);
+  fixture.db.prepare('UPDATE auth_roles SET active = 0 WHERE id = ?').run(dormantId);
+
+  const reactivate = await callAs(fixture.port, admin, 'PATCH', `/api/auth/roles/${dormantId}`, {
+    active: true,
+    reason: 'reactivate dormant template carrying keys the actor lacks',
+  });
+  assert.equal(reactivate.status, 403, `dormant-template laundry must be denied: ${reactivate.text}`);
+  const denied = latestAudit(fixture.db, 'auth.role.update', 'denied');
+  assert.ok(denied, 'reactivation denial audit missing');
+  assert.equal(denied.actor_user_id, adminUser.id);
+  assert.match(String(denied.reason), /sale\.price_override/);
+  const dormantRow = fixture.db.prepare('SELECT active FROM auth_roles WHERE id = ?').get(dormantId) as { active: number };
+  assert.equal(dormantRow.active, 0, 'rejected reactivation must not activate the role');
+
+  const weakId = insertRoleWithPermissions(fixture.db, 'weakdormant', ['sale.create']);
+  fixture.db.prepare('UPDATE auth_roles SET active = 0 WHERE id = ?').run(weakId);
+  const reactivateWeak = await callAs(fixture.port, admin, 'PATCH', `/api/auth/roles/${weakId}`, {
+    active: true,
+    reason: 'reactivate template inside actor possession',
+  });
+  assert.equal(reactivateWeak.status, 200, `templates fully inside actor possession stay reactivatable: ${reactivateWeak.text}`);
+
+  const ownerReactivate = await ownerCall(fixture, 'PATCH', `/api/auth/roles/${dormantId}`, {
+    active: true,
+    reason: 'owner reactivates powerful template',
+  });
+  assert.equal(ownerReactivate.status, 200, ownerReactivate.text);
+  assert.equal(ownerReactivate.json.active, true);
+});
+
 test('owner role final audit reader and last active owner protections reject lockout configurations', async (t) => {
   const fixture = await startFixture(t);
   insertUser(fixture.db, { username: 'admin', roleKey: 'admin' });

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { apiPost } from '../api';
+import { humanizeApiError } from '../auth.ts';
 import { rupiah } from '../format';
-import type { Bootstrap, DrawerSession } from '../types';
+import type { AuthMe, Bootstrap, DrawerSession } from '../types';
 import { lineSubtotal, paymentSettlement, saleTotal, type PaymentAllocationInput, type SaleLine } from './kasir-model';
 
 function moneyInput(value: string): number {
@@ -9,7 +10,7 @@ function moneyInput(value: string): number {
   return Number(value);
 }
 
-export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onPosted: () => void }) {
+export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap; onPosted: () => void; me: AuthMe }) {
   const [scan, setScan] = useState(''); const [qty, setQty] = useState('1');
   const [lines, setLines] = useState<SaleLine[]>([]); const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null); const [posting, setPosting] = useState(false);
@@ -28,6 +29,12 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
   const activeLocationName = bootstrap.locations.find((location) => location.id === activeLocationId)?.name ?? '—';
   const total = saleTotal(lines);
   const activeBanks = banks.filter((bank) => bank.active);
+  const canOpenDrawer = me.permissions.includes('drawer.open');
+  const canCloseDrawer = session !== null
+    && me.permissions.includes('drawer.close')
+    && (session.cashierId === me.userId || me.permissions.includes('drawer.close_other'));
+  const canCreateSale = me.permissions.includes('sale.create');
+  const canManageBanks = me.permissions.includes('payment.bank.manage');
 
   function selectedBank(channelCode: string): string {
     const selected = bankSelections[channelCode];
@@ -65,29 +72,30 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
   async function openDrawer(event: React.FormEvent): Promise<void> {
     event.preventDefault(); setPosting(true); setError(null); setNotice(null);
     try {
-      await apiPost('/api/drawer/open', { locationId: activeLocationId, openingFloat: Number(openingFloat), idempotencyKey: crypto.randomUUID() });
+      await apiPost('/api/drawer/open', { locationId: activeLocationId, openingFloat: Number(openingFloat), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
       setCountedCash(''); setCloseReport(null); onPosted();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal membuka laci'); }
+    } catch (err) { setError(humanizeApiError(err, 'Gagal membuka laci.')); }
     finally { setPosting(false); }
   }
   async function closeDrawer(event: React.FormEvent): Promise<void> {
     event.preventDefault(); if (!session) return;
     setPosting(true); setError(null); setNotice(null);
     try {
-      const closed = await apiPost<DrawerSession>('/api/drawer/close', { sessionId: session.sessionId, countedCash: Number(countedCash), idempotencyKey: crypto.randomUUID() });
+      const closed = await apiPost<DrawerSession>('/api/drawer/close', { sessionId: session.sessionId, countedCash: Number(countedCash), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
       setCloseReport(closed); setCountedCash(''); onPosted();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal menutup laci'); }
+    } catch (err) { setError(humanizeApiError(err, 'Gagal menutup laci.')); }
     finally { setPosting(false); }
   }
   async function addBank(event: React.FormEvent): Promise<void> {
     event.preventDefault(); setPosting(true); setError(null);
     try {
-      await apiPost('/api/banks', { name: bankName, kind: bankKind });
+      await apiPost('/api/banks', { name: bankName, kind: bankKind }, { csrfToken: me.csrfToken });
       setBankName(''); onPosted();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal menambah bank'); }
+    } catch (err) { setError(humanizeApiError(err, 'Gagal menambah bank.')); }
     finally { setPosting(false); }
   }
   async function submitSale(): Promise<void> {
+    if (!canCreateSale) return;
     if (!session) { setError('Buka sesi laci dulu sebelum menyimpan penjualan.'); return; }
     if (invalidAmount) { setError('Nominal pembayaran harus angka nol atau lebih.'); return; }
     if (missingBank) { setError('Bank settlement wajib dipilih untuk kanal non-tunai.'); return; }
@@ -101,28 +109,34 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
         locationId: session.locationId, cashSessionId: session.sessionId, idempotencyKey: submissionId,
         lines: lines.map((line) => ({ itemId: line.item.id, qty: line.qty, unitPrice: line.unitPrice, discountPercent: line.discountPercent })),
         payments,
-      });
+      }, { csrfToken: me.csrfToken });
       saleIdempotencyKey.current = crypto.randomUUID();
       setLines([]); setScan(''); setQty('1'); setAmounts({});
       setNotice(`Penjualan ${result.refId} tersimpan. Kembalian ${rupiah(result.change)}.`);
       onPosted();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal menyimpan penjualan'); }
+    } catch (err) { setError(humanizeApiError(err, 'Gagal menyimpan penjualan.')); }
     finally { saleInFlight.current = false; setPosting(false); }
   }
 
   return <section className="module-screen">
     <section className="drawer-panel" aria-label="Sesi laci">
       <div className="drawer-location"><label>Lokasi kerja<select value={activeLocationId} onChange={(event) => setLocationId(Number(event.target.value))}>{bootstrap.locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>
-      {session ? <form className="drawer-form" onSubmit={closeDrawer}>
+      {session ? (canCloseDrawer ? <form className="drawer-form" onSubmit={closeDrawer}>
         <span><strong>Sesi laci</strong> #{session.sessionId} · {activeLocationName} · {session.cashierId}</span>
         <span>Modal awal <strong>{rupiah(session.openingFloat)}</strong></span>
         <label>Hitung fisik<input inputMode="decimal" value={countedCash} onChange={(event) => setCountedCash(event.target.value)} required /></label>
         <button type="submit" disabled={posting || countedCash.trim() === ''}>Tutup Laci</button>
-      </form> : <form className="drawer-form" onSubmit={openDrawer}>
+      </form> : <div className="drawer-form">
+        <span><strong>Sesi laci</strong> #{session.sessionId} · {activeLocationName} · {session.cashierId}</span>
+        <span className="muted">Akun ini tidak punya izin menutup sesi laci ini.</span>
+      </div>) : (canOpenDrawer ? <form className="drawer-form" onSubmit={openDrawer}>
         <strong>Buka sesi laci</strong>
         <label>Modal awal<input inputMode="decimal" value={openingFloat} onChange={(event) => setOpeningFloat(event.target.value)} required /></label>
         <button type="submit" disabled={posting}>Buka Laci</button>
-      </form>}
+      </form> : <div className="drawer-form">
+        <strong>Sesi laci belum dibuka</strong>
+        <span className="muted">Akun ini tidak punya izin membuka laci.</span>
+      </div>)}
       {closeReport && <p className="close-report" role="status">Laci #{closeReport.sessionId} tutup: seharusnya <strong>{rupiah(closeReport.expectedCash ?? 0)}</strong>, hitung fisik <strong>{rupiah(closeReport.countedCash ?? 0)}</strong>, selisih <strong>{rupiah(closeReport.difference ?? 0)}</strong>.</p>}
     </section>
 
@@ -131,11 +145,11 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
 
     <div className="cashier-workspace">
       <div className="sale-entry">
-        <form className="scan-form" onSubmit={addLine}>
+        {canCreateSale ? <form className="scan-form" onSubmit={addLine}>
           <label>Scan / kode item<input autoFocus value={scan} onChange={(event) => setScan(event.target.value)} /></label>
           <label>Qty<input inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} /></label>
           <button type="submit">Tambah</button>
-        </form>
+        </form> : <p className="empty-state">Akun ini tidak punya izin membuat penjualan.</p>}
         <table className="dense-table"><thead><tr><th>Kode</th><th>Item</th><th className="num">Qty</th><th className="num">Harga</th><th className="num">Diskon %</th><th className="num">Subtotal</th></tr></thead>
           <tbody>{lines.map((line) => <tr key={line.item.id}><td>{line.item.sku}</td><td>{line.item.name}</td><td className="num">{line.qty}</td><td className="num">{rupiah(line.unitPrice)}</td><td className="num">{line.discountPercent}</td><td className="num">{rupiah(lineSubtotal(line))}</td></tr>)}</tbody></table>
         {lines.length === 0 && <p className="empty-state">Scan item pertama untuk mulai transaksi.</p>}
@@ -158,16 +172,16 @@ export function KasirScreen({ bootstrap, onPosted }: { bootstrap: Bootstrap; onP
           <div><dt>Kurang</dt><dd>{rupiah(settlement.shortage)}</dd></div>
           <div className="change-row"><dt>Kembali</dt><dd>{rupiah(settlement.change)}</dd></div>
         </dl>
-        <form className="bank-form" onSubmit={addBank}>
+        {canManageBanks && <form className="bank-form" onSubmit={addBank}>
           <strong>Bank / e-money</strong>
           <input aria-label="Nama bank" placeholder="Nama bank" value={bankName} onChange={(event) => setBankName(event.target.value)} required />
           <select aria-label="Jenis bank" value={bankKind} onChange={(event) => setBankKind(event.target.value === 'e_money' ? 'e_money' : 'bank')}><option value="bank">Bank</option><option value="e_money">E-money</option></select>
           <button type="submit" disabled={posting || bankName.trim() === ''}>Tambah</button>
-        </form>
+        </form>}
         <p className="bank-list">{banks.map((bank) => bank.name).join(' · ')}</p>
       </aside>
     </div>
 
-    <footer className="total-bar"><span>Total</span><strong>{rupiah(total)}</strong><button disabled={lines.length === 0 || posting || !session} onClick={submitSale}>{posting ? 'Menyimpan…' : 'Simpan Penjualan'}</button></footer>
+    <footer className="total-bar"><span>Total</span><strong>{rupiah(total)}</strong>{canCreateSale && <button disabled={lines.length === 0 || posting || !session} onClick={submitSale}>{posting ? 'Menyimpan…' : 'Simpan Penjualan'}</button>}</footer>
   </section>;
 }

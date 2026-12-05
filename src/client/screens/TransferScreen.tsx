@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { apiPost } from '../api';
-import type { Bootstrap } from '../types';
+import { humanizeApiError } from '../auth.ts';
+import type { AuthMe, Bootstrap } from '../types';
 import { transferLane } from './transfer-model';
 
-export function TransferScreen({ bootstrap, onChanged }: { bootstrap: Bootstrap; onChanged: () => void }) {
+export function TransferScreen({ bootstrap, onChanged, me }: { bootstrap: Bootstrap; onChanged: () => void; me: AuthMe }) {
   const physical = bootstrap.locations.filter((location) => location.id !== 0);
   const [itemId, setItemId] = useState(''); const [fromLoc, setFromLoc] = useState('1'); const [toLoc, setToLoc] = useState('2'); const [qty, setQty] = useState('1'); const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const transfers = bootstrap.transfers ?? [];
+  const canCreateTransfer = me.permissions.includes('inventory.transfer.create');
   async function createTransfer(event: React.FormEvent): Promise<void> {
     event.preventDefault(); setError(null);
     const quantity = Number(qty);
@@ -16,21 +18,21 @@ export function TransferScreen({ bootstrap, onChanged }: { bootstrap: Bootstrap;
     if (!Number.isFinite(quantity) || quantity <= 0) { setError('Qty transfer harus lebih dari nol.'); return; }
     setBusy(true);
     try {
-      await apiPost('/api/transfers', { itemId: Number(itemId), fromLoc: Number(fromLoc), toLoc: Number(toLoc), qty: quantity, note: note || undefined, idempotencyKey: crypto.randomUUID() });
+      await apiPost('/api/transfers', { itemId: Number(itemId), fromLoc: Number(fromLoc), toLoc: Number(toLoc), qty: quantity, note: note || undefined, idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
       setQty('1'); setNote(''); onChanged();
-    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal mencatat transfer'); }
+    } catch (err) { setError(humanizeApiError(err, 'Gagal mencatat transfer.')); }
     finally { setBusy(false); }
   }
   const itemName = (id: number) => bootstrap.items.find((item) => item.id === id)?.sku ?? `#${id}`;
   return <section className="module-screen"><h1>Transfer</h1>
-    <form className="scan-form transfer-form" onSubmit={createTransfer}>
+    {canCreateTransfer ? <form className="scan-form transfer-form" onSubmit={createTransfer}>
       <label>Item<select value={itemId} onChange={(event) => setItemId(event.target.value)}><option value="">Pilih item</option>{bootstrap.items.map((item) => <option key={item.id} value={item.id}>{item.sku} — {item.name}</option>)}</select></label>
       <label>Dari<select value={fromLoc} onChange={(event) => setFromLoc(event.target.value)}>{physical.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
       <label>Ke<select value={toLoc} onChange={(event) => setToLoc(event.target.value)}>{physical.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
       <label>Qty<input inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} /></label>
       <label>Note<input value={note} onChange={(event) => setNote(event.target.value)} /></label>
       <button disabled={busy} type="submit">Catat Transfer</button>
-    </form>{error && <p className="error-banner">{error}</p>}
+    </form> : <p className="empty-state">Akun ini tidak punya izin mencatat transfer.</p>}{error && <p className="error-banner" role="alert">{error}</p>}
     <table className="dense-table"><thead><tr><th>Ref</th><th>Item</th><th className="num">Qty</th><th>Lane</th><th>Tanggal</th><th>Aktor</th><th>Keterangan</th></tr></thead>
       <tbody>{transfers.map((transfer) => <tr key={transfer.refId}><td>{transfer.refId}</td><td>{itemName(transfer.itemId)}</td><td className="num">{transfer.qty}</td><td>{transferLane(transfer, bootstrap.locations)}</td><td>{transfer.createdAt.slice(0, 16).replace('T', ' ')}</td><td>{transfer.actorId}</td><td>{transfer.note ?? '—'}</td></tr>)}</tbody></table>
     {bootstrap.transfers === undefined && <p className="empty-state">Riwayat transfer tidak tersedia untuk hak akses akun ini.</p>}

@@ -679,3 +679,87 @@ test('deny policy rejects the override even with a valid approval and never cons
   assert.equal(countSaleDocuments(context.db), 0);
   assert.equal(approvalStatus(context.db, approval.id), 'approved');
 });
+
+test('price increases on other lines do not offset discount magnitude in policy threshold evaluation', async (t) => {
+  const context = await approvalFixture(t);
+  const capableAuth = await capableOverrideAuth(context.port, context, context.db, 'usr_netting_overrider');
+  postPurchase(context.db, { itemId: 2, locationId: 1, qty: 10, unitCost: 3500, actor: purchaser, deviceId: 'test', idempotencyKey: 'buy-item2-netting' });
+  insertGlobalPriceOverridePolicy(context.db, { id: 'pol_test_netting', limitValue: '500', requiresApproval: true, deny: false });
+
+  // Line 1 concedes 2 x (12000 - 11000) = 2000 versus list; line 2 is a price
+  // INCREASE of 2 x (6500 - 5500) = 2000. True discount semantics evaluate the
+  // per-line discount magnitude (2000, above the 500 threshold): the increase
+  // is never a concession and must not net the discount away. A netted-total
+  // evaluation would compute zero and let the cart post without approval.
+  const sale = {
+    locationId: 1,
+    cashSessionId: context.cashSessionId,
+    idempotencyKey: 'override-netting-evasion',
+    lines: [
+      { itemId: 1, qty: 2, unitPrice: 11000 },
+      { itemId: 2, qty: 2, unitPrice: 6500 },
+    ],
+    payments: [{ channelCode: 'cash', amount: 35000 }],
+    overrideReason: OVERRIDE_REASON,
+  };
+  const withoutApproval = await call(context.port, 'POST', '/api/sales', sale, capableAuth);
+  assert.equal(withoutApproval.status, 403, `increase-masked discount must still require approval: ${JSON.stringify(withoutApproval.json)}`);
+  assert.equal(withoutApproval.json.code, 'APPROVAL_REQUIRED');
+  assert.equal(countSaleDocuments(context.db), 0);
+
+  // Control: the same cart posts once the exact approval exception is consumed.
+  const approval = await createAndApproveSaleOverride(context.port, context, sale);
+  const withApproval = await call(context.port, 'POST', '/api/sales', {
+    ...sale,
+    approval: { approvalId: approval.id, code: approval.code },
+  }, capableAuth);
+  assert.equal(withApproval.status, 201, `approved masked-discount cart must post: ${JSON.stringify(withApproval.json)}`);
+  assert.equal(countSaleDocuments(context.db), 1);
+});
+
+test('policy threshold evaluation is integer-exact at decimal rounding boundaries', async (t) => {
+  const context = await approvalFixture(t);
+  const capableAuth = await capableOverrideAuth(context.port, context, context.db, 'usr_exact_overrider');
+  // Drag the moving-average cost floor below the effective price so the floor
+  // never interferes: (20 x 8000 + 40 x 1000) / 60 = 3333.33 < 7999.2.
+  postPurchase(context.db, { itemId: 1, locationId: 1, qty: 40, unitCost: 1000, actor: purchaser, deviceId: 'test', idempotencyKey: 'buy-item1-exactness' });
+  context.db.prepare('UPDATE items SET price = 9999 WHERE id = 1').run();
+  insertGlobalPriceOverridePolicy(context.db, { id: 'pol_test_exactness', limitValue: '4999', requiresApproval: true, deny: false });
+
+  // qty 2.5 x (9999 - 9999 x 0.8) = 4999.5 exactly in decimal arithmetic, which
+  // rounds half-up to 5000 and exceeds the 4999 threshold. Binary floating
+  // point computes 4999.499999999998 instead, so a float-rounded evaluation
+  // would report 4999 and wave the cart through without approval.
+  const sale = {
+    locationId: 1,
+    cashSessionId: context.cashSessionId,
+    idempotencyKey: 'override-exact-rounding',
+    lines: [{ itemId: 1, qty: 2.5, unitPrice: 9999, discountPercent: 20 }],
+    payments: [{ channelCode: 'cash', amount: 20000 }],
+  };
+  const result = await call(context.port, 'POST', '/api/sales', sale, capableAuth);
+  assert.equal(result.status, 403, `exact decimal rounding must gate the boundary discount: ${JSON.stringify(result.json)}`);
+  assert.equal(result.json.code, 'APPROVAL_REQUIRED');
+  assert.equal(countSaleDocuments(context.db), 0);
+});
+
+test('policy threshold boundary control: exact amount equal to threshold does not require approval', async (t) => {
+  const context = await approvalFixture(t);
+  const capableAuth = await capableOverrideAuth(context.port, context, context.db, 'usr_exact_control');
+  postPurchase(context.db, { itemId: 1, locationId: 1, qty: 40, unitCost: 1000, actor: purchaser, deviceId: 'test', idempotencyKey: 'buy-item1-control' });
+  context.db.prepare('UPDATE items SET price = 9999 WHERE id = 1').run();
+  // Threshold exactly 5000: the exact-rounded amount is 5000, and the gt
+  // operator means 5000 is not above 5000, so no approval is required.
+  insertGlobalPriceOverridePolicy(context.db, { id: 'pol_test_exact_control', limitValue: '5000', requiresApproval: true, deny: false });
+
+  const sale = {
+    locationId: 1,
+    cashSessionId: context.cashSessionId,
+    idempotencyKey: 'override-exact-control',
+    lines: [{ itemId: 1, qty: 2.5, unitPrice: 9999, discountPercent: 20 }],
+    payments: [{ channelCode: 'cash', amount: 20000 }],
+  };
+  const result = await call(context.port, 'POST', '/api/sales', sale, capableAuth);
+  assert.equal(result.status, 201, `amount exactly at threshold must post without approval: ${JSON.stringify(result.json)}`);
+  assert.equal(countSaleDocuments(context.db), 1);
+});

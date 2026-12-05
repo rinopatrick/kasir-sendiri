@@ -25,7 +25,7 @@ import { canAccessLocation, requireCapability } from '../identity/authorization.
 import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
 import { assertLoginAllowed, checkLoginSourceAttempt, clearLoginFailures, hashPassword, hashPin, readPasswordMinLengthPolicy, readPinLengthPolicy, recordLoginSourceFailure, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
 import { consumeDeviceEnrollment, createDeviceEnrollment, revokeDevice } from '../identity/device-service.ts';
-import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
+import { LOCATION_REQUIRED_PERMISSION_KEYS, PERMISSION_KEYS } from '../identity/permission-registry.ts';
 import {
   loginWithPassword,
   loginWithPin,
@@ -278,8 +278,45 @@ function loginSuccessResponse(db: DatabaseSync, issued: IssuedSession, deviceSec
   };
 }
 
+const LOCATION_REQUIRED_PERMISSION_SET = new Set<string>(LOCATION_REQUIRED_PERMISSION_KEYS);
+
+/**
+ * /api/auth/me permission projection semantics.
+ *
+ * The projection answers exactly one question per key: "is there at least one
+ * location resolution under which server enforcement would actually allow
+ * this capability for this actor?" — because that is what the client needs to
+ * decide which modules and actions to offer. The projection stays cosmetic:
+ * it never grants anything, every operation is re-enforced per request at its
+ * exact location, and honesty cuts both ways.
+ *
+ * Two cases mirror enforcement precisely:
+ *
+ * 1. Every key is first evaluated at the actor's own device location — the
+ *    resolution routes without an explicit location selector actually use
+ *    (POST /api/banks, config/policy/approval surfaces, and bound-device
+ *    operational routes). A bound device therefore projects exactly what it
+ *    can do at its single enforced location, nothing more.
+ * 2. For an unbound (null-location) device, location-required keys cannot
+ *    evaluate at the device location because there is none — yet enforcement
+ *    legitimately allows those capabilities at explicit per-request locations
+ *    (scoped reads, sales, transfers, drawer operations all carry selectors).
+ *    The projection therefore unions over the actor's accessible physical
+ *    locations: the key is projected iff requireCapability passes at one or
+ *    more of them. The in-transit pseudo-location 0 is excluded because no
+ *    operational module is usable there; an actor whose scope contains no
+ *    accessible physical location projects no location-required keys at all,
+ *    which is the honest reflection of a device that cannot operate anywhere.
+ */
 function effectivePermissions(db: DatabaseSync, actor: ActorContext): string[] {
-  return PERMISSION_KEYS.filter((permission) => requireCapability(db, actor, permission, { locationId: actor.locationId }).allowed);
+  const accessibleLocationIds = actor.locationId === null
+    ? allLocationIds(db).filter((locationId) => locationId !== 0 && canAccessLocation(db, actor, locationId))
+    : [];
+  return PERMISSION_KEYS.filter((permission) => {
+    if (requireCapability(db, actor, permission, { locationId: actor.locationId }).allowed) return true;
+    if (!LOCATION_REQUIRED_PERMISSION_SET.has(permission) || actor.locationId !== null) return false;
+    return accessibleLocationIds.some((locationId) => requireCapability(db, actor, permission, { locationId }).allowed);
+  });
 }
 
 function readBooleanAuthConfig(db: DatabaseSync, key: string): boolean {

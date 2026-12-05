@@ -362,3 +362,86 @@ test('null-location backoffice users with all-location scope retain checked cros
   assert.equal(scopedCard.status, 200);
   assert.equal(scopedCard.json.totalMasuk, 7);
 });
+
+function insertScopedAdmin(db: DatabaseSync, input: { id: string; username: string; locationIds: number[] }): void {
+  const role = db.prepare("SELECT id FROM auth_roles WHERE key = 'admin'").get() as { id: string };
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier, pin_enabled, location_scope_mode, auth_version)
+    VALUES (?, ?, ?, 'active', ?, 0, 'selected', 1)
+  `).run(input.id, input.username, `Scoped admin ${input.username}`, scopedAdminVerifier());
+  db.prepare('INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES (?, ?, ?)')
+    .run(input.id, role.id, input.id);
+  for (const locationId of input.locationIds) {
+    db.prepare('INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (?, ?)')
+      .run(input.id, locationId);
+  }
+}
+
+test('me permission projection on unbound devices reflects what enforcement actually allows at explicit locations', async (t) => {
+  // Server enforcement evaluates location-required capabilities at the
+  // explicit per-request location, so an unbound backoffice actor can
+  // legitimately operate at every accessible location. The /api/auth/me
+  // projection must mirror that reality: evaluating every key at the null
+  // device location strips all operational permissions and leaves the client
+  // showing no modules even though the server would allow the operations.
+  const fixture = await startFixture(t);
+  insertBackofficeDevice(fixture.db, {
+    id: 'dev_unbound_projection',
+    secret: UNBOUND_SECRET,
+    locationId: null,
+    enrolledBy: fixture.bootstrapJson.user.id,
+  });
+  const cookies = await loginWithDevice(fixture, UNBOUND_SECRET);
+
+  const me = await get(fixture, '/api/auth/me', cookies);
+  assert.equal(me.status, 200);
+  assert.equal(me.json.device.locationId, null, 'fixture must be the unbound-device case');
+  for (const key of ['sale.create', 'drawer.open', 'drawer.read', 'inventory.stock.read', 'inventory.movement.read', 'inventory.transfer.read', 'inventory.transfer.create']) {
+    assert.ok(me.json.permissions.includes(key), `location-required ${key} must project for an all-scope actor on an unbound device`);
+  }
+  for (const key of ['auth.user.manage', 'audit.read', 'bootstrap.read']) {
+    assert.ok(me.json.permissions.includes(key), `location-independent ${key} must project as before`);
+  }
+});
+
+test('me permission projection unions over exactly the accessible location set for scoped users', async (t) => {
+  const fixture = await startFixture(t);
+  insertScopedAdmin(fixture.db, { id: 'usr_scoped_projection', username: SCOPED_ADMIN_USERNAME, locationIds: [2] });
+  insertBackofficeDevice(fixture.db, {
+    id: 'dev_unbound_projection_scoped',
+    secret: UNBOUND_SECRET,
+    locationId: null,
+    enrolledBy: fixture.bootstrapJson.user.id,
+  });
+  const cookies = await loginWithDevice(fixture, UNBOUND_SECRET, SCOPED_ADMIN_USERNAME, SCOPED_ADMIN_PASSWORD);
+
+  const me = await get(fixture, '/api/auth/me', cookies);
+  assert.equal(me.status, 200);
+  assert.ok(me.json.permissions.includes('sale.create'), 'an actor operable at location 2 must project sale.create — the server allows the sale there');
+  assert.ok(me.json.permissions.includes('inventory.stock.read'));
+  assert.equal(me.json.permissions.includes('inventory.cost.read'), false, 'the admin template legitimately lacks cost visibility — projection must not invent it');
+});
+
+test('me permission projection stays honestly empty for location-required keys when no location is accessible', async (t) => {
+  // Cosmetic honesty cuts both ways: an actor whose scope contains no
+  // accessible location cannot perform any location-required operation
+  // anywhere, so projecting those keys would promise capabilities the server
+  // would deny at every explicit location.
+  const fixture = await startFixture(t);
+  insertScopedAdmin(fixture.db, { id: 'usr_nowhere_projection', username: SCOPED_ADMIN_USERNAME, locationIds: [] });
+  insertBackofficeDevice(fixture.db, {
+    id: 'dev_unbound_projection_nowhere',
+    secret: UNBOUND_SECRET,
+    locationId: null,
+    enrolledBy: fixture.bootstrapJson.user.id,
+  });
+  const cookies = await loginWithDevice(fixture, UNBOUND_SECRET, SCOPED_ADMIN_USERNAME, SCOPED_ADMIN_PASSWORD);
+
+  const me = await get(fixture, '/api/auth/me', cookies);
+  assert.equal(me.status, 200);
+  for (const key of ['sale.create', 'drawer.open', 'inventory.stock.read', 'inventory.transfer.create']) {
+    assert.equal(me.json.permissions.includes(key), false, `${key} must not project when no location is operable`);
+  }
+  assert.ok(me.json.permissions.includes('auth.user.manage'), 'location-independent capabilities still project');
+  assert.ok(me.json.permissions.includes('bootstrap.read'));
+});

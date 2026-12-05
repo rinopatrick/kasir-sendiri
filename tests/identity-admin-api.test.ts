@@ -691,6 +691,40 @@ test('configured password minLength policy is enforced in create-user and change
   assert.equal(strongChange.status, 200, strongChange.text);
 });
 
+test('create-user requires an explicit location scope decision instead of defaulting to all locations', async (t) => {
+  const fixture = await startFixture(t);
+  const omitted = await ownerCall(fixture, 'POST', '/api/auth/users', {
+    username: 'noscope',
+    displayName: 'No Scope',
+    password: TEMP_PASSWORD,
+    roles: ['cashier'],
+  });
+  assert.equal(omitted.status, 400, `omitting locationScopeMode must fail closed: ${omitted.text}`);
+  assert.equal(fixture.db.prepare('SELECT COUNT(*) AS count FROM auth_users WHERE username = \'noscope\'').get()?.count, 0);
+
+  const explicitAll = await ownerCall(fixture, 'POST', '/api/auth/users', {
+    username: 'scopedall',
+    displayName: 'Scoped All',
+    password: TEMP_PASSWORD,
+    roles: ['cashier'],
+    locationScopeMode: 'all',
+  });
+  assert.equal(explicitAll.status, 201, explicitAll.text);
+  assert.equal(explicitAll.json.locationScopeMode, 'all');
+
+  const explicitSelected = await ownerCall(fixture, 'POST', '/api/auth/users', {
+    username: 'scopedselected',
+    displayName: 'Scoped Selected',
+    password: TEMP_PASSWORD,
+    roles: ['cashier'],
+    locationScopeMode: 'selected',
+    locationIds: [1],
+  });
+  assert.equal(explicitSelected.status, 201, explicitSelected.text);
+  assert.equal(explicitSelected.json.locationScopeMode, 'selected');
+  assert.deepEqual(explicitSelected.json.locationIds, [1]);
+});
+
 test('owner role final audit reader and last active owner protections reject lockout configurations', async (t) => {
   const fixture = await startFixture(t);
   insertUser(fixture.db, { username: 'admin', roleKey: 'admin' });

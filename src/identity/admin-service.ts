@@ -803,6 +803,12 @@ export function createUser(db: DatabaseSync, actor: ActorContext, rawInput: unkn
   if (input.password.length > FREE_TEXT_MAX_LENGTH) validation('password exceeds maximum length');
   const roles = input.roles === undefined ? [] : parseRoleReferences(db, input.roles);
   const permissionInput = input.permissions === undefined ? {} : parsePermissionMap(input.permissions);
+  // The spec is silent on a default location scope for admin-created users, so
+  // creation fails closed: the administrator must make the scope decision
+  // explicitly. Defaulting to 'all' would silently grant every location —
+  // the broadest possible scope — to a user whose intended restriction the
+  // actor never had to think about.
+  if (input.locationScopeMode === undefined) validation('locationScopeMode is required');
   const locationScope = parseLocationScopeInput(db, input, 'all', []);
   const reason = reasonForMutation(input, false);
 

@@ -41,7 +41,18 @@ interface BasePosting {
   note?: string;
 }
 export interface PurchasePosting extends BasePosting { locationId: number; qty: number; unitCost: number }
-export interface SalePosting extends BasePosting { locationId: number; qty: number; unitPrice: number; discountPercent?: number }
+export interface SalePosting extends BasePosting {
+  locationId: number; qty: number; unitPrice: number; discountPercent?: number;
+  /**
+   * Skip floor-probe recording for this override line. Reserved for override
+   * lines whose exact payload is bound to an approval consumed atomically in
+   * the same transaction: those prices are approver-visible, human-gated, and
+   * audited per attempt, so their accept/reject bits are not the free oracle
+   * bits the probe budget rate-limits. The spent-budget block and the cost
+   * floor itself still apply uniformly; only the budget charging is exempt.
+   */
+  floorProbeExempt?: boolean;
+}
 export interface TransferPosting extends BasePosting { fromLocationId: number; toLocationId: number; qty: number }
 export interface AdjustPosting extends BasePosting { locationId: number; qty: number; unitCost?: number }
 export interface ReversalPosting { refId: string; actor: Actor; deviceId: string; idempotencyKeyPrefix: string; note?: string }
@@ -195,6 +206,29 @@ export function executePosting<T extends object>(db: DatabaseSync, key: string, 
     db.prepare('INSERT INTO posting_requests(idempotency_key, payload_hash, result_json) VALUES (?, ?, ?)').run(key, hash, JSON.stringify(result));
     return result;
   });
+}
+
+export type PostingRequestState = 'absent' | 'replay' | 'conflict';
+
+/**
+ * Read-only classification of an idempotency key against the exact payload a
+ * caller is about to post, using the same canonical payload hash executePosting
+ * commits. `replay` means a cached result already exists for exactly this
+ * payload, so every business-effect validation that must only run when state
+ * can actually change (approval preflight, policy overlays) can be skipped:
+ * the replay re-reads a committed outcome and produces no new effect. That
+ * skip is mandatory rather than optional — an approval-backed sale can never
+ * revalidate its already-consumed approval, and a tightened policy must not
+ * convert a committed sale's idempotent retry into a failure the client would
+ * interpret as license to sell again. `conflict` means the key was spent on a
+ * different payload; callers may surface the conflict before touching
+ * one-time resources such as approval codes. executePosting still performs
+ * its own authoritative check inside the transaction.
+ */
+export function classifyPostingRequest(db: DatabaseSync, key: string, payload: unknown): PostingRequestState {
+  const existing = db.prepare('SELECT payload_hash FROM posting_requests WHERE idempotency_key = ?').get(key) as { payload_hash: string } | undefined;
+  if (existing === undefined) return 'absent';
+  return existing.payload_hash === payloadHash(payload) ? 'replay' : 'conflict';
 }
 function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
   const result = db.prepare(`
@@ -414,7 +448,7 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     // their probe point, so they never record probes.
     const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
     const cost = averageCost(db, input.itemId);
-    if (isOverride) recordFloorProbe(db, input.actor.id, input.itemId, effectivePrice);
+    if (isOverride && input.floorProbeExempt !== true) recordFloorProbe(db, input.actor.id, input.itemId, effectivePrice);
     if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
     const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor);
     const movementId = insertMovement(db, {

@@ -1,14 +1,67 @@
+import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { consumeApproval, validateApprovalForConsumption } from './identity/approvals.ts';
 import { writeAuditEvent } from './identity/audit.ts';
-import { canonicalActorPayloadInput, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
+import { evaluateActionPolicy } from './identity/authorization.ts';
+import type { ActorContext, ApprovalConsumeInput } from './identity/types.ts';
+import { canonicalActorPayloadInput, classifyPostingRequest, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
 export interface PaymentInput { channelCode: string; amount: number; bankId?: number }
 export interface SaleDocumentLine { itemId: number; qty: number; unitPrice: number; discountPercent?: number }
+export interface SaleApprovalInput { approvalId: string; code: string }
+
+/**
+ * A price override was attempted that the acting user may only perform through
+ * a consumed approval exception: either they lack the boolean capability
+ * entirely, or an active approval policy requires the exception above a
+ * threshold. Carries the sale.price_override permission key so the HTTP
+ * boundary can answer with the structured APPROVAL_REQUIRED denial and the
+ * approvable request draft instead of a plain forbidden.
+ */
+export class SaleApprovalRequiredError extends PostingPermissionError {
+  constructor() {
+    super('sale.price_override');
+    this.name = 'SaleApprovalRequiredError';
+  }
+}
+
+/**
+ * A hard deny policy rule forbids this price override regardless of capability
+ * or approvals. This is deliberately not a PostingPermissionError: an approval
+ * cannot substitute for a deny rule, so the HTTP boundary must not offer the
+ * approval-request draft for it.
+ */
+export class SalePolicyDeniedError extends Error {
+  constructor() {
+    super('sale price override denied by policy');
+    this.name = 'SalePolicyDeniedError';
+  }
+}
 export interface SaleDocumentInput {
   locationId: number; cashSessionId: number; actor: Actor; deviceId: string; idempotencyKey: string;
   lines: SaleDocumentLine[]; payments: PaymentInput[]; refId?: string; note?: string;
+  /**
+   * Optional one-time approval reference authorizing the exact price-override
+   * payload of this sale. The reference is client input, never authority by
+   * itself: it is validated and consumed atomically with the posting.
+   */
+  approval?: SaleApprovalInput;
+  /**
+   * Cashier-supplied reason for the price override. It is part of the exact
+   * canonical approval payload, so a sale consuming an approval must carry the
+   * same reason the approver saw at request time.
+   */
+  overrideReason?: string;
+  /**
+   * Server-derived authenticated context of the acting user. Required whenever
+   * approval is present because consume validation revalidates the live
+   * session/device/user state through the authorization service. When present
+   * it also enables the action-policy overlay; direct domain callers without
+   * it keep the capability-only trust split.
+   */
+  actorContext?: ActorContext;
 }
 export interface SaleDocumentResult extends PostingResult {
   refId: string; total: number; totalPaid: number; change: number; paymentAllocationIds: number[];
@@ -115,27 +168,323 @@ export function listOpenDrawerSessions(db: DatabaseSync, deviceId: string, locat
     .all(deviceId, ...locationIds) as Array<Record<string, unknown>>).map(sessionFrom);
 }
 
+function itemListPrice(db: DatabaseSync, itemId: number): number {
+  const row = db.prepare('SELECT price FROM items WHERE id = ?').get(itemId) as { price: number } | undefined;
+  if (!row) throw new Error('item not found');
+  return Number(row.price);
+}
+
+function decimalText(value: number): string {
+  if (!Number.isFinite(value)) throw new Error('decimal value must be finite');
+  return JSON.stringify(value) as string;
+}
+
+export interface SalePriceOverridePayloadFields {
+  locationId: number;
+  cashSessionId: number;
+  lines: SaleDocumentLine[];
+  payments: PaymentInput[];
+  reason: string;
+}
+
+/**
+ * Exact canonical business payload for `sale.price_override` approvals. Money
+ * and quantity are deterministic decimal text rather than raw floats, key sets
+ * are fully normalized (discountPercent and bankId always present), and
+ * listPrices is server-computed from current item master data at construction
+ * time. The same construction runs at approval request time and at consume
+ * time inside the sale posting path, so any drift in cart, payment split,
+ * session, location, reason, or item list price changes the payload hash and
+ * invalidates the approval exactly.
+ */
+export function salePriceOverridePayload(db: DatabaseSync, fields: SalePriceOverridePayloadFields): Record<string, unknown> {
+  const itemIds: number[] = [];
+  const lines = fields.lines.map((line) => {
+    if (!itemIds.includes(line.itemId)) itemIds.push(line.itemId);
+    return {
+      itemId: line.itemId,
+      qty: decimalText(line.qty),
+      unitPrice: decimalText(line.unitPrice),
+      discountPercent: decimalText(line.discountPercent ?? 0),
+    };
+  });
+  const payments = fields.payments.map((payment) => ({
+    channelCode: payment.channelCode,
+    bankId: payment.bankId ?? null,
+    amount: decimalText(payment.amount),
+  }));
+  const listPrices = itemIds.map((itemId) => ({ itemId, unitPrice: decimalText(itemListPrice(db, itemId)) }));
+  return {
+    actionType: 'sale.price_override',
+    locationId: fields.locationId,
+    cashSessionId: fields.cashSessionId,
+    lines,
+    payments,
+    listPrices,
+    reason: fields.reason,
+  };
+}
+
+function isOverrideLine(db: DatabaseSync, line: SaleDocumentLine): boolean {
+  return line.unitPrice !== itemListPrice(db, line.itemId) || (line.discountPercent ?? 0) !== 0;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function assertNoUnknownKeys(value: Record<string, unknown>, allowed: readonly string[], label: string): void {
+  for (const key of Object.keys(value)) {
+    if (!allowed.includes(key)) throw new TypeError(`${label} contains unknown field ${key}`);
+  }
+}
+
+const APPROVAL_PAYLOAD_KEYS = ['locationId', 'cashSessionId', 'lines', 'payments'] as const;
+const APPROVAL_LINE_KEYS = ['itemId', 'qty', 'unitPrice', 'discountPercent'] as const;
+const APPROVAL_PAYMENT_KEYS = ['channelCode', 'amount', 'bankId'] as const;
+
+export interface SalePriceOverrideApprovalInput {
+  /** Canonical exact payload to store/bind through `requestApproval`. */
+  payload: Record<string, unknown>;
+  /** Server-derived human decision context; never requester-computed. */
+  summary: Record<string, unknown>;
+}
+
+/**
+ * Validates and canonicalizes the requester-supplied business payload of a
+ * `sale.price_override` approval request. This is the per-action-type request
+ * validator the approval endpoint registry uses instead of accepting arbitrary
+ * JSON: unknown fields are rejected rather than silently dropped, numeric
+ * shapes are the exact sale input contract, and at least one line must be a
+ * genuine override against current list price — an approval that gates no
+ * exception is meaningless. The canonical payload is constructed through the
+ * same `salePriceOverridePayload` the consume path uses, so the hash binding
+ * is byte-identical end to end, and the approver summary is computed here from
+ * current item master data rather than trusted from the requester.
+ */
+export function buildSalePriceOverrideApprovalInput(db: DatabaseSync, rawPayload: unknown, reason: string): SalePriceOverrideApprovalInput {
+  if (!isPlainObject(rawPayload)) throw new TypeError('approval payload must be an object');
+  assertNoUnknownKeys(rawPayload, APPROVAL_PAYLOAD_KEYS, 'approval payload');
+  const locationId = rawPayload.locationId;
+  const cashSessionId = rawPayload.cashSessionId;
+  const rawLines = rawPayload.lines;
+  const rawPayments = rawPayload.payments;
+  assertId(locationId as number, 'payload locationId');
+  assertId(cashSessionId as number, 'payload cashSessionId');
+  if (!Array.isArray(rawLines) || rawLines.length === 0) throw new TypeError('approval payload lines must be a non-empty array');
+  if (!Array.isArray(rawPayments) || rawPayments.length === 0) throw new TypeError('approval payload payments must be a non-empty array');
+  const lines = rawLines.map((line): SaleDocumentLine => {
+    if (!isPlainObject(line)) throw new TypeError('approval payload line must be an object');
+    assertNoUnknownKeys(line, APPROVAL_LINE_KEYS, 'approval payload line');
+    const normalized: SaleDocumentLine = {
+      itemId: line.itemId as number,
+      qty: line.qty as number,
+      unitPrice: line.unitPrice as number,
+    };
+    if (line.discountPercent !== undefined) normalized.discountPercent = line.discountPercent as number;
+    return normalized;
+  });
+  const payments = rawPayments.map((payment): PaymentInput => {
+    if (!isPlainObject(payment)) throw new TypeError('approval payload payment must be an object');
+    assertNoUnknownKeys(payment, APPROVAL_PAYMENT_KEYS, 'approval payload payment');
+    const normalized: PaymentInput = {
+      channelCode: payment.channelCode as string,
+      amount: payment.amount as number,
+    };
+    if (payment.bankId !== undefined) normalized.bankId = payment.bankId as number;
+    return normalized;
+  });
+  assertSaleLineShape(lines);
+  assertSalePaymentShape(payments);
+  if (!lines.some((line) => isOverrideLine(db, line))) throw new Error('approval requires a price override line');
+
+  const payload = salePriceOverridePayload(db, { locationId: locationId as number, cashSessionId: cashSessionId as number, lines, payments, reason });
+  const summaryLines = lines.map((line) => {
+    const listUnitPrice = itemListPrice(db, line.itemId);
+    const discountPercent = line.discountPercent ?? 0;
+    const effectiveUnitPrice = line.unitPrice * (1 - discountPercent / 100);
+    return {
+      itemId: line.itemId,
+      qty: line.qty,
+      requestedUnitPrice: line.unitPrice,
+      listUnitPrice,
+      discountPercent,
+      discountMinor: Math.round((listUnitPrice - effectiveUnitPrice) * line.qty),
+    };
+  });
+  const totalDiscountMinor = summaryLines.reduce((sum, line) => sum + line.discountMinor, 0);
+  return {
+    payload,
+    summary: {
+      lines: summaryLines,
+      totalDiscountMinor,
+      currency: 'IDR',
+    },
+  };
+}
+
+function assertSaleLineShape(lines: readonly SaleDocumentLine[]): void {
+  for (const line of lines) {
+    assertId(line.itemId, 'line itemId');
+    assertMoney(line.qty, 'line qty', true);
+    assertMoney(line.unitPrice, 'line unitPrice');
+    assertMoney(line.discountPercent ?? 0, 'line discountPercent');
+  }
+}
+
+function assertSalePaymentShape(payments: readonly PaymentInput[]): void {
+  for (const payment of payments) {
+    assertText(payment.channelCode, 'payment channelCode');
+    assertMoney(payment.amount, 'payment amount', true);
+    if (payment.bankId !== undefined) assertId(payment.bankId, 'payment bankId');
+  }
+}
+
+/**
+ * Total discount conceded versus list price across the cart, rounded to
+ * integer rupiah minor units for `amount_minor` policy evaluation. Price
+ * increases yield negative values that never exceed a positive threshold.
+ */
+function overrideDiscountAmountMinor(db: DatabaseSync, lines: readonly SaleDocumentLine[]): number {
+  let total = 0;
+  for (const line of lines) {
+    const effective = line.unitPrice * (1 - (line.discountPercent ?? 0) / 100);
+    total += (itemListPrice(db, line.itemId) - effective) * line.qty;
+  }
+  return Math.round(total);
+}
+
+const CONSUME_KEY_MAX_LENGTH = 128;
+
+function consumeIdempotencyKey(saleIdempotencyKey: string): string {
+  // The consume key must stay within the approval identifier cap while binding
+  // exactly one sale posting operation. Long sale keys fall back to a keyed
+  // digest form rather than truncation, which could collide distinct sales.
+  const direct = `${saleIdempotencyKey}:approval-consume`;
+  if (direct.length <= CONSUME_KEY_MAX_LENGTH) return direct;
+  return `approval-consume:${createHash('sha256').update(saleIdempotencyKey, 'utf8').digest('hex')}`;
+}
+
+function canonicalSaleIdempotencyInput(input: SaleDocumentInput): Record<string, unknown> {
+  const canonical = canonicalActorPayloadInput(input) as unknown as Record<string, unknown>;
+  // Server-derived actor context is re-evaluated on every invocation and never
+  // belongs to the idempotency business payload, exactly like the actor
+  // session/capability snapshots canonicalActorPayloadInput already strips.
+  delete canonical.actorContext;
+  // The one-time code is transport secret material, not business payload. The
+  // approval identity is material: the same cart posted under a different or
+  // no approval is a different operation and must conflict on key reuse.
+  if (input.approval !== undefined) canonical.approval = { approvalId: input.approval.approvalId };
+  return canonical;
+}
+
 export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, policy: PostingPolicy, auditContext: PostingAuditContext = {}): SaleDocumentResult {
   assertId(input.locationId, 'locationId'); assertId(input.cashSessionId, 'cashSessionId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
   if (!Array.isArray(input.lines) || input.lines.length === 0) throw new Error('sale lines required');
   if (!Array.isArray(input.payments) || input.payments.length === 0) throw new Error('payments required');
-  return executePosting(db, input.idempotencyKey, { op: 'sale-document', input: canonicalActorPayloadInput(input), policy }, () => transacted(db, () => {
+  assertSaleLineShape(input.lines);
+  assertSalePaymentShape(input.payments);
+
+  let consumeInput: ApprovalConsumeInput | null = null;
+  if (input.approval !== undefined) {
+    const approval = input.approval;
+    if (typeof approval !== 'object' || approval === null) throw new TypeError('sale approval must be an object');
+    if (typeof approval.approvalId !== 'string' || approval.approvalId.trim().length === 0) throw new TypeError('approvalId must be non-empty string');
+    if (typeof approval.code !== 'string') throw new TypeError('approval code must be string');
+    if (input.actorContext === undefined) throw new TypeError('sale approval requires actor context');
+    if (typeof input.overrideReason !== 'string' || input.overrideReason.trim().length === 0) {
+      throw new Error('overrideReason must be non-empty string');
+    }
+    if (!input.lines.some((line) => isOverrideLine(db, line))) throw new Error('approval requires a price override line');
+    const payload = salePriceOverridePayload(db, {
+      locationId: input.locationId,
+      cashSessionId: input.cashSessionId,
+      lines: input.lines,
+      payments: input.payments,
+      reason: input.overrideReason,
+    });
+    consumeInput = {
+      approvalId: approval.approvalId,
+      code: approval.code,
+      actionType: 'sale.price_override',
+      payload,
+      actor: input.actorContext,
+      idempotencyKey: consumeIdempotencyKey(input.idempotencyKey),
+    };
+  }
+
+  // Classify the idempotent operation before touching one-time resources. A
+  // key spent on a different payload is a conflict and must surface before any
+  // approval preflight burns wrong-attempt budget or validation artifacts. An
+  // exact replay re-reads a committed outcome with no new business effect, so
+  // it skips both the policy overlay and the approval preflight: the consume
+  // already committed with the original sale and can never validate again,
+  // and a policy tightened since the commit must not convert the idempotent
+  // retry into a failure the client would read as license to sell twice.
+  const idempotencyPayload = { op: 'sale-document', input: canonicalSaleIdempotencyInput(input), policy };
+  const requestState = classifyPostingRequest(db, input.idempotencyKey, idempotencyPayload);
+  if (requestState === 'conflict') throw new Error('idempotency key conflict');
+  const isReplay = requestState === 'replay';
+
+  if (!isReplay) {
+    // Approval policy overlay for price overrides. The evaluateActionPolicy
+    // contract requires a validated server-side actor context, so direct domain
+    // callers without one keep the capability-only trust split; the HTTP
+    // integration always passes the authenticated context. The overlay runs
+    // before the preflight so policy denials never consume validation artifacts,
+    // and it evaluates current policy state on every non-replay invocation as
+    // the spec's consume-time policy revalidation: execution is synchronous on
+    // one database connection, so no policy change can interleave between this
+    // evaluation and the transaction that follows it.
+    const anyOverride = input.lines.some((line) => isOverrideLine(db, line));
+    if (anyOverride && input.actorContext !== undefined) {
+      const decision = evaluateActionPolicy(db, input.actorContext, 'sale.price_override', {
+        locationId: input.locationId,
+        amountMinor: overrideDiscountAmountMinor(db, input.lines),
+      });
+      // A hard deny rule binds everyone: approvals may only authorize
+      // exceptions, never force a posting current policy forbids outright.
+      if (decision.decision === 'deny') throw new SalePolicyDeniedError();
+      // A require-approval policy is satisfied only by consuming an approval;
+      // boolean capability alone is insufficient, so the override surfaces the
+      // same approval-required denial the HTTP boundary turns into a draft.
+      if (decision.decision === 'require-approval' && consumeInput === null) throw new SaleApprovalRequiredError();
+    }
+
+    // Preflight runs before the business transaction so wrong-attempt counting
+    // and denial audits commit independently even when the posting never runs
+    // or rolls back later.
+    if (consumeInput !== null) validateApprovalForConsumption(db, consumeInput);
+  }
+
+  const approvalBacked = consumeInput !== null;
+  const postingActor: Actor = approvalBacked && !input.actor.permissions.includes('sale.price_override')
+    ? { ...input.actor, permissions: [...input.actor.permissions, 'sale.price_override'] }
+    : input.actor;
+
+  return executePosting(db, input.idempotencyKey, idempotencyPayload, () => transacted(db, () => {
     const session = openSession(db, input.cashSessionId);
     if (session.locationId !== input.locationId) throw new Error('drawer session location mismatch');
     if (session.deviceId !== input.deviceId) throw new Error('drawer session device mismatch');
+    // Drawer/session/device revalidation above, then the conditional exactly-once
+    // consume. consumeApproval revalidates the exact payload hash, live
+    // session/device/user state, validation proof, and code inside this same
+    // transaction, so consume, sale document, movements, allocations, and audit
+    // commit or roll back together. A business failure after this point leaves
+    // the approval approved for exact retry within expiry.
+    if (consumeInput !== null) consumeApproval(db, consumeInput);
     const total = input.lines.reduce((sum, line) => {
       const discount = line.discountPercent ?? 0;
-      assertId(line.itemId, 'line itemId'); assertMoney(line.qty, 'line qty', true); assertMoney(line.unitPrice, 'line unitPrice');
-      assertMoney(discount, 'line discountPercent');
       return sum + line.qty * line.unitPrice * (1 - discount / 100);
     }, 0);
     const totalPaid = input.payments.reduce((sum, payment) => {
-      assertText(payment.channelCode, 'payment channelCode'); assertMoney(payment.amount, 'payment amount', true);
       const channel = db.prepare('SELECT * FROM payment_channels WHERE code = ? AND active = 1').get(payment.channelCode) as Record<string, unknown> | undefined;
       if (!channel) throw new Error('payment channel not found or inactive');
       if (channel.requires_bank) {
         if (payment.bankId === undefined) throw new Error('settlement bank required');
-        assertId(payment.bankId, 'payment bankId'); activeBank(db, payment.bankId);
+        activeBank(db, payment.bankId);
       } else if (payment.bankId !== undefined) {
         throw new Error('settlement bank not allowed for this channel');
       }
@@ -150,13 +499,36 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     input.lines.forEach((line, index) => {
       const posted = postSale(db, {
         itemId: line.itemId, locationId: input.locationId, qty: line.qty, unitPrice: line.unitPrice,
-        discountPercent: line.discountPercent, actor: input.actor, deviceId: input.deviceId,
+        discountPercent: line.discountPercent, actor: postingActor, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKey}:line:${index}`, refId, note: input.note,
+        floorProbeExempt: approvalBacked,
       }, policy, auditContext);
       movementIds.push(...posted.movementIds);
     });
     const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
       .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`).lastInsertRowid));
+    if (consumeInput !== null && input.approval !== undefined) {
+      // consumeInput.actor is the validated server-side actor context snapshot;
+      // approval input construction already rejected approval-bearing sales
+      // without one, so no client-shaped fallback actor is ever needed here.
+      writeAuditEvent(db, {
+        actor: consumeInput.actor,
+        action: 'sale.price_override.approval_used',
+        objectType: 'sale_document',
+        objectId: refId,
+        outcome: 'success',
+        approvalId: input.approval.approvalId,
+        after: {
+          approvalId: input.approval.approvalId,
+          refId,
+          total,
+          totalPaid,
+          lineCount: input.lines.length,
+        },
+        correlationId: input.idempotencyKey,
+        networkContext: auditContext.networkContext,
+      });
+    }
     return { movementIds, refId, total, totalPaid, change, paymentAllocationIds };
   }));
 }

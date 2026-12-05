@@ -125,6 +125,20 @@ export function pinLoginAvailable(status: AuthStatus | null | undefined): boolea
 }
 
 /**
+ * PIN availability is a live server-resolved composite (global pin.enabled
+ * config, the enrolled counter device resolved from the HttpOnly cookie, and
+ * the non-remote network context). Admins can flip the config and devices can
+ * be enrolled or revoked behind a running shell, so a startup snapshot goes
+ * stale. The shell must therefore re-resolve availability exactly when an
+ * authentication surface is presented — the login screen or the relock
+ * overlay; the authenticated operational shell never displays PIN entry and
+ * needs no refresh.
+ */
+export function pinAvailabilityRefreshRequired(state: AuthShellState, locked: boolean): boolean {
+  return state === 'login' || locked;
+}
+
+/**
  * Identity inputs that determine server-side operational scoping. The scoped
  * bootstrap (accessible locations, stock, transfers, banks, drawer sessions)
  * is derived from the user location scope, the device binding, the network

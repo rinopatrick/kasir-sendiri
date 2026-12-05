@@ -10,6 +10,7 @@ import {
   humanizeApiError,
   login,
   nextAuthState,
+  pinAvailabilityRefreshRequired,
   pinLoginAvailable,
   requiresForcedCredentialChange,
   visibleModuleHrefs,
@@ -288,6 +289,20 @@ test('actor scope key is insensitive to permission ordering and unrelated identi
   assert.equal(actorScopeKey(reordered), actorScopeKey(ownerMe));
   const renamed: AuthMe = { ...ownerMe, displayName: 'Nama Baru', username: 'ownerbaru' };
   assert.equal(actorScopeKey(renamed), actorScopeKey(ownerMe));
+});
+
+test('pin availability refresh is required exactly when an authentication surface is presented', () => {
+  // PIN availability is a server-resolved composite (pin.enabled config,
+  // counter device enrollment, network context) that admins and enrollment
+  // events can change behind a running shell. A one-time startup snapshot
+  // would go stale, so the shell must re-resolve every time the login screen
+  // or the relock overlay is presented; the authenticated operational shell
+  // does not need the value at all.
+  assert.equal(pinAvailabilityRefreshRequired('login', false), true);
+  assert.equal(pinAvailabilityRefreshRequired('authenticated', true), true);
+  assert.equal(pinAvailabilityRefreshRequired('authenticated', false), false);
+  assert.equal(pinAvailabilityRefreshRequired('loading', false), false);
+  assert.equal(pinAvailabilityRefreshRequired('setup', false), false);
 });
 
 test('relock login outcome routes must-change accounts into the overlay forced-change stage instead of unlocking', () => {

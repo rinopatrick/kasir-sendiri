@@ -8,6 +8,7 @@ import {
   humanizeApiError,
   logout as logoutRequest,
   nextAuthState,
+  pinAvailabilityRefreshRequired,
   pinLoginAvailable,
   requiresForcedCredentialChange,
   visibleModules,
@@ -186,6 +187,27 @@ function AuthShell() {
   }
 
   const state = nextAuthState({ loading, requiresSetup, me });
+
+  // PIN availability is a live server-resolved composite: an admin flipping
+  // pin.enabled or a device enrollment/revocation must be reflected the next
+  // time an authentication surface is presented rather than never. Each
+  // presentation of the login screen or the relock overlay re-resolves the
+  // status cheaply; a failed refresh keeps the last known value, which only
+  // ever mis-hides or mis-shows a convenience surface — the login endpoints
+  // remain the enforcement authority either way.
+  useEffect(() => {
+    if (!pinAvailabilityRefreshRequired(state, locked)) return;
+    let cancelled = false;
+    getAuthStatus()
+      .then((status) => {
+        if (cancelled) return;
+        setPinStatus(status);
+        setRequiresSetup(status.requiresSetup);
+      })
+      .catch(() => { /* keep last known availability; enforcement is server-side */ });
+    return () => { cancelled = true; };
+  }, [state, locked]);
+
   if (state === 'loading') {
     return <main className="auth-shell"><section className="auth-card compact" aria-labelledby="auth-loading-title"><h1 id="auth-loading-title">KasirSendiri</h1><p role="status">Memeriksa sesi dan status toko…</p></section></main>;
   }

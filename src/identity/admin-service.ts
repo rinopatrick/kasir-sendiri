@@ -521,6 +521,30 @@ function actorIsFullPower(db: DatabaseSync, actor: ActorContext): boolean {
   return isFullPowerUser(db, actor.userId);
 }
 
+function assertActorPossessesPermissionKeys(
+  db: DatabaseSync,
+  actor: ActorContext,
+  keys: Iterable<string>,
+  audit: {
+    action: string;
+    objectType: string;
+    objectId?: string;
+    before?: unknown;
+    after?: unknown;
+  },
+  options: AdminOptions,
+  reasonForKey: (key: string) => string,
+): void {
+  for (const key of keys) {
+    if (!actorPermissionAllows(db, actor, key)) {
+      denyWithAudit(db, actor, {
+        ...audit,
+        reason: reasonForKey(key),
+      }, options);
+    }
+  }
+}
+
 function assertActorCanAssignPermissionKeys(
   db: DatabaseSync,
   actor: ActorContext,
@@ -534,14 +558,46 @@ function assertActorCanAssignPermissionKeys(
   },
   options: AdminOptions,
 ): void {
-  for (const key of keys) {
-    if (!actorPermissionAllows(db, actor, key)) {
-      denyWithAudit(db, actor, {
-        ...audit,
-        reason: `actor cannot assign permission ${key}`,
-      }, options);
-    }
-  }
+  assertActorPossessesPermissionKeys(db, actor, keys, audit, options, (key) => `actor cannot assign permission ${key}`);
+}
+
+/**
+ * Removing a `deny` entry is never a neutral cleanup: the deny was carving out
+ * role-granted (or other override-granted) allows, so deleting it silently
+ * re-grants those keys to the target. The same possession standard as a direct
+ * grant therefore applies to every key whose deny entry disappears, whether or
+ * not a role currently allows it — possession is the fail-safe ceiling because
+ * templates can change after the override is removed.
+ */
+function assertActorCanRemoveDenyEntries(
+  db: DatabaseSync,
+  actor: ActorContext,
+  keys: Iterable<string>,
+  audit: {
+    action: string;
+    objectType: string;
+    objectId?: string;
+    before?: unknown;
+    after?: unknown;
+  },
+  options: AdminOptions,
+): void {
+  assertActorPossessesPermissionKeys(
+    db,
+    actor,
+    keys,
+    audit,
+    options,
+    (key) => `actor cannot remove deny entry for permission ${key} without effective-allowing the implicit grant`,
+  );
+}
+
+function removedDenyKeys(
+  before: Record<string, PermissionEffect>,
+  after: Record<string, PermissionEffect>,
+  changedKeys: readonly string[],
+): string[] {
+  return changedKeys.filter((key) => before[key] === 'deny' && after[key] === undefined);
 }
 
 function assertActorCanAffectRoles(
@@ -848,6 +904,7 @@ export function updateUser(db: DatabaseSync, actor: ActorContext, rawUserId: str
   const permissionDiff = changedPermissionEntries(beforePermissions, afterPermissions);
   const keysBeingSet = permissionDiff.changedKeys.filter((key) => afterPermissions[key] !== undefined);
   assertActorCanAssignPermissionKeys(db, actor, keysBeingSet, audit, options);
+  assertActorCanRemoveDenyEntries(db, actor, removedDenyKeys(beforePermissions, afterPermissions, permissionDiff.changedKeys), audit, options);
 
   const currentRoleIds = new Set(beforeView.roleIds);
   const nextRoleIds = roles === undefined ? new Set(beforeView.roleIds) : new Set(roles.map((role) => role.id));
@@ -1298,6 +1355,7 @@ export function updateRole(db: DatabaseSync, actor: ActorContext, rawRoleId: str
   const permissionDiff = changedPermissionEntries(beforePermissions, afterPermissions);
   const keysBeingSet = permissionDiff.changedKeys.filter((permission) => afterPermissions[permission] !== undefined);
   assertActorCanAssignPermissionKeys(db, actor, keysBeingSet, audit, options);
+  assertActorCanRemoveDenyEntries(db, actor, removedDenyKeys(beforePermissions, afterPermissions, permissionDiff.changedKeys), audit, options);
 
   const affectedUserRows = db.prepare('SELECT user_id FROM auth_user_roles WHERE role_id = ?').all(roleId) as Array<{ user_id: string }>;
   const guardAudit = {

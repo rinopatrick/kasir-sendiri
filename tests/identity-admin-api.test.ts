@@ -462,6 +462,108 @@ test('anti escalation applies to role creation role template edits and user role
   assert.ok(denialRows.some((row) => String(row.reason).includes('audit.read')));
 });
 
+test('removing a user deny override is an implicit grant requiring actor possession and is audited', async (t) => {
+  const fixture = await startFixture(t);
+  const cashier = insertUser(fixture.db, { username: 'cashier', roleKey: 'cashier' });
+  insertUser(fixture.db, { username: 'admin', roleKey: 'admin' });
+  const admin = await loginUser(fixture, 'admin');
+  const adminUserId = fixture.db.prepare('SELECT id FROM auth_users WHERE username = \'admin\'').get()?.id as string;
+  const supervisorRoleId = insertRoleWithPermissions(fixture.db, 'supervisor', ['sale.price_override']);
+  fixture.db.prepare('INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES (?, ?, ?)')
+    .run(cashier.id, supervisorRoleId, fixture.ownerId);
+  addUserOverride(fixture.db, cashier.id, 'sale.price_override', 'deny', fixture.ownerId);
+
+  const removeDeny = await callAs(fixture.port, admin, 'PATCH', `/api/auth/users/${cashier.id}`, {
+    permissions: { 'sale.price_override': null },
+    reason: 'launder deny removal into grant',
+  });
+  assert.equal(removeDeny.status, 403, `admin lacking sale.price_override must not remove its deny: ${removeDeny.text}`);
+  const denied = latestAudit(fixture.db, 'auth.permission.change', 'denied');
+  assert.ok(denied, 'deny-removal anti-escalation denial audit missing');
+  assert.equal(denied.actor_user_id, adminUserId);
+  assert.match(String(denied.reason), /sale\.price_override/);
+  const stored = fixture.db.prepare(`
+    SELECT effect FROM auth_user_permission_overrides WHERE user_id = ? AND permission_key = 'sale.price_override'
+  `).get(cashier.id) as { effect: string } | undefined;
+  assert.equal(stored?.effect, 'deny', 'deny override must survive the rejected removal');
+
+  const ownerRemoval = await ownerCall(fixture, 'PATCH', `/api/auth/users/${cashier.id}`, {
+    permissions: { 'sale.price_override': null },
+    reason: 'constraint no longer needed',
+  });
+  assert.equal(ownerRemoval.status, 200, ownerRemoval.text);
+  assert.equal('sale.price_override' in ownerRemoval.json.permissions, false);
+  const access = await ownerCall(fixture, 'GET', `/api/auth/effective-access?userId=${encodeURIComponent(cashier.id)}`);
+  const priceOverride = access.json.access.find((row: any) => row.key === 'sale.price_override');
+  assert.equal(priceOverride.allowed, true, 'role grant must flow once the owner removes the deny override');
+  assert.equal(priceOverride.source, 'role');
+});
+
+test('stripping a deny entry from a role template is an implicit grant requiring actor possession', async (t) => {
+  const fixture = await startFixture(t);
+  const adminUser = insertUser(fixture.db, { username: 'admin', roleKey: 'admin' });
+  addUserOverride(fixture.db, adminUser.id, 'auth.role.manage', 'allow', fixture.ownerId);
+  addUserOverride(fixture.db, adminUser.id, 'auth.permission.manage', 'allow', fixture.ownerId);
+  const admin = await loginUser(fixture, 'admin');
+  fixture.db.prepare(`
+    INSERT INTO auth_roles(id, key, name, description, system, active)
+    VALUES ('role_guardrail_admin_test', 'guardrail', 'Guardrail', '', 0, 1)
+  `).run();
+  fixture.db.prepare(`
+    INSERT INTO auth_role_permissions(role_id, permission_key, effect)
+    VALUES ('role_guardrail_admin_test', 'sale.price_override', 'deny')
+  `).run();
+
+  const stripDeny = await callAs(fixture.port, admin, 'PATCH', '/api/auth/roles/role_guardrail_admin_test', {
+    permissions: { 'sale.price_override': null },
+    reason: 'strip template deny the actor does not possess',
+  });
+  assert.equal(stripDeny.status, 403, `template deny stripping must require possession: ${stripDeny.text}`);
+  const denied = latestAudit(fixture.db, 'auth.permission.change', 'denied');
+  assert.ok(denied, 'template deny-removal denial audit missing');
+  assert.equal(denied.actor_user_id, adminUser.id);
+  assert.match(String(denied.reason), /sale\.price_override/);
+  const stored = fixture.db.prepare(`
+    SELECT effect FROM auth_role_permissions WHERE role_id = 'role_guardrail_admin_test' AND permission_key = 'sale.price_override'
+  `).get() as { effect: string } | undefined;
+  assert.equal(stored?.effect, 'deny', 'template deny entry must survive the rejected removal');
+
+  const ownerStrip = await ownerCall(fixture, 'PATCH', '/api/auth/roles/role_guardrail_admin_test', {
+    permissions: { 'sale.price_override': null },
+    reason: 'guardrail no longer needed',
+  });
+  assert.equal(ownerStrip.status, 200, ownerStrip.text);
+  assert.equal('sale.price_override' in ownerStrip.json.permissions, false);
+});
+
+test('self-service deny removal cannot launder constraints the actor does not effective-allow', async (t) => {
+  const fixture = await startFixture(t);
+  const adminUser = insertUser(fixture.db, { username: 'admin', roleKey: 'admin' });
+  addUserOverride(fixture.db, adminUser.id, 'inventory.transfer.create', 'deny', fixture.ownerId);
+  const admin = await loginUser(fixture, 'admin');
+
+  const selfLaundering = await callAs(fixture.port, admin, 'PATCH', `/api/auth/users/${adminUser.id}`, {
+    permissions: { 'inventory.transfer.create': null },
+    reason: 'remove my own constraint',
+  });
+  assert.equal(selfLaundering.status, 403, `self-service constraint laundering must be denied: ${selfLaundering.text}`);
+  const denied = latestAudit(fixture.db, 'auth.permission.change', 'denied');
+  assert.ok(denied, 'self-service laundering denial audit missing');
+  assert.equal(denied.actor_user_id, adminUser.id);
+  assert.equal(denied.object_id, adminUser.id);
+  assert.match(String(denied.reason), /inventory\.transfer\.create/);
+  const stored = fixture.db.prepare(`
+    SELECT effect FROM auth_user_permission_overrides WHERE user_id = ? AND permission_key = 'inventory.transfer.create'
+  `).get(adminUser.id) as { effect: string } | undefined;
+  assert.equal(stored?.effect, 'deny', 'self-constraint must survive the rejected removal');
+
+  const ownerRemoval = await ownerCall(fixture, 'PATCH', `/api/auth/users/${adminUser.id}`, {
+    permissions: { 'inventory.transfer.create': null },
+    reason: 'owner lifts the constraint',
+  });
+  assert.equal(ownerRemoval.status, 200, ownerRemoval.text);
+});
+
 test('owner role final audit reader and last active owner protections reject lockout configurations', async (t) => {
   const fixture = await startFixture(t);
   insertUser(fixture.db, { username: 'admin', roleKey: 'admin' });

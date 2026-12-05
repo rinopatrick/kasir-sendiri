@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, setAuthInvalidListener } from './api';
 import {
+  actorScopeKey,
   decideSessionRecovery,
   getAuthMe,
   getAuthStatus,
@@ -226,25 +227,50 @@ function OperationalApp({ me, onEndSession, shellError }: {
 }) {
   const [route, setRoute] = useState(window.location.hash || '#/kasir');
   const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null);
+  const [refreshGeneration, setRefreshGeneration] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const modules = visibleModules(me);
   const activeRoute = modules.some((module) => module.href === route) ? route : modules[0]?.href ?? null;
   const locationName = me.locationId === null
     ? 'semua lokasi'
     : bootstrap?.locations.find((location) => location.id === me.locationId)?.name ?? `lokasi ID ${me.locationId}`;
+  const scopeKey = actorScopeKey(me);
 
   function refresh(): void {
-    apiGet<Bootstrap>('/api/bootstrap')
-      .then((data) => { setBootstrap(data); setError(null); })
-      .catch((err) => setError(humanizeApiError(err, 'Gagal memuat data operasional.')));
+    setRefreshGeneration((generation) => generation + 1);
   }
 
   useEffect(() => {
     const onHash = () => setRoute(window.location.hash || '#/kasir');
     window.addEventListener('hashchange', onHash);
-    refresh();
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  // Scoped bootstrap data (accessible locations, stock, transfers, banks,
+  // drawer sessions) is valid exactly for the actor scope it was fetched
+  // under. A login, relock, or user switch that changes any scoping input —
+  // user, device binding, network context, or the permission projection —
+  // invalidates the data and re-fetches it for the new actor, so no
+  // stale-scope residue persists across the transition. The replacement is
+  // atomic rather than clear-then-load because clearing would unmount the
+  // operational screens and destroy the preserved drafts the relock design
+  // exists to protect; the server remains the enforcement authority during
+  // the brief refresh window. A same-user relock rotates credentials without
+  // moving any scoping input, so it does not re-fetch at all.
+  useEffect(() => {
+    let cancelled = false;
+    apiGet<Bootstrap>('/api/bootstrap')
+      .then((data) => {
+        if (cancelled) return;
+        setBootstrap(data);
+        setError(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(humanizeApiError(err, 'Gagal memuat data operasional.'));
+      });
+    return () => { cancelled = true; };
+  }, [scopeKey, refreshGeneration]);
 
   useEffect(() => {
     if (activeRoute !== null && route !== activeRoute) window.location.hash = activeRoute;

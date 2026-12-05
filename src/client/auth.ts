@@ -110,6 +110,27 @@ export function pinLoginAvailable(status: AuthStatus | null | undefined): boolea
   return status?.pinLoginAvailable === true;
 }
 
+/**
+ * Identity inputs that determine server-side operational scoping. The scoped
+ * bootstrap (accessible locations, stock, transfers, banks, drawer sessions)
+ * is derived from the user location scope, the device binding, the network
+ * context, and the effective permission projection — so any change in those
+ * inputs must invalidate and re-fetch the bootstrap, while a mere credential
+ * rotation (same user re-authenticating through a relock) must not: the scope
+ * is unchanged and the operational tree keeps its drafts without a reload
+ * flash. Display-name/username edits deliberately do not participate because
+ * they move no server-side scope boundary.
+ */
+export function actorScopeKey(me: AuthMe): string {
+  return JSON.stringify([
+    me.userId,
+    me.deviceId,
+    me.locationId,
+    me.isRemote,
+    [...me.permissions].sort(),
+  ]);
+}
+
 export function hasPermission(me: AuthMe, permission: string): boolean {
   return me.permissions.includes(permission);
 }

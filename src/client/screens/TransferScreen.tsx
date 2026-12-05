@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { apiPost } from '../api';
 import { humanizeApiError } from '../auth.ts';
-import { defaultTransferLocations, operableLocations } from '../locations.ts';
+import { defaultTransferLocations, operableLocations, transferDestinationLocationId, workingLocationId } from '../locations.ts';
 import type { AuthMe, Bootstrap } from '../types';
 import { transferLane } from './transfer-model';
 
@@ -16,16 +16,27 @@ export function TransferScreen({ bootstrap, onChanged, me }: { bootstrap: Bootst
   const [error, setError] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const transfers = bootstrap.transfers ?? [];
   const canCreateTransfer = me.permissions.includes('inventory.transfer.create');
+  // Lane picks are user preferences, never scope truth. A pick taken before a
+  // user switch or scope change can name a source the current actor cannot
+  // operate; the resolution honours picks exactly while they stay valid and
+  // falls back to the scope-derived lane otherwise — honestly empty when no
+  // real lane exists, so a forbidden source can never persist as a selected
+  // or submitted value.
+  const preferredFrom = fromLoc === '' ? null : Number(fromLoc);
+  const effectiveFromLoc = workingLocationId(preferredFrom, me, bootstrap.locations, bootstrap.accessibleLocationIds);
+  const preferredTo = toLoc === '' ? null : Number(toLoc);
+  const effectiveToLoc = transferDestinationLocationId(preferredTo, effectiveFromLoc, bootstrap.locations);
+  const fromValue = effectiveFromLoc === null ? '' : String(effectiveFromLoc);
+  const toValue = effectiveToLoc === null ? '' : String(effectiveToLoc);
   async function createTransfer(event: React.FormEvent): Promise<void> {
     event.preventDefault(); setError(null);
     const quantity = Number(qty);
     if (!itemId) { setError('Pilih item dulu.'); return; }
-    if (fromLoc === '' || toLoc === '') { setError('Pilih lokasi asal dan tujuan dulu.'); return; }
-    if (fromLoc === toLoc) { setError('Lokasi asal dan tujuan harus berbeda.'); return; }
+    if (effectiveFromLoc === null || effectiveToLoc === null) { setError('Pilih lokasi asal dan tujuan dulu.'); return; }
     if (!Number.isFinite(quantity) || quantity <= 0) { setError('Qty transfer harus lebih dari nol.'); return; }
     setBusy(true);
     try {
-      await apiPost('/api/transfers', { itemId: Number(itemId), fromLoc: Number(fromLoc), toLoc: Number(toLoc), qty: quantity, note: note || undefined, idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
+      await apiPost('/api/transfers', { itemId: Number(itemId), fromLoc: effectiveFromLoc, toLoc: effectiveToLoc, qty: quantity, note: note || undefined, idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
       setQty('1'); setNote(''); onChanged();
     } catch (err) { setError(humanizeApiError(err, 'Gagal mencatat transfer.')); }
     finally { setBusy(false); }
@@ -34,8 +45,8 @@ export function TransferScreen({ bootstrap, onChanged, me }: { bootstrap: Bootst
   return <section className="module-screen"><h1>Transfer</h1>
     {canCreateTransfer ? <form className="scan-form transfer-form" onSubmit={createTransfer}>
       <label>Item<select value={itemId} onChange={(event) => setItemId(event.target.value)}><option value="">Pilih item</option>{bootstrap.items.map((item) => <option key={item.id} value={item.id}>{item.sku} — {item.name}</option>)}</select></label>
-      <label>Dari<select value={fromLoc} onChange={(event) => setFromLoc(event.target.value)}>{fromLoc === '' && <option value="" disabled>Pilih lokasi asal</option>}{operable.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
-      <label>Ke<select value={toLoc} onChange={(event) => setToLoc(event.target.value)}>{toLoc === '' && <option value="" disabled>Pilih lokasi tujuan</option>}{physical.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
+      <label>Dari<select value={fromValue} onChange={(event) => setFromLoc(event.target.value)}>{fromValue === '' && <option value="" disabled>Pilih lokasi asal</option>}{operable.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
+      <label>Ke<select value={toValue} onChange={(event) => setToLoc(event.target.value)}>{toValue === '' && <option value="" disabled>Pilih lokasi tujuan</option>}{physical.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label>
       <label>Qty<input inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} /></label>
       <label>Note<input value={note} onChange={(event) => setNote(event.target.value)} /></label>
       <button disabled={busy} type="submit">Catat Transfer</button>

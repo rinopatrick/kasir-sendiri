@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apiGet, apiPost, setAuthInvalidListener, type AuthInvalidSignal } from '../src/client/api.ts';
 import {
+  actorScopeKey,
   authMeFromPayload,
   decideSessionRecovery,
   getAuthStatus,
@@ -256,6 +257,36 @@ test('session recovery relocks in place when the session is gone so operational 
   assert.equal(decideSessionRecovery({ hasSession: true, alreadyLocked: true, refreshOutcome: 'renewed' }), 'ignore');
   assert.equal(decideSessionRecovery({ hasSession: false, alreadyLocked: false, refreshOutcome: 'invalid' }), 'ignore');
   assert.equal(decideSessionRecovery({ hasSession: false, alreadyLocked: false, refreshOutcome: 'renewed' }), 'ignore');
+});
+
+test('actor scope key is stable across credential rotation for the same actor', () => {
+  // A same-user relock produces a fresh session and CSRF token, but nothing
+  // that determines server-side scoping changed: the key must stay equal so
+  // the shell does not needlessly invalidate the scoped bootstrap behind a
+  // draft-preserving resume.
+  const rotated: AuthMe = { ...ownerMe, csrfToken: 'csrf-rotated' };
+  assert.equal(actorScopeKey(rotated), actorScopeKey(ownerMe));
+});
+
+test('actor scope key changes exactly with the inputs that drive server-side scoping', () => {
+  const base = actorScopeKey(ownerMe);
+  // User identity carries the user location scope; device id and bound
+  // location carry device binding; the permission projection carries
+  // mid-session authority changes. Any delta must re-scope the bootstrap.
+  assert.notEqual(actorScopeKey({ ...ownerMe, userId: 'usr_other' }), base);
+  assert.notEqual(actorScopeKey({ ...ownerMe, deviceId: 'dev_other' }), base);
+  assert.notEqual(actorScopeKey({ ...ownerMe, locationId: 2 }), base);
+  assert.notEqual(actorScopeKey({ ...ownerMe, locationId: null }), base);
+  assert.notEqual(actorScopeKey({ ...ownerMe, isRemote: true }), base);
+  assert.notEqual(actorScopeKey({ ...ownerMe, permissions: ownerMe.permissions.filter((key) => key !== 'sale.create') }), base);
+  assert.notEqual(actorScopeKey({ ...ownerMe, permissions: [] }), base);
+});
+
+test('actor scope key is insensitive to permission ordering and unrelated identity fields', () => {
+  const reordered: AuthMe = { ...ownerMe, permissions: [...ownerMe.permissions].reverse() };
+  assert.equal(actorScopeKey(reordered), actorScopeKey(ownerMe));
+  const renamed: AuthMe = { ...ownerMe, displayName: 'Nama Baru', username: 'ownerbaru' };
+  assert.equal(actorScopeKey(renamed), actorScopeKey(ownerMe));
 });
 
 test('human-readable auth errors avoid enumeration and preserve cashier draft context', () => {

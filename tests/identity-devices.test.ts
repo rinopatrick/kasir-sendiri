@@ -348,7 +348,8 @@ test('audit insert failure aborts device creation and enrollment consumption ato
   assert.equal(enrollment.used_at, null);
   assert.equal(enrollment.created_device_id, null);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_devices').get()?.count, 1);
-  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM audit_events').get()?.count, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'auth.device.enrolled'").get()?.count, 0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'auth.device.enrollment_created'").get()?.count, 1);
 });
 
 test('revokeDevice revokes active device sessions writes audit and repeat is documented no-op', () => {

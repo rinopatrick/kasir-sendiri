@@ -6,6 +6,8 @@ import type { ActorContext, AuditNetworkContext, DeviceType } from './types.ts';
 
 const ENROLLMENT_CODE_DIGITS = 10;
 const ENROLLMENT_EXPIRY_MINUTES = 15;
+const DEVICE_NAME_MAX_LENGTH = 128;
+const REVOCATION_REASON_MAX_LENGTH = 500;
 const DEVICE_TYPES: readonly DeviceType[] = ['counter', 'backoffice', 'owner_remote'];
 const INVALID_ENROLLMENT_MESSAGE = 'invalid enrollment code';
 
@@ -120,6 +122,7 @@ function validateEnrollmentInput(db: DatabaseSync, input: DeviceEnrollmentInput)
   if (typeof candidate.deviceName !== 'string') throw new TypeError('device name must be a string');
   const deviceName = candidate.deviceName.trim();
   if (deviceName.length === 0) throw new TypeError('device name must be non-empty');
+  if (deviceName.length > DEVICE_NAME_MAX_LENGTH) throw new TypeError('device name exceeds maximum length');
   if (typeof candidate.deviceType !== 'string' || !DEVICE_TYPES.includes(candidate.deviceType as DeviceType)) {
     throw new TypeError('device type must be counter, backoffice, or owner_remote');
   }
@@ -149,6 +152,7 @@ export function createDeviceEnrollment(
   db: DatabaseSync,
   actor: ActorContext,
   input: DeviceEnrollmentInput,
+  networkContext?: AuditNetworkContext,
 ): CreatedDeviceEnrollment {
   const normalized = validateEnrollmentInput(db, input);
   assertDeviceManageCapability(db, actor, normalized.locationId);
@@ -162,22 +166,44 @@ export function createDeviceEnrollment(
   const createdAt = new Date(nowMs).toISOString();
   const expiresAt = new Date(nowMs + ENROLLMENT_EXPIRY_MINUTES * 60_000).toISOString();
 
-  db.prepare(`
-    INSERT INTO auth_device_enrollments(
-      id, code_hash, code_salt, device_name, device_type, location_id, created_by, created_at, expires_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    enrollmentId,
-    codeHash,
-    codeSalt,
-    normalized.deviceName,
-    normalized.deviceType,
-    normalized.locationId,
-    actor.userId,
-    createdAt,
-    expiresAt,
-  );
-  return { enrollmentId, code, expiresAt };
+  return withImmediateTransaction(db, () => {
+    db.prepare(`
+      INSERT INTO auth_device_enrollments(
+        id, code_hash, code_salt, device_name, device_type, location_id, created_by, created_at, expires_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      enrollmentId,
+      codeHash,
+      codeSalt,
+      normalized.deviceName,
+      normalized.deviceType,
+      normalized.locationId,
+      actor.userId,
+      createdAt,
+      expiresAt,
+    );
+    insertAuditEvent(db, {
+      actorUserId: actor.userId,
+      actorSessionId: actor.sessionId,
+      actorDeviceId: actor.deviceId,
+      locationId: normalized.locationId,
+      isRemote: actor.isRemote,
+      action: 'auth.device.enrollment_created',
+      objectType: 'auth_device_enrollment',
+      objectId: enrollmentId,
+      outcome: 'success',
+      after: {
+        enrollmentId,
+        deviceName: normalized.deviceName,
+        deviceType: normalized.deviceType,
+        locationId: normalized.locationId,
+        expiresAt,
+      },
+      correlationId: enrollmentId,
+      networkContext,
+    });
+    return { enrollmentId, code, expiresAt };
+  });
 }
 
 function hashEquals(leftHex: string, rightHex: string): boolean {
@@ -262,6 +288,7 @@ export function revokeDevice(db: DatabaseSync, actor: ActorContext, deviceId: st
   if (typeof reason !== 'string' || reason.trim().length === 0) throw new TypeError('device revocation reason must be non-empty');
   const normalizedDeviceId = deviceId.trim();
   const normalizedReason = reason.trim();
+  if (normalizedReason.length > REVOCATION_REASON_MAX_LENGTH) throw new TypeError('device revocation reason exceeds maximum length');
   const device = db.prepare('SELECT id, location_id, status FROM auth_devices WHERE id = ?')
     .get(normalizedDeviceId) as DeviceRow | undefined;
   if (!device) throw new Error('device not found');

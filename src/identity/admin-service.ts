@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from './audit.ts';
 import { getEffectiveAccess } from './authorization.ts';
-import { hashPassword, hashPin, readPasswordMinLengthPolicy } from './credentials.ts';
+import { hashPassword, hashPin, readPasswordMinLengthPolicy, readPinLengthPolicy } from './credentials.ts';
 import { PERMISSION_KEYS } from './permission-registry.ts';
 import { bumpUserAuthVersion, revokeUserSessions } from './session-service.ts';
 import type {
@@ -1223,17 +1223,6 @@ export function unlockUser(db: DatabaseSync, actor: ActorContext, rawUserId: str
   });
 }
 
-function readPinLength(db: DatabaseSync): number {
-  const row = db.prepare('SELECT value_json FROM auth_config WHERE key = \'pin.length\'').get() as { value_json: string } | undefined;
-  if (!row) return 6;
-  try {
-    const value = JSON.parse(row.value_json) as unknown;
-    return typeof value === 'number' && Number.isInteger(value) && value >= 4 && value <= 8 ? value : 6;
-  } catch {
-    return 6;
-  }
-}
-
 export interface ResetSecretResult {
   user: AdminUserView;
   temporaryPassword?: string;
@@ -1257,7 +1246,7 @@ export function resetUserSecret(db: DatabaseSync, actor: ActorContext, rawUserId
 
   const temporaryPassword = resetPassword === true ? randomBytes(18).toString('base64url') : undefined;
   const passwordVerifier = temporaryPassword === undefined ? null : hashPassword(temporaryPassword);
-  const pinVerifier = pinProvided && typeof input.pin === 'string' ? hashPin(input.pin, readPinLength(db)) : null;
+  const pinVerifier = pinProvided && typeof input.pin === 'string' ? hashPin(input.pin, readPinLengthPolicy(db)) : null;
 
   return withImmediateTransaction(db, () => {
     const time = nowIso();

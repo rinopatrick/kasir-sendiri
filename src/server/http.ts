@@ -22,7 +22,7 @@ import {
 import { writeAuditEvent } from '../identity/audit.ts';
 import { canAccessLocation, requireCapability } from '../identity/authorization.ts';
 import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
-import { assertLoginAllowed, checkLoginSourceAttempt, clearLoginFailures, hashPassword, hashPin, readPasswordMinLengthPolicy, recordLoginSourceFailure, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
+import { assertLoginAllowed, checkLoginSourceAttempt, clearLoginFailures, hashPassword, hashPin, readPasswordMinLengthPolicy, readPinLengthPolicy, recordLoginSourceFailure, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
 import { consumeDeviceEnrollment, createDeviceEnrollment, revokeDevice } from '../identity/device-service.ts';
 import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
 import {
@@ -486,7 +486,7 @@ function handleChangeSecret(context: RouteContext): { status: number; body: Reco
   let pinVerifier: string | null = null;
   try {
     passwordVerifier = hasPassword ? hashPassword(body.password as string, readPasswordMinLengthPolicy(context.db)) : null;
-    pinVerifier = hasPin ? hashPin(body.pin as string) : null;
+    pinVerifier = hasPin ? hashPin(body.pin as string, readPinLengthPolicy(context.db)) : null;
   } catch (error) {
     validationError(error);
   }

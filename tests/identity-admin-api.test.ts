@@ -744,6 +744,67 @@ test('configured password minLength policy is enforced in create-user and change
   assert.equal(strongChange.status, 200, strongChange.text);
 });
 
+test('configured pin length policy is enforced in change-secret consistently with reset-secret', async (t) => {
+  const fixture = await startFixture(t);
+  insertUser(fixture.db, { username: 'pinuser', roleKey: 'cashier' });
+  const login = await loginUser(fixture, 'pinuser');
+
+  const patch = await ownerCall(fixture, 'PATCH', '/api/auth/config', {
+    values: { 'pin.length': 4 },
+    reason: 'counter uses four digit quick pins',
+  });
+  assert.equal(patch.status, 200, patch.text);
+
+  const staleDefaultLength = await callAs(fixture.port, login, 'POST', '/api/auth/change-secret', {
+    currentPassword: USER_PASSWORD,
+    pin: '123456',
+  });
+  assert.equal(staleDefaultLength.status, 400, `six digits must be rejected once pin.length is configured to 4: ${staleDefaultLength.text}`);
+  const untouchRow = fixture.db.prepare('SELECT pin_verifier, pin_enabled FROM auth_users WHERE username = ?')
+    .get('pinuser') as { pin_verifier: string | null; pin_enabled: number };
+  assert.equal(untouchRow.pin_verifier, null, 'rejected pin change must not rotate the credential');
+
+  const change = await callAs(fixture.port, login, 'POST', '/api/auth/change-secret', {
+    currentPassword: USER_PASSWORD,
+    pin: '1234',
+  });
+  assert.equal(change.status, 200, `a pin matching the configured length must be accepted: ${change.text}`);
+  storeCookies(login.cookies, change.headers);
+  login.csrfToken = change.json.csrfToken;
+  const changedRow = fixture.db.prepare('SELECT pin_verifier, pin_enabled FROM auth_users WHERE username = ?')
+    .get('pinuser') as { pin_verifier: string | null; pin_enabled: number };
+  assert.equal(changedRow.pin_enabled, 1);
+  assert.ok(changedRow.pin_verifier !== null && verifyPin('1234', changedRow.pin_verifier));
+
+  const resetTooLong = await ownerCall(fixture, 'POST', '/api/auth/users/usr_pinuser_admin_test/reset-secret', {
+    reason: 'reset-secret must enforce the same configured length',
+    resetPassword: false,
+    pin: '123456',
+  });
+  assert.equal(resetTooLong.status, 400, `reset-secret consistency anchor: ${resetTooLong.text}`);
+  const reset = await ownerCall(fixture, 'POST', '/api/auth/users/usr_pinuser_admin_test/reset-secret', {
+    reason: 'rotate counter pin under configured policy',
+    resetPassword: false,
+    pin: '9876',
+  });
+  assert.equal(reset.status, 200, reset.text);
+  const resetRow = fixture.db.prepare('SELECT pin_verifier FROM auth_users WHERE username = ?')
+    .get('pinuser') as { pin_verifier: string | null };
+  assert.ok(resetRow.pin_verifier !== null && verifyPin('9876', resetRow.pin_verifier));
+
+  const restore = await ownerCall(fixture, 'PATCH', '/api/auth/config', {
+    values: { 'pin.length': 8 },
+    reason: 'lengthen counter pins',
+  });
+  assert.equal(restore.status, 200, restore.text);
+  const loginAgain = await loginUser(fixture, 'pinuser');
+  const shortNow = await callAs(fixture.port, loginAgain, 'POST', '/api/auth/change-secret', {
+    currentPassword: USER_PASSWORD,
+    pin: '1234',
+  });
+  assert.equal(shortNow.status, 400, `four digits must be rejected once pin.length is configured to 8: ${shortNow.text}`);
+});
+
 test('create-user requires an explicit location scope decision instead of defaulting to all locations', async (t) => {
   const fixture = await startFixture(t);
   const omitted = await ownerCall(fixture, 'POST', '/api/auth/users', {

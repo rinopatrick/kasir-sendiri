@@ -121,8 +121,34 @@ export function seedIdentityRoles(db: DatabaseSync): void {
       insertRole.run(role.id, role.key, role.name, role.description);
       for (const permission of role.permissions) insertPermission.run(role.id, permission);
     }
+    topUpOwnerRoleTemplate(db);
     seedAuthConfigDefaults(db);
   });
+}
+
+/**
+ * Closes the registry-growth trap on the owner power anchor. The owner role
+ * permission template is immutable through the admin API, so an install
+ * seeded before a migration adds registry keys would otherwise carry the gap
+ * forever: every new key would be default-deny for everyone including owners,
+ * with no recovery path. Because no legitimate administration flow can ever
+ * remove owner template keys, a missing key is always a growth gap rather
+ * than an admin edit — unlike the editable admin/cashier templates, which
+ * seeding must not clobber. The top-up is strictly additive: INSERT OR IGNORE
+ * never rewrites or removes existing rows, so entries written by a newer
+ * registry survive a boot of older code, and repeat boots are idempotent
+ * no-ops. Seeding writes no audit event: there is no honest actor context at
+ * migration/boot time, and the resulting template state is deterministically
+ * explainable from the registry plus the stored rows.
+ */
+function topUpOwnerRoleTemplate(db: DatabaseSync): void {
+  const ownerRole = db.prepare('SELECT id FROM auth_roles WHERE key = ?').get('owner') as { id: string } | undefined;
+  if (!ownerRole) return;
+  const topUp = db.prepare(`
+    INSERT OR IGNORE INTO auth_role_permissions(role_id, permission_key, effect)
+    VALUES (?, ?, 'allow')
+  `);
+  for (const key of PERMISSION_KEYS) topUp.run(ownerRole.id, key);
 }
 
 export function seedAuthConfigDefaults(db: DatabaseSync): void {

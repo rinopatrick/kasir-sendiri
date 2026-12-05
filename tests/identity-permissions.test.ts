@@ -571,6 +571,52 @@ test('seedIdentityRoles creates exactly the approved owner admin cashier matrix 
   assert.equal(permissionSet(db, 'cashier').has('sale.create'), false, 're-seeding must not overwrite admin-edited role matrix');
 });
 
+test('re-seeding tops up the owner template with missing registry keys additively and idempotently', () => {
+  const db = openDb();
+  seedIdentityRoles(db);
+  const ownerId = roleId(db, 'owner');
+
+  // The registry-growth trap: an install seeded before future keys were
+  // registered carries an owner template missing them, and because the owner
+  // template is API-immutable nothing can repair it through the admin API —
+  // every new key would be default-deny for everyone, including owners, with
+  // no recovery path. Unlike the editable admin/cashier templates above,
+  // re-seeding must restore missing owner keys because no legitimate admin
+  // edit can ever remove them.
+  db.prepare('DELETE FROM auth_role_permissions WHERE role_id = ? AND permission_key IN (?, ?)')
+    .run(ownerId, 'audit.read', 'backup.create');
+  assert.equal(permissionSet(db, 'owner').has('audit.read'), false, 'fixture must start with the growth-trap gap');
+
+  seedIdentityRoles(db);
+  assert.equal(permissionSet(db, 'owner').has('audit.read'), true, 'missing registry keys must be topped up on reseed');
+  assert.equal(permissionSet(db, 'owner').has('backup.create'), true);
+  for (const key of PERMISSION_KEYS) {
+    assert.ok(permissionSet(db, 'owner').has(key), `owner template must be a superset of the registry after seeding; missing ${key}`);
+  }
+
+  // Additive only: entries already in the template are never rewritten or
+  // removed. A deny row (reachable only through direct database tampering —
+  // the API is immutable) must survive untouched rather than being flipped,
+  // and keys written by a NEWER registry must survive a boot of older code
+  // so downgrades cannot strip the template either.
+  db.prepare("INSERT INTO auth_role_permissions(role_id, permission_key, effect) VALUES (?, 'future.newkey', 'allow')").run(ownerId);
+  db.prepare("UPDATE auth_role_permissions SET effect = 'deny' WHERE role_id = ? AND permission_key = 'audit.export'").run(ownerId);
+  seedIdentityRoles(db);
+  const futureRow = db.prepare('SELECT effect FROM auth_role_permissions WHERE role_id = ? AND permission_key = ?')
+    .get(ownerId, 'future.newkey') as { effect: string } | undefined;
+  assert.equal(futureRow?.effect, 'allow', 're-seeding must never remove entries newer code may have written');
+  const tamperedRow = db.prepare('SELECT effect FROM auth_role_permissions WHERE role_id = ? AND permission_key = ?')
+    .get(ownerId, 'audit.export') as { effect: string } | undefined;
+  assert.equal(tamperedRow?.effect, 'deny', 're-seeding must never rewrite existing entries, additive only');
+
+  // Idempotent-safe on repeat boots: no duplicates, no errors, stable count.
+  const countBefore = (db.prepare('SELECT COUNT(*) AS count FROM auth_role_permissions WHERE role_id = ?').get(ownerId) as { count: number }).count;
+  seedIdentityRoles(db);
+  seedIdentityRoles(db);
+  const countAfter = (db.prepare('SELECT COUNT(*) AS count FROM auth_role_permissions WHERE role_id = ?').get(ownerId) as { count: number }).count;
+  assert.equal(countAfter, countBefore, 'repeat boots must not duplicate owner template rows');
+});
+
 test('seedAuthConfigDefaults seeds exact safe defaults idempotently without overwriting admin edits', () => {
   const db = openDb();
   seedAuthConfigDefaults(db);

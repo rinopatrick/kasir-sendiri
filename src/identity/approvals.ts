@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { auditCorrelationIdForStorage, redactCorrelationFragments, writeAuditEvent } from './audit.ts';
+import { writeAuditEvent } from './audit.ts';
 import { requireCapability } from './authorization.ts';
 import { CANONICAL_PAYLOAD_VERSION, canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
 import type { ActorContext, ApprovalConsumeInput, ApprovalRecord, ApprovalStatus } from './types.ts';
@@ -906,10 +906,16 @@ function invalidatePresentedValidationMarker(db: DatabaseSync, approvalId: strin
   `).run(approvalId, marker);
 }
 
-function consumeAuditCorrelation(input: NormalizedConsumeInput): string {
-  return redactCorrelationFragments(input.idempotencyKey, [input.code]);
-}
-
+// Consume audit events deliberately carry no correlation identifier and no
+// key-derived payload facts. The consume idempotency key is caller-controlled
+// operational material that can embed the presented approval code (a natural
+// client key design), so any unkeyed fingerprint of it is a 1e6 brute-force
+// oracle while the approval remains active — redacting only the presented
+// fragment is cosmetic, because a wrong attempt leaves the embedded correct
+// code inside the hashed input. The forensic record is the approval id,
+// action, actor, and outcome here plus the approval row's own committed state
+// transition; that transition, not code-derived audit material, is the
+// consumption proof.
 function auditConsumeDenied(
   db: DatabaseSync,
   input: NormalizedConsumeInput,
@@ -925,7 +931,6 @@ function auditConsumeDenied(
     reason,
     approvalId: input.approvalId,
     after,
-    correlationId: consumeAuditCorrelation(input),
   });
 }
 
@@ -1040,7 +1045,6 @@ export function validateApprovalForConsumption(db: DatabaseSync, input: Approval
         validatedBy: normalized.actor.userId,
         validationExpiresAt: row.code_expires_at ?? row.expires_at,
       },
-      correlationId: consumeAuditCorrelation(normalized),
     });
     return evaluation;
   });
@@ -1104,8 +1108,7 @@ export function consumeApproval(db: DatabaseSync, input: ApprovalConsumeInput): 
       outcome: 'success',
       approvalId: row.id,
       before: { status: 'approved' },
-      after: { status: 'consumed', consumedBy: normalized.actor.userId, consumeIdempotencyKeyHash: auditCorrelationIdForStorage(consumeAuditCorrelation(normalized)) },
-      correlationId: consumeAuditCorrelation(normalized),
+      after: { status: 'consumed', consumedBy: normalized.actor.userId },
     });
     const consumedRow = readApproval(db, row.id);
     if (!consumedRow) throw new Error('approval not found');

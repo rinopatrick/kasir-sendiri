@@ -428,6 +428,36 @@ test('approved sale writes atomic consume and approval-use audit rows linked to 
   assert.equal(useRows[0].outcome, 'success');
 });
 
+test('approval-flow audit rows persist no caller-key correlation material even when keys embed the code', async (t) => {
+  const context = await approvalFixture(t);
+  const sale = priceOverrideSale(context, 'override-correlation-absence-seed');
+  const approval = await createAndApproveSaleOverride(context.port, context, sale);
+  // Embed the correct approval code in the operational sale key: the exact
+  // caller behavior that turned fingerprinted audit correlations into 1e6
+  // brute-force oracles. Posting audits join through the sale ref and approval
+  // id already, so no key-derived correlation may persist in any write path.
+  sale.idempotencyKey = `sale-${approval.code}-embedded-key`;
+  const posted = await call(context.port, 'POST', '/api/sales', {
+    ...sale,
+    approval: { approvalId: approval.id, code: approval.code },
+  }, context.cashierAuth);
+  assert.equal(posted.status, 201, `embedded-key sale failed: ${JSON.stringify(posted.json)}`);
+  assert.equal(approvalStatus(context.db, approval.id), 'consumed');
+
+  const flowRows = context.db.prepare(`
+    SELECT * FROM audit_events
+    WHERE action IN ('approval.consume_validated', 'approval.consumed', 'approval.consume_denied', 'sale.price_override.approval_used', 'inventory.negative_stock.override')
+  `).all() as Array<Record<string, unknown>>;
+  assert.ok(flowRows.some((row) => row.action === 'approval.consumed'), 'consume audit row must exist');
+  assert.ok(flowRows.some((row) => row.action === 'sale.price_override.approval_used'), 'approval-used audit row must exist');
+  for (const row of flowRows) {
+    assert.equal(row.correlation_id, null, `${row.action} must not persist correlation material derived from caller-controlled keys`);
+  }
+  const serializedFlow = JSON.stringify(flowRows);
+  assert.equal(serializedFlow.includes(approval.code), false, 'no approval-flow audit row may contain the code, active or consumed');
+  assert.equal(serializedFlow.includes('dempotencyKey'), false, 'no approval-flow audit payload may carry key-derived facts');
+});
+
 test('approved below-cost attempts consume floor probe budget per rolled-back attempt', async (t) => {
   const context = await approvalFixture(t);
   // Item cost is 8000: a 7000 override is below the moving-average floor. Even

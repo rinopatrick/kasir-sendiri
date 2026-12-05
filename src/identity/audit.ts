@@ -281,29 +281,24 @@ export function serializeAuditNetworkContext(context: AuditNetworkContext | unde
 }
 
 /**
- * Correlation values are operational identifiers supplied by callers and may
- * embed transport secrets (for example a sale key containing an approval
- * code). They remain useful as exact join/correlation tokens when replaced by
- * a deterministic domain-separated digest, while plaintext never persists in
- * or exports from audit. Already-normalized values are kept idempotently;
- * legacy plaintext rows are normalized again at readback.
+ * Correlation values are operational identifiers. They are stored as
+ * deterministic domain-separated digests rather than plaintext, and
+ * already-normalized values are kept idempotently; legacy plaintext rows are
+ * normalized again at readback.
+ *
+ * Correlation input must never derive from caller-controlled material that
+ * can embed low-entropy secrets. Operational idempotency keys are
+ * caller-chosen and can embed a six-digit approval code (a natural client key
+ * design); an unkeyed digest of such a key is a 1e6 brute-force oracle while
+ * the approval remains active, and fragment redaction cannot close it because
+ * a wrong-code attempt redacts only the wrong fragment and leaves the
+ * embedded correct code inside the hashed input. Approval-flow audit events
+ * therefore carry no correlation material at all: their forensic record is
+ * the approval id, action, actor, and outcome plus the approval row's own
+ * committed state transition. Server-generated identifiers with no secret
+ * entanglement (such as device enrollment ids) remain legitimate correlation
+ * values.
  */
-/**
- * Remove caller-controlled fragments that are known secret material before a
- * correlation token is fingerprinted. Redaction happens before hashing because
- * an unkeyed digest of a string containing a six-digit approval code would
- * remain trivially brute-forceable; deleting the fragment destroys that search
- * space while preserving the non-secret correlation context.
- */
-export function redactCorrelationFragments(value: string, fragments: readonly (string | null | undefined)[] = []): string {
-  let redacted = value;
-  for (const fragment of fragments) {
-    if (typeof fragment !== 'string' || fragment.length === 0) continue;
-    redacted = redacted.split(fragment).join('[redacted]');
-  }
-  return redacted;
-}
-
 export function auditCorrelationIdForStorage(value: string): string {
   if (CORRELATION_ID_PATTERN.test(value)) return value;
   return `${CORRELATION_ID_HASH_PREFIX}${createHash('sha256').update(`audit-correlation\0${value}`, 'utf8').digest('hex')}`;

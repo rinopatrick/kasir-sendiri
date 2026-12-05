@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { redactCorrelationFragments, writeAuditEvent } from './identity/audit.ts';
+import { writeAuditEvent } from './identity/audit.ts';
 import type { AuditNetworkContext } from './identity/types.ts';
 
 export interface PostingActor {
@@ -19,8 +19,6 @@ export interface PostingAuditContext {
   locationId?: number | null;
   isRemote?: boolean | null;
   networkContext?: AuditNetworkContext;
-  /** Secret fragments (such as a presented approval code) to remove before audit-correlation fingerprinting. */
-  correlationRedactions?: readonly string[];
 }
 export interface PostingResult { movementIds: number[] }
 
@@ -260,7 +258,6 @@ function auditNegativeStockOverride(
   db: DatabaseSync,
   actor: Actor,
   deviceId: string,
-  idempotencyKey: string,
   operation: 'sale' | 'transfer' | 'adjust' | 'reversal',
   override: NegativeStockOverride,
   auditContext: PostingAuditContext = {},
@@ -285,7 +282,6 @@ function auditNegativeStockOverride(
       requestedQty: override.requestedQty,
       availableQty: override.availableQty,
     },
-    correlationId: redactCorrelationFragments(idempotencyKey, auditContext.correlationRedactions),
     networkContext: auditContext.networkContext,
   });
 }
@@ -453,7 +449,7 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
       refId: input.refId ?? nextDocumentRef(db, 'JL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost: cost, unitPrice: input.unitPrice, discountPercent, note: input.note,
     });
-    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'sale', negativeOverride, auditContext);
+    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'sale', negativeOverride, auditContext);
     return { movementIds: [movementId] };
   });
 }
@@ -474,7 +470,7 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
       type: 'transfer', itemId: input.itemId, qty: input.qty, fromLoc: input.fromLocationId, toLoc: input.toLocationId,
       refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:in`, actorId: input.actor.id, unitCost: cost, note: input.note,
     });
-    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'transfer', negativeOverride, auditContext);
+    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'transfer', negativeOverride, auditContext);
     return { movementIds: [outId, inId] };
   });
 }
@@ -502,7 +498,7 @@ export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: Posti
       refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost, note: input.note,
     });
-    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'adjust', negativeOverride, auditContext);
+    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'adjust', negativeOverride, auditContext);
     return { movementIds: [movementId] };
   });
 }
@@ -541,7 +537,7 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
         actorId: input.actor.id, unitCost: original.unit_cost, unitPrice: original.unit_price,
         discountPercent: original.discount_percent, reversalOf: original.id, note: input.note,
       }));
-      if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, `${input.idempotencyKeyPrefix}:${original.id}`, 'reversal', negativeOverride, auditContext);
+      if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'reversal', negativeOverride, auditContext);
     }
     return { movementIds };
   });

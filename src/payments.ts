@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { consumeApproval, validateApprovalForConsumption } from './identity/approvals.ts';
-import { redactCorrelationFragments, writeAuditEvent } from './identity/audit.ts';
+import { writeAuditEvent } from './identity/audit.ts';
 import { evaluateActionPolicy } from './identity/authorization.ts';
 import type { ActorContext, ApprovalConsumeInput } from './identity/types.ts';
 import { CANONICAL_PAYLOAD_MAX_BREADTH, canonicalPayloadHash } from './lib/canonical-json.ts';
@@ -569,9 +569,6 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     ? { ...input.actor, permissions: [...input.actor.permissions, 'sale.price_override'] }
     : input.actor;
 
-  const postingAuditContext: PostingAuditContext = consumeInput === null
-    ? auditContext
-    : { ...auditContext, correlationRedactions: [...(auditContext.correlationRedactions ?? []), consumeInput.code ?? ''] };
   return executePosting(db, input.idempotencyKey, idempotencyPayload, () => transacted(db, () => {
     const session = openSession(db, input.cashSessionId);
     if (session.locationId !== input.locationId) throw new Error('drawer session location mismatch');
@@ -633,7 +630,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
         itemId: line.itemId, locationId: input.locationId, qty: line.qty, unitPrice: line.unitPrice,
         discountPercent: line.discountPercent, actor: postingActor, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKey}:line:${index}`, refId, note: input.note,
-      }, policy, postingAuditContext);
+      }, policy, auditContext);
       movementIds.push(...posted.movementIds);
     });
     const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
@@ -642,6 +639,10 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
       // consumeInput.actor is the validated server-side actor context snapshot;
       // approval input construction already rejected approval-bearing sales
       // without one, so no client-shaped fallback actor is ever needed here.
+      // No correlation identifier is written: the sale idempotency key is
+      // caller-controlled and may embed the approval code, so any unkeyed
+      // fingerprint of it would be a brute-force oracle. The forensic join
+      // already exists through objectId (the sale ref) and the approval id.
       writeAuditEvent(db, {
         actor: consumeInput.actor,
         action: 'sale.price_override.approval_used',
@@ -656,7 +657,6 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
           totalPaid,
           lineCount: input.lines.length,
         },
-        correlationId: redactCorrelationFragments(input.idempotencyKey, [consumeInput.code]),
         networkContext: auditContext.networkContext,
       });
     }

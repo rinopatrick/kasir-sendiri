@@ -122,10 +122,6 @@ function auditRows(db: DatabaseSync): Array<Record<string, any>> {
   return db.prepare('SELECT * FROM audit_events ORDER BY id ASC').all() as Array<Record<string, any>>;
 }
 
-function expectedAuditCorrelation(value: string): string {
-  return `sha256:${createHash('sha256').update(`audit-correlation\0${value}`, 'utf8').digest('hex')}`;
-}
-
 function approvalAuditRows(db: DatabaseSync, approvalId: string): Array<Record<string, any>> {
   return db.prepare('SELECT * FROM audit_events WHERE approval_id = ? ORDER BY id ASC').all(approvalId) as Array<Record<string, any>>;
 }
@@ -1334,9 +1330,11 @@ test('validate and consume enforce string length caps before any write and accep
     },
   };
   validateApprovalForConsumption(db, mutableIdempotencyKeyInput);
+  const snapshotKeyDigest = createHash('sha256').update(validSnapshotKey, 'utf8').digest('hex');
+  const markerAfterValidate = String(approvalRow(db, requested.id).consume_idempotency_key);
   assert.ok(
-    approvalAuditRows(db, requested.id).some((row) => row.action === 'approval.consume_validated' && row.correlation_id === expectedAuditCorrelation(validSnapshotKey)),
-    'the single validated idempotency-key snapshot is the value copied into audit correlation',
+    markerAfterValidate.startsWith('approval-validation:v1:') && markerAfterValidate.includes(`:${snapshotKeyDigest}:`),
+    'the single validated idempotency-key snapshot is the value bound into the persisted validation proof',
   );
 
   const boundaryKey = 'k'.repeat(IDENTIFIER_MAX_LENGTH);
@@ -1349,9 +1347,12 @@ test('validate and consume enforce string length caps before any write and accep
   assert.equal(consumedRow.status, 'consumed', 'exactly-at-cap idempotency key is accepted');
   assert.equal(consumedRow.consume_idempotency_key, boundaryKey);
   assert.ok(
-    approvalAuditRows(db, requested.id).some((row) => row.action === 'approval.consumed' && row.correlation_id === expectedAuditCorrelation(boundaryKey)),
-    'the exactly-at-cap correlation key is stored only after passing validation',
+    approvalAuditRows(db, requested.id).some((row) => row.action === 'approval.consumed'),
+    'the exactly-at-cap consume is audited after passing validation',
   );
+  for (const row of approvalAuditRows(db, requested.id)) {
+    assert.equal(row.correlation_id, null, 'consume audit events must never persist caller-key correlation material');
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -1779,13 +1780,88 @@ test('approval consume audit never persists an active code embedded in correlati
   assert.equal(JSON.stringify(exported.rows).includes(code), false, 'audit export must not expose the active code');
   const consumeValidated = approvalAuditRows(db, requested.id).find((row) => row.action === 'approval.consume_validated');
   assert.ok(consumeValidated);
-  assert.notEqual(consumeValidated.correlation_id, rollbackKey, 'consume correlation must not be stored verbatim');
-  assert.notEqual(
-    consumeValidated.correlation_id,
-    expectedAuditCorrelation(rollbackKey),
-    'consume correlation must not be a brute-forceable digest of the raw key while the embedded code is active',
+  assert.equal(consumeValidated.correlation_id, null, 'consume validation must not persist any correlation fingerprint while the embedded code is active');
+  assert.equal(String(consumeValidated.after_json ?? '').includes('dempotencyKey'), false, 'consume validation must not persist key-derived payload facts');
+});
+
+test('approval consume audit persists no code-derived material and brute-force recovery is impossible by absence', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const code = decided.code ?? '';
+  assert.match(code, /^\d{6}$/);
+  // A natural caller-side key design embeds the correct approval code in the
+  // operational idempotency key. The audit surface must survive exactly this
+  // caller behavior: any unkeyed fingerprint of caller-controlled key material
+  // is a 1e6 brute-force oracle while the approval remains active, because a
+  // wrong-code attempt redacts only the wrong fragment and leaves the embedded
+  // correct code inside the hashed input.
+  const embeddedKey = `sale-${code}-void-approval`;
+  const wrongCode = code === '000000' ? '000001' : '000000';
+
+  // The wrong-code denial commits independently while the approval is active.
+  assert.throws(
+    () => validateApprovalForConsumption(db, consumeInputFor(requested.id, wrongCode, cashier, { idempotencyKey: embeddedKey })),
+    /invalid approval code/,
   );
-  assert.match(String(consumeValidated.correlation_id), /^sha256:[0-9a-f]{64}$/);
+  // The correct-code validation also commits while no business posting exists yet.
+  validateApprovalForConsumption(db, consumeInputFor(requested.id, code, cashier, { idempotencyKey: embeddedKey }));
+
+  // Structural absence: no consume audit event may carry correlation material
+  // or key-derived facts in any payload, active or consumed.
+  const activeConsumeRows = approvalAuditRows(db, requested.id).filter((row) => String(row.action).startsWith('approval.consume'));
+  assert.ok(activeConsumeRows.length >= 2, 'the scenario must produce denial and validated consume audit rows');
+  for (const row of activeConsumeRows) {
+    assert.equal(row.correlation_id, null, `${row.action} must not persist correlation material derived from caller-controlled keys`);
+    assert.equal(String(row.after_json ?? '').includes('dempotencyKey'), false, `${row.action} must not persist key-derived payload facts`);
+  }
+
+  // Brute-force impossibility by absence: exhaustively try candidate codes
+  // inside the caller's key template against every sha256 fingerprint stored
+  // anywhere in audit. No candidate may ever match, because no audit value is
+  // derived from caller-controlled key material at all.
+  const bruteForceTemplate = (digests: ReadonlySet<string>): string | null => {
+    for (let candidate = 0; candidate < 1_000_000; candidate += 1) {
+      const candidateCode = String(candidate).padStart(6, '0');
+      const template = `sale-${candidateCode}-void-approval`;
+      const digest = `sha256:${createHash('sha256').update(`audit-correlation\0${template}`, 'utf8').digest('hex')}`;
+      if (digests.has(digest)) return candidateCode;
+    }
+    return null;
+  };
+  // Control: the harness recovers a low-numbered embedded code from a raw-key
+  // fingerprint in a handful of iterations, proving the oracle is real and the
+  // structural absence above — not any weakness of the scan — is what protects
+  // the active code.
+  const controlCode = '000042';
+  const controlDigest = `sha256:${createHash('sha256').update(`audit-correlation\0sale-${controlCode}-void-approval`, 'utf8').digest('hex')}`;
+  assert.equal(bruteForceTemplate(new Set([controlDigest])), controlCode, 'the brute-force harness must demonstrate the oracle is real');
+  const fingerprintValues = new Set(
+    auditRows(db)
+      .map((row) => row.correlation_id)
+      .filter((value): value is string => typeof value === 'string' && /^sha256:[0-9a-f]{64}$/.test(value)),
+  );
+  const recovered = fingerprintValues.size === 0 ? null : bruteForceTemplate(fingerprintValues);
+  assert.equal(recovered, null, 'no audit correlation value may brute-force back to the active approval code');
+
+  // The consumed terminal record commits with the business transaction; even it
+  // must carry nothing derived from the code or the caller-controlled key.
+  transacted(db, () => {
+    consumeApproval(db, consumeInputFor(requested.id, code, cashier, { idempotencyKey: embeddedKey }));
+  });
+  assert.equal(approvalRow(db, requested.id).status, 'consumed');
+  const serializedAudit = JSON.stringify(auditRows(db));
+  assert.equal(serializedAudit.includes(code), false, 'no audit representation may contain the code, active or consumed');
+  assert.equal(serializedAudit.includes(embeddedKey), false, 'no audit representation may contain the caller key material');
+  assert.equal(serializedAudit.includes('dempotencyKeyHash'), false, 'no audit payload may carry key-derived facts');
+  for (const row of approvalAuditRows(db, requested.id)) {
+    assert.equal(row.correlation_id, null, `${row.action} must never persist correlation material derived from caller-controlled keys`);
+  }
+  const readBack = readAuditEvents(db, owner, { actionPrefix: 'approval.consume' });
+  assert.equal(JSON.stringify(readBack).includes(code), false, 'audit readback must not expose code material');
+  const exported = exportAuditEvents(db, owner, { actionPrefix: 'approval.consume' });
+  assert.equal(JSON.stringify(exported.rows).includes(code), false, 'audit export must not expose code material');
 });
 
 test('approval queue page and lazy expiry work are bounded with deterministic FIFO ordering', () => {

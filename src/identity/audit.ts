@@ -406,17 +406,14 @@ function sanitizedFilterSummary(filter: AuditReadFilter): Record<string, unknown
   return summary;
 }
 
-export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: AuditReadFilter = {}): AuditEventRow[] {
-  if (db.isTransaction) {
-    throw new Error('readAuditEvents must not run inside a caller transaction: the audit.read self-audit must commit in a separate transaction');
-  }
+function snapshotAuditFilter(filter: AuditReadFilter): AuditReadFilter {
   if (filter === null || typeof filter !== 'object' || Array.isArray(filter)) {
     throw new Error('audit filter must be a non-null object');
   }
-  // Snapshot every filter field into local constants exactly once up front. Mutable getters or
-  // proxies must not be able to present different values to validation, the query, and the
-  // self-audit summary; only these snapshots are used below.
-  const f: AuditReadFilter = {
+  // Snapshot every filter field exactly once up front. Mutable getters/proxies
+  // must not be able to present different values to validation, querying, and
+  // self-audit summaries.
+  return {
     action: filter.action,
     actionPrefix: filter.actionPrefix,
     actorUserId: filter.actorUserId,
@@ -427,15 +424,13 @@ export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: A
     occurredTo: filter.occurredTo,
     limit: filter.limit,
   };
-  const access = requireCapability(db, actor, 'audit.read');
-  if (!access.allowed) throw new Error('audit.read denied');
+}
+
+function validateAuditFilter(f: AuditReadFilter, validateLimit: () => void): void {
   if (f.action !== undefined && f.actionPrefix !== undefined) throw new Error('audit filter cannot combine action and actionPrefix');
   if (f.occurredFrom !== undefined && !validDate(f.occurredFrom)) throw new Error('occurredFrom must parse as a date');
   if (f.occurredTo !== undefined && !validDate(f.occurredTo)) throw new Error('occurredTo must parse as a date');
-  if (f.limit !== undefined && (typeof f.limit !== 'number' || !Number.isInteger(f.limit) || f.limit <= 0)) {
-    throw new Error('audit limit must be a positive integer');
-  }
-  const limit = Math.min(f.limit ?? 50, 200);
+  validateLimit();
   assertOptionalNonEmptyString(f.action, 'action');
   assertOptionalNonEmptyString(f.actionPrefix, 'actionPrefix');
   assertOptionalNonEmptyString(f.actorUserId, 'actorUserId');
@@ -444,7 +439,9 @@ export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: A
   assertOptionalNonEmptyString(f.occurredFrom, 'occurredFrom');
   assertOptionalNonEmptyString(f.occurredTo, 'occurredTo');
   if (f.outcome !== undefined && !['success', 'denied', 'error'].includes(f.outcome)) throw new Error('audit filter outcome is invalid');
+}
 
+function auditFilterWhere(f: AuditReadFilter): { where: string[]; args: any[] } {
   const where: string[] = [];
   const args: any[] = [];
   const exact = (column: string, value: string | undefined): void => {
@@ -461,6 +458,23 @@ export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: A
   }
   if (f.occurredFrom !== undefined) { where.push('occurred_at >= ?'); args.push(new Date(Date.parse(f.occurredFrom)).toISOString()); }
   if (f.occurredTo !== undefined) { where.push('occurred_at <= ?'); args.push(new Date(Date.parse(f.occurredTo)).toISOString()); }
+  return { where, args };
+}
+
+export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: AuditReadFilter = {}): AuditEventRow[] {
+  if (db.isTransaction) {
+    throw new Error('readAuditEvents must not run inside a caller transaction: the audit.read self-audit must commit in a separate transaction');
+  }
+  const f = snapshotAuditFilter(filter);
+  const access = requireCapability(db, actor, 'audit.read');
+  if (!access.allowed) throw new Error('audit.read denied');
+  validateAuditFilter(f, () => {
+    if (f.limit !== undefined && (typeof f.limit !== 'number' || !Number.isInteger(f.limit) || f.limit <= 0)) {
+      throw new Error('audit limit must be a positive integer');
+    }
+  });
+  const limit = Math.min(f.limit ?? 50, 200);
+  const { where, args } = auditFilterWhere(f);
 
   const rows = db.prepare(`
     SELECT * FROM audit_events
@@ -508,53 +522,13 @@ export function exportAuditEvents(db: DatabaseSync, actor: ActorContext, filter:
   if (db.isTransaction) {
     throw new Error('exportAuditEvents must not run inside a caller transaction: export rows and audit.export must commit atomically');
   }
-  if (filter === null || typeof filter !== 'object' || Array.isArray(filter)) {
-    throw new Error('audit filter must be a non-null object');
-  }
-  // Snapshot once, exactly as the read path does, so mutable getters cannot
-  // diverge between validation, querying, and the audit.export summary.
-  const f: AuditReadFilter = {
-    action: filter.action,
-    actionPrefix: filter.actionPrefix,
-    actorUserId: filter.actorUserId,
-    objectType: filter.objectType,
-    objectId: filter.objectId,
-    outcome: filter.outcome,
-    occurredFrom: filter.occurredFrom,
-    occurredTo: filter.occurredTo,
-    limit: filter.limit,
-  };
+  const f = snapshotAuditFilter(filter);
   const access = requireCapability(db, actor, 'audit.export');
   if (!access.allowed) throw new Error('audit.export denied');
-  if (f.action !== undefined && f.actionPrefix !== undefined) throw new Error('audit filter cannot combine action and actionPrefix');
-  if (f.occurredFrom !== undefined && !validDate(f.occurredFrom)) throw new Error('occurredFrom must parse as a date');
-  if (f.occurredTo !== undefined && !validDate(f.occurredTo)) throw new Error('occurredTo must parse as a date');
-  if (f.limit !== undefined) throw new Error('audit export limit is controlled by the server');
-  assertOptionalNonEmptyString(f.action, 'action');
-  assertOptionalNonEmptyString(f.actionPrefix, 'actionPrefix');
-  assertOptionalNonEmptyString(f.actorUserId, 'actorUserId');
-  assertOptionalNonEmptyString(f.objectType, 'objectType');
-  assertOptionalNonEmptyString(f.objectId, 'objectId');
-  assertOptionalNonEmptyString(f.occurredFrom, 'occurredFrom');
-  assertOptionalNonEmptyString(f.occurredTo, 'occurredTo');
-  if (f.outcome !== undefined && !['success', 'denied', 'error'].includes(f.outcome)) throw new Error('audit filter outcome is invalid');
-
-  const where: string[] = [];
-  const args: any[] = [];
-  const exact = (column: string, value: string | undefined): void => {
-    if (value !== undefined) { where.push(`${column} = ?`); args.push(value); }
-  };
-  exact('action', f.action);
-  exact('actor_user_id', f.actorUserId);
-  exact('object_type', f.objectType);
-  exact('object_id', f.objectId);
-  exact('outcome', f.outcome);
-  if (f.actionPrefix !== undefined) {
-    where.push("action LIKE ? ESCAPE '\\'");
-    args.push(`${escapeLike(f.actionPrefix)}%`);
-  }
-  if (f.occurredFrom !== undefined) { where.push('occurred_at >= ?'); args.push(new Date(Date.parse(f.occurredFrom)).toISOString()); }
-  if (f.occurredTo !== undefined) { where.push('occurred_at <= ?'); args.push(new Date(Date.parse(f.occurredTo)).toISOString()); }
+  validateAuditFilter(f, () => {
+    if (f.limit !== undefined) throw new Error('audit export limit is controlled by the server');
+  });
+  const { where, args } = auditFilterWhere(f);
   // "Explicit date range" means both endpoints are intentional. A one-sided
   // filter still uses the initial-export cap so a single lower bound cannot
   // become an unbounded export by another name.

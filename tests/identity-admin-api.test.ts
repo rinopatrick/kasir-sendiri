@@ -564,6 +564,53 @@ test('self-service deny removal cannot launder constraints the actor does not ef
   assert.equal(ownerRemoval.status, 200, ownerRemoval.text);
 });
 
+test('owner role permission template is immutable through the admin API even for full power owners', async (t) => {
+  const fixture = await startFixture(t);
+  const ownerRoleId = roleId(fixture.db, 'owner');
+  const templateRows = () => fixture.db.prepare(`
+    SELECT permission_key, effect FROM auth_role_permissions WHERE role_id = ? ORDER BY permission_key ASC
+  `).all(ownerRoleId) as Array<{ permission_key: string; effect: string }>;
+  const beforeTemplate = templateRows();
+
+  const strip = await ownerCall(fixture, 'PATCH', `/api/auth/roles/${ownerRoleId}`, {
+    permissions: { 'sale.price_override': null },
+    reason: 'neuter owner template while keeping audit power',
+  });
+  assert.equal(strip.status, 409, `owner template stripping must be rejected even for the owner: ${strip.text}`);
+  const denied = latestAudit(fixture.db, 'auth.permission.change', 'denied');
+  assert.ok(denied, 'owner template immutability denial audit missing');
+  assert.match(String(denied.reason), /owner role permission template is immutable/i);
+  assert.deepEqual(templateRows(), beforeTemplate, 'owner template must be untouched by the rejected edit');
+
+  const amend = await ownerCall(fixture, 'PATCH', `/api/auth/roles/${ownerRoleId}`, {
+    permissions: { 'sale.price_override': 'deny' },
+    reason: 'rekey owner template entries',
+  });
+  assert.equal(amend.status, 409, 'any owner template permission edit must be rejected');
+  assert.deepEqual(templateRows(), beforeTemplate);
+
+  const rename = await ownerCall(fixture, 'PATCH', `/api/auth/roles/${ownerRoleId}`, {
+    description: 'System owner anchor role',
+    reason: 'document role purpose',
+  });
+  assert.equal(rename.status, 200, 'non-power metadata stays editable');
+  assert.equal(rename.json.description, 'System owner anchor role');
+
+  const custom = await ownerCall(fixture, 'POST', '/api/auth/roles', {
+    key: 'shiftlead',
+    name: 'Shift Lead',
+    permissions: { 'sale.price_override': 'allow' },
+    reason: 'delegate override during shifts',
+  });
+  assert.equal(custom.status, 201, custom.text);
+  const tighten = await ownerCall(fixture, 'PATCH', `/api/auth/roles/${custom.json.id}`, {
+    permissions: { 'sale.price_override': null },
+    reason: 'shift experiment complete',
+  });
+  assert.equal(tighten.status, 200, 'custom role templates remain editable');
+  assert.equal('sale.price_override' in tighten.json.permissions, false);
+});
+
 test('owner role final audit reader and last active owner protections reject lockout configurations', async (t) => {
   const fixture = await startFixture(t);
   insertUser(fixture.db, { username: 'admin', roleKey: 'admin' });
@@ -599,7 +646,7 @@ test('owner role final audit reader and last active owner protections reject loc
   assert.equal(removeOwnerRoleAudit.status, 409);
   const deniedRolePermission = latestAudit(fixture.db, 'auth.permission.change', 'denied');
   assert.ok(deniedRolePermission);
-  assert.match(String(deniedRolePermission.reason), /audit reader/i);
+  assert.match(String(deniedRolePermission.reason), /owner role permission template is immutable/i);
 
   const deactivateOwnerRole = await ownerCall(fixture, 'PATCH', `/api/auth/roles/${roleId(fixture.db, 'owner')}`, {
     active: false,

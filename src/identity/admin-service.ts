@@ -1346,6 +1346,23 @@ export function updateRole(db: DatabaseSync, actor: ActorContext, rawRoleId: str
   }
 
   const permissionPatch = input.permissions === undefined ? {} : parsePermissionMap(input.permissions);
+  // The system owner role's permission template is the power anchor that keeps
+  // ownership recoverable: if it could be edited at all, an actor with
+  // auth.permission.manage could strip it to near-nothing while the role stays
+  // active and assigned, neutering every owner at once with no recovery path —
+  // exactly the lockout the spec forbids ("owner tidak dapat dikunci keluar
+  // oleh admin biasa"). Because the seed already grants every registered key,
+  // no legitimate administration flow ever needs to edit it; future permission
+  // keys reach the template through migration seeds, not this API. Name and
+  // description remain editable because they carry no authority.
+  if (beforeView.key === 'owner' && input.permissions !== undefined) {
+    conflictWithAudit(db, actor, {
+      ...audit,
+      reason: 'system owner role permission template is immutable',
+      before: { key: beforeView.key, immutableTemplate: true },
+      after: { attemptedPermissionKeys: Object.keys(permissionPatch).sort() },
+    }, options);
+  }
   const beforePermissions = { ...beforeView.permissions };
   const afterPermissions = { ...beforePermissions };
   for (const [permission, effect] of Object.entries(permissionPatch)) {

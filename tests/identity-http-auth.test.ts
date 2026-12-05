@@ -375,6 +375,123 @@ test('unauthenticated operational endpoints are denied before handler execution'
   assert.equal(response.json.locations, undefined);
 });
 
+function rawBodyRequest(
+  port: number,
+  method: string,
+  path: string,
+  rawBody: string,
+  headers: Record<string, string>,
+): Promise<RawResponse> {
+  return new Promise((resolve, reject) => {
+    const req = request({
+      host: '127.0.0.1',
+      port,
+      path,
+      method,
+      headers: { 'content-length': String(Buffer.byteLength(rawBody)), 'user-agent': 'identity-http-auth-test', ...headers },
+    }, (res) => {
+      let text = '';
+      res.on('data', (chunk) => { text += chunk; });
+      res.on('end', () => {
+        try {
+          resolve({ status: res.statusCode ?? 0, json: text ? JSON.parse(text) : null, text, headers: res.headers });
+        } catch (error) {
+          reject(error);
+        }
+      });
+    });
+    req.on('error', reject);
+    req.end(rawBody);
+  });
+}
+
+test('json api mutations reject non-json content types so cross-origin forms cannot reach handlers', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+
+  // Classic loopback CSRF shape: a cross-origin HTML form cannot send
+  // application/json without a preflight, but it can post text/plain or
+  // application/x-www-form-urlencoded with a JSON-looking payload. Every JSON
+  // mutation surface must reject those before the body is ever parsed.
+  const loginBody = JSON.stringify({ username: OWNER_USERNAME, password: OWNER_PASSWORD });
+  const textPlainLogin = await rawBodyRequest(fixture.port, 'POST', '/api/auth/login', loginBody, { 'content-type': 'text/plain' });
+  assert.equal(textPlainLogin.status, 415);
+  assert.equal(textPlainLogin.json.code, 'unsupported_media_type');
+
+  const formLogin = await rawBodyRequest(fixture.port, 'POST', '/api/auth/login', loginBody, { 'content-type': 'application/x-www-form-urlencoded' });
+  assert.equal(formLogin.status, 415);
+  assert.equal(formLogin.json.code, 'unsupported_media_type');
+
+  const bootstrapBody = JSON.stringify({ username: 'csrf-owner', displayName: 'CSRF', password: 'csrf bootstrap password', deviceName: 'csrf device', locationId: 1 });
+  const textPlainBootstrap = await rawBodyRequest(fixture.port, 'POST', '/api/auth/bootstrap-owner', bootstrapBody, { 'content-type': 'text/plain' });
+  assert.equal(textPlainBootstrap.status, 415);
+  assert.equal(textPlainBootstrap.json.code, 'unsupported_media_type');
+
+  const noContentType = await rawBodyRequest(fixture.port, 'POST', '/api/auth/login', loginBody, {});
+  assert.equal(noContentType.status, 415);
+  assert.equal(noContentType.json.code, 'unsupported_media_type');
+
+  // Enforcement is global on mutations, not only the pre-auth endpoints: an
+  // authenticated operational mutation posted as text/plain must fail the same
+  // gate before authentication, CSRF, or the handler run.
+  const drawerBody = JSON.stringify({ locationId: 1, openingFloat: 1000, idempotencyKey: 'ct-gate-drawer' });
+  const textPlainDrawer = await rawBodyRequest(fixture.port, 'POST', '/api/drawer/open', drawerBody, {
+    'content-type': 'text/plain',
+    'x-csrf-token': fixture.csrfToken,
+    cookie: [...fixture.cookies.entries()].map(([name, value]) => `${name}=${value}`).join('; '),
+  });
+  assert.equal(textPlainDrawer.status, 415);
+
+  // The legitimate JSON clients keep working: exact media type, case-insensitive
+  // with optional parameters, and the control path reaches credential verification.
+  const charsetLogin = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: OWNER_USERNAME, password: 'wrong password' }, {
+    cookies: deviceOnlyCookies(fixture),
+    headers: { 'content-type': 'Application/JSON; charset=utf-8' },
+  });
+  assert.equal(charsetLogin.status, 401);
+  assert.equal(charsetLogin.json.code, 'invalid_credentials');
+
+  const controlLogin = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: OWNER_USERNAME, password: 'wrong password' }, { cookies: deviceOnlyCookies(fixture) });
+  assert.equal(controlLogin.status, 401);
+  assert.equal(controlLogin.json.code, 'invalid_credentials');
+
+  // Read-only endpoints carry no JSON mutation body and are untouched by the gate.
+  const status = await rawBodyRequest(fixture.port, 'GET', '/api/auth/status', '', {});
+  assert.equal(status.status, 200);
+});
+
+test('browser fetch metadata cross-site posts are rejected while same-origin and non-browser clients pass', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+
+  // Modern browsers attach sec-fetch-site to every request. A cross-site value
+  // on a mutation is never legitimate for this same-origin POS, so the router
+  // rejects it as defense in depth even when the content type is correct.
+  // Non-browser local clients (scripts, tests, integrations) send no fetch
+  // metadata and are unaffected.
+  const crossSite = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: OWNER_USERNAME, password: 'wrong password' }, {
+    cookies: deviceOnlyCookies(fixture),
+    headers: { 'sec-fetch-site': 'cross-site' },
+  });
+  assert.equal(crossSite.status, 403);
+  assert.equal(crossSite.json.code, 'cross_site_request');
+
+  const crossSiteBootstrap = await callRaw(fixture.port, 'POST', '/api/auth/bootstrap-owner', {
+    username: 'x', displayName: 'x', password: 'cross site password', deviceName: 'x', locationId: 1,
+  }, { headers: { 'sec-fetch-site': 'cross-site' } });
+  assert.equal(crossSiteBootstrap.status, 403);
+  assert.equal(crossSiteBootstrap.json.code, 'cross_site_request');
+
+  for (const value of ['same-origin', 'same-site', 'none']) {
+    const allowed = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: OWNER_USERNAME, password: 'wrong password' }, {
+      cookies: deviceOnlyCookies(fixture),
+      headers: { 'sec-fetch-site': value },
+    });
+    assert.equal(allowed.status, 401, `sec-fetch-site ${value} must pass the metadata gate`);
+    assert.equal(allowed.json.code, 'invalid_credentials');
+  }
+});
+
 test('first owner bootstrap works once then closes forever with hashed secrets and audited network context', async (t) => {
   const fixture = await startFixture();
   t.after(async () => { await close(fixture.server); });

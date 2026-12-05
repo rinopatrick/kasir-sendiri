@@ -433,6 +433,51 @@ function auditSessionRejection(
   });
 }
 
+function isJsonMediaType(contentType: string | null): boolean {
+  if (contentType === null) return false;
+  return contentType.split(';', 1)[0].trim().toLowerCase() === 'application/json';
+}
+
+/**
+ * Pre-auth transport gates for mutation methods. A cross-origin HTML form can
+ * post text/plain or form-encoded bodies with a JSON-looking payload but can
+ * never produce an application/json content type without a preflight this
+ * server never answers, so requiring the exact JSON media type on every
+ * mutation closes the loopback-CSRF shape before the body is parsed. Browser
+ * fetch metadata (sec-fetch-site) is enforced only when present: cross-site
+ * mutations are never legitimate for this same-origin POS, while non-browser
+ * local clients simply carry no metadata. Both rejections are bounded audit
+ * noise, never handler input.
+ */
+function enforceMutationTransportGates(
+  db: DatabaseSync,
+  route: CompiledRoute,
+  request: IncomingMessage,
+  networkContext: AuditNetworkContext,
+  limiter: UnauthenticatedAuditLimiter,
+): void {
+  if (route.method === 'GET') return;
+  const fetchSite = headerValue(request.headers['sec-fetch-site']);
+  if (fetchSite === 'cross-site') {
+    writeBoundedUnauthenticatedAudit(db, limiter, networkContext, {
+      action: 'http.mutation.rejected',
+      objectType: 'http_route',
+      objectId: route.path,
+      reason: 'cross-site browser mutation rejected',
+    });
+    throw new ApiError(403, 'cross_site_request', 'cross-site requests are not allowed');
+  }
+  if (!isJsonMediaType(headerValue(request.headers['content-type']))) {
+    writeBoundedUnauthenticatedAudit(db, limiter, networkContext, {
+      action: 'http.mutation.rejected',
+      objectType: 'http_route',
+      objectId: route.path,
+      reason: 'mutation requires content-type application/json',
+    });
+    throw new ApiError(415, 'unsupported_media_type', 'content-type application/json required');
+  }
+}
+
 function normalizeHandlerResult(result: unknown): Required<Pick<RouteResult, 'status'>> & Omit<RouteResult, 'status'> {
   if (typeof result === 'object' && result !== null) {
     const candidate = result as RouteResult;
@@ -480,6 +525,7 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
         return;
       }
       const { route, params } = matched;
+      enforceMutationTransportGates(db, route, request, networkContext, unauthenticatedAuditLimiter);
       const body = await readJsonBody(request);
       const cookies = parseCookies(request);
       const sessionToken = cookies.get(SESSION_COOKIE) ?? null;

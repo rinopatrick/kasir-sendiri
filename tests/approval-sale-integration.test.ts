@@ -829,3 +829,79 @@ test('policy threshold boundary control: exact amount equal to threshold does no
   assert.equal(result.status, 201, `amount exactly at threshold must post without approval: ${JSON.stringify(result.json)}`);
   assert.equal(countSaleDocuments(context.db), 1);
 });
+
+// ---------------------------------------------------------------------------
+// Consume-time in-transaction revalidation (drift fault injection)
+// ---------------------------------------------------------------------------
+//
+// The plan requires consume to revalidate the exact payload hash against
+// CURRENT item prices and the CURRENT policy inside the posting transaction.
+// Execution is synchronous on one connection, so the drift window between
+// preflight and the posting transaction cannot interleave naturally in tests:
+// these tests inject the drift with sqlite triggers firing on the preflight
+// validation-marker write, which commits after payload construction/policy
+// evaluation but before the posting transaction begins — exactly the
+// cross-connection drift the in-transaction revalidation exists to catch.
+
+test('item price drift between consume preflight and posting invalidates the sale inside the transaction', async (t) => {
+  const context = await approvalFixture(t);
+  const sale = priceOverrideSale(context, 'override-preflight-price-drift');
+  const approval = await createAndApproveSaleOverride(context.port, context, sale);
+
+  // Fault injection: the moment the consume preflight writes its validation
+  // marker, a concurrent-price-change simulation bumps the item list price.
+  // The preflight payload/hash/policy were all computed against price 12000.
+  context.db.exec(`
+    CREATE TRIGGER inject_price_drift
+    AFTER UPDATE ON approvals
+    WHEN NEW.consume_idempotency_key LIKE 'approval-validation:v1%'
+    BEGIN
+      UPDATE items SET price = 12500 WHERE id = 1;
+    END
+  `);
+  t.after(() => { context.db.exec('DROP TRIGGER IF EXISTS inject_price_drift'); });
+
+  const attempt = await call(context.port, 'POST', '/api/sales', {
+    ...sale,
+    approval: { approvalId: approval.id, code: approval.code },
+  }, context.cashierAuth);
+  assert.equal(attempt.status, 409, `drifted price must invalidate the consume inside the transaction: ${JSON.stringify(attempt.json)}`);
+  assert.equal(attempt.json.error, 'approval payload mismatch');
+  assert.equal(countSaleDocuments(context.db), 0);
+  assert.equal(approvalStatus(context.db, approval.id), 'approved', 'drift rejection must not consume the approval');
+});
+
+test('policy hardened between consume preflight and posting binds inside the transaction', async (t) => {
+  const context = await approvalFixture(t);
+  const sale = priceOverrideSale(context, 'override-preflight-policy-drift');
+  const approval = await createAndApproveSaleOverride(context.port, context, sale);
+
+  // Fault injection: a hard-deny policy rule appears in the same preflight
+  // window. The overlay evaluated before the preflight saw no rules; the
+  // consume-time revalidation inside the transaction must evaluate the
+  // current policy and refuse to post even behind a valid approval.
+  context.db.exec(`
+    CREATE TRIGGER inject_policy_drift
+    AFTER UPDATE ON approvals
+    WHEN NEW.consume_idempotency_key LIKE 'approval-validation:v1%'
+    BEGIN
+      INSERT INTO auth_policy_rules(
+        id, action_type, subject_type, subject_id, location_id, metric, operator, limit_value,
+        requires_approval, deny, priority, active, created_by
+      ) VALUES (
+        'pol_injected_drift', 'sale.price_override', 'global', NULL, NULL, 'amount_minor', 'gt', '500',
+        0, 1, 0, 1, 'drift injection'
+      );
+    END
+  `);
+  t.after(() => { context.db.exec('DROP TRIGGER IF EXISTS inject_policy_drift'); });
+
+  const attempt = await call(context.port, 'POST', '/api/sales', {
+    ...sale,
+    approval: { approvalId: approval.id, code: approval.code },
+  }, context.cashierAuth);
+  assert.equal(attempt.status, 403, `hardened policy must bind inside the transaction: ${JSON.stringify(attempt.json)}`);
+  assert.equal(attempt.json.code, 'policy_denied');
+  assert.equal(countSaleDocuments(context.db), 0);
+  assert.equal(approvalStatus(context.db, approval.id), 'approved', 'policy rejection must not consume the approval');
+});

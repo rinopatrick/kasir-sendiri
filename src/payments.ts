@@ -4,6 +4,7 @@ import { consumeApproval, validateApprovalForConsumption } from './identity/appr
 import { writeAuditEvent } from './identity/audit.ts';
 import { evaluateActionPolicy } from './identity/authorization.ts';
 import type { ActorContext, ApprovalConsumeInput } from './identity/types.ts';
+import { canonicalPayloadHash } from './lib/canonical-json.ts';
 import { canonicalActorPayloadInput, classifyPostingRequest, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
@@ -472,6 +473,33 @@ function canonicalSaleIdempotencyInput(input: SaleDocumentInput): Record<string,
   return canonical;
 }
 
+/**
+ * Approval policy overlay for price overrides, evaluated against the CURRENT
+ * database state of whoever calls it. The evaluateActionPolicy contract
+ * requires a validated server-side actor context, so direct domain callers
+ * without one keep the capability-only trust split; the HTTP integration
+ * always passes the authenticated context. Runs twice per non-replay posting:
+ * once before the approval preflight (so policy denials never consume
+ * validation artifacts) and once inside the posting transaction as the
+ * authoritative consume-time evaluation, because policy and item prices may
+ * drift between the two.
+ */
+function assertSalePriceOverridePolicy(db: DatabaseSync, input: SaleDocumentInput, approvalBacked: boolean): void {
+  const anyOverride = input.lines.some((line) => isOverrideLine(db, line));
+  if (!anyOverride || input.actorContext === undefined) return;
+  const decision = evaluateActionPolicy(db, input.actorContext, 'sale.price_override', {
+    locationId: input.locationId,
+    amountMinor: overrideDiscountAmountMinor(db, input.lines),
+  });
+  // A hard deny rule binds everyone: approvals may only authorize
+  // exceptions, never force a posting current policy forbids outright.
+  if (decision.decision === 'deny') throw new SalePolicyDeniedError();
+  // A require-approval policy is satisfied only by consuming an approval;
+  // boolean capability alone is insufficient, so the override surfaces the
+  // same approval-required denial the HTTP boundary turns into a draft.
+  if (decision.decision === 'require-approval' && !approvalBacked) throw new SaleApprovalRequiredError();
+}
+
 export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, policy: PostingPolicy, auditContext: PostingAuditContext = {}): SaleDocumentResult {
   assertId(input.locationId, 'locationId'); assertId(input.cashSessionId, 'cashSessionId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
   if (!Array.isArray(input.lines) || input.lines.length === 0) throw new Error('sale lines required');
@@ -521,29 +549,12 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
   const isReplay = requestState === 'replay';
 
   if (!isReplay) {
-    // Approval policy overlay for price overrides. The evaluateActionPolicy
-    // contract requires a validated server-side actor context, so direct domain
-    // callers without one keep the capability-only trust split; the HTTP
-    // integration always passes the authenticated context. The overlay runs
-    // before the preflight so policy denials never consume validation artifacts,
-    // and it evaluates current policy state on every non-replay invocation as
-    // the spec's consume-time policy revalidation: execution is synchronous on
-    // one database connection, so no policy change can interleave between this
-    // evaluation and the transaction that follows it.
-    const anyOverride = input.lines.some((line) => isOverrideLine(db, line));
-    if (anyOverride && input.actorContext !== undefined) {
-      const decision = evaluateActionPolicy(db, input.actorContext, 'sale.price_override', {
-        locationId: input.locationId,
-        amountMinor: overrideDiscountAmountMinor(db, input.lines),
-      });
-      // A hard deny rule binds everyone: approvals may only authorize
-      // exceptions, never force a posting current policy forbids outright.
-      if (decision.decision === 'deny') throw new SalePolicyDeniedError();
-      // A require-approval policy is satisfied only by consuming an approval;
-      // boolean capability alone is insufficient, so the override surfaces the
-      // same approval-required denial the HTTP boundary turns into a draft.
-      if (decision.decision === 'require-approval' && consumeInput === null) throw new SaleApprovalRequiredError();
-    }
+    // The overlay runs before the preflight so policy denials never consume
+    // validation artifacts. It is not the authoritative evaluation: the same
+    // overlay runs again inside the posting transaction against current
+    // prices and policy, because state may drift between this preflight and
+    // the transaction body.
+    assertSalePriceOverridePolicy(db, input, consumeInput !== null);
 
     // Preflight runs before the business transaction so wrong-attempt counting
     // and denial audits commit independently even when the posting never runs
@@ -560,6 +571,30 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     const session = openSession(db, input.cashSessionId);
     if (session.locationId !== input.locationId) throw new Error('drawer session location mismatch');
     if (session.deviceId !== input.deviceId) throw new Error('drawer session device mismatch');
+    // Consume-time revalidation inside the posting transaction, per the plan's
+    // consume contract ("consume revalidasi payload hash exact, item price
+    // current, stock/policy current"). The policy overlay is re-evaluated here
+    // against current rules and current item prices because both may have
+    // drifted since the pre-transaction evaluation; a hardened policy binds
+    // even behind a valid approval.
+    assertSalePriceOverridePolicy(db, input, consumeInput !== null);
+    if (consumeInput !== null && input.overrideReason !== undefined) {
+      // The canonical payload embeds server-computed listPrices. Reconstruct
+      // it against item prices read inside this transaction and require the
+      // exact hash the preflight validated: any price drift between preflight
+      // and posting invalidates the consume instead of posting against prices
+      // the approver never saw.
+      const currentPayload = salePriceOverridePayload(db, {
+        locationId: input.locationId,
+        cashSessionId: input.cashSessionId,
+        lines: input.lines,
+        payments: input.payments,
+        reason: input.overrideReason,
+      });
+      if (canonicalPayloadHash(currentPayload) !== canonicalPayloadHash(consumeInput.payload)) {
+        throw new Error('approval payload mismatch');
+      }
+    }
     // Drawer/session/device revalidation above, then the conditional exactly-once
     // consume. consumeApproval revalidates the exact payload hash, live
     // session/device/user state, validation proof, and code inside this same

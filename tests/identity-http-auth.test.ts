@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { bootstrapOwner } from '../src/identity/bootstrap.ts';
+import { writeAuditEvent } from '../src/identity/audit.ts';
 import { hashPassword, hashPin, verifyPassword, verifyPin } from '../src/identity/credentials.ts';
 import { createDeviceEnrollment } from '../src/identity/device-service.ts';
 import { PERMISSION_KEYS, PUBLIC_ROUTES, ROUTE_PERMISSIONS } from '../src/identity/permission-registry.ts';
@@ -1306,6 +1307,134 @@ test('approval decision reauthentication uses the failure-only source spray ceil
   });
   assert.equal(changeSecret.status, 423, 'change-secret reauthentication must not bypass the same source spray ceiling');
   assert.equal(auditText(fixture.db).includes('definitely wrong password'), false);
+});
+
+// ---------------------------------------------------------------------------
+// Task 11 audit read/export API
+// ---------------------------------------------------------------------------
+
+test('audit endpoint filters exports redacted rows and denies users without exact capabilities', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const ownerAuth = { cookies: fixture.cookies, csrfToken: fixture.csrfToken };
+  writeAuditEvent(fixture.db, {
+    actor: null,
+    action: 'approval.requested',
+    objectType: 'approval',
+    objectId: 'apr_secret_redaction',
+    outcome: 'success',
+    after: { password: 'must-not-store', approvalCode: 'must-not-store', note: 'approval safe context' },
+  });
+  writeAuditEvent(fixture.db, { actor: null, action: 'sale.created', objectType: 'sale', objectId: 'sale-control', outcome: 'success' });
+
+  const cashierAuth = await loginCashier(fixture);
+  assert.equal((await callAs(fixture, cashierAuth, 'GET', '/api/audit')).status, 403);
+  assert.equal((await callAs(fixture, cashierAuth, 'GET', '/api/audit/export')).status, 403);
+
+  insertTestIdentityUser(fixture.db, {
+    id: 'usr_audit_read_only',
+    username: 'audit-read-only',
+    roleKey: null,
+    permissions: ['audit.read'],
+  });
+  const readOnlyAuth = await loginFixtureUser(fixture, 'audit-read-only');
+  assert.equal((await callAs(fixture, readOnlyAuth, 'GET', '/api/audit')).status, 200, 'exact audit.read is sufficient for the read endpoint');
+  assert.equal((await callAs(fixture, readOnlyAuth, 'GET', '/api/audit/export')).status, 403, 'audit.read must not imply audit.export');
+
+  assert.equal((await callAs(fixture, ownerAuth, 'GET', '/api/audit?action=approval')).status, 200, 'verbatim owner audit read contract');
+  const exact = await callAs(fixture, ownerAuth, 'GET', '/api/audit?action=approval.requested');
+  assert.equal(exact.status, 200, exact.text);
+  assert.equal(Array.isArray(exact.json), true);
+  assert.equal(exact.json.some((row: any) => row.action === 'approval.requested'), true, 'action filter is exact');
+  assert.equal(exact.json.some((row: any) => row.action === 'sale.created'), false);
+  const prefix = await callAs(fixture, ownerAuth, 'GET', '/api/audit?actionPrefix=approval.');
+  assert.equal(prefix.status, 200);
+  assert.equal(prefix.json.some((row: any) => row.action === 'approval.requested'), true, 'actionPrefix is the hierarchical filter');
+
+  const exported = await callAs(fixture, ownerAuth, 'GET', '/api/audit/export');
+  assert.equal(exported.status, 200, exported.text);
+  assert.equal(Array.isArray(exported.json), true);
+  assert.match(String(exported.headers['content-disposition']), /^attachment; filename="audit-export-.*\.json"$/);
+  assert.equal(exported.text.includes('must-not-store'), false, 'export text must never contain secret values');
+  const exportedApproval = exported.json.find((row: any) => row.objectId === 'apr_secret_redaction');
+  assert.ok(exportedApproval);
+  assert.equal(exportedApproval.afterJson.includes('must-not-store'), false);
+  assert.equal(exportedApproval.afterJson.includes('[redacted]'), true);
+  assert.equal(auditRows(fixture.db).filter((row) => row.action === 'audit.export').length, 1, 'every successful export writes audit.export');
+});
+
+test('audit endpoints reject unknown repeated or contradictory filters cleanly', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const ownerAuth = { cookies: fixture.cookies, csrfToken: fixture.csrfToken };
+  for (const path of [
+    '/api/audit?unexpected=1',
+    '/api/audit?action=approval.requested&actionPrefix=approval.',
+    '/api/audit?outcome=bogus',
+    '/api/audit?limit=0',
+    '/api/audit?limit=abc',
+    '/api/audit?limit=1&limit=2',
+    '/api/audit?occurredFrom=not-a-date',
+    '/api/audit/export?unexpected=1',
+    '/api/audit/export?action=approval.requested&actionPrefix=approval.',
+  ]) {
+    const response = await callAs(fixture, ownerAuth, 'GET', path);
+    assert.equal(response.status, 400, `${path}: ${response.text}`);
+    assert.equal(response.json.code, 'validation');
+    assert.equal(response.text.includes('not-a-date'), false, 'validation details must stay sanitized');
+  }
+});
+
+test('audit export event insertion is atomic with export preparation', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const ownerAuth = { cookies: fixture.cookies, csrfToken: fixture.csrfToken };
+  fixture.db.exec(`
+    CREATE TRIGGER reject_audit_export_test
+    BEFORE INSERT ON audit_events
+    WHEN NEW.action = 'audit.export'
+    BEGIN
+      SELECT RAISE(ABORT, 'forced export audit failure');
+    END;
+  `);
+  const failed = await callAs(fixture, ownerAuth, 'GET', '/api/audit/export');
+  assert.equal(failed.status, 500, failed.text);
+  assert.equal(failed.text.includes('forced export audit failure'), false, 'internal audit failure details must not leak');
+  assert.equal((fixture.db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'audit.export'").get() as { count: number }).count, 0);
+
+  fixture.db.exec('DROP TRIGGER reject_audit_export_test');
+  const succeeded = await callAs(fixture, ownerAuth, 'GET', '/api/audit/export');
+  assert.equal(succeeded.status, 200, succeeded.text);
+  assert.equal((fixture.db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'audit.export'").get() as { count: number }).count, 1);
+});
+
+test('audit export caps unbounded export at 10000 rows unless an explicit date range bounds it', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const ownerAuth = { cookies: fixture.cookies, csrfToken: fixture.csrfToken };
+  const insert = fixture.db.prepare('INSERT INTO audit_events(occurred_at, action, outcome) VALUES (?, ?, ?)');
+  const base = Date.parse('2030-01-01T00:00:00.000Z');
+  fixture.db.exec('BEGIN IMMEDIATE');
+  try {
+    for (let index = 0; index < 10001; index += 1) {
+      insert.run(new Date(base + index).toISOString(), 'bulk.event', 'success');
+    }
+    fixture.db.exec('COMMIT');
+  } catch (error) {
+    fixture.db.exec('ROLLBACK');
+    throw error;
+  }
+
+  const capped = await callAs(fixture, ownerAuth, 'GET', '/api/audit/export');
+  assert.equal(capped.status, 200, capped.text);
+  assert.equal(capped.json.length, 10000, 'initial export must be bounded at 10000 rows');
+  assert.equal(capped.json.filter((row: any) => row.action === 'bulk.event').length, 10000);
+
+  const from = encodeURIComponent('2030-01-01T00:00:00.000Z');
+  const to = encodeURIComponent('2030-01-01T00:00:11.000Z');
+  const ranged = await callAs(fixture, ownerAuth, 'GET', `/api/audit/export?occurredFrom=${from}&occurredTo=${to}`);
+  assert.equal(ranged.status, 200, ranged.text);
+  assert.equal(ranged.json.filter((row: any) => row.action === 'bulk.event').length, 10001, 'an explicit date range may intentionally export beyond the initial cap');
 });
 
 test('bootstrap owner rejects non-loopback first boot by default', (t) => {

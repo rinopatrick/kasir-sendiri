@@ -20,7 +20,7 @@ import {
   updateUser,
 } from '../identity/admin-service.ts';
 import { cancelOrRevokeApproval, decideApproval, listApprovalQueue, readApprovalDetail, requestApproval, type ApprovalQueueFilter } from '../identity/approvals.ts';
-import { writeAuditEvent } from '../identity/audit.ts';
+import { exportAuditEvents, readAuditEvents, writeAuditEvent, type AuditReadFilter } from '../identity/audit.ts';
 import { canAccessLocation, requireCapability } from '../identity/authorization.ts';
 import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
 import { assertLoginAllowed, checkLoginSourceAttempt, clearLoginFailures, hashPassword, hashPin, readPasswordMinLengthPolicy, readPinLengthPolicy, recordLoginSourceFailure, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
@@ -1253,6 +1253,85 @@ function handleApprovalDecision(context: RouteContext): { status: number; body: 
   }
 }
 
+// ---------------------------------------------------------------------------
+// Audit read/export endpoints
+// ---------------------------------------------------------------------------
+
+const AUDIT_FILTER_QUERY_KEYS = new Set([
+  'action',
+  'actionPrefix',
+  'actorUserId',
+  'objectType',
+  'objectId',
+  'outcome',
+  'occurredFrom',
+  'occurredTo',
+  'limit',
+]);
+
+function auditFilterFromRequest(context: RouteContext): AuditReadFilter {
+  const url = new URL(context.request.url ?? '/', 'http://localhost');
+  const keys = new Set(url.searchParams.keys());
+  for (const key of keys) {
+    if (!AUDIT_FILTER_QUERY_KEYS.has(key)) throw new TypeError('audit query contains unknown fields');
+  }
+  const filter: AuditReadFilter = {};
+  for (const key of ['action', 'actionPrefix', 'actorUserId', 'objectType', 'objectId', 'occurredFrom', 'occurredTo'] as const) {
+    const value = singleQueryValue(url, key);
+    if (value !== undefined) filter[key] = value;
+  }
+  const outcome = singleQueryValue(url, 'outcome');
+  if (outcome !== undefined) filter.outcome = outcome as AuditReadFilter['outcome'];
+  const limitText = singleQueryValue(url, 'limit');
+  if (limitText !== undefined) {
+    if (!/^\d{1,15}$/.test(limitText)) throw new TypeError('audit limit must be a positive integer');
+    const limit = Number(limitText);
+    if (!Number.isSafeInteger(limit)) throw new TypeError('audit limit must be a positive integer');
+    filter.limit = limit;
+  }
+  return filter;
+}
+
+function auditEndpointError(error: unknown): never {
+  if (error instanceof Error) {
+    if (error.message === 'audit.read denied' || error.message === 'audit.export denied') {
+      throw new ApiError(403, 'forbidden', 'access denied');
+    }
+    if (/^(?:audit filter|audit limit|audit export limit|audit query|occurredFrom|occurredTo)/.test(error.message)
+      || /query parameter must appear at most once/.test(error.message)) {
+      validationError(error);
+    }
+  }
+  // Trigger/storage failures are server faults. Leaving them non-TypeError lets
+  // the router emit the sanitized 500 internal_error channel rather than
+  // misclassifying an audit durability failure as caller input validation.
+  throw error;
+}
+
+function handleAuditRead(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    return { status: 200, body: readAuditEvents(context.db, actor, auditFilterFromRequest(context)) };
+  } catch (error) {
+    auditEndpointError(error);
+  }
+}
+
+function handleAuditExport(context: RouteContext): { status: number; body: unknown; headers: Record<string, string> } {
+  const actor = requireActor(context);
+  try {
+    const exported = exportAuditEvents(context.db, actor, auditFilterFromRequest(context));
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    return {
+      status: 200,
+      body: exported.rows,
+      headers: { 'content-disposition': `attachment; filename="audit-export-${stamp}.json"` },
+    };
+  } catch (error) {
+    auditEndpointError(error);
+  }
+}
+
 function handleTransfer(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
   return operational(context, '/api/transfers', () => {
@@ -1358,13 +1437,15 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     // Approval exception flow. The decision route carries the concrete V1
     // decide permission statically; the service revalidates the granular
     // approval.decide.<actionType> capability against the actual approval row,
-    // which is what the registry's dynamicByActionType contract means. Queue,
-    // detail, cancel, and audit read surfaces remain the later queue-API task.
+    // which is what the registry's dynamicByActionType contract means. The
+    // queue is additionally narrowed to rows the reader can actually decide.
     requiredRoute('POST', '/api/approvals', 'approval.request', true, handleRequestApproval),
     requiredRoute('GET', '/api/approvals', 'approval.read', false, handleApprovalQueue),
     requiredRoute('GET', '/api/approvals/:id', 'approval.read', false, handleApprovalDetail),
     requiredRoute('POST', '/api/approvals/:id/decision', 'approval.decide.sale.price_override', true, handleApprovalDecision),
     requiredRoute('POST', '/api/approvals/:id/cancel', 'approval.request', true, handleApprovalCancel),
+    requiredRoute('GET', '/api/audit', 'audit.read', false, handleAuditRead),
+    requiredRoute('GET', '/api/audit/export', 'audit.export', false, handleAuditExport),
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),

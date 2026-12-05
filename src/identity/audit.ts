@@ -362,6 +362,27 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
+function mapAuditRows(rows: Array<Record<string, any>>): AuditEventRow[] {
+  return rows.map((row) => ({
+    id: Number(row.id),
+    occurredAt: row.occurred_at,
+    actorUserId: row.actor_user_id,
+    actorSessionId: row.actor_session_id,
+    actorDeviceId: row.actor_device_id,
+    locationId: row.location_id,
+    isRemote: row.is_remote === null || row.is_remote === undefined ? null : Number(row.is_remote) === 1,
+    action: row.action,
+    objectType: row.object_type,
+    objectId: row.object_id,
+    outcome: row.outcome,
+    reason: row.reason,
+    beforeJson: redactedJsonText(row.before_json),
+    afterJson: redactedJsonText(row.after_json),
+    approvalId: row.approval_id,
+    correlationId: row.correlation_id,
+  })) as AuditEventRow[];
+}
+
 function assertOptionalNonEmptyString(value: string | undefined, name: string): void {
   if (value !== undefined && (typeof value !== 'string' || value.trim().length === 0)) {
     throw new Error(`audit filter ${name} must be a non-empty string`);
@@ -447,24 +468,7 @@ export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: A
     ORDER BY occurred_at DESC, id DESC
     LIMIT ?
   `).all(...args, limit) as Array<Record<string, any>>;
-  const mapped = rows.map((row) => ({
-    id: Number(row.id),
-    occurredAt: row.occurred_at,
-    actorUserId: row.actor_user_id,
-    actorSessionId: row.actor_session_id,
-    actorDeviceId: row.actor_device_id,
-    locationId: row.location_id,
-    isRemote: row.is_remote === null || row.is_remote === undefined ? null : Number(row.is_remote) === 1,
-    action: row.action,
-    objectType: row.object_type,
-    objectId: row.object_id,
-    outcome: row.outcome,
-    reason: row.reason,
-    beforeJson: redactedJsonText(row.before_json),
-    afterJson: redactedJsonText(row.after_json),
-    approvalId: row.approval_id,
-    correlationId: row.correlation_id,
-  })) as AuditEventRow[];
+  const mapped = mapAuditRows(rows);
 
   // Caller transactions are rejected up front, so this self-audit always commits in its own
   // separate transaction and cannot be silently rolled back by the caller.
@@ -482,4 +486,110 @@ export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: A
     throw error;
   }
   return mapped;
+}
+
+export interface AuditExportResult {
+  rows: AuditEventRow[];
+  auditEventId: number;
+  capped: boolean;
+}
+
+/**
+ * Exports the same redacted read-model rows as readAuditEvents under the
+ * separate, exact audit.export capability. The interactive read endpoint keeps
+ * a small page ceiling (200); export instead follows the owner contract: an
+ * otherwise unbounded initial export is capped at 10,000 rows, while an
+ * explicit occurredFrom/occurredTo range is an intentional bounded export and
+ * may exceed that initial cap. Rows are selected and the reserved audit.export
+ * event is inserted in one IMMEDIATE transaction, so failure to write the
+ * export fact atomically prevents the export from being represented as success.
+ */
+export function exportAuditEvents(db: DatabaseSync, actor: ActorContext, filter: AuditReadFilter = {}): AuditExportResult {
+  if (db.isTransaction) {
+    throw new Error('exportAuditEvents must not run inside a caller transaction: export rows and audit.export must commit atomically');
+  }
+  if (filter === null || typeof filter !== 'object' || Array.isArray(filter)) {
+    throw new Error('audit filter must be a non-null object');
+  }
+  // Snapshot once, exactly as the read path does, so mutable getters cannot
+  // diverge between validation, querying, and the audit.export summary.
+  const f: AuditReadFilter = {
+    action: filter.action,
+    actionPrefix: filter.actionPrefix,
+    actorUserId: filter.actorUserId,
+    objectType: filter.objectType,
+    objectId: filter.objectId,
+    outcome: filter.outcome,
+    occurredFrom: filter.occurredFrom,
+    occurredTo: filter.occurredTo,
+    limit: filter.limit,
+  };
+  const access = requireCapability(db, actor, 'audit.export');
+  if (!access.allowed) throw new Error('audit.export denied');
+  if (f.action !== undefined && f.actionPrefix !== undefined) throw new Error('audit filter cannot combine action and actionPrefix');
+  if (f.occurredFrom !== undefined && !validDate(f.occurredFrom)) throw new Error('occurredFrom must parse as a date');
+  if (f.occurredTo !== undefined && !validDate(f.occurredTo)) throw new Error('occurredTo must parse as a date');
+  if (f.limit !== undefined) throw new Error('audit export limit is controlled by the server');
+  assertOptionalNonEmptyString(f.action, 'action');
+  assertOptionalNonEmptyString(f.actionPrefix, 'actionPrefix');
+  assertOptionalNonEmptyString(f.actorUserId, 'actorUserId');
+  assertOptionalNonEmptyString(f.objectType, 'objectType');
+  assertOptionalNonEmptyString(f.objectId, 'objectId');
+  assertOptionalNonEmptyString(f.occurredFrom, 'occurredFrom');
+  assertOptionalNonEmptyString(f.occurredTo, 'occurredTo');
+  if (f.outcome !== undefined && !['success', 'denied', 'error'].includes(f.outcome)) throw new Error('audit filter outcome is invalid');
+
+  const where: string[] = [];
+  const args: any[] = [];
+  const exact = (column: string, value: string | undefined): void => {
+    if (value !== undefined) { where.push(`${column} = ?`); args.push(value); }
+  };
+  exact('action', f.action);
+  exact('actor_user_id', f.actorUserId);
+  exact('object_type', f.objectType);
+  exact('object_id', f.objectId);
+  exact('outcome', f.outcome);
+  if (f.actionPrefix !== undefined) {
+    where.push("action LIKE ? ESCAPE '\\'");
+    args.push(`${escapeLike(f.actionPrefix)}%`);
+  }
+  if (f.occurredFrom !== undefined) { where.push('occurred_at >= ?'); args.push(new Date(Date.parse(f.occurredFrom)).toISOString()); }
+  if (f.occurredTo !== undefined) { where.push('occurred_at <= ?'); args.push(new Date(Date.parse(f.occurredTo)).toISOString()); }
+  // "Explicit date range" means both endpoints are intentional. A one-sided
+  // filter still uses the initial-export cap so a single lower bound cannot
+  // become an unbounded export by another name.
+  const explicitlyRanged = f.occurredFrom !== undefined && f.occurredTo !== undefined;
+  const exportLimit = explicitlyRanged ? undefined : 10000;
+
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const rows = db.prepare(`
+      SELECT * FROM audit_events
+      ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+      ORDER BY occurred_at DESC, id DESC
+      ${exportLimit === undefined ? '' : 'LIMIT ?'}
+    `).all(...(exportLimit === undefined ? args : [...args, exportLimit])) as Array<Record<string, any>>;
+    const mapped = mapAuditRows(rows);
+    // Materialize the response representation before committing the audit fact.
+    // JSON cannot be made atomic with the network itself, but preparation plus
+    // audit insertion are atomic here: if either cannot be produced, neither is
+    // committed as a successful export.
+    JSON.stringify(mapped);
+    const auditEventId = insertAudit(db, {
+      actor,
+      action: 'audit.export',
+      outcome: 'success',
+      after: {
+        rowCount: mapped.length,
+        capped: exportLimit !== undefined && mapped.length === exportLimit,
+        explicitlyRanged,
+        filter: sanitizedFilterSummary(f),
+      },
+    }, new Date().toISOString(), true);
+    db.exec('COMMIT');
+    return { rows: mapped, auditEventId, capped: exportLimit !== undefined && mapped.length === exportLimit };
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
 }

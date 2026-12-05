@@ -43,6 +43,8 @@ test('permission and public registries explicitly classify every route exactly o
     'GET /api/approvals/:id',
     'POST /api/approvals/:id/decision',
     'POST /api/approvals/:id/cancel',
+    'GET /api/audit',
+    'GET /api/audit/export',
   ]);
   const implementedExtendedRoutes = EXTENDED_ADMIN_ROUTE_PERMISSIONS.filter((route) =>
     implementedExtendedRouteKeys.has(`${route.method} ${route.path}`));

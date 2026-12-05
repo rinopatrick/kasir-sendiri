@@ -377,6 +377,35 @@ test('owner creates a user who must change the temporary password before any ope
   assert.equal(user.must_change_password, 0);
 });
 
+test('forced credential-change denials use the same bounded authorization audit writer', async (t) => {
+  const fixture = await startFixture(t);
+  insertUser(fixture.db, { username: 'forcedcap', roleKey: 'cashier', mustChangePassword: 1 });
+  const login = await loginUser(fixture, 'forcedcap');
+
+  const realNow = Date.now;
+  const base = realNow();
+  try {
+    Date.now = () => base;
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const response = await callAs(fixture.port, login, 'GET', '/api/bootstrap');
+      assert.equal(response.status, 403);
+      assert.equal(response.json.code, 'password_change_required');
+    }
+    Date.now = () => base + 60_000;
+    assert.equal((await callAs(fixture.port, login, 'GET', '/api/bootstrap')).status, 403);
+  } finally {
+    Date.now = realNow;
+  }
+
+  const rows = auditRows(fixture.db, 'authorization.denied')
+    .filter((row) => row.actor_user_id === 'usr_forcedcap_admin_test' && row.object_id === '/api/bootstrap');
+  assert.equal(rows.length, 5, 'password-change middleware denials must use the same per-permission cap');
+  assert.ok(rows.every((row) => row.reason === 'password change required before other access'));
+  const afters = rows.map((row) => parseJsonColumn(row, 'after_json') as Record<string, unknown>);
+  assert.ok(afters.every((after) => after.method === 'GET'));
+  assert.deepEqual(afters.map((after) => after.suppressedAuthenticatedDenials), [0, 0, 0, 0, 2]);
+});
+
 test('anti escalation blocks user permission grants the actor lacks and owner grant audit carries old new actor reason and approver context', async (t) => {
   const fixture = await startFixture(t);
   const cashier = insertUser(fixture.db, { username: 'cashier', roleKey: 'cashier' });

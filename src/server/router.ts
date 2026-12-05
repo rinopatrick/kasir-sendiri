@@ -1,0 +1,397 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { DatabaseSync } from 'node:sqlite';
+import { writeAuditEvent } from '../identity/audit.ts';
+import { requireCapability } from '../identity/authorization.ts';
+import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
+import { resolveSession } from '../identity/session-service.ts';
+import type { ActorContext, AuditNetworkContext } from '../identity/types.ts';
+
+export const SESSION_COOKIE = 'ks_session';
+export const DEVICE_COOKIE = 'ks_device';
+export const CSRF_HEADER = 'x-csrf-token';
+
+const MAX_JSON_BODY_BYTES = 1024 * 1024;
+const MAX_COOKIE_HEADER_LENGTH = 8192;
+const MAX_COOKIE_COUNT = 64;
+const METHODS = new Set(['GET', 'POST', 'PATCH', 'DELETE']);
+const PERMISSION_KEY_SET = new Set(PERMISSION_KEYS);
+
+export type RouteAuthMode = 'public' | 'required';
+
+export interface RouteCookie {
+  name: string;
+  value: string;
+  maxAgeSeconds?: number;
+  secure?: boolean;
+}
+
+export interface RouteContext {
+  db: DatabaseSync;
+  request: IncomingMessage;
+  body: unknown;
+  params: Readonly<Record<string, string>>;
+  cookies: ReadonlyMap<string, string>;
+  actor: ActorContext | null;
+  networkContext: AuditNetworkContext;
+  isRemote: boolean;
+  sessionToken: string | null;
+  deviceSecret: string | null;
+}
+
+export interface RouteResult {
+  status?: number;
+  body?: unknown;
+  headers?: Record<string, string>;
+  cookies?: RouteCookie[];
+}
+
+export type RouteHandler = (context: RouteContext) => unknown | Promise<unknown>;
+
+export interface RouteDefinition {
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
+  path: string;
+  permission?: string;
+  auth: RouteAuthMode;
+  csrf: boolean;
+  handler: RouteHandler;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+interface CompiledRoute extends RouteDefinition {
+  segments: readonly string[];
+}
+
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+export function deriveCsrfToken(sessionToken: string): string {
+  return createHash('sha256').update(`${sessionToken}:csrf`, 'utf8').digest('hex');
+}
+
+function assertValidRoute(route: RouteDefinition, seen: Set<string>): void {
+  if (typeof route !== 'object' || route === null) throw new TypeError('route definition must be an object');
+  if (!METHODS.has(route.method)) throw new TypeError(`invalid route method: ${String(route.method)}`);
+  if (typeof route.path !== 'string' || !route.path.startsWith('/') || route.path.length > 300 || /[\s?#]/.test(route.path)) {
+    throw new TypeError(`invalid route path: ${String(route.path)}`);
+  }
+  const segments = route.path.split('/').slice(1);
+  if (segments.some((segment) => segment.length === 0 || !/^(:[A-Za-z][A-Za-z0-9_]*|[A-Za-z0-9._-]+)$/.test(segment))) {
+    throw new TypeError(`invalid route path segment: ${route.path}`);
+  }
+  if (route.auth !== 'public' && route.auth !== 'required') throw new TypeError('route auth must be public or required');
+  if (route.auth === 'public' && route.permission !== undefined) throw new TypeError('public routes must not carry a permission');
+  if (route.auth === 'required' && (route.permission === undefined || !PERMISSION_KEY_SET.has(route.permission))) {
+    throw new TypeError(`invalid route permission: ${String(route.permission)}`);
+  }
+  if (typeof route.csrf !== 'boolean') throw new TypeError('route csrf must be boolean');
+  if (route.csrf && route.auth !== 'required') throw new TypeError('public routes cannot require CSRF');
+  if (typeof route.handler !== 'function') throw new TypeError('route handler must be a function');
+  const key = `${route.method} ${route.path}`;
+  if (seen.has(key)) throw new TypeError(`duplicate route: ${key}`);
+  seen.add(key);
+}
+
+function compileRoutes(routes: readonly RouteDefinition[]): CompiledRoute[] {
+  if (!Array.isArray(routes)) throw new TypeError('routes must be an array');
+  const seen = new Set<string>();
+  return routes.map((route) => {
+    assertValidRoute(route, seen);
+    return Object.freeze({
+      ...route,
+      method: route.method,
+      segments: Object.freeze(route.path.split('/').slice(1)),
+    }) as CompiledRoute;
+  });
+}
+
+function matchRoute(routes: readonly CompiledRoute[], method: string, pathname: string): { route: CompiledRoute; params: Record<string, string> } | null {
+  const pathSegments = pathname.split('/').slice(1).map((segment) => decodeURIComponent(segment));
+  for (const route of routes) {
+    if (route.method !== method || route.segments.length !== pathSegments.length) continue;
+    const params: Record<string, string> = {};
+    let matches = true;
+    for (let index = 0; index < route.segments.length; index += 1) {
+      const expected = route.segments[index];
+      const actual = pathSegments[index];
+      if (expected.startsWith(':')) {
+        if (actual.length === 0) { matches = false; break; }
+        params[expected.slice(1)] = actual;
+      } else if (expected !== actual) {
+        matches = false;
+        break;
+      }
+    }
+    if (matches) return { route, params };
+  }
+  return null;
+}
+
+function isLoopbackAddress(remoteAddress: string | null): boolean {
+  if (remoteAddress === null) return false;
+  const normalized = remoteAddress.toLowerCase().replace(/^\[|\]$/g, '');
+  const ipv4 = normalized.startsWith('::ffff:') ? normalized.slice(7) : normalized;
+  return normalized === '::1'
+    || normalized === 'localhost'
+    || ipv4 === '127.0.0.1'
+    || ipv4.startsWith('127.');
+}
+
+export function networkContextForRequest(request: IncomingMessage): AuditNetworkContext {
+  const remoteAddress = request.socket.remoteAddress ?? null;
+  const userAgentHeader = request.headers['user-agent'];
+  const userAgent = typeof userAgentHeader === 'string' ? userAgentHeader : null;
+  const encrypted = (request.socket as unknown as { encrypted?: boolean }).encrypted === true;
+  return {
+    remoteAddress,
+    userAgent,
+    isLoopback: isLoopbackAddress(remoteAddress),
+    transport: encrypted ? 'https' : 'http',
+  };
+}
+
+function parseCookies(request: IncomingMessage): Map<string, string> {
+  const header = request.headers.cookie;
+  const cookies = new Map<string, string>();
+  if (typeof header !== 'string' || header.length === 0 || header.length > MAX_COOKIE_HEADER_LENGTH) return cookies;
+  const parts = header.split(';');
+  if (parts.length > MAX_COOKIE_COUNT) return cookies;
+  for (const part of parts) {
+    const equals = part.indexOf('=');
+    if (equals <= 0) continue;
+    const name = part.slice(0, equals).trim();
+    const value = part.slice(equals + 1).trim();
+    if (!/^[A-Za-z0-9_-]+$/.test(name) || value.length > 4096 || cookies.has(name)) continue;
+    cookies.set(name, value);
+  }
+  return cookies;
+}
+
+async function readJsonBody(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > MAX_JSON_BODY_BYTES) throw new ApiError(413, 'request_too_large', 'request body too large');
+    chunks.push(buffer);
+  }
+  if (size === 0) return undefined;
+  const text = Buffer.concat(chunks).toString('utf8');
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new ApiError(400, 'invalid_json', 'invalid JSON body');
+  }
+}
+
+function headerValue(value: string | string[] | undefined): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function safeEqual(left: string, right: string): boolean {
+  const leftBuffer = Buffer.from(left, 'utf8');
+  const rightBuffer = Buffer.from(right, 'utf8');
+  return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
+}
+
+function serializeCookie(cookie: RouteCookie, transport: AuditNetworkContext['transport']): string {
+  if (!/^[A-Za-z0-9_-]+$/.test(cookie.name) || !/^[A-Za-z0-9._~-]*$/.test(cookie.value)) {
+    throw new TypeError('invalid cookie name or value');
+  }
+  const parts = [`${cookie.name}=${cookie.value}`, 'HttpOnly', 'SameSite=Strict', 'Path=/'];
+  if (cookie.maxAgeSeconds !== undefined) parts.push(`Max-Age=${Math.max(0, Math.floor(cookie.maxAgeSeconds))}`);
+  if (cookie.secure === true || transport === 'https') parts.push('Secure');
+  return parts.join('; ');
+}
+
+function writeJson(
+  response: ServerResponse,
+  status: number,
+  payload: unknown,
+  headers: Record<string, string> = {},
+  cookies: string[] = [],
+): void {
+  if (response.writableEnded) return;
+  const body = JSON.stringify(payload ?? {});
+  response.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+    'cache-control': 'no-store',
+    ...headers,
+    ...(cookies.length > 0 ? { 'set-cookie': cookies } : {}),
+  });
+  response.end(body);
+}
+
+function errorPayload(error: ApiError): { error: string; code: string } {
+  return { error: error.message, code: error.code };
+}
+
+function auditSessionRejection(
+  db: DatabaseSync,
+  sessionToken: string,
+  deviceSecret: string,
+  networkContext: AuditNetworkContext,
+): void {
+  const row = db.prepare(`
+    SELECT s.id, s.expires_at, s.idle_expires_at, s.revoked_at
+    FROM auth_sessions s
+    JOIN auth_devices d ON d.id = s.device_id
+    WHERE s.token_hash = ? AND d.secret_hash = ?
+  `).get(sha256Hex(sessionToken), sha256Hex(deviceSecret)) as { id: string; expires_at: string; idle_expires_at: string; revoked_at: string | null } | undefined;
+  const nowMs = Date.now();
+  const expired = row !== undefined && (Date.parse(row.expires_at) <= nowMs || Date.parse(row.idle_expires_at) <= nowMs);
+  const revoked = row !== undefined && row.revoked_at !== null;
+  const action = revoked ? 'auth.session.revoked' : expired ? 'auth.session.expired' : 'auth.session.rejected';
+  const reason = revoked ? 'session revoked' : expired ? 'session expired' : 'invalid session';
+  writeAuditEvent(db, {
+    actor: null,
+    action,
+    objectType: 'auth_session',
+    objectId: row?.id,
+    outcome: 'denied',
+    reason,
+    networkContext,
+  });
+}
+
+function normalizeHandlerResult(result: unknown): Required<Pick<RouteResult, 'status'>> & Omit<RouteResult, 'status'> {
+  if (typeof result === 'object' && result !== null) {
+    const candidate = result as RouteResult;
+    if ('status' in candidate || 'body' in candidate || 'headers' in candidate || 'cookies' in candidate) {
+      return {
+        status: candidate.status ?? 200,
+        body: candidate.body,
+        headers: candidate.headers,
+        cookies: candidate.cookies,
+      };
+    }
+  }
+  return { status: 200, body: result };
+}
+
+function sendError(response: ServerResponse, error: unknown): void {
+  if (error instanceof ApiError) {
+    writeJson(response, error.status, errorPayload(error));
+    return;
+  }
+  if (error instanceof TypeError) {
+    writeJson(response, 400, errorPayload(new ApiError(400, 'invalid_request', 'invalid request')));
+    return;
+  }
+  writeJson(response, 500, errorPayload(new ApiError(500, 'internal_error', 'internal server error')));
+}
+
+/**
+ * Creates the default-deny HTTP router. Authentication, effective permission
+ * authorization, CSRF validation, cookie parsing, body limits, and network
+ * audit context are middleware concerns here; route handlers never execute
+ * before all required checks pass.
+ */
+export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[]): Server {
+  const compiledRoutes = compileRoutes(routes);
+  return createServer((request, response) => {
+    void (async () => {
+      const networkContext = networkContextForRequest(request);
+      const url = new URL(request.url ?? '/', 'http://localhost');
+      const method = request.method ?? '';
+      const matched = matchRoute(compiledRoutes, method, url.pathname);
+      if (!matched) {
+        writeJson(response, 404, errorPayload(new ApiError(404, 'not_found', 'not found')));
+        return;
+      }
+      const { route, params } = matched;
+      const body = await readJsonBody(request);
+      const cookies = parseCookies(request);
+      const sessionToken = cookies.get(SESSION_COOKIE) ?? null;
+      const deviceSecret = cookies.get(DEVICE_COOKIE) ?? null;
+      const isRemote = networkContext.isLoopback !== true;
+      let actor: ActorContext | null = null;
+
+      if (route.auth === 'required') {
+        if (sessionToken === null || deviceSecret === null) {
+          writeAuditEvent(db, {
+            actor: null,
+            action: 'auth.authentication.required',
+            objectType: 'http_route',
+            objectId: route.path,
+            outcome: 'denied',
+            reason: 'authentication required',
+            networkContext,
+          });
+          throw new ApiError(401, 'unauthenticated', 'authentication required');
+        }
+        try {
+          actor = resolveSession(db, sessionToken, deviceSecret);
+        } catch (error) {
+          if (error instanceof Error && error.message === 'invalid session') {
+            auditSessionRejection(db, sessionToken, deviceSecret, networkContext);
+          }
+          throw new ApiError(401, 'unauthenticated', 'authentication required');
+        }
+
+        if (route.csrf) {
+          const presented = headerValue(request.headers[CSRF_HEADER]);
+          const expected = deriveCsrfToken(sessionToken);
+          if (presented === null || !safeEqual(presented, expected)) {
+            writeAuditEvent(db, {
+              actor,
+              action: 'auth.csrf.denied',
+              objectType: 'http_route',
+              objectId: route.path,
+              outcome: 'denied',
+              reason: 'invalid csrf token',
+              networkContext,
+            });
+            throw new ApiError(403, 'invalid_csrf', 'invalid csrf token');
+          }
+        }
+
+        const access = requireCapability(db, actor, route.permission!, { locationId: actor.locationId });
+        if (!access.allowed) {
+          writeAuditEvent(db, {
+            actor,
+            action: 'authorization.denied',
+            objectType: 'http_route',
+            objectId: route.path,
+            outcome: 'denied',
+            reason: access.reason,
+            after: { permission: route.permission, method: route.method },
+            networkContext,
+          });
+          throw new ApiError(403, 'forbidden', 'access denied');
+        }
+      }
+
+      const result = normalizeHandlerResult(await route.handler({
+        db,
+        request,
+        body,
+        params: Object.freeze(params),
+        cookies,
+        actor,
+        networkContext,
+        isRemote,
+        sessionToken,
+        deviceSecret,
+      }));
+      const serializedCookies = (result.cookies ?? []).map((cookie) => serializeCookie(cookie, networkContext.transport));
+      writeJson(response, result.status, result.body, result.headers, serializedCookies);
+    })().catch((error) => {
+      sendError(response, error);
+    });
+  });
+}

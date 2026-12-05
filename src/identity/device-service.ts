@@ -1,7 +1,8 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { requireCapability } from './authorization.ts';
-import type { ActorContext, DeviceType } from './types.ts';
+import { serializeAuditNetworkContext } from './audit.ts';
+import type { ActorContext, AuditNetworkContext, DeviceType } from './types.ts';
 
 const ENROLLMENT_CODE_DIGITS = 10;
 const ENROLLMENT_EXPIRY_MINUTES = 15;
@@ -81,13 +82,14 @@ function insertAuditEvent(
     before?: unknown;
     after?: unknown;
     correlationId?: string | null;
+    networkContext?: AuditNetworkContext;
   },
 ): void {
   db.prepare(`
     INSERT INTO audit_events(
       occurred_at, actor_user_id, actor_session_id, actor_device_id, location_id, is_remote,
-      action, object_type, object_id, outcome, reason, before_json, after_json, correlation_id
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      action, object_type, object_id, outcome, reason, before_json, after_json, correlation_id, network_context_json
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     new Date().toISOString(),
     input.actorUserId,
@@ -103,6 +105,7 @@ function insertAuditEvent(
     input.before === undefined ? null : JSON.stringify(input.before),
     input.after === undefined ? null : JSON.stringify(input.after),
     input.correlationId ?? null,
+    serializeAuditNetworkContext(input.networkContext),
   );
 }
 
@@ -192,7 +195,11 @@ function findEnrollmentsByCode(db: DatabaseSync, code: string): EnrollmentRow[] 
   return rows.filter((row) => hashEquals(row.code_hash, sha256Hex(`${row.code_salt}:${code}`)));
 }
 
-export function consumeDeviceEnrollment(db: DatabaseSync, code: string): ConsumedDeviceEnrollment {
+export function consumeDeviceEnrollment(
+  db: DatabaseSync,
+  code: string,
+  options: { networkContext?: AuditNetworkContext } = {},
+): ConsumedDeviceEnrollment {
   return withImmediateTransaction(db, () => {
     if (typeof code !== 'string' || !/^[0-9]{10}$/.test(code)) throw new Error(INVALID_ENROLLMENT_MESSAGE);
     const matchingEnrollments = findEnrollmentsByCode(db, code);
@@ -244,6 +251,7 @@ export function consumeDeviceEnrollment(db: DatabaseSync, code: string): Consume
         enrolledBy: enrollment.created_by,
       },
       correlationId: enrollment.id,
+      networkContext: options.networkContext,
     });
     return { deviceId, deviceSecret };
   });

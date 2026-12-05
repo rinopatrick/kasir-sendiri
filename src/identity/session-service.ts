@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { getEffectiveAccess } from './authorization.ts';
+import { writeAuditEvent } from './audit.ts';
 import {
   assertLoginAllowed,
   clearLoginFailures,
@@ -8,7 +9,7 @@ import {
   verifyPassword,
   verifyPin,
 } from './credentials.ts';
-import type { ActorContext, CredentialKind, DeviceType, IssuedSession } from './types.ts';
+import type { ActorContext, AuditNetworkContext, CredentialKind, DeviceType, IssuedSession } from './types.ts';
 
 const INVALID_CREDENTIALS_MESSAGE = 'invalid credentials';
 const INVALID_SESSION_MESSAGE = 'invalid session';
@@ -54,6 +55,10 @@ export interface PinLoginInput {
   pin: string;
   deviceSecret: string;
   isRemote?: boolean;
+}
+
+export interface LoginAuditOptions {
+  networkContext?: AuditNetworkContext;
 }
 
 interface DeviceAuthRow {
@@ -181,8 +186,55 @@ function findUserByUsername(db: DatabaseSync, usernameKey: string): UserAuthRow 
   `).get(usernameKey) as UserAuthRow | undefined;
 }
 
-function registerFailure(db: DatabaseSync, usernameKey: string, deviceId: string): never {
-  registerLoginFailure(db, usernameKey, deviceId);
+function writeLoginFailureAudit(
+  db: DatabaseSync,
+  input: {
+    credentialKind: CredentialKind;
+    reason: string;
+    deviceId?: string | null;
+    networkContext?: AuditNetworkContext;
+  },
+): void {
+  writeAuditEvent(db, {
+    actor: null,
+    action: 'auth.login.failure',
+    objectType: 'auth_login',
+    outcome: 'denied',
+    reason: input.reason,
+    after: {
+      credentialKind: input.credentialKind,
+      deviceId: input.deviceId ?? null,
+    },
+    networkContext: input.networkContext,
+  });
+}
+
+function failLoginWithoutThrottle(
+  db: DatabaseSync,
+  credentialKind: CredentialKind,
+  networkContext?: AuditNetworkContext,
+  deviceId?: string | null,
+): never {
+  writeLoginFailureAudit(db, { credentialKind, reason: INVALID_CREDENTIALS_MESSAGE, deviceId, networkContext });
+  invalidCredentials();
+}
+
+function registerFailure(
+  db: DatabaseSync,
+  usernameKey: string,
+  deviceId: string,
+  credentialKind: CredentialKind,
+  networkContext?: AuditNetworkContext,
+): never {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    registerLoginFailure(db, usernameKey, deviceId);
+    writeLoginFailureAudit(db, { credentialKind, reason: INVALID_CREDENTIALS_MESSAGE, deviceId, networkContext });
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
   invalidCredentials();
 }
 
@@ -247,7 +299,30 @@ function insertSessionRecord(
     expiresAt,
     idleExpiresAt,
     isRemote: input.isRemote,
+    credentialKind: input.credentialKind,
     sessionToken,
+  };
+}
+
+function loginAuditActor(
+  db: DatabaseSync,
+  user: UserAuthRow,
+  device: DeviceAuthRow,
+  issued: IssuedSession,
+  credentialKind: CredentialKind,
+): ActorContext {
+  return {
+    userId: user.id,
+    username: user.username,
+    displayName: user.display_name,
+    sessionId: issued.sessionId,
+    deviceId: device.id,
+    deviceType: device.type,
+    locationId: device.location_id,
+    roles: activeRoleKeys(db, user.id),
+    isRemote: issued.isRemote,
+    authVersion: Number(user.auth_version),
+    credentialKind,
   };
 }
 
@@ -255,24 +330,39 @@ function login(
   db: DatabaseSync,
   input: PasswordLoginInput | PinLoginInput,
   credentialKind: 'password' | 'pin',
+  auditOptions: LoginAuditOptions = {},
 ): IssuedSession {
-  if (typeof input !== 'object' || input === null) invalidCredentials();
+  if (typeof input !== 'object' || input === null) {
+    failLoginWithoutThrottle(db, credentialKind, auditOptions.networkContext);
+  }
   const device = resolveActiveDevice(db, input.deviceSecret);
-  if (!device) invalidCredentials();
+  if (!device) failLoginWithoutThrottle(db, credentialKind, auditOptions.networkContext);
 
   const usernameKey = normalizeUsername(input.username);
-  if (usernameKey === null) invalidCredentials();
-  assertLoginAllowed(db, usernameKey, device.id);
+  if (usernameKey === null) failLoginWithoutThrottle(db, credentialKind, auditOptions.networkContext, device.id);
+  try {
+    assertLoginAllowed(db, usernameKey, device.id);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'login temporarily locked') {
+      writeLoginFailureAudit(db, {
+        credentialKind,
+        reason: error.message,
+        deviceId: device.id,
+        networkContext: auditOptions.networkContext,
+      });
+    }
+    throw error;
+  }
 
   if (input.isRemote !== undefined && typeof input.isRemote !== 'boolean') {
-    registerFailure(db, usernameKey, device.id);
+    registerFailure(db, usernameKey, device.id, credentialKind, auditOptions.networkContext);
   }
   const isRemote = input.isRemote === true;
   const credential = credentialKind === 'password'
     ? (input as PasswordLoginInput).password
     : (input as PinLoginInput).pin;
   if (typeof credential !== 'string') {
-    registerFailure(db, usernameKey, device.id);
+    registerFailure(db, usernameKey, device.id, credentialKind, auditOptions.networkContext);
   }
 
   const user = findUserByUsername(db, usernameKey);
@@ -284,7 +374,7 @@ function login(
     const verifierForDominantWork = realVerifier ?? DUMMY_PASSWORD_VERIFIER;
     const credentialMatches = verifyPassword(credential, verifierForDominantWork);
     if (!deviceUsable || !activeUser || realVerifier === null || credential.length === 0 || !credentialMatches) {
-      registerFailure(db, usernameKey, device.id);
+      registerFailure(db, usernameKey, device.id, credentialKind, auditOptions.networkContext);
     }
   } else {
     const pinGloballyEnabled = readBooleanConfig(db, 'pin.enabled', false);
@@ -302,29 +392,43 @@ function login(
     const verifierForDominantWork = eligible ? realVerifier : DUMMY_PIN_VERIFIER;
     const credentialMatches = verifyPin(credential, verifierForDominantWork);
     if (!eligible || credential.length === 0 || !credentialMatches) {
-      registerFailure(db, usernameKey, device.id);
+      registerFailure(db, usernameKey, device.id, credentialKind, auditOptions.networkContext);
     }
   }
 
-  if (!user) invalidCredentials();
+  if (!user) registerFailure(db, usernameKey, device.id, credentialKind, auditOptions.networkContext);
   return withImmediateTransaction(db, () => {
     clearLoginFailures(db, usernameKey, device.id);
-    return insertSessionRecord(db, {
+    const issued = insertSessionRecord(db, {
       userId: user.id,
       deviceId: device.id,
       authVersion: Number(user.auth_version),
       isRemote,
       credentialKind,
     });
+    writeAuditEvent(db, {
+      actor: loginAuditActor(db, user, device, issued, credentialKind),
+      action: 'auth.login.success',
+      objectType: 'auth_session',
+      objectId: issued.sessionId,
+      outcome: 'success',
+      after: {
+        credentialKind,
+        deviceType: device.type,
+        isRemote,
+      },
+      networkContext: auditOptions.networkContext,
+    });
+    return issued;
   });
 }
 
-export function loginWithPassword(db: DatabaseSync, input: PasswordLoginInput): IssuedSession {
-  return login(db, input, 'password');
+export function loginWithPassword(db: DatabaseSync, input: PasswordLoginInput, auditOptions?: LoginAuditOptions): IssuedSession {
+  return login(db, input, 'password', auditOptions);
 }
 
-export function loginWithPin(db: DatabaseSync, input: PinLoginInput): IssuedSession {
-  return login(db, input, 'pin');
+export function loginWithPin(db: DatabaseSync, input: PinLoginInput, auditOptions?: LoginAuditOptions): IssuedSession {
+  return login(db, input, 'pin', auditOptions);
 }
 
 function parseTime(value: string): number {
@@ -423,14 +527,27 @@ export function logout(db: DatabaseSync, sessionId: string): void {
   `).run(new Date().toISOString(), sessionId);
 }
 
-export function revokeUserSessions(db: DatabaseSync, userId: string, reason: string): void {
+export function revokeUserSessions(db: DatabaseSync, userId: string, reason: string, options: { exceptSessionId?: string } = {}): void {
   if (typeof userId !== 'string' || userId.trim().length === 0) throw new TypeError('user id must be non-empty');
   if (typeof reason !== 'string' || reason.trim().length === 0) throw new TypeError('session revocation reason must be non-empty');
+  const exceptSessionId = options.exceptSessionId;
+  if (exceptSessionId !== undefined && (typeof exceptSessionId !== 'string' || exceptSessionId.trim().length === 0)) {
+    throw new TypeError('except session id must be non-empty when provided');
+  }
+  const nowIso = new Date().toISOString();
+  if (exceptSessionId === undefined) {
+    db.prepare(`
+      UPDATE auth_sessions
+      SET revoked_at = ?, revocation_reason = ?
+      WHERE user_id = ? AND revoked_at IS NULL
+    `).run(nowIso, reason.trim(), userId);
+    return;
+  }
   db.prepare(`
     UPDATE auth_sessions
     SET revoked_at = ?, revocation_reason = ?
-    WHERE user_id = ? AND revoked_at IS NULL
-  `).run(new Date().toISOString(), reason.trim(), userId);
+    WHERE user_id = ? AND revoked_at IS NULL AND id <> ?
+  `).run(nowIso, reason.trim(), userId, exceptSessionId);
 }
 
 export function bumpUserAuthVersion(db: DatabaseSync, userId: string): void {
@@ -491,4 +608,49 @@ export function rotateSession(db: DatabaseSync, sessionId: string): IssuedSessio
       credentialKind: row.session_credential_kind,
     });
   });
+}
+
+export interface ProvisionedSessionInput {
+  userId: string;
+  deviceId: string;
+  authVersion: number;
+  isRemote: boolean;
+  credentialKind: CredentialKind;
+}
+
+/**
+ * Inserts a session for a user/device pair provisioned by the caller. Unlike
+ * login(), this helper performs no credential verification and intentionally
+ * does not own a transaction so bootstrap can commit user, device, session,
+ * and audit writes atomically.
+ */
+export function issueSessionForProvisionedUser(db: DatabaseSync, input: ProvisionedSessionInput): IssuedSession {
+  return insertSessionRecord(db, input);
+}
+
+/**
+ * Rotates the current session as part of one caller-owned credential-change
+ * transaction. The old session is validated before the auth-version bump, then
+ * all other sessions (including the old one) are revoked while the replacement
+ * remains live. This helper intentionally does not own a transaction.
+ */
+export function rotateSessionForCredentialChange(
+  db: DatabaseSync,
+  sessionId: string,
+  revocationReason = 'credential_changed',
+): IssuedSession {
+  const nowMs = Date.now();
+  const row = getSessionRowById(db, sessionId);
+  validateSessionRow(row, nowMs);
+  bumpUserAuthVersion(db, row.user_id);
+  const nextAuthVersion = Number(row.user_auth_version) + 1;
+  const replacement = insertSessionRecord(db, {
+    userId: row.user_id,
+    deviceId: row.device_id,
+    authVersion: nextAuthVersion,
+    isRemote: Number(row.session_is_remote) === 1,
+    credentialKind: row.session_credential_kind,
+  });
+  revokeUserSessions(db, row.user_id, revocationReason, { exceptSessionId: replacement.sessionId });
+  return replacement;
 }

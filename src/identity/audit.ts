@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { requireCapability } from './authorization.ts';
-import type { ActorContext, AuditEventInput, AuditEventRow } from './types.ts';
+import type { ActorContext, AuditEventInput, AuditEventRow, AuditNetworkContext } from './types.ts';
 
 const REDACTED = '[redacted]';
 const SENSITIVE_KEY_PARTS = ['password', 'pin', 'token', 'secret', 'session', 'csrf', 'code', 'verifier', 'authorization', 'cookie'];
@@ -204,6 +204,43 @@ export function assertAuditWriteAllowedForAction(action: string): void {
   if (RESERVED_ACTIONS.has(action)) throw new Error(`reserved audit action: ${action}`);
 }
 
+const AUDIT_NETWORK_REMOTE_ADDRESS_MAX_LENGTH = 128;
+
+function optionalNetworkText(value: string | null | undefined, name: string, maximum: number): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw new TypeError(`audit network context ${name} must be a string or null`);
+  // Network metadata is diagnostic context, not a credential or exact forensic
+  // payload. Truncate client-controlled values so a large header cannot make
+  // fail-closed audit insertion itself fail.
+  return value.length > maximum ? value.slice(0, maximum) : value;
+}
+
+/**
+ * Serializes the small server-observed network context shape stored beside an
+ * audit event. This is not credential material and must never be derived from
+ * client-supplied actor, device, or forwarding assertions.
+ */
+export function serializeAuditNetworkContext(context: AuditNetworkContext | undefined): string | null {
+  if (context === undefined) return null;
+  if (typeof context !== 'object' || context === null || Array.isArray(context)) {
+    throw new TypeError('audit network context must be an object');
+  }
+  const serialized: Record<string, unknown> = {};
+  const remoteAddress = optionalNetworkText(context.remoteAddress, 'remoteAddress', AUDIT_NETWORK_REMOTE_ADDRESS_MAX_LENGTH);
+  const userAgent = optionalNetworkText(context.userAgent, 'userAgent', AUDIT_PAYLOAD_MAX_STRING_LENGTH);
+  if (remoteAddress !== null) serialized.remoteAddress = remoteAddress;
+  if (userAgent !== null) serialized.userAgent = userAgent;
+  if (context.isLoopback !== undefined && context.isLoopback !== null) {
+    if (typeof context.isLoopback !== 'boolean') throw new TypeError('audit network context isLoopback must be boolean or null');
+    serialized.isLoopback = context.isLoopback;
+  }
+  if (context.transport !== undefined && context.transport !== null) {
+    if (context.transport !== 'http' && context.transport !== 'https') throw new TypeError('audit network context transport must be http or https');
+    serialized.transport = context.transport;
+  }
+  return Object.keys(serialized).length === 0 ? null : JSON.stringify(serialized);
+}
+
 function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: string, internal = false): number {
   if (!internal) assertAuditWriteAllowedForAction(event.action);
   // Each side is normalized exactly once, so user-defined getters are read exactly once. The
@@ -216,12 +253,13 @@ function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: strin
   const afterNormalized = event.after == null ? undefined : normalizePayload(event.after);
   const beforeText = beforeNormalized === undefined ? null : storedJsonText(beforeNormalized);
   const afterText = afterNormalized === undefined ? null : storedJsonText(afterNormalized);
+  const networkContextText = serializeAuditNetworkContext(event.networkContext);
   const result = db.prepare(`
     INSERT INTO audit_events(
       occurred_at, actor_user_id, actor_session_id, actor_device_id, location_id, is_remote,
       action, object_type, object_id, outcome, reason, before_json, after_json, payload_hash,
       approval_id, correlation_id, network_context_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     occurredAt,
     event.actor?.userId ?? null,
@@ -239,6 +277,7 @@ function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: strin
     storedPayloadHash(beforeText, afterText),
     event.approvalId ?? null,
     event.correlationId ?? null,
+    networkContextText,
   );
   return Number(result.lastInsertRowid);
 }

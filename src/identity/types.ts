@@ -36,6 +36,7 @@ export interface AuthSession {
   expiresAt: string;
   idleExpiresAt: string;
   isRemote: boolean;
+  credentialKind: CredentialKind;
 }
 
 export interface IssuedSession extends AuthSession {
@@ -99,6 +100,13 @@ export interface ActionPolicyDecision {
   reason: string;
 }
 
+export interface AuditNetworkContext {
+  remoteAddress?: string | null;
+  userAgent?: string | null;
+  isLoopback?: boolean | null;
+  transport?: 'http' | 'https' | null;
+}
+
 export interface AuditEventInput {
   actor: ActorContext | null;
   action: string;
@@ -110,6 +118,7 @@ export interface AuditEventInput {
   after?: unknown;
   approvalId?: string;
   correlationId?: string;
+  networkContext?: AuditNetworkContext;
 }
 
 export interface AuditEventRow {

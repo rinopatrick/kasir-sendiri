@@ -1,97 +1,563 @@
-import { createServer as createNodeServer, type Server } from 'node:http';
+import type { Server } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
+import { writeAuditEvent } from '../identity/audit.ts';
+import { requireCapability } from '../identity/authorization.ts';
+import { bootstrapOwner, BootstrapClosedError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
+import { assertLoginAllowed, clearLoginFailures, hashPassword, hashPin, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
+import { consumeDeviceEnrollment } from '../identity/device-service.ts';
+import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
+import {
+  loginWithPassword,
+  loginWithPin,
+  logout,
+  rotateSessionForCredentialChange,
+} from '../identity/session-service.ts';
+import type { ActorContext, AuditNetworkContext, IssuedSession } from '../identity/types.ts';
 import type { Actor, PostingPolicy } from '../posting.ts';
 import { closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
+import {
+  ApiError,
+  createRouter,
+  deriveCsrfToken,
+  DEVICE_COOKIE,
+  SESSION_COOKIE,
+  type RouteContext,
+  type RouteCookie,
+  type RouteDefinition,
+} from './router.ts';
+import { createHash } from 'node:crypto';
 
-const saleActor: Actor = { id: 'kasir-ui', role: 'cashier', permissions: [] };
-const transferActor: Actor = { id: 'owner-ui', role: 'admin', permissions: [] };
 const policy: PostingPolicy = { allowNegativeStock: false };
-const deviceId = 'client-shell';
+const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
-function sendJson(res: import('node:http').ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { 'content-type': 'application/json', connection: 'close' });
-  res.end(JSON.stringify(body));
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
 }
-async function readBody(req: import('node:http').IncomingMessage): Promise<unknown> {
-  let text = '';
-  for await (const chunk of req) text += chunk;
-  if (!text) return {};
-  try { return JSON.parse(text); } catch { throw new Error('invalid JSON body'); }
-}
+
 function asRecord(body: unknown): Record<string, unknown> {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new Error('request body must be an object');
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) throw new TypeError('request body must be an object');
   return body as Record<string, unknown>;
 }
+
 function num(body: Record<string, unknown>, key: string): number {
   const value = body[key];
-  if (typeof value !== 'number') throw new Error(`${key} must be number`);
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError(`${key} must be number`);
   return value;
 }
+
 function text(body: Record<string, unknown>, key: string): string {
   const value = body[key];
-  if (typeof value !== 'string' || value.trim() === '') throw new Error(`${key} must be non-empty string`);
+  if (typeof value !== 'string' || value.trim() === '') throw new TypeError(`${key} must be non-empty string`);
   return value;
+}
+
+function optionalText(body: Record<string, unknown>, key: string): string | undefined {
+  const value = body[key];
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') throw new TypeError(`${key} must be string`);
+  return value;
+}
+
+function requireActor(context: RouteContext): ActorContext {
+  if (context.actor === null) throw new ApiError(401, 'unauthenticated', 'authentication required');
+  return context.actor;
+}
+
+function sessionCookie(sessionToken: string): RouteCookie {
+  return { name: SESSION_COOKIE, value: sessionToken };
+}
+
+function deviceCookie(deviceSecret: string): RouteCookie {
+  return { name: DEVICE_COOKIE, value: deviceSecret };
+}
+
+function expiredSessionCookie(): RouteCookie {
+  return { name: SESSION_COOKIE, value: '', maxAgeSeconds: 0 };
+}
+
+function withImmediateTransaction<T>(db: DatabaseSync, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+function validationError(error: unknown): never {
+  if (error instanceof ApiError) throw error;
+  if (error instanceof Error) {
+    if (/idempotency key conflict|already exists|already reversed/i.test(error.message)) {
+      throw new ApiError(409, 'conflict', error.message);
+    }
+    throw new ApiError(400, 'validation', error.message);
+  }
+  throw new ApiError(400, 'validation', 'invalid request');
+}
+
+function loginError(error: unknown): never {
+  if (error instanceof Error && error.message === 'invalid credentials') {
+    throw new ApiError(401, 'invalid_credentials', 'invalid credentials');
+  }
+  if (error instanceof Error && error.message === 'login temporarily locked') {
+    throw new ApiError(423, 'locked', 'login temporarily locked');
+  }
+  throw error;
+}
+
+function userSummary(db: DatabaseSync, userId: string): Record<string, unknown> {
+  const user = db.prepare('SELECT id, username, display_name, status, must_change_password FROM auth_users WHERE id = ?')
+    .get(userId) as Record<string, unknown> | undefined;
+  if (!user) throw new Error('user not found');
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.display_name,
+    status: user.status,
+    mustChangePassword: Number(user.must_change_password) === 1,
+  };
+}
+
+function deviceSummary(db: DatabaseSync, deviceId: string): Record<string, unknown> {
+  const device = db.prepare('SELECT id, name, type, location_id, status FROM auth_devices WHERE id = ?')
+    .get(deviceId) as Record<string, unknown> | undefined;
+  if (!device) throw new Error('device not found');
+  return {
+    id: device.id,
+    name: device.name,
+    type: device.type,
+    locationId: device.location_id,
+    status: device.status,
+  };
+}
+
+function sessionSummary(issued: IssuedSession): Record<string, unknown> {
+  return {
+    id: issued.sessionId,
+    isRemote: issued.isRemote,
+    credentialKind: issued.credentialKind,
+    expiresAt: issued.expiresAt,
+    idleExpiresAt: issued.idleExpiresAt,
+  };
+}
+
+function loginSuccessResponse(db: DatabaseSync, issued: IssuedSession, deviceSecret: string): {
+  status: number;
+  body: Record<string, unknown>;
+  cookies: RouteCookie[];
+} {
+  const userId = (db.prepare('SELECT user_id FROM auth_sessions WHERE id = ?').get(issued.sessionId) as { user_id: string }).user_id;
+  return {
+    status: 200,
+    body: {
+      user: userSummary(db, userId),
+      device: deviceSummary(db, issued.deviceId),
+      session: sessionSummary(issued),
+      csrfToken: issued.csrfToken,
+    },
+    cookies: [sessionCookie(issued.sessionToken), deviceCookie(deviceSecret)],
+  };
+}
+
+function effectivePermissions(db: DatabaseSync, actor: ActorContext): string[] {
+  return PERMISSION_KEYS.filter((permission) => requireCapability(db, actor, permission, { locationId: actor.locationId }).allowed);
+}
+
+function handleStatus(context: RouteContext): Record<string, unknown> {
+  const count = Number((context.db.prepare('SELECT COUNT(*) AS count FROM auth_users').get() as { count: number }).count);
+  return { hasUsers: count > 0, requiresSetup: count === 0 };
+}
+
+function handleBootstrapOwner(context: RouteContext): { status: number; body: Record<string, unknown>; cookies: RouteCookie[] } {
+  try {
+    const result = bootstrapOwner(context.db, context.body as BootstrapOwnerInput, {
+      isRemote: context.isRemote,
+      networkContext: context.networkContext,
+    });
+    return {
+      status: 201,
+      body: {
+        user: userSummary(context.db, result.userId),
+        device: deviceSummary(context.db, result.deviceId),
+        session: sessionSummary(result.session),
+        csrfToken: result.session.csrfToken,
+      },
+      cookies: [sessionCookie(result.session.sessionToken), deviceCookie(result.deviceSecret)],
+    };
+  } catch (error) {
+    if (error instanceof BootstrapClosedError) throw new ApiError(403, 'bootstrap_closed', 'bootstrap closed');
+    validationError(error);
+  }
+}
+
+function enrollmentThrottleKey(networkContext: AuditNetworkContext): { usernameKey: string; deviceKey: string } {
+  const remoteAddress = networkContext.remoteAddress ?? 'unknown-remote';
+  return {
+    usernameKey: ENROLLMENT_THROTTLE_NAMESPACE,
+    // A keyed namespace plus a hash of the server-observed remote address avoids storing codes or client assertions.
+    deviceKey: `remote:${sha256Hex(remoteAddress).slice(0, 32)}`,
+  };
+}
+
+function recordEnrollmentFailure(db: DatabaseSync, networkContext: AuditNetworkContext): void {
+  const key = enrollmentThrottleKey(networkContext);
+  withImmediateTransaction(db, () => {
+    registerLoginFailure(db, key.usernameKey, key.deviceKey);
+    writeAuditEvent(db, {
+      actor: null,
+      action: 'auth.device.enroll_failed',
+      objectType: 'auth_device_enrollment',
+      outcome: 'denied',
+      reason: 'invalid enrollment code',
+      networkContext,
+    });
+  });
+}
+
+function handleEnrollDevice(context: RouteContext): { status: number; body: Record<string, unknown>; cookies: RouteCookie[] } {
+  const key = enrollmentThrottleKey(context.networkContext);
+  try {
+    assertLoginAllowed(context.db, key.usernameKey, key.deviceKey);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'login temporarily locked') {
+      throw new ApiError(423, 'locked', 'enrollment temporarily locked');
+    }
+    throw error;
+  }
+  const body = asRecord(context.body);
+  const code = body.code;
+  try {
+    const consumed = consumeDeviceEnrollment(context.db, typeof code === 'string' ? code : '', {
+      networkContext: context.networkContext,
+    });
+    clearLoginFailures(context.db, key.usernameKey, key.deviceKey);
+    const device = deviceSummary(context.db, consumed.deviceId);
+    return {
+      status: 201,
+      body: {
+        deviceId: device.id,
+        deviceType: device.type,
+        locationId: device.locationId,
+      },
+      cookies: [deviceCookie(consumed.deviceSecret)],
+    };
+  } catch (error) {
+    if (error instanceof Error && error.message === 'invalid enrollment code') {
+      recordEnrollmentFailure(context.db, context.networkContext);
+      throw new ApiError(403, 'invalid_enrollment', 'invalid enrollment code');
+    }
+    throw error;
+  }
+}
+
+function handleLogin(context: RouteContext, credentialKind: 'password' | 'pin'): {
+  status: number;
+  body: Record<string, unknown>;
+  cookies: RouteCookie[];
+} {
+  const body = asRecord(context.body);
+  const deviceSecret = context.deviceSecret ?? '';
+  try {
+    const issued = credentialKind === 'password'
+      ? loginWithPassword(context.db, {
+        username: body.username as string,
+        password: body.password as string,
+        deviceSecret,
+        isRemote: context.isRemote,
+      }, { networkContext: context.networkContext })
+      : loginWithPin(context.db, {
+        username: body.username as string,
+        pin: body.pin as string,
+        deviceSecret,
+        isRemote: context.isRemote,
+      }, { networkContext: context.networkContext });
+    return loginSuccessResponse(context.db, issued, deviceSecret);
+  } catch (error) {
+    loginError(error);
+  }
+}
+
+function handleMe(context: RouteContext): Record<string, unknown> {
+  const actor = requireActor(context);
+  const session = context.db.prepare('SELECT expires_at, idle_expires_at FROM auth_sessions WHERE id = ?')
+    .get(actor.sessionId) as { expires_at: string; idle_expires_at: string };
+  return {
+    user: userSummary(context.db, actor.userId),
+    roles: [...actor.roles],
+    permissions: effectivePermissions(context.db, actor),
+    device: deviceSummary(context.db, actor.deviceId),
+    locationId: actor.locationId,
+    session: {
+      id: actor.sessionId,
+      isRemote: actor.isRemote,
+      credentialKind: actor.credentialKind,
+      expiresAt: session.expires_at,
+      idleExpiresAt: session.idle_expires_at,
+    },
+    csrfToken: context.sessionToken === null ? null : deriveCsrfToken(context.sessionToken),
+  };
+}
+
+function handleLogout(context: RouteContext): { status: number; body: Record<string, unknown>; cookies: RouteCookie[] } {
+  const actor = requireActor(context);
+  withImmediateTransaction(context.db, () => {
+    logout(context.db, actor.sessionId);
+    writeAuditEvent(context.db, {
+      actor,
+      action: 'auth.logout',
+      objectType: 'auth_session',
+      objectId: actor.sessionId,
+      outcome: 'success',
+      networkContext: context.networkContext,
+    });
+  });
+  return { status: 200, body: { ok: true }, cookies: [expiredSessionCookie()] };
+}
+
+function auditReauth(
+  context: RouteContext,
+  actor: ActorContext,
+  action: 'auth.reauth.success' | 'auth.reauth.failure',
+  outcome: 'success' | 'denied',
+): void {
+  writeAuditEvent(context.db, {
+    actor,
+    action,
+    objectType: 'auth_user',
+    objectId: actor.userId,
+    outcome,
+    reason: outcome === 'denied' ? 'reauthentication failed' : undefined,
+    networkContext: context.networkContext,
+  });
+}
+
+function handleChangeSecret(context: RouteContext): { status: number; body: Record<string, unknown>; cookies: RouteCookie[] } {
+  const actor = requireActor(context);
+  const body = asRecord(context.body);
+  const currentPassword = body.currentPassword;
+  if (typeof currentPassword !== 'string' || currentPassword.length === 0) validationError(new TypeError('currentPassword must be non-empty string'));
+  const user = context.db.prepare('SELECT password_verifier FROM auth_users WHERE id = ?')
+    .get(actor.userId) as { password_verifier: string } | undefined;
+  if (!user || !verifyPassword(currentPassword, user.password_verifier)) {
+    auditReauth(context, actor, 'auth.reauth.failure', 'denied');
+    throw new ApiError(403, 'reauthentication_failed', 'reauthentication failed');
+  }
+
+  const hasPassword = body.password !== undefined;
+  const hasPin = body.pin !== undefined;
+  if (!hasPassword && !hasPin) validationError(new TypeError('password or pin is required'));
+  if (hasPassword && typeof body.password !== 'string') validationError(new TypeError('password must be string'));
+  if (hasPin && typeof body.pin !== 'string') validationError(new TypeError('pin must be string'));
+  const passwordVerifier = hasPassword ? hashPassword(body.password as string) : null;
+  const pinVerifier = hasPin ? hashPin(body.pin as string) : null;
+
+  const rotated = withImmediateTransaction(context.db, () => {
+    const nowIso = new Date().toISOString();
+    if (passwordVerifier !== null) {
+      context.db.prepare('UPDATE auth_users SET password_verifier = ?, must_change_password = 0, updated_at = ? WHERE id = ?')
+        .run(passwordVerifier, nowIso, actor.userId);
+    }
+    if (pinVerifier !== null) {
+      context.db.prepare('UPDATE auth_users SET pin_verifier = ?, pin_enabled = 1, updated_at = ? WHERE id = ?')
+        .run(pinVerifier, nowIso, actor.userId);
+    }
+    const replacement = rotateSessionForCredentialChange(context.db, actor.sessionId, 'credential_changed');
+    auditReauth(context, actor, 'auth.reauth.success', 'success');
+    writeAuditEvent(context.db, {
+      actor,
+      action: 'auth.secret.change',
+      objectType: 'auth_user',
+      objectId: actor.userId,
+      outcome: 'success',
+      after: {
+        passwordChanged: passwordVerifier !== null,
+        pinChanged: pinVerifier !== null,
+        pinEnabled: pinVerifier !== null ? true : undefined,
+      },
+      networkContext: context.networkContext,
+    });
+    return replacement;
+  });
+
+  return {
+    status: 200,
+    body: {
+      user: userSummary(context.db, actor.userId),
+      device: deviceSummary(context.db, actor.deviceId),
+      session: sessionSummary(rotated),
+      csrfToken: rotated.csrfToken,
+    },
+    cookies: [sessionCookie(rotated.sessionToken)],
+  };
+}
+
+function legacyPermissions(db: DatabaseSync, actor: ActorContext): string[] {
+  const permissions: string[] = [];
+  if (requireCapability(db, actor, 'sale.price_override', { locationId: actor.locationId }).allowed) permissions.push('price_override');
+  if (requireCapability(db, actor, 'inventory.adjust.create', { locationId: actor.locationId }).allowed) permissions.push('inventory_adjust');
+  return permissions;
+}
+
+function domainActor(db: DatabaseSync, actor: ActorContext): Actor {
+  return {
+    id: actor.userId,
+    // Legacy posting roles are not authority for identity permissions. Keep the
+    // least-privileged legacy role and translate only the legacy permission flags.
+    role: 'cashier',
+    permissions: legacyPermissions(db, actor),
+  };
+}
+
+function operational<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    validationError(error);
+  }
+}
+
+function handleOperationalBootstrap(context: RouteContext): Record<string, unknown> {
+  const actor = requireActor(context);
+  return {
+    locations: getLocations(context.db),
+    items: getItems(context.db),
+    stock: getStockSummary(context.db),
+    transfers: listTransfers(context.db),
+    banks: listBanks(context.db),
+    paymentChannels: listPaymentChannels(context.db),
+    openDrawerSessions: listOpenDrawerSessions(context.db, actor.deviceId),
+  };
+}
+
+function handleCreateBank(context: RouteContext): { status: number; body: unknown } {
+  return operational(() => {
+    const body = asRecord(context.body);
+    const kind = body.kind === undefined ? 'bank' : body.kind;
+    if (kind !== 'bank' && kind !== 'e_money') throw new TypeError('bank kind invalid');
+    return { status: 201, body: createBank(context.db, { name: text(body, 'name'), kind }) };
+  });
+}
+
+function handleOpenDrawer(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  return operational(() => {
+    const body = asRecord(context.body);
+    return {
+      status: 201,
+      body: openDrawerSession(context.db, {
+        locationId: num(body, 'locationId'),
+        cashierId: actor.userId,
+        openingFloat: num(body, 'openingFloat'),
+        deviceId: actor.deviceId,
+        idempotencyKey: text(body, 'idempotencyKey'),
+      }),
+    };
+  });
+}
+
+function handleCloseDrawer(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  return operational(() => {
+    const body = asRecord(context.body);
+    return {
+      status: 201,
+      body: closeDrawerSession(context.db, {
+        sessionId: num(body, 'sessionId'),
+        countedCash: num(body, 'countedCash'),
+        actor: domainActor(context.db, actor),
+        deviceId: actor.deviceId,
+        idempotencyKey: text(body, 'idempotencyKey'),
+        note: optionalText(body, 'note'),
+      }),
+    };
+  });
+}
+
+function handleItemMovements(context: RouteContext): unknown {
+  const itemId = Number(context.params.id);
+  if (!Number.isInteger(itemId) || itemId <= 0) throw new ApiError(400, 'validation', 'item id must be a positive integer');
+  const url = new URL(context.request.url ?? '/', 'http://localhost');
+  const location = url.searchParams.get('locationId');
+  if (url.searchParams.get('view') === 'kartu-stok') {
+    return getStockCard(context.db, itemId, Number(location ?? 1), url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
+  }
+  return getItemMovements(context.db, itemId, location === null ? undefined : Number(location));
+}
+
+function handleSale(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  return operational(() => {
+    const body = asRecord(context.body);
+    if (!Array.isArray(body.lines) || !Array.isArray(body.payments)) throw new TypeError('lines and payments must be arrays');
+    const result = postSaleDocument(context.db, {
+      locationId: num(body, 'locationId'),
+      cashSessionId: num(body, 'cashSessionId'),
+      actor: domainActor(context.db, actor),
+      deviceId: actor.deviceId,
+      idempotencyKey: text(body, 'idempotencyKey'),
+      lines: body.lines as SaleDocumentLine[],
+      payments: body.payments as PaymentInput[],
+    }, policy);
+    return { status: 201, body: result };
+  });
+}
+
+function handleTransfer(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  return operational(() => {
+    const body = asRecord(context.body);
+    const result = postInstantTransfer(context.db, {
+      itemId: num(body, 'itemId'),
+      fromLoc: num(body, 'fromLoc'),
+      toLoc: num(body, 'toLoc'),
+      qty: num(body, 'qty'),
+      actor: domainActor(context.db, actor),
+      deviceId: actor.deviceId,
+      idempotencyKey: text(body, 'idempotencyKey'),
+      note: optionalText(body, 'note'),
+    }, policy);
+    return { status: 201, body: listTransfers(context.db).find((transfer) => transfer.refId === result.refId) };
+  });
+}
+
+function requiredRoute(method: RouteDefinition['method'], path: string, permission: string, csrf: boolean, handler: RouteDefinition['handler']): RouteDefinition {
+  return { method, path, permission, auth: 'required', csrf, handler };
+}
+
+function publicRoute(method: RouteDefinition['method'], path: string, handler: RouteDefinition['handler']): RouteDefinition {
+  return { method, path, auth: 'public', csrf: false, handler };
+}
+
+export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
+  void db;
+  return [
+    publicRoute('GET', '/api/auth/status', handleStatus),
+    publicRoute('POST', '/api/auth/bootstrap-owner', handleBootstrapOwner),
+    publicRoute('POST', '/api/auth/enroll-device', handleEnrollDevice),
+    publicRoute('POST', '/api/auth/login', (context) => handleLogin(context, 'password')),
+    publicRoute('POST', '/api/auth/login-pin', (context) => handleLogin(context, 'pin')),
+    requiredRoute('GET', '/api/auth/me', 'auth.session.read_self', false, handleMe),
+    requiredRoute('POST', '/api/auth/logout', 'auth.session.logout_self', true, handleLogout),
+    requiredRoute('POST', '/api/auth/change-secret', 'auth.secret.change_self', true, handleChangeSecret),
+
+    requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap),
+    requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, (context) => getStockSummary(context.db)),
+    requiredRoute('GET', '/api/items/:id/movements', 'inventory.movement.read', false, handleItemMovements),
+    requiredRoute('GET', '/api/transfers', 'inventory.transfer.read', false, (context) => listTransfers(context.db)),
+    requiredRoute('POST', '/api/transfers', 'inventory.transfer.create', true, handleTransfer),
+    requiredRoute('GET', '/api/banks', 'payment.bank.read', false, (context) => listBanks(context.db)),
+    requiredRoute('POST', '/api/banks', 'payment.bank.manage', true, handleCreateBank),
+    requiredRoute('POST', '/api/drawer/open', 'drawer.open', true, handleOpenDrawer),
+    requiredRoute('POST', '/api/drawer/close', 'drawer.close', true, handleCloseDrawer),
+    requiredRoute('POST', '/api/sales', 'sale.create', true, handleSale),
+  ];
 }
 
 export function createServer(db: DatabaseSync): Server {
-  return createNodeServer(async (req, res) => {
-    try {
-      const url = new URL(req.url ?? '/', 'http://localhost');
-      const path = url.pathname;
-      if (req.method === 'GET' && path === '/api/bootstrap') {
-        sendJson(res, 200, { locations: getLocations(db), items: getItems(db), stock: getStockSummary(db), transfers: listTransfers(db), banks: listBanks(db), paymentChannels: listPaymentChannels(db), openDrawerSessions: listOpenDrawerSessions(db, deviceId) });
-        return;
-      }
-      if (req.method === 'GET' && path === '/api/stock/summary') return sendJson(res, 200, getStockSummary(db));
-      if (req.method === 'GET' && path === '/api/transfers') return sendJson(res, 200, listTransfers(db));
-      if (req.method === 'GET' && path === '/api/banks') return sendJson(res, 200, listBanks(db));
-      if (req.method === 'POST' && path === '/api/banks') {
-        const body = asRecord(await readBody(req));
-        const kind = body.kind === undefined ? 'bank' : body.kind;
-        if (kind !== 'bank' && kind !== 'e_money') throw new Error('bank kind invalid');
-        return sendJson(res, 201, createBank(db, { name: text(body, 'name'), kind }));
-      }
-      if (req.method === 'POST' && path === '/api/drawer/open') {
-        const body = asRecord(await readBody(req));
-        return sendJson(res, 201, openDrawerSession(db, { locationId: num(body, 'locationId'), cashierId: text(body, 'cashierId'), openingFloat: num(body, 'openingFloat'), deviceId, idempotencyKey: text(body, 'idempotencyKey') }));
-      }
-      if (req.method === 'POST' && path === '/api/drawer/close') {
-        const body = asRecord(await readBody(req));
-        const cashierId = text(body, 'cashierId');
-        return sendJson(res, 201, closeDrawerSession(db, { sessionId: num(body, 'sessionId'), countedCash: num(body, 'countedCash'), actor: { id: cashierId, role: 'cashier', permissions: [] }, deviceId, idempotencyKey: text(body, 'idempotencyKey') }));
-      }
-      const movementsMatch = path.match(/^\/api\/items\/(\d+)\/movements$/);
-      if (req.method === 'GET' && movementsMatch) {
-        const location = url.searchParams.get('locationId');
-        if (url.searchParams.get("view") === "kartu-stok") sendJson(res, 200, getStockCard(db, Number(movementsMatch[1]), Number(location ?? 1), url.searchParams.get("from") ?? undefined, url.searchParams.get("to") ?? undefined));
-        else sendJson(res, 200, getItemMovements(db, Number(movementsMatch[1]), location === null ? undefined : Number(location)));
-        return;
-      }
-      if (req.method === 'POST' && path === '/api/sales') {
-        const body = asRecord(await readBody(req));
-        if (!Array.isArray(body.lines) || !Array.isArray(body.payments)) throw new Error('lines and payments must be arrays');
-        const cashierId = text(body, 'cashierId');
-        const result = postSaleDocument(db, {
-          locationId: num(body, 'locationId'), cashSessionId: num(body, 'cashSessionId'),
-          actor: { ...saleActor, id: cashierId }, deviceId, idempotencyKey: text(body, 'idempotencyKey'),
-          lines: body.lines as SaleDocumentLine[], payments: body.payments as PaymentInput[],
-        }, policy);
-        return sendJson(res, 201, result);
-      }
-      if (req.method === 'POST' && path === '/api/transfers') {
-        const body = asRecord(await readBody(req));
-        const result = postInstantTransfer(db, {
-          itemId: num(body, 'itemId'), fromLoc: num(body, 'fromLoc'), toLoc: num(body, 'toLoc'), qty: num(body, 'qty'),
-          actor: transferActor, deviceId, idempotencyKey: text(body, 'idempotencyKey'),
-          note: typeof body.note === 'string' ? body.note : undefined,
-        }, policy);
-        return sendJson(res, 201, listTransfers(db).find((transfer) => transfer.refId === result.refId));
-      }
-      sendJson(res, 404, { error: 'not found' });
-    } catch (error) {
-      sendJson(res, 400, { error: error instanceof Error ? error.message : 'request failed' });
-    }
-  });
+  return createRouter(db, createRouteDefinitions(db));
 }

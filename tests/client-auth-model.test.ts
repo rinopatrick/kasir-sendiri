@@ -4,6 +4,7 @@ import { apiGet, apiPost, setAuthInvalidListener, type AuthInvalidSignal } from 
 import {
   actorScopeKey,
   authMeFromPayload,
+  decideRelockLogin,
   decideSessionRecovery,
   getAuthStatus,
   humanizeApiError,
@@ -287,6 +288,16 @@ test('actor scope key is insensitive to permission ordering and unrelated identi
   assert.equal(actorScopeKey(reordered), actorScopeKey(ownerMe));
   const renamed: AuthMe = { ...ownerMe, displayName: 'Nama Baru', username: 'ownerbaru' };
   assert.equal(actorScopeKey(renamed), actorScopeKey(ownerMe));
+});
+
+test('relock login outcome routes must-change accounts into the overlay forced-change stage instead of unlocking', () => {
+  // The relock overlay exists to preserve the operational draft. Unlocking
+  // straight into a must-change identity would swap the operational tree for
+  // the forced-change interstitial and destroy that draft, so the overlay
+  // must keep the account inside its own flow: the forced change happens in
+  // the overlay, and only the completed identity unlocks the screen.
+  assert.equal(decideRelockLogin({ ...ownerMe, mustChangePassword: true }), 'forced-change');
+  assert.equal(decideRelockLogin(ownerMe), 'unlock');
 });
 
 test('human-readable auth errors avoid enumeration and preserve cashier draft context', () => {

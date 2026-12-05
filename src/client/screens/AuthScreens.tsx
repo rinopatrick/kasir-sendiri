@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { bootstrapOwner, changeSecret, humanizeApiError, login, loginPin } from '../auth.ts';
+import { bootstrapOwner, changeSecret, decideRelockLogin, humanizeApiError, login, loginPin, logout } from '../auth.ts';
 import type { AuthMe } from '../types.ts';
 
 interface AuthenticatedHandler {
@@ -137,10 +137,14 @@ export function LoginScreen({ onAuthenticated, pinAvailable, notice, shellError 
   </main>;
 }
 
-export function ChangeSecretScreen({ me, onChanged, onLogout, shellError }: {
+/**
+ * Shared forced-change credential form. Used full-screen after a fresh login
+ * and inside the relock overlay, where the operational tree must stay mounted
+ * behind the dialog so the preserved draft survives the credential rotation.
+ */
+function ChangeSecretForm({ me, onChanged, shellError }: {
   me: AuthMe;
   onChanged: (me: AuthMe) => void;
-  onLogout: () => Promise<void>;
   shellError?: string | null;
 }) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -171,6 +175,26 @@ export function ChangeSecretScreen({ me, onChanged, onLogout, shellError }: {
     }
   }
 
+  return <>
+    {shellError && <p className="error-banner" role="alert">{shellError}</p>}
+    <form className="auth-form" onSubmit={submit}>
+      <label>Password saat ini<input autoFocus type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></label>
+      <label>Password baru<input type="password" autoComplete="new-password" minLength={12} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+      <label>Konfirmasi password baru<input type="password" autoComplete="new-password" minLength={12} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></label>
+      <button type="submit" disabled={busy}>{busy ? 'Mengganti…' : 'Ganti password'}</button>
+    </form>
+    {error && <p className="error-banner" role="alert">{error}</p>}
+  </>;
+}
+
+export function ChangeSecretScreen({ me, onChanged, onLogout, shellError }: {
+  me: AuthMe;
+  onChanged: (me: AuthMe) => void;
+  onLogout: () => Promise<void>;
+  shellError?: string | null;
+}) {
+  const [busy, setBusy] = useState(false);
+
   async function logoutAndClear(): Promise<void> {
     setBusy(true);
     try { await onLogout(); }
@@ -182,15 +206,8 @@ export function ChangeSecretScreen({ me, onChanged, onLogout, shellError }: {
       <p className="auth-kicker">Keamanan akun</p>
       <h1 id="change-secret-title">Ganti password wajib</h1>
       <p className="auth-copy">Akun <strong>{me.displayName}</strong> masih memakai password sementara. Ganti password dulu sebelum membuka modul toko; server menolak akses lain sampai penggantian selesai.</p>
-      {shellError && <p className="error-banner" role="alert">{shellError}</p>}
-      <form className="auth-form" onSubmit={submit}>
-        <label>Password saat ini<input autoFocus type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required /></label>
-        <label>Password baru<input type="password" autoComplete="new-password" minLength={12} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-        <label>Konfirmasi password baru<input type="password" autoComplete="new-password" minLength={12} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required /></label>
-        <button type="submit" disabled={busy}>{busy ? 'Mengganti…' : 'Ganti password'}</button>
-      </form>
+      <ChangeSecretForm me={me} onChanged={onChanged} shellError={shellError} />
       <button className="secondary-action" type="button" disabled={busy} onClick={() => { void logoutAndClear(); }}>Keluar</button>
-      {error && <p className="error-banner" role="alert">{error}</p>}
     </section>
   </main>;
 }
@@ -205,15 +222,32 @@ export function RelockOverlay({ me, pinAvailable, onUnlocked, onAbandon }: {
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'password' | 'pin' | 'abandon' | null>(null);
+  const [busy, setBusy] = useState<'password' | 'pin' | 'abandon' | 'switch' | null>(null);
   const [abandonArmed, setAbandonArmed] = useState(false);
+  // A must-change identity must never unlock the shell directly: the
+  // operational tree would unmount for the forced-change interstitial and
+  // the preserved draft would die. Instead the overlay routes the account
+  // into its own forced-change stage — the operational tree stays mounted
+  // behind the dialog the whole time, and only the completed, gate-free
+  // identity unlocks the screen into the preserved state.
+  const [stage, setStage] = useState<'credentials' | 'forced-change'>('credentials');
+  const [pendingMe, setPendingMe] = useState<AuthMe | null>(null);
+
+  function handleLoginResult(nextMe: AuthMe): void {
+    if (decideRelockLogin(nextMe) === 'forced-change') {
+      setPendingMe(nextMe);
+      setStage('forced-change');
+      return;
+    }
+    onUnlocked(nextMe);
+  }
 
   async function submitPassword(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     setError(null);
     setBusy('password');
     try {
-      onUnlocked(await login(username.trim(), password));
+      handleLoginResult(await login(username.trim(), password));
     } catch (err) {
       setError(humanizeApiError(err, 'Login gagal. Coba lagi.'));
     } finally {
@@ -227,7 +261,7 @@ export function RelockOverlay({ me, pinAvailable, onUnlocked, onAbandon }: {
     setError(null);
     setBusy('pin');
     try {
-      onUnlocked(await loginPin(username.trim(), pin));
+      handleLoginResult(await loginPin(username.trim(), pin));
     } catch (err) {
       setError(humanizeApiError(err, 'Login PIN gagal. Coba lagi.'));
     } finally {
@@ -236,13 +270,36 @@ export function RelockOverlay({ me, pinAvailable, onUnlocked, onAbandon }: {
     }
   }
 
+  async function revokePendingSession(): Promise<void> {
+    // A completed login inside this overlay already replaced the browser
+    // session cookie, so the live server session belongs to the pending
+    // identity. Revoke it explicitly when the flow leaves it behind rather
+    // than leaving it to expire on its own schedule.
+    if (pendingMe === null) return;
+    try { await logout(pendingMe.csrfToken); }
+    catch { /* best-effort revoke; the session expires server-side regardless */ }
+  }
+
+  async function returnToCredentials(): Promise<void> {
+    setBusy('switch');
+    try {
+      await revokePendingSession();
+      setPendingMe(null);
+      setStage('credentials');
+      setError(null);
+    } finally { setBusy(null); }
+  }
+
   async function abandon(): Promise<void> {
     if (!abandonArmed) {
       setAbandonArmed(true);
       return;
     }
     setBusy('abandon');
-    try { await onAbandon(); }
+    try {
+      await revokePendingSession();
+      await onAbandon();
+    }
     finally { setBusy(null); }
   }
 
@@ -250,22 +307,28 @@ export function RelockOverlay({ me, pinAvailable, onUnlocked, onAbandon }: {
     <section className="relock-dialog" role="dialog" aria-modal="true" aria-labelledby="relock-title">
       <p className="auth-kicker">Sesi berakhir</p>
       <h1 id="relock-title">Layar terkunci</h1>
-      <p className="auth-copy">Isian yang sedang dikerjakan tetap tersimpan di belakang layar ini. Masuk lagi dengan akun yang sama atau akun lain untuk melanjutkan pekerjaan di perangkat ini.</p>
-      <form className="auth-form" onSubmit={submitPassword}>
-        <label>Username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
-        <label>Password<input autoFocus type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-        <button type="submit" disabled={busy !== null}>{busy === 'password' ? 'Memeriksa…' : 'Buka kunci'}</button>
-      </form>
-      {pinAvailable && <section className="pin-login-section" aria-labelledby="relock-pin-title">
-        <h2 id="relock-pin-title">PIN cepat kasir</h2>
-        <p className="field-help">PIN hanya untuk perangkat kasir terdaftar. Aksi sensitif tetap memakai password atau approval.</p>
-        <form className="auth-form" onSubmit={submitPin}>
+      {stage === 'forced-change' && pendingMe !== null ? <>
+        <p className="auth-copy">Akun <strong>{pendingMe.displayName}</strong> masih memakai password sementara. Ganti password dulu untuk membuka layar ini; isian yang sedang dikerjakan tetap tersimpan di belakang layar dan lanjut persis setelah penggantian selesai.</p>
+        <ChangeSecretForm me={pendingMe} onChanged={onUnlocked} />
+        <button type="button" className="secondary-action" disabled={busy !== null} onClick={() => { void returnToCredentials(); }}>Masuk dengan akun lain</button>
+      </> : <>
+        <p className="auth-copy">Isian yang sedang dikerjakan tetap tersimpan di belakang layar ini. Masuk lagi dengan akun yang sama atau akun lain untuk melanjutkan pekerjaan di perangkat ini.</p>
+        <form className="auth-form" onSubmit={submitPassword}>
           <label>Username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
-          <label>PIN<input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(event) => setPin(event.target.value)} required /></label>
-          <button type="submit" disabled={busy !== null}>{busy === 'pin' ? 'Memeriksa…' : 'Masuk dengan PIN'}</button>
+          <label>Password<input autoFocus type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+          <button type="submit" disabled={busy !== null}>{busy === 'password' ? 'Memeriksa…' : 'Buka kunci'}</button>
         </form>
-      </section>}
-      {error && <p className="error-banner" role="alert">{error}</p>}
+        {pinAvailable && <section className="pin-login-section" aria-labelledby="relock-pin-title">
+          <h2 id="relock-pin-title">PIN cepat kasir</h2>
+          <p className="field-help">PIN hanya untuk perangkat kasir terdaftar. Aksi sensitif tetap memakai password atau approval.</p>
+          <form className="auth-form" onSubmit={submitPin}>
+            <label>Username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
+            <label>PIN<input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(event) => setPin(event.target.value)} required /></label>
+            <button type="submit" disabled={busy !== null}>{busy === 'pin' ? 'Memeriksa…' : 'Masuk dengan PIN'}</button>
+          </form>
+        </section>}
+        {error && <p className="error-banner" role="alert">{error}</p>}
+      </>}
       <button
         type="button"
         className={abandonArmed ? 'secondary-action relock-abandon armed' : 'secondary-action relock-abandon'}

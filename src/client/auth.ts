@@ -78,6 +78,20 @@ export function requiresForcedCredentialChange(me: AuthMe): boolean {
   return me.mustChangePassword === true;
 }
 
+/**
+ * Routing decision for a successful relock re-authentication. A must-change
+ * identity must not unlock the shell: the operational tree would swap for the
+ * forced-change interstitial and the preserved draft — the entire reason the
+ * relock overlay exists — would be destroyed. The overlay therefore keeps the
+ * account inside its own flow and completes the forced change there; only an
+ * identity free of the forced-change gate may unlock the screen.
+ */
+export type RelockLoginOutcome = 'unlock' | 'forced-change';
+
+export function decideRelockLogin(me: AuthMe): RelockLoginOutcome {
+  return requiresForcedCredentialChange(me) ? 'forced-change' : 'unlock';
+}
+
 export type SessionRecoveryDecision = 'ignore' | 'renew' | 'relock';
 
 /**

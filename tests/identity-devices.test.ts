@@ -497,3 +497,46 @@ test('multiple valid plaintext collisions fail closed without consuming or creat
   assert.equal(enrollmentRow(db, 'valid-collision-b').used_at, null);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM auth_devices').get() as { count: number }).count, 1, 'only the actor device may exist');
 });
+
+function canonicalPayloadHash(beforeText: string | null, afterText: string | null): string {
+  return createHash('sha256').update(`${beforeText ?? ''}\n${afterText ?? ''}`, 'utf8').digest('hex');
+}
+
+test('device enrollment and revocation audit events use the canonical write pipeline with payload hashes', () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  const created = createDeviceEnrollment(db, actor, { deviceName: 'Counter 1', deviceType: 'counter', locationId: 1 });
+  const consumed = consumeDeviceEnrollment(db, created.code);
+  insertSessionOnDevice(db, 'target-session-canonical', actor.userId, consumed.deviceId);
+  revokeDevice(db, actor, consumed.deviceId, 'hardware retired');
+
+  const auditRows = db.prepare(`
+    SELECT action, before_json, after_json, payload_hash
+    FROM audit_events
+    WHERE action IN ('auth.device.enrollment_created', 'auth.device.enrolled', 'auth.device.revoked')
+    ORDER BY id ASC
+  `).all() as Array<{ action: string; before_json: string | null; after_json: string | null; payload_hash: string | null }>;
+  assert.equal(auditRows.length, 3);
+  for (const row of auditRows) {
+    assert.ok(
+      typeof row.payload_hash === 'string' && /^[0-9a-f]{64}$/.test(row.payload_hash),
+      `${row.action} must carry a canonical payload hash`,
+    );
+    assert.equal(
+      row.payload_hash,
+      canonicalPayloadHash(row.before_json, row.after_json),
+      `${row.action} payload hash must commit to the exact stored json text`,
+    );
+  }
+
+  const enrolled = auditRows.find((row) => row.action === 'auth.device.enrolled');
+  assert.ok(enrolled);
+  const enrolledKeys = Object.keys(JSON.parse(String(enrolled.after_json)));
+  assert.deepEqual(enrolledKeys, [...enrolledKeys].sort(), 'write-time normalization must store canonically sorted keys');
+
+  const revoked = auditRows.find((row) => row.action === 'auth.device.revoked');
+  assert.ok(revoked);
+  const revokedAfter = JSON.parse(String(revoked.after_json));
+  assert.equal(revokedAfter.sessionRevocationReason, 'device-revoked', 'non-secret revocation facts survive canonical normalization');
+  assert.equal(String(revoked.after_json).includes(consumed.deviceSecret), false, 'device secret material must never reach audit');
+});

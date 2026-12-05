@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { requireCapability } from './authorization.ts';
-import { serializeAuditNetworkContext } from './audit.ts';
+import { writeAuditEvent } from './audit.ts';
 import type { ActorContext, AuditNetworkContext, DeviceType } from './types.ts';
 
 const ENROLLMENT_CODE_DIGITS = 10;
@@ -66,49 +66,6 @@ function withImmediateTransaction<T>(db: DatabaseSync, work: () => T): T {
     db.exec('ROLLBACK');
     throw error;
   }
-}
-
-function insertAuditEvent(
-  db: DatabaseSync,
-  input: {
-    actorUserId: string | null;
-    actorSessionId?: string | null;
-    actorDeviceId?: string | null;
-    locationId: number | null;
-    isRemote?: boolean | null;
-    action: string;
-    objectType: string;
-    objectId: string;
-    outcome: 'success' | 'denied' | 'error';
-    reason?: string | null;
-    before?: unknown;
-    after?: unknown;
-    correlationId?: string | null;
-    networkContext?: AuditNetworkContext;
-  },
-): void {
-  db.prepare(`
-    INSERT INTO audit_events(
-      occurred_at, actor_user_id, actor_session_id, actor_device_id, location_id, is_remote,
-      action, object_type, object_id, outcome, reason, before_json, after_json, correlation_id, network_context_json
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    new Date().toISOString(),
-    input.actorUserId,
-    input.actorSessionId ?? null,
-    input.actorDeviceId ?? null,
-    input.locationId,
-    input.isRemote === null || input.isRemote === undefined ? null : input.isRemote ? 1 : 0,
-    input.action,
-    input.objectType,
-    input.objectId,
-    input.outcome,
-    input.reason ?? null,
-    input.before === undefined ? null : JSON.stringify(input.before),
-    input.after === undefined ? null : JSON.stringify(input.after),
-    input.correlationId ?? null,
-    serializeAuditNetworkContext(input.networkContext),
-  );
 }
 
 function assertDeviceManageCapability(db: DatabaseSync, actor: ActorContext, locationId: number | null): void {
@@ -182,12 +139,10 @@ export function createDeviceEnrollment(
       createdAt,
       expiresAt,
     );
-    insertAuditEvent(db, {
-      actorUserId: actor.userId,
-      actorSessionId: actor.sessionId,
-      actorDeviceId: actor.deviceId,
-      locationId: normalized.locationId,
-      isRemote: actor.isRemote,
+    writeAuditEvent(db, {
+      // The location column records the enrollment's target location, not the
+      // actor device location; administration may happen from anywhere in scope.
+      actor: { ...actor, locationId: normalized.locationId },
       action: 'auth.device.enrollment_created',
       objectType: 'auth_device_enrollment',
       objectId: enrollmentId,
@@ -259,11 +214,21 @@ export function consumeDeviceEnrollment(
     `).run(nowIso, deviceId, enrollment.id);
     if (Number(claim.changes) !== 1) throw new Error(INVALID_ENROLLMENT_MESSAGE);
 
-    insertAuditEvent(db, {
-      actorUserId: enrollment.created_by,
-      actorDeviceId: deviceId,
+    // Enrollment consumption is the device acting on itself before any session
+    // exists: there is no session, credential kind, or auth version to honestly
+    // attribute. The canonical audit pipeline derives only the actor id, session,
+    // device, location, and remote columns, so the attribution object carries
+    // exactly those facts — the enrollee device, the enrollment creator, and the
+    // enrollment location — instead of fabricating a session context. Local
+    // consumption is never a remote act, so isRemote is false.
+    const consumptionActor = {
+      userId: enrollment.created_by,
+      deviceId,
       locationId: enrollment.location_id,
-      isRemote: null,
+      isRemote: false,
+    } as ActorContext;
+    writeAuditEvent(db, {
+      actor: consumptionActor,
       action: 'auth.device.enrolled',
       objectType: 'auth_device',
       objectId: deviceId,
@@ -315,12 +280,10 @@ export function revokeDevice(db: DatabaseSync, actor: ActorContext, deviceId: st
       WHERE device_id = ? AND revoked_at IS NULL
     `).run(nowIso, normalizedDeviceId);
 
-    insertAuditEvent(db, {
-      actorUserId: actor.userId,
-      actorSessionId: actor.sessionId,
-      actorDeviceId: actor.deviceId,
-      locationId: current.location_id,
-      isRemote: actor.isRemote,
+    writeAuditEvent(db, {
+      // The location column records the revoked device's location, consistent
+      // with enrollment attribution, not necessarily the actor device location.
+      actor: { ...actor, locationId: current.location_id },
       action: 'auth.device.revoked',
       objectType: 'auth_device',
       objectId: normalizedDeviceId,

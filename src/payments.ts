@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { consumeApproval, validateApprovalForConsumption } from './identity/approvals.ts';
-import { writeAuditEvent } from './identity/audit.ts';
+import { redactCorrelationFragments, writeAuditEvent } from './identity/audit.ts';
 import { evaluateActionPolicy } from './identity/authorization.ts';
 import type { ActorContext, ApprovalConsumeInput } from './identity/types.ts';
-import { canonicalPayloadHash } from './lib/canonical-json.ts';
+import { CANONICAL_PAYLOAD_MAX_BREADTH, canonicalPayloadHash } from './lib/canonical-json.ts';
 import { canonicalActorPayloadInput, classifyPostingRequest, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
@@ -567,6 +567,9 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     ? { ...input.actor, permissions: [...input.actor.permissions, 'sale.price_override'] }
     : input.actor;
 
+  const postingAuditContext: PostingAuditContext = consumeInput === null
+    ? auditContext
+    : { ...auditContext, correlationRedactions: [...(auditContext.correlationRedactions ?? []), consumeInput.code ?? ''] };
   return executePosting(db, input.idempotencyKey, idempotencyPayload, () => transacted(db, () => {
     const session = openSession(db, input.cashSessionId);
     if (session.locationId !== input.locationId) throw new Error('drawer session location mismatch');
@@ -628,7 +631,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
         itemId: line.itemId, locationId: input.locationId, qty: line.qty, unitPrice: line.unitPrice,
         discountPercent: line.discountPercent, actor: postingActor, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKey}:line:${index}`, refId, note: input.note,
-      }, policy, auditContext);
+      }, policy, postingAuditContext);
       movementIds.push(...posted.movementIds);
     });
     const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
@@ -651,7 +654,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
           totalPaid,
           lineCount: input.lines.length,
         },
-        correlationId: input.idempotencyKey,
+        correlationId: redactCorrelationFragments(input.idempotencyKey, [consumeInput.code]),
         networkContext: auditContext.networkContext,
       });
     }

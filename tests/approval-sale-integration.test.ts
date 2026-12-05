@@ -368,6 +368,7 @@ test('business failure after valid preflight leaves approval approved and exact 
     deviceId: 'test', idempotencyKey: 'drain-for-retry-test', note: 'test stock drain',
   }, { allowNegativeStock: false });
 
+  sale.idempotencyKey = `sale-${approval.code}-rolled-back-business-key`;
   const failed = await call(context.port, 'POST', '/api/sales', {
     ...sale,
     approval: { approvalId: approval.id, code: approval.code },
@@ -375,6 +376,8 @@ test('business failure after valid preflight leaves approval approved and exact 
   assert.equal(failed.status, 400);
   assert.equal(countSaleDocuments(context.db), 0);
   assert.equal(approvalStatus(context.db, approval.id), 'approved');
+  const rawAuditWhileActive = JSON.stringify(context.db.prepare('SELECT * FROM audit_events').all());
+  assert.equal(rawAuditWhileActive.includes(approval.code), false, 'a still-active approval code must never persist in audit through consume or posting correlations');
 
   postPurchase(context.db, { itemId: 1, locationId: 1, qty: 5, unitCost: 8000, actor: purchaser, deviceId: 'test', idempotencyKey: 'restock' });
   const retry = await call(context.port, 'POST', '/api/sales', {

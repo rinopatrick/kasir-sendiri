@@ -307,7 +307,7 @@ test('consume enrollment atomically creates active device stores secret hash onl
   assert.equal(audits[0].object_type, 'auth_device');
   assert.equal(audits[0].object_id, consumed.deviceId);
   assert.equal(audits[0].outcome, 'success');
-  assert.equal(audits[0].correlation_id, created.enrollmentId);
+  assert.equal(audits[0].correlation_id, `sha256:${createHash('sha256').update(`audit-correlation\0${created.enrollmentId}`, 'utf8').digest('hex')}`);
   assert.equal((audits[0].after_json ?? '').includes(created.code), false);
   assert.equal((audits[0].after_json ?? '').includes(consumed.deviceSecret), false);
 });

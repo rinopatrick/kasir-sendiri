@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
-import { writeAuditEvent } from './identity/audit.ts';
+import { redactCorrelationFragments, writeAuditEvent } from './identity/audit.ts';
 import type { AuditNetworkContext } from './identity/types.ts';
 
 export interface PostingActor {
@@ -19,6 +19,8 @@ export interface PostingAuditContext {
   locationId?: number | null;
   isRemote?: boolean | null;
   networkContext?: AuditNetworkContext;
+  /** Secret fragments (such as a presented approval code) to remove before audit-correlation fingerprinting. */
+  correlationRedactions?: readonly string[];
 }
 export interface PostingResult { movementIds: number[] }
 
@@ -283,7 +285,7 @@ function auditNegativeStockOverride(
       requestedQty: override.requestedQty,
       availableQty: override.availableQty,
     },
-    correlationId: idempotencyKey,
+    correlationId: redactCorrelationFragments(idempotencyKey, auditContext.correlationRedactions),
     networkContext: auditContext.networkContext,
   });
 }

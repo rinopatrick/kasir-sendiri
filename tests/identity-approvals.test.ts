@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
+import { exportAuditEvents, readAuditEvents } from '../src/identity/audit.ts';
 import { transacted } from '../src/posting.ts';
 import { canonicalJson, canonicalPayloadHash } from '../src/lib/canonical-json.ts';
 import {
@@ -119,6 +120,10 @@ function saleRequestInput() {
 
 function auditRows(db: DatabaseSync): Array<Record<string, any>> {
   return db.prepare('SELECT * FROM audit_events ORDER BY id ASC').all() as Array<Record<string, any>>;
+}
+
+function expectedAuditCorrelation(value: string): string {
+  return `sha256:${createHash('sha256').update(`audit-correlation\0${value}`, 'utf8').digest('hex')}`;
 }
 
 function approvalAuditRows(db: DatabaseSync, approvalId: string): Array<Record<string, any>> {
@@ -1326,7 +1331,7 @@ test('validate and consume enforce string length caps before any write and accep
   };
   validateApprovalForConsumption(db, mutableIdempotencyKeyInput);
   assert.ok(
-    approvalAuditRows(db, requested.id).some((row) => row.action === 'approval.consume_validated' && row.correlation_id === validSnapshotKey),
+    approvalAuditRows(db, requested.id).some((row) => row.action === 'approval.consume_validated' && row.correlation_id === expectedAuditCorrelation(validSnapshotKey)),
     'the single validated idempotency-key snapshot is the value copied into audit correlation',
   );
 
@@ -1340,7 +1345,7 @@ test('validate and consume enforce string length caps before any write and accep
   assert.equal(consumedRow.status, 'consumed', 'exactly-at-cap idempotency key is accepted');
   assert.equal(consumedRow.consume_idempotency_key, boundaryKey);
   assert.ok(
-    approvalAuditRows(db, requested.id).some((row) => row.action === 'approval.consumed' && row.correlation_id === boundaryKey),
+    approvalAuditRows(db, requested.id).some((row) => row.action === 'approval.consumed' && row.correlation_id === expectedAuditCorrelation(boundaryKey)),
     'the exactly-at-cap correlation key is stored only after passing validation',
   );
 });
@@ -1680,9 +1685,8 @@ test('approval detail exposes lifecycle metadata but never the plaintext code af
   const owner = seedOwner(db);
   const requested = requestApproval(db, cashier, saleRequestInput());
 
-  const admin = seedActor(db, { userId: 'admin-detail-reader', username: 'admin-detail-reader', roleKey: 'admin' });
-  const pendingDetail = readApprovalDetail(db, admin, requested.id);
-  assert.equal(pendingDetail.id, requested.id, 'approval.read is an explicit visibility grant even without decide authority');
+  const pendingDetail = readApprovalDetail(db, owner, requested.id);
+  assert.equal(pendingDetail.id, requested.id, 'owner/full-scope decide authority keeps detail visibility');
   assert.equal(pendingDetail.status, 'pending');
   assert.equal(pendingDetail.requestReason, 'harga khusus pelanggan lama');
   assert.equal(pendingDetail.requesterDeviceId, cashier.deviceId);
@@ -1715,4 +1719,91 @@ test('approval queue lazily expires rows before applying the status filter', () 
   assert.deepEqual(listApprovalQueue(db, owner, { status: 'expired' }).map((approval) => approval.id), [expired.id]);
   assert.equal(approvalRow(db, expired.id).status, 'expired');
   assert.equal(approvalAuditRows(db, expired.id).some((row) => row.action === 'approval.expired'), true);
+});
+
+
+test('approval detail uses the same decide action and location scope as the queue with uniform missing-object semantics', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const local = requestApproval(db, cashier, saleRequestInput());
+  const branch = requestApproval(db, cashier, {
+    actionType: 'sale.price_override',
+    payload: { ...SALE_PAYLOAD, locationId: 2, cashSessionId: 11 },
+    reason: 'cabang',
+  });
+
+  const scoped = seedActor(db, {
+    userId: 'detail-scoped-approver',
+    username: 'detail-scoped-approver',
+    roleKey: null,
+    deviceType: 'backoffice',
+    locationId: null,
+    locationScopeMode: 'selected',
+    locationScopes: [1],
+  });
+  allowPermissions(db, scoped, ['approval.read', 'approval.decide.sale.price_override']);
+  assert.equal(readApprovalDetail(db, scoped, local.id).id, local.id, 'in-scope decide authority can read detail');
+  assert.throws(() => readApprovalDetail(db, scoped, branch.id), /not found/, 'out-of-scope detail must be indistinguishable from missing');
+  assert.throws(() => readApprovalDetail(db, scoped, `${branch.id}-missing`), /not found/);
+
+  const adminReadOnly = seedActor(db, { userId: 'detail-read-only', username: 'detail-read-only', roleKey: 'admin' });
+  assert.throws(() => readApprovalDetail(db, adminReadOnly, local.id), /not found/, 'approval.read without decide scope must not expose full payload detail');
+  assert.equal(readApprovalDetail(db, owner, branch.id).id, branch.id, 'owner/full-scope decide authority is unaffected');
+});
+
+test('approval consume audit never persists an active code embedded in correlation or idempotency values', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const code = decided.code ?? '';
+  assert.match(code, /^\d{6}$/);
+  const rollbackKey = `sale-${code}-business-rollback`;
+  validateApprovalForConsumption(db, consumeInputFor(requested.id, code, cashier, { idempotencyKey: rollbackKey }));
+
+  // The business posting has not committed, so this code is still active. No
+  // raw audit column, payload, read model, or export representation may contain it.
+  const rawRows = JSON.stringify(auditRows(db));
+  assert.equal(rawRows.includes(code), false, 'raw audit rows must never persist the active code through correlation values');
+  const readRows = readAuditEvents(db, owner, { actionPrefix: 'approval.consume' });
+  assert.equal(JSON.stringify(readRows).includes(code), false, 'audit readback must not expose the active code');
+  const exported = exportAuditEvents(db, owner, { actionPrefix: 'approval.consume' });
+  assert.equal(JSON.stringify(exported.rows).includes(code), false, 'audit export must not expose the active code');
+  const consumeValidated = approvalAuditRows(db, requested.id).find((row) => row.action === 'approval.consume_validated');
+  assert.ok(consumeValidated);
+  assert.notEqual(consumeValidated.correlation_id, rollbackKey, 'consume correlation must not be stored verbatim');
+  assert.notEqual(
+    consumeValidated.correlation_id,
+    expectedAuditCorrelation(rollbackKey),
+    'consume correlation must not be a brute-forceable digest of the raw key while the embedded code is active',
+  );
+  assert.match(String(consumeValidated.correlation_id), /^sha256:[0-9a-f]{64}$/);
+});
+
+test('approval queue page and lazy expiry work are bounded with deterministic FIFO ordering', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const liveIds: string[] = [];
+  for (let index = 0; index < 105; index += 1) {
+    const requested = requestApproval(db, cashier, { ...saleRequestInput(), reason: `live-${index}` });
+    liveIds.push(requested.id);
+    db.prepare('UPDATE approvals SET requested_at = ? WHERE id = ?')
+      .run(new Date(Date.parse('2030-01-01T00:00:00.000Z') + index * 1000).toISOString(), requested.id);
+  }
+  for (let index = 0; index < 110; index += 1) {
+    const expired = requestApproval(db, cashier, { ...saleRequestInput(), reason: `expired-${index}` });
+    db.prepare('UPDATE approvals SET expires_at = ?, requested_at = ? WHERE id = ?')
+      .run(new Date(Date.now() - 1000).toISOString(), new Date(Date.parse('2029-01-01T00:00:00.000Z') + index * 1000).toISOString(), expired.id);
+  }
+
+  const queue = listApprovalQueue(db, owner, { status: 'pending' });
+  assert.equal(queue.length, 100, 'queue read must apply the documented page-size cap');
+  assert.deepEqual(queue.map((approval) => approval.id), liveIds.slice(0, 100), 'page must preserve FIFO requested_at ordering');
+  for (let index = 1; index < queue.length; index += 1) {
+    assert.ok(queue[index - 1].requestedAt < queue[index].requestedAt, 'queue ordering must be consistent');
+  }
+  const expiryWrites = auditRows(db).filter((row) => row.action === 'approval.expired');
+  assert.ok(expiryWrites.length <= 100, `lazy expiry on a read must be batched/bounded, got ${expiryWrites.length}`);
 });

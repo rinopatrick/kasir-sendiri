@@ -4,6 +4,8 @@ import { requireCapability } from './authorization.ts';
 import type { ActorContext, AuditEventInput, AuditEventRow, AuditNetworkContext } from './types.ts';
 
 const REDACTED = '[redacted]';
+const CORRELATION_ID_HASH_PREFIX = 'sha256:';
+const CORRELATION_ID_PATTERN = /^sha256:[0-9a-f]{64}$/;
 const SENSITIVE_KEY_PARTS = ['password', 'pin', 'token', 'secret', 'session', 'csrf', 'code', 'verifier', 'authorization', 'cookie'];
 // Exact-key exceptions for security facts that are booleans, counts, durations,
 // or fixed reason enums — never credential material. Keys are compared after
@@ -278,6 +280,39 @@ export function serializeAuditNetworkContext(context: AuditNetworkContext | unde
   return Object.keys(serialized).length === 0 ? null : JSON.stringify(serialized);
 }
 
+/**
+ * Correlation values are operational identifiers supplied by callers and may
+ * embed transport secrets (for example a sale key containing an approval
+ * code). They remain useful as exact join/correlation tokens when replaced by
+ * a deterministic domain-separated digest, while plaintext never persists in
+ * or exports from audit. Already-normalized values are kept idempotently;
+ * legacy plaintext rows are normalized again at readback.
+ */
+/**
+ * Remove caller-controlled fragments that are known secret material before a
+ * correlation token is fingerprinted. Redaction happens before hashing because
+ * an unkeyed digest of a string containing a six-digit approval code would
+ * remain trivially brute-forceable; deleting the fragment destroys that search
+ * space while preserving the non-secret correlation context.
+ */
+export function redactCorrelationFragments(value: string, fragments: readonly (string | null | undefined)[] = []): string {
+  let redacted = value;
+  for (const fragment of fragments) {
+    if (typeof fragment !== 'string' || fragment.length === 0) continue;
+    redacted = redacted.split(fragment).join('[redacted]');
+  }
+  return redacted;
+}
+
+export function auditCorrelationIdForStorage(value: string): string {
+  if (CORRELATION_ID_PATTERN.test(value)) return value;
+  return `${CORRELATION_ID_HASH_PREFIX}${createHash('sha256').update(`audit-correlation\0${value}`, 'utf8').digest('hex')}`;
+}
+
+function auditCorrelationIdOrNull(value: string | null | undefined): string | null {
+  return value === undefined || value === null ? null : auditCorrelationIdForStorage(value);
+}
+
 function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: string, internal = false): number {
   if (!internal) assertAuditWriteAllowedForAction(event.action);
   // Each side is normalized exactly once, so user-defined getters are read exactly once. The
@@ -314,7 +349,7 @@ function insertAudit(db: DatabaseSync, event: AuditEventInput, occurredAt: strin
     afterText,
     storedPayloadHash(beforeText, afterText),
     event.approvalId ?? null,
-    event.correlationId ?? null,
+    auditCorrelationIdOrNull(event.correlationId),
     networkContextText,
   );
   return Number(result.lastInsertRowid);
@@ -379,7 +414,7 @@ function mapAuditRows(rows: Array<Record<string, any>>): AuditEventRow[] {
     beforeJson: redactedJsonText(row.before_json),
     afterJson: redactedJsonText(row.after_json),
     approvalId: row.approval_id,
-    correlationId: row.correlation_id,
+    correlationId: auditCorrelationIdOrNull(row.correlation_id),
   })) as AuditEventRow[];
 }
 

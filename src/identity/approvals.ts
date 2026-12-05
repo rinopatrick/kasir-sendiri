@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { writeAuditEvent } from './audit.ts';
+import { auditCorrelationIdForStorage, redactCorrelationFragments, writeAuditEvent } from './audit.ts';
 import { requireCapability } from './authorization.ts';
 import { CANONICAL_PAYLOAD_VERSION, canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
 import type { ActorContext, ApprovalConsumeInput, ApprovalRecord, ApprovalStatus } from './types.ts';
@@ -660,6 +660,49 @@ function canActorDecideRow(db: DatabaseSync, actor: ActorContext, row: ApprovalR
   return requireCapability(db, actor, decideCapabilityKey(row.action_type), { locationId }).allowed;
 }
 
+export const APPROVAL_QUEUE_PAGE_SIZE = 100;
+const APPROVAL_QUEUE_SCAN_BATCH_SIZE = 100;
+const APPROVAL_QUEUE_MAX_SCAN_ROWS = 500;
+const APPROVAL_QUEUE_EXPIRY_BATCH_SIZE = 100;
+
+function expireApprovalsBatch(db: DatabaseSync, limit: number, nowMs = Date.now()): number {
+  return withinTransaction(db, () => {
+    const candidates = db.prepare(`
+      SELECT id, status, expires_at
+      FROM approvals
+      WHERE status IN ('pending', 'approved')
+      ORDER BY expires_at ASC, id ASC
+      LIMIT ?
+    `).all(limit) as Array<Pick<ApprovalRow, 'id' | 'status' | 'expires_at'>>;
+    let expired = 0;
+    for (const candidate of candidates) {
+      if (!isClockExpired(candidate.expires_at, nowMs)) break;
+      const row = readApproval(db, candidate.id);
+      if (row && transitionToExpired(db, row)) expired += 1;
+    }
+    return expired;
+  });
+}
+
+function logicalQueueStatusWhere(status: ApprovalStatus | undefined, nowIso: string): { where: string; args: string[] } {
+  if (status === undefined) return { where: '', args: [] };
+  if (status === 'pending' || status === 'approved') {
+    return { where: "status = ? AND expires_at > ?", args: [status, nowIso] };
+  }
+  if (status === 'expired') {
+    return { where: "(status = 'expired' OR (status IN ('pending', 'approved') AND expires_at <= ?))", args: [nowIso] };
+  }
+  return { where: 'status = ?', args: [status] };
+}
+
+/**
+ * Bounded operator worklist read. The first page is at most 100 visible rows
+ * in FIFO `requested_at,id` order. Scope filtering necessarily happens in the
+ * authorization service, so the reader scans bounded 100-row keyset batches
+ * and never scans more than 500 candidate rows in one call. Lazy expiry on
+ * this read is likewise amortized in batches of at most 100 transitions per
+ * sweep instead of turning one queue read into an unbounded mass write.
+ */
 export function listApprovalQueue(
   db: DatabaseSync,
   actor: ActorContext,
@@ -668,22 +711,55 @@ export function listApprovalQueue(
   const normalizedFilter = assertApprovalQueueFilter(filter);
   actor = snapshotValidActor(actor);
   assertApprovalReadCapability(db, actor);
-  // Lazy expiry precedes filtering so expired work is never presented as live
-  // pending/approved work and the lifecycle audit ordering stays truthful.
-  expireApprovals(db);
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  expireApprovalsBatch(db, APPROVAL_QUEUE_EXPIRY_BATCH_SIZE, nowMs);
 
-  const args: string[] = [];
-  let where = '';
-  if (normalizedFilter.status !== undefined) {
-    where = 'WHERE status = ?';
-    args.push(normalizedFilter.status);
+  const logical = logicalQueueStatusWhere(normalizedFilter.status, nowIso);
+  const visible: ApprovalRecord[] = [];
+  let cursorRequestedAt: string | null = null;
+  let cursorId: string | null = null;
+  let scanned = 0;
+  while (visible.length < APPROVAL_QUEUE_PAGE_SIZE && scanned < APPROVAL_QUEUE_MAX_SCAN_ROWS) {
+    const clauses: string[] = [];
+    const args: string[] = [];
+    if (logical.where !== '') {
+      clauses.push(`(${logical.where})`);
+      args.push(...logical.args);
+    }
+    if (cursorRequestedAt !== null && cursorId !== null) {
+      clauses.push('(requested_at > ? OR (requested_at = ? AND id > ?))');
+      args.push(cursorRequestedAt, cursorRequestedAt, cursorId);
+    }
+    const rows = db.prepare(`
+      SELECT * FROM approvals
+      ${clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''}
+      ORDER BY requested_at ASC, id ASC
+      LIMIT ?
+    `).all(...args, APPROVAL_QUEUE_SCAN_BATCH_SIZE) as unknown as ApprovalRow[];
+    if (rows.length === 0) break;
+    scanned += rows.length;
+    for (const originalRow of rows) {
+      let row = originalRow;
+      if ((row.status === 'pending' || row.status === 'approved') && isClockExpired(row.expires_at, nowMs)) {
+        // Expired reads can select clock-expired rows not yet reached by the
+        // amortized sweep. Transition only the bounded scanned row atomically
+        // with its lifecycle audit, then read the truthful representation.
+        row = withinTransaction(db, () => {
+          transitionToExpired(db, row);
+          return readApproval(db, row.id) ?? row;
+        });
+      }
+      if (visible.length < APPROVAL_QUEUE_PAGE_SIZE && canActorDecideRow(db, actor, row)) {
+        visible.push(toRecord(row));
+      }
+    }
+    const last = rows[rows.length - 1];
+    cursorRequestedAt = last.requested_at;
+    cursorId = last.id;
+    if (rows.length < APPROVAL_QUEUE_SCAN_BATCH_SIZE) break;
   }
-  const rows = db.prepare(`
-    SELECT * FROM approvals
-    ${where}
-    ORDER BY requested_at ASC, id ASC
-  `).all(...args) as unknown as ApprovalRow[];
-  return rows.filter((row) => canActorDecideRow(db, actor, row)).map((row) => toRecord(row));
+  return visible;
 }
 
 /**
@@ -698,7 +774,7 @@ export function readApprovalDetail(db: DatabaseSync, actor: ActorContext, approv
   assertApprovalReadCapability(db, actor);
   expireApprovals(db);
   const row = readApproval(db, approvalId);
-  if (!row) throw new Error('approval not found');
+  if (!row || !canActorDecideRow(db, actor, row)) throw new Error('approval not found');
   return toRecord(row);
 }
 
@@ -826,6 +902,10 @@ function invalidatePresentedValidationMarker(db: DatabaseSync, approvalId: strin
   `).run(approvalId, marker);
 }
 
+function consumeAuditCorrelation(input: NormalizedConsumeInput): string {
+  return redactCorrelationFragments(input.idempotencyKey, [input.code]);
+}
+
 function auditConsumeDenied(
   db: DatabaseSync,
   input: NormalizedConsumeInput,
@@ -841,7 +921,7 @@ function auditConsumeDenied(
     reason,
     approvalId: input.approvalId,
     after,
-    correlationId: input.idempotencyKey,
+    correlationId: consumeAuditCorrelation(input),
   });
 }
 
@@ -956,7 +1036,7 @@ export function validateApprovalForConsumption(db: DatabaseSync, input: Approval
         validatedBy: normalized.actor.userId,
         validationExpiresAt: row.code_expires_at ?? row.expires_at,
       },
-      correlationId: normalized.idempotencyKey,
+      correlationId: consumeAuditCorrelation(normalized),
     });
     return evaluation;
   });
@@ -1020,8 +1100,8 @@ export function consumeApproval(db: DatabaseSync, input: ApprovalConsumeInput): 
       outcome: 'success',
       approvalId: row.id,
       before: { status: 'approved' },
-      after: { status: 'consumed', consumedBy: normalized.actor.userId, consumeIdempotencyKey: normalized.idempotencyKey },
-      correlationId: normalized.idempotencyKey,
+      after: { status: 'consumed', consumedBy: normalized.actor.userId, consumeIdempotencyKeyHash: auditCorrelationIdForStorage(consumeAuditCorrelation(normalized)) },
+      correlationId: consumeAuditCorrelation(normalized),
     });
     const consumedRow = readApproval(db, row.id);
     if (!consumedRow) throw new Error('approval not found');

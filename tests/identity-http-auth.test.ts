@@ -1534,6 +1534,13 @@ test('audit endpoint filters exports redacted rows and denies users without exac
   assert.equal(exportedApproval.afterJson.includes('must-not-store'), false);
   assert.equal(exportedApproval.afterJson.includes('[redacted]'), true);
   assert.equal(auditRows(fixture.db).filter((row) => row.action === 'audit.export').length, 1, 'every successful export writes audit.export');
+  const auditReadSelf = auditRows(fixture.db).filter((row) => row.action === 'audit.read').at(-1) as Record<string, unknown>;
+  const auditExportSelf = auditRows(fixture.db).filter((row) => row.action === 'audit.export').at(-1) as Record<string, unknown>;
+  for (const [label, row] of [['audit.read', auditReadSelf], ['audit.export', auditExportSelf]] as const) {
+    assert.equal(typeof row.network_context_json, 'string', `${label} self-event must carry honest network context`);
+    assert.equal(String(row.network_context_json).includes('identity-http-auth-test'), true, `${label} self-event must include the server-observed user agent`);
+    assert.equal(String(row.network_context_json).includes('127.0.0.1'), true, `${label} self-event must include the server-observed remote address`);
+  }
 });
 
 test('audit endpoints reject unknown repeated or contradictory filters cleanly', async (t) => {

@@ -496,7 +496,7 @@ function auditFilterWhere(f: AuditReadFilter): { where: string[]; args: any[] } 
   return { where, args };
 }
 
-export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: AuditReadFilter = {}): AuditEventRow[] {
+export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: AuditReadFilter = {}, networkContext?: AuditNetworkContext): AuditEventRow[] {
   if (db.isTransaction) {
     throw new Error('readAuditEvents must not run inside a caller transaction: the audit.read self-audit must commit in a separate transaction');
   }
@@ -528,6 +528,7 @@ export function readAuditEvents(db: DatabaseSync, actor: ActorContext, filter: A
       action: 'audit.read',
       outcome: 'success',
       after: { rowCount: mapped.length, filter: sanitizedFilterSummary(f) },
+      networkContext,
     }, new Date().toISOString(), true);
     db.exec('COMMIT');
   } catch (error) {
@@ -553,7 +554,7 @@ export interface AuditExportResult {
  * event is inserted in one IMMEDIATE transaction, so failure to write the
  * export fact atomically prevents the export from being represented as success.
  */
-export function exportAuditEvents(db: DatabaseSync, actor: ActorContext, filter: AuditReadFilter = {}): AuditExportResult {
+export function exportAuditEvents(db: DatabaseSync, actor: ActorContext, filter: AuditReadFilter = {}, networkContext?: AuditNetworkContext): AuditExportResult {
   if (db.isTransaction) {
     throw new Error('exportAuditEvents must not run inside a caller transaction: export rows and audit.export must commit atomically');
   }
@@ -594,6 +595,7 @@ export function exportAuditEvents(db: DatabaseSync, actor: ActorContext, filter:
         explicitlyRanged,
         filter: sanitizedFilterSummary(f),
       },
+      networkContext,
     }, new Date().toISOString(), true);
     db.exec('COMMIT');
     return { rows: mapped, auditEventId, capped: exportLimit !== undefined && mapped.length === exportLimit };

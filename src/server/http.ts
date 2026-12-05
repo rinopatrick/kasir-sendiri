@@ -1322,7 +1322,7 @@ function auditEndpointError(error: unknown): never {
 function handleAuditRead(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
   try {
-    return { status: 200, body: readAuditEvents(context.db, actor, auditFilterFromRequest(context)) };
+    return { status: 200, body: readAuditEvents(context.db, actor, auditFilterFromRequest(context), context.networkContext) };
   } catch (error) {
     auditEndpointError(error);
   }
@@ -1331,7 +1331,7 @@ function handleAuditRead(context: RouteContext): { status: number; body: unknown
 function handleAuditExport(context: RouteContext): { status: number; body: unknown; headers: Record<string, string> } {
   const actor = requireActor(context);
   try {
-    const exported = exportAuditEvents(context.db, actor, auditFilterFromRequest(context));
+    const exported = exportAuditEvents(context.db, actor, auditFilterFromRequest(context), context.networkContext);
     const stamp = new Date().toISOString().replace(/[:.]/g, '-');
     return {
       status: 200,

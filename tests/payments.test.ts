@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
-import { postPurchase, type Actor, type PostingPolicy } from '../src/posting.ts';
+import { postPurchase, postSale, type Actor, type PostingPolicy } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { createBank, openDrawerSession, postSaleDocument } from '../src/payments.ts';
 
@@ -105,6 +105,131 @@ test('rollback-poisoned sale documents consume probe budget for floor-passing ov
   }, policy), /price override validation limited/i, 'rollback-freed probe bits must consume the shared budget');
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 0, 'poisoned probes must never post a sale');
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
+});
+
+test('distinct probe prices in one poisoned document each consume floor-probe budget', () => {
+  const db = openDb(); const { session } = fixture(db);
+  const prober = testActor(['sale.create', 'sale.price_override'], { id: 'usr_multi_price_prober' });
+  // The rollback-dedup oracle amplifier: one document carries many override
+  // lines for the SAME item at DIFFERENT probe prices, plus a poisoned
+  // trailing line. Every line reaches the floor comparison at its own price,
+  // so every distinct price is a distinct floor bit the caller positioned
+  // itself to observe. Rollback settlement must charge one budget unit per
+  // distinct probe price — deduplicating by actor+item alone would let one
+  // poisoned document observe four bits for the price of one.
+  assert.throws(() => postSaleDocument(db, {
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: 'multi-price-probe',
+    lines: [
+      { itemId: 1, qty: 1, unitPrice: 11000 },
+      { itemId: 1, qty: 1, unitPrice: 10500 },
+      { itemId: 1, qty: 1, unitPrice: 10000 },
+      { itemId: 1, qty: 1, unitPrice: 9500 },
+      { itemId: 1, qty: 100, unitPrice: 12000 },
+    ],
+    payments: [{ channelCode: 'cash', amount: 2_000_000 }],
+  }, policy), /insufficient stock/i);
+  // Four distinct probe prices in the rolled-back document must exhaust the
+  // four-per-hour budget immediately: the very next override attempt is
+  // blocked before the floor is evaluated.
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: prober, deviceId: 'dev', idempotencyKey: 'multi-price-after-cap' }, policy), /price override validation limited/i, 'each distinct probe price in a poisoned document must consume one budget unit');
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 0, 'poisoned probes must never post a sale');
+});
+
+test('poisoned document consumption is exactly per distinct probe price', () => {
+  const db = openDb(); const { session } = fixture(db);
+  const prober = testActor(['sale.create', 'sale.price_override'], { id: 'usr_exact_count_prober' });
+  // Two distinct probe prices in one poisoned document cost exactly two
+  // units, so exactly two direct failures remain before the uniform block.
+  assert.throws(() => postSaleDocument(db, {
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: 'exact-count-probe',
+    lines: [
+      { itemId: 1, qty: 1, unitPrice: 11000 },
+      { itemId: 1, qty: 1, unitPrice: 10500 },
+      { itemId: 1, qty: 100, unitPrice: 12000 },
+    ],
+    payments: [{ channelCode: 'cash', amount: 2_000_000 }],
+  }, policy), /insufficient stock/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: prober, deviceId: 'dev', idempotencyKey: 'exact-count-direct-1' }, policy), /below cost/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7800, actor: prober, deviceId: 'dev', idempotencyKey: 'exact-count-direct-2' }, policy), /below cost/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: prober, deviceId: 'dev', idempotencyKey: 'exact-count-after-cap' }, policy), /price override validation limited/i, 'two poisoned probe prices plus two direct failures must exhaust the budget exactly');
+});
+
+test('repeated identical probe prices in one poisoned document consume a single budget unit', () => {
+  const db = openDb(); const { session } = fixture(db);
+  const prober = testActor(['sale.create', 'sale.price_override'], { id: 'usr_identical_probe_prober' });
+  // Four lines at the SAME probe price re-observe the same floor bit, so the
+  // rolled-back document must dedupe them into one budget unit — charging
+  // per line instead of per distinct bit would punish legitimate retries of
+  // one price and is not what the oracle costs.
+  assert.throws(() => postSaleDocument(db, {
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: 'identical-price-probe',
+    lines: [
+      { itemId: 1, qty: 1, unitPrice: 11000 },
+      { itemId: 1, qty: 1, unitPrice: 11000 },
+      { itemId: 1, qty: 1, unitPrice: 11000 },
+      { itemId: 1, qty: 1, unitPrice: 11000 },
+      { itemId: 1, qty: 100, unitPrice: 12000 },
+    ],
+    payments: [{ channelCode: 'cash', amount: 2_000_000 }],
+  }, policy), /insufficient stock/i);
+  // Exactly one unit consumed: three more direct failures fit inside the
+  // budget with their corrective feedback intact before the block engages.
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: prober, deviceId: 'dev', idempotencyKey: 'identical-direct-1' }, policy), /below cost/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7800, actor: prober, deviceId: 'dev', idempotencyKey: 'identical-direct-2' }, policy), /below cost/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7700, actor: prober, deviceId: 'dev', idempotencyKey: 'identical-direct-3' }, policy), /below cost/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: prober, deviceId: 'dev', idempotencyKey: 'identical-after-cap' }, policy), /price override validation limited/i);
+});
+
+test('committed multi-price override documents never consume probe budget', () => {
+  const db = openDb(); const { session } = fixture(db);
+  const sellerActor = testActor(['sale.create', 'sale.price_override'], { id: 'usr_busy_document_cashier' });
+  // A committed document is itself the cost of every probe bit in it, however
+  // many distinct override prices it carries: settlement drops the probes on
+  // commit, so a busy cashier mixing override prices all hour is never
+  // throttled. Six committed probe bits across two documents already exceed
+  // the failure cap of four.
+  for (let round = 0; round < 2; round += 1) {
+    const result = postSaleDocument(db, {
+      locationId: 1, cashSessionId: session.sessionId, actor: sellerActor, deviceId: 'dev', idempotencyKey: `committed-multi-price-${round}`,
+      lines: [
+        { itemId: 1, qty: 1, unitPrice: 11000 },
+        { itemId: 1, qty: 1, unitPrice: 10500 },
+        { itemId: 1, qty: 1, unitPrice: 10000 },
+      ],
+      payments: [{ channelCode: 'cash', amount: 31500 }],
+    }, policy);
+    assert.equal(result.movementIds.length, 3);
+  }
+  assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: sellerActor, deviceId: 'dev', idempotencyKey: 'committed-multi-price-after' }, policy));
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 7);
+});
+
+test('budget exhausted by multi-line probes blocks overrides uniformly on both sides of the floor', () => {
+  const db = openDb(); const { session } = fixture(db);
+  const prober = testActor(['sale.create', 'sale.price_override'], { id: 'usr_uniform_block_prober' });
+  const secondProber = testActor(['sale.create', 'sale.price_override'], { id: 'usr_uniform_block_bystander' });
+  assert.throws(() => postSaleDocument(db, {
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: 'uniform-block-probe',
+    lines: [
+      { itemId: 1, qty: 1, unitPrice: 11000 },
+      { itemId: 1, qty: 1, unitPrice: 10500 },
+      { itemId: 1, qty: 1, unitPrice: 10000 },
+      { itemId: 1, qty: 1, unitPrice: 9500 },
+      { itemId: 1, qty: 100, unitPrice: 12000 },
+    ],
+    payments: [{ channelCode: 'cash', amount: 2_000_000 }],
+  }, policy), /insufficient stock/i);
+  // Once the budget is spent the accept/reject bit must disappear in both
+  // directions: probing below the floor can no more fail at the floor than
+  // probing above it can succeed, and discount-form probes share the block.
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: prober, deviceId: 'dev', idempotencyKey: 'uniform-blocked-below' }, policy), /price override validation limited/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: prober, deviceId: 'dev', idempotencyKey: 'uniform-blocked-above' }, policy), /price override validation limited/i);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, discountPercent: 5, actor: prober, deviceId: 'dev', idempotencyKey: 'uniform-blocked-discount' }, policy), /price override validation limited/i);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 0, 'blocked attempts must never post');
+  // The block stays scoped per actor+item: another actor overrides fine, and
+  // plain list-price sales are never probe bits even for the blocked actor.
+  assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: secondProber, deviceId: 'dev', idempotencyKey: 'uniform-other-actor' }, policy));
+  assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: prober, deviceId: 'dev', idempotencyKey: 'uniform-list-price' }, policy));
 });
 
 test('sale document retry is idempotent and keeps original ref', () => {

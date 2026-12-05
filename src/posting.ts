@@ -115,28 +115,35 @@ const transactionDepths = new WeakMap<DatabaseSync, number>();
 interface PendingFloorProbe {
   actorId: string;
   itemId: number;
+  probePrice: number;
 }
 
 /**
  * Floor evaluations observed inside the currently open outermost posting
  * transaction. A probe represents one accept/reject bit of the confidential
- * cost floor an override actor is positioned to observe. The bit is paid for
- * when its sale commits — a real, audited, stock-moving document — so settled
- * probes are dropped on commit. On rollback no sale exists, yet the caller
- * already observed the bit through the failure, so every distinct actor+item
- * probe consumes one unit of the override failure budget. Fail-fast posting
+ * cost floor an override actor is positioned to observe, and the bit is keyed
+ * by the exact effective price floor-evaluated: two probes at the same price
+ * re-observe the same bit, while two probes at different prices are different
+ * bits because the floor can fall between them. The bit is paid for when its
+ * sale commits — a real, audited, stock-moving document — so settled probes
+ * are dropped on commit. On rollback no sale exists, yet the caller already
+ * observed the bit through the failure, so every distinct actor+item+price
+ * probe consumes one unit of the override failure budget. Charging per
+ * distinct price is what closes the rollback-dedup amplifier: a multi-line
+ * document probing one item at many prices behind a poisoned trailing line
+ * pays one unit per bit observed, not one unit total. Fail-fast posting
  * callers never catch inside the transaction, so the outermost boundary is
  * the exact settle point for every current flow.
  */
 const pendingFloorProbes = new WeakMap<DatabaseSync, PendingFloorProbe[]>();
 
-function recordFloorProbe(db: DatabaseSync, actorId: string, itemId: number): void {
+function recordFloorProbe(db: DatabaseSync, actorId: string, itemId: number, probePrice: number): void {
   const pending = pendingFloorProbes.get(db);
   if (pending !== undefined) {
-    pending.push({ actorId, itemId });
+    pending.push({ actorId, itemId, probePrice });
     return;
   }
-  pendingFloorProbes.set(db, [{ actorId, itemId }]);
+  pendingFloorProbes.set(db, [{ actorId, itemId, probePrice }]);
 }
 
 function settleFloorProbes(db: DatabaseSync, committed: boolean): void {
@@ -146,7 +153,7 @@ function settleFloorProbes(db: DatabaseSync, committed: boolean): void {
   if (committed) return;
   const charged = new Set<string>();
   for (const probe of pending) {
-    const key = `${probe.actorId}|${probe.itemId}`;
+    const key = `${probe.actorId}|${probe.itemId}|${probe.probePrice}`;
     if (charged.has(key)) continue;
     charged.add(key);
     priceOverrideFloorLimiter(db).recordFailure(probe.actorId, probe.itemId);
@@ -407,7 +414,7 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     // their probe point, so they never record probes.
     const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
     const cost = averageCost(db, input.itemId);
-    if (isOverride) recordFloorProbe(db, input.actor.id, input.itemId);
+    if (isOverride) recordFloorProbe(db, input.actor.id, input.itemId, effectivePrice);
     if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
     const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor);
     const movementId = insertMovement(db, {

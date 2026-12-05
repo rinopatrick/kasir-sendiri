@@ -22,6 +22,7 @@ export const AUTH_CONFIG_DEFAULTS = Object.freeze({
   'approval.codeLength': 6,
   'approval.codeExpiryMinutes': 10,
   'approval.maxWrongAttempts': 5,
+  'inventory.allowNegativeStock': false,
 } as const);
 
 const LOCATION_REQUIRED_PERMISSION_SET = new Set<string>(LOCATION_REQUIRED_PERMISSION_KEYS);

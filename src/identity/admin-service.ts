@@ -1569,6 +1569,7 @@ const CONFIG_VALIDATORS: Record<string, ConfigValidator> = {
   'approval.maxWrongAttempts': (value) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 5,
   'login.sourceMaxAttempts': (value) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 30,
   'login.sourceWindowSeconds': (value) => Number.isInteger(value) && Number(value) >= 10 && Number(value) <= 300,
+  'inventory.allowNegativeStock': (value) => typeof value === 'boolean',
 };
 
 export function updateAuthConfig(db: DatabaseSync, actor: ActorContext, rawValues: unknown, rawReason: unknown, options: AdminOptions = {}): Record<string, unknown> {

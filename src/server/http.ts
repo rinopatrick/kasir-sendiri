@@ -49,8 +49,20 @@ import {
 } from './router.ts';
 import { createHash } from 'node:crypto';
 
-const policy: PostingPolicy = { allowNegativeStock: false };
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
+
+function readPostingPolicy(db: DatabaseSync): PostingPolicy {
+  const row = db.prepare('SELECT value_json FROM auth_config WHERE key = ?')
+    .get('inventory.allowNegativeStock') as { value_json: string } | undefined;
+  if (row === undefined) return { allowNegativeStock: false };
+  try {
+    // Business configuration may disable the hard stock block, but malformed or
+    // tampered non-boolean storage fails closed rather than silently widening it.
+    return { allowNegativeStock: JSON.parse(row.value_json) === true };
+  } catch {
+    return { allowNegativeStock: false };
+  }
+}
 
 function sha256Hex(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
@@ -879,7 +891,7 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
       idempotencyKey: text(body, 'idempotencyKey'),
       lines: body.lines as SaleDocumentLine[],
       payments: body.payments as PaymentInput[],
-    }, policy);
+    }, readPostingPolicy(context.db));
     return { status: 201, body: result };
   });
 }
@@ -898,7 +910,7 @@ function handleTransfer(context: RouteContext): { status: number; body: unknown 
       deviceId: actor.deviceId,
       idempotencyKey: text(body, 'idempotencyKey'),
       note: optionalText(body, 'note'),
-    }, policy);
+    }, readPostingPolicy(context.db));
     return { status: 201, body: listTransfers(context.db).find((transfer) => transfer.refId === result.refId) };
   });
 }

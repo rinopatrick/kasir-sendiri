@@ -353,3 +353,54 @@ test('cashier cannot create banks or transfers without exact mutation capability
   assert.ok(authorizationDenials(db, '/api/banks').length > 0);
   assert.ok(authorizationDenials(db, '/api/transfers').length > 0);
 });
+
+test('negative-stock override is reachable only after audited business config enables it', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  insertTestUser(db, { id: 'usr_negative_stock_cashier', username: 'negative-stock-cashier', permissions: ['inventory.negative_stock.override'] });
+  const cashierAuth = await loginTestUser(port, ownerAuth, 'negative-stock-cashier');
+
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'negative-config-open' }, cashierAuth);
+  assert.equal(opened.status, 201);
+  const saleBody = {
+    locationId: 1,
+    cashSessionId: opened.json.sessionId,
+    lines: [{ itemId: 1, qty: 6, unitPrice: 12000 }],
+    payments: [{ channelCode: 'cash', amount: 72000 }],
+  };
+  const blocked = await call(port, 'POST', '/api/sales', { ...saleBody, idempotencyKey: 'negative-config-blocked' }, cashierAuth);
+  assert.equal(blocked.status, 400);
+  assert.match(blocked.json.error, /insufficient stock/i);
+
+  const config = await call(port, 'PATCH', '/api/auth/config', {
+    values: { 'inventory.allowNegativeStock': true },
+    reason: 'owner enables audited negative stock override for controlled stock recovery',
+  }, ownerAuth);
+  assert.equal(config.status, 200);
+  assert.equal(config.json['inventory.allowNegativeStock'], true);
+
+  const allowed = await call(port, 'POST', '/api/sales', { ...saleBody, idempotencyKey: 'negative-config-allowed' }, cashierAuth);
+  assert.equal(allowed.status, 201);
+  const overrideAudits = db.prepare("SELECT * FROM audit_events WHERE action = 'inventory.negative_stock.override'").all() as Array<Record<string, unknown>>;
+  assert.equal(overrideAudits.length, 1);
+  assert.equal(overrideAudits[0].actor_user_id, 'usr_negative_stock_cashier');
+
+  // Restore a positive costed stock position so the disabled-policy probe reaches
+  // the stock guard rather than the domain's unknown-cost validation.
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 2, unitCost: 8000, actor: purchaser, deviceId: 'test', idempotencyKey: 'negative-config-restock' });
+  const disabled = await call(port, 'PATCH', '/api/auth/config', {
+    values: { 'inventory.allowNegativeStock': false },
+    reason: 'restore default hard stock block',
+  }, ownerAuth);
+  assert.equal(disabled.status, 200);
+  const configAudits = db.prepare("SELECT after_json FROM audit_events WHERE action = 'auth.config.change' ORDER BY id")
+    .all() as Array<{ after_json: string }>;
+  const negativeStockConfigAudits = configAudits
+    .map((row) => JSON.parse(row.after_json) as { values?: Record<string, unknown> })
+    .filter((after) => after.values !== undefined && 'inventory.allowNegativeStock' in after.values);
+  assert.equal(negativeStockConfigAudits.length, 2, 'both business-config transitions must be audit-trailed');
+  const blockedAgain = await call(port, 'POST', '/api/sales', { ...saleBody, idempotencyKey: 'negative-config-blocked-again' }, cashierAuth);
+  assert.equal(blockedAgain.status, 400);
+  assert.match(blockedAgain.json.error, /insufficient stock/i);
+});

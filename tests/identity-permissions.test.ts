@@ -564,7 +564,7 @@ test('seedIdentityRoles creates exactly the approved owner admin cashier matrix 
   const permissionCount = db.prepare('SELECT COUNT(*) AS count FROM auth_role_permissions').get() as { count: number };
   assert.equal(permissionCount.count, PERMISSION_KEYS.length + ADMIN_KEYS.length + CASHIER_KEYS.length);
   const configCount = db.prepare('SELECT COUNT(*) AS count FROM auth_config').get() as { count: number };
-  assert.equal(configCount.count, 12, 'identity role seeding also installs missing auth config defaults');
+  assert.equal(configCount.count, 13, 'identity role seeding also installs missing auth config defaults');
 
   db.prepare('DELETE FROM auth_role_permissions WHERE role_id = ? AND permission_key = ?').run(roleId(db, 'cashier'), 'sale.create');
   seedIdentityRoles(db);
@@ -625,7 +625,7 @@ test('seedAuthConfigDefaults seeds exact safe defaults idempotently without over
   const rows = db.prepare('SELECT key, value_json, updated_by FROM auth_config ORDER BY key').all() as Array<{ key: string; value_json: string; updated_by: string | null }>;
   const values = Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.value_json)]));
   assert.deepEqual(values, { ...AUTH_CONFIG_DEFAULTS });
-  assert.equal(rows.length, 12);
+  assert.equal(rows.length, 13);
   assert.ok(rows.every((row) => row.updated_by === null));
 
   db.prepare('UPDATE auth_config SET value_json = ? WHERE key = ?').run('8', 'pin.length');

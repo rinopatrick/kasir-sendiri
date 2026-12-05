@@ -425,14 +425,16 @@ test('approved sale writes atomic consume and approval-use audit rows linked to 
   assert.equal(useRows[0].outcome, 'success');
 });
 
-test('approved below-cost attempts never consume floor probe budget and never post documents', async (t) => {
+test('approved below-cost attempts consume floor probe budget per rolled-back attempt', async (t) => {
   const context = await approvalFixture(t);
   // Item cost is 8000: a 7000 override is below the moving-average floor. Even
   // owner-approved, the floor binds everyone, so every attempt fails business
-  // validation. These failures must not charge the actor+item probe budget:
-  // the prices are bound to an approver-visible exact payload, not free oracle
-  // probes. Five failures exceed the four-probe budget; a valid approved sale
-  // must still succeed afterwards with the identical pre-floor error surface.
+  // validation and rolls back. The rollback still discloses the accept/reject
+  // floor bit through the distinguishable error pair, and approval backing is
+  // not a payment for the bit: a colluding approver could mint approvals
+  // forever. Only a COMMITTED sale pays for floor bits, so every rolled-back
+  // attempt consumes one probe-budget unit — after four, the cashier is
+  // uniformly blocked pre-floor even with a valid approval.
   const belowCostSale = {
     locationId: 1,
     cashSessionId: context.cashSessionId,
@@ -442,53 +444,117 @@ test('approved below-cost attempts never consume floor probe budget and never po
     overrideReason: OVERRIDE_REASON,
   };
   const approval = await createAndApproveSaleOverride(context.port, context, belowCostSale);
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  for (let attempt = 0; attempt < 4; attempt += 1) {
     const result = await call(context.port, 'POST', '/api/sales', {
       ...belowCostSale,
+      idempotencyKey: `override-below-cost-${attempt}`,
       approval: { approvalId: approval.id, code: approval.code },
     }, context.cashierAuth);
     assert.equal(result.status, 400, `attempt ${attempt} must fail floor validation, not probe blocking: ${JSON.stringify(result.json)}`);
     assert.notEqual(result.json.error, 'price override validation limited for this item');
   }
   assert.equal(countSaleDocuments(context.db), 0);
-  assert.equal(approvalStatus(context.db, approval.id), 'approved');
+  assert.equal(approvalStatus(context.db, approval.id), 'approved', 'rolled-back attempts must never consume the approval');
 
-  // The decisive check uses the SAME actor+item: the probe budget is keyed per
-  // actor+item, so a peer succeeding would prove nothing. Five failed attempts
-  // exceed the four-probe budget, so had they been charged the cashier would now
-  // be uniformly blocked pre-floor — even an owner-approved exact sale at a valid
-  // above-cost price would fail with the probe-limit error. It must instead post
-  // cleanly, proving the approved failures consumed no budget.
-  const validSale = {
+  // Four charged probes exhaust the actor+item budget: the fifth attempt of
+  // the exact same approved cart is blocked before the floor is evaluated.
+  const blocked = await call(context.port, 'POST', '/api/sales', {
+    ...belowCostSale,
+    idempotencyKey: 'override-below-cost-blocked',
+    approval: { approvalId: approval.id, code: approval.code },
+  }, context.cashierAuth);
+  assert.equal(blocked.status, 400);
+  assert.equal(blocked.json.error, 'price override validation limited for this item', 'exhausted budget must block approval-backed overrides pre-floor');
+  assert.equal(countSaleDocuments(context.db), 0);
+  assert.equal(approvalStatus(context.db, approval.id), 'approved');
+});
+
+test('rollback-poisoned approval-backed sales consume probe budget for floor-passing lines', async (t) => {
+  const context = await approvalFixture(t);
+  // The collusion vector from the review: the probe line passes the floor at
+  // 11000 (cost 8000), then a poisoned trailing line rolls the document back
+  // on insufficient stock. The cashier observes the accept bit through the
+  // distinguishable failure while no sale ever commits, and a colluding
+  // approver can mint approvals indefinitely — so approval backing must not
+  // exempt the probe from budget. Four poisoned attempts exhaust the budget;
+  // the fifth is blocked before the floor is even evaluated.
+  const poisonedSale = {
     locationId: 1,
     cashSessionId: context.cashSessionId,
-    idempotencyKey: 'override-valid-after-below-cost',
-    lines: [{ itemId: 1, qty: 1, unitPrice: 9000 }],
-    payments: [{ channelCode: 'cash', amount: 9000 }],
+    lines: [
+      { itemId: 1, qty: 1, unitPrice: 11000 },
+      { itemId: 1, qty: 100, unitPrice: 12000 },
+    ],
+    payments: [{ channelCode: 'cash', amount: 2000000 }],
     overrideReason: OVERRIDE_REASON,
   };
-  const validApproval = await createAndApproveSaleOverride(context.port, context, validSale);
-  const validResult = await call(context.port, 'POST', '/api/sales', {
-    ...validSale,
-    approval: { approvalId: validApproval.id, code: validApproval.code },
-  }, context.cashierAuth);
-  assert.equal(validResult.status, 201, `same-actor approved override must not be probe-blocked: ${JSON.stringify(validResult.json)}`);
-  assert.notEqual(validResult.json.error, 'price override validation limited for this item');
-  assert.equal(countSaleDocuments(context.db), 1);
+  const approval = await createAndApproveSaleOverride(context.port, context, {
+    ...poisonedSale,
+    idempotencyKey: 'poisoned-approval-seed',
+  });
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const result = await call(context.port, 'POST', '/api/sales', {
+      ...poisonedSale,
+      idempotencyKey: `poisoned-approval-probe-${attempt}`,
+      approval: { approvalId: approval.id, code: approval.code },
+    }, context.cashierAuth);
+    assert.equal(result.status, 400, `poisoned attempt ${attempt} must fail on the poisoned line: ${JSON.stringify(result.json)}`);
+    assert.equal(result.json.error, 'insufficient stock', 'the probe line passes the floor, so the poisoned-line failure is what surfaces');
+  }
+  assert.equal(countSaleDocuments(context.db), 0);
+  assert.equal(approvalStatus(context.db, approval.id), 'approved', 'rolled-back attempts must never consume the approval');
 
-  // Control: a direct override by a capable peer for the same item is likewise
-  // unaffected, confirming no cross-actor budget leakage either.
-  insertTestUser(context.db, { id: 'usr_override_peer', username: 'override-peer', permissions: ['sale.price_override'] });
-  const peerAuth = await loginTestUser(context.port, context.ownerAuth, 'override-peer');
-  const directSale = {
+  const blocked = await call(context.port, 'POST', '/api/sales', {
+    ...poisonedSale,
+    idempotencyKey: 'poisoned-approval-probe-blocked',
+    approval: { approvalId: approval.id, code: approval.code },
+  }, context.cashierAuth);
+  assert.equal(blocked.status, 400);
+  assert.equal(blocked.json.error, 'price override validation limited for this item', 'four rolled-back approval-backed probes must exhaust the shared budget');
+  assert.equal(countSaleDocuments(context.db), 0);
+});
+
+test('committed approval-backed sales never consume floor probe budget', async (t) => {
+  const context = await approvalFixture(t);
+  // The exemption is exactly commit-shaped: a committed approved sale is a
+  // real audited stock-moving document and pays for every floor bit in it.
+  // Five committed override sales far exceed the four-probe budget, so had any
+  // of them been charged the fifth could never post — the probe block engages
+  // pre-floor even for approval-backed exact sales.
+  for (let round = 0; round < 4; round += 1) {
+    const sale = {
+      locationId: 1,
+      cashSessionId: context.cashSessionId,
+      idempotencyKey: `committed-approved-${round}`,
+      lines: [{ itemId: 1, qty: 1, unitPrice: 11000 }],
+      payments: [{ channelCode: 'cash', amount: 11000 }],
+      overrideReason: OVERRIDE_REASON,
+    };
+    const approval = await createAndApproveSaleOverride(context.port, context, sale);
+    const result = await call(context.port, 'POST', '/api/sales', {
+      ...sale,
+      approval: { approvalId: approval.id, code: approval.code },
+    }, context.cashierAuth);
+    assert.equal(result.status, 201, `committed approved sale ${round} must post: ${JSON.stringify(result.json)}`);
+  }
+  assert.equal(countSaleDocuments(context.db), 4);
+
+  const fifthSale = {
     locationId: 1,
     cashSessionId: context.cashSessionId,
-    idempotencyKey: 'override-peer-probe-check',
-    lines: [{ itemId: 1, qty: 1, unitPrice: 9000 }],
-    payments: [{ channelCode: 'cash', amount: 9000 }],
+    idempotencyKey: 'committed-approved-final',
+    lines: [{ itemId: 1, qty: 1, unitPrice: 11000 }],
+    payments: [{ channelCode: 'cash', amount: 11000 }],
+    overrideReason: OVERRIDE_REASON,
   };
-  const peerResult = await call(context.port, 'POST', '/api/sales', directSale, peerAuth);
-  assert.equal(peerResult.status, 201, `capable peer override must not be blocked: ${JSON.stringify(peerResult.json)}`);
+  const fifthApproval = await createAndApproveSaleOverride(context.port, context, fifthSale);
+  const fifth = await call(context.port, 'POST', '/api/sales', {
+    ...fifthSale,
+    approval: { approvalId: fifthApproval.id, code: fifthApproval.code },
+  }, context.cashierAuth);
+  assert.equal(fifth.status, 201, `committed sales must never consume probe budget: ${JSON.stringify(fifth.json)}`);
+  assert.notEqual(fifth.json.error, 'price override validation limited for this item');
+  assert.equal(countSaleDocuments(context.db), 5);
 });
 
 test('approval decision requires password reauthentication and issues the code exactly once', async (t) => {

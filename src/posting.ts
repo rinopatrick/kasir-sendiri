@@ -43,15 +43,6 @@ interface BasePosting {
 export interface PurchasePosting extends BasePosting { locationId: number; qty: number; unitCost: number }
 export interface SalePosting extends BasePosting {
   locationId: number; qty: number; unitPrice: number; discountPercent?: number;
-  /**
-   * Skip floor-probe recording for this override line. Reserved for override
-   * lines whose exact payload is bound to an approval consumed atomically in
-   * the same transaction: those prices are approver-visible, human-gated, and
-   * audited per attempt, so their accept/reject bits are not the free oracle
-   * bits the probe budget rate-limits. The spent-budget block and the cost
-   * floor itself still apply uniformly; only the budget charging is exempt.
-   */
-  floorProbeExempt?: boolean;
 }
 export interface TransferPosting extends BasePosting { fromLocationId: number; toLocationId: number; qty: number }
 export interface AdjustPosting extends BasePosting { locationId: number; qty: number; unitCost?: number }
@@ -444,11 +435,15 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     // capability anyone can bypass. Override attempts record a floor probe
     // just before the comparison: whichever way the validation ends, the bit
     // is either paid for by the committed sale or charged to the probe budget
-    // when the transaction settles rolled back. List-price sales cannot vary
-    // their probe point, so they never record probes.
+    // when the transaction settles rolled back. This applies uniformly to
+    // approval-backed lines too: approval backing never pays for a floor bit
+    // observed in a document that rolls back — a colluding approver could
+    // mint approvals indefinitely — so the exemption is exactly commit-shaped.
+    // List-price sales cannot vary their probe point, so they never record
+    // probes.
     const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
     const cost = averageCost(db, input.itemId);
-    if (isOverride && input.floorProbeExempt !== true) recordFloorProbe(db, input.actor.id, input.itemId, effectivePrice);
+    if (isOverride) recordFloorProbe(db, input.actor.id, input.itemId, effectivePrice);
     if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
     const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor);
     const movementId = insertMovement(db, {

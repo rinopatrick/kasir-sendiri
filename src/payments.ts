@@ -593,7 +593,6 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
         itemId: line.itemId, locationId: input.locationId, qty: line.qty, unitPrice: line.unitPrice,
         discountPercent: line.discountPercent, actor: postingActor, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKey}:line:${index}`, refId, note: input.note,
-        floorProbeExempt: approvalBacked,
       }, policy, auditContext);
       movementIds.push(...posted.movementIds);
     });

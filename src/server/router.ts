@@ -83,12 +83,14 @@ export interface RouteDefinition {
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly details?: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, details?: Record<string, unknown>) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -269,8 +271,11 @@ function writeJson(
   response.end(body);
 }
 
-function errorPayload(error: ApiError): { error: string; code: string } {
-  return { error: error.message, code: error.code };
+function errorPayload(error: ApiError): Record<string, unknown> {
+  // Structured details (for example the approval request draft of an
+  // APPROVAL_REQUIRED denial) are merged below the canonical error/code keys,
+  // which always win so detail content cannot redefine the error envelope.
+  return { ...(error.details ?? {}), error: error.message, code: error.code };
 }
 
 const UNAUTHENTICATED_AUDIT_WINDOW_MS = 60_000;

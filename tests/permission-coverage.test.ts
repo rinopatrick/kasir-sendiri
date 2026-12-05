@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
-import { AUTH_ROUTE_PERMISSIONS, PUBLIC_ROUTES, ROUTE_PERMISSIONS, validatePermissionRegistry } from '../src/identity/permission-registry.ts';
+import { AUTH_ROUTE_PERMISSIONS, EXTENDED_ADMIN_ROUTE_PERMISSIONS, PUBLIC_ROUTES, ROUTE_PERMISSIONS, validatePermissionRegistry } from '../src/identity/permission-registry.ts';
 import { createRouteDefinitions } from '../src/server/http.ts';
 
 function sourceFiles(path: string): string[] {
@@ -34,7 +34,13 @@ test('permission and public registries explicitly classify every route exactly o
   const routes = createRouteDefinitions(db);
   assert.ok(routes.length > 0);
   const actual = routes.map((route) => `${route.method} ${route.path} ${route.auth} ${route.permission ?? 'public'}`).sort();
-  const expectedRequired = [...ROUTE_PERMISSIONS, ...AUTH_ROUTE_PERMISSIONS]
+  // Extended administration routes join the implemented expectation exactly as
+  // their HTTP handlers land: task 10 implemented approval request and decision;
+  // the queue/detail/cancel/audit surfaces remain registered-but-unimplemented.
+  const implementedExtendedRoutes = EXTENDED_ADMIN_ROUTE_PERMISSIONS.filter((route) =>
+    (route.method === 'POST' && route.path === '/api/approvals')
+    || (route.method === 'POST' && route.path === '/api/approvals/:id/decision'));
+  const expectedRequired = [...ROUTE_PERMISSIONS, ...AUTH_ROUTE_PERMISSIONS, ...implementedExtendedRoutes]
     .map((route) => `${route.method} ${route.path} required ${route.permission}`);
   const expectedPublic = PUBLIC_ROUTES.map((route) => `${route.method} ${route.path} public public`);
   const expected = [...expectedRequired, ...expectedPublic].sort();

@@ -19,6 +19,7 @@ import {
   updateRole,
   updateUser,
 } from '../identity/admin-service.ts';
+import { decideApproval, requestApproval } from '../identity/approvals.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { canAccessLocation, requireCapability } from '../identity/authorization.ts';
 import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
@@ -33,7 +34,7 @@ import {
 } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext, IssuedSession } from '../identity/types.ts';
 import { PostingPermissionError, type Actor, type PostingAuditContext, type PostingPolicy } from '../posting.ts';
-import { closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
+import { buildSalePriceOverrideApprovalInput, closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, SaleApprovalRequiredError, SalePolicyDeniedError, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
 import {
@@ -169,9 +170,42 @@ function safeConflictMessage(message: string): string {
   return 'resource conflict';
 }
 
+/**
+ * Approval lifecycle validation failures are operation conflicts, not request
+ * shape errors: the exact approved object state (wrong or locked code, payload
+ * drift, expiry, prior consumption) is what blocks the business action. The
+ * spec error taxonomy requires these categories to stay distinguishable, so
+ * each maps to its own code while the precise service message passes through —
+ * none of them carry secret material.
+ */
+function approvalConflictCode(message: string): string | null {
+  if (message === 'approval already consumed') return 'approval_consumed';
+  if (message === 'approval expired') return 'approval_expired';
+  if (message === 'approval code locked') return 'approval_locked';
+  if (
+    message === 'invalid approval code'
+    || message === 'approval payload mismatch'
+    || message === 'approval not found'
+    || message === 'approval action type mismatch'
+    || message === 'approval consumption validation missing'
+    || message === 'approval consumption validation conflict'
+    || message === 'consume idempotency key conflict'
+    || message === 'approval payload version is unsupported'
+    || /^approval cannot be consumed while (pending|rejected|cancelled|revoked)$/.test(message)
+  ) return 'approval_invalid';
+  return null;
+}
+
 function validationError(error: unknown): never {
   if (error instanceof ApiError) throw error;
   if (error instanceof Error) {
+    // The authorization service's exact denial message is never client input
+    // shape noise: it only surfaces when a capability revalidation inside a
+    // service (approval consumption, decision) fails after route middleware
+    // already ran, so it is a forbidden outcome rather than a validation one.
+    if (error.message === 'access denied') throw new ApiError(403, 'forbidden', 'access denied');
+    const approvalCode = approvalConflictCode(error.message);
+    if (approvalCode !== null) throw new ApiError(409, approvalCode, error.message);
     if (/idempotency key conflict|already exists|already reversed/i.test(error.message)) {
       throw new ApiError(409, 'conflict', safeConflictMessage(error.message));
     }
@@ -902,10 +936,52 @@ function handleTransferList(context: RouteContext): unknown {
   return scopedTransfers(context.db, readLocationScope(context.db, context.request, actor));
 }
 
+/**
+ * Server-side normalized echo of the attempted sale cart for the structured
+ * APPROVAL_REQUIRED denial. The draft keys match the approval request payload
+ * contract exactly, so the cashier client can attach a reason and submit it to
+ * POST /api/approvals unchanged; optional keys are only present when the
+ * client sent them, keeping the echo byte-faithful to the attempt.
+ */
+function saleApprovalRequestDraft(body: Record<string, unknown>): Record<string, unknown> {
+  const lines = (body.lines as Array<Record<string, unknown>>).map((line) => ({
+    itemId: line.itemId,
+    qty: line.qty,
+    unitPrice: line.unitPrice,
+    ...(line.discountPercent !== undefined ? { discountPercent: line.discountPercent } : {}),
+  }));
+  const payments = (body.payments as Array<Record<string, unknown>>).map((payment) => ({
+    channelCode: payment.channelCode,
+    amount: payment.amount,
+    ...(payment.bankId !== undefined ? { bankId: payment.bankId } : {}),
+  }));
+  return {
+    actionType: 'sale.price_override',
+    reason: typeof body.overrideReason === 'string' ? body.overrideReason : '',
+    payload: {
+      locationId: body.locationId,
+      cashSessionId: body.cashSessionId,
+      lines,
+      payments,
+    },
+  };
+}
+
+function saleApprovalInput(body: Record<string, unknown>): { approvalId: string; code: string } | undefined {
+  const approval = body.approval;
+  if (approval === undefined) return undefined;
+  if (typeof approval !== 'object' || approval === null || Array.isArray(approval)) throw new TypeError('approval must be an object');
+  const candidate = approval as Record<string, unknown>;
+  for (const key of Object.keys(candidate)) {
+    if (key !== 'approvalId' && key !== 'code') throw new TypeError('approval contains unknown fields');
+  }
+  return { approvalId: candidate.approvalId as string, code: candidate.code as string };
+}
+
 function handleSale(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
-  return operational(context, '/api/sales', () => {
-    const body = asRecord(context.body);
+  const body = asRecord(context.body);
+  try {
     if (!Array.isArray(body.lines) || !Array.isArray(body.payments)) throw new TypeError('lines and payments must be arrays');
     const locationId = num(body, 'locationId');
     const result = postSaleDocument(context.db, {
@@ -916,9 +992,177 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
       idempotencyKey: text(body, 'idempotencyKey'),
       lines: body.lines as SaleDocumentLine[],
       payments: body.payments as PaymentInput[],
+      approval: saleApprovalInput(body),
+      overrideReason: optionalText(body, 'overrideReason'),
+      // The authenticated context always travels with the sale so consume-time
+      // session/device/user revalidation and the approval policy overlay run on
+      // server-side authority rather than any client claim.
+      actorContext: actor,
     }, readPostingPolicy(context.db), postingAuditContext(actor, context));
     return { status: 201, body: result };
+  } catch (error) {
+    if (error instanceof SalePolicyDeniedError) {
+      // A hard deny rule is a business-policy authorization denial: audited with
+      // the denial fact, never answerable through an approval exception.
+      writeBoundedAuthenticatedAuthorizationDenial(context.db, {
+        actor,
+        permissionKey: 'sale.price_override',
+        objectType: 'http_route',
+        objectId: '/api/sales',
+        reason: 'sale price override denied by policy',
+        after: { permission: 'sale.price_override', method: context.request.method, policyDenied: true },
+        networkContext: context.networkContext,
+      });
+      throw new ApiError(403, 'policy_denied', 'sale price override denied by policy');
+    }
+    if (error instanceof PostingPermissionError && error.permission === 'sale.price_override') {
+      // Both approval-overridable denial kinds converge here: the cashier lacks
+      // the boolean capability outright, or an active policy requires the
+      // approval exception above its threshold. The denial fact is preserved in
+      // audit with the truthful reason even when an approval may follow, and the
+      // structured error carries the exact draft the cashier can submit.
+      writeBoundedAuthenticatedAuthorizationDenial(context.db, {
+        actor,
+        permissionKey: error.permission,
+        objectType: 'http_route',
+        objectId: '/api/sales',
+        reason: error instanceof SaleApprovalRequiredError
+          ? 'approval required by policy for sale price override'
+          : `missing exact permission: ${error.permission}`,
+        after: { permission: error.permission, method: context.request.method },
+        networkContext: context.networkContext,
+      });
+      throw new ApiError(403, 'APPROVAL_REQUIRED', 'sale price override requires approval', {
+        approvalRequest: saleApprovalRequestDraft(body),
+      });
+    }
+    if (error instanceof PostingPermissionError) {
+      writeBoundedAuthenticatedAuthorizationDenial(context.db, {
+        actor,
+        permissionKey: error.permission,
+        objectType: 'http_route',
+        objectId: '/api/sales',
+        reason: `missing exact permission: ${error.permission}`,
+        after: { permission: error.permission, method: context.request.method },
+        networkContext: context.networkContext,
+      });
+      throw new ApiError(403, 'forbidden', 'access denied');
+    }
+    validationError(error);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Approval endpoints
+// ---------------------------------------------------------------------------
+
+interface ValidatedApprovalPayload {
+  payload: Record<string, unknown>;
+  summary: Record<string, unknown>;
+}
+
+type ApprovalPayloadValidator = (db: DatabaseSync, rawPayload: unknown, reason: string) => ValidatedApprovalPayload;
+
+/**
+ * Per-action-type request validator registry. Arbitrary JSON is never a valid
+ * approval payload: every supported action type canonicalizes and validates
+ * the exact business payload server-side so the bound hash and the approver
+ * decision context are derived from authoritative state, not requester claims.
+ */
+const APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, ApprovalPayloadValidator>> = Object.freeze({
+  'sale.price_override': buildSalePriceOverrideApprovalInput,
+});
+
+function handleRequestApproval(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    const body = asRecord(context.body);
+    for (const key of Object.keys(body)) {
+      if (!['actionType', 'reason', 'payload'].includes(key)) throw new TypeError('approval request contains unknown fields');
+    }
+    const actionType = text(body, 'actionType');
+    const validator = APPROVAL_PAYLOAD_VALIDATORS[actionType];
+    if (validator === undefined) throw new TypeError('unsupported approval action type');
+    const reason = text(body, 'reason');
+    const validated = validator(context.db, body.payload, reason);
+    const approval = requestApproval(context.db, actor, {
+      actionType,
+      payload: validated.payload,
+      reason,
+      summary: validated.summary,
+    });
+    return { status: 201, body: { approval } };
+  } catch (error) {
+    validationError(error);
+  }
+}
+
+/**
+ * Password reauthentication for approval decisions, following the exact
+ * change-secret trust pattern: throttled through the shared login failure
+ * namespace, failure audited without secret material, success clearing the
+ * failure counter. The approver password is verified in memory only and never
+ * persisted, logged, or echoed.
+ */
+function assertDecisionReauthentication(context: RouteContext, actor: ActorContext, password: unknown): void {
+  try {
+    assertLoginAllowed(context.db, actor.username, actor.deviceId);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'login temporarily locked') {
+      auditReauth(context, actor, 'auth.reauth.failure', 'denied');
+      throw new ApiError(423, 'locked', 'reauthentication temporarily locked');
+    }
+    throw error;
+  }
+  const user = context.db.prepare('SELECT password_verifier FROM auth_users WHERE id = ?')
+    .get(actor.userId) as { password_verifier: string } | undefined;
+  if (!user || typeof password !== 'string' || password.length === 0 || !verifyPassword(password, user.password_verifier)) {
+    withImmediateTransaction(context.db, () => {
+      registerLoginFailure(context.db, actor.username, actor.deviceId);
+      auditReauth(context, actor, 'auth.reauth.failure', 'denied');
+    });
+    throw new ApiError(403, 'reauthentication_failed', 'reauthentication failed');
+  }
+  withImmediateTransaction(context.db, () => {
+    clearLoginFailures(context.db, actor.username, actor.deviceId);
+    auditReauth(context, actor, 'auth.reauth.success', 'success');
   });
+}
+
+function handleApprovalDecision(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  const body = asRecord(context.body);
+  for (const key of Object.keys(body)) {
+    if (!['decision', 'reason', 'password'].includes(key)) throw new ApiError(400, 'validation', 'invalid request');
+  }
+  assertDecisionReauthentication(context, actor, body.password);
+  try {
+    const decision = body.decision;
+    if (decision !== 'approve' && decision !== 'reject') throw new TypeError('approval decision must be approve or reject');
+    const reason = text(body, 'reason');
+    const result = decideApproval(context.db, actor, context.params.id, decision, reason);
+    // The plaintext one-time code is returned exactly once, here, to the
+    // approver. It is transport material for the cashier, never stored or
+    // re-readable, and never part of any subsequent response.
+    return {
+      status: 200,
+      body: {
+        approval: result.approval,
+        ...(result.code !== undefined ? { code: result.code } : {}),
+      },
+    };
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.message === 'approval not found') throw new ApiError(404, 'not_found', 'resource not found');
+      if (error.message === 'access denied' || error.message === 'requester cannot decide their own approval request') {
+        throw new ApiError(403, 'forbidden', 'access denied');
+      }
+      if (error.message === 'approval expired' || error.message === 'approval is not pending') {
+        throw new ApiError(409, 'conflict', error.message);
+      }
+    }
+    validationError(error);
+  }
 }
 
 function handleTransfer(context: RouteContext): { status: number; body: unknown } {
@@ -1023,6 +1267,13 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('GET', '/api/auth/policies', 'auth.policy.read', false, handleListPolicies),
     requiredRoute('POST', '/api/auth/policies', 'auth.policy.manage', true, handleCreatePolicy),
     requiredRoute('PATCH', '/api/auth/policies/:id', 'auth.policy.manage', true, handleUpdatePolicy),
+    // Approval exception flow. The decision route carries the concrete V1
+    // decide permission statically; the service revalidates the granular
+    // approval.decide.<actionType> capability against the actual approval row,
+    // which is what the registry's dynamicByActionType contract means. Queue,
+    // detail, cancel, and audit read surfaces remain the later queue-API task.
+    requiredRoute('POST', '/api/approvals', 'approval.request', true, handleRequestApproval),
+    requiredRoute('POST', '/api/approvals/:id/decision', 'approval.decide.sale.price_override', true, handleApprovalDecision),
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),

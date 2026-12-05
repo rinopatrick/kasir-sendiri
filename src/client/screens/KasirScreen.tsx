@@ -2,9 +2,9 @@ import { useRef, useState } from 'react';
 import { apiPost } from '../api';
 import { humanizeApiError } from '../auth.ts';
 import { rupiah } from '../format';
-import { defaultWorkingLocationId, operableLocations } from '../locations.ts';
+import { defaultWorkingLocationId, operableLocations, workingLocationId } from '../locations.ts';
 import type { AuthMe, Bootstrap, DrawerSession } from '../types';
-import { lineSubtotal, paymentSettlement, saleTotal, type PaymentAllocationInput, type SaleLine } from './kasir-model';
+import { drawerPanelState, lineSubtotal, paymentSettlement, saleTotal, type PaymentAllocationInput, type SaleLine } from './kasir-model';
 
 function moneyInput(value: string): number {
   if (value.trim() === '') return 0;
@@ -24,11 +24,20 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const saleIdempotencyKey = useRef(crypto.randomUUID());
   const saleInFlight = useRef(false);
   const operable = operableLocations(bootstrap.locations, bootstrap.accessibleLocationIds);
-  const activeLocationId = locationId ?? 0;
+  // The stored pick is a user preference, never scope truth: after a user
+  // switch or scope change it can name a location the current actor cannot
+  // operate. The resolution honours it exactly while it is operable and
+  // falls back to the scope default otherwise — honestly null when nothing
+  // is operable, never the in-transit pseudo-location sentinel.
+  const activeLocationId = workingLocationId(locationId, me, bootstrap.locations, bootstrap.accessibleLocationIds);
   const openDrawerSessions = bootstrap.openDrawerSessions ?? [];
   const banks = bootstrap.banks ?? [];
-  const session = openDrawerSessions.find((candidate) => candidate.locationId === activeLocationId) ?? null;
-  const activeLocationName = bootstrap.locations.find((location) => location.id === activeLocationId)?.name ?? '—';
+  const session = activeLocationId === null
+    ? null
+    : openDrawerSessions.find((candidate) => candidate.locationId === activeLocationId) ?? null;
+  const activeLocationName = activeLocationId === null
+    ? '—'
+    : bootstrap.locations.find((location) => location.id === activeLocationId)?.name ?? '—';
   const total = saleTotal(lines);
   const activeBanks = banks.filter((bank) => bank.active);
   const canOpenDrawer = me.permissions.includes('drawer.open');
@@ -72,7 +81,11 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     setScan(''); setQty('1');
   }
   async function openDrawer(event: React.FormEvent): Promise<void> {
-    event.preventDefault(); setPosting(true); setError(null); setNotice(null);
+    event.preventDefault();
+    // Defense in depth beneath the render decision: without a real operable
+    // working location there is no honest drawer target at all.
+    if (activeLocationId === null) return;
+    setPosting(true); setError(null); setNotice(null);
     try {
       await apiPost('/api/drawer/open', { locationId: activeLocationId, openingFloat: Number(openingFloat), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
       setCountedCash(''); setCloseReport(null); onPosted();
@@ -120,25 +133,39 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     finally { saleInFlight.current = false; setPosting(false); }
   }
 
+  const panel = drawerPanelState({
+    activeLocationId,
+    hasOpenSession: session !== null,
+    canOpenDrawer,
+    canCloseDrawer,
+  });
+
   return <section className="module-screen">
     <section className="drawer-panel" aria-label="Sesi laci">
-      <div className="drawer-location"><label>Lokasi kerja<select value={activeLocationId} onChange={(event) => setLocationId(Number(event.target.value))}>{operable.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>
-      {session ? (canCloseDrawer ? <form className="drawer-form" onSubmit={closeDrawer}>
+      {activeLocationId !== null && <div className="drawer-location"><label>Lokasi kerja<select value={activeLocationId} onChange={(event) => setLocationId(Number(event.target.value))}>{operable.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>}
+      {panel.kind === 'no-operable-location' && <div className="drawer-form">
+        <strong>Sesi laci tidak tersedia</strong>
+        <span className="muted">Tidak ada lokasi kerja yang dapat dioperasikan akun ini di perangkat ini. Minta owner/admin memeriksa scope lokasi akun atau penugasan perangkat.</span>
+      </div>}
+      {panel.kind === 'close-form' && session !== null && <form className="drawer-form" onSubmit={closeDrawer}>
         <span><strong>Sesi laci</strong> #{session.sessionId} · {activeLocationName} · {session.cashierId}</span>
         <span>Modal awal <strong>{rupiah(session.openingFloat)}</strong></span>
         <label>Hitung fisik<input inputMode="decimal" value={countedCash} onChange={(event) => setCountedCash(event.target.value)} required /></label>
         <button type="submit" disabled={posting || countedCash.trim() === ''}>Tutup Laci</button>
-      </form> : <div className="drawer-form">
+      </form>}
+      {panel.kind === 'session-readonly' && session !== null && <div className="drawer-form">
         <span><strong>Sesi laci</strong> #{session.sessionId} · {activeLocationName} · {session.cashierId}</span>
         <span className="muted">Akun ini tidak punya izin menutup sesi laci ini.</span>
-      </div>) : (canOpenDrawer ? <form className="drawer-form" onSubmit={openDrawer}>
+      </div>}
+      {panel.kind === 'open-form' && <form className="drawer-form" onSubmit={openDrawer}>
         <strong>Buka sesi laci</strong>
         <label>Modal awal<input inputMode="decimal" value={openingFloat} onChange={(event) => setOpeningFloat(event.target.value)} required /></label>
         <button type="submit" disabled={posting}>Buka Laci</button>
-      </form> : <div className="drawer-form">
+      </form>}
+      {panel.kind === 'open-forbidden' && <div className="drawer-form">
         <strong>Sesi laci belum dibuka</strong>
         <span className="muted">Akun ini tidak punya izin membuka laci.</span>
-      </div>)}
+      </div>}
       {closeReport && <p className="close-report" role="status">Laci #{closeReport.sessionId} tutup: seharusnya <strong>{rupiah(closeReport.expectedCash ?? 0)}</strong>, hitung fisik <strong>{rupiah(closeReport.countedCash ?? 0)}</strong>, selisih <strong>{rupiah(closeReport.difference ?? 0)}</strong>.</p>}
     </section>
 

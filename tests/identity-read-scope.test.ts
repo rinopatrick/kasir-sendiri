@@ -261,6 +261,12 @@ test('single-location users on unbound devices cannot expand movements stock tra
     locationId: null,
     enrolledBy: fixture.bootstrapJson.user.id,
   });
+  const insertOpenDrawer = fixture.db.prepare(`
+    INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key)
+    VALUES (?, 'usr_single_location_admin', 100000, 'dev_unbound_read_scope', ?)
+  `);
+  insertOpenDrawer.run(1, 'read-scope-open-drawer-local');
+  insertOpenDrawer.run(2, 'read-scope-open-drawer-foreign');
   const cookies = await loginWithDevice(fixture, UNBOUND_SECRET, SCOPED_ADMIN_USERNAME, SCOPED_ADMIN_PASSWORD);
 
   const stock = await get(fixture, '/api/stock/summary', cookies);
@@ -300,6 +306,11 @@ test('single-location users on unbound devices cannot expand movements stock tra
   const bootstrapTransferRefs = bootstrap.json.transfers.map((row: { refId: string }) => row.refId);
   assert.ok(bootstrapTransferRefs.includes(refs.localTransferRef));
   assert.equal(bootstrapTransferRefs.includes(refs.foreignTransferRef), false);
+  assert.deepEqual(
+    bootstrap.json.openDrawerSessions.map((row: { locationId: number }) => row.locationId),
+    [1],
+    'bootstrap drawer sessions must be filtered to the same checked location scope even when one unbound device has foreign sessions',
+  );
 });
 
 test('null-location backoffice users with all-location scope retain checked cross-location reads', async (t) => {

@@ -771,8 +771,9 @@ function handleOperationalBootstrap(context: RouteContext): Record<string, unkno
   if (requireCapability(context.db, actor, 'payment.bank.read', { locationId: actor.locationId }).allowed) {
     response.banks = listBanks(context.db);
   }
-  if (locationsWithPermission(context.db, actor, locationIds, 'drawer.read').length > 0) {
-    response.openDrawerSessions = listOpenDrawerSessions(context.db, actor.deviceId);
+  const drawerLocationIds = locationsWithPermission(context.db, actor, locationIds, 'drawer.read');
+  if (drawerLocationIds.length > 0) {
+    response.openDrawerSessions = listOpenDrawerSessions(context.db, actor.deviceId, drawerLocationIds);
   }
   return response;
 }

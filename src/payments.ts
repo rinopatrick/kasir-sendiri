@@ -81,8 +81,12 @@ export function openDrawerSession(db: DatabaseSync, input: OpenDrawerInput): Dra
     return sessionFrom(row);
   });
 }
-export function listOpenDrawerSessions(db: DatabaseSync, deviceId: string): DrawerSession[] {
-  return (db.prepare('SELECT * FROM cash_sessions WHERE device_id = ? AND closed_at IS NULL ORDER BY location_id, id').all(deviceId) as Array<Record<string, unknown>>).map(sessionFrom);
+export function listOpenDrawerSessions(db: DatabaseSync, deviceId: string, locationIds: readonly number[]): DrawerSession[] {
+  if (locationIds.length === 0) return [];
+  for (const locationId of locationIds) assertId(locationId, 'locationId');
+  const placeholders = locationIds.map(() => '?').join(', ');
+  return (db.prepare(`SELECT * FROM cash_sessions WHERE device_id = ? AND closed_at IS NULL AND location_id IN (${placeholders}) ORDER BY location_id, id`)
+    .all(deviceId, ...locationIds) as Array<Record<string, unknown>>).map(sessionFrom);
 }
 
 export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, policy: PostingPolicy): SaleDocumentResult {

@@ -651,6 +651,7 @@ export function cancelOrRevokeApproval(
   reason?: string,
 ): ApprovalRecord {
   assertApprovalIdInput(approvalId);
+  actor = snapshotValidActor(actor);
   const row = readApproval(db, approvalId);
   if (!row) throw new Error('approval not found');
   if (row.requester_user_id === actor.userId) return cancelApproval(db, actor, approvalId);

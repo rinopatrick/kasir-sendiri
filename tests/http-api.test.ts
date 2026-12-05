@@ -302,8 +302,10 @@ test('sale price override uses exact capability and writes authorization denial 
   const ownerAuth = await authenticate(port, db);
   insertTestUser(db, { id: 'usr_plain_sale_cashier', username: 'plain-sale-cashier' });
   insertTestUser(db, { id: 'usr_override_sale_cashier', username: 'override-sale-cashier', permissions: ['sale.price_override'] });
+  insertTestUser(db, { id: 'usr_cost_aware_sale_cashier', username: 'cost-aware-sale-cashier', permissions: ['sale.price_override', 'inventory.cost.read'] });
   const plainAuth = await loginTestUser(port, ownerAuth, 'plain-sale-cashier');
   const overrideAuth = await loginTestUser(port, ownerAuth, 'override-sale-cashier');
+  const costAwareAuth = await loginTestUser(port, ownerAuth, 'cost-aware-sale-cashier');
 
   const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'price-open' }, plainAuth);
   assert.equal(opened.status, 201);
@@ -317,12 +319,19 @@ test('sale price override uses exact capability and writes authorization denial 
   const denied = await call(port, 'POST', '/api/sales', saleBody, plainAuth);
   assert.equal(denied.status, 403);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
-  const denials = authorizationDenials(db, '/api/sales');
-  assert.equal(denials.length, 1);
-  const after = JSON.parse(String(denials[0].after_json)) as Record<string, unknown>;
-  assert.equal(after.permission, 'sale.price_override');
+  const costBlindOverride = await call(port, 'POST', '/api/sales', { ...saleBody, idempotencyKey: 'price-sale-cost-blind' }, overrideAuth);
+  assert.equal(costBlindOverride.status, 403);
+  assert.deepEqual(costBlindOverride.json, denied.json, 'cost-blind override denial must be indistinguishable from other capability denials');
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
 
-  const allowed = await call(port, 'POST', '/api/sales', { ...saleBody, idempotencyKey: 'price-sale-allowed' }, overrideAuth);
+  const denials = authorizationDenials(db, '/api/sales');
+  assert.equal(denials.length, 2);
+  const firstAfter = JSON.parse(String(denials[0].after_json)) as Record<string, unknown>;
+  const secondAfter = JSON.parse(String(denials[1].after_json)) as Record<string, unknown>;
+  assert.equal(firstAfter.permission, 'sale.price_override');
+  assert.equal(secondAfter.permission, 'inventory.cost.read');
+
+  const allowed = await call(port, 'POST', '/api/sales', { ...saleBody, idempotencyKey: 'price-sale-allowed' }, costAwareAuth);
   assert.equal(allowed.status, 201);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 1);
 });

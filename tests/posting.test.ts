@@ -15,7 +15,7 @@ import { testActor } from './helpers/posting-actor.ts';
 
 const purchaser: Actor = testActor(['inventory.purchase.create'], { id: 'owner' });
 const seller: Actor = testActor(['sale.create'], { id: 'kasir-pagi' });
-const priceSeller: Actor = testActor(['sale.create', 'sale.price_override'], { id: 'kasir-sore' });
+const priceSeller: Actor = testActor(['sale.create', 'sale.price_override', 'inventory.cost.read'], { id: 'kasir-sore' });
 const negativeSeller: Actor = testActor(['sale.create', 'inventory.negative_stock.override'], { id: 'kasir-negative' });
 const transferrer: Actor = testActor(['inventory.transfer.create'], { id: 'owner' });
 const adjuster: Actor = testActor(['inventory.adjust.create'], { id: 'owner' });
@@ -195,13 +195,31 @@ test('price and discount overrides require exact sale.price_override capability'
   const purchaser = testActor(['inventory.purchase.create']);
   postPurchase(db, { itemId: 1, locationId: 1, qty: 4, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'override-purchase' });
   const seller = testActor(['sale.create'], { id: 'usr_test_cashier' });
-  const overrideSeller = testActor(['sale.create', 'sale.price_override'], { id: 'usr_test_override_seller' });
+  const overrideSeller = testActor(['sale.create', 'sale.price_override', 'inventory.cost.read'], { id: 'usr_test_override_seller' });
 
   assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: seller, deviceId: 'dev', idempotencyKey: 'price-override-denied' }, policy), /sale\.price_override/);
   assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, discountPercent: 10, actor: seller, deviceId: 'dev', idempotencyKey: 'discount-override-denied' }, policy), /sale\.price_override/);
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 0);
   assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: overrideSeller, deviceId: 'dev', idempotencyKey: 'price-override-allowed' }, policy));
   assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, discountPercent: 10, actor: overrideSeller, deviceId: 'dev', idempotencyKey: 'discount-override-allowed' }, policy));
+});
+
+test('price override requires cost visibility so accept/reject cannot oracle HPP', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 2, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'cost-oracle-purchase' });
+  const overrideOnlySeller = testActor(['sale.create', 'sale.price_override'], { id: 'usr_override_without_cost' });
+  const costAwareOverrideSeller = testActor(['sale.create', 'sale.price_override', 'inventory.cost.read'], { id: 'usr_override_with_cost' });
+
+  // Both sides of the hidden moving-average floor must produce the same
+  // permission failure shape for an override actor who cannot read cost.
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: overrideOnlySeller, deviceId: 'dev', idempotencyKey: 'override-above-floor' }, policy), /inventory\.cost\.read/);
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: overrideOnlySeller, deviceId: 'dev', idempotencyKey: 'override-below-floor' }, policy), /inventory\.cost\.read/);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 0);
+
+  // Cost visibility is an additional anti-oracle authorization precondition,
+  // not a new capability to violate the business cost floor.
+  assert.doesNotThrow(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 11000, actor: costAwareOverrideSeller, deviceId: 'dev', idempotencyKey: 'cost-aware-override-above-floor' }, policy));
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: costAwareOverrideSeller, deviceId: 'dev', idempotencyKey: 'cost-aware-override-below-floor' }, policy), /below cost/i);
 });
 
 test('negative stock override requires exact capability and is audited atomically', () => {

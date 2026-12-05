@@ -252,8 +252,17 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     if (discountPercent < 0 || discountPercent > 100) throw new Error('discount percent must be between 0 and 100');
     if (input.unitPrice < 0) throw new Error('unitPrice must be zero or positive');
     const listPrice = itemPrice(db, input.itemId);
-    if ((input.unitPrice !== listPrice || discountPercent !== 0) && !hasPermission(input.actor, 'sale.price_override')) {
-      throw new PostingPermissionError('sale.price_override');
+    if (input.unitPrice !== listPrice || discountPercent !== 0) {
+      if (!hasPermission(input.actor, 'sale.price_override')) {
+        throw new PostingPermissionError('sale.price_override');
+      }
+      // The cost floor is derived from confidential moving-average HPP. If an
+      // override actor without cost visibility could probe both sides of that
+      // floor, every 201/400 pair would disclose one bit of HPP and binary
+      // search would recover it. Cost visibility is therefore a uniform
+      // precondition for exercising any price/discount override, before the
+      // floor is evaluated; it is not permission to sell below the floor.
+      requirePostingPermission(input.actor, 'inventory.cost.read');
     }
     const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
     const cost = averageCost(db, input.itemId);

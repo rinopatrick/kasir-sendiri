@@ -1,0 +1,785 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { applyMigrations } from '../src/db/schema.ts';
+import { seedIdentityRoles } from '../src/identity/authorization.ts';
+import { transacted } from '../src/posting.ts';
+import { canonicalJson, canonicalPayloadHash } from '../src/lib/canonical-json.ts';
+import {
+  cancelApproval,
+  consumeApproval,
+  decideApproval,
+  expireApprovals,
+  requestApproval,
+  revokeApproval,
+  validateApprovalForConsumption,
+} from '../src/identity/approvals.ts';
+import type { ActorContext, DeviceType } from '../src/identity/types.ts';
+
+function openDb(): DatabaseSync {
+  const db = new DatabaseSync(':memory:');
+  applyMigrations(db);
+  db.exec("INSERT INTO locations(id, name, code) VALUES (1, 'utama', 'UTM'), (2, 'cabang', 'CBG')");
+  seedIdentityRoles(db);
+  return db;
+}
+
+function roleId(db: DatabaseSync, key: string): string {
+  const row = db.prepare('SELECT id FROM auth_roles WHERE key = ?').get(key) as { id: string } | undefined;
+  assert.ok(row, `role ${key} missing`);
+  return row.id;
+}
+
+function seedActor(
+  db: DatabaseSync,
+  options: {
+    userId: string;
+    username: string;
+    roleKey?: 'owner' | 'admin' | 'cashier' | null;
+    deviceType?: DeviceType;
+    locationId?: number | null;
+    credentialKind?: 'password' | 'pin';
+  },
+): ActorContext {
+  const deviceId = `${options.userId}-device`;
+  const sessionId = `${options.userId}-session`;
+  const locationId = options.locationId === undefined ? null : options.locationId;
+  const credentialKind = options.credentialKind ?? 'password';
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier, location_scope_mode, auth_version)
+    VALUES (?, ?, ?, 'active', 'test-verifier', 'all', 1)
+  `).run(options.userId, options.username, `User ${options.username}`);
+  if (options.roleKey) {
+    db.prepare('INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES (?, ?, ?)')
+      .run(options.userId, roleId(db, options.roleKey), options.userId);
+  }
+  db.prepare(`
+    INSERT INTO auth_devices(id, name, type, location_id, status, secret_hash, enrolled_by)
+    VALUES (?, ?, ?, ?, 'active', 'actor-device-secret-hash', ?)
+  `).run(deviceId, `Device ${deviceId}`, options.deviceType ?? 'backoffice', locationId, options.userId);
+  db.prepare(`
+    INSERT INTO auth_sessions(id, user_id, device_id, token_hash, csrf_hash, auth_version, is_remote, credential_kind, expires_at, idle_expires_at)
+    VALUES (?, ?, ?, ?, ?, 1, 0, ?, '2099-01-01T00:00:00.000Z', '2099-01-01T00:30:00.000Z')
+  `).run(sessionId, options.userId, deviceId, `token-${sessionId}`, `csrf-${sessionId}`, credentialKind);
+  return {
+    userId: options.userId,
+    username: options.username,
+    displayName: `User ${options.username}`,
+    sessionId,
+    deviceId,
+    deviceType: options.deviceType ?? 'backoffice',
+    locationId,
+    roles: [],
+    isRemote: false,
+    authVersion: 1,
+    credentialKind,
+  };
+}
+
+function seedCashier(db: DatabaseSync, suffix = ''): ActorContext {
+  return seedActor(db, {
+    userId: `cashier${suffix}`,
+    username: `cashier${suffix}`,
+    roleKey: 'cashier',
+    deviceType: 'counter',
+    locationId: 1,
+  });
+}
+
+function seedOwner(db: DatabaseSync): ActorContext {
+  return seedActor(db, { userId: 'owner-user', username: 'owner', roleKey: 'owner' });
+}
+
+const SALE_PAYLOAD = {
+  actionType: 'sale.price_override',
+  locationId: 1,
+  cashSessionId: 10,
+  lines: [{ itemId: 1, qty: '2', unitPrice: '12000', discountPercent: '0' }],
+  payments: [{ channelCode: 'cash', bankId: null, amount: '24000' }],
+  listPrices: [{ itemId: 1, unitPrice: '15000' }],
+  reason: 'harga khusus pelanggan lama',
+};
+
+function saleRequestInput() {
+  return { actionType: 'sale.price_override', payload: SALE_PAYLOAD, reason: 'harga khusus pelanggan lama' };
+}
+
+function auditRows(db: DatabaseSync): Array<Record<string, any>> {
+  return db.prepare('SELECT * FROM audit_events ORDER BY id ASC').all() as Array<Record<string, any>>;
+}
+
+function approvalAuditRows(db: DatabaseSync, approvalId: string): Array<Record<string, any>> {
+  return db.prepare('SELECT * FROM audit_events WHERE approval_id = ? ORDER BY id ASC').all(approvalId) as Array<Record<string, any>>;
+}
+
+function approvalRow(db: DatabaseSync, id: string): Record<string, any> {
+  return db.prepare('SELECT * FROM approvals WHERE id = ?').get(id) as Record<string, any>;
+}
+
+function countApprovals(db: DatabaseSync): number {
+  return (db.prepare('SELECT COUNT(*) AS c FROM approvals').get() as { c: number }).c;
+}
+
+function countWhere(db: DatabaseSync, table: string, where: string): number {
+  return (db.prepare(`SELECT COUNT(*) AS c FROM ${table} WHERE ${where}`).get() as { c: number }).c;
+}
+
+function requestAndApprove(db: DatabaseSync, cashier: ActorContext, owner: ActorContext) {
+  const requested = requestApproval(db, cashier, saleRequestInput());
+  const decided = decideApproval(db, owner, requested.id, 'approve', 'pelanggan langganan');
+  return { requested, decided };
+}
+
+function consumeInputFor(approvalId: string, code: string | undefined, actor: ActorContext, overrides: Record<string, unknown> = {}) {
+  return {
+    approvalId,
+    code,
+    actionType: 'sale.price_override',
+    payload: SALE_PAYLOAD,
+    actor,
+    idempotencyKey: `consume-${approvalId}`,
+    ...overrides,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// canonical-json contract
+// ---------------------------------------------------------------------------
+
+test('canonicalJson is stable across key ordering and nested objects but arrays keep order', () => {
+  const forward = { a: 1, b: { x: 1, y: 2 }, c: [1, 2] };
+  const shuffled = { c: [1, 2], b: { y: 2, x: 1 }, a: 1 };
+  assert.equal(canonicalJson(forward), canonicalJson(shuffled));
+  assert.equal(canonicalJson(forward), canonicalJson(shuffled));
+  assert.notEqual(canonicalJson({ c: [1, 2] }), canonicalJson({ c: [2, 1] }), 'array order is significant');
+  assert.equal(canonicalJson({ b: 1, a: 2 }), '{"a":2,"b":1}');
+});
+
+test('canonicalJson normalizes numbers to decimal strings with at most 6 fraction digits', () => {
+  assert.equal(canonicalJson(2), '2');
+  assert.equal(canonicalJson(2.5), '2.5');
+  assert.equal(canonicalJson(-2.5), '-2.5');
+  assert.equal(canonicalJson(1.5), '1.5');
+  assert.equal(canonicalJson(15000), '15000');
+  assert.equal(canonicalJson(0.1 + 0.2), canonicalJson(0.3), 'float noise collapses at 6 fraction digits');
+  assert.equal(canonicalJson(0.30000000000000004), canonicalJson(0.3));
+  assert.equal(canonicalJson(2.500000), '2.5');
+  assert.equal(canonicalJson(2.000000), '2');
+  assert.equal(canonicalJson(0), '0');
+  assert.equal(canonicalJson(15000), canonicalJson(15000.0000001), 'fraction beyond 6 digits rounds away');
+  assert.throws(() => canonicalJson(Number.NaN), /finite/);
+  assert.throws(() => canonicalJson(Number.POSITIVE_INFINITY), /finite/);
+  assert.throws(() => canonicalJson({ v: Number.NEGATIVE_INFINITY }), /finite/);
+});
+
+test('canonicalJson makes undefined explicit and distinct from absent and null', () => {
+  assert.equal(canonicalJson({ a: undefined }), '{"a":undefined}');
+  assert.notEqual(canonicalJson({ a: undefined }), canonicalJson({}), 'present-undefined differs from absent');
+  assert.notEqual(canonicalJson({ a: undefined }), canonicalJson({ a: null }), 'undefined differs from null');
+  assert.equal(canonicalJson({ a: null }), '{"a":null}');
+  assert.equal(canonicalJson([undefined]), '[undefined]');
+  assert.notEqual(canonicalJson([undefined]), canonicalJson([null]));
+});
+
+test('canonicalJson rejects circular, non-plain, and non-json values', () => {
+  const circular: Record<string, unknown> = {};
+  circular.self = circular;
+  assert.throws(() => canonicalJson(circular), /circular/);
+  assert.throws(() => canonicalJson({ v: 1n }), /json|serializable|unsupported/i);
+  assert.throws(() => canonicalJson({ v: () => 1 }), /json|serializable|unsupported/i);
+  assert.throws(() => canonicalJson({ v: Symbol('x') }), /json|serializable|unsupported/i);
+  class NotPlain { x = 1; }
+  assert.throws(() => canonicalJson({ v: new NotPlain() }), /plain/);
+});
+
+test('canonicalPayloadHash is key-order insensitive and changes on any mutation', () => {
+  const base = canonicalPayloadHash(SALE_PAYLOAD);
+  const reordered = canonicalPayloadHash({
+    reason: 'harga khusus pelanggan lama',
+    listPrices: [{ unitPrice: '15000', itemId: 1 }],
+    payments: [{ amount: '24000', bankId: null, channelCode: 'cash' }],
+    lines: [{ discountPercent: '0', unitPrice: '12000', qty: '2', itemId: 1 }],
+    cashSessionId: 10,
+    locationId: 1,
+    actionType: 'sale.price_override',
+  });
+  assert.equal(base, reordered, 'hash must be stable across key ordering');
+  assert.match(base, /^[0-9a-f]{64}$/);
+
+  const mutations = [
+    { ...SALE_PAYLOAD, cashSessionId: 11 },
+    { ...SALE_PAYLOAD, locationId: 2 },
+    { ...SALE_PAYLOAD, lines: [{ itemId: 1, qty: '3', unitPrice: '12000', discountPercent: '0' }] },
+    { ...SALE_PAYLOAD, lines: [{ itemId: 2, qty: '2', unitPrice: '12000', discountPercent: '0' }] },
+    { ...SALE_PAYLOAD, payments: [{ channelCode: 'qris', bankId: null, amount: '24000' }] },
+    { ...SALE_PAYLOAD, payments: [{ channelCode: 'cash', bankId: null, amount: '24001' }] },
+    { ...SALE_PAYLOAD, extra: 'injected' },
+    { ...SALE_PAYLOAD, reason: undefined },
+  ];
+  for (const mutated of mutations) {
+    assert.notEqual(canonicalPayloadHash(mutated), base, `mutation must change hash: ${canonicalJson(mutated)}`);
+  }
+  const withoutReason = { ...SALE_PAYLOAD } as Record<string, unknown>;
+  delete withoutReason.reason;
+  assert.notEqual(canonicalPayloadHash(withoutReason), base, 'dropped key must change hash');
+});
+
+// ---------------------------------------------------------------------------
+// request approval
+// ---------------------------------------------------------------------------
+
+test('requestApproval stores pending approval with canonical hash, expiry, summary, and atomic audit', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const before = Date.now();
+  const record = requestApproval(db, cashier, saleRequestInput());
+  const after = Date.now();
+
+  assert.equal(record.status, 'pending');
+  assert.equal(record.actionType, 'sale.price_override');
+  assert.equal(record.payloadHash, canonicalPayloadHash(SALE_PAYLOAD));
+  assert.equal(record.requesterUserId, cashier.userId);
+  assert.equal(record.approverUserId, null);
+  assert.equal(record.wrongAttempts, 0);
+  assert.equal(record.consumedAt, null);
+  assert.equal(record.payloadSummary.reason, 'harga khusus pelanggan lama');
+
+  const requestedMs = Date.parse(record.requestedAt);
+  const expiresMs = Date.parse(record.expiresAt);
+  assert.ok(requestedMs >= before - 1000 && requestedMs <= after + 1000);
+  assert.equal(expiresMs - requestedMs, 10 * 60 * 1000, 'approval expires 10 minutes after request');
+
+  const row = approvalRow(db, record.id);
+  assert.equal(row.status, 'pending');
+  assert.equal(row.payload_version, 1);
+  assert.equal(row.payload_hash, record.payloadHash);
+  assert.equal(row.payload_snapshot_json, canonicalJson(SALE_PAYLOAD));
+  assert.equal(row.requester_session_id, cashier.sessionId);
+  assert.equal(row.requester_device_id, cashier.deviceId);
+  assert.equal(row.requester_location_id, 1);
+  assert.equal(row.code_hash, null, 'no code exists before approval');
+
+  const audits = approvalAuditRows(db, record.id);
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0].action, 'approval.requested');
+  assert.equal(audits[0].outcome, 'success');
+  assert.equal(audits[0].object_type, 'approval');
+  assert.equal(audits[0].object_id, record.id);
+  assert.equal(audits[0].actor_user_id, cashier.userId);
+  assert.ok(audits[0].after_json.includes(record.payloadHash), 'audit binds the payload hash');
+});
+
+test('requestApproval requires approval.request capability and validates input', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const noRole = seedActor(db, { userId: 'norole', username: 'norole', roleKey: null });
+  assert.throws(() => requestApproval(db, noRole, saleRequestInput()), /access denied/);
+  assert.throws(() => requestApproval(db, cashier, { ...saleRequestInput(), actionType: 'BAD TYPE!' }), /action type/);
+  assert.throws(() => requestApproval(db, cashier, { ...saleRequestInput(), reason: '  ' }), /reason/);
+  assert.throws(() => requestApproval(db, cashier, { ...saleRequestInput(), payload: 'not-an-object' }), /payload/);
+  assert.throws(() => requestApproval(db, cashier, { ...saleRequestInput(), payload: [1, 2] }), /payload/);
+  assert.throws(() => requestApproval(db, cashier, { ...saleRequestInput(), payload: null }), /payload/);
+  assert.equal(countApprovals(db), 0, 'invalid requests persist nothing');
+  assert.equal(auditRows(db).length, 0, 'invalid requests write no audit');
+});
+
+// ---------------------------------------------------------------------------
+// decide approval
+// ---------------------------------------------------------------------------
+
+test('decideApproval approve issues one-time 6 digit code, extends expiry, and audits without leaking plaintext', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const requested = requestApproval(db, cashier, saleRequestInput());
+  const decided = decideApproval(db, owner, requested.id, 'approve', 'pelanggan langganan');
+
+  const plaintextCode = decided.code ?? '';
+  assert.match(plaintextCode, /^\d{6}$/);
+  assert.equal(decided.approval.status, 'approved');
+  assert.equal(decided.approval.approverUserId, owner.userId);
+
+  const row = approvalRow(db, requested.id);
+  assert.equal(row.status, 'approved');
+  assert.equal(row.approver_user_id, owner.userId);
+  assert.equal(row.approver_session_id, owner.sessionId);
+  assert.equal(row.approver_device_id, owner.deviceId);
+  assert.equal(row.decision_reason, 'pelanggan langganan');
+  assert.notEqual(row.code_hash, decided.code, 'code is never stored plaintext');
+  assert.ok(row.code_salt.length > 0);
+  assert.notEqual(row.code_hash, null);
+  const decidedMs = Date.parse(row.decided_at);
+  assert.equal(Date.parse(row.code_expires_at) - decidedMs, 10 * 60 * 1000, 'code expires 10 minutes after decision');
+  assert.equal(Date.parse(row.expires_at) - decidedMs, 10 * 60 * 1000, 'approval expiry matches the code window after approval');
+  assert.equal(row.code_expires_at, row.expires_at);
+
+  const audits = approvalAuditRows(db, requested.id);
+  assert.deepEqual(audits.map((r) => r.action), ['approval.requested', 'approval.approved']);
+  assert.equal(audits[1].actor_user_id, owner.userId);
+
+  for (const audit of auditRows(db)) {
+    for (const column of ['before_json', 'after_json', 'reason']) {
+      if (typeof audit[column] === 'string') {
+        assert.equal(audit[column].includes(plaintextCode), false, `plaintext code must never appear in audit ${column}`);
+      }
+    }
+  }
+});
+
+test('decideApproval reject audits and blocks further transitions', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const requested = requestApproval(db, cashier, saleRequestInput());
+  const decided = decideApproval(db, owner, requested.id, 'reject', 'harga tidak masuk akal');
+  assert.equal(decided.approval.status, 'rejected');
+  assert.equal(decided.code, undefined);
+  const row = approvalRow(db, requested.id);
+  assert.equal(row.status, 'rejected');
+  assert.equal(row.code_hash, null);
+  assert.deepEqual(approvalAuditRows(db, requested.id).map((r) => r.action), ['approval.requested', 'approval.rejected']);
+  assert.throws(() => decideApproval(db, owner, requested.id, 'approve', 'coba lagi'), /pending/);
+});
+
+test('decideApproval rejects self-decision, missing permission, and invalid input', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const admin = seedActor(db, { userId: 'admin-user', username: 'admin', roleKey: 'admin' });
+
+  const ownRequest = requestApproval(db, owner, saleRequestInput());
+  assert.throws(() => decideApproval(db, owner, ownRequest.id, 'approve', 'self'), /own/);
+  assert.equal(approvalRow(db, ownRequest.id).status, 'pending', 'self-decision attempt must not mutate state');
+
+  const requested = requestApproval(db, cashier, saleRequestInput());
+  assert.throws(() => decideApproval(db, cashier, requested.id, 'approve', 'self'), /own|access denied/);
+  assert.throws(() => decideApproval(db, admin, requested.id, 'approve', 'admin tries'), /access denied/);
+  assert.throws(() => decideApproval(db, owner, requested.id, 'approve', ''), /reason/);
+  assert.throws(() => decideApproval(db, owner, requested.id, 'maybe' as any, 'bad decision'), /decision/);
+  assert.throws(() => decideApproval(db, owner, 'apr-does-not-exist', 'approve', 'missing'), /not found/);
+  assert.equal(approvalRow(db, requested.id).status, 'pending');
+});
+
+test('decideApproval on expired pending approval lazily expires it with audit', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const requested = requestApproval(db, cashier, saleRequestInput());
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), requested.id);
+  assert.throws(() => decideApproval(db, owner, requested.id, 'approve', 'too late'), /expired/);
+  const row = approvalRow(db, requested.id);
+  assert.equal(row.status, 'expired', 'expiry transition must be persisted');
+  const actions = approvalAuditRows(db, requested.id).map((r) => r.action);
+  assert.deepEqual(actions, ['approval.requested', 'approval.expired']);
+});
+
+// ---------------------------------------------------------------------------
+// validate + consume
+// ---------------------------------------------------------------------------
+
+test('approval decision issues one-time code and consume is atomic exactly once', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  assert.match(decided.code ?? '', /^\d{6}$/);
+
+  const input = consumeInputFor(requested.id, decided.code, cashier);
+  const consumed = consumeApproval(db, input);
+  assert.equal(consumed.status, 'consumed');
+  assert.ok(consumed.consumedAt !== null);
+
+  const row = approvalRow(db, requested.id);
+  assert.equal(row.status, 'consumed');
+  assert.equal(row.consumed_by, cashier.userId);
+  assert.equal(row.consumed_session_id, cashier.sessionId);
+  assert.equal(row.consume_idempotency_key, input.idempotencyKey);
+
+  assert.throws(() => consumeApproval(db, input), /already consumed|invalid/);
+  assert.throws(
+    () => consumeApproval(db, { ...input, idempotencyKey: 'different-key' }),
+    /already consumed|invalid/,
+    'retry with a different idempotency key must not consume twice',
+  );
+  const actions = approvalAuditRows(db, requested.id).map((r) => r.action);
+  assert.deepEqual(actions, ['approval.requested', 'approval.approved', 'approval.consumed']);
+});
+
+test('changed payload, expired approval, and wrong code are rejected', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const consumeInput = consumeInputFor(requested.id, decided.code, cashier);
+
+  const wrongCode = decided.code === '000000' ? '000001' : '000000';
+  const changedPayload = { ...SALE_PAYLOAD, payments: [{ channelCode: 'cash', bankId: null, amount: '99999' }] };
+  assert.throws(() => consumeApproval(db, { ...consumeInput, payload: changedPayload }), /payload/);
+  assert.equal(approvalRow(db, requested.id).status, 'approved', 'payload mismatch must not consume');
+
+  assert.throws(() => consumeApproval(db, { ...consumeInput, code: wrongCode }), /invalid approval code/);
+  assert.equal(approvalRow(db, requested.id).status, 'approved', 'wrong code must not consume');
+
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), requested.id);
+  assert.throws(() => consumeApproval(db, consumeInput), /expired/);
+  assert.equal(approvalRow(db, requested.id).status, 'expired');
+  assert.equal(approvalRow(db, requested.id).consumed_at, null);
+});
+
+test('wrong attempts count atomically and lock at exactly 5 even for the correct code', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const correctCode = decided.code ?? '';
+  const wrongCode = correctCode === '000000' ? '000001' : '000000';
+  const input = consumeInputFor(requested.id, wrongCode, cashier);
+
+  for (let attempt = 1; attempt <= 4; attempt += 1) {
+    assert.throws(() => validateApprovalForConsumption(db, input), /invalid approval code/);
+    assert.equal(approvalRow(db, requested.id).wrong_attempts, attempt, `attempt ${attempt} must be counted`);
+    assert.equal(approvalRow(db, requested.id).status, 'approved');
+  }
+  assert.throws(() => validateApprovalForConsumption(db, input), /invalid approval code/);
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 5, 'fifth wrong attempt reaches the lockout threshold');
+
+  assert.throws(
+    () => validateApprovalForConsumption(db, { ...input, code: correctCode }),
+    /locked/,
+    'even the correct code is invalid after lockout',
+  );
+  assert.throws(() => consumeApproval(db, { ...input, code: correctCode }), /locked/);
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 5, 'locked approvals do not count further attempts');
+  assert.equal(approvalRow(db, requested.id).status, 'approved', 'lockout does not change lifecycle status');
+
+  const denialAudits = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consume_denied');
+  assert.equal(denialAudits.length, 5, 'every wrong code attempt is audited');
+  for (const audit of denialAudits) {
+    assert.equal(audit.after_json.includes(wrongCode), false, 'audit must not leak the attempted code');
+  }
+});
+
+test('wrong-attempt increments commit independently even though validation throws', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const wrongCode = decided.code === '111111' ? '111112' : '111111';
+
+  assert.throws(() => validateApprovalForConsumption(db, consumeInputFor(requested.id, wrongCode, cashier)), /invalid approval code/);
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 1, 'increment persists after the throwing preflight');
+
+  const payloadMismatchInput = { ...consumeInputFor(requested.id, wrongCode, cashier), payload: { ...SALE_PAYLOAD, cashSessionId: 99 } };
+  assert.throws(() => validateApprovalForConsumption(db, payloadMismatchInput), /payload/);
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 1, 'payload mismatch is not a code guess and must not increment');
+  const denialAudits = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consume_denied');
+  assert.equal(denialAudits.length, 2, 'wrong code and payload mismatch denials are both audited');
+  assert.equal(denialAudits[1].reason, 'approval payload mismatch');
+  assert.ok(denialAudits[1].after_json.includes('attemptedPayloadHash'), 'denial audit stores the attempted hash, not payload contents');
+  assert.equal(denialAudits[1].after_json.includes('harga khusus'), false, 'denial audit must not embed payload contents');
+});
+
+test('validateApprovalForConsumption preflight passes without mutating and refuses caller transactions', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const input = consumeInputFor(requested.id, decided.code, cashier);
+
+  assert.doesNotThrow(() => validateApprovalForConsumption(db, input));
+  const row = approvalRow(db, requested.id);
+  assert.equal(row.status, 'approved', 'preflight must not consume');
+  assert.equal(row.wrong_attempts, 0, 'preflight with correct code must not increment');
+  assert.equal(row.consumed_at, null);
+
+  db.exec('BEGIN IMMEDIATE');
+  assert.throws(() => validateApprovalForConsumption(db, input), /transaction/);
+  db.exec('ROLLBACK');
+});
+
+test('consume inside business transaction rolls back with business failure and commits with success', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+
+  const first = requestAndApprove(db, cashier, owner);
+  assert.throws(() => transacted(db, () => {
+    consumeApproval(db, consumeInputFor(first.requested.id, first.decided.code, cashier));
+    db.prepare("INSERT INTO items(id, sku, name, price) VALUES (900, 'RB1', 'rollback item', 100)").run();
+    throw new Error('business posting failed');
+  }), /business posting failed/);
+  const rolledBack = approvalRow(db, first.requested.id);
+  assert.equal(rolledBack.status, 'approved', 'failed business transaction must leave approval consumable');
+  assert.equal(rolledBack.consumed_at, null);
+  assert.equal(
+    approvalAuditRows(db, first.requested.id).filter((r) => r.action === 'approval.consumed').length,
+    0,
+    'consume audit must roll back with the business transaction',
+  );
+  assert.equal(countWhere(db, 'items', 'id = 900'), 0);
+
+  const second = requestAndApprove(db, cashier, owner);
+  transacted(db, () => {
+    consumeApproval(db, consumeInputFor(second.requested.id, second.decided.code, cashier));
+    db.prepare("INSERT INTO items(id, sku, name, price) VALUES (901, 'OK1', 'committed item', 100)").run();
+  });
+  assert.equal(approvalRow(db, second.requested.id).status, 'consumed');
+  assert.equal(countWhere(db, 'items', 'id = 901'), 1);
+  assert.equal(
+    approvalAuditRows(db, second.requested.id).filter((r) => r.action === 'approval.consumed').length,
+    1,
+    'consume and audit commit together',
+  );
+});
+
+test('consume retry after business rollback still works with the same exact input', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const input = consumeInputFor(requested.id, decided.code, cashier);
+
+  assert.throws(() => transacted(db, () => {
+    consumeApproval(db, input);
+    throw new Error('posting failure');
+  }), /posting failure/);
+  assert.equal(approvalRow(db, requested.id).status, 'approved');
+
+  const consumed = consumeApproval(db, input);
+  assert.equal(consumed.status, 'consumed', 'exact retry after rollback is allowed within expiry');
+});
+
+test('audit write failure rolls back the approval state change atomically', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+
+  db.exec(`CREATE TRIGGER reject_audit_test BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit forced failure'); END`);
+  assert.throws(() => requestApproval(db, cashier, saleRequestInput()), /forced failure/);
+  assert.equal(countApprovals(db), 0, 'request must not exist when its audit fails');
+
+  db.exec('DROP TRIGGER reject_audit_test');
+  const requestedForDecide = requestApproval(db, cashier, saleRequestInput());
+  db.exec(`CREATE TRIGGER reject_audit_test BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit forced failure'); END`);
+  assert.throws(() => decideApproval(db, owner, requestedForDecide.id, 'approve', 'ok'), /forced failure/);
+  db.exec('DROP TRIGGER reject_audit_test');
+  const undecidedRow = approvalRow(db, requestedForDecide.id);
+  assert.equal(undecidedRow.status, 'pending', 'decision state change must roll back when its audit fails');
+  assert.equal(undecidedRow.code_hash, null, 'no code material may persist when the decision audit fails');
+
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  db.exec(`CREATE TRIGGER reject_audit_test BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit forced failure'); END`);
+  assert.throws(() => consumeApproval(db, consumeInputFor(requested.id, decided.code, cashier)), /forced failure/);
+  db.exec('DROP TRIGGER reject_audit_test');
+  const row = approvalRow(db, requested.id);
+  assert.equal(row.status, 'approved', 'consume state change must roll back when its audit fails');
+  assert.equal(row.consumed_at, null);
+});
+
+test('consume validates actor session, action type, input shape, and allows non-requester cashier with exact payload', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const otherCashier = seedCashier(db, '-2');
+  const owner = seedOwner(db);
+  const noRole = seedActor(db, { userId: 'norole', username: 'norole', roleKey: null });
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+
+  assert.throws(
+    () => consumeApproval(db, consumeInputFor(requested.id, decided.code, noRole)),
+    /access denied/,
+    'actor without valid capability context cannot consume',
+  );
+  assert.throws(
+    () => consumeApproval(db, { ...consumeInputFor(requested.id, decided.code, cashier), actionType: 'inventory.adjust.create' }),
+    /action type/,
+  );
+  assert.equal(approvalRow(db, requested.id).status, 'approved', 'rejected consume attempts leave the approval consumable');
+  assert.ok(otherCashier.userId !== cashier.userId);
+});
+
+test('non-requester cashier can consume the exact transaction and pin sessions can consume', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const otherCashier = seedCashier(db, '-2');
+  const pinCashier = seedActor(db, {
+    userId: 'pin-cashier',
+    username: 'pincashier',
+    roleKey: 'cashier',
+    deviceType: 'counter',
+    locationId: 1,
+    credentialKind: 'pin',
+  });
+  const owner = seedOwner(db);
+
+  const first = requestAndApprove(db, cashier, owner);
+  const consumedByOther = consumeApproval(db, consumeInputFor(first.requested.id, first.decided.code, otherCashier, {
+    idempotencyKey: 'consume-other-cashier',
+  }));
+  assert.equal(consumedByOther.status, 'consumed', 'approval binds the exact transaction, not the requester identity');
+
+  const second = requestAndApprove(db, cashier, owner);
+  const consumedByPin = consumeApproval(db, consumeInputFor(second.requested.id, second.decided.code, pinCashier, {
+    idempotencyKey: 'consume-pin-cashier',
+  }));
+  assert.equal(consumedByPin.status, 'consumed', 'PIN-scope cashier sessions can consume counter approvals');
+});
+
+test('consume input validation rejects malformed input before touching state', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const base = consumeInputFor(requested.id, decided.code, cashier);
+
+  assert.throws(() => consumeApproval(db, { ...base, approvalId: '' }), /approval id/i);
+  assert.throws(() => consumeApproval(db, { ...base, code: undefined }), /code/);
+  assert.throws(() => consumeApproval(db, { ...base, idempotencyKey: '' }), /idempotency/);
+  assert.throws(() => consumeApproval(db, { ...base, approvalId: 'apr-missing' }), /not found/);
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 0);
+  assert.equal(approvalRow(db, requested.id).status, 'approved');
+});
+
+// ---------------------------------------------------------------------------
+// state machine: cancel, revoke, expire
+// ---------------------------------------------------------------------------
+
+test('requester can cancel own pending request and cancellation is audited', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const otherCashier = seedCashier(db, '-2');
+  const owner = seedOwner(db);
+  const requested = requestApproval(db, cashier, saleRequestInput());
+
+  assert.throws(() => cancelApproval(db, otherCashier, requested.id), /requester|access denied/);
+  cancelApproval(db, cashier, requested.id);
+  assert.equal(approvalRow(db, requested.id).status, 'cancelled');
+  assert.deepEqual(approvalAuditRows(db, requested.id).map((r) => r.action), ['approval.requested', 'approval.cancelled']);
+
+  assert.throws(() => cancelApproval(db, cashier, requested.id), /pending/, 'cancel is terminal and cannot repeat');
+  assert.throws(() => decideApproval(db, owner, requested.id, 'approve', 'too late'), /pending/);
+});
+
+test('cancel of approved approval is illegal and revoke requires decide permission', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+
+  assert.throws(() => cancelApproval(db, cashier, requested.id), /pending/, 'approved approvals cannot be cancelled');
+  assert.throws(() => revokeApproval(db, cashier, requested.id, 'cashier tries'), /access denied/);
+
+  revokeApproval(db, owner, requested.id, 'transaksi dibatalkan pelanggan');
+  const row = approvalRow(db, requested.id);
+  assert.equal(row.status, 'revoked');
+  assert.equal(row.revoked_by, owner.userId);
+  assert.equal(row.revoke_reason, 'transaksi dibatalkan pelanggan');
+  assert.deepEqual(
+    approvalAuditRows(db, requested.id).map((r) => r.action),
+    ['approval.requested', 'approval.approved', 'approval.revoked'],
+  );
+  assert.throws(
+    () => consumeApproval(db, consumeInputFor(requested.id, decided.code, cashier)),
+    /revoked/,
+    'revoked approval cannot be consumed even with correct code',
+  );
+  assert.throws(() => revokeApproval(db, owner, requested.id, 'again'), /pending|approved/, 'revocation is terminal');
+});
+
+test('revoke of consumed approval is illegal', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  consumeApproval(db, consumeInputFor(requested.id, decided.code, cashier));
+  assert.throws(() => revokeApproval(db, owner, requested.id, 'too late'), /pending|approved/);
+  assert.equal(approvalRow(db, requested.id).status, 'consumed');
+});
+
+test('expireApprovals lazily expires pending and approved approvals exactly at the boundary with audit', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+
+  const pending = requestApproval(db, cashier, saleRequestInput());
+  const approvedPair = requestAndApprove(db, cashier, owner);
+  const consumedPair = requestAndApprove(db, cashier, owner);
+  consumeApproval(db, consumeInputFor(consumedPair.requested.id, consumedPair.decided.code, cashier));
+
+  const pendingExpiry = approvalRow(db, pending.id).expires_at;
+  const approvedExpiry = approvalRow(db, approvedPair.requested.id).expires_at;
+
+  const beforeBoundary = new Date(Date.parse(pendingExpiry) - 1).toISOString();
+  assert.equal(expireApprovals(db, beforeBoundary), 0, 'one millisecond before expiry nothing expires');
+  assert.equal(approvalRow(db, pending.id).status, 'pending');
+
+  assert.equal(expireApprovals(db, pendingExpiry), 1, 'exactly at expiry time the approval is expired');
+  assert.equal(approvalRow(db, pending.id).status, 'expired');
+
+  assert.equal(expireApprovals(db, approvedExpiry), 1);
+  assert.equal(approvalRow(db, approvedPair.requested.id).status, 'expired', 'approved approvals expire too');
+  assert.equal(approvalRow(db, consumedPair.requested.id).status, 'consumed', 'consumed approvals never expire');
+  assert.equal(expireApprovals(db, approvedExpiry), 0, 'expiry is idempotent');
+
+  const pendingAudits = approvalAuditRows(db, pending.id);
+  assert.equal(pendingAudits.at(-1)?.action, 'approval.expired');
+  assert.equal(pendingAudits.at(-1)?.actor_user_id, null, 'expiry is a system event');
+  const approvedAudits = approvalAuditRows(db, approvedPair.requested.id);
+  assert.deepEqual(approvedAudits.map((r) => r.action), ['approval.requested', 'approval.approved', 'approval.expired']);
+
+  assert.throws(
+    () => consumeApproval(db, consumeInputFor(approvedPair.requested.id, approvedPair.decided.code, cashier)),
+    /expired/,
+  );
+});
+
+test('consume and preflight reject pending and rejected approvals without side effects', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+
+  const pending = requestApproval(db, cashier, saleRequestInput());
+  assert.throws(
+    () => consumeApproval(db, consumeInputFor(pending.id, '123456', cashier)),
+    /pending/,
+    'pending approval has no usable code and cannot be consumed',
+  );
+  assert.equal(approvalRow(db, pending.id).status, 'pending');
+  assert.equal(approvalRow(db, pending.id).wrong_attempts, 0, 'no code exists so no attempt is counted');
+
+  const rejected = requestApproval(db, cashier, saleRequestInput());
+  decideApproval(db, owner, rejected.id, 'reject', 'tidak bisa');
+  assert.throws(
+    () => validateApprovalForConsumption(db, consumeInputFor(rejected.id, '123456', cashier)),
+    /rejected/,
+  );
+  assert.throws(
+    () => consumeApproval(db, consumeInputFor(rejected.id, '123456', cashier)),
+    /rejected/,
+  );
+  assert.equal(approvalRow(db, rejected.id).wrong_attempts, 0);
+  assert.equal(
+    approvalAuditRows(db, rejected.id).filter((r) => r.action === 'approval.consume_denied').length,
+    0,
+    'non-approved consume rejections are state errors, not code guesses',
+  );
+});
+
+test('wrong attempt on expired approval fails as expired without counting', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested } = requestAndApprove(db, cashier, owner);
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), requested.id);
+  assert.throws(
+    () => validateApprovalForConsumption(db, consumeInputFor(requested.id, '000000', cashier)),
+    /expired/,
+  );
+  assert.equal(approvalRow(db, requested.id).wrong_attempts, 0);
+});
+
+test('expireApprovals validates nowIso and is a no-op when nothing is expired', () => {
+  const db = openDb();
+  assert.throws(() => expireApprovals(db, 'not-a-date'), /date/i);
+  assert.doesNotThrow(() => expireApprovals(db));
+  assert.equal(expireApprovals(db), 0);
+});

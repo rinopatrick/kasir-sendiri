@@ -32,7 +32,7 @@ import {
   rotateSessionForCredentialChange,
 } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext, IssuedSession } from '../identity/types.ts';
-import { PostingPermissionError, type Actor, type PostingPolicy } from '../posting.ts';
+import { PostingPermissionError, type Actor, type PostingAuditContext, type PostingPolicy } from '../posting.ts';
 import { closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
@@ -690,6 +690,14 @@ function domainActor(db: DatabaseSync, actor: ActorContext, locationId: number |
   };
 }
 
+function postingAuditContext(actor: ActorContext, context: RouteContext): PostingAuditContext {
+  return {
+    locationId: actor.locationId,
+    isRemote: actor.isRemote,
+    networkContext: context.networkContext,
+  };
+}
+
 interface AuthenticatedDenialWindow {
   startedAt: number;
   audited: number;
@@ -962,7 +970,7 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
       idempotencyKey: text(body, 'idempotencyKey'),
       lines: body.lines as SaleDocumentLine[],
       payments: body.payments as PaymentInput[],
-    }, readPostingPolicy(context.db));
+    }, readPostingPolicy(context.db), postingAuditContext(actor, context));
     return { status: 201, body: result };
   });
 }
@@ -981,7 +989,7 @@ function handleTransfer(context: RouteContext): { status: number; body: unknown 
       deviceId: actor.deviceId,
       idempotencyKey: text(body, 'idempotencyKey'),
       note: optionalText(body, 'note'),
-    }, readPostingPolicy(context.db));
+    }, readPostingPolicy(context.db), postingAuditContext(actor, context));
     return { status: 201, body: listTransfers(context.db).find((transfer) => transfer.refId === result.refId) };
   });
 }

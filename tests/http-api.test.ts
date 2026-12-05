@@ -455,6 +455,10 @@ test('negative-stock override is reachable only after audited business config en
   const overrideAudits = db.prepare("SELECT * FROM audit_events WHERE action = 'inventory.negative_stock.override'").all() as Array<Record<string, unknown>>;
   assert.equal(overrideAudits.length, 1);
   assert.equal(overrideAudits[0].actor_user_id, 'usr_negative_stock_cashier');
+  const overrideNetwork = JSON.parse(String(overrideAudits[0].network_context_json)) as Record<string, unknown>;
+  assert.equal(overrideNetwork.isLoopback, true);
+  assert.equal(overrideNetwork.transport, 'http');
+  assert.equal(typeof overrideNetwork.remoteAddress, 'string');
 
   // Restore a positive costed stock position so the disabled-policy probe reaches
   // the stock guard rather than the domain's unknown-cost validation.

@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { postTransfer, transacted, type Actor, type PostingPolicy, type PostingResult } from './posting.ts';
+import { postTransfer, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
 
 export interface TransferRecord {
   refId: string; itemId: number; qty: number; fromLoc: number; toLoc: number;
@@ -19,13 +19,13 @@ function assertInput(input: InstantTransferInput): void {
   if (!Number.isFinite(input.qty) || input.qty <= 0) throw new Error('qty must be positive');
   if (input.fromLoc === input.toLoc) throw new Error('transfer locations must differ');
 }
-export function postInstantTransfer(db: DatabaseSync, input: InstantTransferInput, policy: PostingPolicy): InstantTransferResult {
+export function postInstantTransfer(db: DatabaseSync, input: InstantTransferInput, policy: PostingPolicy, auditContext: PostingAuditContext = {}): InstantTransferResult {
   assertInput(input);
   return transacted(db, () => {
     const result = postTransfer(db, {
       itemId: input.itemId, fromLocationId: input.fromLoc, toLocationId: input.toLoc, qty: input.qty,
       actor: input.actor, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey, note: input.note,
-    }, policy);
+    }, policy, auditContext);
     const row = db.prepare('SELECT ref_id FROM movements WHERE id = ?').get(result.movementIds[0]) as { ref_id: string };
     return { ...result, refId: row.ref_id };
   });

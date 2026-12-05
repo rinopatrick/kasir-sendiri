@@ -115,7 +115,7 @@ export function listOpenDrawerSessions(db: DatabaseSync, deviceId: string, locat
     .all(deviceId, ...locationIds) as Array<Record<string, unknown>>).map(sessionFrom);
 }
 
-export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, policy: PostingPolicy): SaleDocumentResult {
+export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, policy: PostingPolicy, auditContext: PostingAuditContext = {}): SaleDocumentResult {
   assertId(input.locationId, 'locationId'); assertId(input.cashSessionId, 'cashSessionId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
   if (!Array.isArray(input.lines) || input.lines.length === 0) throw new Error('sale lines required');
   if (!Array.isArray(input.payments) || input.payments.length === 0) throw new Error('payments required');
@@ -152,7 +152,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
         itemId: line.itemId, locationId: input.locationId, qty: line.qty, unitPrice: line.unitPrice,
         discountPercent: line.discountPercent, actor: input.actor, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKey}:line:${index}`, refId, note: input.note,
-      }, policy);
+      }, policy, auditContext);
       movementIds.push(...posted.movementIds);
     });
     const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')

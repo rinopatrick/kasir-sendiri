@@ -184,6 +184,7 @@ function auditNegativeStockOverride(
   idempotencyKey: string,
   operation: 'sale' | 'transfer' | 'adjust' | 'reversal',
   override: NegativeStockOverride,
+  auditContext: PostingAuditContext = {},
 ): void {
   writeAuditEvent(db, {
     actor: {
@@ -191,7 +192,7 @@ function auditNegativeStockOverride(
       sessionId: actor.sessionId,
       deviceId: actor.deviceId ?? deviceId,
       locationId: override.locationId,
-      isRemote: null,
+      isRemote: auditContext.isRemote ?? null,
     },
     action: 'inventory.negative_stock.override',
     objectType: 'inventory_item',
@@ -206,6 +207,7 @@ function auditNegativeStockOverride(
       availableQty: override.availableQty,
     },
     correlationId: idempotencyKey,
+    networkContext: auditContext.networkContext,
   });
 }
 function averageCost(db: DatabaseSync, itemId: number): number {
@@ -249,7 +251,7 @@ export function postPurchase(db: DatabaseSync, input: PurchasePosting): PostingR
   })] }));
 }
 
-export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPolicy): PostingResult {
+export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPolicy, auditContext: PostingAuditContext = {}): PostingResult {
   assertBase(input); assertId(input.locationId, 'locationId'); assertPositiveQty(input.qty); assertPolicy(policy);
   const discountPercent = input.discountPercent ?? 0;
   assertFinite(discountPercent, 'discountPercent'); assertFinite(input.unitPrice, 'unitPrice');
@@ -279,12 +281,12 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
       refId: input.refId ?? nextDocumentRef(db, 'JL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost: cost, unitPrice: input.unitPrice, discountPercent, note: input.note,
     });
-    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'sale', negativeOverride);
+    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'sale', negativeOverride, auditContext);
     return { movementIds: [movementId] };
   });
 }
 
-export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: PostingPolicy): PostingResult {
+export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: PostingPolicy, auditContext: PostingAuditContext = {}): PostingResult {
   assertBase(input); assertId(input.fromLocationId, 'fromLocationId'); assertId(input.toLocationId, 'toLocationId'); assertPositiveQty(input.qty); assertPolicy(policy);
   if (input.fromLocationId === input.toLocationId) throw new Error('transfer locations must differ');
   requirePostingPermission(input.actor, 'inventory.transfer.create');
@@ -300,7 +302,7 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
       type: 'transfer', itemId: input.itemId, qty: input.qty, fromLoc: input.fromLocationId, toLoc: input.toLocationId,
       refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:in`, actorId: input.actor.id, unitCost: cost, note: input.note,
     });
-    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'transfer', negativeOverride);
+    if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, input.idempotencyKey, 'transfer', negativeOverride, auditContext);
     return { movementIds: [outId, inId] };
   });
 }

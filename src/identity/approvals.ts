@@ -14,6 +14,8 @@ const MAX_CODE_EXPIRY_MINUTES = 15;
 const DEFAULT_MAX_WRONG_ATTEMPTS = 5;
 const MAX_WRONG_ATTEMPTS_BOUND = 5;
 const ACTION_TYPE_PATTERN = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
+const APPROVAL_IDENTIFIER_MAX_LENGTH = 128;
+const APPROVAL_REASON_MAX_LENGTH = 500;
 const ACCESS_DENIED_MESSAGE = 'access denied';
 const VALIDATION_MARKER_PREFIX = 'approval-validation:v1';
 const VALIDATION_MARKER_NONCE_LENGTH = 36;
@@ -117,8 +119,30 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-function isValidActionType(actionType: unknown): actionType is string {
-  return typeof actionType === 'string' && ACTION_TYPE_PATTERN.test(actionType);
+function assertMaxStringLength(value: string, maximum: number, label: string): void {
+  // Audit payload/filter caps are expressed in JavaScript UTF-16 code units;
+  // use the same unit here so approval strings cannot bypass adjacent audit caps.
+  if (value.length > maximum) throw new TypeError(`${label} must be at most ${maximum} characters`);
+}
+
+function assertIdentifierLength(value: string, label: string): void {
+  assertMaxStringLength(value, APPROVAL_IDENTIFIER_MAX_LENGTH, label);
+}
+
+function assertApprovalIdInput(approvalId: unknown): asserts approvalId is string {
+  if (typeof approvalId !== 'string' || approvalId.trim().length === 0) throw new TypeError('approval id must be non-empty');
+  assertIdentifierLength(approvalId, 'approval id');
+}
+
+function assertReasonInput(reason: unknown, label: string): asserts reason is string {
+  if (typeof reason !== 'string' || reason.trim().length === 0) throw new TypeError(`${label} must be non-empty`);
+  assertMaxStringLength(reason, APPROVAL_REASON_MAX_LENGTH, label);
+}
+
+function assertValidActionType(actionType: unknown): asserts actionType is string {
+  if (typeof actionType !== 'string' || actionType.length === 0) throw new TypeError('approval action type is invalid');
+  assertIdentifierLength(actionType, 'approval action type');
+  if (!ACTION_TYPE_PATTERN.test(actionType)) throw new TypeError('approval action type is invalid');
 }
 
 function readApproval(db: DatabaseSync, approvalId: string): ApprovalRow | undefined {
@@ -265,12 +289,35 @@ function assertCapability(db: DatabaseSync, actor: ActorContext, key: string): v
   if (!access.allowed) throw new Error(ACCESS_DENIED_MESSAGE);
 }
 
-function assertValidActorShape(actor: unknown): asserts actor is ActorContext {
+function snapshotValidActor(actor: unknown): ActorContext {
   if (typeof actor !== 'object' || actor === null) throw new TypeError('actor must be an object');
   const candidate = actor as Partial<ActorContext>;
-  if (typeof candidate.userId !== 'string' || typeof candidate.sessionId !== 'string' || typeof candidate.deviceId !== 'string') {
+  const userId = candidate.userId;
+  const sessionId = candidate.sessionId;
+  const deviceId = candidate.deviceId;
+  if (typeof userId !== 'string' || typeof sessionId !== 'string' || typeof deviceId !== 'string') {
     throw new TypeError('actor context is incomplete');
   }
+  assertIdentifierLength(userId, 'actor user id');
+  assertIdentifierLength(sessionId, 'actor session id');
+  assertIdentifierLength(deviceId, 'actor device id');
+  // Snapshot the actor once after validation. The three identifiers above are
+  // the actor strings this service persists; copying the context into a private
+  // plain object prevents mutating getters from presenting a short validated
+  // value and a different oversized value to later authorization/audit use.
+  return {
+    userId,
+    username: candidate.username,
+    displayName: candidate.displayName,
+    sessionId,
+    deviceId,
+    deviceType: candidate.deviceType,
+    locationId: candidate.locationId,
+    roles: candidate.roles,
+    isRemote: candidate.isRemote,
+    authVersion: candidate.authVersion,
+    credentialKind: candidate.credentialKind,
+  } as ActorContext;
 }
 
 // ---------------------------------------------------------------------------
@@ -279,24 +326,31 @@ function assertValidActorShape(actor: unknown): asserts actor is ActorContext {
 
 export function requestApproval(db: DatabaseSync, actor: ActorContext, input: ApprovalRequestInput): ApprovalRecord {
   if (typeof input !== 'object' || input === null) throw new TypeError('approval request input must be an object');
-  if (!isValidActionType(input.actionType)) throw new TypeError('approval action type is invalid');
-  if (!isPlainObject(input.payload)) throw new TypeError('approval payload must be a plain object');
-  if (typeof input.reason !== 'string' || input.reason.trim().length === 0) throw new TypeError('approval request reason must be non-empty');
-  if (input.summary !== undefined && !isPlainObject(input.summary)) throw new TypeError('approval summary must be a plain object');
-  assertValidActorShape(actor);
+  // Snapshot caller-controlled scalar fields before validating them. Validated
+  // local primitives, rather than repeatable object getters, are what all later
+  // persistence and audit writes use.
+  const actionType = input.actionType;
+  const payload = input.payload;
+  const reasonInput = input.reason;
+  const summary = input.summary;
+  assertValidActionType(actionType);
+  if (!isPlainObject(payload)) throw new TypeError('approval payload must be a plain object');
+  assertReasonInput(reasonInput, 'approval request reason');
+  if (summary !== undefined && !isPlainObject(summary)) throw new TypeError('approval summary must be a plain object');
+  actor = snapshotValidActor(actor);
   assertCapability(db, actor, 'approval.request');
 
-  const reason = input.reason.trim();
+  const reason = reasonInput.trim();
   // Canonicalize the requester-controlled summary once as well. Besides making
   // mutation-safe plain JSON the stored form, this applies the same depth,
   // breadth/item, string, node, key, and serialized-byte rejection caps as the
   // payload contract instead of truncating and hiding oversized context.
-  const requesterSummary = canonicalSummaryObject(input.summary);
+  const requesterSummary = canonicalSummaryObject(summary);
   // Canonicalize exactly once: both the stored snapshot and the bound hash derive
   // from this single representation, so a mutating getter cannot split them.
-  const payloadSnapshot = canonicalJson(input.payload);
+  const payloadSnapshot = canonicalJson(payload);
   const payloadHash = sha256Hex(payloadSnapshot);
-  const payloadSummary = { ...requesterSummary, actionType: input.actionType, reason };
+  const payloadSummary = { ...requesterSummary, actionType, reason };
 
   return withinTransaction(db, () => {
     const id = `${APPROVAL_ID_PREFIX}${randomUUID()}`;
@@ -311,7 +365,7 @@ export function requestApproval(db: DatabaseSync, actor: ActorContext, input: Ap
       ) VALUES (?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
-      input.actionType,
+      actionType,
       CANONICAL_PAYLOAD_VERSION,
       payloadHash,
       payloadSnapshot,
@@ -331,7 +385,7 @@ export function requestApproval(db: DatabaseSync, actor: ActorContext, input: Ap
       objectId: id,
       outcome: 'success',
       approvalId: id,
-      after: { approvalId: id, actionType: input.actionType, status: 'pending', payloadHash, reason, expiresAt },
+      after: { approvalId: id, actionType, status: 'pending', payloadHash, reason, expiresAt },
     });
     const row = readApproval(db, id);
     if (!row) throw new Error('approval insert failed');
@@ -354,10 +408,10 @@ export function decideApproval(
   decision: 'approve' | 'reject',
   reason: string,
 ): { approval: ApprovalRecord; code?: string } {
-  if (typeof approvalId !== 'string' || approvalId.trim().length === 0) throw new TypeError('approval id must be non-empty');
+  assertApprovalIdInput(approvalId);
   if (decision !== 'approve' && decision !== 'reject') throw new TypeError('approval decision must be approve or reject');
-  if (typeof reason !== 'string' || reason.trim().length === 0) throw new TypeError('approval decision reason must be non-empty');
-  assertValidActorShape(actor);
+  assertReasonInput(reason, 'approval decision reason');
+  actor = snapshotValidActor(actor);
   const normalizedReason = reason.trim();
 
   const outcome = withinTransaction(db, (): DecisionOutcome => {
@@ -466,22 +520,31 @@ interface NormalizedConsumeInput {
 
 function validateConsumeInputShape(input: ApprovalConsumeInput): NormalizedConsumeInput {
   if (typeof input !== 'object' || input === null) throw new TypeError('approval consume input must be an object');
-  if (typeof input.approvalId !== 'string' || input.approvalId.trim().length === 0) throw new TypeError('approval id must be non-empty');
+  // Snapshot every caller-controlled scalar exactly once so the precise values
+  // validated here are the values used for lookup, marker binding, persistence,
+  // and audit correlation later.
+  const approvalId = input.approvalId;
+  const code = input.code;
+  const actionType = input.actionType;
+  const payload = input.payload;
+  const idempotencyKey = input.idempotencyKey;
+  assertApprovalIdInput(approvalId);
   // Consume V1 always requires the one-time numeric code; there is no same-device bypass.
-  if (typeof input.code !== 'string') throw new TypeError('approval code must be a string');
-  if (!isValidActionType(input.actionType)) throw new TypeError('approval action type is invalid');
-  if (!isPlainObject(input.payload)) throw new TypeError('approval payload must be a plain object');
-  if (typeof input.idempotencyKey !== 'string' || input.idempotencyKey.trim().length === 0) {
+  if (typeof code !== 'string') throw new TypeError('approval code must be a string');
+  assertValidActionType(actionType);
+  if (!isPlainObject(payload)) throw new TypeError('approval payload must be a plain object');
+  if (typeof idempotencyKey !== 'string' || idempotencyKey.trim().length === 0) {
     throw new TypeError('consume idempotency key must be non-empty');
   }
-  assertValidActorShape(input.actor);
+  assertIdentifierLength(idempotencyKey, 'consume idempotency key');
+  const actor = snapshotValidActor(input.actor);
   return {
-    approvalId: input.approvalId,
-    code: input.code,
-    actionType: input.actionType,
-    payload: input.payload,
-    actor: input.actor,
-    idempotencyKey: input.idempotencyKey,
+    approvalId,
+    code,
+    actionType,
+    payload,
+    actor,
+    idempotencyKey,
   };
 }
 
@@ -755,8 +818,8 @@ export function consumeApproval(db: DatabaseSync, input: ApprovalConsumeInput): 
 // ---------------------------------------------------------------------------
 
 export function cancelApproval(db: DatabaseSync, actor: ActorContext, approvalId: string): ApprovalRecord {
-  if (typeof approvalId !== 'string' || approvalId.trim().length === 0) throw new TypeError('approval id must be non-empty');
-  assertValidActorShape(actor);
+  assertApprovalIdInput(approvalId);
+  actor = snapshotValidActor(actor);
   const outcome = withinTransaction(db, (): { error?: string; record?: ApprovalRecord } => {
     const deny = (message: string, after?: Record<string, unknown>): { error: string } => {
       auditCancelDenied(db, actor, approvalId, message, after);
@@ -793,9 +856,9 @@ export function cancelApproval(db: DatabaseSync, actor: ActorContext, approvalId
 }
 
 export function revokeApproval(db: DatabaseSync, actor: ActorContext, approvalId: string, reason: string): ApprovalRecord {
-  if (typeof approvalId !== 'string' || approvalId.trim().length === 0) throw new TypeError('approval id must be non-empty');
-  if (typeof reason !== 'string' || reason.trim().length === 0) throw new TypeError('approval revoke reason must be non-empty');
-  assertValidActorShape(actor);
+  assertApprovalIdInput(approvalId);
+  assertReasonInput(reason, 'approval revoke reason');
+  actor = snapshotValidActor(actor);
   const normalizedReason = reason.trim();
   const outcome = withinTransaction(db, (): { error?: string; record?: ApprovalRecord } => {
     const deny = (message: string, after?: Record<string, unknown>): { error: string } => {

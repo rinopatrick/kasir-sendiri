@@ -40,10 +40,12 @@ function seedActor(
     deviceType?: DeviceType;
     locationId?: number | null;
     credentialKind?: 'password' | 'pin';
+    sessionId?: string;
+    deviceId?: string;
   },
 ): ActorContext {
-  const deviceId = `${options.userId}-device`;
-  const sessionId = `${options.userId}-session`;
+  const deviceId = options.deviceId ?? `${options.userId}-device`;
+  const sessionId = options.sessionId ?? `${options.userId}-session`;
   const locationId = options.locationId === undefined ? null : options.locationId;
   const credentialKind = options.credentialKind ?? 'password';
   db.prepare(`
@@ -100,6 +102,9 @@ const SALE_PAYLOAD = {
   listPrices: [{ itemId: 1, unitPrice: '15000' }],
   reason: 'harga khusus pelanggan lama',
 };
+
+const IDENTIFIER_MAX_LENGTH = 128;
+const REASON_MAX_LENGTH = 500;
 
 function saleRequestInput() {
   return { actionType: 'sale.price_override', payload: SALE_PAYLOAD, reason: 'harga khusus pelanggan lama' };
@@ -381,6 +386,93 @@ test('requestApproval requires approval.request capability and validates input',
   assert.equal(auditRows(db).length, 0, 'invalid requests write no audit');
 });
 
+test('requestApproval enforces string length caps before any write and accepts exact boundaries', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const overCapIdentifier = 'a'.repeat(IDENTIFIER_MAX_LENGTH + 1);
+  const overCapReason = 'x'.repeat(REASON_MAX_LENGTH + 1);
+
+  assert.throws(
+    () => requestApproval(db, cashier, { ...saleRequestInput(), actionType: overCapIdentifier }),
+    /action type.*at most 128/,
+    'oversized action types must be rejected before request storage',
+  );
+  assert.throws(
+    () => requestApproval(db, cashier, { ...saleRequestInput(), reason: overCapReason }),
+    /request reason.*at most 500/,
+    'oversized request reasons must be rejected before request storage',
+  );
+
+  const actorCases: Array<[keyof Pick<ActorContext, 'userId' | 'sessionId' | 'deviceId'>, RegExp]> = [
+    ['userId', /actor user id.*at most 128/],
+    ['sessionId', /actor session id.*at most 128/],
+    ['deviceId', /actor device id.*at most 128/],
+  ];
+  for (const [field, error] of actorCases) {
+    assert.throws(
+      () => requestApproval(db, { ...cashier, [field]: overCapIdentifier }, saleRequestInput()),
+      error,
+      `oversized ${field} must be rejected before request/audit storage`,
+    );
+  }
+  assert.equal(countApprovals(db), 0, 'over-cap request input persists no approval');
+  assert.equal(auditRows(db).length, 0, 'over-cap request input writes no audit');
+
+  const boundaryActor = seedActor(db, {
+    userId: 'u'.repeat(IDENTIFIER_MAX_LENGTH),
+    username: 'boundary-cashier',
+    roleKey: 'cashier',
+    deviceType: 'counter',
+    locationId: 1,
+    sessionId: 's'.repeat(IDENTIFIER_MAX_LENGTH),
+    deviceId: 'd'.repeat(IDENTIFIER_MAX_LENGTH),
+  });
+  const boundary = requestApproval(db, boundaryActor, {
+    actionType: 'a'.repeat(IDENTIFIER_MAX_LENGTH),
+    payload: SALE_PAYLOAD,
+    reason: 'x'.repeat(REASON_MAX_LENGTH),
+  });
+  const row = approvalRow(db, boundary.id);
+  assert.equal(row.action_type.length, IDENTIFIER_MAX_LENGTH, 'exactly-at-cap action type is accepted');
+  assert.equal(row.request_reason.length, REASON_MAX_LENGTH, 'exactly-at-cap request reason is accepted');
+  assert.equal(row.requester_user_id.length, IDENTIFIER_MAX_LENGTH, 'exactly-at-cap actor user id is accepted');
+  assert.equal(row.requester_session_id.length, IDENTIFIER_MAX_LENGTH, 'exactly-at-cap actor session id is accepted');
+  assert.equal(row.requester_device_id.length, IDENTIFIER_MAX_LENGTH, 'exactly-at-cap actor device id is accepted');
+
+  let actionTypeReads = 0;
+  const mutableActionTypeInput = {
+    get actionType() {
+      actionTypeReads += 1;
+      return actionTypeReads === 1 ? 'sale.price_override' : overCapIdentifier;
+    },
+    payload: SALE_PAYLOAD,
+    reason: 'snapshot action type',
+  };
+  const snapshottedAction = requestApproval(db, cashier, mutableActionTypeInput);
+  assert.equal(
+    approvalRow(db, snapshottedAction.id).action_type,
+    'sale.price_override',
+    'the single validated action-type snapshot is the value that persists',
+  );
+
+  const validSnapshotReason = 'snapshot reason';
+  let reasonReads = 0;
+  const mutableReasonInput = {
+    actionType: 'sale.price_override',
+    payload: SALE_PAYLOAD,
+    get reason() {
+      reasonReads += 1;
+      return reasonReads === 1 ? validSnapshotReason : overCapReason;
+    },
+  };
+  const snapshottedReason = requestApproval(db, cashier, mutableReasonInput);
+  assert.equal(
+    approvalRow(db, snapshottedReason.id).request_reason,
+    validSnapshotReason,
+    'the single validated reason snapshot is the value that persists',
+  );
+});
+
 // ---------------------------------------------------------------------------
 // decide approval
 // ---------------------------------------------------------------------------
@@ -456,6 +548,40 @@ test('decideApproval rejects self-decision, missing permission, and invalid inpu
   assert.throws(() => decideApproval(db, owner, requested.id, 'maybe' as any, 'bad decision'), /decision/);
   assert.throws(() => decideApproval(db, owner, 'apr-does-not-exist', 'approve', 'missing'), /not found/);
   assert.equal(approvalRow(db, requested.id).status, 'pending');
+});
+
+test('decideApproval enforces approval id and reason caps before writes and accepts exact boundaries', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const requested = requestApproval(db, cashier, saleRequestInput());
+  const auditCountBefore = auditRows(db).length;
+  const overCapIdentifier = 'a'.repeat(IDENTIFIER_MAX_LENGTH + 1);
+
+  assert.throws(
+    () => decideApproval(db, owner, overCapIdentifier, 'approve', 'ok'),
+    /approval id.*at most 128/,
+    'oversized approval ids must be rejected before even a denial audit can copy them',
+  );
+  assert.throws(
+    () => decideApproval(db, owner, requested.id, 'approve', 'x'.repeat(REASON_MAX_LENGTH + 1)),
+    /decision reason.*at most 500/,
+    'oversized decision reasons must be rejected before decision storage',
+  );
+  assert.equal(auditRows(db).length, auditCountBefore, 'over-cap decision input writes no audit');
+  assert.equal(approvalRow(db, requested.id).status, 'pending', 'over-cap decision input does not mutate state');
+
+  assert.throws(
+    () => decideApproval(db, owner, 'a'.repeat(IDENTIFIER_MAX_LENGTH), 'approve', 'ok'),
+    /not found/,
+    'exactly-at-cap approval id passes shape validation',
+  );
+  assert.equal(auditRows(db).length, auditCountBefore + 1, 'the in-cap missing-id denial remains auditable');
+
+  const exactReason = 'x'.repeat(REASON_MAX_LENGTH);
+  const decided = decideApproval(db, owner, requested.id, 'approve', exactReason);
+  assert.equal(decided.approval.status, 'approved', 'exactly-at-cap decision reason is accepted');
+  assert.equal(approvalRow(db, requested.id).decision_reason.length, REASON_MAX_LENGTH);
 });
 
 test('decideApproval denial paths write exactly one denied audit per attempt', () => {
@@ -1027,6 +1153,75 @@ test('consume input validation rejects malformed input before touching state', (
   assert.equal(approvalRow(db, requested.id).status, 'approved');
 });
 
+test('validate and consume enforce string length caps before any write and accept exact boundaries', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const base = consumeInputFor(requested.id, decided.code, cashier);
+  const auditCountBefore = auditRows(db).length;
+  const overCapIdentifier = 'a'.repeat(IDENTIFIER_MAX_LENGTH + 1);
+  const cases: Array<{ name: string; overrides: Record<string, unknown>; error: RegExp }> = [
+    { name: 'approval id', overrides: { approvalId: overCapIdentifier }, error: /approval id.*at most 128/ },
+    { name: 'action type', overrides: { actionType: overCapIdentifier }, error: /action type.*at most 128/ },
+    { name: 'idempotency key', overrides: { idempotencyKey: overCapIdentifier }, error: /idempotency key.*at most 128/ },
+    { name: 'actor user id', overrides: { actor: { ...cashier, userId: overCapIdentifier } }, error: /actor user id.*at most 128/ },
+    { name: 'actor session id', overrides: { actor: { ...cashier, sessionId: overCapIdentifier } }, error: /actor session id.*at most 128/ },
+    { name: 'actor device id', overrides: { actor: { ...cashier, deviceId: overCapIdentifier } }, error: /actor device id.*at most 128/ },
+  ];
+
+  for (const { name, overrides, error } of cases) {
+    const input = { ...base, ...overrides } as Parameters<typeof validateApprovalForConsumption>[1];
+    assert.throws(() => validateApprovalForConsumption(db, input), error, `validate must reject oversized ${name} before writes`);
+    assert.throws(() => consumeApproval(db, input), error, `consume must reject oversized ${name} before writes`);
+  }
+  assert.equal(auditRows(db).length, auditCountBefore, 'over-cap validate/consume input writes no audit');
+  const unchanged = approvalRow(db, requested.id);
+  assert.equal(unchanged.status, 'approved');
+  assert.equal(unchanged.wrong_attempts, 0, 'over-cap input is rejected before wrong-attempt mutation');
+  assert.equal(unchanged.consume_idempotency_key, null, 'over-cap input is rejected before marker/idempotency storage');
+
+  assert.throws(
+    () => validateApprovalForConsumption(db, { ...base, approvalId: 'a'.repeat(IDENTIFIER_MAX_LENGTH) }),
+    /not found/,
+    'exactly-at-cap approval id passes consume shape validation',
+  );
+  assert.throws(
+    () => validateApprovalForConsumption(db, { ...base, actionType: 'a'.repeat(IDENTIFIER_MAX_LENGTH) }),
+    /action type mismatch/,
+    'exactly-at-cap action type passes consume shape validation',
+  );
+
+  const validSnapshotKey = 'snapshot-consume-key';
+  let idempotencyKeyReads = 0;
+  const mutableIdempotencyKeyInput = {
+    ...base,
+    get idempotencyKey() {
+      idempotencyKeyReads += 1;
+      return idempotencyKeyReads <= 3 ? validSnapshotKey : overCapIdentifier;
+    },
+  };
+  validateApprovalForConsumption(db, mutableIdempotencyKeyInput);
+  assert.ok(
+    approvalAuditRows(db, requested.id).some((row) => row.action === 'approval.consume_validated' && row.correlation_id === validSnapshotKey),
+    'the single validated idempotency-key snapshot is the value copied into audit correlation',
+  );
+
+  const boundaryKey = 'k'.repeat(IDENTIFIER_MAX_LENGTH);
+  const boundaryInput = { ...base, idempotencyKey: boundaryKey };
+  validateApprovalForConsumption(db, boundaryInput);
+  transacted(db, () => {
+    consumeApproval(db, boundaryInput);
+  });
+  const consumedRow = approvalRow(db, requested.id);
+  assert.equal(consumedRow.status, 'consumed', 'exactly-at-cap idempotency key is accepted');
+  assert.equal(consumedRow.consume_idempotency_key, boundaryKey);
+  assert.ok(
+    approvalAuditRows(db, requested.id).some((row) => row.action === 'approval.consumed' && row.correlation_id === boundaryKey),
+    'the exactly-at-cap correlation key is stored only after passing validation',
+  );
+});
+
 // ---------------------------------------------------------------------------
 // state machine: cancel, revoke, expire
 // ---------------------------------------------------------------------------
@@ -1094,6 +1289,44 @@ test('revoke of consumed approval is illegal', () => {
   consumeApproval(db, consumeInputFor(requested.id, decided.code, cashier));
   assert.throws(() => revokeApproval(db, owner, requested.id, 'too late'), /pending|approved/);
   assert.equal(approvalRow(db, requested.id).status, 'consumed');
+});
+
+test('cancel and revoke enforce string caps before writes and accept exact boundaries', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const requested = requestApproval(db, cashier, saleRequestInput());
+  const auditCountBefore = auditRows(db).length;
+  const overCapIdentifier = 'a'.repeat(IDENTIFIER_MAX_LENGTH + 1);
+
+  assert.throws(
+    () => cancelApproval(db, cashier, overCapIdentifier),
+    /approval id.*at most 128/,
+    'cancel must reject an oversized approval id before denial audit storage',
+  );
+  assert.throws(
+    () => revokeApproval(db, owner, overCapIdentifier, 'ok'),
+    /approval id.*at most 128/,
+    'revoke must reject an oversized approval id before denial audit storage',
+  );
+  assert.throws(
+    () => revokeApproval(db, owner, requested.id, 'x'.repeat(REASON_MAX_LENGTH + 1)),
+    /revoke reason.*at most 500/,
+    'oversized revoke reasons must be rejected before revocation storage',
+  );
+  assert.equal(auditRows(db).length, auditCountBefore, 'over-cap cancel/revoke input writes no audit');
+  assert.equal(approvalRow(db, requested.id).status, 'pending', 'over-cap cancel/revoke input does not mutate state');
+
+  const exactCapMissingId = 'a'.repeat(IDENTIFIER_MAX_LENGTH);
+  assert.throws(() => cancelApproval(db, cashier, exactCapMissingId), /not found/, 'exactly-at-cap cancel id passes shape validation');
+  assert.throws(() => revokeApproval(db, owner, exactCapMissingId, 'ok'), /not found/, 'exactly-at-cap revoke id passes shape validation');
+  assert.equal(auditRows(db).length, auditCountBefore + 2, 'in-cap missing-id denials remain auditable');
+
+  const exactReason = 'x'.repeat(REASON_MAX_LENGTH);
+  revokeApproval(db, owner, requested.id, exactReason);
+  const row = approvalRow(db, requested.id);
+  assert.equal(row.status, 'revoked', 'exactly-at-cap revoke reason is accepted');
+  assert.equal(row.revoke_reason.length, REASON_MAX_LENGTH);
 });
 
 test('expireApprovals lazily expires pending and approved approvals exactly at the boundary with audit', () => {

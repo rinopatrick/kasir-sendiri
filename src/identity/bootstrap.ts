@@ -24,12 +24,25 @@ export interface BootstrapOwnerResult {
 export interface BootstrapOwnerOptions {
   isRemote?: boolean;
   networkContext?: AuditNetworkContext;
+  /**
+   * Explicit local-deployment escape hatch for documented remote setup. HTTP
+   * wiring sets this only from owner-controlled process configuration; request
+   * input can never enable it.
+   */
+  allowRemoteBootstrap?: boolean;
 }
 
 export class BootstrapClosedError extends Error {
   constructor() {
     super('bootstrap closed');
     this.name = 'BootstrapClosedError';
+  }
+}
+
+export class BootstrapLoopbackError extends Error {
+  constructor() {
+    super('bootstrap requires loopback local access');
+    this.name = 'BootstrapLoopbackError';
   }
 }
 
@@ -93,6 +106,8 @@ function withImmediateTransaction<T>(db: DatabaseSync, work: () => T): T {
  * IMMEDIATE so concurrent first-boot attempts cannot both create owners.
  */
 export function bootstrapOwner(db: DatabaseSync, input: BootstrapOwnerInput, options: BootstrapOwnerOptions = {}): BootstrapOwnerResult {
+  const nonLoopback = options.isRemote === true || options.networkContext?.isLoopback === false;
+  if (nonLoopback && options.allowRemoteBootstrap !== true) throw new BootstrapLoopbackError();
   const normalized = validateInput(db, input);
   if (userCount(db) !== 0) throw new BootstrapClosedError();
   // Validate through the credential policy before entering the write transaction; no plaintext is stored.

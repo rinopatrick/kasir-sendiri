@@ -17,6 +17,12 @@ const DEFAULT_INITIAL_LOCK_MINUTES = 5;
 const MAX_LOCK_MINUTES = 60;
 const MINUTE_MS = 60_000;
 const LOCKOUT_ERROR_MESSAGE = 'login temporarily locked';
+export const LOGIN_SOURCE_THROTTLE_NAMESPACE = 'login-source';
+const DEFAULT_SOURCE_MAX_ATTEMPTS = 20;
+const MAX_SOURCE_ATTEMPTS = 30;
+const DEFAULT_SOURCE_WINDOW_SECONDS = 60;
+const MIN_SOURCE_WINDOW_SECONDS = 10;
+const MAX_SOURCE_WINDOW_SECONDS = 300;
 
 function assertPasswordString(password: string): void {
   if (typeof password !== 'string') throw new TypeError('password must be a string');
@@ -245,4 +251,73 @@ export function assertLoginAllowed(db: DatabaseSync, username: string, deviceId:
   if (row && isLockActive(row.locked_until, Date.now())) {
     throw new Error(LOCKOUT_ERROR_MESSAGE);
   }
+}
+
+export type LoginSourceAttemptDecision =
+  | { allowed: true }
+  | { allowed: false; lockedUntil: string; becameLocked: boolean };
+
+function readSourceRateConfig(db: DatabaseSync): { maxAttempts: number; windowSeconds: number } {
+  const maxAttempts = readPositiveIntegerConfig(db, 'login.sourceMaxAttempts', DEFAULT_SOURCE_MAX_ATTEMPTS, MAX_SOURCE_ATTEMPTS);
+  const configuredWindowSeconds = readPositiveIntegerConfig(db, 'login.sourceWindowSeconds', DEFAULT_SOURCE_WINDOW_SECONDS, MAX_SOURCE_WINDOW_SECONDS);
+  return {
+    maxAttempts,
+    windowSeconds: configuredWindowSeconds < MIN_SOURCE_WINDOW_SECONDS ? DEFAULT_SOURCE_WINDOW_SECONDS : configuredWindowSeconds,
+  };
+}
+
+function withImmediateTransactionIfNeeded<T>(db: DatabaseSync, work: () => T): T {
+  if (db.isTransaction) return work();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+/**
+ * Consumes one login attempt in a fixed per-device-or-source window chosen by
+ * the caller. This is deliberately separate from the per-(username, device)
+ * account lockout above: password spraying rotates usernames, but it cannot
+ * rotate an enrolled-device or server-observed source key without distinct
+ * device/network sources. Attempts are counted before any scrypt verification
+ * so reaching the ceiling blocks further CPU work. Probes while the window is
+ * closed do not extend it.
+ *
+ * Owner-tunable safe bounds are read from auth_config:
+ * - login.sourceMaxAttempts: positive integer, clamped to at most 30, default 20
+ * - login.sourceWindowSeconds: 10..300 seconds, default 60
+ */
+export function consumeLoginSourceAttempt(db: DatabaseSync, sourceKey: string): LoginSourceAttemptDecision {
+  const normalizedSourceKey = normalizeDeviceId(sourceKey);
+  return withImmediateTransactionIfNeeded(db, () => {
+    const config = readSourceRateConfig(db);
+    const nowMs = Date.now();
+    const windowMs = config.windowSeconds * 1000;
+    const row = getThrottleRow(db, LOGIN_SOURCE_THROTTLE_NAMESPACE, normalizedSourceKey);
+    if (row && isLockActive(row.locked_until, nowMs)) {
+      return { allowed: false, lockedUntil: row.locked_until as string, becameLocked: false };
+    }
+
+    const previousWindowStartMs = row === undefined ? Number.NaN : Date.parse(row.updated_at);
+    const inCurrentWindow = row !== undefined
+      && Number.isFinite(previousWindowStartMs)
+      && nowMs - previousWindowStartMs < windowMs;
+    const windowStartMs = inCurrentWindow ? previousWindowStartMs : nowMs;
+    const attempts = inCurrentWindow && row !== undefined ? Number(row.failed_count) + 1 : 1;
+    const windowStartIso = new Date(windowStartMs).toISOString();
+
+    if (attempts > config.maxAttempts) {
+      const lockedUntil = new Date(windowStartMs + windowMs).toISOString();
+      upsertThrottleRow(db, LOGIN_SOURCE_THROTTLE_NAMESPACE, normalizedSourceKey, attempts, lockedUntil, windowStartIso);
+      return { allowed: false, lockedUntil, becameLocked: true };
+    }
+
+    upsertThrottleRow(db, LOGIN_SOURCE_THROTTLE_NAMESPACE, normalizedSourceKey, attempts, null, windowStartIso);
+    return { allowed: true };
+  });
 }

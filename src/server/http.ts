@@ -2,8 +2,8 @@ import type { Server } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { requireCapability } from '../identity/authorization.ts';
-import { bootstrapOwner, BootstrapClosedError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
-import { assertLoginAllowed, clearLoginFailures, hashPassword, hashPin, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
+import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
+import { assertLoginAllowed, clearLoginFailures, consumeLoginSourceAttempt, hashPassword, hashPin, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
 import { consumeDeviceEnrollment } from '../identity/device-service.ts';
 import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
 import {
@@ -26,6 +26,7 @@ import {
   type RouteContext,
   type RouteCookie,
   type RouteDefinition,
+  type RouteLocationSelector,
 } from './router.ts';
 import { createHash } from 'node:crypto';
 
@@ -89,13 +90,61 @@ function withImmediateTransaction<T>(db: DatabaseSync, work: () => T): T {
   }
 }
 
+const SAFE_VALIDATION_MESSAGES = new Set([
+  'request body must be an object',
+  'bootstrap owner input must be an object',
+  'bootstrap owner input contains missing or unknown fields',
+  'locationId does not reference an existing location',
+  'lines and payments must be arrays',
+  'bank kind invalid',
+  'settlement bank not found or inactive',
+  'open drawer session required',
+  'drawer session location mismatch',
+  'drawer session device mismatch',
+  'sale lines required',
+  'payments required',
+  'payment channel not found or inactive',
+  'settlement bank required',
+  'settlement bank not allowed for this channel',
+  'payment total is less than sale total',
+  'qty must be positive',
+  'transfer locations must differ',
+  'insufficient stock',
+  'location not found',
+  'item not found',
+  'discount percent must be between 0 and 100',
+  'price_override permission required',
+  'negative stock override requires admin',
+  'password or pin is required',
+]);
+
+const SAFE_VALIDATION_PATTERNS = [
+  /^[A-Za-z][A-Za-z0-9._]* must be (?:a positive integer|finite|zero or positive|positive|non-empty|string|number|non-empty string)$/,
+  /^password must be at least \d+ characters$/,
+  /^PIN must be exactly \d+ digits$/,
+];
+
+function safeValidationMessage(message: string): string {
+  if (message.length > 160) return 'invalid request';
+  if (/sqlite|sql constraint|constraint failed|database is|database schema|stack trace/i.test(message)) return 'invalid request';
+  if (SAFE_VALIDATION_MESSAGES.has(message) || SAFE_VALIDATION_PATTERNS.some((pattern) => pattern.test(message))) return message;
+  return 'invalid request';
+}
+
+function safeConflictMessage(message: string): string {
+  if (/idempotency key conflict/i.test(message)) return 'idempotency key conflict';
+  if (/already exists/i.test(message)) return 'resource already exists';
+  if (/already reversed/i.test(message)) return 'resource already reversed';
+  return 'resource conflict';
+}
+
 function validationError(error: unknown): never {
   if (error instanceof ApiError) throw error;
   if (error instanceof Error) {
     if (/idempotency key conflict|already exists|already reversed/i.test(error.message)) {
-      throw new ApiError(409, 'conflict', error.message);
+      throw new ApiError(409, 'conflict', safeConflictMessage(error.message));
     }
-    throw new ApiError(400, 'validation', error.message);
+    throw new ApiError(400, 'validation', safeValidationMessage(error.message));
   }
   throw new ApiError(400, 'validation', 'invalid request');
 }
@@ -178,6 +227,10 @@ function handleBootstrapOwner(context: RouteContext): { status: number; body: Re
     const result = bootstrapOwner(context.db, context.body as BootstrapOwnerInput, {
       isRemote: context.isRemote,
       networkContext: context.networkContext,
+      // Explicit owner-controlled escape hatch for documented remote setup:
+      // set KASIR_ALLOW_REMOTE_BOOTSTRAP=1 in the server process environment.
+      // It is never read from request input and remains disabled by default.
+      allowRemoteBootstrap: process.env.KASIR_ALLOW_REMOTE_BOOTSTRAP === '1',
     });
     return {
       status: 201,
@@ -191,16 +244,38 @@ function handleBootstrapOwner(context: RouteContext): { status: number; body: Re
     };
   } catch (error) {
     if (error instanceof BootstrapClosedError) throw new ApiError(403, 'bootstrap_closed', 'bootstrap closed');
+    if (error instanceof BootstrapLoopbackError) throw new ApiError(403, 'bootstrap_requires_loopback', 'bootstrap requires loopback local access');
     validationError(error);
   }
 }
 
-function enrollmentThrottleKey(networkContext: AuditNetworkContext): { usernameKey: string; deviceKey: string } {
+function remoteThrottleSourceKey(networkContext: AuditNetworkContext): string {
   const remoteAddress = networkContext.remoteAddress ?? 'unknown-remote';
+  return `remote:${sha256Hex(remoteAddress).slice(0, 32)}`;
+}
+
+/**
+ * Chooses the anti-spraying throttle identity before any expensive credential
+ * verification. A plaintext device cookie is never stored or trusted by itself:
+ * it only selects a per-device bucket when it resolves to exactly one active
+ * enrolled device. Missing, invalid, revoked, or ambiguous device credentials
+ * fall back to the server-observed remote source so attackers cannot rotate
+ * invented device cookies to escape the ceiling.
+ */
+function loginAttemptThrottleKey(db: DatabaseSync, networkContext: AuditNetworkContext, deviceSecret: string | null): string {
+  if (typeof deviceSecret === 'string' && deviceSecret.length > 0) {
+    const rows = db.prepare('SELECT id, status FROM auth_devices WHERE secret_hash = ?')
+      .all(sha256Hex(deviceSecret)) as Array<{ id: string; status: string }>;
+    if (rows.length === 1 && rows[0].status === 'active') return `device:${rows[0].id}`;
+  }
+  return remoteThrottleSourceKey(networkContext);
+}
+
+function enrollmentThrottleKey(networkContext: AuditNetworkContext): { usernameKey: string; deviceKey: string } {
   return {
     usernameKey: ENROLLMENT_THROTTLE_NAMESPACE,
     // A keyed namespace plus a hash of the server-observed remote address avoids storing codes or client assertions.
-    deviceKey: `remote:${sha256Hex(remoteAddress).slice(0, 32)}`,
+    deviceKey: remoteThrottleSourceKey(networkContext),
   };
 }
 
@@ -261,6 +336,24 @@ function handleLogin(context: RouteContext, credentialKind: 'password' | 'pin'):
   cookies: RouteCookie[];
 } {
   const body = asRecord(context.body);
+  const sourceDecision = consumeLoginSourceAttempt(
+    context.db,
+    loginAttemptThrottleKey(context.db, context.networkContext, context.deviceSecret),
+  );
+  if (!sourceDecision.allowed) {
+    if (sourceDecision.becameLocked) {
+      writeAuditEvent(context.db, {
+        actor: null,
+        action: 'auth.login.failure',
+        objectType: 'auth_login',
+        outcome: 'denied',
+        reason: 'login source rate limited',
+        after: { credentialKind, sourceRateLimited: true },
+        networkContext: context.networkContext,
+      });
+    }
+    throw new ApiError(423, 'locked', 'login temporarily locked');
+  }
   const deviceSecret = context.deviceSecret ?? '';
   try {
     const issued = credentialKind === 'password'
@@ -341,10 +434,22 @@ function handleChangeSecret(context: RouteContext): { status: number; body: Reco
   const body = asRecord(context.body);
   const currentPassword = body.currentPassword;
   if (typeof currentPassword !== 'string' || currentPassword.length === 0) validationError(new TypeError('currentPassword must be non-empty string'));
+  try {
+    assertLoginAllowed(context.db, actor.username, actor.deviceId);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'login temporarily locked') {
+      auditReauth(context, actor, 'auth.reauth.failure', 'denied');
+      throw new ApiError(423, 'locked', 'reauthentication temporarily locked');
+    }
+    throw error;
+  }
   const user = context.db.prepare('SELECT password_verifier FROM auth_users WHERE id = ?')
     .get(actor.userId) as { password_verifier: string } | undefined;
   if (!user || !verifyPassword(currentPassword, user.password_verifier)) {
-    auditReauth(context, actor, 'auth.reauth.failure', 'denied');
+    withImmediateTransaction(context.db, () => {
+      registerLoginFailure(context.db, actor.username, actor.deviceId);
+      auditReauth(context, actor, 'auth.reauth.failure', 'denied');
+    });
     throw new ApiError(403, 'reauthentication_failed', 'reauthentication failed');
   }
 
@@ -358,6 +463,7 @@ function handleChangeSecret(context: RouteContext): { status: number; body: Reco
 
   const rotated = withImmediateTransaction(context.db, () => {
     const nowIso = new Date().toISOString();
+    clearLoginFailures(context.db, actor.username, actor.deviceId);
     if (passwordVerifier !== null) {
       context.db.prepare('UPDATE auth_users SET password_verifier = ?, must_change_password = 0, updated_at = ? WHERE id = ?')
         .run(passwordVerifier, nowIso, actor.userId);
@@ -525,8 +631,39 @@ function handleTransfer(context: RouteContext): { status: number; body: unknown 
   });
 }
 
-function requiredRoute(method: RouteDefinition['method'], path: string, permission: string, csrf: boolean, handler: RouteDefinition['handler']): RouteDefinition {
-  return { method, path, permission, auth: 'required', csrf, handler };
+function integerBodyField(body: unknown, key: string): number | undefined {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
+  const value = (body as Record<string, unknown>)[key];
+  return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined;
+}
+
+function bodyLocationSelector(key: string): RouteLocationSelector {
+  return ({ body }) => integerBodyField(body, key);
+}
+
+const movementQueryLocationSelector: RouteLocationSelector = ({ request }) => {
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  const raw = url.searchParams.get('locationId');
+  if (raw === null || !/^\d+$/.test(raw)) return undefined;
+  return Number(raw);
+};
+
+const drawerCloseLocationSelector: RouteLocationSelector = ({ db, body }) => {
+  const sessionId = integerBodyField(body, 'sessionId');
+  if (sessionId === undefined || sessionId <= 0) return undefined;
+  const row = db.prepare('SELECT location_id FROM cash_sessions WHERE id = ?').get(sessionId) as { location_id: number } | undefined;
+  return row === undefined ? undefined : Number(row.location_id);
+};
+
+function requiredRoute(
+  method: RouteDefinition['method'],
+  path: string,
+  permission: string,
+  csrf: boolean,
+  handler: RouteDefinition['handler'],
+  location?: RouteLocationSelector,
+): RouteDefinition {
+  return { method, path, permission, auth: 'required', csrf, handler, ...(location === undefined ? {} : { location }) };
 }
 
 function publicRoute(method: RouteDefinition['method'], path: string, handler: RouteDefinition['handler']): RouteDefinition {
@@ -547,14 +684,16 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, (context) => getStockSummary(context.db)),
-    requiredRoute('GET', '/api/items/:id/movements', 'inventory.movement.read', false, handleItemMovements),
+    requiredRoute('GET', '/api/items/:id/movements', 'inventory.movement.read', false, handleItemMovements, movementQueryLocationSelector),
     requiredRoute('GET', '/api/transfers', 'inventory.transfer.read', false, (context) => listTransfers(context.db)),
-    requiredRoute('POST', '/api/transfers', 'inventory.transfer.create', true, handleTransfer),
+    // A transfer's operating authority is its source location; the destination
+    // is the transfer target inherent to inventory.transfer.create.
+    requiredRoute('POST', '/api/transfers', 'inventory.transfer.create', true, handleTransfer, bodyLocationSelector('fromLoc')),
     requiredRoute('GET', '/api/banks', 'payment.bank.read', false, (context) => listBanks(context.db)),
     requiredRoute('POST', '/api/banks', 'payment.bank.manage', true, handleCreateBank),
-    requiredRoute('POST', '/api/drawer/open', 'drawer.open', true, handleOpenDrawer),
-    requiredRoute('POST', '/api/drawer/close', 'drawer.close', true, handleCloseDrawer),
-    requiredRoute('POST', '/api/sales', 'sale.create', true, handleSale),
+    requiredRoute('POST', '/api/drawer/open', 'drawer.open', true, handleOpenDrawer, bodyLocationSelector('locationId')),
+    requiredRoute('POST', '/api/drawer/close', 'drawer.close', true, handleCloseDrawer, drawerCloseLocationSelector),
+    requiredRoute('POST', '/api/sales', 'sale.create', true, handleSale, bodyLocationSelector('locationId')),
   ];
 }
 

@@ -7,6 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
+import { bootstrapOwner } from '../src/identity/bootstrap.ts';
 import { hashPassword, hashPin, verifyPassword, verifyPin } from '../src/identity/credentials.ts';
 import { createDeviceEnrollment } from '../src/identity/device-service.ts';
 import { PERMISSION_KEYS, PUBLIC_ROUTES, ROUTE_PERMISSIONS } from '../src/identity/permission-registry.ts';
@@ -739,4 +740,342 @@ test('client asserted cashier role device and permissions are ignored for sales'
   assert.equal(sale.device_id, fixture.bootstrapJson.device.id);
   assert.notEqual(sale.actor_id, 'client-asserted-cashier');
   assert.notEqual(sale.device_id, 'client-asserted-device');
+});
+
+test('location-bound actors cannot use client-supplied locations outside the device binding', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const directAdmin: Actor = { id: 'usr_direct_location_fixture', role: 'admin', permissions: [] };
+  postPurchase(fixture.db, {
+    itemId: 1,
+    locationId: 1,
+    qty: 5,
+    unitCost: 8000,
+    actor: directAdmin,
+    deviceId: 'direct-location-fixture',
+    idempotencyKey: 'location-fixture-purchase-1',
+  });
+  postPurchase(fixture.db, {
+    itemId: 1,
+    locationId: 2,
+    qty: 5,
+    unitCost: 8000,
+    actor: directAdmin,
+    deviceId: 'direct-location-fixture',
+    idempotencyKey: 'location-fixture-purchase-2',
+  });
+
+  const correctOpen = await authedCall(fixture, 'POST', '/api/drawer/open', {
+    locationId: 1,
+    openingFloat: 100000,
+    idempotencyKey: 'location-fixture-open-correct',
+  });
+  assert.equal(correctOpen.status, 201);
+  const crossOpen = await authedCall(fixture, 'POST', '/api/drawer/open', {
+    locationId: 2,
+    openingFloat: 100000,
+    idempotencyKey: 'location-fixture-open-cross',
+  });
+  assert.equal(crossOpen.status, 403);
+  assert.equal((fixture.db.prepare('SELECT COUNT(*) AS count FROM cash_sessions WHERE location_id = 2').get() as { count: number }).count, 0);
+
+  const foreignSessionId = Number(fixture.db.prepare(`
+    INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key)
+    VALUES (2, ?, 100000, ?, 'location-fixture-foreign-cash-session')
+  `).run(fixture.bootstrapJson.user.id, fixture.bootstrapJson.device.id).lastInsertRowid);
+  const crossClose = await authedCall(fixture, 'POST', '/api/drawer/close', {
+    sessionId: foreignSessionId,
+    countedCash: 100000,
+    idempotencyKey: 'location-fixture-close-cross',
+  });
+  assert.equal(crossClose.status, 403);
+  assert.equal(
+    (fixture.db.prepare('SELECT closed_at FROM cash_sessions WHERE id = ?').get(foreignSessionId) as { closed_at: string | null }).closed_at,
+    null,
+    'cross-location drawer close must be denied before the handler can mutate the session',
+  );
+  const crossSale = await authedCall(fixture, 'POST', '/api/sales', {
+    locationId: 2,
+    cashSessionId: foreignSessionId,
+    idempotencyKey: 'location-fixture-cross-sale',
+    lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }],
+    payments: [{ channelCode: 'cash', amount: 12000 }],
+  });
+  assert.equal(crossSale.status, 403);
+  assert.equal((fixture.db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
+  const saleDenials = auditRows(fixture.db).filter((row) => row.action === 'authorization.denied' && row.object_id === '/api/sales');
+  assert.equal(saleDenials.length, 1);
+  assert.equal(saleDenials[0].location_id, 1, 'audit actor location must remain the server-bound device location');
+  const denialAfter = JSON.parse(String(saleDenials[0].after_json)) as Record<string, unknown>;
+  assert.deepEqual(denialAfter.requestedLocationIds, [2], 'denial metadata must record the requested target location');
+
+  const foreignTransfer = await authedCall(fixture, 'POST', '/api/transfers', {
+    itemId: 1,
+    fromLoc: 2,
+    toLoc: 1,
+    qty: 1,
+    idempotencyKey: 'location-fixture-transfer-foreign',
+  });
+  assert.equal(foreignTransfer.status, 403);
+  assert.equal((fixture.db.prepare("SELECT COUNT(*) AS count FROM movements WHERE idempotency_key = 'location-fixture-transfer-foreign:out'").get() as { count: number }).count, 0);
+
+  const localSourceTransfer = await authedCall(fixture, 'POST', '/api/transfers', {
+    itemId: 1,
+    fromLoc: 1,
+    toLoc: 2,
+    qty: 1,
+    idempotencyKey: 'location-fixture-transfer-local-source',
+  });
+  assert.equal(localSourceTransfer.status, 201);
+  assert.equal(localSourceTransfer.json.fromLoc, 1);
+  assert.equal(localSourceTransfer.json.toLoc, 2);
+});
+
+test('an unbound in-scope device can use an explicit location as a selector without making it authority', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const enrollment = createDeviceEnrollment(fixture.db, bootstrapActor(fixture), {
+    deviceName: 'Unbound backoffice',
+    deviceType: 'backoffice',
+    locationId: null,
+  });
+  const enrolled = await callRaw(fixture.port, 'POST', '/api/auth/enroll-device', { code: enrollment.code });
+  assert.equal(enrolled.status, 201);
+  const unboundCookies = cookieJarFrom(enrolled.headers);
+  const login = await callRaw(fixture.port, 'POST', '/api/auth/login', {
+    username: OWNER_USERNAME,
+    password: OWNER_PASSWORD,
+  }, { cookies: unboundCookies });
+  assert.equal(login.status, 200);
+  storeCookies(unboundCookies, login.headers);
+  const unboundFixture = { ...fixture, cookies: unboundCookies, csrfToken: login.json.csrfToken };
+
+  const opened = await authedCall(unboundFixture, 'POST', '/api/drawer/open', {
+    locationId: 2,
+    openingFloat: 50000,
+    idempotencyKey: 'location-fixture-unbound-open-2',
+  });
+  assert.equal(opened.status, 201);
+  assert.equal(opened.json.locationId, 2);
+  assert.equal(opened.json.deviceId, enrolled.json.deviceId);
+});
+
+test('unauthenticated rejection auditing is bounded per source while authenticated denials remain fully audited', async (t) => {
+  const fixture = await startFixture();
+  t.after(async () => { await close(fixture.server); });
+  const countAction = (action: string): number => Number(
+    (fixture.db.prepare('SELECT COUNT(*) AS count FROM audit_events WHERE action = ?').get(action) as { count: number }).count,
+  );
+
+  const realNow = Date.now;
+  let limiterNowMs = realNow();
+  Date.now = () => limiterNowMs;
+  try {
+    for (let attempt = 0; attempt < 20; attempt += 1) {
+      assert.equal((await callRaw(fixture.port, 'GET', '/api/bootstrap')).status, 401);
+    }
+    assert.equal(countAction('auth.authentication.required'), 1, 'missing-credential probes must collapse to one audit event per source window');
+
+    limiterNowMs += 61_000;
+    assert.equal((await callRaw(fixture.port, 'GET', '/api/bootstrap')).status, 401);
+    assert.equal(countAction('auth.authentication.required'), 2, 'the first probe of the next fixed window is the summary carrier');
+    const missingRows = fixture.db.prepare(`
+      SELECT after_json FROM audit_events WHERE action = 'auth.authentication.required' ORDER BY id
+    `).all() as Array<{ after_json: string }>;
+    const missingSummary = JSON.parse(missingRows[1].after_json) as Record<string, unknown>;
+    assert.equal(missingSummary.suppressedUnauthenticatedRejections, 19, 'suppressed probe count must be carried into the next bounded audit event');
+
+    const invalidCookies: CookieJar = new Map([[SESSION_COOKIE, 'invalid-session'], [DEVICE_COOKIE, 'invalid-device']]);
+    for (let attempt = 0; attempt < 12; attempt += 1) {
+      assert.equal((await callRaw(fixture.port, 'GET', '/api/bootstrap', undefined, { cookies: invalidCookies })).status, 401);
+    }
+    assert.equal(countAction('auth.session.rejected'), 1, 'invalid-session probes must collapse to one audit event per source window');
+  } finally {
+    Date.now = realNow;
+  }
+
+  const bootstrap = await callRaw(fixture.port, 'POST', '/api/auth/bootstrap-owner', {
+    username: OWNER_USERNAME,
+    displayName: 'Store Owner',
+    password: OWNER_PASSWORD,
+    deviceName: 'Owner backoffice',
+    locationId: 1,
+  });
+  assert.equal(bootstrap.status, 201);
+  fixture.cookies = cookieJarFrom(bootstrap.headers);
+  fixture.csrfToken = bootstrap.json.csrfToken;
+  fixture.bootstrapJson = bootstrap.json;
+  const cashier = await loginCashier(fixture);
+  const cashierFixture = { ...fixture, cookies: cashier.cookies, csrfToken: cashier.csrfToken };
+  const beforeDenials = countAction('authorization.denied');
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    assert.equal((await authedCall(cashierFixture, 'GET', '/api/transfers', undefined, { csrf: false })).status, 403);
+  }
+  assert.equal(countAction('authorization.denied') - beforeDenials, 3, 'authenticated authorization denials must not be sampled or suppressed');
+});
+
+test('malformed percent encoding in a route segment is a clean client error', async (t) => {
+  const fixture = await startFixture();
+  t.after(async () => { await close(fixture.server); });
+
+  const response = await callRaw(fixture.port, 'GET', '/api/items/%E0%A4a/movements');
+  assert.equal(response.status, 400);
+  assert.notEqual(response.status, 500);
+});
+
+test('password spraying across usernames from one source hits the login source ceiling', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  const upsertConfig = fixture.db.prepare('INSERT OR REPLACE INTO auth_config(key, value_json, updated_by) VALUES (?, ?, NULL)');
+  upsertConfig.run('login.sourceMaxAttempts', '2');
+  upsertConfig.run('login.sourceWindowSeconds', '60');
+
+  const first = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: 'spray-user-1', password: 'wrong password' }, { cookies: deviceOnlyCookies(fixture) });
+  const second = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: 'spray-user-2', password: 'wrong password' }, { cookies: deviceOnlyCookies(fixture) });
+  const third = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: 'spray-user-3', password: 'wrong password' }, { cookies: deviceOnlyCookies(fixture) });
+  assert.equal(first.status, 401);
+  assert.equal(second.status, 401);
+  assert.equal(third.status, 423);
+  assert.match(third.json.error, /locked|rate/i);
+
+  const sourceRows = fixture.db.prepare("SELECT * FROM auth_login_throttle WHERE username_key = 'login-source'").all() as Array<Record<string, unknown>>;
+  assert.equal(sourceRows.length, 1);
+  fixture.db.prepare("UPDATE auth_login_throttle SET updated_at = ?, locked_until = NULL WHERE username_key = 'login-source'")
+    .run(new Date(Date.now() - 120_000).toISOString());
+  const legitimate = await loginWithPasswordOnFixture(fixture, OWNER_USERNAME, OWNER_PASSWORD);
+  assert.equal(legitimate.status, 200, 'ordinary users can log in again after the fixed source window expires');
+});
+
+test('login source ceiling is per enrolled device with remote source as the unenrolled fallback', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  fixture.db.prepare('INSERT OR REPLACE INTO auth_config(key, value_json, updated_by) VALUES (?, ?, NULL)')
+    .run('login.sourceMaxAttempts', '1');
+  const secondDeviceSecret = 'second-enrolled-device-secret';
+  fixture.db.prepare(`
+    INSERT INTO auth_devices(id, name, type, location_id, status, secret_hash, enrolled_by)
+    VALUES ('dev_second_login_source', 'Second backoffice', 'backoffice', 1, 'active', ?, ?)
+  `).run(sha256Hex(secondDeviceSecret), fixture.bootstrapJson.user.id);
+  const firstDevice = deviceOnlyCookies(fixture);
+  const secondDevice: CookieJar = new Map([[DEVICE_COOKIE, secondDeviceSecret]]);
+
+  const firstDeviceFailure = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: 'spray-device-1', password: 'wrong password' }, { cookies: firstDevice });
+  const secondDeviceFailure = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: 'spray-device-2', password: 'wrong password' }, { cookies: secondDevice });
+  assert.equal(firstDeviceFailure.status, 401);
+  assert.equal(secondDeviceFailure.status, 401, 'a valid enrolled device must have its own attempt ceiling instead of sharing loopback source quota');
+  const secondDeviceCeiling = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: 'spray-device-3', password: 'wrong password' }, { cookies: secondDevice });
+  assert.equal(secondDeviceCeiling.status, 423);
+
+  const unenrolledDevice: CookieJar = new Map([[DEVICE_COOKIE, 'not-an-enrolled-device-secret']]);
+  const rotatedInvalidDevice: CookieJar = new Map([[DEVICE_COOKIE, 'another-invented-device-secret']]);
+  const firstUnenrolled = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: 'spray-unenrolled-1', password: 'wrong password' }, { cookies: unenrolledDevice });
+  const secondUnenrolled = await callRaw(fixture.port, 'POST', '/api/auth/login', { username: 'spray-unenrolled-2', password: 'wrong password' }, { cookies: rotatedInvalidDevice });
+  assert.equal(firstUnenrolled.status, 401);
+  assert.equal(secondUnenrolled.status, 423, 'unenrolled or invalid device credentials must fall back to the server-observed source ceiling');
+
+  const rows = fixture.db.prepare("SELECT device_id FROM auth_login_throttle WHERE username_key = 'login-source' ORDER BY device_id").all() as Array<{ device_id: string }>;
+  assert.equal(rows.length, 3, 'first device, second device, and unenrolled remote-source fallback must have independent throttle rows');
+  assert.equal(rows.some((row) => row.device_id.includes('dev_second_login_source')), true);
+  assert.equal(rows.some((row) => row.device_id.startsWith('remote:')), true);
+  assert.equal(rows.some((row) => row.device_id.includes(secondDeviceSecret)), false, 'throttle state must not store the device secret');
+});
+
+test('change-secret reauthentication failures are throttled like login brute force', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  fixture.db.prepare('INSERT OR REPLACE INTO auth_config(key, value_json, updated_by) VALUES (?, ?, NULL)')
+    .run('login.maxFailures', '2');
+
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const wrong = await authedCall(fixture, 'POST', '/api/auth/change-secret', {
+      currentPassword: 'definitely wrong password',
+      password: NEW_OWNER_PASSWORD,
+    });
+    assert.equal(wrong.status, 403);
+  }
+  const lockedCorrect = await authedCall(fixture, 'POST', '/api/auth/change-secret', {
+    currentPassword: OWNER_PASSWORD,
+    password: NEW_OWNER_PASSWORD,
+  });
+  assert.equal(lockedCorrect.status, 423);
+  assert.match(lockedCorrect.json.error, /locked/i);
+  assert.equal((fixture.db.prepare('SELECT auth_version FROM auth_users WHERE username = ?').get(OWNER_USERNAME) as { auth_version: number }).auth_version, 1);
+  assert.ok(auditRows(fixture.db).filter((row) => row.action === 'auth.reauth.failure').length >= 2);
+});
+
+test('bootstrap owner rejects non-loopback first boot by default', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => { db.close(); });
+  applyMigrations(db);
+  ensureDevSeed(db);
+
+  assert.throws(() => bootstrapOwner(db, {
+    username: OWNER_USERNAME,
+    displayName: 'Store Owner',
+    password: OWNER_PASSWORD,
+    deviceName: 'Remote bootstrap attempt',
+    locationId: 1,
+  }, {
+    isRemote: true,
+    networkContext: {
+      remoteAddress: '192.0.2.10',
+      isLoopback: false,
+      transport: 'http',
+    },
+  }), /loopback|local/i);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM auth_users').get() as { count: number }).count, 0);
+});
+
+test('bootstrap owner explicit configuration can open the documented remote escape hatch', (t) => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => { db.close(); });
+  applyMigrations(db);
+  ensureDevSeed(db);
+
+  const result = bootstrapOwner(db, {
+    username: OWNER_USERNAME,
+    displayName: 'Store Owner',
+    password: OWNER_PASSWORD,
+    deviceName: 'Explicit remote bootstrap',
+    locationId: 1,
+  }, {
+    isRemote: true,
+    allowRemoteBootstrap: true,
+    networkContext: {
+      remoteAddress: '192.0.2.10',
+      isLoopback: false,
+      transport: 'https',
+    },
+  });
+  assert.ok(result.userId);
+  assert.equal(result.session.isRemote, true);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM auth_users').get() as { count: number }).count, 1);
+});
+
+test('validation responses sanitize internal domain details', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+  fixture.db.prepare(`
+    INSERT INTO movements(type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key, unit_cost, actor_id)
+    VALUES ('purchase', 1, 1, NULL, 1, 'unvalued-fixture', 'direct-fixture', 'unvalued-fixture-movement', NULL, 'direct-fixture')
+  `).run();
+  const opened = await authedCall(fixture, 'POST', '/api/drawer/open', {
+    locationId: 1,
+    openingFloat: 100000,
+    idempotencyKey: 'validation-sanitize-open',
+  });
+  assert.equal(opened.status, 201);
+
+  const sale = await authedCall(fixture, 'POST', '/api/sales', {
+    locationId: 1,
+    cashSessionId: opened.json.sessionId,
+    idempotencyKey: 'validation-sanitize-sale',
+    lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }],
+    payments: [{ channelCode: 'cash', amount: 12000 }],
+  });
+  assert.equal(sale.status, 400);
+  assert.equal(sale.text.includes('cost unknown'), false);
+  assert.equal(sale.text.includes('unvalued stock'), false);
+  assert.equal(/sqlite|constraint|database/i.test(sale.text), false);
+  assert.match(sale.json.error, /invalid request|validation/i);
 });

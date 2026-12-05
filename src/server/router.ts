@@ -39,6 +39,20 @@ export interface RouteContext {
   deviceSecret: string | null;
 }
 
+export interface RouteLocationInput {
+  db: DatabaseSync;
+  request: IncomingMessage;
+  body: unknown;
+  params: Readonly<Record<string, string>>;
+}
+
+export type RouteLocationSelectorResult = number | null | undefined | readonly (number | null | undefined)[];
+export type RouteLocationSelector = (input: RouteLocationInput) => RouteLocationSelectorResult;
+
+function isLocationSelectorArray(value: RouteLocationSelectorResult): value is readonly (number | null | undefined)[] {
+  return Array.isArray(value);
+}
+
 export interface RouteResult {
   status?: number;
   body?: unknown;
@@ -55,6 +69,13 @@ export interface RouteDefinition {
   auth: RouteAuthMode;
   csrf: boolean;
   handler: RouteHandler;
+  /**
+   * Optional server-side extraction of the operational location target(s).
+   * The extracted value is only a selector: requireCapability still validates it
+   * against the authoritative session/device/user location scope before the
+   * handler can execute.
+   */
+  location?: RouteLocationSelector;
 }
 
 export class ApiError extends Error {
@@ -99,6 +120,8 @@ function assertValidRoute(route: RouteDefinition, seen: Set<string>): void {
   if (typeof route.csrf !== 'boolean') throw new TypeError('route csrf must be boolean');
   if (route.csrf && route.auth !== 'required') throw new TypeError('public routes cannot require CSRF');
   if (typeof route.handler !== 'function') throw new TypeError('route handler must be a function');
+  if (route.location !== undefined && typeof route.location !== 'function') throw new TypeError('route location selector must be a function');
+  if (route.location !== undefined && route.auth !== 'required') throw new TypeError('public routes cannot declare location selectors');
   const key = `${route.method} ${route.path}`;
   if (seen.has(key)) throw new TypeError(`duplicate route: ${key}`);
   seen.add(key);
@@ -117,8 +140,16 @@ function compileRoutes(routes: readonly RouteDefinition[]): CompiledRoute[] {
   });
 }
 
+function decodePathSegment(segment: string): string {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    throw new ApiError(400, 'malformed_path', 'malformed path encoding');
+  }
+}
+
 function matchRoute(routes: readonly CompiledRoute[], method: string, pathname: string): { route: CompiledRoute; params: Record<string, string> } | null {
-  const pathSegments = pathname.split('/').slice(1).map((segment) => decodeURIComponent(segment));
+  const pathSegments = pathname.split('/').slice(1).map((segment) => decodePathSegment(segment));
   for (const route of routes) {
     if (route.method !== method || route.segments.length !== pathSegments.length) continue;
     const params: Record<string, string> = {};
@@ -240,11 +271,106 @@ function errorPayload(error: ApiError): { error: string; code: string } {
   return { error: error.message, code: error.code };
 }
 
+const UNAUTHENTICATED_AUDIT_WINDOW_MS = 60_000;
+const UNAUTHENTICATED_AUDIT_MAX_KEYS = 1024;
+
+interface UnauthenticatedAuditBucket {
+  windowStartedAtMs: number;
+  suppressedCount: number;
+}
+
+interface UnauthenticatedAuditDecision {
+  audit: boolean;
+  suppressedCount: number;
+}
+
+type UnauthenticatedAuditLimiter = (key: string, nowMs: number) => UnauthenticatedAuditDecision;
+
+/**
+ * Fixed-window, per-source sampler for unauthenticated rejection noise. The
+ * first rejection for one source/action in a window is written immediately;
+ * later duplicates are counted in memory and the count is carried into the
+ * first audited event of the next window. Authenticated actor events never use
+ * this limiter. The key set is bounded so the sampler itself cannot be used
+ * for memory amplification.
+ */
+function createUnauthenticatedAuditLimiter(): UnauthenticatedAuditLimiter {
+  const buckets = new Map<string, UnauthenticatedAuditBucket>();
+
+  const evictExpiredOrOldest = (nowMs: number): void => {
+    for (const [key, bucket] of buckets) {
+      if (nowMs - bucket.windowStartedAtMs >= UNAUTHENTICATED_AUDIT_WINDOW_MS) buckets.delete(key);
+    }
+    if (buckets.size < UNAUTHENTICATED_AUDIT_MAX_KEYS) return;
+    let oldestKey: string | null = null;
+    let oldestStart = Number.POSITIVE_INFINITY;
+    for (const [key, bucket] of buckets) {
+      if (bucket.windowStartedAtMs < oldestStart) {
+        oldestKey = key;
+        oldestStart = bucket.windowStartedAtMs;
+      }
+    }
+    if (oldestKey !== null) buckets.delete(oldestKey);
+  };
+
+  return (key, nowMs) => {
+    const existing = buckets.get(key);
+    if (existing !== undefined && nowMs - existing.windowStartedAtMs < UNAUTHENTICATED_AUDIT_WINDOW_MS) {
+      existing.suppressedCount += 1;
+      return { audit: false, suppressedCount: existing.suppressedCount };
+    }
+
+    const carriedSuppressed = existing?.suppressedCount ?? 0;
+    if (existing === undefined && buckets.size >= UNAUTHENTICATED_AUDIT_MAX_KEYS) evictExpiredOrOldest(nowMs);
+    buckets.set(key, { windowStartedAtMs: nowMs, suppressedCount: 0 });
+    return { audit: true, suppressedCount: carriedSuppressed };
+  };
+}
+
+interface BoundedUnauthenticatedAuditInput {
+  action: string;
+  objectType?: string;
+  objectId?: string;
+  reason: string;
+  after?: unknown;
+}
+
+function unauthenticatedAuditKey(action: string, networkContext: AuditNetworkContext): string {
+  return `${action}|${networkContext.remoteAddress ?? 'unknown-remote'}`;
+}
+
+function writeBoundedUnauthenticatedAudit(
+  db: DatabaseSync,
+  limiter: UnauthenticatedAuditLimiter,
+  networkContext: AuditNetworkContext,
+  input: BoundedUnauthenticatedAuditInput,
+): void {
+  const decision = limiter(unauthenticatedAuditKey(input.action, networkContext), Date.now());
+  if (!decision.audit) return;
+  const baseAfter = typeof input.after === 'object' && input.after !== null && !Array.isArray(input.after)
+    ? input.after as Record<string, unknown>
+    : {};
+  writeAuditEvent(db, {
+    actor: null,
+    action: input.action,
+    objectType: input.objectType,
+    objectId: input.objectId,
+    outcome: 'denied',
+    reason: input.reason,
+    after: {
+      ...baseAfter,
+      suppressedUnauthenticatedRejections: decision.suppressedCount,
+    },
+    networkContext,
+  });
+}
+
 function auditSessionRejection(
   db: DatabaseSync,
   sessionToken: string,
   deviceSecret: string,
   networkContext: AuditNetworkContext,
+  limiter: UnauthenticatedAuditLimiter,
 ): void {
   const row = db.prepare(`
     SELECT s.id, s.expires_at, s.idle_expires_at, s.revoked_at
@@ -257,14 +383,11 @@ function auditSessionRejection(
   const revoked = row !== undefined && row.revoked_at !== null;
   const action = revoked ? 'auth.session.revoked' : expired ? 'auth.session.expired' : 'auth.session.rejected';
   const reason = revoked ? 'session revoked' : expired ? 'session expired' : 'invalid session';
-  writeAuditEvent(db, {
-    actor: null,
+  writeBoundedUnauthenticatedAudit(db, limiter, networkContext, {
     action,
     objectType: 'auth_session',
     objectId: row?.id,
-    outcome: 'denied',
     reason,
-    networkContext,
   });
 }
 
@@ -303,6 +426,7 @@ function sendError(response: ServerResponse, error: unknown): void {
  */
 export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[]): Server {
   const compiledRoutes = compileRoutes(routes);
+  const unauthenticatedAuditLimiter = createUnauthenticatedAuditLimiter();
   return createServer((request, response) => {
     void (async () => {
       const networkContext = networkContextForRequest(request);
@@ -323,14 +447,11 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
 
       if (route.auth === 'required') {
         if (sessionToken === null || deviceSecret === null) {
-          writeAuditEvent(db, {
-            actor: null,
+          writeBoundedUnauthenticatedAudit(db, unauthenticatedAuditLimiter, networkContext, {
             action: 'auth.authentication.required',
             objectType: 'http_route',
             objectId: route.path,
-            outcome: 'denied',
             reason: 'authentication required',
-            networkContext,
           });
           throw new ApiError(401, 'unauthenticated', 'authentication required');
         }
@@ -338,7 +459,7 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
           actor = resolveSession(db, sessionToken, deviceSecret);
         } catch (error) {
           if (error instanceof Error && error.message === 'invalid session') {
-            auditSessionRejection(db, sessionToken, deviceSecret, networkContext);
+            auditSessionRejection(db, sessionToken, deviceSecret, networkContext, unauthenticatedAuditLimiter);
           }
           throw new ApiError(401, 'unauthenticated', 'authentication required');
         }
@@ -360,16 +481,31 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
           }
         }
 
-        const access = requireCapability(db, actor, route.permission!, { locationId: actor.locationId });
-        if (!access.allowed) {
+        const selected = route.location === undefined
+          ? undefined
+          : route.location({ db, request, body, params });
+        const selectedValues: readonly (number | null | undefined)[] = isLocationSelectorArray(selected)
+          ? selected
+          : [selected];
+        const effectiveValues = selectedValues.length === 0 ? [undefined] : selectedValues;
+        const requestedLocationIds = effectiveValues.map((value) => value === undefined ? actor!.locationId : value);
+        let deniedAccess: ReturnType<typeof requireCapability> | null = null;
+        for (const locationId of requestedLocationIds) {
+          const access = requireCapability(db, actor, route.permission!, { locationId });
+          if (!access.allowed) {
+            deniedAccess = access;
+            break;
+          }
+        }
+        if (deniedAccess !== null) {
           writeAuditEvent(db, {
             actor,
             action: 'authorization.denied',
             objectType: 'http_route',
             objectId: route.path,
             outcome: 'denied',
-            reason: access.reason,
-            after: { permission: route.permission, method: route.method },
+            reason: deniedAccess.reason,
+            after: { permission: route.permission, method: route.method, requestedLocationIds },
             networkContext,
           });
           throw new ApiError(403, 'forbidden', 'access denied');

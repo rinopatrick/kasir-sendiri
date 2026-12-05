@@ -600,6 +600,49 @@ function removedDenyKeys(
   return changedKeys.filter((key) => before[key] === 'deny' && after[key] === undefined);
 }
 
+/**
+ * A deny override written onto the actor's own user record is an
+ * irreversibility trap, not a constraint: removing a deny requires
+ * effective-allowing the key, which the in-place deny itself defeats, and the
+ * target-management check then bars every non-full-power actor from the
+ * record as well — so in a single-owner install the key (and owner-user
+ * management with it) is lost permanently with no recovery path. No
+ * legitimate operational flow needs self-deny: constraints on a user are
+ * placed by a different administrator, and constraints the actor accepts for
+ * themselves are equally placed by someone else. Rejecting the write kills
+ * the trap at its origin while fully preserving the anti-laundering
+ * invariant — denies placed by OTHERS remain enforceable and removable only
+ * under the possession standard. The prohibition is input-oriented: any
+ * `deny` effect present in a patch targeting the actor's own record rejects
+ * the whole patch atomically, even as a no-op rewrite, so the rule never
+ * depends on pre-existing state.
+ */
+function assertNoSelfDenyOverride(
+  db: DatabaseSync,
+  actor: ActorContext,
+  targetUserId: string,
+  permissionPatch: Record<string, PermissionEffect | null>,
+  audit: {
+    action: string;
+    objectType: string;
+    objectId?: string;
+  },
+  options: AdminOptions,
+): void {
+  if (actor.userId !== targetUserId) return;
+  const selfDenyKeys = Object.entries(permissionPatch)
+    .filter(([, effect]) => effect === 'deny')
+    .map(([key]) => key)
+    .sort();
+  if (selfDenyKeys.length === 0) return;
+  conflictWithAudit(db, actor, {
+    ...audit,
+    reason: 'actor cannot place a deny override on their own user record',
+    before: { targetIsActor: true },
+    after: { attemptedSelfDenyKeys: selfDenyKeys },
+  }, options);
+}
+
 function assertActorCanAffectRoles(
   db: DatabaseSync,
   actor: ActorContext,
@@ -899,6 +942,7 @@ export function updateUser(db: DatabaseSync, actor: ActorContext, rawUserId: str
   if ((permissionsPresent || roles !== undefined) && input.reason === undefined) validation('reason is required');
   const reason = reasonForMutation(input, false);
   const permissionPatch = permissionsPresent ? parsePermissionMap(input.permissions) : {};
+  assertNoSelfDenyOverride(db, actor, userId, permissionPatch, audit, options);
   const locationScope = parseLocationScopeInput(db, input, beforeView.locationScopeMode, beforeView.locationIds);
 
   const beforePermissions = { ...beforeView.permissions };

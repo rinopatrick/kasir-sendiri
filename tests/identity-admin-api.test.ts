@@ -564,6 +564,59 @@ test('self-service deny removal cannot launder constraints the actor does not ef
   assert.equal(ownerRemoval.status, 200, ownerRemoval.text);
 });
 
+test('self-deny permission overrides are rejected at write time while denies on other users stay enforceable', async (t) => {
+  const fixture = await startFixture(t);
+  const cashier = insertUser(fixture.db, { username: 'cashier', roleKey: 'cashier' });
+
+  const ownerSelfDeny = await ownerCall(fixture, 'PATCH', `/api/auth/users/${fixture.ownerId}`, {
+    permissions: { 'auth.user.manage': 'deny' },
+    reason: 'irreversible self-lockout attempt',
+  });
+  assert.equal(ownerSelfDeny.status, 409, `self-deny must be rejected at write time: ${ownerSelfDeny.text}`);
+  const denied = latestAudit(fixture.db, 'auth.permission.change', 'denied');
+  assert.ok(denied, 'self-deny rejection must be audited');
+  assert.equal(denied.actor_user_id, fixture.ownerId);
+  assert.equal(denied.object_id, fixture.ownerId);
+  assert.match(String(denied.reason), /deny override on their own user/i);
+  const stored = fixture.db.prepare(`
+    SELECT effect FROM auth_user_permission_overrides WHERE user_id = ? AND permission_key = 'auth.user.manage'
+  `).get(fixture.ownerId);
+  assert.equal(stored, undefined, 'rejected self-deny must not persist any override');
+
+  const mixedPatch = await ownerCall(fixture, 'PATCH', `/api/auth/users/${fixture.ownerId}`, {
+    permissions: { 'auth.device.read': 'deny', 'inventory.cost.read': 'allow' },
+    reason: 'smuggle a self-deny inside a mixed patch',
+  });
+  assert.equal(mixedPatch.status, 409, 'a self-deny anywhere in the patch rejects the whole patch');
+  const smuggled = fixture.db.prepare(`
+    SELECT COUNT(*) AS count FROM auth_user_permission_overrides WHERE user_id = ? AND permission_key IN ('auth.device.read', 'inventory.cost.read')
+  `).get(fixture.ownerId) as { count: number };
+  assert.equal(smuggled.count, 0, 'rejected mixed patch must apply nothing at all');
+
+  const adminUser = insertUser(fixture.db, { username: 'admin', roleKey: 'admin' });
+  const admin = await loginUser(fixture, 'admin');
+  const adminSelfDeny = await callAs(fixture.port, admin, 'PATCH', `/api/auth/users/${adminUser.id}`, {
+    permissions: { 'inventory.transfer.create': 'deny' },
+    reason: 'non-owner self-deny is equally prohibited',
+  });
+  assert.equal(adminSelfDeny.status, 409, `self-deny prohibition is universal, not owner-only: ${adminSelfDeny.text}`);
+
+  const otherDeny = await ownerCall(fixture, 'PATCH', `/api/auth/users/${cashier.id}`, {
+    permissions: { 'sale.create': 'deny' },
+    reason: 'legitimate constraint placed on another user',
+  });
+  assert.equal(otherDeny.status, 200, `denies placed on other users remain enforceable: ${otherDeny.text}`);
+  assert.equal(otherDeny.json.permissions['sale.create'], 'deny');
+  const constrained = fixture.db.prepare(`
+    SELECT effect FROM auth_user_permission_overrides WHERE user_id = ? AND permission_key = 'sale.create'
+  `).get(cashier.id) as { effect: string } | undefined;
+  assert.equal(constrained?.effect, 'deny');
+
+  const ownerAccess = await ownerCall(fixture, 'GET', `/api/auth/effective-access?userId=${encodeURIComponent(fixture.ownerId)}`);
+  const userManage = ownerAccess.json.access.find((row: any) => row.key === 'auth.user.manage');
+  assert.equal(userManage.allowed, true, 'owner power must be untouched by the rejected self-deny');
+});
+
 test('owner role permission template is immutable through the admin API even for full power owners', async (t) => {
   const fixture = await startFixture(t);
   const ownerRoleId = roleId(fixture.db, 'owner');
@@ -731,6 +784,9 @@ test('owner role final audit reader and last active owner protections reject loc
   const admin = await loginUser(fixture, 'admin');
   const adminUserId = fixture.db.prepare('SELECT id FROM auth_users WHERE username = \'admin\'').get()?.id as string;
 
+  // Self-deny is rejected at write time for every key, so this attempt never
+  // reaches the final-audit-reader control invariant: the write-time prohibition
+  // is the earlier and more fundamental rejection.
   const denyAudit = await ownerCall(fixture, 'PATCH', `/api/auth/users/${fixture.ownerId}`, {
     permissions: { 'audit.read': 'deny' },
     reason: 'test final audit reader',
@@ -738,7 +794,7 @@ test('owner role final audit reader and last active owner protections reject loc
   assert.equal(denyAudit.status, 409);
   const deniedPermission = latestAudit(fixture.db, 'auth.permission.change', 'denied');
   assert.ok(deniedPermission);
-  assert.match(String(deniedPermission.reason), /audit reader/i);
+  assert.match(String(deniedPermission.reason), /deny override on their own user/i);
 
   const disableSelf = await ownerCall(fixture, 'POST', `/api/auth/users/${fixture.ownerId}/disable`, {
     reason: 'test last owner',
@@ -792,11 +848,20 @@ test('owner role final audit reader and last active owner protections reject loc
     reason: 'make delegated audit reader',
   });
   assert.equal(assignAuditor.status, 200, assignAuditor.text);
+  // Even with a second audit reader in place — so the control invariant would
+  // not fire — the owner can no longer delegate audit reading by denying
+  // themselves through the API: self-deny is prohibited at write time. The old
+  // expectation of 200 here blessed emergent behavior, not spec.
   const ownerDelegatesAudit = await ownerCall(fixture, 'PATCH', `/api/auth/users/${fixture.ownerId}`, {
     permissions: { 'audit.read': 'deny' },
     reason: 'owner delegates audit reading while retaining owner role',
   });
-  assert.equal(ownerDelegatesAudit.status, 200, ownerDelegatesAudit.text);
+  assert.equal(ownerDelegatesAudit.status, 409, ownerDelegatesAudit.text);
+  // The owner-carries-an-audit.read-deny state remains legitimate when the deny
+  // was placed by a different full-power actor (e.g. another owner in a
+  // multi-owner install), so the final-audit-reader protection below is tested
+  // against that state seeded directly, exactly as other tests seed overrides.
+  addUserOverride(fixture.db, fixture.ownerId, 'audit.read', 'deny', fixture.ownerId);
   const ownerRelogin = await loginUser(fixture, OWNER_USERNAME, OWNER_PASSWORD);
   const deactivateSoleAuditRole = await callAs(fixture.port, ownerRelogin, 'PATCH', `/api/auth/roles/${auditorRole.json.id}`, {
     active: false,

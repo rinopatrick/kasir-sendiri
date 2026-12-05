@@ -354,6 +354,48 @@ test('cashier cannot create banks or transfers without exact mutation capability
   assert.ok(authorizationDenials(db, '/api/transfers').length > 0);
 });
 
+test('authenticated domain denial audits are capped per actor window with compact suppression counting', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  insertTestUser(db, { id: 'usr_denial_flood_cashier', username: 'denial-flood-cashier' });
+  const cashierAuth = await loginTestUser(port, ownerAuth, 'denial-flood-cashier');
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'denial-flood-open' }, cashierAuth);
+  assert.equal(opened.status, 201);
+
+  const realNow = Date.now;
+  const base = realNow();
+  try {
+    Date.now = () => base;
+    for (let index = 0; index < 9; index += 1) {
+      const denied = await call(port, 'POST', '/api/sales', {
+        locationId: 1,
+        cashSessionId: opened.json.sessionId,
+        idempotencyKey: `denial-flood-${index}`,
+        lines: [{ itemId: 1, qty: 1, unitPrice: 11000 }],
+        payments: [{ channelCode: 'cash', amount: 11000 }],
+      }, cashierAuth);
+      assert.equal(denied.status, 403);
+    }
+    Date.now = () => base + 61_000;
+    const followUp = await call(port, 'POST', '/api/sales', {
+      locationId: 1,
+      cashSessionId: opened.json.sessionId,
+      idempotencyKey: 'denial-flood-follow-up',
+      lines: [{ itemId: 1, qty: 1, unitPrice: 11000 }],
+      payments: [{ channelCode: 'cash', amount: 11000 }],
+    }, cashierAuth);
+    assert.equal(followUp.status, 403);
+  } finally {
+    Date.now = realNow;
+  }
+
+  const denials = authorizationDenials(db, '/api/sales');
+  assert.equal(denials.length, 9, 'ten attempts must produce at most eight rows in the first window plus one follow-up row');
+  const followUpAfter = JSON.parse(String(denials[8].after_json)) as Record<string, unknown>;
+  assert.equal(followUpAfter.suppressedAuthenticatedDenials, 1);
+});
+
 test('bank creation writes atomic audit with server-derived actor and network context', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });

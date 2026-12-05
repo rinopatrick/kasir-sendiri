@@ -105,7 +105,7 @@ export const PUBLIC_ROUTES: readonly PublicRoute[] = freezeEntries([
   { method: 'POST', path: '/api/auth/login-pin' },
 ]);
 
-export const IDENTITY_ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntries([
+export const AUTH_ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntries([
   { method: 'GET', path: '/api/auth/me', permission: 'auth.session.read_self' },
   { method: 'POST', path: '/api/auth/logout', permission: 'auth.session.logout_self' },
   { method: 'POST', path: '/api/auth/change-secret', permission: 'auth.secret.change_self' },
@@ -128,6 +128,15 @@ export const IDENTITY_ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntr
   { method: 'GET', path: '/api/auth/policies', permission: 'auth.policy.read' },
   { method: 'POST', path: '/api/auth/policies', permission: 'auth.policy.manage' },
   { method: 'PATCH', path: '/api/auth/policies/:id', permission: 'auth.policy.manage' },
+]);
+
+/**
+ * Administration routes registered in the canonical permission contract even
+ * when the current thin HTTP slice has not exposed their handlers yet. They
+ * are deliberately separate from the implemented `/api/auth/*` route matrix so
+ * route coverage never has to use a broad auth-prefix exemption.
+ */
+export const EXTENDED_ADMIN_ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntries([
   { method: 'POST', path: '/api/approvals', permission: 'approval.request' },
   { method: 'GET', path: '/api/approvals', permission: 'approval.read' },
   { method: 'GET', path: '/api/approvals/:id', permission: 'approval.read' },
@@ -135,6 +144,11 @@ export const IDENTITY_ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntr
   { method: 'POST', path: '/api/approvals/:id/cancel', permission: 'approval.request' },
   { method: 'GET', path: '/api/audit', permission: 'audit.read' },
   { method: 'GET', path: '/api/audit/export', permission: 'audit.export' },
+]);
+
+export const IDENTITY_ROUTE_PERMISSIONS: readonly RoutePermission[] = Object.freeze([
+  ...AUTH_ROUTE_PERMISSIONS,
+  ...EXTENDED_ADMIN_ROUTE_PERMISSIONS,
 ]);
 
 export const ALL_ROUTE_PERMISSIONS: readonly RoutePermission[] = Object.freeze([

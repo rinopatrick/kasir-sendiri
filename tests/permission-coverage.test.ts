@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
-import { IDENTITY_ROUTE_PERMISSIONS, PUBLIC_ROUTES, ROUTE_PERMISSIONS, validatePermissionRegistry } from '../src/identity/permission-registry.ts';
+import { AUTH_ROUTE_PERMISSIONS, PUBLIC_ROUTES, ROUTE_PERMISSIONS, validatePermissionRegistry } from '../src/identity/permission-registry.ts';
 import { createRouteDefinitions } from '../src/server/http.ts';
 
 function sourceFiles(path: string): string[] {
@@ -33,22 +33,13 @@ test('permission and public registries explicitly classify every route exactly o
   applyMigrations(db);
   const routes = createRouteDefinitions(db);
   assert.ok(routes.length > 0);
-  const operationalRoutes = routes.filter((route) => !route.path.startsWith('/api/auth/'));
-  const authRoutes = routes.filter((route) => route.path.startsWith('/api/auth/'));
-  const actualOperational = operationalRoutes.map((route) => `${route.method} ${route.path} ${route.auth} ${route.permission ?? 'public'}`).sort();
-  const expectedOperational = ROUTE_PERMISSIONS.map((route) => `${route.method} ${route.path} required ${route.permission}`).sort();
-  assert.deepEqual(actualOperational, expectedOperational);
-
-  const actualAuth = authRoutes.map((route) => `${route.method} ${route.path} ${route.auth} ${route.permission ?? 'public'}`).sort();
-  const expectedRequiredAuth = IDENTITY_ROUTE_PERMISSIONS
-    .filter((route) => route.path.startsWith('/api/auth/'))
+  const actual = routes.map((route) => `${route.method} ${route.path} ${route.auth} ${route.permission ?? 'public'}`).sort();
+  const expectedRequired = [...ROUTE_PERMISSIONS, ...AUTH_ROUTE_PERMISSIONS]
     .map((route) => `${route.method} ${route.path} required ${route.permission}`);
-  const expectedPublicAuth = PUBLIC_ROUTES.map((route) => `${route.method} ${route.path} public public`);
-  const expectedAuth = [...expectedRequiredAuth, ...expectedPublicAuth].sort();
-  assert.deepEqual(actualAuth, expectedAuth, 'auth routes must be individually classified by the explicit public/required registries');
-
-  const allActual = [...actualOperational, ...actualAuth];
-  assert.equal(new Set(allActual).size, allActual.length, 'route permission/public classification must be unique');
+  const expectedPublic = PUBLIC_ROUTES.map((route) => `${route.method} ${route.path} public public`);
+  const expected = [...expectedRequired, ...expectedPublic].sort();
+  assert.deepEqual(actual, expected, 'every implemented route must be individually classified by the explicit public/required registries');
+  assert.equal(new Set(actual).size, actual.length, 'route permission/public classification must be unique');
   assert.ok(routes.every((route) => route.auth === 'public' ? route.permission === undefined : typeof route.permission === 'string'));
   db.close();
 });

@@ -5,6 +5,8 @@ import { applyMigrations } from '../src/db/schema.ts';
 import * as permissionRegistry from '../src/identity/permission-registry.ts';
 import {
   ALL_ROUTE_PERMISSIONS,
+  AUTH_ROUTE_PERMISSIONS,
+  EXTENDED_ADMIN_ROUTE_PERMISSIONS,
   IDENTITY_ROUTE_PERMISSIONS,
   INTERNAL_SURFACE_PERMISSIONS,
   PERMISSION_DEFINITIONS,
@@ -488,6 +490,8 @@ test('exported security registries are runtime frozen against casual mutation', 
     PERMISSION_KEYS,
     ROUTE_PERMISSIONS,
     PUBLIC_ROUTES,
+    AUTH_ROUTE_PERMISSIONS,
+    EXTENDED_ADMIN_ROUTE_PERMISSIONS,
     IDENTITY_ROUTE_PERMISSIONS,
     ALL_ROUTE_PERMISSIONS,
     INTERNAL_SURFACE_PERMISSIONS,

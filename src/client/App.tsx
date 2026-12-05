@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { apiGet, setAuthInvalidListener } from './api';
 import {
+  decideSessionRecovery,
   getAuthMe,
   getAuthStatus,
   humanizeApiError,
@@ -12,7 +13,7 @@ import {
   type AuthStatus,
 } from './auth.ts';
 import { ApiError, type AuthMe, type Bootstrap } from './types';
-import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, UserMenu } from './screens/AuthScreens';
+import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, UserMenu } from './screens/AuthScreens';
 import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
 import { TransferScreen } from './screens/TransferScreen';
@@ -58,13 +59,17 @@ function AuthShell() {
     return () => { cancelled = true; };
   }, []);
 
+  const [locked, setLocked] = useState(false);
   const meRef = useRef<AuthMe | null>(null);
   meRef.current = me;
+  const lockedRef = useRef(false);
+  lockedRef.current = locked;
   const suppressAuthInvalidRef = useRef(false);
   const recoveryInFlightRef = useRef(false);
 
   function authenticated(nextMe: AuthMe): void {
     setMe(nextMe);
+    setLocked(false);
     setAuthError(null);
     setLoginNotice(null);
   }
@@ -78,9 +83,11 @@ function AuthShell() {
    * Centralized recovery for session-invalidating responses. The shell
    * first re-reads /api/auth/me: when the session is secretly still valid
    * (stale CSRF token after rotation) the client state is silently renewed
-   * and nothing else changes. When the session is truly gone the shell must
-   * reach a deterministic state rather than keep acting as if a dead session
-   * were alive.
+   * and nothing else changes. When the session is truly gone the shell locks
+   * in place rather than resetting: the operational tree stays mounted behind
+   * the overlay, so a mid-draft cashier never loses work to session expiry,
+   * and the next authentication — same user or the next cashier on a shared
+   * counter — resumes exactly where the screen left off.
    */
   async function recoverInvalidSession(): Promise<void> {
     if (suppressAuthInvalidRef.current) return;
@@ -94,18 +101,46 @@ function AuthShell() {
       } catch {
         fresh = null;
       }
-      if (meRef.current === null) return;
-      if (fresh !== null) {
+      const decision = decideSessionRecovery({
+        hasSession: meRef.current !== null,
+        alreadyLocked: lockedRef.current,
+        refreshOutcome: fresh !== null ? 'renewed' : 'invalid',
+      });
+      if (decision === 'renew' && fresh !== null) {
         setMe(fresh);
         setAuthError(null);
         return;
       }
-      setMe(null);
-      setAuthError(null);
-      setLoginNotice('Sesi berakhir. Masuk lagi untuk melanjutkan.');
+      if (decision === 'relock') {
+        setLocked(true);
+        setAuthError(null);
+      }
     } finally {
       recoveryInFlightRef.current = false;
     }
+  }
+
+  function unlockWith(nextMe: AuthMe): void {
+    authenticated(nextMe);
+  }
+
+  async function abandonLockedSession(): Promise<void> {
+    // The lock usually means the session is already dead server-side; the
+    // logout is a best-effort cleanup and the client-side exit never depends
+    // on it. Abandoning is the deliberate decision to discard the preserved
+    // work, so the shell finally resets to a fresh login state here.
+    suppressAuthInvalidRef.current = true;
+    try {
+      if (meRef.current !== null) await logoutRequest(meRef.current.csrfToken);
+    } catch {
+      // Session already dead or server unreachable; nothing more to revoke.
+    } finally {
+      suppressAuthInvalidRef.current = false;
+    }
+    setLocked(false);
+    setMe(null);
+    setAuthError(null);
+    setLoginNotice('Isian dibuang dan sesi ditutup. Masuk untuk memulai baru.');
   }
 
   useEffect(() => {
@@ -131,13 +166,22 @@ function AuthShell() {
     } finally {
       suppressAuthInvalidRef.current = false;
     }
+    if (kind === 'switch') {
+      // User switch on a shared counter is a handover, not an abandonment:
+      // the screen locks in place so the next cashier resumes the preserved
+      // work under their own name, while the previous session is already
+      // revoked server-side. Server remains the authority for every action
+      // the next user takes.
+      setLocked(true);
+      setAuthError(null);
+      return;
+    }
+    setLocked(false);
     setMe(null);
     setAuthError(null);
-    setLoginNotice(kind === 'switch'
-      ? 'Sesi pengguna sebelumnya ditutup. Masuk dengan akun berikutnya.'
-      : serverLogoutCompleted
-        ? 'Anda sudah keluar dengan aman.'
-        : 'Anda sudah keluar dari perangkat ini.');
+    setLoginNotice(serverLogoutCompleted
+      ? 'Anda sudah keluar dengan aman.'
+      : 'Anda sudah keluar dari perangkat ini.');
   }
 
   const state = nextAuthState({ loading, requiresSetup, me });
@@ -153,10 +197,25 @@ function AuthShell() {
       shellError={authError}
     />;
   }
-  if (me !== null && requiresForcedCredentialChange(me)) {
-    return <ChangeSecretScreen me={me} onChanged={authenticated} onLogout={() => endSession('logout')} shellError={authError} />;
+  if (me !== null) {
+    // The authenticated tree is never unmounted by a lock transition: the
+    // inert wrapper blocks all interaction while the overlay is up, but React
+    // state — the cashier draft, payment allocations, transfer form — survives
+    // underneath. Re-authentication swaps only the me object, so the same
+    // component instances resume with their drafts intact.
+    const screen = requiresForcedCredentialChange(me)
+      ? <ChangeSecretScreen me={me} onChanged={authenticated} onLogout={() => endSession('logout')} shellError={authError} />
+      : <OperationalApp me={me} onEndSession={endSession} shellError={authError} />;
+    return <>
+      <div style={{ display: 'contents' }} inert={locked}>{screen}</div>
+      {locked && <RelockOverlay
+        me={me}
+        pinAvailable={pinLoginAvailable(pinStatus)}
+        onUnlocked={unlockWith}
+        onAbandon={abandonLockedSession}
+      />}
+    </>;
   }
-  if (me !== null) return <OperationalApp me={me} onEndSession={endSession} shellError={authError} />;
   return null;
 }
 

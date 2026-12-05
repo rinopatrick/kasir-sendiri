@@ -195,6 +195,87 @@ export function ChangeSecretScreen({ me, onChanged, onLogout, shellError }: {
   </main>;
 }
 
+export function RelockOverlay({ me, pinAvailable, onUnlocked, onAbandon }: {
+  me: AuthMe;
+  pinAvailable: boolean;
+  onUnlocked: (nextMe: AuthMe) => void;
+  onAbandon: () => Promise<void>;
+}) {
+  const [username, setUsername] = useState(me.username);
+  const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'password' | 'pin' | 'abandon' | null>(null);
+  const [abandonArmed, setAbandonArmed] = useState(false);
+
+  async function submitPassword(event: React.FormEvent): Promise<void> {
+    event.preventDefault();
+    setError(null);
+    setBusy('password');
+    try {
+      onUnlocked(await login(username.trim(), password));
+    } catch (err) {
+      setError(humanizeApiError(err, 'Login gagal. Coba lagi.'));
+    } finally {
+      setPassword('');
+      setBusy(null);
+    }
+  }
+
+  async function submitPin(event: React.FormEvent): Promise<void> {
+    event.preventDefault();
+    setError(null);
+    setBusy('pin');
+    try {
+      onUnlocked(await loginPin(username.trim(), pin));
+    } catch (err) {
+      setError(humanizeApiError(err, 'Login PIN gagal. Coba lagi.'));
+    } finally {
+      setPin('');
+      setBusy(null);
+    }
+  }
+
+  async function abandon(): Promise<void> {
+    if (!abandonArmed) {
+      setAbandonArmed(true);
+      return;
+    }
+    setBusy('abandon');
+    try { await onAbandon(); }
+    finally { setBusy(null); }
+  }
+
+  return <div className="relock-backdrop">
+    <section className="relock-dialog" role="dialog" aria-modal="true" aria-labelledby="relock-title">
+      <p className="auth-kicker">Sesi berakhir</p>
+      <h1 id="relock-title">Layar terkunci</h1>
+      <p className="auth-copy">Isian yang sedang dikerjakan tetap tersimpan di belakang layar ini. Masuk lagi dengan akun yang sama atau akun lain untuk melanjutkan pekerjaan di perangkat ini.</p>
+      <form className="auth-form" onSubmit={submitPassword}>
+        <label>Username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
+        <label>Password<input autoFocus type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+        <button type="submit" disabled={busy !== null}>{busy === 'password' ? 'Memeriksa…' : 'Buka kunci'}</button>
+      </form>
+      {pinAvailable && <section className="pin-login-section" aria-labelledby="relock-pin-title">
+        <h2 id="relock-pin-title">PIN cepat kasir</h2>
+        <p className="field-help">PIN hanya untuk perangkat kasir terdaftar. Aksi sensitif tetap memakai password atau approval.</p>
+        <form className="auth-form" onSubmit={submitPin}>
+          <label>Username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
+          <label>PIN<input type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(event) => setPin(event.target.value)} required /></label>
+          <button type="submit" disabled={busy !== null}>{busy === 'pin' ? 'Memeriksa…' : 'Masuk dengan PIN'}</button>
+        </form>
+      </section>}
+      {error && <p className="error-banner" role="alert">{error}</p>}
+      <button
+        type="button"
+        className={abandonArmed ? 'secondary-action relock-abandon armed' : 'secondary-action relock-abandon'}
+        disabled={busy !== null}
+        onClick={() => { void abandon(); }}
+      >{abandonArmed ? 'Isian akan dibuang. Klik lagi untuk keluar.' : 'Keluar dan buang isian'}</button>
+    </section>
+  </div>;
+}
+
 export function UserMenu({ me, locationName, onLogout, onSwitchUser }: {
   me: AuthMe;
   locationName: string;

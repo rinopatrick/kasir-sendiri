@@ -78,6 +78,27 @@ export function requiresForcedCredentialChange(me: AuthMe): boolean {
   return me.mustChangePassword === true;
 }
 
+export type SessionRecoveryDecision = 'ignore' | 'renew' | 'relock';
+
+/**
+ * Recovery decision for a session-invalidating response after the shell has
+ * re-read /api/auth/me. `relock` — not a shell reset — is the answer for a
+ * dead session because the shared-counter workflow depends on drafts surviving
+ * user rotation: the operational tree stays mounted behind the lock overlay
+ * and a successful re-authentication (same user or the next cashier) resumes
+ * exactly where the counter left off. `renew` covers the stale-CSRF case where
+ * the session was secretly valid all along.
+ */
+export function decideSessionRecovery(input: {
+  hasSession: boolean;
+  alreadyLocked: boolean;
+  refreshOutcome: 'renewed' | 'invalid';
+}): SessionRecoveryDecision {
+  if (!input.hasSession) return 'ignore';
+  if (input.alreadyLocked) return 'ignore';
+  return input.refreshOutcome === 'renewed' ? 'renew' : 'relock';
+}
+
 /**
  * PIN entry visibility is a server-resolved composite (global pin.enabled
  * config, active counter device resolved from the HttpOnly device cookie, and
@@ -144,7 +165,7 @@ export function humanizeApiError(error: unknown, fallback = 'Terjadi kesalahan. 
     case 'forbidden':
       return `Server menolak aksi ini karena hak akses akun tidak cukup. ${draftNote}`;
     case 'invalid_csrf':
-      return `Sesi berubah atau sudah tidak valid. Muat ulang/masuk lagi untuk melanjutkan; ${draftNote}`;
+      return `Sesi baru saja disegarkan. Ulangi aksi terakhir; ${draftNote}`;
     case 'password_change_required':
       return 'Password akun ini wajib diganti sebelum memakai modul lain.';
     case 'reauthentication_failed':

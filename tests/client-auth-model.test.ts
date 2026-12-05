@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { apiGet, apiPost, setAuthInvalidListener, type AuthInvalidSignal } from '../src/client/api.ts';
 import {
   authMeFromPayload,
+  decideSessionRecovery,
   getAuthStatus,
   humanizeApiError,
   login,
@@ -241,6 +242,20 @@ test('api layer tolerates a missing or clearing auth-invalid listener', async ()
   setAuthInvalidListener(null);
   installFetch(() => jsonResponse(401, { error: 'authentication required', code: 'unauthenticated' }));
   await assert.rejects(apiGet('/api/bootstrap'), /authentication required/);
+});
+
+test('session recovery relocks in place when the session is gone so operational drafts survive', () => {
+  // The shared-counter workflow depends on this table: an expired or revoked
+  // session must lock the screen in place (the operational tree stays mounted
+  // and drafts survive), while a secretly-valid session only renews client
+  // state. Without an authenticated session there is nothing to lock, and a
+  // screen already locked does not stack a second recovery.
+  assert.equal(decideSessionRecovery({ hasSession: true, alreadyLocked: false, refreshOutcome: 'invalid' }), 'relock');
+  assert.equal(decideSessionRecovery({ hasSession: true, alreadyLocked: false, refreshOutcome: 'renewed' }), 'renew');
+  assert.equal(decideSessionRecovery({ hasSession: true, alreadyLocked: true, refreshOutcome: 'invalid' }), 'ignore');
+  assert.equal(decideSessionRecovery({ hasSession: true, alreadyLocked: true, refreshOutcome: 'renewed' }), 'ignore');
+  assert.equal(decideSessionRecovery({ hasSession: false, alreadyLocked: false, refreshOutcome: 'invalid' }), 'ignore');
+  assert.equal(decideSessionRecovery({ hasSession: false, alreadyLocked: false, refreshOutcome: 'renewed' }), 'ignore');
 });
 
 test('human-readable auth errors avoid enumeration and preserve cashier draft context', () => {

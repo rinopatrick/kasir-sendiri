@@ -25,3 +25,11 @@
 .user-menu button:hover{background:#3a352d}
 .user-menu button:disabled{opacity:.6}
 @media(max-width:760px){.auth-shell{padding-top:18px}.auth-card{padding:16px}.user-menu{margin-left:0;width:100%;padding-top:6px}.user-menu-context{white-space:normal}}
+
+.relock-backdrop{position:fixed;inset:0;z-index:40;display:grid;place-items:start center;padding:42px 14px;background:rgba(30,26,20,.62)}
+.relock-dialog{width:min(520px,100%);border:1px solid #77705f;background:#fffdf8;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 44px rgba(20,17,12,.4)}
+.relock-dialog h1{margin:0;font-size:22px;letter-spacing:-.01em}
+.relock-dialog h2{margin:0;font-size:16px}
+.relock-dialog .auth-form button{align-self:start}
+.relock-abandon.armed{border-color:#9f2d20;color:#6e170f;font-weight:750}
+@media(max-width:760px){.relock-backdrop{padding-top:18px}.relock-dialog{padding:16px}}

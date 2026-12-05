@@ -496,7 +496,7 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
             objectType: 'http_route',
             objectId: route.path,
             reason: 'password change required before other access',
-            after: { method: route.method, passwordChangeRequired: true },
+            after: { permission: route.permission, method: route.method, passwordChangeRequired: true },
             networkContext,
           });
           throw new ApiError(403, 'password_change_required', 'password change required');

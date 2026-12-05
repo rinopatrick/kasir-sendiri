@@ -402,7 +402,7 @@ test('forced credential-change denials use the same bounded authorization audit 
   assert.equal(rows.length, 5, 'password-change middleware denials must use the same per-permission cap');
   assert.ok(rows.every((row) => row.reason === 'password change required before other access'));
   const afters = rows.map((row) => parseJsonColumn(row, 'after_json') as Record<string, unknown>);
-  assert.ok(afters.every((after) => after.method === 'GET'));
+  assert.ok(afters.every((after) => after.method === 'GET' && after.permission === 'bootstrap.read'));
   assert.deepEqual(afters.map((after) => after.suppressedAuthenticatedDenials), [0, 0, 0, 0, 2]);
 });
 

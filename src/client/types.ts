@@ -46,6 +46,10 @@ export interface Bootstrap {
   locations: LocationRow[];
   items: ItemRow[];
   paymentChannels: PaymentChannel[];
+  // Server-derived operational location scope (device binding + user scope).
+  // Picker options and defaults must come from this set, never from the master
+  // location rows alone.
+  accessibleLocationIds: number[];
   // Embedded operational collections are omitted by the server when the actor
   // lacks their exact visibility capability. Consumers must treat them as
   // absent rather than as empty authoritative state.

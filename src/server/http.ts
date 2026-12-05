@@ -835,6 +835,12 @@ function handleOperationalBootstrap(context: RouteContext): Record<string, unkno
     locations: getLocations(context.db),
     items: getItems(context.db),
     paymentChannels: listPaymentChannels(context.db),
+    // Server-derived operational location scope (device binding + user location
+    // scope). Clients use this for picker options and defaults; master location
+    // rows above stay complete reference data for lane/column labels. The
+    // in-transit pseudo-location is never a working location.
+    accessibleLocationIds: allLocationIds(context.db)
+      .filter((locationId) => locationId !== 0 && canAccessLocation(context.db, actor, locationId)),
   };
   const stockLocationIds = locationsWithPermission(context.db, actor, locationIds, 'inventory.stock.read');
   if (stockLocationIds.length > 0) response.stock = scopedStockSummary(context.db, stockLocationIds);

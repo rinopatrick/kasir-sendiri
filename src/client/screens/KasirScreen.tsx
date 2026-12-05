@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { apiPost } from '../api';
 import { humanizeApiError } from '../auth.ts';
 import { rupiah } from '../format';
+import { defaultWorkingLocationId, operableLocations } from '../locations.ts';
 import type { AuthMe, Bootstrap, DrawerSession } from '../types';
 import { lineSubtotal, paymentSettlement, saleTotal, type PaymentAllocationInput, type SaleLine } from './kasir-model';
 
@@ -15,14 +16,15 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const [lines, setLines] = useState<SaleLine[]>([]); const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null); const [posting, setPosting] = useState(false);
   const [openingFloat, setOpeningFloat] = useState('');
-  const [locationId, setLocationId] = useState<number | null>(null);
+  const [locationId, setLocationId] = useState<number | null>(() => defaultWorkingLocationId(me, bootstrap.locations, bootstrap.accessibleLocationIds));
   const [countedCash, setCountedCash] = useState(''); const [closeReport, setCloseReport] = useState<DrawerSession | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [bankSelections, setBankSelections] = useState<Record<string, string>>({});
   const [bankName, setBankName] = useState(''); const [bankKind, setBankKind] = useState<'bank' | 'e_money'>('bank');
   const saleIdempotencyKey = useRef(crypto.randomUUID());
   const saleInFlight = useRef(false);
-  const activeLocationId = locationId ?? bootstrap.locations[0]?.id ?? 0;
+  const operable = operableLocations(bootstrap.locations, bootstrap.accessibleLocationIds);
+  const activeLocationId = locationId ?? 0;
   const openDrawerSessions = bootstrap.openDrawerSessions ?? [];
   const banks = bootstrap.banks ?? [];
   const session = openDrawerSessions.find((candidate) => candidate.locationId === activeLocationId) ?? null;
@@ -120,7 +122,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
 
   return <section className="module-screen">
     <section className="drawer-panel" aria-label="Sesi laci">
-      <div className="drawer-location"><label>Lokasi kerja<select value={activeLocationId} onChange={(event) => setLocationId(Number(event.target.value))}>{bootstrap.locations.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>
+      <div className="drawer-location"><label>Lokasi kerja<select value={activeLocationId} onChange={(event) => setLocationId(Number(event.target.value))}>{operable.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>
       {session ? (canCloseDrawer ? <form className="drawer-form" onSubmit={closeDrawer}>
         <span><strong>Sesi laci</strong> #{session.sessionId} · {activeLocationName} · {session.cashierId}</span>
         <span>Modal awal <strong>{rupiah(session.openingFloat)}</strong></span>

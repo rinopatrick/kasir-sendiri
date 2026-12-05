@@ -1071,6 +1071,45 @@ test('an unbound in-scope device can use an explicit location as a selector with
   assert.equal(opened.json.deviceId, enrolled.json.deviceId);
 });
 
+test('bootstrap exposes server-derived operable location ids so client defaults never invent forbidden locations', async (t) => {
+  const fixture = await startFixture({ bootstrap: true });
+  t.after(async () => { await close(fixture.server); });
+
+  // The operational bootstrap already scopes embedded collections server-side;
+  // the client additionally needs the accessible location set itself because
+  // device binding and user location scope are server facts the browser cannot
+  // re-derive. Master location rows remain full reference data for lane and
+  // column labels; accessibleLocationIds is the authoritative defaulting input.
+  const loginAs = async (username: string, password: string, deviceCookies: CookieJar): Promise<{ cookies: CookieJar; csrfToken: string }> => {
+    const login = await callRaw(fixture.port, 'POST', '/api/auth/login', { username, password }, { cookies: deviceCookies });
+    assert.equal(login.status, 200, login.text);
+    const cookies = new Map(deviceCookies);
+    storeCookies(cookies, login.headers);
+    return { cookies, csrfToken: login.json.csrfToken };
+  };
+
+  const unboundOwner = await loginAs(OWNER_USERNAME, OWNER_PASSWORD, await enrollDeviceCookies(fixture, null));
+  const ownerBoot = await callAs(fixture, unboundOwner, 'GET', '/api/bootstrap');
+  assert.equal(ownerBoot.status, 200);
+  assert.deepEqual(ownerBoot.json.accessibleLocationIds, [1, 2, 3]);
+
+  const boundOwner = await loginAs(OWNER_USERNAME, OWNER_PASSWORD, await enrollDeviceCookies(fixture, 1));
+  const boundBoot = await callAs(fixture, boundOwner, 'GET', '/api/bootstrap');
+  assert.deepEqual(boundBoot.json.accessibleLocationIds, [1], 'device binding narrows operable locations even for all-scope users');
+
+  insertTestIdentityUser(fixture.db, {
+    id: 'usr_scoped_cashier_boot',
+    username: 'scoped-boot-cashier',
+    roleKey: 'cashier',
+    locationScopeMode: 'selected',
+    locationScopes: [2],
+  });
+  const scopedCashier = await loginAs('scoped-boot-cashier', CASHIER_PASSWORD, await enrollDeviceCookies(fixture, null));
+  const cashierBoot = await callAs(fixture, scopedCashier, 'GET', '/api/bootstrap');
+  assert.deepEqual(cashierBoot.json.accessibleLocationIds, [2], 'selected user scope narrows operable locations');
+  assert.equal(cashierBoot.json.locations.length, 3, 'master location reference rows stay complete for lane labels');
+});
+
 test('unauthenticated rejection auditing is bounded per source while low-volume authenticated denials remain fully audited', async (t) => {
   const fixture = await startFixture();
   t.after(async () => { await close(fixture.server); });

@@ -273,7 +273,7 @@ test('read filter properties are snapshotted once so mutable getters stay consis
  assert.equal(meta.filter.action,'sale.create','self-audit summary must match the value actually queried');
 });
 
-test('shared-reference DAG expansion is bounded by a node budget instead of hanging',()=>{
+test('shared-reference DAG expansion is bounded by node and key-byte budgets instead of hanging',()=>{
  const db=openDb();
  // Amplify within per-node depth/breadth limits: 4 levels of 20 keys all referencing one shared child.
  // Expansion multiplies to ~168k visited nodes from a tiny input; a budget must cut this off fast.
@@ -284,7 +284,7 @@ test('shared-reference DAG expansion is bounded by a node budget instead of hang
   node=parent;
  }
  const startedAt=Date.now();
- assert.throws(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:node}),/node/i);
+ assert.throws(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:node}),/node|key byte/i);
  assert.ok(Date.now()-startedAt<10000,'budgeted failure must return quickly rather than hanging');
  const shared={v:1};
  writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:{a:shared,b:shared,c:[shared]}});
@@ -346,4 +346,73 @@ test('read filter strings over 500 chars reject with validation error while 500 
  assert.ok(selfAudit,'accepted boundary-length filter must still write its self-audit');
  const meta=JSON.parse(selfAudit.after_json);
  assert.equal(meta.filter.action,'a'.repeat(500),'boundary-length filter survives self-audit normalization');
+});
+
+test('array copy length is snapshotted so mid-copy growth cannot extend normalization or redaction',()=>{
+ const db=openDb();
+ const growing:unknown[]=[];
+ Object.defineProperty(growing,'0',{enumerable:true,configurable:true,get:()=>{
+  for(let i=0;i<1000;i++)growing.push(1);
+  return 7;
+ }});
+ writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:{items:growing}});
+ assert.equal(growing.length,1001,'test setup must prove the element getter extended the array');
+ const stored=JSON.parse(rows(db).at(-1).after_json);
+ assert.equal(stored.items.length,1,'normalization must iterate only the length snapshotted before element access');
+ assert.equal(stored.items[0],7);
+ const redactionGrowing:unknown[]=[];
+ Object.defineProperty(redactionGrowing,'0',{enumerable:true,configurable:true,get:()=>{
+  for(let i=0;i<1000;i++)redactionGrowing.push(1);
+  return {token:'array-redaction-secret'};
+ }});
+ const redacted=redactAuditPayload(redactionGrowing) as unknown[];
+ assert.equal(redactionGrowing.length,1001,'test setup must prove the redaction element getter extended the array');
+ assert.equal(redacted.length,1,'redaction must iterate only the length snapshotted before element access');
+ assert.deepEqual(redacted[0],{token:'[redacted]'});
+});
+
+test('node budget counts scalar leaves so thousands of tiny values fail quickly',()=>{
+ const db=openDb();
+ const wide=Array.from({length:50},()=>Array.from({length:50},()=>Array.from({length:5},()=>1)));
+ const startedAt=Date.now();
+ assert.throws(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:wide}),/node/i);
+ assert.ok(Date.now()-startedAt<10000,'scalar-leaf budget failure must return quickly rather than serializing an amplified payload');
+});
+
+test('object key length and cumulative key bytes are bounded before serialization',()=>{
+ const db=openDb();
+ assert.throws(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:{['k'.repeat(257)]:1}}),/key/i,'a single key over 256 chars must reject');
+ const manyLongKeys:Record<string,number>={};
+ for(let i=0;i<50;i++)manyLongKeys[`${'k'.repeat(100)}${String(i).padStart(2,'0')}`]=1;
+ assert.throws(()=>writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:manyLongKeys}),/key byte/i,'cumulative key bytes must reject even when each key is individually valid');
+});
+
+test('exported redactAuditPayload enforces depth bound on direct acyclic input',()=>{
+ let deep:unknown=1;
+ for(let i=0;i<10;i++)deep={next:deep};
+ let caught:any;
+ try{redactAuditPayload(deep);}catch(error){caught=error;}
+ assert.ok(caught,'deep acyclic input must throw');
+ assert.equal(caught instanceof RangeError,false,'depth failure must be a clean validation error, not stack overflow');
+ assert.match(String(caught.message),/depth/i);
+ assert.doesNotThrow(()=>redactAuditPayload({a:[{b:{c:1}}]}),'shallow acyclic input still redacts normally');
+});
+
+test('exotic array lengths and throwing element access fail with clean errors',()=>{
+ const db=openDb();
+ const fractionalLength=new Proxy([] as unknown[],{get(target,key,receiver){
+  if(key==='length')return 3.5;
+  return Reflect.get(target,key,receiver);
+ }});
+ let lengthError:any;
+ try{writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:{items:fractionalLength}});}catch(error){lengthError=error;}
+ assert.ok(lengthError,'non-integer proxy array length must throw');
+ assert.equal(lengthError instanceof RangeError,false,'exotic length must not surface as a raw RangeError');
+ assert.match(String(lengthError.message),/array length/i);
+ const throwing:unknown[]=[];
+ Object.defineProperty(throwing,'0',{enumerable:true,configurable:true,get:()=>{throw 'element getter boom';}});
+ let accessError:any;
+ try{writeAuditEvent(db,{actor:null,action:'sale.create',outcome:'success',after:{items:throwing}});}catch(error){accessError=error;}
+ assert.ok(accessError instanceof Error,'throwing element access must be converted to an Error');
+ assert.match(String(accessError.message),/array element access/i);
 });

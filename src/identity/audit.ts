@@ -10,6 +10,8 @@ export const AUDIT_PAYLOAD_MAX_BREADTH = 50;
 export const AUDIT_PAYLOAD_MAX_STRING_LENGTH = 500;
 export const AUDIT_PAYLOAD_MAX_SERIALIZED_BYTES = 4096;
 export const AUDIT_PAYLOAD_MAX_NODES = 10000;
+export const AUDIT_PAYLOAD_MAX_KEY_LENGTH = 256;
+export const AUDIT_PAYLOAD_MAX_TOTAL_KEY_BYTES = 4096;
 export const AUDIT_FILTER_MAX_STRING_LENGTH = 500;
 const CLOCK_SKEW_TOLERANCE_MS = 2000;
 const ACTION_PATTERN = /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)+$/;
@@ -41,42 +43,97 @@ function sensitiveKey(key: string): boolean {
 function setExactKey(out: Record<string, unknown>, key: string, value: unknown): void {
   Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
 }
-export function redactAuditPayload(value: unknown): unknown {
-  return redactValue(value, new Set());
+
+function snapshotArrayLength(value: readonly unknown[]): number {
+  let length: unknown;
+  try {
+    length = value.length;
+  } catch (error) {
+    throw new Error('audit payload array length access failed', { cause: error });
+  }
+  // Array-isArray proxies can report lengths that no real array may have. Validate the single
+  // snapshot before allocating or looping so exotic lengths fail as audit validation errors
+  // instead of raw RangeErrors, type coercion, or unbounded iteration.
+  if (typeof length !== 'number' || !Number.isInteger(length) || length < 0 || length > 0xffffffff) {
+    throw new Error('audit payload array length is invalid');
+  }
+  return length;
 }
 
-function redactValue(value: unknown, seen: Set<object>): unknown {
+function readArrayElement(value: readonly unknown[], index: number, holesAsNull: boolean): unknown {
+  try {
+    if (holesAsNull && !(index in value)) return null;
+    return value[index];
+  } catch (error) {
+    throw new Error('audit payload array element access failed', { cause: error });
+  }
+}
+
+export function redactAuditPayload(value: unknown): unknown {
+  return redactValue(value, new Set(), 0);
+}
+
+function redactValue(value: unknown, seen: Set<object>, depth: number): unknown {
   if (Array.isArray(value)) {
     if (seen.has(value)) throw new Error('audit payload must not be circular');
+    if (depth >= AUDIT_PAYLOAD_MAX_DEPTH) throw new Error('audit payload exceeds maximum depth');
     seen.add(value);
     // Copy by numeric index iteration: invoking user-controlled value.map would let a patched
-    // or subclassed array bypass redaction.
-    const out: unknown[] = new Array(value.length);
-    for (let index = 0; index < value.length; index++) out[index] = redactValue(value[index], seen);
+    // or subclassed array bypass redaction. Snapshot length once so getters/proxies cannot
+    // extend the copy while it is running.
+    const length = snapshotArrayLength(value);
+    const out: unknown[] = new Array(length);
+    for (let index = 0; index < length; index++) out[index] = redactValue(readArrayElement(value, index, false), seen, depth + 1);
     seen.delete(value);
     return out;
   }
   if (isObject(value)) {
     if (!isPlainObject(value)) throw new Error('audit payload objects must be plain objects');
     if (seen.has(value)) throw new Error('audit payload must not be circular');
+    if (depth >= AUDIT_PAYLOAD_MAX_DEPTH) throw new Error('audit payload exceeds maximum depth');
     seen.add(value);
     const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(value)) setExactKey(out, key, sensitiveKey(key) ? REDACTED : redactValue(entry, seen));
+    for (const [key, entry] of Object.entries(value)) setExactKey(out, key, sensitiveKey(key) ? REDACTED : redactValue(entry, seen, depth + 1));
     seen.delete(value);
     return out;
   }
   return value;
 }
 
+// Node budget semantics: normalization treats the payload as an expanded tree. Every visit to
+// a container or scalar leaf consumes one node; every object key consumes one additional node;
+// and a sensitive value's serialized redaction marker consumes the leaf node its unredacted
+// value would have consumed. Keys longer than 256 UTF-16 code units are rejected, and UTF-8
+// key bytes are summed across every expansion into a 4096-byte budget (the same order as the
+// serialized-byte cap). Shared references are re-expanded, so their nodes and key bytes are
+// charged repeatedly. Together with the per-string cap, this keeps JSON.stringify work within
+// a small constant factor of AUDIT_PAYLOAD_MAX_NODES before post-stringify truncation.
 interface NormalizeState {
   remainingNodes: number;
+  remainingKeyBytes: number;
+}
+
+function consumeNode(state: NormalizeState): void {
+  state.remainingNodes -= 1;
+  if (state.remainingNodes < 0) throw new Error('audit payload exceeds maximum node count');
+}
+
+function consumeKey(state: NormalizeState, key: string): void {
+  consumeNode(state);
+  if (key.length > AUDIT_PAYLOAD_MAX_KEY_LENGTH) throw new Error('audit payload object key exceeds maximum length');
+  state.remainingKeyBytes -= Buffer.byteLength(key, 'utf8');
+  if (state.remainingKeyBytes < 0) throw new Error('audit payload object key bytes exceed maximum total');
 }
 
 function normalizePayload(value: unknown): unknown {
-  return normalize(value, 0, new Set(), { remainingNodes: AUDIT_PAYLOAD_MAX_NODES });
+  return normalize(value, 0, new Set(), {
+    remainingNodes: AUDIT_PAYLOAD_MAX_NODES,
+    remainingKeyBytes: AUDIT_PAYLOAD_MAX_TOTAL_KEY_BYTES,
+  });
 }
 
 function normalize(value: unknown, depth: number, seen: Set<object>, state: NormalizeState): unknown {
+  consumeNode(state);
   if (value === null || typeof value === 'boolean') return value;
   if (typeof value === 'string') {
     if (value.length > AUDIT_PAYLOAD_MAX_STRING_LENGTH) throw new Error('audit payload string exceeds maximum length');
@@ -89,20 +146,17 @@ function normalize(value: unknown, depth: number, seen: Set<object>, state: Norm
   if (typeof value !== 'object') throw new Error('audit payload is not JSON serializable');
   if (seen.has(value)) throw new Error('audit payload must not be circular');
   if (depth >= AUDIT_PAYLOAD_MAX_DEPTH) throw new Error('audit payload exceeds maximum depth');
-  // Non-circular shared references (DAGs) are re-expanded on every visit, so depth and breadth
-  // bounds alone cannot prevent exponential blowup inside the business transaction. Cap the
-  // total number of visited container nodes instead.
-  state.remainingNodes -= 1;
-  if (state.remainingNodes < 0) throw new Error('audit payload exceeds maximum node count');
   seen.add(value);
   if (Array.isArray(value)) {
-    if (value.length > AUDIT_PAYLOAD_MAX_BREADTH) throw new Error('audit payload array exceeds maximum breadth');
+    const length = snapshotArrayLength(value);
+    if (length > AUDIT_PAYLOAD_MAX_BREADTH) throw new Error('audit payload array exceeds maximum breadth');
     // Copy by numeric index iteration: invoking user-controlled value.map would let a patched
-    // or subclassed array bypass normalization and redaction. Holes normalize to null, matching
-    // how JSON.stringify would serialize them.
-    const out: unknown[] = new Array(value.length);
-    for (let index = 0; index < value.length; index++) {
-      out[index] = normalize(index in value ? value[index] : null, depth + 1, seen, state);
+    // or subclassed array bypass normalization and redaction. Snapshot length once so element
+    // getters/proxies cannot extend the copy while it is running. Holes normalize to null,
+    // matching how JSON.stringify would serialize them.
+    const out: unknown[] = new Array(length);
+    for (let index = 0; index < length; index++) {
+      out[index] = normalize(readArrayElement(value, index, true), depth + 1, seen, state);
     }
     seen.delete(value);
     return out;
@@ -116,7 +170,15 @@ function normalize(value: unknown, depth: number, seen: Set<object>, state: Norm
   // so sorting cannot trigger additional user-defined getter reads.
   entries.sort(([first], [second]) => (first < second ? -1 : first > second ? 1 : 0));
   const out: Record<string, unknown> = {};
-  for (const [key, entry] of entries) setExactKey(out, key, sensitiveKey(key) ? REDACTED : normalize(entry, depth + 1, seen, state));
+  for (const [key, entry] of entries) {
+    consumeKey(state, key);
+    if (sensitiveKey(key)) {
+      consumeNode(state);
+      setExactKey(out, key, REDACTED);
+    } else {
+      setExactKey(out, key, normalize(entry, depth + 1, seen, state));
+    }
+  }
   seen.delete(value);
   return out;
 }

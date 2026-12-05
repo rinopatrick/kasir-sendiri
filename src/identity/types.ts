@@ -136,6 +136,7 @@ export interface ApprovalRecord {
   actionType: string;
   status: ApprovalStatus;
   payloadHash: string;
+  payloadSnapshot: Record<string, unknown>;
   payloadSummary: Record<string, unknown>;
   requesterUserId: string;
   requestedAt: string;

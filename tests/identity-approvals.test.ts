@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
@@ -314,6 +315,56 @@ test('requestApproval derives stored snapshot and payload hash from one canonica
   assert.equal(row.payload_snapshot_json, '{"value":1}');
   assert.equal(row.payload_hash, canonicalPayloadHash({ value: 1 }), 'hash commits to the same single canonical representation as the stored snapshot');
   assert.equal(record.payloadHash, row.payload_hash);
+});
+
+test('requestApproval exposes the true canonical payload snapshot separately from misleading requester summary context', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const misleadingSummary = {
+    customer: 'pelanggan biasa tanpa diskon',
+    amount: '1000',
+    cart: [],
+  };
+
+  const record = requestApproval(db, cashier, { ...saleRequestInput(), summary: misleadingSummary });
+  const row = approvalRow(db, record.id);
+
+  assert.equal(record.payloadSummary.customer, 'pelanggan biasa tanpa diskon', 'the requester-controlled summary remains separately labeled');
+  assert.deepEqual(record.payloadSnapshot, SALE_PAYLOAD, 'the service record exposes the exact transaction context the approver must inspect');
+  assert.notEqual(canonicalJson(record.payloadSnapshot), canonicalJson(misleadingSummary), 'snapshot content is the real payload, not requester presentation');
+  assert.equal(canonicalPayloadHash(record.payloadSnapshot), record.payloadHash, 'record snapshot recomputes to the bound payload hash');
+  assert.equal(row.payload_snapshot_json, canonicalJson(SALE_PAYLOAD));
+  assert.equal(
+    createHash('sha256').update(row.payload_snapshot_json, 'utf8').digest('hex'),
+    row.payload_hash,
+    'the persisted canonical bytes recompute exactly to payload_hash',
+  );
+  assert.equal(row.payload_hash, record.payloadHash);
+  assert.ok(row.payload_snapshot_json.includes('24000'), 'snapshot carries the true amount context');
+  assert.equal(row.payload_snapshot_json.includes('pelanggan biasa'), false, 'snapshot is not contaminated by requester-controlled summary');
+});
+
+test('requestApproval rejects over-cap summaries before storing anything', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  let deep: unknown = { leaf: 1 };
+  for (let index = 0; index < 32; index += 1) deep = { next: deep };
+  const cases: Array<[string, Record<string, unknown>]> = [
+    ['byte cap', { values: Array.from({ length: 499 }, () => 'x'.repeat(140)) }],
+    ['depth cap', deep as Record<string, unknown>],
+    ['item breadth cap', { values: Array.from({ length: 501 }, () => 1) }],
+    ['string cap', { note: 'x'.repeat(2049) }],
+  ];
+
+  for (const [name, summary] of cases) {
+    assert.throws(
+      () => requestApproval(db, cashier, { ...saleRequestInput(), summary }),
+      /approval summary/,
+      `${name} must be rejected rather than truncated`,
+    );
+  }
+  assert.equal(countApprovals(db), 0, 'over-cap summaries persist no approval');
+  assert.equal(auditRows(db).length, 0, 'over-cap summaries write no audit');
 });
 
 test('requestApproval requires approval.request capability and validates input', () => {
@@ -682,7 +733,7 @@ test('consume idempotency key conflict is rejected with exactly one denial audit
   assert.equal(denials[0].reason, 'consume idempotency key conflict');
 });
 
-test('validation proof is single-use across a rolled-back business transaction and fresh preflight restores retry', () => {
+test('validation proof consumption rolls back with the business transaction so exact retry can use the persisted proof', () => {
   const db = openDb();
   const cashier = seedCashier(db);
   const owner = seedOwner(db);
@@ -697,18 +748,38 @@ test('validation proof is single-use across a rolled-back business transaction a
   assert.equal(approvalRow(db, requested.id).status, 'approved', 'the rolled-back posting did not consume the approval');
 
   transacted(db, () => {
-    assert.throws(
-      () => consumeApproval(db, input),
-      /validation|preflight/,
-      'the original validation proof must remain single-use even though the business transaction rolled back',
-    );
+    consumeApproval(db, input);
   });
+  assert.equal(
+    approvalRow(db, requested.id).status,
+    'consumed',
+    'because the first consume rolled back, the still-valid persisted proof may authorize the exact retry without a new preflight',
+  );
+});
 
+test('failed consume proof invalidation rolls back when the caller transaction rolls back', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+  const { requested, decided } = requestAndApprove(db, cashier, owner);
+  const input = consumeInputFor(requested.id, decided.code, cashier);
   validateApprovalForConsumption(db, input);
+  const wrongCode = decided.code === '000000' ? '000001' : '000000';
+
+  assert.throws(() => transacted(db, () => {
+    assert.throws(() => consumeApproval(db, { ...input, code: wrongCode }), /invalid approval code/);
+    throw new Error('business rollback');
+  }), /business rollback/);
+  assert.equal(approvalRow(db, requested.id).status, 'approved');
+
   transacted(db, () => {
     consumeApproval(db, input);
   });
-  assert.equal(approvalRow(db, requested.id).status, 'consumed', 'a fresh preflight permits the exact retry within expiry');
+  assert.equal(
+    approvalRow(db, requested.id).status,
+    'consumed',
+    'proof invalidation is part of the caller transaction and rolls back with it',
+  );
 });
 
 test('failed consume invalidates its validation proof when the caller keeps the transaction', () => {
@@ -970,7 +1041,15 @@ test('requester can cancel own pending request and cancellation is audited', () 
   assert.throws(() => cancelApproval(db, otherCashier, requested.id), /requester|access denied/);
   cancelApproval(db, cashier, requested.id);
   assert.equal(approvalRow(db, requested.id).status, 'cancelled');
-  assert.deepEqual(approvalAuditRows(db, requested.id).map((r) => r.action), ['approval.requested', 'approval.cancelled']);
+  assert.deepEqual(
+    approvalAuditRows(db, requested.id).map((r) => r.action),
+    ['approval.requested', 'approval.cancel_denied', 'approval.cancelled'],
+  );
+  const cancelDenials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.cancel_denied');
+  assert.equal(cancelDenials.length, 1, 'unauthorized cancel probing must be audited exactly once');
+  assert.equal(cancelDenials[0].outcome, 'denied');
+  assert.equal(cancelDenials[0].reason, 'only the requester can cancel this approval');
+  assert.equal(cancelDenials[0].actor_user_id, otherCashier.userId);
 
   assert.throws(() => cancelApproval(db, cashier, requested.id), /pending/, 'cancel is terminal and cannot repeat');
   assert.throws(() => decideApproval(db, owner, requested.id, 'approve', 'too late'), /pending/);
@@ -992,8 +1071,13 @@ test('cancel of approved approval is illegal and revoke requires decide permissi
   assert.equal(row.revoke_reason, 'transaksi dibatalkan pelanggan');
   assert.deepEqual(
     approvalAuditRows(db, requested.id).map((r) => r.action),
-    ['approval.requested', 'approval.approved', 'approval.revoked'],
+    ['approval.requested', 'approval.approved', 'approval.cancel_denied', 'approval.revoke_denied', 'approval.revoked'],
   );
+  const revokeDenials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.revoke_denied');
+  assert.equal(revokeDenials.length, 1, 'unauthorized revoke probing must be audited exactly once');
+  assert.equal(revokeDenials[0].outcome, 'denied');
+  assert.equal(revokeDenials[0].reason, 'access denied');
+  assert.equal(revokeDenials[0].actor_user_id, cashier.userId);
   assert.throws(
     () => consumeApproval(db, consumeInputFor(requested.id, decided.code, cashier)),
     /revoked/,

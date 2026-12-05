@@ -454,6 +454,44 @@ test('authenticated middleware denial audits are capped per actor permission win
   assert.deepEqual(afters.map((after) => after.suppressedAuthenticatedDenials), [0, 0, 0, 0, 2]);
 });
 
+test('csrf denial audits share the authenticated denial cap for the same actor and permission', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  const probeAuth = await loginPermissionlessUser(port, db, ownerAuth, { id: 'usr_csrf_denial_probe', username: 'csrf-denial-probe' });
+  const csrflessAuth = { cookie: probeAuth.cookie };
+
+  const realNow = Date.now;
+  const base = realNow();
+  try {
+    Date.now = () => base;
+    // The same actor alternates invalid-CSRF denials and valid-CSRF capability
+    // denials against one route. Both layers charge the route permission key,
+    // so the shared cap must compact them jointly instead of keeping a
+    // separate uncapped CSRF stream.
+    assert.equal((await call(port, 'POST', '/api/banks', { name: 'CSRF Probe', kind: 'bank' }, csrflessAuth)).status, 403);
+    assert.equal((await call(port, 'POST', '/api/banks', { name: 'CSRF Probe', kind: 'bank' }, probeAuth)).status, 403);
+    assert.equal((await call(port, 'POST', '/api/banks', { name: 'CSRF Probe', kind: 'bank' }, csrflessAuth)).status, 403);
+    assert.equal((await call(port, 'POST', '/api/banks', { name: 'CSRF Probe', kind: 'bank' }, probeAuth)).status, 403);
+    assert.equal((await call(port, 'POST', '/api/banks', { name: 'CSRF Probe', kind: 'bank' }, csrflessAuth)).status, 403);
+    assert.equal((await call(port, 'POST', '/api/banks', { name: 'CSRF Probe', kind: 'bank' }, probeAuth)).status, 403);
+    Date.now = () => base + 61_000;
+    assert.equal((await call(port, 'POST', '/api/banks', { name: 'CSRF Probe', kind: 'bank' }, csrflessAuth)).status, 403);
+  } finally {
+    Date.now = realNow;
+  }
+
+  const rows = actorAuthorizationDenials(db, 'usr_csrf_denial_probe')
+    .filter((row) => row.object_id === '/api/banks');
+  assert.equal(rows.length, 5, 'invalid-CSRF denials must share the same four-per-window cap as capability denials');
+  const afters = rows.map(denialAfter);
+  assert.ok(afters.every((after) => after.permission === 'payment.bank.manage'), 'csrf denials must charge the route permission surface');
+  assert.deepEqual(afters.map((after) => after.suppressedAuthenticatedDenials), [0, 0, 0, 0, 2]);
+  assert.match(String(rows[0].reason), /csrf/i, 'the first interleaved denial is the invalid-CSRF one and must keep its reason');
+  const csrfActionRows = db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'auth.csrf.denied'").get() as { count: number };
+  assert.equal(csrfActionRows.count, 0, 'csrf denial rows must not bypass the shared bounded writer');
+});
+
 test('late distinct permission keys are not re-armed by the actor window edge', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });

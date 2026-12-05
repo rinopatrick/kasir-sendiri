@@ -506,13 +506,13 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
           const presented = headerValue(request.headers[CSRF_HEADER]);
           const expected = deriveCsrfToken(sessionToken);
           if (presented === null || !safeEqual(presented, expected)) {
-            writeAuditEvent(db, {
+            writeBoundedAuthenticatedAuthorizationDenial(db, {
               actor,
-              action: 'auth.csrf.denied',
+              permissionKey: route.permission!,
               objectType: 'http_route',
               objectId: route.path,
-              outcome: 'denied',
               reason: 'invalid csrf token',
+              after: { permission: route.permission, method: route.method, csrfInvalid: true },
               networkContext,
             });
             throw new ApiError(403, 'invalid_csrf', 'invalid csrf token');

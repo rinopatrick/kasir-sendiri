@@ -1,6 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { MIGRATION_0007 } from './accounting-migration.ts';
+import { MIGRATION_0008 } from './accounting-cutover-migration.ts';
+import { MIGRATION_0009 } from './bundle-out-guard-migration.ts';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 10;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -391,7 +394,7 @@ END;
 `;
 
 
-const MIGRATION_0007 = `
+const MIGRATION_0010 = `
 CREATE TABLE receivable_reminder_configs (
   tenant_id TEXT PRIMARY KEY,
   timezone TEXT NOT NULL DEFAULT 'Asia/Jakarta',
@@ -571,6 +574,9 @@ export function applyMigrations(db: DatabaseSync): void {
     if (versionInTransaction < 5) db.exec(MIGRATION_0005);
     if (versionInTransaction < 6) db.exec(MIGRATION_0006);
     if (versionInTransaction < 7) db.exec(MIGRATION_0007);
+    if (versionInTransaction < 8) db.exec(MIGRATION_0008);
+    if (versionInTransaction < 9) db.exec(MIGRATION_0009);
+    if (versionInTransaction < 10) db.exec(MIGRATION_0010);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

@@ -1,0 +1,178 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type { ActorContext } from '../identity/types.ts';
+import {
+  divideExactDecimal,
+  multiplyExactDecimal,
+  parseExactDecimal,
+  roundHalfUpToMinorUnits,
+} from '../lib/exact-number.ts';
+import { postBusinessDocument } from './journal-service.ts';
+import { legacyQtyCostMinor } from './inventory-posting.ts';
+import { buildSaleJournalLines } from './posting-rules.ts';
+import type { ChannelCustody } from './types.ts';
+
+export interface ExactSaleLineInput {
+  itemId: number;
+  qty: number;
+  unitPrice: number;
+  discountPercent?: number;
+}
+
+export interface ExactSalePaymentInput {
+  channelCode: string;
+  amount: number;
+  bankId?: number;
+}
+
+function minorUnits(value: number): bigint {
+  return roundHalfUpToMinorUnits(parseExactDecimal(value), 2);
+}
+
+function discountMinor(grossExact: ReturnType<typeof parseExactDecimal>, discountPercent: number): bigint {
+  if (discountPercent === 0) return 0n;
+  const percent = parseExactDecimal(discountPercent);
+  const scaled = multiplyExactDecimal(grossExact, percent);
+  return roundHalfUpToMinorUnits(divideExactDecimal(scaled, parseExactDecimal(100)), 2);
+}
+
+export interface ExactSaleTotals {
+  collectibleMinor: bigint;
+  totalPaidMinor: bigint;
+  changeMinor: bigint;
+  lines: Array<{
+    itemId: number;
+    qty: number;
+    amountMinor: bigint;
+    discountMinor: bigint;
+  }>;
+  payments: Array<ExactSalePaymentInput & { amountMinor: bigint }>;
+}
+
+export function exactSaleTotals(lines: ExactSaleLineInput[], payments: ExactSalePaymentInput[]): ExactSaleTotals {
+  const exactLines = lines.map((line) => {
+    const grossExact = multiplyExactDecimal(parseExactDecimal(line.qty), parseExactDecimal(line.unitPrice));
+    const amountMinor = roundHalfUpToMinorUnits(grossExact, 2);
+    const lineDiscountMinor = discountMinor(grossExact, line.discountPercent ?? 0);
+    return { itemId: line.itemId, qty: line.qty, amountMinor, discountMinor: lineDiscountMinor };
+  });
+  const exactPayments = payments.map((payment) => ({ ...payment, amountMinor: minorUnits(payment.amount) }));
+  const collectibleMinor = exactLines.reduce((sum, line) => sum + line.amountMinor - line.discountMinor, 0n);
+  const totalPaidMinor = exactPayments.reduce((sum, payment) => sum + payment.amountMinor, 0n);
+  if (totalPaidMinor < collectibleMinor) throw new Error('payment total is less than sale total');
+  return {
+    collectibleMinor,
+    totalPaidMinor,
+    changeMinor: totalPaidMinor - collectibleMinor,
+    lines: exactLines,
+    payments: exactPayments,
+  };
+}
+
+export function assertStoredMoneyMatchesExact(storedValue: number, exactMinor: bigint, label: string): void {
+  if (minorUnits(storedValue) !== exactMinor) {
+    throw new Error(`stored money ${label} does not match exact sale total`);
+  }
+}
+
+function custodyForChannel(db: DatabaseSync, channelCode: string): { custody: ChannelCustody; bankId?: number } {
+  const row = db.prepare(`
+    SELECT custody, bank_id AS bankId FROM accounting_channel_custody_versions
+    WHERE channel_code = ? AND active = 1
+  `).get(channelCode) as { custody: ChannelCustody; bankId: number | null } | undefined;
+  if (!row) throw new Error(`active channel custody mapping missing for ${channelCode}`);
+  return { custody: row.custody, ...(row.bankId === null ? {} : { bankId: row.bankId }) };
+}
+
+export function postSaleAccountingJournal(db: DatabaseSync, input: {
+  refId: string;
+  locationId: number;
+  cashSessionId: number;
+  actorContext: ActorContext;
+  idempotencyKey: string;
+  lines: ExactSaleLineInput[];
+  payments: ExactSalePaymentInput[];
+  movementIdsByLine: number[];
+  note?: string;
+  approvalId?: string;
+}): void {
+  const totals = exactSaleTotals(input.lines, input.payments);
+  const movementStatement = db.prepare('SELECT id, unit_cost AS unitCost FROM movements WHERE id = ?');
+  const accountingLines = totals.lines.map((line, index) => {
+    const movementId = input.movementIdsByLine[index];
+    const movement = movementStatement.get(movementId) as { id: number; unitCost: number | null } | undefined;
+    if (!movement || movement.unitCost === null) throw new Error('sale movement cost evidence missing');
+    return {
+      itemId: line.itemId,
+      sourceLineId: String(movementId),
+      amountMinor: line.amountMinor,
+      discountMinor: line.discountMinor,
+      costMinor: legacyQtyCostMinor(line.qty, movement.unitCost),
+      taxRateBasisPoints: 0,
+    };
+  });
+
+  let cashGrossMinor = 0n;
+  const nonCashTenders: Array<{ channelCode: string; custody: ChannelCustody; grossMinor: bigint; changeMinor: bigint; bankId?: number }> = [];
+  for (const payment of totals.payments) {
+    const custody = custodyForChannel(db, payment.channelCode);
+    const bankId = payment.bankId ?? custody.bankId;
+    if (custody.custody === 'cash_drawer') {
+      cashGrossMinor += payment.amountMinor;
+    } else {
+      nonCashTenders.push({
+        channelCode: payment.channelCode,
+        custody: custody.custody,
+        grossMinor: payment.amountMinor,
+        changeMinor: 0n,
+        ...(bankId === undefined ? {} : { bankId }),
+      });
+    }
+  }
+  const tenders = [
+    ...(cashGrossMinor > 0n || totals.changeMinor > 0n
+      ? [{ channelCode: 'cash', custody: 'cash_drawer' as const, grossMinor: cashGrossMinor, changeMinor: totals.changeMinor }]
+      : []),
+    ...nonCashTenders,
+  ];
+
+  const journalLines = buildSaleJournalLines({
+    locationId: input.locationId,
+    cashSessionId: input.cashSessionId,
+    taxMode: 'none',
+    lines: accountingLines,
+    tenders,
+  });
+  postBusinessDocument(db, {
+    sourceType: 'sale',
+    sourceId: `sale:${input.refId}`,
+    sourceEventVersion: 1,
+    documentDate: new Date().toISOString().slice(0, 10),
+    idempotencyKey: input.idempotencyKey,
+    actor: input.actorContext,
+    payload: {
+      refId: input.refId,
+      locationId: input.locationId,
+      cashSessionId: input.cashSessionId,
+      lines: totals.lines.map((line, index) => ({
+        itemId: line.itemId,
+        qty: String(line.qty),
+        amountMinor: line.amountMinor.toString(10),
+        discountMinor: line.discountMinor.toString(10),
+        sourceLineId: String(input.movementIdsByLine[index]),
+      })),
+      payments: totals.payments.map((payment) => ({
+        channelCode: payment.channelCode,
+        bankId: payment.bankId ?? null,
+        amountMinor: payment.amountMinor.toString(10),
+      })),
+      collectibleMinor: totals.collectibleMinor.toString(10),
+      totalPaidMinor: totals.totalPaidMinor.toString(10),
+      changeMinor: totals.changeMinor.toString(10),
+      taxMode: 'none',
+    },
+    lines: journalLines,
+    ...(input.approvalId === undefined ? {} : { approvalId: input.approvalId }),
+    reason: input.note ?? 'sale document posting',
+    memo: `sale ${input.refId}`,
+  });
+}

@@ -9,6 +9,7 @@ import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { hashPassword } from '../src/identity/credentials.ts';
 import type { Actor } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
+import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { postPurchase } from '../src/posting.ts';
 import { createServer } from '../src/server/http.ts';
 import { DEVICE_COOKIE } from '../src/server/router.ts';
@@ -168,6 +169,8 @@ function seedScopedOperationalData(db: DatabaseSync): { localTransferRef: string
       qty,
       unitCost: 1000,
       actor: directAdmin,
+    actorContext: postingActorContext(db, directAdmin),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const },
       deviceId: 'direct-read-scope-fixture',
       idempotencyKey: `read-scope-item1-purchase-${locationId}`,
     });
@@ -179,6 +182,8 @@ function seedScopedOperationalData(db: DatabaseSync): { localTransferRef: string
       qty: 10,
       unitCost: 1000,
       actor: directAdmin,
+    actorContext: postingActorContext(db, directAdmin),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const },
       deviceId: 'direct-read-scope-fixture',
       idempotencyKey: `read-scope-item2-purchase-${locationId}`,
     });
@@ -189,6 +194,7 @@ function seedScopedOperationalData(db: DatabaseSync): { localTransferRef: string
     toLoc: 2,
     qty: 1,
     actor: directAdmin,
+    actorContext: postingActorContext(db, directAdmin),
     deviceId: 'direct-read-scope-fixture',
     idempotencyKey: 'read-scope-transfer-local',
   }, { allowNegativeStock: false });
@@ -198,6 +204,7 @@ function seedScopedOperationalData(db: DatabaseSync): { localTransferRef: string
     toLoc: 3,
     qty: 2,
     actor: directAdmin,
+    actorContext: postingActorContext(db, directAdmin),
     deviceId: 'direct-read-scope-fixture',
     idempotencyKey: 'read-scope-transfer-foreign',
   }, { allowNegativeStock: false });

@@ -9,6 +9,7 @@ import { hashPassword } from '../src/identity/credentials.ts';
 import type { ActorContext } from '../src/identity/types.ts';
 import { postPurchase, type Actor } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
+import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { createServer } from '../src/server/http.ts';
 import { DEVICE_COOKIE } from '../src/server/router.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
@@ -18,7 +19,6 @@ const OWNER_PASSWORD = 'owner test password';
 
 async function fixture() {
   const db = new DatabaseSync(':memory:'); applyMigrations(db); ensureDevSeed(db);
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 5, unitCost: 8000, actor: purchaser, deviceId: 'test', idempotencyKey: 'buy' });
   const server = createServer(db);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
@@ -94,6 +94,13 @@ async function authenticate(port: number, db: DatabaseSync): Promise<Record<stri
   assert.equal(login.status, 200);
   const loginCookies = login.headers['set-cookie'];
   assert.ok(Array.isArray(loginCookies));
+  postPurchase(db, {
+    itemId: 1, locationId: 1, qty: 5, unitCost: 8000,
+    actor: { id: bootstrapActor.userId, permissions: ['inventory.purchase.create'] },
+    actorContext: bootstrapActor,
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const },
+    deviceId: bootstrapActor.deviceId, idempotencyKey: 'buy',
+  });
   return {
     cookie: loginCookies.map((cookie) => cookie.split(';')[0]).join('; '),
     'x-csrf-token': login.json.csrfToken,
@@ -797,7 +804,9 @@ test('negative-stock override is reachable only after audited business config en
 
   // Restore a positive costed stock position so the disabled-policy probe reaches
   // the stock guard rather than the domain's unknown-cost validation.
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 2, unitCost: 8000, actor: purchaser, deviceId: 'test', idempotencyKey: 'negative-config-restock' });
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 2, unitCost: 8000, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'test', idempotencyKey: 'negative-config-restock' });
   const disabled = await call(port, 'PATCH', '/api/auth/config', {
     values: { 'inventory.allowNegativeStock': false },
     reason: 'restore default hard stock block',

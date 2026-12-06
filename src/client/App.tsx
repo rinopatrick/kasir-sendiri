@@ -20,6 +20,8 @@ import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, U
 import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
 import { TransferScreen } from './screens/TransferScreen';
+import { DevicesScreen } from './screens/admin/DevicesScreen';
+import { PoliciesScreen } from './screens/admin/PoliciesScreen';
 import { RolesScreen } from './screens/admin/RolesScreen';
 import { UsersScreen } from './screens/admin/UsersScreen';
 
@@ -262,7 +264,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
   const scopeKey = actorScopeKey(me);
   const canReadBootstrap = me.permissions.includes('bootstrap.read');
   const usableBootstrap = bootstrap !== null && bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) ? bootstrap.data : null;
-  const adminRoute = activeRoute === '#/admin/users' || activeRoute === '#/admin/roles';
+  const adminRoute = activeRoute === '#/admin/users' || activeRoute === '#/admin/roles' || activeRoute === '#/admin/policies' || activeRoute === '#/admin/devices';
 
   function refresh(): void {
     setRefreshGeneration((generation) => generation + 1);
@@ -330,6 +332,8 @@ function OperationalApp({ me, onEndSession, shellError }: {
     {modules.length === 0 && <p className="empty-state">Akun ini belum punya izin modul operasional. Minta owner/admin memeriksa hak akses; server tetap menjadi otoritas akhir.</p>}
     {activeRoute === '#/admin/users' && <UsersScreen key={`admin-users-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
     {activeRoute === '#/admin/roles' && <RolesScreen key={`admin-roles-${scopeKey}`} me={me} />}
+    {activeRoute === '#/admin/policies' && <PoliciesScreen key={`admin-policies-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
+    {activeRoute === '#/admin/devices' && <DevicesScreen key={`admin-devices-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
     {bootstrap && activeRoute !== null && !adminRoute && <div
       inert={!bootstrapMatchesScope(bootstrap.scopeKey, scopeKey)}
       style={bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) ? { display: 'contents' } : { display: 'none' }}

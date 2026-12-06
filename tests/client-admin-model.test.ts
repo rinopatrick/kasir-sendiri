@@ -217,6 +217,30 @@ test('security panel cancellation wiring returns focus to the disclosed action b
   assert.equal((source.match(/openButtonRef\.current\?\.focus\(\)/g) ?? []).length, 2);
 });
 
+test('policy and device screens are mounted at their exact admin hash routes', () => {
+  const source = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
+  assert.ok(source.includes("activeRoute === '#/admin/policies' && <PoliciesScreen"));
+  assert.ok(source.includes("activeRoute === '#/admin/devices' && <DevicesScreen"));
+});
+
+test('policy and device detail focus uses the post-commit pending focus hook', () => {
+  const policies = readFileSync(new URL('../src/client/screens/admin/PoliciesScreen.tsx', import.meta.url), 'utf8');
+  const devices = readFileSync(new URL('../src/client/screens/admin/DevicesScreen.tsx', import.meta.url), 'utf8');
+  const hook = readFileSync(new URL('../src/client/screens/admin/useAdminDetailFocus.ts', import.meta.url), 'utf8');
+  assert.ok(policies.includes('useAdminDetailFocus()'));
+  assert.ok(devices.includes('useAdminDetailFocus()'));
+  assert.ok(hook.includes('pendingRef.current = true'));
+  assert.ok(hook.includes('detailHeadingRef.current.focus()'));
+});
+
+test('device enrollment plaintext is never written to web storage by the screen', () => {
+  const source = readFileSync(new URL('../src/client/screens/admin/DevicesScreen.tsx', import.meta.url), 'utf8');
+  assert.equal(source.includes('localStorage'), false);
+  assert.equal(source.includes('sessionStorage'), false);
+  assert.ok(source.includes('captureFreshEnrollmentResponse'));
+  assert.ok(source.includes('visibleEnrollmentCode'));
+});
+
 test('apiPatch preserves same-origin credentials json body and csrf metadata like apiPost', async () => {
   const calls: Array<{ input: unknown; init: RequestInit | undefined }> = [];
   const originalFetch = globalThis.fetch;

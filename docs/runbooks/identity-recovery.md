@@ -108,8 +108,8 @@ Lakukan segera, bukan ditunda:
 4. Review audit sebelum event recovery: login failure, device revoke, permission change, user disable, authorization denied, dan event mencurigakan lain.
 5. Revoke device/session yang tidak dikenali. Recovery hanya merevoke session milik user yang dipulihkan, bukan seluruh sistem.
 6. Jika orang selain owner mengetik password di CLI, owner wajib segera mengganti password sendiri melalui fitur change-secret. `must_change_password` tetap `0` oleh desain karena password baru dipilih saat recovery; rotasi ini adalah kontrol operasional terhadap exposure manusia, bukan tanda password disimpan plaintext.
-7. Review PIN pada akun owner. Recovery tidak menghapus PIN; bila compromise dicurigai, clear/rotate PIN secara eksplisit.
-8. Review location scope, permission override, role assignment, dan konfigurasi auth yang relevan. Jangan menganggap recovery memperbaiki konfigurasi selain owner role assignment.
+7. Review PIN pada akun owner. Recovery tidak menghapus PIN, sehingga PIN lama tetap menjadi jalur login POS scoped sampai diubah. Bila compromise dicurigai, clear/rotate PIN secara eksplisit sebelum operasional normal dilanjutkan.
+8. Review location scope, permission override, role assignment, dan konfigurasi auth yang relevan. Jangan menganggap recovery memperbaiki konfigurasi selain owner role assignment. Jika `audit.read` atau kemampuan administrasi owner masih deny karena user permission override, deny pada role lain, atau location scope yang sengaja dibatasi, jangan menghapus bukti konfigurasi secara manual. Ulangi recovery dengan username owner baru yang bersih sebagai jalur break-glass, verifikasi audit dari akun tersebut, lalu tangani override/role/scope lama sebagai temuan insiden yang teraudit.
 9. Simpan catatan insiden: siapa operator, siapa owner/witness, mengapa recovery dibutuhkan, device apa, apa yang diverifikasi, dan tindakan follow-up.
 
 ## Yang tidak boleh dilakukan
@@ -138,4 +138,5 @@ Lakukan segera, bukan ditunda:
 | `forensic audit ... payload too large` | ringkasan operator/device/evidence terlalu panjang untuk disimpan utuh | Tidak ada mutasi. Persingkat ringkasan forensic lalu ulangi; jangan menghapus evidence utama atau mem-bypass audit. |
 | audit write/database readonly gagal | kontrol atomic sedang bekerja | Jangan bypass. Perbaiki permission/integritas storage secara operasional lalu ulangi. |
 | login masih locked setelah recovery | throttle lama sengaja tidak dihapus | Tunggu lockout expiry atau tangani sebagai insiden dengan audit; jangan hapus evidence throttle manual. |
+| recovery berhasil tetapi audit/admin masih deny | user override, deny role lain, atau location scope lama masih membatasi akun yang dipulihkan | Jangan edit/delete konfigurasi manual. Buat owner baru yang bersih lewat recovery sebagai jalur break-glass, lalu investigasi dan perbaiki konfigurasi lama lewat UI/API yang teraudit. |
 | tidak ada device enrolled active | recovery akun saja tidak cukup untuk login | Jangan edit database manual. Ini batas V1; owner harus memutuskan prosedur device re-enrollment/insiden lanjutan secara eksplisit. |

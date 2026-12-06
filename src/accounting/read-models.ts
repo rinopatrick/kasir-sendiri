@@ -819,3 +819,44 @@ export function inventoryValuationReconciliation(db: DatabaseSync, actor: ActorC
     },
   };
 }
+
+
+export function cutoverBatchDetail(db: DatabaseSync, actor: ActorContext, batchId: string) {
+  if (typeof batchId !== 'string' || batchId.trim() === '') throw new TypeError('batch id invalid');
+  const cutoverAllowed = locationRows(db).some((location) => requireCapability(db, actor, 'accounting.cutover.read', { locationId: location.id }).allowed);
+  if (!cutoverAllowed) throw new Error(ACCESS_DENIED);
+  const batch = db.prepare('SELECT * FROM accounting_opening_balance_batches WHERE id = ?').get(batchId) as Record<string, unknown> | undefined;
+  if (batch === undefined) throw new Error('cutover batch not found');
+  const statement = db.prepare(`
+    SELECT l.*, a.code AS account_code, a.name AS account_name
+    FROM accounting_opening_balance_lines l
+    JOIN accounting_accounts a ON a.id = l.account_id
+    WHERE l.batch_id = ? ORDER BY l.line_no
+  `);
+  statement.setReadBigInts(true);
+  const rows = statement.all(batchId) as unknown as Array<Record<string, unknown>>;
+  return {
+    batchId: String(batch.id),
+    status: String(batch.status),
+    cutoverDate: String(batch.cutover_date),
+    source: String(batch.source),
+    evidenceSummary: String(batch.evidence_summary),
+    journalId: batch.journal_id === null ? null : String(batch.journal_id),
+    createdBy: String(batch.created_by),
+    approvedBy: batch.approved_by === null ? null : String(batch.approved_by),
+    approvalId: batch.approval_id === null ? null : String(batch.approval_id),
+    createdAt: String(batch.created_at),
+    updatedAt: String(batch.updated_at),
+    lines: rows.map((row) => ({
+      lineNo: Number(row.line_no),
+      accountId: Number(row.account_id),
+      accountCode: String(row.account_code),
+      accountName: String(row.account_name),
+      debitMinor: apiMinor(BigInt(row.debit_minor as bigint)),
+      creditMinor: apiMinor(BigInt(row.credit_minor as bigint)),
+      dimensions: JSON.parse(String(row.dimensions_json)),
+      evidenceRef: String(row.evidence_ref),
+      memo: row.memo === null ? null : String(row.memo),
+    })),
+  };
+}

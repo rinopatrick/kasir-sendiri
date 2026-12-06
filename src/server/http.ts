@@ -38,6 +38,23 @@ import { buildSalePriceOverrideApprovalInput, closeDrawerSession, createBank, li
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
 import {
+  balanceSheet,
+  cashBankPosition,
+  cashFlowReport,
+  clearingAging,
+  cutoverBatchDetail,
+  generalLedger,
+  getJournalDetail,
+  incomeStatement,
+  inventoryValuationReconciliation,
+  listJournalEntries,
+  trialBalance,
+} from '../accounting/read-models.ts';
+import { correctJournal, reverseJournal } from '../accounting/journal-service.ts';
+import { createAccount, createPostingRuleSet, listAccounts } from '../accounting/coa.ts';
+import { postSettlementEvidence } from '../accounting/settlement-service.ts';
+import type { JournalLineInput } from '../accounting/types.ts';
+import {
   ApiError,
   createRouter,
   deriveCsrfToken,
@@ -148,6 +165,12 @@ const SAFE_VALIDATION_MESSAGES = new Set([
   'discount percent must be between 0 and 100',
   'price override validation limited for this item',
   'password or pin is required',
+  'journal already reversed',
+  'unbalanced journal',
+  'missing account mapping',
+  'inactive account',
+  'settlement amounts unbalanced',
+  'correction dimensions incompatible with original journal',
 ]);
 
 const SAFE_VALIDATION_PATTERNS = [
@@ -204,6 +227,9 @@ function validationError(error: unknown): never {
     // service (approval consumption, decision) fails after route middleware
     // already ran, so it is a forbidden outcome rather than a validation one.
     if (error.message === 'access denied') throw new ApiError(403, 'forbidden', 'access denied');
+    if (['journal not found', 'account not found', 'cutover batch not found'].includes(error.message)) {
+      throw new ApiError(404, 'not_found', error.message);
+    }
     const approvalCode = approvalConflictCode(error.message);
     if (approvalCode !== null) throw new ApiError(409, approvalCode, error.message);
     if (/idempotency key conflict|already exists|already reversed/i.test(error.message)) {
@@ -1512,6 +1538,30 @@ const deviceEnrollmentLocationSelector: RouteLocationSelector = ({ body }) => {
   return integerBodyField(body, 'locationId');
 };
 
+
+const accountingReadLocationSelector: RouteLocationSelector = ({ db, request, actor }) => {
+  const explicit = queryLocationSelectorValue(request);
+  if (explicit !== undefined) return [explicit];
+  return allLocationIds(db).filter((locationId) => locationId !== 0 && requireCapability(db, actor, 'accounting.journal.read', { locationId }).allowed);
+};
+
+const accountingJournalLocationSelector: RouteLocationSelector = ({ db, params, actor }) => {
+  if (typeof params.id !== 'string') return undefined;
+  const rows = db.prepare('SELECT DISTINCT location_id, origin_location_id FROM accounting_journal_lines WHERE journal_id = ?')
+    .all(params.id) as Array<{ location_id: number | null; origin_location_id: number | null }>;
+  const locations = new Set<number>();
+  for (const row of rows) {
+    if (row.location_id !== null) locations.add(Number(row.location_id));
+    if (row.origin_location_id !== null) locations.add(Number(row.origin_location_id));
+  }
+  if (locations.size > 0) return [...locations].sort((left, right) => left - right);
+  return allLocationIds(db).filter((locationId) => locationId !== 0 && requireCapability(db, actor, 'accounting.journal.read', { locationId }).allowed);
+};
+
+const accountingCutoverLocationSelector: RouteLocationSelector = ({ db, actor }) => (
+  allLocationIds(db).filter((locationId) => locationId !== 0 && requireCapability(db, actor, 'accounting.cutover.read', { locationId }).allowed)
+);
+
 const deviceRevokeLocationSelector: RouteLocationSelector = ({ db, params }) => {
   const row = db.prepare('SELECT location_id FROM auth_devices WHERE id = ?')
     .get(params.id) as { location_id: number | null } | undefined;
@@ -1532,6 +1582,288 @@ function requiredRoute(
 function publicRoute(method: RouteDefinition['method'], path: string, handler: RouteDefinition['handler']): RouteDefinition {
   return { method, path, auth: 'public', csrf: false, handler };
 }
+
+function accountingQuery(request: RouteContext['request'], allowed: readonly string[]): URLSearchParams {
+  const url = new URL(request.url ?? '/', 'http://localhost');
+  const seen = new Set<string>();
+  for (const [key] of url.searchParams) {
+    if (!allowed.includes(key)) throw new TypeError('unknown query parameter');
+    if (seen.has(key)) throw new TypeError('query parameter must appear at most once');
+    seen.add(key);
+  }
+  return url.searchParams;
+}
+
+function optionalQueryText(params: URLSearchParams, key: string): string | undefined {
+  const value = params.get(key);
+  return value === null || value === '' ? undefined : value;
+}
+
+function optionalQueryInteger(params: URLSearchParams, key: string): number | undefined {
+  const raw = params.get(key);
+  if (raw === null || raw === '') return undefined;
+  if (!/^\d{1,15}$/.test(raw)) throw new TypeError(`${key} must be a positive integer`);
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value) || value <= 0) throw new TypeError(`${key} must be a positive integer`);
+  return value;
+}
+
+function optionalQueryBoolean(params: URLSearchParams, key: string): boolean | undefined {
+  const raw = params.get(key);
+  if (raw === null || raw === '') return undefined;
+  if (raw !== 'true' && raw !== 'false') throw new TypeError(`${key} must be boolean`);
+  return raw === 'true';
+}
+
+function optionalQueryOffset(params: URLSearchParams): number | undefined {
+  const raw = params.get('offset');
+  if (raw === null || raw === '') return undefined;
+  if (!/^\d{1,15}$/.test(raw)) throw new TypeError('offset must be a non-negative integer');
+  const value = Number(raw);
+  if (!Number.isSafeInteger(value)) throw new TypeError('offset must be a non-negative integer');
+  return value;
+}
+
+function parseMinorApiString(value: unknown, key: string): bigint {
+  if (typeof value !== 'string' || !/^\d{1,30}$/.test(value)) throw new TypeError(`${key} must be minor-unit string`);
+  return BigInt(value);
+}
+
+function optionalMinorApiString(value: unknown, key: string): bigint | undefined {
+  return value === undefined ? undefined : parseMinorApiString(value, key);
+}
+
+function parseApprovalInput(body: Record<string, unknown>): { approvalId: string; code: string } | undefined {
+  if (body.approval === undefined) return undefined;
+  if (typeof body.approval !== 'object' || body.approval === null || Array.isArray(body.approval)) throw new TypeError('approval must be object');
+  const approval = body.approval as Record<string, unknown>;
+  return { approvalId: text(approval, 'approvalId'), code: text(approval, 'code') };
+}
+
+function parseJournalDimensions(value: unknown): Record<string, unknown> {
+  if (value === undefined) return {};
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError('dimensions must be object');
+  const input = value as Record<string, unknown>;
+  const numericKeys = new Set(['locationId', 'originLocationId', 'itemId', 'bankId', 'cashSessionId', 'taxRateBasisPoints']);
+  const stringKeys = new Set(['counterpartyType', 'counterpartyId', 'paymentChannelCode', 'sourceLineId', 'transferReference', 'taxRule']);
+  const output: Record<string, unknown> = {};
+  for (const [key, raw] of Object.entries(input)) {
+    if (numericKeys.has(key)) {
+      if (!Number.isSafeInteger(raw) || (raw as number) <= 0) throw new TypeError(`${key} must be a positive integer`);
+    } else if (stringKeys.has(key)) {
+      if (typeof raw !== 'string' || raw.trim() === '') throw new TypeError(`${key} must be non-empty string`);
+    } else {
+      throw new TypeError('unknown journal dimension');
+    }
+    output[key] = raw;
+  }
+  return output;
+}
+
+function parseCorrectionLines(body: Record<string, unknown>): JournalLineInput[] {
+  if (!Array.isArray(body.correctionLines) || body.correctionLines.length === 0) throw new TypeError('correction lines required');
+  return body.correctionLines.map((rawLine) => {
+    if (typeof rawLine !== 'object' || rawLine === null || Array.isArray(rawLine)) throw new TypeError('correction line must be object');
+    const line = rawLine as Record<string, unknown>;
+    return {
+      accountSlot: text(line, 'accountSlot'),
+      debitMinor: optionalMinorApiString(line.debitMinor, 'debitMinor'),
+      creditMinor: optionalMinorApiString(line.creditMinor, 'creditMinor'),
+      dimensions: parseJournalDimensions(line.dimensions),
+      memo: optionalText(line, 'memo'),
+    } as JournalLineInput;
+  });
+}
+
+function accountingValidation(error: unknown): never {
+  validationError(error);
+}
+
+function handleAccountingJournalList(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    const params = accountingQuery(context.request, ['from', 'to', 'sourceType', 'sourceId', 'locationId', 'accountId', 'reversalOnly', 'limit', 'offset']);
+    return { status: 200, body: listJournalEntries(context.db, actor, {
+      from: optionalQueryText(params, 'from'),
+      to: optionalQueryText(params, 'to'),
+      sourceType: optionalQueryText(params, 'sourceType'),
+      sourceId: optionalQueryText(params, 'sourceId'),
+      locationId: optionalQueryInteger(params, 'locationId'),
+      accountId: optionalQueryInteger(params, 'accountId'),
+      reversalOnly: optionalQueryBoolean(params, 'reversalOnly'),
+      limit: optionalQueryInteger(params, 'limit'),
+      offset: optionalQueryOffset(params),
+    }) };
+  } catch (error) { accountingValidation(error); }
+}
+
+function handleAccountingJournalDetail(context: RouteContext): { status: number; body: unknown } {
+  try {
+    return { status: 200, body: getJournalDetail(context.db, requireActor(context), context.params.id) };
+  } catch (error) { accountingValidation(error); }
+}
+
+function journalResultBody(result: { journalId: string; journalNo: string; lineCount: number; totalDebitMinor: bigint; totalCreditMinor: bigint; replay: boolean }) {
+  return { ...result, totalDebitMinor: result.totalDebitMinor.toString(10), totalCreditMinor: result.totalCreditMinor.toString(10) };
+}
+
+function handleAccountingJournalReverse(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    const body = asRecord(context.body);
+    const result = reverseJournal(context.db, actor, context.params.id, {
+      reason: text(body, 'reason'),
+      idempotencyKey: text(body, 'idempotencyKey'),
+      approval: parseApprovalInput(body),
+    });
+    return { status: result.replay ? 200 : 201, body: journalResultBody(result) };
+  } catch (error) { accountingValidation(error); }
+}
+
+function handleAccountingJournalCorrect(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    const body = asRecord(context.body);
+    const result = correctJournal(context.db, actor, context.params.id, {
+      reason: text(body, 'reason'),
+      idempotencyKey: text(body, 'idempotencyKey'),
+      correctionLines: parseCorrectionLines(body),
+      approval: parseApprovalInput(body),
+    });
+    return { status: result.replay ? 200 : 201, body: journalResultBody(result) };
+  } catch (error) { accountingValidation(error); }
+}
+
+function handleSettlementEvidence(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    const body = asRecord(context.body);
+    const result = postSettlementEvidence(context.db, {
+      evidenceRef: text(body, 'evidenceRef'),
+      channelCode: text(body, 'channelCode'),
+      bankId: num(body, 'bankId'),
+      locationId: num(body, 'locationId'),
+      grossMinor: parseMinorApiString(body.grossMinor, 'grossMinor'),
+      feeMinor: parseMinorApiString(body.feeMinor, 'feeMinor'),
+      netMinor: parseMinorApiString(body.netMinor, 'netMinor'),
+      settledAt: text(body, 'settledAt'),
+      source: body.source === undefined ? 'manual_evidence' : text(body, 'source') as 'manual_evidence' | 'bank_mutation' | 'provider_export',
+      idempotencyKey: text(body, 'idempotencyKey'),
+      actor,
+    });
+    return { status: result.replay ? 200 : 201, body: result };
+  } catch (error) { accountingValidation(error); }
+}
+
+function reportFilter(context: RouteContext, extra: readonly string[] = []) {
+  const params = accountingQuery(context.request, ['from', 'to', 'asOf', 'locationId', 'accountId', 'itemId', ...extra]);
+  return {
+    from: optionalQueryText(params, 'from'),
+    to: optionalQueryText(params, 'to'),
+    asOf: optionalQueryText(params, 'asOf'),
+    locationId: optionalQueryInteger(params, 'locationId'),
+    accountId: optionalQueryInteger(params, 'accountId'),
+    itemId: optionalQueryInteger(params, 'itemId'),
+  };
+}
+
+function accountingReportHandler(context: RouteContext, run: () => unknown): { status: number; body: unknown } {
+  try { return { status: 200, body: run() }; } catch (error) { accountingValidation(error); }
+}
+
+function handleTrialBalance(context: RouteContext) {
+  const actor = requireActor(context);
+  return accountingReportHandler(context, () => trialBalance(context.db, actor, reportFilter(context)));
+}
+
+function handleGeneralLedger(context: RouteContext) {
+  const actor = requireActor(context);
+  return accountingReportHandler(context, () => {
+    const filter = reportFilter(context);
+    if (filter.accountId === undefined) throw new TypeError('accountId must be a positive integer');
+    return generalLedger(context.db, actor, { ...filter, accountId: filter.accountId });
+  });
+}
+
+function handleIncomeStatement(context: RouteContext) {
+  const actor = requireActor(context);
+  return accountingReportHandler(context, () => incomeStatement(context.db, actor, reportFilter(context)));
+}
+
+function handleBalanceSheet(context: RouteContext) {
+  const actor = requireActor(context);
+  return accountingReportHandler(context, () => balanceSheet(context.db, actor, reportFilter(context)));
+}
+
+function handleCashFlow(context: RouteContext) {
+  const actor = requireActor(context);
+  return accountingReportHandler(context, () => cashFlowReport(context.db, actor, reportFilter(context)));
+}
+
+function handleCashBankReconciliation(context: RouteContext) {
+  const actor = requireActor(context);
+  return accountingReportHandler(context, () => cashBankPosition(context.db, actor, reportFilter(context)));
+}
+
+function handleInventoryReconciliation(context: RouteContext) {
+  const actor = requireActor(context);
+  return accountingReportHandler(context, () => inventoryValuationReconciliation(context.db, actor, reportFilter(context)));
+}
+
+function handleClearingReconciliation(context: RouteContext) {
+  const actor = requireActor(context);
+  return accountingReportHandler(context, () => clearingAging(context.db, actor, reportFilter(context)));
+}
+
+function handleCutoverBatchDetail(context: RouteContext) {
+  const actor = requireActor(context);
+  return accountingReportHandler(context, () => cutoverBatchDetail(context.db, actor, context.params.id));
+}
+
+function handleAccountingCoaRead(context: RouteContext) {
+  const actor = requireActor(context);
+  return accountingReportHandler(context, () => ({ accounts: listAccounts(context.db, actor) }));
+}
+
+function handleAccountingAccountCreate(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    const body = asRecord(context.body);
+    const account = createAccount(context.db, actor, {
+      code: text(body, 'code'),
+      name: text(body, 'name'),
+      type: text(body, 'type') as never,
+      normalBalance: text(body, 'normalBalance') as never,
+      parentId: typeof body.parentId === 'number' ? body.parentId : undefined,
+      allowManualPosting: body.allowManualPosting === true,
+      reason: text(body, 'reason'),
+    });
+    return { status: 201, body: account };
+  } catch (error) { accountingValidation(error); }
+}
+
+function handleAccountingPostingRuleCreate(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  try {
+    const body = asRecord(context.body);
+    if (!Array.isArray(body.lines)) throw new TypeError('posting rule lines required');
+    const result = createPostingRuleSet(context.db, actor, {
+      sourceType: text(body, 'sourceType'),
+      reason: text(body, 'reason'),
+      lines: body.lines.map((raw) => {
+        if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new TypeError('posting rule line must be object');
+        const line = raw as Record<string, unknown>;
+        return {
+          slot: text(line, 'slot'),
+          accountCode: text(line, 'accountCode'),
+          requiredDimensions: Array.isArray(line.requiredDimensions) ? line.requiredDimensions.filter((value): value is string => typeof value === 'string') : undefined,
+        };
+      }),
+    });
+    return { status: 201, body: result };
+  } catch (error) { accountingValidation(error); }
+}
+
 
 export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
   void db;
@@ -1583,6 +1915,25 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     },
     requiredRoute('GET', '/api/audit', 'audit.read', false, handleAuditRead),
     requiredRoute('GET', '/api/audit/export', 'audit.export', false, handleAuditExport),
+
+
+    requiredRoute('GET', '/api/accounting/coa', 'accounting.coa.read', false, handleAccountingCoaRead),
+    requiredRoute('POST', '/api/accounting/coa/accounts', 'accounting.coa.manage', true, handleAccountingAccountCreate),
+    requiredRoute('POST', '/api/accounting/posting-rules', 'accounting.coa.manage', true, handleAccountingPostingRuleCreate),
+    requiredRoute('GET', '/api/accounting/journal', 'accounting.journal.read', false, handleAccountingJournalList, accountingReadLocationSelector),
+    requiredRoute('GET', '/api/accounting/journal/:id', 'accounting.journal.read', false, handleAccountingJournalDetail, accountingJournalLocationSelector),
+    requiredRoute('POST', '/api/accounting/journal/:id/reverse', 'accounting.journal.reverse', true, handleAccountingJournalReverse, accountingJournalLocationSelector),
+    requiredRoute('POST', '/api/accounting/journal/:id/correct', 'accounting.journal.correct', true, handleAccountingJournalCorrect, accountingJournalLocationSelector),
+    requiredRoute('POST', '/api/accounting/settlement-evidence', 'accounting.settlement.import', true, handleSettlementEvidence, bodyLocationSelector('locationId')),
+    requiredRoute('GET', '/api/accounting/trial-balance', 'accounting.journal.read', false, handleTrialBalance, accountingReadLocationSelector),
+    requiredRoute('GET', '/api/accounting/gl', 'accounting.journal.read', false, handleGeneralLedger, accountingReadLocationSelector),
+    requiredRoute('GET', '/api/accounting/income-statement', 'accounting.journal.read', false, handleIncomeStatement, accountingReadLocationSelector),
+    requiredRoute('GET', '/api/accounting/balance-sheet', 'accounting.journal.read', false, handleBalanceSheet, accountingReadLocationSelector),
+    requiredRoute('GET', '/api/accounting/cash-flow', 'accounting.journal.read', false, handleCashFlow, accountingReadLocationSelector),
+    requiredRoute('GET', '/api/accounting/reconciliation/inventory', 'accounting.reconciliation.read', false, handleInventoryReconciliation, accountingReadLocationSelector),
+    requiredRoute('GET', '/api/accounting/reconciliation/clearing', 'accounting.reconciliation.read', false, handleClearingReconciliation, accountingReadLocationSelector),
+    requiredRoute('GET', '/api/accounting/reconciliation/cash-bank', 'accounting.reconciliation.read', false, handleCashBankReconciliation, accountingReadLocationSelector),
+    requiredRoute('GET', '/api/accounting/cutover-batches/:id', 'accounting.cutover.read', false, handleCutoverBatchDetail, accountingCutoverLocationSelector),
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),

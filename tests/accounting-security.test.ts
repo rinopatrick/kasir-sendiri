@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import type { AddressInfo } from 'node:net';
+import { request, type IncomingHttpHeaders, type Server } from 'node:http';
+import { applyMigrations } from '../src/db/schema.ts';
+import type { ActorContext } from '../src/identity/types.ts';
+import { postPurchase, type Actor } from '../src/posting.ts';
+import { testActor } from './helpers/posting-actor.ts';
+import { createServer } from '../src/server/http.ts';
+import { ensureDevSeed } from '../src/server/seed.ts';
+
+async function fixture() {
+  const db = new DatabaseSync(':memory:');
+  applyMigrations(db);
+  ensureDevSeed(db);
+  const server = createServer(db);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { db, server, port: (server.address() as AddressInfo).port };
+}
+
+function call(port: number, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+  return new Promise<{ status: number; json: any; headers: IncomingHttpHeaders }>((resolve, reject) => {
+    const payload = body === undefined ? '' : JSON.stringify(body);
+    const req = request({
+      host: '127.0.0.1', port, path, method,
+      headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), ...headers },
+    }, (res) => {
+      let text = '';
+      res.on('data', (chunk) => { text += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, json: text ? JSON.parse(text) : null, headers: res.headers }));
+    });
+    req.on('error', reject);
+    req.end(payload);
+  });
+}
+
+async function close(server: Server): Promise<void> {
+  server.closeAllConnections();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+}
+
+async function ownerFixture(db: DatabaseSync, port: number): Promise<{ auth: Record<string, string>; actor: ActorContext; purchaseJournalId: string }> {
+  const bootstrap = await call(port, 'POST', '/api/auth/bootstrap-owner', {
+    username: 'owner', displayName: 'Owner', password: 'owner security password', deviceName: 'security test device', locationId: 1,
+  });
+  assert.equal(bootstrap.status, 201);
+  const actor: ActorContext = {
+    userId: bootstrap.json.user.id,
+    username: bootstrap.json.user.username,
+    displayName: bootstrap.json.user.displayName,
+    sessionId: bootstrap.json.session.id,
+    deviceId: bootstrap.json.device.id,
+    deviceType: bootstrap.json.device.type,
+    locationId: bootstrap.json.device.locationId,
+    roles: ['owner'],
+    isRemote: bootstrap.json.session.isRemote,
+    authVersion: 1,
+    credentialKind: 'password',
+  };
+  const postingActor: Actor = testActor(['inventory.purchase.create'], { id: actor.userId });
+  postPurchase(db, {
+    itemId: 1, locationId: 1, qty: 1, unitCost: 1000,
+    actor: postingActor, actorContext: actor, deviceId: actor.deviceId, idempotencyKey: 'security-purchase-1',
+    settlement: { kind: 'paid_now', channelCode: 'cash' },
+  });
+  const journal = db.prepare(`SELECT id FROM accounting_journal_entries WHERE source_type = 'purchase'`).get() as { id: string };
+  return {
+    actor,
+    purchaseJournalId: journal.id,
+    auth: {
+      cookie: (bootstrap.headers['set-cookie'] as string[]).map((cookie) => cookie.split(';')[0]).join('; '),
+      'x-csrf-token': bootstrap.json.csrfToken,
+    },
+  };
+}
+
+test('accounting api error mapping is explicit without leaking internals or payload', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const { auth, purchaseJournalId } = await ownerFixture(db, port);
+
+  const missing = await call(port, 'GET', '/api/accounting/journal/jrn_missing', undefined, auth);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.json.code, 'not_found');
+  assert.equal(missing.json.error, 'resource not found');
+
+  const unbalanced = await call(port, 'POST', `/api/accounting/journal/${purchaseJournalId}/correct`, {
+    reason: 'unbalanced test', idempotencyKey: 'security-unbalanced-1',
+    correctionLines: [{ accountSlot: 'purchase.inventory', debitMinor: '100', dimensions: { itemId: 1, locationId: 1, sourceLineId: 'sec-1' } }],
+  }, auth);
+  assert.equal(unbalanced.status, 400);
+  assert.equal(unbalanced.json.error, 'unbalanced journal');
+
+  const unmapped = await call(port, 'POST', `/api/accounting/journal/${purchaseJournalId}/correct`, {
+    reason: 'unmapped test', idempotencyKey: 'security-unmapped-1',
+    correctionLines: [
+      { accountSlot: 'attacker.controlled.slot', debitMinor: '100', dimensions: { locationId: 1 } },
+      { accountSlot: 'purchase.cash', creditMinor: '100', dimensions: { locationId: 1 } },
+    ],
+  }, auth);
+  assert.equal(unmapped.status, 400);
+  assert.equal(unmapped.json.error, 'missing account mapping');
+  assert.equal(JSON.stringify(unmapped.json).includes('attacker.controlled.slot'), false);
+});
+
+test('accounting mutations require csrf and never trust client actor authority', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const { auth, purchaseJournalId } = await ownerFixture(db, port);
+  const withoutCsrf = await call(port, 'POST', `/api/accounting/journal/${purchaseJournalId}/reverse`, {
+    reason: 'csrf test', idempotencyKey: 'security-csrf-1',
+  }, { cookie: auth.cookie });
+  assert.equal(withoutCsrf.status, 403);
+  assert.equal(withoutCsrf.json.code, 'invalid_csrf');
+
+  const forged = await call(port, 'POST', `/api/accounting/journal/${purchaseJournalId}/reverse`, {
+    reason: 'forged actor test', idempotencyKey: 'security-forged-1',
+    actor: { userId: 'attacker', permissions: ['accounting.journal.reverse'] },
+    actorContext: { userId: 'attacker', roles: ['owner'] },
+  }, auth);
+  assert.equal(forged.status, 201);
+  const journal = db.prepare('SELECT actor_user_id FROM accounting_journal_entries WHERE id = ?').get(forged.json.journalId) as { actor_user_id: string };
+  assert.notEqual(journal.actor_user_id, 'attacker');
+});

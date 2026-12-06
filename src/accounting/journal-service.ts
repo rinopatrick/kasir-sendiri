@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { consumeApproval, validateApprovalForConsumption } from '../identity/approvals.ts';
-import { evaluateActionPolicy, requireCapability } from '../identity/authorization.ts';
+import { canAccessLocation, evaluateActionPolicy, requireCapability } from '../identity/authorization.ts';
 import type { ActorContext, ApprovalConsumeInput } from '../identity/types.ts';
 import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { transacted } from '../posting.ts';
@@ -392,8 +392,15 @@ function journalLocationIds(entry: JournalEntryView): number[] {
 export function readJournalEntry(db: DatabaseSync, actor: ActorContext, journalId: string): JournalEntryView {
   const entry = rowToEntry(db, loadJournalRow(db, journalId));
   const locationIds = journalLocationIds(entry);
-  const access = requireCapability(db, actor, 'accounting.journal.read', { locationId: locationIds[0] ?? actor.locationId });
-  if (!access.allowed) throw new Error(ACCESS_DENIED);
+  const companyAccess = requireCapability(db, actor, 'accounting.company.read');
+  if (!companyAccess.allowed) {
+    for (const locationId of locationIds) {
+      if (!canAccessLocation(db, actor, locationId)) throw new Error(ACCESS_DENIED);
+    }
+    const probe = locationIds[0] ?? actor.locationId;
+    const access = requireCapability(db, actor, 'accounting.journal.read', { locationId: probe });
+    if (!access.allowed) throw new Error(ACCESS_DENIED);
+  }
   return entry;
 }
 

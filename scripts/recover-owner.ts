@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { writeAuditEvent } from '../src/identity/audit.ts';
-import { hashPassword, readPasswordMinLengthPolicy } from '../src/identity/credentials.ts';
+import { hashPassword, readPasswordMinLengthPolicy, verifyPassword } from '../src/identity/credentials.ts';
 import { revokeUserSessions } from '../src/identity/session-service.ts';
 
 export interface RecoveryInput {
@@ -32,6 +32,7 @@ interface ExistingUserRow {
   username: string;
   display_name: string;
   status: 'active' | 'disabled' | 'suspended';
+  password_verifier: string;
   pin_enabled: number;
   must_change_password: number;
   location_scope_mode: 'all' | 'selected';
@@ -199,13 +200,16 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
 
     const nowIso = new Date().toISOString();
     const existing = db.prepare(`
-      SELECT id, username, display_name, status, pin_enabled, must_change_password,
+      SELECT id, username, display_name, status, password_verifier, pin_enabled, must_change_password,
         location_scope_mode, auth_version, disabled_reason
       FROM auth_users
       WHERE username = ? COLLATE NOCASE
     `).get(input.username) as ExistingUserRow | undefined;
 
     if (existing) {
+      if (verifyPassword(input.password, existing.password_verifier)) {
+        throw new Error('password must not reuse the current password');
+      }
       const before = existingUserSnapshot(db, existing);
       const liveSessions = db.prepare('SELECT COUNT(*) AS count FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL')
         .get(existing.id) as { count: number };

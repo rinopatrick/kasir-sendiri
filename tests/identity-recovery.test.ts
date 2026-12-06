@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
-import { verifyPassword } from '../src/identity/credentials.ts';
+import { hashPassword, verifyPassword } from '../src/identity/credentials.ts';
 import { EventEmitter } from 'node:events';
 import { promptTerminal, recoverOwnerAccess, type RecoveryOperatorContext } from '../scripts/recover-owner.ts';
 
@@ -122,6 +122,28 @@ test('recovery re-enables an existing owner resets credentials and revokes every
   assert.equal(after.authVersion, 4);
   assert.equal(after.sessionsRevoked, 2);
   assert.equal(after.created, false);
+});
+
+test('recovery rejects reuse of the current password before mutating or auditing', () => {
+  const db = openDb();
+  const currentPassword = 'compromised meadow harbor owner';
+  const currentVerifier = hashPassword(currentPassword);
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier, auth_version)
+    VALUES ('usr_reuse', 'owner-recovery', 'Owner Lama', 'disabled', ?, 3)
+  `).run(currentVerifier);
+  const beforeAuditCount = auditRows(db).length;
+
+  assert.throws(
+    () => recoverOwnerAccess(db, recoveryInput(currentPassword), operatorContext()),
+    /password.*reuse|reuse.*password|current password/,
+  );
+
+  const user = db.prepare('SELECT password_verifier, auth_version, status FROM auth_users WHERE id = ?').get('usr_reuse') as Record<string, unknown>;
+  assert.equal(user.password_verifier, currentVerifier);
+  assert.equal(user.auth_version, 3);
+  assert.equal(user.status, 'disabled');
+  assert.equal(auditRows(db).length, beforeAuditCount);
 });
 
 test('recovery rejects weak or static-looking passwords before mutating or auditing', () => {

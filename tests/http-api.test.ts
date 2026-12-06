@@ -333,37 +333,61 @@ test('bootstrap payload deep scan leaks no cost data or administrative metadata'
   const seededCosts = new Set(costRows.map((row) => Number(row.unit_cost)));
   assert.equal(seededCosts.has(8000), true);
 
-  const cashierResponse = await call(port, 'GET', '/api/bootstrap', undefined, cashierAuth);
-  assert.equal(cashierResponse.status, 200);
-  const scan = deepScanPayload(cashierResponse.json);
-  const costKeys = scan.keys.filter((key) => /cost|hpp/i.test(key));
-  assert.deepEqual(costKeys, [], 'bootstrap must not carry any cost/HPP key for a user without inventory.cost.read');
-  for (const cost of seededCosts) {
-    assert.equal(
-      scan.values.some((value) => value === cost),
-      false,
-      `seeded cost value ${String(cost)} must not appear anywhere in the bootstrap payload`,
-    );
+  // Populate the optional collections so scanning them is non-vacuous: a
+  // transfer row and an open drawer session must actually be embedded in the
+  // owner payload while the scan asserts what fields they cannot carry. The
+  // drawer is opened by the cashier on the shared enrolled device, which is
+  // exactly the device filter listOpenDrawerSessions applies.
+  const transfer = await call(port, 'POST', '/api/transfers', { itemId: 1, fromLoc: 1, toLoc: 2, qty: 1, idempotencyKey: 'bootscan-transfer', note: 'bootscan' }, ownerAuth);
+  assert.equal(transfer.status, 201);
+  const drawer = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'bootscan-drawer' }, cashierAuth);
+  assert.equal(drawer.status, 201);
+
+  const ownerResponse = await call(port, 'GET', '/api/bootstrap', undefined, ownerAuth);
+  assert.equal(ownerResponse.status, 200);
+  assert.equal(ownerResponse.json.transfers.length > 0, true, 'owner bootstrap must embed transfer rows for the scan to be non-vacuous');
+  assert.equal(ownerResponse.json.openDrawerSessions.length > 0, true, 'owner bootstrap must embed open drawer rows for the scan to be non-vacuous');
+
+  // Cost data must be absent for every role, including the owner with full
+  // visibility: bootstrap read models structurally omit unit cost, so even a
+  // legitimate inventory.cost.read holder never receives HPP here.
+  for (const [costLabel, auth] of [['cashier', cashierAuth], ['owner', ownerAuth]] as const) {
+    const response = await call(port, 'GET', '/api/bootstrap', undefined, auth);
+    assert.equal(response.status, 200);
+    const scan = deepScanPayload(response.json);
+    const costKeys = scan.keys.filter((key) => /cost|hpp/i.test(key));
+    assert.deepEqual(costKeys, [], `${costLabel} bootstrap must not carry any cost/HPP key`);
+    for (const cost of seededCosts) {
+      assert.equal(
+        scan.values.some((value) => value === cost),
+        false,
+        `seeded cost value ${String(cost)} must not appear anywhere in the ${costLabel} bootstrap payload`,
+      );
+    }
   }
 
   // Administrative metadata must be absent regardless of role: bootstrap is an
   // operational payload, never an administration channel. Scanning the owner
   // response too proves the absence is structural rather than permission luck.
+  // Keys are matched lowercase without separators so snake_case, camelCase,
+  // and bare forms of the same secret material are all covered.
   const sensitiveExactKeys = new Set([
     'password', 'passwordverifier', 'verifier', 'pinverifier', 'pin',
-    'secret', 'secrethash', 'tokenhash', 'csrf', 'csrftoken', 'csrfhash',
+    'secret', 'secrethash', 'token', 'tokenhash', 'csrf', 'csrftoken', 'csrfhash',
+    'codehash', 'codesalt', 'temporarypassword',
   ]);
   const adminCollectionKeys = new Set([
     'users', 'audit', 'auditevents', 'devices', 'roles', 'permissions',
     'sessions', 'approvals', 'authconfig', 'policyrules', 'permissionoverrides',
   ]);
+  const normalizeKey = (key: string): string => key.toLowerCase().replace(/[_\-\s]/g, '');
   for (const [label, auth] of [['cashier', cashierAuth], ['owner', ownerAuth]] as const) {
     const response = await call(port, 'GET', '/api/bootstrap', undefined, auth);
     assert.equal(response.status, 200);
     const deepScan = deepScanPayload(response.json);
-    const leakedSensitive = deepScan.keys.filter((key) => sensitiveExactKeys.has(key.toLowerCase()));
+    const leakedSensitive = deepScan.keys.filter((key) => sensitiveExactKeys.has(normalizeKey(key)));
     assert.deepEqual(leakedSensitive, [], `${label} bootstrap must not carry credential or token material keys`);
-    const leakedAdmin = deepScan.keys.filter((key) => adminCollectionKeys.has(key.toLowerCase()));
+    const leakedAdmin = deepScan.keys.filter((key) => adminCollectionKeys.has(normalizeKey(key)));
     assert.deepEqual(leakedAdmin, [], `${label} bootstrap must not embed administrative collections or config`);
   }
 });

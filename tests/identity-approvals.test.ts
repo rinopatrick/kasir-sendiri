@@ -1104,55 +1104,72 @@ test('one preflight cannot consume twice even when the first consume used the va
  * concurrent race. The strongest honest interleaving is the dangerous one: both
  * actors complete preflight validation — each holding a valid proof — BEFORE
  * either consume starts. Exactly one consume may succeed; the loser must be
- * denied, audited, and leave no second state transition. Both consume orderings
- * are exercised because the winner must be decided by the atomic conditional
- * UPDATE, not by test luck.
+ * denied, audited, and leave no second state transition. Both preflight
+ * orderings (so each actor wins in turn) and both consume orderings are
+ * exercised, with the exact per-ordering failure mode, denial attribution, and
+ * persisted winner pinned so the invariant cannot pass by test luck.
  */
 test('two actors passing preflight before either consumes produce exactly one consume in both orderings', () => {
-  for (const winnerFirst of [true, false]) {
-    const db = openDb();
-    const cashierA = seedCashier(db, '-a');
-    const cashierB = seedCashier(db, '-b');
-    const owner = seedOwner(db);
-    const { requested, decided } = requestAndApprove(db, cashierA, owner);
-    const inputA = consumeInputFor(requested.id, decided.code, cashierA, { idempotencyKey: `race-a-${requested.id}` });
-    const inputB = consumeInputFor(requested.id, decided.code, cashierB, { idempotencyKey: `race-b-${requested.id}` });
+  // The persisted validation marker is actor-bound and single-slot: the later
+  // preflight overwrites the earlier one, so the LAST preflighter always holds
+  // the winning proof regardless of consume order. Both preflight orderings
+  // (so both actors win in turn) and both consume orderings are exercised,
+  // and the loser's exact failure mode is pinned per ordering: consuming
+  // first it fails the marker check; consuming after the winner it hits the
+  // already-consumed guard. The atomic conditional UPDATE is the final
+  // defense-in-depth gate behind these serialized checks.
+  for (const lastPreflighter of ['a', 'b'] as const) {
+    for (const winnerConsumesFirst of [true, false]) {
+      const db = openDb();
+      const cashierA = seedCashier(db, '-a');
+      const cashierB = seedCashier(db, '-b');
+      const owner = seedOwner(db);
+      const { requested, decided } = requestAndApprove(db, cashierA, owner);
+      const inputA = consumeInputFor(requested.id, decided.code, cashierA, { idempotencyKey: `race-a-${requested.id}` });
+      const inputB = consumeInputFor(requested.id, decided.code, cashierB, { idempotencyKey: `race-b-${requested.id}` });
 
-    // Both actors pass preflight validation before either consume begins.
-    validateApprovalForConsumption(db, inputA);
-    validateApprovalForConsumption(db, inputB);
+      // Both actors pass preflight validation before either consume begins,
+      // with the requested actor preflighting last so it holds the live proof.
+      const inputs = { a: inputA, b: inputB };
+      const actors = { a: cashierA, b: cashierB };
+      const loserKey = lastPreflighter === 'a' ? 'b' : 'a';
+      const firstPreflight = lastPreflighter === 'a' ? inputB : inputA;
+      validateApprovalForConsumption(db, firstPreflight);
+      validateApprovalForConsumption(db, inputs[lastPreflighter]);
 
-    const first = winnerFirst ? inputA : inputB;
-    const second = winnerFirst ? inputB : inputA;
-    let firstError: unknown;
-    let secondError: unknown;
-    transacted(db, () => {
-      try {
-        consumeApproval(db, first);
-      } catch (error) {
-        firstError = error;
+      const winner = inputs[lastPreflighter];
+      const loser = inputs[loserKey];
+      const order = winnerConsumesFirst ? [winner, loser] : [loser, winner];
+      const errors = new Map<unknown, unknown>();
+      for (const input of order) {
+        transacted(db, () => {
+          try {
+            consumeApproval(db, input);
+          } catch (error) {
+            errors.set(input, error);
+          }
+        });
       }
-    });
-    transacted(db, () => {
-      try {
-        consumeApproval(db, second);
-      } catch (error) {
-        secondError = error;
-      }
-    });
 
-    const outcomes = [firstError, secondError];
-    const failures = outcomes.filter((error) => error !== undefined);
-    assert.equal(failures.length, 1, `exactly one of two racing consumes must fail (winnerFirst=${String(winnerFirst)})`);
-    assert.equal(approvalRow(db, requested.id).status, 'consumed');
-    assert.equal(
-      approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consumed').length,
-      1,
-      'the race must produce exactly one consumed audit transition',
-    );
-    const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consume_denied');
-    assert.equal(denials.length >= 1, true, 'the losing consume must be audited as denied');
-    assert.equal(denials.every((r) => r.outcome === 'denied'), true);
+      assert.equal(errors.has(winner), false, `the last preflighter must win (winnerConsumesFirst=${String(winnerConsumesFirst)})`);
+      assert.equal(errors.has(loser), true, 'the loser consume must fail');
+      const expectedReason = winnerConsumesFirst ? 'approval already consumed' : 'approval consumption validation missing';
+      assert.match(String((errors.get(loser) as Error).message), new RegExp(expectedReason), 'the loser failure mode is pinned to the consume ordering');
+
+      const row = approvalRow(db, requested.id);
+      assert.equal(row.status, 'consumed');
+      assert.equal(row.consumed_by, actors[lastPreflighter].userId, 'the persisted winner must be the last preflighter');
+      assert.equal(
+        approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consumed').length,
+        1,
+        'the race must produce exactly one consumed audit transition',
+      );
+      const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consume_denied');
+      assert.equal(denials.length, 1, 'exactly one consume denial is audited for the loser');
+      assert.equal(denials[0].outcome, 'denied');
+      assert.equal(denials[0].actor_user_id, actors[loserKey].userId, 'the denial must be attributed to the losing actor');
+      assert.equal(denials[0].reason, expectedReason);
+    }
   }
 });
 

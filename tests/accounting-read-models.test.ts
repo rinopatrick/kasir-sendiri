@@ -174,6 +174,45 @@ test('clearing aging keeps unsettled provider custody amount and clears settled 
   assert.equal(aging.totals.balanceMinor, '20000');
 });
 
+function daysAgo(days: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+function insertClearingFixture(db: DatabaseSync, owner: ActorContext, key: string, documentDate: string, debitMinor: number, creditMinor: number): void {
+  const ruleSet = db.prepare('SELECT id FROM accounting_posting_rule_sets ORDER BY created_at LIMIT 1').get() as { id: string };
+  const accountId = (code: string) => Number((db.prepare('SELECT id FROM accounting_accounts WHERE code = ?').get(code) as { id: number }).id);
+  db.prepare(`INSERT INTO accounting_journal_entries(
+    id, journal_no, source_type, source_id, source_event_version, document_date, posted_at, posting_rule_set_id,
+    payload_hash, actor_user_id, actor_device_id, actor_location_id, is_remote, idempotency_key
+  ) VALUES (?, ?, 'clearing_fixture', ?, 1, ?, ?, ?, ?, ?, ?, NULL, 0, ?)`).run(
+    `jrn-${key}`, `JRN-FIX-${key}`, key, documentDate, `${documentDate}T12:00:00.000Z`, ruleSet.id,
+    `hash-${key}`, owner.userId, owner.deviceId, key,
+  );
+  const insertLine = db.prepare(`INSERT INTO accounting_journal_lines(
+    journal_id, line_no, account_id, account_slot_snapshot, account_code_snapshot, account_name_snapshot, normal_balance_snapshot,
+    debit_minor, credit_minor, location_id, payment_channel_code, bank_id
+  ) VALUES (?, ?, ?, 'fixture', ?, ?, ?, ?, ?, 1, 'qris', 1)`);
+  insertLine.run(`jrn-${key}`, 1, accountId('1020'), '1020', 'Clearing provider', 'debit', debitMinor, creditMinor);
+  if (debitMinor > 0) insertLine.run(`jrn-${key}`, 2, accountId('4000'), '4000', 'Pendapatan', 'credit', 0, debitMinor);
+  if (creditMinor > 0) insertLine.run(`jrn-${key}`, 2, accountId('1010'), '1010', 'Bank', 'debit', creditMinor, 0);
+}
+
+test('clearing aging allocates settlements FIFO before determining oldest unpaid debit', () => {
+  const { db, owner } = fixture();
+  const twentyDaysAgo = daysAgo(20);
+  const fiveDaysAgo = daysAgo(5);
+  insertClearingFixture(db, owner, 'old-lot', twentyDaysAgo, 20000, 0);
+  insertClearingFixture(db, owner, 'new-lot', fiveDaysAgo, 30000, 0);
+  insertClearingFixture(db, owner, 'partial-settlement', daysAgo(1), 0, 20000);
+  const aging = clearingAging(db, owner, { asOf: today() });
+  const row = aging.rows.find((entry) => entry.channelCode === 'qris' && entry.locationId === 1);
+  assert.equal(row?.balanceMinor, '30000');
+  assert.equal(row?.oldestDebitDate, fiveDaysAgo);
+  assert.equal(row?.ageDays, 5);
+});
+
 test('inventory valuation uses company-wide moving average cost and reconciles journal item-location balances', () => {
   const { db, owner } = fixture();
   db.prepare("INSERT INTO movements(type, item_id, qty, to_loc, ref_id, device_id, idempotency_key, unit_cost, actor_id) VALUES ('purchase', 11, 2, 1, 'BL-1', 'dev', 'mv-buy-1', 100, 'owner-1')").run();

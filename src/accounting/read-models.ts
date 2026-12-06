@@ -677,23 +677,46 @@ export function clearingAging(db: DatabaseSync, actor: ActorContext, filter: AsO
   const locationId = reportLocation(db, actor, filter.locationId, 'accounting.reconciliation.read');
   const rows = financialLines(db, { locationId, to: asOf }).filter((row) => row.account_code === '1020');
   const grouped = new Map<string, {
-    locationId: number | null; channelCode: string | null; bankId: number | null; balance: bigint; oldestDebitDate: string | null;
+    locationId: number | null;
+    channelCode: string | null;
+    bankId: number | null;
+    balance: bigint;
+    creditExcess: bigint;
+    debitLots: Array<{ date: string; remaining: bigint }>;
   }>();
   for (const row of rows) {
     const key = [row.location_id ?? 'company', row.payment_channel_code ?? 'unknown', row.bank_id ?? 'none'].join('|');
     const current = grouped.get(key) ?? {
       locationId: row.location_id, channelCode: row.payment_channel_code, bankId: row.bank_id,
-      balance: 0n, oldestDebitDate: null,
+      balance: 0n, creditExcess: 0n, debitLots: [],
     };
     current.balance += movementBalance(row.debit_minor, row.credit_minor);
-    if (row.debit_minor > 0n && (current.oldestDebitDate === null || row.document_date < current.oldestDebitDate)) current.oldestDebitDate = row.document_date;
+    if (row.debit_minor > 0n) {
+      let debit = row.debit_minor;
+      const offsetsNegativeBalance = debit < current.creditExcess ? debit : current.creditExcess;
+      current.creditExcess -= offsetsNegativeBalance;
+      debit -= offsetsNegativeBalance;
+      if (debit > 0n) current.debitLots.push({ date: row.document_date, remaining: debit });
+    }
+    if (row.credit_minor > 0n) {
+      let credit = row.credit_minor;
+      while (credit > 0n && current.debitLots.length > 0) {
+        const oldest = current.debitLots[0];
+        const applied = credit < oldest.remaining ? credit : oldest.remaining;
+        oldest.remaining -= applied;
+        credit -= applied;
+        if (oldest.remaining === 0n) current.debitLots.shift();
+      }
+      if (credit > 0n) current.creditExcess += credit;
+    }
     grouped.set(key, current);
   }
   const bankNames = new Map<number, string>((db.prepare('SELECT id, name FROM banks').all() as Array<{ id: number; name: string }>).map((bank) => [Number(bank.id), bank.name]));
   const asOfTime = Date.parse(`${asOf}T00:00:00Z`);
   const resultRows = [...grouped.values()].filter((row) => row.balance !== 0n).map((row) => {
-    const ageDays = row.balance > 0n && row.oldestDebitDate !== null
-      ? Math.max(0, Math.floor((asOfTime - Date.parse(`${row.oldestDebitDate}T00:00:00Z`)) / 86_400_000))
+    const oldestDebitDate = row.balance > 0n ? row.debitLots[0]?.date ?? null : null;
+    const ageDays = row.balance > 0n && oldestDebitDate !== null
+      ? Math.max(0, Math.floor((asOfTime - Date.parse(`${oldestDebitDate}T00:00:00Z`)) / 86_400_000))
       : 0;
     return {
       locationId: row.locationId,
@@ -702,7 +725,7 @@ export function clearingAging(db: DatabaseSync, actor: ActorContext, filter: AsO
       bankId: row.bankId,
       bankName: row.bankId === null ? null : bankNames.get(row.bankId) ?? null,
       balanceMinor: apiMinor(row.balance),
-      oldestDebitDate: row.oldestDebitDate,
+      oldestDebitDate,
       ageDays,
     };
   }).sort((left, right) => right.ageDays - left.ageDays);

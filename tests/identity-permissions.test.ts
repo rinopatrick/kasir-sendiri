@@ -45,6 +45,7 @@ const EXPECTED_PERMISSION_KEYS = [
   'accounting.cutover.read', 'accounting.cutover.post', 'accounting.settlement.import',
   'approval.decide.accounting.journal.reverse', 'approval.decide.accounting.journal.correct',
   'approval.decide.accounting.drawer_variance_decision',
+  'approval.decide.accounting.cutover.post',
   'backup.create', 'backup.restore',
 ];
 

@@ -347,11 +347,23 @@ function assertCanonicalDrawerVariancePayload(payload: Record<string, unknown>):
   assertCanonicalNonEmptyString(payload.reason, 'reason');
 }
 
+const CUTOVER_PAYLOAD_KEYS = ['actionType', 'batchId', 'cutoverDate', 'locationId', 'totalDebitMinor'] as const;
+
+function assertCanonicalCutoverPayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, CUTOVER_PAYLOAD_KEYS, 'cutover action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  assertCanonicalNonEmptyString(payload.batchId, 'batchId');
+  assertCanonicalNonEmptyString(payload.cutoverDate, 'cutoverDate');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  assertCanonicalIntegerMinorText(payload.totalDebitMinor, 'totalDebitMinor');
+}
+
 const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': assertCanonicalSalePriceOverridePayload,
   'accounting.journal.reverse': assertCanonicalAccountingJournalPayload,
   'accounting.journal.correct': assertCanonicalAccountingJournalPayload,
   'accounting.drawer_variance_decision': assertCanonicalDrawerVariancePayload,
+  'accounting.cutover.post': assertCanonicalCutoverPayload,
 });
 
 function assertCanonicalApprovalPayload(actionType: string, payload: Record<string, unknown>): void {

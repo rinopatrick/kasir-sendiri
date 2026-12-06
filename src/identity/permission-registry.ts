@@ -59,6 +59,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
   { key: 'approval.decide.accounting.journal.reverse', description: 'Approve or reject accounting journal reversal requests.', status: 'active', remoteRestricted: true },
   { key: 'approval.decide.accounting.journal.correct', description: 'Approve or reject accounting journal correction requests.', status: 'active', remoteRestricted: true },
   { key: 'approval.decide.accounting.drawer_variance_decision', description: 'Approve or reject drawer variance decision requests.', status: 'active', remoteRestricted: true },
+  { key: 'approval.decide.accounting.cutover.post', description: 'Approve or reject opening balance cutover posting requests.', status: 'active', remoteRestricted: true },
   { key: 'backup.create', description: 'Create an installation backup.', status: 'reserved-future', remoteRestricted: true },
   { key: 'backup.restore', description: 'Restore an installation backup.', status: 'reserved-future', remoteRestricted: true },
 ]);

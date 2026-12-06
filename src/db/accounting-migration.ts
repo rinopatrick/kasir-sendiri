@@ -158,11 +158,13 @@ CREATE TABLE accounting_opening_balance_batches (
   cutover_date TEXT NOT NULL,
   source TEXT NOT NULL,
   evidence_summary TEXT NOT NULL,
+  canonical_hash TEXT NOT NULL,
   journal_id TEXT REFERENCES accounting_journal_entries(id),
   created_by TEXT NOT NULL,
   approved_by TEXT,
   approval_id TEXT,
   idempotency_key TEXT UNIQUE,
+  posting_idempotency_key TEXT UNIQUE,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
 );
@@ -263,6 +265,8 @@ SELECT 'rules-drawer-variance-v1', 'drawer.variance', id, '["locationId","cashSe
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
 SELECT 'rules-opening-balance-v1', 'opening.offset', id, '[]' FROM accounting_accounts WHERE code = '3900';
+INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
+SELECT 'rules-opening-balance-v1', 'opening.account.' || code, id, '[]' FROM accounting_accounts WHERE code <> '3900';
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
 SELECT 'rules-inventory-reversal-v1', 'inventory.asset', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '1200';

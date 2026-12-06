@@ -224,7 +224,7 @@ Fakta implementasi saat ini:
 - `audit_events` menolak UPDATE/DELETE melalui trigger dan menyimpan `payload_hash` untuk payload before/after yang tersimpan;
 - audit writer mendeteksi clock rollback berdasarkan `MAX(occurred_at)` dan dapat menulis `security.clock_rollback_detected`; `payload_hash` hanya hash terhadap stored before/after JSON satu row, bukan chain antar-event dan bukan bukti tamper-proof terhadap penulisan ulang database;
 - `audit.read` dan `audit.export` aktif serta remote-restricted;
-- `backup.create` dan `backup.restore` ada di permission registry tetapi berstatus `reserved-future`; status itu metadata registry/coverage, bukan safety boundary authorization tersendiri;
+- `backup.create`, `backup.read`, `backup.verify`, `backup.copy`, `backup.drill`, dan `backup.restore` kini active serta remote-restricted; `backup.export` tetap `reserved-future`. Status active berarti capability domain dilindungi permission, bukan berarti production restore/export sudah activated;
 - `remote.admin` adalah permission aktif tersendiri; banyak permission administratif sensitif `remoteRestricted`. Dalam implementasi saat ini `remoteRestricted` bukan larangan remote mutlak: session remote yang memakai capability tersebut harus juga memiliki `remote.admin`.
 
 Implikasi: backup/restore harus memakai actor/device/session contract server-side yang sama. Audit dalam database yang sama akan ikut rollback saat restore, sehingga continuity memerlukan snapshot pre-restore dan pada iterasi berikutnya off-device audit copy/marker. Hash chaining belum fakta implementasi; spec identity menyebutnya peningkatan yang diinginkan, bukan klaim V1.
@@ -262,7 +262,7 @@ Backup/restore harus masuk coverage permission 100%, enforcement server-side, ap
 
 | Area | Status |
 |---|---|
-| `backup.create`/`backup.restore` | keys ada sebagai `reserved-future`; belum ada route/service nyata. Status reserved adalah metadata registry/coverage, bukan safety boundary authorization tersendiri |
+| Backup lokal manual/operator surface | `backup.create/read/verify/copy/drill/restore` active; API, CLI, inventory metadata, snapshot verification, tracked local copy, dan non-production restore-file drill sudah ada. Production activation/restore, export off-device, scheduler, network/cloud copy, HMAC/key custody, startup quarantine, dan first trusted device belum ada. `backup.export` tetap `reserved-future` |
 | Backup/restore markers | disebut spec/threat model; belum ada pipeline produk |
 | Hash chaining/off-device audit replication | disebut sebagai peningkatan; belum diimplementasikan |
 | Emergency recovery lokal | invariant disetujui; implementasi+runbook ada di lane evidence recovery terpisah, tetapi kontrak antar-lane berbeda soal device enrollment, belum terintegrasi ke code state base lane, dan belum disambungkan dengan disaster recovery backup/restore |
@@ -350,7 +350,7 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 **Default:**
 
 - automatic create oleh service identity least-privilege yang tidak dapat memakai backup untuk restore/export; actor ini belum ada di model implementasi dan harus dibedakan dari user manusia;
-- capability dipisah minimal untuk `backup.create`, list/read metadata, verify, drill, export/copy bytes, retention/investigation hold, restore produksi, dan remote restore; dua key reserved-future saat ini belum cukup untuk matrix tersebut;
+- capability dipisah minimal untuk `backup.create`, list/read metadata, verify, drill, export/copy bytes, retention/investigation hold, restore produksi, dan remote restore; keys create/read/verify/copy/drill/restore kini active, sedangkan export off-device dan capability retention/hold/scheduler masih belum implemented;
 - manual create boleh untuk owner/admin berpermission eksplisit;
 - export/copy backup keluar device hanya owner/owner-approved;
 - restore produksi owner-only atau owner-approved admin, default local-only/operator-attended;
@@ -413,7 +413,7 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 
 **Default:** ikuti arah threat model D16 untuk V1: audit append-only + owner break-glass + integrity/gap detection adalah minimum; hash chaining/off-device copy **bukan klaim V1** dan tidak boleh dipretendkan ada. Namun dokumen sumber memiliki tension internal: D16 menyebut integrity/gap detection sebagai rekomendasi V1, sedangkan matrix kontrol menempatkan integrity gap report dan restore continuity report di V1.5. Owner harus menyelesaikan tension itu secara eksplisit.
 
-Status code state base hari ini bahkan lebih lemah: audit append-only/export ada, tetapi integrity gap report belum ada, owner break-glass hanya ada di lane recovery terpisah, backup/restore masih `reserved-future`, dan off-device audit copy/marker belum ada. Pilot paling awal hanya boleh berjalan dengan residual risk tertulis bila capability minimum yang benar-benar dipakai saat itu sudah diimplementasikan dan diuji; jangan menyimpulkan status gagal hanya karena permission backup masih reserved.
+Status code state base hari ini: audit append-only/export ada; backup foundation dan local operator surface sudah ada untuk manual create/list/verify/copy/non-production drill, tetapi integrity gap report belum ada, owner break-glass masih perlu integrasi kontrak final, production restore/activation belum ada, dan off-device audit copy/marker belum ada. Pilot paling awal hanya boleh berjalan dengan residual risk tertulis bila capability minimum yang benar-benar dipakai saat itu sudah diimplementasikan dan diuji; jangan menyimpulkan production restore aman hanya karena permission backup kini active.
 
 | Opsi | Konsekuensi |
 |---|---|

@@ -532,6 +532,39 @@ test('recovery fails closed when a user-specific deny would still block effectiv
   assertRecoveryLeftUserUntouched(db, 'usr_denied_override');
 });
 
+test('recovery fails closed when an existing owner selected scope has no usable location', () => {
+  const db = openDb();
+  insertDisabledUser(db, 'usr_empty_location_scope');
+  db.prepare("UPDATE auth_users SET location_scope_mode = 'selected' WHERE id = 'usr_empty_location_scope'").run();
+
+  assert.throws(
+    () => recoverOwnerAccess(db, recoveryInput(), operatorContext()),
+    /effective owner access|fresh recovery username|location scope/i,
+  );
+
+  assertRecoveryLeftUserUntouched(db, 'usr_empty_location_scope');
+  const user = db.prepare('SELECT location_scope_mode FROM auth_users WHERE id = ?').get('usr_empty_location_scope') as Record<string, unknown>;
+  assert.equal(user.location_scope_mode, 'selected');
+});
+
+test('recovery preserves an existing selected scope that still has a usable location', () => {
+  const db = openDb();
+  db.prepare("INSERT INTO locations(id, name) VALUES (1, 'Toko Pusat')").run();
+  insertDisabledUser(db, 'usr_usable_location_scope');
+  db.prepare("UPDATE auth_users SET location_scope_mode = 'selected' WHERE id = 'usr_usable_location_scope'").run();
+  db.prepare('INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (?, ?)').run('usr_usable_location_scope', 1);
+
+  const result = recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  assert.equal(result.userId, 'usr_usable_location_scope');
+  const user = db.prepare('SELECT location_scope_mode, status FROM auth_users WHERE id = ?').get(result.userId) as Record<string, unknown>;
+  assert.equal(user.location_scope_mode, 'selected');
+  assert.equal(user.status, 'active');
+  const scopeRows = db.prepare('SELECT location_id FROM auth_user_location_scopes WHERE user_id = ?').all(result.userId) as Array<Record<string, unknown>>;
+  assert.equal(scopeRows.length, 1);
+  assert.equal(scopeRows[0].location_id, 1);
+});
+
 test('recovery fails closed when another assigned role carries a deny that beats owner allow', () => {
   const db = openDb();
   insertDisabledUser(db, 'usr_denied_role');

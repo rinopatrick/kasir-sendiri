@@ -6,6 +6,7 @@ import {
   csvText,
   formatMinorUnits,
   journalChainLabel,
+  journalReversalAvailable,
   selectKeyedReportState,
   serializeAccountingPeriod,
   visibleAccountingReports,
@@ -78,4 +79,11 @@ test('stale keyed report data is hidden while the newly selected report loads', 
     reportKey: 'income-statement',
   });
   assert.equal(selectKeyedReportState(stale, 'trial-balance'), stale);
+});
+
+test('journal reversal form is available only for an unreversed original with permission', () => {
+  assert.equal(journalReversalAvailable({ reversalOf: null, reversals: [] }, true), true);
+  assert.equal(journalReversalAvailable({ reversalOf: null, reversals: [{ journalId: 'rev' }] }, true), false);
+  assert.equal(journalReversalAvailable({ reversalOf: 'original', reversals: [] }, true), false);
+  assert.equal(journalReversalAvailable({ reversalOf: null, reversals: [] }, false), false);
 });

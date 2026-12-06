@@ -28,6 +28,7 @@ import {
   csvText,
   formatMinorUnits,
   journalChainLabel,
+  journalReversalAvailable,
   selectKeyedReportState,
   serializeAccountingPeriod,
   visibleAccountingReports,
@@ -67,6 +68,7 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
   const [detail, setDetail] = useState<LoadState<JournalDetail>>({ status: 'idle' });
   const [reverseReason, setReverseReason] = useState('');
   const [reverseError, setReverseError] = useState<string | null>(null);
+  const [reverseSuccess, setReverseSuccess] = useState<string | null>(null);
   const [reverseBusy, setReverseBusy] = useState(false);
   const detailHeadingRef = useRef<HTMLHeadingElement | null>(null);
   const focus = useMemo(() => new URLSearchParams(routeSearch).get('focus'), [routeSearch]);
@@ -128,21 +130,26 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeReport]);
 
-  function selectJournal(journalId: string): void {
+  function selectJournal(journalId: string): Promise<boolean> {
     setSelectedJournalId(journalId);
     setDetail({ status: 'loading' });
     setReverseReason('');
     setReverseError(null);
-    getAccountingJournal(journalId)
+    setReverseSuccess(null);
+    return getAccountingJournal(journalId)
       .then((data) => {
         setDetail({ status: 'ready', data });
         window.setTimeout(() => detailHeadingRef.current?.focus(), 0);
+        return true;
       })
-      .catch((error) => setDetail({ status: 'error', error: humanizeApiError(error, 'Gagal membuka detail jurnal.') }));
+      .catch((error) => {
+        setDetail({ status: 'error', error: humanizeApiError(error, 'Gagal membuka detail jurnal.') });
+        return false;
+      });
   }
 
   useEffect(() => {
-    if (focus) selectJournal(focus);
+    if (focus) void selectJournal(focus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus]);
 
@@ -161,11 +168,12 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
     setReverseBusy(true);
     setReverseError(null);
     try {
-      await reverseAccountingJournal(selectedJournalId, {
+      const result = await reverseAccountingJournal(selectedJournalId, {
         reason: reverseReason.trim(),
         idempotencyKey: `ui-reverse:${selectedJournalId}`,
       }, me.csrfToken);
-      selectJournal(selectedJournalId);
+      const refreshed = await selectJournal(selectedJournalId);
+      if (refreshed) setReverseSuccess(`Reversal ${result.journalNo} dibuat dan tercatat dalam rantai jurnal.`);
       if (activeReport === 'journal') loadJournals();
     } catch (error) {
       setReverseError(humanizeApiError(error, 'Reversal jurnal ditolak server.'));
@@ -262,7 +270,7 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
 
     {activeReport === 'journal' ? <div className="admin-layout accounting-journal-layout">
       <JournalList state={journals} selectedId={selectedJournalId} onSelect={selectJournal} />
-      <JournalDetailView state={detail} headingRef={detailHeadingRef} canReverse={canReverse} reverseReason={reverseReason} setReverseReason={setReverseReason} reverseBusy={reverseBusy} reverseError={reverseError} onReverse={submitReverse} />
+      <JournalDetailView state={detail} headingRef={detailHeadingRef} canReverse={canReverse} reverseReason={reverseReason} setReverseReason={setReverseReason} reverseBusy={reverseBusy} reverseError={reverseError} reverseSuccess={reverseSuccess} onReverse={submitReverse} />
     </div> : <ReportView key={activeReport} activeReport={activeReport} state={visibleReport} onOpenGl={openGl} onOpenJournal={openJournal} />}
   </section>;
 }
@@ -284,7 +292,7 @@ function JournalList({ state, selectedId, onSelect }: { state: LoadState<Journal
   </div>;
 }
 
-function JournalDetailView({ state, headingRef, canReverse, reverseReason, setReverseReason, reverseBusy, reverseError, onReverse }: {
+function JournalDetailView({ state, headingRef, canReverse, reverseReason, setReverseReason, reverseBusy, reverseError, reverseSuccess, onReverse }: {
   state: LoadState<JournalDetail>;
   headingRef: React.RefObject<HTMLHeadingElement | null>;
   canReverse: boolean;
@@ -292,6 +300,7 @@ function JournalDetailView({ state, headingRef, canReverse, reverseReason, setRe
   setReverseReason: (value: string) => void;
   reverseBusy: boolean;
   reverseError: string | null;
+  reverseSuccess: string | null;
   onReverse: (event: React.FormEvent) => void;
 }) {
   if (state.status === 'idle') return <aside className="admin-detail-panel"><p className="empty-state">Pilih jurnal untuk melihat baris, dimensi, actor, dan rantai reversal.</p></aside>;
@@ -320,11 +329,12 @@ function JournalDetailView({ state, headingRef, canReverse, reverseReason, setRe
       </tr>)}</tbody>
       <tfoot><tr><th colSpan={2}>Total</th><th className="num">{formatMinorUnits(detail.totalDebitMinor)}</th><th className="num">{formatMinorUnits(detail.totalCreditMinor)}</th><th colSpan={2}>{detail.totalDebitMinor === detail.totalCreditMinor ? 'Balance' : 'Tidak balance'}</th></tr></tfoot>
     </table></div>
+    {reverseSuccess && <p className="success-banner" role="status">{reverseSuccess}</p>}
     {(detail.reversals.length > 0 || detail.corrections.length > 0) && <section className="admin-subpanel"><h3>Rantai lanjutan</h3>
       {detail.reversals.map((entry) => <p key={entry.journalId}>Reversal: <a href={reportHash('journal', entry.journalId)}>{entry.journalNo}</a></p>)}
       {detail.corrections.map((entry) => <p key={entry.journalId}>Koreksi: <a href={reportHash('journal', entry.journalId)}>{entry.journalNo}</a></p>)}
     </section>}
-    {canReverse && detail.reversalOf === null && <form className="admin-form print-hidden" onSubmit={onReverse}>
+    {journalReversalAvailable(detail, canReverse) && <form className="admin-form print-hidden" onSubmit={onReverse}>
       <h3>Reverse jurnal</h3>
       <label>Alasan reversal<input required maxLength={500} value={reverseReason} onChange={(event) => setReverseReason(event.target.value)} /></label>
       <button type="submit" disabled={reverseBusy || reverseReason.trim() === ''}>{reverseBusy ? 'Memproses…' : 'Buat reversal'}</button>

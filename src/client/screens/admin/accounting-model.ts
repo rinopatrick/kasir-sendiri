@@ -139,6 +139,12 @@ export function selectKeyedReportState<T>(state: KeyedReportState<T>, reportKey:
   return { status: 'loading', reportKey };
 }
 
+
+/** Reversal is a once-only forward chain action; the server remains the enforcement authority. */
+export function journalReversalAvailable(entry: { reversalOf: string | null; reversals: readonly unknown[] }, canReverse: boolean): boolean {
+  return canReverse && entry.reversalOf === null && entry.reversals.length === 0;
+}
+
 export function journalChainLabel(entry: { reversalOf: string | null; correctionOf: string | null }): string {
   if (entry.reversalOf !== null) return `Reversal dari ${entry.reversalOf}`;
   if (entry.correctionOf !== null) return `Koreksi dari ${entry.correctionOf}`;

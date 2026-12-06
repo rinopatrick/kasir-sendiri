@@ -2,7 +2,7 @@
 
 Status: draft untuk owner gate 2026-12-06. Dokumentasi-only. **Tidak ada implementasi yang boleh dimulai dari spec ini sebelum owner menyetujui gerbang modul dan gate eksplisit di section 17.**
 
-Baseline konten: current `main` lokal `a8855ba` plus dokumen payment, threat model, anti-fraud implementation spec, exact-money migration plan, identity/access, accounting core, dan backup/restore readiness yang ada pada baseline itu. Spec ini adalah follow-up langsung dari `docs/specs/2026-12-02-kasir-pembayaran-sesi-laci.md` section “Rekomendasi scope — attachment bukti bayar”; attachment memang sengaja tidak termasuk payment slice implemented.
+Baseline konten: current `main` lokal `75a5337` (`Merge branch 'feat/backup-operator-surface'`) plus dokumen payment, threat model, anti-fraud implementation spec, exact-money migration plan, identity/access, accounting core, backup/restore readiness, dan backup operator implementation yang ada pada baseline itu. Spec ini adalah follow-up langsung dari `docs/specs/2026-12-02-kasir-pembayaran-sesi-laci.md` section “Rekomendasi scope — attachment bukti bayar”; attachment memang sengaja tidak termasuk payment slice implemented.
 
 ## 1. Objective
 
@@ -72,7 +72,7 @@ Build order yang direkomendasikan: `attachment-blob-store` → `attachment-domai
 3. Threat model AC-17: klaim non-tunai adalah unverified external claim sampai evidence/reconciliation ada. Attachment adalah kontrol penting tetapi tidak membuktikan mutasi bank.
 4. Accounting punya `accounting.settlement.import` dan `accounting_settlement_evidence` untuk settlement/clearing. Itu terpisah dari bukti foto transaksi dan tidak boleh dicampur semantically.
 5. Audit events append-only; permission enforcement server-side; route mutation saat ini wajib `application/json`, CSRF token untuk mutation authenticated, dan default JSON body limit 1 MiB.
-6. Backup V1 saat ini memakai SQLite `VACUUM INTO` dengan manifest hash/bytes. Artifact scope non-SQLite/final G13 **belum owner-approved**.
+6. Backup operator surface current-main sudah membuat SQLite `VACUUM INTO` snapshot plus manifest hash/bytes, backup inventory/copy/verification, dan non-production restore-file drill. Surface tetap `fail_closed_local_only`, network paths refused, production restore/off-device plaintext export non-active, dan open owner gates masih memuat G13/G18. Manifest format v1 hanya menjelaskan SQLite snapshot; tidak ada artifact manifest untuk file eksternal. Artifact scope non-SQLite/final G13 **belum owner-approved**.
 7. Exact-money migration plan akan rebuild immutable operational evidence. Migration attachment masa depan harus memastikan `payment_allocations.id` dan `sale_documents.ref_id` tetap preserved oleh rebuild itu, atau attachment links ikut migration rehearsal.
 8. Deployment target adalah local server per store + desktop/Electron kasir + overlay remote owner. POS harus tetap bekerja lokal/offline; internet hanya memengaruhi remote visibility.
 9. `POST /api/sales` mengembalikan `paymentAllocationIds` dalam urutan yang sama dengan array `payments` request, sehingga client dapat memetakan allocation QRIS/transfer untuk prompt upload tanpa menebak dari nominal/channel.
@@ -599,14 +599,14 @@ Exact quota semantics untuk implementasi:
 
 ### 14.2 Backup inclusion — blocked by final G13/ATT-G8
 
-Fakta ketegangan: backup operational readiness mengatakan attachment masa depan bila file eksternal “wajib masuk scope backup terpisah dengan manifest/hash”, tetapi final G13 artifact scope belum owner-approved. Karena itu spec ini **tidak memutuskan** bahwa existing backup otomatis mencakup attachment bytes.
+Fakta ketegangan: backup operational readiness mengatakan attachment masa depan bila file eksternal “wajib masuk scope backup terpisah dengan manifest/hash”. Current backup operator implementation sudah nyata, tetapi snapshot-nya masih SQLite-only dan manifest v1 tidak memuat external artifact index; final G13 artifact scope juga tetap open. Karena itu spec ini **tidak memutuskan** bahwa existing backup otomatis mencakup attachment bytes. Faktanya pada current-main, attachment bytes eksternal memang **tidak** ikut `VACUUM INTO` dan tidak tercakup manifest v1.
 
 Aturan aman:
 
 1. Jangan production-activate attachment store sampai owner menjawab ATT-G8/final G13 untuk artifact scope.
-2. Rekomendasi conservative: backup scope wajib mencakup database + attachment blob manifest + attachment object bytes atau copy content-addressed equivalent. Bila owner menolak, fitur boleh pilot-only dengan warning besar, bukan production evidence system.
-3. Backup manifest attachment section future harus memuat installation id, store format version, root fingerprint non-secret, blob count, total bytes, per-blob `{sha256, byteSize, state}` atau hash-of-index bila size besar, created-at, dan encryption/copy custody sesuai backup lane.
-4. Content-addressed store memungkinkan incremental copy, tetapi copy orchestration USB/offsite tetap milik backup G1/G2/G10, tidak diinvent di sini.
+2. Rekomendasi conservative: backup scope wajib mencakup database + attachment blob manifest + attachment object bytes atau copy content-addressed equivalent, lalu diintegrasikan ke backup inventory/copy/verification/drill existing. Bila owner menolak, fitur boleh pilot-only dengan warning besar, bukan production evidence system.
+3. Backup manifest attachment section future harus menjadi extension/version bump eksplisit terhadap manifest v1 dan memuat installation id, store format version, root fingerprint non-secret, blob count, total bytes, per-blob `{sha256, byteSize, state}` atau hash-of-index bila size besar, created-at, dan encryption/copy custody sesuai backup lane. Jangan mencampur attachment metadata ke field SQLite snapshot yang sudah punya compatibility exact.
+4. Content-addressed store memungkinkan incremental copy, tetapi copy orchestration USB/offsite tetap milik backup G1/G2/G10, tidak diinvent di sini. Semua copy/restore path tetap memakai local-path refusal dan containment posture backup existing.
 5. Restore drill future wajib membuktikan: semua active/tombstoned attachment rows punya blob metadata; semua active blob rows punya file; hash+size match sample atau full-scan sesuai drill policy; links object existence valid; missing/corrupt masuk quarantine/exception report, bukan silent repair.
 6. Restore tidak boleh mengaktifkan attachment bytes dari path network/untrusted tanpa verification. Hash match membuktikan integrity accidental/tamper sederhana, bukan authenticity penuh; final G18 tetap berlaku.
 
@@ -705,7 +705,7 @@ Semua test masuk `tests/` dan `npm run verify` wajib hijau. Test list minimum:
 1. Payment spec menunda attachment agar payment correctness tidak berisiko; spec ini adalah slice berikutnya, bukan retroactive expansion of implemented payment scope.
 2. Threat model D18 merekomendasikan attachment prioritas tepat setelah payment dan mungkin wajib di atas threshold, tetapi threshold/enforcement exact belum owner-approved. Spec ini memisahkan capability dari business enforcement.
 3. Backup readiness menyatakan external attachment masa depan wajib masuk backup dengan manifest/hash, tetapi final G13 artifact scope belum approved. Karena itu backup inclusion adalah hard gate, bukan fakta implemented.
-4. Backup V1 saat ini SQLite-only via `VACUUM INTO`; external CAS design tidak otomatis terbackup. Implementasi attachment tanpa ATT-G8 akan menciptakan evidence gap restore.
+4. Backup operator surface current-main sudah memiliki inventory/copy/verification/drill, tetapi artifact yang di-backup tetap SQLite-only via `VACUUM INTO` dan manifest v1 tidak punya external artifact index; external CAS design tidak otomatis terbackup. Implementasi attachment tanpa ATT-G8 akan menciptakan evidence gap restore.
 5. Router saat ini JSON-only dengan 1 MiB body cap. Upload foto memerlukan route-specific cap lebih besar, tetapi memperkenalkan multipart akan melemahkan/komplekskan CSRF posture; karena itu V1 tetap JSON base64.
 6. Exact-money migration akan rebuild immutable `payment_allocations`; attachment links memakai allocation id. Lane integration harus memastikan id preserved atau migration rehearsal gagal.
 7. Client-side re-encode meningkatkan privacy/ukuran tetapi berarti stored image adalah normalized derivative, bukan original camera bytes. Copy/evidence language tidak boleh mengklaim untouched original.

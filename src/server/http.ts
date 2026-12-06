@@ -1683,6 +1683,11 @@ function parseCorrectionLines(body: Record<string, unknown>): JournalLineInput[]
 }
 
 function accountingValidation(error: unknown): never {
+  if (error instanceof Error) {
+    if (error.message === 'journal must be balanced with nonzero totals') throw new ApiError(400, 'validation', 'unbalanced journal');
+    if (error.message === 'account inactive') throw new ApiError(400, 'validation', 'inactive account');
+    if (error.message.startsWith('missing account mapping')) throw new ApiError(400, 'validation', 'missing account mapping');
+  }
   validationError(error);
 }
 

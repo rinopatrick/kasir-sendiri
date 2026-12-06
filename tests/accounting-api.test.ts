@@ -213,6 +213,22 @@ test('journal reverse endpoint is permissioned idempotent and prevents double re
   } finally { await close(server); db.close(); }
 });
 
+test('journal correction validation exposes safe accounting error categories', async () => {
+  const { db, server, port, owner } = await fixture();
+  try {
+    const posted = postSale(db, owner);
+    const unbalanced = await call(port, 'POST', `/api/accounting/journal/${posted.journalId}/correct`, {
+      reason: 'semantic correction test', idempotencyKey: 'correct-unbalanced-api-1',
+      correctionLines: [
+        { accountSlot: 'sale.asset.cash', debitMinor: '1000', dimensions: { locationId: 1, cashSessionId: 1 } },
+        { accountSlot: 'sale.revenue', creditMinor: '999', dimensions: { locationId: 1 } },
+      ],
+    }, ownerAuth());
+    assert.equal(unbalanced.status, 400, JSON.stringify(unbalanced.json));
+    assert.equal(unbalanced.json.error, 'unbalanced journal');
+  } finally { await close(server); db.close(); }
+});
+
 test('settlement evidence endpoint posts clearing cycle replayably and rejects unbalanced evidence', async () => {
   const { db, server, port } = await fixture();
   try {

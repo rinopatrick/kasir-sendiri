@@ -235,10 +235,10 @@ test('inventory valuation uses company-wide moving average cost and reconciles j
   assert.equal(first?.movementValuationMinor, '22000');
   assert.equal(first?.journalBalanceMinor, '20000');
   assert.equal(first?.differenceMinor, '2000');
-  assert.equal(first?.status, 'unexplained');
+  assert.equal(first?.status, 'unexplained_difference');
   assert.equal(second?.movementValuationMinor, '11000');
   assert.equal(second?.differenceMinor, '-2000');
-  assert.equal(second?.status, 'unexplained');
+  assert.equal(second?.status, 'unexplained_difference');
 });
 
 test('inventory cost values are permission-gated while quantities remain visible to accounting readers', () => {

@@ -107,7 +107,7 @@ export interface CashBankPositionResponse {
 
 export interface InventoryValuationResponse {
   filter: { locationId: number | null; itemId: number | null };
-  rows: Array<{ itemId: number; sku: string; itemName: string; locationId: number; locationName: string | null; quantity: string; companyAverageCostMinor: string | null; movementValuationMinor: string | null; journalBalanceMinor: string | null; differenceMinor: string | null; status: 'cost_hidden' | 'unvalued' | 'matched' | 'unexplained' }>;
+  rows: Array<{ itemId: number; sku: string; itemName: string; locationId: number; locationName: string | null; quantity: string; companyAverageCostMinor: string | null; movementValuationMinor: string | null; journalBalanceMinor: string | null; differenceMinor: string | null; status: 'cost_hidden' | 'unvalued' | 'matched' | 'unexplained_difference' }>;
   totals: { movementValuationMinor: string | null; journalBalanceMinor: string | null; unexplainedRowCount: number };
 }
 

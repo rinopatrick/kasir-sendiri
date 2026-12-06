@@ -836,7 +836,7 @@ export function inventoryValuationReconciliation(db: DatabaseSync, actor: ActorC
       movementValuationMinor: costVisible && valuation !== null ? apiMinor(valuation) : null,
       journalBalanceMinor: costVisible ? apiMinor(journalBalance) : null,
       differenceMinor: costVisible && difference !== null ? apiMinor(difference) : null,
-      status: !costVisible ? 'cost_hidden' : valuation === null ? 'unvalued' : difference === 0n ? 'matched' : 'unexplained',
+      status: !costVisible ? 'cost_hidden' : valuation === null ? 'unvalued' : difference === 0n ? 'matched' : 'unexplained_difference',
     };
   }).filter((row) => filter.itemId === undefined || row.itemId === filter.itemId)
     .sort((left, right) => left.sku.localeCompare(right.sku) || left.locationId - right.locationId);
@@ -846,7 +846,7 @@ export function inventoryValuationReconciliation(db: DatabaseSync, actor: ActorC
     totals: {
       movementValuationMinor: rows.some((row) => row.movementValuationMinor === null) ? null : apiMinor(rows.reduce((sum, row) => sum + BigInt(row.movementValuationMinor ?? '0'), 0n)),
       journalBalanceMinor: rows.some((row) => row.journalBalanceMinor === null) ? null : apiMinor(rows.reduce((sum, row) => sum + BigInt(row.journalBalanceMinor ?? '0'), 0n)),
-      unexplainedRowCount: rows.filter((row) => row.status === 'unexplained').length,
+      unexplainedRowCount: rows.filter((row) => row.status === 'unexplained_difference').length,
     },
   };
 }

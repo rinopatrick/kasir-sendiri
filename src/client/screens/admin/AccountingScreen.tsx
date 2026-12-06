@@ -420,7 +420,7 @@ function CashPosition({ data }: { data: CashBankPositionResponse }) {
 
 function inventoryStatus(status: InventoryValuationResponse['rows'][number]['status']): string {
   if (status === 'matched') return 'cocok';
-  if (status === 'unexplained') return 'selisih belum dijelaskan';
+  if (status === 'unexplained_difference') return 'selisih belum dijelaskan';
   if (status === 'unvalued') return 'belum ada HPP';
   return 'HPP disembunyikan';
 }
@@ -428,7 +428,7 @@ function inventoryStatus(status: InventoryValuationResponse['rows'][number]['sta
 function InventoryValuation({ data }: { data: InventoryValuationResponse }) {
   return <><p className="admin-copy">Valuasi memakai moving-average cost company-wide. Kuantitas tetap tampil; nilai biaya disembunyikan bila permission biaya tidak diberikan.</p><div className="table-scroll"><table className="dense-table small">
     <thead><tr><th>SKU</th><th>Item</th><th>Lokasi</th><th>Qty</th><th>HPP rata-rata</th><th>Valuasi movement</th><th>Saldo jurnal</th><th>Selisih</th><th>Status</th></tr></thead>
-    <tbody>{data.rows.map((row) => <tr key={`${row.itemId}-${row.locationId}`} className={row.status === 'unexplained' ? 'reversal-row' : undefined}><td><code>{row.sku}</code></td><td>{row.itemName}</td><td>{row.locationName ?? row.locationId}</td><td className="num">{row.quantity}</td><td className="num">{costAmountLabel(row.companyAverageCostMinor)}</td><td className="num">{costAmountLabel(row.movementValuationMinor)}</td><td className="num">{costAmountLabel(row.journalBalanceMinor)}</td><td className="num">{costAmountLabel(row.differenceMinor)}</td><td>{inventoryStatus(row.status)}</td></tr>)}</tbody>
+    <tbody>{data.rows.map((row) => <tr key={`${row.itemId}-${row.locationId}`} className={row.status === 'unexplained_difference' ? 'reversal-row' : undefined}><td><code>{row.sku}</code></td><td>{row.itemName}</td><td>{row.locationName ?? row.locationId}</td><td className="num">{row.quantity}</td><td className="num">{costAmountLabel(row.companyAverageCostMinor)}</td><td className="num">{costAmountLabel(row.movementValuationMinor)}</td><td className="num">{costAmountLabel(row.journalBalanceMinor)}</td><td className="num">{costAmountLabel(row.differenceMinor)}</td><td>{inventoryStatus(row.status)}</td></tr>)}</tbody>
   </table></div><dl className="admin-summary report-summary"><div><dt>Valuasi movement</dt><dd>{costAmountLabel(data.totals.movementValuationMinor)}</dd></div><div><dt>Saldo jurnal</dt><dd>{costAmountLabel(data.totals.journalBalanceMinor)}</dd></div><div><dt>Baris selisih</dt><dd>{data.totals.unexplainedRowCount}</dd></div></dl></>;
 }
 

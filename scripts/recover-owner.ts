@@ -41,6 +41,8 @@ interface ExistingUserRow {
 
 const INPUT_KEYS = ['username', 'displayName', 'password', 'reason'] as const;
 const OPERATOR_CONTEXT_KEYS = ['operatorName', 'deviceName', 'evidenceSummary'] as const;
+const USERNAME_MAX_LENGTH = 128;
+const USERNAME_CONTROL_PATTERN = /[\u0000-\u001f\u007f]/u;
 const SESSION_REVOCATION_REASON = 'owner-recovery';
 // This is not a strength meter and not a static credential. It blocks only the
 // obvious reusable passwords an operator might type into a break-glass flow;
@@ -92,6 +94,19 @@ function nonEmptyString(value: unknown, name: string, maximum: number): string {
   return normalized;
 }
 
+function canonicalUsername(value: unknown): string {
+  if (typeof value !== 'string') throw new TypeError('username must be a string');
+  const normalized = value.trim().normalize('NFKC').toLowerCase();
+  if (normalized.length === 0) throw new TypeError('username must be non-empty');
+  if (normalized.length > USERNAME_MAX_LENGTH) throw new TypeError('username exceeds maximum length');
+  if (USERNAME_CONTROL_PATTERN.test(normalized)) throw new TypeError('username contains invalid control characters');
+  return normalized;
+}
+
+function canonicalUsernameForMatch(value: string): string {
+  return value.trim().normalize('NFKC').toLowerCase();
+}
+
 function validateInput(input: RecoveryInput): RecoveryInput {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     throw new TypeError('recovery input must be an object');
@@ -99,7 +114,7 @@ function validateInput(input: RecoveryInput): RecoveryInput {
   assertOnlyKeys(input, INPUT_KEYS, 'recovery input');
   if (typeof input.password !== 'string') throw new TypeError('password must be a string');
   return {
-    username: nonEmptyString(input.username, 'username', 100),
+    username: canonicalUsername(input.username),
     displayName: nonEmptyString(input.displayName, 'displayName', 200),
     password: input.password,
     reason: nonEmptyString(input.reason, 'reason', 500),
@@ -198,12 +213,14 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
     if (!ownerRole) throw new Error('system owner role is unavailable');
 
     const nowIso = new Date().toISOString();
-    const existing = db.prepare(`
+    const users = db.prepare(`
       SELECT id, username, display_name, status, pin_enabled, must_change_password,
         location_scope_mode, auth_version, disabled_reason
       FROM auth_users
-      WHERE username = ? COLLATE NOCASE
-    `).get(input.username) as ExistingUserRow | undefined;
+    `).all() as unknown as ExistingUserRow[];
+    const canonicalMatches = users.filter((user) => canonicalUsernameForMatch(user.username) === input.username);
+    if (canonicalMatches.length > 1) throw new Error('ambiguous canonical username collision');
+    const existing = canonicalMatches[0];
 
     if (existing) {
       const before = existingUserSnapshot(db, existing);
@@ -212,10 +229,10 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       const nextAuthVersion = existing.auth_version + 1;
       db.prepare(`
         UPDATE auth_users
-        SET display_name = ?, status = 'active', password_verifier = ?, must_change_password = 0,
+        SET username = ?, display_name = ?, status = 'active', password_verifier = ?, must_change_password = 0,
           auth_version = auth_version + 1, updated_at = ?, disabled_at = NULL, disabled_reason = NULL
         WHERE id = ?
-      `).run(input.displayName, passwordVerifier, nowIso, existing.id);
+      `).run(input.username, input.displayName, passwordVerifier, nowIso, existing.id);
       db.prepare(`
         INSERT OR IGNORE INTO auth_user_roles(user_id, role_id, assigned_by, assigned_at)
         VALUES (?, ?, NULL, ?)
@@ -232,7 +249,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
         before,
         after: {
           created: false,
-          username: existing.username,
+          username: input.username,
           displayName: input.displayName,
           status: 'active',
           ...roleSummaryForUser(db, existing.id),

@@ -117,8 +117,10 @@ test('recovery re-enables an existing owner resets credentials and revokes every
   const before = JSON.parse(String(event.before_json)) as Record<string, unknown>;
   const after = JSON.parse(String(event.after_json)) as Record<string, unknown>;
   assert.equal(before.status, 'disabled');
+  assert.equal(before.disabledAt, '2026-01-01T00:00:00.000Z');
   assert.equal(before.authVersion, 3);
   assert.equal(after.status, 'active');
+  assert.equal(after.disabledAt, null);
   assert.equal(after.authVersion, 4);
   assert.equal(after.sessionsRevoked, 2);
   assert.equal(after.created, false);

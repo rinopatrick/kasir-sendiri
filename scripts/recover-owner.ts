@@ -37,6 +37,7 @@ interface ExistingUserRow {
   must_change_password: number;
   location_scope_mode: 'all' | 'selected';
   auth_version: number;
+  disabled_at: string | null;
   disabled_reason: string | null;
 }
 
@@ -156,6 +157,7 @@ function existingUserSnapshot(db: DatabaseSync, user: ExistingUserRow): Record<s
     authVersion: user.auth_version,
     mustChangePassword: user.must_change_password === 1,
     pinEnabled: user.pin_enabled === 1,
+    disabledAt: user.disabled_at,
     disabledReason: user.disabled_reason,
   };
 }
@@ -202,7 +204,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
     const nowIso = new Date().toISOString();
     const existing = db.prepare(`
       SELECT id, username, display_name, status, password_verifier, pin_enabled, must_change_password,
-        location_scope_mode, auth_version, disabled_reason
+        location_scope_mode, auth_version, disabled_at, disabled_reason
       FROM auth_users
       WHERE username = ? COLLATE NOCASE
     `).get(input.username) as ExistingUserRow | undefined;
@@ -245,6 +247,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
           authVersion: nextAuthVersion,
           mustChangePassword: false,
           pinEnabled: existing.pin_enabled === 1,
+          disabledAt: null,
           passwordReset: true,
           sessionsRevoked: liveSessions.count,
           sessionRevocationReason: SESSION_REVOCATION_REASON,

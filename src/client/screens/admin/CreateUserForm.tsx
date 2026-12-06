@@ -1,0 +1,101 @@
+import { useState } from 'react';
+import { createAdminUser } from '../../admin-api.ts';
+import { humanizeApiError } from '../../auth.ts';
+import type { AdminUser } from '../../types.ts';
+
+export interface AdminRoleOption {
+  key: string;
+  label: string;
+}
+
+export interface AdminLocationOption {
+  id: number;
+  label: string;
+}
+
+function toggleString(values: readonly string[], value: string): string[] {
+  return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value].sort();
+}
+
+function toggleNumber(values: readonly number[], value: number): number[] {
+  return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value].sort((left, right) => left - right);
+}
+
+/** Create-user form. The server remains the sole authority for password policy, anti-escalation, and location validation. */
+export function CreateUserForm({ me, roleOptions, locationOptions, onCreated }: {
+  me: { csrfToken: string };
+  roleOptions: readonly AdminRoleOption[];
+  locationOptions: readonly AdminLocationOption[];
+  onCreated: (user: AdminUser) => void;
+}) {
+  const [username, setUsername] = useState('');
+  const [displayName, setDisplayName] = useState('');
+  const [password, setPassword] = useState('');
+  const [roles, setRoles] = useState<string[]>([]);
+  const [scopeMode, setScopeMode] = useState<'' | 'all' | 'selected'>('');
+  const [locationIds, setLocationIds] = useState<number[]>([]);
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: React.FormEvent): Promise<void> {
+    event.preventDefault();
+    if (scopeMode === '') {
+      setError('Pilih scope lokasi secara eksplisit.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await createAdminUser({
+        username: username.trim(),
+        displayName: displayName.trim(),
+        password,
+        roles,
+        locationScopeMode: scopeMode,
+        locationIds: scopeMode === 'selected' ? locationIds : [],
+        ...(reason.trim() === '' ? {} : { reason: reason.trim() }),
+      }, me.csrfToken);
+      setUsername('');
+      setDisplayName('');
+      setPassword('');
+      setRoles([]);
+      setScopeMode('');
+      setLocationIds([]);
+      setReason('');
+      onCreated(created);
+    } catch (err) {
+      setError(humanizeApiError(err, 'Pengguna baru belum tersimpan. Periksa isian, lalu coba lagi.'));
+    } finally {
+      setPassword('');
+      setBusy(false);
+    }
+  }
+
+  return <form className="admin-form" onSubmit={submit}>
+    <div className="admin-field-grid">
+      <label>Username<input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" required /></label>
+      <label>Nama tampilan<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="off" required /></label>
+      <label>Password sementara<input type="password" minLength={12} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" aria-describedby="create-user-password-help" required /></label>
+      <label>Alasan audit (opsional)<input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} /></label>
+    </div>
+    <p className="field-help" id="create-user-password-help">Password minimal mengikuti policy server (default 12 karakter). Pengguna wajib menggantinya saat login pertama.</p>
+    <fieldset className="admin-fieldset">
+      <legend>Role awal</legend>
+      {roleOptions.length === 0 && <p className="field-help">Catalog role tidak tersedia untuk akun ini; pengguna dapat dibuat tanpa role lalu dilengkapi owner.</p>}
+      <div className="admin-check-grid">{roleOptions.map((role) => <label key={role.key}><input type="checkbox" checked={roles.includes(role.key)} onChange={() => setRoles((current) => toggleString(current, role.key))} /> {role.label}</label>)}</div>
+    </fieldset>
+    <fieldset className="admin-fieldset">
+      <legend>Scope lokasi</legend>
+      <label>Mode scope<select value={scopeMode} onChange={(event) => setScopeMode(event.target.value as '' | 'all' | 'selected')} required>
+        <option value="" disabled>Pilih scope</option>
+        <option value="all">Semua lokasi</option>
+        <option value="selected">Lokasi terpilih</option>
+      </select></label>
+      {scopeMode === 'selected' && <div className="admin-check-grid">{locationOptions.map((location) => <label key={location.id}><input type="checkbox" checked={locationIds.includes(location.id)} onChange={() => setLocationIds((current) => toggleNumber(current, location.id))} /> {location.label}</label>)}</div>}
+      {scopeMode === 'selected' && locationOptions.length === 0 && <p className="field-help">Tidak ada lokasi dalam scope akun Anda yang dapat ditawarkan.</p>}
+    </fieldset>
+    <button type="submit" disabled={busy}>{busy ? 'Membuat…' : 'Buat pengguna'}</button>
+    {error && <p className="error-banner" role="alert">{error}</p>}
+  </form>;
+}

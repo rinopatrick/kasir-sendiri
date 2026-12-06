@@ -6,6 +6,7 @@ import { request, type IncomingHttpHeaders, type Server } from 'node:http';
 import { applyMigrations } from '../src/db/schema.ts';
 import type { ActorContext } from '../src/identity/types.ts';
 import { postPurchase, type Actor } from '../src/posting.ts';
+import { approveOpeningBalanceBatch, createOpeningBalanceBatch } from '../src/accounting/cutover.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { createServer } from '../src/server/http.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
@@ -122,4 +123,53 @@ test('accounting mutations require csrf and never trust client actor authority',
   assert.equal(forged.status, 201);
   const journal = db.prepare('SELECT actor_user_id FROM accounting_journal_entries WHERE id = ?').get(forged.json.journalId) as { actor_user_id: string };
   assert.notEqual(journal.actor_user_id, 'attacker');
+});
+
+test('cutover approval payload is canonicalized by the http approval registry from authoritative batch state', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const { auth, actor } = await ownerFixture(db, port);
+  const batch = createOpeningBalanceBatch(db, actor, {
+    cutoverDate: '2026-12-01',
+    source: 'legacy_evidence',
+    evidenceSummary: 'opname opening security test',
+    idempotencyKey: 'security-opening-batch-1',
+    lines: [{ accountCode: '1200', debitMinor: 1000n, dimensions: { itemId: 1, locationId: 1 }, evidenceRef: 'opname-security-1' }],
+  });
+  approveOpeningBalanceBatch(db, actor, batch.id);
+
+  const response = await call(port, 'POST', '/api/approvals', {
+    actionType: 'accounting.cutover.post',
+    reason: 'owner kedua memeriksa evidence opening balance',
+    payload: { batchId: batch.id },
+  }, auth);
+  assert.equal(response.status, 201);
+  assert.deepEqual(response.json.approval.payloadSnapshot, {
+    actionType: 'accounting.cutover.post',
+    batchId: batch.id,
+    cutoverDate: '2026-12-01',
+    locationId: 1,
+    totalDebitMinor: '1000',
+  });
+  assert.equal(JSON.stringify(response.json).includes('approval code'), false);
+});
+
+test('api rejects malformed minor strings without creating correction journals or consuming side effects', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const { auth, purchaseJournalId } = await ownerFixture(db, port);
+  const before = Number((db.prepare('SELECT COUNT(*) AS count FROM accounting_journal_entries').get() as { count: number }).count);
+  for (const [index, amount] of ['1e6', '1.5', '-100', 'NaN', 'Infinity', '01'].entries()) {
+    const response = await call(port, 'POST', `/api/accounting/journal/${purchaseJournalId}/correct`, {
+      reason: 'malformed minor test', idempotencyKey: `security-malformed-${index}`,
+      correctionLines: [
+        { accountSlot: 'purchase.inventory', debitMinor: amount, dimensions: { itemId: 1, locationId: 1, sourceLineId: `bad-${index}` } },
+        { accountSlot: 'purchase.cash', creditMinor: amount, dimensions: { locationId: 1 } },
+      ],
+    }, auth);
+    assert.equal(response.status, 400, amount);
+    assert.equal(response.json.code, 'validation');
+  }
+  const after = Number((db.prepare('SELECT COUNT(*) AS count FROM accounting_journal_entries').get() as { count: number }).count);
+  assert.equal(after, before);
 });

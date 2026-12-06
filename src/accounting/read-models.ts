@@ -118,9 +118,10 @@ export function listJournalEntries(db: DatabaseSync, actor: ActorContext, filter
     GROUP BY e.id
     ORDER BY e.posted_at DESC, e.journal_no DESC
   `));
+  const unrestricted = companyRead(db, actor);
   const entries = rowsAll.filter((row) => {
     const id = String(row.id);
-    if (!journalVisible(db, actor, id)) return false;
+    if (!unrestricted && !journalVisible(db, actor, id)) return false;
     if (filters.from !== undefined && String(row.document_date) < filters.from) return false;
     if (filters.to !== undefined && String(row.document_date) > filters.to) return false;
     if (filters.sourceType !== undefined && String(row.source_type) !== filters.sourceType) return false;

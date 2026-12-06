@@ -1217,11 +1217,51 @@ function buildDrawerVarianceApprovalInput(db: DatabaseSync, rawPayload: unknown,
   };
 }
 
+function buildCutoverApprovalInput(db: DatabaseSync, rawPayload: unknown, _reason: string): ValidatedApprovalPayload {
+  if (typeof rawPayload !== 'object' || rawPayload === null || Array.isArray(rawPayload)) throw new TypeError('approval payload must be an object');
+  const raw = rawPayload as Record<string, unknown>;
+  for (const key of Object.keys(raw)) {
+    if (key !== 'batchId') throw new TypeError('cutover approval payload contains unknown fields');
+  }
+  const batchId = text(raw, 'batchId');
+  const batch = db.prepare('SELECT id, cutover_date AS cutoverDate FROM accounting_opening_balance_batches WHERE id = ?').get(batchId) as { id: string; cutoverDate: string } | undefined;
+  if (!batch) throw new TypeError('opening balance batch not found');
+  const statement = db.prepare('SELECT debit_minor AS debitMinor, dimensions_json AS dimensionsJson FROM accounting_opening_balance_lines WHERE batch_id = ?');
+  statement.setReadBigInts(true);
+  const lines = statement.all(batchId) as Array<Record<string, unknown>>;
+  if (lines.length === 0) throw new TypeError('opening balance batch not found');
+  let totalDebit = 0n;
+  const locations = new Set<number>();
+  for (const line of lines) {
+    totalDebit += BigInt(line.debitMinor as bigint);
+    try {
+      const dimensions = JSON.parse(String(line.dimensionsJson)) as Record<string, unknown>;
+      for (const key of ['locationId', 'originLocationId']) {
+        const value = dimensions[key];
+        if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) locations.add(value);
+      }
+    } catch {
+      throw new TypeError('opening balance dimensions malformed');
+    }
+  }
+  const locationId = [...locations].sort((left, right) => left - right)[0];
+  if (locationId === undefined) throw new TypeError('cutover approval requires a location dimension');
+  const payload = {
+    actionType: 'accounting.cutover.post',
+    batchId: batch.id,
+    cutoverDate: batch.cutoverDate,
+    locationId,
+    totalDebitMinor: totalDebit.toString(10),
+  };
+  return { payload, summary: { batchId: batch.id, cutoverDate: batch.cutoverDate, locationId, totalDebitMinor: payload.totalDebitMinor } };
+}
+
 const APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, ApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': buildSalePriceOverrideApprovalInput,
   'accounting.journal.reverse': (db, rawPayload, reason) => buildAccountingJournalApprovalInput(db, rawPayload, reason, 'accounting.journal.reverse'),
   'accounting.journal.correct': (db, rawPayload, reason) => buildAccountingJournalApprovalInput(db, rawPayload, reason, 'accounting.journal.correct'),
   'accounting.drawer_variance_decision': buildDrawerVarianceApprovalInput,
+  'accounting.cutover.post': buildCutoverApprovalInput,
 });
 
 function handleRequestApproval(context: RouteContext): { status: number; body: unknown } {

@@ -115,6 +115,7 @@ test('business write failure rolls back journal and audit atomically', () => {
   assert.equal(Number((db.prepare('SELECT COUNT(*) AS count FROM audit_events').get() as { count: number }).count), beforeAudit);
 });
 
+
 test('journal rows remain immutable after service insertion', () => {
   const { db, owner } = fixture();
   const result = postBusinessDocument(db, input(owner));

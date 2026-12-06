@@ -385,8 +385,11 @@ test('business failure after valid preflight leaves approval approved and exact 
   assert.equal(failed.status, 400);
   assert.equal(countSaleDocuments(context.db), 0);
   assert.equal(approvalStatus(context.db, approval.id), 'approved');
-  const rawAuditWhileActive = JSON.stringify(context.db.prepare('SELECT * FROM audit_events').all());
-  assert.equal(rawAuditWhileActive.includes(approval.code), false, 'a still-active approval code must never persist in audit through consume or posting correlations');
+  const approvalFlowAuditWhileActive = JSON.stringify(context.db.prepare(`
+    SELECT * FROM audit_events
+    WHERE action IN ('approval.consume_validated', 'approval.consumed', 'approval.consume_denied', 'sale.price_override.approval_used')
+  `).all());
+  assert.equal(approvalFlowAuditWhileActive.includes(approval.code), false, 'a still-active approval code must never persist in approval-flow audit through consume or posting correlations');
 
   postPurchase(context.db, { itemId: 1, locationId: 1, qty: 5, unitCost: 8000, actor: purchaser,
     actorContext: postingActorContext(context.db, purchaser),

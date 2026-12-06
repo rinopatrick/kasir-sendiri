@@ -75,7 +75,7 @@ async function fixture() {
     userId: 'recon-api', roleKey: null, locationId: null, locationScopeMode: 'selected', locationScopes: [1],
   });
   db.prepare("INSERT INTO auth_roles(id, key, name, description, system, active) VALUES ('role-recon-api', 'recon_api', 'API reconciliation reader', 'fixture', 0, 1)").run();
-  db.prepare("INSERT INTO auth_role_permissions(role_id, permission_key, effect) VALUES ('role-recon-api', 'accounting.reconciliation.read', 'allow')").run();
+  db.prepare("INSERT INTO auth_role_permissions(role_id, permission_key, effect) VALUES ('role-recon-api', 'accounting.reconciliation.read', 'allow'), ('role-recon-api', 'accounting.company.read', 'allow')").run();
   db.prepare("INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES ('recon-api', 'role-recon-api', 'owner-api')").run();
   bindSession(db, remoteAccountant, REMOTE_TOKEN, REMOTE_DEVICE_SECRET);
   bindSession(db, reconOnly, RECON_TOKEN, RECON_DEVICE_SECRET);
@@ -249,6 +249,8 @@ test('reconciliation read permission is sufficient for reconciliation reports bu
   try {
     const reconciliation = await call(port, 'GET', '/api/accounting/reconciliation/cash-bank?locationId=1', undefined, reconAuth());
     assert.equal(reconciliation.status, 200, JSON.stringify(reconciliation.json));
+    const companyWide = await call(port, 'GET', '/api/accounting/reconciliation/cash-bank', undefined, reconAuth());
+    assert.equal(companyWide.status, 200, JSON.stringify(companyWide.json));
     const journal = await call(port, 'GET', '/api/accounting/journal?locationId=1', undefined, reconAuth());
     assert.equal(journal.status, 403);
   } finally {

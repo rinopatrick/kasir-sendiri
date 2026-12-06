@@ -1539,11 +1539,16 @@ const deviceEnrollmentLocationSelector: RouteLocationSelector = ({ body }) => {
 };
 
 
-const accountingReadLocationSelector: RouteLocationSelector = ({ db, request, actor }) => {
-  const explicit = queryLocationSelectorValue(request);
-  if (explicit !== undefined) return [explicit];
-  return allLocationIds(db).filter((locationId) => locationId !== 0 && requireCapability(db, actor, 'accounting.journal.read', { locationId }).allowed);
-};
+function accountingScopedLocationSelector(permission: string): RouteLocationSelector {
+  return ({ db, request, actor }) => {
+    const explicit = queryLocationSelectorValue(request);
+    if (explicit !== undefined) return [explicit];
+    return allLocationIds(db).filter((locationId) => locationId !== 0 && requireCapability(db, actor, permission, { locationId }).allowed);
+  };
+}
+
+const accountingReadLocationSelector = accountingScopedLocationSelector('accounting.journal.read');
+const accountingReconciliationLocationSelector = accountingScopedLocationSelector('accounting.reconciliation.read');
 
 const accountingJournalLocationSelector: RouteLocationSelector = ({ db, params, actor }) => {
   if (typeof params.id !== 'string') return undefined;
@@ -1930,9 +1935,9 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('GET', '/api/accounting/income-statement', 'accounting.journal.read', false, handleIncomeStatement, accountingReadLocationSelector),
     requiredRoute('GET', '/api/accounting/balance-sheet', 'accounting.journal.read', false, handleBalanceSheet, accountingReadLocationSelector),
     requiredRoute('GET', '/api/accounting/cash-flow', 'accounting.journal.read', false, handleCashFlow, accountingReadLocationSelector),
-    requiredRoute('GET', '/api/accounting/reconciliation/inventory', 'accounting.reconciliation.read', false, handleInventoryReconciliation, accountingReadLocationSelector),
-    requiredRoute('GET', '/api/accounting/reconciliation/clearing', 'accounting.reconciliation.read', false, handleClearingReconciliation, accountingReadLocationSelector),
-    requiredRoute('GET', '/api/accounting/reconciliation/cash-bank', 'accounting.reconciliation.read', false, handleCashBankReconciliation, accountingReadLocationSelector),
+    requiredRoute('GET', '/api/accounting/reconciliation/inventory', 'accounting.reconciliation.read', false, handleInventoryReconciliation, accountingReconciliationLocationSelector),
+    requiredRoute('GET', '/api/accounting/reconciliation/clearing', 'accounting.reconciliation.read', false, handleClearingReconciliation, accountingReconciliationLocationSelector),
+    requiredRoute('GET', '/api/accounting/reconciliation/cash-bank', 'accounting.reconciliation.read', false, handleCashBankReconciliation, accountingReconciliationLocationSelector),
     requiredRoute('GET', '/api/accounting/cutover-batches/:id', 'accounting.cutover.read', false, handleCutoverBatchDetail, accountingCutoverLocationSelector),
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),

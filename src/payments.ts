@@ -7,6 +7,8 @@ import type { ActorContext, ApprovalConsumeInput } from './identity/types.ts';
 import { CANONICAL_PAYLOAD_MAX_BREADTH, canonicalPayloadHash } from './lib/canonical-json.ts';
 import { addExactDecimal, multiplyExactDecimal, parseExactDecimal, roundHalfUpToMinorUnits, subtractExactDecimal } from './lib/exact-number.ts';
 import { canonicalActorPayloadInput, classifyPostingRequest, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
+import { assertFullActorContext } from './accounting/inventory-posting.ts';
+import { assertStoredMoneyMatchesExact, exactSaleTotals, postSaleAccountingJournal } from './accounting/sale-posting.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
@@ -63,7 +65,7 @@ export interface SaleDocumentInput {
    * it also enables the action-policy overlay; direct domain callers without
    * it keep the capability-only trust split.
    */
-  actorContext?: ActorContext;
+  actorContext: ActorContext;
 }
 export interface SaleDocumentResult extends PostingResult {
   refId: string; total: number; totalPaid: number; change: number; paymentAllocationIds: number[];
@@ -446,6 +448,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
   if (!Array.isArray(input.payments) || input.payments.length === 0) throw new Error('payments required');
   assertSaleLineShape(input.lines);
   assertSalePaymentShape(input.payments);
+  assertFullActorContext(input.actorContext);
 
   let consumeInput: ApprovalConsumeInput | null = null;
   if (input.approval !== undefined) {
@@ -559,20 +562,39 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     }, 0);
     if (totalPaid + 1e-9 < total) throw new Error('payment total is less than sale total');
     const change = Math.max(0, totalPaid - total);
+    const exactTotals = exactSaleTotals(input.lines, input.payments);
+    assertStoredMoneyMatchesExact(total, exactTotals.collectibleMinor, 'total');
+    assertStoredMoneyMatchesExact(totalPaid, exactTotals.totalPaidMinor, 'totalPaid');
+    assertStoredMoneyMatchesExact(change, exactTotals.changeMinor, 'change');
     const refId = input.refId ?? nextDocumentRef(db, 'JL', input.locationId);
     db.prepare('INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(refId, input.idempotencyKey, input.locationId, input.cashSessionId, total, totalPaid, change, input.actor.id, input.deviceId);
     const movementIds: number[] = [];
+    const movementIdsByLine: number[] = [];
     input.lines.forEach((line, index) => {
       const posted = postSale(db, {
         itemId: line.itemId, locationId: input.locationId, qty: line.qty, unitPrice: line.unitPrice,
         discountPercent: line.discountPercent, actor: postingActor, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKey}:line:${index}`, refId, note: input.note,
       }, policy, auditContext);
+      if (posted.movementIds.length !== 1) throw new Error('sale line movement evidence invalid');
       movementIds.push(...posted.movementIds);
+      movementIdsByLine.push(posted.movementIds[0]);
     });
     const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
       .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`).lastInsertRowid));
+    postSaleAccountingJournal(db, {
+      refId,
+      locationId: input.locationId,
+      cashSessionId: input.cashSessionId,
+      actorContext: input.actorContext,
+      idempotencyKey: input.idempotencyKey,
+      lines: input.lines,
+      payments: input.payments,
+      movementIdsByLine,
+      ...(input.note === undefined ? {} : { note: input.note }),
+      ...(input.approval === undefined ? {} : { approvalId: input.approval.approvalId }),
+    });
     if (consumeInput !== null && input.approval !== undefined) {
       // consumeInput.actor is the validated server-side actor context snapshot;
       // approval input construction already rejected approval-bearing sales

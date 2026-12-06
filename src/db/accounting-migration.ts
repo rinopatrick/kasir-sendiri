@@ -271,6 +271,11 @@ SELECT 'rules-inventory-reversal-v1', 'sale.cogs', id, '["itemId","locationId","
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
 SELECT 'rules-inventory-reversal-v1', 'inventory.adjustment', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '5100';
 
+INSERT INTO accounting_channel_custody_versions(id, channel_code, custody, bank_id, active, reason, created_by) VALUES
+  ('custody-cash-v1', 'cash', 'cash_drawer', NULL, 1, 'Conservative default custody seed', 'system'),
+  ('custody-qris-v1', 'qris', 'provider_custody', NULL, 1, 'Conservative default custody seed', 'system'),
+  ('custody-transfer-debit-v1', 'transfer_debit', 'provider_custody', NULL, 1, 'Conservative default custody seed', 'system');
+
 CREATE TRIGGER accounting_journal_entries_no_update BEFORE UPDATE ON accounting_journal_entries BEGIN
   SELECT RAISE(ABORT, 'journal immutable: write reversal or correction rows instead');
 END;

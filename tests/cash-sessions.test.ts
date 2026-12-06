@@ -26,7 +26,7 @@ test('drawer close requires physical count and records expected counted differen
   const bank = createBank(db, { name: 'Sinarmas', kind: 'bank', actor: bankManager });
   const opened = openDrawerSession(db, { locationId: 1, cashierId: cashier.id, openingFloat: 100000, deviceId: 'dev', idempotencyKey: 'open-1' });
   postSaleDocument(db, {
-    locationId: 1, cashSessionId: opened.sessionId, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-1',
+    locationId: 1, cashSessionId: opened.sessionId, actor: cashier, actorContext: postingActorContext(db, cashier), deviceId: 'dev', idempotencyKey: 'sale-1',
     lines: [{ itemId: 1, qty: 2, unitPrice: 12000 }],
     payments: [{ channelCode: 'cash', amount: 15000 }, { channelCode: 'qris', amount: 10000, bankId: bank.id }],
   }, policy);
@@ -47,9 +47,10 @@ test('duplicate open drawer session is rejected while idempotent retry returns o
 test('cash expectation follows configurable drawer-affecting channel rather than hardcoded channel code', () => {
   const db = openDb();
   db.exec("INSERT INTO payment_channels(code, name, requires_bank, active, sort_order, affects_cash_drawer) VALUES ('cash_foreign', 'Tunai Valas', 0, 1, 4, 1)");
+  db.exec("INSERT INTO accounting_channel_custody_versions(id, channel_code, custody, bank_id, active, reason, created_by) VALUES ('custody-cash-foreign-test', 'cash_foreign', 'cash_drawer', NULL, 1, 'test custom cash channel', 'system')");
   const opened = openDrawerSession(db, { locationId: 1, cashierId: cashier.id, openingFloat: 1000, deviceId: 'dev', idempotencyKey: 'open-custom-cash' });
   postSaleDocument(db, {
-    locationId: 1, cashSessionId: opened.sessionId, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-custom-cash',
+    locationId: 1, cashSessionId: opened.sessionId, actor: cashier, actorContext: postingActorContext(db, cashier), deviceId: 'dev', idempotencyKey: 'sale-custom-cash',
     lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }],
     payments: [{ channelCode: 'cash_foreign', amount: 12000 }],
   }, policy);
@@ -62,12 +63,12 @@ test('sale is rejected after drawer close and close retry stays idempotent', () 
   const bank = createBank(db, { name: 'Sinarmas', kind: 'bank', actor: bankManager });
   const opened = openDrawerSession(db, { locationId: 1, cashierId: cashier.id, openingFloat: 100000, deviceId: 'dev', idempotencyKey: 'open-close-retry' });
   const sale = {
-    locationId: 1, cashSessionId: opened.sessionId, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-before-close',
+    locationId: 1, cashSessionId: opened.sessionId, actor: cashier, actorContext: postingActorContext(db, cashier), deviceId: 'dev', idempotencyKey: 'sale-before-close',
     lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }],
     payments: [{ channelCode: 'cash', amount: 12000 }],
   };
   postSaleDocument(db, sale, policy);
-  const closeInput = { sessionId: opened.sessionId, countedCash: 112000, actor: cashier, deviceId: 'dev', idempotencyKey: 'close-retry' };
+  const closeInput = { sessionId: opened.sessionId, countedCash: 112000, actor: cashier, actorContext: postingActorContext(db, cashier), deviceId: 'dev', idempotencyKey: 'close-retry' };
   const closed = closeDrawerSession(db, closeInput);
   const retry = closeDrawerSession(db, closeInput);
   assert.equal(retry.sessionId, closed.sessionId); assert.equal(retry.difference, closed.difference);

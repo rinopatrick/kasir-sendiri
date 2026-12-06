@@ -23,6 +23,7 @@ export interface BusinessDocumentJournalInput {
   businessWrite?: () => void;
   reversalOf?: string;
   correctionOf?: string;
+  approvalId?: string;
   journalKeyOverride?: string;
 }
 
@@ -275,8 +276,8 @@ export function postBusinessDocument(db: DatabaseSync, input: BusinessDocumentJo
       INSERT INTO accounting_journal_entries(
         id, journal_no, source_type, source_id, source_event_version, document_date,
         posting_rule_set_id, payload_hash, actor_user_id, actor_session_id, actor_device_id,
-        actor_location_id, is_remote, reversal_of, correction_of, reason, memo, idempotency_key
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        actor_location_id, is_remote, approval_id, reversal_of, correction_of, reason, memo, idempotency_key
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       journalId,
       journalNo,
@@ -291,6 +292,7 @@ export function postBusinessDocument(db: DatabaseSync, input: BusinessDocumentJo
       input.actor.deviceId,
       input.actor.locationId,
       input.actor.isRemote ? 1 : 0,
+      input.approvalId ?? null,
       input.reversalOf ?? null,
       input.correctionOf ?? null,
       input.reason ?? null,

@@ -437,6 +437,12 @@ test('approved sale writes atomic consume and approval-use audit rows linked to 
   assert.equal(useRows[0].object_type, 'sale_document');
   assert.equal(useRows[0].object_id, posted.json.refId);
   assert.equal(useRows[0].outcome, 'success');
+
+  const journal = context.db.prepare(`
+    SELECT approval_id AS approvalId FROM accounting_journal_entries
+    WHERE source_type = 'sale' AND source_id = ?
+  `).get(`sale:${posted.json.refId}`) as { approvalId: string | null } | undefined;
+  assert.equal(journal?.approvalId, approval.id);
 });
 
 test('approval-flow audit rows persist no caller-key correlation material even when keys embed the code', async (t) => {

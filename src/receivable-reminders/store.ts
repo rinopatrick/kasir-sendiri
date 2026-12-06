@@ -1,0 +1,226 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import type { ReceivableOpenItem, ReminderConfigValues, ReminderPrivacyMode, ReminderSnoozeInput } from './types.ts';
+
+export interface ReminderConfig extends ReminderConfigValues {
+  timezone: string;
+  sendTime: string;
+}
+
+export interface ReminderRecipient {
+  id: string;
+  userId: string | null;
+  channel: 'in_app' | 'telegram';
+  displayName: string;
+  privacyMode: 'inherit' | ReminderPrivacyMode;
+  scopeMode: 'all' | 'selected';
+  status: 'active' | 'revoked';
+  telegramChatId: string | null;
+  telegramUsername: string | null;
+  locationIds: number[];
+}
+
+function bool(value: unknown): boolean {
+  return Number(value) === 1;
+}
+
+export function hasOpenItemsSource(db: DatabaseSync): boolean {
+  const row = db.prepare(`SELECT 1 AS found FROM sqlite_master WHERE type IN ('table','view') AND name = 'receivable_reminder_open_items'`).get() as { found: number } | undefined;
+  return row !== undefined;
+}
+
+export function readOpenItems(db: DatabaseSync): ReceivableOpenItem[] | null {
+  if (!hasOpenItemsSource(db)) return null;
+  const rows = db.prepare(`
+    SELECT invoice_id, customer_id, customer_name, location_id, document_date, due_date,
+      original_amount, outstanding_amount, status
+    FROM receivable_reminder_open_items
+  `).all() as Array<Record<string, unknown>>;
+  return rows.map((row) => ({
+    invoiceId: String(row.invoice_id),
+    customerId: String(row.customer_id),
+    customerName: String(row.customer_name),
+    locationId: Number(row.location_id),
+    documentDate: String(row.document_date),
+    dueDate: String(row.due_date),
+    originalAmount: Number(row.original_amount),
+    outstandingAmount: Number(row.outstanding_amount),
+    status: String(row.status),
+  }));
+}
+
+export function readReminderConfig(db: DatabaseSync): ReminderConfig {
+  const row = db.prepare('SELECT * FROM receivable_reminder_configs WHERE tenant_id = ?').get('local') as Record<string, unknown> | undefined;
+  if (!row) throw new Error('reminder config row is missing');
+  return {
+    timezone: String(row.timezone),
+    sendTime: String(row.send_time),
+    h7Enabled: bool(row.h7_enabled),
+    h1Enabled: bool(row.h1_enabled),
+    dueTodayEnabled: bool(row.due_today_enabled),
+    overdueEnabled: bool(row.overdue_enabled),
+    privacyMode: row.privacy_mode as ReminderPrivacyMode,
+  };
+}
+
+export function writeReminderConfig(db: DatabaseSync, input: ReminderConfig, updatedBy: string): void {
+  db.prepare(`
+    UPDATE receivable_reminder_configs
+    SET timezone = ?, send_time = ?, h7_enabled = ?, h1_enabled = ?, due_today_enabled = ?, overdue_enabled = ?,
+      privacy_mode = ?, updated_by = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE tenant_id = 'local'
+  `).run(
+    input.timezone, input.sendTime,
+    input.h7Enabled ? 1 : 0, input.h1Enabled ? 1 : 0, input.dueTodayEnabled ? 1 : 0, input.overdueEnabled ? 1 : 0,
+    input.privacyMode, updatedBy,
+  );
+}
+
+export function insertRecipient(db: DatabaseSync, input: {
+  displayName: string;
+  channel: 'in_app' | 'telegram';
+  privacyMode: 'inherit' | ReminderPrivacyMode;
+  scopeMode: 'all' | 'selected';
+  locationIds: number[];
+  userId?: string | null;
+  telegramChatId?: string | null;
+  telegramUsername?: string | null;
+  createdBy: string;
+}): ReminderRecipient {
+  const id = randomUUID();
+  db.prepare(`
+    INSERT INTO receivable_reminder_recipients(
+      id, user_id, channel, display_name, privacy_mode, scope_mode, telegram_chat_id, telegram_username, created_by
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id, input.userId ?? null, input.channel, input.displayName, input.privacyMode, input.scopeMode,
+    input.telegramChatId ?? null, input.telegramUsername ?? null, input.createdBy,
+  );
+  const locationStmt = db.prepare('INSERT INTO receivable_reminder_recipient_locations(recipient_id, location_id) VALUES (?, ?)');
+  for (const locationId of input.locationIds) locationStmt.run(id, locationId);
+  return { ...input, id, userId: input.userId ?? null, telegramChatId: input.telegramChatId ?? null, telegramUsername: input.telegramUsername ?? null, status: 'active' };
+}
+
+export function listReminderRecipients(db: DatabaseSync, activeOnly = false): ReminderRecipient[] {
+  const rows = db.prepare(`
+    SELECT * FROM receivable_reminder_recipients
+    ${activeOnly ? `WHERE status = 'active'` : ''}
+    ORDER BY created_at ASC, id ASC
+  `).all() as Array<Record<string, unknown>>;
+  const locations = db.prepare('SELECT recipient_id, location_id FROM receivable_reminder_recipient_locations ORDER BY location_id ASC').all() as Array<Record<string, unknown>>;
+  const byRecipient = new Map<string, number[]>();
+  for (const row of locations) {
+    const key = String(row.recipient_id);
+    byRecipient.set(key, [...(byRecipient.get(key) ?? []), Number(row.location_id)]);
+  }
+  return rows.map((row) => ({
+    id: String(row.id),
+    userId: row.user_id === null ? null : String(row.user_id),
+    channel: row.channel as 'in_app' | 'telegram',
+    displayName: String(row.display_name),
+    privacyMode: row.privacy_mode as 'inherit' | ReminderPrivacyMode,
+    scopeMode: row.scope_mode as 'all' | 'selected',
+    status: row.status as 'active' | 'revoked',
+    telegramChatId: row.telegram_chat_id === null ? null : String(row.telegram_chat_id),
+    telegramUsername: row.telegram_username === null ? null : String(row.telegram_username),
+    locationIds: byRecipient.get(String(row.id)) ?? [],
+  }));
+}
+
+export function activeSnoozes(db: DatabaseSync, businessDate: string): ReminderSnoozeInput[] {
+  const rows = db.prepare(`
+    SELECT target_type, target_id, snoozed_until FROM receivable_reminder_snoozes
+    WHERE revoked_at IS NULL AND snoozed_until >= ?
+  `).all(businessDate) as Array<Record<string, unknown>>;
+  return rows.map((row) => ({ targetType: row.target_type as 'invoice' | 'customer', targetId: String(row.target_id), snoozedUntil: String(row.snoozed_until) }));
+}
+
+export function insertSnooze(db: DatabaseSync, input: ReminderSnoozeInput & { locationId: number; reason: string; actorUserId: string; actorSessionId: string; actorDeviceId: string }): string {
+  const id = randomUUID();
+  db.prepare(`
+    INSERT INTO receivable_reminder_snoozes(id, target_type, target_id, location_id, snoozed_until, reason, actor_user_id, actor_session_id, actor_device_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, input.targetType, input.targetId, input.locationId, input.snoozedUntil, input.reason, input.actorUserId, input.actorSessionId, input.actorDeviceId);
+  return id;
+}
+
+export function insertFollowUp(db: DatabaseSync, input: {
+  invoiceId: string;
+  customerId: string | null;
+  locationId: number;
+  outcome: 'contacted' | 'promise_to_pay' | 'invoice_requested' | 'dispute' | 'no_response' | 'other';
+  promiseDate?: string | null;
+  note?: string | null;
+  actorUserId: string;
+  actorSessionId: string;
+  actorDeviceId: string;
+}): { id: string } {
+  const id = randomUUID();
+  db.prepare(`
+    INSERT INTO receivable_followups(id, invoice_id, customer_id, location_id, outcome, promise_date, note, actor_user_id, actor_session_id, actor_device_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, input.invoiceId, input.customerId, input.locationId, input.outcome, input.promiseDate ?? null, input.note ?? null, input.actorUserId, input.actorSessionId, input.actorDeviceId);
+  return { id };
+}
+
+export function createDeliveryWithOutbox(db: DatabaseSync, input: {
+  recipientId: string;
+  channel: 'in_app' | 'telegram';
+  businessDate: string;
+  summaryJson: string;
+  messageHash: string;
+  items: Array<{ invoiceId: string; locationId: number; bucket: string; outstandingAmount: number }>;
+}): { deliveryId: string; created: boolean } {
+  const deliveryId = randomUUID();
+  const inserted = db.prepare(`
+    INSERT OR IGNORE INTO receivable_reminder_deliveries(id, recipient_id, channel, business_date, status, summary_json, message_hash)
+    VALUES (?, ?, ?, ?, 'pending', ?, ?)
+  `).run(deliveryId, input.recipientId, input.channel, input.businessDate, input.summaryJson, input.messageHash);
+  const existing = inserted.changes > 0
+    ? { id: deliveryId }
+    : db.prepare('SELECT id FROM receivable_reminder_deliveries WHERE recipient_id = ? AND channel = ? AND business_date = ?').get(input.recipientId, input.channel, input.businessDate) as { id: string };
+  const itemStmt = db.prepare(`
+    INSERT OR IGNORE INTO receivable_reminder_outbox_items(id, delivery_id, location_id, invoice_id, bucket, business_date, recipient_id, channel, amount, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+  `);
+  for (const item of input.items) {
+    itemStmt.run(randomUUID(), existing.id, item.locationId, item.invoiceId, item.bucket, input.businessDate, input.recipientId, input.channel, item.outstandingAmount);
+  }
+  return { deliveryId: existing.id, created: inserted.changes > 0 };
+}
+
+export function markDelivery(db: DatabaseSync, deliveryId: string, status: 'sent' | 'failed' | 'skipped_empty', error?: string): void {
+  db.prepare(`
+    UPDATE receivable_reminder_deliveries
+    SET status = ?, error = ?, sent_at = CASE WHEN ? = 'sent' THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE sent_at END,
+      updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE id = ?
+  `).run(status, error ?? null, status, deliveryId);
+  db.prepare(`
+    UPDATE receivable_reminder_outbox_items
+    SET status = CASE WHEN ? = 'sent' THEN 'sent' WHEN ? = 'failed' THEN 'failed' ELSE 'cancelled' END,
+      error = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE delivery_id = ? AND status = 'pending'
+  `).run(status, status, error ?? null, deliveryId);
+}
+
+export function insertRun(db: DatabaseSync, input: {
+  triggerType: 'scheduled' | 'app_open' | 'manual' | 'test';
+  businessDate: string;
+  status: 'success' | 'failed' | 'no_source' | 'skipped';
+  error?: string | null;
+  documentsCount: number;
+  candidatesCount: number;
+  deliveriesCreated: number;
+  sentCount: number;
+  actorUserId?: string | null;
+  actorSessionId?: string | null;
+  actorDeviceId?: string | null;
+}): string {
+  const id = randomUUID();
+  db.prepare(`
+    INSERT INTO receivable_reminder_runs(id, trigger_type, business_date, status, finished_at, error, documents_count, candidates_count, deliveries_created, sent_count, actor_user_id, actor_session_id, actor_device_id)
+    VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'), ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, input.triggerType, input.businessDate, input.status, input.error ?? null, input.documentsCount, input.candidatesCount, input.deliveriesCreated, input.sentCount, input.actorUserId ?? null, input.actorSessionId ?? null, input.actorDeviceId ?? null);
+  return id;
+}

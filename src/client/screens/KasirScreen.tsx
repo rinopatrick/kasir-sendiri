@@ -179,14 +179,14 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
           <label>Qty<input inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} /></label>
           <button type="submit">Tambah</button>
         </form> : <p className="empty-state">Akun ini tidak punya izin membuat penjualan.</p>}
-        <table className="dense-table"><thead><tr><th>Kode</th><th>Item</th><th className="num">Qty</th><th className="num">Harga</th><th className="num">Diskon %</th><th className="num">Subtotal</th></tr></thead>
-          <tbody>{lines.map((line) => <tr key={line.item.id}><td>{line.item.sku}</td><td>{line.item.name}</td><td className="num">{line.qty}</td><td className="num">{rupiah(line.unitPrice)}</td><td className="num">{line.discountPercent}</td><td className="num">{rupiah(lineSubtotal(line))}</td></tr>)}</tbody></table>
+        <div className="table-scroll" role="region" aria-label="Daftar item penjualan" tabIndex={0}><table className="dense-table"><thead><tr><th>Kode</th><th>Item</th><th className="num">Qty</th><th className="num">Harga</th><th className="num">Diskon %</th><th className="num">Subtotal</th></tr></thead>
+          <tbody>{lines.map((line) => <tr key={line.item.id}><td>{line.item.sku}</td><td>{line.item.name}</td><td className="num">{line.qty}</td><td className="num">{rupiah(line.unitPrice)}</td><td className="num">{line.discountPercent}</td><td className="num">{rupiah(lineSubtotal(line))}</td></tr>)}</tbody></table></div>
         {lines.length === 0 && <p className="empty-state">Scan item pertama untuk mulai transaksi.</p>}
       </div>
 
       <aside className="payment-panel" aria-label="Pembayaran">
         <h2>Pembayaran</h2>
-        <table className="dense-table small payment-table"><thead><tr><th>Kanal</th><th>Bank / Settlement</th><th className="num">Nominal</th></tr></thead><tbody>
+        <div className="table-scroll" role="region" aria-label="Kanal pembayaran" tabIndex={0}><table className="dense-table small payment-table"><thead><tr><th>Kanal</th><th>Bank / Settlement</th><th className="num">Nominal</th></tr></thead><tbody>
           {bootstrap.paymentChannels.map((channel) => <tr key={channel.code}>
             <td>{channel.name}</td>
             <td>{channel.requiresBank ? <select aria-label={`Bank ${channel.name}`} value={selectedBank(channel.code)} onChange={(event) => setBankSelections((current) => ({ ...current, [channel.code]: event.target.value }))}>
@@ -194,7 +194,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
             </select> : <span className="muted">—</span>}</td>
             <td><input aria-label={`Nominal ${channel.name}`} inputMode="decimal" value={amounts[channel.code] ?? ''} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void submitSale(); } }} onChange={(event) => setAmounts((current) => ({ ...current, [channel.code]: event.target.value }))} /></td>
           </tr>)}
-        </tbody></table>
+        </tbody></table></div>
         <dl className="payment-summary">
           <div><dt>Total belanja</dt><dd>{rupiah(total)}</dd></div>
           <div><dt>Total bayar</dt><dd>{rupiah(settlement.totalPaid)}</dd></div>

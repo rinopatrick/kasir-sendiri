@@ -40,7 +40,9 @@ const EXPECTED_PERMISSION_KEYS = [
   'auth.device.read', 'auth.device.manage', 'auth.session.revoke_other', 'auth.config.manage', 'auth.policy.read', 'auth.policy.manage',
   'audit.read', 'audit.export', 'remote.admin',
   'piutang.reminder.view', 'piutang.reminder.configure', 'piutang.reminder.manage_recipients', 'piutang.followup.create',
-  'piutang.payment.create', 'customer.credit_hold.write',
+  'piutang.payment.create',
+  'customer.read', 'customer.write', 'customer.inline_create', 'customer.credit_policy.write', 'customer.credit_hold.write',
+  'customer.credit_evaluation.create', 'customer.merge.write',
   'accounting.coa.read', 'accounting.coa.manage',
   'accounting.journal.read', 'accounting.journal.reverse', 'accounting.journal.correct',
   'accounting.company.read', 'accounting.reconciliation.read', 'accounting.reconciliation.decide',
@@ -91,6 +93,7 @@ const ADMIN_KEYS = [
   'piutang.reminder.view', 'piutang.reminder.configure', 'piutang.reminder.manage_recipients', 'piutang.followup.create',
   'auth.user.read', 'auth.user.manage',
   'auth.device.read', 'auth.device.manage',
+  'customer.read', 'customer.write', 'customer.credit_policy.write', 'customer.credit_hold.write', 'customer.credit_evaluation.create',
 ];
 const CASHIER_KEYS = [
   ...SELF_KEYS,
@@ -100,6 +103,7 @@ const CASHIER_KEYS = [
   'drawer.read', 'drawer.open', 'drawer.close',
   'sale.create',
   'approval.request',
+  'customer.read', 'customer.inline_create', 'customer.credit_evaluation.create',
 ];
 
 function openDb(): DatabaseSync {
@@ -273,6 +277,9 @@ test('PIN session allowed key registry is the exact owner-approved POS scope', (
     'drawer.close',
     'sale.create',
     'approval.request',
+    'customer.read',
+    'customer.inline_create',
+    'customer.credit_evaluation.create',
   ]);
   assert.ok(Object.isFrozen(permissionRegistry.PIN_SESSION_ALLOWED_KEYS));
   for (const key of permissionRegistry.PIN_SESSION_ALLOWED_KEYS ?? []) assert.ok(PERMISSION_KEYS.includes(key), `${key} must be registered`);
@@ -601,6 +608,13 @@ test('internal surface registry explicitly models permissioned and justified unp
     { category: 'domain', surface: 'domain:piutang.followup.create', permission: 'piutang.followup.create' },
     { category: 'domain', surface: 'domain:piutang.reminder.manual-run', permission: 'piutang.reminder.configure' },
     { category: 'system-process', surface: 'process:piutang.reminder.scheduler-cli', permission: null },
+    { category: 'read-model', surface: 'read-model:customer-master', permission: 'customer.read' },
+    { category: 'domain', surface: 'domain:customer.write', permission: 'customer.write' },
+    { category: 'domain', surface: 'domain:customer.inline-create', permission: 'customer.inline_create' },
+    { category: 'domain', surface: 'domain:customer.credit-policy.write', permission: 'customer.credit_policy.write' },
+    { category: 'domain', surface: 'domain:customer.credit-hold.write', permission: 'customer.credit_hold.write' },
+    { category: 'domain', surface: 'domain:customer.credit-evaluation.create', permission: 'customer.credit_evaluation.create' },
+    { category: 'domain', surface: 'domain:customer.merge.write', permission: 'customer.merge.write' },
     { category: 'domain', surface: 'domain:backup.create', permission: 'backup.create' },
     { category: 'domain', surface: 'domain:backup.verify', permission: 'backup.verify' },
     { category: 'domain', surface: 'domain:backup.copy', permission: 'backup.copy' },

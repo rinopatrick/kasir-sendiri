@@ -50,7 +50,13 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
   { key: 'piutang.reminder.manage_recipients', description: 'Pair, edit, and revoke receivable reminder recipients.', status: 'active', remoteRestricted: true },
   { key: 'piutang.followup.create', description: 'Record receivable follow-up or promise-to-pay facts.', status: 'active', remoteRestricted: false },
   { key: 'piutang.payment.create', description: 'Record receivable payments from reminder follow-up.', status: 'reserved-future', remoteRestricted: false },
-  { key: 'customer.credit_hold.write', description: 'Hold or unhold customer credit.', status: 'reserved-future', remoteRestricted: true },
+  { key: 'customer.read', description: 'Read non-secret customer master and credit summary data.', status: 'active', remoteRestricted: false },
+  { key: 'customer.write', description: 'Create and maintain customer master data, contacts, types, and tiers.', status: 'active', remoteRestricted: true },
+  { key: 'customer.inline_create', description: 'Create a minimal customer inline from cashier flow.', status: 'active', remoteRestricted: false },
+  { key: 'customer.credit_policy.write', description: 'Configure customer credit policy and enforcement matrix values.', status: 'active', remoteRestricted: true },
+  { key: 'customer.credit_hold.write', description: 'Hold or unhold customer credit.', status: 'active', remoteRestricted: true },
+  { key: 'customer.credit_evaluation.create', description: 'Evaluate projected customer credit exposure.', status: 'active', remoteRestricted: false },
+  { key: 'customer.merge.write', description: 'Preview and commit manual customer duplicate merges.', status: 'active', remoteRestricted: true },
   { key: 'accounting.coa.read', description: 'Read chart of accounts and posting rule configuration.', status: 'active', remoteRestricted: false },
   { key: 'accounting.coa.manage', description: 'Manage chart of accounts, posting rules, and custody configuration.', status: 'active', remoteRestricted: true },
   { key: 'accounting.journal.read', description: 'Read accounting journals and ledger reports.', status: 'active', remoteRestricted: false },
@@ -90,6 +96,9 @@ export const PIN_SESSION_ALLOWED_KEYS: readonly string[] = Object.freeze([
   'drawer.close',
   'sale.create',
   'approval.request',
+  'customer.read',
+  'customer.inline_create',
+  'customer.credit_evaluation.create',
 ]);
 
 export const LOCATION_REQUIRED_PERMISSION_KEYS: readonly string[] = Object.freeze([
@@ -386,6 +395,48 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     surface: 'process:piutang.reminder.scheduler-cli',
     permission: null,
     justification: 'The local scheduler CLI runs as the installation system process without a user session; actor-triggered runs still require piutang.reminder.configure.',
+  },
+  {
+    category: 'read-model',
+    surface: 'read-model:customer-master',
+    permission: 'customer.read',
+    justification: 'Customer identity, contact, verification, and credit-summary reads are personal commercial data and require exact authorization.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:customer.write',
+    permission: 'customer.write',
+    justification: 'Customer master, contact, type, and tier maintenance mutates commercial master data independently of route shape.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:customer.inline-create',
+    permission: 'customer.inline_create',
+    justification: 'Cashier inline customer creation is deliberately narrower than full master-data administration.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:customer.credit-policy.write',
+    permission: 'customer.credit_policy.write',
+    justification: 'Credit policy and enforcement matrix mutation changes financial risk controls and requires exact authorization.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:customer.credit-hold.write',
+    permission: 'customer.credit_hold.write',
+    justification: 'Manual credit hold mutation blocks future credit exposure and requires exact authorization.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:customer.credit-evaluation.create',
+    permission: 'customer.credit_evaluation.create',
+    justification: 'Projected credit evaluation writes immutable risk evidence and must stay explicitly authorized.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:customer.merge.write',
+    permission: 'customer.merge.write',
+    justification: 'Manual merge is destructive identity resolution even when conservative and requires exact authorization.',
   },
   {
     category: 'domain',

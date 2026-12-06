@@ -1,7 +1,7 @@
 export const MIGRATION_0012 = `
 UPDATE accounting_posting_rule_sets
 SET status = 'superseded'
-WHERE id = 'rules-opening-balance-v1' AND status = 'active';
+WHERE source_type = 'opening_balance' AND status = 'active';
 
 INSERT INTO accounting_posting_rule_sets(id, source_type, version, status, canonical_hash, reason, created_by) VALUES
   ('rules-opening-balance-v2', 'opening_balance', 2, 'active', 'seed-opening-balance-v2-neraca-only', 'Restrict opening balance postings to balance sheet accounts', 'system');

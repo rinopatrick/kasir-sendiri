@@ -275,4 +275,3 @@ export function postInventoryReversalJournal(db: DatabaseSync, input: {
     memo: `${kind} inventory reversal`,
   });
 }
-

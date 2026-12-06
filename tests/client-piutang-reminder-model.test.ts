@@ -147,6 +147,7 @@ test('piutang screen wiring keeps module additive, labeled, and honest about the
   assert.match(screen, /Konfirmasi kirim sekarang/, 'manual run must be explicit because it can send real Telegram messages');
   assert.match(screen, /mengirim Telegram nyata/, 'manual run copy must disclose the external side effect');
   assert.doesNotMatch(screen, /value="in_app"/, 'in-app recipient rows have no delivery semantics in V1 and must not be offered as a fake channel');
+  assert.match(screen, /belum membuat atau mengubah Windows Task Scheduler/, 'send-time config must disclose that scheduler installation is deferred');
   const styles = String(readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8'));
   assert.match(styles, /\.piutang-panel \.admin-form input, \.piutang-panel \.admin-form select\{width:100%\}/, 'piutang inputs must fill their allocated form label width');
 });

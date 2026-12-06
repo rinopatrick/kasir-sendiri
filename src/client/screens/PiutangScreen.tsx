@@ -325,6 +325,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
             <option value="ringkas">Ringkas</option><option value="detail">Detail</option>
           </select></label>
         </div>
+        <p className="field-help">Jam kirim tersimpan sebagai konfigurasi, tetapi slice ini belum membuat atau mengubah Windows Task Scheduler; penjadwalan aktual masih memakai task/CLI yang disiapkan operator.</p>
         <fieldset className="admin-fieldset"><legend>Bucket aktif</legend><div className="admin-check-grid">
           <label><input type="checkbox" checked={config.h7Enabled} onChange={(event) => setConfig({ ...config, h7Enabled: event.target.checked })} /> H-7</label>
           <label><input type="checkbox" checked={config.h1Enabled} onChange={(event) => setConfig({ ...config, h1Enabled: event.target.checked })} /> H-1</label>

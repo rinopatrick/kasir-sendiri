@@ -126,6 +126,19 @@ export function csvText(rows: readonly (readonly unknown[])[]): string {
   return rows.map((row) => row.map(csvCell).join(',')).join('\n') + '\n';
 }
 
+
+export type KeyedReportState<T> =
+  | { status: 'idle'; reportKey: AccountingReportKey }
+  | { status: 'loading'; reportKey: AccountingReportKey }
+  | { status: 'error'; reportKey: AccountingReportKey; error: string }
+  | { status: 'ready'; reportKey: AccountingReportKey; data: T };
+
+/** Prevents one report's payload from being rendered under another tab while the next request is in flight. */
+export function selectKeyedReportState<T>(state: KeyedReportState<T>, reportKey: AccountingReportKey): KeyedReportState<T> {
+  if (state.reportKey === reportKey) return state;
+  return { status: 'loading', reportKey };
+}
+
 export function journalChainLabel(entry: { reversalOf: string | null; correctionOf: string | null }): string {
   if (entry.reversalOf !== null) return `Reversal dari ${entry.reversalOf}`;
   if (entry.correctionOf !== null) return `Koreksi dari ${entry.correctionOf}`;

@@ -28,9 +28,11 @@ import {
   csvText,
   formatMinorUnits,
   journalChainLabel,
+  selectKeyedReportState,
   serializeAccountingPeriod,
   visibleAccountingReports,
   type AccountingReportKey,
+  type KeyedReportState,
 } from './accounting-model.ts';
 
 type LoadState<T> = { status: 'idle' } | { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; data: T };
@@ -58,7 +60,7 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
   const [draft, setDraft] = useState({ from: monthStart, to: today, asOf: today, locationId: '', accountId: '' });
   const [filterError, setFilterError] = useState<string | null>(null);
   const [journals, setJournals] = useState<LoadState<JournalListResponse>>({ status: 'idle' });
-  const [report, setReport] = useState<LoadState<AccountingReportResponse>>({ status: 'idle' });
+  const [report, setReport] = useState<KeyedReportState<AccountingReportResponse>>({ status: 'idle', reportKey: 'journal' });
   const [accounts, setAccounts] = useState<AccountingAccount[]>([]);
   const [accountError, setAccountError] = useState<string | null>(null);
   const [selectedJournalId, setSelectedJournalId] = useState<string | null>(null);
@@ -110,14 +112,14 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
     });
     if (!serialized.ok) {
       setFilterError(serialized.error);
-      setReport({ status: 'idle' });
+      setReport({ status: 'idle', reportKey: activeReport });
       return;
     }
     setFilterError(null);
-    setReport({ status: 'loading' });
+    setReport({ status: 'loading', reportKey: activeReport });
     getAccountingReport<AccountingReportResponse>(definition.endpoint, serialized.query)
-      .then((data) => setReport({ status: 'ready', data }))
-      .catch((error) => setReport({ status: 'error', error: humanizeApiError(error, 'Gagal memuat laporan akuntansi.') }));
+      .then((data) => setReport({ status: 'ready', reportKey: activeReport, data }))
+      .catch((error) => setReport({ status: 'error', reportKey: activeReport, error: humanizeApiError(error, 'Gagal memuat laporan akuntansi.') }));
   }
 
   useEffect(() => {
@@ -176,8 +178,8 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
     if (activeReport === 'journal' && journals.status === 'ready') {
       return [['No jurnal', 'Tanggal', 'Sumber', 'Debit minor', 'Kredit minor'], ...journals.data.entries.map((entry) => [entry.journalNo, entry.documentDate, sourceLabel(entry.sourceType, entry.sourceId), entry.totalDebitMinor, entry.totalCreditMinor])];
     }
-    if (report.status !== 'ready') return [];
-    const data = report.data;
+    if (visibleReport.status !== 'ready') return [];
+    const data = visibleReport.data;
     if (activeReport === 'trial-balance') {
       const rows = (data as TrialBalanceResponse).rows;
       return [['Kode', 'Akun', 'Debit minor', 'Kredit minor', 'Saldo minor'], ...rows.map((row) => [row.accountCode, row.accountName, row.debitMinor, row.creditMinor, row.balanceMinor])];
@@ -220,7 +222,8 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
     URL.revokeObjectURL(url);
   }
 
-  const exportable = activeReport === 'journal' ? journals.status === 'ready' : report.status === 'ready';
+  const visibleReport = selectKeyedReportState(report, activeReport);
+  const exportable = activeReport === 'journal' ? journals.status === 'ready' : visibleReport.status === 'ready';
   if (reports.length === 0) return <section className="module-screen admin-screen"><h1>Laporan akuntansi</h1><p className="empty-state">Akun ini tidak memiliki izin laporan akuntansi.</p></section>;
 
   return <section className="module-screen admin-screen accounting-screen" aria-labelledby="accounting-title">
@@ -260,7 +263,7 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
     {activeReport === 'journal' ? <div className="admin-layout accounting-journal-layout">
       <JournalList state={journals} selectedId={selectedJournalId} onSelect={selectJournal} />
       <JournalDetailView state={detail} headingRef={detailHeadingRef} canReverse={canReverse} reverseReason={reverseReason} setReverseReason={setReverseReason} reverseBusy={reverseBusy} reverseError={reverseError} onReverse={submitReverse} />
-    </div> : <ReportView key={activeReport} activeReport={activeReport} state={report} onOpenGl={openGl} onOpenJournal={openJournal} />}
+    </div> : <ReportView key={activeReport} activeReport={activeReport} state={visibleReport} onOpenGl={openGl} onOpenJournal={openJournal} />}
   </section>;
 }
 

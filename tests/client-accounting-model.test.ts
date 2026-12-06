@@ -6,6 +6,7 @@ import {
   csvText,
   formatMinorUnits,
   journalChainLabel,
+  selectKeyedReportState,
   serializeAccountingPeriod,
   visibleAccountingReports,
 } from '../src/client/screens/admin/accounting-model.ts';
@@ -68,4 +69,13 @@ test('journal chain label distinguishes original reversal and correction entries
   assert.equal(journalChainLabel({ reversalOf: null, correctionOf: null }), 'Jurnal asli');
   assert.equal(journalChainLabel({ reversalOf: 'j1', correctionOf: null }), 'Reversal dari j1');
   assert.equal(journalChainLabel({ reversalOf: null, correctionOf: 'j2' }), 'Koreksi dari j2');
+});
+
+test('stale keyed report data is hidden while the newly selected report loads', () => {
+  const stale = { status: 'ready', reportKey: 'trial-balance', data: { rows: [] } } as const;
+  assert.deepEqual(selectKeyedReportState(stale, 'income-statement'), {
+    status: 'loading',
+    reportKey: 'income-statement',
+  });
+  assert.equal(selectKeyedReportState(stale, 'trial-balance'), stale);
 });

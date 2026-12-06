@@ -1,6 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { MIGRATION_0007 } from './accounting-migration.ts';
+import { MIGRATION_0008 } from './accounting-cutover-migration.ts';
+import { MIGRATION_0009 } from './bundle-out-guard-migration.ts';
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 11;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -390,7 +393,163 @@ CREATE TRIGGER audit_events_no_delete BEFORE DELETE ON audit_events BEGIN
 END;
 `;
 
-const MIGRATION_0007 = `
+
+const MIGRATION_0010 = `
+CREATE TABLE receivable_reminder_configs (
+  tenant_id TEXT PRIMARY KEY,
+  timezone TEXT NOT NULL DEFAULT 'Asia/Jakarta',
+  send_time TEXT NOT NULL DEFAULT '07:00',
+  h7_enabled INTEGER NOT NULL DEFAULT 1 CHECK (h7_enabled IN (0,1)),
+  h1_enabled INTEGER NOT NULL DEFAULT 1 CHECK (h1_enabled IN (0,1)),
+  due_today_enabled INTEGER NOT NULL DEFAULT 1 CHECK (due_today_enabled IN (0,1)),
+  overdue_enabled INTEGER NOT NULL DEFAULT 1 CHECK (overdue_enabled IN (0,1)),
+  privacy_mode TEXT NOT NULL DEFAULT 'ringkas' CHECK (privacy_mode IN ('ringkas','detail')),
+  updated_by TEXT REFERENCES auth_users(id),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+INSERT INTO receivable_reminder_configs(tenant_id) VALUES ('local');
+
+CREATE TABLE receivable_reminder_recipients (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'local',
+  user_id TEXT REFERENCES auth_users(id),
+  channel TEXT NOT NULL CHECK (channel IN ('in_app','telegram')),
+  display_name TEXT NOT NULL,
+  privacy_mode TEXT NOT NULL DEFAULT 'inherit' CHECK (privacy_mode IN ('inherit','ringkas','detail')),
+  scope_mode TEXT NOT NULL DEFAULT 'all' CHECK (scope_mode IN ('all','selected')),
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','revoked')),
+  telegram_chat_id TEXT,
+  telegram_username TEXT,
+  created_by TEXT REFERENCES auth_users(id),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  revoked_at TEXT,
+  revocation_reason TEXT
+);
+CREATE UNIQUE INDEX receivable_reminder_recipient_user_channel_idx
+  ON receivable_reminder_recipients(tenant_id, user_id, channel)
+  WHERE user_id IS NOT NULL AND status = 'active';
+CREATE UNIQUE INDEX receivable_reminder_recipient_telegram_chat_idx
+  ON receivable_reminder_recipients(tenant_id, telegram_chat_id)
+  WHERE telegram_chat_id IS NOT NULL AND status = 'active';
+
+CREATE TABLE receivable_reminder_recipient_locations (
+  recipient_id TEXT NOT NULL REFERENCES receivable_reminder_recipients(id),
+  location_id INTEGER NOT NULL REFERENCES locations(id),
+  PRIMARY KEY (recipient_id, location_id)
+);
+
+CREATE TABLE receivable_reminder_pairing_codes (
+  id TEXT PRIMARY KEY,
+  recipient_id TEXT NOT NULL REFERENCES receivable_reminder_recipients(id),
+  code_hash TEXT NOT NULL UNIQUE,
+  code_salt TEXT NOT NULL,
+  created_by TEXT REFERENCES auth_users(id),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  used_by_chat_id TEXT
+);
+
+CREATE TABLE receivable_reminder_snoozes (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'local',
+  target_type TEXT NOT NULL CHECK (target_type IN ('invoice','customer')),
+  target_id TEXT NOT NULL,
+  location_id INTEGER NOT NULL REFERENCES locations(id),
+  snoozed_until TEXT NOT NULL,
+  reason TEXT NOT NULL,
+  actor_user_id TEXT NOT NULL REFERENCES auth_users(id),
+  actor_session_id TEXT NOT NULL,
+  actor_device_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  revoked_at TEXT,
+  revoked_by TEXT REFERENCES auth_users(id),
+  revoke_reason TEXT
+);
+CREATE INDEX receivable_reminder_snoozes_target_idx
+  ON receivable_reminder_snoozes(tenant_id, target_type, target_id, snoozed_until);
+
+CREATE TABLE receivable_followups (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'local',
+  invoice_id TEXT NOT NULL,
+  customer_id TEXT,
+  location_id INTEGER NOT NULL REFERENCES locations(id),
+  outcome TEXT NOT NULL CHECK (outcome IN ('contacted','promise_to_pay','invoice_requested','dispute','no_response','other')),
+  promise_date TEXT,
+  note TEXT,
+  actor_user_id TEXT NOT NULL REFERENCES auth_users(id),
+  actor_session_id TEXT NOT NULL,
+  actor_device_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX receivable_followups_invoice_idx ON receivable_followups(tenant_id, invoice_id, created_at);
+CREATE INDEX receivable_followups_customer_idx ON receivable_followups(tenant_id, customer_id, created_at);
+CREATE TRIGGER receivable_followups_no_update BEFORE UPDATE ON receivable_followups BEGIN
+  SELECT RAISE(ABORT, 'receivable followups immutable: append correction events instead');
+END;
+CREATE TRIGGER receivable_followups_no_delete BEFORE DELETE ON receivable_followups BEGIN
+  SELECT RAISE(ABORT, 'receivable followups immutable: append correction events instead');
+END;
+
+CREATE TABLE receivable_reminder_deliveries (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'local',
+  recipient_id TEXT NOT NULL REFERENCES receivable_reminder_recipients(id),
+  channel TEXT NOT NULL CHECK (channel IN ('in_app','telegram')),
+  business_date TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('pending','sent','failed','cancelled','skipped_empty')),
+  summary_json TEXT NOT NULL DEFAULT '{}',
+  message_hash TEXT NOT NULL,
+  error TEXT,
+  retry_count INTEGER NOT NULL DEFAULT 0 CHECK (retry_count >= 0),
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  sent_at TEXT,
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (tenant_id, recipient_id, channel, business_date)
+);
+
+CREATE TABLE receivable_reminder_outbox_items (
+  id TEXT PRIMARY KEY,
+  delivery_id TEXT NOT NULL REFERENCES receivable_reminder_deliveries(id),
+  tenant_id TEXT NOT NULL DEFAULT 'local',
+  location_id INTEGER NOT NULL REFERENCES locations(id),
+  invoice_id TEXT NOT NULL,
+  bucket TEXT NOT NULL CHECK (bucket IN ('h7','h1','due_today','overdue')),
+  business_date TEXT NOT NULL,
+  recipient_id TEXT NOT NULL REFERENCES receivable_reminder_recipients(id),
+  channel TEXT NOT NULL CHECK (channel IN ('in_app','telegram')),
+  amount REAL NOT NULL CHECK (amount > 0),
+  status TEXT NOT NULL CHECK (status IN ('pending','sent','failed','cancelled','skipped_paid','skipped_cancelled')),
+  error TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE (tenant_id, location_id, invoice_id, bucket, business_date, recipient_id, channel)
+);
+CREATE INDEX receivable_reminder_outbox_status_idx ON receivable_reminder_outbox_items(status, business_date);
+
+CREATE TABLE receivable_reminder_runs (
+  id TEXT PRIMARY KEY,
+  tenant_id TEXT NOT NULL DEFAULT 'local',
+  trigger_type TEXT NOT NULL CHECK (trigger_type IN ('scheduled','app_open','manual','test')),
+  business_date TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('success','failed','no_source','skipped')),
+  started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  finished_at TEXT,
+  error TEXT,
+  documents_count INTEGER NOT NULL DEFAULT 0 CHECK (documents_count >= 0),
+  candidates_count INTEGER NOT NULL DEFAULT 0 CHECK (candidates_count >= 0),
+  deliveries_created INTEGER NOT NULL DEFAULT 0 CHECK (deliveries_created >= 0),
+  sent_count INTEGER NOT NULL DEFAULT 0 CHECK (sent_count >= 0),
+  actor_user_id TEXT REFERENCES auth_users(id),
+  actor_session_id TEXT,
+  actor_device_id TEXT
+);
+CREATE INDEX receivable_reminder_runs_status_idx ON receivable_reminder_runs(tenant_id, status, started_at);
+`;
+
+const MIGRATION_0011 = `
 CREATE TABLE installation_identity (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   installation_id TEXT NOT NULL UNIQUE,
@@ -507,6 +666,10 @@ export function applyMigrations(db: DatabaseSync): void {
     if (versionInTransaction < 5) db.exec(MIGRATION_0005);
     if (versionInTransaction < 6) db.exec(MIGRATION_0006);
     if (versionInTransaction < 7) db.exec(MIGRATION_0007);
+    if (versionInTransaction < 8) db.exec(MIGRATION_0008);
+    if (versionInTransaction < 9) db.exec(MIGRATION_0009);
+    if (versionInTransaction < 10) db.exec(MIGRATION_0010);
+    if (versionInTransaction < 11) db.exec(MIGRATION_0011);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

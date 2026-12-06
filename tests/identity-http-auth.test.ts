@@ -15,6 +15,7 @@ import { PERMISSION_KEYS, PUBLIC_ROUTES, ROUTE_PERMISSIONS } from '../src/identi
 import type { ActorContext } from '../src/identity/types.ts';
 import { postPurchase, type Actor } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
+import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { createServer, createRouteDefinitions } from '../src/server/http.ts';
 import {
   createRouter,
@@ -904,6 +905,8 @@ test('client asserted cashier role device and permissions are ignored for sales'
     qty: 5,
     unitCost: 8000,
     actor: directAdmin,
+    actorContext: postingActorContext(fixture.db, directAdmin),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const },
     deviceId: 'direct-fixture',
     idempotencyKey: 'http-auth-purchase-1',
   });
@@ -964,6 +967,8 @@ test('location-bound actors cannot use client-supplied locations outside the dev
     qty: 5,
     unitCost: 8000,
     actor: directAdmin,
+    actorContext: postingActorContext(fixture.db, directAdmin),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const },
     deviceId: 'direct-location-fixture',
     idempotencyKey: 'location-fixture-purchase-1',
   });
@@ -973,6 +978,8 @@ test('location-bound actors cannot use client-supplied locations outside the dev
     qty: 5,
     unitCost: 8000,
     actor: directAdmin,
+    actorContext: postingActorContext(fixture.db, directAdmin),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const },
     deviceId: 'direct-location-fixture',
     idempotencyKey: 'location-fixture-purchase-2',
   });

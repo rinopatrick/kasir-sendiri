@@ -12,7 +12,8 @@
     "recovery:owner": "node scripts/recover-owner.ts",
     "dev:api": "node src/server/index.ts",
     "dev:client": "vite",
-    "build": "vite build"
+    "build": "vite build",
+    "piutang:reminder:daily": "node src/receivable-reminders/cli.ts --daily"
   },
   "engines": {
     "node": ">=26.0.0"

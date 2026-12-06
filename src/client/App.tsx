@@ -21,6 +21,8 @@ import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, U
 import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
 import { TransferScreen } from './screens/TransferScreen';
+import { PiutangScreen } from './screens/PiutangScreen';
+import { AccountingScreen } from './screens/admin/AccountingScreen';
 import { ApprovalsScreen } from './screens/admin/ApprovalsScreen';
 import { AuditScreen } from './screens/admin/AuditScreen';
 import { DevicesScreen } from './screens/admin/DevicesScreen';
@@ -274,7 +276,8 @@ function OperationalApp({ me, onEndSession, shellError }: {
     || activeRoute === '#/admin/policies'
     || activeRoute === '#/admin/devices'
     || activeRoute === '#/approvals'
-    || activeRoute === '#/audit';
+    || activeRoute === '#/audit'
+    || activeRoute === '#/akuntansi';
 
   function refresh(): void {
     setRefreshGeneration((generation) => generation + 1);
@@ -352,6 +355,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
       routeSearch={routeSearch}
       operationalCatalogsLoading={canReadBootstrap && usableBootstrap === null && error === null}
     />}
+    {activeRoute === '#/akuntansi' && <AccountingScreen key={`accounting-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
     {activeRoute === '#/audit' && <AuditScreen
       key={`audit-${scopeKey}`}
       me={me}
@@ -366,6 +370,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
       {activeRoute === '#/kasir' && <KasirScreen bootstrap={bootstrap.data} onPosted={refresh} me={me} />}
       {activeRoute === '#/stok' && <StockScreen bootstrap={bootstrap.data} me={me} />}
       {activeRoute === '#/transfer' && <TransferScreen bootstrap={bootstrap.data} onChanged={refresh} me={me} />}
+      {activeRoute === '#/piutang' && <PiutangScreen bootstrap={bootstrap.data} me={me} />}
     </div>}
   </main>;
 }

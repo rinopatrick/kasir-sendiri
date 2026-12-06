@@ -50,10 +50,10 @@ function counts(db: DatabaseSync, table: string): number {
   return Number((db.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as { c: number }).c);
 }
 
-test('schema v7 creates backup inventory verification installation and continuity primitives', () => {
+test('schema v11 creates backup inventory verification installation and continuity primitives', () => {
   const db = openDb();
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 7);
-  assert.equal(SCHEMA_VERSION, 7);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 11);
+  assert.equal(SCHEMA_VERSION, 11);
   for (const table of ['installation_identity', 'backup_inventory', 'backup_copies', 'backup_verifications', 'restore_incarnations', 'continuity_markers']) {
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table), table);
   }
@@ -74,7 +74,7 @@ test('owner can create and list a local backup with immutable manifest hash meta
     const bytes = readFileSync(backup.snapshotPath);
     assert.equal(backup.snapshotSha256, sha256(bytes));
     assert.equal(backup.snapshotBytes, bytes.length);
-    assert.equal(backup.schemaVersion, 7);
+    assert.equal(backup.schemaVersion, SCHEMA_VERSION);
     assert.equal(backup.appVersion, '0.1.0-test');
     assert.equal(backup.authenticityStatus, 'unverified');
     assert.equal(backup.manifestSha256.length, 64);

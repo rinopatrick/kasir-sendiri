@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { postTransfer, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
+import type { ActorContext } from './identity/types.ts';
 
 export interface TransferRecord {
   refId: string; itemId: number; qty: number; fromLoc: number; toLoc: number;
@@ -7,7 +8,7 @@ export interface TransferRecord {
 }
 export interface InstantTransferInput {
   itemId: number; qty: number; fromLoc: number; toLoc: number;
-  actor: Actor; deviceId: string; idempotencyKey: string; note?: string;
+  actor: Actor; actorContext: ActorContext; deviceId: string; idempotencyKey: string; note?: string;
 }
 export interface InstantTransferResult extends PostingResult { refId: string }
 
@@ -24,7 +25,7 @@ export function postInstantTransfer(db: DatabaseSync, input: InstantTransferInpu
   return transacted(db, () => {
     const result = postTransfer(db, {
       itemId: input.itemId, fromLocationId: input.fromLoc, toLocationId: input.toLoc, qty: input.qty,
-      actor: input.actor, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey, note: input.note,
+      actor: input.actor, actorContext: input.actorContext, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey, note: input.note,
     }, policy, auditContext);
     const row = db.prepare('SELECT ref_id FROM movements WHERE id = ?').get(result.movementIds[0]) as { ref_id: string };
     return { ...result, refId: row.ref_id };

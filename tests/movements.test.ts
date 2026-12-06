@@ -22,7 +22,7 @@ function move(db: DatabaseSync, type: string, qty: number, fromLoc: number | nul
 test('migration creates ledger schema and marks user_version', () => {
   const db = openDb();
   const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  assert.equal(version.user_version, 7);
+  assert.equal(version.user_version, 11);
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view') ORDER BY name").all() as Array<{ name: string }>;
   for (const name of ['items', 'locations', 'movement_stock', 'movements']) {
     assert.ok(tables.some((row) => row.name === name), `${name} missing`);
@@ -60,8 +60,17 @@ test('movement type constraints reject impossible endpoint/sign combinations', (
     ['bundle_out', 1, 1, null],
   ];
   for (const [type, qty, fromLoc, toLoc] of invalid) {
-    assert.throws(() => move(db, type as string, qty as number, fromLoc as number | null, toLoc as number | null, `bad-${type}-${qty}`), /CHECK|constraint/i, `${type}/${qty}`);
+    assert.throws(() => move(db, type as string, qty as number, fromLoc as number | null, toLoc as number | null, `bad-${type}-${qty}`), /(CHECK|constraint|transformation evidence)/i, `${type}/${qty}`);
   }
+});
+
+test('bare bundle_out is rejected because transformation evidence is mandatory', () => {
+  const db = openDb();
+  seed(db);
+  assert.throws(
+    () => move(db, 'bundle_out', -1, 1, null, 'bundle-out-bare'),
+    /complete transformation evidence/i,
+  );
 });
 
 test('movements are immutable because corrections must be reversal rows', () => {

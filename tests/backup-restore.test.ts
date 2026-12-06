@@ -291,9 +291,26 @@ test('restore preparation rechecks current backup bytes and never overrides fail
     db.prepare("UPDATE backup_inventory SET authenticity_status='failed' WHERE id=?").run(backup.id);
     assert.throws(() => prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'incident-1', ownerRiskAcceptance: { reason: 'owner-written drill review seam', witness: 'owner' } }), /failed|authenticity/i);
     db.prepare("UPDATE backup_inventory SET authenticity_status='unverified' WHERE id=?").run(backup.id);
+    writeFileSync(backup.manifestPath, '{}');
+    assert.throws(() => prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'incident-1', ownerRiskAcceptance: { reason: 'owner-written drill review seam', witness: 'owner' } }), /manifest/i);
+    writeFileSync(backup.manifestPath, backup.manifestJson);
     const bytes = readFileSync(backup.snapshotPath);
     bytes[20] ^= 1;
     writeFileSync(backup.snapshotPath, bytes);
     assert.throws(() => prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'incident-1', ownerRiskAcceptance: { reason: 'owner-written drill review seam', witness: 'owner' } }), /hash|byte/i);
+  } finally { cleanup(dir); }
+});
+
+test('verification evidence and audit write are atomic when audit insertion fails', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    const before = counts(db, 'backup_verifications');
+    db.exec("CREATE TRIGGER reject_backup_audit_test BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit forced failure'); END");
+    assert.throws(() => verifyBackupSnapshot(db, owner, backup.id), /audit forced failure/);
+    db.exec('DROP TRIGGER reject_backup_audit_test');
+    assert.equal(counts(db, 'backup_verifications'), before);
   } finally { cleanup(dir); }
 });

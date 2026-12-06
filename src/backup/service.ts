@@ -123,6 +123,19 @@ function insertVerification(db: DatabaseSync, actor: ActorContext, result: Verif
   );
 }
 
+function withEvidenceTransaction<T>(db: DatabaseSync, work: () => T): T {
+  if (db.isTransaction) return work();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options: { backupRoot: string; kind?: string; appVersion: string }): BackupRecord {
   authorize(db, actor, 'backup.create', 'backup.create');
   const kind = options.kind ?? 'manual';
@@ -189,8 +202,10 @@ export function verifyBackupSnapshot(db: DatabaseSync, actor: ActorContext, back
   } catch (error) {
     result = { backupId, kind: 'snapshot', result: 'fail', reason: error instanceof Error ? error.message : String(error), hashMatch: false, bytesMatch: false, integrityOk: null, foreignKeyOk: null, installationMatch: null, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {} };
   }
-  insertVerification(db, actor, result);
-  writeAuditEvent(db, { actor, action: 'backup.verify', objectType: 'backup', objectId: backupId, outcome: 'success', after: { result: result.result, reason: result.reason } });
+  withEvidenceTransaction(db, () => {
+    insertVerification(db, actor, result);
+    writeAuditEvent(db, { actor, action: 'backup.verify', objectType: 'backup', objectId: backupId, outcome: 'success', after: { result: result.result, reason: result.reason } });
+  });
   return result;
 }
 
@@ -205,11 +220,13 @@ export function assertBackupCompatibility(
 }
 
 function failedDrill(db: DatabaseSync, actor: ActorContext, backup: BackupRecord, reason: string, installationMatch: boolean | null, detail: Partial<VerificationResult> = {}): never {
-  insertVerification(db, actor, {
-    backupId: backup.id, kind: 'restore_file_drill', result: 'fail', reason, hashMatch: null, bytesMatch: null,
-    integrityOk: null, foreignKeyOk: null, installationMatch, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {}, ...detail,
+  withEvidenceTransaction(db, () => {
+    insertVerification(db, actor, {
+      backupId: backup.id, kind: 'restore_file_drill', result: 'fail', reason, hashMatch: null, bytesMatch: null,
+      integrityOk: null, foreignKeyOk: null, installationMatch, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {}, ...detail,
+    });
+    writeAuditEvent(db, { actor, action: 'backup.drill', objectType: 'backup', objectId: backup.id, outcome: 'error', reason });
   });
-  writeAuditEvent(db, { actor, action: 'backup.drill', objectType: 'backup', objectId: backup.id, outcome: 'error', reason });
   fail('drill_failed', reason);
 }
 
@@ -263,8 +280,10 @@ export function runRestoreFileDrill(
         backupId, kind: 'restore_file_drill', result: pass ? 'pass' : 'fail', reason: pass ? null : 'integrity, foreign-key, or installation identity semantic check failed',
         hashMatch: sourceHashMatch, bytesMatch: sourceBytesMatch, integrityOk: integrity, foreignKeyOk: foreignKeys, installationMatch: true, schemaVersion: actualVersion, appVersion, semanticCounts,
       };
-      insertVerification(db, actor, result);
-      writeAuditEvent(db, { actor, action: 'backup.drill', objectType: 'backup', objectId: backupId, outcome: 'success', after: { result: result.result, semanticCounts } });
+      withEvidenceTransaction(db, () => {
+        insertVerification(db, actor, result);
+        writeAuditEvent(db, { actor, action: 'backup.drill', objectType: 'backup', objectId: backupId, outcome: 'success', after: { result: result.result, semanticCounts } });
+      });
       return result;
     } finally {
       scratch.close();
@@ -297,6 +316,10 @@ export function prepareRestoreIncarnation(
   if (sha256(currentBytes) !== backup.snapshotSha256 || currentBytes.length !== backup.snapshotBytes) {
     writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason: 'current backup bytes no longer match inventory hash or byte size' });
     fail('backup_hash_mismatch', 'current backup bytes no longer match inventory hash or byte size');
+  }
+  if (sha256Text(backup.manifestJson) !== backup.manifestSha256 || readFileSync(backup.manifestPath, 'utf8') !== backup.manifestJson) {
+    writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason: 'backup manifest metadata or artifact no longer matches' });
+    fail('manifest_mismatch', 'backup manifest metadata or artifact no longer matches');
   }
   const passingDrill = db.prepare("SELECT 1 AS found FROM backup_verifications WHERE backup_id=? AND verification_kind='restore_file_drill' AND result='pass' ORDER BY id DESC LIMIT 1").get(backup.id);
   if (!passingDrill) {

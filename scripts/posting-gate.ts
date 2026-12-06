@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { applyMigrations } from '../src/db/schema.ts';
 import { postPurchase, postReversal, postSale, type Actor, type PostingPolicy } from '../src/posting.ts';
+import { postingActorContext } from '../tests/helpers/posting-actor-context.ts';
 
 const dbPath = 'artifacts/posting-gate.db';
 const purchaser: Actor = { id: 'patrick-owner', permissions: ['inventory.purchase.create'], deviceId: 'gate-cli', sessionId: 'gate-cli-session' };
@@ -32,7 +33,9 @@ function setup(): void {
   const db = open();
   db.exec("INSERT INTO locations(id, name) VALUES (1, 'toko utama'), (2, 'gudang')");
   db.exec("INSERT INTO items(id, sku, name, price) VALUES (1, 'SP-59', 'rautan kenko besar SP-59', 12000)");
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser, deviceId: 'gate-cli', idempotencyKey: 'gate-purchase', refId: 'gate-purchase' });
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'gate-cli', idempotencyKey: 'gate-purchase', refId: 'gate-purchase' });
   postSale(db, { itemId: 1, locationId: 1, qty: 3, unitPrice: 12000, actor: cashier, deviceId: 'gate-cli', idempotencyKey: 'gate-sale', refId: 'gate-sale' }, policy);
   printRows(db);
   db.close();
@@ -43,7 +46,8 @@ if (command === 'setup') setup();
 else if (command === 'rows') { const db = open(); printRows(db); db.close(); }
 else if (command === 'reverse-sale') {
   const db = open();
-  const result = postReversal(db, { refId: 'gate-sale', actor: reverser, deviceId: 'gate-cli', idempotencyKeyPrefix: 'gate-reversal', note: 'hands-on reversal gate' }, policy);
+  const result = postReversal(db, { refId: 'gate-sale', actor: reverser,
+    actorContext: postingActorContext(db, reverser), deviceId: 'gate-cli', idempotencyKeyPrefix: 'gate-reversal', note: 'hands-on reversal gate' }, policy);
   console.log(`reversal movement ids: ${result.movementIds.join(',')}`);
   printRows(db);
   db.close();

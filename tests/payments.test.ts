@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { postPurchase, postSale, type Actor, type PostingPolicy } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
+import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { buildSalePriceOverrideApprovalInput, createBank, openDrawerSession, postSaleDocument } from '../src/payments.ts';
 
 const purchaser: Actor = testActor(['inventory.purchase.create'], { id: 'owner' });
@@ -16,8 +17,12 @@ function openDb(): DatabaseSync {
   applyMigrations(db);
   db.exec("INSERT INTO locations(id, name, code) VALUES (1, 'utama', 'UTM')");
   db.exec("INSERT INTO items(id, sku, name, price) VALUES (1, 'SP-59', 'rautan kenko besar SP-59', 12000), (2, 'BUKU-38', 'buku tulis 38 lembar', 6000)");
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'buy-1' });
-  postPurchase(db, { itemId: 2, locationId: 1, qty: 10, unitCost: 3500, actor: purchaser, deviceId: 'dev', idempotencyKey: 'buy-2' });
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'dev', idempotencyKey: 'buy-1' });
+  postPurchase(db, { itemId: 2, locationId: 1, qty: 10, unitCost: 3500, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'dev', idempotencyKey: 'buy-2' });
   return db;
 }
 function fixture(db: DatabaseSync) {
@@ -25,9 +30,9 @@ function fixture(db: DatabaseSync) {
   const session = openDrawerSession(db, { locationId: 1, cashierId: cashier.id, openingFloat: 100000, deviceId: 'dev', idempotencyKey: 'open-1' });
   return { bank, session };
 }
-function saleInput(sessionId: number, bankId: number, key = 'sale-doc-1') {
+function saleInput(db: DatabaseSync, sessionId: number, bankId: number, key = 'sale-doc-1') {
   return {
-    locationId: 1, cashSessionId: sessionId, actor: cashier, deviceId: 'dev', idempotencyKey: key,
+    locationId: 1, cashSessionId: sessionId, actor: cashier, actorContext: postingActorContext(db, cashier), deviceId: 'dev', idempotencyKey: key,
     lines: [
       { itemId: 1, qty: 1, unitPrice: 12000 },
       { itemId: 2, qty: 2, unitPrice: 6000 },
@@ -41,7 +46,7 @@ function saleInput(sessionId: number, bankId: number, key = 'sale-doc-1') {
 
 test('atomic multi-line sale records split payments and combined change', () => {
   const db = openDb(); const { bank, session } = fixture(db);
-  const result = postSaleDocument(db, saleInput(session.sessionId, bank.id), policy);
+  const result = postSaleDocument(db, saleInput(db, session.sessionId, bank.id), policy);
   assert.equal(result.total, 24000); assert.equal(result.totalPaid, 25000); assert.equal(result.change, 1000);
   assert.match(result.refId, /^\d+\/JL\/UTM\/\d{4}$/); assert.equal(result.movementIds.length, 2);
   const doc = db.prepare('SELECT * FROM sale_documents WHERE ref_id = ?').get(result.refId) as Record<string, unknown>;
@@ -58,7 +63,7 @@ test('atomic multi-line sale records split payments and combined change', () => 
 });
 test('sale can be split across cash qris and transfer debit in one atomic document', () => {
   const db = openDb(); const { bank, session } = fixture(db);
-  const input = saleInput(session.sessionId, bank.id, 'sale-doc-three-channels');
+  const input = saleInput(db, session.sessionId, bank.id, 'sale-doc-three-channels');
   input.payments = [
     { channelCode: 'cash', amount: 10000 },
     { channelCode: 'qris', amount: 9000, bankId: bank.id },
@@ -72,7 +77,7 @@ test('sale can be split across cash qris and transfer debit in one atomic docume
 
 test('underpayment is rejected atomically without sale movements or allocations', () => {
   const db = openDb(); const { bank, session } = fixture(db);
-  const input = saleInput(session.sessionId, bank.id); input.payments[1].amount = 5000;
+  const input = saleInput(db, session.sessionId, bank.id); input.payments[1].amount = 5000;
   assert.throws(() => postSaleDocument(db, input, policy), /payment total is less than sale total/);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM movements').get() as { count: number }).count, 2);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
@@ -88,7 +93,7 @@ test('rollback-poisoned sale documents consume probe budget for floor-passing ov
   // discloses the floor. Every floor bit observed without a committed sale
   // must consume the same per actor+item budget as a direct floor rejection.
   const poisonedProbe = (key: string) => postSaleDocument(db, {
-    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: key,
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, actorContext: postingActorContext(db, prober), deviceId: 'dev', idempotencyKey: key,
     lines: [
       { itemId: 1, qty: 1, unitPrice: 11000 },
       { itemId: 1, qty: 100, unitPrice: 12000 },
@@ -99,7 +104,7 @@ test('rollback-poisoned sale documents consume probe budget for floor-passing ov
     assert.throws(() => poisonedProbe(`rollback-probe-${round}`), /insufficient stock/i);
   }
   assert.throws(() => postSaleDocument(db, {
-    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: 'rollback-probe-after-cap',
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, actorContext: postingActorContext(db, prober), deviceId: 'dev', idempotencyKey: 'rollback-probe-after-cap',
     lines: [{ itemId: 1, qty: 1, unitPrice: 11000 }],
     payments: [{ channelCode: 'cash', amount: 11000 }],
   }, policy), /price override validation limited/i, 'rollback-freed probe bits must consume the shared budget');
@@ -118,7 +123,7 @@ test('distinct probe prices in one poisoned document each consume floor-probe bu
   // distinct probe price — deduplicating by actor+item alone would let one
   // poisoned document observe four bits for the price of one.
   assert.throws(() => postSaleDocument(db, {
-    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: 'multi-price-probe',
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, actorContext: postingActorContext(db, prober), deviceId: 'dev', idempotencyKey: 'multi-price-probe',
     lines: [
       { itemId: 1, qty: 1, unitPrice: 11000 },
       { itemId: 1, qty: 1, unitPrice: 10500 },
@@ -141,7 +146,7 @@ test('poisoned document consumption is exactly per distinct probe price', () => 
   // Two distinct probe prices in one poisoned document cost exactly two
   // units, so exactly two direct failures remain before the uniform block.
   assert.throws(() => postSaleDocument(db, {
-    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: 'exact-count-probe',
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, actorContext: postingActorContext(db, prober), deviceId: 'dev', idempotencyKey: 'exact-count-probe',
     lines: [
       { itemId: 1, qty: 1, unitPrice: 11000 },
       { itemId: 1, qty: 1, unitPrice: 10500 },
@@ -162,7 +167,7 @@ test('repeated identical probe prices in one poisoned document consume a single 
   // per line instead of per distinct bit would punish legitimate retries of
   // one price and is not what the oracle costs.
   assert.throws(() => postSaleDocument(db, {
-    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: 'identical-price-probe',
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, actorContext: postingActorContext(db, prober), deviceId: 'dev', idempotencyKey: 'identical-price-probe',
     lines: [
       { itemId: 1, qty: 1, unitPrice: 11000 },
       { itemId: 1, qty: 1, unitPrice: 11000 },
@@ -190,7 +195,7 @@ test('committed multi-price override documents never consume probe budget', () =
   // the failure cap of four.
   for (let round = 0; round < 2; round += 1) {
     const result = postSaleDocument(db, {
-      locationId: 1, cashSessionId: session.sessionId, actor: sellerActor, deviceId: 'dev', idempotencyKey: `committed-multi-price-${round}`,
+      locationId: 1, cashSessionId: session.sessionId, actor: sellerActor, actorContext: postingActorContext(db, sellerActor), deviceId: 'dev', idempotencyKey: `committed-multi-price-${round}`,
       lines: [
         { itemId: 1, qty: 1, unitPrice: 11000 },
         { itemId: 1, qty: 1, unitPrice: 10500 },
@@ -209,7 +214,7 @@ test('budget exhausted by multi-line probes blocks overrides uniformly on both s
   const prober = testActor(['sale.create', 'sale.price_override'], { id: 'usr_uniform_block_prober' });
   const secondProber = testActor(['sale.create', 'sale.price_override'], { id: 'usr_uniform_block_bystander' });
   assert.throws(() => postSaleDocument(db, {
-    locationId: 1, cashSessionId: session.sessionId, actor: prober, deviceId: 'dev', idempotencyKey: 'uniform-block-probe',
+    locationId: 1, cashSessionId: session.sessionId, actor: prober, actorContext: postingActorContext(db, prober), deviceId: 'dev', idempotencyKey: 'uniform-block-probe',
     lines: [
       { itemId: 1, qty: 1, unitPrice: 11000 },
       { itemId: 1, qty: 1, unitPrice: 10500 },
@@ -234,15 +239,15 @@ test('budget exhausted by multi-line probes blocks overrides uniformly on both s
 
 test('sale document retry is idempotent and keeps original ref', () => {
   const db = openDb(); const { bank, session } = fixture(db);
-  const first = postSaleDocument(db, saleInput(session.sessionId, bank.id), policy);
-  const retry = postSaleDocument(db, saleInput(session.sessionId, bank.id), policy);
+  const first = postSaleDocument(db, saleInput(db, session.sessionId, bank.id), policy);
+  const retry = postSaleDocument(db, saleInput(db, session.sessionId, bank.id), policy);
   assert.equal(retry.refId, first.refId);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 1);
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 2);
 });
 test('cash allocation rejects a meaningless settlement bank', () => {
   const db = openDb(); const { bank, session } = fixture(db);
-  const input = saleInput(session.sessionId, bank.id, 'sale-cash-with-bank');
+  const input = saleInput(db, session.sessionId, bank.id, 'sale-cash-with-bank');
   input.payments = [{ channelCode: 'cash', amount: 24000, bankId: bank.id }];
   assert.throws(() => postSaleDocument(db, input, policy), /settlement bank not allowed/);
 });
@@ -250,7 +255,7 @@ test('cash allocation rejects a meaningless settlement bank', () => {
 
 test('non-cash allocation requires active settlement bank', () => {
   const db = openDb(); const { session } = fixture(db);
-  const input = saleInput(session.sessionId, 999);
+  const input = saleInput(db, session.sessionId, 999);
   assert.throws(() => postSaleDocument(db, input, policy), /settlement bank not found or inactive/);
 });
 

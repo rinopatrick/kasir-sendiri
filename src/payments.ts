@@ -5,7 +5,10 @@ import { writeAuditEvent } from './identity/audit.ts';
 import { evaluateActionPolicy } from './identity/authorization.ts';
 import type { ActorContext, ApprovalConsumeInput } from './identity/types.ts';
 import { CANONICAL_PAYLOAD_MAX_BREADTH, canonicalPayloadHash } from './lib/canonical-json.ts';
+import { addExactDecimal, multiplyExactDecimal, parseExactDecimal, roundHalfUpToMinorUnits, subtractExactDecimal } from './lib/exact-number.ts';
 import { canonicalActorPayloadInput, classifyPostingRequest, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
+import { assertFullActorContext } from './accounting/inventory-posting.ts';
+import { assertStoredMoneyMatchesExact, exactSaleTotals, postSaleAccountingJournal } from './accounting/sale-posting.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
@@ -62,7 +65,7 @@ export interface SaleDocumentInput {
    * it also enables the action-policy overlay; direct domain callers without
    * it keep the capability-only trust split.
    */
-  actorContext?: ActorContext;
+  actorContext: ActorContext;
 }
 export interface SaleDocumentResult extends PostingResult {
   refId: string; total: number; totalPaid: number; change: number; paymentAllocationIds: number[];
@@ -350,68 +353,6 @@ function assertSalePaymentShape(payments: readonly PaymentInput[]): void {
 // ---------------------------------------------------------------------------
 
 /**
- * Exact decimal value represented as mantissa x 10^exponent. Policy threshold
- * evaluation is a security control, so it must not inherit binary floating
- * point noise: a discount whose exact decimal value sits on a rounding
- * boundary must round deterministically, never one rupiah short because a
- * double could not represent the decimal inputs exactly.
- */
-interface ExactDecimal {
-  mantissa: bigint;
-  exponent: number;
-}
-
-/**
- * Parses a finite number into exact decimal form through its shortest
- * round-trip representation. This is the same decimal text the canonical
- * approval payload binds (`decimalText`), so the policy amount and the
- * approved payload always describe the same decimal values.
- */
-function parseExactDecimal(value: number): ExactDecimal {
-  if (!Number.isFinite(value)) throw new Error('decimal value must be finite');
-  const text = JSON.stringify(value) as string;
-  const match = /^(-?)(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(text);
-  if (!match) throw new Error('decimal value is not parseable');
-  const [, sign, integerPart, fractionPart = '', exponentPart] = match;
-  const digits = `${integerPart}${fractionPart}`;
-  const exponent = (exponentPart === undefined ? 0 : Number.parseInt(exponentPart, 10)) - fractionPart.length;
-  const mantissa = BigInt(sign === '-' ? `-${digits}` : digits);
-  return { mantissa, exponent };
-}
-
-function multiplyExactDecimal(left: ExactDecimal, right: ExactDecimal): ExactDecimal {
-  return { mantissa: left.mantissa * right.mantissa, exponent: left.exponent + right.exponent };
-}
-
-function alignExactDecimals(left: ExactDecimal, right: ExactDecimal): { leftMantissa: bigint; rightMantissa: bigint; exponent: number } {
-  const exponent = Math.min(left.exponent, right.exponent);
-  return {
-    leftMantissa: left.mantissa * 10n ** BigInt(left.exponent - exponent),
-    rightMantissa: right.mantissa * 10n ** BigInt(right.exponent - exponent),
-    exponent,
-  };
-}
-
-function subtractExactDecimal(left: ExactDecimal, right: ExactDecimal): ExactDecimal {
-  const aligned = alignExactDecimals(left, right);
-  return { mantissa: aligned.leftMantissa - aligned.rightMantissa, exponent: aligned.exponent };
-}
-
-function addExactDecimal(left: ExactDecimal, right: ExactDecimal): ExactDecimal {
-  const aligned = alignExactDecimals(left, right);
-  return { mantissa: aligned.leftMantissa + aligned.rightMantissa, exponent: aligned.exponent };
-}
-
-/** Round half-up to an integer. Only meaningful for non-negative values; the policy discount sum is never negative. */
-function roundHalfUpExactDecimal(value: ExactDecimal): bigint {
-  if (value.exponent >= 0) return value.mantissa * 10n ** BigInt(value.exponent);
-  const divisor = 10n ** BigInt(-value.exponent);
-  const quotient = value.mantissa / divisor;
-  const remainder = value.mantissa % divisor;
-  return remainder * 2n >= divisor ? quotient + 1n : quotient;
-}
-
-/**
  * Total discount conceded versus list price across the cart as an exact
  * integer rupiah minor-unit value for `amount_minor` policy evaluation.
  * Semantics are true per-line discount magnitude rather than a netted total:
@@ -430,23 +371,22 @@ function roundHalfUpExactDecimal(value: ExactDecimal): bigint {
  *   large exceeds every representable business threshold anyway.
  */
 function overrideDiscountAmountMinor(db: DatabaseSync, lines: readonly SaleDocumentLine[]): number {
-  const hundred: ExactDecimal = { mantissa: 100n, exponent: 0 };
-  const zero: ExactDecimal = { mantissa: 0n, exponent: 0 };
-  let total: ExactDecimal = zero;
+  const hundred = parseExactDecimal(100);
+  const cent = parseExactDecimal('0.01');
+  let total = parseExactDecimal(0);
   for (const line of lines) {
     const unitPrice = parseExactDecimal(line.unitPrice);
     const discountPercent = parseExactDecimal(line.discountPercent ?? 0);
     const listPrice = parseExactDecimal(itemListPrice(db, line.itemId));
     const effective = multiplyExactDecimal(unitPrice, subtractExactDecimal(hundred, discountPercent));
-    // Division by 100 is exact in decimal arithmetic: shift the exponent.
-    const effectiveUnitPrice: ExactDecimal = { mantissa: effective.mantissa, exponent: effective.exponent - 2 };
+    const effectiveUnitPrice = multiplyExactDecimal(effective, cent);
     const concededPerUnit = subtractExactDecimal(listPrice, effectiveUnitPrice);
     // Per-line clamp: negative concession (a price increase) never offsets
     // discounts on other lines.
-    if (concededPerUnit.mantissa <= 0n) continue;
+    if (concededPerUnit.coefficient <= 0n) continue;
     total = addExactDecimal(total, multiplyExactDecimal(concededPerUnit, parseExactDecimal(line.qty)));
   }
-  const rounded = roundHalfUpExactDecimal(total);
+  const rounded = roundHalfUpToMinorUnits(total, 0);
   if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) return Number.MAX_SAFE_INTEGER;
   return Number(rounded);
 }
@@ -508,6 +448,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
   if (!Array.isArray(input.payments) || input.payments.length === 0) throw new Error('payments required');
   assertSaleLineShape(input.lines);
   assertSalePaymentShape(input.payments);
+  assertFullActorContext(input.actorContext);
 
   let consumeInput: ApprovalConsumeInput | null = null;
   if (input.approval !== undefined) {
@@ -621,20 +562,39 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     }, 0);
     if (totalPaid + 1e-9 < total) throw new Error('payment total is less than sale total');
     const change = Math.max(0, totalPaid - total);
+    const exactTotals = exactSaleTotals(input.lines, input.payments);
+    assertStoredMoneyMatchesExact(total, exactTotals.collectibleMinor, 'total');
+    assertStoredMoneyMatchesExact(totalPaid, exactTotals.totalPaidMinor, 'totalPaid');
+    assertStoredMoneyMatchesExact(change, exactTotals.changeMinor, 'change');
     const refId = input.refId ?? nextDocumentRef(db, 'JL', input.locationId);
     db.prepare('INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(refId, input.idempotencyKey, input.locationId, input.cashSessionId, total, totalPaid, change, input.actor.id, input.deviceId);
     const movementIds: number[] = [];
+    const movementIdsByLine: number[] = [];
     input.lines.forEach((line, index) => {
       const posted = postSale(db, {
         itemId: line.itemId, locationId: input.locationId, qty: line.qty, unitPrice: line.unitPrice,
         discountPercent: line.discountPercent, actor: postingActor, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKey}:line:${index}`, refId, note: input.note,
       }, policy, auditContext);
+      if (posted.movementIds.length !== 1) throw new Error('sale line movement evidence invalid');
       movementIds.push(...posted.movementIds);
+      movementIdsByLine.push(posted.movementIds[0]);
     });
     const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
       .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`).lastInsertRowid));
+    postSaleAccountingJournal(db, {
+      refId,
+      locationId: input.locationId,
+      cashSessionId: input.cashSessionId,
+      actorContext: input.actorContext,
+      idempotencyKey: input.idempotencyKey,
+      lines: input.lines,
+      payments: input.payments,
+      movementIdsByLine,
+      ...(input.note === undefined ? {} : { note: input.note }),
+      ...(input.approval === undefined ? {} : { approvalId: input.approval.approvalId }),
+    });
     if (consumeInput !== null && input.approval !== undefined) {
       // consumeInput.actor is the validated server-side actor context snapshot;
       // approval input construction already rejected approval-bearing sales

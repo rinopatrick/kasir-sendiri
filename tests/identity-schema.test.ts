@@ -33,11 +33,11 @@ function seedIdentityGraph(db: DatabaseSync): void {
   `);
 }
 
-test('schema v6 creates auth and audit tables with immutable audit triggers', () => {
+test('schema v7 creates auth and audit tables with immutable audit triggers', () => {
   const db = new DatabaseSync(':memory:');
   applyMigrations(db);
   const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  assert.equal(version.user_version, 6);
+  assert.equal(version.user_version, 9);
   for (const table of ['auth_users', 'auth_roles', 'auth_sessions', 'auth_devices', 'approvals', 'audit_events']) {
     assert.ok(db.prepare('SELECT name FROM sqlite_master WHERE type = \'table\' AND name = ?').get(table), table);
   }
@@ -46,7 +46,7 @@ test('schema v6 creates auth and audit tables with immutable audit triggers', ()
   assert.throws(() => db.prepare('DELETE FROM audit_events').run(), /audit immutable/);
 });
 
-test('schema v6 creates the complete identity access table set with planned columns', () => {
+test('schema v7 creates the complete identity access table set with planned columns', () => {
   const db = openDb();
   const expectedColumns: Record<string, string[]> = {
     auth_users: ['id', 'username', 'display_name', 'status', 'password_verifier', 'pin_verifier', 'pin_enabled', 'must_change_password', 'location_scope_mode', 'auth_version', 'created_at', 'updated_at', 'disabled_at', 'disabled_reason'],

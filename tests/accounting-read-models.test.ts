@@ -37,6 +37,7 @@ function fixture(): { db: DatabaseSync; owner: ActorContext; cashier: ActorConte
   });
   db.prepare("INSERT INTO auth_roles(id, key, name, description, system, active) VALUES ('role-acct-local', 'acct_local', 'Local accounting reader', 'fixture', 0, 1)").run();
   db.prepare("INSERT INTO auth_role_permissions(role_id, permission_key, effect) VALUES ('role-acct-local', 'accounting.journal.read', 'allow')").run();
+  db.prepare("INSERT INTO auth_role_permissions(role_id, permission_key, effect) VALUES ('role-acct-local', 'accounting.reconciliation.read', 'allow')").run();
   db.prepare("INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES ('acct-local', 'role-acct-local', 'owner-1')").run();
   db.prepare("INSERT INTO items(id, sku, name, price) VALUES (11, 'SKU11', 'Item 11', 100000), (12, 'SKU12', 'Item 12', 50000)").run();
   db.prepare("INSERT INTO cash_sessions(id, location_id, cashier_id, opening_float, device_id, open_idempotency_key) VALUES (1, 1, 'cashier-1', 0, 'cashier-1-device', 'open-1')").run();

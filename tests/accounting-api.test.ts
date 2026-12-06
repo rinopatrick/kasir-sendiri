@@ -184,10 +184,16 @@ test('owner reads journal detail trial balance general ledger and inventory reco
   assert.equal(detail.json.lines.some((line: any) => line.accountCode === '1200' && line.debitMinor === '8000000'), true);
   assert.equal(detail.json.lines.every((line: any) => typeof line.debitMinor === 'string' && typeof line.creditMinor === 'string'), true);
 
-  const trialBalance = await call(port, 'GET', '/api/accounting/trial-balance?locationId=1', undefined, auth);
+  const trialBalance = await call(port, 'GET', '/api/accounting/trial-balance', undefined, auth);
   assert.equal(trialBalance.status, 200);
   assert.equal(trialBalance.json.totals.debitMinor, trialBalance.json.totals.creditMinor);
   assert.equal(trialBalance.json.rows.some((row: any) => row.accountCode === '1200'), true);
+
+  const locationTrialBalance = await call(port, 'GET', '/api/accounting/trial-balance?locationId=1', undefined, auth);
+  assert.equal(locationTrialBalance.status, 200);
+  assert.equal(locationTrialBalance.json.totals.debitMinor, '8000000');
+  assert.equal(locationTrialBalance.json.totals.creditMinor, '9600000');
+  assert.equal(locationTrialBalance.json.totals.balanced, false);
 
   const account = db.prepare(`SELECT id FROM accounting_accounts WHERE code = '1200'`).get() as { id: number };
   const gl = await call(port, 'GET', `/api/accounting/gl?accountId=${account.id}&locationId=1`, undefined, auth);
@@ -206,7 +212,7 @@ test('scoped accounting reader cannot open or list a cross-location transfer jou
   t.after(async () => { await close(server); });
   const { auth, actor } = await authenticate(port, db);
   const seeded = seedInventoryJournals(db, actor);
-  insertRole(db, 'scoped-accounting', ['accounting.journal.read']);
+  insertRole(db, 'scoped-accounting', ['accounting.journal.read', 'accounting.reconciliation.read']);
   insertUser(db, { id: 'scoped-accounting-user', username: 'scoped-accounting', roleKey: 'scoped-accounting', scopedLocationId: 1 });
   const scopedAuth = await loginUser(port, auth, 'scoped-accounting');
 
@@ -216,6 +222,24 @@ test('scoped accounting reader cannot open or list a cross-location transfer jou
   assert.equal(scopedList.status, 200);
   assert.equal(scopedList.json.entries.some((entry: any) => entry.journalId === seeded.transferJournalId), false);
   assert.equal(scopedList.json.entries.some((entry: any) => entry.journalId === seeded.purchaseJournalId), true);
+
+  const inventoryAccount = db.prepare(`SELECT id FROM accounting_accounts WHERE code = '1200'`).get() as { id: number };
+  const scopedGl = await call(port, 'GET', `/api/accounting/gl?accountId=${inventoryAccount.id}&locationId=1`, undefined, scopedAuth);
+  assert.equal(scopedGl.status, 200);
+  assert.equal(scopedGl.json.rows.every((row: any) => row.locationId === 1), true, 'scoped GL must never expose destination-location valuation through origin metadata');
+  assert.equal(scopedGl.json.rows.some((row: any) => row.journalId === seeded.transferJournalId && row.creditMinor !== '0'), true);
+
+  const foreignGl = await call(port, 'GET', `/api/accounting/gl?accountId=${inventoryAccount.id}&locationId=2`, undefined, scopedAuth);
+  assert.equal(foreignGl.status, 403);
+  const unfilteredGl = await call(port, 'GET', `/api/accounting/gl?accountId=${inventoryAccount.id}`, undefined, scopedAuth);
+  assert.equal(unfilteredGl.status, 403);
+  const scopedClearing = await call(port, 'GET', '/api/accounting/reconciliation/clearing?locationId=1', undefined, scopedAuth);
+  assert.equal(scopedClearing.status, 200);
+  assert.equal(scopedClearing.json.rows.every((row: any) => row.locationId === 1 || row.locationId === null), true);
+  const foreignClearing = await call(port, 'GET', '/api/accounting/reconciliation/clearing?locationId=2', undefined, scopedAuth);
+  assert.equal(foreignClearing.status, 403);
+  const unfilteredClearing = await call(port, 'GET', '/api/accounting/reconciliation/clearing', undefined, scopedAuth);
+  assert.equal(unfilteredClearing.status, 403);
 
   const ownerDetail = await call(port, 'GET', `/api/accounting/journal/${seeded.transferJournalId}`, undefined, auth);
   assert.equal(ownerDetail.status, 200);

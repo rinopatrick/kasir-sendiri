@@ -116,7 +116,7 @@ export function createAccount(db: DatabaseSync, actor: ActorContext, input: Crea
       outcome: 'success',
       after: {
         accountId: account.id,
-        accountCode: account.code,
+        accountRef: account.code,
         accountName: account.name,
         accountType: account.type,
         normalBalance: account.normalBalance,
@@ -156,8 +156,8 @@ export function setAccountActive(db: DatabaseSync, actor: ActorContext, accountI
       objectType: 'accounting_account',
       objectId: String(accountId),
       outcome: 'success',
-      before: { accountId: before.id, accountCode: before.code, active: before.active },
-      after: { accountId: after.id, accountCode: after.code, active: after.active, reason },
+      before: { accountId: before.id, accountRef: before.code, active: before.active },
+      after: { accountId: after.id, accountRef: after.code, active: after.active, reason },
     });
     return after;
   });

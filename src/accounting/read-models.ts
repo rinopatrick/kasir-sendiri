@@ -129,7 +129,7 @@ export function listJournalEntries(db: DatabaseSync, actor: ActorContext, filter
     const params: unknown[] = [id];
     if (filters.accountCode !== undefined) { lineFilters.push('account_code_snapshot = ?'); params.push(filters.accountCode); }
     if (filters.accountId !== undefined) { lineFilters.push('account_id = ?'); params.push(filters.accountId); }
-    if (filters.locationId !== undefined) { lineFilters.push('(location_id = ? OR origin_location_id = ?)'); params.push(filters.locationId, filters.locationId); }
+    if (filters.locationId !== undefined) { lineFilters.push('location_id = ?'); params.push(filters.locationId); }
     if (lineFilters.length === 0) return true;
     const match = db.prepare(`
       SELECT 1 AS found FROM accounting_journal_lines
@@ -165,7 +165,7 @@ function reportWhere(filters: ReportFilters): { where: string; params: unknown[]
   const params: unknown[] = [];
   if (filters.from !== undefined) { clauses.push('e.document_date >= ?'); params.push(filters.from); }
   if (filters.to !== undefined) { clauses.push('e.document_date <= ?'); params.push(filters.to); }
-  if (filters.locationId !== undefined) { clauses.push('(l.location_id = ? OR l.origin_location_id = ?)'); params.push(filters.locationId, filters.locationId); }
+  if (filters.locationId !== undefined) { clauses.push('l.location_id = ?'); params.push(filters.locationId); }
   return { where: clauses.length === 0 ? '' : `WHERE ${clauses.join(' AND ')}`, params };
 }
 
@@ -204,7 +204,7 @@ export function generalLedger(db: DatabaseSync, actor: ActorContext, filters: Re
   const params: unknown[] = [filters.accountId];
   if (filters.from !== undefined) { clauses.push('e.document_date >= ?'); params.push(filters.from); }
   if (filters.to !== undefined) { clauses.push('e.document_date <= ?'); params.push(filters.to); }
-  if (filters.locationId !== undefined) { clauses.push('(l.location_id = ? OR l.origin_location_id = ?)'); params.push(filters.locationId, filters.locationId); }
+  if (filters.locationId !== undefined) { clauses.push('l.location_id = ?'); params.push(filters.locationId); }
   const lineRows = rows<Record<string, unknown>>(db.prepare(`
     SELECT e.id AS journal_id, e.journal_no, e.source_type, e.source_id, e.document_date, e.posted_at,
       l.line_no, l.debit_minor, l.credit_minor, l.memo, l.location_id, l.origin_location_id, l.item_id

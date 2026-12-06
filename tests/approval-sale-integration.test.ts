@@ -964,3 +964,40 @@ test('policy hardened between consume preflight and posting binds inside the tra
   assert.equal(countSaleDocuments(context.db), 0);
   assert.equal(approvalStatus(context.db, approval.id), 'approved', 'policy rejection must not consume the approval');
 });
+
+test('sale idempotency conflict is classified before approval preflight so the approval is untouched', async (t) => {
+  const context = await approvalFixture(t);
+  const committedListPriceSale = {
+    locationId: 1,
+    cashSessionId: context.cashSessionId,
+    idempotencyKey: 'conflict-before-approval-preflight',
+    lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }],
+    payments: [{ channelCode: 'cash', amount: 12000 }],
+  };
+  const committed = await call(context.port, 'POST', '/api/sales', committedListPriceSale, context.cashierAuth);
+  assert.equal(committed.status, 201, `list-price seed sale failed: ${JSON.stringify(committed.json)}`);
+
+  const overrideSale = {
+    ...committedListPriceSale,
+    lines: [{ itemId: 1, qty: 1, unitPrice: 11000 }],
+    payments: [{ channelCode: 'cash', amount: 11000 }],
+    overrideReason: OVERRIDE_REASON,
+  };
+  const approval = await createAndApproveSaleOverride(context.port, context, overrideSale);
+  const before = approvalRow(context.db, approval.id);
+  const conflict = await call(context.port, 'POST', '/api/sales', {
+    ...overrideSale,
+    approval: { approvalId: approval.id, code: approval.code },
+  }, context.cashierAuth);
+
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.json.error, 'idempotency key conflict');
+  const after = approvalRow(context.db, approval.id);
+  assert.equal(after.status, 'approved');
+  assert.equal(Number(after.wrong_attempts), Number(before.wrong_attempts));
+  const validations = context.db.prepare(`
+    SELECT COUNT(*) AS count FROM audit_events
+    WHERE action = 'approval.consume_validated' AND approval_id = ?
+  `).get(approval.id) as { count: number };
+  assert.equal(Number(validations.count), 0, 'conflicting replay keys must fail before validation artifacts or audit side effects');
+});

@@ -7,6 +7,8 @@ import { applyMigrations } from '../src/db/schema.ts';
 import type { ActorContext } from '../src/identity/types.ts';
 import { postPurchase, type Actor } from '../src/posting.ts';
 import { approveOpeningBalanceBatch, createOpeningBalanceBatch } from '../src/accounting/cutover.ts';
+import { createAccount } from '../src/accounting/coa.ts';
+import { postSettlementEvidence, upsertChannelCustody } from '../src/accounting/custody.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { createServer } from '../src/server/http.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
@@ -172,4 +174,34 @@ test('api rejects malformed minor strings without creating correction journals o
   }
   const after = Number((db.prepare('SELECT COUNT(*) AS count FROM accounting_journal_entries').get() as { count: number }).count);
   assert.equal(after, before);
+});
+
+test('accounting audit payloads keep operational facts readable instead of redacting safe names', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const { actor } = await ownerFixture(db, port);
+  createAccount(db, actor, {
+    code: '6100', name: 'Biaya Operasional', type: 'expense', normalBalance: 'debit', reason: 'audit naming test',
+  });
+  postSettlementEvidence(db, actor, {
+    evidenceRef: 'audit-naming-settlement', channelCode: 'qris', bankId: 1, locationId: 1,
+    grossMinor: 1000n, feeMinor: 25n, netMinor: 975n, settledAt: '2026-01-02T03:04:05.000Z',
+    source: 'manual_evidence', idempotencyKey: 'audit-naming-settlement-1',
+  });
+  upsertChannelCustody(db, actor, { channelCode: 'qris', custody: 'bank_direct', bankId: 1, reason: 'audit naming test' });
+
+  const rows = db.prepare(`
+    SELECT action, before_json AS beforeJson, after_json AS afterJson
+    FROM audit_events WHERE action LIKE 'accounting.%' ORDER BY id
+  `).all() as Array<{ action: string; beforeJson: string | null; afterJson: string | null }>;
+  assert.equal(rows.length >= 5, true, 'fixture must exercise journal, COA, custody, and settlement accounting audits');
+  const redacted = rows.filter((row) => `${row.beforeJson ?? ''}${row.afterJson ?? ''}`.includes('[redacted]')).map((row) => row.action);
+  assert.deepEqual(redacted, [], 'safe operational accounting facts must use redaction-safe audit names');
+
+  const accountAudit = rows.find((row) => row.action === 'accounting.coa.create');
+  assert.equal(JSON.parse(String(accountAudit?.afterJson)).accountRef, '6100');
+  const custodyAudit = rows.find((row) => row.action === 'accounting.custody.upsert');
+  assert.equal(JSON.parse(String(custodyAudit?.afterJson)).paymentChannel, 'qris');
+  const settlementAudit = rows.find((row) => row.action === 'accounting.settlement_evidence.posted');
+  assert.equal(JSON.parse(String(settlementAudit?.afterJson)).paymentChannel, 'qris');
 });

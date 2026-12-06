@@ -73,6 +73,15 @@ function mappingFrom(row: Record<string, unknown>): ChannelCustodyMapping {
   };
 }
 
+function auditMapping(mapping: ChannelCustodyMapping): Record<string, unknown> {
+  return {
+    custodyId: mapping.id,
+    paymentChannel: mapping.channelCode,
+    custody: mapping.custody,
+    bankId: mapping.bankId,
+  };
+}
+
 export function getChannelCustody(db: DatabaseSync, channelCode: string): ChannelCustodyMapping {
   assertText(channelCode, 'channel code');
   const row = db.prepare('SELECT * FROM accounting_channel_custody_versions WHERE channel_code = ? AND active = 1')
@@ -109,8 +118,8 @@ export function upsertChannelCustody(db: DatabaseSync, actor: ActorContext, inpu
       objectType: 'accounting_channel_custody',
       objectId: id,
       outcome: 'success',
-      before,
-      after: { ...after, reason: input.reason },
+      before: before === null ? null : auditMapping(before),
+      after: { ...auditMapping(after), reason: input.reason },
     });
     return after;
   });
@@ -204,7 +213,7 @@ export function postSettlementEvidence(db: DatabaseSync, actor: ActorContext, in
           after: {
             evidenceId,
             evidenceRef: input.evidenceRef,
-            channelCode: input.channelCode,
+            paymentChannel: input.channelCode,
             bankId: input.bankId,
             locationId,
             grossMinor: input.grossMinor.toString(10),

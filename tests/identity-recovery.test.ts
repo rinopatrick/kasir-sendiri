@@ -599,6 +599,24 @@ test('recovery fails closed when another assigned role carries a deny that beats
   assertRecoveryLeftUserUntouched(db, 'usr_denied_role');
 });
 
+test('forensic audit records recovery-triggered identity seed effects without config values', () => {
+  const db = openDb();
+  const ownerPermission = PERMISSION_KEYS[PERMISSION_KEYS.length - 1];
+  db.prepare("DELETE FROM auth_role_permissions WHERE role_id = 'role-cashier'").run();
+  db.prepare("DELETE FROM auth_roles WHERE key = 'cashier'").run();
+  db.prepare("DELETE FROM auth_role_permissions WHERE role_id = 'role-owner' AND permission_key = ?").run(ownerPermission);
+  db.prepare("DELETE FROM auth_config WHERE key = 'password.minLength'").run();
+
+  recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  const event = db.prepare("SELECT after_json FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  const after = JSON.parse(String(event.after_json)) as { identitySeed?: Record<string, unknown> };
+  assert.deepEqual(after.identitySeed?.rolesAdded, ['cashier']);
+  assert.deepEqual(after.identitySeed?.ownerRolePermissionsAdded, [ownerPermission]);
+  assert.deepEqual(after.identitySeed?.configKeysAdded, ['password.minLength']);
+  assert.equal('configValues' in (after.identitySeed ?? {}), false);
+});
+
 test('successful recovery verifies effective access across every registry permission', () => {
   const db = openDb();
   insertDisabledUser(db, 'usr_effective_owner');

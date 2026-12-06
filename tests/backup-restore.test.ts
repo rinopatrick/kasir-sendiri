@@ -10,8 +10,10 @@ import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import type { ActorContext } from '../src/identity/types.ts';
 import {
   assertBackupCompatibility,
+  copyBackupToLocalDirectory,
   createLocalBackup,
   listBackups,
+  listBackupCopies,
   prepareRestoreIncarnation,
   releaseContinuityMarker,
   runRestoreFileDrill,
@@ -52,7 +54,7 @@ test('schema v7 creates backup inventory verification installation and continuit
   const db = openDb();
   assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 7);
   assert.equal(SCHEMA_VERSION, 7);
-  for (const table of ['installation_identity', 'backup_inventory', 'backup_verifications', 'restore_incarnations', 'continuity_markers']) {
+  for (const table of ['installation_identity', 'backup_inventory', 'backup_copies', 'backup_verifications', 'restore_incarnations', 'continuity_markers']) {
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table), table);
   }
   for (const trigger of ['backup_verifications_no_update', 'backup_verifications_no_delete']) {
@@ -97,7 +99,7 @@ test('cashier is denied backup create read verify drill and restore capabilities
     assert.throws(() => createLocalBackup(db, cashier, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' }), /backup\.create/);
     assert.throws(() => listBackups(db, cashier), /backup\.read/);
     assert.throws(() => verifyBackupSnapshot(db, cashier, backup.id), /backup\.verify/);
-    assert.throws(() => runRestoreFileDrill(db, cashier, backup.id, { scratchRoot: dir }), /backup\.drill/);
+    assert.throws(() => runRestoreFileDrill(db, cashier, backup.id, { scratchRoot: dir, appVersion: '0.1.0-test' }), /backup\.drill/);
     assert.throws(() => prepareRestoreIncarnation(db, cashier, { backupId: backup.id, incidentId: 'incident-1' }), /backup\.restore|owner/);
     const denied = db.prepare("SELECT action FROM audit_events WHERE outcome='denied' ORDER BY id").all() as Array<{ action: string }>;
     for (const action of ['backup.create', 'backup.read', 'backup.verify', 'backup.drill', 'backup.restore_prepare']) {
@@ -141,7 +143,7 @@ test('restore-file drill runs only on scratch copy and records semantic evidence
   try {
     const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
     const beforeHash = sha256(readFileSync(backup.snapshotPath));
-    const drill = runRestoreFileDrill(db, owner, backup.id, { scratchRoot: dir });
+    const drill = runRestoreFileDrill(db, owner, backup.id, { scratchRoot: dir, appVersion: '0.1.0-test' });
     assert.equal(drill.result, 'pass');
     assert.equal(drill.kind, 'restore_file_drill');
     assert.equal(drill.integrityOk, true);
@@ -166,7 +168,7 @@ test('installation mismatch guard fails closed', () => {
   try {
     const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
     db.prepare('UPDATE installation_identity SET installation_id=?').run(randomUUID());
-    assert.throws(() => runRestoreFileDrill(db, owner, backup.id, { scratchRoot: dir }), /installation mismatch/i);
+    assert.throws(() => runRestoreFileDrill(db, owner, backup.id, { scratchRoot: dir, appVersion: '0.1.0-test' }), /installation mismatch/i);
     const row = db.prepare('SELECT result,reason FROM backup_verifications WHERE backup_id=? ORDER BY id DESC LIMIT 1').get(backup.id) as { result: string; reason: string };
     assert.equal(row.result, 'fail');
     assert.match(row.reason, /installation mismatch/i);
@@ -188,6 +190,9 @@ test('restore preparation is fail-closed without authenticity and explicit risk 
   const dir = root();
   try {
     const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    assert.throws(() => prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'incident-1' }), /drill|verification/i);
+    assert.throws(() => prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'incident-1', ownerRiskAcceptance: { reason: 'owner-written drill review seam', witness: 'owner' } }), /drill|verification/i);
+    assert.equal(runRestoreFileDrill(db, owner, backup.id, { scratchRoot: dir, appVersion: '0.1.0-test' }).result, 'pass');
     assert.throws(() => prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'incident-1' }), /authenticity|provenance/i);
     const prepared = prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'incident-1', ownerRiskAcceptance: { reason: 'owner-written drill review seam', witness: 'owner' } });
     assert.equal(prepared.status, 'continuity_required');
@@ -201,5 +206,58 @@ test('restore preparation is fail-closed without authenticity and explicit risk 
     assert.equal(gate.state, 'released');
     const transitionAudit = db.prepare("SELECT outcome FROM audit_events WHERE action='backup.continuity_release' ORDER BY id DESC LIMIT 1").get() as { outcome: string };
     assert.equal(transitionAudit.outcome, 'success');
+  } finally { cleanup(dir); }
+});
+
+test('restore-file drill verifies source hash before opening scratch copy', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    const bytes = readFileSync(backup.snapshotPath);
+    bytes[10] ^= 1;
+    writeFileSync(backup.snapshotPath, bytes);
+    assert.throws(() => runRestoreFileDrill(db, owner, backup.id, { scratchRoot: dir, appVersion: '0.1.0-test' }), /hash|byte/i);
+    const row = db.prepare("SELECT result,reason,hash_match FROM backup_verifications WHERE backup_id=? AND verification_kind='restore_file_drill' ORDER BY id DESC LIMIT 1").get(backup.id) as { result: string; reason: string; hash_match: number };
+    assert.equal(row.result, 'fail');
+    assert.equal(row.hash_match, 0);
+    assert.match(row.reason, /hash|byte/i);
+  } finally { cleanup(dir); }
+});
+
+test('owner can create a tracked local working copy and copy verification evidence', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  const copyDir = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    const copy = copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: copyDir });
+    assert.notEqual(copy.copyPath, backup.snapshotPath);
+    assert.equal(copy.sha256, backup.snapshotSha256);
+    assert.equal(copy.status, 'verified');
+    assert.ok(existsSync(copy.copyPath));
+    assert.equal(sha256(readFileSync(copy.copyPath)), backup.snapshotSha256);
+    assert.equal(listBackupCopies(db, owner, backup.id).length, 1);
+    const verification = db.prepare('SELECT copy_id,result,hash_match FROM backup_verifications WHERE backup_id=? AND copy_id=?').get(backup.id, copy.id) as { copy_id: string; result: string; hash_match: number };
+    assert.equal(verification.result, 'pass');
+    assert.equal(verification.hash_match, 1);
+    const cashier = actor(db, 'cashier');
+    assert.throws(() => copyBackupToLocalDirectory(db, cashier, backup.id, { destinationRoot: copyDir }), /backup\.copy/);
+  } finally {
+    cleanup(dir);
+    cleanup(copyDir);
+  }
+});
+
+test('backup artifacts refuse network paths because V1 is local-only', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  try {
+    assert.throws(() => createLocalBackup(db, owner, { backupRoot: '//server/share', kind: 'manual', appVersion: '0.1.0-test' }), /local|network/i);
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    assert.throws(() => copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: '//server/share' }), /local|network/i);
   } finally { cleanup(dir); }
 });

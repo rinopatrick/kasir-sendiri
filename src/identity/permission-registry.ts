@@ -48,6 +48,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
   { key: 'backup.create', description: 'Create an installation backup.', status: 'active', remoteRestricted: true },
   { key: 'backup.read', description: 'Read backup inventory metadata.', status: 'active', remoteRestricted: true },
   { key: 'backup.verify', description: 'Verify backup snapshot integrity metadata.', status: 'active', remoteRestricted: true },
+  { key: 'backup.copy', description: 'Create tracked local working copies of a backup.', status: 'active', remoteRestricted: true },
   { key: 'backup.drill', description: 'Run non-production restore-file drills.', status: 'active', remoteRestricted: true },
   { key: 'backup.restore', description: 'Prepare restore incarnations and continuity controls.', status: 'active', remoteRestricted: true },
   { key: 'backup.export', description: 'Export backup bytes off-device.', status: 'reserved-future', remoteRestricted: true },
@@ -232,6 +233,12 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     surface: 'domain:backup.verify',
     permission: 'backup.verify',
     justification: 'Backup verification writes immutable evidence and must stay explicitly authorized.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:backup.copy',
+    permission: 'backup.copy',
+    justification: 'Copy replication is a sensitive lifecycle operation even when confined to local working media.',
   },
   {
     category: 'domain',

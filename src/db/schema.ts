@@ -418,9 +418,22 @@ CREATE TABLE backup_inventory (
 );
 CREATE INDEX backup_inventory_created_idx ON backup_inventory(created_at);
 CREATE INDEX backup_inventory_installation_idx ON backup_inventory(installation_id, created_at);
+CREATE TABLE backup_copies (
+  id TEXT PRIMARY KEY,
+  backup_id TEXT NOT NULL REFERENCES backup_inventory(id),
+  created_at TEXT NOT NULL,
+  created_by_user_id TEXT,
+  copy_path TEXT NOT NULL UNIQUE,
+  sha256 TEXT NOT NULL CHECK (length(sha256) = 64),
+  bytes INTEGER NOT NULL CHECK (bytes >= 0),
+  copy_kind TEXT NOT NULL CHECK (copy_kind IN ('local_working')),
+  status TEXT NOT NULL CHECK (status IN ('created','verified','failed','quarantined'))
+);
+CREATE INDEX backup_copies_backup_idx ON backup_copies(backup_id, created_at);
 CREATE TABLE backup_verifications (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   backup_id TEXT NOT NULL REFERENCES backup_inventory(id),
+  copy_id TEXT REFERENCES backup_copies(id),
   verified_at TEXT NOT NULL,
   actor_user_id TEXT,
   verification_kind TEXT NOT NULL CHECK (verification_kind IN ('snapshot','restore_file_drill')),

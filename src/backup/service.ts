@@ -34,8 +34,21 @@ export interface BackupRecord {
   retentionClass: string;
 }
 
+export interface BackupCopy {
+  id: string;
+  backupId: string;
+  createdAt: string;
+  createdByUserId: string | null;
+  copyPath: string;
+  sha256: string;
+  bytes: number;
+  copyKind: 'local_working';
+  status: string;
+}
+
 export interface VerificationResult {
   backupId: string;
+  copyId?: string | null;
   kind: 'snapshot' | 'restore_file_drill';
   result: 'pass' | 'fail' | 'blocked';
   reason: string | null;
@@ -96,9 +109,9 @@ function getBackup(db: DatabaseSync, id: string): BackupRecord {
 }
 function insertVerification(db: DatabaseSync, actor: ActorContext, result: VerificationResult): void {
   db.prepare(`INSERT INTO backup_verifications(
-    backup_id,verified_at,actor_user_id,verification_kind,hash_match,bytes_match,integrity_ok,foreign_key_ok,installation_match,schema_version,app_version,semantic_counts_json,result,reason
-  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    result.backupId, nowIso(), actor.userId, result.kind, result.hashMatch === null ? null : Number(result.hashMatch),
+    backup_id,copy_id,verified_at,actor_user_id,verification_kind,hash_match,bytes_match,integrity_ok,foreign_key_ok,installation_match,schema_version,app_version,semantic_counts_json,result,reason
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    result.backupId, result.copyId ?? null, nowIso(), actor.userId, result.kind, result.hashMatch === null ? null : Number(result.hashMatch),
     result.bytesMatch === null ? null : Number(result.bytesMatch), result.integrityOk === null ? null : Number(result.integrityOk),
     result.foreignKeyOk === null ? null : Number(result.foreignKeyOk), result.installationMatch === null ? null : Number(result.installationMatch),
     result.schemaVersion, result.appVersion, JSON.stringify(result.semanticCounts), result.result, result.reason,
@@ -113,11 +126,11 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
   const installId = installationId(db);
   const createdAt = nowIso();
   const bytes = db.serialize();
-  const directory = resolve(options.backupRoot, installId);
+  const directory = join(assertLocalWorkingPath(options.backupRoot), installId);
   mkdirSync(directory, { recursive: true });
   const snapshotPath = join(directory, `${id}.sqlite`);
   try {
-    writeFileSync(snapshotPath, bytes, { flag: 'wx' });
+    writeFileSync(snapshotPath, bytes, { flag: 'wx', mode: 0o600 });
     const snapshotSha256 = sha256(bytes);
     const manifest = {
       formatVersion: 1, backupId: id, installationId: installId, createdAt, kind,
@@ -125,16 +138,22 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
     };
     const manifestJson = canonicalJson(manifest);
     const manifestSha256 = canonicalPayloadHash(manifest);
-    db.prepare(`INSERT INTO backup_inventory(
-      id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_sha256,authenticity_status,retention_class
-    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-      id, installId, createdAt, actor.userId, kind, 'created', options.appVersion, SCHEMA_VERSION, snapshotPath, snapshotSha256, bytes.length, manifestJson, manifestSha256, 'unverified', 'interval',
-    );
-    const backup = getBackup(db, id);
-    writeAuditEvent(db, { actor, action: 'backup.create', objectType: 'backup', objectId: id, outcome: 'success', after: { kind, snapshotSha256, snapshotBytes: bytes.length, authenticityStatus: 'unverified' } });
-    return backup;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(`INSERT INTO backup_inventory(
+        id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_sha256,authenticity_status,retention_class
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        id, installId, createdAt, actor.userId, kind, 'created', options.appVersion, SCHEMA_VERSION, snapshotPath, snapshotSha256, bytes.length, manifestJson, manifestSha256, 'unverified', 'interval',
+      );
+      const backup = getBackup(db, id);
+      writeAuditEvent(db, { actor, action: 'backup.create', objectType: 'backup', objectId: id, outcome: 'success', after: { kind, snapshotSha256, snapshotBytes: bytes.length, authenticityStatus: 'unverified' } });
+      db.exec('COMMIT');
+      return backup;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
   } catch (error) {
-    if (error instanceof BackupError) throw error;
     rmSync(snapshotPath, { force: true });
     throw error;
   }
@@ -177,10 +196,10 @@ export function assertBackupCompatibility(
   if (manifest.appVersion !== current.appVersion) fail('app_version_mismatch', 'restore requires the same app version in V1');
 }
 
-function failedDrill(db: DatabaseSync, actor: ActorContext, backup: BackupRecord, reason: string, installationMatch: boolean | null): never {
+function failedDrill(db: DatabaseSync, actor: ActorContext, backup: BackupRecord, reason: string, installationMatch: boolean | null, detail: Partial<VerificationResult> = {}): never {
   insertVerification(db, actor, {
     backupId: backup.id, kind: 'restore_file_drill', result: 'fail', reason, hashMatch: null, bytesMatch: null,
-    integrityOk: null, foreignKeyOk: null, installationMatch, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {},
+    integrityOk: null, foreignKeyOk: null, installationMatch, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {}, ...detail,
   });
   writeAuditEvent(db, { actor, action: 'backup.drill', objectType: 'backup', objectId: backup.id, outcome: 'error', reason });
   fail('drill_failed', reason);
@@ -190,11 +209,11 @@ export function runRestoreFileDrill(
   db: DatabaseSync,
   actor: ActorContext,
   backupId: string,
-  options: { scratchRoot: string; appVersion?: string },
+  options: { scratchRoot: string; appVersion: string },
 ): VerificationResult {
   authorize(db, actor, 'backup.drill', 'backup.drill');
   const backup = getBackup(db, backupId);
-  const appVersion = options.appVersion ?? backup.appVersion;
+  const appVersion = options.appVersion;
   const currentInstallation = installationId(db);
   const installationMatch = backup.installationId === currentInstallation;
   if (!installationMatch) failedDrill(db, actor, backup, 'installation mismatch: backup belongs to a different installation', false);
@@ -208,7 +227,15 @@ export function runRestoreFileDrill(
   const scratchDir = resolve(options.scratchRoot, `drill-${randomUUID()}`);
   const scratchPath = join(scratchDir, 'candidate.sqlite');
   mkdirSync(scratchDir, { recursive: true });
+  let sourceHashMatch = false;
+  let sourceBytesMatch = false;
   try {
+    const sourceBytes = readFileSync(backup.snapshotPath);
+    sourceHashMatch = sha256(sourceBytes) === backup.snapshotSha256;
+    sourceBytesMatch = sourceBytes.length === backup.snapshotBytes;
+    if (!sourceHashMatch || !sourceBytesMatch) {
+      failedDrill(db, actor, backup, 'snapshot hash or byte size mismatch before scratch copy', true, { hashMatch: sourceHashMatch, bytesMatch: sourceBytesMatch });
+    }
     copyFileSync(backup.snapshotPath, scratchPath);
     const scratch = new DatabaseSync(scratchPath);
     try {
@@ -220,10 +247,11 @@ export function runRestoreFileDrill(
       const semanticCounts = {
         users: count('auth_users'), items: count('items'), movements: count('movements'), auditEvents: count('audit_events'), installationIdentityRows: count('installation_identity'),
       };
-      const pass = integrity && foreignKeys && semanticCounts.installationIdentityRows === 1;
+      const scratchInstallation = scratch.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
+      const pass = integrity && foreignKeys && semanticCounts.installationIdentityRows === 1 && scratchInstallation?.installation_id === backup.installationId;
       const result: VerificationResult = {
         backupId, kind: 'restore_file_drill', result: pass ? 'pass' : 'fail', reason: pass ? null : 'integrity, foreign-key, or installation identity semantic check failed',
-        hashMatch: true, bytesMatch: true, integrityOk: integrity, foreignKeyOk: foreignKeys, installationMatch: true, schemaVersion: actualVersion, appVersion, semanticCounts,
+        hashMatch: sourceHashMatch, bytesMatch: sourceBytesMatch, integrityOk: integrity, foreignKeyOk: foreignKeys, installationMatch: true, schemaVersion: actualVersion, appVersion, semanticCounts,
       };
       insertVerification(db, actor, result);
       writeAuditEvent(db, { actor, action: 'backup.drill', objectType: 'backup', objectId: backupId, outcome: 'success', after: { result: result.result, semanticCounts } });
@@ -255,6 +283,11 @@ export function prepareRestoreIncarnation(
   }
   const backup = getBackup(db, input.backupId);
   if (backup.installationId !== installationId(db)) fail('installation_mismatch', 'installation mismatch: restore preparation refused');
+  const passingDrill = db.prepare("SELECT 1 AS found FROM backup_verifications WHERE backup_id=? AND verification_kind='restore_file_drill' AND result='pass' ORDER BY id DESC LIMIT 1").get(backup.id);
+  if (!passingDrill) {
+    writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason: 'no passing non-production restore-file drill verification exists' });
+    fail('drill_required', 'a passing non-production restore-file drill verification is required before restore preparation');
+  }
   if (backup.authenticityStatus !== 'verified' && backup.authenticityStatus !== 'risk_accepted') {
     const acceptance = input.ownerRiskAcceptance;
     if (!acceptance || acceptance.reason.trim().length < 10 || acceptance.witness.trim().length === 0) {
@@ -293,6 +326,81 @@ export function releaseContinuityMarker(db: DatabaseSync, actor: ActorContext, i
   const row = db.prepare('SELECT id,state FROM continuity_markers WHERE incarnation_id=? AND marker_type=?').get(incarnationId, markerType) as { id: string; state: string } | undefined;
   if (!row) fail('marker_not_found', `continuity marker not found: ${markerType}`);
   if (row.state !== 'pending') fail('marker_not_pending', `continuity marker ${markerType} is ${row.state}`);
-  db.prepare('UPDATE continuity_markers SET state=?,released_at=?,released_by_user_id=? WHERE id=?').run('released', nowIso(), actor.userId, row.id);
-  writeAuditEvent(db, { actor, action: 'backup.continuity_release', objectType: 'restore_incarnation', objectId: incarnationId, outcome: 'success', after: { markerType, state: 'released' } });
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare('UPDATE continuity_markers SET state=?,released_at=?,released_by_user_id=? WHERE id=?').run('released', nowIso(), actor.userId, row.id);
+    writeAuditEvent(db, { actor, action: 'backup.continuity_release', objectType: 'restore_incarnation', objectId: incarnationId, outcome: 'success', after: { markerType, state: 'released' } });
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+function mapCopy(row: Record<string, unknown>): BackupCopy {
+  return {
+    id: String(row.id), backupId: String(row.backup_id), createdAt: String(row.created_at),
+    createdByUserId: row.created_by_user_id === null ? null : String(row.created_by_user_id), copyPath: String(row.copy_path),
+    sha256: String(row.sha256), bytes: Number(row.bytes), copyKind: 'local_working', status: String(row.status),
+  };
+}
+
+function assertLocalWorkingPath(path: string): string {
+  const resolved = resolve(path);
+  if (resolved.startsWith('\\') || resolved.startsWith('//')) fail('remote_path_refused', 'backup copies must remain on local working media; network paths are refused');
+  return resolved;
+}
+
+export function copyBackupToLocalDirectory(
+  db: DatabaseSync,
+  actor: ActorContext,
+  backupId: string,
+  options: { destinationRoot: string },
+): BackupCopy {
+  authorize(db, actor, 'backup.copy', 'backup.copy');
+  const backup = getBackup(db, backupId);
+  if (backup.installationId !== installationId(db)) fail('installation_mismatch', 'installation mismatch: backup copy refused');
+  const bytes = readFileSync(backup.snapshotPath);
+  const hashMatch = sha256(bytes) === backup.snapshotSha256;
+  const bytesMatch = bytes.length === backup.snapshotBytes;
+  if (!hashMatch || !bytesMatch) {
+    writeAuditEvent(db, { actor, action: 'backup.copy', objectType: 'backup', objectId: backupId, outcome: 'error', reason: 'source snapshot hash or byte size mismatch' });
+    fail('source_hash_mismatch', 'source snapshot hash or byte size mismatch; copy refused');
+  }
+  const id = randomUUID();
+  const directory = join(assertLocalWorkingPath(options.destinationRoot), backup.installationId);
+  mkdirSync(directory, { recursive: true });
+  const copyPath = join(directory, `${id}.sqlite`);
+  try {
+    writeFileSync(copyPath, bytes, { flag: 'wx', mode: 0o600 });
+    const reread = readFileSync(copyPath);
+    const verified = sha256(reread) === backup.snapshotSha256 && reread.length === backup.snapshotBytes;
+    const createdAt = nowIso();
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      db.prepare(`INSERT INTO backup_copies(id,backup_id,created_at,created_by_user_id,copy_path,sha256,bytes,copy_kind,status)
+        VALUES (?,?,?,?,?,?,?,?,?)`).run(id, backupId, createdAt, actor.userId, copyPath, backup.snapshotSha256, bytes.length, 'local_working', verified ? 'verified' : 'failed');
+      insertVerification(db, actor, {
+        backupId, copyId: id, kind: 'snapshot', result: verified ? 'pass' : 'fail', reason: verified ? null : 'copied bytes did not verify after write',
+        hashMatch: verified, bytesMatch: verified, integrityOk: null, foreignKeyOk: null, installationMatch: true, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {},
+      });
+      writeAuditEvent(db, { actor, action: 'backup.copy', objectType: 'backup_copy', objectId: id, outcome: verified ? 'success' : 'error', after: { backupId, sha256: backup.snapshotSha256, bytes: bytes.length, copyKind: 'local_working' } });
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+    if (!verified) fail('copy_verification_failed', 'copied bytes did not verify after write');
+    const row = db.prepare('SELECT * FROM backup_copies WHERE id=?').get(id) as Record<string, unknown>;
+    return mapCopy(row);
+  } catch (error) {
+    rmSync(copyPath, { force: true });
+    throw error;
+  }
+}
+
+export function listBackupCopies(db: DatabaseSync, actor: ActorContext, backupId: string): BackupCopy[] {
+  authorize(db, actor, 'backup.read', 'backup.read');
+  const rows = db.prepare('SELECT * FROM backup_copies WHERE backup_id=? ORDER BY created_at DESC,id DESC').all(backupId) as Array<Record<string, unknown>>;
+  return rows.map(mapCopy);
 }

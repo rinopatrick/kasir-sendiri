@@ -298,6 +298,76 @@ test('movement cost fields require inventory.cost.read in movement and stock-car
   assert.equal('unitCost' in cashierCardResponse.json.rows[0], false, 'stock-card rows must apply the same cost visibility filter');
 });
 
+function deepScanPayload(payload: unknown): { keys: string[]; values: unknown[] } {
+  const keys: string[] = [];
+  const values: unknown[] = [];
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const entry of node) walk(entry);
+      return;
+    }
+    if (typeof node === 'object' && node !== null) {
+      for (const [key, value] of Object.entries(node)) {
+        keys.push(key);
+        walk(value);
+      }
+      return;
+    }
+    values.push(node);
+  };
+  walk(payload);
+  return { keys, values };
+}
+
+test('bootstrap payload deep scan leaks no cost data or administrative metadata', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  insertTestUser(db, { id: 'usr_bootscan_cashier', username: 'bootscan-cashier' });
+  const cashierAuth = await loginTestUser(port, ownerAuth, 'bootscan-cashier');
+
+  // The scan is only meaningful if cost data actually exists in the database:
+  // the fixture purchase posts unit cost 8000 into the movement ledger.
+  const costRows = db.prepare('SELECT unit_cost FROM movements WHERE unit_cost IS NOT NULL').all() as Array<{ unit_cost: number }>;
+  assert.equal(costRows.length > 0, true, 'fixture must persist real cost rows for the scan to be non-vacuous');
+  const seededCosts = new Set(costRows.map((row) => Number(row.unit_cost)));
+  assert.equal(seededCosts.has(8000), true);
+
+  const cashierResponse = await call(port, 'GET', '/api/bootstrap', undefined, cashierAuth);
+  assert.equal(cashierResponse.status, 200);
+  const scan = deepScanPayload(cashierResponse.json);
+  const costKeys = scan.keys.filter((key) => /cost|hpp/i.test(key));
+  assert.deepEqual(costKeys, [], 'bootstrap must not carry any cost/HPP key for a user without inventory.cost.read');
+  for (const cost of seededCosts) {
+    assert.equal(
+      scan.values.some((value) => value === cost),
+      false,
+      `seeded cost value ${String(cost)} must not appear anywhere in the bootstrap payload`,
+    );
+  }
+
+  // Administrative metadata must be absent regardless of role: bootstrap is an
+  // operational payload, never an administration channel. Scanning the owner
+  // response too proves the absence is structural rather than permission luck.
+  const sensitiveExactKeys = new Set([
+    'password', 'passwordverifier', 'verifier', 'pinverifier', 'pin',
+    'secret', 'secrethash', 'tokenhash', 'csrf', 'csrftoken', 'csrfhash',
+  ]);
+  const adminCollectionKeys = new Set([
+    'users', 'audit', 'auditevents', 'devices', 'roles', 'permissions',
+    'sessions', 'approvals', 'authconfig', 'policyrules', 'permissionoverrides',
+  ]);
+  for (const [label, auth] of [['cashier', cashierAuth], ['owner', ownerAuth]] as const) {
+    const response = await call(port, 'GET', '/api/bootstrap', undefined, auth);
+    assert.equal(response.status, 200);
+    const deepScan = deepScanPayload(response.json);
+    const leakedSensitive = deepScan.keys.filter((key) => sensitiveExactKeys.has(key.toLowerCase()));
+    assert.deepEqual(leakedSensitive, [], `${label} bootstrap must not carry credential or token material keys`);
+    const leakedAdmin = deepScan.keys.filter((key) => adminCollectionKeys.has(key.toLowerCase()));
+    assert.deepEqual(leakedAdmin, [], `${label} bootstrap must not embed administrative collections or config`);
+  }
+});
+
 test('closing another user drawer requires drawer.close_other and denial is audited without mutation', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });

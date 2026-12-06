@@ -79,6 +79,10 @@ function sha256(bytes: Uint8Array): string {
 function sha256Text(text: string): string {
   return createHash('sha256').update(text, 'utf8').digest('hex');
 }
+function sqlitePathLiteral(path: string): string {
+  if (path.includes('\0')) fail('invalid_backup_path', 'backup path must not contain NUL');
+  return `'${path.replace(/'/g, "''")}'`;
+}
 function nowIso(): string {
   return new Date().toISOString();
 }
@@ -143,13 +147,14 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
   const id = randomUUID();
   const installId = installationId(db);
   const createdAt = nowIso();
-  const bytes = db.serialize();
   const directory = join(assertLocalWorkingPath(options.backupRoot), installId);
   mkdirSync(directory, { recursive: true });
   const snapshotPath = join(directory, `${id}.sqlite`);
   const manifestPath = join(directory, `${id}.manifest.json`);
   try {
-    writeFileSync(snapshotPath, bytes, { flag: 'wx', mode: 0o600 });
+    writeFileSync(snapshotPath, new Uint8Array(), { flag: 'wx', mode: 0o600 });
+    db.exec(`VACUUM INTO ${sqlitePathLiteral(snapshotPath)}`);
+    const bytes = readFileSync(snapshotPath);
     const snapshotSha256 = sha256(bytes);
     const manifest = {
       formatVersion: 1, backupId: id, installationId: installId, createdAt, kind,

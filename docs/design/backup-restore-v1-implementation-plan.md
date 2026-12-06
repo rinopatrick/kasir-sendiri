@@ -9,7 +9,7 @@ This slice implements only conservative/fail-closed engineering primitives from 
 ## In scope
 
 1. Schema v7 backup inventory metadata: installation identity, manifest hash, snapshot hash/bytes, schema/app versions, authenticity state, retention/investigation-hold fields.
-2. Local-only snapshot creation through SQLite serialization into a caller-supplied local directory. No plaintext export API, cloud dependency, remote restore, or bytes-leaving-device flow.
+2. Local-only snapshot creation through SQLite `VACUUM INTO` into a caller-supplied local directory. No plaintext export API, cloud dependency, remote restore, or bytes-leaving-device flow.
 3. Backup metadata listing and snapshot verification evidence.
 4. Non-production restore-file drill on a scratch copy only: hash, installation match, strict same schema/app compatibility, `integrity_check`, `foreign_key_check`, and semantic counts.
 5. Permission and audit skeleton using exact backup capabilities. Default role seed leaves sensitive backup capabilities owner-only until the exact matrix is owner-approved.

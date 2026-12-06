@@ -45,6 +45,12 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
   { key: 'audit.read', description: 'Read audit events.', status: 'active', remoteRestricted: true },
   { key: 'audit.export', description: 'Export audit events.', status: 'active', remoteRestricted: true },
   { key: 'remote.admin', description: 'Use remote-restricted administrative capabilities from a non-loopback session.', status: 'active', remoteRestricted: false },
+  { key: 'piutang.reminder.view', description: 'Read receivable reminder digests and open reminder state.', status: 'active', remoteRestricted: false },
+  { key: 'piutang.reminder.configure', description: 'Configure receivable reminder schedule, buckets, and privacy mode.', status: 'active', remoteRestricted: true },
+  { key: 'piutang.reminder.manage_recipients', description: 'Pair, edit, and revoke receivable reminder recipients.', status: 'active', remoteRestricted: true },
+  { key: 'piutang.followup.create', description: 'Record receivable follow-up or promise-to-pay facts.', status: 'active', remoteRestricted: false },
+  { key: 'piutang.payment.create', description: 'Record receivable payments from reminder follow-up.', status: 'reserved-future', remoteRestricted: false },
+  { key: 'customer.credit_hold.write', description: 'Hold or unhold customer credit.', status: 'reserved-future', remoteRestricted: true },
   { key: 'backup.create', description: 'Create an installation backup.', status: 'reserved-future', remoteRestricted: true },
   { key: 'backup.restore', description: 'Restore an installation backup.', status: 'reserved-future', remoteRestricted: true },
 ]);
@@ -82,6 +88,8 @@ export const LOCATION_REQUIRED_PERMISSION_KEYS: readonly string[] = Object.freez
   'drawer.close_other',
   'sale.create',
   'sale.price_override',
+  'piutang.reminder.view',
+  'piutang.followup.create',
 ]);
 
 export const ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntries([
@@ -216,6 +224,30 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     surface: 'session:remote-restriction',
     permission: 'remote.admin',
     justification: 'Remote-admin is an authorization modifier for non-loopback administrative and sensitive capabilities.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:piutang.reminder.digest-read',
+    permission: 'piutang.reminder.view',
+    justification: 'Reminder digest service requires exact scoped read capability independent of route shape.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:piutang.reminder.configure',
+    permission: 'piutang.reminder.configure',
+    justification: 'Reminder configuration mutation requires exact configure capability independent of route shape.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:piutang.reminder.manage-recipients',
+    permission: 'piutang.reminder.manage_recipients',
+    justification: 'Recipient pairing and revocation require exact recipient administration capability independent of route shape.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:piutang.followup.create',
+    permission: 'piutang.followup.create',
+    justification: 'Follow-up facts require exact create capability independent of route shape.',
   },
   {
     category: 'system-process',

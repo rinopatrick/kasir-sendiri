@@ -38,7 +38,10 @@ const EXPECTED_PERMISSION_KEYS = [
   'auth.user.read', 'auth.user.manage', 'auth.role.read', 'auth.role.manage', 'auth.permission.manage',
   'auth.session.read_self', 'auth.session.logout_self', 'auth.secret.change_self',
   'auth.device.read', 'auth.device.manage', 'auth.session.revoke_other', 'auth.config.manage', 'auth.policy.read', 'auth.policy.manage',
-  'audit.read', 'audit.export', 'remote.admin', 'backup.create', 'backup.restore',
+  'audit.read', 'audit.export', 'remote.admin',
+  'piutang.reminder.view', 'piutang.reminder.configure', 'piutang.reminder.manage_recipients', 'piutang.followup.create',
+  'piutang.payment.create', 'customer.credit_hold.write',
+  'backup.create', 'backup.restore',
 ];
 
 const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
@@ -57,6 +60,8 @@ const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
   'drawer.close_other',
   'sale.create',
   'sale.price_override',
+  'piutang.reminder.view',
+  'piutang.followup.create',
 ];
 
 const SELF_KEYS = ['auth.session.read_self', 'auth.session.logout_self', 'auth.secret.change_self'];
@@ -68,6 +73,7 @@ const ADMIN_KEYS = [
   'drawer.read', 'drawer.open', 'drawer.close',
   'sale.create',
   'approval.request', 'approval.read',
+  'piutang.reminder.view', 'piutang.reminder.configure', 'piutang.reminder.manage_recipients', 'piutang.followup.create',
   'auth.user.read', 'auth.user.manage',
   'auth.device.read', 'auth.device.manage',
 ];
@@ -531,6 +537,10 @@ test('internal surface registry explicitly models permissioned and justified unp
     { category: 'domain', surface: 'domain:sale.price-override', permission: 'sale.price_override' },
     { category: 'domain', surface: 'domain:auth.session.revoke-other', permission: 'auth.session.revoke_other' },
     { category: 'authorization-modifier', surface: 'session:remote-restriction', permission: 'remote.admin' },
+    { category: 'domain', surface: 'domain:piutang.reminder.digest-read', permission: 'piutang.reminder.view' },
+    { category: 'domain', surface: 'domain:piutang.reminder.configure', permission: 'piutang.reminder.configure' },
+    { category: 'domain', surface: 'domain:piutang.reminder.manage-recipients', permission: 'piutang.reminder.manage_recipients' },
+    { category: 'domain', surface: 'domain:piutang.followup.create', permission: 'piutang.followup.create' },
     { category: 'system-process', surface: 'process:startup-migration-seed', permission: null },
     { category: 'development-harness', surface: 'scripts/posting-gate.ts', permission: null },
     { category: 'public-local-break-glass', surface: 'scripts/recover-owner.ts', permission: null },

@@ -108,6 +108,8 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntries([
   { method: 'PATCH', path: '/api/piutang/reminders/config', permission: 'piutang.reminder.configure' },
   { method: 'GET', path: '/api/piutang/reminders/recipients', permission: 'piutang.reminder.manage_recipients' },
   { method: 'POST', path: '/api/piutang/reminders/recipients', permission: 'piutang.reminder.manage_recipients' },
+  { method: 'POST', path: '/api/piutang/reminders/recipients/:id/revoke', permission: 'piutang.reminder.manage_recipients' },
+  { method: 'POST', path: '/api/piutang/reminders/run', permission: 'piutang.reminder.configure' },
   { method: 'POST', path: '/api/piutang/reminders/snoozes', permission: 'piutang.reminder.view' },
   { method: 'POST', path: '/api/piutang/followups', permission: 'piutang.followup.create' },
 ]);

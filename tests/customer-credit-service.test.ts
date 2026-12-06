@@ -130,3 +130,33 @@ test('denied cashier admin-only mutations fail closed without partial writes', (
   assert.equal(getCustomerDetail(db, actor, customer.id).creditPolicy.creditEnabled, false);
   db.close();
 });
+
+test('global and tier credit policy configuration persist tri-state enforcement matrix with audit', async () => {
+  const { updateGlobalCreditPolicy, updateTierCreditPolicy, saveCustomerTier } = await import('../src/customer-credit/service.ts');
+  const { db, actor } = fixture('admin');
+  const global = updateGlobalCreditPolicy(db, actor, {
+    defaultDueDays: 10,
+    dimensions: {
+      max_outstanding_amount: { value: '1000000', action: 'warn' },
+      max_open_document_count: { value: 3, action: 'block' },
+      max_overdue_days: { value: 7, action: 'warn' },
+    },
+  });
+  assert.equal(global.dimensions.max_outstanding_amount.value, '1000000');
+  const tier = saveCustomerTier(db, actor, { code: 'institusi', name: 'Institusi', description: 'customer organisasi' });
+  assert.equal(tier.code, 'institusi');
+  const tierPolicy = updateTierCreditPolicy(db, actor, tier.id as string, {
+    defaultDueDays: 30,
+    defaultCreditEnabled: 'enabled',
+    dimensions: {
+      max_outstanding_amount: { limit: { mode: 'value', value: '5000000' }, action: 'block' },
+      max_open_document_count: { limit: { mode: 'inherit', value: null }, action: 'inherit' },
+      max_overdue_days: { limit: { mode: 'unlimited', value: null }, action: 'allow' },
+    },
+  });
+  assert.equal(tierPolicy.defaultDueDays, 30);
+  assert.equal(tierPolicy.defaultCreditEnabled, 'enabled');
+  const audits = db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action IN ('customer.credit_global_policy.update','customer.tier.write','customer.credit_tier_policy.update')").get() as { count: number };
+  assert.equal(audits.count, 3);
+  db.close();
+});

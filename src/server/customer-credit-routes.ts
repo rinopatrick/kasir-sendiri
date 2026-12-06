@@ -1,4 +1,4 @@
-import { createCustomer, evaluateCustomerCredit, getCustomerDetail, listCustomers, saveContactPerson, setManualHold, updateCreditPolicy, updateCustomer } from '../customer-credit/service.ts';
+import { createCustomer, evaluateCustomerCredit, getCustomerDetail, listCustomers, saveContactPerson, saveCustomerTier, setManualHold, updateCreditPolicy, updateCustomer, updateGlobalCreditPolicy, updateTierCreditPolicy } from '../customer-credit/service.ts';
 import { ApiError, type RouteContext, type RouteDefinition } from './router.ts';
 
 function actor(context: RouteContext) {
@@ -39,5 +39,8 @@ export function customerCreditRoutes(): RouteDefinition[] {
     route('PATCH', '/api/customers/:id/credit-policy', 'customer.credit_policy.write', true, (c) => handle(() => updateCreditPolicy(c.db, actor(c), c.params.id!, body(c)))),
     route('POST', '/api/customers/:id/hold', 'customer.credit_hold.write', true, (c) => handle(() => setManualHold(c.db, actor(c), c.params.id!, body(c)))),
     route('POST', '/api/customers/:id/credit-evaluation', 'customer.credit_evaluation.create', true, (c) => handle(() => evaluateCustomerCredit(c.db, actor(c), c.params.id!, body(c) as never))),
+    route('PATCH', '/api/customer-credit-global-policy', 'customer.credit_policy.write', true, (c) => handle(() => updateGlobalCreditPolicy(c.db, actor(c), body(c)))),
+    route('POST', '/api/customer-tiers', 'customer.write', true, (c) => handle(() => saveCustomerTier(c.db, actor(c), body(c)))),
+    route('PATCH', '/api/customer-tiers/:id/credit-policy', 'customer.credit_policy.write', true, (c) => handle(() => updateTierCreditPolicy(c.db, actor(c), c.params.id!, body(c)))),
   ];
 }

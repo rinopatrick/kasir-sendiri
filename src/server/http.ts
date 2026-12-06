@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import { rupiahToMinorUnits } from '../accounting/money.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   AdminServiceError,
@@ -1193,10 +1194,27 @@ function buildAccountingJournalApprovalInput(db: DatabaseSync, rawPayload: unkno
   return { payload, summary: { journalNo: journal.journal_no, locationCount: locationIds.length, totalDebitMinor: payload.totalDebitMinor } };
 }
 
+
+function buildDrawerVarianceApprovalInput(db: DatabaseSync, rawPayload: unknown, reason: string): ValidatedApprovalPayload {
+  if (typeof rawPayload !== 'object' || rawPayload === null || Array.isArray(rawPayload)) throw new TypeError('approval payload must be an object');
+  const raw = rawPayload as Record<string, unknown>;
+  for (const key of Object.keys(raw)) if (!['drawerId', 'decision'].includes(key)) throw new TypeError('drawer variance approval payload contains unknown fields');
+  const drawerId = Number(raw.drawerId);
+  if (!Number.isSafeInteger(drawerId) || drawerId <= 0) throw new TypeError('drawer id invalid');
+  const decision = String(raw.decision);
+  if (!['accept_short', 'accept_over', 'no_variance'].includes(decision)) throw new TypeError('drawer variance decision invalid');
+  const session = db.prepare('SELECT location_id, difference FROM cash_sessions WHERE id = ? AND closed_at IS NOT NULL').get(drawerId) as { location_id: number; difference: number } | undefined;
+  if (!session) throw new TypeError('closed drawer session not found');
+  const varianceMinor = rupiahToMinorUnits(session.difference).toString(10);
+  const payload = { drawerId, locationId: session.location_id, varianceMinor, decision, reason };
+  return { payload, summary: { drawerId, locationId: session.location_id, varianceMinor, decision } };
+}
+
 const APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, ApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': buildSalePriceOverrideApprovalInput,
   'accounting.journal.reverse': (db, rawPayload, reason) => buildAccountingJournalApprovalInput(db, rawPayload, reason, 'accounting.journal.reverse'),
   'accounting.journal.correct': (db, rawPayload, reason) => buildAccountingJournalApprovalInput(db, rawPayload, reason, 'accounting.journal.correct'),
+  'accounting.drawer_variance_decision': buildDrawerVarianceApprovalInput,
 });
 
 function handleRequestApproval(context: RouteContext): { status: number; body: unknown } {

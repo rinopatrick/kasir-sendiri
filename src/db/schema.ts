@@ -2,8 +2,9 @@ import type { DatabaseSync } from 'node:sqlite';
 import { MIGRATION_0007 } from './accounting-migration.ts';
 import { MIGRATION_0008 } from './accounting-cutover-migration.ts';
 import { MIGRATION_0009 } from './bundle-out-guard-migration.ts';
+import { MIGRATION_0012 } from './customer-credit-migration.ts';
 
-export const SCHEMA_VERSION = 11;
+export const SCHEMA_VERSION = 12;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -670,6 +671,7 @@ export function applyMigrations(db: DatabaseSync): void {
     if (versionInTransaction < 9) db.exec(MIGRATION_0009);
     if (versionInTransaction < 10) db.exec(MIGRATION_0010);
     if (versionInTransaction < 11) db.exec(MIGRATION_0011);
+    if (versionInTransaction < 12) db.exec(MIGRATION_0012);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

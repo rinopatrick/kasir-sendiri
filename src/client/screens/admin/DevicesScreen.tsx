@@ -3,6 +3,7 @@ import { createAdminDeviceEnrollment, listAdminDevices, revokeAdminDevice } from
 import { actorScopeKey, hasPermission, humanizeApiError } from '../../auth.ts';
 import { formatDateTime } from '../../format.ts';
 import type { AdminDevice, AuthMe, DeviceEnrollmentResponse, DeviceType, LocationRow } from '../../types.ts';
+import { focusIdFromSearch } from './admin-model.ts';
 import { AdminLocationControl } from './AdminLocationControl.tsx';
 import {
   REVOKE_DEVICE_CONFIRMATION_COPY,
@@ -193,10 +194,10 @@ function RevokeDevicePanel({ device, me, onRevoked }: {
   </div>;
 }
 
-export function DevicesScreen({ me, locations }: { me: AuthMe; locations: readonly LocationRow[] }) {
+export function DevicesScreen({ me, locations, routeSearch }: { me: AuthMe; locations: readonly LocationRow[]; routeSearch: string }) {
   const scopeKey = actorScopeKey(me);
   const [devices, setDevices] = useState<AdminDevice[]>([]);
-  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(() => focusIdFromSearch(routeSearch));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -227,6 +228,14 @@ export function DevicesScreen({ me, locations }: { me: AuthMe; locations: readon
     // scopeKey is the explicit invalidation boundary for actor/user/device/permission changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey, reloadGeneration]);
+
+  // Audit drill-down deep-links carry the exact object id in the focus route
+  // parameter. Applying it is selection-only: if the device is not visible in
+  // this actor's rows the ordinary load reconciliation falls back honestly.
+  useEffect(() => {
+    const focus = focusIdFromSearch(routeSearch);
+    if (focus !== null) setSelectedDeviceId(focus);
+  }, [routeSearch]);
 
   const selectedDevice = devices.find((device) => device.id === selectedDeviceId) ?? null;
 

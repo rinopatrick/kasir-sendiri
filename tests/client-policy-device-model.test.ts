@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { visibleModuleHrefs } from '../src/client/auth.ts';
 import {
   normalizeIntegerMinorText,
@@ -208,6 +209,104 @@ test('effective preview ignores inactive nonmatching and location-inapplicable r
     thresholdExceeded: null,
     explanation: 'Tidak ada kebijakan aktif yang cocok; preview tidak menemukan keberatan kebijakan. Permission tetap diperiksa server.',
   });
+});
+
+test('effective preview never lets an inactive role make rules effective when the catalog proves it inactive', () => {
+  // The server evaluates role-subject rules against the user's ACTIVE roles
+  // only. A preview that matches on any supplied role id would present an
+  // approval/deny obligation the server will never enforce — or vice versa —
+  // so catalog-proven inactive roles are excluded from matching.
+  const roleRule = policy({ id: 'pol_role', subjectType: 'role', subjectId: 'role-dormant', deny: true, requiresApproval: false });
+  const result = previewPolicyDecision({
+    policies: [roleRule],
+    actionType: 'sale.price_override',
+    userId: '',
+    roleIds: ['role-dormant'],
+    activeRoleIds: ['role-cashier'],
+    locationId: null,
+    amountMinor: '1',
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.rule, null, 'inactive role must not make the rule a candidate');
+  assert.equal(result.decision, 'allow');
+
+  const activeResult = previewPolicyDecision({
+    policies: [roleRule],
+    actionType: 'sale.price_override',
+    userId: '',
+    roleIds: ['role-dormant'],
+    activeRoleIds: ['role-dormant', 'role-cashier'],
+    locationId: null,
+    amountMinor: '1',
+  });
+  assert.equal(activeResult.ok, true);
+  if (!activeResult.ok) return;
+  assert.equal(activeResult.rule?.id, 'pol_role', 'catalog-proven active roles still match exactly');
+  assert.equal(activeResult.decision, 'deny');
+});
+
+test('effective preview with an empty active-role catalog entry matches no role rule at all', () => {
+  const roleRule = policy({ id: 'pol_role', subjectType: 'role', subjectId: 'role-cashier', deny: true, requiresApproval: false });
+  const result = previewPolicyDecision({
+    policies: [roleRule],
+    actionType: 'sale.price_override',
+    userId: '',
+    roleIds: ['role-cashier'],
+    activeRoleIds: [],
+    locationId: null,
+    amountMinor: '1',
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.rule, null, 'a present-but-empty active set is authoritative: nothing matches');
+});
+
+test('effective preview without catalog data treats exact typed role ids as active rather than dropping them silently', () => {
+  // When the role catalog is lawfully unavailable the client cannot disprove
+  // active status; the honest simulation treats operator-entered exact ids as
+  // active and the UI copy says the server still evaluates active roles only.
+  const roleRule = policy({ id: 'pol_role', subjectType: 'role', subjectId: 'role-cashier', deny: true, requiresApproval: false });
+  const result = previewPolicyDecision({
+    policies: [roleRule],
+    actionType: 'sale.price_override',
+    userId: '',
+    roleIds: ['role-cashier'],
+    locationId: null,
+    amountMinor: '1',
+  });
+  assert.equal(result.ok, true);
+  if (!result.ok) return;
+  assert.equal(result.rule?.id, 'pol_role');
+});
+
+test('effective preview fails closed like the server on malformed persisted limit text instead of crashing', () => {
+  // BigInt() throws synchronously on malformed integer text. Persisted
+  // corrupt rows cannot be excluded with certainty, and the server fails
+  // closed on them — the preview must mirror that decision rather than crash
+  // the React render.
+  for (const malformed of ['bukan-angka', '12.5', '1e5', '', ' 10000', '10000 ']) {
+    const corruptRule = policy({ id: 'pol_corrupt', subjectType: 'global', limitValue: malformed, deny: true, requiresApproval: false });
+    const result = previewPolicyDecision({
+      policies: [corruptRule],
+      actionType: 'sale.price_override',
+      userId: '',
+      roleIds: [],
+      locationId: null,
+      amountMinor: '999999999',
+    });
+    assert.equal(result.ok, true, `malformed limit ${JSON.stringify(malformed)} must not throw`);
+    if (!result.ok) continue;
+    assert.equal(result.decision, 'deny', 'server fail-closed mirror: malformed limit means the action is denied');
+    assert.equal(result.rule?.id, 'pol_corrupt');
+    assert.match(result.explanation, /fail-closed|malformed/i);
+  }
+});
+
+test('policy preview role multi-select only offers active roles and explains the server semantic', () => {
+  const source = readFileSync(new URL('../src/client/screens/admin/PoliciesScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(/roles\.filter\([^)]*\.active\)/u.test(source) || source.includes('.filter((role) => role.active)'), 'preview multi-select must omit inactive roles because the server never evaluates them');
+  assert.ok(source.includes('activeRoleIds'), 'preview evaluation must receive the catalog-proven active role set');
 });
 
 test('fresh enrollment plaintext is visible only for the exact fresh response object and never survives cloning or rehydration', () => {

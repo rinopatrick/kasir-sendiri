@@ -201,10 +201,13 @@ function auditHistoryTarget(objectType: string, objectId: string): AuditObjectDr
 
 /**
  * Chooses the most useful existing surface for a recognized audit object.
- * Approval objects deep-link to the approval detail focus route. Objects with
- * a real administration/operations module link there; objects without a detail
- * module drill into a filtered audit history for that exact object rather
- * than becoming dead text.
+ * Approval objects deep-link to the approval detail focus route. Identity
+ * administration objects deep-link into their module with the exact object id
+ * in the shared `focus` route parameter — the screens resolve it against
+ * their rows and fall back to ordinary module browsing when the object is not
+ * visible to this actor. Objects without a focus-capable surface link to
+ * their module; objects without any detail module drill into a filtered
+ * audit history for that exact object rather than becoming dead text.
  */
 export function auditObjectDrillTarget(
   event: Pick<AuditEventRow, 'objectType' | 'objectId' | 'approvalId'>,
@@ -221,11 +224,22 @@ export function auditObjectDrillTarget(
   }
   if (event.objectType === null || event.objectType === '' || event.objectId === null || event.objectId === '') return null;
 
+  const focusedModuleTargets: Record<string, { base: string; noun: string; requiredPermission: string }> = {
+    auth_user: { base: '#/admin/users', noun: 'pengguna', requiredPermission: 'auth.user.read' },
+    auth_role: { base: '#/admin/roles', noun: 'peran', requiredPermission: 'auth.role.read' },
+    auth_policy_rule: { base: '#/admin/policies', noun: 'kebijakan', requiredPermission: 'auth.policy.read' },
+    auth_device: { base: '#/admin/devices', noun: 'perangkat', requiredPermission: 'auth.device.read' },
+  };
+  const focused = focusedModuleTargets[event.objectType];
+  if (focused !== undefined) {
+    return {
+      href: `${focused.base}?focus=${encodeURIComponent(event.objectId)}`,
+      label: `Buka ${focused.noun} ${event.objectId}`,
+      requiredPermission: focused.requiredPermission,
+    };
+  }
+
   const moduleTargets: Record<string, Omit<AuditObjectDrillTarget, 'href'> & { href: string }> = {
-    auth_user: { href: '#/admin/users', label: 'Buka modul pengguna', requiredPermission: 'auth.user.read' },
-    auth_role: { href: '#/admin/roles', label: 'Buka modul peran', requiredPermission: 'auth.role.read' },
-    auth_policy_rule: { href: '#/admin/policies', label: 'Buka modul kebijakan', requiredPermission: 'auth.policy.read' },
-    auth_device: { href: '#/admin/devices', label: 'Buka modul perangkat', requiredPermission: 'auth.device.read' },
     auth_device_enrollment: { href: '#/admin/devices', label: 'Buka modul perangkat', requiredPermission: 'auth.device.read' },
     inventory_item: { href: '#/stok', label: 'Buka modul stok', requiredPermission: 'inventory.stock.read' },
   };
@@ -236,4 +250,72 @@ export function auditOutcomeLabel(outcome: AuditOutcome): string {
   if (outcome === 'success') return 'sukses';
   if (outcome === 'denied') return 'ditolak';
   return 'error';
+}
+
+// ---------------------------------------------------------------------------
+// Generation-guarded audit search
+// ---------------------------------------------------------------------------
+
+export type AuditSearchOutcome =
+  | { type: 'success'; rows: AuditEventRow[] }
+  | { type: 'failure'; error: unknown };
+
+export interface AuditSearchRunner {
+  /**
+   * Starts one search. Resolves true when this request's outcome was applied
+   * as the authoritative latest state; resolves false when the completion was
+   * dropped because a newer search (or invalidation) superseded it.
+   */
+  search: (query: string) => Promise<boolean>;
+  /** Drops every in-flight completion, e.g. when the screen unmounts. */
+  invalidate: () => void;
+}
+
+/**
+ * Deterministic audit search sequencing. Filter changes, hash transitions,
+ * resets, and manual reloads can all overlap in flight; only the newest
+ * started request may settle events/error/loading/selection. A superseded
+ * completion is dropped entirely — it never re-toggles loading, never
+ * replaces newer rows, and never surfaces a stale error. The server remains
+ * the authority for the data itself; this guard only makes the client-side
+ * application order match the operator's most recent intent.
+ */
+export function createAuditSearchRunner(deps: {
+  fetchEvents: (query: string) => Promise<AuditEventRow[]>;
+  applyOutcome: (outcome: AuditSearchOutcome) => void;
+  applyLoading: (loading: boolean) => void;
+}): AuditSearchRunner {
+  let generation = 0;
+  return {
+    async search(query: string): Promise<boolean> {
+      generation += 1;
+      const own = generation;
+      deps.applyLoading(true);
+      try {
+        const rows = await deps.fetchEvents(query);
+        if (own !== generation) return false;
+        deps.applyOutcome({ type: 'success', rows });
+        deps.applyLoading(false);
+        return true;
+      } catch (error) {
+        if (own !== generation) return false;
+        deps.applyOutcome({ type: 'failure', error });
+        deps.applyLoading(false);
+        return true;
+      }
+    },
+    invalidate(): void {
+      generation += 1;
+    },
+  };
+}
+
+/**
+ * Selection reconciliation applied only inside the guarded latest outcome:
+ * a selection that survives the newest rows is preserved, otherwise the first
+ * newest row is selected, otherwise nothing.
+ */
+export function reconcileAuditSelection(rows: readonly AuditEventRow[], currentSelectedId: number | null): number | null {
+  if (currentSelectedId !== null && rows.some((row) => row.id === currentSelectedId)) return currentSelectedId;
+  return rows[0]?.id ?? null;
 }

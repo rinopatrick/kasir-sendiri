@@ -17,6 +17,7 @@ import {
   emptyAuditFilterDraft,
   serializeAuditFilterDraft,
 } from '../src/client/screens/admin/audit-model.ts';
+import { focusIdFromSearch } from '../src/client/screens/admin/admin-model.ts';
 import type { ApprovalRecord, AuditEventRow, AuthMe } from '../src/client/types.ts';
 
 const SALE_PAYLOAD = {
@@ -304,28 +305,38 @@ test('audit before/after payload view redacts secret-looking keys and fails clos
   assert.deepEqual(auditPayloadViewModel(null), { state: 'empty', text: null, error: null });
 });
 
-test('audit object drill targets link approvals, recognized admin modules, stock, or useful audit object history', () => {
+test('audit object drill targets link approvals, recognized admin modules with object focus, stock, or useful audit object history', () => {
   assert.deepEqual(auditObjectDrillTarget(auditRow()), {
     href: '#/approvals?focus=apr_test',
     label: 'Buka approval apr_test',
     requiredPermission: 'approval.read',
   });
+  // Identity object drills carry the exact object identity into the module's
+  // focus route parameter rather than dropping it at a bare module route.
   assert.deepEqual(auditObjectDrillTarget(auditRow({ objectType: 'auth_user', objectId: 'usr_1', approvalId: null })), {
-    href: '#/admin/users',
-    label: 'Buka modul pengguna',
+    href: '#/admin/users?focus=usr_1',
+    label: 'Buka pengguna usr_1',
     requiredPermission: 'auth.user.read',
   });
   assert.deepEqual(auditObjectDrillTarget(auditRow({ objectType: 'auth_role', objectId: 'role-admin', approvalId: null })), {
-    href: '#/admin/roles',
-    label: 'Buka modul peran',
+    href: '#/admin/roles?focus=role-admin',
+    label: 'Buka peran role-admin',
     requiredPermission: 'auth.role.read',
   });
   assert.deepEqual(auditObjectDrillTarget(auditRow({ objectType: 'auth_policy_rule', objectId: 'pol_1', approvalId: null })), {
-    href: '#/admin/policies',
-    label: 'Buka modul kebijakan',
+    href: '#/admin/policies?focus=pol_1',
+    label: 'Buka kebijakan pol_1',
     requiredPermission: 'auth.policy.read',
   });
   assert.deepEqual(auditObjectDrillTarget(auditRow({ objectType: 'auth_device', objectId: 'dev_1', approvalId: null })), {
+    href: '#/admin/devices?focus=dev_1',
+    label: 'Buka perangkat dev_1',
+    requiredPermission: 'auth.device.read',
+  });
+  // Enrollment ids are not selectable rows in the devices screen, so the
+  // enrollment drill honestly stays at module level instead of fabricating a
+  // focus target nothing can resolve.
+  assert.deepEqual(auditObjectDrillTarget(auditRow({ objectType: 'auth_device_enrollment', objectId: 'enr_1', approvalId: null })), {
     href: '#/admin/devices',
     label: 'Buka modul perangkat',
     requiredPermission: 'auth.device.read',
@@ -341,6 +352,30 @@ test('audit object drill targets link approvals, recognized admin modules, stock
     requiredPermission: 'audit.read',
   });
   assert.equal(auditObjectDrillTarget(auditRow({ objectType: null, objectId: null, approvalId: null })), null);
+});
+
+test('audit object drill focus hrefs encode special characters exactly', () => {
+  const target = auditObjectDrillTarget(auditRow({ objectType: 'auth_user', objectId: 'usr odd/+id', approvalId: null }));
+  assert.equal(target?.href, '#/admin/users?focus=usr%20odd%2F%2Bid');
+});
+
+test('admin focus route parsing reads the exact focus param and ignores absent blank or foreign keys', () => {
+  assert.equal(focusIdFromSearch('focus=usr_1'), 'usr_1');
+  assert.equal(focusIdFromSearch('?focus=usr%20odd'), 'usr odd');
+  assert.equal(focusIdFromSearch(''), null);
+  assert.equal(focusIdFromSearch('focus='), null);
+  assert.equal(focusIdFromSearch('objectType=auth_user&objectId=usr_1'), null);
+});
+
+test('identity admin screens accept the focus deep-link and App forwards the route search to them', () => {
+  const app = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
+  for (const screen of ['UsersScreen', 'RolesScreen', 'PoliciesScreen', 'DevicesScreen']) {
+    const source = readFileSync(new URL(`../src/client/screens/admin/${screen}.tsx`, import.meta.url), 'utf8');
+    assert.ok(source.includes('routeSearch'), `${screen} must accept the route search prop`);
+    assert.ok(source.includes('focusIdFromSearch'), `${screen} must apply the focus deep-link parameter`);
+    const mountLine = app.split('\n').find((line) => line.includes(`<${screen}`));
+    assert.ok(mountLine?.includes('routeSearch={routeSearch}'), `App must forward routeSearch to ${screen}`);
+  }
 });
 
 test('approval and audit module visibility follows exact read permissions for exact base hash routes', () => {

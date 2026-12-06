@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { createAdminUser } from '../../admin-api.ts';
 import { humanizeApiError } from '../../auth.ts';
-import type { AdminUser } from '../../types.ts';
+import type { AdminUser, AuthMe, LocationRow } from '../../types.ts';
+import { LocationScopeMultiSelect } from './AdminLocationControl.tsx';
 
 export interface AdminRoleOption {
   key: string;
@@ -17,15 +18,12 @@ function toggleString(values: readonly string[], value: string): string[] {
   return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value].sort();
 }
 
-function toggleNumber(values: readonly number[], value: number): number[] {
-  return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value].sort((left, right) => left - right);
-}
-
 /** Create-user form. The server remains the sole authority for password policy, anti-escalation, and location validation. */
-export function CreateUserForm({ me, roleOptions, locationOptions, onCreated }: {
-  me: { csrfToken: string };
+export function CreateUserForm({ me, roleOptions, locationOptions, locations, onCreated }: {
+  me: Pick<AuthMe, 'csrfToken' | 'locationScopeMode'>;
   roleOptions: readonly AdminRoleOption[];
   locationOptions: readonly AdminLocationOption[];
+  locations: readonly LocationRow[];
   onCreated: (user: AdminUser) => void;
 }) {
   const [username, setUsername] = useState('');
@@ -76,10 +74,10 @@ export function CreateUserForm({ me, roleOptions, locationOptions, onCreated }: 
     <div className="admin-field-grid">
       <label>Username<input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="off" required /></label>
       <label>Nama tampilan<input value={displayName} onChange={(event) => setDisplayName(event.target.value)} autoComplete="off" required /></label>
-      <label>Password sementara<input type="password" minLength={12} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" aria-describedby="create-user-password-help" required /></label>
+      <label>Password sementara<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} autoComplete="new-password" aria-describedby="create-user-password-help" required /></label>
       <label>Alasan audit (opsional)<input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} /></label>
     </div>
-    <p className="field-help" id="create-user-password-help">Password minimal mengikuti policy server (default 12 karakter). Pengguna wajib menggantinya saat login pertama.</p>
+    <p className="field-help" id="create-user-password-help">Panjang minimal password mengikuti policy server yang dikonfigurasi owner (default 12 karakter, dapat diturunkan sampai 10); server memvalidasi ulang setiap pengiriman. Pengguna wajib menggantinya saat login pertama.</p>
     <fieldset className="admin-fieldset">
       <legend>Role awal</legend>
       {roleOptions.length === 0 && <p className="field-help">Catalog role tidak tersedia untuk akun ini; pengguna dapat dibuat tanpa role lalu dilengkapi owner.</p>}
@@ -89,11 +87,17 @@ export function CreateUserForm({ me, roleOptions, locationOptions, onCreated }: 
       <legend>Scope lokasi</legend>
       <label>Mode scope<select value={scopeMode} onChange={(event) => setScopeMode(event.target.value as '' | 'all' | 'selected')} required>
         <option value="" disabled>Pilih scope</option>
-        <option value="all">Semua lokasi</option>
+        <option value="all" disabled={me.locationScopeMode !== 'all'}>Semua lokasi</option>
         <option value="selected">Lokasi terpilih</option>
       </select></label>
-      {scopeMode === 'selected' && <div className="admin-check-grid">{locationOptions.map((location) => <label key={location.id}><input type="checkbox" checked={locationIds.includes(location.id)} onChange={() => setLocationIds((current) => toggleNumber(current, location.id))} /> {location.label}</label>)}</div>}
-      {scopeMode === 'selected' && locationOptions.length === 0 && <p className="field-help">Tidak ada lokasi dalam scope akun Anda yang dapat ditawarkan.</p>}
+      {me.locationScopeMode !== 'all' && <p className="field-help">Anda tidak dapat menawarkan scope semua lokasi karena akun Anda sendiri dibatasi lokasi terpilih.</p>}
+      {scopeMode === 'selected' && <LocationScopeMultiSelect
+        offeredOptions={locationOptions}
+        selectedIds={locationIds}
+        onChangeIds={setLocationIds}
+        locations={locations}
+        exactEntryAllowed={me.locationScopeMode === 'all'}
+      />}
     </fieldset>
     <button type="submit" disabled={busy}>{busy ? 'Membuat…' : 'Buat pengguna'}</button>
     {error && <p className="error-banner" role="alert">{error}</p>}

@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useState } from 'react';
 import { createAdminPolicy, listAdminPolicies, listAdminRoles, listAdminUsers, updateAdminPolicy } from '../../admin-api.ts';
 import { actorScopeKey, hasPermission, humanizeApiError } from '../../auth.ts';
 import type { AdminPolicy, AdminRole, AdminUser, AuthMe, LocationRow } from '../../types.ts';
+import { focusIdFromSearch } from './admin-model.ts';
 import { AdminLocationControl, adminLocationLabel } from './AdminLocationControl.tsx';
 import {
   policyDecisionLabel,
@@ -187,9 +188,15 @@ function EffectivePolicyPreview({ policies, locations, roles, users }: {
   const [locationIdText, setLocationIdText] = useState('');
   const [amountMinor, setAmountMinor] = useState('0');
   const roleHelpId = useId();
-  const previewRoleIds = useMemo(() => roles.length > 0
+  const catalogAvailable = roles.length > 0;
+  // The server evaluates role-subject rules against the user's ACTIVE roles
+  // only. When the catalog is lawfully available the simulation therefore
+  // offers and matches exactly the active subset; without it the exact typed
+  // ids are the honest input and the copy below says so.
+  const activeRoles = useMemo(() => roles.filter((role) => role.active), [roles]);
+  const previewRoleIds = useMemo(() => catalogAvailable
     ? selectedRoleIds
-    : roleIdsText.split(/[\s,]+/u).filter((roleId) => roleId !== ''), [roles.length, selectedRoleIds, roleIdsText]);
+    : roleIdsText.split(/[\s,]+/u).filter((roleId) => roleId !== ''), [catalogAvailable, selectedRoleIds, roleIdsText]);
 
   const preview = useMemo(() => {
     const locationId = parsePreviewLocation(locationIdText);
@@ -199,10 +206,11 @@ function EffectivePolicyPreview({ policies, locations, roles, users }: {
       actionType,
       userId,
       roleIds: previewRoleIds,
+      activeRoleIds: catalogAvailable ? activeRoles.map((role) => role.id) : undefined,
       locationId: locationId.value,
       amountMinor,
     });
-  }, [policies, actionType, userId, previewRoleIds, locationIdText, amountMinor]);
+  }, [policies, actionType, userId, previewRoleIds, catalogAvailable, activeRoles, locationIdText, amountMinor]);
 
   return <section className="admin-subpanel" aria-labelledby="policy-preview-title">
     <h3 id="policy-preview-title">Preview efektif (decision support)</h3>
@@ -214,8 +222,8 @@ function EffectivePolicyPreview({ policies, locations, roles, users }: {
           <option value="">Tanpa user exact</option>
           {users.map((user) => <option key={user.id} value={user.id}>{user.username} — {user.displayName}</option>)}
         </select></label> : <label>User ID preview<input value={userId} autoComplete="off" placeholder="opsional" onChange={(event) => setUserId(event.target.value)} /></label>}
-        {roles.length > 0 ? <label>Role preview<select multiple value={selectedRoleIds} size={Math.min(5, Math.max(2, roles.length))} aria-describedby={roleHelpId} onChange={(event) => setSelectedRoleIds(Array.from(event.target.selectedOptions, (option) => option.value))}>
-          {roles.map((role) => <option key={role.id} value={role.id}>{role.key} — {role.name}</option>)}
+        {catalogAvailable ? <label>Role preview<select multiple value={selectedRoleIds} size={Math.min(5, Math.max(2, activeRoles.length))} aria-describedby={roleHelpId} onChange={(event) => setSelectedRoleIds(Array.from(event.target.selectedOptions, (option) => option.value))}>
+          {activeRoles.map((role) => <option key={role.id} value={role.id}>{role.key} — {role.name}</option>)}
         </select></label> : <label>Role ID preview<input value={roleIdsText} autoComplete="off" placeholder="pisahkan koma" aria-describedby={roleHelpId} onChange={(event) => setRoleIdsText(event.target.value)} /></label>}
         <AdminLocationControl
           label="Lokasi preview"
@@ -226,9 +234,9 @@ function EffectivePolicyPreview({ policies, locations, roles, users }: {
         />
         <label>Nominal unit minor<input value={amountMinor} inputMode="numeric" autoComplete="off" onChange={(event) => setAmountMinor(event.target.value)} /></label>
       </div>
-      <p className="field-help" id={roleHelpId}>{roles.length > 0
-        ? 'Pilih nol atau beberapa role aktif untuk simulasi. Subject policy memakai ID role internal yang disimpan server.'
-        : 'Catalog role tidak tersedia untuk akun ini; masukkan ID role internal exact, bukan key role. Beberapa ID dapat dipisah koma atau spasi.'}</p>
+      <p className="field-help" id={roleHelpId}>{catalogAvailable
+        ? 'Hanya role aktif yang ditawarkan karena server mengevaluasi role aktif saja; role nonaktif tidak pernah membuat aturan efektif. Subject policy memakai ID role internal yang disimpan server.'
+        : 'Catalog role tidak tersedia untuk akun ini; masukkan ID role internal exact, bukan key role. Beberapa ID dapat dipisah koma atau spasi. Preview memperlakukan ID yang dimasukkan sebagai aktif karena status tidak dapat dibuktikan tanpa catalog; server tetap mengevaluasi role aktif saja.'}</p>
     </form>
     {!preview.ok && <p className="error-banner" role="alert">{preview.error}</p>}
     {preview.ok && <>
@@ -251,12 +259,12 @@ function EffectivePolicyPreview({ policies, locations, roles, users }: {
   </section>;
 }
 
-export function PoliciesScreen({ me, locations }: { me: AuthMe; locations: readonly LocationRow[] }) {
+export function PoliciesScreen({ me, locations, routeSearch }: { me: AuthMe; locations: readonly LocationRow[]; routeSearch: string }) {
   const scopeKey = actorScopeKey(me);
   const [policies, setPolicies] = useState<AdminPolicy[]>([]);
   const [roles, setRoles] = useState<AdminRole[]>([]);
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [selectedPolicyId, setSelectedPolicyId] = useState<string | null>(null);
+  const [selectedPolicyId, setSelectedPolicyId] = useState<string | null>(() => focusIdFromSearch(routeSearch));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -297,6 +305,14 @@ export function PoliciesScreen({ me, locations }: { me: AuthMe; locations: reado
     // scopeKey is the explicit invalidation boundary for actor/user/device/permission changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey, reloadGeneration]);
+
+  // Audit drill-down deep-links carry the exact object id in the focus route
+  // parameter. Applying it is selection-only: if the policy is not visible in
+  // this actor's rows the ordinary load reconciliation falls back honestly.
+  useEffect(() => {
+    const focus = focusIdFromSearch(routeSearch);
+    if (focus !== null) setSelectedPolicyId(focus);
+  }, [routeSearch]);
 
   const selectedPolicy = policies.find((policyRow) => policyRow.id === selectedPolicyId) ?? null;
 

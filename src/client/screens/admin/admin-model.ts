@@ -38,6 +38,17 @@ export function mandatoryReasonError(reason: string, label: string): string | nu
   return reason.trim().length === 0 ? `Alasan ${label} wajib diisi.` : null;
 }
 
+/**
+ * Reads the exact object-focus deep-link parameter shared by the identity
+ * admin hash routes (`#/admin/users?focus=…` and siblings). Blank and absent
+ * values mean no focus; unknown query keys never become a second contract.
+ */
+export function focusIdFromSearch(search: string): string | null {
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search);
+  const focus = params.get('focus');
+  return focus !== null && focus.trim() !== '' ? focus : null;
+}
+
 export function permissionChangeError(diff: readonly PermissionDiffEntry[], reason: string): string | null {
   if (diff.length === 0) return 'Tidak ada perubahan permission untuk disimpan.';
   return mandatoryReasonError(reason, 'perubahan permission');
@@ -254,14 +265,19 @@ export function locationScopeSummary(
 }
 
 /**
- * Locations the actor is allowed to offer as a target scope. This mirrors
- * the user-scope anti-escalation ceiling in presentation only: all-scope
- * actors can choose every known physical location, selected-scope actors can
- * choose only their own scope. Device binding intentionally does not narrow
- * this picker because the server invariant is about the actor's user scope,
- * not the current counter assignment.
+ * Location ids offered as convenience checkbox options when assigning a user
+ * location scope. This is presentation only and deliberately not a ceiling:
+ * the server imposes no scope ceiling on all-scope actors, so for them the
+ * physical catalog is offered when it is lawfully available and the offered
+ * list is honestly empty when it is not — exact numeric ID entry remains the
+ * supported path there because the server validates existence and scope
+ * again. For selected-scope actors the offer list is exactly their own
+ * authoritative scope from the session payload, which never depends on the
+ * operational catalog. Device binding intentionally does not narrow this
+ * picker because the server invariant is about the actor's user scope, not
+ * the current counter assignment.
  */
-export function assignableLocationIds(
+export function offeredLocationScopeIds(
   actor: { locationScopeMode: 'all' | 'selected'; locationScopeIds: number[] },
   locations: readonly LocationRow[],
 ): number[] {
@@ -269,4 +285,42 @@ export function assignableLocationIds(
     return locations.map((location) => location.id).filter((id) => id > 0).sort((left, right) => left - right);
   }
   return [...new Set(actor.locationScopeIds.filter((id) => Number.isSafeInteger(id) && id > 0))].sort((left, right) => left - right);
+}
+
+/**
+ * Target-user location ids the actor must not silently drop because the
+ * server would forbid re-assigning them. An all-scope actor has no server
+ * ceiling — every existing location stays re-assignable — so nothing is ever
+ * outside their scope, regardless of whether the bootstrap catalog was
+ * lawfully available. A selected-scope actor is limited to exactly their own
+ * authoritative scope ids from the session payload; the operational catalog
+ * is irrelevant to this security-relevant comparison, so a missing catalog
+ * can never produce a false lock.
+ */
+export function locationIdsOutsideActorScope(
+  actor: { locationScopeMode: 'all' | 'selected'; locationScopeIds: number[] },
+  locationIds: readonly number[],
+): number[] {
+  if (actor.locationScopeMode === 'all') return [];
+  const ownScope = new Set(actor.locationScopeIds);
+  return [...new Set(locationIds.filter((id) => !ownScope.has(id)))].sort((left, right) => left - right);
+}
+
+/**
+ * Parses one exact location ID entered without catalog support. This mirrors
+ * the server input shape only — positive safe integer — while existence and
+ * the actor's scope ceiling remain server-enforced. The in-transit
+ * pseudo-location 0 is never a valid user scope location.
+ */
+export function parseExactLocationIdEntry(raw: string): { ok: true; value: number } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!/^\d+$/u.test(trimmed)) return { ok: false, error: 'ID lokasi harus berupa bilangan bulat positif; server memeriksa keberadaan dan wewenangnya.' };
+  const value = Number(trimmed);
+  if (!Number.isSafeInteger(value) || value <= 0) return { ok: false, error: 'ID lokasi harus berupa bilangan bulat positif; server memeriksa keberadaan dan wewenangnya.' };
+  return { ok: true, value };
+}
+
+/** Adds one exact location id to a scope selection, keeping the list unique and sorted. */
+export function addExactLocationId(selectedIds: readonly number[], id: number): number[] {
+  return [...new Set([...selectedIds, id])].sort((left, right) => left - right);
 }

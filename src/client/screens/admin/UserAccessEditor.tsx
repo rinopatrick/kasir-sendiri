@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { updateAdminUser, type UpdateAdminUserInput } from '../../admin-api.ts';
 import { humanizeApiError } from '../../auth.ts';
-import type { AdminUser, AuthMe } from '../../types.ts';
-import { mandatoryReasonError } from './admin-model.ts';
+import type { AdminUser, AuthMe, LocationRow } from '../../types.ts';
+import { locationIdsOutsideActorScope, mandatoryReasonError } from './admin-model.ts';
+import { LocationScopeMultiSelect } from './AdminLocationControl.tsx';
 import type { AdminLocationOption, AdminRoleOption } from './CreateUserForm.tsx';
 
 function sameMembers(left: readonly string[], right: readonly string[]): boolean {
@@ -17,16 +18,13 @@ function toggleString(values: readonly string[], value: string): string[] {
   return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value].sort();
 }
 
-function toggleNumber(values: readonly number[], value: number): number[] {
-  return values.includes(value) ? values.filter((entry) => entry !== value) : [...values, value].sort((left, right) => left - right);
-}
-
 /** Profile, role-assignment, and location-scope editor for one selected user. */
-export function UserAccessEditor({ user, me, roleOptions, locationOptions, onSaved }: {
+export function UserAccessEditor({ user, me, roleOptions, locationOptions, locations, onSaved }: {
   user: AdminUser;
   me: AuthMe;
   roleOptions: readonly AdminRoleOption[];
   locationOptions: readonly AdminLocationOption[];
+  locations: readonly LocationRow[];
   onSaved: (user: AdminUser) => void;
 }) {
   const [username, setUsername] = useState(user.username);
@@ -45,8 +43,11 @@ export function UserAccessEditor({ user, me, roleOptions, locationOptions, onSav
     return [...options.values()].sort((left, right) => left.key.localeCompare(right.key));
   }, [roleOptions, user.roles]);
 
-  const assignableIds = useMemo(() => new Set(locationOptions.map((location) => location.id)), [locationOptions]);
-  const outsideActorScope = user.locationIds.filter((id) => !assignableIds.has(id));
+  // The lock decision compares against the actor's authoritative scope
+  // ceiling, never the convenience offer list: an all-scope actor has no
+  // server ceiling even when the bootstrap catalog is lawfully unavailable,
+  // so a missing catalog can never falsely lock the editor.
+  const outsideActorScope = locationIdsOutsideActorScope(me, user.locationIds);
   const actorCanOfferAllScope = me.locationScopeMode === 'all';
   const locationControlsLocked = outsideActorScope.length > 0;
 
@@ -105,7 +106,14 @@ export function UserAccessEditor({ user, me, roleOptions, locationOptions, onSav
         <option value="all" disabled={!actorCanOfferAllScope}>Semua lokasi</option>
         <option value="selected">Lokasi terpilih</option>
       </select></label>
-      {scopeMode === 'selected' && <div className="admin-check-grid">{locationOptions.map((location) => <label key={location.id}><input type="checkbox" disabled={locationControlsLocked} checked={locationIds.includes(location.id)} onChange={() => setLocationIds((current) => toggleNumber(current, location.id))} /> {location.label}</label>)}</div>}
+      {scopeMode === 'selected' && <LocationScopeMultiSelect
+        offeredOptions={locationOptions}
+        selectedIds={locationIds}
+        onChangeIds={setLocationIds}
+        locations={locations}
+        exactEntryAllowed={me.locationScopeMode === 'all'}
+        locked={locationControlsLocked}
+      />}
       {locationControlsLocked && <p className="field-help">User ini punya scope lokasi di luar wewenang akun Anda ({outsideActorScope.map((id) => `ID ${id}`).join(', ')}). Editor lokasi dikunci agar scope tersebut tidak berubah tidak sengaja.</p>}
       {!actorCanOfferAllScope && <p className="field-help">Anda tidak dapat menawarkan scope semua lokasi karena akun Anda sendiri dibatasi lokasi terpilih.</p>}
     </fieldset>

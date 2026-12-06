@@ -137,6 +137,16 @@ export interface PolicyPreviewInput {
   actionType: string;
   userId: string;
   roleIds: readonly string[];
+  /**
+   * Role ids the role catalog proves active. The server evaluates role-subject
+   * rules against the user's ACTIVE roles only, so when this set is provided
+   * every supplied role id outside it is excluded from matching — a present
+   * but empty set is authoritative and matches nothing. When undefined the
+   * catalog is lawfully unavailable and the client cannot disprove active
+   * status: supplied exact ids are then treated as active, and the UI copy
+   * must say the server still evaluates active roles only.
+   */
+  activeRoleIds?: readonly string[];
   locationId: number | null;
   amountMinor: string;
 }
@@ -212,7 +222,15 @@ export function previewPolicyDecision(input: PolicyPreviewInput): PolicyPreviewR
   const amount = normalizeIntegerMinorText(input.amountMinor);
   if (!amount.ok) return { ok: false, error: 'Nominal preview harus berupa bilangan bulat unit minor exact.' };
   const userId = input.userId.trim();
-  const roleIds = new Set(input.roleIds.map((roleId) => roleId.trim()).filter((roleId) => roleId !== ''));
+  const suppliedRoleIds = new Set(input.roleIds.map((roleId) => roleId.trim()).filter((roleId) => roleId !== ''));
+  // Server evaluation joins auth_user_roles against active roles only. When
+  // the catalog proves which roles are active, matching must use exactly that
+  // active subset; without catalog data the exact typed ids are the honest
+  // simulation input and stay as supplied.
+  const activeRoleIds = input.activeRoleIds;
+  const roleIds = activeRoleIds === undefined
+    ? suppliedRoleIds
+    : new Set([...suppliedRoleIds].filter((roleId) => activeRoleIds.includes(roleId)));
   const orderedCandidates = input.policies
     .filter((policyRow) => policyMatchesScenario(policyRow, { actionType, userId, roleIds, locationId: input.locationId }))
     .sort((left, right) => comparePreviewPolicies(input.locationId, left, right));
@@ -237,6 +255,21 @@ export function previewPolicyDecision(input: PolicyPreviewInput): PolicyPreviewR
       orderedCandidates,
       thresholdExceeded: null,
       explanation: `Aturan ${rule.id} memakai metric/operator yang tidak didukung; server fail-closed menolak aksi ini.`,
+    };
+  }
+
+  // The server validates the persisted integer text shape before converting
+  // and fails closed on malformed rows. The preview must mirror that decision:
+  // a direct BigInt() conversion here would throw synchronously on corrupt
+  // persisted text and crash the render instead of failing closed.
+  if (rule.limitValue !== null && !INTEGER_TEXT_PATTERN.test(rule.limitValue)) {
+    return {
+      ok: true,
+      decision: 'deny',
+      rule,
+      orderedCandidates,
+      thresholdExceeded: null,
+      explanation: `Aturan ${rule.id} punya batas tersimpan yang malformed; server fail-closed menolak aksi ini.`,
     };
   }
 

@@ -7,7 +7,7 @@ import {
 } from '../../admin-api.ts';
 import { actorScopeKey, hasPermission, humanizeApiError } from '../../auth.ts';
 import type { AdminRole, AuthMe, PermissionEffect } from '../../types.ts';
-import { isOwnerSystemRole, mandatoryReasonError, rolePermissionMatrixState } from './admin-model.ts';
+import { focusIdFromSearch, isOwnerSystemRole, mandatoryReasonError, rolePermissionMatrixState } from './admin-model.ts';
 import { PermissionMatrixEditor } from './PermissionMatrixEditor.tsx';
 
 function upsertRole(roles: readonly AdminRole[], updated: AdminRole): AdminRole[] {
@@ -75,10 +75,10 @@ function CreateRoleForm({ me, onCreated }: { me: AuthMe; onCreated: (createdRole
   </form>;
 }
 
-export function RolesScreen({ me }: { me: AuthMe }) {
+export function RolesScreen({ me, routeSearch }: { me: AuthMe; routeSearch: string }) {
   const scopeKey = actorScopeKey(me);
   const [roles, setRoles] = useState<AdminRole[]>([]);
-  const [selectedRoleId, setSelectedRoleId] = useState<string | null>(null);
+  const [selectedRoleId, setSelectedRoleId] = useState<string | null>(() => focusIdFromSearch(routeSearch));
   const [assignablePermissionKeys, setAssignablePermissionKeys] = useState<string[]>([...me.permissions]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +119,14 @@ export function RolesScreen({ me }: { me: AuthMe }) {
     // scopeKey is the explicit invalidation boundary for actor/user/device/permission changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey, reloadGeneration]);
+
+  // Audit drill-down deep-links carry the exact object id in the focus route
+  // parameter. Applying it is selection-only: if the role is not visible in
+  // this actor's rows the ordinary load reconciliation falls back honestly.
+  useEffect(() => {
+    const focus = focusIdFromSearch(routeSearch);
+    if (focus !== null) setSelectedRoleId(focus);
+  }, [routeSearch]);
 
   const selectedRole = roles.find((role) => role.id === selectedRoleId) ?? null;
 

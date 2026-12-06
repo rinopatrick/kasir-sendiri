@@ -56,6 +56,13 @@
 .admin-fieldset select{border:1px solid #8f8778;background:#fffdf8;padding:6px 8px}
 .admin-check-grid{display:flex;flex-wrap:wrap;gap:5px 12px;max-width:720px}
 .admin-check-grid label,.admin-check-inline{display:flex!important;align-items:center;gap:5px;font-weight:500!important;min-width:0!important}
+.admin-location-scope-picker{display:flex;flex-direction:column;gap:6px;align-items:start}
+.admin-exact-location-list{list-style:none;display:flex;flex-direction:column;gap:4px;margin:0;padding:0}
+.admin-exact-location-list li{display:flex;align-items:center;gap:7px;border:1px solid #c9c1b2;background:#fffdf8;padding:4px 7px;width:fit-content}
+.admin-exact-location-list .secondary-action{padding:1px 7px;min-height:0}
+.admin-exact-location-entry{display:flex;align-items:end;gap:7px;flex-wrap:wrap}
+.admin-exact-location-entry label{display:grid;gap:3px;font-weight:650;min-width:min(100%,180px)}
+.admin-exact-location-entry input{border:1px solid #8f8778;background:#fffdf8;padding:6px 8px;min-height:32px;width:110px}
 .admin-action-block{display:flex;flex-direction:column;gap:6px;align-items:start;border-top:1px solid #d3cdc1;padding-top:7px}
 .admin-action-block:first-of-type{border-top:0;padding-top:0}
 .admin-button-row{display:flex;gap:7px;flex-wrap:wrap}

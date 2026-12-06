@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listAuditEvents } from '../../approval-audit-api.ts';
 import { actorScopeKey, hasPermission, humanizeApiError } from '../../auth.ts';
 import { formatDateTime } from '../../format.ts';
@@ -8,7 +8,9 @@ import {
   auditObjectDrillTarget,
   auditOutcomeLabel,
   auditPayloadViewModel,
+  createAuditSearchRunner,
   emptyAuditFilterDraft,
+  reconcileAuditSelection,
   serializeAuditFilterDraft,
   type AuditFilterDraft,
 } from './audit-model.ts';
@@ -53,29 +55,36 @@ export function AuditScreen({ me, locations, routeSearch, operationalCatalogsLoa
   const selectedRowButtonRef = useRef<HTMLButtonElement | null>(null);
   const { detailHeadingRef, focusDetailSoon } = useAdminDetailFocus();
 
+  // Every search — manual filter, deep-link/hash transition, reset, reload —
+  // funnels through one generation-guarded runner. Only the newest started
+  // request may settle events/error/loading/selection; superseded completions
+  // are dropped deterministically instead of overwriting newer filter results
+  // in whichever order the network happens to answer.
+  const searchRunner = useMemo(() => createAuditSearchRunner({
+    fetchEvents: listAuditEvents,
+    applyOutcome: (outcome) => {
+      if (outcome.type === 'success') {
+        setEvents(outcome.rows);
+        setSelectedEventId((current) => reconcileAuditSelection(outcome.rows, current));
+      } else {
+        setError(humanizeApiError(outcome.error, 'Gagal memuat audit. Periksa filter, lalu coba lagi.'));
+      }
+    },
+    applyLoading: setLoading,
+  }), []);
+
+  useEffect(() => () => searchRunner.invalidate(), [searchRunner]);
+
   const executeSearch = useCallback(async (candidate: AuditFilterDraft): Promise<boolean> => {
     const serialized = serializeAuditFilterDraft(candidate);
     if (!serialized.ok) {
       setFilterError(serialized.error);
       return false;
     }
-    setLoading(true);
     setError(null);
     setFilterError(null);
-    try {
-      const rows = await listAuditEvents(serialized.query);
-      setEvents(rows);
-      setSelectedEventId((current) => current !== null && rows.some((row) => row.id === current)
-        ? current
-        : rows[0]?.id ?? null);
-      return true;
-    } catch (err) {
-      setError(humanizeApiError(err, 'Gagal memuat audit. Periksa filter, lalu coba lagi.'));
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    return searchRunner.search(serialized.query);
+  }, [searchRunner]);
 
   useEffect(() => {
     if (suppressNextRouteEffectRef.current) {

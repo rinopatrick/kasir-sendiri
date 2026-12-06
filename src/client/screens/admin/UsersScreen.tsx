@@ -7,7 +7,7 @@ import {
 } from '../../admin-api.ts';
 import { actorScopeKey, hasPermission, humanizeApiError } from '../../auth.ts';
 import type { AdminRole, AdminUser, AuthMe, EffectiveAccessResponse, LocationRow, PermissionEffect } from '../../types.ts';
-import { assignableLocationIds, locationScopeSummary, userStatusLabel } from './admin-model.ts';
+import { focusIdFromSearch, locationScopeSummary, offeredLocationScopeIds, userStatusLabel } from './admin-model.ts';
 import { CreateUserForm, type AdminLocationOption, type AdminRoleOption } from './CreateUserForm.tsx';
 import { EffectiveAccessViewer } from './EffectiveAccessViewer.tsx';
 import { PermissionMatrixEditor } from './PermissionMatrixEditor.tsx';
@@ -24,11 +24,11 @@ function locationName(locations: readonly LocationRow[], id: number): string {
   return locations.find((location) => location.id === id)?.name ?? `lokasi ID ${id}`;
 }
 
-export function UsersScreen({ me, locations }: { me: AuthMe; locations: readonly LocationRow[] }) {
+export function UsersScreen({ me, locations, routeSearch }: { me: AuthMe; locations: readonly LocationRow[]; routeSearch: string }) {
   const scopeKey = actorScopeKey(me);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [roles, setRoles] = useState<AdminRole[]>([]);
-  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(() => focusIdFromSearch(routeSearch));
   const [effectiveAccess, setEffectiveAccess] = useState<EffectiveAccessResponse | null>(null);
   const [assignablePermissionKeys, setAssignablePermissionKeys] = useState<string[]>([...me.permissions]);
   const [loading, setLoading] = useState(true);
@@ -79,6 +79,14 @@ export function UsersScreen({ me, locations }: { me: AuthMe; locations: readonly
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopeKey, reloadGeneration]);
 
+  // Audit drill-down deep-links carry the exact object id in the focus route
+  // parameter. Applying it is selection-only: if the user is not visible in
+  // this actor's rows the ordinary load reconciliation falls back honestly.
+  useEffect(() => {
+    const focus = focusIdFromSearch(routeSearch);
+    if (focus !== null) setSelectedUserId(focus);
+  }, [routeSearch]);
+
   useEffect(() => {
     if (selectedUserId === null) {
       setEffectiveAccess(null);
@@ -109,7 +117,7 @@ export function UsersScreen({ me, locations }: { me: AuthMe; locations: readonly
     const assignedKeys = [...new Set(users.flatMap((user) => user.roles))].sort();
     return assignedKeys.map((key) => ({ key, label: key }));
   }, [roles, users]);
-  const locationOptions = useMemo<AdminLocationOption[]>(() => assignableLocationIds(me, locations)
+  const locationOptions = useMemo<AdminLocationOption[]>(() => offeredLocationScopeIds(me, locations)
     .map((id) => ({ id, label: locationName(locations, id) })), [me, locations]);
 
   function focusDetailSoon(): void {
@@ -160,7 +168,7 @@ export function UsersScreen({ me, locations }: { me: AuthMe; locations: readonly
         </div>
         {canManageUsers && <section className="admin-subpanel" aria-labelledby="create-user-title">
           <h3 id="create-user-title">Buat pengguna</h3>
-          <CreateUserForm me={me} roleOptions={roleOptions} locationOptions={locationOptions} onCreated={userCreated} />
+          <CreateUserForm me={me} roleOptions={roleOptions} locationOptions={locationOptions} locations={locations} onCreated={userCreated} />
         </section>}
         {loading && users.length === 0 && <p className="loading" role="status">Memuat daftar pengguna…</p>}
         {users.length > 0 && <table className="dense-table small admin-users-table">
@@ -190,7 +198,7 @@ export function UsersScreen({ me, locations }: { me: AuthMe; locations: readonly
           </dl>
           {canManageUsers && <section className="admin-subpanel" aria-labelledby="user-access-editor-title">
             <h3 id="user-access-editor-title">Profil, role, dan lokasi</h3>
-            <UserAccessEditor key={selectedUser.id} user={selectedUser} me={me} roleOptions={roleOptions} locationOptions={locationOptions} onSaved={userSaved} />
+            <UserAccessEditor key={selectedUser.id} user={selectedUser} me={me} roleOptions={roleOptions} locationOptions={locationOptions} locations={locations} onSaved={userSaved} />
           </section>}
           {canManageUsers && <section className="admin-subpanel" aria-labelledby="user-security-title">
             <h3 id="user-security-title">Status dan secret</h3>

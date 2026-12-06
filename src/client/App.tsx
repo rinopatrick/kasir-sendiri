@@ -340,10 +340,10 @@ function OperationalApp({ me, onEndSession, shellError }: {
     {!bootstrap && !error && !bootstrapIndependentRoute && <p className="loading" role="status">Memuat data operasional…</p>}
     {bootstrap && !bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) && !error && !bootstrapIndependentRoute && <p className="loading" role="status">Menyegarkan data operasional untuk scope akun ini…</p>}
     {modules.length === 0 && <p className="empty-state">Akun ini belum punya izin modul operasional. Minta owner/admin memeriksa hak akses; server tetap menjadi otoritas akhir.</p>}
-    {activeRoute === '#/admin/users' && <UsersScreen key={`admin-users-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
-    {activeRoute === '#/admin/roles' && <RolesScreen key={`admin-roles-${scopeKey}`} me={me} />}
-    {activeRoute === '#/admin/policies' && <PoliciesScreen key={`admin-policies-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
-    {activeRoute === '#/admin/devices' && <DevicesScreen key={`admin-devices-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
+    {activeRoute === '#/admin/users' && <UsersScreen key={`admin-users-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
+    {activeRoute === '#/admin/roles' && <RolesScreen key={`admin-roles-${scopeKey}`} me={me} routeSearch={routeSearch} />}
+    {activeRoute === '#/admin/policies' && <PoliciesScreen key={`admin-policies-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
+    {activeRoute === '#/admin/devices' && <DevicesScreen key={`admin-devices-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
     {activeRoute === '#/approvals' && <ApprovalsScreen
       key={`approvals-${scopeKey}-${routeSearch}`}
       me={me}

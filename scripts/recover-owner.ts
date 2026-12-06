@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
-import { writeAuditEvent } from '../src/identity/audit.ts';
+import { AUDIT_PAYLOAD_MAX_SERIALIZED_BYTES, writeAuditEvent } from '../src/identity/audit.ts';
 import { hashPassword, readPasswordMinLengthPolicy, verifyPassword } from '../src/identity/credentials.ts';
 import { revokeUserSessions } from '../src/identity/session-service.ts';
 
@@ -170,6 +170,13 @@ function physicalOperatorAudit(operator: RecoveryOperatorContext): Record<string
   };
 }
 
+function assertCompleteForensicAuditPayload(payload: Record<string, unknown>, side: 'before' | 'after'): void {
+  const serializedBytes = Buffer.byteLength(JSON.stringify(payload), 'utf8');
+  if (serializedBytes > AUDIT_PAYLOAD_MAX_SERIALIZED_BYTES) {
+    throw new Error(`forensic audit ${side} payload too large; shorten recovery free text`);
+  }
+}
+
 /**
  * Creates or re-enables owner access through the sole local physical
  * break-glass path. The caller is not an authenticated application user:
@@ -229,6 +236,24 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       `).run(existing.id, ownerRole.id, nowIso);
       revokeUserSessions(db, existing.id, SESSION_REVOCATION_REASON);
 
+      const after = {
+        created: false,
+        username: existing.username,
+        displayName: input.displayName,
+        status: 'active',
+        ...roleSummaryForUser(db, existing.id),
+        locationScopeMode: existing.location_scope_mode,
+        authVersion: nextAuthVersion,
+        mustChangePassword: false,
+        pinEnabled: existing.pin_enabled === 1,
+        disabledAt: null,
+        passwordReset: true,
+        sessionsRevoked: liveSessions.count,
+        sessionRevocationReason: SESSION_REVOCATION_REASON,
+        physicalOperator: physicalOperatorAudit(operator),
+      };
+      assertCompleteForensicAuditPayload(before, 'before');
+      assertCompleteForensicAuditPayload(after, 'after');
       writeAuditEvent(db, {
         actor: null,
         action: 'auth.recovery.executed',
@@ -237,22 +262,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
         outcome: 'success',
         reason: input.reason,
         before,
-        after: {
-          created: false,
-          username: existing.username,
-          displayName: input.displayName,
-          status: 'active',
-          ...roleSummaryForUser(db, existing.id),
-          locationScopeMode: existing.location_scope_mode,
-          authVersion: nextAuthVersion,
-          mustChangePassword: false,
-          pinEnabled: existing.pin_enabled === 1,
-          disabledAt: null,
-          passwordReset: true,
-          sessionsRevoked: liveSessions.count,
-          sessionRevocationReason: SESSION_REVOCATION_REASON,
-          physicalOperator: physicalOperatorAudit(operator),
-        },
+        after,
       });
       return { userId: existing.id };
     }
@@ -269,6 +279,23 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       VALUES (?, ?, NULL, ?)
     `).run(userId, ownerRole.id, nowIso);
 
+    const after = {
+      created: true,
+      username: input.username,
+      displayName: input.displayName,
+      status: 'active',
+      ownerRoleAssigned: true,
+      roleCount: 1,
+      locationScopeMode: 'all',
+      authVersion: 1,
+      mustChangePassword: false,
+      pinEnabled: false,
+      passwordReset: true,
+      sessionsRevoked: 0,
+      sessionRevocationReason: SESSION_REVOCATION_REASON,
+      physicalOperator: physicalOperatorAudit(operator),
+    };
+    assertCompleteForensicAuditPayload(after, 'after');
     writeAuditEvent(db, {
       actor: null,
       action: 'auth.recovery.executed',
@@ -276,22 +303,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       objectId: userId,
       outcome: 'success',
       reason: input.reason,
-      after: {
-        created: true,
-        username: input.username,
-        displayName: input.displayName,
-        status: 'active',
-        ownerRoleAssigned: true,
-        roleCount: 1,
-        locationScopeMode: 'all',
-        authVersion: 1,
-        mustChangePassword: false,
-        pinEnabled: false,
-        passwordReset: true,
-        sessionsRevoked: 0,
-        sessionRevocationReason: SESSION_REVOCATION_REASON,
-        physicalOperator: physicalOperatorAudit(operator),
-      },
+      after,
     });
     return { userId };
   });

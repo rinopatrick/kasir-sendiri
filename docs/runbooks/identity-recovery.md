@@ -134,6 +134,7 @@ Lakukan segera, bukan ditunda:
 | `password must ...` | password terlalu pendek atau termasuk denylist static/common | Tidak ada mutasi. Pilih passphrase unik yang memenuhi policy. |
 | database locked/busy | server/proses lain masih menulis | Stop server normal, tunggu lock lepas, lalu ulangi. Jangan kill/ubah file journal sembarangan. |
 | `system owner role is unavailable` | role system owner hilang/nonaktif/corrupt | Hentikan recovery, preserve database/audit sebagai evidence, dan eskalasikan sebagai insiden integritas. Jangan repair manual tanpa keputusan owner. |
+| `forensic audit ... payload too large` | ringkasan operator/device/evidence terlalu panjang untuk disimpan utuh | Tidak ada mutasi. Persingkat ringkasan forensic lalu ulangi; jangan menghapus evidence utama atau mem-bypass audit. |
 | audit write/database readonly gagal | kontrol atomic sedang bekerja | Jangan bypass. Perbaiki permission/integritas storage secara operasional lalu ulangi. |
 | login masih locked setelah recovery | throttle lama sengaja tidak dihapus | Tunggu lockout expiry atau tangani sebagai insiden dengan audit; jangan hapus evidence throttle manual. |
 | tidak ada device enrolled active | recovery akun saja tidak cukup untuk login | Jangan edit database manual. Ini batas V1; owner harus memutuskan prosedur device re-enrollment/insiden lanjutan secara eksplisit. |

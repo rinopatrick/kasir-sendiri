@@ -205,6 +205,27 @@ test('forensic audit records claimed physical operator context without forging a
 });
 
 
+test('recovery fails closed instead of silently truncating forensic audit evidence', () => {
+  const db = openDb();
+  const input = {
+    ...recoveryInput(),
+    username: '€'.repeat(100),
+    displayName: '€'.repeat(200),
+  };
+  const context = {
+    operatorName: '€'.repeat(200),
+    deviceName: '€'.repeat(200),
+    evidenceSummary: `${'€'.repeat(450)}${'\u0001'.repeat(50)}`,
+  };
+
+  assert.throws(
+    () => recoverOwnerAccess(db, input, context),
+    /forensic audit|audit payload|evidence too large/,
+  );
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
+  assert.equal(auditRows(db).length, 0);
+});
+
 test('recovery refuses to copy the new password into audited identifiers', () => {
   const cases = [
     { ...recoveryInput(), username: STRONG_RECOVERY_PASSWORD },

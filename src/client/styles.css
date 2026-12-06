@@ -93,3 +93,32 @@
 .secret-result h3{margin:0;font-size:14px}
 .audit-json{max-width:100%;max-height:360px;overflow:auto;margin:0;padding:8px;border:1px solid #9b9487;background:#fffdf8;font-size:12px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 .admin-form h2{font-size:16px;margin:0}.table-scroll{max-width:100%;overflow-x:auto}
+
+.accounting-heading-row{display:flex;align-items:start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.accounting-tabs{display:flex;gap:2px;flex-wrap:wrap;border:1px solid #8f8778;background:#d8d1c3;padding:3px;width:fit-content;max-width:100%}
+.accounting-tabs a{color:#24211c;text-decoration:none;padding:7px 11px;font-weight:700;border:1px solid transparent}
+.accounting-tabs a[aria-current=page]{background:#fffdf8;border-color:#24211c}
+.accounting-filter{display:flex;align-items:end;gap:8px;flex-wrap:wrap;border:1px solid #9b9487;background:#e7e2d8;padding:8px}
+.accounting-filter label{display:grid;gap:3px;font-weight:650}
+.accounting-filter input,.accounting-filter select{border:1px solid #8f8778;background:#fffdf8;padding:6px 8px;min-height:32px}
+.accounting-journal-layout{grid-template-columns:minmax(500px,.95fr) minmax(600px,1.05fr)}
+.report-panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+.report-summary{max-width:1100px}
+.statement-section{display:flex;flex-direction:column;gap:6px;min-width:0}
+.statement-section h3{margin:0;font-size:15px;border-bottom:2px solid #7e7668;padding-bottom:3px}
+.balance-sheet-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.compact-empty{margin:4px 0}
+.print-only{display:none}
+@media(max-width:1100px){.accounting-journal-layout,.balance-sheet-grid{grid-template-columns:1fr}}
+@media print{
+  .module-nav,.print-hidden,.error-banner,.admin-warning{display:none!important}
+  .print-only{display:inline!important}
+  .module-screen{padding:0;display:block}
+  .admin-layout,.accounting-journal-layout,.balance-sheet-grid{display:block}
+  .admin-detail-panel{border:0;padding:0}
+  .dense-table{font-size:11px;border-color:#000}
+  .dense-table th{background:#fff;color:#000;border-bottom-color:#000}
+  .dense-table td{border-bottom-color:#777;padding:3px 4px}
+  .accounting-heading-row{display:block}
+  button{border:0;padding:0;background:transparent;text-decoration:none}
+}

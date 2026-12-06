@@ -151,27 +151,35 @@ function locationName(db: DatabaseSync, locationId: number | null): string | nul
   return row?.name ?? `Lokasi ${locationId}`;
 }
 
-function journalLocations(db: DatabaseSync, actor: ActorContext): number[] {
+function accountingLocations(db: DatabaseSync, actor: ActorContext, capability: 'accounting.journal.read' | 'accounting.reconciliation.read'): number[] {
   return locationRows(db)
-    .filter((location) => requireCapability(db, actor, 'accounting.journal.read', { locationId: location.id }).allowed)
+    .filter((location) => requireCapability(db, actor, capability, { locationId: location.id }).allowed)
     .map((location) => location.id);
 }
 
-function hasCompanyAccess(db: DatabaseSync, actor: ActorContext): boolean {
-  return requireCapability(db, actor, 'accounting.company.read').allowed && journalLocations(db, actor).length > 0;
+function journalLocations(db: DatabaseSync, actor: ActorContext): number[] {
+  return accountingLocations(db, actor, 'accounting.journal.read');
+}
+
+function hasCompanyAccess(db: DatabaseSync, actor: ActorContext, capability: 'accounting.journal.read' | 'accounting.reconciliation.read' = 'accounting.journal.read'): boolean {
+  return requireCapability(db, actor, 'accounting.company.read').allowed && accountingLocations(db, actor, capability).length > 0;
 }
 
 function assertJournalAccessAt(db: DatabaseSync, actor: ActorContext, locationId: number): void {
-  if (!Number.isSafeInteger(locationId) || locationId <= 0) throw new TypeError('locationId invalid');
-  if (!requireCapability(db, actor, 'accounting.journal.read', { locationId }).allowed) throw new Error(ACCESS_DENIED);
+  assertAccountingAccessAt(db, actor, locationId, 'accounting.journal.read');
 }
 
-function reportLocation(db: DatabaseSync, actor: ActorContext, locationId: number | undefined): number | null {
+function assertAccountingAccessAt(db: DatabaseSync, actor: ActorContext, locationId: number, capability: 'accounting.journal.read' | 'accounting.reconciliation.read'): void {
+  if (!Number.isSafeInteger(locationId) || locationId <= 0) throw new TypeError('locationId invalid');
+  if (!requireCapability(db, actor, capability, { locationId }).allowed) throw new Error(ACCESS_DENIED);
+}
+
+function reportLocation(db: DatabaseSync, actor: ActorContext, locationId: number | undefined, capability: 'accounting.journal.read' | 'accounting.reconciliation.read' = 'accounting.journal.read'): number | null {
   if (locationId !== undefined) {
-    assertJournalAccessAt(db, actor, locationId);
+    assertAccountingAccessAt(db, actor, locationId, capability);
     return locationId;
   }
-  if (hasCompanyAccess(db, actor)) return null;
+  if (hasCompanyAccess(db, actor, capability)) return null;
   throw new Error(ACCESS_DENIED);
 }
 
@@ -624,7 +632,7 @@ export function cashFlowReport(db: DatabaseSync, actor: ActorContext, filter: Re
 export function cashBankPosition(db: DatabaseSync, actor: ActorContext, filter: AsOfFilter) {
   const to = filter.to ?? filter.asOf;
   assertDate(to, 'as of date');
-  const locationId = reportLocation(db, actor, filter.locationId);
+  const locationId = reportLocation(db, actor, filter.locationId, 'accounting.reconciliation.read');
   const rows = financialLines(db, { locationId, to })
     .filter((row) => CASH_ACCOUNT_CODES.includes(row.account_code));
   const grouped = new Map<string, {
@@ -666,7 +674,7 @@ export function cashBankPosition(db: DatabaseSync, actor: ActorContext, filter: 
 export function clearingAging(db: DatabaseSync, actor: ActorContext, filter: AsOfFilter) {
   const asOf = filter.asOf ?? filter.to ?? new Date().toISOString().slice(0, 10);
   assertDate(asOf, 'as of date');
-  const locationId = reportLocation(db, actor, filter.locationId);
+  const locationId = reportLocation(db, actor, filter.locationId, 'accounting.reconciliation.read');
   const rows = financialLines(db, { locationId, to: asOf }).filter((row) => row.account_code === '1020');
   const grouped = new Map<string, {
     locationId: number | null; channelCode: string | null; bankId: number | null; balance: bigint; oldestDebitDate: string | null;
@@ -775,7 +783,7 @@ function inventoryJournalBalances(db: DatabaseSync, locationId: number | null): 
 export function inventoryValuationReconciliation(db: DatabaseSync, actor: ActorContext, filter: { locationId?: number; itemId?: number }) {
   assertPositiveInteger(filter.locationId, 'locationId');
   assertPositiveInteger(filter.itemId, 'itemId');
-  const locationId = reportLocation(db, actor, filter.locationId);
+  const locationId = reportLocation(db, actor, filter.locationId, 'accounting.reconciliation.read');
   const quantities = stockQuantities(db, locationId);
   const journalBalances = inventoryJournalBalances(db, locationId);
   const keys = new Set([...quantities.keys(), ...journalBalances.keys()]);

@@ -17,7 +17,9 @@ const OWNER_DEVICE_SECRET = 'owner-device-secret';
 const CASHIER_TOKEN = 'cashier-session-token';
 const CASHIER_DEVICE_SECRET = 'cashier-device-secret';
 const REMOTE_TOKEN = 'remote-session-token';
+const RECON_TOKEN = 'recon-session-token';
 const REMOTE_DEVICE_SECRET = 'remote-device-secret';
+const RECON_DEVICE_SECRET = 'recon-device-secret';
 
 function sha(value: string): string {
   return createHash('sha256').update(value, 'utf8').digest('hex');
@@ -69,10 +71,17 @@ async function fixture() {
   db.prepare("INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES ('remote-acct-api', 'role-remote-acct-api', 'owner-api')").run();
   bindSession(db, owner, OWNER_TOKEN, OWNER_DEVICE_SECRET);
   bindSession(db, cashier, CASHIER_TOKEN, CASHIER_DEVICE_SECRET);
+  const reconOnly = seedIdentityActor(db, {
+    userId: 'recon-api', roleKey: null, locationId: null, locationScopeMode: 'selected', locationScopes: [1],
+  });
+  db.prepare("INSERT INTO auth_roles(id, key, name, description, system, active) VALUES ('role-recon-api', 'recon_api', 'API reconciliation reader', 'fixture', 0, 1)").run();
+  db.prepare("INSERT INTO auth_role_permissions(role_id, permission_key, effect) VALUES ('role-recon-api', 'accounting.reconciliation.read', 'allow')").run();
+  db.prepare("INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES ('recon-api', 'role-recon-api', 'owner-api')").run();
   bindSession(db, remoteAccountant, REMOTE_TOKEN, REMOTE_DEVICE_SECRET);
+  bindSession(db, reconOnly, RECON_TOKEN, RECON_DEVICE_SECRET);
   const server = createServer(db);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return { db, server, port: (server.address() as AddressInfo).port, owner, cashier, localAccountant, remoteAccountant };
+  return { db, server, port: (server.address() as AddressInfo).port, owner, cashier, localAccountant, remoteAccountant, reconOnly };
 }
 
 async function close(server: Server): Promise<void> {
@@ -83,6 +92,7 @@ async function close(server: Server): Promise<void> {
 function ownerAuth() { return authHeaders(OWNER_TOKEN, OWNER_DEVICE_SECRET); }
 function cashierAuth() { return authHeaders(CASHIER_TOKEN, CASHIER_DEVICE_SECRET); }
 function remoteAuth() { return authHeaders(REMOTE_TOKEN, REMOTE_DEVICE_SECRET); }
+function reconAuth() { return authHeaders(RECON_TOKEN, RECON_DEVICE_SECRET); }
 function today() { return new Date().toISOString().slice(0, 10); }
 
 function postSale(db: DatabaseSync, owner: ActorContext) {
@@ -232,4 +242,16 @@ test('cutover batch detail and COA read endpoints are permissioned additive read
     assert.equal(coa.json.accounts.some((account: any) => account.code === '1000'), true);
     assert.equal((await call(port, 'GET', '/api/accounting/coa', undefined, cashierAuth())).status, 403);
   } finally { await close(server); db.close(); }
+});
+
+test('reconciliation read permission is sufficient for reconciliation reports but not journals', async () => {
+  const { server, port } = await fixture();
+  try {
+    const reconciliation = await call(port, 'GET', '/api/accounting/reconciliation/cash-bank?locationId=1', undefined, reconAuth());
+    assert.equal(reconciliation.status, 200, JSON.stringify(reconciliation.json));
+    const journal = await call(port, 'GET', '/api/accounting/journal?locationId=1', undefined, reconAuth());
+    assert.equal(journal.status, 403);
+  } finally {
+    await close(server);
+  }
 });

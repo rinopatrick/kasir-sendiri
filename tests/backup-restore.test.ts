@@ -261,3 +261,35 @@ test('backup artifacts refuse network paths because V1 is local-only', () => {
     assert.throws(() => copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: '//server/share' }), /local|network/i);
   } finally { cleanup(dir); }
 });
+
+test('drill rejects attacker-modified manifest metadata and network scratch paths', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    assert.throws(() => runRestoreFileDrill(db, owner, backup.id, { scratchRoot: '//server/share', appVersion: '0.1.0-test' }), /local|network/i);
+    db.prepare('UPDATE backup_inventory SET manifest_sha256=? WHERE id=?').run('0'.repeat(64), backup.id);
+    assert.throws(() => runRestoreFileDrill(db, owner, backup.id, { scratchRoot: dir, appVersion: '0.1.0-test' }), /manifest/i);
+    const row = db.prepare("SELECT result,reason FROM backup_verifications WHERE backup_id=? AND verification_kind='restore_file_drill' ORDER BY id DESC LIMIT 1").get(backup.id) as { result: string; reason: string };
+    assert.equal(row.result, 'fail');
+    assert.match(row.reason, /manifest/i);
+  } finally { cleanup(dir); }
+});
+
+test('restore preparation rechecks current backup bytes and never overrides failed authenticity', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    assert.equal(runRestoreFileDrill(db, owner, backup.id, { scratchRoot: dir, appVersion: '0.1.0-test' }).result, 'pass');
+    db.prepare("UPDATE backup_inventory SET authenticity_status='failed' WHERE id=?").run(backup.id);
+    assert.throws(() => prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'incident-1', ownerRiskAcceptance: { reason: 'owner-written drill review seam', witness: 'owner' } }), /failed|authenticity/i);
+    db.prepare("UPDATE backup_inventory SET authenticity_status='unverified' WHERE id=?").run(backup.id);
+    const bytes = readFileSync(backup.snapshotPath);
+    bytes[20] ^= 1;
+    writeFileSync(backup.snapshotPath, bytes);
+    assert.throws(() => prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'incident-1', ownerRiskAcceptance: { reason: 'owner-written drill review seam', witness: 'owner' } }), /hash|byte/i);
+  } finally { cleanup(dir); }
+});

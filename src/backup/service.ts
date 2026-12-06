@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_VERSION } from '../db/schema.ts';
@@ -73,6 +73,9 @@ export interface RestoreIncarnation {
 
 function sha256(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
+}
+function sha256Text(text: string): string {
+  return createHash('sha256').update(text, 'utf8').digest('hex');
 }
 function nowIso(): string {
   return new Date().toISOString();
@@ -219,12 +222,13 @@ export function runRestoreFileDrill(
   if (!installationMatch) failedDrill(db, actor, backup, 'installation mismatch: backup belongs to a different installation', false);
   let manifest: { formatVersion: number; schemaVersion: number; appVersion: string };
   try {
+    if (sha256Text(backup.manifestJson) !== backup.manifestSha256) fail('manifest_hash_mismatch', 'backup manifest hash mismatch; metadata may have been modified');
     manifest = JSON.parse(backup.manifestJson) as typeof manifest;
     assertBackupCompatibility(manifest, { schemaVersion: SCHEMA_VERSION, appVersion });
   } catch (error) {
     failedDrill(db, actor, backup, error instanceof Error ? error.message : String(error), true);
   }
-  const scratchDir = resolve(options.scratchRoot, `drill-${randomUUID()}`);
+  const scratchDir = join(assertLocalWorkingPath(options.scratchRoot), `drill-${randomUUID()}`);
   const scratchPath = join(scratchDir, 'candidate.sqlite');
   mkdirSync(scratchDir, { recursive: true });
   let sourceHashMatch = false;
@@ -236,7 +240,7 @@ export function runRestoreFileDrill(
     if (!sourceHashMatch || !sourceBytesMatch) {
       failedDrill(db, actor, backup, 'snapshot hash or byte size mismatch before scratch copy', true, { hashMatch: sourceHashMatch, bytesMatch: sourceBytesMatch });
     }
-    copyFileSync(backup.snapshotPath, scratchPath);
+    writeFileSync(scratchPath, sourceBytes, { flag: 'wx', mode: 0o600 });
     const scratch = new DatabaseSync(scratchPath);
     try {
       const actualVersion = Number((scratch.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
@@ -283,10 +287,19 @@ export function prepareRestoreIncarnation(
   }
   const backup = getBackup(db, input.backupId);
   if (backup.installationId !== installationId(db)) fail('installation_mismatch', 'installation mismatch: restore preparation refused');
+  const currentBytes = readFileSync(backup.snapshotPath);
+  if (sha256(currentBytes) !== backup.snapshotSha256 || currentBytes.length !== backup.snapshotBytes) {
+    writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason: 'current backup bytes no longer match inventory hash or byte size' });
+    fail('backup_hash_mismatch', 'current backup bytes no longer match inventory hash or byte size');
+  }
   const passingDrill = db.prepare("SELECT 1 AS found FROM backup_verifications WHERE backup_id=? AND verification_kind='restore_file_drill' AND result='pass' ORDER BY id DESC LIMIT 1").get(backup.id);
   if (!passingDrill) {
     writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason: 'no passing non-production restore-file drill verification exists' });
     fail('drill_required', 'a passing non-production restore-file drill verification is required before restore preparation');
+  }
+  if (backup.authenticityStatus === 'failed') {
+    writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason: 'authenticity/provenance previously failed and cannot be overridden' });
+    fail('authenticity_failed', 'authenticity/provenance failed; restore preparation is refused');
   }
   if (backup.authenticityStatus !== 'verified' && backup.authenticityStatus !== 'risk_accepted') {
     const acceptance = input.ownerRiskAcceptance;

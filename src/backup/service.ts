@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { resolve, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, resolve, join, relative, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_VERSION } from '../db/schema.ts';
 import { requireCapability } from '../identity/authorization.ts';
@@ -147,8 +147,7 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
   const id = randomUUID();
   const installId = installationId(db);
   const createdAt = nowIso();
-  const directory = join(assertLocalWorkingPath(options.backupRoot), installId);
-  mkdirSync(directory, { recursive: true });
+  const directory = prepareContainedDirectory(options.backupRoot, installId);
   const snapshotPath = join(directory, `${id}.sqlite`);
   const manifestPath = join(directory, `${id}.manifest.json`);
   try {
@@ -197,7 +196,7 @@ export function verifyBackupSnapshot(db: DatabaseSync, actor: ActorContext, back
   const backup = getBackup(db, backupId);
   let result: VerificationResult;
   try {
-    const bytes = readFileSync(backup.snapshotPath);
+    const bytes = readFileSync(canonicalExistingLocalPath(backup.snapshotPath));
     const hashMatch = sha256(bytes) === backup.snapshotSha256;
     const bytesMatch = bytes.length === backup.snapshotBytes;
     result = {
@@ -250,19 +249,18 @@ export function runRestoreFileDrill(
   let manifest: { formatVersion: number; schemaVersion: number; appVersion: string };
   try {
     if (sha256Text(backup.manifestJson) !== backup.manifestSha256) fail('manifest_hash_mismatch', 'backup manifest hash mismatch; metadata may have been modified');
-    if (readFileSync(backup.manifestPath, 'utf8') !== backup.manifestJson) fail('manifest_file_mismatch', 'backup manifest file does not match inventory metadata');
+    if (readFileSync(canonicalExistingLocalPath(backup.manifestPath), 'utf8') !== backup.manifestJson) fail('manifest_file_mismatch', 'backup manifest file does not match inventory metadata');
     manifest = JSON.parse(backup.manifestJson) as typeof manifest;
     assertBackupCompatibility(manifest, { schemaVersion: SCHEMA_VERSION, appVersion });
   } catch (error) {
     failedDrill(db, actor, backup, error instanceof Error ? error.message : String(error), true);
   }
-  const scratchDir = join(assertLocalWorkingPath(options.scratchRoot), `drill-${randomUUID()}`);
+  const scratchDir = prepareContainedDirectory(options.scratchRoot, `drill-${randomUUID()}`);
   const scratchPath = join(scratchDir, 'candidate.sqlite');
-  mkdirSync(scratchDir, { recursive: true });
   let sourceHashMatch = false;
   let sourceBytesMatch = false;
   try {
-    const sourceBytes = readFileSync(backup.snapshotPath);
+    const sourceBytes = readFileSync(canonicalExistingLocalPath(backup.snapshotPath));
     sourceHashMatch = sha256(sourceBytes) === backup.snapshotSha256;
     sourceBytesMatch = sourceBytes.length === backup.snapshotBytes;
     if (!sourceHashMatch || !sourceBytesMatch) {
@@ -317,12 +315,12 @@ export function prepareRestoreIncarnation(
   }
   const backup = getBackup(db, input.backupId);
   if (backup.installationId !== installationId(db)) fail('installation_mismatch', 'installation mismatch: restore preparation refused');
-  const currentBytes = readFileSync(backup.snapshotPath);
+  const currentBytes = readFileSync(canonicalExistingLocalPath(backup.snapshotPath));
   if (sha256(currentBytes) !== backup.snapshotSha256 || currentBytes.length !== backup.snapshotBytes) {
     writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason: 'current backup bytes no longer match inventory hash or byte size' });
     fail('backup_hash_mismatch', 'current backup bytes no longer match inventory hash or byte size');
   }
-  if (sha256Text(backup.manifestJson) !== backup.manifestSha256 || readFileSync(backup.manifestPath, 'utf8') !== backup.manifestJson) {
+  if (sha256Text(backup.manifestJson) !== backup.manifestSha256 || readFileSync(canonicalExistingLocalPath(backup.manifestPath), 'utf8') !== backup.manifestJson) {
     writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason: 'backup manifest metadata or artifact no longer matches' });
     fail('manifest_mismatch', 'backup manifest metadata or artifact no longer matches');
   }
@@ -392,10 +390,93 @@ function mapCopy(row: Record<string, unknown>): BackupCopy {
   };
 }
 
+function hasRemotePathSyntax(path: string): boolean {
+  if (path.charCodeAt(0) === 92 || path.startsWith('//')) return true;
+  const scheme = /^[A-Za-z][A-Za-z0-9+.-]*:/.exec(path);
+  if (scheme !== null) {
+    const windowsDrive = scheme[0].length === 2 && (path.charCodeAt(2) === 92 || path[2] === '/');
+    if (!windowsDrive) return true;
+  }
+  return false;
+}
+
 function assertLocalWorkingPath(path: string): string {
+  if (path.trim().length === 0 || path.includes('\0')) fail('invalid_backup_path', 'backup path must be a non-empty local path without NUL');
+  if (hasRemotePathSyntax(path)) fail('remote_path_refused', 'backup artifacts must remain on local working media; network paths are refused');
   const resolved = resolve(path);
-  if (resolved.startsWith('\\') || resolved.startsWith('//')) fail('remote_path_refused', 'backup copies must remain on local working media; network paths are refused');
+  if (hasRemotePathSyntax(resolved)) fail('remote_path_refused', 'backup artifacts must remain on local working media; network paths are refused');
+  if (!isAbsolute(resolved)) fail('invalid_backup_path', 'backup artifacts require an absolute local path');
   return resolved;
+}
+
+function canonicalizePathLenient(path: string): string {
+  if (existsSync(path)) {
+    try {
+      return realpathSync(path);
+    } catch (error) {
+      fail('invalid_backup_path', `backup path cannot be canonicalized: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  const parent = dirname(path);
+  if (parent === path) fail('invalid_backup_path', 'backup path has no existing local filesystem root');
+  return join(canonicalizePathLenient(parent), basename(path));
+}
+
+function assertCanonicalLocalPath(path: string): void {
+  if (hasRemotePathSyntax(path)) fail('remote_path_refused', 'canonical backup artifact path is remote; network paths are refused');
+  if (!isAbsolute(path)) fail('invalid_backup_path', 'canonical backup artifact path is not absolute');
+}
+
+function canonicalExistingLocalPath(path: string): string {
+  const lexical = assertLocalWorkingPath(path);
+  const canonical = realpathSync(lexical);
+  assertCanonicalLocalPath(canonical);
+  return canonical;
+}
+
+function samePath(left: string, right: string): boolean {
+  return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
+}
+
+function pathWithin(root: string, candidate: string): boolean {
+  const comparableRoot = process.platform === 'win32' ? root.toLowerCase() : root;
+  const comparableCandidate = process.platform === 'win32' ? candidate.toLowerCase() : candidate;
+  const rel = relative(comparableRoot, comparableCandidate);
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+function pathBelow(root: string, candidate: string): boolean {
+  return pathWithin(root, candidate) && !samePath(root, candidate);
+}
+
+function prepareContainedDirectory(rootInput: string, childSegment: string): string {
+  if (childSegment === '' || childSegment === '.' || childSegment === '..' || childSegment !== basename(childSegment)) {
+    fail('invalid_backup_path', 'backup artifact directory segment is invalid');
+  }
+  const lexicalRoot = assertLocalWorkingPath(rootInput);
+  const prospectiveRoot = canonicalizePathLenient(lexicalRoot);
+  assertCanonicalLocalPath(prospectiveRoot);
+  if (!pathWithin(lexicalRoot, prospectiveRoot)) fail('path_escape_refused', 'symlink, junction, or reparse point escapes the caller-supplied local backup root');
+  mkdirSync(prospectiveRoot, { recursive: true });
+  let root: string;
+  try {
+    root = realpathSync(prospectiveRoot);
+  } catch (error) {
+    fail('invalid_backup_path', `backup root cannot be canonicalized: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  assertCanonicalLocalPath(root);
+  if (!samePath(root, prospectiveRoot)) fail('path_escape_refused', 'backup root changed while canonicalizing; symlink or reparse escape refused');
+  const intendedDirectory = join(root, childSegment);
+  mkdirSync(intendedDirectory, { recursive: true });
+  let directory: string;
+  try {
+    directory = realpathSync(intendedDirectory);
+  } catch (error) {
+    fail('invalid_backup_path', `backup artifact directory cannot be canonicalized: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  assertCanonicalLocalPath(directory);
+  if (!pathBelow(root, directory)) fail('path_escape_refused', 'symlink, junction, or reparse point escapes the approved local backup root');
+  return directory;
 }
 
 export function copyBackupToLocalDirectory(
@@ -407,21 +488,20 @@ export function copyBackupToLocalDirectory(
   authorize(db, actor, 'backup.copy', 'backup.copy');
   const backup = getBackup(db, backupId);
   if (backup.installationId !== installationId(db)) fail('installation_mismatch', 'installation mismatch: backup copy refused');
-  const bytes = readFileSync(backup.snapshotPath);
+  const bytes = readFileSync(canonicalExistingLocalPath(backup.snapshotPath));
   const hashMatch = sha256(bytes) === backup.snapshotSha256;
   const bytesMatch = bytes.length === backup.snapshotBytes;
   if (!hashMatch || !bytesMatch) {
     writeAuditEvent(db, { actor, action: 'backup.copy', objectType: 'backup', objectId: backupId, outcome: 'error', reason: 'source snapshot hash or byte size mismatch' });
     fail('source_hash_mismatch', 'source snapshot hash or byte size mismatch; copy refused');
   }
-  const sourceManifest = readFileSync(backup.manifestPath, 'utf8');
+  const sourceManifest = readFileSync(canonicalExistingLocalPath(backup.manifestPath), 'utf8');
   if (sourceManifest !== backup.manifestJson || sha256Text(sourceManifest) !== backup.manifestSha256) {
     writeAuditEvent(db, { actor, action: 'backup.copy', objectType: 'backup', objectId: backupId, outcome: 'error', reason: 'source manifest file does not match inventory metadata' });
     fail('source_manifest_mismatch', 'source manifest file does not match inventory metadata; copy refused');
   }
   const id = randomUUID();
-  const directory = join(assertLocalWorkingPath(options.destinationRoot), backup.installationId);
-  mkdirSync(directory, { recursive: true });
+  const directory = prepareContainedDirectory(options.destinationRoot, backup.installationId);
   const copyPath = join(directory, `${id}.sqlite`);
   const manifestPath = join(directory, `${id}.manifest.json`);
   try {
@@ -452,6 +532,44 @@ export function copyBackupToLocalDirectory(
     rmSync(manifestPath, { force: true });
     throw error;
   }
+}
+
+function getBackupCopy(db: DatabaseSync, backupId: string, copyId: string): BackupCopy {
+  const row = db.prepare('SELECT * FROM backup_copies WHERE backup_id=? AND id=?').get(backupId, copyId) as Record<string, unknown> | undefined;
+  if (!row) fail('backup_copy_not_found', `backup copy not found: ${copyId}`);
+  return mapCopy(row);
+}
+
+export function verifyBackupCopy(db: DatabaseSync, actor: ActorContext, backupId: string, copyId: string): VerificationResult {
+  authorize(db, actor, 'backup.verify', 'backup.verify');
+  const backup = getBackup(db, backupId);
+  const copy = getBackupCopy(db, backupId, copyId);
+  const installationMatch = backup.installationId === installationId(db);
+  let result: VerificationResult;
+  try {
+    const bytes = readFileSync(canonicalExistingLocalPath(copy.copyPath));
+    const digest = sha256(bytes);
+    const hashMatch = digest === copy.sha256 && digest === backup.snapshotSha256;
+    const bytesMatch = bytes.length === copy.bytes && bytes.length === backup.snapshotBytes;
+    const manifest = readFileSync(canonicalExistingLocalPath(copy.manifestPath), 'utf8');
+    const manifestMatch = manifest === backup.manifestJson && sha256Text(manifest) === backup.manifestSha256;
+    const pass = hashMatch && bytesMatch && manifestMatch && installationMatch;
+    result = {
+      backupId, copyId, kind: 'snapshot', result: pass ? 'pass' : 'fail', reason: pass ? null : installationMatch ? 'copy hash, byte size, or manifest mismatch' : 'installation mismatch: backup belongs to a different installation',
+      hashMatch, bytesMatch, integrityOk: null, foreignKeyOk: null, installationMatch, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {},
+    };
+  } catch (error) {
+    result = {
+      backupId, copyId, kind: 'snapshot', result: 'fail', reason: error instanceof Error ? error.message : String(error),
+      hashMatch: false, bytesMatch: false, integrityOk: null, foreignKeyOk: null, installationMatch, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {},
+    };
+  }
+  withEvidenceTransaction(db, () => {
+    insertVerification(db, actor, result);
+    db.prepare('UPDATE backup_copies SET status=? WHERE id=?').run(result.result === 'pass' ? 'verified' : 'failed', copyId);
+    writeAuditEvent(db, { actor, action: 'backup.verify', objectType: 'backup_copy', objectId: copyId, outcome: 'success', after: { backupId, result: result.result, reason: result.reason } });
+  });
+  return result;
 }
 
 export function listBackupCopies(db: DatabaseSync, actor: ActorContext, backupId: string): BackupCopy[] {

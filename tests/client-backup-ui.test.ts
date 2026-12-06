@@ -1,0 +1,87 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { visibleModuleHrefs } from '../src/client/auth.ts';
+
+
+function meWithPermissions(permissions: string[]): import('../src/client/types.ts').AuthMe {
+  return {
+    userId: 'u-owner', username: 'owner', displayName: 'Owner', mustChangePassword: false,
+    roles: ['owner'], permissions, deviceId: 'd', deviceType: 'backoffice', locationId: null,
+    locationScopeMode: 'all', locationScopeIds: [], isRemote: false, csrfToken: 'csrf',
+  };
+}
+
+function source(path: string): string {
+  return readFileSync(new URL(`../src/client/${path}`, import.meta.url), 'utf8');
+}
+
+test('backup client API uses exact local-only operator routes and CSRF for mutations', async () => {
+  const { createBackup, listBackups, runBackupDrill, verifyBackupSnapshot } = await import('../src/client/backup-api.ts');
+  const calls: Array<{ path: string; init?: RequestInit }> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (path: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ path: String(path), init });
+    return { ok: true, status: 200, json: async () => ({ backups: [], backup: null, verification: null }) } as Response;
+  }) as typeof fetch;
+  try {
+    await listBackups();
+    await createBackup('csrf-token');
+    await verifyBackupSnapshot('backup-1', 'csrf-token');
+    await runBackupDrill('backup-1', 'csrf-token');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  assert.deepEqual(calls.map((call) => [call.init?.method ?? 'GET', call.path]), [
+    ['GET', '/api/backups'],
+    ['POST', '/api/backups'],
+    ['POST', '/api/backups/backup-1/verify'],
+    ['POST', '/api/backups/backup-1/drill'],
+  ]);
+  for (const mutation of calls.slice(1)) {
+    assert.equal((mutation.init?.headers as Record<string, string>)['x-csrf-token'], 'csrf-token');
+    assert.equal(mutation.init?.body, '{}');
+  }
+});
+
+test('backup copy destination validation accepts only non-empty explicit local absolute paths', async () => {
+  const { backupCopyDestinationError } = await import('../src/client/screens/admin/backup-model.ts');
+  assert.equal(backupCopyDestinationError(''), 'Folder tujuan salinan wajib diisi.');
+  assert.equal(backupCopyDestinationError('   '), 'Folder tujuan salinan wajib diisi.');
+  assert.equal(backupCopyDestinationError('relative/folder'), 'Folder tujuan harus path absolut lokal.');
+  assert.equal(backupCopyDestinationError('//server/share'), 'Path jaringan tidak didukung; backup tetap lokal.');
+  assert.equal(backupCopyDestinationError('\\server\share'), 'Path jaringan tidak didukung; backup tetap lokal.');
+  assert.equal(backupCopyDestinationError('/tmp/backup-copy'), null);
+  assert.equal(backupCopyDestinationError('C:\\backup-copy'), null);
+});
+
+test('backup module is permission gated and exposes no production restore navigation', () => {
+  assert.ok(visibleModuleHrefs(meWithPermissions(['backup.read'])).includes('#/admin/backup'));
+  assert.ok(!visibleModuleHrefs(meWithPermissions([])).includes('#/admin/backup'));
+  const authSource = source('auth.ts');
+  assert.match(authSource, /#\/admin\/backup/);
+  assert.doesNotMatch(authSource, /restore produksi|production restore/i);
+  const appSource = source('App.tsx');
+  assert.match(appSource, /BackupScreen/);
+  assert.match(appSource, /activeRoute === '#\/admin\/backup'/);
+});
+
+test('backup screen declares fail-closed warning states actions and accessible result feedback', () => {
+  const screen = source('screens/admin/BackupScreen.tsx');
+  assert.match(screen, /Restore produksi belum aktif/);
+  assert.match(screen, /Memuat inventaris backup/);
+  assert.match(screen, /Belum ada backup manual/);
+  assert.match(screen, /role="alert"/);
+  assert.match(screen, /role="status"/);
+  for (const label of ['Buat backup manual', 'Verifikasi snapshot', 'Buat salinan lokal', 'Verifikasi salinan', 'Uji restore file non-produksi']) {
+    assert.ok(screen.includes(label), label);
+  }
+  assert.doesNotMatch(screen, /productionRestoreActive:\s*true|restore produksi sekarang|Aktifkan restore/i);
+});
+
+test('backup stylesheet follows dense admin system and responsive wrapping without decorative slop', () => {
+  const css = readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
+  for (const selector of ['.backup-warning', '.backup-actions', '.backup-copy-list', '.backup-metadata']) assert.ok(css.includes(selector), selector);
+  assert.match(css, /@media\s*\(max-width:\s*760px\)[\s\S]*\.backup-actions/);
+  assert.doesNotMatch(css, /\.backup-[^{]+\{[^}]*(linear-gradient|box-shadow|border-radius:\s*(?:1[6-9]|[2-9][0-9])px)/);
+});

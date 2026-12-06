@@ -1,4 +1,6 @@
 import type { Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import {
   AdminServiceError,
@@ -82,6 +84,8 @@ import {
   trialBalance,
 } from '../accounting/read-models.ts';
 import { createHash } from 'node:crypto';
+import { copyBackupToLocalDirectory, createLocalBackup, listBackupCopies, listBackups, runRestoreFileDrill, verifyBackupCopy, verifyBackupSnapshot, BackupError } from '../backup/service.ts';
+import { applicationVersion } from '../lib/app-meta.ts';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
@@ -229,6 +233,126 @@ function approvalConflictCode(message: string): string | null {
     || /^approval cannot be consumed while (pending|rejected|cancelled|revoked)$/.test(message)
   ) return 'approval_invalid';
   return null;
+}
+
+const BACKUP_OPEN_OWNER_GATES = Object.freeze(['G1', 'G2', 'G4', 'G5', 'G6', 'G8', 'G13', 'G16', 'G18'] as const);
+
+function backupOperationalStatus(): Record<string, unknown> {
+  return {
+    posture: 'fail_closed_local_only',
+    productionRestoreActive: false,
+    plaintextExportOffDeviceActive: false,
+    networkBackupActive: false,
+    openOwnerGates: [...BACKUP_OPEN_OWNER_GATES],
+  };
+}
+
+function backupRoot(): string {
+  return process.env.KASIR_BACKUP_ROOT ?? join(process.cwd(), 'artifacts', 'backups');
+}
+
+function backupScratchRoot(): string {
+  return process.env.KASIR_BACKUP_SCRATCH_ROOT ?? join(tmpdir(), 'kasir-sendiri-backup-drills');
+}
+
+function backupEndpoint<T>(work: () => T): T {
+  try {
+    return work();
+  } catch (error) {
+    if (error instanceof BackupError) {
+      if (error.code === 'permission_denied') throw new ApiError(403, 'forbidden', 'access denied');
+      if (error.code === 'backup_not_found' || error.code === 'backup_copy_not_found') throw new ApiError(404, 'not_found', 'resource not found');
+      if (error.code === 'remote_path_refused') throw new ApiError(400, 'remote_path_refused', error.message);
+      if (error.code === 'drill_failed' || error.code === 'copy_verification_failed' || error.code === 'source_hash_mismatch' || error.code === 'source_manifest_mismatch') {
+        throw new ApiError(409, error.code, error.message);
+      }
+      throw new ApiError(400, 'validation', error.message);
+    }
+    validationError(error);
+  }
+}
+
+function emptyObjectBody(body: unknown): Record<string, unknown> {
+  if (body === undefined) return {};
+  return asRecord(body);
+}
+
+function requireEmptyObjectBody(body: unknown): void {
+  const record = emptyObjectBody(body);
+  if (Object.keys(record).length > 0) throw new TypeError('backup mutation body must be empty');
+}
+
+function handleCreateBackup(context: RouteContext): { status: number; body: Record<string, unknown> } {
+  return backupEndpoint(() => {
+    requireEmptyObjectBody(context.body);
+    const backup = createLocalBackup(context.db, requireActor(context), {
+      backupRoot: backupRoot(),
+      kind: 'manual',
+      appVersion: applicationVersion(),
+    });
+    return { status: 201, body: { backup, operationalStatus: backupOperationalStatus() } };
+  });
+}
+
+function handleListBackups(context: RouteContext): Record<string, unknown> {
+  return backupEndpoint(() => {
+    const actor = requireActor(context);
+    const backups = listBackups(context.db, actor).map((backup) => ({
+      ...backup,
+      copies: listBackupCopies(context.db, actor, backup.id),
+    }));
+    return { backups, operationalStatus: backupOperationalStatus() };
+  });
+}
+
+function handleVerifyBackup(context: RouteContext): Record<string, unknown> {
+  return backupEndpoint(() => {
+    requireEmptyObjectBody(context.body);
+    const verification = verifyBackupSnapshot(context.db, requireActor(context), context.params.id);
+    return { verification, operationalStatus: backupOperationalStatus() };
+  });
+}
+
+function requiredLocalAbsolutePath(body: Record<string, unknown>, key: string): string {
+  const value = text(body, key).trim();
+  if ([...value].some((char) => char.charCodeAt(0) === 0)) throw new TypeError(`${key} must be an absolute local path`);
+  if (value.startsWith('//') || value.charCodeAt(0) === 92) {
+    throw new ApiError(400, 'remote_path_refused', 'backup artifacts must remain on local working media; network paths are refused');
+  }
+  if (!isAbsolute(value)) throw new TypeError(`${key} must be an absolute local path`);
+  return value;
+}
+
+function handleCreateBackupCopy(context: RouteContext): { status: number; body: Record<string, unknown> } {
+  return backupEndpoint(() => {
+    const body = asRecord(context.body);
+    for (const key of Object.keys(body)) {
+      if (key !== 'destinationRoot') throw new TypeError(`unknown backup copy field: ${key}`);
+    }
+    const copy = copyBackupToLocalDirectory(context.db, requireActor(context), context.params.id, {
+      destinationRoot: requiredLocalAbsolutePath(body, 'destinationRoot'),
+    });
+    return { status: 201, body: { copy, operationalStatus: backupOperationalStatus() } };
+  });
+}
+
+function handleVerifyBackupCopy(context: RouteContext): Record<string, unknown> {
+  return backupEndpoint(() => {
+    requireEmptyObjectBody(context.body);
+    const verification = verifyBackupCopy(context.db, requireActor(context), context.params.id, context.params.copyId);
+    return { verification, operationalStatus: backupOperationalStatus() };
+  });
+}
+
+function handleRunBackupDrill(context: RouteContext): Record<string, unknown> {
+  return backupEndpoint(() => {
+    requireEmptyObjectBody(context.body);
+    const verification = runRestoreFileDrill(context.db, requireActor(context), context.params.id, {
+      scratchRoot: backupScratchRoot(),
+      appVersion: applicationVersion(),
+    });
+    return { verification, operationalStatus: backupOperationalStatus() };
+  });
 }
 
 function validationError(error: unknown): never {
@@ -2230,6 +2354,13 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('POST', '/api/accounting/posting-rules', 'accounting.coa.manage', true, handleCreatePostingRule),
     requiredRoute('GET', '/api/accounting/channel-custody/:channelCode', 'accounting.coa.read', false, handleGetChannelCustody),
     requiredRoute('POST', '/api/accounting/channel-custody', 'accounting.coa.manage', true, handleUpsertChannelCustody),
+
+    requiredRoute('GET', '/api/backups', 'backup.read', false, handleListBackups),
+    requiredRoute('POST', '/api/backups', 'backup.create', true, handleCreateBackup),
+    requiredRoute('POST', '/api/backups/:id/verify', 'backup.verify', true, handleVerifyBackup),
+    requiredRoute('POST', '/api/backups/:id/copies', 'backup.copy', true, handleCreateBackupCopy),
+    requiredRoute('POST', '/api/backups/:id/copies/:copyId/verify', 'backup.verify', true, handleVerifyBackupCopy),
+    requiredRoute('POST', '/api/backups/:id/drill', 'backup.drill', true, handleRunBackupDrill),
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
 

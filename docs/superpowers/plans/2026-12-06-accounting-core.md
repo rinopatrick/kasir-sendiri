@@ -10,7 +10,9 @@
 
 ## Status lane dan sumber otoritas
 
-Dokumen ini documentation-only. Implementation lane berikutnya wajib membaca ulang sumber otoritas bila konflik ditemukan:
+Dokumen ini documentation-only. Implementation lane berikutnya wajib membaca ulang sumber otoritas bila konflik ditemukan.
+
+> **Owner amendment 2026-12-06:** semua owner gate di dokumen ini sudah diputuskan melalui `docs/decisions/0012-accounting-access-owner-decisions.md`. Bila rekomendasi lama di plan ini berbeda dengan ADR 0012, ADR 0012 menang.
 
 - `docs/specs/2026-12-03-accounting-core.md` — kontrak owner-approved accounting-core.
 - `docs/specs/2026-12-03-identity-access.md` dan `docs/superpowers/plans/2026-12-03-identity-access.md` — actor, permission, approval, audit, session/device/location context.
@@ -95,9 +97,9 @@ Ini bukan owner product decision baru; implementer boleh mengubah hanya bila rev
 20. **Dual-nature seed accounts:** `5100` dan `5300` diseed sebagai `type='expense'`, `normal_balance='debit'`; gain/overage dicatat sebagai credit pada akun yang sama sehingga net balance terbaca sebagai expense/income adjustment tanpa akun tambahan.
 21. **Backdating:** `documentDate` boleh lebih awal dari `postedAt` hanya untuk source type migration/backfill (`opening_balance`) atau bila actor punya permission/policy backdating eksplisit dari identity-access. Dokumen operasional baru yang backdate di luar policy ditolak; V1 tidak membuka endpoint backdating bebas.
 
-## Open owner questions yang benar-benar tersisa
+## Owner questions historis — resolved by ADR 0012
 
-Pertanyaan berikut adalah decision finansial/produk, bukan detail teknis. Plan memberi rekomendasi aman, tetapi implementation lane harus mendapat jawaban owner pada gate sebelum menjalankan task yang bergantung.
+Pertanyaan berikut adalah decision finansial/produk yang pada awalnya terbuka saat plan ini ditulis. Semuanya sudah dijawab owner pada 2026-12-06 melalui `docs/decisions/0012-accounting-access-owner-decisions.md`; teks di bawah dipertahankan sebagai konteks historis dan bukan open gate lagi.
 
 1. **Cost moving average dalam dunia strictly per-location.** Evidence final menggabungkan cost basis moving average dengan stock/valuation strictly per-location, tetapi tidak menyebut exact apakah moving average dihitung per item-location atau tetap company-wide lalu dialokasikan. Rekomendasi plan: hitung per item-location, dan transfer membawa cost dari lokasi asal ke lokasi tujuan; ini paling konsisten dengan valuation per-location tetapi mengubah cost floor existing. Task 6 tidak boleh memilih implementasi final sebelum owner mengonfirmasi.
 2. **Konfirmasi taxonomy reversal sale/purchase.** ADR 0010 sudah menyatakan reversal inventory bukan refund uang otomatis, tetapi spec accounting juga meminta reversal movement memicu reversal/correction journal. Rekomendasi plan: reversal sale existing menjadi *inventory-only correction* (`Dr 1200 / Cr 5000` atau inverse sesuai arah) dan bukan pembatalan pendapatan/refund; reversal purchase hanya inverse inventory+settlement document yang memang ada; refund/cancellation finansial menunggu `deposits-returns-refunds`. Owner cukup mengonfirmasi taxonomy ini sebelum Task 6/7 reversal integration.

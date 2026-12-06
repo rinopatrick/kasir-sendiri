@@ -9,11 +9,13 @@ import {
   listRecipients,
   readInAppDigest,
   recordFollowUp,
+  revalidatePendingReminderOutbox,
   revokeRecipient,
   runExternalReminderDelivery,
   snoozeReminderTarget,
   upsertReminderConfig,
 } from '../src/receivable-reminders/service.ts';
+import { createDeliveryWithOutbox } from '../src/receivable-reminders/store.ts';
 
 function openDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
@@ -151,7 +153,39 @@ test('recordFollowUp validates invoice and appends immutable follow-up plus audi
   assert.equal(audit.n, 1);
 });
 
-test('external delivery is logically deduped and revalidates paid invoices before send', async () => {
+test('pending outbox revalidation marks paid and cancelled invoices before any retry', () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  createOpenItemsSource(db);
+  const recipient = createRecipient(db, actor, {
+    displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'detail', scopeMode: 'all', locationIds: [],
+    telegramChatId: '12345',
+  });
+  createDeliveryWithOutbox(db, {
+    recipientId: recipient.id,
+    channel: 'telegram',
+    businessDate: '2026-12-06',
+    summaryJson: '{}',
+    messageHash: 'hash',
+    items: [
+      { invoiceId: 'INV-1', locationId: 1, bucket: 'overdue', outstandingAmount: 9800000 },
+      { invoiceId: 'INV-2', locationId: 2, bucket: 'h7', outstandingAmount: 4000000 },
+    ] as any,
+  });
+  db.prepare(`UPDATE receivable_reminder_open_items SET outstanding_amount = 0, status = 'paid' WHERE invoice_id = 'INV-1'`).run();
+  db.prepare(`UPDATE receivable_reminder_open_items SET status = 'cancelled' WHERE invoice_id = 'INV-2'`).run();
+  const result = revalidatePendingReminderOutbox(db);
+  assert.deepEqual(result, { paid: 1, cancelled: 1 });
+  const statuses = db.prepare(`SELECT invoice_id, status FROM receivable_reminder_outbox_items ORDER BY invoice_id`).all() as any[];
+  assert.deepEqual(statuses.map((row) => ({ invoiceId: row.invoice_id, status: row.status })), [
+    { invoiceId: 'INV-1', status: 'skipped_paid' },
+    { invoiceId: 'INV-2', status: 'skipped_cancelled' },
+  ]);
+  const delivery = db.prepare(`SELECT status FROM receivable_reminder_deliveries`).get() as any;
+  assert.equal(delivery.status, 'cancelled');
+});
+
+test('external delivery is logically deduped and does not create a new delivery after payment', async () => {
   const db = openDb();
   const actor = seedActor(db);
   createOpenItemsSource(db);
@@ -173,7 +207,7 @@ test('external delivery is logically deduped and revalidates paid invoices befor
   const third = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-07', triggerType: 'manual', sender });
   assert.equal(third.deliveriesCreated, 0);
   const skipped = db.prepare(`SELECT COUNT(*) AS n FROM receivable_reminder_outbox_items WHERE status = 'skipped_paid'`).get() as any;
-  assert.ok(skipped.n >= 0);
+  assert.equal(skipped.n, 0, 'sent outbox facts must stay immutable; only pending rows are revalidated');
   const runs = db.prepare(`SELECT COUNT(*) AS n FROM receivable_reminder_runs`).get() as any;
   assert.equal(runs.n, 3);
 });

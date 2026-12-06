@@ -198,6 +198,58 @@ export function createDeliveryWithOutbox(db: DatabaseSync, input: {
   return { deliveryId: existing.id, created: inserted.changes > 0 };
 }
 
+export function revalidatePendingOutbox(db: DatabaseSync): { paid: number; cancelled: number } {
+  const items = readOpenItems(db);
+  if (items === null) return { paid: 0, cancelled: 0 };
+  const byInvoice = new Map(items.map((item) => [item.invoiceId, item]));
+  const rows = db.prepare(`
+    SELECT item.id, item.delivery_id, item.invoice_id
+    FROM receivable_reminder_outbox_items item
+    JOIN receivable_reminder_deliveries delivery ON delivery.id = item.delivery_id
+    WHERE item.status = 'pending' AND delivery.status = 'pending'
+  `).all() as Array<Record<string, unknown>>;
+  const markItem = db.prepare(`
+    UPDATE receivable_reminder_outbox_items
+    SET status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE id = ? AND status = 'pending'
+  `);
+  let paid = 0;
+  let cancelled = 0;
+  const affectedDeliveries = new Set<string>();
+  db.exec('BEGIN');
+  try {
+    for (const row of rows) {
+      const invoiceId = String(row.invoice_id);
+      const item = byInvoice.get(invoiceId);
+      const invoiceCancelled = item !== undefined && ['cancelled', 'void'].includes(item.status.toLowerCase());
+      const invoicePaid = item === undefined || item.outstandingAmount <= 0 || item.status.toLowerCase() === 'paid';
+      if (!invoiceCancelled && !invoicePaid) continue;
+      const status = invoiceCancelled ? 'skipped_cancelled' : 'skipped_paid';
+      const changed = markItem.run(status, String(row.id)).changes;
+      if (changed > 0) {
+        if (status === 'skipped_paid') paid += 1;
+        else cancelled += 1;
+        affectedDeliveries.add(String(row.delivery_id));
+      }
+    }
+    const pendingCount = db.prepare(`SELECT COUNT(*) AS n FROM receivable_reminder_outbox_items WHERE delivery_id = ? AND status = 'pending'`);
+    const cancelDelivery = db.prepare(`
+      UPDATE receivable_reminder_deliveries
+      SET status = 'cancelled', error = 'all pending outbox items became obsolete before send', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE id = ? AND status = 'pending'
+    `);
+    for (const deliveryId of affectedDeliveries) {
+      const count = pendingCount.get(deliveryId) as { n: number };
+      if (count.n === 0) cancelDelivery.run(deliveryId);
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  return { paid, cancelled };
+}
+
 export function markDelivery(db: DatabaseSync, deliveryId: string, status: 'sent' | 'failed' | 'skipped_empty', error?: string): void {
   db.prepare(`
     UPDATE receivable_reminder_deliveries

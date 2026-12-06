@@ -15,6 +15,7 @@ import {
   markDelivery,
   readOpenItems,
   readReminderConfig,
+  revalidatePendingOutbox,
   revokeReminderRecipient,
   writeReminderConfig,
   type ReminderConfig,
@@ -230,6 +231,10 @@ export function recordFollowUp(db: DatabaseSync, actor: ActorContext, input: {
   return result;
 }
 
+export function revalidatePendingReminderOutbox(db: DatabaseSync): { paid: number; cancelled: number } {
+  return revalidatePendingOutbox(db);
+}
+
 export interface DeliveryRunResult {
   businessDate: string;
   status: 'success' | 'failed' | 'no_source' | 'skipped';
@@ -255,6 +260,7 @@ export async function runExternalReminderDelivery(db: DatabaseSync, input: {
     return { businessDate, status: 'no_source', documentsCount: 0, candidatesCount: 0, deliveriesCreated: 0, sentCount: 0, runId };
   }
 
+  revalidatePendingOutbox(db);
   const recipients = listReminderRecipients(db, true).filter((recipient) => recipient.channel === 'telegram');
   let candidates = 0;
   let created = 0;

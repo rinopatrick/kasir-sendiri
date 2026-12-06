@@ -4,6 +4,7 @@ import { apiGet, apiPost, setAuthInvalidListener, type AuthInvalidSignal } from 
 import {
   actorScopeKey,
   authMeFromPayload,
+  bootstrapMatchesScope,
   decideRelockLogin,
   decideSessionRecovery,
   getAuthStatus,
@@ -84,6 +85,8 @@ const ownerMe: AuthMe = {
   deviceId: 'dev_backoffice',
   deviceType: 'backoffice',
   locationId: 1,
+  locationScopeMode: 'selected',
+  locationScopeIds: [1, 2],
   isRemote: false,
   csrfToken: 'csrf-owner',
 };
@@ -130,6 +133,7 @@ test('login rehydrates the flattened AuthMe contract from the server session', a
         permissions: ownerMe.permissions,
         device: { id: 'dev_backoffice', type: 'backoffice', locationId: 1 },
         locationId: 1,
+        locationScope: { mode: 'selected', locationIds: [1, 2] },
         session: { isRemote: false },
         csrfToken: 'csrf-me',
       });
@@ -153,6 +157,7 @@ test('auth payload mapper produces the exact shared AuthMe shape', () => {
     permissions: ['sale.create'],
     device: { id: 'dev_backoffice', type: 'backoffice', locationId: 1 },
     locationId: 1,
+    locationScope: { mode: 'selected', locationIds: [1, 2] },
     session: { isRemote: false },
     csrfToken: 'csrf-me',
   });
@@ -163,6 +168,8 @@ test('auth payload mapper produces the exact shared AuthMe shape', () => {
     'displayName',
     'isRemote',
     'locationId',
+    'locationScopeIds',
+    'locationScopeMode',
     'mustChangePassword',
     'permissions',
     'roles',
@@ -282,6 +289,8 @@ test('actor scope key changes exactly with the inputs that drive server-side sco
   assert.notEqual(actorScopeKey({ ...ownerMe, isRemote: true }), base);
   assert.notEqual(actorScopeKey({ ...ownerMe, permissions: ownerMe.permissions.filter((key) => key !== 'sale.create') }), base);
   assert.notEqual(actorScopeKey({ ...ownerMe, permissions: [] }), base);
+  assert.notEqual(actorScopeKey({ ...ownerMe, locationScopeMode: 'all', locationScopeIds: [] }), base);
+  assert.notEqual(actorScopeKey({ ...ownerMe, locationScopeIds: [1] }), base, 'narrowing the user location scope invalidates scoped bootstrap even when permissions project identically');
 });
 
 test('actor scope key is insensitive to permission ordering and unrelated identity fields', () => {
@@ -289,6 +298,12 @@ test('actor scope key is insensitive to permission ordering and unrelated identi
   assert.equal(actorScopeKey(reordered), actorScopeKey(ownerMe));
   const renamed: AuthMe = { ...ownerMe, displayName: 'Nama Baru', username: 'ownerbaru' };
   assert.equal(actorScopeKey(renamed), actorScopeKey(ownerMe));
+});
+
+test('scoped bootstrap data is usable only for the exact actor scope that fetched it', () => {
+  assert.equal(bootstrapMatchesScope('scope-new', 'scope-new'), true);
+  assert.equal(bootstrapMatchesScope('scope-old', 'scope-new'), false);
+  assert.equal(bootstrapMatchesScope(undefined, 'scope-new'), false);
 });
 
 test('pin availability refresh is required exactly when an authentication surface is presented', () => {

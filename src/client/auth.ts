@@ -50,6 +50,7 @@ export interface AuthMePayload {
   permissions: string[];
   device: AuthWireDevice;
   locationId?: number | null;
+  locationScope: { mode: 'all' | 'selected'; locationIds: number[] };
   session: AuthWireSession;
   csrfToken: string | null;
 }
@@ -155,8 +156,14 @@ export function actorScopeKey(me: AuthMe): string {
     me.deviceId,
     me.locationId,
     me.isRemote,
+    me.locationScopeMode,
+    me.locationScopeMode === 'selected' ? [...me.locationScopeIds].sort((a, b) => a - b) : [],
     [...me.permissions].sort(),
   ]);
+}
+
+export function bootstrapMatchesScope(bootstrapScopeKey: string | undefined, currentScopeKey: string): boolean {
+  return bootstrapScopeKey === currentScopeKey;
 }
 
 export function hasPermission(me: AuthMe, permission: string): boolean {
@@ -254,6 +261,8 @@ export function authMeFromPayload(payload: AuthMePayload): AuthMe {
     deviceId: payload.device.id,
     deviceType: payload.device.type,
     locationId: payload.locationId === undefined ? payload.device.locationId : payload.locationId,
+    locationScopeMode: payload.locationScope.mode,
+    locationScopeIds: [...payload.locationScope.locationIds],
     isRemote: payload.session.isRemote,
     csrfToken: payload.csrfToken,
   };

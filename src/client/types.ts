@@ -8,6 +8,8 @@ export interface AuthMe {
   deviceId: string;
   deviceType: 'counter' | 'backoffice' | 'owner_remote';
   locationId: number | null;
+  locationScopeMode: 'all' | 'selected';
+  locationScopeIds: number[];
   isRemote: boolean;
   csrfToken: string;
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { bootstrapOwner, changeSecret, decideRelockLogin, humanizeApiError, login, loginPin, logout } from '../auth.ts';
 import type { AuthMe } from '../types.ts';
 
@@ -232,6 +232,34 @@ export function RelockOverlay({ me, pinAvailable, onUnlocked, onAbandon }: {
   // identity unlocks the screen into the preserved state.
   const [stage, setStage] = useState<'credentials' | 'forced-change'>('credentials');
   const [pendingMe, setPendingMe] = useState<AuthMe | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    function trapTab(event: KeyboardEvent): void {
+      if (event.key !== 'Tab') return;
+      const dialog = dialogRef.current;
+      if (dialog === null) return;
+      const focusable = Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'));
+      if (focusable.length === 0) { event.preventDefault(); return; }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      if (active === null || !dialog.contains(active)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
+      if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      }
+    }
+    document.addEventListener('keydown', trapTab, true);
+    return () => document.removeEventListener('keydown', trapTab, true);
+  }, []);
 
   function handleLoginResult(nextMe: AuthMe): void {
     if (decideRelockLogin(nextMe) === 'forced-change') {
@@ -304,7 +332,7 @@ export function RelockOverlay({ me, pinAvailable, onUnlocked, onAbandon }: {
   }
 
   return <div className="relock-backdrop">
-    <section className="relock-dialog" role="dialog" aria-modal="true" aria-labelledby="relock-title">
+    <section ref={dialogRef} className="relock-dialog" role="dialog" aria-modal="true" aria-labelledby="relock-title">
       <p className="auth-kicker">Sesi berakhir</p>
       <h1 id="relock-title">Layar terkunci</h1>
       {stage === 'forced-change' && pendingMe !== null ? <>

@@ -710,6 +710,7 @@ test('auth me returns session-derived identity permissions context and csrf with
   assert.equal(me.json.device.id, fixture.bootstrapJson.device.id);
   assert.equal(me.json.device.type, 'backoffice');
   assert.equal(me.json.device.locationId, 1);
+  assert.deepEqual(me.json.locationScope, { mode: 'all', locationIds: [] });
   assert.equal(me.json.session.id, fixture.bootstrapJson.session.id);
   assert.equal(me.json.session.credentialKind, 'password');
   assert.equal(me.json.csrfToken, fixture.csrfToken);

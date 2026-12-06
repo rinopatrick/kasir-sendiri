@@ -7,7 +7,7 @@ import type { AuthMe, Bootstrap, ItemRow, LocationRow, StockCard } from '../type
 
 const now = new Date();
 export function StockScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: AuthMe }) {
-  const columns = locationColumns(bootstrap.locations);
+  const columns = locationColumns(bootstrap.locations, bootstrap.accessibleLocationIds);
   const canReadMovements = me.permissions.includes('inventory.movement.read');
   const [selected, setSelected] = useState<{ item: ItemRow; location: LocationRow } | null>(null);
   const [bulan, setBulan] = useState(now.getMonth() + 1); const [tahun, setTahun] = useState(now.getFullYear());

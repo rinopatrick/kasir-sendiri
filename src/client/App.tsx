@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { apiGet, setAuthInvalidListener } from './api';
 import {
   actorScopeKey,
+  bootstrapMatchesScope,
   decideSessionRecovery,
   getAuthMe,
   getAuthStatus,
@@ -248,14 +249,14 @@ function OperationalApp({ me, onEndSession, shellError }: {
   shellError: string | null;
 }) {
   const [route, setRoute] = useState(window.location.hash || '#/kasir');
-  const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null);
+  const [bootstrap, setBootstrap] = useState<{ scopeKey: string; data: Bootstrap } | null>(null);
   const [refreshGeneration, setRefreshGeneration] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const modules = visibleModules(me);
   const activeRoute = modules.some((module) => module.href === route) ? route : modules[0]?.href ?? null;
   const locationName = me.locationId === null
     ? 'semua lokasi'
-    : bootstrap?.locations.find((location) => location.id === me.locationId)?.name ?? `lokasi ID ${me.locationId}`;
+    : bootstrap?.data.locations.find((location) => location.id === me.locationId)?.name ?? `lokasi ID ${me.locationId}`;
   const scopeKey = actorScopeKey(me);
 
   function refresh(): void {
@@ -284,7 +285,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
     apiGet<Bootstrap>('/api/bootstrap')
       .then((data) => {
         if (cancelled) return;
-        setBootstrap(data);
+        setBootstrap({ scopeKey, data });
         setError(null);
       })
       .catch((err) => {
@@ -312,9 +313,15 @@ function OperationalApp({ me, onEndSession, shellError }: {
     {shellError && <p className="error-banner" role="alert">{shellError}</p>}
     {error && <p className="error-banner" role="alert">{error}</p>}
     {!bootstrap && !error && <p className="loading" role="status">Memuat data operasional…</p>}
+    {bootstrap && !bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) && !error && <p className="loading" role="status">Menyegarkan data operasional untuk scope akun ini…</p>}
     {modules.length === 0 && <p className="empty-state">Akun ini belum punya izin modul operasional. Minta owner/admin memeriksa hak akses; server tetap menjadi otoritas akhir.</p>}
-    {bootstrap && activeRoute === '#/kasir' && <KasirScreen bootstrap={bootstrap} onPosted={refresh} me={me} />}
-    {bootstrap && activeRoute === '#/stok' && <StockScreen bootstrap={bootstrap} me={me} />}
-    {bootstrap && activeRoute === '#/transfer' && <TransferScreen bootstrap={bootstrap} onChanged={refresh} me={me} />}
+    {bootstrap && activeRoute !== null && <div
+      inert={!bootstrapMatchesScope(bootstrap.scopeKey, scopeKey)}
+      style={bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) ? { display: 'contents' } : { display: 'none' }}
+    >
+      {activeRoute === '#/kasir' && <KasirScreen bootstrap={bootstrap.data} onPosted={refresh} me={me} />}
+      {activeRoute === '#/stok' && <StockScreen bootstrap={bootstrap.data} me={me} />}
+      {activeRoute === '#/transfer' && <TransferScreen bootstrap={bootstrap.data} onChanged={refresh} me={me} />}
+    </div>}
   </main>;
 }

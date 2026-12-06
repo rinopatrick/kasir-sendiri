@@ -513,12 +513,18 @@ function handleMe(context: RouteContext): Record<string, unknown> {
   const actor = requireActor(context);
   const session = context.db.prepare('SELECT expires_at, idle_expires_at FROM auth_sessions WHERE id = ?')
     .get(actor.sessionId) as { expires_at: string; idle_expires_at: string };
+  const scopeRow = context.db.prepare('SELECT location_scope_mode FROM auth_users WHERE id = ?').get(actor.userId) as { location_scope_mode: string };
+  const locationScopeMode = scopeRow.location_scope_mode === 'selected' ? 'selected' : 'all';
+  const locationIds = locationScopeMode === 'selected'
+    ? (context.db.prepare('SELECT location_id FROM auth_user_location_scopes WHERE user_id = ? ORDER BY location_id').all(actor.userId) as Array<{ location_id: number }>).map((row) => Number(row.location_id))
+    : [];
   return {
     user: userSummary(context.db, actor.userId),
     roles: [...actor.roles],
     permissions: effectivePermissions(context.db, actor),
     device: deviceSummary(context.db, actor.deviceId),
     locationId: actor.locationId,
+    locationScope: { mode: locationScopeMode, locationIds },
     session: {
       id: actor.sessionId,
       isRemote: actor.isRemote,

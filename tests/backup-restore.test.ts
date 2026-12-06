@@ -69,6 +69,8 @@ test('owner can create and list a local backup with immutable manifest hash meta
   try {
     const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
     assert.ok(existsSync(backup.snapshotPath));
+    assert.ok(existsSync(backup.manifestPath));
+    assert.equal(readFileSync(backup.manifestPath, 'utf8'), backup.manifestJson);
     const bytes = readFileSync(backup.snapshotPath);
     assert.equal(backup.snapshotSha256, sha256(bytes));
     assert.equal(backup.snapshotBytes, bytes.length);
@@ -238,6 +240,8 @@ test('owner can create a tracked local working copy and copy verification eviden
     assert.equal(copy.sha256, backup.snapshotSha256);
     assert.equal(copy.status, 'verified');
     assert.ok(existsSync(copy.copyPath));
+    assert.ok(existsSync(copy.manifestPath));
+    assert.equal(readFileSync(copy.manifestPath, 'utf8'), backup.manifestJson);
     assert.equal(sha256(readFileSync(copy.copyPath)), backup.snapshotSha256);
     assert.equal(listBackupCopies(db, owner, backup.id).length, 1);
     const verification = db.prepare('SELECT copy_id,result,hash_match FROM backup_verifications WHERE backup_id=? AND copy_id=?').get(backup.id, copy.id) as { copy_id: string; result: string; hash_match: number };

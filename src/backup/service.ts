@@ -29,6 +29,7 @@ export interface BackupRecord {
   snapshotSha256: string;
   snapshotBytes: number;
   manifestJson: string;
+  manifestPath: string;
   manifestSha256: string;
   authenticityStatus: string;
   retentionClass: string;
@@ -40,6 +41,7 @@ export interface BackupCopy {
   createdAt: string;
   createdByUserId: string | null;
   copyPath: string;
+  manifestPath: string;
   sha256: string;
   bytes: number;
   copyKind: 'local_working';
@@ -101,7 +103,7 @@ function mapBackup(row: Record<string, unknown>): BackupRecord {
     id: String(row.id), installationId: String(row.installation_id), createdAt: String(row.created_at),
     createdByUserId: row.created_by_user_id === null ? null : String(row.created_by_user_id), kind: String(row.kind), status: String(row.status),
     appVersion: String(row.app_version), schemaVersion: Number(row.schema_version), snapshotPath: String(row.snapshot_path),
-    snapshotSha256: String(row.snapshot_sha256), snapshotBytes: Number(row.snapshot_bytes), manifestJson: String(row.manifest_json),
+    snapshotSha256: String(row.snapshot_sha256), snapshotBytes: Number(row.snapshot_bytes), manifestJson: String(row.manifest_json), manifestPath: String(row.manifest_path),
     manifestSha256: String(row.manifest_sha256), authenticityStatus: String(row.authenticity_status), retentionClass: String(row.retention_class),
   };
 }
@@ -132,6 +134,7 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
   const directory = join(assertLocalWorkingPath(options.backupRoot), installId);
   mkdirSync(directory, { recursive: true });
   const snapshotPath = join(directory, `${id}.sqlite`);
+  const manifestPath = join(directory, `${id}.manifest.json`);
   try {
     writeFileSync(snapshotPath, bytes, { flag: 'wx', mode: 0o600 });
     const snapshotSha256 = sha256(bytes);
@@ -141,12 +144,13 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
     };
     const manifestJson = canonicalJson(manifest);
     const manifestSha256 = canonicalPayloadHash(manifest);
+    writeFileSync(manifestPath, manifestJson, { flag: 'wx', mode: 0o600, encoding: 'utf8' });
     db.exec('BEGIN IMMEDIATE');
     try {
       db.prepare(`INSERT INTO backup_inventory(
-        id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_sha256,authenticity_status,retention_class
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-        id, installId, createdAt, actor.userId, kind, 'created', options.appVersion, SCHEMA_VERSION, snapshotPath, snapshotSha256, bytes.length, manifestJson, manifestSha256, 'unverified', 'interval',
+        id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status,retention_class
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        id, installId, createdAt, actor.userId, kind, 'created', options.appVersion, SCHEMA_VERSION, snapshotPath, snapshotSha256, bytes.length, manifestJson, manifestPath, manifestSha256, 'unverified', 'interval',
       );
       const backup = getBackup(db, id);
       writeAuditEvent(db, { actor, action: 'backup.create', objectType: 'backup', objectId: id, outcome: 'success', after: { kind, snapshotSha256, snapshotBytes: bytes.length, authenticityStatus: 'unverified' } });
@@ -158,6 +162,7 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
     }
   } catch (error) {
     rmSync(snapshotPath, { force: true });
+    rmSync(manifestPath, { force: true });
     throw error;
   }
 }
@@ -223,6 +228,7 @@ export function runRestoreFileDrill(
   let manifest: { formatVersion: number; schemaVersion: number; appVersion: string };
   try {
     if (sha256Text(backup.manifestJson) !== backup.manifestSha256) fail('manifest_hash_mismatch', 'backup manifest hash mismatch; metadata may have been modified');
+    if (readFileSync(backup.manifestPath, 'utf8') !== backup.manifestJson) fail('manifest_file_mismatch', 'backup manifest file does not match inventory metadata');
     manifest = JSON.parse(backup.manifestJson) as typeof manifest;
     assertBackupCompatibility(manifest, { schemaVersion: SCHEMA_VERSION, appVersion });
   } catch (error) {
@@ -353,7 +359,7 @@ export function releaseContinuityMarker(db: DatabaseSync, actor: ActorContext, i
 function mapCopy(row: Record<string, unknown>): BackupCopy {
   return {
     id: String(row.id), backupId: String(row.backup_id), createdAt: String(row.created_at),
-    createdByUserId: row.created_by_user_id === null ? null : String(row.created_by_user_id), copyPath: String(row.copy_path),
+    createdByUserId: row.created_by_user_id === null ? null : String(row.created_by_user_id), copyPath: String(row.copy_path), manifestPath: String(row.manifest_path),
     sha256: String(row.sha256), bytes: Number(row.bytes), copyKind: 'local_working', status: String(row.status),
   };
 }
@@ -380,19 +386,26 @@ export function copyBackupToLocalDirectory(
     writeAuditEvent(db, { actor, action: 'backup.copy', objectType: 'backup', objectId: backupId, outcome: 'error', reason: 'source snapshot hash or byte size mismatch' });
     fail('source_hash_mismatch', 'source snapshot hash or byte size mismatch; copy refused');
   }
+  const sourceManifest = readFileSync(backup.manifestPath, 'utf8');
+  if (sourceManifest !== backup.manifestJson || sha256Text(sourceManifest) !== backup.manifestSha256) {
+    writeAuditEvent(db, { actor, action: 'backup.copy', objectType: 'backup', objectId: backupId, outcome: 'error', reason: 'source manifest file does not match inventory metadata' });
+    fail('source_manifest_mismatch', 'source manifest file does not match inventory metadata; copy refused');
+  }
   const id = randomUUID();
   const directory = join(assertLocalWorkingPath(options.destinationRoot), backup.installationId);
   mkdirSync(directory, { recursive: true });
   const copyPath = join(directory, `${id}.sqlite`);
+  const manifestPath = join(directory, `${id}.manifest.json`);
   try {
     writeFileSync(copyPath, bytes, { flag: 'wx', mode: 0o600 });
+    writeFileSync(manifestPath, sourceManifest, { flag: 'wx', mode: 0o600, encoding: 'utf8' });
     const reread = readFileSync(copyPath);
-    const verified = sha256(reread) === backup.snapshotSha256 && reread.length === backup.snapshotBytes;
+    const verified = sha256(reread) === backup.snapshotSha256 && reread.length === backup.snapshotBytes && readFileSync(manifestPath, 'utf8') === backup.manifestJson;
     const createdAt = nowIso();
     db.exec('BEGIN IMMEDIATE');
     try {
-      db.prepare(`INSERT INTO backup_copies(id,backup_id,created_at,created_by_user_id,copy_path,sha256,bytes,copy_kind,status)
-        VALUES (?,?,?,?,?,?,?,?,?)`).run(id, backupId, createdAt, actor.userId, copyPath, backup.snapshotSha256, bytes.length, 'local_working', verified ? 'verified' : 'failed');
+      db.prepare(`INSERT INTO backup_copies(id,backup_id,created_at,created_by_user_id,copy_path,manifest_path,sha256,bytes,copy_kind,status)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`).run(id, backupId, createdAt, actor.userId, copyPath, manifestPath, backup.snapshotSha256, bytes.length, 'local_working', verified ? 'verified' : 'failed');
       insertVerification(db, actor, {
         backupId, copyId: id, kind: 'snapshot', result: verified ? 'pass' : 'fail', reason: verified ? null : 'copied bytes did not verify after write',
         hashMatch: verified, bytesMatch: verified, integrityOk: null, foreignKeyOk: null, installationMatch: true, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {},
@@ -408,6 +421,7 @@ export function copyBackupToLocalDirectory(
     return mapCopy(row);
   } catch (error) {
     rmSync(copyPath, { force: true });
+    rmSync(manifestPath, { force: true });
     throw error;
   }
 }

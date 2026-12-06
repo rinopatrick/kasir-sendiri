@@ -211,6 +211,12 @@ test('selected-user security panels are keyed so confirmation and one-time secre
   assert.ok(source.includes('<ResetSecretPanel key={`secret-${selectedUser.id}`} user={selectedUser}'));
 });
 
+test('security panel cancellation wiring returns focus to the disclosed action button', () => {
+  const source = readFileSync(new URL('../src/client/screens/admin/UserSecurityPanels.tsx', import.meta.url), 'utf8');
+  assert.equal((source.match(/ref=\{openButtonRef\}/g) ?? []).length, 2);
+  assert.equal((source.match(/openButtonRef\.current\?\.focus\(\)/g) ?? []).length, 2);
+});
+
 test('apiPatch preserves same-origin credentials json body and csrf metadata like apiPost', async () => {
   const calls: Array<{ input: unknown; init: RequestInit | undefined }> = [];
   const originalFetch = globalThis.fetch;

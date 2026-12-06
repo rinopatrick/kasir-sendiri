@@ -21,6 +21,7 @@ export function UserStatusPanel({ user, me, onUpdated }: {
   const [confirmation, setConfirmation] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const openButtonRef = useRef<HTMLButtonElement | null>(null);
 
   if (view.kind === 'hidden') return <p className="field-help">Aksi status pengguna disembunyikan karena akun ini tidak punya izin mengelola pengguna.</p>;
   if (view.kind === 'blocked') return <p className="field-help">{view.blockedReason}</p>;
@@ -50,14 +51,22 @@ export function UserStatusPanel({ user, me, onUpdated }: {
     }
   }
 
+  function cancel(): void {
+    setOpen(false);
+    setReason('');
+    setConfirmation('');
+    setError(null);
+    window.setTimeout(() => openButtonRef.current?.focus(), 0);
+  }
+
   return <div className="admin-action-block">
-    {!open ? <button type="button" onClick={() => { setOpen(true); setError(null); }}>{view.label}</button> : <form className="admin-form" onSubmit={submit}>
+    {!open ? <button ref={openButtonRef} type="button" onClick={() => { setOpen(true); setError(null); }}>{view.label}</button> : <form className="admin-form" onSubmit={submit}>
       {view.destructive && <p className="admin-warning">Menonaktifkan pengguna langsung mencabut sesi aktifnya. Aksi ini teraudit; ketik konfirmasi exact untuk melanjutkan.</p>}
       <label>Alasan{view.reasonRequired ? '' : ' (opsional)'}<input autoFocus value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} required={view.reasonRequired} /></label>
       {view.destructive && view.confirmationCopy !== null && <label>Ketik persis <strong>{view.confirmationCopy}</strong><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" required /></label>}
       <div className="admin-button-row">
         <button type="submit" disabled={busy}>{busy ? 'Memproses…' : view.label}</button>
-        <button type="button" className="secondary-action" disabled={busy} onClick={() => { setOpen(false); setError(null); setConfirmation(''); }}>Batal</button>
+        <button type="button" className="secondary-action" disabled={busy} onClick={cancel}>Batal</button>
       </div>
     </form>}
     {error && <p className="error-banner" role="alert">{error}</p>}
@@ -81,6 +90,7 @@ export function ResetSecretPanel({ user, me, onReset, onSecretDismissed }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const closeSecretRef = useRef<HTMLButtonElement | null>(null);
+  const openButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (temporaryPassword !== null) closeSecretRef.current?.focus();
@@ -95,6 +105,12 @@ export function ResetSecretPanel({ user, me, onReset, onSecretDismissed }: {
     setPin('');
     setConfirmation('');
     setError(null);
+  }
+
+  function cancel(): void {
+    setOpen(false);
+    clearForm();
+    window.setTimeout(() => openButtonRef.current?.focus(), 0);
   }
 
   async function submit(event: React.FormEvent): Promise<void> {
@@ -145,7 +161,7 @@ export function ResetSecretPanel({ user, me, onReset, onSecretDismissed }: {
   }
 
   return <div className="admin-action-block">
-    {!open ? <button type="button" onClick={() => { setOpen(true); setError(null); }}>Reset secret pengguna</button> : <form className="admin-form" onSubmit={submit}>
+    {!open ? <button ref={openButtonRef} type="button" onClick={() => { setOpen(true); setError(null); }}>Reset secret pengguna</button> : <form className="admin-form" onSubmit={submit}>
       <p className="admin-warning">Reset secret mencabut sesi aktif pengguna dan memaksa penggantian password. Aksi ini sensitif; ketik konfirmasi exact untuk melanjutkan.</p>
       <label>Alasan reset<input autoFocus value={reason} onChange={(event) => setReason(event.target.value)} maxLength={500} required /></label>
       <label className="admin-check-inline"><input type="checkbox" checked={resetPassword} onChange={(event) => setResetPassword(event.target.checked)} /> Reset password dan buat password sementara baru</label>
@@ -158,7 +174,7 @@ export function ResetSecretPanel({ user, me, onReset, onSecretDismissed }: {
       <label>Ketik persis <strong>{RESET_SECRET_CONFIRMATION_COPY}</strong><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" required /></label>
       <div className="admin-button-row">
         <button type="submit" disabled={busy}>{busy ? 'Mereset…' : 'Reset secret'}</button>
-        <button type="button" className="secondary-action" disabled={busy} onClick={() => { setOpen(false); clearForm(); }}>Batal</button>
+        <button type="button" className="secondary-action" disabled={busy} onClick={cancel}>Batal</button>
       </div>
     </form>}
     {error && <p className="error-banner" role="alert">{error}</p>}

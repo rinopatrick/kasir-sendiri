@@ -103,6 +103,11 @@ test('piutang reminder API mutates config recipient snooze and follow-up with CS
     const recipients = await call(port, 'GET', '/api/piutang/reminders/recipients', undefined, auth);
     assert.equal(recipients.status, 200);
     assert.equal(recipients.json.length, 1);
+    const revoked = await call(port, 'POST', `/api/piutang/reminders/recipients/${recipient.json.id}/revoke`, { reason: 'ganti channel' }, auth);
+    assert.equal(revoked.status, 200);
+    assert.equal(revoked.json.status, 'revoked');
+    const recipientsAfter = await call(port, 'GET', '/api/piutang/reminders/recipients', undefined, auth);
+    assert.equal(recipientsAfter.json[0].status, 'revoked');
 
     const snooze = await call(port, 'POST', '/api/piutang/reminders/snoozes', {
       targetType: 'invoice', targetId: 'INV-1', locationId: 1, snoozedUntil: '2099-01-01', reason: 'sudah dihubungi',

@@ -42,6 +42,7 @@ import {
   readInAppDigest,
   recordFollowUp,
   ReminderServiceError,
+  revokeRecipient,
   snoozeReminderTarget,
   upsertReminderConfig,
 } from '../receivable-reminders/service.ts';
@@ -1088,6 +1089,16 @@ function handleReminderRecipientCreate(context: RouteContext): { status: number;
   }
 }
 
+function handleReminderRecipientRevoke(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  const body = asRecord(context.body);
+  try {
+    return { status: 200, body: revokeRecipient(context.db, actor, context.params.id, optionalStringField(body, 'reason')) };
+  } catch (error) {
+    reminderError(error);
+  }
+}
+
 function handleReminderSnooze(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
   const body = asRecord(context.body);
@@ -1691,6 +1702,7 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('PATCH', '/api/piutang/reminders/config', 'piutang.reminder.configure', true, handleReminderConfigUpdate),
     requiredRoute('GET', '/api/piutang/reminders/recipients', 'piutang.reminder.manage_recipients', false, handleReminderRecipientsRead),
     requiredRoute('POST', '/api/piutang/reminders/recipients', 'piutang.reminder.manage_recipients', true, handleReminderRecipientCreate),
+    requiredRoute('POST', '/api/piutang/reminders/recipients/:id/revoke', 'piutang.reminder.manage_recipients', true, handleReminderRecipientRevoke),
     requiredRoute('POST', '/api/piutang/reminders/snoozes', 'piutang.reminder.view', true, handleReminderSnooze, bodyLocationSelector('locationId')),
     requiredRoute('POST', '/api/piutang/followups', 'piutang.followup.create', true, handleReceivableFollowUp, bodyLocationSelector('locationId')),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),

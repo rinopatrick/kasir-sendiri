@@ -101,6 +101,15 @@ export function insertRecipient(db: DatabaseSync, input: {
   return { ...input, id, userId: input.userId ?? null, telegramChatId: input.telegramChatId ?? null, telegramUsername: input.telegramUsername ?? null, status: 'active' };
 }
 
+export function revokeReminderRecipient(db: DatabaseSync, recipientId: string, actorUserId: string, reason?: string | null): boolean {
+  const result = db.prepare(`
+    UPDATE receivable_reminder_recipients
+    SET status = 'revoked', revoked_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), revocation_reason = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+    WHERE id = ? AND tenant_id = 'local' AND status = 'active'
+  `).run(reason ?? null, recipientId);
+  return result.changes > 0;
+}
+
 export function listReminderRecipients(db: DatabaseSync, activeOnly = false): ReminderRecipient[] {
   const rows = db.prepare(`
     SELECT * FROM receivable_reminder_recipients

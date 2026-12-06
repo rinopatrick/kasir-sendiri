@@ -9,6 +9,7 @@ import {
   listRecipients,
   readInAppDigest,
   recordFollowUp,
+  revokeRecipient,
   runExternalReminderDelivery,
   snoozeReminderTarget,
   upsertReminderConfig,
@@ -125,6 +126,13 @@ test('recipient management stores selected locations, masks nothing internally, 
   assert.ok(recipient.id);
   const audit = db.prepare(`SELECT COUNT(*) AS n FROM audit_events WHERE action = 'piutang.reminder.recipient_created'`).get() as any;
   assert.equal(audit.n, 1);
+  const revoked = revokeRecipient(db, actor, recipient.id);
+  assert.equal(revoked.status, 'revoked');
+  const listedAfter = listRecipients(db, actor);
+  assert.equal(listedAfter[0].status, 'revoked');
+  assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM receivable_reminder_recipients WHERE id = ?`).get(recipient.id) as any).n, 1, 'revocation must not delete recipient history');
+  const revokeAudit = db.prepare(`SELECT COUNT(*) AS n FROM audit_events WHERE action = 'piutang.reminder.recipient_revoked'`).get() as any;
+  assert.equal(revokeAudit.n, 1);
 });
 
 test('recordFollowUp validates invoice and appends immutable follow-up plus audit', () => {

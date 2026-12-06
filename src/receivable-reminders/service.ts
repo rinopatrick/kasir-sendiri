@@ -15,6 +15,7 @@ import {
   markDelivery,
   readOpenItems,
   readReminderConfig,
+  revokeReminderRecipient,
   writeReminderConfig,
   type ReminderConfig,
   type ReminderRecipient,
@@ -145,6 +146,23 @@ export function createRecipient(db: DatabaseSync, actor: ActorContext, input: {
   return recipient;
 }
 
+export function revokeRecipient(db: DatabaseSync, actor: ActorContext, recipientId: string, reason?: string | null): ReminderRecipient {
+  assertCapability(db, actor, 'piutang.reminder.manage_recipients', actor.locationId ?? undefined);
+  const before = listReminderRecipients(db).find((recipient) => recipient.id === recipientId);
+  if (!before || before.status !== 'active') throw new ReminderServiceError('active reminder recipient was not found');
+  if (!revokeReminderRecipient(db, recipientId, actor.userId, reason ?? null)) throw new ReminderServiceError('active reminder recipient was not found');
+  writeAuditEvent(db, {
+    actor,
+    action: 'piutang.reminder.recipient_revoked',
+    objectType: 'receivable_reminder_recipient',
+    objectId: recipientId,
+    outcome: 'success',
+    before: { status: before.status, displayName: before.displayName, channel: before.channel, scopeMode: before.scopeMode, locationIds: before.locationIds },
+    after: { status: 'revoked', reason: reason ?? null },
+  });
+  return { ...before, status: 'revoked' };
+}
+
 export function listRecipients(db: DatabaseSync, actor: ActorContext): ReminderRecipient[] {
   assertCapability(db, actor, 'piutang.reminder.manage_recipients', actor.locationId ?? undefined);
   return listReminderRecipients(db);
@@ -213,6 +231,7 @@ export function recordFollowUp(db: DatabaseSync, actor: ActorContext, input: {
 }
 
 export interface DeliveryRunResult {
+  businessDate: string;
   status: 'success' | 'failed' | 'no_source' | 'skipped';
   documentsCount: number;
   candidatesCount: number;
@@ -233,7 +252,7 @@ export async function runExternalReminderDelivery(db: DatabaseSync, input: {
   const items = readOpenItems(db);
   if (items === null) {
     const runId = insertRun(db, { triggerType: input.triggerType, businessDate, status: 'no_source', documentsCount: 0, candidatesCount: 0, deliveriesCreated: 0, sentCount: 0 });
-    return { status: 'no_source', documentsCount: 0, candidatesCount: 0, deliveriesCreated: 0, sentCount: 0, runId };
+    return { businessDate, status: 'no_source', documentsCount: 0, candidatesCount: 0, deliveriesCreated: 0, sentCount: 0, runId };
   }
 
   const recipients = listReminderRecipients(db, true).filter((recipient) => recipient.channel === 'telegram');
@@ -287,5 +306,5 @@ export async function runExternalReminderDelivery(db: DatabaseSync, input: {
     deliveriesCreated: created,
     sentCount: sent,
   });
-  return { status, documentsCount: items.length, candidatesCount: candidates, deliveriesCreated: created, sentCount: sent, runId };
+  return { businessDate, status, documentsCount: items.length, candidatesCount: candidates, deliveriesCreated: created, sentCount: sent, runId };
 }

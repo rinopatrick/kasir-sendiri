@@ -180,6 +180,49 @@ test('forensic audit records claimed physical operator context without forging a
   assert.equal(after.passwordVerifier, undefined);
 });
 
+
+test('recovery refuses to copy the new password into audited identifiers', () => {
+  const cases = [
+    { ...recoveryInput(), username: STRONG_RECOVERY_PASSWORD },
+    { ...recoveryInput(), displayName: `copied ${STRONG_RECOVERY_PASSWORD}` },
+  ];
+  for (const input of cases) {
+    const db = openDb();
+    assert.throws(
+      () => recoverOwnerAccess(db, input, operatorContext()),
+      /password.*free text|free text.*password/,
+    );
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
+    assert.equal(auditRows(db).length, 0);
+  }
+});
+
+test('recovery remains available at the supported maximum role assignment count', () => {
+  const db = openDb();
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier)
+    VALUES ('usr_many_roles', 'owner-recovery', 'Owner Lama', 'disabled', 'old-verifier')
+  `).run();
+  for (let index = 0; index < 50; index += 1) {
+    const roleId = `role_extra_${index}`;
+    db.prepare("INSERT INTO auth_roles(id, key, name, system, active) VALUES (?, ?, 'Extra', 0, 1)")
+      .run(roleId, `extra-role-${String(index).padStart(3, '0')}`);
+    db.prepare('INSERT INTO auth_user_roles(user_id, role_id) VALUES (?, ?)').run('usr_many_roles', roleId);
+  }
+
+  const result = recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  assert.equal(result.userId, 'usr_many_roles');
+  const event = db.prepare("SELECT before_json, after_json FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  const before = JSON.parse(String(event.before_json)) as Record<string, unknown>;
+  const after = JSON.parse(String(event.after_json)) as Record<string, unknown>;
+  assert.equal(before.ownerRoleAssigned, false);
+  assert.equal(before.roleCount, 50);
+  assert.equal(after.ownerRoleAssigned, true);
+  assert.equal(after.roleCount, 51);
+  assert.equal(String(event.after_json).includes('truncated'), false);
+});
+
 class FakePromptInput extends EventEmitter {
   isRaw = false;
   rawModes: boolean[] = [];

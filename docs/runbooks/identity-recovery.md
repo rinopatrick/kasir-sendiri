@@ -81,7 +81,7 @@ Dalam satu transaksi database, recovery:
 - merevoke semua session user tersebut yang masih aktif dengan reason `owner-recovery`;
 - menulis satu audit event `auth.recovery.executed` dengan outcome `success`.
 
-Audit mencatat waktu server, object user, reason, before/after status akses, role, auth version, jumlah session yang direvoke, serta ringkasan operator/device/evidence. `actor_user_id` sengaja `NULL` karena operator break-glass belum terautentikasi sebagai user aplikasi; mengisi actor seolah-olah owner yang menjalankan command akan menjadi forensic false attribution.
+Audit mencatat waktu server, object user, reason, before/after status akses, ringkasan assignment owner role/role count, auth version, jumlah session yang direvoke, serta ringkasan operator/device/evidence. `actor_user_id` sengaja `NULL` karena operator break-glass belum terautentikasi sebagai user aplikasi; mengisi actor seolah-olah owner yang menjalankan command akan menjadi forensic false attribution.
 
 Audit tidak boleh berisi password, PIN, session token, device secret, atau verifier. Bila audit write gagal, seluruh recovery rollback dan tidak ada akses yang berubah.
 

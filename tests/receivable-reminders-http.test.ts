@@ -1,0 +1,123 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import type { AddressInfo } from 'node:net';
+import { request, type IncomingHttpHeaders, type Server } from 'node:http';
+import { applyMigrations } from '../src/db/schema.ts';
+import { createServer } from '../src/server/http.ts';
+import { ensureDevSeed } from '../src/server/seed.ts';
+
+const PASSWORD = 'owner test password';
+
+async function fixture() {
+  const db = new DatabaseSync(':memory:');
+  applyMigrations(db);
+  ensureDevSeed(db);
+  db.exec(`
+    CREATE TABLE receivable_reminder_open_items (
+      invoice_id TEXT PRIMARY KEY,
+      customer_id TEXT NOT NULL,
+      customer_name TEXT NOT NULL,
+      location_id INTEGER NOT NULL,
+      document_date TEXT NOT NULL,
+      due_date TEXT NOT NULL,
+      original_amount REAL NOT NULL,
+      outstanding_amount REAL NOT NULL,
+      status TEXT NOT NULL
+    );
+    INSERT INTO receivable_reminder_open_items VALUES
+      ('INV-1','cust-1','PT Maju',1,'2026-11-20','2026-11-24',9800000,9800000,'open'),
+      ('INV-2','cust-2','CV Cabang',2,'2026-12-01','2026-12-13',4000000,4000000,'open');
+  `);
+  const server = createServer(db);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { db, server, port: (server.address() as AddressInfo).port };
+}
+
+function call(port: number, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: any; headers: IncomingHttpHeaders }> {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? '' : JSON.stringify(body);
+    const req = request({ host: '127.0.0.1', port, path, method, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), ...headers } }, (res) => {
+      let text = '';
+      res.on('data', (chunk) => { text += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, json: text ? JSON.parse(text) : null, headers: res.headers }));
+    });
+    req.on('error', reject);
+    req.end(payload);
+  });
+}
+
+async function authenticate(port: number): Promise<Record<string, string>> {
+  const bootstrap = await call(port, 'POST', '/api/auth/bootstrap-owner', {
+    username: 'owner', displayName: 'Owner', password: PASSWORD, deviceName: 'API test device', locationId: 1,
+  });
+  assert.equal(bootstrap.status, 201);
+  const cookies = bootstrap.headers['set-cookie'];
+  assert.ok(Array.isArray(cookies));
+  return {
+    cookie: cookies.map((cookie) => cookie.split(';')[0]).join('; '),
+    'x-csrf-token': bootstrap.json.csrfToken,
+  };
+}
+
+async function close(server: Server): Promise<void> {
+  server.closeAllConnections();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+}
+
+test('piutang reminder API serves scoped digest and explicit source state', async () => {
+  const { server, port } = await fixture();
+  try {
+    const auth = await authenticate(port);
+    const denied = await call(port, 'GET', '/api/piutang/reminders/digest');
+    assert.equal(denied.status, 401);
+    const digest = await call(port, 'GET', '/api/piutang/reminders/digest?locationId=1', undefined, auth);
+    assert.equal(digest.status, 200);
+    assert.equal(digest.json.sourceStatus, 'available');
+    assert.equal(digest.json.totalCount, 1);
+    assert.equal(digest.json.items[0].invoiceId, 'INV-1');
+  } finally {
+    await close(server);
+  }
+});
+
+test('piutang reminder API mutates config recipient snooze and follow-up with CSRF', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    const auth = await authenticate(port);
+    const noCsrf = await call(port, 'PATCH', '/api/piutang/reminders/config', {
+      timezone: 'Asia/Jakarta', sendTime: '06:30', h7Enabled: true, h1Enabled: true, dueTodayEnabled: true, overdueEnabled: true, privacyMode: 'detail',
+    }, { cookie: auth.cookie });
+    assert.equal(noCsrf.status, 403);
+
+    const config = await call(port, 'PATCH', '/api/piutang/reminders/config', {
+      timezone: 'Asia/Jakarta', sendTime: '06:30', h7Enabled: true, h1Enabled: true, dueTodayEnabled: true, overdueEnabled: true, privacyMode: 'detail',
+    }, auth);
+    assert.equal(config.status, 200);
+    assert.equal(config.json.sendTime, '06:30');
+
+    const recipient = await call(port, 'POST', '/api/piutang/reminders/recipients', {
+      displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'ringkas', scopeMode: 'selected', locationIds: [1], telegramChatId: '12345',
+    }, auth);
+    assert.equal(recipient.status, 201);
+    const recipients = await call(port, 'GET', '/api/piutang/reminders/recipients', undefined, auth);
+    assert.equal(recipients.status, 200);
+    assert.equal(recipients.json.length, 1);
+
+    const snooze = await call(port, 'POST', '/api/piutang/reminders/snoozes', {
+      targetType: 'invoice', targetId: 'INV-1', locationId: 1, snoozedUntil: '2099-01-01', reason: 'sudah dihubungi',
+    }, auth);
+    assert.equal(snooze.status, 201);
+    const digest = await call(port, 'GET', '/api/piutang/reminders/digest?locationId=1', undefined, auth);
+    assert.equal(digest.json.totalCount, 0);
+
+    const followup = await call(port, 'POST', '/api/piutang/followups', {
+      invoiceId: 'INV-1', locationId: 1, outcome: 'promise_to_pay', promiseDate: '2099-01-05', note: 'janji transfer',
+    }, auth);
+    assert.equal(followup.status, 201);
+    const audits = db.prepare(`SELECT COUNT(*) AS n FROM audit_events WHERE action LIKE 'piutang.%'`).get() as { n: number };
+    assert.ok(audits.n >= 4);
+  } finally {
+    await close(server);
+  }
+});

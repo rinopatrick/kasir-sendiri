@@ -36,6 +36,16 @@ import type { ActorContext, AuditNetworkContext, IssuedSession } from '../identi
 import { PostingPermissionError, type Actor, type PostingAuditContext, type PostingPolicy } from '../posting.ts';
 import { buildSalePriceOverrideApprovalInput, closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, SaleApprovalRequiredError, SalePolicyDeniedError, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
+import {
+  createRecipient,
+  listRecipients,
+  readInAppDigest,
+  recordFollowUp,
+  ReminderServiceError,
+  snoozeReminderTarget,
+  upsertReminderConfig,
+} from '../receivable-reminders/service.ts';
+import { readReminderConfig } from '../receivable-reminders/store.ts';
 import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
 import {
   ApiError,
@@ -988,6 +998,134 @@ function handleItemMovements(context: RouteContext): unknown {
   return includeCosts ? rows : omitCostFields(rows);
 }
 
+function reminderError(error: unknown): never {
+  if (error instanceof ReminderServiceError) {
+    if (/access denied|capability|permission|location scope/i.test(error.message)) throw new ApiError(403, 'forbidden', 'access denied');
+    throw new ApiError(400, 'validation', error.message);
+  }
+  validationError(error);
+}
+
+function booleanField(body: Record<string, unknown>, key: string): boolean {
+  const value = body[key];
+  if (typeof value !== 'boolean') throw new TypeError(`${key} must be boolean`);
+  return value;
+}
+
+function optionalStringField(body: Record<string, unknown>, key: string): string | null {
+  const value = body[key];
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw new TypeError(`${key} must be string`);
+  return value;
+}
+
+function numberArrayField(body: Record<string, unknown>, key: string): number[] {
+  const value = body[key];
+  if (!Array.isArray(value) || value.some((entry) => !Number.isSafeInteger(entry))) throw new TypeError(`${key} must be integer array`);
+  return value as number[];
+}
+
+function handleReminderDigest(context: RouteContext): unknown {
+  const actor = requireActor(context);
+  try {
+    return readInAppDigest(context.db, actor, { locationId: queryLocationSelectorValue(context.request) });
+  } catch (error) {
+    reminderError(error);
+  }
+}
+
+function handleReminderConfigRead(context: RouteContext): unknown {
+  requireActor(context);
+  return readReminderConfig(context.db);
+}
+
+function handleReminderConfigUpdate(context: RouteContext): unknown {
+  const actor = requireActor(context);
+  const body = asRecord(context.body);
+  try {
+    return upsertReminderConfig(context.db, actor, {
+      timezone: text(body, 'timezone'),
+      sendTime: text(body, 'sendTime'),
+      h7Enabled: booleanField(body, 'h7Enabled'),
+      h1Enabled: booleanField(body, 'h1Enabled'),
+      dueTodayEnabled: booleanField(body, 'dueTodayEnabled'),
+      overdueEnabled: booleanField(body, 'overdueEnabled'),
+      privacyMode: text(body, 'privacyMode') as 'ringkas' | 'detail',
+    });
+  } catch (error) {
+    reminderError(error);
+  }
+}
+
+function handleReminderRecipientsRead(context: RouteContext): unknown {
+  const actor = requireActor(context);
+  try {
+    return listRecipients(context.db, actor);
+  } catch (error) {
+    reminderError(error);
+  }
+}
+
+function handleReminderRecipientCreate(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  const body = asRecord(context.body);
+  try {
+    return {
+      status: 201,
+      body: createRecipient(context.db, actor, {
+        displayName: text(body, 'displayName'),
+        channel: text(body, 'channel') as 'in_app' | 'telegram',
+        privacyMode: text(body, 'privacyMode') as 'inherit' | 'ringkas' | 'detail',
+        scopeMode: text(body, 'scopeMode') as 'all' | 'selected',
+        locationIds: numberArrayField(body, 'locationIds'),
+        userId: optionalStringField(body, 'userId'),
+        telegramChatId: optionalStringField(body, 'telegramChatId'),
+        telegramUsername: optionalStringField(body, 'telegramUsername'),
+      }),
+    };
+  } catch (error) {
+    reminderError(error);
+  }
+}
+
+function handleReminderSnooze(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  const body = asRecord(context.body);
+  try {
+    return {
+      status: 201,
+      body: snoozeReminderTarget(context.db, actor, {
+        targetType: text(body, 'targetType') as 'invoice' | 'customer',
+        targetId: text(body, 'targetId'),
+        locationId: num(body, 'locationId'),
+        snoozedUntil: text(body, 'snoozedUntil'),
+        reason: text(body, 'reason'),
+      }),
+    };
+  } catch (error) {
+    reminderError(error);
+  }
+}
+
+function handleReceivableFollowUp(context: RouteContext): { status: number; body: unknown } {
+  const actor = requireActor(context);
+  const body = asRecord(context.body);
+  try {
+    return {
+      status: 201,
+      body: recordFollowUp(context.db, actor, {
+        invoiceId: text(body, 'invoiceId'),
+        locationId: num(body, 'locationId'),
+        outcome: text(body, 'outcome') as 'contacted' | 'promise_to_pay' | 'invoice_requested' | 'dispute' | 'no_response' | 'other',
+        promiseDate: optionalStringField(body, 'promiseDate'),
+        note: optionalStringField(body, 'note'),
+      }),
+    };
+  } catch (error) {
+    reminderError(error);
+  }
+}
+
 function handleStockSummary(context: RouteContext): unknown {
   const actor = requireActor(context);
   return scopedStockSummary(context.db, readLocationScope(context.db, context.request, actor));
@@ -1547,6 +1685,14 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('GET', '/api/audit/export', 'audit.export', false, handleAuditExport),
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
+
+    requiredRoute('GET', '/api/piutang/reminders/digest', 'piutang.reminder.view', false, handleReminderDigest, readQueryLocationSelector),
+    requiredRoute('GET', '/api/piutang/reminders/config', 'piutang.reminder.configure', false, handleReminderConfigRead),
+    requiredRoute('PATCH', '/api/piutang/reminders/config', 'piutang.reminder.configure', true, handleReminderConfigUpdate),
+    requiredRoute('GET', '/api/piutang/reminders/recipients', 'piutang.reminder.manage_recipients', false, handleReminderRecipientsRead),
+    requiredRoute('POST', '/api/piutang/reminders/recipients', 'piutang.reminder.manage_recipients', true, handleReminderRecipientCreate),
+    requiredRoute('POST', '/api/piutang/reminders/snoozes', 'piutang.reminder.view', true, handleReminderSnooze, bodyLocationSelector('locationId')),
+    requiredRoute('POST', '/api/piutang/followups', 'piutang.followup.create', true, handleReceivableFollowUp, bodyLocationSelector('locationId')),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),
     requiredRoute('GET', '/api/items/:id/movements', 'inventory.movement.read', false, handleItemMovements, movementQueryLocationSelector),
     requiredRoute('GET', '/api/transfers', 'inventory.transfer.read', false, handleTransferList, readQueryLocationSelector),

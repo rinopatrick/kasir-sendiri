@@ -60,6 +60,17 @@ export interface ReminderRecipient {
   locationIds: number[];
 }
 
+export interface ReminderRunResult {
+  businessDate: string;
+  status: 'success' | 'failed' | 'no_source' | 'skipped';
+  documentsCount: number;
+  candidatesCount: number;
+  deliveriesCreated: number;
+  sentCount: number;
+  error: string | null;
+  runId: string;
+}
+
 export interface FollowupDraft {
   invoiceId: string;
   outcome: 'contacted' | 'promise_to_pay' | 'invoice_requested' | 'dispute' | 'no_response' | 'other';

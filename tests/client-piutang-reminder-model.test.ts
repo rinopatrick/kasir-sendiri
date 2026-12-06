@@ -12,7 +12,7 @@ import {
 } from '../src/client/screens/piutang-model.ts';
 import type { AuthMe, LocationRow } from '../src/client/types.ts';
 
-import { fetchReminderConfig, fetchReminderDigest, fetchReminderRecipients, postFollowUp, postRecipient, postSnooze, updateReminderConfig } from '../src/client/piutang-api.ts';
+import { fetchReminderConfig, fetchReminderDigest, fetchReminderRecipients, postFollowUp, postRecipient, postRecipientRevoke, postReminderRun, postSnooze, updateReminderConfig } from '../src/client/piutang-api.ts';
 
 function jsonResponse(status: number, payload: unknown): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => payload } as Response;
@@ -113,11 +113,15 @@ test('piutang API client uses exact additive endpoints and CSRF for mutations', 
   ]);
   await updateReminderConfig({ timezone: 'Asia/Jakarta', sendTime: '07:00', h7Enabled: true, h1Enabled: true, dueTodayEnabled: true, overdueEnabled: true, privacyMode: 'ringkas' }, 'csrf');
   await postRecipient({ displayName: 'Owner', channel: 'telegram', privacyMode: 'inherit', scopeMode: 'all', locationIds: [], telegramChatId: '1' }, 'csrf');
+  await postRecipientRevoke('recipient-1', 'csrf');
+  await postReminderRun('csrf');
   await postSnooze({ targetType: 'invoice', targetId: 'INV-1', locationId: 1, snoozedUntil: '2026-12-08', reason: 'x' }, 'csrf');
   await postFollowUp({ invoiceId: 'INV-1', locationId: 1, outcome: 'contacted', note: 'x' }, 'csrf');
   assert.deepEqual(calls.slice(3), [
     '/api/piutang/reminders/config',
     '/api/piutang/reminders/recipients',
+    '/api/piutang/reminders/recipients/recipient-1/revoke',
+    '/api/piutang/reminders/run',
     '/api/piutang/reminders/snoozes',
     '/api/piutang/followups',
   ]);
@@ -137,4 +141,11 @@ test('piutang screen wiring keeps module additive, labeled, and honest about the
   assert.match(screen, /role="status"/);
   assert.doesNotMatch(screen, /Lorem|lorem|hero|gradient|shadow-lg|rounded-/);
   assert.match(screen, /recipients\.length > 0 && <div className="table-scroll">/, 'empty recipient state must not render a header-only table');
+  assert.match(screen, /postRecipientRevoke\(recipient\.id, me\.csrfToken\)/, 'recipient revoke action must use the typed API client');
+  assert.match(screen, /Konfirmasi cabut/, 'recipient revoke must be an explicit two-step destructive action');
+  assert.match(screen, /postReminderRun\(me\.csrfToken\)/, 'manual run must use the typed API client');
+  assert.match(screen, /Konfirmasi kirim sekarang/, 'manual run must be explicit because it can send real Telegram messages');
+  assert.match(screen, /mengirim Telegram nyata/, 'manual run copy must disclose the external side effect');
+  const styles = String(readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8'));
+  assert.match(styles, /\.piutang-panel \.admin-form input, \.piutang-panel \.admin-form select\{width:100%\}/, 'piutang inputs must fill their allocated form label width');
 });

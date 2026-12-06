@@ -5,6 +5,8 @@ import {
   fetchReminderRecipients,
   postFollowUp,
   postRecipient,
+  postRecipientRevoke,
+  postReminderRun,
   postSnooze,
   updateReminderConfig,
 } from '../piutang-api.ts';
@@ -53,6 +55,8 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
   const [busy, setBusy] = useState(false);
   const [followupDraft, setFollowupDraft] = useState<FollowupDraft>({ invoiceId: '', outcome: 'contacted', promiseDate: '', note: '' });
   const [snoozeDraft, setSnoozeDraft] = useState({ targetType: 'invoice' as 'invoice' | 'customer', targetId: '', snoozedUntil: '', reason: '' });
+  const [pendingRevokeId, setPendingRevokeId] = useState<string | null>(null);
+  const [confirmManualRun, setConfirmManualRun] = useState(false);
   const [recipientDraft, setRecipientDraft] = useState({
     displayName: '', channel: 'telegram' as 'in_app' | 'telegram', privacyMode: 'inherit' as 'inherit' | 'ringkas' | 'detail',
     scopeMode: 'all' as 'all' | 'selected', locationIds: [] as number[], telegramChatId: '', telegramUsername: '',
@@ -199,6 +203,39 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
     }
   }
 
+  async function runReminderNow(): Promise<void> {
+    setBusy(true); setError(null); setSuccess(null);
+    try {
+      const result = await postReminderRun(me.csrfToken);
+      setConfirmManualRun(false);
+      if (result.status === 'failed') {
+        setError(`Run pengingat gagal: ${result.error ?? 'penyebab tidak diketahui'}`);
+      } else if (result.status === 'no_source') {
+        setSuccess('Run pengingat selesai, tetapi sumber open-items piutang belum tersedia.');
+      } else {
+        setSuccess(`Run pengingat selesai: ${result.sentCount} terkirim, ${result.deliveriesCreated} delivery baru, ${result.candidatesCount} kandidat dokumen.`);
+      }
+    } catch (err) {
+      setError(humanizeApiError(err, 'Gagal menjalankan pengingat manual.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revokeRecipient(recipient: ReminderRecipient): Promise<void> {
+    setBusy(true); setError(null); setSuccess(null);
+    try {
+      await postRecipientRevoke(recipient.id, me.csrfToken);
+      setRecipients(await fetchReminderRecipients());
+      setPendingRevokeId(null);
+      setSuccess('Recipient pengingat dicabut; histori recipient tetap tersimpan.');
+    } catch (err) {
+      setError(humanizeApiError(err, 'Gagal mencabut recipient pengingat.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const digestState = digest === null ? 'empty' : reminderDigestState(digest);
 
   return <section className="module-screen piutang-screen">
@@ -295,6 +332,12 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
           <label><input type="checkbox" checked={config.overdueEnabled} onChange={(event) => setConfig({ ...config, overdueEnabled: event.target.checked })} /> Overdue</label>
         </div></fieldset>
         <button type="submit" disabled={busy}>Simpan konfigurasi</button>
+        <div className="admin-action-block" aria-label="Run manual pengingat">
+          <p className="field-help">Run manual mengirim Telegram nyata bila token server tersedia. Jika token belum terpasang, run tercatat gagal tanpa membuat dedupe delivery.</p>
+          {confirmManualRun
+            ? <span className="admin-inline-actions"><button type="button" disabled={busy} onClick={() => { void runReminderNow(); }}>Konfirmasi kirim sekarang</button><button type="button" className="secondary-action" disabled={busy} onClick={() => setConfirmManualRun(false)}>Batal</button></span>
+            : <button type="button" className="secondary-action" disabled={busy} onClick={() => setConfirmManualRun(true)}>Jalankan pengingat sekarang</button>}
+        </div>
       </form>}
 
       {capabilities.canManageRecipients && <section className="piutang-panel admin-subpanel" aria-labelledby="recipient-title">
@@ -319,9 +362,14 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
           </div></fieldset>}
           <button type="submit" disabled={busy}>Tambah recipient</button>
         </form>
-        {recipients.length > 0 && <div className="table-scroll"><table className="dense-table small"><thead><tr><th>Nama</th><th>Channel</th><th>Privacy</th><th>Scope</th><th>Status</th></tr></thead>
-          <tbody>{recipients.map((recipient) => <tr key={recipient.id}><td>{recipient.displayName}</td><td>{recipient.channel}</td><td>{recipient.privacyMode}</td><td>{recipient.scopeMode === 'all' ? 'semua lokasi' : `${recipient.locationIds.length} lokasi`}</td><td>{recipient.status}</td></tr>)}</tbody></table></div>}
-        {recipients.length === 0 && <p className="empty-state">Belum ada recipient aktif.</p>}
+        {recipients.length > 0 && <div className="table-scroll"><table className="dense-table small"><thead><tr><th>Nama</th><th>Channel</th><th>Privacy</th><th>Scope</th><th>Status</th><th>Aksi</th></tr></thead>
+          <tbody>{recipients.map((recipient) => <tr key={recipient.id}>
+            <td>{recipient.displayName}</td><td>{recipient.channel}</td><td>{recipient.privacyMode}</td><td>{recipient.scopeMode === 'all' ? 'semua lokasi' : `${recipient.locationIds.length} lokasi`}</td><td>{recipient.status}</td>
+            <td>{recipient.status === 'active' && (pendingRevokeId === recipient.id
+              ? <span className="admin-inline-actions"><button type="button" disabled={busy} onClick={() => { void revokeRecipient(recipient); }}>Konfirmasi cabut</button><button type="button" className="secondary-action" disabled={busy} onClick={() => setPendingRevokeId(null)}>Batal</button></span>
+              : <button type="button" className="secondary-action" disabled={busy} onClick={() => setPendingRevokeId(recipient.id)}>Cabut</button>)}</td>
+          </tr>)}</tbody></table></div>}
+        {recipients.length === 0 && <p className="empty-state">Belum ada recipient notifikasi.</p>}
       </section>}
     </div>}
   </section>;

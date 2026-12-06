@@ -1,5 +1,5 @@
 import { apiGet, apiPatch, apiPost } from './api.ts';
-import type { FollowupDraft, ReminderConfig, ReminderDigest, ReminderRecipient } from './screens/piutang-model.ts';
+import type { FollowupDraft, ReminderConfig, ReminderDigest, ReminderRecipient, ReminderRunResult } from './screens/piutang-model.ts';
 
 export function fetchReminderDigest(locationId: number): Promise<ReminderDigest> {
   return apiGet<ReminderDigest>(`/api/piutang/reminders/digest?locationId=${encodeURIComponent(String(locationId))}`);
@@ -27,6 +27,14 @@ export function postRecipient(input: {
   telegramUsername?: string | null;
 }, csrfToken: string): Promise<ReminderRecipient> {
   return apiPost<ReminderRecipient>('/api/piutang/reminders/recipients', input, { csrfToken });
+}
+
+export function postRecipientRevoke(recipientId: string, csrfToken: string): Promise<ReminderRecipient> {
+  return apiPost<ReminderRecipient>(`/api/piutang/reminders/recipients/${encodeURIComponent(recipientId)}/revoke`, {}, { csrfToken });
+}
+
+export function postReminderRun(csrfToken: string): Promise<ReminderRunResult> {
+  return apiPost<ReminderRunResult>('/api/piutang/reminders/run', {}, { csrfToken });
 }
 
 export function postSnooze(input: {

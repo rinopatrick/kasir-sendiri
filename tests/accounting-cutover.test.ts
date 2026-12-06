@@ -170,3 +170,26 @@ test('invalid state transitions and conflicting create idempotency fail closed',
   approveOpeningBalanceBatch(db, owner, batch.id);
   assert.throws(() => approveOpeningBalanceBatch(db, owner, batch.id), /draft|state/);
 });
+
+test('opening balance active rule set uses the approved whitelist and P&L accounts are rejected before side effects', () => {
+  const { db, owner } = fixture();
+  const activeRule = db.prepare(`
+    SELECT id, version, status FROM accounting_posting_rule_sets
+    WHERE source_type = 'opening_balance' AND status = 'active'
+  `).get() as { id: string; version: number; status: string };
+  assert.equal(activeRule.id, 'rules-opening-balance-v2');
+  assert.equal(activeRule.version, 2);
+  const slots = (db.prepare(`
+    SELECT slot FROM accounting_posting_rule_lines WHERE rule_set_id = ? ORDER BY slot
+  `).all(activeRule.id) as Array<{ slot: string }>).map((row) => row.slot);
+  assert.ok(slots.includes('opening.offset'));
+  assert.ok(slots.includes('opening.account.3900'));
+  for (const pnl of ['4000', '4100', '5000', '5100', '5200', '5300']) {
+    assert.equal(slots.includes(`opening.account.${pnl}`), false, `P&L slot ${pnl} must not be opening-postable`);
+    assert.throws(() => createOpeningBalanceBatch(db, owner, openingInput({
+      idempotencyKey: `bad-pnl-${pnl}`,
+      lines: [{ accountCode: pnl, debitMinor: 1000n, dimensions: {}, evidenceRef: `bad-pnl-${pnl}` }],
+    })), /opening balance account is not allowed|neraca|balance sheet/i);
+  }
+  assert.deepEqual(batchLineCounts(db), { batches: 0, lines: 0, journals: 0 });
+});

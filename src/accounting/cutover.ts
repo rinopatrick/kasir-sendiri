@@ -133,6 +133,8 @@ function validateDimensions(db: DatabaseSync, accountCode: string, dimensions: J
   }
 }
 
+const OPENING_BALANCE_ACCOUNT_CODES = new Set(['1000', '1010', '1020', '1100', '1200', '1300', '2000', '2100', '2200', '3000', '3900']);
+
 interface NormalizedOpeningLine {
   accountCode: string;
   accountId: number;
@@ -159,6 +161,7 @@ function normalizeLines(db: DatabaseSync, inputLines: OpeningBalanceLineInput[])
     const account = db.prepare('SELECT id, active FROM accounting_accounts WHERE code = ?').get(line.accountCode) as { id: number; active: number } | undefined;
     if (!account) throw new Error('opening balance account not found');
     if (Number(account.active) !== 1) throw new Error('opening balance account inactive');
+    if (!OPENING_BALANCE_ACCOUNT_CODES.has(line.accountCode)) throw new Error('opening balance account is not allowed by the approved opening-account whitelist');
     const dimensions = line.dimensions ?? {};
     if (typeof dimensions !== 'object' || dimensions === null || Array.isArray(dimensions)) throw new TypeError('line dimensions must be an object');
     validateDimensions(db, line.accountCode, dimensions);

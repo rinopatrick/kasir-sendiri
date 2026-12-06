@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import { existsSync, statSync } from 'node:fs';
+import { hostname } from 'node:os';
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { writeAuditEvent } from '../src/identity/audit.ts';
 import { hashPassword, readPasswordMinLengthPolicy } from '../src/identity/credentials.ts';
@@ -275,5 +280,196 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       },
     });
     return { userId };
+  });
+}
+
+export const RECOVERY_CONFIRMATION_PHRASE = 'SAYA BERTANGGUNG JAWAB ATAS PEMULIHAN OWNER INI';
+
+interface RecoveryCliOptions {
+  dbPath?: string;
+  help: boolean;
+}
+
+function parseRecoveryCliArgs(argv: readonly string[]): RecoveryCliOptions {
+  if (argv.includes('--help') || argv.includes('-h')) return { help: true };
+  let dbPath: string | undefined;
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index];
+    if (argument === '--db') {
+      if (dbPath !== undefined || index + 1 >= argv.length) throw new TypeError('--db requires exactly one database path');
+      dbPath = argv[index + 1];
+      index += 1;
+      continue;
+    }
+    if (argument.startsWith('--db=')) {
+      if (dbPath !== undefined) throw new TypeError('--db requires exactly one database path');
+      dbPath = argument.slice('--db='.length);
+      continue;
+    }
+    throw new TypeError('unknown recovery argument');
+  }
+  if (dbPath === undefined || dbPath.trim().length === 0) throw new TypeError('--db is required');
+  return { dbPath, help: false };
+}
+
+function printUsage(): void {
+  console.log('usage: npm run recovery:owner -- --db artifacts/kasir-sendiri.db');
+  console.log('Recovery owner hanya berjalan pada terminal lokal interaktif; password tidak pernah diterima sebagai argument.');
+}
+
+function assertInteractiveTerminal(): void {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    throw new Error('recovery requires an interactive local TTY; piped and non-interactive shells are refused');
+  }
+}
+
+export interface TerminalPromptInput {
+  isRaw: boolean;
+  setEncoding(encoding: BufferEncoding): unknown;
+  setRawMode(mode: boolean): unknown;
+  resume(): unknown;
+  pause(): unknown;
+  on(event: 'data', listener: (chunk: string) => void): unknown;
+  off(event: 'data', listener: (chunk: string) => void): unknown;
+}
+
+export interface TerminalPromptOutput {
+  write(chunk: string): unknown;
+}
+
+export interface TerminalPromptIo {
+  input: TerminalPromptInput;
+  output: TerminalPromptOutput;
+}
+
+export function promptTerminal(
+  question: string,
+  options: { hidden?: boolean } = {},
+  io: TerminalPromptIo = { input: process.stdin, output: process.stdout },
+): Promise<string> {
+  const { input, output } = io;
+  const hidden = options.hidden === true;
+  output.write(question);
+
+  return new Promise((resolvePromise, rejectPromise) => {
+    let value = '';
+    let finished = false;
+    const wasRaw = input.isRaw;
+
+    const cleanup = (): void => {
+      input.off('data', onData);
+      input.setRawMode(wasRaw);
+      input.pause();
+    };
+    const finish = (error: Error | null, result?: string): void => {
+      if (finished) return;
+      finished = true;
+      cleanup();
+      output.write('\n');
+      if (error) rejectPromise(error);
+      else resolvePromise(result ?? value);
+    };
+    const onData = (chunk: string): void => {
+      for (const character of chunk) {
+        if (finished) return;
+        if (character === '\r' || character === '\n') {
+          finish(null);
+          return;
+        }
+        if (character === '\u0003' || character === '\u0004') {
+          finish(new Error('recovery cancelled'));
+          return;
+        }
+        if (character === '\u007f' || character === '\b') {
+          value = Array.from(value).slice(0, -1).join('');
+          if (!hidden) output.write('\b \b');
+          continue;
+        }
+        const codePoint = character.codePointAt(0) ?? 0;
+        if (codePoint < 32 || codePoint === 127) continue;
+        value += character;
+        if (!hidden) output.write(character);
+      }
+    };
+
+    input.setEncoding('utf8');
+    input.setRawMode(true);
+    input.resume();
+    input.on('data', onData);
+  });
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+async function runRecoveryCli(argv: readonly string[]): Promise<number> {
+  try {
+    const options = parseRecoveryCliArgs(argv);
+    if (options.help) {
+      printUsage();
+      return 0;
+    }
+    assertInteractiveTerminal();
+    const dbPath = resolve(options.dbPath as string);
+    if (!existsSync(dbPath) || !statSync(dbPath).isFile()) {
+      throw new Error(`database file does not exist: ${dbPath}`);
+    }
+
+    console.log('PEMULIHAN OWNER BREAK-GLASS LOKAL');
+    console.log('Frasa ini adalah acknowledgement publik, bukan credential. Recovery akan tercatat immutable di audit.');
+    console.log('Jangan mengetik password, PIN, session token, atau nomor identitas penuh pada field teks bebas.');
+    const confirmation = await promptTerminal(`Ketik persis "${RECOVERY_CONFIRMATION_PHRASE}": `);
+    if (confirmation !== RECOVERY_CONFIRMATION_PHRASE) throw new Error('confirmation phrase mismatch');
+
+    const operatorName = await promptTerminal('Nama operator fisik: ');
+    const evidenceSummary = await promptTerminal('Bukti kehadiran/otorisasi ringkas: ');
+    const machineName = hostname();
+    const deviceAnswer = await promptTerminal(`Label device fisik [${machineName}]: `);
+    const deviceName = deviceAnswer.trim().length === 0 ? machineName : deviceAnswer;
+    const username = await promptTerminal('Username owner yang dipulihkan/dibuat: ');
+    const displayName = await promptTerminal('Display name owner: ');
+    const reason = await promptTerminal('Alasan recovery: ');
+    const password = await promptTerminal('Password owner baru (input tersembunyi): ', { hidden: true });
+    const passwordRepeat = await promptTerminal('Ulangi password owner baru (input tersembunyi): ', { hidden: true });
+    if (password !== passwordRepeat) throw new Error('password confirmation does not match');
+
+    const db = new DatabaseSync(dbPath);
+    try {
+      applyMigrations(db);
+      const result = recoverOwnerAccess(db, { username, displayName, password, reason }, {
+        operatorName,
+        deviceName,
+        evidenceSummary,
+      });
+      const recovered = db.prepare('SELECT username FROM auth_users WHERE id = ?').get(result.userId) as { username: string } | undefined;
+      console.log('\nRecovery owner berhasil.');
+      console.log(`user id: ${result.userId}`);
+      console.log(`username: ${recovered?.username ?? username}`);
+      console.log('Password tidak dicetak dan tidak disimpan sebagai plaintext.');
+      console.log('Wajib lanjutkan runbook docs/runbooks/identity-recovery.md: review audit, revoke device/session yang mencurigakan, lalu rotate credential.');
+    } finally {
+      db.close();
+    }
+    return 0;
+  } catch (error) {
+    console.error(`Recovery gagal: ${errorMessage(error)}`);
+    console.error('Tidak ada credential yang ditulis ke output ini. Ikuti runbook sebelum mencoba ulang.');
+    return 1;
+  }
+}
+
+function isDirectExecution(): boolean {
+  const entrypoint = process.argv[1];
+  if (!entrypoint) return false;
+  return fileURLToPath(import.meta.url) === resolve(entrypoint);
+}
+
+if (isDirectExecution()) {
+  runRecoveryCli(process.argv.slice(2)).then((exitCode) => {
+    process.exitCode = exitCode;
+  }, (error: unknown) => {
+    console.error(`Recovery gagal: ${errorMessage(error)}`);
+    process.exitCode = 1;
   });
 }

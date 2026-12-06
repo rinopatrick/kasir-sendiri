@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "verify": "npm run typecheck && npm test",
     "gate:posting": "node scripts/posting-gate.ts",
+    "recovery:owner": "node scripts/recover-owner.ts",
     "dev:api": "node src/server/index.ts",
     "dev:client": "vite",
     "build": "vite build"

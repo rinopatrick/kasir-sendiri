@@ -4,7 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { verifyPassword } from '../src/identity/credentials.ts';
-import { recoverOwnerAccess, type RecoveryOperatorContext } from '../scripts/recover-owner.ts';
+import { EventEmitter } from 'node:events';
+import { promptTerminal, recoverOwnerAccess, type RecoveryOperatorContext } from '../scripts/recover-owner.ts';
 
 const STRONG_RECOVERY_PASSWORD = 'north lantern river owner recovery';
 
@@ -177,4 +178,57 @@ test('forensic audit records claimed physical operator context without forging a
   assert.deepEqual(after.physicalOperator, operatorContext());
   assert.equal(after.password, undefined);
   assert.equal(after.passwordVerifier, undefined);
+});
+
+class FakePromptInput extends EventEmitter {
+  isRaw = false;
+  rawModes: boolean[] = [];
+  resumed = false;
+  paused = false;
+
+  setEncoding(_encoding: string): void {}
+  setRawMode(mode: boolean): void {
+    this.isRaw = mode;
+    this.rawModes.push(mode);
+  }
+  resume(): void {
+    this.resumed = true;
+  }
+  pause(): void {
+    this.paused = true;
+  }
+}
+
+class FakePromptOutput {
+  chunks: string[] = [];
+  write(chunk: string): boolean {
+    this.chunks.push(String(chunk));
+    return true;
+  }
+}
+
+test('hidden terminal prompt never echoes password input and restores raw mode', async () => {
+  const input = new FakePromptInput();
+  const output = new FakePromptOutput();
+  const pending = promptTerminal('Password: ', { hidden: true }, { input, output });
+
+  input.emit('data', STRONG_RECOVERY_PASSWORD);
+  input.emit('data', '\r');
+
+  assert.equal(await pending, STRONG_RECOVERY_PASSWORD);
+  assert.equal(output.chunks.join(''), 'Password: \n');
+  assert.deepEqual(input.rawModes, [true, false]);
+  assert.equal(input.paused, true);
+});
+
+test('visible terminal prompt echoes non-secret answers and accepts CRLF once', async () => {
+  const input = new FakePromptInput();
+  const output = new FakePromptOutput();
+  const pending = promptTerminal('Operator: ', {}, { input, output });
+
+  input.emit('data', 'Patrick');
+  input.emit('data', '\r\n');
+
+  assert.equal(await pending, 'Patrick');
+  assert.equal(output.chunks.join(''), 'Operator: Patrick\n');
 });

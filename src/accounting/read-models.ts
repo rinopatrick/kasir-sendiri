@@ -60,6 +60,23 @@ function journalVisible(db: DatabaseSync, actor: ActorContext, journalId: string
   return locations.every((locationId) => allowed.has(locationId));
 }
 
+function invisibleJournalIds(db: DatabaseSync, actor: ActorContext): Set<string> {
+  const accessible = accessibleLocations(db, actor);
+  const placeholders = accessible.map(() => '?').join(',');
+  const locationClause = accessible.length === 0
+    ? 'location_id IS NOT NULL'
+    : `location_id IS NOT NULL AND location_id NOT IN (${placeholders})`;
+  const originClause = accessible.length === 0
+    ? 'origin_location_id IS NOT NULL'
+    : `origin_location_id IS NOT NULL AND origin_location_id NOT IN (${placeholders})`;
+  const params = accessible.length === 0 ? [] : [...accessible, ...accessible];
+  const invisible = db.prepare(`
+    SELECT DISTINCT journal_id FROM accounting_journal_lines
+    WHERE (${locationClause}) OR (${originClause})
+  `).all(...params as never[]) as Array<{ journal_id: string }>;
+  return new Set(invisible.map((row) => String(row.journal_id)));
+}
+
 function requireJournalVisibility(db: DatabaseSync, actor: ActorContext, journalId: string): void {
   const locations = journalLocations(db, journalId);
   requireReadCapability(db, actor, 'accounting.journal.read', locations);
@@ -109,33 +126,34 @@ function serializeJournal(entry: JournalEntryView): Record<string, unknown> {
 export function listJournalEntries(db: DatabaseSync, actor: ActorContext, filters: JournalListFilters): { entries: Array<Record<string, unknown>> } {
   if (filters.locationId !== undefined) requireReportScope(db, actor, 'accounting.journal.read', filters.locationId);
   else requireReadCapability(db, actor, 'accounting.journal.read', []);
+  const clauses: string[] = [];
+  const params: unknown[] = [];
+  if (filters.from !== undefined) { clauses.push('e.document_date >= ?'); params.push(filters.from); }
+  if (filters.to !== undefined) { clauses.push('e.document_date <= ?'); params.push(filters.to); }
+  if (filters.sourceType !== undefined) { clauses.push('e.source_type = ?'); params.push(filters.sourceType); }
+  const lineFilters: string[] = [];
+  if (filters.accountCode !== undefined) { lineFilters.push('lf.account_code_snapshot = ?'); params.push(filters.accountCode); }
+  if (filters.accountId !== undefined) { lineFilters.push('lf.account_id = ?'); params.push(filters.accountId); }
+  if (filters.locationId !== undefined) { lineFilters.push('lf.location_id = ?'); params.push(filters.locationId); }
+  if (lineFilters.length > 0) {
+    clauses.push(`e.id IN (SELECT lf.journal_id FROM accounting_journal_lines lf WHERE ${lineFilters.map((filter) => `(${filter})`).join(' AND ')})`);
+  }
   const rowsAll = rows<Record<string, unknown>>(db.prepare(`
     SELECT e.id, e.journal_no, e.source_type, e.source_id, e.source_event_version, e.document_date, e.posted_at,
       e.reversal_of, e.correction_of,
       COUNT(l.line_no) AS line_count, COALESCE(SUM(l.debit_minor), 0) AS total_debit, COALESCE(SUM(l.credit_minor), 0) AS total_credit
     FROM accounting_journal_entries e
     JOIN accounting_journal_lines l ON l.journal_id = e.id
+    ${clauses.length === 0 ? '' : `WHERE ${clauses.join(' AND ')}`}
     GROUP BY e.id
     ORDER BY e.posted_at DESC, e.journal_no DESC
-  `));
+  `), ...params);
   const unrestricted = companyRead(db, actor);
+  const invisible = unrestricted ? new Set<string>() : invisibleJournalIds(db, actor);
   const entries = rowsAll.filter((row) => {
     const id = String(row.id);
-    if (!unrestricted && !journalVisible(db, actor, id)) return false;
-    if (filters.from !== undefined && String(row.document_date) < filters.from) return false;
-    if (filters.to !== undefined && String(row.document_date) > filters.to) return false;
-    if (filters.sourceType !== undefined && String(row.source_type) !== filters.sourceType) return false;
-    const lineFilters: string[] = [];
-    const params: unknown[] = [id];
-    if (filters.accountCode !== undefined) { lineFilters.push('account_code_snapshot = ?'); params.push(filters.accountCode); }
-    if (filters.accountId !== undefined) { lineFilters.push('account_id = ?'); params.push(filters.accountId); }
-    if (filters.locationId !== undefined) { lineFilters.push('location_id = ?'); params.push(filters.locationId); }
-    if (lineFilters.length === 0) return true;
-    const match = db.prepare(`
-      SELECT 1 AS found FROM accounting_journal_lines
-      WHERE journal_id = ? AND ${lineFilters.map((filter) => `(${filter})`).join(' AND ')} LIMIT 1
-    `).get(...params as never[]) as { found: number } | undefined;
-    return match !== undefined;
+    if (!unrestricted && invisible.has(id)) return false;
+    return true;
   }).map((row) => ({
     journalId: String(row.id),
     journalNo: String(row.journal_no),

@@ -205,3 +205,25 @@ test('accounting audit payloads keep operational facts readable instead of redac
   const settlementAudit = rows.find((row) => row.action === 'accounting.settlement_evidence.posted');
   assert.equal(JSON.parse(String(settlementAudit?.afterJson)).paymentChannel, 'qris');
 });
+
+
+test('api correction accepts exact minor strings beyond max safe integer and returns them unchanged', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const { auth, purchaseJournalId } = await ownerFixture(db, port);
+  const large = '9007199254740993';
+  const correction = await call(port, 'POST', `/api/accounting/journal/${purchaseJournalId}/correct`, {
+    reason: 'large exact minor correction', idempotencyKey: 'security-large-correction-1',
+    correctionLines: [
+      { accountSlot: 'purchase.inventory', debitMinor: large, dimensions: { itemId: 1, locationId: 1, sourceLineId: 'large-api' } },
+      { accountSlot: 'purchase.cash', creditMinor: large, dimensions: { locationId: 1 } },
+    ],
+  }, auth);
+  assert.equal(correction.status, 201);
+  assert.equal(correction.json.totalDebitMinor, large);
+  assert.equal(correction.json.totalCreditMinor, large);
+  const detail = await call(port, 'GET', `/api/accounting/journal/${correction.json.journalId}`, undefined, auth);
+  assert.equal(detail.status, 200);
+  assert.equal(detail.json.totalDebitMinor, large);
+  assert.equal(detail.json.lines[0].debitMinor, large);
+});

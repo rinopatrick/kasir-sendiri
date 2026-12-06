@@ -294,3 +294,72 @@ test('idempotent replay remains valid after posting rule set supersession', () =
   assert.equal(replay.replay, true);
   assert.equal(replay.journalId, first.journalId);
 });
+
+test('large minor-unit replay re-reads stored totals exactly beyond max safe integer', () => {
+  const { db, owner } = fixture();
+  const large = 9_007_199_254_740_993n;
+  const largeInput = input(owner, {
+    idempotencyKey: 'large-replay-1',
+    lines: buildAdjustmentJournalLines({ itemId: 11, locationId: 1, amountMinor: large, direction: 'negative', sourceLineId: 'large-replay' }),
+  });
+  const first = postBusinessDocument(db, largeInput);
+  const replay = postBusinessDocument(db, largeInput);
+  assert.equal(replay.replay, true);
+  assert.equal(replay.journalId, first.journalId);
+  assert.equal(replay.totalDebitMinor, large);
+  assert.equal(replay.totalCreditMinor, large);
+});
+
+
+test('conflicting reversal idempotency key fails closed and never consumes fresh approval', () => {
+  const { db, owner, cashier } = fixture();
+  const approver = seedIdentityActor(db, { userId: 'owner-approval-conflict', roleKey: 'owner', locationId: 1 });
+  const original = postBusinessDocument(db, input(owner));
+  const first = reverseJournal(db, owner, original.journalId, {
+    reason: 'first documented correction',
+    idempotencyKey: 'conflicting-reverse-key',
+  });
+  assert.equal(first.replay, false);
+
+  const originalEntry = readJournalEntry(db, owner, original.journalId);
+  const conflictingReason = 'different correction evidence';
+  const approval = requestApproval(db, cashier, {
+    actionType: 'accounting.journal.reverse',
+    payload: {
+      actionType: 'accounting.journal.reverse',
+      journalId: original.journalId,
+      journalNo: original.journalNo,
+      locationId: 1,
+      locationIds: [1],
+      totalDebitMinor: originalEntry.totalDebitMinor.toString(10),
+      reason: conflictingReason,
+    },
+    reason: conflictingReason,
+  });
+  const decision = decideApproval(db, approver, approval.id, 'approve', 'approved');
+  assert.throws(() => reverseJournal(db, cashier, original.journalId, {
+    reason: conflictingReason,
+    idempotencyKey: 'conflicting-reverse-key',
+    approval: { approvalId: approval.id, code: decision.code! },
+  }), /idempotency key conflict/i);
+  assert.equal((db.prepare('SELECT status FROM approvals WHERE id = ?').get(approval.id) as { status: string }).status, 'approved');
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM accounting_journal_entries').get() as { count: number }).count, 2);
+});
+
+
+test('conflicting correction idempotency key fails closed before side effects', () => {
+  const { db, owner } = fixture();
+  const original = postBusinessDocument(db, input(owner));
+  const first = correctJournal(db, owner, original.journalId, {
+    reason: 'first partial correction',
+    idempotencyKey: 'conflicting-correct-key',
+    correctionLines: adjustmentLines(1000n),
+  });
+  assert.equal(first.replay, false);
+  assert.throws(() => correctJournal(db, owner, original.journalId, {
+    reason: 'different partial correction',
+    idempotencyKey: 'conflicting-correct-key',
+    correctionLines: adjustmentLines(2000n),
+  }), /idempotency key conflict/i);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM accounting_journal_entries').get() as { count: number }).count, 2);
+});

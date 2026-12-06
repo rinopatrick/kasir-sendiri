@@ -71,3 +71,25 @@ test('trial balance general ledger and journal list stay bounded on 1000 journal
     assert.ok(percentile95(values) < 250, `${name} p95 ${percentile95(values)}ms exceeds 250ms memory-db smoke bound`);
   }
 });
+
+
+test('scoped journal list visibility stays bounded without per-row location probes', () => {
+  const db = openIdentityTestDb();
+  seedBoundedJournals(db, 1000);
+  db.prepare('INSERT INTO auth_roles(id, key, name, description, system, active) VALUES (?, ?, ?, ?, 0, 1)')
+    .run('role-scoped-performance', 'scoped-performance', 'scoped performance', 'performance test role');
+  db.prepare('INSERT INTO auth_role_permissions(role_id, permission_key, effect) VALUES (?, ?, ?)')
+    .run('role-scoped-performance', 'accounting.journal.read', 'allow');
+  const scoped = seedIdentityActor(db, {
+    userId: 'perf-scoped', roleKey: null, locationId: 1,
+    locationScopeMode: 'selected', locationScopes: [1],
+  });
+  db.prepare('INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES (?, ?, ?)')
+    .run('perf-scoped', 'role-scoped-performance', 'perf-scoped');
+  const samples: number[] = [];
+  for (let iteration = 0; iteration < 5; iteration += 1) {
+    const list = timed(samples, () => listJournalEntries(db, scoped, { locationId: 1 }));
+    assert.equal(list.entries.length, 1000);
+  }
+  assert.ok(percentile95(samples) < 250, `scoped list p95 ${percentile95(samples)}ms exceeds 250ms memory-db smoke bound`);
+});

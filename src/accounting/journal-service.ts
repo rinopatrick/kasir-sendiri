@@ -5,6 +5,7 @@ import { consumeApproval, validateApprovalForConsumption } from '../identity/app
 import { canAccessLocation, evaluateActionPolicy, requireCapability } from '../identity/authorization.ts';
 import type { ActorContext, ApprovalConsumeInput } from '../identity/types.ts';
 import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
+import { exactSqliteBigInt } from '../lib/sqlite-bigint.ts';
 import { transacted } from '../posting.ts';
 import { activePostingRuleSet } from './coa.ts';
 import type { JournalDimensions, JournalLineInput, PostedJournalResult } from './types.ts';
@@ -237,14 +238,14 @@ function resultFromRow(row: Record<string, unknown>, replay: boolean): PostedJou
     journalId: String(row.id),
     journalNo: String(row.journal_no),
     lineCount: Number(row.line_count),
-    totalDebitMinor: BigInt(row.total_debit as bigint | number | string),
-    totalCreditMinor: BigInt(row.total_credit as bigint | number | string),
+    totalDebitMinor: exactSqliteBigInt(row.total_debit, 'journal total debit'),
+    totalCreditMinor: exactSqliteBigInt(row.total_credit, 'journal total credit'),
     replay,
   };
 }
 
 function storedResult(db: DatabaseSync, journalId: string, replay: boolean): PostedJournalResult {
-  const row = db.prepare(`
+  const statement = db.prepare(`
     SELECT e.id, e.journal_no, COUNT(l.line_no) AS line_count,
       COALESCE(SUM(l.debit_minor), 0) AS total_debit,
       COALESCE(SUM(l.credit_minor), 0) AS total_credit
@@ -252,7 +253,9 @@ function storedResult(db: DatabaseSync, journalId: string, replay: boolean): Pos
     JOIN accounting_journal_lines l ON l.journal_id = e.id
     WHERE e.id = ?
     GROUP BY e.id
-  `).get(journalId) as Record<string, unknown>;
+  `);
+  statement.setReadBigInts(true);
+  const row = statement.get(journalId) as Record<string, unknown>;
   return resultFromRow(row, replay);
 }
 
@@ -482,12 +485,8 @@ export function reverseJournal(db: DatabaseSync, actor: ActorContext, journalId:
     sourceEventVersion: original.sourceEventVersion,
     idempotencyKey: input.idempotencyKey,
   }, 'reverse');
-  const existing = db.prepare('SELECT id FROM accounting_journal_entries WHERE idempotency_key = ?').get(key) as { id: string } | undefined;
-  if (existing !== undefined) return storedResult(db, existing.id, true);
-  if (db.prepare('SELECT id FROM accounting_journal_entries WHERE reversal_of = ?').get(journalId)) throw new Error('journal already reversed');
-  const approval = prepareApproval(db, actor, 'accounting.journal.reverse', original, input);
   const lines = inverseLines(original.lines);
-  const result = postBusinessDocument(db, {
+  const operation: BusinessDocumentJournalInput = {
     sourceType: original.sourceType,
     sourceId: original.sourceId,
     sourceEventVersion: original.sourceEventVersion + 1,
@@ -499,6 +498,17 @@ export function reverseJournal(db: DatabaseSync, actor: ActorContext, journalId:
     reason: input.reason,
     reversalOf: original.journalId,
     journalKeyOverride: key,
+  };
+  const existing = db.prepare('SELECT id, payload_hash, posting_rule_set_id, document_date FROM accounting_journal_entries WHERE idempotency_key = ?').get(key) as { id: string; payload_hash: string; posting_rule_set_id: string; document_date: string } | undefined;
+  if (existing !== undefined) {
+    const replayHash = semanticHash({ ...operation, documentDate: existing.document_date }, existing.posting_rule_set_id);
+    if (existing.payload_hash !== replayHash) throw new Error('idempotency key conflict');
+    return storedResult(db, existing.id, true);
+  }
+  if (db.prepare('SELECT id FROM accounting_journal_entries WHERE reversal_of = ?').get(journalId)) throw new Error('journal already reversed');
+  const approval = prepareApproval(db, actor, 'accounting.journal.reverse', original, input);
+  const result = postBusinessDocument(db, {
+    ...operation,
     businessWrite: () => {
       if (approval !== null) consumeApproval(db, approval);
     },
@@ -522,10 +532,7 @@ export function correctJournal(db: DatabaseSync, actor: ActorContext, journalId:
     sourceEventVersion: original.sourceEventVersion,
     idempotencyKey: input.idempotencyKey,
   }, 'correct');
-  const existing = db.prepare('SELECT id FROM accounting_journal_entries WHERE idempotency_key = ?').get(key) as { id: string } | undefined;
-  if (existing !== undefined) return storedResult(db, existing.id, true);
-  const approval = prepareApproval(db, actor, 'accounting.journal.correct', original, input);
-  const correction = postBusinessDocument(db, {
+  const operation: BusinessDocumentJournalInput = {
     sourceType: original.sourceType,
     sourceId: original.sourceId,
     sourceEventVersion: original.sourceEventVersion + 1,
@@ -537,6 +544,16 @@ export function correctJournal(db: DatabaseSync, actor: ActorContext, journalId:
     reason: input.reason,
     correctionOf: original.journalId,
     journalKeyOverride: key,
+  };
+  const existing = db.prepare('SELECT id, payload_hash, posting_rule_set_id, document_date FROM accounting_journal_entries WHERE idempotency_key = ?').get(key) as { id: string; payload_hash: string; posting_rule_set_id: string; document_date: string } | undefined;
+  if (existing !== undefined) {
+    const replayHash = semanticHash({ ...operation, documentDate: existing.document_date }, existing.posting_rule_set_id);
+    if (existing.payload_hash !== replayHash) throw new Error('idempotency key conflict');
+    return storedResult(db, existing.id, true);
+  }
+  const approval = prepareApproval(db, actor, 'accounting.journal.correct', original, input);
+  const correction = postBusinessDocument(db, {
+    ...operation,
     businessWrite: () => {
       if (approval !== null) consumeApproval(db, approval);
     },

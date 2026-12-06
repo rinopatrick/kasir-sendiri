@@ -235,3 +235,25 @@ test('purchase without full actor context or explicit settlement fails before an
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM movements').get() as { count: number }).count, 0);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM accounting_journal_entries').get() as { count: number }).count, 0);
 });
+
+
+test('transfer adjustment and reversal without full actor context fail before inventory side effects', () => {
+  const db = openDb();
+  postPurchase(db, purchaseInput(db, 1, 2, 8000, 'actor-context-seed'));
+  const beforeMovements = (db.prepare('SELECT COUNT(*) AS count FROM movements').get() as { count: number }).count;
+  const beforeJournals = (db.prepare('SELECT COUNT(*) AS count FROM accounting_journal_entries').get() as { count: number }).count;
+  assert.throws(() => postInstantTransfer(db, {
+    itemId: 1, qty: 1, fromLoc: 1, toLoc: 2,
+    actor: transferrer, actorContext: undefined as never, deviceId: 'dev', idempotencyKey: 'transfer-no-actor-context',
+  }, policy), /actor context/i);
+  assert.throws(() => postAdjust(db, {
+    itemId: 1, locationId: 1, qty: -1,
+    actor: adjuster, actorContext: undefined as never, deviceId: 'dev', idempotencyKey: 'adjust-no-actor-context', note: 'missing context probe',
+  }, policy), /actor context/i);
+  assert.throws(() => postReversal(db, {
+    refId: 'actor-context-seed', actor: reverser, actorContext: undefined as never,
+    deviceId: 'dev', idempotencyKeyPrefix: 'reverse-no-actor-context', note: 'missing context probe',
+  }, policy), /actor context/i);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM movements').get() as { count: number }).count, beforeMovements);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM accounting_journal_entries').get() as { count: number }).count, beforeJournals);
+});

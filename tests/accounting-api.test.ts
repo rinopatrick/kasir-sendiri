@@ -295,6 +295,9 @@ test('settlement evidence endpoint posts clearing settlement and rejects idempot
   const conflict = await call(port, 'POST', '/api/accounting/settlement-evidence', { ...body, grossMinor: '11000', netMinor: '10750' }, auth);
   assert.equal(conflict.status, 409);
   assert.equal(conflict.json.code, 'conflict');
+  const duplicateEvidenceRef = await call(port, 'POST', '/api/accounting/settlement-evidence', { ...body, idempotencyKey: 'settlement-api-different-key' }, auth);
+  assert.equal(duplicateEvidenceRef.status, 409);
+  assert.equal(duplicateEvidenceRef.json.code, 'conflict');
 });
 
 test('accounting configuration clearing cash-bank and cutover read endpoints expose permissioned read models', async (t) => {

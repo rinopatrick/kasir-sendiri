@@ -3,7 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { applyMigrations } from '../db/schema.ts';
 import { runExternalReminderDelivery, type DeliveryRunResult } from './service.ts';
 import type { ReminderRecipient } from './store.ts';
-import { sendTelegramMessage } from './telegram.ts';
+import { sendTelegramMessage, telegramSenderFromEnv as telegramSenderFromEnvImpl } from './telegram.ts';
 
 export interface ReminderCliOptions {
   daily: boolean;
@@ -24,12 +24,7 @@ export function telegramSenderFromEnv(
   env: Record<string, string | undefined>,
   adapter: { send: typeof sendTelegramMessage } = { send: sendTelegramMessage },
 ): ((message: string, recipient: ReminderRecipient) => Promise<void>) | undefined {
-  const token = env.KASIR_PIUTANG_TELEGRAM_BOT_TOKEN;
-  if (!token?.trim()) return undefined;
-  return async (message, recipient) => {
-    if (!recipient.telegramChatId) throw new Error('recipient has no telegram chat id');
-    await adapter.send({ token, chatId: recipient.telegramChatId, text: message });
-  };
+  return telegramSenderFromEnvImpl(env, adapter) as ((message: string, recipient: ReminderRecipient) => Promise<void>) | undefined;
 }
 
 export interface ReminderCliDatabaseResult {

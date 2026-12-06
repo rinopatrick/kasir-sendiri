@@ -185,6 +185,22 @@ test('pending outbox revalidation marks paid and cancelled invoices before any r
   assert.equal(delivery.status, 'cancelled');
 });
 
+test('external delivery without configured sender fails before creating dedupe state', async () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  createOpenItemsSource(db);
+  createRecipient(db, actor, {
+    displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'detail', scopeMode: 'all', locationIds: [],
+    telegramChatId: '12345',
+  });
+  const result = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual' });
+  assert.equal(result.status, 'failed');
+  assert.equal(result.deliveriesCreated, 0);
+  assert.match(result.error ?? '', /sender is not configured/i);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_deliveries').get() as any).n, 0);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_outbox_items').get() as any).n, 0);
+});
+
 test('external delivery is logically deduped and does not create a new delivery after payment', async () => {
   const db = openDb();
   const actor = seedActor(db);

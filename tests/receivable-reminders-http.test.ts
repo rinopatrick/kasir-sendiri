@@ -126,3 +126,24 @@ test('piutang reminder API mutates config recipient snooze and follow-up with CS
     await close(server);
   }
 });
+
+test('piutang manual reminder run is CSRF protected and reports missing sender without poisoning dedupe', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    const auth = await authenticate(port);
+    const recipient = await call(port, 'POST', '/api/piutang/reminders/recipients', {
+      displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'ringkas', scopeMode: 'all', locationIds: [], telegramChatId: '12345',
+    }, auth);
+    assert.equal(recipient.status, 201);
+    const noCsrf = await call(port, 'POST', '/api/piutang/reminders/run', {}, { cookie: auth.cookie });
+    assert.equal(noCsrf.status, 403);
+    const run = await call(port, 'POST', '/api/piutang/reminders/run', {}, auth);
+    assert.equal(run.status, 200);
+    assert.equal(run.json.status, 'failed');
+    assert.equal(run.json.deliveriesCreated, 0);
+    assert.match(run.json.error, /sender is not configured/i);
+    assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_deliveries').get() as any).n, 0);
+  } finally {
+    await close(server);
+  }
+});

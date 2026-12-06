@@ -242,6 +242,7 @@ export interface DeliveryRunResult {
   candidatesCount: number;
   deliveriesCreated: number;
   sentCount: number;
+  error: string | null;
   runId: string;
 }
 
@@ -250,22 +251,32 @@ export async function runExternalReminderDelivery(db: DatabaseSync, input: {
   businessDate?: string;
   triggerType: 'scheduled' | 'app_open' | 'manual' | 'test';
   sender?: (message: string, recipient: ReminderRecipient) => Promise<void> | void;
+  actor?: ActorContext;
 }): Promise<DeliveryRunResult> {
   const now = input.now ?? new Date();
   const config = readReminderConfig(db);
   const businessDate = input.businessDate ?? businessDateAndTime(now, config.timezone).businessDate;
   const items = readOpenItems(db);
   if (items === null) {
-    const runId = insertRun(db, { triggerType: input.triggerType, businessDate, status: 'no_source', documentsCount: 0, candidatesCount: 0, deliveriesCreated: 0, sentCount: 0 });
-    return { businessDate, status: 'no_source', documentsCount: 0, candidatesCount: 0, deliveriesCreated: 0, sentCount: 0, runId };
+    const runId = insertRun(db, {
+      triggerType: input.triggerType,
+      businessDate,
+      status: 'no_source',
+      documentsCount: 0,
+      candidatesCount: 0,
+      deliveriesCreated: 0,
+      sentCount: 0,
+      actorUserId: input.actor?.userId ?? null,
+      actorSessionId: input.actor?.sessionId ?? null,
+      actorDeviceId: input.actor?.deviceId ?? null,
+    });
+    return { businessDate, status: 'no_source', documentsCount: 0, candidatesCount: 0, deliveriesCreated: 0, sentCount: 0, error: null, runId };
   }
 
   revalidatePendingOutbox(db);
   const recipients = listReminderRecipients(db, true).filter((recipient) => recipient.channel === 'telegram');
+  const plans: Array<{ recipient: ReminderRecipient; message: string; digest: ReturnType<typeof buildDigest> }> = [];
   let candidates = 0;
-  let created = 0;
-  let sent = 0;
-  let firstError: string | null = null;
   for (const recipient of recipients) {
     const digest = buildDigest({
       items,
@@ -279,20 +290,31 @@ export async function runExternalReminderDelivery(db: DatabaseSync, input: {
     candidates += digest.totalCount;
     if (digest.totalCount === 0) continue;
     const privacy = recipient.privacyMode === 'inherit' ? config.privacyMode : recipient.privacyMode;
-    const message = renderDigestMessage(digest, privacy);
+    plans.push({ recipient, digest, message: renderDigestMessage(digest, privacy) });
+  }
+
+  if (plans.length > 0 && input.sender === undefined) {
+    const error = 'telegram sender is not configured; set KASIR_PIUTANG_TELEGRAM_BOT_TOKEN in the server or CLI environment';
+    const runId = insertRun(db, { triggerType: input.triggerType, businessDate, status: 'failed', error, documentsCount: items.length, candidatesCount: candidates, deliveriesCreated: 0, sentCount: 0, actorUserId: input.actor?.userId ?? null, actorSessionId: input.actor?.sessionId ?? null, actorDeviceId: input.actor?.deviceId ?? null });
+    return { businessDate, status: 'failed', documentsCount: items.length, candidatesCount: candidates, deliveriesCreated: 0, sentCount: 0, error, runId };
+  }
+
+  let created = 0;
+  let sent = 0;
+  let firstError: string | null = null;
+  for (const plan of plans) {
     const delivery = createDeliveryWithOutbox(db, {
-      recipientId: recipient.id,
-      channel: recipient.channel,
+      recipientId: plan.recipient.id,
+      channel: plan.recipient.channel,
       businessDate,
-      summaryJson: JSON.stringify({ totalCount: digest.totalCount, totalAmount: digest.totalAmount, buckets: digest.buckets }),
-      messageHash: createHash('sha256').update(message).digest('hex'),
-      items: digest.items,
+      summaryJson: JSON.stringify({ totalCount: plan.digest.totalCount, totalAmount: plan.digest.totalAmount, buckets: plan.digest.buckets }),
+      messageHash: createHash('sha256').update(plan.message).digest('hex'),
+      items: plan.digest.items,
     });
     if (!delivery.created) continue;
     created += 1;
     try {
-      if (!input.sender) throw new ReminderServiceError('telegram sender is not configured');
-      await input.sender(message, recipient);
+      await input.sender?.(plan.message, plan.recipient);
       markDelivery(db, delivery.deliveryId, 'sent');
       sent += 1;
     } catch (error) {
@@ -311,6 +333,9 @@ export async function runExternalReminderDelivery(db: DatabaseSync, input: {
     candidatesCount: candidates,
     deliveriesCreated: created,
     sentCount: sent,
+    actorUserId: input.actor?.userId ?? null,
+    actorSessionId: input.actor?.sessionId ?? null,
+    actorDeviceId: input.actor?.deviceId ?? null,
   });
-  return { businessDate, status, documentsCount: items.length, candidatesCount: candidates, deliveriesCreated: created, sentCount: sent, runId };
+  return { businessDate, status, documentsCount: items.length, candidatesCount: candidates, deliveriesCreated: created, sentCount: sent, error: firstError, runId };
 }

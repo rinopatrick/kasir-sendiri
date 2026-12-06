@@ -43,10 +43,12 @@ import {
   recordFollowUp,
   ReminderServiceError,
   revokeRecipient,
+  runExternalReminderDelivery,
   snoozeReminderTarget,
   upsertReminderConfig,
 } from '../receivable-reminders/service.ts';
 import { readReminderConfig } from '../receivable-reminders/store.ts';
+import { telegramSenderFromEnv } from '../receivable-reminders/telegram.ts';
 import { getItemMovements, getStockCard, getItems, getLocations, getStockSummary } from '../read-models.ts';
 import {
   ApiError,
@@ -1099,6 +1101,23 @@ function handleReminderRecipientRevoke(context: RouteContext): { status: number;
   }
 }
 
+async function handleReminderRun(context: RouteContext): Promise<{ status: number; body: unknown }> {
+  const actor = requireActor(context);
+  try {
+    const sender = telegramSenderFromEnv(process.env as Record<string, string | undefined>);
+    return {
+      status: 200,
+      body: await runExternalReminderDelivery(context.db, {
+        triggerType: 'manual',
+        actor,
+        ...(sender === undefined ? {} : { sender }),
+      }),
+    };
+  } catch (error) {
+    reminderError(error);
+  }
+}
+
 function handleReminderSnooze(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
   const body = asRecord(context.body);
@@ -1704,6 +1723,7 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('POST', '/api/piutang/reminders/recipients', 'piutang.reminder.manage_recipients', true, handleReminderRecipientCreate),
     requiredRoute('POST', '/api/piutang/reminders/recipients/:id/revoke', 'piutang.reminder.manage_recipients', true, handleReminderRecipientRevoke),
     requiredRoute('POST', '/api/piutang/reminders/snoozes', 'piutang.reminder.view', true, handleReminderSnooze, bodyLocationSelector('locationId')),
+    requiredRoute('POST', '/api/piutang/reminders/run', 'piutang.reminder.configure', true, handleReminderRun),
     requiredRoute('POST', '/api/piutang/followups', 'piutang.followup.create', true, handleReceivableFollowUp, bodyLocationSelector('locationId')),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),
     requiredRoute('GET', '/api/items/:id/movements', 'inventory.movement.read', false, handleItemMovements, movementQueryLocationSelector),

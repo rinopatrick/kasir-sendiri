@@ -42,3 +42,15 @@ export async function sendTelegramMessage(
   const result = typeof body.result === 'object' && body.result !== null ? body.result as Record<string, unknown> : {};
   return { messageId: typeof result.message_id === 'number' ? result.message_id : null };
 }
+
+export function telegramSenderFromEnv(
+  env: Record<string, string | undefined>,
+  adapter: { send: typeof sendTelegramMessage } = { send: sendTelegramMessage },
+): ((message: string, recipient: { telegramChatId: string | null }) => Promise<void>) | undefined {
+  const token = env.KASIR_PIUTANG_TELEGRAM_BOT_TOKEN;
+  if (!token?.trim()) return undefined;
+  return async (message, recipient) => {
+    if (!recipient.telegramChatId) throw new Error('recipient has no telegram chat id');
+    await adapter.send({ token, chatId: recipient.telegramChatId, text: message });
+  };
+}

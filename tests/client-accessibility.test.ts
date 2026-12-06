@@ -129,8 +129,58 @@ test('scrollable permission matrix regions have a visible keyboard focus indicat
   );
 });
 
+test('effective access viewer scroll region is a named landmark', () => {
+  const source = readSource('screens/admin/EffectiveAccessViewer.tsx');
+  const openingTag = /<div\s+className="permission-matrix-scroll"[^>]*>/.exec(source)?.[0];
+  assert.ok(openingTag !== undefined, 'the effective access scroll region must exist');
+  assert.match(openingTag, /role="region"/, 'a focusable scroll region without a name must not be an anonymous tab stop');
+  assert.match(
+    openingTag,
+    /aria-label="Daftar effective access yang dapat digulir"/,
+    'the viewer landmark needs a concise Indonesian accessible name describing the scrollable effective-access list',
+  );
+});
+
+test('permission matrix editor scroll region is a named landmark', () => {
+  const source = readSource('screens/admin/PermissionMatrixEditor.tsx');
+  const openingTag = /<div\s+className="permission-matrix-scroll"[^>]*>/.exec(source)?.[0];
+  assert.ok(openingTag !== undefined, 'the permission matrix editor scroll region must exist');
+  assert.match(openingTag, /role="region"/, 'a focusable scroll region without a name must not be an anonymous tab stop');
+  assert.match(
+    openingTag,
+    /aria-label="Daftar permission yang dapat digulir"/,
+    'the editor landmark needs a concise Indonesian accessible name describing the scrollable permission list',
+  );
+});
+
 // ---------------------------------------------------------------------------
-// 3. Approval wrong-password focus restoration
+// 3. Admin summary long-identifier wrapping (page horizontal overflow)
+// ---------------------------------------------------------------------------
+
+test('admin summary grid items can shrink below long unbroken identifier content', () => {
+  const css = readClientStyles();
+  const body = cssRuleBody(css, '.admin-summary div');
+  assert.match(
+    body,
+    /min-width\s*:\s*0(?:\s*;|\s*$)/,
+    'grid items default to min-width:auto, so one unbroken hash or ID can force the whole admin page wider than the viewport',
+  );
+});
+
+test('admin summary values wrap long unbroken identifiers instead of truncating them', () => {
+  const css = readClientStyles();
+  const body = cssRuleBody(css, '.admin-summary dd');
+  assert.match(
+    body,
+    /overflow-wrap\s*:\s*anywhere(?:\s*;|\s*$)/,
+    'hashes, device IDs, user IDs, approval IDs, and other unbroken values must wrap inside the summary cell and remain fully readable',
+  );
+  assert.doesNotMatch(body, /text-overflow\s*:\s*ellipsis/, 'long identifiers must not be truncated with ellipsis');
+  assert.doesNotMatch(body, /overflow(?:-x|-y)?\s*:\s*hidden/, 'long identifiers must not be clipped');
+});
+
+// ---------------------------------------------------------------------------
+// 4. Approval wrong-password focus restoration
 // ---------------------------------------------------------------------------
 
 test('focus verification reports true only when focus actually lands on the element', async () => {

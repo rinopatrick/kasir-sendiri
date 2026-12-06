@@ -111,7 +111,7 @@ export function PermissionMatrixEditor({
     <form className="admin-filter-form" onSubmit={(event) => event.preventDefault()}>
       <label>Saring permission<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="contoh: sale atau auth" /></label>
     </form>
-    <div className="permission-matrix-scroll" tabIndex={0}>
+    <div className="permission-matrix-scroll" tabIndex={0} role="region" aria-label="Daftar permission yang dapat digulir">
       <table className="dense-table small permission-matrix">
         <thead><tr><th>Permission</th><th>Keterangan</th><th>Nilai</th></tr></thead>
         <tbody>{definitions.map((definition) => {

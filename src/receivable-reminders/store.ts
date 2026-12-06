@@ -24,6 +24,19 @@ function bool(value: unknown): boolean {
   return Number(value) === 1;
 }
 
+function withImmediateTransaction<T>(db: DatabaseSync, work: () => T): T {
+  if (db.isTransaction) return work();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
 export function hasOpenItemsSource(db: DatabaseSync): boolean {
   const row = db.prepare(`SELECT 1 AS found FROM sqlite_master WHERE type IN ('table','view') AND name = 'receivable_reminder_open_items'`).get() as { found: number } | undefined;
   return row !== undefined;
@@ -180,22 +193,90 @@ export function createDeliveryWithOutbox(db: DatabaseSync, input: {
   messageHash: string;
   items: Array<{ invoiceId: string; locationId: number; bucket: string; outstandingAmount: number }>;
 }): { deliveryId: string; created: boolean } {
-  const deliveryId = randomUUID();
-  const inserted = db.prepare(`
-    INSERT OR IGNORE INTO receivable_reminder_deliveries(id, recipient_id, channel, business_date, status, summary_json, message_hash)
-    VALUES (?, ?, ?, ?, 'pending', ?, ?)
-  `).run(deliveryId, input.recipientId, input.channel, input.businessDate, input.summaryJson, input.messageHash);
-  const existing = inserted.changes > 0
-    ? { id: deliveryId }
-    : db.prepare('SELECT id FROM receivable_reminder_deliveries WHERE recipient_id = ? AND channel = ? AND business_date = ?').get(input.recipientId, input.channel, input.businessDate) as { id: string };
-  const itemStmt = db.prepare(`
-    INSERT OR IGNORE INTO receivable_reminder_outbox_items(id, delivery_id, location_id, invoice_id, bucket, business_date, recipient_id, channel, amount, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
-  `);
-  for (const item of input.items) {
-    itemStmt.run(randomUUID(), existing.id, item.locationId, item.invoiceId, item.bucket, input.businessDate, input.recipientId, input.channel, item.outstandingAmount);
-  }
-  return { deliveryId: existing.id, created: inserted.changes > 0 };
+  return withImmediateTransaction(db, () => {
+    const deliveryId = randomUUID();
+    const inserted = db.prepare(`
+      INSERT OR IGNORE INTO receivable_reminder_deliveries(id, recipient_id, channel, business_date, status, summary_json, message_hash)
+      VALUES (?, ?, ?, ?, 'pending', ?, ?)
+    `).run(deliveryId, input.recipientId, input.channel, input.businessDate, input.summaryJson, input.messageHash);
+    if (inserted.changes === 0) {
+      const existing = db.prepare('SELECT id FROM receivable_reminder_deliveries WHERE recipient_id = ? AND channel = ? AND business_date = ?')
+        .get(input.recipientId, input.channel, input.businessDate) as { id: string };
+      return { deliveryId: existing.id, created: false };
+    }
+    const itemStmt = db.prepare(`
+      INSERT OR IGNORE INTO receivable_reminder_outbox_items(id, delivery_id, location_id, invoice_id, bucket, business_date, recipient_id, channel, amount, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+    `);
+    for (const item of input.items) {
+      itemStmt.run(randomUUID(), deliveryId, item.locationId, item.invoiceId, item.bucket, input.businessDate, input.recipientId, input.channel, item.outstandingAmount);
+    }
+    return { deliveryId, created: true };
+  });
+}
+
+export function prepareReminderDeliveryRetry(db: DatabaseSync, input: {
+  deliveryId: string;
+  recipientId: string;
+  channel: 'in_app' | 'telegram';
+  businessDate: string;
+  summaryJson: string;
+  messageHash: string;
+  items: Array<{ invoiceId: string; locationId: number; bucket: string; outstandingAmount: number }>;
+}): 'ready' | 'exhausted' | 'closed' {
+  const delivery = db.prepare('SELECT status, retry_count FROM receivable_reminder_deliveries WHERE id = ?')
+    .get(input.deliveryId) as { status: string; retry_count: number } | undefined;
+  if (!delivery) throw new Error('reminder delivery was not found for retry preparation');
+  if (delivery.status !== 'pending' && delivery.status !== 'failed') return 'closed';
+  if (Number(delivery.retry_count) >= 1) return 'exhausted';
+  return withImmediateTransaction(db, () => {
+    const desired = new Map<string, { invoiceId: string; locationId: number; bucket: string; outstandingAmount: number }>();
+    for (const item of input.items) {
+      desired.set(`${item.locationId}\0${item.invoiceId}\0${item.bucket}`, item);
+    }
+    const existingRows = db.prepare(`
+      SELECT id, location_id, invoice_id, bucket, status
+      FROM receivable_reminder_outbox_items
+      WHERE delivery_id = ?
+    `).all(input.deliveryId) as Array<Record<string, unknown>>;
+    const existingKeys = new Set<string>();
+    const reactivate = db.prepare(`
+      UPDATE receivable_reminder_outbox_items
+      SET status = 'pending', amount = ?, error = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE id = ?
+    `);
+    const cancel = db.prepare(`
+      UPDATE receivable_reminder_outbox_items
+      SET status = 'cancelled', error = 'not present in retry digest', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE id = ?
+    `);
+    for (const row of existingRows) {
+      const key = `${Number(row.location_id)}\0${String(row.invoice_id)}\0${String(row.bucket)}`;
+      existingKeys.add(key);
+      const desiredItem = desired.get(key);
+      const status = String(row.status);
+      if (desiredItem && ['pending', 'failed', 'cancelled'].includes(status)) {
+        reactivate.run(desiredItem.outstandingAmount, String(row.id));
+      } else if (!desiredItem && ['pending', 'failed'].includes(status)) {
+        cancel.run(String(row.id));
+      }
+    }
+    const insert = db.prepare(`
+      INSERT OR IGNORE INTO receivable_reminder_outbox_items(id, delivery_id, location_id, invoice_id, bucket, business_date, recipient_id, channel, amount, status)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+    `);
+    for (const [key, item] of desired) {
+      if (existingKeys.has(key)) continue;
+      insert.run(randomUUID(), input.deliveryId, item.locationId, item.invoiceId, item.bucket, input.businessDate, input.recipientId, input.channel, item.outstandingAmount);
+    }
+    db.prepare(`
+      UPDATE receivable_reminder_deliveries
+      SET status = 'pending', error = NULL, summary_json = ?, message_hash = ?, retry_count = retry_count + 1,
+        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE id = ?
+    `).run(input.summaryJson, input.messageHash, input.deliveryId);
+    return 'ready' as const;
+  });
 }
 
 export function revalidatePendingOutbox(db: DatabaseSync): { paid: number; cancelled: number } {
@@ -206,12 +287,12 @@ export function revalidatePendingOutbox(db: DatabaseSync): { paid: number; cance
     SELECT item.id, item.delivery_id, item.invoice_id
     FROM receivable_reminder_outbox_items item
     JOIN receivable_reminder_deliveries delivery ON delivery.id = item.delivery_id
-    WHERE item.status = 'pending' AND delivery.status = 'pending'
+    WHERE item.status IN ('pending', 'failed') AND delivery.status IN ('pending', 'failed')
   `).all() as Array<Record<string, unknown>>;
   const markItem = db.prepare(`
     UPDATE receivable_reminder_outbox_items
     SET status = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-    WHERE id = ? AND status = 'pending'
+    WHERE id = ? AND status IN ('pending', 'failed')
   `);
   let paid = 0;
   let cancelled = 0;

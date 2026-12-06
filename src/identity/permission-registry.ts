@@ -259,6 +259,18 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     justification: 'Follow-up facts require exact create capability independent of route shape.',
   },
   {
+    category: 'domain',
+    surface: 'domain:piutang.reminder.manual-run',
+    permission: 'piutang.reminder.configure',
+    justification: 'Actor-triggered reminder delivery is a privileged manual operational run and requires the same configure capability inside the domain service.',
+  },
+  {
+    category: 'system-process',
+    surface: 'process:piutang.reminder.scheduler-cli',
+    permission: null,
+    justification: 'The local scheduler CLI runs as the installation system process without a user session; actor-triggered runs still require piutang.reminder.configure.',
+  },
+  {
     category: 'system-process',
     surface: 'process:startup-migration-seed',
     permission: null,

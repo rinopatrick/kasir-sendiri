@@ -66,7 +66,7 @@ async function close(server: Server): Promise<void> {
 }
 
 test('piutang reminder API serves scoped digest and explicit source state', async () => {
-  const { server, port } = await fixture();
+  const { db, server, port } = await fixture();
   try {
     const auth = await authenticate(port);
     const denied = await call(port, 'GET', '/api/piutang/reminders/digest');
@@ -76,6 +76,11 @@ test('piutang reminder API serves scoped digest and explicit source state', asyn
     assert.equal(digest.json.sourceStatus, 'available');
     assert.equal(digest.json.totalCount, 1);
     assert.equal(digest.json.items[0].invoiceId, 'INV-1');
+
+    const owner = db.prepare('SELECT id FROM auth_users WHERE username = ?').get('owner') as { id: string };
+    db.prepare(`INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by) VALUES (?, 'piutang.reminder.view', 'deny', 'test denial', 'test')`).run(owner.id);
+    const forbidden = await call(port, 'GET', '/api/piutang/reminders/digest?locationId=1', undefined, auth);
+    assert.equal(forbidden.status, 403);
   } finally {
     await close(server);
   }
@@ -108,6 +113,12 @@ test('piutang reminder API mutates config recipient snooze and follow-up with CS
     assert.equal(revoked.json.status, 'revoked');
     const recipientsAfter = await call(port, 'GET', '/api/piutang/reminders/recipients', undefined, auth);
     assert.equal(recipientsAfter.json[0].status, 'revoked');
+
+    const invalidRecipient = await call(port, 'POST', '/api/piutang/reminders/recipients', {
+      displayName: 'Invalid', channel: 'sms', privacyMode: 'ringkas', scopeMode: 'selected', locationIds: [1],
+    }, auth);
+    assert.equal(invalidRecipient.status, 400);
+    assert.match(invalidRecipient.json.error, /channel/i);
 
     const snooze = await call(port, 'POST', '/api/piutang/reminders/snoozes', {
       targetType: 'invoice', targetId: 'INV-1', locationId: 1, snoozedUntil: '2099-01-01', reason: 'sudah dihubungi',

@@ -281,6 +281,8 @@ test('permission registry contains the exact keys route registries and metadata 
     { method: 'PATCH', path: '/api/piutang/reminders/config', permission: 'piutang.reminder.configure' },
     { method: 'GET', path: '/api/piutang/reminders/recipients', permission: 'piutang.reminder.manage_recipients' },
     { method: 'POST', path: '/api/piutang/reminders/recipients', permission: 'piutang.reminder.manage_recipients' },
+    { method: 'POST', path: '/api/piutang/reminders/recipients/:id/revoke', permission: 'piutang.reminder.manage_recipients' },
+    { method: 'POST', path: '/api/piutang/reminders/run', permission: 'piutang.reminder.configure' },
     { method: 'POST', path: '/api/piutang/reminders/snoozes', permission: 'piutang.reminder.view' },
     { method: 'POST', path: '/api/piutang/followups', permission: 'piutang.followup.create' },
   ]);
@@ -548,6 +550,8 @@ test('internal surface registry explicitly models permissioned and justified unp
     { category: 'domain', surface: 'domain:piutang.reminder.configure', permission: 'piutang.reminder.configure' },
     { category: 'domain', surface: 'domain:piutang.reminder.manage-recipients', permission: 'piutang.reminder.manage_recipients' },
     { category: 'domain', surface: 'domain:piutang.followup.create', permission: 'piutang.followup.create' },
+    { category: 'domain', surface: 'domain:piutang.reminder.manual-run', permission: 'piutang.reminder.configure' },
+    { category: 'system-process', surface: 'process:piutang.reminder.scheduler-cli', permission: null },
     { category: 'system-process', surface: 'process:startup-migration-seed', permission: null },
     { category: 'development-harness', surface: 'scripts/posting-gate.ts', permission: null },
     { category: 'public-local-break-glass', surface: 'scripts/recover-owner.ts', permission: null },

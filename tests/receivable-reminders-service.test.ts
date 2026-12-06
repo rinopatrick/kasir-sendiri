@@ -114,6 +114,17 @@ test('upsertReminderConfig validates operational shape and writes audit event', 
   assert.equal(audit.n, 1);
 });
 
+test('createRecipient reports duplicate active telegram chat ids as validation instead of a storage failure', () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  const input = {
+    displayName: 'Owner Telegram', channel: 'telegram' as const, privacyMode: 'ringkas' as const, scopeMode: 'selected' as const,
+    locationIds: [1], telegramChatId: '12345',
+  };
+  createRecipient(db, actor, input);
+  assert.throws(() => createRecipient(db, actor, { ...input, displayName: 'Duplicate' }), /already.*active|duplicate/i);
+});
+
 test('recipient management stores selected locations, masks nothing internally, audits, and revokes additively', () => {
   const db = openDb();
   const actor = seedActor(db);
@@ -137,6 +148,66 @@ test('recipient management stores selected locations, masks nothing internally, 
   assert.equal(revokeAudit.n, 1);
 });
 
+test('createRecipient rejects invalid enum and location shapes as validation before persistence', () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  const base: Parameters<typeof createRecipient>[2] = {
+    displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'ringkas', scopeMode: 'selected', locationIds: [1],
+    telegramChatId: '12345',
+  };
+  assert.throws(() => createRecipient(db, actor, { ...base, channel: 'sms' } as any), /channel/i);
+  assert.throws(() => createRecipient(db, actor, { ...base, privacyMode: 'public' } as any), /privacyMode/i);
+  assert.throws(() => createRecipient(db, actor, { ...base, scopeMode: 'nearby' } as any), /scopeMode/i);
+  assert.throws(() => createRecipient(db, actor, { ...base, locationIds: [0] }), /location/i);
+  assert.throws(() => createRecipient(db, actor, { ...base, locationIds: [1, 1] }), /duplicate/i);
+  assert.throws(() => createRecipient(db, actor, { ...base, locationIds: [99] }), /location/i);
+  assert.throws(() => createRecipient(db, actor, { ...base, channel: 'in_app', telegramChatId: null }), /in-app recipient/i);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_recipients').get() as any).n, 0);
+});
+
+test('createRecipient cannot grant locations beyond the actor user location scope', () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  db.prepare(`UPDATE auth_users SET location_scope_mode = 'selected' WHERE id = ?`).run(actor.userId);
+  db.prepare(`INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (?, 1)`).run(actor.userId);
+  const base = {
+    displayName: 'Scoped Telegram', channel: 'telegram', privacyMode: 'ringkas', telegramChatId: '12345',
+  } as const;
+  assert.throws(() => createRecipient(db, actor, { ...base, scopeMode: 'selected', locationIds: [2] }), /outside actor scope/i);
+  assert.throws(() => createRecipient(db, actor, { ...base, scopeMode: 'all', locationIds: [] }), /all-location scope/i);
+  const allowed = createRecipient(db, actor, { ...base, scopeMode: 'selected', locationIds: [1] });
+  assert.deepEqual(allowed.locationIds, [1]);
+});
+
+test('config and recipient writes roll back when their audit event cannot be written', () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  db.exec(`
+    CREATE TRIGGER fail_piutang_config_audit BEFORE INSERT ON audit_events
+    WHEN NEW.action = 'piutang.reminder.config_updated' BEGIN
+      SELECT RAISE(ABORT, 'forced config audit failure');
+    END;
+    CREATE TRIGGER fail_piutang_recipient_audit BEFORE INSERT ON audit_events
+    WHEN NEW.action = 'piutang.reminder.recipient_created' BEGIN
+      SELECT RAISE(ABORT, 'forced recipient audit failure');
+    END;
+  `);
+  try {
+    assert.throws(() => upsertReminderConfig(db, actor, {
+      timezone: 'Asia/Jakarta', sendTime: '06:30', h7Enabled: true, h1Enabled: true,
+      dueTodayEnabled: true, overdueEnabled: true, privacyMode: 'detail',
+    }), /forced config audit failure/);
+    assert.equal((db.prepare('SELECT send_time FROM receivable_reminder_configs').get() as any).send_time, '07:00', 'config mutation must roll back with audit failure');
+    assert.throws(() => createRecipient(db, actor, {
+      displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'ringkas', scopeMode: 'selected', locationIds: [1], telegramChatId: '12345',
+    }), /forced recipient audit failure/);
+    assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_recipients').get() as any).n, 0, 'recipient mutation must roll back with audit failure');
+    assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_recipient_locations').get() as any).n, 0, 'recipient scope rows must roll back with audit failure');
+  } finally {
+    db.exec('DROP TRIGGER fail_piutang_config_audit; DROP TRIGGER fail_piutang_recipient_audit;');
+  }
+});
+
 test('recordFollowUp validates invoice and appends immutable follow-up plus audit', () => {
   const db = openDb();
   const actor = seedActor(db);
@@ -151,6 +222,32 @@ test('recordFollowUp validates invoice and appends immutable follow-up plus audi
   assert.throws(() => db.prepare('UPDATE receivable_followups SET note = ? WHERE id = ?').run('edit', followup.id), /immutable/i);
   const audit = db.prepare(`SELECT COUNT(*) AS n FROM audit_events WHERE action = 'piutang.followup.recorded'`).get() as any;
   assert.equal(audit.n, 1);
+});
+
+test('snooze and follow-up validate enum date and required promise shape before persistence', () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  createOpenItemsSource(db);
+  assert.throws(() => snoozeReminderTarget(db, actor, {
+    targetType: 'supplier' as any, targetId: 'INV-1', locationId: 1, snoozedUntil: '2026-12-07', reason: 'x',
+  }), /targetType/i);
+  assert.throws(() => snoozeReminderTarget(db, actor, {
+    targetType: 'invoice', targetId: ' ', locationId: 1, snoozedUntil: '2026-12-07', reason: 'x',
+  }), /targetId/i);
+  assert.throws(() => snoozeReminderTarget(db, actor, {
+    targetType: 'invoice', targetId: 'INV-1', locationId: 1, snoozedUntil: '2026-02-31', reason: 'x',
+  }), /snoozedUntil/i);
+  assert.throws(() => recordFollowUp(db, actor, {
+    invoiceId: 'INV-1', locationId: 1, outcome: 'magic' as any,
+  }), /outcome/i);
+  assert.throws(() => recordFollowUp(db, actor, {
+    invoiceId: 'INV-1', locationId: 1, outcome: 'promise_to_pay',
+  }), /promiseDate/i);
+  assert.throws(() => recordFollowUp(db, actor, {
+    invoiceId: 'INV-1', locationId: 1, outcome: 'promise_to_pay', promiseDate: '2026-02-31',
+  }), /promiseDate/i);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_snoozes').get() as any).n, 0);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_followups').get() as any).n, 0);
 });
 
 test('pending outbox revalidation marks paid and cancelled invoices before any retry', () => {
@@ -185,6 +282,17 @@ test('pending outbox revalidation marks paid and cancelled invoices before any r
   assert.equal(delivery.status, 'cancelled');
 });
 
+test('actor-triggered external delivery requires configure capability inside the domain service', async () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  db.prepare(`DELETE FROM auth_user_permission_overrides WHERE user_id = ? AND permission_key = 'piutang.reminder.configure'`).run(actor.userId);
+  await assert.rejects(
+    () => runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', actor }),
+    /capability|permission|deny|denied/i,
+  );
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_runs').get() as any).n, 0);
+});
+
 test('external delivery without configured sender fails before creating dedupe state', async () => {
   const db = openDb();
   const actor = seedActor(db);
@@ -199,6 +307,81 @@ test('external delivery without configured sender fails before creating dedupe s
   assert.match(result.error ?? '', /sender is not configured/i);
   assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_deliveries').get() as any).n, 0);
   assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_outbox_items').get() as any).n, 0);
+});
+
+test('failed external delivery retries once with current digest and revalidates paid items before send', async () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  createOpenItemsSource(db);
+  createRecipient(db, actor, {
+    displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'detail', scopeMode: 'all', locationIds: [],
+    telegramChatId: '12345',
+  });
+  const sent: string[] = [];
+  let failFirst = true;
+  const sender = async (message: string) => {
+    if (failFirst) throw new Error('telegram unavailable');
+    sent.push(message);
+  };
+  const first = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
+  assert.equal(first.status, 'failed');
+  assert.equal(first.sentCount, 0);
+  db.prepare(`UPDATE receivable_reminder_open_items SET outstanding_amount = 0, status = 'paid' WHERE invoice_id = 'INV-1'`).run();
+  failFirst = false;
+  const second = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
+  assert.equal(second.status, 'success');
+  assert.equal(second.deliveriesCreated, 0, 'retry resumes the same logical delivery rather than creating a duplicate');
+  assert.equal(second.sentCount, 1);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].includes('INV-1'), false, 'paid invoice must be removed before retry send');
+  assert.match(sent[0], /INV-2/);
+  const rows = db.prepare(`SELECT invoice_id, status FROM receivable_reminder_outbox_items ORDER BY invoice_id`).all() as any[];
+  assert.deepEqual(rows.map((row) => ({ invoiceId: row.invoice_id, status: row.status })), [
+    { invoiceId: 'INV-1', status: 'skipped_paid' },
+    { invoiceId: 'INV-2', status: 'sent' },
+  ]);
+  const delivery = db.prepare(`SELECT status, retry_count FROM receivable_reminder_deliveries`).get() as any;
+  assert.deepEqual({ status: delivery.status, retryCount: delivery.retry_count }, { status: 'sent', retryCount: 1 });
+});
+
+test('failed external delivery does not retry beyond the single bounded retry', async () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  createOpenItemsSource(db);
+  createRecipient(db, actor, {
+    displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'detail', scopeMode: 'all', locationIds: [],
+    telegramChatId: '12345',
+  });
+  let calls = 0;
+  const sender = async () => { calls += 1; throw new Error('telegram unavailable'); };
+  await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
+  await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
+  assert.equal(calls, 2);
+  const third = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
+  assert.equal(calls, 2, 'third same-day run must not keep retrying external delivery');
+  assert.equal(third.status, 'failed');
+  assert.match(third.error ?? '', /retry limit/i);
+});
+
+test('same-day retry preparation never mutates outbox state for a delivery that is already sent', async () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  createOpenItemsSource(db);
+  createRecipient(db, actor, {
+    displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'detail', scopeMode: 'all', locationIds: [],
+    telegramChatId: '12345',
+  });
+  const sender = async () => {};
+  await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
+  db.prepare(`INSERT INTO receivable_reminder_open_items VALUES
+    ('INV-LATE','cust-4','PT Terlambat',1,'2026-12-06','2026-12-06',500000,500000,'open')`).run();
+  const before = (db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_outbox_items').get() as any).n;
+  const second = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
+  assert.equal(second.deliveriesCreated, 0);
+  assert.equal(second.sentCount, 0);
+  const afterRows = db.prepare('SELECT invoice_id, status FROM receivable_reminder_outbox_items ORDER BY invoice_id').all() as any[];
+  assert.equal(afterRows.length, before, 'closed sent delivery must not absorb late same-day invoices as pending work');
+  assert.equal(afterRows.some((row) => row.invoice_id === 'INV-LATE'), false);
 });
 
 test('external delivery is logically deduped and does not create a new delivery after payment', async () => {

@@ -328,10 +328,30 @@ function assertCanonicalAccountingJournalPayload(payload: Record<string, unknown
  * defense in depth. Unsupported action types fail closed rather than becoming
  * arbitrary JSON approval rows.
  */
+const DRAWER_VARIANCE_PAYLOAD_KEYS = ['drawerId', 'locationId', 'varianceMinor', 'decision', 'reason'] as const;
+
+function assertCanonicalSignedIntegerMinorText(value: unknown, label: string): void {
+  if (typeof value !== 'string' || !/^-?[0-9]+$/.test(value)) {
+    throw new TypeError(`approval payload ${label} must be signed integer minor-unit text`);
+  }
+}
+
+function assertCanonicalDrawerVariancePayload(payload: Record<string, unknown>): void {
+  assertCanonicalExactKeys(payload, DRAWER_VARIANCE_PAYLOAD_KEYS, 'drawer variance action');
+  assertCanonicalPositiveInteger(payload.drawerId, 'drawerId');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  assertCanonicalSignedIntegerMinorText(payload.varianceMinor, 'varianceMinor');
+  if (!['accept_short', 'accept_over', 'no_variance'].includes(String(payload.decision))) {
+    throw new TypeError('approval payload decision invalid');
+  }
+  assertCanonicalNonEmptyString(payload.reason, 'reason');
+}
+
 const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': assertCanonicalSalePriceOverridePayload,
   'accounting.journal.reverse': assertCanonicalAccountingJournalPayload,
   'accounting.journal.correct': assertCanonicalAccountingJournalPayload,
+  'accounting.drawer_variance_decision': assertCanonicalDrawerVariancePayload,
 });
 
 function assertCanonicalApprovalPayload(actionType: string, payload: Record<string, unknown>): void {

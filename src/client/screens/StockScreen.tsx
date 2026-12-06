@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiGet } from '../api';
-import { humanizeApiError } from '../auth.ts';
-import { movementTypeLabel, locationColumns } from './stock-model';
+import { actorScopeKey, humanizeApiError } from '../auth.ts';
+import { movementTypeLabel, locationColumns, stockDrillUsable } from './stock-model';
 import { formatDateTime } from '../format';
 import type { AuthMe, Bootstrap, ItemRow, LocationRow, StockCard } from '../types';
 
@@ -19,7 +19,7 @@ export function StockScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: AuthM
   // must drop out of view rather than persist as stale-scope residue; the
   // derivation self-corrects without touching the stored preference.
   const accessibleIds = new Set(bootstrap.accessibleLocationIds);
-  const effectiveSelected = selected !== null && accessibleIds.has(selected.location.id) ? selected : null;
+  const effectiveSelected = selected !== null && stockDrillUsable(canReadMovements, selected.location.id, bootstrap.accessibleLocationIds) ? selected : null;
   async function load(item = selected?.item, location = selected?.location, b = bulan, y = tahun) {
     if (!item || !location) return;
     const from = `${y}-${String(b).padStart(2, '0')}-01`; const to = `${y}-${String(b).padStart(2, '0')}-31`;
@@ -27,7 +27,20 @@ export function StockScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: AuthM
     catch (err) { setError(humanizeApiError(err, 'Gagal membaca kartu stok.')); }
   }
   useEffect(() => { void load(); }, [bulan, tahun]);
-  function drill(item: ItemRow, location: LocationRow) { setSelected({ item, location }); void load(item, location); }
+  // Movement selections/cards are scoped read results, not user drafts.
+  // Unlike cashier input they must not survive an actor-scope transition:
+  // preserving them would re-expose the prior actor's movement data after
+  // the correctly draft-preserving hidden bootstrap refresh completes.
+  useEffect(() => {
+    setSelected(null);
+    setCard(null);
+    setError('');
+  }, [actorScopeKey(me)]);
+  function drill(item: ItemRow, location: LocationRow) {
+    if (!stockDrillUsable(canReadMovements, location.id, bootstrap.accessibleLocationIds)) return;
+    setSelected({ item, location });
+    void load(item, location);
+  }
   return <section className="module-screen split-screen"><div><h1>Stok</h1>{bootstrap.stock === undefined && <p className="empty-state">Data stok tidak tersedia untuk hak akses akun ini.</p>}<table className="dense-table"><thead><tr><th>Kode</th><th>Item</th>{columns.map((l) => <th className="num" key={l.id}>{l.name}</th>)}<th className="num">Total</th></tr></thead><tbody>{stockRows.map((item) => <tr key={item.id}><td>{item.sku}</td><td>{item.name}</td>{columns.map((l) => <td className="num" key={l.id}>{canReadMovements ? <button className="qty-link" aria-label={`${item.quantities[String(l.id)] ?? 0} — drill down ${item.sku} di ${l.name}`} onClick={() => drill(item, l)}>{item.quantities[String(l.id)] ?? 0}</button> : <span>{item.quantities[String(l.id)] ?? 0}</span>}</td>)}<td className="num strong">{item.total}</td></tr>)}</tbody></table></div>
   <aside className="drill-panel"><h2>{effectiveSelected ? `Kartu Stok ${effectiveSelected.item.sku} · ${effectiveSelected.location.name}` : 'Kartu Stok'}</h2>{!effectiveSelected && <p className="empty-state">Klik angka stok untuk membuka kartu stok.</p>}{effectiveSelected && <><form className="scan-form card-filter"><label>Bulan<select value={bulan} onChange={(e) => setBulan(Number(e.target.value))}>{Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}</select></label><label>Tahun<input value={tahun} onChange={(e) => setTahun(Number(e.target.value))} /></label><label>Gudang<input readOnly value={effectiveSelected.location.name} /></label></form>{error && <p className="error-banner" role="alert">{error}</p>}{card && <><div className="stock-summary"><span>Saldo Awal <strong>{card.saldoAwal}</strong></span><span>Masuk <strong>{card.totalMasuk}</strong></span><span>Keluar <strong>{card.totalKeluar}</strong></span><span>Saldo Akhir <strong>{card.saldoAkhir}</strong></span></div><table className="dense-table small"><thead><tr><th>Tanggal</th><th>Kantor</th><th>Jenis</th><th>No/Ref</th><th>Keterangan</th><th className="num">Masuk</th><th className="num">Keluar</th><th className="num">Saldo</th></tr></thead><tbody>{card.rows.map((row) => <tr key={row.id}><td>{formatDateTime(row.createdAt)}</td><td>{effectiveSelected.location.name}</td><td>{movementTypeLabel(row.type)}</td><td>{row.refId ?? '—'}</td><td>{row.note ?? '—'}</td><td className="num">{row.masuk || ''}</td><td className="num">{row.keluar || ''}</td><td className="num strong">{row.saldo}</td></tr>)}</tbody></table><p className="empty-state">Rekonsiliasi: {card.saldoAwal} + {card.totalMasuk} - {card.totalKeluar} = {card.saldoAkhir}. Link buka detail transaksi: iterasi berikutnya.</p></>}</>}</aside></section>;
 }

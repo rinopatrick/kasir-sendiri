@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { locationColumns, movementTypeLabel } from '../src/client/screens/stock-model.ts';
+import { locationColumns, movementTypeLabel, stockDrillUsable } from '../src/client/screens/stock-model.ts';
 
 test('location columns exclude in-transit and keep physical locations in id order', () => {
   const columns = locationColumns([{ id: 0, name: 'in-transit' }, { id: 3, name: 'gudang' }, { id: 1, name: 'utama' }, { id: 2, name: 'cabang' }], [1, 2, 3]);
@@ -14,6 +14,13 @@ test('location columns never expose inaccessible locations as zero-stock columns
   const columns = locationColumns([{ id: 1, name: 'utama' }, { id: 2, name: 'cabang' }, { id: 3, name: 'gudang' }], [2]);
   assert.deepEqual(columns.map((column) => column.name), ['cabang']);
   assert.deepEqual(locationColumns([{ id: 1, name: 'utama' }], []), []);
+});
+
+test('stock drilldown is usable only inside accessible scope with movement-read authority', () => {
+  assert.equal(stockDrillUsable(true, 2, [1, 2]), true);
+  assert.equal(stockDrillUsable(false, 2, [1, 2]), false, 'movement authority is required even when stock summary is visible');
+  assert.equal(stockDrillUsable(true, 3, [1, 2]), false, 'inaccessible locations never become drill targets');
+  assert.equal(stockDrillUsable(true, 2, []), false);
 });
 
 test('movement type labels are operational Indonesian', () => {

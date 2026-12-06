@@ -37,7 +37,7 @@ Field `Bukti kehadiran/otorisasi ringkas` di CLI harus berisi ringkasan bukti te
 1. Pastikan operator memang berada di terminal lokal mesin instalasi atau console fisik yang sah menurut kebijakan owner.
 2. Hentikan server/API KasirSendiri dengan cara operasional normal agar database tidak sedang dipakai aktif.
 3. Pastikan path database benar. Default deployment development adalah `artifacts/kasir-sendiri.db`; jika deployment memakai `KASIR_DB`, gunakan file yang sama persis.
-4. Bila owner menghendaki forensic preimage, buat copy database terlebih dahulu ke media owner-controlled yang terenkripsi/terbatas. Jangan taruh copy produksi di folder publik atau repository.
+4. Bila owner menghendaki forensic preimage, buat copy database terlebih dahulu ke media owner-controlled yang terenkripsi/terbatas setelah server berhenti. Ini sangat dianjurkan bila database masih memakai schema lama: recovery boleh memigrasikan database Kasir valid sebelum transaksi recovery, dan migration valid tersebut tidak ikut rollback bila recovery kemudian gagal. Jangan taruh copy produksi di folder publik atau repository.
 5. Siapkan passphrase baru yang unik untuk owner. Panjang minimum mengikuti `password.minLength` installation (default 12 karakter). Jangan memakai password lama, password admin umum, nama toko, nama owner, atau contoh dari dokumentasi mana pun.
 
 ## Langkah exact
@@ -76,7 +76,7 @@ Dalam satu transaksi database, recovery:
 - membuat user owner baru bila username belum ada, atau mengaktifkan kembali user existing yang username-nya cocok dalam bentuk kanonik login (`trim` + Unicode NFKC + lowercase); username legacy yang cocok dinormalisasi ke bentuk kanonik tersebut agar dapat dipakai login;
 - menolak tanpa mutasi bila lebih dari satu user existing cocok pada username kanonik yang sama, karena identitas yang benar ambigu;
 - menulis verifier scrypt untuk password baru, tanpa menyimpan plaintext;
-- memastikan assignment system role `owner` di `auth_user_roles` tanpa menghapus role lain yang sudah ada;
+- memastikan assignment system role `owner` di `auth_user_roles` tanpa menghapus role lain yang sudah ada; recovery juga menjalankan seed identity additive yang sama dengan startup server bila role/config system belum lengkap. Seed ini tidak menghapus atau menimpa role/config existing, dan ikut rollback bila recovery gagal;
 - menetapkan `must_change_password=0` karena credential baru baru saja dipilih operator pada terminal lokal;
 - menonaktifkan dan menghapus verifier PIN lama pada user existing agar PIN yang mungkin ikut compromise tidak dapat dipakai untuk re-authentication setelah session revocation;
 - menaikkan `auth_version` untuk user existing;
@@ -146,7 +146,7 @@ Lakukan segera, bukan ditunda:
 | `password confirmation does not match` | dua input password berbeda | Tidak ada mutasi. Ulangi dan ketik passphrase baru dua kali dengan hati-hati. |
 | `password must ...` | password terlalu pendek atau termasuk denylist static/common | Tidak ada mutasi. Pilih passphrase unik yang memenuhi policy. |
 | database locked/busy | server/proses lain masih menulis | Stop server normal, tunggu lock lepas, lalu ulangi. Jangan kill/ubah file journal sembarangan. |
-| `system owner role is unavailable` | role system owner hilang/nonaktif/corrupt | Hentikan recovery, preserve database/audit sebagai evidence, dan eskalasikan sebagai insiden integritas. Jangan repair manual tanpa keputusan owner. |
+| `system owner role is unavailable` | role system owner nonaktif/corrupt atau seed additive gagal membuat role yang memang belum pernah ada | Hentikan recovery, preserve database/audit sebagai evidence, dan eskalasikan sebagai insiden integritas. Jangan repair manual tanpa keputusan owner. |
 | `forensic audit ... payload too large` | ringkasan operator/device/evidence terlalu panjang untuk disimpan utuh | Tidak ada mutasi. Persingkat ringkasan forensic lalu ulangi; jangan menghapus evidence utama atau mem-bypass audit. |
 | audit write/database readonly gagal | kontrol atomic sedang bekerja | Jangan bypass. Perbaiki permission/integritas storage secara operasional lalu ulangi. |
 | login masih locked setelah recovery | throttle lama sengaja tidak dihapus | Tunggu lockout expiry atau tangani sebagai insiden dengan audit; jangan hapus evidence throttle manual. |

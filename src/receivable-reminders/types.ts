@@ -1,0 +1,63 @@
+export type ReminderBucket = 'h7' | 'h1' | 'due_today' | 'overdue';
+export type ReminderPrivacyMode = 'ringkas' | 'detail';
+export type ReminderSourceStatus = 'available' | 'unavailable';
+
+export interface ReceivableOpenItem {
+  invoiceId: string;
+  customerId: string;
+  customerName: string;
+  locationId: number;
+  documentDate: string;
+  dueDate: string;
+  originalAmount: number;
+  outstandingAmount: number;
+  status: string;
+}
+
+export interface ReminderConfigValues {
+  h7Enabled: boolean;
+  h1Enabled: boolean;
+  dueTodayEnabled: boolean;
+  overdueEnabled: boolean;
+  privacyMode: ReminderPrivacyMode;
+}
+
+export interface ReminderSnoozeInput {
+  targetType: 'invoice' | 'customer';
+  targetId: string;
+  snoozedUntil: string;
+}
+
+export interface DigestInput {
+  items: readonly ReceivableOpenItem[];
+  businessDate: string;
+  generatedAt: Date;
+  timezone: string;
+  config: ReminderConfigValues;
+  locationIds?: readonly number[];
+  snoozes?: readonly ReminderSnoozeInput[];
+}
+
+export interface DigestItem extends ReceivableOpenItem {
+  bucket: ReminderBucket;
+  daysUntilDue: number;
+  daysOverdue: number;
+}
+
+export interface ReminderDigest {
+  sourceStatus: ReminderSourceStatus;
+  businessDate: string;
+  generatedAt: Date;
+  timezone: string;
+  buckets: Record<ReminderBucket, { count: number; amount: number }>;
+  totalCount: number;
+  totalAmount: number;
+  items: DigestItem[];
+  priorityCustomers: Array<{
+    customerId: string;
+    customerName: string;
+    documentCount: number;
+    amount: number;
+    oldestOverdueDays: number;
+  }>;
+}

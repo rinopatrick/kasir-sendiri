@@ -75,6 +75,10 @@ function assertNotStaticRecoveryPassword(password: string): void {
 }
 
 function assertPasswordAbsentFromFreeText(password: string, values: readonly string[]): void {
+  if (password.length === 0) return;
+  if (values.some((value) => value.includes(password))) {
+    throw new Error('password must not appear in recovery free text');
+  }
   const normalizedPassword = password.normalize('NFKC').toLowerCase();
   if (normalizedPassword.length === 0) return;
   if (values.some((value) => value.normalize('NFKC').toLowerCase().includes(normalizedPassword))) {

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
-import { hashPassword, verifyPassword } from '../src/identity/credentials.ts';
+import { hashPassword, hashPin, verifyPassword } from '../src/identity/credentials.ts';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -127,6 +127,29 @@ test('recovery re-enables an existing owner resets credentials and revokes every
   assert.equal(after.authVersion, 4);
   assert.equal(after.sessionsRevoked, 2);
   assert.equal(after.created, false);
+});
+
+test('recovery clears a surviving PIN credential while re-enabling owner access', () => {
+  const db = openDb();
+  const pinVerifier = hashPin('889900');
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier, pin_verifier, pin_enabled, auth_version)
+    VALUES ('usr_pin_recovery', 'owner-recovery', 'Owner Lama', 'disabled', 'old-verifier', ?, 1, 2)
+  `).run(pinVerifier);
+
+  const result = recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  assert.equal(result.userId, 'usr_pin_recovery');
+  const user = db.prepare('SELECT pin_verifier, pin_enabled FROM auth_users WHERE id = ?').get(result.userId) as Record<string, unknown>;
+  assert.equal(user.pin_verifier, null);
+  assert.equal(user.pin_enabled, 0);
+  const event = db.prepare("SELECT before_json, after_json FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  const before = JSON.parse(String(event.before_json)) as Record<string, unknown>;
+  const after = JSON.parse(String(event.after_json)) as Record<string, unknown>;
+  assert.equal(before.pinEnabled, true);
+  assert.equal(after.pinEnabled, false);
+  assert.equal(after.pinCleared, true);
+  assert.equal(after.pinVerifier, undefined);
 });
 
 test('recovery re-enable succeeds when owner role is already assigned', () => {

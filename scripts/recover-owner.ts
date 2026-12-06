@@ -226,8 +226,8 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       const nextAuthVersion = existing.auth_version + 1;
       db.prepare(`
         UPDATE auth_users
-        SET display_name = ?, status = 'active', password_verifier = ?, must_change_password = 0,
-          auth_version = auth_version + 1, updated_at = ?, disabled_at = NULL, disabled_reason = NULL
+        SET display_name = ?, status = 'active', password_verifier = ?, pin_verifier = NULL, pin_enabled = 0,
+          must_change_password = 0, auth_version = auth_version + 1, updated_at = ?, disabled_at = NULL, disabled_reason = NULL
         WHERE id = ?
       `).run(input.displayName, passwordVerifier, nowIso, existing.id);
       db.prepare(`
@@ -245,7 +245,8 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
         locationScopeMode: existing.location_scope_mode,
         authVersion: nextAuthVersion,
         mustChangePassword: false,
-        pinEnabled: existing.pin_enabled === 1,
+        pinEnabled: false,
+        pinCleared: existing.pin_enabled === 1,
         disabledAt: null,
         passwordReset: true,
         sessionsRevoked: liveSessions.count,
@@ -290,6 +291,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       authVersion: 1,
       mustChangePassword: false,
       pinEnabled: false,
+      pinCleared: false,
       passwordReset: true,
       sessionsRevoked: 0,
       sessionRevocationReason: SESSION_REVOCATION_REASON,

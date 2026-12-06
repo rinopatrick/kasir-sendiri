@@ -77,11 +77,12 @@ Dalam satu transaksi database, recovery:
 - menulis verifier scrypt untuk password baru, tanpa menyimpan plaintext;
 - memastikan assignment system role `owner` di `auth_user_roles` tanpa menghapus role lain yang sudah ada;
 - menetapkan `must_change_password=0` karena credential baru baru saja dipilih operator pada terminal lokal;
+- menonaktifkan dan menghapus verifier PIN lama pada user existing agar PIN yang mungkin ikut compromise tidak dapat dipakai untuk re-authentication setelah session revocation;
 - menaikkan `auth_version` untuk user existing;
 - merevoke semua session user tersebut yang masih aktif dengan reason `owner-recovery`;
 - menulis satu audit event `auth.recovery.executed` dengan outcome `success`.
 
-Audit mencatat waktu server, object user, reason, before/after status akses, ringkasan assignment owner role/role count, auth version, jumlah session yang direvoke, serta ringkasan operator/device/evidence. `actor_user_id` sengaja `NULL` karena operator break-glass belum terautentikasi sebagai user aplikasi; mengisi actor seolah-olah owner yang menjalankan command akan menjadi forensic false attribution.
+Audit mencatat waktu server, object user, reason, before/after status akses, ringkasan assignment owner role/role count, auth version, status PIN sebelum/sesudah (`pinEnabled`/`pinCleared`, tanpa verifier), jumlah session yang direvoke, serta ringkasan operator/device/evidence. `actor_user_id` sengaja `NULL` karena operator break-glass belum terautentikasi sebagai user aplikasi; mengisi actor seolah-olah owner yang menjalankan command akan menjadi forensic false attribution.
 
 Audit tidak boleh berisi password, PIN, session token, device secret, atau verifier. Bila audit write gagal, seluruh recovery rollback dan tidak ada akses yang berubah.
 
@@ -91,7 +92,7 @@ Agar tidak menghapus evidence atau menimpa konfigurasi di luar kebutuhan recover
 
 - membuat device enrollment baru atau session login otomatis;
 - merevoke device atau session milik user lain;
-- mengubah/menghapus PIN yang sudah ada;
+- membuat PIN baru; pada user existing PIN lama justru sengaja di-clear karena merupakan credential autentikasi yang mungkin ikut compromise;
 - membersihkan `auth_login_throttle` atau jejak lockout;
 - mengubah location scope, user permission override, atau role selain memastikan system role `owner` terpasang;
 - memperbaiki database yang sudah dimanipulasi langsung di luar aplikasi.
@@ -108,7 +109,7 @@ Lakukan segera, bukan ditunda:
 4. Review audit sebelum event recovery: login failure, device revoke, permission change, user disable, authorization denied, dan event mencurigakan lain.
 5. Revoke device/session yang tidak dikenali. Recovery hanya merevoke session milik user yang dipulihkan, bukan seluruh sistem.
 6. Jika orang selain owner mengetik password di CLI, owner wajib segera mengganti password sendiri melalui fitur change-secret. `must_change_password` tetap `0` oleh desain karena password baru dipilih saat recovery; rotasi ini adalah kontrol operasional terhadap exposure manusia, bukan tanda password disimpan plaintext.
-7. Review PIN pada akun owner. Recovery tidak menghapus PIN, sehingga PIN lama tetap menjadi jalur login POS scoped sampai diubah. Bila compromise dicurigai, clear/rotate PIN secara eksplisit sebelum operasional normal dilanjutkan.
+7. Review kebutuhan PIN pada akun owner. Recovery menonaktifkan dan menghapus verifier PIN lama pada user existing; bila PIN memang diperlukan untuk operasional POS, owner harus membuat PIN baru secara eksplisit melalui flow yang teraudit setelah password baru aman. Jangan menganggap PIN lama masih dapat dipakai.
 8. Review location scope, permission override, role assignment, dan konfigurasi auth yang relevan. Jangan menganggap recovery memperbaiki konfigurasi selain owner role assignment. Jika `audit.read` atau kemampuan administrasi owner masih deny karena user permission override, deny pada role lain, atau location scope yang sengaja dibatasi, jangan menghapus bukti konfigurasi secara manual. Ulangi recovery dengan username owner baru yang bersih sebagai jalur break-glass, verifikasi audit dari akun tersebut, lalu tangani override/role/scope lama sebagai temuan insiden yang teraudit.
 9. Simpan catatan insiden: siapa operator, siapa owner/witness, mengapa recovery dibutuhkan, device apa, apa yang diverifikasi, dan tindakan follow-up.
 

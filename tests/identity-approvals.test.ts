@@ -1097,6 +1097,65 @@ test('one preflight cannot consume twice even when the first consume used the va
   );
 });
 
+/**
+ * Race-honest exactly-once consume coverage. node:sqlite DatabaseSync is fully
+ * synchronous inside one process, so two connections cannot truly interleave
+ * inside a single statement batch and no in-process test can produce a genuine
+ * concurrent race. The strongest honest interleaving is the dangerous one: both
+ * actors complete preflight validation — each holding a valid proof — BEFORE
+ * either consume starts. Exactly one consume may succeed; the loser must be
+ * denied, audited, and leave no second state transition. Both consume orderings
+ * are exercised because the winner must be decided by the atomic conditional
+ * UPDATE, not by test luck.
+ */
+test('two actors passing preflight before either consumes produce exactly one consume in both orderings', () => {
+  for (const winnerFirst of [true, false]) {
+    const db = openDb();
+    const cashierA = seedCashier(db, '-a');
+    const cashierB = seedCashier(db, '-b');
+    const owner = seedOwner(db);
+    const { requested, decided } = requestAndApprove(db, cashierA, owner);
+    const inputA = consumeInputFor(requested.id, decided.code, cashierA, { idempotencyKey: `race-a-${requested.id}` });
+    const inputB = consumeInputFor(requested.id, decided.code, cashierB, { idempotencyKey: `race-b-${requested.id}` });
+
+    // Both actors pass preflight validation before either consume begins.
+    validateApprovalForConsumption(db, inputA);
+    validateApprovalForConsumption(db, inputB);
+
+    const first = winnerFirst ? inputA : inputB;
+    const second = winnerFirst ? inputB : inputA;
+    let firstError: unknown;
+    let secondError: unknown;
+    transacted(db, () => {
+      try {
+        consumeApproval(db, first);
+      } catch (error) {
+        firstError = error;
+      }
+    });
+    transacted(db, () => {
+      try {
+        consumeApproval(db, second);
+      } catch (error) {
+        secondError = error;
+      }
+    });
+
+    const outcomes = [firstError, secondError];
+    const failures = outcomes.filter((error) => error !== undefined);
+    assert.equal(failures.length, 1, `exactly one of two racing consumes must fail (winnerFirst=${String(winnerFirst)})`);
+    assert.equal(approvalRow(db, requested.id).status, 'consumed');
+    assert.equal(
+      approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consumed').length,
+      1,
+      'the race must produce exactly one consumed audit transition',
+    );
+    const denials = approvalAuditRows(db, requested.id).filter((r) => r.action === 'approval.consume_denied');
+    assert.equal(denials.length >= 1, true, 'the losing consume must be audited as denied');
+    assert.equal(denials.every((r) => r.outcome === 'denied'), true);
+  }
+});
+
 test('consume idempotency key conflict is rejected with exactly one denial audit', () => {
   const db = openDb();
   const cashier = seedCashier(db);

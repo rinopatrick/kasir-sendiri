@@ -194,8 +194,8 @@ export function UsersScreen({ me, locations }: { me: AuthMe; locations: readonly
           </section>}
           {canManageUsers && <section className="admin-subpanel" aria-labelledby="user-security-title">
             <h3 id="user-security-title">Status dan secret</h3>
-            <UserStatusPanel user={selectedUser} me={me} onUpdated={userSaved} />
-            <ResetSecretPanel user={selectedUser} me={me} onReset={userReset} onSecretDismissed={focusDetailSoon} />
+            <UserStatusPanel key={`status-${selectedUser.id}`} user={selectedUser} me={me} onUpdated={userSaved} />
+            <ResetSecretPanel key={`secret-${selectedUser.id}`} user={selectedUser} me={me} onReset={userReset} onSecretDismissed={focusDetailSoon} />
           </section>}
           {canManageUsers ? <PermissionMatrixEditor
             title="Override permission user"

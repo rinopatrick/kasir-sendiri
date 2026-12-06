@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { apiPatch } from '../src/client/api.ts';
 import { visibleModuleHrefs } from '../src/client/auth.ts';
 import {
@@ -202,6 +203,12 @@ test('admin module visibility follows exact list-read permissions rather than ma
   assert.deepEqual(visibleModuleHrefs({ ...base, permissions: ['auth.user.read', 'auth.role.read'] }), ['#/admin/users', '#/admin/roles']);
   assert.deepEqual(visibleModuleHrefs({ ...base, permissions: ['auth.user.manage'] }), []);
   assert.deepEqual(visibleModuleHrefs({ ...base, permissions: ['auth.role.manage', 'auth.permission.manage'] }), []);
+});
+
+test('selected-user security panels are keyed so confirmation and one-time secret state cannot leak across users', () => {
+  const source = readFileSync(new URL('../src/client/screens/admin/UsersScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(source.includes('<UserStatusPanel key={`status-${selectedUser.id}`} user={selectedUser}'));
+  assert.ok(source.includes('<ResetSecretPanel key={`secret-${selectedUser.id}`} user={selectedUser}'));
 });
 
 test('apiPatch preserves same-origin credentials json body and csrf metadata like apiPost', async () => {

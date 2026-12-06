@@ -182,7 +182,7 @@ function assertEffectiveOwnerAccess(db: DatabaseSync, userId: string): Record<st
 function existingUserSnapshot(db: DatabaseSync, user: ExistingUserRow): Record<string, unknown> {
   return {
     username: user.username,
-    displayName: user.display_name,
+    displayName: user.display_name === null ? null : '[withheld legacy free text]',
     status: user.status,
     ...roleSummaryForUser(db, user.id),
     locationScopeMode: user.location_scope_mode,

@@ -152,6 +152,8 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntries([
   { method: 'PATCH', path: '/api/customer-credit-global-policy', permission: 'customer.credit_policy.write' },
   { method: 'POST', path: '/api/customer-tiers', permission: 'customer.write' },
   { method: 'PATCH', path: '/api/customer-tiers/:id/credit-policy', permission: 'customer.credit_policy.write' },
+  { method: 'POST', path: '/api/customer-merges/preview', permission: 'customer.merge.write' },
+  { method: 'POST', path: '/api/customer-merges', permission: 'customer.merge.write' },
   { method: 'GET', path: '/api/piutang/reminders/digest', permission: 'piutang.reminder.view' },
   { method: 'GET', path: '/api/piutang/reminders/config', permission: 'piutang.reminder.configure' },
   { method: 'PATCH', path: '/api/piutang/reminders/config', permission: 'piutang.reminder.configure' },

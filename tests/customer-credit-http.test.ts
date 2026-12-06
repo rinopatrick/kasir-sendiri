@@ -76,3 +76,30 @@ test('customer policy hold and evaluation routes wire actor-derived service oper
     assert.equal(bad.json.code, 'validation');
   } finally { await close(server); db.close(); }
 });
+
+
+test('customer merge preview and commit routes enforce permission csrf idempotency and audit', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    const auth = await ownerAuth(port);
+    const canonical = await call(port, 'POST', '/api/customers/inline', { displayName: 'Canonical HTTP Merge' }, auth);
+    const duplicate = await call(port, 'POST', '/api/customers/inline', { displayName: 'Duplicate HTTP Merge' }, auth);
+    assert.equal(canonical.status, 200);
+    assert.equal(duplicate.status, 200);
+    const input = { canonicalCustomerId: canonical.json.id, mergedAwayCustomerIds: [duplicate.json.id], reason: 'duplikat pelanggan', idempotencyKey: 'http-merge-1' };
+    assert.equal((await call(port, 'POST', '/api/customer-merges/preview', input, { cookie: auth.cookie })).status, 403);
+    const preview = await call(port, 'POST', '/api/customer-merges/preview', input, auth);
+    assert.equal(preview.status, 200);
+    assert.equal(preview.json.impact.receivables.status, 'unavailable');
+    const committed = await call(port, 'POST', '/api/customer-merges', input, auth);
+    assert.equal(committed.status, 200);
+    assert.equal(committed.json.status, 'committed');
+    const replay = await call(port, 'POST', '/api/customer-merges', input, auth);
+    assert.equal(replay.status, 200);
+    assert.equal(replay.json.id, committed.json.id);
+    assert.equal(replay.json.idempotentReplay, true);
+    const merged = db.prepare('SELECT status, merged_into FROM customers WHERE id = ?').get(duplicate.json.id) as { status: string; merged_into: string };
+    assert.equal(merged.status, 'merged');
+    assert.equal(merged.merged_into, canonical.json.id);
+  } finally { await close(server); db.close(); }
+});

@@ -1,3 +1,4 @@
+import { commitCustomerMerge, previewCustomerMerge } from '../customer-credit/merge.ts';
 import { createCustomer, evaluateCustomerCredit, getCustomerDetail, listCustomers, saveContactPerson, saveCustomerTier, setManualHold, updateCreditPolicy, updateCustomer, updateGlobalCreditPolicy, updateTierCreditPolicy } from '../customer-credit/service.ts';
 import { ApiError, type RouteContext, type RouteDefinition } from './router.ts';
 
@@ -42,5 +43,7 @@ export function customerCreditRoutes(): RouteDefinition[] {
     route('PATCH', '/api/customer-credit-global-policy', 'customer.credit_policy.write', true, (c) => handle(() => updateGlobalCreditPolicy(c.db, actor(c), body(c)))),
     route('POST', '/api/customer-tiers', 'customer.write', true, (c) => handle(() => saveCustomerTier(c.db, actor(c), body(c)))),
     route('PATCH', '/api/customer-tiers/:id/credit-policy', 'customer.credit_policy.write', true, (c) => handle(() => updateTierCreditPolicy(c.db, actor(c), c.params.id!, body(c)))),
+    route('POST', '/api/customer-merges/preview', 'customer.merge.write', true, (c) => handle(() => previewCustomerMerge(c.db, actor(c), body(c)))),
+    route('POST', '/api/customer-merges', 'customer.merge.write', true, (c) => handle(() => commitCustomerMerge(c.db, actor(c), body(c)))),
   ];
 }

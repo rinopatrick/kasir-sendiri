@@ -239,8 +239,7 @@ CREATE TABLE customer_merge_members (
   plan_id TEXT NOT NULL REFERENCES customer_merge_plans(id),
   customer_id TEXT NOT NULL REFERENCES customers(id),
   role TEXT NOT NULL CHECK (role IN ('canonical','merged_away')),
-  PRIMARY KEY (plan_id, customer_id),
-  UNIQUE (customer_id)
+  PRIMARY KEY (plan_id, customer_id)
 );
 CREATE TRIGGER customer_merge_plans_no_update BEFORE UPDATE ON customer_merge_plans BEGIN
   SELECT RAISE(ABORT, 'customer merge plans immutable: append correction evidence instead');

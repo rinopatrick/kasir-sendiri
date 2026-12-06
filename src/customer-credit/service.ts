@@ -4,6 +4,7 @@ import { requireCapability } from '../identity/authorization.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext } from '../identity/types.ts';
 import { transacted } from '../posting.ts';
+import { findDuplicateWarnings } from './duplicate-warning.ts';
 import {
   evaluateProjectedCredit,
   resolveCreditPolicy,
@@ -24,11 +25,12 @@ export interface CustomerCreditPolicyView {
   creditEnabled: boolean; defaultDueDays: number | null; dimensions: DimensionLevels; creditNotes: string | null;
   holdActive: boolean; holdMode: unknown; holdReason: string | null; holdValidUntil: string | null; version: number;
 }
+export interface DuplicateWarning { customerId: string; code: string; displayName: string; reasons: string[] }
 export interface CustomerView {
   id: string; code: string; displayName: string; legalName: string | null; typeKey: string; tierCode: string | null;
   status: string; phone: string | null; email: string | null; address: string | null; city: string | null; region: string | null;
   notes: string | null; source: string; verificationStatus: string; externalReference: string | null;
-  creditPolicy: CustomerCreditPolicyView; createdAt: unknown; updatedAt: unknown;
+  creditPolicy: CustomerCreditPolicyView; createdAt: unknown; updatedAt: unknown; duplicateWarnings?: DuplicateWarning[];
 }
 export interface ContactView { id: unknown; customerId: unknown; name: unknown; roleTitle: unknown; phone: unknown; email: unknown; isPrimary: boolean; active: boolean; notes: unknown }
 
@@ -161,7 +163,7 @@ export function createCustomer(db: DatabaseSync, actor: ActorContext, input: Rec
     const enabled = inline ? false : resolveDefaultCreditEnabled(globalPolicyFromRow(globalRow), tierPolicy ? tierPolicyFromRow(tierPolicy) : null);
     insertPolicy(db, id, enabled, actor);
     const row = one(db, 'SELECT * FROM customers WHERE id = ?', id);
-    const view = customerView(db, row);
+    const view = { ...customerView(db, row), duplicateWarnings: findDuplicateWarnings(db, id, displayName, optionalText(input.phone, 'phone', 80)) };
     audit(db, actor, 'customer.create', id, null, view);
     return view;
   });
@@ -196,7 +198,8 @@ export function updateCustomer(db: DatabaseSync, actor: ActorContext, customerId
     if (fields.length === 0) return before;
     db.prepare(`UPDATE customers SET ${fields.join(', ')}, updated_by_user_id = ?, updated_session_id = ?, updated_device_id = ?, updated_location_id = ?, updated_at = ? WHERE id = ?`)
       .run(...values as never[], actor.userId, actor.sessionId, actor.deviceId, actor.locationId, nowIso(), customerId);
-    const after = customerView(db, one(db, 'SELECT * FROM customers WHERE id = ?', customerId));
+    const afterBase = customerView(db, one(db, 'SELECT * FROM customers WHERE id = ?', customerId));
+    const after = { ...afterBase, duplicateWarnings: findDuplicateWarnings(db, customerId, afterBase.displayName, afterBase.phone) };
     audit(db, actor, 'customer.update', customerId, before, after);
     return after;
   });

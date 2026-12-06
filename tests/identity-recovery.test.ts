@@ -129,6 +129,34 @@ test('recovery re-enables an existing owner resets credentials and revokes every
   assert.equal(after.created, false);
 });
 
+test('recovery re-enable succeeds when owner role is already assigned', () => {
+  const db = openDb();
+  const oldPassword = 'previous cedar lantern owner';
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier, auth_version)
+    VALUES ('usr_owner_role', 'owner-recovery', 'Owner Lama', 'disabled', ?, 2)
+  `).run(hashPassword(oldPassword));
+  const ownerRole = db.prepare("SELECT id FROM auth_roles WHERE key = 'owner' AND system = 1 AND active = 1").get() as { id: string };
+  db.prepare('INSERT INTO auth_user_roles(user_id, role_id) VALUES (?, ?)').run('usr_owner_role', ownerRole.id);
+
+  const result = recoverOwnerAccess(db, { ...recoveryInput(), username: 'OWNER-RECOVERY' }, operatorContext());
+
+  assert.equal(result.userId, 'usr_owner_role');
+  const ownerAssignments = db.prepare(`
+    SELECT COUNT(*) AS count
+    FROM auth_user_roles ur
+    JOIN auth_roles r ON r.id = ur.role_id
+    WHERE ur.user_id = ? AND r.key = 'owner'
+  `).get(result.userId) as { count: number };
+  assert.equal(ownerAssignments.count, 1);
+  const event = db.prepare("SELECT before_json, after_json FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  const before = JSON.parse(String(event.before_json)) as Record<string, unknown>;
+  const after = JSON.parse(String(event.after_json)) as Record<string, unknown>;
+  assert.equal(before.ownerRoleAssigned, true);
+  assert.equal(after.ownerRoleAssigned, true);
+  assert.equal(after.roleCount, 1);
+});
+
 test('recovery rejects reuse of the current password before mutating or auditing', () => {
   const db = openDb();
   const currentPassword = 'compromised meadow harbor owner';

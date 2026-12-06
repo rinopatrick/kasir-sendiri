@@ -13,6 +13,58 @@ export interface AuthMe {
   isRemote: boolean;
   csrfToken: string;
 }
+
+export type PermissionEffect = 'allow' | 'deny';
+export type UserStatus = 'active' | 'disabled' | 'suspended';
+
+export interface AdminUser {
+  id: string;
+  username: string;
+  displayName: string;
+  status: UserStatus;
+  mustChangePassword: boolean;
+  pinEnabled: boolean;
+  locationScopeMode: 'all' | 'selected';
+  locationIds: number[];
+  authVersion: number;
+  roles: string[];
+  roleIds: string[];
+  permissions: Record<string, PermissionEffect>;
+  createdAt: string;
+  updatedAt: string;
+  disabledAt: string | null;
+  disabledReason: string | null;
+}
+
+export interface AdminRole {
+  id: string;
+  key: string;
+  name: string;
+  description: string;
+  system: boolean;
+  active: boolean;
+  permissions: Record<string, PermissionEffect>;
+}
+
+export interface EffectiveAccessEntry {
+  key: string;
+  allowed: boolean;
+  effect: PermissionEffect | 'default-deny';
+  source: 'user-override' | 'role' | 'default' | 'system';
+  sourceId: string | null;
+  reason: string;
+}
+
+export interface EffectiveAccessResponse {
+  user: AdminUser;
+  roles: string[];
+  access: EffectiveAccessEntry[];
+}
+
+export interface ResetSecretResponse {
+  user: AdminUser;
+  temporaryPassword?: string;
+}
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;

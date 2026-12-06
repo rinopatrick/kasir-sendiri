@@ -20,6 +20,8 @@ import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, U
 import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
 import { TransferScreen } from './screens/TransferScreen';
+import { RolesScreen } from './screens/admin/RolesScreen';
+import { UsersScreen } from './screens/admin/UsersScreen';
 
 export function App() {
   return <AuthShell />;
@@ -258,6 +260,9 @@ function OperationalApp({ me, onEndSession, shellError }: {
     ? 'semua lokasi'
     : bootstrap?.data.locations.find((location) => location.id === me.locationId)?.name ?? `lokasi ID ${me.locationId}`;
   const scopeKey = actorScopeKey(me);
+  const canReadBootstrap = me.permissions.includes('bootstrap.read');
+  const usableBootstrap = bootstrap !== null && bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) ? bootstrap.data : null;
+  const adminRoute = activeRoute === '#/admin/users' || activeRoute === '#/admin/roles';
 
   function refresh(): void {
     setRefreshGeneration((generation) => generation + 1);
@@ -281,6 +286,14 @@ function OperationalApp({ me, onEndSession, shellError }: {
   // the brief refresh window. A same-user relock rotates credentials without
   // moving any scoping input, so it does not re-fetch at all.
   useEffect(() => {
+    if (!canReadBootstrap) {
+      // Identity-only administrators may administer users/roles without the
+      // operational bootstrap capability. Do not manufacture a forbidden
+      // request just to populate operational collections those routes do not
+      // need; any stale scoped bootstrap remains hidden by the scope check.
+      setError(null);
+      return;
+    }
     let cancelled = false;
     apiGet<Bootstrap>('/api/bootstrap')
       .then((data) => {
@@ -293,7 +306,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
         setError(humanizeApiError(err, 'Gagal memuat data operasional.'));
       });
     return () => { cancelled = true; };
-  }, [scopeKey, refreshGeneration]);
+  }, [scopeKey, refreshGeneration, canReadBootstrap]);
 
   useEffect(() => {
     if (activeRoute !== null && route !== activeRoute) window.location.hash = activeRoute;
@@ -312,10 +325,12 @@ function OperationalApp({ me, onEndSession, shellError }: {
     </nav>
     {shellError && <p className="error-banner" role="alert">{shellError}</p>}
     {error && <p className="error-banner" role="alert">{error}</p>}
-    {!bootstrap && !error && <p className="loading" role="status">Memuat data operasional…</p>}
-    {bootstrap && !bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) && !error && <p className="loading" role="status">Menyegarkan data operasional untuk scope akun ini…</p>}
+    {!bootstrap && !error && !adminRoute && <p className="loading" role="status">Memuat data operasional…</p>}
+    {bootstrap && !bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) && !error && !adminRoute && <p className="loading" role="status">Menyegarkan data operasional untuk scope akun ini…</p>}
     {modules.length === 0 && <p className="empty-state">Akun ini belum punya izin modul operasional. Minta owner/admin memeriksa hak akses; server tetap menjadi otoritas akhir.</p>}
-    {bootstrap && activeRoute !== null && <div
+    {activeRoute === '#/admin/users' && <UsersScreen key={`admin-users-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
+    {activeRoute === '#/admin/roles' && <RolesScreen key={`admin-roles-${scopeKey}`} me={me} />}
+    {bootstrap && activeRoute !== null && !adminRoute && <div
       inert={!bootstrapMatchesScope(bootstrap.scopeKey, scopeKey)}
       style={bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) ? { display: 'contents' } : { display: 'none' }}
     >

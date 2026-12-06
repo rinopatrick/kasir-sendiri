@@ -33,3 +33,53 @@
 .relock-dialog .auth-form button{align-self:start}
 .relock-abandon.armed{border-color:#9f2d20;color:#6e170f;font-weight:750}
 @media(max-width:760px){.relock-backdrop{padding-top:18px}.relock-dialog{padding:16px}}
+
+.admin-screen h1{font-size:18px;margin:0}
+.admin-copy{margin:0;color:#4f493f;line-height:1.4;max-width:980px}
+.admin-layout{display:grid;grid-template-columns:minmax(430px,.9fr) minmax(560px,1.1fr);gap:12px;align-items:start}
+.admin-list-panel,.admin-detail-panel{display:flex;flex-direction:column;gap:10px;min-width:0}
+.admin-detail-panel{border:1px solid #9b9487;background:#fffdf8;padding:8px}
+.admin-detail-panel>h2{font-size:17px;margin:0}
+.admin-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.admin-section-heading h2,.admin-section-heading h3{font-size:16px;margin:0}
+.admin-subpanel{border:1px solid #c9c1b2;background:#eeeae1;padding:8px;display:flex;flex-direction:column;gap:8px}
+.admin-subpanel h2,.admin-subpanel h3{font-size:15px;margin:0}
+.admin-subpanel h4{font-size:13px;margin:0}
+.admin-form{display:flex;flex-direction:column;gap:8px;align-items:start}
+.admin-form label{display:grid;gap:3px;font-weight:650;min-width:min(100%,260px)}
+.admin-form input,.admin-form select,.admin-filter-form input{border:1px solid #8f8778;background:#fffdf8;padding:6px 8px;min-height:32px}
+.admin-form input[type=checkbox]{min-height:0;width:auto}
+.admin-field-grid{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.admin-fieldset{border:1px solid #b5ac9c;padding:7px 8px;margin:0;min-width:min(100%,520px)}
+.admin-fieldset legend{font-weight:750;padding:0 4px}
+.admin-fieldset>label{display:grid;gap:3px;font-weight:650;max-width:280px;margin-bottom:6px}
+.admin-fieldset select{border:1px solid #8f8778;background:#fffdf8;padding:6px 8px}
+.admin-check-grid{display:flex;flex-wrap:wrap;gap:5px 12px;max-width:720px}
+.admin-check-grid label,.admin-check-inline{display:flex!important;align-items:center;gap:5px;font-weight:500!important;min-width:0!important}
+.admin-action-block{display:flex;flex-direction:column;gap:6px;align-items:start;border-top:1px solid #d3cdc1;padding-top:7px}
+.admin-action-block:first-of-type{border-top:0;padding-top:0}
+.admin-button-row{display:flex;gap:7px;flex-wrap:wrap}
+.admin-warning{margin:0;padding:7px 8px;border:1px solid #9a6a1f;background:#fff7e4;color:#5c3f10;line-height:1.35}
+.admin-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin:0;border:1px solid #c9c1b2;background:#fffdf8}
+.admin-summary div{padding:6px 8px;border-bottom:1px solid #d3cdc1}
+.admin-summary dt{font-weight:750;color:#605a50;font-size:12px}
+.admin-summary dd{margin:2px 0 0}
+.admin-row-selected td{background:#ece5d6}
+.admin-filter-form{display:flex;align-items:end;gap:8px;margin:0}
+.admin-filter-form label{display:grid;gap:3px;font-weight:650;min-width:min(100%,280px)}
+.permission-matrix-scroll{max-height:430px;overflow:auto;border:1px solid #9b9487;background:#fffdf8}
+.permission-matrix-scroll .dense-table{border:0}
+.permission-matrix-scroll thead th{position:sticky;top:0;z-index:1}
+.permission-matrix td code{font-size:12px}
+.permission-matrix select{border:1px solid #8f8778;background:#fffdf8;padding:4px 5px;max-width:120px}
+.permission-row-changed td{background:#fff3d6}
+.diff-preview{display:flex;flex-direction:column;gap:5px;max-width:100%;overflow:auto}
+.access-path{margin:0;padding:6px 8px 6px 26px;border:1px solid #c9c1b2;background:#fffdf8;line-height:1.45}
+.access-allowed{font-weight:750;color:#244d1d}
+.access-denied{font-weight:750;color:#6e170f}
+.secret-result{display:flex;flex-direction:column;gap:8px;align-items:start;border:1px solid #9a6a1f;background:#fff7e4;padding:8px}
+.secret-result h4{margin:0;font-size:14px}
+.secret-result p{margin:0;line-height:1.4}
+.secret-output{display:block;max-width:100%;overflow-wrap:anywhere;border:1px solid #77705f;background:#fffdf8;padding:8px;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:13px;font-weight:750}
+@media(max-width:1060px){.admin-layout{grid-template-columns:1fr}}
+@media(max-width:760px){.admin-detail-panel{padding:6px}.admin-fieldset{min-width:100%}.permission-matrix-scroll{max-height:360px}}

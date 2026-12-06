@@ -1,7 +1,11 @@
 import { apiGet, apiPatch, apiPost } from './api.ts';
 import type {
+  AdminDevice,
+  AdminPolicy,
   AdminRole,
   AdminUser,
+  DeviceEnrollmentResponse,
+  DeviceType,
   EffectiveAccessResponse,
   PermissionEffect,
   ResetSecretResponse,
@@ -43,12 +47,34 @@ export interface UpdateAdminRoleInput {
   reason: string;
 }
 
+export type CreateAdminPolicyInput = Omit<AdminPolicy, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'> & {
+  reason: string;
+};
+
+export type UpdateAdminPolicyInput = Partial<Omit<AdminPolicy, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>> & {
+  reason: string;
+};
+
+export interface CreateDeviceEnrollmentInput {
+  deviceName: string;
+  deviceType: DeviceType;
+  locationId: number | null;
+}
+
 function userPath(userId: string): string {
   return `/api/auth/users/${encodeURIComponent(userId)}`;
 }
 
 function rolePath(roleId: string): string {
   return `/api/auth/roles/${encodeURIComponent(roleId)}`;
+}
+
+function policyPath(policyId: string): string {
+  return `/api/auth/policies/${encodeURIComponent(policyId)}`;
+}
+
+function devicePath(deviceId: string): string {
+  return `/api/auth/devices/${encodeURIComponent(deviceId)}`;
 }
 
 export async function listAdminUsers(): Promise<AdminUser[]> {
@@ -86,4 +112,28 @@ export async function updateAdminRole(roleId: string, input: UpdateAdminRoleInpu
 
 export async function getAdminEffectiveAccess(userId: string): Promise<EffectiveAccessResponse> {
   return apiGet<EffectiveAccessResponse>(`/api/auth/effective-access?userId=${encodeURIComponent(userId)}`);
+}
+
+export async function listAdminPolicies(): Promise<AdminPolicy[]> {
+  return apiGet<AdminPolicy[]>('/api/auth/policies');
+}
+
+export async function createAdminPolicy(input: CreateAdminPolicyInput, csrfToken: string): Promise<AdminPolicy> {
+  return apiPost<AdminPolicy>('/api/auth/policies', input, { csrfToken });
+}
+
+export async function updateAdminPolicy(policyId: string, input: UpdateAdminPolicyInput, csrfToken: string): Promise<AdminPolicy> {
+  return apiPatch<AdminPolicy>(policyPath(policyId), input, { csrfToken });
+}
+
+export async function listAdminDevices(): Promise<AdminDevice[]> {
+  return apiGet<AdminDevice[]>('/api/auth/devices');
+}
+
+export async function createAdminDeviceEnrollment(input: CreateDeviceEnrollmentInput, csrfToken: string): Promise<DeviceEnrollmentResponse> {
+  return apiPost<DeviceEnrollmentResponse>('/api/auth/devices/enrollments', input, { csrfToken });
+}
+
+export async function revokeAdminDevice(deviceId: string, reason: string, csrfToken: string): Promise<AdminDevice> {
+  return apiPost<AdminDevice>(`${devicePath(deviceId)}/revoke`, { reason }, { csrfToken });
 }

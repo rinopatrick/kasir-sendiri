@@ -1,3 +1,5 @@
+export type DeviceType = 'counter' | 'backoffice' | 'owner_remote';
+
 export interface AuthMe {
   userId: string;
   username: string;
@@ -6,7 +8,7 @@ export interface AuthMe {
   roles: string[];
   permissions: string[];
   deviceId: string;
-  deviceType: 'counter' | 'backoffice' | 'owner_remote';
+  deviceType: DeviceType;
   locationId: number | null;
   locationScopeMode: 'all' | 'selected';
   locationScopeIds: number[];
@@ -44,6 +46,46 @@ export interface AdminRole {
   system: boolean;
   active: boolean;
   permissions: Record<string, PermissionEffect>;
+}
+
+export type DeviceStatus = 'active' | 'revoked';
+
+export interface AdminDevice {
+  id: string;
+  name: string;
+  type: DeviceType;
+  locationId: number | null;
+  status: DeviceStatus;
+  enrolledBy: string | null;
+  enrolledAt: string;
+  revokedAt: string | null;
+  revocationReason: string | null;
+}
+
+export interface DeviceEnrollmentResponse {
+  enrollmentId: string;
+  code: string;
+  expiresAt: string;
+}
+
+export type AdminPolicySubjectType = 'global' | 'role' | 'user';
+
+export interface AdminPolicy {
+  id: string;
+  actionType: string;
+  subjectType: AdminPolicySubjectType;
+  subjectId: string | null;
+  locationId: number | null;
+  metric: string;
+  operator: string;
+  limitValue: string | null;
+  requiresApproval: boolean;
+  deny: boolean;
+  priority: number;
+  active: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface EffectiveAccessEntry {

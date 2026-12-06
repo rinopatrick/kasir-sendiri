@@ -1,0 +1,180 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { applyMigrations } from '../src/db/schema.ts';
+import { seedIdentityRoles } from '../src/identity/authorization.ts';
+import { verifyPassword } from '../src/identity/credentials.ts';
+import { recoverOwnerAccess, type RecoveryOperatorContext } from '../scripts/recover-owner.ts';
+
+const STRONG_RECOVERY_PASSWORD = 'north lantern river owner recovery';
+
+function openDb(): DatabaseSync {
+  const db = new DatabaseSync(':memory:');
+  applyMigrations(db);
+  seedIdentityRoles(db);
+  return db;
+}
+
+function operatorContext(): RecoveryOperatorContext {
+  return {
+    operatorName: 'Patrick Owner',
+    deviceName: 'POS-BACKOFFICE-01',
+    evidenceSummary: 'owner hadir fisik di toko dan otorisasi dicatat di buku operasional',
+  };
+}
+
+function recoveryInput(password = STRONG_RECOVERY_PASSWORD) {
+  return {
+    username: 'owner-recovery',
+    displayName: 'Owner Recovery',
+    password,
+    reason: 'owner lupa password dan tidak memiliki session aktif',
+  };
+}
+
+function auditRows(db: DatabaseSync): Array<Record<string, unknown>> {
+  return db.prepare('SELECT * FROM audit_events ORDER BY id').all() as Array<Record<string, unknown>>;
+}
+
+test('recovery creates owner access without deleting audit history', () => {
+  const db = openDb();
+  db.prepare("INSERT INTO audit_events(action, outcome, occurred_at) VALUES ('seed.event', 'success', ?)")
+    .run(new Date().toISOString());
+  const beforeAuditCount = auditRows(db).length;
+
+  const result = recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  assert.ok(result.userId.startsWith('usr_'));
+  assert.equal(auditRows(db).length, beforeAuditCount + 1);
+  const user = db.prepare('SELECT * FROM auth_users WHERE id = ?').get(result.userId) as Record<string, unknown>;
+  assert.equal(user.username, 'owner-recovery');
+  assert.equal(user.status, 'active');
+  assert.equal(user.must_change_password, 0);
+  assert.equal(verifyPassword(STRONG_RECOVERY_PASSWORD, String(user.password_verifier)), true);
+  const ownerRole = db.prepare(`
+    SELECT r.key
+    FROM auth_user_roles ur
+    JOIN auth_roles r ON r.id = ur.role_id
+    WHERE ur.user_id = ? AND r.key = 'owner' AND r.system = 1 AND r.active = 1
+  `).get(result.userId) as { key: string } | undefined;
+  assert.equal(ownerRole?.key, 'owner');
+
+  const event = db.prepare("SELECT * FROM audit_events WHERE action = 'auth.recovery.executed' ORDER BY id DESC").get() as Record<string, unknown>;
+  assert.match(String(event.reason), /lupa password/);
+  assert.equal(event.object_id, result.userId);
+  const rawAudit = JSON.stringify(event);
+  assert.equal(rawAudit.includes(STRONG_RECOVERY_PASSWORD), false);
+  assert.equal(rawAudit.includes(String(user.password_verifier)), false);
+});
+
+test('recovery re-enables an existing owner resets credentials and revokes every live session atomically', () => {
+  const db = openDb();
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier, must_change_password, auth_version, disabled_at, disabled_reason)
+    VALUES ('usr_existing', 'owner-recovery', 'Owner Lama', 'disabled', 'old-verifier', 1, 3, '2026-01-01T00:00:00.000Z', 'lost access')
+  `).run();
+  db.prepare(`
+    INSERT INTO auth_devices(id, name, type, status, secret_hash)
+    VALUES ('dev_recovery', 'Backoffice', 'backoffice', 'active', 'device-hash')
+  `).run();
+  const insertSession = db.prepare(`
+    INSERT INTO auth_sessions(id, user_id, device_id, token_hash, csrf_hash, auth_version, expires_at, idle_expires_at)
+    VALUES (?, 'usr_existing', 'dev_recovery', ?, ?, 3, '2099-01-01T00:00:00.000Z', '2099-01-01T01:00:00.000Z')
+  `);
+  insertSession.run('ses_one', 'token-one', 'csrf-one');
+  insertSession.run('ses_two', 'token-two', 'csrf-two');
+  const beforeAuditCount = auditRows(db).length;
+
+  const result = recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  assert.equal(result.userId, 'usr_existing');
+  assert.equal(auditRows(db).length, beforeAuditCount + 1);
+  const user = db.prepare('SELECT * FROM auth_users WHERE id = ?').get(result.userId) as Record<string, unknown>;
+  assert.equal(user.status, 'active');
+  assert.equal(user.disabled_at, null);
+  assert.equal(user.disabled_reason, null);
+  assert.equal(user.auth_version, 4);
+  assert.equal(user.must_change_password, 0);
+  assert.notEqual(user.password_verifier, 'old-verifier');
+  assert.equal(verifyPassword(STRONG_RECOVERY_PASSWORD, String(user.password_verifier)), true);
+
+  const sessions = db.prepare('SELECT id, revoked_at, revocation_reason FROM auth_sessions WHERE user_id = ? ORDER BY id').all(result.userId) as Array<Record<string, unknown>>;
+  assert.equal(sessions.length, 2);
+  for (const session of sessions) {
+    assert.equal(typeof session.revoked_at, 'string');
+    assert.equal(session.revocation_reason, 'owner-recovery');
+  }
+  const ownerAssignments = db.prepare(`
+    SELECT COUNT(*) AS count
+    FROM auth_user_roles ur
+    JOIN auth_roles r ON r.id = ur.role_id
+    WHERE ur.user_id = ? AND r.key = 'owner'
+  `).get(result.userId) as { count: number };
+  assert.equal(ownerAssignments.count, 1);
+
+  const event = db.prepare("SELECT * FROM audit_events WHERE action = 'auth.recovery.executed' ORDER BY id DESC").get() as Record<string, unknown>;
+  const before = JSON.parse(String(event.before_json)) as Record<string, unknown>;
+  const after = JSON.parse(String(event.after_json)) as Record<string, unknown>;
+  assert.equal(before.status, 'disabled');
+  assert.equal(before.authVersion, 3);
+  assert.equal(after.status, 'active');
+  assert.equal(after.authVersion, 4);
+  assert.equal(after.sessionsRevoked, 2);
+  assert.equal(after.created, false);
+});
+
+test('recovery rejects weak or static-looking passwords before mutating or auditing', () => {
+  for (const password of ['admin', 'password123456', 'owner123456789']) {
+    const db = openDb();
+    const beforeAuditCount = auditRows(db).length;
+    assert.throws(() => recoverOwnerAccess(db, recoveryInput(password), operatorContext()), /password/);
+    assert.equal(auditRows(db).length, beforeAuditCount);
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
+  }
+});
+
+test('recovery refuses to copy the new password into forensic free text', () => {
+  const cases: Array<{ input?: ReturnType<typeof recoveryInput>; context?: RecoveryOperatorContext }> = [
+    { input: { ...recoveryInput(), reason: `password baru adalah ${STRONG_RECOVERY_PASSWORD}` } },
+    { context: { ...operatorContext(), evidenceSummary: `disalin dari ${STRONG_RECOVERY_PASSWORD}` } },
+  ];
+  for (const testCase of cases) {
+    const db = openDb();
+    assert.throws(
+      () => recoverOwnerAccess(db, testCase.input ?? recoveryInput(), testCase.context ?? operatorContext()),
+      /password.*free text|free text.*password/,
+    );
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
+    assert.equal(auditRows(db).length, 0);
+  }
+});
+
+test('audit write failure rolls back the entire recovery mutation', () => {
+  const db = openDb();
+  db.exec("CREATE TRIGGER reject_audit_test BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit forced failure'); END");
+
+  assert.throws(() => recoverOwnerAccess(db, recoveryInput(), operatorContext()), /audit forced failure/);
+
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_user_roles').get()?.count, 0);
+  assert.equal(auditRows(db).length, 0);
+});
+
+test('forensic audit records claimed physical operator context without forging an authenticated actor', () => {
+  const db = openDb();
+
+  const result = recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  const event = db.prepare("SELECT * FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  assert.equal(event.actor_user_id, null);
+  assert.equal(event.actor_session_id, null);
+  assert.equal(event.actor_device_id, null);
+  assert.equal(event.is_remote, null);
+  assert.equal(event.object_type, 'auth_user');
+  assert.equal(event.object_id, result.userId);
+  assert.equal(event.outcome, 'success');
+  const after = JSON.parse(String(event.after_json)) as { physicalOperator?: Record<string, unknown>; password?: unknown; passwordVerifier?: unknown };
+  assert.deepEqual(after.physicalOperator, operatorContext());
+  assert.equal(after.password, undefined);
+  assert.equal(after.passwordVerifier, undefined);
+});

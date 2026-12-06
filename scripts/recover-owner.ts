@@ -293,6 +293,11 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
     const existing = canonicalMatches[0];
 
     if (existing) {
+      assertPasswordAbsentFromFreeText(input.password, [
+        existing.username,
+        existing.display_name,
+        existing.disabled_reason ?? '',
+      ]);
       const before = existingUserSnapshot(db, existing);
       const liveSessions = db.prepare('SELECT COUNT(*) AS count FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL')
         .get(existing.id) as { count: number };

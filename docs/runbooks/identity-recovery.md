@@ -1,0 +1,139 @@
+# Runbook: Recovery Owner Lokal
+
+Runbook ini adalah satu-satunya jalur break-glass resmi untuk memulihkan akses owner KasirSendiri. Jalur ini sengaja tidak memakai master password, static recovery code, vendor superuser, atau credential yang disimpan di repository.
+
+## Kapan dipakai
+
+Gunakan hanya bila salah satu kondisi ini benar:
+
+- owner lupa password dan tidak punya session aktif yang dapat dipakai untuk reset normal;
+- akun owner ter-disable/ter-suspend secara keliru dan jalur admin normal tidak tersedia;
+- tidak ada owner aktif lain yang dapat melakukan reset melalui UI/API yang teraudit.
+
+Jangan gunakan untuk reset rutin. Reset rutin dilakukan lewat UI admin berpermission atau fitur ganti credential sendiri.
+
+## Batas keamanan yang harus dipahami
+
+- Command hanya boleh dijalankan dari terminal lokal interaktif pada mesin instalasi. Jangan jalankan melalui SSH, RDP, remote automation, pipe, script deployment, atau shell non-interactive.
+- CLI menolak stdin/stdout non-TTY, tetapi software **tidak dapat membuktikan** kehadiran fisik. Owner tetap harus menilai bukti operasional.
+- Frasa konfirmasi bukan rahasia dan bukan credential. Ia hanya acknowledgement bahwa operator memahami akibat tindakan.
+- Audit append-only adalah kontrol aplikasi, bukan bukti tamper-proof terhadap attacker yang sudah menguasai OS/database. Attacker dengan kontrol penuh mesin dapat mengubah file database di luar aplikasi. Iterasi hash chaining/off-device copy belum menjadi klaim V1.
+- Recovery tidak menghapus audit, journal, dokumen bisnis, atau jejak lockout sebelumnya.
+
+## Bukti operasional yang owner harus siapkan
+
+Software tidak dapat menentukan sendiri bukti apa yang cukup. Sebelum insiden terjadi, owner harus menetapkan standar bukti toko. Rekomendasi minimum adalah dua bukti independen, misalnya:
+
+1. owner atau delegasi tertulis hadir fisik di mesin instalasi;
+2. identitas orang diverifikasi oleh owner/manager tanpa menyalin nomor identitas penuh;
+3. label aset/hostname device dicocokkan dengan catatan inventaris;
+4. waktu kejadian dapat dikorelasikan dengan CCTV, buku shift, atau catatan buka/tutup toko;
+5. alasan recovery dan saksi dicatat di buku operasional.
+
+Field `Bukti kehadiran/otorisasi ringkas` di CLI harus berisi ringkasan bukti tersebut, bukan data sensitif. Jangan menuliskan password, PIN, session token, nomor identitas penuh, atau scan dokumen.
+
+## Persiapan
+
+1. Pastikan operator memang berada di terminal lokal mesin instalasi atau console fisik yang sah menurut kebijakan owner.
+2. Hentikan server/API KasirSendiri dengan cara operasional normal agar database tidak sedang dipakai aktif.
+3. Pastikan path database benar. Default deployment development adalah `artifacts/kasir-sendiri.db`; jika deployment memakai `KASIR_DB`, gunakan file yang sama persis.
+4. Bila owner menghendaki forensic preimage, buat copy database terlebih dahulu ke media owner-controlled yang terenkripsi/terbatas. Jangan taruh copy produksi di folder publik atau repository.
+5. Siapkan passphrase baru yang unik untuk owner. Panjang minimum mengikuti `password.minLength` installation (default 12 karakter). Jangan memakai password lama, password admin umum, nama toko, nama owner, atau contoh dari dokumentasi mana pun.
+
+## Langkah exact
+
+Dari root instalasi aplikasi:
+
+```bash
+npm run recovery:owner -- --db artifacts/kasir-sendiri.db
+```
+
+Jika file database berada di path lain, ganti hanya nilai `--db`. Password **tidak pernah** boleh diberikan sebagai argument, environment variable, file answer, pipe, atau here-doc.
+
+CLI akan meminta frasa ini persis, termasuk huruf besar dan spasi:
+
+```text
+SAYA BERTANGGUNG JAWAB ATAS PEMULIHAN OWNER INI
+```
+
+Kemudian isi prompt berikut:
+
+1. `Nama operator fisik` — nama manusia yang menjalankan command.
+2. `Bukti kehadiran/otorisasi ringkas` — ringkasan bukti operasional; bukan data sensitif.
+3. `Label device fisik` — kosongkan untuk memakai hostname mesin, atau isi label aset toko.
+4. `Username owner yang dipulihkan/dibuat` — username owner yang kehilangan akses. Bila username belum ada, CLI membuat akun owner baru.
+5. `Display name owner` — nama tampilan manusia pemilik akun.
+6. `Alasan recovery` — alasan singkat yang layak tampil di audit.
+7. `Password owner baru` — ketik manual; input tidak ditampilkan.
+8. `Ulangi password owner baru` — ketik ulang manual; input tidak ditampilkan.
+
+Jika berhasil, CLI hanya mencetak user id, username, dan pengingat tindak lanjut. CLI tidak mencetak password.
+
+## Apa yang diubah dan apa yang tercatat
+
+Dalam satu transaksi database, recovery:
+
+- membuat user owner baru bila username belum ada, atau mengaktifkan kembali user existing yang username-nya cocok case-insensitive;
+- menulis verifier scrypt untuk password baru, tanpa menyimpan plaintext;
+- memastikan assignment system role `owner` di `auth_user_roles` tanpa menghapus role lain yang sudah ada;
+- menetapkan `must_change_password=0` karena credential baru baru saja dipilih operator pada terminal lokal;
+- menaikkan `auth_version` untuk user existing;
+- merevoke semua session user tersebut yang masih aktif dengan reason `owner-recovery`;
+- menulis satu audit event `auth.recovery.executed` dengan outcome `success`.
+
+Audit mencatat waktu server, object user, reason, before/after status akses, role, auth version, jumlah session yang direvoke, serta ringkasan operator/device/evidence. `actor_user_id` sengaja `NULL` karena operator break-glass belum terautentikasi sebagai user aplikasi; mengisi actor seolah-olah owner yang menjalankan command akan menjadi forensic false attribution.
+
+Audit tidak boleh berisi password, PIN, session token, device secret, atau verifier. Bila audit write gagal, seluruh recovery rollback dan tidak ada akses yang berubah.
+
+## Batasan perubahan yang disengaja
+
+Agar tidak menghapus evidence atau menimpa konfigurasi di luar kebutuhan recovery, command ini **tidak**:
+
+- membuat device enrollment baru atau session login otomatis;
+- merevoke device atau session milik user lain;
+- mengubah/menghapus PIN yang sudah ada;
+- membersihkan `auth_login_throttle` atau jejak lockout;
+- mengubah location scope, user permission override, atau role selain memastikan system role `owner` terpasang;
+- memperbaiki database yang sudah dimanipulasi langsung di luar aplikasi.
+
+Konsekuensinya, setelah recovery owner masih harus login dari device yang sudah enrolled dan active. Jika seluruh device valid sudah hilang/revoked atau login throttle masih aktif, jangan mengedit database manual; ikuti bagian kegagalan di bawah dan buat keputusan insiden owner yang teraudit.
+
+## Setelah recovery berhasil
+
+Lakukan segera, bukan ditunda:
+
+1. Start ulang server/API dengan cara operasional normal.
+2. Login sebagai owner dari device enrolled yang active memakai password baru.
+3. Buka audit dan verifikasi event `auth.recovery.executed`: operator, device, evidence, reason, before/after, serta waktu harus cocok dengan kejadian nyata.
+4. Review audit sebelum event recovery: login failure, device revoke, permission change, user disable, authorization denied, dan event mencurigakan lain.
+5. Revoke device/session yang tidak dikenali. Recovery hanya merevoke session milik user yang dipulihkan, bukan seluruh sistem.
+6. Jika orang selain owner mengetik password di CLI, owner wajib segera mengganti password sendiri melalui fitur change-secret. `must_change_password` tetap `0` oleh desain karena password baru dipilih saat recovery; rotasi ini adalah kontrol operasional terhadap exposure manusia, bukan tanda password disimpan plaintext.
+7. Review PIN pada akun owner. Recovery tidak menghapus PIN; bila compromise dicurigai, clear/rotate PIN secara eksplisit.
+8. Review location scope, permission override, role assignment, dan konfigurasi auth yang relevan. Jangan menganggap recovery memperbaiki konfigurasi selain owner role assignment.
+9. Simpan catatan insiden: siapa operator, siapa owner/witness, mengapa recovery dibutuhkan, device apa, apa yang diverifikasi, dan tindakan follow-up.
+
+## Yang tidak boleh dilakukan
+
+- Jangan mengetik password sebagai CLI argument, environment variable, shell history, file, chat, screenshot, ticket, atau output log.
+- Jangan memakai pipe, here-doc, `echo password | ...`, CI/CD, remote script, SSH, RDP, atau automation non-interactive.
+- Jangan memakai password contoh, password bersama, `admin`, `password`, nama toko, nama owner, atau credential yang pernah dipakai.
+- Jangan membuat static recovery code, master password, hidden backdoor, vendor superuser, atau user darurat tanpa audit.
+- Jangan edit/delete audit, movement/journal, dokumen bisnis, throttle, atau session history langsung lewat SQLite untuk “mempercepat” recovery.
+- Jangan menonaktifkan trigger immutability atau menghapus failing audit agar command berhasil.
+- Jangan menyalin database produksi ke media yang tidak owner-controlled.
+- Jangan menganggap frasa konfirmasi sebagai rahasia; ia hanya acknowledgement publik.
+
+## Kegagalan umum
+
+| Gejala | Makna | Tindakan |
+|---|---|---|
+| `piped and non-interactive shells are refused` | stdin/stdout bukan TTY | Jalankan manual dari terminal lokal interaktif; jangan coba bypass. |
+| `database file does not exist` | path `--db` salah atau file belum dibuat | Hentikan. Verifikasi path deployment. Jangan biarkan typo membuat database kosong baru. |
+| `confirmation phrase mismatch` | frasa tidak persis | Ulangi command dan ketik frasa exact. Ini bukan password. |
+| `password confirmation does not match` | dua input password berbeda | Tidak ada mutasi. Ulangi dan ketik passphrase baru dua kali dengan hati-hati. |
+| `password must ...` | password terlalu pendek atau termasuk denylist static/common | Tidak ada mutasi. Pilih passphrase unik yang memenuhi policy. |
+| database locked/busy | server/proses lain masih menulis | Stop server normal, tunggu lock lepas, lalu ulangi. Jangan kill/ubah file journal sembarangan. |
+| `system owner role is unavailable` | role system owner hilang/nonaktif/corrupt | Hentikan recovery, preserve database/audit sebagai evidence, dan eskalasikan sebagai insiden integritas. Jangan repair manual tanpa keputusan owner. |
+| audit write/database readonly gagal | kontrol atomic sedang bekerja | Jangan bypass. Perbaiki permission/integritas storage secara operasional lalu ulangi. |
+| login masih locked setelah recovery | throttle lama sengaja tidak dihapus | Tunggu lockout expiry atau tangani sebagai insiden dengan audit; jangan hapus evidence throttle manual. |
+| tidak ada device enrolled active | recovery akun saja tidak cukup untuk login | Jangan edit database manual. Ini batas V1; owner harus memutuskan prosedur device re-enrollment/insiden lanjutan secara eksplisit. |

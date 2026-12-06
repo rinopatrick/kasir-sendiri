@@ -334,6 +334,18 @@ export function evaluateCustomerCredit(db: DatabaseSync, actor: ActorContext, cu
   });
 }
 
+export function listCustomers(db: DatabaseSync, actor: ActorContext, query: Record<string, unknown> = {}): Array<Omit<CustomerView, 'creditPolicy'> & { creditEnabled: boolean; holdActive: boolean }> {
+  assertCapability(db, actor, 'customer.read');
+  const q = typeof query.q === 'string' ? query.q.trim() : '';
+  const rows = db.prepare(`SELECT * FROM customers WHERE (? = '' OR display_name LIKE ? COLLATE NOCASE OR code LIKE ? COLLATE NOCASE OR phone LIKE ?) ORDER BY display_name COLLATE NOCASE LIMIT 200`)
+    .all(q, `%${q}%`, `%${q}%`, `%${q}%`) as Row[];
+  return rows.map((row) => {
+    const view = customerView(db, row);
+    const { creditPolicy, ...base } = view;
+    return { ...base, creditEnabled: creditPolicy.creditEnabled, holdActive: creditPolicy.holdActive };
+  });
+}
+
 export function getCustomerDetail(db: DatabaseSync, actor: ActorContext, customerId: string) {
   assertCapability(db, actor, 'customer.read');
   const customer = customerView(db, one(db, 'SELECT * FROM customers WHERE id = ?', customerId));

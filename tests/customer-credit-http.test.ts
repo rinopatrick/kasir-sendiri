@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import type { AddressInfo } from 'node:net';
+import { request, type Server } from 'node:http';
+import { applyMigrations } from '../src/db/schema.ts';
+import { createServer } from '../src/server/http.ts';
+import { ensureDevSeed } from '../src/server/seed.ts';
+
+async function fixture() {
+  const db = new DatabaseSync(':memory:'); applyMigrations(db); ensureDevSeed(db);
+  const server = createServer(db);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { db, server, port: (server.address() as AddressInfo).port };
+}
+function call(port: number, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: any; headers: Record<string, unknown> }> {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? '' : JSON.stringify(body);
+    const req = request({ host: '127.0.0.1', port, path, method, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), ...headers } }, (res) => {
+      let text = ''; res.on('data', (chunk) => { text += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, json: text ? JSON.parse(text) : null, headers: res.headers }));
+    });
+    req.on('error', reject); req.end(payload);
+  });
+}
+async function close(server: Server) { server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())); }
+function cookies(headers: Record<string, unknown>): string {
+  const value = headers['set-cookie'];
+  return Array.isArray(value) ? value.map((cookie) => String(cookie).split(';')[0]).join('; ') : '';
+}
+async function ownerAuth(port: number) {
+  const boot = await call(port, 'POST', '/api/auth/bootstrap-owner', { username: 'owner', displayName: 'Owner', password: 'owner test password', deviceName: 'owner device', locationId: 1 });
+  assert.equal(boot.status, 201);
+  return { cookie: cookies(boot.headers), 'x-csrf-token': boot.json.csrfToken };
+}
+
+test('customer inline API enforces authentication and csrf then creates minimal customer', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    assert.equal((await call(port, 'GET', '/api/customers')).status, 401);
+    const auth = await ownerAuth(port);
+    const noCsrf = await call(port, 'POST', '/api/customers/inline', { displayName: 'HTTP Customer', phone: '0812' }, { cookie: auth.cookie });
+    assert.equal(noCsrf.status, 403);
+    const created = await call(port, 'POST', '/api/customers/inline', { displayName: 'HTTP Customer', phone: '0812' }, auth);
+    assert.equal(created.status, 200);
+    assert.equal(created.json.source, 'cashier_inline');
+    assert.equal(created.json.creditPolicy.creditEnabled, false);
+    assert.equal((await call(port, 'GET', `/api/customers/${created.json.id}`, undefined, auth)).status, 200);
+    assert.equal((db.prepare('SELECT COUNT(*) AS count FROM customers').get() as { count: number }).count, 1);
+  } finally { await close(server); db.close(); }
+});
+
+test('customer policy hold and evaluation routes wire actor-derived service operations', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    const auth = await ownerAuth(port);
+    const created = await call(port, 'POST', '/api/customers/inline', { displayName: 'Credit HTTP' }, auth);
+    const id = created.json.id;
+    const policy = await call(port, 'PATCH', `/api/customers/${id}/credit-policy`, { creditEnabled: true, defaultDueDays: 10 }, auth);
+    assert.equal(policy.status, 200);
+    assert.equal(policy.json.creditEnabled, true);
+    const hold = await call(port, 'POST', `/api/customers/${id}/hold`, { active: true, reason: 'dokumen kurang' }, auth);
+    assert.equal(hold.status, 200);
+    assert.equal(hold.json.holdActive, true);
+    const evaluation = await call(port, 'POST', `/api/customers/${id}/credit-evaluation`, {
+      proposedFinancedAmountMinor: '1000', transactionDate: '2026-01-20', dueDate: '2026-01-30', sourceDocumentHash: 'f'.repeat(64), openDocuments: [],
+    }, auth);
+    assert.equal(evaluation.status, 200);
+    assert.equal(evaluation.json.decision, 'blocked');
+    assert.equal(evaluation.json.approvalCanOverride, false);
+    assert.equal((db.prepare('SELECT COUNT(*) AS count FROM customer_credit_evaluations').get() as { count: number }).count, 1);
+    const bad = await call(port, 'POST', `/api/customers/${id}/credit-evaluation`, {
+      proposedFinancedAmountMinor: '10.5', transactionDate: '2026-01-20', dueDate: '2026-01-30', sourceDocumentHash: 'f'.repeat(64), openDocuments: [],
+    }, auth);
+    assert.equal(bad.status, 400);
+    assert.equal(bad.json.code, 'validation');
+  } finally { await close(server); db.close(); }
+});

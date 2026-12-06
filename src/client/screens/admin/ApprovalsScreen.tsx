@@ -138,7 +138,7 @@ function SaleOverrideSummary({ approval, items }: { approval: ApprovalRecord; it
       <div><dt>Lokasi payload</dt><dd>{String(approval.payloadSnapshot.locationId ?? approval.requesterLocationId ?? '—')}</dd></div>
       <div><dt>Sesi laci</dt><dd>{String(approval.payloadSnapshot.cashSessionId ?? '—')}</dd></div>
     </dl>
-    <table className="dense-table small">
+    <div className="table-scroll"><table className="dense-table small">
       <thead><tr><th>Item</th><th className="num">Qty</th><th className="num">Harga list</th><th className="num">Harga diminta</th><th className="num">Diskon</th><th className="num">Selisih server</th><th>Efek</th></tr></thead>
       <tbody>{result.view.lines.map((line, index) => <tr key={`${line.itemId}-${index}`}>
         <td>{itemReferenceLabel(line.itemId, items)}<br /><code>{line.itemId}</code></td>
@@ -149,16 +149,16 @@ function SaleOverrideSummary({ approval, items }: { approval: ApprovalRecord; it
         <td className="num strong">{line.discountMinorText}</td>
         <td>{line.effectLabel}</td>
       </tr>)}</tbody>
-    </table>
+    </table></div>
     <h4>Pembayaran terikat payload</h4>
-    <table className="dense-table small">
+    <div className="table-scroll"><table className="dense-table small">
       <thead><tr><th>Kanal</th><th>Bank</th><th className="num">Nominal</th></tr></thead>
       <tbody>{result.view.payments.map((payment, index) => <tr key={`${payment.channelCode}-${index}`}>
         <td><code>{payment.channelCode}</code></td>
         <td>{payment.bankId === null ? '—' : `bank ID ${payment.bankId}`}</td>
         <td className="num">{payment.amountText}</td>
       </tr>)}</tbody>
-    </table>
+    </table></div>
   </section>;
 }
 
@@ -321,7 +321,7 @@ export function ApprovalsScreen({ me, locations, items, routeSearch, operational
           </label>)}
         </div>
         {queueLoading && queue.length === 0 && <p className="loading" role="status">Memuat antrean approval…</p>}
-        {queue.length > 0 && <table className="dense-table small">
+        {queue.length > 0 && <div className="table-scroll"><table className="dense-table small">
           <thead><tr><th>Diminta</th><th>Aksi</th><th>Peminta</th><th>Lokasi</th><th>Kedaluwarsa</th><th>Aksi layar</th></tr></thead>
           <tbody>{queue.map((approval) => <tr key={approval.id} className={approval.id === selectedApprovalId ? 'admin-row-selected' : undefined}>
             <td>{formatDateTime(approval.requestedAt)}<br /><code>{approval.id}</code></td>
@@ -331,7 +331,7 @@ export function ApprovalsScreen({ me, locations, items, routeSearch, operational
             <td>{formatDateTime(approval.expiresAt)}</td>
             <td><button type="button" aria-label={`Buka detail approval ${approval.id}`} onClick={() => selectApproval(approval.id)}>Detail</button></td>
           </tr>)}</tbody>
-        </table>}
+        </table></div>}
         {!queueLoading && queue.length === 0 && !queueError && <p className="empty-state">Tidak ada approval {approvalStatusLabel(statusFilter)} dalam scope keputusan akun ini.</p>}
       </div>
 

@@ -49,6 +49,7 @@ export function AuditScreen({ me, locations, routeSearch, operationalCatalogsLoa
   const [error, setError] = useState<string | null>(null);
   const [filterError, setFilterError] = useState<string | null>(null);
   const filterSubmitRef = useRef<HTMLButtonElement | null>(null);
+  const suppressNextRouteEffectRef = useRef(false);
   const selectedRowButtonRef = useRef<HTMLButtonElement | null>(null);
   const { detailHeadingRef, focusDetailSoon } = useAdminDetailFocus();
 
@@ -77,6 +78,10 @@ export function AuditScreen({ me, locations, routeSearch, operationalCatalogsLoa
   }, []);
 
   useEffect(() => {
+    if (suppressNextRouteEffectRef.current) {
+      suppressNextRouteEffectRef.current = false;
+      return;
+    }
     const nextDraft = auditFilterDraftFromSearch(routeSearch);
     setDraft(nextDraft);
     void executeSearch(nextDraft);
@@ -113,8 +118,14 @@ export function AuditScreen({ me, locations, routeSearch, operationalCatalogsLoa
 
   function resetFilters(): void {
     setDraft(emptyAuditFilterDraft);
-    if (routeSearch !== '') window.location.hash = '#/audit';
-    else void executeSearch(emptyAuditFilterDraft);
+    if (routeSearch !== '') {
+      // This reset initiated the hash transition itself. Applying the empty
+      // draft and search immediately avoids a race where the hash effect could
+      // overwrite keystrokes made while the transition is being delivered.
+      suppressNextRouteEffectRef.current = true;
+      window.location.hash = '#/audit';
+    }
+    void executeSearch(emptyAuditFilterDraft);
     window.setTimeout(() => filterSubmitRef.current?.focus(), 0);
   }
 
@@ -168,7 +179,7 @@ export function AuditScreen({ me, locations, routeSearch, operationalCatalogsLoa
     <div className="admin-layout">
       <div className="admin-list-panel">
         <div className="admin-section-heading"><h2>Event audit</h2>{loading && <p className="loading" role="status">Memuat audit…</p>}</div>
-        {events.length > 0 && <table className="dense-table small">
+        {events.length > 0 && <div className="table-scroll"><table className="dense-table small">
           <thead><tr><th>Seq</th><th>Waktu</th><th>Actor</th><th>Device</th><th>Action</th><th>Object</th><th>Outcome</th><th>Aksi</th></tr></thead>
           <tbody>{events.map((event) => <tr key={event.id} className={event.id === selectedEventId ? 'admin-row-selected' : undefined}>
             <td className="num">{event.id}</td>
@@ -185,7 +196,7 @@ export function AuditScreen({ me, locations, routeSearch, operationalCatalogsLoa
               onClick={() => selectEvent(event.id)}
             >Detail</button></td>
           </tr>)}</tbody>
-        </table>}
+        </table></div>}
         {!loading && events.length === 0 && !error && !filterError && <p className="empty-state">Tidak ada event audit yang cocok dengan filter.</p>}
       </div>
 

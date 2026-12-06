@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { hashPassword, hashPin, verifyPassword } from '../src/identity/credentials.ts';
+import { loginWithPassword } from '../src/identity/session-service.ts';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -290,6 +292,121 @@ test('recovery refuses to copy the new password into audited identifiers', () =>
     assert.throws(
       () => recoverOwnerAccess(db, input, operatorContext()),
       /password.*free text|free text.*password/,
+    );
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
+    assert.equal(auditRows(db).length, 0);
+  }
+});
+
+function insertActiveLoginDevice(db: DatabaseSync, deviceId = 'dev_login', deviceSecret = 'login-device-secret'): string {
+  db.prepare(`
+    INSERT INTO auth_devices(id, name, type, status, secret_hash)
+    VALUES (?, 'Login Test Device', 'backoffice', 'active', ?)
+  `).run(deviceId, createHash('sha256').update(deviceSecret, 'utf8').digest('hex'));
+  return deviceSecret;
+}
+
+test('recovery stores compatibility-normalized usernames in a login-usable canonical form', () => {
+  const db = openDb();
+  const deviceSecret = insertActiveLoginDevice(db);
+
+  const result = recoverOwnerAccess(db, {
+    ...recoveryInput(),
+    username: 'ＯＷＮＥＲ-ｒｅｃｏｖｅｒｙ',
+  }, operatorContext());
+
+  const user = db.prepare('SELECT username FROM auth_users WHERE id = ?').get(result.userId) as Record<string, unknown>;
+  assert.equal(user.username, 'owner-recovery');
+  const session = loginWithPassword(db, {
+    username: 'ｏｗｎｅｒ-RECOVERY',
+    password: STRONG_RECOVERY_PASSWORD,
+    deviceSecret,
+  });
+  assert.equal(session.userId, result.userId);
+});
+
+test('recovery re-enables legacy Unicode-equivalent usernames instead of creating a duplicate identity', () => {
+  const db = openDb();
+  const deviceSecret = insertActiveLoginDevice(db);
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier)
+    VALUES ('usr_unicode_legacy', 'ＯＷＮＥＲ', 'Owner Lama', 'disabled', 'old-verifier')
+  `).run();
+
+  const result = recoverOwnerAccess(db, { ...recoveryInput(), username: 'owner' }, operatorContext());
+
+  assert.equal(result.userId, 'usr_unicode_legacy');
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 1);
+  const user = db.prepare('SELECT username, status FROM auth_users WHERE id = ?').get(result.userId) as Record<string, unknown>;
+  assert.equal(user.username, 'owner');
+  assert.equal(user.status, 'active');
+  const session = loginWithPassword(db, {
+    username: 'OWNER',
+    password: STRONG_RECOVERY_PASSWORD,
+    deviceSecret,
+  });
+  assert.equal(session.userId, result.userId);
+});
+
+test('recovery treats composed and decomposed Unicode usernames as one identity', () => {
+  const db = openDb();
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier)
+    VALUES ('usr_composed', 'Café-owner', 'Owner Lama', 'disabled', 'old-verifier')
+  `).run();
+
+  const result = recoverOwnerAccess(db, { ...recoveryInput(), username: 'cafe\u0301-owner' }, operatorContext());
+
+  assert.equal(result.userId, 'usr_composed');
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 1);
+  const user = db.prepare('SELECT username FROM auth_users WHERE id = ?').get(result.userId) as Record<string, unknown>;
+  assert.equal(user.username, 'café-owner');
+});
+
+test('recovery refuses ambiguous canonical username collisions without mutating either account', () => {
+  const db = openDb();
+  const insert = db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier)
+    VALUES (?, ?, 'Owner Lama', 'disabled', 'old-verifier')
+  `);
+  insert.run('usr_unicode_wide', 'ＯＷＮＥＲ');
+  insert.run('usr_unicode_ascii', 'owner');
+
+  assert.throws(
+    () => recoverOwnerAccess(db, { ...recoveryInput(), username: 'owner' }, operatorContext()),
+    /canonical username collision|ambiguous username/i,
+  );
+  const users = db.prepare('SELECT id, status, password_verifier FROM auth_users ORDER BY id').all() as Array<Record<string, unknown>>;
+  assert.equal(users.length, 2);
+  for (const user of users) {
+    assert.equal(user.status, 'disabled');
+    assert.equal(user.password_verifier, 'old-verifier');
+  }
+  assert.equal(auditRows(db).length, 0);
+});
+
+test('recovery re-enables existing usernames at the administrative 128-character boundary', () => {
+  const db = openDb();
+  const username = 'x'.repeat(128);
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier)
+    VALUES ('usr_long_name', ?, 'Owner Lama', 'disabled', 'old-verifier')
+  `).run(username);
+
+  const result = recoverOwnerAccess(db, { ...recoveryInput(), username }, operatorContext());
+
+  assert.equal(result.userId, 'usr_long_name');
+  const user = db.prepare('SELECT username, status FROM auth_users WHERE id = ?').get(result.userId) as Record<string, unknown>;
+  assert.equal(user.username, username);
+  assert.equal(user.status, 'active');
+});
+
+test('recovery rejects usernames that exceed administrative length or contain controls', () => {
+  for (const username of ['x'.repeat(129), `owner${'\u0001'}recovery`]) {
+    const db = openDb();
+    assert.throws(
+      () => recoverOwnerAccess(db, { ...recoveryInput(), username }, operatorContext()),
+      /username/,
     );
     assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
     assert.equal(auditRows(db).length, 0);

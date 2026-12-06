@@ -251,6 +251,11 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
     const existing = canonicalMatches[0];
 
     if (existing) {
+      assertPasswordAbsentFromFreeText(input.password, [
+        existing.username,
+        existing.display_name,
+        existing.disabled_reason ?? '',
+      ]);
       if (verifyPassword(input.password, existing.password_verifier)) {
         throw new Error('password must not reuse the current password');
       }

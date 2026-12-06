@@ -231,6 +231,30 @@ test('recovery refuses to copy the new password into forensic free text', () => 
   }
 });
 
+test('recovery refuses a new password already present in pre-existing audited free text', () => {
+  const cases = [
+    { column: 'display_name', value: STRONG_RECOVERY_PASSWORD },
+    { column: 'disabled_reason', value: `lockout note ${STRONG_RECOVERY_PASSWORD}` },
+  ];
+  for (const testCase of cases) {
+    const db = openDb();
+    db.prepare(`
+      INSERT INTO auth_users(id, username, display_name, status, password_verifier, disabled_reason)
+      VALUES ('usr_old_free_text', 'owner-recovery', 'Owner Lama', 'disabled', 'old-verifier', NULL)
+    `).run();
+    db.prepare(`UPDATE auth_users SET ${testCase.column} = ? WHERE id = 'usr_old_free_text'`).run(testCase.value);
+
+    assert.throws(
+      () => recoverOwnerAccess(db, recoveryInput(), operatorContext()),
+      /password.*free text|free text.*password/,
+    );
+    const user = db.prepare('SELECT status, password_verifier FROM auth_users WHERE id = ?').get('usr_old_free_text') as Record<string, unknown>;
+    assert.equal(user.status, 'disabled');
+    assert.equal(user.password_verifier, 'old-verifier');
+    assert.equal(auditRows(db).length, 0);
+  }
+});
+
 test('audit write failure rolls back the entire recovery mutation', () => {
   const db = openDb();
   db.exec("CREATE TRIGGER reject_audit_test BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit forced failure'); END");

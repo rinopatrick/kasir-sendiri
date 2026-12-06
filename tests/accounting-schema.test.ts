@@ -35,7 +35,7 @@ test('seed COA contains required system accounts including opening balance equit
   const db = openDb();
   const rows = db.prepare('SELECT code, type, normal_balance, is_system, active FROM accounting_accounts ORDER BY code').all() as Array<Record<string, unknown>>;
   const byCode = new Map(rows.map((row) => [String(row.code), row]));
-  for (const code of ['1000', '1010', '1020', '1030', '1100', '1200', '2000', '2100', '2200', '3000', '3900', '4000', '4100', '5000', '5100', '5200', '5300']) {
+  for (const code of ['1000', '1010', '1020', '1030', '1100', '1200', '1300', '2000', '2100', '2200', '3000', '3900', '4000', '4100', '5000', '5100', '5200', '5300']) {
     assert.ok(byCode.has(code), `${code} missing`);
     assert.equal(Number(byCode.get(code)?.is_system), 1);
     assert.equal(Number(byCode.get(code)?.active), 1);

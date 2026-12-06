@@ -15,6 +15,7 @@ export const SEED_ACCOUNTS: readonly SeedAccountDefinition[] = Object.freeze([
   { code: '1030', name: 'Kas dalam Perjalanan / Cash in Transit', type: 'asset', normalBalance: 'debit', allowManualPosting: false },
   { code: '1100', name: 'Piutang Usaha / Accounts Receivable', type: 'asset', normalBalance: 'debit', allowManualPosting: false },
   { code: '1200', name: 'Persediaan Barang Dagang', type: 'asset', normalBalance: 'debit', allowManualPosting: false },
+  { code: '1300', name: 'Uang Muka Pemasok / Supplier Deposit', type: 'asset', normalBalance: 'debit', allowManualPosting: false },
   { code: '2000', name: 'Utang Usaha / Accounts Payable', type: 'liability', normalBalance: 'credit', allowManualPosting: false },
   { code: '2100', name: 'PPN Keluaran', type: 'liability', normalBalance: 'credit', allowManualPosting: false },
   { code: '2200', name: 'Deposit Pelanggan', type: 'liability', normalBalance: 'credit', allowManualPosting: false },
@@ -28,4 +29,4 @@ export const SEED_ACCOUNTS: readonly SeedAccountDefinition[] = Object.freeze([
   { code: '5300', name: 'Selisih Kas Short/Over', type: 'expense', normalBalance: 'debit', allowManualPosting: false },
 ]);
 
-export const CONTROL_ACCOUNT_CODES = Object.freeze(['1100', '1200', '2000', '2200']);
+export const CONTROL_ACCOUNT_CODES = Object.freeze(['1100', '1200', '1300', '2000', '2200']);

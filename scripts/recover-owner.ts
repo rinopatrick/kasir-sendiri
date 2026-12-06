@@ -21,6 +21,7 @@ export interface RecoveryInput {
 export interface RecoveryOperatorContext {
   operatorName: string;
   deviceName: string;
+  observedHostname: string;
   evidenceSummary: string;
 }
 
@@ -43,7 +44,7 @@ interface ExistingUserRow {
 }
 
 const INPUT_KEYS = ['username', 'displayName', 'password', 'reason'] as const;
-const OPERATOR_CONTEXT_KEYS = ['operatorName', 'deviceName', 'evidenceSummary'] as const;
+const OPERATOR_CONTEXT_KEYS = ['operatorName', 'deviceName', 'observedHostname', 'evidenceSummary'] as const;
 const USERNAME_MAX_LENGTH = 128;
 const USERNAME_CONTROL_PATTERN = /[\u0000-\u001f\u007f]/u;
 const SESSION_REVOCATION_REASON = 'owner-recovery';
@@ -143,6 +144,7 @@ function validateOperatorContext(context: RecoveryOperatorContext): RecoveryOper
   return {
     operatorName: nonEmptyString(context.operatorName, 'operatorName', 200),
     deviceName: nonEmptyString(context.deviceName, 'deviceName', 200),
+    observedHostname: nonEmptyString(context.observedHostname, 'observedHostname', 200),
     evidenceSummary: nonEmptyString(context.evidenceSummary, 'evidenceSummary', 500),
   };
 }
@@ -220,6 +222,7 @@ function physicalOperatorAudit(operator: RecoveryOperatorContext): Record<string
   return {
     operatorName: operator.operatorName,
     deviceName: operator.deviceName,
+    observedHostname: operator.observedHostname,
     evidenceSummary: operator.evidenceSummary,
   };
 }
@@ -250,6 +253,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
     input.reason,
     operator.operatorName,
     operator.deviceName,
+    operator.observedHostname,
     operator.evidenceSummary,
   ]);
   const passwordVerifier = hashPassword(input.password, readPasswordMinLengthPolicy(db));
@@ -566,6 +570,7 @@ async function runRecoveryCli(argv: readonly string[]): Promise<number> {
       const result = recoverOwnerAccess(db, { username, displayName, password, reason }, {
         operatorName,
         deviceName,
+        observedHostname: machineName,
         evidenceSummary,
       });
       const recovered = db.prepare('SELECT username FROM auth_users WHERE id = ?').get(result.userId) as { username: string } | undefined;

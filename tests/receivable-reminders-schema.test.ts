@@ -12,7 +12,7 @@ function openDb(): DatabaseSync {
 test('schema v10 creates receivable reminder persistence with logical dedupe key', () => {
   const db = openDb();
   const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  assert.equal(version.user_version, 11);
+  assert.equal(version.user_version, 12);
 
   for (const table of [
     'receivable_reminder_configs',
@@ -62,7 +62,7 @@ test('reminder permission surface is explicit active or reserved and registry-va
     assert.equal(byKey.get(key)?.status, 'active', `${key} active`);
   }
   assert.equal(byKey.get('piutang.payment.create')?.status, 'reserved-future');
-  assert.equal(byKey.get('customer.credit_hold.write')?.status, 'reserved-future');
+  assert.equal(byKey.get('customer.credit_hold.write')?.status, 'active');
   assert.ok(registry.LOCATION_REQUIRED_PERMISSION_KEYS.includes('piutang.reminder.view'));
   assert.ok(registry.LOCATION_REQUIRED_PERMISSION_KEYS.includes('piutang.followup.create'));
   assert.equal(registry.PIN_SESSION_ALLOWED_KEYS.includes('piutang.reminder.view'), false, 'piutang visibility must not be PIN-session scope');

@@ -12,6 +12,7 @@ import {
   pinAvailabilityRefreshRequired,
   pinLoginAvailable,
   requiresForcedCredentialChange,
+  splitClientHashRoute,
   visibleModules,
   type AuthStatus,
 } from './auth.ts';
@@ -20,6 +21,8 @@ import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, U
 import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
 import { TransferScreen } from './screens/TransferScreen';
+import { ApprovalsScreen } from './screens/admin/ApprovalsScreen';
+import { AuditScreen } from './screens/admin/AuditScreen';
 import { DevicesScreen } from './screens/admin/DevicesScreen';
 import { PoliciesScreen } from './screens/admin/PoliciesScreen';
 import { RolesScreen } from './screens/admin/RolesScreen';
@@ -257,14 +260,21 @@ function OperationalApp({ me, onEndSession, shellError }: {
   const [refreshGeneration, setRefreshGeneration] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const modules = visibleModules(me);
-  const activeRoute = modules.some((module) => module.href === route) ? route : modules[0]?.href ?? null;
+  const routeParts = splitClientHashRoute(route);
+  const activeRoute = modules.find((module) => module.href === routeParts.path)?.href ?? modules[0]?.href ?? null;
+  const routeSearch = activeRoute !== null && routeParts.path === activeRoute ? routeParts.search : '';
   const locationName = me.locationId === null
     ? 'semua lokasi'
     : bootstrap?.data.locations.find((location) => location.id === me.locationId)?.name ?? `lokasi ID ${me.locationId}`;
   const scopeKey = actorScopeKey(me);
   const canReadBootstrap = me.permissions.includes('bootstrap.read');
   const usableBootstrap = bootstrap !== null && bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) ? bootstrap.data : null;
-  const adminRoute = activeRoute === '#/admin/users' || activeRoute === '#/admin/roles' || activeRoute === '#/admin/policies' || activeRoute === '#/admin/devices';
+  const bootstrapIndependentRoute = activeRoute === '#/admin/users'
+    || activeRoute === '#/admin/roles'
+    || activeRoute === '#/admin/policies'
+    || activeRoute === '#/admin/devices'
+    || activeRoute === '#/approvals'
+    || activeRoute === '#/audit';
 
   function refresh(): void {
     setRefreshGeneration((generation) => generation + 1);
@@ -311,8 +321,8 @@ function OperationalApp({ me, onEndSession, shellError }: {
   }, [scopeKey, refreshGeneration, canReadBootstrap]);
 
   useEffect(() => {
-    if (activeRoute !== null && route !== activeRoute) window.location.hash = activeRoute;
-  }, [activeRoute, route]);
+    if (activeRoute !== null && routeParts.path !== activeRoute) window.location.hash = activeRoute;
+  }, [activeRoute, routeParts.path]);
 
   return <main className="app-shell">
     <nav className="module-nav" aria-label="Modul utama">
@@ -327,14 +337,29 @@ function OperationalApp({ me, onEndSession, shellError }: {
     </nav>
     {shellError && <p className="error-banner" role="alert">{shellError}</p>}
     {error && <p className="error-banner" role="alert">{error}</p>}
-    {!bootstrap && !error && !adminRoute && <p className="loading" role="status">Memuat data operasional…</p>}
-    {bootstrap && !bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) && !error && !adminRoute && <p className="loading" role="status">Menyegarkan data operasional untuk scope akun ini…</p>}
+    {!bootstrap && !error && !bootstrapIndependentRoute && <p className="loading" role="status">Memuat data operasional…</p>}
+    {bootstrap && !bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) && !error && !bootstrapIndependentRoute && <p className="loading" role="status">Menyegarkan data operasional untuk scope akun ini…</p>}
     {modules.length === 0 && <p className="empty-state">Akun ini belum punya izin modul operasional. Minta owner/admin memeriksa hak akses; server tetap menjadi otoritas akhir.</p>}
     {activeRoute === '#/admin/users' && <UsersScreen key={`admin-users-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
     {activeRoute === '#/admin/roles' && <RolesScreen key={`admin-roles-${scopeKey}`} me={me} />}
     {activeRoute === '#/admin/policies' && <PoliciesScreen key={`admin-policies-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
     {activeRoute === '#/admin/devices' && <DevicesScreen key={`admin-devices-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
-    {bootstrap && activeRoute !== null && !adminRoute && <div
+    {activeRoute === '#/approvals' && <ApprovalsScreen
+      key={`approvals-${scopeKey}-${routeSearch}`}
+      me={me}
+      locations={usableBootstrap?.locations ?? null}
+      items={usableBootstrap?.items ?? null}
+      routeSearch={routeSearch}
+      operationalCatalogsLoading={canReadBootstrap && usableBootstrap === null && error === null}
+    />}
+    {activeRoute === '#/audit' && <AuditScreen
+      key={`audit-${scopeKey}`}
+      me={me}
+      locations={usableBootstrap?.locations ?? null}
+      routeSearch={routeSearch}
+      operationalCatalogsLoading={canReadBootstrap && usableBootstrap === null && error === null}
+    />}
+    {bootstrap && activeRoute !== null && !bootstrapIndependentRoute && <div
       inert={!bootstrapMatchesScope(bootstrap.scopeKey, scopeKey)}
       style={bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) ? { display: 'contents' } : { display: 'none' }}
     >

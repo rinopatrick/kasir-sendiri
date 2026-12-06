@@ -189,6 +189,25 @@ export function visibleModuleHrefs(me: AuthMe): string[] {
   return visibleModules(me).map((module) => module.href);
 }
 
+export interface ClientHashRouteParts {
+  path: string;
+  search: string;
+}
+
+/**
+ * Splits the exact hash base path from optional query parameters. Module
+ * identity remains the exact base route (`#/audit`), while drill links may
+ * carry a constrained query string (`#/audit?objectType=...`) without turning
+ * it into a different module route.
+ */
+export function splitClientHashRoute(hash: string): ClientHashRouteParts {
+  const withoutHash = hash.startsWith('#') ? hash.slice(1) : hash;
+  const queryIndex = withoutHash.indexOf('?');
+  const path = queryIndex === -1 ? withoutHash : withoutHash.slice(0, queryIndex);
+  const search = queryIndex === -1 ? '' : withoutHash.slice(queryIndex + 1);
+  return { path: `#${path}`, search };
+}
+
 function validationMessage(message: string): string {
   const exact = new Map<string, string>([
     ['insufficient stock', 'Stok tidak cukup untuk transaksi ini. Periksa qty atau stok lokasi.'],

@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { visibleModuleHrefs } from '../src/client/auth.ts';
+import { readFileSync } from 'node:fs';
+import { decideApproval, listApprovals, listAuditEvents } from '../src/client/approval-audit-api.ts';
+import { splitClientHashRoute, visibleModuleHrefs } from '../src/client/auth.ts';
 import {
   approvalDecisionPersistedState,
   approvalDecisionSubmission,
@@ -67,6 +69,11 @@ function approval(overrides: Partial<ApprovalRecord> = {}): ApprovalRecord {
     revokeReason: null,
     ...overrides,
   };
+}
+
+
+function jsonResponse(status: number, payload: unknown): Response {
+  return new Response(JSON.stringify(payload), { status, headers: { 'content-type': 'application/json' } });
 }
 
 function auditRow(overrides: Partial<AuditEventRow> = {}): AuditEventRow {
@@ -356,4 +363,59 @@ test('approval and audit module visibility follows exact read permissions for ex
   assert.deepEqual(visibleModuleHrefs({ ...base, permissions: ['audit.read'] }), ['#/audit']);
   assert.deepEqual(visibleModuleHrefs({ ...base, permissions: ['approval.read', 'audit.read'] }), ['#/approvals', '#/audit']);
   assert.deepEqual(visibleModuleHrefs({ ...base, permissions: ['approval.decide.sale.price_override', 'audit.export'] }), []);
+});
+
+test('approval and audit API helpers consume exact endpoint contracts including csrf decision body', async () => {
+  const calls: Array<{ input: unknown; init: RequestInit | undefined }> = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    calls.push({ input, init });
+    const url = String(input);
+    if (url.endsWith('/decision')) return jsonResponse(200, { approval: approval({ status: 'approved' }), code: '123456' });
+    if (url.startsWith('/api/audit')) return jsonResponse(200, []);
+    return jsonResponse(200, []);
+  }) as typeof fetch;
+  try {
+    await listApprovals('pending');
+    await decideApproval('apr_test', { decision: 'approve', reason: 'sesuai kebijakan', password: 'secret-password' }, 'csrf-owner');
+    await listAuditEvents('actionPrefix=approval.&limit=50');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  assert.equal(String(calls[0].input), '/api/approvals?status=pending');
+  assert.equal(calls[0].init?.credentials, 'same-origin');
+  assert.equal(String(calls[1].input), '/api/approvals/apr_test/decision');
+  assert.equal(calls[1].init?.method, 'POST');
+  assert.equal((calls[1].init?.headers as Record<string, string>)['x-csrf-token'], 'csrf-owner');
+  assert.equal(calls[1].init?.body, JSON.stringify({ decision: 'approve', reason: 'sesuai kebijakan', password: 'secret-password' }));
+  assert.equal(String(calls[2].input), '/api/audit?actionPrefix=approval.&limit=50');
+});
+
+test('hash route splitting preserves exact base routes while exposing optional drill query parameters', () => {
+  assert.deepEqual(splitClientHashRoute('#/audit?objectType=sale_document&objectId=sale%201'), {
+    path: '#/audit',
+    search: 'objectType=sale_document&objectId=sale%201',
+  });
+  assert.deepEqual(splitClientHashRoute('#/approvals?focus=apr_test'), {
+    path: '#/approvals',
+    search: 'focus=apr_test',
+  });
+  assert.deepEqual(splitClientHashRoute('#/audit'), { path: '#/audit', search: '' });
+});
+
+test('approval and audit screens are mounted at exact base hash routes and never persist secrets in web storage', () => {
+  const app = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
+  const approvals = readFileSync(new URL('../src/client/screens/admin/ApprovalsScreen.tsx', import.meta.url), 'utf8');
+  const audit = readFileSync(new URL('../src/client/screens/admin/AuditScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes("activeRoute === '#/approvals' && <ApprovalsScreen"));
+  assert.ok(app.includes("activeRoute === '#/audit' && <AuditScreen"));
+  for (const source of [approvals, audit]) {
+    assert.equal(source.includes('localStorage'), false);
+    assert.equal(source.includes('sessionStorage'), false);
+  }
+  assert.ok(approvals.includes('captureFreshApprovalDecisionResponse'));
+  assert.ok(approvals.includes('type="password"'));
+  assert.ok(approvals.includes('autoComplete="current-password"'));
+  assert.ok(approvals.includes('setPassword(\'\')'));
 });

@@ -272,6 +272,8 @@ export function salePriceOverrideDiffView(
   if (!Array.isArray(snapshot.payments) || snapshot.payments.length === 0) return invalidSaleDiff(malformed);
   if (!Array.isArray(snapshot.listPrices) || snapshot.listPrices.length === 0) return invalidSaleDiff(malformed);
   if (!Array.isArray(summary.lines) || summary.lines.length !== snapshot.lines.length) return invalidSaleDiff(malformed);
+  if (typeof summary.currency !== 'string' || summary.currency.trim().length === 0) return invalidSaleDiff(malformed);
+  const currency = summary.currency;
 
   const listPriceByItem = new Map<number, string>();
   for (const rawListPrice of snapshot.listPrices) {
@@ -301,9 +303,9 @@ export function salePriceOverrideDiffView(
     if (exactNumberDecimalText(rawSummaryLine.discountPercent) !== discountPercent) return invalidSaleDiff(malformed);
     if (!safeInteger(rawSummaryLine.discountMinor)) return invalidSaleDiff(malformed);
 
-    const listUnitPriceText = formatDecimalAmountText(listUnitPrice);
-    const requestedUnitPriceText = formatDecimalAmountText(requestedUnitPrice);
-    const discountMinorText = formatIntegerMinorAmount(rawSummaryLine.discountMinor);
+    const listUnitPriceText = formatDecimalAmountText(listUnitPrice, currency);
+    const requestedUnitPriceText = formatDecimalAmountText(requestedUnitPrice, currency);
+    const discountMinorText = formatIntegerMinorAmount(rawSummaryLine.discountMinor, currency);
     if (listUnitPriceText === null || requestedUnitPriceText === null || discountMinorText === null) return invalidSaleDiff(malformed);
     lines.push({
       itemId: rawLine.itemId,
@@ -325,7 +327,7 @@ export function salePriceOverrideDiffView(
     if (rawPayment.bankId !== null && !positiveInteger(rawPayment.bankId)) return invalidSaleDiff(malformed);
     const amount = decimalText(rawPayment.amount);
     if (amount === null) return invalidSaleDiff(malformed);
-    const amountText = formatDecimalAmountText(amount);
+    const amountText = formatDecimalAmountText(amount, currency);
     if (amountText === null) return invalidSaleDiff(malformed);
     payments.push({ channelCode: rawPayment.channelCode, bankId: rawPayment.bankId, amountText });
   }

@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { applyMigrations } from '../src/db/schema.ts';
+import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { hashPassword, verifyPassword } from '../src/identity/credentials.ts';
 import { EventEmitter } from 'node:events';
-import { promptTerminal, recoverOwnerAccess, RECOVERY_CONFIRMATION_PHRASE, type RecoveryOperatorContext } from '../scripts/recover-owner.ts';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { openRecoveryDatabase, promptTerminal, recoverOwnerAccess, RECOVERY_CONFIRMATION_PHRASE, type RecoveryOperatorContext } from '../scripts/recover-owner.ts';
 
 const STRONG_RECOVERY_PASSWORD = 'north lantern river owner recovery';
 
@@ -266,6 +269,63 @@ test('recovery remains available at the supported maximum role assignment count'
   assert.equal(after.ownerRoleAssigned, true);
   assert.equal(after.roleCount, 51);
   assert.equal(String(event.after_json).includes('truncated'), false);
+});
+
+test('recovery database open refuses missing paths without creating a database', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'kasir-recovery-db-'));
+  try {
+    const missingPath = join(directory, 'missing.db');
+    assert.throws(() => openRecoveryDatabase(missingPath), /database file does not exist|unable to open/);
+    assert.equal(existsSync(missingPath), false);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('recovery database open refuses an empty file instead of initializing the wrong database', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'kasir-recovery-db-'));
+  try {
+    const emptyPath = join(directory, 'empty.db');
+    writeFileSync(emptyPath, '');
+
+    assert.throws(() => openRecoveryDatabase(emptyPath), /initialized KasirSendiri database/);
+
+    const verification = new DatabaseSync(emptyPath);
+    try {
+      const version = verification.prepare('PRAGMA user_version').get() as { user_version: number };
+      const tables = verification.prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table'").get() as { count: number };
+      assert.equal(version.user_version, 0);
+      assert.equal(tables.count, 0);
+    } finally {
+      verification.close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('recovery database open accepts an initialized Kasir database and applies migrations', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'kasir-recovery-db-'));
+  try {
+    const databasePath = join(directory, 'kasir.db');
+    const setup = new DatabaseSync(databasePath);
+    setup.close();
+
+    assert.throws(() => openRecoveryDatabase(databasePath), /initialized KasirSendiri database/);
+
+    const migrated = new DatabaseSync(databasePath);
+    applyMigrations(migrated);
+    migrated.close();
+    const opened = openRecoveryDatabase(databasePath);
+    try {
+      const version = opened.prepare('PRAGMA user_version').get() as { user_version: number };
+      assert.equal(version.user_version, SCHEMA_VERSION);
+    } finally {
+      opened.close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 class FakePromptInput extends EventEmitter {

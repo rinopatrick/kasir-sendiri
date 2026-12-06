@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { applyMigrations } from '../src/db/schema.ts';
+import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { AUDIT_PAYLOAD_MAX_SERIALIZED_BYTES, writeAuditEvent } from '../src/identity/audit.ts';
 import { hashPassword, readPasswordMinLengthPolicy, verifyPassword } from '../src/identity/credentials.ts';
@@ -309,6 +309,40 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
   });
 }
 
+/**
+ * Opens the operator-selected database without SQLite create-if-missing
+ * behavior and refuses empty/uninitialized files. Recovery may migrate a real
+ * Kasir database forward, but it must never bootstrap an empty lookalike into
+ * a plausible owner database after a path mistake.
+ */
+export function openRecoveryDatabase(dbPath: string): DatabaseSync {
+  const resolvedPath = resolve(dbPath);
+  if (!existsSync(resolvedPath) || !statSync(resolvedPath).isFile()) {
+    throw new Error(`database file does not exist: ${resolvedPath}`);
+  }
+
+  let db: DatabaseSync;
+  try {
+    db = new DatabaseSync(`${pathToFileURL(resolvedPath).href}?mode=rw`);
+  } catch {
+    throw new Error(`database file cannot be opened read-write: ${resolvedPath}`);
+  }
+
+  try {
+    const versionRow = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
+    const userVersion = Number(versionRow?.user_version ?? 0);
+    const coreTable = db.prepare("SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = 'locations'").get() as { found: number } | undefined;
+    if (!Number.isInteger(userVersion) || userVersion < 1 || userVersion > SCHEMA_VERSION || coreTable === undefined) {
+      throw new Error('database file is not an initialized KasirSendiri database');
+    }
+    applyMigrations(db);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
 export const RECOVERY_CONFIRMATION_PHRASE = 'SAYA BERTANGGUNG JAWAB ATAS PEMULIHAN OWNER INI';
 
 interface RecoveryCliOptions {
@@ -460,9 +494,8 @@ async function runRecoveryCli(argv: readonly string[]): Promise<number> {
     const passwordRepeat = await promptTerminal('Ulangi password owner baru (input tersembunyi): ', { hidden: true });
     if (password !== passwordRepeat) throw new Error('password confirmation does not match');
 
-    const db = new DatabaseSync(dbPath);
+    const db = openRecoveryDatabase(dbPath);
     try {
-      applyMigrations(db);
       const result = recoverOwnerAccess(db, { username, displayName, password, reason }, {
         operatorName,
         deviceName,

@@ -128,7 +128,8 @@ Lakukan segera, bukan ditunda:
 | Gejala | Makna | Tindakan |
 |---|---|---|
 | `piped and non-interactive shells are refused` | stdin/stdout bukan TTY | Jalankan manual dari terminal lokal interaktif; jangan coba bypass. |
-| `database file does not exist` | path `--db` salah atau file belum dibuat | Hentikan. Verifikasi path deployment. Jangan biarkan typo membuat database kosong baru. |
+| `database file does not exist` | path `--db` salah atau file belum dibuat | Hentikan. Verifikasi path deployment. CLI membuka SQLite dengan mode no-create, jadi typo/race tidak boleh membuat database kosong baru. |
+| `database file is not an initialized KasirSendiri database` | file kosong/placeholder atau database yang bukan milik KasirSendiri | Tidak ada mutasi/migration. Jangan izinkan recovery menginisialisasi file kosong; verifikasi file database produksi yang benar atau restore dari backup owner-controlled. |
 | `confirmation phrase mismatch` | frasa tidak persis | Ulangi command dan ketik frasa exact. Ini bukan password. |
 | `password confirmation does not match` | dua input password berbeda | Tidak ada mutasi. Ulangi dan ketik passphrase baru dua kali dengan hati-hati. |
 | `password must ...` | password terlalu pendek atau termasuk denylist static/common | Tidak ada mutasi. Pilih passphrase unik yang memenuhi policy. |

@@ -5,7 +5,7 @@ import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { hashPassword, verifyPassword } from '../src/identity/credentials.ts';
 import { EventEmitter } from 'node:events';
-import { promptTerminal, recoverOwnerAccess, type RecoveryOperatorContext } from '../scripts/recover-owner.ts';
+import { promptTerminal, recoverOwnerAccess, RECOVERY_CONFIRMATION_PHRASE, type RecoveryOperatorContext } from '../scripts/recover-owner.ts';
 
 const STRONG_RECOVERY_PASSWORD = 'north lantern river owner recovery';
 
@@ -147,7 +147,7 @@ test('recovery rejects reuse of the current password before mutating or auditing
 });
 
 test('recovery rejects weak or static-looking passwords before mutating or auditing', () => {
-  for (const password of ['admin', 'password123456', 'owner123456789']) {
+  for (const password of ['admin', 'password123456', 'owner123456789', RECOVERY_CONFIRMATION_PHRASE]) {
     const db = openDb();
     const beforeAuditCount = auditRows(db).length;
     assert.throws(() => recoverOwnerAccess(db, recoveryInput(password), operatorContext()), /password/);

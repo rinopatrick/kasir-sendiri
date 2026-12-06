@@ -64,7 +64,8 @@ const STATIC_PASSWORD_DENYLIST = new Set([
 ]);
 
 function assertNotStaticRecoveryPassword(password: string): void {
-  if (STATIC_PASSWORD_DENYLIST.has(password.trim().normalize('NFKC').toLowerCase())) {
+  const normalized = password.trim().normalize('NFKC').toLowerCase();
+  if (STATIC_PASSWORD_DENYLIST.has(normalized) || normalized === RECOVERY_CONFIRMATION_PHRASE.normalize('NFKC').toLowerCase()) {
     throw new Error('password must not be a common or static recovery password');
   }
 }

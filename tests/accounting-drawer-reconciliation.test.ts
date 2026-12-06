@@ -116,6 +116,8 @@ test('active duplicate is rejected while explicit supersede chain atomically sup
   assert.ok(rows[1].journalId);
   const reversalCount = db.prepare('SELECT COUNT(*) AS count FROM accounting_journal_entries WHERE reversal_of = ?').get(first.journalId) as { count: number };
   assert.equal(Number(reversalCount.count), 1);
+  const correction = db.prepare('SELECT correction_of AS correctionOf FROM accounting_journal_entries WHERE id = ?').get(second.journalId) as { correctionOf: string | null };
+  assert.equal(correction.correctionOf, first.journalId);
   assert.equal(second.journalId, rows[1].journalId);
 });
 

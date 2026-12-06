@@ -344,6 +344,7 @@ export function decideDrawerVariance(
       }),
       reason: input.reason,
       memo: `drawer variance decision ${decisionId}`,
+      correctionOf: superseded !== undefined && superseded.journal_id !== null ? String(superseded.journal_id) : undefined,
       businessWrite: (journalId) => {
         persistDecisionState(db, actor, input, decisionId, varianceMinor, journalId, approval);
       },

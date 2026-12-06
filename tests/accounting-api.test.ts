@@ -240,6 +240,8 @@ test('settlement evidence endpoint posts clearing cycle replayably and rejects u
     const first = await call(port, 'POST', '/api/accounting/settlement-evidence', payload, ownerAuth());
     assert.equal(first.status, 201, JSON.stringify(first.json));
     assert.equal(first.json.totalDebitMinor, '30000');
+    const evidenceLink = db.prepare('SELECT journal_id FROM accounting_settlement_evidence WHERE evidence_ref = ?').get('evidence-api-1') as { journal_id: string | null };
+    assert.equal(evidenceLink.journal_id, first.json.journalId);
     const replay = await call(port, 'POST', '/api/accounting/settlement-evidence', payload, ownerAuth());
     assert.equal(replay.status, 200);
     assert.equal(replay.json.evidenceId, first.json.evidenceId);

@@ -90,7 +90,7 @@ export function postSettlementEvidence(db: DatabaseSync, input: SettlementEviden
         INSERT INTO accounting_settlement_evidence(
           id, evidence_ref, channel_code, bank_id, gross_minor, fee_minor, net_minor,
           settled_at, source, payload_hash, journal_id, actor_user_id, idempotency_key
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT id FROM accounting_journal_entries WHERE source_type = 'settlement' AND source_id = ? AND source_event_version = 1), ?, ?)
       `).run(
         evidenceId,
         input.evidenceRef,
@@ -102,7 +102,7 @@ export function postSettlementEvidence(db: DatabaseSync, input: SettlementEviden
         input.settledAt,
         input.source,
         canonicalPayloadHash(payload),
-        null,
+        input.evidenceRef,
         input.actor.userId,
         input.idempotencyKey,
       );

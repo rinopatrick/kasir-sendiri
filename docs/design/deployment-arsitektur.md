@@ -1,7 +1,8 @@
 # Arsitektur Deployment dan Distribusi KasirSendiri
 
-Status: draft riset arsitektur, 2026-12-02  
-Scope: keputusan deployment/distribusi, bukan implementasi fitur.  
+- Status: draft riset arsitektur, 2026-12-02
+- Scope: keputusan deployment/distribusi, bukan implementasi fitur.
+
 Constraint utama: fitur inti POS harus **gratis total**, berjalan local-first/offline, kasir non-teknis, owner dapat memantau dari luar kota, dan produk tetap generik untuk multi-lokasi sesuai ADR 0008/0009.
 
 ## Ringkasan rekomendasi

@@ -1,8 +1,9 @@
 # Rencana Migrasi dan Cutover Ketoko → KasirSendiri
 
-**Status:** draft runbook operasional untuk keputusan owner  
-**Tanggal:** 2026-12-02  
-**Sifat dokumen:** rencana migrasi/cutover, bukan implementasi dan bukan spesifikasi tool migrasi  
+- **Status:** draft runbook operasional untuk keputusan owner
+- **Tanggal:** 2026-12-02
+- **Sifat dokumen:** rencana migrasi/cutover, bukan implementasi dan bukan spesifikasi tool migrasi
+
 **Sumber evidence utama:**
 
 - `docs/discovery/behavior/migrasi-ekspor-data.md`

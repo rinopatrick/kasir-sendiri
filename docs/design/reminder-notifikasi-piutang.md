@@ -1,7 +1,8 @@
 # Desain — Reminder Notifikasi Piutang Harian
 
-Status: draft riset desain, 2026-12-02  
-Branch: `docs/piutang-reminder-design`  
+- Status: draft riset desain, 2026-12-02
+- Branch: `docs/piutang-reminder-design`
+
 Batasan: dokumen ini hanya desain; tidak mengimplementasikan kode aplikasi.
 
 ## Ringkasan eksekutif
@@ -108,10 +109,10 @@ WhatsApp Business Platform resmi menggunakan pricing berbasis pesan/percakapan/k
 
 ### Keputusan kandidat V1
 
-**Terpilih:** in-app digest wajib + scheduler lokal opsional + Telegram opt-in.  
-**Pelengkap murah:** badge/count in-app dan copy/print digest.  
-**Fallback:** email opt-in bila owner menolak Telegram.  
-**Ditolak sebagai inti:** WhatsApp berbayar/tidak resmi, SMS berbayar, cloud push wajib.
+- **Terpilih:** in-app digest wajib + scheduler lokal opsional + Telegram opt-in.
+- **Pelengkap murah:** badge/count in-app dan copy/print digest.
+- **Fallback:** email opt-in bila owner menolak Telegram.
+- **Ditolak sebagai inti:** WhatsApp berbayar/tidak resmi, SMS berbayar, cloud push wajib.
 
 ## 2. Semantik reminder
 

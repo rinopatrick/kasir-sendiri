@@ -54,6 +54,7 @@ import { listAccounts, createAccount, setAccountActive, createPostingRuleSet, ac
 import { getChannelCustody, postSettlementEvidence, upsertChannelCustody } from '../accounting/custody.ts';
 import type { AccountType, ChannelCustody, NormalBalance } from '../accounting/types.ts';
 import { correctJournal, reverseJournal } from '../accounting/journal-service.ts';
+import { decideDrawerVariance, listDrawerVarianceExceptions } from '../accounting/drawer-reconciliation.ts';
 import {
   cashBankReconciliation,
   clearingReconciliation,
@@ -1698,6 +1699,39 @@ function reconciliationLocation(context: RouteContext, allowed: readonly string[
   return optionalQueryInteger(query, 'locationId');
 }
 
+function handleDrawerVarianceExceptions(context: RouteContext): unknown {
+  return operational(context, '/api/accounting/drawer-exceptions', () => {
+    const actor = requireActor(context);
+    const query = queryParameters(context, ['locationId', 'includeDecided']);
+    return {
+      exceptions: listDrawerVarianceExceptions(context.db, actor, {
+        locationId: optionalQueryInteger(query, 'locationId'),
+        includeDecided: query.get('includeDecided') === 'true',
+      }),
+    };
+  });
+}
+
+function handleDrawerVarianceDecision(context: RouteContext): { status: number; body: unknown } {
+  return operational(context, '/api/accounting/drawer-exceptions/decision', () => {
+    const actor = requireActor(context);
+    const body = asRecord(context.body);
+    const input: Record<string, unknown> = {
+      cashSessionId: num(body, 'cashSessionId'),
+      decision: text(body, 'decision'),
+      reason: text(body, 'reason'),
+      idempotencyKey: text(body, 'idempotencyKey'),
+    };
+    if (body.supersedesDecisionId !== undefined) input.supersedesDecisionId = text(body, 'supersedesDecisionId');
+    if (body.approval !== undefined) {
+      const approval = asRecord(body.approval);
+      input.approval = { approvalId: text(approval, 'approvalId'), code: text(approval, 'code') };
+    }
+    const result = decideDrawerVariance(context.db, actor, input as never);
+    return { status: 201, body: result };
+  });
+}
+
 function handleInventoryReconciliation(context: RouteContext): unknown {
   return operational(context, '/api/accounting/reconciliation/inventory', () =>
     inventoryReconciliation(context.db, requireActor(context), reconciliationLocation(context)));
@@ -1799,6 +1833,13 @@ function integerBodyField(body: unknown, key: string): number | undefined {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return undefined;
   const value = (body as Record<string, unknown>)[key];
   return typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined;
+}
+
+function cashSessionBodyLocationSelector({ db, body }: Parameters<RouteLocationSelector>[0]): number | undefined {
+  const id = integerBodyField(body, 'cashSessionId');
+  if (id === undefined) return undefined;
+  const row = db.prepare('SELECT location_id AS locationId FROM cash_sessions WHERE id = ?').get(id) as { locationId: number } | undefined;
+  return row?.locationId;
 }
 
 function bodyLocationSelector(key: string): RouteLocationSelector {
@@ -1948,6 +1989,8 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('POST', '/api/accounting/settlement-evidence', 'accounting.settlement.import', true, handleSettlementEvidence, bodyLocationSelector('locationId')),
     requiredRouteAlternatives('GET', '/api/accounting/trial-balance', 'accounting.journal.read', ['accounting.company.read'], false, handleTrialBalance, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/gl', 'accounting.journal.read', ['accounting.company.read'], false, handleGeneralLedger, queryLocationSelector()),
+    requiredRouteAlternatives('GET', '/api/accounting/drawer-exceptions', 'accounting.reconciliation.read', ['accounting.company.read'], false, handleDrawerVarianceExceptions, queryLocationSelector()),
+    requiredRoute('POST', '/api/accounting/drawer-exceptions/decision', 'accounting.reconciliation.decide', true, handleDrawerVarianceDecision, cashSessionBodyLocationSelector),
     requiredRouteAlternatives('GET', '/api/accounting/reconciliation/inventory', 'accounting.reconciliation.read', ['accounting.company.read'], false, handleInventoryReconciliation, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/reconciliation/clearing', 'accounting.reconciliation.read', ['accounting.company.read'], false, handleClearingReconciliation, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/reconciliation/cash-bank', 'accounting.reconciliation.read', ['accounting.company.read'], false, handleCashBankReconciliation, queryLocationSelector()),

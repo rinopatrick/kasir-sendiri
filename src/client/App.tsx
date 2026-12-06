@@ -21,6 +21,7 @@ import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, U
 import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
 import { TransferScreen } from './screens/TransferScreen';
+import { AccountingScreen } from './screens/admin/AccountingScreen';
 import { ApprovalsScreen } from './screens/admin/ApprovalsScreen';
 import { AuditScreen } from './screens/admin/AuditScreen';
 import { DevicesScreen } from './screens/admin/DevicesScreen';
@@ -273,6 +274,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
     || activeRoute === '#/admin/roles'
     || activeRoute === '#/admin/policies'
     || activeRoute === '#/admin/devices'
+    || activeRoute === '#/admin/accounting'
     || activeRoute === '#/approvals'
     || activeRoute === '#/audit';
 
@@ -344,6 +346,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
     {activeRoute === '#/admin/roles' && <RolesScreen key={`admin-roles-${scopeKey}`} me={me} routeSearch={routeSearch} />}
     {activeRoute === '#/admin/policies' && <PoliciesScreen key={`admin-policies-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
     {activeRoute === '#/admin/devices' && <DevicesScreen key={`admin-devices-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
+    {activeRoute === '#/admin/accounting' && <AccountingScreen key={`accounting-${scopeKey}`} me={me} />}
     {activeRoute === '#/approvals' && <ApprovalsScreen
       key={`approvals-${scopeKey}-${routeSearch}`}
       me={me}

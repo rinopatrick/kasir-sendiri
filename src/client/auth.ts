@@ -16,7 +16,7 @@ export interface AuthStateInput {
 export type AuthShellState = 'loading' | 'setup' | 'login' | 'authenticated';
 
 export interface ClientModule {
-  href: '#/kasir' | '#/stok' | '#/transfer' | '#/admin/users' | '#/admin/roles' | '#/admin/policies' | '#/admin/devices' | '#/approvals' | '#/audit';
+  href: '#/kasir' | '#/stok' | '#/transfer' | '#/admin/users' | '#/admin/roles' | '#/admin/policies' | '#/admin/devices' | '#/admin/accounting' | '#/approvals' | '#/audit';
   label: string;
   permissions: readonly string[];
 }
@@ -29,6 +29,7 @@ export const CLIENT_MODULES: readonly ClientModule[] = Object.freeze([
   Object.freeze({ href: '#/admin/roles' as const, label: 'Peran', permissions: Object.freeze(['auth.role.read']) }),
   Object.freeze({ href: '#/admin/policies' as const, label: 'Kebijakan', permissions: Object.freeze(['auth.policy.read']) }),
   Object.freeze({ href: '#/admin/devices' as const, label: 'Perangkat', permissions: Object.freeze(['auth.device.read']) }),
+  Object.freeze({ href: '#/admin/accounting' as const, label: 'Accounting', permissions: Object.freeze(['accounting.journal.read', 'accounting.company.read']) }),
   Object.freeze({ href: '#/approvals' as const, label: 'Persetujuan', permissions: Object.freeze(['approval.read']) }),
   Object.freeze({ href: '#/audit' as const, label: 'Audit', permissions: Object.freeze(['audit.read']) }),
 ]);

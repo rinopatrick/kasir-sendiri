@@ -209,3 +209,47 @@ export interface Bootstrap {
   banks?: Bank[];
   openDrawerSessions?: DrawerSession[];
 }
+
+export interface AccountingJournalSummary {
+  journalId: string;
+  journalNo: string;
+  sourceType: string;
+  sourceId: string;
+  sourceEventVersion: number;
+  documentDate: string;
+  postedAt: string;
+  reversalOf: string | null;
+  correctionOf: string | null;
+  lineCount: number;
+  totalDebitMinor: string;
+  totalCreditMinor: string;
+}
+
+export interface AccountingJournalLine {
+  lineNo: number;
+  accountId: number;
+  accountSlot: string;
+  accountCode: string;
+  accountName: string;
+  normalBalance: 'debit' | 'credit';
+  debitMinor: string;
+  creditMinor: string;
+  dimensions: Record<string, unknown>;
+  memo: string | null;
+}
+
+export interface AccountingJournalDetail extends Omit<AccountingJournalSummary, 'lineCount'> {
+  lines: AccountingJournalLine[];
+  actorUserId?: string;
+  actorDeviceId?: string;
+  actorLocationId?: number | null;
+}
+
+export interface DrawerVarianceException {
+  cashSessionId: number;
+  locationId: number;
+  expectedMinor: string;
+  countedMinor: string;
+  varianceMinor: string;
+  closedAt: string;
+}

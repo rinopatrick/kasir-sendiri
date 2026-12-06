@@ -300,3 +300,37 @@ test('accounting configuration clearing cash-bank and cutover read endpoints exp
   assert.equal(cutover.json.status, 'draft');
   assert.equal(cutover.json.lines[0].debitMinor, '80000');
 });
+
+test('drawer exception list and decision endpoints expose server-owned exact minor workflow', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const { auth, actor } = await authenticate(port, db);
+  db.prepare(`
+    INSERT INTO cash_sessions(location_id, cashier_id, opening_float, closed_at, expected_cash, counted_cash, difference, closed_by, device_id, open_idempotency_key, close_idempotency_key)
+    VALUES (1, ?, 10000, '2026-01-02T10:00:00.000Z', 10000, 9950, -50, ?, ?, 'drawer-open-api-test', 'drawer-close-api-test')
+  `).run(actor.userId, actor.userId, actor.deviceId);
+
+  const list = await call(port, 'GET', '/api/accounting/drawer-exceptions?locationId=1', undefined, auth);
+  assert.equal(list.status, 200);
+  assert.equal(list.json.exceptions.length, 1);
+  assert.equal(list.json.exceptions[0].varianceMinor, '-5000');
+  assert.equal(typeof list.json.exceptions[0].expectedMinor, 'string');
+
+  const decision = await call(port, 'POST', '/api/accounting/drawer-exceptions/decision', {
+    cashSessionId: list.json.exceptions[0].cashSessionId,
+    decision: 'accept_short',
+    reason: 'selisih akhir shift diverifikasi owner',
+    idempotencyKey: 'drawer-decision-api-test',
+  }, auth);
+  assert.equal(decision.status, 201);
+  assert.equal(typeof decision.json.decisionId, 'string');
+  const replay = await call(port, 'POST', '/api/accounting/drawer-exceptions/decision', {
+    cashSessionId: list.json.exceptions[0].cashSessionId,
+    decision: 'accept_short',
+    reason: 'selisih akhir shift diverifikasi owner',
+    idempotencyKey: 'drawer-decision-api-test',
+  }, auth);
+  assert.equal(replay.status, 201);
+  assert.equal(replay.json.decisionId, decision.json.decisionId);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM accounting_drawer_variance_decisions').get() as { count: number }).count, 1);
+});

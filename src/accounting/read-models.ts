@@ -86,6 +86,9 @@ function serializeJournal(entry: JournalEntryView): Record<string, unknown> {
     postedAt: entry.postedAt,
     reversalOf: entry.reversalOf,
     correctionOf: entry.correctionOf,
+    actorUserId: entry.actorUserId,
+    actorDeviceId: entry.actorDeviceId,
+    actorLocationId: entry.actorLocationId,
     totalDebitMinor: entry.totalDebitMinor.toString(10),
     totalCreditMinor: entry.totalCreditMinor.toString(10),
     lines: entry.lines.map((line) => ({

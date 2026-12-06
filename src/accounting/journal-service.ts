@@ -50,6 +50,9 @@ export interface JournalEntryView {
   postedAt: string;
   reversalOf: string | null;
   correctionOf: string | null;
+  actorUserId: string;
+  actorDeviceId: string;
+  actorLocationId: number | null;
   totalDebitMinor: bigint;
   totalCreditMinor: bigint;
   lines: JournalEntryLineView[];
@@ -367,6 +370,9 @@ function rowToEntry(db: DatabaseSync, row: Record<string, unknown>): JournalEntr
     postedAt: String(row.posted_at),
     reversalOf: row.reversal_of === null ? null : String(row.reversal_of),
     correctionOf: row.correction_of === null ? null : String(row.correction_of),
+    actorUserId: String(row.actor_user_id),
+    actorDeviceId: String(row.actor_device_id),
+    actorLocationId: row.actor_location_id === null ? null : Number(row.actor_location_id),
     totalDebitMinor: lines.reduce((sum, line) => sum + line.debitMinor, 0n),
     totalCreditMinor: lines.reduce((sum, line) => sum + line.creditMinor, 0n),
     lines,

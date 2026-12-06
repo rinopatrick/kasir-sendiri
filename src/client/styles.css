@@ -112,6 +112,21 @@
 .compact-empty{margin:4px 0}
 .print-only{display:none}
 @media(max-width:1100px){.accounting-journal-layout,.balance-sheet-grid{grid-template-columns:1fr}}
+
+.backup-warning{margin:0;padding:8px 10px;border:1px solid #9a6a1f;border-left-width:5px;background:#fff7e4;color:#4f350b;line-height:1.4;max-width:1100px}
+.backup-table td{min-width:110px}
+.backup-metadata{display:grid;gap:2px;color:#4f493f}
+.backup-actions{display:flex;flex-direction:column;gap:7px;align-items:start;min-width:230px}
+.backup-copy-form{display:grid;gap:5px;width:min(100%,330px);border-top:1px solid #d3cdc1;padding-top:7px}
+.backup-copy-form label{font-weight:650}
+.backup-copy-form input{width:100%;border:1px solid #8f8778;background:#fffdf8;padding:6px 8px;min-height:32px}
+.backup-copy-form .error-banner{font-weight:500}
+.backup-copy-list{list-style:none;margin:0;padding:0;display:grid;gap:7px;min-width:230px}
+.backup-copy-list li{display:grid;gap:5px;border-bottom:1px solid #d3cdc1;padding-bottom:7px}
+.backup-copy-list li:last-child{border-bottom:0;padding-bottom:0}
+.backup-copy-list code,.backup-table code{overflow-wrap:anywhere}
+@media(max-width:760px){.backup-actions{min-width:0;width:100%}.backup-copy-form{width:100%}.backup-copy-list{min-width:0}.backup-table{min-width:860px}}
+
 @media print{
   .module-nav,.print-hidden,.error-banner,.admin-warning{display:none!important}
   .print-only{display:inline!important}

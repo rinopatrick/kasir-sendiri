@@ -16,7 +16,7 @@ export interface AuthStateInput {
 export type AuthShellState = 'loading' | 'setup' | 'login' | 'authenticated';
 
 export interface ClientModule {
-  href: '#/kasir' | '#/stok' | '#/transfer' | '#/admin/users' | '#/admin/roles' | '#/admin/policies' | '#/admin/devices' | '#/approvals' | '#/audit' | '#/piutang' | '#/akuntansi';
+  href: '#/kasir' | '#/stok' | '#/transfer' | '#/admin/users' | '#/admin/roles' | '#/admin/policies' | '#/admin/devices' | '#/approvals' | '#/audit' | '#/piutang' | '#/akuntansi' | '#/admin/backup';
   label: string;
   permissions: readonly string[];
 }
@@ -33,6 +33,7 @@ export const CLIENT_MODULES: readonly ClientModule[] = Object.freeze([
   Object.freeze({ href: '#/approvals' as const, label: 'Persetujuan', permissions: Object.freeze(['approval.read']) }),
   Object.freeze({ href: '#/audit' as const, label: 'Audit', permissions: Object.freeze(['audit.read']) }),
   Object.freeze({ href: '#/akuntansi' as const, label: 'Akuntansi', permissions: Object.freeze(['accounting.journal.read', 'accounting.reconciliation.read']) }),
+  Object.freeze({ href: '#/admin/backup' as const, label: 'Backup', permissions: Object.freeze(['backup.read']) }),
 ]);
 
 interface AuthWireUser {
@@ -261,6 +262,8 @@ export function humanizeApiError(error: unknown, fallback = 'Terjadi kesalahan. 
       return `Approval sudah kedaluwarsa. Minta approval baru. ${draftNote}`;
     case 'approval_consumed':
       return `Approval ini sudah dipakai. Minta approval baru bila aksi harus diulang. ${draftNote}`;
+    case 'remote_path_refused':
+      return 'Path jaringan/remote ditolak. Backup hanya boleh memakai media lokal.';
     case 'validation':
     case 'invalid_request':
       return validationMessage(error.message);

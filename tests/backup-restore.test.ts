@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, existsSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -18,6 +18,7 @@ import {
   releaseContinuityMarker,
   runRestoreFileDrill,
   verifyBackupSnapshot,
+  verifyBackupCopy,
 } from '../src/backup/service.ts';
 
 function openDb(): DatabaseSync {
@@ -313,4 +314,247 @@ test('verification evidence and audit write are atomic when audit insertion fail
     db.exec('DROP TRIGGER reject_backup_audit_test');
     assert.equal(counts(db, 'backup_verifications'), before);
   } finally { cleanup(dir); }
+});
+
+test('owner can verify a tracked local working copy and receives append-only evidence', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  const copyDir = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    const copy = copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: copyDir });
+    const before = counts(db, 'backup_verifications');
+    const verification = verifyBackupCopy(db, owner, backup.id, copy.id);
+    assert.equal(verification.result, 'pass');
+    assert.equal(verification.backupId, backup.id);
+    assert.equal(verification.copyId, copy.id);
+    assert.equal(verification.hashMatch, true);
+    assert.equal(verification.bytesMatch, true);
+    assert.equal(counts(db, 'backup_verifications'), before + 1);
+    const audit = db.prepare("SELECT object_type,object_id,outcome,after_json FROM audit_events WHERE action='backup.verify' ORDER BY id DESC LIMIT 1").get() as { object_type: string; object_id: string; outcome: string; after_json: string };
+    assert.equal(audit.object_type, 'backup_copy');
+    assert.equal(audit.object_id, copy.id);
+    assert.equal(audit.outcome, 'success');
+    assert.ok(audit.after_json.includes(backup.id));
+  } finally {
+    cleanup(dir);
+    cleanup(copyDir);
+  }
+});
+
+test('copy verification fails closed when copy bytes or manifest are tampered and marks the copy failed', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  const copyDir = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    const copy = copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: copyDir });
+    const bytes = readFileSync(copy.copyPath);
+    bytes[12] ^= 1;
+    writeFileSync(copy.copyPath, bytes);
+    const badBytes = verifyBackupCopy(db, owner, backup.id, copy.id);
+    assert.equal(badBytes.result, 'fail');
+    assert.equal(badBytes.hashMatch, false);
+    assert.equal((db.prepare('SELECT status FROM backup_copies WHERE id=?').get(copy.id) as { status: string }).status, 'failed');
+
+    writeFileSync(copy.copyPath, readFileSync(backup.snapshotPath));
+    writeFileSync(copy.manifestPath, '{}');
+    const badManifest = verifyBackupCopy(db, owner, backup.id, copy.id);
+    assert.equal(badManifest.result, 'fail');
+    assert.equal(badManifest.hashMatch, true);
+    assert.match(String(badManifest.reason), /manifest/i);
+  } finally {
+    cleanup(dir);
+    cleanup(copyDir);
+  }
+});
+
+test('copy verification evidence status and audit write are atomic when audit insertion fails', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  const copyDir = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    const copy = copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: copyDir });
+    const before = counts(db, 'backup_verifications');
+    db.exec("CREATE TRIGGER reject_copy_verify_audit_test BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'audit forced failure'); END");
+    assert.throws(() => verifyBackupCopy(db, owner, backup.id, copy.id), /audit forced failure/);
+    db.exec('DROP TRIGGER reject_copy_verify_audit_test');
+    assert.equal(counts(db, 'backup_verifications'), before);
+    assert.equal((db.prepare('SELECT status FROM backup_copies WHERE id=?').get(copy.id) as { status: string }).status, 'verified');
+  } finally {
+    cleanup(dir);
+    cleanup(copyDir);
+  }
+});
+
+test('copy verification fails closed when installation identity no longer matches', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  const copyDir = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    const copy = copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: copyDir });
+    db.prepare('UPDATE installation_identity SET installation_id=?').run(randomUUID());
+    const verification = verifyBackupCopy(db, owner, backup.id, copy.id);
+    assert.equal(verification.result, 'fail');
+    assert.equal(verification.installationMatch, false);
+    assert.match(String(verification.reason), /installation mismatch/i);
+    assert.equal((db.prepare('SELECT status FROM backup_copies WHERE id=?').get(copy.id) as { status: string }).status, 'failed');
+  } finally {
+    cleanup(dir);
+    cleanup(copyDir);
+  }
+});
+
+test('backup artifact roots reject Windows network namespaces and remote hostname forms explicitly', () => {
+  const bs = String.fromCharCode(92);
+  const remoteRoots = [
+    `${bs}${bs}server${bs}share`,
+    `${bs}server${bs}share`,
+    '//server/share',
+    `${bs}${bs}?${bs}UNC${bs}server${bs}share`,
+    'file://server/share',
+    'smb://server/share',
+  ];
+  for (const remoteRoot of remoteRoots) {
+    const db = openDb();
+    const owner = actor(db);
+    const dir = root();
+    try {
+      assert.throws(() => createLocalBackup(db, owner, { backupRoot: remoteRoot, kind: 'manual', appVersion: '0.1.0-test' }), /network|remote/i, `create ${remoteRoot}`);
+      const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+      assert.throws(() => copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: remoteRoot }), /network|remote/i, `copy ${remoteRoot}`);
+      assert.throws(() => runRestoreFileDrill(db, owner, backup.id, { scratchRoot: remoteRoot, appVersion: '0.1.0-test' }), /network|remote/i, `drill ${remoteRoot}`);
+    } finally {
+      db.close();
+      cleanup(dir);
+    }
+  }
+});
+
+test('backup create and copy reject pre-existing installation directory symlink escape before writing bytes', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const safeRoot = root();
+  const maliciousRoot = root();
+  const maliciousCopyRoot = root();
+  const createOutside = root();
+  const copyOutside = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: safeRoot, kind: 'manual', appVersion: '0.1.0-test' });
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    symlinkSync(createOutside, join(maliciousRoot, backup.installationId), linkType);
+    symlinkSync(copyOutside, join(maliciousCopyRoot, backup.installationId), linkType);
+
+    assert.throws(
+      () => createLocalBackup(db, owner, { backupRoot: maliciousRoot, kind: 'manual', appVersion: '0.1.0-test' }),
+      /escape|symlink|reparse/i,
+      'create must not follow the installation directory link',
+    );
+    assert.deepEqual(readdirSync(createOutside), []);
+    assert.throws(
+      () => copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: maliciousCopyRoot }),
+      /escape|symlink|reparse/i,
+      'copy must not follow the installation directory link',
+    );
+    assert.deepEqual(readdirSync(copyOutside), []);
+  } finally {
+    db.close();
+    for (const dir of [safeRoot, maliciousRoot, maliciousCopyRoot, createOutside, copyOutside]) cleanup(dir);
+  }
+});
+
+test('network artifact paths recorded in inventory or copy metadata fail closed before reads', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const dir = root();
+  const copyDir = root();
+  const bs = String.fromCharCode(92);
+  const remoteFile = `${bs}${bs}server${bs}share${bs}backup.sqlite`;
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: dir, kind: 'manual', appVersion: '0.1.0-test' });
+    const copy = copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: copyDir });
+    db.prepare('UPDATE backup_inventory SET snapshot_path=? WHERE id=?').run(remoteFile, backup.id);
+    const verification = verifyBackupSnapshot(db, owner, backup.id);
+    assert.equal(verification.result, 'fail');
+    assert.match(String(verification.reason), /network|remote/i);
+    assert.throws(() => copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: copyDir }), /network|remote/i);
+    assert.throws(() => runRestoreFileDrill(db, owner, backup.id, { scratchRoot: copyDir, appVersion: '0.1.0-test' }), /network|remote/i);
+    db.prepare('UPDATE backup_copies SET copy_path=? WHERE id=?').run(remoteFile, copy.id);
+    const copyVerification = verifyBackupCopy(db, owner, backup.id, copy.id);
+    assert.equal(copyVerification.result, 'fail');
+    assert.match(String(copyVerification.reason), /network|remote/i);
+  } finally {
+    db.close();
+    cleanup(dir);
+    cleanup(copyDir);
+  }
+});
+
+test('attacker-controlled nested root symlink is rejected before any directory is created outside', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const base = root();
+  const outside = root();
+  try {
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    symlinkSync(outside, join(base, 'controlled'), linkType);
+    const nestedRoot = join(base, 'controlled', 'backup-root');
+    assert.throws(
+      () => createLocalBackup(db, owner, { backupRoot: nestedRoot, kind: 'manual', appVersion: '0.1.0-test' }),
+      /escape|symlink|reparse/i,
+    );
+    assert.deepEqual(readdirSync(outside), []);
+  } finally {
+    db.close();
+    cleanup(base);
+    cleanup(outside);
+  }
+});
+
+test('valid nested local roots that do not yet exist still work for backup copy and drill', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const base = root();
+  try {
+    const backupRoot = join(base, 'new', 'backups');
+    const copyRoot = join(base, 'new', 'copies');
+    const scratchRoot = join(base, 'new', 'scratch');
+    const backup = createLocalBackup(db, owner, { backupRoot, kind: 'manual', appVersion: '0.1.0-test' });
+    assert.ok(existsSync(backup.snapshotPath));
+    const copy = copyBackupToLocalDirectory(db, owner, backup.id, { destinationRoot: copyRoot });
+    assert.ok(existsSync(copy.copyPath));
+    assert.equal(runRestoreFileDrill(db, owner, backup.id, { scratchRoot, appVersion: '0.1.0-test' }).result, 'pass');
+  } finally {
+    db.close();
+    cleanup(base);
+  }
+});
+
+test('attacker-controlled nested scratch root symlink is rejected before drill writes', () => {
+  const db = openDb();
+  const owner = actor(db);
+  const backupBase = root();
+  const scratchBase = root();
+  const outside = root();
+  try {
+    const backup = createLocalBackup(db, owner, { backupRoot: backupBase, kind: 'manual', appVersion: '0.1.0-test' });
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+    symlinkSync(outside, join(scratchBase, 'controlled'), linkType);
+    assert.throws(
+      () => runRestoreFileDrill(db, owner, backup.id, { scratchRoot: join(scratchBase, 'controlled', 'scratch'), appVersion: '0.1.0-test' }),
+      /escape|symlink|reparse/i,
+    );
+    assert.deepEqual(readdirSync(outside), []);
+  } finally {
+    db.close();
+    cleanup(backupBase);
+    cleanup(scratchBase);
+    cleanup(outside);
+  }
 });

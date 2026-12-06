@@ -58,7 +58,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
   const [pendingRevokeId, setPendingRevokeId] = useState<string | null>(null);
   const [confirmManualRun, setConfirmManualRun] = useState(false);
   const [recipientDraft, setRecipientDraft] = useState({
-    displayName: '', channel: 'telegram' as 'in_app' | 'telegram', privacyMode: 'inherit' as 'inherit' | 'ringkas' | 'detail',
+    displayName: '', channel: 'telegram', privacyMode: 'inherit' as 'inherit' | 'ringkas' | 'detail',
     scopeMode: 'all' as 'all' | 'selected', locationIds: [] as number[], telegramChatId: '', telegramUsername: '',
   });
 
@@ -174,7 +174,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
       setError('Nama recipient wajib diisi.');
       return;
     }
-    if (recipientDraft.channel === 'telegram' && !recipientDraft.telegramChatId.trim()) {
+    if (!recipientDraft.telegramChatId.trim()) {
       setError('Chat ID Telegram wajib diisi pada slice manual ini.');
       return;
     }
@@ -186,7 +186,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
     try {
       await postRecipient({
         displayName: recipientDraft.displayName.trim(),
-        channel: recipientDraft.channel,
+        channel: 'telegram',
         privacyMode: recipientDraft.privacyMode,
         scopeMode: recipientDraft.scopeMode,
         locationIds: recipientDraft.scopeMode === 'selected' ? recipientDraft.locationIds : [],
@@ -346,13 +346,10 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
         <form className="admin-form" onSubmit={submitRecipient}>
           <div className="admin-field-grid">
             <label>Nama<input value={recipientDraft.displayName} onChange={(event) => setRecipientDraft((draft) => ({ ...draft, displayName: event.target.value }))} /></label>
-            <label>Channel<select value={recipientDraft.channel} onChange={(event) => setRecipientDraft((draft) => ({ ...draft, channel: event.target.value as 'in_app' | 'telegram' }))}><option value="telegram">Telegram</option><option value="in_app">In-app</option></select></label>
             <label>Privacy<select value={recipientDraft.privacyMode} onChange={(event) => setRecipientDraft((draft) => ({ ...draft, privacyMode: event.target.value as 'inherit' | 'ringkas' | 'detail' }))}><option value="inherit">Ikut konfigurasi</option><option value="ringkas">Ringkas</option><option value="detail">Detail</option></select></label>
             <label>Scope<select value={recipientDraft.scopeMode} onChange={(event) => setRecipientDraft((draft) => ({ ...draft, scopeMode: event.target.value as 'all' | 'selected' }))}><option value="all">Semua lokasi</option><option value="selected">Lokasi terpilih</option></select></label>
-            {recipientDraft.channel === 'telegram' && <>
-              <label>Chat ID<input value={recipientDraft.telegramChatId} onChange={(event) => setRecipientDraft((draft) => ({ ...draft, telegramChatId: event.target.value }))} /></label>
-              <label>Username<input value={recipientDraft.telegramUsername} onChange={(event) => setRecipientDraft((draft) => ({ ...draft, telegramUsername: event.target.value }))} /></label>
-            </>}
+            <label>Chat ID<input value={recipientDraft.telegramChatId} onChange={(event) => setRecipientDraft((draft) => ({ ...draft, telegramChatId: event.target.value }))} /></label>
+            <label>Username<input value={recipientDraft.telegramUsername} onChange={(event) => setRecipientDraft((draft) => ({ ...draft, telegramUsername: event.target.value }))} /></label>
           </div>
           {recipientDraft.scopeMode === 'selected' && <fieldset className="admin-fieldset"><legend>Lokasi recipient</legend><div className="admin-check-grid">
             {operable.map((location) => <label key={location.id}><input type="checkbox" checked={recipientDraft.locationIds.includes(location.id)} onChange={(event) => setRecipientDraft((draft) => ({

@@ -168,6 +168,6 @@ export function renderDigestMessage(digest: ReminderDigest, mode: ReminderPrivac
       lines.push(`${item.invoiceId} • ${item.customerName} • ${timing} • sisa ${formatIdr(item.outstandingAmount)}`);
     }
   }
-  lines.push('[Buka Piutang] [Catat Pembayaran] [Tindaklanjuti]');
+  lines.push('[Buka Piutang] [Tindaklanjuti]');
   return lines.join('\n');
 }

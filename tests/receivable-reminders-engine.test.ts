@@ -114,6 +114,7 @@ test('ringkas message carries bucket totals and per-data-applications timestamp 
   assert.match(message, /Prioritas: PT Maju \(1 dok, Rp9\.800\.000, overdue 12 hari\)/);
   assert.equal(message.includes('INV-H7'), false);
   assert.equal(message.includes('[Buka Piutang]'), true);
+  assert.equal(message.includes('[Catat Pembayaran]'), false, 'payment posting is reserved-future and must not be advertised as an available action');
 });
 
 test('detail message opts into invoice numbers due dates and remaining amounts', () => {

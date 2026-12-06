@@ -19,7 +19,7 @@ export function fetchReminderRecipients(): Promise<ReminderRecipient[]> {
 
 export function postRecipient(input: {
   displayName: string;
-  channel: 'in_app' | 'telegram';
+  channel: 'telegram';
   privacyMode: 'inherit' | 'ringkas' | 'detail';
   scopeMode: 'all' | 'selected';
   locationIds: number[];

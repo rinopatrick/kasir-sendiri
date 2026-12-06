@@ -249,6 +249,24 @@ test('recovery refuses exact Unicode password copies when lowercase substring ma
   }
 });
 
+test('recovery refuses password bodies exposed after recovery free text is trimmed', () => {
+  const paddedPassword = ' north lantern river ';
+  const cases: Array<{ input?: ReturnType<typeof recoveryInput>; context?: RecoveryOperatorContext }> = [
+    { input: { ...recoveryInput(paddedPassword), reason: paddedPassword } },
+    { input: { ...recoveryInput(paddedPassword), displayName: paddedPassword } },
+    { input: recoveryInput(paddedPassword), context: { ...operatorContext(), evidenceSummary: paddedPassword } },
+  ];
+  for (const testCase of cases) {
+    const db = openDb();
+    assert.throws(
+      () => recoverOwnerAccess(db, testCase.input ?? recoveryInput(paddedPassword), testCase.context ?? operatorContext()),
+      /password.*free text|free text.*password/,
+    );
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
+    assert.equal(auditRows(db).length, 0);
+  }
+});
+
 test('recovery refuses a new password already present in pre-existing audited free text', () => {
   const cases = [
     { column: 'display_name', value: STRONG_RECOVERY_PASSWORD },

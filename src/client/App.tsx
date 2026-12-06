@@ -21,6 +21,7 @@ import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, U
 import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
 import { TransferScreen } from './screens/TransferScreen';
+import { PiutangScreen } from './screens/PiutangScreen';
 import { ApprovalsScreen } from './screens/admin/ApprovalsScreen';
 import { AuditScreen } from './screens/admin/AuditScreen';
 import { DevicesScreen } from './screens/admin/DevicesScreen';
@@ -366,6 +367,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
       {activeRoute === '#/kasir' && <KasirScreen bootstrap={bootstrap.data} onPosted={refresh} me={me} />}
       {activeRoute === '#/stok' && <StockScreen bootstrap={bootstrap.data} me={me} />}
       {activeRoute === '#/transfer' && <TransferScreen bootstrap={bootstrap.data} onChanged={refresh} me={me} />}
+      {activeRoute === '#/piutang' && <PiutangScreen bootstrap={bootstrap.data} me={me} />}
     </div>}
   </main>;
 }

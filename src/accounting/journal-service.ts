@@ -20,7 +20,7 @@ export interface BusinessDocumentJournalInput {
   lines: JournalLineInput[];
   reason?: string;
   memo?: string;
-  businessWrite?: () => void;
+  businessWrite?: (journalId: string) => void;
   reversalOf?: string;
   correctionOf?: string;
   approvalId?: string;
@@ -317,7 +317,7 @@ export function postBusinessDocument(db: DatabaseSync, input: BusinessDocumentJo
         payloadHash,
       },
     });
-    input.businessWrite?.();
+    input.businessWrite?.(journalId);
     return {
       journalId,
       journalNo,

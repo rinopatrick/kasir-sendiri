@@ -294,6 +294,33 @@ function assertCanonicalSalePriceOverridePayload(payload: Record<string, unknown
   }
 }
 
+const ACCOUNTING_JOURNAL_PAYLOAD_KEYS = ['actionType', 'journalId', 'journalNo', 'locationId', 'locationIds', 'totalDebitMinor', 'reason'] as const;
+
+function assertCanonicalIntegerMinorText(value: unknown, label: string): void {
+  if (typeof value !== 'string' || !/^[0-9]+$/.test(value) || BigInt(value) <= 0n) {
+    throw new TypeError(`approval payload ${label} must be positive integer minor-unit text`);
+  }
+}
+
+function assertCanonicalAccountingJournalPayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, ACCOUNTING_JOURNAL_PAYLOAD_KEYS, 'accounting journal action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  assertCanonicalNonEmptyString(payload.journalId, 'journalId');
+  assertCanonicalNonEmptyString(payload.journalNo, 'journalNo');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  const locationIds = assertCanonicalNonEmptyArray(payload.locationIds, 'locationIds');
+  const seen = new Set<number>();
+  for (const locationId of locationIds) {
+    assertCanonicalPositiveInteger(locationId, 'locationIds entry');
+    const numeric = Number(locationId);
+    if (seen.has(numeric)) throw new TypeError('approval payload locationIds contains a duplicate location');
+    seen.add(numeric);
+  }
+  if (!seen.has(Number(payload.locationId))) throw new TypeError('approval payload locationId must be present in locationIds');
+  assertCanonicalIntegerMinorText(payload.totalDebitMinor, 'totalDebitMinor');
+  assertCanonicalNonEmptyString(payload.reason, 'reason');
+}
+
 /**
  * Service-side action validator registry. The HTTP layer has a per-action raw
  * payload normalizer, but requestApproval is also callable by internal service
@@ -303,6 +330,8 @@ function assertCanonicalSalePriceOverridePayload(payload: Record<string, unknown
  */
 const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': assertCanonicalSalePriceOverridePayload,
+  'accounting.journal.reverse': assertCanonicalAccountingJournalPayload,
+  'accounting.journal.correct': assertCanonicalAccountingJournalPayload,
 });
 
 function assertCanonicalApprovalPayload(actionType: string, payload: Record<string, unknown>): void {

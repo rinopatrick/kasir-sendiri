@@ -90,6 +90,7 @@ CREATE TABLE accounting_journal_lines (
   journal_id TEXT NOT NULL REFERENCES accounting_journal_entries(id),
   line_no INTEGER NOT NULL,
   account_id INTEGER NOT NULL REFERENCES accounting_accounts(id),
+  account_slot_snapshot TEXT,
   account_code_snapshot TEXT NOT NULL,
   account_name_snapshot TEXT NOT NULL,
   normal_balance_snapshot TEXT NOT NULL CHECK (normal_balance_snapshot IN ('debit','credit')),

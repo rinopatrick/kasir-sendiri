@@ -1131,8 +1131,46 @@ type ApprovalPayloadValidator = (db: DatabaseSync, rawPayload: unknown, reason: 
  * the exact business payload server-side so the bound hash and the approver
  * decision context are derived from authoritative state, not requester claims.
  */
+function buildAccountingJournalApprovalInput(db: DatabaseSync, rawPayload: unknown, reason: string, actionType: 'accounting.journal.reverse' | 'accounting.journal.correct'): ValidatedApprovalPayload {
+  if (typeof rawPayload !== 'object' || rawPayload === null || Array.isArray(rawPayload)) throw new TypeError('approval payload must be an object');
+  const raw = rawPayload as Record<string, unknown>;
+  for (const key of Object.keys(raw)) {
+    if (key !== 'journalId') throw new TypeError('accounting journal approval payload contains unknown fields');
+  }
+  const journalId = text(raw, 'journalId');
+  const journal = db.prepare('SELECT id, journal_no FROM accounting_journal_entries WHERE id = ?').get(journalId) as { id: string; journal_no: string } | undefined;
+  if (!journal) throw new TypeError('journal not found');
+  const lineStatement = db.prepare('SELECT debit_minor, location_id, origin_location_id FROM accounting_journal_lines WHERE journal_id = ?');
+  lineStatement.setReadBigInts(true);
+  const lines = lineStatement.all(journalId) as Array<Record<string, unknown>>;
+  if (lines.length === 0) throw new TypeError('journal not found');
+  let totalDebit = 0n;
+  const locations = new Set<number>();
+  for (const line of lines) {
+    totalDebit += BigInt(line.debit_minor as bigint);
+    for (const key of ['location_id', 'origin_location_id']) {
+      const value = line[key];
+      if (value !== null && value !== undefined) locations.add(Number(value));
+    }
+  }
+  const locationIds = [...locations].sort((left, right) => left - right);
+  if (locationIds.length === 0) throw new TypeError('journal approval requires a location dimension');
+  const payload = {
+    actionType,
+    journalId: journal.id,
+    journalNo: journal.journal_no,
+    locationId: locationIds[0],
+    locationIds,
+    totalDebitMinor: totalDebit.toString(10),
+    reason,
+  };
+  return { payload, summary: { journalNo: journal.journal_no, locationCount: locationIds.length, totalDebitMinor: payload.totalDebitMinor } };
+}
+
 const APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, ApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': buildSalePriceOverrideApprovalInput,
+  'accounting.journal.reverse': (db, rawPayload, reason) => buildAccountingJournalApprovalInput(db, rawPayload, reason, 'accounting.journal.reverse'),
+  'accounting.journal.correct': (db, rawPayload, reason) => buildAccountingJournalApprovalInput(db, rawPayload, reason, 'accounting.journal.correct'),
 });
 
 function handleRequestApproval(context: RouteContext): { status: number; body: unknown } {

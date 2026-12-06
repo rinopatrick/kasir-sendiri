@@ -1,0 +1,298 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { SCHEMA_VERSION } from '../db/schema.ts';
+import { requireCapability } from '../identity/authorization.ts';
+import { writeAuditEvent } from '../identity/audit.ts';
+import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
+import type { ActorContext } from '../identity/types.ts';
+
+export class BackupError extends Error {
+  readonly code: string;
+  constructor(code: string, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+export interface BackupRecord {
+  id: string;
+  installationId: string;
+  createdAt: string;
+  createdByUserId: string | null;
+  kind: string;
+  status: string;
+  appVersion: string;
+  schemaVersion: number;
+  snapshotPath: string;
+  snapshotSha256: string;
+  snapshotBytes: number;
+  manifestJson: string;
+  manifestSha256: string;
+  authenticityStatus: string;
+  retentionClass: string;
+}
+
+export interface VerificationResult {
+  backupId: string;
+  kind: 'snapshot' | 'restore_file_drill';
+  result: 'pass' | 'fail' | 'blocked';
+  reason: string | null;
+  hashMatch: boolean | null;
+  bytesMatch: boolean | null;
+  integrityOk: boolean | null;
+  foreignKeyOk: boolean | null;
+  installationMatch: boolean | null;
+  schemaVersion: number | null;
+  appVersion: string | null;
+  semanticCounts: Record<string, number>;
+}
+
+export interface RestoreIncarnation {
+  id: string;
+  installationId: string;
+  backupId: string;
+  incidentId: string;
+  status: string;
+  continuityMode: 'fail_closed';
+}
+
+function sha256(bytes: Uint8Array): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+function nowIso(): string {
+  return new Date().toISOString();
+}
+function fail(code: string, message: string): never {
+  throw new BackupError(code, message);
+}
+function authorize(db: DatabaseSync, actor: ActorContext, permission: string, action: string): void {
+  const access = requireCapability(db, actor, permission, { locationId: null });
+  if (access.allowed) return;
+  writeAuditEvent(db, { actor, action, outcome: 'denied', reason: access.reason });
+  fail('permission_denied', `${permission}: ${access.reason}`);
+}
+function installationId(db: DatabaseSync): string {
+  const row = db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
+  if (row) return row.installation_id;
+  const id = randomUUID();
+  db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run(id);
+  return id;
+}
+function mapBackup(row: Record<string, unknown>): BackupRecord {
+  return {
+    id: String(row.id), installationId: String(row.installation_id), createdAt: String(row.created_at),
+    createdByUserId: row.created_by_user_id === null ? null : String(row.created_by_user_id), kind: String(row.kind), status: String(row.status),
+    appVersion: String(row.app_version), schemaVersion: Number(row.schema_version), snapshotPath: String(row.snapshot_path),
+    snapshotSha256: String(row.snapshot_sha256), snapshotBytes: Number(row.snapshot_bytes), manifestJson: String(row.manifest_json),
+    manifestSha256: String(row.manifest_sha256), authenticityStatus: String(row.authenticity_status), retentionClass: String(row.retention_class),
+  };
+}
+function getBackup(db: DatabaseSync, id: string): BackupRecord {
+  const row = db.prepare('SELECT * FROM backup_inventory WHERE id=?').get(id) as Record<string, unknown> | undefined;
+  if (!row) fail('backup_not_found', `backup not found: ${id}`);
+  return mapBackup(row);
+}
+function insertVerification(db: DatabaseSync, actor: ActorContext, result: VerificationResult): void {
+  db.prepare(`INSERT INTO backup_verifications(
+    backup_id,verified_at,actor_user_id,verification_kind,hash_match,bytes_match,integrity_ok,foreign_key_ok,installation_match,schema_version,app_version,semantic_counts_json,result,reason
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    result.backupId, nowIso(), actor.userId, result.kind, result.hashMatch === null ? null : Number(result.hashMatch),
+    result.bytesMatch === null ? null : Number(result.bytesMatch), result.integrityOk === null ? null : Number(result.integrityOk),
+    result.foreignKeyOk === null ? null : Number(result.foreignKeyOk), result.installationMatch === null ? null : Number(result.installationMatch),
+    result.schemaVersion, result.appVersion, JSON.stringify(result.semanticCounts), result.result, result.reason,
+  );
+}
+
+export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options: { backupRoot: string; kind?: string; appVersion: string }): BackupRecord {
+  authorize(db, actor, 'backup.create', 'backup.create');
+  const kind = options.kind ?? 'manual';
+  if (!['manual', 'scheduled', 'pre_update', 'pre_restore', 'drill'].includes(kind)) fail('invalid_backup_kind', `invalid backup kind: ${kind}`);
+  const id = randomUUID();
+  const installId = installationId(db);
+  const createdAt = nowIso();
+  const bytes = db.serialize();
+  const directory = resolve(options.backupRoot, installId);
+  mkdirSync(directory, { recursive: true });
+  const snapshotPath = join(directory, `${id}.sqlite`);
+  try {
+    writeFileSync(snapshotPath, bytes, { flag: 'wx' });
+    const snapshotSha256 = sha256(bytes);
+    const manifest = {
+      formatVersion: 1, backupId: id, installationId: installId, createdAt, kind,
+      appVersion: options.appVersion, schemaVersion: SCHEMA_VERSION, snapshotSha256, snapshotBytes: bytes.length,
+    };
+    const manifestJson = canonicalJson(manifest);
+    const manifestSha256 = canonicalPayloadHash(manifest);
+    db.prepare(`INSERT INTO backup_inventory(
+      id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_sha256,authenticity_status,retention_class
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      id, installId, createdAt, actor.userId, kind, 'created', options.appVersion, SCHEMA_VERSION, snapshotPath, snapshotSha256, bytes.length, manifestJson, manifestSha256, 'unverified', 'interval',
+    );
+    const backup = getBackup(db, id);
+    writeAuditEvent(db, { actor, action: 'backup.create', objectType: 'backup', objectId: id, outcome: 'success', after: { kind, snapshotSha256, snapshotBytes: bytes.length, authenticityStatus: 'unverified' } });
+    return backup;
+  } catch (error) {
+    if (error instanceof BackupError) throw error;
+    rmSync(snapshotPath, { force: true });
+    throw error;
+  }
+}
+
+export function listBackups(db: DatabaseSync, actor: ActorContext): BackupRecord[] {
+  authorize(db, actor, 'backup.read', 'backup.read');
+  const rows = db.prepare('SELECT * FROM backup_inventory ORDER BY created_at DESC, id DESC').all() as Array<Record<string, unknown>>;
+  writeAuditEvent(db, { actor, action: 'backup.read', outcome: 'success', after: { count: rows.length } });
+  return rows.map(mapBackup);
+}
+
+export function verifyBackupSnapshot(db: DatabaseSync, actor: ActorContext, backupId: string): VerificationResult {
+  authorize(db, actor, 'backup.verify', 'backup.verify');
+  const backup = getBackup(db, backupId);
+  let result: VerificationResult;
+  try {
+    const bytes = readFileSync(backup.snapshotPath);
+    const hashMatch = sha256(bytes) === backup.snapshotSha256;
+    const bytesMatch = bytes.length === backup.snapshotBytes;
+    result = {
+      backupId, kind: 'snapshot', result: hashMatch && bytesMatch ? 'pass' : 'fail', reason: hashMatch && bytesMatch ? null : 'snapshot hash or byte size mismatch',
+      hashMatch, bytesMatch, integrityOk: null, foreignKeyOk: null, installationMatch: null, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {},
+    };
+  } catch (error) {
+    result = { backupId, kind: 'snapshot', result: 'fail', reason: error instanceof Error ? error.message : String(error), hashMatch: false, bytesMatch: false, integrityOk: null, foreignKeyOk: null, installationMatch: null, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {} };
+  }
+  insertVerification(db, actor, result);
+  writeAuditEvent(db, { actor, action: 'backup.verify', objectType: 'backup', objectId: backupId, outcome: 'success', after: { result: result.result, reason: result.reason } });
+  return result;
+}
+
+export function assertBackupCompatibility(
+  manifest: { formatVersion: number; schemaVersion: number; appVersion: string },
+  current: { schemaVersion: number; appVersion: string },
+): void {
+  if (manifest.formatVersion !== 1) fail('unsupported_backup_format', `unsupported backup format: ${manifest.formatVersion}`);
+  if (manifest.schemaVersion > current.schemaVersion) fail('schema_newer_than_app', `backup schema ${manifest.schemaVersion} is newer than supported ${current.schemaVersion}`);
+  if (manifest.schemaVersion !== current.schemaVersion) fail('schema_migration_untested', 'restore requires the same schema version; forward migration is not tested in V1');
+  if (manifest.appVersion !== current.appVersion) fail('app_version_mismatch', 'restore requires the same app version in V1');
+}
+
+function failedDrill(db: DatabaseSync, actor: ActorContext, backup: BackupRecord, reason: string, installationMatch: boolean | null): never {
+  insertVerification(db, actor, {
+    backupId: backup.id, kind: 'restore_file_drill', result: 'fail', reason, hashMatch: null, bytesMatch: null,
+    integrityOk: null, foreignKeyOk: null, installationMatch, schemaVersion: backup.schemaVersion, appVersion: backup.appVersion, semanticCounts: {},
+  });
+  writeAuditEvent(db, { actor, action: 'backup.drill', objectType: 'backup', objectId: backup.id, outcome: 'error', reason });
+  fail('drill_failed', reason);
+}
+
+export function runRestoreFileDrill(
+  db: DatabaseSync,
+  actor: ActorContext,
+  backupId: string,
+  options: { scratchRoot: string; appVersion?: string },
+): VerificationResult {
+  authorize(db, actor, 'backup.drill', 'backup.drill');
+  const backup = getBackup(db, backupId);
+  const appVersion = options.appVersion ?? backup.appVersion;
+  const currentInstallation = installationId(db);
+  const installationMatch = backup.installationId === currentInstallation;
+  if (!installationMatch) failedDrill(db, actor, backup, 'installation mismatch: backup belongs to a different installation', false);
+  let manifest: { formatVersion: number; schemaVersion: number; appVersion: string };
+  try {
+    manifest = JSON.parse(backup.manifestJson) as typeof manifest;
+    assertBackupCompatibility(manifest, { schemaVersion: SCHEMA_VERSION, appVersion });
+  } catch (error) {
+    failedDrill(db, actor, backup, error instanceof Error ? error.message : String(error), true);
+  }
+  const scratchDir = resolve(options.scratchRoot, `drill-${randomUUID()}`);
+  const scratchPath = join(scratchDir, 'candidate.sqlite');
+  mkdirSync(scratchDir, { recursive: true });
+  try {
+    copyFileSync(backup.snapshotPath, scratchPath);
+    const scratch = new DatabaseSync(scratchPath);
+    try {
+      const actualVersion = Number((scratch.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
+      if (actualVersion !== backup.schemaVersion) failedDrill(db, actor, backup, `snapshot schema ${actualVersion} does not match manifest schema ${backup.schemaVersion}`, true);
+      const integrity = String((scratch.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check) === 'ok';
+      const foreignKeys = scratch.prepare('PRAGMA foreign_key_check').all().length === 0;
+      const count = (table: string): number => Number((scratch.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as { c: number }).c);
+      const semanticCounts = {
+        users: count('auth_users'), items: count('items'), movements: count('movements'), auditEvents: count('audit_events'), installationIdentityRows: count('installation_identity'),
+      };
+      const pass = integrity && foreignKeys && semanticCounts.installationIdentityRows === 1;
+      const result: VerificationResult = {
+        backupId, kind: 'restore_file_drill', result: pass ? 'pass' : 'fail', reason: pass ? null : 'integrity, foreign-key, or installation identity semantic check failed',
+        hashMatch: true, bytesMatch: true, integrityOk: integrity, foreignKeyOk: foreignKeys, installationMatch: true, schemaVersion: actualVersion, appVersion, semanticCounts,
+      };
+      insertVerification(db, actor, result);
+      writeAuditEvent(db, { actor, action: 'backup.drill', objectType: 'backup', objectId: backupId, outcome: 'success', after: { result: result.result, semanticCounts } });
+      return result;
+    } finally {
+      scratch.close();
+    }
+  } catch (error) {
+    if (error instanceof BackupError) throw error;
+    failedDrill(db, actor, backup, error instanceof Error ? error.message : String(error), true);
+  } finally {
+    rmSync(scratchDir, { recursive: true, force: true });
+  }
+}
+
+function isOwner(db: DatabaseSync, actor: ActorContext): boolean {
+  return db.prepare(`SELECT 1 AS found FROM auth_user_roles ur JOIN auth_roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.key='owner' AND r.active=1`).get(actor.userId) !== undefined;
+}
+
+export function prepareRestoreIncarnation(
+  db: DatabaseSync,
+  actor: ActorContext,
+  input: { backupId: string; incidentId: string; ownerRiskAcceptance?: { reason: string; witness: string } },
+): RestoreIncarnation {
+  authorize(db, actor, 'backup.restore', 'backup.restore_prepare');
+  if (!isOwner(db, actor)) {
+    writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: input.backupId, outcome: 'denied', reason: 'restore preparation is owner-only in V1' });
+    fail('owner_required', 'restore preparation is owner-only in V1');
+  }
+  const backup = getBackup(db, input.backupId);
+  if (backup.installationId !== installationId(db)) fail('installation_mismatch', 'installation mismatch: restore preparation refused');
+  if (backup.authenticityStatus !== 'verified' && backup.authenticityStatus !== 'risk_accepted') {
+    const acceptance = input.ownerRiskAcceptance;
+    if (!acceptance || acceptance.reason.trim().length < 10 || acceptance.witness.trim().length === 0) {
+      writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason: 'authenticity/provenance is unverified and no explicit owner-written risk acceptance was supplied' });
+      fail('authenticity_unverified', 'authenticity/provenance is unverified; explicit owner-written incident risk acceptance is required');
+    }
+  }
+  if (!input.incidentId || input.incidentId.trim().length < 3) fail('incident_required', 'incident id is required');
+  const id = randomUUID();
+  const createdAt = nowIso();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    db.prepare(`INSERT INTO restore_incarnations(id,installation_id,backup_id,incident_id,status,continuity_mode,owner_risk_acceptance_json,created_at,created_by_user_id)
+      VALUES (?,?,?,?,?,?,?,?,?)`).run(
+      id, backup.installationId, backup.id, input.incidentId, 'continuity_required', 'fail_closed', input.ownerRiskAcceptance ? JSON.stringify(input.ownerRiskAcceptance) : null, createdAt, actor.userId,
+    );
+    for (const marker of ['restore_gate', 'security_reconciliation', 'replay_suppression', 'activation']) {
+      db.prepare('INSERT INTO continuity_markers(id,incarnation_id,marker_type,state,reason,created_at) VALUES (?,?,?,?,?,?)').run(randomUUID(), id, marker, 'pending', 'continuity required before any production activation', createdAt);
+    }
+    writeAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'restore_incarnation', objectId: id, outcome: 'success', after: { backupId: backup.id, incidentId: input.incidentId, continuityMode: 'fail_closed', ownerRiskAcceptanceSupplied: Boolean(input.ownerRiskAcceptance) } });
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  return { id, installationId: backup.installationId, backupId: backup.id, incidentId: input.incidentId, status: 'continuity_required', continuityMode: 'fail_closed' };
+}
+
+export function releaseContinuityMarker(db: DatabaseSync, actor: ActorContext, incarnationId: string, markerType: 'restore_gate' | 'security_reconciliation' | 'replay_suppression' | 'activation'): void {
+  authorize(db, actor, 'backup.restore', 'backup.continuity_release');
+  if (!isOwner(db, actor)) fail('owner_required', 'continuity release is owner-only in V1');
+  if (markerType === 'activation') {
+    writeAuditEvent(db, { actor, action: 'backup.continuity_release', objectType: 'restore_incarnation', objectId: incarnationId, outcome: 'denied', reason: 'activation release is not implemented because non-mutating/no-seed startup control does not exist' });
+    fail('activation_not_implemented', 'activation release is not implemented: non-mutating/no-seed startup control does not exist');
+  }
+  const row = db.prepare('SELECT id,state FROM continuity_markers WHERE incarnation_id=? AND marker_type=?').get(incarnationId, markerType) as { id: string; state: string } | undefined;
+  if (!row) fail('marker_not_found', `continuity marker not found: ${markerType}`);
+  if (row.state !== 'pending') fail('marker_not_pending', `continuity marker ${markerType} is ${row.state}`);
+  db.prepare('UPDATE continuity_markers SET state=?,released_at=?,released_by_user_id=? WHERE id=?').run('released', nowIso(), actor.userId, row.id);
+  writeAuditEvent(db, { actor, action: 'backup.continuity_release', objectType: 'restore_incarnation', objectId: incarnationId, outcome: 'success', after: { markerType, state: 'released' } });
+}

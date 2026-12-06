@@ -185,6 +185,7 @@ INSERT INTO accounting_accounts(code, name, type, normal_balance, allow_manual_p
   ('1030', 'Kas dalam Perjalanan / Cash in Transit', 'asset', 'debit', 0, 1),
   ('1100', 'Piutang Usaha / Accounts Receivable', 'asset', 'debit', 0, 1),
   ('1200', 'Persediaan Barang Dagang', 'asset', 'debit', 0, 1),
+  ('1300', 'Uang Muka Pemasok / Supplier Deposit', 'asset', 'debit', 0, 1),
   ('2000', 'Utang Usaha / Accounts Payable', 'liability', 'credit', 0, 1),
   ('2100', 'PPN Keluaran', 'liability', 'credit', 0, 1),
   ('2200', 'Deposit Pelanggan', 'liability', 'credit', 0, 1),
@@ -207,52 +208,56 @@ INSERT INTO accounting_posting_rule_sets(id, source_type, version, status, canon
   ('rules-opening-balance-v1', 'opening_balance', 1, 'active', 'seed-opening-balance-v1', 'Initial accounting seed', 'system');
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-sale-v1', 'sale.cash_asset', id, '["locationId","cashSessionId"]' FROM accounting_accounts WHERE code = '1000';
+SELECT 'rules-sale-v1', 'sale.asset.cash', id, '["locationId","cashSessionId"]' FROM accounting_accounts WHERE code = '1000';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-sale-v1', 'sale.clearing_asset', id, '["locationId","paymentChannelCode"]' FROM accounting_accounts WHERE code = '1020';
+SELECT 'rules-sale-v1', 'sale.asset.bank', id, '["locationId","bankId"]' FROM accounting_accounts WHERE code = '1010';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-sale-v1', 'sale.ar_asset', id, '["counterpartyType","counterpartyId","locationId"]' FROM accounting_accounts WHERE code = '1100';
+SELECT 'rules-sale-v1', 'sale.asset.clearing', id, '["locationId","paymentChannelCode"]' FROM accounting_accounts WHERE code = '1020';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-sale-v1', 'sale.discount', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '4100';
+SELECT 'rules-sale-v1', 'sale.asset.receivable', id, '["counterpartyType","counterpartyId","locationId"]' FROM accounting_accounts WHERE code = '1100';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-sale-v1', 'sale.revenue', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '4000';
+SELECT 'rules-sale-v1', 'sale.discount', id, '["locationId"]' FROM accounting_accounts WHERE code = '4100';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-sale-v1', 'sale.tax', id, '["itemId","locationId","sourceLineId","taxRateBasisPoints"]' FROM accounting_accounts WHERE code = '2100';
+SELECT 'rules-sale-v1', 'sale.revenue', id, '["locationId"]' FROM accounting_accounts WHERE code = '4000';
+INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
+SELECT 'rules-sale-v1', 'sale.tax', id, '["locationId","taxRule"]' FROM accounting_accounts WHERE code = '2100';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
 SELECT 'rules-sale-v1', 'sale.cogs', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '5000';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-sale-v1', 'sale.inventory', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '1200';
+SELECT 'rules-sale-v1', 'inventory.asset', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '1200';
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
 SELECT 'rules-purchase-v1', 'purchase.inventory', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '1200';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-purchase-v1', 'purchase.cash_asset', id, '["locationId"]' FROM accounting_accounts WHERE code = '1000';
+SELECT 'rules-purchase-v1', 'purchase.cash', id, '["locationId"]' FROM accounting_accounts WHERE code = '1000';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-purchase-v1', 'purchase.bank_asset', id, '["bankId"]' FROM accounting_accounts WHERE code = '1010';
+SELECT 'rules-purchase-v1', 'purchase.bank', id, '["locationId","bankId"]' FROM accounting_accounts WHERE code = '1010';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-purchase-v1', 'purchase.ap_liability', id, '["counterpartyType","counterpartyId"]' FROM accounting_accounts WHERE code = '2000';
+SELECT 'rules-purchase-v1', 'purchase.clearing', id, '["locationId","paymentChannelCode"]' FROM accounting_accounts WHERE code = '1020';
+INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
+SELECT 'rules-purchase-v1', 'purchase.supplierDeposit', id, '["counterpartyType","counterpartyId","locationId"]' FROM accounting_accounts WHERE code = '1300';
+INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
+SELECT 'rules-purchase-v1', 'purchase.payable', id, '["counterpartyType","counterpartyId","locationId"]' FROM accounting_accounts WHERE code = '2000';
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-transfer-v1', 'transfer.inventory_in', id, '["itemId","locationId","originLocationId","transferReference"]' FROM accounting_accounts WHERE code = '1200';
-INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-transfer-v1', 'transfer.inventory_out', id, '["itemId","locationId","originLocationId","transferReference"]' FROM accounting_accounts WHERE code = '1200';
+SELECT 'rules-transfer-v1', 'inventory.asset', id, '["itemId","locationId","originLocationId","transferReference"]' FROM accounting_accounts WHERE code = '1200';
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-adjustment-v1', 'adjustment.inventory', id, '["itemId","locationId"]' FROM accounting_accounts WHERE code = '1200';
+SELECT 'rules-adjustment-v1', 'inventory.asset', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '1200';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-adjustment-v1', 'adjustment.gain_loss', id, '["itemId","locationId"]' FROM accounting_accounts WHERE code = '5100';
+SELECT 'rules-adjustment-v1', 'inventory.adjustment', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '5100';
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-settlement-v1', 'settlement.bank_asset', id, '["bankId"]' FROM accounting_accounts WHERE code = '1010';
+SELECT 'rules-settlement-v1', 'settlement.bank', id, '["paymentChannelCode","bankId","locationId","transferReference"]' FROM accounting_accounts WHERE code = '1010';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-settlement-v1', 'settlement.fee_expense', id, '["paymentChannelCode","bankId"]' FROM accounting_accounts WHERE code = '5200';
+SELECT 'rules-settlement-v1', 'settlement.fee', id, '["paymentChannelCode","bankId","locationId","transferReference"]' FROM accounting_accounts WHERE code = '5200';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-settlement-v1', 'settlement.clearing_asset', id, '["paymentChannelCode","bankId"]' FROM accounting_accounts WHERE code = '1020';
+SELECT 'rules-settlement-v1', 'settlement.clearing', id, '["paymentChannelCode","bankId","locationId","transferReference"]' FROM accounting_accounts WHERE code = '1020';
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-drawer-variance-v1', 'drawer.cash_asset', id, '["locationId","cashSessionId"]' FROM accounting_accounts WHERE code = '1000';
+SELECT 'rules-drawer-variance-v1', 'drawer.cash', id, '["locationId","cashSessionId","transferReference"]' FROM accounting_accounts WHERE code = '1000';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-drawer-variance-v1', 'drawer.short_over', id, '["locationId","cashSessionId"]' FROM accounting_accounts WHERE code = '5300';
+SELECT 'rules-drawer-variance-v1', 'drawer.variance', id, '["locationId","cashSessionId","transferReference"]' FROM accounting_accounts WHERE code = '5300';
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
 SELECT 'rules-opening-balance-v1', 'opening.offset', id, '[]' FROM accounting_accounts WHERE code = '3900';

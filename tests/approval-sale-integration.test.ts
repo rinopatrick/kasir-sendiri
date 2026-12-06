@@ -9,6 +9,7 @@ import { hashPassword } from '../src/identity/credentials.ts';
 import type { ActorContext } from '../src/identity/types.ts';
 import { postAdjust, postPurchase, type Actor } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
+import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { createServer } from '../src/server/http.ts';
 import { DEVICE_COOKIE } from '../src/server/router.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
@@ -20,7 +21,6 @@ const OVERRIDE_REASON = 'harga khusus pelanggan lama';
 
 async function fixture() {
   const db = new DatabaseSync(':memory:'); applyMigrations(db); ensureDevSeed(db);
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 20, unitCost: 8000, actor: purchaser, deviceId: 'test', idempotencyKey: 'buy' });
   const server = createServer(db);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = (server.address() as AddressInfo).port;
@@ -94,6 +94,13 @@ async function authenticate(port: number, db: DatabaseSync): Promise<Record<stri
   assert.equal(login.status, 200);
   const loginCookies = login.headers['set-cookie'];
   assert.ok(Array.isArray(loginCookies));
+  postPurchase(db, {
+    itemId: 1, locationId: 1, qty: 20, unitCost: 8000,
+    actor: { id: bootstrapActor.userId, permissions: ['inventory.purchase.create'] },
+    actorContext: bootstrapActor,
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const },
+    deviceId: bootstrapActor.deviceId, idempotencyKey: 'buy',
+  });
   return {
     cookie: loginCookies.map((cookie) => cookie.split(';')[0]).join('; '),
     'x-csrf-token': login.json.csrfToken,
@@ -363,8 +370,10 @@ test('business failure after valid preflight leaves approval approved and exact 
   const approval = await createAndApproveSaleOverride(context.port, context, sale);
   // Drain stock below the sale quantity through a real adjustment movement:
   // movement_stock is a view, so only a posted movement can reduce it.
+  const drainActor = testActor(['inventory.adjust.create'], { id: 'owner' });
   postAdjust(context.db, {
-    itemId: 1, locationId: 1, qty: -19, actor: testActor(['inventory.adjust.create'], { id: 'owner' }),
+    itemId: 1, locationId: 1, qty: -19, actor: drainActor,
+    actorContext: postingActorContext(context.db, drainActor),
     deviceId: 'test', idempotencyKey: 'drain-for-retry-test', note: 'test stock drain',
   }, { allowNegativeStock: false });
 
@@ -379,7 +388,9 @@ test('business failure after valid preflight leaves approval approved and exact 
   const rawAuditWhileActive = JSON.stringify(context.db.prepare('SELECT * FROM audit_events').all());
   assert.equal(rawAuditWhileActive.includes(approval.code), false, 'a still-active approval code must never persist in audit through consume or posting correlations');
 
-  postPurchase(context.db, { itemId: 1, locationId: 1, qty: 5, unitCost: 8000, actor: purchaser, deviceId: 'test', idempotencyKey: 'restock' });
+  postPurchase(context.db, { itemId: 1, locationId: 1, qty: 5, unitCost: 8000, actor: purchaser,
+    actorContext: postingActorContext(context.db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'test', idempotencyKey: 'restock' });
   const retry = await call(context.port, 'POST', '/api/sales', {
     ...sale,
     approval: { approvalId: approval.id, code: approval.code },
@@ -782,7 +793,9 @@ test('deny policy rejects the override even with a valid approval and never cons
 test('price increases on other lines do not offset discount magnitude in policy threshold evaluation', async (t) => {
   const context = await approvalFixture(t);
   const capableAuth = await capableOverrideAuth(context.port, context, context.db, 'usr_netting_overrider');
-  postPurchase(context.db, { itemId: 2, locationId: 1, qty: 10, unitCost: 3500, actor: purchaser, deviceId: 'test', idempotencyKey: 'buy-item2-netting' });
+  postPurchase(context.db, { itemId: 2, locationId: 1, qty: 10, unitCost: 3500, actor: purchaser,
+    actorContext: postingActorContext(context.db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'test', idempotencyKey: 'buy-item2-netting' });
   insertGlobalPriceOverridePolicy(context.db, { id: 'pol_test_netting', limitValue: '500', requiresApproval: true, deny: false });
 
   // Line 1 concedes 2 x (12000 - 11000) = 2000 versus list; line 2 is a price
@@ -821,7 +834,9 @@ test('policy threshold evaluation is integer-exact at decimal rounding boundarie
   const capableAuth = await capableOverrideAuth(context.port, context, context.db, 'usr_exact_overrider');
   // Drag the moving-average cost floor below the effective price so the floor
   // never interferes: (20 x 8000 + 40 x 1000) / 60 = 3333.33 < 7999.2.
-  postPurchase(context.db, { itemId: 1, locationId: 1, qty: 40, unitCost: 1000, actor: purchaser, deviceId: 'test', idempotencyKey: 'buy-item1-exactness' });
+  postPurchase(context.db, { itemId: 1, locationId: 1, qty: 40, unitCost: 1000, actor: purchaser,
+    actorContext: postingActorContext(context.db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'test', idempotencyKey: 'buy-item1-exactness' });
   context.db.prepare('UPDATE items SET price = 9999 WHERE id = 1').run();
   insertGlobalPriceOverridePolicy(context.db, { id: 'pol_test_exactness', limitValue: '4999', requiresApproval: true, deny: false });
 
@@ -845,7 +860,9 @@ test('policy threshold evaluation is integer-exact at decimal rounding boundarie
 test('policy threshold boundary control: exact amount equal to threshold does not require approval', async (t) => {
   const context = await approvalFixture(t);
   const capableAuth = await capableOverrideAuth(context.port, context, context.db, 'usr_exact_control');
-  postPurchase(context.db, { itemId: 1, locationId: 1, qty: 40, unitCost: 1000, actor: purchaser, deviceId: 'test', idempotencyKey: 'buy-item1-control' });
+  postPurchase(context.db, { itemId: 1, locationId: 1, qty: 40, unitCost: 1000, actor: purchaser,
+    actorContext: postingActorContext(context.db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'test', idempotencyKey: 'buy-item1-control' });
   context.db.prepare('UPDATE items SET price = 9999 WHERE id = 1').run();
   // Threshold exactly 5000: the exact-rounded amount is 5000, and the gt
   // operator means 5000 is not above 5000, so no approval is required.

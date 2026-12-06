@@ -1,7 +1,16 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { writeAuditEvent } from './identity/audit.ts';
-import type { AuditNetworkContext } from './identity/types.ts';
+import type { ActorContext, AuditNetworkContext } from './identity/types.ts';
+import {
+  assertFullActorContext,
+  assertPurchaseSettlement,
+  postAdjustmentInventoryJournal,
+  postPurchaseInventoryJournal,
+  postInventoryReversalJournal,
+  postTransferInventoryJournal,
+  type PurchaseSettlementInput,
+} from './accounting/inventory-posting.ts';
 
 export interface PostingActor {
   id: string;
@@ -40,13 +49,13 @@ interface BasePosting {
   refId?: string;
   note?: string;
 }
-export interface PurchasePosting extends BasePosting { locationId: number; qty: number; unitCost: number }
+export interface PurchasePosting extends BasePosting { locationId: number; qty: number; unitCost: number; actorContext: ActorContext; settlement: PurchaseSettlementInput }
 export interface SalePosting extends BasePosting {
   locationId: number; qty: number; unitPrice: number; discountPercent?: number;
 }
-export interface TransferPosting extends BasePosting { fromLocationId: number; toLocationId: number; qty: number }
-export interface AdjustPosting extends BasePosting { locationId: number; qty: number; unitCost?: number }
-export interface ReversalPosting { refId: string; actor: Actor; deviceId: string; idempotencyKeyPrefix: string; note?: string }
+export interface TransferPosting extends BasePosting { fromLocationId: number; toLocationId: number; qty: number; actorContext: ActorContext }
+export interface AdjustPosting extends BasePosting { locationId: number; qty: number; unitCost?: number; actorContext: ActorContext }
+export interface ReversalPosting { refId: string; actor: Actor; actorContext: ActorContext; deviceId: string; idempotencyKeyPrefix: string; note?: string }
 
 type MovementType = 'sale' | 'purchase' | 'transfer' | 'adjust' | 'bundle_out' | 'reversal';
 interface MovementInsert {
@@ -95,6 +104,7 @@ function assertBase(input: BasePosting): void {
 }
 function stableStringify(value: unknown): string {
   if (value === undefined) return 'undefined';
+  if (typeof value === 'bigint') return JSON.stringify(value.toString(10));
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
   const object = value as Record<string, unknown>;
@@ -106,7 +116,9 @@ export function canonicalActorPayloadInput<T extends { actor: Actor }>(input: T)
   // business payload protected by idempotency. Keeping only the stable actor id
   // lets a retry survive session rotation or unrelated capability grants while
   // still distinguishing the same operational key submitted by another user.
-  return { ...input, actor: { id: input.actor.id, permissions: [] } };
+  const copy: Record<string, unknown> = { ...input, actor: { id: input.actor.id, permissions: [] } };
+  delete copy.actorContext;
+  return copy as T;
 }
 
 function payloadHash(payload: unknown): string {
@@ -394,13 +406,21 @@ function priceOverrideFloorLimiter(db: DatabaseSync): PriceOverrideFloorLimiter 
 }
 export function postPurchase(db: DatabaseSync, input: PurchasePosting): PostingResult {
   assertBase(input); assertId(input.locationId, 'locationId'); assertPositiveQty(input.qty); assertFinite(input.unitCost, 'unitCost');
+  assertFullActorContext(input.actorContext); assertPurchaseSettlement(input.settlement);
   if (input.unitCost < 0) throw new Error('unitCost must be zero or positive');
   requirePostingPermission(input.actor, 'inventory.purchase.create');
-  return executePosting(db, input.idempotencyKey, { op: 'purchase', input: canonicalActorPayloadInput(input) }, () => ({ movementIds: [insertMovement(db, {
-    type: 'purchase', itemId: input.itemId, qty: input.qty, fromLoc: null, toLoc: input.locationId,
-    refId: input.refId ?? nextDocumentRef(db, 'BL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
-    actorId: input.actor.id, unitCost: input.unitCost, note: input.note,
-  })] }));
+  return executePosting(db, input.idempotencyKey, { op: 'purchase', input: canonicalActorPayloadInput(input) }, () => {
+    const movementId = insertMovement(db, {
+      type: 'purchase', itemId: input.itemId, qty: input.qty, fromLoc: null, toLoc: input.locationId,
+      refId: input.refId ?? nextDocumentRef(db, 'BL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
+      actorId: input.actor.id, unitCost: input.unitCost, note: input.note,
+    });
+    postPurchaseInventoryJournal(db, {
+      itemId: input.itemId, locationId: input.locationId, qty: input.qty, unitCost: input.unitCost,
+      idempotencyKey: input.idempotencyKey, actorContext: input.actorContext, settlement: input.settlement, movementId,
+    });
+    return { movementIds: [movementId] };
+  });
 }
 
 export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPolicy, auditContext: PostingAuditContext = {}): PostingResult {
@@ -456,6 +476,7 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
 
 export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: PostingPolicy, auditContext: PostingAuditContext = {}): PostingResult {
   assertBase(input); assertId(input.fromLocationId, 'fromLocationId'); assertId(input.toLocationId, 'toLocationId'); assertPositiveQty(input.qty); assertPolicy(policy);
+  assertFullActorContext(input.actorContext);
   if (input.fromLocationId === input.toLocationId) throw new Error('transfer locations must differ');
   requirePostingPermission(input.actor, 'inventory.transfer.create');
   return executePosting(db, input.idempotencyKey, { op: 'transfer', input: canonicalActorPayloadInput(input), policy }, () => {
@@ -471,12 +492,18 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
       refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:in`, actorId: input.actor.id, unitCost: cost, note: input.note,
     });
     if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'transfer', negativeOverride, auditContext);
+    postTransferInventoryJournal(db, {
+      itemId: input.itemId, qty: input.qty, unitCost: cost,
+      fromLocationId: input.fromLocationId, toLocationId: input.toLocationId,
+      idempotencyKey: input.idempotencyKey, transferReference: refId, actorContext: input.actorContext,
+    });
     return { movementIds: [outId, inId] };
   });
 }
 
 export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: PostingPolicy, auditContext: PostingAuditContext = {}): PostingResult {
   assertBase(input); assertId(input.locationId, 'locationId'); assertFinite(input.qty, 'qty'); assertPolicy(policy);
+  assertFullActorContext(input.actorContext);
   if (input.qty === 0) throw new Error('adjust qty must be non-zero');
   requirePostingPermission(input.actor, 'inventory.adjust.create');
   if (!input.note || input.note.trim().length === 0) throw new Error('adjust note required');
@@ -499,21 +526,25 @@ export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: Posti
       actorId: input.actor.id, unitCost, note: input.note,
     });
     if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'adjust', negativeOverride, auditContext);
+    postAdjustmentInventoryJournal(db, {
+      itemId: input.itemId, locationId: input.locationId, qty: input.qty, unitCost,
+      idempotencyKey: input.idempotencyKey, actorContext: input.actorContext, movementId,
+    });
     return { movementIds: [movementId] };
   });
 }
 
 interface MovementRow {
-  id: number; item_id: number; qty: number; from_loc: number | null; to_loc: number | null;
+  id: number; type: string; item_id: number; qty: number; from_loc: number | null; to_loc: number | null;
   unit_cost: number | null; unit_price: number | null; discount_percent: number | null;
 }
 
 export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: PostingPolicy, auditContext: PostingAuditContext = {}): PostingResult {
-  assertActor(input.actor); assertText(input.refId, 'refId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKeyPrefix, 'idempotencyKeyPrefix'); assertPolicy(policy);
+  assertActor(input.actor); assertFullActorContext(input.actorContext); assertText(input.refId, 'refId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKeyPrefix, 'idempotencyKeyPrefix'); assertPolicy(policy);
   requirePostingPermission(input.actor, 'inventory.reversal.create');
   return executePosting(db, input.idempotencyKeyPrefix, { op: 'reversal', input: canonicalActorPayloadInput(input), policy }, () => {
     const originals = db.prepare(`
-      SELECT id, item_id, qty, from_loc, to_loc, unit_cost, unit_price, discount_percent
+      SELECT id, type, item_id, qty, from_loc, to_loc, unit_cost, unit_price, discount_percent
       FROM movements WHERE ref_id = ? AND reversal_of IS NULL ORDER BY id
     `).all(input.refId) as unknown as MovementRow[];
     if (originals.length === 0) throw new Error('movement ref not found');
@@ -522,13 +553,14 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
       if (existing.count > 0) throw new Error('movement ref already reversed');
     }
     const movementIds: number[] = [];
+    const reversed: Array<{ type: string; itemId: number; inverseQty: number; locationId: number; unitCost: number | null; movementId: number }> = [];
     for (const original of originals) {
       const inverseQty = -original.qty;
       const originalLocation = original.qty < 0 ? original.from_loc : original.to_loc;
       if (originalLocation === null) throw new Error('cannot reverse movement without stock location');
       let negativeOverride: NegativeStockOverride | null = null;
       if (inverseQty < 0) negativeOverride = assertStockAvailable(db, original.item_id, originalLocation, -inverseQty, policy, input.actor);
-      movementIds.push(insertMovement(db, {
+      const movementId = insertMovement(db, {
         type: 'reversal', itemId: original.item_id, qty: inverseQty,
         fromLoc: inverseQty < 0 ? originalLocation : null,
         toLoc: inverseQty > 0 ? originalLocation : null,
@@ -536,9 +568,18 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
         idempotencyKey: `${input.idempotencyKeyPrefix}:${original.id}`,
         actorId: input.actor.id, unitCost: original.unit_cost, unitPrice: original.unit_price,
         discountPercent: original.discount_percent, reversalOf: original.id, note: input.note,
-      }));
+      });
+      movementIds.push(movementId);
+      reversed.push({ type: original.type, itemId: original.item_id, inverseQty, locationId: originalLocation, unitCost: original.unit_cost, movementId });
       if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'reversal', negativeOverride, auditContext);
     }
+    postInventoryReversalJournal(db, {
+      reversed,
+      idempotencyKeyPrefix: input.idempotencyKeyPrefix,
+      actorContext: input.actorContext,
+      note: input.note,
+      transferReference: input.refId,
+    });
     return { movementIds };
   });
 }

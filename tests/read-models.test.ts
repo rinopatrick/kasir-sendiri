@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { postPurchase, postSale, type Actor, type PostingPolicy } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
+import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { getItemMovements, getStockSummary, getStockCard } from '../src/read-models.ts';
 
 const purchaser: Actor = testActor(['inventory.purchase.create'], { id: 'owner' });
@@ -13,7 +14,9 @@ function openDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:'); applyMigrations(db);
   db.exec("INSERT INTO locations(id, name) VALUES (1, 'utama'), (2, 'cabang'), (3, 'gudang')");
   db.exec("INSERT INTO items(id, sku, name, price) VALUES (1, 'SP-59', 'rautan kenko besar SP-59', 12000)");
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'buy-1' });
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'dev', idempotencyKey: 'buy-1' });
   postSale(db, { itemId: 1, locationId: 1, qty: 3, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-1' }, policy);
   return db;
 }
@@ -55,7 +58,9 @@ test('stock card saldo awal includes movements before selected period', () => {
       ('purchase', 1, 5, NULL, 1, 'old-buy', '2025-01-05T00:00:00.000Z', 'dev', 'old-buy-key', 'owner', 8000),
       ('sale', 1, -2, 1, NULL, 'old-sale', '2025-01-06T00:00:00.000Z', 'dev', 'old-sale-key', 'kasir-pagi', 8000)
   `).run();
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'buy-1' });
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'dev', idempotencyKey: 'buy-1' });
   postSale(db, { itemId: 1, locationId: 1, qty: 3, unitPrice: 12000, actor: cashier, deviceId: 'dev', idempotencyKey: 'sale-1' }, policy);
   const now = new Date(); const month = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
   const card = getStockCard(db, 1, 1, `${month}-01`, `${month}-31`);

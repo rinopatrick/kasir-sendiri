@@ -206,7 +206,8 @@ INSERT INTO accounting_posting_rule_sets(id, source_type, version, status, canon
   ('rules-adjustment-v1', 'adjustment', 1, 'active', 'seed-adjustment-v1', 'Initial accounting seed', 'system'),
   ('rules-settlement-v1', 'settlement', 1, 'active', 'seed-settlement-v1', 'Initial accounting seed', 'system'),
   ('rules-drawer-variance-v1', 'drawer_variance', 1, 'active', 'seed-drawer-variance-v1', 'Initial accounting seed', 'system'),
-  ('rules-opening-balance-v1', 'opening_balance', 1, 'active', 'seed-opening-balance-v1', 'Initial accounting seed', 'system');
+  ('rules-opening-balance-v1', 'opening_balance', 1, 'active', 'seed-opening-balance-v1', 'Initial accounting seed', 'system'),
+  ('rules-inventory-reversal-v1', 'inventory_reversal', 1, 'active', 'seed-inventory-reversal-v1', 'Inventory-only reversal doctrine', 'system');
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
 SELECT 'rules-sale-v1', 'sale.asset.cash', id, '["locationId","cashSessionId"]' FROM accounting_accounts WHERE code = '1000';
@@ -262,6 +263,13 @@ SELECT 'rules-drawer-variance-v1', 'drawer.variance', id, '["locationId","cashSe
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
 SELECT 'rules-opening-balance-v1', 'opening.offset', id, '[]' FROM accounting_accounts WHERE code = '3900';
+
+INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
+SELECT 'rules-inventory-reversal-v1', 'inventory.asset', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '1200';
+INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
+SELECT 'rules-inventory-reversal-v1', 'sale.cogs', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '5000';
+INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
+SELECT 'rules-inventory-reversal-v1', 'inventory.adjustment', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '5100';
 
 CREATE TRIGGER accounting_journal_entries_no_update BEFORE UPDATE ON accounting_journal_entries BEGIN
   SELECT RAISE(ABORT, 'journal immutable: write reversal or correction rows instead');

@@ -1472,6 +1472,7 @@ function handleTransfer(context: RouteContext): { status: number; body: unknown 
       toLoc: num(body, 'toLoc'),
       qty: num(body, 'qty'),
       actor: domainActor(context.db, actor, fromLoc),
+      actorContext: actor,
       deviceId: actor.deviceId,
       idempotencyKey: text(body, 'idempotencyKey'),
       note: optionalText(body, 'note'),

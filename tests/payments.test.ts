@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { postPurchase, postSale, type Actor, type PostingPolicy } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
+import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { buildSalePriceOverrideApprovalInput, createBank, openDrawerSession, postSaleDocument } from '../src/payments.ts';
 
 const purchaser: Actor = testActor(['inventory.purchase.create'], { id: 'owner' });
@@ -16,8 +17,12 @@ function openDb(): DatabaseSync {
   applyMigrations(db);
   db.exec("INSERT INTO locations(id, name, code) VALUES (1, 'utama', 'UTM')");
   db.exec("INSERT INTO items(id, sku, name, price) VALUES (1, 'SP-59', 'rautan kenko besar SP-59', 12000), (2, 'BUKU-38', 'buku tulis 38 lembar', 6000)");
-  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser, deviceId: 'dev', idempotencyKey: 'buy-1' });
-  postPurchase(db, { itemId: 2, locationId: 1, qty: 10, unitCost: 3500, actor: purchaser, deviceId: 'dev', idempotencyKey: 'buy-2' });
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 10, unitCost: 8000, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'dev', idempotencyKey: 'buy-1' });
+  postPurchase(db, { itemId: 2, locationId: 1, qty: 10, unitCost: 3500, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'dev', idempotencyKey: 'buy-2' });
   return db;
 }
 function fixture(db: DatabaseSync) {

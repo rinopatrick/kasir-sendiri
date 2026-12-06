@@ -38,7 +38,14 @@ const EXPECTED_PERMISSION_KEYS = [
   'auth.user.read', 'auth.user.manage', 'auth.role.read', 'auth.role.manage', 'auth.permission.manage',
   'auth.session.read_self', 'auth.session.logout_self', 'auth.secret.change_self',
   'auth.device.read', 'auth.device.manage', 'auth.session.revoke_other', 'auth.config.manage', 'auth.policy.read', 'auth.policy.manage',
-  'audit.read', 'audit.export', 'remote.admin', 'backup.create', 'backup.restore',
+  'audit.read', 'audit.export', 'remote.admin',
+  'accounting.coa.read', 'accounting.coa.manage',
+  'accounting.journal.read', 'accounting.journal.reverse', 'accounting.journal.correct',
+  'accounting.company.read', 'accounting.reconciliation.read', 'accounting.reconciliation.decide',
+  'accounting.cutover.read', 'accounting.cutover.post', 'accounting.settlement.import',
+  'approval.decide.accounting.journal.reverse', 'approval.decide.accounting.journal.correct',
+  'approval.decide.accounting.drawer_variance_decision',
+  'backup.create', 'backup.restore',
 ];
 
 const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
@@ -57,6 +64,14 @@ const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
   'drawer.close_other',
   'sale.create',
   'sale.price_override',
+  'accounting.journal.read',
+  'accounting.journal.reverse',
+  'accounting.journal.correct',
+  'accounting.reconciliation.read',
+  'accounting.reconciliation.decide',
+  'accounting.cutover.read',
+  'accounting.cutover.post',
+  'accounting.settlement.import',
 ];
 
 const SELF_KEYS = ['auth.session.read_self', 'auth.session.logout_self', 'auth.secret.change_self'];
@@ -530,6 +545,17 @@ test('internal surface registry explicitly models permissioned and justified unp
     { category: 'domain', surface: 'domain:drawer.close-other', permission: 'drawer.close_other' },
     { category: 'domain', surface: 'domain:sale.price-override', permission: 'sale.price_override' },
     { category: 'domain', surface: 'domain:auth.session.revoke-other', permission: 'auth.session.revoke_other' },
+    { category: 'domain', surface: 'domain:accounting.coa.read', permission: 'accounting.coa.read' },
+    { category: 'domain', surface: 'domain:accounting.coa.manage', permission: 'accounting.coa.manage' },
+    { category: 'read-model', surface: 'read-model:accounting.journal', permission: 'accounting.journal.read' },
+    { category: 'domain', surface: 'domain:accounting.journal.reverse', permission: 'accounting.journal.reverse' },
+    { category: 'domain', surface: 'domain:accounting.journal.correct', permission: 'accounting.journal.correct' },
+    { category: 'read-model', surface: 'read-model:accounting.company-scope', permission: 'accounting.company.read' },
+    { category: 'read-model', surface: 'read-model:accounting.reconciliation', permission: 'accounting.reconciliation.read' },
+    { category: 'domain', surface: 'domain:accounting.reconciliation.decide', permission: 'accounting.reconciliation.decide' },
+    { category: 'domain', surface: 'domain:accounting.cutover.post', permission: 'accounting.cutover.post' },
+    { category: 'read-model', surface: 'read-model:accounting.cutover', permission: 'accounting.cutover.read' },
+    { category: 'domain', surface: 'domain:accounting.settlement.import', permission: 'accounting.settlement.import' },
     { category: 'authorization-modifier', surface: 'session:remote-restriction', permission: 'remote.admin' },
     { category: 'system-process', surface: 'process:startup-migration-seed', permission: null },
     { category: 'development-harness', surface: 'scripts/posting-gate.ts', permission: null },

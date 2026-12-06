@@ -126,3 +126,23 @@ test('customer config read APIs expose global policy tiers and types with server
     assert.deepEqual(types.json.map((type: any) => type.key).sort(), ['individual', 'organization']);
   } finally { await close(server); db.close(); }
 });
+
+
+test('customer credit money contract API exposes provisional owner-gated scale metadata', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    assert.equal((await call(port, 'GET', '/api/customer-credit-money-contract')).status, 401);
+    const auth = await ownerAuth(port);
+    const contract = await call(port, 'GET', '/api/customer-credit-money-contract', undefined, auth);
+    assert.equal(contract.status, 200);
+    assert.equal(contract.json.wireFormat, 'canonical-decimal-integer-string');
+    assert.equal(contract.json.scale, 'owner-gate-unresolved');
+    assert.equal(contract.json.scaleStatus, 'provisional');
+    assert.equal(contract.json.arithmetic, 'bigint-exact-integer');
+    assert.equal(contract.json.storage, 'sqlite-canonical-integer-text');
+    assert.equal(contract.json.jsonNumber, 'forbidden');
+    assert.equal(contract.json.conversion, 'none-in-customer-credit-policy');
+    assert.equal(contract.json.unitConsistency, 'all-limits-and-exposure-must-share-the-same-external-integer-unit');
+    assert.equal(contract.json.storageStatus, 'provisional-exact-safe-not-final-canonical-type');
+  } finally { await close(server); db.close(); }
+});

@@ -247,3 +247,31 @@ test('policy and input hashes are deterministic evidence hashes', () => {
   assert.equal(evaluationA.inputHash, evaluationB.inputHash);
   assert.match(evaluationA.inputHash, /^[0-9a-f]{64}$/);
 });
+
+
+test('credit money arithmetic remains exact beyond JavaScript safe integer range', () => {
+  const huge = '9007199254740993';
+  const policy = resolveCreditPolicy({
+    global: globalPolicy({
+      dimensions: {
+        max_outstanding_amount: { value: '18014398509481986', action: 'block' },
+        max_open_document_count: { value: null, action: 'block' },
+        max_overdue_days: { value: null, action: 'block' },
+      },
+    }),
+    tier: null,
+    customer: customerPolicy(),
+  });
+  const result = evaluateProjectedCredit(policy, input({
+    proposedFinancedAmountMinor: huge,
+    openDocuments: [{ documentId: 'huge-doc', dueDate: '2026-01-20', outstandingAmountMinor: huge }],
+  }));
+  assert.equal(result.projectedOutstandingAmountMinor, '18014398509481986');
+  assert.equal(result.decision, 'allowed');
+  const over = evaluateProjectedCredit(policy, input({
+    proposedFinancedAmountMinor: '9007199254740994',
+    openDocuments: [{ documentId: 'huge-doc', dueDate: '2026-01-20', outstandingAmountMinor: huge }],
+  }));
+  assert.equal(over.projectedOutstandingAmountMinor, '18014398509481987');
+  assert.equal(over.decision, 'override_required');
+});

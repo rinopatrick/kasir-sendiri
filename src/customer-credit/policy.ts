@@ -1,4 +1,5 @@
 import { canonicalPayloadHash } from '../lib/canonical-json.ts';
+import { parseCreditMoneyText } from './money.ts';
 
 export type LimitDimension = 'max_outstanding_amount' | 'max_open_document_count' | 'max_overdue_days';
 export type EnforcementAction = 'allow' | 'warn' | 'block';
@@ -168,13 +169,6 @@ export function daysOverdue(dueDate: string, businessDate: string): number {
   return Math.max(0, utcDayNumber(businessDate) - utcDayNumber(dueDate));
 }
 
-function parseMinorText(value: string, label: string, positive = false): bigint {
-  if (typeof value !== 'string' || !/^(0|[1-9][0-9]*)$/.test(value)) throw new TypeError(`${label} must be canonical minor-unit integer text`);
-  const parsed = BigInt(value);
-  if (positive && parsed <= 0n) throw new TypeError(`${label} must be positive minor units`);
-  return parsed;
-}
-
 function assertPositiveDayCount(value: number, label: string): void {
   if (!Number.isSafeInteger(value) || value <= 0 || value > 3650) throw new TypeError(`${label} must be positive integer days`);
 }
@@ -185,7 +179,7 @@ function assertNonNegativeInteger(value: number, label: string): void {
 
 function assertDimensionValue<K extends LimitDimension>(dimension: K, value: DimensionValueMap[K] | null): void {
   if (value === null) return;
-  if (dimension === 'max_outstanding_amount') parseMinorText(value as string, 'max outstanding amount');
+  if (dimension === 'max_outstanding_amount') parseCreditMoneyText(value as string, 'max outstanding amount');
   else assertNonNegativeInteger(value as number, `${dimension} value`);
 }
 
@@ -315,7 +309,7 @@ export function resolveCreditPolicy(input: {
 
 function dimensionLimitExceeded<K extends LimitDimension>(dimension: K, limit: ResolvedLineage<DimensionValueMap[K]>, projected: DimensionValueMap[K]): boolean {
   if (limit.kind === 'unlimited') return false;
-  if (dimension === 'max_outstanding_amount') return parseMinorText(projected as string, 'projected outstanding amount') > parseMinorText(limit.value as string, 'max outstanding limit');
+  if (dimension === 'max_outstanding_amount') return parseCreditMoneyText(projected as string, 'projected outstanding amount') > parseCreditMoneyText(limit.value as string, 'max outstanding limit');
   return Number(projected) > Number(limit.value);
 }
 
@@ -326,7 +320,7 @@ function reasonMessage(dimension: LimitDimension): string {
 }
 
 export function evaluateProjectedCredit(policy: ResolvedCreditPolicy, input: ProjectedCreditEvaluationInput): CreditEvaluationResult {
-  parseMinorText(input.proposedFinancedAmountMinor, 'proposed financed amount', true);
+  parseCreditMoneyText(input.proposedFinancedAmountMinor, 'proposed financed amount', true);
   assertBusinessDate(input.transactionDate, 'transaction date');
   assertBusinessDate(input.dueDate, 'due date');
   if (utcDayNumber(input.dueDate) < utcDayNumber(input.transactionDate)) throw new TypeError('due date must not precede transaction date');
@@ -336,7 +330,7 @@ export function evaluateProjectedCredit(policy: ResolvedCreditPolicy, input: Pro
   const normalizedDocuments = input.openDocuments.map((document) => {
     if (typeof document.documentId !== 'string' || document.documentId.trim() === '') throw new TypeError('open document id invalid');
     assertBusinessDate(document.dueDate, 'open document due date');
-    parseMinorText(document.outstandingAmountMinor, 'open document outstanding amount');
+    parseCreditMoneyText(document.outstandingAmountMinor, 'open document outstanding amount');
     return { documentId: document.documentId, dueDate: document.dueDate, outstandingAmountMinor: document.outstandingAmountMinor };
   });
   const ids = new Set(normalizedDocuments.map((document) => document.documentId));

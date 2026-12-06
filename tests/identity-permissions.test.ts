@@ -308,6 +308,7 @@ test('permission registry contains the exact keys route registries and metadata 
   { method: 'PATCH', path: '/api/customers/:id/credit-policy', permission: 'customer.credit_policy.write' },
   { method: 'POST', path: '/api/customers/:id/hold', permission: 'customer.credit_hold.write' },
   { method: 'POST', path: '/api/customers/:id/credit-evaluation', permission: 'customer.credit_evaluation.create' },
+  { method: 'GET', path: '/api/customer-credit-money-contract', permission: 'customer.read' },
   { method: 'GET', path: '/api/customer-credit-global-policy', permission: 'customer.read' },
   { method: 'PATCH', path: '/api/customer-credit-global-policy', permission: 'customer.credit_policy.write' },
   { method: 'GET', path: '/api/customer-tiers', permission: 'customer.read' },

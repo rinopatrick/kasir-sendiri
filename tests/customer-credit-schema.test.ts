@@ -176,3 +176,22 @@ test('schema v12 makes manual hold events evaluation evidence and merge records 
   assert.throws(() => db.prepare("DELETE FROM customer_merge_members WHERE plan_id = 'merge-1'").run(), /immutable|append/i);
   db.close();
 });
+
+
+test('schema v12 money columns use exact digit-only text and reject noncanonical integer forms', () => {
+  const db = openDb();
+  seedOwnerAndCustomer(db);
+  const amountColumns = (db.prepare("SELECT name, type FROM pragma_table_info('customer_credit_policies') WHERE name LIKE '%amount_minor'").all() as Array<{ name: string; type: string }>);
+  assert.deepEqual(amountColumns.map((row) => ({ ...row })), [{ name: 'max_outstanding_amount_minor', type: 'TEXT' }]);
+  for (const bad of ['10.5', '001', '+10', ' 10']) {
+    assert.throws(
+      () => db.prepare("INSERT INTO customer_credit_policies(customer_id, max_outstanding_amount_mode, max_outstanding_amount_minor) VALUES ('customer-1', 'value', ?)").run(bad),
+      /CHECK|constraint/i,
+      `${bad} must not be accepted as canonical exact money text`,
+    );
+    db.prepare("DELETE FROM customer_credit_policies WHERE customer_id = 'customer-1'").run();
+  }
+  db.prepare("INSERT INTO customer_credit_policies(customer_id, max_outstanding_amount_mode, max_outstanding_amount_minor) VALUES ('customer-1', 'value', '900719925474099312345')").run();
+  assert.equal(db.prepare("SELECT max_outstanding_amount_minor AS amount FROM customer_credit_policies WHERE customer_id = 'customer-1'").get()!.amount, '900719925474099312345');
+  db.close();
+});

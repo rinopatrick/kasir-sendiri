@@ -209,3 +209,19 @@ test('evaluation exposure adapter runs inside transaction and supplies current d
   assert.equal(result.currentMaxOverdueDays, 10);
   db.close();
 });
+
+
+test('global credit money limit round trips exact integer text beyond safe integer range', async () => {
+  const { updateGlobalCreditPolicy, getGlobalCreditPolicy } = await import('../src/customer-credit/service.ts');
+  const { db, actor } = fixture('admin');
+  const huge = '900719925474099312345';
+  updateGlobalCreditPolicy(db, actor, {
+    dimensions: {
+      max_outstanding_amount: { value: huge, action: 'warn' },
+      max_open_document_count: { value: null, action: 'block' },
+      max_overdue_days: { value: null, action: 'block' },
+    },
+  });
+  assert.equal(getGlobalCreditPolicy(db, actor).dimensions.max_outstanding_amount.value, huge);
+  db.close();
+});

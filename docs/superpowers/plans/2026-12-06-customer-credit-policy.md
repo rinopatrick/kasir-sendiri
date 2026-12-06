@@ -65,6 +65,23 @@
 
 It returns decision, per-dimension effective limit/action/lineage, projected amount/count, current max overdue days, human-readable reasons, `approvalCanOverride`, policy hash, and input hash. It is pure and deterministic; persistence/audit is done by the service adapter.
 
+
+## Exact-money provisional contract (orchestrator update)
+
+Customer-credit money fields ending in `Minor` are exact integer-unit values, but this lane intentionally does **not** decide whether `minor` means scale-2 sen or scale-0 whole rupiah. That canonical scale remains an owner gate from `docs/design/exact-money-migration-plan.md`.
+
+Contract for this branch:
+
+- wire values are canonical decimal integer strings (for example `"125000"`), never raw JSON numbers;
+- internal arithmetic uses `bigint` exact integer arithmetic only;
+- v12 stores money limits/evidence as canonical integer SQLite `TEXT` as an exact-safe provisional representation; this is not a declaration that TEXT is the final canonical storage type;
+- parsing/validation is isolated in `src/customer-credit/money.ts`; formatting/conversion is outside this module;
+- the module performs no scale conversion, multiplication, division, rounding, or float/REAL arithmetic;
+- configured limits and projected exposure are comparable only when the caller supplies them in the same external integer unit. Receivables-core must adopt the owner-decided canonical scale before this contract hardens;
+- `GET /api/customer-credit-money-contract` exposes the same provisional metadata to API consumers.
+
+Any future migration to canonical SQLite integer minor units must happen only after the owner scale decision and must preserve exact values without implicit factor-100 conversion.
+
 ## Tasks
 
 ### Task 1: Migration v12 and schema contract

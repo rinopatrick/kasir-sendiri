@@ -1,4 +1,4 @@
-const AMOUNT_DIGITS = "length(%COL%) > 0 AND %COL% NOT GLOB '*[^0-9]*'";
+const AMOUNT_DIGITS = "(%COL% = '0' OR (%COL% GLOB '[1-9]*' AND %COL% NOT GLOB '*[^0-9]*'))";
 
 function amountCheck(column: string): string {
   return AMOUNT_DIGITS.replaceAll('%COL%', column);

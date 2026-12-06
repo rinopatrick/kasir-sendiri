@@ -5,6 +5,7 @@ import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext } from '../identity/types.ts';
 import { transacted } from '../posting.ts';
 import { findDuplicateWarnings } from './duplicate-warning.ts';
+import { assertCreditMoneyText } from './money.ts';
 import {
   evaluateProjectedCredit,
   resolveCreditPolicy,
@@ -55,8 +56,7 @@ function boolInt(value: unknown, name: string): number {
 }
 function minor(value: unknown, name: string): string | null {
   if (value === null) return null;
-  if (typeof value !== 'string' || !/^(0|[1-9][0-9]*)$/.test(value)) throw new TypeError(`${name} must be minor-unit integer text`);
-  return value;
+  return assertCreditMoneyText(value, name);
 }
 function nonNegative(value: unknown, name: string): number | null {
   if (value === null) return null;

@@ -5,9 +5,10 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
-import { seedIdentityRoles } from '../src/identity/authorization.ts';
+import { getEffectiveAccess, seedIdentityRoles } from '../src/identity/authorization.ts';
 import { AUDIT_PAYLOAD_MAX_SERIALIZED_BYTES, writeAuditEvent } from '../src/identity/audit.ts';
 import { hashPassword, readPasswordMinLengthPolicy, verifyPassword } from '../src/identity/credentials.ts';
+import { PERMISSION_KEYS } from '../src/identity/permission-registry.ts';
 import { revokeUserSessions } from '../src/identity/session-service.ts';
 
 export interface RecoveryInput {
@@ -162,6 +163,22 @@ function roleSummaryForUser(db: DatabaseSync, userId: string): { ownerRoleAssign
   };
 }
 
+function deniedRegistryPermissionKeys(db: DatabaseSync, userId: string): string[] {
+  return PERMISSION_KEYS.filter((key) => !getEffectiveAccess(db, userId, key).allowed);
+}
+
+function assertEffectiveOwnerAccess(db: DatabaseSync, userId: string): Record<string, unknown> {
+  const deniedKeys = deniedRegistryPermissionKeys(db, userId);
+  if (deniedKeys.length > 0) {
+    throw new Error('selected user still lacks effective owner access; choose a fresh recovery username');
+  }
+  return {
+    allRegistryKeysAllowed: true,
+    checkedPermissionCount: PERMISSION_KEYS.length,
+    deniedKeys,
+  };
+}
+
 function existingUserSnapshot(db: DatabaseSync, user: ExistingUserRow): Record<string, unknown> {
   return {
     username: user.username,
@@ -252,6 +269,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
         VALUES (?, ?, NULL, ?)
       `).run(existing.id, ownerRole.id, nowIso);
       revokeUserSessions(db, existing.id, SESSION_REVOCATION_REASON);
+      const effectiveAccessAfter = assertEffectiveOwnerAccess(db, existing.id);
 
       const after = {
         created: false,
@@ -268,6 +286,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
         passwordReset: true,
         sessionsRevoked: liveSessions.count,
         sessionRevocationReason: SESSION_REVOCATION_REASON,
+        effectiveAccessAfter,
         physicalOperator: physicalOperatorAudit(operator),
       };
       assertCompleteForensicAuditPayload(before, 'before');
@@ -296,6 +315,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       INSERT INTO auth_user_roles(user_id, role_id, assigned_by, assigned_at)
       VALUES (?, ?, NULL, ?)
     `).run(userId, ownerRole.id, nowIso);
+    const effectiveAccessAfter = assertEffectiveOwnerAccess(db, userId);
 
     const after = {
       created: true,
@@ -312,6 +332,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       passwordReset: true,
       sessionsRevoked: 0,
       sessionRevocationReason: SESSION_REVOCATION_REASON,
+      effectiveAccessAfter,
       physicalOperator: physicalOperatorAudit(operator),
     };
     assertCompleteForensicAuditPayload(after, 'after');

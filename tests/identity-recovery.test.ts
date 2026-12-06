@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
-import { seedIdentityRoles } from '../src/identity/authorization.ts';
+import { getEffectiveAccess, seedIdentityRoles } from '../src/identity/authorization.ts';
 import { hashPassword, hashPin, verifyPassword } from '../src/identity/credentials.ts';
+import { PERMISSION_KEYS } from '../src/identity/permission-registry.ts';
 import { loginWithPassword } from '../src/identity/session-service.ts';
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -411,6 +412,75 @@ test('recovery rejects usernames that exceed administrative length or contain co
     assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
     assert.equal(auditRows(db).length, 0);
   }
+});
+
+function insertDisabledUser(db: DatabaseSync, userId: string): void {
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier, auth_version)
+    VALUES (?, 'owner-recovery', 'Owner Lama', 'disabled', 'old-verifier', 3)
+  `).run(userId);
+}
+
+function assertRecoveryLeftUserUntouched(db: DatabaseSync, userId: string): void {
+  const user = db.prepare('SELECT status, password_verifier, auth_version FROM auth_users WHERE id = ?').get(userId) as Record<string, unknown>;
+  assert.equal(user.status, 'disabled');
+  assert.equal(user.password_verifier, 'old-verifier');
+  assert.equal(user.auth_version, 3);
+  const ownerAssignments = db.prepare(`
+    SELECT COUNT(*) AS count
+    FROM auth_user_roles ur
+    JOIN auth_roles r ON r.id = ur.role_id
+    WHERE ur.user_id = ? AND r.key = 'owner'
+  `).get(userId) as { count: number };
+  assert.equal(ownerAssignments.count, 0);
+  assert.equal(auditRows(db).length, 0);
+}
+
+test('recovery fails closed when a user-specific deny would still block effective owner access', () => {
+  const db = openDb();
+  insertDisabledUser(db, 'usr_denied_override');
+  db.prepare(`
+    INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by)
+    VALUES ('usr_denied_override', 'audit.read', 'deny', 'legacy restriction', 'usr_denied_override')
+  `).run();
+
+  assert.throws(
+    () => recoverOwnerAccess(db, recoveryInput(), operatorContext()),
+    /effective owner access|fresh recovery username/i,
+  );
+  assertRecoveryLeftUserUntouched(db, 'usr_denied_override');
+});
+
+test('recovery fails closed when another assigned role carries a deny that beats owner allow', () => {
+  const db = openDb();
+  insertDisabledUser(db, 'usr_denied_role');
+  db.prepare("INSERT INTO auth_roles(id, key, name, system, active) VALUES ('role_restrictive', 'restrictive-legacy', 'Restrictive Legacy', 0, 1)").run();
+  db.prepare("INSERT INTO auth_role_permissions(role_id, permission_key, effect) VALUES ('role_restrictive', 'audit.read', 'deny')").run();
+  db.prepare("INSERT INTO auth_user_roles(user_id, role_id) VALUES ('usr_denied_role', 'role_restrictive')").run();
+
+  assert.throws(
+    () => recoverOwnerAccess(db, recoveryInput(), operatorContext()),
+    /effective owner access|fresh recovery username/i,
+  );
+  assertRecoveryLeftUserUntouched(db, 'usr_denied_role');
+});
+
+test('successful recovery verifies effective access across every registry permission', () => {
+  const db = openDb();
+  insertDisabledUser(db, 'usr_effective_owner');
+
+  const result = recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  assert.equal(result.userId, 'usr_effective_owner');
+  const deniedKeys = PERMISSION_KEYS.filter((key) => !getEffectiveAccess(db, result.userId, key).allowed);
+  assert.deepEqual(deniedKeys, []);
+  const event = db.prepare("SELECT after_json FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  const after = JSON.parse(String(event.after_json)) as Record<string, unknown>;
+  assert.deepEqual(after.effectiveAccessAfter, {
+    allRegistryKeysAllowed: true,
+    checkedPermissionCount: PERMISSION_KEYS.length,
+    deniedKeys: [],
+  });
 });
 
 test('recovery remains available at the supported maximum role assignment count', () => {

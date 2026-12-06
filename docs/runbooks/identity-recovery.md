@@ -61,7 +61,7 @@ Kemudian isi prompt berikut:
 1. `Nama operator fisik` — nama manusia yang menjalankan command.
 2. `Bukti kehadiran/otorisasi ringkas` — ringkasan bukti operasional; bukan data sensitif.
 3. `Label device fisik` — kosongkan untuk memakai hostname mesin, atau isi label aset toko.
-4. `Username owner yang dipulihkan/dibuat` — username owner yang kehilangan akses. Bila username belum ada, CLI membuat akun owner baru.
+4. `Username owner yang dipulihkan/dibuat` — username owner yang kehilangan akses. Input dinormalisasi ke bentuk kanonik login (`trim` + Unicode NFKC + lowercase). Bila username kanonik belum ada, CLI membuat akun owner baru.
 5. `Display name owner` — nama tampilan manusia pemilik akun.
 6. `Alasan recovery` — alasan singkat yang layak tampil di audit.
 7. `Password owner baru` — ketik manual; input tidak ditampilkan.
@@ -73,16 +73,18 @@ Jika berhasil, CLI hanya mencetak user id, username, dan pengingat tindak lanjut
 
 Dalam satu transaksi database, recovery:
 
-- membuat user owner baru bila username belum ada, atau mengaktifkan kembali user existing yang username-nya cocok case-insensitive;
+- membuat user owner baru bila username belum ada, atau mengaktifkan kembali user existing yang username-nya cocok dalam bentuk kanonik login (`trim` + Unicode NFKC + lowercase); username legacy yang cocok dinormalisasi ke bentuk kanonik tersebut agar dapat dipakai login;
+- menolak tanpa mutasi bila lebih dari satu user existing cocok pada username kanonik yang sama, karena identitas yang benar ambigu;
 - menulis verifier scrypt untuk password baru, tanpa menyimpan plaintext;
 - memastikan assignment system role `owner` di `auth_user_roles` tanpa menghapus role lain yang sudah ada;
 - menetapkan `must_change_password=0` karena credential baru baru saja dipilih operator pada terminal lokal;
 - menonaktifkan dan menghapus verifier PIN lama pada user existing agar PIN yang mungkin ikut compromise tidak dapat dipakai untuk re-authentication setelah session revocation;
 - menaikkan `auth_version` untuk user existing;
 - merevoke semua session user tersebut yang masih aktif dengan reason `owner-recovery`;
+- memverifikasi effective access user hasil recovery terhadap seluruh permission registry; bila masih ada deny/default-deny, seluruh transaksi rollback tanpa menghapus override, role, scope, audit, atau evidence lain;
 - menulis satu audit event `auth.recovery.executed` dengan outcome `success`.
 
-Audit mencatat waktu server, object user, reason, before/after status akses, ringkasan assignment owner role/role count, auth version, status PIN sebelum/sesudah (`pinEnabled`/`pinCleared`, tanpa verifier), jumlah session yang direvoke, serta ringkasan operator/device/evidence. `actor_user_id` sengaja `NULL` karena operator break-glass belum terautentikasi sebagai user aplikasi; mengisi actor seolah-olah owner yang menjalankan command akan menjadi forensic false attribution.
+Audit mencatat waktu server, object user, reason, before/after status akses, ringkasan assignment owner role/role count, auth version, status PIN sebelum/sesudah (`pinEnabled`/`pinCleared`, tanpa verifier), jumlah session yang direvoke, ringkasan verifikasi `effectiveAccessAfter` terhadap permission registry, serta ringkasan operator/device/evidence. `actor_user_id` sengaja `NULL` karena operator break-glass belum terautentikasi sebagai user aplikasi; mengisi actor seolah-olah owner yang menjalankan command akan menjadi forensic false attribution.
 
 Audit tidak boleh berisi password, PIN, session token, device secret, atau verifier. Bila audit write gagal, seluruh recovery rollback dan tidak ada akses yang berubah.
 
@@ -99,6 +101,12 @@ Agar tidak menghapus evidence atau menimpa konfigurasi di luar kebutuhan recover
 
 Konsekuensinya, setelah recovery owner masih harus login dari device yang sudah enrolled dan active. Jika seluruh device valid sudah hilang/revoked atau login throttle masih aktif, jangan mengedit database manual; ikuti bagian kegagalan di bawah dan buat keputusan insiden owner yang teraudit.
 
+## Keputusan owner yang masih residual
+
+- **Device enrollment otomatis tidak diimplementasikan.** Kontrak Task 14 hanya menuntut hasil recovery berupa `userId`, sedangkan enrollment device adalah boundary keamanan/produk tersendiri. CLI tidak membuat enrollment atau mencetak one-time device code. Bila tidak ada device active yang sah, owner harus memutuskan prosedur re-enrollment/insiden secara eksplisit; jangan menambahkan enrollment otomatis tanpa keputusan owner dan spec baru.
+- **Collision username kanonik adalah keputusan identitas owner.** Recovery fail-closed tanpa memilih salah satu akun. Owner harus menentukan identitas yang benar, lalu menyelesaikan duplikasi melalui flow admin/insiden yang teraudit.
+- **Akun existing yang tetap ineffective tidak “diperbaiki paksa”.** Recovery tidak menghapus user override, deny role, location scope, throttle, audit, atau evidence lain. Bila verifikasi effective access gagal, gunakan username owner baru yang bersih untuk memulihkan akses audit, lalu investigasi konfigurasi lama sebagai temuan insiden.
+
 ## Setelah recovery berhasil
 
 Lakukan segera, bukan ditunda:
@@ -110,7 +118,7 @@ Lakukan segera, bukan ditunda:
 5. Revoke device/session yang tidak dikenali. Recovery hanya merevoke session milik user yang dipulihkan, bukan seluruh sistem.
 6. Jika orang selain owner mengetik password di CLI, owner wajib segera mengganti password sendiri melalui fitur change-secret. `must_change_password` tetap `0` oleh desain karena password baru dipilih saat recovery; rotasi ini adalah kontrol operasional terhadap exposure manusia, bukan tanda password disimpan plaintext.
 7. Review kebutuhan PIN pada akun owner. Recovery menonaktifkan dan menghapus verifier PIN lama pada user existing; bila PIN memang diperlukan untuk operasional POS, owner harus membuat PIN baru secara eksplisit melalui flow yang teraudit setelah password baru aman. Jangan menganggap PIN lama masih dapat dipakai.
-8. Review location scope, permission override, role assignment, dan konfigurasi auth yang relevan. Jangan menganggap recovery memperbaiki konfigurasi selain owner role assignment. Jika `audit.read` atau kemampuan administrasi owner masih deny karena user permission override, deny pada role lain, atau location scope yang sengaja dibatasi, jangan menghapus bukti konfigurasi secara manual. Ulangi recovery dengan username owner baru yang bersih sebagai jalur break-glass, verifikasi audit dari akun tersebut, lalu tangani override/role/scope lama sebagai temuan insiden yang teraudit.
+8. Review location scope, permission override, role assignment, dan konfigurasi auth yang relevan. Recovery sudah memverifikasi seluruh permission registry effective untuk user hasil recovery; bila verifikasi itu gagal, command fail-closed dan tidak ada mutasi. Namun recovery tetap tidak mengubah location scope atau konfigurasi auth lain. Jangan menghapus bukti konfigurasi secara manual; tangani scope/override/role lama sebagai temuan insiden yang teraudit.
 9. Simpan catatan insiden: siapa operator, siapa owner/witness, mengapa recovery dibutuhkan, device apa, apa yang diverifikasi, dan tindakan follow-up.
 
 ## Yang tidak boleh dilakukan
@@ -139,5 +147,6 @@ Lakukan segera, bukan ditunda:
 | `forensic audit ... payload too large` | ringkasan operator/device/evidence terlalu panjang untuk disimpan utuh | Tidak ada mutasi. Persingkat ringkasan forensic lalu ulangi; jangan menghapus evidence utama atau mem-bypass audit. |
 | audit write/database readonly gagal | kontrol atomic sedang bekerja | Jangan bypass. Perbaiki permission/integritas storage secara operasional lalu ulangi. |
 | login masih locked setelah recovery | throttle lama sengaja tidak dihapus | Tunggu lockout expiry atau tangani sebagai insiden dengan audit; jangan hapus evidence throttle manual. |
-| recovery berhasil tetapi audit/admin masih deny | user override, deny role lain, atau location scope lama masih membatasi akun yang dipulihkan | Jangan edit/delete konfigurasi manual. Buat owner baru yang bersih lewat recovery sebagai jalur break-glass, lalu investigasi dan perbaiki konfigurasi lama lewat UI/API yang teraudit. |
+| `ambiguous canonical username collision` | lebih dari satu user existing cocok setelah normalisasi username login | Tidak ada mutasi. Preserve evidence, putuskan identitas yang benar sebagai keputusan owner, lalu selesaikan duplikasi melalui flow insiden/admin yang teraudit. |
+| `selected user still lacks effective owner access; choose a fresh recovery username` | user-specific deny, deny pada role lain, atau konfigurasi lama masih mengalahkan owner allow | Tidak ada mutasi dan tidak ada evidence yang dihapus. Ulangi recovery dengan username owner baru yang bersih sebagai jalur break-glass, lalu investigasi/perbaiki konfigurasi lama lewat UI/API yang teraudit. |
 | tidak ada device enrolled active | recovery akun saja tidak cukup untuk login | Jangan edit database manual. Ini batas V1; owner harus memutuskan prosedur device re-enrollment/insiden lanjutan secara eksplisit. |

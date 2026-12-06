@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net';
 import { request, type IncomingHttpHeaders, type Server } from 'node:http';
 import { applyMigrations } from '../src/db/schema.ts';
 import { createOpeningBalanceBatch } from '../src/accounting/cutover.ts';
+import { postBusinessDocument } from '../src/accounting/journal-service.ts';
+import { buildSaleJournalLines } from '../src/accounting/posting-rules.ts';
 import { createDeviceEnrollment } from '../src/identity/device-service.ts';
 import { hashPassword } from '../src/identity/credentials.ts';
 import type { ActorContext } from '../src/identity/types.ts';
@@ -126,6 +128,29 @@ async function loginUser(port: number, ownerAuth: Record<string, string>, userna
   };
 }
 
+function today(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function seedDirectSaleJournal(db: DatabaseSync, actor: ActorContext): string {
+  const cashSession = db.prepare(`
+    INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key)
+    VALUES (1, ?, 0, ?, 'api-direct-sale-cash-session')
+  `).run(actor.userId, actor.deviceId);
+  const posted = postBusinessDocument(db, {
+    sourceType: 'sale', sourceId: 'api-direct-sale-1', sourceEventVersion: 1, documentDate: today(),
+    idempotencyKey: 'api-direct-sale-journal-1', actor, payload: { fixture: 'api-direct-sale-1' },
+    lines: buildSaleJournalLines({
+      locationId: 1,
+      cashSessionId: Number(cashSession.lastInsertRowid),
+      taxMode: 'none',
+      lines: [{ itemId: 1, sourceLineId: 'api-sale-line-1', amountMinor: 100000n, discountMinor: 10000n, costMinor: 60000n, taxRateBasisPoints: 0 }],
+      tenders: [{ channelCode: 'cash', custody: 'cash_drawer', grossMinor: 100000n, changeMinor: 10000n }],
+    }),
+  });
+  return posted.journalId;
+}
+
 function seedInventoryJournals(db: DatabaseSync, actor: ActorContext): { purchaseJournalId: string; transferJournalId: string } {
   const postingActor: Actor = testActor(['inventory.purchase.create', 'inventory.transfer.create'], { id: actor.userId });
   const policy: PostingPolicy = { allowNegativeStock: false };
@@ -207,6 +232,40 @@ test('owner reads journal detail trial balance general ledger and inventory reco
   assert.equal(reconciliation.json.rows.every((row: any) => row.status === 'matched'), true);
 });
 
+test('financial report endpoints expose statement cash-position and exact minor values', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const { auth, actor } = await authenticate(port, db);
+  const journalId = seedDirectSaleJournal(db, actor);
+  const date = today();
+
+  const journal = await call(port, 'GET', `/api/accounting/journal/${journalId}`, undefined, auth);
+  assert.equal(journal.status, 200);
+  assert.equal(journal.json.totalDebitMinor, '160000');
+  assert.equal(journal.json.lines.find((line: any) => line.accountCode === '1000').debitMinor, '90000');
+
+  const income = await call(port, 'GET', `/api/accounting/income-statement?from=${date}&to=${date}&locationId=1`, undefined, auth);
+  assert.equal(income.status, 200, JSON.stringify(income.json));
+  assert.equal(income.json.totals.grossRevenueMinor, '100000');
+  assert.equal(income.json.totals.contraRevenueMinor, '10000');
+  assert.equal(income.json.totals.expenseMinor, '60000');
+  assert.equal(income.json.totals.netIncomeMinor, '30000');
+
+  const balance = await call(port, 'GET', `/api/accounting/balance-sheet?asOf=${date}&locationId=1`, undefined, auth);
+  assert.equal(balance.status, 200, JSON.stringify(balance.json));
+  assert.equal(balance.json.totals.assetMinor, '30000');
+  assert.equal(balance.json.totals.currentEarningsMinor, '30000');
+  assert.equal(balance.json.totals.balanced, true);
+
+  const cashFlow = await call(port, 'GET', `/api/accounting/cash-flow?from=${date}&to=${date}&locationId=1`, undefined, auth);
+  assert.equal(cashFlow.status, 200, JSON.stringify(cashFlow.json));
+  assert.equal(cashFlow.json.totals.closingCashMinor, '90000');
+
+  const cashBank = await call(port, 'GET', `/api/accounting/reconciliation/cash-bank?asOf=${date}&locationId=1`, undefined, auth);
+  assert.equal(cashBank.status, 200, JSON.stringify(cashBank.json));
+  assert.equal(cashBank.json.totals.balanceMinor, '90000');
+});
+
 test('scoped accounting reader cannot open or list a cross-location transfer journal but company reader can', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });
@@ -273,6 +332,17 @@ test('journal reverse and correction endpoints post linked semantic journals ide
   assert.equal(correction.status, 201);
   assert.equal(correction.json.correctionOf, seeded.purchaseJournalId);
   assert.equal(correction.json.totalDebitMinor, '100');
+
+  const unbalanced = await call(port, 'POST', `/api/accounting/journal/${seeded.purchaseJournalId}/correct`, {
+    reason: 'unsafe category regression', idempotencyKey: 'correct-api-unbalanced',
+    correctionLines: [
+      { accountSlot: 'purchase.inventory', debitMinor: '1000', dimensions: { itemId: 1, locationId: 1, sourceLineId: 'correction-evidence-2' } },
+      { accountSlot: 'purchase.cash', creditMinor: '999', dimensions: { locationId: 1 } },
+    ],
+  }, auth);
+  assert.equal(unbalanced.status, 400);
+  assert.equal(unbalanced.json.code, 'validation');
+  assert.equal(unbalanced.json.error, 'unbalanced journal');
 });
 
 test('settlement evidence endpoint posts clearing settlement and rejects idempotency conflict safely', async (t) => {
@@ -326,6 +396,23 @@ test('accounting configuration clearing cash-bank and cutover read endpoints exp
   assert.equal(cutover.json.id, batch.id);
   assert.equal(cutover.json.status, 'draft');
   assert.equal(cutover.json.lines[0].debitMinor, '80000');
+});
+
+test('reconciliation read permission is sufficient for reconciliation reports but not journals', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const { auth } = await authenticate(port, db);
+  insertRole(db, 'recon-only', ['accounting.reconciliation.read', 'accounting.company.read']);
+  insertUser(db, { id: 'recon-api-user', username: 'recon-api', roleKey: 'recon-only' });
+  const reconAuth = await loginUser(port, auth, 'recon-api');
+
+  const scoped = await call(port, 'GET', '/api/accounting/reconciliation/cash-bank?locationId=1', undefined, reconAuth);
+  assert.equal(scoped.status, 200, JSON.stringify(scoped.json));
+  const companyWide = await call(port, 'GET', '/api/accounting/reconciliation/cash-bank', undefined, reconAuth);
+  assert.equal(companyWide.status, 200, JSON.stringify(companyWide.json));
+  const journal = await call(port, 'GET', '/api/accounting/journal?locationId=1', undefined, reconAuth);
+  assert.equal(journal.status, 403);
+  assert.equal(journal.json.code, 'forbidden');
 });
 
 test('drawer exception list and decision endpoints expose server-owned exact minor workflow', async (t) => {

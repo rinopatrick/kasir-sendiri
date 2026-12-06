@@ -56,13 +56,16 @@ import type { AccountType, ChannelCustody, NormalBalance } from '../accounting/t
 import { correctJournal, reverseJournal } from '../accounting/journal-service.ts';
 import { decideDrawerVariance, listDrawerVarianceExceptions } from '../accounting/drawer-reconciliation.ts';
 import {
-  cashBankReconciliation,
-  clearingReconciliation,
+  balanceSheet,
+  cashBankPosition,
+  cashFlowReport,
+  clearingAging,
+  cutoverBatchDetail,
   generalLedger,
-  inventoryReconciliation,
+  getJournalDetail,
+  incomeStatement,
+  inventoryValuationReconciliation,
   listJournalEntries,
-  readCutoverBatch,
-  readJournalDetail,
   trialBalance,
 } from '../accounting/read-models.ts';
 import { createHash } from 'node:crypto';
@@ -1632,20 +1635,24 @@ function journalMutationResponse(db: DatabaseSync, result: { journalId: string; 
 function handleAccountingJournalList(context: RouteContext): unknown {
   return operational(context, '/api/accounting/journal', () => {
     const actor = requireActor(context);
-    const query = queryParameters(context, ['from', 'to', 'sourceType', 'accountCode', 'accountId', 'locationId']);
+    const query = queryParameters(context, ['from', 'to', 'sourceType', 'sourceId', 'accountCode', 'accountId', 'locationId', 'reversalOnly', 'limit', 'offset']);
     return listJournalEntries(context.db, actor, {
       ...(optionalQueryDate(query, 'from') === undefined ? {} : { from: optionalQueryDate(query, 'from')! }),
       ...(optionalQueryDate(query, 'to') === undefined ? {} : { to: optionalQueryDate(query, 'to')! }),
       ...(optionalQueryText(query, 'sourceType') === undefined ? {} : { sourceType: optionalQueryText(query, 'sourceType')! }),
       ...(optionalQueryText(query, 'accountCode') === undefined ? {} : { accountCode: optionalQueryText(query, 'accountCode')! }),
       ...(optionalQueryInteger(query, 'accountId') === undefined ? {} : { accountId: optionalQueryInteger(query, 'accountId')! }),
+      ...(optionalQueryText(query, 'sourceId') === undefined ? {} : { sourceId: optionalQueryText(query, 'sourceId')! }),
       ...(optionalQueryInteger(query, 'locationId') === undefined ? {} : { locationId: optionalQueryInteger(query, 'locationId')! }),
+      ...(query.get('reversalOnly') === 'true' ? { reversalOnly: true } : {}),
+      ...(optionalQueryInteger(query, 'limit') === undefined ? {} : { limit: optionalQueryInteger(query, 'limit')! }),
+      ...(optionalQueryInteger(query, 'offset') === undefined ? {} : { offset: optionalQueryInteger(query, 'offset')! }),
     });
   });
 }
 
 function handleAccountingJournalDetail(context: RouteContext): unknown {
-  return operational(context, '/api/accounting/journal/:id', () => readJournalDetail(context.db, requireActor(context), context.params.id));
+  return operational(context, '/api/accounting/journal/:id', () => getJournalDetail(context.db, requireActor(context), context.params.id));
 }
 
 function handleAccountingJournalReverse(context: RouteContext): { status: number; body: unknown } {
@@ -1710,33 +1717,43 @@ function handleSettlementEvidence(context: RouteContext): { status: number; body
 }
 
 function handleTrialBalance(context: RouteContext): unknown {
-  return operational(context, '/api/accounting/trial-balance', () => {
-    const query = queryParameters(context, ['from', 'to', 'locationId']);
-    return trialBalance(context.db, requireActor(context), {
-      ...(optionalQueryDate(query, 'from') === undefined ? {} : { from: optionalQueryDate(query, 'from')! }),
-      ...(optionalQueryDate(query, 'to') === undefined ? {} : { to: optionalQueryDate(query, 'to')! }),
-      ...(optionalQueryInteger(query, 'locationId') === undefined ? {} : { locationId: optionalQueryInteger(query, 'locationId')! }),
-    });
-  });
+  return operational(context, '/api/accounting/trial-balance', () =>
+    trialBalance(context.db, requireActor(context), reportFilter(context)));
 }
 
 function handleGeneralLedger(context: RouteContext): unknown {
   return operational(context, '/api/accounting/gl', () => {
-    const query = queryParameters(context, ['accountId', 'from', 'to', 'locationId']);
-    const accountId = optionalQueryInteger(query, 'accountId');
-    if (accountId === undefined) throw new TypeError('accountId is required');
-    return generalLedger(context.db, requireActor(context), {
-      accountId,
-      ...(optionalQueryDate(query, 'from') === undefined ? {} : { from: optionalQueryDate(query, 'from')! }),
-      ...(optionalQueryDate(query, 'to') === undefined ? {} : { to: optionalQueryDate(query, 'to')! }),
-      ...(optionalQueryInteger(query, 'locationId') === undefined ? {} : { locationId: optionalQueryInteger(query, 'locationId')! }),
-    });
+    const filter = reportFilter(context);
+    if (filter.accountId === undefined) throw new TypeError('accountId is required');
+    return generalLedger(context.db, requireActor(context), { ...filter, accountId: filter.accountId });
   });
 }
 
-function reconciliationLocation(context: RouteContext, allowed: readonly string[] = ['locationId']): number | undefined {
-  const query = queryParameters(context, allowed);
-  return optionalQueryInteger(query, 'locationId');
+function reportFilter(context: RouteContext, extra: readonly string[] = []) {
+  const query = queryParameters(context, ['from', 'to', 'asOf', 'locationId', 'accountId', 'itemId', ...extra]);
+  return {
+    ...(optionalQueryDate(query, 'from') === undefined ? {} : { from: optionalQueryDate(query, 'from')! }),
+    ...(optionalQueryDate(query, 'to') === undefined ? {} : { to: optionalQueryDate(query, 'to')! }),
+    ...(optionalQueryDate(query, 'asOf') === undefined ? {} : { asOf: optionalQueryDate(query, 'asOf')! }),
+    ...(optionalQueryInteger(query, 'locationId') === undefined ? {} : { locationId: optionalQueryInteger(query, 'locationId')! }),
+    ...(optionalQueryInteger(query, 'accountId') === undefined ? {} : { accountId: optionalQueryInteger(query, 'accountId')! }),
+    ...(optionalQueryInteger(query, 'itemId') === undefined ? {} : { itemId: optionalQueryInteger(query, 'itemId')! }),
+  };
+}
+
+function handleIncomeStatement(context: RouteContext): unknown {
+  return operational(context, '/api/accounting/income-statement', () =>
+    incomeStatement(context.db, requireActor(context), reportFilter(context)));
+}
+
+function handleBalanceSheet(context: RouteContext): unknown {
+  return operational(context, '/api/accounting/balance-sheet', () =>
+    balanceSheet(context.db, requireActor(context), reportFilter(context)));
+}
+
+function handleCashFlowReport(context: RouteContext): unknown {
+  return operational(context, '/api/accounting/cash-flow', () =>
+    cashFlowReport(context.db, requireActor(context), reportFilter(context)));
 }
 
 function handleDrawerVarianceExceptions(context: RouteContext): unknown {
@@ -1774,22 +1791,22 @@ function handleDrawerVarianceDecision(context: RouteContext): { status: number; 
 
 function handleInventoryReconciliation(context: RouteContext): unknown {
   return operational(context, '/api/accounting/reconciliation/inventory', () =>
-    inventoryReconciliation(context.db, requireActor(context), reconciliationLocation(context)));
+    inventoryValuationReconciliation(context.db, requireActor(context), reportFilter(context)));
 }
 
 function handleClearingReconciliation(context: RouteContext): unknown {
   return operational(context, '/api/accounting/reconciliation/clearing', () =>
-    clearingReconciliation(context.db, requireActor(context), reconciliationLocation(context)));
+    clearingAging(context.db, requireActor(context), reportFilter(context)));
 }
 
 function handleCashBankReconciliation(context: RouteContext): unknown {
   return operational(context, '/api/accounting/reconciliation/cash-bank', () =>
-    cashBankReconciliation(context.db, requireActor(context), reconciliationLocation(context)));
+    cashBankPosition(context.db, requireActor(context), reportFilter(context)));
 }
 
 function handleCutoverBatchDetail(context: RouteContext): unknown {
   return operational(context, '/api/accounting/cutover-batches/:id', () =>
-    readCutoverBatch(context.db, requireActor(context), context.params.id));
+    cutoverBatchDetail(context.db, requireActor(context), context.params.id));
 }
 
 function handleAccountingAccounts(context: RouteContext): unknown {
@@ -2029,6 +2046,9 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('POST', '/api/accounting/settlement-evidence', 'accounting.settlement.import', true, handleSettlementEvidence, bodyLocationSelector('locationId')),
     requiredRouteAlternatives('GET', '/api/accounting/trial-balance', 'accounting.journal.read', ['accounting.company.read'], false, handleTrialBalance, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/gl', 'accounting.journal.read', ['accounting.company.read'], false, handleGeneralLedger, queryLocationSelector()),
+    requiredRouteAlternatives('GET', '/api/accounting/income-statement', 'accounting.journal.read', ['accounting.company.read'], false, handleIncomeStatement, queryLocationSelector()),
+    requiredRouteAlternatives('GET', '/api/accounting/balance-sheet', 'accounting.journal.read', ['accounting.company.read'], false, handleBalanceSheet, queryLocationSelector()),
+    requiredRouteAlternatives('GET', '/api/accounting/cash-flow', 'accounting.journal.read', ['accounting.company.read'], false, handleCashFlowReport, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/drawer-exceptions', 'accounting.reconciliation.read', ['accounting.company.read'], false, handleDrawerVarianceExceptions, queryLocationSelector()),
     requiredRoute('POST', '/api/accounting/drawer-exceptions/decision', 'accounting.reconciliation.decide', true, handleDrawerVarianceDecision, cashSessionBodyLocationSelector),
     requiredRouteAlternatives('GET', '/api/accounting/reconciliation/inventory', 'accounting.reconciliation.read', ['accounting.company.read'], false, handleInventoryReconciliation, queryLocationSelector()),

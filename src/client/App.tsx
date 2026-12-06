@@ -274,9 +274,9 @@ function OperationalApp({ me, onEndSession, shellError }: {
     || activeRoute === '#/admin/roles'
     || activeRoute === '#/admin/policies'
     || activeRoute === '#/admin/devices'
-    || activeRoute === '#/admin/accounting'
     || activeRoute === '#/approvals'
-    || activeRoute === '#/audit';
+    || activeRoute === '#/audit'
+    || activeRoute === '#/akuntansi';
 
   function refresh(): void {
     setRefreshGeneration((generation) => generation + 1);
@@ -346,7 +346,6 @@ function OperationalApp({ me, onEndSession, shellError }: {
     {activeRoute === '#/admin/roles' && <RolesScreen key={`admin-roles-${scopeKey}`} me={me} routeSearch={routeSearch} />}
     {activeRoute === '#/admin/policies' && <PoliciesScreen key={`admin-policies-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
     {activeRoute === '#/admin/devices' && <DevicesScreen key={`admin-devices-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
-    {activeRoute === '#/admin/accounting' && <AccountingScreen key={`accounting-${scopeKey}`} me={me} />}
     {activeRoute === '#/approvals' && <ApprovalsScreen
       key={`approvals-${scopeKey}-${routeSearch}`}
       me={me}
@@ -355,6 +354,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
       routeSearch={routeSearch}
       operationalCatalogsLoading={canReadBootstrap && usableBootstrap === null && error === null}
     />}
+    {activeRoute === '#/akuntansi' && <AccountingScreen key={`accounting-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
     {activeRoute === '#/audit' && <AuditScreen
       key={`audit-${scopeKey}`}
       me={me}

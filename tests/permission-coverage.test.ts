@@ -19,6 +19,7 @@ function sourceFiles(path: string): string[] {
 function scanScopeFiles(): string[] {
   return [
     ...sourceFiles('src/server'),
+    ...sourceFiles('src/accounting'),
     ...sourceFiles('src/client'),
     ...sourceFiles('src/accounting'),
     'src/posting.ts',

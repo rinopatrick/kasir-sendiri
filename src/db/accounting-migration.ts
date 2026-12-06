@@ -266,7 +266,19 @@ SELECT 'rules-drawer-variance-v1', 'drawer.variance', id, '["locationId","cashSe
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
 SELECT 'rules-opening-balance-v1', 'opening.offset', id, '[]' FROM accounting_accounts WHERE code = '3900';
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
-SELECT 'rules-opening-balance-v1', 'opening.account.' || code, id, '[]' FROM accounting_accounts WHERE code <> '3900';
+SELECT 'rules-opening-balance-v1', 'opening.account.' || code, id,
+  CASE code
+    WHEN '1000' THEN '["locationId"]'
+    WHEN '1010' THEN '["bankId"]'
+    WHEN '1020' THEN '["paymentChannelCode","bankId"]'
+    WHEN '1100' THEN '["counterpartyType","counterpartyId","originLocationId"]'
+    WHEN '1200' THEN '["itemId","locationId"]'
+    WHEN '1300' THEN '["counterpartyType","counterpartyId","locationId"]'
+    WHEN '2000' THEN '["counterpartyType","counterpartyId","originLocationId"]'
+    ELSE '[]'
+  END
+FROM accounting_accounts
+WHERE code <> '3900';
 
 INSERT INTO accounting_posting_rule_lines(rule_set_id, slot, account_id, required_dimensions_json)
 SELECT 'rules-inventory-reversal-v1', 'inventory.asset', id, '["itemId","locationId","sourceLineId"]' FROM accounting_accounts WHERE code = '1200';

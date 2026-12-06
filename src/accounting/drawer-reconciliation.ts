@@ -237,18 +237,27 @@ export function listDrawerVarianceExceptions(
   actor: ActorContext,
   filter: { locationId?: number; includeDecided?: boolean },
 ): DrawerVarianceExceptionView[] {
-  const locationId = filter.locationId ?? actor.locationId;
-  assertId(locationId, 'locationId');
-  const access = requireCapability(db, actor, 'accounting.reconciliation.read', { locationId });
-  if (!access.allowed) throw new Error(ACCESS_DENIED);
+  const selectedLocationId = filter.locationId ?? actor.locationId ?? undefined;
+  let locationIds: number[];
+  if (selectedLocationId !== undefined) {
+    assertId(selectedLocationId, 'locationId');
+    const access = requireCapability(db, actor, 'accounting.reconciliation.read', { locationId: selectedLocationId });
+    if (!access.allowed) throw new Error(ACCESS_DENIED);
+    locationIds = [selectedLocationId];
+  } else {
+    locationIds = (db.prepare('SELECT id FROM locations ORDER BY id').all() as Array<{ id: number }>)
+      .map((row) => Number(row.id))
+      .filter((locationId) => requireCapability(db, actor, 'accounting.reconciliation.read', { locationId }).allowed);
+    if (locationIds.length === 0) throw new Error(ACCESS_DENIED);
+  }
   const rows = db.prepare(`
     SELECT cs.id, cs.location_id AS locationId, cs.expected_cash AS expectedCash, cs.counted_cash AS countedCash,
       cs.difference, cs.closed_at AS closedAt, d.id AS decisionId
     FROM cash_sessions cs
     LEFT JOIN accounting_drawer_variance_decisions d ON d.cash_session_id = cs.id AND d.status = 'active'
-    WHERE cs.closed_at IS NOT NULL AND cs.location_id = ?
+    WHERE cs.closed_at IS NOT NULL AND cs.location_id IN (${locationIds.map(() => '?').join(',')})
     ORDER BY cs.closed_at DESC, cs.id DESC
-  `).all(locationId) as Array<Record<string, unknown>>;
+  `).all(...locationIds) as Array<Record<string, unknown>>;
   return rows
     .filter((row) => filter.includeDecided === true || row.decisionId === null)
     .map((row) => ({

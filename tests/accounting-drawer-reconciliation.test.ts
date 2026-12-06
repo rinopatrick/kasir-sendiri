@@ -68,6 +68,15 @@ test('closed drawer variance is listed and accept_short posts exact short journa
   assert.equal(listDrawerVarianceExceptions(db, owner, { locationId: 1 }).length, 0);
 });
 
+test('null-location backoffice reads all accessible drawer exceptions without a location filter', () => {
+  const { db, owner } = fixture();
+  const sessionId = closedSession(db, -12.34);
+  const exceptions = listDrawerVarianceExceptions(db, owner, {});
+  assert.equal(exceptions.length, 1);
+  assert.equal(exceptions[0].cashSessionId, sessionId);
+  assert.equal(exceptions[0].locationId, 1);
+});
+
 test('accept_over posts inverse journal and sign validation rejects mismatched decisions exactly', () => {
   const { db, owner } = fixture();
   const overSession = closedSession(db, 5.67, 'over');

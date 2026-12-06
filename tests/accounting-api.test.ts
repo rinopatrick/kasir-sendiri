@@ -71,6 +71,12 @@ async function fixture() {
   db.prepare("INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES ('remote-acct-api', 'role-remote-acct-api', 'owner-api')").run();
   bindSession(db, owner, OWNER_TOKEN, OWNER_DEVICE_SECRET);
   bindSession(db, cashier, CASHIER_TOKEN, CASHIER_DEVICE_SECRET);
+  const companyAccountant = seedIdentityActor(db, {
+    userId: 'company-acct-api', roleKey: null, locationId: null, locationScopeMode: 'selected', locationScopes: [1],
+  });
+  db.prepare("INSERT INTO auth_roles(id, key, name, description, system, active) VALUES ('role-company-acct-api', 'company_acct_api', 'API company accounting reader', 'fixture', 0, 1)").run();
+  db.prepare("INSERT INTO auth_role_permissions(role_id, permission_key, effect) VALUES ('role-company-acct-api', 'accounting.journal.read', 'allow'), ('role-company-acct-api', 'accounting.company.read', 'allow')").run();
+  db.prepare("INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES ('company-acct-api', 'role-company-acct-api', 'owner-api')").run();
   const reconOnly = seedIdentityActor(db, {
     userId: 'recon-api', roleKey: null, locationId: null, locationScopeMode: 'selected', locationScopes: [1],
   });
@@ -81,7 +87,7 @@ async function fixture() {
   bindSession(db, reconOnly, RECON_TOKEN, RECON_DEVICE_SECRET);
   const server = createServer(db);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return { db, server, port: (server.address() as AddressInfo).port, owner, cashier, localAccountant, remoteAccountant, reconOnly };
+  return { db, server, port: (server.address() as AddressInfo).port, owner, cashier, localAccountant, remoteAccountant, reconOnly, companyAccountant };
 }
 
 async function close(server: Server): Promise<void> {
@@ -169,7 +175,7 @@ test('financial report endpoints expose trial balance ledger statements reconcil
 });
 
 test('cross-location journals are hidden from actors scoped to only one side', async () => {
-  const { db, server, port, owner, localAccountant } = await fixture();
+  const { db, server, port, owner, localAccountant, companyAccountant } = await fixture();
   try {
     const transfer = postBusinessDocument(db, {
       sourceType: 'transfer', sourceId: 'api-transfer-1', sourceEventVersion: 1, documentDate: today(),
@@ -181,6 +187,10 @@ test('cross-location journals are hidden from actors scoped to only one side', a
     const auth = authHeaders(token, secret);
     const detail = await call(port, 'GET', `/api/accounting/journal/${transfer.journalId}`, undefined, auth);
     assert.equal(detail.status, 403);
+    const companyToken = 'company-acct-token'; const companySecret = 'company-acct-secret';
+    bindSession(db, companyAccountant, companyToken, companySecret);
+    const companyDetail = await call(port, 'GET', `/api/accounting/journal/${transfer.journalId}`, undefined, authHeaders(companyToken, companySecret));
+    assert.equal(companyDetail.status, 200, JSON.stringify(companyDetail.json));
     const list = await call(port, 'GET', '/api/accounting/journal?sourceType=transfer', undefined, auth);
     assert.equal(list.status, 200);
     assert.equal(list.json.entries.length, 0);

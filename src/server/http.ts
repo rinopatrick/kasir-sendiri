@@ -1559,8 +1559,10 @@ const accountingJournalLocationSelector: RouteLocationSelector = ({ db, params, 
     if (row.location_id !== null) locations.add(Number(row.location_id));
     if (row.origin_location_id !== null) locations.add(Number(row.origin_location_id));
   }
+  const accessible = allLocationIds(db).filter((locationId) => locationId !== 0 && requireCapability(db, actor, 'accounting.journal.read', { locationId }).allowed);
+  if (accessible.length > 0 && requireCapability(db, actor, 'accounting.company.read').allowed) return accessible;
   if (locations.size > 0) return [...locations].sort((left, right) => left - right);
-  return allLocationIds(db).filter((locationId) => locationId !== 0 && requireCapability(db, actor, 'accounting.journal.read', { locationId }).allowed);
+  return accessible;
 };
 
 const accountingCutoverLocationSelector: RouteLocationSelector = ({ db, actor }) => (

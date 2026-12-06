@@ -14,7 +14,8 @@
     "dev:client": "vite",
     "build": "vite build",
     "piutang:reminder:daily": "node src/receivable-reminders/cli.ts --daily",
-    "backup:operator": "node src/backup/cli.ts"
+    "backup:operator": "node src/backup/cli.ts",
+    "test:browser": "node tests/browser-qa/run.ts"
   },
   "engines": {
     "node": ">=26.0.0"

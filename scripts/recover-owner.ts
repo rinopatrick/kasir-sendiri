@@ -130,15 +130,18 @@ function withImmediateTransaction<T>(db: DatabaseSync, work: () => T): T {
   }
 }
 
-function roleKeysForUser(db: DatabaseSync, userId: string): string[] {
-  const rows = db.prepare(`
-    SELECT r.key
+function roleSummaryForUser(db: DatabaseSync, userId: string): { ownerRoleAssigned: boolean; roleCount: number } {
+  const row = db.prepare(`
+    SELECT COUNT(*) AS roleCount,
+      SUM(CASE WHEN r.key = 'owner' AND r.system = 1 AND r.active = 1 THEN 1 ELSE 0 END) AS ownerAssignments
     FROM auth_user_roles ur
     JOIN auth_roles r ON r.id = ur.role_id
     WHERE ur.user_id = ?
-    ORDER BY r.key
-  `).all(userId) as Array<{ key: string }>;
-  return rows.map((row) => row.key);
+  `).get(userId) as { roleCount: number; ownerAssignments: number | null };
+  return {
+    ownerRoleAssigned: Number(row.ownerAssignments ?? 0) > 0,
+    roleCount: Number(row.roleCount),
+  };
 }
 
 function existingUserSnapshot(db: DatabaseSync, user: ExistingUserRow): Record<string, unknown> {
@@ -146,7 +149,7 @@ function existingUserSnapshot(db: DatabaseSync, user: ExistingUserRow): Record<s
     username: user.username,
     displayName: user.display_name,
     status: user.status,
-    roles: roleKeysForUser(db, user.id),
+    ...roleSummaryForUser(db, user.id),
     locationScopeMode: user.location_scope_mode,
     authVersion: user.auth_version,
     mustChangePassword: user.must_change_password === 1,
@@ -177,6 +180,8 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
   const operator = validateOperatorContext(rawOperatorContext);
   assertNotStaticRecoveryPassword(input.password);
   assertPasswordAbsentFromFreeText(input.password, [
+    input.username,
+    input.displayName,
     input.reason,
     operator.operatorName,
     operator.deviceName,
@@ -230,7 +235,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
           username: existing.username,
           displayName: input.displayName,
           status: 'active',
-          roles: roleKeysForUser(db, existing.id),
+          ...roleSummaryForUser(db, existing.id),
           locationScopeMode: existing.location_scope_mode,
           authVersion: nextAuthVersion,
           mustChangePassword: false,
@@ -268,7 +273,8 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
         username: input.username,
         displayName: input.displayName,
         status: 'active',
-        roles: ['owner'],
+        ownerRoleAssigned: true,
+        roleCount: 1,
         locationScopeMode: 'all',
         authVersion: 1,
         mustChangePassword: false,

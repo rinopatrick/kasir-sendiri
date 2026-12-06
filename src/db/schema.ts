@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -390,6 +390,83 @@ CREATE TRIGGER audit_events_no_delete BEFORE DELETE ON audit_events BEGIN
 END;
 `;
 
+const MIGRATION_0007 = `
+CREATE TABLE installation_identity (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  installation_id TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE TABLE backup_inventory (
+  id TEXT PRIMARY KEY,
+  installation_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  created_by_user_id TEXT,
+  kind TEXT NOT NULL CHECK (kind IN ('manual','scheduled','pre_update','pre_restore','drill')),
+  status TEXT NOT NULL CHECK (status IN ('created','verified','failed','quarantined','superseded')),
+  app_version TEXT NOT NULL,
+  schema_version INTEGER NOT NULL CHECK (schema_version > 0),
+  snapshot_path TEXT NOT NULL,
+  snapshot_sha256 TEXT NOT NULL CHECK (length(snapshot_sha256) = 64),
+  snapshot_bytes INTEGER NOT NULL CHECK (snapshot_bytes >= 0),
+  manifest_json TEXT NOT NULL,
+  manifest_sha256 TEXT NOT NULL CHECK (length(manifest_sha256) = 64),
+  authenticity_status TEXT NOT NULL CHECK (authenticity_status IN ('unverified','verified','failed','risk_accepted')),
+  retention_class TEXT NOT NULL DEFAULT 'interval',
+  investigation_hold INTEGER NOT NULL DEFAULT 0 CHECK (investigation_hold IN (0,1)),
+  investigation_owner TEXT,
+  investigation_review_at TEXT
+);
+CREATE INDEX backup_inventory_created_idx ON backup_inventory(created_at);
+CREATE INDEX backup_inventory_installation_idx ON backup_inventory(installation_id, created_at);
+CREATE TABLE backup_verifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  backup_id TEXT NOT NULL REFERENCES backup_inventory(id),
+  verified_at TEXT NOT NULL,
+  actor_user_id TEXT,
+  verification_kind TEXT NOT NULL CHECK (verification_kind IN ('snapshot','restore_file_drill')),
+  hash_match INTEGER CHECK (hash_match IN (0,1) OR hash_match IS NULL),
+  bytes_match INTEGER CHECK (bytes_match IN (0,1) OR bytes_match IS NULL),
+  integrity_ok INTEGER CHECK (integrity_ok IN (0,1) OR integrity_ok IS NULL),
+  foreign_key_ok INTEGER CHECK (foreign_key_ok IN (0,1) OR foreign_key_ok IS NULL),
+  installation_match INTEGER CHECK (installation_match IN (0,1) OR installation_match IS NULL),
+  schema_version INTEGER,
+  app_version TEXT,
+  semantic_counts_json TEXT,
+  result TEXT NOT NULL CHECK (result IN ('pass','fail','blocked')),
+  reason TEXT
+);
+CREATE INDEX backup_verifications_backup_idx ON backup_verifications(backup_id, verified_at);
+CREATE TRIGGER backup_verifications_no_update BEFORE UPDATE ON backup_verifications BEGIN
+  SELECT RAISE(ABORT, 'backup verification immutable: append a new verification instead');
+END;
+CREATE TRIGGER backup_verifications_no_delete BEFORE DELETE ON backup_verifications BEGIN
+  SELECT RAISE(ABORT, 'backup verification immutable: append a new verification instead');
+END;
+CREATE TABLE restore_incarnations (
+  id TEXT PRIMARY KEY,
+  installation_id TEXT NOT NULL,
+  backup_id TEXT REFERENCES backup_inventory(id),
+  incident_id TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('prepared','continuity_required','active','aborted')),
+  continuity_mode TEXT NOT NULL CHECK (continuity_mode IN ('fail_closed')),
+  owner_risk_acceptance_json TEXT,
+  created_at TEXT NOT NULL,
+  created_by_user_id TEXT NOT NULL
+);
+CREATE INDEX restore_incarnations_installation_idx ON restore_incarnations(installation_id, created_at);
+CREATE TABLE continuity_markers (
+  id TEXT PRIMARY KEY,
+  incarnation_id TEXT NOT NULL REFERENCES restore_incarnations(id),
+  marker_type TEXT NOT NULL CHECK (marker_type IN ('restore_gate','security_reconciliation','replay_suppression','activation')),
+  state TEXT NOT NULL CHECK (state IN ('pending','released','blocked')),
+  reason TEXT,
+  created_at TEXT NOT NULL,
+  released_at TEXT,
+  released_by_user_id TEXT,
+  UNIQUE (incarnation_id, marker_type)
+);
+`;
+
 function userVersion(db: DatabaseSync): number {
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
   return row?.user_version ?? 0;
@@ -414,6 +491,7 @@ export function applyMigrations(db: DatabaseSync): void {
     if (versionInTransaction < 4) db.exec(MIGRATION_0004);
     if (versionInTransaction < 5) db.exec(MIGRATION_0005);
     if (versionInTransaction < 6) db.exec(MIGRATION_0006);
+    if (versionInTransaction < 7) db.exec(MIGRATION_0007);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

@@ -38,7 +38,7 @@ const EXPECTED_PERMISSION_KEYS = [
   'auth.user.read', 'auth.user.manage', 'auth.role.read', 'auth.role.manage', 'auth.permission.manage',
   'auth.session.read_self', 'auth.session.logout_self', 'auth.secret.change_self',
   'auth.device.read', 'auth.device.manage', 'auth.session.revoke_other', 'auth.config.manage', 'auth.policy.read', 'auth.policy.manage',
-  'audit.read', 'audit.export', 'remote.admin', 'backup.create', 'backup.restore',
+  'audit.read', 'audit.export', 'remote.admin', 'backup.create', 'backup.read', 'backup.verify', 'backup.drill', 'backup.restore', 'backup.export',
 ];
 
 const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
@@ -312,12 +312,12 @@ test('permission registry contains the exact keys route registries and metadata 
   assert.deepEqual([...permissionRegistry.LOCATION_REQUIRED_PERMISSION_KEYS], EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS);
 
   const definitions = new Map(PERMISSION_DEFINITIONS.map((definition) => [definition.key, definition]));
-  assert.equal(definitions.get('backup.create')?.status, 'reserved-future');
-  assert.equal(definitions.get('backup.restore')?.status, 'reserved-future');
+  for (const key of ['backup.create', 'backup.read', 'backup.verify', 'backup.drill', 'backup.restore']) assert.equal(definitions.get(key)?.status, 'active', key);
+  assert.equal(definitions.get('backup.export')?.status, 'reserved-future');
   for (const key of [
     'auth.user.manage', 'auth.role.manage', 'auth.permission.manage', 'auth.device.manage', 'auth.config.manage',
     'auth.session.revoke_other', 'audit.read', 'audit.export', 'approval.decide.sale.price_override',
-    'payment.bank.manage', 'inventory.adjust.create', 'inventory.reversal.create', 'backup.create', 'backup.restore',
+    'payment.bank.manage', 'inventory.adjust.create', 'inventory.reversal.create', 'backup.create', 'backup.read', 'backup.verify', 'backup.drill', 'backup.restore',
   ]) {
     assert.equal(definitions.get(key)?.remoteRestricted, true, `${key} must be remote restricted`);
   }
@@ -531,6 +531,11 @@ test('internal surface registry explicitly models permissioned and justified unp
     { category: 'domain', surface: 'domain:sale.price-override', permission: 'sale.price_override' },
     { category: 'domain', surface: 'domain:auth.session.revoke-other', permission: 'auth.session.revoke_other' },
     { category: 'authorization-modifier', surface: 'session:remote-restriction', permission: 'remote.admin' },
+    { category: 'domain', surface: 'domain:backup.create', permission: 'backup.create' },
+    { category: 'domain', surface: 'domain:backup.verify', permission: 'backup.verify' },
+    { category: 'domain', surface: 'domain:backup.drill', permission: 'backup.drill' },
+    { category: 'domain', surface: 'domain:backup.restore-prepare', permission: 'backup.restore' },
+    { category: 'read-model', surface: 'read-model:backup-inventory', permission: 'backup.read' },
     { category: 'system-process', surface: 'process:startup-migration-seed', permission: null },
     { category: 'development-harness', surface: 'scripts/posting-gate.ts', permission: null },
     { category: 'public-local-break-glass', surface: 'scripts/recover-owner.ts', permission: null },

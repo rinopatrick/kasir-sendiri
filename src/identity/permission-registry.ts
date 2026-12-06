@@ -45,8 +45,12 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
   { key: 'audit.read', description: 'Read audit events.', status: 'active', remoteRestricted: true },
   { key: 'audit.export', description: 'Export audit events.', status: 'active', remoteRestricted: true },
   { key: 'remote.admin', description: 'Use remote-restricted administrative capabilities from a non-loopback session.', status: 'active', remoteRestricted: false },
-  { key: 'backup.create', description: 'Create an installation backup.', status: 'reserved-future', remoteRestricted: true },
-  { key: 'backup.restore', description: 'Restore an installation backup.', status: 'reserved-future', remoteRestricted: true },
+  { key: 'backup.create', description: 'Create an installation backup.', status: 'active', remoteRestricted: true },
+  { key: 'backup.read', description: 'Read backup inventory metadata.', status: 'active', remoteRestricted: true },
+  { key: 'backup.verify', description: 'Verify backup snapshot integrity metadata.', status: 'active', remoteRestricted: true },
+  { key: 'backup.drill', description: 'Run non-production restore-file drills.', status: 'active', remoteRestricted: true },
+  { key: 'backup.restore', description: 'Prepare restore incarnations and continuity controls.', status: 'active', remoteRestricted: true },
+  { key: 'backup.export', description: 'Export backup bytes off-device.', status: 'reserved-future', remoteRestricted: true },
 ]);
 
 export const PERMISSION_KEYS: readonly string[] = Object.freeze(PERMISSION_DEFINITIONS.map((definition) => definition.key));
@@ -216,6 +220,36 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     surface: 'session:remote-restriction',
     permission: 'remote.admin',
     justification: 'Remote-admin is an authorization modifier for non-loopback administrative and sensitive capabilities.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:backup.create',
+    permission: 'backup.create',
+    justification: 'Local backup creation is a sensitive domain capability independent of route shape.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:backup.verify',
+    permission: 'backup.verify',
+    justification: 'Backup verification writes immutable evidence and must stay explicitly authorized.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:backup.drill',
+    permission: 'backup.drill',
+    justification: 'Restore-file drill opens backup bytes on scratch media and must stay explicitly authorized.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:backup.restore-prepare',
+    permission: 'backup.restore',
+    justification: 'Restore incarnation preparation is owner-controlled even though production activation is not implemented.',
+  },
+  {
+    category: 'read-model',
+    surface: 'read-model:backup-inventory',
+    permission: 'backup.read',
+    justification: 'Backup inventory metadata can expose storage paths and recovery posture and requires exact authorization.',
   },
   {
     category: 'system-process',

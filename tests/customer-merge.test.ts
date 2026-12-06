@@ -30,7 +30,7 @@ test('merge preview exposes honest unavailable document impact and visible credi
   const { db, owner } = fixture();
   const canonical = createCustomer(db, owner, { displayName: 'Canonical', source: 'admin' });
   const duplicate = createCustomer(db, owner, { displayName: 'Duplicate', source: 'admin' });
-  updateCreditPolicy(db, owner, duplicate.id, { creditEnabled: true, defaultDueDays: 30 });
+  updateCreditPolicy(db, owner, duplicate.id, { creditEnabled: true, defaultDueDays: 30, reason: 'aktivasi kredit teruji' });
   saveContactPerson(db, owner, duplicate.id, { name: 'Kontak Dup', isPrimary: true });
   const preview = previewCustomerMerge(db, owner, { canonicalCustomerId: canonical.id, mergedAwayCustomerIds: [duplicate.id] });
   assert.equal(preview.impact.receivables.status, 'unavailable');
@@ -45,7 +45,7 @@ test('manual merge is atomic idempotent terminal audited and never deletes or si
   const { db, owner } = fixture();
   const canonical = createCustomer(db, owner, { displayName: 'Canonical Merge', source: 'admin' });
   const duplicate = createCustomer(db, owner, { displayName: 'Duplicate Merge', source: 'admin' });
-  updateCreditPolicy(db, owner, duplicate.id, { creditEnabled: true });
+  updateCreditPolicy(db, owner, duplicate.id, { creditEnabled: true, reason: 'aktivasi kredit teruji' });
   saveContactPerson(db, owner, duplicate.id, { name: 'Dup Primary', isPrimary: true });
   const input = { canonicalCustomerId: canonical.id, mergedAwayCustomerIds: [duplicate.id], reason: 'duplicate resolusi manual', idempotencyKey: 'merge-test-1' };
   const committed = commitCustomerMerge(db, owner, input);

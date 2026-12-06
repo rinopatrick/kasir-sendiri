@@ -84,6 +84,12 @@ export interface ResolvedDimension<T> {
 
 export type ResolvedDimensions = { [K in LimitDimension]: ResolvedDimension<DimensionValueMap[K]> };
 
+export interface ResolvedCreditPolicyLineage {
+  defaultDueDays: { value: number; source: PolicySource; sourceId: string };
+  creditEnabled: { source: PolicySource; sourceId: string };
+  dimensions: { [K in LimitDimension]: { limit: ResolvedLineage<DimensionValueMap[K]>; action: ResolvedAction } };
+}
+
 export interface ResolvedCreditPolicy {
   customerId: string;
   customerStatus: CustomerStatus;
@@ -92,7 +98,7 @@ export interface ResolvedCreditPolicy {
   dimensions: ResolvedDimensions;
   manualHold: ManualHoldState & { effective: boolean };
   policyHash: string;
-  lineage: Record<string, unknown>;
+  lineage: ResolvedCreditPolicyLineage;
 }
 
 export interface OpenReceivableDocumentInput {
@@ -278,11 +284,12 @@ export function resolveCreditPolicy(input: {
 
   const lineage = {
     defaultDueDays,
-    creditEnabled: { source: 'customer', sourceId: customer.customerId },
-    dimensions: Object.fromEntries(DIMENSIONS.map((dimension) => [dimension, {
-      limit: dimensions[dimension].limit,
-      action: dimensions[dimension].action,
-    }])),
+    creditEnabled: { source: 'customer' as const, sourceId: customer.customerId },
+    dimensions: {
+      max_outstanding_amount: { limit: dimensions.max_outstanding_amount.limit, action: dimensions.max_outstanding_amount.action },
+      max_open_document_count: { limit: dimensions.max_open_document_count.limit, action: dimensions.max_open_document_count.action },
+      max_overdue_days: { limit: dimensions.max_overdue_days.limit, action: dimensions.max_overdue_days.action },
+    },
   };
   const policyHash = canonicalPayloadHash({
     customerId: customer.customerId,

@@ -1,5 +1,5 @@
 import { commitCustomerMerge, previewCustomerMerge } from '../customer-credit/merge.ts';
-import { createCustomer, evaluateCustomerCredit, getCustomerDetail, listCustomers, saveContactPerson, saveCustomerTier, setManualHold, updateCreditPolicy, updateCustomer, updateGlobalCreditPolicy, updateTierCreditPolicy } from '../customer-credit/service.ts';
+import { createCustomer, evaluateCustomerCredit, getCustomerDetail, getEffectiveCreditPolicy, getGlobalCreditPolicy, listCustomerTiers, listCustomerTypes, listCustomers, saveContactPerson, saveCustomerTier, setManualHold, updateCreditPolicy, updateCustomer, updateGlobalCreditPolicy, updateTierCreditPolicy } from '../customer-credit/service.ts';
 import { ApiError, type RouteContext, type RouteDefinition } from './router.ts';
 
 function actor(context: RouteContext) {
@@ -35,12 +35,16 @@ export function customerCreditRoutes(): RouteDefinition[] {
     route('POST', '/api/customers', 'customer.write', true, (c) => handle(() => createCustomer(c.db, actor(c), body(c)))),
     route('POST', '/api/customers/inline', 'customer.inline_create', true, (c) => handle(() => createCustomer(c.db, actor(c), { ...body(c), inline: true })), true),
     route('GET', '/api/customers/:id', 'customer.read', false, (c) => handle(() => getCustomerDetail(c.db, actor(c), c.params.id!))),
+    route('GET', '/api/customers/:id/effective-policy', 'customer.read', false, (c) => handle(() => getEffectiveCreditPolicy(c.db, actor(c), c.params.id!))),
     route('PATCH', '/api/customers/:id', 'customer.write', true, (c) => handle(() => updateCustomer(c.db, actor(c), c.params.id!, body(c)))),
     route('POST', '/api/customers/:id/contacts', 'customer.write', true, (c) => handle(() => saveContactPerson(c.db, actor(c), c.params.id!, body(c)))),
     route('PATCH', '/api/customers/:id/credit-policy', 'customer.credit_policy.write', true, (c) => handle(() => updateCreditPolicy(c.db, actor(c), c.params.id!, body(c)))),
     route('POST', '/api/customers/:id/hold', 'customer.credit_hold.write', true, (c) => handle(() => setManualHold(c.db, actor(c), c.params.id!, body(c)))),
     route('POST', '/api/customers/:id/credit-evaluation', 'customer.credit_evaluation.create', true, (c) => handle(() => evaluateCustomerCredit(c.db, actor(c), c.params.id!, body(c) as never))),
+    route('GET', '/api/customer-credit-global-policy', 'customer.read', false, (c) => handle(() => getGlobalCreditPolicy(c.db, actor(c)))),
     route('PATCH', '/api/customer-credit-global-policy', 'customer.credit_policy.write', true, (c) => handle(() => updateGlobalCreditPolicy(c.db, actor(c), body(c)))),
+    route('GET', '/api/customer-tiers', 'customer.read', false, (c) => handle(() => listCustomerTiers(c.db, actor(c)))),
+    route('GET', '/api/customer-types', 'customer.read', false, (c) => handle(() => listCustomerTypes(c.db, actor(c)))),
     route('POST', '/api/customer-tiers', 'customer.write', true, (c) => handle(() => saveCustomerTier(c.db, actor(c), body(c)))),
     route('PATCH', '/api/customer-tiers/:id/credit-policy', 'customer.credit_policy.write', true, (c) => handle(() => updateTierCreditPolicy(c.db, actor(c), c.params.id!, body(c)))),
     route('POST', '/api/customer-merges/preview', 'customer.merge.write', true, (c) => handle(() => previewCustomerMerge(c.db, actor(c), body(c)))),

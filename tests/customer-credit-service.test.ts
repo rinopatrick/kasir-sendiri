@@ -5,6 +5,7 @@ import {
   createCustomer,
   evaluateCustomerCredit,
   getCustomerDetail,
+  getEffectiveCreditPolicy,
   saveContactPerson,
   setManualHold,
   updateCreditPolicy,
@@ -64,6 +65,7 @@ test('policy update enforces tri-state shape increments version and writes audit
   const customer = createCustomer(db, actor, { displayName: 'CV Audit', source: 'admin' });
   const updated = updateCreditPolicy(db, actor, customer.id, {
     creditEnabled: true,
+    reason: 'aktivasi kredit teruji',
     defaultDueDays: 14,
     dimensions: {
       max_outstanding_amount: { limit: { mode: 'value', value: '500000' }, action: 'block' },
@@ -100,7 +102,7 @@ test('manual hold requires reason records append only event and clear keeps audi
 test('evaluation loads resolved policy persists immutable evidence and supports explicit exposure adapter', () => {
   const { db, actor } = fixture('cashier');
   const customer = createCustomer(db, actor, { inline: true, displayName: 'Eval Customer' });
-  updateCreditPolicy(db, seedIdentityActor(db, { userId: 'admin-2', roleKey: 'admin', locationId: 1 }), customer.id, { creditEnabled: true });
+  updateCreditPolicy(db, seedIdentityActor(db, { userId: 'admin-2', roleKey: 'admin', locationId: 1 }), customer.id, { creditEnabled: true, reason: 'aktivasi kredit teruji' });
   const result = evaluateCustomerCredit(db, actor, customer.id, {
     proposedFinancedAmountMinor: '10000',
     transactionDate: '2026-01-20',
@@ -113,6 +115,8 @@ test('evaluation loads resolved policy persists immutable evidence and supports 
   assert.equal(result.currentMaxOverdueDays, 10);
   const row = db.prepare('SELECT decision, input_hash, policy_hash, output_json FROM customer_credit_evaluations WHERE customer_id = ?').get(customer.id) as Record<string, string>;
   assert.equal(row.decision, 'allowed');
+  assert.match(result.evaluationId, /^[0-9a-f-]{36}$/);
+  assert.equal((db.prepare('SELECT id FROM customer_credit_evaluations WHERE id = ?').get(result.evaluationId) as { id: string }).id, result.evaluationId);
   assert.match(row.input_hash, /^[0-9a-f]{64}$/);
   assert.match(row.policy_hash, /^[0-9a-f]{64}$/);
   assert.ok(row.output_json.includes('projectedOpenDocumentCount'));
@@ -123,7 +127,7 @@ test('denied cashier admin-only mutations fail closed without partial writes', (
   const { db, actor } = fixture('cashier');
   const customer = createCustomer(db, actor, { inline: true, displayName: 'Denied Target' });
   const before = db.prepare('SELECT COUNT(*) AS count FROM audit_events').get() as { count: number };
-  assert.throws(() => updateCreditPolicy(db, actor, customer.id, { creditEnabled: true }), /permission|denied/i);
+  assert.throws(() => updateCreditPolicy(db, actor, customer.id, { creditEnabled: true, reason: 'aktivasi kredit teruji' }), /permission|denied/i);
   assert.throws(() => setManualHold(db, actor, customer.id, { active: true, reason: 'x' }), /permission|denied/i);
   const after = db.prepare('SELECT COUNT(*) AS count FROM audit_events').get() as { count: number };
   assert.equal(after.count, before.count);
@@ -148,6 +152,7 @@ test('global and tier credit policy configuration persist tri-state enforcement 
   const tierPolicy = updateTierCreditPolicy(db, actor, tier.id as string, {
     defaultDueDays: 30,
     defaultCreditEnabled: 'enabled',
+    reason: 'uji perubahan default tier',
     dimensions: {
       max_outstanding_amount: { limit: { mode: 'value', value: '5000000' }, action: 'block' },
       max_open_document_count: { limit: { mode: 'inherit', value: null }, action: 'inherit' },
@@ -158,5 +163,49 @@ test('global and tier credit policy configuration persist tri-state enforcement 
   assert.equal(tierPolicy.defaultCreditEnabled, 'enabled');
   const audits = db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action IN ('customer.credit_global_policy.update','customer.tier.write','customer.credit_tier_policy.update')").get() as { count: number };
   assert.equal(audits.count, 3);
+  db.close();
+});
+
+
+test('credit enablement change requires reason and audit stores the exact reason', () => {
+  const { db, actor } = fixture('admin');
+  const customer = createCustomer(db, actor, { displayName: 'Reason Required', source: 'admin' });
+  assert.throws(() => updateCreditPolicy(db, actor, customer.id, { creditEnabled: true }), /reason/i);
+  updateCreditPolicy(db, actor, customer.id, { creditEnabled: true, reason: 'dokumen usaha lengkap' });
+  const audit = db.prepare("SELECT reason FROM audit_events WHERE action = 'customer.credit_policy.update' AND object_id = ? ORDER BY id DESC LIMIT 1").get(customer.id) as { reason: string };
+  assert.equal(audit.reason, 'dokumen usaha lengkap');
+  db.close();
+});
+
+test('effective credit policy read model exposes resolved due days limits actions and lineage', () => {
+  const { db, actor } = fixture('admin');
+  const customer = createCustomer(db, actor, { displayName: 'Effective Policy', source: 'admin' });
+  const resolved = getEffectiveCreditPolicy(db, actor, customer.id);
+  assert.equal(resolved.defaultDueDays.value, 10);
+  assert.equal(resolved.defaultDueDays.source, 'global');
+  assert.equal(resolved.dimensions.max_outstanding_amount.limit.kind, 'unlimited');
+  assert.equal(resolved.dimensions.max_outstanding_amount.action.value, 'block');
+  assert.equal(resolved.lineage.dimensions.max_outstanding_amount.limit.source, 'global');
+  db.close();
+});
+
+test('evaluation exposure adapter runs inside transaction and supplies current documents deterministically', () => {
+  const { db, actor } = fixture('cashier');
+  const customer = createCustomer(db, actor, { inline: true, displayName: 'Adapter Customer' });
+  updateCreditPolicy(db, seedIdentityActor(db, { userId: 'admin-adapter', roleKey: 'admin', locationId: 1 }), customer.id, { creditEnabled: true, reason: 'uji adapter' });
+  let calls = 0;
+  const result = evaluateCustomerCredit(db, actor, customer.id, {
+    proposedFinancedAmountMinor: '1000',
+    transactionDate: '2026-01-20',
+    dueDate: '2026-01-30',
+    sourceDocumentHash: 'a'.repeat(64),
+    openDocuments: [],
+  }, () => {
+    calls += 1;
+    return [{ documentId: 'adapter-doc', dueDate: '2026-01-10', outstandingAmountMinor: '4000' }];
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.projectedOutstandingAmountMinor, '5000');
+  assert.equal(result.currentMaxOverdueDays, 10);
   db.close();
 });

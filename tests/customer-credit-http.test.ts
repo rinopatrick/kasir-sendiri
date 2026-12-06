@@ -46,6 +46,10 @@ test('customer inline API enforces authentication and csrf then creates minimal 
     assert.equal(created.json.source, 'cashier_inline');
     assert.equal(created.json.creditPolicy.creditEnabled, false);
     assert.equal((await call(port, 'GET', `/api/customers/${created.json.id}`, undefined, auth)).status, 200);
+    const effective = await call(port, 'GET', `/api/customers/${created.json.id}/effective-policy`, undefined, auth);
+    assert.equal(effective.status, 200);
+    assert.equal(effective.json.defaultDueDays.value, 10);
+    assert.equal(effective.json.defaultDueDays.source, 'global');
     assert.equal((db.prepare('SELECT COUNT(*) AS count FROM customers').get() as { count: number }).count, 1);
   } finally { await close(server); db.close(); }
 });
@@ -56,7 +60,7 @@ test('customer policy hold and evaluation routes wire actor-derived service oper
     const auth = await ownerAuth(port);
     const created = await call(port, 'POST', '/api/customers/inline', { displayName: 'Credit HTTP' }, auth);
     const id = created.json.id;
-    const policy = await call(port, 'PATCH', `/api/customers/${id}/credit-policy`, { creditEnabled: true, defaultDueDays: 10 }, auth);
+    const policy = await call(port, 'PATCH', `/api/customers/${id}/credit-policy`, { creditEnabled: true, defaultDueDays: 10, reason: 'aktivasi kredit teruji' }, auth);
     assert.equal(policy.status, 200);
     assert.equal(policy.json.creditEnabled, true);
     const hold = await call(port, 'POST', `/api/customers/${id}/hold`, { active: true, reason: 'dokumen kurang' }, auth);
@@ -101,5 +105,24 @@ test('customer merge preview and commit routes enforce permission csrf idempoten
     const merged = db.prepare('SELECT status, merged_into FROM customers WHERE id = ?').get(duplicate.json.id) as { status: string; merged_into: string };
     assert.equal(merged.status, 'merged');
     assert.equal(merged.merged_into, canonical.json.id);
+  } finally { await close(server); db.close(); }
+});
+
+
+test('customer config read APIs expose global policy tiers and types with server authorization', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    assert.equal((await call(port, 'GET', '/api/customer-credit-global-policy')).status, 401);
+    const auth = await ownerAuth(port);
+    const global = await call(port, 'GET', '/api/customer-credit-global-policy', undefined, auth);
+    assert.equal(global.status, 200);
+    assert.equal(global.json.defaultDueDays, 10);
+    assert.equal(global.json.defaultCreditEnabled, false);
+    const tiers = await call(port, 'GET', '/api/customer-tiers', undefined, auth);
+    assert.equal(tiers.status, 200);
+    assert.equal(tiers.json.some((tier: any) => tier.code === 'umum' && tier.isDefault === true), true);
+    const types = await call(port, 'GET', '/api/customer-types', undefined, auth);
+    assert.equal(types.status, 200);
+    assert.deepEqual(types.json.map((type: any) => type.key).sort(), ['individual', 'organization']);
   } finally { await close(server); db.close(); }
 });

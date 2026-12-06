@@ -86,6 +86,7 @@ import {
 import { createHash } from 'node:crypto';
 import { copyBackupToLocalDirectory, createLocalBackup, listBackupCopies, listBackups, runRestoreFileDrill, verifyBackupCopy, verifyBackupSnapshot, BackupError } from '../backup/service.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
+import { customerCreditRoutes } from './customer-credit-routes.ts';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
@@ -2384,6 +2385,7 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('POST', '/api/drawer/open', 'drawer.open', true, handleOpenDrawer, bodyLocationSelector('locationId')),
     requiredRoute('POST', '/api/drawer/close', 'drawer.close', true, handleCloseDrawer, drawerCloseLocationSelector),
     requiredRoute('POST', '/api/sales', 'sale.create', true, handleSale, bodyLocationSelector('locationId')),
+    ...customerCreditRoutes(),
   ];
 }
 

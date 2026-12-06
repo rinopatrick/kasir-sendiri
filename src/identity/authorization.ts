@@ -57,6 +57,11 @@ const ADMIN_PERMISSIONS = [
   'auth.user.manage',
   'auth.device.read',
   'auth.device.manage',
+  'customer.read',
+  'customer.write',
+  'customer.credit_policy.write',
+  'customer.credit_hold.write',
+  'customer.credit_evaluation.create',
 ] as const;
 
 const CASHIER_PERMISSIONS = [
@@ -70,6 +75,9 @@ const CASHIER_PERMISSIONS = [
   'drawer.close',
   'sale.create',
   'approval.request',
+  'customer.read',
+  'customer.inline_create',
+  'customer.credit_evaluation.create',
 ] as const;
 
 const ROLE_SEEDS = [

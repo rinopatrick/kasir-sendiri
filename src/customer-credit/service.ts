@@ -1,0 +1,476 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { requireCapability } from '../identity/authorization.ts';
+import { writeAuditEvent } from '../identity/audit.ts';
+import type { ActorContext } from '../identity/types.ts';
+import { transacted } from '../posting.ts';
+import { findDuplicateWarnings } from './duplicate-warning.ts';
+import { assertCreditMoneyText } from './money.ts';
+import {
+  evaluateProjectedCredit,
+  resolveCreditPolicy,
+  resolveDefaultCreditEnabled,
+  type CustomerPolicyLevel,
+  type DimensionLevels,
+  type GlobalCreditPolicy,
+  type OpenReceivableDocumentInput,
+  type ProjectedCreditEvaluationInput,
+  type TierPolicyLevel,
+} from './policy.ts';
+
+const ACCESS_DENIED = 'access denied';
+const DIMS = ['max_outstanding_amount', 'max_open_document_count', 'max_overdue_days'] as const;
+
+type Row = Record<string, unknown>;
+
+export interface CustomerCreditPolicyView {
+  creditEnabled: boolean; defaultDueDays: number | null; dimensions: DimensionLevels; creditNotes: string | null;
+  holdActive: boolean; holdMode: unknown; holdReason: string | null; holdValidUntil: string | null; version: number;
+}
+export interface DuplicateWarning { customerId: string; code: string; displayName: string; reasons: string[] }
+export interface CustomerView {
+  id: string; code: string; displayName: string; legalName: string | null; typeKey: string; tierCode: string | null;
+  status: string; phone: string | null; email: string | null; address: string | null; city: string | null; region: string | null;
+  notes: string | null; source: string; verificationStatus: string; externalReference: string | null;
+  creditPolicy: CustomerCreditPolicyView; createdAt: unknown; updatedAt: unknown; duplicateWarnings?: DuplicateWarning[];
+}
+export interface ContactView { id: unknown; customerId: unknown; name: unknown; roleTitle: unknown; phone: unknown; email: unknown; isPrimary: boolean; active: boolean; notes: unknown }
+
+
+function assertCapability(db: DatabaseSync, actor: ActorContext, key: string): void {
+  if (!actor || typeof actor !== 'object') throw new TypeError('actor context is required');
+  if (!requireCapability(db, actor, key, { locationId: actor.locationId }).allowed) throw new Error(ACCESS_DENIED);
+}
+function text(value: unknown, name: string, max = 300): string {
+  if (typeof value !== 'string' || value.trim() === '') throw new TypeError(`${name} must be non-empty string`);
+  if (value.length > max) throw new TypeError(`${name} exceeds maximum length`);
+  return value.trim();
+}
+function optionalText(value: unknown, name: string, max = 500): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  return text(value, name, max);
+}
+function boolInt(value: unknown, name: string): number {
+  if (typeof value !== 'boolean') throw new TypeError(`${name} must be boolean`);
+  return value ? 1 : 0;
+}
+function minor(value: unknown, name: string): string | null {
+  if (value === null) return null;
+  return assertCreditMoneyText(value, name);
+}
+function nonNegative(value: unknown, name: string): number | null {
+  if (value === null) return null;
+  if (!Number.isSafeInteger(value) || Number(value) < 0) throw new TypeError(`${name} must be zero or positive integer`);
+  return Number(value);
+}
+function businessDate(value: unknown, name: string): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) throw new TypeError(`${name} invalid`);
+  return value;
+}
+function nowIso(): string { return new Date().toISOString(); }
+function auditSnapshot(value: unknown): unknown {
+  return value === undefined || value === null ? null : JSON.parse(JSON.stringify(value));
+}
+function audit(db: DatabaseSync, actor: ActorContext, action: string, objectId: string, before: unknown, after: unknown, objectType = 'customer', reason?: string | null): void {
+  writeAuditEvent(db, { actor, action, objectType, objectId, outcome: 'success', reason: reason ?? undefined, before: auditSnapshot(before), after: auditSnapshot(after) });
+}
+function one(db: DatabaseSync, sql: string, ...params: unknown[]): Row {
+  const row = db.prepare(sql).get(...params as never[]) as Row | undefined;
+  if (!row) throw new Error('customer not found');
+  return row;
+}
+function defaultTier(db: DatabaseSync): Row {
+  const row = db.prepare('SELECT * FROM customer_tiers WHERE is_default = 1 AND active = 1').get() as Row | undefined;
+  if (!row) throw new Error('default customer tier missing');
+  return row;
+}
+function typeId(db: DatabaseSync, key: string): string {
+  const row = db.prepare('SELECT id FROM customer_types WHERE key = ? AND active = 1').get(key) as { id: string } | undefined;
+  if (!row) throw new TypeError('customer type invalid');
+  return row.id;
+}
+function tierRow(db: DatabaseSync, code: string): Row {
+  const row = db.prepare('SELECT * FROM customer_tiers WHERE code = ? COLLATE NOCASE AND active = 1').get(code) as Row | undefined;
+  if (!row) throw new TypeError('customer tier invalid');
+  return row;
+}
+function dimensionsFromRow(row: Row): DimensionLevels {
+  const out: Record<string, unknown> = {};
+  for (const dim of DIMS) {
+    const amount = dim === 'max_outstanding_amount';
+    const short = dim === 'max_outstanding_amount' ? 'max_outstanding' : dim === 'max_open_document_count' ? 'max_open_document' : 'max_overdue';
+    out[dim] = {
+      limit: { mode: row[`${dim}_mode`], value: row[amount ? `${dim}_minor` : dim] ?? null },
+      action: row[`${short}_action`],
+    };
+  }
+  return out as DimensionLevels;
+}
+function policyView(row: Row): CustomerCreditPolicyView {
+  return {
+    creditEnabled: Number(row.credit_enabled) === 1,
+    defaultDueDays: row.default_due_days === null ? null : Number(row.default_due_days),
+    dimensions: dimensionsFromRow(row),
+    creditNotes: row.credit_notes as string | null,
+    holdActive: Number(row.hold_active) === 1,
+    holdMode: row.hold_mode,
+    holdReason: row.hold_reason as string | null,
+    holdValidUntil: row.hold_valid_until as string | null,
+    version: Number(row.version),
+  };
+}
+function customerView(db: DatabaseSync, row: Row): CustomerView {
+  const type = db.prepare('SELECT key FROM customer_types WHERE id = ?').get(row.customer_type_id as string) as { key: string };
+  const tier = row.customer_tier_id === null ? null : db.prepare('SELECT code FROM customer_tiers WHERE id = ?').get(row.customer_tier_id as string) as { code: string } | undefined;
+  const policy = db.prepare('SELECT * FROM customer_credit_policies WHERE customer_id = ?').get(row.id as string) as Row;
+  return {
+    id: String(row.id), code: String(row.code), displayName: String(row.display_name), legalName: row.legal_name as string | null,
+    typeKey: type.key, tierCode: tier?.code ?? null, status: String(row.status), phone: row.phone as string | null,
+    email: row.email as string | null, address: row.address as string | null, city: row.city as string | null, region: row.region as string | null,
+    notes: row.notes as string | null, source: String(row.source), verificationStatus: String(row.verification_status),
+    externalReference: row.external_reference as string | null, creditPolicy: policyView(policy),
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  };
+}
+function insertPolicy(db: DatabaseSync, customerId: string, creditEnabled: boolean, actor: ActorContext): void {
+  db.prepare('INSERT INTO customer_credit_policies(customer_id, credit_enabled, updated_by_user_id) VALUES (?, ?, ?)').run(customerId, creditEnabled ? 1 : 0, actor.userId);
+}
+
+export function createCustomer(db: DatabaseSync, actor: ActorContext, input: Record<string, unknown>): CustomerView {
+  const inline = input.inline === true;
+  assertCapability(db, actor, inline ? 'customer.inline_create' : 'customer.write');
+  if (inline) {
+    const forbidden = ['tierCode', 'status', 'verificationStatus', 'creditEnabled', 'source', 'taxNpwp', 'taxNik', 'taxNitku', 'externalReference'].filter((key) => input[key] !== undefined);
+    if (forbidden.length > 0) throw new TypeError(`inline customer cannot set privileged fields: ${forbidden.join(',')}`);
+  }
+  return transacted(db, () => {
+    const displayName = text(input.displayName, 'displayName');
+    const typeKey = inline || input.typeKey === undefined ? 'individual' : text(input.typeKey, 'typeKey', 80).toLowerCase();
+    const tier = input.tierCode === undefined || inline ? defaultTier(db) : tierRow(db, text(input.tierCode, 'tierCode', 80));
+    const source = inline ? 'cashier_inline' : optionalText(input.source, 'source', 40) ?? 'admin';
+    if (!['admin', 'cashier_inline', 'migration_import'].includes(source)) throw new TypeError('customer source invalid');
+    const id = randomUUID();
+    const code = optionalText(input.code, 'code', 80) ?? `CUST-${id.slice(0, 8).toUpperCase()}`;
+    db.prepare(`INSERT INTO customers(id, code, display_name, legal_name, customer_type_id, customer_tier_id, phone, email, address, city, region, notes, source, verification_status, external_reference, created_by_user_id, created_session_id, created_device_id, created_location_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unverified', ?, ?, ?, ?, ?)`).run(
+      id, code, displayName, optionalText(input.legalName, 'legalName'), typeId(db, typeKey), tier.id as string,
+      optionalText(input.phone, 'phone', 80), optionalText(input.email, 'email', 200), optionalText(input.address, 'address'),
+      optionalText(input.city, 'city', 120), optionalText(input.region, 'region', 120), optionalText(input.notes, 'notes', 1000),
+      source, optionalText(input.externalReference, 'externalReference'), actor.userId, actor.sessionId, actor.deviceId, actor.locationId,
+    );
+    const globalRow = db.prepare('SELECT * FROM customer_credit_global_policy WHERE id = 1').get() as Row;
+    const tierPolicy = db.prepare('SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?').get(tier.id as string) as Row | undefined;
+    const enabled = inline ? false : resolveDefaultCreditEnabled(globalPolicyFromRow(globalRow), tierPolicy ? tierPolicyFromRow(tierPolicy) : null);
+    insertPolicy(db, id, enabled, actor);
+    const row = one(db, 'SELECT * FROM customers WHERE id = ?', id);
+    const view = { ...customerView(db, row), duplicateWarnings: findDuplicateWarnings(db, id, displayName, optionalText(input.phone, 'phone', 80)) };
+    audit(db, actor, 'customer.create', id, null, view);
+    return view;
+  });
+}
+
+export function updateCustomer(db: DatabaseSync, actor: ActorContext, customerId: string, patch: Record<string, unknown>): CustomerView {
+  assertCapability(db, actor, 'customer.write');
+  return transacted(db, () => {
+    const beforeRow = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
+    if (beforeRow.status === 'merged') throw new Error('merged customer is terminal');
+    const before = customerView(db, beforeRow);
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    const simple = ['displayName', 'legalName', 'phone', 'email', 'address', 'city', 'region', 'notes', 'externalReference', 'taxNpwp', 'taxNik', 'taxNitku', 'taxAddress'] as const;
+    const column: Record<string, string> = { displayName: 'display_name', legalName: 'legal_name', externalReference: 'external_reference', taxNpwp: 'tax_npwp', taxNik: 'tax_nik', taxNitku: 'tax_nitku', taxAddress: 'tax_address' };
+    for (const key of simple) if (patch[key] !== undefined) {
+      fields.push(`${column[key] ?? key} = ?`);
+      values.push(key === 'displayName' ? text(patch[key], key) : optionalText(patch[key], key, key === 'notes' ? 1000 : 500));
+    }
+    if (patch.typeKey !== undefined) { fields.push('customer_type_id = ?'); values.push(typeId(db, text(patch.typeKey, 'typeKey').toLowerCase())); }
+    if (patch.tierCode !== undefined) { fields.push('customer_tier_id = ?'); values.push(tierRow(db, text(patch.tierCode, 'tierCode')).id); }
+    if (patch.status !== undefined) {
+      const status = text(patch.status, 'status', 30);
+      if (!['active', 'inactive', 'archived'].includes(status)) throw new TypeError('customer status invalid');
+      fields.push('status = ?'); values.push(status);
+    }
+    if (patch.verificationStatus !== undefined) {
+      const status = text(patch.verificationStatus, 'verificationStatus', 30);
+      if (!['unverified', 'verified'].includes(status)) throw new TypeError('verification status invalid');
+      fields.push('verification_status = ?'); values.push(status);
+    }
+    if (fields.length === 0) return before;
+    db.prepare(`UPDATE customers SET ${fields.join(', ')}, updated_by_user_id = ?, updated_session_id = ?, updated_device_id = ?, updated_location_id = ?, updated_at = ? WHERE id = ?`)
+      .run(...values as never[], actor.userId, actor.sessionId, actor.deviceId, actor.locationId, nowIso(), customerId);
+    const afterBase = customerView(db, one(db, 'SELECT * FROM customers WHERE id = ?', customerId));
+    const after = { ...afterBase, duplicateWarnings: findDuplicateWarnings(db, customerId, afterBase.displayName, afterBase.phone) };
+    audit(db, actor, 'customer.update', customerId, before, after);
+    return after;
+  });
+}
+
+export function saveContactPerson(db: DatabaseSync, actor: ActorContext, customerId: string, input: Record<string, unknown>): ContactView {
+  assertCapability(db, actor, 'customer.write');
+  return transacted(db, () => {
+    one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
+    const id = optionalText(input.id, 'id', 100) ?? randomUUID();
+    const existing = db.prepare('SELECT * FROM customer_contact_persons WHERE id = ? AND customer_id = ?').get(id, customerId) as Row | undefined;
+    const before = existing ? { ...existing } : null;
+    const primary = boolInt(input.isPrimary === undefined ? Boolean(existing?.is_primary) : input.isPrimary, 'isPrimary');
+    if (primary) db.prepare('UPDATE customer_contact_persons SET is_primary = 0, updated_by_user_id = ?, updated_at = ? WHERE customer_id = ? AND id <> ?').run(actor.userId, nowIso(), customerId, id);
+    if (existing) {
+      db.prepare('UPDATE customer_contact_persons SET name = ?, role_title = ?, phone = ?, email = ?, is_primary = ?, active = ?, notes = ?, updated_by_user_id = ?, updated_at = ? WHERE id = ?')
+        .run(text(input.name ?? existing.name, 'name'), optionalText(input.roleTitle ?? existing.role_title, 'roleTitle'), optionalText(input.phone ?? existing.phone, 'phone'), optionalText(input.email ?? existing.email, 'email'), primary, input.active === undefined ? Number(existing.active) : boolInt(input.active, 'active'), optionalText(input.notes ?? existing.notes, 'notes', 1000), actor.userId, nowIso(), id);
+    } else {
+      db.prepare('INSERT INTO customer_contact_persons(id, customer_id, name, role_title, phone, email, is_primary, active, notes, created_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, customerId, text(input.name, 'name'), optionalText(input.roleTitle, 'roleTitle'), optionalText(input.phone, 'phone'), optionalText(input.email, 'email'), primary, input.active === undefined ? 1 : boolInt(input.active, 'active'), optionalText(input.notes, 'notes', 1000), actor.userId);
+    }
+    const row = db.prepare('SELECT * FROM customer_contact_persons WHERE id = ?').get(id) as Row;
+    const after = { id: row.id, customerId: row.customer_id, name: row.name, roleTitle: row.role_title ?? null, phone: row.phone ?? null, email: row.email ?? null, isPrimary: Number(row.is_primary) === 1, active: Number(row.active) === 1, notes: row.notes ?? null };
+    audit(db, actor, existing ? 'customer.contact.update' : 'customer.contact.create', customerId, before, after);
+    return after;
+  });
+}
+
+function globalPolicyFromRow(row: Row): GlobalCreditPolicy {
+  return {
+    defaultDueDays: Number(row.default_due_days), defaultCreditEnabled: Number(row.default_credit_enabled) === 1,
+    dimensions: {
+      max_outstanding_amount: { value: row.max_outstanding_amount_minor as string | null, action: row.max_outstanding_action as never },
+      max_open_document_count: { value: row.max_open_document_count === null ? null : Number(row.max_open_document_count), action: row.max_open_document_action as never },
+      max_overdue_days: { value: row.max_overdue_days === null ? null : Number(row.max_overdue_days), action: row.max_overdue_action as never },
+    }, version: Number(row.version),
+  };
+}
+function tierPolicyFromRow(row: Row): TierPolicyLevel {
+  return { tierId: String(row.tier_id), defaultDueDays: row.default_due_days === null ? null : Number(row.default_due_days), defaultCreditEnabled: row.default_credit_enabled as never, dimensions: dimensionsFromRow(row), version: Number(row.version) };
+}
+function customerPolicyFromRow(customer: Row, policy: Row): CustomerPolicyLevel {
+  return {
+    customerId: String(customer.id), status: customer.status as never, creditEnabled: Number(policy.credit_enabled) === 1,
+    defaultDueDays: policy.default_due_days === null ? null : Number(policy.default_due_days), dimensions: dimensionsFromRow(policy),
+    manualHold: { active: Number(policy.hold_active) === 1, mode: 'block', reason: policy.hold_reason as string | null, validUntil: policy.hold_valid_until as string | null }, version: Number(policy.version),
+  };
+}
+function normalizeDimensions(input: unknown): DimensionLevels {
+  if (typeof input !== 'object' || input === null) throw new TypeError('dimensions must be object');
+  const source = input as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const dim of DIMS) {
+    const raw = source[dim] as Record<string, unknown> | undefined;
+    if (!raw) throw new TypeError(`${dim} required`);
+    const limit = raw.limit as Record<string, unknown>;
+    if (!limit || !['inherit', 'unlimited', 'value'].includes(String(limit.mode))) throw new TypeError(`${dim} limit mode invalid`);
+    const action = raw.action;
+    if (!['inherit', 'allow', 'warn', 'block'].includes(String(action))) throw new TypeError(`${dim} action invalid`);
+    const mode = limit.mode as string;
+    const value = mode === 'value' ? (dim === 'max_outstanding_amount' ? minor(limit.value, `${dim} value`) : nonNegative(limit.value, `${dim} value`)) : null;
+    if (mode === 'value' && value === null) throw new TypeError(`${dim} value required`);
+    out[dim] = { limit: { mode, value }, action };
+  }
+  return out as DimensionLevels;
+}
+
+export function updateCreditPolicy(db: DatabaseSync, actor: ActorContext, customerId: string, patch: Record<string, unknown>): CustomerCreditPolicyView {
+  assertCapability(db, actor, 'customer.credit_policy.write');
+  return transacted(db, () => {
+    one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
+    const row = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
+    const before = policyView(row);
+    const creditEnabled = patch.creditEnabled === undefined ? before.creditEnabled : Boolean(patch.creditEnabled);
+    if (patch.creditEnabled !== undefined && typeof patch.creditEnabled !== 'boolean') throw new TypeError('creditEnabled must be boolean');
+    const reason = optionalText(patch.reason, 'reason', 500);
+    if (creditEnabled !== before.creditEnabled && reason === null) throw new TypeError('reason required when changing creditEnabled');
+    const due = patch.defaultDueDays === undefined ? before.defaultDueDays : patch.defaultDueDays === null ? null : Number(patch.defaultDueDays);
+    if (due !== null && (!Number.isSafeInteger(due) || due <= 0 || due > 3650)) throw new TypeError('defaultDueDays invalid');
+    const dims = patch.dimensions === undefined ? before.dimensions : normalizeDimensions(patch.dimensions);
+    const notes = patch.creditNotes === undefined ? before.creditNotes : optionalText(patch.creditNotes, 'creditNotes', 1000);
+    db.prepare(`UPDATE customer_credit_policies SET credit_enabled=?, default_due_days=?, max_outstanding_amount_mode=?, max_outstanding_amount_minor=?, max_outstanding_action=?, max_open_document_count_mode=?, max_open_document_count=?, max_open_document_action=?, max_overdue_days_mode=?, max_overdue_days=?, max_overdue_action=?, credit_notes=?, version=version+1, updated_by_user_id=?, updated_at=? WHERE customer_id=?`)
+      .run(creditEnabled ? 1 : 0, due,
+        dims.max_outstanding_amount.limit.mode, dims.max_outstanding_amount.limit.value, dims.max_outstanding_amount.action,
+        dims.max_open_document_count.limit.mode, dims.max_open_document_count.limit.value, dims.max_open_document_count.action,
+        dims.max_overdue_days.limit.mode, dims.max_overdue_days.limit.value, dims.max_overdue_days.action,
+        notes, actor.userId, nowIso(), customerId);
+    const after = policyView(one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId));
+    audit(db, actor, 'customer.credit_policy.update', customerId, before, after, 'customer', reason);
+    return after;
+  });
+}
+
+export function setManualHold(db: DatabaseSync, actor: ActorContext, customerId: string, input: Record<string, unknown>): CustomerCreditPolicyView {
+  assertCapability(db, actor, 'customer.credit_hold.write');
+  return transacted(db, () => {
+    one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
+    const row = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
+    const before = policyView(row);
+    const active = boolInt(input.active, 'active') === 1;
+    const reason = text(input.reason, 'reason', 500);
+    const validUntil = businessDate(input.validUntil, 'validUntil');
+    if (active === before.holdActive && reason === before.holdReason && validUntil === before.holdValidUntil) return before;
+    const eventType = active ? (before.holdActive ? 'change' : 'set') : 'cleared';
+    db.prepare('UPDATE customer_credit_policies SET hold_active=?, hold_mode=?, hold_reason=?, hold_valid_until=?, hold_set_by_user_id=CASE WHEN ?=1 AND hold_active=0 THEN ? ELSE hold_set_by_user_id END, hold_set_at=CASE WHEN ?=1 AND hold_active=0 THEN ? ELSE hold_set_at END, hold_updated_by_user_id=?, hold_updated_at=?, version=version+1, updated_by_user_id=?, updated_at=? WHERE customer_id=?')
+      .run(active ? 1 : 0, 'block', active ? reason : null, active ? validUntil : null, active ? 1 : 0, actor.userId, active ? 1 : 0, nowIso(), actor.userId, nowIso(), actor.userId, nowIso(), customerId);
+    db.prepare('INSERT INTO customer_manual_hold_events(id, customer_id, event_type, mode, active_before, active_after, reason_before, reason_after, valid_until_before, valid_until_after, actor_user_id, actor_session_id, actor_device_id, actor_location_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(randomUUID(), customerId, eventType, 'block', before.holdActive ? 1 : 0, active ? 1 : 0, before.holdReason, reason, before.holdValidUntil, validUntil, actor.userId, actor.sessionId, actor.deviceId, actor.locationId);
+    const after = policyView(one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId));
+    audit(db, actor, 'customer.credit_hold.update', customerId, before, after);
+    return after;
+  });
+}
+
+export function evaluateCustomerCredit(db: DatabaseSync, actor: ActorContext, customerId: string, input: ProjectedCreditEvaluationInput, exposureAdapter?: () => readonly OpenReceivableDocumentInput[]) {
+  assertCapability(db, actor, 'customer.credit_evaluation.create');
+  return transacted(db, () => {
+    const customer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
+    const policyRow = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
+    const globalRow = one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1');
+    const tierPolicyRow = customer.customer_tier_id === null ? undefined : db.prepare('SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?').get(customer.customer_tier_id as string) as Row | undefined;
+    const resolved = resolveCreditPolicy({
+      global: globalPolicyFromRow(globalRow),
+      tier: tierPolicyRow ? tierPolicyFromRow(tierPolicyRow) : null,
+      customer: customerPolicyFromRow(customer, policyRow),
+    });
+    const effectiveInput = exposureAdapter === undefined ? input : { ...input, openDocuments: exposureAdapter() };
+    const result = evaluateProjectedCredit(resolved, effectiveInput);
+    const evaluationId = randomUUID();
+    db.prepare(`INSERT INTO customer_credit_evaluations(id, customer_id, decision, proposed_financed_amount_minor, transaction_date, due_date, projected_outstanding_amount_minor, projected_open_document_count, current_max_overdue_days, input_hash, policy_hash, source_document_hash, input_json, output_json, actor_user_id, actor_session_id, actor_device_id, actor_location_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      evaluationId, customerId, result.decision, effectiveInput.proposedFinancedAmountMinor, effectiveInput.transactionDate, effectiveInput.dueDate,
+      result.projectedOutstandingAmountMinor, result.projectedOpenDocumentCount, result.currentMaxOverdueDays,
+      result.inputHash, result.policyHash, effectiveInput.sourceDocumentHash, JSON.stringify(effectiveInput), JSON.stringify(result),
+      actor.userId, actor.sessionId, actor.deviceId, actor.locationId,
+    );
+    audit(db, actor, 'customer.credit_evaluation.create', customerId, null, { decision: result.decision, inputHash: result.inputHash, policyHash: result.policyHash });
+    return { ...result, evaluationId };
+  });
+}
+
+export function getEffectiveCreditPolicy(db: DatabaseSync, actor: ActorContext, customerId: string) {
+  assertCapability(db, actor, 'customer.read');
+  const customer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
+  const policyRow = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
+  const globalRow = one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1');
+  const tierPolicyRow = customer.customer_tier_id === null ? undefined : db.prepare('SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?').get(customer.customer_tier_id as string) as Row | undefined;
+  return resolveCreditPolicy({
+    global: globalPolicyFromRow(globalRow),
+    tier: tierPolicyRow ? tierPolicyFromRow(tierPolicyRow) : null,
+    customer: customerPolicyFromRow(customer, policyRow),
+  });
+}
+
+export function listCustomers(db: DatabaseSync, actor: ActorContext, query: Record<string, unknown> = {}): Array<Omit<CustomerView, 'creditPolicy'> & { creditEnabled: boolean; holdActive: boolean }> {
+  assertCapability(db, actor, 'customer.read');
+  const q = typeof query.q === 'string' ? query.q.trim() : '';
+  const rows = db.prepare(`SELECT * FROM customers WHERE (? = '' OR display_name LIKE ? COLLATE NOCASE OR code LIKE ? COLLATE NOCASE OR phone LIKE ?) ORDER BY display_name COLLATE NOCASE LIMIT 200`)
+    .all(q, `%${q}%`, `%${q}%`, `%${q}%`) as Row[];
+  return rows.map((row) => {
+    const view = customerView(db, row);
+    const { creditPolicy, ...base } = view;
+    return { ...base, creditEnabled: creditPolicy.creditEnabled, holdActive: creditPolicy.holdActive };
+  });
+}
+
+export function getCustomerDetail(db: DatabaseSync, actor: ActorContext, customerId: string) {
+  assertCapability(db, actor, 'customer.read');
+  const customer = customerView(db, one(db, 'SELECT * FROM customers WHERE id = ?', customerId));
+  const contacts = (db.prepare('SELECT * FROM customer_contact_persons WHERE customer_id = ? ORDER BY is_primary DESC, name COLLATE NOCASE').all(customerId) as Row[])
+    .map((row) => ({ id: row.id, customerId: row.customer_id, name: row.name, roleTitle: row.role_title ?? null, phone: row.phone ?? null, email: row.email ?? null, isPrimary: Number(row.is_primary) === 1, active: Number(row.active) === 1, notes: row.notes ?? null }));
+  return { ...customer, contacts };
+}
+
+
+function normalizeGlobalDimensions(input: unknown): GlobalCreditPolicy['dimensions'] {
+  if (typeof input !== 'object' || input === null) throw new TypeError('dimensions must be object');
+  const source = input as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const dim of DIMS) {
+    const raw = source[dim] as Record<string, unknown> | undefined;
+    if (!raw) throw new TypeError(`${dim} required`);
+    if (!['allow', 'warn', 'block'].includes(String(raw.action))) throw new TypeError(`${dim} action invalid`);
+    const value = raw.value === null ? null : dim === 'max_outstanding_amount' ? minor(raw.value, `${dim} value`) : nonNegative(raw.value, `${dim} value`);
+    out[dim] = { value, action: raw.action };
+  }
+  return out as GlobalCreditPolicy['dimensions'];
+}
+
+
+export function getGlobalCreditPolicy(db: DatabaseSync, actor: ActorContext): GlobalCreditPolicy {
+  assertCapability(db, actor, 'customer.read');
+  return globalPolicyFromRow(one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1'));
+}
+
+export function listCustomerTiers(db: DatabaseSync, actor: ActorContext): Array<Record<string, unknown>> {
+  assertCapability(db, actor, 'customer.read');
+  const rows = db.prepare('SELECT * FROM customer_tiers ORDER BY sort_order, code').all() as Row[];
+  return rows.map((row) => ({ id: row.id, code: row.code, name: row.name, description: row.description, active: Number(row.active) === 1, sortOrder: Number(row.sort_order), isDefault: Number(row.is_default) === 1, system: Number(row.system) === 1 }));
+}
+
+export function listCustomerTypes(db: DatabaseSync, actor: ActorContext): Array<Record<string, unknown>> {
+  assertCapability(db, actor, 'customer.read');
+  const rows = db.prepare('SELECT * FROM customer_types ORDER BY sort_order, key').all() as Row[];
+  return rows.map((row) => ({ id: row.id, key: row.key, name: row.name, description: row.description, active: Number(row.active) === 1, sortOrder: Number(row.sort_order), system: Number(row.system) === 1 }));
+}
+
+export function updateGlobalCreditPolicy(db: DatabaseSync, actor: ActorContext, patch: Record<string, unknown>): GlobalCreditPolicy {
+  assertCapability(db, actor, 'customer.credit_policy.write');
+  return transacted(db, () => {
+    const row = one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1');
+    const before = globalPolicyFromRow(row);
+    const due = patch.defaultDueDays === undefined ? before.defaultDueDays : Number(patch.defaultDueDays);
+    if (!Number.isSafeInteger(due) || due <= 0 || due > 3650) throw new TypeError('defaultDueDays invalid');
+    const enabled = patch.defaultCreditEnabled === undefined ? before.defaultCreditEnabled : patch.defaultCreditEnabled;
+    if (typeof enabled !== 'boolean') throw new TypeError('defaultCreditEnabled must be boolean');
+    const reason = optionalText(patch.reason, 'reason', 500);
+    if (enabled !== before.defaultCreditEnabled && reason === null) throw new TypeError('reason required when changing defaultCreditEnabled');
+    const dims = patch.dimensions === undefined ? before.dimensions : normalizeGlobalDimensions(patch.dimensions);
+    db.prepare(`UPDATE customer_credit_global_policy SET default_due_days=?, default_credit_enabled=?, max_outstanding_amount_minor=?, max_outstanding_action=?, max_open_document_count=?, max_open_document_action=?, max_overdue_days=?, max_overdue_action=?, version=version+1, updated_by_user_id=?, updated_at=? WHERE id=1`)
+      .run(due, enabled ? 1 : 0, dims.max_outstanding_amount.value, dims.max_outstanding_amount.action, dims.max_open_document_count.value, dims.max_open_document_count.action, dims.max_overdue_days.value, dims.max_overdue_days.action, actor.userId, nowIso());
+    const after = globalPolicyFromRow(one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1'));
+    audit(db, actor, 'customer.credit_global_policy.update', 'global', before, after, 'customer_credit_policy', reason);
+    return after;
+  });
+}
+
+export function saveCustomerTier(db: DatabaseSync, actor: ActorContext, input: Record<string, unknown>): Row {
+  assertCapability(db, actor, 'customer.write');
+  return transacted(db, () => {
+    const code = text(input.code, 'code', 80).toLowerCase();
+    const name = text(input.name, 'name', 160);
+    const existing = db.prepare('SELECT * FROM customer_tiers WHERE code = ? COLLATE NOCASE').get(code) as Row | undefined;
+    const before = existing ? { ...existing } : null;
+    const id = existing ? String(existing.id) : randomUUID();
+    if (existing) {
+      db.prepare('UPDATE customer_tiers SET name=?, description=?, active=?, sort_order=?, updated_at=? WHERE id=?')
+        .run(name, optionalText(input.description, 'description', 500) ?? '', input.active === undefined ? Number(existing.active) : boolInt(input.active, 'active'), Number.isSafeInteger(input.sortOrder) ? Number(input.sortOrder) : Number(existing.sort_order), nowIso(), id);
+    } else {
+      db.prepare('INSERT INTO customer_tiers(id, code, name, description, active, sort_order, is_default, system) VALUES (?, ?, ?, ?, ?, ?, 0, 0)')
+        .run(id, code, name, optionalText(input.description, 'description', 500) ?? '', input.active === undefined ? 1 : boolInt(input.active, 'active'), Number.isSafeInteger(input.sortOrder) ? Number(input.sortOrder) : 100);
+      db.prepare('INSERT INTO customer_credit_tier_policies(tier_id, updated_by_user_id) VALUES (?, ?)').run(id, actor.userId);
+    }
+    const after = db.prepare('SELECT * FROM customer_tiers WHERE id = ?').get(id) as Row;
+    audit(db, actor, 'customer.tier.write', id, before, after, 'customer_tier');
+    return { ...after, id };
+  });
+}
+
+export function updateTierCreditPolicy(db: DatabaseSync, actor: ActorContext, tierId: string, patch: Record<string, unknown>): TierPolicyLevel {
+  assertCapability(db, actor, 'customer.credit_policy.write');
+  return transacted(db, () => {
+    one(db, 'SELECT * FROM customer_tiers WHERE id = ?', tierId);
+    const row = one(db, 'SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?', tierId);
+    const before = tierPolicyFromRow(row);
+    const due = patch.defaultDueDays === undefined ? before.defaultDueDays : patch.defaultDueDays === null ? null : Number(patch.defaultDueDays);
+    if (due !== null && (!Number.isSafeInteger(due) || due <= 0 || due > 3650)) throw new TypeError('defaultDueDays invalid');
+    const defaultCreditEnabled = patch.defaultCreditEnabled === undefined ? before.defaultCreditEnabled : String(patch.defaultCreditEnabled);
+    if (!['inherit', 'enabled', 'disabled'].includes(defaultCreditEnabled)) throw new TypeError('defaultCreditEnabled invalid');
+    const reason = optionalText(patch.reason, 'reason', 500);
+    if (defaultCreditEnabled !== before.defaultCreditEnabled && reason === null) throw new TypeError('reason required when changing defaultCreditEnabled');
+    const dims = patch.dimensions === undefined ? before.dimensions : normalizeDimensions(patch.dimensions);
+    db.prepare(`UPDATE customer_credit_tier_policies SET default_due_days=?, default_credit_enabled=?, max_outstanding_amount_mode=?, max_outstanding_amount_minor=?, max_outstanding_action=?, max_open_document_count_mode=?, max_open_document_count=?, max_open_document_action=?, max_overdue_days_mode=?, max_overdue_days=?, max_overdue_action=?, version=version+1, updated_by_user_id=?, updated_at=? WHERE tier_id=?`)
+      .run(due, defaultCreditEnabled,
+        dims.max_outstanding_amount.limit.mode, dims.max_outstanding_amount.limit.value, dims.max_outstanding_amount.action,
+        dims.max_open_document_count.limit.mode, dims.max_open_document_count.limit.value, dims.max_open_document_count.action,
+        dims.max_overdue_days.limit.mode, dims.max_overdue_days.limit.value, dims.max_overdue_days.action,
+        actor.userId, nowIso(), tierId);
+    const after = tierPolicyFromRow(one(db, 'SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?', tierId));
+    audit(db, actor, 'customer.credit_tier_policy.update', tierId, before, after, 'customer_tier', reason);
+    return after;
+  });
+}

@@ -1,0 +1,148 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import type { AddressInfo } from 'node:net';
+import { request, type Server } from 'node:http';
+import { applyMigrations } from '../src/db/schema.ts';
+import { createServer } from '../src/server/http.ts';
+import { ensureDevSeed } from '../src/server/seed.ts';
+
+async function fixture() {
+  const db = new DatabaseSync(':memory:'); applyMigrations(db); ensureDevSeed(db);
+  const server = createServer(db);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return { db, server, port: (server.address() as AddressInfo).port };
+}
+function call(port: number, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; json: any; headers: Record<string, unknown> }> {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? '' : JSON.stringify(body);
+    const req = request({ host: '127.0.0.1', port, path, method, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), ...headers } }, (res) => {
+      let text = ''; res.on('data', (chunk) => { text += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, json: text ? JSON.parse(text) : null, headers: res.headers }));
+    });
+    req.on('error', reject); req.end(payload);
+  });
+}
+async function close(server: Server) { server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())); }
+function cookies(headers: Record<string, unknown>): string {
+  const value = headers['set-cookie'];
+  return Array.isArray(value) ? value.map((cookie) => String(cookie).split(';')[0]).join('; ') : '';
+}
+async function ownerAuth(port: number) {
+  const boot = await call(port, 'POST', '/api/auth/bootstrap-owner', { username: 'owner', displayName: 'Owner', password: 'owner test password', deviceName: 'owner device', locationId: 1 });
+  assert.equal(boot.status, 201);
+  return { cookie: cookies(boot.headers), 'x-csrf-token': boot.json.csrfToken };
+}
+
+test('customer inline API enforces authentication and csrf then creates minimal customer', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    assert.equal((await call(port, 'GET', '/api/customers')).status, 401);
+    const auth = await ownerAuth(port);
+    const noCsrf = await call(port, 'POST', '/api/customers/inline', { displayName: 'HTTP Customer', phone: '0812' }, { cookie: auth.cookie });
+    assert.equal(noCsrf.status, 403);
+    const created = await call(port, 'POST', '/api/customers/inline', { displayName: 'HTTP Customer', phone: '0812' }, auth);
+    assert.equal(created.status, 200);
+    assert.equal(created.json.source, 'cashier_inline');
+    assert.equal(created.json.creditPolicy.creditEnabled, false);
+    assert.equal((await call(port, 'GET', `/api/customers/${created.json.id}`, undefined, auth)).status, 200);
+    const effective = await call(port, 'GET', `/api/customers/${created.json.id}/effective-policy`, undefined, auth);
+    assert.equal(effective.status, 200);
+    assert.equal(effective.json.defaultDueDays.value, 10);
+    assert.equal(effective.json.defaultDueDays.source, 'global');
+    assert.equal((db.prepare('SELECT COUNT(*) AS count FROM customers').get() as { count: number }).count, 1);
+  } finally { await close(server); db.close(); }
+});
+
+test('customer policy hold and evaluation routes wire actor-derived service operations', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    const auth = await ownerAuth(port);
+    const created = await call(port, 'POST', '/api/customers/inline', { displayName: 'Credit HTTP' }, auth);
+    const id = created.json.id;
+    const policy = await call(port, 'PATCH', `/api/customers/${id}/credit-policy`, { creditEnabled: true, defaultDueDays: 10, reason: 'aktivasi kredit teruji' }, auth);
+    assert.equal(policy.status, 200);
+    assert.equal(policy.json.creditEnabled, true);
+    const hold = await call(port, 'POST', `/api/customers/${id}/hold`, { active: true, reason: 'dokumen kurang' }, auth);
+    assert.equal(hold.status, 200);
+    assert.equal(hold.json.holdActive, true);
+    const evaluation = await call(port, 'POST', `/api/customers/${id}/credit-evaluation`, {
+      proposedFinancedAmountMinor: '1000', transactionDate: '2026-01-20', dueDate: '2026-01-30', sourceDocumentHash: 'f'.repeat(64), openDocuments: [],
+    }, auth);
+    assert.equal(evaluation.status, 200);
+    assert.equal(evaluation.json.decision, 'blocked');
+    assert.equal(evaluation.json.approvalCanOverride, false);
+    assert.equal((db.prepare('SELECT COUNT(*) AS count FROM customer_credit_evaluations').get() as { count: number }).count, 1);
+    const bad = await call(port, 'POST', `/api/customers/${id}/credit-evaluation`, {
+      proposedFinancedAmountMinor: '10.5', transactionDate: '2026-01-20', dueDate: '2026-01-30', sourceDocumentHash: 'f'.repeat(64), openDocuments: [],
+    }, auth);
+    assert.equal(bad.status, 400);
+    assert.equal(bad.json.code, 'validation');
+  } finally { await close(server); db.close(); }
+});
+
+
+test('customer merge preview and commit routes enforce permission csrf idempotency and audit', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    const auth = await ownerAuth(port);
+    const canonical = await call(port, 'POST', '/api/customers/inline', { displayName: 'Canonical HTTP Merge' }, auth);
+    const duplicate = await call(port, 'POST', '/api/customers/inline', { displayName: 'Duplicate HTTP Merge' }, auth);
+    assert.equal(canonical.status, 200);
+    assert.equal(duplicate.status, 200);
+    const input = { canonicalCustomerId: canonical.json.id, mergedAwayCustomerIds: [duplicate.json.id], reason: 'duplikat pelanggan', idempotencyKey: 'http-merge-1' };
+    assert.equal((await call(port, 'POST', '/api/customer-merges/preview', input, { cookie: auth.cookie })).status, 403);
+    const preview = await call(port, 'POST', '/api/customer-merges/preview', input, auth);
+    assert.equal(preview.status, 200);
+    assert.equal(preview.json.impact.receivables.status, 'unavailable');
+    const committed = await call(port, 'POST', '/api/customer-merges', input, auth);
+    assert.equal(committed.status, 200);
+    assert.equal(committed.json.status, 'committed');
+    const replay = await call(port, 'POST', '/api/customer-merges', input, auth);
+    assert.equal(replay.status, 200);
+    assert.equal(replay.json.id, committed.json.id);
+    assert.equal(replay.json.idempotentReplay, true);
+    const merged = db.prepare('SELECT status, merged_into FROM customers WHERE id = ?').get(duplicate.json.id) as { status: string; merged_into: string };
+    assert.equal(merged.status, 'merged');
+    assert.equal(merged.merged_into, canonical.json.id);
+  } finally { await close(server); db.close(); }
+});
+
+
+test('customer config read APIs expose global policy tiers and types with server authorization', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    assert.equal((await call(port, 'GET', '/api/customer-credit-global-policy')).status, 401);
+    const auth = await ownerAuth(port);
+    const global = await call(port, 'GET', '/api/customer-credit-global-policy', undefined, auth);
+    assert.equal(global.status, 200);
+    assert.equal(global.json.defaultDueDays, 10);
+    assert.equal(global.json.defaultCreditEnabled, false);
+    const tiers = await call(port, 'GET', '/api/customer-tiers', undefined, auth);
+    assert.equal(tiers.status, 200);
+    assert.equal(tiers.json.some((tier: any) => tier.code === 'umum' && tier.isDefault === true), true);
+    const types = await call(port, 'GET', '/api/customer-types', undefined, auth);
+    assert.equal(types.status, 200);
+    assert.deepEqual(types.json.map((type: any) => type.key).sort(), ['individual', 'organization']);
+  } finally { await close(server); db.close(); }
+});
+
+
+test('customer credit money contract API exposes provisional owner-gated scale metadata', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    assert.equal((await call(port, 'GET', '/api/customer-credit-money-contract')).status, 401);
+    const auth = await ownerAuth(port);
+    const contract = await call(port, 'GET', '/api/customer-credit-money-contract', undefined, auth);
+    assert.equal(contract.status, 200);
+    assert.equal(contract.json.wireFormat, 'canonical-decimal-integer-string');
+    assert.equal(contract.json.scale, 'owner-gate-unresolved');
+    assert.equal(contract.json.scaleStatus, 'provisional');
+    assert.equal(contract.json.arithmetic, 'bigint-exact-integer');
+    assert.equal(contract.json.storage, 'sqlite-canonical-integer-text');
+    assert.equal(contract.json.jsonNumber, 'forbidden');
+    assert.equal(contract.json.conversion, 'none-in-customer-credit-policy');
+    assert.equal(contract.json.unitConsistency, 'all-limits-and-exposure-must-share-the-same-external-integer-unit');
+    assert.equal(contract.json.storageStatus, 'provisional-exact-safe-not-final-canonical-type');
+  } finally { await close(server); db.close(); }
+});

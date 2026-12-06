@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { getEffectiveAccess, seedIdentityRoles } from '../src/identity/authorization.ts';
 import { verifyPassword } from '../src/identity/credentials.ts';
+import { consumeDeviceEnrollment } from '../src/identity/device-service.ts';
 import { loginWithPassword } from '../src/identity/session-service.ts';
 import { PERMISSION_KEYS } from '../src/identity/permission-registry.ts';
 import { createHash } from 'node:crypto';
@@ -69,6 +70,43 @@ test('recovery creates owner access without deleting audit history', () => {
   const rawAudit = JSON.stringify(event);
   assert.equal(rawAudit.includes(STRONG_RECOVERY_PASSWORD), false);
   assert.equal(rawAudit.includes(String(user.password_verifier)), false);
+});
+
+test('recovery creates an audited one-time device enrollment handoff that enables end-to-end login', () => {
+  const db = openDb();
+  const beforeAuditCount = auditRows(db).length;
+
+  const result = recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  const handoff = result.deviceEnrollment;
+  assert.match(handoff.enrollmentId, /^enr_[0-9a-f-]{36}$/);
+  assert.match(handoff.code, /^[0-9]{10}$/);
+  assert.ok(Date.parse(handoff.expiresAt) > Date.now());
+  const enrollment = db.prepare(`
+    SELECT id, code_hash, code_salt, device_name, device_type, location_id, created_by, expires_at, used_at
+    FROM auth_device_enrollments
+    WHERE id = ?
+  `).get(handoff.enrollmentId) as Record<string, unknown>;
+  assert.equal(enrollment.device_type, 'backoffice');
+  assert.equal(enrollment.location_id, null);
+  assert.equal(enrollment.created_by, result.userId);
+  assert.equal(enrollment.used_at, null);
+  assert.notEqual(enrollment.code_hash, handoff.code);
+  const expectedHash = createHash('sha256').update(`${String(enrollment.code_salt)}:${handoff.code}`, 'utf8').digest('hex');
+  assert.equal(enrollment.code_hash, expectedHash);
+  assert.equal(auditRows(db).length, beforeAuditCount + 1);
+  const recoveryEvent = db.prepare("SELECT * FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  const rawRecoveryAudit = JSON.stringify(recoveryEvent);
+  assert.equal(rawRecoveryAudit.includes(handoff.code), false);
+  assert.equal(rawRecoveryAudit.includes(handoff.enrollmentId), true);
+
+  const consumed = consumeDeviceEnrollment(db, handoff.code);
+  const session = loginWithPassword(db, {
+    username: 'owner-recovery',
+    password: STRONG_RECOVERY_PASSWORD,
+    deviceSecret: consumed.deviceSecret,
+  });
+  assert.equal(session.userId, result.userId);
 });
 
 test('recovery re-enables an existing owner resets credentials and revokes every live session atomically', () => {
@@ -161,6 +199,7 @@ test('audit write failure rolls back the entire recovery mutation', () => {
 
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_user_roles').get()?.count, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_device_enrollments').get()?.count, 0);
   assert.equal(auditRows(db).length, 0);
 });
 

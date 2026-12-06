@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { resolve } from 'node:path';
@@ -24,8 +24,15 @@ export interface RecoveryOperatorContext {
   evidenceSummary: string;
 }
 
+export interface RecoveryDeviceEnrollmentHandoff {
+  enrollmentId: string;
+  code: string;
+  expiresAt: string;
+}
+
 export interface RecoveryResult {
   userId: string;
+  deviceEnrollment: RecoveryDeviceEnrollmentHandoff;
 }
 
 interface ExistingUserRow {
@@ -45,6 +52,8 @@ const OPERATOR_CONTEXT_KEYS = ['operatorName', 'deviceName', 'evidenceSummary'] 
 const USERNAME_MAX_LENGTH = 128;
 const USERNAME_CONTROL_PATTERN = /[\u0000-\u001f\u007f]/u;
 const SESSION_REVOCATION_REASON = 'owner-recovery';
+const ENROLLMENT_CODE_DIGITS = 10;
+const ENROLLMENT_EXPIRY_MINUTES = 15;
 // This is not a strength meter and not a static credential. It blocks only the
 // obvious reusable passwords an operator might type into a break-glass flow;
 // the effective credential remains the operator-chosen secret entered at the
@@ -160,6 +169,50 @@ function roleSummaryForUser(db: DatabaseSync, userId: string): { ownerRoleAssign
   };
 }
 
+function sha256Hex(value: string): string {
+  return createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+function generateEnrollmentCode(): string {
+  let code = '';
+  for (let index = 0; index < ENROLLMENT_CODE_DIGITS; index += 1) {
+    code += String(randomInt(10));
+  }
+  return code;
+}
+
+function createRecoveryDeviceEnrollment(
+  db: DatabaseSync,
+  userId: string,
+  deviceName: string,
+  nowIso: string,
+): { handoff: RecoveryDeviceEnrollmentHandoff; audit: Record<string, unknown> } {
+  const enrollmentId = `enr_${randomUUID()}`;
+  const code = generateEnrollmentCode();
+  const codeSalt = randomBytes(16).toString('base64url');
+  const codeHash = sha256Hex(`${codeSalt}:${code}`);
+  const expiresAt = new Date(Date.parse(nowIso) + ENROLLMENT_EXPIRY_MINUTES * 60_000).toISOString();
+  db.prepare(`
+    INSERT INTO auth_device_enrollments(
+      id, code_hash, code_salt, device_name, device_type, location_id, created_by, created_at, expires_at
+    ) VALUES (?, ?, ?, ?, 'backoffice', NULL, ?, ?, ?)
+  `).run(enrollmentId, codeHash, codeSalt, deviceName, userId, nowIso, expiresAt);
+  return {
+    handoff: { enrollmentId, code, expiresAt },
+    audit: {
+      enrollmentId,
+      deviceName,
+      deviceType: 'backoffice',
+      locationId: null,
+      expiresAt,
+      expiryMinutes: ENROLLMENT_EXPIRY_MINUTES,
+      createdByUserId: userId,
+      creatorAttribution: 'schema-required-beneficiary-not-authenticated-actor',
+      delivery: 'plaintext-returned-to-local-caller',
+    },
+  };
+}
+
 function deniedRegistryPermissionKeys(db: DatabaseSync, userId: string): string[] {
   return PERMISSION_KEYS.filter((key) => !getEffectiveAccess(db, userId, key).allowed);
 }
@@ -256,6 +309,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       `).run(existing.id, ownerRole.id, nowIso);
       revokeUserSessions(db, existing.id, SESSION_REVOCATION_REASON);
       const effectiveAccessAfter = assertEffectiveOwnerAccess(db, existing.id);
+      const deviceEnrollment = createRecoveryDeviceEnrollment(db, existing.id, operator.deviceName, nowIso);
 
       writeAuditEvent(db, {
         actor: null,
@@ -279,10 +333,11 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
           sessionsRevoked: liveSessions.count,
           sessionRevocationReason: SESSION_REVOCATION_REASON,
           effectiveAccessAfter,
+          deviceEnrollment: deviceEnrollment.audit,
           physicalOperator: physicalOperatorAudit(operator),
         },
       });
-      return { userId: existing.id };
+      return { userId: existing.id, deviceEnrollment: deviceEnrollment.handoff };
     }
 
     const userId = `usr_${randomUUID()}`;
@@ -297,6 +352,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       VALUES (?, ?, NULL, ?)
     `).run(userId, ownerRole.id, nowIso);
     const effectiveAccessAfter = assertEffectiveOwnerAccess(db, userId);
+    const deviceEnrollment = createRecoveryDeviceEnrollment(db, userId, operator.deviceName, nowIso);
 
     writeAuditEvent(db, {
       actor: null,
@@ -320,10 +376,11 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
         sessionsRevoked: 0,
         sessionRevocationReason: SESSION_REVOCATION_REASON,
         effectiveAccessAfter,
+        deviceEnrollment: deviceEnrollment.audit,
         physicalOperator: physicalOperatorAudit(operator),
       },
     });
-    return { userId };
+    return { userId, deviceEnrollment: deviceEnrollment.handoff };
   });
 }
 
@@ -491,7 +548,9 @@ async function runRecoveryCli(argv: readonly string[]): Promise<number> {
       console.log(`user id: ${result.userId}`);
       console.log(`username: ${recovered?.username ?? username}`);
       console.log('Password tidak dicetak dan tidak disimpan sebagai plaintext.');
-      console.log('Wajib lanjutkan runbook docs/runbooks/identity-recovery.md: review audit, revoke device/session yang mencurigakan, lalu rotate credential.');
+      console.log(`Kode enrollment device pengganti (rahasia, sekali pakai, ${result.deviceEnrollment.expiresAt}): ${result.deviceEnrollment.code}`);
+      console.log('Masukkan kode itu segera hanya pada device fisik yang sah melalui layar enrollment aplikasi; jangan simpan/screenshot/kirim kode.');
+      console.log('Wajib lanjutkan runbook docs/runbooks/identity-recovery.md: enrollment device, review audit, revoke device/session yang mencurigakan, lalu rotate credential.');
     } finally {
       db.close();
     }

@@ -266,6 +266,24 @@ test('audit write failure rolls back the entire recovery mutation', () => {
   assert.equal(auditRows(db).length, 0);
 });
 
+test('recovery withholds legacy disabled-reason free text instead of copying it into audit', () => {
+  const db = openDb();
+  const legacyFreeText = 'PIN lama 123456 dan passphrase lama meadow';
+  db.prepare(`
+    INSERT INTO auth_users(id, username, display_name, status, password_verifier, disabled_reason)
+    VALUES ('usr_sensitive_reason', 'owner-recovery', 'Owner Lama', 'disabled', 'old-verifier', ?)
+  `).run(legacyFreeText);
+
+  const result = recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  assert.equal(result.userId, 'usr_sensitive_reason');
+  const event = db.prepare("SELECT before_json, after_json FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  const before = JSON.parse(String(event.before_json)) as Record<string, unknown>;
+  assert.equal(before.disabledReason, '[withheld legacy free text]');
+  assert.equal(String(event.before_json).includes(legacyFreeText), false);
+  assert.equal(String(event.after_json).includes(legacyFreeText), false);
+});
+
 test('forensic audit records claimed physical operator context without forging an authenticated actor', () => {
   const db = openDb();
 

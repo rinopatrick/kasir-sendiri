@@ -190,7 +190,7 @@ function existingUserSnapshot(db: DatabaseSync, user: ExistingUserRow): Record<s
     mustChangePassword: user.must_change_password === 1,
     pinEnabled: user.pin_enabled === 1,
     disabledAt: user.disabled_at,
-    disabledReason: user.disabled_reason,
+    disabledReason: user.disabled_reason === null ? null : '[withheld legacy free text]',
   };
 }
 

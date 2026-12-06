@@ -56,7 +56,7 @@ export function EffectiveAccessViewer({ user, effective, loading, error, locatio
     </form>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {loading && <p className="loading" role="status">Memuat penjelasan effective access…</p>}
-    {!loading && current !== null && <div className="permission-matrix-scroll">
+    {!loading && current !== null && <div className="permission-matrix-scroll" tabIndex={0}>
       <table className="dense-table small">
         <thead><tr><th>Permission</th><th>Hasil</th><th>Efek</th><th>Sumber</th><th>Penjelasan</th></tr></thead>
         <tbody>{entries.map((entry) => <tr key={entry.key}>

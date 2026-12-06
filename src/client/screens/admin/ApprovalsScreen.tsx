@@ -14,6 +14,7 @@ import {
   type ApprovalDecisionPersistedState,
 } from './approval-model.ts';
 import { useAdminDetailFocus } from './useAdminDetailFocus.ts';
+import { usePostCommitFocus } from './usePostCommitFocus.ts';
 import {
   deviceReferenceLabel,
   itemReferenceLabel,
@@ -52,7 +53,11 @@ function DecisionPanel({ approval, me, onDecided }: {
   // is never copied into the persisted form-state model, never written to web
   // storage, and is cleared immediately after the submit body is constructed.
   const [password, setPassword] = useState('');
-  const passwordRef = useRef<HTMLInputElement | null>(null);
+  // Focus restoration must survive the disabled-busy race: the browser drops
+  // focus when the input becomes disabled, and a bare zero-timeout can run
+  // before React commits the re-enabled control. The post-commit hook only
+  // consumes the request once focus verifiably lands.
+  const { targetRef: passwordRef, focusTargetSoon: focusPasswordSoon } = usePostCommitFocus<HTMLInputElement>();
 
   function patchForm(patch: Partial<ApprovalDecisionPersistedState>): void {
     setForm((current) => ({ ...current, ...patch }));
@@ -63,7 +68,7 @@ function DecisionPanel({ approval, me, onDecided }: {
     const submission = approvalDecisionSubmission({ decision: form.decision, reason: form.reason, password });
     if (!submission.ok) {
       patchForm({ error: submission.error });
-      if (submission.error.includes('Password')) window.setTimeout(() => passwordRef.current?.focus(), 0);
+      if (submission.error.includes('Password')) focusPasswordSoon();
       return;
     }
     setForm((current) => approvalDecisionPersistedState({
@@ -85,7 +90,7 @@ function DecisionPanel({ approval, me, onDecided }: {
         busy: false,
         error: humanizeApiError(err, 'Keputusan approval belum tersimpan. Periksa password dan alasan, lalu coba lagi.'),
       }));
-      window.setTimeout(() => passwordRef.current?.focus(), 0);
+      focusPasswordSoon();
     }
   }
 

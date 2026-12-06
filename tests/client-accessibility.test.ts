@@ -1,0 +1,200 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+/**
+ * Regression coverage for the Task 13 real-browser accessibility failures:
+ * 1. axe color-contrast on `.admin-row-selected td .muted` (measured 4.456:1, below AA 4.5:1)
+ * 2. axe scrollable-region-focusable on `.permission-matrix-scroll`
+ * 3. approval wrong-password focus restoration lost to the disabled-busy race
+ * No React DOM harness exists in this project, so component wiring is locked
+ * with source-scanning assertions (project precedent) and the pure focus
+ * verification logic is tested behaviorally.
+ */
+
+function readClientStyles(): string {
+  return readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
+}
+
+function readSource(relativePath: string): string {
+  return readFileSync(new URL(`../src/client/${relativePath}`, import.meta.url), 'utf8');
+}
+
+function cssRuleBody(css: string, selector: string): string {
+  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (match[1].trim() === selector) return match[2];
+  }
+  throw new Error(`selector ${selector} not found in stylesheet`);
+}
+
+function cssHexProperty(css: string, selector: string, property: 'color' | 'background'): string {
+  const body = cssRuleBody(css, selector);
+  const match = new RegExp(`${property}\\s*:\\s*(#[0-9a-fA-F]{6})`).exec(body);
+  assert.ok(match !== null, `${selector} must declare ${property} as a six digit hex color`);
+  return match[1].toLowerCase();
+}
+
+function channelLuminance(value: number): number {
+  const channel = value / 255;
+  return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+}
+
+function relativeLuminance(hex: string): number {
+  return 0.2126 * channelLuminance(Number.parseInt(hex.slice(1, 3), 16))
+    + 0.7152 * channelLuminance(Number.parseInt(hex.slice(3, 5), 16))
+    + 0.0722 * channelLuminance(Number.parseInt(hex.slice(5, 7), 16));
+}
+
+/** WCAG 2.x contrast ratio, the exact metric axe color-contrast evaluates. */
+export function contrastRatio(foreground: string, background: string): number {
+  const foregroundLuminance = relativeLuminance(foreground);
+  const backgroundLuminance = relativeLuminance(background);
+  const lighter = Math.max(foregroundLuminance, backgroundLuminance);
+  const darker = Math.min(foregroundLuminance, backgroundLuminance);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function countMatches(source: string, pattern: RegExp): number {
+  return (source.match(pattern) ?? []).length;
+}
+
+// ---------------------------------------------------------------------------
+// 1. Color contrast of muted text (axe: color-contrast serious)
+// ---------------------------------------------------------------------------
+
+test('muted text meets WCAG AA 4.5:1 contrast on the selected admin row background', () => {
+  const css = readClientStyles();
+  const muted = cssHexProperty(css, '.muted', 'color');
+  const selectedRowBackground = cssHexProperty(css, '.admin-row-selected td', 'background');
+  const ratio = contrastRatio(muted, selectedRowBackground);
+  assert.ok(
+    ratio >= 4.5,
+    `.muted ${muted} on selected row ${selectedRowBackground} contrasts ${ratio.toFixed(3)}:1, below WCAG AA 4.5:1 for small text`,
+  );
+});
+
+test('muted text meets WCAG AA contrast on every light surface where muted annotations render', () => {
+  const css = readClientStyles();
+  const muted = cssHexProperty(css, '.muted', 'color');
+  const surfaces: Array<[string, string]> = [
+    ['.dense-table', 'user and permission matrix rows'],
+    ['.permission-row-changed td', 'changed permission rows'],
+    ['.admin-subpanel', 'admin subpanels'],
+    ['.payment-panel', 'cashier payment panel'],
+  ];
+  for (const [selector, purpose] of surfaces) {
+    const background = cssHexProperty(css, selector, 'background');
+    const ratio = contrastRatio(muted, background);
+    assert.ok(
+      ratio >= 4.5,
+      `.muted ${muted} on ${selector} (${purpose}) ${background} contrasts ${ratio.toFixed(3)}:1, below WCAG AA 4.5:1`,
+    );
+  }
+});
+
+test('contrast math reproduces the measured pre-fix evidence ratio as a control', () => {
+  // The real-browser harness measured 4.456:1 for the pre-fix pair; this
+  // control pins the WCAG math itself so the regression assertions above are
+  // known to measure the same quantity axe measured.
+  assert.equal(Number(contrastRatio('#6e675c', '#ece5d6').toFixed(3)), 4.456);
+  assert.equal(Number(contrastRatio('#605a50', '#ece5d6').toFixed(3)), 5.444);
+});
+
+// ---------------------------------------------------------------------------
+// 2. Keyboard-focusable scrollable permission matrix regions
+//    (axe: scrollable-region-focusable serious)
+// ---------------------------------------------------------------------------
+
+test('effective access viewer scroll region is keyboard focusable', () => {
+  const source = readSource('screens/admin/EffectiveAccessViewer.tsx');
+  assert.ok(
+    source.includes('className="permission-matrix-scroll" tabIndex={0}'),
+    'the effective access scroll region must reach the tab order so keyboard users can scroll it',
+  );
+});
+
+test('permission matrix editor scroll region is keyboard focusable', () => {
+  const source = readSource('screens/admin/PermissionMatrixEditor.tsx');
+  assert.ok(
+    source.includes('className="permission-matrix-scroll" tabIndex={0}'),
+    'the permission matrix editor scroll region must reach the tab order so keyboard users can scroll it',
+  );
+});
+
+test('scrollable permission matrix regions have a visible keyboard focus indicator', () => {
+  const css = readClientStyles();
+  assert.ok(
+    /\.permission-matrix-scroll:focus-visible[^{}]*\{[^}]*outline/.test(css),
+    'focusable scroll regions need the shared focus-visible outline so keyboard users can see focus',
+  );
+});
+
+// ---------------------------------------------------------------------------
+// 3. Approval wrong-password focus restoration
+// ---------------------------------------------------------------------------
+
+test('focus verification reports true only when focus actually lands on the element', async () => {
+  const { focusElementNow } = await import('../src/client/screens/admin/usePostCommitFocus.ts');
+  assert.equal(focusElementNow(null), false);
+
+  const enabledDocument: { activeElement: unknown } = { activeElement: null };
+  const enabled = {
+    ownerDocument: enabledDocument,
+    focus() { enabledDocument.activeElement = enabled; },
+  } as unknown as HTMLElement;
+  assert.equal(focusElementNow(enabled), true);
+
+  // Browsers silently swallow focus() on disabled controls; the verification
+  // must detect the no-op instead of consuming the focus request.
+  const disabledDocument: { activeElement: unknown } = { activeElement: null };
+  const disabled = {
+    ownerDocument: disabledDocument,
+    focus() { /* silent no-op, matching disabled-control browser behavior */ },
+  } as unknown as HTMLElement;
+  assert.equal(focusElementNow(disabled), false);
+});
+
+test('post-commit focus hook retries across commits until focus verifiably lands', () => {
+  const source = readSource('screens/admin/usePostCommitFocus.ts');
+  assert.ok(source.includes('pendingRef.current = true'), 'focus requests must be recorded as pending');
+  assert.ok(source.includes('useEffect'), 'a post-commit effect must complete pending requests');
+  assert.ok(source.includes('window.setTimeout'), 'a zero timeout must cover interactions without a commit');
+  assert.ok(
+    countMatches(source, /focusElementNow\(targetRef\.current\)/g) >= 2,
+    'both the post-commit effect and the timeout fallback must verify focus through focusElementNow',
+  );
+});
+
+test('approval decision panel restores password focus through the post-commit focus hook', () => {
+  const source = readSource('screens/admin/ApprovalsScreen.tsx');
+  assert.ok(source.includes("import { usePostCommitFocus } from './usePostCommitFocus.ts'"));
+  assert.ok(
+    source.includes('focusTargetSoon: focusPasswordSoon'),
+    'the password input must be wired to the post-commit focus hook',
+  );
+  assert.equal(
+    countMatches(source, /focusPasswordSoon\(\)/g),
+    2,
+    'both the client validation failure and the server decision failure must request password focus',
+  );
+  assert.equal(
+    source.includes('passwordRef.current?.focus()'),
+    false,
+    'the racy bare-timeout focus that loses against the disabled-busy commit must not remain',
+  );
+  assert.ok(source.includes('ref={passwordRef}'), 'the password input keeps its ref wiring');
+  assert.ok(source.includes("setPassword('')"), 'password material is still cleared after the submit body is built');
+});
+
+test('approval decision panel clears password material immediately after the submit body is built', () => {
+  const source = readSource('screens/admin/ApprovalsScreen.tsx');
+  const decisionPanel = source.slice(source.indexOf('function DecisionPanel'), source.indexOf('function FreshApprovalCodePanel'));
+  const bodyIndex = decisionPanel.indexOf('const body = submission.body');
+  const clearIndex = decisionPanel.indexOf("setPassword('')");
+  const awaitIndex = decisionPanel.indexOf('await decideApproval');
+  assert.ok(bodyIndex !== -1 && clearIndex !== -1 && awaitIndex !== -1, 'DecisionPanel submit flow shape changed unexpectedly');
+  assert.ok(
+    bodyIndex < clearIndex && clearIndex < awaitIndex,
+    'password material must be dropped from React state right after the request body is captured, before any await',
+  );
+});

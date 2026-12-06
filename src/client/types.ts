@@ -107,6 +107,61 @@ export interface ResetSecretResponse {
   user: AdminUser;
   temporaryPassword?: string;
 }
+
+export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled' | 'revoked' | 'consumed';
+
+export interface ApprovalRecord {
+  id: string;
+  actionType: string;
+  status: ApprovalStatus;
+  payloadHash: string;
+  payloadSnapshot: Record<string, unknown>;
+  payloadSummary: Record<string, unknown>;
+  requesterUserId: string;
+  requesterDeviceId: string;
+  requesterLocationId: number | null;
+  requestReason: string;
+  requestedAt: string;
+  expiresAt: string;
+  approverUserId: string | null;
+  approverDeviceId: string | null;
+  decisionReason: string | null;
+  decidedAt: string | null;
+  codeExpiresAt: string | null;
+  wrongAttempts: number;
+  consumedAt: string | null;
+  consumedBy: string | null;
+  revokedAt: string | null;
+  revokedBy: string | null;
+  revokeReason: string | null;
+}
+
+export interface ApprovalDecisionResponse {
+  approval: ApprovalRecord;
+  code?: string;
+}
+
+export type AuditOutcome = 'success' | 'denied' | 'error';
+
+export interface AuditEventRow {
+  id: number;
+  occurredAt: string;
+  actorUserId: string | null;
+  actorSessionId: string | null;
+  actorDeviceId: string | null;
+  locationId: number | null;
+  isRemote: boolean | null;
+  action: string;
+  objectType: string | null;
+  objectId: string | null;
+  outcome: AuditOutcome;
+  reason: string | null;
+  beforeJson: string | null;
+  afterJson: string | null;
+  approvalId: string | null;
+  correlationId: string | null;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;

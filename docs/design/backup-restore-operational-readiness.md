@@ -12,14 +12,14 @@ KasirSendiri dirancang local-first: kasir harus tetap berjualan tanpa internet, 
 
 Karena itu backup/restore bukan utilitas teknis biasa:
 
-- backup yang salah berarti transaksi, piutang, ledger, approval, dan audit tidak dapat dipulihkan saat corruption, device hilang, atau ransomware;
+- backup yang salah berarti data yang sudah implemented — transaksi/payment, cash session, inventory movement/posting evidence, identity, approval, dan audit — tidak dapat dipulihkan saat corruption, device hilang, atau ransomware. Domain piutang/customer credit/hutang/accounting ledger masih spec/future dan belum ada di schema code state base; begitu domain itu diimplementasikan, artefaknya masuk backup boundary yang sama dan tidak boleh diam-diam di luar scope;
 - restore yang salah dapat menghapus transaksi sah dan jejak fraud yang terjadi setelah backup;
 - restore ke device/installation yang salah dapat membuat dua system of record atau memindahkan data toko ke perangkat tidak sah;
 - restore juga mengembalikan credential, permission, device enrollment, session state, policy, dan approval ke masa lalu, sehingga merupakan peristiwa keamanan.
 
 Rekomendasi postur akhir:
 
-1. Backup utama adalah **snapshot SQLite konsisten** melalui mekanisme SQLite yang terbukti konsisten — arah deployment menyebut Online Backup API atau fallback `VACUUM INTO` — diverifikasi, diberi manifest, dan disimpan minimal di dua media. Ini **belum diimplementasikan** sebagai fitur. Runtime lokal Node `v26.12.1` mengekspos API module-level `sqlite.backup(sourceDb, path[, options])` yang menjadi jalur Online Backup API; pekerjaan implementation adalah membuktikan integrasi async, concurrency, restart/overwrite behavior, verification, dan packaging.
+1. Backup utama adalah **snapshot SQLite konsisten** melalui mekanisme SQLite yang terbukti konsisten — arah deployment menyebut Online Backup API atau fallback `VACUUM INTO` — diverifikasi, diberi manifest, dan disimpan minimal di dua media. Ini **belum diimplementasikan** sebagai fitur. Probe runtime lokal pada 2026-12-06 menunjukkan Node `v26.12.1`, `typeof sqlite.backup === "function"`, dan smoke probe kecil mengembalikan Promise yang resolved serta membuat file copy; ini evidence environment penulis, bukan pin runtime produksi dan bukan pembuktian concurrency/durability karena `package.json` hanya mengharuskan Node `>=26.0.0`. API module-level `sqlite.backup(sourceDb, path[, options])` adalah kandidat jalur Online Backup API; pekerjaan implementation adalah membuktikan integrasi async, concurrency, restart/overwrite behavior, verification, durability, dan packaging pada target yang dipin.
 2. Restore adalah operasi owner-level/owner-approved yang teraudit, continuity-aware, dan default local-only/operator-attended dengan bukti kehadiran fisik yang ditetapkan owner.
 3. Restore drill wajib: backup yang belum pernah diuji hanya membuktikan file pernah dibuat, bukan recoverability.
 4. Audit append-only dalam satu database lokal tidak boleh disebut tamper-proof. Implementasi saat ini memiliki trigger anti-update/delete dan `payload_hash`; hash chaining/off-device audit copy masih arah iterasi berikutnya.
@@ -35,11 +35,13 @@ Rekomendasi postur akhir:
 | Branch `docs/migration-cutover-plan` pinned `9b371a3c63c872a1a4c8d81bedcd5fc8c8453a0b`, terutama `docs/design/migrasi-cutover-plan.md` | freeze window, backup/baseline pre-import, dry-run, sign-off, rollback Zona A/B/C, carry-back delta |
 | Branch `docs/anti-fraud-threat-model` pinned `300a54b6ec15d45e2651c9ed343d301775c96d83`, terutama `docs/design/threat-model-anti-fraud.md` | AC-12, D15/D16, backup/restore sebagai operasi sensitif, audit sebagai aset independen |
 | `docs/specs/2026-12-03-identity-access.md` di branch kerja ini | identity/device/session contract, audit security trail, emergency recovery lokal, status hash chaining sebagai peningkatan |
-| HEAD branch kerja `944d2e2ceed9ab752eec198985a21c150f02ca91` dan branch `feat/identity-access-implementation` pinned `b503f0498a59ad09e9320d2a0a3c150048ded377` | fakta implementasi permission registry, audit store, auth session/device/credential; branch implementation memuat lanjutan UI/admin, tetapi kesimpulan backup/restore di dokumen ini diverifikasi terhadap HEAD branch kerja |
-| Branch `feat/identity-recovery-task14` pinned `e41b96615aed3a971e16c901b1966462d9a3df15` | implementasi/recovery posture owner break-glass lokal yang berada beberapa commit di depan base branch kerja ini tetapi belum menjadi bagian HEAD branch kerja |
+| Code state base lane `944d2e2ceed9ab752eec198985a21c150f02ca91` dan branch `feat/identity-access-implementation` pinned snapshot `cb0eab02582375cdef0c7fa06b9b406d9553d04c` | fakta implementasi permission registry, audit store, auth session/device/credential; branch implementation memuat lanjutan UI/admin, tetapi kesimpulan backup/restore di dokumen ini diverifikasi terhadap code state base lane |
+| Branch `feat/identity-recovery-task14` pinned snapshot `32fb2fa54c2c86d602440797b161f707daae8704` pada 2026-12-06 | implementasi/recovery posture owner break-glass lokal yang berada di lane terpisah dan belum menjadi bagian code state base lane. Script terbaru membuat device enrollment sekali pakai, sedangkan runbook pada branch yang sama masih memuat klaim lama bahwa enrollment tidak dibuat; kontradiksi upstream ini diperlakukan sebagai unresolved evidence, bukan diselesaikan diam-diam |
 | ADR 0002, 0007, 0008, 0009, 0011 | ledger/reversal-only, visibilitas di atas pembatasan, produk generik, remote visibility, prerequisite production-grade |
 
-Evidence cross-branch dibaca pada 2026-12-06. Dokumen ini tidak menduplikat detail dokumen sumber. Jika ada konflik, dokumen sumber tetap evidence utama dan konflik harus dibawa ke owner gate.
+Evidence cross-branch dibaca pada 2026-12-06. Dokumen ini tidak menggantikan dokumen sumber; ia mensintesis gap dan keputusan yang belum dijawab di satu tempat. Jika ada konflik, dokumen sumber tetap evidence utama dan konflik harus dibawa ke owner gate.
+
+Canonical Lane D adalah file ini di branch `docs/operations-readiness-final`. Draft dengan nama sama di worktree lane lama hanya historical input/read-only dan dapat divergen; ia bukan authority, tidak diubah oleh lane ini, dan tidak boleh dibaca sebagai versi final. Materi dari draft lama hanya dipakai setelah diverifikasi ulang terhadap evidence.
 
 ---
 
@@ -52,6 +54,7 @@ Asumsi yang mengikat:
 3. Cabang luar gedung adalah installation terpisah agar tetap dapat berjualan saat internet/overlay putus.
 4. Tidak ada sinkronisasi transaksi antar-installation pada V1; owner berpindah dashboard per toko melalui overlay private network.
 5. Copy/merge file database bukan mekanisme sync yang sah.
+6. Metadata backup read-only lintas toko — misalnya catalog status backup — boleh menjadi optional operational inventory di masa depan. Itu berbeda dari transaction sync, bukan precondition V1, dan tidak boleh membuat backup satu toko dapat mengubah system of record toko lain.
 
 Fakta runtime HEAD: server membuka SQLite melalui `new DatabaseSync(process.env.KASIR_DB ?? 'artifacts/kasir-sendiri.db')`; path produksi/packaging belum final. Migration mengatur `busy_timeout` dan foreign keys, tetapi tidak menetapkan `journal_mode=WAL`; karena itu dokumen ini tidak berasumsi WAL aktif. Desain backup harus divalidasi terhadap journal/locking mode yang akhirnya dipilih implementation.
 
@@ -78,7 +81,7 @@ Istilah:
 Perbandingan method snapshot yang harus dipilih implementation:
 
 - **`sqlite.backup` / Online Backup API:** jalur utama yang direkomendasikan karena dirancang untuk copy database SQLite yang sedang berjalan. Pada Node lokal API ini ada sebagai function module-level async, tetapi belum dipakai codebase. Implementasi tetap harus menguji behaviour saat write concurrent, process restart, target file sudah ada, media penuh, dan backup di-cancel.
-- **`VACUUM INTO`:** fallback logical snapshot yang konsisten bila dijalankan dengan benar, tetapi rebuild database; ia tidak setara dengan forensic capture karena free-page/deleted remnants tidak dipertahankan. Ia juga dapat lebih berat untuk database besar.
+- **`VACUUM INTO`:** fallback physical-database rebuild/copy yang konsisten bila dijalankan dengan benar, tetapi bukan logical export CSV/JSON; ia tidak setara dengan forensic capture karena free-page/deleted remnants tidak dipertahankan. Ia juga dapat lebih berat untuk database besar.
 - **Forensic copy saat aplikasi berhenti:** copy file database + sidecar journal/WAL/SHM dalam keadaan quiesced hanya untuk investigasi/insiden, bukan backup rutin. Ia dapat mempertahankan artefak forensic tetapi tidak boleh menjadi mekanisme backup harian yang dibuat saat POS hidup.
 
 Restore backup bukan cara membatalkan satu transaksi. Pembatalan/koreksi transaksi mengikuti invariant ledger/reversal-only ADR 0002 dan kontrol anti-fraud. Restore adalah rollback waktu seluruh installation.
@@ -92,15 +95,18 @@ Sebelum production-grade, sistem/runbook harus menjawab:
 1. **Apa yang dibackup:** database SQLite, konfigurasi installation relevan, dan attachment eksternal bila nanti attachment tidak disimpan dalam database.
 2. **Kapan:** jadwal rutin, sebelum update, sebelum migration/cutover, sebelum restore, dan sebelum maintenance berisiko.
 3. **Bagaimana konsisten:** memakai mekanisme SQLite yang transaksional dan terbukti pada runtime deployment, bukan copy file mentah saat database aktif. `sqlite.backup` module-level adalah kandidat utama pada Node >=26; implementation gate adalah integrasi async/concurrency/restart/overwrite/packaging, bukan keberadaan API.
-4. **Bagaimana valid:** `PRAGMA integrity_check`, smoke query tabel kritis, hash manifest, dan drill berkala.
+4. **Bagaimana valid:** verifikasi dilakukan pada copy/candidate read-only atau scratch file, bukan backup immutable asli. Minimum: `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, smoke query tabel kritis, count/hash sampel bisnis, validasi invariant semantik yang relevan, hash manifest, dan drill berkala. Hash manifest membuktikan integrity accidental-corruption hanya bila manifest sendiri terlindungi; attacker yang dapat mengganti backup sering juga dapat mengganti hash. Untuk malicious-restore threat, authenticity memerlukan HMAC/signature dengan key terpisah, external trusted registry/catalog, write-protected evidence, atau boundary risiko yang owner terima tertulis.
 5. **Di mana:** minimal dua failure domain yang benar-benar berbeda. Disk internal plus USB yang selalu tercolok hanya memisahkan media, bukan failure domain ransomware/site; production minimum harus punya satu copy offline/write-protected/versioned atau offsite encrypted, kecuali owner menulis acceptance risiko secara eksplisit.
 6. **Siapa boleh:** permission eksplisit; restore owner-level/owner-approved dan tidak ada route teknis di luar registry.
 7. **Bagaimana backup tidak bocor:** proteksi filesystem, enkripsi offsite, recovery key terpisah, export permission-gated.
-8. **Bagaimana restore terlihat:** pre/post restore marker dan evidence continuity di luar database yang direstore, actor/device/reason, backup id/umur/hash, status continuity.
+8. **Bagaimana restore terlihat:** pre/post restore marker dan evidence continuity di luar database yang direstore, actor/device/reason, backup id/umur/hash, restore incarnation/generation, status continuity, dan link ke replay/penyesuaian.
 9. **Apa efek pada session/credential:** posture eksplisit, minimal force re-login dan revalidation device/permission/approval.
 10. **Bagaimana toko tetap berjualan:** mode manual/degraded yang diputuskan owner dan replay yang tidak menyebabkan double posting.
 11. **Bagaimana installation tidak tertukar:** manifest berisi installation/location/app/schema/backup identity; mismatch ditolak default.
 12. **Kapan backup dihapus:** retensi serta legal/investigation hold eksplisit; snapshot pre-update/pre-cutover tidak ikut rotasi biasa.
+13. **Bagaimana durability diputuskan:** journal mode final, `synchronous`, checkpoint behavior bila WAL, single-instance/process-lock guarantee, shutdown/handle-closure orchestration, dan power-loss behavior harus diputuskan serta diuji; migration code state base hanya mengatur `busy_timeout` dan foreign keys.
+14. **Siapa actor teknisnya:** capability matrix harus membedakan create/list/read metadata/verify/drill/export/retention hold/restore/remote restore. Scheduler tidak boleh menjadi actor anonim; service actor harus teraudit dan least-privilege.
+15. **Bagaimana waktu dipercaya:** backup timestamp, retention, audit ordering, dan continuity tidak boleh bergantung pada wall clock lokal saja; perlu monotonic sequence/restore incarnation sebagai cross-check karena audit writer saat ini hanya mendeteksi clock rollback saat write baru terjadi.
 
 ### 4.1 Artifact scope matrix untuk backup dan disaster recovery
 
@@ -108,20 +114,23 @@ SQLite adalah system of record utama, tetapi disaster recovery tidak selesai den
 
 | Artefak | Di dalam SQLite? | Backup terpisah/offsite? | Re-provision saat DR? | Tidak boleh dibackup? | Verifikasi/urutan restore |
 |---|---:|---:|---:|---:|---|
-| dokumen bisnis, ledger/movements, payment allocation, sesi laci, approval, policy, user/role/permission/device state, audit events | ya | ikut snapshot database + copy terenkripsi | tidak | tidak | restore database lebih dulu; integrity/smoke count tabel kritis |
+| dokumen bisnis yang sudah implemented, inventory movement/posting request, payment allocation, sesi laci, approval, policy, user/role/permission/device state, audit events | ya | ikut snapshot database + copy terenkripsi | tidak | tidak | restore database lebih dulu; integrity/smoke count tabel kritis |
 | binary aplikasi/installer dan versi migration | tidak | installer/version manifest sesuai retensi update | ya, install binary kompatibel | tidak | binary harus kompatibel dengan `PRAGMA user_version`; jangan migrasikan backup immutable asli |
 | env deployment non-secret (`KASIR_DB`, port, host, path, printer profile bila di luar DB) | tidak/tidak pasti | inventory konfigurasi owner-controlled | ya | tidak | catat sebelum incident; restore sebelum start service |
 | NetBird/overlay peer config, setup key, credential device jaringan | tidak | tidak dalam backup database; hanya owner-controlled secret/process | ya, re-enroll/re-provision | ya, secret mentah tidak boleh masuk backup umum | akses remote diverifikasi setelah data dan service lokal benar |
-| credential user/PIN, device secret, session token, approval code | hanya verifier/hash di SQLite | ikut database dalam bentuk hash/verifier | secret mentah selalu diganti/di-provision ulang bila compromise | plaintext secret tidak pernah | rotasi/revalidasi sesuai G6 dan insiden pencurian backup |
+| credential user/PIN, device enrollment code, device secret, session token, approval code | hanya verifier/hash di SQLite | ikut database dalam bentuk hash/verifier | secret mentah selalu diganti/di-provision ulang bila compromise | plaintext secret tidak pernah | rotasi/revalidasi sesuai G6 dan insiden pencurian backup |
 | recovery key/password backup | tidak | copy owner terpisah dari database/media backup | ya, diminta saat decrypt | ya, tidak di database/folder backup | uji saat drill; key hilang berarti backup encrypted tidak terpulihkan |
 | attachment bukti pembayaran masa depan bila file eksternal | tidak | wajib masuk scope backup terpisah dengan manifest/hash | tidak, tetapi harus dipasang ulang path-nya | tidak | restore setelah database; verifikasi referensi dokumen ↔ file |
-| backup catalog/manifest/log verification | tidak | ya, ikut media kedua/offsite | tidak | tidak | dibaca sebelum memilih backup kandidat |
+| credential provider/offsite seperti rclone config/token/API key | tidak | tidak dalam backup umum; owner-controlled secret inventory bila diperlukan | ya, re-provision/rotate | plaintext secret tidak boleh masuk backup umum | cek scope token; token bocor dapat membaca/menghapus copy offsite |
+| backup catalog/manifest/log verification | tidak | ya, ikut media kedua/offsite | tidak | tidak | dibaca sebelum memilih backup kandidat; untuk authenticity harus dilindungi atau ditandatangani |
 
 Beberapa secret memang harus **re-provisioned**, bukan dibackup. Backup bukan alasan untuk mengabadikan credential atau key dalam bentuk yang dapat dipakai ulang.
 
 ---
 
 ## 5. Threat model backup/restore
+
+Kontrol dalam section ini adalah target/control requirements untuk design dan runbook, bukan klaim implementasi. Status implemented/reserved/absent hanya ditentukan di section 7.
 
 ### 5.1 Corruption database atau storage
 
@@ -139,7 +148,7 @@ Kontrol: dua failure domain yang benar-benar berbeda; copy tidak selalu writable
 
 Ini AC-12 threat model. Aktor merestore backup sebelum fraud sehingga transaksi/audit setelahnya hilang dari system of record.
 
-Kontrol: restore permission tertinggi dan remote-restricted; warning berlapis; reason wajib; pre/post restore marker; snapshot pre-restore otomatis bila database masih dapat dibaca; continuity report; alert owner; registry backup berisi id/hash/ukuran/lokasi logical/waktu/actor. Residual risk: aktor dengan kontrol OS penuh dapat mengganti database di luar aplikasi.
+Kontrol target: restore harus menjadi permission tertinggi dan remote-restricted; warning berlapis; reason wajib; pre/post restore marker; snapshot pre-restore otomatis bila database masih dapat dibaca; continuity report; alert owner; registry backup berisi id/hash/ukuran/lokasi logical/waktu/actor. Residual risk: aktor dengan kontrol OS penuh dapat mengganti database di luar aplikasi.
 
 ### 5.4 Wrong-device atau wrong-installation restore
 
@@ -153,6 +162,8 @@ Skenario: restore ke titik sebelum reversal/approval/posting terjadi. Secara dat
 
 Kontrol: restore tidak boleh menjadi mekanisme edit/hapus; sistem masuk mode continuity/investigation sampai owner sign-off; transaksi yang terbukti terjadi setelah backup time direplay sebagai dokumen baru/penyesuaian teraudit, bukan dipretendkan sebagai histori lama. Audit off-device/hash-chain replication masa depan mengurangi risiko, tetapi belum boleh diklaim ada.
 
+Fakta implementasi penting: `posting_requests` menyimpan `idempotency_key`, `payload_hash`, dan `result_json` dalam SQLite yang sama. Restore ke backup lama ikut me-rollback bukti idempotency untuk transaksi setelah backup time. Karena itu replay/manual entry bukan hanya prosedur kasir: tanpa evidence package dan restore incarnation, retry automation atau operator dapat memposting ulang sale/payment/inventory movement yang secara bisnis sudah terjadi. Anti-double-counting adalah requirement production-grade, bukan detail UI.
+
 **Pre-restore evidence package wajib** sebelum restore produksi:
 
 1. verified pre-restore snapshot/copy database aktif bila masih dapat dibaca;
@@ -160,9 +171,10 @@ Kontrol: restore tidak boleh menjadi mekanisme edit/hapus; sistem masuk mode con
 3. manifest backup kandidat dan manifest pre-restore: id, installation identity, hash, schema/app version, waktu, actor, reason, lokasi logical;
 4. posisi sequence/audit terakhir atau hash chain bila mechanism itu kelak ada;
 5. daftar credential/device/permission/approval/policy delta yang diketahui terjadi setelah backup time;
-6. keputusan owner tentang transaksi manual/eksternal yang harus direplay.
+6. keputusan owner tentang transaksi manual/eksternal yang harus direplay, dengan authoritative evidence order dan original-reference;
+7. restore incarnation/generation baru yang akan dipakai untuk menandai seluruh transaksi, audit marker, replay, dan evidence setelah restore.
 
-Marker di dalam database saja tidak cukup karena marker dan audit tail akan ikut rollback ketika file diganti.
+Marker di dalam database saja tidak cukup karena marker dan audit tail akan ikut rollback ketika file diganti. Urutan evidence minimum untuk replay adalah: (1) evidence eksternal yang sudah diamankan sebelum restore, (2) audit tail/export atau security-control delta yang masih dapat dibaca, (3) receipt/form manual/eksternal bertanggal atau bernomor, (4) testimony/operator note. Replay harus menyimpan original document id/timestamp sebagai referensi, bukan mengklaim original timestamp sebagai waktu posting baru; automation retry yang mungkin masih memegang idempotency intent harus di-suppress sampai owner reconciliation selesai.
 
 ### 5.6 Credential, session, device, dan permission implications
 
@@ -175,13 +187,19 @@ Kontrol minimum target:
 3. Approval pending/approved yang belum consumed tidak boleh otomatis dapat dipakai; kode approval harus diinvalidate/reissue atau direkonsiliasi terhadap evidence karena consumed-state dapat rollback.
 4. Perbedaan security-critical sebelum/sesudah restore harus direkonsiliasi bila data pembanding tersedia; bila tidak tersedia, owner memilih rotasi konservatif.
 5. Password/PIN/session token/device secret/approval code plaintext tidak pernah masuk audit/manifest; hanya fakta status/hash teknis yang diperlukan. Verifier/hash PIN dan approval code pendek tetap dapat diserang offline bila backup dicuri.
-6. Recovery lokal mengikuti invariant identity: local-only/operator-attended dengan owner-defined physical evidence, forensik jelas, tidak menghapus audit/jurnal/dokumen bisnis, tanpa master password/backdoor. Evidence `feat/identity-recovery-task14` sudah berisi CLI `recovery:owner` interaktif lokal dan runbook owner recovery, tetapi integration ke branch kerja/main serta relasinya dengan restore backup masih harus diputuskan; recovery akun tidak sama dengan restore database.
+6. Recovery lokal mengikuti invariant identity: local-only/operator-attended dengan owner-defined physical evidence, forensik jelas, tidak menghapus audit/jurnal/dokumen bisnis, tanpa master password/backdoor. Evidence `feat/identity-recovery-task14` pinned `32fb2fa` berisi CLI `recovery:owner` interaktif lokal dan runbook owner recovery. Script terbaru membuat device enrollment sekali pakai, tetapi runbook lane yang sama masih menyatakan recovery tidak membuat enrollment; ini kontradiksi upstream yang harus diselesaikan lane recovery sebelum dijadikan prosedur final. Yang tetap evidence-backed: recovery merevoke session user yang dipulihkan, tidak membersihkan throttle/lockout, tidak membuat session login otomatis, dan bukan restore database. Integration ke branch kerja/main serta relasinya dengan disaster recovery masih harus diputuskan.
 
 ### 5.7 Pencurian backup
 
-Backup memuat HPP, margin, piutang, pelanggan, identity, permission, metadata device, password/PIN verifier, device secret hash, session token hash, approval code hash, dan audit. Hash/verifier bukan plaintext, tetapi PIN dan approval code pendek relatif brute-forceable offline; password lemah juga tetap berisiko. Backup tidak terenkripsi adalah data leak lengkap plus credential-equivalent exposure.
+Backup memuat HPP, margin, identity, permission, metadata device, password/PIN verifier, device enrollment code hash, device secret hash, session token hash, approval code hash, dan audit. Domain piutang/pelanggan/accounting ledger baru akan masuk setelah domain future itu diimplementasikan. Hash/verifier bukan plaintext, tetapi PIN, approval code, dan enrollment code numerik pendek relatif brute-forceable offline; password lemah juga tetap berisiko. Backup tidak terenkripsi adalah data leak lengkap plus credential-equivalent exposure. Provider/offsite credential seperti rclone token tidak berada di SQLite, tetapi bila ikut dicuri dari host/media yang sama attacker dapat membaca atau menghapus copy offsite tergantung scope token. Media custody, transport, disposal/penghapusan USB lama, dan rotasi credential provider harus masuk inventory insiden.
 
 Kontrol: filesystem permission, encrypted portable/offsite copy, recovery key terpisah, retensi, permission/audit untuk export/backup, serta incident response rotation bila backup dicuri. Arsitektur key harus menjawab backup unattended: service tidak dapat menunggu owner mengetik password setiap jam, tetapi key juga tidak boleh plaintext di database/folder backup. Bentuk yang dapat dipilih adalah envelope/asymmetric encryption atau service key terproteksi OS dengan owner-held recovery key; exact mechanism adalah implementation/security decision sebelum fitur dibangun.
+
+### 5.8 Clock trust, ordering, dan restore incarnation
+
+Backup timestamp, retention selection, audit ordering, session expiry, approval expiry, dan continuity report semuanya memakai waktu. Clock device dapat salah, dimundurkan tidak sengaja, atau dimanipulasi. Audit writer saat ini hanya mendeteksi rollback ketika write baru dibandingkan dengan `MAX(occurred_at)`; itu berguna tetapi tidak membuat wall clock menjadi authoritative.
+
+Kontrol target: manifest memakai backup id monotonic/sequence di samping timestamp; setiap restore membuat restore incarnation/generation baru; continuity report membandingkan sequence/audit position dan wall clock; drill mencatat clock source/offset bila tersedia. Restore incarnation juga menjadi namespace untuk replay dan investigation agar histori sebelum/sesudah restore tidak tercampur.
 
 ---
 
@@ -193,14 +211,14 @@ Fakta implementasi saat ini:
 
 - schema memiliki `auth_users`, role/permission override, `auth_devices`, `auth_sessions`, policy rules, approvals, dan `audit_events`;
 - `audit_events` menolak UPDATE/DELETE melalui trigger dan menyimpan `payload_hash` untuk payload before/after yang tersimpan;
-- audit writer mendeteksi clock rollback berdasarkan `MAX(occurred_at)` dan dapat menulis `security.clock_rollback_detected`; `payload_hash` hanya commit terhadap stored before/after JSON satu row, bukan chain antar-event dan bukan bukti tamper-proof terhadap penulisan ulang database;
+- audit writer mendeteksi clock rollback berdasarkan `MAX(occurred_at)` dan dapat menulis `security.clock_rollback_detected`; `payload_hash` hanya hash terhadap stored before/after JSON satu row, bukan chain antar-event dan bukan bukti tamper-proof terhadap penulisan ulang database;
 - `audit.read` dan `audit.export` aktif serta remote-restricted;
 - `backup.create` dan `backup.restore` ada di permission registry tetapi berstatus `reserved-future`;
 - `remote.admin` adalah permission aktif tersendiri; banyak permission administratif sensitif `remoteRestricted`. Dalam implementasi saat ini `remoteRestricted` bukan larangan remote mutlak: session remote yang memakai capability tersebut harus juga memiliki `remote.admin`.
 
 Implikasi: backup/restore harus memakai actor/device/session contract server-side yang sama. Audit dalam database yang sama akan ikut rollback saat restore, sehingga continuity memerlukan snapshot pre-restore dan pada iterasi berikutnya off-device audit copy/marker. Hash chaining belum fakta implementasi; spec identity menyebutnya peningkatan yang diinginkan, bukan klaim V1.
 
-Evidence recovery terbaru di `feat/identity-recovery-task14` menambahkan `scripts/recover-owner.ts`, command `npm run recovery:owner`, test recovery, dan `docs/runbooks/identity-recovery.md`. Runbook itu menegaskan batas penting yang juga berlaku untuk restore: CLI menolak non-interactive shell, tetapi software tidak dapat membuktikan kehadiran fisik; frasa konfirmasi bukan credential; recovery tidak membuat device enrollment/session otomatis; recovery tidak membersihkan throttle/lockout; dan attacker dengan kontrol OS/database tetap berada di luar kontrol aplikasi. Karena branch kerja ini belum memuat commit tersebut, dokumen ini memperlakukannya sebagai evidence implementasi pada lane recovery, bukan fitur yang tersedia di HEAD branch kerja.
+Evidence recovery pada `feat/identity-recovery-task14` pinned `32fb2fa` menambahkan `scripts/recover-owner.ts`, command `npm run recovery:owner`, test recovery, dan `docs/runbooks/identity-recovery.md`. Script terbaru merevoke session user yang dipulihkan dan membuat device enrollment sekali pakai; namun runbook pada branch yang sama masih menyatakan tidak membuat enrollment, sehingga dokumen sumber lane itu belum internally consistent. Batas yang tetap valid untuk restore: CLI menolak non-interactive shell, tetapi software tidak dapat membuktikan kehadiran fisik; frasa konfirmasi bukan credential; recovery tidak membuat session login otomatis; recovery tidak membersihkan throttle/lockout; attacker dengan kontrol OS/database tetap di luar kontrol aplikasi. Karena branch kerja ini belum memuat commit tersebut, dokumen ini memperlakukannya sebagai evidence implementasi pada lane recovery, bukan fitur yang tersedia di code state base lane.
 
 ### 6.2 Migration/cutover
 
@@ -222,12 +240,12 @@ Backup/restore harus masuk coverage permission 100%, enforcement server-side, ap
 
 | Area | Fakta singkat | Branch boundary |
 |---|---|---|
-| Identity/credential/session | user, credential hash, session, device enrollment/status/revocation, session expiry/revocation, auth version, login throttling | ada pada HEAD branch kerja / `feat/identity-access-implementation` |
-| Permission registry | permission keys, effective access server-side, route permission coverage, remote-restricted flags | ada pada HEAD branch kerja |
-| Audit dasar | append-only triggers, actor/session/device/location context, outcome, redacted before/after JSON, payload hash, approval/correlation/network context, audit read/export permission | ada pada HEAD branch kerja |
-| Approval | approval object persisted, payload hash, state machine, consume exactly-once dalam alur yang sudah diretrofit | ada pada HEAD branch kerja |
-| Cash/payment session | sesi laci dan payment allocation menjadi bagian data operasional yang harus konsisten dalam backup/restore | ada pada HEAD branch kerja |
-| Owner recovery break-glass | `scripts/recover-owner.ts`, interactive local TTY CLI, forensic audit `auth.recovery.executed`, tests, dan runbook recovery | ada di `feat/identity-recovery-task14`; **belum ada** di HEAD branch kerja ini |
+| Identity/credential/session | user, credential hash, session, device enrollment/status/revocation, session expiry/revocation, auth version, login throttling | ada pada code state base lane / `feat/identity-access-implementation` |
+| Permission registry | permission keys, effective access server-side, route permission coverage, remote-restricted flags | ada pada code state base lane |
+| Audit dasar | append-only triggers, actor/session/device/location context, outcome, redacted before/after JSON, payload hash, approval/correlation/network context, audit read/export permission | ada pada code state base lane |
+| Approval | approval object persisted, payload hash, state machine, consume exactly-once dalam alur yang sudah diretrofit | ada pada code state base lane |
+| Cash/payment session | sesi laci dan payment allocation menjadi bagian data operasional yang harus konsisten dalam backup/restore | ada pada code state base lane |
+| Owner recovery break-glass | `scripts/recover-owner.ts`, interactive local TTY CLI, forensic audit `auth.recovery.executed`, tests, runbook recovery, dan device-enrollment handoff pada script terbaru | ada di `feat/identity-recovery-task14` pinned `32fb2fa`; **belum ada** di code state base lane, dan kontradiksi script-vs-runbook harus diselesaikan sebelum jadi prosedur final |
 
 ### Spec/reserved-future, belum capability produk
 
@@ -236,7 +254,7 @@ Backup/restore harus masuk coverage permission 100%, enforcement server-side, ap
 | `backup.create`/`backup.restore` | keys ada sebagai `reserved-future`; belum ada route/service nyata |
 | Backup/restore markers | disebut spec/threat model; belum ada pipeline produk |
 | Hash chaining/off-device audit replication | disebut sebagai peningkatan; belum diimplementasikan |
-| Emergency recovery lokal | invariant disetujui; implementasi+runbook ada di lane evidence `feat/identity-recovery-task14`, tetapi belum terintegrasi ke HEAD branch kerja dan belum disambungkan dengan disaster recovery backup/restore |
+| Emergency recovery lokal | invariant disetujui; implementasi+runbook ada di lane evidence `feat/identity-recovery-task14`, tetapi belum terintegrasi ke code state base lane dan belum disambungkan dengan disaster recovery backup/restore |
 | Backup otomatis deployment | desain arsitektur ada; scheduler/service/UI belum ada |
 
 ### Belum ada dan tidak boleh diklaim ada
@@ -249,7 +267,9 @@ Backup/restore harus masuk coverage permission 100%, enforcement server-side, ap
 - UI status backup/restore;
 - retention enforcement dan perlindungan backup pre-update/pre-cutover;
 - audit sequence/gap continuity report dan off-device marker/copy;
-- sync/aggregasi backup multi-toko — memang tidak direkomendasikan sebagai sync transaksi V1.
+- sync/aggregasi backup multi-toko sebagai capability implemented; transaction sync memang tidak direkomendasikan V1, sedangkan metadata backup read-only aggregation hanya optional future inventory;
+- durability decision final untuk journal mode/`synchronous`/checkpoint, single-instance lock, power-loss behavior, dan sidecar lifecycle;
+- activation/decommission control untuk replacement copy, restore incarnation/generation, replay anti-double-counting, schema/app compatibility matrix, dan maintenance/quarantine mode sebelum traffic.
 
 ---
 
@@ -261,7 +281,7 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 
 **Pertanyaan exact:** Berapa kehilangan transaksi maksimal yang dapat diterima per toko: 60 menit, 30 menit, 15 menit, atau target lain?
 
-**Rekomendasi default:** 60 menit untuk V1 awal, dengan desain scheduler yang dapat diturunkan ke 15 menit bila media/hardware terbukti mampu.
+**Rekomendasi default:** 60 menit adalah hipotesis awal V1, bukan angka production-validated, karena fitur dan drill belum ada. Desain scheduler harus dapat diturunkan ke 15 menit bila media/hardware terbukti mampu; keputusan final direvisi setelah pengukuran ukuran database, waktu backup, waktu copy, kegagalan media, dan drill pertama.
 
 | Opsi | Konsekuensi |
 |---|---|
@@ -271,7 +291,7 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 
 ### G2 — Media backup minimum
 
-**Pertanyaan exact:** Standar toko pertama adalah USB khusus, NAS/PC kedua, atau keduanya?
+**Pertanyaan exact:** Standar media minimum toko pertama adalah rotasi USB khusus, NAS/PC kedua, offline/write-protected copy, offsite encrypted, atau kombinasi apa yang dianggap production minimum?
 
 **Default:** disk internal + rotasi minimal dua USB khusus untuk operasional harian sehingga satu copy dapat offline/write-protected, ditambah minimal satu copy offline/write-protected/versioned atau offsite encrypted sebelum klaim production disaster recovery. NAS/PC kedua direkomendasikan bila tersedia. Internal+USB yang selalu tercolok hanya local convenience backup.
 
@@ -284,7 +304,7 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 
 ### G3 — Enkripsi backup dan offsite
 
-**Pertanyaan exact:** Apakah backup lokal portabel (USB/NAS) wajib encrypted at rest, apakah offsite encrypted wajib untuk go-live nyata atau opsional setelah pilot, dan provider apa yang owner sudah miliki?
+**Pertanyaan exact:** Apakah backup pada portable media (USB), network copy (NAS/PC kedua), dan offsite copy wajib encrypted at rest? Apakah offsite encrypted wajib untuk go-live nyata atau opsional setelah pilot, dan provider apa yang owner sudah miliki?
 
 **Default:** copy portabel/offsite harus client-side encrypted atau setara. Untuk klaim production disaster recovery, minimal satu copy offline/write-protected/versioned atau offsite encrypted wajib; bila owner memilih pilot tanpa copy tersebut, itu hanya local convenience backup dan residual risk harus diterima tertulis. rclone `crypt` ke provider milik owner adalah kandidat offsite. Copy kerja internal yang belum meninggalkan mesin boleh plaintext hanya bila berada di folder terproteksi OS dan threat model local device access diterima owner; fitur inti POS tidak boleh bergantung pada cloud.
 
@@ -311,11 +331,12 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 
 ### G5 — Siapa boleh create/export/restore
 
-**Pertanyaan exact:** Pisahkan keputusan untuk lima surface: (1) automatic scheduled create, (2) manual create, (3) export/copy backup keluar device, (4) restore produksi, dan (5) remote restore. Untuk tiap surface: siapa actor minimum, apakah approval owner wajib, dan apakah remote dilarang?
+**Pertanyaan exact:** Pisahkan keputusan minimum untuk automatic scheduled create, manual create, list/read metadata, verify, drill, export/copy backup keluar device, retention/investigation hold, restore produksi, dan remote restore. Untuk tiap capability: siapa actor manusia/service minimum, apakah approval owner wajib, dan apakah remote dilarang?
 
 **Default:**
 
-- automatic create oleh service identity yang tidak dapat memakai backup untuk restore/export;
+- automatic create oleh service identity least-privilege yang tidak dapat memakai backup untuk restore/export; actor ini belum ada di model implementasi dan harus dibedakan dari user manusia;
+- capability dipisah minimal untuk `backup.create`, list/read metadata, verify, drill, export/copy bytes, retention/investigation hold, restore produksi, dan remote restore; dua key reserved-future saat ini belum cukup untuk matrix tersebut;
 - manual create boleh untuk owner/admin berpermission eksplisit;
 - export/copy backup keluar device hanya owner/owner-approved;
 - restore produksi owner-only atau owner-approved admin, default local-only/operator-attended;
@@ -362,7 +383,7 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 1. counter sales boleh dilanjutkan setelah smoke test bila restore disebabkan corruption/device failure yang jelas dan owner/operator memilih degraded continuity; semua transaksi diberi correlation/marker continuity;
 2. sensitive admin operations — permission/device/policy change, export, backup/restore lain, approval decision, update/migration — blocked sampai owner release;
 3. bila restore mencurigakan/malicious/forensik belum jelas, owner dapat memilih full freeze semua input;
-4. owner/operator harus melihat backup time, restore time, actor, reason, gap waktu, evidence package, dan daftar replay/penyesuaian sebelum mode normal;
+4. owner/operator harus melihat backup time, restore time, restore incarnation, actor, reason, gap waktu, evidence package, daftar replay/penyesuaian, dan status anti-double-counting sebelum mode normal;
 5. hanya owner/owner-approved actor yang dapat release continuity mode, dan release itu sendiri teraudit.
 
 | Opsi | Konsekuensi |
@@ -371,11 +392,13 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 | warning saja | cepat tetapi mudah dilewati |
 | tanpa marker | ditolak; melanggar threat model |
 
-### G9 — Audit tamper-evidence sebagai blocker
+### G9 — Timing audit tamper-evidence
 
 **Pertanyaan exact:** Kapan hash chaining/off-device audit copy wajib: sebelum pilot toko nyata, sebelum multi-toko/production penuh, sebelum remote admin sensitif, atau tetap opsional?
 
-**Default:** ikuti default threat model D16 untuk V1: audit append-only + owner break-glass + integrity/gap detection adalah minimum; hash chaining/off-device copy **bukan klaim V1** dan tidak boleh dipretendkan ada. Namun keputusan timing harus diambil sebelum production multi-toko atau remote admin sensitif karena restore lokal dapat memutarbalikkan audit yang berada dalam database yang sama. Pilot paling awal hanya boleh berjalan dengan residual risk tertulis bila capability minimum yang benar-benar dipakai saat itu — audit append-only/export serta snapshot pre/post restore — sudah diimplementasikan dan diuji; status kode hari ini belum memenuhi syarat tersebut karena backup/restore masih `reserved-future`.
+**Default:** ikuti arah threat model D16 untuk V1: audit append-only + owner break-glass + integrity/gap detection adalah minimum; hash chaining/off-device copy **bukan klaim V1** dan tidak boleh dipretendkan ada. Namun dokumen sumber memiliki tension internal: D16 menyebut integrity/gap detection sebagai rekomendasi V1, sedangkan matrix kontrol menempatkan integrity gap report dan restore continuity report di V1.5. Owner harus menyelesaikan tension itu secara eksplisit.
+
+Status code state base hari ini bahkan lebih lemah: audit append-only/export ada, tetapi integrity gap report belum ada, owner break-glass hanya ada di lane recovery terpisah, backup/restore masih `reserved-future`, dan off-device audit copy/marker belum ada. Pilot paling awal hanya boleh berjalan dengan residual risk tertulis bila capability minimum yang benar-benar dipakai saat itu sudah diimplementasikan dan diuji; jangan menyimpulkan status gagal hanya karena permission backup masih reserved.
 
 | Opsi | Konsekuensi |
 |---|---|
@@ -388,7 +411,7 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 
 **Pertanyaan exact:** Retensi final hourly/daily/weekly/monthly/pre-update/pre-cutover dan apakah ada investigation hold?
 
-**Default awal:** hourly 24–48, daily 14 hari, weekly 8 minggu sesuai arah deployment; monthly 12 bulan bila storage memungkinkan. Pre-update disimpan sampai versi baru stabil + owner sign-off. Baseline cutover disimpan sampai masa rollback berakhir + minimal 90 hari atau lebih sesuai owner.
+**Default awal:** simpan 24–48 backup hourly terakhir, daily 14 hari, weekly 8 minggu sesuai arah deployment; monthly 12 bulan bila storage memungkinkan. Pre-update disimpan sampai versi baru stabil + owner sign-off. Baseline cutover disimpan sampai masa rollback berakhir + minimal 90 hari atau lebih sesuai owner.
 
 | Opsi | Konsekuensi |
 |---|---|
@@ -400,7 +423,7 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 
 **Pertanyaan exact:** Berapa RTO resmi, dan apakah form manual darurat menjadi prosedur resmi selama recovery?
 
-**Default:** target awal 1–2 jam untuk restore di device yang masih ada dan 1 hari kerja untuk device pengganti; form manual boleh dipakai dengan nomor/bukti/cutoff jelas lalu direplay teraudit.
+**Default:** 1–2 jam untuk restore di device yang masih ada dan 1 hari kerja untuk device pengganti hanyalah target hipotesis awal, belum production-validated. Ukur durasi drill, ukuran database, media, provisioning device, printer/overlay, dan reconciliation; revisi target setelah drill pertama. Form manual boleh dipakai dengan nomor/bukti/cutoff jelas lalu direplay teraudit menurut G15.
 
 | Opsi | Konsekuensi |
 |---|---|
@@ -412,7 +435,7 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 
 **Pertanyaan exact:** Seberapa sering drill wajib dan bukti apa yang disimpan?
 
-**Default:** verification backup harian; restore-file drill mingguan ke file sementara bila fitur tersedia; guided restore non-produksi bulanan pada awal lalu quarterly setelah stabil. Evidence minimum: backup id/hash, start/end time, integrity result, sampel count bisnis, operator, masalah, keputusan owner, tanggal drill berikutnya, tanggal keputusan, dan owner sign-off.
+**Default hipotesis awal, bukan angka tervalidasi:** verification backup harian; restore-file drill mingguan ke file sementara bila fitur tersedia; guided restore non-produksi bulanan pada awal lalu quarterly setelah stabil. Cadence final diputuskan setelah drill pertama mengukur waktu, kegagalan, dan biaya operator. Evidence minimum: backup id/hash, start/end time, integrity result, sampel count bisnis, operator, masalah, keputusan owner, tanggal drill berikutnya, tanggal keputusan, dan owner sign-off.
 
 | Opsi | Konsekuensi |
 |---|---|
@@ -425,7 +448,7 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 
 **Pertanyaan exact:** Artefak apa yang masuk backup selain SQLite menurut matrix section 4.1, siapa custodian masing-masing, dan apa prosedur first trusted device saat semua device owner hilang/revoked?
 
-**Default:** owner menyimpan inventory artefak dan recovery key; NetBird/overlay secret serta device secret di-reprovision, bukan dibackup plaintext. First trusted device harus lokal/operator-attended, memakai bukti kehadiran/otorisasi dan witness sesuai standar owner, enrollment ulang teraudit, throttle/lockout tidak dihapus manual, lalu semua device lain direview/revoke. Recovery owner lane saat ini sengaja tidak membuat device enrollment/session dan tidak membersihkan throttle; prosedur ini masih boundary terbuka V1 dan harus diputuskan sebelum disaster recovery dianggap operasional.
+**Default:** owner menyimpan inventory artefak dan recovery key; NetBird/overlay secret serta device secret di-reprovision, bukan dibackup plaintext. First trusted device harus lokal/operator-attended, memakai bukti kehadiran/otorisasi dan witness sesuai standar owner, enrollment ulang teraudit, throttle/lockout tidak dihapus manual, lalu semua device lain direview/revoke. Evidence lane recovery terbaru menunjukkan script membuat device enrollment sekali pakai tetapi tidak membuat session login otomatis dan tidak membersihkan throttle; runbook lane yang sama masih menyatakan enrollment tidak dibuat. Kontradiksi ini harus diselesaikan sebelum disaster recovery dianggap operasional.
 
 | Opsi | Konsekuensi |
 |---|---|
@@ -433,6 +456,58 @@ Format keputusan untuk setiap gate: pilihan final, tanggal keputusan, owner sign
 | owner-approved admin/teknisi + witness | lebih operasional; risiko social engineering lebih tinggi |
 | re-enroll remote | ditolak untuk V1 karena sama dengan membuka remote break-glass |
 | edit database manual untuk enrollment/throttle | ditolak; menghapus evidence dan melanggar invariant recovery |
+
+### G14 — Activation/decommission dan split-brain control
+
+**Pertanyaan exact:** Dalam disaster recovery, kapan replacement copy resmi diaktifkan sebagai system of record, bukti apa yang cukup bahwa original device hilang/diisolasi/reimaged/decommissioned, dan apa yang terjadi bila original kembali online?
+
+**Default:** replacement copy tidak boleh menerima transaksi produksi sampai owner mengaktifkannya secara eksplisit dengan incident id, restore incarnation, evidence isolasi/decommission, dan witness/sign-off. Bila status original tidak pasti, owner dapat menandatangani time-boxed split-brain exception yang menyatakan residual risk, batas waktu, dan langkah decommission. Bila original kembali online, ia tidak boleh dibuka sebagai system of record; ia hanya forensic read-only/donor evidence sampai owner memutuskan retirement/reimage. Tidak ada merge database otomatis.
+
+| Opsi | Konsekuensi |
+|---|---|
+| aktivasi owner-signed + original retired | kontrol paling jelas; memerlukan disiplin evidence |
+| exception bila original tidak pasti | operasional lebih realistis; risiko dua copy hidup harus time-boxed |
+| aktifkan replacement segera tanpa gate | cepat tetapi split-brain/loss audit sangat mungkin |
+| merge dua database nanti | ditolak sebagai sync/merge V1; konflik bisnis/identity/audit tidak trivial |
+
+### G15 — Replay continuity dan anti-double-counting
+
+**Pertanyaan exact:** Apa authoritative evidence order untuk transaksi lost-window, bagaimana original document id/timestamp disimpan sebagai referensi, bagaimana replay dikorelasikan ke restore incarnation/incident, dan bagaimana retry automation disuppress setelah restore?
+
+**Default:** evidence order adalah pre-restore evidence package/audit tail, receipt/form manual/eksternal bernomor, lalu operator note. Replay selalu menjadi dokumen baru/penyesuaian dalam restore incarnation baru, menyimpan original reference dan bukan memalsukan histori lama. Semua retry/automation yang berpotensi memakai `idempotency_key` lama diblokir atau dimasukkan reconciliation queue sampai owner release continuity. Owner sign-off mencakup daftar transaksi yang direplay, yang sengaja tidak direplay, dan yang masih disputed.
+
+| Opsi | Konsekuensi |
+|---|---|
+| replay sebagai dokumen baru + original reference | audit bisnis paling jelas; butuh UI/prosedur reconciliation |
+| masukkan transaksi seolah timestamp lama | ditolak; memalsukan histori dan merusak investigasi |
+| izinkan retry otomatis langsung | ditolak; `posting_requests` ikut rollback sehingga double posting mungkin |
+| tutup toko sampai reconciliation selesai | paling sederhana secara data; biaya operasional tinggi |
+
+### G16 — Durability, journal mode, dan sidecar lifecycle
+
+**Pertanyaan exact:** Apa journal mode final, level `synchronous`, checkpoint behavior bila WAL, single-instance/process-lock guarantee, serta power-loss/shutdown contract untuk POS production?
+
+**Default implementation gate:** jangan pilih backup mechanism sebelum durability posture diputuskan dan diuji pada packaging target. Jurnal/DB/sidecar `-journal`, `-wal`, `-shm` diperlakukan sebagai satu file-set saat service berhenti/forensic capture; backup rutin tetap memakai SQLite-aware snapshot, bukan copy mentah saat hidup. Restore target harus memastikan semua handle tertutup dan file-set lama dipindahkan/diisolasi lengkap sebelum candidate diaktifkan.
+
+| Opsi | Konsekuensi |
+|---|---|
+| WAL + checkpoint/synchronous teruji | concurrent read/write lebih baik; sidecar lifecycle harus benar |
+| rollback journal default | lebih sederhana; locking/write amplification perlu diukur |
+| synchronous agresif | durability lebih kuat; latency/umur media dapat memburuk |
+| synchronous longgar | cepat tetapi power-loss dapat menghapus transaksi terbaru; tidak boleh dipilih tanpa owner risk acceptance |
+
+### G17 — Schema/app compatibility dan installer retention
+
+**Pertanyaan exact:** Apakah restore hanya boleh strict same app/schema version atau forward migration teruji diizinkan? Apa downgrade policy, berapa installer lama disimpan, dan apa yang terjadi bila tidak ada binary kompatibel?
+
+**Default:** backup immutable tidak pernah dibuka langsung oleh binary baru karena server saat ini menjalankan migration saat startup. Candidate hanya dibuka pada copy scratch. Strict same-version adalah default drill awal; forward migration hanya melalui migration path teruji dengan pre-migration snapshot. Minimal satu installer versi sebelumnya disimpan sesuai arah deployment, bersama version manifest/release provenance. Restore produksi dibatalkan/deferred bila binary kompatibel tidak tersedia, kecuali owner menandatangani migration-forward exception.
+
+| Opsi | Konsekuensi |
+|---|---|
+| strict same-version | paling predictable; installer lama wajib tersedia |
+| forward migration teruji | lebih fleksibel; migration risk harus dikontrol |
+| downgrade | umumnya tidak didukung; hanya restore snapshot/binary lama yang benar |
+| buka backup asli dengan binary baru | ditolak; dapat memigrasikan satu-satunya copy evidence |
 
 ---
 
@@ -446,13 +521,13 @@ Runbook ini **target operasional dan belum executable hari ini sebagai produk**.
 2. Sistem membuat snapshot sesuai RPO dan verifikasi cepat.
 3. Pada tutup toko/laci, operator memastikan backup harian dan copy media kedua tidak tertunda.
 4. Kegagalan backup tidak menghentikan penjualan, tetapi menghasilkan banner/alert owner; kegagalan berulang menjadi incident.
-5. Tidak ada copy manual `.sqlite`/WAL sebagai pengganti backup resmi.
+5. Tidak ada copy manual `.db`/sidecar journal/WAL/SHM sebagai pengganti backup resmi.
 
 ### Mingguan — target, belum executable hari ini
 
 1. Periksa retensi/kapasitas media.
-2. Buka satu backup terbaru di file sementara/non-produksi; jalankan integrity check dan count tabel kritis.
-3. Bandingkan sampel bisnis: total penjualan hari tertentu, count audit, payment allocation, movement/ledger.
+2. Buka satu backup terbaru di file sementara/non-produksi; jalankan `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, dan count/hash tabel kritis.
+3. Bandingkan sampel bisnis dan invariant semantik: total penjualan hari tertentu, count audit, payment allocation, movement/posting evidence, serta konsistensi dokumen-payment-session yang dipilih.
 4. Buktikan USB/NAS/offsite benar-benar berisi backup terbaru.
 5. Pastikan backup pre-update/pre-cutover tidak ikut terrotasi.
 
@@ -475,26 +550,34 @@ Runbook ini **target operasional dan belum executable hari ini sebagai produk**.
 
 ### Restore produksi karena corruption/device failure — target, belum executable hari ini
 
-1. Bekukan input POS installation terdampak; tentukan apakah form manual dipakai. Drain/hentikan backend secara normal agar koneksi SQLite tertutup; jangan menimpa database yang masih dibuka proses hidup.
-2. Identifikasi installation, device, backup kandidat, backup time, hash, schema/app version, dan binary yang kompatibel. Backup immutable asli tidak boleh dibuka langsung oleh aplikasi baru karena server saat ini menjalankan migration otomatis saat startup.
-3. Buat forensic copy/snapshot kondisi rusak bila memungkinkan setelah service berhenti; simpan terpisah.
-4. Bila database aktif masih dapat dibaca, buat verified pre-restore snapshot plus export audit tail/security-control delta ke luar database sesuai evidence package.
-5. Pada copy kandidat, precheck `PRAGMA user_version` dan kompatibilitas app dengan tooling yang tidak menjalankan migration; kemudian copy backup ke file candidate baru. Jangan pernah menjadikan satu-satunya backup sebagai working file.
-6. Restore/verify candidate di staging/file sementara: `PRAGMA integrity_check`, smoke query bisnis, count audit/ledger/payment/session penting, dan uji start dengan binary yang memang kompatibel.
-7. Putuskan restore point dan dampak transaksi hilang; owner menyetujui reason dan replay/degraded mode.
-8. Setelah backend berhenti dan rollback artifact aman, lakukan atomic swap/rename database produksi ke candidate, lalu restart binary kompatibel. Jangan overwrite live database.
-9. Jalankan restore produksi hanya dengan actor berpermission, reason wajib, dan marker audit/evidence di luar database. Force re-login semua user; revalidasi credential, device, permission, approval, policy, printer, overlay access.
-10. Masuk continuity mode sesuai G8; rekonsiliasi transaksi manual/eksternal sejak backup time. Owner sign-off sebelum mode normal; simpan evidence restore dan rollback artifact sampai investigation hold berakhir.
+Invariant target: restore tidak dianggap selesai hanya karena file database diganti. Tidak boleh ada client POS/backoffice/overlay traffic sebelum restore marker/evidence, security posture reconciliation, dan continuity mode terpasang. Server pada code state base membuka database, menjalankan migration/seed, lalu langsung listen; karena itu maintenance/quarantine mode atau equivalen start-control adalah dependency implementasi, bukan prosedur yang sudah ada.
+
+1. Bekukan input POS installation terdampak; tentukan apakah form manual dipakai. Aktifkan maintenance/quarantine bila fitur ada; bila belum ada, satu-satunya postur aman manual adalah service tidak dibuka untuk traffic.
+2. Drain/hentikan backend secara normal dan pastikan seluruh handle/koneksi SQLite tertutup serta tidak ada process lain yang membuka database.
+3. Identifikasi installation, device, backup kandidat, backup time, hash, schema/app version, restore incarnation baru, dan binary yang kompatibel. Backup immutable asli tidak boleh dibuka langsung oleh aplikasi baru karena server saat ini menjalankan migration otomatis saat startup.
+4. Buat forensic copy kondisi rusak bila memungkinkan setelah service benar-benar berhenti. Perlakukan database utama dan sidecar `-journal`, `-wal`, `-shm` yang ada sebagai satu file-set; jangan memindahkan sebagian.
+5. Bila database aktif masih dapat dibaca, buat verified pre-restore snapshot plus export audit tail/security-control delta dan `posting_requests`/idempotency evidence yang relevan ke luar database sesuai evidence package.
+6. Pada copy kandidat scratch, precheck `PRAGMA user_version` dan kompatibilitas app dengan tooling yang tidak menjalankan migration. Jangan pernah menjadikan satu-satunya backup sebagai working file.
+7. Verify candidate: `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, smoke query bisnis, count/hash audit/payment/session/posting evidence penting, validasi invariant semantik, lalu uji start pada scratch dengan binary kompatibel.
+8. Putuskan restore point, dampak transaksi hilang, evidence order, suppression retry automation, dan replay plan menurut G15; owner menyetujui reason dan degraded/continuity mode.
+9. Setelah backend berhenti total dan forensic/pre-restore artifact aman, pindahkan file-set produksi lama sebagai rollback artifact terpisah. Jangan overwrite atau delete inplace.
+10. Aktifkan candidate secara atomic sesuai kemampuan OS/filesystem target, sebagai satu file-set yang konsisten. Jangan overwrite live database dan jangan meninggalkan sidecar lama yang dapat terbaca sebagai bagian database baru.
+11. Start service hanya dalam maintenance/restore mode tanpa traffic eksternal. Bila mode itu belum ada, service tetap tidak boleh dibuka untuk client/overlay sampai langkah keamanan selesai; jalankan migration hanya sesuai G17.
+12. Jalankan restore marker/evidence di luar database, force re-login semua user, revalidasi/rotate credential bila diperlukan, reapply revocation/security delta, revalidasi device/permission/approval/policy, dan pasang continuity mode.
+13. Lakukan smoke test operator lokal yang tidak menimbulkan transaksi produksi; baru owner/owner-approved actor mengizinkan listener/client traffic dibuka.
+14. Rekonsiliasi transaksi manual/eksternal sejak backup time dalam continuity mode. Owner sign-off sebelum mode normal; simpan evidence restore dan rollback artifact sampai investigation hold berakhir.
 
 ### Disaster recovery device hilang/ransomware — target, belum executable hari ini
 
-1. Isolasi device dari network/power sesuai keputusan insiden; amankan bukti minimum bila investigasi diperlukan.
+1. Isolasi device dari network/power sesuai keputusan insiden; amankan bukti minimum bila investigasi diperlukan. Putuskan apakah original device hilang, diisolasi, akan reimaged, atau statusnya tidak pasti.
 2. Revoke device/session/credential terkait bila masih ada system of record yang dapat dipercaya; bila tidak, catat delta ini untuk direapply setelah restore.
-3. Siapkan device pengganti, binary/installer kompatibel, konfigurasi non-secret, printer profile, dan akses media backup/offline/offsite. NetBird/overlay credential dan device secret harus re-provisioned, bukan dipulihkan plaintext dari backup.
-4. Pulihkan backup terbaru yang lolos integrity check dari media lokal/offsite mengikuti prosedur restore produksi lengkap; perlakukan credential/device sebagai compromised sampai terbukti sebaliknya.
-5. Sebelum login operasional, jalankan first trusted device procedure dari G13. Jika semua device valid hilang/revoked, recovery akun saja tidak cukup karena lane recovery saat ini sengaja tidak membuat enrollment/session dan tidak membersihkan throttle; jangan edit database manual.
-6. Rotasi credential/device secret/approval code terpengaruh sesuai keputusan owner, reapply revocation/security delta, dan dokumentasikan incident.
-7. Baru re-provision overlay remote access setelah data, service lokal, identity posture, dan audit continuity benar; remote visibility bukan critical path penjualan lokal.
+3. Siapkan device pengganti, binary/installer kompatibel, konfigurasi non-secret, printer profile, dan akses media backup/offline/offsite. NetBird/overlay credential, provider token, dan device secret harus re-provisioned, bukan dipulihkan plaintext dari backup.
+4. Pulihkan backup terbaru yang lolos verification/authenticity check dari media lokal/offsite mengikuti prosedur restore produksi lengkap, termasuk quarantine-before-traffic. Perlakukan credential/device sebagai compromised sampai terbukti sebaliknya.
+5. Sebelum login operasional, jalankan first trusted device procedure dari G13. Script lane recovery terbaru membuat enrollment sekali pakai tetapi tidak membuat session otomatis dan tidak membersihkan throttle; kontradiksi runbook lane tersebut harus diselesaikan sebelum prosedur ini dianggap final. Jangan edit database manual.
+6. Jalankan activation/decommission gate G14: replacement copy hanya menjadi system of record setelah owner-signed activation, incident id, restore incarnation, dan evidence isolasi/decommission original. Bila original kembali online, original hanya forensic read-only/donor evidence dan tidak boleh ikut menerima transaksi.
+7. Rotasi credential/device secret/approval code/provider token terpengaruh sesuai keputusan owner, reapply revocation/security delta, dan dokumentasikan incident.
+8. Baru re-provision overlay remote access setelah data, service lokal, identity posture, activation state, dan audit continuity benar; remote visibility bukan critical path penjualan lokal.
+
 
 ---
 
@@ -502,16 +585,21 @@ Runbook ini **target operasional dan belum executable hari ini sebagai produk**.
 
 Dependency readiness minimal:
 
-1. implementation spike yang membuktikan integrasi `sqlite.backup` async pada runtime/packaging target — concurrency, restart/cancel, overwrite target, media penuh, verification, atomic lifecycle — lalu backup snapshot service dengan manifest, verification, registry;
-2. retention/copy orchestration ke media kedua dan status visibility;
-3. restore staging/verification flow sebelum restore produksi;
-4. restore produksi berpermission dengan pre/post marker, reason, continuity mode;
-5. session/device/credential posture sesuai G6;
-6. offsite encryption dan recovery-key runbook bila G3/G4 disetujui;
-7. scheduled restore drill dan evidence capture;
-8. audit tamper-evidence/off-device copy sesuai G9;
-9. integrasi updater/migration agar snapshot pre-update/pre-import benar-benar dibuat dan dilindungi;
-10. artifact inventory/custodian, encryption key architecture, first trusted device re-enrollment procedure, continuity release implementation, dan forensic-capable preservation path.
+1. implementation spike pada runtime/packaging target yang dipin: integrasi `sqlite.backup` async, concurrency, restart/cancel, overwrite target, media penuh, verification, atomic lifecycle, dan power-loss behavior;
+2. durability decision implementation sesuai G16: journal mode, `synchronous`, checkpoint behavior, single-instance/process lock, shutdown/handle closure, serta sidecar `-journal`/`-wal`/`-shm` lifecycle;
+3. backup snapshot service dengan manifest authenticity/integrity boundary, verification, registry/catalog, installation identity, schema/app version, dan monotonic backup sequence;
+4. capability/service-actor matrix sesuai G5: create, list/read metadata, verify, drill, export/copy bytes, retention hold, restore, remote restore, dengan audit attribution least-privilege;
+5. retention/copy orchestration ke media kedua/offsite dan status visibility;
+6. restore staging/verification flow pada scratch copy: `integrity_check`, `foreign_key_check`, semantic/business invariant, compatibility precheck, dan binary/version matrix sesuai G17;
+7. maintenance/quarantine mode atau start-control sehingga tidak ada client/overlay traffic sebelum marker, security reconciliation, dan continuity mode selesai;
+8. restore produksi berpermission dengan pre/post marker, reason, restore incarnation, continuity mode, activation/decommission control, dan rollback artifact preservation;
+9. replay/anti-double-counting implementation sesuai G15, termasuk handling rollback `posting_requests`, original reference, restore-incarnation correlation, dan retry suppression;
+10. session/device/credential posture sesuai G6;
+11. offsite encryption, provider-token custody, media disposal, dan recovery-key runbook bila G3/G4 disetujui;
+12. scheduled restore drill, evidence capture, dan measurement loop untuk memvalidasi RPO/RTO/cadence awal;
+13. audit integrity gap/tamper-evidence/off-device copy sesuai keputusan G9;
+14. integrasi updater/migration agar snapshot pre-update/pre-import benar-benar dibuat, diverifikasi, dan dilindungi;
+15. artifact inventory/custodian, encryption key architecture, first trusted device re-enrollment procedure, continuity release implementation, dan forensic-capable preservation path.
 
 ---
 
@@ -519,18 +607,21 @@ Dependency readiness minimal:
 
 1. **G1:** RPO resmi per toko: 60 menit, 30 menit, 15 menit, atau target lain?
 2. **G2:** Standar media minimum toko pertama: rotasi USB khusus, NAS/PC kedua, offline/write-protected copy, offsite encrypted, atau kombinasi apa yang dianggap production minimum?
-3. **G3:** Apakah backup portabel USB/NAS wajib encrypted at rest? Apakah offsite encrypted wajib untuk go-live nyata atau opsional setelah pilot? Provider apa yang owner sudah miliki?
+3. **G3:** Apakah backup pada portable media, network copy, dan offsite copy wajib encrypted at rest? Apakah offsite encrypted wajib untuk go-live nyata atau opsional setelah pilot? Provider apa yang owner sudah miliki?
 4. **G4:** Siapa memegang recovery key backup dan dalam bentuk apa? Apakah trusted admin ikut memegang copy? Arsitektur key unattended apa yang dipilih — envelope/asymmetric encryption, OS-protected service key, atau opsi lain — serta bagaimana rotasi/loss/compromise handling?
-5. **G5:** Untuk automatic create, manual create, export/copy off-device, restore produksi, dan remote restore: siapa actor minimum dan approval apa yang wajib? Apakah remote restore dilarang untuk V1, atau hanya exception owner-approved yang tetap memakai `backup.restore` + `remote.admin`, dengan approval sebagai lapisan tambahan?
+5. **G5:** Bagaimana capability matrix final untuk automatic create, manual create, list/read metadata, verify, drill, export/copy off-device, retention hold, restore produksi, dan remote restore? Siapa actor manusia/service minimum, approval apa yang wajib, dan apakah remote restore dilarang untuk V1 atau hanya exception owner-approved yang tetap memakai `backup.restore` + `remote.admin`?
 6. **G6:** Apakah owner menyetujui force re-login semua user setelah setiap restore? Kapan re-enroll semua device, rotate credential massal, dan invalidate/reissue approval code wajib — terutama bila comparator evidence tidak tersedia atau compromise mungkin?
 7. **G7:** Apakah clone/provisioning antar installation dibutuhkan dalam waktu dekat? Jika ya, apakah exception flow lintas installation dirancang sejak awal?
 8. **G8:** Apakah continuity mode wajib sampai owner sign-off untuk semua restore, termasuk corruption jelas?
-9. **G9:** Kapan hash chaining/off-device audit copy wajib: sebelum pilot toko nyata, sebelum multi-toko/production penuh, sebelum remote admin sensitif, atau tetap opsional?
+9. **G9:** Bagaimana owner menyelesaikan tension D16 vs matrix V1.5, dan kapan integrity gap detection/hash chaining/off-device audit copy wajib: sebelum pilot toko nyata, sebelum multi-toko/production penuh, sebelum remote admin sensitif, atau tetap opsional?
 10. **G10:** Retensi exact final, terutama monthly backup, pre-update snapshot, dan baseline cutover?
 11. **G11:** RTO target resmi dan apakah form manual darurat menjadi prosedur resmi toko?
 12. **G12:** Cadence restore drill final dan bukti minimum yang harus disimpan?
-13. **G13:** Artefak apa yang wajib masuk backup/inventory selain SQLite, siapa custodian masing-masing, dan prosedur first trusted device apa yang sah bila semua device owner hilang/revoked?
-14. Apakah backup harus mencakup attachment bukti pembayaran masa depan di dalam SQLite sebagai blob, atau attachment tetap file eksternal dengan manifest terpisah?
+13. **G13:** Artefak apa yang wajib masuk backup/inventory selain SQLite, siapa custodian masing-masing, prosedur first trusted device apa yang sah bila semua device owner hilang/revoked, dan — untuk attachment bukti pembayaran masa depan — apakah blob masuk SQLite atau file eksternal dengan manifest terpisah?
+14. **G14:** Bukti apa yang cukup untuk mengaktifkan replacement copy sebagai system of record, mendekomisioning original, atau menandatangani time-boxed split-brain exception bila status original tidak pasti?
+15. **G15:** Apa authoritative evidence order replay lost-window, bagaimana original reference disimpan, bagaimana replay dikaitkan ke restore incarnation, dan bagaimana retry automation disuppress?
+16. **G16:** Apa journal mode/`synchronous`/checkpoint/power-loss posture final yang owner terima untuk production, termasuk tradeoff durability vs performance/media wear?
+17. **G17:** Apakah restore strict same-version atau forward migration teruji diizinkan? Berapa installer lama disimpan dan apa downgrade/emergency policy bila binary kompatibel tidak tersedia?
 
 ---
 

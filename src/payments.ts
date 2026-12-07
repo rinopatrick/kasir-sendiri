@@ -951,14 +951,20 @@ export function expectedDrawerCashMinor(db: DatabaseSync, sessionId: number): bi
   };
 
   let exact = minorOf(session.openingFloat);
-  const cashRows = db.prepare(`
-    SELECT pa.amount FROM payment_allocations pa
+  const cashStatement = db.prepare(`
+    SELECT pa.amount, exact_evidence.amount_minor AS exactAmountMinor
+    FROM payment_allocations pa
     JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
+    LEFT JOIN fraud_sale_payment_evidence exact_evidence ON exact_evidence.allocation_id = pa.id
     WHERE sd.cash_session_id = ? AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1)
-  `).all(sessionId) as Array<{ amount: number }>;
-  for (const row of cashRows) exact += minorOf(row.amount);
-  const saleRows = db.prepare('SELECT change_amount AS amount FROM sale_documents WHERE cash_session_id = ?').all(sessionId) as Array<{ amount: number }>;
-  for (const row of saleRows) exact -= minorOf(row.amount);
+  `);
+  cashStatement.setReadBigInts(true);
+  const cashRows = cashStatement.all(sessionId) as Array<{ amount: number; exactAmountMinor: bigint | null }>;
+  for (const row of cashRows) exact += row.exactAmountMinor ?? minorOf(row.amount);
+  const saleStatement = db.prepare('SELECT change_amount AS amount, change_minor AS exactChangeMinor FROM sale_documents WHERE cash_session_id = ?');
+  saleStatement.setReadBigInts(true);
+  const saleRows = saleStatement.all(sessionId) as Array<{ amount: number; exactChangeMinor: bigint | null }>;
+  for (const row of saleRows) exact -= row.exactChangeMinor ?? minorOf(row.amount);
   const receivablePaymentRows = db.prepare(`
     SELECT (CASE WHEN t.custody = 'cash_drawer' THEN t.gross_minor ELSE 0 END - t.change_minor) AS minor
     FROM receivable_payment_tenders t

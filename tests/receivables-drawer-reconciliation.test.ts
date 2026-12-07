@@ -1,18 +1,33 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { DatabaseSync } from 'node:sqlite';
+import { reconcileCashSessionJournal, reconcileReceivablesJournal } from '../src/accounting/drawer-reconciliation.ts';
 import { closeDrawerSession, expectedDrawerCashMinor, openDrawerSession } from '../src/payments.ts';
 import { postReceivablePayment, reverseReceivablePayment, type PostReceivablePaymentInput } from '../src/receivables/receivable-service.ts';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
 import { testActor } from './helpers/posting-actor.ts';
 
-function insertInvoiceJournal(db: DatabaseSync, id: string): void {
+function insertInvoiceJournal(db: DatabaseSync, id: string, input: { amountMinor: bigint; customerId: string; originLocationId: number }): void {
   db.prepare(`
     INSERT INTO accounting_journal_entries(
       id, journal_no, source_type, source_id, source_event_version, document_date,
       posting_rule_set_id, payload_hash, actor_user_id, actor_device_id, idempotency_key
     ) VALUES (?, ?, 'test', ?, 1, '2026-01-05', 'rules-sale-v2', 'hash', 'user-counter', 'dev-counter', ?)
   `).run(id, `JRN-TEST-${id}`, id, id);
+  const ar = db.prepare("SELECT id, code, name, normal_balance FROM accounting_accounts WHERE code = '1100'").get() as { id: number; code: string; name: string; normal_balance: string };
+  const revenue = db.prepare("SELECT id, code, name, normal_balance FROM accounting_accounts WHERE code = '4000'").get() as { id: number; code: string; name: string; normal_balance: string };
+  db.prepare(`
+    INSERT INTO accounting_journal_lines(
+      journal_id, line_no, account_id, account_slot_snapshot, account_code_snapshot, account_name_snapshot,
+      normal_balance_snapshot, debit_minor, credit_minor, counterparty_type, counterparty_id, location_id, origin_location_id
+    ) VALUES (?, 1, ?, 'sale.asset.receivable', ?, ?, ?, ?, 0, 'customer', ?, ?, ?)
+  `).run(id, ar.id, ar.code, ar.name, ar.normal_balance, input.amountMinor, input.customerId, input.originLocationId, input.originLocationId);
+  db.prepare(`
+    INSERT INTO accounting_journal_lines(
+      journal_id, line_no, account_id, account_slot_snapshot, account_code_snapshot, account_name_snapshot,
+      normal_balance_snapshot, debit_minor, credit_minor, location_id
+    ) VALUES (?, 2, ?, 'sale.revenue', ?, ?, ?, 0, ?, ?)
+  `).run(id, revenue.id, revenue.code, revenue.name, revenue.normal_balance, input.amountMinor, input.originLocationId);
 }
 
 function seedInvoice(db: DatabaseSync, input: {
@@ -24,7 +39,7 @@ function seedInvoice(db: DatabaseSync, input: {
 }): void {
   const customerId = input.customerId ?? 'customer-1';
   const originLocationId = input.originLocationId ?? 1;
-  insertInvoiceJournal(db, `journal-${input.id}`);
+  insertInvoiceJournal(db, `journal-${input.id}`, { amountMinor: input.amountMinor, customerId, originLocationId });
   db.prepare(`
     INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id)
     VALUES (?, ?, ?, 1, 0, 0, 0, 'user-counter', 'dev-counter')
@@ -148,4 +163,50 @@ test('non-cash overpayment reversal returns inverse cash effect to the reversal 
   const replayedClose = closeDrawerSession(db, closeReversalInput);
   assert.equal(replayedClose.expectedCash, closedReversal.expectedCash);
   assert.equal(replayedClose.difference, closedReversal.difference);
+
+  const reconciliation = reconcileCashSessionJournal(db, reversalDrawer.sessionId);
+  assert.equal(reconciliation.status, 'matched');
+  assert.equal(reconciliation.openingFloatMinor, '0');
+  assert.equal(reconciliation.expectedCashMinor, '200000');
+  assert.equal(reconciliation.operationalMovementMinor, '200000');
+  assert.equal(reconciliation.journalCashNetMinor, '200000');
+  assert.equal(reconciliation.discrepancyMinor, '0');
+  assert.deepEqual(reconciliation.discrepancies, []);
+});
+
+test('sale cash expectation prefers immutable exact minor evidence over noisy legacy REAL compatibility values', () => {
+  const { db, drawer } = fixture();
+  db.prepare(`
+    INSERT INTO sale_documents(
+      ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount,
+      actor_id, device_id, total_tendered_minor, total_financed_minor, change_minor
+    ) VALUES ('sale-exact-evidence', 'sale-exact-evidence-key', 1, ?, 123.40, 123.40, 0.0100000000000001,
+      'user-counter', 'dev-counter', 12340, 0, 1)
+  `).run(drawer.sessionId);
+  const allocationId = Number(db.prepare(`
+    INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key)
+    VALUES ('sale-exact-evidence', 'cash', NULL, 123.4000000000001, 'sale-exact-evidence-payment')
+  `).run().lastInsertRowid);
+  db.prepare(`
+    INSERT INTO fraud_sale_payment_evidence(
+      allocation_id, sale_ref, channel_code, bank_id, amount_minor,
+      posted_requires_bank, posted_affects_cash_drawer, evidence_schema_version
+    ) VALUES (?, 'sale-exact-evidence', 'cash', NULL, 12340, 0, 1, 1)
+  `).run(allocationId);
+
+  assert.equal(expectedDrawerCashMinor(db, drawer.sessionId), 1_012_339n);
+});
+
+
+test('receivable AR reconciliation matches operational facts to journal balance per customer and origin exactly', () => {
+  const { db } = fixture();
+  const reconciliation = reconcileReceivablesJournal(db);
+  assert.equal(reconciliation.status, 'matched');
+  const row = reconciliation.rows.find((candidate) => candidate.customerId === 'customer-1' && candidate.originLocationId === 1);
+  assert.ok(row);
+  assert.equal(row.status, 'matched');
+  assert.equal(row.operationalOutstandingMinor, '1000000');
+  assert.equal(row.journalBalanceMinor, '1000000');
+  assert.equal(row.discrepancyMinor, '0');
+  assert.deepEqual(reconciliation.discrepancies, []);
 });

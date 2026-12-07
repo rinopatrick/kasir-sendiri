@@ -6,6 +6,7 @@ import { evaluateActionPolicy, requireCapability } from '../identity/authorizati
 import type { ActorContext, ApprovalConsumeInput } from '../identity/types.ts';
 import { multiplyExactDecimal, parseExactDecimal } from '../lib/exact-number.ts';
 import { transacted } from '../posting.ts';
+import { expectedDrawerCashMinor } from '../payments.ts';
 import { postBusinessDocument } from './journal-service.ts';
 import type { JournalLineInput } from './types.ts';
 import { buildDrawerVarianceJournalLines } from './posting-rules.ts';
@@ -45,6 +46,167 @@ function exactMinorUnits(value: number, label: string): bigint {
   const scaled = multiplyExactDecimal(parseExactDecimal(value), parseExactDecimal(100));
   if (scaled.scale !== 0) throw new Error(`stored money ${label} is not exact minor-unit representable`);
   return scaled.coefficient;
+}
+
+export interface CashSessionJournalReconciliation {
+  cashSessionId: number;
+  locationId: number;
+  status: 'matched' | 'discrepancy';
+  openingFloatMinor: string;
+  expectedCashMinor: string;
+  operationalMovementMinor: string;
+  journalCashNetMinor: string;
+  discrepancyMinor: string;
+  discrepancies: Array<{ code: string; message: string; operationalMinor: string; journalMinor: string }>;
+}
+
+function cashJournalNetMinor(db: DatabaseSync, cashSessionId: number): bigint {
+  const statement = db.prepare(`
+    SELECT COALESCE(SUM(debit_minor - credit_minor), 0) AS net
+    FROM accounting_journal_lines
+    WHERE cash_session_id = ? AND account_code_snapshot = '1000'
+  `);
+  statement.setReadBigInts(true);
+  const row = statement.get(cashSessionId) as { net: bigint };
+  return row.net;
+}
+
+export function reconcileCashSessionJournal(db: DatabaseSync, cashSessionId: number): CashSessionJournalReconciliation {
+  assertId(cashSessionId, 'cashSessionId');
+  const session = db.prepare('SELECT location_id AS locationId, opening_float AS openingFloat FROM cash_sessions WHERE id = ?').get(cashSessionId) as { locationId: number; openingFloat: number } | undefined;
+  if (!session) throw new Error('drawer session not found');
+  const openingFloatMinor = exactMinorUnits(session.openingFloat, 'drawer opening float');
+  const expectedCashMinor = expectedDrawerCashMinor(db, cashSessionId);
+  const operationalMovementMinor = expectedCashMinor - openingFloatMinor;
+  const journalCashNetMinor = cashJournalNetMinor(db, cashSessionId);
+  const discrepancyMinor = operationalMovementMinor - journalCashNetMinor;
+  const discrepancies = discrepancyMinor === 0n ? [] : [{
+    code: 'cash_journal_net_mismatch',
+    message: 'operational drawer cash movement does not match journal cash account 1000 for this cash session; inspect missing or mis-dimensioned cash journal lines',
+    operationalMinor: operationalMovementMinor.toString(10),
+    journalMinor: journalCashNetMinor.toString(10),
+  }];
+  return {
+    cashSessionId,
+    locationId: session.locationId,
+    status: discrepancyMinor === 0n ? 'matched' : 'discrepancy',
+    openingFloatMinor: openingFloatMinor.toString(10),
+    expectedCashMinor: expectedCashMinor.toString(10),
+    operationalMovementMinor: operationalMovementMinor.toString(10),
+    journalCashNetMinor: journalCashNetMinor.toString(10),
+    discrepancyMinor: discrepancyMinor.toString(10),
+    discrepancies,
+  };
+}
+
+
+export interface ReceivableJournalReconciliationRow {
+  customerId: string;
+  originLocationId: number;
+  status: 'matched' | 'discrepancy';
+  operationalOutstandingMinor: string;
+  journalBalanceMinor: string;
+  discrepancyMinor: string;
+}
+
+export interface ReceivableJournalReconciliation {
+  status: 'matched' | 'discrepancy';
+  rows: ReceivableJournalReconciliationRow[];
+  discrepancies: Array<ReceivableJournalReconciliationRow & { code: string; message: string }>;
+}
+
+function exactBigInt(value: unknown, label: string): bigint {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
+  throw new Error(`${label} is not exact integer minor evidence`);
+}
+
+function operationalReceivableRows(db: DatabaseSync): Map<string, { customerId: string; originLocationId: number; amountMinor: bigint }> {
+  const statement = db.prepare(`
+    SELECT rd.customer_id AS customerId, rd.origin_location_id AS originLocationId,
+      SUM(rd.initial_outstanding_minor - COALESCE(alloc.allocated_minor, 0) - COALESCE(cancel.cancelled_amount_minor, 0)) AS amountMinor
+    FROM receivable_documents rd
+    LEFT JOIN (
+      SELECT receivable_id, SUM(CASE WHEN allocation_type = 'payment' THEN amount_minor ELSE -amount_minor END) AS allocated_minor
+      FROM receivable_payment_allocations
+      GROUP BY receivable_id
+    ) alloc ON alloc.receivable_id = rd.id
+    LEFT JOIN receivable_document_cancellations cancel ON cancel.receivable_id = rd.id
+    GROUP BY rd.customer_id, rd.origin_location_id
+  `);
+  statement.setReadBigInts(true);
+  const rows = statement.all() as Array<Record<string, unknown>>;
+  const result = new Map<string, { customerId: string; originLocationId: number; amountMinor: bigint }>();
+  for (const row of rows) {
+    const customerId = String(row.customerId);
+    const originLocationId = Number(row.originLocationId);
+    result.set(`${customerId}:${originLocationId}`, {
+      customerId,
+      originLocationId,
+      amountMinor: exactBigInt(row.amountMinor, 'operational receivable outstanding'),
+    });
+  }
+  return result;
+}
+
+function journalReceivableRows(db: DatabaseSync): Map<string, { customerId: string; originLocationId: number; amountMinor: bigint }> {
+  const statement = db.prepare(`
+    SELECT counterparty_id AS customerId, origin_location_id AS originLocationId,
+      SUM(debit_minor - credit_minor) AS amountMinor
+    FROM accounting_journal_lines
+    WHERE account_code_snapshot = '1100'
+      AND counterparty_type = 'customer'
+      AND counterparty_id IS NOT NULL
+      AND origin_location_id IS NOT NULL
+    GROUP BY counterparty_id, origin_location_id
+  `);
+  statement.setReadBigInts(true);
+  const rows = statement.all() as Array<Record<string, unknown>>;
+  const result = new Map<string, { customerId: string; originLocationId: number; amountMinor: bigint }>();
+  for (const row of rows) {
+    const customerId = String(row.customerId);
+    const originLocationId = Number(row.originLocationId);
+    result.set(`${customerId}:${originLocationId}`, {
+      customerId,
+      originLocationId,
+      amountMinor: exactBigInt(row.amountMinor, 'journal receivable balance'),
+    });
+  }
+  return result;
+}
+
+export function reconcileReceivablesJournal(db: DatabaseSync): ReceivableJournalReconciliation {
+  const operational = operationalReceivableRows(db);
+  const journal = journalReceivableRows(db);
+  const keys = [...new Set([...operational.keys(), ...journal.keys()])].sort();
+  const rows = keys.map((key) => {
+    const operationalRow = operational.get(key);
+    const journalRow = journal.get(key);
+    const customerId = operationalRow?.customerId ?? journalRow?.customerId;
+    const originLocationId = operationalRow?.originLocationId ?? journalRow?.originLocationId;
+    if (customerId === undefined || originLocationId === undefined) throw new Error('receivable reconciliation key lacks dimensions');
+    const operationalMinor = operationalRow?.amountMinor ?? 0n;
+    const journalMinor = journalRow?.amountMinor ?? 0n;
+    const discrepancyMinor = operationalMinor - journalMinor;
+    return {
+      customerId,
+      originLocationId,
+      status: discrepancyMinor === 0n ? 'matched' as const : 'discrepancy' as const,
+      operationalOutstandingMinor: operationalMinor.toString(10),
+      journalBalanceMinor: journalMinor.toString(10),
+      discrepancyMinor: discrepancyMinor.toString(10),
+    };
+  });
+  const discrepancies = rows.filter((row) => row.status === 'discrepancy').map((row) => ({
+    ...row,
+    code: 'receivable_journal_balance_mismatch',
+    message: 'operational receivable outstanding does not match journal account 1100 for this customer and origin; inspect missing, extra, or mis-dimensioned invoice/payment/reversal/cancellation journal lines',
+  }));
+  return {
+    status: discrepancies.length === 0 ? 'matched' : 'discrepancy',
+    rows,
+    discrepancies,
+  };
 }
 
 function sessionRow(db: DatabaseSync, cashSessionId: number): Record<string, unknown> {

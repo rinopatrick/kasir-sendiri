@@ -61,7 +61,8 @@ test('reminder permission surface is explicit active or reserved and registry-va
   ]) {
     assert.equal(byKey.get(key)?.status, 'active', `${key} active`);
   }
-  assert.equal(byKey.get('piutang.payment.create')?.status, 'reserved-future');
+  assert.equal(byKey.get('piutang.payment.create')?.status, 'active');
+  assert.ok(registry.LOCATION_REQUIRED_PERMISSION_KEYS.includes('piutang.payment.create'));
   assert.equal(byKey.get('customer.credit_hold.write')?.status, 'active');
   assert.ok(registry.LOCATION_REQUIRED_PERMISSION_KEYS.includes('piutang.reminder.view'));
   assert.ok(registry.LOCATION_REQUIRED_PERMISSION_KEYS.includes('piutang.followup.create'));

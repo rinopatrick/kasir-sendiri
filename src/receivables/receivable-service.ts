@@ -3,7 +3,8 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { postBusinessDocument } from '../accounting/journal-service.ts';
 import type { ChannelCustody } from '../accounting/types.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
-import { requireCapability } from '../identity/authorization.ts';
+import { evaluateActionPolicy, requireCapability } from '../identity/authorization.ts';
+import { consumeApproval, validateApprovalForConsumption } from '../identity/approvals.ts';
 import type { ActorContext } from '../identity/types.ts';
 import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { moneyMinorFromUnits } from '../lib/exact-values.ts';
@@ -37,6 +38,8 @@ export interface PostReceivablePaymentInput {
   readonly overpaymentOutcome?: 'none' | 'cash_change' | 'rejected' | 'deposit';
   readonly settlementReference?: string | null;
   readonly reason?: string | null;
+  readonly approvalId?: string | null;
+  readonly approvalCode?: string | null;
   readonly idempotencyKey: string;
 }
 
@@ -71,6 +74,8 @@ interface NormalizedInput {
   readonly overpaymentOutcome: 'none' | 'cash_change';
   readonly settlementReference: string | null;
   readonly reason: string | null;
+  readonly approvalId: string | null;
+  readonly approvalCode: string | null;
   readonly idempotencyKey: string;
 }
 
@@ -86,7 +91,7 @@ interface InvoicePlan {
   readonly outstandingMinor: bigint;
 }
 
-const INPUT_KEYS = new Set(['customerId', 'collectionContext', 'locationId', 'deviceId', 'cashSessionId', 'receivedAt', 'tenders', 'allocations', 'overpaymentOutcome', 'settlementReference', 'reason', 'idempotencyKey']);
+const INPUT_KEYS = new Set(['customerId', 'collectionContext', 'locationId', 'deviceId', 'cashSessionId', 'receivedAt', 'tenders', 'allocations', 'overpaymentOutcome', 'settlementReference', 'reason', 'approvalId', 'approvalCode', 'idempotencyKey']);
 const TENDER_KEYS = new Set(['channelCode', 'grossMinor', 'changeMinor', 'bankId', 'settlementReference']);
 const ALLOCATION_KEYS = new Set(['receivableId', 'amountMinor']);
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -173,8 +178,6 @@ function normalizeInput(input: PostReceivablePaymentInput): NormalizedInput {
   }
 
   const receivedAt = businessDate(input.receivedAt ?? new Date().toISOString().slice(0, 10), 'receivedAt');
-  const today = new Date().toISOString().slice(0, 10);
-  if (receivedAt > today) throw new Error('receivedAt cannot be in the future');
   return Object.freeze({
     customerId: input.customerId,
     collectionContext: input.collectionContext,
@@ -187,6 +190,8 @@ function normalizeInput(input: PostReceivablePaymentInput): NormalizedInput {
     overpaymentOutcome: derivedOutcome,
     settlementReference: optionalText(input.settlementReference, 'settlementReference'),
     reason: optionalText(input.reason, 'reason'),
+    approvalId: optionalText(input.approvalId, 'approvalId', 200),
+    approvalCode: optionalText(input.approvalCode, 'approvalCode', 32),
     idempotencyKey: input.idempotencyKey,
   });
 }
@@ -287,27 +292,112 @@ function outstandingAfterCommit(db: DatabaseSync, receivableIds: readonly string
   return result;
 }
 
+function paymentOperationPayload(input: NormalizedInput): Record<string, unknown> {
+  return {
+    customerId: input.customerId, collectionContext: input.collectionContext, locationId: input.locationId,
+    deviceId: input.deviceId, cashSessionId: input.cashSessionId, receivedAt: input.receivedAt,
+    tenders: input.tenders.map((tender) => ({ channelCode: tender.channelCode, grossMinor: tender.grossMinor.toString(10), changeMinor: tender.changeMinor.toString(10), bankId: tender.bankId ?? null, settlementReference: tender.settlementReference })),
+    allocations: input.allocations.map((allocation) => ({ receivableId: allocation.receivableId, amountMinor: allocation.amountMinor.toString(10) })),
+    overpaymentOutcome: input.overpaymentOutcome, settlementReference: input.settlementReference, reason: input.reason,
+  };
+}
+function utcDay(value: string): number { return Math.trunc(Date.parse(`${value}T00:00:00Z`) / 86_400_000); }
+function buildBackdateApprovalPayload(input: NormalizedInput, actorUserId: string, inputHash: string, backdateDays: number): Record<string, unknown> {
+  const totalAllocatedMinor = input.allocations.reduce((sum, allocation) => sum + allocation.amountMinor, 0n);
+  return { actionType: 'piutang.payment.backdate', version: 'receivable-payment-backdate-v1', customerId: input.customerId,
+    collectionContext: input.collectionContext, locationId: input.locationId, deviceId: input.deviceId, actorUserId, receivedAt: input.receivedAt,
+    backdateDays, totalAllocatedMinor: totalAllocatedMinor.toString(10), inputHash };
+}
+
+function paymentBackdateDays(receivedAt: string): number {
+  const today = new Date().toISOString().slice(0, 10);
+  return Math.max(0, utcDay(today) - utcDay(receivedAt));
+}
+
+export function receivablePaymentBackdateApprovalPayload(input: PostReceivablePaymentInput, actorUserId: string): Record<string, unknown> {
+  const normalized = normalizeInput(input);
+  return buildBackdateApprovalPayload(normalized, actorUserId, canonicalPayloadHash(paymentOperationPayload(normalized)), paymentBackdateDays(normalized.receivedAt));
+}
+
+function assertApprovalActorBinding(db: DatabaseSync, actor: ActorContext, approvalId: string): void {
+  const row = db.prepare('SELECT requester_user_id, requester_session_id, requester_device_id FROM approvals WHERE id = ?').get(approvalId) as { requester_user_id: string; requester_session_id: string; requester_device_id: string } | undefined;
+  if (!row) throw new Error('approval not found');
+  if (row.requester_user_id !== actor.userId || row.requester_session_id !== actor.sessionId || row.requester_device_id !== actor.deviceId) {
+    throw new Error('approval actor binding mismatch');
+  }
+}
+
+
+function futureDateToleranceDays(db: DatabaseSync): number {
+  const row = db.prepare("SELECT value_json FROM auth_config WHERE key = 'piutang.payment.futureDateToleranceDays'").get() as { value_json: string } | undefined;
+  if (!row) return 0;
+  try {
+    const value = JSON.parse(row.value_json) as unknown;
+    return Number.isSafeInteger(value) && Number(value) >= 0 && Number(value) <= 7 ? Number(value) : 0;
+  } catch { return 0; }
+}
+
+function assertReceivedAtNotFuture(db: DatabaseSync, receivedAt: string): void {
+  const today = new Date().toISOString().slice(0, 10);
+  if (utcDay(receivedAt) - utcDay(today) > futureDateToleranceDays(db)) throw new Error('receivedAt cannot be in the future beyond configured tolerance');
+}
+
+function backdateRuleMaxDays(db: DatabaseSync, ruleId: string | null): number | null {
+  if (ruleId === null) return null;
+  const row = db.prepare("SELECT metric, limit_value FROM auth_policy_rules WHERE id = ?").get(ruleId) as { metric: string; limit_value: string } | undefined;
+  if (!row || row.metric !== 'backdate_days' || !/^(0|[1-9]\d*)$/.test(row.limit_value)) return null;
+  const value = BigInt(row.limit_value);
+  return value <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(value) : Number.MAX_SAFE_INTEGER;
+}
+
+
 export function postReceivablePayment(
   db: DatabaseSync,
   input: PostReceivablePaymentInput,
   actorContext: ActorContext,
 ): PostReceivablePaymentResult {
   const normalized = normalizeInput(input);
+  assertReceivedAtNotFuture(db, normalized.receivedAt);
   if (typeof actorContext !== 'object' || actorContext === null) throw new TypeError('actor context is required');
-  if (normalized.collectionContext === 'backoffice') throw new Error('backoffice receivable payment is not active in V1 core');
-  if (actorContext.deviceType !== 'counter') throw new Error('counter receivable payment requires a counter device');
+  if (normalized.collectionContext === 'counter' && actorContext.deviceType !== 'counter') throw new Error('counter receivable payment requires a counter device');
+  if (normalized.collectionContext === 'backoffice' && actorContext.deviceType === 'counter') throw new Error('backoffice receivable payment requires a non-counter device');
   if (actorContext.deviceId !== normalized.deviceId) throw new Error('payment device does not match actor device');
-  if (actorContext.locationId !== normalized.locationId) throw new Error('payment location does not match actor location');
+  if (actorContext.locationId !== null && actorContext.locationId !== normalized.locationId) throw new Error('payment location does not match actor location');
+  if (normalized.collectionContext === 'counter' && actorContext.locationId !== normalized.locationId) throw new Error('payment location does not match actor location');
+  if (normalized.collectionContext === 'backoffice' && normalized.cashSessionId !== null) throw new Error('backoffice payment cannot use drawer session');
+  if ((normalized.approvalId === null) !== (normalized.approvalCode === null)) throw new Error('approval evidence incomplete');
 
   const access = requireCapability(db, actorContext, 'piutang.payment.create', { locationId: normalized.locationId });
   if (!access.allowed) throw new Error('access denied');
 
-  const idempotencyPayload = { op: 'receivable-payment', actorUserId: actorContext.userId, input: normalized };
+  const { approvalCode: _approvalCodeForEvidence, ...idempotentInput } = normalized;
+  const idempotencyPayload = { op: 'receivable-payment', actorUserId: actorContext.userId, input: idempotentInput };
   const requestState = classifyPostingRequest(db, normalized.idempotencyKey, idempotencyPayload);
   if (requestState === 'conflict') throw new Error('idempotency key conflict');
 
+  const operationPayload = paymentOperationPayload(normalized);
+  const paymentInputHash = canonicalPayloadHash(operationPayload);
+  const backdateDays = paymentBackdateDays(normalized.receivedAt);
+  const backdatePolicy = backdateDays === 0 || requestState === 'replay' ? { decision: 'allow' as const, ruleId: null, reason: 'payment is not backdated' } : evaluateActionPolicy(db, actorContext, 'piutang.payment.backdate', { locationId: normalized.locationId, backdateDays, amountMinor: normalized.allocations.reduce((sum, allocation) => sum + allocation.amountMinor, 0n) });
+  const backdateApprovalPayloadValue = buildBackdateApprovalPayload(normalized, actorContext.userId, paymentInputHash, backdateDays);
+  let approvalConsumeInput = null as null | { approvalId: string; code: string; actionType: string; payload: Record<string, unknown>; actor: ActorContext; idempotencyKey: string };
+  if (requestState !== 'replay' && backdateDays > 0 && backdatePolicy.decision === 'deny') throw new Error('backdate policy blocked');
+  if (requestState !== 'replay' && backdateDays > 0 && backdatePolicy.decision === 'require-approval' && normalized.approvalId === null) throw new Error('approval required');
+  if (normalized.approvalId !== null && normalized.approvalCode !== null) {
+    assertApprovalActorBinding(db, actorContext, normalized.approvalId);
+    approvalConsumeInput = { approvalId: normalized.approvalId, code: normalized.approvalCode, actionType: 'piutang.payment.backdate', payload: backdateApprovalPayloadValue, actor: actorContext, idempotencyKey: `${normalized.idempotencyKey}:approval` };
+    if (requestState === 'absent') validateApprovalForConsumption(db, approvalConsumeInput);
+  }
+
   const posted = executePosting(db, normalized.idempotencyKey, idempotencyPayload, () => {
     const plans = tenderPlans(db, normalized);
+    if (normalized.collectionContext === 'backoffice') {
+      for (const tender of plans) {
+        if (tender.custody === 'cash_drawer') throw new Error('backoffice payment cannot use drawer channel');
+        if (tender.custody === 'bank_direct') throw new Error('bank_direct forbidden for unverified backoffice payment');
+        if (tender.settlementReference === null || tender.settlementReference.trim() === '') throw new Error('settlement reference required for backoffice non-cash tender');
+      }
+    }
     const invoices = new Map<string, InvoicePlan>();
     for (const allocation of normalized.allocations) {
       if (!invoices.has(allocation.receivableId)) invoices.set(allocation.receivableId, invoicePlan(db, allocation.receivableId));
@@ -346,18 +436,26 @@ export function postReceivablePayment(
 
     const counterparty = db.prepare('SELECT type, active FROM accounting_counterparties WHERE id = ?').get(normalized.customerId) as { type: string; active: number } | undefined;
     if (!counterparty || counterparty.type !== 'customer' || Number(counterparty.active) !== 1) throw new Error('customer counterparty missing or inactive');
+    if (approvalConsumeInput !== null) consumeApproval(db, approvalConsumeInput);
 
     const paymentId = `rpay_${randomUUID()}`;
     const paymentNo = `PTG-${randomUUID()}`;
     const policySnapshot = {
-      schema: 'receivable-payment-core-policy-v1',
+      schema: 'receivable-payment-policy-v1',
       collectionContext: normalized.collectionContext,
+      multiTenderEnabled: true,
+      allowedChannelCombinationHash: canonicalPayloadHash(plans.map((tender) => ({ channelCode: tender.channelCode, custody: tender.custody, settlementBankId: tender.settlementBankId }))),
+      overpaymentOutcomePolicy: normalized.collectionContext === 'backoffice' ? 'rejected' : 'cash_change',
       overpaymentOutcome: normalized.overpaymentOutcome,
       cashChangeRule: 'counter_open_drawer_only',
       depositOverpayment: 'rejected_v1',
-      backofficePayments: 'inactive_v1_core',
-      multiTenderEnabled: true,
-      drawerRequired: requiresDrawer,
+      backofficePayments: 'active_unverified_clearing_only',
+      backdatePolicy: { maxBackdateDays: backdateRuleMaxDays(db, backdatePolicy.ruleId), requiresApproval: backdatePolicy.decision === 'require-approval', decision: backdatePolicy.decision, ...(backdatePolicy.ruleId === null ? {} : { ruleId: backdatePolicy.ruleId }), backdateDays },
+      drawerPolicy: { cashDrawerRequired: requiresDrawer, ...(cashSessionId === null ? {} : { cashSessionId }), decision: requiresDrawer && cashSessionId === null ? 'deny' : 'allow' },
+      approvalId: normalized.approvalId,
+      policyVersionHash: canonicalPayloadHash({ schema: 'receivable-payment-policy-v1', custodyDecision: 'g5-opsi-d', backdateActionType: 'piutang.payment.backdate' }),
+      inputHash: paymentInputHash,
+      evaluatedAt: new Date().toISOString(),
     };
     const policySnapshotHash = canonicalPayloadHash(policySnapshot);
     const journal = buildReceivablePaymentJournalLines({
@@ -387,7 +485,13 @@ export function postReceivablePayment(
       documentDate: normalized.receivedAt,
       idempotencyKey: normalized.idempotencyKey,
       actor: actorContext,
-      payload: paymentPayload(normalized, plans, paymentId, paymentNo, policySnapshotHash),
+      ...(normalized.approvalId === null ? {} : { approvalId: normalized.approvalId }),
+      payload: {
+        ...paymentPayload(normalized, plans, paymentId, paymentNo, policySnapshotHash),
+        operationPayload,
+        approvalId: normalized.approvalId,
+        backdateEvidence: { validated: true, decision: backdatePolicy.decision, ruleId: backdatePolicy.ruleId, approvalId: normalized.approvalId, backdateDays, inputHash: paymentInputHash },
+      },
       lines: [...journal.lines],
       reason: normalized.reason ?? 'receivable payment posting',
       memo: `receivable payment ${paymentNo}`,
@@ -399,9 +503,9 @@ export function postReceivablePayment(
             location_id, device_id, cash_session_id, overpayment_outcome,
             payment_policy_snapshot_json, payment_policy_snapshot_hash,
             total_tendered_minor, cash_change_minor, total_allocated_minor,
-            settlement_reference, reason, journal_id,
+            settlement_reference, reason, approval_id, journal_id,
             actor_user_id, actor_session_id, actor_device_id, actor_location_id, idempotency_key
-          ) VALUES (?, ?, ?, 'payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ) VALUES (?, ?, ?, 'payment', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           paymentId,
           paymentNo,
@@ -419,6 +523,7 @@ export function postReceivablePayment(
           totals.totalAllocatedMinor.units,
           normalized.settlementReference,
           normalized.reason,
+          normalized.approvalId,
           journalId,
           actorContext.userId,
           actorContext.sessionId,
@@ -472,12 +577,15 @@ export function postReceivablePayment(
     });
     if (journalResult.replay || insertedJournalId === null) throw new Error('receivable payment journal evidence missing');
 
+    const storedPayment = db.prepare('SELECT recorded_at FROM receivable_payment_documents WHERE id = ?').get(paymentId) as { recorded_at: string };
     writeAuditEvent(db, {
       actor: actorContext,
       action: 'receivable.payment_posted',
       objectType: 'receivable_payment',
       objectId: paymentId,
       outcome: 'success',
+      ...(normalized.approvalId === null ? {} : { approvalId: normalized.approvalId }),
+      correlationId: normalized.idempotencyKey,
       after: {
         paymentId,
         paymentNo,
@@ -493,6 +601,10 @@ export function postReceivablePayment(
         allocationCount: normalized.allocations.length,
         crossOriginCollection: new Set([...invoices.values()].map((invoice) => invoice.originLocationId)).size > 1,
         policySnapshotHash,
+        receivedAt: normalized.receivedAt,
+        recordedAt: storedPayment.recorded_at,
+        approvalId: normalized.approvalId,
+        idempotencyKey: normalized.idempotencyKey,
       },
     });
 

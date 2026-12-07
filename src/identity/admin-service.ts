@@ -1570,6 +1570,7 @@ const CONFIG_VALIDATORS: Record<string, ConfigValidator> = {
   'login.sourceMaxAttempts': (value) => Number.isInteger(value) && Number(value) >= 1 && Number(value) <= 30,
   'login.sourceWindowSeconds': (value) => Number.isInteger(value) && Number(value) >= 10 && Number(value) <= 300,
   'inventory.allowNegativeStock': (value) => typeof value === 'boolean',
+  'piutang.payment.futureDateToleranceDays': (value) => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 7,
 };
 
 export function updateAuthConfig(db: DatabaseSync, actor: ActorContext, rawValues: unknown, rawReason: unknown, options: AdminOptions = {}): Record<string, unknown> {

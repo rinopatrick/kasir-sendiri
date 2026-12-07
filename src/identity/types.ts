@@ -87,7 +87,8 @@ export interface CapabilityContext {
 
 export interface ActionPolicyContext {
   locationId?: number | null;
-  amountMinor?: number;
+  amountMinor?: number | bigint;
+  backdateDays?: number;
 }
 
 export interface ActionPolicyDecision {

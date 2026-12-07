@@ -23,6 +23,7 @@ export const AUTH_CONFIG_DEFAULTS = Object.freeze({
   'approval.codeExpiryMinutes': 10,
   'approval.maxWrongAttempts': 5,
   'inventory.allowNegativeStock': false,
+  'piutang.payment.futureDateToleranceDays': 0,
 } as const);
 
 const LOCATION_REQUIRED_PERMISSION_SET = new Set<string>(LOCATION_REQUIRED_PERMISSION_KEYS);
@@ -494,8 +495,11 @@ export function evaluateActionPolicy(
 
   const locationId = context.locationId === undefined ? actor.locationId : context.locationId;
   if (locationId !== null && !Number.isInteger(locationId)) throw new TypeError('context.locationId must be an integer location id');
-  if (context.amountMinor !== undefined && !Number.isSafeInteger(context.amountMinor)) {
+  if (context.amountMinor !== undefined && typeof context.amountMinor !== 'bigint' && !Number.isSafeInteger(context.amountMinor)) {
     throw new TypeError('context.amountMinor must be an integer minor-unit value');
+  }
+  if (context.backdateDays !== undefined && (!Number.isSafeInteger(context.backdateDays) || context.backdateDays < 0)) {
+    throw new TypeError('context.backdateDays must be a non-negative integer day count');
   }
 
   const candidates: PolicyRuleRow[] = [];
@@ -512,7 +516,7 @@ export function evaluateActionPolicy(
   candidates.sort((left, right) => comparePolicyRules(locationId, left, right));
   const rule = candidates[0];
 
-  if (rule.metric !== 'amount_minor') {
+  if (rule.metric !== 'amount_minor' && rule.metric !== 'backdate_days') {
     return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} uses unsupported metric: ${rule.metric}` };
   }
   if (rule.operator !== 'gt') {
@@ -531,9 +535,13 @@ export function evaluateActionPolicy(
     if (limit === null) {
       return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has malformed integer minor-unit limit_value` };
     }
-    if (context.amountMinor === undefined) throw new TypeError('context.amountMinor must be an integer minor-unit value');
-    const amount = BigInt(context.amountMinor);
-    thresholdExceeded = amount > limit;
+    if (rule.metric === 'amount_minor') {
+      if (context.amountMinor === undefined) throw new TypeError('context.amountMinor must be an integer minor-unit value');
+      thresholdExceeded = BigInt(context.amountMinor) > limit;
+    } else {
+      if (context.backdateDays === undefined) throw new TypeError('context.backdateDays must be an integer day-count value');
+      thresholdExceeded = BigInt(context.backdateDays) > limit;
+    }
   }
 
   if (!thresholdExceeded) {

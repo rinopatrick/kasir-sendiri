@@ -86,6 +86,8 @@ const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
   'accounting.cutover.read',
   'accounting.cutover.post',
   'accounting.settlement.import',
+  'fraud.read',
+  'fraud.review',
 ];
 
 const SELF_KEYS = ['auth.session.read_self', 'auth.session.logout_self', 'auth.secret.change_self'];
@@ -630,7 +632,7 @@ test('internal surface registry explicitly models permissioned and justified unp
   }));
   assert.deepEqual(summary, [
     { category: 'read-model', surface: 'read-model:inventory-cost-visibility', permission: 'inventory.cost.read' },
-    { category: 'read-model', surface: 'read-model:fraud-finding', permission: 'fraud.read' },
+    { category: 'read-model', surface: 'read-model:fraud.source-redaction', permission: 'fraud.read' },
     { category: 'domain', surface: 'domain:fraud.review', permission: 'fraud.review' },
     { category: 'domain', surface: 'domain:fraud.policy.manage', permission: 'fraud.policy.manage' },
     { category: 'domain', surface: 'domain:attachment.sensitive-read', permission: 'attachment.read' },
@@ -675,6 +677,7 @@ test('internal surface registry explicitly models permissioned and justified unp
     { category: 'domain', surface: 'domain:backup.drill', permission: 'backup.drill' },
     { category: 'domain', surface: 'domain:backup.restore-prepare', permission: 'backup.restore' },
     { category: 'read-model', surface: 'read-model:backup-inventory', permission: 'backup.read' },
+    { category: 'system-process', surface: 'process:fraud.scanner', permission: null },
     { category: 'system-process', surface: 'process:startup-migration-seed', permission: null },
     { category: 'development-harness', surface: 'scripts/posting-gate.ts', permission: null },
     { category: 'public-local-break-glass', surface: 'scripts/recover-owner.ts', permission: null },

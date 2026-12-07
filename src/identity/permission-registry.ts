@@ -154,6 +154,8 @@ export const LOCATION_REQUIRED_PERMISSION_KEYS: readonly string[] = Object.freez
   'accounting.cutover.read',
   'accounting.cutover.post',
   'accounting.settlement.import',
+  'fraud.read',
+  'fraud.review',
 ]);
 
 export const ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntries([
@@ -306,7 +308,7 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
   },
   {
     category: 'read-model',
-    surface: 'read-model:fraud-finding',
+    surface: 'read-model:fraud.source-redaction',
     permission: 'fraud.read',
     justification: 'Backend anti-fraud findings are read through permission-checked service read models before any HTTP slice exists.',
   },
@@ -573,6 +575,12 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     surface: 'read-model:backup-inventory',
     permission: 'backup.read',
     justification: 'Backup inventory metadata can expose storage paths and recovery posture and requires exact authorization.',
+  },
+  {
+    category: 'system-process',
+    surface: 'process:fraud.scanner',
+    permission: null,
+    justification: 'Background anti-fraud scanner runs as fixed system:fraud-detector principal and writes only fraud scan/checkpoint/finding rows plus scanner audit events.',
   },
   {
     category: 'system-process',

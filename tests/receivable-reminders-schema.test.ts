@@ -12,7 +12,7 @@ function openDb(): DatabaseSync {
 test('schema v10 creates receivable reminder persistence with logical dedupe key', () => {
   const db = openDb();
   const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  assert.equal(version.user_version, 17);
+  assert.equal(version.user_version, 18);
 
   for (const table of [
     'receivable_reminder_configs',

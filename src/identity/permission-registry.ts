@@ -106,6 +106,9 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
   { key: 'approval.decide.accounting.journal.correct', description: 'Approve or reject accounting journal correction requests.', status: 'active', remoteRestricted: true },
   { key: 'approval.decide.accounting.drawer_variance_decision', description: 'Approve or reject drawer variance decision requests.', status: 'active', remoteRestricted: true },
   { key: 'approval.decide.accounting.cutover.post', description: 'Approve or reject opening balance cutover posting requests.', status: 'active', remoteRestricted: true },
+  { key: 'fraud.read', description: 'Read anti-fraud findings and scan health.', status: 'active', remoteRestricted: false },
+  { key: 'fraud.review', description: 'Review anti-fraud findings without altering source documents.', status: 'active', remoteRestricted: true },
+  { key: 'fraud.policy.manage', description: 'Create and activate anti-fraud detection policy versions.', status: 'active', remoteRestricted: true },
   { key: 'backup.create', description: 'Create an installation backup.', status: 'active', remoteRestricted: true },
   { key: 'backup.read', description: 'Read backup inventory metadata.', status: 'active', remoteRestricted: true },
   { key: 'backup.verify', description: 'Verify backup snapshot integrity metadata.', status: 'active', remoteRestricted: true },
@@ -187,6 +190,8 @@ export const LOCATION_REQUIRED_PERMISSION_KEYS: readonly string[] = Object.freez
   'accounting.cutover.read',
   'accounting.cutover.post',
   'accounting.settlement.import',
+  'fraud.read',
+  'fraud.review',
 ]);
 
 export const ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntries([
@@ -338,6 +343,24 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     surface: 'read-model:inventory-cost-visibility',
     permission: 'inventory.cost.read',
     justification: 'Server-side visibility filter for cost/HPP fields inside otherwise authorized read models.',
+  },
+  {
+    category: 'read-model',
+    surface: 'read-model:fraud.source-redaction',
+    permission: 'fraud.read',
+    justification: 'Backend anti-fraud findings are read through permission-checked service read models before any HTTP slice exists.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:fraud.review',
+    permission: 'fraud.review',
+    justification: 'Finding review lifecycle is a backend domain service independent of route shape.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:fraud.policy.manage',
+    permission: 'fraud.policy.manage',
+    justification: 'Policy version creation and activation are backend domain services independent of route shape.',
   },
   {
     category: 'domain',
@@ -644,6 +667,12 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     surface: 'read-model:backup-inventory',
     permission: 'backup.read',
     justification: 'Backup inventory metadata can expose storage paths and recovery posture and requires exact authorization.',
+  },
+  {
+    category: 'system-process',
+    surface: 'process:fraud.scanner',
+    permission: null,
+    justification: 'Background anti-fraud scanner runs as fixed system:fraud-detector principal and writes only fraud scan/checkpoint/finding rows plus scanner audit events.',
   },
   {
     category: 'system-process',

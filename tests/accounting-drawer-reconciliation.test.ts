@@ -167,6 +167,7 @@ test('invalid reason unclosed drawer malformed stored money and unknown supersed
   db.prepare("INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key) VALUES (1, 'cashier-user', 100, 'dev', 'open-unclosed')").run();
   const openId = Number((db.prepare("SELECT id FROM cash_sessions WHERE open_idempotency_key = 'open-unclosed'").get() as { id: number }).id);
   assert.throws(() => decideDrawerVariance(db, owner, decisionInput(openId)), /closed/);
+  db.exec('DROP TRIGGER cash_sessions_closed_immutable');
   db.prepare('UPDATE cash_sessions SET difference = 0.0000001 WHERE id = ?').run(sessionId);
   assert.throws(() => decideDrawerVariance(db, owner, decisionInput(sessionId, { decision: 'no_variance' })), /sign|exact/);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM accounting_drawer_variance_decisions').get() as { count: number }).count, 0);

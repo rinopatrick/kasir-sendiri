@@ -131,7 +131,7 @@ test('two real Node processes cannot allocate more than invoice outstanding', as
   assert.equal(typeof winningPaymentId, 'string');
   const write = new DatabaseSync(dbPath);
   write.exec('PRAGMA busy_timeout = 5000');
-  write.prepare('UPDATE cash_sessions SET closed_at = ?, expected_cash = 1000, counted_cash = 1000, difference = 0 WHERE id = ?').run(new Date().toISOString(), drawer.sessionId);
+  write.prepare('UPDATE cash_sessions SET closed_at = ?, expected_cash = 1000, counted_cash = 1000, difference = 0, closed_by = ? WHERE id = ?').run(new Date().toISOString(), actorContext.userId, drawer.sessionId);
   const reversalDrawer = openDrawerSession(write, {
     locationId: 1,
     cashierId: actorContext.userId,

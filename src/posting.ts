@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { writeAuditEvent } from './identity/audit.ts';
 import type { ActorContext, AuditNetworkContext } from './identity/types.ts';
+import { writeInventoryAdjustPostedAudit, writeInventoryReversalPostedAudit } from './fraud/evidence-writer.ts';
 import {
   assertFullActorContext,
   assertPurchaseSettlement,
@@ -532,6 +533,15 @@ export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: Posti
       itemId: input.itemId, locationId: input.locationId, qty: input.qty, unitCost,
       idempotencyKey: input.idempotencyKey, actorContext: input.actorContext, movementId,
     });
+    writeInventoryAdjustPostedAudit(db, {
+      actorContext: input.actorContext,
+      movementId,
+      refId: input.refId ?? input.idempotencyKey,
+      itemId: input.itemId,
+      locationId: input.locationId,
+      qty: input.qty,
+      ...(unitCost === undefined ? {} : { unitCost }),
+    });
     return { movementIds: [movementId] };
   });
 }
@@ -587,6 +597,12 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
       actorContext: input.actorContext,
       note: input.note,
       transferReference: input.refId,
+    });
+    writeInventoryReversalPostedAudit(db, {
+      actorContext: input.actorContext,
+      refId: input.refId,
+      movementIds,
+      originalMovementIds: originals.map((original) => original.id),
     });
     return { movementIds };
   });

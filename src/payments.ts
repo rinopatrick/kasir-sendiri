@@ -81,10 +81,25 @@ export interface SaleDocumentResult extends PostingResult {
   receivableDocumentId?: string; policySnapshotHash?: string; policyDecision?: string;
 }
 
+export class SaleCreditPolicyBlockedError extends Error {
+  readonly blockingReasonCodes: readonly string[];
+
+  constructor(blockingReasonCodes: readonly string[]) {
+    super('customer credit policy blocked');
+    this.name = 'SaleCreditPolicyBlockedError';
+    this.blockingReasonCodes = Object.freeze([...blockingReasonCodes]);
+  }
+}
+
 export class SaleCreditApprovalRequiredError extends PostingPermissionError {
-  constructor() {
+  readonly blockingReasonCodes: readonly string[];
+  readonly approvalPayload: Record<string, unknown>;
+
+  constructor(input: { blockingReasonCodes: readonly string[]; approvalPayload: Record<string, unknown> }) {
     super('sale.credit_create');
     this.name = 'SaleCreditApprovalRequiredError';
+    this.blockingReasonCodes = Object.freeze([...input.blockingReasonCodes]);
+    this.approvalPayload = input.approvalPayload;
   }
 }
 export interface DrawerSession {
@@ -732,9 +747,14 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
         sourceDocumentHash: creditPlan.sourceDocumentHash as string,
       }, () => openReceivablesForPolicy(db, credit.customerId));
       if (evaluation.dueDate !== creditPlan.dueDate || evaluation.dueDateSource !== creditPlan.dueDateSource) throw new Error('credit due date resolution drifted');
-      if (evaluation.decision === 'blocked') throw new Error('customer credit policy blocked');
+      if (evaluation.decision === 'blocked') throw new SaleCreditPolicyBlockedError(evaluation.blockingReasons.map((reason) => reason.code));
       if (evaluation.decision === 'override_required') {
-        if (creditPlan.consumeInput === undefined) throw new SaleCreditApprovalRequiredError();
+        if (creditPlan.consumeInput === undefined) {
+          throw new SaleCreditApprovalRequiredError({
+            blockingReasonCodes: evaluation.blockingReasons.map((reason) => reason.code),
+            approvalPayload: creditPlan.approvalPayload as Record<string, unknown>,
+          });
+        }
         consumeApproval(db, creditPlan.consumeInput);
       } else if (creditPlan.consumeInput !== undefined) {
         throw new Error('credit approval supplied for a sale that does not require override');

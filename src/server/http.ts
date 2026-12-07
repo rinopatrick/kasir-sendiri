@@ -92,6 +92,7 @@ import { createHash } from 'node:crypto';
 import { copyBackupToLocalDirectory, createLocalBackup, listBackupCopies, listBackups, runRestoreFileDrill, verifyBackupCopy, verifyBackupSnapshot, BackupError } from '../backup/service.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
 import { customerCreditRoutes } from './customer-credit-routes.ts';
+import { opnameRoutes } from './opname-routes.ts';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
@@ -2555,6 +2556,7 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
 
     ...receivablesRoutes(),
+    ...opnameRoutes(),
     requiredRoute('GET', '/api/piutang/reminders/digest', 'piutang.reminder.view', false, handleReminderDigest, readQueryLocationSelector),
     requiredRoute('GET', '/api/piutang/reminders/config', 'piutang.reminder.configure', false, handleReminderConfigRead),
     requiredRoute('PATCH', '/api/piutang/reminders/config', 'piutang.reminder.configure', true, handleReminderConfigUpdate),

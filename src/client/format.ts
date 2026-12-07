@@ -1,4 +1,34 @@
+const MINOR_PATTERN = /^-?(?:0|[1-9]\d*)$/;
+
+function groupThousands(digits: string): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function formatMinorParts(minor: string): { negative: boolean; whole: string; sen: string } {
+  if (!MINOR_PATTERN.test(minor)) throw new Error('money minor string is malformed');
+  if (minor === '-0') throw new Error('money minor negative zero is ambiguous');
+  const negative = minor.startsWith('-');
+  const digits = negative ? minor.slice(1) : minor;
+  const padded = digits.padStart(3, '0');
+  const wholeRaw = padded.slice(0, -2).replace(/^0+(?=\d)/, '');
+  return { negative, whole: groupThousands(wholeRaw), sen: padded.slice(-2) };
+}
+
+export function rupiahExactMinor(minor: string, options?: { fixedScale?: boolean }): string {
+  const { negative, whole, sen } = formatMinorParts(minor);
+  const zero = whole === '0' && sen === '00';
+  const fixed = options?.fixedScale === true;
+  const decimals = fixed || sen !== '00' ? `,${sen}` : '';
+  return `${negative && !zero ? '-' : ''}Rp${whole}${decimals}`;
+}
+
+export function rupiahAccountingMinor(minor: string): string {
+  return rupiahExactMinor(minor, { fixedScale: true });
+}
+
 export function rupiah(value: number): string {
+  if (!Number.isFinite(value)) throw new Error('rupiah value must be finite');
+  if (Number.isSafeInteger(value)) return rupiahExactMinor(String(value * 100));
   const formatted = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 8 }).format(Math.abs(value));
   return `${value < 0 ? '-' : ''}Rp${formatted}`;
 }

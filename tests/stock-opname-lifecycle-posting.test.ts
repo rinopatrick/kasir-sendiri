@@ -334,3 +334,45 @@ test('zero variance still requires universal approval and posts evidence without
   assert.equal((db.prepare('SELECT state FROM stock_opname_lines WHERE id = ?').get(line.id) as { state: string }).state, 'posted');
   db.close();
 });
+
+test('legacy non-exact movement evidence makes count submission fail closed without partial writes', () => {
+  const { db, owner } = fixture();
+  db.prepare(`
+    INSERT INTO movements(type, item_id, qty, from_loc, to_loc, device_id, idempotency_key, actor_id)
+    VALUES ('purchase', 1, 10, NULL, 1, ?, 'legacy-unexact-purchase', ?)
+  `).run(owner.deviceId, owner.userId);
+  const session = countingSession(db, owner);
+  const line = session.lines[0];
+  const failure = opnameError(() => submitOpnameCount(db, owner, {
+    sessionId: session.sessionId,
+    lineId: line.id,
+    countedQty: '10',
+    idempotencyKey: 'count-legacy-gap',
+    expectedSessionVersion: session.version,
+  }));
+  assert.equal(failure.code, 'opname_exact_movement_unavailable');
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM stock_opname_count_observations').get() as { count: number }).count, 0);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM posting_requests WHERE idempotency_key = ?').get('opname:v1:count:count-legacy-gap') as { count: number }).count, 0);
+  db.close();
+});
+
+test('unexpected adjust movement after count highwater is explicit conflict evidence failure', () => {
+  const { db, owner, reviewer } = fixture();
+  seedStock(db, owner);
+  const session = countingSession(db, owner);
+  const line = session.lines[0];
+  submitOpnameCount(db, owner, { sessionId: session.sessionId, lineId: line.id, countedQty: '9.5', idempotencyKey: 'count-conflict-scan', expectedSessionVersion: session.version });
+  db.prepare(`
+    INSERT INTO movements(type, item_id, qty, from_loc, to_loc, device_id, idempotency_key, actor_id, qty_scaled, unit_cost_minor)
+    VALUES ('adjust', 1, -1, 1, NULL, ?, 'unexpected-adjust-conflict', ?, -1000000, 100)
+  `).run(owner.deviceId, owner.userId);
+  const failure = opnameError(() => submitOpnameReview(db, reviewer, {
+    sessionId: session.sessionId,
+    expectedSessionVersion: session.version,
+    decisions: [{ lineId: line.id, action: 'accept' }],
+  }));
+  assert.equal(failure.code, 'opname_movement_conflict');
+  assert.equal((db.prepare('SELECT state FROM stock_opname_lines WHERE id = ?').get(line.id) as { state: string }).state, 'counted');
+  assert.equal((db.prepare('SELECT status FROM stock_opname_sessions WHERE id = ?').get(session.sessionId) as { status: string }).status, 'counting');
+  db.close();
+});

@@ -108,3 +108,19 @@ test('attachment list writes metadata audit and byte reads do not duplicate meta
   assert.equal((db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.bytes_read' AND outcome='success'").get() as {c:number}).c,beforeBytes+1);
  }finally{await close(server);db.close();rmSync(dataRoot,{recursive:true,force:true});delete process.env.KASIR_DATA_ROOT}
 });
+
+
+test('attachment create abuse guard is rolling across minute boundaries',async()=>{
+ const{db,server,dataRoot,port}=await fixture();
+ const realNow=Date.now;
+ try{
+  const auth=await ownerAuth(port);sale(db,auth.actor.user.id,auth.actor.device.id);
+  const minute=Math.floor(realNow()/60_000)*60_000;
+  Date.now=()=>minute+30_000;
+  assert.equal((await call(port,'POST','/api/attachments',upload('rolling-seed'),auth)).status,201);
+  for(let i=0;i<19;i+=1){const result=await call(port,'POST','/api/attachments',upload(`rolling-dedupe-${i}`),auth);assert.equal(result.status,201);assert.equal(result.json.deduplicated,true)}
+  Date.now=()=>minute+61_000;
+  const limited=await call(port,'POST','/api/attachments',upload('rolling-21'),auth);
+  assert.equal(limited.status,429);assert.equal(limited.json.code,'attachment_rate_limited');
+ }finally{Date.now=realNow;await close(server);db.close();rmSync(dataRoot,{recursive:true,force:true});delete process.env.KASIR_DATA_ROOT}
+});

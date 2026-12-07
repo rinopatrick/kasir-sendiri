@@ -264,7 +264,7 @@ export function DevicesScreen({ me, locations, routeSearch }: { me: AuthMe; loca
         </section>}
         {!canManageDevices && <p className="field-help">Enrollment dan pencabutan disembunyikan karena akun ini tidak punya <code>auth.device.manage</code>.</p>}
         {loading && devices.length === 0 && <p className="loading" role="status">Memuat daftar perangkat…</p>}
-        {devices.length > 0 && <table className="dense-table small">
+        {devices.length > 0 && <div className="table-scroll" role="region" aria-label="Daftar perangkat" tabIndex={0}><table className="dense-table small admin-devices-table">
           <thead><tr><th>Nama</th><th>Jenis</th><th>Lokasi</th><th>Status</th><th>Didaftarkan</th><th>Aksi</th></tr></thead>
           <tbody>{devices.map((device) => <tr key={device.id} className={device.id === selectedDeviceId ? 'admin-row-selected' : undefined}>
             <td>{device.name}{device.id === me.deviceId ? <span className="muted"> · perangkat ini</span> : null}<br /><code>{device.id}</code></td>
@@ -274,7 +274,7 @@ export function DevicesScreen({ me, locations, routeSearch }: { me: AuthMe; loca
             <td>{formatDateTime(device.enrolledAt)}</td>
             <td><button type="button" aria-label={`Kelola perangkat ${device.name}`} onClick={() => { setSelectedDeviceId(device.id); focusDetailSoon(); }}>Kelola</button></td>
           </tr>)}</tbody>
-        </table>}
+        </table></div>}
         {!loading && devices.length === 0 && !error && <p className="empty-state">Belum ada perangkat ter-enroll.</p>}
       </div>
 

@@ -120,7 +120,7 @@ export function BackupScreen({ me }: { me: AuthMe }) {
     {error && <p className="error-banner" role="alert">{error}</p>}
     {loading && <p className="loading" role="status">Memuat inventaris backup…</p>}
     {!loading && backups.length === 0 && error === null && <p className="empty-state">Belum ada backup manual. Buat backup pertama hanya setelah media lokal yang aman tersedia.</p>}
-    {!loading && backups.length > 0 && <div className="table-scroll"><table className="dense-table small backup-table">
+    {!loading && backups.length > 0 && <div className="table-scroll" role="region" aria-label="Inventaris backup manual" tabIndex={0}><table className="dense-table small backup-table">
       <thead><tr><th>Waktu</th><th>Status</th><th>Metadata</th><th>Lokasi file</th><th>Salinan lokal</th><th>Aksi operator</th></tr></thead>
       <tbody>{backups.map((backup) => <tr key={backup.id}>
         <td>{formatDateTime(backup.createdAt)}<br /><span className="muted"><code>{backup.id}</code></span></td>

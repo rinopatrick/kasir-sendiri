@@ -275,3 +275,42 @@ export function postInventoryReversalJournal(db: DatabaseSync, input: {
     memo: `${kind} inventory reversal`,
   });
 }
+
+export function postExactAdjustmentInventoryJournal(db: DatabaseSync, input: {
+  itemId: number;
+  locationId: number;
+  qtyScaled: bigint;
+  unitCostMinor: bigint;
+  amountMinor: bigint;
+  idempotencyKey: string;
+  actorContext: ActorContext;
+  sourceLineId: string;
+}) {
+  if (input.qtyScaled === 0n) throw new Error('exact adjustment quantity must be non-zero');
+  if (input.unitCostMinor < 0n || input.amountMinor < 0n) throw new Error('exact adjustment valuation must be nonnegative');
+  if (input.amountMinor === 0n) return null;
+  return postBusinessDocument(db, {
+    sourceType: 'adjustment',
+    sourceId: `adjustment:${input.idempotencyKey}`,
+    sourceEventVersion: 1,
+    documentDate: today(),
+    idempotencyKey: input.idempotencyKey,
+    actor: input.actorContext,
+    payload: {
+      itemId: input.itemId,
+      locationId: input.locationId,
+      qtyScaled: input.qtyScaled.toString(10),
+      unitCostMinor: input.unitCostMinor.toString(10),
+      amountMinor: input.amountMinor.toString(10),
+      exact: 'quantity-scale-6:money-minor-scale-2',
+    },
+    lines: buildAdjustmentJournalLines({
+      itemId: input.itemId,
+      locationId: input.locationId,
+      amountMinor: input.amountMinor,
+      direction: input.qtyScaled < 0n ? 'negative' : 'positive',
+      sourceLineId: input.sourceLineId,
+    }),
+    memo: 'inventory adjustment',
+  });
+}

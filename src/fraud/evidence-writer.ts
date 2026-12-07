@@ -40,7 +40,14 @@ export function captureSaleLineEvidence(db: DatabaseSync, input: FraudSaleLineCa
     legacyMajorRupiahEvidenceToMoneyMinor(item.price, 'item list price').units,
     legacyMajorRupiahEvidenceToMoneyMinor(input.unitPrice, 'sale line unit price').units,
     legacyPercentEvidenceToPercentRate(input.discountPercent ?? 0).units,
-    movement.unit_cost === null ? null : legacyMajorRupiahEvidenceToMoneyMinor(movement.unit_cost, 'sale line unit cost').units,
+    (() => {
+      if (movement.unit_cost === null) return null;
+      try {
+        return legacyMajorRupiahEvidenceToMoneyMinor(movement.unit_cost, 'sale line unit cost').units;
+      } catch {
+        return null;
+      }
+    })(),
   );
 }
 

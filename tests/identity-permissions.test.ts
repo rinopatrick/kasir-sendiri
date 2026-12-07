@@ -51,6 +51,7 @@ const EXPECTED_PERMISSION_KEYS = [
   'approval.decide.accounting.journal.reverse', 'approval.decide.accounting.journal.correct',
   'approval.decide.accounting.drawer_variance_decision',
   'approval.decide.accounting.cutover.post',
+  'fraud.read', 'fraud.review', 'fraud.policy.manage',
   'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore', 'backup.export',
 ];
 

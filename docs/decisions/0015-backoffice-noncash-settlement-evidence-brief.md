@@ -188,3 +188,16 @@ production activation unverified queue = [wajib sebelum aktivasi/tidak wajib]
 ```
 
 Tanpa jawaban minimum tersebut, implementer masih harus menebak semantics evidence dan custody; sesuai postur owner-gate, Task 7 tidak boleh menebak.
+
+## Keputusan owner (2026-12-07)
+
+**Opsi D dipilih** — owner: "mana yang paling akurat dan production grade? ikutin itu aja". Syarat exact mengikuti section 6 rekomendasi:
+
+1. Backoffice non-cash boleh posted sebagai klaim unverified tanpa menunggu attachment module.
+2. `settlementReference` teks WAJIB non-empty per tender backoffice non-cash; tidak dianggap bukti settlement.
+3. Custody server-derived: backoffice unverified hanya clearing/provider-custody; `bank_direct` dilarang untuk klaim unverified tanpa exception tertulis owner per channel.
+4. UI/API memakai bahasa "belum terverifikasi/belum direkonsiliasi"; tidak ada label verified dari posting.
+5. Sebelum production activation wajib ada operational queue unverified/clearing aging minimum; fitur boleh selesai dibangun tetapi tidak production-activated tanpa itu.
+6. Attachment tetap kontrol detektif optional, bukan precondition immutable payment.
+
+Sub-pertanyaan section 1 terjawab: settlementReference wajib non-empty (tanpa threshold); "attachment reference" berarti file upload terpisah, bukan settlement reference teks, dan bukan accounting settlement evidence — ketiganya tidak dicampur.

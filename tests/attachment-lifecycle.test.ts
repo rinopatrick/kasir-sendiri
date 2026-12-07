@@ -61,7 +61,9 @@ test('quarantine hides evidence forever and missing or corrupted bytes write one
     const quarantinedSeed = createAttachment(f.db, f.cashierA, f.input, f.root);
     const moved = quarantineAttachment(f.db, f.owner, quarantinedSeed.attachmentId, { idempotencyKey:'q-1', reason:'suspect' });
     assert.equal(moved.status, 'quarantined');
+    const quarantinedAuditBefore=(f.db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.bytes_read' AND object_id=? AND outcome='denied'").get(quarantinedSeed.attachmentId) as {c:number}).c;
     assert.throws(() => readAttachmentBytes(f.db, f.owner, quarantinedSeed.attachmentId, f.root), (e:unknown)=>(e as {code?:string}).code==='attachment_quarantined');
+    assert.equal((f.db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.bytes_read' AND object_id=? AND outcome='denied'").get(quarantinedSeed.attachmentId) as {c:number}).c,quarantinedAuditBefore+1);
     assert.throws(() => reviewAttachment(f.db, f.owner, quarantinedSeed.attachmentId, { idempotencyKey:'rq', decision:'accepted_as_evidence' }), (e:unknown)=>(e as {code?:string}).code==='attachment_quarantined');
     assert.throws(() => tombstoneAttachment(f.db, f.owner, quarantinedSeed.attachmentId, { idempotencyKey:'tq', reason:'late' }), (e:unknown)=>(e as {code?:string}).code==='attachment_quarantined');
 

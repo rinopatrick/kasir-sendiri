@@ -25,12 +25,23 @@ function mapError(error:unknown):never{
 }
 function handle<T>(work:()=>T):T{try{return work()}catch(e){mapError(e)}}
 function publicCreate<T extends{storageKey:string}>(value:T):Omit<T,'storageKey'>{const{storageKey:_,...rest}=value;return rest}
-function rateLimitCreate(c:RouteContext,key:string):void{
- const existing=c.db.prepare('SELECT 1 AS found FROM attachments WHERE upload_idempotency_key=?').get(key);
- if(existing!==undefined)return;
- const cutoff=new Date(Date.now()-60_000).toISOString();
- const count=Number((c.db.prepare('SELECT COUNT(*) AS count FROM attachments WHERE uploaded_by=? AND uploaded_at>=?').get(actor(c).userId,cutoff) as {count:number}).count);
- if(count>=20)throw new ApiError(429,'attachment_rate_limited','attachment create rate limit exceeded');
+function createRateLimiter():(c:RouteContext,key:string)=>void{
+ const buckets=new Map<string,{windowStartedAt:number;persistedBaseline:number;count:number}>();
+ return(c,key)=>{
+  const existing=c.db.prepare('SELECT 1 AS found FROM attachments WHERE upload_idempotency_key=?').get(key);
+  if(existing!==undefined)return;
+  const now=Date.now();
+  const userId=actor(c).userId;
+  const windowStartedAt=Math.floor(now/60_000)*60_000;
+  const prior=buckets.get(userId);
+  let bucket=prior!==undefined&&prior.windowStartedAt===windowStartedAt?prior:undefined;
+  if(bucket===undefined){
+    const persistedBaseline=Number((c.db.prepare('SELECT COUNT(*) AS count FROM attachments WHERE uploaded_by=? AND uploaded_at>=?').get(userId,new Date(windowStartedAt).toISOString()) as {count:number}).count);
+    bucket={windowStartedAt,persistedBaseline,count:0};
+  }
+  if(bucket.persistedBaseline+bucket.count>=20)throw new ApiError(429,'attachment_rate_limited','attachment create rate limit exceeded');
+  bucket.count+=1;buckets.set(userId,bucket);
+ };
 }
 function byteHeaders(id:string,mime:string):Record<string,string>{
  const ext=mime==='image/jpeg'?'jpg':mime==='image/webp'?'webp':'png';
@@ -53,7 +64,7 @@ function attachmentLocation({db,params,actor}:LocationInput):number|null|undefin
 }
 function listLocation({db,actor}:LocationInput):number|null|undefined{return gateLocation(db,actor)}
 
-export function attachmentRoutes():RouteDefinition[]{return[
+export function attachmentRoutes():RouteDefinition[]{const rateLimitCreate=createRateLimiter();return[
  {method:'POST',path:'/api/attachments',permission:'attachment.create',auth:'required',csrf:true,maxBodyBytes:CREATE_BODY_CAP,bodyTooLargeCode:'attachment_file_too_large',location:createLocation,handler:c=>handle(()=>{const key=keyOf(c.body);if(key!==null)rateLimitCreate(c,key);return{status:201,body:publicCreate(createAttachment(c.db,actor(c),c.body,storage()))}})},
  {method:'GET',path:'/api/attachments',permission:'attachment.read_own',alternativePermissions:['attachment.read'],auth:'required',csrf:false,location:listLocation,handler:c=>handle(()=>{const q=new URL(c.request.url??'/','http://localhost').searchParams;return{items:listAttachments(c.db,actor(c),{...(q.get('objectType')?{objectType:q.get('objectType')!}:{}),...(q.get('objectId')?{objectId:q.get('objectId')!}:{}),...(q.get('purpose')?{purpose:q.get('purpose')!}:{})})}})},
  {method:'GET',path:'/api/attachments/:id',permission:'attachment.read_own',alternativePermissions:['attachment.read'],auth:'required',csrf:false,location:attachmentLocation,handler:c=>handle(()=>readAttachmentDetail(c.db,actor(c),c.params.id!))},

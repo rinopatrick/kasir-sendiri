@@ -61,3 +61,15 @@ test('attachment create route gets 4 MiB cap while normal routes retain 1 MiB an
   assert.equal(limited.status,429);assert.equal(limited.json.code,'attachment_rate_limited');
  }finally{await close(server);db.close();rmSync(dataRoot,{recursive:true,force:true});delete process.env.KASIR_DATA_ROOT}
 });
+
+
+test('attachment create abuse guard counts non-replay create operations even when deduplicated',async()=>{
+ const{db,server,dataRoot,port}=await fixture();
+ try{
+  const auth=await ownerAuth(port);sale(db,auth.actor.user.id,auth.actor.device.id);
+  assert.equal((await call(port,'POST','/api/attachments',upload('abuse-seed'),auth)).status,201);
+  for(let i=0;i<19;i+=1){const replayShape=await call(port,'POST','/api/attachments',upload(`abuse-dedupe-${i}`),auth);assert.equal(replayShape.status,201);assert.equal(replayShape.json.deduplicated,true)}
+  const limited=await call(port,'POST','/api/attachments',upload('abuse-21'),auth);
+  assert.equal(limited.status,429);assert.equal(limited.json.code,'attachment_rate_limited');
+ }finally{await close(server);db.close();rmSync(dataRoot,{recursive:true,force:true});delete process.env.KASIR_DATA_ROOT}
+});

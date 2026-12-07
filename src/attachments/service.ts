@@ -313,7 +313,10 @@ function recordIntegrityOnce(db: DatabaseSync, actor: ActorContext, row: Lifecyc
 }
 export function readAttachmentBytes(db: DatabaseSync, actor: ActorContext, id: string, storage: AttachmentStorageRoot): Buffer {
   const row = lifecycleRow(db,id); assertReadable(db,actor,row);
-  if (row.status === 'quarantined' || row.blob_state === 'quarantined') throw new AttachmentError('attachment_quarantined','attachment is quarantined');
+  if (row.status === 'quarantined' || row.blob_state === 'quarantined') {
+    writeAuditEvent(db,{actor,action:'attachment.bytes_read',objectType:'transaction_attachment',objectId:row.id,outcome:'denied',reason:'attachment quarantined'});
+    throw new AttachmentError('attachment_quarantined','attachment is quarantined');
+  }
   if (row.status === 'tombstoned' && readAccess(db,actor,row) !== 'sensitive') throw new AttachmentError('attachment_not_found','attachment not found');
   try {
     const bytes = readVerifiedBlob(storage,{storageKey:String(row.storage_key),sha256:String(row.blob_sha256),byteSize:Number(row.byte_size)});

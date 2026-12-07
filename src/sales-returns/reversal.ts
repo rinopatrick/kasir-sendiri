@@ -1,0 +1,94 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { postBusinessDocument } from '../accounting/journal-service.ts';
+import { consumeApproval, validateApprovalForConsumption } from '../identity/approvals.ts';
+import { evaluateActionPolicy, requireCapability } from '../identity/authorization.ts';
+import { writeAuditEvent } from '../identity/audit.ts';
+import type { ActorContext, ApprovalConsumeInput } from '../identity/types.ts';
+import { canonicalPayloadHash } from '../lib/canonical-json.ts';
+import type { PostingAuditContext, PostingPolicy } from '../posting.ts';
+import { transacted } from '../posting.ts';
+import { buildSalesReturnJournalLines } from './journal.ts';
+import { nextSalesReturnRef } from './refs.ts';
+import type { ReverseSalesReturnInput, ReverseSalesReturnResult } from './types.ts';
+
+function bigintOf(value: unknown): bigint { return typeof value === 'bigint' ? value : BigInt(Number(value)); }
+function assertReason(value: unknown): string {
+  if (typeof value !== 'string' || value.trim() === '' || value.length > 500) throw new TypeError('reason must be non-empty bounded string');
+  return value;
+}
+
+export function reverseSalesReturn(db: DatabaseSync, returnId: string, input: ReverseSalesReturnInput, policy: PostingPolicy, actor: ActorContext, auditContext: PostingAuditContext = {}): ReverseSalesReturnResult {
+  void policy;
+  assertReason(returnId); assertReason(input.idempotencyKey); const reason = assertReason(input.reason);
+  const doc = db.prepare('SELECT * FROM sales_return_documents WHERE id = ? OR ref_id = ?').get(returnId, returnId) as Record<string, unknown> | undefined;
+  if (!doc) throw new Error('return not found');
+  const id = String(doc.id);
+  const locationId = Number(doc.location_id);
+  if (!requireCapability(db, actor, 'sales_return.reverse', { locationId }).allowed) throw new Error('forbidden');
+  if (db.prepare('SELECT 1 FROM sales_return_reversals WHERE return_id = ?').get(id)) throw new Error('return already reversed');
+  const allocation = db.prepare('SELECT * FROM refund_allocations WHERE return_id = ?').get(id) as Record<string, unknown>;
+  const claim = db.prepare('SELECT * FROM refund_repayment_claims WHERE refund_allocation_id = ?').get(String(allocation.id)) as Record<string, unknown> | undefined;
+  if (claim?.status === 'verified') throw new Error('verified claim blocks reversal');
+  const isCash = allocation.settlement_kind === 'drawer_cash_out';
+  let reversalCashSessionId: number | null = null;
+  if (isCash) {
+    reversalCashSessionId = Number(allocation.cash_session_id);
+    const session = db.prepare('SELECT closed_at FROM cash_sessions WHERE id = ?').get(reversalCashSessionId) as { closed_at: string | null } | undefined;
+    if (!session || session.closed_at !== null) throw new Error('return_reversal_session_closed');
+  }
+  const lines = db.prepare('SELECT * FROM sales_return_lines WHERE return_id = ? ORDER BY line_no').all(id) as Array<Record<string, unknown>>;
+  const amountMinor = bigintOf(doc.refund_total_minor);
+  const payload = { actionType: 'sales_return.reverse', version: 'sales-return-reversal-v1', returnId: id, returnRefId: String(doc.ref_id), refundTotalMinor: amountMinor.toString(10), reason, cashSessionId: reversalCashSessionId };
+  const decision = evaluateActionPolicy(db, actor, 'sales_return.reverse', { locationId, amountMinor });
+  if (decision.decision === 'deny') throw new Error('policy denied');
+  let consumeInput: ApprovalConsumeInput | undefined;
+  if (decision.decision === 'require-approval') {
+    if (!input.approval) throw new Error('approval required');
+    consumeInput = { approvalId: input.approval.approvalId, code: input.approval.code, actionType: 'sales_return.reverse', payload, actor, idempotencyKey: `${input.idempotencyKey}:approval-consume`.slice(0, 128) };
+    validateApprovalForConsumption(db, consumeInput);
+  }
+  const journalResult = transacted(db, () => {
+    if (db.prepare('SELECT 1 FROM sales_return_reversals WHERE return_id = ?').get(id)) throw new Error('return already reversed');
+    const reversalRef = nextSalesReturnRef(db, 'RV', locationId);
+    const reversalId = `srr_${randomUUID()}`;
+    const journalLines = buildSalesReturnJournalLines({
+      locationId,
+      ...(isCash ? { cashSessionId: reversalCashSessionId as number } : {}),
+      channelCode: String(allocation.channel_code), bankId: allocation.bank_id === null ? null : Number(allocation.bank_id),
+      cashAmountMinor: isCash ? amountMinor : 0n, externalAmountMinor: isCash ? 0n : amountMinor, inverse: true,
+      lines: lines.map((line) => ({ lineId: String(line.id), itemId: Number(line.item_id), grossReversalMinor: bigintOf(line.gross_reversal_minor), discountReversalMinor: bigintOf(line.discount_reversal_minor), costReversalMinor: bigintOf(line.cost_reversal_minor) })),
+    });
+    return postBusinessDocument(db, {
+      sourceType: 'sales_return', sourceId: `sales_return:${String(doc.ref_id)}`, sourceEventVersion: 2,
+      documentDate: new Date().toISOString().slice(0, 10), idempotencyKey: input.idempotencyKey, actor, payload, lines: journalLines,
+      reversalOf: String(doc.journal_id), ...(input.approval ? { approvalId: input.approval.approvalId } : {}), reason, memo: `sales return reversal ${reversalRef}`,
+      businessWrite: (journalId) => {
+        const movementIds: number[] = [];
+        for (const line of lines) {
+          if (line.inventory_movement_id === null) continue;
+          const original = db.prepare('SELECT * FROM movements WHERE id = ?').get(Number(line.inventory_movement_id)) as Record<string, unknown>;
+          const inverseQty = -Number(original.qty);
+          if (inverseQty < 0) {
+            const stock = db.prepare('SELECT COALESCE(SUM(qty),0) AS qty FROM movements WHERE item_id = ? AND (to_loc = ? OR from_loc = ?)').get(Number(line.item_id), locationId, locationId) as { qty: number };
+            if (Number(stock.qty) + inverseQty < 0) throw new Error('negative stock would result');
+          }
+          movementIds.push(Number(db.prepare(`INSERT INTO movements(type,item_id,qty,from_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,reversal_of,note)
+            VALUES ('reversal',?,?,?,?,?,?,?,?,?,?)`).run(Number(line.item_id), inverseQty, inverseQty < 0 ? locationId : null, reversalRef, actor.deviceId, `${input.idempotencyKey}:line:${line.line_no}:inventory`, actor.userId, original.unit_cost === null ? null : Number(original.unit_cost), Number(line.inventory_movement_id), `sales_return_reversal:${reason}`).lastInsertRowid));
+        }
+        db.prepare(`INSERT INTO sales_return_reversals(id,return_id,ref_id,actor_user_id,actor_device_id,location_id,cash_session_id,reason,journal_id,approval_id,payload_hash,idempotency_key)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(reversalId, id, reversalRef, actor.userId, actor.deviceId, locationId, reversalCashSessionId, reason, journalId, input.approval?.approvalId ?? null, canonicalPayloadHash(payload), input.idempotencyKey);
+        if (claim?.status === 'unverified') {
+          const cancelled = db.prepare(`UPDATE refund_repayment_claims SET status='cancelled', cancelled_by_user_id=?, cancelled_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'), cancellation_reason=?, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status='unverified'`).run(actor.userId, `return reversed: ${reversalRef}`, String(claim.id));
+          if (Number(cancelled.changes) !== 1) throw new Error('claim_not_unverified');
+        }
+        if (consumeInput) consumeApproval(db, consumeInput);
+        writeAuditEvent(db, { actor, action: 'sales_return.reversed', objectType: 'sales_return_reversal', objectId: reversalId, outcome: 'success', approvalId: input.approval?.approvalId, after: { returnId: id, returnRefId: String(doc.ref_id), reversalRefId: reversalRef, journalId, cashSessionId: reversalCashSessionId, inventoryReversalMovementIds: movementIds }, networkContext: auditContext.networkContext });
+      },
+    });
+  });
+  const reversal = db.prepare('SELECT * FROM sales_return_reversals WHERE return_id = ?').get(id) as Record<string, unknown>;
+  const movementRows = db.prepare("SELECT id FROM movements WHERE ref_id = ? AND type='reversal' ORDER BY id").all(String(reversal.ref_id)) as Array<{ id: number }>;
+  const claimNow = db.prepare('SELECT c.status FROM refund_repayment_claims c JOIN refund_allocations a ON a.id=c.refund_allocation_id WHERE a.return_id=?').get(id) as { status: string } | undefined;
+  return { reversalId: String(reversal.id), reversalRefId: String(reversal.ref_id), returnId: id, returnRefId: String(doc.ref_id), journalId: String(reversal.journal_id), inventoryReversalMovementIds: movementRows.map((row) => Number(row.id)), claimStatus: claimNow?.status === 'cancelled' ? 'cancelled' : null, idempotentReplay: journalResult.replay };
+}

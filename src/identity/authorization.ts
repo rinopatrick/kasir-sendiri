@@ -83,6 +83,8 @@ const CASHIER_PERMISSIONS = [
   'drawer.open',
   'drawer.close',
   'sale.create',
+  'sales_return.read',
+  'sales_return.create',
   'attachment.create',
   'attachment.read_own',
   'approval.request',

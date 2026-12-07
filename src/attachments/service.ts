@@ -307,6 +307,7 @@ export function listAttachments(db: DatabaseSync, actor: ActorContext, filter: {
     .all(filter.objectType??null,filter.objectType??null,filter.objectId??null,filter.objectId??null,filter.purpose??null,filter.purpose??null) as unknown as Array<{id:string}>;
   const out: AttachmentDetail[] = [];
   for (const item of rows) { const row=lifecycleRow(db,item.id); if(row!==undefined){ const access=readAccess(db,actor,row); if(access==='sensitive'||(access==='own'&&row.status==='active')) out.push(detail(db,row)); } }
+  writeAuditEvent(db,{actor,action:'attachment.read_metadata',objectType:'transaction_attachment',outcome:'success',after:{count:out.length,filterHash:canonicalPayloadHash({objectType:filter.objectType??null,objectId:filter.objectId??null,purpose:filter.purpose??null})}});
   return out;
 }
 function recordIntegrityOnce(db: DatabaseSync, actor: ActorContext, row: LifecycleRow, error: AttachmentError): void {

@@ -88,3 +88,23 @@ test('attachment create maps full installation storage quota to 507 without bloc
   assert.equal((db.prepare('SELECT total,total_paid FROM sale_documents').get() as {total:number;total_paid:number}).total,100);
  }finally{await close(server);db.close();rmSync(dataRoot,{recursive:true,force:true});delete process.env.KASIR_DATA_ROOT}
 });
+
+
+test('attachment list writes metadata audit and byte reads do not duplicate metadata audit',async()=>{
+ const{db,server,dataRoot,port}=await fixture();
+ try{
+  const auth=await ownerAuth(port);sale(db,auth.actor.user.id,auth.actor.device.id);
+  const created=await call(port,'POST','/api/attachments',upload('audit-shape'),auth);assert.equal(created.status,201);
+  const id=created.json.attachmentId;
+  const beforeList=(db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.read_metadata'").get() as {c:number}).c;
+  const listed=await call(port,'GET','/api/attachments?objectType=sale_document&objectId=sale-api',undefined,auth);assert.equal(listed.status,200);
+  const listAudit=db.prepare("SELECT object_id,after_json FROM audit_events WHERE action='attachment.read_metadata' ORDER BY id DESC LIMIT 1").get() as {object_id:string|null;after_json:string}|undefined;
+  assert.equal((db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.read_metadata'").get() as {c:number}).c,beforeList+1);
+  assert.equal(listAudit?.object_id,null);assert.match(listAudit?.after_json??'',/filterHash/);assert.equal((listAudit?.after_json??'').includes('sale-api'),false);
+  const beforeMetadata=(db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.read_metadata'").get() as {c:number}).c;
+  const beforeBytes=(db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.bytes_read' AND outcome='success'").get() as {c:number}).c;
+  const bytes=await call(port,'GET',`/api/attachments/${id}/bytes`,undefined,auth);assert.equal(bytes.status,200);
+  assert.equal((db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.read_metadata'").get() as {c:number}).c,beforeMetadata);
+  assert.equal((db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.bytes_read' AND outcome='success'").get() as {c:number}).c,beforeBytes+1);
+ }finally{await close(server);db.close();rmSync(dataRoot,{recursive:true,force:true});delete process.env.KASIR_DATA_ROOT}
+});

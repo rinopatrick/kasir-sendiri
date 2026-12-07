@@ -4,7 +4,7 @@ import type { ActorContext } from '../identity/types.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { parseMoneyMinorString } from '../lib/exact-values.ts';
 import { getCustomerReceivableExposure, getReceivableDocumentDetail, getReceivablePaymentDetail, listOpenReceivableItems } from '../receivables/read-models.ts';
-import { postReceivablePayment, receivablePaymentBackdateApprovalPayload, type PostReceivablePaymentInput } from '../receivables/receivable-service.ts';
+import { postReceivablePayment, reverseReceivablePayment, receivablePaymentBackdateApprovalPayload, receivablePaymentReversalApprovalPayload, type PostReceivablePaymentInput, type ReverseReceivablePaymentInput } from '../receivables/receivable-service.ts';
 import { ApiError, type RouteContext, type RouteDefinition, type RouteLocationSelector } from './router.ts';
 
 function actor(c:RouteContext):ActorContext{if(!c.actor)throw new ApiError(401,'unauthenticated','authentication required');return c.actor}
@@ -76,6 +76,46 @@ function handlePostPayment(c:RouteContext){
   paymentApiError(error,input,a);
  }
 }
+function reversalBody(body:unknown):ReverseReceivablePaymentInput{
+ if(typeof body!=='object'||body===null||Array.isArray(body))throw new TypeError('request body must be an object');
+ const b=body as Record<string,unknown>,allowed=new Set(['reason','mirrorOriginalTenders','collectionContext','locationId','deviceId','cashSessionId','approvalId','approvalCode','idempotencyKey']);
+ for(const k of Object.keys(b))if(!allowed.has(k))throw new TypeError(`request body contains unknown key ${k}`);
+ const text=(k:string)=>{const v=b[k];if(typeof v!=='string'||v.trim()==='')throw new TypeError(`${k} must be non-empty string`);return v};
+ const numOrNull=(k:string)=>{const v=b[k];if(v===undefined||v===null)return null;if(!Number.isSafeInteger(v)||(v as number)<=0)throw new TypeError(`${k} must be positive integer`);return v as number};
+ const locationId=b.locationId;if(!Number.isSafeInteger(locationId)||(locationId as number)<=0)throw new TypeError('locationId must be positive integer');
+ const collectionContext=text('collectionContext');if(collectionContext!=='counter'&&collectionContext!=='backoffice')throw new TypeError('collectionContext invalid');
+ for(const k of ['approvalId','approvalCode']){const v=b[k];if(v!==undefined&&v!==null&&typeof v!=='string')throw new TypeError(`${k} must be string or null`)}
+ return{reason:text('reason'),mirrorOriginalTenders:b.mirrorOriginalTenders as true,collectionContext:collectionContext as 'counter'|'backoffice',locationId:locationId as number,deviceId:text('deviceId'),cashSessionId:numOrNull('cashSessionId'),approvalId:b.approvalId===undefined?null:b.approvalId as string|null,approvalCode:b.approvalCode===undefined?null:b.approvalCode as string|null,idempotencyKey:text('idempotencyKey')};
+}
+function reversalApiError(error:unknown,c:RouteContext,input?:ReverseReceivablePaymentInput,actorContext?:ActorContext):never{
+ if(!(error instanceof Error))throw error;const m=error.message;
+ if(m==='access denied'||m.includes('location scope mismatch'))throw new ApiError(403,'forbidden','access denied');
+ if(m==='approval required'){
+  const details=input!==undefined&&actorContext!==undefined?{approvalRequest:{actionType:'piutang.payment.reverse',reason:input.reason,payload:receivablePaymentReversalApprovalPayload(c.db,c.params.id!,input,actorContext.userId)}}:{};
+  throw new ApiError(409,'approval_required','approval required by policy for payment reversal',details);
+ }
+ if(m==='reversal policy blocked')throw new ApiError(409,'policy_blocked','reversal policy blocked');
+ if(m==='idempotency key conflict')throw new ApiError(409,'conflict','idempotency key conflict');
+ if(m==='receivable payment already reversed')throw new ApiError(409,'already_reversed','receivable payment already reversed');
+ if(m==='reversal target must be an original payment')throw new ApiError(409,'invalid_state',m);
+ if(m==='approval evidence incomplete')throw new ApiError(400,'validation',m);
+ if(m.includes('drawer session')||m.includes('drawer channel'))throw new ApiError(409,'drawer_invalid',m);
+ if(m.includes('not found'))throw new ApiError(404,'not_found',m);
+ if(m.startsWith('approval')||m.includes('approval '))throw new ApiError(409,'approval_invalid',m);
+ throw new ApiError(400,'validation',m.length<180?m:'invalid request');
+}
+function handleReversePayment(c:RouteContext){
+ const a=actor(c);let input:ReverseReceivablePaymentInput|undefined;
+ try{
+  input=reversalBody(c.body);
+  const result=reverseReceivablePayment(c.db,c.params.id!,input,a);
+  return{status:result.replay?200:201,body:result};
+ }catch(error){
+  writeAuditEvent(c.db,{actor:a,action:'receivable.payment_reversal_denied',objectType:'receivable_payment',objectId:c.params.id??null,...(input?.approvalId?{approvalId:input.approvalId}:{}),...(input?.idempotencyKey?{correlationId:input.idempotencyKey}:{}),networkContext:c.networkContext,outcome:error instanceof Error&&(error.message==='access denied'||error.message==='approval required'||error.message==='reversal policy blocked')?'denied':'error',reason:error instanceof Error?error.message.slice(0,180):'unknown error',after:{targetPaymentId:c.params.id??null,idempotencyKey:input?.idempotencyKey??null,collectionContext:input?.collectionContext??null,locationId:input?.locationId??null}});
+  reversalApiError(error,c,input,a);
+ }
+}
+
 const createPaymentLocation:RouteLocationSelector=({body})=>{if(typeof body==='object'&&body!==null&&!Array.isArray(body)){const v=(body as Record<string,unknown>).locationId;if(Number.isSafeInteger(v))return v as number}return undefined};
 
 const documentLocation:RouteLocationSelector=({db,params})=>{const r=db.prepare('SELECT origin_location_id FROM receivable_documents WHERE id=?').get(params.id) as {origin_location_id:number}|undefined;return r?Number(r.origin_location_id):undefined};
@@ -85,6 +125,7 @@ const openItemsLocation:RouteLocationSelector=({request})=>{const raw=new URL(re
 export function receivablesRoutes():RouteDefinition[]{
  return[
   {method:'POST',path:'/api/piutang/payments',permission:'piutang.payment.create',auth:'required',csrf:true,location:createPaymentLocation,handler:handlePostPayment},
+  {method:'POST',path:'/api/piutang/payments/:id/reverse',permission:'piutang.payment.reverse',auth:'required',csrf:true,location:paymentLocations,handler:handleReversePayment},
   route('GET','/api/piutang/open-items',c=>handle(()=>{
    const a=actor(c),query=q(c),explicit=num(query.get('originLocationId'));
    const locations=scopedLocations(c.db,a,explicit);

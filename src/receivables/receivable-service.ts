@@ -11,7 +11,7 @@ import { moneyMinorFromUnits } from '../lib/exact-values.ts';
 import { exactSqliteBigInt } from '../lib/sqlite-bigint.ts';
 import { classifyPostingRequest, executePosting } from '../posting.ts';
 import { calculatePaymentTotals } from './allocation.ts';
-import { buildReceivablePaymentJournalLines } from './payment-journal.ts';
+import { buildReceivablePaymentJournalLines, buildReceivablePaymentReversalJournalLines } from './payment-journal.ts';
 
 export interface ReceivablePaymentTenderInput {
   readonly channelCode: string;
@@ -617,6 +617,505 @@ export function postReceivablePayment(
       cashChangeMinor: totals.cashChangeMinor.units.toString(10),
       totalAllocatedMinor: totals.totalAllocatedMinor.units.toString(10),
       outstandingByReceivableId: outstandingAfterCommit(db, normalized.allocations.map((allocation) => allocation.receivableId)),
+    };
+  });
+
+  return Object.freeze({ ...posted, replay: requestState === 'replay' });
+}
+
+
+export interface ReverseReceivablePaymentInput {
+  readonly reason: string;
+  readonly mirrorOriginalTenders: true;
+  readonly collectionContext: 'counter' | 'backoffice';
+  readonly locationId: number;
+  readonly deviceId: string;
+  readonly cashSessionId?: number | null;
+  readonly approvalId?: string | null;
+  readonly approvalCode?: string | null;
+  readonly idempotencyKey: string;
+}
+
+export interface ReceivableReversalTenderResult {
+  readonly lineNo: number;
+  readonly channelCode: string;
+  readonly custody: ChannelCustody;
+  readonly bankId: number | null;
+  readonly grossMinor: string;
+  readonly changeMinor: string;
+  readonly settlementBankId: number | null;
+  readonly settlementReference: string | null;
+}
+
+export interface ReverseReceivablePaymentResult {
+  readonly reversalPaymentId: string;
+  readonly reversalPaymentNo: string;
+  readonly reversedPaymentId: string;
+  readonly journalId: string;
+  readonly replay: boolean;
+  readonly totalTenderedMinor: string;
+  readonly cashChangeMinor: string;
+  readonly totalAllocatedMinor: string;
+  readonly outstandingByReceivableId: Readonly<Record<string, string>>;
+  readonly tenders: readonly ReceivableReversalTenderResult[];
+}
+
+interface NormalizedReversalInput {
+  readonly reason: string;
+  readonly mirrorOriginalTenders: true;
+  readonly collectionContext: 'counter' | 'backoffice';
+  readonly locationId: number;
+  readonly deviceId: string;
+  readonly cashSessionId: number | null;
+  readonly receivedAt: string;
+  readonly approvalId: string | null;
+  readonly approvalCode: string | null;
+  readonly idempotencyKey: string;
+}
+
+interface OriginalPaymentTender {
+  readonly lineNo: number;
+  readonly channelCode: string;
+  readonly custody: ChannelCustody;
+  readonly bankId: number | null;
+  readonly grossMinor: bigint;
+  readonly changeMinor: bigint;
+  readonly settlementBankId: number | null;
+  readonly settlementReference: string | null;
+}
+
+interface OriginalPaymentAllocation {
+  readonly receivableId: string;
+  readonly amountMinor: bigint;
+  readonly originLocationId: number;
+}
+
+interface OriginalPaymentPlan {
+  readonly paymentId: string;
+  readonly paymentNo: string;
+  readonly customerId: string;
+  readonly collectionContext: 'counter' | 'backoffice';
+  readonly journalId: string;
+  readonly totalAllocatedMinor: bigint;
+  readonly tenders: readonly OriginalPaymentTender[];
+  readonly allocations: readonly OriginalPaymentAllocation[];
+}
+
+const REVERSAL_INPUT_KEYS = new Set(['reason', 'mirrorOriginalTenders', 'collectionContext', 'locationId', 'deviceId', 'cashSessionId', 'approvalId', 'approvalCode', 'idempotencyKey']);
+
+function normalizeReversalInput(input: ReverseReceivablePaymentInput): NormalizedReversalInput {
+  if (typeof input !== 'object' || input === null) throw new TypeError('receivable payment reversal input must be object');
+  assertNoUnknownKeys(input, REVERSAL_INPUT_KEYS, 'receivable payment reversal input');
+  assertText(input.reason, 'reason', 500);
+  if (input.mirrorOriginalTenders !== true) throw new Error('mirrorOriginalTenders must be true; custom reversal tenders are forbidden');
+  if (input.collectionContext !== 'counter' && input.collectionContext !== 'backoffice') throw new TypeError('collectionContext invalid');
+  assertPositiveId(input.locationId, 'locationId');
+  assertText(input.deviceId, 'deviceId');
+  if (input.cashSessionId !== undefined && input.cashSessionId !== null) assertPositiveId(input.cashSessionId, 'cashSessionId');
+  assertText(input.idempotencyKey, 'idempotencyKey', 180);
+  return Object.freeze({
+    reason: input.reason.trim(),
+    mirrorOriginalTenders: true,
+    collectionContext: input.collectionContext,
+    locationId: input.locationId,
+    deviceId: input.deviceId,
+    cashSessionId: input.cashSessionId ?? null,
+    receivedAt: new Date().toISOString().slice(0, 10),
+    approvalId: optionalText(input.approvalId, 'approvalId', 200),
+    approvalCode: optionalText(input.approvalCode, 'approvalCode', 32),
+    idempotencyKey: input.idempotencyKey,
+  });
+}
+
+function readBigMany(db: DatabaseSync, sql: string, ...params: SQLInputValue[]): Array<Record<string, unknown>> {
+  const statement = db.prepare(sql);
+  statement.setReadBigInts(true);
+  return statement.all(...params) as Array<Record<string, unknown>>;
+}
+
+function nullableId(value: unknown): number | null {
+  return value === null || value === undefined ? null : Number(value);
+}
+
+function readReversalTarget(db: DatabaseSync, paymentId: string): OriginalPaymentPlan {
+  assertText(paymentId, 'paymentId');
+  const row = readBigOne(db, `
+    SELECT id, payment_no, customer_id, document_kind, collection_context, journal_id, total_allocated_minor
+    FROM receivable_payment_documents WHERE id = ?
+  `, paymentId);
+  if (!row) throw new Error('receivable payment not found');
+  if (String(row.document_kind) !== 'payment') throw new Error('reversal target must be an original payment');
+  const existing = db.prepare("SELECT id FROM receivable_payment_documents WHERE reversal_of_payment_id = ? AND document_kind = 'reversal'").get(paymentId) as { id: string } | undefined;
+  if (existing) throw new Error('receivable payment already reversed');
+  const tenders = readBigMany(db, `
+    SELECT line_no, channel_code, custody, bank_id, gross_minor, change_minor, settlement_bank_id, settlement_reference
+    FROM receivable_payment_tenders WHERE payment_document_id = ? ORDER BY line_no
+  `, paymentId).map((tender) => Object.freeze({
+    lineNo: Number(tender.line_no),
+    channelCode: String(tender.channel_code),
+    custody: String(tender.custody) as ChannelCustody,
+    bankId: nullableId(tender.bank_id),
+    grossMinor: exactSqliteBigInt(tender.gross_minor, 'original tender gross'),
+    changeMinor: exactSqliteBigInt(tender.change_minor, 'original tender change'),
+    settlementBankId: nullableId(tender.settlement_bank_id),
+    settlementReference: tender.settlement_reference === null || tender.settlement_reference === undefined ? null : String(tender.settlement_reference),
+  }));
+  const allocations = readBigMany(db, `
+    SELECT receivable_id, amount_minor, origin_location_id FROM receivable_payment_allocations
+    WHERE payment_document_id = ? AND allocation_type = 'payment' ORDER BY line_no
+  `, paymentId).map((allocation) => Object.freeze({
+    receivableId: String(allocation.receivable_id),
+    amountMinor: exactSqliteBigInt(allocation.amount_minor, 'original allocation amount'),
+    originLocationId: Number(allocation.origin_location_id),
+  }));
+  if (tenders.length === 0 || allocations.length === 0) throw new Error('original payment facts incomplete');
+  return Object.freeze({
+    paymentId,
+    paymentNo: String(row.payment_no),
+    customerId: String(row.customer_id),
+    collectionContext: String(row.collection_context) as 'counter' | 'backoffice',
+    journalId: String(row.journal_id),
+    totalAllocatedMinor: exactSqliteBigInt(row.total_allocated_minor, 'original allocated total'),
+    tenders: Object.freeze(tenders),
+    allocations: Object.freeze(allocations),
+  });
+}
+
+interface MirroredReversalTender {
+  readonly lineNo: number;
+  readonly channelCode: string;
+  readonly custody: ChannelCustody;
+  readonly bankId: number | null;
+  readonly grossMinor: bigint;
+  readonly settlementBankId: number | null;
+}
+
+function mirrorOriginalTendersForReversal(original: OriginalPaymentPlan): readonly MirroredReversalTender[] {
+  let lineNo = 0;
+  const mirrored: MirroredReversalTender[] = [];
+  for (const tender of original.tenders) {
+    const netMinor = tender.grossMinor - tender.changeMinor;
+    if (netMinor < 0n) throw new Error('original payment tender facts are inconsistent');
+    if (netMinor === 0n) continue;
+    lineNo += 1;
+    mirrored.push(Object.freeze({ lineNo, channelCode: tender.channelCode, custody: tender.custody, bankId: tender.bankId, grossMinor: netMinor, settlementBankId: tender.settlementBankId }));
+  }
+  const total = mirrored.reduce((sum, tender) => sum + tender.grossMinor, 0n);
+  if (total !== original.totalAllocatedMinor || mirrored.length === 0) throw new Error('original payment net tender facts are inconsistent');
+  return Object.freeze(mirrored);
+}
+
+function reversalOperationPayload(paymentId: string, input: NormalizedReversalInput): Record<string, unknown> {
+  return {
+    targetPaymentId: paymentId,
+    reason: input.reason,
+    mirrorOriginalTenders: input.mirrorOriginalTenders,
+    collectionContext: input.collectionContext,
+    locationId: input.locationId,
+    deviceId: input.deviceId,
+    cashSessionId: input.cashSessionId,
+  };
+}
+
+function buildReversalApprovalPayload(input: NormalizedReversalInput, target: OriginalPaymentPlan, actorUserId: string, inputHash: string): Record<string, unknown> {
+  return {
+    actionType: 'piutang.payment.reverse',
+    version: 'receivable-payment-reversal-v1',
+    paymentId: target.paymentId,
+    customerId: target.customerId,
+    collectionContext: input.collectionContext,
+    locationId: input.locationId,
+    deviceId: input.deviceId,
+    actorUserId,
+    totalAllocatedMinor: target.totalAllocatedMinor.toString(10),
+    inputHash,
+  };
+}
+
+export function receivablePaymentReversalApprovalPayload(db: DatabaseSync, paymentId: string, input: ReverseReceivablePaymentInput, actorUserId: string): Record<string, unknown> {
+  const normalized = normalizeReversalInput(input);
+  const target = readReversalTarget(db, paymentId);
+  return buildReversalApprovalPayload(normalized, target, actorUserId, canonicalPayloadHash(reversalOperationPayload(paymentId, normalized)));
+}
+
+function reversalTenderResult(tender: MirroredReversalTender): ReceivableReversalTenderResult {
+  return Object.freeze({
+    lineNo: tender.lineNo,
+    channelCode: tender.channelCode,
+    custody: tender.custody,
+    bankId: tender.bankId,
+    grossMinor: tender.grossMinor.toString(10),
+    changeMinor: '0',
+    settlementBankId: tender.settlementBankId,
+    settlementReference: null,
+  });
+}
+
+function validateReversalCashSession(db: DatabaseSync, input: NormalizedReversalInput, requiresDrawer: boolean): number | null {
+  if (input.collectionContext === 'backoffice') {
+    if (input.cashSessionId !== null) throw new Error('backoffice reversal cannot use drawer session');
+    return null;
+  }
+  if (input.cashSessionId !== null) {
+    const session = openDrawerSessionRow(db, input.cashSessionId);
+    if (Number(session.location_id) !== input.locationId) throw new Error('drawer session location mismatch');
+    if (String(session.device_id) !== input.deviceId) throw new Error('drawer session device mismatch');
+    return input.cashSessionId;
+  }
+  if (requiresDrawer) throw new Error('open drawer session required for cash reversal');
+  return null;
+}
+
+export function reverseReceivablePayment(
+  db: DatabaseSync,
+  paymentId: string,
+  input: ReverseReceivablePaymentInput,
+  actorContext: ActorContext,
+): ReverseReceivablePaymentResult {
+  const normalized = normalizeReversalInput(input);
+  if (typeof actorContext !== 'object' || actorContext === null) throw new TypeError('actor context is required');
+  if (normalized.collectionContext === 'counter' && actorContext.deviceType !== 'counter') throw new Error('counter receivable payment reversal requires a counter device');
+  if (normalized.collectionContext === 'backoffice' && actorContext.deviceType === 'counter') throw new Error('backoffice receivable payment reversal requires a non-counter device');
+  if (actorContext.deviceId !== normalized.deviceId) throw new Error('reversal device does not match actor device');
+  if (actorContext.locationId !== null && actorContext.locationId !== normalized.locationId) throw new Error('reversal location does not match actor location');
+  if (normalized.collectionContext === 'counter' && actorContext.locationId !== normalized.locationId) throw new Error('reversal location does not match actor location');
+  if ((normalized.approvalId === null) !== (normalized.approvalCode === null)) throw new Error('approval evidence incomplete');
+
+  const access = requireCapability(db, actorContext, 'piutang.payment.reverse', { locationId: normalized.locationId });
+  if (!access.allowed) throw new Error('access denied');
+
+  const { approvalCode: _approvalCodeForEvidence, receivedAt: _serverDerivedReceivedAt, ...idempotentInput } = normalized;
+  const idempotencyPayload = { op: 'receivable-payment-reversal', actorUserId: actorContext.userId, targetPaymentId: paymentId, input: idempotentInput };
+  const requestState = classifyPostingRequest(db, normalized.idempotencyKey, idempotencyPayload);
+  if (requestState === 'conflict') throw new Error('idempotency key conflict');
+
+  const targetOutsideTransaction = requestState === 'replay' ? null : readReversalTarget(db, paymentId);
+  if (targetOutsideTransaction !== null && targetOutsideTransaction.collectionContext !== normalized.collectionContext) throw new Error('reversal collection context must match original payment');
+  const operationPayload = reversalOperationPayload(paymentId, normalized);
+  const reversalInputHash = canonicalPayloadHash(operationPayload);
+  const reversalPolicy = requestState === 'replay' || targetOutsideTransaction === null
+    ? { decision: 'allow' as const, ruleId: null, reason: 'reversal replay does not create a new business effect' }
+    : evaluateActionPolicy(db, actorContext, 'piutang.payment.reverse', { locationId: normalized.locationId, amountMinor: targetOutsideTransaction.totalAllocatedMinor });
+  if (requestState !== 'replay' && reversalPolicy.decision === 'deny') throw new Error('reversal policy blocked');
+  if (requestState !== 'replay' && reversalPolicy.decision === 'require-approval' && normalized.approvalId === null) throw new Error('approval required');
+
+  const approvalPayloadValue = targetOutsideTransaction === null ? {} : buildReversalApprovalPayload(normalized, targetOutsideTransaction, actorContext.userId, reversalInputHash);
+  let approvalConsumeInput = null as null | { approvalId: string; code: string; actionType: string; payload: Record<string, unknown>; actor: ActorContext; idempotencyKey: string };
+  if (normalized.approvalId !== null && normalized.approvalCode !== null && targetOutsideTransaction !== null) {
+    assertApprovalActorBinding(db, actorContext, normalized.approvalId);
+    approvalConsumeInput = { approvalId: normalized.approvalId, code: normalized.approvalCode, actionType: 'piutang.payment.reverse', payload: approvalPayloadValue, actor: actorContext, idempotencyKey: `${normalized.idempotencyKey}:approval` };
+    if (requestState === 'absent') validateApprovalForConsumption(db, approvalConsumeInput);
+  }
+
+  const posted = executePosting(db, normalized.idempotencyKey, idempotencyPayload, () => {
+    const target = readReversalTarget(db, paymentId);
+    if (target.collectionContext !== normalized.collectionContext) throw new Error('reversal collection context must match original payment');
+    const mirroredTenders = mirrorOriginalTendersForReversal(target);
+    const requiresDrawer = target.tenders.some((tender) => tender.custody === 'cash_drawer' || tender.changeMinor > 0n);
+    const cashSessionId = validateReversalCashSession(db, normalized, requiresDrawer);
+    if (approvalConsumeInput !== null) consumeApproval(db, approvalConsumeInput);
+
+    const reversalPaymentId = `rprev_${randomUUID()}`;
+    const reversalPaymentNo = `PTG-R-${randomUUID()}`;
+    const policySnapshot = {
+      schema: 'receivable-payment-reversal-policy-v1',
+      collectionContext: normalized.collectionContext,
+      mirrorOriginalTenders: true,
+      reversalPolicy: {
+        decision: reversalPolicy.decision,
+        ruleId: reversalPolicy.ruleId,
+        requiresApproval: reversalPolicy.decision === 'require-approval',
+        amountMinor: target.totalAllocatedMinor.toString(10),
+        locationId: normalized.locationId,
+      },
+      drawerPolicy: { cashDrawerRequired: requiresDrawer, ...(cashSessionId === null ? {} : { cashSessionId }), decision: requiresDrawer && cashSessionId === null ? 'deny' : 'allow' },
+      approvalId: normalized.approvalId,
+      policyVersionHash: canonicalPayloadHash({ schema: 'receivable-payment-reversal-policy-v1', actionType: 'piutang.payment.reverse', mirrorOriginalTenders: true }),
+      inputHash: reversalInputHash,
+      evaluatedAt: new Date().toISOString(),
+    };
+    const policySnapshotHash = canonicalPayloadHash(policySnapshot);
+    const journal = buildReceivablePaymentReversalJournalLines({
+      locationId: normalized.locationId,
+      cashSessionId,
+      tenders: target.tenders.map((tender) => ({
+        channelCode: tender.channelCode,
+        custody: tender.custody,
+        grossMinor: tender.grossMinor,
+        changeMinor: tender.changeMinor,
+        ...((tender.settlementBankId ?? tender.bankId) === null ? {} : { bankId: (tender.settlementBankId ?? tender.bankId) as number }),
+      })),
+      allocations: target.allocations.map((allocation) => ({
+        receivableId: allocation.receivableId,
+        amountMinor: allocation.amountMinor,
+        counterpartyType: 'customer',
+        counterpartyId: target.customerId,
+        originLocationId: allocation.originLocationId,
+      })),
+    });
+
+    let insertedJournalId: string | null = null;
+    const journalResult = postBusinessDocument(db, {
+      sourceType: 'receivable_payment_reversal',
+      sourceId: `receivable_payment_reversal:${reversalPaymentId}`,
+      sourceEventVersion: 1,
+      documentDate: normalized.receivedAt,
+      idempotencyKey: normalized.idempotencyKey,
+      actor: actorContext,
+      ...(normalized.approvalId === null ? {} : { approvalId: normalized.approvalId }),
+      reversalOf: target.journalId,
+      payload: {
+        schema: 'receivable-payment-reversal-v1',
+        reversalPaymentId,
+        reversalPaymentNo,
+        reversedPaymentId: target.paymentId,
+        reversedPaymentNo: target.paymentNo,
+        reversedJournalId: target.journalId,
+        customerId: target.customerId,
+        collectionContext: normalized.collectionContext,
+        locationId: normalized.locationId,
+        deviceId: normalized.deviceId,
+        cashSessionId,
+        receivedAt: normalized.receivedAt,
+        mirrorOriginalTenders: true,
+        tenders: mirroredTenders.map((tender) => ({
+          channelCode: tender.channelCode,
+          custody: tender.custody,
+          bankId: tender.bankId,
+          settlementBankId: tender.settlementBankId,
+          grossMinor: tender.grossMinor.toString(10),
+          changeMinor: '0',
+          settlementReference: null,
+        })),
+        allocations: target.allocations.map((allocation) => ({ receivableId: allocation.receivableId, amountMinor: allocation.amountMinor.toString(10) })),
+        operationPayload,
+        approvalId: normalized.approvalId,
+        policySnapshotHash,
+      },
+      lines: [...journal.lines],
+      reason: normalized.reason,
+      memo: `reversal of receivable payment ${target.paymentNo}`,
+      businessWrite: (journalId) => {
+        insertedJournalId = journalId;
+        db.prepare(`
+          INSERT INTO receivable_payment_documents(
+            id, payment_no, customer_id, document_kind, reversal_of_payment_id, collection_context, received_at,
+            location_id, device_id, cash_session_id, overpayment_outcome,
+            payment_policy_snapshot_json, payment_policy_snapshot_hash,
+            total_tendered_minor, cash_change_minor, total_allocated_minor,
+            settlement_reference, reason, approval_id, journal_id,
+            actor_user_id, actor_session_id, actor_device_id, actor_location_id, idempotency_key
+          ) VALUES (?, ?, ?, 'reversal', ?, ?, ?, ?, ?, ?, 'none', ?, ?, ?, 0, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).run(
+          reversalPaymentId,
+          reversalPaymentNo,
+          target.customerId,
+          target.paymentId,
+          normalized.collectionContext,
+          normalized.receivedAt,
+          normalized.locationId,
+          normalized.deviceId,
+          cashSessionId,
+          JSON.stringify(policySnapshot),
+          policySnapshotHash,
+          target.totalAllocatedMinor,
+          target.totalAllocatedMinor,
+          normalized.reason,
+          normalized.approvalId,
+          journalId,
+          actorContext.userId,
+          actorContext.sessionId,
+          actorContext.deviceId,
+          actorContext.locationId,
+          normalized.idempotencyKey,
+        );
+
+        const insertTender = db.prepare(`
+          INSERT INTO receivable_payment_tenders(
+            id, payment_document_id, line_no, channel_code, custody, bank_id, gross_minor,
+            change_minor, settlement_bank_id, settlement_reference, settlement_status, idempotency_key
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, 'unverified', ?)
+        `);
+        for (const tender of mirroredTenders) {
+          insertTender.run(
+            `rprt_${randomUUID()}`,
+            reversalPaymentId,
+            tender.lineNo,
+            tender.channelCode,
+            tender.custody,
+            tender.bankId,
+            tender.grossMinor,
+            tender.settlementBankId,
+            `${normalized.idempotencyKey}:tender:${tender.lineNo}`,
+          );
+        }
+
+        const insertAllocation = db.prepare(`
+          INSERT INTO receivable_payment_allocations(
+            id, payment_document_id, line_no, receivable_id, allocation_type, amount_minor,
+            origin_location_id, journal_line_no, idempotency_key
+          ) VALUES (?, ?, ?, ?, 'reversal', ?, ?, ?, ?)
+        `);
+        target.allocations.forEach((allocation, index) => {
+          insertAllocation.run(
+            `rpra_${randomUUID()}`,
+            reversalPaymentId,
+            index + 1,
+            allocation.receivableId,
+            allocation.amountMinor,
+            allocation.originLocationId,
+            journal.allocationJournalLineNumbers[index],
+            `${normalized.idempotencyKey}:allocation:${index + 1}`,
+          );
+        });
+      },
+    });
+    if (journalResult.replay || insertedJournalId === null) throw new Error('receivable payment reversal journal evidence missing');
+
+    const storedReversal = db.prepare('SELECT recorded_at FROM receivable_payment_documents WHERE id = ?').get(reversalPaymentId) as { recorded_at: string };
+    writeAuditEvent(db, {
+      actor: actorContext,
+      action: 'receivable.payment_reversed',
+      objectType: 'receivable_payment',
+      objectId: reversalPaymentId,
+      outcome: 'success',
+      ...(normalized.approvalId === null ? {} : { approvalId: normalized.approvalId }),
+      correlationId: normalized.idempotencyKey,
+      after: {
+        reversalPaymentId,
+        reversalPaymentNo,
+        reversedPaymentId: target.paymentId,
+        reversedPaymentNo: target.paymentNo,
+        customerId: target.customerId,
+        journalId: insertedJournalId,
+        reversedJournalId: target.journalId,
+        collectionContext: normalized.collectionContext,
+        locationId: normalized.locationId,
+        cashSessionId,
+        totalTenderedMinor: target.totalAllocatedMinor.toString(10),
+        cashChangeMinor: '0',
+        totalAllocatedMinor: target.totalAllocatedMinor.toString(10),
+        allocationCount: target.allocations.length,
+        reason: normalized.reason,
+        policySnapshotHash,
+        receivedAt: normalized.receivedAt,
+        recordedAt: storedReversal.recorded_at,
+        approvalId: normalized.approvalId,
+        idempotencyKey: normalized.idempotencyKey,
+      },
+    });
+
+    return {
+      reversalPaymentId,
+      reversalPaymentNo,
+      reversedPaymentId: target.paymentId,
+      journalId: insertedJournalId,
+      replay: false,
+      totalTenderedMinor: target.totalAllocatedMinor.toString(10),
+      cashChangeMinor: '0',
+      totalAllocatedMinor: target.totalAllocatedMinor.toString(10),
+      outstandingByReceivableId: outstandingAfterCommit(db, target.allocations.map((allocation) => allocation.receivableId)),
+      tenders: mirroredTenders.map(reversalTenderResult),
     };
   });
 

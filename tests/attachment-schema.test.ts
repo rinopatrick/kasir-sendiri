@@ -112,3 +112,35 @@ INSERT INTO migration_failure_injection VALUES (1);`),
   }
   db.close();
 });
+
+test('attachment immutable triggers block destructive or immutable-field mutation while allowing lifecycle projection updates', () => {
+  const db = openDb();
+  db.exec(`
+    INSERT INTO locations(id, name, code) VALUES (1, 'Utama', 'UTM');
+    INSERT INTO attachment_blobs(sha256, byte_size, mime_type, storage_key, state, first_seen_at, first_uploaded_by)
+    VALUES ('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 3, 'image/jpeg', 'objects/aa/aa/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'active', '2026-01-01T00:00:00.000Z', 'user-1');
+    INSERT INTO attachments(id, blob_sha256, original_filename, mime_type, byte_size, capture_source, normalization_json, status, uploaded_at, uploaded_by, location_id, upload_idempotency_key)
+    VALUES ('att-1', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'proof.jpg', 'image/jpeg', 3, 'file_picker', '{}', 'active', '2026-01-01T00:00:00.000Z', 'user-1', 1, 'upload-1');
+    INSERT INTO attachment_links(attachment_id, object_type, object_id, purpose, linked_at, linked_by, link_idempotency_key)
+    VALUES ('att-1', 'sale_document', 'sale-1', 'transaction_document', '2026-01-01T00:00:00.000Z', 'user-1', 'link-1');
+    INSERT INTO attachment_events(occurred_at, attachment_id, event_type, actor_user_id, payload_json)
+    VALUES ('2026-01-01T00:00:00.000Z', 'att-1', 'created', 'user-1', '{}');
+  `);
+
+  assert.throws(() => db.prepare('DELETE FROM attachment_blobs WHERE sha256 = ?').run('aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), /immutable/i);
+  assert.throws(() => db.prepare('DELETE FROM attachments WHERE id = ?').run('att-1'), /immutable|tombstone/i);
+  assert.throws(() => db.prepare('DELETE FROM attachment_links WHERE attachment_id = ?').run('att-1'), /immutable|tombstone/i);
+  assert.throws(() => db.prepare('DELETE FROM attachment_events WHERE attachment_id = ?').run('att-1'), /immutable/i);
+  assert.throws(() => db.prepare('UPDATE attachment_blobs SET storage_key = ? WHERE sha256 = ?').run('objects/evil', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'), /immutable/i);
+  assert.throws(() => db.prepare('UPDATE attachments SET blob_sha256 = ? WHERE id = ?').run('bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 'att-1'), /immutable/i);
+  assert.throws(() => db.prepare('UPDATE attachment_links SET object_id = ? WHERE attachment_id = ?').run('sale-2', 'att-1'), /immutable/i);
+  assert.throws(() => db.prepare('UPDATE attachment_events SET payload_json = ? WHERE attachment_id = ?').run('{"tampered":true}', 'att-1'), /immutable/i);
+
+  db.prepare("UPDATE attachment_blobs SET state = 'quarantined', quarantined_at = ?, quarantined_by = ?, quarantine_reason = ? WHERE sha256 = ?")
+    .run('2026-01-02T00:00:00.000Z', 'owner-1', 'suspect', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+  db.prepare("UPDATE attachments SET status = 'tombstoned', review_state = 'rejected', reviewed_at = ?, reviewed_by = ?, review_reason = ?, tombstoned_at = ?, tombstoned_by = ?, tombstone_reason = ? WHERE id = ?")
+    .run('2026-01-02T00:00:00.000Z', 'owner-1', 'not evidence', '2026-01-03T00:00:00.000Z', 'owner-1', 'sensitive capture', 'att-1');
+  assert.equal((db.prepare('SELECT state FROM attachment_blobs').get() as { state: string }).state, 'quarantined');
+  assert.equal((db.prepare('SELECT status FROM attachments').get() as { status: string }).status, 'tombstoned');
+  db.close();
+});

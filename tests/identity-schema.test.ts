@@ -37,7 +37,7 @@ test('schema v7 creates auth and audit tables with immutable audit triggers', ()
   const db = new DatabaseSync(':memory:');
   applyMigrations(db);
   const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  assert.equal(version.user_version, 14);
+  assert.equal(version.user_version, 15);
   for (const table of ['auth_users', 'auth_roles', 'auth_sessions', 'auth_devices', 'approvals', 'audit_events']) {
     assert.ok(db.prepare('SELECT name FROM sqlite_master WHERE type = \'table\' AND name = ?').get(table), table);
   }

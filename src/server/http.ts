@@ -36,7 +36,7 @@ import {
 } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext, IssuedSession } from '../identity/types.ts';
 import { PostingPermissionError, type Actor, type PostingAuditContext, type PostingPolicy } from '../posting.ts';
-import { buildSalePriceOverrideApprovalInput, closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, SaleApprovalRequiredError, SaleCreditApprovalRequiredError, SalePolicyDeniedError, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
+import { buildSalePriceOverrideApprovalInput, closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, SaleApprovalRequiredError, SaleCreditApprovalRequiredError, SaleCreditPolicyBlockedError, SalePolicyDeniedError, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { postExactSaleDocument, type ExactSaleDocumentLineInput, type ExactSaleDocumentPaymentInput, type SaleCreditContractInput } from '../receivables/sale-credit.ts';
 import { parseExactDecimal } from '../lib/exact-number.ts';
 import { exactValuesEqual, formatMoneyMinorString, formatPercentString, formatQuantityString, moneyMinorFromExactDecimal, parseMoneyMinorString, parsePercentString, parseQuantityString, percentFromExactDecimal, quantityFromExactDecimal } from '../lib/exact-values.ts';
@@ -1388,7 +1388,10 @@ function exactSaleContract(body: Record<string, unknown>): {
     if (typeof payment.channelCode !== 'string' || payment.channelCode.trim() === '') throw new TypeError(`payments[${index}].channelCode must be non-empty`);
     const amount = exactMoneyField(payment.amountMinor, payment.amount, `payments[${index}].amountMinor`);
     if (financingRequested && !amount.exact) throw new Error('credit sale requires exact minor input');
-    if (typeof payment.customerId === 'string' && payment.customerId.trim() !== '') paymentCustomerIds.add(payment.customerId);
+    if (payment.customerId !== undefined) {
+      if (typeof payment.customerId !== 'string' || payment.customerId.trim() === '') throw new TypeError(`payments[${index}].customerId must be non-empty string`);
+      paymentCustomerIds.add(payment.customerId);
+    }
     if (payment.bankId !== undefined && (!Number.isSafeInteger(payment.bankId) || Number(payment.bankId) <= 0)) throw new TypeError(`payments[${index}].bankId must be positive integer`);
     return {
       channelCode: payment.channelCode,
@@ -1406,21 +1409,13 @@ function exactSaleContract(body: Record<string, unknown>): {
   return { lines, payments, ...(credit === undefined ? {} : { credit }) };
 }
 
-function saleCreditApiError(db: DatabaseSync, error: unknown, body: Record<string, unknown>): ApiError | null {
+function saleCreditApiError(error: unknown): ApiError | null {
   if (!(error instanceof Error)) return null;
   const message = error.message;
   if (message === 'credit contract required for financing payment') return new ApiError(400, 'credit_required', 'credit contract required for financing payment');
   if (message === 'credit contract requires financing payment') return new ApiError(400, 'credit_forbidden', 'credit contract is forbidden without financing payment');
   if (message === 'cross-customer financing is not allowed') return new ApiError(400, 'validation', 'cross-customer financing is not allowed');
   if (message === 'customer not found') return new ApiError(404, 'customer_not_found', 'customer not found');
-  if (message === 'customer credit policy blocked') {
-    const credit = typeof body.credit === 'object' && body.credit !== null ? body.credit as Record<string, unknown> : undefined;
-    const customerId = typeof credit?.customerId === 'string' ? credit.customerId : '';
-    const customer = customerId === '' ? undefined : db.prepare('SELECT status FROM customers WHERE id = ?').get(customerId) as { status: string } | undefined;
-    if (customer === undefined) return new ApiError(404, 'customer_not_found', 'customer not found');
-    if (customer.status !== 'active') return new ApiError(409, 'customer_inactive', 'customer is not active for credit sale');
-    return new ApiError(409, 'policy_blocked', 'customer credit policy blocked', { approvalRequired: false });
-  }
   if (message === 'payment channel not found or inactive' || message === 'unsupported credit financing channel' || message === 'credit financing channel cannot be used as a monetary sale tender') return new ApiError(400, 'channel_invalid', 'payment channel invalid for sale financing');
   if (message === 'open drawer session required') return new ApiError(409, 'drawer_missing', 'open drawer session required');
   if (message === 'drawer session location mismatch' || message === 'drawer session device mismatch') return new ApiError(409, 'drawer_mismatch', 'drawer session does not match sale context');
@@ -1539,6 +1534,10 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
         approvalRequest: saleApprovalRequestDraft(body),
       });
     }
+    if (error instanceof SaleCreditPolicyBlockedError) {
+      if (error.blockingReasonCodes.includes('customer_not_active')) throw new ApiError(409, 'customer_inactive', 'customer is not active for credit sale');
+      throw new ApiError(409, 'policy_blocked', 'customer credit policy blocked', { approvalRequired: false });
+    }
     if (error instanceof SaleCreditApprovalRequiredError) {
       const approvalRequest = {
         actionType: 'sale.credit_create',
@@ -1562,7 +1561,7 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
       });
       throw new ApiError(403, 'forbidden', 'access denied');
     }
-    const creditError = saleCreditApiError(context.db, error, body);
+    const creditError = saleCreditApiError(error);
     if (creditError !== null) throw creditError;
     validationError(error);
   }

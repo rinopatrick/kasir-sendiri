@@ -352,6 +352,16 @@ test('credit financing validates customer consistency settlement evidence and su
   assert.equal(multiCustomer.json.code, 'validation');
   assert.match(multiCustomer.json.error, /cross-customer financing/);
 
+  const malformedPaymentCustomer = await call(port, 'POST', '/api/sales', {
+    ...exactSale(sessionId, customerId, 'malformed-payment-customer'),
+    payments: [
+      { channelCode: 'cash', amountMinor: '700000' },
+      { channelCode: 'customer_credit', amountMinor: '500000', customerId: 42 },
+    ],
+  }, auth);
+  assert.equal(malformedPaymentCustomer.status, 400);
+  assert.equal(malformedPaymentCustomer.json.code, 'validation');
+
   const missingSettlement = await call(port, 'POST', '/api/sales', {
     ...exactSale(sessionId, customerId, 'missing-settlement-sale'),
     payments: [{ channelCode: 'qris', amountMinor: '700000' }, { channelCode: 'customer_credit', amountMinor: '500000' }],

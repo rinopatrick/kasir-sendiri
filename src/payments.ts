@@ -81,6 +81,16 @@ export interface SaleDocumentResult extends PostingResult {
   receivableDocumentId?: string; policySnapshotHash?: string; policyDecision?: string;
 }
 
+export class SaleCreditPolicyBlockedError extends Error {
+  readonly blockingReasonCodes: readonly string[];
+
+  constructor(blockingReasonCodes: readonly string[]) {
+    super('customer credit policy blocked');
+    this.name = 'SaleCreditPolicyBlockedError';
+    this.blockingReasonCodes = Object.freeze([...blockingReasonCodes]);
+  }
+}
+
 export class SaleCreditApprovalRequiredError extends PostingPermissionError {
   readonly blockingReasonCodes: readonly string[];
   readonly approvalPayload: Record<string, unknown>;
@@ -737,7 +747,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
         sourceDocumentHash: creditPlan.sourceDocumentHash as string,
       }, () => openReceivablesForPolicy(db, credit.customerId));
       if (evaluation.dueDate !== creditPlan.dueDate || evaluation.dueDateSource !== creditPlan.dueDateSource) throw new Error('credit due date resolution drifted');
-      if (evaluation.decision === 'blocked') throw new Error('customer credit policy blocked');
+      if (evaluation.decision === 'blocked') throw new SaleCreditPolicyBlockedError(evaluation.blockingReasons.map((reason) => reason.code));
       if (evaluation.decision === 'override_required') {
         if (creditPlan.consumeInput === undefined) {
           throw new SaleCreditApprovalRequiredError({

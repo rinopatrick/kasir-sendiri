@@ -519,6 +519,7 @@ function exactOrLegacyMinor(value: number, exactMinor: bigint | null, label: str
     if (legacyMinor !== exactMinor) throw new Error(`${label} legacy money conflicts with exact evidence`);
   } catch (error) {
     if (error instanceof Error && error.message.includes('conflicts with exact evidence')) throw error;
+    if (!(error instanceof Error) || error.message !== 'legacy drawer money precision unsupported') throw error;
   }
   return exactMinor;
 }

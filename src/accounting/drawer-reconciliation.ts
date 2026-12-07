@@ -73,18 +73,6 @@ function cashJournalNetMinor(db: DatabaseSync, cashSessionId: number): bigint {
   return row.net;
 }
 
-function varianceCashJournalNetMinor(db: DatabaseSync, cashSessionId: number): bigint {
-  const statement = db.prepare(`
-    SELECT COALESCE(SUM(l.debit_minor - l.credit_minor), 0) AS net
-    FROM accounting_journal_lines l
-    JOIN accounting_journal_entries e ON e.id = l.journal_id
-    WHERE l.cash_session_id = ? AND l.account_code_snapshot = '1000' AND e.source_type = 'drawer_variance'
-  `);
-  statement.setReadBigInts(true);
-  const row = statement.get(cashSessionId) as { net: bigint };
-  return row.net;
-}
-
 function cashJournalNetBySourceType(db: DatabaseSync, cashSessionId: number): Map<string, bigint> {
   const statement = db.prepare(`
     SELECT e.source_type AS sourceType, COALESCE(SUM(l.debit_minor - l.credit_minor), 0) AS net

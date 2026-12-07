@@ -167,3 +167,43 @@ test('AF-04 login failure burst uses exact fifteen minute default policy boundar
   const finding = db.prepare("SELECT * FROM fraud_findings WHERE rule_id = 'af04.login_failure_burst'").get() as Record<string, unknown>;
   assert.equal(String(finding.observed_value), '5');
 });
+
+
+test('AF-03 adjustment count groups by same item and does not combine different items', () => {
+  const db = openDb();
+  db.exec("INSERT INTO items(id, sku, name, price) VALUES (2, 'SKU2', 'item dua', 1000), (3, 'SKU3', 'item tiga', 1000)");
+  for (const [id, itemId] of [[1, 1], [2, 2], [3, 3]]) {
+    db.prepare(`INSERT INTO movements(id, type, item_id, qty, to_loc, ref_id, created_at, device_id, idempotency_key, actor_id, unit_cost, note)
+      VALUES (?, 'adjust', ?, 1, 1, ?, '2026-01-01T10:00:00.000Z', 'dev-1', ?, 'kasir', 1, 'test')`)
+      .run(id, itemId, `ADJ-${id}`, `adjust-${id}`);
+  }
+  const result = runFraudScan(db, { triggerType: 'manual', policy });
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM fraud_findings WHERE rule_id = 'af03.adjustment_frequency_or_value'").get() as { count: number }).count, 0);
+  assert.equal(result.insertedFindings, 0);
+});
+
+test('AF-03 legacy unrepresentable adjustment cost leaves value unavailable instead of failing scan', () => {
+  const db = openDb();
+  db.prepare(`INSERT INTO movements(id, type, item_id, qty, from_loc, ref_id, created_at, device_id, idempotency_key, actor_id, unit_cost, note)
+    VALUES (1, 'adjust', 1, -3, 1, 'ADJ-COST', '2026-01-01T10:00:00.000Z', 'dev-1', 'adjust-cost', 'kasir', 333.333, 'test')`).run();
+  const result = runFraudScan(db, { triggerType: 'manual', policy });
+  assert.notEqual(result.coverage, 'unavailable');
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM fraud_scan_runs WHERE status = 'complete'").get() as { count: number }).count, 1);
+});
+
+test('AF-03 reversal of sale movement after joined cash session closes is warning evidence', () => {
+  const db = openDb();
+  closeSession(db, 0);
+  db.exec(`
+    INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id, created_at)
+      VALUES ('SALE-CLOSED', 'sale-closed-key', 1, 1, 12000, 12000, 0, 'kasir', 'dev-1', '2026-01-01T09:00:00.000Z');
+    INSERT INTO movements(id, type, item_id, qty, from_loc, ref_id, created_at, device_id, idempotency_key, actor_id, unit_price, discount_percent)
+      VALUES (10, 'sale', 1, -1, 1, 'SALE-CLOSED', '2026-01-01T09:00:00.000Z', 'dev-1', 'sale-closed-move', 'kasir', 12000, 0);
+    INSERT INTO movements(id, type, item_id, qty, to_loc, ref_id, created_at, device_id, idempotency_key, actor_id, reversal_of, note)
+      VALUES (11, 'reversal', 1, 1, 1, 'SALE-CLOSED', '2026-01-01T11:00:00.000Z', 'dev-1', 'reverse-closed-move', 'kasir', 10, 'after close');
+  `);
+  runFraudScan(db, { triggerType: 'manual', policy });
+  const finding = db.prepare("SELECT * FROM fraud_findings WHERE rule_id = 'af03.after_close_reversal'").get() as Record<string, unknown> | undefined;
+  assert.ok(finding);
+  assert.equal(String(finding.severity), 'warning');
+});

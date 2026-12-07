@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { legacyMajorRupiahEvidenceToMoneyMinor, moneyMinorToApiString } from './exact-evidence.ts';
+import { legacyMajorRupiahEvidenceToMoneyMinor, legacyQuantityEvidenceToQuantity, moneyMinorToApiString } from './exact-evidence.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import type { ValidatedFraudPolicy } from './policy.ts';
 import type { CoverageState, FraudFindingDraft, FraudSourceRef } from './types.ts';
@@ -53,6 +53,7 @@ interface Facts {
   saleLines: Row[];
   saleMovementsMissingEvidence: Row[];
   movements: Row[];
+  saleDocuments: Row[];
   payments: Row[];
   audit: Row[];
   highwater: { audit: number; movement: number; payment: number; cashSession: number };
@@ -70,6 +71,7 @@ function readFacts(db: DatabaseSync): Facts {
     LEFT JOIN fraud_sale_line_evidence e ON e.movement_id = m.id
     WHERE m.type = 'sale' AND m.ref_id IS NOT NULL AND e.movement_id IS NULL ORDER BY m.id`);
   const movements = rows(db, 'SELECT * FROM movements ORDER BY id');
+  const saleDocuments = rows(db, 'SELECT * FROM sale_documents ORDER BY rowid');
   const payments = rows(db, 'SELECT * FROM payment_allocations ORDER BY id');
   const audit = rows(db, 'SELECT * FROM audit_events ORDER BY id');
   const highwaterRow = one(db, `SELECT
@@ -78,7 +80,7 @@ function readFacts(db: DatabaseSync): Facts {
     COALESCE((SELECT MAX(id) FROM payment_allocations), 0) AS payment,
     COALESCE((SELECT MAX(id) FROM cash_sessions), 0) AS cashSession`) ?? { audit: 0n, movement: 0n, payment: 0n, cashSession: 0n };
   return {
-    cashSessions, saleLines, saleMovementsMissingEvidence, movements, payments, audit,
+    cashSessions, saleLines, saleMovementsMissingEvidence, movements, saleDocuments, payments, audit,
     highwater: { audit: id(highwaterRow.audit), movement: id(highwaterRow.movement), payment: id(highwaterRow.payment), cashSession: id(highwaterRow.cashSession) },
   };
 }
@@ -299,6 +301,29 @@ function evaluateAf03(facts: Facts, policy: ValidatedFraudPolicy): FraudFindingD
       }));
     }
   }
+  const saleByRef = new Map(facts.saleDocuments.map((row) => [text(row.ref_id), row]));
+  const sessionById = new Map(facts.cashSessions.map((row) => [id(row.id), row]));
+  for (const reversal of facts.movements.filter((row) => row.reversal_of !== null)) {
+    const original = byId.get(id(reversal.reversal_of));
+    if (original === undefined || text(original.type) !== 'sale') continue;
+    const sale = saleByRef.get(text(original.ref_id));
+    if (sale === undefined || sale.cash_session_id === null) continue;
+    const session = sessionById.get(id(sale.cash_session_id));
+    if (session === undefined || session.closed_at === null) continue;
+    const closedAt = text(session.closed_at);
+    const reversedAt = text(reversal.created_at);
+    if (timeMs(reversedAt) <= timeMs(closedAt)) continue;
+    const location = original.from_loc ?? original.to_loc ?? sale.location_id ?? 0;
+    out.push(draft({
+      ruleId: 'af03.after_close_reversal', ruleVersion: 1, severity: 'warning',
+      scopeLocationId: Number(location), scopeActorUserId: text(reversal.actor_id),
+      windowStart: closedAt, windowEnd: reversedAt,
+      observedValue: String(Math.max(0, Math.floor((timeMs(reversedAt) - timeMs(closedAt)) / 1000))), observedKind: 'duration_ms',
+      firstObservedAt: reversedAt,
+      dedupKey: `af03.after_close_reversal:v1:${GENERATION}:movement:${id(reversal.id)}`,
+      sources: [source('movement', id(reversal.id)), source('movement', id(original.id), 'original'), source('cash_session', id(session.id), 'closure')],
+    }));
+  }
   if (reversalConfig.enabled) {
     for (const [key, reversals] of reversalGroups) {
       const originalRefs = new Set(reversals.map((row) => text(byId.get(id(row.reversal_of))?.ref_id)));
@@ -321,7 +346,7 @@ function evaluateAf03(facts: Facts, policy: ValidatedFraudPolicy): FraudFindingD
     const adjustments = facts.movements.filter((row) => row.type === 'adjust');
     const groups = new Map<string, Row[]>();
     for (const row of adjustments) {
-      const key = `${text(row.actor_id)}|${id(row.from_loc ?? row.to_loc)}|${dayOf(text(row.created_at))}`;
+      const key = `${text(row.actor_id)}|${id(row.from_loc ?? row.to_loc)}|${id(row.item_id)}|${dayOf(text(row.created_at))}`;
       groups.set(key, [...(groups.get(key) ?? []), row]);
     }
     for (const [key, group] of groups) {
@@ -329,15 +354,19 @@ function evaluateAf03(facts: Facts, policy: ValidatedFraudPolicy): FraudFindingD
       let costUnknown = false;
       for (const row of group) {
         if (row.unit_cost === null) { costUnknown = true; continue; }
-        const qty = BigInt(Math.round(Math.abs(Number(row.qty)) * 1000000));
-        const cost = legacyMajorRupiahEvidenceToMoneyMinor(Number(row.unit_cost), 'adjustment unit cost').units;
-        valueScaled += qty * cost;
+        try {
+          const qty = legacyQuantityEvidenceToQuantity(Math.abs(Number(row.qty)), 'adjustment qty').units;
+          const cost = legacyMajorRupiahEvidenceToMoneyMinor(Number(row.unit_cost), 'adjustment unit cost').units;
+          valueScaled += qty * cost;
+        } catch {
+          costUnknown = true;
+        }
       }
       const valueMinor = valueScaled / 1000000n;
       const countTriggered = group.length >= adjustmentConfig.rowCount;
       const valueTriggered = !costUnknown && valueMinor >= adjustmentConfig.valueMoney.units;
       if (!countTriggered && !valueTriggered) continue;
-      const [actor, location, day] = key.split('|');
+      const [actor, location, , day] = key.split('|');
       const sorted = group.sort((a, b) => id(a.id) - id(b.id));
       const latest = sorted[sorted.length - 1] as Row;
       out.push(draft({

@@ -59,7 +59,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     name: 'piutang',
     hash: '#/piutang',
     expectedText: 'Piutang',
-    visibleText: ['Piutang', 'Sumber piutang belum tersedia.', 'Konfigurasi pengingat', 'Recipient notifikasi', 'Belum ada recipient notifikasi.'],
+    visibleText: ['Piutang', 'Tidak ada dokumen piutang yang masuk bucket pengingat pada lokasi ini.', 'Konfigurasi pengingat', 'Recipient notifikasi', 'Belum ada recipient notifikasi.'],
     viewports: desktopOnly,
   },
   {

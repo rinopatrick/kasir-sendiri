@@ -6,6 +6,7 @@ import { request, type IncomingHttpHeaders, type Server } from 'node:http';
 import { applyMigrations } from '../src/db/schema.ts';
 import { createServer } from '../src/server/http.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
+import { seedReceivableReminderItems } from './helpers/receivable-reminder-fixtures.ts';
 
 const PASSWORD = 'owner test password';
 
@@ -13,22 +14,6 @@ async function fixture() {
   const db = new DatabaseSync(':memory:');
   applyMigrations(db);
   ensureDevSeed(db);
-  db.exec(`
-    CREATE TABLE receivable_reminder_open_items (
-      invoice_id TEXT PRIMARY KEY,
-      customer_id TEXT NOT NULL,
-      customer_name TEXT NOT NULL,
-      location_id INTEGER NOT NULL,
-      document_date TEXT NOT NULL,
-      due_date TEXT NOT NULL,
-      original_amount REAL NOT NULL,
-      outstanding_amount REAL NOT NULL,
-      status TEXT NOT NULL
-    );
-    INSERT INTO receivable_reminder_open_items VALUES
-      ('INV-1','cust-1','PT Maju',1,'2026-11-20','2026-11-24',9800000,9800000,'open'),
-      ('INV-2','cust-2','CV Cabang',2,'2026-12-01','2026-12-13',4000000,4000000,'open');
-  `);
   const server = createServer(db);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return { db, server, port: (server.address() as AddressInfo).port };
@@ -60,6 +45,13 @@ async function authenticate(port: number): Promise<Record<string, string>> {
   };
 }
 
+function seedReminderItems(db: DatabaseSync): void {
+  seedReceivableReminderItems(db, [
+    { invoiceId: 'INV-1', customerId: 'cust-1', customerName: 'PT Maju', locationId: 1, documentDate: '2026-11-20', dueDate: '2026-11-24', originalAmount: 9800000 },
+    { invoiceId: 'INV-2', customerId: 'cust-2', customerName: 'CV Cabang', locationId: 2, documentDate: '2026-12-01', dueDate: '2026-12-13', originalAmount: 4000000 },
+  ]);
+}
+
 async function close(server: Server): Promise<void> {
   server.closeAllConnections();
   await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -69,6 +61,7 @@ test('piutang reminder API serves scoped digest and explicit source state', asyn
   const { db, server, port } = await fixture();
   try {
     const auth = await authenticate(port);
+    seedReminderItems(db);
     const denied = await call(port, 'GET', '/api/piutang/reminders/digest');
     assert.equal(denied.status, 401);
     const digest = await call(port, 'GET', '/api/piutang/reminders/digest?locationId=1', undefined, auth);
@@ -90,6 +83,7 @@ test('piutang reminder API mutates config recipient snooze and follow-up with CS
   const { db, server, port } = await fixture();
   try {
     const auth = await authenticate(port);
+    seedReminderItems(db);
     const noCsrf = await call(port, 'PATCH', '/api/piutang/reminders/config', {
       timezone: 'Asia/Jakarta', sendTime: '06:30', h7Enabled: true, h1Enabled: true, dueTodayEnabled: true, overdueEnabled: true, privacyMode: 'detail',
     }, { cookie: auth.cookie });
@@ -142,6 +136,7 @@ test('piutang manual reminder run is CSRF protected and reports missing sender w
   const { db, server, port } = await fixture();
   try {
     const auth = await authenticate(port);
+    seedReminderItems(db);
     const recipient = await call(port, 'POST', '/api/piutang/reminders/recipients', {
       displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'ringkas', scopeMode: 'all', locationIds: [], telegramChatId: '12345',
     }, auth);

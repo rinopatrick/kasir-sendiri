@@ -16,6 +16,7 @@ import {
   upsertReminderConfig,
 } from '../src/receivable-reminders/service.ts';
 import { createDeliveryWithOutbox } from '../src/receivable-reminders/store.ts';
+import { markReceivableReminderItemCancelled, markReceivableReminderItemPaid, seedReceivableReminderItems } from './helpers/receivable-reminder-fixtures.ts';
 
 function openDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
@@ -52,32 +53,20 @@ function seedActor(db: DatabaseSync, userId = 'owner-1', locationId: number | nu
 }
 
 function createOpenItemsSource(db: DatabaseSync): void {
-  db.exec(`
-    CREATE TABLE receivable_reminder_open_items (
-      invoice_id TEXT PRIMARY KEY,
-      customer_id TEXT NOT NULL,
-      customer_name TEXT NOT NULL,
-      location_id INTEGER NOT NULL,
-      document_date TEXT NOT NULL,
-      due_date TEXT NOT NULL,
-      original_amount REAL NOT NULL,
-      outstanding_amount REAL NOT NULL,
-      status TEXT NOT NULL
-    );
-    INSERT INTO receivable_reminder_open_items VALUES
-      ('INV-1','cust-1','PT Maju',1,'2026-11-20','2026-11-24',9800000,9800000,'open'),
-      ('INV-2','cust-2','CV Cabang',2,'2026-12-01','2026-12-13',4000000,4000000,'open'),
-      ('INV-PAID','cust-3','PT Lunas',1,'2026-11-01','2026-12-01',1000,0,'paid');
-  `);
+  seedReceivableReminderItems(db, [
+    { invoiceId: 'INV-1', customerId: 'cust-1', customerName: 'PT Maju', locationId: 1, documentDate: '2026-11-20', dueDate: '2026-11-24', originalAmount: 9800000 },
+    { invoiceId: 'INV-2', customerId: 'cust-2', customerName: 'CV Cabang', locationId: 2, documentDate: '2026-12-01', dueDate: '2026-12-13', originalAmount: 4000000 },
+    { invoiceId: 'INV-PAID', customerId: 'cust-3', customerName: 'PT Lunas', locationId: 1, documentDate: '2026-11-01', dueDate: '2026-12-01', originalAmount: 1000, status: 'paid' },
+  ]);
 }
 
 const NOW = new Date('2026-12-06T00:00:00.000Z');
 
-test('readInAppDigest reports unavailable source explicitly instead of pretending there is no piutang', () => {
+test('readInAppDigest reports an available empty exact source instead of pretending there is no piutang', () => {
   const db = openDb();
   const actor = seedActor(db);
   const digest = readInAppDigest(db, actor, { locationId: 1, now: NOW });
-  assert.equal(digest.sourceStatus, 'unavailable');
+  assert.equal(digest.sourceStatus, 'available');
   assert.equal(digest.totalCount, 0);
 });
 
@@ -269,8 +258,8 @@ test('pending outbox revalidation marks paid and cancelled invoices before any r
       { invoiceId: 'INV-2', locationId: 2, bucket: 'h7', outstandingAmount: 4000000 },
     ] as any,
   });
-  db.prepare(`UPDATE receivable_reminder_open_items SET outstanding_amount = 0, status = 'paid' WHERE invoice_id = 'INV-1'`).run();
-  db.prepare(`UPDATE receivable_reminder_open_items SET status = 'cancelled' WHERE invoice_id = 'INV-2'`).run();
+  markReceivableReminderItemPaid(db, 'INV-1');
+  markReceivableReminderItemCancelled(db, 'INV-2');
   const result = revalidatePendingReminderOutbox(db);
   assert.deepEqual(result, { paid: 1, cancelled: 1 });
   const statuses = db.prepare(`SELECT invoice_id, status FROM receivable_reminder_outbox_items ORDER BY invoice_id`).all() as any[];
@@ -326,7 +315,7 @@ test('failed external delivery retries once with current digest and revalidates 
   const first = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
   assert.equal(first.status, 'failed');
   assert.equal(first.sentCount, 0);
-  db.prepare(`UPDATE receivable_reminder_open_items SET outstanding_amount = 0, status = 'paid' WHERE invoice_id = 'INV-1'`).run();
+  markReceivableReminderItemPaid(db, 'INV-1');
   failFirst = false;
   const second = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
   assert.equal(second.status, 'success');
@@ -373,8 +362,7 @@ test('same-day retry preparation never mutates outbox state for a delivery that 
   });
   const sender = async () => {};
   await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
-  db.prepare(`INSERT INTO receivable_reminder_open_items VALUES
-    ('INV-LATE','cust-4','PT Terlambat',1,'2026-12-06','2026-12-06',500000,500000,'open')`).run();
+  seedReceivableReminderItems(db, [{ invoiceId: 'INV-LATE', customerId: 'cust-4', customerName: 'PT Terlambat', locationId: 1, documentDate: '2026-12-06', dueDate: '2026-12-06', originalAmount: 500000 }]);
   const before = (db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_outbox_items').get() as any).n;
   const second = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
   assert.equal(second.deliveriesCreated, 0);
@@ -402,7 +390,7 @@ test('external delivery is logically deduped and does not create a new delivery 
   const second = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
   assert.equal(second.deliveriesCreated, 0);
   assert.equal(second.sentCount, 0);
-  db.prepare(`UPDATE receivable_reminder_open_items SET outstanding_amount = 0, status = 'paid' WHERE invoice_id = 'INV-1'`).run();
+  markReceivableReminderItemPaid(db, 'INV-1');
   const third = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-07', triggerType: 'manual', sender });
   assert.equal(third.deliveriesCreated, 0);
   const skipped = db.prepare(`SELECT COUNT(*) AS n FROM receivable_reminder_outbox_items WHERE status = 'skipped_paid'`).get() as any;

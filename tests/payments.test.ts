@@ -5,7 +5,7 @@ import { applyMigrations } from '../src/db/schema.ts';
 import { postPurchase, postSale, type Actor, type PostingPolicy } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { postingActorContext } from './helpers/posting-actor-context.ts';
-import { buildSalePriceOverrideApprovalInput, createBank, openDrawerSession, postSaleDocument } from '../src/payments.ts';
+import { buildSalePriceOverrideApprovalInput, createBank, listPaymentChannels, openDrawerSession, postSaleDocument } from '../src/payments.ts';
 
 const purchaser: Actor = testActor(['inventory.purchase.create'], { id: 'owner' });
 const bankManager: Actor = testActor(['payment.bank.manage'], { id: 'owner' });
@@ -73,6 +73,18 @@ test('sale can be split across cash qris and transfer debit in one atomic docume
   assert.equal(result.total, 24000); assert.equal(result.totalPaid, 25000); assert.equal(result.change, 1000);
   const channels = db.prepare('SELECT channel_code FROM payment_allocations WHERE sale_ref = ? ORDER BY id').all(result.refId) as Array<{ channel_code: string }>;
   assert.deepEqual(channels.map((row) => row.channel_code), ['cash', 'qris', 'transfer_debit']);
+});
+
+test('credit financing channel is rejected before sale posting side effects', () => {
+  const db = openDb(); const { bank, session } = fixture(db);
+  const input = saleInput(db, session.sessionId, bank.id, 'sale-doc-customer-credit-legacy');
+  input.payments = [{ channelCode: 'customer_credit', amount: 24000 }];
+  assert.throws(() => postSaleDocument(db, input, policy), /credit financing channel cannot be used as a monetary sale tender/i);
+  assert.deepEqual(listPaymentChannels(db).map((channel) => channel.code), ['cash', 'qris', 'transfer_debit']);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM payment_allocations').get() as { count: number }).count, 0);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM movements WHERE type = 'sale'").get() as { count: number }).count, 0);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM accounting_journal_entries WHERE source_type = 'sale'").get() as { count: number }).count, 0);
 });
 
 test('underpayment is rejected atomically without sale movements or allocations', () => {

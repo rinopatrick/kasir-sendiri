@@ -50,6 +50,7 @@ const ADMIN_PERMISSIONS = [
   'approval.request',
   'approval.read',
   'piutang.reminder.view',
+  'piutang.read',
   'piutang.reminder.configure',
   'piutang.reminder.manage_recipients',
   'piutang.followup.create',

@@ -63,3 +63,33 @@ test('schema v15 creates additive attachment foundation objects with exact colum
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
   db.close();
 });
+
+test('migration from v14 preserves existing sale and payment rows without attachment backfill', () => {
+  const db = new DatabaseSync(':memory:');
+  applyMigrations(db, 14);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 14);
+  db.exec(`
+    INSERT INTO locations(id, name, code) VALUES (1, 'Utama', 'UTM');
+    INSERT INTO cash_sessions(id, location_id, cashier_id, opening_float, device_id, open_idempotency_key)
+    VALUES (1, 1, 'cashier-1', 0, 'device-1', 'open-1');
+    INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id)
+    VALUES ('sale-1', 'sale-key-1', 1, 1, 12500, 12500, 0, 'cashier-1', 'device-1');
+    INSERT INTO payment_allocations(id, sale_ref, channel_code, bank_id, amount, idempotency_key)
+    VALUES (7, 'sale-1', 'qris', NULL, 12500, 'payment-key-1');
+  `);
+
+  applyMigrations(db);
+
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 15);
+  assert.deepEqual({ ...db.prepare('SELECT ref_id, total, total_paid, actor_id FROM sale_documents WHERE ref_id = ?').get('sale-1') as Record<string, unknown> }, {
+    ref_id: 'sale-1', total: 12500, total_paid: 12500, actor_id: 'cashier-1',
+  });
+  assert.deepEqual({ ...db.prepare('SELECT id, sale_ref, channel_code, amount FROM payment_allocations WHERE id = 7').get() as Record<string, unknown> }, {
+    id: 7, sale_ref: 'sale-1', channel_code: 'qris', amount: 12500,
+  });
+  for (const table of ['attachment_blobs', 'attachments', 'attachment_links', 'attachment_events']) {
+    assert.equal((db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count, 0, `${table} unexpectedly backfilled`);
+  }
+  assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  db.close();
+});

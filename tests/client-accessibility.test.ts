@@ -153,6 +153,30 @@ test('permission matrix editor scroll region is a named landmark', () => {
   );
 });
 
+test('device inventory scroll region is a named keyboard-focusable landmark', () => {
+  const source = readSource('screens/admin/DevicesScreen.tsx');
+  assert.ok(
+    source.includes('className="table-scroll" role="region" aria-label="Daftar perangkat" tabIndex={0}'),
+    'the wide device inventory table must be inside a named scroll region keyboard users can reach and scroll',
+  );
+});
+
+test('backup inventory scroll region is a named keyboard-focusable landmark', () => {
+  const source = readSource('screens/admin/BackupScreen.tsx');
+  assert.ok(
+    source.includes('className="table-scroll" role="region" aria-label="Inventaris backup manual" tabIndex={0}'),
+    'the wide backup inventory table must be inside a named scroll region keyboard users can reach and scroll',
+  );
+});
+
+test('focusable table scroll regions have a visible keyboard focus indicator', () => {
+  const css = readClientStyles();
+  assert.ok(
+    /\.table-scroll:focus-visible[^{}]*\{[^}]*outline/.test(css),
+    'focusable table scroll regions need the shared focus-visible outline so keyboard users can see focus',
+  );
+});
+
 // ---------------------------------------------------------------------------
 // 3. Admin summary long-identifier wrapping (page horizontal overflow)
 // ---------------------------------------------------------------------------

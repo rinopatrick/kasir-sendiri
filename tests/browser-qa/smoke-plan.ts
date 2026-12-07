@@ -90,7 +90,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     hash: '#/admin/devices',
     expectedText: 'Perangkat',
     visibleText: ['Perangkat', 'Daftar perangkat', 'QA browser backoffice', 'perangkat ini', 'Detail QA browser backoffice', 'Pencabutan perangkat'],
-    viewports: desktopOnly,
+    viewports: bothViewports,
     focusCheck: true,
   },
   {
@@ -129,9 +129,9 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     hash: '#/admin/backup',
     expectedText: 'Restore produksi belum aktif',
     visibleText: ['Backup', 'Restore produksi belum aktif', 'Verifikasi snapshot', 'Uji restore file non-produksi', 'Buat salinan lokal'],
-    viewports: desktopOnly,
+    viewports: bothViewports,
     prepareOnce: true,
-    preparations: [{ role: 'button', name: 'Buat backup manual', thenVisibleText: 'Verifikasi snapshot' }],
+    preparations: [{ role: 'button', name: 'Buat backup manual', exact: true, thenVisibleText: 'Buat salinan lokal' }],
   },
 ];
 

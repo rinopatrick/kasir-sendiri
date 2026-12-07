@@ -18,3 +18,15 @@ test('sale route keeps cash-sale baseline permission without weakening credit ap
   assert.equal(route.permission, 'sale.create');
   assert.equal('alternativePermissions' in route, false, 'credit permission must be additive server-side, never an alternative to sale.create');
 });
+
+
+test('receivable payment permission surface is active location scoped and never PIN scoped', () => {
+  const byKey = new Map(PERMISSION_DEFINITIONS.map((definition) => [definition.key, definition]));
+  assert.equal(byKey.get('piutang.payment.create')?.status, 'active');
+  assert.equal(byKey.get('piutang.payment.create')?.remoteRestricted, false);
+  assert.equal(byKey.get('approval.decide.piutang.payment.backdate')?.status, 'active');
+  assert.equal(byKey.get('approval.decide.piutang.payment.backdate')?.remoteRestricted, true);
+  assert.ok(LOCATION_REQUIRED_PERMISSION_KEYS.includes('piutang.payment.create'));
+  assert.equal(PIN_SESSION_ALLOWED_KEYS.includes('piutang.payment.create'), false);
+  assert.ok(ROUTE_PERMISSIONS.some((route) => route.method === 'POST' && route.path === '/api/piutang/payments' && route.permission === 'piutang.payment.create'));
+});

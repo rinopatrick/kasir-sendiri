@@ -268,7 +268,7 @@ test('invalid allocations credit tender inconsistent totals deposit missing draw
   reject('deposit rejected', 'reject-deposit', { overpaymentOutcome: 'deposit', tenders: [{ channelCode: 'cash', grossMinor: 110_000n, changeMinor: 10_000n }] }, /deposit.*(rejected|reserved)/);
   reject('missing drawer', 'reject-no-drawer', { cashSessionId: null }, /open drawer session required/);
   reject('cash change without drawer', 'reject-change-no-drawer', { cashSessionId: null, tenders: [{ channelCode: 'cash', grossMinor: 110_000n, changeMinor: 10_000n }] }, /open drawer session required/);
-  reject('backoffice fail closed', 'reject-backoffice', { collectionContext: 'backoffice', cashSessionId: null }, /backoffice.*not active/);
+  reject('backoffice counter device rejected', 'reject-backoffice', { collectionContext: 'backoffice', cashSessionId: null }, /backoffice receivable payment requires a non-counter device/);
 
   assert.equal(Number((db.prepare('SELECT COUNT(*) AS count FROM receivable_payment_documents').get() as { count: number }).count), before.payments);
   assert.equal(Number((db.prepare("SELECT COUNT(*) AS count FROM accounting_journal_entries WHERE source_type = 'receivable_payment'").get() as { count: number }).count), before.journals);

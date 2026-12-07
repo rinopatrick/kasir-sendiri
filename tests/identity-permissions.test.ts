@@ -41,7 +41,7 @@ const EXPECTED_PERMISSION_KEYS = [
   'auth.device.read', 'auth.device.manage', 'auth.session.revoke_other', 'auth.config.manage', 'auth.policy.read', 'auth.policy.manage',
   'audit.read', 'audit.export', 'remote.admin',
   'piutang.reminder.view', 'piutang.reminder.configure', 'piutang.reminder.manage_recipients', 'piutang.followup.create', 'piutang.read',
-  'piutang.payment.create',
+  'piutang.payment.create', 'approval.decide.piutang.payment.backdate',
   'customer.read', 'customer.write', 'customer.inline_create', 'customer.credit_policy.write', 'customer.credit_hold.write',
   'customer.credit_evaluation.create', 'customer.merge.write',
   'accounting.coa.read', 'accounting.coa.manage',
@@ -76,6 +76,7 @@ const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
   'piutang.reminder.view',
   'piutang.read',
   'piutang.followup.create',
+  'piutang.payment.create',
   'accounting.journal.read',
   'accounting.journal.reverse',
   'accounting.journal.correct',
@@ -341,6 +342,7 @@ test('permission registry contains the exact keys route registries and metadata 
     { method: 'GET', path: '/api/piutang/open-items', permission: 'piutang.read' },
     { method: 'GET', path: '/api/piutang/customers/:customerId/exposure', permission: 'piutang.read' },
     { method: 'GET', path: '/api/piutang/documents/:id', permission: 'piutang.read' },
+    { method: 'POST', path: '/api/piutang/payments', permission: 'piutang.payment.create' },
     { method: 'GET', path: '/api/piutang/payments/:id', permission: 'piutang.read' },
     { method: 'GET', path: '/api/piutang/reminders/digest', permission: 'piutang.reminder.view' },
     { method: 'GET', path: '/api/piutang/reminders/config', permission: 'piutang.reminder.configure' },
@@ -420,7 +422,7 @@ test('permission registry contains the exact keys route registries and metadata 
   assert.equal(definitions.get('backup.export')?.status, 'reserved-future');
   for (const key of [
     'auth.user.manage', 'auth.role.manage', 'auth.permission.manage', 'auth.device.manage', 'auth.config.manage',
-    'auth.session.revoke_other', 'audit.read', 'audit.export', 'approval.decide.sale.price_override',
+    'auth.session.revoke_other', 'audit.read', 'audit.export', 'approval.decide.sale.price_override', 'approval.decide.piutang.payment.backdate',
     'payment.bank.manage', 'inventory.adjust.create', 'inventory.reversal.create', 'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore',
     'attachment.read', 'attachment.review', 'attachment.tombstone', 'attachment.quarantine',
   ]) {
@@ -706,7 +708,7 @@ test('seedIdentityRoles creates exactly the approved owner admin cashier matrix 
   const permissionCount = db.prepare('SELECT COUNT(*) AS count FROM auth_role_permissions').get() as { count: number };
   assert.equal(permissionCount.count, PERMISSION_KEYS.length + ADMIN_KEYS.length + CASHIER_KEYS.length);
   const configCount = db.prepare('SELECT COUNT(*) AS count FROM auth_config').get() as { count: number };
-  assert.equal(configCount.count, 13, 'identity role seeding also installs missing auth config defaults');
+  assert.equal(configCount.count, 14, 'identity role seeding also installs missing auth config defaults');
 
   db.prepare('DELETE FROM auth_role_permissions WHERE role_id = ? AND permission_key = ?').run(roleId(db, 'cashier'), 'sale.create');
   seedIdentityRoles(db);
@@ -767,7 +769,7 @@ test('seedAuthConfigDefaults seeds exact safe defaults idempotently without over
   const rows = db.prepare('SELECT key, value_json, updated_by FROM auth_config ORDER BY key').all() as Array<{ key: string; value_json: string; updated_by: string | null }>;
   const values = Object.fromEntries(rows.map((row) => [row.key, JSON.parse(row.value_json)]));
   assert.deepEqual(values, { ...AUTH_CONFIG_DEFAULTS });
-  assert.equal(rows.length, 13);
+  assert.equal(rows.length, 14);
   assert.ok(rows.every((row) => row.updated_by === null));
 
   db.prepare('UPDATE auth_config SET value_json = ? WHERE key = ?').run('8', 'pin.length');

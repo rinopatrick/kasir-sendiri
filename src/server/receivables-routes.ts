@@ -1,7 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { canAccessLocation, requireCapability } from '../identity/authorization.ts';
 import type { ActorContext } from '../identity/types.ts';
+import { writeAuditEvent } from '../identity/audit.ts';
+import { parseMoneyMinorString } from '../lib/exact-values.ts';
 import { getCustomerReceivableExposure, getReceivableDocumentDetail, getReceivablePaymentDetail, listOpenReceivableItems } from '../receivables/read-models.ts';
+import { postReceivablePayment, receivablePaymentBackdateApprovalPayload, type PostReceivablePaymentInput } from '../receivables/receivable-service.ts';
 import { ApiError, type RouteContext, type RouteDefinition, type RouteLocationSelector } from './router.ts';
 
 function actor(c:RouteContext):ActorContext{if(!c.actor)throw new ApiError(401,'unauthenticated','authentication required');return c.actor}
@@ -12,12 +15,76 @@ function scopedLocations(db:DatabaseSync,a:ActorContext,explicit?:number):number
 function canReadPolicy(db:DatabaseSync,a:ActorContext,locationId:number|null){return requireCapability(db,a,'customer.credit_policy.write',{locationId}).allowed}
 function route(method:RouteDefinition['method'],path:string,handler:RouteDefinition['handler'],location?:RouteLocationSelector):RouteDefinition{return{method,path,permission:'piutang.read',auth:'required',csrf:false,handler,...(location?{location}:{})}}
 
+
+function paymentBody(body:unknown):PostReceivablePaymentInput{
+ if(typeof body!=='object'||body===null||Array.isArray(body))throw new TypeError('request body must be an object');
+ const b=body as Record<string,unknown>,allowed=new Set(['customerId','collectionContext','locationId','deviceId','cashSessionId','receivedAt','tenders','allocations','overpaymentOutcome','settlementReference','reason','approvalId','approvalCode','idempotencyKey']);
+ for(const k of Object.keys(b))if(!allowed.has(k))throw new TypeError(`request body contains unknown key ${k}`);
+ const text=(k:string,required=true)=>{const v=b[k];if((v===undefined||v===null)&&!required)return undefined;if(typeof v!=='string'||v.trim()==='')throw new TypeError(`${k} must be non-empty string`);return v};
+ const numOrNull=(k:string)=>{const v=b[k];if(v===undefined||v===null)return null;if(!Number.isSafeInteger(v)||(v as number)<=0)throw new TypeError(`${k} must be positive integer`);return v as number};
+ const money=(v:unknown,label:string)=>{if(typeof v!=='string')throw new TypeError(`${label} must be decimal minor string`);return parseMoneyMinorString(v).units};
+ if(!Array.isArray(b.tenders)||b.tenders.length===0)throw new TypeError('tenders must be non-empty array');
+ if(!Array.isArray(b.allocations)||b.allocations.length===0)throw new TypeError('allocations must be non-empty array');
+ const tenders=b.tenders.map((x,i)=>{
+  if(typeof x!=='object'||x===null||Array.isArray(x))throw new TypeError(`tenders[${i}] must be object`);const t=x as Record<string,unknown>;
+  for(const k of Object.keys(t))if(!['channelCode','grossMinor','changeMinor','bankId','settlementReference'].includes(k))throw new TypeError(`tenders[${i}] contains unknown key ${k}`);
+  if(typeof t.channelCode!=='string'||t.channelCode.trim()==='')throw new TypeError(`tenders[${i}].channelCode must be non-empty string`);
+  const bankId=t.bankId===undefined||t.bankId===null?undefined:(Number.isSafeInteger(t.bankId)&&(t.bankId as number)>0?t.bankId as number:undefined);
+  if(t.bankId!==undefined&&t.bankId!==null&&bankId===undefined)throw new TypeError(`tenders[${i}].bankId must be positive integer`);
+  const ref=t.settlementReference;if(ref!==undefined&&ref!==null&&typeof ref!=='string')throw new TypeError(`tenders[${i}].settlementReference must be string or null`);
+  return{channelCode:t.channelCode,grossMinor:money(t.grossMinor,`tenders[${i}].grossMinor`),changeMinor:t.changeMinor===undefined?0n:money(t.changeMinor,`tenders[${i}].changeMinor`),...(bankId===undefined?{}:{bankId}),settlementReference:ref===undefined?null:ref as string|null};
+ });
+ const allocations=b.allocations.map((x,i)=>{
+  if(typeof x!=='object'||x===null||Array.isArray(x))throw new TypeError(`allocations[${i}] must be object`);const a=x as Record<string,unknown>;
+  for(const k of Object.keys(a))if(!['receivableId','amountMinor'].includes(k))throw new TypeError(`allocations[${i}] contains unknown key ${k}`);
+  if(typeof a.receivableId!=='string'||a.receivableId.trim()==='')throw new TypeError(`allocations[${i}].receivableId must be non-empty string`);
+  return{receivableId:a.receivableId,amountMinor:money(a.amountMinor,`allocations[${i}].amountMinor`)};
+ });
+ const collectionContext=text('collectionContext');if(collectionContext!=='counter'&&collectionContext!=='backoffice')throw new TypeError('collectionContext invalid');
+ const locationId=b.locationId;if(!Number.isSafeInteger(locationId)||(locationId as number)<=0)throw new TypeError('locationId must be positive integer');
+ const outcome=b.overpaymentOutcome;if(outcome!==undefined&&outcome!==null&&!['none','cash_change','rejected','deposit'].includes(String(outcome)))throw new TypeError('overpaymentOutcome invalid');
+ for(const k of ['settlementReference','reason','approvalId','approvalCode','receivedAt']){const v=b[k];if(v!==undefined&&v!==null&&typeof v!=='string')throw new TypeError(`${k} must be string or null`)}
+ return{customerId:text('customerId')!,collectionContext:collectionContext as 'counter'|'backoffice',locationId:locationId as number,deviceId:text('deviceId')!,cashSessionId:numOrNull('cashSessionId'),...(b.receivedAt===undefined||b.receivedAt===null?{}:{receivedAt:b.receivedAt as string}),tenders,allocations,...(outcome===undefined||outcome===null?{}:{overpaymentOutcome:outcome as never}),settlementReference:b.settlementReference===undefined?null:b.settlementReference as string|null,reason:b.reason===undefined?null:b.reason as string|null,approvalId:b.approvalId===undefined?null:b.approvalId as string|null,approvalCode:b.approvalCode===undefined?null:b.approvalCode as string|null,idempotencyKey:text('idempotencyKey')!};
+}
+function paymentApiError(error:unknown,input?:PostReceivablePaymentInput,actorContext?:ActorContext):never{
+ if(!(error instanceof Error))throw error;const m=error.message;
+ if(m==='access denied'||m.includes('location scope mismatch'))throw new ApiError(403,'forbidden','access denied');
+ if(m==='approval required'){
+  const details=input!==undefined&&actorContext!==undefined?{approvalRequest:{actionType:'piutang.payment.backdate',reason:input.reason??'backdated receivable payment',payload:receivablePaymentBackdateApprovalPayload(input,actorContext.userId)}}:{};
+  throw new ApiError(409,'approval_required','approval required by policy for backdated payment',details);
+ }
+ if(m==='backdate policy blocked')throw new ApiError(409,'policy_blocked','backdate policy blocked');
+ if(m==='idempotency key conflict')throw new ApiError(409,'conflict','idempotency key conflict');
+ if(m==='approval evidence incomplete')throw new ApiError(400,'validation',m);
+ if(m.includes('payment channel not found')||m.includes('credit receivable channel'))throw new ApiError(400,'channel_invalid',m);
+ if(m.includes('settlement bank')||m.includes('drawer/custody metadata conflict'))throw new ApiError(400,'custody_invalid',m);
+ if(m.includes('settlement reference required'))throw new ApiError(400,'settlement_reference_required','settlement reference required for backoffice non-cash tender');
+ if(m.includes('bank_direct forbidden'))throw new ApiError(400,'bank_direct_unverified_forbidden','bank_direct is forbidden for an unverified backoffice payment');
+ if(m.includes('drawer session')||m.includes('drawer channel'))throw new ApiError(409,'drawer_invalid',m);
+ if(m.includes('not found'))throw new ApiError(404,'not_found',m);
+ if(m.startsWith('approval')||m.includes('approval '))throw new ApiError(409,'approval_invalid',m);
+ throw new ApiError(400,'validation',m.length<180?m:'invalid request');
+}
+function handlePostPayment(c:RouteContext){
+ const a=actor(c);let input:PostReceivablePaymentInput|undefined;
+ try{
+  input=paymentBody(c.body);
+  const result=postReceivablePayment(c.db,input,a);
+  return{status:result.replay?200:201,body:result};
+ }catch(error){
+  writeAuditEvent(c.db,{actor:a,action:'receivable.payment_denied',objectType:'receivable_payment',...(input?.approvalId?{approvalId:input.approvalId}:{}),...(input?.idempotencyKey?{correlationId:input.idempotencyKey}:{}),networkContext:c.networkContext,outcome:error instanceof Error&&(error.message==='access denied'||error.message==='approval required'||error.message==='backdate policy blocked')?'denied':'error',reason:error instanceof Error?error.message.slice(0,180):'unknown error',after:{idempotencyKey:input?.idempotencyKey??null,collectionContext:input?.collectionContext??null,locationId:input?.locationId??null}});
+  paymentApiError(error,input,a);
+ }
+}
+const createPaymentLocation:RouteLocationSelector=({body})=>{if(typeof body==='object'&&body!==null&&!Array.isArray(body)){const v=(body as Record<string,unknown>).locationId;if(Number.isSafeInteger(v))return v as number}return undefined};
+
 const documentLocation:RouteLocationSelector=({db,params})=>{const r=db.prepare('SELECT origin_location_id FROM receivable_documents WHERE id=?').get(params.id) as {origin_location_id:number}|undefined;return r?Number(r.origin_location_id):undefined};
 const paymentLocations:RouteLocationSelector=({db,params})=>{const locations=new Set<number>();const p=db.prepare('SELECT location_id FROM receivable_payment_documents WHERE id=?').get(params.id) as {location_id:number}|undefined;if(p)locations.add(Number(p.location_id));for(const r of db.prepare('SELECT DISTINCT origin_location_id FROM receivable_payment_allocations WHERE payment_document_id=?').all(params.id) as Array<{origin_location_id:number}>)locations.add(Number(r.origin_location_id));return[...locations]};
 const openItemsLocation:RouteLocationSelector=({request})=>{const raw=new URL(request.url??'/','http://localhost').searchParams.get('originLocationId');return raw===null?undefined:num(raw)};
 
 export function receivablesRoutes():RouteDefinition[]{
  return[
+  {method:'POST',path:'/api/piutang/payments',permission:'piutang.payment.create',auth:'required',csrf:true,location:createPaymentLocation,handler:handlePostPayment},
   route('GET','/api/piutang/open-items',c=>handle(()=>{
    const a=actor(c),query=q(c),explicit=num(query.get('originLocationId'));
    const locations=scopedLocations(c.db,a,explicit);

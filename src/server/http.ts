@@ -1689,12 +1689,35 @@ function buildCutoverApprovalInput(db: DatabaseSync, rawPayload: unknown, _reaso
   return { payload, summary: { batchId: batch.id, cutoverDate: batch.cutoverDate, locationId, totalDebitMinor: payload.totalDebitMinor } };
 }
 
+function buildReceivablePaymentBackdateApprovalInput(_db: DatabaseSync, rawPayload: unknown, _reason: string): ValidatedApprovalPayload {
+  if (typeof rawPayload !== 'object' || rawPayload === null || Array.isArray(rawPayload)) throw new TypeError('approval payload must be an object');
+  const raw = rawPayload as Record<string, unknown>;
+  const allowed = ['actionType', 'version', 'customerId', 'collectionContext', 'locationId', 'deviceId', 'actorUserId', 'receivedAt', 'backdateDays', 'totalAllocatedMinor', 'inputHash'];
+  for (const key of Object.keys(raw)) if (!allowed.includes(key)) throw new TypeError('receivable payment backdate approval payload contains unknown fields');
+  if (raw.actionType !== 'piutang.payment.backdate') throw new TypeError('approval action type mismatch');
+  if (raw.version !== 'receivable-payment-backdate-v1') throw new TypeError('approval payload version is unsupported');
+  const customerId = text(raw, 'customerId');
+  const collectionContext = text(raw, 'collectionContext');
+  if (collectionContext !== 'counter' && collectionContext !== 'backoffice') throw new TypeError('collectionContext invalid');
+  if (!Number.isSafeInteger(raw.locationId) || Number(raw.locationId) <= 0) throw new TypeError('locationId must be positive integer');
+  const deviceId = text(raw, 'deviceId');
+  const actorUserId = text(raw, 'actorUserId');
+  const receivedAt = text(raw, 'receivedAt');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(receivedAt) || Number.isNaN(Date.parse(`${receivedAt}T00:00:00Z`))) throw new TypeError('receivedAt must be a valid business date');
+  if (!Number.isSafeInteger(raw.backdateDays) || Number(raw.backdateDays) <= 0) throw new TypeError('backdateDays must be positive integer');
+  if (typeof raw.totalAllocatedMinor !== 'string' || !/^(0|[1-9]\d*)$/.test(raw.totalAllocatedMinor) || raw.totalAllocatedMinor === '0') throw new TypeError('totalAllocatedMinor must be positive integer minor string');
+  if (typeof raw.inputHash !== 'string' || !/^[0-9a-f]{64}$/.test(raw.inputHash)) throw new TypeError('inputHash must be sha256 hex');
+  const payload = { actionType: raw.actionType, version: raw.version, customerId, collectionContext, locationId: Number(raw.locationId), deviceId, actorUserId, receivedAt, backdateDays: Number(raw.backdateDays), totalAllocatedMinor: raw.totalAllocatedMinor, inputHash: raw.inputHash };
+  return { payload, summary: { customerId, locationId: payload.locationId, receivedAt, backdateDays: payload.backdateDays, totalAllocatedMinor: payload.totalAllocatedMinor } };
+}
+
 const APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, ApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': buildSalePriceOverrideApprovalInput,
   'accounting.journal.reverse': (db, rawPayload, reason) => buildAccountingJournalApprovalInput(db, rawPayload, reason, 'accounting.journal.reverse'),
   'accounting.journal.correct': (db, rawPayload, reason) => buildAccountingJournalApprovalInput(db, rawPayload, reason, 'accounting.journal.correct'),
   'accounting.drawer_variance_decision': buildDrawerVarianceApprovalInput,
   'accounting.cutover.post': buildCutoverApprovalInput,
+  'piutang.payment.backdate': buildReceivablePaymentBackdateApprovalInput,
 });
 
 function handleRequestApproval(context: RouteContext): { status: number; body: unknown } {
@@ -2456,7 +2479,15 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('POST', '/api/approvals', 'approval.request', true, handleRequestApproval),
     requiredRoute('GET', '/api/approvals', 'approval.read', false, handleApprovalQueue),
     requiredRoute('GET', '/api/approvals/:id', 'approval.read', false, handleApprovalDetail),
-    requiredRoute('POST', '/api/approvals/:id/decision', 'approval.decide.sale.price_override', true, handleApprovalDecision),
+    {
+      method: 'POST',
+      path: '/api/approvals/:id/decision',
+      permission: 'approval.decide.sale.price_override',
+      alternativePermissions: ['approval.decide.sale.credit_create', 'approval.decide.piutang.payment.backdate', 'approval.decide.accounting.journal.reverse', 'approval.decide.accounting.journal.correct', 'approval.decide.accounting.drawer_variance_decision', 'approval.decide.accounting.cutover.post'],
+      auth: 'required',
+      csrf: true,
+      handler: handleApprovalDecision,
+    },
     {
       method: 'POST',
       path: '/api/approvals/:id/cancel',

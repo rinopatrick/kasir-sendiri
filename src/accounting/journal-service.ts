@@ -86,7 +86,24 @@ function assertInput(input: BusinessDocumentJournalInput): void {
   if (!Array.isArray(input.lines) || input.lines.length === 0) throw new TypeError('journal lines required');
   if (typeof input.actor !== 'object' || input.actor === null) throw new TypeError('actor context is required');
   const today = new Date().toISOString().slice(0, 10);
-  if (input.documentDate < today && input.sourceType !== 'opening_balance') throw new Error('operational document backdating is not allowed');
+  if (input.documentDate < today && input.sourceType !== 'opening_balance') {
+    const payload = typeof input.payload === 'object' && input.payload !== null ? input.payload as Record<string, unknown> : {};
+    const evidence = typeof payload.backdateEvidence === 'object' && payload.backdateEvidence !== null ? payload.backdateEvidence as Record<string, unknown> : null;
+    let evidenceHashMatches = false;
+    try {
+      evidenceHashMatches = typeof payload.operationPayload === 'object' && payload.operationPayload !== null
+        && typeof evidence?.inputHash === 'string' && canonicalPayloadHash(payload.operationPayload) === evidence.inputHash;
+    } catch { evidenceHashMatches = false; }
+    const evidenceShapeValid = evidence?.validated === true
+      && typeof evidence.inputHash === 'string' && /^[0-9a-f]{64}$/.test(evidence.inputHash)
+      && Number.isSafeInteger(evidence.backdateDays) && Number(evidence.backdateDays) > 0
+      && (evidence.ruleId === null || typeof evidence.ruleId === 'string')
+      && (evidence.approvalId === null || typeof evidence.approvalId === 'string')
+      && (evidence.decision === 'allow' || evidence.decision === 'require-approval')
+      && (evidence.decision !== 'require-approval' || typeof evidence.approvalId === 'string');
+    const narrowReceivablePath = (input.sourceType === 'receivable_payment' || input.sourceType === 'receivable_payment_reversal') && evidenceShapeValid && evidenceHashMatches;
+    if (!narrowReceivablePath) throw new Error('operational document backdating is not allowed without validated receivable evidence');
+  }
 }
 
 function deriveJournalIdempotencyKey(parts: Array<string | number>): string {

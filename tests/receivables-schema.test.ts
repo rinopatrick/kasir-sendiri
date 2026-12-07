@@ -160,6 +160,49 @@ test('receivable facts enforce normalized child keys positive exact amounts and 
   db.close();
 });
 
+test('allocation database triggers reject cross-customer credit-tender and over-allocation facts', () => {
+  const db = openDb();
+  seedReceivables(db);
+  db.exec(`
+    INSERT INTO customers(id, code, display_name, customer_type_id, customer_tier_id, source, created_by_user_id)
+    VALUES ('customer-2', 'CUST-2', 'Customer Two', 'ctype-individual', 'ctier-umum', 'admin', 'user-owner');
+    INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id)
+    VALUES ('sale-4', 'sale-key-4', 1, 1, 0, 0, 0, 'user-owner', 'device-1');
+  `);
+  insertJournal(db, 'journal-inv-4', 'journal-inv-4');
+  db.prepare(`
+    INSERT INTO receivable_documents(
+      id, document_no, customer_id, source_type, sale_ref, document_date, due_date,
+      original_amount_minor, initial_outstanding_minor, origin_location_id, due_date_source,
+      journal_id, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES ('inv-other-customer', 'AR-OTHER', 'customer-2', 'sale', 'sale-4', '2026-01-01', '2026-01-11', 1000, 1000, 1, 'customer', 'journal-inv-4', 'user-owner', 'device-1', 'inv-key-other')
+  `).run();
+
+  assert.throws(() => db.prepare(`
+    INSERT INTO receivable_payment_allocations(id, payment_document_id, line_no, receivable_id, allocation_type, amount_minor, origin_location_id, idempotency_key)
+    VALUES ('alloc-cross-customer', 'pay-1', 90, 'inv-other-customer', 'payment', 1, 1, 'alloc-cross-customer-key')
+  `).run(), /customer mismatch/i);
+
+  assert.throws(() => db.prepare(`
+    INSERT INTO receivable_payment_tenders(id, payment_document_id, line_no, channel_code, custody, gross_minor, change_minor, idempotency_key)
+    VALUES ('tender-credit-channel', 'pay-1', 90, 'customer_credit', 'cash_drawer', 1, 0, 'tender-credit-channel-key')
+  `).run(), /credit financing channel|not usable for receivable payment/i);
+
+  insertJournal(db, 'journal-pay-over', 'journal-pay-over');
+  db.prepare(`
+    INSERT INTO receivable_payment_documents(
+      id, payment_no, customer_id, document_kind, collection_context, received_at, location_id, device_id,
+      overpayment_outcome, total_tendered_minor, cash_change_minor, total_allocated_minor,
+      journal_id, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES ('pay-over', 'PTG-OVER', 'customer-1', 'payment', 'counter', '2026-01-07', 1, 'device-1', 'none', 7001, 0, 7001, 'journal-pay-over', 'user-owner', 'device-1', 'pay-over-key')
+  `).run();
+  assert.throws(() => db.prepare(`
+    INSERT INTO receivable_payment_allocations(id, payment_document_id, line_no, receivable_id, allocation_type, amount_minor, origin_location_id, idempotency_key)
+    VALUES ('alloc-over', 'pay-over', 1, 'inv-1', 'payment', 7001, 1, 'alloc-over-key')
+  `).run(), /overallocates invoice/i);
+  db.close();
+});
+
 test('outstanding and reminder projections derive payment reversal paid and cancelled states exactly', () => {
   const db = openDb();
   seedReceivables(db);

@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
-import { postPurchase, type PostingPolicy } from '../src/posting.ts';
-import { openDrawerSession, postSaleDocument, type SaleDocumentInput } from '../src/payments.ts';
+import { postAdjust, postPurchase, postReversal, type PostingPolicy } from '../src/posting.ts';
+import { closeDrawerSession, openDrawerSession, postSaleDocument, type SaleDocumentInput } from '../src/payments.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { postingActorContext } from './helpers/posting-actor-context.ts';
 
@@ -76,4 +76,42 @@ test('sale posting failure leaves no orphan evidence rows', () => {
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM fraud_sale_line_evidence').get() as { count: number }).count, 0);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM fraud_sale_payment_evidence').get() as { count: number }).count, 0);
   assert.equal((db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'sale.document.posted'").get() as { count: number }).count, 0);
+});
+
+
+test('drawer close writes exact immutable domain audit snapshot atomically and replay does not duplicate it', () => {
+  const db = openDb();
+  const closer = testActor(['drawer.close'], { id: 'kasir' });
+  const session = openDrawerSession(db, { locationId: 1, cashierId: 'kasir', openingFloat: 100000, deviceId: 'dev', idempotencyKey: 'open-close-audit' });
+  const result = closeDrawerSession(db, { sessionId: session.sessionId, countedCash: 99500, actor: closer, deviceId: 'dev', idempotencyKey: 'close-audit' });
+  const audit = db.prepare("SELECT * FROM audit_events WHERE action = 'drawer.session.closed'").get() as Record<string, unknown> | undefined;
+  assert.ok(audit);
+  assert.equal(String(audit.object_id), String(session.sessionId));
+  const replay = closeDrawerSession(db, { sessionId: session.sessionId, countedCash: 99500, actor: closer, deviceId: 'dev', idempotencyKey: 'close-audit' });
+  assert.equal(replay.sessionId, result.sessionId);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'drawer.session.closed'").get() as { count: number }).count, 1);
+});
+
+test('inventory adjust and reversal write required domain audit atomically without duplicate on replay', () => {
+  const db = openDb();
+  const inventoryActor = testActor(['inventory.adjust.create', 'inventory.reversal.create'], { id: 'owner-inv' });
+  const context = postingActorContext(db, inventoryActor);
+  postAdjust(db, {
+    itemId: 1, locationId: 1, qty: 1, unitCost: 6000, actor: inventoryActor, actorContext: context,
+    deviceId: 'dev', idempotencyKey: 'adjust-audit', note: 'koreksi test', refId: 'ADJ-AUDIT',
+  }, { allowNegativeStock: false });
+  postReversal(db, {
+    refId: 'ADJ-AUDIT', actor: inventoryActor, actorContext: context, deviceId: 'dev', idempotencyKeyPrefix: 'reverse-audit', note: 'balik koreksi',
+  }, { allowNegativeStock: false });
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'inventory.adjust.posted'").get() as { count: number }).count, 1);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'inventory.reversal.posted'").get() as { count: number }).count, 1);
+  postAdjust(db, {
+    itemId: 1, locationId: 1, qty: 1, unitCost: 6000, actor: inventoryActor, actorContext: context,
+    deviceId: 'dev', idempotencyKey: 'adjust-audit', note: 'koreksi test', refId: 'ADJ-AUDIT',
+  }, { allowNegativeStock: false });
+  postReversal(db, {
+    refId: 'ADJ-AUDIT', actor: inventoryActor, actorContext: context, deviceId: 'dev', idempotencyKeyPrefix: 'reverse-audit', note: 'balik koreksi',
+  }, { allowNegativeStock: false });
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'inventory.adjust.posted'").get() as { count: number }).count, 1);
+  assert.equal((db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action = 'inventory.reversal.posted'").get() as { count: number }).count, 1);
 });

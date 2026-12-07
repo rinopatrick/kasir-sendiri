@@ -104,3 +104,113 @@ export function writeSaleDocumentPostedAudit(
     ...(networkContext === undefined ? {} : { networkContext: networkContext as never }),
   });
 }
+
+function exactMoneyUnitsOrNull(value: number, label: string): bigint | null {
+  try {
+    return legacyMajorRupiahEvidenceToMoneyMinor(value, label).units;
+  } catch {
+    return null;
+  }
+}
+
+export function writeDrawerCloseAudit(db: DatabaseSync, input: {
+  actorUserId: string;
+  actorSessionId?: string;
+  deviceId: string;
+  sessionId: number;
+  locationId: number;
+  cashierId: string;
+  openedAt: string;
+  closedAt: string;
+  openingFloat: number;
+  expectedCash: number;
+  countedCash: number;
+  difference: number;
+  closedBy: string;
+}): void {
+  const openingMinor = exactMoneyUnitsOrNull(input.openingFloat, 'opening float');
+  const expectedMinor = exactMoneyUnitsOrNull(input.expectedCash, 'expected cash');
+  const countedMinor = exactMoneyUnitsOrNull(input.countedCash, 'counted cash');
+  const differenceMinor = exactMoneyUnitsOrNull(input.difference, 'cash difference');
+  writeAuditEvent(db, {
+    actor: {
+      userId: input.actorUserId,
+      ...(input.actorSessionId === undefined ? {} : { sessionId: input.actorSessionId }),
+      deviceId: input.deviceId,
+      locationId: input.locationId,
+      isRemote: null,
+    },
+    action: 'drawer.session.closed',
+    objectType: 'cash_session',
+    objectId: String(input.sessionId),
+    outcome: 'success',
+    after: {
+      sessionId: input.sessionId,
+      locationId: input.locationId,
+      cashierId: input.cashierId,
+      openedAt: input.openedAt,
+      closedAt: input.closedAt,
+      openingFloatMinor: openingMinor?.toString(10) ?? null,
+      expectedCashMinor: expectedMinor?.toString(10) ?? null,
+      countedCashMinor: countedMinor?.toString(10) ?? null,
+      differenceMinor: differenceMinor?.toString(10) ?? null,
+      exactness: openingMinor !== null && expectedMinor !== null && countedMinor !== null && differenceMinor !== null ? 'exact' : 'legacy_unrepresentable',
+      closedBy: input.closedBy,
+    },
+  });
+}
+
+export function writeInventoryAdjustPostedAudit(db: DatabaseSync, input: {
+  actorContext: ActorContext;
+  movementId: number;
+  refId: string;
+  itemId: number;
+  locationId: number;
+  qty: number;
+  unitCost?: number;
+}): void {
+  let qtyUnits: string | null = null;
+  try {
+    qtyUnits = legacyQuantityEvidenceToQuantity(input.qty, 'adjustment qty').units.toString(10);
+  } catch {
+    qtyUnits = null;
+  }
+  const costMinor = input.unitCost === undefined ? null : exactMoneyUnitsOrNull(input.unitCost, 'adjustment unit cost');
+  writeAuditEvent(db, {
+    actor: input.actorContext,
+    action: 'inventory.adjust.posted',
+    objectType: 'movement',
+    objectId: String(input.movementId),
+    outcome: 'success',
+    after: {
+      movementId: input.movementId,
+      refId: input.refId,
+      itemId: input.itemId,
+      locationId: input.locationId,
+      qtyUnits,
+      unitCostMinor: costMinor?.toString(10) ?? null,
+      exactness: qtyUnits !== null ? 'exact' : 'legacy_unrepresentable',
+    },
+  });
+}
+
+export function writeInventoryReversalPostedAudit(db: DatabaseSync, input: {
+  actorContext: ActorContext;
+  refId: string;
+  movementIds: readonly number[];
+  originalMovementIds: readonly number[];
+}): void {
+  writeAuditEvent(db, {
+    actor: input.actorContext,
+    action: 'inventory.reversal.posted',
+    objectType: 'movement_ref',
+    objectId: input.refId,
+    outcome: 'success',
+    after: {
+      refId: input.refId,
+      reversalMovementIds: [...input.movementIds],
+      originalMovementIds: [...input.originalMovementIds],
+      movementCount: input.movementIds.length,
+    },
+  });
+}

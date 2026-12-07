@@ -13,7 +13,7 @@ import { assertStoredMoneyMatchesExact, exactSaleTotals, postSaleAccountingJourn
 import { evaluateCustomerCreditForPosting, resolveCustomerCreditDueDateForPosting } from './customer-credit/service.ts';
 import { ensureCustomerCounterparty, openReceivablesForPolicy } from './receivables/exposure.ts';
 import type { ExactSaleDocumentLineInput, ExactSaleDocumentPaymentInput, SaleCreditContractInput } from './receivables/sale-credit.ts';
-import { captureSaleLineEvidence, captureSalePaymentEvidence, writeSaleDocumentPostedAudit } from './fraud/evidence-writer.ts';
+import { captureSaleLineEvidence, captureSalePaymentEvidence, writeDrawerCloseAudit, writeSaleDocumentPostedAudit } from './fraud/evidence-writer.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
@@ -965,6 +965,21 @@ export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): C
     db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), expected_cash = ?, counted_cash = ?, difference = ?, close_note = ?, closed_by = ?, close_idempotency_key = ? WHERE id = ?")
       .run(expectedCash, input.countedCash, difference, input.note ?? null, input.actor.id, input.idempotencyKey, input.sessionId);
     const row = db.prepare('SELECT * FROM cash_sessions WHERE id = ?').get(input.sessionId) as Record<string, unknown>;
+    writeDrawerCloseAudit(db, {
+      actorUserId: input.actor.id,
+      ...(input.actor.sessionId === undefined ? {} : { actorSessionId: input.actor.sessionId }),
+      deviceId: input.deviceId,
+      sessionId: input.sessionId,
+      locationId: session.locationId,
+      cashierId: session.cashierId,
+      openedAt: session.openedAt,
+      closedAt: String(row.closed_at),
+      openingFloat: session.openingFloat,
+      expectedCash,
+      countedCash: input.countedCash,
+      difference,
+      closedBy: input.actor.id,
+    });
     return sessionFrom(row) as CloseDrawerResult;
   }));
 }

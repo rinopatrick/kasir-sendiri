@@ -178,7 +178,20 @@ function audit(db: DatabaseSync, actor: ActorContext, action: string, sessionId:
 
 export function getOpnameSession(db: DatabaseSync, actor: ActorContext, sessionId: string): OpnameSessionView {
   const row = sessionRow(db, sessionId);
-  requireOpnameCapability(db, actor, 'inventory.opname.read', row.location_id, sessionId);
+  const access = requireCapability(db, actor, 'inventory.opname.read', { locationId: row.location_id });
+  if (!access.allowed) {
+    // Detail reads are non-enumerating: an out-of-scope existing session is
+    // indistinguishable from an absent one, and the denial audit carries no object id.
+    writeAuditEvent(db, {
+      actor,
+      action: 'inventory.opname.access_denied',
+      objectType: 'stock_opname_session',
+      outcome: 'denied',
+      reason: 'inventory.opname.read denied',
+      after: { permission: 'inventory.opname.read' },
+    });
+    throw new OpnameDomainError('session_not_found', 'stock opname session not found');
+  }
   return toSessionView(db, row);
 }
 

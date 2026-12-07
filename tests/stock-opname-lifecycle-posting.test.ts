@@ -86,7 +86,7 @@ test('session lifecycle is atomic permissioned versioned and non-enumerating', (
   assert.equal(opnameError(() => activateOpnameSession(db, owner, { sessionId: created.sessionId, expectedSessionVersion: 2 })).code, 'opname_invalid_state');
 
   const cross = seedIdentityActor(db, { userId: 'cross-owner', roleKey: 'owner', locationId: 2, locationScopeMode: 'selected', locationScopes: [2] });
-  assert.equal(opnameError(() => getOpnameSession(db, cross, created.sessionId)).code, 'access_denied');
+  assert.equal(opnameError(() => getOpnameSession(db, cross, created.sessionId)).code, 'session_not_found', 'cross-location detail reads must be non-enumerating');
   const cancelled = cancelOpnameSession(db, owner, { sessionId: created.sessionId, expectedSessionVersion: 2, reason: 'dibatalkan sebelum hitung' });
   assert.equal(cancelled.status, 'cancelled');
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM movements WHERE type = ?').get('adjust') as { count: number }).count, 0);

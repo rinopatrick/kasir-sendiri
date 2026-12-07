@@ -171,3 +171,11 @@
   .attachment-actions,.attachment-picker-actions{align-items:stretch}
   .attachment-actions button,.attachment-picker-actions button{min-height:38px}
 }
+.attachment-report-controls{border:1px solid #c9c1b2;background:#eeeae1;padding:8px}
+.attachment-report-controls label{display:flex;align-items:center;gap:6px;font-weight:650}
+.attachment-report-controls select{border:1px solid #8f8778;background:#fffdf8;padding:6px 8px}
+.attachment-count-line{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+.attachment-duplicate-flag{color:#6e170f;font-weight:750}
+.attachment-evidence-image{display:block;max-width:100%;max-height:480px;object-fit:contain;border:1px solid #8f8778;background:#24211c}
+@media(max-width:760px){.attachment-evidence-image{max-height:320px}.attachment-count-line{width:100%}}
+.attachment-queue-thumb{display:block;width:72px;height:54px;object-fit:cover;border:1px solid #8f8778;background:#24211c;margin-bottom:4px}

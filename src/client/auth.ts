@@ -16,7 +16,7 @@ export interface AuthStateInput {
 export type AuthShellState = 'loading' | 'setup' | 'login' | 'authenticated';
 
 export interface ClientModule {
-  href: '#/kasir' | '#/stok' | '#/transfer' | '#/admin/users' | '#/admin/roles' | '#/admin/policies' | '#/admin/devices' | '#/approvals' | '#/audit' | '#/piutang' | '#/akuntansi' | '#/admin/backup';
+  href: '#/kasir' | '#/stok' | '#/transfer' | '#/admin/users' | '#/admin/roles' | '#/admin/policies' | '#/admin/devices' | '#/approvals' | '#/audit' | '#/piutang' | '#/akuntansi' | '#/admin/backup' | '#/admin/attachments';
   label: string;
   permissions: readonly string[];
 }
@@ -34,6 +34,7 @@ export const CLIENT_MODULES: readonly ClientModule[] = Object.freeze([
   Object.freeze({ href: '#/audit' as const, label: 'Audit', permissions: Object.freeze(['audit.read']) }),
   Object.freeze({ href: '#/akuntansi' as const, label: 'Akuntansi', permissions: Object.freeze(['accounting.journal.read', 'accounting.reconciliation.read']) }),
   Object.freeze({ href: '#/admin/backup' as const, label: 'Backup', permissions: Object.freeze(['backup.read']) }),
+  Object.freeze({ href: '#/admin/attachments' as const, label: 'Bukti', permissions: Object.freeze(['attachment.read']) }),
 ]);
 
 interface AuthWireUser {

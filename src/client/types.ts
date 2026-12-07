@@ -225,6 +225,80 @@ export interface ReviewAttachmentInput {
   reason?: string;
 }
 
+export interface TombstoneAttachmentInput {
+  idempotencyKey: string;
+  reason: string;
+}
+
+export interface AttachmentEvidenceTargetRef {
+  objectType: string;
+  objectId: string;
+  purpose: string;
+  saleRef: string | null;
+  allocationId: string | null;
+  channelCode: string | null;
+  channelName: string | null;
+  amountMinor: string | null;
+}
+
+export interface AttachmentEvidenceReportItem {
+  attachmentId: string;
+  sha256: string;
+  byteSize: number;
+  mimeType: string;
+  status: string;
+  reviewState: string;
+  captureSource: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  uploadedDeviceId: string | null;
+  locationId: number;
+  target: AttachmentEvidenceTargetRef;
+  duplicateAcrossTargets: boolean;
+}
+
+export interface AttachmentMissingEvidenceRow {
+  allocationId: string;
+  saleRef: string;
+  channelCode: string;
+  channelName: string | null;
+  amountMinor: string;
+  saleCreatedAt: string;
+  actorUserId: string;
+  deviceId: string;
+  locationId: number;
+}
+
+export interface AttachmentDuplicateBlobGroup {
+  sha256: string;
+  byteSize: number;
+  mimeType: string;
+  targetCount: number;
+  attachments: AttachmentEvidenceReportItem[];
+}
+
+export interface AttachmentIntegrityExceptionRow {
+  eventId: number;
+  eventType: string;
+  occurredAt: string;
+  attachmentId: string;
+  sha256: string;
+  integrityReason: string;
+  actorUserId: string | null;
+  actorDeviceId: string | null;
+  locationId: number | null;
+  status: string;
+  reviewState: string;
+  target: AttachmentEvidenceTargetRef | null;
+}
+
+export interface AttachmentPaymentEvidenceReport {
+  missingPaymentEvidence: AttachmentMissingEvidenceRow[];
+  duplicateBlobUsage: AttachmentDuplicateBlobGroup[];
+  unreviewedEvidence: AttachmentEvidenceReportItem[];
+  integrityExceptions: AttachmentIntegrityExceptionRow[];
+}
+
 export interface LocationRow { id: number; name: string }
 export interface ItemRow { id: number; sku: string; name: string; price: number; unit: string }
 export interface StockSummaryRow extends ItemRow { quantities: Record<string, number>; total: number }

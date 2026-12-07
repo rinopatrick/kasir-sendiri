@@ -23,6 +23,7 @@ import { StockScreen } from './screens/StockScreen';
 import { TransferScreen } from './screens/TransferScreen';
 import { PiutangScreen } from './screens/PiutangScreen';
 import { AccountingScreen } from './screens/admin/AccountingScreen';
+import { AttachmentsScreen } from './screens/admin/AttachmentsScreen';
 import { ApprovalsScreen } from './screens/admin/ApprovalsScreen';
 import { AuditScreen } from './screens/admin/AuditScreen';
 import { BackupScreen } from './screens/admin/BackupScreen';
@@ -279,7 +280,8 @@ function OperationalApp({ me, onEndSession, shellError }: {
     || activeRoute === '#/approvals'
     || activeRoute === '#/audit'
     || activeRoute === '#/akuntansi'
-    || activeRoute === '#/admin/backup';
+    || activeRoute === '#/admin/backup'
+    || activeRoute === '#/admin/attachments';
 
   function refresh(): void {
     setRefreshGeneration((generation) => generation + 1);
@@ -359,6 +361,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
     />}
     {activeRoute === '#/akuntansi' && <AccountingScreen key={`accounting-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
     {activeRoute === '#/admin/backup' && <BackupScreen key={`backup-${scopeKey}`} me={me} />}
+    {activeRoute === '#/admin/attachments' && <AttachmentsScreen key={`attachments-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
     {activeRoute === '#/audit' && <AuditScreen
       key={`audit-${scopeKey}`}
       me={me}

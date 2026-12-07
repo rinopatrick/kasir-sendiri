@@ -1,4 +1,4 @@
-import { ApiError, type AttachmentCreateResult, type AttachmentDetail, type CreateAttachmentInput, type ReviewAttachmentInput } from './types.ts';
+import { ApiError, type AttachmentCreateResult, type AttachmentDetail, type AttachmentPaymentEvidenceReport, type CreateAttachmentInput, type ReviewAttachmentInput, type TombstoneAttachmentInput } from './types.ts';
 
 export interface AuthInvalidSignal {
   status: number;
@@ -97,4 +97,15 @@ export async function reviewAttachment(id: string, input: ReviewAttachmentInput,
 
 export function attachmentBytesUrl(id: string): string {
   return `/api/attachments/${encodeURIComponent(id)}/bytes`;
+}
+
+export async function tombstoneAttachment(id: string, input: TombstoneAttachmentInput, auth?: { csrfToken?: string }): Promise<AttachmentDetail> {
+  return await apiPost<AttachmentDetail>(`/api/attachments/${encodeURIComponent(id)}/tombstone`, input, auth);
+}
+
+export async function readPaymentEvidenceReport(filter: { locationId?: number } = {}): Promise<AttachmentPaymentEvidenceReport> {
+  const query = new URLSearchParams();
+  if (filter.locationId !== undefined) query.set('locationId', String(filter.locationId));
+  const suffix = query.size === 0 ? '' : `?${query.toString()}`;
+  return await apiGet<AttachmentPaymentEvidenceReport>(`/api/attachment-reports/payment-evidence${suffix}`);
 }

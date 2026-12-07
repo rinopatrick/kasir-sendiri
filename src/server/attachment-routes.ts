@@ -1,9 +1,12 @@
+import { writeAuditEvent } from '../identity/audit.ts';
 import { canAccessLocation } from '../identity/authorization.ts';
 import type { ActorContext } from '../identity/types.ts';
 import { resolveAttachmentTarget } from '../attachments/object-registry.ts';
+import { paymentEvidenceReport } from '../attachments/reporting.ts';
 import { createAttachment, listAttachments, quarantineAttachment, readAttachmentBytes, readAttachmentDetail, reviewAttachment, tombstoneAttachment } from '../attachments/service.ts';
 import { resolveAttachmentRoot, type AttachmentStorageRoot } from '../attachments/storage.ts';
 import { AttachmentError } from '../attachments/types.ts';
+import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { ApiError, type RouteContext, type RouteDefinition } from './router.ts';
 
 const CREATE_BODY_CAP = 4*1024*1024;
@@ -63,6 +66,27 @@ function attachmentLocation({db,params,actor}:LocationInput):number|null|undefin
  return row===undefined?gateLocation(db,actor):(canAccessLocation(db,actor,Number(row.location_id))?Number(row.location_id):gateLocation(db,actor));
 }
 function listLocation({db,actor}:LocationInput):number|null|undefined{return gateLocation(db,actor)}
+function reportQuery(request:LocationInput['request']):URLSearchParams{
+ return new URL(request.url??'/','http://localhost').searchParams;
+}
+function reportLocationParam(query:URLSearchParams):number|null{
+ const raw=query.get('locationId');
+ if(raw===null)return null;
+ if(!/^[1-9][0-9]*$/.test(raw)||Number(raw)>2147483647)throw new ApiError(400,'invalid_request','invalid request');
+ return Number(raw);
+}
+function reportLocation({request}:LocationInput):number|null|undefined{
+ const query=reportQuery(request);
+ const raw=query.get('locationId');
+ if(raw!==null&&/^[1-9][0-9]*$/.test(raw)&&Number(raw)<=2147483647)return Number(raw);
+ return undefined;
+}
+function reportScope(db:LocationInput['db'],actorUser:ActorContext,explicit:number|null):number[]{
+ if(explicit!==null)return[explicit];
+ if(actorUser.locationId!==null)return[actorUser.locationId];
+ const rows=db.prepare('SELECT id FROM locations WHERE id<>0 ORDER BY id').all() as unknown as Array<{id:number}>;
+ return rows.map((row)=>Number(row.id)).filter((locationId)=>canAccessLocation(db,actorUser,locationId));
+}
 
 export function attachmentRoutes():RouteDefinition[]{const rateLimitCreate=createRateLimiter();return[
  {method:'POST',path:'/api/attachments',permission:'attachment.create',auth:'required',csrf:true,maxBodyBytes:CREATE_BODY_CAP,bodyTooLargeCode:'attachment_file_too_large',location:createLocation,handler:c=>handle(()=>{rateLimitCreate(c);return{status:201,body:publicCreate(createAttachment(c.db,actor(c),c.body,storage()))}})},
@@ -72,4 +96,22 @@ export function attachmentRoutes():RouteDefinition[]{const rateLimitCreate=creat
  {method:'POST',path:'/api/attachments/:id/review',permission:'attachment.review',auth:'required',csrf:true,location:attachmentLocation,handler:c=>handle(()=>reviewAttachment(c.db,actor(c),c.params.id!,c.body))},
  {method:'POST',path:'/api/attachments/:id/tombstone',permission:'attachment.tombstone',auth:'required',csrf:true,location:attachmentLocation,handler:c=>handle(()=>tombstoneAttachment(c.db,actor(c),c.params.id!,c.body))},
  {method:'POST',path:'/api/attachments/:id/quarantine',permission:'attachment.quarantine',auth:'required',csrf:true,location:attachmentLocation,handler:c=>handle(()=>quarantineAttachment(c.db,actor(c),c.params.id!,c.body,storage()))},
+ // Spec §5 item 10 requires this additive read route even though spec §12.1
+ // does not enumerate it; it is registered in the permission registry coverage
+ // list and that decision is recorded in the implementation report.
+ {method:'GET',path:'/api/attachment-reports/payment-evidence',permission:'attachment.read',auth:'required',csrf:false,location:reportLocation,handler:c=>handle(()=>{
+  const query=reportQuery(c.request);
+  const explicit=reportLocationParam(query);
+  const scope=reportScope(c.db,actor(c),explicit);
+  const report=paymentEvidenceReport(c.db,{locationIds:scope});
+  writeAuditEvent(c.db,{actor:actor(c),action:'attachment.read_metadata',objectType:'transaction_attachment',outcome:'success',after:{
+   report:'paymentEvidenceReport',
+   missingCount:report.missingPaymentEvidence.length,
+   duplicateGroupCount:report.duplicateBlobUsage.length,
+   unreviewedCount:report.unreviewedEvidence.length,
+   integrityExceptionCount:report.integrityExceptions.length,
+   filterHash:canonicalPayloadHash({locationId:explicit}),
+  }});
+  return report;
+ })},
 ]}

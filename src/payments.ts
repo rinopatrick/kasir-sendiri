@@ -13,6 +13,7 @@ import { assertStoredMoneyMatchesExact, exactSaleTotals, postSaleAccountingJourn
 import { evaluateCustomerCreditForPosting, resolveCustomerCreditDueDateForPosting } from './customer-credit/service.ts';
 import { ensureCustomerCounterparty, openReceivablesForPolicy } from './receivables/exposure.ts';
 import type { ExactSaleDocumentLineInput, ExactSaleDocumentPaymentInput, SaleCreditContractInput } from './receivables/sale-credit.ts';
+import { captureSaleLineEvidence, captureSalePaymentEvidence, writeSaleDocumentPostedAudit } from './fraud/evidence-writer.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
@@ -818,6 +819,33 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     });
     const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
       .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`).lastInsertRowid));
+    input.lines.forEach((line, index) => captureSaleLineEvidence(db, {
+      movementId: movementIdsByLine[index] as number,
+      saleRef: refId,
+      itemId: line.itemId,
+      qty: line.qty,
+      unitPrice: line.unitPrice,
+      ...(line.discountPercent === undefined ? {} : { discountPercent: line.discountPercent }),
+    }));
+    input.payments.forEach((payment, index) => captureSalePaymentEvidence(db, {
+      allocationId: paymentAllocationIds[index] as number,
+      saleRef: refId,
+      channelCode: payment.channelCode,
+      ...(payment.bankId === undefined ? {} : { bankId: payment.bankId }),
+      amount: payment.amount,
+    }));
+    writeSaleDocumentPostedAudit(db, {
+      actorContext: input.actorContext,
+      saleRef: refId,
+      locationId: input.locationId,
+      cashSessionId: input.cashSessionId,
+      lineCount: input.lines.length,
+      paymentCount: input.payments.length,
+      totalMinor: exactTotals.collectibleMinor,
+      totalPaidMinor: exactTotals.totalPaidMinor,
+      totalFinancedMinor: creditPlan.totalFinancedMinor,
+      changeMinor: exactTotals.changeMinor,
+    }, auditContext.networkContext);
     const journalResult = postSaleAccountingJournal(db, {
       refId,
       locationId: input.locationId,

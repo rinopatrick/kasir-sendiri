@@ -38,6 +38,7 @@ import type { ActorContext, AuditNetworkContext, IssuedSession } from '../identi
 import { PostingPermissionError, type Actor, type PostingAuditContext, type PostingPolicy } from '../posting.ts';
 import { buildSalePriceOverrideApprovalInput, closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, SaleApprovalRequiredError, SaleCreditApprovalRequiredError, SaleCreditPolicyBlockedError, SalePolicyDeniedError, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { postExactSaleDocument, type ExactSaleDocumentLineInput, type ExactSaleDocumentPaymentInput, type SaleCreditContractInput } from '../receivables/sale-credit.ts';
+import { receivablesRoutes } from './receivables-routes.ts';
 import { parseExactDecimal } from '../lib/exact-number.ts';
 import { exactValuesEqual, formatMoneyMinorString, formatPercentString, formatQuantityString, moneyMinorFromExactDecimal, parseMoneyMinorString, parsePercentString, parseQuantityString, percentFromExactDecimal, quantityFromExactDecimal } from '../lib/exact-values.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
@@ -2500,6 +2501,7 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
 
+    ...receivablesRoutes(),
     requiredRoute('GET', '/api/piutang/reminders/digest', 'piutang.reminder.view', false, handleReminderDigest, readQueryLocationSelector),
     requiredRoute('GET', '/api/piutang/reminders/config', 'piutang.reminder.configure', false, handleReminderConfigRead),
     requiredRoute('PATCH', '/api/piutang/reminders/config', 'piutang.reminder.configure', true, handleReminderConfigUpdate),

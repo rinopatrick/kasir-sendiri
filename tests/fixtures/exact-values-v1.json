@@ -1,0 +1,255 @@
+{
+  "version": "exact-values-fixtures-v1",
+  "decimalStrings": {
+    "valid": [
+      {
+        "kind": "quantity",
+        "input": "0",
+        "units": "0",
+        "canonical": "0"
+      },
+      {
+        "kind": "quantity",
+        "input": "1",
+        "units": "1000000",
+        "canonical": "1"
+      },
+      {
+        "kind": "quantity",
+        "input": "1.230000",
+        "units": "1230000",
+        "canonical": "1.23"
+      },
+      {
+        "kind": "quantity",
+        "input": "-0.000001",
+        "units": "-1",
+        "canonical": "-0.000001"
+      },
+      {
+        "kind": "percent",
+        "input": "0",
+        "units": "0",
+        "canonical": "0"
+      },
+      {
+        "kind": "percent",
+        "input": "10.500000",
+        "units": "10500000",
+        "canonical": "10.5"
+      },
+      {
+        "kind": "percent",
+        "input": "33.333333",
+        "units": "33333333",
+        "canonical": "33.333333"
+      },
+      {
+        "kind": "money_major",
+        "input": "0",
+        "units": "0",
+        "canonical": "0"
+      },
+      {
+        "kind": "money_major",
+        "input": "123.45",
+        "units": "12345",
+        "canonical": "123.45"
+      },
+      {
+        "kind": "money_major",
+        "input": "-0.01",
+        "units": "-1",
+        "canonical": "-0.01"
+      },
+      {
+        "kind": "money_major",
+        "input": "1.20",
+        "units": "120",
+        "canonical": "1.2"
+      },
+      {
+        "kind": "money_minor",
+        "input": "0",
+        "units": "0",
+        "canonical": "0"
+      },
+      {
+        "kind": "money_minor",
+        "input": "9007199254740993",
+        "units": "9007199254740993",
+        "canonical": "9007199254740993"
+      },
+      {
+        "kind": "money_minor",
+        "input": "-1200000",
+        "units": "-1200000",
+        "canonical": "-1200000"
+      }
+    ],
+    "invalid": [
+      "",
+      " ",
+      "abc",
+      "1e3",
+      "1E-3",
+      "NaN",
+      "Infinity",
+      "+1",
+      "1,000",
+      "01",
+      "00.1",
+      "1.",
+      ".5",
+      " 1",
+      "1 ",
+      "-0",
+      "-0.0",
+      "0.0000001",
+      "1.2300000"
+    ]
+  },
+  "arithmetic": {
+    "additions": [
+      {
+        "kind": "money_minor",
+        "left": "10000",
+        "right": "250",
+        "result": "10250"
+      },
+      {
+        "kind": "money_minor",
+        "left": "-10000",
+        "right": "250",
+        "result": "-9750"
+      },
+      {
+        "kind": "quantity",
+        "left": "1",
+        "right": "0.25",
+        "result": "1250000"
+      },
+      {
+        "kind": "quantity",
+        "left": "-0.000001",
+        "right": "0.000001",
+        "result": "0"
+      }
+    ],
+    "moneyQuantityProducts": [
+      {
+        "moneyMinor": "12345",
+        "quantity": "1.5",
+        "resultMinor": "18518"
+      },
+      {
+        "moneyMinor": "-12345",
+        "quantity": "1.5",
+        "resultMinor": "-18518"
+      },
+      {
+        "moneyMinor": "12345",
+        "quantity": "2",
+        "resultMinor": "24690"
+      }
+    ],
+    "percentApplications": [
+      {
+        "moneyMinor": "12345",
+        "percent": "33.333333",
+        "resultMinor": "4115"
+      },
+      {
+        "moneyMinor": "-12345",
+        "percent": "33.333333",
+        "resultMinor": "-4115"
+      },
+      {
+        "moneyMinor": "10000",
+        "percent": "10",
+        "resultMinor": "1000"
+      }
+    ],
+    "comparisons": [
+      {
+        "kind": "money_minor",
+        "left": "10000",
+        "right": "250",
+        "result": 1
+      },
+      {
+        "kind": "money_minor",
+        "left": "250",
+        "right": "10000",
+        "result": -1
+      },
+      {
+        "kind": "money_minor",
+        "left": "250",
+        "right": "250",
+        "result": 0
+      },
+      {
+        "kind": "quantity",
+        "left": "1",
+        "right": "0.999999",
+        "result": 1
+      },
+      {
+        "kind": "quantity",
+        "left": "0.000001",
+        "right": "0.000001",
+        "result": 0
+      }
+    ]
+  },
+  "legacyScale0Conversions": [
+    {
+      "input": "0",
+      "minorUnits": "0"
+    },
+    {
+      "input": "12000",
+      "minorUnits": "1200000"
+    },
+    {
+      "input": "-12000",
+      "minorUnits": "-1200000"
+    }
+  ],
+  "conflictingPairs": [
+    {
+      "exact": "1200001",
+      "legacy": 12000
+    },
+    {
+      "exact": "0",
+      "legacy": 1
+    },
+    {
+      "exact": "-1200000",
+      "legacy": 12000
+    }
+  ],
+  "scaleMismatches": [
+    {
+      "kind": "quantity",
+      "scale": 2,
+      "units": "100"
+    },
+    {
+      "kind": "percent",
+      "scale": 2,
+      "units": "100"
+    },
+    {
+      "kind": "money_minor",
+      "scale": 0,
+      "units": "100"
+    }
+  ],
+  "canonicalPayload": {
+    "json": "{\"moneyMinorValue\":\"1200000\",\"percentValue\":\"10.5\",\"quantityValue\":\"1.2\"}",
+    "sha256": "f969fed2af73cc19dd380ce67ea424ce87db2744f2baba2c223918f8d23b3584"
+  }
+}

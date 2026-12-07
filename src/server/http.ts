@@ -36,7 +36,10 @@ import {
 } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext, IssuedSession } from '../identity/types.ts';
 import { PostingPermissionError, type Actor, type PostingAuditContext, type PostingPolicy } from '../posting.ts';
-import { buildSalePriceOverrideApprovalInput, closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, SaleApprovalRequiredError, SalePolicyDeniedError, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
+import { buildSalePriceOverrideApprovalInput, closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, SaleApprovalRequiredError, SaleCreditApprovalRequiredError, SalePolicyDeniedError, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
+import { postExactSaleDocument, type ExactSaleDocumentLineInput, type ExactSaleDocumentPaymentInput, type SaleCreditContractInput } from '../receivables/sale-credit.ts';
+import { parseExactDecimal } from '../lib/exact-number.ts';
+import { exactValuesEqual, formatMoneyMinorString, formatPercentString, formatQuantityString, moneyMinorFromExactDecimal, parseMoneyMinorString, parsePercentString, parseQuantityString, percentFromExactDecimal, quantityFromExactDecimal } from '../lib/exact-values.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import {
   createRecipient,
@@ -1316,6 +1319,119 @@ function handleTransferList(context: RouteContext): unknown {
   return scopedTransfers(context.db, readLocationScope(context.db, context.request, actor));
 }
 
+function assertSaleObject(value: unknown, label: string): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError(`${label} must be an object`);
+  return value as Record<string, unknown>;
+}
+
+function assertSaleKeys(record: Record<string, unknown>, allowed: readonly string[], label: string): void {
+  for (const key of Object.keys(record)) {
+    if (!allowed.includes(key)) throw new TypeError(`${label} contains unknown field ${key}`);
+  }
+}
+
+function exactMoneyField(exact: unknown, legacy: unknown, label: string): { text: string; exact: boolean } {
+  const exactValue = exact === undefined ? undefined : parseMoneyMinorString(exact);
+  const legacyValue = legacy === undefined ? undefined : moneyMinorFromExactDecimal(parseExactDecimal(legacy as number | string));
+  if (exactValue !== undefined && legacyValue !== undefined && !exactValuesEqual(exactValue, legacyValue)) throw new Error('legacy and exact sale inputs conflict');
+  const resolved = exactValue ?? legacyValue;
+  if (resolved === undefined) throw new TypeError(`${label} missing exact or legacy value`);
+  return { text: formatMoneyMinorString(resolved), exact: exactValue !== undefined };
+}
+
+function exactQuantityField(value: unknown, label: string): { text: string; exact: boolean } {
+  if (typeof value === 'string') return { text: formatQuantityString(parseQuantityString(value)), exact: true };
+  if (typeof value === 'number') return { text: formatQuantityString(quantityFromExactDecimal(parseExactDecimal(value))), exact: false };
+  throw new TypeError(`${label} must be number or decimal string`);
+}
+
+function exactPercentField(value: unknown, label: string): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value === 'string') return formatPercentString(parsePercentString(value));
+  if (typeof value === 'number') return formatPercentString(percentFromExactDecimal(parseExactDecimal(value)));
+  throw new TypeError(`${label} must be number or decimal string`);
+}
+
+function saleUsesExactContract(body: Record<string, unknown>): boolean {
+  const lines = Array.isArray(body.lines) ? body.lines : [];
+  const payments = Array.isArray(body.payments) ? body.payments : [];
+  return body.credit !== undefined
+    || lines.some((line) => typeof line === 'object' && line !== null && ((line as Record<string, unknown>).unitPriceMinor !== undefined || typeof (line as Record<string, unknown>).qty === 'string' || typeof (line as Record<string, unknown>).discountPercent === 'string'))
+    || payments.some((payment) => typeof payment === 'object' && payment !== null && (payment as Record<string, unknown>).amountMinor !== undefined);
+}
+
+function exactSaleContract(body: Record<string, unknown>): {
+  lines: ExactSaleDocumentLineInput[];
+  payments: ExactSaleDocumentPaymentInput[];
+  credit?: SaleCreditContractInput;
+} {
+  if (!Array.isArray(body.lines) || body.lines.length === 0 || !Array.isArray(body.payments) || body.payments.length === 0) throw new TypeError('lines and payments must be arrays');
+  const financingRequested = body.payments.some((payment) => typeof payment === 'object' && payment !== null && (payment as Record<string, unknown>).channelCode === 'customer_credit');
+  const paymentCustomerIds = new Set<string>();
+  const lines = body.lines.map((rawLine, index) => {
+    const line = assertSaleObject(rawLine, `lines[${index}]`);
+    assertSaleKeys(line, ['itemId', 'qty', 'unitPrice', 'unitPriceMinor', 'discountPercent'], `lines[${index}]`);
+    if (!Number.isSafeInteger(line.itemId) || Number(line.itemId) <= 0) throw new TypeError(`lines[${index}].itemId must be positive integer`);
+    const qty = exactQuantityField(line.qty, `lines[${index}].qty`);
+    const unitPrice = exactMoneyField(line.unitPriceMinor, line.unitPrice, `lines[${index}].unitPriceMinor`);
+    if (financingRequested && (!qty.exact || !unitPrice.exact)) throw new Error('credit sale requires exact minor input');
+    return {
+      itemId: Number(line.itemId),
+      qty: qty.text,
+      unitPriceMinor: unitPrice.text,
+      ...(line.discountPercent === undefined ? {} : { discountPercent: exactPercentField(line.discountPercent, `lines[${index}].discountPercent`) }),
+    };
+  });
+  const payments = body.payments.map((rawPayment, index) => {
+    const payment = assertSaleObject(rawPayment, `payments[${index}]`);
+    assertSaleKeys(payment, ['channelCode', 'amount', 'amountMinor', 'bankId', 'customerId'], `payments[${index}]`);
+    if (typeof payment.channelCode !== 'string' || payment.channelCode.trim() === '') throw new TypeError(`payments[${index}].channelCode must be non-empty`);
+    const amount = exactMoneyField(payment.amountMinor, payment.amount, `payments[${index}].amountMinor`);
+    if (financingRequested && !amount.exact) throw new Error('credit sale requires exact minor input');
+    if (typeof payment.customerId === 'string' && payment.customerId.trim() !== '') paymentCustomerIds.add(payment.customerId);
+    if (payment.bankId !== undefined && (!Number.isSafeInteger(payment.bankId) || Number(payment.bankId) <= 0)) throw new TypeError(`payments[${index}].bankId must be positive integer`);
+    return {
+      channelCode: payment.channelCode,
+      amountMinor: amount.text,
+      ...(payment.bankId === undefined ? {} : { bankId: Number(payment.bankId) }),
+    };
+  });
+  let credit: SaleCreditContractInput | undefined;
+  if (body.credit !== undefined) {
+    const rawCredit = assertSaleObject(body.credit, 'credit');
+    credit = rawCredit as unknown as SaleCreditContractInput;
+    if (typeof rawCredit.customerId === 'string' && rawCredit.customerId.trim() !== '') paymentCustomerIds.add(rawCredit.customerId);
+  }
+  if (paymentCustomerIds.size > 1) throw new Error('cross-customer financing is not allowed');
+  return { lines, payments, ...(credit === undefined ? {} : { credit }) };
+}
+
+function saleCreditApiError(db: DatabaseSync, error: unknown, body: Record<string, unknown>): ApiError | null {
+  if (!(error instanceof Error)) return null;
+  const message = error.message;
+  if (message === 'credit contract required for financing payment') return new ApiError(400, 'credit_required', 'credit contract required for financing payment');
+  if (message === 'credit contract requires financing payment') return new ApiError(400, 'credit_forbidden', 'credit contract is forbidden without financing payment');
+  if (message === 'cross-customer financing is not allowed') return new ApiError(400, 'validation', 'cross-customer financing is not allowed');
+  if (message === 'customer not found') return new ApiError(404, 'customer_not_found', 'customer not found');
+  if (message === 'customer credit policy blocked') {
+    const credit = typeof body.credit === 'object' && body.credit !== null ? body.credit as Record<string, unknown> : undefined;
+    const customerId = typeof credit?.customerId === 'string' ? credit.customerId : '';
+    const customer = customerId === '' ? undefined : db.prepare('SELECT status FROM customers WHERE id = ?').get(customerId) as { status: string } | undefined;
+    if (customer === undefined) return new ApiError(404, 'customer_not_found', 'customer not found');
+    if (customer.status !== 'active') return new ApiError(409, 'customer_inactive', 'customer is not active for credit sale');
+    const policy = db.prepare('SELECT credit_enabled FROM customer_credit_policies WHERE customer_id = ?').get(customerId) as { credit_enabled: number } | undefined;
+    if (policy !== undefined && Number(policy.credit_enabled) === 0) return new ApiError(409, 'customer_credit_disabled', 'customer credit is disabled');
+    return new ApiError(409, 'policy_blocked', 'customer credit policy blocked');
+  }
+  if (message === 'payment channel not found or inactive' || message === 'unsupported credit financing channel' || message === 'credit financing channel cannot be used as a monetary sale tender') return new ApiError(400, 'channel_invalid', 'payment channel invalid for sale financing');
+  if (message === 'open drawer session required') return new ApiError(409, 'drawer_missing', 'open drawer session required');
+  if (message === 'drawer session location mismatch' || message === 'drawer session device mismatch') return new ApiError(409, 'drawer_mismatch', 'drawer session does not match sale context');
+  if (message.startsWith('missing account mapping')) return new ApiError(409, 'accounting_mapping_missing', 'accounting mapping missing');
+  if (message === 'idempotency key conflict') return new ApiError(409, 'idempotency_conflict', 'idempotency key conflict');
+  if (/^business date must be (ISO business date|valid calendar date)$/.test(message)) return new ApiError(400, 'due_date_invalid', 'credit due date invalid');
+  return null;
+}
+
 /**
  * Server-side normalized echo of the attempted sale cart for the structured
  * APPROVAL_REQUIRED denial. The draft keys match the approval request payload
@@ -1364,21 +1480,29 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
   try {
     if (!Array.isArray(body.lines) || !Array.isArray(body.payments)) throw new TypeError('lines and payments must be arrays');
     const locationId = num(body, 'locationId');
-    const result = postSaleDocument(context.db, {
+    const common = {
       locationId,
       cashSessionId: num(body, 'cashSessionId'),
       actor: domainActor(context.db, actor, locationId),
       deviceId: actor.deviceId,
       idempotencyKey: text(body, 'idempotencyKey'),
-      lines: body.lines as SaleDocumentLine[],
-      payments: body.payments as PaymentInput[],
       approval: saleApprovalInput(body),
       overrideReason: optionalText(body, 'overrideReason'),
       // The authenticated context always travels with the sale so consume-time
       // session/device/user revalidation and the approval policy overlay run on
       // server-side authority rather than any client claim.
       actorContext: actor,
-    }, readPostingPolicy(context.db), postingAuditContext(actor, context));
+    };
+    const result = saleUsesExactContract(body)
+      ? postExactSaleDocument(context.db, {
+        ...common,
+        ...exactSaleContract(body),
+      }, readPostingPolicy(context.db), postingAuditContext(actor, context))
+      : postSaleDocument(context.db, {
+        ...common,
+        lines: body.lines as SaleDocumentLine[],
+        payments: body.payments as PaymentInput[],
+      }, readPostingPolicy(context.db), postingAuditContext(actor, context));
     return { status: 201, body: result };
   } catch (error) {
     if (error instanceof SalePolicyDeniedError) {
@@ -1416,6 +1540,13 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
         approvalRequest: saleApprovalRequestDraft(body),
       });
     }
+    if (error instanceof SaleCreditApprovalRequiredError) {
+      const credit = typeof body.credit === 'object' && body.credit !== null ? body.credit as Record<string, unknown> : undefined;
+      const customerId = typeof credit?.customerId === 'string' ? credit.customerId : '';
+      const policy = customerId === '' ? undefined : context.db.prepare('SELECT credit_enabled FROM customer_credit_policies WHERE customer_id = ?').get(customerId) as { credit_enabled: number } | undefined;
+      if (policy !== undefined && Number(policy.credit_enabled) === 0) throw new ApiError(409, 'customer_credit_disabled', 'customer credit is disabled');
+      throw new ApiError(409, 'approval_required', 'credit sale requires approval');
+    }
     if (error instanceof PostingPermissionError) {
       writeBoundedAuthenticatedAuthorizationDenial(context.db, {
         actor,
@@ -1428,6 +1559,8 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
       });
       throw new ApiError(403, 'forbidden', 'access denied');
     }
+    const creditError = saleCreditApiError(context.db, error, body);
+    if (creditError !== null) throw creditError;
     validationError(error);
   }
 }

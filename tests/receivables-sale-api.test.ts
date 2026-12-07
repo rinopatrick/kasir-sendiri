@@ -124,6 +124,12 @@ test('legacy cash sale remains compatible while credit contract financing rules 
   }, auth);
   assert.equal(forbiddenCredit.status, 400);
   assert.equal(forbiddenCredit.json.code, 'credit_forbidden');
+  const legacyForbiddenCredit = await call(port, 'POST', '/api/sales', {
+    locationId: 1, cashSessionId: sessionId, idempotencyKey: 'legacy-credit-forbidden',
+    lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }], payments: [{ channelCode: 'cash', amount: 12000 }], credit: { customerId },
+  }, auth);
+  assert.equal(legacyForbiddenCredit.status, 400);
+  assert.equal(legacyForbiddenCredit.json.code, 'credit_forbidden');
   const conflict = await call(port, 'POST', '/api/sales', {
     locationId: 1, cashSessionId: sessionId, idempotencyKey: 'mixed-conflict',
     lines: [{ itemId: 1, qty: 1, unitPrice: 12000, unitPriceMinor: '1200001' }],
@@ -165,12 +171,30 @@ test('credit API error taxonomy distinguishes customer channel drawer and idempo
   const inactive = await call(port, 'POST', '/api/sales', exactSale(sessionId, inactiveId, 'err-customer-inactive'), auth);
   assert.equal(inactive.status, 409);
   assert.equal(inactive.json.code, 'customer_inactive');
+  const disabledId = await creditCustomer(port, auth);
+  db.prepare('UPDATE customer_credit_policies SET credit_enabled = 0 WHERE customer_id = ?').run(disabledId);
+  const disabled = await call(port, 'POST', '/api/sales', exactSale(sessionId, disabledId, 'err-customer-disabled'), auth);
+  assert.equal(disabled.status, 409);
+  assert.equal(disabled.json.code, 'customer_credit_disabled');
+  const invalidApproval = await call(port, 'POST', '/api/sales', { ...exactSale(sessionId, disabledId, 'err-approval-invalid'), credit: { customerId: disabledId, approvalId: 'missing-approval', approvalCode: '000000' } }, auth);
+  assert.equal(invalidApproval.status, 409);
+  assert.equal(invalidApproval.json.code, 'approval_invalid');
+  const heldId = await creditCustomer(port, auth);
+  db.prepare("UPDATE customer_credit_policies SET hold_active = 1, hold_reason = 'review dokumen' WHERE customer_id = ?").run(heldId);
+  const held = await call(port, 'POST', '/api/sales', exactSale(sessionId, heldId, 'err-policy-blocked'), auth);
+  assert.equal(held.status, 409);
+  assert.equal(held.json.code, 'policy_blocked');
+  const badChannelBody = exactSale(sessionId, customerId, 'err-channel');
+  badChannelBody.payments[0].channelCode = 'missing_channel';
+  const badChannel = await call(port, 'POST', '/api/sales', badChannelBody, auth);
+  assert.equal(badChannel.status, 400);
+  assert.equal(badChannel.json.code, 'channel_invalid');
   const noDrawer = await call(port, 'POST', '/api/sales', exactSale(99999, customerId, 'err-drawer'), auth);
   assert.equal(noDrawer.status, 409);
   assert.equal(noDrawer.json.code, 'drawer_missing');
   const first = await call(port, 'POST', '/api/sales', exactSale(sessionId, customerId, 'err-idem'), auth);
   assert.equal(first.status, 201);
-  const conflict = await call(port, 'POST', '/api/sales', { ...exactSale(sessionId, customerId, 'err-idem'), note: 'different payload' }, auth);
+  const conflict = await call(port, 'POST', '/api/sales', { ...exactSale(sessionId, customerId, 'err-idem'), payments: [{ channelCode: 'cash', amountMinor: '600000' }, { channelCode: 'customer_credit', amountMinor: '600000' }] }, auth);
   assert.equal(conflict.status, 409);
   assert.equal(conflict.json.code, 'idempotency_conflict');
   for (const response of [missing, inactive, noDrawer, conflict]) {

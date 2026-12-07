@@ -358,8 +358,34 @@ function assertCanonicalCutoverPayload(payload: Record<string, unknown>, actionT
   assertCanonicalIntegerMinorText(payload.totalDebitMinor, 'totalDebitMinor');
 }
 
+const SALE_CREDIT_PAYLOAD_KEYS = ['actionType', 'version', 'customerId', 'transactionDate', 'dueDate', 'dueDateSource', 'saleDueMinor', 'totalTenderedMinor', 'financedAmountMinor', 'changeMinor', 'sourceDocumentHash', 'locationId', 'deviceId', 'cashierUserId'] as const;
+
+function assertCanonicalNonNegativeIntegerMinorText(value: unknown, label: string): void {
+  if (typeof value !== 'string' || !/^[0-9]+$/.test(value)) throw new TypeError(`approval payload ${label} must be nonnegative integer minor-unit text`);
+}
+
+function assertCanonicalSaleCreditPayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, SALE_CREDIT_PAYLOAD_KEYS, 'sale credit action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  if (payload.version !== 'sale-credit-v1') throw new TypeError('approval payload version invalid');
+  assertCanonicalNonEmptyString(payload.customerId, 'customerId');
+  assertCanonicalNonEmptyString(payload.transactionDate, 'transactionDate');
+  assertCanonicalNonEmptyString(payload.dueDate, 'dueDate');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(payload.transactionDate)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(payload.dueDate))) throw new TypeError('approval payload business dates invalid');
+  if (!['transaction_override', 'customer', 'tier', 'global'].includes(String(payload.dueDateSource))) throw new TypeError('approval payload dueDateSource invalid');
+  assertCanonicalIntegerMinorText(payload.saleDueMinor, 'saleDueMinor');
+  assertCanonicalNonNegativeIntegerMinorText(payload.totalTenderedMinor, 'totalTenderedMinor');
+  assertCanonicalIntegerMinorText(payload.financedAmountMinor, 'financedAmountMinor');
+  assertCanonicalNonNegativeIntegerMinorText(payload.changeMinor, 'changeMinor');
+  if (typeof payload.sourceDocumentHash !== 'string' || !/^[0-9a-f]{64}$/.test(payload.sourceDocumentHash)) throw new TypeError('approval payload sourceDocumentHash invalid');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  assertCanonicalNonEmptyString(payload.deviceId, 'deviceId');
+  assertCanonicalNonEmptyString(payload.cashierUserId, 'cashierUserId');
+}
+
 const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': assertCanonicalSalePriceOverridePayload,
+  'sale.credit_create': assertCanonicalSaleCreditPayload,
   'accounting.journal.reverse': assertCanonicalAccountingJournalPayload,
   'accounting.journal.correct': assertCanonicalAccountingJournalPayload,
   'accounting.drawer_variance_decision': assertCanonicalDrawerVariancePayload,

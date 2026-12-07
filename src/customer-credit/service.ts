@@ -15,6 +15,7 @@ import {
   type GlobalCreditPolicy,
   type OpenReceivableDocumentInput,
   type ProjectedCreditEvaluationInput,
+  type ResolvedCreditPolicy,
   type TierPolicyLevel,
 } from './policy.ts';
 
@@ -312,6 +313,96 @@ export function setManualHold(db: DatabaseSync, actor: ActorContext, customerId:
     const after = policyView(one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId));
     audit(db, actor, 'customer.credit_hold.update', customerId, before, after);
     return after;
+  });
+}
+
+function readResolvedCreditPolicy(db: DatabaseSync, customerId: string): ResolvedCreditPolicy {
+  const customer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
+  const policyRow = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
+  const globalRow = one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1');
+  const tierPolicyRow = customer.customer_tier_id === null ? undefined : db.prepare('SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?').get(customer.customer_tier_id as string) as Row | undefined;
+  return resolveCreditPolicy({
+    global: globalPolicyFromRow(globalRow),
+    tier: tierPolicyRow ? tierPolicyFromRow(tierPolicyRow) : null,
+    customer: customerPolicyFromRow(customer, policyRow),
+  });
+}
+
+function addUtcDays(businessDate: string, days: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(businessDate);
+  if (!match) throw new TypeError('transaction date must be ISO business date');
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + days));
+  return date.toISOString().slice(0, 10);
+}
+
+/** Internal read-only due-date resolution used to build a credit approval payload before the posting transaction. It performs no writes and grants no credit decision. */
+export function resolveCustomerCreditDueDateForPosting(db: DatabaseSync, customerId: string, transactionDate: string, dueDate?: string): { dueDate: string; dueDateSource: 'transaction_override' | 'customer' | 'tier' | 'global' } {
+  const resolved = readResolvedCreditPolicy(db, customerId);
+  const defaultDueDate = addUtcDays(transactionDate, resolved.defaultDueDays.value);
+  return {
+    dueDate: dueDate ?? defaultDueDate,
+    dueDateSource: dueDate === undefined || dueDate === defaultDueDate ? resolved.defaultDueDays.source : 'transaction_override',
+  };
+}
+
+export interface PostingCreditEvaluationInput {
+  proposedFinancedAmountMinor: string;
+  transactionDate: string;
+  dueDate?: string;
+  sourceDocumentHash: string;
+}
+
+export type PostingCreditEvaluationResult = ReturnType<typeof evaluateProjectedCredit> & {
+  evaluationId: string;
+  dueDate: string;
+  dueDateSource: 'transaction_override' | 'customer' | 'tier' | 'global';
+  resolvedPolicy: ResolvedCreditPolicy;
+};
+
+/**
+ * Transaction-bound posting seam for receivables. Unlike the manual evaluation
+ * endpoint helper, open exposure is mandatory and caller-supplied through the
+ * receivables adapter inside the caller's outer BEGIN IMMEDIATE transaction;
+ * callers can therefore never silently evaluate credit against fake zero
+ * exposure. Due-date lineage is resolved in the same snapshot as enforcement.
+ * The authorization anchor is the posting capability, not the public manual
+ * evaluation endpoint capability; callers must already authorize the exact
+ * credit sale through `sale.credit_create`.
+ */
+export function evaluateCustomerCreditForPosting(
+  db: DatabaseSync,
+  actor: ActorContext,
+  customerId: string,
+  input: PostingCreditEvaluationInput,
+  exposureAdapter: () => readonly OpenReceivableDocumentInput[],
+): PostingCreditEvaluationResult {
+  assertCapability(db, actor, 'sale.credit_create');
+  if (typeof exposureAdapter !== 'function') throw new TypeError('open receivable exposure adapter is required');
+  return transacted(db, () => {
+    const resolved = readResolvedCreditPolicy(db, customerId);
+    const defaultDueDate = addUtcDays(input.transactionDate, resolved.defaultDueDays.value);
+    const dueDate = input.dueDate ?? defaultDueDate;
+    const dueDateSource = input.dueDate === undefined || input.dueDate === defaultDueDate
+      ? resolved.defaultDueDays.source
+      : 'transaction_override' as const;
+    const effectiveInput: ProjectedCreditEvaluationInput = {
+      proposedFinancedAmountMinor: input.proposedFinancedAmountMinor,
+      transactionDate: input.transactionDate,
+      dueDate,
+      sourceDocumentHash: input.sourceDocumentHash,
+      openDocuments: exposureAdapter(),
+    };
+    const result = evaluateProjectedCredit(resolved, effectiveInput);
+    const evaluationId = randomUUID();
+    db.prepare(`INSERT INTO customer_credit_evaluations(id, customer_id, decision, proposed_financed_amount_minor, transaction_date, due_date, projected_outstanding_amount_minor, projected_open_document_count, current_max_overdue_days, input_hash, policy_hash, source_document_hash, input_json, output_json, actor_user_id, actor_session_id, actor_device_id, actor_location_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      evaluationId, customerId, result.decision, effectiveInput.proposedFinancedAmountMinor, effectiveInput.transactionDate, effectiveInput.dueDate,
+      result.projectedOutstandingAmountMinor, result.projectedOpenDocumentCount, result.currentMaxOverdueDays,
+      result.inputHash, result.policyHash, effectiveInput.sourceDocumentHash, JSON.stringify(effectiveInput), JSON.stringify(result),
+      actor.userId, actor.sessionId, actor.deviceId, actor.locationId,
+    );
+    audit(db, actor, 'customer.credit_evaluation.create', customerId, null, { decision: result.decision, inputHash: result.inputHash, policyHash: result.policyHash });
+    return { ...result, evaluationId, dueDate, dueDateSource, resolvedPolicy: resolved };
   });
 }
 

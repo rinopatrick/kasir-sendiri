@@ -129,7 +129,8 @@ function assertDimensions(dimensions: JournalDimensions, required: Array<keyof J
 export function buildSaleJournalLines(input: SaleAccountingDocument): JournalLineInput[] {
   assertPositiveId(input.locationId, 'locationId');
   if (!Array.isArray(input.lines) || input.lines.length === 0) throw new TypeError('sale lines required');
-  if (!Array.isArray(input.tenders) || input.tenders.length === 0) throw new TypeError('sale tenders required');
+  if (!Array.isArray(input.tenders)) throw new TypeError('sale tenders must be an array');
+  if (input.tenders.length === 0 && input.financing === undefined) throw new TypeError('sale tenders required');
   if (!['none', 'inclusive', 'exclusive'].includes(input.taxMode)) throw new TypeError('tax mode invalid');
 
   let revenueTotal = 0n;
@@ -201,6 +202,7 @@ export function buildSaleJournalLines(input: SaleAccountingDocument): JournalLin
       locationId: input.locationId,
       counterpartyType: input.financing.counterpartyType,
       counterpartyId: input.financing.counterpartyId,
+      originLocationId: input.locationId,
     }));
   }
   if (tenderNetTotal + financingAmount !== dueTotal) throw new Error('sale tender allocation does not equal total due');

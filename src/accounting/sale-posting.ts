@@ -7,6 +7,7 @@ import {
   roundHalfUpToMinorUnits,
 } from '../lib/exact-number.ts';
 import { postBusinessDocument } from './journal-service.ts';
+import type { PostedJournalResult } from './types.ts';
 import { legacyQtyCostMinor } from './inventory-posting.ts';
 import { buildSaleJournalLines } from './posting-rules.ts';
 import type { ChannelCustody } from './types.ts';
@@ -48,7 +49,7 @@ export interface ExactSaleTotals {
   payments: Array<ExactSalePaymentInput & { amountMinor: bigint }>;
 }
 
-export function exactSaleTotals(lines: ExactSaleLineInput[], payments: ExactSalePaymentInput[]): ExactSaleTotals {
+export function exactSaleTotals(lines: ExactSaleLineInput[], payments: ExactSalePaymentInput[], financedMinor = 0n): ExactSaleTotals {
   const exactLines = lines.map((line) => {
     const grossExact = multiplyExactDecimal(parseExactDecimal(line.qty), parseExactDecimal(line.unitPrice));
     const amountMinor = roundHalfUpToMinorUnits(grossExact, 2);
@@ -58,11 +59,13 @@ export function exactSaleTotals(lines: ExactSaleLineInput[], payments: ExactSale
   const exactPayments = payments.map((payment) => ({ ...payment, amountMinor: minorUnits(payment.amount) }));
   const collectibleMinor = exactLines.reduce((sum, line) => sum + line.amountMinor - line.discountMinor, 0n);
   const totalPaidMinor = exactPayments.reduce((sum, payment) => sum + payment.amountMinor, 0n);
-  if (totalPaidMinor < collectibleMinor) throw new Error('payment total is less than sale total');
+  if (totalPaidMinor + financedMinor < collectibleMinor) throw new Error('payment total is less than sale total');
+  const changeMinor = totalPaidMinor + financedMinor - collectibleMinor;
+  if (changeMinor > totalPaidMinor) throw new Error('financed amount exceeds sale due');
   return {
     collectibleMinor,
     totalPaidMinor,
-    changeMinor: totalPaidMinor - collectibleMinor,
+    changeMinor,
     lines: exactLines,
     payments: exactPayments,
   };
@@ -94,8 +97,12 @@ export function postSaleAccountingJournal(db: DatabaseSync, input: {
   movementIdsByLine: number[];
   note?: string;
   approvalId?: string;
-}): void {
-  const totals = exactSaleTotals(input.lines, input.payments);
+  monetaryPayments?: ExactSalePaymentInput[];
+  financing?: { amountMinor: bigint; counterpartyType: string; counterpartyId: string };
+  businessWrite?: (journalId: string) => void;
+}): PostedJournalResult {
+  const monetaryPayments = input.monetaryPayments ?? input.payments;
+  const totals = exactSaleTotals(input.lines, monetaryPayments, input.financing?.amountMinor ?? 0n);
   const movementStatement = db.prepare('SELECT id, unit_cost AS unitCost FROM movements WHERE id = ?');
   const accountingLines = totals.lines.map((line, index) => {
     const movementId = input.movementIdsByLine[index];
@@ -141,8 +148,9 @@ export function postSaleAccountingJournal(db: DatabaseSync, input: {
     taxMode: 'none',
     lines: accountingLines,
     tenders,
+    ...(input.financing === undefined ? {} : { financing: input.financing }),
   });
-  postBusinessDocument(db, {
+  return postBusinessDocument(db, {
     sourceType: 'sale',
     sourceId: `sale:${input.refId}`,
     sourceEventVersion: 1,
@@ -167,6 +175,8 @@ export function postSaleAccountingJournal(db: DatabaseSync, input: {
       })),
       collectibleMinor: totals.collectibleMinor.toString(10),
       totalPaidMinor: totals.totalPaidMinor.toString(10),
+      totalTenderedMinor: totals.totalPaidMinor.toString(10),
+      totalFinancedMinor: (input.financing?.amountMinor ?? 0n).toString(10),
       changeMinor: totals.changeMinor.toString(10),
       taxMode: 'none',
     },
@@ -174,5 +184,6 @@ export function postSaleAccountingJournal(db: DatabaseSync, input: {
     ...(input.approvalId === undefined ? {} : { approvalId: input.approvalId }),
     reason: input.note ?? 'sale document posting',
     memo: `sale ${input.refId}`,
+    ...(input.businessWrite === undefined ? {} : { businessWrite: input.businessWrite }),
   });
 }

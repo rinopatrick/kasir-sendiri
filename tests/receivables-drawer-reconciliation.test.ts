@@ -351,3 +351,49 @@ test('receivable reconciliation reports journal-only AR debit per customer and o
   assert.match(discrepancy.message, /customer and origin/);
   assert.throws(() => reconcileCashSessionJournal(db, 999_999), /drawer session not found/);
 });
+
+test('AR journal lines without customer or origin dimensions are explicit reconciliation exceptions', () => {
+  const { db } = fixture();
+  const ar = db.prepare("SELECT id, code, name, normal_balance FROM accounting_accounts WHERE code = '1100'").get() as { id: number; code: string; name: string; normal_balance: string };
+  db.prepare(`
+    INSERT INTO accounting_journal_entries(
+      id, journal_no, source_type, source_id, source_event_version, document_date,
+      posting_rule_set_id, payload_hash, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES ('journal-undimensioned-ar', 'JRN-TEST-undimensioned-ar', 'test', 'undimensioned-ar', 1, '2026-01-05', 'rules-sale-v2', 'hash', 'user-counter', 'dev-counter', 'undimensioned-ar-key')
+  `).run();
+  db.prepare(`
+    INSERT INTO accounting_journal_lines(
+      journal_id, line_no, account_id, account_slot_snapshot, account_code_snapshot, account_name_snapshot,
+      normal_balance_snapshot, debit_minor, credit_minor
+    ) VALUES ('journal-undimensioned-ar', 1, ?, 'test.ar', ?, ?, ?, 51000, 0)
+  `).run(ar.id, ar.code, ar.name, ar.normal_balance);
+
+  const reconciliation = reconcileReceivablesJournal(db);
+  assert.equal(reconciliation.status, 'discrepancy');
+  assert.deepEqual(reconciliation.unassignedJournalEvidence, { lineCount: 1, netMinor: '51000' });
+  assert.ok(reconciliation.discrepancies.some((row) => row.code === 'receivable_journal_missing_dimensions'));
+});
+
+test('sale exact evidence preserves posting-time cash custody when channel configuration later changes', () => {
+  const { db, drawer } = fixture();
+  db.prepare(`
+    INSERT INTO sale_documents(
+      ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount,
+      actor_id, device_id, total_tendered_minor, total_financed_minor, change_minor
+    ) VALUES ('sale-custody-evidence', 'sale-custody-evidence-key', 1, ?, 100, 100, 0,
+      'user-counter', 'dev-counter', 10000, 0, 0)
+  `).run(drawer.sessionId);
+  const allocationId = Number(db.prepare(`
+    INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key)
+    VALUES ('sale-custody-evidence', 'cash', NULL, 100, 'sale-custody-evidence-payment')
+  `).run().lastInsertRowid);
+  db.prepare(`
+    INSERT INTO fraud_sale_payment_evidence(
+      allocation_id, sale_ref, channel_code, bank_id, amount_minor,
+      posted_requires_bank, posted_affects_cash_drawer, evidence_schema_version
+    ) VALUES (?, 'sale-custody-evidence', 'cash', NULL, 10000, 0, 1, 1)
+  `).run(allocationId);
+  db.prepare("UPDATE payment_channels SET affects_cash_drawer = 0 WHERE code = 'cash'").run();
+
+  assert.equal(expectedDrawerCashMinor(db, drawer.sessionId), 1_010_000n);
+});

@@ -188,6 +188,7 @@ export interface ReceivableJournalReconciliationRow {
 
 export interface ReceivableJournalReconciliation {
   status: 'matched' | 'discrepancy';
+  unassignedJournalEvidence: { lineCount: number; netMinor: string };
   rows: ReceivableJournalReconciliationRow[];
   discrepancies: Array<ReceivableJournalReconciliationRow & { code: string; message: string }>;
 }
@@ -252,6 +253,21 @@ function journalReceivableRows(db: DatabaseSync): Map<string, { customerId: stri
   return result;
 }
 
+function unassignedReceivableJournalEvidence(db: DatabaseSync): { lineCount: number; netMinor: bigint } {
+  const statement = db.prepare(`
+    SELECT COUNT(*) AS lineCount, COALESCE(SUM(debit_minor - credit_minor), 0) AS netMinor
+    FROM accounting_journal_lines
+    WHERE account_code_snapshot = '1100'
+      AND (
+        counterparty_type IS NULL OR counterparty_type <> 'customer'
+        OR counterparty_id IS NULL OR origin_location_id IS NULL
+      )
+  `);
+  statement.setReadBigInts(true);
+  const row = statement.get() as { lineCount: bigint; netMinor: bigint };
+  return { lineCount: Number(row.lineCount), netMinor: row.netMinor };
+}
+
 export function reconcileReceivablesJournal(db: DatabaseSync): ReceivableJournalReconciliation {
   const operational = operationalReceivableRows(db);
   const journal = journalReceivableRows(db);
@@ -279,8 +295,22 @@ export function reconcileReceivablesJournal(db: DatabaseSync): ReceivableJournal
     code: 'receivable_journal_balance_mismatch',
     message: 'operational receivable outstanding does not match journal account 1100 for this customer and origin; inspect missing, extra, or mis-dimensioned invoice/payment/reversal/cancellation journal lines',
   }));
+  const unassigned = unassignedReceivableJournalEvidence(db);
+  if (unassigned.lineCount > 0) {
+    discrepancies.push({
+      customerId: '(unassigned)',
+      originLocationId: 0,
+      status: 'discrepancy',
+      operationalOutstandingMinor: '0',
+      journalBalanceMinor: unassigned.netMinor.toString(10),
+      discrepancyMinor: (-unassigned.netMinor).toString(10),
+      code: 'receivable_journal_missing_dimensions',
+      message: 'journal account 1100 contains lines without complete customer counterparty and origin dimensions; correct or reverse those lines because they cannot be reconciled per customer/origin',
+    });
+  }
   return {
     status: discrepancies.length === 0 ? 'matched' : 'discrepancy',
+    unassignedJournalEvidence: { lineCount: unassigned.lineCount, netMinor: unassigned.netMinor.toString(10) },
     rows,
     discrepancies,
   };

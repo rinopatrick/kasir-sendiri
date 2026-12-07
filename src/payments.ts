@@ -993,7 +993,10 @@ export function expectedDrawerCashComponentsMinor(db: DatabaseSync, sessionId: n
     FROM payment_allocations pa
     JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
     LEFT JOIN fraud_sale_payment_evidence exact_evidence ON exact_evidence.allocation_id = pa.id
-    WHERE sd.cash_session_id = ? AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1)
+    WHERE sd.cash_session_id = ? AND (
+      (exact_evidence.allocation_id IS NOT NULL AND exact_evidence.posted_affects_cash_drawer = 1)
+      OR (exact_evidence.allocation_id IS NULL AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1))
+    )
   `);
   cashStatement.setReadBigInts(true);
   const cashRows = cashStatement.all(sessionId) as Array<{ amount: number; exactAmountMinor: bigint | null }>;

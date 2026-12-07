@@ -261,6 +261,8 @@ async function main(): Promise<void> {
     await img.waitFor({ state: 'visible', timeout: 8000 });
     const imageLoaded = await img.evaluate((element) => element instanceof HTMLImageElement && element.complete && element.naturalWidth > 0);
     if (!imageLoaded) failures.push('evidence bytes image did not load in detail panel');
+    const detailText = await page.evaluate(() => document.body.innerText);
+    if (/verified|settled/i.test(detailText)) failures.push('exact verified/settled tokens present in review detail copy');
     await page.screenshot({ path: join(artifactRoot, 'screenshots/detail-desktop.png'), fullPage: true });
 
     // Exercise the review mutation with exact state vocabulary.

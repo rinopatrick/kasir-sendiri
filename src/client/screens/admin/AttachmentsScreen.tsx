@@ -314,7 +314,7 @@ function EvidenceDetail({ item, me, locations, catalogs, duplicateWarning, canRe
 
     {canReview && <form className="admin-form" onSubmit={submitReview} aria-labelledby="evidence-review-title">
       <h3 id="evidence-review-title">Keputusan review evidence</h3>
-      <p className="field-help">State evidence internal saja. Tidak ada state &quot;verified&quot; atau &quot;settled&quot; — penerimaan tidak memverifikasi settlement bank/e-money.</p>
+      <p className="field-help">State evidence internal saja. Penerimaan evidence bukan konfirmasi settlement bank/e-money dan bukan verifikasi pembayaran.</p>
       <div className="admin-field-grid">
         <label>Keputusan
           <select value={decision} onChange={(event) => setDecision(event.target.value as ReviewDecision)}>

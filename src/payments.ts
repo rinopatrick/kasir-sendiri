@@ -552,6 +552,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     const totalPaid = input.payments.reduce((sum, payment) => {
       const channel = db.prepare('SELECT * FROM payment_channels WHERE code = ? AND active = 1').get(payment.channelCode) as Record<string, unknown> | undefined;
       if (!channel) throw new Error('payment channel not found or inactive');
+      if (Number(channel.creates_receivable) === 1) throw new Error('credit financing channel cannot be used as a monetary sale tender');
       if (channel.requires_bank) {
         if (payment.bankId === undefined) throw new Error('settlement bank required');
         activeBank(db, payment.bankId);

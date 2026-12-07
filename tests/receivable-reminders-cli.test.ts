@@ -34,12 +34,12 @@ test('CLI parser requires --daily and resolves db path with a safe default', () 
   assert.throws(() => parseReminderCliArgs(['--daily', '--db']), /--db/);
 });
 
-test('CLI database run exits successfully with no_source when receivables contract is absent', async () => {
+test('CLI database run exits successfully with an empty available receivables projection', async () => {
   const db = new DatabaseSync(':memory:');
   applyMigrations(db);
   const result = await runReminderCliDatabase(db, { now: new Date('2026-12-06T00:00:00Z'), triggerType: 'scheduled' });
   assert.equal(result.exitCode, 0);
-  assert.equal(result.summary.status, 'no_source');
+  assert.equal(result.summary.status, 'success');
   assert.equal(result.summary.businessDate, '2026-12-06');
 });
 

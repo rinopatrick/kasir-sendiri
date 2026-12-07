@@ -140,7 +140,7 @@ export function listBanks(db: DatabaseSync): Bank[] {
   return (db.prepare('SELECT * FROM banks ORDER BY name').all() as Array<Record<string, unknown>>).map(bankFrom);
 }
 export function listPaymentChannels(db: DatabaseSync): PaymentChannel[] {
-  return (db.prepare('SELECT * FROM payment_channels WHERE active = 1 ORDER BY sort_order, code').all() as Array<Record<string, unknown>>).map(channelFrom);
+  return (db.prepare('SELECT * FROM payment_channels WHERE active = 1 AND creates_receivable = 0 ORDER BY sort_order, code').all() as Array<Record<string, unknown>>).map(channelFrom);
 }
 function activeBank(db: DatabaseSync, bankId: number): void {
   const row = db.prepare('SELECT id FROM banks WHERE id = ? AND active = 1').get(bankId);

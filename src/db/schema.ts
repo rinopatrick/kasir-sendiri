@@ -4,8 +4,9 @@ import { MIGRATION_0008 } from './accounting-cutover-migration.ts';
 import { MIGRATION_0009 } from './bundle-out-guard-migration.ts';
 import { MIGRATION_0012 } from './opening-balance-rules-migration.ts';
 import { MIGRATION_0013 } from './customer-credit-migration.ts';
+import { MIGRATION_0014 } from './receivables-migration.ts';
 
-export const SCHEMA_VERSION = 13;
+export const SCHEMA_VERSION = 14;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -674,6 +675,7 @@ export function applyMigrations(db: DatabaseSync): void {
     if (versionInTransaction < 11) db.exec(MIGRATION_0011);
     if (versionInTransaction < 12) db.exec(MIGRATION_0012);
     if (versionInTransaction < 13) db.exec(MIGRATION_0013);
+    if (versionInTransaction < 14) db.exec(MIGRATION_0014);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

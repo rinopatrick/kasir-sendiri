@@ -173,6 +173,25 @@ test('money multiplication requires explicit rounding authority and never uses f
   assert.equal(applyPercentToMoneyMinor(unitPrice, parsePercentString('10'), 'half-up').units, 1235n);
 });
 
+test('signed half-up boundaries round symmetrically away from zero', () => {
+  assert.equal(
+    multiplyMoneyMinorByQuantity(parseMoneyMinorString('-1'), parseQuantityString('0.5'), 'half-up').units,
+    -1n,
+  );
+  assert.equal(
+    multiplyMoneyMinorByQuantity(parseMoneyMinorString('1'), parseQuantityString('0.5'), 'half-up').units,
+    1n,
+  );
+  assert.equal(
+    applyPercentToMoneyMinor(parseMoneyMinorString('-1'), parsePercentString('50'), 'half-up').units,
+    -1n,
+  );
+  assert.equal(
+    applyPercentToMoneyMinor(parseMoneyMinorString('1'), parsePercentString('50'), 'half-up').units,
+    1n,
+  );
+});
+
 test('legacy scale-0 money conversion is explicit versioned and non-lossy', () => {
   const legacy = legacyScale0MoneyV1(12000);
   assert.equal(legacy.representationVersion, LEGACY_SCALE0_MONEY_CONTRACT_VERSION);

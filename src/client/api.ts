@@ -1,4 +1,4 @@
-import { ApiError } from './types.ts';
+import { ApiError, type AttachmentCreateResult, type AttachmentDetail, type CreateAttachmentInput, type ReviewAttachmentInput } from './types.ts';
 
 export interface AuthInvalidSignal {
   status: number;
@@ -72,4 +72,29 @@ export async function apiPatch<T>(path: string, body: unknown, auth?: { csrfToke
     throw new ApiError(payload.error ?? 'request failed', response.status, payload.code);
   }
   return payload as T;
+}
+
+export async function createAttachment(input: CreateAttachmentInput, auth?: { csrfToken?: string }): Promise<AttachmentCreateResult> {
+  return await apiPost<AttachmentCreateResult>('/api/attachments', input, auth);
+}
+
+export async function listAttachments(filter: { objectType?: string; objectId?: string; purpose?: string } = {}): Promise<{ items: AttachmentDetail[] }> {
+  const query = new URLSearchParams();
+  if (filter.objectType !== undefined) query.set('objectType', filter.objectType);
+  if (filter.objectId !== undefined) query.set('objectId', filter.objectId);
+  if (filter.purpose !== undefined) query.set('purpose', filter.purpose);
+  const suffix = query.size === 0 ? '' : `?${query.toString()}`;
+  return await apiGet<{ items: AttachmentDetail[] }>(`/api/attachments${suffix}`);
+}
+
+export async function readAttachmentDetail(id: string): Promise<AttachmentDetail> {
+  return await apiGet<AttachmentDetail>(`/api/attachments/${encodeURIComponent(id)}`);
+}
+
+export async function reviewAttachment(id: string, input: ReviewAttachmentInput, auth?: { csrfToken?: string }): Promise<AttachmentDetail> {
+  return await apiPost<AttachmentDetail>(`/api/attachments/${encodeURIComponent(id)}/review`, input, auth);
+}
+
+export function attachmentBytesUrl(id: string): string {
+  return `/api/attachments/${encodeURIComponent(id)}/bytes`;
 }

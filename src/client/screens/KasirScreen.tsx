@@ -4,6 +4,8 @@ import { humanizeApiError } from '../auth.ts';
 import { rupiah } from '../format';
 import { defaultWorkingLocationId, operableLocations, workingLocationId } from '../locations.ts';
 import type { AuthMe, Bootstrap, DrawerSession } from '../types';
+import { AttachmentEvidencePanel } from './AttachmentEvidencePanel.tsx';
+import { buildPaymentEvidenceTargets, type PaymentEvidenceTarget } from './attachment-model.ts';
 import { drawerPanelState, lineSubtotal, paymentSettlement, saleTotal, type PaymentAllocationInput, type SaleLine } from './kasir-model';
 
 function moneyInput(value: string): number {
@@ -20,6 +22,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const [countedCash, setCountedCash] = useState(''); const [closeReport, setCloseReport] = useState<DrawerSession | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
   const [bankSelections, setBankSelections] = useState<Record<string, string>>({});
+  const [evidenceTargets, setEvidenceTargets] = useState<PaymentEvidenceTarget[]>([]);
   const [bankName, setBankName] = useState(''); const [bankKind, setBankKind] = useState<'bank' | 'e_money'>('bank');
   const saleIdempotencyKey = useRef(crypto.randomUUID());
   const saleInFlight = useRef(false);
@@ -120,13 +123,15 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     setPosting(true); setError(null); setNotice(null);
     const submissionId = saleIdempotencyKey.current;
     try {
-      const result = await apiPost<{ refId: string; change: number }>('/api/sales', {
+      const result = await apiPost<{ refId: string; change: number; paymentAllocationIds: number[] }>('/api/sales', {
         locationId: session.locationId, cashSessionId: session.sessionId, idempotencyKey: submissionId,
         lines: lines.map((line) => ({ itemId: line.item.id, qty: line.qty, unitPrice: line.unitPrice, discountPercent: line.discountPercent })),
         payments,
       }, { csrfToken: me.csrfToken });
+      const evidenceTargets = buildPaymentEvidenceTargets(payments, result.paymentAllocationIds, bootstrap.paymentChannels);
       saleIdempotencyKey.current = crypto.randomUUID();
       setLines([]); setScan(''); setQty('1'); setAmounts({});
+      setEvidenceTargets(evidenceTargets);
       setNotice(`Penjualan ${result.refId} tersimpan. Kembalian ${rupiah(result.change)}.`);
       onPosted();
     } catch (err) { setError(humanizeApiError(err, 'Gagal menyimpan penjualan.')); }
@@ -210,6 +215,12 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
         <p className="bank-list">{banks.map((bank) => bank.name).join(' · ')}</p>
       </aside>
     </div>
+
+    {evidenceTargets.length > 0 && <AttachmentEvidencePanel
+      targets={evidenceTargets}
+      canUpload={me.permissions.includes('attachment.create')}
+      csrfToken={me.csrfToken}
+    />}
 
     <footer className="total-bar"><span>Total</span><strong>{rupiah(total)}</strong>{canCreateSale && <button disabled={lines.length === 0 || posting || !session} onClick={submitSale}>{posting ? 'Menyimpan…' : 'Simpan Penjualan'}</button>}</footer>
   </section>;

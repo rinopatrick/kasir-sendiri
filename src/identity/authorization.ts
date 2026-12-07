@@ -75,6 +75,8 @@ const CASHIER_PERMISSIONS = [
   'drawer.open',
   'drawer.close',
   'sale.create',
+  'attachment.create',
+  'attachment.read_own',
   'approval.request',
   'customer.read',
   'customer.inline_create',

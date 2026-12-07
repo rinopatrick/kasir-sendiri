@@ -6,7 +6,7 @@ import type { ActorContext } from '../identity/types.ts';
 import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { decodeCanonicalBase64, detectAndValidateImage } from './file-type.ts';
 import { resolveAttachmentTarget, validatePurposeForTarget, type AttachmentObjectType, type AttachmentPurpose } from './object-registry.ts';
-import { moveToOrphans, writeBlobAtomic, type AttachmentStorageRoot } from './storage.ts';
+import { moveToOrphans, moveToQuarantine, readVerifiedBlob, writeBlobAtomic, type AttachmentStorageRoot } from './storage.ts';
 import { AttachmentError } from './types.ts';
 
 const ACTIVE_BUSINESS_CAP = 5;
@@ -241,4 +241,156 @@ export function createAttachment(db: DatabaseSync, actor: ActorContext, rawInput
       try { moveToOrphans(storage, stored); } catch { }
     }
   }
+}
+
+interface LifecycleRow extends Record<string, unknown> {
+  id: string; blob_sha256: string; byte_size: number; mime_type: string; status: string; review_state: string;
+  uploaded_by: string; location_id: number; storage_key: string; blob_state: string;
+}
+export interface AttachmentDetail {
+  attachmentId: string; sha256: string; byteSize: number; mimeType: string; status: string; reviewState: string;
+  originalFilename: string; captureSource: string; uploadedAt: string; uploadedBy: string; locationId: number;
+  links: Array<{ objectType: string; objectId: string; purpose: string }>;
+  review?: { reviewedAt: string | null; reviewedBy: string | null; reason: string | null };
+  tombstone?: { tombstonedAt: string | null; tombstonedBy: string | null; reason: string | null };
+}
+function lifecycleRow(db: DatabaseSync, id: string): LifecycleRow | undefined {
+  return db.prepare(`SELECT a.id,a.blob_sha256,a.byte_size,a.mime_type,a.status,a.review_state,a.uploaded_by,a.location_id,b.storage_key,b.state AS blob_state
+    FROM attachments a JOIN attachment_blobs b ON b.sha256=a.blob_sha256 WHERE a.id=?`).get(id) as LifecycleRow | undefined;
+}
+function ownerUser(db: DatabaseSync, actor: ActorContext): boolean {
+  return db.prepare("SELECT 1 AS found FROM auth_user_roles ur JOIN auth_roles r ON r.id=ur.role_id WHERE ur.user_id=? AND r.key='owner' AND r.active=1 LIMIT 1").get(actor.userId) !== undefined;
+}
+function ownLinked(db: DatabaseSync, row: LifecycleRow, actor: ActorContext): boolean {
+  if (row.uploaded_by === actor.userId) return true;
+  const links = db.prepare('SELECT object_type,object_id FROM attachment_links WHERE attachment_id=?').all(row.id) as unknown as Array<{object_type:string;object_id:string}>;
+  return links.some((link) => { try { return resolveAttachmentTarget(db, link.object_type, link.object_id).saleActorId === actor.userId; } catch { return false; } });
+}
+function readAccess(db: DatabaseSync, actor: ActorContext, row: LifecycleRow): 'none'|'own'|'sensitive' {
+  const locationId = Number(row.location_id);
+  if (requireCapability(db, actor, 'attachment.read', { locationId }).allowed) return 'sensitive';
+  if (requireCapability(db, actor, 'attachment.read_own', { locationId }).allowed && ownLinked(db,row,actor)) return 'own';
+  return 'none';
+}
+function assertReadable(db: DatabaseSync, actor: ActorContext, row: LifecycleRow | undefined, metadata = false): asserts row is LifecycleRow {
+  if (row === undefined) throw new AttachmentError('attachment_not_found','attachment not found');
+  const access = readAccess(db,actor,row);
+  const visible = access === 'sensitive' || (access === 'own' && row.status === 'active');
+  if (!visible) {
+    writeAuditEvent(db,{actor,action:metadata?'attachment.read':'attachment.bytes_read',objectType:'transaction_attachment',objectId:row.id,outcome:'denied',reason:'access denied'});
+    throw new AttachmentError('attachment_not_found','attachment not found');
+  }
+}
+function detail(db: DatabaseSync, row: LifecycleRow): AttachmentDetail {
+  const base = db.prepare('SELECT original_filename,capture_source,uploaded_at,reviewed_at,reviewed_by,review_reason,tombstoned_at,tombstoned_by,tombstone_reason FROM attachments WHERE id=?').get(row.id) as Record<string, unknown>;
+  const links = db.prepare('SELECT object_type,object_id,purpose FROM attachment_links WHERE attachment_id=? ORDER BY id').all(row.id) as unknown as Array<{objectType:string;object_id:string;purpose:string}>;
+  return { attachmentId:row.id,sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type),status:String(row.status),reviewState:String(row.review_state),originalFilename:String(base.original_filename),captureSource:String(base.capture_source),uploadedAt:String(base.uploaded_at),uploadedBy:String(row.uploaded_by),locationId:Number(row.location_id),links:links.map((link)=>({objectType:String((link as unknown as Record<string,unknown>).object_type),objectId:String((link as unknown as Record<string,unknown>).object_id),purpose:String(link.purpose)})),review:{reviewedAt:base.reviewed_at as string|null,reviewedBy:base.reviewed_by as string|null,reason:base.review_reason as string|null},tombstone:{tombstonedAt:base.tombstoned_at as string|null,tombstonedBy:base.tombstoned_by as string|null,reason:base.tombstone_reason as string|null} };
+}
+export function readAttachmentDetail(db: DatabaseSync, actor: ActorContext, id: string): AttachmentDetail {
+  const row = lifecycleRow(db,id); assertReadable(db,actor,row,true);
+  writeAuditEvent(db,{actor,action:'attachment.read',objectType:'transaction_attachment',objectId:id,outcome:'success',after:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type)}});
+  return detail(db,row);
+}
+export function listAttachments(db: DatabaseSync, actor: ActorContext, filter: { objectType?: string; objectId?: string; purpose?: string } = {}): AttachmentDetail[] {
+  const rows = db.prepare(`SELECT DISTINCT a.id FROM attachments a JOIN attachment_links l ON l.attachment_id=a.id
+    WHERE (? IS NULL OR l.object_type=?) AND (? IS NULL OR l.object_id=?) AND (? IS NULL OR l.purpose=?) ORDER BY a.uploaded_at,a.id`)
+    .all(filter.objectType??null,filter.objectType??null,filter.objectId??null,filter.objectId??null,filter.purpose??null,filter.purpose??null) as unknown as Array<{id:string}>;
+  const out: AttachmentDetail[] = [];
+  for (const item of rows) { const row=lifecycleRow(db,item.id); if(row!==undefined){ const access=readAccess(db,actor,row); if(access==='sensitive'||(access==='own'&&row.status==='active')) out.push(detail(db,row)); } }
+  return out;
+}
+function recordIntegrityOnce(db: DatabaseSync, actor: ActorContext, row: LifecycleRow, error: AttachmentError): void {
+  const reason = String(error.details?.reason ?? 'unknown');
+  const eventType = reason === 'missing' ? 'integrity_missing' : 'integrity_mismatch';
+  if (!['missing','hash_mismatch','size_mismatch','path_unsafe'].includes(reason)) return;
+  withTransaction(db,()=>{
+    if (db.prepare('SELECT 1 AS found FROM attachment_events WHERE attachment_id=? AND event_type=?').get(row.id,eventType)===undefined) {
+      insertEvent(db,{attachmentId:row.id,eventType,actor,locationId:Number(row.location_id),reason,payload:{sha256:row.blob_sha256,integrityReason:reason}});
+      writeAuditEvent(db,{actor,action:`attachment.${eventType}`,objectType:'transaction_attachment',objectId:row.id,outcome:'error',reason,after:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type)}});
+    }
+    writeAuditEvent(db,{actor,action:'attachment.bytes_read',objectType:'transaction_attachment',objectId:row.id,outcome:'error',reason:'attachment_blob_unavailable'});
+  });
+}
+export function readAttachmentBytes(db: DatabaseSync, actor: ActorContext, id: string, storage: AttachmentStorageRoot): Buffer {
+  const row = lifecycleRow(db,id); assertReadable(db,actor,row);
+  if (row.status === 'quarantined' || row.blob_state === 'quarantined') throw new AttachmentError('attachment_quarantined','attachment is quarantined');
+  if (row.status === 'tombstoned' && readAccess(db,actor,row) !== 'sensitive') throw new AttachmentError('attachment_not_found','attachment not found');
+  try {
+    const bytes = readVerifiedBlob(storage,{storageKey:String(row.storage_key),sha256:String(row.blob_sha256),byteSize:Number(row.byte_size)});
+    withTransaction(db,()=>{
+      insertEvent(db,{attachmentId:row.id,eventType:'bytes_read',actor,locationId:Number(row.location_id),payload:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type)}});
+      writeAuditEvent(db,{actor,action:'attachment.bytes_read',objectType:'transaction_attachment',objectId:row.id,outcome:'success',after:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type)}});
+    });
+    return bytes;
+  } catch (error) {
+    if (error instanceof AttachmentError && error.code === 'attachment_blob_unavailable') recordIntegrityOnce(db,actor,row,error);
+    throw error;
+  }
+}
+function lifecycleInput(value: unknown, decision = false): {idempotencyKey:string;reason?:string;decision?:string} {
+  const body=asObject(value,'request body'); exactKeys(body,decision?['idempotencyKey','decision','reason']:['idempotencyKey','reason']);
+  const out:{idempotencyKey:string;reason?:string;decision?:string}={idempotencyKey:safeText(body.idempotencyKey,'idempotencyKey',128)};
+  if(body.reason!==undefined) out.reason=safeText(body.reason,'reason',500);
+  if(decision){ if(!['accepted_as_evidence','needs_replacement','rejected'].includes(String(body.decision))) validation('invalid review decision'); out.decision=String(body.decision); }
+  return out;
+}
+function requireLifecyclePermission(db: DatabaseSync, actor: ActorContext, row: LifecycleRow, key: string, action: string): void {
+  const access=requireCapability(db,actor,key,{locationId:Number(row.location_id)});
+  if(access.allowed)return;
+  writeAuditEvent(db,{actor,action,objectType:'transaction_attachment',objectId:row.id,outcome:'denied',reason:access.reason});
+  throw new AttachmentError('permission_denied','access denied');
+}
+function currentDetail(db: DatabaseSync,id:string): AttachmentDetail { const row=lifecycleRow(db,id); if(row===undefined)throw new AttachmentError('attachment_not_found','attachment not found'); return detail(db,row); }
+export function reviewAttachment(db: DatabaseSync, actor: ActorContext, id: string, raw: unknown): AttachmentDetail {
+  const input=lifecycleInput(raw,true); const row=lifecycleRow(db,id); if(row===undefined)throw new AttachmentError('attachment_not_found','attachment not found');
+  requireLifecyclePermission(db,actor,row,'attachment.review','attachment.review');
+  if(row.status==='quarantined'||row.blob_state==='quarantined')throw new AttachmentError('attachment_quarantined','attachment is quarantined');
+  if(row.uploaded_by===actor.userId&&!ownerUser(db,actor))throw new AttachmentError('permission_denied','self-review denied');
+  if(input.decision===undefined)validation('invalid review decision');
+  if((input.decision==='needs_replacement'||input.decision==='rejected')&&input.reason===undefined)validation('review reason required');
+  const decision=input.decision;
+  return withTransaction(db,()=>{
+    const eventType=`review_${input.decision}`;
+    const prior=db.prepare('SELECT payload_json FROM attachment_events WHERE event_idempotency_key=?').get(`${input.idempotencyKey}:review`) as {payload_json:string}|undefined;
+    if(prior!==undefined){const payload=JSON.parse(prior.payload_json) as {decision?:string;reason?:string};if(payload.decision!==input.decision||(payload.reason??undefined)!==input.reason)throw new AttachmentError('idempotency_conflict','idempotency key conflict');return currentDetail(db,id);}
+    const at=nowIso();
+    const reviewReason=input.reason??null;
+    db.prepare('UPDATE attachments SET review_state=?,reviewed_at=?,reviewed_by=?,review_reason=? WHERE id=?').run(decision,at,actor.userId,reviewReason,id);
+    insertEvent(db,{attachmentId:id,eventType,actor,locationId:Number(row.location_id),reason:input.reason,payload:{decision:input.decision,reason:input.reason??null},idempotencyKey:`${input.idempotencyKey}:review`});
+    writeAuditEvent(db,{actor,action:'attachment.review',objectType:'transaction_attachment',objectId:id,outcome:'success',after:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type),reviewState:input.decision}});
+    return currentDetail(db,id);
+  });
+}
+export function tombstoneAttachment(db: DatabaseSync, actor: ActorContext, id: string, raw: unknown): AttachmentDetail {
+  const input=lifecycleInput(raw); if(input.reason===undefined)validation('tombstone reason required'); const row=lifecycleRow(db,id); if(row===undefined)throw new AttachmentError('attachment_not_found','attachment not found');
+  requireLifecyclePermission(db,actor,row,'attachment.tombstone','attachment.tombstone');
+  if(row.status==='quarantined'||row.blob_state==='quarantined')throw new AttachmentError('attachment_quarantined','attachment is quarantined');
+  return withTransaction(db,()=>{
+    const prior=db.prepare('SELECT payload_json FROM attachment_events WHERE event_idempotency_key=?').get(`${input.idempotencyKey}:tombstone`) as {payload_json:string}|undefined;
+    if(prior!==undefined){const payload=JSON.parse(prior.payload_json) as {reason?:string};if(payload.reason!==input.reason)throw new AttachmentError('idempotency_conflict','idempotency key conflict');return currentDetail(db,id);}
+    if(row.status==='tombstoned')throw new AttachmentError('conflict','attachment already tombstoned');
+    const at=nowIso();
+    const tombstoneReason=input.reason??null;
+    db.prepare('UPDATE attachments SET status=?,tombstoned_at=?,tombstoned_by=?,tombstone_reason=? WHERE id=?').run('tombstoned',at,actor.userId,tombstoneReason,id);
+    insertEvent(db,{attachmentId:id,eventType:'tombstoned',actor,locationId:Number(row.location_id),reason:input.reason,payload:{reason:input.reason},idempotencyKey:`${input.idempotencyKey}:tombstone`});
+    writeAuditEvent(db,{actor,action:'attachment.tombstone',objectType:'transaction_attachment',objectId:id,outcome:'success',after:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type),status:'tombstoned'}});
+    return currentDetail(db,id);
+  });
+}
+export function quarantineAttachment(db: DatabaseSync, actor: ActorContext, id: string, raw: unknown): AttachmentDetail {
+  const input=lifecycleInput(raw); if(input.reason===undefined)validation('quarantine reason required'); const row=lifecycleRow(db,id); if(row===undefined)throw new AttachmentError('attachment_not_found','attachment not found');
+  requireLifecyclePermission(db,actor,row,'attachment.quarantine','attachment.quarantine');
+  return withTransaction(db,()=>{
+    const prior=db.prepare('SELECT 1 AS found FROM attachment_events WHERE event_idempotency_key=?').get(`${input.idempotencyKey}:quarantine`);
+    if(prior!==undefined)return currentDetail(db,id);
+    if(row.status!=='quarantined'){
+      const at=nowIso();
+      db.prepare('UPDATE attachments SET status=? WHERE id=?').run('quarantined',id);
+      const quarantineReason=input.reason??null;
+      db.prepare('UPDATE attachment_blobs SET state=?,quarantined_at=?,quarantined_by=?,quarantine_reason=? WHERE sha256=?').run('quarantined',at,actor.userId,quarantineReason,row.blob_sha256);
+      insertEvent(db,{attachmentId:id,eventType:'quarantined',actor,locationId:Number(row.location_id),reason:input.reason,payload:{reason:input.reason},idempotencyKey:`${input.idempotencyKey}:quarantine`});
+      writeAuditEvent(db,{actor,action:'attachment.quarantine',objectType:'transaction_attachment',objectId:id,outcome:'success',after:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type),status:'quarantined'}});
+    }
+    return currentDetail(db,id);
+  });
 }

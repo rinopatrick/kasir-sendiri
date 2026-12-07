@@ -173,6 +173,58 @@ export class ApiError extends Error {
   }
 }
 
+export type AttachmentCaptureSource = 'mobile_camera' | 'desktop_camera' | 'file_picker' | 'unknown';
+
+export interface AttachmentLink {
+  objectType: string;
+  objectId: string;
+  purpose: string;
+}
+
+export interface AttachmentCreateResult {
+  attachmentId: string;
+  sha256: string;
+  byteSize: number;
+  mimeType: string;
+  status: string;
+  reviewState: string;
+  links: AttachmentLink[];
+  deduplicated: boolean;
+  duplicateAcrossTargets: boolean;
+}
+
+export interface AttachmentDetail extends AttachmentCreateResult {
+  originalFilename: string;
+  captureSource: string;
+  uploadedAt: string;
+  uploadedBy: string;
+  locationId: number;
+  review?: { reviewedAt: string | null; reviewedBy: string | null; reason: string | null };
+  tombstone?: { tombstonedAt: string | null; tombstonedBy: string | null; reason: string | null };
+}
+
+export interface CreateAttachmentInput {
+  idempotencyKey: string;
+  target: { type: 'payment_allocation' | 'sale_document'; id: string };
+  purpose: 'payment_evidence' | 'transaction_document';
+  fileName: string;
+  captureSource: AttachmentCaptureSource;
+  mimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
+  bytesBase64: string;
+  normalization: {
+    reencoded?: boolean;
+    exifStripped?: boolean;
+    maxDimensionPx?: number;
+    quality?: number;
+  };
+}
+
+export interface ReviewAttachmentInput {
+  idempotencyKey: string;
+  decision: 'accepted_as_evidence' | 'needs_replacement' | 'rejected';
+  reason?: string;
+}
+
 export interface LocationRow { id: number; name: string }
 export interface ItemRow { id: number; sku: string; name: string; price: number; unit: string }
 export interface StockSummaryRow extends ItemRow { quantities: Record<string, number>; total: number }

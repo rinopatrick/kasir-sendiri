@@ -93,7 +93,7 @@ test('manual hold requires reason records append only event and clear keeps audi
   assert.equal(held.holdMode, 'block');
   const cleared = setManualHold(db, actor, customer.id, { active: false, reason: 'selesai review' });
   assert.equal(cleared.holdActive, false);
-  const events = db.prepare('SELECT event_type, active_before, active_after, reason_after FROM customer_manual_hold_events WHERE customer_id = ? ORDER BY occurred_at, id').all(customer.id) as Array<Record<string, unknown>>;
+  const events = db.prepare('SELECT event_type, active_before, active_after, reason_after FROM customer_manual_hold_events WHERE customer_id = ? ORDER BY occurred_at, rowid').all(customer.id) as Array<Record<string, unknown>>;
   assert.equal(events.length, 2);
   assert.deepEqual(events.map((row) => [row.event_type, row.active_before, row.active_after]), [['set', 0, 1], ['cleared', 1, 0]]);
   db.close();

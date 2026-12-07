@@ -11,6 +11,7 @@ import {
   postTransferInventoryJournal,
   type PurchaseSettlementInput,
 } from './accounting/inventory-posting.ts';
+import { assertNoActiveOpnameOverlap } from './opname/conflicts.ts';
 
 export interface PostingActor {
   id: string;
@@ -508,6 +509,7 @@ export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: Posti
   requirePostingPermission(input.actor, 'inventory.adjust.create');
   if (!input.note || input.note.trim().length === 0) throw new Error('adjust note required');
   return executePosting(db, input.idempotencyKey, { op: 'adjust', input: canonicalActorPayloadInput(input), policy }, () => {
+    assertNoActiveOpnameOverlap(db, [{ itemId: input.itemId, locationId: input.locationId }]);
     let unitCost = input.unitCost;
     let negativeOverride: NegativeStockOverride | null = null;
     if (input.qty > 0) {
@@ -552,6 +554,10 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
       const existing = db.prepare('SELECT COUNT(*) AS count FROM movements WHERE reversal_of = ?').get(original.id) as { count: number };
       if (existing.count > 0) throw new Error('movement ref already reversed');
     }
+    assertNoActiveOpnameOverlap(db, originals.map((original) => ({
+      itemId: original.item_id,
+      locationId: (original.qty < 0 ? original.from_loc : original.to_loc) ?? -1,
+    })));
     const movementIds: number[] = [];
     const reversed: Array<{ type: string; itemId: number; inverseQty: number; locationId: number; unitCost: number | null; movementId: number }> = [];
     for (const original of originals) {

@@ -24,8 +24,8 @@ function columnNames(db: DatabaseSync, table: string): string[] {
 
 test('schema v15 creates additive attachment foundation objects with exact columns indexes and triggers', () => {
   const db = openDb();
-  assert.equal(SCHEMA_VERSION, 15);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 15);
+  assert.equal(SCHEMA_VERSION, 16);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 16);
 
   for (const table of ['attachment_blobs', 'attachments', 'attachment_links', 'attachment_events']) {
     assert.equal(tableExists(db, table), true, `${table} missing`);
@@ -81,7 +81,7 @@ test('migration from v14 preserves existing sale and payment rows without attach
 
   applyMigrations(db);
 
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 15);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 16);
   assert.deepEqual({ ...db.prepare('SELECT ref_id, total, total_paid, actor_id FROM sale_documents WHERE ref_id = ?').get('sale-1') as Record<string, unknown> }, {
     ref_id: 'sale-1', total: 12500, total_paid: 12500, actor_id: 'cashier-1',
   });

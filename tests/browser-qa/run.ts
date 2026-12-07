@@ -5,6 +5,9 @@ import { extname, join, resolve, sep } from 'node:path';
 import { createServer as createTcpServer } from 'node:net';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { chooseBrowserExecutable } from './browser-discovery.ts';
+import { analyzeRenderedPage, type AntiSlopFinding, type RenderedPageSnapshot } from './render-analysis.ts';
+import { expandSmokeCaptures, smokeSurfaceSpecs, validateSmokeSurfaceSpecs, type SmokeCaptureSpec } from './smoke-plan.ts';
+import { renderBrowserQaMarkdown } from './report.ts';
 
 interface QaEvent {
   kind: 'console-error' | 'page-error' | 'network-error' | 'request-failed';
@@ -13,19 +16,13 @@ interface QaEvent {
   status?: number;
 }
 
-interface AntiSlopFinding {
-  severity: 'error' | 'warning';
-  kind: string;
-  message: string;
-}
-
 interface SurfaceResult {
   name: string;
   viewport: 'desktop' | 'mobile';
   screenshot: string;
   antiSlop: AntiSlopFinding[];
   focusVisible: boolean | 'not-testable';
-  visibleText: string[];
+  visibleText: readonly string[];
 }
 
 const root = process.cwd();
@@ -76,7 +73,7 @@ function runClientBuild(): void {
   if (result.status !== 0) throw new Error(`vite build failed; see ${join(artifactRoot, 'client-build.log')}`);
 }
 
-function startApi(apiPort: number): ChildProcess {
+function startApi(apiPort: number): { child: ChildProcess; ready: Promise<void> } {
   log(`starting API fixture on 127.0.0.1:${apiPort}`);
   const child = spawn(process.execPath, ['src/server/index.ts'], {
     cwd: root,
@@ -91,23 +88,25 @@ function startApi(apiPort: number): ChildProcess {
   });
   child.stdout?.pipe(createWriteStream(join(artifactRoot, 'api.stdout.log')));
   child.stderr?.pipe(createWriteStream(join(artifactRoot, 'api.stderr.log')));
-  return child;
+  const ready = new Promise<void>((resolveReady, rejectReady) => {
+    const timeout = AbortSignal.timeout(15000);
+    timeout.addEventListener('abort', () => rejectReady(new Error('timed out waiting for API fixture readiness')), { once: true });
+    let stdoutTail = '';
+    child.stdout?.on('data', (chunk: Buffer) => {
+      stdoutTail = `${stdoutTail}${chunk.toString('utf8')}`.slice(-4096);
+      if (stdoutTail.includes('KasirSendiri API listening')) resolveReady();
+    });
+    child.once('exit', (code) => rejectReady(new Error(`API fixture exited before readiness with code ${code}`)));
+  });
+  return { child, ready };
 }
 
-async function waitForHttp(url: string, timeoutMs = 15000): Promise<void> {
-  const started = Date.now();
-  let lastError: unknown = null;
-  while (Date.now() - started < timeoutMs) {
-    try {
-      const response = await fetch(url);
-      if (response.ok) return;
-      lastError = new Error(`HTTP ${response.status}`);
-    } catch (error) {
-      lastError = error;
-    }
-    await new Promise((resolveWait) => setTimeout(resolveWait, 100));
-  }
-  throw new Error(`timed out waiting for ${url}: ${String(lastError)}`);
+async function waitForServerListening(server: Server): Promise<void> {
+  if (server.listening) return;
+  await new Promise<void>((resolveListening, rejectListening) => {
+    server.once('listening', () => resolveListening());
+    server.once('error', rejectListening);
+  });
 }
 
 const MIME: Record<string, string> = {
@@ -193,20 +192,47 @@ function wireEvidence(page: Page, label: string): void {
 }
 
 async function scanRenderedPage(page: Page): Promise<AntiSlopFinding[]> {
-  return await page.evaluate(() => {
-    type Finding = { severity: 'error' | 'warning'; kind: string; message: string };
-    const findings: Finding[] = [];
+  const snapshot = await page.evaluate((): RenderedPageSnapshot => {
+    const clipsOverflow = (value: string): boolean => value === 'auto' || value === 'scroll' || value === 'hidden' || value === 'clip';
+    const effectiveRect = (element: Element): { left: number; right: number; top: number; bottom: number; width: number; height: number } => {
+      const initial = element.getBoundingClientRect();
+      let left = initial.left;
+      let right = initial.right;
+      let top = initial.top;
+      let bottom = initial.bottom;
+      let current = element.parentElement;
+      while (current !== null) {
+        const style = getComputedStyle(current);
+        if (clipsOverflow(style.overflowX) || clipsOverflow(style.overflowY)) {
+          const clip = current.getBoundingClientRect();
+          if (clipsOverflow(style.overflowX)) {
+            left = Math.max(left, clip.left);
+            right = Math.min(right, clip.right);
+          }
+          if (clipsOverflow(style.overflowY)) {
+            top = Math.max(top, clip.top);
+            bottom = Math.min(bottom, clip.bottom);
+          }
+        }
+        current = current.parentElement;
+      }
+      return {
+        left,
+        right,
+        top,
+        bottom,
+        width: Math.max(0, right - left),
+        height: Math.max(0, bottom - top),
+      };
+    };
     const visible = (element: Element): boolean => {
-      const rect = element.getBoundingClientRect();
+      const rect = effectiveRect(element);
       const style = getComputedStyle(element);
       return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
     };
+    const labelFor = (element: Element): string => `${element.tagName.toLowerCase()}${element.className ? `.${String(element.className).trim().replaceAll(/\s+/g, '.')}` : ''}`;
+    const overflowOffenders: RenderedPageSnapshot['overflowOffenders'][number][] = [];
     if (document.documentElement.scrollWidth > window.innerWidth + 1) {
-      findings.push({
-        severity: 'error',
-        kind: 'horizontal-overflow',
-        message: `document scrollWidth ${document.documentElement.scrollWidth}px exceeds viewport ${window.innerWidth}px`,
-      });
       const offenders = Array.from(document.querySelectorAll('body *'))
         .filter((element) => visible(element))
         .map((element) => {
@@ -216,24 +242,16 @@ async function scanRenderedPage(page: Page): Promise<AntiSlopFinding[]> {
         .filter((entry) => entry.right > window.innerWidth + 1);
       const offenderElements = new Set(offenders.map((entry) => entry.element));
       const leafOffenders = offenders.filter((entry) => !Array.from(entry.element.querySelectorAll('*')).some((child) => offenderElements.has(child)));
-      const diagnosticOffenders = (leafOffenders.length > 0 ? leafOffenders : offenders)
-        .sort((a, b) => b.right - a.right)
-        .slice(0, 8);
-      for (const offender of diagnosticOffenders) {
-        const element = offender.element;
-        const label = `${element.tagName.toLowerCase()}${element.className ? `.${String(element.className).trim().replaceAll(/\s+/g, '.')}` : ''}`;
-        const text = (element.textContent ?? '').trim().replaceAll(/\s+/g, ' ').slice(0, 80);
-        findings.push({
-          severity: 'error',
-          kind: 'horizontal-overflow-offender',
-          message: `${label} right ${Math.round(offender.right)}px width ${Math.round(offender.width)}px: "${text}"`,
+      for (const offender of (leafOffenders.length > 0 ? leafOffenders : offenders).sort((a, b) => b.right - a.right).slice(0, 8)) {
+        overflowOffenders.push({
+          label: labelFor(offender.element),
+          text: (offender.element.textContent ?? '').trim().replaceAll(/\s+/g, ' ').slice(0, 80),
+          right: offender.right,
+          width: offender.width,
         });
       }
     }
 
-    const textLeaves = Array.from(document.querySelectorAll('main *'))
-      .filter((element) => element.children.length === 0 && visible(element) && (element.textContent ?? '').trim().length > 0)
-      .slice(0, 350);
     const insidePositionedOverlay = (element: Element): boolean => {
       let current: Element | null = element;
       while (current) {
@@ -243,69 +261,51 @@ async function scanRenderedPage(page: Page): Promise<AntiSlopFinding[]> {
       }
       return false;
     };
-    let overlapCount = 0;
-    for (let leftIndex = 0; leftIndex < textLeaves.length && overlapCount < 8; leftIndex += 1) {
-      for (let rightIndex = leftIndex + 1; rightIndex < textLeaves.length && overlapCount < 8; rightIndex += 1) {
-        const left = textLeaves[leftIndex];
-        const right = textLeaves[rightIndex];
-        const intentionalOverlayPair = insidePositionedOverlay(left) !== insidePositionedOverlay(right);
-        const a = left.getBoundingClientRect();
-        const b = right.getBoundingClientRect();
-        const x = Math.min(a.right, b.right) - Math.max(a.left, b.left);
-        const y = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-        if (!intentionalOverlayPair && x > 3 && y > 3) {
-          overlapCount += 1;
-          findings.push({
-            severity: 'warning',
-            kind: 'possible-text-overlap',
-            message: `"${(left.textContent ?? '').trim().slice(0, 60)}" overlaps "${(right.textContent ?? '').trim().slice(0, 60)}"`,
-          });
-        }
-      }
-    }
-
     const parseColor = (value: string): [number, number, number, number] | null => {
       const match = /rgba?\(([^)]+)\)/.exec(value);
       if (!match) return null;
-      const parts = match[1].split(',').map((part) => Number(part.trim()));
+      const parts = match[1].replaceAll('/', ' ').split(/[\s,]+/).filter((part) => part !== '').map((part) => Number(part));
       if (parts.length < 3 || parts.slice(0, 3).some((part) => Number.isNaN(part))) return null;
       return [parts[0], parts[1], parts[2], parts[3] ?? 1];
     };
-    const luminance = ([r, g, b]: [number, number, number, number]): number => {
-      const channel = (value: number): number => {
-        const normalized = value / 255;
-        return normalized <= 0.03928 ? normalized / 12.92 : Math.pow((normalized + 0.055) / 1.055, 2.4);
-      };
-      return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-    };
-    for (const element of textLeaves.slice(0, 160)) {
-      const style = getComputedStyle(element);
-      const foreground = parseColor(style.color);
-      if (foreground === null || foreground[3] === 0) continue;
-      let background: [number, number, number, number] | null = null;
+    const effectiveBackground = (element: Element): [number, number, number, number] | null => {
       let current: Element | null = element;
       while (current !== null) {
         const candidate = parseColor(getComputedStyle(current).backgroundColor);
-        if (candidate !== null && candidate[3] > 0.75) {
-          background = candidate;
-          break;
-        }
+        if (candidate !== null && candidate[3] > 0.75) return candidate;
         current = current.parentElement;
       }
-      if (background === null) continue;
-      const lighter = Math.max(luminance(foreground), luminance(background));
-      const darker = Math.min(luminance(foreground), luminance(background));
-      const ratio = (lighter + 0.05) / (darker + 0.05);
-      if (ratio < 3) {
-        findings.push({
-          severity: 'warning',
-          kind: 'low-contrast',
-          message: `"${(element.textContent ?? '').trim().slice(0, 60)}" contrast ratio ${ratio.toFixed(2)}:1`,
-        });
-      }
-    }
-    return findings;
+      return null;
+    };
+    const textLeaves = Array.from(document.querySelectorAll('main *'))
+      .filter((element) => element.children.length === 0 && visible(element) && (element.textContent ?? '').trim().length > 0)
+      .slice(0, 350)
+      .map((element) => {
+        const rect = effectiveRect(element);
+        const style = getComputedStyle(element);
+        return {
+          text: (element.textContent ?? '').trim().replaceAll(/\s+/g, ' '),
+          rect: {
+            left: rect.left,
+            right: rect.right,
+            top: rect.top,
+            bottom: rect.bottom,
+            width: rect.width,
+            height: rect.height,
+          },
+          insidePositionedOverlay: insidePositionedOverlay(element),
+          foreground: parseColor(style.color),
+          background: effectiveBackground(element),
+        };
+      });
+    return {
+      scrollWidth: document.documentElement.scrollWidth,
+      viewportWidth: window.innerWidth,
+      overflowOffenders,
+      textLeaves,
+    };
   });
+  return analyzeRenderedPage(snapshot);
 }
 
 async function keyboardFocusEvidence(page: Page): Promise<boolean | 'not-testable'> {
@@ -327,27 +327,41 @@ async function keyboardFocusEvidence(page: Page): Promise<boolean | 'not-testabl
 }
 
 async function settle(page: Page): Promise<void> {
-  await page.waitForFunction(() => !document.querySelector('.loading'), undefined, { timeout: 8000 }).catch(() => undefined);
+  // The fixture is loopback-only and has no polling, so network idle plus the
+  // explicit visible-state anchors in each surface spec are deterministic.
+  await page.waitForLoadState('networkidle', { timeout: 8000 });
+  await page.waitForFunction(() => !document.querySelector('.loading'), undefined, { timeout: 8000 });
 }
 
-async function captureSurface(page: Page, input: {
-  name: string;
-  viewport: 'desktop' | 'mobile';
-  hash?: string;
-  expectedText: string;
-  visibleText: string[];
-}): Promise<void> {
+async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void> {
   await page.setViewportSize(input.viewport === 'desktop' ? { width: 1366, height: 900 } : { width: 390, height: 844 });
   if (input.hash !== undefined) {
     await page.evaluate((hash) => { window.location.hash = hash; }, input.hash);
   }
   await page.getByText(input.expectedText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  for (const preparation of input.preparations) {
+    const target = page.getByRole(preparation.role, { name: preparation.name, exact: preparation.exact ?? false }).first();
+    await target.waitFor({ state: 'visible', timeout: 10000 });
+    await target.click();
+    await page.getByText(preparation.thenVisibleText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  }
+  await settle(page);
+  for (const text of input.visibleText) {
+    await page.getByText(text, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  }
   await settle(page);
   const antiSlop = await scanRenderedPage(page);
-  const focusVisible = input.name === 'kasir' || input.name === 'akuntansi' ? await keyboardFocusEvidence(page) : 'not-testable';
+  const focusVisible = input.focusCheck === true ? await keyboardFocusEvidence(page) : 'not-testable';
   const screenshot = join('screenshots', `${input.name}-${input.viewport}.png`);
   await page.screenshot({ path: join(artifactRoot, screenshot), fullPage: true });
-  surfaces.push({ ...input, screenshot, antiSlop, focusVisible });
+  surfaces.push({
+    name: input.name,
+    viewport: input.viewport,
+    screenshot,
+    antiSlop,
+    focusVisible,
+    visibleText: input.visibleText,
+  });
   for (const finding of antiSlop) {
     if (finding.severity === 'error') fail(`${input.name}/${input.viewport}: ${finding.kind}: ${finding.message}`);
   }
@@ -368,16 +382,7 @@ function writeReport(executable: string, baseUrl: string, apiPort: number, clien
     pass: failures.length === 0,
   };
   writeFileSync(join(artifactRoot, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
-  writeFileSync(join(artifactRoot, 'report.md'), [
-    '# Browser QA report', '',
-    `Pass: ${report.pass}`, `Browser: ${executable}`, `Client: ${baseUrl}`, '',
-    '## Screenshots',
-    ...report.screenshots.map((screenshot) => `- ${screenshot}`), '',
-    '## Failures',
-    ...(failures.length === 0 ? ['- none'] : failures.map((failure) => `- ${failure}`)), '',
-    '## Network/runtime events',
-    ...(events.length === 0 ? ['- none'] : events.map((event) => `- ${event.kind}: ${event.message} ${event.url ?? ''}`)), '',
-  ].join('\n'));
+  writeFileSync(join(artifactRoot, 'report.md'), renderBrowserQaMarkdown(report));
 }
 
 async function main(): Promise<void> {
@@ -397,9 +402,9 @@ async function main(): Promise<void> {
   const baseUrl = `http://127.0.0.1:${clientPort}/`;
 
   try {
-    await waitForHttp(`http://127.0.0.1:${apiPort}/api/auth/status`);
+    await api.ready;
     clientServer = serveClient(clientPort, apiPort);
-    await waitForHttp(baseUrl);
+    await waitForServerListening(clientServer);
     browser = await chromium.launch({ executablePath: executable, headless: true });
 
     const context = await browser.newContext({ viewport: { width: 1366, height: 900 } });
@@ -417,34 +422,36 @@ async function main(): Promise<void> {
     await page.getByRole('button', { name: 'Buat owner pertama' }).click();
     await page.getByText('Scan item pertama untuk mulai transaksi.').waitFor({ state: 'visible', timeout: 10000 });
 
-    await captureSurface(page, { name: 'kasir', viewport: 'desktop', expectedText: 'Scan item pertama', visibleText: ['Scan item pertama untuk mulai transaksi.', 'Pembayaran'] });
-    await captureSurface(page, { name: 'kasir', viewport: 'mobile', expectedText: 'Scan item pertama', visibleText: ['Scan item pertama untuk mulai transaksi.', 'Pembayaran'] });
-    await captureSurface(page, { name: 'stok', viewport: 'desktop', hash: '#/stok', expectedText: 'Kartu Stok', visibleText: ['Stok', 'Kartu Stok'] });
-    await captureSurface(page, { name: 'akuntansi', viewport: 'desktop', hash: '#/akuntansi', expectedText: 'Laporan akuntansi', visibleText: ['Laporan akuntansi', 'Daftar jurnal', 'Pengecualian selisih kas'] });
-    await captureSurface(page, { name: 'akuntansi', viewport: 'mobile', hash: '#/akuntansi', expectedText: 'Laporan akuntansi', visibleText: ['Laporan akuntansi', 'Daftar jurnal'] });
-    await captureSurface(page, { name: 'piutang', viewport: 'desktop', hash: '#/piutang', expectedText: 'Piutang', visibleText: ['Piutang', 'Ringkasan bucket pengingat'] });
-    await captureSurface(page, { name: 'backup', viewport: 'desktop', hash: '#/admin/backup', expectedText: 'Restore produksi belum aktif', visibleText: ['Backup', 'Restore produksi belum aktif', 'Belum ada backup manual'] });
+    const specErrors = validateSmokeSurfaceSpecs(smokeSurfaceSpecs);
+    if (specErrors.length > 0) throw new Error(`invalid browser QA smoke plan: ${specErrors.join('; ')}`);
+    const captures = expandSmokeCaptures(smokeSurfaceSpecs);
+    log(`capturing ${captures.length} deterministic surface/viewport smoke states`);
+    for (const capture of captures) await captureSurface(page, capture);
     await context.close();
 
     const loginContext = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     const loginPage = await loginContext.newPage();
     wireEvidence(loginPage, 'login-shell');
+    let releaseAuthStatus!: () => void;
+    const authStatusGate = new Promise<void>((resolveGate) => { releaseAuthStatus = resolveGate; });
     await loginPage.route('**/api/auth/status', async (route) => {
-      await new Promise((resolveDelay) => setTimeout(resolveDelay, 250));
+      await authStatusGate;
       await route.continue();
     });
     await loginPage.goto(baseUrl, { waitUntil: 'domcontentloaded' });
     await loginPage.getByText('Memeriksa sesi dan status toko').waitFor({ state: 'visible', timeout: 5000 });
     await loginPage.screenshot({ path: join(artifactRoot, 'screenshots/auth-loading.png'), fullPage: true });
+    releaseAuthStatus();
     await loginPage.getByRole('heading', { name: 'Masuk ke toko' }).waitFor({ state: 'visible', timeout: 10000 });
     await loginPage.getByLabel('Username').first().fill('qaowner');
     await loginPage.getByLabel('Password').first().fill('wrong-password-1');
     await loginPage.getByRole('button', { name: 'Masuk', exact: true }).click();
     await loginPage.getByRole('alert').first().waitFor({ state: 'visible', timeout: 10000 });
+    await loginPage.getByText('username atau password tidak cocok.', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
     await loginPage.screenshot({ path: join(artifactRoot, 'screenshots/auth-login-error.png'), fullPage: true });
     surfaces.push({
       name: 'auth-login-shell', viewport: 'desktop', screenshot: 'screenshots/auth-login-error.png',
-      antiSlop: await scanRenderedPage(loginPage), focusVisible: 'not-testable', visibleText: ['Masuk ke toko', 'Login gagal'],
+      antiSlop: await scanRenderedPage(loginPage), focusVisible: 'not-testable', visibleText: ['Masuk ke toko', 'username atau password tidak cocok.'],
     });
     await loginContext.close();
 
@@ -464,7 +471,7 @@ async function main(): Promise<void> {
     writeReport(executable, baseUrl, apiPort, clientPort);
     if (browser !== null) await browser.close().catch(() => undefined);
     if (clientServer !== null) await new Promise((resolveClose) => clientServer?.close(() => resolveClose(undefined)));
-    api.kill();
+    api.child.kill();
   }
   log(failures.length === 0 ? `PASS artifacts: ${artifactRoot}` : `completed with ${failures.length} failure(s); artifacts: ${artifactRoot}`);
   process.exit(exitCode);

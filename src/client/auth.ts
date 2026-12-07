@@ -258,6 +258,8 @@ export function humanizeApiError(error: unknown, fallback = 'Terjadi kesalahan. 
       return `Aksi ini membutuhkan approval. ${draftNote}`;
     case 'approval_invalid':
       return `Kode atau payload approval tidak cocok. ${draftNote}`;
+    case 'approval_mismatch':
+      return `Payload approval tidak cocok dengan transaksi ini. Minta approval baru untuk payload yang sama. ${draftNote}`;
     case 'approval_expired':
       return `Approval sudah kedaluwarsa. Minta approval baru. ${draftNote}`;
     case 'approval_consumed':

@@ -225,9 +225,9 @@ function approvalConflictCode(message: string): string | null {
   if (message === 'approval already consumed') return 'approval_consumed';
   if (message === 'approval expired') return 'approval_expired';
   if (message === 'approval code locked') return 'approval_locked';
+  if (message === 'approval payload mismatch') return 'approval_mismatch';
   if (
     message === 'invalid approval code'
-    || message === 'approval payload mismatch'
     || message === 'approval not found'
     || message === 'approval action type mismatch'
     || message === 'approval consumption validation missing'
@@ -1419,16 +1419,15 @@ function saleCreditApiError(db: DatabaseSync, error: unknown, body: Record<strin
     const customer = customerId === '' ? undefined : db.prepare('SELECT status FROM customers WHERE id = ?').get(customerId) as { status: string } | undefined;
     if (customer === undefined) return new ApiError(404, 'customer_not_found', 'customer not found');
     if (customer.status !== 'active') return new ApiError(409, 'customer_inactive', 'customer is not active for credit sale');
-    const policy = db.prepare('SELECT credit_enabled FROM customer_credit_policies WHERE customer_id = ?').get(customerId) as { credit_enabled: number } | undefined;
-    if (policy !== undefined && Number(policy.credit_enabled) === 0) return new ApiError(409, 'customer_credit_disabled', 'customer credit is disabled');
-    return new ApiError(409, 'policy_blocked', 'customer credit policy blocked');
+    return new ApiError(409, 'policy_blocked', 'customer credit policy blocked', { approvalRequired: false });
   }
   if (message === 'payment channel not found or inactive' || message === 'unsupported credit financing channel' || message === 'credit financing channel cannot be used as a monetary sale tender') return new ApiError(400, 'channel_invalid', 'payment channel invalid for sale financing');
   if (message === 'open drawer session required') return new ApiError(409, 'drawer_missing', 'open drawer session required');
   if (message === 'drawer session location mismatch' || message === 'drawer session device mismatch') return new ApiError(409, 'drawer_mismatch', 'drawer session does not match sale context');
   if (message.startsWith('missing account mapping')) return new ApiError(409, 'accounting_mapping_missing', 'accounting mapping missing');
   if (message === 'idempotency key conflict') return new ApiError(409, 'idempotency_conflict', 'idempotency key conflict');
-  if (/^business date must be (ISO business date|valid calendar date)$/.test(message)) return new ApiError(400, 'due_date_invalid', 'credit due date invalid');
+  if (message === 'settlement bank required') return new ApiError(400, 'settlement_missing', 'settlement bank required');
+  if (/^due date must be (ISO business date|valid calendar date)$/.test(message) || message === 'due date must not precede transaction date') return new ApiError(400, 'due_date_invalid', 'credit due date invalid');
   return null;
 }
 
@@ -1541,11 +1540,15 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
       });
     }
     if (error instanceof SaleCreditApprovalRequiredError) {
-      const credit = typeof body.credit === 'object' && body.credit !== null ? body.credit as Record<string, unknown> : undefined;
-      const customerId = typeof credit?.customerId === 'string' ? credit.customerId : '';
-      const policy = customerId === '' ? undefined : context.db.prepare('SELECT credit_enabled FROM customer_credit_policies WHERE customer_id = ?').get(customerId) as { credit_enabled: number } | undefined;
-      if (policy !== undefined && Number(policy.credit_enabled) === 0) throw new ApiError(409, 'customer_credit_disabled', 'customer credit is disabled');
-      throw new ApiError(409, 'approval_required', 'credit sale requires approval');
+      const approvalRequest = {
+        actionType: 'sale.credit_create',
+        reason: '',
+        payload: error.approvalPayload,
+      };
+      const details = { approvalRequired: true, approvalRequest };
+      if (error.blockingReasonCodes.includes('credit_disabled')) throw new ApiError(409, 'customer_credit_disabled', 'customer credit is disabled', details);
+      if (error.blockingReasonCodes.includes('limit_exceeded')) throw new ApiError(409, 'policy_blocked', 'customer credit policy blocked', details);
+      throw new ApiError(409, 'approval_required', 'credit sale requires approval', details);
     }
     if (error instanceof PostingPermissionError) {
       writeBoundedAuthenticatedAuthorizationDenial(context.db, {

@@ -82,9 +82,14 @@ export interface SaleDocumentResult extends PostingResult {
 }
 
 export class SaleCreditApprovalRequiredError extends PostingPermissionError {
-  constructor() {
+  readonly blockingReasonCodes: readonly string[];
+  readonly approvalPayload: Record<string, unknown>;
+
+  constructor(input: { blockingReasonCodes: readonly string[]; approvalPayload: Record<string, unknown> }) {
     super('sale.credit_create');
     this.name = 'SaleCreditApprovalRequiredError';
+    this.blockingReasonCodes = Object.freeze([...input.blockingReasonCodes]);
+    this.approvalPayload = input.approvalPayload;
   }
 }
 export interface DrawerSession {
@@ -734,7 +739,12 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
       if (evaluation.dueDate !== creditPlan.dueDate || evaluation.dueDateSource !== creditPlan.dueDateSource) throw new Error('credit due date resolution drifted');
       if (evaluation.decision === 'blocked') throw new Error('customer credit policy blocked');
       if (evaluation.decision === 'override_required') {
-        if (creditPlan.consumeInput === undefined) throw new SaleCreditApprovalRequiredError();
+        if (creditPlan.consumeInput === undefined) {
+          throw new SaleCreditApprovalRequiredError({
+            blockingReasonCodes: evaluation.blockingReasons.map((reason) => reason.code),
+            approvalPayload: creditPlan.approvalPayload as Record<string, unknown>,
+          });
+        }
         consumeApproval(db, creditPlan.consumeInput);
       } else if (creditPlan.consumeInput !== undefined) {
         throw new Error('credit approval supplied for a sale that does not require override');

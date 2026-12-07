@@ -16,6 +16,7 @@ function mapError(error:unknown):never{
   if(error.code==='unsupported_media_type'||error.code==='mime_mismatch'||error.code==='empty_attachment')throw new ApiError(400,'unsupported_file_type','unsupported file type');
   if(error.code==='attachment_too_large')throw new ApiError(413,'attachment_file_too_large','attachment file too large');
   if(error.code==='attachment_target_quota_exceeded')throw new ApiError(409,'attachment_limit_exceeded','attachment limit exceeded');
+  if(error.code==='attachment_storage_quota_exceeded')throw new ApiError(507,'attachment_storage_quota_exceeded','attachment storage quota exceeded');
   if(error.code==='attachment_not_found')throw new ApiError(404,'attachment_not_found','attachment not found');
   if(error.code==='attachment_blob_unavailable'||error.code==='attachment_quarantined')throw new ApiError(410,'attachment_blob_unavailable','attachment bytes unavailable');
   if(error.code==='idempotency_conflict'||error.code==='conflict'||error.code==='attachment_storage_conflict')throw new ApiError(409,'conflict','resource conflict');
@@ -28,7 +29,7 @@ function publicCreate<T extends{storageKey:string}>(value:T):Omit<T,'storageKey'
 function createRateLimiter():(c:RouteContext,key:string)=>void{
  const buckets=new Map<string,{windowStartedAt:number;persistedBaseline:number;count:number}>();
  return(c,key)=>{
-  const existing=c.db.prepare('SELECT 1 AS found FROM attachments WHERE upload_idempotency_key=?').get(key);
+  const existing=c.db.prepare('SELECT 1 AS found FROM attachments WHERE upload_idempotency_key=? UNION SELECT 1 AS found FROM attachment_events WHERE event_idempotency_key=?').get(key,`${key}:deduplicated`);
   if(existing!==undefined)return;
   const now=Date.now();
   const userId=actor(c).userId;

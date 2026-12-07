@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fsyncSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { assertCanonicalLocalPath, assertLocalWorkingPath, canonicalizePathLenient, hasRemotePathSyntax, pathBelow, prepareContainedDirectory, samePath } from '../lib/local-paths.ts';
 import { AttachmentError } from './types.ts';
@@ -10,6 +10,8 @@ export interface AttachmentStorageRoot {
   objectsPath: string;
   quarantinePath: string;
   orphansPath: string;
+  incomingPath: string;
+  quotaBytes: number;
 }
 
 export interface AttachmentBlobMetadata {
@@ -26,6 +28,7 @@ export interface AttachmentFileMetadata {
 }
 
 const OBJECT_KEY = /^objects\/([0-9a-f]{2})\/([0-9a-f]{2})\/([0-9a-f]{64})$/;
+const DEFAULT_QUOTA_BYTES = 5 * 1024 * 1024 * 1024;
 const HEX64 = /^[0-9a-f]{64}$/;
 
 function fail(code: string, message: string): never {
@@ -44,7 +47,7 @@ function rejectLexicallyUnsafeDataRoot(dataRoot: string): void {
   if (dataRoot.split(/[\\/]+/).includes('..')) fail('invalid_attachment_path', 'attachment data root must not contain traversal segments');
 }
 
-export function resolveAttachmentRoot(options: { configuredRoot?: string } = {}): AttachmentStorageRoot {
+export function resolveAttachmentRoot(options: { configuredRoot?: string; quotaBytes?: number } = {}): AttachmentStorageRoot {
   const inputRoot = options.configuredRoot ?? join(process.cwd(), 'artifacts');
   rejectLexicallyUnsafeDataRoot(inputRoot);
   const lexicalDataRoot = assertLocalWorkingPath(inputRoot, attachmentPathOptions);
@@ -58,10 +61,13 @@ export function resolveAttachmentRoot(options: { configuredRoot?: string } = {})
   const objectsPath = prepareContainedDirectory(rootPath, 'objects', attachmentPathOptions);
   const quarantinePath = prepareContainedDirectory(rootPath, 'quarantine', attachmentPathOptions);
   const orphansPath = prepareContainedDirectory(rootPath, 'orphans', attachmentPathOptions);
-  for (const path of [rootPath, objectsPath, quarantinePath, orphansPath]) {
+  const incomingPath = prepareContainedDirectory(rootPath, 'incoming', attachmentPathOptions);
+  for (const path of [rootPath, objectsPath, quarantinePath, orphansPath, incomingPath]) {
     try { chmodSync(path, 0o700); } catch { }
   }
-  return { dataRoot: canonicalDataRoot, rootPath, objectsPath, quarantinePath, orphansPath };
+  const quotaBytes = options.quotaBytes ?? DEFAULT_QUOTA_BYTES;
+  if (!Number.isSafeInteger(quotaBytes) || quotaBytes < 1) fail('invalid_attachment_path', 'attachment storage quota must be a positive integer');
+  return { dataRoot: canonicalDataRoot, rootPath, objectsPath, quarantinePath, orphansPath, incomingPath, quotaBytes };
 }
 
 export function sha256Hex(bytes: Uint8Array): string {
@@ -138,6 +144,31 @@ function cleanupTempAsOrphan(root: AttachmentStorageRoot, tempPath: string, sha2
   }
 }
 
+function directoryBytes(path: string): number {
+  let total = 0;
+  for (const entry of readdirSync(path, { withFileTypes: true })) {
+    const child = join(path, entry.name);
+    if (entry.isDirectory()) {
+      total += directoryBytes(child);
+    } else if (entry.isFile()) {
+      total += statSync(child).size;
+    } else {
+      throw new AttachmentError('attachment_blob_unavailable', 'attachment storage contains non-file generated entries', { reason: 'path_unsafe' });
+    }
+  }
+  return total;
+}
+
+export function physicalStoreBytes(root: AttachmentStorageRoot): number {
+  return directoryBytes(root.objectsPath) + directoryBytes(root.quarantinePath) + directoryBytes(root.orphansPath);
+}
+
+function assertQuotaAvailable(root: AttachmentStorageRoot, additionalBytes: number): void {
+  if (physicalStoreBytes(root) + additionalBytes > root.quotaBytes) {
+    throw new AttachmentError('attachment_storage_quota_exceeded', 'attachment storage quota exceeded', { quotaBytes: root.quotaBytes, physicalStoreBytes: physicalStoreBytes(root) });
+  }
+}
+
 export function writeBlobAtomic(root: AttachmentStorageRoot, bytes: Uint8Array): AttachmentBlobMetadata & { reused: boolean } {
   const sha256 = sha256Hex(bytes);
   const byteSize = bytes.byteLength;
@@ -149,12 +180,14 @@ export function writeBlobAtomic(root: AttachmentStorageRoot, bytes: Uint8Array):
     readVerifiedBlob(root, metadata);
     return { ...metadata, reused: true };
   }
+  assertQuotaAvailable(root, byteSize);
   mkdirSync(dirname(destination), { recursive: true, mode: 0o700 });
-  const tempPath = join(root.objectsPath, `.tmp-${randomUUID()}`);
+  const tempPath = join(root.incomingPath, `${randomUUID()}.part`);
   let tempExists = false;
   try {
     writeTempExclusive(tempPath, bytes);
     tempExists = true;
+    assertQuotaAvailable(root, byteSize);
     try {
       linkSync(tempPath, destination);
     } catch (error) {
@@ -200,8 +233,12 @@ function moveVerifiedFile(root: AttachmentStorageRoot, metadata: AttachmentFileM
   const bytes = readFileSync(source);
   if (bytes.length !== metadata.byteSize) throw new AttachmentError('attachment_blob_unavailable', 'attachment file byte size does not match metadata', { reason: 'size_mismatch' });
   if (sha256Hex(bytes) !== metadata.sha256) throw new AttachmentError('attachment_blob_unavailable', 'attachment file SHA-256 does not match metadata', { reason: 'hash_mismatch' });
-  const key = `${area}/${metadata.sha256}`;
-  const destination = join(root.rootPath, area, metadata.sha256);
+  const now = new Date();
+  const yyyy = String(now.getUTCFullYear());
+  const mm = String(now.getUTCMonth() + 1).padStart(2, '0');
+  const name = randomUUID();
+  const key = `${area}/${yyyy}/${mm}/${name}`;
+  const destination = join(root.rootPath, area, yyyy, mm, name);
   if (!pathBelow(join(root.rootPath, area), destination)) throw new AttachmentError('attachment_blob_unavailable', 'attachment destination escapes generated storage', { reason: 'path_unsafe' });
   if (existsSync(destination)) throw new AttachmentError('attachment_storage_conflict', `${area} object already exists`);
   moveGeneratedFileNoOverwrite(source, destination);

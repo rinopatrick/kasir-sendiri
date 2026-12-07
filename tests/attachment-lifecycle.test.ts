@@ -42,6 +42,8 @@ test('read_own is scoped while owner can review tombstone and still inspect tomb
     assert.equal((f.db.prepare("SELECT COUNT(*) AS c FROM attachment_events WHERE event_type='review_needs_replacement'").get() as {c:number}).c, 1);
     assert.equal((f.db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.review' AND outcome='success'").get() as {c:number}).c, 1);
     assert.equal((f.db.prepare('SELECT total,total_paid FROM sale_documents').get() as {total:number;total_paid:number}).total, 100);
+    const second = createAttachment(f.db, f.cashierA, {...f.input,idempotencyKey:'second-review-target',bytesBase64:Buffer.concat([pngBytes,Buffer.from([9])]).toString('base64')}, f.root);
+    assert.throws(() => reviewAttachment(f.db, f.owner, second.attachmentId, { idempotencyKey:'review-1', decision:'needs_replacement', reason:'blur' }), (e:unknown)=>(e as {code?:string}).code==='idempotency_conflict');
 
     assert.throws(() => tombstoneAttachment(f.db, f.cashierA, created.attachmentId, { idempotencyKey:'tb-no', reason:'salah foto' }), (e:unknown)=>(e as {code?:string}).code==='permission_denied');
     const tombstoned = tombstoneAttachment(f.db, f.owner, created.attachmentId, { idempotencyKey:'tb-1', reason:'salah foto' });

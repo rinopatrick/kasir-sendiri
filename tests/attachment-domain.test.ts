@@ -60,6 +60,10 @@ test('create attachment atomically links exactly once validates ownership and su
     assert.equal(deduped.attachmentId, created.attachmentId);
     assert.equal(deduped.deduplicated, true);
     assert.equal((db.prepare("SELECT COUNT(*) AS c FROM attachment_events WHERE event_type='deduplicated' AND attachment_id=?").get(created.attachmentId) as {c:number}).c, 1);
+    const dedupeReplay = createAttachment(db, cashierA, input('sale-own', 'upload-2'), root);
+    assert.equal(dedupeReplay.attachmentId, created.attachmentId);
+    assert.equal((db.prepare("SELECT COUNT(*) AS c FROM attachment_events WHERE event_type='deduplicated' AND attachment_id=?").get(created.attachmentId) as {c:number}).c, 1);
+    assert.throws(() => createAttachment(db, cashierA, input('sale-own', 'upload-2', Buffer.concat([Buffer.from(png,'base64'),Buffer.from([8])]).toString('base64')), root), (e: unknown) => (e as {code?:string}).code === 'idempotency_conflict');
 
     const paymentCopy = createAttachment(db, cashierA, input('11', 'upload-3', png, 'payment_allocation', 'payment_evidence'), root);
     assert.equal(paymentCopy.duplicateAcrossTargets, true);

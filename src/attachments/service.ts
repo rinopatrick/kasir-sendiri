@@ -201,10 +201,20 @@ export function createAttachment(db: DatabaseSync, actor: ActorContext, rawInput
         return result(existing, false, false);
       }
 
+      const dedupeKey=`${input.idempotencyKey}:deduplicated`;
+      const priorDedupe=db.prepare('SELECT attachment_id,payload_json FROM attachment_events WHERE event_idempotency_key=?').get(dedupeKey) as {attachment_id:string;payload_json:string}|undefined;
+      if(priorDedupe!==undefined){
+        const payload=JSON.parse(priorDedupe.payload_json) as {requestFingerprint?:string};
+        if(payload.requestFingerprint!==fingerprint)throw new AttachmentError('idempotency_conflict','idempotency key conflict');
+        const original=db.prepare(attachmentRow('WHERE a.id=?')).get(priorDedupe.attachment_id) as ExistingAttachmentRow|undefined;
+        if(original===undefined)throw new AttachmentError('idempotency_conflict','idempotency key conflict');
+        return result(original,true,false);
+      }
+
       const duplicate = db.prepare(attachmentRow("WHERE a.blob_sha256=? AND l.object_type=? AND l.object_id=? AND l.purpose=? AND a.status='active' ORDER BY a.uploaded_at, a.id LIMIT 1"))
         .get(stored.sha256, input.target.type, input.target.id, input.purpose) as ExistingAttachmentRow | undefined;
       if (duplicate !== undefined) {
-        insertEvent(db, { attachmentId: duplicate.id, eventType: 'deduplicated', actor, locationId: target.locationId, payload: { sha256: stored.sha256, targetType: input.target.type, targetId: input.target.id, purpose: input.purpose }, idempotencyKey: `${input.idempotencyKey}:deduplicated` });
+        insertEvent(db, { attachmentId: duplicate.id, eventType: 'deduplicated', actor, locationId: target.locationId, payload: { requestFingerprint: fingerprint, sha256: stored.sha256, targetType: input.target.type, targetId: input.target.id, purpose: input.purpose }, idempotencyKey: dedupeKey });
         auditCreate(db, actor, 'attachment.deduplicated', duplicate.id, input, stored, detected.mimeType);
         return result(duplicate, true, false);
       }
@@ -343,6 +353,13 @@ function requireLifecyclePermission(db: DatabaseSync, actor: ActorContext, row: 
   writeAuditEvent(db,{actor,action,objectType:'transaction_attachment',objectId:row.id,outcome:'denied',reason:access.reason});
   throw new AttachmentError('permission_denied','access denied');
 }
+
+function priorLifecycleEvent(db: DatabaseSync, key: string, attachmentId: string): {payload_json:string}|undefined {
+  const row=db.prepare('SELECT attachment_id,payload_json FROM attachment_events WHERE event_idempotency_key=?').get(key) as {attachment_id:string;payload_json:string}|undefined;
+  if(row===undefined)return undefined;
+  if(row.attachment_id!==attachmentId)throw new AttachmentError('idempotency_conflict','idempotency key conflict');
+  return row;
+}
 function currentDetail(db: DatabaseSync,id:string): AttachmentDetail { const row=lifecycleRow(db,id); if(row===undefined)throw new AttachmentError('attachment_not_found','attachment not found'); return detail(db,row); }
 export function reviewAttachment(db: DatabaseSync, actor: ActorContext, id: string, raw: unknown): AttachmentDetail {
   const input=lifecycleInput(raw,true); const row=lifecycleRow(db,id); if(row===undefined)throw new AttachmentError('attachment_not_found','attachment not found');
@@ -354,7 +371,7 @@ export function reviewAttachment(db: DatabaseSync, actor: ActorContext, id: stri
   const decision=input.decision;
   return withTransaction(db,()=>{
     const eventType=input.decision==='accepted_as_evidence'?'review_accepted':`review_${input.decision}`;
-    const prior=db.prepare('SELECT payload_json FROM attachment_events WHERE event_idempotency_key=?').get(`${input.idempotencyKey}:review`) as {payload_json:string}|undefined;
+    const prior=priorLifecycleEvent(db,`${input.idempotencyKey}:review`,id);
     if(prior!==undefined){const payload=JSON.parse(prior.payload_json) as {decision?:string;reason?:string};if(payload.decision!==input.decision||(payload.reason??undefined)!==input.reason)throw new AttachmentError('idempotency_conflict','idempotency key conflict');return currentDetail(db,id);}
     const at=nowIso();
     const reviewReason=input.reason??null;
@@ -369,7 +386,7 @@ export function tombstoneAttachment(db: DatabaseSync, actor: ActorContext, id: s
   requireLifecyclePermission(db,actor,row,'attachment.tombstone','attachment.tombstone');
   if(row.status==='quarantined'||row.blob_state==='quarantined')throw new AttachmentError('attachment_quarantined','attachment is quarantined');
   return withTransaction(db,()=>{
-    const prior=db.prepare('SELECT payload_json FROM attachment_events WHERE event_idempotency_key=?').get(`${input.idempotencyKey}:tombstone`) as {payload_json:string}|undefined;
+    const prior=priorLifecycleEvent(db,`${input.idempotencyKey}:tombstone`,id);
     if(prior!==undefined){const payload=JSON.parse(prior.payload_json) as {reason?:string};if(payload.reason!==input.reason)throw new AttachmentError('idempotency_conflict','idempotency key conflict');return currentDetail(db,id);}
     if(row.status==='tombstoned')throw new AttachmentError('conflict','attachment already tombstoned');
     const at=nowIso();
@@ -384,8 +401,8 @@ export function quarantineAttachment(db: DatabaseSync, actor: ActorContext, id: 
   const input=lifecycleInput(raw); if(input.reason===undefined)validation('quarantine reason required'); const row=lifecycleRow(db,id); if(row===undefined)throw new AttachmentError('attachment_not_found','attachment not found');
   requireLifecyclePermission(db,actor,row,'attachment.quarantine','attachment.quarantine');
   return withTransaction(db,()=>{
-    const prior=db.prepare('SELECT 1 AS found FROM attachment_events WHERE event_idempotency_key=?').get(`${input.idempotencyKey}:quarantine`);
-    if(prior!==undefined)return currentDetail(db,id);
+    const prior=priorLifecycleEvent(db,`${input.idempotencyKey}:quarantine`,id);
+    if(prior!==undefined){const payload=JSON.parse(prior.payload_json) as {reason?:string};if(payload.reason!==input.reason)throw new AttachmentError('idempotency_conflict','idempotency key conflict');return currentDetail(db,id);}
     if(row.status!=='quarantined'){
       const at=nowIso();
       db.prepare('UPDATE attachments SET status=? WHERE id=?').run('quarantined',id);

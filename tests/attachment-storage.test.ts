@@ -72,14 +72,32 @@ test('blob writes are atomic no-overwrite content addressed and reads fail close
 
     const orphan = writeBlobAtomic(root, new Uint8Array([9, 8, 7]));
     const orphanKey = moveToOrphans(root, orphan);
-    assert.match(orphanKey, /^orphans\//);
+    assert.match(orphanKey, /^orphans\/\d{4}\/\d{2}\/[0-9a-f-]{36}$/);
     expectPathError(() => readVerifiedBlob(root, orphan), 'attachment_blob_unavailable');
 
     const quarantined = writeBlobAtomic(root, new Uint8Array([6, 6, 6]));
     const quarantineKey = moveToQuarantine(root, quarantined);
-    assert.match(quarantineKey, /^quarantine\//);
+    assert.match(quarantineKey, /^quarantine\/\d{4}\/\d{2}\/[0-9a-f-]{36}$/);
     expectPathError(() => readVerifiedBlob(root, { ...quarantined, storageKey: quarantineKey }), 'attachment_blob_unavailable');
     assert.equal(existsSync(objectPath), true);
+  } finally {
+    cleanup(dataRoot);
+  }
+});
+
+
+test('attachment root has incoming staging and storage quota fails closed without counting reused bytes', () => {
+  const dataRoot = tempRoot();
+  try {
+    const root = resolveAttachmentRoot({ configuredRoot: dataRoot, quotaBytes: 8 });
+    assert.equal(existsSync(join(root.rootPath, 'incoming')), true);
+    const first = writeBlobAtomic(root, new Uint8Array([1, 2, 3, 4]));
+    assert.equal(first.reused, false);
+    const replay = writeBlobAtomic(root, new Uint8Array([1, 2, 3, 4]));
+    assert.equal(replay.reused, true);
+    expectPathError(() => writeBlobAtomic(root, new Uint8Array([5, 6, 7, 8, 9])), 'attachment_storage_quota_exceeded');
+    assert.equal(existsSync(join(root.rootPath, 'incoming')), true);
+    assert.deepEqual(readVerifiedBlob(root, first), Buffer.from([1, 2, 3, 4]));
   } finally {
     cleanup(dataRoot);
   }

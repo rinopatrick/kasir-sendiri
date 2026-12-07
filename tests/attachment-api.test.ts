@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import type { AddressInfo } from 'node:net';
 import { request, type Server } from 'node:http';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applyMigrations } from '../src/db/schema.ts';
@@ -71,5 +71,20 @@ test('attachment create abuse guard counts non-replay create operations even whe
   for(let i=0;i<19;i+=1){const replayShape=await call(port,'POST','/api/attachments',upload(`abuse-dedupe-${i}`),auth);assert.equal(replayShape.status,201);assert.equal(replayShape.json.deduplicated,true)}
   const limited=await call(port,'POST','/api/attachments',upload('abuse-21'),auth);
   assert.equal(limited.status,429);assert.equal(limited.json.code,'attachment_rate_limited');
+ }finally{await close(server);db.close();rmSync(dataRoot,{recursive:true,force:true});delete process.env.KASIR_DATA_ROOT}
+});
+
+
+test('attachment create maps full installation storage quota to 507 without blocking sale authority',async()=>{
+ const{db,server,dataRoot,port}=await fixture();
+ try{
+  const auth=await ownerAuth(port);sale(db,auth.actor.user.id,auth.actor.device.id);
+  mkdirSync(join(dataRoot,'attachments','objects'),{recursive:true});
+  const fill=join(dataRoot,'attachments','objects','quota-fill');
+  writeFileSync(fill,'');
+  truncateSync(fill,5*1024*1024*1024);
+  const response=await call(port,'POST','/api/attachments',upload('quota-full'),auth);
+  assert.equal(response.status,507);assert.equal(response.json.code,'attachment_storage_quota_exceeded');
+  assert.equal((db.prepare('SELECT total,total_paid FROM sale_documents').get() as {total:number;total_paid:number}).total,100);
  }finally{await close(server);db.close();rmSync(dataRoot,{recursive:true,force:true});delete process.env.KASIR_DATA_ROOT}
 });

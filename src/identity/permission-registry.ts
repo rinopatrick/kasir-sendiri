@@ -171,6 +171,7 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntries([
   { method: 'POST', path: '/api/attachments/:id/review', permission: 'attachment.review' },
   { method: 'POST', path: '/api/attachments/:id/tombstone', permission: 'attachment.tombstone' },
   { method: 'POST', path: '/api/attachments/:id/quarantine', permission: 'attachment.quarantine' },
+  { method: 'GET', path: '/api/attachment-reports/payment-evidence', permission: 'attachment.read' },
   { method: 'GET', path: '/api/backups', permission: 'backup.read' },
   { method: 'POST', path: '/api/backups', permission: 'backup.create' },
   { method: 'POST', path: '/api/backups/:id/verify', permission: 'backup.verify' },

@@ -83,7 +83,7 @@ export function parseCreateAttachmentInput(value: unknown): ParsedCreateInput {
   exactKeys(body, ['idempotencyKey', 'target', 'purpose', 'fileName', 'captureSource', 'mimeType', 'bytesBase64', 'normalization']);
   const targetValue = asObject(body.target, 'target');
   exactKeys(targetValue, ['type', 'id']);
-  if (targetValue.type !== 'payment_allocation' && targetValue.type !== 'sale_document') validation('invalid attachment target');
+  if (targetValue.type !== 'payment_allocation' && targetValue.type !== 'sale_document') throw new AttachmentError('invalid_attachment_target', 'invalid attachment target');
   if (!['payment_evidence', 'transaction_document'].includes(String(body.purpose))) validation('invalid attachment purpose');
   if (!['mobile_camera', 'desktop_camera', 'file_picker', 'unknown'].includes(String(body.captureSource))) validation('invalid capture source');
   if (body.mimeType !== undefined && !['image/jpeg', 'image/png', 'image/webp'].includes(String(body.mimeType))) validation('invalid MIME type');

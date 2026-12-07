@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { consumeApproval, validateApprovalForConsumption } from './identity/approvals.ts';
 import { writeAuditEvent } from './identity/audit.ts';
@@ -6,9 +6,13 @@ import { evaluateActionPolicy } from './identity/authorization.ts';
 import type { ActorContext, ApprovalConsumeInput } from './identity/types.ts';
 import { CANONICAL_PAYLOAD_MAX_BREADTH, canonicalPayloadHash } from './lib/canonical-json.ts';
 import { addExactDecimal, multiplyExactDecimal, parseExactDecimal, roundHalfUpToMinorUnits, subtractExactDecimal } from './lib/exact-number.ts';
+import { parseMoneyMinorString, parsePercentString, parseQuantityString } from './lib/exact-values.ts';
 import { canonicalActorPayloadInput, classifyPostingRequest, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
 import { assertFullActorContext } from './accounting/inventory-posting.ts';
 import { assertStoredMoneyMatchesExact, exactSaleTotals, postSaleAccountingJournal } from './accounting/sale-posting.ts';
+import { evaluateCustomerCreditForPosting, resolveCustomerCreditDueDateForPosting } from './customer-credit/service.ts';
+import { ensureCustomerCounterparty, openReceivablesForPolicy } from './receivables/exposure.ts';
+import type { ExactSaleDocumentLineInput, ExactSaleDocumentPaymentInput, SaleCreditContractInput } from './receivables/sale-credit.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
@@ -46,6 +50,10 @@ export class SalePolicyDeniedError extends Error {
 export interface SaleDocumentInput {
   locationId: number; cashSessionId: number; actor: Actor; deviceId: string; idempotencyKey: string;
   lines: SaleDocumentLine[]; payments: PaymentInput[]; refId?: string; note?: string;
+  /** Exact financing contract required whenever a creates_receivable payment channel is present. */
+  credit?: SaleCreditContractInput;
+  /** Exact authoritative input evidence supplied by the exact-money service seam. */
+  exactInput?: { lines: ExactSaleDocumentLineInput[]; payments: ExactSaleDocumentPaymentInput[] };
   /**
    * Optional one-time approval reference authorizing the exact price-override
    * payload of this sale. The reference is client input, never authority by
@@ -69,6 +77,15 @@ export interface SaleDocumentInput {
 }
 export interface SaleDocumentResult extends PostingResult {
   refId: string; total: number; totalPaid: number; change: number; paymentAllocationIds: number[];
+  totalTenderedMinor: string; totalFinancedMinor: string; changeMinor: string; journalId: string;
+  receivableDocumentId?: string; policySnapshotHash?: string; policyDecision?: string;
+}
+
+export class SaleCreditApprovalRequiredError extends PostingPermissionError {
+  constructor() {
+    super('sale.credit_create');
+    this.name = 'SaleCreditApprovalRequiredError';
+  }
 }
 export interface DrawerSession {
   sessionId: number; locationId: number; cashierId: string; openingFloat: number; openedAt: string;
@@ -393,11 +410,12 @@ function overrideDiscountAmountMinor(db: DatabaseSync, lines: readonly SaleDocum
 
 const CONSUME_KEY_MAX_LENGTH = 128;
 
-function consumeIdempotencyKey(saleIdempotencyKey: string): string {
+function consumeIdempotencyKey(saleIdempotencyKey: string, approvalKind = 'approval'): string {
   // The consume key must stay within the approval identifier cap while binding
   // exactly one sale posting operation. Long sale keys fall back to a keyed
   // digest form rather than truncation, which could collide distinct sales.
-  const direct = `${saleIdempotencyKey}:approval-consume`;
+  const scopedKey = approvalKind === 'approval' ? saleIdempotencyKey : `${saleIdempotencyKey}:${approvalKind}`;
+  const direct = `${scopedKey}:approval-consume`;
   if (direct.length <= CONSUME_KEY_MAX_LENGTH) return direct;
   return `approval-consume:${createHash('sha256').update(saleIdempotencyKey, 'utf8').digest('hex')}`;
 }
@@ -412,6 +430,10 @@ function canonicalSaleIdempotencyInput(input: SaleDocumentInput): Record<string,
   // approval identity is material: the same cart posted under a different or
   // no approval is a different operation and must conflict on key reuse.
   if (input.approval !== undefined) canonical.approval = { approvalId: input.approval.approvalId };
+  if (input.credit !== undefined) {
+    canonical.credit = { ...input.credit };
+    delete (canonical.credit as Record<string, unknown>).approvalCode;
+  }
   return canonical;
 }
 
@@ -442,6 +464,132 @@ function assertSalePriceOverridePolicy(db: DatabaseSync, input: SaleDocumentInpu
   if (decision.decision === 'require-approval' && !approvalBacked) throw new SaleApprovalRequiredError();
 }
 
+function sameExactDecimalText(leftText: string, right: number): boolean {
+  const left = parseExactDecimal(leftText);
+  const legacy = parseExactDecimal(right);
+  return left.coefficient === legacy.coefficient && left.scale === legacy.scale;
+}
+
+function minorTextToMajorText(value: string): string {
+  const minor = parseMoneyMinorString(value).units;
+  const sign = minor < 0n ? '-' : '';
+  const absolute = minor < 0n ? -minor : minor;
+  const whole = absolute / 100n;
+  const fraction = (absolute % 100n).toString(10).padStart(2, '0').replace(/0+$/, '');
+  return `${sign}${whole.toString(10)}.${fraction === '' ? '0' : fraction}`;
+}
+
+function exactMinorToLegacyNumber(value: bigint, label: string): number {
+  const text = minorTextToMajorText(value.toString(10));
+  const numeric = Number(text);
+  if (!Number.isFinite(numeric) || !sameExactDecimalText(text, numeric)) throw new TypeError(`${label} cannot be represented exactly in the legacy numeric boundary`);
+  return numeric;
+}
+
+function assertExactSaleInputMatchesLegacy(input: SaleDocumentInput): void {
+  const exact = input.exactInput;
+  if (exact === undefined) return;
+  if (!Array.isArray(exact.lines) || !Array.isArray(exact.payments)) throw new TypeError('exact sale input must contain line and payment arrays');
+  if (exact.lines.length !== input.lines.length || exact.payments.length !== input.payments.length) throw new Error('legacy and exact sale inputs conflict');
+  exact.lines.forEach((line, index) => {
+    const legacy = input.lines[index];
+    if (typeof line !== 'object' || line === null) throw new TypeError('exact sale line must be an object');
+    assertNoUnknownKeys(line as unknown as Record<string, unknown>, ['itemId', 'qty', 'unitPriceMinor', 'discountPercent'], 'exact sale line');
+    parseQuantityString(line.qty);
+    parseMoneyMinorString(line.unitPriceMinor);
+    if (line.discountPercent !== undefined) parsePercentString(line.discountPercent);
+    if (line.itemId !== legacy.itemId || !sameExactDecimalText(line.qty, legacy.qty) || !sameExactDecimalText(minorTextToMajorText(line.unitPriceMinor), legacy.unitPrice)) throw new Error('legacy and exact sale inputs conflict');
+    if (!sameExactDecimalText(line.discountPercent ?? '0', legacy.discountPercent ?? 0)) throw new Error('legacy and exact sale inputs conflict');
+  });
+  exact.payments.forEach((payment, index) => {
+    const legacy = input.payments[index];
+    if (typeof payment !== 'object' || payment === null) throw new TypeError('exact sale payment must be an object');
+    assertNoUnknownKeys(payment as unknown as Record<string, unknown>, ['channelCode', 'amountMinor', 'bankId'], 'exact sale payment');
+    parseMoneyMinorString(payment.amountMinor);
+    if (payment.channelCode !== legacy.channelCode || payment.bankId !== legacy.bankId || !sameExactDecimalText(minorTextToMajorText(payment.amountMinor), legacy.amount)) throw new Error('legacy and exact sale inputs conflict');
+  });
+}
+
+interface PreparedSaleCredit {
+  monetaryPayments: PaymentInput[];
+  financingPayments: PaymentInput[];
+  totalFinanced: number;
+  totalFinancedMinor: bigint;
+  credit?: SaleCreditContractInput;
+  transactionDate?: string;
+  dueDate?: string;
+  dueDateSource?: 'transaction_override' | 'customer' | 'tier' | 'global';
+  cartHash?: string;
+  sourceDocumentHash?: string;
+  approvalPayload?: Record<string, unknown>;
+  consumeInput?: ApprovalConsumeInput;
+}
+
+function prepareSaleCredit(db: DatabaseSync, input: SaleDocumentInput): PreparedSaleCredit {
+  assertExactSaleInputMatchesLegacy(input);
+  const monetaryPayments: PaymentInput[] = [];
+  const financingPayments: PaymentInput[] = [];
+  let totalFinanced = 0;
+  let totalFinancedMinor = 0n;
+  for (const payment of input.payments) {
+    const channel = db.prepare('SELECT * FROM payment_channels WHERE code = ? AND active = 1').get(payment.channelCode) as Record<string, unknown> | undefined;
+    if (!channel) throw new Error('payment channel not found or inactive');
+    if (channel.requires_bank) {
+      if (payment.bankId === undefined) throw new Error('settlement bank required');
+      activeBank(db, payment.bankId);
+    } else if (payment.bankId !== undefined) throw new Error('settlement bank not allowed for this channel');
+    const amountMinor = roundHalfUpToMinorUnits(parseExactDecimal(payment.amount), 2);
+    if ((payment as unknown as Record<string, unknown>).customerId !== undefined && (payment as unknown as Record<string, unknown>).customerId !== input.credit?.customerId) throw new Error('cross-customer financing is not allowed');
+    if (Number(channel.creates_receivable) === 1) {
+      if (input.exactInput === undefined) throw new Error('credit financing channel cannot be used as a monetary sale tender');
+      if (payment.channelCode !== 'customer_credit' || Number(channel.usable_for_credit_sale) !== 1) throw new Error('unsupported credit financing channel');
+      financingPayments.push(payment);
+      totalFinanced += payment.amount;
+      totalFinancedMinor += amountMinor;
+    } else monetaryPayments.push(payment);
+  }
+  if (financingPayments.length === 0) {
+    if (input.credit !== undefined) throw new Error('credit contract requires financing payment');
+    return { monetaryPayments, financingPayments, totalFinanced, totalFinancedMinor };
+  }
+  if (input.credit === undefined) throw new Error('credit contract required for financing payment');
+  if (input.exactInput === undefined) throw new Error('credit sale requires exact minor input');
+  if (!input.actor.permissions.includes('sale.credit_create')) throw new PostingPermissionError('sale.credit_create');
+  const credit = input.credit;
+  assertNoUnknownKeys(credit as unknown as Record<string, unknown>, ['customerId', 'dueDate', 'dueDateOverrideReason', 'approvalId', 'approvalCode'], 'credit contract');
+  if (typeof credit.customerId !== 'string' || credit.customerId.trim() === '') throw new TypeError('credit customerId must be non-empty string');
+  if (totalFinancedMinor <= 0n) throw new Error('financed amount must be positive');
+  const totals = exactSaleTotals(input.lines, monetaryPayments, totalFinancedMinor);
+  const transactionDate = new Date().toISOString().slice(0, 10);
+  const requestedDueDate = credit.dueDate ?? undefined;
+  const dueResolution = resolveCustomerCreditDueDateForPosting(db, credit.customerId, transactionDate, requestedDueDate);
+  if (dueResolution.dueDateSource === 'transaction_override') {
+    if (!input.actor.permissions.includes('sale.credit_due_date.override')) throw new PostingPermissionError('sale.credit_due_date.override');
+    if (typeof credit.dueDateOverrideReason !== 'string' || credit.dueDateOverrideReason.trim() === '') throw new Error('credit due date override reason required');
+  } else if (credit.dueDateOverrideReason != null) throw new Error('credit due date override reason requires an actual due date override');
+  const cartHash = canonicalPayloadHash({ locationId: input.locationId, cashSessionId: input.cashSessionId, lines: input.exactInput.lines, payments: input.exactInput.payments });
+  const sourceDocumentHash = canonicalPayloadHash({ cartHash, customerId: credit.customerId, financedAmountMinor: totalFinancedMinor.toString(10), locationId: input.locationId, cashSessionId: input.cashSessionId });
+  const approvalPayload: Record<string, unknown> = {
+    actionType: 'sale.credit_create', version: 'sale-credit-v1', customerId: credit.customerId, transactionDate, dueDate: dueResolution.dueDate,
+    dueDateSource: dueResolution.dueDateSource, saleDueMinor: totals.collectibleMinor.toString(10),
+    totalTenderedMinor: totals.totalPaidMinor.toString(10), financedAmountMinor: totalFinancedMinor.toString(10),
+    changeMinor: totals.changeMinor.toString(10), sourceDocumentHash,
+    locationId: input.locationId, deviceId: input.deviceId, cashierUserId: input.actorContext.userId,
+  };
+  let consumeInput: ApprovalConsumeInput | undefined;
+  const approvalId = credit.approvalId ?? undefined;
+  const approvalCode = credit.approvalCode ?? undefined;
+  if (approvalId !== undefined || approvalCode !== undefined) {
+    if (typeof approvalId !== 'string' || approvalId.trim() === '' || typeof approvalCode !== 'string') throw new TypeError('credit approvalId and approvalCode must both be supplied');
+    consumeInput = { approvalId, code: approvalCode, actionType: 'sale.credit_create', payload: approvalPayload, actor: input.actorContext, idempotencyKey: consumeIdempotencyKey(input.idempotencyKey, 'credit') };
+  }
+  return {
+    monetaryPayments, financingPayments, totalFinanced, totalFinancedMinor, credit, transactionDate,
+    dueDate: dueResolution.dueDate, dueDateSource: dueResolution.dueDateSource, cartHash, sourceDocumentHash,
+    approvalPayload, ...(consumeInput === undefined ? {} : { consumeInput }),
+  };
+}
+
 export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, policy: PostingPolicy, auditContext: PostingAuditContext = {}): SaleDocumentResult {
   assertId(input.locationId, 'locationId'); assertId(input.cashSessionId, 'cashSessionId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
   if (!Array.isArray(input.lines) || input.lines.length === 0) throw new Error('sale lines required');
@@ -449,6 +597,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
   assertSaleLineShape(input.lines);
   assertSalePaymentShape(input.payments);
   assertFullActorContext(input.actorContext);
+  const preflightCreditPlan = prepareSaleCredit(db, input);
 
   let consumeInput: ApprovalConsumeInput | null = null;
   if (input.approval !== undefined) {
@@ -503,6 +652,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     // and denial audits commit independently even when the posting never runs
     // or rolls back later.
     if (consumeInput !== null) validateApprovalForConsumption(db, consumeInput);
+    if (preflightCreditPlan.consumeInput !== undefined) validateApprovalForConsumption(db, preflightCreditPlan.consumeInput);
   }
 
   const approvalBacked = consumeInput !== null;
@@ -511,6 +661,8 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     : input.actor;
 
   return executePosting(db, input.idempotencyKey, idempotencyPayload, () => transacted(db, () => {
+    const creditPlan = prepareSaleCredit(db, input);
+    if (preflightCreditPlan.approvalPayload !== undefined && canonicalPayloadHash(creditPlan.approvalPayload) !== canonicalPayloadHash(preflightCreditPlan.approvalPayload)) throw new Error('approval payload mismatch');
     const session = openSession(db, input.cashSessionId);
     if (session.locationId !== input.locationId) throw new Error('drawer session location mismatch');
     if (session.deviceId !== input.deviceId) throw new Error('drawer session device mismatch');
@@ -545,31 +697,93 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     // commit or roll back together. A business failure after this point leaves
     // the approval approved for exact retry within expiry.
     if (consumeInput !== null) consumeApproval(db, consumeInput);
-    const total = input.lines.reduce((sum, line) => {
-      const discount = line.discountPercent ?? 0;
-      return sum + line.qty * line.unitPrice * (1 - discount / 100);
-    }, 0);
-    const totalPaid = input.payments.reduce((sum, payment) => {
-      const channel = db.prepare('SELECT * FROM payment_channels WHERE code = ? AND active = 1').get(payment.channelCode) as Record<string, unknown> | undefined;
-      if (!channel) throw new Error('payment channel not found or inactive');
-      if (Number(channel.creates_receivable) === 1) throw new Error('credit financing channel cannot be used as a monetary sale tender');
-      if (channel.requires_bank) {
-        if (payment.bankId === undefined) throw new Error('settlement bank required');
-        activeBank(db, payment.bankId);
-      } else if (payment.bankId !== undefined) {
-        throw new Error('settlement bank not allowed for this channel');
-      }
-      return sum + payment.amount;
-    }, 0);
-    if (totalPaid + 1e-9 < total) throw new Error('payment total is less than sale total');
-    const change = Math.max(0, totalPaid - total);
-    const exactTotals = exactSaleTotals(input.lines, input.payments);
-    assertStoredMoneyMatchesExact(total, exactTotals.collectibleMinor, 'total');
-    assertStoredMoneyMatchesExact(totalPaid, exactTotals.totalPaidMinor, 'totalPaid');
-    assertStoredMoneyMatchesExact(change, exactTotals.changeMinor, 'change');
+    const exactTotals = exactSaleTotals(input.lines, creditPlan.monetaryPayments, creditPlan.totalFinancedMinor);
+    let total: number;
+    let totalPaid: number;
+    let change: number;
+    if (input.exactInput === undefined) {
+      total = input.lines.reduce((sum, line) => {
+        const discount = line.discountPercent ?? 0;
+        return sum + line.qty * line.unitPrice * (1 - discount / 100);
+      }, 0);
+      totalPaid = creditPlan.monetaryPayments.reduce((sum, payment) => sum + payment.amount, 0);
+      change = Math.max(0, totalPaid + creditPlan.totalFinanced - total);
+      assertStoredMoneyMatchesExact(total, exactTotals.collectibleMinor, 'total');
+      assertStoredMoneyMatchesExact(totalPaid, exactTotals.totalPaidMinor, 'totalPaid');
+      assertStoredMoneyMatchesExact(change, exactTotals.changeMinor, 'change');
+    } else {
+      total = exactMinorToLegacyNumber(exactTotals.collectibleMinor, 'total');
+      totalPaid = exactMinorToLegacyNumber(exactTotals.totalPaidMinor, 'totalPaid');
+      change = exactMinorToLegacyNumber(exactTotals.changeMinor, 'change');
+    }
     const refId = input.refId ?? nextDocumentRef(db, 'JL', input.locationId);
-    db.prepare('INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(refId, input.idempotencyKey, input.locationId, input.cashSessionId, total, totalPaid, change, input.actor.id, input.deviceId);
+
+    let receivableDocumentId: string | undefined;
+    let policySnapshotHash: string | undefined;
+    let policyDecision: string | undefined;
+    let financingLineage: { amountMinor: bigint; counterpartyType: string; counterpartyId: string } | undefined;
+    let insertReceivableDocument: ((journalId: string) => void) | undefined;
+    if (creditPlan.credit !== undefined) {
+      const credit = creditPlan.credit;
+      const evaluation = evaluateCustomerCreditForPosting(db, input.actorContext, credit.customerId, {
+        proposedFinancedAmountMinor: creditPlan.totalFinancedMinor.toString(10),
+        transactionDate: creditPlan.transactionDate as string,
+        ...(credit.dueDate == null ? {} : { dueDate: credit.dueDate }),
+        sourceDocumentHash: creditPlan.sourceDocumentHash as string,
+      }, () => openReceivablesForPolicy(db, credit.customerId));
+      if (evaluation.dueDate !== creditPlan.dueDate || evaluation.dueDateSource !== creditPlan.dueDateSource) throw new Error('credit due date resolution drifted');
+      if (evaluation.decision === 'blocked') throw new Error('customer credit policy blocked');
+      if (evaluation.decision === 'override_required') {
+        if (creditPlan.consumeInput === undefined) throw new SaleCreditApprovalRequiredError();
+        consumeApproval(db, creditPlan.consumeInput);
+      } else if (creditPlan.consumeInput !== undefined) {
+        throw new Error('credit approval supplied for a sale that does not require override');
+      }
+      const counterparty = ensureCustomerCounterparty(db, credit.customerId, input.actorContext.userId);
+      const policySnapshot = {
+        schema: 'sale-credit-policy-v1',
+        evaluationId: evaluation.evaluationId,
+        decision: evaluation.decision,
+        customerId: credit.customerId,
+        transactionDate: creditPlan.transactionDate,
+        dueDate: evaluation.dueDate,
+        dueDateSource: evaluation.dueDateSource,
+        proposedFinancedAmountMinor: creditPlan.totalFinancedMinor.toString(10),
+        projectedOutstandingAmountMinor: evaluation.projectedOutstandingAmountMinor,
+        projectedOpenDocumentCount: evaluation.projectedOpenDocumentCount,
+        currentMaxOverdueDays: evaluation.currentMaxOverdueDays,
+        inputHash: evaluation.inputHash,
+        policyHash: evaluation.policyHash,
+        sourceDocumentHash: creditPlan.sourceDocumentHash,
+        resolvedPolicy: evaluation.resolvedPolicy,
+      };
+      policySnapshotHash = canonicalPayloadHash(policySnapshot);
+      policyDecision = evaluation.decision;
+      financingLineage = {
+        amountMinor: creditPlan.totalFinancedMinor,
+        counterpartyType: 'customer',
+        counterpartyId: counterparty.counterpartyId,
+      };
+      insertReceivableDocument = (journalId: string) => {
+        const invoiceId = `rcv_${randomUUID()}`;
+        db.prepare(`INSERT INTO receivable_documents(
+          id, document_no, customer_id, source_type, sale_ref, document_date, due_date,
+          original_amount_minor, original_amount_unknown, initial_outstanding_minor, origin_location_id,
+          due_date_source, policy_snapshot_json, policy_snapshot_hash, policy_input_hash, approval_id,
+          journal_id, actor_user_id, actor_session_id, actor_device_id, actor_location_id, idempotency_key
+        ) VALUES (?, ?, ?, 'sale', ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          invoiceId, `AR-${refId}`, credit.customerId, refId, creditPlan.transactionDate as string, evaluation.dueDate,
+          creditPlan.totalFinancedMinor, creditPlan.totalFinancedMinor, input.locationId,
+          evaluation.dueDateSource, JSON.stringify(policySnapshot), policySnapshotHash as string, evaluation.inputHash,
+          (credit.approvalId ?? null), journalId, input.actorContext.userId, input.actorContext.sessionId,
+          input.actorContext.deviceId, input.actorContext.locationId, `${input.idempotencyKey}:receivable`,
+        );
+        receivableDocumentId = invoiceId;
+      };
+    }
+
+    db.prepare('INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id, customer_id, total_tendered_minor, total_financed_minor, change_minor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(refId, input.idempotencyKey, input.locationId, input.cashSessionId, total, totalPaid, change, input.actor.id, input.deviceId, creditPlan.credit?.customerId ?? null, exactTotals.totalPaidMinor, creditPlan.totalFinancedMinor, exactTotals.changeMinor);
     const movementIds: number[] = [];
     const movementIdsByLine: number[] = [];
     input.lines.forEach((line, index) => {
@@ -584,7 +798,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     });
     const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
       .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`).lastInsertRowid));
-    postSaleAccountingJournal(db, {
+    const journalResult = postSaleAccountingJournal(db, {
       refId,
       locationId: input.locationId,
       cashSessionId: input.cashSessionId,
@@ -592,10 +806,50 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
       idempotencyKey: input.idempotencyKey,
       lines: input.lines,
       payments: input.payments,
+      monetaryPayments: creditPlan.monetaryPayments,
       movementIdsByLine,
+      ...(financingLineage === undefined ? {} : { financing: financingLineage }),
+      ...(insertReceivableDocument === undefined ? {} : { businessWrite: insertReceivableDocument }),
       ...(input.note === undefined ? {} : { note: input.note }),
       ...(input.approval === undefined ? {} : { approvalId: input.approval.approvalId }),
     });
+    if (creditPlan.credit !== undefined) {
+      if (receivableDocumentId === undefined) throw new Error('receivable document evidence missing');
+      writeAuditEvent(db, {
+        actor: input.actorContext,
+        action: 'sale.credit_posted',
+        objectType: 'sale_document',
+        objectId: refId,
+        outcome: 'success',
+        after: {
+          refId,
+          customerId: creditPlan.credit.customerId,
+          receivableDocumentId,
+          journalId: journalResult.journalId,
+          evaluationDecision: policyDecision,
+          policySnapshotHash,
+          saleDueMinor: exactTotals.collectibleMinor.toString(10),
+          totalTenderedMinor: exactTotals.totalPaidMinor.toString(10),
+          totalFinancedMinor: creditPlan.totalFinancedMinor.toString(10),
+          changeMinor: exactTotals.changeMinor.toString(10),
+          dueDate: creditPlan.dueDate,
+          dueDateSource: creditPlan.dueDateSource,
+        },
+        networkContext: auditContext.networkContext,
+      });
+      if (creditPlan.dueDateSource === 'transaction_override') {
+        writeAuditEvent(db, {
+          actor: input.actorContext,
+          action: 'sale.credit_due_date_overridden',
+          objectType: 'sale_document',
+          objectId: refId,
+          outcome: 'success',
+          reason: creditPlan.credit.dueDateOverrideReason ?? undefined,
+          after: { dueDate: creditPlan.dueDate, customerId: creditPlan.credit.customerId },
+          networkContext: auditContext.networkContext,
+        });
+      }
+    }
     if (consumeInput !== null && input.approval !== undefined) {
       // consumeInput.actor is the validated server-side actor context snapshot;
       // approval input construction already rejected approval-bearing sales
@@ -621,7 +875,16 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
         networkContext: auditContext.networkContext,
       });
     }
-    return { movementIds, refId, total, totalPaid, change, paymentAllocationIds };
+    return {
+      movementIds, refId, total, totalPaid, change, paymentAllocationIds,
+      totalTenderedMinor: exactTotals.totalPaidMinor.toString(10),
+      totalFinancedMinor: creditPlan.totalFinancedMinor.toString(10),
+      changeMinor: exactTotals.changeMinor.toString(10),
+      journalId: journalResult.journalId,
+      ...(receivableDocumentId === undefined ? {} : { receivableDocumentId }),
+      ...(policySnapshotHash === undefined ? {} : { policySnapshotHash }),
+      ...(policyDecision === undefined ? {} : { policyDecision }),
+    };
   }));
 }
 

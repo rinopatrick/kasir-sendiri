@@ -394,7 +394,10 @@ export function opnameRoutes(): RouteDefinition[] {
   return [
     route('POST', '/api/opname/sessions', 'inventory.opname.create', true, handleCreate, bodyLocation),
     route('GET', '/api/opname/sessions', 'inventory.opname.read', false, handleList, listLocation),
-    route('GET', '/api/opname/sessions/:id', 'inventory.opname.read', false, (c) => mutation(() => detailView(c.db, actor(c), c.params.id!))),
+    {
+      method: 'GET', path: '/api/opname/sessions/:id', permission: 'inventory.opname.read', auth: 'required', csrf: false,
+      locationAuthorization: 'any-accessible', handler: (c) => mutation(() => detailView(c.db, actor(c), c.params.id!)),
+    },
     route('POST', '/api/opname/sessions/:id/lines', 'inventory.opname.create', true, handleAddLines, sessionLocation),
     route('POST', '/api/opname/sessions/:id/activate', 'inventory.opname.create', true, (c) => mutation(() => activateOpnameSession(c.db, actor(c), { sessionId: c.params.id!, ...versionOnlyBody(c.body) })), sessionLocation),
     route('POST', '/api/opname/sessions/:id/counts', 'inventory.opname.count', true, handleCount, sessionLocation),

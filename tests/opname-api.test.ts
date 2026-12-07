@@ -93,6 +93,9 @@ test('opname API enforces validation permission csrf pin remote and non-enumerat
  const cross=seedIdentityActor(db,{userId:'cross',roleKey:'owner',locationId:2,locationScopeMode:'selected',locationScopes:[2]});const crossAuth=authFor(db,cross);
  const detail=await call(port,'GET',`/api/opname/sessions/${created.json.sessionId}`,undefined,crossAuth);
  assert.equal(detail.status,404);assert.equal(detail.json.code,'not_found');
+ const backoffice=seedIdentityActor(db,{userId:'backoffice-owner',roleKey:'owner',locationId:null});const backofficeAuth=authFor(db,backoffice);
+ const backofficeDetail=await call(port,'GET',`/api/opname/sessions/${created.json.sessionId}`,undefined,backofficeAuth);
+ assert.equal(backofficeDetail.status,200);assert.equal(backofficeDetail.json.sessionId,created.json.sessionId);
  const badQty=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/counts`,{lineId:'opl_x',countedQty:'1.1234567',idempotencyKey:'badq',expectedSessionVersion:1},auth);
  assert.equal(badQty.status,400);assert.equal(badQty.json.code,'opname_count_scale_invalid');
  await close(server);db.close();

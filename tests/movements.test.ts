@@ -22,7 +22,7 @@ function move(db: DatabaseSync, type: string, qty: number, fromLoc: number | nul
 test('migration creates ledger schema and marks user_version', () => {
   const db = openDb();
   const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  assert.equal(version.user_version, 15);
+  assert.equal(version.user_version, 17);
   const tables = db.prepare("SELECT name FROM sqlite_master WHERE type IN ('table','view') ORDER BY name").all() as Array<{ name: string }>;
   for (const name of ['items', 'locations', 'movement_stock', 'movements']) {
     assert.ok(tables.some((row) => row.name === name), `${name} missing`);

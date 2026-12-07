@@ -400,6 +400,55 @@ function assertCanonicalReceivableBackdatePayload(payload: Record<string, unknow
   if (typeof payload.inputHash !== 'string' || !/^[0-9a-f]{64}$/.test(payload.inputHash)) throw new TypeError('approval payload inputHash invalid');
 }
 
+
+const RETURN_CREATE_KEYS = ['actionType','version','referenceSaleRef','locationId','cashSessionId','reasonCategory','reasonNote','lines','refund','refundTotalMinor'] as const;
+function assertCanonicalReturnCreatePayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, RETURN_CREATE_KEYS, 'sales return create action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  if (payload.version !== 'sales-return-v1') throw new TypeError('approval payload version invalid');
+  assertCanonicalNonEmptyString(payload.referenceSaleRef, 'referenceSaleRef');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  if (payload.cashSessionId !== null) assertCanonicalPositiveInteger(payload.cashSessionId, 'cashSessionId');
+  assertCanonicalNonEmptyString(payload.reasonCategory, 'reasonCategory');
+  assertCanonicalNonEmptyString(payload.reasonNote, 'reasonNote');
+  if (!Array.isArray(payload.lines) || payload.lines.length === 0 || payload.lines.length > 100) throw new TypeError('approval payload lines invalid');
+  for (const line of payload.lines) {
+    if (typeof line !== 'object' || line === null) throw new TypeError('approval payload line must be object');
+    const row = line as Record<string, unknown>;
+    assertCanonicalExactKeys(row, ['originalMovementId','qty','condition','inspectionNote'], 'return line');
+    assertCanonicalPositiveInteger(row.originalMovementId, 'originalMovementId');
+    if (typeof row.qty !== 'string' || !/^\d+\.\d{6}$/.test(row.qty)) throw new TypeError('approval payload qty must be fixed scale-6 decimal text');
+    if (!['sellable','damaged'].includes(String(row.condition))) throw new TypeError('approval payload condition invalid');
+    if (row.inspectionNote !== null && typeof row.inspectionNote !== 'string') throw new TypeError('approval payload inspectionNote invalid');
+  }
+  if (typeof payload.refund !== 'object' || payload.refund === null) throw new TypeError('approval payload refund must be object');
+  const refund = payload.refund as Record<string, unknown>;
+  assertCanonicalExactKeys(refund, ['channelCode','bankId','originalPaymentAllocationId'], 'return refund');
+  assertCanonicalNonEmptyString(refund.channelCode, 'refund.channelCode');
+  if (refund.bankId !== null) assertCanonicalPositiveInteger(refund.bankId, 'refund.bankId');
+  if (refund.originalPaymentAllocationId !== null) assertCanonicalPositiveInteger(refund.originalPaymentAllocationId, 'refund.originalPaymentAllocationId');
+  assertCanonicalIntegerMinorText(payload.refundTotalMinor, 'refundTotalMinor');
+}
+const RETURN_REVERSE_KEYS = ['actionType','version','returnId','returnRefId','refundTotalMinor','reason','cashSessionId'] as const;
+function assertCanonicalReturnReversePayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, RETURN_REVERSE_KEYS, 'sales return reversal action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  if (payload.version !== 'sales-return-reversal-v1') throw new TypeError('approval payload version invalid');
+  assertCanonicalNonEmptyString(payload.returnId, 'returnId'); assertCanonicalNonEmptyString(payload.returnRefId, 'returnRefId');
+  assertCanonicalIntegerMinorText(payload.refundTotalMinor, 'refundTotalMinor'); assertCanonicalNonEmptyString(payload.reason, 'reason');
+  if (payload.cashSessionId !== null) assertCanonicalPositiveInteger(payload.cashSessionId, 'cashSessionId');
+}
+const CLAIM_VERIFY_KEYS = ['actionType','version','claimId','refundAllocationId','returnRefId','amountMinor','verificationMethod','verificationReference','reason'] as const;
+function assertCanonicalClaimVerifyPayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, CLAIM_VERIFY_KEYS, 'refund claim verification action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  if (payload.version !== 'refund-claim-verify-v1') throw new TypeError('approval payload version invalid');
+  assertCanonicalNonEmptyString(payload.claimId, 'claimId'); assertCanonicalNonEmptyString(payload.refundAllocationId, 'refundAllocationId'); assertCanonicalNonEmptyString(payload.returnRefId, 'returnRefId');
+  assertCanonicalIntegerMinorText(payload.amountMinor, 'amountMinor');
+  if (!['owner_attestation','bank_mutation_reference','provider_export_reference'].includes(String(payload.verificationMethod))) throw new TypeError('approval payload verificationMethod invalid');
+  assertCanonicalNonEmptyString(payload.verificationReference, 'verificationReference'); assertCanonicalNonEmptyString(payload.reason, 'reason');
+}
+
 const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': assertCanonicalSalePriceOverridePayload,
   'sale.credit_create': assertCanonicalSaleCreditPayload,
@@ -408,6 +457,9 @@ const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalAp
   'accounting.journal.correct': assertCanonicalAccountingJournalPayload,
   'accounting.drawer_variance_decision': assertCanonicalDrawerVariancePayload,
   'accounting.cutover.post': assertCanonicalCutoverPayload,
+  'sales_return.create': assertCanonicalReturnCreatePayload,
+  'sales_return.reverse': assertCanonicalReturnReversePayload,
+  'sales_return.claim.verify': assertCanonicalClaimVerifyPayload,
 });
 
 function assertCanonicalApprovalPayload(actionType: string, payload: Record<string, unknown>): void {

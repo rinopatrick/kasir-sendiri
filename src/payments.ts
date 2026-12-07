@@ -908,6 +908,48 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
   }));
 }
 
+
+export function expectedDrawerCashMinor(db: DatabaseSync, sessionId: number): bigint {
+  const session = db.prepare('SELECT opening_float AS openingFloat FROM cash_sessions WHERE id = ?').get(sessionId) as { openingFloat: number } | undefined;
+  if (!session) throw new Error('drawer session not found');
+  const minorOf = (value: number) => {
+    const decimal = parseExactDecimal(value);
+    if (decimal.scale > 2) {
+      const divisor = 10n ** BigInt(decimal.scale - 2);
+      if (decimal.coefficient % divisor !== 0n) throw new Error('legacy drawer money precision unsupported');
+      return decimal.coefficient / divisor;
+    }
+    return decimal.coefficient * (10n ** BigInt(2 - decimal.scale));
+  };
+
+  let exact = minorOf(session.openingFloat);
+  const cashRows = db.prepare(`
+    SELECT pa.amount FROM payment_allocations pa
+    JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
+    WHERE sd.cash_session_id = ? AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1)
+  `).all(sessionId) as Array<{ amount: number }>;
+  for (const row of cashRows) exact += minorOf(row.amount);
+  const saleRows = db.prepare('SELECT change_amount AS amount FROM sale_documents WHERE cash_session_id = ?').all(sessionId) as Array<{ amount: number }>;
+  for (const row of saleRows) exact -= minorOf(row.amount);
+  const receivableRows = db.prepare(`
+    SELECT CASE WHEN pd.document_kind = 'payment' THEN 1 ELSE -1 END *
+      (CASE WHEN t.custody = 'cash_drawer' THEN t.gross_minor ELSE 0 END - t.change_minor) AS minor
+    FROM receivable_payment_tenders t
+    JOIN receivable_payment_documents pd ON pd.id = t.payment_document_id
+    WHERE pd.cash_session_id = ? AND pd.collection_context = 'counter'
+  `).all(sessionId) as Array<{ minor: number | bigint }>;
+  for (const row of receivableRows) exact += typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
+  const refundRows = db.prepare("SELECT amount_minor AS minor FROM refund_allocations WHERE cash_session_id = ? AND settlement_kind = 'drawer_cash_out'").all(sessionId) as Array<{ minor: number | bigint }>;
+  for (const row of refundRows) exact -= typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
+  const reversalRows = db.prepare(`
+    SELECT ra.amount_minor AS minor FROM sales_return_reversals rr
+    JOIN refund_allocations ra ON ra.return_id = rr.return_id
+    WHERE rr.cash_session_id = ? AND ra.settlement_kind = 'drawer_cash_out'
+  `).all(sessionId) as Array<{ minor: number | bigint }>;
+  for (const row of reversalRows) exact += typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
+  return exact;
+}
+
 export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): CloseDrawerResult {
   assertId(input.sessionId, 'sessionId'); assertMoney(input.countedCash, 'countedCash'); assertText(input.actor.id, 'actor.id'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKey, 'idempotencyKey');
   if (!input.actor.permissions.includes('drawer.close')) throw new PostingPermissionError('drawer.close');
@@ -917,22 +959,7 @@ export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): C
     if (session.cashierId !== input.actor.id && !input.actor.permissions.includes('drawer.close_other')) {
       throw new PostingPermissionError('drawer.close_other');
     }
-    const cashIn = db.prepare(`
-      SELECT COALESCE(SUM(pa.amount), 0) AS amount
-      FROM payment_allocations pa JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
-      WHERE sd.cash_session_id = ? AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1)
-    `).get(input.sessionId) as { amount: number };
-    const changes = db.prepare('SELECT COALESCE(SUM(change_amount), 0) AS amount FROM sale_documents WHERE cash_session_id = ?').get(input.sessionId) as { amount: number };
-    const receivableCash = db.prepare(`
-      SELECT COALESCE(SUM(
-        CASE WHEN pd.document_kind = 'payment' THEN 1 ELSE -1 END *
-        (CASE WHEN t.custody = 'cash_drawer' THEN t.gross_minor ELSE 0 END - t.change_minor)
-      ), 0) AS minor
-      FROM receivable_payment_tenders t
-      JOIN receivable_payment_documents pd ON pd.id = t.payment_document_id
-      WHERE pd.cash_session_id = ? AND pd.collection_context = 'counter'
-    `).get(input.sessionId) as { minor: number | bigint };
-    const expectedCash = session.openingFloat + cashIn.amount - changes.amount + Number(receivableCash.minor) / 100;
+    const expectedCash = exactMinorToLegacyNumber(expectedDrawerCashMinor(db, input.sessionId), 'expected drawer cash');
     const difference = input.countedCash - expectedCash;
     db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), expected_cash = ?, counted_cash = ?, difference = ?, close_note = ?, closed_by = ?, close_idempotency_key = ? WHERE id = ?")
       .run(expectedCash, input.countedCash, difference, input.note ?? null, input.actor.id, input.idempotencyKey, input.sessionId);

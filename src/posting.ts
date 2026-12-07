@@ -542,6 +542,8 @@ interface MovementRow {
 export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: PostingPolicy, auditContext: PostingAuditContext = {}): PostingResult {
   assertActor(input.actor); assertFullActorContext(input.actorContext); assertText(input.refId, 'refId'); assertText(input.deviceId, 'deviceId'); assertText(input.idempotencyKeyPrefix, 'idempotencyKeyPrefix'); assertPolicy(policy);
   requirePostingPermission(input.actor, 'inventory.reversal.create');
+  const returnOwned = db.prepare('SELECT 1 AS found FROM sales_return_documents WHERE ref_id = ? UNION ALL SELECT 1 FROM sales_return_reversals WHERE ref_id = ? LIMIT 1').get(input.refId, input.refId);
+  if (returnOwned !== undefined) throw new Error('return-owned refs must be reversed through the sales return reversal path');
   return executePosting(db, input.idempotencyKeyPrefix, { op: 'reversal', input: canonicalActorPayloadInput(input), policy }, () => {
     const originals = db.prepare(`
       SELECT id, type, item_id, qty, from_loc, to_loc, unit_cost, unit_price, discount_percent

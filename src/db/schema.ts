@@ -6,8 +6,9 @@ import { MIGRATION_0012 } from './opening-balance-rules-migration.ts';
 import { MIGRATION_0013 } from './customer-credit-migration.ts';
 import { MIGRATION_0014 } from './receivables-migration.ts';
 import { applyAttachmentMigration } from './attachment-migration.ts';
+import { applyRefundReturnMigration } from './refund-return-migration.ts';
 
-export const SCHEMA_VERSION = 15;
+export const SCHEMA_VERSION = 17;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -681,6 +682,7 @@ export function applyMigrations(db: DatabaseSync, targetVersion: number = SCHEMA
     if (versionInTransaction < 13 && targetVersion >= 13) db.exec(MIGRATION_0013);
     if (versionInTransaction < 14 && targetVersion >= 14) db.exec(MIGRATION_0014);
     if (versionInTransaction < 15 && targetVersion >= 15) applyAttachmentMigration(db);
+    if (versionInTransaction < 17 && targetVersion >= 17) applyRefundReturnMigration(db);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${targetVersion}`);

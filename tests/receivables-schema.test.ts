@@ -203,6 +203,24 @@ test('allocation database triggers reject cross-customer credit-tender and over-
   db.close();
 });
 
+test('sale receivable original amount must equal initial outstanding', () => {
+  const db = openDb();
+  seedReceivables(db);
+  db.exec(`
+    INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id)
+    VALUES ('sale-mismatch', 'sale-key-mismatch', 1, 1, 0, 0, 0, 'user-owner', 'device-1');
+  `);
+  insertJournal(db, 'journal-inv-mismatch', 'journal-inv-mismatch');
+  assert.throws(() => db.prepare(`
+    INSERT INTO receivable_documents(
+      id, document_no, customer_id, source_type, sale_ref, document_date, due_date,
+      original_amount_minor, initial_outstanding_minor, origin_location_id, due_date_source,
+      journal_id, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES ('inv-mismatch', 'AR-MISMATCH', 'customer-1', 'sale', 'sale-mismatch', '2026-01-01', '2026-01-11', 1000, 999, 1, 'customer', 'journal-inv-mismatch', 'user-owner', 'device-1', 'inv-key-mismatch')
+  `).run(), /CHECK|constraint/i);
+  db.close();
+});
+
 test('outstanding and reminder projections derive payment reversal paid and cancelled states exactly', () => {
   const db = openDb();
   seedReceivables(db);

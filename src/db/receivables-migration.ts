@@ -46,6 +46,7 @@ CREATE TABLE receivable_documents (
   idempotency_key TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   CHECK ((original_amount_unknown = 1 AND original_amount_minor IS NULL) OR (original_amount_unknown = 0 AND original_amount_minor IS NOT NULL)),
+  CHECK (source_type <> 'sale' OR original_amount_minor = initial_outstanding_minor),
   CHECK (
     (source_type = 'sale' AND sale_ref IS NOT NULL AND opening_balance_batch_id IS NULL AND opening_balance_line_no IS NULL AND original_amount_minor IS NOT NULL)
     OR

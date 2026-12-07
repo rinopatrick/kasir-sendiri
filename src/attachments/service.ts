@@ -398,10 +398,11 @@ export function tombstoneAttachment(db: DatabaseSync, actor: ActorContext, id: s
     return currentDetail(db,id);
   });
 }
-export function quarantineAttachment(db: DatabaseSync, actor: ActorContext, id: string, raw: unknown): AttachmentDetail {
+export function quarantineAttachment(db: DatabaseSync, actor: ActorContext, id: string, raw: unknown, storage: AttachmentStorageRoot): AttachmentDetail {
   const input=lifecycleInput(raw); if(input.reason===undefined)validation('quarantine reason required'); const row=lifecycleRow(db,id); if(row===undefined)throw new AttachmentError('attachment_not_found','attachment not found');
   requireLifecyclePermission(db,actor,row,'attachment.quarantine','attachment.quarantine');
-  return withTransaction(db,()=>{
+  let movedBlob:{storageKey:string;sha256:string;byteSize:number}|null=null;
+  const result=withTransaction(db,()=>{
     const prior=priorLifecycleEvent(db,`${input.idempotencyKey}:quarantine`,id);
     if(prior!==undefined){const payload=JSON.parse(prior.payload_json) as {reason?:string};if(payload.reason!==input.reason)throw new AttachmentError('idempotency_conflict','idempotency key conflict');return currentDetail(db,id);}
     if(row.status!=='quarantined'){
@@ -411,7 +412,14 @@ export function quarantineAttachment(db: DatabaseSync, actor: ActorContext, id: 
       db.prepare('UPDATE attachment_blobs SET state=?,quarantined_at=?,quarantined_by=?,quarantine_reason=? WHERE sha256=?').run('quarantined',at,actor.userId,quarantineReason,row.blob_sha256);
       insertEvent(db,{attachmentId:id,eventType:'quarantined',actor,locationId:Number(row.location_id),reason:input.reason,payload:{reason:input.reason},idempotencyKey:`${input.idempotencyKey}:quarantine`});
       writeAuditEvent(db,{actor,action:'attachment.quarantine',objectType:'transaction_attachment',objectId:id,outcome:'success',after:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type),status:'quarantined'}});
+      movedBlob={storageKey:String(row.storage_key),sha256:String(row.blob_sha256),byteSize:Number(row.byte_size)};
     }
     return currentDetail(db,id);
   });
+  if(movedBlob!==null){
+    try{moveToQuarantine(storage,movedBlob)}catch(error){
+      try{writeAuditEvent(db,{actor,action:'attachment.quarantine_storage',objectType:'transaction_attachment',objectId:id,outcome:'error',reason:error instanceof Error?error.message:'quarantine storage move failed',after:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type)}})}catch{}
+    }
+  }
+  return result;
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -29,8 +29,11 @@ test('quarantine hides evidence forever and missing or corrupted bytes write one
   const f = fixture();
   try {
     const quarantinedSeed = createAttachment(f.db, f.cashierA, f.input, f.root);
-    const moved = quarantineAttachment(f.db, f.owner, quarantinedSeed.attachmentId, { idempotencyKey:'q-1', reason:'suspect' });
+    const moved = quarantineAttachment(f.db, f.owner, quarantinedSeed.attachmentId, { idempotencyKey:'q-1', reason:'suspect' }, f.root);
     assert.equal(moved.status, 'quarantined');
+    assert.equal(existsSync(blobPath(f.root, quarantinedSeed.storageKey)), false);
+    const quarantineFiles = readdirSync(f.root.quarantinePath).flatMap((year)=>readdirSync(join(f.root.quarantinePath,year)).flatMap((month)=>readdirSync(join(f.root.quarantinePath,year,month))));
+    assert.equal(quarantineFiles.length, 1);
     const quarantinedAuditBefore=(f.db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.bytes_read' AND object_id=? AND outcome='denied'").get(quarantinedSeed.attachmentId) as {c:number}).c;
     assert.throws(() => readAttachmentBytes(f.db, f.owner, quarantinedSeed.attachmentId, f.root), (e:unknown)=>(e as {code?:string}).code==='attachment_quarantined');
     assert.equal((f.db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.bytes_read' AND object_id=? AND outcome='denied'").get(quarantinedSeed.attachmentId) as {c:number}).c,quarantinedAuditBefore+1);

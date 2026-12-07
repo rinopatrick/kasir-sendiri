@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
-import { createAttachment } from '../src/attachments/service.ts';
+import { createAttachment, reviewAttachment } from '../src/attachments/service.ts';
 import { resolveAttachmentRoot } from '../src/attachments/storage.ts';
 
 const png = Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,1,2,3]).toString('base64');
@@ -82,6 +82,21 @@ test('per-target active attachment cap fails closed at five', () => {
       createAttachment(db, cashierA, input('sale-own', `cap-${index}`, bytes), root);
     }
     assert.throws(() => createAttachment(db, cashierA, input('sale-own', 'cap-6', Buffer.concat([Buffer.from(png,'base64'),Buffer.from([99])]).toString('base64')), root), (e: unknown) => (e as {code?:string}).code === 'attachment_target_quota_exceeded');
+  } finally {
+    db.close();
+    rmSync(dataRoot, { recursive: true, force: true });
+  }
+});
+
+test('PIN sessions keep create/read_own ceiling but cannot review sensitive lifecycle', () => {
+  const { db, root, dataRoot, cashierA } = fixture();
+  try {
+    const pinOwner = seedIdentityActor(db, { userId: 'owner-pin', roleKey: 'owner', locationId: 1, deviceType: 'counter', credentialKind: 'pin' });
+    db.prepare("INSERT INTO sale_documents(ref_id,idempotency_key,location_id,cash_session_id,total,total_paid,change_amount,actor_id,device_id) VALUES ('sale-pin','sale-pin-key',1,1,100,100,0,'owner-pin','owner-pin-device')").run();
+    const created = createAttachment(db, pinOwner, input('sale-pin', 'pin-create'), root);
+    assert.equal(created.status, 'active');
+    assert.throws(() => reviewAttachment(db, pinOwner, created.attachmentId, { idempotencyKey: 'pin-review', decision: 'accepted_as_evidence' }), (e: unknown) => (e as {code?:string}).code === 'permission_denied');
+    assert.equal(createAttachment(db, cashierA, input('sale-own', 'cashier-pin-baseline', Buffer.concat([Buffer.from(png,'base64'),Buffer.from([7])]).toString('base64')), root).status, 'active');
   } finally {
     db.close();
     rmSync(dataRoot, { recursive: true, force: true });

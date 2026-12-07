@@ -277,7 +277,7 @@ function assertReadable(db: DatabaseSync, actor: ActorContext, row: LifecycleRow
   const access = readAccess(db,actor,row);
   const visible = access === 'sensitive' || (access === 'own' && row.status === 'active');
   if (!visible) {
-    writeAuditEvent(db,{actor,action:metadata?'attachment.read':'attachment.bytes_read',objectType:'transaction_attachment',objectId:row.id,outcome:'denied',reason:'access denied'});
+    writeAuditEvent(db,{actor,action:metadata?'attachment.read_metadata':'attachment.bytes_read',objectType:'transaction_attachment',objectId:row.id,outcome:'denied',reason:'access denied'});
     throw new AttachmentError('attachment_not_found','attachment not found');
   }
 }
@@ -288,7 +288,7 @@ function detail(db: DatabaseSync, row: LifecycleRow): AttachmentDetail {
 }
 export function readAttachmentDetail(db: DatabaseSync, actor: ActorContext, id: string): AttachmentDetail {
   const row = lifecycleRow(db,id); assertReadable(db,actor,row,true);
-  writeAuditEvent(db,{actor,action:'attachment.read',objectType:'transaction_attachment',objectId:id,outcome:'success',after:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type)}});
+  writeAuditEvent(db,{actor,action:'attachment.read_metadata',objectType:'transaction_attachment',objectId:id,outcome:'success',after:{sha256:row.blob_sha256,byteSize:Number(row.byte_size),mimeType:String(row.mime_type)}});
   return detail(db,row);
 }
 export function listAttachments(db: DatabaseSync, actor: ActorContext, filter: { objectType?: string; objectId?: string; purpose?: string } = {}): AttachmentDetail[] {
@@ -350,7 +350,7 @@ export function reviewAttachment(db: DatabaseSync, actor: ActorContext, id: stri
   if((input.decision==='needs_replacement'||input.decision==='rejected')&&input.reason===undefined)validation('review reason required');
   const decision=input.decision;
   return withTransaction(db,()=>{
-    const eventType=`review_${input.decision}`;
+    const eventType=input.decision==='accepted_as_evidence'?'review_accepted':`review_${input.decision}`;
     const prior=db.prepare('SELECT payload_json FROM attachment_events WHERE event_idempotency_key=?').get(`${input.idempotencyKey}:review`) as {payload_json:string}|undefined;
     if(prior!==undefined){const payload=JSON.parse(prior.payload_json) as {decision?:string;reason?:string};if(payload.decision!==input.decision||(payload.reason??undefined)!==input.reason)throw new AttachmentError('idempotency_conflict','idempotency key conflict');return currentDetail(db,id);}
     const at=nowIso();

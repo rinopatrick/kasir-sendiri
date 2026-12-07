@@ -923,7 +923,16 @@ export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): C
       WHERE sd.cash_session_id = ? AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1)
     `).get(input.sessionId) as { amount: number };
     const changes = db.prepare('SELECT COALESCE(SUM(change_amount), 0) AS amount FROM sale_documents WHERE cash_session_id = ?').get(input.sessionId) as { amount: number };
-    const expectedCash = session.openingFloat + cashIn.amount - changes.amount;
+    const receivableCash = db.prepare(`
+      SELECT COALESCE(SUM(
+        CASE WHEN pd.document_kind = 'payment' THEN 1 ELSE -1 END *
+        (CASE WHEN t.custody = 'cash_drawer' THEN t.gross_minor ELSE 0 END - t.change_minor)
+      ), 0) AS minor
+      FROM receivable_payment_tenders t
+      JOIN receivable_payment_documents pd ON pd.id = t.payment_document_id
+      WHERE pd.cash_session_id = ? AND pd.collection_context = 'counter'
+    `).get(input.sessionId) as { minor: number | bigint };
+    const expectedCash = session.openingFloat + cashIn.amount - changes.amount + Number(receivableCash.minor) / 100;
     const difference = input.countedCash - expectedCash;
     db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), expected_cash = ?, counted_cash = ?, difference = ?, close_note = ?, closed_by = ?, close_idempotency_key = ? WHERE id = ?")
       .run(expectedCash, input.countedCash, difference, input.note ?? null, input.actor.id, input.idempotencyKey, input.sessionId);

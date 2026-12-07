@@ -1,3 +1,5 @@
+import type { DatabaseSync } from 'node:sqlite';
+
 export const MIGRATION_0015 = `
 CREATE TABLE attachment_blobs (
   sha256 TEXT PRIMARY KEY CHECK (length(sha256) = 64 AND sha256 GLOB '[0-9a-f]*'),
@@ -126,3 +128,23 @@ CREATE TRIGGER attachment_events_no_delete BEFORE DELETE ON attachment_events BE
   SELECT RAISE(ABORT, 'attachment events immutable');
 END;
 `;
+
+export function applyAttachmentMigration(db: DatabaseSync, migrationSql: string = MIGRATION_0015): void {
+  const nested = db.isTransaction;
+  if (nested) db.exec('SAVEPOINT attachment_migration');
+  else db.exec('BEGIN IMMEDIATE');
+  try {
+    db.exec(migrationSql);
+    db.exec('PRAGMA user_version = 15');
+    if (nested) db.exec('RELEASE attachment_migration');
+    else db.exec('COMMIT');
+  } catch (error) {
+    if (nested) {
+      db.exec('ROLLBACK TO attachment_migration');
+      db.exec('RELEASE attachment_migration');
+    } else {
+      db.exec('ROLLBACK');
+    }
+    throw error;
+  }
+}

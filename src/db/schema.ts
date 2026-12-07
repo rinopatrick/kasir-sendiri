@@ -5,7 +5,7 @@ import { MIGRATION_0009 } from './bundle-out-guard-migration.ts';
 import { MIGRATION_0012 } from './opening-balance-rules-migration.ts';
 import { MIGRATION_0013 } from './customer-credit-migration.ts';
 import { MIGRATION_0014 } from './receivables-migration.ts';
-import { MIGRATION_0015 } from './attachment-migration.ts';
+import { applyAttachmentMigration } from './attachment-migration.ts';
 
 export const SCHEMA_VERSION = 15;
 
@@ -680,7 +680,7 @@ export function applyMigrations(db: DatabaseSync, targetVersion: number = SCHEMA
     if (versionInTransaction < 12 && targetVersion >= 12) db.exec(MIGRATION_0012);
     if (versionInTransaction < 13 && targetVersion >= 13) db.exec(MIGRATION_0013);
     if (versionInTransaction < 14 && targetVersion >= 14) db.exec(MIGRATION_0014);
-    if (versionInTransaction < 15 && targetVersion >= 15) db.exec(MIGRATION_0015);
+    if (versionInTransaction < 15 && targetVersion >= 15) applyAttachmentMigration(db);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${targetVersion}`);

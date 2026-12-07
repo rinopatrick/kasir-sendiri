@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
+import { applyAttachmentMigration, MIGRATION_0015 } from '../src/db/attachment-migration.ts';
 
 function openDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
@@ -91,5 +92,23 @@ test('migration from v14 preserves existing sale and payment rows without attach
     assert.equal((db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count, 0, `${table} unexpectedly backfilled`);
   }
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+  db.close();
+});
+
+test('failure inside attachment migration rolls back atomically and leaves user_version unchanged', () => {
+  const db = new DatabaseSync(':memory:');
+  applyMigrations(db, 14);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 14);
+
+  assert.throws(
+    () => applyAttachmentMigration(db, `${MIGRATION_0015}
+INSERT INTO migration_failure_injection VALUES (1);`),
+    /migration_failure_injection|no such table/i,
+  );
+
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 14);
+  for (const table of ['attachment_blobs', 'attachments', 'attachment_links', 'attachment_events']) {
+    assert.equal(tableExists(db, table), false, `${table} leaked from failed migration`);
+  }
   db.close();
 });

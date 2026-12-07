@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decideDrawerVariance, listDrawerVarianceExceptions } from '../src/accounting/drawer-reconciliation.ts';
+import { decideDrawerVariance, listDrawerVarianceExceptions, reconcileCashSessionJournal } from '../src/accounting/drawer-reconciliation.ts';
 import { decideApproval, requestApproval } from '../src/identity/approvals.ts';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
 
@@ -172,4 +172,23 @@ test('invalid reason unclosed drawer malformed stored money and unknown supersed
   assert.throws(() => decideDrawerVariance(db, owner, decisionInput(sessionId, { decision: 'no_variance' })), /sign|exact/);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM accounting_drawer_variance_decisions').get() as { count: number }).count, 0);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM accounting_journal_entries').get() as { count: number }).count, 0);
+});
+
+
+test('drawer variance journals are explicit reconciling items rather than operational cash mismatches', () => {
+  const { db, owner } = fixture();
+  const sessionId = closedSession(db, -12.34, 'recon-variance');
+  const before = reconcileCashSessionJournal(db, sessionId);
+  assert.equal(before.status, 'matched');
+  assert.equal(before.operationalMovementMinor, '0');
+  assert.equal(before.journalCashNetMinor, '0');
+
+  decideDrawerVariance(db, owner, decisionInput(sessionId, { idempotencyKey: 'drawer-decision-recon-variance' }));
+  const after = reconcileCashSessionJournal(db, sessionId);
+  assert.equal(after.status, 'matched');
+  assert.equal(after.journalCashNetMinor, '-1234');
+  assert.equal(after.varianceCashNetMinor, '-1234');
+  assert.equal(after.operationalJournalCashNetMinor, '0');
+  assert.equal(after.discrepancyMinor, '0');
+  assert.deepEqual(after.discrepancies, []);
 });

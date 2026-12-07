@@ -56,6 +56,8 @@ export interface CashSessionJournalReconciliation {
   expectedCashMinor: string;
   operationalMovementMinor: string;
   journalCashNetMinor: string;
+  varianceCashNetMinor: string;
+  operationalJournalCashNetMinor: string;
   discrepancyMinor: string;
   discrepancies: Array<{ code: string; message: string; operationalMinor: string; journalMinor: string }>;
 }
@@ -71,6 +73,18 @@ function cashJournalNetMinor(db: DatabaseSync, cashSessionId: number): bigint {
   return row.net;
 }
 
+function varianceCashJournalNetMinor(db: DatabaseSync, cashSessionId: number): bigint {
+  const statement = db.prepare(`
+    SELECT COALESCE(SUM(l.debit_minor - l.credit_minor), 0) AS net
+    FROM accounting_journal_lines l
+    JOIN accounting_journal_entries e ON e.id = l.journal_id
+    WHERE l.cash_session_id = ? AND l.account_code_snapshot = '1000' AND e.source_type = 'drawer_variance'
+  `);
+  statement.setReadBigInts(true);
+  const row = statement.get(cashSessionId) as { net: bigint };
+  return row.net;
+}
+
 export function reconcileCashSessionJournal(db: DatabaseSync, cashSessionId: number): CashSessionJournalReconciliation {
   assertId(cashSessionId, 'cashSessionId');
   const session = db.prepare('SELECT location_id AS locationId, opening_float AS openingFloat FROM cash_sessions WHERE id = ?').get(cashSessionId) as { locationId: number; openingFloat: number } | undefined;
@@ -79,12 +93,14 @@ export function reconcileCashSessionJournal(db: DatabaseSync, cashSessionId: num
   const expectedCashMinor = expectedDrawerCashMinor(db, cashSessionId);
   const operationalMovementMinor = expectedCashMinor - openingFloatMinor;
   const journalCashNetMinor = cashJournalNetMinor(db, cashSessionId);
-  const discrepancyMinor = operationalMovementMinor - journalCashNetMinor;
+  const varianceCashNetMinor = varianceCashJournalNetMinor(db, cashSessionId);
+  const operationalJournalCashNetMinor = journalCashNetMinor - varianceCashNetMinor;
+  const discrepancyMinor = operationalMovementMinor - operationalJournalCashNetMinor;
   const discrepancies = discrepancyMinor === 0n ? [] : [{
     code: 'cash_journal_net_mismatch',
-    message: 'operational drawer cash movement does not match journal cash account 1000 for this cash session; inspect missing or mis-dimensioned cash journal lines',
+    message: 'operational drawer cash movement does not match non-variance journal cash account 1000 for this cash session; inspect missing or mis-dimensioned sale, receivable payment, reversal, refund, or return journal lines',
     operationalMinor: operationalMovementMinor.toString(10),
-    journalMinor: journalCashNetMinor.toString(10),
+    journalMinor: operationalJournalCashNetMinor.toString(10),
   }];
   return {
     cashSessionId,
@@ -94,6 +110,8 @@ export function reconcileCashSessionJournal(db: DatabaseSync, cashSessionId: num
     expectedCashMinor: expectedCashMinor.toString(10),
     operationalMovementMinor: operationalMovementMinor.toString(10),
     journalCashNetMinor: journalCashNetMinor.toString(10),
+    varianceCashNetMinor: varianceCashNetMinor.toString(10),
+    operationalJournalCashNetMinor: operationalJournalCashNetMinor.toString(10),
     discrepancyMinor: discrepancyMinor.toString(10),
     discrepancies,
   };

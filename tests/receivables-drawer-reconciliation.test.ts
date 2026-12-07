@@ -210,3 +210,30 @@ test('receivable AR reconciliation matches operational facts to journal balance 
   assert.equal(row.discrepancyMinor, '0');
   assert.deepEqual(reconciliation.discrepancies, []);
 });
+
+test('close drawer computes counted minus expected in exact minor units before legacy persistence', () => {
+  const { db, actor, drawer } = fixture();
+  closeDrawerSession(db, {
+    sessionId: drawer.sessionId,
+    countedCash: 10_000,
+    actor: closeActorFor(actor),
+    deviceId: actor.deviceId,
+    idempotencyKey: 'close-main-before-exact-difference',
+  });
+  const microDrawer = openDrawerSession(db, {
+    locationId: 1,
+    cashierId: actor.userId,
+    openingFloat: 0.1,
+    deviceId: actor.deviceId,
+    idempotencyKey: 'open-exact-difference',
+  });
+  const closed = closeDrawerSession(db, {
+    sessionId: microDrawer.sessionId,
+    countedCash: 0.3,
+    actor: closeActorFor(actor),
+    deviceId: actor.deviceId,
+    idempotencyKey: 'close-exact-difference',
+  });
+  assert.equal(closed.expectedCash, 0.1);
+  assert.equal(closed.difference, 0.2);
+});

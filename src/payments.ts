@@ -502,6 +502,16 @@ function exactMinorToLegacyNumber(value: bigint, label: string): number {
   return numeric;
 }
 
+function minorUnitsOfLegacyMoney(value: number): bigint {
+  const decimal = parseExactDecimal(value);
+  if (decimal.scale > 2) {
+    const divisor = 10n ** BigInt(decimal.scale - 2);
+    if (decimal.coefficient % divisor !== 0n) throw new Error('legacy drawer money precision unsupported');
+    return decimal.coefficient / divisor;
+  }
+  return decimal.coefficient * (10n ** BigInt(2 - decimal.scale));
+}
+
 function assertExactSaleInputMatchesLegacy(input: SaleDocumentInput): void {
   const exact = input.exactInput;
   if (exact === undefined) return;
@@ -940,15 +950,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
 export function expectedDrawerCashMinor(db: DatabaseSync, sessionId: number): bigint {
   const session = db.prepare('SELECT opening_float AS openingFloat FROM cash_sessions WHERE id = ?').get(sessionId) as { openingFloat: number } | undefined;
   if (!session) throw new Error('drawer session not found');
-  const minorOf = (value: number) => {
-    const decimal = parseExactDecimal(value);
-    if (decimal.scale > 2) {
-      const divisor = 10n ** BigInt(decimal.scale - 2);
-      if (decimal.coefficient % divisor !== 0n) throw new Error('legacy drawer money precision unsupported');
-      return decimal.coefficient / divisor;
-    }
-    return decimal.coefficient * (10n ** BigInt(2 - decimal.scale));
-  };
+  const minorOf = minorUnitsOfLegacyMoney;
 
   let exact = minorOf(session.openingFloat);
   const cashStatement = db.prepare(`
@@ -1000,8 +1002,9 @@ export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): C
     if (session.cashierId !== input.actor.id && !input.actor.permissions.includes('drawer.close_other')) {
       throw new PostingPermissionError('drawer.close_other');
     }
-    const expectedCash = exactMinorToLegacyNumber(expectedDrawerCashMinor(db, input.sessionId), 'expected drawer cash');
-    const difference = input.countedCash - expectedCash;
+    const expectedCashMinor = expectedDrawerCashMinor(db, input.sessionId);
+    const expectedCash = exactMinorToLegacyNumber(expectedCashMinor, 'expected drawer cash');
+    const difference = exactMinorToLegacyNumber(minorUnitsOfLegacyMoney(input.countedCash) - expectedCashMinor, 'drawer cash difference');
     db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), expected_cash = ?, counted_cash = ?, difference = ?, close_note = ?, closed_by = ?, close_idempotency_key = ? WHERE id = ?")
       .run(expectedCash, input.countedCash, difference, input.note ?? null, input.actor.id, input.idempotencyKey, input.sessionId);
     const row = db.prepare('SELECT * FROM cash_sessions WHERE id = ?').get(input.sessionId) as Record<string, unknown>;

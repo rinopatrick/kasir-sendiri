@@ -391,16 +391,15 @@ function mapCopy(row: Record<string, unknown>): BackupCopy {
   };
 }
 
-const backupPathFailure: LocalPathFailure = (code, message) => {
-  fail(code === 'invalid_local_path' ? 'invalid_backup_path' : code, message);
-};
+const backupPathFailure: LocalPathFailure = (code, message) => fail(code, message);
+const backupPathOptions = { noun: 'backup', invalidCode: 'invalid_backup_path', fail: backupPathFailure };
 
 function canonicalExistingLocalPath(path: string): string {
-  return sharedCanonicalExistingLocalPath(path, backupPathFailure, 'backup');
+  return sharedCanonicalExistingLocalPath(path, backupPathOptions);
 }
 
 function prepareContainedDirectory(rootInput: string, childSegment: string): string {
-  return sharedPrepareContainedDirectory(rootInput, childSegment, backupPathFailure, 'backup');
+  return sharedPrepareContainedDirectory(rootInput, childSegment, backupPathOptions);
 }
 
 export function copyBackupToLocalDirectory(

@@ -5,6 +5,7 @@ import { applyMigrations } from '../src/db/schema.ts';
 import { defaultFraudPolicyInput, validateFraudPolicyRules } from '../src/fraud/policy.ts';
 import { runFraudScan } from '../src/fraud/scanner.ts';
 import { readFraudHealth } from '../src/fraud/health.ts';
+import { writeAuditEvent } from '../src/identity/audit.ts';
 
 function openDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
@@ -132,4 +133,37 @@ test('scan completion update failure rolls back findings checkpoint and run comp
   const run = db.prepare('SELECT status, coverage FROM fraud_scan_runs ORDER BY id DESC LIMIT 1').get() as Record<string, unknown>;
   assert.equal(String(run.status), 'failed');
   assert.equal(String(run.coverage), 'unavailable');
+});
+
+
+test('AF-04 exact successful sensitive changes are critical while denied and ordinary reads are excluded', () => {
+  const db = openDb();
+  writeAuditEvent(db, {
+    actor: { userId: 'admin', deviceId: 'dev-admin', locationId: 1, isRemote: false },
+    action: 'auth.permission.change', objectType: 'auth_user', objectId: 'cashier', outcome: 'success', after: { key: 'sale.create' },
+  });
+  writeAuditEvent(db, {
+    actor: { userId: 'admin', deviceId: 'dev-admin', locationId: 1, isRemote: false },
+    action: 'auth.user.disable', objectType: 'auth_user', objectId: 'cashier', outcome: 'denied',
+  });
+  db.prepare(`INSERT INTO audit_events(occurred_at, actor_user_id, actor_device_id, location_id, is_remote, action, object_type, outcome)
+    VALUES ('2026-01-01T00:00:00.000Z', 'owner', 'dev-owner', 1, 0, 'audit.read', 'audit_event', 'success')`).run();
+  const result = runFraudScan(db, { triggerType: 'manual', policy });
+  assert.equal(result.insertedFindings, 1);
+  const finding = db.prepare("SELECT * FROM fraud_findings WHERE rule_id = 'af04.sensitive_change'").get() as Record<string, unknown>;
+  assert.equal(String(finding.severity), 'critical');
+  assert.equal(String(finding.scope_actor_user_id), 'admin');
+});
+
+test('AF-04 login failure burst uses exact fifteen minute default policy boundary', () => {
+  const db = openDb();
+  for (let index = 0; index < 5; index += 1) {
+    db.prepare(`INSERT INTO audit_events(occurred_at, actor_user_id, actor_device_id, location_id, is_remote, action, outcome, reason)
+      VALUES (?, 'kasir', 'dev-1', 1, 0, 'auth.login.failure', 'denied', 'bad credential')`)
+      .run(`2026-01-01T00:${String(index * 3).padStart(2, '0')}:00.000Z`);
+  }
+  const result = runFraudScan(db, { triggerType: 'manual', policy });
+  assert.equal(result.insertedFindings, 1);
+  const finding = db.prepare("SELECT * FROM fraud_findings WHERE rule_id = 'af04.login_failure_burst'").get() as Record<string, unknown>;
+  assert.equal(String(finding.observed_value), '5');
 });

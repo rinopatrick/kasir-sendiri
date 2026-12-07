@@ -356,8 +356,30 @@ function evaluateAf03(facts: Facts, policy: ValidatedFraudPolicy): FraudFindingD
   return out;
 }
 
+const AF04_SENSITIVE_ACTIONS = new Set([
+  'auth.permission.change', 'auth.role.create', 'auth.user.create', 'auth.user.disable', 'auth.user.enable',
+  'auth.secret.reset', 'auth.device.enrollment_created', 'auth.device.enrolled', 'auth.device.revoked',
+  'auth.config.change', 'auth.policy.create', 'auth.policy.update',
+]);
+
 function evaluateAf04(facts: Facts, policy: ValidatedFraudPolicy): FraudFindingDraft[] {
   const out: FraudFindingDraft[] = [];
+  if (policy.rules['af04.sensitive_audit_access'].enabled) {
+    for (const event of facts.audit.filter((row) => AF04_SENSITIVE_ACTIONS.has(text(row.action)) && text(row.outcome) === 'success')) {
+      const at = text(event.occurred_at);
+      out.push(draft({
+        ruleId: 'af04.sensitive_change', ruleVersion: 1, severity: 'critical',
+        scopeActorUserId: event.actor_user_id === null ? null : text(event.actor_user_id),
+        scopeDeviceId: event.actor_device_id === null ? null : text(event.actor_device_id),
+        scopeLocationId: event.location_id === null ? null : id(event.location_id),
+        windowStart: at, windowEnd: at,
+        observedValue: text(event.action), observedKind: 'text', thresholdValue: text(event.action), thresholdKind: 'text',
+        firstObservedAt: at,
+        dedupKey: `af04.sensitive_change:v1:${GENERATION}:audit:${id(event.id)}`,
+        sources: [source('audit_event', id(event.id))],
+      }));
+    }
+  }
   for (const [ruleKey, actions, config] of [
     ['af04.login_failure_burst', new Set(['auth.login.failure']), policy.rules['af04.login_failure_burst']],
     ['af04.approval_denied_burst', new Set(['approval.consume_denied', 'approval.decide_denied', 'approval.cancel_denied', 'approval.revoke_denied']), policy.rules['af04.approval_denied_burst']],

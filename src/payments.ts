@@ -959,14 +959,21 @@ export function expectedDrawerCashMinor(db: DatabaseSync, sessionId: number): bi
   for (const row of cashRows) exact += minorOf(row.amount);
   const saleRows = db.prepare('SELECT change_amount AS amount FROM sale_documents WHERE cash_session_id = ?').all(sessionId) as Array<{ amount: number }>;
   for (const row of saleRows) exact -= minorOf(row.amount);
-  const receivableRows = db.prepare(`
-    SELECT CASE WHEN pd.document_kind = 'payment' THEN 1 ELSE -1 END *
-      (CASE WHEN t.custody = 'cash_drawer' THEN t.gross_minor ELSE 0 END - t.change_minor) AS minor
+  const receivablePaymentRows = db.prepare(`
+    SELECT (CASE WHEN t.custody = 'cash_drawer' THEN t.gross_minor ELSE 0 END - t.change_minor) AS minor
     FROM receivable_payment_tenders t
     JOIN receivable_payment_documents pd ON pd.id = t.payment_document_id
-    WHERE pd.cash_session_id = ? AND pd.collection_context = 'counter'
+    WHERE pd.cash_session_id = ? AND pd.collection_context = 'counter' AND pd.document_kind = 'payment'
   `).all(sessionId) as Array<{ minor: number | bigint }>;
-  for (const row of receivableRows) exact += typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
+  for (const row of receivablePaymentRows) exact += typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
+  const receivableReversalRows = db.prepare(`
+    SELECT (CASE WHEN original_tender.custody = 'cash_drawer' THEN original_tender.gross_minor ELSE 0 END - original_tender.change_minor) AS minor
+    FROM receivable_payment_documents reversal_doc
+    JOIN receivable_payment_documents original_doc ON original_doc.id = reversal_doc.reversal_of_payment_id
+    JOIN receivable_payment_tenders original_tender ON original_tender.payment_document_id = original_doc.id
+    WHERE reversal_doc.cash_session_id = ? AND reversal_doc.collection_context = 'counter' AND reversal_doc.document_kind = 'reversal'
+  `).all(sessionId) as Array<{ minor: number | bigint }>;
+  for (const row of receivableReversalRows) exact -= typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
   const refundRows = db.prepare("SELECT amount_minor AS minor FROM refund_allocations WHERE cash_session_id = ? AND settlement_kind = 'drawer_cash_out'").all(sessionId) as Array<{ minor: number | bigint }>;
   for (const row of refundRows) exact -= typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
   const reversalRows = db.prepare(`

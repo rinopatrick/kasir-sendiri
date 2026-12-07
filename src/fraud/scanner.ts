@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { legacyMajorRupiahEvidenceToMoneyMinor, moneyMinorToApiString } from './exact-evidence.ts';
+import { writeAuditEvent } from '../identity/audit.ts';
 import type { ValidatedFraudPolicy } from './policy.ts';
 import type { CoverageState, FraudFindingDraft, FraudSourceRef } from './types.ts';
 
@@ -481,7 +482,7 @@ function validateDraft(finding: FraudFindingDraft): void {
   for (const ref of finding.sources) if (!ref.sourceType || !ref.sourceId || !ref.sourceRole) throw new Error('unknown or malformed finding source');
 }
 
-function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, findings: readonly FraudFindingDraft[], highwater: Facts['highwater'], coverage: CoverageState): { inserted: number; duplicates: number } {
+function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, findings: readonly FraudFindingDraft[], highwater: Facts['highwater'], coverage: CoverageState, detectedAtInput?: string): { inserted: number; duplicates: number } {
   db.exec('BEGIN IMMEDIATE');
   try {
     let inserted = 0;
@@ -494,7 +495,7 @@ function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, findin
     ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const insertSource = db.prepare('INSERT INTO fraud_finding_sources(finding_id, source_type, source_id, source_generation, source_role) VALUES (?, ?, ?, ?, ?)');
     const exists = db.prepare('SELECT id FROM fraud_findings WHERE dedup_key = ?');
-    const detectedAt = new Date().toISOString();
+    const detectedAt = detectedAtInput ?? new Date().toISOString();
     for (const finding of findings) {
       validateDraft(finding);
       if (exists.get(finding.dedupKey) !== undefined) { duplicates += 1; continue; }
@@ -510,6 +511,26 @@ function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, findin
       );
       const findingId = Number(result.lastInsertRowid);
       for (const ref of finding.sources) insertSource.run(findingId, ref.sourceType, ref.sourceId, ref.sourceGeneration ?? GENERATION, ref.sourceRole);
+      writeAuditEvent(db, {
+        actor: null,
+        action: 'fraud.finding.created',
+        objectType: 'fraud_finding',
+        objectId: String(findingId),
+        outcome: 'success',
+        after: {
+          findingId,
+          scanRunId,
+          ruleId: finding.ruleId,
+          ruleVersion: finding.ruleVersion,
+          severity: finding.severity,
+          coverage: finding.coverage,
+          scopeLocationId: finding.scopeLocationId ?? null,
+          scopeActorUserId: finding.scopeActorUserId ?? null,
+          scopeDeviceId: finding.scopeDeviceId ?? null,
+          firstObservedAt: finding.firstObservedAt,
+          detectedAt,
+        },
+      });
       inserted += 1;
     }
     db.prepare(`INSERT INTO fraud_checkpoints(
@@ -535,8 +556,18 @@ function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, findin
 
 function markRunFailed(db: DatabaseSync, scanRunId: number, error: unknown): void {
   try {
+    const failedAt = new Date().toISOString();
+    const summary = error instanceof Error ? error.message.slice(0, 500) : 'scan failed';
     db.prepare("UPDATE fraud_scan_runs SET status = 'failed', completed_at = ?, coverage = 'unavailable', error_summary = ? WHERE id = ? AND status = 'running'")
-      .run(new Date().toISOString(), error instanceof Error ? error.message.slice(0, 500) : 'scan failed', scanRunId);
+      .run(failedAt, summary, scanRunId);
+    writeAuditEvent(db, {
+      actor: null,
+      action: 'fraud.scan.failed',
+      objectType: 'fraud_scan_run',
+      objectId: String(scanRunId),
+      outcome: 'error',
+      after: { scanRunId, failedAt, errorSummary: summary },
+    });
   } catch {
     // Health persistence must not mask the original scanner failure.
   }
@@ -559,9 +590,9 @@ export function runFraudScan(db: DatabaseSync, input: { triggerType: 'startup' |
       ...evaluateAf04(facts, input.policy),
       ...evaluateAf06(facts, input.policy),
     ];
-    const persisted = insertFindingsAndCheckpoint(db, scanRunId, findings, facts.highwater, coverage);
+    const persisted = insertFindingsAndCheckpoint(db, scanRunId, findings, facts.highwater, coverage, now);
     db.prepare("UPDATE fraud_scan_runs SET status = 'complete', completed_at = ?, coverage = ?, audit_highwater_id = ?, movement_highwater_id = ?, payment_allocation_highwater_id = ?, cash_session_highwater_id = ? WHERE id = ?")
-      .run(new Date().toISOString(), coverage, facts.highwater.audit, facts.highwater.movement, facts.highwater.payment, facts.highwater.cashSession, scanRunId);
+      .run(now, coverage, facts.highwater.audit, facts.highwater.movement, facts.highwater.payment, facts.highwater.cashSession, scanRunId);
     return {
       scanRunId, coverage, ...(coverageReason === undefined ? {} : { coverageReason }),
       insertedFindings: persisted.inserted, duplicateFindings: persisted.duplicates,

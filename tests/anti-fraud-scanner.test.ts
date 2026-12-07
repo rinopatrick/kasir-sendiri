@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { defaultFraudPolicyInput, validateFraudPolicyRules } from '../src/fraud/policy.ts';
 import { runFraudScan } from '../src/fraud/scanner.ts';
+import { readFraudHealth } from '../src/fraud/health.ts';
 
 function openDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
@@ -75,4 +76,47 @@ test('missing required sale evidence makes coverage partial rather than false cl
   const result = runFraudScan(db, { triggerType: 'manual', policy });
   assert.equal(result.coverage, 'partial');
   assert.match(result.coverageReason ?? '', /missing.*evidence/i);
+});
+
+
+test('scan persistence writes bounded fraud finding audit without human actor and failure writes scan failure audit', () => {
+  const db = openDb();
+  closeSession(db, -50000);
+  runFraudScan(db, { triggerType: 'manual', policy });
+  const created = db.prepare("SELECT * FROM audit_events WHERE action = 'fraud.finding.created'").get() as Record<string, unknown> | undefined;
+  assert.ok(created);
+  assert.equal(created.actor_user_id, null);
+
+  const failingDb = openDb();
+  closeSession(failingDb, -50000);
+  failingDb.exec(`CREATE TRIGGER fail_fraud_finding_insert BEFORE INSERT ON fraud_findings BEGIN SELECT RAISE(ABORT, 'injected store failure'); END`);
+  assert.throws(() => runFraudScan(failingDb, { triggerType: 'manual', policy }), /scan failed/i);
+  const failed = failingDb.prepare("SELECT * FROM audit_events WHERE action = 'fraud.scan.failed'").get() as Record<string, unknown> | undefined;
+  assert.ok(failed);
+  assert.equal(failed.actor_user_id, null);
+});
+
+test('fraud health reports never-run failed complete and stale states without false-clean claims', () => {
+  const db = openDb();
+  const never = readFraudHealth(db, { serviceRunning: true, now: '2026-01-01T00:00:00.000Z' });
+  assert.equal(never.state, 'never_run');
+  assert.equal(never.healthy, false);
+
+  closeSession(db, -50000);
+  const completed = runFraudScan(db, { triggerType: 'manual', policy, now: '2026-01-01T00:01:00.000Z' });
+  const fresh = readFraudHealth(db, { serviceRunning: true, now: '2026-01-01T00:02:00.000Z' });
+  assert.equal(fresh.state, 'healthy');
+  assert.equal(fresh.lastSuccessfulScanRunId, completed.scanRunId);
+  const stale = readFraudHealth(db, { serviceRunning: true, now: '2026-01-01T00:05:01.000Z' });
+  assert.equal(stale.state, 'stale');
+  assert.equal(stale.healthy, false);
+
+  const failingDb = openDb();
+  closeSession(failingDb, -50000);
+  failingDb.exec(`CREATE TRIGGER fail_fraud_finding_insert BEFORE INSERT ON fraud_findings BEGIN SELECT RAISE(ABORT, 'injected store failure'); END`);
+  assert.throws(() => runFraudScan(failingDb, { triggerType: 'manual', policy, now: '2026-01-01T00:01:00.000Z' }), /scan failed/i);
+  const failed = readFraudHealth(failingDb, { serviceRunning: true, now: '2026-01-01T00:02:00.000Z' });
+  assert.equal(failed.state, 'failed');
+  assert.equal(failed.healthy, false);
+  assert.match(failed.errorSummary ?? '', /scan failed|injected/i);
 });

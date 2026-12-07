@@ -9,7 +9,7 @@ import {
   paymentEvidenceReportCounts,
   validateReviewSubmission,
   validateTombstoneSubmission,
-} from '../src/client/screens/admin/AttachmentsScreen.tsx';
+} from '../src/client/screens/admin/attachment-admin-model.ts';
 import type { AttachmentPaymentEvidenceReport, AuthMe } from '../src/client/types.ts';
 
 function reportFixture(): AttachmentPaymentEvidenceReport {

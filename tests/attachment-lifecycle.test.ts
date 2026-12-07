@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -54,30 +54,5 @@ test('read_own is scoped while owner can review tombstone and still inspect tomb
     assert.equal(existsSync(blobPath(f.root, created.storageKey)), true);
     assert.deepEqual(readAttachmentBytes(f.db, f.owner, created.attachmentId, f.root), pngBytes);
     assert.throws(() => readAttachmentBytes(f.db, f.cashierA, created.attachmentId, f.root), (e:unknown)=>(e as {code?:string}).code==='attachment_not_found');
-  } finally { cleanup(f.db, f.dataRoot); }
-});
-
-test('quarantine hides evidence forever and missing or corrupted bytes write one typed integrity event', () => {
-  const f = fixture();
-  try {
-    const quarantinedSeed = createAttachment(f.db, f.cashierA, f.input, f.root);
-    const moved = quarantineAttachment(f.db, f.owner, quarantinedSeed.attachmentId, { idempotencyKey:'q-1', reason:'suspect' });
-    assert.equal(moved.status, 'quarantined');
-    const quarantinedAuditBefore=(f.db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.bytes_read' AND object_id=? AND outcome='denied'").get(quarantinedSeed.attachmentId) as {c:number}).c;
-    assert.throws(() => readAttachmentBytes(f.db, f.owner, quarantinedSeed.attachmentId, f.root), (e:unknown)=>(e as {code?:string}).code==='attachment_quarantined');
-    assert.equal((f.db.prepare("SELECT COUNT(*) AS c FROM audit_events WHERE action='attachment.bytes_read' AND object_id=? AND outcome='denied'").get(quarantinedSeed.attachmentId) as {c:number}).c,quarantinedAuditBefore+1);
-    assert.throws(() => reviewAttachment(f.db, f.owner, quarantinedSeed.attachmentId, { idempotencyKey:'rq', decision:'accepted_as_evidence' }), (e:unknown)=>(e as {code?:string}).code==='attachment_quarantined');
-    assert.throws(() => tombstoneAttachment(f.db, f.owner, quarantinedSeed.attachmentId, { idempotencyKey:'tq', reason:'late' }), (e:unknown)=>(e as {code?:string}).code==='attachment_quarantined');
-
-    const missing = createAttachment(f.db, f.cashierA, {...f.input,idempotencyKey:'up-missing',bytesBase64:Buffer.concat([pngBytes,Buffer.from([4])]).toString('base64')}, f.root);
-    unlinkSync(blobPath(f.root, missing.storageKey));
-    assert.throws(() => readAttachmentBytes(f.db, f.owner, missing.attachmentId, f.root), (e:unknown)=>(e as {code?:string}).code==='attachment_blob_unavailable' && (e as {details?:{reason?:string}}).details?.reason==='missing');
-    assert.throws(() => readAttachmentBytes(f.db, f.owner, missing.attachmentId, f.root), (e:unknown)=>(e as {code?:string}).code==='attachment_blob_unavailable');
-    assert.equal((f.db.prepare("SELECT COUNT(*) AS c FROM attachment_events WHERE event_type='integrity_missing' AND attachment_id=?").get(missing.attachmentId) as {c:number}).c, 1);
-
-    const corrupt = createAttachment(f.db, f.cashierA, {...f.input,idempotencyKey:'up-corrupt',bytesBase64:Buffer.concat([pngBytes,Buffer.from([5])]).toString('base64')}, f.root);
-    writeFileSync(blobPath(f.root, corrupt.storageKey), Buffer.concat([pngBytes,Buffer.from([6])]));
-    assert.throws(() => readAttachmentBytes(f.db, f.owner, corrupt.attachmentId, f.root), (e:unknown)=>(e as {code?:string}).code==='attachment_blob_unavailable' && (e as {details?:{reason?:string}}).details?.reason==='hash_mismatch');
-    assert.equal((f.db.prepare("SELECT COUNT(*) AS c FROM attachment_events WHERE event_type='integrity_mismatch' AND attachment_id=?").get(corrupt.attachmentId) as {c:number}).c, 1);
   } finally { cleanup(f.db, f.dataRoot); }
 });

@@ -5,8 +5,9 @@ import { MIGRATION_0009 } from './bundle-out-guard-migration.ts';
 import { MIGRATION_0012 } from './opening-balance-rules-migration.ts';
 import { MIGRATION_0013 } from './customer-credit-migration.ts';
 import { MIGRATION_0014 } from './receivables-migration.ts';
+import { applyAttachmentMigration } from './attachment-migration.ts';
 
-export const SCHEMA_VERSION = 14;
+export const SCHEMA_VERSION = 15;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -649,11 +650,14 @@ function userVersion(db: DatabaseSync): number {
   return row?.user_version ?? 0;
 }
 
-export function applyMigrations(db: DatabaseSync): void {
+export function applyMigrations(db: DatabaseSync, targetVersion: number = SCHEMA_VERSION): void {
+  if (!Number.isInteger(targetVersion) || targetVersion < 1 || targetVersion > SCHEMA_VERSION) {
+    throw new Error(`invalid migration target version: ${String(targetVersion)}`);
+  }
   db.exec('PRAGMA busy_timeout = 1000');
   const currentVersion = userVersion(db);
-  if (currentVersion > SCHEMA_VERSION) throw new Error(`database schema ${currentVersion} is newer than supported ${SCHEMA_VERSION}`);
-  if (currentVersion === SCHEMA_VERSION) {
+  if (currentVersion > targetVersion) throw new Error(`database schema ${currentVersion} is newer than migration target ${targetVersion}`);
+  if (currentVersion === targetVersion) {
     db.exec('PRAGMA foreign_keys = ON');
     return;
   }
@@ -661,24 +665,25 @@ export function applyMigrations(db: DatabaseSync): void {
   db.exec('BEGIN IMMEDIATE');
   try {
     const versionInTransaction = userVersion(db);
-    if (versionInTransaction > SCHEMA_VERSION) throw new Error(`database schema ${versionInTransaction} is newer than supported ${SCHEMA_VERSION}`);
-    if (versionInTransaction < 1) db.exec(MIGRATION_0001);
-    if (versionInTransaction < 2) db.exec(MIGRATION_0002);
-    if (versionInTransaction < 3) db.exec(MIGRATION_0003);
-    if (versionInTransaction < 4) db.exec(MIGRATION_0004);
-    if (versionInTransaction < 5) db.exec(MIGRATION_0005);
-    if (versionInTransaction < 6) db.exec(MIGRATION_0006);
-    if (versionInTransaction < 7) db.exec(MIGRATION_0007);
-    if (versionInTransaction < 8) db.exec(MIGRATION_0008);
-    if (versionInTransaction < 9) db.exec(MIGRATION_0009);
-    if (versionInTransaction < 10) db.exec(MIGRATION_0010);
-    if (versionInTransaction < 11) db.exec(MIGRATION_0011);
-    if (versionInTransaction < 12) db.exec(MIGRATION_0012);
-    if (versionInTransaction < 13) db.exec(MIGRATION_0013);
-    if (versionInTransaction < 14) db.exec(MIGRATION_0014);
+    if (versionInTransaction > targetVersion) throw new Error(`database schema ${versionInTransaction} is newer than migration target ${targetVersion}`);
+    if (versionInTransaction < 1 && targetVersion >= 1) db.exec(MIGRATION_0001);
+    if (versionInTransaction < 2 && targetVersion >= 2) db.exec(MIGRATION_0002);
+    if (versionInTransaction < 3 && targetVersion >= 3) db.exec(MIGRATION_0003);
+    if (versionInTransaction < 4 && targetVersion >= 4) db.exec(MIGRATION_0004);
+    if (versionInTransaction < 5 && targetVersion >= 5) db.exec(MIGRATION_0005);
+    if (versionInTransaction < 6 && targetVersion >= 6) db.exec(MIGRATION_0006);
+    if (versionInTransaction < 7 && targetVersion >= 7) db.exec(MIGRATION_0007);
+    if (versionInTransaction < 8 && targetVersion >= 8) db.exec(MIGRATION_0008);
+    if (versionInTransaction < 9 && targetVersion >= 9) db.exec(MIGRATION_0009);
+    if (versionInTransaction < 10 && targetVersion >= 10) db.exec(MIGRATION_0010);
+    if (versionInTransaction < 11 && targetVersion >= 11) db.exec(MIGRATION_0011);
+    if (versionInTransaction < 12 && targetVersion >= 12) db.exec(MIGRATION_0012);
+    if (versionInTransaction < 13 && targetVersion >= 13) db.exec(MIGRATION_0013);
+    if (versionInTransaction < 14 && targetVersion >= 14) db.exec(MIGRATION_0014);
+    if (versionInTransaction < 15 && targetVersion >= 15) applyAttachmentMigration(db);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
-    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+    db.exec(`PRAGMA user_version = ${targetVersion}`);
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');

@@ -87,8 +87,8 @@ function seedReceivables(db: DatabaseSync): void {
 
 test('schema v14 creates exact receivable foundation objects without new REAL money columns', () => {
   const db = openDb();
-  assert.equal(SCHEMA_VERSION, 14);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 14);
+  assert.equal(SCHEMA_VERSION, 15);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 15);
   for (const table of [
     'receivable_documents',
     'receivable_payment_documents',

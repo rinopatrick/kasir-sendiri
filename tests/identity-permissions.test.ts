@@ -32,6 +32,7 @@ const EXPECTED_PERMISSION_KEYS = [
   'inventory.transfer.read', 'inventory.transfer.create',
   'inventory.purchase.create', 'inventory.adjust.create', 'inventory.reversal.create', 'inventory.negative_stock.override',
   'payment.bank.read', 'payment.bank.manage',
+  'attachment.create', 'attachment.read_own', 'attachment.read', 'attachment.review', 'attachment.tombstone', 'attachment.quarantine', 'attachment.purge',
   'drawer.read', 'drawer.open', 'drawer.close', 'drawer.close_other',
   'sale.create', 'sale.price_override', 'sale.credit_create', 'sale.credit_due_date.override',
   'approval.request', 'approval.read', 'approval.decide.sale.price_override', 'approval.decide.sale.credit_create',
@@ -71,6 +72,7 @@ const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
   'sale.price_override',
   'sale.credit_create',
   'sale.credit_due_date.override',
+  'attachment.create', 'attachment.read_own', 'attachment.read', 'attachment.review', 'attachment.tombstone', 'attachment.quarantine',
   'piutang.reminder.view',
   'piutang.read',
   'piutang.followup.create',
@@ -105,6 +107,7 @@ const CASHIER_KEYS = [
   'payment.bank.read',
   'drawer.read', 'drawer.open', 'drawer.close',
   'sale.create',
+  'attachment.create', 'attachment.read_own',
   'approval.request',
   'customer.read', 'customer.inline_create', 'customer.credit_evaluation.create',
 ];
@@ -279,6 +282,8 @@ test('PIN session allowed key registry is the exact owner-approved POS scope', (
     'drawer.open',
     'drawer.close',
     'sale.create',
+    'attachment.create',
+    'attachment.read_own',
     'approval.request',
     'customer.read',
     'customer.inline_create',
@@ -301,6 +306,13 @@ test('permission registry contains the exact keys route registries and metadata 
     { method: 'POST', path: '/api/drawer/open', permission: 'drawer.open' },
     { method: 'POST', path: '/api/drawer/close', permission: 'drawer.close' },
     { method: 'POST', path: '/api/sales', permission: 'sale.create' },
+    { method: 'POST', path: '/api/attachments', permission: 'attachment.create' },
+    { method: 'GET', path: '/api/attachments', permission: 'attachment.read_own' },
+    { method: 'GET', path: '/api/attachments/:id', permission: 'attachment.read_own' },
+    { method: 'GET', path: '/api/attachments/:id/bytes', permission: 'attachment.read_own' },
+    { method: 'POST', path: '/api/attachments/:id/review', permission: 'attachment.review' },
+    { method: 'POST', path: '/api/attachments/:id/tombstone', permission: 'attachment.tombstone' },
+    { method: 'POST', path: '/api/attachments/:id/quarantine', permission: 'attachment.quarantine' },
   { method: 'GET', path: '/api/backups', permission: 'backup.read' },
   { method: 'POST', path: '/api/backups', permission: 'backup.create' },
   { method: 'POST', path: '/api/backups/:id/verify', permission: 'backup.verify' },
@@ -410,10 +422,11 @@ test('permission registry contains the exact keys route registries and metadata 
     'auth.user.manage', 'auth.role.manage', 'auth.permission.manage', 'auth.device.manage', 'auth.config.manage',
     'auth.session.revoke_other', 'audit.read', 'audit.export', 'approval.decide.sale.price_override',
     'payment.bank.manage', 'inventory.adjust.create', 'inventory.reversal.create', 'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore',
+    'attachment.read', 'attachment.review', 'attachment.tombstone', 'attachment.quarantine',
   ]) {
     assert.equal(definitions.get(key)?.remoteRestricted, true, `${key} must be remote restricted`);
   }
-  for (const key of ['sale.create', 'inventory.stock.read', 'inventory.transfer.create', 'drawer.open']) {
+  for (const key of ['sale.create', 'inventory.stock.read', 'inventory.transfer.create', 'drawer.open', 'attachment.create', 'attachment.read_own']) {
     assert.equal(definitions.get(key)?.remoteRestricted, false, `${key} is operational and not automatically remote restricted`);
   }
 
@@ -614,6 +627,7 @@ test('internal surface registry explicitly models permissioned and justified unp
   }));
   assert.deepEqual(summary, [
     { category: 'read-model', surface: 'read-model:inventory-cost-visibility', permission: 'inventory.cost.read' },
+    { category: 'domain', surface: 'domain:attachment.sensitive-read', permission: 'attachment.read' },
     { category: 'domain', surface: 'domain:inventory.purchase.create', permission: 'inventory.purchase.create' },
     { category: 'domain', surface: 'domain:inventory.adjust.create', permission: 'inventory.adjust.create' },
     { category: 'domain', surface: 'domain:inventory.reversal.create', permission: 'inventory.reversal.create' },

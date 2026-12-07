@@ -60,6 +60,7 @@ export interface RouteResult {
   body?: unknown;
   headers?: Record<string, string>;
   cookies?: RouteCookie[];
+  binaryBody?: Uint8Array;
 }
 
 export type RouteHandler = (context: RouteContext) => unknown | Promise<unknown>;
@@ -86,6 +87,8 @@ export interface RouteDefinition {
    * handler can execute.
    */
   location?: RouteLocationSelector;
+  maxBodyBytes?: number;
+  bodyTooLargeCode?: string;
 }
 
 export class ApiError extends Error {
@@ -144,6 +147,8 @@ function assertValidRoute(route: RouteDefinition, seen: Set<string>): void {
   if (typeof route.handler !== 'function') throw new TypeError('route handler must be a function');
   if (route.location !== undefined && typeof route.location !== 'function') throw new TypeError('route location selector must be a function');
   if (route.location !== undefined && route.auth !== 'required') throw new TypeError('public routes cannot declare location selectors');
+  if (route.maxBodyBytes !== undefined && (!Number.isSafeInteger(route.maxBodyBytes) || route.maxBodyBytes < 1 || route.maxBodyBytes > 4 * 1024 * 1024)) throw new TypeError('route maxBodyBytes must be an integer up to 4 MiB');
+  if (route.bodyTooLargeCode !== undefined && !/^[a-z0-9_]+$/.test(route.bodyTooLargeCode)) throw new TypeError('route bodyTooLargeCode must be a safe error code');
   const key = `${route.method} ${route.path}`;
   if (seen.has(key)) throw new TypeError(`duplicate route: ${key}`);
   seen.add(key);
@@ -232,13 +237,15 @@ function parseCookies(request: IncomingMessage): Map<string, string> {
   return cookies;
 }
 
-async function readJsonBody(request: IncomingMessage): Promise<unknown> {
+async function readJsonBody(request: IncomingMessage, maxBytes = MAX_JSON_BODY_BYTES, tooLargeCode = 'request_too_large'): Promise<unknown> {
+  const declared = headerValue(request.headers['content-length']);
+  if (declared !== null && /^[0-9]+$/.test(declared) && Number(declared) > maxBytes) throw new ApiError(413, tooLargeCode, 'request body too large');
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of request) {
     const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     size += buffer.length;
-    if (size > MAX_JSON_BODY_BYTES) throw new ApiError(413, 'request_too_large', 'request body too large');
+    if (size > maxBytes) throw new ApiError(413, tooLargeCode, 'request body too large');
     chunks.push(buffer);
   }
   if (size === 0) return undefined;
@@ -246,7 +253,7 @@ async function readJsonBody(request: IncomingMessage): Promise<unknown> {
   try {
     return JSON.parse(text) as unknown;
   } catch {
-    throw new ApiError(400, 'invalid_json', 'invalid JSON body');
+    throw new ApiError(400, 'invalid_request', 'invalid JSON body');
   }
 }
 
@@ -487,10 +494,17 @@ function normalizeHandlerResult(result: unknown): Required<Pick<RouteResult, 'st
         body: candidate.body,
         headers: candidate.headers,
         cookies: candidate.cookies,
+        binaryBody: candidate.binaryBody,
       };
     }
   }
   return { status: 200, body: result };
+}
+
+function writeBinary(response: ServerResponse, status: number, bytes: Uint8Array, headers: Record<string,string> = {}): void {
+  if (response.writableEnded) return;
+  response.writeHead(status, { 'content-length': bytes.byteLength, ...headers });
+  response.end(Buffer.from(bytes));
 }
 
 function sendError(response: ServerResponse, error: unknown): void {
@@ -526,7 +540,7 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
       }
       const { route, params } = matched;
       enforceMutationTransportGates(db, route, request, networkContext, unauthenticatedAuditLimiter);
-      const body = await readJsonBody(request);
+      const body = await readJsonBody(request, route.maxBodyBytes ?? MAX_JSON_BODY_BYTES, route.bodyTooLargeCode ?? 'request_too_large');
       const cookies = parseCookies(request);
       const sessionToken = cookies.get(SESSION_COOKIE) ?? null;
       const deviceSecret = cookies.get(DEVICE_COOKIE) ?? null;
@@ -641,7 +655,8 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
         deviceSecret,
       }));
       const serializedCookies = (result.cookies ?? []).map((cookie) => serializeCookie(cookie, networkContext.transport));
-      writeJson(response, result.status, result.body, result.headers, serializedCookies);
+      if (result.binaryBody !== undefined) writeBinary(response, result.status, result.binaryBody, result.headers);
+      else writeJson(response, result.status, result.body, result.headers, serializedCookies);
     })().catch((error) => {
       sendError(response, error);
     });

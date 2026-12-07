@@ -39,6 +39,7 @@ import { PostingPermissionError, type Actor, type PostingAuditContext, type Post
 import { buildSalePriceOverrideApprovalInput, closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, SaleApprovalRequiredError, SaleCreditApprovalRequiredError, SaleCreditPolicyBlockedError, SalePolicyDeniedError, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { postExactSaleDocument, type ExactSaleDocumentLineInput, type ExactSaleDocumentPaymentInput, type SaleCreditContractInput } from '../receivables/sale-credit.ts';
 import { receivablesRoutes } from './receivables-routes.ts';
+import { attachmentRoutes } from './attachment-routes.ts';
 import { parseExactDecimal } from '../lib/exact-number.ts';
 import { exactValuesEqual, formatMoneyMinorString, formatPercentString, formatQuantityString, moneyMinorFromExactDecimal, parseMoneyMinorString, parsePercentString, parseQuantityString, percentFromExactDecimal, quantityFromExactDecimal } from '../lib/exact-values.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
@@ -2523,6 +2524,7 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('POST', '/api/drawer/close', 'drawer.close', true, handleCloseDrawer, drawerCloseLocationSelector),
     requiredRoute('POST', '/api/sales', 'sale.create', true, handleSale, bodyLocationSelector('locationId')),
     ...customerCreditRoutes(),
+    ...attachmentRoutes(),
   ];
 }
 

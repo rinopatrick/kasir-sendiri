@@ -13,7 +13,7 @@ test('schema exposes accounting tables and next user version', () => {
   const db = openDb();
   const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
   assert.equal(version.user_version, SCHEMA_VERSION);
-  assert.equal(SCHEMA_VERSION, 15);
+  assert.equal(SCHEMA_VERSION, 18);
   for (const table of [
     'accounting_accounts',
     'accounting_journal_entries',

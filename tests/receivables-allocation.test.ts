@@ -49,6 +49,18 @@ test('calculatePaymentTotals rejects zero negative cross-customer credit-channel
   assert.throws(() => calculatePaymentTotals({ ...valid, tenders: [{ channelCode: 'cash', grossMinor: 1000, changeMinor: '0' }] }), /number|exact money/i);
 });
 
+
+test('calculatePaymentTotals validates aggregate outstanding per invoice across repeated allocation lines', () => {
+  assert.throws(() => calculatePaymentTotals({
+    customerId: 'customer-1',
+    tenders: [{ channelCode: 'cash', grossMinor: '1200', changeMinor: '0' }],
+    allocations: [
+      { receivableId: 'inv-1', customerId: 'customer-1', amountMinor: '600', outstandingBeforeMinor: '1000' },
+      { receivableId: 'inv-1', customerId: 'customer-1', amountMinor: '600', outstandingBeforeMinor: '1000' },
+    ],
+  }), /over-allocation|exceeds outstanding/i);
+});
+
 test('calculatePaymentTotals rejects over-allocation and tender change larger than gross', () => {
   assert.throws(() => calculatePaymentTotals({
     customerId: 'customer-1',
@@ -86,6 +98,7 @@ test('deriveOutstanding rejects negative outstanding excess reversal and partial
   assert.throws(() => deriveOutstanding({ initialOutstandingMinor: '1000', paymentAllocations: ['1001'] }), /negative outstanding/i);
   assert.throws(() => deriveOutstanding({ initialOutstandingMinor: '1000', paymentAllocations: ['500'], reversalAllocations: ['501'] }), /reversal.*payment|negative outstanding/i);
   assert.throws(() => deriveOutstanding({ initialOutstandingMinor: '1000', cancelledAmountMinor: '999' }), /full cancellation|equal outstanding/i);
+  assert.throws(() => deriveOutstanding({ initialOutstandingMinor: '1000', paymentAllocations: ['500'], cancelledAmountMinor: '500' }), /net positive payment|before payment/i);
   const cancelled = deriveOutstanding({ initialOutstandingMinor: '1000', cancelledAmountMinor: '1000' });
   assert.equal(cancelled.outstandingMinor.units, 0n);
   assert.equal(cancelled.derivedStatus, 'cancelled');

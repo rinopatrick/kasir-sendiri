@@ -153,6 +153,12 @@ CREATE TRIGGER receivable_tenders_validate_insert BEFORE INSERT ON receivable_pa
   WHERE COALESCE((SELECT usable_for_receivable_payment FROM payment_channels WHERE code = NEW.channel_code), 0) <> 1;
 END;
 
+CREATE TRIGGER receivable_payment_reversal_target_validate BEFORE INSERT ON receivable_payment_documents
+WHEN NEW.document_kind = 'reversal' BEGIN
+  SELECT RAISE(ABORT, 'reversal target must be the original payment document')
+  WHERE (SELECT document_kind FROM receivable_payment_documents WHERE id = NEW.reversal_of_payment_id) <> 'payment';
+END;
+
 CREATE TRIGGER receivable_allocations_validate_insert BEFORE INSERT ON receivable_payment_allocations BEGIN
   SELECT RAISE(ABORT, 'receivable allocation customer mismatch')
   WHERE (SELECT customer_id FROM receivable_documents WHERE id = NEW.receivable_id) <>
@@ -185,6 +191,12 @@ CREATE TRIGGER receivable_allocations_guard_amounts BEFORE INSERT ON receivable_
 END;
 
 CREATE TRIGGER receivable_cancellation_validate_insert BEFORE INSERT ON receivable_document_cancellations BEGIN
+  SELECT RAISE(ABORT, 'receivable cancellation forbidden after net positive payment')
+  WHERE COALESCE((
+    SELECT SUM(CASE WHEN pa.allocation_type = 'payment' THEN pa.amount_minor ELSE -pa.amount_minor END)
+    FROM receivable_payment_allocations pa
+    WHERE pa.receivable_id = NEW.receivable_id
+  ), 0) > 0;
   SELECT RAISE(ABORT, 'receivable cancellation amount must equal outstanding')
   WHERE NEW.cancelled_amount_minor <> (
     SELECT rd.initial_outstanding_minor - COALESCE((

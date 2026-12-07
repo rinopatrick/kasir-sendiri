@@ -178,6 +178,35 @@ test('outstanding and reminder projections derive payment reversal paid and canc
   db.close();
 });
 
+
+test('schema v14 prevents reversal documents themselves from becoming reversal targets', () => {
+  const db = openDb();
+  seedReceivables(db);
+  insertJournal(db, 'journal-rev-of-rev', 'journal-rev-of-rev');
+  assert.throws(() => db.prepare(`
+    INSERT INTO receivable_payment_documents(
+      id, payment_no, customer_id, document_kind, reversal_of_payment_id, collection_context, received_at, location_id, device_id,
+      overpayment_outcome, total_tendered_minor, cash_change_minor, total_allocated_minor,
+      journal_id, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES ('rev-of-rev', 'PTG-RR1', 'customer-1', 'reversal', 'rev-1', 'counter', '2026-01-07', 1, 'device-1', 'none', 1000, 0, 1000, 'journal-rev-of-rev', 'user-owner', 'device-1', 'rev-of-rev-key')
+  `).run(), /original payment|reversal target|reversal document/i);
+  db.close();
+});
+
+
+test('schema v14 rejects cancellation while an invoice still has net positive payment allocation', () => {
+  const db = openDb();
+  seedReceivables(db);
+  insertJournal(db, 'journal-cancel-net-paid', 'journal-cancel-net-paid');
+  assert.throws(() => db.prepare(`
+    INSERT INTO receivable_document_cancellations(
+      id, receivable_id, source_reversal_type, source_reversal_id, cancelled_amount_minor, reason,
+      journal_id, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES ('cancel-net-paid', 'inv-1', 'sale_reversal', 'sale-reversal-net-paid', 7000, 'must be blocked after payment', 'journal-cancel-net-paid', 'user-owner', 'device-1', 'cancel-net-paid-key')
+  `).run(), /net positive payment|before payment|cancel/i);
+  db.close();
+});
+
 test('schema v14 versions sale posting rules and seeds payment rule sets fail-closed by slot', () => {
   const db = openDb();
   const sale = db.prepare("SELECT id, version, status FROM accounting_posting_rule_sets WHERE source_type = 'sale' AND status = 'active'").get() as Record<string, unknown>;

@@ -89,6 +89,7 @@ export function calculatePaymentTotals(input: CalculatePaymentTotalsInput): Rece
   }
 
   const allocationValues: MoneyMinor[] = [];
+  const allocationsByReceivable = new Map<string, { total: MoneyMinor; outstanding: MoneyMinor }>();
   for (const [index, allocation] of input.allocations.entries()) {
     const label = `allocations[${index}]`;
     text(allocation.receivableId, `${label}.receivableId`);
@@ -98,7 +99,16 @@ export function calculatePaymentTotals(input: CalculatePaymentTotalsInput): Rece
     positive(amount, `${label}.amountMinor`);
     positive(outstanding, `${label}.outstandingBeforeMinor`);
     if (compareExactValues(amount, outstanding) > 0) throw new Error('allocation over-allocation exceeds outstanding');
+    const existing = allocationsByReceivable.get(allocation.receivableId);
+    if (existing === undefined) allocationsByReceivable.set(allocation.receivableId, { total: amount, outstanding });
+    else {
+      if (!exactValuesEqual(existing.outstanding, outstanding)) throw new Error('allocation outstanding snapshot conflict for receivable');
+      existing.total = addExactValues(existing.total, amount);
+    }
     allocationValues.push(amount);
+  }
+  for (const aggregate of allocationsByReceivable.values()) {
+    if (compareExactValues(aggregate.total, aggregate.outstanding) > 0) throw new Error('allocation over-allocation exceeds outstanding');
   }
 
   const totalTenderedMinor = sum(grossValues);
@@ -139,6 +149,9 @@ export function deriveOutstanding(input: OutstandingDerivationInput): Outstandin
     ? ZERO
     : parseReceivableMoneyMinor(input.cancelledAmountMinor, 'cancelledAmountMinor');
   nonNegative(cancellation, 'cancelledAmountMinor');
+  if (compareExactValues(cancellation, ZERO) > 0 && compareExactValues(allocated, ZERO) > 0) {
+    throw new Error('cancellation is forbidden after net positive payment before reversal restores the invoice');
+  }
   if (compareExactValues(cancellation, ZERO) > 0 && !exactValuesEqual(cancellation, beforeCancellation)) {
     throw new Error('cancellation must be a full cancellation equal to outstanding before cancellation');
   }

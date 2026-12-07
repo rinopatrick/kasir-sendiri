@@ -120,3 +120,16 @@ test('fraud health reports never-run failed complete and stale states without fa
   assert.equal(failed.healthy, false);
   assert.match(failed.errorSummary ?? '', /scan failed|injected/i);
 });
+
+
+test('scan completion update failure rolls back findings checkpoint and run completion atomically', () => {
+  const db = openDb();
+  closeSession(db, -50000);
+  db.exec(`CREATE TRIGGER fail_scan_complete BEFORE UPDATE ON fraud_scan_runs WHEN NEW.status = 'complete' BEGIN SELECT RAISE(ABORT, 'injected completion failure'); END`);
+  assert.throws(() => runFraudScan(db, { triggerType: 'manual', policy }), /completion failure|scan failed/i);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM fraud_findings').get() as { count: number }).count, 0);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM fraud_checkpoints').get() as { count: number }).count, 0);
+  const run = db.prepare('SELECT status, coverage FROM fraud_scan_runs ORDER BY id DESC LIMIT 1').get() as Record<string, unknown>;
+  assert.equal(String(run.status), 'failed');
+  assert.equal(String(run.coverage), 'unavailable');
+});

@@ -546,6 +546,8 @@ function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, findin
       updated_at = excluded.updated_at`).run(
       SCAN_RULE_ID, SCAN_RULE_VERSION, GENERATION, highwater.audit, highwater.movement, highwater.payment, highwater.cashSession, scanRunId, detectedAt,
     );
+    db.prepare("UPDATE fraud_scan_runs SET status = 'complete', completed_at = ?, coverage = ?, audit_highwater_id = ?, movement_highwater_id = ?, payment_allocation_highwater_id = ?, cash_session_highwater_id = ? WHERE id = ?")
+      .run(detectedAt, coverage, highwater.audit, highwater.movement, highwater.payment, highwater.cashSession, scanRunId);
     db.exec('COMMIT');
     return { inserted, duplicates };
   } catch (error) {
@@ -591,8 +593,6 @@ export function runFraudScan(db: DatabaseSync, input: { triggerType: 'startup' |
       ...evaluateAf06(facts, input.policy),
     ];
     const persisted = insertFindingsAndCheckpoint(db, scanRunId, findings, facts.highwater, coverage, now);
-    db.prepare("UPDATE fraud_scan_runs SET status = 'complete', completed_at = ?, coverage = ?, audit_highwater_id = ?, movement_highwater_id = ?, payment_allocation_highwater_id = ?, cash_session_highwater_id = ? WHERE id = ?")
-      .run(now, coverage, facts.highwater.audit, facts.highwater.movement, facts.highwater.payment, facts.highwater.cashSession, scanRunId);
     return {
       scanRunId, coverage, ...(coverageReason === undefined ? {} : { coverageReason }),
       insertedFindings: persisted.inserted, duplicateFindings: persisted.duplicates,

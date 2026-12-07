@@ -383,9 +383,80 @@ function assertCanonicalSaleCreditPayload(payload: Record<string, unknown>, acti
   assertCanonicalNonEmptyString(payload.cashierUserId, 'cashierUserId');
 }
 
+
+const OPNAME_REASON_CODES = Object.freeze(['rusak', 'hilang', 'expired', 'koreksi_admin', 'selisih_opname', 'selisih_transfer', 'lainnya']);
+const OPNAME_POST_PAYLOAD_KEYS = ['actionType', 'sessionId', 'documentNo', 'locationId', 'sessionVersion', 'reviewPayloadHash', 'lineCount', 'nonZeroAdjustmentCount', 'totalAbsoluteVarianceMinor', 'reason'] as const;
+const ADJUSTMENT_CREATE_PAYLOAD_KEYS = ['actionType', 'itemId', 'locationId', 'qtyExact', 'unitCostMinor', 'amountMinor', 'reasonCode', 'note'] as const;
+const ADJUSTMENT_REVERSE_PAYLOAD_KEYS = ['actionType', 'adjustmentId', 'documentNo', 'movementId', 'qtyExact', 'unitCostMinor', 'amountMinor', 'reasonCode', 'note'] as const;
+
+function assertCanonicalNonNegativeInteger(value: unknown, label: string): void {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new TypeError(`approval payload ${label} must be a nonnegative integer`);
+  }
+}
+
+function assertCanonicalQuantityScale6Text(value: unknown, label: string): void {
+  if (typeof value !== 'string' || !/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?$/.test(value)) {
+    throw new TypeError(`approval payload ${label} must be canonical scale-6 decimal text`);
+  }
+  const digits = value.replace(/^-/, '').replace('.', '').replace(/^[0]+/, '');
+  if (digits.length === 0) throw new TypeError(`approval payload ${label} must be non-zero`);
+}
+
+function assertCanonicalOpnameReasonCode(value: unknown, label: string): void {
+  if (typeof value !== 'string' || !OPNAME_REASON_CODES.includes(value)) {
+    throw new TypeError(`approval payload ${label} invalid`);
+  }
+}
+
+function assertCanonicalOpnamePostPayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, OPNAME_POST_PAYLOAD_KEYS, 'stock opname posting action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  assertCanonicalNonEmptyString(payload.sessionId, 'sessionId');
+  assertCanonicalNonEmptyString(payload.documentNo, 'documentNo');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  assertCanonicalPositiveInteger(payload.sessionVersion, 'sessionVersion');
+  if (typeof payload.reviewPayloadHash !== 'string' || !/^[0-9a-f]{64}$/.test(payload.reviewPayloadHash)) {
+    throw new TypeError('approval payload reviewPayloadHash invalid');
+  }
+  assertCanonicalPositiveInteger(payload.lineCount, 'lineCount');
+  assertCanonicalNonNegativeInteger(payload.nonZeroAdjustmentCount, 'nonZeroAdjustmentCount');
+  if (Number(payload.nonZeroAdjustmentCount) > Number(payload.lineCount)) throw new TypeError('approval payload nonZeroAdjustmentCount invalid');
+  assertCanonicalNonNegativeIntegerMinorText(payload.totalAbsoluteVarianceMinor, 'totalAbsoluteVarianceMinor');
+  assertCanonicalNonEmptyString(payload.reason, 'reason');
+}
+
+function assertCanonicalAdjustmentCreatePayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, ADJUSTMENT_CREATE_PAYLOAD_KEYS, 'inventory adjustment create action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  assertCanonicalPositiveInteger(payload.itemId, 'itemId');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  assertCanonicalQuantityScale6Text(payload.qtyExact, 'qtyExact');
+  assertCanonicalNonNegativeIntegerMinorText(payload.unitCostMinor, 'unitCostMinor');
+  assertCanonicalNonNegativeIntegerMinorText(payload.amountMinor, 'amountMinor');
+  assertCanonicalOpnameReasonCode(payload.reasonCode, 'reasonCode');
+  assertCanonicalNonEmptyString(payload.note, 'note');
+}
+
+function assertCanonicalAdjustmentReversePayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, ADJUSTMENT_REVERSE_PAYLOAD_KEYS, 'inventory adjustment reversal action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  assertCanonicalNonEmptyString(payload.adjustmentId, 'adjustmentId');
+  assertCanonicalNonEmptyString(payload.documentNo, 'documentNo');
+  assertCanonicalPositiveInteger(payload.movementId, 'movementId');
+  assertCanonicalQuantityScale6Text(payload.qtyExact, 'qtyExact');
+  assertCanonicalNonNegativeIntegerMinorText(payload.unitCostMinor, 'unitCostMinor');
+  assertCanonicalNonNegativeIntegerMinorText(payload.amountMinor, 'amountMinor');
+  assertCanonicalOpnameReasonCode(payload.reasonCode, 'reasonCode');
+  assertCanonicalNonEmptyString(payload.note, 'note');
+}
+
 const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': assertCanonicalSalePriceOverridePayload,
   'sale.credit_create': assertCanonicalSaleCreditPayload,
+  'inventory.opname.post': assertCanonicalOpnamePostPayload,
+  'inventory.adjustment.create': assertCanonicalAdjustmentCreatePayload,
+  'inventory.adjustment.reverse': assertCanonicalAdjustmentReversePayload,
   'accounting.journal.reverse': assertCanonicalAccountingJournalPayload,
   'accounting.journal.correct': assertCanonicalAccountingJournalPayload,
   'accounting.drawer_variance_decision': assertCanonicalDrawerVariancePayload,

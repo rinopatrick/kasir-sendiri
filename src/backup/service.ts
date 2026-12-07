@@ -1,11 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, resolve, join, relative, sep } from 'node:path';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_VERSION } from '../db/schema.ts';
 import { requireCapability } from '../identity/authorization.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
+import { canonicalExistingLocalPath as sharedCanonicalExistingLocalPath, prepareContainedDirectory as sharedPrepareContainedDirectory, type LocalPathFailure } from '../lib/local-paths.ts';
 import type { ActorContext } from '../identity/types.ts';
 
 export class BackupError extends Error {
@@ -390,93 +391,16 @@ function mapCopy(row: Record<string, unknown>): BackupCopy {
   };
 }
 
-function hasRemotePathSyntax(path: string): boolean {
-  if (path.charCodeAt(0) === 92 || path.startsWith('//')) return true;
-  const scheme = /^[A-Za-z][A-Za-z0-9+.-]*:/.exec(path);
-  if (scheme !== null) {
-    const windowsDrive = scheme[0].length === 2 && (path.charCodeAt(2) === 92 || path[2] === '/');
-    if (!windowsDrive) return true;
-  }
-  return false;
-}
-
-function assertLocalWorkingPath(path: string): string {
-  if (path.trim().length === 0 || path.includes('\0')) fail('invalid_backup_path', 'backup path must be a non-empty local path without NUL');
-  if (hasRemotePathSyntax(path)) fail('remote_path_refused', 'backup artifacts must remain on local working media; network paths are refused');
-  const resolved = resolve(path);
-  if (hasRemotePathSyntax(resolved)) fail('remote_path_refused', 'backup artifacts must remain on local working media; network paths are refused');
-  if (!isAbsolute(resolved)) fail('invalid_backup_path', 'backup artifacts require an absolute local path');
-  return resolved;
-}
-
-function canonicalizePathLenient(path: string): string {
-  if (existsSync(path)) {
-    try {
-      return realpathSync(path);
-    } catch (error) {
-      fail('invalid_backup_path', `backup path cannot be canonicalized: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
-  const parent = dirname(path);
-  if (parent === path) fail('invalid_backup_path', 'backup path has no existing local filesystem root');
-  return join(canonicalizePathLenient(parent), basename(path));
-}
-
-function assertCanonicalLocalPath(path: string): void {
-  if (hasRemotePathSyntax(path)) fail('remote_path_refused', 'canonical backup artifact path is remote; network paths are refused');
-  if (!isAbsolute(path)) fail('invalid_backup_path', 'canonical backup artifact path is not absolute');
-}
+const backupPathFailure: LocalPathFailure = (code, message) => {
+  fail(code === 'invalid_local_path' ? 'invalid_backup_path' : code, message);
+};
 
 function canonicalExistingLocalPath(path: string): string {
-  const lexical = assertLocalWorkingPath(path);
-  const canonical = realpathSync(lexical);
-  assertCanonicalLocalPath(canonical);
-  return canonical;
-}
-
-function samePath(left: string, right: string): boolean {
-  return process.platform === 'win32' ? left.toLowerCase() === right.toLowerCase() : left === right;
-}
-
-function pathWithin(root: string, candidate: string): boolean {
-  const comparableRoot = process.platform === 'win32' ? root.toLowerCase() : root;
-  const comparableCandidate = process.platform === 'win32' ? candidate.toLowerCase() : candidate;
-  const rel = relative(comparableRoot, comparableCandidate);
-  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
-}
-
-function pathBelow(root: string, candidate: string): boolean {
-  return pathWithin(root, candidate) && !samePath(root, candidate);
+  return sharedCanonicalExistingLocalPath(path, backupPathFailure, 'backup');
 }
 
 function prepareContainedDirectory(rootInput: string, childSegment: string): string {
-  if (childSegment === '' || childSegment === '.' || childSegment === '..' || childSegment !== basename(childSegment)) {
-    fail('invalid_backup_path', 'backup artifact directory segment is invalid');
-  }
-  const lexicalRoot = assertLocalWorkingPath(rootInput);
-  const prospectiveRoot = canonicalizePathLenient(lexicalRoot);
-  assertCanonicalLocalPath(prospectiveRoot);
-  if (!pathWithin(lexicalRoot, prospectiveRoot)) fail('path_escape_refused', 'symlink, junction, or reparse point escapes the caller-supplied local backup root');
-  mkdirSync(prospectiveRoot, { recursive: true });
-  let root: string;
-  try {
-    root = realpathSync(prospectiveRoot);
-  } catch (error) {
-    fail('invalid_backup_path', `backup root cannot be canonicalized: ${error instanceof Error ? error.message : String(error)}`);
-  }
-  assertCanonicalLocalPath(root);
-  if (!samePath(root, prospectiveRoot)) fail('path_escape_refused', 'backup root changed while canonicalizing; symlink or reparse escape refused');
-  const intendedDirectory = join(root, childSegment);
-  mkdirSync(intendedDirectory, { recursive: true });
-  let directory: string;
-  try {
-    directory = realpathSync(intendedDirectory);
-  } catch (error) {
-    fail('invalid_backup_path', `backup artifact directory cannot be canonicalized: ${error instanceof Error ? error.message : String(error)}`);
-  }
-  assertCanonicalLocalPath(directory);
-  if (!pathBelow(root, directory)) fail('path_escape_refused', 'symlink, junction, or reparse point escapes the approved local backup root');
-  return directory;
+  return sharedPrepareContainedDirectory(rootInput, childSegment, backupPathFailure, 'backup');
 }
 
 export function copyBackupToLocalDirectory(

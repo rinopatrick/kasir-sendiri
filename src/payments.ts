@@ -512,6 +512,17 @@ function minorUnitsOfLegacyMoney(value: number): bigint {
   return decimal.coefficient * (10n ** BigInt(2 - decimal.scale));
 }
 
+function exactOrLegacyMinor(value: number, exactMinor: bigint | null, label: string): bigint {
+  if (exactMinor === null) return minorUnitsOfLegacyMoney(value);
+  try {
+    const legacyMinor = minorUnitsOfLegacyMoney(value);
+    if (legacyMinor !== exactMinor) throw new Error(`${label} legacy money conflicts with exact evidence`);
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('conflicts with exact evidence')) throw error;
+  }
+  return exactMinor;
+}
+
 function assertExactSaleInputMatchesLegacy(input: SaleDocumentInput): void {
   const exact = input.exactInput;
   if (exact === undefined) return;
@@ -947,12 +958,36 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
 }
 
 
-export function expectedDrawerCashMinor(db: DatabaseSync, sessionId: number): bigint {
+export interface DrawerCashComponentsMinor {
+  readonly openingFloatMinor: bigint;
+  readonly saleCashEffectMinor: bigint;
+  readonly receivablePaymentCashEffectMinor: bigint;
+  readonly receivableReversalCashEffectMinor: bigint;
+  readonly refundCashEffectMinor: bigint;
+  readonly salesReturnReversalCashEffectMinor: bigint;
+  readonly movementMinor: bigint;
+  readonly expectedMinor: bigint;
+}
+
+function sqliteMinor(value: number | bigint, label: string): bigint {
+  if (typeof value === 'bigint') return value;
+  if (Number.isSafeInteger(value)) return BigInt(value);
+  throw new Error(`${label} is not exact integer minor evidence`);
+}
+
+export function expectedDrawerCashComponentsMinor(db: DatabaseSync, sessionId: number): DrawerCashComponentsMinor {
   const session = db.prepare('SELECT opening_float AS openingFloat FROM cash_sessions WHERE id = ?').get(sessionId) as { openingFloat: number } | undefined;
   if (!session) throw new Error('drawer session not found');
   const minorOf = minorUnitsOfLegacyMoney;
 
-  let exact = minorOf(session.openingFloat);
+  const openingFloatMinor = minorOf(session.openingFloat);
+  let saleCashTenderMinor = 0n;
+  let saleCashChangeMinor = 0n;
+  let receivablePaymentCashEffectMinor = 0n;
+  let receivableReversalCashEffectMinor = 0n;
+  let refundCashEffectMinor = 0n;
+  let salesReturnReversalCashEffectMinor = 0n;
+
   const cashStatement = db.prepare(`
     SELECT pa.amount, exact_evidence.amount_minor AS exactAmountMinor
     FROM payment_allocations pa
@@ -962,35 +997,68 @@ export function expectedDrawerCashMinor(db: DatabaseSync, sessionId: number): bi
   `);
   cashStatement.setReadBigInts(true);
   const cashRows = cashStatement.all(sessionId) as Array<{ amount: number; exactAmountMinor: bigint | null }>;
-  for (const row of cashRows) exact += row.exactAmountMinor ?? minorOf(row.amount);
+  for (const row of cashRows) saleCashTenderMinor += exactOrLegacyMinor(row.amount, row.exactAmountMinor, 'sale cash payment');
+
   const saleStatement = db.prepare('SELECT change_amount AS amount, change_minor AS exactChangeMinor FROM sale_documents WHERE cash_session_id = ?');
   saleStatement.setReadBigInts(true);
   const saleRows = saleStatement.all(sessionId) as Array<{ amount: number; exactChangeMinor: bigint | null }>;
-  for (const row of saleRows) exact -= row.exactChangeMinor ?? minorOf(row.amount);
-  const receivablePaymentRows = db.prepare(`
+  for (const row of saleRows) saleCashChangeMinor += exactOrLegacyMinor(row.amount, row.exactChangeMinor, 'sale cash change');
+
+  const receivablePaymentStatement = db.prepare(`
     SELECT (CASE WHEN t.custody = 'cash_drawer' THEN t.gross_minor ELSE 0 END - t.change_minor) AS minor
     FROM receivable_payment_tenders t
     JOIN receivable_payment_documents pd ON pd.id = t.payment_document_id
     WHERE pd.cash_session_id = ? AND pd.collection_context = 'counter' AND pd.document_kind = 'payment'
-  `).all(sessionId) as Array<{ minor: number | bigint }>;
-  for (const row of receivablePaymentRows) exact += typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
-  const receivableReversalRows = db.prepare(`
+  `);
+  receivablePaymentStatement.setReadBigInts(true);
+  const receivablePaymentRows = receivablePaymentStatement.all(sessionId) as Array<{ minor: number | bigint }>;
+  for (const row of receivablePaymentRows) receivablePaymentCashEffectMinor += sqliteMinor(row.minor, 'receivable payment drawer effect');
+
+  const receivableReversalStatement = db.prepare(`
     SELECT (CASE WHEN original_tender.custody = 'cash_drawer' THEN original_tender.gross_minor ELSE 0 END - original_tender.change_minor) AS minor
     FROM receivable_payment_documents reversal_doc
     JOIN receivable_payment_documents original_doc ON original_doc.id = reversal_doc.reversal_of_payment_id
     JOIN receivable_payment_tenders original_tender ON original_tender.payment_document_id = original_doc.id
     WHERE reversal_doc.cash_session_id = ? AND reversal_doc.collection_context = 'counter' AND reversal_doc.document_kind = 'reversal'
-  `).all(sessionId) as Array<{ minor: number | bigint }>;
-  for (const row of receivableReversalRows) exact -= typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
-  const refundRows = db.prepare("SELECT amount_minor AS minor FROM refund_allocations WHERE cash_session_id = ? AND settlement_kind = 'drawer_cash_out'").all(sessionId) as Array<{ minor: number | bigint }>;
-  for (const row of refundRows) exact -= typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
-  const reversalRows = db.prepare(`
+  `);
+  receivableReversalStatement.setReadBigInts(true);
+  const receivableReversalRows = receivableReversalStatement.all(sessionId) as Array<{ minor: number | bigint }>;
+  for (const row of receivableReversalRows) receivableReversalCashEffectMinor -= sqliteMinor(row.minor, 'receivable reversal drawer effect');
+
+  const refundStatement = db.prepare("SELECT amount_minor AS minor FROM refund_allocations WHERE cash_session_id = ? AND settlement_kind = 'drawer_cash_out'");
+  refundStatement.setReadBigInts(true);
+  const refundRows = refundStatement.all(sessionId) as Array<{ minor: number | bigint }>;
+  for (const row of refundRows) refundCashEffectMinor -= sqliteMinor(row.minor, 'refund drawer effect');
+
+  const reversalStatement = db.prepare(`
     SELECT ra.amount_minor AS minor FROM sales_return_reversals rr
     JOIN refund_allocations ra ON ra.return_id = rr.return_id
     WHERE rr.cash_session_id = ? AND ra.settlement_kind = 'drawer_cash_out'
-  `).all(sessionId) as Array<{ minor: number | bigint }>;
-  for (const row of reversalRows) exact += typeof row.minor === 'bigint' ? row.minor : BigInt(row.minor);
-  return exact;
+  `);
+  reversalStatement.setReadBigInts(true);
+  const reversalRows = reversalStatement.all(sessionId) as Array<{ minor: number | bigint }>;
+  for (const row of reversalRows) salesReturnReversalCashEffectMinor += sqliteMinor(row.minor, 'sales return reversal drawer effect');
+
+  const saleCashEffectMinor = saleCashTenderMinor - saleCashChangeMinor;
+  const movementMinor = saleCashEffectMinor
+    + receivablePaymentCashEffectMinor
+    + receivableReversalCashEffectMinor
+    + refundCashEffectMinor
+    + salesReturnReversalCashEffectMinor;
+  return Object.freeze({
+    openingFloatMinor,
+    saleCashEffectMinor,
+    receivablePaymentCashEffectMinor,
+    receivableReversalCashEffectMinor,
+    refundCashEffectMinor,
+    salesReturnReversalCashEffectMinor,
+    movementMinor,
+    expectedMinor: openingFloatMinor + movementMinor,
+  });
+}
+
+export function expectedDrawerCashMinor(db: DatabaseSync, sessionId: number): bigint {
+  return expectedDrawerCashComponentsMinor(db, sessionId).expectedMinor;
 }
 
 export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): CloseDrawerResult {

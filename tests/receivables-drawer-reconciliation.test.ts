@@ -195,19 +195,47 @@ test('sale cash expectation prefers immutable exact minor evidence over noisy le
   `).run(allocationId);
 
   assert.equal(expectedDrawerCashMinor(db, drawer.sessionId), 1_012_339n);
+  const reconciliation = reconcileCashSessionJournal(db, drawer.sessionId);
+  assert.equal(reconciliation.status, 'discrepancy');
+  assert.equal(reconciliation.discrepancyMinor, '12339');
+  assert.ok(reconciliation.discrepancies.some((entry) =>
+    entry.code === 'sale_cash_journal_mismatch'
+    && entry.operationalMinor === '12339'
+    && entry.journalMinor === '0'
+    && entry.message.includes('sale')
+  ));
 });
 
 
 test('receivable AR reconciliation matches operational facts to journal balance per customer and origin exactly', () => {
   const { db } = fixture();
+  const backofficeActor = seedIdentityActor(db, { userId: 'user-ar-recon-backoffice', roleKey: 'owner', deviceType: 'backoffice', locationId: 1, deviceId: 'dev-ar-recon-backoffice', sessionId: 'ses-ar-recon-backoffice' });
+  db.exec("INSERT INTO banks(id, name, kind) VALUES (1, 'Bank Test', 'bank')");
+  seedInvoice(db, { id: 'inv-2', saleRef: 'sale-inv-2', amountMinor: 300_000n, originLocationId: 2 });
+  postReceivablePayment(db, paymentInput({
+    collectionContext: 'backoffice',
+    cashSessionId: undefined,
+    deviceId: 'dev-ar-recon-backoffice',
+    idempotencyKey: 'pay-ar-recon-multi-origin',
+    tenders: [{ channelCode: 'qris', grossMinor: 300_000n, changeMinor: 0n, bankId: 1, settlementReference: 'qris-ar-recon' }],
+    allocations: [
+      { receivableId: 'inv-1', amountMinor: 200_000n },
+      { receivableId: 'inv-2', amountMinor: 100_000n },
+    ],
+  }), backofficeActor);
+
   const reconciliation = reconcileReceivablesJournal(db);
   assert.equal(reconciliation.status, 'matched');
-  const row = reconciliation.rows.find((candidate) => candidate.customerId === 'customer-1' && candidate.originLocationId === 1);
-  assert.ok(row);
-  assert.equal(row.status, 'matched');
-  assert.equal(row.operationalOutstandingMinor, '1000000');
-  assert.equal(row.journalBalanceMinor, '1000000');
-  assert.equal(row.discrepancyMinor, '0');
+  const origin1 = reconciliation.rows.find((candidate) => candidate.customerId === 'customer-1' && candidate.originLocationId === 1);
+  const origin2 = reconciliation.rows.find((candidate) => candidate.customerId === 'customer-1' && candidate.originLocationId === 2);
+  assert.ok(origin1);
+  assert.ok(origin2);
+  assert.equal(origin1.status, 'matched');
+  assert.equal(origin1.operationalOutstandingMinor, '800000');
+  assert.equal(origin1.journalBalanceMinor, '800000');
+  assert.equal(origin2.status, 'matched');
+  assert.equal(origin2.operationalOutstandingMinor, '200000');
+  assert.equal(origin2.journalBalanceMinor, '200000');
   assert.deepEqual(reconciliation.discrepancies, []);
 });
 
@@ -236,4 +264,90 @@ test('close drawer computes counted minus expected in exact minor units before l
   });
   assert.equal(closed.expectedCash, 0.1);
   assert.equal(closed.difference, 0.2);
+});
+
+test('contradictory sale exact evidence and exact legacy REAL values fail closed instead of silently choosing one', () => {
+  const { db, drawer } = fixture();
+  db.prepare(`
+    INSERT INTO sale_documents(
+      ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount,
+      actor_id, device_id, total_tendered_minor, total_financed_minor, change_minor
+    ) VALUES ('sale-conflicting-evidence', 'sale-conflicting-evidence-key', 1, ?, 123.40, 123.40, 0.01,
+      'user-counter', 'dev-counter', 12340, 0, 2)
+  `).run(drawer.sessionId);
+  const allocationId = Number(db.prepare(`
+    INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key)
+    VALUES ('sale-conflicting-evidence', 'cash', NULL, 123.40, 'sale-conflicting-evidence-payment')
+  `).run().lastInsertRowid);
+  db.prepare(`
+    INSERT INTO fraud_sale_payment_evidence(
+      allocation_id, sale_ref, channel_code, bank_id, amount_minor,
+      posted_requires_bank, posted_affects_cash_drawer, evidence_schema_version
+    ) VALUES (?, 'sale-conflicting-evidence', 'cash', NULL, 12341, 0, 1, 1)
+  `).run(allocationId);
+
+  assert.throws(() => expectedDrawerCashMinor(db, drawer.sessionId), /conflicts with exact evidence|exact evidence conflicts/);
+});
+
+test('backoffice payment and reversal never enter counter drawer expected cash or cash session reconciliation', () => {
+  const { db, actor, drawer } = fixture();
+  const backofficeActor = seedIdentityActor(db, { userId: 'user-backoffice-recon', roleKey: 'owner', deviceType: 'backoffice', locationId: 1, deviceId: 'dev-backoffice-recon', sessionId: 'ses-backoffice-recon' });
+  db.exec("INSERT INTO banks(id, name, kind) VALUES (1, 'Bank Test', 'bank')");
+  const payment = postReceivablePayment(db, paymentInput({
+    collectionContext: 'backoffice',
+    cashSessionId: undefined,
+    deviceId: 'dev-backoffice-recon',
+    idempotencyKey: 'pay-backoffice-drawer-recon',
+    tenders: [{ channelCode: 'qris', grossMinor: 500_000n, changeMinor: 0n, bankId: 1, settlementReference: 'qris-backoffice' }],
+    allocations: [{ receivableId: 'inv-1', amountMinor: 500_000n }],
+  }), backofficeActor);
+  reverseReceivablePayment(db, payment.paymentId, {
+    reason: 'backoffice salah input',
+    mirrorOriginalTenders: true,
+    collectionContext: 'backoffice',
+    locationId: 1,
+    deviceId: 'dev-backoffice-recon',
+    idempotencyKey: 'reverse-backoffice-drawer-recon',
+  }, backofficeActor);
+
+  assert.equal(expectedDrawerCashMinor(db, drawer.sessionId), 1_000_000n);
+  const reconciliation = reconcileCashSessionJournal(db, drawer.sessionId);
+  assert.equal(reconciliation.status, 'matched');
+  assert.equal(reconciliation.operationalMovementMinor, '0');
+  assert.equal(reconciliation.operationalJournalCashNetMinor, '0');
+});
+
+test('receivable reconciliation reports journal-only AR debit per customer and origin with actionable discrepancy', () => {
+  const { db } = fixture();
+  const ar = db.prepare("SELECT id, code, name, normal_balance FROM accounting_accounts WHERE code = '1100'").get() as { id: number; code: string; name: string; normal_balance: string };
+  const equity = db.prepare("SELECT id, code, name, normal_balance FROM accounting_accounts WHERE code = '3900'").get() as { id: number; code: string; name: string; normal_balance: string };
+  db.prepare(`
+    INSERT INTO accounting_journal_entries(
+      id, journal_no, source_type, source_id, source_event_version, document_date,
+      posting_rule_set_id, payload_hash, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES ('journal-extra-ar', 'JRN-TEST-extra-ar', 'test', 'extra-ar', 1, '2026-01-05', 'rules-sale-v2', 'hash', 'user-counter', 'dev-counter', 'extra-ar-key')
+  `).run();
+  db.prepare(`
+    INSERT INTO accounting_journal_lines(
+      journal_id, line_no, account_id, account_slot_snapshot, account_code_snapshot, account_name_snapshot,
+      normal_balance_snapshot, debit_minor, credit_minor, counterparty_type, counterparty_id, location_id, origin_location_id
+    ) VALUES ('journal-extra-ar', 1, ?, 'opening_balance.asset.receivable', ?, ?, ?, 250000, 0, 'customer', 'customer-1', 1, 1)
+  `).run(ar.id, ar.code, ar.name, ar.normal_balance);
+  db.prepare(`
+    INSERT INTO accounting_journal_lines(
+      journal_id, line_no, account_id, account_slot_snapshot, account_code_snapshot, account_name_snapshot,
+      normal_balance_snapshot, debit_minor, credit_minor, location_id
+    ) VALUES ('journal-extra-ar', 2, ?, 'opening_balance.equity', ?, ?, ?, 0, 250000, 1)
+  `).run(equity.id, equity.code, equity.name, equity.normal_balance);
+
+  const reconciliation = reconcileReceivablesJournal(db);
+  assert.equal(reconciliation.status, 'discrepancy');
+  const discrepancy = reconciliation.discrepancies.find((row) => row.customerId === 'customer-1' && row.originLocationId === 1);
+  assert.ok(discrepancy);
+  assert.equal(discrepancy.code, 'receivable_journal_balance_mismatch');
+  assert.equal(discrepancy.operationalOutstandingMinor, '1000000');
+  assert.equal(discrepancy.journalBalanceMinor, '1250000');
+  assert.equal(discrepancy.discrepancyMinor, '-250000');
+  assert.match(discrepancy.message, /customer and origin/);
+  assert.throws(() => reconcileCashSessionJournal(db, 999_999), /drawer session not found/);
 });

@@ -6,7 +6,7 @@ import { evaluateActionPolicy, requireCapability } from '../identity/authorizati
 import type { ActorContext, ApprovalConsumeInput } from '../identity/types.ts';
 import { multiplyExactDecimal, parseExactDecimal } from '../lib/exact-number.ts';
 import { transacted } from '../posting.ts';
-import { expectedDrawerCashMinor } from '../payments.ts';
+import { expectedDrawerCashComponentsMinor } from '../payments.ts';
 import { postBusinessDocument } from './journal-service.ts';
 import type { JournalLineInput } from './types.ts';
 import { buildDrawerVarianceJournalLines } from './posting-rules.ts';
@@ -85,27 +85,87 @@ function varianceCashJournalNetMinor(db: DatabaseSync, cashSessionId: number): b
   return row.net;
 }
 
+function cashJournalNetBySourceType(db: DatabaseSync, cashSessionId: number): Map<string, bigint> {
+  const statement = db.prepare(`
+    SELECT e.source_type AS sourceType, COALESCE(SUM(l.debit_minor - l.credit_minor), 0) AS net
+    FROM accounting_journal_lines l
+    JOIN accounting_journal_entries e ON e.id = l.journal_id
+    WHERE l.cash_session_id = ? AND l.account_code_snapshot = '1000'
+    GROUP BY e.source_type
+  `);
+  statement.setReadBigInts(true);
+  const rows = statement.all(cashSessionId) as Array<{ sourceType: string; net: bigint }>;
+  return new Map(rows.map((row) => [row.sourceType, row.net]));
+}
+
+function sourceNet(nets: ReadonlyMap<string, bigint>, sourceType: string): bigint {
+  return nets.get(sourceType) ?? 0n;
+}
+
 export function reconcileCashSessionJournal(db: DatabaseSync, cashSessionId: number): CashSessionJournalReconciliation {
   assertId(cashSessionId, 'cashSessionId');
-  const session = db.prepare('SELECT location_id AS locationId, opening_float AS openingFloat FROM cash_sessions WHERE id = ?').get(cashSessionId) as { locationId: number; openingFloat: number } | undefined;
+  const session = db.prepare('SELECT location_id AS locationId FROM cash_sessions WHERE id = ?').get(cashSessionId) as { locationId: number } | undefined;
   if (!session) throw new Error('drawer session not found');
-  const openingFloatMinor = exactMinorUnits(session.openingFloat, 'drawer opening float');
-  const expectedCashMinor = expectedDrawerCashMinor(db, cashSessionId);
-  const operationalMovementMinor = expectedCashMinor - openingFloatMinor;
+  const components = expectedDrawerCashComponentsMinor(db, cashSessionId);
+  const openingFloatMinor = components.openingFloatMinor;
+  const expectedCashMinor = components.expectedMinor;
+  const operationalMovementMinor = components.movementMinor;
   const journalCashNetMinor = cashJournalNetMinor(db, cashSessionId);
-  const varianceCashNetMinor = varianceCashJournalNetMinor(db, cashSessionId);
+  const journalNets = cashJournalNetBySourceType(db, cashSessionId);
+  const varianceCashNetMinor = sourceNet(journalNets, 'drawer_variance');
   const operationalJournalCashNetMinor = journalCashNetMinor - varianceCashNetMinor;
   const discrepancyMinor = operationalMovementMinor - operationalJournalCashNetMinor;
-  const discrepancies = discrepancyMinor === 0n ? [] : [{
-    code: 'cash_journal_net_mismatch',
-    message: 'operational drawer cash movement does not match non-variance journal cash account 1000 for this cash session; inspect missing or mis-dimensioned sale, receivable payment, reversal, refund, or return journal lines',
-    operationalMinor: operationalMovementMinor.toString(10),
-    journalMinor: operationalJournalCashNetMinor.toString(10),
-  }];
+  const discrepancies: Array<{ code: string; message: string; operationalMinor: string; journalMinor: string }> = [];
+  const checkComponent = (code: string, message: string, operationalMinor: bigint, journalMinor: bigint): void => {
+    if (operationalMinor === journalMinor) return;
+    discrepancies.push({
+      code,
+      message,
+      operationalMinor: operationalMinor.toString(10),
+      journalMinor: journalMinor.toString(10),
+    });
+  };
+  checkComponent(
+    'sale_cash_journal_mismatch',
+    'sale cash tender net of sale cash change does not match sale journal cash lines for this session; inspect the sale posting journal or missing sale journal evidence',
+    components.saleCashEffectMinor,
+    sourceNet(journalNets, 'sale'),
+  );
+  checkComponent(
+    'receivable_payment_cash_journal_mismatch',
+    'counter receivable payment cash effect does not match receivable payment journal cash lines for this session; inspect payment tenders and journal dimensions',
+    components.receivablePaymentCashEffectMinor,
+    sourceNet(journalNets, 'receivable_payment'),
+  );
+  checkComponent(
+    'receivable_reversal_cash_journal_mismatch',
+    'counter receivable reversal cash effect does not match reversal journal cash lines for this session; inspect reversal-session attribution and original tender inversion',
+    components.receivableReversalCashEffectMinor,
+    sourceNet(journalNets, 'receivable_payment_reversal'),
+  );
+  const returnOperationalMinor = components.refundCashEffectMinor + components.salesReturnReversalCashEffectMinor;
+  const returnJournalMinor = sourceNet(journalNets, 'sales_return') + sourceNet(journalNets, 'sales_return_refund_clearing');
+  checkComponent(
+    'sales_return_cash_journal_mismatch',
+    'drawer cash effects from refund and sales-return reversal facts do not match sales-return journal cash lines; inspect return/refund settlement journals without modifying operational refund facts',
+    returnOperationalMinor,
+    returnJournalMinor,
+  );
+  const classifiedJournalMinor = sourceNet(journalNets, 'sale')
+    + sourceNet(journalNets, 'receivable_payment')
+    + sourceNet(journalNets, 'receivable_payment_reversal')
+    + returnJournalMinor;
+  const unclassifiedJournalMinor = operationalJournalCashNetMinor - classifiedJournalMinor;
+  checkComponent(
+    'unclassified_cash_journal_lines',
+    'cash account 1000 contains session-dimensional journal lines outside recognized operational source types; classify or correct those journal lines before relying on drawer reconciliation',
+    0n,
+    unclassifiedJournalMinor,
+  );
   return {
     cashSessionId,
     locationId: session.locationId,
-    status: discrepancyMinor === 0n ? 'matched' : 'discrepancy',
+    status: discrepancies.length === 0 && discrepancyMinor === 0n ? 'matched' : 'discrepancy',
     openingFloatMinor: openingFloatMinor.toString(10),
     expectedCashMinor: expectedCashMinor.toString(10),
     operationalMovementMinor: operationalMovementMinor.toString(10),
@@ -116,7 +176,6 @@ export function reconcileCashSessionJournal(db: DatabaseSync, cashSessionId: num
     discrepancies,
   };
 }
-
 
 export interface ReceivableJournalReconciliationRow {
   customerId: string;

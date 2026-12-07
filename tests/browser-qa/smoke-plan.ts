@@ -1,0 +1,177 @@
+export type SmokeViewport = 'desktop' | 'mobile';
+export type SmokeAriaRole = 'button' | 'link' | 'radio' | 'checkbox' | 'tab';
+
+export interface SmokeClickPreparation {
+  role: SmokeAriaRole;
+  name: string;
+  exact?: boolean;
+  thenVisibleText: string;
+}
+
+export interface SmokeSurfaceSpec {
+  name: string;
+  hash?: string;
+  expectedText: string;
+  visibleText: readonly string[];
+  viewports: readonly SmokeViewport[];
+  focusCheck?: boolean;
+  prepareOnce?: boolean;
+  preparations?: readonly SmokeClickPreparation[];
+}
+
+export interface SmokeCaptureSpec extends Omit<SmokeSurfaceSpec, 'viewports' | 'prepareOnce'> {
+  viewport: SmokeViewport;
+  preparations: readonly SmokeClickPreparation[];
+}
+
+const desktopOnly = ['desktop'] as const;
+const bothViewports = ['desktop', 'mobile'] as const;
+
+/**
+ * Deterministic owner-first smoke matrix. Every visibleText entry is an
+ * explicit state anchor: rows/empty states that only exist after the fixture
+ * API answer has been applied, rather than a merely mounted shell. Mutating
+ * preparations are limited to the temporary fixture database.
+ */
+export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
+  {
+    name: 'kasir',
+    expectedText: 'Scan item pertama',
+    visibleText: ['Scan item pertama untuk mulai transaksi.', 'Pembayaran'],
+    viewports: bothViewports,
+    focusCheck: true,
+  },
+  {
+    name: 'stok',
+    hash: '#/stok',
+    expectedText: 'Kartu Stok',
+    visibleText: ['Stok', 'Kartu Stok', 'SP-59', 'buku tulis 38 lembar', 'Klik angka stok untuk membuka kartu stok.'],
+    viewports: desktopOnly,
+  },
+  {
+    name: 'transfer',
+    hash: '#/transfer',
+    expectedText: 'Transfer',
+    visibleText: ['Transfer', 'Catat Transfer', 'Belum ada transfer. Catat transfer pertama.'],
+    viewports: desktopOnly,
+  },
+  {
+    name: 'piutang',
+    hash: '#/piutang',
+    expectedText: 'Piutang',
+    visibleText: ['Piutang', 'Sumber piutang belum tersedia.', 'Konfigurasi pengingat', 'Recipient notifikasi', 'Belum ada recipient notifikasi.'],
+    viewports: desktopOnly,
+  },
+  {
+    name: 'pengguna',
+    hash: '#/admin/users',
+    expectedText: 'Pengguna',
+    visibleText: ['Pengguna', 'Daftar pengguna', 'qaowner', 'QA Owner', 'Detail qaowner', 'Override permission user', 'Effective access user'],
+    viewports: bothViewports,
+    focusCheck: true,
+  },
+  {
+    name: 'peran',
+    hash: '#/admin/roles',
+    expectedText: 'Peran',
+    visibleText: ['Peran', 'Daftar role', 'owner', 'admin', 'cashier', 'Detail owner', 'Matrix permission owner', 'Role sistem owner adalah power anchor'],
+    viewports: desktopOnly,
+    preparations: [{ role: 'button', name: 'Lihat matrix role owner', thenVisibleText: 'Detail owner' }],
+  },
+  {
+    name: 'kebijakan',
+    hash: '#/admin/policies',
+    expectedText: 'Kebijakan',
+    visibleText: ['Kebijakan', 'Daftar kebijakan', 'Belum ada kebijakan.', 'Pilih kebijakan untuk melihat detail dan preview efektif.'],
+    viewports: desktopOnly,
+  },
+  {
+    name: 'perangkat',
+    hash: '#/admin/devices',
+    expectedText: 'Perangkat',
+    visibleText: ['Perangkat', 'Daftar perangkat', 'QA browser backoffice', 'perangkat ini', 'Detail QA browser backoffice', 'Pencabutan perangkat'],
+    viewports: desktopOnly,
+    focusCheck: true,
+  },
+  {
+    name: 'persetujuan',
+    hash: '#/approvals',
+    expectedText: 'Persetujuan',
+    visibleText: ['Persetujuan', 'Antrean approval', 'Tidak ada approval menunggu dalam scope keputusan akun ini.', 'Pilih approval untuk melihat payload dan keputusan.'],
+    viewports: desktopOnly,
+  },
+  {
+    name: 'audit',
+    hash: '#/audit',
+    expectedText: 'Audit',
+    visibleText: ['Audit', 'Filter audit', 'Event audit', 'auth.bootstrap.owner_created', 'Event audit #', 'Before redacted', 'After redacted'],
+    viewports: bothViewports,
+    focusCheck: true,
+  },
+  {
+    name: 'akuntansi',
+    hash: '#/akuntansi',
+    expectedText: 'Laporan akuntansi',
+    visibleText: ['Laporan akuntansi', 'Daftar jurnal', 'Pengecualian selisih kas', 'Tidak ada jurnal pada filter ini.', 'Tidak ada pengecualian selisih kas terbuka.'],
+    viewports: bothViewports,
+    focusCheck: true,
+    preparations: [{ role: 'button', name: 'Terapkan filter', thenVisibleText: 'Tidak ada jurnal pada filter ini.' }],
+  },
+  {
+    name: 'backup-empty',
+    hash: '#/admin/backup',
+    expectedText: 'Restore produksi belum aktif',
+    visibleText: ['Backup', 'Restore produksi belum aktif', 'Belum ada backup manual'],
+    viewports: desktopOnly,
+  },
+  {
+    name: 'backup-inventory',
+    hash: '#/admin/backup',
+    expectedText: 'Restore produksi belum aktif',
+    visibleText: ['Backup', 'Restore produksi belum aktif', 'Verifikasi snapshot', 'Uji restore file non-produksi', 'Buat salinan lokal'],
+    viewports: desktopOnly,
+    prepareOnce: true,
+    preparations: [{ role: 'button', name: 'Buat backup manual', thenVisibleText: 'Verifikasi snapshot' }],
+  },
+];
+
+export function validateSmokeSurfaceSpecs(specs: readonly SmokeSurfaceSpec[]): string[] {
+  const errors: string[] = [];
+  const names = new Set<string>();
+  const viewportPairs = new Set<string>();
+  for (const spec of specs) {
+    if (spec.name.trim() === '') errors.push('surface name must be non-empty');
+    if (names.has(spec.name)) errors.push(`${spec.name}: duplicate surface name`);
+    names.add(spec.name);
+    if (spec.hash !== undefined && !spec.hash.startsWith('#/')) errors.push(`${spec.name}: hash must be a client hash route`);
+    if (spec.expectedText.trim() === '') errors.push(`${spec.name}: expectedText must be non-empty`);
+    if (spec.visibleText.length === 0) errors.push(`${spec.name}: visibleText must be non-empty`);
+    for (const text of spec.visibleText) {
+      if (text.trim() === '') errors.push(`${spec.name}: visibleText entries must be non-empty`);
+    }
+    if (spec.viewports.length === 0) errors.push(`${spec.name}: at least one viewport is required`);
+    for (const viewport of spec.viewports) {
+      const pair = `${spec.name}:${viewport}`;
+      if (viewportPairs.has(pair)) errors.push(`${spec.name}: duplicate ${viewport} viewport`);
+      viewportPairs.add(pair);
+    }
+    for (const preparation of spec.preparations ?? []) {
+      if (preparation.name.trim() === '') errors.push(`${spec.name}: preparation name must be non-empty`);
+      if (preparation.thenVisibleText.trim() === '') errors.push(`${spec.name}: preparation thenVisibleText must be non-empty`);
+      if (!spec.visibleText.includes(preparation.thenVisibleText)) {
+        errors.push(`${spec.name}: preparation thenVisibleText must also appear in visibleText (${preparation.thenVisibleText})`);
+      }
+    }
+  }
+  return errors;
+}
+
+export function expandSmokeCaptures(specs: readonly SmokeSurfaceSpec[]): SmokeCaptureSpec[] {
+  return specs.flatMap((spec) => spec.viewports.map((viewport, viewportIndex) => {
+    const preparations = spec.prepareOnce
+      ? (viewportIndex === 0 ? spec.preparations ?? [] : [])
+      : spec.preparations ?? [];
+    const { viewports: _viewports, prepareOnce: _prepareOnce, ...capture } = spec;
+    return { ...capture, viewport, preparations };
+  }));
+}

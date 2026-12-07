@@ -400,10 +400,26 @@ function assertCanonicalReceivableBackdatePayload(payload: Record<string, unknow
   if (typeof payload.inputHash !== 'string' || !/^[0-9a-f]{64}$/.test(payload.inputHash)) throw new TypeError('approval payload inputHash invalid');
 }
 
+const RECEIVABLE_REVERSAL_PAYLOAD_KEYS = ['actionType', 'version', 'paymentId', 'customerId', 'collectionContext', 'locationId', 'deviceId', 'actorUserId', 'totalAllocatedMinor', 'inputHash'] as const;
+function assertCanonicalReceivableReversalPayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, RECEIVABLE_REVERSAL_PAYLOAD_KEYS, 'receivable payment reversal action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  if (payload.version !== 'receivable-payment-reversal-v1') throw new TypeError('approval payload version invalid');
+  assertCanonicalNonEmptyString(payload.paymentId, 'paymentId');
+  assertCanonicalNonEmptyString(payload.customerId, 'customerId');
+  if (!['counter', 'backoffice'].includes(String(payload.collectionContext))) throw new TypeError('approval payload collectionContext invalid');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  assertCanonicalNonEmptyString(payload.deviceId, 'deviceId');
+  assertCanonicalNonEmptyString(payload.actorUserId, 'actorUserId');
+  assertCanonicalIntegerMinorText(payload.totalAllocatedMinor, 'totalAllocatedMinor');
+  if (typeof payload.inputHash !== 'string' || !/^[0-9a-f]{64}$/.test(payload.inputHash)) throw new TypeError('approval payload inputHash invalid');
+}
+
 const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': assertCanonicalSalePriceOverridePayload,
   'sale.credit_create': assertCanonicalSaleCreditPayload,
   'piutang.payment.backdate': assertCanonicalReceivableBackdatePayload,
+  'piutang.payment.reverse': assertCanonicalReceivableReversalPayload,
   'accounting.journal.reverse': assertCanonicalAccountingJournalPayload,
   'accounting.journal.correct': assertCanonicalAccountingJournalPayload,
   'accounting.drawer_variance_decision': assertCanonicalDrawerVariancePayload,

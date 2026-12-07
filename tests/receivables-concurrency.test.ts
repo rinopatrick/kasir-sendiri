@@ -7,6 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { openDrawerSession } from '../src/payments.ts';
+import { postReceivablePayment } from '../src/receivables/receivable-service.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { seedIdentityActor } from './helpers/identity-actor-context.ts';
 
@@ -16,7 +17,7 @@ interface ChildResult {
   stderr: string;
 }
 
-function runChild(dbPath: string, worker: number, count: number, actorContextJson: string, cashSessionId: number): Promise<ChildResult> {
+function runChild(dbPath: string, worker: number, count: number, actorContextJson: string, cashSessionId: number, mode = 'pay', targetPaymentId = ''): Promise<ChildResult> {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [
       'tests/helpers/receivables-concurrency-child.ts',
@@ -25,6 +26,8 @@ function runChild(dbPath: string, worker: number, count: number, actorContextJso
       String(count),
       actorContextJson,
       String(cashSessionId),
+      mode,
+      targetPaymentId,
     ], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
@@ -123,5 +126,76 @@ test('two real Node processes cannot allocate more than invoice outstanding', as
   `).get() as { count: number };
   assert.equal(unbalanced.count, 0);
   verify.close();
+
+  const winningPaymentId = (rows.find((row) => row.ok) as { paymentId?: string }).paymentId;
+  assert.equal(typeof winningPaymentId, 'string');
+  const write = new DatabaseSync(dbPath);
+  write.exec('PRAGMA busy_timeout = 5000');
+  write.prepare('UPDATE cash_sessions SET closed_at = ?, expected_cash = 1000, counted_cash = 1000, difference = 0 WHERE id = ?').run(new Date().toISOString(), drawer.sessionId);
+  const reversalDrawer = openDrawerSession(write, {
+    locationId: 1,
+    cashierId: actorContext.userId,
+    openingFloat: 0,
+    deviceId: actorContext.deviceId,
+    idempotencyKey: 'mp-reversal-drawer-open',
+  });
+  write.close();
+  rmSync(`${dbPath}.ready-1`, { force: true });
+  rmSync(`${dbPath}.ready-2`, { force: true });
+  const [reverseFirst, reverseSecond] = await Promise.all([
+    runChild(dbPath, 1, 1, actorContextJson, reversalDrawer.sessionId, 'reverse', winningPaymentId!),
+    runChild(dbPath, 2, 1, actorContextJson, reversalDrawer.sessionId, 'reverse', winningPaymentId!),
+  ]);
+  assert.equal(reverseFirst.code, 0, reverseFirst.stderr);
+  assert.equal(reverseSecond.code, 0, reverseSecond.stderr);
+  const reversalRows = [...reverseFirst.stdout.trim().split(String.fromCharCode(10)), ...reverseSecond.stdout.trim().split(String.fromCharCode(10))].filter(Boolean).map((line) => JSON.parse(line) as { ok: boolean; error?: string });
+  assert.equal(reversalRows.length, 2);
+  assert.equal(reversalRows.filter((row) => row.ok).length, 1);
+  assert.equal(reversalRows.filter((row) => !row.ok).length, 1);
+  assert.match(reversalRows.find((row) => !row.ok)?.error ?? '', /already reversed/);
+
+  const writeAgain = new DatabaseSync(dbPath);
+  writeAgain.exec('PRAGMA busy_timeout = 5000');
+  const secondPayment = postReceivablePayment(writeAgain, {
+    customerId: 'customer-1',
+    collectionContext: 'counter',
+    locationId: 1,
+    deviceId: actorContext.deviceId,
+    cashSessionId: reversalDrawer.sessionId,
+    idempotencyKey: 'mp-second-payment-for-race',
+    tenders: [{ channelCode: 'cash', grossMinor: 40_000n, changeMinor: 0n }],
+    allocations: [{ receivableId: 'inv-mp', amountMinor: 40_000n }],
+  }, actorContext);
+  writeAgain.close();
+  rmSync(`${dbPath}.ready-1`, { force: true });
+  rmSync(`${dbPath}.ready-2`, { force: true });
+  const [raceReverse, racePayment] = await Promise.all([
+    runChild(dbPath, 1, 1, actorContextJson, reversalDrawer.sessionId, 'reverse', secondPayment.paymentId),
+    runChild(dbPath, 2, 1, actorContextJson, reversalDrawer.sessionId, 'pay-small'),
+  ]);
+  assert.equal(raceReverse.code, 0, raceReverse.stderr);
+  assert.equal(racePayment.code, 0, racePayment.stderr);
+  const mixedRows = [...raceReverse.stdout.trim().split(String.fromCharCode(10)), ...racePayment.stdout.trim().split(String.fromCharCode(10))].filter(Boolean).map((line) => JSON.parse(line) as { ok: boolean; error?: string });
+  assert.equal(mixedRows.length, 2);
+  assert.equal(mixedRows.filter((row) => row.ok).length, 2, JSON.stringify(mixedRows));
+
+  const finalVerify = new DatabaseSync(dbPath, { readOnly: true });
+  const finalOutstanding = finalVerify.prepare('SELECT outstanding_minor, derived_status FROM receivable_outstanding_derived WHERE receivable_id = ?').get('inv-mp') as { outstanding_minor: number; derived_status: string };
+  assert.equal(Number(finalOutstanding.outstanding_minor), 70_000);
+  assert.equal(finalOutstanding.derived_status, 'partial');
+  const reversalFacts = finalVerify.prepare("SELECT COUNT(*) AS count, COALESCE(SUM(amount_minor),0) AS total FROM receivable_payment_allocations WHERE allocation_type='reversal'").get() as { count: number; total: number | bigint };
+  assert.equal(reversalFacts.count, 2);
+  assert.equal(Number(reversalFacts.total), 140_000);
+  const unbalancedReversal = finalVerify.prepare(`
+    SELECT COUNT(*) AS count FROM (
+      SELECT e.id FROM accounting_journal_entries e
+      JOIN accounting_journal_lines l ON l.journal_id = e.id
+      WHERE e.source_type = 'receivable_payment_reversal'
+      GROUP BY e.id
+      HAVING COALESCE(SUM(l.debit_minor), 0) <> COALESCE(SUM(l.credit_minor), 0)
+    )
+  `).get() as { count: number };
+  assert.equal(unbalancedReversal.count, 0);
+  finalVerify.close();
   rmSync(directory, { recursive: true, force: true });
 });

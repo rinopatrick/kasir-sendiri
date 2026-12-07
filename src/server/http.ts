@@ -1711,6 +1711,26 @@ function buildReceivablePaymentBackdateApprovalInput(_db: DatabaseSync, rawPaylo
   return { payload, summary: { customerId, locationId: payload.locationId, receivedAt, backdateDays: payload.backdateDays, totalAllocatedMinor: payload.totalAllocatedMinor } };
 }
 
+function buildReceivablePaymentReversalApprovalInput(_db: DatabaseSync, rawPayload: unknown, _reason: string): ValidatedApprovalPayload {
+  if (typeof rawPayload !== 'object' || rawPayload === null || Array.isArray(rawPayload)) throw new TypeError('approval payload must be an object');
+  const raw = rawPayload as Record<string, unknown>;
+  const allowed = ['actionType', 'version', 'paymentId', 'customerId', 'collectionContext', 'locationId', 'deviceId', 'actorUserId', 'totalAllocatedMinor', 'inputHash'];
+  for (const key of Object.keys(raw)) if (!allowed.includes(key)) throw new TypeError('receivable payment reversal approval payload contains unknown fields');
+  if (raw.actionType !== 'piutang.payment.reverse') throw new TypeError('approval action type mismatch');
+  if (raw.version !== 'receivable-payment-reversal-v1') throw new TypeError('approval payload version is unsupported');
+  const paymentId = text(raw, 'paymentId');
+  const customerId = text(raw, 'customerId');
+  const collectionContext = text(raw, 'collectionContext');
+  if (collectionContext !== 'counter' && collectionContext !== 'backoffice') throw new TypeError('collectionContext invalid');
+  if (!Number.isSafeInteger(raw.locationId) || Number(raw.locationId) <= 0) throw new TypeError('locationId must be positive integer');
+  const deviceId = text(raw, 'deviceId');
+  const actorUserId = text(raw, 'actorUserId');
+  if (typeof raw.totalAllocatedMinor !== 'string' || !/^(0|[1-9]\d*)$/.test(raw.totalAllocatedMinor) || raw.totalAllocatedMinor === '0') throw new TypeError('totalAllocatedMinor must be positive integer minor string');
+  if (typeof raw.inputHash !== 'string' || !/^[0-9a-f]{64}$/.test(raw.inputHash)) throw new TypeError('inputHash must be sha256 hex');
+  const payload = { actionType: raw.actionType, version: raw.version, paymentId, customerId, collectionContext, locationId: Number(raw.locationId), deviceId, actorUserId, totalAllocatedMinor: raw.totalAllocatedMinor, inputHash: raw.inputHash };
+  return { payload, summary: { paymentId, customerId, locationId: payload.locationId, totalAllocatedMinor: payload.totalAllocatedMinor } };
+}
+
 const APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, ApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': buildSalePriceOverrideApprovalInput,
   'accounting.journal.reverse': (db, rawPayload, reason) => buildAccountingJournalApprovalInput(db, rawPayload, reason, 'accounting.journal.reverse'),
@@ -1718,6 +1738,7 @@ const APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, ApprovalPayloadValida
   'accounting.drawer_variance_decision': buildDrawerVarianceApprovalInput,
   'accounting.cutover.post': buildCutoverApprovalInput,
   'piutang.payment.backdate': buildReceivablePaymentBackdateApprovalInput,
+  'piutang.payment.reverse': buildReceivablePaymentReversalApprovalInput,
 });
 
 function handleRequestApproval(context: RouteContext): { status: number; body: unknown } {
@@ -2483,7 +2504,7 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
       method: 'POST',
       path: '/api/approvals/:id/decision',
       permission: 'approval.decide.sale.price_override',
-      alternativePermissions: ['approval.decide.sale.credit_create', 'approval.decide.piutang.payment.backdate', 'approval.decide.accounting.journal.reverse', 'approval.decide.accounting.journal.correct', 'approval.decide.accounting.drawer_variance_decision', 'approval.decide.accounting.cutover.post'],
+      alternativePermissions: ['approval.decide.sale.credit_create', 'approval.decide.piutang.payment.backdate', 'approval.decide.piutang.payment.reverse', 'approval.decide.accounting.journal.reverse', 'approval.decide.accounting.journal.correct', 'approval.decide.accounting.drawer_variance_decision', 'approval.decide.accounting.cutover.post'],
       auth: 'required',
       csrf: true,
       handler: handleApprovalDecision,

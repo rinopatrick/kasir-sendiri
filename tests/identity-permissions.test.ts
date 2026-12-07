@@ -41,7 +41,7 @@ const EXPECTED_PERMISSION_KEYS = [
   'auth.device.read', 'auth.device.manage', 'auth.session.revoke_other', 'auth.config.manage', 'auth.policy.read', 'auth.policy.manage',
   'audit.read', 'audit.export', 'remote.admin',
   'piutang.reminder.view', 'piutang.reminder.configure', 'piutang.reminder.manage_recipients', 'piutang.followup.create', 'piutang.read',
-  'piutang.payment.create', 'approval.decide.piutang.payment.backdate',
+  'piutang.payment.create', 'piutang.payment.reverse', 'approval.decide.piutang.payment.backdate', 'approval.decide.piutang.payment.reverse',
   'customer.read', 'customer.write', 'customer.inline_create', 'customer.credit_policy.write', 'customer.credit_hold.write',
   'customer.credit_evaluation.create', 'customer.merge.write',
   'accounting.coa.read', 'accounting.coa.manage',
@@ -77,6 +77,7 @@ const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
   'piutang.read',
   'piutang.followup.create',
   'piutang.payment.create',
+  'piutang.payment.reverse',
   'accounting.journal.read',
   'accounting.journal.reverse',
   'accounting.journal.correct',
@@ -343,6 +344,7 @@ test('permission registry contains the exact keys route registries and metadata 
     { method: 'GET', path: '/api/piutang/customers/:customerId/exposure', permission: 'piutang.read' },
     { method: 'GET', path: '/api/piutang/documents/:id', permission: 'piutang.read' },
     { method: 'POST', path: '/api/piutang/payments', permission: 'piutang.payment.create' },
+    { method: 'POST', path: '/api/piutang/payments/:id/reverse', permission: 'piutang.payment.reverse' },
     { method: 'GET', path: '/api/piutang/payments/:id', permission: 'piutang.read' },
     { method: 'GET', path: '/api/piutang/reminders/digest', permission: 'piutang.reminder.view' },
     { method: 'GET', path: '/api/piutang/reminders/config', permission: 'piutang.reminder.configure' },
@@ -422,7 +424,7 @@ test('permission registry contains the exact keys route registries and metadata 
   assert.equal(definitions.get('backup.export')?.status, 'reserved-future');
   for (const key of [
     'auth.user.manage', 'auth.role.manage', 'auth.permission.manage', 'auth.device.manage', 'auth.config.manage',
-    'auth.session.revoke_other', 'audit.read', 'audit.export', 'approval.decide.sale.price_override', 'approval.decide.piutang.payment.backdate',
+    'auth.session.revoke_other', 'audit.read', 'audit.export', 'approval.decide.sale.price_override', 'approval.decide.piutang.payment.backdate', 'piutang.payment.reverse', 'approval.decide.piutang.payment.reverse',
     'payment.bank.manage', 'inventory.adjust.create', 'inventory.reversal.create', 'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore',
     'attachment.read', 'attachment.review', 'attachment.tombstone', 'attachment.quarantine',
   ]) {
@@ -655,6 +657,7 @@ test('internal surface registry explicitly models permissioned and justified unp
     { category: 'domain', surface: 'domain:piutang.reminder.digest-read', permission: 'piutang.reminder.view' },
     { category: 'domain', surface: 'domain:piutang.reminder.configure', permission: 'piutang.reminder.configure' },
     { category: 'domain', surface: 'domain:piutang.reminder.manage-recipients', permission: 'piutang.reminder.manage_recipients' },
+    { category: 'domain', surface: 'domain:piutang.payment.reverse', permission: 'piutang.payment.reverse' },
     { category: 'domain', surface: 'domain:piutang.followup.create', permission: 'piutang.followup.create' },
     { category: 'domain', surface: 'domain:piutang.reminder.manual-run', permission: 'piutang.reminder.configure' },
     { category: 'system-process', surface: 'process:piutang.reminder.scheduler-cli', permission: null },

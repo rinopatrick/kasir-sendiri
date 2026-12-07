@@ -59,3 +59,25 @@ test('backdated payment carries exact approval evidence and consumes approval on
  const reused=await call(port,'POST','/api/piutang/payments',{...body,idempotencyKey:'pay-backdated-second',approvalId,approvalCode:decided.json.code},auth);assert.equal(reused.status,409);assert.equal(reused.json.code,'approval_invalid');
  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM receivable_payment_documents').get() as {count:number}).count,1);
 });
+
+test('POST /api/piutang/payments/:id/reverse posts whole reversal with replay draft approval and exactly-one enforcement',async t=>{
+ const{db,server,port,auth,sessionId}=await prepare();db.exec("UPDATE auth_devices SET type='counter'");insertOwnerUser(db,'usr-approver','approver');const approverAuth=await loginApprover(port,auth);t.after(async()=>{await close(server);db.close()});
+ const me=await call(port,'GET','/api/auth/me',undefined,auth);const deviceId=me.json.device.id;
+ const paymentBody=payment('pay-api-reverse',{deviceId,cashSessionId:sessionId});
+ const postedPayment=await call(port,'POST','/api/piutang/payments',paymentBody,auth);assert.equal(postedPayment.status,201,JSON.stringify(postedPayment.json));
+ const closed=await call(port,'POST','/api/drawer/close',{sessionId,countedCash:1000,cashierId:me.json.user.id,idempotencyKey:'close-before-reverse'},auth);assert.equal(closed.status,201,JSON.stringify(closed.json));
+ const opened=await call(port,'POST','/api/drawer/open',{locationId:1,openingFloat:0,idempotencyKey:'open-api-reversal'},auth);assert.equal(opened.status,201,JSON.stringify(opened.json));
+ db.prepare("INSERT INTO auth_policy_rules(id,action_type,subject_type,subject_id,location_id,metric,operator,limit_value,requires_approval,deny,priority,active,created_by) VALUES('rule-api-reverse','piutang.payment.reverse','global',NULL,1,'amount_minor','gt','50000',1,0,0,1,'seed')").run();
+ const reverseBody={reason:'salah alokasi faktur',mirrorOriginalTenders:true,collectionContext:'counter',locationId:1,deviceId,cashSessionId:opened.json.sessionId,idempotencyKey:'reverse-api-1'};
+ const required=await call(port,'POST',`/api/piutang/payments/${postedPayment.json.paymentId}/reverse`,reverseBody,auth);
+ assert.equal(required.status,409,JSON.stringify(required.json));assert.equal(required.json.code,'approval_required');assert.equal(required.json.approvalRequest.actionType,'piutang.payment.reverse');
+ const requested=await call(port,'POST','/api/approvals',required.json.approvalRequest,auth);assert.equal(requested.status,201,JSON.stringify(requested.json));
+ const approvalId=requested.json.approval.id;
+ const decided=await call(port,'POST',`/api/approvals/${approvalId}/decision`,{decision:'approve',reason:'verified reversal',password:'approver password'},approverAuth);assert.equal(decided.status,200,JSON.stringify(decided.json));
+ const approvedBody={...reverseBody,approvalId,approvalCode:decided.json.code};
+ const reversed=await call(port,'POST',`/api/piutang/payments/${postedPayment.json.paymentId}/reverse`,approvedBody,auth);
+ assert.equal(reversed.status,201,JSON.stringify(reversed.json));assert.equal(reversed.json.reversedPaymentId,postedPayment.json.paymentId);assert.equal(reversed.json.outstandingByReceivableId['inv-1'],'1000000');assert.equal(reversed.json.tenders[0].grossMinor,'100000');
+ const replay=await call(port,'POST',`/api/piutang/payments/${postedPayment.json.paymentId}/reverse`,approvedBody,auth);assert.equal(replay.status,200,JSON.stringify(replay.json));assert.equal(replay.json.replay,true);assert.equal(replay.json.reversalPaymentId,reversed.json.reversalPaymentId);
+ const second=await call(port,'POST',`/api/piutang/payments/${postedPayment.json.paymentId}/reverse`,{...reverseBody,idempotencyKey:'reverse-api-second'},auth);assert.equal(second.status,409,JSON.stringify(second.json));assert.equal(second.json.code,'already_reversed');
+ assert.equal((db.prepare("SELECT COUNT(*) AS count FROM receivable_payment_documents WHERE document_kind='reversal'").get() as {count:number}).count,1);
+});

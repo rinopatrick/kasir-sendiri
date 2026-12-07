@@ -144,3 +144,27 @@ export function buildReceivablePaymentJournalLines(input: BuildReceivablePayment
     allocationJournalLineNumbers: Object.freeze(allocationJournalLineNumbers),
   });
 }
+
+/**
+ * Builds explicit inverse lines for a whole-payment reversal. The input carries
+ * the original tender/allocation facts, but location/cashSessionId are the new
+ * reversal context; therefore settlement dimensions never point back at the
+ * historical drawer while AR dimensions remain attached to each invoice origin.
+ */
+export function buildReceivablePaymentReversalJournalLines(input: BuildReceivablePaymentJournalLinesInput): ReceivablePaymentJournalLines {
+  const forward = buildReceivablePaymentJournalLines(input);
+  const lines = forward.lines.map((line) => {
+    const amountMinor = line.debitMinor ?? line.creditMinor;
+    if (amountMinor === undefined) throw new Error('reversal journal source line is missing amount');
+    return {
+      accountSlot: line.accountSlot,
+      ...(line.debitMinor === undefined ? { debitMinor: amountMinor } : { creditMinor: amountMinor }),
+      dimensions: line.dimensions,
+      ...(line.memo === undefined ? {} : { memo: `reversal of ${line.memo}` }),
+    } satisfies JournalLineInput;
+  });
+  return Object.freeze({
+    lines: Object.freeze(lines),
+    allocationJournalLineNumbers: forward.allocationJournalLineNumbers,
+  });
+}

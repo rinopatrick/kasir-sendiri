@@ -3,6 +3,7 @@ import { createServer, request as httpRequest, type Server } from 'node:http';
 import { mkdirSync, rmSync, writeFileSync, createWriteStream, existsSync, readFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { createServer as createTcpServer } from 'node:net';
+import { DatabaseSync } from 'node:sqlite';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { chooseBrowserExecutable } from './browser-discovery.ts';
 import { analyzeRenderedPage, type AntiSlopFinding, type RenderedPageSnapshot } from './render-analysis.ts';
@@ -333,6 +334,97 @@ async function settle(page: Page): Promise<void> {
   await page.waitForFunction(() => !document.querySelector('.loading'), undefined, { timeout: 8000 });
 }
 
+type FixtureApiResult = Record<string, unknown>;
+
+async function fixtureApi(page: Page, input: { method: 'GET' | 'POST'; path: string; body?: unknown; csrfToken?: string }): Promise<FixtureApiResult> {
+  return await page.evaluate(async (request) => {
+    const response = await fetch(request.path, {
+      method: request.method,
+      credentials: 'same-origin',
+      headers: {
+        ...(request.body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(request.csrfToken === undefined ? {} : { 'x-csrf-token': request.csrfToken }),
+      },
+      ...(request.body === undefined ? {} : { body: JSON.stringify(request.body) }),
+    });
+    const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok) throw new Error(`${response.status} ${String(payload.error ?? payload.message ?? 'API fixture error')}`);
+    return payload;
+  }, input);
+}
+
+async function captureNamedSurface(page: Page, input: { name: string; viewport: 'desktop' | 'mobile'; visibleText: readonly string[] }): Promise<void> {
+  await page.setViewportSize(input.viewport === 'desktop' ? { width: 1366, height: 900 } : { width: 390, height: 844 });
+  for (const text of input.visibleText) await page.getByText(text, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await settle(page);
+  const screenshot = join('screenshots', `${input.name}-${input.viewport}.png`);
+  await page.screenshot({ path: join(artifactRoot, screenshot), fullPage: true });
+  surfaces.push({
+    name: input.name,
+    viewport: input.viewport,
+    screenshot,
+    antiSlop: await scanRenderedPage(page),
+    focusVisible: 'not-testable',
+    visibleText: input.visibleText,
+  });
+}
+
+async function selectReturnLineAndSubmit(page: Page, input: { saleRef: string; settlementChannel?: string; reason: string }): Promise<void> {
+  await page.evaluate((hash) => { window.location.hash = hash; }, '#/retur');
+  await page.getByText('Retur Penjualan', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByLabel('Nomor struk').fill(input.saleRef);
+  await page.getByRole('button', { name: 'Cari struk' }).click();
+  await page.getByText(`Item struk ${input.saleRef}`, { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByRole('checkbox', { name: /Pilih SP-59/ }).check();
+  if (input.settlementChannel !== undefined) await page.getByRole('radio', { name: new RegExp(input.settlementChannel) }).check();
+  await page.getByLabel('Catatan alasan').fill(input.reason);
+  await page.getByRole('button', { name: 'Simpan Retur' }).click();
+  try {
+    await page.getByText('Retur tersimpan immutable', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  } catch (error) {
+    const alerts = await page.locator('.error-banner').allTextContents();
+    throw new Error(`return submit did not reach success; visible alerts: ${alerts.join(' | ') || '(none)'}; original: ${error instanceof Error ? error.message.split(String.fromCharCode(10))[0] : String(error)}`);
+  }
+}
+
+async function captureRefundReturnJourney(page: Page, input: { cashSaleRef: string; qrisSaleRef: string }): Promise<void> {
+  await selectReturnLineAndSubmit(page, { saleRef: input.cashSaleRef, reason: 'pelanggan mengembalikan barang utuh' });
+  await captureNamedSurface(page, {
+    name: 'refund-cashier-cash-success', viewport: 'desktop',
+    visibleText: ['Retur tersimpan immutable', 'refund server exact', 'Riwayat ini tidak dapat diedit/dihapus'],
+  });
+
+  await page.getByRole('button', { name: 'Retur baru' }).click();
+  await selectReturnLineAndSubmit(page, { saleRef: input.qrisSaleRef, settlementChannel: 'qris', reason: 'pembayaran qris perlu dikembalikan' });
+  await page.getByText('klaim pembayaran eksternal', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'refund-cashier-external-claim-success', viewport: 'mobile',
+    visibleText: ['Retur tersimpan immutable', 'klaim pembayaran eksternal'],
+  });
+
+  await page.evaluate((hash) => { window.location.hash = hash; }, '#/admin/retur');
+  await page.getByText('Daftar retur', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('tr').filter({ hasText: input.qrisSaleRef }).getByRole('button', { name: 'Lihat chain' }).click();
+  await page.getByText('Klaim pembayaran eksternal', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByLabel('Referensi verifikasi').fill('mutasi-bank-qa-001');
+  await page.getByLabel('Alasan', { exact: true }).first().fill('mutasi bank cocok dengan nominal klaim');
+  await page.getByRole('button', { name: 'Verifikasi klaim' }).click();
+  await page.getByText('Klaim berstatus verified; verifikasi baru tidak dapat dibuat.', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'refund-admin-claim-verified-chain', viewport: 'desktop',
+    visibleText: ['Chain dokumen', 'Klaim refund sudah diverifikasi', 'Attachment verification object masih reserved/future'],
+  });
+
+  await page.locator('tr').filter({ hasText: input.cashSaleRef }).getByRole('button', { name: 'Lihat chain' }).click();
+  await page.getByLabel('Alasan reversal').fill('retur tunai salah struk dan harus dibalik whole-document');
+  await page.getByRole('button', { name: 'Balikkan retur' }).click();
+  await page.getByText('Journal reversal', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'refund-admin-reversal-chain', viewport: 'mobile',
+    visibleText: ['Chain dokumen', 'Journal reversal', 'Tidak ada edit atau hapus riwayat'],
+  });
+}
+
 async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void> {
   await page.setViewportSize(input.viewport === 'desktop' ? { width: 1366, height: 900 } : { width: 390, height: 844 });
   if (input.hash !== undefined) {
@@ -431,6 +523,36 @@ async function main(): Promise<void> {
     const captures = expandSmokeCaptures(smokeSurfaceSpecs);
     log(`capturing ${captures.length} deterministic surface/viewport smoke states`);
     for (const capture of captures) await captureSurface(page, capture);
+
+    log('capturing interactive refund return journey');
+    const fixture = new DatabaseSync(fixtureDb);
+    fixture.prepare(`INSERT INTO movements(
+      type,item_id,qty,from_loc,to_loc,ref_id,device_id,idempotency_key,unit_cost,unit_price,discount_percent,reversal_of,note,actor_id,qty_scaled,unit_cost_minor
+    ) VALUES ('purchase',1,20,NULL,1,NULL,'qa-fixture-device','browser-qa-refund-purchase',8000,NULL,NULL,NULL,'stok awal QA refund','qa-fixture',20000000,800000)`).run();
+    fixture.close();
+    const mePayload = await fixtureApi(page, { method: 'GET', path: '/api/auth/me' });
+    const csrfToken = String(mePayload.csrfToken);
+    const drawer = await fixtureApi(page, { method: 'POST', path: '/api/drawer/open', csrfToken, body: { locationId: 1, openingFloat: 100000, idempotencyKey: 'browser-qa-refund-drawer-open' } });
+    const cashSessionId = Number(drawer.sessionId);
+    async function postSale(kind: 'cash' | 'qris'): Promise<string> {
+      const result = await fixtureApi(page, {
+        method: 'POST', path: '/api/sales', csrfToken,
+        body: {
+          locationId: 1,
+          cashSessionId,
+          idempotencyKey: `browser-qa-refund-sale-${kind}`,
+          lines: [{ itemId: 1, qty: 1, unitPrice: 12000, discountPercent: 0 }],
+          payments: [{ channelCode: kind, amount: 12000, ...(kind === 'qris' ? { bankId: 1 } : {}) }],
+        },
+      });
+      return String(result.refId);
+    }
+    const cashSaleRef = await postSale('cash');
+    const qrisSaleRef = await postSale('qris');
+    await page.evaluate(() => { window.location.hash = '#/kasir'; });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+    await captureRefundReturnJourney(page, { cashSaleRef, qrisSaleRef });
     await context.close();
 
     const loginContext = await browser.newContext({ viewport: { width: 1366, height: 900 } });

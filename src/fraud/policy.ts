@@ -177,6 +177,69 @@ function parseRules(rawRules: unknown): { rules: ValidatedFraudPolicyRules; rawC
   return { rules: rules as unknown as ValidatedFraudPolicyRules, rawComplete };
 }
 
+
+function parseCanonicalMoney(value: unknown, label: string): MoneyMinor {
+  if (typeof value !== 'string' || !/^(0|[1-9]\d*)$/.test(value)) throw new Error(`${label} canonical money minor string invalid`);
+  return moneyMinorFromUnits(BigInt(value));
+}
+
+function parseCanonicalRule(ruleKey: RuleKey, raw: Record<string, unknown>): Record<string, unknown> {
+  const schema = RULE_SCHEMAS[ruleKey];
+  for (const key of Object.keys(raw)) if (!(key in schema)) throw new Error(`unknown canonical rule key ${ruleKey}.${key}`);
+  const out: Record<string, unknown> = {};
+  for (const [field, kind] of Object.entries(schema)) {
+    const value = raw[field];
+    const label = `${ruleKey}.${field}`;
+    if (value === undefined) throw new Error(`${label} missing`);
+    out[field] = kind === 'money' ? parseCanonicalMoney(value, label)
+      : kind === 'percent' ? parsePolicyPercent(value, label)
+      : kind === 'positiveInt' ? parsePositiveInt(value, label)
+      : parseBoolean(value, label);
+  }
+  return out;
+}
+
+function parseCanonicalRules(rawRules: unknown): ValidatedFraudPolicyRules {
+  const object = objectOrThrow(rawRules, 'canonical policy rules');
+  for (const key of Object.keys(object)) if (!RULE_KEYS.includes(key as RuleKey)) throw new Error(`unknown canonical rule key ${key}`);
+  const rules = {} as Record<RuleKey, Record<string, unknown>>;
+  for (const key of RULE_KEYS) rules[key] = parseCanonicalRule(key, objectOrThrow(object[key], `canonical policy rule ${key}`));
+  return rules as unknown as ValidatedFraudPolicyRules;
+}
+
+/** Rehydrates the immutable stored canonical policy without scaling money a second time. */
+export function validatedFraudPolicyFromCanonicalJson(input: unknown): ValidatedFraudPolicy {
+  const root = objectOrThrow(input, 'canonical fraud policy');
+  for (const key of Object.keys(root)) if (!ROOT_KEYS.has(key)) throw new Error(`unknown canonical key ${key}`);
+  if (root.schema !== 'fraud-policy-v1') throw new Error('fraud policy schema must be fraud-policy-v1');
+  if (root.timezone !== 'UTC') throw new Error('fraud policy timezone must be UTC');
+  const rules = parseCanonicalRules(root.rules);
+  const locationOverrides = new Map<number, ValidatedFraudPolicyRules>();
+  const canonicalOverrides: Record<string, unknown> = {};
+  const rawOverrides = root.locationOverrides === undefined ? {} : objectOrThrow(root.locationOverrides, 'locationOverrides');
+  for (const [locationText, rawRulesForLocation] of Object.entries(rawOverrides)) {
+    if (!/^[1-9]\d*$/.test(locationText)) throw new Error('location override id invalid');
+    const locationId = Number(locationText);
+    const parsed = parseCanonicalRules(rawRulesForLocation);
+    locationOverrides.set(locationId, parsed);
+    canonicalOverrides[locationText] = canonicalExact(parsed);
+  }
+  const canonicalRulesJson: Record<string, unknown> = {
+    schema: 'fraud-policy-v1',
+    timezone: 'UTC',
+    rules: canonicalExact(rules),
+    locationOverrides: canonicalOverrides,
+  };
+  return Object.freeze({
+    schema: 'fraud-policy-v1',
+    timezone: 'UTC',
+    rules,
+    locationOverrides,
+    canonicalRulesJson,
+    rulesHash: canonicalPayloadHash(canonicalRulesJson),
+  });
+}
+
 export function validateFraudPolicyRules(input: unknown, options: { validLocationIds?: readonly number[] } = {}): ValidatedFraudPolicy {
   const root = objectOrThrow(input, 'fraud policy input');
   for (const key of Object.keys(root)) if (!ROOT_KEYS.has(key)) throw new Error(`unknown key ${key}; role/user override scopes are forbidden`);

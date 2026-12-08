@@ -16,7 +16,7 @@ export interface AuthStateInput {
 export type AuthShellState = 'loading' | 'setup' | 'login' | 'authenticated';
 
 export interface ClientModule {
-  href: '#/kasir' | '#/stok' | '#/transfer' | '#/admin/users' | '#/admin/roles' | '#/admin/policies' | '#/admin/devices' | '#/approvals' | '#/audit' | '#/piutang' | '#/akuntansi' | '#/admin/backup' | '#/admin/attachments' | '#/opname' | '#/retur' | '#/admin/retur' | '#/pelanggan';
+  href: '#/kasir' | '#/stok' | '#/transfer' | '#/admin/users' | '#/admin/roles' | '#/admin/policies' | '#/admin/devices' | '#/approvals' | '#/audit' | '#/piutang' | '#/akuntansi' | '#/admin/backup' | '#/admin/attachments' | '#/opname' | '#/retur' | '#/admin/retur' | '#/pelanggan' | '#/fraud';
   label: string;
   permissions: readonly string[];
 }
@@ -27,6 +27,7 @@ export const CLIENT_MODULES: readonly ClientModule[] = Object.freeze([
   Object.freeze({ href: '#/opname' as const, label: 'Opname', permissions: Object.freeze(['inventory.opname.read']) }),
   Object.freeze({ href: '#/transfer' as const, label: 'Transfer', permissions: Object.freeze(['inventory.transfer.read', 'inventory.transfer.create']) }),
   Object.freeze({ href: '#/piutang' as const, label: 'Piutang', permissions: Object.freeze(['piutang.reminder.view']) }),
+  Object.freeze({ href: '#/fraud' as const, label: 'Fraud', permissions: Object.freeze(['fraud.read']) }),
   Object.freeze({ href: '#/pelanggan' as const, label: 'Pelanggan', permissions: Object.freeze(['customer.read']) }),
   Object.freeze({ href: '#/retur' as const, label: 'Retur', permissions: Object.freeze(['sales_return.read', 'sales_return.create']) }),
   Object.freeze({ href: '#/admin/retur' as const, label: 'Retur Admin', permissions: Object.freeze(['sales_return.claim.read']) }),

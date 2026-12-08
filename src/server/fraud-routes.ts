@@ -1,0 +1,72 @@
+import { readFraudHealth } from '../fraud/health.ts';
+import { readActiveFraudPolicy } from '../fraud/policy-service.ts';
+import { listFraudFindingsWithLatestReview } from '../fraud/read-models.ts';
+import { runManualFraudScan } from '../fraud/scheduler.ts';
+import { ApiError, type RouteContext, type RouteDefinition } from './router.ts';
+
+function actor(c: RouteContext) {
+  if (!c.actor) throw new ApiError(401, 'unauthenticated', 'authentication required');
+  return c.actor;
+}
+
+function scanBody(body: unknown): { from?: string; to?: string } {
+  if (body === undefined || body === null) return {};
+  if (typeof body !== 'object' || Array.isArray(body)) throw new ApiError(400, 'validation', 'request body must be an object');
+  const value = body as Record<string, unknown>;
+  for (const key of Object.keys(value)) if (!['from', 'to'].includes(key)) throw new ApiError(400, 'validation', `request body contains unknown key ${key}`);
+  for (const key of ['from', 'to'] as const) {
+    if (value[key] !== undefined && (typeof value[key] !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value[key] as string))) {
+      throw new ApiError(400, 'validation', `${key} must be YYYY-MM-DD`);
+    }
+  }
+  return {
+    ...(value.from === undefined ? {} : { from: value.from as string }),
+    ...(value.to === undefined ? {} : { to: value.to as string }),
+  };
+}
+
+function handleRouteError(error: unknown): never {
+  if (error instanceof ApiError) throw error;
+  if (error instanceof Error) {
+    if (error.message === 'fraud permission denied') throw new ApiError(403, 'forbidden', 'access denied');
+    if (error.message.includes('historical scan')) throw new ApiError(400, 'validation', error.message);
+    throw new ApiError(400, 'validation', error.message.length < 160 ? error.message : 'invalid request');
+  }
+  throw error;
+}
+
+export function fraudRoutes(): RouteDefinition[] {
+  return [
+    {
+      method: 'GET', path: '/api/fraud/health', permission: 'fraud.read', auth: 'required', csrf: false,
+      handler: (c) => {
+        actor(c);
+        return readFraudHealth(c.db, { serviceRunning: false });
+      },
+    },
+    {
+      method: 'GET', path: '/api/fraud/findings', permission: 'fraud.read', auth: 'required', csrf: false,
+      handler: (c) => {
+        try {
+          return listFraudFindingsWithLatestReview(c.db, { actorContext: actor(c), limit: 100 });
+        } catch (error) {
+          handleRouteError(error);
+        }
+      },
+    },
+    {
+      method: 'POST', path: '/api/fraud/scans', permission: 'fraud.scan', auth: 'required', csrf: true,
+      handler: (c) => {
+        try {
+          const input = scanBody(c.body);
+          const active = readActiveFraudPolicy(c.db);
+          if (active === null) throw new ApiError(409, 'fraud_policy_inactive', 'active fraud policy is required before manual scan');
+          const result = runManualFraudScan(c.db, actor(c), { policy: active.policy, ...input });
+          return { status: 201, body: result };
+        } catch (error) {
+          handleRouteError(error);
+        }
+      },
+    },
+  ];
+}

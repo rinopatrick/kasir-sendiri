@@ -4,7 +4,7 @@ import { requireCapability } from '../identity/authorization.ts';
 import type { ActorContext } from '../identity/types.ts';
 import { canonicalJson } from '../lib/canonical-json.ts';
 import { transacted } from '../posting.ts';
-import { validateFraudPolicyRules } from './policy.ts';
+import { validateFraudPolicyRules, validatedFraudPolicyFromCanonicalJson, type ValidatedFraudPolicy } from './policy.ts';
 
 const DENIED = 'fraud permission denied';
 function assertCapability(db: DatabaseSync, actor: ActorContext, key: string): void {
@@ -45,6 +45,26 @@ export interface ActivatedFraudPolicyVersion {
   activePolicyVersionId: number;
   previousActivePolicyVersionId: number | null;
   activationAuditId: number;
+}
+
+
+/** Reads the single active immutable policy version for manual scans. */
+export function readActiveFraudPolicy(db: DatabaseSync): {
+  policyVersionId: number;
+  version: number;
+  rulesHash: string;
+  policy: ValidatedFraudPolicy;
+} | null {
+  const row = db.prepare(`
+    SELECT v.id, v.version, v.rules_json, v.rules_hash
+    FROM fraud_policy_versions v
+    JOIN fraud_policy_active a ON a.policy_version_id = v.id
+    WHERE a.id = 1
+  `).get() as { id: number; version: number; rules_json: string; rules_hash: string } | undefined;
+  if (row === undefined) return null;
+  const policy = validatedFraudPolicyFromCanonicalJson(JSON.parse(row.rules_json));
+  if (policy.rulesHash !== row.rules_hash) throw new Error(`active fraud policy ${row.id} canonical hash mismatch`);
+  return { policyVersionId: row.id, version: row.version, rulesHash: row.rules_hash, policy };
 }
 
 export function activateFraudPolicyVersion(db: DatabaseSync, input: { actorContext: ActorContext; policyVersionId: number; ownerDecisionRef: string }): ActivatedFraudPolicyVersion {

@@ -97,6 +97,7 @@ import { buildManualHoldApprovalPayload } from '../customer-credit/service.ts';
 import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { opnameRoutes } from './opname-routes.ts';
 import { refundRoutes } from './refund-routes.ts';
+import { fraudRoutes } from './fraud-routes.ts';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
@@ -2813,6 +2814,7 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     ...receivablesRoutes(),
     ...opnameRoutes(),
     ...refundRoutes(),
+    ...fraudRoutes(),
     requiredRoute('GET', '/api/piutang/reminders/digest', 'piutang.reminder.view', false, handleReminderDigest, readQueryLocationSelector),
     requiredRoute('GET', '/api/piutang/reminders/config', 'piutang.reminder.configure', false, handleReminderConfigRead),
     requiredRoute('PATCH', '/api/piutang/reminders/config', 'piutang.reminder.configure', true, handleReminderConfigUpdate),

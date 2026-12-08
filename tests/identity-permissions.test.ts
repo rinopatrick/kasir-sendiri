@@ -57,7 +57,7 @@ const EXPECTED_PERMISSION_KEYS = [
   'approval.decide.accounting.journal.reverse', 'approval.decide.accounting.journal.correct',
   'approval.decide.accounting.drawer_variance_decision',
   'approval.decide.accounting.cutover.post',
-  'fraud.read', 'fraud.review', 'fraud.policy.manage',
+  'fraud.read', 'fraud.scan', 'fraud.review', 'fraud.policy.manage',
   'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore', 'backup.retention_hold', 'backup.export',
 ];
 
@@ -405,6 +405,9 @@ test('permission registry contains the exact keys route registries and metadata 
     { method: 'POST', path: '/api/piutang/reminders/run', permission: 'piutang.reminder.configure' },
     { method: 'POST', path: '/api/piutang/reminders/snoozes', permission: 'piutang.reminder.view' },
     { method: 'POST', path: '/api/piutang/followups', permission: 'piutang.followup.create' },
+    { method: 'GET', path: '/api/fraud/health', permission: 'fraud.read' },
+    { method: 'GET', path: '/api/fraud/findings', permission: 'fraud.read' },
+    { method: 'POST', path: '/api/fraud/scans', permission: 'fraud.scan' },
     { method: 'GET', path: '/api/accounting/journal', permission: 'accounting.journal.read' },
     { method: 'GET', path: '/api/accounting/journal/:id', permission: 'accounting.journal.read' },
     { method: 'POST', path: '/api/accounting/journal/:id/reverse', permission: 'accounting.journal.reverse' },

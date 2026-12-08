@@ -14,6 +14,7 @@ export interface BrowserQaSurfaceReport {
   antiSlop: readonly AntiSlopFinding[];
   focusVisible: boolean | 'not-testable';
   navHeight?: number;
+  scrollWidth?: number;
   visibleText: readonly string[];
 }
 
@@ -52,11 +53,11 @@ export function renderBrowserQaMarkdown(report: BrowserQaMarkdownInput): string 
     `Fixture DB: ${report.fixtureDb}`,
     '',
     '## Coverage',
-    '| Surface | Viewport | Focus | Nav px | Anti-slop errors | Anti-slop warnings | Screenshot |',
-    '| --- | --- | --- | ---: | ---: | ---: | --- |',
+    '| Surface | Viewport | Focus | Scroll px | Nav px | Anti-slop errors | Anti-slop warnings | Screenshot |',
+    '| --- | --- | --- | ---: | ---: | ---: | ---: | --- |',
     ...report.surfaces.map((surface) => {
       const counts = findingCounts(surface);
-      return `| ${surface.name} | ${surface.viewport} | ${focusLabel(surface.focusVisible)} | ${surface.navHeight === undefined ? 'n/a' : Math.round(surface.navHeight)} | ${counts.errors} | ${counts.warnings} | ${surface.screenshot} |`;
+      return `| ${surface.name} | ${surface.viewport} | ${focusLabel(surface.focusVisible)} | ${surface.scrollWidth === undefined ? 'n/a' : Math.round(surface.scrollWidth)} | ${surface.navHeight === undefined ? 'n/a' : Math.round(surface.navHeight)} | ${counts.errors} | ${counts.warnings} | ${surface.screenshot} |`;
     }),
     '',
     '## Failures',

@@ -24,6 +24,7 @@ interface SurfaceResult {
   antiSlop: AntiSlopFinding[];
   focusVisible: boolean | 'not-testable';
   navHeight?: number;
+  scrollWidth?: number;
   visibleText: readonly string[];
 }
 
@@ -195,6 +196,10 @@ function wireEvidence(page: Page, label: string): void {
 
 async function navigationChromeHeight(page: Page): Promise<number> {
   return await page.locator('.module-nav').first().evaluate((element) => element.getBoundingClientRect().height).catch(() => 0);
+}
+
+async function documentScrollWidth(page: Page): Promise<number> {
+  return await page.evaluate(() => document.documentElement.scrollWidth);
 }
 
 async function scanRenderedPage(page: Page): Promise<AntiSlopFinding[]> {
@@ -375,6 +380,7 @@ async function captureNamedSurface(page: Page, input: { name: string; viewport: 
     antiSlop: await scanRenderedPage(page),
     focusVisible: 'not-testable',
     navHeight: await navigationChromeHeight(page),
+    scrollWidth: await documentScrollWidth(page),
     visibleText: input.visibleText,
   });
 }
@@ -642,6 +648,7 @@ async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void
     antiSlop,
     focusVisible,
     navHeight: await navigationChromeHeight(page),
+    scrollWidth: await documentScrollWidth(page),
     visibleText: input.visibleText,
   });
   for (const finding of antiSlop) {
@@ -768,7 +775,7 @@ async function main(): Promise<void> {
     await loginPage.screenshot({ path: join(artifactRoot, 'screenshots/auth-login-error.png'), fullPage: true });
     surfaces.push({
       name: 'auth-login-shell', viewport: 'desktop', screenshot: 'screenshots/auth-login-error.png',
-      antiSlop: await scanRenderedPage(loginPage), focusVisible: 'not-testable', navHeight: await navigationChromeHeight(loginPage), visibleText: ['Masuk ke toko', 'username atau password tidak cocok.'],
+      antiSlop: await scanRenderedPage(loginPage), focusVisible: 'not-testable', navHeight: await navigationChromeHeight(loginPage), scrollWidth: await documentScrollWidth(loginPage), visibleText: ['Masuk ke toko', 'username atau password tidak cocok.'],
     });
     await loginContext.close();
 

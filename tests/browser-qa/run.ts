@@ -876,18 +876,18 @@ async function main(): Promise<void> {
       // minor-exact or the exact-money returnable contract rejects the struk.
       // cash 12000 x 1.000005 = 1200006 minor (Rp12.000,06) and qris
       // 12000 x 2.00001 = 2400012 minor (Rp24.000,12) are exact in both decimal
-      // and float arithmetic, so the legacy numeric boundary round-trips too.
+      // and float arithmetic, and the browser fixture posts the exact wire contract end to end.
       const sen = kind === 'cash'
-        ? { qty: 1.000005, amount: 12000.06 }
-        : { qty: 2.00001, amount: 24000.12 };
+        ? { qtyExact: '1.000005', amountMinor: '1200006' }
+        : { qtyExact: '2.00001', amountMinor: '2400012' };
       const result = await fixtureApi(page, {
         method: 'POST', path: '/api/sales', csrfToken,
         body: {
           locationId: 1,
           cashSessionId,
           idempotencyKey: `browser-qa-refund-sale-${kind}`,
-          lines: [{ itemId: 1, qty: sen.qty, unitPrice: 12000, discountPercent: 0 }],
-          payments: [{ channelCode: kind, amount: sen.amount, ...(kind === 'qris' ? { bankId: 1 } : {}) }],
+          lines: [{ itemId: 1, qtyExact: sen.qtyExact, unitPriceMinor: '1200000', discountPercentExact: '0' }],
+          payments: [{ channelCode: kind, amountMinor: sen.amountMinor, ...(kind === 'qris' ? { bankId: 1 } : {}) }],
         },
       });
       return String(result.refId);

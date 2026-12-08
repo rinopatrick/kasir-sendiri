@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { apiPost } from '../api';
 import { humanizeApiError } from '../auth.ts';
 import { positiveQuantityInputToExactString } from '../exact-input.ts';
+import { canonicalQuantityExactText, legacyQuantityProjectionText } from '../format.ts';
 import { defaultTransferLocations, operableLocations, transferDestinationLocationId, workingLocationId } from '../locations.ts';
 import type { AuthMe, Bootstrap, TransferRecord } from '../types';
 import { transferLane, transferSubmissionPayload } from './transfer-model';
 import { TableScrollRegion } from '../TableScrollRegion.tsx';
 
 function transferQtyText(transfer: TransferRecord): string {
-  if (transfer.qtyExact !== undefined && transfer.exactStatus?.qtyExact === 'exact') return transfer.qtyExact;
-  return transfer.exactStatus?.qtyExact === 'dirty_legacy' ? `dirty legacy ${transfer.qty}` : `legacy-only ${transfer.qty}`;
+  if (transfer.qtyExact !== undefined && transfer.exactStatus?.qtyExact === 'exact') return canonicalQuantityExactText(transfer.qtyExact);
+  return legacyQuantityProjectionText(transfer.qty);
 }
 
 export function TransferScreen({ bootstrap, onChanged, me }: { bootstrap: Bootstrap; onChanged: () => void; me: AuthMe }) {

@@ -1,3 +1,4 @@
+import { rupiahAccountingMinor } from '../../format.ts';
 export type AccountingReportKey =
   | 'journal'
   | 'gl'
@@ -44,25 +45,9 @@ export function visibleAccountingReports(permissions: readonly string[]): readon
   return ACCOUNTING_REPORTS.filter((report) => granted.has(report.permission));
 }
 
-function groupedThousands(unsignedInteger: string): string {
-  let output = '';
-  for (let index = 0; index < unsignedInteger.length; index += 1) {
-    const remaining = unsignedInteger.length - index;
-    output += unsignedInteger[index];
-    if (remaining > 1 && remaining % 3 === 1) output += '.';
-  }
-  return output;
-}
-
-/** Formats canonical minor-unit strings exactly; bigint-scale values never pass through Number. */
+/** Formats canonical minor-unit strings exactly through the shared decision-0016 accounting formatter. */
 export function formatMinorUnits(minor: string): string {
-  if (!/^-?\d+$/.test(minor)) return '—';
-  const negative = minor.startsWith('-');
-  const digits = negative ? minor.slice(1) : minor;
-  const padded = digits.padStart(3, '0');
-  const integer = groupedThousands(padded.slice(0, -2).replace(/^0+(?=\d)/, ''));
-  const cents = padded.slice(-2);
-  return `${negative ? '-' : ''}Rp${integer},${cents}`;
+  return rupiahAccountingMinor(minor);
 }
 
 export function costAmountLabel(minor: string | null): string {

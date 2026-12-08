@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rupiah, rupiahExactMinor, rupiahAccountingMinor } from '../src/client/format.ts';
+import { canonicalQuantityExactText, legacyQuantityProjectionText, rupiah, rupiahExactMinor, rupiahAccountingMinor } from '../src/client/format.ts';
 
 test('rupiah places a negative sign before the currency prefix', () => {
   assert.equal(rupiah(-500), '-Rp500');
@@ -48,4 +48,19 @@ test('rupiah legacy number path stays exact for safe integers', () => {
   assert.equal(rupiah(1000000), 'Rp1.000.000');
   assert.throws(() => rupiah(Number.NaN), /finite/);
   assert.throws(() => rupiah(Number.POSITIVE_INFINITY), /finite/);
+});
+
+
+test('quantity exact text canonicalizes scale-6 strings without binary artifacts', () => {
+  assert.equal(canonicalQuantityExactText('1.250000'), '1.25');
+  assert.equal(canonicalQuantityExactText('0.000001'), '0.000001');
+  assert.throws(() => canonicalQuantityExactText('0.0000001'), /scale 6/);
+  assert.throws(() => canonicalQuantityExactText('1e0'), /malformed/);
+});
+
+test('legacy quantity projection is explicit and never renders binary noise as fact', () => {
+  assert.equal(legacyQuantityProjectionText(1.25), 'legacy-only 1.25');
+  assert.equal(legacyQuantityProjectionText(2), 'legacy-only 2');
+  assert.equal(legacyQuantityProjectionText(0.30000000000000004), 'legacy dirty — exact tidak tersedia');
+  assert.throws(() => legacyQuantityProjectionText(Number.NaN), /finite/);
 });

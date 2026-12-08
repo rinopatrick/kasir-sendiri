@@ -21,6 +21,13 @@ test('minor-unit strings format exactly in rupiah without floating point arithme
   assert.equal(formatMinorUnits('-9007199254740993'), '-Rp90.071.992.547.409,93');
 });
 
+test('formatMinorUnits fails closed for malformed exact minor input instead of rendering a placeholder number', () => {
+  assert.throws(() => formatMinorUnits(''), /malformed/);
+  assert.throws(() => formatMinorUnits('15.5'), /malformed/);
+  assert.throws(() => formatMinorUnits('007'), /malformed/);
+  assert.throws(() => formatMinorUnits('-0'), /negative zero/);
+});
+
 test('hidden cost values stay explicitly hidden instead of becoming zero', () => {
   assert.equal(costAmountLabel(null), 'Disembunyikan');
   assert.equal(costAmountLabel('12500'), 'Rp125,00');

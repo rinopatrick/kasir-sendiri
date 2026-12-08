@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { postOpeningBalanceBatch } from '../accounting/cutover.ts';
+import { consumeApproval, validateApprovalForConsumption } from '../identity/approvals.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { requireCapability } from '../identity/authorization.ts';
-import type { ActorContext } from '../identity/types.ts';
+import type { ActorContext, ApprovalConsumeInput } from '../identity/types.ts';
 import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { exactSqliteBigInt } from '../lib/sqlite-bigint.ts';
 import { transacted } from '../posting.ts';
@@ -39,6 +40,11 @@ export interface OpeningReceivableDocumentInput {
  * `importIdempotencyKey` scopes deterministic per-line invoice idempotency;
  * retrying the same payload replays, while changing it conflicts.
  */
+export interface OpeningReceivablesImportApprovalEvidence {
+  readonly approvalId: string;
+  readonly code: string;
+}
+
 export interface CreateOpeningReceivablesInput {
   readonly openingBalanceBatchId: string;
   readonly postingIdempotencyKey: string;
@@ -46,6 +52,7 @@ export interface CreateOpeningReceivablesInput {
   readonly mode: OpeningReceivablesImportMode;
   readonly expectedDocumentCount?: number;
   readonly expectedChecksum?: string;
+  readonly approval?: OpeningReceivablesImportApprovalEvidence;
   readonly documents: readonly OpeningReceivableDocumentInput[];
 }
 
@@ -88,7 +95,10 @@ interface OpeningBatchLine {
   readonly evidenceRef: string;
 }
 
-const INPUT_KEYS = new Set(['openingBalanceBatchId', 'postingIdempotencyKey', 'importIdempotencyKey', 'mode', 'expectedDocumentCount', 'expectedChecksum', 'documents']);
+const INPUT_KEYS = new Set(['openingBalanceBatchId', 'postingIdempotencyKey', 'importIdempotencyKey', 'mode', 'expectedDocumentCount', 'expectedChecksum', 'approval', 'documents']);
+const APPROVAL_KEYS = new Set(['approvalId', 'code']);
+const OPENING_IMPORT_ACTION_TYPE = 'accounting.cutover.post';
+const OPENING_IMPORT_PAYLOAD_VERSION = 'receivables-opening-import-commit-v1';
 const DOCUMENT_KEYS = new Set(['customerId', 'openingBalanceLineNo', 'externalDocumentNo', 'documentDate', 'dueDate', 'initialOutstandingMinor', 'originalAmountMinor', 'originalAmountUnknown', 'originLocationId', 'evidenceRef']);
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const CHECKSUM_PATTERN = /^[0-9a-f]{64}$/;
@@ -159,6 +169,16 @@ function normalizeDocument(input: OpeningReceivableDocumentInput, index: number)
   });
 }
 
+function normalizeApprovalEvidence(value: unknown): OpeningReceivablesImportApprovalEvidence | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError('approval must be an object');
+  const record = value as Record<string, unknown>;
+  assertNoUnknownKeys(record, APPROVAL_KEYS, 'approval');
+  assertText(record.approvalId, 'approval.approvalId', 128);
+  assertText(record.code, 'approval.code', 32);
+  return Object.freeze({ approvalId: record.approvalId, code: record.code });
+}
+
 function normalizeInput(input: CreateOpeningReceivablesInput): CreateOpeningReceivablesInput & { readonly normalizedDocuments: readonly NormalizedDocument[] } {
   if (typeof input !== 'object' || input === null) throw new TypeError('opening receivables input must be object');
   assertNoUnknownKeys(input, INPUT_KEYS, 'opening receivables input');
@@ -176,7 +196,8 @@ function normalizeInput(input: CreateOpeningReceivablesInput): CreateOpeningRece
   if (!Array.isArray(input.documents) || input.documents.length === 0) throw new TypeError('opening receivable documents are required');
   if (input.documents.length > 500) throw new TypeError('opening receivable documents exceed maximum breadth');
   const normalizedDocuments = input.documents.map((document, index) => normalizeDocument(document, index));
-  return Object.freeze({ ...input, documents: Object.freeze([...input.documents]), normalizedDocuments: Object.freeze(normalizedDocuments) });
+  const approval = normalizeApprovalEvidence(input.approval);
+  return Object.freeze({ ...input, ...(approval === undefined ? {} : { approval }), documents: Object.freeze([...input.documents]), normalizedDocuments: Object.freeze(normalizedDocuments) });
 }
 
 function checksumPayload(batchId: string, documents: readonly OpeningReceivableDocumentInput[]): Record<string, unknown> {
@@ -203,6 +224,34 @@ export function openingReceivablesImportChecksum(openingBalanceBatchId: string, 
   if (!Array.isArray(documents)) throw new TypeError('opening receivable documents must be an array');
   documents.forEach((document, index) => normalizeDocument(document, index));
   return canonicalPayloadHash(checksumPayload(openingBalanceBatchId, documents));
+}
+
+function openingImportLocationIds(documents: readonly OpeningReceivableDocumentInput[]): number[] {
+  return [...new Set(documents.map((document) => document.originLocationId))].sort((left, right) => left - right);
+}
+
+type NormalizedOpeningImportInput = CreateOpeningReceivablesInput & { readonly normalizedDocuments: readonly NormalizedDocument[] };
+
+function openingImportApprovalPayload(input: NormalizedOpeningImportInput): Record<string, unknown> {
+  return {
+    actionType: OPENING_IMPORT_ACTION_TYPE,
+    version: OPENING_IMPORT_PAYLOAD_VERSION,
+    openingBalanceBatchId: input.openingBalanceBatchId,
+    checksum: canonicalPayloadHash(checksumPayload(input.openingBalanceBatchId, input.documents)),
+    documentCount: input.documents.length,
+    postingIdempotencyKey: input.postingIdempotencyKey,
+    importIdempotencyKey: input.importIdempotencyKey,
+    locationId: openingImportLocationIds(input.documents)[0],
+    locationIds: openingImportLocationIds(input.documents),
+    mode: 'commit',
+  };
+}
+
+/** Builds the exact commit payload an approver must see for opening receivable import. */
+export function buildOpeningReceivablesImportApprovalPayload(rawInput: CreateOpeningReceivablesInput): Record<string, unknown> {
+  const input = normalizeInput(rawInput);
+  if (input.mode !== 'commit') throw new Error('opening receivable import approval payload requires commit mode');
+  return openingImportApprovalPayload(input);
 }
 
 function batchRow(db: DatabaseSync, batchId: string): Record<string, unknown> {
@@ -452,6 +501,20 @@ function insertOpeningDocuments(
   }
 }
 
+function provenCommittedReplayJournalId(
+  db: DatabaseSync,
+  input: CreateOpeningReceivablesInput & { readonly normalizedDocuments: readonly NormalizedDocument[] },
+): string | null {
+  const batch = batchRow(db, input.openingBalanceBatchId);
+  if (batch.status !== 'posted') return null;
+  if (batch.journal_id === null) throw new Error('opening balance batch journal linkage missing');
+  if (String(batch.posting_idempotency_key) !== input.postingIdempotencyKey) throw new Error('posting idempotency key does not match posted batch');
+  const journalId = String(batch.journal_id);
+  validateJournalLinkage(db, input.openingBalanceBatchId, journalId, input.normalizedDocuments);
+  replayDocumentsOrThrow(db, input, journalId);
+  return journalId;
+}
+
 function resultDocuments(stored: readonly StoredOpeningDocument[]): OpeningReceivableImportedDocument[] {
   return stored.map((document) => Object.freeze({
     receivableId: document.id,
@@ -492,11 +555,36 @@ export function createOpeningReceivablesForApprovedBatch(
     });
   }
 
+  const provenReplayJournalId = provenCommittedReplayJournalId(db, input);
+  if (provenReplayJournalId !== null) {
+    return Object.freeze({
+      dryRun: false,
+      replay: true,
+      openingBalanceBatchId: input.openingBalanceBatchId,
+      journalId: provenReplayJournalId,
+      documentCount: input.documents.length,
+      checksum: validated.checksum,
+      totalInitialOutstandingMinor: totalInitialOutstanding.toString(10),
+      documents: Object.freeze(resultDocuments(storedOpeningDocuments(db, input.openingBalanceBatchId))),
+    });
+  }
+
+  if (input.approval === undefined) throw new Error('approval required');
+  const consumeInput: ApprovalConsumeInput = {
+    approvalId: input.approval.approvalId,
+    code: input.approval.code,
+    actionType: OPENING_IMPORT_ACTION_TYPE,
+    payload: openingImportApprovalPayload(input),
+    actor,
+    idempotencyKey: `opening-receivables-import:${input.approval.approvalId}`,
+  };
+  validateApprovalForConsumption(db, consumeInput);
+
   return transacted(db, () => {
     const committedValidation = validateImport(db, input);
     const currentBatch = batchRow(db, input.openingBalanceBatchId);
     if (currentBatch.status === 'posted' && currentBatch.journal_id === null) throw new Error('opening balance batch journal linkage missing');
-    const posted = postOpeningBalanceBatch(db, actor, input.openingBalanceBatchId, input.postingIdempotencyKey);
+    const posted = postOpeningBalanceBatch(db, actor, input.openingBalanceBatchId, input.postingIdempotencyKey, input.approval?.approvalId);
     const journalId = posted.journalId;
     validateJournalLinkage(db, input.openingBalanceBatchId, journalId, input.normalizedDocuments);
 
@@ -504,6 +592,7 @@ export function createOpeningReceivablesForApprovedBatch(
     if (posted.replay) {
       stored = replayDocumentsOrThrow(db, input, journalId);
     } else {
+      consumeApproval(db, consumeInput);
       insertOpeningDocuments(db, actor, input, journalId);
       stored = storedOpeningDocuments(db, input.openingBalanceBatchId);
       if (stored.length !== input.normalizedDocuments.length) throw new Error('opening receivable document evidence missing after insert');

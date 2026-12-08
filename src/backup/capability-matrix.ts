@@ -28,7 +28,7 @@ const BACKUP_CAPABILITIES: readonly BackupCapability[] = Object.freeze([
 ]);
 
 const SERVICE_CAPABILITIES: Readonly<Record<BackupServiceActorId, ReadonlySet<BackupCapability>>> = Object.freeze({
-  'backup.scheduler': new Set<BackupCapability>(['automatic_create', 'write_approved_encrypted_copy']),
+  'backup.scheduler': new Set<BackupCapability>(['automatic_create']),
   'backup.verifier': new Set<BackupCapability>(['read_metadata', 'verify', 'drill']),
 });
 
@@ -119,6 +119,12 @@ export function assertBackupCapability(
   context: { approvedDestinationId?: string; operation?: string } = {},
 ): void {
   assertKnownCapability(capability);
+  if (capability === 'write_approved_encrypted_copy') {
+    fail('approved_encrypted_copy_not_implemented', 'approved_encrypted_copy_not_implemented: encrypted copy orchestration has no production consumer in this substrate');
+  }
+  if (capability === 'retention_hold') {
+    fail('backup_retention_hold_not_implemented', 'backup_retention_hold_not_implemented: retention/investigation hold has no production consumer in this substrate');
+  }
   const serviceActorMarker = (actor as ActorContext & { serviceActorId?: unknown }).serviceActorId;
   if (serviceActorMarker !== undefined) {
     if (!isBackupServiceActor(actor)) {
@@ -127,7 +133,6 @@ export function assertBackupCapability(
     if (!SERVICE_CAPABILITIES[actor.serviceActorId].has(capability)) {
       fail('service_actor_capability_denied', `service actor ${actor.serviceActorId} cannot use backup capability ${capability}`);
     }
-    if (capability === 'write_approved_encrypted_copy') assertApprovedDestination(db, context);
     return;
   }
   assertHumanBackupCapability(db, actor, capability, context);

@@ -309,6 +309,21 @@ function approvalPayload(batch: OpeningBalanceBatchView, lines: Array<Pick<Norma
   };
 }
 
+function cutoverPolicy(
+  db: DatabaseSync,
+  actor: ActorContext,
+  lines: Array<Pick<NormalizedOpeningLine, 'debitMinor' | 'dimensions'>>,
+) {
+  const locations = batchLocationIds(lines);
+  if (locations.length === 0) throw new Error('opening balance requires a location dimension for authorization');
+  const evidenceDebit = lines.reduce((sum, line) => sum + line.debitMinor, 0n);
+  const policyAmount = evidenceDebit > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(evidenceDebit);
+  return {
+    locations,
+    policy: evaluateActionPolicy(db, actor, ACTION_TYPE, { locationId: locations[0], amountMinor: policyAmount }),
+  };
+}
+
 function prepareApproval(
   db: DatabaseSync,
   actor: ActorContext,
@@ -316,16 +331,12 @@ function prepareApproval(
   lines: Array<Pick<NormalizedOpeningLine, 'debitMinor' | 'dimensions'>>,
   approval: { approvalId: string; code: string } | undefined,
 ): ApprovalConsumeInput | null {
-  const locations = batchLocationIds(lines);
-  if (locations.length === 0) throw new Error('opening balance requires a location dimension for authorization');
+  const { locations, policy } = cutoverPolicy(db, actor, lines);
   let allowed = true;
   for (const locationId of locations) {
     const access = requireCapability(db, actor, 'accounting.cutover.post', { locationId });
     if (!access.allowed) allowed = false;
   }
-  const evidenceDebit = lines.reduce((sum, line) => sum + line.debitMinor, 0n);
-  const policyAmount = evidenceDebit > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(evidenceDebit);
-  const policy = evaluateActionPolicy(db, actor, ACTION_TYPE, { locationId: locations[0], amountMinor: policyAmount });
   if (policy.decision === 'deny') throw new Error('opening balance cutover denied by policy');
   if (!allowed && approval === undefined) throw new Error(ACCESS_DENIED);
   if (policy.decision === 'require-approval' && approval === undefined) throw new Error('approval required');
@@ -414,7 +425,7 @@ function storedPostedResult(db: DatabaseSync, journalId: string, replay: boolean
   };
 }
 
-export function postOpeningBalanceBatch(db: DatabaseSync, actor: ActorContext, batchId: string, idempotencyKey: string): PostedJournalResult {
+export function postOpeningBalanceBatch(db: DatabaseSync, actor: ActorContext, batchId: string, idempotencyKey: string, approvalId?: string): PostedJournalResult {
   assertText(batchId, 'batch id', 200);
   assertText(idempotencyKey, 'idempotency key', 200);
   const row = loadBatch(db, batchId);
@@ -426,6 +437,9 @@ export function postOpeningBalanceBatch(db: DatabaseSync, actor: ActorContext, b
     return storedPostedResult(db, batch.journalId!, true);
   }
   if (batch.status !== 'approved') throw new Error('opening balance batch must be approved before posting');
+  const { policy } = cutoverPolicy(db, actor, lines);
+  if (policy.decision === 'deny') throw new Error('opening balance cutover denied by policy');
+  if (policy.decision === 'require-approval' && row.approval_id === null && approvalId === undefined) throw new Error('approval required');
   const journalLines = journalLinesForBatch(lines);
   return postBusinessDocument(db, {
     sourceType: 'opening_balance',
@@ -434,6 +448,7 @@ export function postOpeningBalanceBatch(db: DatabaseSync, actor: ActorContext, b
     documentDate: batch.cutoverDate,
     idempotencyKey,
     actor,
+    ...(approvalId === undefined ? {} : { approvalId }),
     payload: {
       batchId,
       cutoverDate: batch.cutoverDate,

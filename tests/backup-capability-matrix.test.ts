@@ -7,7 +7,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
 import { backupServiceActor, isBackupServiceActor } from '../src/backup/service-actor.ts';
 import { assertBackupCapability } from '../src/backup/capability-matrix.ts';
-import { copyBackupToLocalDirectory, listBackups, prepareRestoreIncarnation, verifyBackupSnapshot } from '../src/backup/service.ts';
+import { copyBackupToLocalDirectory, createLocalBackup, listBackups, prepareRestoreIncarnation, verifyBackupSnapshot } from '../src/backup/service.ts';
 import { loginWithPassword } from '../src/identity/session-service.ts';
 
 function closeDb(db: DatabaseSync): void {
@@ -52,7 +52,7 @@ test('backup.scheduler can automatic-create but cannot restore export or plainte
   try {
     const scheduler = backupServiceActor('backup.scheduler');
     assert.doesNotThrow(() => assertBackupCapability(db, scheduler, 'automatic_create'));
-    for (const capability of ['manual_create', 'read_metadata', 'verify', 'drill', 'copy_tracked_local', 'retention_hold', 'restore', 'export_bytes', 'remote_restore'] as const) {
+    for (const capability of ['manual_create', 'read_metadata', 'verify', 'drill', 'copy_tracked_local', 'restore', 'export_bytes', 'remote_restore'] as const) {
       assert.throws(() => assertBackupCapability(db, scheduler, capability), /service actor .* cannot/i, capability);
     }
   } finally {
@@ -67,7 +67,7 @@ test('backup.verifier can read verify and drill evidence but cannot copy restore
     for (const capability of ['read_metadata', 'verify', 'drill'] as const) {
       assert.doesNotThrow(() => assertBackupCapability(db, verifier, capability));
     }
-    for (const capability of ['automatic_create', 'manual_create', 'copy_tracked_local', 'write_approved_encrypted_copy', 'retention_hold', 'restore', 'export_bytes', 'remote_restore'] as const) {
+    for (const capability of ['automatic_create', 'manual_create', 'copy_tracked_local', 'restore', 'export_bytes', 'remote_restore'] as const) {
       assert.throws(() => assertBackupCapability(db, verifier, capability), /service actor .* cannot/i, capability);
     }
   } finally {
@@ -79,12 +79,14 @@ test('owner uses exact backup permissions while export remote restore and human 
   const db = openIdentityTestDb();
   try {
     const owner = seedIdentityActor(db, { userId: 'owner-user', roleKey: 'owner' });
-    for (const capability of ['manual_create', 'read_metadata', 'verify', 'drill', 'copy_tracked_local', 'restore', 'retention_hold'] as const) {
+    for (const capability of ['manual_create', 'read_metadata', 'verify', 'drill', 'copy_tracked_local', 'restore'] as const) {
       assert.doesNotThrow(() => assertBackupCapability(db, owner, capability), capability);
     }
     assert.throws(() => assertBackupCapability(db, owner, 'automatic_create'), /automatic.*service|service-only|human/i);
     assert.throws(() => assertBackupCapability(db, owner, 'remote_restore'), /remote restore is rejected/i);
     assert.throws(() => assertBackupCapability(db, owner, 'export_bytes'), /backup_export_not_implemented/);
+    assert.throws(() => assertBackupCapability(db, owner, 'retention_hold'), /backup_retention_hold_not_implemented/);
+    assert.throws(() => assertBackupCapability(db, owner, 'write_approved_encrypted_copy'), /approved_encrypted_copy_not_implemented/);
   } finally {
     closeDb(db);
   }
@@ -111,7 +113,7 @@ test('retention hold is owner-only even when an admin receives the exact permiss
     const admin = seedIdentityActor(db, { userId: 'admin-user', roleKey: 'admin' });
     db.prepare('INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by) VALUES (?, ?, ?, ?, ?)')
       .run(admin.userId, 'backup.retention_hold', 'allow', 'test owner-only boundary', admin.userId);
-    assert.throws(() => assertBackupCapability(db, admin, 'retention_hold'), /owner-only|owner required/i);
+    assert.throws(() => assertBackupCapability(db, admin, 'retention_hold'), /backup_retention_hold_not_implemented/);
   } finally {
     closeDb(db);
   }
@@ -126,9 +128,10 @@ test('remote actor is denied for remote-restricted backup operations without rem
     assert.throws(() => assertBackupCapability(db, remoteAdmin, 'manual_create'), /remote-restricted|remote\.admin/i);
 
     const remoteOwner = seedIdentityActor(db, { userId: 'remote-owner', roleKey: 'owner', isRemote: true, deviceType: 'owner_remote' });
-    for (const capability of ['drill', 'copy_tracked_local', 'write_approved_encrypted_copy', 'restore'] as const) {
+    for (const capability of ['drill', 'copy_tracked_local', 'restore'] as const) {
       assert.throws(() => assertBackupCapability(db, remoteOwner, capability), /local-only|local only|remote/i, capability);
     }
+    assert.throws(() => assertBackupCapability(db, remoteOwner, 'write_approved_encrypted_copy'), /approved_encrypted_copy_not_implemented/);
   } finally {
     closeDb(db);
   }
@@ -155,32 +158,22 @@ function insertDestination(db: DatabaseSync, id: string, options: { active?: boo
   );
 }
 
-test('approved encrypted copy capability requires a registered active owner-approved destination', () => {
+test('approved encrypted copy stays fail-closed because no production consumer exists', () => {
   const db = openIdentityTestDb();
   try {
     const scheduler = backupServiceActor('backup.scheduler');
-    assert.throws(() => assertBackupCapability(db, scheduler, 'write_approved_encrypted_copy'), /approved destination/i);
-
-    insertDestination(db, 'dest-unapproved');
-    assert.throws(
-      () => assertBackupCapability(db, scheduler, 'write_approved_encrypted_copy', { approvedDestinationId: 'dest-unapproved' }),
-      /active|owner-approved|approved destination/i,
-    );
+    assert.throws(() => assertBackupCapability(db, scheduler, 'write_approved_encrypted_copy'), /approved_encrypted_copy_not_implemented/);
 
     insertDestination(db, 'dest-approved', { active: true, ownerApproved: true });
-    assert.doesNotThrow(
-      () => assertBackupCapability(db, scheduler, 'write_approved_encrypted_copy', { approvedDestinationId: 'dest-approved', operation: 'replicate_encrypted_package' }),
-    );
-
-    insertDestination(db, 'dest-retired', { active: true, ownerApproved: true, retired: true });
     assert.throws(
-      () => assertBackupCapability(db, scheduler, 'write_approved_encrypted_copy', { approvedDestinationId: 'dest-retired' }),
-      /active|owner-approved|approved destination|retired/i,
+      () => assertBackupCapability(db, scheduler, 'write_approved_encrypted_copy', { approvedDestinationId: 'dest-approved', operation: 'replicate_encrypted_package' }),
+      /approved_encrypted_copy_not_implemented/,
     );
 
     const owner = seedIdentityActor(db, { userId: 'owner-user', roleKey: 'owner' });
-    assert.doesNotThrow(
+    assert.throws(
       () => assertBackupCapability(db, owner, 'write_approved_encrypted_copy', { approvedDestinationId: 'dest-approved' }),
+      /approved_encrypted_copy_not_implemented/,
     );
   } finally {
     closeDb(db);
@@ -194,6 +187,32 @@ test('forged or partial service actor representations fail closed', () => {
     const forged = { ...owner, serviceActorId: 'backup.scheduler' };
     assert.throws(() => assertBackupCapability(db, forged, 'automatic_create'), /invalid service actor/i);
   } finally {
+    closeDb(db);
+  }
+});
+
+test('backup create service wiring derives manual versus automatic capability from backup kind', () => {
+  const db = openIdentityTestDb();
+  const backupRoot = mkdtempSync(join(tmpdir(), 'kasir-backup-create-capability-'));
+  try {
+    const owner = seedIdentityActor(db, { userId: 'owner-user', roleKey: 'owner' });
+    const scheduler = backupServiceActor('backup.scheduler');
+
+    const manual = createLocalBackup(db, owner, { backupRoot, kind: 'manual', appVersion: '0.1.0-test' });
+    assert.equal(manual.kind, 'manual');
+    assert.throws(
+      () => createLocalBackup(db, owner, { backupRoot, kind: 'scheduled', appVersion: '0.1.0-test' }),
+      /automatic backup creation is service-only|service-only/i,
+    );
+    assert.throws(
+      () => createLocalBackup(db, scheduler, { backupRoot, kind: 'manual', appVersion: '0.1.0-test' }),
+      /service actor backup\.scheduler cannot/i,
+    );
+    const scheduled = createLocalBackup(db, scheduler, { backupRoot, kind: 'scheduled', appVersion: '0.1.0-test' });
+    assert.equal(scheduled.kind, 'scheduled');
+    assert.equal(scheduled.createdByUserId, 'service:backup.scheduler');
+  } finally {
+    rmSync(backupRoot, { recursive: true, force: true });
     closeDb(db);
   }
 });

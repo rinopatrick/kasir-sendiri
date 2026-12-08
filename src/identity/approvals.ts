@@ -308,6 +308,7 @@ function assertCanonicalAccountingJournalPayload(payload: Record<string, unknown
   assertCanonicalNonEmptyString(payload.journalId, 'journalId');
   assertCanonicalNonEmptyString(payload.journalNo, 'journalNo');
   assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
   const locationIds = assertCanonicalNonEmptyArray(payload.locationIds, 'locationIds');
   const seen = new Set<number>();
   for (const locationId of locationIds) {
@@ -348,8 +349,38 @@ function assertCanonicalDrawerVariancePayload(payload: Record<string, unknown>):
 }
 
 const CUTOVER_PAYLOAD_KEYS = ['actionType', 'batchId', 'cutoverDate', 'locationId', 'totalDebitMinor'] as const;
+const CUTOVER_OPENING_IMPORT_PAYLOAD_KEYS = ['actionType', 'version', 'openingBalanceBatchId', 'checksum', 'documentCount', 'postingIdempotencyKey', 'importIdempotencyKey', 'locationId', 'locationIds', 'mode'] as const;
+
+function assertCanonicalOpeningImportCutoverPayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, CUTOVER_OPENING_IMPORT_PAYLOAD_KEYS, 'cutover opening import action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  if (payload.version !== 'receivables-opening-import-commit-v1') throw new TypeError('approval payload version invalid');
+  assertCanonicalNonEmptyString(payload.openingBalanceBatchId, 'openingBalanceBatchId');
+  if (typeof payload.checksum !== 'string' || !/^[0-9a-f]{64}$/.test(payload.checksum)) throw new TypeError('approval payload checksum must be lowercase sha256 hex');
+  assertCanonicalPositiveInteger(payload.documentCount, 'documentCount');
+  if (Number(payload.documentCount) > 500) throw new TypeError('approval payload documentCount exceeds maximum breadth');
+  assertCanonicalNonEmptyString(payload.postingIdempotencyKey, 'postingIdempotencyKey');
+  assertCanonicalNonEmptyString(payload.importIdempotencyKey, 'importIdempotencyKey');
+  const locationIds = assertCanonicalNonEmptyArray(payload.locationIds, 'locationIds');
+  const seen = new Set<number>();
+  let previous = 0;
+  for (const locationId of locationIds) {
+    assertCanonicalPositiveInteger(locationId, 'locationIds entry');
+    const numeric = Number(locationId);
+    if (seen.has(numeric)) throw new TypeError('approval payload locationIds contains a duplicate location');
+    if (numeric < previous) throw new TypeError('approval payload locationIds must be sorted ascending');
+    seen.add(numeric);
+    previous = numeric;
+  }
+  if (!seen.has(Number(payload.locationId))) throw new TypeError('approval payload locationId must be present in locationIds');
+  if (payload.mode !== 'commit') throw new TypeError('approval payload mode must be commit');
+}
 
 function assertCanonicalCutoverPayload(payload: Record<string, unknown>, actionType: string): void {
+  if (payload.version !== undefined) {
+    assertCanonicalOpeningImportCutoverPayload(payload, actionType);
+    return;
+  }
   assertCanonicalExactKeys(payload, CUTOVER_PAYLOAD_KEYS, 'cutover action');
   if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
   assertCanonicalNonEmptyString(payload.batchId, 'batchId');

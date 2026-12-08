@@ -36,6 +36,7 @@ import {
 } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext, IssuedSession } from '../identity/types.ts';
 import { PostingPermissionError, type Actor, type PostingAuditContext, type PostingPolicy } from '../posting.ts';
+import { approvalConflictCode } from './approval-conflict.ts';
 import { buildSalePriceOverrideApprovalInput, closeDrawerSession, createBank, listBanks, listPaymentChannels, listOpenDrawerSessions, openDrawerSession, postSaleDocument, SaleApprovalRequiredError, SaleCreditApprovalRequiredError, SaleCreditPolicyBlockedError, SalePolicyDeniedError, type PaymentInput, type SaleDocumentLine } from '../payments.ts';
 import { postExactSaleDocument, type ExactSaleDocumentLineInput, type ExactSaleDocumentPaymentInput, type SaleCreditContractInput } from '../receivables/sale-credit.ts';
 import { receivablesRoutes } from './receivables-routes.ts';
@@ -374,32 +375,6 @@ function safeConflictMessage(message: string): string {
   if (/already exists/i.test(message)) return 'resource already exists';
   if (/already reversed/i.test(message)) return 'resource already reversed';
   return 'resource conflict';
-}
-
-/**
- * Approval lifecycle validation failures are operation conflicts, not request
- * shape errors: the exact approved object state (wrong or locked code, payload
- * drift, expiry, prior consumption) is what blocks the business action. The
- * spec error taxonomy requires these categories to stay distinguishable, so
- * each maps to its own code while the precise service message passes through —
- * none of them carry secret material.
- */
-function approvalConflictCode(message: string): string | null {
-  if (message === 'approval already consumed') return 'approval_consumed';
-  if (message === 'approval expired') return 'approval_expired';
-  if (message === 'approval code locked') return 'approval_locked';
-  if (message === 'approval payload mismatch') return 'approval_mismatch';
-  if (
-    message === 'invalid approval code'
-    || message === 'approval not found'
-    || message === 'approval action type mismatch'
-    || message === 'approval consumption validation missing'
-    || message === 'approval consumption validation conflict'
-    || message === 'consume idempotency key conflict'
-    || message === 'approval payload version is unsupported'
-    || /^approval cannot be consumed while (pending|rejected|cancelled|revoked)$/.test(message)
-  ) return 'approval_invalid';
-  return null;
 }
 
 const BACKUP_OPEN_OWNER_GATES = Object.freeze(['G1', 'G2', 'G4', 'G5', 'G6', 'G8', 'G13', 'G16', 'G18'] as const);

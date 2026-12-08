@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { DatabaseSync } from 'node:sqlite';
 import { approveOpeningBalanceBatch, createOpeningBalanceBatch } from '../src/accounting/cutover.ts';
-import { createOpeningReceivablesForApprovedBatch } from '../src/receivables/opening-balance.ts';
+import { decideApproval, requestApproval } from '../src/identity/approvals.ts';
+import { createOpeningReceivablesForApprovedBatch, openingReceivablesImportChecksum } from '../src/receivables/opening-balance.ts';
 import { ensureCustomerCounterparty } from '../src/receivables/exposure.ts';
 import { getReceivableDocumentDetail, listOpenReceivableItems } from '../src/receivables/read-models.ts';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
@@ -84,6 +85,36 @@ function openingImportInput(batchId: string, overrides: Record<string, unknown> 
   };
 }
 
+function openingImportApproval(db: DatabaseSync, requester: ActorContext, input: ReturnType<typeof openingImportInput>): { approvalId: string; code: string } {
+  const locationIds = [...new Set(input.documents.map((document) => document.originLocationId))].sort((left, right) => left - right);
+  const payload = {
+    actionType: 'accounting.cutover.post',
+    version: 'receivables-opening-import-commit-v1',
+    openingBalanceBatchId: input.openingBalanceBatchId,
+    checksum: openingReceivablesImportChecksum(input.openingBalanceBatchId, input.documents),
+    documentCount: input.documents.length,
+    postingIdempotencyKey: input.postingIdempotencyKey,
+    importIdempotencyKey: input.importIdempotencyKey,
+    locationId: locationIds[0],
+    locationIds,
+    mode: 'commit',
+  };
+  const requested = requestApproval(db, requester, {
+    actionType: 'accounting.cutover.post',
+    payload,
+    reason: 'opening receivable import evidence reviewed',
+  });
+  const approver = seedIdentityActor(db, { userId: `opening-import-approver-${Math.random()}`, roleKey: 'owner', locationId: 1 });
+  const decided = decideApproval(db, approver, requested.id, 'approve', 'approved opening import');
+  assert.ok(decided.code);
+  return { approvalId: requested.id, code: decided.code };
+}
+
+function approvedOpeningImportInput(db: DatabaseSync, requester: ActorContext, batchId: string, overrides: Record<string, unknown> = {}) {
+  const input = openingImportInput(batchId, overrides);
+  return { ...input, approval: openingImportApproval(db, requester, input) };
+}
+
 function counts(db: DatabaseSync) {
   return {
     receivables: Number((db.prepare('SELECT COUNT(*) AS count FROM receivable_documents').get() as { count: number }).count),
@@ -91,6 +122,70 @@ function counts(db: DatabaseSync) {
     audits: Number((db.prepare("SELECT COUNT(*) AS count FROM audit_events WHERE action LIKE 'receivable.opening_import.%'").get() as { count: number }).count),
   };
 }
+
+test('commit import is approval-backed and the approval binds the exact commit payload', () => {
+  const { db, owner } = fixture();
+  const batchId = approvedOpeningBatch(db, owner);
+  const unsignedInput = openingImportInput(batchId);
+  assert.throws(() => createOpeningReceivablesForApprovedBatch(db, owner, unsignedInput), /approval required/i);
+  assert.deepEqual(counts(db), { receivables: 0, journals: 0, audits: 0 });
+
+  const input = approvedOpeningImportInput(db, owner, batchId);
+  const result = createOpeningReceivablesForApprovedBatch(db, owner, input);
+  assert.equal(result.dryRun, false);
+  assert.equal(result.documentCount, 2);
+  assert.equal((db.prepare('SELECT status FROM approvals WHERE id = ?').get(input.approval.approvalId) as { status: string }).status, 'consumed');
+  assert.equal((db.prepare('SELECT approval_id AS approvalId FROM accounting_journal_entries WHERE id = ?').get(result.journalId) as { approvalId: string }).approvalId, input.approval.approvalId);
+
+  const replay = createOpeningReceivablesForApprovedBatch(db, owner, input);
+  assert.equal(replay.replay, true);
+  assert.equal(replay.journalId, result.journalId);
+});
+
+test('commit import approval payload mismatch fails closed without posting or consuming', () => {
+  const { db, owner } = fixture();
+  const batchId = approvedOpeningBatch(db, owner);
+  const input = approvedOpeningImportInput(db, owner, batchId);
+  const changed = {
+    ...input,
+    documents: input.documents.map((document, index) => index === 0 ? { ...document, externalDocumentNo: 'INV-LEG-TAMPERED' } : document),
+  };
+  assert.throws(() => createOpeningReceivablesForApprovedBatch(db, owner, changed), /approval payload mismatch/i);
+  assert.deepEqual(counts(db), { receivables: 0, journals: 0, audits: 0 });
+  assert.equal((db.prepare('SELECT status FROM approvals WHERE id = ?').get(input.approval.approvalId) as { status: string }).status, 'approved');
+});
+
+test('cutover policy is re-evaluated at posting time even behind a valid commit approval', () => {
+  const { db, owner } = fixture();
+  const batchId = approvedOpeningBatch(db, owner);
+  const input = approvedOpeningImportInput(db, owner, batchId);
+  db.prepare(`
+    INSERT INTO auth_policy_rules(id, action_type, subject_type, location_id, metric, operator, deny, active, created_by)
+    VALUES ('pol-opening-post-deny', 'accounting.cutover.post', 'global', 1, 'amount_minor', 'gt', 1, 1, 'owner-user')
+  `).run();
+  assert.throws(() => createOpeningReceivablesForApprovedBatch(db, owner, input), /denied by policy/i);
+  assert.deepEqual(counts(db), { receivables: 0, journals: 0, audits: 0 });
+  assert.equal((db.prepare('SELECT status FROM approvals WHERE id = ?').get(input.approval.approvalId) as { status: string }).status, 'approved');
+});
+
+test('minimal migration role needs only documented domain permissions plus approval request and not bootstrap read', () => {
+  const { db, owner } = fixture();
+  const operator = seedIdentityActor(db, { userId: 'migration-operator', roleKey: null, locationId: null });
+  for (const permission of ['piutang.opening.import', 'accounting.cutover.post', 'approval.request']) {
+    db.prepare(`
+      INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by)
+      VALUES (?, ?, 'allow', 'minimal migration operator test', ?)
+    `).run(operator.userId, permission, owner.userId);
+  }
+  assert.equal(db.prepare("SELECT effect FROM auth_user_permission_overrides WHERE user_id = ? AND permission_key = 'bootstrap.read'").get(operator.userId), undefined);
+  const batchId = approvedOpeningBatch(db, owner);
+  const input = approvedOpeningImportInput(db, operator, batchId, {
+    postingIdempotencyKey: 'opening-receivables-post-minimal',
+    importIdempotencyKey: 'opening-receivables-import-minimal',
+  });
+  const result = createOpeningReceivablesForApprovedBatch(db, operator, input);
+  assert.equal(result.documentCount, 2);
+});
 
 test('dry-run validates the approved batch contract and returns count plus checksum without writing financial or audit facts', () => {
   const { db, owner } = fixture();
@@ -129,7 +224,7 @@ test('commit posts the approved batch and creates per-document opening invoices 
   const { db, owner } = fixture();
   const batchId = approvedOpeningBatch(db, owner);
   const dryRun = createOpeningReceivablesForApprovedBatch(db, owner, openingImportInput(batchId, { mode: 'dry-run' }));
-  const result = createOpeningReceivablesForApprovedBatch(db, owner, openingImportInput(batchId, {
+  const result = createOpeningReceivablesForApprovedBatch(db, owner, approvedOpeningImportInput(db, owner, batchId, {
     expectedDocumentCount: dryRun.documentCount,
     expectedChecksum: dryRun.checksum,
   }));
@@ -210,7 +305,7 @@ test('directly written opening rows stay hidden until batch posting and journal 
   const { db, owner } = fixture();
   const sourceBatchId = approvedOpeningBatch(db, owner);
   const sourceDryRun = createOpeningReceivablesForApprovedBatch(db, owner, openingImportInput(sourceBatchId, { mode: 'dry-run' }));
-  const source = createOpeningReceivablesForApprovedBatch(db, owner, openingImportInput(sourceBatchId, {
+  const source = createOpeningReceivablesForApprovedBatch(db, owner, approvedOpeningImportInput(db, owner, sourceBatchId, {
     expectedDocumentCount: sourceDryRun.documentCount,
     expectedChecksum: sourceDryRun.checksum,
   }));
@@ -265,7 +360,7 @@ test('invoice insert failure rolls back batch posting and journal in the same at
   const { db, owner } = fixture();
   const sourceBatchId = approvedOpeningBatch(db, owner);
   const sourceDryRun = createOpeningReceivablesForApprovedBatch(db, owner, openingImportInput(sourceBatchId, { mode: 'dry-run' }));
-  const source = createOpeningReceivablesForApprovedBatch(db, owner, openingImportInput(sourceBatchId, {
+  const source = createOpeningReceivablesForApprovedBatch(db, owner, approvedOpeningImportInput(db, owner, sourceBatchId, {
     expectedDocumentCount: sourceDryRun.documentCount,
     expectedChecksum: sourceDryRun.checksum,
   }));
@@ -306,7 +401,7 @@ test('invoice insert failure rolls back batch posting and journal in the same at
   );
 
   const before = counts(db);
-  assert.throws(() => createOpeningReceivablesForApprovedBatch(db, owner, openingImportInput(targetBatch.id, { postingIdempotencyKey: 'opening-receivables-post-atomic' })), /linkage already exists/);
+  assert.throws(() => createOpeningReceivablesForApprovedBatch(db, owner, approvedOpeningImportInput(db, owner, targetBatch.id, { postingIdempotencyKey: 'opening-receivables-post-atomic' })), /linkage already exists/);
   const batch = db.prepare('SELECT status, journal_id AS journalId FROM accounting_opening_balance_batches WHERE id = ?').get(targetBatch.id) as Record<string, unknown>;
   assert.deepEqual([batch.status, batch.journalId], ['approved', null]);
   assert.equal(counts(db).journals, before.journals, 'journal posting must roll back with invoice failure');
@@ -351,7 +446,7 @@ test('same import payload replays idempotently while reused keys with changed pa
   const { db, owner } = fixture();
   const batchId = approvedOpeningBatch(db, owner);
   const dryRun = createOpeningReceivablesForApprovedBatch(db, owner, openingImportInput(batchId, { mode: 'dry-run' }));
-  const input = openingImportInput(batchId, { expectedDocumentCount: dryRun.documentCount, expectedChecksum: dryRun.checksum });
+  const input = approvedOpeningImportInput(db, owner, batchId, { expectedDocumentCount: dryRun.documentCount, expectedChecksum: dryRun.checksum });
   const first = createOpeningReceivablesForApprovedBatch(db, owner, input);
   const before = counts(db);
 

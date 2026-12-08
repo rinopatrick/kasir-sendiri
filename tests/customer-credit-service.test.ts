@@ -125,6 +125,21 @@ test('manual hold is fail-closed without a one-time approval object', () => {
   db.close();
 });
 
+test('manual hold enforces location-scoped hard-deny policy even with a valid approval', () => {
+  const { db, actor } = fixture('admin');
+  const customer = createCustomer(db, actor, { displayName: 'Location Denied Hold', source: 'admin' });
+  db.prepare(`
+    INSERT INTO auth_policy_rules(id, action_type, subject_type, location_id, metric, operator, deny, active, created_by)
+    VALUES ('pol-hold-location-deny', 'customer.credit_hold.write', 'global', 1, 'amount_minor', 'gt', 1, 1, 'owner-user')
+  `).run();
+  const input = { active: true, reason: 'review dokumen', validUntil: '2026-02-01' };
+  const approval = approveHold(db, actor, holdPayload(customer.id, 1, input));
+  assert.throws(() => setManualHold(db, actor, customer.id, { ...input, approval }), /policy denied/i);
+  assert.equal((db.prepare('SELECT hold_active, version FROM customer_credit_policies WHERE customer_id = ?').get(customer.id) as { hold_active: number; version: number }).hold_active, 0);
+  assert.equal((db.prepare('SELECT status FROM approvals WHERE id = ?').get(approval.approvalId) as { status: string }).status, 'approved');
+  db.close();
+});
+
 test('manual hold consumes payload-bound one-time approval for set and clear and records append only events', () => {
   const { db, actor } = fixture('admin');
   const customer = createCustomer(db, actor, { displayName: 'Hold Customer', source: 'admin' });

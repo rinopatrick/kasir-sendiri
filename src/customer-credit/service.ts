@@ -372,7 +372,7 @@ export function buildManualHoldApprovalPayload(db: DatabaseSync, customerId: str
 }
 
 function assertManualHoldPolicy(db: DatabaseSync, actor: ActorContext): void {
-  const decision = evaluateActionPolicy(db, actor, MANUAL_HOLD_ACTION_TYPE, { locationId: null });
+  const decision = evaluateActionPolicy(db, actor, MANUAL_HOLD_ACTION_TYPE, { locationId: Number(actor.locationId) });
   if (decision.decision === 'deny') throw new Error('manual hold policy denied');
 }
 

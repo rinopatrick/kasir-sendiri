@@ -470,8 +470,8 @@ test('permission registry contains the exact keys route registries and metadata 
   assert.deepEqual([...permissionRegistry.LOCATION_REQUIRED_PERMISSION_KEYS], EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS);
 
   const definitions = new Map(PERMISSION_DEFINITIONS.map((definition) => [definition.key, definition]));
-  for (const key of ['backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore', 'backup.retention_hold']) assert.equal(definitions.get(key)?.status, 'active', key);
-  assert.equal(definitions.get('backup.export')?.status, 'reserved-future');
+  for (const key of ['backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore']) assert.equal(definitions.get(key)?.status, 'active', key);
+  for (const key of ['backup.retention_hold', 'backup.export']) assert.equal(definitions.get(key)?.status, 'reserved-future', key);
   for (const key of [
     'auth.user.manage', 'auth.role.manage', 'auth.permission.manage', 'auth.device.manage', 'auth.config.manage',
     'auth.session.revoke_other', 'audit.read', 'audit.export', 'approval.decide.sale.price_override', 'approval.decide.piutang.payment.backdate', 'piutang.payment.reverse', 'approval.decide.piutang.payment.reverse',
@@ -726,6 +726,7 @@ test('internal surface registry explicitly models permissioned and justified unp
     { category: 'domain', surface: 'domain:piutang.reminder.manage-recipients', permission: 'piutang.reminder.manage_recipients' },
     { category: 'domain', surface: 'domain:piutang.payment.reverse', permission: 'piutang.payment.reverse' },
     { category: 'domain', surface: 'domain:piutang.opening.import', permission: 'piutang.opening.import' },
+    { category: 'domain', surface: 'domain:piutang.opening.import.approval-consume', permission: 'approval.request' },
     { category: 'domain', surface: 'domain:piutang.followup.create', permission: 'piutang.followup.create' },
     { category: 'domain', surface: 'domain:piutang.reminder.manual-run', permission: 'piutang.reminder.configure' },
     { category: 'system-process', surface: 'process:piutang.reminder.scheduler-cli', permission: null },
@@ -742,9 +743,6 @@ test('internal surface registry explicitly models permissioned and justified unp
     { category: 'domain', surface: 'domain:backup.drill', permission: 'backup.drill' },
     { category: 'domain', surface: 'domain:backup.restore-prepare', permission: 'backup.restore' },
     { category: 'read-model', surface: 'read-model:backup-inventory', permission: 'backup.read' },
-    { category: 'domain', surface: 'domain:backup.retention-hold', permission: 'backup.retention_hold' },
-    { category: 'domain', surface: 'domain:backup.catalog-orchestration', permission: 'backup.verify' },
-    { category: 'domain', surface: 'domain:backup.copy-orchestration', permission: 'backup.copy' },
     { category: 'system-process', surface: 'process:backup.scheduler', permission: null },
     { category: 'system-process', surface: 'process:backup.verifier', permission: null },
     { category: 'system-process', surface: 'process:fraud.scanner', permission: null },

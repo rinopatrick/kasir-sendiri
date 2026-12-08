@@ -35,19 +35,80 @@ if (!isLoopbackHost(host) && !plaintextRemoteAccepted) {
   throw new Error('refusing remote plaintext HTTP; bind loopback or set KASIR_ACCEPT_REMOTE_PLAINTEXT_HTTP=1 after explicitly accepting the risk');
 }
 
-const server = createServer(db);
+let server: ReturnType<typeof createServer>;
+try {
+  server = createServer(db);
+} catch (error) {
+  durable.close();
+  throw error;
+}
+
 let shutdownStarted = false;
-function shutdown(): void {
+function shutdown(exitCode = 0): void {
   if (shutdownStarted) return;
   shutdownStarted = true;
-  server.close(() => {
-    durable.close();
-    process.exitCode = 0;
-  });
-}
-process.once('SIGINT', shutdown);
-process.once('SIGTERM', shutdown);
+  const forceConnectionsTimer = setTimeout(() => {
+    server.closeAllConnections();
+  }, 1_000);
+  const hardExitTimer = setTimeout(() => {
+    try {
+      durable.close();
+    } catch (error) {
+      console.error(`durable database close failed during forced shutdown: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    process.exit(1);
+  }, 5_000);
 
-server.listen(port, host, () => {
-  console.log(`KasirSendiri API listening on http://${host}:${port}`);
+  try {
+    server.closeIdleConnections();
+    server.close(() => {
+      clearTimeout(forceConnectionsTimer);
+      clearTimeout(hardExitTimer);
+      let finalExitCode = exitCode;
+      try {
+        durable.close();
+      } catch (error) {
+        console.error(`durable database close failed during shutdown: ${error instanceof Error ? error.message : String(error)}`);
+        finalExitCode = 1;
+      }
+      process.exit(finalExitCode);
+    });
+  } catch (error) {
+    clearTimeout(forceConnectionsTimer);
+    clearTimeout(hardExitTimer);
+    try {
+      durable.close();
+    } catch (closeError) {
+      console.error(`durable database close failed after server close error: ${closeError instanceof Error ? closeError.message : String(closeError)}`);
+    }
+    console.error(`server close failed during shutdown: ${error instanceof Error ? error.message : String(error)}`);
+    process.exitCode = 1;
+  }
+}
+
+server.on('error', (error) => {
+  if (server.listening) {
+    console.error(`server error; starting shutdown: ${error.message}`);
+    shutdown(1);
+    return;
+  }
+  try {
+    durable.close();
+  } catch (closeError) {
+    console.error(`durable database close failed after server startup error: ${closeError instanceof Error ? closeError.message : String(closeError)}`);
+  }
+  console.error(`server startup failed: ${error.message}`);
+  process.exitCode = 1;
 });
+
+process.once('SIGINT', () => shutdown());
+process.once('SIGTERM', () => shutdown());
+
+try {
+  server.listen(port, host, () => {
+    console.log(`KasirSendiri API listening on http://${host}:${port}`);
+  });
+} catch (error) {
+  durable.close();
+  throw error;
+}

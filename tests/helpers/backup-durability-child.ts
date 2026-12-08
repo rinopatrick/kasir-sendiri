@@ -1,3 +1,4 @@
+import { connect } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { openDurableKasirDatabase } from '../../src/db/durability.ts';
 
@@ -42,6 +43,19 @@ try {
     } finally {
       opened.close();
     }
+  } else if (mode === 'write-commit-crash') {
+    const opened = openDurableKasirDatabase(dbPath);
+    opened.db.exec('CREATE TABLE IF NOT EXISTS durable_probe(id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
+    opened.db.exec('BEGIN IMMEDIATE');
+    try {
+      opened.db.prepare("INSERT INTO durable_probe(value) VALUES ('committed-crash')").run();
+      opened.db.exec('COMMIT');
+    } catch (error) {
+      opened.db.exec('ROLLBACK');
+      throw error;
+    }
+    process.stdout.write('committed-ready-to-crash\n');
+    setInterval(() => undefined, 1_000);
   } else if (mode === 'write-crash') {
     const opened = openDurableKasirDatabase(dbPath);
     opened.db.exec('CREATE TABLE IF NOT EXISTS durable_probe(id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
@@ -66,6 +80,30 @@ try {
         fail(error);
       }
     }, delayMs);
+  } else if (mode === 'server-shutdown-forced') {
+    const port = Number(detail);
+    if (!Number.isInteger(port) || port <= 0 || port > 65535) fail(new Error(`invalid server shutdown port: ${String(detail)}`));
+    setInterval(() => undefined, 1_000);
+    process.env.KASIR_DB = dbPath;
+    process.env.PORT = String(port);
+    process.env.KASIR_HOST = '127.0.0.1';
+    const serverModuleUrl = new URL('../../src/server/index.ts', import.meta.url).href;
+    (async () => {
+      await import(serverModuleUrl);
+      const openPartialRequest = (attempt: number): void => {
+        const socket = connect({ host: '127.0.0.1', port });
+        let connected = false;
+        socket.once('connect', () => {
+          connected = true;
+          socket.write('POST /api/auth/login HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\nConnection: keep-alive\r\n\r\n1\r\nx');
+          setTimeout(() => process.emit('SIGTERM'), 100);
+        });
+        socket.once('error', () => {
+          if (!connected && attempt < 100) setTimeout(() => openPartialRequest(attempt + 1), 20);
+        });
+      };
+      setTimeout(() => openPartialRequest(0), 100);
+    })().catch(fail);
   } else {
     console.error(`unknown durability child mode: ${mode}`);
     process.exit(2);

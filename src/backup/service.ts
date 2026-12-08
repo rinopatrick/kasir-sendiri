@@ -399,6 +399,17 @@ function prepareContainedDirectory(rootInput: string, childSegment: string): str
   return sharedPrepareContainedDirectory(rootInput, childSegment, backupPathOptions);
 }
 
+function isSqliteVolatileArtifactPath(path: string): boolean {
+  const normalized = path.replace(/\\/g, '/').toLowerCase();
+  return normalized.endsWith('-wal')
+    || normalized.endsWith('-shm')
+    || normalized.endsWith('-journal')
+    || normalized.endsWith('.process-lock.sqlite')
+    || normalized.endsWith('.process-lock.sqlite-wal')
+    || normalized.endsWith('.process-lock.sqlite-shm')
+    || normalized.endsWith('.process-lock.sqlite-journal');
+}
+
 export function copyBackupToLocalDirectory(
   db: DatabaseSync,
   actor: ActorContext,
@@ -408,14 +419,25 @@ export function copyBackupToLocalDirectory(
   authorize(db, actor, 'backup.copy', 'backup.copy');
   const backup = getBackup(db, backupId);
   if (backup.installationId !== installationId(db)) fail('installation_mismatch', 'installation mismatch: backup copy refused');
-  const bytes = readFileSync(canonicalExistingLocalPath(backup.snapshotPath));
+  const snapshotCanonicalPath = canonicalExistingLocalPath(backup.snapshotPath);
+  const manifestCanonicalPath = canonicalExistingLocalPath(backup.manifestPath);
+  if (
+    isSqliteVolatileArtifactPath(backup.snapshotPath)
+    || isSqliteVolatileArtifactPath(snapshotCanonicalPath)
+    || isSqliteVolatileArtifactPath(backup.manifestPath)
+    || isSqliteVolatileArtifactPath(manifestCanonicalPath)
+  ) {
+    writeBackupAuditEvent(db, { actor, action: 'backup.copy', objectType: 'backup', objectId: backupId, outcome: 'error', reason: 'sqlite sidecar or process-lock artifact path refused' });
+    fail('sqlite_sidecar_artifact_refused', 'sqlite sidecar or process-lock artifact paths are never valid backup copy sources');
+  }
+  const bytes = readFileSync(snapshotCanonicalPath);
   const hashMatch = sha256(bytes) === backup.snapshotSha256;
   const bytesMatch = bytes.length === backup.snapshotBytes;
   if (!hashMatch || !bytesMatch) {
     writeBackupAuditEvent(db, { actor, action: 'backup.copy', objectType: 'backup', objectId: backupId, outcome: 'error', reason: 'source snapshot hash or byte size mismatch' });
     fail('source_hash_mismatch', 'source snapshot hash or byte size mismatch; copy refused');
   }
-  const sourceManifest = readFileSync(canonicalExistingLocalPath(backup.manifestPath), 'utf8');
+  const sourceManifest = readFileSync(manifestCanonicalPath, 'utf8');
   if (sourceManifest !== backup.manifestJson || sha256Text(sourceManifest) !== backup.manifestSha256) {
     writeBackupAuditEvent(db, { actor, action: 'backup.copy', objectType: 'backup', objectId: backupId, outcome: 'error', reason: 'source manifest file does not match inventory metadata' });
     fail('source_manifest_mismatch', 'source manifest file does not match inventory metadata; copy refused');

@@ -38,12 +38,19 @@ function validDatabasePath(dbPath: string): void {
   if (dbPath === ':memory:') durableFailure('memory_database_refused', 'durable process locking is file-scoped; :memory: databases are refused');
 }
 
+function sqlitePrimaryResultCode(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return undefined;
+  return value & 0xff;
+}
+
 export function isSqliteBusyError(error: unknown): boolean {
   if (typeof error !== 'object' || error === null) return false;
   const candidate = error as { code?: unknown; errcode?: unknown; errno?: unknown; message?: unknown };
-  if (candidate.errcode === 5 || candidate.errcode === 6 || candidate.errno === 5 || candidate.errno === 6) return true;
+  const errcode = sqlitePrimaryResultCode(candidate.errcode);
+  const errno = sqlitePrimaryResultCode(candidate.errno);
+  if (errcode === 5 || errcode === 6 || errno === 5 || errno === 6) return true;
   if (typeof candidate.code === 'string' && /SQLITE_(BUSY|LOCKED)/i.test(candidate.code)) return true;
-  return typeof candidate.message === 'string' && /database is (?:locked|busy)|SQLITE_(?:BUSY|LOCKED)/i.test(candidate.message);
+  return typeof candidate.message === 'string' && /database(?: table)? is (?:locked|busy)|SQLITE_(?:BUSY|LOCKED)/i.test(candidate.message);
 }
 
 export function configureDurableSqlite(db: DatabaseSync): { journalMode: string; synchronous: number } {
@@ -66,7 +73,20 @@ export function configureDurableSqlite(db: DatabaseSync): { journalMode: string;
 
 export function checkpointWal(db: DatabaseSync, mode: 'PASSIVE' | 'FULL' | 'RESTART' | 'TRUNCATE' = 'TRUNCATE'): void {
   if (!['PASSIVE', 'FULL', 'RESTART', 'TRUNCATE'].includes(mode)) durableFailure('invalid_checkpoint_mode', `invalid WAL checkpoint mode: ${String(mode)}`);
-  db.exec(`PRAGMA wal_checkpoint(${mode})`);
+  const row = db.prepare(`PRAGMA wal_checkpoint(${mode})`).get() as { busy?: number; log?: number; checkpointed?: number } | undefined;
+  if (row === undefined) durableFailure('wal_checkpoint_failed', `WAL checkpoint ${mode} returned no status row`);
+  const busy = Number(row.busy ?? -1);
+  const logFrames = Number(row.log ?? -1);
+  const checkpointedFrames = Number(row.checkpointed ?? -1);
+  if (busy !== 0) {
+    durableFailure('wal_checkpoint_busy', `WAL checkpoint ${mode} busy: log=${String(logFrames)} checkpointed=${String(checkpointedFrames)}`);
+  }
+  if (logFrames < 0 || checkpointedFrames < 0) {
+    durableFailure('wal_checkpoint_unavailable', `WAL checkpoint ${mode} unavailable outside WAL mode: log=${String(logFrames)} checkpointed=${String(checkpointedFrames)}`);
+  }
+  if (checkpointedFrames !== logFrames || (mode === 'TRUNCATE' && (logFrames !== 0 || checkpointedFrames !== 0))) {
+    durableFailure('wal_checkpoint_incomplete', `WAL checkpoint ${mode} incomplete: log=${String(logFrames)} checkpointed=${String(checkpointedFrames)}`);
+  }
 }
 
 export function acquireDatabaseProcessLock(dbPath: string, options: { timeoutMs?: number } = {}): { close(): void } {
@@ -85,15 +105,15 @@ export function acquireDatabaseProcessLock(dbPath: string, options: { timeoutMs?
   try {
     lockDb.exec(`PRAGMA busy_timeout=${Math.min(50, timeoutMs)}`);
     lockDb.exec('CREATE TABLE IF NOT EXISTS process_lock(id INTEGER PRIMARY KEY CHECK(id=1), holder TEXT NOT NULL)');
-    const started = Date.now();
+    const started = performance.now();
     for (;;) {
       try {
         lockDb.exec('BEGIN IMMEDIATE');
         break;
       } catch (error) {
         if (!isSqliteBusyError(error)) throw error;
-        if (Date.now() - started >= timeoutMs) throw error;
-        sleepSync(Math.min(10, Math.max(1, timeoutMs - (Date.now() - started))));
+        if (performance.now() - started >= timeoutMs) throw error;
+        sleepSync(Math.min(10, Math.max(1, timeoutMs - (performance.now() - started))));
       }
     }
     lockDb.prepare('INSERT OR REPLACE INTO process_lock(id, holder) VALUES (1, ?)').run(randomUUID());
@@ -169,14 +189,14 @@ export function withSqliteBusyRetry<T>(work: () => T, options: { timeoutMs?: num
   if (!Number.isFinite(initialDelayMs) || initialDelayMs <= 0) durableFailure('invalid_busy_retry_delay', 'busy retry initial delay must be positive and finite');
   if (!Number.isFinite(maxDelayMs) || maxDelayMs < initialDelayMs) durableFailure('invalid_busy_retry_delay', 'busy retry max delay must be at least the initial delay');
 
-  const started = Date.now();
+  const started = performance.now();
   let attempt = 0;
   for (;;) {
     try {
       return work();
     } catch (error) {
       if (!isSqliteBusyError(error)) throw error;
-      const elapsed = Date.now() - started;
+      const elapsed = performance.now() - started;
       const remaining = timeoutMs - elapsed;
       if (remaining <= 0) throw error;
       const exponential = Math.min(maxDelayMs, initialDelayMs * (2 ** attempt));

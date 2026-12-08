@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createServer as createTcpServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import {
   configureDurableSqlite,
   checkpointWal,
@@ -106,14 +108,26 @@ function ownerActor(db: DatabaseSync): ActorContext {
   return { userId: 'u-owner', username: 'owner', displayName: 'owner', sessionId: 's-owner', deviceId: 'd-owner', deviceType: 'backoffice', locationId: null, roles: ['owner'], isRemote: false, authVersion: 1, credentialKind: 'password' };
 }
 
+function unusedLoopbackPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createTcpServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      const port = typeof address === 'object' && address !== null ? address.port : 0;
+      probe.close((error) => {
+        if (error !== undefined) reject(error);
+        else resolve(port);
+      });
+    });
+  });
+}
+
 test('durable sqlite file database enforces WAL FULL busy timeout foreign keys and checkpoint', () => {
   const dir = tempDir('pragma');
   const dbPath = join(dir, 'main.sqlite');
   const opened = openDurableKasirDatabase(dbPath);
   try {
-    const pragmas = configureDurableSqlite(opened.db);
-    assert.equal(pragmas.journalMode.toLowerCase(), 'wal');
-    assert.equal(pragmas.synchronous, 2);
     assert.equal((opened.db.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode.toLowerCase(), 'wal');
     assert.equal((opened.db.prepare('PRAGMA synchronous').get() as { synchronous: number }).synchronous, 2);
     const busyTimeout = opened.db.prepare('PRAGMA busy_timeout').get() as { timeout?: number; busy_timeout?: number };
@@ -157,6 +171,83 @@ test('clean close is idempotent and leaves truncated or absent wal sidecars', ()
   if (existsSync(walPath)) assert.equal(statSync(walPath).size, 0);
   assert.equal(existsSync(`${dbPath}-journal`), false);
   cleanup(dir);
+});
+
+test('clean close releases the process lock while the same process remains alive', () => {
+  const dir = tempDir('live-relock');
+  const dbPath = join(dir, 'main.sqlite');
+  try {
+    const first = openDurableKasirDatabase(dbPath);
+    first.close();
+    const second = openDurableKasirDatabase(dbPath, { lockTimeoutMs: 100 });
+    second.close();
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test('checkpoint reports sqlite busy rows fail closed instead of being discarded', () => {
+  const dir = tempDir('checkpoint-busy');
+  const dbPath = join(dir, 'main.sqlite');
+  const opened = openDurableKasirDatabase(dbPath);
+  const reader = new DatabaseSync(dbPath);
+  try {
+    opened.db.exec('PRAGMA busy_timeout=50');
+    opened.db.exec('CREATE TABLE durable_probe(id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
+    opened.db.prepare("INSERT INTO durable_probe(value) VALUES ('checkpoint-target')").run();
+    reader.exec('BEGIN');
+    reader.prepare('SELECT COUNT(*) AS count FROM durable_probe').get();
+    assert.throws(() => checkpointWal(opened.db, 'TRUNCATE'), /wal checkpoint.*busy|checkpoint.*incomplete/i);
+  } finally {
+    if (reader.isTransaction) reader.exec('ROLLBACK');
+    reader.close();
+    opened.close();
+    cleanup(dir);
+  }
+});
+
+test('checkpoint accepts complete restart frames and rejects non-wal databases fail-closed', () => {
+  const dir = tempDir('checkpoint-mode-semantics');
+  const walPath = join(dir, 'wal.sqlite');
+  const plainPath = join(dir, 'plain.sqlite');
+  const opened = openDurableKasirDatabase(walPath);
+  const plain = new DatabaseSync(plainPath);
+  try {
+    opened.db.exec('CREATE TABLE durable_probe(id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
+    opened.db.prepare("INSERT INTO durable_probe(value) VALUES ('restart-target')").run();
+    assert.doesNotThrow(() => checkpointWal(opened.db, 'RESTART'));
+    for (const mode of ['PASSIVE', 'FULL', 'RESTART', 'TRUNCATE'] as const) {
+      assert.throws(() => checkpointWal(plain, mode), /wal checkpoint.*(incomplete|unavailable|failed)/i, mode);
+    }
+  } finally {
+    plain.close();
+    opened.close();
+    cleanup(dir);
+  }
+});
+
+test('close surfaces a blocked truncate checkpoint and still releases the process lock', () => {
+  const dir = tempDir('close-checkpoint-busy');
+  const dbPath = join(dir, 'main.sqlite');
+  const opened = openDurableKasirDatabase(dbPath);
+  const reader = new DatabaseSync(dbPath);
+  try {
+    opened.db.exec('PRAGMA busy_timeout=50');
+    opened.db.exec('CREATE TABLE durable_probe(id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
+    opened.db.prepare("INSERT INTO durable_probe(value) VALUES ('close-target')").run();
+    reader.exec('BEGIN');
+    reader.prepare('SELECT COUNT(*) AS count FROM durable_probe').get();
+    assert.throws(() => opened.close(), /wal checkpoint.*busy|checkpoint.*incomplete/i);
+    assert.doesNotThrow(() => opened.close());
+    const reacquired = openDurableKasirDatabase(dbPath, { lockTimeoutMs: 100 });
+    if (reader.isTransaction) reader.exec('ROLLBACK');
+    reader.close();
+    reacquired.close();
+  } finally {
+    if (reader.isOpen && reader.isTransaction) reader.exec('ROLLBACK');
+    if (reader.isOpen) reader.close();
+    cleanup(dir);
+  }
 });
 
 test('corrupted process lock database fails closed', () => {
@@ -227,6 +318,30 @@ test('committed child-process write survives restart and integrity check passes'
   }
 });
 
+test('force-killed child process preserves an already committed row and lock can be reacquired', async () => {
+  const dir = tempDir('committed-crash');
+  const dbPath = join(dir, 'main.sqlite');
+  const crashed = spawnDurabilityChild('write-commit-crash', dbPath);
+  try {
+    await waitForText(crashed.child, crashed.output, 'committed-ready-to-crash');
+    forceKill(crashed.child);
+    await waitForExit(crashed.child);
+    const opened = openDurableKasirDatabase(dbPath, { lockTimeoutMs: 1_000 });
+    try {
+      assert.equal(integrityCheck(opened.db), 'ok');
+      const row = opened.db.prepare("SELECT value FROM durable_probe WHERE value='committed-crash'").get() as { value: string } | undefined;
+      assert.equal(row?.value, 'committed-crash');
+    } finally {
+      opened.close();
+    }
+    const reacquired = openDurableKasirDatabase(dbPath, { lockTimeoutMs: 500 });
+    reacquired.close();
+  } finally {
+    if (crashed.child.exitCode === null && crashed.child.signalCode === null) forceKill(crashed.child);
+    cleanup(dir);
+  }
+});
+
 test('force-killed child process rolls back uncommitted row and lock can be reacquired', async () => {
   const dir = tempDir('crash');
   const dbPath = join(dir, 'main.sqlite');
@@ -250,6 +365,48 @@ test('force-killed child process rolls back uncommitted row and lock can be reac
     if (crashed.child.exitCode === null && crashed.child.signalCode === null) forceKill(crashed.child);
     cleanup(dir);
   }
+});
+
+test('sqlite busy classification includes extended busy and locked result codes', () => {
+  for (const errcode of [5, 6, 261, 262, 517, 518, 773]) {
+    assert.equal(isSqliteBusyError({ errcode, message: 'sqlite extended result' }), true, `errcode ${errcode}`);
+  }
+  assert.equal(isSqliteBusyError({ message: 'database table is locked' }), true);
+  assert.equal(isSqliteBusyError({ errcode: 19, message: 'constraint failed' }), false);
+});
+
+test('busy retry timeout uses a monotonic clock rather than operator-adjusted wall time', async () => {
+  const durabilityUrl = new URL('../src/db/durability.ts', import.meta.url).href;
+  const workerSource = `
+    performance.now = (() => { let now = 0; return () => { now += 100; return now; }; })();
+    Date.now = () => 0;
+    Promise.all([import('node:worker_threads'), import(${JSON.stringify(durabilityUrl)})]).then(([{ parentPort }, { withSqliteBusyRetry }]) => {
+      try {
+        withSqliteBusyRetry(() => {
+          const error = new Error('database is locked');
+          error.errcode = 5;
+          throw error;
+        }, { timeoutMs: 50, initialDelayMs: 1, maxDelayMs: 1 });
+        parentPort.postMessage('returned');
+      } catch {
+        parentPort.postMessage('threw');
+      }
+    });
+  `;
+  const worker = new Worker(workerSource, { eval: true });
+  const outcome = await new Promise<string>((resolve) => {
+    const timeout = setTimeout(() => resolve('timeout'), 1_000);
+    worker.once('message', (message: string) => {
+      clearTimeout(timeout);
+      resolve(message);
+    });
+    worker.once('error', () => {
+      clearTimeout(timeout);
+      resolve('worker-error');
+    });
+  });
+  await worker.terminate();
+  assert.equal(outcome, 'threw');
 });
 
 test('busy retry survives a real concurrent writer and never retries non-busy errors', async () => {
@@ -315,6 +472,7 @@ test('backup copy artifacts exclude sqlite sidecars and process lock databases',
     const backup = createLocalBackup(opened.db, owner, { backupRoot, kind: 'manual', appVersion: '0.1.0-test' });
     writeFileSync(`${backup.snapshotPath}-wal`, 'sidecar must not be copied');
     writeFileSync(`${backup.snapshotPath}-shm`, 'sidecar must not be copied');
+    writeFileSync(`${backup.snapshotPath}-journal`, 'sidecar must not be copied');
     writeFileSync(`${backup.snapshotPath}.process-lock.sqlite`, 'lock artifact must not be copied');
     copyBackupToLocalDirectory(opened.db, owner, backup.id, { destinationRoot: copyRoot });
     for (const file of collectFiles(copyRoot)) {
@@ -332,6 +490,68 @@ test('backup copy artifacts exclude sqlite sidecars and process lock databases',
   }
 });
 
+
+test('backup copy refuses inventory paths that name sqlite sidecars or process lock files', () => {
+  const dir = tempDir('backup-sidecar-refusal');
+  const dbPath = join(dir, 'main.sqlite');
+  const backupRoot = join(dir, 'backup-root');
+  const copyRoot = join(dir, 'copy-root');
+  mkdirSync(backupRoot, { recursive: true });
+  mkdirSync(copyRoot, { recursive: true });
+  const opened = openDurableKasirDatabase(dbPath);
+  try {
+    applyMigrations(opened.db);
+    seedIdentityRoles(opened.db);
+    const owner = ownerActor(opened.db);
+    const backup = createLocalBackup(opened.db, owner, { backupRoot, kind: 'manual', appVersion: '0.1.0-test' });
+    for (const suffix of ['-wal', '-shm', '-journal', '.process-lock.sqlite']) {
+      const sidecarPath = `${backup.snapshotPath}${suffix}`;
+      copyFileSync(backup.snapshotPath, sidecarPath);
+      copyFileSync(backup.manifestPath, `${sidecarPath}.manifest.json`);
+      opened.db.prepare('UPDATE backup_inventory SET snapshot_path=?, manifest_path=? WHERE id=?').run(sidecarPath, `${sidecarPath}.manifest.json`, backup.id);
+      assert.throws(
+        () => copyBackupToLocalDirectory(opened.db, owner, backup.id, { destinationRoot: copyRoot }),
+        /sqlite sidecar|process-lock|sidecar artifact/i,
+        suffix,
+      );
+    }
+  } finally {
+    opened.close();
+    cleanup(dir);
+  }
+});
+
+test('backup copy refuses canonical symlink targets that are sqlite sidecars', () => {
+  const dir = tempDir('backup-sidecar-canonical');
+  const dbPath = join(dir, 'main.sqlite');
+  const backupRoot = join(dir, 'backup-root');
+  const copyRoot = join(dir, 'copy-root');
+  mkdirSync(backupRoot, { recursive: true });
+  mkdirSync(copyRoot, { recursive: true });
+  const opened = openDurableKasirDatabase(dbPath);
+  try {
+    applyMigrations(opened.db);
+    seedIdentityRoles(opened.db);
+    const owner = ownerActor(opened.db);
+    const backup = createLocalBackup(opened.db, owner, { backupRoot, kind: 'manual', appVersion: '0.1.0-test' });
+    const sidecarSnapshot = `${backup.snapshotPath}-wal`;
+    const sidecarManifest = `${backup.manifestPath}-wal`;
+    copyFileSync(backup.snapshotPath, sidecarSnapshot);
+    copyFileSync(backup.manifestPath, sidecarManifest);
+    const snapshotAlias = join(dir, 'benign-snapshot.sqlite');
+    const manifestAlias = join(dir, 'benign-manifest.json');
+    symlinkSync(sidecarSnapshot, snapshotAlias, 'file');
+    symlinkSync(sidecarManifest, manifestAlias, 'file');
+    opened.db.prepare('UPDATE backup_inventory SET snapshot_path=?, manifest_path=? WHERE id=?').run(snapshotAlias, manifestAlias, backup.id);
+    assert.throws(
+      () => copyBackupToLocalDirectory(opened.db, owner, backup.id, { destinationRoot: copyRoot }),
+      /sqlite sidecar|process-lock|sidecar artifact/i,
+    );
+  } finally {
+    opened.close();
+    cleanup(dir);
+  }
+});
 
 test('backup verification evidence transaction retries a real bounded busy writer', async () => {
   const dir = tempDir('backup-busy');
@@ -477,6 +697,57 @@ test('server startup exits fail-closed while the file-backed database process lo
   } finally {
     if (server !== undefined && server.exitCode === null && server.signalCode === null) forceKill(server);
     await stopHoldChild(holder.child);
+    cleanup(dir);
+  }
+});
+
+test('server bind failure is handled fail-closed rather than as an unhandled error event', async () => {
+  const dir = tempDir('server-bind-error');
+  const dbPath = join(dir, 'main.sqlite');
+  const serverPath = fileURLToPath(new URL('../src/server/index.ts', import.meta.url));
+  const blocker = createTcpServer();
+  const port = await unusedLoopbackPort();
+  await new Promise<void>((resolve, reject) => {
+    blocker.once('error', reject);
+    blocker.listen(port, '127.0.0.1', () => resolve());
+  });
+  const output = { stdout: '', stderr: '' };
+  let server: ChildProcess | undefined;
+  try {
+    server = spawn(process.execPath, [serverPath], {
+      env: { ...process.env, KASIR_DB: dbPath, PORT: String(port), KASIR_HOST: '127.0.0.1' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    server.stdout?.on('data', (chunk: Buffer) => { output.stdout += chunk.toString('utf8'); });
+    server.stderr?.on('data', (chunk: Buffer) => { output.stderr += chunk.toString('utf8'); });
+    const exited = await waitForExit(server, 8_000);
+    assert.notEqual(exited.code, 0);
+    assert.doesNotMatch(output.stderr, /Unhandled 'error' event/);
+    const reacquired = openDurableKasirDatabase(dbPath, { lockTimeoutMs: 500 });
+    reacquired.close();
+  } finally {
+    if (server !== undefined && server.exitCode === null && server.signalCode === null) forceKill(server);
+    await new Promise<void>((resolve) => blocker.close(() => resolve()));
+    cleanup(dir);
+  }
+});
+
+test('server shutdown forcibly bounds an incomplete active request and unrelated live handle then closes the durable database', async () => {
+  const dir = tempDir('server-forced-shutdown');
+  const dbPath = join(dir, 'main.sqlite');
+  const port = await unusedLoopbackPort();
+  const child = spawnDurabilityChild('server-shutdown-forced', dbPath, String(port));
+  try {
+    const exited = await waitForExit(child.child, 10_000);
+    assert.equal(exited.code, 0, `stdout=${child.output.stdout} stderr=${child.output.stderr}`);
+    const reacquired = openDurableKasirDatabase(dbPath, { lockTimeoutMs: 500 });
+    try {
+      assert.equal(integrityCheck(reacquired.db), 'ok');
+    } finally {
+      reacquired.close();
+    }
+  } finally {
+    if (child.child.exitCode === null && child.child.signalCode === null) forceKill(child.child);
     cleanup(dir);
   }
 });

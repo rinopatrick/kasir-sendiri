@@ -13,7 +13,12 @@ function bounded(value: unknown, label: string): string {
   if (value.length > 500) throw new TypeError(`${label} exceeds maximum length`);
   return value;
 }
-function bigintOf(value: unknown): bigint { return typeof value === 'bigint' ? value : BigInt(Number(value)); }
+function bigintOf(value: unknown): bigint {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
+  if (typeof value === 'string' && /^-?(?:0|[1-9]\d*)$/.test(value)) return BigInt(value);
+  throw new Error('exact integer evidence invalid');
+}
 
 export function verifyRefundRepaymentClaim(db: DatabaseSync, claimId: string, input: VerifyRefundRepaymentClaimInput, policy: PostingPolicy, actor: ActorContext, auditContext: PostingAuditContext = {}): VerifyRefundRepaymentClaimResult {
   void policy;

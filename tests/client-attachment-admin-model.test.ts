@@ -6,6 +6,7 @@ import {
   attachmentReviewStateLabel,
   duplicateWarningsByAttachment,
   evidenceTargetLabel,
+  paymentEvidenceAmountState,
   paymentEvidenceReportCounts,
   validateReviewSubmission,
   validateTombstoneSubmission,
@@ -64,6 +65,12 @@ test('report model summarizes counts target labels and duplicate warnings by att
   assert.deepEqual(paymentEvidenceReportCounts(report), { missing: 0, duplicates: 1, unreviewed: 1, integrity: 0 });
   assert.equal(evidenceTargetLabel(report.unreviewedEvidence[0].target), 'QRIS · sale-1 · alokasi 91');
   assert.equal(duplicateWarningsByAttachment(report).get('att_1')?.targetCount, 2);
+});
+
+test('legacy payment evidence amounts are labelled non-authoritative instead of rendered as exact', () => {
+  assert.deepEqual(paymentEvidenceAmountState({ amountMinor: '12345', amountUnknown: false, legacyAmountDisplay: '123.45' }), { kind: 'exact', amountMinor: '12345' });
+  assert.deepEqual(paymentEvidenceAmountState({ amountMinor: null, amountUnknown: true, legacyAmountDisplay: '123.456789' }), { kind: 'legacy', legacyAmountDisplay: '123.456789' });
+  assert.deepEqual(paymentEvidenceAmountState({ amountMinor: null, amountUnknown: true, legacyAmountDisplay: null }), { kind: 'unknown' });
 });
 
 test('attachments admin module is visible only through exact sensitive read permission', () => {

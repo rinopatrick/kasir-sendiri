@@ -316,7 +316,7 @@ export function SalesReturnsScreen({ me, locations, banks = [] }: { me: AuthMe; 
     setReloadGeneration((generation) => generation + 1);
   }
 
-  if (!me.permissions.includes('sales_return.read')) {
+  if (!me.permissions.includes('sales_return.claim.read')) {
     return <section className="module-screen admin-screen"><h1>Retur & klaim refund</h1><p className="empty-state">Akun ini tidak punya izin membaca retur.</p></section>;
   }
 

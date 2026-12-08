@@ -6,13 +6,41 @@ import { evaluateActionPolicy, requireCapability } from '../identity/authorizati
 import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext, ApprovalConsumeInput } from '../identity/types.ts';
 import { canonicalPayloadHash } from '../lib/canonical-json.ts';
+import { exactDecimalToString, parseExactDecimal } from '../lib/exact-number.ts';
 import type { PostingAuditContext, PostingPolicy } from '../posting.ts';
 import { transacted } from '../posting.ts';
+import { legacyQuantityNumber, scaledUnitsFromDecimalText } from './exact-math.ts';
 import { buildSalesReturnJournalLines } from './journal.ts';
 import { nextSalesReturnRef } from './refs.ts';
 import type { ReverseSalesReturnInput, ReverseSalesReturnResult } from './types.ts';
 
-function bigintOf(value: unknown): bigint { return typeof value === 'bigint' ? value : BigInt(Number(value)); }
+function bigintOf(value: unknown): bigint {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
+  if (typeof value === 'string' && /^-?(?:0|[1-9]\d*)$/.test(value)) return BigInt(value);
+  throw new Error('exact integer evidence invalid');
+}
+function legacyQtyScaled(value: unknown): bigint {
+  if (typeof value !== 'number' && typeof value !== 'string') throw new Error('legacy movement quantity is not exact evidence');
+  return scaledUnitsFromDecimalText(exactDecimalToString(parseExactDecimal(value)), 6, 'legacy movement qty');
+}
+function movementQtyScaled(row: Record<string, unknown>): bigint {
+  return row.qty_scaled === null || row.qty_scaled === undefined ? legacyQtyScaled(row.qty) : bigintOf(row.qty_scaled);
+}
+function exactStockAtLocation(db: DatabaseSync, itemId: number, locationId: number): bigint {
+  const rows = db.prepare('SELECT qty, qty_scaled, from_loc, to_loc FROM movements WHERE item_id = ? AND (to_loc = ? OR from_loc = ?)').all(itemId, locationId, locationId) as Array<Record<string, unknown>>;
+  let total = 0n;
+  for (const row of rows) {
+    const qty = movementQtyScaled(row);
+    if ((qty < 0n && Number(row.from_loc) === locationId) || (qty > 0n && Number(row.to_loc) === locationId)) total += qty;
+  }
+  return total;
+}
+function unitCostMinor(row: Record<string, unknown>): bigint | null {
+  if (row.unit_cost_minor !== null && row.unit_cost_minor !== undefined) return bigintOf(row.unit_cost_minor);
+  if (row.unit_cost === null || row.unit_cost === undefined) return null;
+  return scaledUnitsFromDecimalText(exactDecimalToString(parseExactDecimal(row.unit_cost as number)), 2, 'legacy unit cost');
+}
 function assertReason(value: unknown): string {
   if (typeof value !== 'string' || value.trim() === '' || value.length > 500) throw new TypeError('reason must be non-empty bounded string');
   return value;
@@ -85,13 +113,11 @@ export function reverseSalesReturn(db: DatabaseSync, returnId: string, input: Re
         for (const line of lines) {
           if (line.inventory_movement_id === null) continue;
           const original = db.prepare('SELECT * FROM movements WHERE id = ?').get(Number(line.inventory_movement_id)) as Record<string, unknown>;
-          const inverseQty = -Number(original.qty);
-          if (inverseQty < 0) {
-            const stock = db.prepare('SELECT COALESCE(SUM(qty),0) AS qty FROM movements WHERE item_id = ? AND (to_loc = ? OR from_loc = ?)').get(Number(line.item_id), locationId, locationId) as { qty: number };
-            if (Number(stock.qty) + inverseQty < 0) throw new Error('negative stock would result');
-          }
-          movementIds.push(Number(db.prepare(`INSERT INTO movements(type,item_id,qty,from_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,reversal_of,note)
-            VALUES ('reversal',?,?,?,?,?,?,?,?,?,?)`).run(Number(line.item_id), inverseQty, inverseQty < 0 ? locationId : null, reversalRef, actor.deviceId, `${input.idempotencyKey}:line:${line.line_no}:inventory`, actor.userId, original.unit_cost === null ? null : Number(original.unit_cost), Number(line.inventory_movement_id), `sales_return_reversal:${reason}`).lastInsertRowid));
+          const inverseQtyScaled = -bigintOf(line.qty_scaled);
+          if (inverseQtyScaled < 0n && exactStockAtLocation(db, Number(line.item_id), locationId) + inverseQtyScaled < 0n) throw new Error('negative stock would result');
+          const inverseQty = legacyQuantityNumber(inverseQtyScaled);
+          movementIds.push(Number(db.prepare(`INSERT INTO movements(type,item_id,qty,from_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,reversal_of,note,qty_scaled,unit_cost_minor)
+            VALUES ('reversal',?,?,?,?,?,?,?,?,?,?,?,?)`).run(Number(line.item_id), inverseQty, inverseQtyScaled < 0n ? locationId : null, reversalRef, actor.deviceId, `${input.idempotencyKey}:line:${line.line_no}:inventory`, actor.userId, original.unit_cost === null ? null : Number(original.unit_cost), Number(line.inventory_movement_id), `sales_return_reversal:${reason}`, inverseQtyScaled, unitCostMinor(original)).lastInsertRowid));
         }
         db.prepare(`INSERT INTO sales_return_reversals(id,return_id,ref_id,actor_user_id,actor_device_id,location_id,cash_session_id,reason,journal_id,approval_id,payload_hash,idempotency_key)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(reversalId, id, reversalRef, actor.userId, actor.deviceId, locationId, reversalCashSessionId, reason, journalId, input.approval?.approvalId ?? null, canonicalPayloadHash(payload), input.idempotencyKey);

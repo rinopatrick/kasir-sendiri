@@ -41,6 +41,17 @@ export function evidenceTargetLabel(target: AttachmentEvidenceTargetRef): string
   return `${channel} · ${sale} · ${allocation}`;
 }
 
+export type PaymentEvidenceAmountState =
+  | { kind: 'exact'; amountMinor: string }
+  | { kind: 'legacy'; legacyAmountDisplay: string }
+  | { kind: 'unknown' };
+
+export function paymentEvidenceAmountState(input: { amountMinor: string | null; amountUnknown: boolean; legacyAmountDisplay: string | null }): PaymentEvidenceAmountState {
+  if (input.amountMinor !== null) return { kind: 'exact', amountMinor: input.amountMinor };
+  if (input.legacyAmountDisplay !== null) return { kind: 'legacy', legacyAmountDisplay: input.legacyAmountDisplay };
+  return { kind: 'unknown' };
+}
+
 export function paymentEvidenceReportCounts(report: AttachmentPaymentEvidenceReport): { missing: number; duplicates: number; unreviewed: number; integrity: number } {
   return {
     missing: report.missingPaymentEvidence.length,

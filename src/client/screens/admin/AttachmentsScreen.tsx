@@ -14,6 +14,7 @@ import {
   attachmentReviewStateLabel,
   duplicateWarningsByAttachment,
   evidenceTargetLabel,
+  paymentEvidenceAmountState,
   paymentEvidenceReportCounts,
   validateReviewSubmission,
   validateTombstoneSubmission,
@@ -24,14 +25,17 @@ export {
   attachmentReviewStateLabel,
   duplicateWarningsByAttachment,
   evidenceTargetLabel,
+  paymentEvidenceAmountState,
   paymentEvidenceReportCounts,
   validateReviewSubmission,
   validateTombstoneSubmission,
 } from './attachment-admin-model.ts';
 
-function exactAmount(amountMinor: string | null): string {
-  if (amountMinor === null) return '—';
-  return rupiahExactMinor(amountMinor);
+function evidenceAmount(input: { amountMinor: string | null; amountUnknown: boolean; legacyAmountDisplay: string | null }): string {
+  const state = paymentEvidenceAmountState(input);
+  if (state.kind === 'exact') return rupiahExactMinor(state.amountMinor);
+  if (state.kind === 'legacy') return `Tidak exact � bukti legacy ${state.legacyAmountDisplay}`;
+  return 'Nominal exact tidak diketahui';
 }
 
 function shortSha(sha256: string): string {
@@ -129,7 +133,7 @@ export function AttachmentsScreen({ me, locations }: { me: AuthMe; locations: re
           <tbody>{queue.map((item) => <tr key={item.attachmentId} className={item.attachmentId === selectedId ? 'admin-row-selected' : undefined}>
             <td>{formatDateTime(item.uploadedAt)}<br /><span className="muted">{userReferenceLabel(item.uploadedBy, catalogs.users)}</span></td>
             <td><img className="attachment-queue-thumb" src={attachmentBytesUrl(item.attachmentId)} alt="" loading="lazy" />{evidenceTargetLabel(item.target)}{item.duplicateAcrossTargets && <><br /><strong className="attachment-duplicate-flag">duplikat lintas target</strong></>}</td>
-            <td className="num">{exactAmount(item.target.amountMinor)}</td>
+            <td className="num">{evidenceAmount(item.target)}</td>
             <td><code>{attachmentReviewStateLabel(item.reviewState as ReviewState)}</code></td>
             <td><button
               ref={item.attachmentId === selectedId ? selectedRowButtonRef : undefined}
@@ -150,7 +154,7 @@ export function AttachmentsScreen({ me, locations }: { me: AuthMe; locations: re
               <td>{formatDateTime(row.saleCreatedAt)}</td>
               <td><code>{row.saleRef}</code><br /><span className="muted">alokasi {row.allocationId}</span></td>
               <td>{row.channelName ?? row.channelCode}</td>
-              <td className="num">{exactAmount(row.amountMinor)}</td>
+              <td className="num">{evidenceAmount(row)}</td>
               <td>{userReferenceLabel(row.actorUserId, catalogs.users)}<br /><span className="muted">{deviceReferenceLabel(row.deviceId, catalogs.devices)}</span></td>
               <td>{locationReferenceLabel(row.locationId, locations)}</td>
             </tr>)}</tbody>
@@ -301,7 +305,7 @@ function EvidenceDetail({ item, me, locations, catalogs, duplicateWarning, canRe
 
     <dl className="admin-summary">
       <div><dt>Target</dt><dd>{evidenceTargetLabel(item.target)}</dd></div>
-      <div><dt>Nominal klaim</dt><dd>{exactAmount(item.target.amountMinor)}</dd></div>
+      <div><dt>Nominal klaim</dt><dd>{evidenceAmount(item.target)}</dd></div>
       <div><dt>Review state</dt><dd><code>{attachmentReviewStateLabel(item.reviewState as ReviewState)}</code></dd></div>
       <div><dt>Diupload oleh</dt><dd>{userReferenceLabel(item.uploadedBy, catalogs.users)}</dd></div>
       <div><dt>Perangkat upload</dt><dd>{item.uploadedDeviceId === null ? '—' : deviceReferenceLabel(item.uploadedDeviceId, catalogs.devices)}</dd></div>

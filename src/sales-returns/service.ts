@@ -10,7 +10,7 @@ import { exactDecimalToString, parseExactDecimal } from '../lib/exact-number.ts'
 import type { PostingAuditContext, PostingPolicy } from '../posting.ts';
 import { transacted } from '../posting.ts';
 import { expectedDrawerCashMinor } from '../payments.ts';
-import { computeReturnLineComputation, parseQuantityText, quantityText, scaledUnitsFromDecimalText } from './exact-math.ts';
+import { computeReturnLineComputation, legacyQuantityNumber, parseQuantityText, quantityText, scaledUnitsFromDecimalText } from './exact-math.ts';
 import { buildSalesReturnJournalLines } from './journal.ts';
 import { nextSalesReturnRef } from './refs.ts';
 import { getReturnableSale } from './returnable.ts';
@@ -20,14 +20,8 @@ function assertText(value: unknown, name: string, max = 500): asserts value is s
   if (typeof value !== 'string' || value.trim().length === 0) throw new TypeError(`${name} must be non-empty string`);
   if (value.length > max) throw new TypeError(`${name} exceeds maximum length`);
 }
-function exactQtyNumber(qtyScaled: bigint): number {
-  const text = quantityText(qtyScaled);
-  const numeric = Number(text);
-  if (!Number.isFinite(numeric) || exactDecimalToString(parseExactDecimal(numeric)) !== text.replace(/0+$/, '').replace(/\.$/, '')) {
-    // The operational movement projection is legacy REAL; exact scale-6 authority remains the return line row.
-    if (!Number.isFinite(numeric)) throw new Error('return qty cannot be represented in legacy movement projection');
-  }
-  return numeric;
+function exactCostMinorUnits(text: string): bigint {
+  return scaledUnitsFromDecimalText(text, 2, 'cost');
 }
 function exactCostNumber(text: string): number {
   const numeric = Number(text);
@@ -197,8 +191,8 @@ export function createSalesReturn(db: DatabaseSync, input: CreateSalesReturnInpu
         prepared.computed.forEach((line, index) => {
           let inventoryMovementId: number | null = null;
           if (line.input.condition === 'sellable') {
-            inventoryMovementId = Number(db.prepare(`INSERT INTO movements(type,item_id,qty,to_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,note)
-              VALUES ('adjust',?,?,?,?,?,?,?,?,?)`).run(line.evidence.itemId, exactQtyNumber(line.calc.qtyScaled), input.locationId, refId, actor.deviceId, `${input.idempotencyKey}:line:${index}:inventory`, actor.userId, exactCostNumber(line.evidence.unitCostText as string), `sales_return:${input.reasonCategory}`).lastInsertRowid);
+            inventoryMovementId = Number(db.prepare(`INSERT INTO movements(type,item_id,qty,to_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,note,qty_scaled,unit_cost_minor)
+              VALUES ('adjust',?,?,?,?,?,?,?,?,?,?,?)`).run(line.evidence.itemId, legacyQuantityNumber(line.calc.qtyScaled), input.locationId, refId, actor.deviceId, `${input.idempotencyKey}:line:${index}:inventory`, actor.userId, exactCostNumber(line.evidence.unitCostText as string), `sales_return:${input.reasonCategory}`, line.calc.qtyScaled, exactCostMinorUnits(line.evidence.unitCostText as string)).lastInsertRowid);
           }
           db.prepare(`INSERT INTO sales_return_lines(id,return_id,line_no,original_movement_id,item_id,qty_scaled,qty_text,unit_price_text,discount_percent_text,unit_cost_text,gross_reversal_minor,discount_reversal_minor,refund_minor,cost_reversal_minor,condition,inventory_movement_id,inspection_note)
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(line.lineId, returnId, index + 1, line.input.originalMovementId, line.evidence.itemId, line.calc.qtyScaled, line.calc.qtyText, line.evidence.unitPriceText, line.evidence.discountPercentText, line.evidence.unitCostText, line.calc.grossReversalMinor, line.calc.discountReversalMinor, line.calc.refundMinor, line.calc.costReversalMinor, line.input.condition, inventoryMovementId, line.input.inspectionNote ?? null);

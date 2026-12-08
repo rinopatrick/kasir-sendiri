@@ -21,6 +21,9 @@ function allLocations(db: DatabaseSync): number[] {
 function canRead(db: DatabaseSync, actor: ActorContext, locationId: number): boolean {
   return canAccessLocation(db, actor, locationId) && requireCapability(db, actor, 'sales_return.read', { locationId }).allowed;
 }
+function canReadClaims(db: DatabaseSync, actor: ActorContext, locationId: number): boolean {
+  return canAccessLocation(db, actor, locationId) && requireCapability(db, actor, 'sales_return.claim.read', { locationId }).allowed;
+}
 export function salesReturnScopedLocations(db: DatabaseSync, actor: ActorContext, explicit?: number): number[] {
   if (explicit !== undefined) return canRead(db, actor, explicit) ? [explicit] : [];
   return allLocations(db).filter((locationId) => canRead(db, actor, locationId));
@@ -112,7 +115,7 @@ function claimWire(row: Row): Record<string, unknown> {
 
 export interface RefundClaimListQuery { locationId?: number; claimStatus?: 'unverified' | 'verified' | 'cancelled'; settlementKind?: 'external_repayment_claim'; limit?: number; cursor?: string }
 export function listRefundRepaymentClaims(db: DatabaseSync, actor: ActorContext, query: RefundClaimListQuery = {}): SalesReturnListResult {
-  const locations = salesReturnScopedLocations(db, actor, query.locationId);
+  const locations = (query.locationId !== undefined ? [query.locationId] : allLocations(db)).filter((locationId) => canReadClaims(db, actor, locationId));
   if (locations.length === 0) return { items: [], nextCursor: null };
   const limit = positiveLimit(query.limit);
   const params: SQLInputValue[] = [];
@@ -136,6 +139,7 @@ export function getSalesReturnDetail(db: DatabaseSync, actor: ActorContext, retu
   const locationId = Number(doc.location_id);
   if (!canRead(db, actor, locationId)) throw new Error('return not found');
   const includeCost = requireCapability(db, actor, 'inventory.cost.read', { locationId }).allowed;
+  const includeClaim = canReadClaims(db, actor, locationId);
   const allocation = one(db, 'SELECT * FROM refund_allocations WHERE return_id = ?', returnId);
   if (!allocation) throw new Error('return allocation missing');
   const claim = one(db, 'SELECT c.*,d.ref_id AS return_ref_id,d.location_id,a.channel_code,a.bank_id,a.settlement_kind FROM refund_repayment_claims c JOIN refund_allocations a ON a.id=c.refund_allocation_id JOIN sales_return_documents d ON d.id=c.return_id WHERE c.refund_allocation_id = ?', text(allocation.id, 'allocation id'));
@@ -164,7 +168,7 @@ export function getSalesReturnDetail(db: DatabaseSync, actor: ActorContext, retu
       channelCode: text(allocation.channel_code, 'channel_code'), bankId: nullableNumber(allocation.bank_id), amountMinor: minor(allocation.amount_minor, 'amount_minor'), custodySnapshot: text(allocation.custody_snapshot, 'custody_snapshot'),
       affectsCashDrawerSnapshot: bool(allocation.affects_cash_drawer_snapshot), settlementKind: text(allocation.settlement_kind, 'settlement_kind'), cashSessionId: nullableNumber(allocation.cash_session_id), journalId: nullableText(allocation.journal_id, 'journal_id'), createdAt: text(allocation.created_at, 'created_at'),
     },
-    claim: claim ? claimWire(claim) : null,
+    claim: includeClaim && claim ? claimWire(claim) : null,
     reversal: reversal ? {
       reversalId: text(reversal.id, 'reversal id'), refId: text(reversal.ref_id, 'reversal ref'), reason: text(reversal.reason, 'reason'), journalId: text(reversal.journal_id, 'journal_id'), approvalId: nullableText(reversal.approval_id, 'approval_id'),
       actor: { userId: text(reversal.actor_user_id, 'actor_user_id'), deviceId: text(reversal.actor_device_id, 'actor_device_id') }, cashSessionId: nullableNumber(reversal.cash_session_id), createdAt: text(reversal.created_at, 'created_at'),

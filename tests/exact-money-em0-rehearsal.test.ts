@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { SCHEMA_VERSION } from '../src/db/schema.ts';
 import { execFileSync } from 'node:child_process';
 import {
   buildExactMoneyPreMigrationFixture,
@@ -16,10 +17,10 @@ function count(db: DatabaseSync, table: string): number {
   return Number((db.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as {c:number}).c);
 }
 
-test('EM-0 populated fixture is complete v18 schema with legacy money and quantity representations', () => {
+test('EM-0 populated fixture is complete current schema with legacy money and quantity representations', () => {
   const db = new DatabaseSync(':memory:');
   buildExactMoneyPreMigrationFixture(db);
-  assert.equal((db.prepare('PRAGMA user_version').get() as {user_version:number}).user_version, 18);
+  assert.equal((db.prepare('PRAGMA user_version').get() as {user_version:number}).user_version, SCHEMA_VERSION);
   assert.equal(count(db,'locations') >= 2, true);
   assert.equal(count(db,'items'), 3);
   assert.equal(count(db,'movements') >= 7, true);
@@ -61,7 +62,7 @@ test('EM-0 semantic snapshot is deterministic, includes financial tables, and wr
   const first = buildExactMoneySemanticSnapshot(db);
   const second = buildExactMoneySemanticSnapshot(db);
   assert.deepEqual(first, second);
-  assert.equal(first.schemaVersion, 18);
+  assert.equal(first.schemaVersion, SCHEMA_VERSION);
   for (const table of ['items','movements','sale_documents','payment_allocations','cash_sessions','receivable_documents','receivable_reminder_outbox_items','customer_credit_evaluations','auth_policy_rules','approvals']) {
     assert.ok(first.tables[table], table);
     assert.match(first.tables[table].checksum, /^[a-f0-9]{64}$/);

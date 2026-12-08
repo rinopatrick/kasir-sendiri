@@ -1,7 +1,7 @@
 import { dirname } from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { applyMigrations } from '../../src/db/schema.ts';
+import { applyMigrations, SCHEMA_VERSION } from '../../src/db/schema.ts';
 import { seedIdentityRoles } from '../../src/identity/authorization.ts';
 import { seedReceivableReminderItems } from './receivable-reminder-fixtures.ts';
 
@@ -105,7 +105,7 @@ function insertCreditAndPolicyEvidence(db: DatabaseSync): void {
 }
 
 export function buildExactMoneyPreMigrationFixture(db: DatabaseSync): void {
-  applyMigrations(db, 18);
+  applyMigrations(db, SCHEMA_VERSION);
   db.exec('BEGIN IMMEDIATE');
   try {
     insertCoreLegacyRows(db);

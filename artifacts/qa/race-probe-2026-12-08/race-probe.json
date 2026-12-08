@@ -1,0 +1,315 @@
+{
+  "pass": true,
+  "trials": [
+    {
+      "trial": 1,
+      "clickMs": 15,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:5173/api/opname/sessions/ops_855f7846-a818-4829-8c30-3d818d7d6795/lines/opl_5a310450-a347-455e-9132-395d3ad0e776/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 1,
+          "state": "counted"
+        },
+        {
+          "itemId": 2,
+          "state": "excluded"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-1.png",
+      "conflict": false
+    },
+    {
+      "trial": 2,
+      "clickMs": 15,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:5173/api/opname/sessions/ops_ffb95db7-5fff-4382-a558-f8806f3a6395/lines/opl_9718054b-2c63-4d09-8e7e-d0e797efe9e3/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 1,
+          "state": "counted"
+        },
+        {
+          "itemId": 2,
+          "state": "excluded"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-2.png",
+      "conflict": false
+    },
+    {
+      "trial": 3,
+      "clickMs": 17,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:5173/api/opname/sessions/ops_a6286aca-c496-4be1-8f96-17e424c3e2dd/lines/opl_46a81ac0-1a1f-48c8-8df2-65a9a521ef4b/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 1,
+          "state": "counted"
+        },
+        {
+          "itemId": 2,
+          "state": "excluded"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-3.png",
+      "conflict": false
+    },
+    {
+      "trial": 4,
+      "clickMs": 15,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:5173/api/opname/sessions/ops_1b427186-72dc-4e7f-ad8a-62cf9b0f2cb9/lines/opl_77e09db4-a125-439b-b293-9d40c6a8e1d6/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 1,
+          "state": "counted"
+        },
+        {
+          "itemId": 2,
+          "state": "excluded"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-4.png",
+      "conflict": false
+    },
+    {
+      "trial": 5,
+      "clickMs": 16,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:5173/api/opname/sessions/ops_3542485d-f95c-4c70-8571-5853135d0f76/lines/opl_d33a4a42-c52b-4b3a-862f-04e62f5ca6b2/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 1,
+          "state": "counted"
+        },
+        {
+          "itemId": 2,
+          "state": "excluded"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-5.png",
+      "conflict": false
+    },
+    {
+      "trial": 6,
+      "clickMs": 13,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:5173/api/opname/sessions/ops_f1a088ba-e4a5-446e-bc55-e8e0e75dcc0d/lines/opl_2da4f8ea-26d9-49a3-9dd0-510d4cdf2717/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 1,
+          "state": "counted"
+        },
+        {
+          "itemId": 2,
+          "state": "excluded"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-6.png",
+      "conflict": false
+    },
+    {
+      "trial": 7,
+      "clickMs": 18,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:5173/api/opname/sessions/ops_0278b05b-3e72-47c0-9faa-79ba7c6207e3/lines/opl_6f59ebab-9efd-44df-befb-f208c0e3f601/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 1,
+          "state": "counted"
+        },
+        {
+          "itemId": 2,
+          "state": "excluded"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-7.png",
+      "conflict": false
+    },
+    {
+      "trial": 8,
+      "clickMs": 15,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:5173/api/opname/sessions/ops_4d8bcff5-647d-41af-8ffb-71d8bc2ad812/lines/opl_cac0ad60-de6f-4cb2-8a33-b3a0ef572d64/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 1,
+          "state": "counted"
+        },
+        {
+          "itemId": 2,
+          "state": "excluded"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-8.png",
+      "conflict": false
+    },
+    {
+      "trial": 9,
+      "clickMs": 14,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:5173/api/opname/sessions/ops_96ae774c-7dd0-4091-9e12-809c1fb1983f/lines/opl_ce3b14e8-82d2-45b5-86e3-19c7fe72ec78/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 1,
+          "state": "counted"
+        },
+        {
+          "itemId": 2,
+          "state": "excluded"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-9.png",
+      "conflict": false
+    },
+    {
+      "trial": 10,
+      "clickMs": 17,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:5173/api/opname/sessions/ops_71dd203f-c588-4f67-a7b3-dce3b6bb2972/lines/opl_2185da02-2b87-432c-91f3-70bef0c3f782/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 1,
+          "state": "counted"
+        },
+        {
+          "itemId": 2,
+          "state": "excluded"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-10.png",
+      "conflict": false
+    }
+  ],
+  "a11y": {
+    "auditDesktop": {
+      "scrollWidth": 1366,
+      "viewportWidth": 1366,
+      "navHeight": 96,
+      "tableRegions": []
+    },
+    "auditMobile": {
+      "scrollWidth": 390,
+      "viewportWidth": 390,
+      "navHeight": 134,
+      "tableRegions": [
+        {
+          "index": 0,
+          "role": "region",
+          "ariaLabel": "Daftar event audit",
+          "tabIndex": 0,
+          "scrollWidth": 842,
+          "clientWidth": 366,
+          "overflowX": "auto",
+          "focused": true,
+          "focusOutlineStyle": "none",
+          "focusOutlineWidth": "3px"
+        }
+      ]
+    }
+  },
+  "mobile": {
+    "transferMobile": {
+      "scrollWidth": 390,
+      "viewportWidth": 390,
+      "navHeight": 134,
+      "tableRegions": [
+        {
+          "index": 0,
+          "role": "region",
+          "ariaLabel": "Riwayat transfer",
+          "tabIndex": 0,
+          "scrollWidth": 385,
+          "clientWidth": 366,
+          "overflowX": "auto",
+          "focused": true,
+          "focusOutlineStyle": "none",
+          "focusOutlineWidth": "3px"
+        }
+      ]
+    },
+    "kasirMobile": {
+      "scrollWidth": 390,
+      "viewportWidth": 390,
+      "navHeight": 134,
+      "tableRegions": [
+        {
+          "index": 0,
+          "role": "region",
+          "ariaLabel": "Daftar item penjualan",
+          "tabIndex": 0,
+          "scrollWidth": 366,
+          "clientWidth": 366,
+          "overflowX": "auto",
+          "focused": true,
+          "focusOutlineStyle": "none",
+          "focusOutlineWidth": "3px"
+        },
+        {
+          "index": 1,
+          "role": "region",
+          "ariaLabel": "Kanal pembayaran",
+          "tabIndex": 0,
+          "scrollWidth": 348,
+          "clientWidth": 348,
+          "overflowX": "auto",
+          "focused": true,
+          "focusOutlineStyle": "none",
+          "focusOutlineWidth": "3px"
+        }
+      ]
+    }
+  },
+  "errors": []
+}

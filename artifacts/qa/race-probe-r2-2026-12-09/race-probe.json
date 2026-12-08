@@ -1,0 +1,328 @@
+{
+  "pass": true,
+  "trials": [
+    {
+      "trial": 1,
+      "clickMs": 11,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:59384/api/opname/sessions/ops_5aa31c45-0853-4345-a39d-46bab22de941/lines/opl_398779a1-e538-4fea-9e0f-a1e51d52e265/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 2,
+          "state": "excluded"
+        },
+        {
+          "itemId": 1,
+          "state": "counted"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-1.png",
+      "conflict": false
+    },
+    {
+      "trial": 2,
+      "clickMs": 12,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:59384/api/opname/sessions/ops_18236dcd-5636-4727-8060-4b2b144e2490/lines/opl_72f4f2c0-8f51-430e-bf25-9f8b894751a7/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 2,
+          "state": "excluded"
+        },
+        {
+          "itemId": 1,
+          "state": "counted"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-2.png",
+      "conflict": false
+    },
+    {
+      "trial": 3,
+      "clickMs": 13,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:59384/api/opname/sessions/ops_45e50f7a-9071-43b0-b964-5dffdd08d38b/lines/opl_e49fc394-a7fa-44fe-b004-8e96f9093ba6/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 2,
+          "state": "excluded"
+        },
+        {
+          "itemId": 1,
+          "state": "counted"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-3.png",
+      "conflict": false
+    },
+    {
+      "trial": 4,
+      "clickMs": 11,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:59384/api/opname/sessions/ops_a86173eb-3f66-4dc6-aa54-856f56939c23/lines/opl_30b2d28e-b9b5-4e4e-9a3a-e337a4259e45/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 2,
+          "state": "excluded"
+        },
+        {
+          "itemId": 1,
+          "state": "counted"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-4.png",
+      "conflict": false
+    },
+    {
+      "trial": 5,
+      "clickMs": 12,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:59384/api/opname/sessions/ops_d08d1639-b5f7-41e8-b504-d4056c708b8d/lines/opl_2572ff5f-c6e7-4a19-b555-3eb7bb15a802/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 2,
+          "state": "excluded"
+        },
+        {
+          "itemId": 1,
+          "state": "counted"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-5.png",
+      "conflict": false
+    },
+    {
+      "trial": 6,
+      "clickMs": 11,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:59384/api/opname/sessions/ops_e1e1c144-e8f5-4070-bd82-9a321c179432/lines/opl_bd5119e8-d38b-47c7-bb52-1d608e8c43e9/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 2,
+          "state": "excluded"
+        },
+        {
+          "itemId": 1,
+          "state": "counted"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-6.png",
+      "conflict": false
+    },
+    {
+      "trial": 7,
+      "clickMs": 16,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:59384/api/opname/sessions/ops_eaa474da-7221-4efe-b417-b23a1eb57be4/lines/opl_10645ce9-3a96-4a9b-9b46-6ed5052d1b79/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 2,
+          "state": "excluded"
+        },
+        {
+          "itemId": 1,
+          "state": "counted"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-7.png",
+      "conflict": false
+    },
+    {
+      "trial": 8,
+      "clickMs": 11,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:59384/api/opname/sessions/ops_ca95345f-fad6-4da2-b90f-457ce74c3055/lines/opl_2cfb4fc4-de86-4c90-9d96-e4c9f1024bd0/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 2,
+          "state": "excluded"
+        },
+        {
+          "itemId": 1,
+          "state": "counted"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-8.png",
+      "conflict": false
+    },
+    {
+      "trial": 9,
+      "clickMs": 12,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:59384/api/opname/sessions/ops_398ac6ed-ec27-48b9-bbcd-5a100aa428ce/lines/opl_ce753560-9a6a-488d-bfd5-21284f774f25/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 2,
+          "state": "excluded"
+        },
+        {
+          "itemId": 1,
+          "state": "counted"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-9.png",
+      "conflict": false
+    },
+    {
+      "trial": 10,
+      "clickMs": 14,
+      "responses": [
+        {
+          "status": 200,
+          "url": "http://127.0.0.1:59384/api/opname/sessions/ops_b01e68f8-c8f5-4053-bff8-c8171481a9cb/lines/opl_5040bd66-883f-4c65-8819-7414dca6c4c4/decision"
+        }
+      ],
+      "lineStates": [
+        {
+          "itemId": 2,
+          "state": "excluded"
+        },
+        {
+          "itemId": 1,
+          "state": "counted"
+        }
+      ],
+      "errors": [],
+      "screenshot": "screenshots/race-trial-10.png",
+      "conflict": false
+    }
+  ],
+  "a11y": {
+    "auditDesktop": {
+      "scrollWidth": 1366,
+      "viewportWidth": 1366,
+      "navHeight": 96,
+      "tableRegions": [
+        {
+          "index": 0,
+          "role": "region",
+          "ariaLabel": "Daftar event audit",
+          "tabIndex": 0,
+          "scrollWidth": 842,
+          "clientWidth": 599,
+          "overflowX": "auto",
+          "focused": true,
+          "focusOutlineStyle": "none",
+          "focusOutlineWidth": "3px"
+        }
+      ]
+    },
+    "auditMobile": {
+      "scrollWidth": 390,
+      "viewportWidth": 390,
+      "navHeight": 149,
+      "tableRegions": [
+        {
+          "index": 0,
+          "role": "region",
+          "ariaLabel": "Daftar event audit",
+          "tabIndex": 0,
+          "scrollWidth": 842,
+          "clientWidth": 366,
+          "overflowX": "auto",
+          "focused": true,
+          "focusOutlineStyle": "none",
+          "focusOutlineWidth": "3px"
+        }
+      ]
+    }
+  },
+  "mobile": {
+    "transferMobile": {
+      "scrollWidth": 390,
+      "viewportWidth": 390,
+      "navHeight": 149,
+      "tableRegions": [
+        {
+          "index": 0,
+          "role": "region",
+          "ariaLabel": "Riwayat transfer",
+          "tabIndex": 0,
+          "scrollWidth": 385,
+          "clientWidth": 366,
+          "overflowX": "auto",
+          "focused": true,
+          "focusOutlineStyle": "none",
+          "focusOutlineWidth": "3px"
+        }
+      ]
+    },
+    "kasirMobile": {
+      "scrollWidth": 390,
+      "viewportWidth": 390,
+      "navHeight": 149,
+      "tableRegions": [
+        {
+          "index": 0,
+          "role": "region",
+          "ariaLabel": "Daftar item penjualan",
+          "tabIndex": 0,
+          "scrollWidth": 366,
+          "clientWidth": 366,
+          "overflowX": "auto",
+          "focused": true,
+          "focusOutlineStyle": "none",
+          "focusOutlineWidth": "3px"
+        },
+        {
+          "index": 1,
+          "role": "region",
+          "ariaLabel": "Kanal pembayaran",
+          "tabIndex": 0,
+          "scrollWidth": 348,
+          "clientWidth": 348,
+          "overflowX": "auto",
+          "focused": true,
+          "focusOutlineStyle": "none",
+          "focusOutlineWidth": "3px"
+        }
+      ]
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,310 @@
+{
+  "generatedAt": "2026-12-08T23:09:30.585Z",
+  "method": "supplemental static WCAG contrast calculation plus browser-scanner counts copied from five matrix reports; browser scanner is primary evidence",
+  "wcagNormalTextThreshold": 4.5,
+  "staticRatios": [
+    {
+      "foreground": "#59534a",
+      "background": "#d8d1c3",
+      "ratio": 5.008412,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "#605a50 (prior failing color)",
+      "background": "#d8d1c3",
+      "ratio": 4.495941,
+      "threshold": 4.5,
+      "pass": false
+    },
+    {
+      "foreground": "#59534a",
+      "background": "#e7e2d8",
+      "ratio": 5.892129,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "#605a50 (prior failing color)",
+      "background": "#e7e2d8",
+      "ratio": 5.289235,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "#59534a",
+      "background": "#fffdf8",
+      "ratio": 7.482041,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "#605a50 (prior failing color)",
+      "background": "#fffdf8",
+      "ratio": 6.716463,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "#59534a",
+      "background": "#eeeae1",
+      "ratio": 6.335419,
+      "threshold": 4.5,
+      "pass": true
+    },
+    {
+      "foreground": "#605a50 (prior failing color)",
+      "background": "#eeeae1",
+      "ratio": 5.687167,
+      "threshold": 4.5,
+      "pass": true
+    }
+  ],
+  "browserScanner": [
+    {
+      "pass": 1,
+      "reportPass": true,
+      "totalLowContrast": 0,
+      "policySurfaces": [
+        {
+          "name": "customer-policy-global-editor",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-global-editor-desktop.png"
+        },
+        {
+          "name": "customer-policy-global-editor",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-global-editor-mobile.png"
+        },
+        {
+          "name": "customer-policy-tier-editor",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-tier-editor-desktop.png"
+        },
+        {
+          "name": "customer-policy-tier-editor",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-tier-editor-mobile.png"
+        },
+        {
+          "name": "customer-policy-customer-validation",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-validation-desktop.png"
+        },
+        {
+          "name": "customer-policy-customer-editor-lineage",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-editor-lineage-desktop.png"
+        },
+        {
+          "name": "customer-policy-customer-editor-lineage",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-editor-lineage-mobile.png"
+        }
+      ]
+    },
+    {
+      "pass": 2,
+      "reportPass": true,
+      "totalLowContrast": 0,
+      "policySurfaces": [
+        {
+          "name": "customer-policy-global-editor",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-global-editor-desktop.png"
+        },
+        {
+          "name": "customer-policy-global-editor",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-global-editor-mobile.png"
+        },
+        {
+          "name": "customer-policy-tier-editor",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-tier-editor-desktop.png"
+        },
+        {
+          "name": "customer-policy-tier-editor",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-tier-editor-mobile.png"
+        },
+        {
+          "name": "customer-policy-customer-validation",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-validation-desktop.png"
+        },
+        {
+          "name": "customer-policy-customer-editor-lineage",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-editor-lineage-desktop.png"
+        },
+        {
+          "name": "customer-policy-customer-editor-lineage",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-editor-lineage-mobile.png"
+        }
+      ]
+    },
+    {
+      "pass": 3,
+      "reportPass": true,
+      "totalLowContrast": 0,
+      "policySurfaces": [
+        {
+          "name": "customer-policy-global-editor",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-global-editor-desktop.png"
+        },
+        {
+          "name": "customer-policy-global-editor",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-global-editor-mobile.png"
+        },
+        {
+          "name": "customer-policy-tier-editor",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-tier-editor-desktop.png"
+        },
+        {
+          "name": "customer-policy-tier-editor",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-tier-editor-mobile.png"
+        },
+        {
+          "name": "customer-policy-customer-validation",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-validation-desktop.png"
+        },
+        {
+          "name": "customer-policy-customer-editor-lineage",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-editor-lineage-desktop.png"
+        },
+        {
+          "name": "customer-policy-customer-editor-lineage",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-editor-lineage-mobile.png"
+        }
+      ]
+    },
+    {
+      "pass": 4,
+      "reportPass": true,
+      "totalLowContrast": 0,
+      "policySurfaces": [
+        {
+          "name": "customer-policy-global-editor",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-global-editor-desktop.png"
+        },
+        {
+          "name": "customer-policy-global-editor",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-global-editor-mobile.png"
+        },
+        {
+          "name": "customer-policy-tier-editor",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-tier-editor-desktop.png"
+        },
+        {
+          "name": "customer-policy-tier-editor",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-tier-editor-mobile.png"
+        },
+        {
+          "name": "customer-policy-customer-validation",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-validation-desktop.png"
+        },
+        {
+          "name": "customer-policy-customer-editor-lineage",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-editor-lineage-desktop.png"
+        },
+        {
+          "name": "customer-policy-customer-editor-lineage",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-editor-lineage-mobile.png"
+        }
+      ]
+    },
+    {
+      "pass": 5,
+      "reportPass": true,
+      "totalLowContrast": 0,
+      "policySurfaces": [
+        {
+          "name": "customer-policy-global-editor",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-global-editor-desktop.png"
+        },
+        {
+          "name": "customer-policy-global-editor",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-global-editor-mobile.png"
+        },
+        {
+          "name": "customer-policy-tier-editor",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-tier-editor-desktop.png"
+        },
+        {
+          "name": "customer-policy-tier-editor",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-tier-editor-mobile.png"
+        },
+        {
+          "name": "customer-policy-customer-validation",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-validation-desktop.png"
+        },
+        {
+          "name": "customer-policy-customer-editor-lineage",
+          "viewport": "desktop",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-editor-lineage-desktop.png"
+        },
+        {
+          "name": "customer-policy-customer-editor-lineage",
+          "viewport": "mobile",
+          "lowContrastFindings": 0,
+          "screenshot": "screenshots\\customer-policy-customer-editor-lineage-mobile.png"
+        }
+      ]
+    }
+  ]
+}

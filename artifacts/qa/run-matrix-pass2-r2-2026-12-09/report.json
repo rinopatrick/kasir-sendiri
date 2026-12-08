@@ -1,0 +1,1366 @@
+{
+  "browserExecutable": "C:\\Program Files/Google/Chrome/Application/chrome.exe",
+  "baseUrl": "http://127.0.0.1:49761/",
+  "apiPort": 49760,
+  "clientPort": 49761,
+  "fixtureDb": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\fixture.db",
+  "screenshots": [
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-global-editor-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-global-editor-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-tier-editor-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-tier-editor-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-settings-custom-type-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-settings-seed-metadata-managed-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-settings-custom-tier-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-detail-created-custom-type-tier-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-detail-created-custom-type-tier-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-contact-created-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-contact-created-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-duplicate-warning-created-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-duplicate-warning-created-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-customer-validation-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-customer-editor-lineage-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-customer-editor-lineage-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-credit-evaluation-exact-exposure-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-credit-evaluation-exact-exposure-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-hold-active-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-hold-active-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-hold-cleared-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-hold-cleared-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-list-filtered-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-list-filtered-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-contact-cleared-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-detail-verification-edit-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\customer-detail-verification-edit-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\kasir-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\kasir-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\stok-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\stok-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\opname-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\opname-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\opname-count-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\opname-count-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\opname-approval-handoff-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\opname-approval-handoff-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\transfer-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\transfer-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\piutang-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\piutang-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\fraud-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\fraud-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\retur-kasir-empty-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\retur-kasir-empty-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\retur-admin-empty-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\retur-admin-empty-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\pengguna-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\pengguna-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\peran-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\peran-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\kebijakan-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\kebijakan-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\perangkat-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\perangkat-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\persetujuan-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\persetujuan-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\audit-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\audit-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\akuntansi-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\akuntansi-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\backup-empty-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\backup-empty-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\pelanggan-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\pelanggan-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\bukti-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\bukti-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\backup-inventory-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\backup-inventory-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\refund-cashier-cash-success-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\refund-cashier-external-claim-success-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\refund-admin-claim-verified-chain-desktop.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\refund-admin-reversal-chain-mobile.png",
+    "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\docs-browser-qa-reaudit-69e5f678e7f2e63e\\artifacts\\browser-qa\\latest\\screenshots\\auth-login-error.png"
+  ],
+  "surfaces": [
+    {
+      "name": "customer-policy-global-editor",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-policy-global-editor-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Kebijakan kredit global tersimpan",
+        "Kebijakan kredit global",
+        "Kosong berarti tanpa limit",
+        "angka 0 tetap limit nol literal"
+      ]
+    },
+    {
+      "name": "customer-policy-global-editor",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-policy-global-editor-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Kebijakan kredit global tersimpan",
+        "Kebijakan kredit global",
+        "Kosong berarti tanpa limit"
+      ]
+    },
+    {
+      "name": "customer-policy-tier-editor",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-policy-tier-editor-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Kebijakan kredit tier tersimpan",
+        "Kebijakan kredit per tier",
+        "Override kebijakan tier QA Grosir",
+        "Pilih eksplisit"
+      ]
+    },
+    {
+      "name": "customer-policy-tier-editor",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-policy-tier-editor-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Kebijakan kredit tier tersimpan",
+        "Kebijakan kredit per tier",
+        "Override kebijakan tier QA Grosir"
+      ]
+    },
+    {
+      "name": "customer-settings-custom-type",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-settings-custom-type-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Pengaturan pelanggan",
+        "Master tipe customer",
+        "QA Koperasi",
+        "Sistem"
+      ]
+    },
+    {
+      "name": "customer-settings-seed-metadata-managed",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-settings-seed-metadata-managed-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Pengaturan pelanggan",
+        "Individu QA",
+        "Sistem",
+        "Metadata seed"
+      ]
+    },
+    {
+      "name": "customer-settings-custom-tier",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-settings-custom-tier-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Pengaturan pelanggan",
+        "Master tier",
+        "QA Grosir",
+        "Sistem"
+      ]
+    },
+    {
+      "name": "customer-detail-created-custom-type-tier",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-detail-created-custom-type-tier-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "QA Customer Browser",
+        "QA Koperasi",
+        "QA Grosir",
+        "Belum verifikasi",
+        "Perubahan verifikasi hanya mengubah status master"
+      ]
+    },
+    {
+      "name": "customer-detail-created-custom-type-tier",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-detail-created-custom-type-tier-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "QA Customer Browser",
+        "QA Koperasi",
+        "QA Grosir",
+        "Belum verifikasi"
+      ]
+    },
+    {
+      "name": "customer-contact-created",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-contact-created-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Kontak person",
+        "QA Contact Person",
+        "Pembelian",
+        "Kontak utama"
+      ]
+    },
+    {
+      "name": "customer-contact-created",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-contact-created-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Kontak person",
+        "QA Contact Person",
+        "Pembelian",
+        "Kontak utama"
+      ]
+    },
+    {
+      "name": "customer-duplicate-warning-created",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-duplicate-warning-created-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "QA Customer Browser Cabang",
+        "Peringatan duplikat",
+        "QA Customer Browser",
+        "Nama mirip",
+        "Telepon sama"
+      ]
+    },
+    {
+      "name": "customer-duplicate-warning-created",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-duplicate-warning-created-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "QA Customer Browser Cabang",
+        "Peringatan duplikat",
+        "QA Customer Browser",
+        "Nama mirip",
+        "Telepon sama"
+      ]
+    },
+    {
+      "name": "customer-policy-customer-validation",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-policy-customer-validation-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Periksa isian kebijakan",
+        "Alasan wajib diisi saat mengubah status/default kredit",
+        "Override kebijakan customer"
+      ]
+    },
+    {
+      "name": "customer-policy-customer-editor-lineage",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-policy-customer-editor-lineage-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Kredit dan exposure",
+        "Kebijakan efektif dan lineage",
+        "Override kebijakan customer",
+        "sumber customer",
+        "Rp1.250.000,50",
+        "Tanpa limit"
+      ]
+    },
+    {
+      "name": "customer-policy-customer-editor-lineage",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-policy-customer-editor-lineage-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Kredit dan exposure",
+        "Kebijakan efektif dan lineage",
+        "Override kebijakan customer",
+        "sumber customer",
+        "Rp1.250.000,50"
+      ]
+    },
+    {
+      "name": "customer-credit-evaluation-exact-exposure",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-credit-evaluation-exact-exposure-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Evaluasi kredit proyeksi",
+        "Exposure saat ini",
+        "Butuh approval override",
+        "Rp100.000,00",
+        "Kredit pelanggan belum diaktifkan.",
+        "Hash input",
+        "Hash policy",
+        "Sumber limit"
+      ]
+    },
+    {
+      "name": "customer-credit-evaluation-exact-exposure",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-credit-evaluation-exact-exposure-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Evaluasi kredit proyeksi",
+        "Exposure saat ini",
+        "Butuh approval override",
+        "Rp100.000,00",
+        "Kredit pelanggan belum diaktifkan.",
+        "Hash input"
+      ]
+    },
+    {
+      "name": "customer-hold-active",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-hold-active-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Manual hold",
+        "HOLD manual aktif",
+        "Browser QA menahan kredit sementara",
+        "Diset oleh",
+        "Diset pada",
+        "cash sale",
+        "pembayaran kewajiban"
+      ]
+    },
+    {
+      "name": "customer-hold-active",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-hold-active-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Manual hold",
+        "HOLD manual aktif",
+        "Browser QA menahan kredit sementara",
+        "Diset oleh",
+        "cash sale"
+      ]
+    },
+    {
+      "name": "customer-hold-cleared",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-hold-cleared-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Manual hold",
+        "Tidak ada hold aktif",
+        "Hold dilepas",
+        "Browser QA melepas hold setelah dokumen diverifikasi",
+        "cash sale"
+      ]
+    },
+    {
+      "name": "customer-hold-cleared",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-hold-cleared-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Manual hold",
+        "Tidak ada hold aktif",
+        "Hold dilepas",
+        "Browser QA melepas hold setelah dokumen diverifikasi"
+      ]
+    },
+    {
+      "name": "customer-list-filtered",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-list-filtered-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Pelanggan",
+        "QA Customer Browser",
+        "QA Customer Browser Cabang",
+        "QA Koperasi",
+        "Buka detail"
+      ]
+    },
+    {
+      "name": "customer-list-filtered",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-list-filtered-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Pelanggan",
+        "QA Customer Browser",
+        "QA Customer Browser Cabang",
+        "QA Koperasi",
+        "Buka detail"
+      ]
+    },
+    {
+      "name": "customer-contact-cleared",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-contact-cleared-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Kontak person",
+        "QA Contact Person",
+        "Kontak utama"
+      ]
+    },
+    {
+      "name": "customer-detail-verification-edit",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-detail-verification-edit-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "QA Customer Browser",
+        "Terverifikasi",
+        "Perubahan verifikasi hanya mengubah status master"
+      ]
+    },
+    {
+      "name": "customer-detail-verification-edit",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-detail-verification-edit-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "QA Customer Browser",
+        "Terverifikasi"
+      ]
+    },
+    {
+      "name": "kasir",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\kasir-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Scan item pertama untuk mulai transaksi.",
+        "Pembayaran"
+      ]
+    },
+    {
+      "name": "kasir",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\kasir-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Scan item pertama untuk mulai transaksi.",
+        "Pembayaran"
+      ]
+    },
+    {
+      "name": "stok",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\stok-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Stok",
+        "Kartu Stok",
+        "SP-59",
+        "buku tulis 38 lembar",
+        "Klik angka stok untuk membuka kartu stok."
+      ]
+    },
+    {
+      "name": "stok",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\stok-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Stok",
+        "Kartu Stok",
+        "SP-59",
+        "buku tulis 38 lembar",
+        "Klik angka stok untuk membuka kartu stok."
+      ]
+    },
+    {
+      "name": "opname",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\opname-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Stock Opname",
+        "Qty exact scale-6; kosong bukan nol.",
+        "Belum ada sesi opname.",
+        "Sesi baru"
+      ]
+    },
+    {
+      "name": "opname",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\opname-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Stock Opname",
+        "Qty exact scale-6; kosong bukan nol.",
+        "Belum ada sesi opname.",
+        "Sesi baru"
+      ]
+    },
+    {
+      "name": "opname-count",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\opname-count-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Hitung",
+        "Setujui review",
+        "Buku",
+        "Variance",
+        "in_review",
+        "Alasan review",
+        "Catatan/alasan review",
+        "Recount",
+        "Terima",
+        "Exclude",
+        "Rp49.504,95"
+      ]
+    },
+    {
+      "name": "opname-count",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\opname-count-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Hitung",
+        "Setujui review",
+        "Buku",
+        "Variance",
+        "in_review",
+        "Alasan review",
+        "Catatan/alasan review",
+        "Recount",
+        "Terima",
+        "Exclude",
+        "Rp49.504,95"
+      ]
+    },
+    {
+      "name": "opname-approval-handoff",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\opname-approval-handoff-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Approval posting opname",
+        "Hash review",
+        "Total variance",
+        "Permintaan approval belum dapat dikonfirmasi server",
+        "approved",
+        "Posting"
+      ]
+    },
+    {
+      "name": "opname-approval-handoff",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\opname-approval-handoff-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Approval posting opname",
+        "Hash review",
+        "Total variance",
+        "Permintaan approval belum dapat dikonfirmasi server",
+        "approved",
+        "Posting"
+      ]
+    },
+    {
+      "name": "transfer",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\transfer-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Transfer",
+        "Catat Transfer",
+        "Belum ada transfer. Catat transfer pertama."
+      ]
+    },
+    {
+      "name": "transfer",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\transfer-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Transfer",
+        "Catat Transfer",
+        "Belum ada transfer. Catat transfer pertama."
+      ]
+    },
+    {
+      "name": "piutang",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\piutang-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Piutang",
+        "Dokumen dalam bucket",
+        "QA Piutang Sen",
+        "H-7",
+        "Rp5.000,06",
+        "open",
+        "Konfigurasi pengingat",
+        "Recipient notifikasi"
+      ]
+    },
+    {
+      "name": "piutang",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\piutang-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Piutang",
+        "Dokumen dalam bucket",
+        "QA Piutang Sen",
+        "H-7",
+        "Rp5.000,06",
+        "open",
+        "Konfigurasi pengingat",
+        "Recipient notifikasi"
+      ]
+    },
+    {
+      "name": "fraud",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\fraud-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Fraud",
+        "Kesehatan scan",
+        "healthy",
+        "complete",
+        "Temuan fraud",
+        "af04.sensitive_change",
+        "critical",
+        "auth.user.create",
+        "Jalankan scan manual"
+      ]
+    },
+    {
+      "name": "fraud",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\fraud-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Fraud",
+        "Kesehatan scan",
+        "healthy",
+        "complete",
+        "Temuan fraud",
+        "af04.sensitive_change",
+        "critical",
+        "auth.user.create",
+        "Jalankan scan manual"
+      ]
+    },
+    {
+      "name": "retur-kasir-empty",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\retur-kasir-empty-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Retur Penjualan",
+        "Masukkan atau scan nomor struk untuk memulai retur.",
+        "tidak ada edit atau hapus riwayat retur"
+      ]
+    },
+    {
+      "name": "retur-kasir-empty",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\retur-kasir-empty-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Retur Penjualan",
+        "Masukkan atau scan nomor struk untuk memulai retur.",
+        "tidak ada edit atau hapus riwayat retur"
+      ]
+    },
+    {
+      "name": "retur-admin-empty",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\retur-admin-empty-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Retur & klaim refund",
+        "Tidak ada retur pada filter ini.",
+        "Pilih retur untuk melihat chain dan reversal status.",
+        "tidak ada edit atau hapus retur"
+      ]
+    },
+    {
+      "name": "retur-admin-empty",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\retur-admin-empty-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Retur & klaim refund",
+        "Tidak ada retur pada filter ini.",
+        "Pilih retur untuk melihat chain dan reversal status.",
+        "tidak ada edit atau hapus retur"
+      ]
+    },
+    {
+      "name": "pengguna",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\pengguna-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Pengguna",
+        "Daftar pengguna",
+        "qaowner",
+        "QA Owner",
+        "Detail qaowner",
+        "Override permission user",
+        "Effective access user"
+      ]
+    },
+    {
+      "name": "pengguna",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\pengguna-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Pengguna",
+        "Daftar pengguna",
+        "qaowner",
+        "QA Owner",
+        "Detail qaowner",
+        "Override permission user",
+        "Effective access user"
+      ]
+    },
+    {
+      "name": "peran",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\peran-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Peran",
+        "Daftar role",
+        "owner",
+        "admin",
+        "cashier",
+        "Detail owner",
+        "Matrix permission owner",
+        "Role sistem owner adalah power anchor"
+      ]
+    },
+    {
+      "name": "peran",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\peran-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Peran",
+        "Daftar role",
+        "owner",
+        "admin",
+        "cashier",
+        "Detail owner",
+        "Matrix permission owner",
+        "Role sistem owner adalah power anchor"
+      ]
+    },
+    {
+      "name": "kebijakan",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\kebijakan-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Kebijakan",
+        "Daftar kebijakan",
+        "Belum ada kebijakan.",
+        "Pilih kebijakan untuk melihat detail dan preview efektif."
+      ]
+    },
+    {
+      "name": "kebijakan",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\kebijakan-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Kebijakan",
+        "Daftar kebijakan",
+        "Belum ada kebijakan.",
+        "Pilih kebijakan untuk melihat detail dan preview efektif."
+      ]
+    },
+    {
+      "name": "perangkat",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\perangkat-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Perangkat",
+        "Daftar perangkat",
+        "QA browser backoffice",
+        "perangkat ini",
+        "Detail QA browser backoffice",
+        "Pencabutan perangkat"
+      ]
+    },
+    {
+      "name": "perangkat",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\perangkat-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Perangkat",
+        "Daftar perangkat",
+        "QA browser backoffice",
+        "perangkat ini",
+        "Detail QA browser backoffice",
+        "Pencabutan perangkat"
+      ]
+    },
+    {
+      "name": "persetujuan",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\persetujuan-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Persetujuan",
+        "Antrean approval",
+        "Tidak ada approval menunggu dalam scope keputusan akun ini.",
+        "Pilih approval untuk melihat payload dan keputusan."
+      ]
+    },
+    {
+      "name": "persetujuan",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\persetujuan-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Persetujuan",
+        "Antrean approval",
+        "Tidak ada approval menunggu dalam scope keputusan akun ini.",
+        "Pilih approval untuk melihat payload dan keputusan."
+      ]
+    },
+    {
+      "name": "audit",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\audit-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Audit",
+        "Filter audit",
+        "Event audit",
+        "auth.bootstrap.owner_created",
+        "Event audit #",
+        "Before redacted",
+        "After redacted"
+      ]
+    },
+    {
+      "name": "audit",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\audit-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Audit",
+        "Filter audit",
+        "Event audit",
+        "auth.bootstrap.owner_created",
+        "Event audit #",
+        "Before redacted",
+        "After redacted"
+      ]
+    },
+    {
+      "name": "akuntansi",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\akuntansi-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Laporan akuntansi",
+        "Daftar jurnal",
+        "Pengecualian selisih kas",
+        "sale /",
+        "asli",
+        "Pengecualian selisih kas",
+        "Rp0,00"
+      ]
+    },
+    {
+      "name": "akuntansi",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\akuntansi-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Laporan akuntansi",
+        "Daftar jurnal",
+        "Pengecualian selisih kas",
+        "sale /",
+        "asli",
+        "Pengecualian selisih kas",
+        "Rp0,00"
+      ]
+    },
+    {
+      "name": "backup-empty",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\backup-empty-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Backup",
+        "Restore produksi belum aktif",
+        "Belum ada backup manual"
+      ]
+    },
+    {
+      "name": "backup-empty",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\backup-empty-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Backup",
+        "Restore produksi belum aktif",
+        "Belum ada backup manual"
+      ]
+    },
+    {
+      "name": "pelanggan",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\pelanggan-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Pelanggan",
+        "QA Customer Browser",
+        "QA Koperasi",
+        "Buka detail"
+      ]
+    },
+    {
+      "name": "pelanggan",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\pelanggan-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Pelanggan",
+        "QA Customer Browser",
+        "QA Koperasi",
+        "Buka detail"
+      ]
+    },
+    {
+      "name": "bukti",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\bukti-desktop.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Bukti pembayaran",
+        "Antrean review",
+        "Tidak ada bukti menunggu review pada scope lokasi ini.",
+        "Bukti belum terlampir",
+        "Kredit/Piutang",
+        "Rp5.000,06"
+      ]
+    },
+    {
+      "name": "bukti",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\bukti-mobile.png",
+      "antiSlop": [],
+      "focusVisible": true,
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Bukti pembayaran",
+        "Antrean review",
+        "Tidak ada bukti menunggu review pada scope lokasi ini.",
+        "Bukti belum terlampir",
+        "Kredit/Piutang",
+        "Rp5.000,06"
+      ]
+    },
+    {
+      "name": "backup-inventory",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\backup-inventory-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Backup",
+        "Restore produksi belum aktif",
+        "Verifikasi snapshot",
+        "Uji restore file non-produksi",
+        "Buat salinan lokal"
+      ]
+    },
+    {
+      "name": "backup-inventory",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\backup-inventory-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Backup",
+        "Restore produksi belum aktif",
+        "Verifikasi snapshot",
+        "Uji restore file non-produksi",
+        "Buat salinan lokal"
+      ]
+    },
+    {
+      "name": "refund-cashier-cash-success",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\refund-cashier-cash-success-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Retur tersimpan immutable",
+        "refund server exact",
+        "Rp12.000,06",
+        "Riwayat ini tidak dapat diedit/dihapus"
+      ]
+    },
+    {
+      "name": "refund-cashier-external-claim-success",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\refund-cashier-external-claim-success-mobile.png",
+      "antiSlop": [
+        {
+          "severity": "warning",
+          "kind": "possible-text-overlap",
+          "message": "\"Rp24.000,12\" overlaps \"jrn_cd594248-9b9f-483b-940c-01eeaaf36f44\""
+        }
+      ],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Retur tersimpan immutable",
+        "klaim pembayaran eksternal"
+      ]
+    },
+    {
+      "name": "refund-admin-claim-verified-chain",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\refund-admin-claim-verified-chain-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Chain dokumen",
+        "Klaim refund sudah diverifikasi",
+        "Rp24.000,12",
+        "Attachment verification object masih reserved/future"
+      ]
+    },
+    {
+      "name": "refund-admin-reversal-chain",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\refund-admin-reversal-chain-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 134,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Chain dokumen",
+        "Journal reversal",
+        "Rp12.000,06",
+        "Tidak ada edit atau hapus riwayat"
+      ]
+    },
+    {
+      "name": "auth-login-shell",
+      "viewport": "desktop",
+      "screenshot": "screenshots/auth-login-error.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 0,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Masuk ke toko",
+        "username atau password tidak cocok."
+      ]
+    }
+  ],
+  "networkAndRuntimeEvents": [
+    {
+      "kind": "network-error",
+      "message": "[setup-and-smoke] HTTP 403",
+      "url": "http://127.0.0.1:49761/api/customers/bc502756-2754-40e3-a5df-2cfa3be69459/hold",
+      "status": 403
+    },
+    {
+      "kind": "console-error",
+      "message": "[setup-and-smoke] Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "url": "http://127.0.0.1:49761/#/pelanggan?focus=bc502756-2754-40e3-a5df-2cfa3be69459&tab=hold"
+    },
+    {
+      "kind": "network-error",
+      "message": "[manual-hold-approver] HTTP 401",
+      "url": "http://127.0.0.1:49761/api/auth/me",
+      "status": 401
+    },
+    {
+      "kind": "console-error",
+      "message": "[manual-hold-approver] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "url": "http://127.0.0.1:49761/"
+    },
+    {
+      "kind": "network-error",
+      "message": "[setup-and-smoke] HTTP 403",
+      "url": "http://127.0.0.1:49761/api/customers/bc502756-2754-40e3-a5df-2cfa3be69459/hold",
+      "status": 403
+    },
+    {
+      "kind": "console-error",
+      "message": "[setup-and-smoke] Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "url": "http://127.0.0.1:49761/#/pelanggan?focus=bc502756-2754-40e3-a5df-2cfa3be69459&tab=hold"
+    },
+    {
+      "kind": "network-error",
+      "message": "[manual-hold-approver] HTTP 401",
+      "url": "http://127.0.0.1:49761/api/auth/me",
+      "status": 401
+    },
+    {
+      "kind": "console-error",
+      "message": "[manual-hold-approver] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "url": "http://127.0.0.1:49761/"
+    },
+    {
+      "kind": "network-error",
+      "message": "[setup-and-smoke] HTTP 409",
+      "url": "http://127.0.0.1:49761/api/opname/sessions/ops_9b5d8c1c-67db-4f4c-a6e6-ffd4675331c5/post",
+      "status": 409
+    },
+    {
+      "kind": "console-error",
+      "message": "[setup-and-smoke] Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "url": "http://127.0.0.1:49761/#/opname"
+    },
+    {
+      "kind": "network-error",
+      "message": "[setup-and-smoke] HTTP 400",
+      "url": "http://127.0.0.1:49761/api/approvals",
+      "status": 400
+    },
+    {
+      "kind": "console-error",
+      "message": "[setup-and-smoke] Failed to load resource: the server responded with a status of 400 (Bad Request)",
+      "url": "http://127.0.0.1:49761/#/opname"
+    },
+    {
+      "kind": "network-error",
+      "message": "[login-shell] HTTP 401",
+      "url": "http://127.0.0.1:49761/api/auth/me",
+      "status": 401
+    },
+    {
+      "kind": "console-error",
+      "message": "[login-shell] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "url": "http://127.0.0.1:49761/"
+    },
+    {
+      "kind": "network-error",
+      "message": "[login-shell] HTTP 401",
+      "url": "http://127.0.0.1:49761/api/auth/login",
+      "status": 401
+    },
+    {
+      "kind": "console-error",
+      "message": "[login-shell] Failed to load resource: the server responded with a status of 401 (Unauthorized)",
+      "url": "http://127.0.0.1:49761/"
+    }
+  ],
+  "failures": [],
+  "pass": true,
+  "documentedIssues": []
+}

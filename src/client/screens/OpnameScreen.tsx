@@ -4,7 +4,7 @@ import { actorScopeKey, humanizeApiError } from '../auth.ts';
 import { rupiahExactMinor } from '../format.ts';
 import * as api from '../opname-api.ts';
 import { requestApproval } from '../approval-audit-api.ts';
-import { canonicalCountInput, countInputProblem, countProgress, opnameCapabilities, opnameErrorState, visibleBookkeeping, valuationTotalState, type OpnameSessionDetail } from './opname-model.ts';
+import { canonicalCountInput, countInputProblem, countProgress, opnameCapabilities, opnameErrorCopy, visibleBookkeeping, valuationTotalState, type OpnameSessionDetail } from './opname-model.ts';
 
 type Draft = { qty: string; note: string; zeroConfirmed: boolean; key: string; state?: 'idle'|'saving'|'unknown'|'saved'; error?: string; reviewReason?: api.OpnameReasonCode; reviewNote?: string };
 type ApprovalHandoffState = { actionType: string; reason: string; payload: Record<string, unknown> };
@@ -12,15 +12,7 @@ function payloadField(payload: Record<string, unknown>, key: string): string { c
 const newKey = () => crypto.randomUUID();
 const draftFor = (): Draft => ({ qty:'', note:'', zeroConfirmed:false, key:newKey(), state:'idle', reviewReason:'selisih_opname', reviewNote:'' });
 function errorCopy(error: unknown): string {
-  const state = opnameErrorState(error instanceof ApiError ? error : null);
-  if (state==='unknown-network') return 'Hasil jaringan tidak diketahui. Jangan isi ulang qty; tekan simpan ulang agar idempotency key yang sama dipakai.';
-  if (state==='conflict') return 'Versi sesi berubah. Muat ulang sesi sebelum melanjutkan.';
-  if (state==='approval-required') return 'Posting membutuhkan persetujuan. Permintaan sudah disiapkan server; buka modul Persetujuan.';
-  if (state==='approval-invalid') return `Approval tidak dapat dipakai: ${error instanceof Error ? error.message : 'status tidak valid'}. Periksa status approved/expired/rejected/cancelled dan payload exact sebelum posting ulang.`;
-  if (state==='forbidden') return 'Server menolak aksi ini karena hak akses tidak cukup.';
-  if (state==='incomplete-count') return 'Masih ada baris belum dihitung. Kosong bukan nol.';
-  if (state==='invalid') return 'Qty harus desimal canonical tanpa tanda, maksimal 6 digit pecahan.';
-  return humanizeApiError(error, 'Aksi opname gagal.');
+  return opnameErrorCopy(error instanceof ApiError ? error : null, () => humanizeApiError(error, 'Aksi opname gagal.'));
 }
 export function OpnameScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: AuthMe }) {
   const caps = opnameCapabilities(me.permissions);

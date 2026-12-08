@@ -53,8 +53,8 @@ function counts(db: DatabaseSync, table: string): number {
 
 test('schema v11 creates backup inventory verification installation and continuity primitives', () => {
   const db = openDb();
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 18);
-  assert.equal(SCHEMA_VERSION, 18);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 19);
+  assert.equal(SCHEMA_VERSION, 19);
   for (const table of ['installation_identity', 'backup_inventory', 'backup_copies', 'backup_verifications', 'restore_incarnations', 'continuity_markers']) {
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table), table);
   }

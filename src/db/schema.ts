@@ -11,8 +11,9 @@ import { MIGRATION_0016 } from './stock-opname-migration.ts';
 import { applyRefundReturnMigration } from './refund-return-migration.ts';
 
 import { applyFraudMigration } from './fraud-migration.ts';
+import { applyBackupSubstrateMigration } from './backup-substrate-migration.ts';
 
-export const SCHEMA_VERSION = 18;
+export const SCHEMA_VERSION = 19;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -689,6 +690,7 @@ export function applyMigrations(db: DatabaseSync, targetVersion: number = SCHEMA
     if (versionInTransaction < 16 && targetVersion >= 16) db.exec(MIGRATION_0016);
     if (versionInTransaction < 17 && targetVersion >= 17) applyRefundReturnMigration(db);
     if (versionInTransaction < 18 && targetVersion >= 18) applyFraudMigration(db);
+    if (versionInTransaction < 19 && targetVersion >= 19) applyBackupSubstrateMigration(db);
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${targetVersion}`);

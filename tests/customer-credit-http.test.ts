@@ -157,6 +157,7 @@ test('customer credit policy write APIs return 403 without sensitive permission'
       max_overdue_days: { limit: { mode: 'inherit', value: null }, action: 'inherit' },
     } };
     assert.equal((await call(port, 'PATCH', `/api/customers/${customer.json.id}/credit-policy`, patch, cashier)).status, 403);
+    assert.equal((await call(port, 'POST', `/api/customers/${customer.json.id}/hold`, { active: true, reason: 'tidak boleh tanpa permission' }, cashier)).status, 403);
     assert.equal((await call(port, 'PATCH', `/api/customer-tiers/${tierId}/credit-policy`, patch, cashier)).status, 403);
     assert.equal((await call(port, 'PATCH', '/api/customer-credit-global-policy', { defaultDueDays: 10, dimensions: {
       max_outstanding_amount: { value: null, action: 'block' },

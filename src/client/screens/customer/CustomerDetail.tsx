@@ -1,10 +1,11 @@
 import type { FormEvent } from 'react';
-import { rupiahExactMinor, formatDateTime } from '../../format.ts';
+import { rupiahExactMinor } from '../../format.ts';
 import type { CustomerAdminSummary, CustomerTier, CustomerType } from '../../customer-api.ts';
 import { customerDuplicateReasonLabel, customerEditableNullableText, customerSearchFromRoute, customerStatusLabel, type CustomerDetailTab, type CustomerRouteFilters } from '../customer-model.ts';
 import { ContactPersonsPanel } from './ContactPersonsPanel.tsx';
 import { CreditPolicyEditor } from './CreditPolicyEditor.tsx';
 import { EffectivePolicyPanel } from './EffectivePolicyPanel.tsx';
+import { ManualHoldPanel } from './ManualHoldPanel.tsx';
 
 function clean(form: FormData, key: string): string | undefined {
   const value = form.get(key);
@@ -23,10 +24,12 @@ export function CustomerDetail(props: {
   tiers: CustomerTier[];
   canWrite: boolean;
   canWritePolicy: boolean;
+  canWriteHold: boolean;
   busy: boolean;
   onUpdate(input: Record<string, unknown>): void;
   onSaveContact(input: Record<string, unknown>): Promise<boolean>;
   onSavePolicy(input: Record<string, unknown>): Promise<boolean>;
+  onSaveHold(input: Record<string, unknown>): Promise<boolean>;
 }) {
   const { summary } = props;
   function href(tab: CustomerDetailTab): string {
@@ -78,13 +81,7 @@ export function CustomerDetail(props: {
       />
     </div>}
 
-    {props.tab === 'hold' && <section className="customer-card"><h2>Manual hold</h2>
-      <p><span className={summary.creditPolicy.holdActive ? 'status-badge hold-on' : 'status-badge hold-off'}>{summary.creditPolicy.holdActive ? 'HOLD manual aktif' : 'Tidak ada hold aktif'}</span></p>
-      {summary.creditPolicy.holdReason !== null && <p>Alasan: {summary.creditPolicy.holdReason}</p>}
-      <p className="form-note">Status dan riwayat hold bersifat read-only di layar master ini. Hold hanya memblokir kredit baru; cash sale dan pembayaran tidak diblokir.</p>
-      <h3>Event hold terbaru</h3>
-      {summary.manualHoldEvents.length === 0 ? <p className="compact-empty">Belum ada event manual hold.</p> : <ul className="customer-event-list">{summary.manualHoldEvents.map((event) => <li key={String(event.id)}><strong>{String(event.eventType)}</strong> · {formatDateTime(String(event.occurredAt))} · {event.activeAfter === true ? 'aktif' : 'nonaktif'}{typeof event.reasonAfter === 'string' ? ` · ${event.reasonAfter}` : ''}</li>)}</ul>}
-    </section>}
+    {props.tab === 'hold' && <ManualHoldPanel key={`${summary.id}-${summary.creditPolicy.version ?? 0}`} summary={summary} canWriteHold={props.canWriteHold} busy={props.busy} onSave={props.onSaveHold} />}
 
     {props.tab === 'evaluasi' && <section className="customer-card"><h2>Evaluasi kredit</h2><p>Evaluasi transaksi tetap dilakukan server-side pada flow penjualan kredit. Layar ini menampilkan policy efektif sebagai referensi, bukan mengubah keputusan finansial.</p><pre className="customer-policy-preview">{JSON.stringify(summary.effectivePolicy, null, 2)}</pre></section>}
     {props.tab === 'audit' && <section className="customer-card"><h2>Audit dan metadata</h2><dl className="customer-facts"><div><dt>Hold diset oleh</dt><dd>{summary.holdMetadata.setByUserId ?? '—'}</dd></div><div><dt>Hold diset pada</dt><dd>{summary.holdMetadata.setAt ?? '—'}</dd></div><div><dt>Hold diubah pada</dt><dd>{summary.holdMetadata.updatedAt ?? '—'}</dd></div></dl><p className="form-note">Event perubahan master dicatat server-side di audit trail. Gunakan modul Audit untuk penelusuran lintas objek bila akun memiliki izin.</p></section>}

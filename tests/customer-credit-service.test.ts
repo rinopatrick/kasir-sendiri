@@ -99,6 +99,20 @@ test('manual hold requires reason records append only event and clear keeps audi
   db.close();
 });
 
+test('manual hold rejects merged terminal customer without mutating hold or appending events', () => {
+  const { db, actor } = fixture('admin');
+  const customer = createCustomer(db, actor, { displayName: 'Merged Hold Customer', source: 'admin' });
+  db.prepare("UPDATE customers SET status = 'merged', merged_into = ?, merged_at = ?, merged_by = ?, merge_reason = ? WHERE id = ?").run(customer.id, new Date().toISOString(), actor.userId, 'uji terminal merge', customer.id);
+  assert.throws(() => setManualHold(db, actor, customer.id, { active: true, reason: 'mencoba mengubah customer merged' }), /merged|terminal/i);
+  const policy = db.prepare('SELECT hold_active, hold_reason, version FROM customer_credit_policies WHERE customer_id = ?').get(customer.id) as Record<string, unknown>;
+  assert.equal(policy.hold_active, 0);
+  assert.equal(policy.hold_reason, null);
+  assert.equal(policy.version, 1);
+  const events = db.prepare('SELECT COUNT(*) AS count FROM customer_manual_hold_events WHERE customer_id = ?').get(customer.id) as { count: number };
+  assert.equal(events.count, 0);
+  db.close();
+});
+
 test('evaluation loads resolved policy persists immutable evidence and supports explicit exposure adapter', () => {
   const { db, actor } = fixture('cashier');
   const customer = createCustomer(db, actor, { inline: true, displayName: 'Eval Customer' });

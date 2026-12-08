@@ -160,6 +160,55 @@ export interface CustomerAdminSummary extends CustomerWriteResult {
   };
 }
 
+export type CreditDecision = 'allowed' | 'warned' | 'blocked' | 'override_required';
+export type CreditPolicySource = 'global' | 'tier' | 'customer';
+export interface CreditEvaluationLineage<T> {
+  kind: 'unlimited' | 'value';
+  value: T | null;
+  source: CreditPolicySource;
+  sourceId: string;
+}
+export interface CreditEvaluationActionLineage {
+  value: CreditEnforcementAction;
+  source: CreditPolicySource;
+  sourceId: string;
+}
+export interface CreditEvaluationDimension<T> {
+  limit: CreditEvaluationLineage<T>;
+  action: CreditEvaluationActionLineage;
+  projectedValue: T;
+  triggered: boolean;
+}
+export interface CreditEvaluationReason {
+  code: string;
+  dimension?: CreditLimitDimension;
+  message: string;
+}
+export interface CustomerCreditEvaluationResult {
+  evaluationId: string;
+  decision: CreditDecision;
+  dimensions: {
+    max_outstanding_amount: CreditEvaluationDimension<string>;
+    max_open_document_count: CreditEvaluationDimension<number>;
+    max_overdue_days: CreditEvaluationDimension<number>;
+  };
+  projectedOutstandingAmountMinor: string;
+  projectedOpenDocumentCount: number;
+  currentMaxOverdueDays: number;
+  blockingReasons: CreditEvaluationReason[];
+  warningReasons: CreditEvaluationReason[];
+  approvalCanOverride: boolean;
+  manualHold: {
+    active: boolean;
+    mode: 'block';
+    reason: string | null;
+    validUntil: string | null;
+    effective: boolean;
+  };
+  policyHash: string;
+  inputHash: string;
+}
+
 export interface CustomerFilters {
   q?: string;
   tier?: string;
@@ -220,4 +269,7 @@ export function updateCustomerCreditPolicy(customerId: string, input: Record<str
 }
 export function setCustomerManualHold(customerId: string, input: Record<string, unknown>, csrfToken: string): Promise<CustomerCreditPolicyView> {
   return apiPost<CustomerCreditPolicyView>(`/api/customers/${encodeURIComponent(customerId)}/hold`, input, { csrfToken });
+}
+export function evaluateCustomerCredit(customerId: string, input: Record<string, unknown>, csrfToken: string): Promise<CustomerCreditEvaluationResult> {
+  return apiPost<CustomerCreditEvaluationResult>(`/api/customers/${encodeURIComponent(customerId)}/credit-evaluation`, input, { csrfToken });
 }

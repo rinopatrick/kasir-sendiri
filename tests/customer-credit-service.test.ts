@@ -122,8 +122,7 @@ test('evaluation loads resolved policy persists immutable evidence and supports 
     transactionDate: '2026-01-20',
     dueDate: '2026-01-30',
     sourceDocumentHash: 'e'.repeat(64),
-    openDocuments: [{ documentId: 'doc-1', dueDate: '2026-01-10', outstandingAmountMinor: '5000' }],
-  });
+  }, () => [{ documentId: 'doc-1', dueDate: '2026-01-10', outstandingAmountMinor: '5000' }]);
   assert.equal(result.decision, 'allowed');
   assert.equal(result.projectedOutstandingAmountMinor, '15000');
   assert.equal(result.currentMaxOverdueDays, 10);
@@ -234,7 +233,6 @@ test('evaluation exposure adapter runs inside transaction and supplies current d
     transactionDate: '2026-01-20',
     dueDate: '2026-01-30',
     sourceDocumentHash: 'a'.repeat(64),
-    openDocuments: [],
   }, () => {
     calls += 1;
     return [{ documentId: 'adapter-doc', dueDate: '2026-01-10', outstandingAmountMinor: '4000' }];

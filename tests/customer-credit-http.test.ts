@@ -69,14 +69,14 @@ test('customer policy hold and evaluation routes wire actor-derived service oper
     assert.equal(hold.status, 200);
     assert.equal(hold.json.holdActive, true);
     const evaluation = await call(port, 'POST', `/api/customers/${id}/credit-evaluation`, {
-      proposedFinancedAmountMinor: '1000', transactionDate: '2026-01-20', dueDate: '2026-01-30', sourceDocumentHash: 'f'.repeat(64), openDocuments: [],
+      proposedFinancedAmountMinor: '1000', transactionDate: '2026-01-20', dueDate: '2026-01-30', sourceDocumentHash: 'f'.repeat(64),
     }, auth);
     assert.equal(evaluation.status, 200);
     assert.equal(evaluation.json.decision, 'blocked');
     assert.equal(evaluation.json.approvalCanOverride, false);
     assert.equal((db.prepare('SELECT COUNT(*) AS count FROM customer_credit_evaluations').get() as { count: number }).count, 1);
     const bad = await call(port, 'POST', `/api/customers/${id}/credit-evaluation`, {
-      proposedFinancedAmountMinor: '10.5', transactionDate: '2026-01-20', dueDate: '2026-01-30', sourceDocumentHash: 'f'.repeat(64), openDocuments: [],
+      proposedFinancedAmountMinor: '10.5', transactionDate: '2026-01-20', dueDate: '2026-01-30', sourceDocumentHash: 'f'.repeat(64),
     }, auth);
     assert.equal(bad.status, 400);
     assert.equal(bad.json.code, 'validation');
@@ -196,8 +196,10 @@ test('customer admin summary and type write routes enforce auth csrf permissions
     const summary = await call(port, 'GET', `/api/customers/${created.json.id}/admin-summary`, undefined, auth);
     assert.equal(summary.status, 200);
     assert.equal(summary.json.id, created.json.id);
-    assert.equal(summary.json.exposure.status, 'unavailable');
-    assert.equal(summary.json.exposure.outstandingAmountMinor, null);
+    assert.equal(summary.json.exposure.status, 'exact');
+    assert.equal(summary.json.exposure.outstandingAmountMinor, '0');
+    assert.equal(summary.json.exposure.openDocumentCount, 0);
+    assert.equal(summary.json.exposure.source, 'receivables-open-items');
     assert.equal(Array.isArray(summary.json.manualHoldEvents), true);
     assert.equal(typeof summary.json.redaction.customerNotes, 'boolean');
 

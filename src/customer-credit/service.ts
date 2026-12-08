@@ -421,8 +421,12 @@ export function evaluateCustomerCreditForPosting(
   });
 }
 
-export function evaluateCustomerCredit(db: DatabaseSync, actor: ActorContext, customerId: string, input: ProjectedCreditEvaluationInput, exposureAdapter?: () => readonly OpenReceivableDocumentInput[]) {
+export type ManualCreditEvaluationInput = Omit<ProjectedCreditEvaluationInput, 'openDocuments'>;
+
+export function evaluateCustomerCredit(db: DatabaseSync, actor: ActorContext, customerId: string, input: ManualCreditEvaluationInput, exposureAdapter?: () => readonly OpenReceivableDocumentInput[] | null) {
   assertCapability(db, actor, 'customer.credit_evaluation.create');
+  if ((input as Record<string, unknown>).openDocuments !== undefined) throw new TypeError('openDocuments must be supplied by server-side exposure adapter');
+  if (typeof exposureAdapter !== 'function') throw new Error('receivables exposure provider unavailable');
   return transacted(db, () => {
     const customer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
     const policyRow = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
@@ -433,7 +437,9 @@ export function evaluateCustomerCredit(db: DatabaseSync, actor: ActorContext, cu
       tier: tierPolicyRow ? tierPolicyFromRow(tierPolicyRow) : null,
       customer: customerPolicyFromRow(customer, policyRow),
     });
-    const effectiveInput = exposureAdapter === undefined ? input : { ...input, openDocuments: exposureAdapter() };
+    const openDocuments = exposureAdapter();
+    if (!Array.isArray(openDocuments)) throw new Error('receivables exposure provider unavailable');
+    const effectiveInput: ProjectedCreditEvaluationInput = { ...input, openDocuments };
     const result = evaluateProjectedCredit(resolved, effectiveInput);
     const evaluationId = randomUUID();
     db.prepare(`INSERT INTO customer_credit_evaluations(id, customer_id, decision, proposed_financed_amount_minor, transaction_date, due_date, projected_outstanding_amount_minor, projected_open_document_count, current_max_overdue_days, input_hash, policy_hash, source_document_hash, input_json, output_json, actor_user_id, actor_session_id, actor_device_id, actor_location_id)

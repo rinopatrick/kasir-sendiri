@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  createCustomer, createCustomerType, fetchCustomerAdminSummary, fetchCustomers, fetchCustomerTiers, fetchCustomerTypes, fetchGlobalCreditPolicy,
+  createCustomer, createCustomerType, evaluateCustomerCredit, fetchCustomerAdminSummary, fetchCustomers, fetchCustomerTiers, fetchCustomerTypes, fetchGlobalCreditPolicy,
   saveCustomerContact, saveCustomerTier, setCustomerManualHold, updateCustomer, updateCustomerCreditPolicy, updateCustomerType, updateGlobalCreditPolicy, updateTierCreditPolicy,
-  type CustomerAdminSummary, type CustomerFilters, type CustomerListItem, type CustomerTier, type CustomerType, type GlobalCreditPolicy,
+  type CustomerAdminSummary, type CustomerCreditEvaluationResult, type CustomerFilters, type CustomerListItem, type CustomerTier, type CustomerType, type GlobalCreditPolicy,
 } from '../customer-api.ts';
 import { humanizeApiError } from '../auth.ts';
 import type { AuthMe } from '../types.ts';
 import { customerCapabilities, customerListViewState, customerRouteFromSearch, customerSearchFromRoute, type CustomerRoute } from './customer-model.ts';
 import { creditPolicyCapabilities } from './customer-policy-model.ts';
 import { manualHoldCapabilities } from './customer-hold-model.ts';
+import { creditEvaluationCapabilities } from './customer-evaluation-model.ts';
 import { CustomerList } from './customer/CustomerList.tsx';
 import { CustomerDetail } from './customer/CustomerDetail.tsx';
 import { TypeTierSettingsPanel } from './customer/TypeTierSettingsPanel.tsx';
@@ -23,11 +24,13 @@ export function CustomerScreen({ me, routeSearch }: { me: AuthMe; routeSearch: s
   const capabilities = useMemo(() => customerCapabilities(me), [me]);
   const canWritePolicy = useMemo(() => creditPolicyCapabilities(me).canWritePolicy, [me]);
   const canWriteHold = useMemo(() => manualHoldCapabilities(me).canWriteHold, [me]);
+  const canCreateEvaluation = useMemo(() => creditEvaluationCapabilities(me).canCreateEvaluation, [me]);
   const [rows, setRows] = useState<CustomerListItem[]>([]);
   const [types, setTypes] = useState<CustomerType[]>([]);
   const [tiers, setTiers] = useState<CustomerTier[]>([]);
   const [globalPolicy, setGlobalPolicy] = useState<GlobalCreditPolicy | null>(null);
   const [summary, setSummary] = useState<CustomerAdminSummary | null>(null);
+  const [evaluationResult, setEvaluationResult] = useState<CustomerCreditEvaluationResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +60,10 @@ export function CustomerScreen({ me, routeSearch }: { me: AuthMe; routeSearch: s
   }, [routeSearch, generation, capabilities.canRead]);
 
   useEffect(() => {
+    setEvaluationResult(null);
+  }, [route.section === 'detail' ? route.customerId : '']);
+
+  useEffect(() => {
     if (route.section !== 'detail') { setSummary(null); return; }
     let cancelled = false;
     setDetailLoading(true);
@@ -72,6 +79,19 @@ export function CustomerScreen({ me, routeSearch }: { me: AuthMe; routeSearch: s
     try { await work(); setSuccess(message); setGeneration((value) => value + 1); return true; }
     catch (err) { setDetailError(humanizeApiError(err, 'Perubahan customer gagal disimpan.')); return false; }
     finally { setBusy(false); }
+  }
+  async function submitEvaluation(input: Record<string, unknown>): Promise<boolean> {
+    if (summary === null) return false;
+    setBusy(true); setSuccess(null); setError(null); setDetailError(null); setEvaluationResult(null);
+    try {
+      const result = await evaluateCustomerCredit(summary.id, input, me.csrfToken);
+      setEvaluationResult(result);
+      setSuccess('Evaluasi kredit tersimpan.');
+      return true;
+    } catch (err) {
+      setDetailError(humanizeApiError(err, 'Evaluasi kredit gagal disimpan.'));
+      return false;
+    } finally { setBusy(false); }
   }
   function retry(): void { setGeneration((value) => value + 1); }
   function changedFilters(filters: CustomerFilters): void { navigate({ section: 'list', filters, notice: null }); }
@@ -95,11 +115,12 @@ export function CustomerScreen({ me, routeSearch }: { me: AuthMe; routeSearch: s
     {route.section === 'detail' && !detailLoading && summary === null && <div className="empty-state customer-error-state"><p>Detail customer tidak dapat dibuka.</p><button type="button" onClick={retry}>Coba lagi</button></div>}
     {route.section === 'detail' && !detailLoading && summary !== null && <CustomerDetail
       summary={summary} tab={route.tab} filters={route.filters} types={types} tiers={tiers}
-      canWrite={capabilities.canWrite} canWritePolicy={canWritePolicy} canWriteHold={canWriteHold} busy={busy}
+      canWrite={capabilities.canWrite} canWritePolicy={canWritePolicy} canWriteHold={canWriteHold} canCreateEvaluation={canCreateEvaluation} busy={busy} evaluationResult={evaluationResult}
       onUpdate={(input) => mutate(() => updateCustomer(summary.id, input, me.csrfToken), 'Perubahan customer tersimpan.')}
       onSaveContact={(input) => mutate(() => saveCustomerContact(summary.id, input, me.csrfToken), 'Kontak customer tersimpan.')}
       onSavePolicy={(input) => mutate(() => updateCustomerCreditPolicy(summary.id, input, me.csrfToken), 'Kebijakan kredit customer tersimpan.')}
       onSaveHold={(input) => mutate(() => setCustomerManualHold(summary.id, input, me.csrfToken), input.active === false ? 'Manual hold customer dilepas.' : 'Manual hold customer tersimpan.')}
+      onEvaluate={submitEvaluation}
     />}
     {route.section === 'settings' && <TypeTierSettingsPanel
       tab={route.tab} types={types} tiers={tiers} globalPolicy={globalPolicy} canWrite={capabilities.canWrite} canWritePolicy={canWritePolicy} busy={busy}

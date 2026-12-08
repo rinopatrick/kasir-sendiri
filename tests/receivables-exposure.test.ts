@@ -121,7 +121,6 @@ test('open exposure feeds policy evaluation while inactive customer remains bloc
     transactionDate: '2026-01-20',
     dueDate: '2026-01-30',
     sourceDocumentHash: 'f'.repeat(64),
-    openDocuments: [],
   }, () => openReceivablesForPolicy(db, 'cust-1'));
   assert.equal(evaluation.decision, 'blocked');
   assert.ok(evaluation.blockingReasons.some((reason) => reason.code === 'customer_not_active'));

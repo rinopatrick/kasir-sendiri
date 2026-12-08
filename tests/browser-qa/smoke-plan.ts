@@ -63,6 +63,22 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     viewports: desktopOnly,
   },
   {
+    name: 'retur-kasir-empty',
+    hash: '#/retur',
+    expectedText: 'Retur Penjualan',
+    visibleText: ['Retur Penjualan', 'Masukkan atau scan nomor struk untuk memulai retur.', 'tidak ada edit atau hapus riwayat retur'],
+    viewports: bothViewports,
+    focusCheck: true,
+  },
+  {
+    name: 'retur-admin-empty',
+    hash: '#/admin/retur',
+    expectedText: 'Retur & klaim refund',
+    visibleText: ['Retur & klaim refund', 'Tidak ada retur pada filter ini.', 'Pilih retur untuk melihat chain dan reversal status.', 'tidak ada edit atau hapus retur'],
+    viewports: bothViewports,
+    focusCheck: true,
+  },
+  {
     name: 'pengguna',
     hash: '#/admin/users',
     expectedText: 'Pengguna',

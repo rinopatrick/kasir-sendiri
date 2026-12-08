@@ -22,11 +22,13 @@ import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
 import { TransferScreen } from './screens/TransferScreen';
 import { PiutangScreen } from './screens/PiutangScreen';
+import { SalesReturnScreen } from './screens/SalesReturnScreen';
 import { AccountingScreen } from './screens/admin/AccountingScreen';
 import { AttachmentsScreen } from './screens/admin/AttachmentsScreen';
 import { ApprovalsScreen } from './screens/admin/ApprovalsScreen';
 import { AuditScreen } from './screens/admin/AuditScreen';
 import { BackupScreen } from './screens/admin/BackupScreen';
+import { SalesReturnsScreen } from './screens/admin/SalesReturnsScreen';
 import { DevicesScreen } from './screens/admin/DevicesScreen';
 import { PoliciesScreen } from './screens/admin/PoliciesScreen';
 import { RolesScreen } from './screens/admin/RolesScreen';
@@ -281,7 +283,8 @@ function OperationalApp({ me, onEndSession, shellError }: {
     || activeRoute === '#/audit'
     || activeRoute === '#/akuntansi'
     || activeRoute === '#/admin/backup'
-    || activeRoute === '#/admin/attachments';
+    || activeRoute === '#/admin/attachments'
+    || activeRoute === '#/admin/retur';
 
   function refresh(): void {
     setRefreshGeneration((generation) => generation + 1);
@@ -362,6 +365,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
     {activeRoute === '#/akuntansi' && <AccountingScreen key={`accounting-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} routeSearch={routeSearch} />}
     {activeRoute === '#/admin/backup' && <BackupScreen key={`backup-${scopeKey}`} me={me} />}
     {activeRoute === '#/admin/attachments' && <AttachmentsScreen key={`attachments-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} />}
+    {activeRoute === '#/admin/retur' && <SalesReturnsScreen key={`sales-returns-${scopeKey}`} me={me} locations={usableBootstrap?.locations ?? []} banks={usableBootstrap?.banks ?? []} />}
     {activeRoute === '#/audit' && <AuditScreen
       key={`audit-${scopeKey}`}
       me={me}
@@ -377,6 +381,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
       {activeRoute === '#/stok' && <StockScreen bootstrap={bootstrap.data} me={me} />}
       {activeRoute === '#/transfer' && <TransferScreen bootstrap={bootstrap.data} onChanged={refresh} me={me} />}
       {activeRoute === '#/piutang' && <PiutangScreen bootstrap={bootstrap.data} me={me} />}
+      {activeRoute === '#/retur' && <SalesReturnScreen bootstrap={bootstrap.data} onPosted={refresh} me={me} />}
     </div>}
   </main>;
 }

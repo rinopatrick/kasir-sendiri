@@ -13,6 +13,7 @@ import {
 import type { AuthMe, LocationRow } from '../src/client/types.ts';
 
 import { fetchReminderConfig, fetchReminderDigest, fetchReminderRecipients, postFollowUp, postRecipient, postRecipientRevoke, postReminderRun, postSnooze, updateReminderConfig } from '../src/client/piutang-api.ts';
+import { rupiahExactMinor } from '../src/client/format.ts';
 
 function jsonResponse(status: number, payload: unknown): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => payload } as Response;
@@ -43,13 +44,13 @@ function digest(overrides: Partial<ReminderDigest> = {}): ReminderDigest {
     generatedAt: '2026-12-06T00:00:00.000Z',
     timezone: 'Asia/Jakarta',
     buckets: {
-      h7: { count: 1, amount: 12000000 },
-      h1: { count: 0, amount: 0 },
-      due_today: { count: 2, amount: 3000000 },
-      overdue: { count: 1, amount: 9800000 },
+      h7: { count: 1, amountMinor: '1200000000' },
+      h1: { count: 0, amountMinor: '0' },
+      due_today: { count: 2, amountMinor: '300000000' },
+      overdue: { count: 1, amountMinor: '980000000' },
     },
     totalCount: 4,
-    totalAmount: 24800000,
+    totalAmountMinor: '2480000000',
     items: [],
     priorityCustomers: [],
     ...overrides,
@@ -86,11 +87,17 @@ test('digest state distinguishes missing receivables source, empty scope, and re
 
 test('bucket summary rows use owner-facing Indonesian labels in reminder order', () => {
   assert.deepEqual(bucketSummaryRows(digest()), [
-    { key: 'h7', label: 'H-7', count: 1, amount: 12000000 },
-    { key: 'h1', label: 'H-1', count: 0, amount: 0 },
-    { key: 'due_today', label: 'Jatuh tempo hari ini', count: 2, amount: 3000000 },
-    { key: 'overdue', label: 'Overdue', count: 1, amount: 9800000 },
+    { key: 'h7', label: 'H-7', count: 1, amountMinor: '1200000000' },
+    { key: 'h1', label: 'H-1', count: 0, amountMinor: '0' },
+    { key: 'due_today', label: 'Jatuh tempo hari ini', count: 2, amountMinor: '300000000' },
+    { key: 'overdue', label: 'Overdue', count: 1, amountMinor: '980000000' },
   ]);
+});
+
+test('piutang exact minor display formats sen and large integers presentation-only', () => {
+  assert.equal(rupiahExactMinor('123456789'), 'Rp1.234.567,89');
+  assert.equal(rupiahExactMinor('5555'), 'Rp55,55');
+  assert.equal(rupiahExactMinor('980000000'), 'Rp9.800.000');
 });
 
 test('follow-up draft validation requires invoice outcome and promise date only for promise_to_pay', () => {
@@ -133,6 +140,8 @@ test('piutang screen wiring keeps module additive, labeled, and honest about the
   assert.ok(app.includes("import { PiutangScreen } from './screens/PiutangScreen';"));
   assert.ok(app.includes("activeRoute === '#/piutang' && <PiutangScreen"));
   assert.match(screen, /aria-labelledby="followup-title"/);
+  assert.ok(screen.includes('rupiahExactMinor(item.outstandingAmountMinor)'));
+  assert.equal(screen.includes('rupiah(item.outstandingAmount)'), false);
   assert.match(screen, /aria-labelledby="snooze-title"/);
   assert.match(screen, /aria-labelledby="reminder-config-title"/);
   assert.match(screen, /aria-labelledby="recipient-title"/);

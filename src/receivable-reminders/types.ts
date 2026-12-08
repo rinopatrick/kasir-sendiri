@@ -9,8 +9,9 @@ export interface ReceivableOpenItem {
   locationId: number;
   documentDate: string;
   dueDate: string;
-  originalAmount: number;
-  outstandingAmount: number;
+  originalAmountMinor: string | null;
+  originalAmountUnknown: boolean;
+  outstandingAmountMinor: string;
   status: string;
 }
 
@@ -49,15 +50,15 @@ export interface ReminderDigest {
   businessDate: string;
   generatedAt: Date;
   timezone: string;
-  buckets: Record<ReminderBucket, { count: number; amount: number }>;
+  buckets: Record<ReminderBucket, { count: number; amountMinor: string }>;
   totalCount: number;
-  totalAmount: number;
+  totalAmountMinor: string;
   items: DigestItem[];
   priorityCustomers: Array<{
     customerId: string;
     customerName: string;
     documentCount: number;
-    amount: number;
+    amountMinor: string;
     oldestOverdueDays: number;
   }>;
 }

@@ -39,7 +39,7 @@ test('CLI database run exits successfully with an empty available receivables pr
   applyMigrations(db);
   const result = await runReminderCliDatabase(db, { now: new Date('2026-12-06T00:00:00Z'), triggerType: 'scheduled' });
   assert.equal(result.exitCode, 0);
-  assert.equal(result.summary.status, 'success');
+  assert.equal(result.summary.status, 'skipped');
   assert.equal(result.summary.businessDate, '2026-12-06');
 });
 

@@ -7,13 +7,14 @@ export interface ReceivableReminderFixtureItem {
   locationId: number;
   documentDate: string;
   dueDate: string;
-  originalAmount: number;
+  originalAmountMinor: bigint | string;
   status?: 'open' | 'paid' | 'cancelled';
 }
 
-function legacyWholeRupiahToMinor(value: number): bigint {
-  if (!Number.isSafeInteger(value) || value <= 0) throw new TypeError('fixture amount must be positive whole rupiah');
-  return BigInt(value) * 100n;
+function exactMinor(value: bigint | string): bigint {
+  const amount = typeof value === 'bigint' ? value : /^[0-9]+$/.test(value) ? BigInt(value) : null;
+  if (amount === null || amount <= 0n) throw new TypeError('fixture amount must be positive exact minor units');
+  return amount;
 }
 
 function insertJournal(db: DatabaseSync, id: string): void {
@@ -72,7 +73,7 @@ export function seedReceivableReminderItems(db: DatabaseSync, items: readonly Re
   ensureFixtureBase(db);
   const ownerId = fixtureOwnerId(db);
   for (const item of items) {
-    const amountMinor = legacyWholeRupiahToMinor(item.originalAmount);
+    const amountMinor = exactMinor(item.originalAmountMinor);
     db.prepare(`
       INSERT OR IGNORE INTO customers(id, code, display_name, customer_type_id, customer_tier_id, source, created_by_user_id)
       VALUES (?, ?, ?, 'ctype-individual', 'ctier-umum', 'admin', ?)
@@ -123,4 +124,48 @@ export function markReceivableReminderItemCancelled(db: DatabaseSync, invoiceId:
       journal_id, actor_user_id, actor_device_id, idempotency_key
     ) VALUES (?, ?, 'fixture_reversal', ?, ?, 'fixture cancellation', ?, 'fixture-owner', 'fixture-device', ?)
   `).run(`cancel-${invoiceId}`, invoiceId, `cancel-source-${invoiceId}`, amount, journalId, `cancel-key-${invoiceId}`);
+}
+
+export function seedOpeningUnknownReceivableReminderItem(db: DatabaseSync, item: {
+  invoiceId: string;
+  customerId: string;
+  customerName: string;
+  locationId: number;
+  documentDate: string;
+  dueDate: string;
+  initialOutstandingMinor: bigint | string;
+}): void {
+  ensureFixtureBase(db);
+  const ownerId = fixtureOwnerId(db);
+  const outstanding = exactMinor(item.initialOutstandingMinor);
+  db.prepare(`
+    INSERT OR IGNORE INTO customers(id, code, display_name, customer_type_id, customer_tier_id, source, created_by_user_id)
+    VALUES (?, ?, ?, 'ctype-individual', 'ctier-umum', 'admin', ?)
+  `).run(item.customerId, item.customerId, item.customerName, ownerId);
+  insertJournal(db, `journal-opening-${item.invoiceId}`);
+  db.prepare("INSERT INTO accounting_opening_balance_batches(id, status, cutover_date, source, evidence_summary, canonical_hash, created_by, idempotency_key) VALUES (?, 'posted', '2026-01-01', ?, 'fixture opening evidence', ?, ?, ?)")
+    .run(`opening-batch-${item.invoiceId}`, `opening-source-${item.invoiceId}`, `opening-hash-${item.invoiceId}`, ownerId, `opening-key-${item.invoiceId}`);
+  const arAccount = db.prepare("SELECT id FROM accounting_accounts WHERE code = '1100'").get() as { id: number };
+  db.prepare(`
+    INSERT INTO accounting_opening_balance_lines(batch_id, line_no, account_id, debit_minor, credit_minor, dimensions_json, evidence_ref, memo)
+    VALUES (?, 1, ?, ?, 0, ?, ?, ?)
+  `).run(`opening-batch-${item.invoiceId}`, arAccount.id, outstanding, JSON.stringify({ counterpartyType: 'customer', counterpartyId: item.customerId, originLocationId: item.locationId }), `opening-evidence-${item.invoiceId}`, 'fixture opening receivable');
+  db.prepare(`
+    INSERT INTO receivable_documents(
+      id, document_no, customer_id, source_type, opening_balance_batch_id, opening_balance_line_no, document_date, due_date,
+      original_amount_minor, original_amount_unknown, initial_outstanding_minor, origin_location_id, due_date_source,
+      journal_id, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES (?, ?, ?, 'opening_balance', ?, 1, ?, ?, NULL, 1, ?, ?, 'migration', ?, 'fixture-owner', 'fixture-device', ?)
+  `).run(
+    item.invoiceId,
+    item.invoiceId,
+    item.customerId,
+    `opening-batch-${item.invoiceId}`,
+    item.documentDate,
+    item.dueDate,
+    outstanding,
+    item.locationId,
+    `journal-opening-${item.invoiceId}`,
+    `opening-inv-key-${item.invoiceId}`,
+  );
 }

@@ -14,7 +14,19 @@ import {
 } from './accounting/inventory-posting.ts';
 import { assertNoActiveOpnameOverlap } from './opname/conflicts.ts';
 import { parseExactDecimal } from './lib/exact-number.ts';
-import { moneyMinorFromExactDecimal, quantityFromExactDecimal } from './lib/exact-values.ts';
+import {
+  applyPercentToMoneyMinor,
+  formatMoneyMajorDecimalString,
+  formatPercentString,
+  formatQuantityString,
+  moneyMinorFromExactDecimal,
+  parseMoneyMinorString,
+  parsePercentString,
+  parseQuantityString,
+  quantityFromExactDecimal,
+  quantityFromUnits,
+} from './lib/exact-values.ts';
+import { assertSqliteInt64Range } from './lib/sqlite-bigint.ts';
 
 export interface PostingActor {
   id: string;
@@ -54,8 +66,14 @@ interface BasePosting {
   note?: string;
 }
 export interface PurchasePosting extends BasePosting { locationId: number; qty: number; unitCost: number; actorContext: ActorContext; settlement: PurchaseSettlementInput }
+export interface ExactSalePostingInput {
+  qty: string;
+  unitPriceMinor: string;
+  discountPercent?: string;
+}
 export interface SalePosting extends BasePosting {
   locationId: number; qty: number; unitPrice: number; discountPercent?: number;
+  exactInput?: ExactSalePostingInput;
 }
 export interface TransferPosting extends BasePosting { fromLocationId: number; toLocationId: number; qty: number; actorContext: ActorContext }
 export interface AdjustPosting extends BasePosting { locationId: number; qty: number; unitCost?: number; actorContext: ActorContext }
@@ -67,6 +85,7 @@ interface MovementInsert {
   refId: string; deviceId: string; idempotencyKey: string; actorId: string;
   unitCost?: number | null; unitPrice?: number | null; discountPercent?: number | null;
   reversalOf?: number | null; note?: string | null;
+  qtyScaledUnits?: bigint | null;
 }
 
 function assertText(value: string, name: string): void {
@@ -133,7 +152,7 @@ const transactionDepths = new WeakMap<DatabaseSync, number>();
 interface PendingFloorProbe {
   actorId: string;
   itemId: number;
-  probePrice: number;
+  probePrice: string;
 }
 
 /**
@@ -155,7 +174,7 @@ interface PendingFloorProbe {
  */
 const pendingFloorProbes = new WeakMap<DatabaseSync, PendingFloorProbe[]>();
 
-function recordFloorProbe(db: DatabaseSync, actorId: string, itemId: number, probePrice: number): void {
+function recordFloorProbe(db: DatabaseSync, actorId: string, itemId: number, probePrice: string): void {
   const pending = pendingFloorProbes.get(db);
   if (pending !== undefined) {
     pending.push({ actorId, itemId, probePrice });
@@ -266,7 +285,7 @@ function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
     movement.refId, movement.deviceId, movement.idempotencyKey,
     movement.unitCost ?? null, movement.unitPrice ?? null, movement.discountPercent ?? null,
     movement.reversalOf ?? null, movement.note ?? null, movement.actorId,
-    exactQuantityUnitsOrNull(movement.qty), exactMoneyUnitsOrNull(movement.unitCost),
+    movement.qtyScaledUnits ?? exactQuantityUnitsOrNull(movement.qty), exactMoneyUnitsOrNull(movement.unitCost),
   );
   return Number(result.lastInsertRowid);
 }
@@ -274,6 +293,39 @@ function stockAt(db: DatabaseSync, itemId: number, locationId: number): number {
   const row = db.prepare('SELECT qty FROM movement_stock WHERE item_id = ? AND location_id = ?').get(itemId, locationId) as { qty: number } | undefined;
   return row?.qty ?? 0;
 }
+
+function sqliteIntegerUnits(value: unknown, label: string): bigint {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
+  throw new Error(`${label} sqlite integer units unavailable`);
+}
+
+function exactStockUnitsAt(db: DatabaseSync, itemId: number, locationId: number): bigint {
+  const missing = db.prepare(`
+    SELECT COUNT(*) AS count FROM movements
+    WHERE item_id = ? AND qty_scaled IS NULL AND ((qty < 0 AND from_loc = ?) OR (qty > 0 AND to_loc = ?))
+  `).get(itemId, locationId, locationId) as { count: number };
+  if (missing.count > 0) throw new Error('exact inventory quantity evidence unavailable');
+  const statement = db.prepare('SELECT qty_scaled FROM movement_stock_exact WHERE item_id = ? AND location_id = ?');
+  statement.setReadBigInts(true);
+  const row = statement.get(itemId, locationId) as { qty_scaled: bigint | number | null } | undefined;
+  if (row === undefined || row.qty_scaled === null) return 0n;
+  return sqliteIntegerUnits(row.qty_scaled, 'exact movement stock');
+}
+
+function exactGlobalStockUnits(db: DatabaseSync, itemId: number): bigint {
+  const missing = db.prepare('SELECT COUNT(*) AS count FROM movements WHERE item_id = ? AND qty_scaled IS NULL').get(itemId) as { count: number };
+  if (missing.count > 0) throw new Error('exact inventory quantity evidence unavailable');
+  const statement = db.prepare('SELECT COALESCE(SUM(qty_scaled), 0) AS qty FROM movements WHERE item_id = ?');
+  statement.setReadBigInts(true);
+  const row = statement.get(itemId) as { qty: bigint | number };
+  return sqliteIntegerUnits(row.qty, 'exact global movement stock');
+}
+
+function quantityUnitsAsLegacyNumber(units: bigint): number {
+  return Number(formatQuantityString(quantityFromUnits(units)));
+}
+
 interface NegativeStockOverride {
   itemId: number;
   locationId: number;
@@ -281,7 +333,14 @@ interface NegativeStockOverride {
   availableQty: number;
 }
 
-function assertStockAvailable(db: DatabaseSync, itemId: number, locationId: number, qty: number, policy: PostingPolicy, actor: Actor): NegativeStockOverride | null {
+function assertStockAvailable(db: DatabaseSync, itemId: number, locationId: number, qty: number, policy: PostingPolicy, actor: Actor, exactQtyUnits?: bigint): NegativeStockOverride | null {
+  if (exactQtyUnits !== undefined) {
+    const availableUnits = exactStockUnitsAt(db, itemId, locationId);
+    if (availableUnits >= exactQtyUnits) return null;
+    if (!policy.allowNegativeStock) throw new Error('insufficient stock');
+    requirePostingPermission(actor, 'inventory.negative_stock.override');
+    return { itemId, locationId, requestedQty: qty, availableQty: quantityUnitsAsLegacyNumber(availableUnits) };
+  }
   const availableQty = stockAt(db, itemId, locationId);
   if (availableQty >= qty) return null;
   if (!policy.allowNegativeStock) throw new Error('insufficient stock');
@@ -331,6 +390,70 @@ function averageCost(db: DatabaseSync, itemId: number): number {
   if (valued.cost_sum === null || valued.qty_sum === null || valued.qty_sum <= 0) throw new Error('cost unknown: purchase movement with unit_cost required');
   return valued.cost_sum / valued.qty_sum;
 }
+interface ExactAverageCostRatio {
+  numerator: bigint;
+  denominator: bigint;
+}
+
+function exactAverageCost(db: DatabaseSync, itemId: number): ExactAverageCostRatio {
+  const stockUnits = exactGlobalStockUnits(db, itemId);
+  const missingCost = db.prepare(`
+    SELECT COUNT(*) AS count FROM movements
+    WHERE item_id = ? AND unit_cost IS NOT NULL AND (qty_scaled IS NULL OR unit_cost_minor IS NULL)
+  `).get(itemId) as { count: number };
+  if (missingCost.count > 0) throw new Error('exact inventory cost evidence unavailable');
+  const statement = db.prepare('SELECT qty_scaled, unit_cost_minor FROM movements WHERE item_id = ? AND unit_cost IS NOT NULL');
+  statement.setReadBigInts(true);
+  const rows = statement.all(itemId) as Array<{ qty_scaled: bigint | number | null; unit_cost_minor: bigint | number | null }>;
+  let costedQtyUnits = 0n;
+  let costSum = 0n;
+  for (const row of rows) {
+    if (row.qty_scaled === null || row.unit_cost_minor === null) throw new Error('exact inventory cost evidence unavailable');
+    const qtyUnits = sqliteIntegerUnits(row.qty_scaled, 'costed movement qty');
+    const unitCostMinor = sqliteIntegerUnits(row.unit_cost_minor, 'costed movement unit cost');
+    costedQtyUnits += qtyUnits;
+    costSum += qtyUnits * unitCostMinor;
+  }
+  if (stockUnits - costedQtyUnits > 0n) throw new Error('cost unknown: unvalued stock exists');
+  if (rows.length === 0 || costedQtyUnits <= 0n) throw new Error('cost unknown: purchase movement with unit_cost required');
+  return { numerator: costSum, denominator: costedQtyUnits };
+}
+
+function sameExactDecimalText(leftText: string, right: number): boolean {
+  const left = parseExactDecimal(leftText);
+  const legacy = parseExactDecimal(right);
+  return left.coefficient === legacy.coefficient && left.scale === legacy.scale;
+}
+
+interface ExactSalePostingValues {
+  qtyUnits: bigint;
+  unitPriceMinorUnits: bigint;
+  discountPercentUnits: bigint;
+  effectiveUnitPriceMinorUnits: bigint;
+}
+
+function exactSalePostingValues(input: ExactSalePostingInput, legacy: { qty: number; unitPrice: number; discountPercent?: number }): ExactSalePostingValues {
+  const qty = parseQuantityString(input.qty);
+  const unitPrice = parseMoneyMinorString(input.unitPriceMinor);
+  const discount = parsePercentString(input.discountPercent ?? '0');
+  if (qty.units <= 0n) throw new Error('qty must be positive');
+  if (unitPrice.units < 0n) throw new Error('unitPrice must be zero or positive');
+  if (discount.units < 0n || discount.units > 100000000n) throw new Error('discount percent must be between 0 and 100');
+  if (!sameExactDecimalText(formatQuantityString(qty), legacy.qty)) throw new Error('legacy and exact sale inputs conflict');
+  if (!sameExactDecimalText(formatMoneyMajorDecimalString(unitPrice), legacy.unitPrice)) throw new Error('legacy and exact sale inputs conflict');
+  if (!sameExactDecimalText(formatPercentString(discount), legacy.discountPercent ?? 0)) throw new Error('legacy and exact sale inputs conflict');
+  assertSqliteInt64Range(qty.units, 'exact sale qty');
+  assertSqliteInt64Range(unitPrice.units, 'exact sale unit price');
+  assertSqliteInt64Range(discount.units, 'exact sale discount percent');
+  const discountMinor = applyPercentToMoneyMinor(unitPrice, discount, 'half-up');
+  return {
+    qtyUnits: qty.units,
+    unitPriceMinorUnits: unitPrice.units,
+    discountPercentUnits: discount.units,
+    effectiveUnitPriceMinorUnits: unitPrice.units - discountMinor.units,
+  };
+}
+
 function locationCode(db: DatabaseSync, locationId: number): string {
   const row = db.prepare('SELECT name, code FROM locations WHERE id = ?').get(locationId) as { name: string; code: string | null } | undefined;
   if (!row) throw new Error('location not found');
@@ -450,6 +573,7 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
   assertBase(input); assertId(input.locationId, 'locationId'); assertPositiveQty(input.qty); assertPolicy(policy);
   const discountPercent = input.discountPercent ?? 0;
   assertFinite(discountPercent, 'discountPercent'); assertFinite(input.unitPrice, 'unitPrice');
+  const exactValues = input.exactInput === undefined ? undefined : exactSalePostingValues(input.exactInput, input);
   requirePostingPermission(input.actor, 'sale.create');
   return executePosting(db, input.idempotencyKey, { op: 'sale', input: canonicalActorPayloadInput(input), policy }, () => {
     if (discountPercent < 0 || discountPercent > 100) throw new Error('discount percent must be between 0 and 100');
@@ -484,13 +608,21 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     // probes.
     const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
     const cost = averageCost(db, input.itemId);
-    if (isOverride) recordFloorProbe(db, input.actor.id, input.itemId, effectivePrice);
-    if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
-    const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor);
+    if (isOverride) {
+      recordFloorProbe(db, input.actor.id, input.itemId, exactValues === undefined ? `legacy:${effectivePrice}` : `exact-minor:${exactValues.effectiveUnitPriceMinorUnits.toString(10)}`);
+    }
+    if (exactValues !== undefined) {
+      const exactCost = exactAverageCost(db, input.itemId);
+      if (exactValues.effectiveUnitPriceMinorUnits * exactCost.denominator < exactCost.numerator) throw new Error('effective price below cost');
+    } else {
+      if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
+    }
+    const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor, exactValues?.qtyUnits);
     const movementId = insertMovement(db, {
       type: 'sale', itemId: input.itemId, qty: -input.qty, fromLoc: input.locationId, toLoc: null,
       refId: input.refId ?? nextDocumentRef(db, 'JL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost: cost, unitPrice: input.unitPrice, discountPercent, note: input.note,
+      ...(exactValues === undefined ? {} : { qtyScaledUnits: -exactValues.qtyUnits }),
     });
     if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'sale', negativeOverride, auditContext);
     return { movementIds: [movementId] };

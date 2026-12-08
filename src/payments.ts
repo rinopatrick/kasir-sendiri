@@ -9,7 +9,7 @@ import { addExactDecimal, multiplyExactDecimal, parseExactDecimal, roundHalfUpTo
 import { formatMoneyMajorDecimalString, formatMoneyMinorString, formatPercentString, formatQuantityString, moneyMinorFromExactDecimal, parseMoneyMinorString, parsePercentString, parseQuantityString, percentFromExactDecimal, quantityFromExactDecimal } from './lib/exact-values.ts';
 import { canonicalActorPayloadInput, classifyPostingRequest, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
 import { assertFullActorContext } from './accounting/inventory-posting.ts';
-import { assertStoredMoneyMatchesExact, exactSaleTotals, postSaleAccountingJournal } from './accounting/sale-posting.ts';
+import { assertStoredMoneyMatchesExact, exactSaleTotals, exactSaleTotalsInput, postSaleAccountingJournal } from './accounting/sale-posting.ts';
 import { evaluateCustomerCreditForPosting, resolveCustomerCreditDueDateForPosting } from './customer-credit/service.ts';
 import { ensureCustomerCounterparty, openReceivablesForPolicy } from './receivables/exposure.ts';
 import type { ExactSaleDocumentLineInput, ExactSaleDocumentPaymentInput, SaleCreditContractInput } from './receivables/sale-credit.ts';
@@ -603,6 +603,7 @@ function assertExactSaleInputMatchesLegacy(input: SaleDocumentInput): void {
 
 interface PreparedSaleCredit {
   monetaryPayments: PaymentInput[];
+  monetaryExactPayments: ExactSaleDocumentPaymentInput[];
   financingPayments: PaymentInput[];
   totalFinanced: number;
   totalFinancedMinor: bigint;
@@ -619,10 +620,11 @@ interface PreparedSaleCredit {
 function prepareSaleCredit(db: DatabaseSync, input: SaleDocumentInput): PreparedSaleCredit {
   assertExactSaleInputMatchesLegacy(input);
   const monetaryPayments: PaymentInput[] = [];
+  const monetaryExactPayments: ExactSaleDocumentPaymentInput[] = [];
   const financingPayments: PaymentInput[] = [];
   let totalFinanced = 0;
   let totalFinancedMinor = 0n;
-  for (const payment of input.payments) {
+  for (const [paymentIndex, payment] of input.payments.entries()) {
     const channel = db.prepare('SELECT * FROM payment_channels WHERE code = ? AND active = 1').get(payment.channelCode) as Record<string, unknown> | undefined;
     if (!channel) throw new Error('payment channel not found or inactive');
     if (channel.requires_bank) {
@@ -637,11 +639,15 @@ function prepareSaleCredit(db: DatabaseSync, input: SaleDocumentInput): Prepared
       financingPayments.push(payment);
       totalFinanced += payment.amount;
       totalFinancedMinor += amountMinor;
-    } else monetaryPayments.push(payment);
+    } else {
+      monetaryPayments.push(payment);
+      const exactPayment = input.exactInput?.payments[paymentIndex];
+      if (exactPayment !== undefined) monetaryExactPayments.push(exactPayment);
+    }
   }
   if (financingPayments.length === 0) {
     if (input.credit !== undefined) throw new Error('credit contract requires financing payment');
-    return { monetaryPayments, financingPayments, totalFinanced, totalFinancedMinor };
+    return { monetaryPayments, monetaryExactPayments, financingPayments, totalFinanced, totalFinancedMinor };
   }
   if (input.credit === undefined) throw new Error('credit contract required for financing payment');
   if (input.exactInput === undefined) throw new Error('credit sale requires exact minor input');
@@ -650,7 +656,8 @@ function prepareSaleCredit(db: DatabaseSync, input: SaleDocumentInput): Prepared
   assertNoUnknownKeys(credit as unknown as Record<string, unknown>, ['customerId', 'dueDate', 'dueDateOverrideReason', 'approvalId', 'approvalCode'], 'credit contract');
   if (typeof credit.customerId !== 'string' || credit.customerId.trim() === '') throw new TypeError('credit customerId must be non-empty string');
   if (totalFinancedMinor <= 0n) throw new Error('financed amount must be positive');
-  const totals = exactSaleTotals(input.lines, monetaryPayments, totalFinancedMinor);
+  const creditTotalsInput = exactSaleTotalsInput(input.lines, monetaryPayments, { lines: input.exactInput.lines, payments: monetaryExactPayments });
+  const totals = exactSaleTotals(creditTotalsInput.lines, creditTotalsInput.payments, totalFinancedMinor);
   const transactionDate = new Date().toISOString().slice(0, 10);
   const requestedDueDate = credit.dueDate ?? undefined;
   const dueResolution = resolveCustomerCreditDueDateForPosting(db, credit.customerId, transactionDate, requestedDueDate);
@@ -675,7 +682,7 @@ function prepareSaleCredit(db: DatabaseSync, input: SaleDocumentInput): Prepared
     consumeInput = { approvalId, code: approvalCode, actionType: 'sale.credit_create', payload: approvalPayload, actor: input.actorContext, idempotencyKey: consumeIdempotencyKey(input.idempotencyKey, 'credit') };
   }
   return {
-    monetaryPayments, financingPayments, totalFinanced, totalFinancedMinor, credit, transactionDate,
+    monetaryPayments, monetaryExactPayments, financingPayments, totalFinanced, totalFinancedMinor, credit, transactionDate,
     dueDate: dueResolution.dueDate, dueDateSource: dueResolution.dueDateSource, cartHash, sourceDocumentHash,
     approvalPayload, ...(consumeInput === undefined ? {} : { consumeInput }),
   };
@@ -790,7 +797,9 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     // commit or roll back together. A business failure after this point leaves
     // the approval approved for exact retry within expiry.
     if (consumeInput !== null) consumeApproval(db, consumeInput);
-    const exactTotals = exactSaleTotals(input.lines, creditPlan.monetaryPayments, creditPlan.totalFinancedMinor);
+    const exactMonetaryEvidence = input.exactInput === undefined ? undefined : { lines: input.exactInput.lines, payments: creditPlan.monetaryExactPayments };
+    const saleTotalsInput = exactSaleTotalsInput(input.lines, creditPlan.monetaryPayments, exactMonetaryEvidence);
+    const exactTotals = exactSaleTotals(saleTotalsInput.lines, saleTotalsInput.payments, creditPlan.totalFinancedMinor);
     let total: number;
     let totalPaid: number;
     let change: number;
@@ -889,6 +898,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
         itemId: line.itemId, locationId: input.locationId, qty: line.qty, unitPrice: line.unitPrice,
         discountPercent: line.discountPercent, actor: postingActor, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKey}:line:${index}`, refId, note: input.note,
+        ...(input.exactInput === undefined ? {} : { exactInput: input.exactInput.lines[index] }),
       }, policy, auditContext);
       if (posted.movementIds.length !== 1) throw new Error('sale line movement evidence invalid');
       movementIds.push(...posted.movementIds);
@@ -896,21 +906,23 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     });
     const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
       .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`).lastInsertRowid));
-    input.lines.forEach((line, index) => captureSaleLineEvidence(db, {
-      movementId: movementIdsByLine[index] as number,
-      saleRef: refId,
-      itemId: line.itemId,
-      qty: line.qty,
-      unitPrice: line.unitPrice,
-      ...(line.discountPercent === undefined ? {} : { discountPercent: line.discountPercent }),
-    }));
-    input.payments.forEach((payment, index) => captureSalePaymentEvidence(db, {
-      allocationId: paymentAllocationIds[index] as number,
-      saleRef: refId,
-      channelCode: payment.channelCode,
-      ...(payment.bankId === undefined ? {} : { bankId: payment.bankId }),
-      amount: payment.amount,
-    }));
+    if (input.exactInput !== undefined) {
+      input.exactInput.lines.forEach((line, index) => captureSaleLineEvidence(db, {
+        movementId: movementIdsByLine[index] as number,
+        saleRef: refId,
+        itemId: line.itemId,
+        qty: line.qty,
+        unitPriceMinor: line.unitPriceMinor,
+        ...(line.discountPercent === undefined ? {} : { discountPercent: line.discountPercent }),
+      }));
+      input.exactInput.payments.forEach((payment, index) => captureSalePaymentEvidence(db, {
+        allocationId: paymentAllocationIds[index] as number,
+        saleRef: refId,
+        channelCode: payment.channelCode,
+        ...(payment.bankId === undefined ? {} : { bankId: payment.bankId }),
+        amountMinor: payment.amountMinor,
+      }));
+    }
     writeSaleDocumentPostedAudit(db, {
       actorContext: input.actorContext,
       saleRef: refId,
@@ -933,6 +945,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
       payments: input.payments,
       monetaryPayments: creditPlan.monetaryPayments,
       movementIdsByLine,
+      ...(exactMonetaryEvidence === undefined ? {} : { exactInput: exactMonetaryEvidence }),
       ...(financingLineage === undefined ? {} : { financing: financingLineage }),
       ...(insertReceivableDocument === undefined ? {} : { businessWrite: insertReceivableDocument }),
       ...(input.note === undefined ? {} : { note: input.note }),

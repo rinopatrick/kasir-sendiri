@@ -207,6 +207,7 @@ function exactTransferResponse<T extends { qty: number; qtyScaledUnits?: bigint 
   return { ...(publicRow as T), qtyExact, exactStatus: { qtyExact: status } };
 }
 type MovementExactProjectionInput = {
+  type?: string;
   qty: number;
   unitCost?: number | null;
   unitPrice: number | null;
@@ -220,12 +221,12 @@ type MovementExactProjectionInput = {
 };
 
 function exactQuantityFromMovement(row: MovementExactProjectionInput): { text: string | undefined; status: ExactFieldWireStatus } {
-  if (row.qtyScaledUnits !== null && row.qtyScaledUnits !== undefined) {
-    return { text: formatQuantityString(quantityFromUnits(row.qtyScaledUnits)), status: 'exact' };
-  }
   if (row.evidenceQtyUnits !== null && row.evidenceQtyUnits !== undefined) {
     const signed = row.qty < 0 ? -row.evidenceQtyUnits : row.evidenceQtyUnits;
     return { text: formatQuantityString(quantityFromUnits(signed)), status: 'exact' };
+  }
+  if (row.type !== 'sale' && row.qtyScaledUnits !== null && row.qtyScaledUnits !== undefined) {
+    return { text: formatQuantityString(quantityFromUnits(row.qtyScaledUnits)), status: 'exact' };
   }
   return { text: exactQuantityTextFromLegacy(row.qty), status: legacyProjectionStatus(row.qty, QUANTITY_SCALE) };
 }
@@ -1587,8 +1588,7 @@ function exactPercentField(exact: unknown, legacy: unknown, label: string): { te
 function saleUsesExactContract(body: Record<string, unknown>): boolean {
   const lines = Array.isArray(body.lines) ? body.lines : [];
   const payments = Array.isArray(body.payments) ? body.payments : [];
-  return body.credit !== undefined
-    || lines.some((line) => typeof line === 'object' && line !== null && ((line as Record<string, unknown>).unitPriceMinor !== undefined || (line as Record<string, unknown>).qtyExact !== undefined || (line as Record<string, unknown>).discountPercentExact !== undefined))
+  return lines.some((line) => typeof line === 'object' && line !== null && ((line as Record<string, unknown>).unitPriceMinor !== undefined || (line as Record<string, unknown>).qtyExact !== undefined || (line as Record<string, unknown>).discountPercentExact !== undefined))
     || payments.some((payment) => typeof payment === 'object' && payment !== null && (payment as Record<string, unknown>).amountMinor !== undefined);
 }
 
@@ -1604,6 +1604,8 @@ function exactSaleContract(body: Record<string, unknown>): {
     const line = assertSaleObject(rawLine, `lines[${index}]`);
     assertSaleKeys(line, ['itemId', 'qty', 'qtyExact', 'unitPrice', 'unitPriceMinor', 'discountPercent', 'discountPercentExact'], `lines[${index}]`);
     if (!Number.isSafeInteger(line.itemId) || Number(line.itemId) <= 0) throw new TypeError(`lines[${index}].itemId must be positive integer`);
+    if (line.qtyExact === undefined || line.unitPriceMinor === undefined) throw new TypeError('exact sale input must be all-or-nothing');
+    if (line.discountPercent !== undefined && line.discountPercentExact === undefined) throw new TypeError('exact sale input must be all-or-nothing');
     const qty = exactQuantityField(line.qtyExact, line.qty, `lines[${index}].qtyExact`);
     const unitPrice = exactMoneyField(line.unitPriceMinor, line.unitPrice, `lines[${index}].unitPriceMinor`);
     const discount = exactPercentField(line.discountPercentExact, line.discountPercent, `lines[${index}].discountPercentExact`);
@@ -1619,6 +1621,7 @@ function exactSaleContract(body: Record<string, unknown>): {
     const payment = assertSaleObject(rawPayment, `payments[${index}]`);
     assertSaleKeys(payment, ['channelCode', 'amount', 'amountMinor', 'bankId', 'customerId'], `payments[${index}]`);
     if (typeof payment.channelCode !== 'string' || payment.channelCode.trim() === '') throw new TypeError(`payments[${index}].channelCode must be non-empty`);
+    if (payment.amountMinor === undefined) throw new TypeError('exact sale input must be all-or-nothing');
     const amount = exactMoneyField(payment.amountMinor, payment.amount, `payments[${index}].amountMinor`);
     if (financingRequested && !amount.exact) throw new Error('credit sale requires exact minor input');
     if (payment.customerId !== undefined) {
@@ -1725,6 +1728,9 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
       actorContext: actor,
     };
     const usesExactContract = saleUsesExactContract(body);
+    if (!usesExactContract && (body.payments as unknown[]).some((payment) => typeof payment === 'object' && payment !== null && (payment as Record<string, unknown>).channelCode === 'customer_credit')) {
+      throw new TypeError('credit sale requires exact minor input');
+    }
     const result = usesExactContract
       ? postExactSaleDocument(context.db, {
         ...common,
@@ -1734,6 +1740,7 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
         ...common,
         lines: body.lines as SaleDocumentLine[],
         payments: body.payments as PaymentInput[],
+        ...(body.credit === undefined ? {} : { credit: body.credit as SaleCreditContractInput }),
       }, readPostingPolicy(context.db), postingAuditContext(actor, context));
     const saleExactStatus = usesExactContract ? 'exact' : 'legacy_only';
     return {

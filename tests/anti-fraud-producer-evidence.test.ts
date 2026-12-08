@@ -30,12 +30,16 @@ function postSale(db: DatabaseSync, key = 'sale-1') {
     locationId: 1, cashSessionId: session.sessionId, actor: cashier, deviceId: 'dev', idempotencyKey: key,
     lines: [{ itemId: 1, qty: 2, unitPrice: 9000, discountPercent: 10 }],
     payments: [{ channelCode: 'cash', amount: 17000 }],
+    exactInput: {
+      lines: [{ itemId: 1, qty: '2', unitPriceMinor: '900000', discountPercent: '10' }],
+      payments: [{ channelCode: 'cash', amountMinor: '1700000' }],
+    },
     actorContext: postingActorContext(db, cashier),
   };
   return postSaleDocument(db, input, policy);
 }
 
-test('sale posting atomically captures immutable exact line and payment evidence plus domain audit', () => {
+test('exact sale posting atomically captures immutable exact line and payment evidence plus domain audit', () => {
   const db = openDb();
   const result = postSale(db);
   const line = db.prepare('SELECT * FROM fraud_sale_line_evidence').get() as Record<string, unknown>;
@@ -52,6 +56,19 @@ test('sale posting atomically captures immutable exact line and payment evidence
   assert.equal(Number(payment.posted_affects_cash_drawer), 1);
   const audit = db.prepare("SELECT action, object_id FROM audit_events WHERE action = 'sale.document.posted'").get() as Record<string, unknown>;
   assert.equal(String(audit.object_id), result.refId);
+});
+
+test('legacy-only sale posting does not manufacture exact fraud evidence', () => {
+  const db = openDb();
+  const session = openDrawerSession(db, { locationId: 1, cashierId: cashier.id, openingFloat: 100000, deviceId: 'dev', idempotencyKey: 'open-legacy-provenance' });
+  postSaleDocument(db, {
+    locationId: 1, cashSessionId: session.sessionId, actor: cashier, deviceId: 'dev', idempotencyKey: 'legacy-provenance-sale',
+    lines: [{ itemId: 1, qty: 2, unitPrice: 9000, discountPercent: 10 }],
+    payments: [{ channelCode: 'cash', amount: 17000 }],
+    actorContext: postingActorContext(db, cashier),
+  }, policy);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM fraud_sale_line_evidence').get() as { count: number }).count, 0);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM fraud_sale_payment_evidence').get() as { count: number }).count, 0);
 });
 
 test('idempotent replay re-reads outcome without duplicate evidence or duplicate sale posting audit', () => {

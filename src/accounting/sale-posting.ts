@@ -6,6 +6,7 @@ import {
   parseExactDecimal,
   roundHalfUpToMinorUnits,
 } from '../lib/exact-number.ts';
+import { formatMoneyMajorDecimalString, parseMoneyMinorString } from '../lib/exact-values.ts';
 import { postBusinessDocument } from './journal-service.ts';
 import type { PostedJournalResult } from './types.ts';
 import { legacyQtyCostMinor } from './inventory-posting.ts';
@@ -17,20 +18,54 @@ export interface ExactSaleLineInput {
   qty: number;
   unitPrice: number;
   discountPercent?: number;
+  exactQty?: string;
+  exactUnitPriceMinor?: string;
+  exactDiscountPercent?: string;
 }
 
 export interface ExactSalePaymentInput {
   channelCode: string;
   amount: number;
   bankId?: number;
+  exactAmountMinor?: string;
+}
+
+export interface ExactSaleInputEvidence {
+  lines?: readonly { qty: string; unitPriceMinor: string; discountPercent?: string }[];
+  payments?: readonly { amountMinor: string }[];
+}
+
+export function exactSaleTotalsInput(
+  lines: readonly ExactSaleLineInput[],
+  payments: readonly ExactSalePaymentInput[],
+  exactInput?: ExactSaleInputEvidence,
+): { lines: ExactSaleLineInput[]; payments: ExactSalePaymentInput[] } {
+  if (exactInput === undefined) return { lines: [...lines], payments: [...payments] };
+  return {
+    lines: lines.map((line, index) => {
+      const exact = exactInput.lines?.[index];
+      if (exact === undefined) throw new Error('legacy and exact sale inputs conflict');
+      return {
+        ...line,
+        exactQty: exact.qty,
+        exactUnitPriceMinor: exact.unitPriceMinor,
+        ...(exact.discountPercent === undefined ? {} : { exactDiscountPercent: exact.discountPercent }),
+      };
+    }),
+    payments: payments.map((payment, index) => {
+      const exact = exactInput.payments?.[index];
+      if (exact === undefined) throw new Error('legacy and exact sale inputs conflict');
+      return { ...payment, exactAmountMinor: exact.amountMinor };
+    }),
+  };
 }
 
 function minorUnits(value: number): bigint {
   return roundHalfUpToMinorUnits(parseExactDecimal(value), 2);
 }
 
-function discountMinor(grossExact: ReturnType<typeof parseExactDecimal>, discountPercent: number): bigint {
-  if (discountPercent === 0) return 0n;
+function discountMinor(grossExact: ReturnType<typeof parseExactDecimal>, discountPercent: number | string): bigint {
+  if (discountPercent === 0 || discountPercent === '0') return 0n;
   const percent = parseExactDecimal(discountPercent);
   const scaled = multiplyExactDecimal(grossExact, percent);
   return roundHalfUpToMinorUnits(divideExactDecimal(scaled, parseExactDecimal(100)), 2);
@@ -51,12 +86,21 @@ export interface ExactSaleTotals {
 
 export function exactSaleTotals(lines: ExactSaleLineInput[], payments: ExactSalePaymentInput[], financedMinor = 0n): ExactSaleTotals {
   const exactLines = lines.map((line) => {
-    const grossExact = multiplyExactDecimal(parseExactDecimal(line.qty), parseExactDecimal(line.unitPrice));
+    const qtyDecimal = parseExactDecimal(line.exactQty ?? line.qty);
+    const unitPriceDecimal = line.exactUnitPriceMinor === undefined
+      ? parseExactDecimal(line.unitPrice)
+      : parseExactDecimal(formatMoneyMajorDecimalString(parseMoneyMinorString(line.exactUnitPriceMinor)));
+    const grossExact = multiplyExactDecimal(qtyDecimal, unitPriceDecimal);
     const amountMinor = roundHalfUpToMinorUnits(grossExact, 2);
-    const lineDiscountMinor = discountMinor(grossExact, line.discountPercent ?? 0);
+    const lineDiscountMinor = discountMinor(grossExact, line.exactDiscountPercent ?? line.discountPercent ?? 0);
     return { itemId: line.itemId, qty: line.qty, amountMinor, discountMinor: lineDiscountMinor };
   });
-  const exactPayments = payments.map((payment) => ({ ...payment, amountMinor: minorUnits(payment.amount) }));
+  const exactPayments = payments.map((payment) => ({
+    ...payment,
+    amountMinor: payment.exactAmountMinor === undefined
+      ? minorUnits(payment.amount)
+      : parseMoneyMinorString(payment.exactAmountMinor).units,
+  }));
   const collectibleMinor = exactLines.reduce((sum, line) => sum + line.amountMinor - line.discountMinor, 0n);
   const totalPaidMinor = exactPayments.reduce((sum, payment) => sum + payment.amountMinor, 0n);
   if (totalPaidMinor + financedMinor < collectibleMinor) throw new Error('payment total is less than sale total');
@@ -98,11 +142,13 @@ export function postSaleAccountingJournal(db: DatabaseSync, input: {
   note?: string;
   approvalId?: string;
   monetaryPayments?: ExactSalePaymentInput[];
+  exactInput?: ExactSaleInputEvidence;
   financing?: { amountMinor: bigint; counterpartyType: string; counterpartyId: string };
   businessWrite?: (journalId: string) => void;
 }): PostedJournalResult {
   const monetaryPayments = input.monetaryPayments ?? input.payments;
-  const totals = exactSaleTotals(input.lines, monetaryPayments, input.financing?.amountMinor ?? 0n);
+  const totalsInput = exactSaleTotalsInput(input.lines, monetaryPayments, input.exactInput);
+  const totals = exactSaleTotals(totalsInput.lines, totalsInput.payments, input.financing?.amountMinor ?? 0n);
   const movementStatement = db.prepare('SELECT id, unit_cost AS unitCost FROM movements WHERE id = ?');
   const accountingLines = totals.lines.map((line, index) => {
     const movementId = input.movementIdsByLine[index];

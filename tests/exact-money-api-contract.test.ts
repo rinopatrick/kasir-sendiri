@@ -404,6 +404,49 @@ test('sale exact input uses frozen wire names, accepts agreement, and rejects co
   assert.equal(countRows(db, 'sale_documents'), before);
 });
 
+test('legacy-only sale does not manufacture exact provenance on movement read-back', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await openDrawer(port, auth, 'sale-legacy-provenance-open', 100000);
+
+  const sale = await call(port, 'POST', '/api/sales', {
+    locationId: 1,
+    cashSessionId: opened.sessionId,
+    idempotencyKey: 'sale-legacy-provenance',
+    lines: [{ itemId: 1, qty: 0.5, unitPrice: 12000, discountPercent: 10 }],
+    payments: [{ channelCode: 'cash', amount: 5400 }],
+  }, auth);
+  assert.equal(sale.status, 201, JSON.stringify(sale.json));
+
+  const movements = await call(port, 'GET', '/api/items/1/movements?locationId=1', undefined, auth);
+  assert.equal(movements.status, 200, JSON.stringify(movements.json));
+  const saleMovement = movements.json.find((row: any) => row.type === 'sale' && row.refId === sale.json.refId);
+  assert.equal(saleMovement.exactStatus?.qtyExact, 'legacy_only');
+  assert.equal(saleMovement.exactStatus?.unitPriceMinor, 'legacy_only');
+  assert.equal(saleMovement.exactStatus?.discountPercentExact, 'legacy_only');
+});
+
+test('mixed exact and legacy sale input is rejected instead of silently entering document exact mode', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await openDrawer(port, auth, 'sale-mixed-provenance-open', 100000);
+  const before = countRows(db, 'sale_documents');
+
+  const response = await call(port, 'POST', '/api/sales', {
+    locationId: 1,
+    cashSessionId: opened.sessionId,
+    idempotencyKey: 'sale-mixed-provenance',
+    lines: [{ itemId: 1, qtyExact: '0.5', unitPrice: 12000, discountPercent: 10 }],
+    payments: [{ channelCode: 'cash', amount: 5400 }],
+  }, auth);
+
+  assert.equal(response.status, 400, JSON.stringify(response.json));
+  assert.equal(response.json.code, 'validation');
+  assert.equal(countRows(db, 'sale_documents'), before);
+});
+
 test('sale override approval exact payload agrees with legacy hash and consumes against exact sale input', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });

@@ -102,7 +102,7 @@ interface MissingRow extends Record<string, unknown> {
   sale_ref: string;
   channel_code: string;
   channel_name: string | null;
-  amount_minor: number;
+  amount_minor: string;
   sale_created_at: string;
   actor_id: string;
   device_id: string;
@@ -120,12 +120,13 @@ export function missingPaymentEvidence(db: DatabaseSync, scope: PaymentEvidenceR
   if (locationIds.length === 0) return [];
   const rows = db.prepare(`
     SELECT pa.id AS allocation_id, pa.sale_ref, pa.channel_code, pc.name AS channel_name,
-      CAST(ROUND(pa.amount * 100) AS INTEGER) AS amount_minor,
+      CAST(COALESCE(fpe.amount_minor, CAST(ROUND(pa.amount * 100) AS INTEGER)) AS TEXT) AS amount_minor,
       sd.created_at AS sale_created_at, sd.actor_id, sd.device_id, sd.location_id
     FROM payment_allocations pa
     JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
     JOIN payment_channels pc ON pc.code = pa.channel_code
-    WHERE pc.affects_cash_drawer = 0 AND pa.amount > 0
+    LEFT JOIN fraud_sale_payment_evidence fpe ON fpe.allocation_id = pa.id
+    WHERE COALESCE(fpe.posted_affects_cash_drawer, pc.affects_cash_drawer) = 0 AND pa.amount > 0
       AND sd.location_id IN (${inClause(locationIds)})
       AND NOT EXISTS (
         SELECT 1 FROM attachment_links l
@@ -170,7 +171,7 @@ interface EvidenceRow extends Record<string, unknown> {
   pa_id: number | null;
   channel_code: string | null;
   channel_name: string | null;
-  amount_minor: number | null;
+  amount_minor: string | null;
   doc_sale_ref: string | null;
 }
 
@@ -180,12 +181,13 @@ function evidenceSelect(locationIds: readonly number[]): string {
       a.capture_source, a.uploaded_at, a.uploaded_by, a.uploaded_device_id, a.location_id,
       l.object_type, l.object_id, l.purpose,
       pa.sale_ref AS pa_sale_ref, pa.id AS pa_id, pa.channel_code, pc.name AS channel_name,
-      CAST(ROUND(pa.amount * 100) AS INTEGER) AS amount_minor,
+      CAST(COALESCE(fpe.amount_minor, CAST(ROUND(pa.amount * 100) AS INTEGER)) AS TEXT) AS amount_minor,
       sd.ref_id AS doc_sale_ref
     FROM attachments a
     JOIN attachment_links l ON l.attachment_id = a.id
     LEFT JOIN payment_allocations pa ON l.object_type = 'payment_allocation' AND pa.id = CAST(l.object_id AS INTEGER)
     LEFT JOIN payment_channels pc ON pc.code = pa.channel_code
+    LEFT JOIN fraud_sale_payment_evidence fpe ON fpe.allocation_id = pa.id
     LEFT JOIN sale_documents sd ON l.object_type = 'sale_document' AND sd.ref_id = l.object_id
     WHERE l.purpose = 'payment_evidence' AND a.location_id IN (${inClause(locationIds)})
   `;
@@ -307,11 +309,12 @@ function linkTarget(db: DatabaseSync, attachmentId: string): PaymentEvidenceTarg
   const row = db.prepare(`
     SELECT l.object_type, l.object_id, l.purpose,
       pa.sale_ref AS pa_sale_ref, pa.id AS pa_id, pa.channel_code, pc.name AS channel_name,
-      CAST(ROUND(pa.amount * 100) AS INTEGER) AS amount_minor,
+      CAST(COALESCE(fpe.amount_minor, CAST(ROUND(pa.amount * 100) AS INTEGER)) AS TEXT) AS amount_minor,
       sd.ref_id AS doc_sale_ref
     FROM attachment_links l
     LEFT JOIN payment_allocations pa ON l.object_type = 'payment_allocation' AND pa.id = CAST(l.object_id AS INTEGER)
     LEFT JOIN payment_channels pc ON pc.code = pa.channel_code
+    LEFT JOIN fraud_sale_payment_evidence fpe ON fpe.allocation_id = pa.id
     LEFT JOIN sale_documents sd ON l.object_type = 'sale_document' AND sd.ref_id = l.object_id
     WHERE l.attachment_id = ?
     ORDER BY l.id LIMIT 1

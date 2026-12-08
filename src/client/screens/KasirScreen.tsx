@@ -1,16 +1,20 @@
 import { useRef, useState } from 'react';
 import { apiPost } from '../api';
 import { humanizeApiError } from '../auth.ts';
-import { rupiah } from '../format';
+import { rupiahExactMinor } from '../format';
+import { optionalIdrInputToMinorString, parseIdrInputToMinorString, positiveQuantityInputToExactString } from '../exact-input.ts';
 import { defaultWorkingLocationId, operableLocations, workingLocationId } from '../locations.ts';
 import type { AuthMe, Bootstrap, DrawerSession } from '../types';
 import { AttachmentEvidencePanel } from './AttachmentEvidencePanel.tsx';
 import { buildPaymentEvidenceTargets, type PaymentEvidenceTarget } from './attachment-model.ts';
-import { drawerPanelState, lineSubtotal, paymentSettlement, saleTotal, type PaymentAllocationInput, type SaleLine } from './kasir-model';
+import { drawerPanelState, lineSubtotalMinor, paymentSettlement, saleSubmissionPayload, saleTotalMinor, type PaymentAllocationInput, type SaleLine } from './kasir-model';
 
-function moneyInput(value: string): number {
-  if (value.trim() === '') return 0;
-  return Number(value);
+function amountMinorInput(value: string): string | null {
+  try { return optionalIdrInputToMinorString(value); } catch { return null; }
+}
+
+function exactMinorLabel(value: string | null | undefined): string {
+  return value === null || value === undefined ? '—' : rupiahExactMinor(value);
 }
 
 export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap; onPosted: () => void; me: AuthMe }) {
@@ -41,7 +45,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const activeLocationName = activeLocationId === null
     ? '—'
     : bootstrap.locations.find((location) => location.id === activeLocationId)?.name ?? '—';
-  const total = saleTotal(lines);
+  const totalMinor = saleTotalMinor(lines);
   const activeBanks = banks.filter((bank) => bank.active);
   const canOpenDrawer = me.permissions.includes('drawer.open');
   const canCloseDrawer = session !== null
@@ -60,27 +64,29 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
       const settlementBankId = channel.requiresBank ? selectedBank(channel.code) : '';
       return {
         channelCode: channel.code,
-        amount: moneyInput(amounts[channel.code] ?? ''),
+        amountMinor: amountMinorInput(amounts[channel.code] ?? '') ?? '0',
         bankId: settlementBankId ? Number(settlementBankId) : undefined,
       };
-    }).filter((payment) => payment.amount > 0);
+    }).filter((payment) => payment.amountMinor !== '0');
   }
   const payments = paymentInputs();
-  const settlement = paymentSettlement(total, payments);
+  const settlement = paymentSettlement(totalMinor, payments);
   const invalidAmount = bootstrap.paymentChannels.some((channel) => {
     const raw = amounts[channel.code] ?? '';
-    return raw.trim() !== '' && (!Number.isFinite(Number(raw)) || Number(raw) < 0);
+    return raw.trim() !== '' && amountMinorInput(raw) === null;
   });
-  const missingBank = bootstrap.paymentChannels.some((channel) => channel.requiresBank && moneyInput(amounts[channel.code] ?? '') > 0 && !selectedBank(channel.code));
+  const missingBank = bootstrap.paymentChannels.some((channel) => channel.requiresBank && (amountMinorInput(amounts[channel.code] ?? '') ?? '0') !== '0' && !selectedBank(channel.code));
 
   function addLine(event: React.FormEvent): void {
     event.preventDefault(); setError(null); setNotice(null);
     const needle = scan.trim().toLowerCase();
     const item = bootstrap.items.find((candidate) => candidate.sku.toLowerCase() === needle);
-    const quantity = Number(qty);
     if (!item) { setError('Item tidak ditemukan. Scan/isi kode exact.'); return; }
-    if (!Number.isFinite(quantity) || quantity <= 0) { setError('Qty harus lebih dari nol.'); return; }
-    setLines((current) => [...current.filter((line) => line.item.id !== item.id), { item, qty: quantity, unitPrice: item.price, discountPercent: 0 }]);
+    let qtyExact: string;
+    try { qtyExact = positiveQuantityInputToExactString(qty); } catch { setError('Qty harus exact desimal scale-6 dan lebih dari nol.'); return; }
+    const unitPriceMinor = item.priceMinor;
+    if (unitPriceMinor === undefined) { setError('Harga exact item belum tersedia; transaksi tidak boleh memakai angka legacy.'); return; }
+    setLines((current) => [...current.filter((line) => line.item.id !== item.id), { item, qtyExact, unitPriceMinor, discountPercentExact: '0' }]);
     setScan(''); setQty('1');
   }
   async function openDrawer(event: React.FormEvent): Promise<void> {
@@ -90,7 +96,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     if (activeLocationId === null) return;
     setPosting(true); setError(null); setNotice(null);
     try {
-      await apiPost('/api/drawer/open', { locationId: activeLocationId, openingFloat: Number(openingFloat), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
+      await apiPost('/api/drawer/open', { locationId: activeLocationId, openingFloatMinor: parseIdrInputToMinorString(openingFloat), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
       setCountedCash(''); setCloseReport(null); onPosted();
     } catch (err) { setError(humanizeApiError(err, 'Gagal membuka laci.')); }
     finally { setPosting(false); }
@@ -99,7 +105,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     event.preventDefault(); if (!session) return;
     setPosting(true); setError(null); setNotice(null);
     try {
-      const closed = await apiPost<DrawerSession>('/api/drawer/close', { sessionId: session.sessionId, countedCash: Number(countedCash), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
+      const closed = await apiPost<DrawerSession>('/api/drawer/close', { sessionId: session.sessionId, countedCashMinor: parseIdrInputToMinorString(countedCash), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
       setCloseReport(closed); setCountedCash(''); onPosted();
     } catch (err) { setError(humanizeApiError(err, 'Gagal menutup laci.')); }
     finally { setPosting(false); }
@@ -117,22 +123,22 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     if (!session) { setError('Buka sesi laci dulu sebelum menyimpan penjualan.'); return; }
     if (invalidAmount) { setError('Nominal pembayaran harus angka nol atau lebih.'); return; }
     if (missingBank) { setError('Bank settlement wajib dipilih untuk kanal non-tunai.'); return; }
-    if (settlement.shortage > 0) { setError(`Pembayaran kurang ${rupiah(settlement.shortage)}.`); return; }
+    if (settlement.shortageMinor !== '0') { setError(`Pembayaran kurang ${rupiahExactMinor(settlement.shortageMinor)}.`); return; }
     if (saleInFlight.current) return;
     saleInFlight.current = true;
     setPosting(true); setError(null); setNotice(null);
     const submissionId = saleIdempotencyKey.current;
     try {
-      const result = await apiPost<{ refId: string; change: number; paymentAllocationIds: number[] }>('/api/sales', {
+      const result = await apiPost<{ refId: string; changeMinor: string; paymentAllocationIds: number[] }>('/api/sales', saleSubmissionPayload({
         locationId: session.locationId, cashSessionId: session.sessionId, idempotencyKey: submissionId,
-        lines: lines.map((line) => ({ itemId: line.item.id, qty: line.qty, unitPrice: line.unitPrice, discountPercent: line.discountPercent })),
+        lines,
         payments,
-      }, { csrfToken: me.csrfToken });
+      }), { csrfToken: me.csrfToken });
       const evidenceTargets = buildPaymentEvidenceTargets(payments, result.paymentAllocationIds, bootstrap.paymentChannels);
       saleIdempotencyKey.current = crypto.randomUUID();
       setLines([]); setScan(''); setQty('1'); setAmounts({});
       setEvidenceTargets(evidenceTargets);
-      setNotice(`Penjualan ${result.refId} tersimpan. Kembalian ${rupiah(result.change)}.`);
+      setNotice(`Penjualan ${result.refId} tersimpan. Kembalian ${rupiahExactMinor(result.changeMinor)}.`);
       onPosted();
     } catch (err) { setError(humanizeApiError(err, 'Gagal menyimpan penjualan.')); }
     finally { saleInFlight.current = false; setPosting(false); }
@@ -154,7 +160,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
       </div>}
       {panel.kind === 'close-form' && session !== null && <form className="drawer-form" onSubmit={closeDrawer}>
         <span><strong>Sesi laci</strong> #{session.sessionId} · {activeLocationName} · {session.cashierId}</span>
-        <span>Modal awal <strong>{rupiah(session.openingFloat)}</strong></span>
+        <span>Modal awal <strong>{exactMinorLabel(session.openingFloatMinor)}</strong></span>
         <label>Hitung fisik<input inputMode="decimal" value={countedCash} onChange={(event) => setCountedCash(event.target.value)} required /></label>
         <button type="submit" disabled={posting || countedCash.trim() === ''}>Tutup Laci</button>
       </form>}
@@ -171,7 +177,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
         <strong>Sesi laci belum dibuka</strong>
         <span className="muted">Akun ini tidak punya izin membuka laci.</span>
       </div>}
-      {closeReport && <p className="close-report" role="status">Laci #{closeReport.sessionId} tutup: seharusnya <strong>{rupiah(closeReport.expectedCash ?? 0)}</strong>, hitung fisik <strong>{rupiah(closeReport.countedCash ?? 0)}</strong>, selisih <strong>{rupiah(closeReport.difference ?? 0)}</strong>.</p>}
+      {closeReport && <p className="close-report" role="status">Laci #{closeReport.sessionId} tutup: seharusnya <strong>{exactMinorLabel(closeReport.expectedCashMinor)}</strong>, hitung fisik <strong>{exactMinorLabel(closeReport.countedCashMinor)}</strong>, selisih <strong>{exactMinorLabel(closeReport.differenceMinor)}</strong>.</p>}
     </section>
 
     {error && <p className="error-banner" role="alert">{error}</p>}
@@ -185,7 +191,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
           <button type="submit">Tambah</button>
         </form> : <p className="empty-state">Akun ini tidak punya izin membuat penjualan.</p>}
         <div className="table-scroll" role="region" aria-label="Daftar item penjualan" tabIndex={0}><table className="dense-table"><thead><tr><th>Kode</th><th>Item</th><th className="num">Qty</th><th className="num">Harga</th><th className="num">Diskon %</th><th className="num">Subtotal</th></tr></thead>
-          <tbody>{lines.map((line) => <tr key={line.item.id}><td>{line.item.sku}</td><td>{line.item.name}</td><td className="num">{line.qty}</td><td className="num">{rupiah(line.unitPrice)}</td><td className="num">{line.discountPercent}</td><td className="num">{rupiah(lineSubtotal(line))}</td></tr>)}</tbody></table></div>
+          <tbody>{lines.map((line) => <tr key={line.item.id}><td>{line.item.sku}</td><td>{line.item.name}</td><td className="num">{line.qtyExact}</td><td className="num">{rupiahExactMinor(line.unitPriceMinor)}</td><td className="num">{line.discountPercentExact}</td><td className="num">{rupiahExactMinor(lineSubtotalMinor(line))}</td></tr>)}</tbody></table></div>
         {lines.length === 0 && <p className="empty-state">Scan item pertama untuk mulai transaksi.</p>}
       </div>
 
@@ -201,10 +207,10 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
           </tr>)}
         </tbody></table></div>
         <dl className="payment-summary">
-          <div><dt>Total belanja</dt><dd>{rupiah(total)}</dd></div>
-          <div><dt>Total bayar</dt><dd>{rupiah(settlement.totalPaid)}</dd></div>
-          <div><dt>Kurang</dt><dd>{rupiah(settlement.shortage)}</dd></div>
-          <div className="change-row"><dt>Kembali</dt><dd>{rupiah(settlement.change)}</dd></div>
+          <div><dt>Total belanja</dt><dd>{rupiahExactMinor(totalMinor)}</dd></div>
+          <div><dt>Total bayar</dt><dd>{rupiahExactMinor(settlement.totalPaidMinor)}</dd></div>
+          <div><dt>Kurang</dt><dd>{rupiahExactMinor(settlement.shortageMinor)}</dd></div>
+          <div className="change-row"><dt>Kembali</dt><dd>{rupiahExactMinor(settlement.changeMinor)}</dd></div>
         </dl>
         {canManageBanks && <form className="bank-form" onSubmit={addBank}>
           <strong>Bank / e-money</strong>
@@ -222,6 +228,6 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
       csrfToken={me.csrfToken}
     />}
 
-    <footer className="total-bar"><span>Total</span><strong>{rupiah(total)}</strong>{canCreateSale && <button disabled={lines.length === 0 || posting || !session} onClick={submitSale}>{posting ? 'Menyimpan…' : 'Simpan Penjualan'}</button>}</footer>
+    <footer className="total-bar"><span>Total</span><strong>{rupiahExactMinor(totalMinor)}</strong>{canCreateSale && <button disabled={lines.length === 0 || posting || !session} onClick={submitSale}>{posting ? 'Menyimpan…' : 'Simpan Penjualan'}</button>}</footer>
   </section>;
 }

@@ -1,18 +1,86 @@
+import { divideExactDecimal, multiplyExactDecimal, parseExactDecimal, roundHalfUpToMinorUnits } from '../../lib/exact-number.ts';
+import { formatMoneyMajorDecimalString, formatMoneyMinorString, formatPercentString, formatQuantityString, parseMoneyMinorString, parsePercentString, parseQuantityString } from '../../lib/exact-values.ts';
 import type { ItemRow } from '../types';
-export interface SaleLine { item: ItemRow; qty: number; unitPrice: number; discountPercent: number }
-export function lineSubtotal(line: SaleLine): number {
-  return line.qty * line.unitPrice * (1 - line.discountPercent / 100);
+
+export interface SaleLine { item: ItemRow; qtyExact: string; unitPriceMinor: string; discountPercentExact: string }
+
+function canonicalQuantity(text: string): string {
+  return formatQuantityString(parseQuantityString(text));
 }
-export function saleTotal(lines: SaleLine[]): number {
-  return lines.reduce((sum, line) => sum + lineSubtotal(line), 0);
+
+function canonicalPercent(text: string): string {
+  return formatPercentString(parsePercentString(text));
 }
-export interface PaymentAllocationInput { channelCode: string; amount: number; bankId?: number }
-export function paymentTotal(payments: PaymentAllocationInput[]): number {
-  return payments.reduce((sum, payment) => sum + payment.amount, 0);
+
+function canonicalMoneyMinor(text: string): string {
+  return formatMoneyMinorString(parseMoneyMinorString(text));
 }
-export function paymentSettlement(total: number, payments: PaymentAllocationInput[]): { totalPaid: number; shortage: number; change: number } {
-  const totalPaid = paymentTotal(payments);
-  return { totalPaid, shortage: Math.max(0, total - totalPaid), change: Math.max(0, totalPaid - total) };
+
+function moneyMinorUnits(text: string): bigint {
+  return parseMoneyMinorString(text).units;
+}
+
+function lineGrossExact(line: SaleLine) {
+  const qty = parseExactDecimal(canonicalQuantity(line.qtyExact));
+  const unitPriceMajor = formatMoneyMajorDecimalString(parseMoneyMinorString(line.unitPriceMinor));
+  return multiplyExactDecimal(qty, parseExactDecimal(unitPriceMajor));
+}
+
+/** Non-authoritative cashier preview mirroring the server's documented half-up sale rounding without float arithmetic. */
+export function lineSubtotalMinor(line: SaleLine): string {
+  const grossExact = lineGrossExact(line);
+  const amountMinor = roundHalfUpToMinorUnits(grossExact, 2);
+  const percent = parseExactDecimal(canonicalPercent(line.discountPercentExact));
+  const discountMinor = percent.coefficient === 0n
+    ? 0n
+    : roundHalfUpToMinorUnits(divideExactDecimal(multiplyExactDecimal(grossExact, percent), parseExactDecimal(100)), 2);
+  return (amountMinor - discountMinor).toString(10);
+}
+
+export function saleTotalMinor(lines: SaleLine[]): string {
+  return lines.reduce((sum, line) => sum + BigInt(lineSubtotalMinor(line)), 0n).toString(10);
+}
+
+export interface PaymentAllocationInput { channelCode: string; amountMinor: string; bankId?: number }
+
+export function paymentTotalMinor(payments: PaymentAllocationInput[]): string {
+  return payments.reduce((sum, payment) => sum + moneyMinorUnits(payment.amountMinor), 0n).toString(10);
+}
+
+export function paymentSettlement(totalMinor: string, payments: PaymentAllocationInput[]): { totalPaidMinor: string; shortageMinor: string; changeMinor: string } {
+  const total = moneyMinorUnits(totalMinor);
+  const totalPaid = moneyMinorUnits(paymentTotalMinor(payments));
+  const difference = totalPaid - total;
+  return {
+    totalPaidMinor: totalPaid.toString(10),
+    shortageMinor: (difference < 0n ? -difference : 0n).toString(10),
+    changeMinor: (difference > 0n ? difference : 0n).toString(10),
+  };
+}
+
+export function saleSubmissionPayload(input: {
+  locationId: number;
+  cashSessionId: number;
+  idempotencyKey: string;
+  lines: readonly SaleLine[];
+  payments: readonly PaymentAllocationInput[];
+}): Record<string, unknown> {
+  return {
+    locationId: input.locationId,
+    cashSessionId: input.cashSessionId,
+    idempotencyKey: input.idempotencyKey,
+    lines: input.lines.map((line) => ({
+      itemId: line.item.id,
+      qtyExact: canonicalQuantity(line.qtyExact),
+      unitPriceMinor: canonicalMoneyMinor(line.unitPriceMinor),
+      discountPercentExact: canonicalPercent(line.discountPercentExact),
+    })),
+    payments: input.payments.map((payment) => ({
+      channelCode: payment.channelCode,
+      amountMinor: canonicalMoneyMinor(payment.amountMinor),
+      ...(payment.bankId === undefined ? {} : { bankId: payment.bankId }),
+    })),
+  };
 }
 
 /**

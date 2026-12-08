@@ -24,13 +24,6 @@
     },
     {
       "rule": "no-implicit-factor-100",
-      "path": "src/client/screens/kasir-model.ts",
-      "fingerprint": "03bfe79ec4dd89b91856ca6b54770100ad58ae17",
-      "snippet": "return line.qty * line.unitPrice * (1 - line.discountPercent / 100);",
-      "note": "legacy cashier client float math; client cutover owned by slice EM-4, server exact totals become authoritative"
-    },
-    {
-      "rule": "no-implicit-factor-100",
       "path": "src/db/receivables-migration.ts",
       "fingerprint": "f07239b0b2d9f1d55b303f77474694c69d910260",
       "snippet": "CAST(rd.original_amount_minor AS REAL) / 100.0 AS original_amount,",

@@ -60,12 +60,12 @@ export interface PaymentEvidenceTarget {
   allocationId: string;
   channelCode: string;
   channelName: string;
-  amount: number;
+  amountMinor: string;
 }
 
 interface PaymentLike {
   channelCode: string;
-  amount: number;
+  amountMinor: string;
 }
 
 export function emptyEvidenceState(allocationId: string): EvidenceUploadState {
@@ -96,12 +96,12 @@ export function buildPaymentEvidenceTargets(
   payments.forEach((payment, index) => {
     const allocationId = paymentAllocationIds[index];
     const channel = byCode.get(payment.channelCode);
-    if (allocationId === undefined || channel === undefined || channel.affectsCashDrawer || payment.amount <= 0) return;
+    if (allocationId === undefined || channel === undefined || channel.affectsCashDrawer || BigInt(payment.amountMinor) <= 0n) return;
     targets.push({
       allocationId: String(allocationId),
       channelCode: channel.code,
       channelName: channel.name,
-      amount: payment.amount,
+      amountMinor: payment.amountMinor,
     });
   });
   return targets;

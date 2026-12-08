@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { attachmentBytesUrl, createAttachment } from '../api.ts';
-import { rupiah } from '../format.ts';
+import { rupiahExactMinor } from '../format.ts';
 import type { AttachmentCaptureSource } from '../types.ts';
 import {
   AttachmentNormalizationError,
@@ -215,7 +215,7 @@ export function AttachmentEvidencePanel({ targets, canUpload, csrfToken }: {
           <div className="attachment-target-copy">
             <div className="attachment-target-heading">
               <strong>{target.channelName}</strong>
-              <span>{rupiah(target.amount)}</span>
+              <span>{rupiahExactMinor(target.amountMinor)}</span>
               <span className="muted">Alokasi #{target.allocationId}</span>
             </div>
             <p className="attachment-privacy-warning">Foto hanya area bukti pembayaran; hindari wajah/nomor HP yang tidak perlu.</p>

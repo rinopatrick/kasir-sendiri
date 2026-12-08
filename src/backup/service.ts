@@ -85,6 +85,16 @@ function sqlitePathLiteral(path: string): string {
   if (path.includes('\0')) fail('invalid_backup_path', 'backup path must not contain NUL');
   return `'${path.replace(/'/g, "''")}'`;
 }
+export function createSqliteSnapshotFile(db: DatabaseSync, snapshotPath: string): Uint8Array {
+  try {
+    writeFileSync(snapshotPath, new Uint8Array(), { flag: 'wx', mode: 0o600 });
+    db.exec(`VACUUM INTO ${sqlitePathLiteral(snapshotPath)}`);
+    return readFileSync(snapshotPath);
+  } catch (error) {
+    rmSync(snapshotPath, { force: true });
+    throw error;
+  }
+}
 function nowIso(): string {
   return new Date().toISOString();
 }
@@ -182,9 +192,7 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
   const snapshotPath = join(directory, `${id}.sqlite`);
   const manifestPath = join(directory, `${id}.manifest.json`);
   try {
-    writeFileSync(snapshotPath, new Uint8Array(), { flag: 'wx', mode: 0o600 });
-    db.exec(`VACUUM INTO ${sqlitePathLiteral(snapshotPath)}`);
-    const bytes = readFileSync(snapshotPath);
+    const bytes = createSqliteSnapshotFile(db, snapshotPath);
     const snapshotSha256 = sha256(bytes);
     const manifest = {
       formatVersion: 1, backupId: id, installationId: installId, createdAt, kind,
@@ -277,8 +285,12 @@ export function runRestoreFileDrill(
     if (sha256Text(backup.manifestJson) !== backup.manifestSha256) fail('manifest_hash_mismatch', 'backup manifest hash mismatch; metadata may have been modified');
     if (readFileSync(canonicalExistingLocalPath(backup.manifestPath), 'utf8') !== backup.manifestJson) fail('manifest_file_mismatch', 'backup manifest file does not match inventory metadata');
     manifest = JSON.parse(backup.manifestJson) as typeof manifest;
+    if (manifest.formatVersion === 2) {
+      failedDrill(db, actor, backup, 'protected manifest v2 requires the protected restore drill harness; legacy plaintext drill is refused', true);
+    }
     assertBackupCompatibility(manifest, { schemaVersion: SCHEMA_VERSION, appVersion });
   } catch (error) {
+    if (error instanceof BackupError && error.code === 'drill_failed') throw error;
     failedDrill(db, actor, backup, error instanceof Error ? error.message : String(error), true);
   }
   const scratchDir = prepareContainedDirectory(options.scratchRoot, `drill-${randomUUID()}`);
@@ -349,6 +361,18 @@ export function prepareRestoreIncarnation(
   if (sha256Text(backup.manifestJson) !== backup.manifestSha256 || readFileSync(canonicalExistingLocalPath(backup.manifestPath), 'utf8') !== backup.manifestJson) {
     writeBackupAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason: 'backup manifest metadata or artifact no longer matches' });
     fail('manifest_mismatch', 'backup manifest metadata or artifact no longer matches');
+  }
+  let manifestFormatVersion: number | null = null;
+  try {
+    const parsed = JSON.parse(backup.manifestJson) as { formatVersion?: unknown };
+    manifestFormatVersion = typeof parsed.formatVersion === 'number' ? parsed.formatVersion : null;
+  } catch {
+    manifestFormatVersion = null;
+  }
+  if (manifestFormatVersion === 2) {
+    const reason = 'protected manifest v2 requires the protected authenticity verification and protected restore drill harness; legacy restore preparation is refused';
+    writeBackupAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason });
+    fail('protected_drill_required', reason);
   }
   const passingDrill = db.prepare("SELECT 1 AS found FROM backup_verifications WHERE backup_id=? AND verification_kind='restore_file_drill' AND result='pass' ORDER BY id DESC LIMIT 1").get(backup.id);
   if (!passingDrill) {

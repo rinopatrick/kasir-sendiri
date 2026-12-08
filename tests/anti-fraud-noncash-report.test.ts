@@ -30,7 +30,7 @@ test('non-cash claim report is read-only claim evidence with exact totals and im
   const actor = postingActorContext(db, testActor([], { id: 'owner', deviceId: 'dev-owner', sessionId: 'ses-owner' }), 1);
   const report = readNonCashClaimReport(db, { actorContext: actor, from: '2020-01-01', to: '2099-01-01' });
   assert.equal(report.rows.length, 2);
-  assert.equal(report.rows[0]?.claimState, 'unverified_claim');
+  assert.equal(report.rows[0]?.claimState, 'unverified_external_claim');
   assert.equal(report.rows[0]?.amountMinor, '1200000');
   assert.equal(report.rows[0]?.bankLabel, 'Bank Lama');
   assert.equal(report.totals.amountMinor, '1700000');

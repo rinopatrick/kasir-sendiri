@@ -11,7 +11,7 @@ export interface NonCashClaimReportRow {
   bankId: number | null;
   bankLabel: string | null;
   amountMinor: string;
-  claimState: 'unverified_claim';
+  claimState: 'unverified_external_claim';
 }
 
 export interface NonCashClaimReport {
@@ -53,7 +53,7 @@ export function readNonCashClaimReport(db: DatabaseSync, input: {
     bankId: row.bank_id === null ? null : Number(row.bank_id),
     bankLabel: canReadBank && row.bank_name !== null ? String(row.bank_name) : null,
     amountMinor: BigInt(row.amount_minor as bigint).toString(10),
-    claimState: 'unverified_claim' as const,
+    claimState: 'unverified_external_claim' as const,
   }));
   let total = 0n;
   for (const row of rows) total += BigInt(row.amountMinor);

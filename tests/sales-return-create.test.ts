@@ -124,3 +124,22 @@ test('cash return reversal reverses whole document and restores exact drawer cas
   assert.equal((db.prepare('SELECT COUNT(*) AS c FROM sales_return_reversals').get() as {c:number}).c, 1);
   assert.throws(() => reverseSalesReturn(db, created.returnId, { idempotencyKey: 'rv-2', reason: 'lagi' }, policy, ownerContext), /already reversed/);
 });
+
+
+test('refund and reversal keep exact scale-6 inventory quantity authority end to end', () => {
+  const { db, ownerContext, session, sale, saleMovementId, cashAllocationId } = fixture();
+  const input = { idempotencyKey: 'ret-exact-qty', receiptMode: 'anchored' as const, referenceSaleRef: sale.refId, locationId: 1, cashSessionId: session.sessionId, reasonCategory: 'other' as const, reasonNote: 'exact qty', lines: [{ originalMovementId: saleMovementId, qty: '1.000001', condition: 'sellable' as const }], refund: { channelCode: 'cash', originalPaymentAllocationId: cashAllocationId } };
+  const created = createSalesReturn(db, input, policy, ownerContext);
+  const original = db.prepare("SELECT qty_scaled FROM movements WHERE note LIKE 'sales_return:%' ORDER BY id DESC LIMIT 1").get() as { qty_scaled: bigint | number | null };
+  assert.equal(String(original.qty_scaled), '1000001', 'restock movement must carry the exact scale-6 authority');
+  const reversed = reverseSalesReturn(db, created.returnId, { idempotencyKey: 'rv-exact-qty', reason: 'exact reversal' }, policy, ownerContext);
+  assert.equal(reversed.inventoryReversalMovementIds.length, 1);
+  const inverse = db.prepare('SELECT qty_scaled FROM movements WHERE id = ?').get(reversed.inventoryReversalMovementIds[0]) as { qty_scaled: bigint | number | null };
+  assert.equal(String(inverse.qty_scaled), '-1000001', 'inverse movement must be derived from exact return quantity, not REAL');
+  const chain = db.prepare('SELECT COALESCE(SUM(qty_scaled), 0) AS total FROM movements WHERE id IN (?, ?)').get(
+    Number((db.prepare('SELECT inventory_movement_id AS id FROM sales_return_lines WHERE return_id = ?').get(created.returnId) as { id: number }).id),
+    reversed.inventoryReversalMovementIds[0],
+  ) as { total: bigint | number };
+  assert.equal(String(chain.total), '0', 'exact return plus inverse quantities cancel without float arithmetic');
+  db.close();
+});

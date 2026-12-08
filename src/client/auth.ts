@@ -29,7 +29,7 @@ export const CLIENT_MODULES: readonly ClientModule[] = Object.freeze([
   Object.freeze({ href: '#/piutang' as const, label: 'Piutang', permissions: Object.freeze(['piutang.reminder.view']) }),
   Object.freeze({ href: '#/pelanggan' as const, label: 'Pelanggan', permissions: Object.freeze(['customer.read']) }),
   Object.freeze({ href: '#/retur' as const, label: 'Retur', permissions: Object.freeze(['sales_return.read', 'sales_return.create']) }),
-  Object.freeze({ href: '#/admin/retur' as const, label: 'Retur Admin', permissions: Object.freeze(['sales_return.read']) }),
+  Object.freeze({ href: '#/admin/retur' as const, label: 'Retur Admin', permissions: Object.freeze(['sales_return.claim.read']) }),
   Object.freeze({ href: '#/admin/users' as const, label: 'Pengguna', permissions: Object.freeze(['auth.user.read']) }),
   Object.freeze({ href: '#/admin/roles' as const, label: 'Peran', permissions: Object.freeze(['auth.role.read']) }),
   Object.freeze({ href: '#/admin/policies' as const, label: 'Kebijakan', permissions: Object.freeze(['auth.policy.read']) }),

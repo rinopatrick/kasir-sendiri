@@ -104,8 +104,9 @@ test('operational missing evidence uses authoritative exact minor strings and ex
     assert.equal(rows[0].amountMinor,'12345');
     assert.equal(rows[1].amountMinor,EXACT_HUGE_MINOR);
     for(const row of rows){
-      assert.match(row.amountMinor,/^\d+$/);
-      assert.deepEqual(Object.keys(row).sort(),['actorUserId','allocationId','amountMinor','channelCode','channelName','deviceId','locationId','saleCreatedAt','saleRef'].sort());
+      assert.equal(row.amountUnknown,false);
+      assert.match(row.amountMinor ?? '',/^\d+$/);
+      assert.deepEqual(Object.keys(row).sort(),['actorUserId','allocationId','amountMinor','amountUnknown','channelCode','channelName','deviceId','legacyAmountDisplay','locationId','saleCreatedAt','saleRef'].sort());
       assert.equal('fraudVerdict' in row,false);
       assert.equal('settlementStatus' in row,false);
       assert.equal('clearingState' in row,false);

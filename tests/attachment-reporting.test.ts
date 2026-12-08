@@ -57,7 +57,8 @@ test('payment evidence reports expose missing non-cash operational exceptions du
   assert.equal(missing[0].saleRef,'sale-missing');
   assert.equal(missing[0].channelCode,'qris');
   assert.equal(missing[0].channelName,'QRIS');
-  assert.equal(missing[0].amountMinor,'12345');
+  assert.equal(missing[0].amountMinor,null);
+  assert.equal(missing[0].amountUnknown,true);
   assert.equal(missing[0].actorUserId,'cashier-a');
   assert.equal(missing[0].deviceId,'dev-a');
   assert.equal(missing[0].locationId,1);
@@ -77,7 +78,8 @@ test('payment evidence reports expose missing non-cash operational exceptions du
   assert.equal(queue[0].uploadedBy,'cashier-a');
   assert.equal(queue[0].uploadedDeviceId,'dev-a');
   assert.equal(queue[0].target.saleRef,'sale-dup-a');
-  assert.equal(queue[0].target.amountMinor,'20000');
+  assert.equal(queue[0].target.amountMinor,null);
+  assert.equal(queue[0].target.amountUnknown,true);
   assert.equal(queue[0].duplicateAcrossTargets,true);
   assert.equal('originalFilename' in queue[0],false);
 
@@ -91,5 +93,32 @@ test('payment evidence reports expose missing non-cash operational exceptions du
 
   assert.deepEqual(missingPaymentEvidence(f.db,{locationIds:[2]}).map((row)=>row.allocationId),['51']);
   assert.deepEqual(missingPaymentEvidence(f.db,{locationIds:[]}),[]);
+ }finally{cleanup(f.db,f.dataRoot)}
+});
+
+
+test('legacy imprecise payment amounts stay unknown while exact evidence remains authoritative',()=>{
+ const f=fixture();
+ try{
+  f.db.exec(`
+   INSERT INTO sale_documents(ref_id,idempotency_key,location_id,cash_session_id,total,total_paid,change_amount,actor_id,device_id,created_at) VALUES
+    ('sale-legacy-edge','sk-legacy-edge',1,1,123.456789,123.456789,0,'cashier-a','dev-a','2026-01-01T10:05:00.000Z'),
+    ('sale-exact-edge','sk-exact-edge',1,1,200,200,0,'cashier-a','dev-a','2026-01-01T10:06:00.000Z');
+   INSERT INTO payment_allocations(id,sale_ref,channel_code,bank_id,amount,idempotency_key,created_at) VALUES
+    (61,'sale-legacy-edge','qris',NULL,123.456789,'pa-legacy-edge','2026-01-01T10:05:01.000Z'),
+    (62,'sale-exact-edge','qris',NULL,200,'pa-exact-edge','2026-01-01T10:06:01.000Z');
+   INSERT INTO fraud_sale_payment_evidence(allocation_id,sale_ref,channel_code,bank_id,amount_minor,posted_requires_bank,posted_affects_cash_drawer,evidence_schema_version) VALUES
+    (62,'sale-exact-edge','qris',NULL,20000,0,0,1);
+  `);
+  const rows=missingPaymentEvidence(f.db,{locationIds:[1]});
+  const legacy=rows.find((row)=>row.allocationId==='61');
+  assert.ok(legacy);
+  assert.equal(legacy.amountMinor,null);
+  assert.equal(legacy.amountUnknown,true);
+  assert.equal(legacy.legacyAmountDisplay,'123.456789');
+  const exact=rows.find((row)=>row.allocationId==='62');
+  assert.ok(exact);
+  assert.equal(exact.amountMinor,'20000');
+  assert.equal(exact.amountUnknown,false);
  }finally{cleanup(f.db,f.dataRoot)}
 });

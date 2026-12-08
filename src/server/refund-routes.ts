@@ -387,8 +387,8 @@ export function refundRoutes(): RouteDefinition[] {
     { method: 'POST', path: '/api/sales-returns', permission: 'sales_return.create', auth: 'required', csrf: true, location: createLocationSelector, handler: handleCreate },
     { method: 'GET', path: '/api/sales-returns', permission: 'sales_return.read', auth: 'required', csrf: false, location: readLocationSelector, handler: handleListReturns },
     { method: 'GET', path: '/api/sales-returns/:id', permission: 'sales_return.read', auth: 'required', csrf: false, location: returnLocationSelector, handler: handleReturnDetail },
-    { method: 'POST', path: '/api/sales-returns/:id/reversal', permission: 'sales_return.reverse', alternativePermissions: ['sales_return.read'], auth: 'required', csrf: true, location: returnLocationSelector, handler: handleReverse },
-    { method: 'GET', path: '/api/refund-repayment-claims', permission: 'sales_return.read', auth: 'required', csrf: false, location: readLocationSelector, handler: handleListClaims },
-    { method: 'POST', path: '/api/refund-repayment-claims/:id/verify', permission: 'sales_return.claim.verify', alternativePermissions: ['sales_return.read'], auth: 'required', csrf: true, location: claimLocationSelector, handler: handleVerifyClaim },
+    { method: 'POST', path: '/api/sales-returns/:id/reversal', permission: 'sales_return.reverse', auth: 'required', csrf: true, location: returnLocationSelector, handler: handleReverse },
+    { method: 'GET', path: '/api/refund-repayment-claims', permission: 'sales_return.claim.read', auth: 'required', csrf: false, location: readLocationSelector, handler: handleListClaims },
+    { method: 'POST', path: '/api/refund-repayment-claims/:id/verify', permission: 'sales_return.claim.verify', auth: 'required', csrf: true, location: claimLocationSelector, handler: handleVerifyClaim },
   ];
 }

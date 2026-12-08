@@ -202,7 +202,7 @@ test('cash return create is exact idempotent and returnable read exposes fixed w
   assert.equal(returnable.json.sale.totalMinor, '2400000');
 });
 
-function insertRoleUser(db: DatabaseSync, id: string, username: string, roleKey: 'cashier' | 'admin' | 'owner', password = 'operational test password') {
+function insertRoleUser(db: DatabaseSync, id: string, username: string, roleKey: string, password = 'operational test password') {
   const role = db.prepare('SELECT id FROM auth_roles WHERE key = ?').get(roleKey) as { id: string };
   db.prepare("INSERT INTO auth_users(id,username,display_name,status,password_verifier,pin_enabled,must_change_password,location_scope_mode,auth_version) VALUES(?,?,?,'active',?,0,0,'all',1)")
     .run(id, username, username, hashPassword(password));
@@ -413,4 +413,57 @@ test('refund routes enforce PIN scope remote restriction cross-location bounds a
   assert.equal(cashierCreate.json.approvalRequest.payload.lines[0].qty, '1.000000');
   assert.equal(JSON.stringify(cashierCreate.json.approvalRequest).includes('cost'), false);
   assert.equal(JSON.stringify(cashierCreate.json.approvalRequest).includes('code'), false);
+});
+
+
+test('claim review permission is split from cashier return read and mutation routes have no read alternative', async (t) => {
+  const { db, server, port, auth, sale, saleMovementId, qrisAllocationId } = await saleFixture();
+  t.after(async () => { await close(server); db.close(); });
+  const created = await call(port, 'POST', '/api/sales-returns', {
+    ...validCreateBody(), idempotencyKey: 'ret-claim-acl', referenceSaleRef: sale.refId, cashSessionId: undefined,
+    lines: [{ originalMovementId: saleMovementId, qty: '1.000000', condition: 'sellable' }],
+    refund: { channelCode: 'qris', bankId: 1, originalPaymentAllocationId: qrisAllocationId },
+  }, auth);
+  assert.equal(created.status, 201, JSON.stringify(created.json));
+  db.prepare("INSERT INTO auth_roles(id,key,name,description,system,active) VALUES ('role-return-readonly','return-readonly','Return Readonly','fixture custom read-only role',0,1)").run();
+  db.prepare("INSERT INTO auth_role_permissions(role_id,permission_key,effect) VALUES ('role-return-readonly','sales_return.read','allow')").run();
+  insertRoleUser(db, 'usr-cashier-claim-acl', 'cashier-claim-acl', 'cashier');
+  insertRoleUser(db, 'usr-admin-claim-acl', 'admin-claim-acl', 'admin');
+  insertRoleUser(db, 'usr-return-readonly-acl', 'return-readonly-acl', 'return-readonly');
+  const cashier = await loginRoleUser(port, auth, 'cashier-claim-acl');
+  const admin = await loginRoleUser(port, auth, 'admin-claim-acl');
+  const readonly = await loginRoleUser(port, auth, 'return-readonly-acl');
+
+  const cashierClaims = await call(port, 'GET', '/api/refund-repayment-claims?locationId=1', undefined, cashier);
+  assert.equal(cashierClaims.status, 403, 'cashier create/read context must not expose sensitive claim review queue');
+  const cashierDetail = await call(port, 'GET', `/api/sales-returns/${created.json.returnId}`, undefined, cashier);
+  assert.equal(cashierDetail.status, 200, JSON.stringify(cashierDetail.json));
+  assert.equal(cashierDetail.json.claim, null, 'cashier return detail must redact sensitive claim evidence');
+  const adminClaims = await call(port, 'GET', '/api/refund-repayment-claims?locationId=1', undefined, admin);
+  assert.equal(adminClaims.status, 200, JSON.stringify(adminClaims.json));
+  assert.equal(adminClaims.json.items.length, 1, 'admin seed must retain backoffice claim review access');
+  const ownerClaims = await call(port, 'GET', '/api/refund-repayment-claims?locationId=1', undefined, auth);
+  assert.equal(ownerClaims.status, 200, 'owner template must retain sensitive claim review access');
+  const readonlyDetail = await call(port, 'GET', `/api/sales-returns/${created.json.returnId}`, undefined, readonly);
+  assert.equal(readonlyDetail.status, 200, 'custom read-only actor may read return operational context');
+  assert.equal(readonlyDetail.json.claim, null, 'custom read-only actor must not receive sensitive claim evidence');
+  const readonlyClaims = await call(port, 'GET', '/api/refund-repayment-claims?locationId=1', undefined, readonly);
+  assert.equal(readonlyClaims.status, 403, 'custom read-only actor is denied sensitive claim queue');
+
+  const { refundRoutes } = await import('../src/server/refund-routes.ts');
+  const reversalRoute = refundRoutes().find((route) => route.path === '/api/sales-returns/:id/reversal');
+  const verifyRoute = refundRoutes().find((route) => route.path === '/api/refund-repayment-claims/:id/verify');
+  assert.deepEqual(reversalRoute?.alternativePermissions ?? [], []);
+  assert.deepEqual(verifyRoute?.alternativePermissions ?? [], []);
+
+  const reversalDenied = await call(port, 'POST', `/api/sales-returns/${created.json.returnId}/reversal`, { idempotencyKey: 'rv-readonly-negative', reason: 'read-only attempt' }, cashier);
+  assert.equal(reversalDenied.status, 403);
+  const readonlyReversalDenied = await call(port, 'POST', `/api/sales-returns/${created.json.returnId}/reversal`, { idempotencyKey: 'rv-custom-readonly-negative', reason: 'read-only attempt' }, readonly);
+  assert.equal(readonlyReversalDenied.status, 403);
+  const verifyDenied = await call(port, 'POST', `/api/refund-repayment-claims/${created.json.claim.id}/verify`, { idempotencyKey: 'verify-readonly-negative', verificationMethod: 'bank_mutation_reference', verificationReference: 'readonly', reason: 'read-only attempt' }, cashier);
+  assert.equal(verifyDenied.status, 403);
+  const readonlyVerifyDenied = await call(port, 'POST', `/api/refund-repayment-claims/${created.json.claim.id}/verify`, { idempotencyKey: 'verify-custom-readonly-negative', verificationMethod: 'bank_mutation_reference', verificationReference: 'readonly', reason: 'read-only attempt' }, readonly);
+  assert.equal(readonlyVerifyDenied.status, 403);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM sales_return_reversals').get() as { n: number }).n, 0, 'read-only reversal attempt writes no reversal facts');
+  assert.equal(String((db.prepare('SELECT status FROM refund_repayment_claims WHERE id = ?').get(created.json.claim.id) as { status: string }).status), 'unverified', 'read-only verify attempt does not mutate claim');
 });

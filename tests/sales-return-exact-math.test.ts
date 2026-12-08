@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeReturnLineComputation, parseQuantityText, quantityText, scaledUnitsFromDecimalText } from '../src/sales-returns/exact-math.ts';
+import { computeReturnLineComputation, legacyQuantityNumber, parseQuantityText, quantityText, scaledUnitsFromDecimalText } from '../src/sales-returns/exact-math.ts';
 import type { OriginalSaleLineEvidence } from '../src/sales-returns/types.ts';
 
 function evidence(overrides: Partial<OriginalSaleLineEvidence> = {}): OriginalSaleLineEvidence {
@@ -36,4 +36,5 @@ test('quantity and legacy precision are exact and fail closed', () => {
   assert.equal(quantityText(1_000001n), '1.000001');
   assert.equal(scaledUnitsFromDecimalText('2.5', 6, 'qty'), 2_500000n);
   assert.throws(() => scaledUnitsFromDecimalText('2.5000001', 6, 'qty'), /legacy_precision_unsupported/);
+  assert.throws(() => legacyQuantityNumber(9_007_199_254_740_991n), /cannot be represented in legacy movement projection/, 'finite-but-inexact REAL projections must fail closed');
 });

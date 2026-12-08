@@ -243,6 +243,8 @@ export interface AttachmentEvidenceTargetRef {
   channelCode: string | null;
   channelName: string | null;
   amountMinor: string | null;
+  amountUnknown: boolean;
+  legacyAmountDisplay: string | null;
 }
 
 export interface AttachmentEvidenceReportItem {
@@ -266,7 +268,9 @@ export interface AttachmentMissingEvidenceRow {
   saleRef: string;
   channelCode: string;
   channelName: string | null;
-  amountMinor: string;
+  amountMinor: string | null;
+  amountUnknown: boolean;
+  legacyAmountDisplay: string | null;
   saleCreatedAt: string;
   actorUserId: string;
   deviceId: string;

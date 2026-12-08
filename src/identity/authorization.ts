@@ -71,6 +71,8 @@ const ADMIN_PERMISSIONS = [
   'customer.credit_policy.write',
   'customer.credit_hold.write',
   'customer.credit_evaluation.create',
+  'sales_return.read',
+  'sales_return.claim.read',
 ] as const;
 
 const CASHIER_PERMISSIONS = [

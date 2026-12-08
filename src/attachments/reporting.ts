@@ -24,6 +24,8 @@ export interface PaymentEvidenceTargetRef {
   channelCode: string | null;
   channelName: string | null;
   amountMinor: string | null;
+  amountUnknown: boolean;
+  legacyAmountDisplay: string | null;
 }
 
 export interface MissingPaymentEvidenceRow {
@@ -31,7 +33,9 @@ export interface MissingPaymentEvidenceRow {
   saleRef: string;
   channelCode: string;
   channelName: string | null;
-  amountMinor: string;
+  amountMinor: string | null;
+  amountUnknown: boolean;
+  legacyAmountDisplay: string | null;
   saleCreatedAt: string;
   actorUserId: string;
   deviceId: string;
@@ -102,7 +106,8 @@ interface MissingRow extends Record<string, unknown> {
   sale_ref: string;
   channel_code: string;
   channel_name: string | null;
-  amount_minor: string;
+  amount_minor: string | null;
+  legacy_amount_display: string | null;
   sale_created_at: string;
   actor_id: string;
   device_id: string;
@@ -120,7 +125,7 @@ export function missingPaymentEvidence(db: DatabaseSync, scope: PaymentEvidenceR
   if (locationIds.length === 0) return [];
   const rows = db.prepare(`
     SELECT pa.id AS allocation_id, pa.sale_ref, pa.channel_code, pc.name AS channel_name,
-      CAST(COALESCE(fpe.amount_minor, CAST(ROUND(pa.amount * 100) AS INTEGER)) AS TEXT) AS amount_minor,
+      CAST(fpe.amount_minor AS TEXT) AS amount_minor, CAST(pa.amount AS TEXT) AS legacy_amount_display,
       sd.created_at AS sale_created_at, sd.actor_id, sd.device_id, sd.location_id
     FROM payment_allocations pa
     JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
@@ -144,7 +149,9 @@ export function missingPaymentEvidence(db: DatabaseSync, scope: PaymentEvidenceR
     saleRef: String(row.sale_ref),
     channelCode: String(row.channel_code),
     channelName: row.channel_name === null ? null : String(row.channel_name),
-    amountMinor: String(row.amount_minor),
+    amountMinor: row.amount_minor === null ? null : String(row.amount_minor),
+    amountUnknown: row.amount_minor === null,
+    legacyAmountDisplay: row.legacy_amount_display === null ? null : String(row.legacy_amount_display),
     saleCreatedAt: String(row.sale_created_at),
     actorUserId: String(row.actor_id),
     deviceId: String(row.device_id),
@@ -172,6 +179,7 @@ interface EvidenceRow extends Record<string, unknown> {
   channel_code: string | null;
   channel_name: string | null;
   amount_minor: string | null;
+  legacy_amount_display: string | null;
   doc_sale_ref: string | null;
 }
 
@@ -181,7 +189,7 @@ function evidenceSelect(locationIds: readonly number[]): string {
       a.capture_source, a.uploaded_at, a.uploaded_by, a.uploaded_device_id, a.location_id,
       l.object_type, l.object_id, l.purpose,
       pa.sale_ref AS pa_sale_ref, pa.id AS pa_id, pa.channel_code, pc.name AS channel_name,
-      CAST(COALESCE(fpe.amount_minor, CAST(ROUND(pa.amount * 100) AS INTEGER)) AS TEXT) AS amount_minor,
+      CAST(fpe.amount_minor AS TEXT) AS amount_minor, CAST(pa.amount AS TEXT) AS legacy_amount_display,
       sd.ref_id AS doc_sale_ref
     FROM attachments a
     JOIN attachment_links l ON l.attachment_id = a.id
@@ -203,6 +211,8 @@ function targetRef(row: EvidenceRow): PaymentEvidenceTargetRef {
     channelCode: row.channel_code === null ? null : String(row.channel_code),
     channelName: row.channel_name === null ? null : String(row.channel_name),
     amountMinor: row.amount_minor === null ? null : String(row.amount_minor),
+    amountUnknown: row.amount_minor === null,
+    legacyAmountDisplay: row.legacy_amount_display === null ? null : String(row.legacy_amount_display),
   };
 }
 

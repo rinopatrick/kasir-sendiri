@@ -63,6 +63,12 @@ export function computeReturnLineComputation(args: {
   return { qtyScaled: qty, qtyText: quantityText(qty), grossReversalMinor, discountReversalMinor, refundMinor, costReversalMinor };
 }
 
-export function canonicalLongDecimalText(value: number | string): string {
-  return exactDecimalToString(parseExactDecimal(value));
+export function legacyQuantityNumber(qtyScaled: bigint): number {
+  const text = quantityText(qtyScaled);
+  const numeric = Number(text);
+  const canonicalInput = text.replace(/0+$/, '').replace(/\.$/, '');
+  if (!Number.isFinite(numeric) || exactDecimalToString(parseExactDecimal(numeric)) !== canonicalInput) {
+    throw new Error('return qty cannot be represented in legacy movement projection');
+  }
+  return numeric;
 }

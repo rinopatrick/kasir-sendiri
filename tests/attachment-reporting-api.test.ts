@@ -106,7 +106,9 @@ test('payment evidence report route is owner permissioned scoped exact and denie
     const before = await call(port, 'GET', '/api/attachment-reports/payment-evidence', undefined, owner);
     assert.equal(before.status, 200, before.text);
     assert.deepEqual(before.json.missingPaymentEvidence.map((row: any) => row.allocationId), ['91']);
-    assert.equal(before.json.missingPaymentEvidence[0].amountMinor, '10000');
+    assert.equal(before.json.missingPaymentEvidence[0].amountMinor, null);
+    assert.equal(before.json.missingPaymentEvidence[0].amountUnknown, true);
+    assert.equal(before.json.missingPaymentEvidence[0].legacyAmountDisplay, '100.0');
     assert.equal(before.json.unreviewedEvidence.length, 0);
 
     const created = await call(port, 'POST', '/api/attachments', upload(), owner);
@@ -118,7 +120,8 @@ test('payment evidence report route is owner permissioned scoped exact and denie
     assert.equal(after.json.unreviewedEvidence.length, 1);
     assert.equal(after.json.unreviewedEvidence[0].attachmentId, created.json.attachmentId);
     assert.equal(after.json.unreviewedEvidence[0].target.saleRef, 'sale-report-api');
-    assert.equal(after.json.unreviewedEvidence[0].target.amountMinor, '10000');
+    assert.equal(after.json.unreviewedEvidence[0].target.amountMinor, null);
+    assert.equal(after.json.unreviewedEvidence[0].target.amountUnknown, true);
     assert.equal(JSON.stringify(after.json).includes('bukti.png'), false);
 
     const audit = db.prepare("SELECT object_id,after_json FROM audit_events WHERE action='attachment.read_metadata' ORDER BY id DESC LIMIT 1").get() as { object_id: string | null; after_json: string } | undefined;

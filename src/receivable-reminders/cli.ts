@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { applyMigrations } from '../db/schema.ts';
+import { openDurableKasirDatabase } from '../db/durability.ts';
 import { runExternalReminderDelivery, type DeliveryRunResult } from './service.ts';
 import type { ReminderRecipient } from './store.ts';
 import { sendTelegramMessage, telegramSenderFromEnv as telegramSenderFromEnvImpl } from './telegram.ts';
@@ -49,10 +50,10 @@ export async function runReminderCliDatabase(db: DatabaseSync, input: {
 
 export async function executeReminderCli(args: readonly string[]): Promise<number> {
   const options = parseReminderCliArgs(args);
-  const db = new DatabaseSync(options.dbPath);
+  const durable = openDurableKasirDatabase(options.dbPath);
   try {
-    applyMigrations(db);
-    const result = await runReminderCliDatabase(db, { triggerType: 'scheduled' });
+    applyMigrations(durable.db);
+    const result = await runReminderCliDatabase(durable.db, { triggerType: 'scheduled' });
     console.log(JSON.stringify({
       status: result.summary.status,
       businessDate: result.summary.businessDate,
@@ -64,7 +65,7 @@ export async function executeReminderCli(args: readonly string[]): Promise<numbe
     }));
     return result.exitCode;
   } finally {
-    db.close();
+    durable.close();
   }
 }
 

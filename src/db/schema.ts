@@ -12,6 +12,7 @@ import { applyRefundReturnMigration } from './refund-return-migration.ts';
 
 import { applyFraudMigration } from './fraud-migration.ts';
 import { applyBackupSubstrateMigration } from './backup-substrate-migration.ts';
+import { withSqliteBusyRetry } from './durability.ts';
 
 export const SCHEMA_VERSION = 19;
 
@@ -657,10 +658,14 @@ function userVersion(db: DatabaseSync): number {
 }
 
 export function applyMigrations(db: DatabaseSync, targetVersion: number = SCHEMA_VERSION): void {
+  withSqliteBusyRetry(() => applyMigrationsOnce(db, targetVersion));
+}
+
+function applyMigrationsOnce(db: DatabaseSync, targetVersion: number): void {
   if (!Number.isInteger(targetVersion) || targetVersion < 1 || targetVersion > SCHEMA_VERSION) {
     throw new Error(`invalid migration target version: ${String(targetVersion)}`);
   }
-  db.exec('PRAGMA busy_timeout = 1000');
+  db.exec('PRAGMA busy_timeout = 5000');
   const currentVersion = userVersion(db);
   if (currentVersion > targetVersion) throw new Error(`database schema ${currentVersion} is newer than migration target ${targetVersion}`);
   if (currentVersion === targetVersion) {

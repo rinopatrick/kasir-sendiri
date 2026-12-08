@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { applyMigrations } from '../db/schema.ts';
+import { openDurableKasirDatabase } from '../db/durability.ts';
 import { seedIdentityRoles } from '../identity/authorization.ts';
 import { loginWithPassword, logout, resolveSession } from '../identity/session-service.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
@@ -141,15 +142,15 @@ export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions
 
 export function executeBackupCli(args: readonly string[]): number {
   const options = parseBackupCliArgs(args);
-  const db = new DatabaseSync(options.dbPath);
+  const durable = openDurableKasirDatabase(options.dbPath);
   try {
-    applyMigrations(db);
-    seedIdentityRoles(db);
-    const result = runBackupOperatorCli(db, options);
+    applyMigrations(durable.db);
+    seedIdentityRoles(durable.db);
+    const result = runBackupOperatorCli(durable.db, options);
     console.log(JSON.stringify(result));
     return 0;
   } finally {
-    db.close();
+    durable.close();
   }
 }
 

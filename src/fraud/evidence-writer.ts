@@ -1,9 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext } from '../identity/types.ts';
+import { parseMoneyMinorString, parsePercentString, parseQuantityString } from '../lib/exact-values.ts';
+import { assertSqliteInt64Range } from '../lib/sqlite-bigint.ts';
 import {
   legacyMajorRupiahEvidenceToMoneyMinor,
-  legacyPercentEvidenceToPercentRate,
   legacyQuantityEvidenceToQuantity,
 } from './exact-evidence.ts';
 
@@ -11,9 +12,9 @@ export interface FraudSaleLineCaptureInput {
   movementId: number;
   saleRef: string;
   itemId: number;
-  qty: number;
-  unitPrice: number;
-  discountPercent?: number;
+  qty: string;
+  unitPriceMinor: string;
+  discountPercent?: string;
 }
 
 export interface FraudSalePaymentCaptureInput {
@@ -21,7 +22,7 @@ export interface FraudSalePaymentCaptureInput {
   saleRef: string;
   channelCode: string;
   bankId?: number;
-  amount: number;
+  amountMinor: string;
 }
 
 export function captureSaleLineEvidence(db: DatabaseSync, input: FraudSaleLineCaptureInput): void {
@@ -36,10 +37,10 @@ export function captureSaleLineEvidence(db: DatabaseSync, input: FraudSaleLineCa
     input.movementId,
     input.saleRef,
     input.itemId,
-    legacyQuantityEvidenceToQuantity(input.qty, 'sale line qty').units,
+    assertSqliteInt64Range(parseQuantityString(input.qty).units, 'sale line qty'),
     legacyMajorRupiahEvidenceToMoneyMinor(item.price, 'item list price').units,
-    legacyMajorRupiahEvidenceToMoneyMinor(input.unitPrice, 'sale line unit price').units,
-    legacyPercentEvidenceToPercentRate(input.discountPercent ?? 0).units,
+    assertSqliteInt64Range(parseMoneyMinorString(input.unitPriceMinor).units, 'sale line unit price'),
+    assertSqliteInt64Range(parsePercentString(input.discountPercent ?? '0').units, 'sale line discount percent'),
     (() => {
       if (movement.unit_cost === null) return null;
       try {
@@ -62,7 +63,7 @@ export function captureSalePaymentEvidence(db: DatabaseSync, input: FraudSalePay
     input.saleRef,
     input.channelCode,
     input.bankId ?? null,
-    legacyMajorRupiahEvidenceToMoneyMinor(input.amount, 'sale payment amount').units,
+    assertSqliteInt64Range(parseMoneyMinorString(input.amountMinor).units, 'sale payment amount'),
     channel.requires_bank,
     channel.affects_cash_drawer,
   );

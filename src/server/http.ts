@@ -207,6 +207,7 @@ function exactTransferResponse<T extends { qty: number; qtyScaledUnits?: bigint 
   return { ...(publicRow as T), qtyExact, exactStatus: { qtyExact: status } };
 }
 type MovementExactProjectionInput = {
+  type?: string;
   qty: number;
   unitCost?: number | null;
   unitPrice: number | null;
@@ -220,12 +221,12 @@ type MovementExactProjectionInput = {
 };
 
 function exactQuantityFromMovement(row: MovementExactProjectionInput): { text: string | undefined; status: ExactFieldWireStatus } {
-  if (row.qtyScaledUnits !== null && row.qtyScaledUnits !== undefined) {
-    return { text: formatQuantityString(quantityFromUnits(row.qtyScaledUnits)), status: 'exact' };
-  }
   if (row.evidenceQtyUnits !== null && row.evidenceQtyUnits !== undefined) {
     const signed = row.qty < 0 ? -row.evidenceQtyUnits : row.evidenceQtyUnits;
     return { text: formatQuantityString(quantityFromUnits(signed)), status: 'exact' };
+  }
+  if (row.type !== 'sale' && row.qtyScaledUnits !== null && row.qtyScaledUnits !== undefined) {
+    return { text: formatQuantityString(quantityFromUnits(row.qtyScaledUnits)), status: 'exact' };
   }
   return { text: exactQuantityTextFromLegacy(row.qty), status: legacyProjectionStatus(row.qty, QUANTITY_SCALE) };
 }

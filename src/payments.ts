@@ -897,21 +897,23 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     });
     const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
       .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`).lastInsertRowid));
-    input.lines.forEach((line, index) => captureSaleLineEvidence(db, {
-      movementId: movementIdsByLine[index] as number,
-      saleRef: refId,
-      itemId: line.itemId,
-      qty: line.qty,
-      unitPrice: line.unitPrice,
-      ...(line.discountPercent === undefined ? {} : { discountPercent: line.discountPercent }),
-    }));
-    input.payments.forEach((payment, index) => captureSalePaymentEvidence(db, {
-      allocationId: paymentAllocationIds[index] as number,
-      saleRef: refId,
-      channelCode: payment.channelCode,
-      ...(payment.bankId === undefined ? {} : { bankId: payment.bankId }),
-      amount: payment.amount,
-    }));
+    if (input.exactInput !== undefined) {
+      input.exactInput.lines.forEach((line, index) => captureSaleLineEvidence(db, {
+        movementId: movementIdsByLine[index] as number,
+        saleRef: refId,
+        itemId: line.itemId,
+        qty: line.qty,
+        unitPriceMinor: line.unitPriceMinor,
+        ...(line.discountPercent === undefined ? {} : { discountPercent: line.discountPercent }),
+      }));
+      input.exactInput.payments.forEach((payment, index) => captureSalePaymentEvidence(db, {
+        allocationId: paymentAllocationIds[index] as number,
+        saleRef: refId,
+        channelCode: payment.channelCode,
+        ...(payment.bankId === undefined ? {} : { bankId: payment.bankId }),
+        amountMinor: payment.amountMinor,
+      }));
+    }
     writeSaleDocumentPostedAudit(db, {
       actorContext: input.actorContext,
       saleRef: refId,

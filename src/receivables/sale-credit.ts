@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { parseExactDecimal } from '../lib/exact-number.ts';
 import {
   formatMoneyMajorDecimalString,
+  formatMoneyMinorString,
   formatPercentString,
   formatQuantityString,
   parseMoneyMinorString,
@@ -117,6 +118,27 @@ export function postExactSaleDocument(
   auditContext: PostingAuditContext = {},
 ): SaleDocumentResult {
   const legacy = exactSaleInputToLegacy(input);
+  const exactLines = input.lines.map((line) => {
+    for (const key of Object.keys(line)) {
+      if (!['itemId', 'qty', 'unitPriceMinor', 'discountPercent'].includes(key)) throw new TypeError(`exact sale line contains unknown field ${key}`);
+    }
+    return {
+      itemId: line.itemId,
+      qty: formatQuantityString(parseQuantityString(line.qty)),
+      unitPriceMinor: formatMoneyMinorString(parseMoneyMinorString(line.unitPriceMinor)),
+      ...(line.discountPercent === undefined ? {} : { discountPercent: formatPercentString(parsePercentString(line.discountPercent)) }),
+    };
+  });
+  const exactPayments = input.payments.map((payment) => {
+    for (const key of Object.keys(payment)) {
+      if (!['channelCode', 'amountMinor', 'bankId'].includes(key)) throw new TypeError(`exact sale payment contains unknown field ${key}`);
+    }
+    return {
+      channelCode: payment.channelCode,
+      amountMinor: formatMoneyMinorString(parseMoneyMinorString(payment.amountMinor)),
+      ...(payment.bankId === undefined ? {} : { bankId: payment.bankId }),
+    };
+  });
   return postSaleDocument(db, {
     locationId: input.locationId,
     cashSessionId: input.cashSessionId,
@@ -131,6 +153,6 @@ export function postExactSaleDocument(
     ...(input.overrideReason === undefined ? {} : { overrideReason: input.overrideReason }),
     actorContext: input.actorContext,
     ...(input.credit === undefined ? {} : { credit: input.credit }),
-    exactInput: { lines: input.lines, payments: input.payments },
+    exactInput: { lines: exactLines, payments: exactPayments },
   }, policy, auditContext);
 }

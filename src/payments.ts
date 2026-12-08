@@ -6,7 +6,7 @@ import { evaluateActionPolicy } from './identity/authorization.ts';
 import type { ActorContext, ApprovalConsumeInput } from './identity/types.ts';
 import { CANONICAL_PAYLOAD_MAX_BREADTH, canonicalPayloadHash } from './lib/canonical-json.ts';
 import { addExactDecimal, multiplyExactDecimal, parseExactDecimal, roundHalfUpToMinorUnits, subtractExactDecimal } from './lib/exact-number.ts';
-import { parseMoneyMinorString, parsePercentString, parseQuantityString } from './lib/exact-values.ts';
+import { formatMoneyMajorDecimalString, formatMoneyMinorString, formatPercentString, formatQuantityString, moneyMinorFromExactDecimal, parseMoneyMinorString, parsePercentString, parseQuantityString, percentFromExactDecimal, quantityFromExactDecimal } from './lib/exact-values.ts';
 import { canonicalActorPayloadInput, classifyPostingRequest, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
 import { assertFullActorContext } from './accounting/inventory-posting.ts';
 import { assertStoredMoneyMatchesExact, exactSaleTotals, postSaleAccountingJournal } from './accounting/sale-posting.ts';
@@ -78,7 +78,7 @@ export interface SaleDocumentInput {
 }
 export interface SaleDocumentResult extends PostingResult {
   refId: string; total: number; totalPaid: number; change: number; paymentAllocationIds: number[];
-  totalTenderedMinor: string; totalFinancedMinor: string; changeMinor: string; journalId: string;
+  totalMinor: string; totalTenderedMinor: string; totalFinancedMinor: string; changeMinor: string; journalId: string;
   receivableDocumentId?: string; policySnapshotHash?: string; policyDecision?: string;
 }
 
@@ -222,6 +222,8 @@ export interface SalePriceOverridePayloadFields {
   lines: SaleDocumentLine[];
   payments: PaymentInput[];
   reason: string;
+  exactLines?: readonly ExactSaleDocumentLineInput[];
+  exactPayments?: readonly ExactSaleDocumentPaymentInput[];
 }
 
 /**
@@ -236,20 +238,24 @@ export interface SalePriceOverridePayloadFields {
  */
 export function salePriceOverridePayload(db: DatabaseSync, fields: SalePriceOverridePayloadFields): Record<string, unknown> {
   const itemIds: number[] = [];
-  const lines = fields.lines.map((line) => {
+  const lines = fields.lines.map((line, index) => {
     if (!itemIds.includes(line.itemId)) itemIds.push(line.itemId);
+    const exact = fields.exactLines?.[index];
     return {
       itemId: line.itemId,
-      qty: decimalText(line.qty),
-      unitPrice: decimalText(line.unitPrice),
-      discountPercent: decimalText(line.discountPercent ?? 0),
+      qty: exact === undefined ? decimalText(line.qty) : formatQuantityString(parseQuantityString(exact.qty)),
+      unitPrice: exact === undefined ? decimalText(line.unitPrice) : formatMoneyMajorDecimalString(parseMoneyMinorString(exact.unitPriceMinor)),
+      discountPercent: exact === undefined ? decimalText(line.discountPercent ?? 0) : formatPercentString(parsePercentString(exact.discountPercent ?? '0')),
     };
   });
-  const payments = fields.payments.map((payment) => ({
-    channelCode: payment.channelCode,
-    bankId: payment.bankId ?? null,
-    amount: decimalText(payment.amount),
-  }));
+  const payments = fields.payments.map((payment, index) => {
+    const exact = fields.exactPayments?.[index];
+    return {
+      channelCode: payment.channelCode,
+      bankId: payment.bankId ?? null,
+      amount: exact === undefined ? decimalText(payment.amount) : formatMoneyMajorDecimalString(parseMoneyMinorString(exact.amountMinor)),
+    };
+  });
   const listPrices = itemIds.map((itemId) => ({ itemId, unitPrice: decimalText(itemListPrice(db, itemId)) }));
   return {
     actionType: 'sale.price_override',
@@ -279,8 +285,8 @@ function assertNoUnknownKeys(value: Record<string, unknown>, allowed: readonly s
 }
 
 const APPROVAL_PAYLOAD_KEYS = ['locationId', 'cashSessionId', 'lines', 'payments'] as const;
-const APPROVAL_LINE_KEYS = ['itemId', 'qty', 'unitPrice', 'discountPercent'] as const;
-const APPROVAL_PAYMENT_KEYS = ['channelCode', 'amount', 'bankId'] as const;
+const APPROVAL_LINE_KEYS = ['itemId', 'qty', 'qtyExact', 'unitPrice', 'unitPriceMinor', 'discountPercent', 'discountPercentExact'] as const;
+const APPROVAL_PAYMENT_KEYS = ['channelCode', 'amount', 'amountMinor', 'bankId'] as const;
 
 export interface SalePriceOverrideApprovalInput {
   /** Canonical exact payload to store/bind through `requestApproval`. */
@@ -301,6 +307,17 @@ export interface SalePriceOverrideApprovalInput {
  * is byte-identical end to end, and the approver summary is computed here from
  * current item master data rather than trusted from the requester.
  */
+function exactTextLegacyNumber(text: string, label: string): number {
+  const numeric = Number(text);
+  if (!Number.isFinite(numeric) || !sameExactDecimalText(text, numeric)) throw new TypeError(`${label} cannot be represented exactly in the legacy numeric boundary`);
+  return numeric;
+}
+
+function assertExactLegacyAgreement(exactText: string, legacy: unknown, label: string): void {
+  if (legacy === undefined) return;
+  if (typeof legacy !== 'number' || !Number.isFinite(legacy) || !sameExactDecimalText(exactText, legacy)) throw new Error('legacy and exact approval inputs conflict');
+}
+
 export function buildSalePriceOverrideApprovalInput(db: DatabaseSync, rawPayload: unknown, reason: string): SalePriceOverrideApprovalInput {
   if (!isPlainObject(rawPayload)) throw new TypeError('approval payload must be an object');
   assertNoUnknownKeys(rawPayload, APPROVAL_PAYLOAD_KEYS, 'approval payload');
@@ -314,32 +331,73 @@ export function buildSalePriceOverrideApprovalInput(db: DatabaseSync, rawPayload
   if (!Array.isArray(rawPayments) || rawPayments.length === 0) throw new TypeError('approval payload payments must be a non-empty array');
   if (rawLines.length > CANONICAL_PAYLOAD_MAX_BREADTH) throw new TypeError(`approval payload lines breadth exceeds maximum breadth ${CANONICAL_PAYLOAD_MAX_BREADTH}`);
   if (rawPayments.length > CANONICAL_PAYLOAD_MAX_BREADTH) throw new TypeError(`approval payload payments breadth exceeds maximum breadth ${CANONICAL_PAYLOAD_MAX_BREADTH}`);
-  const lines = rawLines.map((line): SaleDocumentLine => {
+  const usesExactInput = rawLines.some((line) => isPlainObject(line) && (line.qtyExact !== undefined || line.unitPriceMinor !== undefined || line.discountPercentExact !== undefined))
+    || rawPayments.some((payment) => isPlainObject(payment) && payment.amountMinor !== undefined);
+  const exactLines: ExactSaleDocumentLineInput[] = [];
+  const lines = rawLines.map((line, index): SaleDocumentLine => {
     if (!isPlainObject(line)) throw new TypeError('approval payload line must be an object');
     assertNoUnknownKeys(line, APPROVAL_LINE_KEYS, 'approval payload line');
+    const label = `approval payload lines[${index}]`;
+    let qtyText: string | undefined;
+    if (line.qtyExact !== undefined) qtyText = formatQuantityString(parseQuantityString(line.qtyExact));
+    let unitPriceText: string | undefined;
+    let unitPriceMinorText: string | undefined;
+    if (line.unitPriceMinor !== undefined) {
+      const unitPriceMinor = parseMoneyMinorString(line.unitPriceMinor);
+      unitPriceMinorText = formatMoneyMinorString(unitPriceMinor);
+      unitPriceText = formatMoneyMajorDecimalString(unitPriceMinor);
+    }
+    let discountText: string | undefined;
+    if (line.discountPercentExact !== undefined) discountText = formatPercentString(parsePercentString(line.discountPercentExact));
+    if (qtyText !== undefined) assertExactLegacyAgreement(qtyText, line.qty, `${label}.qtyExact`);
+    if (unitPriceText !== undefined) assertExactLegacyAgreement(unitPriceText, line.unitPrice, `${label}.unitPriceMinor`);
+    if (discountText !== undefined) assertExactLegacyAgreement(discountText, line.discountPercent, `${label}.discountPercentExact`);
     const normalized: SaleDocumentLine = {
       itemId: line.itemId as number,
-      qty: line.qty as number,
-      unitPrice: line.unitPrice as number,
+      qty: qtyText === undefined ? line.qty as number : exactTextLegacyNumber(qtyText, `${label}.qtyExact`),
+      unitPrice: unitPriceText === undefined ? line.unitPrice as number : exactTextLegacyNumber(unitPriceText, `${label}.unitPriceMinor`),
     };
-    if (line.discountPercent !== undefined) normalized.discountPercent = line.discountPercent as number;
+    if (line.discountPercent !== undefined || discountText !== undefined) {
+      normalized.discountPercent = discountText === undefined ? line.discountPercent as number : exactTextLegacyNumber(discountText, `${label}.discountPercentExact`);
+    }
+    if (usesExactInput) exactLines.push({
+      itemId: normalized.itemId,
+      qty: qtyText ?? formatQuantityString(quantityFromExactDecimal(parseExactDecimal(normalized.qty))),
+      unitPriceMinor: unitPriceMinorText ?? formatMoneyMinorString(moneyMinorFromExactDecimal(parseExactDecimal(normalized.unitPrice))),
+      ...(normalized.discountPercent === undefined ? {} : { discountPercent: discountText ?? formatPercentString(percentFromExactDecimal(parseExactDecimal(normalized.discountPercent))) }),
+    });
     return normalized;
   });
-  const payments = rawPayments.map((payment): PaymentInput => {
+  const exactPayments: ExactSaleDocumentPaymentInput[] = [];
+  const payments = rawPayments.map((payment, index): PaymentInput => {
     if (!isPlainObject(payment)) throw new TypeError('approval payload payment must be an object');
     assertNoUnknownKeys(payment, APPROVAL_PAYMENT_KEYS, 'approval payload payment');
+    const label = `approval payload payments[${index}]`;
+    let amountText: string | undefined;
+    let amountMinorText: string | undefined;
+    if (payment.amountMinor !== undefined) {
+      const amountMinor = parseMoneyMinorString(payment.amountMinor);
+      amountMinorText = formatMoneyMinorString(amountMinor);
+      amountText = formatMoneyMajorDecimalString(amountMinor);
+    }
+    if (amountText !== undefined) assertExactLegacyAgreement(amountText, payment.amount, `${label}.amountMinor`);
     const normalized: PaymentInput = {
       channelCode: payment.channelCode as string,
-      amount: payment.amount as number,
+      amount: amountText === undefined ? payment.amount as number : exactTextLegacyNumber(amountText, `${label}.amountMinor`),
     };
     if (payment.bankId !== undefined) normalized.bankId = payment.bankId as number;
+    if (usesExactInput) exactPayments.push({
+      channelCode: normalized.channelCode,
+      amountMinor: amountMinorText ?? formatMoneyMinorString(moneyMinorFromExactDecimal(parseExactDecimal(normalized.amount))),
+      ...(normalized.bankId === undefined ? {} : { bankId: normalized.bankId }),
+    });
     return normalized;
   });
   assertSaleLineShape(lines);
   assertSalePaymentShape(payments);
   if (!lines.some((line) => isOverrideLine(db, line))) throw new Error('approval requires a price override line');
 
-  const payload = salePriceOverridePayload(db, { locationId: locationId as number, cashSessionId: cashSessionId as number, lines, payments, reason });
+  const payload = salePriceOverridePayload(db, { locationId: locationId as number, cashSessionId: cashSessionId as number, lines, payments, reason, ...(usesExactInput ? { exactLines, exactPayments } : {}) });
   const summaryLines = lines.map((line) => {
     const listUnitPrice = itemListPrice(db, line.itemId);
     const discountPercent = line.discountPercent ?? 0;
@@ -654,6 +712,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
       lines: input.lines,
       payments: input.payments,
       reason: input.overrideReason,
+      ...(input.exactInput === undefined ? {} : { exactLines: input.exactInput.lines, exactPayments: input.exactInput.payments }),
     });
     consumeInput = {
       approvalId: approval.approvalId,
@@ -723,6 +782,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
         lines: input.lines,
         payments: input.payments,
         reason: input.overrideReason,
+        ...(input.exactInput === undefined ? {} : { exactLines: input.exactInput.lines, exactPayments: input.exactInput.payments }),
       });
       if (canonicalPayloadHash(currentPayload) !== canonicalPayloadHash(consumeInput.payload)) {
         throw new Error('approval payload mismatch');
@@ -947,6 +1007,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     }
     return {
       movementIds, refId, total, totalPaid, change, paymentAllocationIds,
+      totalMinor: exactTotals.collectibleMinor.toString(10),
       totalTenderedMinor: exactTotals.totalPaidMinor.toString(10),
       totalFinancedMinor: creditPlan.totalFinancedMinor.toString(10),
       changeMinor: exactTotals.changeMinor.toString(10),

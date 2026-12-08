@@ -216,6 +216,46 @@ async function loginRoleUser(port: number, ownerHeaders: Record<string, string>,
   return { cookie: cookies(login.headers), 'x-csrf-token': login.json.csrfToken };
 }
 
+test('return create accepts frozen qtyExact input beside legacy fixed qty and rejects conflicts without writes', async (t) => {
+  const { db, server, port, auth, sessionId, sale, saleMovementId, cashAllocationId } = await saleFixture();
+  t.after(async () => { await close(server); db.close(); });
+  const base = {
+    ...validCreateBody(),
+    referenceSaleRef: sale.refId,
+    cashSessionId: sessionId,
+    refund: { channelCode: 'cash', originalPaymentAllocationId: cashAllocationId },
+  };
+
+  const exactOnly = await call(port, 'POST', '/api/sales-returns', {
+    ...base,
+    idempotencyKey: 'ret-qty-exact-only',
+    lines: [{ originalMovementId: saleMovementId, qtyExact: '0.25', condition: 'sellable' }],
+  }, auth);
+  assert.equal(exactOnly.status, 201, JSON.stringify(exactOnly.json));
+  assert.equal(exactOnly.json.refundTotalMinor, '300000');
+
+  const bothAgree = await call(port, 'POST', '/api/sales-returns', {
+    ...base,
+    idempotencyKey: 'ret-qty-both-agree',
+    lines: [{ originalMovementId: saleMovementId, qty: '0.500000', qtyExact: '0.5', condition: 'sellable' }],
+  }, auth);
+  assert.equal(bothAgree.status, 201, JSON.stringify(bothAgree.json));
+  assert.equal(bothAgree.json.refundTotalMinor, '600000');
+
+  const before = Number((db.prepare('SELECT COUNT(*) AS count FROM sales_return_documents').get() as { count: number }).count);
+  for (const [key, line] of [
+    ['ret-qty-conflict', { originalMovementId: saleMovementId, qty: '0.500000', qtyExact: '0.500001', condition: 'sellable' }],
+    ['ret-qty-exact-malformed', { originalMovementId: saleMovementId, qtyExact: '1e0', condition: 'sellable' }],
+    ['ret-qty-exact-overscale', { originalMovementId: saleMovementId, qtyExact: '0.0000001', condition: 'sellable' }],
+    ['ret-qty-exact-number', { originalMovementId: saleMovementId, qtyExact: 1, condition: 'sellable' }],
+  ] as const) {
+    const response = await call(port, 'POST', '/api/sales-returns', { ...base, idempotencyKey: key, lines: [line] }, auth);
+    assert.equal(response.status, 400, `${key}: ${JSON.stringify(response.json)}`);
+    assert.equal(response.json.code, 'validation');
+  }
+  assert.equal(Number((db.prepare('SELECT COUNT(*) AS count FROM sales_return_documents').get() as { count: number }).count), before);
+});
+
 test('return list/detail keyset read models use exact strings and omit cost without inventory.cost.read', async (t) => {
   const { db, server, port, auth, sessionId, sale, saleMovementId, cashAllocationId } = await saleFixture();
   t.after(async () => { await close(server); db.close(); });

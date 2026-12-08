@@ -6,6 +6,7 @@ import { evaluateActionPolicy, requireCapability } from '../identity/authorizati
 import type { ActorContext, ApprovalConsumeInput } from '../identity/types.ts';
 import { multiplyExactDecimal, parseExactDecimal } from '../lib/exact-number.ts';
 import { transacted } from '../posting.ts';
+import { expectedDrawerCashComponentsMinor } from '../payments.ts';
 import { postBusinessDocument } from './journal-service.ts';
 import type { JournalLineInput } from './types.ts';
 import { buildDrawerVarianceJournalLines } from './posting-rules.ts';
@@ -45,6 +46,262 @@ function exactMinorUnits(value: number, label: string): bigint {
   const scaled = multiplyExactDecimal(parseExactDecimal(value), parseExactDecimal(100));
   if (scaled.scale !== 0) throw new Error(`stored money ${label} is not exact minor-unit representable`);
   return scaled.coefficient;
+}
+
+export interface CashSessionJournalReconciliation {
+  cashSessionId: number;
+  locationId: number;
+  status: 'matched' | 'discrepancy';
+  openingFloatMinor: string;
+  expectedCashMinor: string;
+  operationalMovementMinor: string;
+  journalCashNetMinor: string;
+  varianceCashNetMinor: string;
+  operationalJournalCashNetMinor: string;
+  discrepancyMinor: string;
+  discrepancies: Array<{ code: string; message: string; operationalMinor: string; journalMinor: string }>;
+}
+
+function cashJournalNetMinor(db: DatabaseSync, cashSessionId: number): bigint {
+  const statement = db.prepare(`
+    SELECT COALESCE(SUM(debit_minor - credit_minor), 0) AS net
+    FROM accounting_journal_lines
+    WHERE cash_session_id = ? AND account_code_snapshot = '1000'
+  `);
+  statement.setReadBigInts(true);
+  const row = statement.get(cashSessionId) as { net: bigint };
+  return row.net;
+}
+
+function cashJournalNetBySourceType(db: DatabaseSync, cashSessionId: number): Map<string, bigint> {
+  const statement = db.prepare(`
+    SELECT e.source_type AS sourceType, COALESCE(SUM(l.debit_minor - l.credit_minor), 0) AS net
+    FROM accounting_journal_lines l
+    JOIN accounting_journal_entries e ON e.id = l.journal_id
+    WHERE l.cash_session_id = ? AND l.account_code_snapshot = '1000'
+    GROUP BY e.source_type
+  `);
+  statement.setReadBigInts(true);
+  const rows = statement.all(cashSessionId) as Array<{ sourceType: string; net: bigint }>;
+  return new Map(rows.map((row) => [row.sourceType, row.net]));
+}
+
+function sourceNet(nets: ReadonlyMap<string, bigint>, sourceType: string): bigint {
+  return nets.get(sourceType) ?? 0n;
+}
+
+export function reconcileCashSessionJournal(db: DatabaseSync, cashSessionId: number): CashSessionJournalReconciliation {
+  assertId(cashSessionId, 'cashSessionId');
+  const session = db.prepare('SELECT location_id AS locationId FROM cash_sessions WHERE id = ?').get(cashSessionId) as { locationId: number } | undefined;
+  if (!session) throw new Error('drawer session not found');
+  const components = expectedDrawerCashComponentsMinor(db, cashSessionId);
+  const openingFloatMinor = components.openingFloatMinor;
+  const expectedCashMinor = components.expectedMinor;
+  const operationalMovementMinor = components.movementMinor;
+  const journalCashNetMinor = cashJournalNetMinor(db, cashSessionId);
+  const journalNets = cashJournalNetBySourceType(db, cashSessionId);
+  const varianceCashNetMinor = sourceNet(journalNets, 'drawer_variance');
+  const operationalJournalCashNetMinor = journalCashNetMinor - varianceCashNetMinor;
+  const discrepancyMinor = operationalMovementMinor - operationalJournalCashNetMinor;
+  const discrepancies: Array<{ code: string; message: string; operationalMinor: string; journalMinor: string }> = [];
+  const checkComponent = (code: string, message: string, operationalMinor: bigint, journalMinor: bigint): void => {
+    if (operationalMinor === journalMinor) return;
+    discrepancies.push({
+      code,
+      message,
+      operationalMinor: operationalMinor.toString(10),
+      journalMinor: journalMinor.toString(10),
+    });
+  };
+  checkComponent(
+    'sale_cash_journal_mismatch',
+    'sale cash tender net of sale cash change does not match sale journal cash lines for this session; inspect the sale posting journal or missing sale journal evidence',
+    components.saleCashEffectMinor,
+    sourceNet(journalNets, 'sale'),
+  );
+  checkComponent(
+    'receivable_payment_cash_journal_mismatch',
+    'counter receivable payment cash effect does not match receivable payment journal cash lines for this session; inspect payment tenders and journal dimensions',
+    components.receivablePaymentCashEffectMinor,
+    sourceNet(journalNets, 'receivable_payment'),
+  );
+  checkComponent(
+    'receivable_reversal_cash_journal_mismatch',
+    'counter receivable reversal cash effect does not match reversal journal cash lines for this session; inspect reversal-session attribution and original tender inversion',
+    components.receivableReversalCashEffectMinor,
+    sourceNet(journalNets, 'receivable_payment_reversal'),
+  );
+  const returnOperationalMinor = components.refundCashEffectMinor + components.salesReturnReversalCashEffectMinor;
+  const returnJournalMinor = sourceNet(journalNets, 'sales_return') + sourceNet(journalNets, 'sales_return_refund_clearing');
+  checkComponent(
+    'sales_return_cash_journal_mismatch',
+    'drawer cash effects from refund and sales-return reversal facts do not match sales-return journal cash lines; inspect return/refund settlement journals without modifying operational refund facts',
+    returnOperationalMinor,
+    returnJournalMinor,
+  );
+  const classifiedJournalMinor = sourceNet(journalNets, 'sale')
+    + sourceNet(journalNets, 'receivable_payment')
+    + sourceNet(journalNets, 'receivable_payment_reversal')
+    + returnJournalMinor;
+  const unclassifiedJournalMinor = operationalJournalCashNetMinor - classifiedJournalMinor;
+  checkComponent(
+    'unclassified_cash_journal_lines',
+    'cash account 1000 contains session-dimensional journal lines outside recognized operational source types; classify or correct those journal lines before relying on drawer reconciliation',
+    0n,
+    unclassifiedJournalMinor,
+  );
+  return {
+    cashSessionId,
+    locationId: session.locationId,
+    status: discrepancies.length === 0 && discrepancyMinor === 0n ? 'matched' : 'discrepancy',
+    openingFloatMinor: openingFloatMinor.toString(10),
+    expectedCashMinor: expectedCashMinor.toString(10),
+    operationalMovementMinor: operationalMovementMinor.toString(10),
+    journalCashNetMinor: journalCashNetMinor.toString(10),
+    varianceCashNetMinor: varianceCashNetMinor.toString(10),
+    operationalJournalCashNetMinor: operationalJournalCashNetMinor.toString(10),
+    discrepancyMinor: discrepancyMinor.toString(10),
+    discrepancies,
+  };
+}
+
+export interface ReceivableJournalReconciliationRow {
+  customerId: string;
+  originLocationId: number;
+  status: 'matched' | 'discrepancy';
+  operationalOutstandingMinor: string;
+  journalBalanceMinor: string;
+  discrepancyMinor: string;
+}
+
+export interface ReceivableJournalReconciliation {
+  status: 'matched' | 'discrepancy';
+  unassignedJournalEvidence: { lineCount: number; netMinor: string };
+  rows: ReceivableJournalReconciliationRow[];
+  discrepancies: Array<ReceivableJournalReconciliationRow & { code: string; message: string }>;
+}
+
+function exactBigInt(value: unknown, label: string): bigint {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
+  throw new Error(`${label} is not exact integer minor evidence`);
+}
+
+function operationalReceivableRows(db: DatabaseSync): Map<string, { customerId: string; originLocationId: number; amountMinor: bigint }> {
+  const statement = db.prepare(`
+    SELECT rd.customer_id AS customerId, rd.origin_location_id AS originLocationId,
+      SUM(rd.initial_outstanding_minor - COALESCE(alloc.allocated_minor, 0) - COALESCE(cancel.cancelled_amount_minor, 0)) AS amountMinor
+    FROM receivable_documents rd
+    LEFT JOIN (
+      SELECT receivable_id, SUM(CASE WHEN allocation_type = 'payment' THEN amount_minor ELSE -amount_minor END) AS allocated_minor
+      FROM receivable_payment_allocations
+      GROUP BY receivable_id
+    ) alloc ON alloc.receivable_id = rd.id
+    LEFT JOIN receivable_document_cancellations cancel ON cancel.receivable_id = rd.id
+    GROUP BY rd.customer_id, rd.origin_location_id
+  `);
+  statement.setReadBigInts(true);
+  const rows = statement.all() as Array<Record<string, unknown>>;
+  const result = new Map<string, { customerId: string; originLocationId: number; amountMinor: bigint }>();
+  for (const row of rows) {
+    const customerId = String(row.customerId);
+    const originLocationId = Number(row.originLocationId);
+    result.set(`${customerId}:${originLocationId}`, {
+      customerId,
+      originLocationId,
+      amountMinor: exactBigInt(row.amountMinor, 'operational receivable outstanding'),
+    });
+  }
+  return result;
+}
+
+function journalReceivableRows(db: DatabaseSync): Map<string, { customerId: string; originLocationId: number; amountMinor: bigint }> {
+  const statement = db.prepare(`
+    SELECT counterparty_id AS customerId, origin_location_id AS originLocationId,
+      SUM(debit_minor - credit_minor) AS amountMinor
+    FROM accounting_journal_lines
+    WHERE account_code_snapshot = '1100'
+      AND counterparty_type = 'customer'
+      AND counterparty_id IS NOT NULL
+      AND origin_location_id IS NOT NULL
+    GROUP BY counterparty_id, origin_location_id
+  `);
+  statement.setReadBigInts(true);
+  const rows = statement.all() as Array<Record<string, unknown>>;
+  const result = new Map<string, { customerId: string; originLocationId: number; amountMinor: bigint }>();
+  for (const row of rows) {
+    const customerId = String(row.customerId);
+    const originLocationId = Number(row.originLocationId);
+    result.set(`${customerId}:${originLocationId}`, {
+      customerId,
+      originLocationId,
+      amountMinor: exactBigInt(row.amountMinor, 'journal receivable balance'),
+    });
+  }
+  return result;
+}
+
+function unassignedReceivableJournalEvidence(db: DatabaseSync): { lineCount: number; netMinor: bigint } {
+  const statement = db.prepare(`
+    SELECT COUNT(*) AS lineCount, COALESCE(SUM(debit_minor - credit_minor), 0) AS netMinor
+    FROM accounting_journal_lines
+    WHERE account_code_snapshot = '1100'
+      AND (
+        counterparty_type IS NULL OR counterparty_type <> 'customer'
+        OR counterparty_id IS NULL OR origin_location_id IS NULL
+      )
+  `);
+  statement.setReadBigInts(true);
+  const row = statement.get() as { lineCount: bigint; netMinor: bigint };
+  return { lineCount: Number(row.lineCount), netMinor: row.netMinor };
+}
+
+export function reconcileReceivablesJournal(db: DatabaseSync): ReceivableJournalReconciliation {
+  const operational = operationalReceivableRows(db);
+  const journal = journalReceivableRows(db);
+  const keys = [...new Set([...operational.keys(), ...journal.keys()])].sort();
+  const rows = keys.map((key) => {
+    const operationalRow = operational.get(key);
+    const journalRow = journal.get(key);
+    const customerId = operationalRow?.customerId ?? journalRow?.customerId;
+    const originLocationId = operationalRow?.originLocationId ?? journalRow?.originLocationId;
+    if (customerId === undefined || originLocationId === undefined) throw new Error('receivable reconciliation key lacks dimensions');
+    const operationalMinor = operationalRow?.amountMinor ?? 0n;
+    const journalMinor = journalRow?.amountMinor ?? 0n;
+    const discrepancyMinor = operationalMinor - journalMinor;
+    return {
+      customerId,
+      originLocationId,
+      status: discrepancyMinor === 0n ? 'matched' as const : 'discrepancy' as const,
+      operationalOutstandingMinor: operationalMinor.toString(10),
+      journalBalanceMinor: journalMinor.toString(10),
+      discrepancyMinor: discrepancyMinor.toString(10),
+    };
+  });
+  const discrepancies = rows.filter((row) => row.status === 'discrepancy').map((row) => ({
+    ...row,
+    code: 'receivable_journal_balance_mismatch',
+    message: 'operational receivable outstanding does not match journal account 1100 for this customer and origin; inspect missing, extra, or mis-dimensioned invoice/payment/reversal/cancellation journal lines',
+  }));
+  const unassigned = unassignedReceivableJournalEvidence(db);
+  if (unassigned.lineCount > 0) {
+    discrepancies.push({
+      customerId: '(unassigned)',
+      originLocationId: 0,
+      status: 'discrepancy',
+      operationalOutstandingMinor: '0',
+      journalBalanceMinor: unassigned.netMinor.toString(10),
+      discrepancyMinor: (-unassigned.netMinor).toString(10),
+      code: 'receivable_journal_missing_dimensions',
+      message: 'journal account 1100 contains lines without complete customer counterparty and origin dimensions; correct or reverse those lines because they cannot be reconciled per customer/origin',
+    });
+  }
+  return {
+    status: discrepancies.length === 0 ? 'matched' : 'discrepancy',
+    unassignedJournalEvidence: { lineCount: unassigned.lineCount, netMinor: unassigned.netMinor.toString(10) },
+    rows,
+    discrepancies,
+  };
 }
 
 function sessionRow(db: DatabaseSync, cashSessionId: number): Record<string, unknown> {

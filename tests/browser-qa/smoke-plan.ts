@@ -86,8 +86,8 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     viewports: bothViewports,
     prepareOnce: true,
     preparations: [
-      { role: 'button', name: 'Exclude BUKU-38', thenVisibleText: 'Baris dikecualikan.', transient: true },
-      { role: 'button', name: 'Terima SP-59', thenVisibleText: 'Baris diterima.', transient: true },
+      { role: 'button', name: 'Exclude BUKU-38', thenVisibleText: 'excluded', transient: true },
+      { role: 'button', name: 'Terima SP-59', thenVisibleText: 'accepted', transient: true },
       { role: 'button', name: 'Setujui review', exact: true, thenVisibleText: 'Posting', transient: true },
       { role: 'button', name: '', fillLabel: 'Alasan posting atau pembatalan', fillValue: 'Posting opname QA', thenVisibleText: 'Hitung', transient: true },
       { role: 'button', name: 'Posting', exact: true, thenVisibleText: 'Permintaan approval belum dapat dikonfirmasi server' },

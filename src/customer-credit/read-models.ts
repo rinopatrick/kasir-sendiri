@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { requireCapability } from '../identity/authorization.ts';
 import type { ActorContext } from '../identity/types.ts';
 import type { OpenReceivableDocumentInput } from './policy.ts';
-import { getCustomerDetail, getEffectiveCreditPolicy } from './service.ts';
+import { findDuplicateWarnings } from './duplicate-warning.ts';
+import { getCustomerDetail, getEffectiveCreditPolicy, type DuplicateWarning } from './service.ts';
 
 export interface CustomerExposureReadModel {
   status: 'exact' | 'unavailable';
@@ -21,7 +22,7 @@ export interface CustomerExposureProvider {
 
 export type CustomerAdminSummary = ReturnType<typeof getCustomerDetail> & {
   effectivePolicy: ReturnType<typeof getEffectiveCreditPolicy>;
-  duplicateWarnings: unknown[];
+  duplicateWarnings: DuplicateWarning[];
   exposure: CustomerExposureReadModel;
   holdMetadata: {
     setByUserId: string | null;
@@ -121,7 +122,7 @@ export function getCustomerAdminSummary(
   return {
     ...detail,
     effectivePolicy,
-    duplicateWarnings: [],
+    duplicateWarnings: findDuplicateWarnings(db, customerId, detail.displayName, detail.phone),
     exposure: exposureProvider?.readModel(customerId) ?? unavailableCustomerExposureReadModel(),
     holdMetadata: {
       setByUserId: textOrNull(policy?.hold_set_by_user_id),

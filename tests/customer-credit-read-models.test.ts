@@ -223,3 +223,40 @@ test('admin summary passes through exact provider exposure without numeric conve
   assert.equal(summary.exposure.outstandingAmountMinor, '1250');
   db.close();
 });
+
+test('customer master update can clear tier assignment without moving historical type or credit policy rows', async () => {
+  const { saveCustomerTier, updateCustomer } = await import('../src/customer-credit/service.ts');
+  const { db, admin } = fixture();
+  saveCustomerTier(db, admin, { code: 'clearable', name: 'Clearable' });
+  const customer = createCustomer(db, admin, { displayName: 'Tier Clearing', tierCode: 'clearable', source: 'admin' });
+  assert.equal(customer.tierCode, 'clearable');
+  const updated = updateCustomer(db, admin, customer.id, { tierCode: null });
+  assert.equal(updated.tierCode, null);
+  assert.equal((db.prepare('SELECT customer_tier_id AS tierId FROM customers WHERE id = ?').get(customer.id) as { tierId: string | null }).tierId, null);
+  db.close();
+});
+
+test('admin summary includes bounded duplicate warnings for similar active customers', () => {
+  const { db, admin } = fixture();
+  const existing = createCustomer(db, admin, { displayName: 'UD Sumber Rezeki', phone: '0812000111', source: 'admin' });
+  const duplicate = createCustomer(db, admin, { displayName: 'UD Sumber Rezeki Cabang', phone: '+62812000111', source: 'admin' });
+  const summary = getCustomerAdminSummary(db, admin, duplicate.id);
+  const warning = summary.duplicateWarnings.find((row) => row.customerId === existing.id);
+  assert.ok(warning, 'expected duplicate warning for existing customer');
+  assert.deepEqual(warning.reasons, ['similar_name', 'same_phone']);
+  assert.equal(warning.code, existing.code);
+  db.close();
+});
+
+test('contact edit can clear optional phone email role and notes explicitly', async () => {
+  const { db, admin } = fixture();
+  const customer = createCustomer(db, admin, { displayName: 'PT Kontak Clear', source: 'admin' });
+  const { saveContactPerson } = await import('../src/customer-credit/service.ts');
+  const contact = saveContactPerson(db, admin, customer.id, { name: 'Kontak Lama', roleTitle: 'Owner', phone: '0812', email: 'old@example.test', notes: 'catatan' });
+  const updated = saveContactPerson(db, admin, customer.id, { id: contact.id, name: 'Kontak Lama', roleTitle: null, phone: null, email: null, notes: null, isPrimary: true, active: true });
+  assert.equal(updated.roleTitle, null);
+  assert.equal(updated.phone, null);
+  assert.equal(updated.email, null);
+  assert.equal(updated.notes, null);
+  db.close();
+});

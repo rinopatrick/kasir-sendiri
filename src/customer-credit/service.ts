@@ -191,7 +191,7 @@ export function updateCustomer(db: DatabaseSync, actor: ActorContext, customerId
       values.push(key === 'displayName' ? text(patch[key], key) : optionalText(patch[key], key, key === 'notes' ? 1000 : 500));
     }
     if (patch.typeKey !== undefined) { fields.push('customer_type_id = ?'); values.push(typeId(db, text(patch.typeKey, 'typeKey').toLowerCase())); }
-    if (patch.tierCode !== undefined) { fields.push('customer_tier_id = ?'); values.push(tierRow(db, text(patch.tierCode, 'tierCode')).id); }
+    if (patch.tierCode !== undefined) { fields.push('customer_tier_id = ?'); values.push(patch.tierCode === null ? null : tierRow(db, text(patch.tierCode, 'tierCode')).id); }
     if (patch.status !== undefined) {
       const status = text(patch.status, 'status', 30);
       if (!['active', 'inactive', 'archived'].includes(status)) throw new TypeError('customer status invalid');
@@ -223,7 +223,16 @@ export function saveContactPerson(db: DatabaseSync, actor: ActorContext, custome
     if (primary) db.prepare('UPDATE customer_contact_persons SET is_primary = 0, updated_by_user_id = ?, updated_at = ? WHERE customer_id = ? AND id <> ?').run(actor.userId, nowIso(), customerId, id);
     if (existing) {
       db.prepare('UPDATE customer_contact_persons SET name = ?, role_title = ?, phone = ?, email = ?, is_primary = ?, active = ?, notes = ?, updated_by_user_id = ?, updated_at = ? WHERE id = ?')
-        .run(text(input.name ?? existing.name, 'name'), optionalText(input.roleTitle ?? existing.role_title, 'roleTitle'), optionalText(input.phone ?? existing.phone, 'phone'), optionalText(input.email ?? existing.email, 'email'), primary, input.active === undefined ? Number(existing.active) : boolInt(input.active, 'active'), optionalText(input.notes ?? existing.notes, 'notes', 1000), actor.userId, nowIso(), id);
+        .run(
+          input.name === undefined ? text(String(existing.name), 'name') : text(input.name, 'name'),
+          input.roleTitle === undefined ? existing.role_title as string | null : optionalText(input.roleTitle, 'roleTitle'),
+          input.phone === undefined ? existing.phone as string | null : optionalText(input.phone, 'phone'),
+          input.email === undefined ? existing.email as string | null : optionalText(input.email, 'email'),
+          primary,
+          input.active === undefined ? Number(existing.active) : boolInt(input.active, 'active'),
+          input.notes === undefined ? existing.notes as string | null : optionalText(input.notes, 'notes', 1000),
+          actor.userId, nowIso(), id,
+        );
     } else {
       db.prepare('INSERT INTO customer_contact_persons(id, customer_id, name, role_title, phone, email, is_primary, active, notes, created_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(id, customerId, text(input.name, 'name'), optionalText(input.roleTitle, 'roleTitle'), optionalText(input.phone, 'phone'), optionalText(input.email, 'email'), primary, input.active === undefined ? 1 : boolInt(input.active, 'active'), optionalText(input.notes, 'notes', 1000), actor.userId);

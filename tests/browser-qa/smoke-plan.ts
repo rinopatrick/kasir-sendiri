@@ -104,7 +104,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     name: 'piutang',
     hash: '#/piutang',
     expectedText: 'Piutang',
-    visibleText: ['Piutang', 'Tidak ada dokumen piutang yang masuk bucket pengingat pada lokasi ini.', 'Konfigurasi pengingat', 'Recipient notifikasi', 'Belum ada recipient notifikasi.'],
+    visibleText: ['Piutang', 'Dokumen dalam bucket', 'QA Piutang Sen', 'H-7', 'Rp5.000,06', 'open', 'Konfigurasi pengingat', 'Recipient notifikasi'],
     viewports: bothViewports,
   },
   {
@@ -138,6 +138,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     visibleText: ['Pengguna', 'Daftar pengguna', 'qaowner', 'QA Owner', 'Detail qaowner', 'Override permission user', 'Effective access user'],
     viewports: bothViewports,
     focusCheck: true,
+    preparations: [{ role: 'button', name: 'Kelola pengguna qaowner', thenVisibleText: 'Detail qaowner' }],
   },
   {
     name: 'peran',
@@ -176,15 +177,19 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     visibleText: ['Audit', 'Filter audit', 'Event audit', 'auth.bootstrap.owner_created', 'Event audit #', 'Before redacted', 'After redacted'],
     viewports: bothViewports,
     focusCheck: true,
+    preparations: [
+      { role: 'button', name: '', fillLabel: 'Action exact', fillValue: 'auth.bootstrap.owner_created', thenVisibleText: 'Filter audit', transient: true },
+      { role: 'button', name: 'Terapkan filter', thenVisibleText: 'auth.bootstrap.owner_created' },
+    ],
   },
   {
     name: 'akuntansi',
     hash: '#/akuntansi',
     expectedText: 'Laporan akuntansi',
-    visibleText: ['Laporan akuntansi', 'Daftar jurnal', 'Pengecualian selisih kas', 'Tidak ada jurnal pada filter ini.', 'Tidak ada pengecualian selisih kas terbuka.'],
+    visibleText: ['Laporan akuntansi', 'Daftar jurnal', 'Pengecualian selisih kas', 'sale /', 'asli', 'Pengecualian selisih kas', 'Rp0,00'],
     viewports: bothViewports,
     focusCheck: true,
-    preparations: [{ role: 'button', name: 'Terapkan filter', thenVisibleText: 'Tidak ada jurnal pada filter ini.' }],
+    preparations: [{ role: 'button', name: 'Terapkan filter', thenVisibleText: 'sale /' }],
   },
   {
     name: 'backup-empty',
@@ -205,7 +210,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     name: 'bukti',
     hash: '#/admin/attachments',
     expectedText: 'Bukti pembayaran',
-    visibleText: ['Bukti pembayaran', 'Antrean review', 'Tidak ada bukti menunggu review pada scope lokasi ini.', 'Semua alokasi non-tunai pada scope ini punya attachment aktif.'],
+    visibleText: ['Bukti pembayaran', 'Antrean review', 'Tidak ada bukti menunggu review pada scope lokasi ini.', 'Bukti belum terlampir', 'Kredit/Piutang', 'Rp5.000,06'],
     viewports: bothViewports,
     focusCheck: true,
   },

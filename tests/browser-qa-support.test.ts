@@ -126,6 +126,17 @@ test('smoke surface matrix covers deterministic owner surfaces with intentional 
   assert.deepEqual(mobileNames, ['kasir', 'stok', 'opname', 'opname-count', 'opname-approval-handoff', 'transfer', 'piutang', 'fraud', 'retur-kasir-empty', 'retur-admin-empty', 'pengguna', 'peran', 'kebijakan', 'perangkat', 'persetujuan', 'audit', 'akuntansi', 'backup-empty', 'pelanggan', 'bukti', 'backup-inventory']);
 });
 
+
+test('piutang smoke matrix requires populated outstanding nonzero-sen evidence', async () => {
+  const { smokeSurfaceSpecs } = await import('./browser-qa/smoke-plan.ts');
+  const piutang = smokeSurfaceSpecs.find((spec) => spec.name === 'piutang');
+  assert.ok(piutang, 'piutang smoke surface exists');
+  assert.ok(piutang.viewports.includes('desktop') && piutang.viewports.includes('mobile'), 'piutang evidence covers both viewports');
+  assert.ok(piutang.visibleText.includes('QA Piutang Sen'), 'populated customer evidence is explicit');
+  assert.ok(piutang.visibleText.includes('Rp5.000,06'), 'nonzero-sen outstanding amount evidence is explicit');
+  assert.ok(piutang.visibleText.includes('H-7'), 'populated reminder bucket evidence is explicit');
+});
+
 test('one-shot smoke preparation is attached only to the first expanded viewport capture', async () => {
   const { expandSmokeCaptures } = await import('./browser-qa/smoke-plan.ts');
   const captures = expandSmokeCaptures([{
@@ -199,10 +210,28 @@ test('browser QA markdown report is actionable with per-surface coverage and war
   assert.match(markdown, /## Network\/runtime events\n- network-error: \[audit\] HTTP 500 http:\/\/fixture\/api\/audit/);
 });
 
+
+test('customer manual-hold browser journey executes the approval-backed resubmission chain', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('./browser-qa/run.ts', import.meta.url), 'utf8');
+  assert.match(source, /qaapprover/, 'fixture must use a separate approver identity');
+  assert.match(source, /approval\.decide\.customer\.credit_hold\.write/, 'approver fixture must carry the concrete decide permission');
+  assert.match(source, /\/api\/approvals\/\$\{encodeURIComponent\(approvalId\)\}\/decision/, 'fixture must decide the approval through the HTTP decision seam');
+  assert.match(source, /Approval ID \(setelah request dibuat\)/, 'browser journey must fill the existing Approval ID draft control');
+  assert.match(source, /Kode approval satu kali/, 'browser journey must fill the existing one-time-code draft control');
+});
+
 test('browser QA runner avoids arbitrary sleeps for synchronization', async () => {
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('./browser-qa/run.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /setTimeout\s*\(/, 'use explicit browser/application state waits instead of fixed sleeps');
+});
+
+
+test('muted design-system color does not retain the known sub-AA #605a50 on #d8d1c3 pair', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
+  assert.equal(css.includes('#605a50'), false, 'the measured 4.495941:1 muted tone must be removed rather than rounded into a pass');
 });
 
 test('contrast scanner evaluates normal text against WCAG AA 4.5:1 and large text against 3:1', async () => {

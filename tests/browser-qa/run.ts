@@ -358,7 +358,7 @@ async function settle(page: Page): Promise<void> {
 
 type FixtureApiResult = Record<string, unknown>;
 
-async function fixtureApi(page: Page, input: { method: 'GET' | 'POST'; path: string; body?: unknown; csrfToken?: string }): Promise<FixtureApiResult> {
+async function fixtureApi(page: Page, input: { method: 'GET' | 'POST' | 'PATCH'; path: string; body?: unknown; csrfToken?: string }): Promise<FixtureApiResult> {
   return await page.evaluate(async (request) => {
     const response = await fetch(request.path, {
       method: request.method,
@@ -452,7 +452,7 @@ async function captureRefundReturnJourney(page: Page, input: { cashSaleRef: stri
 
 function readFixtureOwnerActor(db: DatabaseSync): ActorContext {
   const user = db.prepare("SELECT id, username, display_name, auth_version FROM auth_users WHERE username = 'qaowner'").get() as { id: string; username: string; display_name: string; auth_version: number } | undefined;
-  const session = db.prepare("SELECT id, device_id, auth_version, is_remote, credential_kind FROM auth_sessions WHERE revoked_at IS NULL ORDER BY created_at DESC LIMIT 1").get() as { id: string; device_id: string; auth_version: number; is_remote: number; credential_kind: 'password' | 'pin' } | undefined;
+  const session = user === undefined ? undefined : db.prepare("SELECT id, device_id, auth_version, is_remote, credential_kind FROM auth_sessions WHERE user_id = ? AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1").get(user.id) as { id: string; device_id: string; auth_version: number; is_remote: number; credential_kind: 'password' | 'pin' } | undefined;
   if (user === undefined || session === undefined) throw new Error('browser QA owner actor fixture unavailable');
   const device = db.prepare('SELECT type, location_id FROM auth_devices WHERE id = ?').get(session.device_id) as { type: ActorContext['deviceType']; location_id: number | null } | undefined;
   if (device === undefined) throw new Error('browser QA owner device fixture unavailable');
@@ -470,6 +470,69 @@ function readFixtureOwnerActor(db: DatabaseSync): ActorContext {
     authVersion: session.auth_version,
     credentialKind: session.credential_kind,
   };
+}
+
+
+
+function piutangDueDaysForH7(now = new Date()): number {
+  const utcTransactionDate = now.toISOString().slice(0, 10);
+  const jakartaParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now);
+  const part = (type: string) => jakartaParts.find((entry) => entry.type === type)?.value ?? '';
+  const businessDate = `${part('year')}-${part('month')}-${part('day')}`;
+  const dayMs = 24 * 60 * 60 * 1000;
+  const utcDay = Date.parse(`${utcTransactionDate}T00:00:00.000Z`);
+  const businessDay = Date.parse(`${businessDate}T00:00:00.000Z`);
+  return 7 + Math.round((businessDay - utcDay) / dayMs);
+}
+
+async function preparePiutangEvidence(page: Page): Promise<void> {
+  log('preparing populated piutang nonzero-sen evidence');
+  const stockFixture = new DatabaseSync(fixtureDb);
+  stockFixture.prepare(`INSERT INTO movements(
+    type,item_id,qty,from_loc,to_loc,ref_id,device_id,idempotency_key,unit_cost,unit_price,discount_percent,reversal_of,note,actor_id,qty_scaled,unit_cost_minor
+  ) VALUES ('purchase',1,10,NULL,1,NULL,'qa-fixture-device','browser-qa-piutang-purchase-sen',8000,NULL,NULL,NULL,'stok awal QA piutang sen','qa-fixture',10000000,800000)`).run();
+  stockFixture.close();
+
+  const mePayload = await fixtureApi(page, { method: 'GET', path: '/api/auth/me' });
+  const csrfToken = String(mePayload.csrfToken);
+  const customer = await fixtureApi(page, { method: 'POST', path: '/api/customers/inline', csrfToken, body: { displayName: 'QA Piutang Sen' } });
+  const customerId = String(customer.id);
+  await fixtureApi(page, {
+    method: 'PATCH', path: `/api/customers/${encodeURIComponent(customerId)}/credit-policy`, csrfToken,
+    body: { creditEnabled: true, defaultDueDays: piutangDueDaysForH7(), reason: 'browser QA mengaktifkan kredit piutang sen' },
+  });
+  const drawer = await fixtureApi(page, { method: 'POST', path: '/api/drawer/open', csrfToken, body: { locationId: 1, openingFloat: 100000, idempotencyKey: 'browser-qa-piutang-drawer-open' } });
+  const cashSessionId = Number(drawer.sessionId);
+  const sale = await fixtureApi(page, {
+    method: 'POST', path: '/api/sales', csrfToken,
+    body: {
+      locationId: 1,
+      cashSessionId,
+      idempotencyKey: 'browser-qa-piutang-credit-sale-sen',
+      lines: [{ itemId: 1, qtyExact: '1.000005', unitPriceMinor: '1200000', discountPercentExact: '0' }],
+      payments: [
+        { channelCode: 'cash', amountMinor: '700000' },
+        { channelCode: 'customer_credit', amountMinor: '500006' },
+      ],
+      credit: { customerId },
+    },
+  });
+  if (sale.totalFinancedMinor !== '500006' || typeof sale.receivableDocumentId !== 'string') throw new Error(`piutang nonzero-sen sale evidence invalid: ${JSON.stringify(sale)}`);
+
+  // Keep the pre-existing opname zero-count vector isolated from the piutang stock
+  // fixture. The receivable itself is immutable and untouched; only the inventory
+  // fixture position is restored before the independent opname matrix begins.
+  const restoreFixture = new DatabaseSync(fixtureDb);
+  restoreFixture.prepare(`INSERT INTO movements(
+    type,item_id,qty,from_loc,to_loc,ref_id,device_id,idempotency_key,unit_cost,unit_price,discount_percent,reversal_of,note,actor_id,qty_scaled,unit_cost_minor
+  ) VALUES ('adjust',1,-8.999995,1,NULL,NULL,'qa-fixture-device','browser-qa-piutang-stock-restore',NULL,NULL,NULL,NULL,'isolasi fixture opname QA','qa-fixture',-8999995,NULL)`).run();
+  restoreFixture.close();
+
+  await fixtureApi(page, { method: 'POST', path: '/api/drawer/close', csrfToken, body: { sessionId: cashSessionId, countedCash: 107000, idempotencyKey: 'browser-qa-piutang-drawer-close' } });
+  const digest = await fixtureApi(page, { method: 'GET', path: '/api/piutang/reminders/digest?locationId=1' });
+  const items = Array.isArray(digest.items) ? digest.items as Array<Record<string, unknown>> : [];
+  const item = items.find((row) => row.invoiceId === sale.receivableDocumentId);
+  if (item?.outstandingAmountMinor !== '500006' || item.bucket !== 'h7') throw new Error(`piutang digest evidence invalid: ${JSON.stringify(item)}`);
 }
 
 async function prepareFraudEvidence(page: Page): Promise<void> {
@@ -496,6 +559,88 @@ async function prepareFraudEvidence(page: Page): Promise<void> {
   const scan = await fixtureApi(page, { method: 'POST', path: '/api/fraud/scans', csrfToken, body: {} });
   if (scan.coverage !== 'complete') throw new Error(`fraud scan coverage is not complete: ${JSON.stringify(scan)}`);
   if (Number(scan.insertedFindings ?? 0) < 1) throw new Error(`fraud scan produced no findings: ${JSON.stringify(scan)}`);
+}
+
+
+interface ManualHoldApproverFixture {
+  username: string;
+  temporaryPassword: string;
+  finalPassword: string;
+  passwordRotated?: boolean;
+}
+
+async function createManualHoldApprover(page: Page): Promise<ManualHoldApproverFixture> {
+  const mePayload = await fixtureApi(page, { method: 'GET', path: '/api/auth/me' });
+  const csrfToken = String(mePayload.csrfToken);
+  const fixture: ManualHoldApproverFixture = {
+    username: 'qaapprover',
+    temporaryPassword: 'qa-approver-temp-1',
+    finalPassword: 'qa-approver-final-1',
+  };
+  const created = await fixtureApi(page, {
+    method: 'POST', path: '/api/auth/users', csrfToken,
+    body: {
+      username: fixture.username,
+      displayName: 'QA Approver',
+      password: fixture.temporaryPassword,
+      roles: ['cashier'],
+      permissions: { 'approval.decide.customer.credit_hold.write': 'allow' },
+      locationScopeMode: 'all',
+      reason: 'browser QA manual hold four-eyes approver',
+    },
+  });
+  if (created.username !== fixture.username) throw new Error(`manual-hold approver fixture was not created: ${JSON.stringify(created)}`);
+  return fixture;
+}
+
+async function decideManualHoldApproval(page: Page, approver: ManualHoldApproverFixture, approvalId: string): Promise<string> {
+  const browser = page.context().browser();
+  if (browser === null) throw new Error('browser unavailable for approver context');
+  const origin = new URL(page.url()).origin;
+  const deviceCookie = (await page.context().cookies(origin)).find((cookie) => cookie.name === 'ks_device');
+  if (deviceCookie === undefined) throw new Error('registered device cookie unavailable for approver login');
+  const approverContext = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  try {
+    await approverContext.addCookies([deviceCookie]);
+    const approverPage = await approverContext.newPage();
+    wireEvidence(approverPage, 'manual-hold-approver');
+    await approverPage.goto(origin, { waitUntil: 'domcontentloaded' });
+    const passwordRotated = approver.passwordRotated === true;
+    const login = await fixtureApi(approverPage, {
+      method: 'POST', path: '/api/auth/login',
+      body: { username: approver.username, password: passwordRotated ? approver.finalPassword : approver.temporaryPassword },
+    });
+    let csrfToken = String(login.csrfToken);
+    if (!passwordRotated) {
+      const changed = await fixtureApi(approverPage, {
+        method: 'POST', path: '/api/auth/change-secret', csrfToken,
+        body: { currentPassword: approver.temporaryPassword, password: approver.finalPassword },
+      });
+      csrfToken = String(changed.csrfToken);
+      approver.passwordRotated = true;
+    }
+    const decision = await fixtureApi(approverPage, {
+      method: 'POST', path: `/api/approvals/${encodeURIComponent(approvalId)}/decision`, csrfToken,
+      body: {
+        decision: 'approve',
+        reason: 'Browser QA menyetujui manual hold customer',
+        password: approver.finalPassword,
+      },
+    });
+    if (typeof decision.code !== 'string' || decision.code === '') throw new Error(`approval decision did not return one-time code: ${JSON.stringify(decision)}`);
+    return decision.code;
+  } finally {
+    await approverContext.close();
+  }
+}
+
+async function approvalIdFromManualHoldError(page: Page): Promise<string> {
+  const banner = page.locator('.error-banner').filter({ hasText: 'Approval request' }).first();
+  await banner.waitFor({ state: 'visible', timeout: 10000 });
+  const text = await banner.innerText();
+  const match = /Approval request (\S+) sudah dibuat/.exec(text);
+  if (match === null) throw new Error(`manual-hold approval request id not visible in client handoff: ${text}`);
+  return match[1];
 }
 
 async function captureCustomerJourney(page: Page): Promise<void> {
@@ -696,10 +841,16 @@ async function captureCustomerJourney(page: Page): Promise<void> {
     visibleText: ['Evaluasi kredit proyeksi', 'Exposure saat ini', 'Butuh approval override', 'Rp100.000,00', 'Kredit pelanggan belum diaktifkan.', 'Hash input'],
   });
 
+  const manualHoldApprover = await createManualHoldApprover(page);
   await page.getByRole('tab', { name: 'Hold' }).click();
   await page.getByRole('heading', { name: 'Manual hold' }).waitFor({ state: 'visible', timeout: 10000 });
   await page.getByLabel('Alasan manual hold').fill('Browser QA menahan kredit sementara untuk review dokumen');
   await page.getByLabel('Berlaku sampai (opsional)').fill('2026-02-01');
+  await page.getByRole('button', { name: 'Simpan hold aktif' }).click();
+  const holdApprovalId = await approvalIdFromManualHoldError(page);
+  const holdApprovalCode = await decideManualHoldApproval(page, manualHoldApprover, holdApprovalId);
+  await page.getByLabel('Approval ID (setelah request dibuat)').fill(holdApprovalId);
+  await page.getByLabel('Kode approval satu kali').fill(holdApprovalCode);
   await page.getByRole('button', { name: 'Simpan hold aktif' }).click();
   await page.getByText('Manual hold customer tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
   await page.getByText('Browser QA menahan kredit sementara untuk review dokumen', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
@@ -714,6 +865,11 @@ async function captureCustomerJourney(page: Page): Promise<void> {
 
   await page.getByRole('radio', { name: 'Lepas hold' }).check();
   await page.getByLabel('Alasan manual hold').fill('Browser QA melepas hold setelah dokumen diverifikasi');
+  await page.getByRole('button', { name: 'Lepas hold' }).click();
+  const unholdApprovalId = await approvalIdFromManualHoldError(page);
+  const unholdApprovalCode = await decideManualHoldApproval(page, manualHoldApprover, unholdApprovalId);
+  await page.getByLabel('Approval ID (setelah request dibuat)').fill(unholdApprovalId);
+  await page.getByLabel('Kode approval satu kali').fill(unholdApprovalCode);
   await page.getByRole('button', { name: 'Lepas hold' }).click();
   await page.getByText('Manual hold customer dilepas.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
   await captureNamedSurface(page, {
@@ -904,6 +1060,7 @@ async function main(): Promise<void> {
     log('capturing interactive customer master/type/tier/contact journey');
     await captureCustomerJourney(page);
     await prepareFraudEvidence(page);
+    await preparePiutangEvidence(page);
     await page.evaluate(() => { window.location.hash = '#/kasir'; });
     await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
 

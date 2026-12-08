@@ -18,6 +18,14 @@ function assertReason(value: unknown): string {
   return value;
 }
 
+function buildReversalResult(db: DatabaseSync, id: string, replay: boolean): ReverseSalesReturnResult {
+  const reversal = db.prepare('SELECT * FROM sales_return_reversals WHERE return_id = ?').get(id) as Record<string, unknown>;
+  const movementRows = db.prepare("SELECT id FROM movements WHERE ref_id = ? AND type='reversal' ORDER BY id").all(String(reversal.ref_id)) as Array<{ id: number }>;
+  const claimNow = db.prepare('SELECT c.status FROM refund_repayment_claims c JOIN refund_allocations a ON a.id=c.refund_allocation_id WHERE a.return_id=?').get(id) as { status: string } | undefined;
+  const doc = db.prepare('SELECT ref_id FROM sales_return_documents WHERE id = ?').get(id) as { ref_id: string };
+  return { reversalId: String(reversal.id), reversalRefId: String(reversal.ref_id), returnId: id, returnRefId: String(doc.ref_id), journalId: String(reversal.journal_id), inventoryReversalMovementIds: movementRows.map((row) => Number(row.id)), claimStatus: claimNow?.status === 'cancelled' ? 'cancelled' : null, idempotentReplay: replay };
+}
+
 export function reverseSalesReturn(db: DatabaseSync, returnId: string, input: ReverseSalesReturnInput, policy: PostingPolicy, actor: ActorContext, auditContext: PostingAuditContext = {}): ReverseSalesReturnResult {
   void policy;
   assertReason(returnId); assertReason(input.idempotencyKey); const reason = assertReason(input.reason);
@@ -26,20 +34,29 @@ export function reverseSalesReturn(db: DatabaseSync, returnId: string, input: Re
   const id = String(doc.id);
   const locationId = Number(doc.location_id);
   if (!requireCapability(db, actor, 'sales_return.reverse', { locationId }).allowed) throw new Error('forbidden');
-  if (db.prepare('SELECT 1 FROM sales_return_reversals WHERE return_id = ?').get(id)) throw new Error('return already reversed');
   const allocation = db.prepare('SELECT * FROM refund_allocations WHERE return_id = ?').get(id) as Record<string, unknown>;
+  const isCash = allocation.settlement_kind === 'drawer_cash_out';
+  const reversalCashSessionId = isCash ? Number(allocation.cash_session_id) : null;
+  const amountMinor = bigintOf(doc.refund_total_minor);
+  const payload = { actionType: 'sales_return.reverse', version: 'sales-return-reversal-v1', returnId: id, returnRefId: String(doc.ref_id), refundTotalMinor: amountMinor.toString(10), reason, cashSessionId: reversalCashSessionId };
+  const replayRow = db.prepare('SELECT * FROM sales_return_reversals WHERE idempotency_key = ?').get(input.idempotencyKey) as Record<string, unknown> | undefined;
+  if (replayRow !== undefined) {
+    if (String(replayRow.return_id) !== id
+      || String(replayRow.actor_user_id) !== actor.userId
+      || String(replayRow.payload_hash) !== canonicalPayloadHash(payload)
+      || (replayRow.approval_id === null ? null : String(replayRow.approval_id)) !== (input.approval?.approvalId ?? null)) {
+      throw new Error('idempotency key conflict');
+    }
+    return buildReversalResult(db, id, true);
+  }
+  if (db.prepare('SELECT 1 FROM sales_return_reversals WHERE return_id = ?').get(id)) throw new Error('return already reversed');
   const claim = db.prepare('SELECT * FROM refund_repayment_claims WHERE refund_allocation_id = ?').get(String(allocation.id)) as Record<string, unknown> | undefined;
   if (claim?.status === 'verified') throw new Error('verified claim blocks reversal');
-  const isCash = allocation.settlement_kind === 'drawer_cash_out';
-  let reversalCashSessionId: number | null = null;
   if (isCash) {
-    reversalCashSessionId = Number(allocation.cash_session_id);
     const session = db.prepare('SELECT closed_at FROM cash_sessions WHERE id = ?').get(reversalCashSessionId) as { closed_at: string | null } | undefined;
     if (!session || session.closed_at !== null) throw new Error('return_reversal_session_closed');
   }
   const lines = db.prepare('SELECT * FROM sales_return_lines WHERE return_id = ? ORDER BY line_no').all(id) as Array<Record<string, unknown>>;
-  const amountMinor = bigintOf(doc.refund_total_minor);
-  const payload = { actionType: 'sales_return.reverse', version: 'sales-return-reversal-v1', returnId: id, returnRefId: String(doc.ref_id), refundTotalMinor: amountMinor.toString(10), reason, cashSessionId: reversalCashSessionId };
   const decision = evaluateActionPolicy(db, actor, 'sales_return.reverse', { locationId, amountMinor });
   if (decision.decision === 'deny') throw new Error('policy denied');
   let consumeInput: ApprovalConsumeInput | undefined;
@@ -87,8 +104,5 @@ export function reverseSalesReturn(db: DatabaseSync, returnId: string, input: Re
       },
     });
   });
-  const reversal = db.prepare('SELECT * FROM sales_return_reversals WHERE return_id = ?').get(id) as Record<string, unknown>;
-  const movementRows = db.prepare("SELECT id FROM movements WHERE ref_id = ? AND type='reversal' ORDER BY id").all(String(reversal.ref_id)) as Array<{ id: number }>;
-  const claimNow = db.prepare('SELECT c.status FROM refund_repayment_claims c JOIN refund_allocations a ON a.id=c.refund_allocation_id WHERE a.return_id=?').get(id) as { status: string } | undefined;
-  return { reversalId: String(reversal.id), reversalRefId: String(reversal.ref_id), returnId: id, returnRefId: String(doc.ref_id), journalId: String(reversal.journal_id), inventoryReversalMovementIds: movementRows.map((row) => Number(row.id)), claimStatus: claimNow?.status === 'cancelled' ? 'cancelled' : null, idempotentReplay: journalResult.replay };
+  return buildReversalResult(db, id, journalResult.replay);
 }

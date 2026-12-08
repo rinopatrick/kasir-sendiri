@@ -282,10 +282,10 @@ export function postBusinessDocument(db: DatabaseSync, input: BusinessDocumentJo
   if (!access.allowed) throw new Error(ACCESS_DENIED);
   const journalKey = input.journalKeyOverride ?? documentIdempotencyKey(input);
   return transacted(db, () => {
-    const existing = db.prepare('SELECT id, payload_hash, posting_rule_set_id FROM accounting_journal_entries WHERE idempotency_key = ?').get(journalKey) as { id: string; payload_hash: string; posting_rule_set_id: string } | undefined;
+    const existing = db.prepare('SELECT id, payload_hash, posting_rule_set_id, actor_user_id FROM accounting_journal_entries WHERE idempotency_key = ?').get(journalKey) as { id: string; payload_hash: string; posting_rule_set_id: string; actor_user_id: string } | undefined;
     if (existing !== undefined) {
       const expectedHash = semanticHash(input, existing.posting_rule_set_id);
-      if (existing.payload_hash !== expectedHash) throw new Error('idempotency key conflict');
+      if (existing.actor_user_id !== input.actor.userId || existing.payload_hash !== expectedHash) throw new Error('idempotency key conflict');
       return storedResult(db, existing.id, true);
     }
 

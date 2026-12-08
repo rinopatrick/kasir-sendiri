@@ -105,7 +105,7 @@ function insertCreditAndPolicyEvidence(db: DatabaseSync): void {
 }
 
 export function buildExactMoneyPreMigrationFixture(db: DatabaseSync): void {
-  applyMigrations(db);
+  applyMigrations(db, 18);
   db.exec('BEGIN IMMEDIATE');
   try {
     insertCoreLegacyRows(db);

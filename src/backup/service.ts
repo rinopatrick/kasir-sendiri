@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_VERSION } from '../db/schema.ts';
 import { withSqliteBusyRetry } from '../db/durability.ts';
-import { requireCapability } from '../identity/authorization.ts';
+import { assertBackupCapability, type BackupCapability } from './capability-matrix.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { canonicalExistingLocalPath as sharedCanonicalExistingLocalPath, prepareContainedDirectory as sharedPrepareContainedDirectory, type LocalPathFailure } from '../lib/local-paths.ts';
@@ -96,11 +96,25 @@ function writeBackupAuditEvent(db: DatabaseSync, event: Parameters<typeof writeA
   return withSqliteBusyRetry(() => writeAuditEvent(db, event));
 }
 
-function authorize(db: DatabaseSync, actor: ActorContext, permission: string, action: string): void {
-  const access = requireCapability(db, actor, permission, { locationId: null });
-  if (access.allowed) return;
-  writeBackupAuditEvent(db, { actor, action, outcome: 'denied', reason: access.reason });
-  fail('permission_denied', `${permission}: ${access.reason}`);
+type BackupServicePermission = 'backup.create' | 'backup.read' | 'backup.verify' | 'backup.copy' | 'backup.drill' | 'backup.restore';
+
+const BACKUP_CAPABILITY_BY_PERMISSION: Readonly<Record<BackupServicePermission, BackupCapability>> = Object.freeze({
+  'backup.create': 'manual_create',
+  'backup.read': 'read_metadata',
+  'backup.verify': 'verify',
+  'backup.copy': 'copy_tracked_local',
+  'backup.drill': 'drill',
+  'backup.restore': 'restore',
+});
+
+function authorize(db: DatabaseSync, actor: ActorContext, permission: BackupServicePermission, action: string): void {
+  try {
+    assertBackupCapability(db, actor, BACKUP_CAPABILITY_BY_PERMISSION[permission]);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    writeBackupAuditEvent(db, { actor, action, outcome: 'denied', reason });
+    fail('permission_denied', reason);
+  }
 }
 function installationId(db: DatabaseSync): string {
   const row = db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;

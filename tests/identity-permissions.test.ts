@@ -58,7 +58,7 @@ const EXPECTED_PERMISSION_KEYS = [
   'approval.decide.accounting.drawer_variance_decision',
   'approval.decide.accounting.cutover.post',
   'fraud.read', 'fraud.review', 'fraud.policy.manage',
-  'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore', 'backup.export',
+  'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore', 'backup.retention_hold', 'backup.export',
 ];
 
 const EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS = [
@@ -469,12 +469,12 @@ test('permission registry contains the exact keys route registries and metadata 
   assert.deepEqual([...permissionRegistry.LOCATION_REQUIRED_PERMISSION_KEYS], EXPECTED_LOCATION_REQUIRED_PERMISSION_KEYS);
 
   const definitions = new Map(PERMISSION_DEFINITIONS.map((definition) => [definition.key, definition]));
-  for (const key of ['backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore']) assert.equal(definitions.get(key)?.status, 'active', key);
+  for (const key of ['backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore', 'backup.retention_hold']) assert.equal(definitions.get(key)?.status, 'active', key);
   assert.equal(definitions.get('backup.export')?.status, 'reserved-future');
   for (const key of [
     'auth.user.manage', 'auth.role.manage', 'auth.permission.manage', 'auth.device.manage', 'auth.config.manage',
     'auth.session.revoke_other', 'audit.read', 'audit.export', 'approval.decide.sale.price_override', 'approval.decide.piutang.payment.backdate', 'piutang.payment.reverse', 'approval.decide.piutang.payment.reverse',
-    'payment.bank.manage', 'inventory.adjust.create', 'inventory.reversal.create', 'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore',
+    'payment.bank.manage', 'inventory.adjust.create', 'inventory.reversal.create', 'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore', 'backup.retention_hold',
     'attachment.read', 'attachment.review', 'attachment.tombstone', 'attachment.quarantine',
   ]) {
     assert.equal(definitions.get(key)?.remoteRestricted, true, `${key} must be remote restricted`);
@@ -740,6 +740,11 @@ test('internal surface registry explicitly models permissioned and justified unp
     { category: 'domain', surface: 'domain:backup.drill', permission: 'backup.drill' },
     { category: 'domain', surface: 'domain:backup.restore-prepare', permission: 'backup.restore' },
     { category: 'read-model', surface: 'read-model:backup-inventory', permission: 'backup.read' },
+    { category: 'domain', surface: 'domain:backup.retention-hold', permission: 'backup.retention_hold' },
+    { category: 'domain', surface: 'domain:backup.catalog-orchestration', permission: 'backup.verify' },
+    { category: 'domain', surface: 'domain:backup.copy-orchestration', permission: 'backup.copy' },
+    { category: 'system-process', surface: 'process:backup.scheduler', permission: null },
+    { category: 'system-process', surface: 'process:backup.verifier', permission: null },
     { category: 'system-process', surface: 'process:fraud.scanner', permission: null },
     { category: 'system-process', surface: 'process:startup-migration-seed', permission: null },
     { category: 'development-harness', surface: 'scripts/posting-gate.ts', permission: null },

@@ -116,6 +116,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
   { key: 'backup.copy', description: 'Create tracked local working copies of a backup.', status: 'active', remoteRestricted: true },
   { key: 'backup.drill', description: 'Run non-production restore-file drills.', status: 'active', remoteRestricted: true },
   { key: 'backup.restore', description: 'Prepare restore incarnations and continuity controls.', status: 'active', remoteRestricted: true },
+  { key: 'backup.retention_hold', description: 'Apply or release owner-controlled backup retention and investigation holds.', status: 'active', remoteRestricted: true },
   { key: 'backup.export', description: 'Export backup bytes off-device.', status: 'reserved-future', remoteRestricted: true },
 ]);
 
@@ -692,6 +693,36 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     surface: 'read-model:backup-inventory',
     permission: 'backup.read',
     justification: 'Backup inventory metadata can expose storage paths and recovery posture and requires exact authorization.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:backup.retention-hold',
+    permission: 'backup.retention_hold',
+    justification: 'Retention and investigation holds control backup deletion resistance and are owner-only audited actions.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:backup.catalog-orchestration',
+    permission: 'backup.verify',
+    justification: 'Catalog authenticity orchestration appends and verifies backup provenance evidence without exporting backup bytes.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:backup.copy-orchestration',
+    permission: 'backup.copy',
+    justification: 'Approved encrypted copy orchestration replicates protected packages only to registered owner-approved local media.',
+  },
+  {
+    category: 'system-process',
+    surface: 'process:backup.scheduler',
+    permission: null,
+    justification: 'Fixed non-login service:backup.scheduler principal; the backup capability matrix permits only automatic creation and approved encrypted package copy writes.',
+  },
+  {
+    category: 'system-process',
+    surface: 'process:backup.verifier',
+    permission: null,
+    justification: 'Fixed non-login service:backup.verifier principal; the backup capability matrix permits only metadata reads, verification evidence, and drill evidence.',
   },
   {
     category: 'system-process',

@@ -13,6 +13,8 @@ import {
   type PurchaseSettlementInput,
 } from './accounting/inventory-posting.ts';
 import { assertNoActiveOpnameOverlap } from './opname/conflicts.ts';
+import { parseExactDecimal } from './lib/exact-number.ts';
+import { moneyMinorFromExactDecimal, quantityFromExactDecimal } from './lib/exact-values.ts';
 
 export interface PostingActor {
   id: string;
@@ -235,17 +237,36 @@ export function classifyPostingRequest(db: DatabaseSync, key: string, payload: u
   if (existing === undefined) return 'absent';
   return existing.payload_hash === payloadHash(payload) ? 'replay' : 'conflict';
 }
+function exactQuantityUnitsOrNull(value: number): bigint | null {
+  try {
+    return quantityFromExactDecimal(parseExactDecimal(value)).units;
+  } catch {
+    return null;
+  }
+}
+
+function exactMoneyUnitsOrNull(value: number | null | undefined): bigint | null {
+  if (value === null || value === undefined) return null;
+  try {
+    return moneyMinorFromExactDecimal(parseExactDecimal(value)).units;
+  } catch {
+    return null;
+  }
+}
+
 function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
   const result = db.prepare(`
     INSERT INTO movements(
       type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key,
-      unit_cost, unit_price, discount_percent, reversal_of, note, actor_id
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      unit_cost, unit_price, discount_percent, reversal_of, note, actor_id,
+      qty_scaled, unit_cost_minor
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     movement.type, movement.itemId, movement.qty, movement.fromLoc, movement.toLoc,
     movement.refId, movement.deviceId, movement.idempotencyKey,
     movement.unitCost ?? null, movement.unitPrice ?? null, movement.discountPercent ?? null,
     movement.reversalOf ?? null, movement.note ?? null, movement.actorId,
+    exactQuantityUnitsOrNull(movement.qty), exactMoneyUnitsOrNull(movement.unitCost),
   );
   return Number(result.lastInsertRowid);
 }

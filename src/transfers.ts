@@ -5,6 +5,7 @@ import type { ActorContext } from './identity/types.ts';
 export interface TransferRecord {
   refId: string; itemId: number; qty: number; fromLoc: number; toLoc: number;
   createdAt: string; actorId: string; note: string | null;
+  qtyScaledUnits?: bigint | null;
 }
 export interface InstantTransferInput {
   itemId: number; qty: number; fromLoc: number; toLoc: number;
@@ -33,15 +34,18 @@ export function postInstantTransfer(db: DatabaseSync, input: InstantTransferInpu
 }
 
 export function listTransfers(db: DatabaseSync): TransferRecord[] {
-  const rows = db.prepare(`
-    SELECT ref_id, item_id, qty, from_loc, to_loc, created_at, actor_id, note
+  const statement = db.prepare(`
+    SELECT ref_id, item_id, qty, qty_scaled, from_loc, to_loc, created_at, actor_id, note
     FROM movements
     WHERE type = 'transfer' AND qty < 0
     ORDER BY id DESC
-  `).all() as Array<Record<string, unknown>>;
+  `);
+  statement.setReadBigInts(true);
+  const rows = statement.all() as Array<Record<string, unknown>>;
   return rows.map((row) => ({
     refId: String(row.ref_id), itemId: Number(row.item_id), qty: -Number(row.qty),
     fromLoc: Number(row.from_loc), toLoc: Number(row.to_loc), createdAt: String(row.created_at),
     actorId: String(row.actor_id), note: row.note === null ? null : String(row.note),
+    qtyScaledUnits: row.qty_scaled === null || row.qty_scaled === undefined ? null : (row.qty_scaled as bigint),
   }));
 }

@@ -174,7 +174,7 @@ test('non-cash overpayment reversal returns inverse cash effect to the reversal 
   assert.deepEqual(reconciliation.discrepancies, []);
 });
 
-test('sale cash expectation prefers immutable exact minor evidence over noisy legacy REAL compatibility values', () => {
+test('sale cash expectation fails closed when exact minor evidence is paired with noisy legacy REAL', () => {
   const { db, drawer } = fixture();
   db.prepare(`
     INSERT INTO sale_documents(
@@ -194,16 +194,7 @@ test('sale cash expectation prefers immutable exact minor evidence over noisy le
     ) VALUES (?, 'sale-exact-evidence', 'cash', NULL, 12340, 0, 1, 1)
   `).run(allocationId);
 
-  assert.equal(expectedDrawerCashMinor(db, drawer.sessionId), 1_012_339n);
-  const reconciliation = reconcileCashSessionJournal(db, drawer.sessionId);
-  assert.equal(reconciliation.status, 'discrepancy');
-  assert.equal(reconciliation.discrepancyMinor, '12339');
-  assert.ok(reconciliation.discrepancies.some((entry) =>
-    entry.code === 'sale_cash_journal_mismatch'
-    && entry.operationalMinor === '12339'
-    && entry.journalMinor === '0'
-    && entry.message.includes('sale')
-  ));
+  assert.throws(() => expectedDrawerCashMinor(db, drawer.sessionId), /legacy drawer money precision unsupported/);
 });
 
 

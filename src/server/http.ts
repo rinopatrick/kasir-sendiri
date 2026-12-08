@@ -41,7 +41,7 @@ import { postExactSaleDocument, type ExactSaleDocumentLineInput, type ExactSaleD
 import { receivablesRoutes } from './receivables-routes.ts';
 import { attachmentRoutes } from './attachment-routes.ts';
 import { parseExactDecimal } from '../lib/exact-number.ts';
-import { exactValuesEqual, formatMoneyMajorDecimalString, formatMoneyMinorString, formatPercentString, formatQuantityString, MONEY_MINOR_SCALE, moneyMinorFromExactDecimal, moneyMinorFromUnits, parseMoneyMinorString, parsePercentString, parseQuantityString, PERCENT_SCALE, percentFromExactDecimal, percentFromUnits, QUANTITY_SCALE, quantityFromExactDecimal, quantityFromUnits } from '../lib/exact-values.ts';
+import { exactValuesEqual, formatMoneyMajorDecimalString, formatMoneyMinorString, formatPercentString, formatQuantityString, MONEY_MINOR_SCALE, moneyMinorFromExactDecimal, moneyMinorFromUnits, parseMoneyMinorString, parsePercentString, parseQuantityString, PERCENT_SCALE, percentFromExactDecimal, percentFromUnits, QUANTITY_SCALE, quantityFromExactDecimal, quantityFromUnits, legacyScale0MoneyV1, convertLegacyScale0MoneyV1ToMinor } from '../lib/exact-values.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import {
   createRecipient,
@@ -139,10 +139,14 @@ function optionalText(body: Record<string, unknown>, key: string): string | unde
 }
 
 
-// EM-2 additive exact response projection. Legacy numeric fields stay in
-// place; exact fields are explicit decimal projections beside them. Dirty
-// legacy REAL values outside the frozen scale omit only the exact projection:
-// adding exact fields must not make a previously readable legacy row fail.
+// EM-2 additive exact response projection. Exact storage is authoritative
+// whenever this transitional schema has it. Legacy REAL projections are kept
+// only as compatibility conveniences and every exact field carries an explicit
+// exactStatus so clients can distinguish exact evidence from legacy-only or
+// dirty legacy data instead of seeing a silent omission.
+type ExactFieldWireStatus = 'exact' | 'legacy_only' | 'dirty_legacy' | 'unavailable';
+type ExactFieldStatusMap = Record<string, ExactFieldWireStatus>;
+
 function legacyDecimalScaledUnits(value: number, targetScale: number): bigint | undefined {
   let decimal: ReturnType<typeof parseExactDecimal>;
   try {
@@ -167,33 +171,103 @@ function exactPercentTextFromLegacy(value: number): string | undefined {
   const units = legacyDecimalScaledUnits(value, PERCENT_SCALE);
   return units === undefined ? undefined : formatPercentString(percentFromUnits(units));
 }
-function exactItemResponse<T extends { price: number }>(row: T): T & { priceMinor: string | undefined } {
-  return { ...row, priceMinor: exactMoneyTextFromLegacy(row.price) };
+function exactMoneyTextFromScale0Integer(value: number): string | undefined {
+  if (!Number.isSafeInteger(value)) return undefined;
+  return formatMoneyMinorString(convertLegacyScale0MoneyV1ToMinor(legacyScale0MoneyV1(value)));
 }
-function exactStockSummaryResponse<T extends { price: number }>(row: T): T & { priceMinor: string | undefined } {
+function legacyProjectionStatus(value: number, targetScale: number): ExactFieldWireStatus {
+  return legacyDecimalScaledUnits(value, targetScale) === undefined ? 'dirty_legacy' : 'legacy_only';
+}
+function exactItemResponse<T extends { price: number }>(row: T): T & { priceMinor: string | undefined; exactStatus: ExactFieldStatusMap } {
+  // items.price is the documented legacy scale-0 INTEGER representation, so
+  // its minor projection is lossless rather than a recovered REAL approximation.
+  const priceMinor = exactMoneyTextFromScale0Integer(row.price);
+  return { ...row, priceMinor, exactStatus: { priceMinor: priceMinor === undefined ? 'dirty_legacy' : 'exact' } };
+}
+function exactStockSummaryResponse<T extends { price: number }>(row: T): T & { priceMinor: string | undefined; exactStatus: ExactFieldStatusMap } {
   // Quantity aggregate exact names are intentionally absent in EM-2: decision
   // 0017 froze only the section 2.3 field matrix, and stock summary/card balances have
   // no owner-approved exact wire names yet.
-  return { ...row, priceMinor: exactMoneyTextFromLegacy(row.price) };
+  const priceMinor = exactMoneyTextFromScale0Integer(row.price);
+  return { ...row, priceMinor, exactStatus: { priceMinor: priceMinor === undefined ? 'dirty_legacy' : 'exact' } };
 }
-function exactTransferResponse<T extends { qty: number }>(row: T): T & { qtyExact: string | undefined } {
-  return { ...row, qtyExact: exactQuantityTextFromLegacy(row.qty) };
+function exactTransferResponse<T extends { qty: number; qtyScaledUnits?: bigint | null }>(row: T): T & { qtyExact: string | undefined; exactStatus: ExactFieldStatusMap } {
+  const { qtyScaledUnits, ...publicRow } = row;
+  let qtyExact: string | undefined;
+  let status: ExactFieldWireStatus;
+  if (qtyScaledUnits !== null && qtyScaledUnits !== undefined) {
+    qtyExact = formatQuantityString(quantityFromUnits(qtyScaledUnits < 0n ? -qtyScaledUnits : qtyScaledUnits));
+    status = 'exact';
+  } else {
+    qtyExact = exactQuantityTextFromLegacy(row.qty);
+    status = legacyProjectionStatus(row.qty, QUANTITY_SCALE);
+  }
+  return { ...(publicRow as T), qtyExact, exactStatus: { qtyExact: status } };
 }
 type MovementExactProjectionInput = {
   qty: number;
   unitCost?: number | null;
   unitPrice: number | null;
   discountPercent: number | null;
+  qtyScaledUnits?: bigint | null;
+  movementUnitCostMinorUnits?: bigint | null;
+  evidenceQtyUnits?: bigint | null;
+  evidenceUnitCostMinorUnits?: bigint | null;
+  evidenceUnitPriceMinorUnits?: bigint | null;
+  evidenceDiscountPercentUnits?: bigint | null;
 };
-function exactMovementResponse<T extends MovementExactProjectionInput>(row: T): T & { qtyExact: string | undefined; unitCostMinor?: string | null; unitPriceMinor: string | null | undefined; discountPercentExact: string | null | undefined } {
+
+function exactQuantityFromMovement(row: MovementExactProjectionInput): { text: string | undefined; status: ExactFieldWireStatus } {
+  if (row.qtyScaledUnits !== null && row.qtyScaledUnits !== undefined) {
+    return { text: formatQuantityString(quantityFromUnits(row.qtyScaledUnits)), status: 'exact' };
+  }
+  if (row.evidenceQtyUnits !== null && row.evidenceQtyUnits !== undefined) {
+    const signed = row.qty < 0 ? -row.evidenceQtyUnits : row.evidenceQtyUnits;
+    return { text: formatQuantityString(quantityFromUnits(signed)), status: 'exact' };
+  }
+  return { text: exactQuantityTextFromLegacy(row.qty), status: legacyProjectionStatus(row.qty, QUANTITY_SCALE) };
+}
+
+function exactMoneyFromOptionalLegacy(value: number | null | undefined, exactUnits: bigint | null | undefined): { text: string | null | undefined; status: ExactFieldWireStatus } {
+  if (exactUnits !== null && exactUnits !== undefined) return { text: formatMoneyMinorString(moneyMinorFromUnits(exactUnits)), status: 'exact' };
+  if (value === null || value === undefined) return { text: null, status: 'unavailable' };
+  return { text: exactMoneyTextFromLegacy(value), status: legacyProjectionStatus(value, MONEY_MINOR_SCALE) };
+}
+
+function exactPercentFromOptionalLegacy(value: number | null, exactUnits: bigint | null | undefined): { text: string | null | undefined; status: ExactFieldWireStatus } {
+  if (exactUnits !== null && exactUnits !== undefined) return { text: formatPercentString(percentFromUnits(exactUnits)), status: 'exact' };
+  if (value === null) return { text: null, status: 'unavailable' };
+  return { text: exactPercentTextFromLegacy(value), status: legacyProjectionStatus(value, PERCENT_SCALE) };
+}
+function exactMovementResponse<T extends MovementExactProjectionInput>(row: T): T & { qtyExact: string | undefined; unitCostMinor?: string | null; unitPriceMinor: string | null | undefined; discountPercentExact: string | null | undefined; exactStatus: ExactFieldStatusMap } {
+  const {
+    qtyScaledUnits: _qtyScaledUnits,
+    movementUnitCostMinorUnits: _movementUnitCostMinorUnits,
+    evidenceQtyUnits: _evidenceQtyUnits,
+    evidenceUnitCostMinorUnits: _evidenceUnitCostMinorUnits,
+    evidenceUnitPriceMinorUnits: _evidenceUnitPriceMinorUnits,
+    evidenceDiscountPercentUnits: _evidenceDiscountPercentUnits,
+    ...publicRow
+  } = row;
+  const qty = exactQuantityFromMovement(row);
+  const unitPrice = exactMoneyFromOptionalLegacy(row.unitPrice, row.evidenceUnitPriceMinorUnits);
+  const discount = exactPercentFromOptionalLegacy(row.discountPercent, row.evidenceDiscountPercentUnits);
+  const exactStatus: ExactFieldStatusMap = {
+    qtyExact: qty.status,
+    unitPriceMinor: unitPrice.status,
+    discountPercentExact: discount.status,
+  };
   const projected = {
-    ...row,
-    qtyExact: exactQuantityTextFromLegacy(row.qty),
-    unitPriceMinor: row.unitPrice === null ? null : exactMoneyTextFromLegacy(row.unitPrice),
-    discountPercentExact: row.discountPercent === null ? null : exactPercentTextFromLegacy(row.discountPercent),
-  } as T & { qtyExact: string | undefined; unitCostMinor?: string | null; unitPriceMinor: string | null | undefined; discountPercentExact: string | null | undefined };
+    ...(publicRow as T),
+    qtyExact: qty.text,
+    unitPriceMinor: unitPrice.text,
+    discountPercentExact: discount.text,
+    exactStatus,
+  } as T & { qtyExact: string | undefined; unitCostMinor?: string | null; unitPriceMinor: string | null | undefined; discountPercentExact: string | null | undefined; exactStatus: ExactFieldStatusMap };
   if (Object.prototype.hasOwnProperty.call(row, 'unitCost')) {
-    projected.unitCostMinor = row.unitCost === null || row.unitCost === undefined ? null : exactMoneyTextFromLegacy(row.unitCost);
+    const unitCost = exactMoneyFromOptionalLegacy(row.unitCost, row.movementUnitCostMinorUnits ?? row.evidenceUnitCostMinorUnits);
+    projected.unitCostMinor = unitCost.text;
+    exactStatus.unitCostMinor = unitCost.status;
   }
   return projected;
 }
@@ -203,13 +277,20 @@ function exactStockCardResponse<T extends { rows: Array<MovementExactProjectionI
     rows: card.rows.map((row) => exactMovementResponse(row)),
   };
 }
-function exactDrawerResponse<T extends { openingFloat: number; expectedCash: number | null; countedCash: number | null; difference: number | null }>(row: T): T & { openingFloatMinor: string | undefined; expectedCashMinor: string | null | undefined; countedCashMinor: string | null | undefined; differenceMinor: string | null | undefined } {
+function exactDrawerResponse<T extends { openingFloat: number; expectedCash: number | null; countedCash: number | null; difference: number | null }>(row: T): T & { openingFloatMinor: string | undefined; expectedCashMinor: string | null | undefined; countedCashMinor: string | null | undefined; differenceMinor: string | null | undefined; exactStatus: ExactFieldStatusMap } {
+  const statusOf = (value: number | null): ExactFieldWireStatus => value === null ? 'unavailable' : legacyProjectionStatus(value, MONEY_MINOR_SCALE);
   return {
     ...row,
     openingFloatMinor: exactMoneyTextFromLegacy(row.openingFloat),
     expectedCashMinor: row.expectedCash === null ? null : exactMoneyTextFromLegacy(row.expectedCash),
     countedCashMinor: row.countedCash === null ? null : exactMoneyTextFromLegacy(row.countedCash),
     differenceMinor: row.difference === null ? null : exactMoneyTextFromLegacy(row.difference),
+    exactStatus: {
+      openingFloatMinor: statusOf(row.openingFloat),
+      expectedCashMinor: statusOf(row.expectedCash),
+      countedCashMinor: statusOf(row.countedCash),
+      differenceMinor: statusOf(row.difference),
+    },
   };
 }
 
@@ -1641,7 +1722,8 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
       // server-side authority rather than any client claim.
       actorContext: actor,
     };
-    const result = saleUsesExactContract(body)
+    const usesExactContract = saleUsesExactContract(body);
+    const result = usesExactContract
       ? postExactSaleDocument(context.db, {
         ...common,
         ...exactSaleContract(body),
@@ -1651,7 +1733,19 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
         lines: body.lines as SaleDocumentLine[],
         payments: body.payments as PaymentInput[],
       }, readPostingPolicy(context.db), postingAuditContext(actor, context));
-    return { status: 201, body: result };
+    const saleExactStatus = usesExactContract ? 'exact' : 'legacy_only';
+    return {
+      status: 201,
+      body: {
+        ...result,
+        exactStatus: {
+          totalMinor: saleExactStatus,
+          totalTenderedMinor: saleExactStatus,
+          totalFinancedMinor: saleExactStatus,
+          changeMinor: saleExactStatus,
+        },
+      },
+    };
   } catch (error) {
     if (error instanceof SalePolicyDeniedError) {
       // A hard deny rule is a business-policy authorization denial: audited with

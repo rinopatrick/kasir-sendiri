@@ -140,8 +140,9 @@ test('piutang screen wiring keeps module additive, labeled, and honest about the
   assert.ok(app.includes("import { PiutangScreen } from './screens/PiutangScreen';"));
   assert.ok(app.includes("activeRoute === '#/piutang' && <PiutangScreen"));
   assert.match(screen, /aria-labelledby="followup-title"/);
-  assert.ok(screen.includes('rupiahExactMinor(item.outstandingAmountMinor)'));
+  assert.ok(screen.includes('rupiahAccountingMinor(item.outstandingAmountMinor)'));
   assert.equal(screen.includes('rupiah(item.outstandingAmount)'), false);
+  assert.equal(screen.includes('rupiahExactMinor(item.outstandingAmountMinor)'), false, 'piutang is backoffice/accounting and must not hide trailing ,00');
   assert.match(screen, /aria-labelledby="snooze-title"/);
   assert.match(screen, /aria-labelledby="reminder-config-title"/);
   assert.match(screen, /aria-labelledby="recipient-title"/);

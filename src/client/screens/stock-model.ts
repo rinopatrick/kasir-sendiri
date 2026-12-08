@@ -1,6 +1,6 @@
 import { formatQuantityString, parseQuantityString, quantityFromUnits } from '../../lib/exact-values.ts';
 import type { LocationRow, MovementRow, StockCardRow } from '../types';
-import { movementLocationLabel } from '../format.ts';
+import { legacyQuantityProjectionText, movementLocationLabel } from '../format.ts';
 
 export function locationColumns(locations: LocationRow[], accessibleLocationIds: readonly number[]): LocationRow[] {
   const accessible = new Set(accessibleLocationIds);
@@ -25,8 +25,8 @@ export function movementInOutQtyText(row: Pick<StockCardRow, 'qtyExact' | 'exact
     return { masukText: '', keluarText: '', exact: true };
   }
   return {
-    masukText: row.masuk === 0 ? '' : `legacy ${row.masuk}`,
-    keluarText: row.keluar === 0 ? '' : `legacy ${row.keluar}`,
+    masukText: row.masuk === 0 ? '' : legacyQuantityProjectionText(row.masuk),
+    keluarText: row.keluar === 0 ? '' : legacyQuantityProjectionText(row.keluar),
     exact: false,
   };
 }

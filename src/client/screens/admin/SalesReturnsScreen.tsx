@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { humanizeApiError } from '../../auth.ts';
-import { formatDateTime, rupiahExactMinor } from '../../format.ts';
+import { formatDateTime, rupiahAccountingMinor } from '../../format.ts';
 import {
   approvalRequestFromApiError,
   getSalesReturnDetail,
@@ -44,7 +44,7 @@ function approvalPayloadLines(payload: Record<string, unknown> | undefined): str
   if (payload === undefined) return 'Payload approval tidak tersedia.';
   const amount = typeof payload.amountMinor === 'string' ? payload.amountMinor : typeof payload.refundTotalMinor === 'string' ? payload.refundTotalMinor : null;
   const ref = typeof payload.returnRefId === 'string' ? payload.returnRefId : typeof payload.referenceSaleRef === 'string' ? payload.referenceSaleRef : '—';
-  return `Ref ${ref}; amount server ${amount === null ? '—' : rupiahExactMinor(amount)}; action ${String(payload.actionType ?? '—')}.`;
+  return `Ref ${ref}; amount server ${amount === null ? '—' : rupiahAccountingMinor(amount)}; action ${String(payload.actionType ?? '—')}.`;
 }
 
 function ApprovalFields({ approvalId, approvalCode, disabled, onApprovalId, onApprovalCode }: {
@@ -151,9 +151,9 @@ function SalesReturnDetailPanel({ detail, me, locations, banks, onChanged }: {
       <div><dt>Lokasi</dt><dd>{locationLabel(detail.locationId, locations)}</dd></div>
       <div><dt>Dibuat</dt><dd>{formatDateTime(detail.createdAt)}</dd></div>
       <div><dt>Actor</dt><dd>{detail.actor.userId}</dd></div>
-      <div><dt>Total refund</dt><dd><strong>{rupiahExactMinor(detail.refundTotalMinor)}</strong></dd></div>
+      <div><dt>Total refund</dt><dd><strong>{rupiahAccountingMinor(detail.refundTotalMinor)}</strong></dd></div>
       <div><dt>Settlement</dt><dd>{settlementKindLabel(detail.refundAllocation.settlementKind)}</dd></div>
-      {hasCost && <div><dt>Total HPP reversal</dt><dd>{rupiahExactMinor(detail.inventoryCostTotalMinor as string)}</dd></div>}
+      {hasCost && <div><dt>Total HPP reversal</dt><dd>{rupiahAccountingMinor(detail.inventoryCostTotalMinor as string)}</dd></div>}
     </dl>
 
     <section className="admin-subpanel" aria-labelledby="return-chain-title">
@@ -168,7 +168,7 @@ function SalesReturnDetailPanel({ detail, me, locations, banks, onChanged }: {
       <div className="table-scroll" role="region" aria-label="Daftar line retur" tabIndex={0}><table className="dense-table small">
         <thead><tr><th>Item</th><th className="num">Qty</th><th>Kondisi</th><th className="num">Refund server</th><th>Movement</th>{hasCost && <th className="num">HPP</th>}</tr></thead>
         <tbody>{detail.lines.map((line) => <tr key={line.lineId}>
-          <td>Item ID {line.itemId}</td><td className="num">{line.qty}</td><td>{line.condition}</td><td className="num">{rupiahExactMinor(line.refundMinor)}</td><td><code>{line.inventoryMovementId ?? '—'}</code></td>{hasCost && <td className="num">{line.costReversalMinor === undefined ? '—' : rupiahExactMinor(line.costReversalMinor)}</td>}
+          <td>Item ID {line.itemId}</td><td className="num">{line.qty}</td><td>{line.condition}</td><td className="num">{rupiahAccountingMinor(line.refundMinor)}</td><td><code>{line.inventoryMovementId ?? '—'}</code></td>{hasCost && <td className="num">{line.costReversalMinor === undefined ? '—' : rupiahAccountingMinor(line.costReversalMinor)}</td>}
         </tr>)}</tbody>
       </table></div>
     </section>
@@ -178,7 +178,7 @@ function SalesReturnDetailPanel({ detail, me, locations, banks, onChanged }: {
       {detail.claim === null ? <p className="empty-state compact-empty">Tidak ada klaim; settlement refund tunai dari laci.</p> : <>
         <dl className="admin-summary">
           <div><dt>Status</dt><dd>{claimStatusLabel(detail.claim.status)}</dd></div>
-          <div><dt>Nominal</dt><dd>{rupiahExactMinor(detail.claim.amountMinor)}</dd></div>
+          <div><dt>Nominal</dt><dd>{rupiahAccountingMinor(detail.claim.amountMinor)}</dd></div>
           <div><dt>Kanal</dt><dd>{detail.claim.channelCode}</dd></div>
           <div><dt>Bank</dt><dd>{bankLabel(detail.claim.bankId, banks)}</dd></div>
           <div><dt>Metode</dt><dd>{detail.claim.verificationMethod === null ? '—' : verificationMethodLabel(detail.claim.verificationMethod)}</dd></div>
@@ -342,7 +342,7 @@ export function SalesReturnsScreen({ me, locations, banks = [] }: { me: AuthMe; 
         {rows.length > 0 && <div className="table-scroll" role="region" aria-label="Daftar retur penjualan" tabIndex={0}><table className="dense-table small">
           <thead><tr><th>Retur</th><th>Struk asal</th><th>Status</th><th>Settlement</th><th>Klaim</th><th className="num">Refund</th><th>Dibuat</th><th>Aksi</th></tr></thead>
           <tbody>{rows.map((row) => <tr key={row.returnId} className={row.returnId === selectedReturnId ? 'admin-row-selected' : undefined}>
-            <td><code>{row.refId}</code></td><td>{row.referenceSaleRef ?? '—'}</td><td>{row.status}</td><td>{settlementKindLabel(row.settlementKind)}</td><td>{claimStatusLabel(row.claimStatus)}</td><td className="num strong">{rupiahExactMinor(row.refundTotalMinor)}</td><td>{formatDateTime(row.createdAt)}</td><td><button type="button" onClick={() => setSelectedReturnId(row.returnId)}>Lihat chain</button></td>
+            <td><code>{row.refId}</code></td><td>{row.referenceSaleRef ?? '—'}</td><td>{row.status}</td><td>{settlementKindLabel(row.settlementKind)}</td><td>{claimStatusLabel(row.claimStatus)}</td><td className="num strong">{rupiahAccountingMinor(row.refundTotalMinor)}</td><td>{formatDateTime(row.createdAt)}</td><td><button type="button" onClick={() => setSelectedReturnId(row.returnId)}>Lihat chain</button></td>
           </tr>)}</tbody>
         </table></div>}
       </section>
@@ -359,7 +359,7 @@ export function SalesReturnsScreen({ me, locations, banks = [] }: { me: AuthMe; 
       {claims.length > 0 && <div className="table-scroll" role="region" aria-label="Daftar klaim refund terbuka" tabIndex={0}><table className="dense-table small">
         <thead><tr><th>Klaim</th><th>Retur</th><th>Lokasi</th><th>Kanal</th><th>Bank</th><th>Umur</th><th className="num">Nominal</th><th>Dibuat</th><th>Aksi</th></tr></thead>
         <tbody>{claims.map((claim) => <tr key={claim.claimId}>
-          <td><code>{claim.claimId}</code></td><td><code>{claim.returnRefId}</code></td><td>{locationLabel(claim.locationId, locations)}</td><td>{claim.channelCode}</td><td>{bankLabel(claim.bankId, banks)}</td><td>{ageLabel(claim.createdAt)}</td><td className="num strong">{rupiahExactMinor(claim.amountMinor)}</td><td>{formatDateTime(claim.createdAt)}</td>
+          <td><code>{claim.claimId}</code></td><td><code>{claim.returnRefId}</code></td><td>{locationLabel(claim.locationId, locations)}</td><td>{claim.channelCode}</td><td>{bankLabel(claim.bankId, banks)}</td><td>{ageLabel(claim.createdAt)}</td><td className="num strong">{rupiahAccountingMinor(claim.amountMinor)}</td><td>{formatDateTime(claim.createdAt)}</td>
           <td><button type="button" onClick={() => { setSelectedReturnId(claim.returnId); setTab('returns'); }}>Review & verifikasi</button></td>
         </tr>)}</tbody>
       </table></div>}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { attachmentBytesUrl, readPaymentEvidenceReport, reviewAttachment, tombstoneAttachment } from '../../api.ts';
 import { actorScopeKey, hasPermission, humanizeApiError } from '../../auth.ts';
-import { formatDateTime, rupiahExactMinor } from '../../format.ts';
+import { formatDateTime, rupiahAccountingMinor } from '../../format.ts';
 import { TableScrollRegion } from '../../TableScrollRegion.tsx';
 import type {
   AttachmentEvidenceReportItem,
@@ -34,7 +34,7 @@ export {
 
 function evidenceAmount(input: { amountMinor: string | null; amountUnknown: boolean; legacyAmountDisplay: string | null }): string {
   const state = paymentEvidenceAmountState(input);
-  if (state.kind === 'exact') return rupiahExactMinor(state.amountMinor);
+  if (state.kind === 'exact') return rupiahAccountingMinor(state.amountMinor);
   if (state.kind === 'legacy') return `Tidak exact — bukti legacy ${state.legacyAmountDisplay}`;
   return 'Nominal exact tidak diketahui';
 }

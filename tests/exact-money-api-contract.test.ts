@@ -291,12 +291,20 @@ test('drawer exact input is additive, conflicts fail closed, and exact close sta
   assert.equal(malformed.status, 400);
   assert.equal(countRows(db, 'cash_sessions'), 0);
 
+  const unsupportedOpenPair = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100.001, openingFloatMinor: '10000', idempotencyKey: 'drawer-open-unsupported-pair' }, auth);
+  assert.equal(unsupportedOpenPair.status, 400, JSON.stringify(unsupportedOpenPair.json));
+  assert.equal(countRows(db, 'cash_sessions'), 0);
+
   const opened = await openDrawer(port, auth, 'drawer-exact-open', undefined, '10000000');
   assert.equal(opened.openingFloat, 100000);
   assert.equal(opened.openingFloatMinor, '10000000');
 
   const closeConflict = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.sessionId, countedCash: 100000, countedCashMinor: '10000001', idempotencyKey: 'drawer-close-conflict' }, auth);
   assert.equal(closeConflict.status, 400);
+  assert.equal((db.prepare('SELECT closed_at FROM cash_sessions WHERE id = ?').get(opened.sessionId) as any).closed_at, null);
+
+  const unsupportedClosePair = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.sessionId, countedCash: 100.001, countedCashMinor: '10000', idempotencyKey: 'drawer-close-unsupported-pair' }, auth);
+  assert.equal(unsupportedClosePair.status, 400, JSON.stringify(unsupportedClosePair.json));
   assert.equal((db.prepare('SELECT closed_at FROM cash_sessions WHERE id = ?').get(opened.sessionId) as any).closed_at, null);
 
   const closed = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.sessionId, countedCash: 100000, countedCashMinor: '10000000', idempotencyKey: 'drawer-exact-close' }, auth);

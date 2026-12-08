@@ -2,8 +2,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { applyMigrations } from '../db/schema.ts';
-import { openDurableKasirDatabase } from '../db/durability.ts';
+import { prepareApplicationRuntime } from '../runtime/environment.ts';
 import { seedIdentityRoles } from '../identity/authorization.ts';
 import { loginWithPassword, logout, resolveSession } from '../identity/session-service.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
@@ -21,7 +20,7 @@ export type BackupCliCommand = 'create' | 'list' | 'verify' | 'copy' | 'verify-c
 
 export interface BackupCliOptions {
   command: BackupCliCommand;
-  dbPath: string;
+  dbPath?: string;
   username: string;
   passwordEnv: string;
   deviceSecretEnv: string;
@@ -63,7 +62,7 @@ export function parseBackupCliArgs(args: readonly string[]): BackupCliOptions {
   if (username === undefined || username.trim().length === 0) throw new Error('--username is required');
   const parsed: BackupCliOptions = {
     command,
-    dbPath: values.get('--db') ?? 'artifacts/kasir-sendiri.db',
+    dbPath: values.get('--db'),
     username,
     passwordEnv: values.get('--password-env') ?? 'KASIR_BACKUP_OPERATOR_PASSWORD',
     deviceSecretEnv: values.get('--device-secret-env') ?? 'KASIR_BACKUP_DEVICE_SECRET',
@@ -142,15 +141,20 @@ export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions
 
 export function executeBackupCli(args: readonly string[]): number {
   const options = parseBackupCliArgs(args);
-  const durable = openDurableKasirDatabase(options.dbPath);
+  const runtimeEnv = { ...process.env };
+  if (options.dbPath !== undefined) {
+    runtimeEnv.KASIR_DB = options.dbPath;
+    delete runtimeEnv.KASIR_DATA_ROOT;
+  }
+  const runtime = prepareApplicationRuntime({ env: runtimeEnv });
+  const db = runtime.db;
   try {
-    applyMigrations(durable.db);
-    seedIdentityRoles(durable.db);
-    const result = runBackupOperatorCli(durable.db, options);
+    seedIdentityRoles(db);
+    const result = runBackupOperatorCli(db, options);
     console.log(JSON.stringify(result));
     return 0;
   } finally {
-    durable.close();
+    runtime.close();
   }
 }
 

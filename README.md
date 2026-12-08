@@ -16,7 +16,11 @@ npm install
 npm run verify
 ```
 
-Butuh Node.js 26+ karena memakai `node:sqlite` dan type stripping TypeScript bawaan Node.
+Butuh Node.js 26.x karena memakai `node:sqlite` dan type stripping TypeScript bawaan Node. Startup menolak major runtime lain secara fail-closed.
+
+## Runtime data root
+
+Aplikasi tidak lagi memakai fallback silent `<repo>/artifacts` untuk database production/dev server. Lokasi data eksplisit dapat ditetapkan dengan `KASIR_DATA_ROOT` (directory absolut; database berada di `<root>/kasir-sendiri.sqlite` dan attachment tetap di `<root>/attachments/`). `KASIR_DB` absolut masih diterima sebagai override operator legacy, tetapi tidak boleh digabung dengan `KASIR_DATA_ROOT`. Tanpa keduanya, startup memakai data root standard platform: `%LOCALAPPDATA%\KasirSendiri` di Windows (atau fallback `AppData\Local\KasirSendiri` di home), `~/Library/Application Support/KasirSendiri` di macOS, dan `${XDG_DATA_HOME:-~/.local/share}/kasirsendiri` di Linux. Startup melakukan writability probe, first-run sidecar safety check, schema-version coherence check, single-instance process lock, serta verifikasi WAL + `synchronous=FULL`; kegagalan menutup startup dengan pesan Bahasa Indonesia.
 
 ## Browser QA smoke harness
 

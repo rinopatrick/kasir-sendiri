@@ -28,7 +28,7 @@ test('telegram adapter posts exact sendMessage payload without exposing token in
 });
 
 test('CLI parser requires --daily and resolves db path with a safe default', () => {
-  assert.deepEqual(parseReminderCliArgs(['--daily']), { daily: true, dbPath: 'artifacts/kasir-sendiri.db' });
+  assert.deepEqual(parseReminderCliArgs(['--daily']), { daily: true, dbPath: undefined });
   assert.deepEqual(parseReminderCliArgs(['--daily', '--db', 'x.db']), { daily: true, dbPath: 'x.db' });
   assert.throws(() => parseReminderCliArgs([]), /--daily/);
   assert.throws(() => parseReminderCliArgs(['--daily', '--db']), /--db/);

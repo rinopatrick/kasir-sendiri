@@ -1,14 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { applyMigrations } from '../db/schema.ts';
-import { openDurableKasirDatabase } from '../db/durability.ts';
+import { prepareApplicationRuntime } from '../runtime/environment.ts';
 import { runExternalReminderDelivery, type DeliveryRunResult } from './service.ts';
 import type { ReminderRecipient } from './store.ts';
 import { sendTelegramMessage, telegramSenderFromEnv as telegramSenderFromEnvImpl } from './telegram.ts';
 
 export interface ReminderCliOptions {
   daily: boolean;
-  dbPath: string;
+  dbPath?: string;
 }
 
 export function parseReminderCliArgs(args: readonly string[]): ReminderCliOptions {
@@ -18,7 +17,7 @@ export function parseReminderCliArgs(args: readonly string[]): ReminderCliOption
   if (dbIndex !== -1 && (dbIndex + 1 >= args.length || args[dbIndex + 1].startsWith('--'))) throw new Error('--db requires a path');
   const unknown = args.filter((arg, index) => arg !== '--daily' && arg !== '--db' && (dbIndex === -1 || index !== dbIndex + 1));
   if (unknown.length > 0) throw new Error(`unknown reminder CLI arguments: ${unknown.join(' ')}`);
-  return { daily, dbPath: dbIndex === -1 ? 'artifacts/kasir-sendiri.db' : args[dbIndex + 1] };
+  return { daily, dbPath: dbIndex === -1 ? undefined : args[dbIndex + 1] };
 }
 
 export function telegramSenderFromEnv(
@@ -50,10 +49,15 @@ export async function runReminderCliDatabase(db: DatabaseSync, input: {
 
 export async function executeReminderCli(args: readonly string[]): Promise<number> {
   const options = parseReminderCliArgs(args);
-  const durable = openDurableKasirDatabase(options.dbPath);
+  const runtimeEnv = { ...process.env };
+  if (options.dbPath !== undefined) {
+    runtimeEnv.KASIR_DB = options.dbPath;
+    delete runtimeEnv.KASIR_DATA_ROOT;
+  }
+  const runtime = prepareApplicationRuntime({ env: runtimeEnv });
+  const db = runtime.db;
   try {
-    applyMigrations(durable.db);
-    const result = await runReminderCliDatabase(durable.db, { triggerType: 'scheduled' });
+    const result = await runReminderCliDatabase(db, { triggerType: 'scheduled' });
     console.log(JSON.stringify({
       status: result.summary.status,
       businessDate: result.summary.businessDate,
@@ -65,7 +69,7 @@ export async function executeReminderCli(args: readonly string[]): Promise<numbe
     }));
     return result.exitCode;
   } finally {
-    durable.close();
+    runtime.close();
   }
 }
 

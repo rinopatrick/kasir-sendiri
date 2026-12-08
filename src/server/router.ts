@@ -87,6 +87,13 @@ export interface RouteDefinition {
    * handler can execute.
    */
   location?: RouteLocationSelector;
+  /**
+   * `any-accessible` is reserved for non-enumerating detail reads whose service
+   * authoritatively checks the object location. The router still requires the
+   * actor to hold the route permission at at least one valid location before
+   * entering that service boundary.
+   */
+  locationAuthorization?: 'target' | 'any-accessible';
   maxBodyBytes?: number;
   bodyTooLargeCode?: string;
 }
@@ -146,6 +153,7 @@ function assertValidRoute(route: RouteDefinition, seen: Set<string>): void {
   if (route.csrf && route.auth !== 'required') throw new TypeError('public routes cannot require CSRF');
   if (typeof route.handler !== 'function') throw new TypeError('route handler must be a function');
   if (route.location !== undefined && typeof route.location !== 'function') throw new TypeError('route location selector must be a function');
+  if (route.locationAuthorization !== undefined && !['target', 'any-accessible'].includes(route.locationAuthorization)) throw new TypeError('route locationAuthorization invalid');
   if (route.location !== undefined && route.auth !== 'required') throw new TypeError('public routes cannot declare location selectors');
   if (route.maxBodyBytes !== undefined && (!Number.isSafeInteger(route.maxBodyBytes) || route.maxBodyBytes < 1 || route.maxBodyBytes > 4 * 1024 * 1024)) throw new TypeError('route maxBodyBytes must be an integer up to 4 MiB');
   if (route.bodyTooLargeCode !== undefined && !/^[a-z0-9_]+$/.test(route.bodyTooLargeCode)) throw new TypeError('route bodyTooLargeCode must be a safe error code');
@@ -609,9 +617,13 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
           ? selected
           : [selected];
         const effectiveValues = selectedValues.length === 0 ? [undefined] : selectedValues;
-        const requestedLocationIds = effectiveValues.map((value) => value === undefined ? actor!.locationId : value);
+        const anyAccessible = route.locationAuthorization === 'any-accessible';
+        const requestedLocationIds = anyAccessible
+          ? (db.prepare('SELECT id FROM locations WHERE id <> 0 ORDER BY id').all() as Array<{ id: number }>).map((row) => Number(row.id))
+          : effectiveValues.map((value) => value === undefined ? actor!.locationId : value);
         const permissionCandidates = [route.permission!, ...(route.alternativePermissions ?? [])];
         let deniedAccess: ReturnType<typeof requireCapability> | null = null;
+        let anyLocationAllowed = false;
         for (const locationId of requestedLocationIds) {
           let locationAllowed = false;
           let lastDenied: ReturnType<typeof requireCapability> | null = null;
@@ -623,11 +635,17 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
             }
             lastDenied = access;
           }
-          if (!locationAllowed) {
+          if (locationAllowed) {
+            anyLocationAllowed = true;
+            if (anyAccessible) break;
+          } else if (!anyAccessible) {
             deniedAccess = lastDenied;
             break;
+          } else {
+            deniedAccess = lastDenied;
           }
         }
+        if (anyAccessible && anyLocationAllowed) deniedAccess = null;
         if (deniedAccess !== null) {
           writeBoundedAuthenticatedAuthorizationDenial(db, {
             actor,

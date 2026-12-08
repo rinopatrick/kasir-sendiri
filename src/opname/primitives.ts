@@ -35,6 +35,7 @@ export type OpnameErrorCode =
   | 'opname_invalid_state'
   | 'opname_stale_version'
   | 'opname_uncounted_lines'
+  | 'opname_incomplete_count'
   | 'opname_movement_conflict'
   | 'opname_cost_unavailable'
   | 'opname_exact_movement_unavailable'

@@ -282,8 +282,9 @@ function simpleTransition(db: DatabaseSync, actor: ActorContext, input: { sessio
       if (bad) throw new OpnameDomainError('opname_invalid_state', 'review contains undecided or recount lines');
     }
     const timestamp = nowIso();
+    const reviewHash = action === 'approve' ? computeReviewPayloadHash(db, row.id) : null;
     const result = action === 'approve'
-      ? db.prepare('UPDATE stock_opname_sessions SET status = ?, version = version + 1, updated_at = ?, approved_by_user_id = ?, approved_at = ? WHERE id = ? AND version = ? AND status = ?').run(toStatus, timestamp, actor.userId, timestamp, row.id, input.expectedSessionVersion, fromStatus)
+      ? db.prepare('UPDATE stock_opname_sessions SET status = ?, version = version + 1, review_payload_hash = ?, updated_at = ?, approved_by_user_id = ?, approved_at = ? WHERE id = ? AND version = ? AND status = ?').run(toStatus, reviewHash, timestamp, actor.userId, timestamp, row.id, input.expectedSessionVersion, fromStatus)
       : db.prepare('UPDATE stock_opname_sessions SET status = ?, version = version + 1, updated_at = ? WHERE id = ? AND version = ? AND status = ?').run(toStatus, timestamp, row.id, input.expectedSessionVersion, fromStatus);
     if (Number(result.changes) !== 1) throw new OpnameDomainError('opname_stale_version', 'stock opname session version is stale');
     audit(db, actor, auditAction, row.id, { fromStatus, toStatus });
@@ -486,6 +487,103 @@ export function submitOpnameReview(db: DatabaseSync, actor: ActorContext, input:
 
 export function scanPostingInterimMovements(db: DatabaseSync, session: SessionRow, line: LineRow, observation: ObservationRow): void {
   scanInterimMovements(db, session, line, observation, 'posting');
+}
+
+function requireCountOrReviewCapability(db: DatabaseSync, actor: ActorContext, locationId: number, sessionId: string): void {
+  const countAccess = requireCapability(db, actor, 'inventory.opname.count', { locationId });
+  const reviewAccess = requireCapability(db, actor, 'inventory.opname.review', { locationId });
+  if (!countAccess.allowed && !reviewAccess.allowed) {
+    writeAuditEvent(db, { actor, action: 'inventory.opname.access_denied', objectType: 'stock_opname_session', objectId: sessionId, outcome: 'denied', reason: 'inventory.opname.count/review denied', after: { locationId } });
+    throw new OpnameDomainError('access_denied', 'access denied');
+  }
+}
+
+export function submitOpnameReviewCoverage(db: DatabaseSync, actor: ActorContext, input: { sessionId: string; expectedSessionVersion: number }): OpnameSessionView {
+  const key = transitionKey('submit-review-coverage', input.sessionId, input.expectedSessionVersion, actor, {});
+  return executeCanonicalMutation(db, key, { actorUserId: actor.userId }, () => {
+    const session = sessionRow(db, input.sessionId);
+    requireCountOrReviewCapability(db, actor, session.location_id, session.id);
+    assertVersion(session, input.expectedSessionVersion);
+    if (session.status !== 'counting') throw new OpnameDomainError('opname_invalid_state', `cannot submit review while ${session.status}`);
+    const lines = lineRows(db, session.id);
+    for (const line of lines) {
+      if (line.state === 'excluded') continue;
+      if (line.state !== 'counted' && line.state !== 'accepted') throw new OpnameDomainError('opname_incomplete_count', 'all included opname lines must be counted before review');
+      const observation = observationRow(db, line.final_observation_id);
+      if (!observation) throw new OpnameDomainError('opname_incomplete_count', 'all included opname lines must be counted before review');
+      scanInterimMovements(db, session, line, observation, 'review');
+    }
+    const timestamp = nowIso();
+    const result = db.prepare("UPDATE stock_opname_sessions SET status = 'in_review', version = version + 1, review_payload_hash = NULL, updated_at = ? WHERE id = ? AND version = ? AND status = 'counting'")
+      .run(timestamp, session.id, input.expectedSessionVersion);
+    if (Number(result.changes) !== 1) throw new OpnameDomainError('opname_stale_version', 'stock opname session version is stale');
+    audit(db, actor, 'inventory.opname.review_submitted', session.id, { coverageComplete: true });
+    return toSessionView(db, sessionRow(db, session.id));
+  });
+}
+
+export function requestOpnameRecount(db: DatabaseSync, actor: ActorContext, input: { sessionId: string; lineId: string; reason: string; expectedSessionVersion: number }): OpnameSessionView {
+  if (typeof input.reason !== 'string' || input.reason.trim().length === 0 || input.reason.length > 500) throw new OpnameDomainError('invalid_input', 'recount reason invalid');
+  const key = transitionKey('recount', input.sessionId, input.expectedSessionVersion, actor, { lineId: input.lineId, reason: input.reason });
+  return executeCanonicalMutation(db, key, { actorUserId: actor.userId, lineId: input.lineId, reason: input.reason }, () => {
+    const session = sessionRow(db, input.sessionId);
+    requireOpnameCapability(db, actor, 'inventory.opname.review', session.location_id, session.id);
+    assertVersion(session, input.expectedSessionVersion);
+    if (session.status !== 'in_review') throw new OpnameDomainError('opname_invalid_state', `cannot request recount while ${session.status}`);
+    const line = lineRow(db, session.id, input.lineId);
+    if (!['counted', 'accepted'].includes(line.state)) throw new OpnameDomainError('opname_invalid_state', `cannot recount line while ${line.state}`);
+    const timestamp = nowIso();
+    db.prepare("UPDATE stock_opname_lines SET state = 'recount_requested', version = version + 1, final_variance_qty_scaled = NULL, final_unit_cost_minor = NULL, final_variance_amount_minor = NULL, reason_code = NULL, review_note = ?, updated_at = ? WHERE id = ?")
+      .run(input.reason, timestamp, line.id);
+    const result = db.prepare("UPDATE stock_opname_sessions SET status = 'counting', version = version + 1, review_payload_hash = NULL, updated_at = ? WHERE id = ? AND version = ? AND status = 'in_review'")
+      .run(timestamp, session.id, input.expectedSessionVersion);
+    if (Number(result.changes) !== 1) throw new OpnameDomainError('opname_stale_version', 'stock opname session version is stale');
+    audit(db, actor, 'inventory.opname.recount_requested', session.id, { lineId: line.id, reason: input.reason });
+    return toSessionView(db, sessionRow(db, session.id));
+  });
+}
+
+export function decideOpnameLine(db: DatabaseSync, actor: ActorContext, input: { sessionId: string; lineId: string; decision: 'accept' | 'exclude'; observationId?: string; reasonCode?: string; note?: string; expectedSessionVersion: number }): OpnameSessionView {
+  if (input.note !== undefined && (typeof input.note !== 'string' || input.note.length > 500)) throw new OpnameDomainError('invalid_input', 'review note invalid');
+  const key = transitionKey('line-decision', input.sessionId, input.expectedSessionVersion, actor, input);
+  return executeCanonicalMutation(db, key, { actorUserId: actor.userId, ...input }, () => {
+    const session = sessionRow(db, input.sessionId);
+    requireOpnameCapability(db, actor, 'inventory.opname.review', session.location_id, session.id);
+    assertVersion(session, input.expectedSessionVersion);
+    const line = lineRow(db, session.id, input.lineId);
+    const timestamp = nowIso();
+    if (input.decision === 'exclude') {
+      if (!['draft', 'in_review'].includes(session.status)) throw new OpnameDomainError('opname_invalid_state', `cannot exclude line while ${session.status}`);
+      if (line.state === 'posted') throw new OpnameDomainError('opname_invalid_state', 'posted line cannot be excluded');
+      db.prepare("UPDATE stock_opname_lines SET state = 'excluded', version = version + 1, final_variance_qty_scaled = NULL, final_unit_cost_minor = NULL, final_variance_amount_minor = NULL, reason_code = NULL, review_note = ?, updated_at = ? WHERE id = ?")
+        .run(input.note ?? null, timestamp, line.id);
+    } else if (input.decision === 'accept') {
+      if (session.status !== 'in_review') throw new OpnameDomainError('opname_invalid_state', `cannot accept line while ${session.status}`);
+      if (line.state !== 'counted') throw new OpnameDomainError('opname_invalid_state', `cannot accept line while ${line.state}`);
+      const observation = observationRow(db, line.final_observation_id);
+      if (!observation) throw new OpnameDomainError('opname_uncounted_lines', 'accepted line is missing count evidence');
+      if (input.observationId !== undefined && input.observationId !== observation.id) throw new OpnameDomainError('opname_invalid_state', 'observation does not match final line count');
+      scanInterimMovements(db, session, line, observation, 'review');
+      const varianceUnits = (bigintValue(observation.counted_qty_scaled) ?? 0n) - (bigintValue(observation.book_qty_scaled) ?? 0n);
+      let cost: ReturnType<typeof moneyMinorFromUnits> | null = null;
+      let amount: ReturnType<typeof moneyMinorFromUnits> | null = null;
+      let reasonCode: OpnameReasonCode | null = null;
+      if (varianceUnits !== 0n) {
+        if (observation.actor_user_id === actor.userId) throw new OpnameDomainError('access_denied', 'counter cannot review nonzero variance');
+        if (observation.valuation_unit_cost_minor === null) throw new OpnameDomainError('opname_cost_unavailable', 'canonical valuation unavailable for nonzero variance');
+        cost = moneyMinorFromUnits(bigintValue(observation.valuation_unit_cost_minor) ?? 0n);
+        amount = adjustmentAmountMinor(quantityFromUnits(varianceUnits), cost);
+        reasonCode = input.reasonCode === undefined ? 'selisih_opname' : validateReasonCode(input.reasonCode);
+      } else if (input.reasonCode !== undefined) reasonCode = validateReasonCode(input.reasonCode);
+      db.prepare(`UPDATE stock_opname_lines SET state = 'accepted', version = version + 1, final_variance_qty_scaled = ?, final_unit_cost_minor = ?, final_variance_amount_minor = ?, reason_code = ?, review_note = ?, updated_at = ? WHERE id = ?`)
+        .run(varianceUnits, cost?.units ?? null, amount?.units ?? null, reasonCode, input.note ?? null, timestamp, line.id);
+    } else throw new OpnameDomainError('invalid_input', 'line decision invalid');
+    const result = db.prepare('UPDATE stock_opname_sessions SET version = version + 1, updated_at = ? WHERE id = ? AND version = ? AND status = ?')
+      .run(timestamp, session.id, input.expectedSessionVersion, session.status);
+    if (Number(result.changes) !== 1) throw new OpnameDomainError('opname_stale_version', 'stock opname session version is stale');
+    audit(db, actor, 'inventory.opname.line_decision_changed', session.id, { lineId: line.id, decision: input.decision });
+    return toSessionView(db, sessionRow(db, session.id));
+  });
 }
 
 export function readOpnameSessionRow(db: DatabaseSync, sessionId: string): SessionRow {

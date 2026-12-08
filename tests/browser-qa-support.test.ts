@@ -112,6 +112,8 @@ test('smoke surface matrix covers deterministic owner surfaces with intentional 
     ['audit', '#/audit'],
     ['akuntansi', '#/akuntansi'],
     ['backup-empty', '#/admin/backup'],
+    ['pelanggan', '#/pelanggan'],
+    ['bukti', '#/admin/attachments'],
     ['backup-inventory', '#/admin/backup'],
   ]);
   for (const [name, hash] of expectedRoutes) {
@@ -120,7 +122,7 @@ test('smoke surface matrix covers deterministic owner surfaces with intentional 
     assert.ok(byName.get(name)!.some((capture) => capture.viewport === 'desktop'), `${name} desktop capture`);
   }
   const mobileNames = captures.filter((capture) => capture.viewport === 'mobile').map((capture) => capture.name);
-  assert.deepEqual(mobileNames, ['kasir', 'opname', 'opname-count', 'opname-approval-handoff', 'retur-kasir-empty', 'retur-admin-empty', 'pengguna', 'perangkat', 'audit', 'akuntansi', 'backup-inventory']);
+  assert.deepEqual(mobileNames, ['kasir', 'stok', 'opname', 'opname-count', 'opname-approval-handoff', 'transfer', 'piutang', 'retur-kasir-empty', 'retur-admin-empty', 'pengguna', 'peran', 'kebijakan', 'perangkat', 'persetujuan', 'audit', 'akuntansi', 'backup-empty', 'pelanggan', 'bukti', 'backup-inventory']);
 });
 
 test('one-shot smoke preparation is attached only to the first expanded viewport capture', async () => {
@@ -198,4 +200,118 @@ test('browser QA runner avoids arbitrary sleeps for synchronization', async () =
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('./browser-qa/run.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /setTimeout\s*\(/, 'use explicit browser/application state waits instead of fixed sleeps');
+});
+
+test('contrast scanner evaluates normal text against WCAG AA 4.5:1 and large text against 3:1', async () => {
+  const { analyzeRenderedPage } = await import('./browser-qa/render-analysis.ts');
+  const leaf = (overrides: Record<string, unknown>) => ({
+    text: 'Nominal',
+    rect: { left: 10, right: 100, top: 10, bottom: 30, width: 90, height: 20 },
+    insidePositionedOverlay: false,
+    foreground: [150, 150, 150, 1],
+    background: [255, 255, 255, 1],
+    ...overrides,
+  });
+  const contrastOf = (input: Record<string, unknown>) => analyzeRenderedPage({
+    scrollWidth: 800,
+    viewportWidth: 800,
+    overflowOffenders: [],
+    textLeaves: [leaf(input) as never],
+  }).filter((finding) => finding.kind === 'low-contrast');
+
+  // rgb(150) on white is ~2.96:1 — fails even the large-text bar
+  assert.equal(contrastOf({ fontSizePx: 16, fontWeight: 400 }).length, 1, 'small low-contrast text must be flagged');
+  assert.equal(contrastOf({ fontSizePx: 24, fontWeight: 400 }).length, 1, 'large text below 3:1 must be flagged');
+  assert.equal(contrastOf({ fontSizePx: 16, fontWeight: 400, foreground: [117, 117, 117, 1] }).length, 0, 'ratio ~4.6:1 passes normal text');
+  // #767676 on white is 4.54:1 — passes normal; anything between 3 and 4.5 must fail normal but pass large
+  const midGray = [128, 128, 128, 1]; // ratio vs white ~3.95:1
+  assert.equal(contrastOf({ fontSizePx: 16, fontWeight: 400, foreground: midGray }).length, 1, 'ratio ~4:1 fails WCAG AA normal text even though it passed the legacy <3 scanner');
+  assert.equal(contrastOf({ fontSizePx: 24, fontWeight: 400, foreground: midGray }).length, 0, 'ratio ~4:1 passes large text (>=24px)');
+  assert.equal(contrastOf({ fontSizePx: 19, fontWeight: 700, foreground: midGray }).length, 0, 'ratio ~4:1 passes bold large text (>=14pt bold)');
+  assert.equal(contrastOf({ fontSizePx: 19, fontWeight: 400, foreground: midGray }).length, 1, 'non-bold 19px is still normal text');
+  assert.equal(contrastOf({ fontSizePx: 23.9, fontWeight: 400, foreground: midGray }).length, 1, 'just below 24px non-bold is normal text');
+  assert.equal(contrastOf({ foreground: midGray }).length, 1, 'leaves without font metrics are evaluated as normal text');
+  const message = contrastOf({ fontSizePx: 16, fontWeight: 400, foreground: midGray })[0]?.message ?? '';
+  assert.match(message, /4\.5/, 'finding message names the normal-text threshold');
+});
+
+test('smoke matrix covers every client module route on desktop and mobile (parity guard incl. future fraud surfaces)', async () => {
+  const { expandSmokeCaptures, smokeSurfaceSpecs } = await import('./browser-qa/smoke-plan.ts');
+  const { CLIENT_MODULES } = await import('../src/client/auth.ts');
+  const captures = expandSmokeCaptures(smokeSurfaceSpecs);
+  const coveredHashes = (viewport: string) => new Set(
+    captures.filter((capture) => capture.viewport === viewport).map((capture) => capture.hash ?? '#/kasir'),
+  );
+  for (const module of CLIENT_MODULES) {
+    for (const viewport of ['desktop', 'mobile']) {
+      assert.ok(
+        coveredHashes(viewport).has(module.href),
+        `module ${module.label} (${module.href}) has no ${viewport} capture in the smoke matrix — add one when the module exists`,
+      );
+    }
+  }
+});
+
+test('known product issue matcher is narrow, viewport-aware, and kind-prefix scoped', async () => {
+  const { matchKnownProductIssue } = await import('./browser-qa/known-issues.ts');
+  const issues = [{
+    surface: 'transfer',
+    viewport: 'mobile' as const,
+    kind: 'horizontal-overflow',
+    messageIncludes: 'scrollWidth',
+    reference: 'browser-qa-audit-2026-12 F3',
+    note: 'dense-table overflows the mobile page',
+  }];
+  assert.ok(matchKnownProductIssue(issues, {
+    surface: 'transfer', viewport: 'mobile', kind: 'horizontal-overflow', message: 'document scrollWidth 397px exceeds viewport 390px',
+  }), 'exact surface/viewport/kind match');
+  assert.ok(matchKnownProductIssue(issues, {
+    surface: 'transfer', viewport: 'mobile', kind: 'horizontal-overflow-offender', message: 'table scrollWidth right edge',
+  }), 'offender sub-findings share the parent kind prefix');
+  assert.equal(matchKnownProductIssue(issues, {
+    surface: 'transfer', viewport: 'desktop', kind: 'horizontal-overflow', message: 'document scrollWidth 1400px exceeds viewport 1366px',
+  }), undefined, 'viewport mismatch must not match');
+  assert.equal(matchKnownProductIssue(issues, {
+    surface: 'stok', viewport: 'mobile', kind: 'horizontal-overflow', message: 'document scrollWidth 397px exceeds viewport 390px',
+  }), undefined, 'surface mismatch must not match');
+  assert.equal(matchKnownProductIssue(issues, {
+    surface: 'transfer', viewport: 'mobile', kind: 'horizontal-overflow', message: 'something unrelated',
+  }), undefined, 'message mismatch must not match');
+});
+
+test('known product issue registry entries are well-formed and reference audit evidence', async () => {
+  const { knownProductIssues } = await import('./browser-qa/known-issues.ts');
+  for (const issue of knownProductIssues) {
+    assert.ok(issue.surface.length > 0, 'surface required');
+    assert.ok(issue.messageIncludes.length >= 8, 'messageIncludes must be specific');
+    assert.match(issue.reference, /browser-qa-audit-2026-12|F\d/, 'each entry cites its audit finding');
+    assert.ok(issue.note.length > 0, 'note required');
+  }
+});
+
+test('browser QA markdown report renders documented known product issues separately from failures', async () => {
+  const { renderBrowserQaMarkdown } = await import('./browser-qa/report.ts');
+  const markdown = renderBrowserQaMarkdown({
+    browserExecutable: 'C:/Chrome/chrome.exe',
+    baseUrl: 'http://127.0.0.1:1234/',
+    apiPort: 4321,
+    clientPort: 1234,
+    fixtureDb: 'fixture.db',
+    pass: true,
+    failures: [],
+    surfaces: [],
+    networkAndRuntimeEvents: [],
+    documentedIssues: [{
+      surface: 'transfer',
+      viewport: 'mobile',
+      kind: 'horizontal-overflow',
+      message: 'document scrollWidth 397px exceeds viewport 390px',
+      reference: 'browser-qa-audit-2026-12 F3',
+      note: 'dense-table overflows mobile page',
+    }],
+  });
+  assert.match(markdown, /## Documented known product issues/);
+  assert.match(markdown, /transfer\/mobile horizontal-overflow/);
+  assert.match(markdown, /browser-qa-audit-2026-12 F3/);
+  assert.match(markdown, /Pass: true/, 'documented issues must not flip the run to fail');
 });

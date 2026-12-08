@@ -49,7 +49,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     hash: '#/stok',
     expectedText: 'Kartu Stok',
     visibleText: ['Stok', 'Kartu Stok', 'SP-59', 'buku tulis 38 lembar', 'Klik angka stok untuk membuka kartu stok.'],
-    viewports: desktopOnly,
+    viewports: bothViewports,
   },
   {
     name: 'opname',
@@ -63,7 +63,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     name: 'opname-count',
     hash: '#/opname',
     expectedText: 'Stock Opname',
-    visibleText: ['Hitung', 'Setujui review', 'Buku', 'Variance', 'in_review', 'Alasan review', 'Catatan/alasan review', 'Recount', 'Terima', 'Exclude'],
+    visibleText: ['Hitung', 'Setujui review', 'Buku', 'Variance', 'in_review', 'Alasan review', 'Catatan/alasan review', 'Recount', 'Terima', 'Exclude', 'Rp49.504,95'],
     viewports: bothViewports,
     prepareOnce: true,
     preparations: [
@@ -98,14 +98,14 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     hash: '#/transfer',
     expectedText: 'Transfer',
     visibleText: ['Transfer', 'Catat Transfer', 'Belum ada transfer. Catat transfer pertama.'],
-    viewports: desktopOnly,
+    viewports: bothViewports,
   },
   {
     name: 'piutang',
     hash: '#/piutang',
     expectedText: 'Piutang',
     visibleText: ['Piutang', 'Tidak ada dokumen piutang yang masuk bucket pengingat pada lokasi ini.', 'Konfigurasi pengingat', 'Recipient notifikasi', 'Belum ada recipient notifikasi.'],
-    viewports: desktopOnly,
+    viewports: bothViewports,
   },
   {
     name: 'retur-kasir-empty',
@@ -136,7 +136,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     hash: '#/admin/roles',
     expectedText: 'Peran',
     visibleText: ['Peran', 'Daftar role', 'owner', 'admin', 'cashier', 'Detail owner', 'Matrix permission owner', 'Role sistem owner adalah power anchor'],
-    viewports: desktopOnly,
+    viewports: bothViewports,
     preparations: [{ role: 'button', name: 'Lihat matrix role owner', thenVisibleText: 'Detail owner' }],
   },
   {
@@ -144,7 +144,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     hash: '#/admin/policies',
     expectedText: 'Kebijakan',
     visibleText: ['Kebijakan', 'Daftar kebijakan', 'Belum ada kebijakan.', 'Pilih kebijakan untuk melihat detail dan preview efektif.'],
-    viewports: desktopOnly,
+    viewports: bothViewports,
   },
   {
     name: 'perangkat',
@@ -159,7 +159,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     hash: '#/approvals',
     expectedText: 'Persetujuan',
     visibleText: ['Persetujuan', 'Antrean approval', 'Tidak ada approval menunggu dalam scope keputusan akun ini.', 'Pilih approval untuk melihat payload dan keputusan.'],
-    viewports: desktopOnly,
+    viewports: bothViewports,
   },
   {
     name: 'audit',
@@ -183,7 +183,23 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     hash: '#/admin/backup',
     expectedText: 'Restore produksi belum aktif',
     visibleText: ['Backup', 'Restore produksi belum aktif', 'Belum ada backup manual'],
-    viewports: desktopOnly,
+    viewports: bothViewports,
+  },
+  {
+    name: 'pelanggan',
+    hash: '#/pelanggan',
+    expectedText: 'Pelanggan',
+    visibleText: ['Pelanggan', 'QA Customer Browser', 'QA Koperasi', 'Buka detail'],
+    viewports: bothViewports,
+    focusCheck: true,
+  },
+  {
+    name: 'bukti',
+    hash: '#/admin/attachments',
+    expectedText: 'Bukti pembayaran',
+    visibleText: ['Bukti pembayaran', 'Antrean review', 'Tidak ada bukti menunggu review pada scope lokasi ini.', 'Semua alokasi non-tunai pada scope ini punya attachment aktif.'],
+    viewports: bothViewports,
+    focusCheck: true,
   },
   {
     name: 'backup-inventory',

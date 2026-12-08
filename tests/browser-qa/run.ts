@@ -8,6 +8,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { chooseBrowserExecutable } from './browser-discovery.ts';
 import { analyzeRenderedPage, type AntiSlopFinding, type RenderedPageSnapshot } from './render-analysis.ts';
 import { expandSmokeCaptures, smokeSurfaceSpecs, validateSmokeSurfaceSpecs, type SmokeCaptureSpec } from './smoke-plan.ts';
+import { knownProductIssues, matchKnownProductIssue, type KnownProductIssue } from './known-issues.ts';
 import { renderBrowserQaMarkdown } from './report.ts';
 
 interface QaEvent {
@@ -35,6 +36,8 @@ const backupRoot = join(artifactRoot, 'backups');
 const events: QaEvent[] = [];
 const surfaces: SurfaceResult[] = [];
 const failures: string[] = [];
+const documentedIssues: Array<{ surface: string; viewport: 'desktop' | 'mobile'; kind: string; message: string; reference: string; note: string }> = [];
+const usedKnownIssues = new Set<KnownProductIssue>();
 
 function log(line: string): void {
   console.log(`[browser-qa] ${line}`);
@@ -300,6 +303,8 @@ async function scanRenderedPage(page: Page): Promise<AntiSlopFinding[]> {
           insidePositionedOverlay: insidePositionedOverlay(element),
           foreground: parseColor(style.color),
           background: effectiveBackground(element),
+          fontSizePx: Number.parseFloat(style.fontSize),
+          fontWeight: Number.parseFloat(style.fontWeight),
         };
       });
     return {
@@ -394,7 +399,7 @@ async function captureRefundReturnJourney(page: Page, input: { cashSaleRef: stri
   await selectReturnLineAndSubmit(page, { saleRef: input.cashSaleRef, reason: 'pelanggan mengembalikan barang utuh' });
   await captureNamedSurface(page, {
     name: 'refund-cashier-cash-success', viewport: 'desktop',
-    visibleText: ['Retur tersimpan immutable', 'refund server exact', 'Riwayat ini tidak dapat diedit/dihapus'],
+    visibleText: ['Retur tersimpan immutable', 'refund server exact', 'Rp12.000,06', 'Riwayat ini tidak dapat diedit/dihapus'],
   });
 
   await page.getByRole('button', { name: 'Retur baru' }).click();
@@ -415,7 +420,7 @@ async function captureRefundReturnJourney(page: Page, input: { cashSaleRef: stri
   await page.getByText('Klaim berstatus verified; verifikasi baru tidak dapat dibuat.', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
   await captureNamedSurface(page, {
     name: 'refund-admin-claim-verified-chain', viewport: 'desktop',
-    visibleText: ['Chain dokumen', 'Klaim refund sudah diverifikasi', 'Attachment verification object masih reserved/future'],
+    visibleText: ['Chain dokumen', 'Klaim refund sudah diverifikasi', 'Rp24.000,12', 'Attachment verification object masih reserved/future'],
   });
 
   await page.locator('tr').filter({ hasText: input.cashSaleRef }).getByRole('button', { name: 'Lihat chain' }).click();
@@ -424,7 +429,7 @@ async function captureRefundReturnJourney(page: Page, input: { cashSaleRef: stri
   await page.getByText('Journal reversal', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
   await captureNamedSurface(page, {
     name: 'refund-admin-reversal-chain', viewport: 'mobile',
-    visibleText: ['Chain dokumen', 'Journal reversal', 'Tidak ada edit atau hapus riwayat'],
+    visibleText: ['Chain dokumen', 'Journal reversal', 'Rp12.000,06', 'Tidak ada edit atau hapus riwayat'],
   });
 }
 
@@ -686,7 +691,7 @@ async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void
   }
   await settle(page);
   for (const text of input.visibleText) {
-    await page.getByText(text, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 10000 });
   }
   await settle(page);
   const antiSlop = await scanRenderedPage(page);
@@ -701,8 +706,26 @@ async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void
     focusVisible,
     visibleText: input.visibleText,
   });
+  const documentedParentKinds = new Map<string, KnownProductIssue>();
   for (const finding of antiSlop) {
-    if (finding.severity === 'error') fail(`${input.name}/${input.viewport}: ${finding.kind}: ${finding.message}`);
+    if (finding.severity !== 'error') continue;
+    const known = matchKnownProductIssue(knownProductIssues, { surface: input.name, viewport: input.viewport, kind: finding.kind, message: finding.message });
+    if (known !== undefined) {
+      usedKnownIssues.add(known);
+      documentedParentKinds.set(finding.kind, known);
+      documentedIssues.push({ surface: input.name, viewport: input.viewport, kind: finding.kind, message: finding.message, reference: known.reference, note: known.note });
+      continue;
+    }
+    // Offender entries are drill-down evidence of their parent finding: when the
+    // parent is a documented known issue, the offenders are the same issue's detail
+    // rows rather than independent regressions.
+    const parentKind = finding.kind.endsWith('-offender') ? finding.kind.slice(0, -'-offender'.length) : undefined;
+    const inherited = parentKind === undefined ? undefined : documentedParentKinds.get(parentKind);
+    if (inherited !== undefined) {
+      documentedIssues.push({ surface: input.name, viewport: input.viewport, kind: finding.kind, message: finding.message, reference: inherited.reference, note: inherited.note });
+    } else {
+      fail(`${input.name}/${input.viewport}: ${finding.kind}: ${finding.message}`);
+    }
   }
   if (focusVisible === false) fail(`${input.name}/${input.viewport}: keyboard focus has no visible outline or shadow`);
 }
@@ -719,6 +742,7 @@ function writeReport(executable: string, baseUrl: string, apiPort: number, clien
     networkAndRuntimeEvents: events,
     failures,
     pass: failures.length === 0,
+    documentedIssues,
   };
   writeFileSync(join(artifactRoot, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
   writeFileSync(join(artifactRoot, 'report.md'), renderBrowserQaMarkdown(report));
@@ -761,6 +785,15 @@ async function main(): Promise<void> {
     await page.getByRole('button', { name: 'Buat owner pertama' }).click();
     await page.getByText('Scan item pertama untuk mulai transaksi.').waitFor({ state: 'visible', timeout: 10000 });
 
+    // Exact-money fixture: seed a purchase cost layer with non-zero sen so opname
+    // valuation evidence can prove exact minor formatting end-to-end. ten units of
+    // BUKU-38 at Rp5.500,55/unit (550055 minor) — inventory-side only, no sale.
+    const opnameFixture = new DatabaseSync(fixtureDb);
+    opnameFixture.prepare(`INSERT INTO movements(
+      type,item_id,qty,from_loc,to_loc,ref_id,device_id,idempotency_key,unit_cost,unit_price,discount_percent,reversal_of,note,actor_id,qty_scaled,unit_cost_minor
+    ) VALUES ('purchase',2,10,NULL,1,NULL,'qa-fixture-device','browser-qa-opname-purchase-sen',5500.55,NULL,NULL,NULL,'stok awal QA opname sen','qa-fixture',10000000,550055)`).run();
+    opnameFixture.close();
+
     log('capturing interactive customer master/type/tier/contact journey');
     await captureCustomerJourney(page);
     await page.evaluate(() => { window.location.hash = '#/kasir'; });
@@ -783,14 +816,23 @@ async function main(): Promise<void> {
     const drawer = await fixtureApi(page, { method: 'POST', path: '/api/drawer/open', csrfToken, body: { locationId: 1, openingFloat: 100000, idempotencyKey: 'browser-qa-refund-drawer-open' } });
     const cashSessionId = Number(drawer.sessionId);
     async function postSale(kind: 'cash' | 'qris'): Promise<string> {
+      // Fractional scale-6 quantities at list price produce exact whole-sen
+      // totals without needing a price-override approval — sale totals must be
+      // minor-exact or the exact-money returnable contract rejects the struk.
+      // cash 12000 x 1.000005 = 1200006 minor (Rp12.000,06) and qris
+      // 12000 x 2.00001 = 2400012 minor (Rp24.000,12) are exact in both decimal
+      // and float arithmetic, so the legacy numeric boundary round-trips too.
+      const sen = kind === 'cash'
+        ? { qty: 1.000005, amount: 12000.06 }
+        : { qty: 2.00001, amount: 24000.12 };
       const result = await fixtureApi(page, {
         method: 'POST', path: '/api/sales', csrfToken,
         body: {
           locationId: 1,
           cashSessionId,
           idempotencyKey: `browser-qa-refund-sale-${kind}`,
-          lines: [{ itemId: 1, qty: 1, unitPrice: 12000, discountPercent: 0 }],
-          payments: [{ channelCode: kind, amount: 12000, ...(kind === 'qris' ? { bankId: 1 } : {}) }],
+          lines: [{ itemId: 1, qty: sen.qty, unitPrice: 12000, discountPercent: 0 }],
+          payments: [{ channelCode: kind, amount: sen.amount, ...(kind === 'qris' ? { bankId: 1 } : {}) }],
         },
       });
       return String(result.refId);
@@ -829,6 +871,11 @@ async function main(): Promise<void> {
     });
     await loginContext.close();
 
+    for (const issue of knownProductIssues) {
+      if (!usedKnownIssues.has(issue)) {
+        fail(`stale known product issue entry: ${issue.surface}/${issue.viewport} ${issue.kind} (${issue.reference}) did not reproduce — remove or refresh the registry entry`);
+      }
+    }
     const fatalEvents = events.filter((event) =>
       event.kind === 'page-error'
       || (event.kind === 'console-error' && !event.message.includes('Failed to load resource: the server responded with a status of'))

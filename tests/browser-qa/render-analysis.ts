@@ -15,6 +15,10 @@ export interface TextLeafSnapshot {
   insidePositionedOverlay: boolean;
   foreground: ColorSnapshot | null;
   background: ColorSnapshot | null;
+  /** Computed font size in CSS pixels; absent leaves are evaluated as normal text. */
+  fontSizePx?: number;
+  /** Numeric computed font weight (100-900); absent leaves are evaluated as normal text. */
+  fontWeight?: number;
 }
 
 export interface OverflowOffenderSnapshot {
@@ -70,6 +74,21 @@ export function contrastRatio(foreground: ColorSnapshot, background: ColorSnapsh
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/**
+ * WCAG AA large-text definition: at least 18pt (24 CSS px), or at least 14pt
+ * (18.66 CSS px) at bold weight (>= 700). Leaves without captured font metrics
+ * deliberately fall back to the stricter normal-text bar.
+ */
+export function isWcagLargeText(fontSizePx: number | undefined, fontWeight: number | undefined): boolean {
+  if (fontSizePx === undefined) return false;
+  if (fontSizePx >= 24) return true;
+  return fontSizePx >= 18.66 && (fontWeight ?? 400) >= 700;
+}
+
+export function wcagAaContrastThreshold(fontSizePx: number | undefined, fontWeight: number | undefined): number {
+  return isWcagLargeText(fontSizePx, fontWeight) ? 3 : 4.5;
+}
+
 export function analyzeRenderedPage(snapshot: RenderedPageSnapshot): AntiSlopFinding[] {
   const findings: AntiSlopFinding[] = [];
   if (snapshot.scrollWidth > snapshot.viewportWidth + 1) {
@@ -106,11 +125,13 @@ export function analyzeRenderedPage(snapshot: RenderedPageSnapshot): AntiSlopFin
   for (const element of snapshot.textLeaves.slice(0, 160)) {
     if (element.foreground === null || element.foreground[3] === 0 || element.background === null) continue;
     const ratio = contrastRatio(element.foreground, element.background);
-    if (ratio < 3) {
+    const threshold = wcagAaContrastThreshold(element.fontSizePx, element.fontWeight);
+    if (ratio < threshold) {
+      const classification = isWcagLargeText(element.fontSizePx, element.fontWeight) ? 'large' : 'normal';
       findings.push({
         severity: 'warning',
         kind: 'low-contrast',
-        message: `"${element.text.slice(0, 60)}" contrast ratio ${ratio.toFixed(2)}:1`,
+        message: `"${element.text.slice(0, 60)}" contrast ratio ${ratio.toFixed(2)}:1 below WCAG AA ${threshold}:1 for ${classification} text`,
       });
     }
   }

@@ -33,6 +33,7 @@ export interface RenderedPageSnapshot {
   viewportWidth: number;
   overflowOffenders: readonly OverflowOffenderSnapshot[];
   textLeaves: readonly TextLeafSnapshot[];
+  navHeight?: number;
 }
 
 export interface AntiSlopFinding {
@@ -91,6 +92,14 @@ export function wcagAaContrastThreshold(fontSizePx: number | undefined, fontWeig
 
 export function analyzeRenderedPage(snapshot: RenderedPageSnapshot): AntiSlopFinding[] {
   const findings: AntiSlopFinding[] = [];
+  if (snapshot.viewportWidth <= 760 && snapshot.navHeight !== undefined && snapshot.navHeight > 180) {
+    findings.push({
+      severity: 'error',
+      kind: 'mobile-nav-chrome-height',
+      message: `mobile navigation chrome height ${Math.round(snapshot.navHeight)}px exceeds the 180px compact-navigation budget`,
+    });
+  }
+
   if (snapshot.scrollWidth > snapshot.viewportWidth + 1) {
     findings.push({
       severity: 'error',

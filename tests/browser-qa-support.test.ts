@@ -181,6 +181,8 @@ test('browser QA markdown report is actionable with per-surface coverage and war
       viewport: 'mobile',
       screenshot: 'screenshots/audit-mobile.png',
       focusVisible: false,
+      navHeight: 140,
+      scrollWidth: 390,
       visibleText: ['Audit', 'Event audit'],
       antiSlop: [
         { severity: 'error', kind: 'horizontal-overflow', message: 'document scrollWidth 420px exceeds viewport 390px' },
@@ -190,7 +192,7 @@ test('browser QA markdown report is actionable with per-surface coverage and war
     networkAndRuntimeEvents: [{ kind: 'network-error', message: '[audit] HTTP 500', url: 'http://fixture/api/audit', status: 500 }],
   });
   assert.match(markdown, /## Coverage/);
-  assert.match(markdown, /\| audit \| mobile \| not visible \| 1 \| 1 \| screenshots\/audit-mobile\.png \|/);
+  assert.match(markdown, /\| audit \| mobile \| not visible \| 390 \| 140 \| 1 \| 1 \| screenshots\/audit-mobile\.png \|/);
   assert.match(markdown, /## Failures\n- audit\/mobile: horizontal-overflow/);
   assert.match(markdown, /## Anti-slop warnings\n- audit\/mobile low-contrast: "muted" contrast ratio 2\.90:1/);
   assert.match(markdown, /## Network\/runtime events\n- network-error: \[audit\] HTTP 500 http:\/\/fixture\/api\/audit/);

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { canonicalCountInput, countInputProblem, opnameCapabilities, opnameErrorCopy, opnameErrorState, valuationTotalState, visibleBookkeeping, type OpnameLine } from '../src/client/screens/opname-model.ts';
 import { visibleModuleHrefs } from '../src/client/auth.ts';
 import type { AuthMe } from '../src/client/types.ts';
@@ -82,4 +83,48 @@ test('valuation total is unavailable rather than misleading zero when any varian
   assert.equal(valuationTotalState([{ ...line, varianceQty:'0' }], '0'), 'available');
   assert.equal(valuationTotalState([{ ...line, varianceQty:'1', varianceAmountMinor:'100' }], '100'), 'available');
   assert.equal(valuationTotalState([{ ...line }], undefined), 'hidden');
+});
+
+
+
+test('multi-line review decisions stay disabled for the whole versioned mutation and detail refresh critical section', () => {
+  const source = readFileSync(new URL('../src/client/screens/OpnameScreen.tsx', import.meta.url), 'utf8');
+  for (const action of ['Recount', 'Terima', 'Exclude']) {
+    const marker = 'aria-label={`' + action + ' ';
+    const start = source.indexOf(marker);
+    assert.ok(start >= 0, `${action} review button must exist`);
+    const openingTag = source.slice(start, source.indexOf('>', start));
+    assert.ok(
+      openingTag.includes('disabled={busy'),
+      `${action} must be disabled while busy so a second row decision cannot submit the pre-refresh session version`,
+    );
+  }
+});
+
+test('opname mutation success notice is published only after list and detail version refresh complete', () => {
+  const source = readFileSync(new URL('../src/client/screens/OpnameScreen.tsx', import.meta.url), 'utf8');
+  const runStart = source.indexOf('async function run(work:()=>Promise<unknown>,ok:string)');
+  const createStart = source.indexOf('  function create()', runStart);
+  assert.ok(runStart >= 0 && createStart > runStart, 'OpnameScreen run helper must exist');
+  const runBody = source.slice(runStart, createStart);
+  assert.ok(
+    runBody.indexOf('await refreshList()') < runBody.indexOf('setNotice(ok)')
+      && runBody.indexOf('await open(detail.sessionId)') < runBody.indexOf('setNotice(ok)'),
+    'the success notice must not become a premature synchronization signal before the refreshed detail/version has been loaded',
+  );
+});
+
+
+test('failed detail refresh after a committed mutation cannot re-arm stale versioned review actions', () => {
+  const source = readFileSync(new URL('../src/client/screens/OpnameScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(
+    source.includes('async function open(id:string): Promise<boolean>'),
+    'open must report whether the authoritative detail/version was actually refreshed',
+  );
+  const runStart = source.indexOf('async function run(work:()=>Promise<unknown>,ok:string)');
+  const createStart = source.indexOf('  function create()', runStart);
+  const runBody = source.slice(runStart, createStart);
+  assert.ok(runBody.includes('const detailRefreshed = detail ? await open(detail.sessionId) : true'), 'run must observe refresh failure instead of treating the attempted open as synchronization');
+  assert.ok(runBody.includes('setDetail(null)'), 'a committed mutation followed by a failed detail refresh must drop the stale detail instead of re-enabling stale versioned actions');
+  assert.ok(runBody.includes('if(detailRefreshed) setNotice(ok)'), 'success notice must be conditional on the refreshed detail/version');
 });

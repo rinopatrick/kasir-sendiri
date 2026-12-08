@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listAuditEvents } from '../../approval-audit-api.ts';
 import { actorScopeKey, hasPermission, humanizeApiError } from '../../auth.ts';
 import { formatDateTime } from '../../format.ts';
+import { TableScrollRegion } from '../../TableScrollRegion.tsx';
 import type { AuditEventRow, AuthMe, LocationRow } from '../../types.ts';
 import {
   auditFilterDraftFromSearch,
@@ -188,7 +189,7 @@ export function AuditScreen({ me, locations, routeSearch, operationalCatalogsLoa
     <div className="admin-layout">
       <div className="admin-list-panel">
         <div className="admin-section-heading"><h2>Event audit</h2>{loading && <p className="loading" role="status">Memuat audit…</p>}</div>
-        {events.length > 0 && <div className="table-scroll"><table className="dense-table small">
+        {events.length > 0 && <TableScrollRegion label="Daftar event audit"><table className="dense-table small">
           <thead><tr><th>Seq</th><th>Waktu</th><th>Actor</th><th>Device</th><th>Action</th><th>Object</th><th>Outcome</th><th>Aksi</th></tr></thead>
           <tbody>{events.map((event) => <tr key={event.id} className={event.id === selectedEventId ? 'admin-row-selected' : undefined}>
             <td className="num">{event.id}</td>
@@ -205,7 +206,7 @@ export function AuditScreen({ me, locations, routeSearch, operationalCatalogsLoa
               onClick={() => selectEvent(event.id)}
             >Detail</button></td>
           </tr>)}</tbody>
-        </table></div>}
+        </table></TableScrollRegion>}
         {!loading && events.length === 0 && !error && !filterError && <p className="empty-state">Tidak ada event audit yang cocok dengan filter.</p>}
       </div>
 

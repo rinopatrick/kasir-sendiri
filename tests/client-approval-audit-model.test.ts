@@ -450,7 +450,7 @@ test('approval and audit screens are mounted at exact base hash routes and never
     assert.equal(source.includes('sessionStorage'), false);
   }
   assert.ok(approvals.includes('className="table-scroll"'));
-  assert.ok(audit.includes('className="table-scroll"'));
+  assert.ok(audit.includes('<TableScrollRegion label="Daftar event audit">'));
   assert.ok(audit.includes('suppressNextRouteEffectRef'));
   assert.ok(approvals.includes('captureFreshApprovalDecisionResponse'));
   assert.ok(approvals.includes('type="password"'));

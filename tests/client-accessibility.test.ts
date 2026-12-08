@@ -177,6 +177,48 @@ test('focusable table scroll regions have a visible keyboard focus indicator', (
   );
 });
 
+
+
+
+test('transfer history table is inside a named keyboard-focusable scroll region instead of overflowing the page', () => {
+  const source = readSource('screens/TransferScreen.tsx');
+  assert.ok(
+    source.includes('<TableScrollRegion label="Riwayat transfer">'),
+    'the wide transfer history table must scroll inside an accessible region on narrow mobile viewports',
+  );
+});
+
+test('shared table scroll region primitive is keyboard focusable and exposes an accessible region name', () => {
+  const source = readSource('TableScrollRegion.tsx');
+  assert.ok(source.includes('className="table-scroll"'), 'the primitive must preserve the existing horizontal-scroll styling');
+  assert.ok(source.includes('role="region"'), 'the primitive must expose a region role');
+  assert.ok(source.includes('aria-label={label}'), 'the primitive must require a caller-supplied accessible name');
+  assert.ok(source.includes('tabIndex={0}'), 'the primitive must place horizontal-scroll tables in keyboard tab order');
+});
+
+test('audit event table uses a named keyboard-focusable scroll region', () => {
+  const source = readSource('screens/admin/AuditScreen.tsx');
+  assert.ok(
+    source.includes('<TableScrollRegion label="Daftar event audit">'),
+    'the wide audit event table must use the shared named scroll-region primitive',
+  );
+});
+
+test('all populated payment-evidence tables use unique named keyboard-focusable scroll regions', () => {
+  const source = readSource('screens/admin/AttachmentsScreen.tsx');
+  for (const label of [
+    'Antrean review bukti pembayaran',
+    'Daftar alokasi non-tunai tanpa bukti',
+    'Daftar penggunaan blob duplikat',
+    'Daftar pengecualian integritas penyimpanan',
+  ]) {
+    assert.ok(
+      source.includes(`<TableScrollRegion label="${label}">`),
+      `missing accessible scroll region: ${label}`,
+    );
+  }
+});
+
 // ---------------------------------------------------------------------------
 // 3. Admin summary long-identifier wrapping (page horizontal overflow)
 // ---------------------------------------------------------------------------
@@ -271,4 +313,35 @@ test('approval decision panel clears password material immediately after the sub
     bodyIndex < clearIndex && clearIndex < awaitIndex,
     'password material must be dropped from React state right after the request body is captured, before any await',
   );
+});
+
+
+function cssMediaBody(css: string, mediaQuery: string): string {
+  const start = css.indexOf(`@media(${mediaQuery}){`);
+  assert.ok(start >= 0, `missing media query ${mediaQuery}`);
+  let depth = 1;
+  for (let index = start + `@media(${mediaQuery}){`.length; index < css.length; index += 1) {
+    if (css[index] === '{') depth += 1;
+    if (css[index] === '}') depth -= 1;
+    if (depth === 0) return css.slice(start, index + 1);
+  }
+  throw new Error(`unterminated media query ${mediaQuery}`);
+}
+
+test('mobile module navigation keeps module access in one compact horizontal-scroll strip', () => {
+  const app = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('className="module-nav-links"'), 'module links must have their own scroll container so the user menu is not pushed off-screen horizontally');
+  const mobile = cssMediaBody(readClientStyles(), 'max-width:760px');
+  const links = cssRuleBody(mobile, '.module-nav-links');
+  assert.match(links, /overflow-x\s*:\s*auto/, 'mobile module links must scroll horizontally instead of wrapping into a tall stack');
+  assert.match(links, /flex-wrap\s*:\s*nowrap/, 'mobile module links must stay on one compact strip');
+  const nav = cssRuleBody(mobile, '.module-nav');
+  assert.doesNotMatch(nav, /flex-wrap\s*:\s*wrap/, 'the mobile nav shell must not wrap sixteen modules before the main content');
+});
+
+test('mobile session menu is compacted within the navigation chrome', () => {
+  const mobile = cssMediaBody(readClientStyles(), 'max-width:760px');
+  const menu = cssRuleBody(mobile, '.user-menu');
+  assert.match(menu, /gap\s*:\s*4px 8px/, 'session identity/actions should use compact mobile spacing');
+  assert.match(menu, /padding-top\s*:\s*0/, 'session menu must not add a second large block of vertical chrome');
 });

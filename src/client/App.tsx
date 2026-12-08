@@ -340,7 +340,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
   return <main className="app-shell">
     <nav className="module-nav" aria-label="Modul utama">
       <h1>KasirSendiri</h1>
-      {modules.map((module) => <a key={module.href} href={module.href} aria-current={activeRoute === module.href ? 'page' : undefined}>{module.label}</a>)}
+      <div className="module-nav-links">{modules.map((module) => <a key={module.href} href={module.href} aria-current={activeRoute === module.href ? 'page' : undefined}>{module.label}</a>)}</div>
       <UserMenu
         me={me}
         locationName={locationName}

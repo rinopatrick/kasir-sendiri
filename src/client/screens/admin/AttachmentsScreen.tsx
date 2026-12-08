@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { attachmentBytesUrl, readPaymentEvidenceReport, reviewAttachment, tombstoneAttachment } from '../../api.ts';
 import { actorScopeKey, hasPermission, humanizeApiError } from '../../auth.ts';
 import { formatDateTime, rupiahExactMinor } from '../../format.ts';
+import { TableScrollRegion } from '../../TableScrollRegion.tsx';
 import type {
   AttachmentEvidenceReportItem,
   AttachmentPaymentEvidenceReport,
@@ -34,7 +35,7 @@ export {
 function evidenceAmount(input: { amountMinor: string | null; amountUnknown: boolean; legacyAmountDisplay: string | null }): string {
   const state = paymentEvidenceAmountState(input);
   if (state.kind === 'exact') return rupiahExactMinor(state.amountMinor);
-  if (state.kind === 'legacy') return `Tidak exact � bukti legacy ${state.legacyAmountDisplay}`;
+  if (state.kind === 'legacy') return `Tidak exact — bukti legacy ${state.legacyAmountDisplay}`;
   return 'Nominal exact tidak diketahui';
 }
 
@@ -128,7 +129,7 @@ export function AttachmentsScreen({ me, locations }: { me: AuthMe; locations: re
     <div className="admin-layout">
       <div className="admin-list-panel">
         <div className="admin-section-heading"><h2>Antrean review</h2>{loading && report !== null && <p className="loading" role="status">Menyegarkan…</p>}</div>
-        {queue.length > 0 && <div className="table-scroll"><table className="dense-table small">
+        {queue.length > 0 && <TableScrollRegion label="Antrean review bukti pembayaran"><table className="dense-table small">
           <thead><tr><th>Upload</th><th>Target</th><th>Nominal</th><th>State</th><th>Aksi</th></tr></thead>
           <tbody>{queue.map((item) => <tr key={item.attachmentId} className={item.attachmentId === selectedId ? 'admin-row-selected' : undefined}>
             <td>{formatDateTime(item.uploadedAt)}<br /><span className="muted">{userReferenceLabel(item.uploadedBy, catalogs.users)}</span></td>
@@ -142,13 +143,13 @@ export function AttachmentsScreen({ me, locations }: { me: AuthMe; locations: re
               onClick={() => selectEvidence(item.attachmentId)}
             >Review</button></td>
           </tr>)}</tbody>
-        </table></div>}
+        </table></TableScrollRegion>}
         {!loading && queue.length === 0 && report !== null && <p className="empty-state">Tidak ada bukti menunggu review pada scope lokasi ini.</p>}
 
         <section className="admin-subpanel" aria-labelledby="missing-evidence-title">
           <h2 id="missing-evidence-title">Bukti belum terlampir</h2>
           <p className="field-help">Alokasi non-tunai tanpa attachment aktif. Ini pengecualian operasional untuk ditindaklanjuti — bukan indikasi fraud dan bukan kegagalan settlement.</p>
-          {(report?.missingPaymentEvidence.length ?? 0) > 0 && <div className="table-scroll"><table className="dense-table small">
+          {(report?.missingPaymentEvidence.length ?? 0) > 0 && <TableScrollRegion label="Daftar alokasi non-tunai tanpa bukti"><table className="dense-table small">
             <thead><tr><th>Waktu penjualan</th><th>Dokumen</th><th>Kanal</th><th>Nominal</th><th>Kasir</th><th>Lokasi</th></tr></thead>
             <tbody>{report?.missingPaymentEvidence.map((row) => <tr key={row.allocationId}>
               <td>{formatDateTime(row.saleCreatedAt)}</td>
@@ -158,14 +159,14 @@ export function AttachmentsScreen({ me, locations }: { me: AuthMe; locations: re
               <td>{userReferenceLabel(row.actorUserId, catalogs.users)}<br /><span className="muted">{deviceReferenceLabel(row.deviceId, catalogs.devices)}</span></td>
               <td>{locationReferenceLabel(row.locationId, locations)}</td>
             </tr>)}</tbody>
-          </table></div>}
+          </table></TableScrollRegion>}
           {report !== null && report.missingPaymentEvidence.length === 0 && <p className="empty-state">Semua alokasi non-tunai pada scope ini punya attachment aktif.</p>}
         </section>
 
         <section className="admin-subpanel" aria-labelledby="duplicate-blob-title">
           <h2 id="duplicate-blob-title">Penggunaan blob duplikat</h2>
           <p className="field-help">Byte identik terhubung ke lebih dari satu target. Sinyal investigasi saja — dokumen tidak diblokir dan tidak ada verdict otomatis.</p>
-          {(report?.duplicateBlobUsage.length ?? 0) > 0 && <div className="table-scroll"><table className="dense-table small">
+          {(report?.duplicateBlobUsage.length ?? 0) > 0 && <TableScrollRegion label="Daftar penggunaan blob duplikat"><table className="dense-table small">
             <thead><tr><th>SHA-256</th><th>Ukuran</th><th>Jumlah target</th><th>Attachment</th></tr></thead>
             <tbody>{report?.duplicateBlobUsage.map((group) => <tr key={group.sha256}>
               <td><code>{shortSha(group.sha256)}</code></td>
@@ -175,14 +176,14 @@ export function AttachmentsScreen({ me, locations }: { me: AuthMe; locations: re
                 ? <> <button type="button" className="secondary-action" aria-label={`Review attachment duplikat ${item.attachmentId}`} onClick={() => selectEvidence(item.attachmentId)}>review</button></>
                 : null}<br /></span>)}</td>
             </tr>)}</tbody>
-          </table></div>}
+          </table></TableScrollRegion>}
           {report !== null && report.duplicateBlobUsage.length === 0 && <p className="empty-state">Tidak ada blob yang dipakai lintas target pada scope ini.</p>}
         </section>
 
         <section className="admin-subpanel" aria-labelledby="integrity-exception-title">
           <h2 id="integrity-exception-title">Pengecualian integritas penyimpanan</h2>
           <p className="field-help">Kegagalan verifikasi byte tercatat fail-closed. Daftar ini metadata saja — byte tidak diekspos lewat laporan.</p>
-          {(report?.integrityExceptions.length ?? 0) > 0 && <div className="table-scroll"><table className="dense-table small">
+          {(report?.integrityExceptions.length ?? 0) > 0 && <TableScrollRegion label="Daftar pengecualian integritas penyimpanan"><table className="dense-table small">
             <thead><tr><th>Waktu</th><th>Event</th><th>Attachment</th><th>Alasan</th><th>Actor</th></tr></thead>
             <tbody>{report?.integrityExceptions.map((row) => <tr key={row.eventId}>
               <td>{formatDateTime(row.occurredAt)}</td>
@@ -191,7 +192,7 @@ export function AttachmentsScreen({ me, locations }: { me: AuthMe; locations: re
               <td><code>{row.integrityReason}</code></td>
               <td>{row.actorUserId === null ? '—' : userReferenceLabel(row.actorUserId, catalogs.users)}</td>
             </tr>)}</tbody>
-          </table></div>}
+          </table></TableScrollRegion>}
           {report !== null && report.integrityExceptions.length === 0 && <p className="empty-state">Tidak ada pengecualian integritas tercatat pada scope ini.</p>}
         </section>
       </div>

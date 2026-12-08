@@ -98,7 +98,7 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     hash: '#/transfer',
     expectedText: 'Transfer',
     visibleText: ['Transfer', 'Catat Transfer', 'Belum ada transfer. Catat transfer pertama.'],
-    viewports: desktopOnly,
+    viewports: bothViewports,
   },
   {
     name: 'piutang',

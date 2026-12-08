@@ -120,7 +120,7 @@ test('smoke surface matrix covers deterministic owner surfaces with intentional 
     assert.ok(byName.get(name)!.some((capture) => capture.viewport === 'desktop'), `${name} desktop capture`);
   }
   const mobileNames = captures.filter((capture) => capture.viewport === 'mobile').map((capture) => capture.name);
-  assert.deepEqual(mobileNames, ['kasir', 'opname', 'opname-count', 'opname-approval-handoff', 'retur-kasir-empty', 'retur-admin-empty', 'pengguna', 'perangkat', 'audit', 'akuntansi', 'backup-inventory']);
+  assert.deepEqual(mobileNames, ['kasir', 'opname', 'opname-count', 'opname-approval-handoff', 'transfer', 'retur-kasir-empty', 'retur-admin-empty', 'pengguna', 'perangkat', 'audit', 'akuntansi', 'backup-inventory']);
 });
 
 test('one-shot smoke preparation is attached only to the first expanded viewport capture', async () => {
@@ -179,6 +179,7 @@ test('browser QA markdown report is actionable with per-surface coverage and war
       viewport: 'mobile',
       screenshot: 'screenshots/audit-mobile.png',
       focusVisible: false,
+      navHeight: 140,
       visibleText: ['Audit', 'Event audit'],
       antiSlop: [
         { severity: 'error', kind: 'horizontal-overflow', message: 'document scrollWidth 420px exceeds viewport 390px' },
@@ -188,7 +189,7 @@ test('browser QA markdown report is actionable with per-surface coverage and war
     networkAndRuntimeEvents: [{ kind: 'network-error', message: '[audit] HTTP 500', url: 'http://fixture/api/audit', status: 500 }],
   });
   assert.match(markdown, /## Coverage/);
-  assert.match(markdown, /\| audit \| mobile \| not visible \| 1 \| 1 \| screenshots\/audit-mobile\.png \|/);
+  assert.match(markdown, /\| audit \| mobile \| not visible \| 140 \| 1 \| 1 \| screenshots\/audit-mobile\.png \|/);
   assert.match(markdown, /## Failures\n- audit\/mobile: horizontal-overflow/);
   assert.match(markdown, /## Anti-slop warnings\n- audit\/mobile low-contrast: "muted" contrast ratio 2\.90:1/);
   assert.match(markdown, /## Network\/runtime events\n- network-error: \[audit\] HTTP 500 http:\/\/fixture\/api\/audit/);
@@ -198,4 +199,16 @@ test('browser QA runner avoids arbitrary sleeps for synchronization', async () =
   const { readFileSync } = await import('node:fs');
   const source = readFileSync(new URL('./browser-qa/run.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(source, /setTimeout\s*\(/, 'use explicit browser/application state waits instead of fixed sleeps');
+});
+
+
+test('render analysis flags the audited 335px mobile navigation chrome but accepts a compact strip', async () => {
+  const { analyzeRenderedPage } = await import('./browser-qa/render-analysis.ts');
+  const base = { scrollWidth: 390, viewportWidth: 390, overflowOffenders: [], textLeaves: [] };
+  const before = analyzeRenderedPage({ ...base, navHeight: 335 });
+  assert.ok(before.some((finding) => finding.kind === 'mobile-nav-chrome-height' && finding.severity === 'error'));
+  const after = analyzeRenderedPage({ ...base, navHeight: 140 });
+  assert.equal(after.filter((finding) => finding.kind === 'mobile-nav-chrome-height').length, 0);
+  const desktop = analyzeRenderedPage({ ...base, viewportWidth: 1366, scrollWidth: 1366, navHeight: 335 });
+  assert.equal(desktop.filter((finding) => finding.kind === 'mobile-nav-chrome-height').length, 0);
 });

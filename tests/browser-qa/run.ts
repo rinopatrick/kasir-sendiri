@@ -23,6 +23,7 @@ interface SurfaceResult {
   screenshot: string;
   antiSlop: AntiSlopFinding[];
   focusVisible: boolean | 'not-testable';
+  navHeight?: number;
   visibleText: readonly string[];
 }
 
@@ -192,6 +193,10 @@ function wireEvidence(page: Page, label: string): void {
   });
 }
 
+async function navigationChromeHeight(page: Page): Promise<number> {
+  return await page.locator('.module-nav').first().evaluate((element) => element.getBoundingClientRect().height).catch(() => 0);
+}
+
 async function scanRenderedPage(page: Page): Promise<AntiSlopFinding[]> {
   const snapshot = await page.evaluate((): RenderedPageSnapshot => {
     const clipsOverflow = (value: string): boolean => value === 'auto' || value === 'scroll' || value === 'hidden' || value === 'clip';
@@ -307,6 +312,7 @@ async function scanRenderedPage(page: Page): Promise<AntiSlopFinding[]> {
       viewportWidth: window.innerWidth,
       overflowOffenders,
       textLeaves,
+      navHeight: document.querySelector('.module-nav')?.getBoundingClientRect().height ?? 0,
     };
   });
   return analyzeRenderedPage(snapshot);
@@ -368,6 +374,7 @@ async function captureNamedSurface(page: Page, input: { name: string; viewport: 
     screenshot,
     antiSlop: await scanRenderedPage(page),
     focusVisible: 'not-testable',
+    navHeight: await navigationChromeHeight(page),
     visibleText: input.visibleText,
   });
 }
@@ -634,6 +641,7 @@ async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void
     screenshot,
     antiSlop,
     focusVisible,
+    navHeight: await navigationChromeHeight(page),
     visibleText: input.visibleText,
   });
   for (const finding of antiSlop) {
@@ -760,7 +768,7 @@ async function main(): Promise<void> {
     await loginPage.screenshot({ path: join(artifactRoot, 'screenshots/auth-login-error.png'), fullPage: true });
     surfaces.push({
       name: 'auth-login-shell', viewport: 'desktop', screenshot: 'screenshots/auth-login-error.png',
-      antiSlop: await scanRenderedPage(loginPage), focusVisible: 'not-testable', visibleText: ['Masuk ke toko', 'username atau password tidak cocok.'],
+      antiSlop: await scanRenderedPage(loginPage), focusVisible: 'not-testable', navHeight: await navigationChromeHeight(loginPage), visibleText: ['Masuk ke toko', 'username atau password tidak cocok.'],
     });
     await loginContext.close();
 

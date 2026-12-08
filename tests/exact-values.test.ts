@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { canonicalJson, canonicalPayloadHash } from '../src/lib/canonical-json.ts';
 import { parseExactDecimal } from '../src/lib/exact-number.ts';
+import { assertSqliteInt64Range } from '../src/lib/sqlite-bigint.ts';
 import {
   EXACT_NUMERIC_CONTRACT_VERSION,
   LEGACY_SCALE0_MONEY_CONTRACT_VERSION,
@@ -307,6 +308,12 @@ type ExactValuesFixture = {
       readonly canonical: string;
     }[];
     readonly invalid: readonly string[];
+    readonly invalidByKind: {
+      readonly quantity: readonly string[];
+      readonly percent: readonly string[];
+      readonly money_major: readonly string[];
+      readonly money_minor: readonly string[];
+    };
   };
   readonly arithmetic: {
     readonly additions: readonly {
@@ -345,6 +352,43 @@ type ExactValuesFixture = {
     readonly scale: number;
     readonly units: string;
   }[];
+  readonly transitionalAgreementPairs: readonly {
+    readonly exact: string;
+    readonly legacy: number;
+    readonly minorUnits: string;
+    readonly source: string;
+  }[];
+  readonly malformedVersionedObjects: readonly {
+    readonly description: string;
+    readonly shape: {
+      readonly kind?: string;
+      readonly scale?: number;
+      readonly unitsType?: 'bigint' | 'number' | 'string';
+      readonly units?: string;
+      readonly representationVersion?: string | null;
+      readonly asArray?: boolean;
+    } | null;
+  }[];
+  readonly sqliteInt64: {
+    readonly accepted: readonly string[];
+    readonly rejected: readonly string[];
+  };
+  readonly hashStability: {
+    readonly canonicalEquivalentGroups: readonly {
+      readonly kind: 'quantity' | 'percent' | 'money_major';
+      readonly inputs: readonly string[];
+      readonly canonical?: string;
+      readonly canonicalMinor?: string;
+      readonly sha256: string;
+    }[];
+    readonly materialDifferencePairs: readonly {
+      readonly kind: 'quantity' | 'percent' | 'money_major';
+      readonly left: string;
+      readonly right: string;
+      readonly leftSha256: string;
+      readonly rightSha256: string;
+    }[];
+  };
   readonly canonicalPayload: {
     readonly json: string;
     readonly sha256: string;
@@ -494,4 +538,125 @@ test('ExactDecimal conversion is explicit normalized and scale-rejecting', () =>
   assert.throws(() => quantityFromExactDecimal(parseExactDecimal('0.0000001')), /scale 6/);
   assert.throws(() => moneyMinorFromExactDecimal(parseExactDecimal('0.005')), /scale 2/);
   assert.throws(() => percentFromExactDecimal({ coefficient: 1.5, scale: 1 } as never), /coefficient/);
+});
+
+test('canonical fixture vectors pin per-kind invalid grammar and over-scale rejection', () => {
+  for (const input of exactValuesFixture.decimalStrings.invalidByKind.quantity) {
+    assert.throws(() => parseQuantityString(input), `quantity ${JSON.stringify(input)}`);
+  }
+  for (const input of exactValuesFixture.decimalStrings.invalidByKind.percent) {
+    assert.throws(() => parsePercentString(input), `percent ${JSON.stringify(input)}`);
+  }
+  for (const input of exactValuesFixture.decimalStrings.invalidByKind.money_major) {
+    assert.throws(() => parseMoneyMajorDecimalString(input), `money_major ${JSON.stringify(input)}`);
+  }
+  for (const input of exactValuesFixture.decimalStrings.invalidByKind.money_minor) {
+    assert.throws(() => parseMoneyMinorString(input), `money_minor ${JSON.stringify(input)}`);
+  }
+});
+
+test('over-scale digits are rejected even when every excess digit is zero', () => {
+  for (const input of ['1.0000000', '0.0000000', '2.5000000']) {
+    assert.throws(() => parseQuantityString(input), /scale 6/, input);
+    assert.throws(() => parsePercentString(input), /scale 6/, input);
+  }
+  for (const input of ['1.000', '100.000', '0.010']) {
+    assert.throws(() => parseMoneyMajorDecimalString(input), /scale 2/, input);
+  }
+  assert.equal(parseQuantityString('1.000000').units, 1000000n);
+  assert.equal(parseQuantityString('1.00000').units, 1000000n);
+  assert.equal(parseMoneyMajorDecimalString('1.00').units, 100n);
+});
+
+test('canonical fixture vectors pin transitional exact+legacy agreement resolution', () => {
+  for (const vector of exactValuesFixture.transitionalAgreementPairs) {
+    const resolved = resolveTransitionalExactField({
+      field: 'fixtureAmountMinor',
+      exact: vector.exact,
+      legacy: vector.legacy,
+      parseExact: parseMoneyMinorString,
+      convertLegacy: legacyScale0ToMoneyMinor,
+      required: true,
+    });
+    assert.ok(resolved);
+    assert.equal(resolved.source, vector.source);
+    assert.equal(resolved.value.units, BigInt(vector.minorUnits));
+  }
+});
+
+test('malformed versioned exact objects fail closed at the semantic boundary', () => {
+  for (const vector of exactValuesFixture.malformedVersionedObjects) {
+    let candidate: unknown;
+    if (vector.shape === null) {
+      candidate = null;
+    } else {
+      const units: unknown = vector.shape.unitsType === 'bigint'
+        ? BigInt(vector.shape.units ?? '0')
+        : vector.shape.unitsType === 'number'
+          ? Number(vector.shape.units ?? '0')
+          : vector.shape.units ?? '0';
+      const obj: Record<string, unknown> = {
+        kind: vector.shape.kind,
+        scale: vector.shape.scale,
+        units,
+      };
+      if (vector.shape.representationVersion !== null) obj.representationVersion = vector.shape.representationVersion;
+      candidate = vector.shape.asArray === true ? [obj] : obj;
+    }
+    assert.throws(() => serializeExactValue(candidate as never), vector.description);
+  }
+});
+
+test('sqlite int64 write guard accepts in-range bigints and fails closed outside', () => {
+  for (const input of exactValuesFixture.sqliteInt64.accepted) {
+    const units = BigInt(input);
+    assert.equal(assertSqliteInt64Range(units, 'fixture'), units, input);
+    assert.equal(assertSqliteInt64Range(parseMoneyMinorString(input).units, 'fixture'), units, input);
+  }
+  for (const input of exactValuesFixture.sqliteInt64.rejected) {
+    const units = BigInt(input);
+    assert.throws(() => assertSqliteInt64Range(units, 'fixture'), /int64/, input);
+    assert.throws(() => assertSqliteInt64Range(parseMoneyMinorString(input).units, 'fixture'), /int64/, input);
+  }
+  assert.throws(() => assertSqliteInt64Range(1200000 as never, 'fixture'));
+  assert.throws(() => assertSqliteInt64Range('1200000' as never, 'fixture'));
+});
+
+function hashPayloadForExactInput(kind: 'quantity' | 'percent' | 'money_major', input: string): { serialized: string; sha256: string } {
+  const value = kind === 'quantity'
+    ? parseQuantityString(input)
+    : kind === 'percent'
+      ? parsePercentString(input)
+      : parseMoneyMajorDecimalString(input);
+  const serialized = serializeExactValue(value);
+  return { serialized, sha256: canonicalPayloadHash({ value: serialized }) };
+}
+
+test('canonical fixture vectors pin payload hash stability for canonical-equivalent exact strings', () => {
+  for (const group of exactValuesFixture.hashStability.canonicalEquivalentGroups) {
+    const expectedCanonical = group.canonical ?? group.canonicalMinor;
+    assert.ok(expectedCanonical !== undefined);
+    for (const input of group.inputs) {
+      const { serialized, sha256 } = hashPayloadForExactInput(group.kind, input);
+      assert.equal(serialized, expectedCanonical, `${group.kind} ${input} canonicalizes`);
+      assert.equal(sha256, group.sha256, `${group.kind} ${input} hash stable`);
+    }
+  }
+});
+
+test('canonical fixture vectors pin payload hash changes for material exact differences', () => {
+  for (const pair of exactValuesFixture.hashStability.materialDifferencePairs) {
+    const left = hashPayloadForExactInput(pair.kind, pair.left);
+    const right = hashPayloadForExactInput(pair.kind, pair.right);
+    assert.equal(left.sha256, pair.leftSha256, `${pair.kind} left hash pinned`);
+    assert.equal(right.sha256, pair.rightSha256, `${pair.kind} right hash pinned`);
+    assert.notEqual(left.sha256, right.sha256, `${pair.kind} material difference changes hash`);
+  }
+});
+
+test('raw non-canonical wire strings hash differently than their canonical serialization', () => {
+  const rawPayload = { value: '1.200000' };
+  const canonicalPayload = { value: serializeExactValue(parseQuantityString('1.200000')) };
+  assert.equal(canonicalPayload.value, '1.2');
+  assert.notEqual(canonicalPayloadHash(rawPayload), canonicalPayloadHash(canonicalPayload));
 });

@@ -2,90 +2,31 @@
   "version": "exact-values-fixtures-v1",
   "decimalStrings": {
     "valid": [
-      {
-        "kind": "quantity",
-        "input": "0",
-        "units": "0",
-        "canonical": "0"
-      },
-      {
-        "kind": "quantity",
-        "input": "1",
-        "units": "1000000",
-        "canonical": "1"
-      },
-      {
-        "kind": "quantity",
-        "input": "1.230000",
-        "units": "1230000",
-        "canonical": "1.23"
-      },
-      {
-        "kind": "quantity",
-        "input": "-0.000001",
-        "units": "-1",
-        "canonical": "-0.000001"
-      },
-      {
-        "kind": "percent",
-        "input": "0",
-        "units": "0",
-        "canonical": "0"
-      },
-      {
-        "kind": "percent",
-        "input": "10.500000",
-        "units": "10500000",
-        "canonical": "10.5"
-      },
-      {
-        "kind": "percent",
-        "input": "33.333333",
-        "units": "33333333",
-        "canonical": "33.333333"
-      },
-      {
-        "kind": "money_major",
-        "input": "0",
-        "units": "0",
-        "canonical": "0"
-      },
-      {
-        "kind": "money_major",
-        "input": "123.45",
-        "units": "12345",
-        "canonical": "123.45"
-      },
-      {
-        "kind": "money_major",
-        "input": "-0.01",
-        "units": "-1",
-        "canonical": "-0.01"
-      },
-      {
-        "kind": "money_major",
-        "input": "1.20",
-        "units": "120",
-        "canonical": "1.2"
-      },
-      {
-        "kind": "money_minor",
-        "input": "0",
-        "units": "0",
-        "canonical": "0"
-      },
-      {
-        "kind": "money_minor",
-        "input": "9007199254740993",
-        "units": "9007199254740993",
-        "canonical": "9007199254740993"
-      },
-      {
-        "kind": "money_minor",
-        "input": "-1200000",
-        "units": "-1200000",
-        "canonical": "-1200000"
-      }
+      { "kind": "quantity", "input": "0", "units": "0", "canonical": "0" },
+      { "kind": "quantity", "input": "1", "units": "1000000", "canonical": "1" },
+      { "kind": "quantity", "input": "1.230000", "units": "1230000", "canonical": "1.23" },
+      { "kind": "quantity", "input": "-0.000001", "units": "-1", "canonical": "-0.000001" },
+      { "kind": "quantity", "input": "0.100000", "units": "100000", "canonical": "0.1" },
+      { "kind": "quantity", "input": "999999999999.999999", "units": "999999999999999999", "canonical": "999999999999.999999" },
+      { "kind": "quantity", "input": "123456789012345.123456", "units": "123456789012345123456", "canonical": "123456789012345.123456" },
+      { "kind": "quantity", "input": "2.500000", "units": "2500000", "canonical": "2.5" },
+      { "kind": "percent", "input": "0", "units": "0", "canonical": "0" },
+      { "kind": "percent", "input": "10.500000", "units": "10500000", "canonical": "10.5" },
+      { "kind": "percent", "input": "33.333333", "units": "33333333", "canonical": "33.333333" },
+      { "kind": "percent", "input": "0.000001", "units": "1", "canonical": "0.000001" },
+      { "kind": "percent", "input": "100", "units": "100000000", "canonical": "100" },
+      { "kind": "percent", "input": "-20.000000", "units": "-20000000", "canonical": "-20" },
+      { "kind": "money_major", "input": "0", "units": "0", "canonical": "0" },
+      { "kind": "money_major", "input": "123.45", "units": "12345", "canonical": "123.45" },
+      { "kind": "money_major", "input": "-0.01", "units": "-1", "canonical": "-0.01" },
+      { "kind": "money_major", "input": "1.20", "units": "120", "canonical": "1.2" },
+      { "kind": "money_major", "input": "120.00", "units": "12000", "canonical": "120" },
+      { "kind": "money_major", "input": "999999999999999.99", "units": "99999999999999999", "canonical": "999999999999999.99" },
+      { "kind": "money_minor", "input": "0", "units": "0", "canonical": "0" },
+      { "kind": "money_minor", "input": "9007199254740993", "units": "9007199254740993", "canonical": "9007199254740993" },
+      { "kind": "money_minor", "input": "-1200000", "units": "-1200000", "canonical": "-1200000" },
+      { "kind": "money_minor", "input": "9223372036854775807", "units": "9223372036854775807", "canonical": "9223372036854775807" },
+      { "kind": "money_minor", "input": "-9223372036854775808", "units": "-9223372036854775808", "canonical": "-9223372036854775808" }
     ],
     "invalid": [
       "",
@@ -93,161 +34,249 @@
       "abc",
       "1e3",
       "1E-3",
+      "1e+3",
+      "1E3",
+      "1e0",
       "NaN",
       "Infinity",
+      "-Infinity",
       "+1",
+      "+0.5",
       "1,000",
+      "1,5",
+      "1 000",
+      "1_000",
       "01",
       "00.1",
+      "-01",
+      "-00",
+      "007",
       "1.",
       ".5",
       " 1",
       "1 ",
+      "\t1",
+      "1\n",
       "-0",
       "-0.0",
+      "-0.000000",
+      "--1",
+      "1.2.3",
+      "1..2",
+      "0x10",
+      "1.0000001",
       "0.0000001",
-      "1.2300000"
-    ]
+      "١٢٣",
+      "１２３"
+    ],
+    "invalidByKind": {
+      "quantity": [
+        "1.2300000",
+        "1.0000000",
+        "0.0000000",
+        "0.1000000",
+        "123456789.1234567"
+      ],
+      "percent": [
+        "33.3333333",
+        "10.5000000",
+        "0.0000000"
+      ],
+      "money_major": [
+        "1.200",
+        "0.005",
+        "1.000",
+        "100.000",
+        "0.010"
+      ],
+      "money_minor": [
+        "100.00",
+        "1.0",
+        "0.0",
+        "+100",
+        "0100",
+        "1e3",
+        "-0",
+        " 100",
+        "100 ",
+        "",
+        "1,000",
+        "1_000",
+        "--100"
+      ]
+    }
   },
   "arithmetic": {
     "additions": [
-      {
-        "kind": "money_minor",
-        "left": "10000",
-        "right": "250",
-        "result": "10250"
-      },
-      {
-        "kind": "money_minor",
-        "left": "-10000",
-        "right": "250",
-        "result": "-9750"
-      },
-      {
-        "kind": "quantity",
-        "left": "1",
-        "right": "0.25",
-        "result": "1250000"
-      },
-      {
-        "kind": "quantity",
-        "left": "-0.000001",
-        "right": "0.000001",
-        "result": "0"
-      }
+      { "kind": "money_minor", "left": "10000", "right": "250", "result": "10250" },
+      { "kind": "money_minor", "left": "-10000", "right": "250", "result": "-9750" },
+      { "kind": "money_minor", "left": "9223372036854775800", "right": "7", "result": "9223372036854775807" },
+      { "kind": "quantity", "left": "1", "right": "0.25", "result": "1250000" },
+      { "kind": "quantity", "left": "-0.000001", "right": "0.000001", "result": "0" },
+      { "kind": "quantity", "left": "0.1", "right": "0.2", "result": "300000" }
     ],
     "moneyQuantityProducts": [
-      {
-        "moneyMinor": "12345",
-        "quantity": "1.5",
-        "resultMinor": "18518"
-      },
-      {
-        "moneyMinor": "-12345",
-        "quantity": "1.5",
-        "resultMinor": "-18518"
-      },
-      {
-        "moneyMinor": "12345",
-        "quantity": "2",
-        "resultMinor": "24690"
-      }
+      { "moneyMinor": "12345", "quantity": "1.5", "resultMinor": "18518" },
+      { "moneyMinor": "-12345", "quantity": "1.5", "resultMinor": "-18518" },
+      { "moneyMinor": "12345", "quantity": "2", "resultMinor": "24690" },
+      { "moneyMinor": "1", "quantity": "0.5", "resultMinor": "1" },
+      { "moneyMinor": "-1", "quantity": "0.5", "resultMinor": "-1" },
+      { "moneyMinor": "5", "quantity": "0.5", "resultMinor": "3" },
+      { "moneyMinor": "-5", "quantity": "0.5", "resultMinor": "-3" },
+      { "moneyMinor": "3", "quantity": "1.5", "resultMinor": "5" },
+      { "moneyMinor": "-3", "quantity": "1.5", "resultMinor": "-5" },
+      { "moneyMinor": "7", "quantity": "0.5", "resultMinor": "4" },
+      { "moneyMinor": "-7", "quantity": "0.5", "resultMinor": "-4" },
+      { "moneyMinor": "2", "quantity": "0.5", "resultMinor": "1" },
+      { "moneyMinor": "-2", "quantity": "0.5", "resultMinor": "-1" }
     ],
     "percentApplications": [
-      {
-        "moneyMinor": "12345",
-        "percent": "33.333333",
-        "resultMinor": "4115"
-      },
-      {
-        "moneyMinor": "-12345",
-        "percent": "33.333333",
-        "resultMinor": "-4115"
-      },
-      {
-        "moneyMinor": "10000",
-        "percent": "10",
-        "resultMinor": "1000"
-      }
+      { "moneyMinor": "12345", "percent": "33.333333", "resultMinor": "4115" },
+      { "moneyMinor": "-12345", "percent": "33.333333", "resultMinor": "-4115" },
+      { "moneyMinor": "10000", "percent": "10", "resultMinor": "1000" },
+      { "moneyMinor": "5", "percent": "50", "resultMinor": "3" },
+      { "moneyMinor": "-5", "percent": "50", "resultMinor": "-3" },
+      { "moneyMinor": "105", "percent": "50", "resultMinor": "53" },
+      { "moneyMinor": "-105", "percent": "50", "resultMinor": "-53" },
+      { "moneyMinor": "1", "percent": "50", "resultMinor": "1" },
+      { "moneyMinor": "-1", "percent": "50", "resultMinor": "-1" },
+      { "moneyMinor": "115", "percent": "50", "resultMinor": "58" },
+      { "moneyMinor": "-115", "percent": "50", "resultMinor": "-58" }
     ],
     "comparisons": [
-      {
-        "kind": "money_minor",
-        "left": "10000",
-        "right": "250",
-        "result": 1
-      },
-      {
-        "kind": "money_minor",
-        "left": "250",
-        "right": "10000",
-        "result": -1
-      },
-      {
-        "kind": "money_minor",
-        "left": "250",
-        "right": "250",
-        "result": 0
-      },
-      {
-        "kind": "quantity",
-        "left": "1",
-        "right": "0.999999",
-        "result": 1
-      },
-      {
-        "kind": "quantity",
-        "left": "0.000001",
-        "right": "0.000001",
-        "result": 0
-      }
+      { "kind": "money_minor", "left": "10000", "right": "250", "result": 1 },
+      { "kind": "money_minor", "left": "250", "right": "10000", "result": -1 },
+      { "kind": "money_minor", "left": "250", "right": "250", "result": 0 },
+      { "kind": "quantity", "left": "1", "right": "0.999999", "result": 1 },
+      { "kind": "quantity", "left": "0.000001", "right": "0.000001", "result": 0 },
+      { "kind": "quantity", "left": "-0.000001", "right": "0.000001", "result": -1 }
     ]
   },
   "legacyScale0Conversions": [
-    {
-      "input": "0",
-      "minorUnits": "0"
-    },
-    {
-      "input": "12000",
-      "minorUnits": "1200000"
-    },
-    {
-      "input": "-12000",
-      "minorUnits": "-1200000"
-    }
+    { "input": "0", "minorUnits": "0" },
+    { "input": "12000", "minorUnits": "1200000" },
+    { "input": "-12000", "minorUnits": "-1200000" }
   ],
   "conflictingPairs": [
-    {
-      "exact": "1200001",
-      "legacy": 12000
-    },
-    {
-      "exact": "0",
-      "legacy": 1
-    },
-    {
-      "exact": "-1200000",
-      "legacy": 12000
-    }
+    { "exact": "1200001", "legacy": 12000 },
+    { "exact": "0", "legacy": 1 },
+    { "exact": "-1200000", "legacy": 12000 },
+    { "exact": "1200000", "legacy": 12001 },
+    { "exact": "1", "legacy": 0 },
+    { "exact": "1199999", "legacy": 12000 }
+  ],
+  "transitionalAgreementPairs": [
+    { "exact": "1200000", "legacy": 12000, "minorUnits": "1200000", "source": "exact+legacy" },
+    { "exact": "0", "legacy": 0, "minorUnits": "0", "source": "exact+legacy" },
+    { "exact": "-500", "legacy": -5, "minorUnits": "-500", "source": "exact+legacy" }
   ],
   "scaleMismatches": [
+    { "kind": "quantity", "scale": 2, "units": "100" },
+    { "kind": "percent", "scale": 2, "units": "100" },
+    { "kind": "money_minor", "scale": 0, "units": "100" },
+    { "kind": "money_minor", "scale": 6, "units": "100" },
+    { "kind": "quantity", "scale": 0, "units": "100" }
+  ],
+  "malformedVersionedObjects": [
     {
-      "kind": "quantity",
-      "scale": 2,
-      "units": "100"
+      "description": "representation version mismatch",
+      "shape": { "kind": "money_minor", "scale": 2, "unitsType": "bigint", "units": "100", "representationVersion": "exact-numeric-v0" }
     },
     {
-      "kind": "percent",
-      "scale": 2,
-      "units": "100"
+      "description": "unversioned object",
+      "shape": { "kind": "money_minor", "scale": 2, "unitsType": "bigint", "units": "100", "representationVersion": null }
     },
     {
-      "kind": "money_minor",
-      "scale": 0,
-      "units": "100"
+      "description": "units not bigint",
+      "shape": { "kind": "money_minor", "scale": 2, "unitsType": "number", "units": "100", "representationVersion": "exact-numeric-v1" }
+    },
+    {
+      "description": "units string instead of bigint",
+      "shape": { "kind": "money_minor", "scale": 2, "unitsType": "string", "units": "100", "representationVersion": "exact-numeric-v1" }
+    },
+    {
+      "description": "unknown kind",
+      "shape": { "kind": "money", "scale": 2, "unitsType": "bigint", "units": "100", "representationVersion": "exact-numeric-v1" }
+    },
+    {
+      "description": "negative scale",
+      "shape": { "kind": "quantity", "scale": -1, "unitsType": "bigint", "units": "100", "representationVersion": "exact-numeric-v1" }
+    },
+    {
+      "description": "fractional scale",
+      "shape": { "kind": "quantity", "scale": 2.5, "unitsType": "bigint", "units": "100", "representationVersion": "exact-numeric-v1" }
+    },
+    {
+      "description": "not an object",
+      "shape": null
+    },
+    {
+      "description": "array instead of object",
+      "shape": { "kind": "quantity", "scale": 6, "unitsType": "bigint", "units": "100", "representationVersion": "exact-numeric-v1", "asArray": true }
     }
   ],
+  "sqliteInt64": {
+    "accepted": [
+      "0",
+      "1",
+      "-1",
+      "9223372036854775807",
+      "-9223372036854775808",
+      "9007199254740993",
+      "-9007199254740993"
+    ],
+    "rejected": [
+      "9223372036854775808",
+      "-9223372036854775809",
+      "99999999999999999999",
+      "-99999999999999999999"
+    ]
+  },
+  "hashStability": {
+    "canonicalEquivalentGroups": [
+      {
+        "kind": "quantity",
+        "inputs": ["1.2", "1.20", "1.200000", "1.2000"],
+        "canonical": "1.2",
+        "sha256": "b3178afe301e6dc680ad6873cdbcc219ea14117cb9f0e464b55e9ff7de2a88df"
+      },
+      {
+        "kind": "percent",
+        "inputs": ["10.5", "10.50", "10.500000", "10.500"],
+        "canonical": "10.5",
+        "sha256": "581d420f54bfa39614096465acbcb3fbf5307f80918756b91263b0561aa58857"
+      },
+      {
+        "kind": "money_major",
+        "inputs": ["123.4", "123.40"],
+        "canonicalMinor": "12340",
+        "sha256": "6f2daed8aeec24e90a925baa80ff0caad12b8bd5f17703f7ec1ebefe910394fb"
+      }
+    ],
+    "materialDifferencePairs": [
+      {
+        "kind": "quantity",
+        "left": "1.2",
+        "right": "1.200001",
+        "leftSha256": "b3178afe301e6dc680ad6873cdbcc219ea14117cb9f0e464b55e9ff7de2a88df",
+        "rightSha256": "2be5622bccacbe4d48693421b3264982118555914d747e5222ec2a4d2d7e6c76"
+      },
+      {
+        "kind": "percent",
+        "left": "10.5",
+        "right": "10.05",
+        "leftSha256": "581d420f54bfa39614096465acbcb3fbf5307f80918756b91263b0561aa58857",
+        "rightSha256": "2cefc5939976ca905202b578fbd8b0d752ee96710396aeedce581b821140bbc0"
+      },
+      {
+        "kind": "money_major",
+        "left": "123.4",
+        "right": "123.39",
+        "leftSha256": "6f2daed8aeec24e90a925baa80ff0caad12b8bd5f17703f7ec1ebefe910394fb",
+        "rightSha256": "eec06d89dfa4c3abcda9a9434dff1b413ae5384ead76cbc964c9dc8673fec018"
+      }
+    ]
+  },
   "canonicalPayload": {
     "json": "{\"moneyMinorValue\":\"1200000\",\"percentValue\":\"10.5\",\"quantityValue\":\"1.2\"}",
     "sha256": "f969fed2af73cc19dd380ce67ea424ce87db2744f2baba2c223918f8d23b3584"

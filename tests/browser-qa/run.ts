@@ -429,6 +429,27 @@ async function captureRefundReturnJourney(page: Page, input: { cashSaleRef: stri
 }
 
 async function captureCustomerJourney(page: Page): Promise<void> {
+  await page.evaluate(() => { window.location.hash = '#/pelanggan?section=pengaturan&tab=global'; });
+  await page.getByRole('heading', { name: 'Pengaturan pelanggan' }).waitFor({ state: 'visible', timeout: 10000 });
+  const globalEditor = page.locator('.credit-policy-editor').first();
+  await globalEditor.locator('input[name=defaultDueDays]').fill('12');
+  await globalEditor.locator('select[name=defaultCreditEnabled]').selectOption('true');
+  await globalEditor.locator('input[name="max_outstanding_amount.value"]').fill('15.000.000,00');
+  await globalEditor.locator('select[name="max_outstanding_amount.action"]').selectOption('warn');
+  await globalEditor.locator('input[name="max_open_document_count.value"]').fill('4');
+  await globalEditor.locator('input[name="max_overdue_days.value"]').fill('9');
+  await globalEditor.locator('input[name=reason]').fill('Browser QA mengaktifkan default kredit dengan limit global');
+  await globalEditor.getByRole('button', { name: 'Simpan kebijakan global' }).click();
+  await page.getByText('Kebijakan kredit global tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'customer-policy-global-editor', viewport: 'desktop',
+    visibleText: ['Kebijakan kredit global tersimpan', 'Kebijakan kredit global', 'Kosong berarti tanpa limit', 'angka 0 tetap limit nol literal'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-policy-global-editor', viewport: 'mobile',
+    visibleText: ['Kebijakan kredit global tersimpan', 'Kebijakan kredit global', 'Kosong berarti tanpa limit'],
+  });
+
   await page.evaluate(() => { window.location.hash = '#/pelanggan?section=pengaturan&tab=tier'; });
   await page.getByRole('heading', { name: 'Pengaturan pelanggan' }).waitFor({ state: 'visible', timeout: 10000 });
   await page.getByLabel('Kode').fill('qa-grosir');
@@ -437,6 +458,30 @@ async function captureCustomerJourney(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Simpan tier' }).click();
   await page.getByText('Tier customer tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
   if (await page.locator('.customer-edit-grid input[name=code]').inputValue() !== '') fail('tier create form remained filled after successful save');
+
+  const qaTierPolicy = page.locator('.tier-policy-details', { hasText: 'QA Grosir' });
+  await qaTierPolicy.locator('summary').click();
+  await qaTierPolicy.locator('input[name=defaultDueDays]').fill('30');
+  await qaTierPolicy.locator('select[name=creditEnabled]').selectOption('enabled');
+  await qaTierPolicy.locator('input[name=reason]').fill('Browser QA mengaktifkan kredit tier grosir');
+  await qaTierPolicy.locator('select[name="max_outstanding_amount.mode"]').selectOption('value');
+  await qaTierPolicy.locator('input[name="max_outstanding_amount.value"]').fill('5.000.000,00');
+  await qaTierPolicy.locator('select[name="max_outstanding_amount.action"]').selectOption('block');
+  await qaTierPolicy.locator('select[name="max_open_document_count.mode"]').selectOption('unlimited');
+  await qaTierPolicy.locator('select[name="max_overdue_days.mode"]').selectOption('value');
+  await qaTierPolicy.locator('input[name="max_overdue_days.value"]').fill('0');
+  await qaTierPolicy.locator('select[name="max_overdue_days.action"]').selectOption('warn');
+  await qaTierPolicy.getByRole('button', { name: 'Simpan kebijakan tier' }).click();
+  await page.getByText('Kebijakan kredit tier tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  if (!(await qaTierPolicy.evaluate((element) => element instanceof HTMLDetailsElement && element.open))) await qaTierPolicy.locator('summary').click();
+  await captureNamedSurface(page, {
+    name: 'customer-policy-tier-editor', viewport: 'desktop',
+    visibleText: ['Kebijakan kredit tier tersimpan', 'Kebijakan kredit per tier', 'Override kebijakan tier QA Grosir', 'Pilih eksplisit'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-policy-tier-editor', viewport: 'mobile',
+    visibleText: ['Kebijakan kredit tier tersimpan', 'Kebijakan kredit per tier', 'Override kebijakan tier QA Grosir'],
+  });
 
   await page.getByRole('tab', { name: 'Tipe' }).click();
   await page.getByRole('heading', { name: 'Master tipe customer' }).waitFor({ state: 'visible', timeout: 10000 });
@@ -533,14 +578,34 @@ async function captureCustomerJourney(page: Page): Promise<void> {
 
   await page.getByRole('tab', { name: 'Kredit' }).click();
   await page.getByRole('heading', { name: 'Kredit dan exposure' }).waitFor({ state: 'visible', timeout: 10000 });
-  if (await page.getByRole('button', { name: 'Simpan kebijakan kredit customer' }).count() !== 0) fail('out-of-scope credit policy editor is visible in customer master slice');
+  const customerPolicyEditor = page.locator('.credit-policy-editor').first();
+  await customerPolicyEditor.locator('input[name=defaultDueDays]').fill('21');
+  await customerPolicyEditor.locator('select[name=creditEnabled]').selectOption('false');
+  await customerPolicyEditor.getByRole('button', { name: 'Simpan kebijakan customer' }).click();
+  await page.locator('#customer-policy-reason-error').waitFor({ state: 'visible', timeout: 10000 });
   await captureNamedSurface(page, {
-    name: 'customer-credit-readonly', viewport: 'desktop',
-    visibleText: ['Kredit dan exposure', 'Status kredit bersifat read-only', 'Belum tersedia'],
+    name: 'customer-policy-customer-validation', viewport: 'desktop',
+    visibleText: ['Periksa isian kebijakan', 'Alasan wajib diisi saat mengubah status/default kredit', 'Override kebijakan customer'],
+  });
+  if (await customerPolicyEditor.locator('input[name=defaultDueDays]').inputValue() !== '21') fail('client-side policy validation cleared the draft');
+  await customerPolicyEditor.locator('input[name=reason]').fill('Browser QA menonaktifkan kredit customer sementara');
+  await customerPolicyEditor.locator('select[name="max_outstanding_amount.mode"]').selectOption('value');
+  await customerPolicyEditor.locator('input[name="max_outstanding_amount.value"]').fill('1.250.000,50');
+  await customerPolicyEditor.locator('select[name="max_outstanding_amount.action"]').selectOption('warn');
+  await customerPolicyEditor.locator('select[name="max_open_document_count.mode"]').selectOption('value');
+  await customerPolicyEditor.locator('input[name="max_open_document_count.value"]').fill('0');
+  await customerPolicyEditor.locator('select[name="max_open_document_count.action"]').selectOption('warn');
+  await customerPolicyEditor.locator('select[name="max_overdue_days.mode"]').selectOption('unlimited');
+  await customerPolicyEditor.getByRole('button', { name: 'Simpan kebijakan customer' }).click();
+  await page.getByText('Kebijakan kredit customer tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('Rp1.250.000,50', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'customer-policy-customer-editor-lineage', viewport: 'desktop',
+    visibleText: ['Kredit dan exposure', 'Kebijakan efektif dan lineage', 'Override kebijakan customer', 'sumber customer', 'Rp1.250.000,50', 'Tanpa limit'],
   });
   await captureNamedSurface(page, {
-    name: 'customer-credit-readonly', viewport: 'mobile',
-    visibleText: ['Kredit dan exposure', 'Status kredit bersifat read-only', 'Belum tersedia'],
+    name: 'customer-policy-customer-editor-lineage', viewport: 'mobile',
+    visibleText: ['Kredit dan exposure', 'Kebijakan efektif dan lineage', 'Override kebijakan customer', 'sumber customer', 'Rp1.250.000,50'],
   });
   await page.getByRole('tab', { name: 'Hold' }).click();
   await page.getByRole('heading', { name: 'Manual hold' }).waitFor({ state: 'visible', timeout: 10000 });

@@ -4,7 +4,9 @@ import { DatabaseSync } from 'node:sqlite';
 import type { AddressInfo } from 'node:net';
 import { request, type Server } from 'node:http';
 import { applyMigrations } from '../src/db/schema.ts';
+import { hashPassword } from '../src/identity/credentials.ts';
 import { createServer } from '../src/server/http.ts';
+import { DEVICE_COOKIE } from '../src/server/router.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
 
 async function fixture() {
@@ -127,6 +129,42 @@ test('customer config read APIs expose global policy tiers and types with server
   } finally { await close(server); db.close(); }
 });
 
+
+
+test('customer credit policy write APIs return 403 without sensitive permission', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    const owner = await ownerAuth(port);
+    db.prepare(`INSERT INTO auth_users(id, username, display_name, status, password_verifier, pin_enabled, must_change_password, location_scope_mode, auth_version) VALUES ('usr_policy_cashier', 'policy-cashier', 'Policy Cashier', 'active', ?, 0, 0, 'all', 1)`).run(hashPassword('cashier test password'));
+    const cashierRole = db.prepare("SELECT id FROM auth_roles WHERE key = 'cashier'").get() as { id: string };
+    db.prepare('INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES (?, ?, ?)').run('usr_policy_cashier', cashierRole.id, 'usr_policy_cashier');
+    const deviceCookie = owner.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    assert.ok(deviceCookie, 'owner device cookie missing');
+    const login = await call(port, 'POST', '/api/auth/login', { username: 'policy-cashier', password: 'cashier test password' }, { cookie: deviceCookie });
+    assert.equal(login.status, 200);
+    const loginCookies = login.headers['set-cookie'];
+    assert.ok(Array.isArray(loginCookies));
+    const cashier = { cookie: loginCookies.map((cookie) => String(cookie).split(';')[0]).join('; '), 'x-csrf-token': login.json.csrfToken };
+
+    const customer = await call(port, 'POST', '/api/customers', { displayName: 'Forbidden Policy Customer' }, owner);
+    assert.equal(customer.status, 200);
+    const tiers = await call(port, 'GET', '/api/customer-tiers', undefined, owner);
+    assert.equal(tiers.status, 200);
+    const tierId = String(tiers.json[0].id);
+    const patch = { defaultDueDays: 10, dimensions: {
+      max_outstanding_amount: { limit: { mode: 'inherit', value: null }, action: 'inherit' },
+      max_open_document_count: { limit: { mode: 'inherit', value: null }, action: 'inherit' },
+      max_overdue_days: { limit: { mode: 'inherit', value: null }, action: 'inherit' },
+    } };
+    assert.equal((await call(port, 'PATCH', `/api/customers/${customer.json.id}/credit-policy`, patch, cashier)).status, 403);
+    assert.equal((await call(port, 'PATCH', `/api/customer-tiers/${tierId}/credit-policy`, patch, cashier)).status, 403);
+    assert.equal((await call(port, 'PATCH', '/api/customer-credit-global-policy', { defaultDueDays: 10, dimensions: {
+      max_outstanding_amount: { value: null, action: 'block' },
+      max_open_document_count: { value: null, action: 'block' },
+      max_overdue_days: { value: null, action: 'block' },
+    } }, cashier)).status, 403);
+  } finally { await close(server); db.close(); }
+});
 
 test('customer credit money contract API exposes provisional owner-gated scale metadata', async () => {
   const { db, server, port } = await fixture();

@@ -177,6 +177,27 @@ test('credit enablement change requires reason and audit stores the exact reason
   db.close();
 });
 
+test('tier list read model includes current tri-state credit policy for policy editors', async () => {
+  const { listCustomerTiers, updateTierCreditPolicy } = await import('../src/customer-credit/service.ts');
+  const { db, actor } = fixture('admin');
+  const before = listCustomerTiers(db, actor);
+  const tier = before.find((row) => row.code === 'umum') as any;
+  assert.equal(tier.creditPolicy.defaultCreditEnabled, 'inherit');
+  assert.equal(tier.creditPolicy.dimensions.max_outstanding_amount.limit.mode, 'inherit');
+  updateTierCreditPolicy(db, actor, tier.id as string, {
+    defaultDueDays: 30,
+    dimensions: {
+      max_outstanding_amount: { limit: { mode: 'unlimited', value: null }, action: 'allow' },
+      max_open_document_count: { limit: { mode: 'value', value: 2 }, action: 'warn' },
+      max_overdue_days: { limit: { mode: 'inherit', value: null }, action: 'inherit' },
+    },
+  });
+  const after = listCustomerTiers(db, actor).find((row) => row.code === 'umum') as any;
+  assert.equal(after.creditPolicy.defaultDueDays, 30);
+  assert.equal(after.creditPolicy.dimensions.max_open_document_count.limit.value, 2);
+  db.close();
+});
+
 test('effective credit policy read model exposes resolved due days limits actions and lineage', () => {
   const { db, actor } = fixture('admin');
   const customer = createCustomer(db, actor, { displayName: 'Effective Policy', source: 'admin' });

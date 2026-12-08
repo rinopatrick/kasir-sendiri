@@ -3,6 +3,8 @@ import { rupiahExactMinor, formatDateTime } from '../../format.ts';
 import type { CustomerAdminSummary, CustomerTier, CustomerType } from '../../customer-api.ts';
 import { customerDuplicateReasonLabel, customerEditableNullableText, customerSearchFromRoute, customerStatusLabel, type CustomerDetailTab, type CustomerRouteFilters } from '../customer-model.ts';
 import { ContactPersonsPanel } from './ContactPersonsPanel.tsx';
+import { CreditPolicyEditor } from './CreditPolicyEditor.tsx';
+import { EffectivePolicyPanel } from './EffectivePolicyPanel.tsx';
 
 function clean(form: FormData, key: string): string | undefined {
   const value = form.get(key);
@@ -20,9 +22,11 @@ export function CustomerDetail(props: {
   types: CustomerType[];
   tiers: CustomerTier[];
   canWrite: boolean;
+  canWritePolicy: boolean;
   busy: boolean;
   onUpdate(input: Record<string, unknown>): void;
   onSaveContact(input: Record<string, unknown>): Promise<boolean>;
+  onSavePolicy(input: Record<string, unknown>): Promise<boolean>;
 }) {
   const { summary } = props;
   function href(tab: CustomerDetailTab): string {
@@ -62,11 +66,17 @@ export function CustomerDetail(props: {
 
     {props.tab === 'kontak' && <ContactPersonsPanel summary={summary} canWrite={props.canWrite} busy={props.busy} onSave={props.onSaveContact} />}
 
-    {props.tab === 'kredit' && <section className="customer-card"><h2>Kredit dan exposure</h2>
+    {props.tab === 'kredit' && <div className="customer-policy-stack"><section className="customer-card"><h2>Kredit dan exposure</h2>
       <dl className="customer-facts"><div><dt>Status kredit</dt><dd>{summary.creditPolicy.creditEnabled ? 'Kredit aktif' : 'Kredit nonaktif'}</dd></div><div><dt>Default tempo</dt><dd>{summary.creditPolicy.defaultDueDays === null ? 'Mengikuti kebijakan' : `${summary.creditPolicy.defaultDueDays} hari`}</dd></div><div><dt>Exposure</dt><dd>{summary.exposure.status === 'exact' && summary.exposure.outstandingAmountMinor !== null ? rupiahExactMinor(summary.exposure.outstandingAmountMinor) : 'Belum tersedia'}</dd></div><div><dt>Dokumen terbuka</dt><dd>{summary.exposure.openDocumentCount ?? 'Belum tersedia'}</dd></div><div><dt>Maks. overdue</dt><dd>{summary.exposure.maxOverdueDays ?? 'Belum tersedia'}</dd></div><div><dt>Per tanggal</dt><dd>{summary.exposure.asOfBusinessDate ?? 'Belum tersedia'}</dd></div></dl>
       {summary.exposure.status === 'unavailable' && <p className="form-note">Exposure piutang belum tersedia. Nilai null berarti tidak diketahui, bukan nol.</p>}
-      <p className="form-note">Status kredit bersifat read-only di layar master ini. Editor kebijakan yang lengkap ditangani terpisah; enforcement finansial tetap dilakukan server-side.</p>
-    </section>}
+    </section>
+      <EffectivePolicyPanel effectivePolicy={summary.effectivePolicy} />
+      <CreditPolicyEditor
+        level="customer" title="Override kebijakan customer" customerPolicy={summary.creditPolicy} customerCreditEnabled={summary.creditPolicy.creditEnabled}
+        canWritePolicy={props.canWritePolicy} busy={props.busy} disabledReason={summary.status === 'merged' ? 'Customer merged bersifat terminal dan kebijakan tidak dapat diubah.' : null}
+        onSave={props.onSavePolicy}
+      />
+    </div>}
 
     {props.tab === 'hold' && <section className="customer-card"><h2>Manual hold</h2>
       <p><span className={summary.creditPolicy.holdActive ? 'status-badge hold-on' : 'status-badge hold-off'}>{summary.creditPolicy.holdActive ? 'HOLD manual aktif' : 'Tidak ada hold aktif'}</span></p>

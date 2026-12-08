@@ -10,6 +10,34 @@ export interface CustomerType {
   system: boolean;
 }
 
+export type CreditLimitDimension = 'max_outstanding_amount' | 'max_open_document_count' | 'max_overdue_days';
+export type CreditOverrideMode = 'inherit' | 'unlimited' | 'value';
+export type CreditEnforcementAction = 'allow' | 'warn' | 'block';
+export interface CreditDimensionOverride<T> { mode: CreditOverrideMode; value: T | null }
+export interface CreditDimensionLevel<T> { limit: CreditDimensionOverride<T>; action: CreditEnforcementAction | 'inherit' }
+export type CreditDimensionLevels = {
+  max_outstanding_amount: CreditDimensionLevel<string>;
+  max_open_document_count: CreditDimensionLevel<number>;
+  max_overdue_days: CreditDimensionLevel<number>;
+};
+export interface GlobalCreditPolicy {
+  defaultDueDays: number;
+  defaultCreditEnabled: boolean;
+  dimensions: {
+    max_outstanding_amount: { value: string | null; action: CreditEnforcementAction };
+    max_open_document_count: { value: number | null; action: CreditEnforcementAction };
+    max_overdue_days: { value: number | null; action: CreditEnforcementAction };
+  };
+  version: number;
+}
+export interface TierCreditPolicy {
+  tierId: string;
+  defaultDueDays: number | null;
+  defaultCreditEnabled: 'inherit' | 'enabled' | 'disabled';
+  dimensions: CreditDimensionLevels;
+  version: number;
+}
+
 export interface CustomerTier {
   id: string;
   code: string;
@@ -19,6 +47,7 @@ export interface CustomerTier {
   sortOrder: number;
   isDefault: boolean;
   system: boolean;
+  creditPolicy?: TierCreditPolicy | null;
 }
 
 export interface CustomerMaster {
@@ -67,7 +96,7 @@ export interface CustomerCreditPolicyView {
   holdActive: boolean;
   holdReason: string | null;
   holdValidUntil: string | null;
-  dimensions?: unknown;
+  dimensions?: CreditDimensionLevels;
   holdMode?: unknown;
   version?: number;
 }
@@ -175,4 +204,17 @@ export function updateCustomerType(typeId: string, input: Record<string, unknown
 }
 export function saveCustomerTier(input: Record<string, unknown>, csrfToken: string): Promise<unknown> {
   return apiPost<unknown>('/api/customer-tiers', input, { csrfToken });
+}
+
+export function fetchGlobalCreditPolicy(): Promise<GlobalCreditPolicy> {
+  return apiGet<GlobalCreditPolicy>('/api/customer-credit-global-policy');
+}
+export function updateGlobalCreditPolicy(input: Record<string, unknown>, csrfToken: string): Promise<GlobalCreditPolicy> {
+  return apiPatch<GlobalCreditPolicy>('/api/customer-credit-global-policy', input, { csrfToken });
+}
+export function updateTierCreditPolicy(tierId: string, input: Record<string, unknown>, csrfToken: string): Promise<TierCreditPolicy> {
+  return apiPatch<TierCreditPolicy>(`/api/customer-tiers/${encodeURIComponent(tierId)}/credit-policy`, input, { csrfToken });
+}
+export function updateCustomerCreditPolicy(customerId: string, input: Record<string, unknown>, csrfToken: string): Promise<CustomerCreditPolicyView> {
+  return apiPatch<CustomerCreditPolicyView>(`/api/customers/${encodeURIComponent(customerId)}/credit-policy`, input, { csrfToken });
 }

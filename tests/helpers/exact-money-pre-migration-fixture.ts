@@ -112,8 +112,8 @@ export function buildExactMoneyPreMigrationFixture(db: DatabaseSync): void {
     insertOwner(db);
     insertJournal(db,'em0-journal-sale','em0-sale-1');
     seedReceivableReminderItems(db,[
-      {invoiceId:'INV-EM0-OPEN',customerId:'CUST-EM0-OPEN',customerName:'EM0 Open Customer',locationId:1,documentDate:'2026-01-01',dueDate:'2026-01-08',originalAmount:125000,status:'open'},
-      {invoiceId:'INV-EM0-PAID',customerId:'CUST-EM0-PAID',customerName:'EM0 Paid Customer',locationId:1,documentDate:'2026-01-01',dueDate:'2026-01-08',originalAmount:80000,status:'paid'},
+      {invoiceId:'INV-EM0-OPEN',customerId:'CUST-EM0-OPEN',customerName:'EM0 Open Customer',locationId:1,documentDate:'2026-01-01',dueDate:'2026-01-08',originalAmountMinor:'12500000',status:'open'},
+      {invoiceId:'INV-EM0-PAID',customerId:'CUST-EM0-PAID',customerName:'EM0 Paid Customer',locationId:1,documentDate:'2026-01-01',dueDate:'2026-01-08',originalAmountMinor:'8000000',status:'paid'},
     ]);
     insertReminderOutbox(db);
     insertCreditAndPolicyEvidence(db);

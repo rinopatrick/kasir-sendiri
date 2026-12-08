@@ -1,0 +1,7 @@
+locator.waitFor: Timeout 10000ms exceeded.
+Call log:
+[2m  - waiting for getByText('Manual hold customer tersimpan.') to be visible[22m
+
+    at captureCustomerJourney (C:\Users\patri\AppData\Local\Temp\kasir-reaudit-1796741283099967800\tests\browser-qa\run.ts:652:77)
+    at async main (C:\Users\patri\AppData\Local\Temp\kasir-reaudit-1796741283099967800\tests\browser-qa\run.ts:853:5)
+    at async file:///C:/Users/patri/AppData/Local/Temp/kasir-reaudit-1796741283099967800/tests/browser-qa/run.ts:956:1

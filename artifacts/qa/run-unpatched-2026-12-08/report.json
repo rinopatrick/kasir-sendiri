@@ -1,0 +1,438 @@
+{
+  "browserExecutable": "C:\\Program Files/Google/Chrome/Application/chrome.exe",
+  "baseUrl": "http://127.0.0.1:61232/",
+  "apiPort": 61231,
+  "clientPort": 61232,
+  "fixtureDb": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\fixture.db",
+  "screenshots": [
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-global-editor-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-global-editor-mobile.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-tier-editor-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-tier-editor-mobile.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-settings-custom-type-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-settings-seed-metadata-managed-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-settings-custom-tier-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-detail-created-custom-type-tier-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-detail-created-custom-type-tier-mobile.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-contact-created-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-contact-created-mobile.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-duplicate-warning-created-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-duplicate-warning-created-mobile.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-customer-validation-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-customer-editor-lineage-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-policy-customer-editor-lineage-mobile.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-credit-evaluation-exact-exposure-desktop.png",
+    "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-reaudit-1796741283099967800\\artifacts\\browser-qa\\latest\\screenshots\\customer-credit-evaluation-exact-exposure-mobile.png"
+  ],
+  "surfaces": [
+    {
+      "name": "customer-policy-global-editor",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-policy-global-editor-desktop.png",
+      "antiSlop": [
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Kosong berarti tanpa limit; angka 0 tetap limit nol literal.\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Kosong berarti tanpa limit; angka 0 tetap limit nol literal.\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Kosong berarti tanpa limit; angka 0 tetap limit nol literal.\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        }
+      ],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Kebijakan kredit global tersimpan",
+        "Kebijakan kredit global",
+        "Kosong berarti tanpa limit",
+        "angka 0 tetap limit nol literal"
+      ]
+    },
+    {
+      "name": "customer-policy-global-editor",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-policy-global-editor-mobile.png",
+      "antiSlop": [
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Kosong berarti tanpa limit; angka 0 tetap limit nol literal.\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Kosong berarti tanpa limit; angka 0 tetap limit nol literal.\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Kosong berarti tanpa limit; angka 0 tetap limit nol literal.\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        }
+      ],
+      "focusVisible": "not-testable",
+      "navHeight": 149,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Kebijakan kredit global tersimpan",
+        "Kebijakan kredit global",
+        "Kosong berarti tanpa limit"
+      ]
+    },
+    {
+      "name": "customer-policy-tier-editor",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-policy-tier-editor-desktop.png",
+      "antiSlop": [
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        }
+      ],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Kebijakan kredit tier tersimpan",
+        "Kebijakan kredit per tier",
+        "Override kebijakan tier QA Grosir",
+        "Pilih eksplisit"
+      ]
+    },
+    {
+      "name": "customer-policy-tier-editor",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-policy-tier-editor-mobile.png",
+      "antiSlop": [
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        }
+      ],
+      "focusVisible": "not-testable",
+      "navHeight": 149,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Kebijakan kredit tier tersimpan",
+        "Kebijakan kredit per tier",
+        "Override kebijakan tier QA Grosir"
+      ]
+    },
+    {
+      "name": "customer-settings-custom-type",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-settings-custom-type-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Pengaturan pelanggan",
+        "Master tipe customer",
+        "QA Koperasi",
+        "Sistem"
+      ]
+    },
+    {
+      "name": "customer-settings-seed-metadata-managed",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-settings-seed-metadata-managed-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Pengaturan pelanggan",
+        "Individu QA",
+        "Sistem",
+        "Metadata seed"
+      ]
+    },
+    {
+      "name": "customer-settings-custom-tier",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-settings-custom-tier-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Pengaturan pelanggan",
+        "Master tier",
+        "QA Grosir",
+        "Sistem"
+      ]
+    },
+    {
+      "name": "customer-detail-created-custom-type-tier",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-detail-created-custom-type-tier-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "QA Customer Browser",
+        "QA Koperasi",
+        "QA Grosir",
+        "Belum verifikasi",
+        "Perubahan verifikasi hanya mengubah status master"
+      ]
+    },
+    {
+      "name": "customer-detail-created-custom-type-tier",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-detail-created-custom-type-tier-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 149,
+      "scrollWidth": 390,
+      "visibleText": [
+        "QA Customer Browser",
+        "QA Koperasi",
+        "QA Grosir",
+        "Belum verifikasi"
+      ]
+    },
+    {
+      "name": "customer-contact-created",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-contact-created-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Kontak person",
+        "QA Contact Person",
+        "Pembelian",
+        "Kontak utama"
+      ]
+    },
+    {
+      "name": "customer-contact-created",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-contact-created-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 149,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Kontak person",
+        "QA Contact Person",
+        "Pembelian",
+        "Kontak utama"
+      ]
+    },
+    {
+      "name": "customer-duplicate-warning-created",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-duplicate-warning-created-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "QA Customer Browser Cabang",
+        "Peringatan duplikat",
+        "QA Customer Browser",
+        "Nama mirip",
+        "Telepon sama"
+      ]
+    },
+    {
+      "name": "customer-duplicate-warning-created",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-duplicate-warning-created-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 149,
+      "scrollWidth": 390,
+      "visibleText": [
+        "QA Customer Browser Cabang",
+        "Peringatan duplikat",
+        "QA Customer Browser",
+        "Nama mirip",
+        "Telepon sama"
+      ]
+    },
+    {
+      "name": "customer-policy-customer-validation",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-policy-customer-validation-desktop.png",
+      "antiSlop": [
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        }
+      ],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Periksa isian kebijakan",
+        "Alasan wajib diisi saat mengubah status/default kredit",
+        "Override kebijakan customer"
+      ]
+    },
+    {
+      "name": "customer-policy-customer-editor-lineage",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-policy-customer-editor-lineage-desktop.png",
+      "antiSlop": [
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        }
+      ],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Kredit dan exposure",
+        "Kebijakan efektif dan lineage",
+        "Override kebijakan customer",
+        "sumber customer",
+        "Rp1.250.000,50",
+        "Tanpa limit"
+      ]
+    },
+    {
+      "name": "customer-policy-customer-editor-lineage",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-policy-customer-editor-lineage-mobile.png",
+      "antiSlop": [
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        },
+        {
+          "severity": "warning",
+          "kind": "low-contrast",
+          "message": "\"Pilih eksplisit: ikut level di atas, tanpa limit, atau nilai\" contrast ratio 4.50:1 below WCAG AA 4.5:1 for normal text"
+        }
+      ],
+      "focusVisible": "not-testable",
+      "navHeight": 149,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Kredit dan exposure",
+        "Kebijakan efektif dan lineage",
+        "Override kebijakan customer",
+        "sumber customer",
+        "Rp1.250.000,50"
+      ]
+    },
+    {
+      "name": "customer-credit-evaluation-exact-exposure",
+      "viewport": "desktop",
+      "screenshot": "screenshots\\customer-credit-evaluation-exact-exposure-desktop.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 96,
+      "scrollWidth": 1366,
+      "visibleText": [
+        "Evaluasi kredit proyeksi",
+        "Exposure saat ini",
+        "Butuh approval override",
+        "Rp100.000,00",
+        "Kredit pelanggan belum diaktifkan.",
+        "Hash input",
+        "Hash policy",
+        "Sumber limit"
+      ]
+    },
+    {
+      "name": "customer-credit-evaluation-exact-exposure",
+      "viewport": "mobile",
+      "screenshot": "screenshots\\customer-credit-evaluation-exact-exposure-mobile.png",
+      "antiSlop": [],
+      "focusVisible": "not-testable",
+      "navHeight": 149,
+      "scrollWidth": 390,
+      "visibleText": [
+        "Evaluasi kredit proyeksi",
+        "Exposure saat ini",
+        "Butuh approval override",
+        "Rp100.000,00",
+        "Kredit pelanggan belum diaktifkan.",
+        "Hash input"
+      ]
+    }
+  ],
+  "networkAndRuntimeEvents": [
+    {
+      "kind": "network-error",
+      "message": "[setup-and-smoke] HTTP 409",
+      "url": "http://127.0.0.1:61232/api/customers/5a976a66-677e-48fd-870c-e18e85081739/hold",
+      "status": 409
+    },
+    {
+      "kind": "console-error",
+      "message": "[setup-and-smoke] Failed to load resource: the server responded with a status of 409 (Conflict)",
+      "url": "http://127.0.0.1:61232/#/pelanggan?focus=5a976a66-677e-48fd-870c-e18e85081739&tab=hold"
+    }
+  ],
+  "failures": [
+    "locator.waitFor: Timeout 10000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Manual hold customer tersimpan.') to be visible\u001b[22m\n"
+  ],
+  "pass": false,
+  "documentedIssues": []
+}

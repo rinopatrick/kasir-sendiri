@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { apiPost } from '../api';
 import { humanizeApiError } from '../auth.ts';
+import { positiveQuantityInputToExactString } from '../exact-input.ts';
 import { defaultTransferLocations, operableLocations, transferDestinationLocationId, workingLocationId } from '../locations.ts';
 import type { AuthMe, Bootstrap } from '../types';
-import { transferLane } from './transfer-model';
+import { transferLane, transferSubmissionPayload } from './transfer-model';
 import { TableScrollRegion } from '../TableScrollRegion.tsx';
 
 export function TransferScreen({ bootstrap, onChanged, me }: { bootstrap: Bootstrap; onChanged: () => void; me: AuthMe }) {
@@ -31,13 +32,13 @@ export function TransferScreen({ bootstrap, onChanged, me }: { bootstrap: Bootst
   const toValue = effectiveToLoc === null ? '' : String(effectiveToLoc);
   async function createTransfer(event: React.FormEvent): Promise<void> {
     event.preventDefault(); setError(null);
-    const quantity = Number(qty);
+    let qtyExact: string;
+    try { qtyExact = positiveQuantityInputToExactString(qty); } catch { setError('Qty transfer harus exact desimal scale-6 dan lebih dari nol.'); return; }
     if (!itemId) { setError('Pilih item dulu.'); return; }
     if (effectiveFromLoc === null || effectiveToLoc === null) { setError('Pilih lokasi asal dan tujuan dulu.'); return; }
-    if (!Number.isFinite(quantity) || quantity <= 0) { setError('Qty transfer harus lebih dari nol.'); return; }
     setBusy(true);
     try {
-      await apiPost('/api/transfers', { itemId: Number(itemId), fromLoc: effectiveFromLoc, toLoc: effectiveToLoc, qty: quantity, note: note || undefined, idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
+      await apiPost('/api/transfers', transferSubmissionPayload({ itemId: Number(itemId), fromLoc: effectiveFromLoc, toLoc: effectiveToLoc, qtyExact, note: note || undefined, idempotencyKey: crypto.randomUUID() }), { csrfToken: me.csrfToken });
       setQty('1'); setNote(''); onChanged();
     } catch (err) { setError(humanizeApiError(err, 'Gagal mencatat transfer.')); }
     finally { setBusy(false); }
@@ -53,7 +54,7 @@ export function TransferScreen({ bootstrap, onChanged, me }: { bootstrap: Bootst
       <button disabled={busy} type="submit">Catat Transfer</button>
     </form> : <p className="empty-state">Akun ini tidak punya izin mencatat transfer.</p>}{error && <p className="error-banner" role="alert">{error}</p>}
     <TableScrollRegion label="Riwayat transfer"><table className="dense-table"><thead><tr><th>Ref</th><th>Item</th><th className="num">Qty</th><th>Lane</th><th>Tanggal</th><th>Aktor</th><th>Keterangan</th></tr></thead>
-      <tbody>{transfers.map((transfer) => <tr key={transfer.refId}><td>{transfer.refId}</td><td>{itemName(transfer.itemId)}</td><td className="num">{transfer.qty}</td><td>{transferLane(transfer, bootstrap.locations)}</td><td>{transfer.createdAt.slice(0, 16).replace('T', ' ')}</td><td>{transfer.actorId}</td><td>{transfer.note ?? '—'}</td></tr>)}</tbody></table></TableScrollRegion>
+      <tbody>{transfers.map((transfer) => <tr key={transfer.refId}><td>{transfer.refId}</td><td>{itemName(transfer.itemId)}</td><td className="num">{transfer.qtyExact ?? `legacy ${transfer.qty}`}</td><td>{transferLane(transfer, bootstrap.locations)}</td><td>{transfer.createdAt.slice(0, 16).replace('T', ' ')}</td><td>{transfer.actorId}</td><td>{transfer.note ?? '—'}</td></tr>)}</tbody></table></TableScrollRegion>
     {bootstrap.transfers === undefined && <p className="empty-state">Riwayat transfer tidak tersedia untuk hak akses akun ini.</p>}
     {bootstrap.transfers !== undefined && transfers.length === 0 && <p className="empty-state">Belum ada transfer. Catat transfer pertama.</p>}
   </section>;

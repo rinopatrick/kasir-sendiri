@@ -52,15 +52,15 @@ test('payment evidence targets zip real allocation ids by submitted payment orde
     { code: 'transfer_debit', name: 'Transfer / Debit', requiresBank: true, affectsCashDrawer: false, active: true, sortOrder: 3 },
   ];
   const payments = [
-    { channelCode: 'cash', amount: 20_000 },
-    { channelCode: 'qris', amount: 30_000, bankId: 1 },
-    { channelCode: 'transfer_debit', amount: 40_000, bankId: 1 },
+    { channelCode: 'cash', amountMinor: '2000000' },
+    { channelCode: 'qris', amountMinor: '3000000', bankId: 1 },
+    { channelCode: 'transfer_debit', amountMinor: '4000000', bankId: 1 },
   ];
   assert.deepEqual(buildPaymentEvidenceTargets(payments, [91, 92, 93], channels), [
-    { allocationId: '92', channelCode: 'qris', channelName: 'QRIS', amount: 30_000 },
-    { allocationId: '93', channelCode: 'transfer_debit', channelName: 'Transfer / Debit', amount: 40_000 },
+    { allocationId: '92', channelCode: 'qris', channelName: 'QRIS', amountMinor: '3000000' },
+    { allocationId: '93', channelCode: 'transfer_debit', channelName: 'Transfer / Debit', amountMinor: '4000000' },
   ]);
-  assert.deepEqual(buildPaymentEvidenceTargets([{ channelCode: 'cash', amount: 20_000 }], [91], channels), []);
+  assert.deepEqual(buildPaymentEvidenceTargets([{ channelCode: 'cash', amountMinor: '2000000' }], [91], channels), []);
 });
 
 test('upload state follows selected normalizing ready uploading success and keeps thumbnail metadata', () => {

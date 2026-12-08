@@ -127,9 +127,9 @@ export function createSalesReturn(db: DatabaseSync, input: CreateSalesReturnInpu
   void policy; void auditContext;
   const base = requireCapability(db, actor, 'sales_return.create', { locationId: input.locationId });
   if (!base.allowed) throw new Error('forbidden');
-  const existing = db.prepare('SELECT payload_hash AS hash, approval_id AS approvalId, refund_total_minor AS refundTotalMinor FROM sales_return_documents WHERE idempotency_key = ?').get(input.idempotencyKey) as { hash: string; approvalId: string | null; refundTotalMinor: number } | undefined;
+  const existing = db.prepare('SELECT payload_hash AS hash, approval_id AS approvalId, refund_total_minor AS refundTotalMinor, actor_user_id AS actorUserId FROM sales_return_documents WHERE idempotency_key = ?').get(input.idempotencyKey) as { hash: string; approvalId: string | null; refundTotalMinor: number; actorUserId: string } | undefined;
   if (existing !== undefined) {
-    if (existing.hash !== canonicalPayloadHash(createPayload(input, existing.refundTotalMinor)) || (existing.approvalId ?? null) !== (input.approval?.approvalId ?? null)) throw new Error('idempotency key conflict');
+    if (existing.actorUserId !== actor.userId || existing.hash !== canonicalPayloadHash(createPayload(input, existing.refundTotalMinor)) || (existing.approvalId ?? null) !== (input.approval?.approvalId ?? null)) throw new Error('idempotency key conflict');
     return buildResult(db, input.idempotencyKey, true);
   }
   const prepared = prepareCreate(db, input, actor);

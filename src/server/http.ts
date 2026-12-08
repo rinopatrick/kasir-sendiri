@@ -93,6 +93,7 @@ import { copyBackupToLocalDirectory, createLocalBackup, listBackupCopies, listBa
 import { applicationVersion } from '../lib/app-meta.ts';
 import { customerCreditRoutes } from './customer-credit-routes.ts';
 import { opnameRoutes } from './opname-routes.ts';
+import { refundRoutes } from './refund-routes.ts';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
@@ -2557,6 +2558,7 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
 
     ...receivablesRoutes(),
     ...opnameRoutes(),
+    ...refundRoutes(),
     requiredRoute('GET', '/api/piutang/reminders/digest', 'piutang.reminder.view', false, handleReminderDigest, readQueryLocationSelector),
     requiredRoute('GET', '/api/piutang/reminders/config', 'piutang.reminder.configure', false, handleReminderConfigRead),
     requiredRoute('PATCH', '/api/piutang/reminders/config', 'piutang.reminder.configure', true, handleReminderConfigUpdate),

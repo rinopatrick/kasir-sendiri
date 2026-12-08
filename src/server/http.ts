@@ -1605,6 +1605,8 @@ function exactSaleContract(body: Record<string, unknown>): {
     const line = assertSaleObject(rawLine, `lines[${index}]`);
     assertSaleKeys(line, ['itemId', 'qty', 'qtyExact', 'unitPrice', 'unitPriceMinor', 'discountPercent', 'discountPercentExact'], `lines[${index}]`);
     if (!Number.isSafeInteger(line.itemId) || Number(line.itemId) <= 0) throw new TypeError(`lines[${index}].itemId must be positive integer`);
+    if (line.qtyExact === undefined || line.unitPriceMinor === undefined) throw new TypeError('exact sale input must be all-or-nothing');
+    if (line.discountPercent !== undefined && line.discountPercentExact === undefined) throw new TypeError('exact sale input must be all-or-nothing');
     const qty = exactQuantityField(line.qtyExact, line.qty, `lines[${index}].qtyExact`);
     const unitPrice = exactMoneyField(line.unitPriceMinor, line.unitPrice, `lines[${index}].unitPriceMinor`);
     const discount = exactPercentField(line.discountPercentExact, line.discountPercent, `lines[${index}].discountPercentExact`);
@@ -1620,6 +1622,7 @@ function exactSaleContract(body: Record<string, unknown>): {
     const payment = assertSaleObject(rawPayment, `payments[${index}]`);
     assertSaleKeys(payment, ['channelCode', 'amount', 'amountMinor', 'bankId', 'customerId'], `payments[${index}]`);
     if (typeof payment.channelCode !== 'string' || payment.channelCode.trim() === '') throw new TypeError(`payments[${index}].channelCode must be non-empty`);
+    if (payment.amountMinor === undefined) throw new TypeError('exact sale input must be all-or-nothing');
     const amount = exactMoneyField(payment.amountMinor, payment.amount, `payments[${index}].amountMinor`);
     if (financingRequested && !amount.exact) throw new Error('credit sale requires exact minor input');
     if (payment.customerId !== undefined) {

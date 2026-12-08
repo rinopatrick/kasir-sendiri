@@ -427,6 +427,26 @@ test('legacy-only sale does not manufacture exact provenance on movement read-ba
   assert.equal(saleMovement.exactStatus?.discountPercentExact, 'legacy_only');
 });
 
+test('mixed exact and legacy sale input is rejected instead of silently entering document exact mode', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await openDrawer(port, auth, 'sale-mixed-provenance-open', 100000);
+  const before = countRows(db, 'sale_documents');
+
+  const response = await call(port, 'POST', '/api/sales', {
+    locationId: 1,
+    cashSessionId: opened.sessionId,
+    idempotencyKey: 'sale-mixed-provenance',
+    lines: [{ itemId: 1, qtyExact: '0.5', unitPrice: 12000, discountPercent: 10 }],
+    payments: [{ channelCode: 'cash', amount: 5400 }],
+  }, auth);
+
+  assert.equal(response.status, 400, JSON.stringify(response.json));
+  assert.equal(response.json.code, 'validation');
+  assert.equal(countRows(db, 'sale_documents'), before);
+});
+
 test('sale override approval exact payload agrees with legacy hash and consumes against exact sale input', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });

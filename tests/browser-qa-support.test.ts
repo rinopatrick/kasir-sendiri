@@ -102,6 +102,7 @@ test('smoke surface matrix covers deterministic owner surfaces with intentional 
     ['opname-approval-handoff', '#/opname'],
     ['transfer', '#/transfer'],
     ['piutang', '#/piutang'],
+    ['fraud', '#/fraud'],
     ['retur-kasir-empty', '#/retur'],
     ['retur-admin-empty', '#/admin/retur'],
     ['pengguna', '#/admin/users'],
@@ -122,7 +123,7 @@ test('smoke surface matrix covers deterministic owner surfaces with intentional 
     assert.ok(byName.get(name)!.some((capture) => capture.viewport === 'desktop'), `${name} desktop capture`);
   }
   const mobileNames = captures.filter((capture) => capture.viewport === 'mobile').map((capture) => capture.name);
-  assert.deepEqual(mobileNames, ['kasir', 'stok', 'opname', 'opname-count', 'opname-approval-handoff', 'transfer', 'piutang', 'retur-kasir-empty', 'retur-admin-empty', 'pengguna', 'peran', 'kebijakan', 'perangkat', 'persetujuan', 'audit', 'akuntansi', 'backup-empty', 'pelanggan', 'bukti', 'backup-inventory']);
+  assert.deepEqual(mobileNames, ['kasir', 'stok', 'opname', 'opname-count', 'opname-approval-handoff', 'transfer', 'piutang', 'fraud', 'retur-kasir-empty', 'retur-admin-empty', 'pengguna', 'peran', 'kebijakan', 'perangkat', 'persetujuan', 'audit', 'akuntansi', 'backup-empty', 'pelanggan', 'bukti', 'backup-inventory']);
 });
 
 test('one-shot smoke preparation is attached only to the first expanded viewport capture', async () => {

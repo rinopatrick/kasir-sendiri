@@ -10,6 +10,9 @@ import { analyzeRenderedPage, type AntiSlopFinding, type RenderedPageSnapshot } 
 import { expandSmokeCaptures, smokeSurfaceSpecs, validateSmokeSurfaceSpecs, type SmokeCaptureSpec } from './smoke-plan.ts';
 import { knownProductIssues, matchKnownProductIssue, type KnownProductIssue } from './known-issues.ts';
 import { renderBrowserQaMarkdown } from './report.ts';
+import { activateFraudPolicyVersion, createFraudPolicyVersion } from '../../src/fraud/policy-service.ts';
+import { defaultFraudPolicyInput } from '../../src/fraud/policy.ts';
+import type { ActorContext } from '../../src/identity/types.ts';
 
 interface QaEvent {
   kind: 'console-error' | 'page-error' | 'network-error' | 'request-failed';
@@ -446,6 +449,55 @@ async function captureRefundReturnJourney(page: Page, input: { cashSaleRef: stri
   });
 }
 
+
+function readFixtureOwnerActor(db: DatabaseSync): ActorContext {
+  const user = db.prepare("SELECT id, username, display_name, auth_version FROM auth_users WHERE username = 'qaowner'").get() as { id: string; username: string; display_name: string; auth_version: number } | undefined;
+  const session = db.prepare("SELECT id, device_id, auth_version, is_remote, credential_kind FROM auth_sessions WHERE revoked_at IS NULL ORDER BY created_at DESC LIMIT 1").get() as { id: string; device_id: string; auth_version: number; is_remote: number; credential_kind: 'password' | 'pin' } | undefined;
+  if (user === undefined || session === undefined) throw new Error('browser QA owner actor fixture unavailable');
+  const device = db.prepare('SELECT type, location_id FROM auth_devices WHERE id = ?').get(session.device_id) as { type: ActorContext['deviceType']; location_id: number | null } | undefined;
+  if (device === undefined) throw new Error('browser QA owner device fixture unavailable');
+  const roles = (db.prepare('SELECT r.key FROM auth_user_roles ur JOIN auth_roles r ON r.id = ur.role_id WHERE ur.user_id = ? ORDER BY r.key').all(user.id) as Array<{ key: string }>).map((row) => row.key);
+  return {
+    userId: user.id,
+    username: user.username,
+    displayName: user.display_name,
+    sessionId: session.id,
+    deviceId: session.device_id,
+    deviceType: device.type,
+    locationId: device.location_id,
+    roles,
+    isRemote: session.is_remote === 1,
+    authVersion: session.auth_version,
+    credentialKind: session.credential_kind,
+  };
+}
+
+async function prepareFraudEvidence(page: Page): Promise<void> {
+  log('preparing executable fraud scan evidence');
+  const mePayload = await fixtureApi(page, { method: 'GET', path: '/api/auth/me' });
+  const csrfToken = String(mePayload.csrfToken);
+  const sensitiveUser = await fixtureApi(page, {
+    method: 'POST', path: '/api/auth/users', csrfToken,
+    body: {
+      username: 'qafraudsensitive', displayName: 'QA Fraud Sensitive', password: 'fraud-sensitive-pass-1',
+      roles: ['cashier'], locationScopeMode: 'all', reason: 'browser QA fraud sensitive audit fixture',
+    },
+  });
+  if (sensitiveUser.id === undefined) throw new Error(`fraud sensitive fixture user was not created: ${JSON.stringify(sensitiveUser)}`);
+
+  const db = new DatabaseSync(fixtureDb);
+  try {
+    const actor = readFixtureOwnerActor(db);
+    const created = createFraudPolicyVersion(db, { actorContext: actor, input: defaultFraudPolicyInput(), reason: 'browser QA anti fraud baseline' });
+    activateFraudPolicyVersion(db, { actorContext: actor, policyVersionId: created.policyVersionId, ownerDecisionRef: 'browser-qa-owner-ratified' });
+  } finally {
+    db.close();
+  }
+  const scan = await fixtureApi(page, { method: 'POST', path: '/api/fraud/scans', csrfToken, body: {} });
+  if (scan.coverage !== 'complete') throw new Error(`fraud scan coverage is not complete: ${JSON.stringify(scan)}`);
+  if (Number(scan.insertedFindings ?? 0) < 1) throw new Error(`fraud scan produced no findings: ${JSON.stringify(scan)}`);
+}
+
 async function captureCustomerJourney(page: Page): Promise<void> {
   await page.evaluate(() => { window.location.hash = '#/pelanggan?section=pengaturan&tab=global'; });
   await page.getByRole('heading', { name: 'Pengaturan pelanggan' }).waitFor({ state: 'visible', timeout: 10000 });
@@ -851,6 +903,7 @@ async function main(): Promise<void> {
 
     log('capturing interactive customer master/type/tier/contact journey');
     await captureCustomerJourney(page);
+    await prepareFraudEvidence(page);
     await page.evaluate(() => { window.location.hash = '#/kasir'; });
     await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
 

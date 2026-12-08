@@ -108,6 +108,14 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     viewports: bothViewports,
   },
   {
+    name: 'fraud',
+    hash: '#/fraud',
+    expectedText: 'Fraud',
+    visibleText: ['Fraud', 'Kesehatan scan', 'healthy', 'complete', 'Temuan fraud', 'af04.sensitive_change', 'critical', 'auth.user.create', 'Jalankan scan manual'],
+    viewports: bothViewports,
+    focusCheck: true,
+  },
+  {
     name: 'retur-kasir-empty',
     hash: '#/retur',
     expectedText: 'Retur Penjualan',

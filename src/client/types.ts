@@ -304,24 +304,25 @@ export interface AttachmentPaymentEvidenceReport {
 }
 
 export interface LocationRow { id: number; name: string }
-export interface ItemRow { id: number; sku: string; name: string; price: number; unit: string }
+export interface ItemRow { id: number; sku: string; name: string; price: number; priceMinor?: string; unit: string }
 export interface StockSummaryRow extends ItemRow { quantities: Record<string, number>; total: number }
 export interface TransferRecord {
-  refId: string; itemId: number; qty: number; fromLoc: number; toLoc: number;
+  refId: string; itemId: number; qty: number; qtyExact?: string; fromLoc: number; toLoc: number;
   createdAt: string; actorId: string; note: string | null;
 }
 export interface MovementRow {
-  id: number; type: string; qty: number; fromLocationName: string | null; toLocationName: string | null;
-  refId: string | null; createdAt: string; actorId: string; unitCost?: number | null; unitPrice: number | null;
-  discountPercent: number | null; reversalOf: number | null; note: string | null;
+  id: number; type: string; qty: number; qtyExact?: string; fromLocationName: string | null; toLocationName: string | null;
+  refId: string | null; createdAt: string; actorId: string; unitCost?: number | null; unitCostMinor?: string | null; unitPrice: number | null; unitPriceMinor?: string | null;
+  discountPercent: number | null; discountPercentExact?: string | null; reversalOf: number | null; note: string | null;
 }
 export interface StockCardRow extends MovementRow { masuk: number; keluar: number; saldo: number }
 export interface StockCard { saldoAwal: number; saldoAkhir: number; totalMasuk: number; totalKeluar: number; rows: StockCardRow[] }
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
 export interface DrawerSession {
-  sessionId: number; locationId: number; cashierId: string; openingFloat: number; openedAt: string;
-  closedAt: string | null; expectedCash: number | null; countedCash: number | null; difference: number | null; deviceId: string; closedBy: string | null;
+  sessionId: number; locationId: number; cashierId: string; openingFloat: number; openingFloatMinor?: string; openedAt: string;
+  closedAt: string | null; expectedCash: number | null; expectedCashMinor?: string | null; countedCash: number | null; countedCashMinor?: string | null;
+  difference: number | null; differenceMinor?: string | null; deviceId: string; closedBy: string | null;
 }
 export interface Bootstrap {
   locations: LocationRow[];

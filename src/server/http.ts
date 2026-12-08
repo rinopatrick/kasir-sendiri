@@ -41,7 +41,7 @@ import { postExactSaleDocument, type ExactSaleDocumentLineInput, type ExactSaleD
 import { receivablesRoutes } from './receivables-routes.ts';
 import { attachmentRoutes } from './attachment-routes.ts';
 import { parseExactDecimal } from '../lib/exact-number.ts';
-import { exactValuesEqual, formatMoneyMinorString, formatPercentString, formatQuantityString, moneyMinorFromExactDecimal, parseMoneyMinorString, parsePercentString, parseQuantityString, percentFromExactDecimal, quantityFromExactDecimal } from '../lib/exact-values.ts';
+import { exactValuesEqual, formatMoneyMajorDecimalString, formatMoneyMinorString, formatPercentString, formatQuantityString, MONEY_MINOR_SCALE, moneyMinorFromExactDecimal, moneyMinorFromUnits, parseMoneyMinorString, parsePercentString, parseQuantityString, PERCENT_SCALE, percentFromExactDecimal, percentFromUnits, QUANTITY_SCALE, quantityFromExactDecimal, quantityFromUnits } from '../lib/exact-values.ts';
 import { listTransfers, postInstantTransfer } from '../transfers.ts';
 import {
   createRecipient,
@@ -136,6 +136,81 @@ function optionalText(body: Record<string, unknown>, key: string): string | unde
   if (value === undefined) return undefined;
   if (typeof value !== 'string') throw new TypeError(`${key} must be string`);
   return value;
+}
+
+
+// EM-2 additive exact response projection. Legacy numeric fields stay in
+// place; exact fields are explicit decimal projections beside them. Dirty
+// legacy REAL values outside the frozen scale omit only the exact projection:
+// adding exact fields must not make a previously readable legacy row fail.
+function legacyDecimalScaledUnits(value: number, targetScale: number): bigint | undefined {
+  let decimal: ReturnType<typeof parseExactDecimal>;
+  try {
+    decimal = parseExactDecimal(value);
+  } catch {
+    return undefined;
+  }
+  if (decimal.scale <= targetScale) return decimal.coefficient * (10n ** BigInt(targetScale - decimal.scale));
+  const divisor = 10n ** BigInt(decimal.scale - targetScale);
+  if (decimal.coefficient % divisor !== 0n) return undefined;
+  return decimal.coefficient / divisor;
+}
+function exactMoneyTextFromLegacy(value: number): string | undefined {
+  const units = legacyDecimalScaledUnits(value, MONEY_MINOR_SCALE);
+  return units === undefined ? undefined : formatMoneyMinorString(moneyMinorFromUnits(units));
+}
+function exactQuantityTextFromLegacy(value: number): string | undefined {
+  const units = legacyDecimalScaledUnits(value, QUANTITY_SCALE);
+  return units === undefined ? undefined : formatQuantityString(quantityFromUnits(units));
+}
+function exactPercentTextFromLegacy(value: number): string | undefined {
+  const units = legacyDecimalScaledUnits(value, PERCENT_SCALE);
+  return units === undefined ? undefined : formatPercentString(percentFromUnits(units));
+}
+function exactItemResponse<T extends { price: number }>(row: T): T & { priceMinor: string | undefined } {
+  return { ...row, priceMinor: exactMoneyTextFromLegacy(row.price) };
+}
+function exactStockSummaryResponse<T extends { price: number }>(row: T): T & { priceMinor: string | undefined } {
+  // Quantity aggregate exact names are intentionally absent in EM-2: decision
+  // 0017 froze only the section 2.3 field matrix, and stock summary/card balances have
+  // no owner-approved exact wire names yet.
+  return { ...row, priceMinor: exactMoneyTextFromLegacy(row.price) };
+}
+function exactTransferResponse<T extends { qty: number }>(row: T): T & { qtyExact: string | undefined } {
+  return { ...row, qtyExact: exactQuantityTextFromLegacy(row.qty) };
+}
+type MovementExactProjectionInput = {
+  qty: number;
+  unitCost?: number | null;
+  unitPrice: number | null;
+  discountPercent: number | null;
+};
+function exactMovementResponse<T extends MovementExactProjectionInput>(row: T): T & { qtyExact: string | undefined; unitCostMinor?: string | null; unitPriceMinor: string | null | undefined; discountPercentExact: string | null | undefined } {
+  const projected = {
+    ...row,
+    qtyExact: exactQuantityTextFromLegacy(row.qty),
+    unitPriceMinor: row.unitPrice === null ? null : exactMoneyTextFromLegacy(row.unitPrice),
+    discountPercentExact: row.discountPercent === null ? null : exactPercentTextFromLegacy(row.discountPercent),
+  } as T & { qtyExact: string | undefined; unitCostMinor?: string | null; unitPriceMinor: string | null | undefined; discountPercentExact: string | null | undefined };
+  if (Object.prototype.hasOwnProperty.call(row, 'unitCost')) {
+    projected.unitCostMinor = row.unitCost === null || row.unitCost === undefined ? null : exactMoneyTextFromLegacy(row.unitCost);
+  }
+  return projected;
+}
+function exactStockCardResponse<T extends { rows: Array<MovementExactProjectionInput> }>(card: T): T {
+  return {
+    ...card,
+    rows: card.rows.map((row) => exactMovementResponse(row)),
+  };
+}
+function exactDrawerResponse<T extends { openingFloat: number; expectedCash: number | null; countedCash: number | null; difference: number | null }>(row: T): T & { openingFloatMinor: string | undefined; expectedCashMinor: string | null | undefined; countedCashMinor: string | null | undefined; differenceMinor: string | null | undefined } {
+  return {
+    ...row,
+    openingFloatMinor: exactMoneyTextFromLegacy(row.openingFloat),
+    expectedCashMinor: row.expectedCash === null ? null : exactMoneyTextFromLegacy(row.expectedCash),
+    countedCashMinor: row.countedCash === null ? null : exactMoneyTextFromLegacy(row.countedCash),
+    differenceMinor: row.difference === null ? null : exactMoneyTextFromLegacy(row.difference),
+  };
 }
 
 function requireActor(context: RouteContext): ActorContext {
@@ -1046,7 +1121,7 @@ function handleOperationalBootstrap(context: RouteContext): Record<string, unkno
   const locationIds = readLocationScope(context.db, context.request, actor);
   const response: Record<string, unknown> = {
     locations: getLocations(context.db),
-    items: getItems(context.db),
+    items: getItems(context.db).map(exactItemResponse),
     paymentChannels: listPaymentChannels(context.db),
     // Server-derived operational location scope (device binding + user location
     // scope). Clients use this for picker options and defaults; master location
@@ -1056,15 +1131,15 @@ function handleOperationalBootstrap(context: RouteContext): Record<string, unkno
       .filter((locationId) => locationId !== 0 && canAccessLocation(context.db, actor, locationId)),
   };
   const stockLocationIds = locationsWithPermission(context.db, actor, locationIds, 'inventory.stock.read');
-  if (stockLocationIds.length > 0) response.stock = scopedStockSummary(context.db, stockLocationIds);
+  if (stockLocationIds.length > 0) response.stock = scopedStockSummary(context.db, stockLocationIds).map(exactStockSummaryResponse);
   const transferLocationIds = locationsWithPermission(context.db, actor, locationIds, 'inventory.transfer.read');
-  if (transferLocationIds.length > 0) response.transfers = scopedTransfers(context.db, transferLocationIds);
+  if (transferLocationIds.length > 0) response.transfers = scopedTransfers(context.db, transferLocationIds).map(exactTransferResponse);
   if (requireCapability(context.db, actor, 'payment.bank.read', { locationId: actor.locationId }).allowed) {
     response.banks = listBanks(context.db);
   }
   const drawerLocationIds = locationsWithPermission(context.db, actor, locationIds, 'drawer.read');
   if (drawerLocationIds.length > 0) {
-    response.openDrawerSessions = listOpenDrawerSessions(context.db, actor.deviceId, drawerLocationIds);
+    response.openDrawerSessions = listOpenDrawerSessions(context.db, actor.deviceId, drawerLocationIds).map(exactDrawerResponse);
   }
   return response;
 }
@@ -1096,13 +1171,13 @@ function handleOpenDrawer(context: RouteContext): { status: number; body: unknow
     const body = asRecord(context.body);
     return {
       status: 201,
-      body: openDrawerSession(context.db, {
+      body: exactDrawerResponse(openDrawerSession(context.db, {
         locationId: num(body, 'locationId'),
         cashierId: actor.userId,
-        openingFloat: num(body, 'openingFloat'),
+        openingFloat: transitionalMoneyNumber(body, 'openingFloat', 'openingFloatMinor', 'openingFloatMinor'),
         deviceId: actor.deviceId,
         idempotencyKey: text(body, 'idempotencyKey'),
-      }),
+      })),
     };
   });
 }
@@ -1119,14 +1194,14 @@ function handleCloseDrawer(context: RouteContext): { status: number; body: unkno
     const sessionId = num(body, 'sessionId');
     return {
       status: 201,
-      body: closeDrawerSession(context.db, {
+      body: exactDrawerResponse(closeDrawerSession(context.db, {
         sessionId,
-        countedCash: num(body, 'countedCash'),
+        countedCash: transitionalMoneyNumber(body, 'countedCash', 'countedCashMinor', 'countedCashMinor'),
         actor: domainActor(context.db, actor, drawerSessionLocation(context.db, sessionId)),
         deviceId: actor.deviceId,
         idempotencyKey: text(body, 'idempotencyKey'),
         note: optionalText(body, 'note'),
-      }),
+      })),
     };
   });
 }
@@ -1152,10 +1227,10 @@ function handleItemMovements(context: RouteContext): unknown {
   if (url.searchParams.get('view') === 'kartu-stok') {
     if (locationIds.length !== 1) throw new ApiError(403, 'forbidden', 'access denied');
     const card = getStockCard(context.db, itemId, locationIds[0], url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
-    return includeCosts ? card : { ...card, rows: omitCostFields(card.rows) };
+    return exactStockCardResponse(includeCosts ? card : { ...card, rows: omitCostFields(card.rows) });
   }
   const rows = scopedItemMovements(context.db, itemId, locationIds);
-  return includeCosts ? rows : omitCostFields(rows);
+  return (includeCosts ? rows : omitCostFields(rows)).map(exactMovementResponse);
 }
 
 function reminderError(error: unknown): never {
@@ -1315,12 +1390,12 @@ function handleReceivableFollowUp(context: RouteContext): { status: number; body
 
 function handleStockSummary(context: RouteContext): unknown {
   const actor = requireActor(context);
-  return scopedStockSummary(context.db, readLocationScope(context.db, context.request, actor));
+  return scopedStockSummary(context.db, readLocationScope(context.db, context.request, actor)).map(exactStockSummaryResponse);
 }
 
 function handleTransferList(context: RouteContext): unknown {
   const actor = requireActor(context);
-  return scopedTransfers(context.db, readLocationScope(context.db, context.request, actor));
+  return scopedTransfers(context.db, readLocationScope(context.db, context.request, actor)).map(exactTransferResponse);
 }
 
 function assertSaleObject(value: unknown, label: string): Record<string, unknown> {
@@ -1334,33 +1409,103 @@ function assertSaleKeys(record: Record<string, unknown>, allowed: readonly strin
   }
 }
 
+function legacyMoneyExact(value: unknown, label: string) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError(`${label} legacy value must be number`);
+  return moneyMinorFromExactDecimal(parseExactDecimal(value));
+}
+
+function legacyQuantityExact(value: unknown, label: string) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError(`${label} legacy value must be number`);
+  return quantityFromExactDecimal(parseExactDecimal(value));
+}
+
+function legacyPercentExact(value: unknown, label: string) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError(`${label} legacy value must be number`);
+  return percentFromExactDecimal(parseExactDecimal(value));
+}
+
+function exactDecimalLegacyNumber(text: string, label: string): number {
+  const numeric = Number(text);
+  if (!Number.isFinite(numeric)) throw new TypeError(`${label} cannot be represented exactly in the legacy numeric boundary`);
+  const exact = parseExactDecimal(text);
+  const legacy = parseExactDecimal(numeric);
+  if (exact.coefficient !== legacy.coefficient || exact.scale !== legacy.scale) throw new TypeError(`${label} cannot be represented exactly in the legacy numeric boundary`);
+  return numeric;
+}
+
+function exactMoneyLegacyNumber(input: unknown, label: string): number {
+  const exact = parseMoneyMinorString(input);
+  return exactDecimalLegacyNumber(formatMoneyMajorDecimalString(exact), label);
+}
+
+function exactQuantityLegacyNumber(input: unknown, label: string): number {
+  const exact = parseQuantityString(input);
+  return exactDecimalLegacyNumber(formatQuantityString(exact), label);
+}
+
+function transitionalMoneyNumber(body: Record<string, unknown>, legacyKey: string, exactKey: string, label: string): number {
+  const exactInput = body[exactKey];
+  const legacyInput = body[legacyKey];
+  if (exactInput === undefined) {
+    if (legacyInput === undefined) throw new TypeError(`${label} missing exact or legacy value`);
+    return num(body, legacyKey);
+  }
+  const exact = parseMoneyMinorString(exactInput);
+  if (legacyInput !== undefined) {
+    const legacy = legacyMoneyExact(legacyInput, label);
+    if (!exactValuesEqual(exact, legacy)) throw new Error('legacy and exact money inputs conflict');
+  }
+  return exactMoneyLegacyNumber(exactInput, label);
+}
+
+function transitionalQuantityNumber(body: Record<string, unknown>, legacyKey: string, exactKey: string, label: string): number {
+  const exactInput = body[exactKey];
+  const legacyInput = body[legacyKey];
+  if (exactInput === undefined) {
+    if (legacyInput === undefined) throw new TypeError(`${label} missing exact or legacy value`);
+    return num(body, legacyKey);
+  }
+  const exact = parseQuantityString(exactInput);
+  if (legacyInput !== undefined) {
+    const legacy = legacyQuantityExact(legacyInput, label);
+    if (!exactValuesEqual(exact, legacy)) throw new Error('legacy and exact quantity inputs conflict');
+  }
+  return exactQuantityLegacyNumber(exactInput, label);
+}
+
 function exactMoneyField(exact: unknown, legacy: unknown, label: string): { text: string; exact: boolean } {
   const exactValue = exact === undefined ? undefined : parseMoneyMinorString(exact);
-  const legacyValue = legacy === undefined ? undefined : moneyMinorFromExactDecimal(parseExactDecimal(legacy as number | string));
+  const legacyValue = legacy === undefined ? undefined : legacyMoneyExact(legacy, label);
   if (exactValue !== undefined && legacyValue !== undefined && !exactValuesEqual(exactValue, legacyValue)) throw new Error('legacy and exact sale inputs conflict');
   const resolved = exactValue ?? legacyValue;
   if (resolved === undefined) throw new TypeError(`${label} missing exact or legacy value`);
   return { text: formatMoneyMinorString(resolved), exact: exactValue !== undefined };
 }
 
-function exactQuantityField(value: unknown, label: string): { text: string; exact: boolean } {
-  if (typeof value === 'string') return { text: formatQuantityString(parseQuantityString(value)), exact: true };
-  if (typeof value === 'number') return { text: formatQuantityString(quantityFromExactDecimal(parseExactDecimal(value))), exact: false };
-  throw new TypeError(`${label} must be number or decimal string`);
+function exactQuantityField(exact: unknown, legacy: unknown, label: string): { text: string; exact: boolean } {
+  const exactValue = exact === undefined ? undefined : parseQuantityString(exact);
+  const legacyValue = legacy === undefined ? undefined : legacyQuantityExact(legacy, label);
+  if (exactValue !== undefined && legacyValue !== undefined && !exactValuesEqual(exactValue, legacyValue)) throw new Error('legacy and exact sale inputs conflict');
+  const resolved = exactValue ?? legacyValue;
+  if (resolved === undefined) throw new TypeError(`${label} missing exact or legacy value`);
+  return { text: formatQuantityString(resolved), exact: exactValue !== undefined };
 }
 
-function exactPercentField(value: unknown, label: string): string | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value === 'string') return formatPercentString(parsePercentString(value));
-  if (typeof value === 'number') return formatPercentString(percentFromExactDecimal(parseExactDecimal(value)));
-  throw new TypeError(`${label} must be number or decimal string`);
+function exactPercentField(exact: unknown, legacy: unknown, label: string): { text?: string; exact: boolean } {
+  if (exact === undefined && legacy === undefined) return { exact: false };
+  const exactValue = exact === undefined ? undefined : parsePercentString(exact);
+  const legacyValue = legacy === undefined ? undefined : legacyPercentExact(legacy, label);
+  if (exactValue !== undefined && legacyValue !== undefined && !exactValuesEqual(exactValue, legacyValue)) throw new Error('legacy and exact sale inputs conflict');
+  const resolved = exactValue ?? legacyValue;
+  if (resolved === undefined) throw new TypeError(`${label} missing exact or legacy value`);
+  return { text: formatPercentString(resolved), exact: exactValue !== undefined };
 }
 
 function saleUsesExactContract(body: Record<string, unknown>): boolean {
   const lines = Array.isArray(body.lines) ? body.lines : [];
   const payments = Array.isArray(body.payments) ? body.payments : [];
   return body.credit !== undefined
-    || lines.some((line) => typeof line === 'object' && line !== null && ((line as Record<string, unknown>).unitPriceMinor !== undefined || typeof (line as Record<string, unknown>).qty === 'string' || typeof (line as Record<string, unknown>).discountPercent === 'string'))
+    || lines.some((line) => typeof line === 'object' && line !== null && ((line as Record<string, unknown>).unitPriceMinor !== undefined || (line as Record<string, unknown>).qtyExact !== undefined || (line as Record<string, unknown>).discountPercentExact !== undefined))
     || payments.some((payment) => typeof payment === 'object' && payment !== null && (payment as Record<string, unknown>).amountMinor !== undefined);
 }
 
@@ -1374,16 +1519,17 @@ function exactSaleContract(body: Record<string, unknown>): {
   const paymentCustomerIds = new Set<string>();
   const lines = body.lines.map((rawLine, index) => {
     const line = assertSaleObject(rawLine, `lines[${index}]`);
-    assertSaleKeys(line, ['itemId', 'qty', 'unitPrice', 'unitPriceMinor', 'discountPercent'], `lines[${index}]`);
+    assertSaleKeys(line, ['itemId', 'qty', 'qtyExact', 'unitPrice', 'unitPriceMinor', 'discountPercent', 'discountPercentExact'], `lines[${index}]`);
     if (!Number.isSafeInteger(line.itemId) || Number(line.itemId) <= 0) throw new TypeError(`lines[${index}].itemId must be positive integer`);
-    const qty = exactQuantityField(line.qty, `lines[${index}].qty`);
+    const qty = exactQuantityField(line.qtyExact, line.qty, `lines[${index}].qtyExact`);
     const unitPrice = exactMoneyField(line.unitPriceMinor, line.unitPrice, `lines[${index}].unitPriceMinor`);
-    if (financingRequested && (!qty.exact || !unitPrice.exact)) throw new Error('credit sale requires exact minor input');
+    const discount = exactPercentField(line.discountPercentExact, line.discountPercent, `lines[${index}].discountPercentExact`);
+    if (financingRequested && (!qty.exact || !unitPrice.exact || ((line.discountPercent !== undefined || line.discountPercentExact !== undefined) && !discount.exact))) throw new Error('credit sale requires exact minor input');
     return {
       itemId: Number(line.itemId),
       qty: qty.text,
       unitPriceMinor: unitPrice.text,
-      ...(line.discountPercent === undefined ? {} : { discountPercent: exactPercentField(line.discountPercent, `lines[${index}].discountPercent`) }),
+      ...(discount.text === undefined ? {} : { discountPercent: discount.text }),
     };
   });
   const payments = body.payments.map((rawPayment, index) => {
@@ -1440,13 +1586,17 @@ function saleCreditApiError(error: unknown): ApiError | null {
 function saleApprovalRequestDraft(body: Record<string, unknown>): Record<string, unknown> {
   const lines = (body.lines as Array<Record<string, unknown>>).map((line) => ({
     itemId: line.itemId,
-    qty: line.qty,
-    unitPrice: line.unitPrice,
+    ...(line.qty !== undefined ? { qty: line.qty } : {}),
+    ...(line.qtyExact !== undefined ? { qtyExact: line.qtyExact } : {}),
+    ...(line.unitPrice !== undefined ? { unitPrice: line.unitPrice } : {}),
+    ...(line.unitPriceMinor !== undefined ? { unitPriceMinor: line.unitPriceMinor } : {}),
     ...(line.discountPercent !== undefined ? { discountPercent: line.discountPercent } : {}),
+    ...(line.discountPercentExact !== undefined ? { discountPercentExact: line.discountPercentExact } : {}),
   }));
   const payments = (body.payments as Array<Record<string, unknown>>).map((payment) => ({
     channelCode: payment.channelCode,
-    amount: payment.amount,
+    ...(payment.amount !== undefined ? { amount: payment.amount } : {}),
+    ...(payment.amountMinor !== undefined ? { amountMinor: payment.amountMinor } : {}),
     ...(payment.bankId !== undefined ? { bankId: payment.bankId } : {}),
   }));
   return {
@@ -2040,14 +2190,15 @@ function handleTransfer(context: RouteContext): { status: number; body: unknown 
       itemId: num(body, 'itemId'),
       fromLoc,
       toLoc: num(body, 'toLoc'),
-      qty: num(body, 'qty'),
+      qty: transitionalQuantityNumber(body, 'qty', 'qtyExact', 'qtyExact'),
       actor: domainActor(context.db, actor, fromLoc),
       actorContext: actor,
       deviceId: actor.deviceId,
       idempotencyKey: text(body, 'idempotencyKey'),
       note: optionalText(body, 'note'),
     }, readPostingPolicy(context.db), postingAuditContext(actor, context));
-    return { status: 201, body: listTransfers(context.db).find((transfer) => transfer.refId === result.refId) };
+    const transfer = listTransfers(context.db).find((row) => row.refId === result.refId);
+    return { status: 201, body: transfer === undefined ? undefined : exactTransferResponse(transfer) };
   });
 }
 

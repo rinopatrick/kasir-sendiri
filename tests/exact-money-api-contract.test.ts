@@ -1,0 +1,388 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import type { AddressInfo } from 'node:net';
+import { request, type IncomingHttpHeaders } from 'node:http';
+import { applyMigrations } from '../src/db/schema.ts';
+import { createDeviceEnrollment } from '../src/identity/device-service.ts';
+import { hashPassword } from '../src/identity/credentials.ts';
+import type { ActorContext } from '../src/identity/types.ts';
+import { postPurchase } from '../src/posting.ts';
+import { createServer } from '../src/server/http.ts';
+import { DEVICE_COOKIE } from '../src/server/router.ts';
+import { ensureDevSeed } from '../src/server/seed.ts';
+
+const OWNER_PASSWORD = 'owner test password';
+const TEST_USER_PASSWORD = 'operational test password';
+const OVERRIDE_REASON = 'harga khusus pelanggan lama';
+
+async function fixture() {
+  const db = new DatabaseSync(':memory:'); applyMigrations(db); ensureDevSeed(db);
+  const server = createServer(db);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  return { db, server, port };
+}
+
+function call(port: number, method: string, path: string, body?: unknown, extraHeaders: Record<string, string> = {}): Promise<{ status: number; json: any; headers: IncomingHttpHeaders }> {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? '' : JSON.stringify(body);
+    const req = request({ host: '127.0.0.1', port, path, method, headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(payload), ...extraHeaders } }, (res) => {
+      let text = ''; res.on('data', (chunk) => { text += chunk; });
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, json: text ? JSON.parse(text) : null, headers: res.headers }));
+    });
+    req.on('error', reject); req.end(payload);
+  });
+}
+
+async function close(server: import('node:http').Server): Promise<void> {
+  server.closeAllConnections();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+}
+
+async function authenticate(port: number, db: DatabaseSync): Promise<Record<string, string>> {
+  const bootstrap = await call(port, 'POST', '/api/auth/bootstrap-owner', {
+    username: 'owner', displayName: 'Owner', password: OWNER_PASSWORD, deviceName: 'API test device', locationId: 1,
+  });
+  assert.equal(bootstrap.status, 201);
+  const bootstrapActor: ActorContext = {
+    userId: bootstrap.json.user.id,
+    username: bootstrap.json.user.username,
+    displayName: bootstrap.json.user.displayName,
+    sessionId: bootstrap.json.session.id,
+    deviceId: bootstrap.json.device.id,
+    deviceType: bootstrap.json.device.type,
+    locationId: bootstrap.json.device.locationId,
+    roles: ['owner'],
+    isRemote: bootstrap.json.session.isRemote,
+    authVersion: 1,
+    credentialKind: 'password',
+  };
+  const enrollment = createDeviceEnrollment(db, bootstrapActor, { deviceName: 'API cross-location backoffice', deviceType: 'backoffice', locationId: null });
+  const enrolled = await call(port, 'POST', '/api/auth/enroll-device', { code: enrollment.code });
+  assert.equal(enrolled.status, 201);
+  const enrolledCookie = enrolled.headers['set-cookie'];
+  assert.ok(Array.isArray(enrolledCookie));
+  const login = await call(port, 'POST', '/api/auth/login', { username: 'owner', password: OWNER_PASSWORD }, { cookie: enrolledCookie.map((cookie) => cookie.split(';')[0]).join('; ') });
+  assert.equal(login.status, 200);
+  const loginCookies = login.headers['set-cookie'];
+  assert.ok(Array.isArray(loginCookies));
+  postPurchase(db, {
+    itemId: 1, locationId: 1, qty: 5, unitCost: 8000,
+    actor: { id: bootstrapActor.userId, permissions: ['inventory.purchase.create'] },
+    actorContext: bootstrapActor,
+    settlement: { kind: 'paid_now', channelCode: 'cash' },
+    deviceId: bootstrapActor.deviceId, idempotencyKey: 'exact-contract-purchase',
+  });
+  return { cookie: loginCookies.map((cookie) => cookie.split(';')[0]).join('; '), 'x-csrf-token': login.json.csrfToken };
+}
+
+function roleId(db: DatabaseSync, key: string): string {
+  const row = db.prepare('SELECT id FROM auth_roles WHERE key = ?').get(key) as { id: string } | undefined;
+  assert.ok(row, `missing role ${key}`);
+  return row.id;
+}
+
+function insertTestUser(db: DatabaseSync, input: { id: string; username: string; roleKey?: string; permissions?: string[] }): void {
+  db.prepare(`INSERT INTO auth_users(id, username, display_name, status, password_verifier, pin_enabled, must_change_password, location_scope_mode, auth_version)
+    VALUES (?, ?, ?, 'active', ?, 0, 0, 'all', 1)`).run(input.id, input.username, input.username, hashPassword(TEST_USER_PASSWORD));
+  db.prepare('INSERT INTO auth_user_roles(user_id, role_id, assigned_by) VALUES (?, ?, ?)').run(input.id, roleId(db, input.roleKey ?? 'cashier'), input.id);
+  for (const permission of input.permissions ?? []) {
+    db.prepare(`INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by)
+      VALUES (?, ?, 'allow', 'test fixture explicit capability', ?)`).run(input.id, permission, input.id);
+  }
+}
+
+async function loginTestUser(port: number, ownerAuth: Record<string, string>, username: string): Promise<Record<string, string>> {
+  const deviceCookie = ownerAuth.cookie.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+  assert.ok(deviceCookie);
+  const login = await call(port, 'POST', '/api/auth/login', { username, password: TEST_USER_PASSWORD }, { cookie: deviceCookie });
+  assert.equal(login.status, 200);
+  const cookies = login.headers['set-cookie'];
+  assert.ok(Array.isArray(cookies));
+  return { cookie: cookies.map((cookie) => cookie.split(';')[0]).join('; '), 'x-csrf-token': login.json.csrfToken };
+}
+
+async function openDrawer(port: number, auth: Record<string, string>, key: string, openingFloat: unknown, openingFloatMinor?: unknown) {
+  const body: Record<string, unknown> = { locationId: 1, openingFloat, idempotencyKey: key };
+  if (openingFloatMinor !== undefined) body.openingFloatMinor = openingFloatMinor;
+  const opened = await call(port, 'POST', '/api/drawer/open', body, auth);
+  assert.equal(opened.status, 201, JSON.stringify(opened.json));
+  return opened.json;
+}
+
+function countRows(db: DatabaseSync, table: string): number {
+  return Number((db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count);
+}
+
+test('P1 exact response fields are additive beside legacy fields and mutually consistent', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+
+  const transfer = await call(port, 'POST', '/api/transfers', { itemId: 1, fromLoc: 1, toLoc: 2, qty: 1.25, idempotencyKey: 'exact-read-transfer' }, auth);
+  assert.equal(transfer.status, 201, JSON.stringify(transfer.json));
+  assert.equal(transfer.json.qty, 1.25);
+  assert.equal(transfer.json.qtyExact, '1.25');
+
+  const opened = await openDrawer(port, auth, 'exact-read-open', 100000);
+  assert.equal(opened.openingFloat, 100000);
+  assert.equal(opened.openingFloatMinor, '10000000');
+
+  const sale = await call(port, 'POST', '/api/sales', {
+    locationId: 1, cashSessionId: opened.sessionId, idempotencyKey: 'exact-read-sale',
+    lines: [{ itemId: 1, qty: 0.5, unitPrice: 12000, discountPercent: 10 }],
+    payments: [{ channelCode: 'cash', amount: 5400 }],
+  }, auth);
+  assert.equal(sale.status, 201, JSON.stringify(sale.json));
+  assert.equal(sale.json.total, 5400);
+  assert.equal(sale.json.totalPaid, 5400);
+  assert.equal(sale.json.change, 0);
+  assert.equal(sale.json.totalMinor, '540000');
+  assert.equal(sale.json.totalTenderedMinor, '540000');
+  assert.equal(sale.json.changeMinor, '0');
+  assert.equal(sale.json.totalFinancedMinor, '0');
+
+  const boot = (await call(port, 'GET', '/api/bootstrap', undefined, auth)).json;
+  const item = boot.items.find((row: any) => row.id === 1);
+  assert.equal(item.price, 12000);
+  assert.equal(item.priceMinor, '1200000');
+  const stockRow = boot.stock.find((row: any) => row.id === 1);
+  assert.equal(stockRow.priceMinor, '1200000');
+  assert.equal(stockRow.total, 4.5);
+  assert.equal(stockRow.totalQtyExact, undefined);
+  assert.equal(stockRow.quantities['1'], 3.25);
+  assert.equal(stockRow.quantitiesExact, undefined);
+  // Aggregate stock quantities remain legacy-only until exact aggregate wire names are owner-frozen.
+  assert.equal(boot.transfers[0].qty, 1.25);
+  assert.equal(boot.transfers[0].qtyExact, '1.25');
+  assert.equal(boot.openDrawerSessions[0].openingFloatMinor, '10000000');
+
+  const stock = (await call(port, 'GET', '/api/stock/summary', undefined, auth)).json;
+  assert.equal(stock.find((row: any) => row.id === 1).totalQtyExact, undefined);
+
+  const transfers = (await call(port, 'GET', '/api/transfers', undefined, auth)).json;
+  assert.equal(transfers[0].qty, 1.25);
+  assert.equal(transfers[0].qtyExact, '1.25');
+
+  const movements = (await call(port, 'GET', '/api/items/1/movements?locationId=1', undefined, auth)).json;
+  const saleMovement = movements.find((row: any) => row.type === 'sale');
+  assert.equal(saleMovement.qty, -0.5);
+  assert.equal(saleMovement.qtyExact, '-0.5');
+  assert.equal(saleMovement.unitPrice, 12000);
+  assert.equal(saleMovement.unitPriceMinor, '1200000');
+  assert.equal(saleMovement.discountPercent, 10);
+  assert.equal(saleMovement.discountPercentExact, '10');
+  const purchaseMovement = movements.find((row: any) => row.type === 'purchase');
+  assert.equal(purchaseMovement.unitCostMinor, '800000');
+
+  const card = (await call(port, 'GET', '/api/items/1/movements?locationId=1&view=kartu-stok', undefined, auth)).json;
+  assert.equal(card.saldoAkhir, 3.25);
+  assert.equal(card.saldoAkhirExact, undefined);
+  assert.equal(card.totalMasukExact, undefined);
+  assert.equal(card.totalKeluarExact, undefined);
+  assert.equal(card.rows.at(-1).saldoExact, undefined);
+  assert.equal(card.rows.at(-1).masukExact, undefined);
+  assert.equal(card.rows.at(-1).keluarExact, undefined);
+
+  const closed = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.sessionId, countedCash: 105400, idempotencyKey: 'exact-read-close' }, auth);
+  assert.equal(closed.status, 201, JSON.stringify(closed.json));
+  assert.equal(closed.json.expectedCash, 105400);
+  assert.equal(closed.json.countedCash, 105400);
+  assert.equal(closed.json.difference, 0);
+  assert.equal(closed.json.expectedCashMinor, '10540000');
+  assert.equal(closed.json.countedCashMinor, '10540000');
+  assert.equal(closed.json.differenceMinor, '0');
+
+  insertTestUser(db, { id: 'usr_exact_costless', username: 'exact-costless', permissions: ['inventory.stock.read'] });
+  const costlessAuth = await loginTestUser(port, auth, 'exact-costless');
+  const costlessMovements = await call(port, 'GET', '/api/items/1/movements?locationId=1', undefined, costlessAuth);
+  assert.equal(costlessMovements.status, 200, JSON.stringify(costlessMovements.json));
+  const costlessPurchase = costlessMovements.json.find((row: any) => row.type === 'purchase');
+  assert.equal('unitCost' in costlessPurchase, false);
+  assert.equal('unitCostMinor' in costlessPurchase, false);
+  const costlessCard = await call(port, 'GET', '/api/items/1/movements?locationId=1&view=kartu-stok', undefined, costlessAuth);
+  assert.equal(costlessCard.status, 200, JSON.stringify(costlessCard.json));
+  assert.equal(costlessCard.json.rows.every((row: any) => !('unitCost' in row) && !('unitCostMinor' in row)), true);
+});
+
+test('pre-existing overscale legacy movement data keeps the legacy read shape available', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const inserted = db.prepare(`INSERT INTO movements(type, item_id, qty, to_loc, ref_id, device_id, idempotency_key)
+    VALUES ('purchase', 1, 0.1234567, 1, 'legacy-overscale-ref', 'legacy-device', 'legacy-overscale-movement')`).run();
+
+  const response = await call(port, 'GET', '/api/items/1/movements?locationId=1', undefined, auth);
+  assert.equal(response.status, 200, JSON.stringify(response.json));
+  const row = response.json.find((movement: any) => movement.id === Number(inserted.lastInsertRowid));
+  assert.equal(row.qty, 0.1234567);
+  assert.equal(row.qtyExact, undefined);
+});
+
+test('transfer exact input is enabled route-by-route while legacy input and both-agree input remain valid', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const base = { itemId: 1, fromLoc: 1, toLoc: 2 };
+
+  const exact = await call(port, 'POST', '/api/transfers', { ...base, qtyExact: '0.5', idempotencyKey: 'transfer-exact-only' }, auth);
+  assert.equal(exact.status, 201, JSON.stringify(exact.json));
+  assert.equal(exact.json.qty, 0.5);
+  assert.equal(exact.json.qtyExact, '0.5');
+
+  const legacy = await call(port, 'POST', '/api/transfers', { ...base, qty: 0.25, idempotencyKey: 'transfer-legacy-only' }, auth);
+  assert.equal(legacy.status, 201, JSON.stringify(legacy.json));
+  assert.equal(legacy.json.qtyExact, '0.25');
+
+  const both = await call(port, 'POST', '/api/transfers', { ...base, qty: 0.125, qtyExact: '0.125000', idempotencyKey: 'transfer-both-agree' }, auth);
+  assert.equal(both.status, 201, JSON.stringify(both.json));
+  assert.equal(both.json.qtyExact, '0.125');
+
+  const before = countRows(db, 'movements');
+  for (const [key, body] of [
+    ['transfer-conflict', { ...base, qty: 1, qtyExact: '1.000001', idempotencyKey: 'transfer-conflict' }],
+    ['transfer-malformed', { ...base, qtyExact: '1e0', idempotencyKey: 'transfer-malformed' }],
+    ['transfer-overscale', { ...base, qtyExact: '0.0000001', idempotencyKey: 'transfer-overscale' }],
+  ] as const) {
+    const response = await call(port, 'POST', '/api/transfers', body, auth);
+    assert.equal(response.status, 400, `${key}: ${JSON.stringify(response.json)}`);
+    assert.equal(response.json.code, 'validation');
+  }
+  assert.equal(countRows(db, 'movements'), before);
+});
+
+test('drawer exact input is additive, conflicts fail closed, and exact close stays consistent', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+
+  const conflict = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, openingFloatMinor: '10000001', idempotencyKey: 'drawer-open-conflict' }, auth);
+  assert.equal(conflict.status, 400);
+  assert.equal(countRows(db, 'cash_sessions'), 0);
+
+  const malformed = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloatMinor: 10000000, idempotencyKey: 'drawer-open-malformed' }, auth);
+  assert.equal(malformed.status, 400);
+  assert.equal(countRows(db, 'cash_sessions'), 0);
+
+  const opened = await openDrawer(port, auth, 'drawer-exact-open', undefined, '10000000');
+  assert.equal(opened.openingFloat, 100000);
+  assert.equal(opened.openingFloatMinor, '10000000');
+
+  const closeConflict = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.sessionId, countedCash: 100000, countedCashMinor: '10000001', idempotencyKey: 'drawer-close-conflict' }, auth);
+  assert.equal(closeConflict.status, 400);
+  assert.equal((db.prepare('SELECT closed_at FROM cash_sessions WHERE id = ?').get(opened.sessionId) as any).closed_at, null);
+
+  const closed = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.sessionId, countedCash: 100000, countedCashMinor: '10000000', idempotencyKey: 'drawer-exact-close' }, auth);
+  assert.equal(closed.status, 201, JSON.stringify(closed.json));
+  assert.equal(closed.json.countedCashMinor, '10000000');
+  assert.equal(closed.json.expectedCashMinor, '10000000');
+  assert.equal(closed.json.differenceMinor, '0');
+});
+
+test('sale exact input uses frozen wire names, accepts agreement, and rejects conflict or malformed input without writes', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await openDrawer(port, auth, 'sale-matrix-open', 100000);
+  const base = { locationId: 1, cashSessionId: opened.sessionId };
+
+  const exact = await call(port, 'POST', '/api/sales', {
+    ...base, idempotencyKey: 'sale-exact-only',
+    lines: [{ itemId: 1, qtyExact: '0.5', unitPriceMinor: '1200000', discountPercentExact: '10' }],
+    payments: [{ channelCode: 'cash', amountMinor: '540000' }],
+  }, auth);
+  assert.equal(exact.status, 201, JSON.stringify(exact.json));
+  assert.equal(exact.json.total, 5400);
+  assert.equal(exact.json.totalMinor, '540000');
+  assert.equal(exact.json.totalTenderedMinor, '540000');
+  assert.equal(exact.json.changeMinor, '0');
+
+  const both = await call(port, 'POST', '/api/sales', {
+    ...base, idempotencyKey: 'sale-both-agree',
+    lines: [{ itemId: 1, qty: 0.25, qtyExact: '0.250000', unitPrice: 12000, unitPriceMinor: '1200000', discountPercent: 0, discountPercentExact: '0.000000' }],
+    payments: [{ channelCode: 'cash', amount: 3000, amountMinor: '300000' }],
+  }, auth);
+  assert.equal(both.status, 201, JSON.stringify(both.json));
+  assert.equal(both.json.totalMinor, '300000');
+
+  const before = countRows(db, 'sale_documents');
+  const invalidBodies: Array<Record<string, unknown>> = [
+    { ...base, idempotencyKey: 'sale-conflict', lines: [{ itemId: 1, qty: 1, qtyExact: '1.000001', unitPriceMinor: '1200000' }], payments: [{ channelCode: 'cash', amountMinor: '1200000' }] },
+    { ...base, idempotencyKey: 'sale-malformed-money', lines: [{ itemId: 1, qtyExact: '1', unitPriceMinor: 1200000 }], payments: [{ channelCode: 'cash', amountMinor: '1200000' }] },
+    { ...base, idempotencyKey: 'sale-overscale-qty', lines: [{ itemId: 1, qtyExact: '0.0000001', unitPriceMinor: '1200000' }], payments: [{ channelCode: 'cash', amountMinor: '1200000' }] },
+    { ...base, idempotencyKey: 'sale-legacy-shaped-qty-string', lines: [{ itemId: 1, qty: '1', unitPriceMinor: '1200000' }], payments: [{ channelCode: 'cash', amountMinor: '1200000' }] },
+  ];
+  for (const body of invalidBodies) {
+    const response = await call(port, 'POST', '/api/sales', body, auth);
+    assert.equal(response.status, 400, `${body.idempotencyKey}: ${JSON.stringify(response.json)}`);
+    assert.equal(response.json.code, 'validation');
+  }
+  assert.equal(countRows(db, 'sale_documents'), before);
+});
+
+test('sale override approval exact payload agrees with legacy hash and consumes against exact sale input', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const ownerAuth = await authenticate(port, db);
+  insertTestUser(db, { id: 'usr_exact_approval_cashier', username: 'exact-approval-cashier' });
+  const cashierAuth = await loginTestUser(port, ownerAuth, 'exact-approval-cashier');
+  const opened = await openDrawer(port, cashierAuth, 'approval-exact-open', 100000);
+
+  const legacyPayload = {
+    locationId: 1,
+    cashSessionId: opened.sessionId,
+    lines: [{ itemId: 1, qty: 2.5, unitPrice: 11000, discountPercent: 0 }],
+    payments: [{ channelCode: 'cash', amount: 27500 }],
+  };
+  const exactPayload = {
+    locationId: 1,
+    cashSessionId: opened.sessionId,
+    lines: [{ itemId: 1, qtyExact: '2.500000', unitPriceMinor: '1100000', discountPercentExact: '0' }],
+    payments: [{ channelCode: 'cash', amountMinor: '2750000' }],
+  };
+  const denied = await call(port, 'POST', '/api/sales', {
+    locationId: 1,
+    cashSessionId: opened.sessionId,
+    idempotencyKey: 'approval-exact-denied-draft',
+    lines: exactPayload.lines,
+    payments: exactPayload.payments,
+    overrideReason: OVERRIDE_REASON,
+  }, cashierAuth);
+  assert.equal(denied.status, 403);
+  assert.equal(denied.json.approvalRequest.payload.lines[0].qtyExact, '2.500000');
+  assert.equal(denied.json.approvalRequest.payload.lines[0].unitPriceMinor, '1100000');
+  assert.equal(denied.json.approvalRequest.payload.payments[0].amountMinor, '2750000');
+
+  const legacyRequest = await call(port, 'POST', '/api/approvals', { actionType: 'sale.price_override', reason: OVERRIDE_REASON, payload: legacyPayload }, cashierAuth);
+  assert.equal(legacyRequest.status, 201, JSON.stringify(legacyRequest.json));
+  const exactRequest = await call(port, 'POST', '/api/approvals', { actionType: 'sale.price_override', reason: OVERRIDE_REASON, payload: exactPayload }, cashierAuth);
+  assert.equal(exactRequest.status, 201, JSON.stringify(exactRequest.json));
+  assert.equal(exactRequest.json.approval.payloadHash, legacyRequest.json.approval.payloadHash);
+  const snapshot = exactRequest.json.approval.payloadSnapshot;
+  assert.equal(snapshot.lines[0].qty, '2.5');
+  assert.equal(snapshot.lines[0].unitPrice, '11000');
+  assert.equal(snapshot.lines[0].discountPercent, '0');
+  assert.equal(snapshot.payments[0].amount, '27500');
+
+  const conflict = await call(port, 'POST', '/api/approvals', {
+    actionType: 'sale.price_override', reason: OVERRIDE_REASON,
+    payload: { ...exactPayload, lines: [{ itemId: 1, qty: 2.5, qtyExact: '2.500001', unitPriceMinor: '1100000' }] },
+  }, cashierAuth);
+  assert.equal(conflict.status, 400);
+
+  const approvalId = exactRequest.json.approval.id;
+  const decided = await call(port, 'POST', `/api/approvals/${approvalId}/decision`, { decision: 'approve', reason: 'pelanggan langganan', password: OWNER_PASSWORD }, ownerAuth);
+  assert.equal(decided.status, 200, JSON.stringify(decided.json));
+  const posted = await call(port, 'POST', '/api/sales', {
+    locationId: 1,
+    cashSessionId: opened.sessionId,
+    idempotencyKey: 'approval-exact-sale',
+    lines: exactPayload.lines,
+    payments: exactPayload.payments,
+    overrideReason: OVERRIDE_REASON,
+    approval: { approvalId, code: decided.json.code },
+  }, cashierAuth);
+  assert.equal(posted.status, 201, JSON.stringify(posted.json));
+  assert.equal(posted.json.totalMinor, '2750000');
+});

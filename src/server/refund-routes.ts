@@ -2,13 +2,14 @@ import type { DatabaseSync } from 'node:sqlite';
 import { canAccessLocation } from '../identity/authorization.ts';
 import type { ActorContext } from '../identity/types.ts';
 import type { PostingAuditContext, PostingPolicy } from '../posting.ts';
-import { computeReturnLineComputation } from '../sales-returns/exact-math.ts';
+import { computeReturnLineComputation, quantityText } from '../sales-returns/exact-math.ts';
 import { getReturnableSale } from '../sales-returns/returnable.ts';
 import { createSalesReturn } from '../sales-returns/service.ts';
 import { reverseSalesReturn } from '../sales-returns/reversal.ts';
 import { verifyRefundRepaymentClaim } from '../sales-returns/claims.ts';
 import { getSalesReturnDetail, listRefundRepaymentClaims, listSalesReturns } from '../sales-returns/read-models.ts';
 import type { CreateSalesReturnInput, ReturnCondition, ReturnReasonCategory, ReverseSalesReturnInput, VerifyRefundRepaymentClaimInput } from '../sales-returns/types.ts';
+import { parseQuantityString } from '../lib/exact-values.ts';
 import { ApiError, type RouteContext, type RouteDefinition, type RouteLocationSelector } from './router.ts';
 
 const REASONS: readonly ReturnReasonCategory[] = ['customer_changed_mind', 'defective', 'wrong_item', 'pricing_error', 'expired', 'other'];
@@ -75,6 +76,16 @@ function quantityWire(value: unknown): string {
   if (typeof value !== 'string' || !/^\d+\.\d{6}$/.test(value) || BigInt(value.replace('.', '')) <= 0n) throw new TypeError('qty must be positive fixed scale-6 decimal string');
   return value;
 }
+function returnQuantityWire(line: Record<string, unknown>): string {
+  const legacy = line.qty === undefined ? undefined : quantityWire(line.qty);
+  const exact = line.qtyExact === undefined ? undefined : parseQuantityString(line.qtyExact);
+  if (exact !== undefined && exact.units <= 0n) throw new TypeError('qtyExact must be positive scale-6 decimal string');
+  const exactWire = exact === undefined ? undefined : quantityText(exact.units);
+  if (legacy !== undefined && exactWire !== undefined && legacy !== exactWire) throw new Error('legacy and exact quantity inputs conflict');
+  const resolved = exactWire ?? legacy;
+  if (resolved === undefined) throw new TypeError('qty missing exact or legacy value');
+  return resolved;
+}
 function approvalInput(value: unknown): { approvalId: string; code: string } | undefined {
   if (value === undefined) return undefined;
   const row = object(value, 'approval');
@@ -92,12 +103,12 @@ function createBody(body: unknown): CreateSalesReturnInput {
   if (!Array.isArray(row.lines) || row.lines.length === 0 || row.lines.length > 100) throw new TypeError('lines must be a non-empty bounded array');
   const lines = row.lines.map((value) => {
     const line = object(value, 'return line');
-    exactKeys(line, ['originalMovementId', 'qty', 'condition', 'inspectionNote'], 'return line');
+    exactKeys(line, ['originalMovementId', 'qty', 'qtyExact', 'condition', 'inspectionNote'], 'return line');
     const condition = text(line, 'condition', 32) as ReturnCondition;
     if (!CONDITIONS.includes(condition)) throw new TypeError('condition invalid');
     return {
       originalMovementId: positiveInt(line, 'originalMovementId'),
-      qty: quantityWire(line.qty),
+      qty: returnQuantityWire(line),
       condition,
       ...(optionalText(line, 'inspectionNote') !== undefined ? { inspectionNote: optionalText(line, 'inspectionNote') } : {}),
     };

@@ -65,7 +65,7 @@ async function openDrawer(port: number, auth: Record<string, string>, key: strin
 function exactSale(sessionId: number, customerId: string, key = 'credit-api-sale') {
   return {
     locationId: 1, cashSessionId: sessionId, idempotencyKey: key,
-    lines: [{ itemId: 1, qty: '1', unitPriceMinor: '1200000' }],
+    lines: [{ itemId: 1, qtyExact: '1', unitPriceMinor: '1200000' }],
     payments: [{ channelCode: 'cash', amountMinor: '700000' }, { channelCode: 'customer_credit', amountMinor: '500000' }],
     credit: { customerId },
   };
@@ -144,7 +144,7 @@ test('legacy cash sale remains compatible while credit contract financing rules 
   assert.equal(missingCredit.json.code, 'credit_required');
   const forbiddenCredit = await call(port, 'POST', '/api/sales', {
     locationId: 1, cashSessionId: sessionId, idempotencyKey: 'credit-forbidden',
-    lines: [{ itemId: 1, qty: '1', unitPriceMinor: '1200000' }], payments: [{ channelCode: 'cash', amountMinor: '1200000' }], credit: { customerId },
+    lines: [{ itemId: 1, qtyExact: '1', unitPriceMinor: '1200000' }], payments: [{ channelCode: 'cash', amountMinor: '1200000' }], credit: { customerId },
   }, auth);
   assert.equal(forbiddenCredit.status, 400);
   assert.equal(forbiddenCredit.json.code, 'credit_forbidden');

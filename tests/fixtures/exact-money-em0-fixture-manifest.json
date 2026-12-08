@@ -1,0 +1,6 @@
+{
+  "fixture": "exact-money-em0-pre-migration",
+  "schemaVersion": 18,
+  "representation": "legacy-money-quantity-in-v18-schema",
+  "dirtyNegativeFixture": "exact-money-em0-dirty-float-noise"
+}

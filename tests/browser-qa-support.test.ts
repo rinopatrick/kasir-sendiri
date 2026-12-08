@@ -97,6 +97,9 @@ test('smoke surface matrix covers deterministic owner surfaces with intentional 
   const expectedRoutes = new Map([
     ['kasir', undefined],
     ['stok', '#/stok'],
+    ['opname', '#/opname'],
+    ['opname-count', '#/opname'],
+    ['opname-approval-handoff', '#/opname'],
     ['transfer', '#/transfer'],
     ['piutang', '#/piutang'],
     ['pengguna', '#/admin/users'],
@@ -115,7 +118,7 @@ test('smoke surface matrix covers deterministic owner surfaces with intentional 
     assert.ok(byName.get(name)!.some((capture) => capture.viewport === 'desktop'), `${name} desktop capture`);
   }
   const mobileNames = captures.filter((capture) => capture.viewport === 'mobile').map((capture) => capture.name);
-  assert.deepEqual(mobileNames, ['kasir', 'pengguna', 'perangkat', 'audit', 'akuntansi', 'backup-inventory']);
+  assert.deepEqual(mobileNames, ['kasir', 'opname', 'opname-count', 'opname-approval-handoff', 'pengguna', 'perangkat', 'audit', 'akuntansi', 'backup-inventory']);
 });
 
 test('one-shot smoke preparation is attached only to the first expanded viewport capture', async () => {

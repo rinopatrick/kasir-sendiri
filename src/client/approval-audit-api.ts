@@ -15,6 +15,11 @@ export async function getApproval(approvalId: string): Promise<ApprovalRecord> {
   return response.approval;
 }
 
+
+export async function requestApproval(input: { actionType: string; reason: string; payload: Record<string, unknown> }, csrfToken: string): Promise<{ approval: ApprovalRecord }> {
+  return apiPost<{ approval: ApprovalRecord }>('/api/approvals', input, { csrfToken });
+}
+
 export async function decideApproval(
   approvalId: string,
   input: { decision: 'approve' | 'reject'; reason: string; password: string },

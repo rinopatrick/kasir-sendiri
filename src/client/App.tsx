@@ -20,6 +20,7 @@ import { ApiError, type AuthMe, type Bootstrap } from './types';
 import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, UserMenu } from './screens/AuthScreens';
 import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
+import { OpnameScreen } from './screens/OpnameScreen';
 import { TransferScreen } from './screens/TransferScreen';
 import { PiutangScreen } from './screens/PiutangScreen';
 import { AccountingScreen } from './screens/admin/AccountingScreen';
@@ -375,6 +376,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
     >
       {activeRoute === '#/kasir' && <KasirScreen bootstrap={bootstrap.data} onPosted={refresh} me={me} />}
       {activeRoute === '#/stok' && <StockScreen bootstrap={bootstrap.data} me={me} />}
+      {activeRoute === '#/opname' && <OpnameScreen bootstrap={bootstrap.data} me={me} />}
       {activeRoute === '#/transfer' && <TransferScreen bootstrap={bootstrap.data} onChanged={refresh} me={me} />}
       {activeRoute === '#/piutang' && <PiutangScreen bootstrap={bootstrap.data} me={me} />}
     </div>}

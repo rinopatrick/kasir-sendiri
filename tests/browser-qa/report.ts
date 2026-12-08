@@ -16,6 +16,15 @@ export interface BrowserQaSurfaceReport {
   visibleText: readonly string[];
 }
 
+export interface BrowserQaDocumentedIssue {
+  surface: string;
+  viewport: 'desktop' | 'mobile';
+  kind: string;
+  message: string;
+  reference: string;
+  note: string;
+}
+
 export interface BrowserQaMarkdownInput {
   browserExecutable: string;
   baseUrl: string;
@@ -26,6 +35,7 @@ export interface BrowserQaMarkdownInput {
   networkAndRuntimeEvents: readonly BrowserQaEvent[];
   failures: readonly string[];
   pass: boolean;
+  documentedIssues?: readonly BrowserQaDocumentedIssue[];
 }
 
 function focusLabel(value: boolean | 'not-testable'): string {
@@ -71,6 +81,11 @@ export function renderBrowserQaMarkdown(report: BrowserQaMarkdownInput): string 
   lines.push(...(report.networkAndRuntimeEvents.length === 0
     ? ['- none']
     : report.networkAndRuntimeEvents.map((event) => `- ${event.kind}: ${event.message} ${event.url ?? ''}`.trim())));
+  lines.push('', '## Documented known product issues');
+  const documented = report.documentedIssues ?? [];
+  lines.push(...(documented.length === 0
+    ? ['- none']
+    : documented.map((issue) => `- ${issue.surface}/${issue.viewport} ${issue.kind}: ${issue.message} — ${issue.reference}; ${issue.note}`)));
   lines.push('');
   return lines.join('\n');
 }

@@ -14,13 +14,44 @@ function status(v:unknown):'cancelled'|'paid'|'partial'|'open'{if(v==='cancelled
 const nullableText=(v:unknown,f:string)=>v===null||v===undefined?null:txt(v,f);
 const nullableNumber=(v:unknown)=>v===null||v===undefined?null:Number(v);
 
+const VALID_RECEIVABLE_LINKAGE_SQL=`(
+ rd.source_type='sale' OR (
+  rd.source_type='opening_balance'
+  AND rd.opening_balance_batch_id IS NOT NULL
+  AND rd.opening_balance_line_no IS NOT NULL
+  AND EXISTS(
+   SELECT 1
+   FROM accounting_opening_balance_batches obb
+   JOIN accounting_journal_entries je ON je.id=obb.journal_id
+   JOIN accounting_opening_balance_lines obl ON obl.batch_id=obb.id AND obl.line_no=rd.opening_balance_line_no
+   JOIN accounting_journal_lines jl ON jl.journal_id=je.id AND jl.line_no=obl.line_no
+   WHERE obb.id=rd.opening_balance_batch_id
+    AND obb.status='posted'
+    AND obb.journal_id=rd.journal_id
+    AND je.source_type='opening_balance'
+    AND je.source_id='opening-balance:'||obb.id
+    AND jl.account_code_snapshot='1100'
+    AND jl.debit_minor=rd.initial_outstanding_minor
+    AND jl.credit_minor=0
+    AND jl.counterparty_type='customer'
+    AND jl.counterparty_id=rd.customer_id
+    AND jl.origin_location_id=rd.origin_location_id
+    AND jl.transfer_reference=obl.evidence_ref
+    AND obl.debit_minor=rd.initial_outstanding_minor
+    AND obl.credit_minor=0
+    AND json_extract(obl.dimensions_json,'$.counterpartyType')='customer'
+    AND json_extract(obl.dimensions_json,'$.counterpartyId')=rd.customer_id
+    AND json_extract(obl.dimensions_json,'$.originLocationId')=rd.origin_location_id
+  )
+))`;
+
 export interface ReceivableOpenItemsQuery{customerId?:string;originLocationId?:number;dueBefore?:string;includePaid?:boolean;asOfDate?:string;originLocationIds?:readonly number[]}
 export interface ReceivableOpenItem{invoiceId:string;documentNo:string;customerId:string;customerName:string;documentDate:string;dueDate:string;originalAmountMinor:string|null;originalAmountUnknown:boolean;initialOutstandingMinor:string;outstandingAmountMinor:string;daysOverdue:number;originLocationId:number;sourceType:'sale'|'opening_balance';status:'cancelled'|'paid'|'partial'|'open';lastPaymentDate:string|null;manualHold:{active:boolean;validUntil:string|null}}
 
 export function listOpenReceivableItems(db:DatabaseSync,q:ReceivableOpenItemsQuery={}):ReceivableOpenItem[]{
  const asOf=day(q.asOfDate??today(),'asOfDate'); if(q.dueBefore)day(q.dueBefore,'dueBefore');
  if(q.originLocationIds&&q.originLocationIds.length===0)return[];
- const w:string[]=[],p:SQLInputValue[]=[];
+ const w:string[]=[VALID_RECEIVABLE_LINKAGE_SQL],p:SQLInputValue[]=[];
  if(q.customerId){w.push('rd.customer_id = ?');p.push(txt(q.customerId,'customerId'))}
  if(q.originLocationId!==undefined){w.push('rd.origin_location_id = ?');p.push(q.originLocationId)}
  if(q.originLocationIds){w.push(`rd.origin_location_id IN (${q.originLocationIds.map(()=>'?').join(',')})`);p.push(...q.originLocationIds)}

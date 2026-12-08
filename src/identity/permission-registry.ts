@@ -83,6 +83,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
   { key: 'piutang.read', description: 'Read receivable open items, customer exposure, and invoice/payment detail.', status: 'active', remoteRestricted: false },
   { key: 'piutang.payment.create', description: 'Record receivable payments from reminder follow-up.', status: 'active', remoteRestricted: false },
   { key: 'piutang.payment.reverse', description: 'Reverse a whole receivable payment through linked immutable facts.', status: 'active', remoteRestricted: true },
+  { key: 'piutang.opening.import', description: 'Import opening receivable documents linked to approved cutover evidence.', status: 'active', remoteRestricted: true },
   { key: 'approval.decide.piutang.payment.backdate', description: 'Approve or reject backdated receivable payment requests.', status: 'active', remoteRestricted: true },
   { key: 'approval.decide.piutang.payment.reverse', description: 'Approve or reject receivable payment reversal requests.', status: 'active', remoteRestricted: true },
   { key: 'customer.read', description: 'Read non-secret customer master and credit summary data.', status: 'active', remoteRestricted: false },
@@ -187,6 +188,7 @@ export const LOCATION_REQUIRED_PERMISSION_KEYS: readonly string[] = Object.freez
   'piutang.followup.create',
   'piutang.payment.create',
   'piutang.payment.reverse',
+  'piutang.opening.import',
   'accounting.journal.read',
   'accounting.journal.reverse',
   'accounting.journal.correct',
@@ -599,6 +601,12 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     surface: 'domain:piutang.payment.reverse',
     permission: 'piutang.payment.reverse',
     justification: 'Whole-payment reversal requires the exact reversal capability inside the domain service independent of route shape.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:piutang.opening.import',
+    permission: 'piutang.opening.import',
+    justification: 'Opening receivable import creates financial subledger facts from cutover evidence and requires exact domain authorization independent of route shape.',
   },
   {
     category: 'domain',

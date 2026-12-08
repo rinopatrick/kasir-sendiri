@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  createCustomer, createCustomerType, fetchCustomerAdminSummary, fetchCustomers, fetchCustomerTiers, fetchCustomerTypes,
-  saveCustomerContact, saveCustomerTier, updateCustomer, updateCustomerType,
-  type CustomerAdminSummary, type CustomerFilters, type CustomerListItem, type CustomerTier, type CustomerType,
+  createCustomer, createCustomerType, fetchCustomerAdminSummary, fetchCustomers, fetchCustomerTiers, fetchCustomerTypes, fetchGlobalCreditPolicy,
+  saveCustomerContact, saveCustomerTier, updateCustomer, updateCustomerCreditPolicy, updateCustomerType, updateGlobalCreditPolicy, updateTierCreditPolicy,
+  type CustomerAdminSummary, type CustomerFilters, type CustomerListItem, type CustomerTier, type CustomerType, type GlobalCreditPolicy,
 } from '../customer-api.ts';
 import { humanizeApiError } from '../auth.ts';
 import type { AuthMe } from '../types.ts';
 import { customerCapabilities, customerListViewState, customerRouteFromSearch, customerSearchFromRoute, type CustomerRoute } from './customer-model.ts';
+import { creditPolicyCapabilities } from './customer-policy-model.ts';
 import { CustomerList } from './customer/CustomerList.tsx';
 import { CustomerDetail } from './customer/CustomerDetail.tsx';
 import { TypeTierSettingsPanel } from './customer/TypeTierSettingsPanel.tsx';
@@ -19,9 +20,11 @@ function navigate(route: CustomerRoute): void {
 export function CustomerScreen({ me, routeSearch }: { me: AuthMe; routeSearch: string }) {
   const route = useMemo(() => customerRouteFromSearch(routeSearch), [routeSearch]);
   const capabilities = useMemo(() => customerCapabilities(me), [me]);
+  const canWritePolicy = useMemo(() => creditPolicyCapabilities(me).canWritePolicy, [me]);
   const [rows, setRows] = useState<CustomerListItem[]>([]);
   const [types, setTypes] = useState<CustomerType[]>([]);
   const [tiers, setTiers] = useState<CustomerTier[]>([]);
+  const [globalPolicy, setGlobalPolicy] = useState<GlobalCreditPolicy | null>(null);
   const [summary, setSummary] = useState<CustomerAdminSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -34,8 +37,8 @@ export function CustomerScreen({ me, routeSearch }: { me: AuthMe; routeSearch: s
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([fetchCustomerTypes(), fetchCustomerTiers()])
-      .then(([nextTypes, nextTiers]) => { if (!cancelled) { setTypes(nextTypes); setTiers(nextTiers); setMasterError(null); } })
+    Promise.all([fetchCustomerTypes(), fetchCustomerTiers(), fetchGlobalCreditPolicy()])
+      .then(([nextTypes, nextTiers, nextGlobalPolicy]) => { if (!cancelled) { setTypes(nextTypes); setTiers(nextTiers); setGlobalPolicy(nextGlobalPolicy); setMasterError(null); } })
       .catch((err) => { if (!cancelled) setMasterError(humanizeApiError(err, 'Gagal memuat master type/tier customer.')); });
     return () => { cancelled = true; };
   }, [generation]);
@@ -90,15 +93,18 @@ export function CustomerScreen({ me, routeSearch }: { me: AuthMe; routeSearch: s
     {route.section === 'detail' && !detailLoading && summary === null && <div className="empty-state customer-error-state"><p>Detail customer tidak dapat dibuka.</p><button type="button" onClick={retry}>Coba lagi</button></div>}
     {route.section === 'detail' && !detailLoading && summary !== null && <CustomerDetail
       summary={summary} tab={route.tab} filters={route.filters} types={types} tiers={tiers}
-      canWrite={capabilities.canWrite} busy={busy}
+      canWrite={capabilities.canWrite} canWritePolicy={canWritePolicy} busy={busy}
       onUpdate={(input) => mutate(() => updateCustomer(summary.id, input, me.csrfToken), 'Perubahan customer tersimpan.')}
       onSaveContact={(input) => mutate(() => saveCustomerContact(summary.id, input, me.csrfToken), 'Kontak customer tersimpan.')}
+      onSavePolicy={(input) => mutate(() => updateCustomerCreditPolicy(summary.id, input, me.csrfToken), 'Kebijakan kredit customer tersimpan.')}
     />}
     {route.section === 'settings' && <TypeTierSettingsPanel
-      tab={route.tab} types={types} tiers={tiers} canWrite={capabilities.canWrite} busy={busy}
+      tab={route.tab} types={types} tiers={tiers} globalPolicy={globalPolicy} canWrite={capabilities.canWrite} canWritePolicy={canWritePolicy} busy={busy}
       onCreateType={(input) => mutate(() => createCustomerType(input, me.csrfToken), 'Tipe customer custom tersimpan.')}
       onUpdateType={(typeId, input) => mutate(() => updateCustomerType(typeId, input, me.csrfToken), 'Perubahan tipe customer tersimpan.')}
       onSaveTier={(input) => mutate(() => saveCustomerTier(input, me.csrfToken), 'Tier customer tersimpan.')}
+      onSaveGlobalPolicy={(input) => mutate(() => updateGlobalCreditPolicy(input, me.csrfToken), 'Kebijakan kredit global tersimpan.')}
+      onSaveTierPolicy={(tierId, input) => mutate(() => updateTierCreditPolicy(tierId, input, me.csrfToken), 'Kebijakan kredit tier tersimpan.')}
     />}
     {route.section === 'duplicates' && <section className="customer-detail-panel"><div className="customer-panel-heading"><div><h1>Duplikat customer</h1><p>Indikator duplikat muncul pada detail customer berdasarkan nama dan telepon. Gunakan detail customer untuk menilai kandidat sebelum proses merge berpermission.</p></div><a className="button-link" href="#/pelanggan">← Daftar customer</a></div><div className="customer-card"><h2>Kandidat dari daftar</h2><p className="compact-empty">Buka customer dari daftar untuk melihat duplicate warnings pada admin summary. Merge tetap dijalankan server-side melalui permission customer.merge.write.</p></div></section>}
   </main>;

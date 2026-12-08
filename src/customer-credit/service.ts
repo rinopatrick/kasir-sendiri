@@ -538,7 +538,14 @@ export function getGlobalCreditPolicy(db: DatabaseSync, actor: ActorContext): Gl
 export function listCustomerTiers(db: DatabaseSync, actor: ActorContext): Array<Record<string, unknown>> {
   assertCapability(db, actor, 'customer.read');
   const rows = db.prepare('SELECT * FROM customer_tiers ORDER BY sort_order, code').all() as Row[];
-  return rows.map((row) => ({ id: row.id, code: row.code, name: row.name, description: row.description, active: Number(row.active) === 1, sortOrder: Number(row.sort_order), isDefault: Number(row.is_default) === 1, system: Number(row.system) === 1 }));
+  return rows.map((row) => {
+    const policy = db.prepare('SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?').get(row.id as string) as Row | undefined;
+    return {
+      id: row.id, code: row.code, name: row.name, description: row.description, active: Number(row.active) === 1,
+      sortOrder: Number(row.sort_order), isDefault: Number(row.is_default) === 1, system: Number(row.system) === 1,
+      creditPolicy: policy ? tierPolicyFromRow(policy) : null,
+    };
+  });
 }
 
 export function listCustomerTypes(db: DatabaseSync, actor: ActorContext): Array<Record<string, unknown>> {

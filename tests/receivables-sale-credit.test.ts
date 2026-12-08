@@ -68,6 +68,74 @@ function count(db: DatabaseSync, sql: string, ...params: unknown[]): number {
   return Number((db.prepare(sql).get(...params as never[]) as { count: number }).count);
 }
 
+test('exact sale price floor uses exact decimal authority at the discount equality boundary', () => {
+  const db = openIdentityTestDb();
+  db.exec("INSERT INTO items(id, sku, name, price) VALUES (1, 'ITEM-1', 'item satu', 100000000)");
+  const purchaser = testActor(['inventory.purchase.create'], { id: 'owner-floor-purchase' });
+  postPurchase(db, {
+    itemId: 1, locationId: 1, qty: 2, unitCost: 66666667, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const },
+    deviceId: 'dev', idempotencyKey: 'purchase-exact-floor-boundary',
+  });
+  const actor = testActor(['sale.create', 'sale.price_override'], { id: 'cashier-exact-floor' });
+  const actorContext = postingActorContext(db, actor);
+  const session = openDrawerSession(db, {
+    locationId: 1, cashierId: actor.id, openingFloat: 0, deviceId: 'dev', idempotencyKey: 'open-exact-floor-boundary',
+  });
+
+  const result = postExactSaleDocument(db, {
+    locationId: 1,
+    cashSessionId: session.sessionId,
+    actor,
+    actorContext,
+    deviceId: 'dev',
+    idempotencyKey: 'sale-exact-floor-boundary',
+    lines: [{ itemId: 1, qty: '1', unitPriceMinor: '10000000000', discountPercent: '33.333333' }],
+    payments: [{ channelCode: 'cash', amountMinor: '6666666700' }],
+  }, policy);
+
+  assert.equal(result.totalMinor, '6666666700');
+  assert.equal(result.totalTenderedMinor, '6666666700');
+  assert.equal(result.changeMinor, '0');
+  db.close();
+});
+
+test('exact sale stock availability uses scaled integer quantity authority at the decimal equality boundary', () => {
+  const db = openIdentityTestDb();
+  db.exec("INSERT INTO items(id, sku, name, price) VALUES (1, 'ITEM-1', 'item satu', 1000)");
+  const purchaser = testActor(['inventory.purchase.create'], { id: 'owner-qty-purchase' });
+  for (const [key, qty] of [['purchase-qty-01', 0.1], ['purchase-qty-07', 0.7]] as const) {
+    postPurchase(db, {
+      itemId: 1, locationId: 1, qty, unitCost: 500, actor: purchaser,
+      actorContext: postingActorContext(db, purchaser),
+      settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const },
+      deviceId: 'dev', idempotencyKey: key,
+    });
+  }
+  const actor = testActor(['sale.create'], { id: 'cashier-exact-qty' });
+  const actorContext = postingActorContext(db, actor);
+  const session = openDrawerSession(db, {
+    locationId: 1, cashierId: actor.id, openingFloat: 0, deviceId: 'dev', idempotencyKey: 'open-exact-qty-boundary',
+  });
+
+  const result = postExactSaleDocument(db, {
+    locationId: 1,
+    cashSessionId: session.sessionId,
+    actor,
+    actorContext,
+    deviceId: 'dev',
+    idempotencyKey: 'sale-exact-qty-boundary',
+    lines: [{ itemId: 1, qty: '0.8', unitPriceMinor: '100000' }],
+    payments: [{ channelCode: 'cash', amountMinor: '80000' }],
+  }, policy);
+
+  assert.equal(result.totalMinor, '80000');
+  const movement = db.prepare("SELECT qty_scaled FROM movements WHERE type = 'sale' AND ref_id = ?").get(result.refId) as { qty_scaled: number | bigint };
+  assert.equal(BigInt(movement.qty_scaled), -800000n);
+  db.close();
+});
+
 test('owner vector mixed cash and credit posts sale invoice policy evidence and balanced AR journal atomically', () => {
   const { db, actor, actorContext, session, customer } = fixture();
   const input = exactSale(db, {

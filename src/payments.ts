@@ -889,6 +889,7 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
         itemId: line.itemId, locationId: input.locationId, qty: line.qty, unitPrice: line.unitPrice,
         discountPercent: line.discountPercent, actor: postingActor, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKey}:line:${index}`, refId, note: input.note,
+        ...(input.exactInput === undefined ? {} : { exactInput: input.exactInput.lines[index] }),
       }, policy, auditContext);
       if (posted.movementIds.length !== 1) throw new Error('sale line movement evidence invalid');
       movementIds.push(...posted.movementIds);

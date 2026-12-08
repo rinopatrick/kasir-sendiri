@@ -34,7 +34,7 @@ export {
 function evidenceAmount(input: { amountMinor: string | null; amountUnknown: boolean; legacyAmountDisplay: string | null }): string {
   const state = paymentEvidenceAmountState(input);
   if (state.kind === 'exact') return rupiahExactMinor(state.amountMinor);
-  if (state.kind === 'legacy') return `Tidak exact — bukti legacy ${state.legacyAmountDisplay}`;
+  if (state.kind === 'legacy') return `Tidak exact â€” bukti legacy ${state.legacyAmountDisplay}`;
   return 'Nominal exact tidak diketahui';
 }
 

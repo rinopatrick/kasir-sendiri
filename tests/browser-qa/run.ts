@@ -609,10 +609,31 @@ async function captureCustomerJourney(page: Page): Promise<void> {
   });
   await page.getByRole('tab', { name: 'Hold' }).click();
   await page.getByRole('heading', { name: 'Manual hold' }).waitFor({ state: 'visible', timeout: 10000 });
-  if (await page.getByRole('button', { name: 'Simpan hold' }).count() !== 0) fail('out-of-scope manual hold editor is visible in customer master slice');
+  await page.getByLabel('Alasan manual hold').fill('Browser QA menahan kredit sementara untuk review dokumen');
+  await page.getByLabel('Berlaku sampai (opsional)').fill('2026-02-01');
+  await page.getByRole('button', { name: 'Simpan hold aktif' }).click();
+  await page.getByText('Manual hold customer tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('Browser QA menahan kredit sementara untuk review dokumen', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
   await captureNamedSurface(page, {
-    name: 'customer-hold-readonly', viewport: 'desktop',
-    visibleText: ['Manual hold', 'Status dan riwayat hold bersifat read-only', 'cash sale'],
+    name: 'customer-hold-active', viewport: 'desktop',
+    visibleText: ['Manual hold', 'HOLD manual aktif', 'Browser QA menahan kredit sementara', 'Diset oleh', 'Diset pada', 'cash sale', 'pembayaran kewajiban'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-hold-active', viewport: 'mobile',
+    visibleText: ['Manual hold', 'HOLD manual aktif', 'Browser QA menahan kredit sementara', 'Diset oleh', 'cash sale'],
+  });
+
+  await page.getByRole('radio', { name: 'Lepas hold' }).check();
+  await page.getByLabel('Alasan manual hold').fill('Browser QA melepas hold setelah dokumen diverifikasi');
+  await page.getByRole('button', { name: 'Lepas hold' }).click();
+  await page.getByText('Manual hold customer dilepas.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'customer-hold-cleared', viewport: 'desktop',
+    visibleText: ['Manual hold', 'Tidak ada hold aktif', 'Hold dilepas', 'Browser QA melepas hold setelah dokumen diverifikasi', 'cash sale'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-hold-cleared', viewport: 'mobile',
+    visibleText: ['Manual hold', 'Tidak ada hold aktif', 'Hold dilepas', 'Browser QA melepas hold setelah dokumen diverifikasi'],
   });
 
   await page.evaluate(() => { window.location.hash = '#/pelanggan?q=QA%20Customer%20Browser'; });

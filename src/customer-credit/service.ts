@@ -312,7 +312,8 @@ export function updateCreditPolicy(db: DatabaseSync, actor: ActorContext, custom
 export function setManualHold(db: DatabaseSync, actor: ActorContext, customerId: string, input: Record<string, unknown>): CustomerCreditPolicyView {
   assertCapability(db, actor, 'customer.credit_hold.write');
   return transacted(db, () => {
-    one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
+    const customer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
+    if (customer.status === 'merged') throw new Error('merged customer is terminal');
     const row = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
     const before = policyView(row);
     const active = boolInt(input.active, 'active') === 1;

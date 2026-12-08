@@ -218,3 +218,6 @@ export function updateTierCreditPolicy(tierId: string, input: Record<string, unk
 export function updateCustomerCreditPolicy(customerId: string, input: Record<string, unknown>, csrfToken: string): Promise<CustomerCreditPolicyView> {
   return apiPatch<CustomerCreditPolicyView>(`/api/customers/${encodeURIComponent(customerId)}/credit-policy`, input, { csrfToken });
 }
+export function setCustomerManualHold(customerId: string, input: Record<string, unknown>, csrfToken: string): Promise<CustomerCreditPolicyView> {
+  return apiPost<CustomerCreditPolicyView>(`/api/customers/${encodeURIComponent(customerId)}/hold`, input, { csrfToken });
+}

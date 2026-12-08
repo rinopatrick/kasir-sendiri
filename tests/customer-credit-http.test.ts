@@ -146,3 +146,33 @@ test('customer credit money contract API exposes provisional owner-gated scale m
     assert.equal(contract.json.storageStatus, 'provisional-exact-safe-not-final-canonical-type');
   } finally { await close(server); db.close(); }
 });
+
+test('customer admin summary and type write routes enforce auth csrf permissions and conflict semantics', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    const auth = await ownerAuth(port);
+    const created = await call(port, 'POST', '/api/customers', { displayName: 'HTTP Admin Summary', notes: 'internal http', source: 'admin' }, auth);
+    assert.equal(created.status, 200);
+    assert.equal((await call(port, 'GET', `/api/customers/${created.json.id}/admin-summary`)).status, 401);
+    const summary = await call(port, 'GET', `/api/customers/${created.json.id}/admin-summary`, undefined, auth);
+    assert.equal(summary.status, 200);
+    assert.equal(summary.json.id, created.json.id);
+    assert.equal(summary.json.exposure.status, 'unavailable');
+    assert.equal(summary.json.exposure.outstandingAmountMinor, null);
+    assert.equal(Array.isArray(summary.json.manualHoldEvents), true);
+    assert.equal(typeof summary.json.redaction.customerNotes, 'boolean');
+
+    assert.equal((await call(port, 'POST', '/api/customer-types', { key: 'koperasi', name: 'Koperasi' }, { cookie: auth.cookie })).status, 403);
+    const type = await call(port, 'POST', '/api/customer-types', { key: 'koperasi', name: 'Koperasi', sortOrder: 3 }, auth);
+    assert.equal(type.status, 200);
+    assert.equal(type.json.key, 'koperasi');
+    assert.equal(type.json.system, false);
+    assert.equal((await call(port, 'POST', '/api/customer-types', { key: 'koperasi', name: 'Duplikat' }, auth)).status, 409);
+    assert.equal((await call(port, 'PATCH', `/api/customer-types/${type.json.id}`, { name: 'Tanpa reason' }, auth)).status, 400);
+    const patched = await call(port, 'PATCH', `/api/customer-types/${type.json.id}`, { name: 'Koperasi Karyawan', active: false, reason: 'tidak dipakai customer baru' }, auth);
+    assert.equal(patched.status, 200);
+    assert.equal(patched.json.active, false);
+    const seed = db.prepare("SELECT id FROM customer_types WHERE key = 'individual'").get() as { id: string };
+    assert.equal((await call(port, 'PATCH', `/api/customer-types/${seed.id}`, { active: false, reason: 'coba nonaktifkan seed' }, auth)).status, 400);
+  } finally { await close(server); db.close(); }
+});

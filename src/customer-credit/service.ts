@@ -42,6 +42,10 @@ function assertCapability(db: DatabaseSync, actor: ActorContext, key: string): v
   if (!actor || typeof actor !== 'object') throw new TypeError('actor context is required');
   if (!requireCapability(db, actor, key, { locationId: actor.locationId }).allowed) throw new Error(ACCESS_DENIED);
 }
+function assertAnyCapability(db: DatabaseSync, actor: ActorContext, keys: readonly string[]): void {
+  if (!actor || typeof actor !== 'object') throw new TypeError('actor context is required');
+  if (!keys.some((key) => requireCapability(db, actor, key, { locationId: actor.locationId }).allowed)) throw new Error(ACCESS_DENIED);
+}
 function text(value: unknown, name: string, max = 300): string {
   if (typeof value !== 'string' || value.trim() === '') throw new TypeError(`${name} must be non-empty string`);
   if (value.length > max) throw new TypeError(`${name} exceeds maximum length`);
@@ -140,7 +144,8 @@ function insertPolicy(db: DatabaseSync, customerId: string, creditEnabled: boole
 
 export function createCustomer(db: DatabaseSync, actor: ActorContext, input: Record<string, unknown>): CustomerView {
   const inline = input.inline === true;
-  assertCapability(db, actor, inline ? 'customer.inline_create' : 'customer.write');
+  if (inline) assertAnyCapability(db, actor, ['customer.inline_create', 'customer.write']);
+  else assertCapability(db, actor, 'customer.write');
   if (inline) {
     const forbidden = ['tierCode', 'status', 'verificationStatus', 'creditEnabled', 'source', 'taxNpwp', 'taxNik', 'taxNitku', 'externalReference'].filter((key) => input[key] !== undefined);
     if (forbidden.length > 0) throw new TypeError(`inline customer cannot set privileged fields: ${forbidden.join(',')}`);
@@ -186,7 +191,7 @@ export function updateCustomer(db: DatabaseSync, actor: ActorContext, customerId
       values.push(key === 'displayName' ? text(patch[key], key) : optionalText(patch[key], key, key === 'notes' ? 1000 : 500));
     }
     if (patch.typeKey !== undefined) { fields.push('customer_type_id = ?'); values.push(typeId(db, text(patch.typeKey, 'typeKey').toLowerCase())); }
-    if (patch.tierCode !== undefined) { fields.push('customer_tier_id = ?'); values.push(tierRow(db, text(patch.tierCode, 'tierCode')).id); }
+    if (patch.tierCode !== undefined) { fields.push('customer_tier_id = ?'); values.push(patch.tierCode === null ? null : tierRow(db, text(patch.tierCode, 'tierCode')).id); }
     if (patch.status !== undefined) {
       const status = text(patch.status, 'status', 30);
       if (!['active', 'inactive', 'archived'].includes(status)) throw new TypeError('customer status invalid');
@@ -218,7 +223,16 @@ export function saveContactPerson(db: DatabaseSync, actor: ActorContext, custome
     if (primary) db.prepare('UPDATE customer_contact_persons SET is_primary = 0, updated_by_user_id = ?, updated_at = ? WHERE customer_id = ? AND id <> ?').run(actor.userId, nowIso(), customerId, id);
     if (existing) {
       db.prepare('UPDATE customer_contact_persons SET name = ?, role_title = ?, phone = ?, email = ?, is_primary = ?, active = ?, notes = ?, updated_by_user_id = ?, updated_at = ? WHERE id = ?')
-        .run(text(input.name ?? existing.name, 'name'), optionalText(input.roleTitle ?? existing.role_title, 'roleTitle'), optionalText(input.phone ?? existing.phone, 'phone'), optionalText(input.email ?? existing.email, 'email'), primary, input.active === undefined ? Number(existing.active) : boolInt(input.active, 'active'), optionalText(input.notes ?? existing.notes, 'notes', 1000), actor.userId, nowIso(), id);
+        .run(
+          input.name === undefined ? text(String(existing.name), 'name') : text(input.name, 'name'),
+          input.roleTitle === undefined ? existing.role_title as string | null : optionalText(input.roleTitle, 'roleTitle'),
+          input.phone === undefined ? existing.phone as string | null : optionalText(input.phone, 'phone'),
+          input.email === undefined ? existing.email as string | null : optionalText(input.email, 'email'),
+          primary,
+          input.active === undefined ? Number(existing.active) : boolInt(input.active, 'active'),
+          input.notes === undefined ? existing.notes as string | null : optionalText(input.notes, 'notes', 1000),
+          actor.userId, nowIso(), id,
+        );
     } else {
       db.prepare('INSERT INTO customer_contact_persons(id, customer_id, name, role_title, phone, email, is_primary, active, notes, created_by_user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(id, customerId, text(input.name, 'name'), optionalText(input.roleTitle, 'roleTitle'), optionalText(input.phone, 'phone'), optionalText(input.email, 'email'), primary, input.active === undefined ? 1 : boolInt(input.active, 'active'), optionalText(input.notes, 'notes', 1000), actor.userId);
@@ -446,11 +460,45 @@ export function getEffectiveCreditPolicy(db: DatabaseSync, actor: ActorContext, 
   });
 }
 
+function optionalQueryText(query: Record<string, unknown>, key: string): string | null {
+  const value = query[key];
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || value.trim() === '') throw new TypeError(`${key} filter invalid`);
+  return value.trim();
+}
+
 export function listCustomers(db: DatabaseSync, actor: ActorContext, query: Record<string, unknown> = {}): Array<Omit<CustomerView, 'creditPolicy'> & { creditEnabled: boolean; holdActive: boolean }> {
   assertCapability(db, actor, 'customer.read');
   const q = typeof query.q === 'string' ? query.q.trim() : '';
-  const rows = db.prepare(`SELECT * FROM customers WHERE (? = '' OR display_name LIKE ? COLLATE NOCASE OR code LIKE ? COLLATE NOCASE OR phone LIKE ?) ORDER BY display_name COLLATE NOCASE LIMIT 200`)
-    .all(q, `%${q}%`, `%${q}%`, `%${q}%`) as Row[];
+  const tier = optionalQueryText(query, 'tier');
+  const status = optionalQueryText(query, 'status');
+  const hold = optionalQueryText(query, 'hold');
+  const credit = optionalQueryText(query, 'credit');
+  const verification = optionalQueryText(query, 'verification');
+  if (status !== null && !['active', 'inactive', 'archived', 'merged'].includes(status)) throw new TypeError('status filter invalid');
+  if (hold !== null && !['active', 'inactive'].includes(hold)) throw new TypeError('hold filter invalid');
+  if (credit !== null && !['enabled', 'disabled'].includes(credit)) throw new TypeError('credit filter invalid');
+  if (verification !== null && !['unverified', 'verified'].includes(verification)) throw new TypeError('verification filter invalid');
+
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (q !== '') {
+    where.push('(c.display_name LIKE ? COLLATE NOCASE OR c.code LIKE ? COLLATE NOCASE OR c.phone LIKE ?)');
+    params.push(`%${q}%`, `%${q}%`, `%${q}%`);
+  }
+  if (tier !== null) { where.push('ct.code = ? COLLATE NOCASE'); params.push(tier); }
+  if (status !== null) { where.push('c.status = ?'); params.push(status); }
+  if (hold !== null) { where.push('cp.hold_active = ?'); params.push(hold === 'active' ? 1 : 0); }
+  if (credit !== null) { where.push('cp.credit_enabled = ?'); params.push(credit === 'enabled' ? 1 : 0); }
+  if (verification !== null) { where.push('c.verification_status = ?'); params.push(verification); }
+  const rows = db.prepare(`
+    SELECT c.* FROM customers c
+    LEFT JOIN customer_tiers ct ON ct.id = c.customer_tier_id
+    LEFT JOIN customer_credit_policies cp ON cp.customer_id = c.id
+    ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+    ORDER BY c.display_name COLLATE NOCASE, c.id
+    LIMIT 200
+  `).all(...params as never[]) as Row[];
   return rows.map((row) => {
     const view = customerView(db, row);
     const { creditPolicy, ...base } = view;
@@ -499,6 +547,60 @@ export function listCustomerTypes(db: DatabaseSync, actor: ActorContext): Array<
   return rows.map((row) => ({ id: row.id, key: row.key, name: row.name, description: row.description, active: Number(row.active) === 1, sortOrder: Number(row.sort_order), system: Number(row.system) === 1 }));
 }
 
+export interface CustomerTypeView { id: string; key: string; name: string; description: string | null; active: boolean; sortOrder: number; system: boolean }
+function customerTypeView(row: Row): CustomerTypeView {
+  return { id: String(row.id), key: String(row.key), name: String(row.name), description: row.description === null ? null : String(row.description), active: Number(row.active) === 1, sortOrder: Number(row.sort_order), system: Number(row.system) === 1 };
+}
+
+function metadataSortOrder(value: unknown, fallback: unknown): number {
+  if (value === undefined) return Number(fallback);
+  if (!Number.isSafeInteger(value) || Number(value) < 0 || Number(value) > 100000) throw new TypeError('sortOrder must be zero or positive integer');
+  return Number(value);
+}
+
+export function saveCustomerType(db: DatabaseSync, actor: ActorContext, input: Record<string, unknown>): CustomerTypeView {
+  assertCapability(db, actor, 'customer.write');
+  return transacted(db, () => {
+    const key = text(input.key, 'key', 80).toLowerCase();
+    if (!/^[a-z][a-z0-9_-]*$/.test(key)) throw new TypeError('customer type key invalid');
+    const name = text(input.name, 'name', 160);
+    if (db.prepare('SELECT id FROM customer_types WHERE key = ? COLLATE NOCASE').get(key)) throw new Error('customer type key already exists');
+    const id = randomUUID();
+    db.prepare('INSERT INTO customer_types(id, key, name, description, active, sort_order, system) VALUES (?, ?, ?, ?, ?, ?, 0)')
+      .run(id, key, name, optionalText(input.description, 'description', 500) ?? '', input.active === undefined ? 1 : boolInt(input.active, 'active'), metadataSortOrder(input.sortOrder, 100));
+    const row = db.prepare('SELECT * FROM customer_types WHERE id = ?').get(id) as Row;
+    audit(db, actor, 'customer.type.write', id, null, row, 'customer_type');
+    return customerTypeView(row);
+  });
+}
+
+export function updateCustomerType(db: DatabaseSync, actor: ActorContext, typeIdValue: string, patch: Record<string, unknown>): CustomerTypeView {
+  assertCapability(db, actor, 'customer.write');
+  return transacted(db, () => {
+    const row = db.prepare('SELECT * FROM customer_types WHERE id = ?').get(text(typeIdValue, 'typeId', 100)) as Row | undefined;
+    if (!row) throw new Error('customer not found');
+    if (patch.key !== undefined) throw new TypeError('customer type key immutable');
+    const reason = text(patch.reason, 'reason', 500);
+    const before = { ...row };
+    const fields: string[] = [];
+    const values: unknown[] = [];
+    if (patch.name !== undefined) { fields.push('name = ?'); values.push(text(patch.name, 'name', 160)); }
+    if (patch.description !== undefined) { fields.push('description = ?'); values.push(optionalText(patch.description, 'description', 500) ?? ''); }
+    if (patch.active !== undefined) {
+      const active = boolInt(patch.active, 'active');
+      if (active === 0 && Number(row.system) === 1) throw new Error('customer type system seed cannot be deactivated');
+      fields.push('active = ?'); values.push(active);
+    }
+    if (patch.sortOrder !== undefined) { fields.push('sort_order = ?'); values.push(metadataSortOrder(patch.sortOrder, row.sort_order)); }
+    if (fields.length > 0) {
+      db.prepare(`UPDATE customer_types SET ${fields.join(', ')}, updated_at = ? WHERE id = ?`).run(...values as never[], nowIso(), row.id as string);
+    }
+    const after = db.prepare('SELECT * FROM customer_types WHERE id = ?').get(row.id as string) as Row;
+    if (fields.length > 0) audit(db, actor, 'customer.type.write', String(row.id), before, after, 'customer_type', reason);
+    return customerTypeView(after);
+  });
+}
+
 export function updateGlobalCreditPolicy(db: DatabaseSync, actor: ActorContext, patch: Record<string, unknown>): GlobalCreditPolicy {
   assertCapability(db, actor, 'customer.credit_policy.write');
   return transacted(db, () => {
@@ -528,8 +630,10 @@ export function saveCustomerTier(db: DatabaseSync, actor: ActorContext, input: R
     const before = existing ? { ...existing } : null;
     const id = existing ? String(existing.id) : randomUUID();
     if (existing) {
+      const active = input.active === undefined ? Number(existing.active) : boolInt(input.active, 'active');
+      if (active === 0 && (Number(existing.system) === 1 || Number(existing.is_default) === 1)) throw new Error('system default customer tier cannot be deactivated');
       db.prepare('UPDATE customer_tiers SET name=?, description=?, active=?, sort_order=?, updated_at=? WHERE id=?')
-        .run(name, optionalText(input.description, 'description', 500) ?? '', input.active === undefined ? Number(existing.active) : boolInt(input.active, 'active'), Number.isSafeInteger(input.sortOrder) ? Number(input.sortOrder) : Number(existing.sort_order), nowIso(), id);
+        .run(name, optionalText(input.description, 'description', 500) ?? '', active, Number.isSafeInteger(input.sortOrder) ? Number(input.sortOrder) : Number(existing.sort_order), nowIso(), id);
     } else {
       db.prepare('INSERT INTO customer_tiers(id, code, name, description, active, sort_order, is_default, system) VALUES (?, ?, ?, ?, ?, ?, 0, 0)')
         .run(id, code, name, optionalText(input.description, 'description', 500) ?? '', input.active === undefined ? 1 : boolInt(input.active, 'active'), Number.isSafeInteger(input.sortOrder) ? Number(input.sortOrder) : 100);

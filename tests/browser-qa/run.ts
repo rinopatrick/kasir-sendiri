@@ -227,6 +227,9 @@ async function scanRenderedPage(page: Page): Promise<AntiSlopFinding[]> {
       };
     };
     const visible = (element: Element): boolean => {
+      for (let current = element.parentElement; current !== null; current = current.parentElement) {
+        if (current instanceof HTMLDetailsElement && !current.open) return false;
+      }
       const rect = effectiveRect(element);
       const style = getComputedStyle(element);
       return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none';
@@ -355,7 +358,7 @@ async function fixtureApi(page: Page, input: { method: 'GET' | 'POST'; path: str
 
 async function captureNamedSurface(page: Page, input: { name: string; viewport: 'desktop' | 'mobile'; visibleText: readonly string[] }): Promise<void> {
   await page.setViewportSize(input.viewport === 'desktop' ? { width: 1366, height: 900 } : { width: 390, height: 844 });
-  for (const text of input.visibleText) await page.getByText(text, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  for (const text of input.visibleText) await page.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 10000 });
   await settle(page);
   const screenshot = join('screenshots', `${input.name}-${input.viewport}.png`);
   await page.screenshot({ path: join(artifactRoot, screenshot), fullPage: true });
@@ -425,12 +428,187 @@ async function captureRefundReturnJourney(page: Page, input: { cashSaleRef: stri
   });
 }
 
+async function captureCustomerJourney(page: Page): Promise<void> {
+  await page.evaluate(() => { window.location.hash = '#/pelanggan?section=pengaturan&tab=tier'; });
+  await page.getByRole('heading', { name: 'Pengaturan pelanggan' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByLabel('Kode').fill('qa-grosir');
+  await page.getByLabel('Nama', { exact: true }).fill('QA Grosir');
+  await page.getByLabel('Deskripsi').fill('Tier custom hasil browser QA');
+  await page.getByRole('button', { name: 'Simpan tier' }).click();
+  await page.getByText('Tier customer tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  if (await page.locator('.customer-edit-grid input[name=code]').inputValue() !== '') fail('tier create form remained filled after successful save');
+
+  await page.getByRole('tab', { name: 'Tipe' }).click();
+  await page.getByRole('heading', { name: 'Master tipe customer' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByLabel('Key').fill('qa-koperasi');
+  await page.getByLabel('Nama', { exact: true }).fill('QA Koperasi');
+  await page.getByLabel('Deskripsi').fill('Type custom hasil browser QA');
+  await page.getByRole('button', { name: 'Simpan tipe' }).click();
+  await page.getByText('Tipe customer custom tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  if (await page.locator('.customer-edit-grid input[name=key]').inputValue() !== '') fail('type create form remained filled after successful save');
+  await captureNamedSurface(page, {
+    name: 'customer-settings-custom-type', viewport: 'desktop',
+    visibleText: ['Pengaturan pelanggan', 'Master tipe customer', 'QA Koperasi', 'Sistem'],
+  });
+  await page.locator('tr').filter({ hasText: 'individual' }).getByRole('button', { name: 'Metadata seed' }).click();
+  await page.locator('.customer-edit-grid input[name=name]').fill('Individu QA');
+  await page.locator('.customer-edit-grid input[name=reason]').fill('Menyesuaikan nama metadata seed untuk browser QA');
+  await page.getByRole('button', { name: 'Simpan tipe' }).click();
+  await page.getByText('Perubahan tipe customer tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('Individu QA', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'customer-settings-seed-metadata-managed', viewport: 'desktop',
+    visibleText: ['Pengaturan pelanggan', 'Individu QA', 'Sistem', 'Metadata seed'],
+  });
+  await page.getByRole('tab', { name: 'Tier' }).click();
+  await captureNamedSurface(page, {
+    name: 'customer-settings-custom-tier', viewport: 'desktop',
+    visibleText: ['Pengaturan pelanggan', 'Master tier', 'QA Grosir', 'Sistem'],
+  });
+  await page.locator('tr').filter({ hasText: 'qa-grosir' }).getByRole('button', { name: 'Edit' }).click();
+  if (await page.locator('.customer-edit-grid input[name=code]').inputValue() !== 'qa-grosir') fail('tier edit form did not hydrate the selected custom tier');
+  await page.locator('.customer-edit-grid textarea[name=description]').fill('Tier custom hasil edit browser QA');
+  await page.getByRole('button', { name: 'Simpan tier' }).click();
+  await page.getByText('Tier customer tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('Tier custom hasil edit browser QA', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+
+  await page.evaluate(() => { window.location.hash = '#/pelanggan'; });
+  await page.getByRole('heading', { name: 'Pelanggan' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('.customer-create-panel summary').click();
+  await page.getByLabel('Nama display').fill('QA Customer Browser');
+  await page.locator('.customer-create-panel').getByLabel('Type').selectOption({ label: 'QA Koperasi' });
+  await page.locator('.customer-create-panel').getByLabel('Tier').selectOption({ label: 'QA Grosir' });
+  await page.getByLabel('Telepon').fill('0812000111');
+  await page.getByLabel('Email').fill('qa-customer@example.test');
+  await page.getByLabel('Catatan internal').fill('Customer yang dibuat lewat browser QA');
+  await page.getByRole('button', { name: 'Simpan customer' }).click();
+  await page.getByRole('heading', { name: 'QA Customer Browser' }).waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'customer-detail-created-custom-type-tier', viewport: 'desktop',
+    visibleText: ['QA Customer Browser', 'QA Koperasi', 'QA Grosir', 'Belum verifikasi', 'Perubahan verifikasi hanya mengubah status master'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-detail-created-custom-type-tier', viewport: 'mobile',
+    visibleText: ['QA Customer Browser', 'QA Koperasi', 'QA Grosir', 'Belum verifikasi'],
+  });
+
+  await page.getByRole('tab', { name: 'Kontak' }).click();
+  await page.getByRole('heading', { name: 'Kontak person' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByLabel('Nama', { exact: true }).fill('QA Contact Person');
+  await page.getByLabel('Peran').fill('Pembelian');
+  await page.getByLabel('Telepon').fill('0812999000');
+  await page.getByLabel('Email').fill('qa-contact@example.test');
+  await page.getByLabel('Catatan internal').fill('Kontak dibuat lewat browser QA');
+  await page.getByRole('checkbox', { name: 'Kontak utama' }).check();
+  await page.getByRole('button', { name: 'Tambah kontak' }).click();
+  await page.getByText('Kontak customer tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  if (await page.locator('.customer-edit-grid input[name=name]').inputValue() !== '') fail('contact create form remained filled after successful save');
+  await captureNamedSurface(page, {
+    name: 'customer-contact-created', viewport: 'desktop',
+    visibleText: ['Kontak person', 'QA Contact Person', 'Pembelian', 'Kontak utama'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-contact-created', viewport: 'mobile',
+    visibleText: ['Kontak person', 'QA Contact Person', 'Pembelian', 'Kontak utama'],
+  });
+
+  await page.evaluate(() => { window.location.hash = '#/pelanggan'; });
+  await page.getByRole('heading', { name: 'Pelanggan' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('.customer-create-panel summary').click();
+  await page.getByLabel('Nama display').fill('QA Customer Browser Cabang');
+  await page.locator('.customer-create-panel').getByLabel('Type').selectOption({ label: 'QA Koperasi' });
+  await page.locator('.customer-create-panel').getByLabel('Tier').selectOption({ label: 'QA Grosir' });
+  await page.getByLabel('Telepon').fill('+62812000111');
+  await page.getByRole('button', { name: 'Simpan customer' }).click();
+  await page.getByRole('heading', { name: 'QA Customer Browser Cabang' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('Peringatan duplikat', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'customer-duplicate-warning-created', viewport: 'desktop',
+    visibleText: ['QA Customer Browser Cabang', 'Peringatan duplikat', 'QA Customer Browser', 'Nama mirip', 'Telepon sama'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-duplicate-warning-created', viewport: 'mobile',
+    visibleText: ['QA Customer Browser Cabang', 'Peringatan duplikat', 'QA Customer Browser', 'Nama mirip', 'Telepon sama'],
+  });
+
+  await page.getByRole('tab', { name: 'Kredit' }).click();
+  await page.getByRole('heading', { name: 'Kredit dan exposure' }).waitFor({ state: 'visible', timeout: 10000 });
+  if (await page.getByRole('button', { name: 'Simpan kebijakan kredit customer' }).count() !== 0) fail('out-of-scope credit policy editor is visible in customer master slice');
+  await captureNamedSurface(page, {
+    name: 'customer-credit-readonly', viewport: 'desktop',
+    visibleText: ['Kredit dan exposure', 'Status kredit bersifat read-only', 'Belum tersedia'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-credit-readonly', viewport: 'mobile',
+    visibleText: ['Kredit dan exposure', 'Status kredit bersifat read-only', 'Belum tersedia'],
+  });
+  await page.getByRole('tab', { name: 'Hold' }).click();
+  await page.getByRole('heading', { name: 'Manual hold' }).waitFor({ state: 'visible', timeout: 10000 });
+  if (await page.getByRole('button', { name: 'Simpan hold' }).count() !== 0) fail('out-of-scope manual hold editor is visible in customer master slice');
+  await captureNamedSurface(page, {
+    name: 'customer-hold-readonly', viewport: 'desktop',
+    visibleText: ['Manual hold', 'Status dan riwayat hold bersifat read-only', 'cash sale'],
+  });
+
+  await page.evaluate(() => { window.location.hash = '#/pelanggan?q=QA%20Customer%20Browser'; });
+  await page.getByRole('heading', { name: 'Pelanggan' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('QA Customer Browser Cabang', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'customer-list-filtered', viewport: 'desktop',
+    visibleText: ['Pelanggan', 'QA Customer Browser', 'QA Customer Browser Cabang', 'QA Koperasi', 'Buka detail'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-list-filtered', viewport: 'mobile',
+    visibleText: ['Pelanggan', 'QA Customer Browser', 'QA Customer Browser Cabang', 'QA Koperasi', 'Buka detail'],
+  });
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.getByRole('link', { name: 'Buka detail' }).first().click();
+  await page.getByRole('heading', { name: 'QA Customer Browser', exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByRole('tab', { name: 'Kontak' }).click();
+  await page.getByRole('button', { name: 'Edit' }).first().click();
+  await page.getByLabel('Telepon').fill('');
+  await page.getByLabel('Email').fill('');
+  await page.getByLabel('Catatan internal').fill('');
+  await page.getByRole('button', { name: 'Simpan kontak' }).click();
+  await page.getByText('Kontak customer tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  const contactRowText = await page.locator('tr', { hasText: 'QA Contact Person' }).first().innerText();
+  if (contactRowText.includes('0812999000') || contactRowText.includes('qa-contact@example.test')) fail('contact edit could not clear optional phone/email');
+  await captureNamedSurface(page, {
+    name: 'customer-contact-cleared', viewport: 'desktop',
+    visibleText: ['Kontak person', 'QA Contact Person', 'Kontak utama'],
+  });
+
+  await page.getByRole('tab', { name: 'Ringkasan' }).click();
+  await page.getByLabel('Nama legal').fill('QA Customer Browser Legal');
+  await page.locator('.customer-edit-grid select[name=verificationStatus]').selectOption('verified');
+  await page.getByRole('button', { name: 'Simpan perubahan customer' }).click();
+  await page.getByText('Perubahan customer tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'customer-detail-verification-edit', viewport: 'desktop',
+    visibleText: ['QA Customer Browser', 'Terverifikasi', 'Perubahan verifikasi hanya mengubah status master'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-detail-verification-edit', viewport: 'mobile',
+    visibleText: ['QA Customer Browser', 'Terverifikasi'],
+  });
+
+  await page.evaluate(() => { window.location.hash = '#/pelanggan'; });
+  await page.getByRole('heading', { name: 'Pelanggan' }).waitFor({ state: 'visible', timeout: 10000 });
+  const searchInput = page.locator('.customer-filter-form input[name=q]');
+  await searchInput.fill('QA Customer Browser');
+  await page.locator('.customer-filter-form').getByRole('button', { name: 'Terapkan' }).click();
+  await page.waitForTimeout(250);
+  await page.locator('.customer-filter-form').getByRole('link', { name: 'Reset' }).click();
+  await page.waitForTimeout(250);
+  if (await searchInput.inputValue() !== '') fail('customer filter reset did not clear the visible search control');
+}
+
 async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void> {
   await page.setViewportSize(input.viewport === 'desktop' ? { width: 1366, height: 900 } : { width: 390, height: 844 });
   if (input.hash !== undefined) {
     await page.evaluate((hash) => { window.location.hash = hash; }, input.hash);
   }
-  await page.getByText(input.expectedText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText(input.expectedText, { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 10000 });
   for (const preparation of input.preparations) {
     if (preparation.fillLabel !== undefined) {
       await page.getByLabel(preparation.fillLabel).fill(preparation.fillValue ?? '');
@@ -439,7 +617,7 @@ async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void
       await target.waitFor({ state: 'visible', timeout: 10000 });
       await target.click();
     }
-    await page.getByText(preparation.thenVisibleText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+    await page.getByText(preparation.thenVisibleText, { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 10000 });
   }
   await settle(page);
   for (const text of input.visibleText) {
@@ -517,6 +695,11 @@ async function main(): Promise<void> {
     await page.getByLabel('ID lokasi').fill('1');
     await page.getByRole('button', { name: 'Buat owner pertama' }).click();
     await page.getByText('Scan item pertama untuk mulai transaksi.').waitFor({ state: 'visible', timeout: 10000 });
+
+    log('capturing interactive customer master/type/tier/contact journey');
+    await captureCustomerJourney(page);
+    await page.evaluate(() => { window.location.hash = '#/kasir'; });
+    await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
 
     const specErrors = validateSmokeSurfaceSpecs(smokeSurfaceSpecs);
     if (specErrors.length > 0) throw new Error(`invalid browser QA smoke plan: ${specErrors.join('; ')}`);

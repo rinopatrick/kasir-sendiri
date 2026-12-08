@@ -1,8 +1,9 @@
 import type { FormEvent } from 'react';
-import { rupiahExactMinor } from '../../format.ts';
-import type { CustomerAdminSummary, CustomerTier, CustomerType } from '../../customer-api.ts';
+import { rupiahAccountingMinor } from '../../format.ts';
+import type { CustomerAdminSummary, CustomerCreditEvaluationResult, CustomerTier, CustomerType } from '../../customer-api.ts';
 import { customerDuplicateReasonLabel, customerEditableNullableText, customerSearchFromRoute, customerStatusLabel, type CustomerDetailTab, type CustomerRouteFilters } from '../customer-model.ts';
 import { ContactPersonsPanel } from './ContactPersonsPanel.tsx';
+import { CreditEvaluationPanel } from './CreditEvaluationPanel.tsx';
 import { CreditPolicyEditor } from './CreditPolicyEditor.tsx';
 import { EffectivePolicyPanel } from './EffectivePolicyPanel.tsx';
 import { ManualHoldPanel } from './ManualHoldPanel.tsx';
@@ -25,11 +26,14 @@ export function CustomerDetail(props: {
   canWrite: boolean;
   canWritePolicy: boolean;
   canWriteHold: boolean;
+  canCreateEvaluation: boolean;
   busy: boolean;
+  evaluationResult: CustomerCreditEvaluationResult | null;
   onUpdate(input: Record<string, unknown>): void;
   onSaveContact(input: Record<string, unknown>): Promise<boolean>;
   onSavePolicy(input: Record<string, unknown>): Promise<boolean>;
   onSaveHold(input: Record<string, unknown>): Promise<boolean>;
+  onEvaluate(input: Record<string, unknown>): Promise<boolean>;
 }) {
   const { summary } = props;
   function href(tab: CustomerDetailTab): string {
@@ -70,7 +74,7 @@ export function CustomerDetail(props: {
     {props.tab === 'kontak' && <ContactPersonsPanel summary={summary} canWrite={props.canWrite} busy={props.busy} onSave={props.onSaveContact} />}
 
     {props.tab === 'kredit' && <div className="customer-policy-stack"><section className="customer-card"><h2>Kredit dan exposure</h2>
-      <dl className="customer-facts"><div><dt>Status kredit</dt><dd>{summary.creditPolicy.creditEnabled ? 'Kredit aktif' : 'Kredit nonaktif'}</dd></div><div><dt>Default tempo</dt><dd>{summary.creditPolicy.defaultDueDays === null ? 'Mengikuti kebijakan' : `${summary.creditPolicy.defaultDueDays} hari`}</dd></div><div><dt>Exposure</dt><dd>{summary.exposure.status === 'exact' && summary.exposure.outstandingAmountMinor !== null ? rupiahExactMinor(summary.exposure.outstandingAmountMinor) : 'Belum tersedia'}</dd></div><div><dt>Dokumen terbuka</dt><dd>{summary.exposure.openDocumentCount ?? 'Belum tersedia'}</dd></div><div><dt>Maks. overdue</dt><dd>{summary.exposure.maxOverdueDays ?? 'Belum tersedia'}</dd></div><div><dt>Per tanggal</dt><dd>{summary.exposure.asOfBusinessDate ?? 'Belum tersedia'}</dd></div></dl>
+      <dl className="customer-facts"><div><dt>Status kredit</dt><dd>{summary.creditPolicy.creditEnabled ? 'Kredit aktif' : 'Kredit nonaktif'}</dd></div><div><dt>Default tempo</dt><dd>{summary.creditPolicy.defaultDueDays === null ? 'Mengikuti kebijakan' : `${summary.creditPolicy.defaultDueDays} hari`}</dd></div><div><dt>Exposure</dt><dd>{summary.exposure.status === 'exact' && summary.exposure.outstandingAmountMinor !== null ? rupiahAccountingMinor(summary.exposure.outstandingAmountMinor) : 'Belum tersedia'}</dd></div><div><dt>Dokumen terbuka</dt><dd>{summary.exposure.openDocumentCount ?? 'Belum tersedia'}</dd></div><div><dt>Maks. overdue</dt><dd>{summary.exposure.maxOverdueDays ?? 'Belum tersedia'}</dd></div><div><dt>Per tanggal</dt><dd>{summary.exposure.asOfBusinessDate ?? 'Belum tersedia'}</dd></div></dl>
       {summary.exposure.status === 'unavailable' && <p className="form-note">Exposure piutang belum tersedia. Nilai null berarti tidak diketahui, bukan nol.</p>}
     </section>
       <EffectivePolicyPanel effectivePolicy={summary.effectivePolicy} />
@@ -83,7 +87,7 @@ export function CustomerDetail(props: {
 
     {props.tab === 'hold' && <ManualHoldPanel key={`${summary.id}-${summary.creditPolicy.version ?? 0}`} summary={summary} canWriteHold={props.canWriteHold} busy={props.busy} onSave={props.onSaveHold} />}
 
-    {props.tab === 'evaluasi' && <section className="customer-card"><h2>Evaluasi kredit</h2><p>Evaluasi transaksi tetap dilakukan server-side pada flow penjualan kredit. Layar ini menampilkan policy efektif sebagai referensi, bukan mengubah keputusan finansial.</p><pre className="customer-policy-preview">{JSON.stringify(summary.effectivePolicy, null, 2)}</pre></section>}
+    {props.tab === 'evaluasi' && <CreditEvaluationPanel key={summary.id} summary={summary} canCreateEvaluation={props.canCreateEvaluation} busy={props.busy} result={props.evaluationResult} onEvaluate={props.onEvaluate} />}
     {props.tab === 'audit' && <section className="customer-card"><h2>Audit dan metadata</h2><dl className="customer-facts"><div><dt>Hold diset oleh</dt><dd>{summary.holdMetadata.setByUserId ?? '—'}</dd></div><div><dt>Hold diset pada</dt><dd>{summary.holdMetadata.setAt ?? '—'}</dd></div><div><dt>Hold diubah pada</dt><dd>{summary.holdMetadata.updatedAt ?? '—'}</dd></div></dl><p className="form-note">Event perubahan master dicatat server-side di audit trail. Gunakan modul Audit untuk penelusuran lintas objek bila akun memiliki izin.</p></section>}
   </section>;
 }

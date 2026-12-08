@@ -625,6 +625,25 @@ async function captureCustomerJourney(page: Page): Promise<void> {
     name: 'customer-policy-customer-editor-lineage', viewport: 'mobile',
     visibleText: ['Kredit dan exposure', 'Kebijakan efektif dan lineage', 'Override kebijakan customer', 'sumber customer', 'Rp1.250.000,50'],
   });
+
+  await page.getByRole('tab', { name: 'Evaluasi' }).click();
+  await page.getByRole('heading', { name: 'Evaluasi kredit proyeksi' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByLabel('Nominal pembiayaan').fill('100.000,00');
+  await page.getByLabel('Tanggal transaksi').fill('2026-01-20');
+  await page.getByLabel('Tanggal jatuh tempo').fill('2026-02-10');
+  await page.getByLabel('Hash dokumen sumber').fill('a'.repeat(64));
+  await page.getByRole('button', { name: 'Evaluasi proyeksi kredit' }).click();
+  await page.getByText('Evaluasi kredit tersimpan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByText('Hasil evaluasi terakhir', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await captureNamedSurface(page, {
+    name: 'customer-credit-evaluation-exact-exposure', viewport: 'desktop',
+    visibleText: ['Evaluasi kredit proyeksi', 'Exposure saat ini', 'Butuh approval override', 'Rp100.000,00', 'Kredit pelanggan belum diaktifkan.', 'Hash input', 'Hash policy', 'Sumber limit'],
+  });
+  await captureNamedSurface(page, {
+    name: 'customer-credit-evaluation-exact-exposure', viewport: 'mobile',
+    visibleText: ['Evaluasi kredit proyeksi', 'Exposure saat ini', 'Butuh approval override', 'Rp100.000,00', 'Kredit pelanggan belum diaktifkan.', 'Hash input'],
+  });
+
   await page.getByRole('tab', { name: 'Hold' }).click();
   await page.getByRole('heading', { name: 'Manual hold' }).waitFor({ state: 'visible', timeout: 10000 });
   await page.getByLabel('Alasan manual hold').fill('Browser QA menahan kredit sementara untuk review dokumen');

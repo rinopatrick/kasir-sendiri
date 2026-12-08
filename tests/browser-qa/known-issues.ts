@@ -26,14 +26,6 @@ export interface KnownProductIssueInput {
 }
 
 export const knownProductIssues: readonly KnownProductIssue[] = [
-  {
-    surface: 'transfer',
-    viewport: 'mobile',
-    kind: 'horizontal-overflow',
-    messageIncludes: 'scrollWidth',
-    reference: 'browser-qa-audit-2026-12 F3',
-    note: 'Transfer dense-table is rendered without a scroll region and overflows the 390px mobile page even when empty; product fix is owned outside the test-infrastructure lane.',
-  },
 ];
 
 export function matchKnownProductIssue(

@@ -67,6 +67,17 @@ Safe-integer JS numbers are accepted only because legacy artifacts already exist
 4. if only legacy is present, the resolution preserves provenance as `legacy` and must be treated as transitional, not canonical evidence;
 5. if neither is present, callers either receive `undefined` or fail closed when `required: true`.
 
+## Transitional response provenance (`exactStatus`)
+
+Exact response fields are meaningful only together with their per-field `exactStatus` metadata. `exactStatus` is provenance metadata, not a new exact scalar representation and not an expansion of the frozen exact wire-value field matrix:
+
+- `exact`: the value is read from exact storage/evidence, including exact input that was accepted at the boundary and preserved in exact storage/evidence;
+- `legacy_only`: no exact authority exists for the stored row; any exact-shaped value beside it is a lossless transitional compatibility projection from legacy data and must not drive exact financial decisions;
+- `dirty_legacy`: no exact authority exists and the legacy value cannot even be represented at the frozen target scale, so the exact-shaped projection is omitted while the legacy row remains readable;
+- `unavailable`: the value itself is absent/not applicable.
+
+When exact storage/evidence exists, response projection must prefer it over the legacy REAL companion. Legacy REAL remains compatibility-only. Silent omission of exact availability is not permitted: clients that make exact decisions must require `exactStatus[field] === 'exact'` rather than testing only whether the exact-shaped field is present.
+
 ## Remaining owner/orchestrator gates
 
 This slice deliberately leaves these decisions and integrations open:

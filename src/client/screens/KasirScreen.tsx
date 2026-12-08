@@ -13,8 +13,14 @@ function amountMinorInput(value: string): string | null {
   try { return optionalIdrInputToMinorString(value); } catch { return null; }
 }
 
-function exactMinorLabel(value: string | null | undefined): string {
-  return value === null || value === undefined ? '—' : rupiahExactMinor(value);
+function exactAwareMinorLabel(value: string | null | undefined, status: string | undefined): string {
+  if (value === null || value === undefined) return status === 'dirty_legacy' ? 'legacy dirty — exact tidak tersedia' : '—';
+  const formatted = rupiahExactMinor(value);
+  return status === 'exact' ? formatted : `legacy-only ${formatted}`;
+}
+
+function openingFloatLabel(session: DrawerSession): string {
+  return exactAwareMinorLabel(session.openingFloatMinor, session.exactStatus?.openingFloatMinor);
 }
 
 export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap; onPosted: () => void; me: AuthMe }) {
@@ -160,7 +166,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
       </div>}
       {panel.kind === 'close-form' && session !== null && <form className="drawer-form" onSubmit={closeDrawer}>
         <span><strong>Sesi laci</strong> #{session.sessionId} · {activeLocationName} · {session.cashierId}</span>
-        <span>Modal awal <strong>{exactMinorLabel(session.openingFloatMinor)}</strong></span>
+        <span>Modal awal <strong>{openingFloatLabel(session)}</strong></span>
         <label>Hitung fisik<input inputMode="decimal" value={countedCash} onChange={(event) => setCountedCash(event.target.value)} required /></label>
         <button type="submit" disabled={posting || countedCash.trim() === ''}>Tutup Laci</button>
       </form>}
@@ -177,7 +183,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
         <strong>Sesi laci belum dibuka</strong>
         <span className="muted">Akun ini tidak punya izin membuka laci.</span>
       </div>}
-      {closeReport && <p className="close-report" role="status">Laci #{closeReport.sessionId} tutup: seharusnya <strong>{exactMinorLabel(closeReport.expectedCashMinor)}</strong>, hitung fisik <strong>{exactMinorLabel(closeReport.countedCashMinor)}</strong>, selisih <strong>{exactMinorLabel(closeReport.differenceMinor)}</strong>.</p>}
+      {closeReport && <p className="close-report" role="status">Laci #{closeReport.sessionId} tutup: seharusnya <strong>{exactAwareMinorLabel(closeReport.expectedCashMinor, closeReport.exactStatus?.expectedCashMinor)}</strong>, hitung fisik <strong>{exactAwareMinorLabel(closeReport.countedCashMinor, closeReport.exactStatus?.countedCashMinor)}</strong>, selisih <strong>{exactAwareMinorLabel(closeReport.differenceMinor, closeReport.exactStatus?.differenceMinor)}</strong>.</p>}
     </section>
 
     {error && <p className="error-banner" role="alert">{error}</p>}

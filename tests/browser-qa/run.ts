@@ -340,9 +340,13 @@ async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void
   }
   await page.getByText(input.expectedText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
   for (const preparation of input.preparations) {
-    const target = page.getByRole(preparation.role, { name: preparation.name, exact: preparation.exact ?? false }).first();
-    await target.waitFor({ state: 'visible', timeout: 10000 });
-    await target.click();
+    if (preparation.fillLabel !== undefined) {
+      await page.getByLabel(preparation.fillLabel).fill(preparation.fillValue ?? '');
+    } else {
+      const target = page.getByRole(preparation.role, { name: preparation.name, exact: preparation.exact ?? false }).first();
+      await target.waitFor({ state: 'visible', timeout: 10000 });
+      await target.click();
+    }
     await page.getByText(preparation.thenVisibleText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
   }
   await settle(page);

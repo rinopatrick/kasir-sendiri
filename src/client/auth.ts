@@ -16,7 +16,7 @@ export interface AuthStateInput {
 export type AuthShellState = 'loading' | 'setup' | 'login' | 'authenticated';
 
 export interface ClientModule {
-  href: '#/kasir' | '#/stok' | '#/transfer' | '#/admin/users' | '#/admin/roles' | '#/admin/policies' | '#/admin/devices' | '#/approvals' | '#/audit' | '#/piutang' | '#/akuntansi' | '#/admin/backup' | '#/admin/attachments';
+  href: '#/kasir' | '#/stok' | '#/transfer' | '#/admin/users' | '#/admin/roles' | '#/admin/policies' | '#/admin/devices' | '#/approvals' | '#/audit' | '#/piutang' | '#/akuntansi' | '#/admin/backup' | '#/admin/attachments' | '#/opname';
   label: string;
   permissions: readonly string[];
 }
@@ -24,6 +24,7 @@ export interface ClientModule {
 export const CLIENT_MODULES: readonly ClientModule[] = Object.freeze([
   Object.freeze({ href: '#/kasir' as const, label: 'Kasir', permissions: Object.freeze(['sale.create', 'drawer.open', 'drawer.close', 'drawer.read']) }),
   Object.freeze({ href: '#/stok' as const, label: 'Stok', permissions: Object.freeze(['inventory.stock.read', 'inventory.movement.read']) }),
+  Object.freeze({ href: '#/opname' as const, label: 'Opname', permissions: Object.freeze(['inventory.opname.read', 'inventory.opname.create', 'inventory.opname.count', 'inventory.opname.review', 'inventory.opname.post', 'inventory.opname.cancel']) }),
   Object.freeze({ href: '#/transfer' as const, label: 'Transfer', permissions: Object.freeze(['inventory.transfer.read', 'inventory.transfer.create']) }),
   Object.freeze({ href: '#/piutang' as const, label: 'Piutang', permissions: Object.freeze(['piutang.reminder.view']) }),
   Object.freeze({ href: '#/admin/users' as const, label: 'Pengguna', permissions: Object.freeze(['auth.user.read']) }),

@@ -5,7 +5,10 @@ export interface SmokeClickPreparation {
   role: SmokeAriaRole;
   name: string;
   exact?: boolean;
+  fillLabel?: string;
+  fillValue?: string;
   thenVisibleText: string;
+  transient?: boolean;
 }
 
 export interface SmokeSurfaceSpec {
@@ -47,6 +50,48 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     expectedText: 'Kartu Stok',
     visibleText: ['Stok', 'Kartu Stok', 'SP-59', 'buku tulis 38 lembar', 'Klik angka stok untuk membuka kartu stok.'],
     viewports: desktopOnly,
+  },
+  {
+    name: 'opname',
+    hash: '#/opname',
+    expectedText: 'Stock Opname',
+    visibleText: ['Stock Opname', 'Qty exact scale-6; kosong bukan nol.', 'Belum ada sesi opname.', 'Sesi baru'],
+    viewports: bothViewports,
+    focusCheck: true,
+  },
+  {
+    name: 'opname-count',
+    hash: '#/opname',
+    expectedText: 'Stock Opname',
+    visibleText: ['Hitung', 'Setujui review', 'Buku', 'Variance', 'in_review', 'Alasan review', 'Catatan/alasan review', 'Recount', 'Terima', 'Exclude'],
+    viewports: bothViewports,
+    prepareOnce: true,
+    preparations: [
+      { role: 'button', name: 'Sesi baru', thenVisibleText: 'Buat draft', transient: true },
+      { role: 'button', name: 'Buat draft', exact: true, thenVisibleText: 'Aktifkan', transient: true },
+      { role: 'button', name: 'Aktifkan', exact: true, thenVisibleText: 'Kirim review', transient: true },
+      { role: 'button', name: '', fillLabel: 'Qty hitung BUKU-38', fillValue: '1', thenVisibleText: 'Hitung', transient: true },
+      { role: 'button', name: 'Simpan hitungan BUKU-38', thenVisibleText: 'terkirim 1', transient: true },
+      { role: 'button', name: '', fillLabel: 'Qty hitung SP-59', fillValue: '0', thenVisibleText: 'Hitung', transient: true },
+      { role: 'checkbox', name: 'Konfirmasi nol SP-59', thenVisibleText: 'Hitung', transient: true },
+      { role: 'button', name: 'Simpan hitungan SP-59', thenVisibleText: 'terkirim 0', transient: true },
+      { role: 'button', name: 'Kirim review', exact: true, thenVisibleText: 'Setujui review' },
+    ],
+  },
+  {
+    name: 'opname-approval-handoff',
+    hash: '#/opname',
+    expectedText: 'Stock Opname',
+    visibleText: ['Approval posting opname', 'Hash review', 'Total variance', 'Permintaan approval belum dapat dikonfirmasi server', 'approved', 'Posting'],
+    viewports: bothViewports,
+    prepareOnce: true,
+    preparations: [
+      { role: 'button', name: 'Exclude BUKU-38', thenVisibleText: 'Baris dikecualikan.', transient: true },
+      { role: 'button', name: 'Terima SP-59', thenVisibleText: 'Baris diterima.', transient: true },
+      { role: 'button', name: 'Setujui review', exact: true, thenVisibleText: 'Posting', transient: true },
+      { role: 'button', name: '', fillLabel: 'Alasan posting atau pembatalan', fillValue: 'Posting opname QA', thenVisibleText: 'Hitung', transient: true },
+      { role: 'button', name: 'Posting', exact: true, thenVisibleText: 'Permintaan approval belum dapat dikonfirmasi server' },
+    ],
   },
   {
     name: 'transfer',
@@ -156,9 +201,9 @@ export function validateSmokeSurfaceSpecs(specs: readonly SmokeSurfaceSpec[]): s
       viewportPairs.add(pair);
     }
     for (const preparation of spec.preparations ?? []) {
-      if (preparation.name.trim() === '') errors.push(`${spec.name}: preparation name must be non-empty`);
+      if (preparation.fillLabel === undefined && preparation.name.trim() === '') errors.push(`${spec.name}: preparation name must be non-empty`);
       if (preparation.thenVisibleText.trim() === '') errors.push(`${spec.name}: preparation thenVisibleText must be non-empty`);
-      if (!spec.visibleText.includes(preparation.thenVisibleText)) {
+      if (preparation.transient !== true && !spec.visibleText.includes(preparation.thenVisibleText)) {
         errors.push(`${spec.name}: preparation thenVisibleText must also appear in visibleText (${preparation.thenVisibleText})`);
       }
     }

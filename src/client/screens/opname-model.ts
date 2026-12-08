@@ -21,7 +21,7 @@ export function countInputProblem(value: string, zeroConfirmed: boolean): 'missi
 export function opnameCapabilities(permissions: readonly string[]): OpnameCapabilities {
   const has = (key: string) => permissions.includes(key);
   return {
-    read: has('inventory.opname.read') || has('inventory.opname.create') || has('inventory.opname.count') || has('inventory.opname.review') || has('inventory.opname.post'),
+    read: has('inventory.opname.read'),
     create: has('inventory.opname.create'), count: has('inventory.opname.count'), review: has('inventory.opname.review'),
     post: has('inventory.opname.post'), cancel: has('inventory.opname.cancel'),
   };
@@ -37,13 +37,24 @@ export function visibleBookkeeping(line: OpnameLine, countMode: string, stockRea
 }
 export function opnameErrorState(error: { code?: string } | null): 'unknown-network'|'conflict'|'approval-required'|'approval-invalid'|'forbidden'|'incomplete-count'|'invalid'|'generic' {
   if (error === null) return 'unknown-network';
-  if (error.code === 'stale_version' || error.code === 'opname_version_conflict' || error.code === 'invalid_state') return 'conflict';
+  if (error.code === 'stale_version' || error.code === 'opname_stale_version' || error.code === 'opname_version_conflict' || error.code === 'invalid_state' || error.code === 'opname_invalid_state') return 'conflict';
   if (error.code === 'approval_required') return 'approval-required';
   if (error.code === 'approval_invalid') return 'approval-invalid';
   if (error.code === 'forbidden') return 'forbidden';
   if (error.code === 'opname_incomplete_count') return 'incomplete-count';
   if (error.code === 'opname_count_invalid' || error.code === 'opname_count_scale_invalid' || error.code === 'invalid_request') return 'invalid';
   return 'generic';
+}
+export function opnameErrorCopy(error: { code?: string } | null, genericCopy: () => string): string {
+  const state = opnameErrorState(error);
+  if (state === 'unknown-network') return 'Hasil jaringan tidak diketahui. Jangan isi ulang qty; tekan simpan ulang agar idempotency key yang sama dipakai.';
+  if (state === 'conflict') return 'Versi sesi berubah. Muat ulang sesi sebelum melanjutkan.';
+  if (state === 'approval-required') return 'Posting membutuhkan persetujuan. Permintaan sudah disiapkan server; buka modul Persetujuan.';
+  if (state === 'approval-invalid') return `Approval tidak dapat dipakai: ${error instanceof Error ? error.message : 'status tidak valid'}. Periksa status approved/expired/rejected/cancelled dan payload exact sebelum posting ulang.`;
+  if (state === 'forbidden') return 'Server menolak aksi ini karena hak akses tidak cukup.';
+  if (state === 'incomplete-count') return 'Masih ada baris belum dihitung. Kosong bukan nol.';
+  if (state === 'invalid') return 'Qty harus desimal canonical tanpa tanda, maksimal 6 digit pecahan.';
+  return genericCopy();
 }
 export function countProgress(session: { lineCount: number; countedLineCount: number }): string {
   return `${session.countedLineCount}/${session.lineCount}`;

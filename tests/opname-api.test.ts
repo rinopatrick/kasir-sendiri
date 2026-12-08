@@ -10,6 +10,7 @@ import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-
 import { insertExactInventoryMovement } from '../src/opname/stock.ts';
 import { decideApproval, requestApproval } from '../src/identity/approvals.ts';
 import type { ActorContext } from '../src/identity/types.ts';
+import { opnameErrorCopy, opnameErrorState } from '../src/client/screens/opname-model.ts';
 
 function sha(value:string){return createHash('sha256').update(value,'utf8').digest('hex')}
 async function fixture(){
@@ -57,6 +58,8 @@ test('opname HTTP lifecycle uses exact strings and reaches approval-required pos
  assert.equal(active.status,200);assert.equal(active.json.status,'counting');assert.equal(active.json.version,2);
  const stale=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/activate`,{expectedSessionVersion:99},auth);
  assert.equal(stale.status,409);assert.equal(stale.json.code,'opname_stale_version');
+ assert.equal(opnameErrorState({code:stale.json.code}),'conflict');
+ assert.equal(opnameErrorCopy({code:stale.json.code},()=> 'fallback'),'Versi sesi berubah. Muat ulang sesi sebelum melanjutkan.');
  const count=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/counts`,{lineId:active.json.lines[0].id,countedQty:'10',note:'physical',idempotencyKey:'count-1',expectedSessionVersion:2},auth);
  assert.equal(count.status,201);assert.equal(count.json.countedQty,'10');assert.equal(count.json.bookQty,'10');assert.equal(typeof count.json.unitCostMinor,'string');
  const countReplay=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/counts`,{lineId:active.json.lines[0].id,countedQty:'10',note:'physical',idempotencyKey:'count-1',expectedSessionVersion:2},auth);
@@ -98,6 +101,49 @@ test('opname API enforces validation permission csrf pin remote and non-enumerat
  assert.equal(backofficeDetail.status,200);assert.equal(backofficeDetail.json.sessionId,created.json.sessionId);
  const badQty=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/counts`,{lineId:'opl_x',countedQty:'1.1234567',idempotencyKey:'badq',expectedSessionVersion:1},auth);
  assert.equal(badQty.status,400);assert.equal(badQty.json.code,'opname_count_scale_invalid');
+ await close(server);db.close();
+});
+
+
+test('opname role matrix keeps read exact while action permissions do not imply session read',async()=>{
+ const{db,server,port}=await fixture();const owner=seedIdentityActor(db,{userId:'owner',roleKey:'owner',locationId:1});const auth=authFor(db,owner);stock(db,owner);
+ const created=await call(port,'POST','/api/opname/sessions',{locationId:1,countMode:'blind',itemIds:[1,2],idempotencyKey:'matrix-create'},auth);assert.equal(created.status,201);
+ const active=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/activate`,{expectedSessionVersion:1},auth);assert.equal(active.status,200);
+ const[line1,line2]=active.json.lines;
+ const makeAuth=(userId:string,permissions:readonly string[])=>{const actor=seedIdentityActor(db,{userId,roleKey:null,locationId:1});for(const permission of permissions)rolePermission(db,actor.userId,permission);return authFor(db,actor)};
+ const readOnly=makeAuth('matrix-read',['inventory.opname.read']);
+ const countOnly=makeAuth('matrix-count',['inventory.opname.count']);
+ const reviewOnly=makeAuth('matrix-review',['inventory.opname.review']);
+ const postOnly=makeAuth('matrix-post',['inventory.opname.post']);
+ const countReview=makeAuth('matrix-count-review',['inventory.opname.count','inventory.opname.review']);
+ for(const[label,actorAuth,expected]of[['read-only',readOnly,200],['count-only',countOnly,403],['review-only',reviewOnly,403],['post-only',postOnly,403],['count+review',countReview,403]]as const){
+  const list=await call(port,'GET','/api/opname/sessions?locationId=1',undefined,actorAuth);
+  const detail=await call(port,'GET',`/api/opname/sessions/${created.json.sessionId}`,undefined,actorAuth);
+  assert.equal(list.status,expected,`${label} list`);assert.equal(detail.status,expected,`${label} detail`);
+  if(expected===200){assert.equal(detail.json.sessionId,created.json.sessionId)}else{assert.equal(list.json.code,'forbidden');assert.equal(detail.json.code,'forbidden')}
+ }
+ const readCount=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/counts`,{lineId:line1.id,countedQty:'10',idempotencyKey:'matrix-read-count',expectedSessionVersion:2},readOnly);
+ assert.equal(readCount.status,403);assert.equal(readCount.json.code,'forbidden');
+ const count1=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/counts`,{lineId:line1.id,countedQty:'10',idempotencyKey:'matrix-count-1',expectedSessionVersion:2},countOnly);
+ assert.equal(count1.status,201,JSON.stringify(count1.json));
+ const reviewCount=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/counts`,{lineId:line2.id,countedQty:'0',idempotencyKey:'matrix-review-count',expectedSessionVersion:2},reviewOnly);
+ assert.equal(reviewCount.status,403);assert.equal(reviewCount.json.code,'forbidden');
+ const count2=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/counts`,{lineId:line2.id,countedQty:'0',idempotencyKey:'matrix-count-2',expectedSessionVersion:2},countReview);
+ assert.equal(count2.status,201,JSON.stringify(count2.json));
+ const submitted=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/submit-review`,{expectedSessionVersion:2},countReview);
+ assert.equal(submitted.status,200,JSON.stringify(submitted.json));assert.equal(submitted.json.version,3);
+ const countDecision=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/lines/${line1.id}/decision`,{decision:'accept',expectedSessionVersion:3},countOnly);
+ assert.equal(countDecision.status,403);assert.equal(countDecision.json.code,'forbidden');
+ const reviewDecision=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/lines/${line1.id}/decision`,{decision:'accept',expectedSessionVersion:3},reviewOnly);
+ assert.equal(reviewDecision.status,200,JSON.stringify(reviewDecision.json));assert.equal(reviewDecision.json.version,4);
+ const comboDecision=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/lines/${line2.id}/decision`,{decision:'accept',expectedSessionVersion:4},countReview);
+ assert.equal(comboDecision.status,200,JSON.stringify(comboDecision.json));assert.equal(comboDecision.json.version,5);
+ const approved=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/approve-review`,{expectedSessionVersion:5},reviewOnly);
+ assert.equal(approved.status,200,JSON.stringify(approved.json));assert.equal(approved.json.version,6);
+ const countPost=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/post`,{expectedSessionVersion:6,idempotencyKey:'matrix-count-post',reason:'posting tanpa hak'},countOnly);
+ assert.equal(countPost.status,403);assert.equal(countPost.json.code,'forbidden');
+ const postAttempt=await call(port,'POST',`/api/opname/sessions/${created.json.sessionId}/post`,{expectedSessionVersion:6,idempotencyKey:'matrix-post',reason:'posting sesuai hak'},postOnly);
+ assert.equal(postAttempt.status,409,JSON.stringify(postAttempt.json));assert.equal(postAttempt.json.code,'approval_required');
  await close(server);db.close();
 });
 

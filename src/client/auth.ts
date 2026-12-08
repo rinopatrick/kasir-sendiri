@@ -24,7 +24,7 @@ export interface ClientModule {
 export const CLIENT_MODULES: readonly ClientModule[] = Object.freeze([
   Object.freeze({ href: '#/kasir' as const, label: 'Kasir', permissions: Object.freeze(['sale.create', 'drawer.open', 'drawer.close', 'drawer.read']) }),
   Object.freeze({ href: '#/stok' as const, label: 'Stok', permissions: Object.freeze(['inventory.stock.read', 'inventory.movement.read']) }),
-  Object.freeze({ href: '#/opname' as const, label: 'Opname', permissions: Object.freeze(['inventory.opname.read', 'inventory.opname.create', 'inventory.opname.count', 'inventory.opname.review', 'inventory.opname.post', 'inventory.opname.cancel']) }),
+  Object.freeze({ href: '#/opname' as const, label: 'Opname', permissions: Object.freeze(['inventory.opname.read']) }),
   Object.freeze({ href: '#/transfer' as const, label: 'Transfer', permissions: Object.freeze(['inventory.transfer.read', 'inventory.transfer.create']) }),
   Object.freeze({ href: '#/piutang' as const, label: 'Piutang', permissions: Object.freeze(['piutang.reminder.view']) }),
   Object.freeze({ href: '#/pelanggan' as const, label: 'Pelanggan', permissions: Object.freeze(['customer.read']) }),

@@ -107,14 +107,18 @@ const BACKUP_CAPABILITY_BY_PERMISSION: Readonly<Record<BackupServicePermission, 
   'backup.restore': 'restore',
 });
 
-function authorize(db: DatabaseSync, actor: ActorContext, permission: BackupServicePermission, action: string): void {
+function authorizeCapability(db: DatabaseSync, actor: ActorContext, capability: BackupCapability, action: string): void {
   try {
-    assertBackupCapability(db, actor, BACKUP_CAPABILITY_BY_PERMISSION[permission]);
+    assertBackupCapability(db, actor, capability);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     writeBackupAuditEvent(db, { actor, action, outcome: 'denied', reason });
     fail('permission_denied', reason);
   }
+}
+
+function authorize(db: DatabaseSync, actor: ActorContext, permission: BackupServicePermission, action: string): void {
+  authorizeCapability(db, actor, BACKUP_CAPABILITY_BY_PERMISSION[permission], action);
 }
 function installationId(db: DatabaseSync): string {
   const row = db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
@@ -168,9 +172,9 @@ function withEvidenceTransaction<T>(db: DatabaseSync, work: () => T): T {
 }
 
 export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options: { backupRoot: string; kind?: string; appVersion: string }): BackupRecord {
-  authorize(db, actor, 'backup.create', 'backup.create');
   const kind = options.kind ?? 'manual';
   if (!['manual', 'scheduled', 'pre_update', 'pre_restore', 'drill'].includes(kind)) fail('invalid_backup_kind', `invalid backup kind: ${kind}`);
+  authorizeCapability(db, actor, kind === 'scheduled' ? 'automatic_create' : 'manual_create', 'backup.create');
   const id = randomUUID();
   const installId = installationId(db);
   const createdAt = nowIso();

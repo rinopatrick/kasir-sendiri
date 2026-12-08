@@ -119,7 +119,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
   { key: 'backup.copy', description: 'Create tracked local working copies of a backup.', status: 'active', remoteRestricted: true },
   { key: 'backup.drill', description: 'Run non-production restore-file drills.', status: 'active', remoteRestricted: true },
   { key: 'backup.restore', description: 'Prepare restore incarnations and continuity controls.', status: 'active', remoteRestricted: true },
-  { key: 'backup.retention_hold', description: 'Apply or release owner-controlled backup retention and investigation holds.', status: 'active', remoteRestricted: true },
+  { key: 'backup.retention_hold', description: 'Apply or release owner-controlled backup retention and investigation holds.', status: 'reserved-future', remoteRestricted: true },
   { key: 'backup.export', description: 'Export backup bytes off-device.', status: 'reserved-future', remoteRestricted: true },
 ]);
 
@@ -606,7 +606,13 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     category: 'domain',
     surface: 'domain:piutang.opening.import',
     permission: 'piutang.opening.import',
-    justification: 'Opening receivable import creates financial subledger facts from cutover evidence and requires exact domain authorization independent of route shape.',
+    justification: 'Opening receivable import creates financial subledger facts from cutover evidence; its commit orchestration also enters the separately enforced accounting.cutover.post posting surface and consumes a one-time approval.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:piutang.opening.import.approval-consume',
+    permission: 'approval.request',
+    justification: 'Opening receivable commit consumes a payload-bound one-time approval inside the atomic posting transaction; this makes the approval.request enforcement surface explicit in the migration composite.',
   },
   {
     category: 'domain',
@@ -705,28 +711,10 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     justification: 'Backup inventory metadata can expose storage paths and recovery posture and requires exact authorization.',
   },
   {
-    category: 'domain',
-    surface: 'domain:backup.retention-hold',
-    permission: 'backup.retention_hold',
-    justification: 'Retention and investigation holds control backup deletion resistance and are owner-only audited actions.',
-  },
-  {
-    category: 'domain',
-    surface: 'domain:backup.catalog-orchestration',
-    permission: 'backup.verify',
-    justification: 'Catalog authenticity orchestration appends and verifies backup provenance evidence without exporting backup bytes.',
-  },
-  {
-    category: 'domain',
-    surface: 'domain:backup.copy-orchestration',
-    permission: 'backup.copy',
-    justification: 'Approved encrypted copy orchestration replicates protected packages only to registered owner-approved local media.',
-  },
-  {
     category: 'system-process',
     surface: 'process:backup.scheduler',
     permission: null,
-    justification: 'Fixed non-login service:backup.scheduler principal; the backup capability matrix permits only automatic creation and approved encrypted package copy writes.',
+    justification: 'Fixed non-login service:backup.scheduler principal; the implemented backup capability matrix currently permits only automatic creation. Approved encrypted package copy writes remain reserved until copy orchestration exists.',
   },
   {
     category: 'system-process',

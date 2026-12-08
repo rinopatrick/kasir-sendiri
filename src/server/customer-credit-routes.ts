@@ -5,6 +5,7 @@ import { commitCustomerMerge, previewCustomerMerge } from '../customer-credit/me
 import { createCustomer, evaluateCustomerCredit, getCustomerDetail, getEffectiveCreditPolicy, getGlobalCreditPolicy, listCustomerTiers, listCustomerTypes, listCustomers, saveContactPerson, saveCustomerTier, saveCustomerType, updateCustomerType, ManualHoldApprovalRequiredError, setManualHold, updateCreditPolicy, updateCustomer, updateGlobalCreditPolicy, updateTierCreditPolicy } from '../customer-credit/service.ts';
 import { openReceivablesForPolicy } from '../receivables/exposure.ts';
 import { getCustomerReceivableExposure } from '../receivables/read-models.ts';
+import { approvalConflictCode } from './approval-conflict.ts';
 import { ApiError, type RouteContext, type RouteDefinition } from './router.ts';
 
 function actor(context: RouteContext) {
@@ -23,14 +24,14 @@ function handle<T>(work: () => T): T {
   try { return work(); } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof ManualHoldApprovalRequiredError) {
-      throw new ApiError(409, 'approval_required', 'approval required', {
+      throw new ApiError(403, 'APPROVAL_REQUIRED', 'approval required', {
         approvalRequest: { actionType: 'customer.credit_hold.write', reason: error.approvalPayload.reason, payload: error.approvalPayload },
       });
     }
     if (error instanceof Error) {
       if (error.message === 'manual hold policy denied') throw new ApiError(403, 'policy_denied', 'manual hold policy denied');
-      if (error.message === 'approval payload mismatch') throw new ApiError(409, 'approval_payload_mismatch', 'approval payload mismatch');
-      if (error.message.startsWith('approval') || error.message.includes('approval ')) throw new ApiError(409, 'approval_invalid', error.message);
+      const approvalCode = approvalConflictCode(error.message);
+      if (approvalCode !== null) throw new ApiError(409, approvalCode, error.message);
       if (error.message === 'access denied') throw new ApiError(403, 'forbidden', 'access denied');
       if (error.message === 'customer not found') throw new ApiError(404, 'not_found', 'customer not found');
       if (/unique|already exists|terminal|conflict/i.test(error.message)) throw new ApiError(409, 'conflict', 'resource conflict');

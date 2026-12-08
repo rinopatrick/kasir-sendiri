@@ -259,6 +259,7 @@ export function humanizeApiError(error: unknown, fallback = 'Terjadi kesalahan. 
       return 'Password akun ini wajib diganti sebelum memakai modul lain.';
     case 'reauthentication_failed':
       return 'Password konfirmasi tidak cocok.';
+    case 'APPROVAL_REQUIRED':
     case 'approval_required':
       return `Aksi ini membutuhkan approval. ${draftNote}`;
     case 'approval_invalid':

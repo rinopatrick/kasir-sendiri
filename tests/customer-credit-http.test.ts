@@ -69,8 +69,8 @@ test('customer policy hold and evaluation routes wire actor-derived service oper
     assert.equal(policy.json.creditEnabled, true);
     const holdInput = { active: true, reason: 'dokumen kurang' };
     const holdRequired = await call(port, 'POST', `/api/customers/${id}/hold`, holdInput, auth);
-    assert.equal(holdRequired.status, 409);
-    assert.equal(holdRequired.json.code, 'approval_required');
+    assert.equal(holdRequired.status, 403);
+    assert.equal(holdRequired.json.code, 'APPROVAL_REQUIRED');
     assert.equal(holdRequired.json.approvalRequest.actionType, 'customer.credit_hold.write');
     assert.equal(holdRequired.json.approvalRequest.payload.customerId, id);
     assert.equal(holdRequired.json.approvalRequest.payload.policyVersion, 2);
@@ -82,7 +82,7 @@ test('customer policy hold and evaluation routes wire actor-derived service oper
     const decided = decideApproval(db, approver, requested.json.approval.id, 'approve', 'hold disetujui');
     assert.ok(decided.code);
     const replayWithoutEvidence = await call(port, 'POST', `/api/customers/${id}/hold`, holdInput, auth);
-    assert.equal(replayWithoutEvidence.status, 409);
+    assert.equal(replayWithoutEvidence.status, 403);
     const hold = await call(port, 'POST', `/api/customers/${id}/hold`, { ...holdInput, approval: { approvalId: requested.json.approval.id, code: decided.code } }, auth);
     assert.equal(hold.status, 200);
     assert.equal(hold.json.holdActive, true);
@@ -99,6 +99,54 @@ test('customer policy hold and evaluation routes wire actor-derived service oper
     }, auth);
     assert.equal(bad.status, 400);
     assert.equal(bad.json.code, 'validation');
+  } finally { await close(server); db.close(); }
+});
+
+
+test('manual hold approval failures reuse the central machine-readable conflict contract', async () => {
+  const { db, server, port } = await fixture();
+  try {
+    const auth = await ownerAuth(port);
+    const created = await call(port, 'POST', '/api/customers/inline', { displayName: 'Hold Error Contract' }, auth);
+    const id = created.json.id;
+    const input = { active: true, reason: 'dokumen kurang' };
+    const approver = seedIdentityActor(db, { userId: 'owner-hold-error-approver', roleKey: 'owner', locationId: 1 });
+    async function approvedHoldEvidence(reason = input.reason) {
+      const required = await call(port, 'POST', `/api/customers/${id}/hold`, { ...input, reason }, auth);
+      assert.equal(required.status, 403);
+      assert.equal(required.json.code, 'APPROVAL_REQUIRED');
+      const requested = await call(port, 'POST', '/api/approvals', required.json.approvalRequest, auth);
+      assert.equal(requested.status, 201);
+      const decided = decideApproval(db, approver, requested.json.approval.id, 'approve', 'hold disetujui');
+      assert.ok(decided.code);
+      return { approvalId: requested.json.approval.id, code: decided.code };
+    }
+    async function postHold(approval: { approvalId: string; code: string }, reason = input.reason) {
+      return call(port, 'POST', `/api/customers/${id}/hold`, { ...input, reason, approval }, auth);
+    }
+
+    const consumed = await approvedHoldEvidence();
+    db.prepare("UPDATE approvals SET status = 'consumed', consumed_at = ? WHERE id = ?").run(new Date().toISOString(), consumed.approvalId);
+    const consumedResponse = await postHold(consumed);
+    assert.equal(consumedResponse.status, 409);
+    assert.equal(consumedResponse.json.code, 'approval_consumed');
+
+    const expired = await approvedHoldEvidence();
+    db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(new Date(Date.now() - 1000).toISOString(), expired.approvalId);
+    const expiredResponse = await postHold(expired);
+    assert.equal(expiredResponse.status, 409);
+    assert.equal(expiredResponse.json.code, 'approval_expired');
+
+    const locked = await approvedHoldEvidence();
+    db.prepare('UPDATE approvals SET wrong_attempts = 5 WHERE id = ?').run(locked.approvalId);
+    const lockedResponse = await postHold(locked);
+    assert.equal(lockedResponse.status, 409);
+    assert.equal(lockedResponse.json.code, 'approval_locked');
+
+    const mismatched = await approvedHoldEvidence();
+    const mismatchResponse = await postHold(mismatched, 'alasan berbeda');
+    assert.equal(mismatchResponse.status, 409);
+    assert.equal(mismatchResponse.json.code, 'approval_mismatch');
   } finally { await close(server); db.close(); }
 });
 

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
-import { createCustomer, saveContactPerson, setManualHold, updateCreditPolicy } from '../src/customer-credit/service.ts';
+import { setManualHoldWithApproval } from './helpers/manual-hold-approval.ts';
+import { createCustomer, saveContactPerson, updateCreditPolicy } from '../src/customer-credit/service.ts';
 import { getCustomerAdminSummary } from '../src/customer-credit/read-models.ts';
 
 function fixture() {
@@ -24,7 +25,7 @@ test('admin summary redacts sensitive fields by capability and defaults exposure
     notes: 'catatan internal kontak',
   });
   updateCreditPolicy(db, admin, customer.id, { creditNotes: 'catatan internal kredit' });
-  setManualHold(db, admin, customer.id, { active: true, reason: 'alasan hold internal', validUntil: '2026-02-01' });
+  setManualHoldWithApproval(db, admin, customer.id, { active: true, reason: 'alasan hold internal', validUntil: '2026-02-01' });
 
   const cashierSummary = getCustomerAdminSummary(db, cashier, customer.id);
   assert.equal(cashierSummary.notes, null);
@@ -79,7 +80,7 @@ test('listCustomers applies deterministic server-side tier status hold credit an
   updateCustomer(db, admin, alpha.id, { verificationStatus: 'verified' });
   updateCustomer(db, admin, beta.id, { status: 'inactive' });
   updateCustomer(db, admin, gamma.id, { status: 'archived' });
-  setManualHold(db, admin, beta.id, { active: true, reason: 'uji filter hold' });
+  setManualHoldWithApproval(db, admin, beta.id, { active: true, reason: 'uji filter hold' });
 
   const ids = (rows: Array<{ id: string }>) => rows.map((row) => row.id);
   assert.deepEqual(ids(listCustomers(db, admin, { tier: 'kontraktor' })), [beta.id]);
@@ -171,7 +172,7 @@ test('admin summary redaction matrix follows independent write capabilities whil
   const customer = createCustomer(db, admin, { displayName: 'Redaction Matrix', notes: 'catatan internal customer', source: 'admin' });
   saveContactPerson(db, admin, customer.id, { name: 'Kontak Internal', phone: '08123', notes: 'catatan internal kontak', isPrimary: true });
   updateCreditPolicy(db, admin, customer.id, { creditEnabled: true, creditNotes: 'catatan kredit internal', reason: 'uji redaksi' });
-  setManualHold(db, admin, customer.id, { active: true, reason: 'alasan hold sensitif' });
+  setManualHoldWithApproval(db, admin, customer.id, { active: true, reason: 'alasan hold sensitif' });
 
   const readOnly = seedIdentityActor(db, { userId: 'reader-1', roleKey: null, locationId: 1 });
   const grant = (userId: string, key: string) => db.prepare("INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by, created_at) VALUES (?, ?, 'allow', 'test', ?, ?)").run(userId, key, admin.userId, new Date().toISOString());

@@ -29,14 +29,19 @@ function validBusinessDate(value: string): boolean {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
-export function serializeManualHoldDraft(draft: { active: boolean; reason: string; validUntil: string }): ManualHoldSerializeResult {
+export function serializeManualHoldDraft(draft: { active: boolean; reason: string; validUntil: string; approvalId?: string; approvalCode?: string }): ManualHoldSerializeResult {
   const errors: Array<{ field: string; message: string }> = [];
   const reason = draft.reason.trim();
   const validUntil = draft.validUntil.trim();
+  const approvalId = (draft.approvalId ?? '').trim();
+  const approvalCode = (draft.approvalCode ?? '').trim();
   if (reason === '') errors.push({ field: 'reason', message: 'Alasan manual hold wajib diisi.' });
   else if (reason.length > 500) errors.push({ field: 'reason', message: 'Alasan manual hold maksimal 500 karakter.' });
   if (validUntil !== '' && !validBusinessDate(validUntil)) errors.push({ field: 'validUntil', message: 'Tanggal berlaku harus memakai format YYYY-MM-DD yang valid.' });
   else if (!draft.active && validUntil !== '') errors.push({ field: 'validUntil', message: 'Tanggal berlaku hanya dipakai saat hold aktif.' });
+  if ((approvalId === '') !== (approvalCode === '')) errors.push({ field: 'approval', message: 'Approval ID dan kode satu kali harus diisi bersama, atau dikosongkan untuk meminta approval baru.' });
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, patch: { active: draft.active, reason, validUntil: draft.active && validUntil !== '' ? validUntil : null } };
+  const patch: Record<string, unknown> = { active: draft.active, reason, validUntil: draft.active && validUntil !== '' ? validUntil : null };
+  if (approvalId !== '') patch.approval = { approvalId, code: approvalCode };
+  return { ok: true, patch };
 }

@@ -92,6 +92,8 @@ import { createHash } from 'node:crypto';
 import { copyBackupToLocalDirectory, createLocalBackup, listBackupCopies, listBackups, runRestoreFileDrill, verifyBackupCopy, verifyBackupSnapshot, BackupError } from '../backup/service.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
 import { customerCreditRoutes, receivablesCustomerExposureProvider } from './customer-credit-routes.ts';
+import { buildManualHoldApprovalPayload } from '../customer-credit/service.ts';
+import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { opnameRoutes } from './opname-routes.ts';
 import { refundRoutes } from './refund-routes.ts';
 
@@ -1977,6 +1979,30 @@ function buildReceivablePaymentReversalApprovalInput(_db: DatabaseSync, rawPaylo
   return { payload, summary: { paymentId, customerId, locationId: payload.locationId, totalAllocatedMinor: payload.totalAllocatedMinor } };
 }
 
+function buildCustomerCreditHoldApprovalInput(db: DatabaseSync, rawPayload: unknown, reason: string): ValidatedApprovalPayload {
+  if (typeof rawPayload !== 'object' || rawPayload === null || Array.isArray(rawPayload)) throw new TypeError('approval payload must be an object');
+  const raw = rawPayload as Record<string, unknown>;
+  const allowed = ['actionType', 'version', 'customerId', 'policyVersion', 'locationId', 'active', 'reason', 'validUntil'];
+  for (const key of Object.keys(raw)) if (!allowed.includes(key)) throw new TypeError('customer credit hold approval payload contains unknown fields');
+  if (raw.actionType !== 'customer.credit_hold.write') throw new TypeError('approval action type mismatch');
+  if (raw.version !== 'customer-credit-hold-v1') throw new TypeError('approval payload version is unsupported');
+  const customerId = text(raw, 'customerId');
+  const locationId = num(raw, 'locationId');
+  if (!Number.isSafeInteger(locationId) || locationId <= 0) throw new TypeError('locationId must be positive integer');
+  if (!Number.isSafeInteger(raw.policyVersion) || Number(raw.policyVersion) <= 0) throw new TypeError('policyVersion must be positive integer');
+  if (typeof raw.active !== 'boolean') throw new TypeError('active must be boolean');
+  const holdReason = text(raw, 'reason');
+  if (holdReason !== reason) throw new TypeError('approval reason must match the manual hold reason');
+  if (raw.validUntil !== null && typeof raw.validUntil !== 'string') throw new TypeError('validUntil must be string or null');
+  const payload = buildManualHoldApprovalPayload(db, customerId, {
+    active: raw.active,
+    reason: holdReason,
+    validUntil: raw.validUntil,
+  }, locationId);
+  if (canonicalPayloadHash(payload) !== canonicalPayloadHash(raw)) throw new TypeError('manual hold approval payload is stale or does not match server state');
+  return { payload, summary: { customerId, locationId, policyVersion: payload.policyVersion, active: payload.active, validUntil: payload.validUntil } };
+}
+
 const APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, ApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': buildSalePriceOverrideApprovalInput,
   'accounting.journal.reverse': (db, rawPayload, reason) => buildAccountingJournalApprovalInput(db, rawPayload, reason, 'accounting.journal.reverse'),
@@ -1985,6 +2011,7 @@ const APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, ApprovalPayloadValida
   'accounting.cutover.post': buildCutoverApprovalInput,
   'piutang.payment.backdate': buildReceivablePaymentBackdateApprovalInput,
   'piutang.payment.reverse': buildReceivablePaymentReversalApprovalInput,
+  'customer.credit_hold.write': buildCustomerCreditHoldApprovalInput,
 });
 
 function handleRequestApproval(context: RouteContext): { status: number; body: unknown } {
@@ -2751,7 +2778,7 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
       method: 'POST',
       path: '/api/approvals/:id/decision',
       permission: 'approval.decide.sale.price_override',
-      alternativePermissions: ['approval.decide.sale.credit_create', 'approval.decide.piutang.payment.backdate', 'approval.decide.piutang.payment.reverse', 'approval.decide.accounting.journal.reverse', 'approval.decide.accounting.journal.correct', 'approval.decide.accounting.drawer_variance_decision', 'approval.decide.accounting.cutover.post'],
+      alternativePermissions: ['approval.decide.sale.credit_create', 'approval.decide.piutang.payment.backdate', 'approval.decide.piutang.payment.reverse', 'approval.decide.accounting.journal.reverse', 'approval.decide.accounting.journal.correct', 'approval.decide.accounting.drawer_variance_decision', 'approval.decide.accounting.cutover.post', 'approval.decide.customer.credit_hold.write'],
       auth: 'required',
       csrf: true,
       handler: handleApprovalDecision,

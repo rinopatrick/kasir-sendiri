@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
+import { decideApproval, requestApproval } from '../src/identity/approvals.ts';
+import type { ActorContext } from '../src/identity/types.ts';
+import type { DatabaseSync } from 'node:sqlite';
 import {
   createCustomer,
   evaluateCustomerCredit,
@@ -16,6 +19,31 @@ function fixture(role: 'owner' | 'admin' | 'cashier' = 'owner') {
   const db = openIdentityTestDb();
   const actor = seedIdentityActor(db, { userId: `${role}-1`, roleKey: role, locationId: 1 });
   return { db, actor };
+}
+
+function holdPayload(customerId: string, policyVersion: number, input: { active: boolean; reason: string; validUntil?: string | null }) {
+  return {
+    actionType: 'customer.credit_hold.write',
+    version: 'customer-credit-hold-v1',
+    customerId,
+    policyVersion,
+    locationId: 1,
+    active: input.active,
+    reason: input.reason,
+    validUntil: input.active ? input.validUntil ?? null : null,
+  };
+}
+
+function approveHold(db: DatabaseSync, requester: ActorContext, payload: Record<string, unknown>): { approvalId: string; code: string } {
+  const approver = seedIdentityActor(db, { userId: `owner-approver-${Math.random()}`, roleKey: 'owner', locationId: 1 });
+  const requested = requestApproval(db, requester, {
+    actionType: 'customer.credit_hold.write',
+    payload,
+    reason: String(payload.reason),
+  });
+  const decided = decideApproval(db, approver, requested.id, 'approve', 'perubahan hold disetujui');
+  assert.ok(decided.code);
+  return { approvalId: requested.id, code: decided.code };
 }
 
 test('cashier inline create is minimal explicit unverified umum and credit disabled', () => {
@@ -84,14 +112,40 @@ test('policy update enforces tri-state shape increments version and writes audit
   db.close();
 });
 
-test('manual hold requires reason records append only event and clear keeps audit trail', () => {
+test('manual hold is fail-closed without a one-time approval object', () => {
+  const { db, actor } = fixture('admin');
+  const customer = createCustomer(db, actor, { displayName: 'Hold Approval Required', source: 'admin' });
+  assert.throws(() => setManualHold(db, actor, customer.id, { active: true, reason: 'review dokumen' }), /approval required/i);
+  const policy = db.prepare('SELECT hold_active, hold_reason, version FROM customer_credit_policies WHERE customer_id = ?').get(customer.id) as Record<string, unknown>;
+  assert.equal(policy.hold_active, 0);
+  assert.equal(policy.hold_reason, null);
+  assert.equal(policy.version, 1);
+  const events = db.prepare('SELECT COUNT(*) AS count FROM customer_manual_hold_events WHERE customer_id = ?').get(customer.id) as { count: number };
+  assert.equal(events.count, 0);
+  db.close();
+});
+
+test('manual hold consumes payload-bound one-time approval for set and clear and records append only events', () => {
   const { db, actor } = fixture('admin');
   const customer = createCustomer(db, actor, { displayName: 'Hold Customer', source: 'admin' });
   assert.throws(() => setManualHold(db, actor, customer.id, { active: true, reason: '   ' }), /reason/i);
-  const held = setManualHold(db, actor, customer.id, { active: true, reason: 'review dokumen', validUntil: '2026-02-01' });
+
+  const setInput = { active: true, reason: 'review dokumen', validUntil: '2026-02-01' };
+  const setPayload = holdPayload(customer.id, 1, setInput);
+  const setApproval = approveHold(db, actor, setPayload);
+  assert.throws(() => setManualHold(db, actor, customer.id, { ...setInput, reason: 'alasan yang berbeda', approval: setApproval }), /approval/i);
+  assert.equal((db.prepare('SELECT hold_active FROM customer_credit_policies WHERE customer_id = ?').get(customer.id) as { hold_active: number }).hold_active, 0);
+
+  const held = setManualHold(db, actor, customer.id, { ...setInput, approval: setApproval });
   assert.equal(held.holdActive, true);
   assert.equal(held.holdMode, 'block');
-  const cleared = setManualHold(db, actor, customer.id, { active: false, reason: 'selesai review' });
+  assert.equal((db.prepare('SELECT status FROM approvals WHERE id = ?').get(setApproval.approvalId) as { status: string }).status, 'consumed');
+  assert.throws(() => setManualHold(db, actor, customer.id, { ...setInput, approval: setApproval }), /approval/i);
+
+  const clearInput = { active: false, reason: 'selesai review', validUntil: null };
+  const clearPayload = holdPayload(customer.id, 2, clearInput);
+  const clearApproval = approveHold(db, actor, clearPayload);
+  const cleared = setManualHold(db, actor, customer.id, { ...clearInput, approval: clearApproval });
   assert.equal(cleared.holdActive, false);
   const events = db.prepare('SELECT event_type, active_before, active_after, reason_after FROM customer_manual_hold_events WHERE customer_id = ? ORDER BY occurred_at, rowid').all(customer.id) as Array<Record<string, unknown>>;
   assert.equal(events.length, 2);
@@ -148,9 +202,27 @@ test('denied cashier admin-only mutations fail closed without partial writes', (
   db.close();
 });
 
+test('global credit policy requires a separate global blast-radius permission', async () => {
+  const { updateGlobalCreditPolicy } = await import('../src/customer-credit/service.ts');
+  const { db, actor } = fixture('admin');
+  const patch = {
+    defaultDueDays: 10,
+    dimensions: {
+      max_outstanding_amount: { value: null, action: 'block' },
+      max_open_document_count: { value: null, action: 'block' },
+      max_overdue_days: { value: null, action: 'block' },
+    },
+  };
+  assert.throws(() => updateGlobalCreditPolicy(db, actor, patch), /permission|denied/i);
+  const owner = seedIdentityActor(db, { userId: 'owner-global-policy', roleKey: 'owner', locationId: 1 });
+  const updated = updateGlobalCreditPolicy(db, owner, patch);
+  assert.equal(updated.defaultDueDays, 10);
+  db.close();
+});
+
 test('global and tier credit policy configuration persist tri-state enforcement matrix with audit', async () => {
   const { updateGlobalCreditPolicy, updateTierCreditPolicy, saveCustomerTier } = await import('../src/customer-credit/service.ts');
-  const { db, actor } = fixture('admin');
+  const { db, actor } = fixture('owner');
   const global = updateGlobalCreditPolicy(db, actor, {
     defaultDueDays: 10,
     dimensions: {
@@ -246,7 +318,7 @@ test('evaluation exposure adapter runs inside transaction and supplies current d
 
 test('global credit money limit round trips exact integer text beyond safe integer range', async () => {
   const { updateGlobalCreditPolicy, getGlobalCreditPolicy } = await import('../src/customer-credit/service.ts');
-  const { db, actor } = fixture('admin');
+  const { db, actor } = fixture('owner');
   const huge = '900719925474099312345';
   updateGlobalCreditPolicy(db, actor, {
     dimensions: {

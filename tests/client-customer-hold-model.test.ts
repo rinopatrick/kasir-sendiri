@@ -62,3 +62,19 @@ test('manual hold draft fails closed for blank reason malformed date valid-until
   assert.equal(long.ok, false);
   if (!long.ok) assert.deepEqual(long.errors, [{ field: 'reason', message: 'Alasan manual hold maksimal 500 karakter.' }]);
 });
+
+test('manual hold draft requires approval id and one-time code together and nests exact evidence', () => {
+  const complete = serializeManualHoldDraft({ active: true, reason: 'review dokumen', validUntil: '', approvalId: ' apr-1 ', approvalCode: ' 123456 ' });
+  assert.deepEqual(complete, {
+    ok: true,
+    patch: { active: true, reason: 'review dokumen', validUntil: null, approval: { approvalId: 'apr-1', code: '123456' } },
+  });
+  for (const draft of [
+    { active: true, reason: 'review dokumen', validUntil: '', approvalId: 'apr-1', approvalCode: '' },
+    { active: true, reason: 'review dokumen', validUntil: '', approvalId: '', approvalCode: '123456' },
+  ]) {
+    const result = serializeManualHoldDraft(draft);
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.errors[0]?.field, 'approval');
+  }
+});

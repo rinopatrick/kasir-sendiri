@@ -1,0 +1,38 @@
+[
+  {
+    "index": 0,
+    "role": "region",
+    "ariaLabel": "Antrean review bukti pembayaran",
+    "tabIndex": 0,
+    "scrollWidth": 412,
+    "clientWidth": 366,
+    "overflowX": "auto",
+    "focused": true,
+    "focusOutlineStyle": "none",
+    "focusOutlineWidth": "3px"
+  },
+  {
+    "index": 1,
+    "role": "region",
+    "ariaLabel": "Daftar alokasi non-tunai tanpa bukti",
+    "tabIndex": 0,
+    "scrollWidth": 406,
+    "clientWidth": 348,
+    "overflowX": "auto",
+    "focused": true,
+    "focusOutlineStyle": "none",
+    "focusOutlineWidth": "3px"
+  },
+  {
+    "index": 2,
+    "role": "region",
+    "ariaLabel": "Daftar penggunaan blob duplikat",
+    "tabIndex": 0,
+    "scrollWidth": 348,
+    "clientWidth": 348,
+    "overflowX": "auto",
+    "focused": true,
+    "focusOutlineStyle": "none",
+    "focusOutlineWidth": "3px"
+  }
+]

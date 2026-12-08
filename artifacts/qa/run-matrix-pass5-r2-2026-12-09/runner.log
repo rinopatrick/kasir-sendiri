@@ -1,0 +1,14 @@
+
+> kasir-sendiri@0.1.0 test:browser
+> node tests/browser-qa/run.ts
+
+[browser-qa] browser executable: C:\Program Files/Google/Chrome/Application/chrome.exe
+[browser-qa] building client fixture bundle
+[browser-qa] starting API fixture on 127.0.0.1:60426
+[browser-qa] capturing interactive customer master/type/tier/contact journey
+[browser-qa] preparing executable fraud scan evidence
+[browser-qa] preparing populated piutang nonzero-sen evidence
+[browser-qa] capturing 42 deterministic surface/viewport smoke states
+[browser-qa] capturing interactive refund return journey
+[browser-qa] anti-slop warnings recorded: 1
+[browser-qa] PASS artifacts: C:\Users\patri\.t3\worktrees\kasir-sendiri\docs-browser-qa-reaudit-69e5f678e7f2e63e\artifacts\browser-qa\latest

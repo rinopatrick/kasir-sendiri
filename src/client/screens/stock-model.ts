@@ -17,8 +17,8 @@ export function movementDescription(row: MovementRow): string {
   return movementLocationLabel(row.fromLocationName, row.toLocationName);
 }
 
-export function movementInOutQtyText(row: Pick<StockCardRow, 'qtyExact' | 'masuk' | 'keluar'>): { masukText: string; keluarText: string; exact: boolean } {
-  if (row.qtyExact !== undefined) {
+export function movementInOutQtyText(row: Pick<StockCardRow, 'qtyExact' | 'exactStatus' | 'masuk' | 'keluar'>): { masukText: string; keluarText: string; exact: boolean } {
+  if (row.qtyExact !== undefined && row.exactStatus?.qtyExact === 'exact') {
     const qty = parseQuantityString(row.qtyExact);
     if (qty.units > 0n) return { masukText: formatQuantityString(qty), keluarText: '', exact: true };
     if (qty.units < 0n) return { masukText: '', keluarText: formatQuantityString(quantityFromUnits(-qty.units)), exact: true };

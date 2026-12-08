@@ -24,20 +24,21 @@
  * The guard is a ratchet: violations frozen in
  * scripts/exact-money-static-baseline.json are documented legacy debt owned by
  * later migration slices; anything not in the baseline fails the scan.
- * Regenerating the baseline (--write-baseline) is an owner-reviewed action.
+ * Regenerating the baseline is a separately commanded owner-reviewed action.
  *
  * Limitations (accepted, documented for reviewers): this is a lexical heuristic
- * scanner, not a TypeScript AST analysis. It does not parse regex literals, so a
+ * scanner with targeted TypeScript AST analysis for Number conversion and factor-100 arithmetic. It does not parse regex literals, so a
  * regex containing the two-character slash-star sequence could blank following
  * text as a false comment (under-detection only, never over-detection). The
- * Number(...) and canonical-payload argument extraction does not resolve nested
- * parenthesis edge cases beyond one level. These limits are acceptable for a
+ * canonical-payload argument extraction does not resolve nested parenthesis edge
+ * cases beyond one level, and interprocedural arithmetic remains heuristic. These limits are acceptable for a
  * migration-phase tripwire because detection recall is proven by the seeded
  * violation fixtures and the ratchet fails closed on every new hit.
  */
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
+import * as ts from 'typescript';
 
 export const STATIC_GUARD_RULE_IDS = [
   'no-new-real-money-column',
@@ -63,7 +64,12 @@ export interface StaticGuardBaselineEntry {
   readonly path: string;
   readonly fingerprint: string;
   readonly snippet: string;
-  readonly note: string;
+  readonly note?: string;
+  readonly owner?: string;
+  readonly reason?: string;
+  readonly issue?: string;
+  readonly expiresOn?: string;
+  readonly createdOn?: string;
 }
 
 export interface StaticGuardResult {
@@ -71,6 +77,7 @@ export interface StaticGuardResult {
   readonly violations: readonly StaticGuardViolation[];
   readonly baselined: readonly StaticGuardViolation[];
   readonly staleBaselineEntries: readonly StaticGuardBaselineEntry[];
+  readonly expiredBaselineEntries: readonly StaticGuardBaselineEntry[];
   readonly scannedFiles: number;
 }
 
@@ -238,31 +245,141 @@ function scanParseFloat(ctx: ScanContext, out: StaticGuardViolation[]): void {
 }
 
 function scanUnsafeNumberConversion(ctx: ScanContext, out: StaticGuardViolation[]): void {
-  const pattern = /\bNumber\(\s*[^()]*(?:minor|exact|scaled)[^()]*\)/gi;
-  for (const match of ctx.stripped.matchAll(pattern)) {
-    const index = match.index ?? 0;
+  const sourceFile = ts.createSourceFile(
+    ctx.path,
+    ctx.stripped,
+    ts.ScriptTarget.ES2024,
+    true,
+    ctx.path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const numberAliases = new Set<string>();
+  const aliasDeclarations: Array<{ name: string; initializer: string }> = [];
+  const collectAliasDeclarations = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined && ts.isIdentifier(node.initializer)) {
+      aliasDeclarations.push({ name: node.name.text, initializer: node.initializer.text });
+    }
+    ts.forEachChild(node, collectAliasDeclarations);
+  };
+  collectAliasDeclarations(sourceFile);
+  let aliasesChanged = true;
+  while (aliasesChanged) {
+    aliasesChanged = false;
+    for (const declaration of aliasDeclarations) {
+      if ((declaration.initializer === 'Number' || numberAliases.has(declaration.initializer)) && !numberAliases.has(declaration.name)) {
+        numberAliases.add(declaration.name);
+        aliasesChanged = true;
+      }
+    }
+  }
+  const exactishText = (text: string): boolean => /minor|exact|scaled/i.test(text);
+  const isCallCallee = (node: ts.Identifier): boolean =>
+    ts.isCallExpression(node.parent) && node.parent.expression === node;
+  const containsExactishValueReference = (root: ts.Node): boolean => {
+    if (ts.isPropertyAccessExpression(root) && (root.name.text === 'lastInsertRowid' || root.name.text === 'changes')) return false;
+    let found = false;
+    const scan = (node: ts.Node): void => {
+      if (found) return;
+      // Do not treat SQL text or conversion helper names as value evidence; inspect
+      // actual value references so Number(db.prepare(...).lastInsertRowid) is not
+      // condemned merely because the SQL template mentions qty_scaled.
+      if (ts.isIdentifier(node) && !isCallCallee(node) && exactishText(node.text)) found = true;
+      if (ts.isPropertyAccessExpression(node) && exactishText(node.name.text)) found = true;
+      ts.forEachChild(node, scan);
+    };
+    scan(root);
+    return found;
+  };
+  const report = (node: ts.Node): void => {
+    const index = node.getStart(sourceFile);
     out.push({
       ruleId: 'no-unsafe-number-conversion',
       path: ctx.path,
       line: lineNumberAt(ctx.stripped, index),
       snippet: snippetOf(lineTextAt(ctx.stripped, index)),
     });
-  }
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+      const callee = node.expression.text;
+      if ((callee === 'Number' || numberAliases.has(callee)) && node.arguments.some((argument) => containsExactishValueReference(argument))) {
+        report(node);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
 }
 
 function scanImplicitFactor100(ctx: ScanContext, out: StaticGuardViolation[]): void {
-  const pattern = /[*\/]\s*100(?!\d)|(?<![\d.])100\s*\*(?!\d)/g;
-  for (const match of ctx.stripped.matchAll(pattern)) {
-    const index = match.index ?? 0;
+  const seen = new Set<string>();
+  const report = (index: number): void => {
     const line = lineTextAt(ctx.stripped, index);
-    if (!MONEYISH_LINE_CONTEXT.test(line)) continue;
+    if (!MONEYISH_LINE_CONTEXT.test(line)) return;
+    const key = `${lineNumberAt(ctx.stripped, index)}:${line}`;
+    if (seen.has(key)) return;
+    seen.add(key);
     out.push({
       ruleId: 'no-implicit-factor-100',
       path: ctx.path,
       line: lineNumberAt(ctx.stripped, index),
       snippet: snippetOf(line),
     });
-  }
+  };
+
+  // Lexical scan still covers SQL and other string-embedded source, where the
+  // TypeScript AST intentionally does not interpret template text as code.
+  const pattern = /[*\/]\s*100(?!\d)|(?<![\d.])100\s*\*(?!\d)/g;
+  for (const match of ctx.stripped.matchAll(pattern)) report(match.index ?? 0);
+
+  const sourceFile = ts.createSourceFile(
+    ctx.path,
+    ctx.stripped,
+    ts.ScriptTarget.ES2024,
+    true,
+    ctx.path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const constants = new Map<string, number>();
+  const numericValue = (node: ts.Expression): number | undefined => {
+    if (ts.isNumericLiteral(node)) return Number(node.text);
+    if (ts.isIdentifier(node)) return constants.get(node.text);
+    if (ts.isParenthesizedExpression(node)) return numericValue(node.expression);
+    if (ts.isPrefixUnaryExpression(node)) {
+      const value = numericValue(node.operand);
+      if (value === undefined) return undefined;
+      if (node.operator === ts.SyntaxKind.MinusToken) return -value;
+      if (node.operator === ts.SyntaxKind.PlusToken) return value;
+      return undefined;
+    }
+    if (ts.isBinaryExpression(node)) {
+      const left = numericValue(node.left);
+      const right = numericValue(node.right);
+      if (left === undefined || right === undefined) return undefined;
+      switch (node.operatorToken.kind) {
+        case ts.SyntaxKind.AsteriskToken: return left * right;
+        case ts.SyntaxKind.SlashToken: return right === 0 ? undefined : left / right;
+        case ts.SyntaxKind.PlusToken: return left + right;
+        case ts.SyntaxKind.MinusToken: return left - right;
+        default: return undefined;
+      }
+    }
+    return undefined;
+  };
+  const collectConstants = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer !== undefined) {
+      const value = numericValue(node.initializer);
+      if (value !== undefined) constants.set(node.name.text, value);
+    }
+    ts.forEachChild(node, collectConstants);
+  };
+  collectConstants(sourceFile);
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isBinaryExpression(node) && (node.operatorToken.kind === ts.SyntaxKind.AsteriskToken || node.operatorToken.kind === ts.SyntaxKind.SlashToken)) {
+      if (numericValue(node.left) === 100 || numericValue(node.right) === 100) report(node.getStart(sourceFile));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
 }
 
 function scanBigintInCanonicalJson(ctx: ScanContext, out: StaticGuardViolation[]): void {
@@ -384,10 +501,29 @@ export interface StaticGuardBaselineFile {
   readonly entries: readonly StaticGuardBaselineEntry[];
 }
 
+function validIsoDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+function baselineEntryExpired(entry: StaticGuardBaselineEntry, today: string): boolean {
+  return entry.expiresOn !== undefined && today > entry.expiresOn;
+}
+
 export function loadStaticGuardBaseline(path: string): StaticGuardBaselineFile {
   const parsed = JSON.parse(readFileSync(path, 'utf8')) as StaticGuardBaselineFile;
-  if (parsed.version !== 'exact-money-static-baseline-v1') {
+  if (parsed.version !== 'exact-money-static-baseline-v2') {
     throw new Error(`exact-money static baseline version mismatch in ${path}`);
+  }
+  for (const entry of parsed.entries) {
+    const provenanceComplete = [entry.owner, entry.reason, entry.issue, entry.expiresOn, entry.createdOn]
+      .every((value) => typeof value === 'string' && value.trim().length > 0);
+    const placeholder = [entry.owner, entry.reason, entry.issue, entry.note]
+      .some((value) => typeof value === 'string' && /TODO|owner-reviewed baseline note|TBD/i.test(value));
+    if (!provenanceComplete || placeholder || !validIsoDate(entry.expiresOn ?? '') || !validIsoDate(entry.createdOn ?? '')) {
+      throw new Error(`exact-money static baseline entry lacks owner-approved provenance in ${path}: ${entry.rule} ${entry.path}`);
+    }
   }
   return parsed;
 }
@@ -410,10 +546,14 @@ export function scanExactMoneyStatic(scanDir: string): { violations: StaticGuard
 export function runExactMoneyStaticGuard(options: {
   readonly scanDir: string;
   readonly baselineEntries?: readonly StaticGuardBaselineEntry[];
+  readonly now?: string;
 }): StaticGuardResult {
   const { violations: all, scannedFiles } = scanExactMoneyStatic(options.scanDir);
   const baselineEntries = options.baselineEntries ?? [];
-  const fingerprints = new Map(baselineEntries.map((entry) => [entry.fingerprint, entry]));
+  const today = options.now ?? new Date().toISOString().slice(0, 10);
+  const expiredBaselineEntries = baselineEntries.filter((entry) => baselineEntryExpired(entry, today));
+  const activeBaselineEntries = baselineEntries.filter((entry) => !baselineEntryExpired(entry, today));
+  const fingerprints = new Map(activeBaselineEntries.map((entry) => [entry.fingerprint, entry]));
   const violations: StaticGuardViolation[] = [];
   const baselined: StaticGuardViolation[] = [];
   const seen = new Set<string>();
@@ -426,12 +566,13 @@ export function runExactMoneyStaticGuard(options: {
       violations.push(violation);
     }
   }
-  const staleBaselineEntries = baselineEntries.filter((entry) => !seen.has(entry.fingerprint));
+  const staleBaselineEntries = activeBaselineEntries.filter((entry) => !seen.has(entry.fingerprint));
   return {
-    ok: violations.length === 0,
+    ok: violations.length === 0 && staleBaselineEntries.length === 0 && expiredBaselineEntries.length === 0,
     violations,
     baselined,
     staleBaselineEntries,
+    expiredBaselineEntries,
     scannedFiles,
   };
 }
@@ -440,10 +581,9 @@ function formatViolation(violation: StaticGuardViolation): string {
   return `${violation.ruleId} ${violation.path}:${violation.line} ${violation.snippet}`;
 }
 
-function parseArgs(argv: readonly string[]): { scanDir: string; baselinePath: string | null; writeBaseline: boolean } {
+function parseArgs(argv: readonly string[]): { scanDir: string; baselinePath: string | null } {
   let scanDir = 'src';
   let baselinePath: string | null = 'scripts/exact-money-static-baseline.json';
-  let writeBaseline = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === '--scan-dir') {
@@ -455,31 +595,16 @@ function parseArgs(argv: readonly string[]): { scanDir: string; baselinePath: st
     } else if (arg === '--no-baseline') {
       baselinePath = null;
     } else if (arg === '--write-baseline') {
-      writeBaseline = true;
+      throw new Error('--write-baseline is retired; use scripts/write-exact-money-static-baseline.ts with owner-approved provenance');
     } else {
       throw new Error(`unknown exact-money static guard argument: ${arg}`);
     }
   }
-  return { scanDir, baselinePath, writeBaseline };
+  return { scanDir, baselinePath };
 }
 
 function main(): void {
   const args = parseArgs(process.argv.slice(2));
-  if (args.writeBaseline) {
-    const { violations, scannedFiles } = scanExactMoneyStatic(args.scanDir);
-    const entries = violations.map((violation) => ({
-      rule: violation.ruleId,
-      path: violation.path,
-      fingerprint: fingerprintViolation(violation),
-      snippet: violation.snippet,
-      note: 'TODO owner-reviewed baseline note',
-    }));
-    const target = args.baselinePath ?? 'scripts/exact-money-static-baseline.json';
-    writeFileSync(target, `${JSON.stringify({ version: 'exact-money-static-baseline-v1', entries }, null, 2)}\n`);
-    console.log(`exact-money static guard: wrote baseline with ${entries.length} entries from ${scannedFiles} files to ${target}`);
-    console.log('exact-money static guard: baseline regeneration is an owner-reviewed action; record notes before committing');
-    return;
-  }
   const baselineEntries = args.baselinePath === null ? [] : loadStaticGuardBaseline(args.baselinePath).entries;
   const result = runExactMoneyStaticGuard({ scanDir: args.scanDir, baselineEntries });
   for (const violation of result.violations) {
@@ -490,6 +615,9 @@ function main(): void {
   }
   for (const entry of result.staleBaselineEntries) {
     console.log(`stale baseline entry (debt removed or code changed; review and prune): ${entry.rule} ${entry.path} ${entry.snippet}`);
+  }
+  for (const entry of result.expiredBaselineEntries) {
+    console.error(`expired baseline entry (owner review expired on ${entry.expiresOn}): ${entry.rule} ${entry.path} ${entry.snippet}`);
   }
   if (!result.ok) {
     console.error(`exact-money static guard: ${result.violations.length} violation(s) in ${result.scannedFiles} scanned files`);

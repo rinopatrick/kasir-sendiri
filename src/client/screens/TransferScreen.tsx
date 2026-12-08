@@ -3,9 +3,14 @@ import { apiPost } from '../api';
 import { humanizeApiError } from '../auth.ts';
 import { positiveQuantityInputToExactString } from '../exact-input.ts';
 import { defaultTransferLocations, operableLocations, transferDestinationLocationId, workingLocationId } from '../locations.ts';
-import type { AuthMe, Bootstrap } from '../types';
+import type { AuthMe, Bootstrap, TransferRecord } from '../types';
 import { transferLane, transferSubmissionPayload } from './transfer-model';
 import { TableScrollRegion } from '../TableScrollRegion.tsx';
+
+function transferQtyText(transfer: TransferRecord): string {
+  if (transfer.qtyExact !== undefined && transfer.exactStatus?.qtyExact === 'exact') return transfer.qtyExact;
+  return transfer.exactStatus?.qtyExact === 'dirty_legacy' ? `dirty legacy ${transfer.qty}` : `legacy-only ${transfer.qty}`;
+}
 
 export function TransferScreen({ bootstrap, onChanged, me }: { bootstrap: Bootstrap; onChanged: () => void; me: AuthMe }) {
   const physical = bootstrap.locations.filter((location) => location.id !== 0);
@@ -54,7 +59,7 @@ export function TransferScreen({ bootstrap, onChanged, me }: { bootstrap: Bootst
       <button disabled={busy} type="submit">Catat Transfer</button>
     </form> : <p className="empty-state">Akun ini tidak punya izin mencatat transfer.</p>}{error && <p className="error-banner" role="alert">{error}</p>}
     <TableScrollRegion label="Riwayat transfer"><table className="dense-table"><thead><tr><th>Ref</th><th>Item</th><th className="num">Qty</th><th>Lane</th><th>Tanggal</th><th>Aktor</th><th>Keterangan</th></tr></thead>
-      <tbody>{transfers.map((transfer) => <tr key={transfer.refId}><td>{transfer.refId}</td><td>{itemName(transfer.itemId)}</td><td className="num">{transfer.qtyExact ?? `legacy ${transfer.qty}`}</td><td>{transferLane(transfer, bootstrap.locations)}</td><td>{transfer.createdAt.slice(0, 16).replace('T', ' ')}</td><td>{transfer.actorId}</td><td>{transfer.note ?? '—'}</td></tr>)}</tbody></table></TableScrollRegion>
+      <tbody>{transfers.map((transfer) => <tr key={transfer.refId}><td>{transfer.refId}</td><td>{itemName(transfer.itemId)}</td><td className="num">{transferQtyText(transfer)}</td><td>{transferLane(transfer, bootstrap.locations)}</td><td>{transfer.createdAt.slice(0, 16).replace('T', ' ')}</td><td>{transfer.actorId}</td><td>{transfer.note ?? '—'}</td></tr>)}</tbody></table></TableScrollRegion>
     {bootstrap.transfers === undefined && <p className="empty-state">Riwayat transfer tidak tersedia untuk hak akses akun ini.</p>}
     {bootstrap.transfers !== undefined && transfers.length === 0 && <p className="empty-state">Belum ada transfer. Catat transfer pertama.</p>}
   </section>;

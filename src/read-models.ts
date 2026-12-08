@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { exactSqliteBigInt } from './lib/sqlite-bigint.ts';
 
 export interface LocationRow { id: number; name: string }
 export interface ItemRow { id: number; sku: string; name: string; price: number; unit: string }
@@ -7,6 +8,12 @@ export interface MovementRow {
   id: number; type: string; qty: number; fromLocationName: string | null; toLocationName: string | null;
   refId: string | null; createdAt: string; actorId: string; unitCost: number | null; unitPrice: number | null;
   discountPercent: number | null; reversalOf: number | null; note: string | null;
+  qtyScaledUnits?: bigint | null;
+  movementUnitCostMinorUnits?: bigint | null;
+  evidenceQtyUnits?: bigint | null;
+  evidenceUnitCostMinorUnits?: bigint | null;
+  evidenceUnitPriceMinorUnits?: bigint | null;
+  evidenceDiscountPercentUnits?: bigint | null;
 }
 
 export function getLocations(db: DatabaseSync): LocationRow[] {
@@ -54,15 +61,22 @@ export function getItemMovements(db: DatabaseSync, itemId: number, locationId?: 
     locationFilter = 'AND ((m.qty < 0 AND m.from_loc = ?) OR (m.qty > 0 AND m.to_loc = ?))';
     params.push(locationId, locationId);
   }
-  const rows = db.prepare(`
+  const statement = db.prepare(`
     SELECT m.id, m.type, m.qty, lf.name AS from_location_name, lt.name AS to_location_name,
-      m.ref_id, m.created_at, m.actor_id, m.unit_cost, m.unit_price, m.discount_percent, m.reversal_of, m.note
+      m.ref_id, m.created_at, m.actor_id, m.unit_cost, m.unit_price, m.discount_percent, m.reversal_of, m.note,
+      m.qty_scaled, m.unit_cost_minor AS movement_unit_cost_minor,
+      f.qty_units AS evidence_qty_units, f.unit_cost_minor AS evidence_unit_cost_minor,
+      f.unit_price_minor AS evidence_unit_price_minor, f.discount_percent_units AS evidence_discount_percent_units
     FROM movements m
     LEFT JOIN locations lf ON lf.id = m.from_loc
     LEFT JOIN locations lt ON lt.id = m.to_loc
+    LEFT JOIN fraud_sale_line_evidence f ON f.movement_id = m.id
     WHERE m.item_id = ? ${locationFilter}
     ORDER BY m.id DESC
-  `).all(...params) as Array<Record<string, unknown>>;
+  `);
+  statement.setReadBigInts(true);
+  const rows = statement.all(...params) as Array<Record<string, unknown>>;
+  const nullableBigint = (value: unknown, label: string): bigint | null => value === null || value === undefined ? null : exactSqliteBigInt(value, label);
   return rows.map((row) => ({
     id: Number(row.id), type: String(row.type), qty: Number(row.qty),
     fromLocationName: row.from_location_name === null ? null : String(row.from_location_name),
@@ -71,5 +85,11 @@ export function getItemMovements(db: DatabaseSync, itemId: number, locationId?: 
     unitCost: row.unit_cost === null ? null : Number(row.unit_cost), unitPrice: row.unit_price === null ? null : Number(row.unit_price),
     discountPercent: row.discount_percent === null ? null : Number(row.discount_percent),
     reversalOf: row.reversal_of === null ? null : Number(row.reversal_of), note: row.note === null ? null : String(row.note),
+    qtyScaledUnits: nullableBigint(row.qty_scaled, 'movement qty_scaled'),
+    movementUnitCostMinorUnits: nullableBigint(row.movement_unit_cost_minor, 'movement unit_cost_minor'),
+    evidenceQtyUnits: nullableBigint(row.evidence_qty_units, 'sale evidence qty_units'),
+    evidenceUnitCostMinorUnits: nullableBigint(row.evidence_unit_cost_minor, 'sale evidence unit_cost_minor'),
+    evidenceUnitPriceMinorUnits: nullableBigint(row.evidence_unit_price_minor, 'sale evidence unit_price_minor'),
+    evidenceDiscountPercentUnits: nullableBigint(row.evidence_discount_percent_units, 'sale evidence discount_percent_units'),
   }));
 }

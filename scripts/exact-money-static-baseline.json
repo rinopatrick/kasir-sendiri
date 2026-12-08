@@ -1,215 +1,302 @@
 {
-  "version": "exact-money-static-baseline-v1",
+  "version": "exact-money-static-baseline-v2",
   "entries": [
     {
       "rule": "no-unsafe-number-conversion",
       "path": "src/accounting/journal-service.ts",
       "fingerprint": "cb033cd27d5173f037ba5a11b58c87a29d7cd20b",
       "snippet": "const policyAmount = entry.totalDebitMinor > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(entry.totalDebitMinor);",
-      "note": "legacy policy cap comparison converting exact minor through Number; accounting lane debt pending exact authority cutover"
+      "owner": "Patrick",
+      "reason": "legacy policy cap comparison converting exact minor through Number; accounting lane debt pending exact authority cutover",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-implicit-factor-100",
       "path": "src/attachments/reporting.ts",
       "fingerprint": "e8e10ba97d82753b0888ac76d38ce3850814d2fa",
       "snippet": "CAST(COALESCE(fpe.amount_minor, CAST(ROUND(pa.amount * 100) AS INTEGER)) AS TEXT) AS amount_minor,",
-      "note": "legacy compatibility projection ROUND(pa.amount * 100) for pre-exact payment rows; attachment lane evidence, retirement owned by EM-10"
+      "owner": "Patrick",
+      "reason": "legacy compatibility projection ROUND(pa.amount * 100) for pre-exact payment rows; attachment lane evidence, retirement owned by EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-implicit-factor-100",
       "path": "src/client/format.ts",
       "fingerprint": "7e709c8c977fcbd3079cb0bbc29ad2e5746252bf",
       "snippet": "if (Number.isSafeInteger(value)) return rupiahExactMinor(String(value * 100));",
-      "note": "legacy rupiah(number) input conversion; client exact rendering cutover owned by slice EM-4"
+      "owner": "Patrick",
+      "reason": "legacy rupiah(number) input conversion; client exact rendering cutover owned by slice EM-4",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-implicit-factor-100",
       "path": "src/db/receivables-migration.ts",
       "fingerprint": "f07239b0b2d9f1d55b303f77474694c69d910260",
       "snippet": "CAST(rd.original_amount_minor AS REAL) / 100.0 AS original_amount,",
-      "note": "receivables v14 compatibility view casting exact minor back to legacy REAL; compatibility-only projection owned by receivables-core, retirement in EM-10"
+      "owner": "Patrick",
+      "reason": "receivables v14 compatibility view casting exact minor back to legacy REAL; compatibility-only projection owned by receivables-core, retirement in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-implicit-factor-100",
       "path": "src/db/receivables-migration.ts",
       "fingerprint": "c36795a6fb28351549a19d9b79f8558c7143b21f",
       "snippet": "CAST(rod.outstanding_minor AS REAL) / 100.0 AS outstanding_amount,",
-      "note": "receivables v14 compatibility view casting exact minor back to legacy REAL; compatibility-only projection owned by receivables-core, retirement in EM-10"
+      "owner": "Patrick",
+      "reason": "receivables v14 compatibility view casting exact minor back to legacy REAL; compatibility-only projection owned by receivables-core, retirement in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "db3244e15bd6010e60c30fa6d8fde68d58c125d0",
       "snippet": "qty REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "a7f897d29fd209ac7a7b10c2e5a1b80ac45c5d31",
       "snippet": "unit_cost REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "07f07bf31c9c627379c8c84f2249873faf127960",
       "snippet": "unit_price REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "492c1405e7cac2c4e07f69f737dd50a52adcda88",
       "snippet": "discount_percent REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "dc6c3698269404e5e84ac4119b17e046c46b219d",
       "snippet": "opening_float REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "c1bb2a89ede58bb81d33112bc1d4925e474c098b",
       "snippet": "expected_cash REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "afc332828fb54b4bcb42f4216c5c9b72f0457679",
       "snippet": "counted_cash REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "5ca4c067a6fb62954f6fabd1730a7ceaea170f3e",
       "snippet": "difference REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "efea3016ab9d585a106c7f5636d75797f4ea6385",
       "snippet": "total REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "f9f5511018ae83db58b57755829a37178490683b",
       "snippet": "total_paid REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "81d26da5be2cb65966ea00ff8124a9e866e1bfff",
       "snippet": "change_amount REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-real-money-column",
       "path": "src/db/schema.ts",
       "fingerprint": "679bff1bbbe4277e83a4380755c4e76df4ee8580",
       "snippet": "amount REAL",
-      "note": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10"
+      "owner": "Patrick",
+      "reason": "legacy v1 schema REAL column; authoritative legacy representation inventoried in plan section 1.1; conversion/retirement owned by slices EM-6/EM-7/EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-implicit-factor-100",
       "path": "src/fraud/policy.ts",
       "fingerprint": "e9955cb0ea0dbab4d8db76e5bef8e5f493abda1e",
       "snippet": "return moneyMinorFromUnits(BigInt(value) * 100n);",
-      "note": "fraud policy integer-rupiah input conversion to minor; antifraud lane provenance audit per v18 addendum, not to be extended"
+      "owner": "Patrick",
+      "reason": "fraud policy integer-rupiah input conversion to minor; antifraud lane provenance audit per v18 addendum, not to be extended",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-implicit-factor-100",
       "path": "src/lib/exact-values.ts",
       "fingerprint": "720f3987c19ce098631d75e490ae172629617411",
       "snippet": "return exactValue('money_minor', MONEY_MINOR_SCALE, value.units * 100n);",
-      "note": "sanctioned versioned conversion authority inside convertLegacyScale0MoneyV1ToMinor / moneyMinorToLegacyScale0MoneyV1; the only approved factor-100 conversion path"
+      "owner": "Patrick",
+      "reason": "sanctioned versioned conversion authority inside convertLegacyScale0MoneyV1ToMinor / moneyMinorToLegacyScale0MoneyV1; the only approved factor-100 conversion path",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-implicit-factor-100",
       "path": "src/lib/exact-values.ts",
       "fingerprint": "fb6c3b67ec5e561896c5e6a4303af6baa9b44340",
       "snippet": "return legacyScale0MoneyV1(value.units / 100n);",
-      "note": "sanctioned versioned conversion authority inside convertLegacyScale0MoneyV1ToMinor / moneyMinorToLegacyScale0MoneyV1; the only approved factor-100 conversion path"
+      "owner": "Patrick",
+      "reason": "sanctioned versioned conversion authority inside convertLegacyScale0MoneyV1ToMinor / moneyMinorToLegacyScale0MoneyV1; the only approved factor-100 conversion path",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-implicit-factor-100",
       "path": "src/payments.ts",
       "fingerprint": "1e9b6b2b93d58c784a8c5dea072dcd96b58263b1",
       "snippet": "const effectiveUnitPrice = line.unitPrice * (1 - discountPercent / 100);",
-      "note": "legacy float payment math; exact arithmetic cutover owned by slice EM-3"
+      "owner": "Patrick",
+      "reason": "legacy float payment math; exact arithmetic cutover owned by slice EM-3",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-implicit-factor-100",
       "path": "src/payments.ts",
       "fingerprint": "f7135b89d661635b6bea0c3f6ce8e3d8d6fad093",
       "snippet": "return sum + line.qty * line.unitPrice * (1 - discount / 100);",
-      "note": "legacy float payment math; exact arithmetic cutover owned by slice EM-3"
+      "owner": "Patrick",
+      "reason": "legacy float payment math; exact arithmetic cutover owned by slice EM-3",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-epsilon-authority",
       "path": "src/posting.ts",
       "fingerprint": "cc13861f7b04aa7b76cc35f18f37416648dd89ff",
       "snippet": "if (stock.qty - costedQty > 1e-9) throw new Error('cost unknown: unvalued stock exists');",
-      "note": "legacy float posting authority; exact arithmetic cutover owned by slice EM-3, movement rebuild by EM-7"
+      "owner": "Patrick",
+      "reason": "legacy float posting authority; exact arithmetic cutover owned by slice EM-3, movement rebuild by EM-7",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-new-epsilon-authority",
       "path": "src/posting.ts",
       "fingerprint": "333d565f787195d650561d73194ee12712d98754",
       "snippet": "if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');",
-      "note": "legacy float posting authority; exact arithmetic cutover owned by slice EM-3, movement rebuild by EM-7"
+      "owner": "Patrick",
+      "reason": "legacy float posting authority; exact arithmetic cutover owned by slice EM-3, movement rebuild by EM-7",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-implicit-factor-100",
       "path": "src/posting.ts",
       "fingerprint": "d1dc9c6f961290582a9b37f5a6de365c89b320e9",
       "snippet": "const effectivePrice = input.unitPrice * (1 - discountPercent / 100);",
-      "note": "legacy float posting authority; exact arithmetic cutover owned by slice EM-3, movement rebuild by EM-7"
-    },
-    {
-      "rule": "no-legacy-only-movement-write",
-      "path": "src/posting.ts",
-      "fingerprint": "6c5d6a3fca5b2c6d3e915a17faa2dd3b2e158a1f",
-      "snippet": "INSERT INTO movements( type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key, unit_cost, unit_price, discount_percent, re…",
-      "note": "legacy float posting authority; exact arithmetic cutover owned by slice EM-3, movement rebuild by EM-7"
-    },
-    {
-      "rule": "no-legacy-only-movement-write",
-      "path": "src/sales-returns/reversal.ts",
-      "fingerprint": "02c21b8796251b57f1dba2fbe319855150fcec32",
-      "snippet": "INSERT INTO movements(type,item_id,qty,from_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,reversal_of,note) -- qty without qty_sca…",
-      "note": "refund reversal legacy-only movement write documented in v18 inventory refresh; same EM-7/EM-9 precondition"
-    },
-    {
-      "rule": "no-legacy-only-movement-write",
-      "path": "src/sales-returns/service.ts",
-      "fingerprint": "81f92f1f43ca604a83eb945d7bdaf133421bad7c",
-      "snippet": "INSERT INTO movements(type,item_id,qty,to_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,note) -- qty without qty_scaled; unit_cost…",
-      "note": "refund legacy-only movement write documented in v18 inventory refresh; conversion/repair scope or writer fix is a precondition for EM-7/EM-9"
+      "owner": "Patrick",
+      "reason": "legacy float posting authority; exact arithmetic cutover owned by slice EM-3, movement rebuild by EM-7",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-unsafe-number-conversion",
       "path": "src/server/refund-routes.ts",
       "fingerprint": "f80cf253cdd74552047351dc8decc144b26db867",
       "snippet": "const amountMinor = typeof doc.refund_total_minor === 'bigint' ? doc.refund_total_minor : BigInt(Number(doc.refund_total_minor));",
-      "note": "refund lane unsafe Number conversion of exact minor storage; antifraud/refund lane debt, exact bigint read mode required at authority cutover"
+      "owner": "Patrick",
+      "reason": "refund lane unsafe Number conversion of exact minor storage; antifraud/refund lane debt, exact bigint read mode required at authority cutover",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     },
     {
       "rule": "no-unsafe-number-conversion",
       "path": "src/server/refund-routes.ts",
       "fingerprint": "41c3e24f375f0505886b146cf286918af0d97b92",
       "snippet": "const amountMinor = typeof row.amount_minor === 'bigint' ? row.amount_minor : BigInt(Number(row.amount_minor));",
-      "note": "refund lane unsafe Number conversion of exact minor storage; antifraud/refund lane debt, exact bigint read mode required at authority cutover"
+      "owner": "Patrick",
+      "reason": "refund lane unsafe Number conversion of exact minor storage; antifraud/refund lane debt, exact bigint read mode required at authority cutover",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-08"
     }
   ]
 }

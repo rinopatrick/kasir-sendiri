@@ -31,7 +31,8 @@ test('movement type labels are operational Indonesian', () => {
 
 test('stock card in/out quantity text consumes row qtyExact exactly before legacy compatibility values', async () => {
   const { movementInOutQtyText } = await import('../src/client/screens/stock-model.ts');
-  assert.deepEqual(movementInOutQtyText({ qtyExact: '1.25', masuk: 1.25, keluar: 0 }), { masukText: '1.25', keluarText: '', exact: true });
-  assert.deepEqual(movementInOutQtyText({ qtyExact: '-2.500000', masuk: 0, keluar: 2.5 }), { masukText: '', keluarText: '2.5', exact: true });
+  assert.deepEqual(movementInOutQtyText({ qtyExact: '1.25', exactStatus: { qtyExact: 'exact' }, masuk: 1.25, keluar: 0 }), { masukText: '1.25', keluarText: '', exact: true });
+  assert.deepEqual(movementInOutQtyText({ qtyExact: '-2.500000', exactStatus: { qtyExact: 'exact' }, masuk: 0, keluar: 2.5 }), { masukText: '', keluarText: '2.5', exact: true });
+  assert.deepEqual(movementInOutQtyText({ qtyExact: '1.25', exactStatus: { qtyExact: 'legacy_only' }, masuk: 1.25, keluar: 0 }), { masukText: 'legacy 1.25', keluarText: '', exact: false });
   assert.deepEqual(movementInOutQtyText({ qtyExact: undefined, masuk: 0.1234567, keluar: 0 }), { masukText: 'legacy 0.1234567', keluarText: '', exact: false });
 });

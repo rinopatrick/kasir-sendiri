@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   STATIC_GUARD_RULE_IDS,
   fingerprintViolation,
@@ -78,6 +81,54 @@ test('guard accepts the approved exact patterns without violations', () => {
   assert.deepEqual(violations, []);
 });
 
+
+test('guard detects structural bypasses demonstrated in adversarial review', () => {
+  const violations = seededViolations().filter((v) => v.path.endsWith('seed-structural-bypass.ts'));
+  const unsafe = violations.filter((v) => v.ruleId === 'no-unsafe-number-conversion');
+  const factor = violations.filter((v) => v.ruleId === 'no-implicit-factor-100');
+  assert.ok(unsafe.some((v) => v.snippet.includes('toNumber(amountMinor)')), 'Number alias conversion must be detected');
+  assert.ok(unsafe.some((v) => v.snippet.includes('laterNumber(amountMinor)')), 'alias declared after a hoisted function must still be detected');
+  assert.ok(unsafe.some((v) => v.snippet.includes('Number(round(amountMinor))')), 'nested Number conversion must be detected');
+  assert.ok(factor.some((v) => v.snippet.includes('price * centsPerRupiah')), 'nonliteral factor-100 must be detected');
+  assert.ok(factor.some((v) => v.snippet.includes('price * 1e2')), 'scientific factor-100 must be detected');
+});
+
+test('stale baseline entries fail closed instead of passing as informational debt', () => {
+  const result = runExactMoneyStaticGuard({
+    scanDir: `${SEEDS_DIR}/seed-clean.ts`,
+    baselineEntries: [{
+      rule: 'no-new-epsilon-authority',
+      path: 'src/removed.ts',
+      fingerprint: 'stale-fingerprint',
+      snippet: 'removed debt',
+      note: 'stale fixture',
+    }],
+  });
+  assert.equal(result.staleBaselineEntries.length, 1);
+  assert.equal(result.ok, false);
+});
+
+test('expired baseline entries stop suppressing violations and fail closed', () => {
+  const all = runExactMoneyStaticGuard({ scanDir: SEEDS_DIR, baselineEntries: [] });
+  const one = all.violations.find((v) => v.ruleId === 'no-new-epsilon-authority');
+  assert.ok(one);
+  const entry = {
+    rule: one.ruleId,
+    path: one.path,
+    fingerprint: fingerprintViolation(one),
+    snippet: one.snippet,
+    owner: 'Patrick',
+    reason: 'expired fixture debt',
+    issue: 'EM transitional exact-money migration',
+    createdOn: '2026-01-01',
+    expiresOn: '2026-01-02',
+  };
+  const result = runExactMoneyStaticGuard({ scanDir: SEEDS_DIR, baselineEntries: [entry], now: '2026-01-03' });
+  assert.equal(result.expiredBaselineEntries.length, 1);
+  assert.ok(result.violations.some((v) => fingerprintViolation(v) === fingerprintViolation(one)), 'expired debt must not suppress its violation');
+  assert.equal(result.ok, false);
+});
+
 test('guard rule set is frozen and covers every EM-1 mandate', () => {
   assert.deepEqual([...STATIC_GUARD_RULE_IDS].sort(), [
     'no-bigint-in-canonical-json',
@@ -115,6 +166,65 @@ test('baseline suppression hides only the exact baselined violation', () => {
   assert.ok(!suppressed.violations.some((v) => fingerprintViolation(v) === fingerprintViolation(one)));
   assert.ok(suppressed.violations.length === all.violations.length - 1);
   assert.equal(suppressed.ok, false, 'other seeded violations still fail');
+});
+
+
+test('baseline regeneration is separated from the guard and v2 provenance metadata is mandatory', () => {
+  const temp = mkdtempSync(join(tmpdir(), 'exact-money-static-baseline-'));
+  const generated = join(temp, 'generated.json');
+  assert.throws(() => execFileSync(process.execPath, [
+    'scripts/check-exact-money-static.ts',
+    '--write-baseline',
+    '--baseline', generated,
+  ], { stdio: 'pipe' }), 'guard CLI must not regenerate baselines');
+
+  const invalid = join(temp, 'v1.json');
+  writeFileSync(invalid, JSON.stringify({ version: 'exact-money-static-baseline-v1', entries: [] }));
+  assert.throws(() => loadStaticGuardBaseline(invalid), /version mismatch/);
+
+  const missingMetadata = join(temp, 'missing-metadata.json');
+  writeFileSync(missingMetadata, JSON.stringify({
+    version: 'exact-money-static-baseline-v2',
+    entries: [{ rule: 'no-new-epsilon-authority', path: 'src/x.ts', fingerprint: 'x', snippet: 'x', note: 'TODO owner-reviewed baseline note' }],
+  }));
+  assert.throws(() => loadStaticGuardBaseline(missingMetadata), /owner-approved provenance/);
+
+  const writer = 'scripts/write-exact-money-static-baseline.ts';
+  assert.throws(() => execFileSync(process.execPath, [writer, '--scan-dir', `${SEEDS_DIR}/seed-epsilon.ts`, '--baseline', generated], { stdio: 'pipe' }), 'writer must require explicit owner provenance');
+  assert.throws(() => execFileSync(process.execPath, [
+    writer,
+    '--owner', 'Patrick',
+    '--reason', 'test regeneration control',
+    '--issue', 'EM transitional exact-money migration',
+    '--expires-on', '2000-01-01',
+    '--scan-dir', `${SEEDS_DIR}/seed-epsilon.ts`,
+    '--baseline', generated,
+  ], { stdio: 'pipe' }), 'writer must refuse an already expired baseline');
+  assert.throws(() => execFileSync(process.execPath, [
+    writer,
+    '--owner', 'Patrick',
+    '--reason', 'test regeneration control',
+    '--issue', 'EM transitional exact-money migration',
+    '--expires-on', '2999-99-99',
+    '--scan-dir', `${SEEDS_DIR}/seed-epsilon.ts`,
+    '--baseline', generated,
+  ], { stdio: 'pipe' }), 'writer must refuse malformed calendar dates');
+
+  execFileSync(process.execPath, [
+    writer,
+    '--owner', 'Patrick',
+    '--reason', 'test regeneration control',
+    '--issue', 'EM transitional exact-money migration',
+    '--expires-on', '2999-01-01',
+    '--scan-dir', `${SEEDS_DIR}/seed-epsilon.ts`,
+    '--baseline', generated,
+  ], { stdio: 'pipe' });
+  const regenerated = loadStaticGuardBaseline(generated);
+  assert.equal(regenerated.entries.length, 1);
+  assert.equal(regenerated.entries[0].owner, 'Patrick');
+  assert.equal(regenerated.entries[0].reason, 'test regeneration control');
+  assert.equal(regenerated.entries[0].issue, 'EM transitional exact-money migration');
+  assert.equal(regenerated.entries[0].expiresOn, '2999-01-01');
 });
 
 test('guard passes the current codebase with the committed baseline', () => {

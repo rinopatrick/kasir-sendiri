@@ -220,6 +220,32 @@ test('pre-existing overscale legacy movement data keeps the legacy read shape av
   assert.equal(row.qtyExact, undefined);
 });
 
+test('exact read fields are authoritative when exact storage exists and visibly unavailable for dirty legacy rows', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+
+  const transfer = await call(port, 'POST', '/api/transfers', {
+    itemId: 1, fromLoc: 1, toLoc: 2, qtyExact: '1.25', idempotencyKey: 'exact-authority-transfer',
+  }, auth);
+  assert.equal(transfer.status, 201, JSON.stringify(transfer.json));
+  assert.equal(transfer.json.qtyExact, '1.25');
+  assert.equal(transfer.json.exactStatus?.qtyExact, 'exact');
+
+  db.prepare(`INSERT INTO movements(type, item_id, qty, to_loc, ref_id, device_id, idempotency_key)
+    VALUES ('purchase', 1, 0.1234567, 1, 'dirty-legacy-only-ref', 'legacy-device', 'dirty-legacy-only-movement')`).run();
+  const movements = await call(port, 'GET', '/api/items/1/movements?locationId=1', undefined, auth);
+  assert.equal(movements.status, 200, JSON.stringify(movements.json));
+  const dirty = movements.json.find((row: any) => row.refId === 'dirty-legacy-only-ref');
+  assert.equal(dirty.qty, 0.1234567);
+  assert.equal(dirty.qtyExact, undefined);
+  assert.equal(dirty.exactStatus?.qtyExact, 'dirty_legacy');
+
+  const opened = await openDrawer(port, auth, 'exact-status-drawer-open', 100000);
+  assert.equal(opened.openingFloatMinor, '10000000');
+  assert.equal(opened.exactStatus?.openingFloatMinor, 'legacy_only');
+});
+
 test('transfer exact input is enabled route-by-route while legacy input and both-agree input remain valid', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });
@@ -265,6 +291,10 @@ test('drawer exact input is additive, conflicts fail closed, and exact close sta
   assert.equal(malformed.status, 400);
   assert.equal(countRows(db, 'cash_sessions'), 0);
 
+  const unsupportedOpenPair = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100.001, openingFloatMinor: '10000', idempotencyKey: 'drawer-open-unsupported-pair' }, auth);
+  assert.equal(unsupportedOpenPair.status, 400, JSON.stringify(unsupportedOpenPair.json));
+  assert.equal(countRows(db, 'cash_sessions'), 0);
+
   const opened = await openDrawer(port, auth, 'drawer-exact-open', undefined, '10000000');
   assert.equal(opened.openingFloat, 100000);
   assert.equal(opened.openingFloatMinor, '10000000');
@@ -273,11 +303,51 @@ test('drawer exact input is additive, conflicts fail closed, and exact close sta
   assert.equal(closeConflict.status, 400);
   assert.equal((db.prepare('SELECT closed_at FROM cash_sessions WHERE id = ?').get(opened.sessionId) as any).closed_at, null);
 
+  const unsupportedClosePair = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.sessionId, countedCash: 100.001, countedCashMinor: '10000', idempotencyKey: 'drawer-close-unsupported-pair' }, auth);
+  assert.equal(unsupportedClosePair.status, 400, JSON.stringify(unsupportedClosePair.json));
+  assert.equal((db.prepare('SELECT closed_at FROM cash_sessions WHERE id = ?').get(opened.sessionId) as any).closed_at, null);
+
   const closed = await call(port, 'POST', '/api/drawer/close', { sessionId: opened.sessionId, countedCash: 100000, countedCashMinor: '10000000', idempotencyKey: 'drawer-exact-close' }, auth);
   assert.equal(closed.status, 201, JSON.stringify(closed.json));
   assert.equal(closed.json.countedCashMinor, '10000000');
   assert.equal(closed.json.expectedCashMinor, '10000000');
   assert.equal(closed.json.differenceMinor, '0');
+});
+
+test('drawer close fails closed when exact payment evidence is paired with unsupported-precision legacy money', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await openDrawer(port, auth, 'drawer-dirty-exact-pair-open', 100000);
+
+  const sale = await call(port, 'POST', '/api/sales', {
+    locationId: 1,
+    cashSessionId: opened.sessionId,
+    idempotencyKey: 'drawer-dirty-exact-pair-sale',
+    lines: [{ itemId: 1, qtyExact: '0.5', unitPriceMinor: '1200000', discountPercentExact: '10' }],
+    payments: [{ channelCode: 'cash', amountMinor: '540000' }],
+  }, auth);
+  assert.equal(sale.status, 201, JSON.stringify(sale.json));
+
+  // Dirty pre-migration storage is simulated at the persistence seam: the exact
+  // evidence remains 540000 sen, while the legacy REAL companion can no longer
+  // prove equality at scale 2. Immutable triggers correctly forbid rewriting the
+  // original allocation, so the fixture inserts the historical dirty pair directly.
+  const dirtyAllocationId = Number(db.prepare(`INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key)
+    VALUES (?, 'cash', NULL, 5400.001, 'drawer-dirty-exact-pair-allocation')`).run(sale.json.refId).lastInsertRowid);
+  db.prepare(`INSERT INTO fraud_sale_payment_evidence(
+    allocation_id, sale_ref, channel_code, bank_id, amount_minor, posted_requires_bank,
+    posted_affects_cash_drawer, evidence_schema_version
+  ) VALUES (?, ?, 'cash', NULL, 540000, 0, 1, 1)`).run(dirtyAllocationId, sale.json.refId);
+
+  const closed = await call(port, 'POST', '/api/drawer/close', {
+    sessionId: opened.sessionId,
+    countedCashMinor: '10540000',
+    idempotencyKey: 'drawer-dirty-exact-pair-close',
+  }, auth);
+  assert.equal(closed.status, 400, JSON.stringify(closed.json));
+  assert.equal(closed.json.code, 'validation');
+  assert.equal((db.prepare('SELECT closed_at FROM cash_sessions WHERE id = ?').get(opened.sessionId) as any).closed_at, null);
 });
 
 test('sale exact input uses frozen wire names, accepts agreement, and rejects conflict or malformed input without writes', async (t) => {
@@ -297,6 +367,19 @@ test('sale exact input uses frozen wire names, accepts agreement, and rejects co
   assert.equal(exact.json.totalMinor, '540000');
   assert.equal(exact.json.totalTenderedMinor, '540000');
   assert.equal(exact.json.changeMinor, '0');
+  assert.equal(exact.json.exactStatus?.totalMinor, 'exact');
+  assert.equal(exact.json.exactStatus?.totalTenderedMinor, 'exact');
+  assert.equal(exact.json.exactStatus?.changeMinor, 'exact');
+
+  const legacyOnly = await call(port, 'POST', '/api/sales', {
+    ...base, idempotencyKey: 'sale-legacy-only-provenance',
+    lines: [{ itemId: 1, qty: 0.5, unitPrice: 12000, discountPercent: 10 }],
+    payments: [{ channelCode: 'cash', amount: 5400 }],
+  }, auth);
+  assert.equal(legacyOnly.status, 201, JSON.stringify(legacyOnly.json));
+  assert.equal(legacyOnly.json.exactStatus?.totalMinor, 'legacy_only');
+  assert.equal(legacyOnly.json.exactStatus?.totalTenderedMinor, 'legacy_only');
+  assert.equal(legacyOnly.json.exactStatus?.changeMinor, 'legacy_only');
 
   const both = await call(port, 'POST', '/api/sales', {
     ...base, idempotencyKey: 'sale-both-agree',

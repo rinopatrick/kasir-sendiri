@@ -572,13 +572,8 @@ function minorUnitsOfLegacyMoney(value: number): bigint {
 
 function exactOrLegacyMinor(value: number, exactMinor: bigint | null, label: string): bigint {
   if (exactMinor === null) return minorUnitsOfLegacyMoney(value);
-  try {
-    const legacyMinor = minorUnitsOfLegacyMoney(value);
-    if (legacyMinor !== exactMinor) throw new Error(`${label} legacy money conflicts with exact evidence`);
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('conflicts with exact evidence')) throw error;
-    if (!(error instanceof Error) || error.message !== 'legacy drawer money precision unsupported') throw error;
-  }
+  const legacyMinor = minorUnitsOfLegacyMoney(value);
+  if (legacyMinor !== exactMinor) throw new Error(`${label} legacy money conflicts with exact evidence`);
   return exactMinor;
 }
 

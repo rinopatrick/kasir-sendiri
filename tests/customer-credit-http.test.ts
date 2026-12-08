@@ -8,6 +8,8 @@ import { hashPassword } from '../src/identity/credentials.ts';
 import { createServer } from '../src/server/http.ts';
 import { DEVICE_COOKIE } from '../src/server/router.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
+import { decideApproval } from '../src/identity/approvals.ts';
+import { seedIdentityActor } from './helpers/identity-actor-context.ts';
 
 async function fixture() {
   const db = new DatabaseSync(':memory:'); applyMigrations(db); ensureDevSeed(db);
@@ -65,9 +67,26 @@ test('customer policy hold and evaluation routes wire actor-derived service oper
     const policy = await call(port, 'PATCH', `/api/customers/${id}/credit-policy`, { creditEnabled: true, defaultDueDays: 10, reason: 'aktivasi kredit teruji' }, auth);
     assert.equal(policy.status, 200);
     assert.equal(policy.json.creditEnabled, true);
-    const hold = await call(port, 'POST', `/api/customers/${id}/hold`, { active: true, reason: 'dokumen kurang' }, auth);
+    const holdInput = { active: true, reason: 'dokumen kurang' };
+    const holdRequired = await call(port, 'POST', `/api/customers/${id}/hold`, holdInput, auth);
+    assert.equal(holdRequired.status, 409);
+    assert.equal(holdRequired.json.code, 'approval_required');
+    assert.equal(holdRequired.json.approvalRequest.actionType, 'customer.credit_hold.write');
+    assert.equal(holdRequired.json.approvalRequest.payload.customerId, id);
+    assert.equal(holdRequired.json.approvalRequest.payload.policyVersion, 2);
+    assert.equal(holdRequired.json.approvalRequest.payload.reason, 'dokumen kurang');
+
+    const requested = await call(port, 'POST', '/api/approvals', holdRequired.json.approvalRequest, auth);
+    assert.equal(requested.status, 201);
+    const approver = seedIdentityActor(db, { userId: 'owner-hold-approver', roleKey: 'owner', locationId: 1 });
+    const decided = decideApproval(db, approver, requested.json.approval.id, 'approve', 'hold disetujui');
+    assert.ok(decided.code);
+    const replayWithoutEvidence = await call(port, 'POST', `/api/customers/${id}/hold`, holdInput, auth);
+    assert.equal(replayWithoutEvidence.status, 409);
+    const hold = await call(port, 'POST', `/api/customers/${id}/hold`, { ...holdInput, approval: { approvalId: requested.json.approval.id, code: decided.code } }, auth);
     assert.equal(hold.status, 200);
     assert.equal(hold.json.holdActive, true);
+    assert.equal((db.prepare('SELECT status FROM approvals WHERE id = ?').get(requested.json.approval.id) as { status: string }).status, 'consumed');
     const evaluation = await call(port, 'POST', `/api/customers/${id}/credit-evaluation`, {
       proposedFinancedAmountMinor: '1000', transactionDate: '2026-01-20', dueDate: '2026-01-30', sourceDocumentHash: 'f'.repeat(64),
     }, auth);

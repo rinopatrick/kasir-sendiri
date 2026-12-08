@@ -40,6 +40,8 @@ export function ManualHoldPanel(props: {
       active: text(form, 'action') !== 'clear',
       reason: text(form, 'reason'),
       validUntil: text(form, 'validUntil'),
+      approvalId: text(form, 'approvalId'),
+      approvalCode: text(form, 'approvalCode'),
     });
     if (!serialized.ok) { setErrors(serialized.errors); return; }
     setErrors([]);
@@ -84,9 +86,16 @@ export function ManualHoldPanel(props: {
           <span className="field-help" id="manual-hold-valid-help">Setelah tanggal ini hold tidak efektif untuk transaksi kredit baru.</span>
           {errorFor('validUntil') !== undefined && <span className="field-error" id="manual-hold-valid-error">{errorFor('validUntil')}</span>}
         </label>
+        <label>Approval ID (setelah request dibuat)
+          <input name="approvalId" autoComplete="off" placeholder="apr-..." aria-invalid={errorFor('approval') !== undefined} />
+        </label>
+        <label>Kode approval satu kali
+          <input name="approvalCode" autoComplete="one-time-code" inputMode="numeric" placeholder="6 digit" aria-invalid={errorFor('approval') !== undefined} />
+          {errorFor('approval') !== undefined && <span className="field-error">{errorFor('approval')}</span>}
+        </label>
       </div>
       <div className="admin-button-row"><button type="submit" className="primary-action" disabled={props.busy}>{action === 'clear' ? 'Lepas hold' : 'Simpan hold aktif'}</button></div>
-      <p className="form-note">Draft tidak dikosongkan saat server menolak. Keputusan approval/re-auth tetap ditangani identity system server-side, bukan disimulasikan di UI ini.</p>
+      <p className="form-note">Submit pertama tanpa kode akan ditolak server dan membuat approval request dengan payload exact. Approver memutuskan lewat antrean approval; masukkan Approval ID dan kode satu kali, lalu submit ulang draft ini. Server memvalidasi permission, policy, payload hash, expiry, dan consume atomik.</p>
     </form>}
 
     <h3>Event hold terbaru</h3>

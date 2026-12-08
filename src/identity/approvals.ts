@@ -529,6 +529,29 @@ function assertCanonicalClaimVerifyPayload(payload: Record<string, unknown>, act
   assertCanonicalNonEmptyString(payload.verificationReference, 'verificationReference'); assertCanonicalNonEmptyString(payload.reason, 'reason');
 }
 
+const CUSTOMER_CREDIT_HOLD_PAYLOAD_KEYS = ['actionType', 'version', 'customerId', 'policyVersion', 'active', 'reason', 'validUntil', 'locationId'] as const;
+
+function assertCanonicalBusinessDate(value: unknown, label: string): void {
+  if (typeof value !== 'string' || !/^(\d{4})-(\d{2})-(\d{2})$/.test(value)) throw new TypeError(`approval payload ${label} must be an ISO business date`);
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) throw new TypeError(`approval payload ${label} must be an ISO business date`);
+}
+
+function assertCanonicalCustomerCreditHoldPayload(payload: Record<string, unknown>, actionType: string): void {
+  assertCanonicalExactKeys(payload, CUSTOMER_CREDIT_HOLD_PAYLOAD_KEYS, 'customer credit hold action');
+  if (payload.actionType !== actionType) throw new TypeError('approval payload actionType must match the request action type');
+  if (payload.version !== 'customer-credit-hold-v1') throw new TypeError('approval payload version invalid');
+  assertCanonicalNonEmptyString(payload.customerId, 'customerId');
+  assertCanonicalPositiveInteger(payload.policyVersion, 'policyVersion');
+  assertCanonicalPositiveInteger(payload.locationId, 'locationId');
+  if (typeof payload.active !== 'boolean') throw new TypeError('approval payload active must be boolean');
+  assertCanonicalNonEmptyString(payload.reason, 'reason');
+  if (String(payload.reason).length > 500) throw new TypeError('approval payload reason must be at most 500 characters');
+  if (payload.validUntil !== null) assertCanonicalBusinessDate(payload.validUntil, 'validUntil');
+  if (payload.active === false && payload.validUntil !== null) throw new TypeError('approval payload validUntil must be null when clearing hold');
+}
+
 const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalApprovalPayloadValidator>> = Object.freeze({
   'sale.price_override': assertCanonicalSalePriceOverridePayload,
   'sale.credit_create': assertCanonicalSaleCreditPayload,
@@ -544,6 +567,7 @@ const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalAp
   'sales_return.create': assertCanonicalReturnCreatePayload,
   'sales_return.reverse': assertCanonicalReturnReversePayload,
   'sales_return.claim.verify': assertCanonicalClaimVerifyPayload,
+  'customer.credit_hold.write': assertCanonicalCustomerCreditHoldPayload,
 });
 
 function assertCanonicalApprovalPayload(actionType: string, payload: Record<string, unknown>): void {

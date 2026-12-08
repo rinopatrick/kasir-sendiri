@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { DatabaseSync } from 'node:sqlite';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
+import { setManualHoldWithApproval } from './helpers/manual-hold-approval.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { postPurchase, type PostingPolicy } from '../src/posting.ts';
 import { openDrawerSession } from '../src/payments.ts';
-import { createCustomer, resolveCustomerCreditDueDateForPosting, setManualHold, updateCreditPolicy, updateCustomer } from '../src/customer-credit/service.ts';
+import { createCustomer, resolveCustomerCreditDueDateForPosting, updateCreditPolicy, updateCustomer } from '../src/customer-credit/service.ts';
 import { postExactSaleDocument, type ExactSaleDocumentInput } from '../src/receivables/sale-credit.ts';
 import { closeDrawerSession, postSaleDocument } from '../src/payments.ts';
 import { decideApproval, requestApproval } from '../src/identity/approvals.ts';
@@ -218,7 +219,7 @@ test('inactive disabled and manually held customers are rejected without financi
   updateCreditPolicy(db, ownerContext, disabled.id, { creditEnabled: false, reason: 'nonaktifkan kredit teruji' });
   const held = createCustomer(db, ownerContext, { displayName: 'Held Credit', source: 'admin' });
   updateCreditPolicy(db, ownerContext, held.id, { creditEnabled: true, reason: 'aktivasi kredit teruji' });
-  setManualHold(db, ownerContext, held.id, { active: true, reason: 'review dokumen' });
+  setManualHoldWithApproval(db, ownerContext, held.id, { active: true, reason: 'review dokumen' });
   updateCustomer(db, ownerContext, customer.id, { status: 'inactive' });
   for (const [key, customerId, pattern] of [
     ['inactive', customer.id, /customer credit policy blocked/],

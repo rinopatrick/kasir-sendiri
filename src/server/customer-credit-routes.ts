@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { CUSTOMER_CREDIT_MONEY_CONTRACT } from '../customer-credit/money.ts';
 import { getCustomerAdminSummary, type CustomerExposureProvider } from '../customer-credit/read-models.ts';
 import { commitCustomerMerge, previewCustomerMerge } from '../customer-credit/merge.ts';
-import { createCustomer, evaluateCustomerCredit, getCustomerDetail, getEffectiveCreditPolicy, getGlobalCreditPolicy, listCustomerTiers, listCustomerTypes, listCustomers, saveContactPerson, saveCustomerTier, saveCustomerType, updateCustomerType, setManualHold, updateCreditPolicy, updateCustomer, updateGlobalCreditPolicy, updateTierCreditPolicy } from '../customer-credit/service.ts';
+import { createCustomer, evaluateCustomerCredit, getCustomerDetail, getEffectiveCreditPolicy, getGlobalCreditPolicy, listCustomerTiers, listCustomerTypes, listCustomers, saveContactPerson, saveCustomerTier, saveCustomerType, updateCustomerType, ManualHoldApprovalRequiredError, setManualHold, updateCreditPolicy, updateCustomer, updateGlobalCreditPolicy, updateTierCreditPolicy } from '../customer-credit/service.ts';
 import { openReceivablesForPolicy } from '../receivables/exposure.ts';
 import { getCustomerReceivableExposure } from '../receivables/read-models.ts';
 import { ApiError, type RouteContext, type RouteDefinition } from './router.ts';
@@ -22,7 +22,15 @@ function query(context: RouteContext): Record<string, unknown> {
 function handle<T>(work: () => T): T {
   try { return work(); } catch (error) {
     if (error instanceof ApiError) throw error;
+    if (error instanceof ManualHoldApprovalRequiredError) {
+      throw new ApiError(409, 'approval_required', 'approval required', {
+        approvalRequest: { actionType: 'customer.credit_hold.write', reason: error.approvalPayload.reason, payload: error.approvalPayload },
+      });
+    }
     if (error instanceof Error) {
+      if (error.message === 'manual hold policy denied') throw new ApiError(403, 'policy_denied', 'manual hold policy denied');
+      if (error.message === 'approval payload mismatch') throw new ApiError(409, 'approval_payload_mismatch', 'approval payload mismatch');
+      if (error.message.startsWith('approval') || error.message.includes('approval ')) throw new ApiError(409, 'approval_invalid', error.message);
       if (error.message === 'access denied') throw new ApiError(403, 'forbidden', 'access denied');
       if (error.message === 'customer not found') throw new ApiError(404, 'not_found', 'customer not found');
       if (/unique|already exists|terminal|conflict/i.test(error.message)) throw new ApiError(409, 'conflict', 'resource conflict');
@@ -74,7 +82,7 @@ export function customerCreditRoutes(exposureProvider?: CustomerExposureProvider
     })),
     route('GET', '/api/customer-credit-money-contract', 'customer.read', false, () => CUSTOMER_CREDIT_MONEY_CONTRACT),
     route('GET', '/api/customer-credit-global-policy', 'customer.read', false, (c) => handle(() => getGlobalCreditPolicy(c.db, actor(c)))),
-    route('PATCH', '/api/customer-credit-global-policy', 'customer.credit_policy.write', true, (c) => handle(() => updateGlobalCreditPolicy(c.db, actor(c), body(c)))),
+    route('PATCH', '/api/customer-credit-global-policy', 'customer.credit_global_policy.write', true, (c) => handle(() => updateGlobalCreditPolicy(c.db, actor(c), body(c)))),
     route('GET', '/api/customer-tiers', 'customer.read', false, (c) => handle(() => listCustomerTiers(c.db, actor(c)))),
     route('GET', '/api/customer-types', 'customer.read', false, (c) => handle(() => listCustomerTypes(c.db, actor(c)))),
     route('POST', '/api/customer-types', 'customer.write', true, (c) => handle(() => saveCustomerType(c.db, actor(c), body(c)))),

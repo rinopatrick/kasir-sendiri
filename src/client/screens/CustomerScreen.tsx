@@ -5,7 +5,8 @@ import {
   type CustomerAdminSummary, type CustomerCreditEvaluationResult, type CustomerFilters, type CustomerListItem, type CustomerTier, type CustomerType, type GlobalCreditPolicy,
 } from '../customer-api.ts';
 import { humanizeApiError } from '../auth.ts';
-import type { AuthMe } from '../types.ts';
+import { ApiError, type AuthMe } from '../types.ts';
+import { requestApproval } from '../approval-audit-api.ts';
 import { customerCapabilities, customerListViewState, customerRouteFromSearch, customerSearchFromRoute, type CustomerRoute } from './customer-model.ts';
 import { creditPolicyCapabilities } from './customer-policy-model.ts';
 import { manualHoldCapabilities } from './customer-hold-model.ts';
@@ -93,6 +94,33 @@ export function CustomerScreen({ me, routeSearch }: { me: AuthMe; routeSearch: s
       return false;
     } finally { setBusy(false); }
   }
+  async function submitManualHold(input: Record<string, unknown>): Promise<boolean> {
+    if (summary === null) return false;
+    setBusy(true); setSuccess(null); setError(null); setDetailError(null);
+    try {
+      await setCustomerManualHold(summary.id, input, me.csrfToken);
+      setSuccess(input.active === false ? 'Manual hold customer dilepas.' : 'Manual hold customer tersimpan.');
+      setGeneration((value) => value + 1);
+      return true;
+    } catch (err) {
+      const draft = err instanceof ApiError ? err.details?.approvalRequest : undefined;
+      if (input.approval === undefined && typeof draft === 'object' && draft !== null && !Array.isArray(draft)) {
+        const request = draft as { actionType?: unknown; reason?: unknown; payload?: unknown };
+        if (typeof request.actionType === 'string' && typeof request.reason === 'string' && typeof request.payload === 'object' && request.payload !== null) {
+          try {
+            const created = await requestApproval({ actionType: request.actionType, reason: request.reason, payload: request.payload as Record<string, unknown> }, me.csrfToken);
+            setDetailError(`Server menolak mutasi tanpa approval. Approval request ${created.approval.id} sudah dibuat; minta approver memutuskan di antrean approval, lalu isi Approval ID dan kode satu kali pada draft ini.`);
+            return false;
+          } catch (requestErr) {
+            setDetailError(humanizeApiError(requestErr, 'Approval request manual hold gagal dibuat.'));
+            return false;
+          }
+        }
+      }
+      setDetailError(humanizeApiError(err, 'Perubahan manual hold gagal disimpan.'));
+      return false;
+    } finally { setBusy(false); }
+  }
   function retry(): void { setGeneration((value) => value + 1); }
   function changedFilters(filters: CustomerFilters): void { navigate({ section: 'list', filters, notice: null }); }
 
@@ -119,7 +147,7 @@ export function CustomerScreen({ me, routeSearch }: { me: AuthMe; routeSearch: s
       onUpdate={(input) => mutate(() => updateCustomer(summary.id, input, me.csrfToken), 'Perubahan customer tersimpan.')}
       onSaveContact={(input) => mutate(() => saveCustomerContact(summary.id, input, me.csrfToken), 'Kontak customer tersimpan.')}
       onSavePolicy={(input) => mutate(() => updateCustomerCreditPolicy(summary.id, input, me.csrfToken), 'Kebijakan kredit customer tersimpan.')}
-      onSaveHold={(input) => mutate(() => setCustomerManualHold(summary.id, input, me.csrfToken), input.active === false ? 'Manual hold customer dilepas.' : 'Manual hold customer tersimpan.')}
+      onSaveHold={submitManualHold}
       onEvaluate={submitEvaluation}
     />}
     {route.section === 'settings' && <TypeTierSettingsPanel

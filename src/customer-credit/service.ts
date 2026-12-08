@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { requireCapability } from '../identity/authorization.ts';
+import { consumeApproval, validateApprovalForConsumption } from '../identity/approvals.ts';
+import { evaluateActionPolicy, requireCapability } from '../identity/authorization.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext } from '../identity/types.ts';
+import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { transacted } from '../posting.ts';
 import { findDuplicateWarnings } from './duplicate-warning.ts';
 import { assertCreditMoneyText } from './money.ts';
@@ -309,17 +311,101 @@ export function updateCreditPolicy(db: DatabaseSync, actor: ActorContext, custom
   });
 }
 
+export const MANUAL_HOLD_ACTION_TYPE = 'customer.credit_hold.write';
+const MANUAL_HOLD_PAYLOAD_VERSION = 'customer-credit-hold-v1';
+
+export class ManualHoldApprovalRequiredError extends Error {
+  readonly approvalPayload: Record<string, unknown>;
+
+  constructor(approvalPayload: Record<string, unknown>) {
+    super('approval required');
+    this.name = 'ManualHoldApprovalRequiredError';
+    this.approvalPayload = approvalPayload;
+  }
+}
+
+interface NormalizedManualHoldInput {
+  active: boolean;
+  reason: string;
+  validUntil: string | null;
+}
+
+function normalizeManualHoldInput(input: Record<string, unknown>): NormalizedManualHoldInput {
+  for (const key of Object.keys(input)) {
+    if (!['active', 'reason', 'validUntil', 'approval'].includes(key)) throw new TypeError(`manual hold input contains unknown field ${key}`);
+  }
+  const active = boolInt(input.active, 'active') === 1;
+  const reason = text(input.reason, 'reason', 500);
+  const validUntil = businessDate(input.validUntil, 'validUntil');
+  return { active, reason, validUntil: active ? validUntil : null };
+}
+
+function manualHoldApprovalEvidence(value: unknown): { approvalId: string; code: string } | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new TypeError('approval must be an object');
+  const record = value as Record<string, unknown>;
+  for (const key of Object.keys(record)) {
+    if (!['approvalId', 'code'].includes(key)) throw new TypeError(`approval contains unknown field ${key}`);
+  }
+  return { approvalId: text(record.approvalId, 'approvalId', 128), code: text(record.code, 'approval code', 32) };
+}
+
+function manualHoldPayloadFromRow(customerId: string, row: Row, input: NormalizedManualHoldInput, locationId: number): Record<string, unknown> {
+  return {
+    actionType: MANUAL_HOLD_ACTION_TYPE,
+    version: MANUAL_HOLD_PAYLOAD_VERSION,
+    customerId,
+    policyVersion: Number(row.version),
+    locationId,
+    active: input.active,
+    reason: input.reason,
+    validUntil: input.validUntil,
+  };
+}
+
+/** Builds the exact transaction-bound payload an approver must see for a manual hold mutation. */
+export function buildManualHoldApprovalPayload(db: DatabaseSync, customerId: string, input: Record<string, unknown>, locationId: number): Record<string, unknown> {
+  if (!Number.isSafeInteger(locationId) || locationId <= 0) throw new Error('manual hold approval requires a location-bound device');
+  const normalized = normalizeManualHoldInput(input);
+  const row = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
+  return manualHoldPayloadFromRow(customerId, row, normalized, locationId);
+}
+
+function assertManualHoldPolicy(db: DatabaseSync, actor: ActorContext): void {
+  const decision = evaluateActionPolicy(db, actor, MANUAL_HOLD_ACTION_TYPE, { locationId: null });
+  if (decision.decision === 'deny') throw new Error('manual hold policy denied');
+}
+
 export function setManualHold(db: DatabaseSync, actor: ActorContext, customerId: string, input: Record<string, unknown>): CustomerCreditPolicyView {
   assertCapability(db, actor, 'customer.credit_hold.write');
+  const normalized = normalizeManualHoldInput(input);
+  const approval = manualHoldApprovalEvidence(input.approval);
+  const preflightCustomer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
+  if (preflightCustomer.status === 'merged') throw new Error('merged customer is terminal');
+  if (!Number.isSafeInteger(actor.locationId) || Number(actor.locationId) <= 0) throw new Error('manual hold approval requires a location-bound device');
+  const preflightPayload = buildManualHoldApprovalPayload(db, customerId, input, Number(actor.locationId));
+  assertManualHoldPolicy(db, actor);
+  if (approval === undefined) throw new ManualHoldApprovalRequiredError(preflightPayload);
+  const consumeInput = {
+    approvalId: approval.approvalId,
+    code: approval.code,
+    actionType: MANUAL_HOLD_ACTION_TYPE,
+    payload: preflightPayload,
+    actor,
+    idempotencyKey: approval.approvalId,
+  };
+  validateApprovalForConsumption(db, consumeInput);
   return transacted(db, () => {
     const customer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
     if (customer.status === 'merged') throw new Error('merged customer is terminal');
     const row = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
     const before = policyView(row);
-    const active = boolInt(input.active, 'active') === 1;
-    const reason = text(input.reason, 'reason', 500);
-    const validUntil = businessDate(input.validUntil, 'validUntil');
+    const currentPayload = manualHoldPayloadFromRow(customerId, row, normalized, Number(actor.locationId));
+    if (canonicalPayloadHash(currentPayload) !== canonicalPayloadHash(preflightPayload)) throw new Error('approval payload mismatch');
+    assertManualHoldPolicy(db, actor);
+    const { active, reason, validUntil } = normalized;
     if (active === before.holdActive && reason === before.holdReason && validUntil === before.holdValidUntil) return before;
+    consumeApproval(db, consumeInput);
     const eventType = active ? (before.holdActive ? 'change' : 'set') : 'cleared';
     db.prepare('UPDATE customer_credit_policies SET hold_active=?, hold_mode=?, hold_reason=?, hold_valid_until=?, hold_set_by_user_id=CASE WHEN ?=1 AND hold_active=0 THEN ? ELSE hold_set_by_user_id END, hold_set_at=CASE WHEN ?=1 AND hold_active=0 THEN ? ELSE hold_set_at END, hold_updated_by_user_id=?, hold_updated_at=?, version=version+1, updated_by_user_id=?, updated_at=? WHERE customer_id=?')
       .run(active ? 1 : 0, 'block', active ? reason : null, active ? validUntil : null, active ? 1 : 0, actor.userId, active ? 1 : 0, nowIso(), actor.userId, nowIso(), actor.userId, nowIso(), customerId);
@@ -616,7 +702,7 @@ export function updateCustomerType(db: DatabaseSync, actor: ActorContext, typeId
 }
 
 export function updateGlobalCreditPolicy(db: DatabaseSync, actor: ActorContext, patch: Record<string, unknown>): GlobalCreditPolicy {
-  assertCapability(db, actor, 'customer.credit_policy.write');
+  assertCapability(db, actor, 'customer.credit_global_policy.write');
   return transacted(db, () => {
     const row = one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1');
     const before = globalPolicyFromRow(row);

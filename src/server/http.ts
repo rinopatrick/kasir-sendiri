@@ -1588,8 +1588,7 @@ function exactPercentField(exact: unknown, legacy: unknown, label: string): { te
 function saleUsesExactContract(body: Record<string, unknown>): boolean {
   const lines = Array.isArray(body.lines) ? body.lines : [];
   const payments = Array.isArray(body.payments) ? body.payments : [];
-  return body.credit !== undefined
-    || lines.some((line) => typeof line === 'object' && line !== null && ((line as Record<string, unknown>).unitPriceMinor !== undefined || (line as Record<string, unknown>).qtyExact !== undefined || (line as Record<string, unknown>).discountPercentExact !== undefined))
+  return lines.some((line) => typeof line === 'object' && line !== null && ((line as Record<string, unknown>).unitPriceMinor !== undefined || (line as Record<string, unknown>).qtyExact !== undefined || (line as Record<string, unknown>).discountPercentExact !== undefined))
     || payments.some((payment) => typeof payment === 'object' && payment !== null && (payment as Record<string, unknown>).amountMinor !== undefined);
 }
 
@@ -1729,6 +1728,9 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
       actorContext: actor,
     };
     const usesExactContract = saleUsesExactContract(body);
+    if (!usesExactContract && (body.payments as unknown[]).some((payment) => typeof payment === 'object' && payment !== null && (payment as Record<string, unknown>).channelCode === 'customer_credit')) {
+      throw new TypeError('credit sale requires exact minor input');
+    }
     const result = usesExactContract
       ? postExactSaleDocument(context.db, {
         ...common,
@@ -1738,6 +1740,7 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
         ...common,
         lines: body.lines as SaleDocumentLine[],
         payments: body.payments as PaymentInput[],
+        ...(body.credit === undefined ? {} : { credit: body.credit as SaleCreditContractInput }),
       }, readPostingPolicy(context.db), postingAuditContext(actor, context));
     const saleExactStatus = usesExactContract ? 'exact' : 'legacy_only';
     return {

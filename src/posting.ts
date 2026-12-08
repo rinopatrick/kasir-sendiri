@@ -614,7 +614,9 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     if (exactValues !== undefined) {
       const exactCost = exactAverageCost(db, input.itemId);
       if (exactValues.effectiveUnitPriceMinorUnits * exactCost.denominator < exactCost.numerator) throw new Error('effective price below cost');
-    } else if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
+    } else {
+      if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
+    }
     const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor, exactValues?.qtyUnits);
     const movementId = insertMovement(db, {
       type: 'sale', itemId: input.itemId, qty: -input.qty, fromLoc: input.locationId, toLoc: null,

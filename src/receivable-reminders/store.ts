@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { exactSqliteBigInt } from '../lib/sqlite-bigint.ts';
+import { parseMoneyMinorString } from '../lib/exact-values.ts';
 import type { ReceivableOpenItem, ReminderConfigValues, ReminderPrivacyMode, ReminderSnoozeInput } from './types.ts';
 
 export interface ReminderConfig extends ReminderConfigValues {
@@ -44,22 +46,43 @@ export function hasOpenItemsSource(db: DatabaseSync): boolean {
 
 export function readOpenItems(db: DatabaseSync): ReceivableOpenItem[] | null {
   if (!hasOpenItemsSource(db)) return null;
-  const rows = db.prepare(`
+  const statement = db.prepare(`
     SELECT invoice_id, customer_id, customer_name, location_id, document_date, due_date,
-      original_amount, outstanding_amount, status
+      original_amount_minor, original_amount_unknown, outstanding_amount_minor, status
     FROM receivable_reminder_open_items
-  `).all() as Array<Record<string, unknown>>;
-  return rows.map((row) => ({
-    invoiceId: String(row.invoice_id),
-    customerId: String(row.customer_id),
-    customerName: String(row.customer_name),
-    locationId: Number(row.location_id),
-    documentDate: String(row.document_date),
-    dueDate: String(row.due_date),
-    originalAmount: Number(row.original_amount),
-    outstandingAmount: Number(row.outstanding_amount),
-    status: String(row.status),
-  }));
+  `);
+  statement.setReadBigInts(true);
+  const rows = statement.all() as Array<Record<string, unknown>>;
+  return rows.map((row) => {
+    const originalAmountMinor = row.original_amount_minor === null
+      ? null
+      : exactSqliteBigInt(row.original_amount_minor, 'receivable_reminder_open_items.original_amount_minor').toString(10);
+    const originalAmountUnknown = exactSqliteBigInt(row.original_amount_unknown, 'receivable_reminder_open_items.original_amount_unknown') === 1n;
+    if (originalAmountUnknown !== (originalAmountMinor === null)) {
+      throw new TypeError(`original amount metadata mismatch for ${String(row.invoice_id)}`);
+    }
+    return {
+      invoiceId: String(row.invoice_id),
+      customerId: String(row.customer_id),
+      customerName: String(row.customer_name),
+      locationId: Number(exactSqliteBigInt(row.location_id, 'receivable_reminder_open_items.location_id')),
+      documentDate: String(row.document_date),
+      dueDate: String(row.due_date),
+      originalAmountMinor,
+      originalAmountUnknown,
+      outstandingAmountMinor: exactSqliteBigInt(row.outstanding_amount_minor, 'receivable_reminder_open_items.outstanding_amount_minor').toString(10),
+      status: String(row.status),
+    };
+  });
+}
+
+function legacyOutboxRealAmount(minor: string, invoiceId: string): number {
+  const units = parseMoneyMinorString(minor).units;
+  const maximum = BigInt(Number.MAX_SAFE_INTEGER);
+  if (units <= 0n || units > maximum) {
+    throw new TypeError(`legacy outbox REAL amount cannot exactly represent ${minor} minor units for ${invoiceId}`);
+  }
+  return Number(units);
 }
 
 export function readReminderConfig(db: DatabaseSync): ReminderConfig {
@@ -191,7 +214,7 @@ export function createDeliveryWithOutbox(db: DatabaseSync, input: {
   businessDate: string;
   summaryJson: string;
   messageHash: string;
-  items: Array<{ invoiceId: string; locationId: number; bucket: string; outstandingAmount: number }>;
+  items: Array<{ invoiceId: string; locationId: number; bucket: string; outstandingAmountMinor: string }>;
 }): { deliveryId: string; created: boolean } {
   return withImmediateTransaction(db, () => {
     const deliveryId = randomUUID();
@@ -209,7 +232,7 @@ export function createDeliveryWithOutbox(db: DatabaseSync, input: {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
     `);
     for (const item of input.items) {
-      itemStmt.run(randomUUID(), deliveryId, item.locationId, item.invoiceId, item.bucket, input.businessDate, input.recipientId, input.channel, item.outstandingAmount);
+      itemStmt.run(randomUUID(), deliveryId, item.locationId, item.invoiceId, item.bucket, input.businessDate, input.recipientId, input.channel, legacyOutboxRealAmount(item.outstandingAmountMinor, item.invoiceId));
     }
     return { deliveryId, created: true };
   });
@@ -222,7 +245,7 @@ export function prepareReminderDeliveryRetry(db: DatabaseSync, input: {
   businessDate: string;
   summaryJson: string;
   messageHash: string;
-  items: Array<{ invoiceId: string; locationId: number; bucket: string; outstandingAmount: number }>;
+  items: Array<{ invoiceId: string; locationId: number; bucket: string; outstandingAmountMinor: string }>;
 }): 'ready' | 'exhausted' | 'closed' {
   const delivery = db.prepare('SELECT status, retry_count FROM receivable_reminder_deliveries WHERE id = ?')
     .get(input.deliveryId) as { status: string; retry_count: number } | undefined;
@@ -230,7 +253,7 @@ export function prepareReminderDeliveryRetry(db: DatabaseSync, input: {
   if (delivery.status !== 'pending' && delivery.status !== 'failed') return 'closed';
   if (Number(delivery.retry_count) >= 1) return 'exhausted';
   return withImmediateTransaction(db, () => {
-    const desired = new Map<string, { invoiceId: string; locationId: number; bucket: string; outstandingAmount: number }>();
+    const desired = new Map<string, { invoiceId: string; locationId: number; bucket: string; outstandingAmountMinor: string }>();
     for (const item of input.items) {
       desired.set(`${item.locationId}\0${item.invoiceId}\0${item.bucket}`, item);
     }
@@ -256,7 +279,7 @@ export function prepareReminderDeliveryRetry(db: DatabaseSync, input: {
       const desiredItem = desired.get(key);
       const status = String(row.status);
       if (desiredItem && ['pending', 'failed', 'cancelled'].includes(status)) {
-        reactivate.run(desiredItem.outstandingAmount, String(row.id));
+        reactivate.run(legacyOutboxRealAmount(desiredItem.outstandingAmountMinor, desiredItem.invoiceId), String(row.id));
       } else if (!desiredItem && ['pending', 'failed'].includes(status)) {
         cancel.run(String(row.id));
       }
@@ -267,7 +290,7 @@ export function prepareReminderDeliveryRetry(db: DatabaseSync, input: {
     `);
     for (const [key, item] of desired) {
       if (existingKeys.has(key)) continue;
-      insert.run(randomUUID(), input.deliveryId, item.locationId, item.invoiceId, item.bucket, input.businessDate, input.recipientId, input.channel, item.outstandingAmount);
+      insert.run(randomUUID(), input.deliveryId, item.locationId, item.invoiceId, item.bucket, input.businessDate, input.recipientId, input.channel, legacyOutboxRealAmount(item.outstandingAmountMinor, item.invoiceId));
     }
     db.prepare(`
       UPDATE receivable_reminder_deliveries
@@ -303,7 +326,7 @@ export function revalidatePendingOutbox(db: DatabaseSync): { paid: number; cance
       const invoiceId = String(row.invoice_id);
       const item = byInvoice.get(invoiceId);
       const invoiceCancelled = item !== undefined && ['cancelled', 'void'].includes(item.status.toLowerCase());
-      const invoicePaid = item === undefined || item.outstandingAmount <= 0 || item.status.toLowerCase() === 'paid';
+      const invoicePaid = item === undefined || parseMoneyMinorString(item.outstandingAmountMinor).units <= 0n || item.status.toLowerCase() === 'paid';
       if (!invoiceCancelled && !invoicePaid) continue;
       const status = invoiceCancelled ? 'skipped_cancelled' : 'skipped_paid';
       const changed = markItem.run(status, String(row.id)).changes;

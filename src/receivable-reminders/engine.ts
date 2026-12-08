@@ -1,3 +1,4 @@
+import { parseMoneyMinorString } from '../lib/exact-values.ts';
 import type {
   DigestInput,
   DigestItem,
@@ -69,18 +70,29 @@ function isSnoozed(input: DigestInput, item: DigestItem): boolean {
 
 function emptyBuckets(): ReminderDigest['buckets'] {
   return {
-    h7: { count: 0, amount: 0 },
-    h1: { count: 0, amount: 0 },
-    due_today: { count: 0, amount: 0 },
-    overdue: { count: 0, amount: 0 },
+    h7: { count: 0, amountMinor: '0' },
+    h1: { count: 0, amountMinor: '0' },
+    due_today: { count: 0, amountMinor: '0' },
+    overdue: { count: 0, amountMinor: '0' },
   };
+}
+
+function exactMinorUnits(value: string, label: string): bigint {
+  const units = parseMoneyMinorString(value).units;
+  if (units < 0n) throw new TypeError(`${label} must not be negative`);
+  return units;
+}
+
+function compareBigint(left: bigint, right: bigint): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 export function buildDigest(input: DigestInput): ReminderDigest {
   const allowedLocations = input.locationIds === undefined ? null : new Set(input.locationIds);
-  const items: DigestItem[] = [];
+  const entries: Array<{ item: DigestItem; outstandingMinor: bigint }> = [];
   for (const source of input.items) {
-    if (source.outstandingAmount <= 0) continue;
+    const outstandingMinor = exactMinorUnits(source.outstandingAmountMinor, `outstandingAmountMinor for ${source.invoiceId}`);
+    if (outstandingMinor <= 0n) continue;
     if (source.status === 'void' || source.status === 'cancelled') continue;
     if (allowedLocations !== null && !allowedLocations.has(source.locationId)) continue;
     const bucket = bucketForDate(source.dueDate, input.businessDate);
@@ -88,56 +100,74 @@ export function buildDigest(input: DigestInput): ReminderDigest {
     const daysUntilDue = Math.max(0, dayDifference(source.dueDate, input.businessDate));
     const daysOverdue = Math.max(0, dayDifference(input.businessDate, source.dueDate));
     const item = { ...source, bucket, daysUntilDue, daysOverdue };
-    if (!isSnoozed(input, item)) items.push(item);
+    if (!isSnoozed(input, item)) entries.push({ item, outstandingMinor });
   }
 
-  const buckets = emptyBuckets();
-  for (const item of items) {
-    buckets[item.bucket].count += 1;
-    buckets[item.bucket].amount += item.outstandingAmount;
+  const bucketTotals: Record<ReminderBucket, bigint> = { h7: 0n, h1: 0n, due_today: 0n, overdue: 0n };
+  const bucketCounts: Record<ReminderBucket, number> = { h7: 0, h1: 0, due_today: 0, overdue: 0 };
+  for (const entry of entries) {
+    bucketCounts[entry.item.bucket] += 1;
+    bucketTotals[entry.item.bucket] += entry.outstandingMinor;
   }
 
   const customers = new Map<string, {
     customerId: string;
     customerName: string;
     documentCount: number;
-    amount: number;
+    amountMinor: bigint;
     oldestOverdueDays: number;
   }>();
-  for (const item of items) {
+  for (const entry of entries) {
+    const item = entry.item;
     if (item.bucket !== 'overdue') continue;
     const current = customers.get(item.customerId) ?? {
       customerId: item.customerId,
       customerName: item.customerName,
       documentCount: 0,
-      amount: 0,
+      amountMinor: 0n,
       oldestOverdueDays: 0,
     };
     current.documentCount += 1;
-    current.amount += item.outstandingAmount;
+    current.amountMinor += entry.outstandingMinor;
     current.oldestOverdueDays = Math.max(current.oldestOverdueDays, item.daysOverdue);
     customers.set(item.customerId, current);
   }
   const priorityCustomers = [...customers.values()]
     .filter((customer) => customer.oldestOverdueDays > 0)
-    .sort((left, right) => right.amount - left.amount || right.oldestOverdueDays - left.oldestOverdueDays || left.customerName.localeCompare(right.customerName))
-    .slice(0, 3);
+    .sort((left, right) => compareBigint(right.amountMinor, left.amountMinor) || right.oldestOverdueDays - left.oldestOverdueDays || left.customerName.localeCompare(right.customerName))
+    .slice(0, 3)
+    .map((customer) => ({ ...customer, amountMinor: customer.amountMinor.toString(10) }));
 
+  const buckets = emptyBuckets();
+  for (const bucket of ['h7', 'h1', 'due_today', 'overdue'] as const) {
+    buckets[bucket] = { count: bucketCounts[bucket], amountMinor: bucketTotals[bucket].toString(10) };
+  }
+  const totalMinor = entries.reduce((sum, entry) => sum + entry.outstandingMinor, 0n);
   return {
     sourceStatus: 'available',
     businessDate: input.businessDate,
     generatedAt: input.generatedAt,
     timezone: input.timezone,
     buckets,
-    totalCount: items.length,
-    totalAmount: items.reduce((sum, item) => sum + item.outstandingAmount, 0),
-    items,
+    totalCount: entries.length,
+    totalAmountMinor: totalMinor.toString(10),
+    items: entries.map((entry) => entry.item),
     priorityCustomers,
   };
 }
 
-function formatIdr(amount: number): string {
-  return `Rp${Math.round(amount).toLocaleString('id-ID')}`;
+function groupThousands(digits: string): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
+function formatIdrMinor(minor: string): string {
+  const units = parseMoneyMinorString(minor).units;
+  const negative = units < 0n;
+  const absolute = negative ? -units : units;
+  const whole = absolute / 100n;
+  const sen = absolute % 100n;
+  const decimals = sen === 0n ? '' : `,${sen.toString().padStart(2, '0')}`;
+  return `${negative ? '-' : ''}Rp${groupThousands(whole.toString(10))}${decimals}`;
 }
 
 function formatDateId(date: string): string {
@@ -145,8 +175,8 @@ function formatDateId(date: string): string {
   return `${day}/${month}/${year}`;
 }
 
-function bucketLine(label: string, bucket: { count: number; amount: number }): string {
-  return `${label}: ${bucket.count} dokumen • ${formatIdr(bucket.amount)}`;
+function bucketLine(label: string, bucket: { count: number; amountMinor: string }): string {
+  return `${label}: ${bucket.count} dokumen • ${formatIdrMinor(bucket.amountMinor)}`;
 }
 
 export function renderDigestMessage(digest: ReminderDigest, mode: ReminderPrivacyMode): string {
@@ -160,12 +190,12 @@ export function renderDigestMessage(digest: ReminderDigest, mode: ReminderPrivac
   ];
   const priority = digest.priorityCustomers[0];
   if (priority) {
-    lines.push(`Prioritas: ${priority.customerName} (${priority.documentCount} dok, ${formatIdr(priority.amount)}, overdue ${priority.oldestOverdueDays} hari)`);
+    lines.push(`Prioritas: ${priority.customerName} (${priority.documentCount} dok, ${formatIdrMinor(priority.amountMinor)}, overdue ${priority.oldestOverdueDays} hari)`);
   }
   if (mode === 'detail') {
     for (const item of digest.items) {
       const timing = item.bucket === 'overdue' ? `overdue ${item.daysOverdue} hari` : `jatuh tempo ${formatDateId(item.dueDate)}`;
-      lines.push(`${item.invoiceId} • ${item.customerName} • ${timing} • sisa ${formatIdr(item.outstandingAmount)}`);
+      lines.push(`${item.invoiceId} • ${item.customerName} • ${timing} • sisa ${formatIdrMinor(item.outstandingAmountMinor)}`);
     }
   }
   lines.push('[Buka Piutang] [Tindaklanjuti]');

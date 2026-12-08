@@ -66,11 +66,11 @@ function emptyUnavailableDigest(businessDate: string, generatedAt: Date, timezon
     generatedAt,
     timezone,
     buckets: {
-      h7: { count: 0, amount: 0 }, h1: { count: 0, amount: 0 },
-      due_today: { count: 0, amount: 0 }, overdue: { count: 0, amount: 0 },
+      h7: { count: 0, amountMinor: '0' }, h1: { count: 0, amountMinor: '0' },
+      due_today: { count: 0, amountMinor: '0' }, overdue: { count: 0, amountMinor: '0' },
     },
     totalCount: 0,
-    totalAmount: 0,
+    totalAmountMinor: '0',
     items: [],
     priorityCustomers: [],
   };
@@ -394,12 +394,21 @@ export async function runExternalReminderDelivery(db: DatabaseSync, input: {
     return { businessDate, status: 'failed', documentsCount: items.length, candidatesCount: candidates, deliveriesCreated: 0, sentCount: 0, error, runId };
   }
 
+  const unrepresentable = plans
+    .flatMap((plan) => plan.digest.items)
+    .find((item) => BigInt(item.outstandingAmountMinor) > BigInt(Number.MAX_SAFE_INTEGER));
+  if (unrepresentable) {
+    const error = `legacy outbox REAL amount cannot exactly represent ${unrepresentable.outstandingAmountMinor} minor units for ${unrepresentable.invoiceId}`;
+    const runId = insertRun(db, { triggerType: input.triggerType, businessDate, status: 'failed', error, documentsCount: items.length, candidatesCount: candidates, deliveriesCreated: 0, sentCount: 0, actorUserId: input.actor?.userId ?? null, actorSessionId: input.actor?.sessionId ?? null, actorDeviceId: input.actor?.deviceId ?? null });
+    return { businessDate, status: 'failed', documentsCount: items.length, candidatesCount: candidates, deliveriesCreated: 0, sentCount: 0, error, runId };
+  }
+
   let created = 0;
   let sent = 0;
   let firstError: string | null = null;
   let retryLimitReached = false;
   for (const plan of plans) {
-    const summaryJson = JSON.stringify({ totalCount: plan.digest.totalCount, totalAmount: plan.digest.totalAmount, buckets: plan.digest.buckets });
+    const summaryJson = JSON.stringify({ totalCount: plan.digest.totalCount, totalAmountMinor: plan.digest.totalAmountMinor, buckets: plan.digest.buckets });
     const messageHash = createHash('sha256').update(plan.message).digest('hex');
     const delivery = createDeliveryWithOutbox(db, {
       recipientId: plan.recipient.id,
@@ -436,7 +445,7 @@ export async function runExternalReminderDelivery(db: DatabaseSync, input: {
     }
   }
   firstError ??= retryLimitReached ? 'telegram delivery retry limit reached for at least one recipient' : null;
-  const status = firstError === null ? 'success' : 'failed';
+  const status = firstError === null ? (plans.length === 0 ? 'skipped' : 'success') : 'failed';
   const runId = insertRun(db, {
     triggerType: input.triggerType,
     businessDate,

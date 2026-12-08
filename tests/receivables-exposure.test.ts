@@ -14,11 +14,11 @@ function seedExposureFixture() {
   const db = openIdentityTestDb();
   const actor = seedIdentityActor(db, { userId: 'owner-1', roleKey: 'owner', locationId: 1 });
   seedReceivableReminderItems(db, [
-    { invoiceId: 'INV-OPEN-1', customerId: 'cust-1', customerName: 'Customer One', locationId: 1, documentDate: '2026-01-01', dueDate: '2026-01-10', originalAmount: 1000 },
-    { invoiceId: 'INV-OPEN-2', customerId: 'cust-1', customerName: 'Customer One', locationId: 2, documentDate: '2026-01-02', dueDate: '2026-01-09', originalAmount: 2500 },
-    { invoiceId: 'INV-PAID', customerId: 'cust-1', customerName: 'Customer One', locationId: 1, documentDate: '2026-01-01', dueDate: '2026-01-08', originalAmount: 700, status: 'paid' },
-    { invoiceId: 'INV-CANCELLED', customerId: 'cust-1', customerName: 'Customer One', locationId: 2, documentDate: '2026-01-01', dueDate: '2026-01-07', originalAmount: 800, status: 'cancelled' },
-    { invoiceId: 'INV-OTHER', customerId: 'cust-2', customerName: 'Customer Two', locationId: 1, documentDate: '2026-01-01', dueDate: '2026-01-06', originalAmount: 900 },
+    { invoiceId: 'INV-OPEN-1', customerId: 'cust-1', customerName: 'Customer One', locationId: 1, documentDate: '2026-01-01', dueDate: '2026-01-10', originalAmountMinor: 100000n },
+    { invoiceId: 'INV-OPEN-2', customerId: 'cust-1', customerName: 'Customer One', locationId: 2, documentDate: '2026-01-02', dueDate: '2026-01-09', originalAmountMinor: 250000n },
+    { invoiceId: 'INV-PAID', customerId: 'cust-1', customerName: 'Customer One', locationId: 1, documentDate: '2026-01-01', dueDate: '2026-01-08', originalAmountMinor: 70000n, status: 'paid' },
+    { invoiceId: 'INV-CANCELLED', customerId: 'cust-1', customerName: 'Customer One', locationId: 2, documentDate: '2026-01-01', dueDate: '2026-01-07', originalAmountMinor: 80000n, status: 'cancelled' },
+    { invoiceId: 'INV-OTHER', customerId: 'cust-2', customerName: 'Customer Two', locationId: 1, documentDate: '2026-01-01', dueDate: '2026-01-06', originalAmountMinor: 90000n },
   ]);
   return { db, actor };
 }

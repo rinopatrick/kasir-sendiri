@@ -47,8 +47,8 @@ async function authenticate(port: number): Promise<Record<string, string>> {
 
 function seedReminderItems(db: DatabaseSync): void {
   seedReceivableReminderItems(db, [
-    { invoiceId: 'INV-1', customerId: 'cust-1', customerName: 'PT Maju', locationId: 1, documentDate: '2026-11-20', dueDate: '2026-11-24', originalAmount: 9800000 },
-    { invoiceId: 'INV-2', customerId: 'cust-2', customerName: 'CV Cabang', locationId: 2, documentDate: '2026-12-01', dueDate: '2026-12-13', originalAmount: 4000000 },
+    { invoiceId: 'INV-1', customerId: 'cust-1', customerName: 'PT Maju', locationId: 1, documentDate: '2026-11-20', dueDate: '2026-11-24', originalAmountMinor: 980000000n },
+    { invoiceId: 'INV-2', customerId: 'cust-2', customerName: 'CV Cabang', locationId: 2, documentDate: '2026-12-01', dueDate: '2026-12-13', originalAmountMinor: 400000000n },
   ]);
 }
 
@@ -68,7 +68,13 @@ test('piutang reminder API serves scoped digest and explicit source state', asyn
     assert.equal(digest.status, 200);
     assert.equal(digest.json.sourceStatus, 'available');
     assert.equal(digest.json.totalCount, 1);
+    assert.equal(digest.json.totalAmountMinor, '980000000');
+    assert.equal(typeof digest.json.buckets.overdue.amountMinor, 'string');
     assert.equal(digest.json.items[0].invoiceId, 'INV-1');
+    assert.equal(digest.json.items[0].originalAmountMinor, '980000000');
+    assert.equal(digest.json.items[0].originalAmountUnknown, false);
+    assert.equal(digest.json.items[0].outstandingAmountMinor, '980000000');
+    assert.equal(digest.json.items[0].outstandingAmount, undefined);
 
     const owner = db.prepare('SELECT id FROM auth_users WHERE username = ?').get('owner') as { id: string };
     db.prepare(`INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by) VALUES (?, 'piutang.reminder.view', 'deny', 'test denial', 'test')`).run(owner.id);

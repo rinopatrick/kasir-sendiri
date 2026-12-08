@@ -54,9 +54,9 @@ function seedActor(db: DatabaseSync, userId = 'owner-1', locationId: number | nu
 
 function createOpenItemsSource(db: DatabaseSync): void {
   seedReceivableReminderItems(db, [
-    { invoiceId: 'INV-1', customerId: 'cust-1', customerName: 'PT Maju', locationId: 1, documentDate: '2026-11-20', dueDate: '2026-11-24', originalAmount: 9800000 },
-    { invoiceId: 'INV-2', customerId: 'cust-2', customerName: 'CV Cabang', locationId: 2, documentDate: '2026-12-01', dueDate: '2026-12-13', originalAmount: 4000000 },
-    { invoiceId: 'INV-PAID', customerId: 'cust-3', customerName: 'PT Lunas', locationId: 1, documentDate: '2026-11-01', dueDate: '2026-12-01', originalAmount: 1000, status: 'paid' },
+    { invoiceId: 'INV-1', customerId: 'cust-1', customerName: 'PT Maju', locationId: 1, documentDate: '2026-11-20', dueDate: '2026-11-24', originalAmountMinor: 980000000n },
+    { invoiceId: 'INV-2', customerId: 'cust-2', customerName: 'CV Cabang', locationId: 2, documentDate: '2026-12-01', dueDate: '2026-12-13', originalAmountMinor: 400000000n },
+    { invoiceId: 'INV-PAID', customerId: 'cust-3', customerName: 'PT Lunas', locationId: 1, documentDate: '2026-11-01', dueDate: '2026-12-01', originalAmountMinor: 100000n, status: 'paid' },
   ]);
 }
 
@@ -83,6 +83,24 @@ test('readInAppDigest filters location, suppresses active snooze, and uses remin
   const allLocations = readInAppDigest(db, actor, { locationId: 2, now: NOW });
   assert.equal(allLocations.totalCount, 1);
   assert.equal(allLocations.items[0].invoiceId, 'INV-2');
+});
+
+
+test('empty exact projection produces available empty digest and skipped external run semantics', async () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  const digest = readInAppDigest(db, actor, { locationId: 1, now: NOW });
+  assert.equal(digest.sourceStatus, 'available');
+  assert.equal(digest.totalCount, 0);
+  assert.equal(digest.totalAmountMinor, '0');
+  createRecipient(db, actor, {
+    displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'detail', scopeMode: 'all', locationIds: [], telegramChatId: 'empty-chat',
+  });
+  const result = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', actor, sender: () => {} });
+  assert.equal(result.status, 'skipped');
+  assert.equal(result.documentsCount, 0);
+  assert.equal(result.candidatesCount, 0);
+  assert.equal(result.deliveriesCreated, 0);
 });
 
 test('upsertReminderConfig validates operational shape and writes audit event', () => {
@@ -254,8 +272,8 @@ test('pending outbox revalidation marks paid and cancelled invoices before any r
     summaryJson: '{}',
     messageHash: 'hash',
     items: [
-      { invoiceId: 'INV-1', locationId: 1, bucket: 'overdue', outstandingAmount: 9800000 },
-      { invoiceId: 'INV-2', locationId: 2, bucket: 'h7', outstandingAmount: 4000000 },
+      { invoiceId: 'INV-1', locationId: 1, bucket: 'overdue', outstandingAmountMinor: '980000000' },
+      { invoiceId: 'INV-2', locationId: 2, bucket: 'h7', outstandingAmountMinor: '400000000' },
     ] as any,
   });
   markReceivableReminderItemPaid(db, 'INV-1');
@@ -269,6 +287,29 @@ test('pending outbox revalidation marks paid and cancelled invoices before any r
   ]);
   const delivery = db.prepare(`SELECT status FROM receivable_reminder_deliveries`).get() as any;
   assert.equal(delivery.status, 'cancelled');
+});
+
+
+test('external delivery fails closed without outbox when legacy REAL evidence cannot represent exact minor units', async () => {
+  const db = openDb();
+  const actor = seedActor(db);
+  seedReceivableReminderItems(db, [{
+    invoiceId: 'INV-HUGE', customerId: 'cust-huge', customerName: 'PT Huge', locationId: 1,
+    documentDate: '2026-11-01', dueDate: '2026-12-01', originalAmountMinor: 9007199254740993n,
+  }]);
+  createRecipient(db, actor, {
+    displayName: 'Owner Telegram', channel: 'telegram', privacyMode: 'detail', scopeMode: 'all', locationIds: [], telegramChatId: 'huge-chat',
+  });
+  let sent = 0;
+  const result = await runExternalReminderDelivery(db, {
+    now: NOW, businessDate: '2026-12-06', triggerType: 'manual', actor,
+    sender: () => { sent += 1; },
+  });
+  assert.equal(result.status, 'failed');
+  assert.match(result.error ?? '', /legacy outbox REAL|exactly represent/i);
+  assert.equal(sent, 0);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_deliveries').get() as { n: number }).n, 0);
+  assert.equal((db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_outbox_items').get() as { n: number }).n, 0);
 });
 
 test('actor-triggered external delivery requires configure capability inside the domain service', async () => {
@@ -362,7 +403,7 @@ test('same-day retry preparation never mutates outbox state for a delivery that 
   });
   const sender = async () => {};
   await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
-  seedReceivableReminderItems(db, [{ invoiceId: 'INV-LATE', customerId: 'cust-4', customerName: 'PT Terlambat', locationId: 1, documentDate: '2026-12-06', dueDate: '2026-12-06', originalAmount: 500000 }]);
+  seedReceivableReminderItems(db, [{ invoiceId: 'INV-LATE', customerId: 'cust-4', customerName: 'PT Terlambat', locationId: 1, documentDate: '2026-12-06', dueDate: '2026-12-06', originalAmountMinor: 50000000n }]);
   const before = (db.prepare('SELECT COUNT(*) AS n FROM receivable_reminder_outbox_items').get() as any).n;
   const second = await runExternalReminderDelivery(db, { now: NOW, businessDate: '2026-12-06', triggerType: 'manual', sender });
   assert.equal(second.deliveriesCreated, 0);

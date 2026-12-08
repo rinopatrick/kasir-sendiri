@@ -11,8 +11,9 @@ export interface ReminderDigestItem {
   locationId: number;
   documentDate: string;
   dueDate: string;
-  originalAmount: number;
-  outstandingAmount: number;
+  originalAmountMinor: string | null;
+  originalAmountUnknown: boolean;
+  outstandingAmountMinor: string;
   status: string;
   bucket: ReminderBucketKey;
   daysUntilDue: number;
@@ -24,15 +25,15 @@ export interface ReminderDigest {
   businessDate: string;
   generatedAt: string;
   timezone: string;
-  buckets: Record<ReminderBucketKey, { count: number; amount: number }>;
+  buckets: Record<ReminderBucketKey, { count: number; amountMinor: string }>;
   totalCount: number;
-  totalAmount: number;
+  totalAmountMinor: string;
   items: ReminderDigestItem[];
   priorityCustomers: Array<{
     customerId: string;
     customerName: string;
     documentCount: number;
-    amount: number;
+    amountMinor: string;
     oldestOverdueDays: number;
   }>;
 }
@@ -107,12 +108,12 @@ export function reminderDigestState(digest: ReminderDigest): 'source-unavailable
   return 'data';
 }
 
-export function bucketSummaryRows(digest: ReminderDigest): Array<{ key: ReminderBucketKey; label: string; count: number; amount: number }> {
+export function bucketSummaryRows(digest: ReminderDigest): Array<{ key: ReminderBucketKey; label: string; count: number; amountMinor: string }> {
   return [
-    { key: 'h7', label: 'H-7', count: digest.buckets.h7.count, amount: digest.buckets.h7.amount },
-    { key: 'h1', label: 'H-1', count: digest.buckets.h1.count, amount: digest.buckets.h1.amount },
-    { key: 'due_today', label: 'Jatuh tempo hari ini', count: digest.buckets.due_today.count, amount: digest.buckets.due_today.amount },
-    { key: 'overdue', label: 'Overdue', count: digest.buckets.overdue.count, amount: digest.buckets.overdue.amount },
+    { key: 'h7', label: 'H-7', count: digest.buckets.h7.count, amountMinor: digest.buckets.h7.amountMinor },
+    { key: 'h1', label: 'H-1', count: digest.buckets.h1.count, amountMinor: digest.buckets.h1.amountMinor },
+    { key: 'due_today', label: 'Jatuh tempo hari ini', count: digest.buckets.due_today.count, amountMinor: digest.buckets.due_today.amountMinor },
+    { key: 'overdue', label: 'Overdue', count: digest.buckets.overdue.count, amountMinor: digest.buckets.overdue.amountMinor },
   ];
 }
 
@@ -126,9 +127,9 @@ export function bucketLabel(bucket: ReminderBucketKey): string {
   return bucketSummaryRows({
     sourceStatus: 'available', businessDate: '', generatedAt: '', timezone: '',
     buckets: {
-      h7: { count: 0, amount: 0 }, h1: { count: 0, amount: 0 },
-      due_today: { count: 0, amount: 0 }, overdue: { count: 0, amount: 0 },
+      h7: { count: 0, amountMinor: '0' }, h1: { count: 0, amountMinor: '0' },
+      due_today: { count: 0, amountMinor: '0' }, overdue: { count: 0, amountMinor: '0' },
     },
-    totalCount: 0, totalAmount: 0, items: [], priorityCustomers: [],
+    totalCount: 0, totalAmountMinor: '0', items: [], priorityCustomers: [],
   }).find((row) => row.key === bucket)?.label ?? bucket;
 }

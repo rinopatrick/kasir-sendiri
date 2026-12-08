@@ -136,6 +136,22 @@ test('exact sale stock availability uses scaled integer quantity authority at th
   db.close();
 });
 
+test('exact mixed tender totals keep payment evidence aligned when financing precedes cash', () => {
+  const { db, actor, actorContext, session, customer } = fixture();
+  const result = postExactSaleDocument(db, exactSale(db, {
+    key: 'sale-credit-financing-first-exact-alignment', sessionId: session.sessionId, actor, actorContext, customerId: customer.id,
+    payments: [
+      { channelCode: 'customer_credit', amountMinor: '5000000' },
+      { channelCode: 'cash', amountMinor: '6000000' },
+    ],
+  }), policy);
+
+  assert.equal(result.totalTenderedMinor, '6000000');
+  assert.equal(result.totalFinancedMinor, '5000000');
+  assert.equal(result.changeMinor, '1000000');
+  db.close();
+});
+
 test('owner vector mixed cash and credit posts sale invoice policy evidence and balanced AR journal atomically', () => {
   const { db, actor, actorContext, session, customer } = fixture();
   const input = exactSale(db, {

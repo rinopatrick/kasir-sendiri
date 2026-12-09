@@ -365,6 +365,14 @@ test('permission registry contains the exact keys route registries and metadata 
   { method: 'PATCH', path: '/api/customer-tiers/:id/credit-policy', permission: 'customer.credit_policy.write' },
   { method: 'POST', path: '/api/customer-merges/preview', permission: 'customer.merge.write' },
   { method: 'POST', path: '/api/customer-merges', permission: 'customer.merge.write' },
+  { method: 'GET', path: '/api/fraud/health', permission: 'fraud.read' },
+  { method: 'GET', path: '/api/fraud/findings', permission: 'fraud.read' },
+  { method: 'GET', path: '/api/fraud/digest', permission: 'fraud.read' },
+  { method: 'POST', path: '/api/fraud/scans', permission: 'fraud.read' },
+  { method: 'GET', path: '/api/fraud/policy', permission: 'fraud.policy.manage' },
+  { method: 'POST', path: '/api/fraud/policy-versions', permission: 'fraud.policy.manage' },
+  { method: 'GET', path: '/api/fraud/findings/:id', permission: 'fraud.read' },
+  { method: 'POST', path: '/api/fraud/findings/:id/reviews', permission: 'fraud.review' },
     { method: 'GET', path: '/api/piutang/open-items', permission: 'piutang.read' },
     { method: 'GET', path: '/api/piutang/customers/:customerId/exposure', permission: 'piutang.read' },
     { method: 'GET', path: '/api/piutang/documents/:id', permission: 'piutang.read' },
@@ -450,7 +458,7 @@ test('permission registry contains the exact keys route registries and metadata 
   for (const key of [
     'auth.user.manage', 'auth.role.manage', 'auth.permission.manage', 'auth.device.manage', 'auth.config.manage',
     'auth.session.revoke_other', 'audit.read', 'audit.export', 'approval.decide.sale.price_override', 'approval.decide.piutang.payment.backdate', 'piutang.payment.reverse', 'approval.decide.piutang.payment.reverse',
-    'payment.bank.manage', 'inventory.adjust.create', 'inventory.reversal.create', 'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore',
+    'fraud.review', 'fraud.policy.manage', 'payment.bank.manage', 'inventory.adjust.create', 'inventory.reversal.create', 'backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill', 'backup.restore',
     'attachment.read', 'attachment.review', 'attachment.tombstone', 'attachment.quarantine',
   ]) {
     assert.equal(definitions.get(key)?.remoteRestricted, true, `${key} must be remote restricted`);

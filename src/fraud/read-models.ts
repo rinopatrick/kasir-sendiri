@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from '../identity/audit.ts';
-import { requireCapability } from '../identity/authorization.ts';
 import type { ActorContext } from '../identity/types.ts';
+import { canReadFraudFindingScope, hasFraudReadCapability } from './access.ts';
 
 export interface FraudFindingReadModel {
   id: number;
@@ -32,8 +32,11 @@ export interface FraudFindingReadModel {
 }
 
 export function readFraudFindingWithLatestReview(db: DatabaseSync, input: { actorContext: ActorContext; findingId: number }): FraudFindingReadModel {
-  const access = requireCapability(db, input.actorContext, 'fraud.read');
-  if (!access.allowed) throw new Error('fraud permission denied');
+  if (!hasFraudReadCapability(db, input.actorContext)) throw new Error('fraud permission denied');
+  const row = db.prepare('SELECT * FROM fraud_findings WHERE id = ?').get(input.findingId) as Record<string, unknown> | undefined;
+  if (row === undefined) throw new Error('fraud finding not found');
+  const scopeLocationId = row.scope_location_id === null ? null : Number(row.scope_location_id);
+  if (!canReadFraudFindingScope(db, input.actorContext, scopeLocationId)) throw new Error('fraud finding not found');
   writeAuditEvent(db, {
     actor: input.actorContext,
     action: 'fraud.read',
@@ -42,8 +45,6 @@ export function readFraudFindingWithLatestReview(db: DatabaseSync, input: { acto
     outcome: 'success',
     after: { findingId: input.findingId },
   });
-  const row = db.prepare('SELECT * FROM fraud_findings WHERE id = ?').get(input.findingId) as Record<string, unknown> | undefined;
-  if (row === undefined) throw new Error('fraud finding not found');
   const review = db.prepare('SELECT * FROM fraud_finding_reviews WHERE finding_id = ? ORDER BY id DESC LIMIT 1').get(input.findingId) as Record<string, unknown> | undefined;
   const sources = (db.prepare('SELECT * FROM fraud_finding_sources WHERE finding_id = ? ORDER BY source_type, source_id').all(input.findingId) as Array<Record<string, unknown>>).map((source) => ({
     sourceType: String(source.source_type), sourceId: String(source.source_id), sourceGeneration: String(source.source_generation), sourceRole: String(source.source_role),

@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { requireCapability } from '../identity/authorization.ts';
 import type { ActorContext } from '../identity/types.ts';
+import { canReviewFraudFindingScope } from './access.ts';
 
 const DENIED = 'fraud permission denied';
 function assertReason(value: unknown): asserts value is string {
@@ -32,8 +33,9 @@ export function addFraudFindingReview(db: DatabaseSync, input: {
 
   db.exec('BEGIN IMMEDIATE');
   try {
-    const finding = db.prepare('SELECT id, scope_actor_user_id FROM fraud_findings WHERE id = ?').get(input.findingId) as { id: number; scope_actor_user_id: string | null } | undefined;
+    const finding = db.prepare('SELECT id, scope_actor_user_id, scope_location_id FROM fraud_findings WHERE id = ?').get(input.findingId) as { id: number; scope_actor_user_id: string | null; scope_location_id: number | null } | undefined;
     if (finding === undefined) throw new Error('fraud finding not found');
+    if (!canReviewFraudFindingScope(db, input.actorContext, finding.scope_location_id === null ? null : Number(finding.scope_location_id))) throw new Error('fraud finding not found');
     if (finding.scope_actor_user_id === input.actorContext.userId) throw new Error('implicated actor conflict: cannot review own finding');
     const latest = db.prepare('SELECT id FROM fraud_finding_reviews WHERE finding_id = ? ORDER BY id DESC LIMIT 1').get(input.findingId) as { id: number } | undefined;
     const latestId = latest === undefined ? null : Number(latest.id);

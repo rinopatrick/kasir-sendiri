@@ -98,3 +98,19 @@ test('review input rejects empty or overlong reasons and never mutates source fi
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM fraud_finding_reviews').get() as { count: number }).count, 0);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM fraud_findings WHERE id = ?').get(findingId) as { count: number }).count, 1);
 });
+
+test('review service enforces finding location scope for direct service callers', () => {
+  const db = openDb();
+  const owner = ownerContext(db);
+  seedFinding(db);
+  const scanRunId = Number((db.prepare('SELECT id FROM fraud_scan_runs ORDER BY id DESC LIMIT 1').get() as { id: number }).id);
+  db.prepare(`INSERT INTO fraud_findings(
+    rule_id, rule_version, policy_version_id, severity, coverage, scope_location_id, scope_actor_user_id,
+    window_start, window_end, observed_value, observed_kind, threshold_value, threshold_kind,
+    first_observed_at, detected_at, dedup_key, generation_id, scan_run_id
+  ) VALUES ('af01.cash_variance', 1, NULL, 'critical', 'complete', 2, 'kasir',
+    '2026-01-01T10:00:00.000Z', '2026-01-01T10:00:00.000Z', '-5000000', 'money_minor', '5000000', 'money_minor',
+    '2026-01-01T10:00:00.000Z', '2026-01-02T00:00:30.000Z', 'other-location-finding', 'unanchored-baseline', ?)`).run(scanRunId);
+  const foreignId = Number((db.prepare("SELECT id FROM fraud_findings WHERE dedup_key = 'other-location-finding'").get() as { id: number }).id);
+  assert.throws(() => addFraudFindingReview(db, { actorContext: owner, findingId: foreignId, expectedPreviousReviewId: null, disposition: 'acknowledged', reason: 'tidak boleh lintas lokasi' }), /not found/i);
+});

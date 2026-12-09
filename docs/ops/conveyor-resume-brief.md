@@ -5,7 +5,7 @@ Dokumen ini memungkinkan SESI APAPUN (laptop baru, VPS, agent baru) melanjutkan 
 ## State terkini
 
 - **main**: `b175aae`+ (selalu `git fetch` + cek `git log`)
-- **Schema**: v19+ | **Tests**: 1318/1318 hijau | **Verifikasi**: `npm run verify` (`npm ci` dulu di clone baru)
+- **Schema**: v19+ | **Tests**: 1330/1330 hijau | **Verifikasi**: `npm run verify` (`npm ci` dulu di clone baru)
 - **Browser-quality**: SIGNOFF (docs/reviews/browser-qa-reaudit-r2-2026-12.md)
 - Repo canonical: GitHub `rinopatrick/kasir-sendiri`. Semua decisions di `docs/decisions/` authoritative.
 
@@ -14,10 +14,10 @@ Dokumen ini memungkinkan SESI APAPUN (laptop baru, VPS, agent baru) melanjutkan 
 | Branch | Tugas | Status |
 |---|---|---|
 | ~~`fix/r4-backup-protected-path`~~ | SUDAH TERINTEGRASI ke main sebelum owner pergi | selesai |
-| `fix/r4-scale-harness` | S1/S2/S3: scale harness mengukur hal yang benar | MASIH in-flight — satu-satunya lane tersisa; branch tip di GitHub |
+| ~~`fix/r4-scale-harness`~~ | S1/S2/S3: scale harness mengukur hal yang benar | SUDAH TERINTEGRASI — operational write path, protected v2 backup verify/drill, semantic dataset digest |
 | ~~`feat/exact-money-em6`~~ | SUDAH TERINTEGRASI ke main (capability dormant, tanpa migration) | selesai |
 
-UPDATE akhir sebelum travel: backup protected path + EM-6 merged, 1329/1329 hijau. Yang tersisa in-flight hanya scale-harness. Wave berikutnya: EM-7 (scope patch ready) + attachment backup integration (backup protected path sudah final — UNBLOCKED) + adversarial round 5.
+UPDATE 2026-12-09: backup protected path + EM-6 + R4 scale harness merged. Tidak ada lane WIP tersisa. Full-scale evidence: 10k items/500 customers/100k sales, dataset hash `6915223926dbc9239b366611aa09736fe713cd76dd087d090d50cdf72ea49254`, protected v2 backup 8.868s + verify 1.051s + drill 14.273s all pass; operational write rehearsal covers drawer, exact cash/mixed-credit sale, idempotent replay/conflict, receivable payment, 4 concurrent transfers, approval-backed opname posting. Wave berikutnya: EM-7 (scope patch ready) + attachment backup integration (UNBLOCKED) + adversarial round 5.
 
 **Resume procedure per lane**: evaluasi branch tip vs intent, lanjutkan atau redispatch. JANGAN merge tanpa `npm run verify` hijau + cek tidak ada untracked/dirty deliverable (lesson pola lupa-commit).
 

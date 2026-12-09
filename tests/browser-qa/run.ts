@@ -4,6 +4,7 @@ import { mkdirSync, rmSync, writeFileSync, createWriteStream, existsSync, readFi
 import { extname, join, resolve, sep } from 'node:path';
 import { createServer as createTcpServer } from 'node:net';
 import { chromium, type Browser, type Page } from 'playwright-core';
+import { DatabaseSync } from 'node:sqlite';
 import { chooseBrowserExecutable } from './browser-discovery.ts';
 import { analyzeRenderedPage, type AntiSlopFinding, type RenderedPageSnapshot } from './render-analysis.ts';
 import { expandSmokeCaptures, smokeSurfaceSpecs, validateSmokeSurfaceSpecs, type SmokeCaptureSpec } from './smoke-plan.ts';
@@ -184,6 +185,9 @@ function wireEvidence(page: Page, label: string): void {
   page.on('response', (response) => {
     if (response.status() >= 400) {
       events.push({ kind: 'network-error', message: `[${label}] HTTP ${response.status()}`, url: response.url(), status: response.status() });
+      void response.text().then((body) => {
+        events.push({ kind: 'network-error', message: `[${label}] HTTP ${response.status()} body: ${body.slice(0, 700)}`, url: response.url(), status: response.status() });
+      }).catch(() => undefined);
     }
   });
   page.on('requestfailed', (request) => {
@@ -333,18 +337,12 @@ async function settle(page: Page): Promise<void> {
   await page.waitForFunction(() => !document.querySelector('.loading'), undefined, { timeout: 8000 });
 }
 
-async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void> {
-  await page.setViewportSize(input.viewport === 'desktop' ? { width: 1366, height: 900 } : { width: 390, height: 844 });
-  if (input.hash !== undefined) {
-    await page.evaluate((hash) => { window.location.hash = hash; }, input.hash);
-  }
-  await page.getByText(input.expectedText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
-  for (const preparation of input.preparations) {
-    const target = page.getByRole(preparation.role, { name: preparation.name, exact: preparation.exact ?? false }).first();
-    await target.waitFor({ state: 'visible', timeout: 10000 });
-    await target.click();
-    await page.getByText(preparation.thenVisibleText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
-  }
+async function recordCurrentSurface(page: Page, input: {
+  name: string;
+  viewport: 'desktop' | 'mobile';
+  visibleText: readonly string[];
+  focusCheck?: boolean;
+}): Promise<void> {
   await settle(page);
   for (const text of input.visibleText) {
     await page.getByText(text, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
@@ -366,6 +364,162 @@ async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void
     if (finding.severity === 'error') fail(`${input.name}/${input.viewport}: ${finding.kind}: ${finding.message}`);
   }
   if (focusVisible === false) fail(`${input.name}/${input.viewport}: keyboard focus has no visible outline or shadow`);
+}
+
+async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void> {
+  await page.setViewportSize(input.viewport === 'desktop' ? { width: 1366, height: 900 } : { width: 390, height: 844 });
+  if (input.hash !== undefined) {
+    await page.evaluate((hash) => { window.location.hash = hash; }, input.hash);
+  }
+  await page.getByText(input.expectedText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  for (const preparation of input.preparations) {
+    const target = page.getByRole(preparation.role, { name: preparation.name, exact: preparation.exact ?? false }).first();
+    await target.waitFor({ state: 'visible', timeout: 10000 });
+    await target.click();
+    await page.getByText(preparation.thenVisibleText, { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  }
+  await recordCurrentSurface(page, input);
+}
+
+function seedInventoryFixture(): void {
+  const db = new DatabaseSync(fixtureDb);
+  try {
+    const items = db.prepare("SELECT id, sku FROM items WHERE sku IN ('SP-59', 'BUKU-38') ORDER BY id").all() as Array<{ id: number; sku: string }>;
+    if (items.length !== 2) throw new Error('browser QA inventory fixture items missing');
+    for (const item of items) {
+      db.prepare(`INSERT INTO movements(type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key, unit_cost, actor_id, qty_scaled, unit_cost_minor)
+        VALUES ('purchase', ?, 200, NULL, 1, ?, 'browser-qa-fixture', ?, 5000, 'browser-qa-fixture', 200000000, 500000)`)
+        .run(item.id, `browser-qa-purchase-${item.sku}`, `browser-qa-purchase-${item.sku}`);
+    }
+  } finally {
+    db.close();
+  }
+}
+
+async function seedCreditCustomers(page: Page): Promise<void> {
+  const seeded = await page.evaluate(async () => {
+    const meResponse = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    if (!meResponse.ok) throw new Error(`auth/me failed with HTTP ${meResponse.status}`);
+    const me = await meResponse.json() as { csrfToken?: string };
+    if (typeof me.csrfToken !== 'string') throw new Error('auth/me did not provide a csrf token');
+    const send = async (method: 'POST' | 'PATCH', path: string, body: unknown): Promise<Record<string, unknown>> => {
+      const response = await fetch(path, {
+        method,
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-csrf-token': me.csrfToken! },
+        body: JSON.stringify(body),
+      });
+      const payload = await response.json() as Record<string, unknown>;
+      if (!response.ok) throw new Error(`${method} ${path} failed with HTTP ${response.status}: ${String(payload.error ?? payload.code ?? 'unknown error')}`);
+      return payload;
+    };
+    const dimensions = (action: 'warn' | 'block') => ({
+      max_outstanding_amount: { limit: { mode: 'value', value: '10000000' }, action },
+      max_open_document_count: { limit: { mode: 'unlimited', value: null }, action: 'allow' },
+      max_overdue_days: { limit: { mode: 'unlimited', value: null }, action: 'allow' },
+    });
+    const create = async (code: string, displayName: string, action: 'warn' | 'block'): Promise<string> => {
+      const customer = await send('POST', '/api/customers', { code, displayName });
+      const customerId = String(customer.id);
+      await send('PATCH', `/api/customers/${encodeURIComponent(customerId)}/credit-policy`, {
+        creditEnabled: true,
+        reason: 'browser QA credit fixture',
+        dimensions: dimensions(action),
+      });
+      return customerId;
+    };
+    return {
+      warnCustomerId: await create('QA-WARN', 'QA Warn Customer', 'warn'),
+      blockCustomerId: await create('QA-BLOCK', 'QA Block Customer', 'block'),
+    };
+  });
+  log(`credit fixture customers: warn=${seeded.warnCustomerId} block=${seeded.blockCustomerId}`);
+}
+
+async function openDrawerForCreditQa(page: Page): Promise<void> {
+  await settle(page);
+  const openButton = page.getByRole('button', { name: 'Buka Laci' });
+  if ((await openButton.count()) === 0) return;
+  await page.getByLabel('Modal awal').fill('0');
+  await openButton.click();
+  await page.getByText('Sesi laci', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+}
+
+async function prepareCreditSale(page: Page, customerLabel: string): Promise<void> {
+  await page.evaluate(() => { window.location.hash = '#/kasir'; });
+  await page.getByLabel('Scan / kode item').waitFor({ state: 'visible', timeout: 10000 });
+  await openDrawerForCreditQa(page);
+  await page.getByLabel('Scan / kode item').fill('SP-59');
+  await page.getByLabel('Qty').fill('10');
+  await page.locator('.scan-form').getByRole('button', { name: 'Tambah' }).click();
+  await page.getByText('rautan kenko besar SP-59').first().waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByLabel('Nominal Kredit').fill('120000');
+  await page.getByLabel('Pelanggan kredit').selectOption({ label: customerLabel });
+  await page.getByText('Default jatuh tempo', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+}
+
+async function captureCreditSaleQa(page: Page): Promise<void> {
+  log('capturing credit sale warning, receipt, block, and approval states');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await prepareCreditSale(page, 'QA Warn Customer · QA-WARN');
+  await page.getByRole('button', { name: 'Evaluasi kredit' }).click();
+  await page.getByText('Kredit dapat diposting, tetapi warning kebijakan akan tercatat.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await recordCurrentSurface(page, {
+    name: 'kasir-credit-warning',
+    viewport: 'desktop',
+    visibleText: [
+      'Kredit / membuat piutang — bukan uang masuk',
+      'Kredit dapat diposting, tetapi warning kebijakan akan tercatat.',
+      'Warning tidak memblokir',
+      'Exposure global proyeksi',
+      'dokumen terbuka lintas lokasi',
+      'Sumber: global',
+      'Rp120.000',
+    ],
+  });
+  await page.getByRole('button', { name: 'Simpan Penjualan' }).click();
+  await page.getByText('Hasil penjualan', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await recordCurrentSurface(page, {
+    name: 'kasir-credit-receipt',
+    viewport: 'desktop',
+    visibleText: ['Hasil penjualan', 'Uang diterima', 'Dibiayai sebagai piutang', 'Kembalian', 'Dokumen piutang', 'Rp120.000'],
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await recordCurrentSurface(page, {
+    name: 'kasir-credit-receipt',
+    viewport: 'mobile',
+    visibleText: ['Hasil penjualan', 'Uang diterima', 'Dibiayai sebagai piutang', 'Kembalian', 'Dokumen piutang', 'Rp120.000'],
+  });
+
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await prepareCreditSale(page, 'QA Block Customer · QA-BLOCK');
+  await page.getByRole('button', { name: 'Evaluasi kredit' }).click();
+  await page.getByText('Kredit melewati kebijakan pelanggan dan membutuhkan approval sebelum diposting.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await recordCurrentSurface(page, {
+    name: 'kasir-credit-block-approval',
+    viewport: 'desktop',
+    visibleText: [
+      'Kredit melewati kebijakan pelanggan dan membutuhkan approval sebelum diposting.',
+      'Proyeksi total piutang melebihi limit outstanding pelanggan.',
+      'Alasan permintaan approval',
+      'Minta approval kredit',
+    ],
+  });
+  await page.getByLabel('Alasan permintaan approval').fill('Browser QA: limit pelanggan sedang direview owner');
+  await page.getByRole('button', { name: 'Minta approval kredit' }).click();
+  await page.getByText('terkirim. Setelah approver menyetujui', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await recordCurrentSurface(page, {
+    name: 'kasir-credit-approval-requested',
+    viewport: 'desktop',
+    visibleText: ['terkirim. Setelah approver menyetujui', 'Approval ID', 'Kode approval'],
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await recordCurrentSurface(page, {
+    name: 'kasir-credit-approval-requested',
+    viewport: 'mobile',
+    visibleText: ['terkirim. Setelah approver menyetujui', 'Approval ID', 'Kode approval'],
+  });
+  await page.setViewportSize({ width: 1366, height: 900 });
 }
 
 function writeReport(executable: string, baseUrl: string, apiPort: number, clientPort: number): void {
@@ -403,6 +557,7 @@ async function main(): Promise<void> {
 
   try {
     await api.ready;
+    seedInventoryFixture();
     clientServer = serveClient(clientPort, apiPort);
     await waitForServerListening(clientServer);
     browser = await chromium.launch({ executablePath: executable, headless: true });
@@ -421,12 +576,14 @@ async function main(): Promise<void> {
     await page.getByLabel('ID lokasi').fill('1');
     await page.getByRole('button', { name: 'Buat owner pertama' }).click();
     await page.getByText('Scan item pertama untuk mulai transaksi.').waitFor({ state: 'visible', timeout: 10000 });
+    await seedCreditCustomers(page);
 
     const specErrors = validateSmokeSurfaceSpecs(smokeSurfaceSpecs);
     if (specErrors.length > 0) throw new Error(`invalid browser QA smoke plan: ${specErrors.join('; ')}`);
     const captures = expandSmokeCaptures(smokeSurfaceSpecs);
     log(`capturing ${captures.length} deterministic surface/viewport smoke states`);
     for (const capture of captures) await captureSurface(page, capture);
+    await captureCreditSaleQa(page);
     await context.close();
 
     const loginContext = await browser.newContext({ viewport: { width: 1366, height: 900 } });

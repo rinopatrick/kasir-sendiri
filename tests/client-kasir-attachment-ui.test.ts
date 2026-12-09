@@ -8,7 +8,8 @@ function source(path: string): string {
 
 test('cashier sale response uses real payment allocation ids and renders evidence only when non-cash targets exist', () => {
   const kasir = source('screens/KasirScreen.tsx');
-  assert.ok(kasir.includes('paymentAllocationIds: number[]'), 'sale response type must expose real allocation ids');
+  const types = source('types.ts');
+  assert.ok(types.includes('paymentAllocationIds: number[]'), 'sale response type must expose real allocation ids');
   assert.ok(kasir.includes('buildPaymentEvidenceTargets(payments, result.paymentAllocationIds, bootstrap.paymentChannels)'));
   assert.ok(kasir.includes('setEvidenceTargets(evidenceTargets)'));
   assert.ok(kasir.includes("{evidenceTargets.length > 0 && <AttachmentEvidencePanel"));

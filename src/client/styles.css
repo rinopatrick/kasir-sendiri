@@ -179,3 +179,44 @@
 .attachment-evidence-image{display:block;max-width:100%;max-height:480px;object-fit:contain;border:1px solid #8f8778;background:#24211c}
 @media(max-width:760px){.attachment-evidence-image{max-height:320px}.attachment-count-line{width:100%}}
 .attachment-queue-thumb{display:block;width:72px;height:54px;object-fit:cover;border:1px solid #8f8778;background:#24211c;margin-bottom:4px}
+
+.credit-panel{margin:8px 0;border:1px solid #8f8778;border-left:5px solid #6e5b2f;background:#f5efe2;padding:8px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.credit-panel-heading{display:flex;align-items:start;justify-content:space-between;gap:10px;border-bottom:1px solid #c9c1b2;padding-bottom:7px}
+.credit-panel-heading h3{margin:0 0 3px;font-size:15px}
+.credit-panel-heading p{margin:0;color:#4f493f;line-height:1.35;font-size:12px}
+.credit-panel .secondary-action{white-space:nowrap}
+.credit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
+.credit-grid label{display:grid;gap:4px;font-weight:650;min-width:0;grid-column:1/-1}
+.credit-grid select,.credit-override-grid input,.credit-approval-request input{border:1px solid #8f8778;background:#fffdf8;padding:6px 8px;min-height:32px;width:100%}
+.credit-fact{display:grid;gap:2px;border:1px solid #c9c1b2;background:#fffdf8;padding:6px;min-width:0}
+.credit-fact span{font-size:11px;color:#605a50;font-weight:750;text-transform:uppercase;letter-spacing:.03em}
+.credit-fact strong{font-size:13px;overflow-wrap:anywhere}
+.credit-fact small{color:#4f493f;line-height:1.25}
+.credit-policy-line{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:0;border:1px solid #c9c1b2;background:#fffdf8}
+.credit-policy-line div{padding:6px 8px;border-right:1px solid #d3cdc1}
+.credit-policy-line div:last-child{border-right:0}
+.credit-policy-line dt{font-size:11px;color:#605a50;font-weight:750}
+.credit-policy-line dd{margin:2px 0 0;font-variant-numeric:tabular-nums}
+.credit-override-grid{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:8px}
+.credit-override-grid label,.credit-approval-request label{display:grid;gap:4px;font-weight:650;min-width:0}
+.credit-evaluation{border:1px solid #9b9487;padding:7px 8px;line-height:1.35}
+.credit-evaluation.ready{border-color:#47713b;background:#eff7e9;color:#244d1d}
+.credit-evaluation.warning{border-color:#9a6a1f;background:#fff7e4;color:#4f350b}
+.credit-evaluation.blocked{border-color:#9f2d20;background:#fff1ef;color:#6e170f}
+.credit-evaluation ul{margin:5px 0 0;padding-left:20px}
+.credit-evaluation p{margin:5px 0 0;font-size:12px}
+.credit-approval-request{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;border-top:1px solid #d3cdc1;padding-top:8px}
+.credit-preflight-errors{margin:0;padding:7px 8px 7px 26px;border:1px solid #9f2d20;background:#fff1ef;color:#6e170f;line-height:1.35}
+.credit-channel-row td{background:#f5efe2;border-top:2px solid #6e5b2f}
+.credit-channel-row strong{display:block}
+.credit-channel-row small{display:block;color:#4f493f;line-height:1.2;margin-top:2px}
+.credit-financed-row dt,.credit-financed-row dd{font-weight:750;color:#5c3f10}
+.sale-result{border:1px solid #47713b;background:#eff7e9;padding:8px}
+.sale-result h2{font-size:16px;margin:0 0 7px;color:#244d1d}
+@media(max-width:760px){
+  .credit-grid,.credit-policy-line,.credit-override-grid,.credit-approval-request{grid-template-columns:1fr}
+  .credit-policy-line div{border-right:0;border-bottom:1px solid #d3cdc1}
+  .credit-policy-line div:last-child{border-bottom:0}
+  .credit-panel-heading{display:grid}
+  .credit-panel .secondary-action,.credit-approval-request button{min-height:38px;width:100%}
+}

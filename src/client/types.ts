@@ -165,11 +165,13 @@ export interface AuditEventRow {
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  readonly details?: Record<string, unknown>;
 
-  constructor(message: string, status: number, code?: string) {
+  constructor(message: string, status: number, code?: string, details?: Record<string, unknown>) {
     super(message);
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -378,4 +380,72 @@ export interface DrawerVarianceException {
   countedMinor: string;
   varianceMinor: string;
   closedAt: string;
+}
+
+export interface CustomerListRow {
+  id: string;
+  code: string;
+  displayName: string;
+  typeKey: string;
+  tierCode: string | null;
+  status: string;
+  creditEnabled: boolean;
+  holdActive: boolean;
+}
+
+export interface EffectiveCreditPolicy {
+  customerId: string;
+  customerStatus: string;
+  creditEnabled: boolean;
+  defaultDueDays: { value: number; source: 'global' | 'tier' | 'customer'; sourceId: string };
+  manualHold: { active: boolean; reason: string | null; validUntil: string | null; effective: boolean };
+  policyHash: string;
+}
+
+export interface CustomerCreditEvaluation {
+  evaluationId: string;
+  decision: 'allowed' | 'warned' | 'blocked' | 'override_required';
+  dimensions: Record<string, unknown>;
+  projectedOutstandingAmountMinor: string;
+  projectedOpenDocumentCount: number;
+  currentMaxOverdueDays: number;
+  blockingReasons: Array<{ code: string; dimension?: string; message: string }>;
+  warningReasons: Array<{ code: string; dimension?: string; message: string }>;
+  approvalCanOverride: boolean;
+  manualHold: { active: boolean; reason: string | null; validUntil: string | null; effective: boolean };
+  policyHash: string;
+  inputHash: string;
+}
+
+export interface ReceivableOpenItemRow {
+  invoiceId: string;
+  documentNo: string;
+  customerId: string;
+  customerName: string;
+  documentDate: string;
+  dueDate: string;
+  outstandingAmountMinor: string;
+  daysOverdue: number;
+  originLocationId: number;
+  status: 'cancelled' | 'paid' | 'partial' | 'open';
+}
+
+export interface CustomerReceivableExposure {
+  customerId: string;
+  outstandingAmountMinor: string;
+  openDocumentCount: number;
+  maxOverdueDays: number;
+  openDocuments: ReceivableOpenItemRow[];
+  creditState: { creditEnabled: boolean; holdActive: boolean; holdValidUntil: string | null };
+}
+
+export interface SalePostResult {
+  refId: string;
+  change: number;
+  paymentAllocationIds: number[];
+  totalTenderedMinor: string;
+  totalFinancedMinor: string;
+  changeMinor: string;
+  receivableDocumentId?: string;
+  policyDecision?: string;
 }

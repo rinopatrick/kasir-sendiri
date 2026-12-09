@@ -23,6 +23,12 @@ export function setAuthInvalidListener(listener: AuthInvalidListener | null): vo
   authInvalidListener = listener;
 }
 
+function apiErrorDetails(payload: unknown): Record<string, unknown> | undefined {
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) return undefined;
+  const { error: _error, code: _code, ...details } = payload as Record<string, unknown>;
+  return Object.keys(details).length === 0 ? undefined : details;
+}
+
 function notifyIfAuthInvalid(path: string, status: number, code: unknown): void {
   if (code !== 'unauthenticated' && code !== 'invalid_csrf') return;
   authInvalidListener?.({ status, code, path });
@@ -33,7 +39,7 @@ export async function apiGet<T>(path: string): Promise<T> {
   const body = await response.json();
   if (!response.ok) {
     notifyIfAuthInvalid(path, response.status, body.code);
-    throw new ApiError(body.error ?? 'request failed', response.status, body.code);
+    throw new ApiError(body.error ?? 'request failed', response.status, body.code, apiErrorDetails(body));
   }
   return body as T;
 }
@@ -51,7 +57,7 @@ export async function apiPost<T>(path: string, body: unknown, auth?: { csrfToken
   const payload = await response.json();
   if (!response.ok) {
     notifyIfAuthInvalid(path, response.status, payload.code);
-    throw new ApiError(payload.error ?? 'request failed', response.status, payload.code);
+    throw new ApiError(payload.error ?? 'request failed', response.status, payload.code, apiErrorDetails(payload));
   }
   return payload as T;
 }
@@ -69,7 +75,7 @@ export async function apiPatch<T>(path: string, body: unknown, auth?: { csrfToke
   const payload = await response.json();
   if (!response.ok) {
     notifyIfAuthInvalid(path, response.status, payload.code);
-    throw new ApiError(payload.error ?? 'request failed', response.status, payload.code);
+    throw new ApiError(payload.error ?? 'request failed', response.status, payload.code, apiErrorDetails(payload));
   }
   return payload as T;
 }

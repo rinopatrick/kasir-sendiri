@@ -439,9 +439,9 @@ test('EM-5 restore drills restore pre-migration backup into v19 app and post-mig
     assert.ok(counts.saleDocuments >= 2);
     assert.equal(counts.saleStaging, counts.saleDocuments);
     assert.equal(counts.saleRebuild, counts.saleDocuments);
-    assert.equal(counts.paymentAllocations, 3);
-    assert.equal(counts.paymentStaging, 3);
-    assert.equal(counts.paymentRebuild, 3);
+    assert.equal(counts.paymentAllocations, 4);
+    assert.equal(counts.paymentStaging, 4);
+    assert.equal(counts.paymentRebuild, 4);
     assert.throws(() => prepareApplicationRuntime({ env: { KASIR_DB: postRestore }, lockTimeoutMs: 200 }), /schema_newer_than_application|newer than migration target/);
   } finally {
     rmSync(dir, { recursive: true, force: true });

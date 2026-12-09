@@ -673,9 +673,22 @@ function validateTypeScriptMigrationSteps(steps: readonly TypeScriptMigrationSte
     return [];
   }
   const laneBaseVersion = currentVersion < SCHEMA_VERSION ? SCHEMA_VERSION : currentVersion;
+  const sorted = [...steps].sort((left, right) => left.version - right.version);
+  if (targetVersion >= 901) {
+    const laneLocalBaseVersion = currentVersion < 901 ? 900 : currentVersion;
+    const expectedCount = targetVersion - laneLocalBaseVersion;
+    if (sorted.length !== expectedCount) throw new Error(`lane-local target version ${String(targetVersion)} requires exactly ${String(expectedCount)} TypeScript migration step(s)`);
+    for (const [index, step] of sorted.entries()) {
+      const expectedVersion = laneLocalBaseVersion + index + 1;
+      if (!Number.isInteger(step.version) || step.version !== expectedVersion) {
+        throw new Error(`lane-local TypeScript migration steps must be contiguous from ${laneLocalBaseVersion + 1}; expected version ${expectedVersion}`);
+      }
+      if (step.label.trim().length === 0) throw new Error('TypeScript migration step label must be non-empty');
+    }
+    return sorted;
+  }
   const expectedCount = targetVersion - laneBaseVersion;
   if (steps.length !== expectedCount) throw new Error(`target version ${String(targetVersion)} requires exactly ${String(expectedCount)} TypeScript migration step(s) beyond schema ${String(laneBaseVersion)}`);
-  const sorted = [...steps].sort((left, right) => left.version - right.version);
   for (const [index, step] of sorted.entries()) {
     const expectedVersion = laneBaseVersion + index + 1;
     if (!Number.isInteger(step.version) || step.version !== expectedVersion) {

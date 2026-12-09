@@ -297,6 +297,138 @@
       "issue": "EM transitional exact-money migration",
       "expiresOn": "2027-03-08",
       "createdOn": "2026-12-08"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "6d4ef04a767dfe2ce6ba9cb59070dba52555b019",
+      "snippet": "opening_float REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "df0cf3560168ab785ec455f82fc4c3e3dcf0952f",
+      "snippet": "expected_cash REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "31a949192ea5dcf1471eb2592744afaa487e8c74",
+      "snippet": "counted_cash REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "87a7583b7098586e46d43c3cf629c4b71904729e",
+      "snippet": "difference REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "f9786a22738b881b40073f2ff7f24385566e7a8d",
+      "snippet": "total REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "ae9f04e520cd253428ae5632c6d22b568e6af37a",
+      "snippet": "total_paid REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "424032d43daab183614d8c71a75a1f0474d963c5",
+      "snippet": "change_amount REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "ccd8adac87a69d6433d9fc74414c700e255939af",
+      "snippet": "amount REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "043748e0af5f129aa3bee6284c805c3af61df71b",
+      "snippet": "qty REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "8dcbb8bca6afdcbb1cfc56ff030e1f32ca577e11",
+      "snippet": "unit_cost REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "b9334b3b752853134619755df205e8911fc4be8e",
+      "snippet": "unit_price REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
+    },
+    {
+      "rule": "no-new-real-money-column",
+      "path": "src/db/exact-money-em7-migration.ts",
+      "fingerprint": "0fbbdbf356e886671c1864bd9a30f9108835c903",
+      "snippet": "discount_percent REAL",
+      "owner": "Patrick",
+      "reason": "EM-7 immutable-evidence rebuild physically clones pre-existing legacy REAL compatibility columns required by the owner-approved scope patch; these are preserved evidence columns, not new semantic authority, and retire in EM-10",
+      "issue": "EM transitional exact-money migration",
+      "expiresOn": "2027-03-08",
+      "createdOn": "2026-12-09"
     }
   ]
 }

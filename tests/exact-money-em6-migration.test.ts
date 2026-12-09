@@ -106,12 +106,12 @@ test('EM-6 lane-local migration converts mutable rows and stages immutable evide
 
   const cash = dbRow(db, 'SELECT * FROM exact_money_em6_cash_session_staging WHERE cash_session_id=901');
   assert.equal(cash.opening_float_minor, 25000000n);
-  assert.equal(cash.expected_cash_minor, 50000000n);
-  assert.equal(cash.counted_cash_minor, 49900000n);
+  assert.equal(cash.expected_cash_minor, 31000000n);
+  assert.equal(cash.counted_cash_minor, 30900000n);
   assert.equal(cash.difference_minor, -100000n);
   assert.equal(cash.opening_float_source, '250000');
-  assert.equal(cash.expected_cash_source, '500000');
-  assert.equal(cash.counted_cash_source, '499000');
+  assert.equal(cash.expected_cash_source, '310000');
+  assert.equal(cash.counted_cash_source, '309000');
   assert.equal(cash.difference_source, '-1000');
   assert.equal(cash.conversion_status, 'exact_convertible');
 

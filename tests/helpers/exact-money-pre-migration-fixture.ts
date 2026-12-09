@@ -48,7 +48,7 @@ function insertCoreLegacyRows(db: DatabaseSync): void {
       (2,'EM0-B','Fixture fractional stock item',27500,'em0-b','kg'),
       (3,'EM0-C','Fixture null cost item',40000,'em0-c','pcs');
     INSERT INTO cash_sessions(id,location_id,cashier_id,opening_float,opened_at,closed_at,expected_cash,counted_cash,difference,close_note,closed_by,device_id,open_idempotency_key,close_idempotency_key)
-      VALUES (901,1,'em0-owner',250000,'2026-01-05T08:00:00.000Z','2026-01-05T17:00:00.000Z',500000,499000,-1000,'closed fixture','em0-owner','em0-device','em0-open-901','em0-close-901');
+      VALUES (901,1,'em0-owner',250000,'2026-01-05T08:00:00.000Z','2026-01-05T17:00:00.000Z',310000,309000,-1000,'closed fixture','em0-owner','em0-device','em0-open-901','em0-close-901');
     INSERT INTO cash_sessions(id,location_id,cashier_id,opening_float,device_id,open_idempotency_key)
       VALUES (902,1,'em0-owner',100000,'em0-device','em0-open-902');
     INSERT INTO sale_documents(ref_id,idempotency_key,location_id,cash_session_id,total,total_paid,change_amount,actor_id,device_id,created_at)
@@ -57,7 +57,8 @@ function insertCoreLegacyRows(db: DatabaseSync): void {
     INSERT INTO payment_allocations(id,sale_ref,channel_code,bank_id,amount,idempotency_key,created_at) VALUES
       (1,'em0-sale-1','cash',NULL,60000,'em0-pay-cash','2026-01-05T00:00:00.000Z'),
       (2,'em0-sale-1','qris',NULL,40000,'em0-pay-qris','2026-01-05T00:00:00.000Z'),
-      (3,'em0-sale-credit','cash',NULL,25000,'em0-pay-credit-part','2026-01-05T00:00:00.000Z');
+      (3,'em0-sale-credit','cash',NULL,25000,'em0-pay-credit-part','2026-01-05T00:00:00.000Z'),
+      (4,'em0-sale-credit','customer_credit',NULL,50000,'em0-pay-credit-financed','2026-01-05T00:00:00.000Z');
   `);
   insertMovement(db,{id:1,type:'purchase',qty:2.5,fromLoc:null,toLoc:1,key:'em0-fractional-purchase',cost:9000});
   insertMovement(db,{id:2,type:'sale',qty:-1.25,fromLoc:1,toLoc:null,key:'em0-fractional-sale',price:15000});

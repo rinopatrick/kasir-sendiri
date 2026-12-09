@@ -54,6 +54,7 @@ function artifactManifest(createdAt: string): BackupArtifactSetManifest {
     encryptionPosture: 'same_as_parent_backup_package',
     authenticityPosture: 'signed_by_parent_manifest',
     provenancePosture: 'anchored_with_parent_manifest',
+    malwareScanPosture: 'not_scanned_opaque_evidence_no_safety_claim',
     copyCustody: { inheritsParentCustody: true, custodyEventsRequired: true },
     copyStatus: 'interface_only_not_copied',
   };
@@ -138,6 +139,19 @@ test('manifest v2 has stable canonical serialization exact shape validation and 
     ...withArtifact,
     artifactSets: [{ ...artifact, blobIndexSha256: '0'.repeat(64) }],
   })), /hash|index/i);
+  const { malwareScanPosture: _omittedMalwarePosture, ...artifactWithoutMalwarePosture } = artifact;
+  assert.throws(() => parseBackupManifestV2(serializeBackupManifestV2({
+    ...withArtifact,
+    artifactSets: [artifactWithoutMalwarePosture],
+  })), /unknown|missing|malware|posture/i);
+  assert.throws(() => parseBackupManifestV2(serializeBackupManifestV2({
+    ...withArtifact,
+    artifactSets: [{ ...artifact, malwareScanPosture: 'scanned_safe' }],
+  })), /malware|posture|unsupported/i);
+  assert.throws(() => parseBackupManifestV2(serializeBackupManifestV2({
+    ...withArtifact,
+    artifactSets: [{ ...artifact, copyStatus: 'verified' }],
+  })), /interface-only|copied|verified|coverage/i);
 });
 
 test('Ed25519 signing uses canonical payload bytes and wrong key mutation or malformed signature fails', () => {

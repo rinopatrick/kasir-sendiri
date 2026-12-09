@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, existsSync, fsyncSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, lstatSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_VERSION } from '../db/schema.ts';
@@ -24,6 +24,7 @@ import {
   type BackupManifestV2,
 } from './manifest.ts';
 import { verifyEd25519Payload, type BackupSigner } from './signing.ts';
+import { verifyAttachmentArtifactPackage } from './attachment-artifact-provider.ts';
 import {
   activeApprovedBackupCatalogConfigs,
   appendBackupCatalogAnchor,
@@ -69,6 +70,15 @@ function canonicalExistingLocalPath(path: string): string {
 }
 function prepareContainedDirectory(root: string, child: string): string {
   return sharedPrepareContainedDirectory(root, child, pathOptions);
+}
+function filesystemNodeExists(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch (error) {
+    const code = typeof error === 'object' && error !== null && 'code' in error ? (error as { code?: unknown }).code : undefined;
+    return code !== 'ENOENT' && code !== 'ENOTDIR';
+  }
 }
 function writeExclusiveFsync(path: string, data: string | Buffer): void {
   const handle = openSync(path, 'wx', 0o600);
@@ -153,8 +163,13 @@ function signerShape(signer: BackupSigner): void {
 }
 function collectArtifactManifests(
   providers: readonly BackupArtifactProvider[] | undefined,
-  installation: string,
-  createdAt: string,
+  input: {
+    installationId: string;
+    createdAt: string;
+    snapshotPath: string;
+    databaseSnapshotSha256: string;
+    artifactRootPath: string;
+  },
 ): BackupManifestV2['artifactSets'] {
   if (!providers || providers.length === 0) return [];
   if (providers.length > 1) fail('duplicate_artifact_provider', 'duplicate artifact set providers are forbidden');
@@ -162,18 +177,44 @@ function collectArtifactManifests(
     if (provider.artifactSetId !== 'attachment-external-bytes' || typeof provider.collectManifest !== 'function') {
       fail('invalid_artifact_provider', 'artifact provider must implement the attachment-external-bytes manifest contract');
     }
-    const manifest = validateBackupArtifactSetManifest(provider.collectManifest({ installationId: installation, createdAt }));
+    const artifactDirectory = join(input.artifactRootPath, provider.artifactSetId);
+    const manifest = validateBackupArtifactSetManifest(provider.collectManifest({
+      installationId: input.installationId,
+      createdAt: input.createdAt,
+      snapshotPath: input.snapshotPath,
+      databaseSnapshotSha256: input.databaseSnapshotSha256,
+      artifactDirectory,
+    }));
     if (manifest.artifactSetId !== provider.artifactSetId) fail('artifact_provider_mismatch', 'artifact provider returned a mismatched artifact set id');
-    if (manifest.installationId !== installation) fail('artifact_provider_mismatch', 'artifact provider returned a mismatched installation id');
-    if (manifest.createdAt !== createdAt) fail('artifact_provider_mismatch', 'artifact provider returned a mismatched creation timestamp');
-    if (manifest.copyStatus !== 'interface_only_not_copied') {
-      fail('artifact_coverage_not_verified', 'interface-only artifact manifests cannot claim copied or verified external-byte coverage in this substrate');
+    if (manifest.installationId !== input.installationId) fail('artifact_provider_mismatch', 'artifact provider returned a mismatched installation id');
+    if (manifest.createdAt !== input.createdAt) fail('artifact_provider_mismatch', 'artifact provider returned a mismatched creation timestamp');
+    if (manifest.copyStatus === 'copied') {
+      fail('artifact_coverage_not_verified', 'copied artifact bytes cannot be represented as external-byte coverage because those bytes are not verified');
+    }
+    if (manifest.copyStatus === 'verified') {
+      const artifactScan = verifyAttachmentArtifactPackage({
+        artifactDirectory,
+        installationId: input.installationId,
+        databaseSnapshotSha256: input.databaseSnapshotSha256,
+        blobCount: manifest.blobCount,
+        totalBytes: manifest.totalBytes,
+        blobIndexSha256: manifest.blobIndexSha256,
+        malwareScanPosture: manifest.malwareScanPosture,
+      });
+      if (artifactScan.result !== 'pass') {
+        fail('artifact_coverage_not_verified', `verified external-byte coverage requires a complete verified artifact package: ${artifactScan.reason ?? 'artifact scan failed'}`);
+      }
+    } else if (filesystemNodeExists(artifactDirectory)) {
+      fail('artifact_coverage_not_verified', 'interface-only artifact metadata cannot be accompanied by unverified artifact bytes');
     }
     return manifest;
   });
 }
 function artifactCoverage(artifactSets: BackupManifestV2['artifactSets']): BackupManifestV2['artifactCoverage'] {
-  return artifactSets.length === 0 ? 'database_only_no_external_bytes_claimed' : 'database_plus_interface_manifest_only';
+  if (artifactSets.length === 0) return 'database_only_no_external_bytes_claimed';
+  if (artifactSets.every((artifact) => artifact.copyStatus === 'verified')) return 'database_plus_external_bytes';
+  if (artifactSets.every((artifact) => artifact.copyStatus === 'interface_only_not_copied')) return 'database_plus_interface_manifest_only';
+  fail('artifact_coverage_not_verified', 'artifact coverage cannot mix unverified byte-copy states');
 }
 
 export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, options: {
@@ -198,19 +239,29 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
   const installId = installationId(db);
   const backupSequence = Number((db.prepare('SELECT COALESCE(MAX(backup_sequence),0) AS max_sequence FROM backup_inventory WHERE installation_id=?').get(installId) as { max_sequence: number }).max_sequence) + 1;
   const createdAt = nowIso();
-  const artifactSets = collectArtifactManifests(options.artifactProviders, installId, createdAt);
-  const coverage = artifactCoverage(artifactSets);
   const directory = prepareContainedDirectory(options.backupRoot, installId);
   const snapshotPath = join(directory, `${id}.sqlite`);
   const packagePath = join(directory, `${id}.ksbrpkg`);
   const manifestPath = join(directory, `${id}.manifest.v2.json`);
   const signaturePath = join(directory, `${id}.sig`);
+  const artifactRootPath = join(directory, `${id}.artifacts`);
+  if ((options.artifactProviders?.length ?? 0) > 0 && filesystemNodeExists(artifactRootPath)) {
+    fail('artifact_destination_conflict', 'per-backup artifact directory already exists; overwrite or reuse is refused');
+  }
   const writtenPaths = [snapshotPath, packagePath, manifestPath, signaturePath];
   const appendedManifestAnchors: Array<{ catalogPath: string }> = [];
   let signedManifestSha256 = '0'.repeat(64);
   try {
     const plaintext = createSqliteSnapshotFile(db, snapshotPath);
     const snapshotSha256 = sha256(plaintext);
+    const artifactSets = collectArtifactManifests(options.artifactProviders, {
+      installationId: installId,
+      createdAt,
+      snapshotPath,
+      databaseSnapshotSha256: snapshotSha256,
+      artifactRootPath,
+    });
+    const coverage = artifactCoverage(artifactSets);
     const encrypted = encryptSnapshotBytes({
       plaintext,
       recipientPublicKeyPem: recoveryEpoch.publicKeyPem,
@@ -333,6 +384,7 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
     });
   } catch (error) {
     for (const path of writtenPaths) rmSync(path, { force: true });
+    rmSync(artifactRootPath, { recursive: true, force: true });
     for (const appended of appendedManifestAnchors) {
       try {
         appendBackupCatalogAnchor({
@@ -433,6 +485,42 @@ function catalogContinuityFailure(db: DatabaseSync, backup: BackupRecord, catalo
   return null;
 }
 
+function scanProtectedArtifactSets(
+  manifest: BackupManifestV2,
+  payloadPath: string,
+  backupId: string,
+): { artifactScanResult: VerificationComputation['artifactScanResult']; reason: string | null } {
+  if (manifest.artifactCoverage === 'database_only_no_external_bytes_claimed') {
+    return { artifactScanResult: null, reason: null };
+  }
+  if (manifest.artifactCoverage === 'database_plus_interface_manifest_only') {
+    return { artifactScanResult: 'skipped_interface_only', reason: null };
+  }
+  if (manifest.artifactSets.length !== 1 || manifest.artifactSets[0].artifactSetId !== 'attachment-external-bytes') {
+    return { artifactScanResult: 'fail', reason: 'external-byte coverage is missing its attachment artifact set metadata' };
+  }
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(backupId)) {
+    return { artifactScanResult: 'fail', reason: 'backup id cannot safely derive the artifact package location' };
+  }
+  const artifact = manifest.artifactSets[0];
+  if (artifact.copyStatus !== 'verified') {
+    return { artifactScanResult: 'fail', reason: 'external-byte coverage requires verified artifact copy status' };
+  }
+  const artifactDirectory = join(dirname(payloadPath), `${backupId}.artifacts`, artifact.artifactSetId);
+  const scan = verifyAttachmentArtifactPackage({
+    artifactDirectory,
+    installationId: manifest.installationId,
+    databaseSnapshotSha256: manifest.snapshotSha256,
+    blobCount: artifact.blobCount,
+    totalBytes: artifact.totalBytes,
+    blobIndexSha256: artifact.blobIndexSha256,
+    malwareScanPosture: artifact.malwareScanPosture,
+  });
+  return scan.result === 'pass'
+    ? { artifactScanResult: 'pass', reason: null }
+    : { artifactScanResult: 'fail', reason: scan.reason ?? 'attachment artifact byte scan failed' };
+}
+
 function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath: string): VerificationComputation {
   const trusted = findTrustedBackupCatalogConfig(db, catalogPath);
   if (!trusted) {
@@ -468,7 +556,8 @@ function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath
       throw new Error('manifest backup id or installation id does not match inventory');
     }
 
-    const packageBytes = readFileSync(canonicalExistingLocalPath(protection.payload_path));
+    const payloadPath = canonicalExistingLocalPath(protection.payload_path);
+    const packageBytes = readFileSync(payloadPath);
     payloadHashMatch = sha256(packageBytes) === manifest.payloadSha256
       && packageBytes.length === manifest.payloadBytes
       && protection.payload_sha256 === manifest.payloadSha256
@@ -485,7 +574,7 @@ function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath
     const signingPayload = backupManifestSigningPayload(manifest);
     const signedHash = canonicalPayloadHash(signingPayload);
     const signedHashMatch = signedHash === manifest.authenticity.signedManifestSha256 && signedHash === protection.signed_manifest_sha256;
-    const signaturePath = join(dirname(canonicalExistingLocalPath(protection.payload_path)), `${backup.id}.sig`);
+    const signaturePath = join(dirname(payloadPath), `${backup.id}.sig`);
     const signatureText = readFileSync(canonicalExistingLocalPath(signaturePath), 'utf8');
     signatureValid = keyUsable
       && signedHashMatch
@@ -541,12 +630,12 @@ function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath
       && keyRow !== undefined
       && verifyEd25519Payload(backupCatalogAnchorSigningPayload(anchor), anchor.signature, keyRow.public_key_pem);
 
-    const artifactScanResult = manifest.artifactCoverage === 'database_plus_interface_manifest_only'
-      ? 'skipped_interface_only' as const
-      : manifest.artifactCoverage === 'database_plus_external_bytes'
-        ? 'fail' as const
-        : null;
-    const pass = payloadHashMatch === true && manifestHashMatch === true && signatureValid === true && catalogAnchorValid === true && artifactScanResult !== 'fail';
+    const artifactScan = scanProtectedArtifactSets(manifest, payloadPath, backup.id);
+    const artifactScanResult = artifactScan.artifactScanResult;
+    const artifactEvidenceValid = manifest.artifactCoverage === 'database_plus_external_bytes'
+      ? artifactScanResult === 'pass'
+      : artifactScanResult !== 'fail';
+    const pass = payloadHashMatch === true && manifestHashMatch === true && signatureValid === true && catalogAnchorValid === true && artifactEvidenceValid;
     const reason = pass ? '' : !keyRow
       ? 'signing key epoch is missing or mismatched'
       : keyRow.status === 'compromised'
@@ -559,7 +648,7 @@ function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath
               ? 'Ed25519 manifest signature verification failed'
               : catalogAnchorValid !== true
                 ? 'catalog anchor hash, rollback protection, key, or signature verification failed'
-                : 'artifact byte scan is unavailable for external-byte coverage';
+                : artifactScan.reason ?? 'artifact byte scan failed for external-byte coverage';
     return {
       result: pass ? 'pass' : 'fail', payloadHashMatch, manifestHashMatch, signatureValid,
       catalogAnchorValid, artifactScanResult, reason, updateAnchor: true, verificationAnchorEvidence: true,

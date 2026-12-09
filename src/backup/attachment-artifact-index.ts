@@ -59,6 +59,24 @@ const HEX_64 = /^[0-9a-f]{64}$/;
 const OBJECT_KEY = /^objects\/([0-9a-f]{2})\/([0-9a-f]{2})\/([0-9a-f]{64})$/;
 const ATTACHMENT_STATUSES: ReadonlySet<string> = new Set(['active', 'quarantined', 'tombstoned']);
 const REQUIRED_TABLES = ['attachment_blobs', 'attachments'] as const;
+const INDEX_KEYS = [
+  'artifactSetId',
+  'blobCount',
+  'blobIndexSha256',
+  'blobs',
+  'databaseSnapshotSha256',
+  'formatVersion',
+  'installationId',
+  'malwareScanPosture',
+  'totalBytes',
+] as const;
+const BLOB_KEYS = [
+  'byteSize',
+  'referencedAttachmentCount',
+  'sha256',
+  'state',
+  'tombstonedAttachmentCount',
+] as const;
 
 function assertSnapshotPath(input: unknown): string {
   if (typeof input !== 'string' || input.length === 0 || input.includes('\0')) {
@@ -225,6 +243,162 @@ function attachmentBlobIndexSha256(sortedBlobs: readonly AttachmentBackupBlobRef
   }
   hash.update(']', 'utf8');
   return hash.digest('hex');
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function exactKeys(value: Record<string, unknown>, expected: readonly string[], noun: string): void {
+  const actual = Object.keys(value).sort();
+  const wanted = [...expected].sort();
+  if (actual.length !== wanted.length || actual.some((key, index) => key !== wanted[index])) {
+    invalidArtifactIndex(`${noun} has unknown or missing fields`);
+  }
+}
+
+function invalidArtifactIndex(message: string): never {
+  failArtifact('invalid_artifact_index', message);
+}
+
+function nonNegativeSafeInteger(value: unknown, noun: string): number {
+  if (!Number.isSafeInteger(value) || (value as number) < 0) {
+    invalidArtifactIndex(`${noun} must be a non-negative safe integer`);
+  }
+  return value as number;
+}
+
+function validateIndexBlobRef(value: unknown): AttachmentBackupBlobRef {
+  if (!isObject(value)) invalidArtifactIndex('artifact blob ref must be an object');
+  exactKeys(value, BLOB_KEYS, 'artifact blob ref');
+  const hash = value.sha256;
+  if (typeof hash !== 'string' || !HEX_64.test(hash)) {
+    invalidArtifactIndex('artifact blob sha256 must be lowercase sha256 hex');
+  }
+  const byteSize = nonNegativeSafeInteger(value.byteSize, 'artifact blob byte size');
+  const state = value.state;
+  if (state !== 'active' && state !== 'quarantined') {
+    invalidArtifactIndex('artifact blob state is unknown');
+  }
+  const referencedAttachmentCount = nonNegativeSafeInteger(value.referencedAttachmentCount, 'artifact referenced attachment count');
+  const tombstonedAttachmentCount = nonNegativeSafeInteger(value.tombstonedAttachmentCount, 'artifact tombstoned attachment count');
+  if (tombstonedAttachmentCount > referencedAttachmentCount) {
+    invalidArtifactIndex('artifact tombstoned attachment count cannot exceed referenced attachment count');
+  }
+  return {
+    sha256: hash as string,
+    byteSize,
+    state,
+    referencedAttachmentCount,
+    tombstonedAttachmentCount,
+  };
+}
+
+/**
+ * Fail-closed validation of the complete attachment artifact index. The index is
+ * metadata evidence, so unknown fields, sparse arrays, malformed hashes/counts,
+ * noncanonical ordering, inconsistent totals, duplicate hashes, or any posture
+ * other than the explicit opaque-evidence/no-safety-claim posture are rejected.
+ */
+export function validateAttachmentArtifactIndex(value: unknown): AttachmentArtifactIndex {
+  if (!isObject(value)) invalidArtifactIndex('artifact index must be an object');
+  exactKeys(value, INDEX_KEYS, 'artifact index');
+  if (value.artifactSetId !== 'attachment-external-bytes') invalidArtifactIndex('artifact set id must be attachment-external-bytes');
+  if (value.formatVersion !== 1) invalidArtifactIndex('artifact formatVersion must be 1');
+  const installationId = value.installationId;
+  if (typeof installationId !== 'string' || installationId.trim().length === 0 || installationId.length > 512 || /[\u0000-\u001f\u007f]/.test(installationId)) {
+    invalidArtifactIndex('installation id must be a non-empty bounded string without control characters');
+  }
+  const databaseSnapshotSha256 = value.databaseSnapshotSha256;
+  if (typeof databaseSnapshotSha256 !== 'string' || !HEX_64.test(databaseSnapshotSha256)) {
+    invalidArtifactIndex('database snapshot sha256 must be lowercase sha256 hex');
+  }
+  const blobIndexSha256 = value.blobIndexSha256;
+  if (typeof blobIndexSha256 !== 'string' || !HEX_64.test(blobIndexSha256)) {
+    invalidArtifactIndex('blob index sha256 must be lowercase sha256 hex');
+  }
+  const blobCount = nonNegativeSafeInteger(value.blobCount, 'artifact blob count');
+  const totalBytes = nonNegativeSafeInteger(value.totalBytes, 'artifact total bytes');
+  if (!Array.isArray(value.blobs)) invalidArtifactIndex('artifact blobs must be an array');
+  const rawBlobs = value.blobs as unknown[];
+  const blobs: AttachmentBackupBlobRef[] = [];
+  for (let index = 0; index < rawBlobs.length; index += 1) {
+    if (!(index in rawBlobs)) invalidArtifactIndex('artifact blobs must not contain sparse holes');
+    blobs.push(validateIndexBlobRef(rawBlobs[index]));
+  }
+  if (blobCount !== blobs.length) invalidArtifactIndex('artifact blob count does not match blob refs');
+
+  let summedBytes = 0;
+  for (const [index, blob] of blobs.entries()) {
+    if (index > 0) {
+      const previous = blobs[index - 1].sha256;
+      if (previous === blob.sha256) {
+        failArtifact('artifact_blob_duplicate', 'backup artifact blob index contains a duplicate sha256');
+      }
+      if (previous > blob.sha256) invalidArtifactIndex('artifact blobs must be sorted by sha256 in canonical order');
+    }
+    summedBytes += blob.byteSize;
+    if (!Number.isSafeInteger(summedBytes)) invalidArtifactIndex('artifact total bytes overflow the safe integer range');
+  }
+  if (summedBytes !== totalBytes) invalidArtifactIndex('artifact total bytes do not match blob refs');
+  if (attachmentBlobIndexSha256(blobs) !== blobIndexSha256) invalidArtifactIndex('artifact blob index hash does not match canonical blob refs');
+  if (value.malwareScanPosture !== 'not_scanned_opaque_evidence_no_safety_claim') {
+    invalidArtifactIndex('artifact malware scan posture must remain not_scanned_opaque_evidence_no_safety_claim');
+  }
+
+  return {
+    artifactSetId: 'attachment-external-bytes',
+    formatVersion: 1,
+    installationId: installationId as string,
+    databaseSnapshotSha256: databaseSnapshotSha256 as string,
+    blobCount,
+    totalBytes,
+    blobIndexSha256: blobIndexSha256 as string,
+    blobs,
+    malwareScanPosture: 'not_scanned_opaque_evidence_no_safety_claim',
+  };
+}
+
+function jsonNumber(value: number): string {
+  const serialized = JSON.stringify(value);
+  if (serialized === undefined) invalidArtifactIndex('artifact numeric metadata is not serializable');
+  return serialized;
+}
+
+function canonicalBlobJson(blob: AttachmentBackupBlobRef): string {
+  return `{"byteSize":${jsonNumber(blob.byteSize)},"referencedAttachmentCount":${jsonNumber(blob.referencedAttachmentCount)},"sha256":${JSON.stringify(blob.sha256)},"state":${JSON.stringify(blob.state)},"tombstonedAttachmentCount":${jsonNumber(blob.tombstonedAttachmentCount)}}`;
+}
+
+/**
+ * Canonical bytes for `index.json`. This intentionally serializes the fixed
+ * validated shape field by field instead of calling the bounded general-purpose
+ * canonical-json serializer: full attachment stores may legitimately exceed the
+ * single-payload breadth/byte budgets while their evidence index remains small
+ * enough to stream as metadata. For small fixtures these bytes are identical to
+ * `canonicalJson(index)`.
+ */
+export function canonicalAttachmentArtifactIndexJson(input: unknown): string {
+  const index = validateAttachmentArtifactIndex(input);
+  const blobs = index.blobs.map(canonicalBlobJson).join(',');
+  return `{"artifactSetId":${JSON.stringify(index.artifactSetId)},"blobCount":${jsonNumber(index.blobCount)},"blobIndexSha256":${JSON.stringify(index.blobIndexSha256)},"blobs":[${blobs}],"databaseSnapshotSha256":${JSON.stringify(index.databaseSnapshotSha256)},"formatVersion":${jsonNumber(index.formatVersion)},"installationId":${JSON.stringify(index.installationId)},"malwareScanPosture":${JSON.stringify(index.malwareScanPosture)},"totalBytes":${jsonNumber(index.totalBytes)}}`;
+}
+
+/** Parse an artifact index only if the file bytes are exactly its canonical serialization. */
+export function parseAttachmentArtifactIndex(text: string): AttachmentArtifactIndex {
+  if (typeof text !== 'string' || text.length === 0 || text.includes('\0')) {
+    invalidArtifactIndex('artifact index text is empty or contains NUL');
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    invalidArtifactIndex('artifact index is malformed JSON');
+  }
+  const index = validateAttachmentArtifactIndex(parsed);
+  if (canonicalAttachmentArtifactIndexJson(index) !== text) {
+    invalidArtifactIndex('artifact index file bytes differ from canonical serialization');
+  }
+  return index;
 }
 
 /**

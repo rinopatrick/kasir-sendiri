@@ -14,7 +14,6 @@ import {
   type Stats,
 } from 'node:fs';
 import { join } from 'node:path';
-import { canonicalJson } from '../lib/canonical-json.ts';
 import {
   assertCanonicalLocalPath,
   assertLocalWorkingPath,
@@ -24,9 +23,10 @@ import {
   type LocalPathOptions,
 } from '../lib/local-paths.ts';
 import { failArtifact } from './artifact-provider.ts';
-import type {
-  AttachmentArtifactIndex,
-  AttachmentBackupBlobRef,
+import {
+  validateAttachmentArtifactIndex,
+  type AttachmentArtifactIndex,
+  type AttachmentBackupBlobRef,
 } from './attachment-artifact-index.ts';
 
 /**
@@ -68,26 +68,7 @@ export interface CopyVerifiedBytesResult {
   copiedBytes: number;
 }
 
-const HEX_64 = /^[0-9a-f]{64}$/;
 const INPUT_KEYS = ['artifactDirectory', 'index', 'sourceRoot'] as const;
-const INDEX_KEYS = [
-  'artifactSetId',
-  'blobCount',
-  'blobIndexSha256',
-  'blobs',
-  'databaseSnapshotSha256',
-  'formatVersion',
-  'installationId',
-  'malwareScanPosture',
-  'totalBytes',
-] as const;
-const BLOB_KEYS = [
-  'byteSize',
-  'referencedAttachmentCount',
-  'sha256',
-  'state',
-  'tombstonedAttachmentCount',
-] as const;
 
 function sha256Hex(bytes: Uint8Array): string {
   return createHash('sha256').update(bytes).digest('hex');
@@ -103,10 +84,6 @@ function exactKeys(value: Record<string, unknown>, expected: readonly string[], 
   if (actual.length !== wanted.length || actual.some((key, index) => key !== wanted[index])) {
     failArtifact(code, `${noun} has unknown or missing fields`);
   }
-}
-
-function invalidIndex(message: string): never {
-  failArtifact('invalid_artifact_index', message);
 }
 
 function errorCode(error: unknown): string | null {
@@ -131,114 +108,6 @@ function pathOptions(noun: string, invalidCode: string): LocalPathOptions {
     requireAbsoluteInput: true,
     rejectTraversal: true,
     fail: failArtifact,
-  };
-}
-
-function nonNegativeSafeInteger(value: unknown, noun: string): number {
-  if (!Number.isSafeInteger(value) || (value as number) < 0) {
-    invalidIndex(`${noun} must be a non-negative safe integer`);
-  }
-  return value as number;
-}
-
-function validateBlobRef(value: unknown): AttachmentBackupBlobRef {
-  if (!isObject(value)) invalidIndex('artifact blob ref must be an object');
-  exactKeys(value, BLOB_KEYS, 'artifact blob ref', 'invalid_artifact_index');
-  const hash = value.sha256;
-  if (typeof hash !== 'string' || !HEX_64.test(hash)) {
-    invalidIndex('artifact blob sha256 must be lowercase sha256 hex');
-  }
-  const byteSize = nonNegativeSafeInteger(value.byteSize, 'artifact blob byte size');
-  const state = value.state;
-  if (state !== 'active' && state !== 'quarantined') {
-    invalidIndex('artifact blob state is unknown');
-  }
-  const referencedAttachmentCount = nonNegativeSafeInteger(value.referencedAttachmentCount, 'artifact referenced attachment count');
-  const tombstonedAttachmentCount = nonNegativeSafeInteger(value.tombstonedAttachmentCount, 'artifact tombstoned attachment count');
-  if (tombstonedAttachmentCount > referencedAttachmentCount) {
-    invalidIndex('artifact tombstoned attachment count cannot exceed referenced attachment count');
-  }
-  return {
-    sha256: hash as string,
-    byteSize,
-    state,
-    referencedAttachmentCount,
-    tombstonedAttachmentCount,
-  };
-}
-
-/**
- * SHA-256 over the canonical JSON array of extended blob refs. Hashing one small
- * ref at a time preserves the exact canonical bytes while keeping full-store
- * indexes outside the canonical-json single-payload breadth budget.
- */
-function attachmentBlobIndexSha256(sortedBlobs: readonly AttachmentBackupBlobRef[]): string {
-  const hash = createHash('sha256');
-  hash.update('[', 'utf8');
-  for (const [index, blob] of sortedBlobs.entries()) {
-    if (index > 0) hash.update(',', 'utf8');
-    hash.update(canonicalJson(blob), 'utf8');
-  }
-  hash.update(']', 'utf8');
-  return hash.digest('hex');
-}
-
-function validateIndex(value: unknown): AttachmentArtifactIndex {
-  if (!isObject(value)) invalidIndex('artifact index must be an object');
-  exactKeys(value, INDEX_KEYS, 'artifact index', 'invalid_artifact_index');
-  if (value.artifactSetId !== 'attachment-external-bytes') invalidIndex('artifact set id must be attachment-external-bytes');
-  if (value.formatVersion !== 1) invalidIndex('artifact formatVersion must be 1');
-  const installationId = value.installationId;
-  if (typeof installationId !== 'string' || installationId.trim().length === 0 || installationId.length > 512 || /[\u0000-\u001f\u007f]/.test(installationId)) {
-    invalidIndex('installation id must be a non-empty bounded string without control characters');
-  }
-  const databaseSnapshotSha256 = value.databaseSnapshotSha256;
-  if (typeof databaseSnapshotSha256 !== 'string' || !HEX_64.test(databaseSnapshotSha256)) {
-    invalidIndex('database snapshot sha256 must be lowercase sha256 hex');
-  }
-  const blobIndexSha256 = value.blobIndexSha256;
-  if (typeof blobIndexSha256 !== 'string' || !HEX_64.test(blobIndexSha256)) {
-    invalidIndex('blob index sha256 must be lowercase sha256 hex');
-  }
-  const blobCount = nonNegativeSafeInteger(value.blobCount, 'artifact blob count');
-  const totalBytes = nonNegativeSafeInteger(value.totalBytes, 'artifact total bytes');
-  if (!Array.isArray(value.blobs)) invalidIndex('artifact blobs must be an array');
-  const rawBlobs = value.blobs as unknown[];
-  const blobs: AttachmentBackupBlobRef[] = [];
-  for (let index = 0; index < rawBlobs.length; index += 1) {
-    if (!(index in rawBlobs)) invalidIndex('artifact blobs must not contain sparse holes');
-    blobs.push(validateBlobRef(rawBlobs[index]));
-  }
-  if (blobCount !== blobs.length) invalidIndex('artifact blob count does not match blob refs');
-
-  let summedBytes = 0;
-  for (const [index, blob] of blobs.entries()) {
-    if (index > 0) {
-      const previous = blobs[index - 1].sha256;
-      if (previous === blob.sha256) {
-        failArtifact('artifact_blob_duplicate', 'backup artifact blob index contains a duplicate sha256');
-      }
-      if (previous > blob.sha256) invalidIndex('artifact blobs must be sorted by sha256 in canonical order');
-    }
-    summedBytes += blob.byteSize;
-    if (!Number.isSafeInteger(summedBytes)) invalidIndex('artifact total bytes overflow the safe integer range');
-  }
-  if (summedBytes !== totalBytes) invalidIndex('artifact total bytes do not match blob refs');
-  if (attachmentBlobIndexSha256(blobs) !== blobIndexSha256) invalidIndex('artifact blob index hash does not match canonical blob refs');
-  if (value.malwareScanPosture !== 'not_scanned_opaque_evidence_no_safety_claim') {
-    invalidIndex('artifact malware scan posture must remain not_scanned_opaque_evidence_no_safety_claim');
-  }
-
-  return {
-    artifactSetId: 'attachment-external-bytes',
-    formatVersion: 1,
-    installationId: installationId as string,
-    databaseSnapshotSha256: databaseSnapshotSha256 as string,
-    blobCount,
-    totalBytes,
-    blobIndexSha256: blobIndexSha256 as string,
-    blobs,
-    malwareScanPosture: 'not_scanned_opaque_evidence_no_safety_claim',
   };
 }
 
@@ -692,7 +561,7 @@ function copyOneVerifiedArtifact(blobsPath: string, blob: AttachmentBackupBlobRe
 /** Contract-compatible verified copier for the attachment-external-bytes artifact set. */
 export function copyVerifiedBytes(input: CopyVerifiedBytesInput): CopyVerifiedBytesResult {
   const copyInput = validateCopyInput(input);
-  const index = validateIndex(copyInput.index);
+  const index = validateAttachmentArtifactIndex(copyInput.index);
   const sourceLayout = resolveSourceLayout(copyInput.sourceRoot);
   const artifactRoot = prepareArtifactRoot(copyInput.artifactDirectory);
   const blobsPath = prepareContainedChildDirectory(artifactRoot, 'blobs');

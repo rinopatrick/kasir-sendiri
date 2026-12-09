@@ -57,7 +57,13 @@ function collect(db: DatabaseSync, input?: { storeFingerprint?: string; includeB
     storeFingerprint: input?.storeFingerprint ?? STORE_FINGERPRINT,
     ...(input?.includeBlobRefs ? { includeBlobRefs: true } : {}),
   });
-  return provider.collectManifest({ installationId: 'installation-fixture', createdAt: '2026-12-08T00:00:00.000Z' });
+  return provider.collectManifest({
+    installationId: 'installation-fixture',
+    createdAt: '2026-12-08T00:00:00.000Z',
+    snapshotPath: 'unused-interface-only-snapshot',
+    databaseSnapshotSha256: '0'.repeat(64),
+    artifactDirectory: 'unused-interface-only-artifact-directory',
+  });
 }
 
 test('hash-of-index is deterministic regardless of insertion order', () => {

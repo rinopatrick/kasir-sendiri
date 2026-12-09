@@ -19,15 +19,25 @@ export interface BackupArtifactSetManifest {
   encryptionPosture: 'same_as_parent_backup_package';
   authenticityPosture: 'signed_by_parent_manifest';
   provenancePosture: 'anchored_with_parent_manifest';
+  malwareScanPosture: 'not_scanned_opaque_evidence_no_safety_claim';
   copyCustody: {
     inheritsParentCustody: true;
     custodyEventsRequired: true;
   };
   copyStatus: 'interface_only_not_copied' | 'copied' | 'verified';
 }
+export interface BackupArtifactProviderInput {
+  installationId: string;
+  createdAt: string;
+  /** Read-only SQLite snapshot path and committed hash for snapshot-derived artifact metadata. */
+  snapshotPath: string;
+  databaseSnapshotSha256: string;
+  /** Per-backup, per-artifact-set local artifact directory. Providers must never persist this path in manifests. */
+  artifactDirectory: string;
+}
 export interface BackupArtifactProvider {
   artifactSetId: 'attachment-external-bytes';
-  collectManifest(input: { installationId: string; createdAt: string }): BackupArtifactSetManifest;
+  collectManifest(input: BackupArtifactProviderInput): BackupArtifactSetManifest;
 }
 export interface BackupManifestV2 {
   formatVersion: 2;
@@ -65,7 +75,7 @@ const COPY_STATUS: ReadonlySet<BackupArtifactSetManifest['copyStatus']> = new Se
 const MANIFEST_KEYS = ['appVersion', 'artifactCoverage', 'artifactSets', 'authenticity', 'backupId', 'backupSequence', 'copyCustody', 'createdAt', 'encryption', 'formatVersion', 'installationId', 'kind', 'payloadBytes', 'payloadSha256', 'schemaVersion', 'snapshotBytes', 'snapshotSha256'];
 const ENCRYPTION_KEYS = ['algorithm', 'recipientKeyFingerprint', 'recoveryKeyEpochId'];
 const AUTHENTICITY_KEYS = ['signatureAlgorithm', 'signedManifestSha256', 'signingKeyEpochId', 'signingKeyFingerprint'];
-const ARTIFACT_KEYS = ['artifactSetId', 'authenticityPosture', 'blobCount', 'blobIndexSha256', 'copyCustody', 'copyStatus', 'createdAt', 'encryptionPosture', 'formatVersion', 'installationId', 'provenancePosture', 'storeFormatVersion', 'storeFingerprint', 'totalBytes'];
+const ARTIFACT_KEYS = ['artifactSetId', 'authenticityPosture', 'blobCount', 'blobIndexSha256', 'copyCustody', 'copyStatus', 'createdAt', 'encryptionPosture', 'formatVersion', 'installationId', 'malwareScanPosture', 'provenancePosture', 'storeFormatVersion', 'storeFingerprint', 'totalBytes'];
 const ARTIFACT_BLOB_KEYS = ['byteSize', 'sha256', 'state'];
 
 function fail(message: string): never {
@@ -162,6 +172,7 @@ export function validateBackupArtifactSetManifest(input: unknown): BackupArtifac
     encryptionPosture: literal(input.encryptionPosture, new Set(['same_as_parent_backup_package']), 'artifact encryption posture'),
     authenticityPosture: literal(input.authenticityPosture, new Set(['signed_by_parent_manifest']), 'artifact authenticity posture'),
     provenancePosture: literal(input.provenancePosture, new Set(['anchored_with_parent_manifest']), 'artifact provenance posture'),
+    malwareScanPosture: literal(input.malwareScanPosture, new Set(['not_scanned_opaque_evidence_no_safety_claim']), 'artifact malware scan posture'),
     copyCustody: { inheritsParentCustody: true, custodyEventsRequired: true },
     copyStatus: literal(input.copyStatus, COPY_STATUS, 'artifact copy status'),
   };
@@ -190,6 +201,13 @@ export function validateBackupManifestV2(input: unknown): BackupManifestV2 {
   }
   if (artifactSets.some((artifact) => artifact.copyStatus !== 'verified') && coverage === 'database_plus_external_bytes') {
     fail('external byte coverage requires every artifact set to be verified');
+  }
+  if (artifactSets.some((artifact) => artifact.copyStatus !== 'interface_only_not_copied') && coverage === 'database_plus_interface_manifest_only') {
+    fail('interface-only artifact coverage cannot contain copied or verified artifact claims');
+  }
+  for (const artifact of artifactSets) {
+    if (artifact.installationId !== input.installationId) fail('artifact installation id does not match the parent manifest');
+    if (artifact.createdAt !== input.createdAt) fail('artifact creation timestamp does not match the parent manifest');
   }
   return {
     formatVersion: input.formatVersion === 2 ? 2 : fail('formatVersion must be 2'),

@@ -13,9 +13,11 @@ Dokumen ini memungkinkan SESI APAPUN (laptop baru, VPS, agent baru) melanjutkan 
 
 | Branch | Tugas | Status |
 |---|---|---|
-| `fix/r4-backup-protected-path` | B1/B2 adversarial round4: protected backup jalur dormant → jadi satu-satunya jalur operasional; catalog continuity chain anchoring | mati mid-flight; branch tip = progress terakhir yang committed |
-| `fix/r4-scale-harness` | S1/S2/S3: scale harness mengukur hal yang benar | sama |
-| `feat/exact-money-em6` | EM-6 destructive slice capability build per `docs/design/exact-money-em679-scope-patch.md`; migration numbering lane-local v90x | baru mulai |
+| ~~`fix/r4-backup-protected-path`~~ | SUDAH TERINTEGRASI ke main sebelum owner pergi | selesai |
+| `fix/r4-scale-harness` | S1/S2/S3: scale harness mengukur hal yang benar | MASIH in-flight — satu-satunya lane tersisa; branch tip di GitHub |
+| ~~`feat/exact-money-em6`~~ | SUDAH TERINTEGRASI ke main (capability dormant, tanpa migration) | selesai |
+
+UPDATE akhir sebelum travel: backup protected path + EM-6 merged, 1329/1329 hijau. Yang tersisa in-flight hanya scale-harness. Wave berikutnya: EM-7 (scope patch ready) + attachment backup integration (backup protected path sudah final — UNBLOCKED) + adversarial round 5.
 
 **Resume procedure per lane**: evaluasi branch tip vs intent, lanjutkan atau redispatch. JANGAN merge tanpa `npm run verify` hijau + cek tidak ada untracked/dirty deliverable (lesson pola lupa-commit).
 

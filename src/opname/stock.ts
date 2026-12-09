@@ -101,6 +101,7 @@ export function exactBookQuantityAtHighwater(db: DatabaseSync, input: { itemId: 
     const units = exactQuantityUnits(row);
     if (units < 0n && row.from_loc === input.locationId) sum += units;
     else if (units > 0n && row.to_loc === input.locationId) sum += units;
+    else if (row.type === 'transfer' && row.from_loc !== null && row.to_loc !== null) continue;
     else throw new OpnameDomainError('opname_exact_movement_unavailable', 'exact movement direction is inconsistent with opname stock semantics');
   }
   return quantityFromUnits(sum);

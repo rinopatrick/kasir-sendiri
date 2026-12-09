@@ -5,6 +5,7 @@ import {
   linkSync,
   lstatSync,
   openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   unlinkSync,
@@ -364,6 +365,52 @@ function assertIndexMatchesManifest(index: AttachmentArtifactIndex, expected: At
   if (index.malwareScanPosture !== expected.malwareScanPosture) verificationError('artifact malware scan posture does not match protected manifest metadata');
 }
 
+function deterministicSort(names: readonly string[]): string[] {
+  return [...names].sort((first, second) => (first < second ? -1 : first > second ? 1 : 0));
+}
+
+function directoryEntryNames(path: string, noun: string): string[] {
+  try {
+    return deterministicSort(readdirSync(path));
+  } catch {
+    verificationError(`${noun} cannot be scanned for package reconciliation`);
+  }
+}
+
+function assertExactEntryNames(actualInput: readonly string[], expectedInput: readonly string[], noun: string): void {
+  const actual = deterministicSort(actualInput);
+  const expected = deterministicSort(expectedInput);
+  if (actual.length !== expected.length || actual.some((name, index) => name !== expected[index])) {
+    verificationError(`${noun} contains unexpected or missing filesystem entries`);
+  }
+}
+
+/**
+ * The artifact set has a fixed two-level evidence layout:
+ * `index.json` plus `blobs/<2hex>/<sha256>`. Verification therefore reconciles
+ * directory entries exactly instead of merely proving that every indexed file is
+ * present. A leftover temporary file, attacker-added byte, empty extra prefix,
+ * missing prefix, or renamed entry all make the package fail closed.
+ */
+function assertExactArtifactLayout(artifactRoot: string, blobsPath: string, index: AttachmentArtifactIndex): void {
+  assertExactEntryNames(directoryEntryNames(artifactRoot, 'artifact package root'), ['blobs', 'index.json'], 'artifact package root');
+
+  const expectedFilesByPrefix = new Map<string, string[]>();
+  for (const blob of index.blobs) {
+    const prefix = blob.sha256.slice(0, 2);
+    const files = expectedFilesByPrefix.get(prefix) ?? [];
+    files.push(blob.sha256);
+    expectedFilesByPrefix.set(prefix, files);
+  }
+  const expectedPrefixes = deterministicSort([...expectedFilesByPrefix.keys()]);
+  assertExactEntryNames(directoryEntryNames(blobsPath, 'artifact blobs directory'), expectedPrefixes, 'artifact blobs directory');
+  for (const prefix of expectedPrefixes) {
+    const prefixPath = join(blobsPath, prefix);
+    directoryInside(blobsPath, prefixPath, 'artifact blob prefix directory');
+    assertExactEntryNames(directoryEntryNames(prefixPath, 'artifact blob prefix directory'), expectedFilesByPrefix.get(prefix) ?? [], 'artifact blob prefix directory');
+  }
+}
+
 function scanAttachmentArtifactPackage(expected: AttachmentArtifactPackageExpectations): void {
   if (!HEX_64.test(expected.databaseSnapshotSha256) || !HEX_64.test(expected.blobIndexSha256)) {
     verificationError('protected manifest artifact metadata contains malformed hashes');
@@ -385,6 +432,7 @@ function scanAttachmentArtifactPackage(expected: AttachmentArtifactPackageExpect
 
   const blobsPath = join(artifactRoot, 'blobs');
   directoryInside(artifactRoot, blobsPath, 'artifact blobs directory');
+  assertExactArtifactLayout(artifactRoot, blobsPath, index);
   let scannedCount = 0;
   let scannedBytes = 0;
   for (const blob of index.blobs) {
@@ -411,8 +459,9 @@ function scanAttachmentArtifactPackage(expected: AttachmentArtifactPackageExpect
 /**
  * Verify the local protected-backup attachment artifact set against metadata
  * committed by the signed parent manifest. Missing or malformed index metadata,
- * installation/snapshot/hash/count mismatches, missing files, non-file/symlink
- * shapes, containment escapes, wrong sizes, or wrong hashes all fail closed.
+ * installation/snapshot/hash/count mismatches, missing files, unexpected or
+ * leftover files/directories, non-file/symlink shapes, containment escapes,
+ * wrong sizes, wrong hashes, or byte-count/total mismatches all fail closed.
  * This verifies opaque byte integrity only; it is not a malware scan.
  */
 export function verifyAttachmentArtifactPackage(expected: AttachmentArtifactPackageExpectations): AttachmentArtifactPackageVerification {

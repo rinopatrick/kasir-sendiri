@@ -49,6 +49,33 @@ test('rehearsal harness measures read endpoints, backup substrate, and memory be
   assert.equal(report.backup.verificationResult, 'pass');
   assert.ok(report.backup.drillDurationMs !== null && report.backup.drillDurationMs > 0, 'protected restore drill duration measured');
   assert.equal(report.backup.drillResult, 'pass');
+  const writeNames = report.writeOperations.map((operation) => operation.name);
+  for (const required of [
+    'drawer-open-exact',
+    'sale-exact-cash',
+    'sale-exact-mixed-credit',
+    'sale-idempotent-replay',
+    'sale-idempotency-conflict',
+    'receivable-payment-exact-backoffice',
+    'transfer-concurrent-batch',
+    'opname-approval-backed-posting',
+    'drawer-close-exact',
+  ]) {
+    assert.ok(writeNames.includes(required), `missing write rehearsal ${required}`);
+  }
+  for (const operation of report.writeOperations) {
+    assert.ok(operation.durationMs > 0, `${operation.name} duration measured`);
+    assert.ok(operation.operations > 0, `${operation.name} operation count recorded`);
+    assert.equal(typeof operation.details.status, 'number');
+  }
+  assert.equal(report.writeOperations.find((operation) => operation.name === 'sale-idempotent-replay')?.details.sameRefId, true);
+  assert.equal(report.writeOperations.find((operation) => operation.name === 'sale-idempotency-conflict')?.details.status, 409);
+  assert.equal(report.writeOperations.find((operation) => operation.name === 'sale-idempotency-conflict')?.details.noPartialWrite, true);
+  assert.equal(report.writeOperations.find((operation) => operation.name === 'transfer-concurrent-batch')?.details.concurrentSuccesses, 4);
+  const opname = report.writeOperations.find((operation) => operation.name === 'opname-approval-backed-posting');
+  assert.equal(opname?.details.approvalRequired, true);
+  assert.equal(opname?.details.posted, true);
+  assert.equal(opname?.details.adjustmentRowsDelta, 1);
   assert.ok(report.memory.samples.length >= 4, 'memory samples collected');
   assert.ok(Number.isFinite(report.memory.rssDeltaMaxBytes));
   assert.equal(typeof report.memory.withinThreshold, 'boolean');

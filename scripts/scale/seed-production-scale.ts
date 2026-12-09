@@ -148,6 +148,7 @@ interface DatasetDigestTableSpec {
 const DATASET_DIGEST_TABLES: readonly DatasetDigestTableSpec[] = Object.freeze([
   { table: 'items', columns: Object.freeze(['id', 'sku', 'name', 'price', 'barcode', 'unit', 'category_id']), orderBy: Object.freeze(['id']) },
   { table: 'customers', columns: Object.freeze(['id', 'code', 'display_name', 'legal_name', 'customer_type_id', 'customer_tier_id', 'status', 'phone', 'address', 'city', 'region', 'source', 'verification_status', 'created_at', 'updated_at']), orderBy: Object.freeze(['id']) },
+  { table: 'accounting_counterparties', columns: Object.freeze(['id', 'type', 'display_name', 'external_ref', 'active', 'created_at']), orderBy: Object.freeze(['id']) },
   { table: 'cash_sessions', columns: Object.freeze(['id', 'location_id', 'opening_float', 'opened_at', 'closed_at', 'expected_cash', 'counted_cash', 'difference', 'close_note', 'open_idempotency_key', 'close_idempotency_key']), orderBy: Object.freeze(['id']) },
   { table: 'sale_documents', columns: Object.freeze(['ref_id', 'idempotency_key', 'location_id', 'cash_session_id', 'total', 'total_paid', 'change_amount', 'created_at', 'customer_id', 'total_tendered_minor', 'total_financed_minor', 'change_minor']), orderBy: Object.freeze(['ref_id']) },
   { table: 'payment_allocations', columns: Object.freeze(['id', 'sale_ref', 'channel_code', 'bank_id', 'amount', 'idempotency_key', 'created_at']), orderBy: Object.freeze(['id']) },
@@ -389,6 +390,7 @@ export function seedProductionScale(db: DatabaseSync, options: ScaleSeedOptions)
       ) VALUES (?, ?, ?, ?, 'ctype-individual', 'ctier-umum', 'active', ?, ?, ?, ?, 'migration_import', 'verified', ?, ?, 1, ?, ?)
     `);
     const policyInsert = db.prepare('INSERT INTO customer_credit_policies(customer_id, credit_enabled, default_due_days, updated_by_user_id) VALUES (?, 1, ?, ?)');
+    const counterpartyInsert = db.prepare("INSERT INTO accounting_counterparties(id, type, display_name, external_ref, active, created_at, created_by) VALUES (?, 'customer', ?, NULL, 1, ?, ?)");
     for (let customerIndex = 1; customerIndex <= profile.customers; customerIndex += 1) {
       const id = `cust_scale_${String(customerIndex).padStart(4, '0')}`;
       const created = dateTime(addDays(profile.startDate, -(customerIndex % 45)), 9 * 60);
@@ -408,6 +410,7 @@ export function seedProductionScale(db: DatabaseSync, options: ScaleSeedOptions)
         created,
       );
       run(policyInsert, id, 7 + (customerIndex % 28), options.actorUserId);
+      run(counterpartyInsert, id, `Pelanggan Skala ${String(customerIndex).padStart(4, '0')}`, created, options.actorUserId);
     }
 
     const journalLines = journalLineStatement(db);

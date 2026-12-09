@@ -90,7 +90,10 @@ import {
   trialBalance,
 } from '../accounting/read-models.ts';
 import { createHash } from 'node:crypto';
-import { copyBackupToLocalDirectory, createLocalBackup, listBackupCopies, listBackups, runRestoreFileDrill, verifyBackupCopy, verifyBackupSnapshot, BackupError } from '../backup/service.ts';
+import { copyBackupToLocalDirectory, listBackupCopies, listBackups, verifyBackupCopy, BackupError } from '../backup/service.ts';
+import { createProtectedBackup, verifyProtectedBackupAuthenticity } from '../backup/protected-service.ts';
+import { runProtectedRestoreDrill } from '../backup/restore-drill.ts';
+import { activeApprovedBackupCatalogConfigs } from '../backup/catalog.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
 import { customerCreditRoutes, receivablesCustomerExposureProvider } from './customer-credit-routes.ts';
 import { buildManualHoldApprovalPayload } from '../customer-credit/service.ts';
@@ -386,6 +389,7 @@ function backupOperationalStatus(): Record<string, unknown> {
     productionRestoreActive: false,
     plaintextExportOffDeviceActive: false,
     networkBackupActive: false,
+    catalogTrustPosture: 'owner_attested_not_technically_enforced',
     openOwnerGates: [...BACKUP_OPEN_OWNER_GATES],
   };
 }
@@ -428,10 +432,12 @@ function requireEmptyObjectBody(body: unknown): void {
 function handleCreateBackup(context: RouteContext): { status: number; body: Record<string, unknown> } {
   return backupEndpoint(() => {
     requireEmptyObjectBody(context.body);
-    const backup = createLocalBackup(context.db, requireActor(context), {
+    if (!context.backupOperator?.signer) throw new BackupError('backup_signing_key_unavailable', 'protected backup signing key dependency is not configured; plaintext backup fallback is retired');
+    const backup = createProtectedBackup(context.db, requireActor(context), {
       backupRoot: backupRoot(),
       kind: 'manual',
       appVersion: applicationVersion(),
+      signer: context.backupOperator.signer,
     });
     return { status: 201, body: { backup, operationalStatus: backupOperationalStatus() } };
   });
@@ -451,8 +457,14 @@ function handleListBackups(context: RouteContext): Record<string, unknown> {
 function handleVerifyBackup(context: RouteContext): Record<string, unknown> {
   return backupEndpoint(() => {
     requireEmptyObjectBody(context.body);
-    const verification = verifyBackupSnapshot(context.db, requireActor(context), context.params.id);
-    return { verification, operationalStatus: backupOperationalStatus() };
+    if (!context.backupOperator?.signer) throw new BackupError('backup_signing_key_unavailable', 'protected backup signing key dependency is not configured; plaintext verification fallback is retired');
+    const catalogs = activeApprovedBackupCatalogConfigs(context.db);
+    if (catalogs.length !== 1) throw new BackupError('catalog_configuration_required', 'exactly one active owner-approved catalog configuration is required for operator verification');
+    const verification = verifyProtectedBackupAuthenticity(context.db, requireActor(context), context.params.id, {
+      catalogPath: catalogs[0].catalogPath,
+      signer: context.backupOperator.signer,
+    });
+    return { verification, passed: verification.result === 'pass', operationalStatus: backupOperationalStatus() };
   });
 }
 
@@ -490,9 +502,17 @@ function handleVerifyBackupCopy(context: RouteContext): Record<string, unknown> 
 function handleRunBackupDrill(context: RouteContext): Record<string, unknown> {
   return backupEndpoint(() => {
     requireEmptyObjectBody(context.body);
-    const verification = runRestoreFileDrill(context.db, requireActor(context), context.params.id, {
+    if (!context.backupOperator?.signer) throw new BackupError('backup_signing_key_unavailable', 'protected backup signing key dependency is not configured; plaintext drill fallback is retired');
+    if (!context.backupOperator.ownerRecoveryPrivateKeyPem) throw new BackupError('recovery_key_unavailable', 'owner recovery private key dependency is required for protected restore drill');
+    const catalogs = activeApprovedBackupCatalogConfigs(context.db);
+    if (catalogs.length !== 1) throw new BackupError('catalog_configuration_required', 'exactly one active owner-approved catalog configuration is required for operator drill');
+    const verification = runProtectedRestoreDrill(context.db, requireActor(context), context.params.id, {
       scratchRoot: backupScratchRoot(),
       appVersion: applicationVersion(),
+      catalogPath: catalogs[0].catalogPath,
+      signer: context.backupOperator.signer,
+      ownerRecoveryPrivateKeyPem: context.backupOperator.ownerRecoveryPrivateKeyPem,
+      runNegativeTamperCase: true,
     });
     return { verification, operationalStatus: backupOperationalStatus() };
   });
@@ -2719,7 +2739,24 @@ function publicRoute(method: RouteDefinition['method'], path: string, handler: R
   return { method, path, auth: 'public', csrf: false, handler };
 }
 
-export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
+export interface BackupOperatorDependencies {
+  signer?: import('../backup/signing.ts').BackupSigner;
+  ownerRecoveryPrivateKeyPem?: string;
+}
+
+export interface ServerOptions {
+  backupOperator?: BackupOperatorDependencies;
+}
+
+function withBackupOperator(context: RouteContext, options: ServerOptions): RouteContext {
+  return { ...context, backupOperator: options.backupOperator };
+}
+
+function backupHandler(options: ServerOptions, handler: RouteDefinition['handler']): RouteDefinition['handler'] {
+  return (context) => handler(withBackupOperator(context, options));
+}
+
+export function createRouteDefinitions(db: DatabaseSync, options: ServerOptions = {}): RouteDefinition[] {
   void db;
   return [
     publicRoute('GET', '/api/auth/status', handleStatus),
@@ -2802,12 +2839,12 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
     requiredRoute('GET', '/api/accounting/channel-custody/:channelCode', 'accounting.coa.read', false, handleGetChannelCustody),
     requiredRoute('POST', '/api/accounting/channel-custody', 'accounting.coa.manage', true, handleUpsertChannelCustody),
 
-    requiredRoute('GET', '/api/backups', 'backup.read', false, handleListBackups),
-    requiredRoute('POST', '/api/backups', 'backup.create', true, handleCreateBackup),
-    requiredRoute('POST', '/api/backups/:id/verify', 'backup.verify', true, handleVerifyBackup),
-    requiredRoute('POST', '/api/backups/:id/copies', 'backup.copy', true, handleCreateBackupCopy),
-    requiredRoute('POST', '/api/backups/:id/copies/:copyId/verify', 'backup.verify', true, handleVerifyBackupCopy),
-    requiredRoute('POST', '/api/backups/:id/drill', 'backup.drill', true, handleRunBackupDrill),
+    requiredRoute('GET', '/api/backups', 'backup.read', false, backupHandler(options, handleListBackups)),
+    requiredRoute('POST', '/api/backups', 'backup.create', true, backupHandler(options, handleCreateBackup)),
+    requiredRoute('POST', '/api/backups/:id/verify', 'backup.verify', true, backupHandler(options, handleVerifyBackup)),
+    requiredRoute('POST', '/api/backups/:id/copies', 'backup.copy', true, backupHandler(options, handleCreateBackupCopy)),
+    requiredRoute('POST', '/api/backups/:id/copies/:copyId/verify', 'backup.verify', true, backupHandler(options, handleVerifyBackupCopy)),
+    requiredRoute('POST', '/api/backups/:id/drill', 'backup.drill', true, backupHandler(options, handleRunBackupDrill)),
 
     requiredRoute('GET', '/api/bootstrap', 'bootstrap.read', false, handleOperationalBootstrap, readQueryLocationSelector),
 
@@ -2840,6 +2877,6 @@ export function createRouteDefinitions(db: DatabaseSync): RouteDefinition[] {
   ];
 }
 
-export function createServer(db: DatabaseSync): Server {
-  return createRouter(db, createRouteDefinitions(db));
+export function createServer(db: DatabaseSync, options: ServerOptions = {}): Server {
+  return createRouter(db, createRouteDefinitions(db, options));
 }

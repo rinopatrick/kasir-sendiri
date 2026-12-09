@@ -43,7 +43,7 @@ function appendSpace(path: string): void {
 test('authenticity verification passes only with valid signature and catalog anchor then writes immutable evidence', () => {
   const fixture = createProtectedFixture();
   try {
-    const result = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath });
+    const result = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath, signer: fixture.signer });
     assert.equal(result.result, 'pass');
     assert.equal(result.verificationKind, 'catalog_anchor');
     assert.equal(result.payloadHashMatch, true);
@@ -76,7 +76,7 @@ test('manifest payload signature and catalog tampering fail verification and mar
       if (target === 'payload') flipFirstByte(fixture.packagePath);
       if (target === 'signature') appendSpace(fixture.signaturePath);
       if (target === 'catalog') appendSpace(fixture.catalogPath);
-      const result = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath });
+      const result = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath, signer: fixture.signer });
       assert.equal(result.result, 'fail', target);
       assert.equal(authenticityStatus(fixture.db, fixture.backup.id), 'failed', target);
       const rows = verificationRows(fixture.db, fixture.backup.id);
@@ -120,7 +120,7 @@ test('payload tamper keeps restore preparation refused even with owner-written r
   const fixture = createProtectedFixture();
   try {
     flipFirstByte(fixture.packagePath);
-    assert.equal(verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath }).result, 'fail');
+    assert.equal(verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath, signer: fixture.signer }).result, 'fail');
     fixture.db.prepare(`INSERT INTO backup_verifications(backup_id,verified_at,verification_kind,result)
       VALUES (?,?, 'restore_file_drill', 'pass')`).run(fixture.backup.id, new Date().toISOString());
     assert.throws(() => prepareRestoreIncarnation(fixture.db, fixture.owner, {
@@ -137,10 +137,10 @@ test('a prior protected authenticity failure is terminal unless the separate own
   const fixture = createProtectedFixture();
   try {
     flipFirstByte(fixture.packagePath);
-    assert.equal(verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath }).result, 'fail');
+    assert.equal(verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath, signer: fixture.signer }).result, 'fail');
     assert.equal(authenticityStatus(fixture.db, fixture.backup.id), 'failed');
     flipFirstByte(fixture.packagePath);
-    const second = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath });
+    const second = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath, signer: fixture.signer });
     assert.equal(second.result, 'fail');
     assert.match(String(second.reason), /prior authenticity failure|cannot be overridden/i);
     assert.equal(authenticityStatus(fixture.db, fixture.backup.id), 'failed');
@@ -182,7 +182,7 @@ test('untrusted unapproved or inactive catalog path is blocked before signature 
     fixture.db.prepare(`INSERT INTO backup_catalog_configs(
       id,catalog_path,owner_controlled,write_protected,offsite_or_separated,active,owner_approved,owner_decision_ref,created_at,created_by_user_id
     ) VALUES ('partial-catalog', ?, 1, 1, 1, 0, 0, 'direct-insert', ?, 'owner-user')`).run(otherPath, new Date().toISOString());
-    const result = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: otherPath });
+    const result = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: otherPath, signer: fixture.signer });
     assert.equal(result.result, 'blocked');
     assert.equal(result.catalogAnchorValid, false);
     assert.equal(result.signatureValid, null);
@@ -197,7 +197,7 @@ test('missing anchor and catalog rollback fail closed rather than trusting an ol
   const missing = createProtectedFixture();
   try {
     rmSync(missing.catalogPath, { force: true });
-    const result = verifyProtectedBackupAuthenticity(missing.db, missing.owner, missing.backup.id, { catalogPath: missing.catalogPath });
+    const result = verifyProtectedBackupAuthenticity(missing.db, missing.owner, missing.backup.id, { catalogPath: missing.catalogPath, signer: missing.signer });
     assert.equal(result.result, 'fail');
     assert.equal(result.catalogAnchorValid, false);
     assert.equal(authenticityStatus(missing.db, missing.backup.id), 'failed');
@@ -217,7 +217,7 @@ test('missing anchor and catalog rollback fail closed rather than trusting an ol
     });
     assert.ok(readFileSync(first.catalogPath, 'utf8').split('\n').filter(Boolean).length >= 2);
     writeFileSync(first.catalogPath, beforeSecond, 'utf8');
-    const rollback = verifyProtectedBackupAuthenticity(first.db, first.owner, second.id, { catalogPath: first.catalogPath });
+    const rollback = verifyProtectedBackupAuthenticity(first.db, first.owner, second.id, { catalogPath: first.catalogPath, signer: first.signer });
     assert.equal(rollback.result, 'fail');
     assert.equal(rollback.catalogAnchorValid, false);
   } finally {
@@ -229,7 +229,7 @@ test('malformed signature encoding compromised signing key and retired-key rotat
   const malformed = createProtectedFixture();
   try {
     writeFileSync(malformed.signaturePath, '!!!!', 'utf8');
-    const result = verifyProtectedBackupAuthenticity(malformed.db, malformed.owner, malformed.backup.id, { catalogPath: malformed.catalogPath });
+    const result = verifyProtectedBackupAuthenticity(malformed.db, malformed.owner, malformed.backup.id, { catalogPath: malformed.catalogPath, signer: malformed.signer });
     assert.equal(result.result, 'fail');
     assert.equal(result.signatureValid, false);
   } finally {
@@ -239,7 +239,7 @@ test('malformed signature encoding compromised signing key and retired-key rotat
   const missingSignature = createProtectedFixture();
   try {
     rmSync(missingSignature.signaturePath, { force: true });
-    const result = verifyProtectedBackupAuthenticity(missingSignature.db, missingSignature.owner, missingSignature.backup.id, { catalogPath: missingSignature.catalogPath });
+    const result = verifyProtectedBackupAuthenticity(missingSignature.db, missingSignature.owner, missingSignature.backup.id, { catalogPath: missingSignature.catalogPath, signer: missingSignature.signer });
     assert.equal(result.result, 'fail');
     assert.equal(result.signatureValid, false);
   } finally {
@@ -254,7 +254,7 @@ test('malformed signature encoding compromised signing key and retired-key rotat
       reason: 'Signing private key custody may have been exposed outside owner control.',
       ownerDecisionRef: 'ADR-0019-BR-G18-COMPROMISE-TEST',
     });
-    const result = verifyProtectedBackupAuthenticity(compromised.db, compromised.owner, compromised.backup.id, { catalogPath: compromised.catalogPath });
+    const result = verifyProtectedBackupAuthenticity(compromised.db, compromised.owner, compromised.backup.id, { catalogPath: compromised.catalogPath, signer: compromised.signer });
     assert.equal(result.result, 'fail');
     assert.equal(result.signatureValid, false);
   } finally {
@@ -270,7 +270,8 @@ test('malformed signature encoding compromised signing key and retired-key rotat
       retirementReason: 'Scheduled signing key rotation with old public metadata retained.',
     });
     assert.equal(rotation.retired.id, rotated.signingEpochId);
-    assert.equal(verifyProtectedBackupAuthenticity(rotated.db, rotated.owner, rotated.backup.id, { catalogPath: rotated.catalogPath }).result, 'pass');
+    const rotatedSigner = createEd25519Signer({ privateKeyPem: replacementSigningKeys.privateKey, keyEpochId: rotation.active.id });
+    assert.equal(verifyProtectedBackupAuthenticity(rotated.db, rotated.owner, rotated.backup.id, { catalogPath: rotated.catalogPath, signer: rotatedSigner }).result, 'pass');
     const oldSigner = createEd25519Signer({ privateKeyPem: signingKeys.privateKey, keyEpochId: rotated.signingEpochId });
     assert.throws(() => createProtectedBackup(rotated.db, rotated.owner, {
       backupRoot: rotated.backupRoot,
@@ -297,5 +298,52 @@ test('catalog configuration rejects symlink or junction path escape instead of t
   } finally {
     db.close();
     cleanupRoot(dir);
+  }
+});
+
+test('catalog continuity chain makes rollback tail a global failure even for an older backup whose line remains', () => {
+  const fixture = createProtectedFixture();
+  try {
+    const afterFirstCatalog = readFileSync(fixture.catalogPath, 'utf8');
+    const signer = createEd25519Signer({ privateKeyPem: signingKeys.privateKey, keyEpochId: fixture.signingEpochId });
+    const second = createProtectedBackup(fixture.db, fixture.owner, {
+      backupRoot: fixture.backupRoot,
+      kind: 'manual',
+      appVersion: '0.1.0-test',
+      signer,
+    });
+    assert.notEqual(second.id, fixture.backup.id);
+    assert.ok(readFileSync(fixture.catalogPath, 'utf8').split('\n').filter(Boolean).length >= 2);
+
+    writeFileSync(fixture.catalogPath, afterFirstCatalog, 'utf8');
+    const rollback = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath, signer: fixture.signer });
+    assert.equal(rollback.result, 'fail');
+    assert.equal(rollback.catalogAnchorValid, false);
+    assert.match(String(rollback.reason), /continuity|rollback|catalog head|sequence/i);
+    assert.equal(authenticityStatus(fixture.db, fixture.backup.id), 'failed');
+  } finally {
+    closeProtectedFixture(fixture);
+  }
+});
+
+test('passing authenticity verification appends a signed verification anchor to the continuity chain', () => {
+  const fixture = createProtectedFixture();
+  try {
+    const beforeLines = readFileSync(fixture.catalogPath, 'utf8').trim().split('\n');
+    const result = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, { catalogPath: fixture.catalogPath, signer: fixture.signer });
+    assert.equal(result.result, 'pass');
+    const afterLines = readFileSync(fixture.catalogPath, 'utf8').trim().split('\n');
+    assert.equal(afterLines.length, beforeLines.length + 1);
+    const verificationAnchor = JSON.parse(afterLines[afterLines.length - 1]) as Record<string, unknown>;
+    assert.equal(verificationAnchor.anchorKind, 'verification');
+    assert.equal(verificationAnchor.backupId, fixture.backup.id);
+    assert.equal(typeof verificationAnchor.catalogSequence, 'number');
+    assert.equal(typeof verificationAnchor.backupSequence, 'number');
+    assert.match(String(verificationAnchor.previousAnchorSha256), /^[0-9a-f]{64}$/);
+    const mirrored = fixture.db.prepare(`SELECT COUNT(*) AS count FROM backup_catalog_anchors
+      WHERE backup_id=? AND anchor_kind='verification' AND catalog_path=?`).get(fixture.backup.id, fixture.catalogPath) as { count: number };
+    assert.equal(mirrored.count, 1);
+  } finally {
+    closeProtectedFixture(fixture);
   }
 });

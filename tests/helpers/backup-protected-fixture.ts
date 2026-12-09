@@ -6,7 +6,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { openIdentityTestDb, seedIdentityActor } from './identity-actor-context.ts';
 import { registerBackupPublicKey } from '../../src/backup/key-management.ts';
 import { configureBackupCatalog } from '../../src/backup/catalog.ts';
-import { createEd25519Signer } from '../../src/backup/signing.ts';
+import { createEd25519Signer, type BackupSigner } from '../../src/backup/signing.ts';
 import { createProtectedBackup } from '../../src/backup/protected-service.ts';
 import type { BackupRecord } from '../../src/backup/service.ts';
 import type { ActorContext } from '../../src/identity/types.ts';
@@ -82,6 +82,7 @@ export interface ProtectedFixture {
   backupRoot: string;
   catalogPath: string;
   backup: BackupRecord;
+  signer: BackupSigner;
   packagePath: string;
   signaturePath: string;
   signingEpochId: string;
@@ -112,6 +113,7 @@ export function createProtectedFixture(): ProtectedFixture {
     backupRoot,
     catalogPath,
     backup,
+    signer,
     packagePath: join(backupRoot, backup.installationId, `${backup.id}.ksbrpkg`),
     signaturePath: join(backupRoot, backup.installationId, `${backup.id}.sig`),
     signingEpochId: signingEpoch.id,

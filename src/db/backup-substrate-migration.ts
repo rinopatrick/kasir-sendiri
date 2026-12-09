@@ -4,7 +4,11 @@
 // existing financial tables or money/quantity representations.
 import type { DatabaseSync } from 'node:sqlite';
 
-export const BACKUP_SUBSTRATE_MIGRATION_BR01 = `CREATE TABLE backup_key_epochs (
+export const BACKUP_SUBSTRATE_MIGRATION_BR01 = `ALTER TABLE backup_inventory ADD COLUMN backup_sequence INTEGER NOT NULL DEFAULT 0 CHECK (backup_sequence >= 0);
+CREATE UNIQUE INDEX backup_inventory_backup_sequence_idx
+  ON backup_inventory(installation_id, backup_sequence) WHERE backup_sequence > 0;
+
+CREATE TABLE backup_key_epochs (
   id TEXT PRIMARY KEY,
   key_kind TEXT NOT NULL CHECK (key_kind IN ('recovery','signing')),
   public_key_pem TEXT NOT NULL,
@@ -106,6 +110,10 @@ CREATE TABLE backup_catalog_anchors (
   backup_id TEXT NOT NULL REFERENCES backup_inventory(id),
   anchor_kind TEXT NOT NULL CHECK (anchor_kind IN ('manifest','verification')),
   anchor_payload_sha256 TEXT NOT NULL CHECK (length(anchor_payload_sha256) = 64),
+  catalog_sequence INTEGER NOT NULL CHECK (catalog_sequence > 0),
+  backup_sequence INTEGER NOT NULL CHECK (backup_sequence > 0),
+  previous_anchor_sha256 TEXT NOT NULL CHECK (length(previous_anchor_sha256) = 64),
+  anchor_sha256 TEXT NOT NULL CHECK (length(anchor_sha256) = 64),
   signature TEXT NOT NULL,
   signing_key_fingerprint TEXT NOT NULL CHECK (length(signing_key_fingerprint) = 64),
   catalog_path TEXT NOT NULL,

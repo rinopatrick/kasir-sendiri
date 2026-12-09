@@ -6,15 +6,11 @@ import { prepareApplicationRuntime } from '../runtime/environment.ts';
 import { seedIdentityRoles } from '../identity/authorization.ts';
 import { loginWithPassword, logout, resolveSession } from '../identity/session-service.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
-import {
-  copyBackupToLocalDirectory,
-  createLocalBackup,
-  listBackupCopies,
-  listBackups,
-  runRestoreFileDrill,
-  verifyBackupCopy,
-  verifyBackupSnapshot,
-} from './service.ts';
+import { listBackupCopies, listBackups } from './service.ts';
+import { activeApprovedBackupCatalogConfigs } from './catalog.ts';
+import { createProtectedBackup, verifyProtectedBackupAuthenticity } from './protected-service.ts';
+import { runProtectedRestoreDrill } from './restore-drill.ts';
+import type { BackupSigner } from './signing.ts';
 
 export type BackupCliCommand = 'create' | 'list' | 'verify' | 'copy' | 'verify-copy' | 'drill';
 
@@ -89,6 +85,7 @@ function operationalStatus(): Record<string, unknown> {
     productionRestoreActive: false,
     plaintextExportOffDeviceActive: false,
     networkBackupActive: false,
+    catalogTrustPosture: 'owner_attested_not_technically_enforced',
     openOwnerGates: ['G1', 'G2', 'G4', 'G5', 'G6', 'G8', 'G13', 'G16', 'G18'],
   };
 }
@@ -99,7 +96,24 @@ function requiredSecret(env: Record<string, string | undefined>, key: string): s
   return value;
 }
 
-export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions, env: Record<string, string | undefined> = process.env): Record<string, unknown> {
+export interface BackupCliProtectedDependencies {
+  signer?: BackupSigner;
+  ownerRecoveryPrivateKeyPem?: string;
+}
+
+function protectedCatalogPath(db: DatabaseSync): string {
+  const catalogs = activeApprovedBackupCatalogConfigs(db);
+  if (catalogs.length !== 1) throw new Error('exactly one active owner-approved catalog configuration is required');
+  return catalogs[0].catalogPath;
+}
+
+function requireProtectedDependencies(dependencies: BackupCliProtectedDependencies, recoveryRequired: boolean): { signer: BackupSigner; ownerRecoveryPrivateKeyPem?: string } {
+  if (!dependencies.signer) throw new Error('protected backup signing key dependency is not configured; plaintext backup fallback is retired');
+  if (recoveryRequired && !dependencies.ownerRecoveryPrivateKeyPem) throw new Error('owner recovery private key dependency is required for protected restore drill');
+  return { signer: dependencies.signer, ownerRecoveryPrivateKeyPem: dependencies.ownerRecoveryPrivateKeyPem };
+}
+
+export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions, env: Record<string, string | undefined> = process.env, dependencies: BackupCliProtectedDependencies = {}): Record<string, unknown> {
   const password = requiredSecret(env, options.passwordEnv);
   const deviceSecret = requiredSecret(env, options.deviceSecretEnv);
   const networkContext = { isLoopback: true, userAgent: 'backup-operator-cli' };
@@ -107,10 +121,12 @@ export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions
   try {
     const actor = resolveSession(db, issued.sessionToken, deviceSecret);
     if (options.command === 'create') {
-      const backup = createLocalBackup(db, actor, {
+      const protectedDependencies = requireProtectedDependencies(dependencies, false);
+      const backup = createProtectedBackup(db, actor, {
         backupRoot: options.backupRoot ?? env.KASIR_BACKUP_ROOT ?? join(process.cwd(), 'artifacts', 'backups'),
         kind: 'manual',
         appVersion: applicationVersion(),
+        signer: protectedDependencies.signer,
       });
       return { backup, operationalStatus: operationalStatus() };
     }
@@ -119,18 +135,23 @@ export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions
       return { backups, operationalStatus: operationalStatus() };
     }
     if (options.command === 'verify') {
-      return { verification: verifyBackupSnapshot(db, actor, options.backupId!), operationalStatus: operationalStatus() };
+      const protectedDependencies = requireProtectedDependencies(dependencies, false);
+      return { verification: verifyProtectedBackupAuthenticity(db, actor, options.backupId!, { catalogPath: protectedCatalogPath(db), signer: protectedDependencies.signer }), operationalStatus: operationalStatus() };
     }
     if (options.command === 'copy') {
-      return { copy: copyBackupToLocalDirectory(db, actor, options.backupId!, { destinationRoot: options.destinationRoot! }), operationalStatus: operationalStatus() };
+      throw new Error('plaintext backup copy path is retired; protected off-device copy packaging is not activated');
     }
     if (options.command === 'verify-copy') {
-      return { verification: verifyBackupCopy(db, actor, options.backupId!, options.copyId!), operationalStatus: operationalStatus() };
+      throw new Error('plaintext backup copy verification path is retired; protected off-device copy packaging is not activated');
     }
     return {
-      verification: runRestoreFileDrill(db, actor, options.backupId!, {
+      verification: runProtectedRestoreDrill(db, actor, options.backupId!, {
         scratchRoot: options.scratchRoot ?? env.KASIR_BACKUP_SCRATCH_ROOT ?? join(tmpdir(), 'kasir-sendiri-backup-drills'),
         appVersion: applicationVersion(),
+        catalogPath: protectedCatalogPath(db),
+        signer: requireProtectedDependencies(dependencies, true).signer,
+        ownerRecoveryPrivateKeyPem: requireProtectedDependencies(dependencies, true).ownerRecoveryPrivateKeyPem!,
+        runNegativeTamperCase: true,
       }),
       operationalStatus: operationalStatus(),
     };

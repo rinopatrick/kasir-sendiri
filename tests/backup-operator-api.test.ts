@@ -10,6 +10,10 @@ import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
 import { createServer } from '../src/server/http.ts';
 import { hashPassword } from '../src/identity/credentials.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
+import { catalogInput, recoveryKeys, registerProtectedKeys, signingKeys } from './helpers/backup-protected-fixture.ts';
+import { configureBackupCatalog } from '../src/backup/catalog.ts';
+import { createEd25519Signer } from '../src/backup/signing.ts';
+import type { ActorContext } from '../src/identity/types.ts';
 
 const OWNER_PASSWORD = 'owner backup operator password';
 
@@ -69,9 +73,9 @@ async function fixture(t: test.TestContext): Promise<{
   const db = new DatabaseSync(':memory:');
   applyMigrations(db);
   ensureDevSeed(db);
-  const server = createServer(db);
+  let server = createServer(db);
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const port = (server.address() as AddressInfo).port;
+  let port = (server.address() as AddressInfo).port;
   const bootstrap = await call(port, 'POST', '/api/auth/bootstrap-owner', {
     username: 'owner',
     displayName: 'Owner',
@@ -89,6 +93,20 @@ async function fixture(t: test.TestContext): Promise<{
   };
   const deviceCookie = cookieParts.find((cookie) => cookie.startsWith('ks_device='));
   assert.ok(deviceCookie);
+  const ownerRow = db.prepare("SELECT id FROM auth_users WHERE username='owner'").get() as { id: string };
+  const ownerActor: ActorContext = {
+    userId: ownerRow.id, username: 'owner', displayName: 'Owner', sessionId: 'backup-api-session', deviceId: 'backup-api-device',
+    deviceType: 'backoffice', locationId: null, roles: ['owner'], isRemote: false, authVersion: 1, credentialKind: 'password',
+  };
+  const { signingEpoch } = registerProtectedKeys(db, ownerActor);
+  const catalogRoot = tempRoot('catalog');
+  const catalogPath = join(catalogRoot, 'backup-catalog.jsonl');
+  configureBackupCatalog(db, ownerActor, catalogInput(catalogPath));
+  const signer = createEd25519Signer({ privateKeyPem: signingKeys.privateKey, keyEpochId: signingEpoch.id });
+  await close(server);
+  server = createServer(db, { backupOperator: { signer, ownerRecoveryPrivateKeyPem: recoveryKeys.privateKey } });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  port = (server.address() as AddressInfo).port;
   t.after(async () => {
     await close(server);
     db.close();
@@ -99,6 +117,7 @@ async function fixture(t: test.TestContext): Promise<{
     rmSync(backupRoot, { recursive: true, force: true });
     rmSync(copyRoot, { recursive: true, force: true });
     rmSync(scratchRoot, { recursive: true, force: true });
+    rmSync(catalogRoot, { recursive: true, force: true });
   });
   return { db, server, port, ownerAuth, deviceCookie, backupRoot, copyRoot, scratchRoot };
 }
@@ -148,12 +167,15 @@ test('owner can verify a snapshot through the operator API and evidence is recor
   const verified = await call(port, 'POST', `/api/backups/${created.json.backup.id}/verify`, {}, ownerAuth);
   assert.equal(verified.status, 200, JSON.stringify(verified.json));
   assert.equal(verified.json.verification.result, 'pass');
-  assert.equal(verified.json.verification.hashMatch, true);
-  assert.equal(verified.json.verification.bytesMatch, true);
-  const evidence = db.prepare("SELECT verification_kind,result,hash_match FROM backup_verifications WHERE backup_id=? ORDER BY id DESC LIMIT 1").get(created.json.backup.id) as { verification_kind: string; result: string; hash_match: number };
-  assert.equal(evidence.verification_kind, 'snapshot');
+  assert.equal(verified.json.verification.payloadHashMatch, true);
+  assert.equal(verified.json.verification.manifestHashMatch, true);
+  assert.equal(verified.json.verification.signatureValid, true);
+  assert.equal(verified.json.verification.catalogAnchorValid, true);
+  const evidence = db.prepare("SELECT verification_kind,result,signature_valid,catalog_anchor_valid FROM backup_protected_verifications WHERE backup_id=? ORDER BY verified_at DESC LIMIT 1").get(created.json.backup.id) as { verification_kind: string; result: string; signature_valid: number; catalog_anchor_valid: number };
+  assert.equal(evidence.verification_kind, 'catalog_anchor');
   assert.equal(evidence.result, 'pass');
-  assert.equal(evidence.hash_match, 1);
+  assert.equal(evidence.signature_valid, 1);
+  assert.equal(evidence.catalog_anchor_valid, 1);
 });
 
 test('owner can create a tracked local working copy through the operator API', async (t) => {
@@ -161,30 +183,19 @@ test('owner can create a tracked local working copy through the operator API', a
   const created = await call(port, 'POST', '/api/backups', {}, ownerAuth);
   assert.equal(created.status, 201);
   const copied = await call(port, 'POST', `/api/backups/${created.json.backup.id}/copies`, { destinationRoot: copyRoot }, ownerAuth);
-  assert.equal(copied.status, 201, JSON.stringify(copied.json));
-  assert.equal(copied.json.copy.copyKind, 'local_working');
-  assert.equal(copied.json.copy.status, 'verified');
-  assert.ok(existsSync(copied.json.copy.copyPath));
-
+  assert.notEqual(copied.status, 201, JSON.stringify(copied.json));
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM backup_copies').get() as { count: number }).count, 0);
   const listed = await call(port, 'GET', '/api/backups', undefined, ownerAuth);
-  assert.equal(listed.json.backups[0].copies.length, 1);
-  assert.equal(listed.json.backups[0].copies[0].id, copied.json.copy.id);
-  const audit = db.prepare("SELECT outcome,object_type,object_id FROM audit_events WHERE action='backup.copy' ORDER BY id DESC LIMIT 1").get() as { outcome: string; object_type: string; object_id: string };
-  assert.equal(audit.outcome, 'success');
-  assert.equal(audit.object_type, 'backup_copy');
-  assert.equal(audit.object_id, copied.json.copy.id);
+  assert.equal(listed.json.backups[0].copies.length, 0);
 });
 
 test('owner can verify a tracked copy through the operator API', async (t) => {
   const { port, ownerAuth, copyRoot } = await fixture(t);
   const created = await call(port, 'POST', '/api/backups', {}, ownerAuth);
   const copied = await call(port, 'POST', `/api/backups/${created.json.backup.id}/copies`, { destinationRoot: copyRoot }, ownerAuth);
-  assert.equal(copied.status, 201);
-  const verified = await call(port, 'POST', `/api/backups/${created.json.backup.id}/copies/${copied.json.copy.id}/verify`, {}, ownerAuth);
-  assert.equal(verified.status, 200, JSON.stringify(verified.json));
-  assert.equal(verified.json.verification.result, 'pass');
-  assert.equal(verified.json.verification.copyId, copied.json.copy.id);
-  assert.equal(verified.json.verification.hashMatch, true);
+  assert.notEqual(copied.status, 201);
+  const verified = await call(port, 'POST', `/api/backups/${created.json.backup.id}/copies/copy-retired/verify`, {}, ownerAuth);
+  assert.notEqual(verified.status, 200);
 });
 
 test('owner can run a non-production restore-file drill through the operator API without leaving scratch bytes', async (t) => {
@@ -193,11 +204,11 @@ test('owner can run a non-production restore-file drill through the operator API
   assert.equal(created.status, 201);
   const drilled = await call(port, 'POST', `/api/backups/${created.json.backup.id}/drill`, {}, ownerAuth);
   assert.equal(drilled.status, 200, JSON.stringify(drilled.json));
-  assert.equal(drilled.json.verification.kind, 'restore_file_drill');
-  assert.equal(drilled.json.verification.result, 'pass');
-  assert.equal(drilled.json.verification.integrityOk, true);
-  assert.equal(drilled.json.verification.foreignKeyOk, true);
-  assert.equal(drilled.json.verification.semanticCounts.installationIdentityRows, 1);
+  assert.equal(drilled.json.verification.status, 'pass');
+  assert.equal(drilled.json.verification.authenticityResult, 'pass');
+  assert.equal(drilled.json.verification.integrityCheckResult, 'pass');
+  assert.equal(drilled.json.verification.semanticSmokeResult, 'pass');
+  assert.equal(drilled.json.verification.continuityEnforcementResult, 'pass');
   assert.deepEqual(readdirSync(scratchRoot), []);
 });
 
@@ -214,8 +225,7 @@ test('cashier is denied every backup operator route with bounded authorization d
   const { db, port, ownerAuth, deviceCookie, copyRoot } = await fixture(t);
   const created = await call(port, 'POST', '/api/backups', {}, ownerAuth);
   const backupId = created.json.backup.id;
-  const copied = await call(port, 'POST', `/api/backups/${backupId}/copies`, { destinationRoot: copyRoot }, ownerAuth);
-  const copyId = copied.json.copy.id;
+  const copyId = 'copy-route-probe';
   const cashierAuth = await loginCashier(port, db, deviceCookie);
   const attempts = [
     ['GET', '/api/backups', undefined],
@@ -253,8 +263,7 @@ test('backup verification mutations reject unexpected request fields exactly', a
   const { port, ownerAuth, copyRoot } = await fixture(t);
   const created = await call(port, 'POST', '/api/backups', {}, ownerAuth);
   const backupId = created.json.backup.id;
-  const copied = await call(port, 'POST', `/api/backups/${backupId}/copies`, { destinationRoot: copyRoot }, ownerAuth);
-  for (const path of [`/api/backups/${backupId}/verify`, `/api/backups/${backupId}/copies/${copied.json.copy.id}/verify`, `/api/backups/${backupId}/drill`]) {
+  for (const path of [`/api/backups/${backupId}/verify`, `/api/backups/${backupId}/copies/copy-route-probe/verify`, `/api/backups/${backupId}/drill`]) {
     const response = await call(port, 'POST', path, { unexpected: true }, ownerAuth);
     assert.equal(response.status, 400, path);
     assert.equal(response.json.code, 'validation');

@@ -40,6 +40,8 @@ import {
   type BackupManifestV2,
 } from './manifest.ts';
 import { verifyEd25519Payload, type BackupSigner } from './signing.ts';
+import { appendBackupCustodyEvent } from './custody.ts';
+import { isBackupServiceActor } from './service-actor.ts';
 import { verifyAttachmentArtifactPackage } from './attachment-artifact-provider.ts';
 import {
   activeApprovedBackupCatalogConfigs,
@@ -388,6 +390,30 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
           `bca_${randomUUID()}`, id, 'manifest', signedManifestSha256, anchor.catalogSequence, anchor.backupSequence, anchor.previousAnchorSha256, backupCatalogAnchorChainHash(anchor), anchor.signature, anchor.signingKeyFingerprint, catalogPath, 'written', anchor.anchoredAt, actor.userId,
         );
       }
+      // Genesis of the hash-chained custody evidence for this backup package.
+      // The artifact byte totals committed here are the same totals the signed
+      // parent manifest carries; no absolute paths or secret material are evidence.
+      appendBackupCustodyEvent(db, {
+        backupId: id,
+        eventType: 'package_created',
+        actorKind: isBackupServiceActor(actor) ? 'service' : 'human',
+        actorId: actor.userId,
+        occurredAt: createdAt,
+        evidence: {
+          formatVersion: 1,
+          backupId: id,
+          backupSequence,
+          kind: options.kind,
+          artifactCoverage: coverage,
+          artifactSetCount: artifactSets.length,
+          artifactBlobCount: artifactSets.reduce((total, artifact) => total + artifact.blobCount, 0),
+          artifactBlobBytes: artifactSets.reduce((total, artifact) => total + artifact.totalBytes, 0),
+          snapshotBytes: plaintext.byteLength,
+          snapshotSha256,
+          payloadBytes: manifest.payloadBytes,
+          payloadSha256: manifest.payloadSha256,
+        },
+      });
       writeProtectedAudit(db, {
         actor,
         action: 'backup.create',

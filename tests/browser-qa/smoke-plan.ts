@@ -178,6 +178,14 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     prepareOnce: true,
     preparations: [{ role: 'button', name: 'Buat backup manual', exact: true, thenVisibleText: 'Buat salinan lokal' }],
   },
+  {
+    name: 'fraud-investigation-shell',
+    hash: '#/admin/fraud',
+    expectedText: 'Investigasi anti-fraud',
+    visibleText: ['Investigasi anti-fraud', 'sinyal detektif untuk investigasi, bukan bukti final', 'Health scanner', 'Inbox temuan', 'Digest harian UTC', 'Policy detector'],
+    viewports: bothViewports,
+    focusCheck: true,
+  },
 ];
 
 export function validateSmokeSurfaceSpecs(specs: readonly SmokeSurfaceSpec[]): string[] {

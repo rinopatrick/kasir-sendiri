@@ -51,7 +51,7 @@ export function OpnameScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Auth
     setApprovalFocus(null); setApprovalHandoff(null); setApprovalHandoffProblem(''); setSessionReason(''); setApprovalIdInput(''); setApprovalCodeInput(''); setCancelArmed(false); setSelectedItems([]);
     setLocationId(me.locationId ?? bootstrap.accessibleLocationIds[0] ?? 0);
   },[actorScopeKey(me)]);
-  async function run(work:()=>Promise<unknown>,ok:string){ setBusy(true);setError('');setNotice(''); try{await work();setNotice(ok);await refreshList(); if(detail) await open(detail.sessionId)}catch(e){setError(errorCopy(e))}finally{setBusy(false)} }
+  async function run(work:()=>Promise<unknown>,ok:string){ setBusy(true);setError('');setNotice(''); try{await work();await refreshList(); if(detail) await open(detail.sessionId);setNotice(ok)}catch(e){setError(errorCopy(e))}finally{setBusy(false)} }
   function create(){ const itemIds=selectedItems.length?selectedItems:bootstrap.items.map(i=>i.id); void run(async()=>{const s=await api.createOpnameSession({locationId,countMode,itemIds,idempotencyKey:newKey()},me);await open(s.sessionId);setShowCreate(false)},'Sesi opname dibuat.') }
   function setDraft(id:string,patch:Partial<Draft>){setDrafts(d=>({...d,[id]:{...(d[id]??draftFor()),...patch}}))}
   async function postWithApprovalHandoff(reason:string): Promise<unknown> {

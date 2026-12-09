@@ -183,3 +183,49 @@
 .opname-review-actions label{display:grid;gap:3px;font-size:12px;font-weight:650;min-width:150px}.opname-review-actions select,.opname-review-actions input{min-height:38px;border:1px solid #8f8778;background:#fffdf8;padding:6px 8px}.opname-review-buttons{display:flex;gap:7px;flex-wrap:wrap;align-items:end}
 .opname-approval-panel{border:1px solid #9b9487;background:#fffdf8;padding:10px;margin:0 0 10px}.opname-approval-panel h2{margin:0 0 8px;font-size:16px}.opname-approval-panel dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:0}.opname-approval-panel dt{font-size:11px;font-weight:750;color:#575045;text-transform:uppercase;letter-spacing:.04em}.opname-approval-panel dd{margin:2px 0 0;overflow-wrap:anywhere}.opname-hash{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px}
 .opname-session-reason{display:grid;gap:3px;font-size:12px;font-weight:650;min-width:min(100%,230px)}.opname-session-reason input{min-height:38px;border:1px solid #8f8778;background:#fffdf8;padding:6px 8px}
+
+.fraud-heading-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fraud-heading-row h1{margin-bottom:5px}
+.fraud-critical-badge{display:inline-block;border:1px solid #6e170f;background:#fff1ef;color:#6e170f;padding:7px 10px;font-weight:800;font-variant-numeric:tabular-nums}
+.fraud-status-strip{display:grid;grid-template-columns:minmax(260px,.8fr) minmax(380px,1.2fr);gap:10px;align-items:start;border:1px solid #9b9487;background:#eeeae1;padding:8px}
+.fraud-status-strip h2{font-size:15px;margin:0 0 5px}
+.fraud-status-strip p{margin:0 0 5px}
+.fraud-health-ok{margin:0;color:#244d1d;font-weight:700;line-height:1.35}
+.fraud-scan-form{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+.fraud-scan-form label{display:grid;gap:3px;font-weight:650}
+.fraud-scan-form input,.fraud-filter-form input,.fraud-filter-form select,.fraud-digest-date input,.fraud-review-form select,.fraud-review-form textarea,.fraud-policy-panel input,.fraud-policy-panel select,.fraud-policy-panel textarea{border:1px solid #8f8778;background:#fffdf8;padding:6px 8px;min-height:32px;font:inherit}
+.fraud-layout{display:grid;grid-template-columns:minmax(520px,1fr) minmax(520px,1fr);gap:12px;align-items:start;min-width:0}
+.fraud-queue-panel,.fraud-digest-panel,.fraud-policy-panel{display:flex;flex-direction:column;gap:9px;min-width:0;border:1px solid #9b9487;background:#fffdf8;padding:8px}
+.fraud-policy-panel{margin-top:12px}
+.fraud-filter-form{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:7px;align-items:end;border:1px solid #c9c1b2;background:#eeeae1;padding:8px}
+.fraud-filter-form label{display:grid;gap:3px;font-weight:650;min-width:0}
+.fraud-filter-form input,.fraud-filter-form select{width:100%;min-width:0}
+.fraud-filter-form .admin-button-row{grid-column:1/-1}
+.fraud-group{display:flex;flex-direction:column;gap:5px;min-width:0}
+.fraud-group h3{font-size:14px;margin:8px 0 0;border-top:1px solid #c9c1b2;padding-top:7px;overflow-wrap:anywhere}
+.fraud-table code,.fraud-detail-summary code,.fraud-evidence-list code,.fraud-review-timeline code,.fraud-policy-table code{overflow-wrap:anywhere;word-break:break-all}
+.fraud-table td{min-width:96px}
+.fraud-pagination{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #d3cdc1;padding-top:7px}
+.fraud-digest-date{display:flex;align-items:end;gap:7px;flex-wrap:wrap;margin:0}
+.fraud-digest-date label{display:grid;gap:3px;font-weight:650}
+.fraud-digest-grid{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));border:1px solid #c9c1b2;background:#fffdf8}
+.fraud-digest-grid div{display:grid;gap:2px;min-width:0;padding:7px 8px;border-right:1px solid #d3cdc1}
+.fraud-digest-grid div:last-child{border-right:0}
+.fraud-digest-grid span{font-size:12px;color:#605a50;font-weight:750}
+.fraud-digest-grid strong{font-size:16px;font-variant-numeric:tabular-nums}
+.fraud-digest-grid small{color:#605a50;line-height:1.3}
+.fraud-digest-list,.fraud-evidence-list,.fraud-review-timeline{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:7px}
+.fraud-digest-list li,.fraud-evidence-list li,.fraud-review-timeline li{overflow-wrap:anywhere;line-height:1.4}
+.fraud-redacted{color:#6e170f;font-weight:650}
+.fraud-detail-panel{gap:10px}
+.fraud-detail-summary{margin-top:2px}
+.fraud-review-form{border-top:1px solid #d3cdc1;padding-top:8px}
+.fraud-review-form h4{margin:0;font-size:14px}
+.fraud-review-form textarea{width:min(100%,560px);resize:vertical}
+.fraud-policy-actions{display:grid;grid-template-columns:repeat(2,minmax(320px,1fr));gap:12px;align-items:start}
+.fraud-policy-actions .admin-form{border:1px solid #c9c1b2;background:#eeeae1;padding:8px;min-width:0}
+.fraud-policy-actions h3{font-size:15px;margin:0}
+.fraud-policy-actions textarea,.fraud-policy-actions input,.fraud-policy-actions select{width:100%;min-width:0}
+.fraud-policy-actions textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px;resize:vertical}
+@media(max-width:1060px){.fraud-layout,.fraud-status-strip,.fraud-policy-actions{grid-template-columns:1fr}.fraud-filter-form{grid-template-columns:repeat(2,minmax(140px,1fr))}}
+@media(max-width:760px){.fraud-layout{grid-template-columns:minmax(0,1fr)}.fraud-heading-row{display:grid;grid-template-columns:minmax(0,1fr)}.fraud-critical-badge{justify-self:start}.fraud-status-strip{padding:7px}.fraud-scan-form{display:grid;grid-template-columns:minmax(0,1fr)}.fraud-scan-form button{width:100%;min-height:38px}.fraud-filter-form{grid-template-columns:minmax(0,1fr);padding:7px}.fraud-filter-form button{width:100%;min-height:38px}.fraud-queue-panel,.fraud-digest-panel,.fraud-policy-panel{padding:6px}.fraud-digest-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fraud-digest-grid div:nth-child(2){border-right:0}.fraud-digest-grid div:nth-child(-n+2){border-bottom:1px solid #d3cdc1}.fraud-pagination{display:grid;grid-template-columns:minmax(0,1fr)}.fraud-pagination button{width:100%;min-height:38px}.fraud-policy-actions{display:grid;grid-template-columns:minmax(0,1fr)}}

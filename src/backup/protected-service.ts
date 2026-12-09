@@ -562,11 +562,16 @@ function nonByteCoverageArtifactFailure(
     : 'database-only backup coverage cannot be accompanied by unexpected artifact files';
 }
 
-function scanProtectedArtifactSets(
+export interface ProtectedArtifactSetScanResult {
+  artifactScanResult: 'pass' | 'skipped_interface_only' | 'fail' | null;
+  reason: string | null;
+}
+
+export function scanProtectedArtifactSets(
   manifest: BackupManifestV2,
   payloadPath: string,
   backupId: string,
-): { artifactScanResult: VerificationComputation['artifactScanResult']; reason: string | null } {
+): ProtectedArtifactSetScanResult {
   if (manifest.artifactCoverage === 'database_only_no_external_bytes_claimed') {
     const failure = nonByteCoverageArtifactFailure(manifest, payloadPath, backupId);
     return failure === null

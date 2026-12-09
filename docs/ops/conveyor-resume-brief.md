@@ -1,0 +1,44 @@
+# KasirSendiri Conveyor Resume Brief — 2026-12-09
+
+Dokumen ini memungkinkan SESI APAPUN (laptop baru, VPS, agent baru) melanjutkan conveyor tanpa konteks sesi sebelumnya. Ditulis sebelum owner pergi 20 jam.
+
+## State terkini
+
+- **main**: `b175aae`+ (selalu `git fetch` + cek `git log`)
+- **Schema**: v19+ | **Tests**: 1318/1318 hijau | **Verifikasi**: `npm run verify` (`npm ci` dulu di clone baru)
+- **Browser-quality**: SIGNOFF (docs/reviews/browser-qa-reaudit-r2-2026-12.md)
+- Repo canonical: GitHub `rinopatrick/kasir-sendiri`. Semua decisions di `docs/decisions/` authoritative.
+
+## Lane in-flight saat laptop mati (WIP branches SUDAH di-push ke GitHub)
+
+| Branch | Tugas | Status |
+|---|---|---|
+| `fix/r4-backup-protected-path` | B1/B2 adversarial round4: protected backup jalur dormant → jadi satu-satunya jalur operasional; catalog continuity chain anchoring | mati mid-flight; branch tip = progress terakhir yang committed |
+| `fix/r4-scale-harness` | S1/S2/S3: scale harness mengukur hal yang benar | sama |
+| `feat/exact-money-em6` | EM-6 destructive slice capability build per `docs/design/exact-money-em679-scope-patch.md`; migration numbering lane-local v90x | baru mulai |
+
+**Resume procedure per lane**: evaluasi branch tip vs intent, lanjutkan atau redispatch. JANGAN merge tanpa `npm run verify` hijau + cek tidak ada untracked/dirty deliverable (lesson pola lupa-commit).
+
+## Integrasi SOP
+
+1. Cek branch bersih. 2. `git merge --no-ff` serial. 3. Konflik = UNION semantik — baca konsumen sebelum memilih sisi; jangan weaken tests. 4. `npm run verify` hijau. 5. Push. 6. Refill slot. Migration lanes pakai numbering non-final (v90x), integrator renumber ke final. Destructive slices integrasi eksklusif.
+
+## Antrian wave (terdefinisi)
+
+1. **EM-7** setelah EM-6 merge — scope: `docs/design/exact-money-em679-scope-patch.md`
+2. **Attachment backup integration** — plan: `docs/design/attachment-backup-integration-plan.md` — TUNGGU backup protected path final
+3. **Adversarial round 5** setelah fix wave r4 masuk
+4. **EM-8/9/10** serial, integrasi eksklusif
+5. Drill evidence final: restore drill + power-loss rehearsal
+
+## Lane dispatch template (t3)
+
+`--provider pi --model devin/swe-2.1 --option thinking=max --worktree <base> --branch <br>`. Project-id bukan path. Prompt wajib: branch, jangan push/merge/PR, TDD red-green, file harus di-COMMIT (git status bersih), hard constraints domain, npm run verify + laporan exact.
+
+## Owner decisions final (jangan re-ask)
+
+0016 IDR display, 0017 exact-money D1-D8, 0019 backup/restore 13 items — di `docs/decisions/`. Nol gate implementasi tersisa. Production migration butuh owner-triggered maintenance window (D7) — belum dijadwalkan.
+
+## VPS continuation
+
+Linux + Node 22+ (node:sqlite) + git + pi + t3 + credentials devin/swe-2.1 + deploy key repo. Orkestrasi via pi session di tmux/systemd. SECURITY: repo berisi IP toko — VPS hardened (SSH key-only, ufw, fail2ban, non-root), secrets env-only. Brief ini + docs/ cukup untuk agent baru melanjutkan tanpa sesi lama.

@@ -1,12 +1,17 @@
 import { request } from 'node:http';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { generateKeyPairSync } from 'node:crypto';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../../src/db/schema.ts';
 import { bootstrapOwner } from '../../src/identity/bootstrap.ts';
 import { createServer } from '../../src/server/http.ts';
+import { registerBackupPublicKey } from '../../src/backup/key-management.ts';
+import { configureBackupCatalog } from '../../src/backup/catalog.ts';
+import { createEd25519Signer } from '../../src/backup/signing.ts';
+import type { ActorContext } from '../../src/identity/types.ts';
 import { ensureScaleLocations, seedProductionScale, PRODUCTION_SCALE_PROFILE, type ScaleSeedProfile, type ScaleSeedResult } from './seed-production-scale.ts';
 
 export interface RehearsalThresholds {
@@ -53,6 +58,9 @@ export interface ScaleRehearsalReport {
     bytes: number;
     sha256: string;
     backupId: string;
+    formatVersion: number;
+    verifyDurationMs: number | null;
+    verificationResult: string | null;
     drillDurationMs: number | null;
     drillResult: string | null;
     withinThreshold: boolean;
@@ -189,7 +197,71 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
       profile,
     });
 
-    server = createServer(db);
+    const backupActor: ActorContext = {
+      userId: owner.userId,
+      username: 'owner',
+      displayName: 'Owner',
+      sessionId: owner.session.sessionId,
+      deviceId: owner.deviceId,
+      deviceType: 'backoffice',
+      locationId: 1,
+      roles: ['owner'],
+      isRemote: false,
+      authVersion: 1,
+      credentialKind: 'password',
+    };
+    const recoveryKeys = generateKeyPairSync('rsa', {
+      modulusLength: 3072,
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    const signingKeys = generateKeyPairSync('ed25519', {
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    registerBackupPublicKey(db, backupActor, {
+      keyKind: 'recovery',
+      publicKeyPem: recoveryKeys.publicKey,
+      ownerDecisionRef: 'ADR-0019-BR-G4',
+      custodyCopies: [
+        {
+          copyLabel: 'scale-owner-safe-usb-a',
+          storageClass: 'offline_usb',
+          custodianLabel: 'owner',
+          separationAssertion: 'Scale rehearsal attestation: owner safe copy is physically separated from the rehearsal machine.',
+        },
+        {
+          copyLabel: 'scale-shop-lockbox-usb-b',
+          storageClass: 'offline_usb',
+          custodianLabel: 'shop-lockbox',
+          separationAssertion: 'Scale rehearsal attestation: shop lockbox copy is physically separated from the owner safe copy.',
+        },
+      ],
+    });
+    const signingEpoch = registerBackupPublicKey(db, backupActor, {
+      keyKind: 'signing',
+      publicKeyPem: signingKeys.publicKey,
+      ownerDecisionRef: 'ADR-0019-BR-G18',
+    });
+    const catalogDir = join(options.artifactRoot, 'catalog');
+    mkdirSync(catalogDir, { recursive: true });
+    const catalogPath = join(catalogDir, 'backup-catalog.jsonl');
+    configureBackupCatalog(db, backupActor, {
+      catalogPath,
+      ownerControlled: true,
+      writeProtected: true,
+      offsiteOrSeparated: true,
+      ownerDecisionRef: 'ADR-0019-BR-G18',
+      ownerApproval: true,
+    });
+    const signer = createEd25519Signer({ privateKeyPem: signingKeys.privateKey, keyEpochId: signingEpoch.id });
+
+    server = createServer(db, {
+      backupOperator: {
+        signer,
+        ownerRecoveryPrivateKeyPem: recoveryKeys.privateKey,
+      },
+    });
     await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
     const port = (server.address() as AddressInfo).port;
     const csrf = (owner.session as unknown as { csrfToken?: string }).csrfToken ?? '';
@@ -235,16 +307,23 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
     const backupResponse = await timedCall(port, 'POST', '/api/backups', headers, {});
     const backupDurationMs = round(performance.now() - backupStart);
     if (backupResponse.status !== 201) throw new Error(`backup creation failed ${backupResponse.status}: ${backupResponse.text.slice(0, 300)}`);
-    const backupBody = JSON.parse(backupResponse.text) as { backup: { id: string; snapshotBytes: number; snapshotSha256: string } };
+    const backupBody = JSON.parse(backupResponse.text) as { backup: { id: string; snapshotBytes: number; snapshotSha256: string; manifestJson: string } };
+    const backupManifest = JSON.parse(backupBody.backup.manifestJson) as { formatVersion?: number };
+    const verifyStart = performance.now();
+    const verifyResponse = await timedCall(port, 'POST', `/api/backups/${encodeURIComponent(backupBody.backup.id)}/verify`, headers, {});
+    const verifyDurationMs = round(performance.now() - verifyStart);
+    if (verifyResponse.status !== 200) throw new Error(`protected backup verification failed ${verifyResponse.status}: ${verifyResponse.text.slice(0, 300)}`);
+    const verificationResult = String((JSON.parse(verifyResponse.text) as { verification?: { result?: string } }).verification?.result ?? 'unknown');
+    if (verificationResult !== 'pass') throw new Error(`protected backup verification did not pass: ${verificationResult}`);
     let drillDurationMs: number | null = null;
     let drillResult: string | null = null;
     if (backupDrill) {
       const drillStart = performance.now();
       const drillResponse = await timedCall(port, 'POST', `/api/backups/${encodeURIComponent(backupBody.backup.id)}/drill`, headers, {});
       drillDurationMs = round(performance.now() - drillStart);
-      drillResult = drillResponse.status === 200 || drillResponse.status === 201
-        ? String((JSON.parse(drillResponse.text) as { verification?: { result?: string } }).verification?.result ?? 'unknown')
-        : `http-${drillResponse.status}`;
+      if (drillResponse.status !== 200) throw new Error(`protected backup drill failed ${drillResponse.status}: ${drillResponse.text.slice(0, 300)}`);
+      drillResult = String((JSON.parse(drillResponse.text) as { verification?: { status?: string } }).verification?.status ?? 'unknown');
+      if (drillResult !== 'pass') throw new Error(`protected backup drill did not pass: ${drillResult}`);
     }
 
     const databaseBytes = dbFileBytes(databasePath);
@@ -259,6 +338,9 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
         bytes: backupBody.backup.snapshotBytes,
         sha256: backupBody.backup.snapshotSha256,
         backupId: backupBody.backup.id,
+        formatVersion: Number(backupManifest.formatVersion ?? 0),
+        verifyDurationMs,
+        verificationResult,
         drillDurationMs,
         drillResult,
         withinThreshold: backupDurationMs <= thresholds.backupDurationMs,

@@ -26,7 +26,7 @@ test('rehearsal harness measures read endpoints, backup substrate, and memory be
     artifactRoot,
     benchmarkIterations: 2,
     memoryRounds: 4,
-    backupDrill: false,
+    backupDrill: true,
   });
 
   assert.equal(report.seed.counts.saleDocuments, 300);
@@ -44,6 +44,11 @@ test('rehearsal harness measures read endpoints, backup substrate, and memory be
   assert.ok(report.backup.durationMs > 0, 'backup duration measured');
   assert.ok(report.backup.bytes > 0, 'backup bytes measured');
   assert.equal(typeof report.backup.sha256, 'string');
+  assert.equal(report.backup.formatVersion, 2, 'scale backup benchmark must measure protected v2 packages');
+  assert.ok(report.backup.verifyDurationMs !== null && report.backup.verifyDurationMs > 0, 'protected authenticity verification duration measured');
+  assert.equal(report.backup.verificationResult, 'pass');
+  assert.ok(report.backup.drillDurationMs !== null && report.backup.drillDurationMs > 0, 'protected restore drill duration measured');
+  assert.equal(report.backup.drillResult, 'pass');
   assert.ok(report.memory.samples.length >= 4, 'memory samples collected');
   assert.ok(Number.isFinite(report.memory.rssDeltaMaxBytes));
   assert.equal(typeof report.memory.withinThreshold, 'boolean');

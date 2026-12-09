@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../../src/db/schema.ts';
 import { bootstrapOwner } from '../../src/identity/bootstrap.ts';
-import { ensureScaleLocations, seedProductionScale, PRODUCTION_SCALE_PROFILE, type ScaleSeedProfile } from '../../scripts/scale/seed-production-scale.ts';
+import { ensureScaleLocations, seedProductionScale, computeScaleDatasetHash, PRODUCTION_SCALE_PROFILE, type ScaleSeedProfile } from '../../scripts/scale/seed-production-scale.ts';
 
 function openSeeded(profile: ScaleSeedProfile): { db: DatabaseSync; result: ReturnType<typeof seedProductionScale> } {
   const db = new DatabaseSync(':memory:');
@@ -81,6 +81,19 @@ test('scale seed uses exact minor-unit money and scale-6 quantity semantics', ()
       )
     `).get() as { count: number };
     assert.equal(journalImbalance.count, 0);
+  } finally {
+    db.close();
+  }
+});
+
+test('scale dataset hash is a canonical ordered row digest sensitive to semantic content', () => {
+  const { db, result } = openSeeded(smallProfile);
+  try {
+    const before = computeScaleDatasetHash(db);
+    assert.equal(before, result.datasetHash);
+    db.prepare("UPDATE customers SET display_name = display_name || ' berubah' WHERE id = 'cust_scale_0001'").run();
+    const after = computeScaleDatasetHash(db);
+    assert.notEqual(after, before);
   } finally {
     db.close();
   }

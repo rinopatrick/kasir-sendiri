@@ -135,6 +135,69 @@ function scalarNumber(db: DatabaseSync, sql: string): number {
   return Number((db.prepare(sql).get() as { value: number }).value);
 }
 
+interface DatasetDigestTableSpec {
+  table: string;
+  columns: readonly string[];
+  orderBy: readonly string[];
+}
+
+// Semantic digest scope: operational/business facts only. Bootstrap user,
+// session, and device UUIDs are intentionally excluded because they are fresh
+// installation identity values, not dataset content. Column order is part of
+// the canonical format; every row stream is primary-key ordered.
+const DATASET_DIGEST_TABLES: readonly DatasetDigestTableSpec[] = Object.freeze([
+  { table: 'items', columns: Object.freeze(['id', 'sku', 'name', 'price', 'barcode', 'unit', 'category_id']), orderBy: Object.freeze(['id']) },
+  { table: 'customers', columns: Object.freeze(['id', 'code', 'display_name', 'legal_name', 'customer_type_id', 'customer_tier_id', 'status', 'phone', 'address', 'city', 'region', 'source', 'verification_status', 'created_at', 'updated_at']), orderBy: Object.freeze(['id']) },
+  { table: 'cash_sessions', columns: Object.freeze(['id', 'location_id', 'opening_float', 'opened_at', 'closed_at', 'expected_cash', 'counted_cash', 'difference', 'close_note', 'open_idempotency_key', 'close_idempotency_key']), orderBy: Object.freeze(['id']) },
+  { table: 'sale_documents', columns: Object.freeze(['ref_id', 'idempotency_key', 'location_id', 'cash_session_id', 'total', 'total_paid', 'change_amount', 'created_at', 'customer_id', 'total_tendered_minor', 'total_financed_minor', 'change_minor']), orderBy: Object.freeze(['ref_id']) },
+  { table: 'payment_allocations', columns: Object.freeze(['id', 'sale_ref', 'channel_code', 'bank_id', 'amount', 'idempotency_key', 'created_at']), orderBy: Object.freeze(['id']) },
+  { table: 'movements', columns: Object.freeze(['id', 'type', 'item_id', 'qty', 'from_loc', 'to_loc', 'ref_id', 'created_at', 'idempotency_key', 'unit_cost', 'unit_price', 'discount_percent', 'reversal_of', 'note', 'qty_scaled', 'unit_cost_minor']), orderBy: Object.freeze(['id']) },
+  { table: 'fraud_sale_line_evidence', columns: Object.freeze(['movement_id', 'sale_ref', 'item_id', 'qty_units', 'list_unit_price_minor', 'unit_price_minor', 'discount_percent_units', 'unit_cost_minor', 'evidence_schema_version', 'created_at']), orderBy: Object.freeze(['movement_id']) },
+  { table: 'fraud_sale_payment_evidence', columns: Object.freeze(['allocation_id', 'sale_ref', 'channel_code', 'bank_id', 'amount_minor', 'posted_requires_bank', 'posted_affects_cash_drawer', 'evidence_schema_version', 'created_at']), orderBy: Object.freeze(['allocation_id']) },
+  { table: 'receivable_documents', columns: Object.freeze(['id', 'document_no', 'customer_id', 'source_type', 'sale_ref', 'document_date', 'due_date', 'original_amount_minor', 'original_amount_unknown', 'initial_outstanding_minor', 'currency_code', 'origin_location_id', 'due_date_source', 'policy_snapshot_hash', 'journal_id', 'idempotency_key', 'created_at']), orderBy: Object.freeze(['id']) },
+  { table: 'receivable_payment_documents', columns: Object.freeze(['id', 'payment_no', 'customer_id', 'document_kind', 'reversal_of_payment_id', 'collection_context', 'received_at', 'location_id', 'cash_session_id', 'overpayment_outcome', 'total_tendered_minor', 'cash_change_minor', 'total_allocated_minor', 'journal_id', 'idempotency_key', 'created_at']), orderBy: Object.freeze(['id']) },
+  { table: 'receivable_payment_tenders', columns: Object.freeze(['id', 'payment_document_id', 'line_no', 'channel_code', 'custody', 'bank_id', 'gross_minor', 'change_minor', 'settlement_bank_id', 'settlement_reference', 'settlement_status', 'idempotency_key']), orderBy: Object.freeze(['payment_document_id', 'line_no']) },
+  { table: 'receivable_payment_allocations', columns: Object.freeze(['id', 'payment_document_id', 'line_no', 'receivable_id', 'allocation_type', 'amount_minor', 'origin_location_id', 'journal_line_no', 'idempotency_key', 'created_at']), orderBy: Object.freeze(['payment_document_id', 'line_no']) },
+  { table: 'accounting_journal_entries', columns: Object.freeze(['id', 'journal_no', 'source_type', 'source_id', 'source_event_version', 'document_date', 'posted_at', 'posting_rule_set_id', 'payload_hash', 'actor_location_id', 'is_remote', 'approval_id', 'reversal_of', 'correction_of', 'reason', 'memo', 'idempotency_key']), orderBy: Object.freeze(['id']) },
+  { table: 'accounting_journal_lines', columns: Object.freeze(['journal_id', 'line_no', 'account_id', 'account_slot_snapshot', 'account_code_snapshot', 'account_name_snapshot', 'normal_balance_snapshot', 'debit_minor', 'credit_minor', 'currency_code', 'counterparty_type', 'counterparty_id', 'location_id', 'origin_location_id', 'item_id', 'payment_channel_code', 'bank_id', 'cash_session_id', 'source_line_id', 'transfer_reference', 'tax_rate_basis_points', 'tax_rule', 'memo', 'metadata_json']), orderBy: Object.freeze(['journal_id', 'line_no']) },
+  { table: 'stock_opname_sessions', columns: Object.freeze(['id', 'document_no', 'location_id', 'status', 'count_mode', 'version', 'initial_movement_highwater_id', 'review_payload_hash', 'approved_at', 'posted_at', 'posting_idempotency_key', 'cancelled_at', 'cancel_reason', 'created_at', 'updated_at']), orderBy: Object.freeze(['id']) },
+  { table: 'stock_opname_lines', columns: Object.freeze(['id', 'session_id', 'item_id', 'line_no', 'state', 'version', 'unit_snapshot', 'final_observation_id', 'final_variance_qty_scaled', 'final_unit_cost_minor', 'final_variance_amount_minor', 'reason_code', 'review_note', 'created_at', 'updated_at']), orderBy: Object.freeze(['id']) },
+  { table: 'stock_opname_count_observations', columns: Object.freeze(['id', 'line_id', 'attempt_no', 'counted_qty_scaled', 'book_qty_scaled', 'movement_highwater_id', 'valuation_unit_cost_minor', 'valuation_state', 'counted_at', 'note', 'idempotency_key', 'payload_hash', 'created_at']), orderBy: Object.freeze(['id']) },
+  { table: 'inventory_adjustments', columns: Object.freeze(['id', 'document_no', 'source_kind', 'opname_line_id', 'item_id', 'location_id', 'qty_scaled', 'unit_cost_minor', 'amount_minor', 'reason_code', 'note', 'movement_id', 'journal_id', 'journal_state', 'created_at', 'idempotency_key', 'payload_hash']), orderBy: Object.freeze(['id']) },
+]);
+
+function canonicalDatasetValue(value: unknown): string {
+  if (value === null) return 'null';
+  if (typeof value === 'bigint') return `bigint:${value.toString()}`;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('dataset digest encountered non-finite number');
+    return `number:${JSON.stringify(Object.is(value, -0) ? 0 : value)}`;
+  }
+  if (typeof value === 'string') return `string:${JSON.stringify(value)}`;
+  if (value instanceof Uint8Array) return `bytes:${createHash('sha256').update(value).digest('hex')}`;
+  throw new TypeError(`dataset digest unsupported value type ${typeof value}`);
+}
+
+export function computeScaleDatasetHash(db: DatabaseSync): string {
+  const hash = createHash('sha256');
+  hash.update('kasir-scale-dataset-digest-v1\n');
+  for (const spec of DATASET_DIGEST_TABLES) {
+    const columns = spec.columns.map((column) => `"${column}"`).join(', ');
+    const orderBy = spec.orderBy.map((column) => `"${column}"`).join(', ');
+    const statement = db.prepare(`SELECT ${columns} FROM "${spec.table}" ORDER BY ${orderBy}`);
+    hash.update(`table:${spec.table};columns:${spec.columns.join(',')}\n`);
+    let rowNumber = 0;
+    for (const row of statement.iterate()) {
+      rowNumber += 1;
+      const record = row as Record<string, unknown>;
+      const canonical = spec.columns.map((column) => canonicalDatasetValue(record[column])).join('|');
+      hash.update(`${rowNumber}:${canonical}\n`);
+    }
+    hash.update(`rows:${rowNumber}\n`);
+  }
+  return hash.digest('hex');
+}
+
 export function ensureScaleLocations(db: DatabaseSync): void {
   db.exec(`
     INSERT OR IGNORE INTO locations(id, name, code) VALUES
@@ -930,21 +993,7 @@ export function seedProductionScale(db: DatabaseSync, options: ScaleSeedOptions)
       }
     }
 
-    const hash = createHash('sha256');
-    for (const [name, sql] of [
-      ['items', 'SELECT COUNT(*) AS value FROM items'],
-      ['customers', 'SELECT COUNT(*) AS value FROM customers'],
-      ['sales', 'SELECT COUNT(*) AS value FROM sale_documents'],
-      ['movements', 'SELECT COUNT(*) AS value FROM movements'],
-      ['receivables', 'SELECT COUNT(*) AS value FROM receivable_documents'],
-      ['journal_entries', 'SELECT COUNT(*) AS value FROM accounting_journal_entries'],
-      ['journal_lines', 'SELECT COUNT(*) AS value FROM accounting_journal_lines'],
-      ['sale_minor_sum', 'SELECT COALESCE(SUM(total_tendered_minor + total_financed_minor), 0) AS value FROM sale_documents'],
-      ['movement_qty_sum', 'SELECT COALESCE(SUM(qty_scaled), 0) AS value FROM movements'],
-    ] as const) {
-      hash.update(`${name}:${scalarNumber(db, sql)};`);
-    }
-    const datasetHash = hash.digest('hex');
+    const datasetHash = computeScaleDatasetHash(db);
     const finishedAt = new Date().toISOString();
     const result: ScaleSeedResult = {
       profile,

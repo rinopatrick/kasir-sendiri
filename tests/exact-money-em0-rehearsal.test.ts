@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { SCHEMA_VERSION } from '../src/db/schema.ts';
+import { validatedFraudPolicyFromCanonicalJson } from '../src/fraud/policy.ts';
 import { execFileSync } from 'node:child_process';
 import {
   buildExactMoneyPreMigrationFixture,
@@ -17,7 +18,7 @@ function count(db: DatabaseSync, table: string): number {
   return Number((db.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as {c:number}).c);
 }
 
-test('EM-0 populated fixture is complete current schema with legacy money and quantity representations', () => {
+test('EM-0 populated fixture is complete current schema with legacy and partial exact provenance representations', () => {
   const db = new DatabaseSync(':memory:');
   buildExactMoneyPreMigrationFixture(db);
   assert.equal((db.prepare('PRAGMA user_version').get() as {user_version:number}).user_version, SCHEMA_VERSION);
@@ -36,7 +37,7 @@ test('EM-0 populated fixture is complete current schema with legacy money and qu
   const fractional = db.prepare('SELECT qty FROM movements WHERE idempotency_key=?').get('em0-fractional-sale') as {qty:number};
   assert.equal(fractional.qty, -1.25);
   const repeating = db.prepare('SELECT discount_percent FROM movements WHERE idempotency_key=?').get('em0-repeating-discount') as {discount_percent:number};
-  assert.equal(repeating.discount_percent, 33.33333333333333);
+  assert.equal(repeating.discount_percent, 33.333333);
   const nulls = db.prepare('SELECT unit_cost,unit_price FROM movements WHERE idempotency_key=?').get('em0-null-money') as {unit_cost:null;unit_price:null};
   assert.equal(nulls.unit_cost, null);
   assert.equal(nulls.unit_price, null);
@@ -44,6 +45,20 @@ test('EM-0 populated fixture is complete current schema with legacy money and qu
   assert.equal(Number((db.prepare("SELECT COUNT(*) c FROM cash_sessions WHERE closed_at IS NOT NULL").get() as {c:number}).c), 1);
   assert.equal(Number((db.prepare("SELECT COUNT(*) c FROM approvals WHERE status='consumed' AND consumed_at IS NOT NULL").get() as {c:number}).c), 1);
   assert.equal(Number((db.prepare("SELECT COUNT(*) c FROM approvals WHERE status='pending' AND consumed_at IS NULL").get() as {c:number}).c), 1);
+  assert.equal(Number((db.prepare('SELECT COUNT(*) c FROM movements WHERE qty_scaled IS NOT NULL').get() as {c:number}).c), 2);
+  assert.equal(count(db,'fraud_sale_line_evidence'), 1);
+  assert.equal(count(db,'fraud_sale_payment_evidence'), 1);
+  assert.equal(count(db,'sales_return_lines'), 1);
+  assert.equal(count(db,'refund_allocations'), 1);
+  assert.equal(count(db,'stock_opname_count_observations'), 1);
+  assert.equal(count(db,'inventory_adjustments'), 1);
+  assert.equal(count(db,'fraud_policy_versions'), 1);
+  const policyRow = db.prepare('SELECT status,rules_json,rules_hash,activation_audit_id FROM fraud_policy_versions WHERE version = 1').get() as {status:string;rules_json:string;rules_hash:string;activation_audit_id:number|null};
+  assert.equal(policyRow.status, 'preview');
+  assert.equal(validatedFraudPolicyFromCanonicalJson(JSON.parse(policyRow.rules_json)).rulesHash, policyRow.rules_hash);
+  assert.equal(policyRow.activation_audit_id, null);
+  assert.equal(Number((db.prepare("SELECT COUNT(*) c FROM movements WHERE note LIKE 'sales_return:%' AND qty_scaled IS NULL AND unit_cost_minor IS NULL").get() as {c:number}).c), 1);
+  assert.equal(Number((db.prepare("SELECT COUNT(*) c FROM movements WHERE note LIKE 'sales_return_reversal:%' AND qty_scaled IS NULL AND unit_cost_minor IS NULL").get() as {c:number}).c), 1);
   db.close();
 });
 

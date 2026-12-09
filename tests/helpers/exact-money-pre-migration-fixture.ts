@@ -4,6 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../../src/db/schema.ts';
 import { seedIdentityRoles } from '../../src/identity/authorization.ts';
 import { seedReceivableReminderItems } from './receivable-reminder-fixtures.ts';
+import { canonicalJson } from '../../src/lib/canonical-json.ts';
+import { defaultFraudPolicyInput, validateFraudPolicyRules } from '../../src/fraud/policy.ts';
 
 const NOW = '2026-01-05T00:00:00.000Z';
 
@@ -28,13 +30,13 @@ function insertJournal(db: DatabaseSync, id: string, sourceId: string): void {
 }
 
 function insertMovement(db: DatabaseSync, row: {
-  id:number;type:string;qty:number;fromLoc:number|null;toLoc:number|null;key:string;cost?:number|null;price?:number|null;discount?:number|null;reversalOf?:number|null;note?:string;
+  id:number;type:string;qty:number;fromLoc:number|null;toLoc:number|null;key:string;cost?:number|null;price?:number|null;discount?:number|null;reversalOf?:number|null;note?:string;qtyScaled?:number|null;costMinor?:number|null;
 }): void {
   db.prepare(`INSERT INTO movements(
-    id,type,item_id,qty,from_loc,to_loc,ref_id,created_at,device_id,idempotency_key,unit_cost,unit_price,discount_percent,reversal_of,note,actor_id
-  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    id,type,item_id,qty,from_loc,to_loc,ref_id,created_at,device_id,idempotency_key,unit_cost,unit_price,discount_percent,reversal_of,note,actor_id,qty_scaled,unit_cost_minor
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
     row.id,row.type,1,row.qty,row.fromLoc,row.toLoc,'em0-sale-1',NOW,'em0-device',row.key,
-    row.cost ?? null,row.price ?? null,row.discount ?? null,row.reversalOf ?? null,row.note ?? null,'em0-owner',
+    row.cost ?? null,row.price ?? null,row.discount ?? null,row.reversalOf ?? null,row.note ?? null,'em0-owner',row.qtyScaled ?? null,row.costMinor ?? null,
   );
 }
 
@@ -59,7 +61,7 @@ function insertCoreLegacyRows(db: DatabaseSync): void {
   `);
   insertMovement(db,{id:1,type:'purchase',qty:2.5,fromLoc:null,toLoc:1,key:'em0-fractional-purchase',cost:9000});
   insertMovement(db,{id:2,type:'sale',qty:-1.25,fromLoc:1,toLoc:null,key:'em0-fractional-sale',price:15000});
-  insertMovement(db,{id:3,type:'sale',qty:-1,fromLoc:1,toLoc:null,key:'em0-repeating-discount',price:15000,discount:33.33333333333333});
+  insertMovement(db,{id:3,type:'sale',qty:-1,fromLoc:1,toLoc:null,key:'em0-repeating-discount',price:15000,discount:33.333333});
   insertMovement(db,{id:4,type:'adjust',qty:-0.5,fromLoc:1,toLoc:null,key:'em0-negative-adjustment',note:'negative adjustment'});
   insertMovement(db,{id:5,type:'purchase',qty:1,fromLoc:null,toLoc:1,key:'em0-null-money',cost:null,price:null});
   insertMovement(db,{id:6,type:'reversal',qty:1.25,fromLoc:null,toLoc:1,key:'em0-reversal-row',reversalOf:2,note:'reversal fixture'});
@@ -104,6 +106,48 @@ function insertCreditAndPolicyEvidence(db: DatabaseSync): void {
     VALUES ('em0-approval-consumed','sale.discount','consumed',1,?,?,?, 'em0-owner','em0-session','em0-device',1,'consumed fixture','2099-01-01T00:00:00.000Z','em0-owner',?, ?, 'em0-owner','em0-session','em0-consume-key')`).run(hash('e'),payload,payload,NOW,'2026-01-05T00:00:00.000Z');
 }
 
+function insertExactProvenanceEvidence(db: DatabaseSync): void {
+  insertMovement(db,{id:8,type:'adjust',qty:1,fromLoc:null,toLoc:1,key:'em0-return-inventory-exact',cost:9000,qtyScaled:1000000,costMinor:900000,note:'sales_return:other'});
+  insertMovement(db,{id:9,type:'adjust',qty:1,fromLoc:null,toLoc:1,key:'em0-inventory-adjustment-exact',cost:9000,qtyScaled:1000000,costMinor:900000,note:'inventory adjustment fixture'});
+  insertMovement(db,{id:10,type:'adjust',qty:0.5,fromLoc:null,toLoc:1,key:'em0-return-inventory-legacy-only',cost:9000,note:'sales_return:legacy'});
+  insertMovement(db,{id:11,type:'reversal',qty:0.5,fromLoc:null,toLoc:1,key:'em0-return-reversal-legacy-only',cost:9000,reversalOf:10,note:'sales_return_reversal:legacy'});
+
+  db.prepare(`INSERT INTO stock_opname_sessions(
+    id,document_no,location_id,status,count_mode,version,initial_movement_highwater_id,cancelled_at,cancelled_by_user_id,cancel_reason,created_by_user_id,created_by_device_id,created_at,updated_at
+  ) VALUES ('em0-opname-session','OPN-EM0-20260105-0001',1,'cancelled','blind',1,7,?,'em0-owner','fixture complete','em0-owner','em0-device',?,?)`).run(NOW,NOW,NOW);
+  db.prepare(`INSERT INTO stock_opname_lines(id,session_id,item_id,line_no,state,version,unit_snapshot,created_at,updated_at)
+    VALUES ('em0-opname-line','em0-opname-session',1,1,'excluded',1,'pcs',?,?)`).run(NOW,NOW);
+  db.prepare(`INSERT INTO stock_opname_count_observations(
+    id,line_id,attempt_no,counted_qty_scaled,book_qty_scaled,movement_highwater_id,valuation_unit_cost_minor,valuation_state,actor_user_id,actor_device_id,actor_session_id,counted_at,note,idempotency_key,payload_hash,created_at
+  ) VALUES ('em0-opname-observation','em0-opname-line',1,1000000,1000000,7,900000,'valued','em0-owner','em0-device','em0-rehearsal-session',?,'fixture observation','em0-opname-observation-key','em0-opname-observation-hash',?)`).run(NOW,NOW);
+
+  insertJournal(db,'em0-journal-adjustment','em0-adjustment-1');
+  db.prepare(`INSERT INTO inventory_adjustments(
+    id,document_no,source_kind,opname_line_id,item_id,location_id,qty_scaled,unit_cost_minor,amount_minor,reason_code,note,movement_id,journal_id,journal_state,approval_id,actor_user_id,actor_device_id,actor_session_id,created_at,idempotency_key,payload_hash
+  ) VALUES ('em0-inventory-adjustment','ADJ-EM0-20260105-0001','manual',NULL,1,1,1000000,900000,900000,'koreksi_admin','fixture adjustment',9,'em0-journal-adjustment','posted',NULL,'em0-owner','em0-device','em0-rehearsal-session',?,'em0-adjustment-key','em0-adjustment-hash')`).run(NOW);
+
+  insertJournal(db,'em0-journal-return','em0-return-1');
+  db.prepare(`INSERT INTO sales_return_documents(
+    id,ref_id,receipt_mode,reference_sale_ref,location_id,cash_session_id,actor_user_id,actor_device_id,reason_category,reason_note,refund_total_minor,inventory_cost_total_minor,journal_id,approval_id,payload_hash,idempotency_key,created_at
+  ) VALUES ('em0-return-doc','RTN-EM0-0001','anchored','em0-sale-1',1,902,'em0-owner','em0-device','other','fixture return',1500000,900000,'em0-journal-return',NULL,'em0-return-hash','em0-return-key',?)`).run(NOW);
+  db.prepare(`INSERT INTO sales_return_lines(
+    id,return_id,line_no,original_movement_id,item_id,qty_scaled,qty_text,unit_price_text,discount_percent_text,unit_cost_text,gross_reversal_minor,discount_reversal_minor,refund_minor,cost_reversal_minor,condition,inventory_movement_id,inspection_note
+  ) VALUES ('em0-return-line','em0-return-doc',1,2,1,1000000,'1','15000','0','9000',1500000,0,1500000,900000,'sellable',8,NULL)`).run();
+  db.prepare(`INSERT INTO refund_allocations(
+    id,return_id,allocation_no,original_payment_allocation_id,channel_code,bank_id,amount_minor,custody_snapshot,affects_cash_drawer_snapshot,settlement_kind,cash_session_id,journal_id,idempotency_key,created_at
+  ) VALUES ('em0-refund-allocation','em0-return-doc',1,1,'cash',NULL,1500000,'cash_drawer',1,'drawer_cash_out',902,'em0-journal-return','em0-refund-allocation-key',?)`).run(NOW);
+
+  db.prepare(`INSERT INTO fraud_sale_line_evidence(
+    movement_id,sale_ref,item_id,qty_units,list_unit_price_minor,unit_price_minor,discount_percent_units,unit_cost_minor,evidence_schema_version,created_at
+  ) VALUES (2,'em0-sale-1',1,1250000,1500000,1500000,0,900000,1,?)`).run(NOW);
+  db.prepare(`INSERT INTO fraud_sale_payment_evidence(
+    allocation_id,sale_ref,channel_code,bank_id,amount_minor,posted_requires_bank,posted_affects_cash_drawer,evidence_schema_version,created_at
+  ) VALUES (1,'em0-sale-1','cash',NULL,6000000,0,1,1,?)`).run(NOW);
+  const fraudPolicy = validateFraudPolicyRules(defaultFraudPolicyInput(), { validLocationIds: [1] });
+  db.prepare(`INSERT INTO fraud_policy_versions(version,status,effective_at,author_user_id,reason,rules_json,rules_hash,owner_decision_ref,created_at)
+    VALUES (1,'preview',?,?,'fixture policy',?,?,'em0-owner-decision',?)`).run(NOW,'em0-owner',canonicalJson(fraudPolicy.canonicalRulesJson),fraudPolicy.rulesHash,NOW);
+}
+
 export function buildExactMoneyPreMigrationFixture(db: DatabaseSync): void {
   applyMigrations(db, SCHEMA_VERSION);
   db.exec('BEGIN IMMEDIATE');
@@ -117,6 +161,7 @@ export function buildExactMoneyPreMigrationFixture(db: DatabaseSync): void {
     ]);
     insertReminderOutbox(db);
     insertCreditAndPolicyEvidence(db);
+    insertExactProvenanceEvidence(db);
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');

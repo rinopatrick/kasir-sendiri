@@ -657,17 +657,47 @@ function userVersion(db: DatabaseSync): number {
   return row?.user_version ?? 0;
 }
 
-export function applyMigrations(db: DatabaseSync, targetVersion: number = SCHEMA_VERSION): void {
-  withSqliteBusyRetry(() => applyMigrationsOnce(db, targetVersion));
+export interface TypeScriptMigrationStep {
+  readonly version: number;
+  readonly label: string;
+  readonly apply: (db: DatabaseSync) => void;
 }
 
-function applyMigrationsOnce(db: DatabaseSync, targetVersion: number): void {
-  if (!Number.isInteger(targetVersion) || targetVersion < 1 || targetVersion > SCHEMA_VERSION) {
+export interface ApplyMigrationsOptions {
+  readonly typeScriptMigrations?: readonly TypeScriptMigrationStep[];
+}
+
+function validateTypeScriptMigrationSteps(steps: readonly TypeScriptMigrationStep[], targetVersion: number, currentVersion: number): readonly TypeScriptMigrationStep[] {
+  if (targetVersion <= SCHEMA_VERSION) {
+    if (steps.length > 0) throw new Error('TypeScript migration steps require a lane-local target beyond the current schema version');
+    return [];
+  }
+  const laneBaseVersion = currentVersion < SCHEMA_VERSION ? SCHEMA_VERSION : currentVersion;
+  const expectedCount = targetVersion - laneBaseVersion;
+  if (steps.length !== expectedCount) throw new Error(`target version ${String(targetVersion)} requires exactly ${String(expectedCount)} TypeScript migration step(s) beyond schema ${String(laneBaseVersion)}`);
+  const sorted = [...steps].sort((left, right) => left.version - right.version);
+  for (const [index, step] of sorted.entries()) {
+    const expectedVersion = laneBaseVersion + index + 1;
+    if (!Number.isInteger(step.version) || step.version !== expectedVersion) {
+      throw new Error(`TypeScript migration steps must be contiguous from ${laneBaseVersion + 1}; expected version ${expectedVersion}`);
+    }
+    if (step.label.trim().length === 0) throw new Error('TypeScript migration step label must be non-empty');
+  }
+  return sorted;
+}
+
+export function applyMigrations(db: DatabaseSync, targetVersion: number = SCHEMA_VERSION, options: ApplyMigrationsOptions = {}): void {
+  withSqliteBusyRetry(() => applyMigrationsOnce(db, targetVersion, options));
+}
+
+function applyMigrationsOnce(db: DatabaseSync, targetVersion: number, options: ApplyMigrationsOptions): void {
+  if (!Number.isInteger(targetVersion) || targetVersion < 1) {
     throw new Error(`invalid migration target version: ${String(targetVersion)}`);
   }
   db.exec('PRAGMA busy_timeout = 5000');
   const currentVersion = userVersion(db);
   if (currentVersion > targetVersion) throw new Error(`database schema ${currentVersion} is newer than migration target ${targetVersion}`);
+  const typeScriptMigrations = validateTypeScriptMigrationSteps(options.typeScriptMigrations ?? [], targetVersion, currentVersion);
   if (currentVersion === targetVersion) {
     db.exec('PRAGMA foreign_keys = ON');
     return;
@@ -696,6 +726,9 @@ function applyMigrationsOnce(db: DatabaseSync, targetVersion: number): void {
     if (versionInTransaction < 17 && targetVersion >= 17) applyRefundReturnMigration(db);
     if (versionInTransaction < 18 && targetVersion >= 18) applyFraudMigration(db);
     if (versionInTransaction < 19 && targetVersion >= 19) applyBackupSubstrateMigration(db);
+    for (const migration of typeScriptMigrations) {
+      if (versionInTransaction < migration.version && targetVersion >= migration.version) migration.apply(db);
+    }
     const violations = db.prepare('PRAGMA foreign_key_check').all();
     if (violations.length > 0) throw new Error('foreign key violations found during migration');
     db.exec(`PRAGMA user_version = ${targetVersion}`);

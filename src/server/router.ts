@@ -7,6 +7,7 @@ import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
 import { resolveSession } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext } from '../identity/types.ts';
 import { writeBoundedAuthenticatedAuthorizationDenial } from './authenticated-denial-audit.ts';
+import type { BackupSigner } from '../backup/signing.ts';
 
 export const SESSION_COOKIE = 'ks_session';
 export const DEVICE_COOKIE = 'ks_device';
@@ -38,6 +39,10 @@ export interface RouteContext {
   isRemote: boolean;
   sessionToken: string | null;
   deviceSecret: string | null;
+  backupOperator?: {
+    signer?: BackupSigner;
+    ownerRecoveryPrivateKeyPem?: string;
+  };
 }
 
 export interface RouteLocationInput {

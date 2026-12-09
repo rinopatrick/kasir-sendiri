@@ -9,6 +9,9 @@ import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { hashPassword } from '../src/identity/credentials.ts';
 import { parseBackupCliArgs, runBackupOperatorCli } from '../src/backup/cli.ts';
+import { catalogInput, recoveryKeys, registerProtectedKeys, signingKeys } from './helpers/backup-protected-fixture.ts';
+import { configureBackupCatalog } from '../src/backup/catalog.ts';
+import { createEd25519Signer } from '../src/backup/signing.ts';
 
 function sha256(value: string): string { return createHash('sha256').update(value, 'utf8').digest('hex'); }
 function tempRoot(name: string): string { return mkdtempSync(join(tmpdir(), `kasir-backup-cli-${name}-`)); }
@@ -52,23 +55,26 @@ test('authenticated owner CLI can create list verify copy verify-copy and drill 
   const backupRoot = tempRoot('root');
   const copyRoot = tempRoot('copy');
   const scratchRoot = tempRoot('scratch');
+  const catalogRoot = tempRoot('catalog');
   try {
+    const ownerActor = { userId: 'u-owner', username: 'owner', displayName: 'owner', sessionId: 'cli-session', deviceId: 'd-operator', deviceType: 'backoffice' as const, locationId: null, roles: ['owner'], isRemote: false, authVersion: 1, credentialKind: 'password' as const };
+    const { signingEpoch } = registerProtectedKeys(db, ownerActor);
+    configureBackupCatalog(db, ownerActor, catalogInput(join(catalogRoot, 'backup-catalog.jsonl')));
+    const dependencies = { signer: createEd25519Signer({ privateKeyPem: signingKeys.privateKey, keyEpochId: signingEpoch.id }), ownerRecoveryPrivateKeyPem: recoveryKeys.privateKey };
     const env = envFor('owner', secret);
     const common = ['--username', 'owner', '--backup-root', backupRoot, '--scratch-root', scratchRoot];
-    const created = await runBackupOperatorCli(db, parseBackupCliArgs(['create', ...common]), env) as any;
+    const created = await runBackupOperatorCli(db, parseBackupCliArgs(['create', ...common]), env, dependencies) as any;
     assert.equal(created.backup.kind, 'manual');
     assert.ok(existsSync(created.backup.snapshotPath));
-    const listed = await runBackupOperatorCli(db, parseBackupCliArgs(['list', '--username', 'owner']), env) as any;
+    const listed = await runBackupOperatorCli(db, parseBackupCliArgs(['list', '--username', 'owner']), env, dependencies) as any;
     assert.equal(listed.backups.length, 1);
-    const verified = await runBackupOperatorCli(db, parseBackupCliArgs(['verify', '--username', 'owner', '--backup-id', created.backup.id]), env) as any;
+    const verified = await runBackupOperatorCli(db, parseBackupCliArgs(['verify', '--username', 'owner', '--backup-id', created.backup.id]), env, dependencies) as any;
     assert.equal(verified.verification.result, 'pass');
-    const copied = await runBackupOperatorCli(db, parseBackupCliArgs(['copy', '--username', 'owner', '--backup-id', created.backup.id, '--destination-root', copyRoot]), env) as any;
-    assert.equal(copied.copy.status, 'verified');
-    const copyVerified = await runBackupOperatorCli(db, parseBackupCliArgs(['verify-copy', '--username', 'owner', '--backup-id', created.backup.id, '--copy-id', copied.copy.id]), env) as any;
-    assert.equal(copyVerified.verification.result, 'pass');
-    const drilled = await runBackupOperatorCli(db, parseBackupCliArgs(['drill', '--username', 'owner', '--backup-id', created.backup.id, '--scratch-root', scratchRoot]), env) as any;
-    assert.equal(drilled.verification.result, 'pass');
-    for (const action of ['backup.create', 'backup.read', 'backup.verify', 'backup.copy', 'backup.drill']) {
+    assert.throws(() => runBackupOperatorCli(db, parseBackupCliArgs(['copy', '--username', 'owner', '--backup-id', created.backup.id, '--destination-root', copyRoot]), env, dependencies), /retired|not activated/i);
+    assert.throws(() => runBackupOperatorCli(db, parseBackupCliArgs(['verify-copy', '--username', 'owner', '--backup-id', created.backup.id, '--copy-id', 'copy-retired']), env, dependencies), /retired|not activated/i);
+    const drilled = await runBackupOperatorCli(db, parseBackupCliArgs(['drill', '--username', 'owner', '--backup-id', created.backup.id, '--scratch-root', scratchRoot]), env, dependencies) as any;
+    assert.equal(drilled.verification.status, 'pass');
+    for (const action of ['backup.create', 'backup.read', 'backup.protected_verify', 'backup.drill']) {
       assert.ok((db.prepare('SELECT COUNT(*) AS count FROM audit_events WHERE action=? AND outcome=?').get(action, 'success') as { count: number }).count > 0, action);
     }
     const sessions = db.prepare('SELECT COUNT(*) AS count FROM auth_sessions WHERE revoked_at IS NULL').get() as { count: number };
@@ -78,6 +84,7 @@ test('authenticated owner CLI can create list verify copy verify-copy and drill 
     rmSync(backupRoot, { recursive: true, force: true });
     rmSync(copyRoot, { recursive: true, force: true });
     rmSync(scratchRoot, { recursive: true, force: true });
+    rmSync(catalogRoot, { recursive: true, force: true });
   }
 });
 

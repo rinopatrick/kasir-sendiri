@@ -62,6 +62,7 @@ function manifestFixture(): BackupManifestV2 {
   return {
     formatVersion: 2,
     backupId: 'backup-fixture',
+    backupSequence: 1,
     installationId: 'installation-fixture',
     createdAt: '2026-12-08T00:00:00.000Z',
     kind: 'manual',
@@ -106,6 +107,7 @@ test('manifest v2 has stable canonical serialization exact shape validation and 
     createdAt: manifest.createdAt,
     installationId: manifest.installationId,
     backupId: manifest.backupId,
+    backupSequence: manifest.backupSequence,
     formatVersion: manifest.formatVersion,
   };
   const serialized = serializeBackupManifestV2(reordered);
@@ -196,7 +198,7 @@ test('protected backup creates internal plaintext snapshot encrypted package man
     const catalogText = readFileSync(catalogPath, 'utf8');
     assert.equal(catalogText.split('\n').filter(Boolean).length, 1);
     const line = JSON.parse(catalogText) as Record<string, unknown>;
-    assert.equal(line.formatVersion, 1);
+    assert.equal(line.formatVersion, 2);
     assert.equal(line.anchorKind, 'manifest');
     assert.equal(line.backupId, backup.id);
     assert.equal(line.installationId, backup.installationId);

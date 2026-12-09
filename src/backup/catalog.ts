@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext } from '../identity/types.ts';
-import { canonicalJson } from '../lib/canonical-json.ts';
+import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { assertLocalWorkingPath, canonicalizePathLenient, samePath, type LocalPathFailure } from '../lib/local-paths.ts';
 import { withSqliteBusyRetry } from '../db/durability.ts';
 import type { BackupSigner } from './signing.ts';
@@ -20,19 +20,23 @@ export interface BackupCatalogConfig {
   ownerDecisionRef: string;
 }
 export interface BackupCatalogAnchor {
-  formatVersion: 1;
+  formatVersion: 2;
   anchorKind: 'manifest' | 'verification';
   backupId: string;
   installationId: string;
   anchoredAt: string;
   anchorPayloadSha256: string;
+  catalogSequence: number;
+  backupSequence: number;
+  previousAnchorSha256: string;
   signature: string;
   signingKeyFingerprint: string;
 }
 
 const HEX_64 = /^[0-9a-f]{64}$/;
 const BASE64_STRICT = /^[A-Za-z0-9+/]*={0,2}$/;
-const ANCHOR_KEYS = ['anchorKind', 'anchorPayloadSha256', 'anchoredAt', 'backupId', 'formatVersion', 'installationId', 'signature', 'signingKeyFingerprint'];
+const ANCHOR_KEYS = ['anchorKind', 'anchorPayloadSha256', 'anchoredAt', 'backupId', 'backupSequence', 'catalogSequence', 'formatVersion', 'installationId', 'previousAnchorSha256', 'signature', 'signingKeyFingerprint'];
+const GENESIS_CHAIN_HASH = '0'.repeat(64);
 
 function fail(message: string): never {
   throw new Error(`backup catalog ${message}`);
@@ -61,6 +65,10 @@ function isoTime(value: unknown, noun: string): string {
   const text = nonEmptyString(value, noun, 64);
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(text) || Number.isNaN(Date.parse(text))) fail(`${noun} must be an exact UTC ISO timestamp`);
   return text;
+}
+function positiveSequence(value: unknown, noun: string): number {
+  if (!Number.isSafeInteger(value) || (value as number) < 1) fail(`${noun} must be a positive safe integer sequence`);
+  return value as number;
 }
 function validSignature(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.length % 4 !== 0 || !BASE64_STRICT.test(value)) fail('catalog anchor signature must be canonical base64');
@@ -205,12 +213,15 @@ export function validateBackupCatalogAnchor(input: unknown): BackupCatalogAnchor
   exactKeys(input, ANCHOR_KEYS, 'catalog anchor');
   const anchorKind = input.anchorKind === 'manifest' || input.anchorKind === 'verification' ? input.anchorKind : fail('catalog anchor kind is unsupported');
   return {
-    formatVersion: input.formatVersion === 1 ? 1 : fail('catalog anchor formatVersion must be 1'),
+    formatVersion: input.formatVersion === 2 ? 2 : fail('catalog anchor formatVersion must be 2'),
     anchorKind,
     backupId: nonEmptyString(input.backupId, 'catalog backup id'),
     installationId: nonEmptyString(input.installationId, 'catalog installation id'),
     anchoredAt: isoTime(input.anchoredAt, 'catalog anchoredAt'),
     anchorPayloadSha256: hex64(input.anchorPayloadSha256, 'catalog anchor payload hash'),
+    catalogSequence: positiveSequence(input.catalogSequence, 'catalog sequence'),
+    backupSequence: positiveSequence(input.backupSequence, 'backup sequence'),
+    previousAnchorSha256: hex64(input.previousAnchorSha256, 'catalog previous anchor hash'),
     signature: validSignature(input.signature),
     signingKeyFingerprint: hex64(input.signingKeyFingerprint, 'catalog signing key fingerprint'),
   };
@@ -224,8 +235,14 @@ export function backupCatalogAnchorSigningPayload(anchor: unknown): Omit<BackupC
     installationId: valid.installationId,
     anchoredAt: valid.anchoredAt,
     anchorPayloadSha256: valid.anchorPayloadSha256,
+    catalogSequence: valid.catalogSequence,
+    backupSequence: valid.backupSequence,
+    previousAnchorSha256: valid.previousAnchorSha256,
     signingKeyFingerprint: valid.signingKeyFingerprint,
   };
+}
+export function backupCatalogAnchorChainHash(anchor: unknown): string {
+  return canonicalPayloadHash(backupCatalogAnchorSigningPayload(anchor));
 }
 export function appendBackupCatalogAnchor(input: {
   catalogPath: string;
@@ -234,16 +251,22 @@ export function appendBackupCatalogAnchor(input: {
   backupId: string;
   installationId: string;
   anchorPayloadSha256: string;
+  backupSequence: number;
   anchoredAt?: string;
 }): BackupCatalogAnchor {
   const catalogPath = canonicalBackupCatalogPath(input.catalogPath);
+  const existing = existsSync(catalogPath) ? readBackupCatalogAnchors(catalogPath) : [];
+  const previous = existing.length === 0 ? undefined : existing[existing.length - 1];
   const unsigned = {
-    formatVersion: 1 as const,
+    formatVersion: 2 as const,
     anchorKind: input.anchorKind,
     backupId: nonEmptyString(input.backupId, 'catalog backup id'),
     installationId: nonEmptyString(input.installationId, 'catalog installation id'),
     anchoredAt: isoTime(input.anchoredAt ?? new Date().toISOString(), 'catalog anchoredAt'),
     anchorPayloadSha256: hex64(input.anchorPayloadSha256, 'catalog anchor payload hash'),
+    catalogSequence: previous === undefined ? 1 : previous.catalogSequence + 1,
+    backupSequence: positiveSequence(input.backupSequence, 'backup sequence'),
+    previousAnchorSha256: previous === undefined ? GENESIS_CHAIN_HASH : backupCatalogAnchorChainHash(previous),
     signingKeyFingerprint: hex64(input.signer.publicKeyFingerprint, 'catalog signing key fingerprint'),
   };
   const anchor = validateBackupCatalogAnchor({ ...unsigned, signature: input.signer.signPayload(unsigned) });
@@ -265,7 +288,10 @@ export function readBackupCatalogAnchors(catalogPath: string): BackupCatalogAnch
   if (!text.endsWith('\n')) fail('catalog JSONL must terminate every canonical line with newline');
   const lines = text.slice(0, -1).split('\n');
   const anchors: BackupCatalogAnchor[] = [];
-  const seen = new Set<string>();
+  const manifestBackupIds = new Set<string>();
+  let expectedSequence = 1;
+  let expectedPreviousHash = GENESIS_CHAIN_HASH;
+  let highestManifestBackupSequence = 0;
   for (const line of lines) {
     if (line.trim().length === 0) fail('catalog JSONL contains a blank line');
     let parsed: unknown;
@@ -276,10 +302,17 @@ export function readBackupCatalogAnchors(catalogPath: string): BackupCatalogAnch
     }
     const anchor = validateBackupCatalogAnchor(parsed);
     if (canonicalJson(anchor) !== line) fail('catalog line is not exact canonical JSON');
-    const key = `${anchor.backupId}\0${anchor.anchorKind}`;
-    if (seen.has(key)) fail('catalog contains duplicate or conflicting backup anchor entries');
-    seen.add(key);
+    if (anchor.catalogSequence !== expectedSequence) fail('catalog continuity sequence is missing, reordered, or duplicated');
+    if (anchor.previousAnchorSha256 !== expectedPreviousHash) fail('catalog previous-anchor continuity hash mismatch');
+    if (anchor.anchorKind === 'manifest') {
+      if (manifestBackupIds.has(anchor.backupId)) fail('catalog contains duplicate or conflicting backup manifest anchor entries');
+      if (anchor.backupSequence <= highestManifestBackupSequence) fail('catalog manifest backup sequence is not monotonic');
+      manifestBackupIds.add(anchor.backupId);
+      highestManifestBackupSequence = anchor.backupSequence;
+    }
     anchors.push(anchor);
+    expectedSequence += 1;
+    expectedPreviousHash = backupCatalogAnchorChainHash(anchor);
   }
   return anchors;
 }

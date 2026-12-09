@@ -32,6 +32,7 @@ export interface BackupArtifactProvider {
 export interface BackupManifestV2 {
   formatVersion: 2;
   backupId: string;
+  backupSequence: number;
   installationId: string;
   createdAt: string;
   kind: 'manual' | 'scheduled' | 'pre_update' | 'pre_restore' | 'drill';
@@ -61,7 +62,7 @@ const HEX_64 = /^[0-9a-f]{64}$/;
 const KINDS: ReadonlySet<BackupManifestV2['kind']> = new Set(['manual', 'scheduled', 'pre_update', 'pre_restore', 'drill']);
 const COVERAGE: ReadonlySet<BackupManifestV2['artifactCoverage']> = new Set(['database_only_no_external_bytes_claimed', 'database_plus_interface_manifest_only', 'database_plus_external_bytes']);
 const COPY_STATUS: ReadonlySet<BackupArtifactSetManifest['copyStatus']> = new Set(['interface_only_not_copied', 'copied', 'verified']);
-const MANIFEST_KEYS = ['appVersion', 'artifactCoverage', 'artifactSets', 'authenticity', 'backupId', 'copyCustody', 'createdAt', 'encryption', 'formatVersion', 'installationId', 'kind', 'payloadBytes', 'payloadSha256', 'schemaVersion', 'snapshotBytes', 'snapshotSha256'];
+const MANIFEST_KEYS = ['appVersion', 'artifactCoverage', 'artifactSets', 'authenticity', 'backupId', 'backupSequence', 'copyCustody', 'createdAt', 'encryption', 'formatVersion', 'installationId', 'kind', 'payloadBytes', 'payloadSha256', 'schemaVersion', 'snapshotBytes', 'snapshotSha256'];
 const ENCRYPTION_KEYS = ['algorithm', 'recipientKeyFingerprint', 'recoveryKeyEpochId'];
 const AUTHENTICITY_KEYS = ['signatureAlgorithm', 'signedManifestSha256', 'signingKeyEpochId', 'signingKeyFingerprint'];
 const ARTIFACT_KEYS = ['artifactSetId', 'authenticityPosture', 'blobCount', 'blobIndexSha256', 'copyCustody', 'copyStatus', 'createdAt', 'encryptionPosture', 'formatVersion', 'installationId', 'provenancePosture', 'storeFormatVersion', 'storeFingerprint', 'totalBytes'];
@@ -193,6 +194,7 @@ export function validateBackupManifestV2(input: unknown): BackupManifestV2 {
   return {
     formatVersion: input.formatVersion === 2 ? 2 : fail('formatVersion must be 2'),
     backupId: nonEmptyString(input.backupId, 'backup id'),
+    backupSequence: byteCount(input.backupSequence, 'backup sequence') > 0 ? byteCount(input.backupSequence, 'backup sequence') : fail('backup sequence must be positive'),
     installationId: nonEmptyString(input.installationId, 'installation id'),
     createdAt: isoTime(input.createdAt, 'createdAt'),
     kind: literal(input.kind, KINDS, 'backup kind'),

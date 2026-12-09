@@ -27,6 +27,7 @@ import { verifyEd25519Payload, type BackupSigner } from './signing.ts';
 import {
   activeApprovedBackupCatalogConfigs,
   appendBackupCatalogAnchor,
+  backupCatalogAnchorChainHash,
   backupCatalogAnchorSigningPayload,
   findTrustedBackupCatalogConfig,
   readBackupCatalogAnchors,
@@ -90,7 +91,7 @@ function installationId(db: DatabaseSync): string {
   else withSqliteBusyRetry(insert);
   return id;
 }
-function withEvidenceTransaction<T>(db: DatabaseSync, work: () => T): T {
+export function withEvidenceTransaction<T>(db: DatabaseSync, work: () => T): T {
   if (db.isTransaction) return work();
   return withSqliteBusyRetry(() => {
     db.exec('BEGIN IMMEDIATE');
@@ -104,7 +105,7 @@ function withEvidenceTransaction<T>(db: DatabaseSync, work: () => T): T {
     }
   });
 }
-function writeProtectedAudit(db: DatabaseSync, event: Parameters<typeof writeAuditEvent>[1]): void {
+export function writeProtectedAudit(db: DatabaseSync, event: Parameters<typeof writeAuditEvent>[1]): void {
   if (db.isTransaction) writeAuditEvent(db, event);
   else withSqliteBusyRetry(() => writeAuditEvent(db, event));
 }
@@ -121,6 +122,7 @@ function mapBackup(row: Record<string, unknown>): BackupRecord {
   return {
     id: String(row.id),
     installationId: String(row.installation_id),
+    backupSequence: Number(row.backup_sequence ?? 0),
     createdAt: String(row.created_at),
     createdByUserId: row.created_by_user_id === null ? null : String(row.created_by_user_id),
     kind: String(row.kind),
@@ -194,6 +196,7 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
 
   const id = randomUUID();
   const installId = installationId(db);
+  const backupSequence = Number((db.prepare('SELECT COALESCE(MAX(backup_sequence),0) AS max_sequence FROM backup_inventory WHERE installation_id=?').get(installId) as { max_sequence: number }).max_sequence) + 1;
   const createdAt = nowIso();
   const artifactSets = collectArtifactManifests(options.artifactProviders, installId, createdAt);
   const coverage = artifactCoverage(artifactSets);
@@ -203,6 +206,8 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
   const manifestPath = join(directory, `${id}.manifest.v2.json`);
   const signaturePath = join(directory, `${id}.sig`);
   const writtenPaths = [snapshotPath, packagePath, manifestPath, signaturePath];
+  const appendedManifestAnchors: Array<{ catalogPath: string }> = [];
+  let signedManifestSha256 = '0'.repeat(64);
   try {
     const plaintext = createSqliteSnapshotFile(db, snapshotPath);
     const snapshotSha256 = sha256(plaintext);
@@ -216,6 +221,7 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
     const unsignedManifest: BackupManifestV2 = {
       formatVersion: 2,
       backupId: id,
+      backupSequence,
       installationId: installId,
       createdAt,
       kind: options.kind,
@@ -241,7 +247,7 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
       copyCustody: { custodyRequired: true, catalogAnchorRequired: true },
     };
     const signingPayload = backupManifestSigningPayload(unsignedManifest);
-    const signedManifestSha256 = canonicalPayloadHash(signingPayload);
+    signedManifestSha256 = canonicalPayloadHash(signingPayload);
     const manifest = validateBackupManifestV2({
       ...unsignedManifest,
       authenticity: { ...unsignedManifest.authenticity, signedManifestSha256 },
@@ -255,22 +261,24 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
     writeExclusiveFsync(packagePath, packageBytes);
     writeExclusiveFsync(manifestPath, manifestJson);
     writeExclusiveFsync(signaturePath, signature);
-    const anchors = catalogs.map((catalog) => ({
-      catalogPath: catalog.catalogPath,
-      anchor: appendBackupCatalogAnchor({
+    const anchors = catalogs.map((catalog) => {
+      const anchor = appendBackupCatalogAnchor({
         catalogPath: catalog.catalogPath,
         signer: options.signer,
         anchorKind: 'manifest',
         backupId: id,
         installationId: installId,
         anchorPayloadSha256: signedManifestSha256,
-      }),
-    }));
+        backupSequence,
+      });
+      appendedManifestAnchors.push({ catalogPath: catalog.catalogPath });
+      return { catalogPath: catalog.catalogPath, anchor };
+    });
     return withEvidenceTransaction(db, () => {
       db.prepare(`INSERT INTO backup_inventory(
-        id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status,retention_class
-      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-        id, installId, createdAt, actor.userId, options.kind, 'created', options.appVersion, SCHEMA_VERSION,
+        id,installation_id,backup_sequence,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status,retention_class
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        id, installId, backupSequence, createdAt, actor.userId, options.kind, 'created', options.appVersion, SCHEMA_VERSION,
         snapshotPath, snapshotSha256, plaintext.byteLength, manifestJson, manifestPath, canonicalPayloadHash(manifest), 'unverified', 'interval',
       );
       db.prepare(`INSERT INTO backup_payload_protection(
@@ -296,9 +304,9 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
       );
       for (const { catalogPath, anchor } of anchors) {
         db.prepare(`INSERT INTO backup_catalog_anchors(
-          id,backup_id,anchor_kind,anchor_payload_sha256,signature,signing_key_fingerprint,catalog_path,status,created_at,actor_id
-        ) VALUES (?,?,?,?,?,?,?,?,?,?)`).run(
-          `bca_${randomUUID()}`, id, 'manifest', signedManifestSha256, anchor.signature, anchor.signingKeyFingerprint, catalogPath, 'written', anchor.anchoredAt, actor.userId,
+          id,backup_id,anchor_kind,anchor_payload_sha256,catalog_sequence,backup_sequence,previous_anchor_sha256,anchor_sha256,signature,signing_key_fingerprint,catalog_path,status,created_at,actor_id
+        ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+          `bca_${randomUUID()}`, id, 'manifest', signedManifestSha256, anchor.catalogSequence, anchor.backupSequence, anchor.previousAnchorSha256, backupCatalogAnchorChainHash(anchor), anchor.signature, anchor.signingKeyFingerprint, catalogPath, 'written', anchor.anchoredAt, actor.userId,
         );
       }
       writeProtectedAudit(db, {
@@ -325,6 +333,30 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
     });
   } catch (error) {
     for (const path of writtenPaths) rmSync(path, { force: true });
+    for (const appended of appendedManifestAnchors) {
+      try {
+        appendBackupCatalogAnchor({
+          catalogPath: appended.catalogPath,
+          signer: options.signer,
+          anchorKind: 'verification',
+          backupId: id,
+          installationId: installId,
+          anchorPayloadSha256: canonicalPayloadHash({
+            formatVersion: 1,
+            backupId: id,
+            backupSequence,
+            installationId: installId,
+            result: 'aborted_before_inventory_commit',
+            signedManifestSha256,
+            abortedAt: nowIso(),
+          }),
+          backupSequence,
+        });
+      } catch {
+        // The original creation failure remains authoritative; compensation is best-effort
+        // because the catalog failure domain may be the reason creation failed.
+      }
+    }
     throw error;
   }
 }
@@ -363,6 +395,42 @@ interface VerificationComputation {
   artifactScanResult: 'pass' | 'skipped_interface_only' | 'fail' | null;
   reason: string;
   updateAnchor: boolean;
+  verificationAnchorEvidence: boolean;
+}
+
+interface CatalogHeadMirrorRow {
+  catalog_sequence: number;
+  anchor_sha256: string;
+}
+
+function catalogContinuityFailure(db: DatabaseSync, backup: BackupRecord, catalogPath: string, anchors: ReturnType<typeof readBackupCatalogAnchors>): string | null {
+  if (anchors.length === 0) return 'catalog continuity head is missing';
+  let highestManifestBackupSequence = 0;
+  for (const anchor of anchors) {
+    if (anchor.installationId !== backup.installationId) return 'catalog continuity contains a foreign installation anchor';
+    if (anchor.anchorKind === 'manifest') highestManifestBackupSequence = Math.max(highestManifestBackupSequence, anchor.backupSequence);
+    const key = db.prepare(`SELECT id,key_kind,public_key_pem,public_key_fingerprint,status
+      FROM backup_key_epochs WHERE public_key_fingerprint=?`).get(anchor.signingKeyFingerprint) as KeyRow | undefined;
+    if (!key || key.key_kind !== 'signing' || key.status === 'compromised') {
+      return 'catalog continuity contains an anchor with a missing or compromised signing key';
+    }
+    if (!verifyEd25519Payload(backupCatalogAnchorSigningPayload(anchor), anchor.signature, key.public_key_pem)) {
+      return 'catalog continuity contains an anchor with an invalid Ed25519 signature';
+    }
+  }
+  const head = anchors[anchors.length - 1];
+  const mirror = db.prepare(`SELECT catalog_sequence,anchor_sha256 FROM backup_catalog_anchors
+    WHERE catalog_path=? ORDER BY catalog_sequence DESC LIMIT 1`).get(catalogPath) as CatalogHeadMirrorRow | undefined;
+  if (!mirror) return 'catalog continuity mirror is missing; catalog state cannot be reconciled with inventory evidence';
+  if (mirror.catalog_sequence !== head.catalogSequence || mirror.anchor_sha256 !== backupCatalogAnchorChainHash(head)) {
+    return 'catalog head continuity mismatch; rollback, truncation, or unreconciled fork is refused';
+  }
+  const inventoryHead = db.prepare('SELECT COALESCE(MAX(backup_sequence),0) AS max_sequence FROM backup_inventory WHERE installation_id=?')
+    .get(backup.installationId) as { max_sequence: number };
+  if (highestManifestBackupSequence < inventoryHead.max_sequence) {
+    return 'catalog continuity does not include the latest inventory backup sequence; rollback tail is refused';
+  }
+  return null;
 }
 
 function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath: string): VerificationComputation {
@@ -373,6 +441,7 @@ function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath
       catalogAnchorValid: false, artifactScanResult: null,
       reason: 'catalog path is not the canonical path of an active owner-approved controlled write-protected separated catalog configuration',
       updateAnchor: false,
+      verificationAnchorEvidence: false,
     };
   }
   const protection = db.prepare(`SELECT payload_path,payload_sha256,payload_bytes,plaintext_sha256,plaintext_bytes,signature,signing_key_epoch_id,signed_manifest_sha256,artifact_coverage
@@ -383,7 +452,7 @@ function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath
   if (!protection) {
     return {
       result: 'fail', payloadHashMatch: false, manifestHashMatch: false, signatureValid: false,
-      catalogAnchorValid: false, artifactScanResult: null, reason: 'protected payload metadata is missing', updateAnchor: true,
+      catalogAnchorValid: false, artifactScanResult: null, reason: 'protected payload metadata is missing', updateAnchor: true, verificationAnchorEvidence: true,
     };
   }
 
@@ -433,9 +502,21 @@ function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath
         catalogAnchorValid, artifactScanResult: null,
         reason: anchorRow ? 'catalog file is missing after a recorded anchor write; rollback or removal is refused' : 'catalog anchor is missing',
         updateAnchor: Boolean(anchorRow),
+        verificationAnchorEvidence: false,
       };
     }
     const anchors = readBackupCatalogAnchors(trusted.catalogPath);
+    const continuityFailure = catalogContinuityFailure(db, backup, trusted.catalogPath, anchors);
+    if (continuityFailure !== null) {
+      catalogAnchorValid = false;
+      return {
+        result: 'fail', payloadHashMatch, manifestHashMatch, signatureValid,
+        catalogAnchorValid, artifactScanResult: null,
+        reason: continuityFailure,
+        updateAnchor: true,
+        verificationAnchorEvidence: false,
+      };
+    }
     const anchor = anchors.find((candidate) => candidate.backupId === backup.id && candidate.anchorKind === 'manifest');
     if (!anchor) {
       catalogAnchorValid = false;
@@ -444,11 +525,14 @@ function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath
         catalogAnchorValid, artifactScanResult: null,
         reason: anchorRow ? 'recorded catalog anchor is absent; catalog rollback or truncation is refused' : 'catalog anchor is missing',
         updateAnchor: Boolean(anchorRow),
+        verificationAnchorEvidence: false,
       };
     }
     catalogAnchorValid = keyUsable
       && anchor.installationId === backup.installationId
       && anchor.anchorPayloadSha256 === manifest.authenticity.signedManifestSha256
+      && anchor.backupSequence === manifest.backupSequence
+      && anchor.backupSequence === backup.backupSequence
       && anchor.signingKeyFingerprint === manifest.authenticity.signingKeyFingerprint
       && anchorRow !== undefined
       && anchorRow.anchor_payload_sha256 === anchor.anchorPayloadSha256
@@ -478,7 +562,7 @@ function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath
                 : 'artifact byte scan is unavailable for external-byte coverage';
     return {
       result: pass ? 'pass' : 'fail', payloadHashMatch, manifestHashMatch, signatureValid,
-      catalogAnchorValid, artifactScanResult, reason, updateAnchor: true,
+      catalogAnchorValid, artifactScanResult, reason, updateAnchor: true, verificationAnchorEvidence: true,
     };
   } catch (error) {
     return {
@@ -486,8 +570,37 @@ function computeAuthenticity(db: DatabaseSync, backup: BackupRecord, catalogPath
       catalogAnchorValid, artifactScanResult: null,
       reason: error instanceof Error ? error.message : String(error),
       updateAnchor: true,
+      verificationAnchorEvidence: !(error instanceof Error && error.message.startsWith('backup catalog')),
     };
   }
+}
+
+function insertCatalogAnchorMirror(db: DatabaseSync, input: {
+  backupId: string;
+  anchorKind: 'manifest' | 'verification';
+  anchor: ReturnType<typeof appendBackupCatalogAnchor>;
+  catalogPath: string;
+  status: 'written' | 'verified' | 'failed' | 'refused';
+  actorUserId: string;
+}): void {
+  db.prepare(`INSERT INTO backup_catalog_anchors(
+    id,backup_id,anchor_kind,anchor_payload_sha256,catalog_sequence,backup_sequence,previous_anchor_sha256,anchor_sha256,signature,signing_key_fingerprint,catalog_path,status,created_at,actor_id
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    `bca_${randomUUID()}`,
+    input.backupId,
+    input.anchorKind,
+    input.anchor.anchorPayloadSha256,
+    input.anchor.catalogSequence,
+    input.anchor.backupSequence,
+    input.anchor.previousAnchorSha256,
+    backupCatalogAnchorChainHash(input.anchor),
+    input.anchor.signature,
+    input.anchor.signingKeyFingerprint,
+    input.catalogPath,
+    input.status,
+    input.anchor.anchoredAt,
+    input.actorUserId,
+  );
 }
 
 function finalizeVerification(
@@ -496,6 +609,7 @@ function finalizeVerification(
   backupId: string,
   catalogPath: string,
   computation: VerificationComputation,
+  signer: BackupSigner,
 ): ProtectedVerificationResult {
   const id = `bpv_${randomUUID()}`;
   const verifiedAt = nowIso();
@@ -513,6 +627,41 @@ function finalizeVerification(
     reason: computation.reason === '' ? null : computation.reason,
   };
   const inventoryStatus = computation.result === 'pass' ? 'verified' : computation.result === 'fail' ? 'failed' : 'unverified';
+  const backup = getBackup(db, backupId);
+  const evidencePayload = {
+    formatVersion: 1 as const,
+    verificationId: id,
+    backupId,
+    backupSequence: backup.backupSequence,
+    installationId: backup.installationId,
+    catalogPath,
+    verifiedAt,
+    verificationKind: 'catalog_anchor' as const,
+    result: computation.result,
+    payloadHashMatch: computation.payloadHashMatch,
+    manifestHashMatch: computation.manifestHashMatch,
+    signatureValid: computation.signatureValid,
+    catalogAnchorValid: computation.catalogAnchorValid,
+    artifactScanResult: computation.artifactScanResult,
+    reason: result.reason,
+  };
+  const verificationPayloadSha256 = canonicalPayloadHash(evidencePayload);
+  const verificationAnchor = computation.verificationAnchorEvidence
+    ? appendBackupCatalogAnchor({
+        catalogPath,
+        signer,
+        anchorKind: 'verification',
+        backupId,
+        installationId: backup.installationId,
+        anchorPayloadSha256: verificationPayloadSha256,
+        backupSequence: backup.backupSequence,
+      })
+    : null;
+  const evidenceJson = canonicalJson({
+    ...evidencePayload,
+    verificationAnchorSequence: verificationAnchor?.catalogSequence ?? null,
+    verificationAnchorSha256: verificationAnchor === null ? null : backupCatalogAnchorChainHash(verificationAnchor),
+  });
   withEvidenceTransaction(db, () => {
     db.prepare(`INSERT INTO backup_protected_verifications(
       id,backup_id,copy_package_id,verified_at,actor_id,verification_kind,result,payload_hash_match,manifest_hash_match,signature_valid,catalog_anchor_valid,artifact_scan_result,reason,evidence_json
@@ -530,19 +679,19 @@ function finalizeVerification(
       computation.catalogAnchorValid === null ? null : Number(computation.catalogAnchorValid),
       computation.artifactScanResult,
       result.reason,
-      canonicalJson({
-        backupId,
-        catalogPath,
-        verificationKind: 'catalog_anchor',
-        result: computation.result,
-        payloadHashMatch: computation.payloadHashMatch,
-        manifestHashMatch: computation.manifestHashMatch,
-        signatureValid: computation.signatureValid,
-        catalogAnchorValid: computation.catalogAnchorValid,
-        artifactScanResult: computation.artifactScanResult,
-      }),
+      evidenceJson,
     );
     db.prepare('UPDATE backup_inventory SET authenticity_status=? WHERE id=?').run(inventoryStatus, backupId);
+    if (verificationAnchor !== null) {
+      insertCatalogAnchorMirror(db, {
+        backupId,
+        anchorKind: 'verification',
+        anchor: verificationAnchor,
+        catalogPath,
+        status: 'written',
+        actorUserId: actor.userId,
+      });
+    }
     if (computation.updateAnchor) {
       db.prepare(`UPDATE backup_catalog_anchors SET status=?, verified_at=? WHERE backup_id=? AND anchor_kind='manifest' AND catalog_path=?`).run(
         computation.result === 'pass' ? 'verified' : computation.result === 'fail' ? 'failed' : 'refused',
@@ -574,8 +723,17 @@ function finalizeVerification(
 
 export function verifyProtectedBackupAuthenticity(db: DatabaseSync, actor: ActorContext, backupId: string, options: {
   catalogPath: string;
+  signer: BackupSigner;
 }): ProtectedVerificationResult {
   authorize(db, actor, 'verify', 'backup.protected_verify');
+  signerShape(options.signer);
+  let signerAnchoringAvailable = true;
+  try {
+    const signingEpoch = activeBackupKey(db, 'signing');
+    signerAnchoringAvailable = options.signer.keyEpochId === signingEpoch.id && options.signer.publicKeyFingerprint === signingEpoch.publicKeyFingerprint;
+  } catch {
+    signerAnchoringAvailable = false;
+  }
   const backup = getBackup(db, backupId);
   const trusted = findTrustedBackupCatalogConfig(db, options.catalogPath);
   const computation = computeAuthenticity(db, backup, options.catalogPath);
@@ -586,5 +744,15 @@ export function verifyProtectedBackupAuthenticity(db: DatabaseSync, actor: Actor
         reason: 'prior authenticity failure cannot be overridden by reverification; only the separate owner-written incident risk path may record the owner decision',
       }
     : computation;
-  return finalizeVerification(db, actor, backupId, trusted?.catalogPath ?? options.catalogPath, terminalFailure);
+  const anchoredComputation = signerAnchoringAvailable
+    ? terminalFailure
+    : {
+        ...terminalFailure,
+        result: terminalFailure.result === 'pass' ? 'blocked' as const : terminalFailure.result,
+        reason: terminalFailure.result === 'pass'
+          ? 'verification evidence cannot be anchored because the signer is not bound to the active signing key epoch'
+          : terminalFailure.reason,
+        verificationAnchorEvidence: false,
+      };
+  return finalizeVerification(db, actor, backupId, trusted?.catalogPath ?? options.catalogPath, anchoredComputation, options.signer);
 }

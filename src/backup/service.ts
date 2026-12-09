@@ -21,6 +21,7 @@ export class BackupError extends Error {
 export interface BackupRecord {
   id: string;
   installationId: string;
+  backupSequence: number;
   createdAt: string;
   createdByUserId: string | null;
   kind: string;
@@ -143,7 +144,7 @@ function installationId(db: DatabaseSync): string {
 }
 function mapBackup(row: Record<string, unknown>): BackupRecord {
   return {
-    id: String(row.id), installationId: String(row.installation_id), createdAt: String(row.created_at),
+    id: String(row.id), installationId: String(row.installation_id), backupSequence: Number(row.backup_sequence ?? 0), createdAt: String(row.created_at),
     createdByUserId: row.created_by_user_id === null ? null : String(row.created_by_user_id), kind: String(row.kind), status: String(row.status),
     appVersion: String(row.app_version), schemaVersion: Number(row.schema_version), snapshotPath: String(row.snapshot_path),
     snapshotSha256: String(row.snapshot_sha256), snapshotBytes: Number(row.snapshot_bytes), manifestJson: String(row.manifest_json), manifestPath: String(row.manifest_path),
@@ -460,6 +461,7 @@ export function copyBackupToLocalDirectory(
 ): BackupCopy {
   authorize(db, actor, 'backup.copy', 'backup.copy');
   const backup = getBackup(db, backupId);
+  if (backup.manifestJson.includes('"formatVersion":2')) fail('protected_copy_required', 'plaintext local copy is forbidden for protected v2 backups');
   if (backup.installationId !== installationId(db)) fail('installation_mismatch', 'installation mismatch: backup copy refused');
   const snapshotCanonicalPath = canonicalExistingLocalPath(backup.snapshotPath);
   const manifestCanonicalPath = canonicalExistingLocalPath(backup.manifestPath);

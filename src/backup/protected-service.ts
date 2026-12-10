@@ -881,6 +881,20 @@ function scanProtectedCopyPackage(
     // count plus byte total with this signed metadata before a pass is possible.
     packageBytes = addCopyPackageBytes(addCopyPackageBytes(packageBytes, indexBytes.byteLength), artifact.totalBytes);
   }
+  if (externalCoverage) {
+    const artifact = trustedManifest.artifactSets[0];
+    if (artifact?.encryptionPosture === 'plaintext_internal_protected_root_only') {
+      return failedCopyPackageVerification(
+        'artifact bytes are plaintext internal-protected-root evidence and are not an encrypted portable copy package payload; the copy package is rejected even though its internal consistency can be scanned',
+        {
+          payloadHashMatch,
+          manifestHashMatch,
+          signatureValid,
+          artifactScanResult: artifactScan.artifactScanResult,
+        },
+      );
+    }
+  }
   return {
     result: 'pass',
     payloadHashMatch,

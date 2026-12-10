@@ -220,14 +220,6 @@ function runScratchDrill(fixture: IntegrationFixture) {
   });
 }
 
-function expectedStagedCopyBytes(fixture: IntegrationFixture, copyDirectory: string): number {
-  const payloadBytes = readFileSync(join(copyDirectory, `${fixture.backup.id}.ksbrpkg`)).byteLength;
-  const manifestBytes = readFileSync(join(copyDirectory, `${fixture.backup.id}.manifest.v2.json`)).byteLength;
-  const signatureBytes = readFileSync(join(copyDirectory, `${fixture.backup.id}.sig`)).byteLength;
-  const indexBytes = readFileSync(join(copiedArtifactDirectory(fixture, copyDirectory), 'index.json')).byteLength;
-  const blobBytes = fixture.seeded.reduce((total, blob) => total + blob.bytes.byteLength, 0);
-  return payloadBytes + manifestBytes + signatureBytes + indexBytes + blobBytes;
-}
 
 function latestDrillRow(db: DatabaseSync, backupId: string): Record<string, unknown> {
   return db.prepare(`SELECT status,artifact_scan_result,semantic_counts_json,evidence_json,error
@@ -262,7 +254,7 @@ function mutateArtifactIndexSnapshotHashEverywhere(fixture: IntegrationFixture, 
   }
 }
 
-test('active tombstoned and quarantined attachment evidence passes protected backup staged copy verification and scratch drill with audit evidence rows', () => {
+test('active tombstoned and quarantined attachment evidence passes protected backup and scratch drill while raw staged copy remains closed', () => {
   const fixture = createIntegrationFixture();
   try {
     const manifest = parseBackupManifestV2(fixture.backup.manifestJson);
@@ -286,14 +278,15 @@ test('active tombstoned and quarantined attachment evidence passes protected bac
 
     const copyDirectory = stageCopyPackage(fixture);
     const copy = verifyStagedCopy(fixture, copyDirectory);
-    assert.equal(copy.result, 'pass');
+    assert.equal(copy.result, 'fail');
     assert.equal(copy.payloadHashMatch, true);
     assert.equal(copy.manifestHashMatch, true);
     assert.equal(copy.signatureValid, true);
     assert.equal(copy.artifactScanResult, 'pass');
-    assert.equal(copy.packageFileCount, 3 + 1 + fixture.seeded.length);
-    assert.equal(copy.packageBytes, expectedStagedCopyBytes(fixture, copyDirectory));
-    assert.equal(copy.reason, null);
+    assert.match(copy.reason ?? '', /plaintext|internal-only|portable|encrypt/i);
+    assert.equal(copy.packageFileCount, null, 'failed portable verification must not report verified package accounting');
+    assert.equal(copy.packageBytes, null, 'failed portable verification must not report verified package accounting');
+    assert.ok(copy.reason !== null);
 
     const drill = runScratchDrill(fixture);
     assert.equal(drill.status, 'pass');
@@ -373,6 +366,37 @@ test('active tombstoned and quarantined attachment evidence passes protected bac
     assert.equal(custodyEvidence.artifactBlobBytes, artifact.totalBytes);
   } finally {
     closeFixture(fixture);
+  }
+});
+
+
+test('attachment byte metadata inconsistent with the blob index prevents end-to-end backup creation', () => {
+  const db = openIdentityTestDb();
+  const dir = tempRoot();
+  try {
+    const owner = ownerActor(db);
+    const backupRoot = join(dir, 'backup');
+    const catalogDir = join(dir, 'catalog');
+    mkdirSync(backupRoot, { recursive: true, mode: 0o700 });
+    mkdirSync(catalogDir, { recursive: true, mode: 0o700 });
+    const { signingEpoch } = registerProtectedKeys(db, owner);
+    configureBackupCatalog(db, owner, catalogInput(join(catalogDir, 'backup-catalog.jsonl')));
+    const signer = createEd25519Signer({ privateKeyPem: signingKeys.privateKey, keyEpochId: signingEpoch.id });
+    const storage = resolveAttachmentRoot({ configuredRoot: join(dir, 'data') });
+    const bytes = Buffer.from('metadata mismatch evidence', 'utf8');
+    const metadata = writeBlobAtomic(storage, bytes);
+    insertBlob(db, metadata, 'active');
+    insertAttachment(db, { id: 'att-end-to-end-mismatch', blob: { ...metadata, byteSize: metadata.byteSize + 1 }, status: 'active' });
+    assert.throws(() => createProtectedBackup(db, owner, {
+      backupRoot,
+      kind: 'manual',
+      appVersion: '0.1.0-test',
+      signer,
+      artifactProviders: [createAttachmentArtifactProvider({ sourceRoot: storage.rootPath, storeFingerprint: STORE_FINGERPRINT })],
+    }), /metadata|byte size|mime|attachment/i);
+  } finally {
+    db.close();
+    cleanupRoot(dir);
   }
 });
 

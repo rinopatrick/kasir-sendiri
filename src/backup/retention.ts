@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   lstatSync,
@@ -24,6 +24,7 @@ import {
   samePath,
   type LocalPathFailure,
 } from '../lib/local-paths.ts';
+import { assertBackupCapability } from './capability-matrix.ts';
 import { appendBackupCustodyEvent, backupCustodyLifecycleState, verifyBackupCustodyChain } from './custody.ts';
 import { parseBackupManifestV2, type BackupManifestV2 } from './manifest.ts';
 import { scanProtectedArtifactSets } from './protected-service.ts';
@@ -83,6 +84,12 @@ export interface BackupPackageRetirementResult {
   evaluation: BackupPackageRetentionEvaluation;
   custodyEventId: number | null;
   removedBytes: number | null;
+}
+
+export interface BackupPackageRetirementReconciliationResult {
+  backupId: string;
+  action: 'none' | 'completed_cleanup' | 'rolled_back_incomplete_staging';
+  terminalEvidence: boolean;
 }
 
 const BACKUP_ID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -378,7 +385,9 @@ export function evaluateBackupPackageRetention(db: DatabaseSync, backupId: strin
   if (consistencyFailure !== null) {
     blockingReasons.push('package metadata or bytes are missing or inconsistent; fail-closed investigation is required before any deletion');
   }
-  if (lifecycle.eventCount > 0) {
+  if (lifecycle.eventCount === 0) {
+    blockingReasons.push('custody chain evidence is missing; fail-closed investigation is required before any deletion');
+  } else {
     const chainVerification = verifyBackupCustodyChain(db, backupId);
     if (chainVerification.result !== 'pass') {
       blockingReasons.push(`custody chain evidence is broken${chainVerification.reason === null ? '' : ` (${chainVerification.reason})`}; fail-closed investigation is required before any deletion`);
@@ -416,15 +425,6 @@ export function evaluateBackupPackageRetention(db: DatabaseSync, backupId: strin
   };
 }
 
-function hasOwnerRole(db: DatabaseSync, actor: ActorContext): boolean {
-  return db.prepare(`
-    SELECT 1 AS found
-    FROM auth_user_roles ur
-    JOIN auth_roles r ON r.id = ur.role_id
-    WHERE ur.user_id = ? AND r.key = 'owner' AND r.active = 1
-  `).get(actor.userId) !== undefined;
-}
-
 function writeRetentionAudit(db: DatabaseSync, event: Parameters<typeof writeAuditEvent>[1]): void {
   if (db.isTransaction) writeAuditEvent(db, event);
   else withSqliteBusyRetry(() => writeAuditEvent(db, event));
@@ -452,63 +452,157 @@ function assertReason(input: unknown): string {
   return input.trim();
 }
 
-function stageAndRemovePackage(inspection: PackageInspection, backupId: string): void {
-  const stagingName = `${backupId}.retiring-${randomUUID()}`;
-  const stagingPath = join(inspection.packageDirectory, stagingName);
-  const memberNames = [basename(inspection.members.sqlite), basename(inspection.members.payload), basename(inspection.members.manifest), basename(inspection.members.signature)];
-  const memberPaths = [inspection.members.sqlite, inspection.members.payload, inspection.members.manifest, inspection.members.signature];
-  if (inspection.members.artifactRoot !== null) {
-    memberNames.push(basename(inspection.members.artifactRoot));
-    memberPaths.push(inspection.members.artifactRoot);
-  }
-  const staged: Array<{ from: string; to: string }> = [];
+function retirementStagingPath(packageDirectory: string, backupId: string): string {
+  return join(packageDirectory, `${backupId}.retirement-pending`);
+}
+
+function expectedPackageMemberNames(db: DatabaseSync, backup: BackupInventoryRow): string[] {
+  if (!BACKUP_ID_SHAPE.test(backup.id)) inconsistent('backup id cannot safely derive package member filenames');
+  const manifest = parseBackupManifestV2(backup.manifest_json);
+  return [
+    expectedName(backup.id, 'sqlite'),
+    expectedName(backup.id, 'ksbrpkg'),
+    expectedName(backup.id, 'manifest.v2.json'),
+    expectedName(backup.id, 'sig'),
+    ...(manifest.artifactCoverage === 'database_plus_external_bytes' ? [expectedName(backup.id, 'artifacts')] : []),
+  ];
+}
+
+function stagingDirectoryState(path: string): 'absent' | 'directory' | 'unsafe' {
   try {
-    mkdirSync(stagingPath, { mode: 0o700 });
+    const stat = lstatSync(path);
+    return stat.isDirectory() && !stat.isSymbolicLink() ? 'directory' : 'unsafe';
   } catch (error) {
-    fail('backup_retirement_failed', `retirement staging directory cannot be created: ${error instanceof Error ? error.message : String(error)}`);
+    const code = typeof error === 'object' && error !== null && 'code' in error ? (error as { code?: unknown }).code : undefined;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return 'absent';
+    return 'unsafe';
+  }
+}
+
+function assertExactStagingEntries(stagingPath: string, memberNames: readonly string[]): void {
+  let stagedNames: string[];
+  try {
+    stagedNames = readdirSync(stagingPath);
+  } catch (error) {
+    fail('backup_retirement_incomplete', `retirement staging directory cannot be inspected: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  if (stagedNames!.some((name) => !memberNames.includes(name))) {
+    fail('backup_retirement_incomplete', 'retirement staging contains unexpected entries; cleanup is refused rather than deleting unknown evidence');
+  }
+}
+
+/**
+ * Evidence-first cleanup of exact package member names after the terminal custody
+ * event has committed. Member bytes are first moved beneath one deterministic
+ * staging directory and then that directory is removed. A crash at any point is
+ * recoverable: remaining live members can be moved into the same staging directory
+ * and partial staging contents can be removed by `reconcileBackupPackageRetirement`.
+ * No unknown file is ever deleted: only exact package member basenames are moved.
+ */
+function removeRetiredPackageBytes(db: DatabaseSync, backup: BackupInventoryRow): void {
+  const packageDirectory = canonicalExistingLocalPath(dirname(backup.snapshot_path));
+  const memberNames = expectedPackageMemberNames(db, backup);
+  const stagingPath = retirementStagingPath(packageDirectory, backup.id);
+  const initialState = stagingDirectoryState(stagingPath);
+  if (initialState === 'unsafe') {
+    fail('backup_retirement_incomplete', 'retirement staging path exists but is not a real contained directory; operator attention is required');
   }
   try {
-    for (const [index, memberPath] of memberPaths.entries()) {
-      const target = join(stagingPath, memberNames[index]);
-      renameSync(memberPath, target);
-      staged.push({ from: memberPath, to: target });
-    }
+    if (initialState === 'absent') mkdirSync(stagingPath, { mode: 0o700 });
   } catch (error) {
-    // Nothing has been deleted yet; move every staged member back so the package
-    // either retires as one unit or remains complete. Rollback failure is reported
-    // fail-closed either way — silent partial state is never acceptable.
-    let rollbackFailure: string | null = null;
-    for (const entry of staged.reverse()) {
-      try {
-        renameSync(entry.to, entry.from);
-      } catch (rollbackError) {
-        rollbackFailure = rollbackError instanceof Error ? rollbackError.message : String(rollbackError);
+    fail('backup_retirement_incomplete', `retirement staging directory cannot be created after evidence commit: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  try {
+    assertExactStagingEntries(stagingPath, memberNames);
+    for (const name of memberNames) {
+      const livePath = join(packageDirectory, name);
+      const stagedPath = join(stagingPath, name);
+      if (!filesystemNodeExists(livePath)) continue;
+      if (filesystemNodeExists(stagedPath)) {
+        fail('backup_retirement_incomplete', `exact package member ${name} exists both live and staged; ambiguous residual evidence requires operator attention`);
       }
+      renameSync(livePath, stagedPath);
     }
-    try {
-      if (existsSync(stagingPath) && readdirSync(stagingPath).length === 0) rmdirSync(stagingPath);
-    } catch { }
-    const reason = error instanceof Error ? error.message : String(error);
-    fail('backup_retirement_failed', `package members cannot be staged as one unit; nothing was deleted: ${reason}${rollbackFailure === null ? '' : `; rollback also failed: ${rollbackFailure}`}`);
-  }
-  try {
+    assertExactStagingEntries(stagingPath, memberNames);
     rmSync(stagingPath, { recursive: true });
   } catch (error) {
-    fail('backup_retirement_incomplete', `package was removed from its live location as one unit but staged cleanup failed; residual staged evidence requires operator attention: ${error instanceof Error ? error.message : String(error)}`);
+    if (error instanceof BackupError) throw error;
+    fail('backup_retirement_incomplete', `terminal retirement evidence committed but package byte cleanup is incomplete and recoverable: ${error instanceof Error ? error.message : String(error)}`);
   }
-  if (filesystemNodeExists(stagingPath)) {
-    fail('backup_retirement_incomplete', 'staged package bytes remain after cleanup; residual staged evidence requires operator attention');
+  if (filesystemNodeExists(stagingPath) || memberNames.some((name) => filesystemNodeExists(join(packageDirectory, name)))) {
+    fail('backup_retirement_incomplete', 'terminal retirement evidence committed but exact package member bytes remain; rerun reconciliation to complete cleanup');
   }
+}
+
+/**
+ * Recover the two possible interruption shapes of evidence-first retirement.
+ * With terminal evidence, exact live members are staged and cleanup is completed.
+ * Without terminal evidence, staging is an incomplete pre-evidence anomaly and is
+ * rolled back when possible rather than deleted. The function never scans or
+ * deletes attachment source-store bytes and never deletes unknown staging entries.
+ */
+export function reconcileBackupPackageRetirement(db: DatabaseSync, actor: ActorContext, backupId: string): BackupPackageRetirementReconciliationResult {
+  assertBackupCapability(db, actor, 'retire_package');
+  const backup = loadBackupRow(db, backupId);
+  const lifecycle = backupCustodyLifecycleState(db, backupId);
+  const chainVerification = verifyBackupCustodyChain(db, backupId);
+  if (chainVerification.result !== 'pass') {
+    fail('backup_custody_broken', `custody chain verification failed${chainVerification.reason === null ? '' : ` (${chainVerification.reason})`}; retirement reconciliation is refused pending investigation`);
+  }
+  if (!lifecycle.retirementExecuted && backup.status === 'superseded') {
+    fail('backup_custody_missing', 'backup inventory claims superseded/retired state but terminal custody evidence is missing; cleanup is refused pending investigation');
+  }
+  const terminalEvidence = lifecycle.retirementExecuted;
+  const packageDirectory = canonicalExistingLocalPath(dirname(backup.snapshot_path));
+  const memberNames = expectedPackageMemberNames(db, backup);
+  const stagingPath = retirementStagingPath(packageDirectory, backupId);
+  const stagingState = stagingDirectoryState(stagingPath);
+  if (stagingState === 'unsafe') {
+    fail('backup_retirement_incomplete', 'retirement staging path exists but is not a real contained directory; operator attention is required');
+  }
+
+  if (terminalEvidence) {
+    removeRetiredPackageBytes(db, backup);
+    return { backupId, action: 'completed_cleanup', terminalEvidence: true };
+  }
+
+  if (stagingState === 'absent') return { backupId, action: 'none', terminalEvidence: false };
+  let stagedNames: string[];
+  try {
+    stagedNames = readdirSync(stagingPath);
+  } catch (error) {
+    fail('backup_retirement_incomplete', `incomplete pre-evidence retirement staging cannot be inspected: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const unknown = stagedNames!.filter((name) => !memberNames.includes(name));
+  if (unknown.length > 0) {
+    fail('backup_retirement_incomplete', 'incomplete pre-evidence retirement staging contains unexpected entries; operator attention is required');
+  }
+  try {
+    for (const name of stagedNames!) {
+      const stagedPath = join(stagingPath, name);
+      const livePath = join(packageDirectory, name);
+      if (filesystemNodeExists(livePath)) {
+        fail('backup_retirement_incomplete', `exact package member ${name} exists both live and staged before terminal evidence; ambiguous state requires operator attention`);
+      }
+      renameSync(stagedPath, livePath);
+    }
+    rmdirSync(stagingPath);
+  } catch (error) {
+    if (error instanceof BackupError) throw error;
+    fail('backup_retirement_incomplete', `pre-evidence staged package rollback failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  return { backupId, action: 'rolled_back_incomplete_staging', terminalEvidence: false };
 }
 
 /**
  * Owner-explicit all-or-nothing retirement of one backup package. `execute: false`
  * is a pure dry-run: it deletes nothing and writes no evidence. `execute: true`
- * requires the owner role and a non-empty reason, reuses the read-only evaluation,
- * and then removes the complete package unit — plaintext snapshot, encrypted
- * payload, signed manifest, signature, and the artifact directory for
- * external-byte coverage — in one staging operation before recording the
- * hash-chained `retirement_executed` custody event. Attachment source store
+ * requires the local owner-only `retire_package` capability and a non-empty reason,
+ * reuses the read-only evaluation, commits the hash-chained `retirement_executed`
+ * custody event plus inventory/audit state in one transaction, and only then removes
+ * the complete package unit — plaintext snapshot, encrypted payload, signed manifest,
+ * signature, and the artifact directory for external-byte coverage — through
+ * deterministic recoverable staging. Attachment source store
  * bytes are never in scope: deletion targets are exact canonical package member
  * names inside the backup package directory only.
  */
@@ -522,18 +616,23 @@ export function retireBackupPackage(db: DatabaseSync, actor: ActorContext, backu
   const execute = input?.execute === true;
 
   const backup = loadBackupRow(db, backupId);
-  if (!hasOwnerRole(db, actor)) {
+  try {
+    assertBackupCapability(db, actor, 'retire_package');
+  } catch (error) {
     writeRetentionAudit(db, {
       actor,
       action: 'backup.package_retired',
       objectType: 'backup',
       objectId: backupId,
       outcome: 'denied',
-      reason: 'backup package retirement is owner-only',
+      reason: error instanceof Error ? error.message : String(error),
     });
-    fail('permission_denied', 'backup package retirement is owner-only');
+    throw error;
   }
 
+  if (execute && db.isTransaction) {
+    fail('backup_retirement_transaction_boundary', 'retirement execution requires ownership of its evidence commit boundary; call it outside an outer transaction so terminal custody evidence is durable before byte deletion');
+  }
   const evaluation = evaluateBackupPackageRetention(db, backupId);
   if (!execute) {
     return { backupId, dryRun: true, executed: false, evaluation, custodyEventId: null, removedBytes: null };
@@ -554,7 +653,6 @@ export function retireBackupPackage(db: DatabaseSync, actor: ActorContext, backu
   }
 
   const inspection = inspectBackupPackage(db, backup);
-  stageAndRemovePackage(inspection, backupId);
 
   const retiredAt = nowIso();
   const measurement = inspection.measurement;
@@ -604,6 +702,7 @@ export function retireBackupPackage(db: DatabaseSync, actor: ActorContext, backu
     });
     return appended.id;
   });
+  removeRetiredPackageBytes(db, backup);
   return {
     backupId,
     dryRun: false,

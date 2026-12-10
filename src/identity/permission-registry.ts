@@ -120,6 +120,7 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = freezeEnt
   { key: 'backup.copy', description: 'Create tracked local working copies of a backup.', status: 'active', remoteRestricted: true },
   { key: 'backup.drill', description: 'Run non-production restore-file drills.', status: 'active', remoteRestricted: true },
   { key: 'backup.restore', description: 'Prepare restore incarnations and continuity controls.', status: 'active', remoteRestricted: true },
+  { key: 'backup.retire', description: 'Retire backup packages after explicit owner review.', status: 'active', remoteRestricted: true },
   { key: 'backup.retention_hold', description: 'Apply or release owner-controlled backup retention and investigation holds.', status: 'reserved-future', remoteRestricted: true },
   { key: 'backup.export', description: 'Export backup bytes off-device.', status: 'reserved-future', remoteRestricted: true },
 ]);
@@ -707,6 +708,12 @@ export const INTERNAL_SURFACE_PERMISSIONS: readonly InternalSurfacePermission[] 
     surface: 'domain:backup.restore-prepare',
     permission: 'backup.restore',
     justification: 'Restore incarnation preparation is owner-controlled even though production activation is not implemented.',
+  },
+  {
+    category: 'domain',
+    surface: 'domain:backup.retire',
+    permission: 'backup.retire',
+    justification: 'Backup package retirement destroys lifecycle media after evidence commit and requires exact owner-controlled authorization.',
   },
   {
     category: 'read-model',

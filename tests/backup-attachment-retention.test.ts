@@ -37,6 +37,7 @@ import {
 } from '../src/backup/custody.ts';
 import {
   evaluateBackupPackageRetention,
+  reconcileBackupPackageRetirement,
   retireBackupPackage,
 } from '../src/backup/retention.ts';
 import type { BackupRecord } from '../src/backup/service.ts';
@@ -162,7 +163,7 @@ function createBackupFixture(coverage: 'verified' | 'interface-only' | 'none', k
     const artifactProviders = coverage === 'verified'
       ? [createAttachmentArtifactProvider({ sourceRoot: fixture.storage.rootPath, storeFingerprint: STORE_FINGERPRINT })]
       : coverage === 'interface-only'
-        ? [createAttachmentArtifactManifestProvider(fixture.db, { storeFingerprint: STORE_FINGERPRINT })]
+        ? [createAttachmentArtifactManifestProvider({ storeFingerprint: STORE_FINGERPRINT })]
         : undefined;
     const backup = createProtectedBackup(fixture.db, fixture.owner, {
       backupRoot: fixture.backupRoot,
@@ -554,6 +555,189 @@ test('interface-only and database-only packages retire as complete smaller units
     } finally {
       closeFixture(fixture);
     }
+  }
+});
+
+
+
+test('retirement execution refuses an outer transaction because evidence must commit before byte deletion', () => {
+  const fixture = createBackupFixture('verified');
+  try {
+    const paths = packagePaths(fixture);
+    fixture.db.exec('BEGIN IMMEDIATE');
+    try {
+      assert.throws(
+        () => retireBackupPackage(fixture.db, fixture.owner, fixture.backup.id, { execute: true, reason: 'outer transaction must not hide the evidence commit boundary' }),
+        /transaction|evidence commit|boundary/i,
+      );
+    } finally {
+      fixture.db.exec('ROLLBACK');
+    }
+    for (const path of [paths.sqlite, paths.payload, paths.manifest, paths.signature, paths.artifactRoot]) {
+      assert.ok(existsSync(path), `outer-transaction refusal must preserve package bytes: ${path}`);
+    }
+    assert.equal(custodyEvents(fixture.db, fixture.backup.id).length, 1);
+  } finally {
+    closeFixture(fixture);
+  }
+});
+
+test('missing custody chain evidence fails closed and blocks retirement even when package bytes are consistent', () => {
+  const fixture = createBackupFixture('verified');
+  try {
+    fixture.db.exec('DROP TRIGGER backup_custody_events_no_delete');
+    fixture.db.prepare('DELETE FROM backup_custody_events WHERE backup_id=?').run(fixture.backup.id);
+    const chainVerification = verifyBackupCustodyChain(fixture.db, fixture.backup.id);
+    assert.equal(chainVerification.result, 'fail');
+    assert.match(chainVerification.reason ?? '', /missing|empty|genesis/i);
+    const evaluation = evaluateBackupPackageRetention(fixture.db, fixture.backup.id);
+    assert.equal(evaluation.action, 'retain');
+    assert.ok(evaluation.blockingReasons.some((reason) => reason.includes('custody chain evidence is missing')), evaluation.blockingReasons.join('; '));
+    assert.throws(
+      () => retireBackupPackage(fixture.db, fixture.owner, fixture.backup.id, { execute: true, reason: 'must not delete when custody evidence is missing' }),
+      /custody chain evidence is missing|retention is blocked/i,
+    );
+    fixture.db.prepare('UPDATE backup_inventory SET status=? WHERE id=?').run('superseded', fixture.backup.id);
+    assert.throws(
+      () => reconcileBackupPackageRetirement(fixture.db, fixture.owner, fixture.backup.id),
+      /terminal custody|custody evidence|missing/i,
+      'mutable superseded status alone must never authorize cleanup without terminal custody evidence',
+    );
+    assert.ok(existsSync(packagePaths(fixture).payload));
+  } finally {
+    closeFixture(fixture);
+  }
+});
+
+test('terminal custody evidence failure happens before any package byte is moved or deleted', () => {
+  const fixture = createBackupFixture('verified');
+  try {
+    fixture.db.exec(`CREATE TRIGGER fail_retirement_evidence_test
+      BEFORE INSERT ON backup_custody_events
+      WHEN NEW.event_type='retirement_executed'
+      BEGIN SELECT RAISE(ABORT,'injected retirement evidence failure'); END`);
+    const paths = packagePaths(fixture);
+    assert.throws(
+      () => retireBackupPackage(fixture.db, fixture.owner, fixture.backup.id, { execute: true, reason: 'evidence write failure injection must preserve bytes' }),
+      /injected retirement evidence failure/i,
+    );
+    for (const path of [paths.sqlite, paths.payload, paths.manifest, paths.signature, paths.artifactRoot]) {
+      assert.ok(existsSync(path), `evidence-first retirement must not move bytes before terminal evidence commits: ${path}`);
+    }
+    assert.ok(!existsSync(join(fixture.packageDirectory, `${fixture.backup.id}.retirement-pending`)), 'no staging directory may appear before evidence commit');
+    assert.equal(custodyEvents(fixture.db, fixture.backup.id).length, 1, 'only package_created evidence may remain after rollback');
+  } finally {
+    closeFixture(fixture);
+  }
+});
+
+test('retirement reconciliation completes exact package cleanup after terminal evidence even from live or partially staged crash states', () => {
+  for (const shape of ['live-complete', 'partially-staged'] as const) {
+    const fixture = createBackupFixture('verified');
+    try {
+      const paths = packagePaths(fixture);
+      const expected = measurementExpectation(fixture);
+      const staging = join(fixture.packageDirectory, `${fixture.backup.id}.retirement-pending`);
+      if (shape === 'partially-staged') {
+        mkdirSync(staging, { mode: 0o700 });
+        renameSync(paths.payload, join(staging, `${fixture.backup.id}.ksbrpkg`));
+        renameSync(paths.artifactRoot, join(staging, `${fixture.backup.id}.artifacts`));
+      }
+      appendBackupCustodyEvent(fixture.db, {
+        backupId: fixture.backup.id,
+        eventType: 'retirement_executed',
+        actorKind: 'human',
+        actorId: fixture.owner.userId,
+        occurredAt: '2026-12-09T00:00:00.000Z',
+        evidence: {
+          formatVersion: 1,
+          backupId: fixture.backup.id,
+          reason: 'simulated terminal evidence committed before cleanup interruption',
+          packageBytes: expected.packageBytes,
+          artifactBytes: expected.artifactBytes,
+        },
+      });
+      fixture.db.prepare('UPDATE backup_inventory SET status=? WHERE id=?').run('superseded', fixture.backup.id);
+      const reconciliation = reconcileBackupPackageRetirement(fixture.db, fixture.owner, fixture.backup.id);
+      assert.equal(reconciliation.action, 'completed_cleanup', shape);
+      for (const path of [paths.sqlite, paths.payload, paths.manifest, paths.signature, paths.artifactRoot, staging]) {
+        assert.ok(!existsSync(path), `${shape}: recovery must remove exact package bytes and staging residue: ${path}`);
+      }
+      assert.equal(verifyBackupCustodyChain(fixture.db, fixture.backup.id).result, 'pass', shape);
+    } finally {
+      closeFixture(fixture);
+    }
+  }
+});
+
+
+
+test('retirement reconciliation refuses cleanup when terminal custody chain verification is broken', () => {
+  const fixture = createBackupFixture('verified');
+  try {
+    appendBackupCustodyEvent(fixture.db, {
+      backupId: fixture.backup.id,
+      eventType: 'retirement_executed',
+      actorKind: 'human',
+      actorId: fixture.owner.userId,
+      evidence: { formatVersion: 1, backupId: fixture.backup.id, reason: 'simulated terminal evidence before chain tamper test' },
+    });
+    fixture.db.prepare('UPDATE backup_inventory SET status=? WHERE id=?').run('superseded', fixture.backup.id);
+    fixture.db.exec('DROP TRIGGER backup_custody_events_no_update');
+    fixture.db.prepare('UPDATE backup_custody_events SET event_hash=? WHERE backup_id=? AND event_type=?')
+      .run('f'.repeat(64), fixture.backup.id, 'retirement_executed');
+    assert.equal(verifyBackupCustodyChain(fixture.db, fixture.backup.id).result, 'fail');
+    assert.throws(
+      () => reconcileBackupPackageRetirement(fixture.db, fixture.owner, fixture.backup.id),
+      /custody chain|broken|tamper/i,
+    );
+    assert.ok(existsSync(packagePaths(fixture).payload), 'broken terminal custody evidence must preserve package bytes for investigation');
+  } finally {
+    closeFixture(fixture);
+  }
+});
+
+test('retirement reconciliation never deletes unknown files inside retirement staging', () => {
+  const fixture = createBackupFixture('verified');
+  try {
+    const staging = join(fixture.packageDirectory, `${fixture.backup.id}.retirement-pending`);
+    mkdirSync(staging, { mode: 0o700 });
+    writeFileSync(join(staging, 'operator-forensic-note.txt'), 'not a package member', 'utf8');
+    appendBackupCustodyEvent(fixture.db, {
+      backupId: fixture.backup.id,
+      eventType: 'retirement_executed',
+      actorKind: 'human',
+      actorId: fixture.owner.userId,
+      evidence: { formatVersion: 1, backupId: fixture.backup.id, reason: 'simulated terminal evidence for unknown staging negative test' },
+    });
+    fixture.db.prepare('UPDATE backup_inventory SET status=? WHERE id=?').run('superseded', fixture.backup.id);
+    assert.throws(
+      () => reconcileBackupPackageRetirement(fixture.db, fixture.owner, fixture.backup.id),
+      /unexpected entries|unknown evidence/i,
+    );
+    assert.ok(existsSync(join(staging, 'operator-forensic-note.txt')), 'unknown staged evidence must survive fail-closed reconciliation');
+    assert.ok(existsSync(packagePaths(fixture).payload), 'package bytes must also survive fail-closed reconciliation');
+  } finally {
+    closeFixture(fixture);
+  }
+});
+
+test('retirement reconciliation rolls back pre-evidence staged bytes instead of deleting them', () => {
+  const fixture = createBackupFixture('verified');
+  try {
+    const paths = packagePaths(fixture);
+    const staging = join(fixture.packageDirectory, `${fixture.backup.id}.retirement-pending`);
+    mkdirSync(staging, { mode: 0o700 });
+    renameSync(paths.payload, join(staging, `${fixture.backup.id}.ksbrpkg`));
+    const reconciliation = reconcileBackupPackageRetirement(fixture.db, fixture.owner, fixture.backup.id);
+    assert.equal(reconciliation.action, 'rolled_back_incomplete_staging');
+    assert.equal(reconciliation.terminalEvidence, false);
+    assert.ok(existsSync(paths.payload), 'staged payload must be restored when no terminal retirement evidence exists');
+    assert.ok(!existsSync(staging));
+    const evaluation = evaluateBackupPackageRetention(fixture.db, fixture.backup.id);
+    assert.equal(evaluation.action, 'eligible_for_retirement');
+  } finally {
+    closeFixture(fixture);
   }
 });
 

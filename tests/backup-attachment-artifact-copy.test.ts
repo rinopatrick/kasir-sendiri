@@ -16,7 +16,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { canonicalPayloadHash } from '../src/lib/canonical-json.ts';
 import { BackupError, createSqliteSnapshotFile } from '../src/backup/service.ts';
-import { collectAttachmentArtifactIndexFromSnapshot } from '../src/backup/attachment-artifact-index.ts';
+import { canonicalAttachmentArtifactIndexJson, collectAttachmentArtifactIndexFromSnapshot } from '../src/backup/attachment-artifact-index.ts';
 import {
   moveToOrphans,
   moveToQuarantine,
@@ -28,7 +28,12 @@ import type {
   AttachmentArtifactIndex,
   AttachmentBackupBlobRef,
 } from '../src/backup/attachment-artifact-index.ts';
-import { copyVerifiedBytes } from '../src/backup/attachment-artifact-copy.ts';
+import {
+  ARTIFACT_COPY_FILESYSTEM_RESERVE_BYTES,
+  artifactCopyRequiredBytes,
+  assertArtifactCopySpaceAvailable,
+  copyVerifiedBytes,
+} from '../src/backup/attachment-artifact-copy.ts';
 
 const INSTALLATION_ID = 'installation-copy-fixture-0001';
 const SNAPSHOT_SHA256 = '5'.repeat(64);
@@ -216,17 +221,17 @@ test('accepts the exact snapshot index produced by the task 1 extractor', () => 
     // Minimal snapshot schema with the columns consumed by the extractor. The
     // important contract surface here is the real extractor output, not a test-
     // hand-written facsimile of the AttachmentArtifactIndex shape or hash.
-    db.exec('CREATE TABLE attachment_blobs (sha256, byte_size, storage_key, state)');
-    db.exec('CREATE TABLE attachments (id, blob_sha256, status)');
+    db.exec('CREATE TABLE attachment_blobs (sha256, byte_size, mime_type, storage_key, state)');
+    db.exec('CREATE TABLE attachments (id, blob_sha256, status, mime_type, byte_size)');
     for (const entry of [
       { bytes: activeBytes, state: 'active', attachmentStatus: 'active', id: 'contract-active' },
       { bytes: quarantinedBytes, state: 'quarantined', attachmentStatus: 'quarantined', id: 'contract-quarantined' },
     ] as const) {
       const hash = sha256(entry.bytes);
-      db.prepare('INSERT INTO attachment_blobs(sha256, byte_size, storage_key, state) VALUES (?,?,?,?)')
-        .run(hash, entry.bytes.byteLength, objectKey(hash), entry.state);
-      db.prepare('INSERT INTO attachments(id, blob_sha256, status) VALUES (?,?,?)')
-        .run(entry.id, hash, entry.attachmentStatus);
+      db.prepare('INSERT INTO attachment_blobs(sha256, byte_size, mime_type, storage_key, state) VALUES (?,?,?,?,?)')
+        .run(hash, entry.bytes.byteLength, 'image/jpeg', objectKey(hash), entry.state);
+      db.prepare('INSERT INTO attachments(id, blob_sha256, status, mime_type, byte_size) VALUES (?,?,?,?,?)')
+        .run(entry.id, hash, entry.attachmentStatus, 'image/jpeg', entry.bytes.byteLength);
     }
     const snapshotPath = join(dir, 'contract-snapshot.sqlite');
     const snapshotBytes = createSqliteSnapshotFile(db, snapshotPath);
@@ -259,6 +264,32 @@ test('empty index is verified zero-byte coverage and creates only the artifact b
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+
+test('copy preflight calculates required artifact bytes and fails closed on insufficient or unavailable destination space', () => {
+  const bytes = Buffer.from('space accounting evidence', 'utf8');
+  const index = makeIndex([blobRef(bytes, 'active')]);
+  const indexBytes = Buffer.byteLength(canonicalAttachmentArtifactIndexJson(index), 'utf8');
+  const required = artifactCopyRequiredBytes(index);
+  assert.equal(required, index.totalBytes + indexBytes + ARTIFACT_COPY_FILESYSTEM_RESERVE_BYTES, 'required bytes must exactly cover blob payload bytes, canonical index bytes, and filesystem metadata reserve');
+
+  assert.doesNotThrow(() => assertArtifactCopySpaceAvailable({ requiredBytes: required, availableBytes: BigInt(required) + 1n }));
+  assertBackupFailure(
+    () => assertArtifactCopySpaceAvailable({ requiredBytes: required, availableBytes: BigInt(required) }),
+    'artifact_copy_insufficient_space',
+    'exactly zero slack must fail closed because directory/metadata allocation is not represented exactly',
+  );
+  assertBackupFailure(
+    () => assertArtifactCopySpaceAvailable({ requiredBytes: required, availableBytes: BigInt(required) - 1n }),
+    'artifact_copy_insufficient_space',
+    'insufficient free space',
+  );
+  assertBackupFailure(
+    () => assertArtifactCopySpaceAvailable({ requiredBytes: required, availableBytes: null }),
+    'artifact_copy_free_space_unavailable',
+    'unsupported free-space probe portability fallback',
+  );
 });
 
 test('missing active and quarantined bytes fail closed without a verified claim', () => {

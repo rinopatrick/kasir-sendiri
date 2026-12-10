@@ -73,55 +73,63 @@ Contract wajib: index dibaca dari SQLite snapshot backup, bukan live DB; canonic
 
 ### Task 1 — Snapshot index extractor
 **Files:** create `src/backup/attachment-artifact-index.ts`, `tests/backup-attachment-artifact-index.test.ts`.
-- [ ] Red: fixture snapshot berisi active, quarantined, dan tombstoned-reference blob; assert deterministic ordering/count/hash dan tidak ada absolute path/secret.
-- [ ] Red negative: unknown state, invalid sha/storage key, negative/unsafe byte size, overflow total, atau table absent => typed failure, bukan empty coverage.
-- [ ] Implement read-only extractor dari snapshot SQLite dengan aggregate join `attachment_blobs`/`attachments`.
-- [ ] Verify: `node --test tests/backup-attachment-artifact-index.test.ts && npm run typecheck`; commit `feat: add attachment artifact index extraction`.
+- [x] Red: fixture snapshot berisi active, quarantined, dan tombstoned-reference blob; assert deterministic ordering/count/hash dan tidak ada absolute path/secret. Evidence: `tests/backup-attachment-artifact-index.test.ts`.
+- [x] Red negative: unknown state, invalid sha/storage key, negative/unsafe byte size, overflow total, attachment metadata mismatch, atau table absent => typed failure, bukan empty coverage. Evidence: `tests/backup-attachment-artifact-index.test.ts`.
+- [x] Implement read-only extractor dari snapshot SQLite dengan aggregate join `attachment_blobs`/`attachments`, termasuk cross-validation `byte_size`/`mime_type` per attachment terhadap blob. Evidence: `src/backup/attachment-artifact-index.ts`.
+- [x] Verify: focused index tests and typecheck pass. Evidence: `tests/backup-attachment-artifact-index.test.ts`.
 **Acceptance:** seluruh row blob tercakup deterministic; malformed input gagal.
 
 ### Task 2 — Source resolver + verified copier
 **Files:** create `src/backup/attachment-artifact-copy.ts`, `tests/backup-attachment-artifact-copy.test.ts`; modify `src/attachments/storage.ts` hanya untuk read-only helper bila benar-benar perlu.
-- [ ] Red positive: active object canonical dan quarantined file random-path ditemukan by content hash; artifact copied+verified.
-- [ ] Red negative: missing, wrong size/hash, path escape, non-file/symlink, duplicate conflict, orphan/incoming input => fail tanpa verified claim.
-- [ ] Implement resolution: canonical object path bila valid, fallback controlled scan `quarantine` dengan hashing opaque bytes; never scan `orphans`/`incoming`; write temp+fsync+no-overwrite, lalu reread artifact.
-- [ ] Verify focused test + typecheck; commit `feat: copy attachment backup bytes verifiably`.
+- [x] Red positive: active object canonical dan quarantined file random-path ditemukan by content hash; artifact copied+verified. Evidence: `tests/backup-attachment-artifact-copy.test.ts`.
+- [x] Red negative: missing, wrong size/hash, path escape, non-file/symlink, duplicate conflict, insufficient/unavailable free space, orphan/incoming input => fail tanpa verified claim. Evidence: `tests/backup-attachment-artifact-copy.test.ts`.
+- [x] Implement resolution: canonical object path bila valid, fallback controlled scan `quarantine` dengan hashing opaque bytes; never scan `orphans`/`incoming`; write temp+fsync+no-overwrite, lalu reread artifact. Free-space preflight uses `statfsSync` where measurable and fails closed when unavailable/insufficient. Evidence: `src/backup/attachment-artifact-copy.ts`.
+- [x] Verify focused copier tests + typecheck pass. Evidence: `tests/backup-attachment-artifact-copy.test.ts`.
 **Acceptance:** `copyStatus='verified'` hanya setelah semua artifact bytes reread-pass.
 
 ### Task 3 — Manifest/protected-backup integration
 **Files:** final backup-chain files `src/backup/manifest.ts`, `src/backup/protected-service.ts`, `src/backup/attachment-artifact-provider.ts`; test `tests/backup-attachment-manifest.test.ts`.
-- [ ] Red: protected backup berisi `artifactCoverage='database_plus_external_bytes'` hanya setelah Task 2 verified; absent provider => `database_only_no_external_bytes_claimed`; interface-only tidak dapat dipromosikan.
-- [ ] Implement parent manifest embedding artifact index hash/count/totalBytes/copyStatus/posture; no raw absolute path. Tamper byte/index/manifest harus fail verification.
-- [ ] Verify focused + typecheck; commit `feat: include attachment artifacts in protected backup manifest`.
+- [x] Red: protected backup berisi `artifactCoverage='database_plus_external_bytes'` hanya setelah Task 2 verified; absent provider => `database_only_no_external_bytes_claimed`; interface-only tidak dapat dipromosikan. Evidence: `tests/backup-attachment-manifest.test.ts`.
+- [x] Implement parent manifest embedding artifact index hash/count/totalBytes/copyStatus/posture; no raw absolute path. Tamper byte/index/manifest fails verification. Posture is explicitly `plaintext_internal_protected_root_only`; raw plaintext artifact trees are not portable encrypted copy payloads. Evidence: `src/backup/manifest.ts`, `src/backup/protected-service.ts`.
+- [x] Verify focused manifest/protected package tests + typecheck pass. Evidence: `tests/backup-attachment-manifest.test.ts`, `tests/backup-protected-package.test.ts`.
 **Acceptance:** manifest tidak false-claim coverage.
 
 ### Task 4 — Copy-package verification
 **Files:** modify final copy orchestration (`src/backup/protected-service.ts` atau nama final), test `tests/backup-attachment-copy-package.test.ts`.
-- [ ] Red: copy destination membawa database payload + artifact directory as one unit; missing/truncated/extra artifact file fail.
-- [ ] Implement manifest-driven verification including unexpected-file detection and package size/count reconciliation.
-- [ ] Verify focused + typecheck; commit `fix: verify attachment artifact bytes in backup copies`.
+- [x] Red: copy destination membawa database payload + artifact directory as one unit; missing/truncated/extra artifact file fail. Raw plaintext artifact trees are internally scanned but rejected as portable copy packages until an encrypted portable artifact format exists. Evidence: `tests/backup-attachment-copy-package.test.ts`.
+- [x] Implement manifest-driven verification including unexpected-file detection and package size/count reconciliation, with explicit plaintext portable rejection. Evidence: `src/backup/protected-service.ts`.
+- [x] Verify focused copy-package tests + typecheck pass. Evidence: `tests/backup-attachment-copy-package.test.ts`.
 **Acceptance:** copy tidak bisa pass dari database payload saja.
 
 ### Task 5 — Restore-time scratch validation
 **Files:** create `src/backup/attachment-artifact-restore.ts`, `tests/backup-attachment-restore-drill.test.ts`; modify final drill implementation.
-- [ ] Red positive: scratch restore active bytes ke canonical object path, quarantined bytes ke quarantine area opaque, dan index cocok dengan rows dalam scratch SQLite.
-- [ ] Red negative: missing/hash mismatch/count mismatch/blob absent/duplicate/index state invalid/path escape => drill fail; interface-only coverage tidak boleh `artifactScanResult='pass'`.
-- [ ] Implement scratch-only restore; bersihkan scratch seperti pola drill existing (`src/backup/service.ts:319-321`).
-- [ ] Verify focused + typecheck; commit `feat: validate attachment bytes in restore drills`.
+- [x] Red positive: scratch restore active bytes ke canonical object path, quarantined bytes ke quarantine area opaque, dan index cocok dengan rows dalam scratch SQLite. Evidence: `tests/backup-attachment-restore-drill.test.ts`.
+- [x] Red negative: missing/hash mismatch/count mismatch/blob absent/duplicate/index state invalid/path escape/attachment metadata mismatch => drill fail; interface-only coverage tidak boleh `artifactScanResult='pass'`. Evidence: `tests/backup-attachment-restore-drill.test.ts`.
+- [x] Implement scratch-only restore; scratch cleanup follows existing drill pattern. Evidence: `src/backup/attachment-artifact-restore.ts`, `src/backup/restore-drill.ts`.
+- [x] Verify focused restore-drill tests + typecheck pass. Evidence: `tests/backup-attachment-restore-drill.test.ts`.
 **Acceptance:** drill pass berarti database+manifest+bytes konsisten; bukan production activation.
 
 ### Task 6 — Retention/custody/size accounting
 **Files:** modify final retention/custody implementation, test `tests/backup-attachment-retention.test.ts`.
-- [ ] Red: artifact directory tidak pernah dihapus selective saat parent manifest retained; hold/retained reference blocks deletion; artifact bytes counted in package size.
-- [ ] Implement all-or-nothing package retention and custody evidence. Tidak ada purge source attachment store.
-- [ ] Verify focused + typecheck; commit `fix: retain attachment artifacts with parent backup custody`.
+- [x] Red: artifact directory tidak pernah dihapus selective saat parent manifest retained; hold/retained reference blocks deletion; artifact bytes counted in package size. Evidence: `tests/backup-attachment-retention.test.ts`.
+- [x] Implement all-or-nothing package retention and hash-chained custody evidence. Terminal evidence commits before byte deletion; deterministic staging reconciliation can finish cleanup or roll back pre-evidence residue. Retirement uses explicit local owner `retire_package`/`backup.retire` authorization. Tidak ada purge source attachment store. Evidence: `src/backup/retention.ts`, `src/backup/capability-matrix.ts`.
+- [x] Verify focused retention tests + typecheck pass. Evidence: `tests/backup-attachment-retention.test.ts`.
 **Acceptance:** retention backup tidak menjadi attachment lifecycle deletion.
 
 ### Task 7 — End-to-end evidence
 **Files:** `tests/backup-attachment-integration.test.ts`.
-- [ ] Positive: active+tombstoned+quarantined fixture -> protected backup -> copy -> scratch drill pass with audit/evidence rows.
-- [ ] Negative: delete/corrupt artifact after backup => copy/drill fail; snapshot metadata mismatch => fail.
-- [ ] Run `npm run verify`; commit `test: prove attachment backup integration end to end`.
+- [x] Positive: active+tombstoned+quarantined fixture -> protected backup -> scratch drill pass with audit/evidence rows; raw staged copy remains explicitly rejected as plaintext non-portable evidence. Evidence: `tests/backup-attachment-integration.test.ts`.
+- [x] Negative: delete/corrupt artifact after backup => copy/drill fail; snapshot/attachment metadata mismatch => fail before pass evidence. Evidence: `tests/backup-attachment-integration.test.ts`, `tests/backup-attachment-restore-drill.test.ts`.
+- [x] Run `npm run verify`; final review-fix verification is recorded in the branch report/commit evidence.
 **Acceptance:** byte+manifest backup scope proven; no production readiness claim.
+
+
+### Final review-resolution notes (implementation evidence)
+
+- `blobIndexSha256` now has one meaning for both interface-only and verified providers: SHA-256 over the canonical JSON array of extended refs `{sha256, byteSize, state, referencedAttachmentCount, tombstonedAttachmentCount}` sorted by `sha256`. There is no legacy bare-ref commitment in the current artifact format.
+- `encryptionPosture: 'plaintext_internal_protected_root_only'` is intentionally honest: artifact bytes are plaintext only inside the protected backup root. The read-only staged copy-package verifier may scan their internal consistency but must reject them as portable copy packages until an encrypted portable artifact format is designed and implemented. This does not weaken the parent encrypted database payload and does not activate `write_approved_encrypted_copy`.
+- Copy free-space preflight counts blob payload bytes, canonical index bytes, and a conservative filesystem metadata reserve. `statfsSync` availability is probed at runtime; unsupported or failing probes fail closed rather than guessing.
+- Retirement is evidence-first: evaluation and complete package measurement happen first, terminal custody/inventory/audit evidence commits in one transaction, and only then exact package members move through deterministic `.retirement-pending` staging for deletion. `reconcileBackupPackageRetirement` completes post-commit cleanup or rolls back pre-evidence staging without touching unknown files or attachment source-store bytes.
 
 ## 5. Edge-case decisions
 

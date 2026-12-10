@@ -52,7 +52,7 @@ test('backup.scheduler can automatic-create but cannot restore export or plainte
   try {
     const scheduler = backupServiceActor('backup.scheduler');
     assert.doesNotThrow(() => assertBackupCapability(db, scheduler, 'automatic_create'));
-    for (const capability of ['manual_create', 'read_metadata', 'verify', 'drill', 'copy_tracked_local', 'restore', 'export_bytes', 'remote_restore'] as const) {
+    for (const capability of ['manual_create', 'read_metadata', 'verify', 'drill', 'copy_tracked_local', 'restore', 'export_bytes', 'remote_restore', 'retire_package'] as const) {
       assert.throws(() => assertBackupCapability(db, scheduler, capability), /service actor .* cannot/i, capability);
     }
   } finally {
@@ -67,7 +67,7 @@ test('backup.verifier can read verify and drill evidence but cannot copy restore
     for (const capability of ['read_metadata', 'verify', 'drill'] as const) {
       assert.doesNotThrow(() => assertBackupCapability(db, verifier, capability));
     }
-    for (const capability of ['automatic_create', 'manual_create', 'copy_tracked_local', 'restore', 'export_bytes', 'remote_restore'] as const) {
+    for (const capability of ['automatic_create', 'manual_create', 'copy_tracked_local', 'restore', 'export_bytes', 'remote_restore', 'retire_package'] as const) {
       assert.throws(() => assertBackupCapability(db, verifier, capability), /service actor .* cannot/i, capability);
     }
   } finally {
@@ -79,7 +79,7 @@ test('owner uses exact backup permissions while export remote restore and human 
   const db = openIdentityTestDb();
   try {
     const owner = seedIdentityActor(db, { userId: 'owner-user', roleKey: 'owner' });
-    for (const capability of ['manual_create', 'read_metadata', 'verify', 'drill', 'copy_tracked_local', 'restore'] as const) {
+    for (const capability of ['manual_create', 'read_metadata', 'verify', 'drill', 'copy_tracked_local', 'restore', 'retire_package'] as const) {
       assert.doesNotThrow(() => assertBackupCapability(db, owner, capability), capability);
     }
     assert.throws(() => assertBackupCapability(db, owner, 'automatic_create'), /automatic.*service|service-only|human/i);
@@ -114,6 +114,29 @@ test('retention hold is owner-only even when an admin receives the exact permiss
     db.prepare('INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by) VALUES (?, ?, ?, ?, ?)')
       .run(admin.userId, 'backup.retention_hold', 'allow', 'test owner-only boundary', admin.userId);
     assert.throws(() => assertBackupCapability(db, admin, 'retention_hold'), /backup_retention_hold_not_implemented/);
+  } finally {
+    closeDb(db);
+  }
+});
+
+
+test('retire package requires exact backup.retire permission and remains owner-only even when delegated', () => {
+  const db = openIdentityTestDb();
+  try {
+    const owner = seedIdentityActor(db, { userId: 'owner-user', roleKey: 'owner' });
+    assert.doesNotThrow(() => assertBackupCapability(db, owner, 'retire_package'));
+
+    const admin = seedIdentityActor(db, { userId: 'admin-user', roleKey: 'admin' });
+    assert.throws(() => assertBackupCapability(db, admin, 'retire_package'), /backup\.retire|permission|deny/i);
+    db.prepare('INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by) VALUES (?, ?, ?, ?, ?)')
+      .run(admin.userId, 'backup.retire', 'allow', 'attempt delegated retirement grant', admin.userId);
+    assert.throws(() => assertBackupCapability(db, admin, 'retire_package'), /owner-only|owner_required/i);
+
+    const remoteOwner = seedIdentityActor(db, { userId: 'remote-owner', roleKey: 'owner', isRemote: true, deviceType: 'owner_remote' });
+    assert.throws(() => assertBackupCapability(db, remoteOwner, 'retire_package'), /local-only|remote/i);
+
+    const scheduler = backupServiceActor('backup.scheduler');
+    assert.throws(() => assertBackupCapability(db, scheduler, 'retire_package'), /service actor .*cannot/i);
   } finally {
     closeDb(db);
   }

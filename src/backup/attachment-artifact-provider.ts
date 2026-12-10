@@ -13,7 +13,6 @@ import {
   type Stats,
 } from 'node:fs';
 import { join } from 'node:path';
-import type { DatabaseSync } from 'node:sqlite';
 import {
   assertCanonicalLocalPath,
   assertLocalWorkingPath,
@@ -29,11 +28,8 @@ import {
 } from './manifest.ts';
 import {
   assertArtifactStoreFingerprint,
-  canonicalArtifactBlobIndexSha256,
   failArtifact,
-  sortArtifactBlobRefs,
   sumArtifactTotalBytes,
-  validateArtifactBlobRow,
 } from './artifact-provider.ts';
 import {
   canonicalAttachmentArtifactIndexJson,
@@ -72,30 +68,21 @@ function sha256Hex(bytes: Uint8Array): string {
  * failure, never silent empty coverage; malformed rows fail the whole backup rather
  * than being dropped, because dropping them would understate the committed index.
  */
-export function createAttachmentArtifactManifestProvider(db: DatabaseSync, input: {
+export function createAttachmentArtifactManifestProvider(input: {
   storeFingerprint: string;
   includeBlobRefs?: boolean;
 }): BackupArtifactProvider {
-  if (!db || typeof db.prepare !== 'function') {
-    failArtifact('artifact_store_unavailable', 'an open database is required to collect the attachment artifact index');
-  }
   const storeFingerprint = assertArtifactStoreFingerprint(input?.storeFingerprint);
   const includeBlobRefs = input?.includeBlobRefs === true;
   return {
     artifactSetId: 'attachment-external-bytes',
-    collectManifest({ installationId, createdAt }: BackupArtifactProviderInput): BackupArtifactSetManifest {
-      let rows: unknown[];
-      try {
-        rows = db.prepare('SELECT sha256, byte_size, state FROM attachment_blobs').all() as unknown[];
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        failArtifact('artifact_index_unreadable', `attachment blob index cannot be read; this is a substrate failure, not empty coverage: ${reason}`);
-      }
-      const blobs = sortArtifactBlobRefs(rows!.map((row) => validateArtifactBlobRow(
-        row !== null && typeof row === 'object'
-          ? { sha256: (row as Record<string, unknown>).sha256, byteSize: (row as Record<string, unknown>).byte_size, state: (row as Record<string, unknown>).state }
-          : row,
-      )));
+    collectManifest({ installationId, createdAt, snapshotPath, databaseSnapshotSha256 }: BackupArtifactProviderInput): BackupArtifactSetManifest {
+      const index = collectAttachmentArtifactIndexFromSnapshot({
+        snapshotPath,
+        installationId,
+        databaseSnapshotSha256,
+      });
+      const blobs = index.blobs;
       const manifest: BackupArtifactSetManifest = {
         artifactSetId: 'attachment-external-bytes',
         formatVersion: 1,
@@ -104,10 +91,10 @@ export function createAttachmentArtifactManifestProvider(db: DatabaseSync, input
         storeFingerprint,
         blobCount: blobs.length,
         totalBytes: sumArtifactTotalBytes(blobs),
-        blobIndexSha256: canonicalArtifactBlobIndexSha256(blobs),
+        blobIndexSha256: index.blobIndexSha256,
         ...(includeBlobRefs ? { blobs } : {}),
         createdAt,
-        encryptionPosture: 'same_as_parent_backup_package',
+        encryptionPosture: 'plaintext_internal_protected_root_only',
         authenticityPosture: 'signed_by_parent_manifest',
         provenancePosture: 'anchored_with_parent_manifest',
         malwareScanPosture: MALWARE_POSTURE,
@@ -229,7 +216,7 @@ export function createAttachmentArtifactProvider(input: {
         totalBytes: index.totalBytes,
         blobIndexSha256: index.blobIndexSha256,
         createdAt: providerInput.createdAt,
-        encryptionPosture: 'same_as_parent_backup_package',
+        encryptionPosture: 'plaintext_internal_protected_root_only',
         authenticityPosture: 'signed_by_parent_manifest',
         provenancePosture: 'anchored_with_parent_manifest',
         malwareScanPosture: index.malwareScanPosture,

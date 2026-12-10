@@ -155,7 +155,11 @@ function blobRefsForIndex(blobs: readonly DirectBlob[]): AttachmentBackupBlobRef
     .sort((first, second) => (first.sha256 < second.sha256 ? -1 : first.sha256 > second.sha256 ? 1 : 0));
 }
 
-function createDirectRestoreFixture(options: { omitScratchBlobIndex?: number; empty?: boolean; extraScratchBlob?: boolean } = {}): DirectRestoreFixture {
+function fixtureDbExecDropTrigger(db: DatabaseSync): void {
+  db.exec('DROP TRIGGER attachments_immutable_fields_no_update');
+}
+
+function createDirectRestoreFixture(options: { omitScratchBlobIndex?: number; empty?: boolean; extraScratchBlob?: boolean; inconsistentMetadata?: 'byte-size' | 'mime-type' } = {}): DirectRestoreFixture {
   const dir = tempRoot();
   const db = openIdentityTestDb();
   try {
@@ -173,6 +177,17 @@ function createDirectRestoreFixture(options: { omitScratchBlobIndex?: number; em
       const scratchOnly = directBlob('scratch sqlite row deliberately absent from the artifact index', 'active', 'active');
       insertDirectBlob(db, scratchOnly);
       insertDirectAttachment(db, 'direct-restore-scratch-only', scratchOnly);
+    }
+    if (options.inconsistentMetadata !== undefined) {
+      // Corruption simulation: bypass the immutable-row trigger in the scratch fixture
+      // to model a legacy/tampered database image, then prove extraction fails closed.
+      fixtureDbExecDropTrigger(db);
+      const target = blobs[0];
+      db.prepare('UPDATE attachments SET byte_size=?, mime_type=? WHERE blob_sha256=?').run(
+        options.inconsistentMetadata === 'byte-size' ? target.byteSize + 1 : target.byteSize,
+        options.inconsistentMetadata === 'mime-type' ? 'image/png' : 'image/jpeg',
+        target.sha256,
+      );
     }
     const snapshotPath = join(dir, 'scratch.sqlite');
     const snapshotBytes = createSqliteSnapshotFile(db, snapshotPath);
@@ -270,6 +285,23 @@ test('restoreToScratch treats an empty attachment store as honest zero-byte scra
     assert.deepEqual(readdirSync(join(scratchAttachmentRoot, 'quarantine')), []);
   } finally {
     closeDirectFixture(fixture);
+  }
+});
+
+
+test('restoreToScratch rejects attachment blob byte size or MIME inconsistency in the scratch SQLite rows before writing bytes', () => {
+  for (const inconsistentMetadata of ['byte-size', 'mime-type'] as const) {
+    const fixture = createDirectRestoreFixture({ inconsistentMetadata });
+    try {
+      assert.throws(
+        () => restoreToScratch(restoreInput(fixture)),
+        /byte size|MIME type|metadata/i,
+        inconsistentMetadata,
+      );
+      assert.equal(existsSync(join(fixture.dir, 'scratch-attachments', 'objects')), false, `${inconsistentMetadata} must fail before restored object bytes appear`);
+    } finally {
+      closeDirectFixture(fixture);
+    }
   }
 });
 
@@ -476,7 +508,7 @@ function createBackupDrillFixture(coverage: 'verified' | 'interface-only'): Back
     const seeded = seedEvidence(db, storage);
     const artifactProviders = coverage === 'verified'
       ? [createAttachmentArtifactProvider({ sourceRoot: storage.rootPath, storeFingerprint: STORE_FINGERPRINT })]
-      : [createAttachmentArtifactManifestProvider(db, { storeFingerprint: STORE_FINGERPRINT })];
+      : [createAttachmentArtifactManifestProvider({ storeFingerprint: STORE_FINGERPRINT })];
     const backup = createProtectedBackup(db, owner, {
       backupRoot,
       kind: 'manual',

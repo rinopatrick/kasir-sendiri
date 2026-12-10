@@ -210,7 +210,7 @@ function metadataManifest(
     totalBytes: index.totalBytes,
     blobIndexSha256: index.blobIndexSha256,
     createdAt: input.createdAt,
-    encryptionPosture: 'same_as_parent_backup_package',
+    encryptionPosture: 'plaintext_internal_protected_root_only',
     authenticityPosture: 'signed_by_parent_manifest',
     provenancePosture: 'anchored_with_parent_manifest',
     malwareScanPosture: index.malwareScanPosture,
@@ -238,7 +238,7 @@ test('protected backup embeds verified attachment artifact metadata and authenti
     assert.equal(artifact.totalBytes, fixture.seeded.reduce((total, blob) => total + blob.bytes.byteLength, 0));
     assert.equal(artifact.blobIndexSha256, snapshotIndex.blobIndexSha256);
     assert.equal(artifact.malwareScanPosture, 'not_scanned_opaque_evidence_no_safety_claim');
-    assert.equal(artifact.encryptionPosture, 'same_as_parent_backup_package');
+    assert.equal(artifact.encryptionPosture, 'plaintext_internal_protected_root_only');
     assert.equal(artifact.authenticityPosture, 'signed_by_parent_manifest');
     assert.equal(artifact.provenancePosture, 'anchored_with_parent_manifest');
     assert.equal(artifact.blobs, undefined, 'production-shaped manifests commit the hash-of-index without embedding every blob ref');
@@ -309,7 +309,7 @@ test('interface-only artifact manifests remain interface coverage and are skippe
       kind: 'manual',
       appVersion: '0.1.0-test',
       signer: fixture.signer,
-      artifactProviders: [createAttachmentArtifactManifestProvider(fixture.db, { storeFingerprint: STORE_FINGERPRINT })],
+      artifactProviders: [createAttachmentArtifactManifestProvider({ storeFingerprint: STORE_FINGERPRINT })],
     });
     const manifest = parseBackupManifestV2(backup.manifestJson);
     assert.equal(manifest.artifactCoverage, 'database_plus_interface_manifest_only');
@@ -350,6 +350,43 @@ test('a manifest-only provider cannot promote itself to verified external-byte c
     assert.equal(inventoryCount.count, 0, 'a false verified claim must not create backup inventory evidence');
   } finally {
     closeFixture(fixture);
+  }
+});
+
+test('attachment byte size or MIME inconsistency prevents protected backup creation before any copy or drill pass claim', () => {
+  for (const mismatch of ['byte-size', 'mime-type'] as const) {
+    const fixture = createBaseFixture();
+    try {
+      const target = fixture.seeded[0].metadata;
+      fixture.db.prepare(`INSERT INTO attachments(
+        id, blob_sha256, original_filename, mime_type, byte_size, capture_source,
+        normalization_json, status, uploaded_at, uploaded_by, location_id, upload_idempotency_key
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        `att-inconsistent-${mismatch}`,
+        target.sha256,
+        'inconsistent.jpg',
+        mismatch === 'mime-type' ? 'image/png' : 'image/jpeg',
+        mismatch === 'byte-size' ? target.byteSize + 1 : target.byteSize,
+        'file_picker',
+        '{"reencoded":true}',
+        'active',
+        '2026-12-08T00:00:00.000Z',
+        'owner-user',
+        1,
+        `ik-inconsistent-${mismatch}`,
+      );
+      assert.throws(() => createProtectedBackup(fixture.db, fixture.owner, {
+        backupRoot: fixture.backupRoot,
+        kind: 'manual',
+        appVersion: '0.1.0-test',
+        signer: fixture.signer,
+        artifactProviders: [createAttachmentArtifactProvider({ sourceRoot: fixture.storage.rootPath, storeFingerprint: STORE_FINGERPRINT })],
+      }), /attachment|metadata|byte size|mime/i, mismatch);
+      const inventoryCount = fixture.db.prepare('SELECT COUNT(*) AS count FROM backup_inventory').get() as { count: number };
+      assert.equal(inventoryCount.count, 0, `${mismatch}: inconsistent metadata must not create backup/pass evidence`);
+    } finally {
+      closeFixture(fixture);
+    }
   }
 });
 

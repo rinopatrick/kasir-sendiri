@@ -42,14 +42,14 @@ function assertBackupFailure(fn: () => unknown, code: string, noun: string): voi
 
 function insertBlob(
   db: DatabaseSync,
-  blob: { sha256: string; byteSize: number; state: string; storageKey?: string },
+  blob: { sha256: string; byteSize: number; state: string; storageKey?: string; mimeType?: string },
 ): void {
   db.prepare(`INSERT INTO attachment_blobs(
     sha256, byte_size, mime_type, storage_key, state, first_seen_at, first_uploaded_by
   ) VALUES (?,?,?,?,?,?,?)`).run(
     blob.sha256,
     blob.byteSize,
-    'image/jpeg',
+    blob.mimeType ?? 'image/jpeg',
     blob.storageKey ?? objectKey(blob.sha256),
     blob.state,
     '2026-12-08T00:00:00.000Z',
@@ -58,7 +58,7 @@ function insertBlob(
 }
 function insertAttachment(
   db: DatabaseSync,
-  attachment: { id: string; blobSha256: string; status: string },
+  attachment: { id: string; blobSha256: string; status: string; byteSize: number; mimeType?: string },
 ): void {
   db.prepare(`INSERT INTO attachments(
     id, blob_sha256, original_filename, mime_type, byte_size, capture_source,
@@ -67,8 +67,8 @@ function insertAttachment(
     attachment.id,
     attachment.blobSha256,
     `${attachment.id}.jpg`,
-    'image/jpeg',
-    10,
+    attachment.mimeType ?? 'image/jpeg',
+    attachment.byteSize,
     'file_picker',
     '{"reencoded":true}',
     attachment.status,
@@ -89,11 +89,11 @@ function seedPositiveFixture(db: DatabaseSync): void {
   insertBlob(db, { sha256: hex256('c'), byteSize: 300, state: 'active' });
   insertBlob(db, { sha256: hex256('a'), byteSize: 100, state: 'active' });
   insertBlob(db, { sha256: hex256('b'), byteSize: 200, state: 'quarantined' });
-  insertAttachment(db, { id: 'att-c2', blobSha256: hex256('c'), status: 'tombstoned' });
-  insertAttachment(db, { id: 'att-a1', blobSha256: hex256('a'), status: 'active' });
-  insertAttachment(db, { id: 'att-c1', blobSha256: hex256('c'), status: 'tombstoned' });
-  insertAttachment(db, { id: 'att-b1', blobSha256: hex256('b'), status: 'active' });
-  insertAttachment(db, { id: 'att-a2', blobSha256: hex256('a'), status: 'quarantined' });
+  insertAttachment(db, { id: 'att-c2', blobSha256: hex256('c'), status: 'tombstoned', byteSize: 300 });
+  insertAttachment(db, { id: 'att-a1', blobSha256: hex256('a'), status: 'active', byteSize: 100 });
+  insertAttachment(db, { id: 'att-c1', blobSha256: hex256('c'), status: 'tombstoned', byteSize: 300 });
+  insertAttachment(db, { id: 'att-b1', blobSha256: hex256('b'), status: 'active', byteSize: 200 });
+  insertAttachment(db, { id: 'att-a2', blobSha256: hex256('a'), status: 'quarantined', byteSize: 100 });
 }
 
 function expectedPositiveBlobs() {
@@ -121,18 +121,18 @@ function corruptSnapshot(
   // reproduced the way a hand-crafted corrupt snapshot file could carry it.
   const db = new DatabaseSync(':memory:');
   if (input.omitBlobsTable !== true) {
-    db.exec('CREATE TABLE attachment_blobs (sha256, byte_size, storage_key, state)');
+    db.exec('CREATE TABLE attachment_blobs (sha256, byte_size, mime_type, storage_key, state)');
   }
   if (input.omitAttachmentsTable !== true) {
-    db.exec('CREATE TABLE attachments (id, blob_sha256, status)');
+    db.exec('CREATE TABLE attachments (id, blob_sha256, status, mime_type, byte_size)');
   }
   for (const row of input.blobRows ?? []) {
-    db.prepare('INSERT INTO attachment_blobs(sha256, byte_size, storage_key, state) VALUES (?,?,?,?)')
-      .run(row.sha256 as never, row.byte_size as never, row.storage_key as never, row.state as never);
+    db.prepare('INSERT INTO attachment_blobs(sha256, byte_size, mime_type, storage_key, state) VALUES (?,?,?,?,?)')
+      .run(row.sha256 as never, row.byte_size as never, ('mime_type' in row ? row.mime_type : 'image/jpeg') as never, row.storage_key as never, row.state as never);
   }
   for (const row of input.attachmentRows ?? []) {
-    db.prepare('INSERT INTO attachments(id, blob_sha256, status) VALUES (?,?,?)')
-      .run(row.id as never, row.blob_sha256 as never, row.status as never);
+    db.prepare('INSERT INTO attachments(id, blob_sha256, status, mime_type, byte_size) VALUES (?,?,?,?,?)')
+      .run(row.id as never, row.blob_sha256 as never, row.status as never, ('mime_type' in row ? row.mime_type : 'image/jpeg') as never, ('byte_size' in row ? row.byte_size : 5) as never);
   }
   const snapshot = snapshotOf(db, directory);
   db.close();
@@ -195,14 +195,14 @@ test('index extraction scales beyond canonical payload budgets for full stores',
     // A full store can hold thousands of blobs (5 GiB quota / 2 MiB upload ceiling),
     // far beyond the canonical-json single-payload breadth/byte budgets. The index
     // hash commits to the same canonical bytes regardless of store size.
-    db.exec('CREATE TABLE attachment_blobs (sha256, byte_size, storage_key, state)');
-    db.exec('CREATE TABLE attachments (id, blob_sha256, status)');
+    db.exec('CREATE TABLE attachment_blobs (sha256, byte_size, mime_type, storage_key, state)');
+    db.exec('CREATE TABLE attachments (id, blob_sha256, status, mime_type, byte_size)');
     const blobCount = 600;
     let totalBytes = 0;
     for (let index = 0; index < blobCount; index += 1) {
       const sha256 = createHash('sha256').update(`scale-blob-${index}`, 'utf8').digest('hex');
-      db.prepare('INSERT INTO attachment_blobs(sha256, byte_size, storage_key, state) VALUES (?,?,?,?)')
-        .run(sha256, 10 + index, objectKey(sha256), index % 2 === 0 ? 'active' : 'quarantined');
+      db.prepare('INSERT INTO attachment_blobs(sha256, byte_size, mime_type, storage_key, state) VALUES (?,?,?,?,?)')
+        .run(sha256, 10 + index, 'image/jpeg', objectKey(sha256), index % 2 === 0 ? 'active' : 'quarantined');
       totalBytes += 10 + index;
     }
     assert.throws(() => canonicalPayloadHash(Array.from({ length: blobCount }, (_, index) => index)), /exceeds maximum breadth/);
@@ -230,11 +230,11 @@ test('index is deterministic across row insertion order', () => {
     insertBlob(second, { sha256: hex256('a'), byteSize: 100, state: 'active' });
     insertBlob(second, { sha256: hex256('d'), byteSize: 400, state: 'active' });
     insertBlob(second, { sha256: hex256('c'), byteSize: 300, state: 'active' });
-    insertAttachment(second, { id: 'att-a2', blobSha256: hex256('a'), status: 'quarantined' });
-    insertAttachment(second, { id: 'att-b1', blobSha256: hex256('b'), status: 'active' });
-    insertAttachment(second, { id: 'att-c1', blobSha256: hex256('c'), status: 'tombstoned' });
-    insertAttachment(second, { id: 'att-c2', blobSha256: hex256('c'), status: 'tombstoned' });
-    insertAttachment(second, { id: 'att-a1', blobSha256: hex256('a'), status: 'active' });
+    insertAttachment(second, { id: 'att-a2', blobSha256: hex256('a'), status: 'quarantined', byteSize: 100 });
+    insertAttachment(second, { id: 'att-b1', blobSha256: hex256('b'), status: 'active', byteSize: 200 });
+    insertAttachment(second, { id: 'att-c1', blobSha256: hex256('c'), status: 'tombstoned', byteSize: 300 });
+    insertAttachment(second, { id: 'att-c2', blobSha256: hex256('c'), status: 'tombstoned', byteSize: 300 });
+    insertAttachment(second, { id: 'att-a1', blobSha256: hex256('a'), status: 'active', byteSize: 100 });
 
     const firstSnapshot = snapshotOf(first, dir, 'first.sqlite');
     const secondSnapshot = snapshotOf(second, dir, 'second.sqlite');
@@ -255,7 +255,7 @@ test('extraction reads the snapshot file not the live database', () => {
   const db = openIdentityTestDb();
   try {
     insertBlob(db, { sha256: hex256('a'), byteSize: 100, state: 'active' });
-    insertAttachment(db, { id: 'att-a1', blobSha256: hex256('a'), status: 'active' });
+    insertAttachment(db, { id: 'att-a1', blobSha256: hex256('a'), status: 'active', byteSize: 100 });
     const snapshot = snapshotOf(db, dir);
 
     // Mutate the live database after the snapshot: the post-snapshot blob must be absent.
@@ -574,6 +574,55 @@ test('malformed attachment blob reference fails closed', () => {
       'artifact_attachment_malformed',
       'malformed attachment blob reference',
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('attachment byte size or MIME inconsistency with the referenced blob fails closed before coverage can be claimed', () => {
+  const dir = tempDir();
+  try {
+    for (const mismatch of [
+      { noun: 'byte size', attachment: { byte_size: 6, mime_type: 'image/jpeg' } },
+      { noun: 'MIME type', attachment: { byte_size: 5, mime_type: 'image/png' } },
+    ] as const) {
+      const snapshot = corruptSnapshot(dir, {
+        blobRows: [{ sha256: hex256('a'), byte_size: 5, mime_type: 'image/jpeg', storage_key: objectKey(hex256('a')), state: 'active' }],
+        attachmentRows: [{ id: `att-${mismatch.noun}`, blob_sha256: hex256('a'), status: 'active', ...mismatch.attachment }],
+      });
+      assertBackupFailure(
+        () => collect(snapshot.snapshotPath, snapshot.snapshotSha256),
+        'artifact_attachment_metadata_mismatch',
+        `${mismatch.noun} mismatch`,
+      );
+      rmSync(snapshot.snapshotPath, { force: true });
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('malformed attachment byte size or MIME metadata fails closed before consistency counting', () => {
+  const dir = tempDir();
+  try {
+    for (const row of [
+      { byte_size: -1, mime_type: 'image/jpeg' },
+      { byte_size: 1.5, mime_type: 'image/jpeg' },
+      { byte_size: null, mime_type: 'image/jpeg' },
+      { byte_size: 5, mime_type: '' },
+      { byte_size: 5, mime_type: null },
+    ]) {
+      const snapshot = corruptSnapshot(dir, {
+        blobRows: [{ sha256: hex256('a'), byte_size: 5, mime_type: 'image/jpeg', storage_key: objectKey(hex256('a')), state: 'active' }],
+        attachmentRows: [{ id: 'att-malformed-metadata', blob_sha256: hex256('a'), status: 'active', ...row }],
+      });
+      assertBackupFailure(
+        () => collect(snapshot.snapshotPath, snapshot.snapshotSha256),
+        'artifact_attachment_malformed',
+        `malformed attachment metadata ${JSON.stringify(row)}`,
+      );
+      rmSync(snapshot.snapshotPath, { force: true });
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -191,13 +191,24 @@ interface AttachmentReferenceCounts {
   tombstoned: number;
 }
 
+function assertMetadataText(value: unknown, code: string, noun: string): string {
+  if (typeof value !== 'string' || value.trim().length === 0 || value.length > 512 || /[\u0000-\u001f\u007f]/.test(value)) {
+    failArtifact(code, `${noun} must be a non-empty bounded string without control characters`);
+  }
+  return value;
+}
+
 /**
  * Aggregate join over attachment_blobs/attachments. Attachment rows are validated as
  * strictly as blob rows: an unknown status or a malformed/dangling blob reference means
  * the snapshot is corrupt, and silently miscounting evidence is worse than failing.
  */
-function collectReferenceCounts(db: DatabaseSync, blobSha256Set: ReadonlySet<string>): ReadonlyMap<string, AttachmentReferenceCounts> {
-  const rows = queryRows(db, 'SELECT blob_sha256, status, COUNT(*) AS ref_count FROM attachments GROUP BY blob_sha256, status', 'attachment reference counts');
+function collectReferenceCounts(
+  db: DatabaseSync,
+  blobSha256Set: ReadonlySet<string>,
+  blobMetadata: ReadonlyMap<string, { byteSize: number; mimeType: string }>,
+): ReadonlyMap<string, AttachmentReferenceCounts> {
+  const rows = queryRows(db, 'SELECT blob_sha256, status, mime_type, byte_size FROM attachments', 'attachment reference metadata');
   const counts = new Map<string, AttachmentReferenceCounts>();
   for (const row of rows) {
     const blobSha256 = row.blob_sha256;
@@ -211,13 +222,21 @@ function collectReferenceCounts(db: DatabaseSync, blobSha256Set: ReadonlySet<str
     if (typeof status !== 'string' || !ATTACHMENT_STATUSES.has(status)) {
       failArtifact('artifact_attachment_malformed', 'attachment row status is unknown');
     }
-    const refCount = convertSqliteInteger(row.ref_count, 'artifact_attachment_malformed', 'attachment reference count must be a positive safe integer');
-    if (!Number.isSafeInteger(refCount) || (refCount as number) < 1) {
-      failArtifact('artifact_attachment_malformed', 'attachment reference count must be a positive safe integer');
+    const byteSize = convertSqliteInteger(row.byte_size, 'artifact_attachment_malformed', 'attachment row byte size must be a non-negative safe integer');
+    if (!Number.isSafeInteger(byteSize) || (byteSize as number) < 0) {
+      failArtifact('artifact_attachment_malformed', 'attachment row byte size must be a non-negative safe integer');
+    }
+    const mimeType = assertMetadataText(row.mime_type, 'artifact_attachment_malformed', 'attachment row MIME type');
+    const blob = blobMetadata.get(blobSha256)!;
+    if ((byteSize as number) !== blob.byteSize) {
+      failArtifact('artifact_attachment_metadata_mismatch', 'attachment row byte size does not match the referenced attachment blob byte size');
+    }
+    if (mimeType !== blob.mimeType) {
+      failArtifact('artifact_attachment_metadata_mismatch', 'attachment row MIME type does not match the referenced attachment blob MIME type');
     }
     const entry = counts.get(blobSha256) ?? { referenced: 0, tombstoned: 0 };
-    entry.referenced += refCount as number;
-    if (status === 'tombstoned') entry.tombstoned += refCount as number;
+    entry.referenced += 1;
+    if (status === 'tombstoned') entry.tombstoned += 1;
     if (!Number.isSafeInteger(entry.referenced) || !Number.isSafeInteger(entry.tombstoned)) {
       failArtifact('artifact_attachment_malformed', 'attachment reference counts overflow the safe integer range');
     }
@@ -416,15 +435,18 @@ export function collectAttachmentArtifactIndexFromSnapshot(input: AttachmentArti
   const snapshotDb = openSnapshotReadOnly(snapshotPath);
   try {
     assertRequiredTablesPresent(snapshotDb);
-    const blobRows = queryRows(snapshotDb, 'SELECT sha256, byte_size, storage_key, state FROM attachment_blobs', 'blob index');
+    const blobRows = queryRows(snapshotDb, 'SELECT sha256, byte_size, mime_type, storage_key, state FROM attachment_blobs', 'blob index');
+    const blobMetadata = new Map<string, { byteSize: number; mimeType: string }>();
     const baseRefs = sortArtifactBlobRefs(blobRows.map((row) => {
       const byteSize = convertSqliteInteger(row.byte_size, 'artifact_blob_malformed', 'backup artifact blob byte size must be a non-negative safe integer');
-      const ref = validateArtifactBlobRow({ sha256: row.sha256, byteSize, state: row.state });
+      const ref = validateArtifactBlobRow({ sha256: row.sha256, byteSize, state: row.state, referencedAttachmentCount: 0, tombstonedAttachmentCount: 0 });
+      const mimeType = assertMetadataText(row.mime_type, 'artifact_blob_malformed', 'attachment blob MIME type');
       assertCanonicalStorageKey(row.storage_key, ref.sha256);
+      blobMetadata.set(ref.sha256, { byteSize: ref.byteSize, mimeType });
       return ref;
     }));
     const blobSha256Set = new Set(baseRefs.map((ref) => ref.sha256));
-    const referenceCounts = collectReferenceCounts(snapshotDb, blobSha256Set);
+    const referenceCounts = collectReferenceCounts(snapshotDb, blobSha256Set, blobMetadata);
     const blobs: AttachmentBackupBlobRef[] = baseRefs.map((ref) => {
       const counts = referenceCounts.get(ref.sha256) ?? { referenced: 0, tombstoned: 0 };
       return {

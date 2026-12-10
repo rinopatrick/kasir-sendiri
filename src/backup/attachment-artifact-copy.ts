@@ -9,6 +9,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  statfsSync,
   unlinkSync,
   writeFileSync,
   type Stats,
@@ -24,6 +25,7 @@ import {
 } from '../lib/local-paths.ts';
 import { failArtifact } from './artifact-provider.ts';
 import {
+  canonicalAttachmentArtifactIndexJson,
   validateAttachmentArtifactIndex,
   type AttachmentArtifactIndex,
   type AttachmentBackupBlobRef,
@@ -558,12 +560,60 @@ function copyOneVerifiedArtifact(blobsPath: string, blob: AttachmentBackupBlobRe
   return verifyCopiedArtifact(blobsPath, destination, blob);
 }
 
+/**
+ * Conservative lower-bound allocation for directory entries, hard-link metadata,
+ * and filesystem block round-up. Attachment payload bytes and canonical index bytes
+ * are counted separately. The check requires strictly more free space than this
+ * lower bound because exact filesystem metadata allocation is platform-dependent.
+ */
+export const ARTIFACT_COPY_FILESYSTEM_RESERVE_BYTES = 64 * 1024;
+
+/** Conservative byte requirement for copying one validated artifact index. */
+export function artifactCopyRequiredBytes(input: unknown): number {
+  const index = validateAttachmentArtifactIndex(input);
+  const required = index.totalBytes + Buffer.byteLength(canonicalAttachmentArtifactIndexJson(index), 'utf8') + ARTIFACT_COPY_FILESYSTEM_RESERVE_BYTES;
+  if (!Number.isSafeInteger(required)) {
+    failArtifact('artifact_copy_space_overflow', 'artifact copy space requirement overflowed the safe integer range');
+  }
+  return required;
+}
+
+/**
+ * Free-space gate. `null` means the platform cannot provide a trustworthy free-space
+ * measurement and therefore fails closed for this local-first portable flow. Equality
+ * also fails: the requirement is a lower bound, not an exact allocation proof.
+ */
+export function assertArtifactCopySpaceAvailable(input: { requiredBytes: number; availableBytes: bigint | null }): void {
+  if (!Number.isSafeInteger(input?.requiredBytes) || input.requiredBytes < 0) {
+    failArtifact('artifact_copy_space_overflow', 'artifact copy required bytes must be a non-negative safe integer');
+  }
+  if (input.availableBytes === null) {
+    failArtifact('artifact_copy_free_space_unavailable', 'artifact copy destination free space cannot be measured on this filesystem; copy is refused rather than guessing');
+  }
+  if (input.availableBytes <= BigInt(input.requiredBytes)) {
+    failArtifact('artifact_copy_insufficient_space', 'artifact copy destination does not have enough free space for payload bytes, canonical index bytes, and conservative filesystem metadata reserve');
+  }
+}
+
+function availableFilesystemBytes(path: string): bigint | null {
+  try {
+    const stats = statfsSync(path, { bigint: true });
+    return stats.bavail * stats.bsize;
+  } catch {
+    return null;
+  }
+}
+
 /** Contract-compatible verified copier for the attachment-external-bytes artifact set. */
 export function copyVerifiedBytes(input: CopyVerifiedBytesInput): CopyVerifiedBytesResult {
   const copyInput = validateCopyInput(input);
   const index = validateAttachmentArtifactIndex(copyInput.index);
   const sourceLayout = resolveSourceLayout(copyInput.sourceRoot);
   const artifactRoot = prepareArtifactRoot(copyInput.artifactDirectory);
+  assertArtifactCopySpaceAvailable({
+    requiredBytes: artifactCopyRequiredBytes(index),
+    availableBytes: availableFilesystemBytes(artifactRoot),
+  });
   const blobsPath = prepareContainedChildDirectory(artifactRoot, 'blobs');
   const quarantinedByteSizes = new Set(
     index.blobs

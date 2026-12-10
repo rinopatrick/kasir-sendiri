@@ -37,8 +37,8 @@ function sha256(bytes: Uint8Array | string): string {
 }
 function artifactManifest(createdAt: string): BackupArtifactSetManifest {
   const blobs = [
-    { sha256: '1'.repeat(64), byteSize: 3, state: 'active' as const },
-    { sha256: '2'.repeat(64), byteSize: 5, state: 'quarantined' as const },
+    { sha256: '1'.repeat(64), byteSize: 3, state: 'active' as const, referencedAttachmentCount: 0, tombstonedAttachmentCount: 0 },
+    { sha256: '2'.repeat(64), byteSize: 5, state: 'quarantined' as const, referencedAttachmentCount: 0, tombstonedAttachmentCount: 0 },
   ];
   return {
     artifactSetId: 'attachment-external-bytes',
@@ -51,7 +51,7 @@ function artifactManifest(createdAt: string): BackupArtifactSetManifest {
     blobIndexSha256: canonicalPayloadHash(blobs),
     blobs,
     createdAt,
-    encryptionPosture: 'same_as_parent_backup_package',
+    encryptionPosture: 'plaintext_internal_protected_root_only',
     authenticityPosture: 'signed_by_parent_manifest',
     provenancePosture: 'anchored_with_parent_manifest',
     malwareScanPosture: 'not_scanned_opaque_evidence_no_safety_claim',

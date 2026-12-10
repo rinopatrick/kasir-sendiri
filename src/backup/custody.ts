@@ -199,6 +199,9 @@ function chainBreak(eventId: number, eventCount: number, reason: string): Backup
  */
 export function verifyBackupCustodyChain(db: DatabaseSync, backupId: string): BackupCustodyChainVerification {
   const rows = db.prepare('SELECT * FROM backup_custody_events WHERE backup_id=? ORDER BY id ASC').all(backupId) as unknown as CustodyEventRow[];
+  if (rows.length === 0) {
+    return { result: 'fail', eventCount: 0, firstBreakEventId: null, reason: 'custody chain is missing its genesis evidence' };
+  }
   let previousEventHash: string | null = null;
   for (const [index, row] of rows.entries()) {
     if (!HEX_64.test(row.event_hash)) {

@@ -153,7 +153,7 @@ function createBackupFixture(coverage: 'verified' | 'interface-only' | 'none'): 
     const artifactProviders = coverage === 'verified'
       ? [createAttachmentArtifactProvider({ sourceRoot: fixture.storage.rootPath, storeFingerprint: STORE_FINGERPRINT })]
       : coverage === 'interface-only'
-        ? [createAttachmentArtifactManifestProvider(fixture.db, { storeFingerprint: STORE_FINGERPRINT })]
+        ? [createAttachmentArtifactManifestProvider({ storeFingerprint: STORE_FINGERPRINT })]
         : undefined;
     const backup = createProtectedBackup(fixture.db, fixture.owner, {
       backupRoot: fixture.backupRoot,
@@ -206,28 +206,39 @@ function copiedBlobPath(fixture: BackupCopyFixture, copyDirectory: string, sha25
   return join(copiedArtifactDirectory(fixture, copyDirectory), 'blobs', sha256.slice(0, 2), sha256);
 }
 
-function expectedCompleteCopyBytes(fixture: BackupCopyFixture, copyDirectory: string): number {
-  const payloadBytes = readFileSync(join(copyDirectory, `${fixture.backup.id}.ksbrpkg`)).byteLength;
-  const manifestBytes = readFileSync(join(copyDirectory, `${fixture.backup.id}.manifest.v2.json`)).byteLength;
-  const signatureBytes = readFileSync(join(copyDirectory, `${fixture.backup.id}.sig`)).byteLength;
-  const indexBytes = readFileSync(join(copiedArtifactDirectory(fixture, copyDirectory), 'index.json')).byteLength;
-  const blobBytes = fixture.seeded.reduce((total, blob) => total + blob.bytes.byteLength, 0);
-  return payloadBytes + manifestBytes + signatureBytes + indexBytes + blobBytes;
-}
 
-test('a complete protected copy package verifies database payload manifest signature and attachment artifacts as one unit', () => {
+test('internally consistent raw plaintext artifact tree is rejected as a portable copy package', () => {
   const fixture = createBackupFixture('verified');
   try {
     const copyDirectory = stageCopyPackage(fixture);
     const result = verifyCopy(fixture, copyDirectory);
-    assert.equal(result.result, 'pass');
+    assert.equal(result.result, 'fail');
     assert.equal(result.payloadHashMatch, true);
     assert.equal(result.manifestHashMatch, true);
     assert.equal(result.signatureValid, true);
     assert.equal(result.artifactScanResult, 'pass');
-    assert.equal(result.packageFileCount, 3 + 1 + fixture.seeded.length);
-    assert.equal(result.packageBytes, expectedCompleteCopyBytes(fixture, copyDirectory));
-    assert.equal(result.reason, null);
+    assert.match(String(result.reason), /plaintext|internal-only|portable|encrypt/i);
+    assert.equal(result.packageFileCount, null, 'failed portable verification must not report verified package accounting');
+    assert.equal(result.packageBytes, null, 'failed portable verification must not report verified package accounting');
+  } finally {
+    closeFixture(fixture);
+  }
+});
+
+
+test('internal plaintext artifact verification can still pass inside the protected package without portable copy approval', () => {
+  const fixture = createBackupFixture('verified');
+  try {
+    const copyDirectory = stageCopyPackage(fixture);
+    const copyResult = verifyCopy(fixture, copyDirectory);
+    assert.equal(copyResult.result, 'fail', 'raw plaintext copy-package bytes remain a closed portable contract');
+    assert.equal(copyResult.artifactScanResult, 'pass', 'internal plaintext artifact consistency remains separately diagnostic');
+    const authenticity = verifyProtectedBackupAuthenticity(fixture.db, fixture.owner, fixture.backup.id, {
+      catalogPath: fixture.catalogPath,
+      signer: fixture.signer,
+    });
+    assert.equal(authenticity.result, 'pass', 'internal plaintext verification remains valid inside the protected package');
+    assert.equal(authenticity.artifactScanResult, 'pass');
   } finally {
     closeFixture(fixture);
   }

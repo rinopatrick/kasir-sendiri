@@ -867,6 +867,8 @@ export interface BackupArtifactBlobRef {
   sha256: string;
   byteSize: number;
   state: 'active' | 'quarantined';
+  referencedAttachmentCount: number;
+  tombstonedAttachmentCount: number;
 }
 export interface BackupArtifactSetManifest {
   artifactSetId: 'attachment-external-bytes';
@@ -879,7 +881,7 @@ export interface BackupArtifactSetManifest {
   blobIndexSha256: string;
   blobs?: readonly BackupArtifactBlobRef[];
   createdAt: string;
-  encryptionPosture: 'same_as_parent_backup_package';
+  encryptionPosture: 'plaintext_internal_protected_root_only';
   authenticityPosture: 'signed_by_parent_manifest';
   provenancePosture: 'anchored_with_parent_manifest';
   copyCustody: {
@@ -890,7 +892,7 @@ export interface BackupArtifactSetManifest {
 }
 export interface BackupArtifactProvider {
   artifactSetId: 'attachment-external-bytes';
-  collectManifest(input: { installationId: string; createdAt: string }): BackupArtifactSetManifest;
+  collectManifest(input: { installationId: string; createdAt: string; snapshotPath: string; databaseSnapshotSha256: string }): BackupArtifactSetManifest;
 }
 export interface BackupManifestV2 {
   formatVersion: 2;
@@ -1053,6 +1055,8 @@ export interface BackupArtifactBlobRef {
   sha256: string;
   byteSize: number;
   state: 'active' | 'quarantined';
+  referencedAttachmentCount: number;
+  tombstonedAttachmentCount: number;
 }
 export interface BackupArtifactSetManifest {
   artifactSetId: 'attachment-external-bytes';
@@ -1065,7 +1069,7 @@ export interface BackupArtifactSetManifest {
   blobIndexSha256: string;
   blobs?: readonly BackupArtifactBlobRef[];
   createdAt: string;
-  encryptionPosture: 'same_as_parent_backup_package';
+  encryptionPosture: 'plaintext_internal_protected_root_only';
   authenticityPosture: 'signed_by_parent_manifest';
   provenancePosture: 'anchored_with_parent_manifest';
   copyCustody: {
@@ -1076,7 +1080,7 @@ export interface BackupArtifactSetManifest {
 }
 export interface BackupArtifactProvider {
   artifactSetId: 'attachment-external-bytes';
-  collectManifest(input: { installationId: string; createdAt: string }): BackupArtifactSetManifest;
+  collectManifest(input: { installationId: string; createdAt: string; snapshotPath: string; databaseSnapshotSha256: string }): BackupArtifactSetManifest;
 }
 export function createAttachmentArtifactManifestProvider(db: DatabaseSync, input: {
   storeFingerprint: string;

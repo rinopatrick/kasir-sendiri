@@ -5,7 +5,7 @@ Dokumen ini memungkinkan SESI APAPUN (laptop baru, VPS, agent baru) melanjutkan 
 ## State terkini
 
 - **main**: `b175aae`+ (selalu `git fetch` + cek `git log`)
-- **Schema**: v19+ | **Tests**: 1337/1337 hijau | **Verifikasi**: `npm run verify` (`npm ci` dulu di clone baru)
+- **Schema**: v19+ | **Tests**: 1444/1444 hijau | **Verifikasi**: `npm run verify` (`npm ci` dulu di clone baru)
 - **Browser-quality**: SIGNOFF (docs/reviews/browser-qa-reaudit-r2-2026-12.md)
 - Repo canonical: GitHub `rinopatrick/kasir-sendiri`. Semua decisions di `docs/decisions/` authoritative.
 
@@ -18,7 +18,7 @@ Dokumen ini memungkinkan SESI APAPUN (laptop baru, VPS, agent baru) melanjutkan 
 | ~~`feat/exact-money-em6`~~ | SUDAH TERINTEGRASI ke main (capability dormant, tanpa migration) | selesai |
 | ~~`feat/exact-money-em7`~~ | SUDAH TERINTEGRASI ke main (rebuild capability dormant, non-final v902) | selesai |
 
-UPDATE 2026-12-09: backup protected path + EM-6 + R4 scale harness + EM-7 merged. Tidak ada lane WIP tersisa. Full-scale evidence: 10k items/500 customers/100k sales, dataset hash `6915223926dbc9239b366611aa09736fe713cd76dd087d090d50cdf72ea49254`, protected v2 backup 8.868s + verify 1.051s + drill 14.273s all pass; operational write rehearsal covers drawer, exact cash/mixed-credit sale, idempotent replay/conflict, receivable payment, 4 concurrent transfers, approval-backed opname posting. Wave berikutnya: attachment backup integration (UNBLOCKED) + adversarial round 5; EM-8/9/10 tetap serial eksklusif setelahnya.
+UPDATE 2026-12-09: backup protected path + EM-6 + R4 scale harness + EM-7 + attachment backup integration merged. Tidak ada lane WIP tersisa. Full-scale evidence: 10k items/500 customers/100k sales, dataset hash `6915223926dbc9239b366611aa09736fe713cd76dd087d090d50cdf72ea49254`, protected v2 backup 8.868s + verify 1.051s + drill 14.273s all pass; operational write rehearsal covers drawer, exact cash/mixed-credit sale, idempotent replay/conflict, receivable payment, 4 concurrent transfers, approval-backed opname posting. Wave berikutnya: adversarial round 5; EM-8/9/10 tetap serial eksklusif setelahnya.
 
 **Resume procedure per lane**: evaluasi branch tip vs intent, lanjutkan atau redispatch. JANGAN merge tanpa `npm run verify` hijau + cek tidak ada untracked/dirty deliverable (lesson pola lupa-commit).
 
@@ -28,10 +28,9 @@ UPDATE 2026-12-09: backup protected path + EM-6 + R4 scale harness + EM-7 merged
 
 ## Antrian wave (terdefinisi)
 
-1. **Attachment backup integration** — plan: `docs/design/attachment-backup-integration-plan.md` — TUNGGU backup protected path final
-2. **Adversarial round 5** setelah fix wave r4 masuk
-3. **EM-8/9/10** serial, integrasi eksklusif
-4. Drill evidence final: restore drill + power-loss rehearsal
+1. **Adversarial round 5** setelah fix wave r4 masuk
+2. **EM-8/9/10** serial, integrasi eksklusif
+3. Drill evidence final: restore drill + power-loss rehearsal
 
 ## Lane dispatch template (t3)
 

@@ -37,8 +37,8 @@ function sha256(bytes: Uint8Array | string): string {
 }
 function artifactManifest(createdAt: string): BackupArtifactSetManifest {
   const blobs = [
-    { sha256: '1'.repeat(64), byteSize: 3, state: 'active' as const },
-    { sha256: '2'.repeat(64), byteSize: 5, state: 'quarantined' as const },
+    { sha256: '1'.repeat(64), byteSize: 3, state: 'active' as const, referencedAttachmentCount: 0, tombstonedAttachmentCount: 0 },
+    { sha256: '2'.repeat(64), byteSize: 5, state: 'quarantined' as const, referencedAttachmentCount: 0, tombstonedAttachmentCount: 0 },
   ];
   return {
     artifactSetId: 'attachment-external-bytes',
@@ -51,9 +51,10 @@ function artifactManifest(createdAt: string): BackupArtifactSetManifest {
     blobIndexSha256: canonicalPayloadHash(blobs),
     blobs,
     createdAt,
-    encryptionPosture: 'same_as_parent_backup_package',
+    encryptionPosture: 'plaintext_internal_protected_root_only',
     authenticityPosture: 'signed_by_parent_manifest',
     provenancePosture: 'anchored_with_parent_manifest',
+    malwareScanPosture: 'not_scanned_opaque_evidence_no_safety_claim',
     copyCustody: { inheritsParentCustody: true, custodyEventsRequired: true },
     copyStatus: 'interface_only_not_copied',
   };
@@ -138,6 +139,19 @@ test('manifest v2 has stable canonical serialization exact shape validation and 
     ...withArtifact,
     artifactSets: [{ ...artifact, blobIndexSha256: '0'.repeat(64) }],
   })), /hash|index/i);
+  const { malwareScanPosture: _omittedMalwarePosture, ...artifactWithoutMalwarePosture } = artifact;
+  assert.throws(() => parseBackupManifestV2(serializeBackupManifestV2({
+    ...withArtifact,
+    artifactSets: [artifactWithoutMalwarePosture],
+  })), /unknown|missing|malware|posture/i);
+  assert.throws(() => parseBackupManifestV2(serializeBackupManifestV2({
+    ...withArtifact,
+    artifactSets: [{ ...artifact, malwareScanPosture: 'scanned_safe' }],
+  })), /malware|posture|unsupported/i);
+  assert.throws(() => parseBackupManifestV2(serializeBackupManifestV2({
+    ...withArtifact,
+    artifactSets: [{ ...artifact, copyStatus: 'verified' }],
+  })), /interface-only|copied|verified|coverage/i);
 });
 
 test('Ed25519 signing uses canonical payload bytes and wrong key mutation or malformed signature fails', () => {

@@ -4,6 +4,10 @@ export interface BackupArtifactBlobRef {
   sha256: string;
   byteSize: number;
   state: 'active' | 'quarantined';
+  /** Snapshot count of attachment rows that reference this blob. */
+  referencedAttachmentCount: number;
+  /** Snapshot count of tombstoned attachment rows that reference this blob; this is a subset of referencedAttachmentCount. */
+  tombstonedAttachmentCount: number;
 }
 export interface BackupArtifactSetManifest {
   artifactSetId: 'attachment-external-bytes';
@@ -16,18 +20,28 @@ export interface BackupArtifactSetManifest {
   blobIndexSha256: string;
   blobs?: readonly BackupArtifactBlobRef[];
   createdAt: string;
-  encryptionPosture: 'same_as_parent_backup_package';
+  encryptionPosture: 'plaintext_internal_protected_root_only';
   authenticityPosture: 'signed_by_parent_manifest';
   provenancePosture: 'anchored_with_parent_manifest';
+  malwareScanPosture: 'not_scanned_opaque_evidence_no_safety_claim';
   copyCustody: {
     inheritsParentCustody: true;
     custodyEventsRequired: true;
   };
   copyStatus: 'interface_only_not_copied' | 'copied' | 'verified';
 }
+export interface BackupArtifactProviderInput {
+  installationId: string;
+  createdAt: string;
+  /** Read-only SQLite snapshot path and committed hash for snapshot-derived artifact metadata. */
+  snapshotPath: string;
+  databaseSnapshotSha256: string;
+  /** Per-backup, per-artifact-set local artifact directory. Providers must never persist this path in manifests. */
+  artifactDirectory: string;
+}
 export interface BackupArtifactProvider {
   artifactSetId: 'attachment-external-bytes';
-  collectManifest(input: { installationId: string; createdAt: string }): BackupArtifactSetManifest;
+  collectManifest(input: BackupArtifactProviderInput): BackupArtifactSetManifest;
 }
 export interface BackupManifestV2 {
   formatVersion: 2;
@@ -65,8 +79,8 @@ const COPY_STATUS: ReadonlySet<BackupArtifactSetManifest['copyStatus']> = new Se
 const MANIFEST_KEYS = ['appVersion', 'artifactCoverage', 'artifactSets', 'authenticity', 'backupId', 'backupSequence', 'copyCustody', 'createdAt', 'encryption', 'formatVersion', 'installationId', 'kind', 'payloadBytes', 'payloadSha256', 'schemaVersion', 'snapshotBytes', 'snapshotSha256'];
 const ENCRYPTION_KEYS = ['algorithm', 'recipientKeyFingerprint', 'recoveryKeyEpochId'];
 const AUTHENTICITY_KEYS = ['signatureAlgorithm', 'signedManifestSha256', 'signingKeyEpochId', 'signingKeyFingerprint'];
-const ARTIFACT_KEYS = ['artifactSetId', 'authenticityPosture', 'blobCount', 'blobIndexSha256', 'copyCustody', 'copyStatus', 'createdAt', 'encryptionPosture', 'formatVersion', 'installationId', 'provenancePosture', 'storeFormatVersion', 'storeFingerprint', 'totalBytes'];
-const ARTIFACT_BLOB_KEYS = ['byteSize', 'sha256', 'state'];
+const ARTIFACT_KEYS = ['artifactSetId', 'authenticityPosture', 'blobCount', 'blobIndexSha256', 'copyCustody', 'copyStatus', 'createdAt', 'encryptionPosture', 'formatVersion', 'installationId', 'malwareScanPosture', 'provenancePosture', 'storeFormatVersion', 'storeFingerprint', 'totalBytes'];
+const ARTIFACT_BLOB_KEYS = ['byteSize', 'referencedAttachmentCount', 'sha256', 'state', 'tombstonedAttachmentCount'];
 
 function fail(message: string): never {
   throw new Error(`backup manifest ${message}`);
@@ -109,10 +123,17 @@ function literal<T extends string>(value: unknown, allowed: ReadonlySet<T>, noun
 function validateBlobRef(value: unknown): BackupArtifactBlobRef {
   if (!isObject(value)) fail('artifact blob ref must be an object');
   exactKeys(value, ARTIFACT_BLOB_KEYS, 'artifact blob ref');
+  const referencedAttachmentCount = byteCount(value.referencedAttachmentCount, 'artifact referenced attachment count');
+  const tombstonedAttachmentCount = byteCount(value.tombstonedAttachmentCount, 'artifact tombstoned attachment count');
+  if (tombstonedAttachmentCount > referencedAttachmentCount) {
+    fail('artifact tombstoned attachment count cannot exceed referenced attachment count');
+  }
   return {
     sha256: hex64(value.sha256, 'artifact blob sha256'),
     byteSize: byteCount(value.byteSize, 'artifact blob byte size'),
     state: literal(value.state, new Set<'active' | 'quarantined'>(['active', 'quarantined']), 'artifact blob state'),
+    referencedAttachmentCount,
+    tombstonedAttachmentCount,
   };
 }
 export function validateBackupArtifactSetManifest(input: unknown): BackupArtifactSetManifest {
@@ -159,9 +180,10 @@ export function validateBackupArtifactSetManifest(input: unknown): BackupArtifac
     blobIndexSha256: hex64(input.blobIndexSha256, 'artifact blob index hash'),
     ...(blobs === undefined ? {} : { blobs }),
     createdAt: isoTime(input.createdAt, 'artifact createdAt'),
-    encryptionPosture: literal(input.encryptionPosture, new Set(['same_as_parent_backup_package']), 'artifact encryption posture'),
+    encryptionPosture: literal(input.encryptionPosture, new Set(['plaintext_internal_protected_root_only']), 'artifact encryption posture'),
     authenticityPosture: literal(input.authenticityPosture, new Set(['signed_by_parent_manifest']), 'artifact authenticity posture'),
     provenancePosture: literal(input.provenancePosture, new Set(['anchored_with_parent_manifest']), 'artifact provenance posture'),
+    malwareScanPosture: literal(input.malwareScanPosture, new Set(['not_scanned_opaque_evidence_no_safety_claim']), 'artifact malware scan posture'),
     copyCustody: { inheritsParentCustody: true, custodyEventsRequired: true },
     copyStatus: literal(input.copyStatus, COPY_STATUS, 'artifact copy status'),
   };
@@ -190,6 +212,13 @@ export function validateBackupManifestV2(input: unknown): BackupManifestV2 {
   }
   if (artifactSets.some((artifact) => artifact.copyStatus !== 'verified') && coverage === 'database_plus_external_bytes') {
     fail('external byte coverage requires every artifact set to be verified');
+  }
+  if (artifactSets.some((artifact) => artifact.copyStatus !== 'interface_only_not_copied') && coverage === 'database_plus_interface_manifest_only') {
+    fail('interface-only artifact coverage cannot contain copied or verified artifact claims');
+  }
+  for (const artifact of artifactSets) {
+    if (artifact.installationId !== input.installationId) fail('artifact installation id does not match the parent manifest');
+    if (artifact.createdAt !== input.createdAt) fail('artifact creation timestamp does not match the parent manifest');
   }
   return {
     formatVersion: input.formatVersion === 2 ? 2 : fail('formatVersion must be 2'),

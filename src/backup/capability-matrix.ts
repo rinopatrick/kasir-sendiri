@@ -6,7 +6,7 @@ import { isBackupServiceActor, type BackupServiceActorId } from './service-actor
 export type BackupCapability =
   | 'automatic_create' | 'manual_create' | 'read_metadata' | 'verify' | 'drill'
   | 'copy_tracked_local' | 'write_approved_encrypted_copy' | 'retention_hold'
-  | 'export_bytes' | 'restore' | 'remote_restore';
+  | 'export_bytes' | 'restore' | 'remote_restore' | 'retire_package';
 
 export class BackupCapabilityError extends Error {
   readonly code: string;
@@ -24,7 +24,7 @@ function fail(code: string, message: string): never {
 const BACKUP_CAPABILITIES: readonly BackupCapability[] = Object.freeze([
   'automatic_create', 'manual_create', 'read_metadata', 'verify', 'drill',
   'copy_tracked_local', 'write_approved_encrypted_copy', 'retention_hold',
-  'export_bytes', 'restore', 'remote_restore',
+  'export_bytes', 'restore', 'remote_restore', 'retire_package',
 ]);
 
 const SERVICE_CAPABILITIES: Readonly<Record<BackupServiceActorId, ReadonlySet<BackupCapability>>> = Object.freeze({
@@ -41,6 +41,7 @@ const HUMAN_PERMISSION_BY_CAPABILITY = {
   write_approved_encrypted_copy: 'backup.copy',
   retention_hold: 'backup.retention_hold',
   restore: 'backup.restore',
+  retire_package: 'backup.retire',
 } as const;
 
 const LOCAL_ONLY_CAPABILITIES: ReadonlySet<BackupCapability> = new Set<BackupCapability>([
@@ -48,6 +49,7 @@ const LOCAL_ONLY_CAPABILITIES: ReadonlySet<BackupCapability> = new Set<BackupCap
   'copy_tracked_local',
   'write_approved_encrypted_copy',
   'restore',
+  'retire_package',
 ]);
 
 function assertKnownCapability(capability: BackupCapability): void {
@@ -106,8 +108,8 @@ function assertHumanBackupCapability(
   if (permission === undefined) fail('unknown_backup_capability', `unknown backup capability: ${String(capability)}`);
   const access = requireCapability(db, actor, permission, { locationId: null });
   if (!access.allowed) fail('permission_denied', `${permission}: ${access.reason}`);
-  if (capability === 'retention_hold' && !hasOwnerRole(db, actor)) {
-    fail('owner_required', 'backup retention/investigation hold is owner-only');
+  if ((capability === 'retention_hold' || capability === 'retire_package') && !hasOwnerRole(db, actor)) {
+    fail('owner_required', `backup capability ${capability} is owner-only even when the exact permission is delegated`);
   }
   if (capability === 'write_approved_encrypted_copy') assertApprovedDestination(db, context);
 }

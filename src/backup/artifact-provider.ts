@@ -1,4 +1,3 @@
-import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import type { BackupArtifactBlobRef } from './manifest.ts';
 import { BackupError } from './service.ts';
 
@@ -32,7 +31,22 @@ export function validateArtifactBlobRow(input: unknown): BackupArtifactBlobRef {
   if (typeof state !== 'string' || !BLOB_STATES.has(state as BackupArtifactBlobRef['state'])) {
     failArtifact('artifact_blob_malformed', 'backup artifact blob state is unknown');
   }
-  return { sha256: sha256 as string, byteSize: byteSize as number, state: state as BackupArtifactBlobRef['state'] };
+  const referencedAttachmentCount = input.referencedAttachmentCount;
+  const tombstonedAttachmentCount = input.tombstonedAttachmentCount;
+  if (!Number.isSafeInteger(referencedAttachmentCount) || (referencedAttachmentCount as number) < 0
+    || !Number.isSafeInteger(tombstonedAttachmentCount) || (tombstonedAttachmentCount as number) < 0) {
+    failArtifact('artifact_blob_malformed', 'backup artifact blob attachment reference counts must be non-negative safe integers');
+  }
+  if ((tombstonedAttachmentCount as number) > (referencedAttachmentCount as number)) {
+    failArtifact('artifact_blob_malformed', 'tombstoned attachment count cannot exceed total attachment reference count');
+  }
+  return {
+    sha256: sha256 as string,
+    byteSize: byteSize as number,
+    state: state as BackupArtifactBlobRef['state'],
+    referencedAttachmentCount: referencedAttachmentCount as number,
+    tombstonedAttachmentCount: tombstonedAttachmentCount as number,
+  };
 }
 
 /** Canonical ordering: ascending by sha256 in UTF-16 code unit order (byte order for lowercase hex). */
@@ -44,15 +58,6 @@ export function sortArtifactBlobRefs(blobs: readonly BackupArtifactBlobRef[]): B
     }
   }
   return sorted;
-}
-
-/**
- * Hash-of-index: SHA-256 over the canonical JSON array of per-blob
- * `{sha256, byteSize, state}` refs sorted by sha256. This is the only commitment
- * production manifests carry; blob refs themselves are embedded only for small/test fixtures.
- */
-export function canonicalArtifactBlobIndexSha256(sortedBlobs: readonly BackupArtifactBlobRef[]): string {
-  return canonicalPayloadHash(sortedBlobs.map((blob) => ({ sha256: blob.sha256, byteSize: blob.byteSize, state: blob.state })));
 }
 
 export function sumArtifactTotalBytes(blobs: readonly BackupArtifactBlobRef[]): number {

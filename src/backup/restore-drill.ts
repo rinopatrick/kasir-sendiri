@@ -1,5 +1,5 @@
 import { copyFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { assertBackupCapability } from './capability-matrix.ts';
@@ -8,7 +8,9 @@ import { decryptSnapshotBytes } from './crypto-envelope.ts';
 import { parseBackupManifestV2 } from './manifest.ts';
 import { canonicalJson } from '../lib/canonical-json.ts';
 import { createHash } from 'node:crypto';
-import { verifyProtectedBackupAuthenticity, withEvidenceTransaction, writeProtectedAudit } from './protected-service.ts';
+import { scanProtectedArtifactSets, verifyProtectedBackupAuthenticity, withEvidenceTransaction, writeProtectedAudit } from './protected-service.ts';
+import { parseAttachmentArtifactIndex } from './attachment-artifact-index.ts';
+import { restoreToScratch } from './attachment-artifact-restore.ts';
 import type { ActorContext } from '../identity/types.ts';
 import type { BackupSigner } from './signing.ts';
 import { SCHEMA_VERSION } from '../db/schema.ts';
@@ -116,7 +118,8 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
     result.completedAt = nowIso();
     result.durationMs = Date.now() - startedMs;
     const hardFailure = [result.scratchRestoreResult, result.integrityCheckResult, result.semanticSmokeResult, result.continuityEnforcementResult, result.negativeTamperResult].includes('fail')
-      || result.artifactScanResult === 'fail';
+      || result.artifactScanResult === 'fail'
+      || result.failureReason !== null;
     result.status = result.authenticityResult === 'blocked' ? 'blocked' : result.authenticityResult === 'pass' && !hardFailure ? 'pass' : 'fail';
     try { rmSync(scratch, { recursive: true, force: true }); evidence.scratchCleanup = 'pass'; } catch { evidence.scratchCleanup = 'warning_cleanup_failed'; }
     insertEvidence(db, actor, result, semanticCounts, evidence);
@@ -125,6 +128,12 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
   try {
     const verification = verifyProtectedBackupAuthenticity(db, actor, backupId, { catalogPath: options.catalogPath, signer: options.signer });
     result.authenticityResult = verification.result;
+    // A failing artifact scan is diagnostic even when the parent authenticity gate
+    // stops the drill. A passing package scan is not promoted here: in the drill
+    // result `pass` is reserved for the later scratch-index/byte restoration proof.
+    if (verification.artifactScanResult === 'fail' || verification.artifactScanResult === 'skipped_interface_only') {
+      result.artifactScanResult = verification.artifactScanResult;
+    }
     if (verification.result !== 'pass') {
       result.failureReason = verification.reason ?? 'protected authenticity verification did not pass';
       return finish();
@@ -134,6 +143,28 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
       result.failureReason = 'protected payload metadata is missing';
       return finish();
     }
+
+    const externalByteCoverage = manifest.artifactCoverage === 'database_plus_external_bytes';
+    if (manifest.artifactCoverage === 'database_plus_interface_manifest_only') {
+      result.artifactScanResult = 'skipped_interface_only';
+      evidence.attachmentArtifactRestore = { status: 'skipped_interface_only', byteCoverage: false };
+    } else if (manifest.artifactCoverage === 'database_only_no_external_bytes_claimed') {
+      result.artifactScanResult = 'pass';
+      evidence.attachmentArtifactRestore = { status: 'not_applicable_database_only', byteCoverage: false };
+    } else {
+      // Parent authenticity/signature has passed. Before any plaintext scratch
+      // database work, re-check the manifest-bound artifact index and bytes as a
+      // separate gate. A second scan is intentional: it closes the mutation window
+      // between authenticity verification and scratch restoration without turning
+      // opaque evidence into a malware-safety claim.
+      const artifactScan = scanProtectedArtifactSets(manifest, protection.payload_path, backupId);
+      if (artifactScan.artifactScanResult !== 'pass') {
+        result.artifactScanResult = 'fail';
+        result.failureReason = artifactScan.reason ?? 'attachment artifact index or byte verification failed before scratch restore';
+        return finish();
+      }
+    }
+
     const packageCopy = join(scratch, `${backupId}.ksbrpkg`);
     copyFileSync(canonicalExistingLocalPath(protection.payload_path), packageCopy);
     result.packageFormatProved = packageCopy.endsWith('.ksbrpkg');
@@ -163,8 +194,53 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
     } finally {
       scratchDb.close();
     }
+    let artifactRestoreFailure: string | null = null;
+    if (externalByteCoverage) {
+      try {
+        const artifact = manifest.artifactSets[0];
+        if (!artifact) throw new Error('external-byte coverage is missing its attachment artifact set metadata');
+        const artifactDirectory = join(dirname(protection.payload_path), `${backupId}.artifacts`, artifact.artifactSetId);
+        const packagedIndex = parseAttachmentArtifactIndex(readFileSync(join(artifactDirectory, 'index.json'), 'utf8'));
+        const restored = restoreToScratch({
+          index: packagedIndex,
+          artifactDirectory,
+          scratchAttachmentRoot: join(scratch, 'attachments'),
+          scratchSnapshotPath: restoredPath,
+          expected: {
+            installationId: manifest.installationId,
+            databaseSnapshotSha256: manifest.snapshotSha256,
+            blobCount: artifact.blobCount,
+            totalBytes: artifact.totalBytes,
+            blobIndexSha256: artifact.blobIndexSha256,
+            malwareScanPosture: artifact.malwareScanPosture,
+          },
+        });
+        result.artifactScanResult = 'pass';
+        semanticCounts.attachmentArtifactActiveBlobs = restored.restoredActive;
+        semanticCounts.attachmentArtifactQuarantinedBlobs = restored.restoredQuarantined;
+        evidence.attachmentArtifactRestore = {
+          status: 'pass',
+          scratchOnly: true,
+          productionActivationAttempted: false,
+          restoredActive: restored.restoredActive,
+          restoredQuarantined: restored.restoredQuarantined,
+          blobCount: packagedIndex.blobCount,
+          totalBytes: packagedIndex.totalBytes,
+          blobIndexSha256: packagedIndex.blobIndexSha256,
+          malwareScanPosture: packagedIndex.malwareScanPosture,
+        };
+      } catch (error) {
+        artifactRestoreFailure = error instanceof Error ? error.message : String(error);
+        result.artifactScanResult = 'fail';
+        evidence.attachmentArtifactRestore = {
+          status: 'fail',
+          scratchOnly: true,
+          productionActivationAttempted: false,
+          reason: artifactRestoreFailure,
+        };
+      }
+    }
     result.scratchRestoreResult = result.semanticSmokeResult;
-    result.artifactScanResult = manifest.artifactCoverage === 'database_plus_interface_manifest_only' ? 'skipped_interface_only' : manifest.artifactCoverage === 'database_plus_external_bytes' ? 'fail' : 'pass';
     result.continuityEnforcementResult = 'pass';
     if (options.runNegativeTamperCase !== false) {
       const tampered = Buffer.from(readFileSync(packageCopy));
@@ -176,7 +252,9 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
         result.negativeTamperResult = 'pass';
       }
     }
-    if (result.scratchRestoreResult !== 'pass' || result.artifactScanResult === 'fail') result.failureReason = 'protected drill compatibility, integrity, or artifact scan failed';
+    if (result.scratchRestoreResult !== 'pass' || result.artifactScanResult === 'fail') {
+      result.failureReason = artifactRestoreFailure ?? 'protected drill compatibility, integrity, or artifact scan failed';
+    }
     return finish();
   } catch (error) {
     result.failureReason = error instanceof Error ? error.message : String(error);

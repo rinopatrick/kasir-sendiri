@@ -461,7 +461,11 @@ function assertSalePaymentShape(payments: readonly PaymentInput[]): void {
  *   integer minor units, saturating at MAX_SAFE_INTEGER — any value that
  *   large exceeds every representable business threshold anyway.
  */
-function overrideDiscountAmountMinor(db: DatabaseSync, lines: readonly SaleDocumentLine[]): number {
+function exactPolicyThresholdStoragePresent(db: DatabaseSync): boolean {
+  return db.prepare("SELECT 1 FROM pragma_table_info('auth_policy_rules') WHERE name='limit_value_minor'").get() !== undefined;
+}
+
+function overrideDiscountAmountMinor(db: DatabaseSync, lines: readonly SaleDocumentLine[]): bigint {
   const hundred = parseExactDecimal(100);
   const cent = parseExactDecimal('0.01');
   let total = parseExactDecimal(0);
@@ -477,9 +481,7 @@ function overrideDiscountAmountMinor(db: DatabaseSync, lines: readonly SaleDocum
     if (concededPerUnit.coefficient <= 0n) continue;
     total = addExactDecimal(total, multiplyExactDecimal(concededPerUnit, parseExactDecimal(line.qty)));
   }
-  const rounded = roundHalfUpToMinorUnits(total, 0);
-  if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) return Number.MAX_SAFE_INTEGER;
-  return Number(rounded);
+  return roundHalfUpToMinorUnits(total, exactPolicyThresholdStoragePresent(db) ? 2 : 0);
 }
 
 const CONSUME_KEY_MAX_LENGTH = 128;

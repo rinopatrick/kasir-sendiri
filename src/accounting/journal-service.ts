@@ -456,7 +456,7 @@ function prepareApproval(
   const locationIds = journalLocationIds(entry);
   const permissionKey = actionType;
   const access = requireCapability(db, actor, permissionKey, { locationId: locationIds[0] ?? actor.locationId });
-  const policyAmount = entry.totalDebitMinor > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(entry.totalDebitMinor);
+  const policyAmount = entry.totalDebitMinor;
   const policy = evaluateActionPolicy(db, actor, actionType, { locationId: locationIds[0] ?? actor.locationId, amountMinor: policyAmount });
   if (policy.decision === 'deny') throw new Error('accounting journal action denied by policy');
   const requiresApproval = policy.decision === 'require-approval';

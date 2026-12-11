@@ -2,17 +2,6 @@
   "version": "exact-money-static-baseline-v2",
   "entries": [
     {
-      "rule": "no-unsafe-number-conversion",
-      "path": "src/accounting/journal-service.ts",
-      "fingerprint": "cb033cd27d5173f037ba5a11b58c87a29d7cd20b",
-      "snippet": "const policyAmount = entry.totalDebitMinor > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(entry.totalDebitMinor);",
-      "owner": "Patrick",
-      "reason": "legacy policy cap comparison converting exact minor through Number; accounting lane debt pending exact authority cutover",
-      "issue": "EM transitional exact-money migration",
-      "expiresOn": "2027-03-08",
-      "createdOn": "2026-12-08"
-    },
-    {
       "rule": "no-implicit-factor-100",
       "path": "src/attachments/reporting.ts",
       "fingerprint": "e8e10ba97d82753b0888ac76d38ce3850814d2fa",

@@ -234,7 +234,7 @@ test('customer credit policy write APIs return 403 without sensitive permission'
   } finally { await close(server); db.close(); }
 });
 
-test('customer credit money contract API exposes provisional owner-gated scale metadata', async () => {
+test('customer credit money contract API exposes EM-8 owner-decided scale and storage metadata', async () => {
   const { db, server, port } = await fixture();
   try {
     assert.equal((await call(port, 'GET', '/api/customer-credit-money-contract')).status, 401);
@@ -242,14 +242,14 @@ test('customer credit money contract API exposes provisional owner-gated scale m
     const contract = await call(port, 'GET', '/api/customer-credit-money-contract', undefined, auth);
     assert.equal(contract.status, 200);
     assert.equal(contract.json.wireFormat, 'canonical-decimal-integer-string');
-    assert.equal(contract.json.scale, 'owner-gate-unresolved');
-    assert.equal(contract.json.scaleStatus, 'provisional');
+    assert.equal(contract.json.scale, 'scale-2-sen');
+    assert.equal(contract.json.scaleStatus, 'closed-owner-decision-d5');
     assert.equal(contract.json.arithmetic, 'bigint-exact-integer');
-    assert.equal(contract.json.storage, 'sqlite-canonical-integer-text');
+    assert.equal(contract.json.storage, 'sqlite-integer-after-em8;canonical-integer-text-before-em8');
     assert.equal(contract.json.jsonNumber, 'forbidden');
     assert.equal(contract.json.conversion, 'none-in-customer-credit-policy');
     assert.equal(contract.json.unitConsistency, 'all-limits-and-exposure-must-share-the-same-external-integer-unit');
-    assert.equal(contract.json.storageStatus, 'provisional-exact-safe-not-final-canonical-type');
+    assert.equal(contract.json.storageStatus, 'em8-capability-built-production-execution-pending-owner-window');
   } finally { await close(server); db.close(); }
 });
 

@@ -340,7 +340,7 @@ function prepareApproval(
 ): ApprovalConsumeInput | null {
   const access = requireCapability(db, actor, 'accounting.reconciliation.decide', { locationId });
   const absolute = varianceMinor < 0n ? -varianceMinor : varianceMinor;
-  const policyAmount = absolute > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(absolute);
+  const policyAmount = absolute;
   const policy = evaluateActionPolicy(db, actor, ACTION_TYPE, { locationId, amountMinor: policyAmount });
   if (policy.decision === 'deny') throw new Error('drawer variance decision denied by policy');
   if (!access.allowed && input.approval === undefined) throw new Error(ACCESS_DENIED);

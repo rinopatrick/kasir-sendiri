@@ -1,13 +1,13 @@
 export const CUSTOMER_CREDIT_MONEY_CONTRACT = Object.freeze({
   wireFormat: 'canonical-decimal-integer-string',
-  scale: 'owner-gate-unresolved',
-  scaleStatus: 'provisional',
+  scale: 'scale-2-sen',
+  scaleStatus: 'closed-owner-decision-d5',
   arithmetic: 'bigint-exact-integer',
-  storage: 'sqlite-canonical-integer-text',
+  storage: 'sqlite-integer-after-em8;canonical-integer-text-before-em8',
   jsonNumber: 'forbidden',
   conversion: 'none-in-customer-credit-policy',
   unitConsistency: 'all-limits-and-exposure-must-share-the-same-external-integer-unit',
-  storageStatus: 'provisional-exact-safe-not-final-canonical-type',
+  storageStatus: 'em8-capability-built-production-execution-pending-owner-window',
 });
 
 const CANONICAL_INTEGER_TEXT = /^(0|[1-9][0-9]*)$/;

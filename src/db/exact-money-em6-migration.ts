@@ -95,6 +95,7 @@ CREATE TABLE exact_money_migration_reports (
   rejected_row_count INTEGER NOT NULL,
   report_hash TEXT NOT NULL CHECK (length(report_hash) = 64),
   precondition_evidence_hash TEXT NOT NULL CHECK (length(precondition_evidence_hash) = 64),
+  payment_channel_policy_hash TEXT CHECK (payment_channel_policy_hash IS NULL OR length(payment_channel_policy_hash) = 64),
   actor TEXT NOT NULL,
   process TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
@@ -109,6 +110,7 @@ CREATE TABLE exact_money_migration_column_reports (
   already_exact_count INTEGER NOT NULL,
   null_preserved_count INTEGER NOT NULL,
   rejected_count INTEGER NOT NULL,
+  owner_corrected_count INTEGER NOT NULL DEFAULT 0,
   source_hash TEXT NOT NULL CHECK (length(source_hash) = 64),
   target_hash TEXT NOT NULL CHECK (length(target_hash) = 64),
   PRIMARY KEY (slice_id, table_name, column_name)

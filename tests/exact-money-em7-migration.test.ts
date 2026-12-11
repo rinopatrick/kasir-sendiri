@@ -6,6 +6,8 @@ import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-mi
 import { EXACT_MONEY_EM6_SCHEMA_VERSION, runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
 import { EXACT_MONEY_EM7_SCHEMA_VERSION, runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
 import { exactGroupOutputHash } from '../src/db/exact-money-conversion.ts';
+import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
+import { appendFileSync } from 'node:fs';
 
 const HASHES = {
   semanticSnapshotHash: 'a'.repeat(64),
@@ -33,8 +35,9 @@ function migrateThroughEm6(db: DatabaseSync): string {
   return row.report_hash;
 }
 
-function em7Options(db: DatabaseSync, em6ReportHash: string) {
-  return { actor: 'em7-test', process: 'node-test', preconditions: { ...seedPreconditionEvidence(db, 'em7'), em6ReportHash } };
+function em7Options(db: DatabaseSync, em6ReportHash: string, corrections: Array<Record<string, unknown>> = []) {
+  const seeded = seedEm7CanonicalExecutionEvidence(db, corrections);
+  return { actor: 'em7-test', process: 'node-test', preconditions: { ...seeded.evidence, em6ReportHash }, artifactCleanup: seeded.cleanup, executionEvidence: seeded };
 }
 
 function userVersion(db: DatabaseSync): number {
@@ -112,6 +115,7 @@ test('EM-7 lane-local migration rebuilds immutable evidence with complete exact 
   assert.equal(Number((db.prepare('SELECT COUNT(*) c FROM sales_return_lines l LEFT JOIN movements m ON m.id=l.original_movement_id WHERE m.id IS NULL').get() as { c: number }).c), 0);
   assert.equal(Number((db.prepare('SELECT COUNT(*) c FROM inventory_adjustments a LEFT JOIN movements m ON m.id=a.movement_id WHERE m.id IS NULL').get() as { c: number }).c), 0);
   assert.equal(Number((db.prepare("SELECT COUNT(*) c FROM exact_money_migration_reports WHERE slice_id='em7'").get() as { c: number }).c), 1);
+  assert.equal((db.prepare("SELECT payment_channel_policy_hash h FROM exact_money_migration_reports WHERE slice_id='em7'").get() as { h: string }).h, report.paymentChannelPolicyHash);
 
   assert.throws(() => db.prepare('UPDATE movements SET qty=qty WHERE id=1').run(), /immutable/i);
   assert.throws(() => db.prepare("UPDATE sale_documents SET total=total WHERE ref_id='em0-sale-1'").run(), /immutable/i);
@@ -226,4 +230,127 @@ test('EM-7 reconciles monetary tender and financing allocations separately, not 
   assert.throws(() => runExactMoneyEm7Migration(db, em7Options(db, em6ReportHash)), /monetary tender|financing|payment allocations/i);
   assert.equal(userVersion(db), EXACT_MONEY_EM6_SCHEMA_VERSION);
   db.close();
+});
+
+test('EM-7 rejects backup evidence outside the approved execution window instead of accepting hash-shaped attestation', () => {
+  const db = new DatabaseSync(':memory:');
+  buildExactMoneyPreMigrationFixture(db);
+  const em6ReportHash = migrateThroughEm6(db);
+  const options = em7Options(db, em6ReportHash);
+  const staleBackupCreatedAt = new Date(Date.parse(options.executionEvidence.executionWindow.startedAt) - 10 * 60_000).toISOString();
+  db.prepare("UPDATE backup_inventory SET created_at=? WHERE id='em7-backup'").run(staleBackupCreatedAt);
+  try {
+    assert.throws(() => runExactMoneyEm7Migration(db, options), /fresh|execution window|backup/i);
+    assert.equal(userVersion(db), EXACT_MONEY_EM6_SCHEMA_VERSION);
+  } finally {
+    options.artifactCleanup();
+    db.close();
+  }
+});
+
+test('EM-7 preserves exact split provenance instead of presenting derived inference as observed fact', () => {
+  const db = new DatabaseSync(':memory:');
+  buildExactMoneyPreMigrationFixture(db);
+  const em6ReportHash = migrateThroughEm6(db);
+  const report = runExactMoneyEm7Migration(db, em7Options(db, em6ReportHash));
+  assert.equal(report.status, 'pass');
+  const rows = db.prepare("SELECT ref_id, split_provenance, split_provenance_evidence_hash FROM sale_documents ORDER BY ref_id").all() as Array<Record<string, unknown>>;
+  assert.equal(rows.length, 4);
+  assert.ok(rows.every((entry) => entry.split_provenance === 'legacy_reconciled_inference' && entry.split_provenance_evidence_hash === null));
+  assert.ok(rows.some((entry) => entry.ref_id === 'em0-sale-credit'));
+  const columnReports = db.prepare(`SELECT column_name,target_column,converted_count,already_exact_count,owner_corrected_count
+    FROM exact_money_migration_column_reports WHERE slice_id='em7' AND table_name='sale_documents' ORDER BY column_name`).all() as Array<Record<string, unknown>>;
+  const tendered = columnReports.find((entry) => entry.target_column === 'total_tendered_minor');
+  const financed = columnReports.find((entry) => entry.target_column === 'total_financed_minor');
+  const compatibilityPaid = columnReports.find((entry) => entry.target_column === 'total_paid_minor');
+  assert.ok(tendered && financed && compatibilityPaid, 'split and compatibility conversion report rows exist');
+  assert.equal(tendered.converted_count, 4);
+  assert.equal(tendered.already_exact_count, 0);
+  assert.equal(tendered.owner_corrected_count, 0);
+  assert.equal(financed.converted_count, 4);
+  db.close();
+});
+
+test('EM-7 requires explicit owner decision evidence when v14 exact split facts conflict with legacy projection', () => {
+  const db = new DatabaseSync(':memory:');
+  buildExactMoneyPreMigrationFixture(db);
+  db.prepare(`INSERT INTO sale_documents(ref_id,idempotency_key,location_id,cash_session_id,total,total_paid,change_amount,actor_id,device_id,created_at,total_tendered_minor,total_financed_minor,change_minor)
+    VALUES ('em0-sale-conflict','em0-sale-conflict-key',1,902,100000,100000,0,'em0-owner','em0-device','2026-01-05T00:00:00.000Z',9999900,100,0)`).run();
+  const em6ReportHash = migrateThroughEm6(db);
+  assert.throws(() => runExactMoneyEm7Migration(db, em7Options(db, em6ReportHash)), /owner decision|owner_corrected/i);
+  assert.equal(userVersion(db), EXACT_MONEY_EM6_SCHEMA_VERSION);
+  db.close();
+});
+
+test('EM-7 applies canonical owner-corrected split evidence with explicit provenance binding', () => {
+  const db = new DatabaseSync(':memory:');
+  buildExactMoneyPreMigrationFixture(db);
+  db.prepare(`INSERT INTO sale_documents(ref_id,idempotency_key,location_id,cash_session_id,total,total_paid,change_amount,actor_id,device_id,created_at,total_tendered_minor,total_financed_minor,change_minor)
+    VALUES ('em0-sale-conflict','em0-sale-conflict-key',1,902,100000,100000,0,'em0-owner','em0-device','2026-01-05T00:00:00.000Z',9999900,100,0)`).run();
+  db.prepare("INSERT INTO payment_allocations(id,sale_ref,channel_code,bank_id,amount,idempotency_key,created_at) VALUES (5,'em0-sale-conflict','cash',NULL,100000,'em0-pay-conflict','2026-01-05T00:00:00.000Z')").run();
+  const em6ReportHash = migrateThroughEm6(db);
+  const report = runExactMoneyEm7Migration(db, em7Options(db, em6ReportHash, [{
+    saleRef: 'em0-sale-conflict', totalTenderedMinor: '10000000', totalFinancedMinor: '0', changeMinor: '0',
+    reason: 'owner reviewed v14 projection conflict and retained the reconciled canonical tender facts', approvedBy: 'em0-owner',
+  }]));
+  assert.equal(report.status, 'pass');
+  const corrected = row(db, "SELECT split_provenance, split_provenance_evidence_hash FROM sale_documents WHERE ref_id='em0-sale-conflict'");
+  assert.equal(corrected.split_provenance, 'owner_corrected');
+  assert.match(String(corrected.split_provenance_evidence_hash), /^[a-f0-9]{64}$/);
+  db.close();
+});
+
+test('EM-7 derives financing reconciliation from payment-channel metadata rather than the customer_credit literal', () => {
+  const db = new DatabaseSync(':memory:');
+  buildExactMoneyPreMigrationFixture(db);
+  db.prepare(`INSERT INTO payment_channels(code,name,requires_bank,affects_cash_drawer,active,sort_order,creates_receivable,usable_for_receivable_payment,usable_for_credit_sale,combination_policy_json)
+    VALUES ('store_credit','Store credit',0,0,1,98,1,0,1,'{"role":"financing","monetary":false}')`).run();
+  db.prepare(`INSERT INTO sale_documents(ref_id,idempotency_key,location_id,cash_session_id,total,total_paid,change_amount,actor_id,device_id,created_at)
+    VALUES ('em0-sale-store-credit','em0-sale-store-credit-key',1,902,10000,0,0,'em0-owner','em0-device','2026-01-05T00:00:00.000Z')`).run();
+  db.prepare("INSERT INTO payment_allocations(id,sale_ref,channel_code,bank_id,amount,idempotency_key,created_at) VALUES (6,'em0-sale-store-credit','store_credit',NULL,10000,'em0-pay-store-credit','2026-01-05T00:00:00.000Z')").run();
+  const em6ReportHash = migrateThroughEm6(db);
+  const report = runExactMoneyEm7Migration(db, em7Options(db, em6ReportHash));
+  assert.equal(report.status, 'pass');
+  const sale = row(db, "SELECT total_tendered_minor,total_financed_minor FROM sale_documents WHERE ref_id='em0-sale-store-credit'");
+  assert.deepEqual(sale, { total_tendered_minor: 0n, total_financed_minor: 1000000n });
+  db.close();
+});
+
+test('EM-7 fails closed when payment-channel combination policy conflicts with financing metadata', () => {
+  const db = new DatabaseSync(':memory:');
+  buildExactMoneyPreMigrationFixture(db);
+  db.prepare("UPDATE payment_channels SET combination_policy_json='{\"role\":\"financing\",\"monetary\":true}' WHERE code='customer_credit'").run();
+  const em6ReportHash = migrateThroughEm6(db);
+  assert.throws(() => runExactMoneyEm7Migration(db, em7Options(db, em6ReportHash)), /metadata conflicts|combination policy/i);
+  assert.equal(userVersion(db), EXACT_MONEY_EM6_SCHEMA_VERSION);
+  db.close();
+});
+
+test('EM-7 close invariant rejects exact cash arithmetic that does not satisfy counted minus expected equals difference', () => {
+  const db = new DatabaseSync(':memory:');
+  buildExactMoneyPreMigrationFixture(db);
+  const em6ReportHash = migrateThroughEm6(db);
+  const report = runExactMoneyEm7Migration(db, em7Options(db, em6ReportHash));
+  assert.equal(report.status, 'pass');
+  assert.throws(() => db.prepare(`UPDATE cash_sessions SET
+    closed_at='2026-01-05T18:00:00.000Z', expected_cash=100000, counted_cash=100000, difference=5000,
+    close_note='invalid arithmetic', closed_by='em0-owner', close_idempotency_key='em0-close-902-invalid',
+    expected_cash_minor=10000000, counted_cash_minor=10000000, difference_minor=500000
+    WHERE id=902`).run(), /CHECK constraint|cash session exact|arithmetic/i);
+  db.close();
+});
+
+test('EM-7 rejects a canonical precondition artifact whose bytes do not match the supplied hash', () => {
+  const db = new DatabaseSync(':memory:');
+  buildExactMoneyPreMigrationFixture(db);
+  const em6ReportHash = migrateThroughEm6(db);
+  const options = em7Options(db, em6ReportHash);
+  appendFileSync(options.executionEvidence.evidence.artifacts.semanticSnapshot.path, ' ');
+  try {
+    assert.throws(() => runExactMoneyEm7Migration(db, options), /byte hash|artifact/i);
+    assert.equal(userVersion(db), EXACT_MONEY_EM6_SCHEMA_VERSION);
+  } finally {
+    options.artifactCleanup();
+    db.close();
+  }
 });

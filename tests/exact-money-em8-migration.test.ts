@@ -15,6 +15,7 @@ import { evaluateActionPolicy } from '../src/identity/authorization.ts';
 import { seedIdentityActor, openIdentityTestDb } from './helpers/identity-actor-context.ts';
 import { evaluateCustomerCredit, updateCreditPolicy } from '../src/customer-credit/service.ts';
 import { createPolicyRule, updatePolicyRule } from '../src/identity/admin-service.ts';
+import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
 
 const H = (hex: string) => hex.repeat(64 / hex.length);
 const COMMON = {
@@ -37,7 +38,12 @@ function evidence(db: DatabaseSync, prefix: 'em6'|'em7'|'em8') {
 function throughEm7(db: DatabaseSync): string {
   runExactMoneyEm6Migration(db, { actor: 'em6-test', process: 'node-test', preconditions: evidence(db, 'em6') });
   const em6 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string };
-  runExactMoneyEm7Migration(db, { actor: 'em7-test', process: 'node-test', preconditions: { ...evidence(db, 'em7'), em6ReportHash: em6.report_hash } });
+  const em7Evidence = seedEm7CanonicalExecutionEvidence(db, [], 'em8-install');
+  try {
+    runExactMoneyEm7Migration(db, { actor: 'em7-test', process: 'node-test', preconditions: { ...em7Evidence.evidence, em6ReportHash: em6.report_hash } });
+  } finally {
+    em7Evidence.cleanup();
+  }
   return (db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em7'").get() as { report_hash: string }).report_hash;
 }
 

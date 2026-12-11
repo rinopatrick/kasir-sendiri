@@ -2,6 +2,8 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { applyMigrations } from './schema.ts';
 import { countRows, exactGroupOutputHash, rowEvidenceHash, rowKey, sha256Canonical, sqliteInput, tableExists, userVersion } from './exact-money-conversion.ts';
 import { EXACT_MONEY_EM6_SCHEMA_VERSION } from './exact-money-em6-migration.ts';
+import { validateExactMoneyExecutionArtifacts, type ExactMoneyArtifactReference, type ExactMoneyExecutionWindow, type ExactMoneyOwnerSplitCorrection } from './exact-money-precondition-artifacts.ts';
+import { applicationVersion } from '../lib/app-meta.ts';
 
 export const EXACT_MONEY_EM7_SCHEMA_VERSION = 902;
 export const EXACT_MONEY_EM7_SLICE_ID = 'em7';
@@ -9,14 +11,23 @@ export const EXACT_MONEY_EM7_SLICE_ID = 'em7';
 export interface ExactMoneyEm7PreconditionEvidence {
   readonly verifiedBackupId: string;
   readonly restoreDrillVerificationId: number;
-  readonly semanticSnapshotHash: string;
-  readonly maintenanceWindowAttestationHash: string;
-  readonly stoppedProcessListHash: string;
-  readonly twoProcessWriterRehearsalHash: string;
-  readonly continuityProcedureHash: string;
-  readonly ownerDowntimeAcceptanceHash: string;
-  readonly serialIntegrationLockHash: string;
+  readonly executionWindow: ExactMoneyExecutionWindow;
+  readonly artifacts: {
+    readonly semanticSnapshot: ExactMoneyArtifactReference;
+    readonly maintenanceWindowAttestation: ExactMoneyArtifactReference;
+    readonly stoppedProcessList: ExactMoneyArtifactReference;
+    readonly twoProcessWriterRehearsal: ExactMoneyArtifactReference;
+    readonly continuityProcedure: ExactMoneyArtifactReference;
+    readonly ownerDowntimeAcceptance: ExactMoneyArtifactReference;
+    readonly serialIntegrationLock: ExactMoneyArtifactReference;
+    readonly saleSplitOwnerCorrections?: ExactMoneyArtifactReference;
+  };
   readonly em6ReportHash: string;
+}
+
+interface ValidatedEm7Preconditions {
+  readonly hash: string;
+  readonly ownerSplitCorrections: ReadonlyMap<string, ExactMoneyOwnerSplitCorrection>;
 }
 
 export interface ExactMoneyEm7MigrationOptions {
@@ -47,6 +58,7 @@ export interface ExactMoneyEm7Report {
   readonly tables: readonly ExactMoneyEm7TableProof[];
   readonly invariantViolations: readonly string[];
   readonly preconditionEvidenceHash: string;
+  readonly paymentChannelPolicyHash: string;
   readonly checksum: string;
 }
 
@@ -62,19 +74,6 @@ export class ExactMoneyEm7MigrationError extends Error {
 
 type Row = Record<string, unknown>;
 type TableName = ExactMoneyEm7TableProof['table'];
-
-interface RebuildPlan {
-  readonly movements: readonly Row[];
-  readonly saleDocuments: readonly Row[];
-  readonly paymentAllocations: readonly Row[];
-  readonly cashSessions: readonly Row[];
-  readonly proofs: readonly ExactMoneyEm7TableProof[];
-}
-
-const EVIDENCE_HASH_KEYS = [
-  'semanticSnapshotHash','maintenanceWindowAttestationHash','stoppedProcessListHash','twoProcessWriterRehearsalHash',
-  'continuityProcedureHash','ownerDowntimeAcceptanceHash','serialIntegrationLockHash','em6ReportHash',
-] as const;
 
 function selectRows(db: DatabaseSync, sql: string, ...params: readonly SQLInputValue[]): Row[] {
   const statement = db.prepare(sql);
@@ -102,23 +101,52 @@ function exactString(value: bigint | null): string | null {
   return value === null ? null : value.toString(10);
 }
 
-function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm7PreconditionEvidence | undefined): string {
+interface RebuildPlan {
+  readonly movements: readonly Row[];
+  readonly saleDocuments: readonly Row[];
+  readonly paymentAllocations: readonly Row[];
+  readonly cashSessions: readonly Row[];
+  readonly paymentChannelPolicyHash: string;
+  readonly proofs: readonly ExactMoneyEm7TableProof[];
+}
+
+function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm7PreconditionEvidence | undefined, actor: string, process: string): ValidatedEm7Preconditions {
   if (evidence === undefined) throw new Error('EM-7 D7/D8 precondition evidence is required before any destructive-schema DDL');
-  for (const key of EVIDENCE_HASH_KEYS) {
-    if (!/^[a-f0-9]{64}$/.test(evidence[key])) throw new Error(`EM-7 precondition evidence ${key} must be a sha256 hex artifact hash`);
-  }
-  const backup = db.prepare("SELECT status, authenticity_status FROM backup_inventory WHERE id=?").get(evidence.verifiedBackupId) as { status: string; authenticity_status: string } | undefined;
-  if (!backup || backup.status !== 'verified' || backup.authenticity_status !== 'verified') {
-    throw new Error('EM-7 D8 precondition failed: verified authentic pre-rebuild backup evidence is missing');
-  }
-  const drill = db.prepare("SELECT result FROM backup_verifications WHERE id=? AND backup_id=? AND verification_kind='restore_file_drill'").get(evidence.restoreDrillVerificationId, evidence.verifiedBackupId) as { result: string } | undefined;
-  if (!drill || drill.result !== 'pass') throw new Error('EM-7 D8 precondition failed: passing restore-file drill evidence is missing');
+  if (!/^[a-f0-9]{64}$/.test(evidence.em6ReportHash)) throw new Error('EM-7 precondition evidence em6ReportHash must be a sha256 hex report hash');
+  const installation = db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
+  if (!installation?.installation_id) throw new Error('EM-7 precondition failed: installation identity is missing');
+  const backup = db.prepare('SELECT installation_id, created_at, status, authenticity_status, schema_version, app_version FROM backup_inventory WHERE id=?').get(evidence.verifiedBackupId) as {
+    installation_id: string; created_at: string; status: string; authenticity_status: string; schema_version: number; app_version: string;
+  } | undefined;
+  if (!backup || backup.status !== 'verified' || backup.authenticity_status !== 'verified') throw new Error('EM-7 D8 precondition failed: verified authentic pre-rebuild backup evidence is missing');
+  if (backup.installation_id !== installation.installation_id) throw new Error('EM-7 D8 precondition failed: backup evidence is not installation-bound');
+  if (backup.schema_version !== EXACT_MONEY_EM6_SCHEMA_VERSION) throw new Error('EM-7 D8 precondition failed: backup evidence is not bound to hash-locked EM-6 schema 901');
+  if (backup.app_version !== applicationVersion()) throw new Error('EM-7 D8 precondition failed: backup evidence is not bound to the running app version');
+  const drill = db.prepare("SELECT verified_at, result, integrity_ok, foreign_key_ok, installation_match, schema_version, app_version FROM backup_verifications WHERE id=? AND backup_id=? AND verification_kind='restore_file_drill'").get(evidence.restoreDrillVerificationId, evidence.verifiedBackupId) as {
+    verified_at: string; result: string; integrity_ok: number; foreign_key_ok: number; installation_match: number; schema_version: number; app_version: string;
+  } | undefined;
+  if (!drill || drill.result !== 'pass' || drill.integrity_ok !== 1 || drill.foreign_key_ok !== 1 || drill.installation_match !== 1) throw new Error('EM-7 D8 precondition failed: passing restore-file drill evidence is missing');
+  if (drill.schema_version !== EXACT_MONEY_EM6_SCHEMA_VERSION || drill.app_version !== backup.app_version) throw new Error('EM-7 D8 precondition failed: restore drill is not schema/app-bound');
   const em6 = db.prepare("SELECT report_hash, rejected_row_count, schema_version_after FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string; rejected_row_count: number; schema_version_after: number } | undefined;
   if (!em6) throw new Error('EM-7 precondition failed: EM-6 migration report is missing');
   if (em6.schema_version_after !== EXACT_MONEY_EM6_SCHEMA_VERSION) throw new Error('EM-7 precondition failed: EM-6 report is not hash-locked at lane-local schema 901');
   if (em6.rejected_row_count !== 0) throw new Error('EM-7 precondition failed: EM-6 rejected rows require owner cleansing before rebuild');
   if (em6.report_hash !== evidence.em6ReportHash) throw new Error('EM-7 precondition failed: supplied EM-6 report hash does not match the hash-locked migration report');
-  return sha256Canonical(evidence);
+  const artifacts = validateExactMoneyExecutionArtifacts(db, {
+    actor,
+    process,
+    installationId: installation.installation_id,
+    schemaVersion: EXACT_MONEY_EM6_SCHEMA_VERSION,
+    appVersion: backup.app_version,
+    backupId: evidence.verifiedBackupId,
+    backupCreatedAt: backup.created_at,
+    restoreDrillVerificationId: evidence.restoreDrillVerificationId,
+    drillVerifiedAt: drill.verified_at,
+    executionWindow: evidence.executionWindow,
+    artifacts: evidence.artifacts,
+    em6ReportHash: evidence.em6ReportHash,
+  });
+  return { hash: artifacts.preconditionEvidenceHash, ownerSplitCorrections: artifacts.ownerSplitCorrections };
 }
 
 const MOVEMENT_SOURCE_KEYS = ['id','type','item_id','qty','from_loc','to_loc','ref_id','created_at','device_id','idempotency_key','unit_cost','unit_price','discount_percent','reversal_of','note','actor_id','qty_scaled','unit_cost_minor'] as const;
@@ -176,14 +204,49 @@ function validateMovementStaging(db: DatabaseSync): { rows: Row[]; proof: ExactM
   return { rows, proof: { table: 'movements', sourceRows: sourceRows.length, rebuiltRows: rows.length, sourceHash: hashChain(sourceHashes), stagingHash: hashChain(exactHashes), rebuiltHash: '' } };
 }
 
-function validateSaleStaging(db: DatabaseSync): { rows: Row[]; proof: ExactMoneyEm7TableProof } {
+function paymentChannelPolicySnapshot(db: DatabaseSync): string {
+  const channels = selectRows(db, 'SELECT code, creates_receivable, usable_for_receivable_payment, usable_for_credit_sale, combination_policy_json, active, affects_cash_drawer FROM payment_channels ORDER BY code');
+  const normalized: Row[] = [];
+  for (const channel of channels) {
+    const code = rowKey(channel.code);
+    let policy: unknown;
+    try {
+      policy = JSON.parse(String(channel.combination_policy_json));
+    } catch {
+      throw new Error(`EM-7 payment channel ${code} has invalid combination policy JSON`);
+    }
+    if (policy === null || typeof policy !== 'object' || Array.isArray(policy)) throw new Error(`EM-7 payment channel ${code} combination policy must be an object`);
+    const createsReceivable = Number(channel.creates_receivable);
+    if (createsReceivable !== 0 && createsReceivable !== 1) throw new Error(`EM-7 payment channel ${code} creates_receivable metadata is invalid`);
+    const policyRecord = policy as Record<string, unknown>;
+    if (policyRecord.role !== undefined && (policyRecord.role === 'financing') !== (createsReceivable === 1)) {
+      throw new Error(`EM-7 payment channel ${code} role metadata conflicts with creates_receivable`);
+    }
+    if (policyRecord.monetary !== undefined && (policyRecord.monetary === false) !== (createsReceivable === 1)) {
+      throw new Error(`EM-7 payment channel ${code} monetary metadata conflicts with creates_receivable`);
+    }
+    normalized.push({
+      code,
+      creates_receivable: createsReceivable,
+      usable_for_receivable_payment: Number(channel.usable_for_receivable_payment),
+      usable_for_credit_sale: Number(channel.usable_for_credit_sale),
+      active: Number(channel.active),
+      affects_cash_drawer: Number(channel.affects_cash_drawer),
+      combination_policy: policy,
+    });
+  }
+  return sha256Canonical({ formatVersion: 1, paymentChannels: normalized });
+}
+
+function validateSaleStaging(db: DatabaseSync, ownerCorrections: ReadonlyMap<string, ExactMoneyOwnerSplitCorrection>): { rows: Row[]; proof: ExactMoneyEm7TableProof; paymentChannelPolicyHash: string } {
+  const paymentChannelPolicyHash = paymentChannelPolicySnapshot(db);
   const sourceRows = selectRows(db, 'SELECT * FROM sale_documents ORDER BY ref_id');
   const stagingRows = selectRows(db, 'SELECT * FROM exact_money_em6_sale_document_staging ORDER BY sale_ref');
   const allocationTotals = new Map<string, { monetary: bigint; financing: bigint }>();
-  for (const row of selectRows(db, `SELECT sale_ref,
-    SUM(CASE WHEN channel_code = 'customer_credit' THEN 0 ELSE amount_minor END) AS monetary_minor,
-    SUM(CASE WHEN channel_code = 'customer_credit' THEN amount_minor ELSE 0 END) AS financing_minor
-    FROM exact_money_em6_payment_allocation_staging GROUP BY sale_ref`)) {
+  for (const row of selectRows(db, `SELECT st.sale_ref AS sale_ref,
+    SUM(CASE WHEN pc.creates_receivable = 1 THEN 0 ELSE st.amount_minor END) AS monetary_minor,
+    SUM(CASE WHEN pc.creates_receivable = 1 THEN st.amount_minor ELSE 0 END) AS financing_minor
+    FROM exact_money_em6_payment_allocation_staging st JOIN payment_channels pc ON pc.code = st.channel_code GROUP BY st.sale_ref`)) {
     allocationTotals.set(row.sale_ref as string, {
       monetary: asBigint(row.monetary_minor, 'sale monetary allocation total'),
       financing: asBigint(row.financing_minor, 'sale financing allocation total'),
@@ -192,9 +255,11 @@ function validateSaleStaging(db: DatabaseSync): { rows: Row[]; proof: ExactMoney
   const rows: Row[] = [];
   const sourceHashes: string[] = [];
   const exactHashes: string[] = [];
+  const unusedCorrections = new Set(ownerCorrections.keys());
   for (const [index, source] of sourceRows.entries()) {
     const staging = stagingRows[index];
     const id = rowKey(source.ref_id);
+    unusedCorrections.delete(id);
     if (!staging || rowKey(staging.sale_ref) !== id) throw new Error(`EM-7 staging linkage mismatch for sale_documents row ${id}`);
     const sourceHash = rowEvidenceHash(pick(source, SALE_SOURCE_KEYS));
     if (sourceHash !== staging.source_row_hash) throw new Error(`EM-7 source hash mismatch for sale_documents row ${id}`);
@@ -206,10 +271,12 @@ function validateSaleStaging(db: DatabaseSync): { rows: Row[]; proof: ExactMoney
     const stagedChange = asNullableBigint(staging.change_minor, `sale_documents.${id}.change_minor`);
     const splitCount = [stagedTendered, stagedFinanced, stagedChange].filter((value) => value !== null).length;
     if (splitCount !== 0 && splitCount !== 3) throw new Error(`EM-7 exact split facts are partial for sale_documents row ${id}`);
-    const totalTenderedMinor = stagedTendered ?? totalPaidMinor;
-    const changeMinor = stagedChange ?? changeAmountMinor;
-    const totalFinancedMinor = stagedFinanced ?? (totalMinor + changeMinor - totalTenderedMinor);
-    if (totalTenderedMinor !== totalPaidMinor || changeMinor !== changeAmountMinor) throw new Error(`EM-7 exact tender/change facts diverge from converted legacy sale facts for ${id}`);
+    const correction = ownerCorrections.get(id);
+    const totalTenderedMinor = correction !== undefined ? BigInt(correction.totalTenderedMinor) : (stagedTendered ?? totalPaidMinor);
+    const changeMinor = correction !== undefined ? BigInt(correction.changeMinor) : (stagedChange ?? changeAmountMinor);
+    const totalFinancedMinor = correction !== undefined ? BigInt(correction.totalFinancedMinor) : (stagedFinanced ?? (totalMinor + changeMinor - totalTenderedMinor));
+    const splitProvenance = correction !== undefined ? 'owner_corrected' : (splitCount === 3 ? 'existing_v14_exact' : 'legacy_reconciled_inference');
+    if ((totalTenderedMinor !== totalPaidMinor || changeMinor !== changeAmountMinor) && correction === undefined) throw new Error(`EM-7 exact tender/change facts diverge from converted legacy sale facts for ${id}; owner decision evidence is required`);
     if (totalTenderedMinor < 0n || totalFinancedMinor < 0n || changeMinor < 0n || changeMinor > totalTenderedMinor) throw new Error(`EM-7 exact sale split bounds are invalid for ${id}`);
     if (totalTenderedMinor + totalFinancedMinor - totalMinor !== changeMinor) throw new Error(`EM-7 exact sale split equation is invalid for ${id}`);
     const allocationTotal = allocationTotals.get(id) ?? { monetary: 0n, financing: 0n };
@@ -221,11 +288,12 @@ function validateSaleStaging(db: DatabaseSync): { rows: Row[]; proof: ExactMoney
       { column: 'change_amount', exactOutput: changeAmountMinor.toString(10) },
     ]);
     if (exactHash !== staging.exact_row_hash) throw new Error(`EM-7 exact staging hash mismatch for sale_documents row ${id}`);
-    rows.push({ ...source, total_minor: totalMinor, total_tendered_minor: totalTenderedMinor, total_financed_minor: totalFinancedMinor, change_minor: changeMinor });
+    rows.push({ ...source, total_minor: totalMinor, total_tendered_minor: totalTenderedMinor, total_financed_minor: totalFinancedMinor, change_minor: changeMinor, split_provenance: splitProvenance, split_provenance_evidence_hash: correction?.evidenceHash ?? null });
     sourceHashes.push(sourceHash);
     exactHashes.push(exactHash);
   }
-  return { rows, proof: { table: 'sale_documents', sourceRows: sourceRows.length, rebuiltRows: rows.length, sourceHash: hashChain(sourceHashes), stagingHash: hashChain(exactHashes), rebuiltHash: '' } };
+  if (unusedCorrections.size !== 0) throw new Error(`EM-7 owner split corrections reference unknown sale rows: ${[...unusedCorrections].sort().join(',')}`);
+  return { rows, proof: { table: 'sale_documents', sourceRows: sourceRows.length, rebuiltRows: rows.length, sourceHash: hashChain(sourceHashes), stagingHash: hashChain(exactHashes), rebuiltHash: '' }, paymentChannelPolicyHash };
 }
 
 function validatePaymentStaging(db: DatabaseSync): { rows: Row[]; proof: ExactMoneyEm7TableProof } {
@@ -287,10 +355,10 @@ function validateCashSessionStaging(db: DatabaseSync): { rows: Row[]; proof: Exa
   return { rows, proof: { table: 'cash_sessions', sourceRows: sourceRows.length, rebuiltRows: rows.length, sourceHash: hashChain(sourceHashes), stagingHash: hashChain(exactHashes), rebuiltHash: '' } };
 }
 
-function buildRebuildPlan(db: DatabaseSync): RebuildPlan {
+function buildRebuildPlan(db: DatabaseSync, ownerCorrections: ReadonlyMap<string, ExactMoneyOwnerSplitCorrection>): RebuildPlan {
   validateCoverage(db);
   const movements = validateMovementStaging(db);
-  const saleDocuments = validateSaleStaging(db);
+  const saleDocuments = validateSaleStaging(db, ownerCorrections);
   const paymentAllocations = validatePaymentStaging(db);
   const cashSessions = validateCashSessionStaging(db);
   return {
@@ -298,6 +366,7 @@ function buildRebuildPlan(db: DatabaseSync): RebuildPlan {
     saleDocuments: saleDocuments.rows,
     paymentAllocations: paymentAllocations.rows,
     cashSessions: cashSessions.rows,
+    paymentChannelPolicyHash: saleDocuments.paymentChannelPolicyHash,
     proofs: [movements.proof, saleDocuments.proof, paymentAllocations.proof, cashSessions.proof],
   };
 }
@@ -326,7 +395,15 @@ CREATE TABLE cash_sessions_em7_new (
   opening_float_minor INTEGER NOT NULL CHECK (opening_float_minor >= 0),
   expected_cash_minor INTEGER CHECK (expected_cash_minor IS NULL OR expected_cash_minor >= 0),
   counted_cash_minor INTEGER CHECK (counted_cash_minor IS NULL OR counted_cash_minor >= 0),
-  difference_minor INTEGER
+  difference_minor INTEGER,
+  CHECK (
+    closed_at IS NULL OR (
+      expected_cash_minor IS NOT NULL
+      AND counted_cash_minor IS NOT NULL
+      AND difference_minor IS NOT NULL
+      AND counted_cash_minor - expected_cash_minor = difference_minor
+    )
+  )
 );
 CREATE TABLE sale_documents_em7_new (
   ref_id TEXT PRIMARY KEY,
@@ -344,6 +421,9 @@ CREATE TABLE sale_documents_em7_new (
   total_tendered_minor INTEGER NOT NULL CHECK (total_tendered_minor >= 0),
   total_financed_minor INTEGER NOT NULL CHECK (total_financed_minor >= 0),
   change_minor INTEGER NOT NULL CHECK (change_minor >= 0),
+  split_provenance TEXT NOT NULL DEFAULT 'existing_v14_exact' CHECK (split_provenance IN ('existing_v14_exact','legacy_reconciled_inference','owner_corrected')),
+  split_provenance_evidence_hash TEXT CHECK (split_provenance_evidence_hash IS NULL OR length(split_provenance_evidence_hash) = 64),
+  CHECK ((split_provenance = 'owner_corrected' AND split_provenance_evidence_hash IS NOT NULL) OR (split_provenance <> 'owner_corrected' AND split_provenance_evidence_hash IS NULL)),
   CHECK (total_tendered_minor + total_financed_minor - total_minor = change_minor),
   CHECK (change_minor <= total_tendered_minor)
 );
@@ -476,9 +556,9 @@ function rebuildTables(db: DatabaseSync, plan: RebuildPlan): ExactMoneyEm7TableP
     row.opening_float_minor,row.expected_cash_minor,row.counted_cash_minor,row.difference_minor,
   ]));
   insertMany(db, `INSERT INTO sale_documents_em7_new(
-    ref_id,idempotency_key,location_id,cash_session_id,total,total_paid,change_amount,actor_id,device_id,created_at,customer_id,total_minor,total_tendered_minor,total_financed_minor,change_minor
-  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, plan.saleDocuments.map((row) => [
-    row.ref_id,row.idempotency_key,row.location_id,row.cash_session_id,row.total,row.total_paid,row.change_amount,row.actor_id,row.device_id,row.created_at,row.customer_id ?? null,row.total_minor,row.total_tendered_minor,row.total_financed_minor,row.change_minor,
+    ref_id,idempotency_key,location_id,cash_session_id,total,total_paid,change_amount,actor_id,device_id,created_at,customer_id,total_minor,total_tendered_minor,total_financed_minor,change_minor,split_provenance,split_provenance_evidence_hash
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, plan.saleDocuments.map((row) => [
+    row.ref_id,row.idempotency_key,row.location_id,row.cash_session_id,row.total,row.total_paid,row.change_amount,row.actor_id,row.device_id,row.created_at,row.customer_id ?? null,row.total_minor,row.total_tendered_minor,row.total_financed_minor,row.change_minor,row.split_provenance,row.split_provenance_evidence_hash,
   ]));
   insertMany(db, `INSERT INTO payment_allocations_em7_new(
     id,sale_ref,channel_code,bank_id,amount,idempotency_key,created_at,amount_minor
@@ -507,7 +587,7 @@ function rebuildTables(db: DatabaseSync, plan: RebuildPlan): ExactMoneyEm7TableP
   db.exec(OBJECT_DDL);
 
   const movementKeys = [...MOVEMENT_SOURCE_KEYS, 'unit_price_minor', 'discount_percent_scaled'] as const;
-  const saleKeys = ['ref_id','idempotency_key','location_id','cash_session_id','total','total_paid','change_amount','actor_id','device_id','created_at','customer_id','total_minor','total_tendered_minor','total_financed_minor','change_minor'] as const;
+  const saleKeys = ['ref_id','idempotency_key','location_id','cash_session_id','total','total_paid','change_amount','actor_id','device_id','created_at','customer_id','total_minor','total_tendered_minor','total_financed_minor','change_minor','split_provenance','split_provenance_evidence_hash'] as const;
   const paymentKeys = [...PAYMENT_SOURCE_KEYS, 'amount_minor'] as const;
   const cashKeys = CASH_SOURCE_KEYS;
   const rebuiltHashes = {
@@ -576,7 +656,7 @@ function invariantViolations(db: DatabaseSync): string[] {
   const violations: string[] = [];
   const checks: readonly [string, string][] = [
     ['exact sale formula', 'SELECT COUNT(*) c FROM sale_documents WHERE total_tendered_minor + total_financed_minor - total_minor <> change_minor'],
-    ['payment allocation reconciliation', `SELECT COUNT(*) c FROM (SELECT sd.ref_id FROM sale_documents sd LEFT JOIN payment_allocations pa ON pa.sale_ref=sd.ref_id GROUP BY sd.ref_id HAVING COALESCE(SUM(CASE WHEN pa.channel_code='customer_credit' THEN 0 ELSE pa.amount_minor END),0) <> sd.total_tendered_minor OR COALESCE(SUM(CASE WHEN pa.channel_code='customer_credit' THEN pa.amount_minor ELSE 0 END),0) <> sd.total_financed_minor)`],
+    ['payment allocation reconciliation', `SELECT COUNT(*) c FROM (SELECT sd.ref_id FROM sale_documents sd LEFT JOIN payment_allocations pa ON pa.sale_ref=sd.ref_id LEFT JOIN payment_channels pc ON pc.code=pa.channel_code GROUP BY sd.ref_id HAVING COALESCE(SUM(CASE WHEN pc.creates_receivable=1 THEN 0 ELSE pa.amount_minor END),0) <> sd.total_tendered_minor OR COALESCE(SUM(CASE WHEN pc.creates_receivable=1 THEN pa.amount_minor ELSE 0 END),0) <> sd.total_financed_minor)`],
     ['closed cash exact reconciliation', 'SELECT COUNT(*) c FROM cash_sessions WHERE closed_at IS NOT NULL AND counted_cash_minor - expected_cash_minor <> difference_minor'],
     ['null exact movement quantity', 'SELECT COUNT(*) c FROM movements WHERE qty_scaled IS NULL'],
     ['fraud movement lineage', 'SELECT COUNT(*) c FROM fraud_sale_line_evidence f LEFT JOIN movements m ON m.id=f.movement_id WHERE m.id IS NULL'],
@@ -604,23 +684,38 @@ function finishReport(input: Omit<ExactMoneyEm7Report, 'checksum'>): ExactMoneyE
 
 function insertReportRows(db: DatabaseSync, report: ExactMoneyEm7Report, preconditionEvidenceHash: string, actor: string, process: string): void {
   db.prepare(`INSERT INTO exact_money_migration_reports(
-    slice_id,schema_version_before,schema_version_after,row_count,rejected_row_count,report_hash,precondition_evidence_hash,actor,process
-  ) VALUES (?,?,?,?,?,?,?,?,?)`).run(
+    slice_id,schema_version_before,schema_version_after,row_count,rejected_row_count,report_hash,precondition_evidence_hash,payment_channel_policy_hash,actor,process
+  ) VALUES (?,?,?,?,?,?,?,?,?,?)`).run(
     EXACT_MONEY_EM7_SLICE_ID, report.schemaVersionBefore, report.schemaVersionAfter, report.rowCount, report.rejectedRows,
-    report.checksum, preconditionEvidenceHash, actor, process,
+    report.checksum, preconditionEvidenceHash, report.paymentChannelPolicyHash, actor, process,
   );
   const insertColumn = db.prepare(`INSERT INTO exact_money_migration_column_reports(
-    slice_id,table_name,column_name,target_column,scanned_count,converted_count,already_exact_count,null_preserved_count,rejected_count,source_hash,target_hash
-  ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+    slice_id,table_name,column_name,target_column,scanned_count,converted_count,already_exact_count,null_preserved_count,rejected_count,owner_corrected_count,source_hash,target_hash
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
   const columns: Record<TableName, readonly [string, string][]> = {
     movements: [['qty','qty_scaled'],['unit_cost','unit_cost_minor'],['unit_price','unit_price_minor'],['discount_percent','discount_percent_scaled']],
-    sale_documents: [['total','total_minor'],['total_paid','total_tendered_minor'],['change_amount','change_minor']],
+    sale_documents: [['total','total_minor'],['total_paid','total_paid_minor'],['change_amount','change_amount_minor'],['exact_split.total_tendered','total_tendered_minor'],['exact_split.total_financed','total_financed_minor'],['exact_split.change','change_minor']],
     payment_allocations: [['amount','amount_minor']],
     cash_sessions: [['opening_float','opening_float_minor'],['expected_cash','expected_cash_minor'],['counted_cash','counted_cash_minor'],['difference','difference_minor']],
   };
+  const splitCounts = { legacy_reconciled_inference: 0, existing_v14_exact: 0, owner_corrected: 0 };
+  if (tableExists(db, 'sale_documents')) {
+    for (const row of db.prepare('SELECT split_provenance, COUNT(*) AS count FROM sale_documents GROUP BY split_provenance').all() as Array<{ split_provenance: keyof typeof splitCounts; count: number }>) {
+      splitCounts[row.split_provenance] = Number(row.count);
+    }
+  }
   for (const proof of report.tables) {
     for (const [column, target] of columns[proof.table]) {
-      insertColumn.run(EXACT_MONEY_EM7_SLICE_ID, proof.table, column, target, proof.sourceRows, proof.rebuiltRows, 0, 0, report.rejectedRows, proof.sourceHash, proof.rebuiltHash);
+      const splitReport = proof.table === 'sale_documents' && (target === 'total_tendered_minor' || target === 'total_financed_minor' || target === 'change_minor');
+      insertColumn.run(
+        EXACT_MONEY_EM7_SLICE_ID, proof.table, column, target, proof.sourceRows,
+        splitReport ? splitCounts.legacy_reconciled_inference : proof.rebuiltRows,
+        splitReport ? splitCounts.existing_v14_exact : 0,
+        0,
+        report.rejectedRows,
+        splitReport ? splitCounts.owner_corrected : 0,
+        proof.sourceHash, proof.rebuiltHash,
+      );
     }
   }
 }
@@ -642,6 +737,7 @@ function applyEm7(db: DatabaseSync, plan: RebuildPlan, before: number, precondit
     tables: proofs,
     invariantViolations: violations,
     preconditionEvidenceHash,
+    paymentChannelPolicyHash: plan.paymentChannelPolicyHash,
   });
   if (violations.length > 0) throw new ExactMoneyEm7MigrationError(`EM-7 rebuild invariant violations: ${violations.join('; ')}`, report);
   insertReportRows(db, report, preconditionEvidenceHash, actor, process);
@@ -651,8 +747,9 @@ function applyEm7(db: DatabaseSync, plan: RebuildPlan, before: number, precondit
 export function runExactMoneyEm7Migration(db: DatabaseSync, options: ExactMoneyEm7MigrationOptions): ExactMoneyEm7Report {
   const before = userVersion(db);
   if (before !== EXACT_MONEY_EM6_SCHEMA_VERSION) throw new ExactMoneyEm7MigrationError(`EM-7 requires hash-locked EM-6 lane-local schema ${EXACT_MONEY_EM6_SCHEMA_VERSION}; current schema is ${before}`);
-  const preconditionEvidenceHash = validatePreconditions(db, options.preconditions);
-  const plan = buildRebuildPlan(db);
+  const preconditions = validatePreconditions(db, options.preconditions, options.actor, options.process);
+  const preconditionEvidenceHash = preconditions.hash;
+  const plan = buildRebuildPlan(db, preconditions.ownerSplitCorrections);
   let migrationReport: ExactMoneyEm7Report | undefined;
   applyMigrations(db, EXACT_MONEY_EM7_SCHEMA_VERSION, {
     typeScriptMigrations: [{

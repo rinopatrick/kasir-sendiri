@@ -1,0 +1,176 @@
+{
+  "schemaVersion": 1,
+  "drill": "power-loss",
+  "status": "pass",
+  "generatedAt": "2026-12-11T03:34:53.810Z",
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "appVersion": "0.1.0",
+    "reproducibleCommand": "node scripts/drill/run-drills.ts --drill power-loss --work-dir <work> --artifact <artifact>"
+  },
+  "productionActivationAttempted": false,
+  "productionDataTouched": false,
+  "evidence": {
+    "forcedTermination": {
+      "method": "taskkill /T /F",
+      "pid": 57672,
+      "childProcessDeath": true,
+      "exitCode": 1,
+      "signalCode": null,
+      "output": "burst-committed:24\nin-flight-partial:25\n"
+    },
+    "writeBurst": {
+      "committedBatchesBeforeKill": 24,
+      "rowsPerCommittedBatch": 5,
+      "inFlightBatch": 25,
+      "partialBatchVisibleAfterRecovery": false
+    },
+    "recovery": {
+      "processLockReacquired": true,
+      "journalMode": "wal",
+      "synchronous": 2,
+      "walPresentAfterKill": true,
+      "walBytesAfterKill": 210152,
+      "integrityCheck": "ok",
+      "foreignKeyViolations": 0,
+      "allCommittedBatchesComplete": true,
+      "exactMinorTotalsConsistent": true,
+      "batchGroups": [
+        {
+          "batchId": 1,
+          "rows": 5,
+          "exactMinorSum": 5015
+        },
+        {
+          "batchId": 2,
+          "rows": 5,
+          "exactMinorSum": 10015
+        },
+        {
+          "batchId": 3,
+          "rows": 5,
+          "exactMinorSum": 15015
+        },
+        {
+          "batchId": 4,
+          "rows": 5,
+          "exactMinorSum": 20015
+        },
+        {
+          "batchId": 5,
+          "rows": 5,
+          "exactMinorSum": 25015
+        },
+        {
+          "batchId": 6,
+          "rows": 5,
+          "exactMinorSum": 30015
+        },
+        {
+          "batchId": 7,
+          "rows": 5,
+          "exactMinorSum": 35015
+        },
+        {
+          "batchId": 8,
+          "rows": 5,
+          "exactMinorSum": 40015
+        },
+        {
+          "batchId": 9,
+          "rows": 5,
+          "exactMinorSum": 45015
+        },
+        {
+          "batchId": 10,
+          "rows": 5,
+          "exactMinorSum": 50015
+        },
+        {
+          "batchId": 11,
+          "rows": 5,
+          "exactMinorSum": 55015
+        },
+        {
+          "batchId": 12,
+          "rows": 5,
+          "exactMinorSum": 60015
+        },
+        {
+          "batchId": 13,
+          "rows": 5,
+          "exactMinorSum": 65015
+        },
+        {
+          "batchId": 14,
+          "rows": 5,
+          "exactMinorSum": 70015
+        },
+        {
+          "batchId": 15,
+          "rows": 5,
+          "exactMinorSum": 75015
+        },
+        {
+          "batchId": 16,
+          "rows": 5,
+          "exactMinorSum": 80015
+        },
+        {
+          "batchId": 17,
+          "rows": 5,
+          "exactMinorSum": 85015
+        },
+        {
+          "batchId": 18,
+          "rows": 5,
+          "exactMinorSum": 90015
+        },
+        {
+          "batchId": 19,
+          "rows": 5,
+          "exactMinorSum": 95015
+        },
+        {
+          "batchId": 20,
+          "rows": 5,
+          "exactMinorSum": 100015
+        },
+        {
+          "batchId": 21,
+          "rows": 5,
+          "exactMinorSum": 105015
+        },
+        {
+          "batchId": 22,
+          "rows": 5,
+          "exactMinorSum": 110015
+        },
+        {
+          "batchId": 23,
+          "rows": 5,
+          "exactMinorSum": 115015
+        },
+        {
+          "batchId": 24,
+          "rows": 5,
+          "exactMinorSum": 120015
+        }
+      ]
+    }
+  },
+  "manualOwnerChecklist": [
+    {
+      "id": "ups-pull-plug",
+      "automationStatus": "manual_required_not_simulated",
+      "reason": "Physical UPS/power-loss behavior depends on owner hardware, mains power, battery state, and device firmware; software must not fake that evidence.",
+      "ownerSteps": [
+        "Use the real POS machine and production-copy backup media in a maintenance window.",
+        "Start a controlled write burst, physically pull mains power at the UPS input, restore power, and boot.",
+        "Record time, machine, UPS model, battery age, witness, integrity_check, WAL recovery observations, and application smoke-test result.",
+        "Attach signed owner evidence to the drill record before claiming physical power-loss readiness."
+      ]
+    }
+  ]
+}

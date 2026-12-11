@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "drill": "continuity",
+  "status": "blocked_gap",
+  "generatedAt": "2026-12-11T03:34:54.802Z",
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "appVersion": "0.1.0",
+    "reproducibleCommand": "node scripts/drill/run-drills.ts --drill continuity --work-dir <work> --artifact <artifact>"
+  },
+  "productionActivationAttempted": false,
+  "productionDataTouched": false,
+  "evidence": {
+    "decisionRef": "ADR-0019-BR-G8",
+    "fileDrillResult": "pass",
+    "restoreIncarnation": {
+      "id": "2334e22d-08fe-467d-b837-8d411115f792",
+      "installationId": "200dd8f6-ce91-4717-8770-4b0572b2a894",
+      "backupId": "cbf628b0-8f5d-43c5-baa8-3edb5ad44ddc",
+      "incidentId": "continuity-drill-1",
+      "status": "continuity_required",
+      "continuityMode": "fail_closed"
+    },
+    "markers": [
+      {
+        "markerType": "activation",
+        "state": "pending",
+        "releasedBy": null
+      },
+      {
+        "markerType": "replay_suppression",
+        "state": "pending",
+        "releasedBy": null
+      },
+      {
+        "markerType": "restore_gate",
+        "state": "released",
+        "releasedBy": "drill-owner"
+      },
+      {
+        "markerType": "security_reconciliation",
+        "state": "pending",
+        "releasedBy": null
+      }
+    ],
+    "ownerOnlyReleaseProved": true,
+    "cashierReleaseError": "continuity release is owner-only in V1",
+    "activationReleaseBlockedAsNotImplemented": true,
+    "activationReleaseError": "activation release is not implemented: non-mutating/no-seed startup control does not exist",
+    "protectedRestorePreparationRefused": true,
+    "protectedPrepareError": "protected manifest v2 requires the protected authenticity verification and protected restore drill harness; legacy restore preparation is refused",
+    "counterSalesWithMarkerProductionEnforcement": "not_proven_no_activation_path",
+    "sensitiveAdminBlockedByContinuity": "not_proven_no_activation_path",
+    "gap": "production activation and application-level continuity enforcement are not implemented; protected manifest v2 restore preparation is intentionally refused, so counter-sales continuation and sensitive-admin blocking cannot honestly be claimed",
+    "evidenceHonesty": "This drill records a blocked production-credibility gap instead of simulating application enforcement that the frozen production source does not expose."
+  },
+  "manualOwnerChecklist": []
+}

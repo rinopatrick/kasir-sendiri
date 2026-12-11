@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 1,
+  "drill": "restore",
+  "status": "pass",
+  "generatedAt": "2026-12-11T03:34:52.469Z",
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "appVersion": "0.1.0",
+    "reproducibleCommand": "node scripts/drill/run-drills.ts --drill restore --work-dir <work> --artifact <artifact>"
+  },
+  "productionActivationAttempted": false,
+  "productionDataTouched": false,
+  "evidence": {
+    "backupId": "89e2b28b-5862-4801-bf7d-f627e4dbc5a3",
+    "backupPackageSha256": "1420c0ee7266d262cd0f9da3ffd7c0e3d65ca1eb3b8829020b47b5a6f7035e96",
+    "workingCopyDestroyedBeforeRestore": true,
+    "destructionMethod": "overwrite source working-copy bytes with deterministic non-SQLite filler after closing the source handle",
+    "destroyedWorkingCopySha256": "f302957da5220938a7e3e51a8718c79b9e00dc13ab2119e8cfc978f041720382",
+    "destroyedWorkingCopyUnusable": true,
+    "destroyedWorkingCopyProbeError": "file is not a database",
+    "protectedDrill": {
+      "drillRunId": "bdr_e4606ac0-0270-4d09-bd0d-b75dfbb9a89e",
+      "backupId": "89e2b28b-5862-4801-bf7d-f627e4dbc5a3",
+      "status": "pass",
+      "startedAt": "2026-12-11T03:34:51.896Z",
+      "completedAt": "2026-12-11T03:34:52.392Z",
+      "durationMs": 496,
+      "authenticityResult": "pass",
+      "scratchRestoreResult": "pass",
+      "integrityCheckResult": "pass",
+      "semanticSmokeResult": "pass",
+      "artifactScanResult": "pass",
+      "continuityEnforcementResult": "pass",
+      "negativeTamperResult": "pass",
+      "productionActivationAttempted": false,
+      "productionDataTouched": false,
+      "manifestVersionProved": 2,
+      "packageFormatProved": true,
+      "encryptionProved": true,
+      "destinationIsolationProved": true,
+      "schemaCompatibilityResult": "pass",
+      "appCompatibilityResult": "pass",
+      "installationMatchResult": "pass",
+      "plaintextSha256Match": true,
+      "failureReason": null
+    },
+    "protectedDrillEvidence": {
+      "attachmentArtifactRestore": {
+        "blobCount": 2,
+        "blobIndexSha256": "bcfb8bfe4b34e6d2cec3092ad39fd3913dda8b1fc6abbe49476afe72d25f08b4",
+        "malwareScanPosture": "not_scanned_opaque_evidence_no_safety_claim",
+        "productionActivationAttempted": false,
+        "restoredActive": 1,
+        "restoredQuarantined": 1,
+        "scratchOnly": true,
+        "status": "pass",
+        "totalBytes": 91
+      },
+      "backupId": "89e2b28b-5862-4801-bf7d-f627e4dbc5a3",
+      "drillRunId": "bdr_e4606ac0-0270-4d09-bd0d-b75dfbb9a89e",
+      "productionActivationAttempted": false,
+      "protectedPackage": true,
+      "scratchCleanup": "pass"
+    },
+    "restoredPathIsolatedFromSource": true,
+    "semanticEquality": {
+      "comparedTables": 17,
+      "rowCountsMatch": true,
+      "tableChecksumsMatch": true,
+      "sourceChecksum": "fa09cf4907fa74cf94f5e2f44364aa8b8af0a7da8ff5aaa645a4200a687cdeb6",
+      "restoredChecksum": "fa09cf4907fa74cf94f5e2f44364aa8b8af0a7da8ff5aaa645a4200a687cdeb6",
+      "exactMinorValuesMatch": true,
+      "exactMinorProbes": [
+        {
+          "name": "saleTotalTenderedMinor",
+          "before": "10000000",
+          "after": "10000000",
+          "match": true
+        },
+        {
+          "name": "saleTotalFinancedMinor",
+          "before": "0",
+          "after": "0",
+          "match": true
+        },
+        {
+          "name": "saleChangeMinor",
+          "before": "0",
+          "after": "0",
+          "match": true
+        }
+      ],
+      "attachmentByteHashesMatch": true,
+      "databaseWideComparedTables": 108,
+      "databaseWideRowCountsMatch": true,
+      "databaseWideChecksumsMatch": true,
+      "databaseWideChecksum": "7e68057362c97942ab564f67d12598094e42ff7cfccf2a5732c674f8999c9826",
+      "restoredDatabaseWideChecksum": "7e68057362c97942ab564f67d12598094e42ff7cfccf2a5732c674f8999c9826",
+      "databaseWideRowCountMismatches": [],
+      "databaseWideChecksumMismatches": [],
+      "attachmentBlobs": [
+        {
+          "sha256": "069296c5189c20537cc4060d1705ac845bdfecc31baf1c0a7b8f4e998155a170",
+          "byteSize": 48,
+          "state": "quarantined",
+          "artifactPathPresent": true,
+          "artifactHash": "069296c5189c20537cc4060d1705ac845bdfecc31baf1c0a7b8f4e998155a170",
+          "hashMatchesManifest": true
+        },
+        {
+          "sha256": "4d880b957e2f3c366c4bf31b48f7fe98f9743e5c3951a364134324ff5246fd92",
+          "byteSize": 43,
+          "state": "active",
+          "artifactPathPresent": true,
+          "artifactHash": "4d880b957e2f3c366c4bf31b48f7fe98f9743e5c3951a364134324ff5246fd92",
+          "hashMatchesManifest": true
+        }
+      ]
+    },
+    "artifactSha256": "bf055e0bc924fe4834a0243d69541add2aaf5f355be0b97ed60a33e939184881"
+  },
+  "manualOwnerChecklist": []
+}

@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "artifacts": [
+    {
+      "drill": "restore",
+      "path": "tests/drill/evidence/current/restore.evidence.json",
+      "status": "pass",
+      "sha256": "706701b92e84cb304c02c389dd8af03bd6a57067449c2c9303ddb7d621d83122",
+      "generatedAt": "2026-12-11T03:34:52.469Z",
+      "productionActivationAttempted": false
+    },
+    {
+      "drill": "power-loss",
+      "path": "tests/drill/evidence/current/power-loss.evidence.json",
+      "status": "pass",
+      "sha256": "b9500257ef6311ac78a3162b515cc270bbbca4f9333910fc4ebafffae1aea852",
+      "generatedAt": "2026-12-11T03:34:53.810Z",
+      "productionActivationAttempted": false
+    },
+    {
+      "drill": "continuity",
+      "path": "tests/drill/evidence/current/continuity.evidence.json",
+      "status": "blocked_gap",
+      "sha256": "7ed910390ba2480654c3f3cd69f35c62f6246ac4039b0bcdbfafe93e817f205a",
+      "generatedAt": "2026-12-11T03:34:54.802Z",
+      "productionActivationAttempted": false
+    },
+    {
+      "drill": "rollback",
+      "path": "tests/drill/evidence/current/rollback.evidence.json",
+      "status": "pass",
+      "sha256": "610f1e7144eef40450b2f0fee023c017dea276a41aed124f0f4c8afc7e3f5970",
+      "generatedAt": "2026-12-11T03:34:55.783Z",
+      "productionActivationAttempted": false
+    }
+  ],
+  "interpretation": "pass is drill evidence only; blocked_gap is an honest production-credibility blocker; no production activation"
+}

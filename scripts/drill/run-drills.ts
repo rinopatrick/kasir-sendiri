@@ -1,0 +1,562 @@
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
+import {
+  constants,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { createAttachmentArtifactProvider } from '../../src/backup/attachment-artifact-provider.ts';
+import { configureBackupCatalog } from '../../src/backup/catalog.ts';
+import { decryptSnapshotBytes } from '../../src/backup/crypto-envelope.ts';
+import { registerBackupPublicKey } from '../../src/backup/key-management.ts';
+import { createProtectedBackup } from '../../src/backup/protected-service.ts';
+import { runProtectedRestoreDrill } from '../../src/backup/restore-drill.ts';
+import {
+  createLocalBackup,
+  prepareRestoreIncarnation,
+  releaseContinuityMarker,
+  runRestoreFileDrill,
+  type BackupRecord,
+} from '../../src/backup/service.ts';
+import { createEd25519Signer, type BackupSigner } from '../../src/backup/signing.ts';
+import { moveToQuarantine, resolveAttachmentRoot, writeBlobAtomic, type AttachmentBlobMetadata } from '../../src/attachments/storage.ts';
+import { openDurableKasirDatabase } from '../../src/db/durability.ts';
+import { EXACT_MONEY_REHEARSAL_SCHEMA_VERSION, exactMoneyRehearsalArtifactsPresent, runExactMoneyRehearsalMigration } from '../../src/db/exact-money-rehearsal.ts';
+import { applyMigrations, SCHEMA_VERSION } from '../../src/db/schema.ts';
+import { seedIdentityRoles } from '../../src/identity/authorization.ts';
+import type { ActorContext } from '../../src/identity/types.ts';
+import { applicationVersion } from '../../src/lib/app-meta.ts';
+import { canonicalJson } from '../../src/lib/canonical-json.ts';
+import { buildExactMoneySemanticSnapshot } from '../exact-money-semantic-snapshot-lib.ts';
+import { createExactMoneyRehearsalSnapshot, restoreExactMoneyRehearsalSnapshot } from '../em5-restore-drill-lib.ts';
+import { createExactMoneyFixtureDatabaseFile } from '../../tests/helpers/exact-money-pre-migration-fixture.ts';
+
+type JsonObject = Record<string, unknown>;
+const APP_VERSION = applicationVersion();
+const STORE_FINGERPRINT = 'f'.repeat(64);
+
+function parseArgs(): Record<string, string> {
+  const out: Record<string, string> = {};
+  const args = process.argv.slice(2);
+  for (let index = 0; index < args.length; index += 1) {
+    const key = args[index];
+    const value = args[index + 1];
+    if (!key?.startsWith('--') || value === undefined || value.startsWith('--')) throw new Error(`invalid argument near ${String(key)}`);
+    out[key.slice(2)] = value;
+    index += 1;
+  }
+  for (const key of ['drill', 'work-dir', 'artifact']) if (!out[key]) throw new Error(`--${key} is required`);
+  return out;
+}
+
+function sha256(bytes: Uint8Array | string): string {
+  return createHash('sha256').update(bytes).digest('hex');
+}
+
+function writeJson(path: string, value: unknown): void {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+}
+
+function artifactBase(drill: string, status: string, evidence: JsonObject, manualOwnerChecklist: unknown[] = []): JsonObject {
+  return {
+    schemaVersion: 1,
+    drill,
+    status,
+    generatedAt: new Date().toISOString(),
+    environment: { platform: process.platform, node: process.version, appVersion: APP_VERSION, reproducibleCommand: `node scripts/drill/run-drills.ts --drill ${drill} --work-dir <work> --artifact <artifact>` },
+    productionActivationAttempted: false,
+    productionDataTouched: false,
+    evidence,
+    manualOwnerChecklist,
+  };
+}
+
+function seedActor(db: DatabaseSync, userId: string, roleKey: 'owner' | 'cashier'): ActorContext {
+  const role = db.prepare('SELECT id FROM auth_roles WHERE key=?').get(roleKey) as { id: string };
+  db.prepare("INSERT INTO auth_users(id,username,display_name,status,password_verifier,location_scope_mode,auth_version) VALUES (?,?,?,'active','drill-verifier','all',1)").run(userId, userId, `Drill ${userId}`);
+  db.prepare('INSERT INTO auth_user_roles(user_id,role_id,assigned_by) VALUES (?,?,?)').run(userId, role.id, userId);
+  db.prepare("INSERT INTO auth_devices(id,name,type,location_id,status,secret_hash,enrolled_by) VALUES (?,?,?,NULL,'active',?,?)").run(`${userId}-device`, `${userId} device`, 'backoffice', `secret-${userId}`, userId);
+  db.prepare("INSERT INTO auth_sessions(id,user_id,device_id,token_hash,csrf_hash,auth_version,credential_kind,expires_at,idle_expires_at) VALUES (?,?,?,?,?,1,'password','2099-01-01T00:00:00.000Z','2099-01-01T00:00:00.000Z')").run(`${userId}-session`, userId, `${userId}-device`, `token-${userId}`, `csrf-${userId}`);
+  return { userId, username: userId, displayName: `Drill ${userId}`, sessionId: `${userId}-session`, deviceId: `${userId}-device`, deviceType: 'backoffice', locationId: null, roles: [roleKey], isRemote: false, authVersion: 1, credentialKind: 'password' };
+}
+
+function openMigratedDb(path: string): DatabaseSync {
+  mkdirSync(dirname(path), { recursive: true });
+  const db = new DatabaseSync(path);
+  applyMigrations(db);
+  db.exec("INSERT INTO locations(id,name,code) VALUES (1,'drill utama','DUT'),(2,'drill cabang','DCG')");
+  seedIdentityRoles(db);
+  db.prepare('INSERT OR IGNORE INTO installation_identity(id,installation_id) VALUES (1,?)').run(randomUUID());
+  return db;
+}
+
+
+function seedExactMoneyRows(db: DatabaseSync): void {
+  db.exec(`
+    INSERT INTO items(id,sku,name,price,barcode,unit) VALUES (1,'DRILL-A','drill exact item',15000,'drill-a','pcs');
+    INSERT INTO cash_sessions(id,location_id,cashier_id,opening_float,device_id,open_idempotency_key)
+      VALUES (901,1,'drill-owner',100000,'drill-owner-device','drill-open-901');
+    INSERT INTO sale_documents(ref_id,idempotency_key,location_id,cash_session_id,total,total_paid,change_amount,actor_id,device_id,created_at,total_tendered_minor,total_financed_minor,change_minor)
+      VALUES ('drill-sale-1','drill-sale-key-1',1,901,100000,100000,0,'drill-owner','drill-owner-device','2026-01-05T00:00:00.000Z',10000000,0,0);
+    INSERT INTO payment_allocations(id,sale_ref,channel_code,bank_id,amount,idempotency_key,created_at)
+      VALUES (1,'drill-sale-1','cash',NULL,100000,'drill-pay-cash','2026-01-05T00:00:00.000Z');
+    INSERT INTO movements(id,type,item_id,qty,from_loc,to_loc,ref_id,created_at,device_id,idempotency_key,actor_id,qty_scaled,unit_cost_minor)
+      VALUES (1,'purchase',1,2,NULL,1,NULL,'2026-01-05T00:00:00.000Z','drill-owner-device','drill-move-purchase','drill-owner',2000000,900000),
+             (2,'sale',1,-1,1,NULL,'drill-sale-1','2026-01-05T00:00:01.000Z','drill-owner-device','drill-move-sale','drill-owner',-1000000,NULL);
+  `);
+}
+
+function insertAttachmentRows(db: DatabaseSync, metadata: AttachmentBlobMetadata, id: string, blobState: 'active' | 'quarantined', status: 'active' | 'quarantined' | 'tombstoned'): void {
+  db.prepare(`INSERT INTO attachment_blobs(sha256,byte_size,mime_type,storage_key,state,first_seen_at,first_uploaded_by)
+    VALUES (?,?,?,?,?,?,?)`).run(metadata.sha256, metadata.byteSize, 'image/jpeg', metadata.storageKey, blobState, '2026-01-05T00:00:00.000Z', 'drill-owner');
+  db.prepare(`INSERT INTO attachments(id,blob_sha256,original_filename,mime_type,byte_size,capture_source,normalization_json,status,uploaded_at,uploaded_by,location_id,upload_idempotency_key)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, metadata.sha256, `${id}.jpg`, 'image/jpeg', metadata.byteSize, 'file_picker', '{"drill":true}', status, '2026-01-05T00:00:00.000Z', 'drill-owner', 1, `ik-${id}`);
+}
+
+function makeKeys() {
+  const publicEncoding = { type: 'spki' as const, format: 'pem' as const };
+  const privateEncoding = { type: 'pkcs8' as const, format: 'pem' as const };
+  return {
+    recovery: generateKeyPairSync('rsa', { modulusLength: 3072, publicKeyEncoding: publicEncoding, privateKeyEncoding: privateEncoding }),
+    signing: generateKeyPairSync('ed25519', { publicKeyEncoding: publicEncoding, privateKeyEncoding: privateEncoding }),
+  };
+}
+
+function registerDrillKeys(db: DatabaseSync, owner: ActorContext, keys: ReturnType<typeof makeKeys>) {
+  registerBackupPublicKey(db, owner, {
+    keyKind: 'recovery', publicKeyPem: keys.recovery.publicKey, ownerDecisionRef: 'ADR-0019-BR-G4',
+    custodyCopies: [
+      { copyLabel: 'owner-safe-copy', storageClass: 'offline_usb', custodianLabel: 'owner', separationAssertion: 'Drill custody copy is physically separate from shop media.' },
+      { copyLabel: 'shop-lockbox-copy', storageClass: 'offline_usb', custodianLabel: 'shop-lockbox', separationAssertion: 'Drill second copy is physically separate from owner copy.' },
+    ],
+  });
+  const signingEpoch = registerBackupPublicKey(db, owner, { keyKind: 'signing', publicKeyPem: keys.signing.publicKey, ownerDecisionRef: 'ADR-0019-BR-G18' });
+  return { signingEpoch };
+}
+
+function configureDrillCatalog(db: DatabaseSync, owner: ActorContext, catalogPath: string): void {
+  mkdirSync(dirname(catalogPath), { recursive: true });
+  configureBackupCatalog(db, owner, { catalogPath, ownerControlled: true, writeProtected: true, offsiteOrSeparated: true, ownerDecisionRef: 'ADR-0019-BR-G18', ownerApproval: true });
+}
+
+function exactProbe(db: DatabaseSync): JsonObject {
+  const sale = db.prepare('SELECT total_tendered_minor,total_financed_minor,change_minor FROM sale_documents WHERE ref_id=?').get('drill-sale-1') as Record<string, unknown>;
+  return {
+    saleTotalTenderedMinor: String(sale.total_tendered_minor),
+    saleTotalFinancedMinor: String(sale.total_financed_minor),
+    saleChangeMinor: String(sale.change_minor),
+  };
+}
+
+
+function normalizeDbValue(value: unknown): unknown {
+  if (typeof value === 'bigint') return { bigint: value.toString() };
+  if (value instanceof Uint8Array) return { byteLength: value.byteLength, sha256: sha256(value) };
+  if (Array.isArray(value)) return value.map(normalizeDbValue);
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) out[key] = normalizeDbValue(entry);
+    return out;
+  }
+  return value;
+}
+
+function sqliteIdentifier(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
+}
+
+function buildDatabaseWideSnapshot(db: DatabaseSync): { tables: Record<string, { rowCount: number; checksum: string }>; checksum: string; comparedTables: number } {
+  const tableRows = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as Array<{ name: string }>;
+  const tables: Record<string, { rowCount: number; checksum: string }> = {};
+  for (const { name } of tableRows) {
+    const quoted = sqliteIdentifier(name);
+    const rowCount = Number((db.prepare(`SELECT COUNT(*) AS c FROM ${quoted}`).get() as { c: number }).c);
+    const statement = db.prepare(`SELECT * FROM ${quoted} ORDER BY rowid`);
+    statement.setReadBigInts(true);
+    const rows = statement.all().map((row) => normalizeDbValue(row));
+    tables[name] = { rowCount, checksum: sha256(canonicalJson(rows)) };
+  }
+  return { tables, checksum: sha256(canonicalJson(tables)), comparedTables: tableRows.length };
+}
+
+
+function probeDestroyedDatabase(path: string): { unusable: boolean; errorMessage: string | null } {
+  try {
+    const probe = new DatabaseSync(path, { readOnly: true });
+    try { probe.prepare('PRAGMA integrity_check').get(); } finally { probe.close(); }
+    return { unusable: false, errorMessage: null };
+  } catch (error) {
+    return { unusable: true, errorMessage: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+function destroyFile(path: string): void {
+  writeFileSync(path, Buffer.alloc(4096, 0x5a));
+}
+
+function expectThrowsMessage(fn: () => unknown): string {
+  try { fn(); } catch (error) { return error instanceof Error ? error.message : String(error); }
+  return '';
+}
+
+async function waitForOutput(child: ChildProcess, expected: string): Promise<string> {
+  let output = '';
+  return await new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`timeout waiting for ${expected}: ${output}`)), 10_000);
+    child.stdout?.on('data', (chunk) => {
+      output += String(chunk);
+      if (output.includes(expected)) { clearTimeout(timer); resolve(output); }
+    });
+    child.stderr?.on('data', (chunk) => { output += String(chunk); });
+    child.on('exit', (code) => reject(new Error(`child exited ${String(code)} before ${expected}: ${output}`)));
+  });
+}
+
+async function waitForExit(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null) return;
+  await new Promise<void>((resolve, reject) => { child.once('exit', () => resolve()); child.once('error', reject); });
+}
+
+function rowNumber(row: Record<string, unknown>, key: string): number {
+  return Number(row[key]);
+}
+
+async function runRestore(workDir: string): Promise<JsonObject> {
+  mkdirSync(workDir, { recursive: true });
+  const dbPath = join(workDir, 'source-working-copy.sqlite');
+  const db = openMigratedDb(dbPath);
+  const owner = seedActor(db, 'drill-owner', 'owner');
+  seedExactMoneyRows(db);
+  const keys = makeKeys();
+  const { signingEpoch } = registerDrillKeys(db, owner, keys);
+  const catalogPath = join(workDir, 'catalog', 'backup-catalog.jsonl');
+  configureDrillCatalog(db, owner, catalogPath);
+  const signer = createEd25519Signer({ privateKeyPem: keys.signing.privateKey, keyEpochId: signingEpoch.id });
+
+  const attachmentRoot = resolveAttachmentRoot({ configuredRoot: join(workDir, 'attachment-source') });
+  const active = writeBlobAtomic(attachmentRoot, Buffer.from('restore drill active attachment exact bytes', 'utf8'));
+  const quarantined = writeBlobAtomic(attachmentRoot, Buffer.from('restore drill quarantined attachment exact bytes', 'utf8'));
+  moveToQuarantine(attachmentRoot, quarantined);
+  insertAttachmentRows(db, active, 'drill-att-active', 'active', 'active');
+  insertAttachmentRows(db, quarantined, 'drill-att-quarantined', 'quarantined', 'quarantined');
+
+  const backupRoot = join(workDir, 'backup');
+  mkdirSync(backupRoot, { recursive: true });
+  const sourceDatabaseWide = buildDatabaseWideSnapshot(db);
+  const backup = createProtectedBackup(db, owner, {
+    backupRoot, kind: 'drill', appVersion: APP_VERSION, signer,
+    artifactProviders: [createAttachmentArtifactProvider({ sourceRoot: attachmentRoot.rootPath, storeFingerprint: STORE_FINGERPRINT })],
+  });
+  const sourceSemantic = buildExactMoneySemanticSnapshot(db);
+  const sourceExactProbe = exactProbe(db);
+  const sourceBlobs = (db.prepare('SELECT sha256,byte_size,state FROM attachment_blobs ORDER BY sha256').all() as Array<Record<string, unknown>>)
+    .map((row) => ({ sha256: String(row.sha256), byteSize: rowNumber(row, 'byte_size'), state: String(row.state) }));
+  const drill = runProtectedRestoreDrill(db, owner, backup.id, {
+    scratchRoot: join(workDir, 'protected-scratch'), appVersion: APP_VERSION, catalogPath, signer,
+    ownerRecoveryPrivateKeyPem: keys.recovery.privateKey, runNegativeTamperCase: true,
+  });
+  const drillEvidenceRow = db.prepare('SELECT evidence_json FROM backup_restore_drill_runs WHERE id=?').get(drill.drillRunId) as { evidence_json: string } | undefined;
+  const protectedDrillEvidence = drillEvidenceRow === undefined ? null : JSON.parse(drillEvidenceRow.evidence_json) as unknown;
+  db.close();
+
+  destroyFile(dbPath);
+  const destroyedBytesSha256 = sha256(readFileSync(dbPath));
+  const destroyedProbe = probeDestroyedDatabase(dbPath);
+  const packagePath = join(backupRoot, backup.installationId, `${backup.id}.ksbrpkg`);
+  const packageBytes = readFileSync(packagePath);
+  const restoredBytes = decryptSnapshotBytes({ packageBytes, ownerRecoveryPrivateKeyPem: keys.recovery.privateKey }).plaintext;
+  const restoredPath = join(workDir, 'restored-after-destroy.sqlite');
+  writeFileSync(restoredPath, restoredBytes, { flag: 'wx' });
+  const restored = new DatabaseSync(restoredPath);
+  const restoredSemantic = buildExactMoneySemanticSnapshot(restored);
+  const restoredDatabaseWide = buildDatabaseWideSnapshot(restored);
+  const restoredExactProbe = exactProbe(restored);
+  const restoredBlobs = (restored.prepare('SELECT sha256,byte_size,state FROM attachment_blobs ORDER BY sha256').all() as Array<Record<string, unknown>>)
+    .map((row) => ({ sha256: String(row.sha256), byteSize: rowNumber(row, 'byte_size'), state: String(row.state) }));
+  restored.close();
+
+  const artifactDirectory = join(backupRoot, backup.installationId, `${backup.id}.artifacts`, 'attachment-external-bytes');
+  const attachmentBlobs = sourceBlobs.map((blob) => {
+    const artifactPath = join(artifactDirectory, 'blobs', blob.sha256.slice(0, 2), blob.sha256);
+    const artifactHash = existsSync(artifactPath) ? sha256(readFileSync(artifactPath)) : null;
+    return { ...blob, artifactPathPresent: artifactHash !== null, artifactHash, hashMatchesManifest: artifactHash === blob.sha256 };
+  });
+  const exactMinorProbes = Object.keys(sourceExactProbe).map((name) => ({ name, before: sourceExactProbe[name], after: restoredExactProbe[name], match: sourceExactProbe[name] === restoredExactProbe[name] }));
+  const semanticEquality = {
+    comparedTables: Object.keys(sourceSemantic.tables).length,
+    rowCountsMatch: Object.keys(sourceSemantic.tables).every((table) => sourceSemantic.tables[table]?.rowCount === restoredSemantic.tables[table]?.rowCount),
+    tableChecksumsMatch: sourceSemantic.checksum === restoredSemantic.checksum,
+    sourceChecksum: sourceSemantic.checksum,
+    restoredChecksum: restoredSemantic.checksum,
+    exactMinorValuesMatch: exactMinorProbes.every((probe) => probe.match),
+    exactMinorProbes,
+    attachmentByteHashesMatch: attachmentBlobs.every((blob) => blob.hashMatchesManifest) && JSON.stringify(sourceBlobs) === JSON.stringify(restoredBlobs),
+    databaseWideComparedTables: sourceDatabaseWide.comparedTables,
+    databaseWideRowCountsMatch: Object.keys(sourceDatabaseWide.tables).every((table) => sourceDatabaseWide.tables[table]?.rowCount === restoredDatabaseWide.tables[table]?.rowCount),
+    databaseWideChecksumsMatch: sourceDatabaseWide.checksum === restoredDatabaseWide.checksum,
+    databaseWideChecksum: sourceDatabaseWide.checksum,
+    restoredDatabaseWideChecksum: restoredDatabaseWide.checksum,
+    databaseWideRowCountMismatches: Object.keys(sourceDatabaseWide.tables).filter((table) => sourceDatabaseWide.tables[table]?.rowCount !== restoredDatabaseWide.tables[table]?.rowCount),
+    databaseWideChecksumMismatches: Object.keys(sourceDatabaseWide.tables).filter((table) => sourceDatabaseWide.tables[table]?.checksum !== restoredDatabaseWide.tables[table]?.checksum),
+    attachmentBlobs,
+  };
+  const pass = drill.status === 'pass' && semanticEquality.rowCountsMatch && semanticEquality.tableChecksumsMatch && semanticEquality.exactMinorValuesMatch && semanticEquality.attachmentByteHashesMatch && semanticEquality.databaseWideRowCountsMatch && semanticEquality.databaseWideChecksumsMatch;
+  return artifactBase('restore', pass ? 'pass' : 'fail', {
+    backupId: backup.id,
+    backupPackageSha256: sha256(packageBytes),
+    workingCopyDestroyedBeforeRestore: true,
+    destructionMethod: 'overwrite source working-copy bytes with deterministic non-SQLite filler after closing the source handle',
+    destroyedWorkingCopySha256: destroyedBytesSha256,
+    destroyedWorkingCopyUnusable: destroyedProbe.unusable,
+    destroyedWorkingCopyProbeError: destroyedProbe.errorMessage,
+    protectedDrill: drill,
+    protectedDrillEvidence,
+    restoredPathIsolatedFromSource: restoredPath !== dbPath,
+    semanticEquality,
+    artifactSha256: sha256(canonicalJson({ sourceSemantic, restoredSemantic, attachmentBlobs, drillStatus: drill.status })),
+  });
+}
+
+async function runPowerLoss(workDir: string): Promise<JsonObject> {
+  mkdirSync(workDir, { recursive: true });
+  const dbPath = join(workDir, 'power-loss.sqlite');
+  const setup = openDurableKasirDatabase(dbPath);
+  setup.db.exec('CREATE TABLE IF NOT EXISTS drill_power_loss_anchor(id INTEGER PRIMARY KEY CHECK(id=1), created_at TEXT NOT NULL)');
+  setup.db.prepare('INSERT OR REPLACE INTO drill_power_loss_anchor(id,created_at) VALUES (1,?)').run(new Date().toISOString());
+  setup.close();
+
+  const child = spawn(process.execPath, ['scripts/drill/power-loss-writer.ts', dbPath, '24'], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] });
+  const childPid = child.pid ?? 0;
+  const output = await waitForOutput(child, 'in-flight-partial:25');
+  const method = process.platform === 'win32' ? 'taskkill /T /F' : 'SIGKILL';
+  if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(childPid), '/T', '/F'], { stdio: 'pipe' });
+  else child.kill('SIGKILL');
+  await waitForExit(child);
+  const walPath = `${dbPath}-wal`;
+  const walPresentAfterKill = existsSync(walPath);
+  const walBytesAfterKill = walPresentAfterKill ? statSync(walPath).size : 0;
+
+  const recovered = openDurableKasirDatabase(dbPath, { lockTimeoutMs: 2_000 });
+  const integrity = String((recovered.db.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check);
+  const foreignKeyViolations = recovered.db.prepare('PRAGMA foreign_key_check').all().length;
+  const groups = recovered.db.prepare('SELECT batch_id,COUNT(*) AS rows_in_batch,SUM(exact_minor) AS exact_minor_sum FROM drill_power_loss_batches GROUP BY batch_id ORDER BY batch_id').all() as Array<Record<string, unknown>>;
+  const partial = recovered.db.prepare('SELECT COUNT(*) AS c FROM drill_power_loss_batches WHERE batch_id=25').get() as { c: number };
+  const journalMode = String((recovered.db.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode);
+  const synchronous = Number((recovered.db.prepare('PRAGMA synchronous').get() as { synchronous: number }).synchronous);
+  recovered.close();
+
+  const allCommittedBatchesComplete = groups.length === 24 && groups.every((row) => rowNumber(row, 'rows_in_batch') === 5 && rowNumber(row, 'batch_id') >= 1 && rowNumber(row, 'batch_id') <= 24);
+  const exactMinorTotalsConsistent = groups.every((row) => {
+    const batch = rowNumber(row, 'batch_id');
+    return rowNumber(row, 'exact_minor_sum') === [1, 2, 3, 4, 5].reduce((sum, rowNo) => sum + batch * 1000 + rowNo, 0);
+  });
+  const pass = child.exitCode !== 0 && integrity === 'ok' && foreignKeyViolations === 0 && Number(partial.c) === 0 && allCommittedBatchesComplete && exactMinorTotalsConsistent;
+  return artifactBase('power-loss', pass ? 'pass' : 'fail', {
+    forcedTermination: { method, pid: childPid, childProcessDeath: child.exitCode !== 0 || child.signalCode !== null, exitCode: child.exitCode, signalCode: child.signalCode, output },
+    writeBurst: { committedBatchesBeforeKill: 24, rowsPerCommittedBatch: 5, inFlightBatch: 25, partialBatchVisibleAfterRecovery: Number(partial.c) > 0 },
+    recovery: {
+      processLockReacquired: true,
+      journalMode,
+      synchronous,
+      walPresentAfterKill,
+      walBytesAfterKill,
+      integrityCheck: integrity,
+      foreignKeyViolations,
+      allCommittedBatchesComplete,
+      exactMinorTotalsConsistent,
+      batchGroups: groups.map((row) => ({ batchId: rowNumber(row, 'batch_id'), rows: rowNumber(row, 'rows_in_batch'), exactMinorSum: rowNumber(row, 'exact_minor_sum') })),
+    },
+  }, [{
+    id: 'ups-pull-plug',
+    automationStatus: 'manual_required_not_simulated',
+    reason: 'Physical UPS/power-loss behavior depends on owner hardware, mains power, battery state, and device firmware; software must not fake that evidence.',
+    ownerSteps: [
+      'Use the real POS machine and production-copy backup media in a maintenance window.',
+      'Start a controlled write burst, physically pull mains power at the UPS input, restore power, and boot.',
+      'Record time, machine, UPS model, battery age, witness, integrity_check, WAL recovery observations, and application smoke-test result.',
+      'Attach signed owner evidence to the drill record before claiming physical power-loss readiness.',
+    ],
+  }]);
+}
+
+function makeProtectedBackupControlFixture(db: DatabaseSync, owner: ActorContext, workDir: string): { backup: BackupRecord } {
+  const keys = makeKeys();
+  const { signingEpoch } = registerDrillKeys(db, owner, keys);
+  const catalogPath = join(workDir, 'protected-catalog', 'backup-catalog.jsonl');
+  configureDrillCatalog(db, owner, catalogPath);
+  const signer = createEd25519Signer({ privateKeyPem: keys.signing.privateKey, keyEpochId: signingEpoch.id });
+  const backup = createProtectedBackup(db, owner, { backupRoot: join(workDir, 'protected-backup'), kind: 'drill', appVersion: APP_VERSION, signer });
+  return { backup };
+}
+
+async function runContinuity(workDir: string): Promise<JsonObject> {
+  mkdirSync(workDir, { recursive: true });
+  const db = new DatabaseSync(':memory:');
+  applyMigrations(db);
+  db.exec("INSERT INTO locations(id,name,code) VALUES (1,'drill utama','DUT')");
+  seedIdentityRoles(db);
+  const owner = seedActor(db, 'drill-owner', 'owner');
+  const cashier = seedActor(db, 'drill-cashier', 'cashier');
+  const backupRoot = join(workDir, 'legacy-backup');
+  const backup = createLocalBackup(db, owner, { backupRoot, kind: 'drill', appVersion: APP_VERSION });
+  const fileDrill = runRestoreFileDrill(db, owner, backup.id, { scratchRoot: join(workDir, 'legacy-scratch'), appVersion: APP_VERSION });
+  const beforeAcceptance = expectThrowsMessage(() => prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'continuity-drill-1' }));
+  const prepared = prepareRestoreIncarnation(db, owner, {
+    backupId: backup.id, incidentId: 'continuity-drill-1',
+    ownerRiskAcceptance: { reason: 'continuity drill owner-written acceptance for rehearsal evidence', witness: 'drill-owner' },
+  });
+  const cashierRole = db.prepare("SELECT id FROM auth_roles WHERE key='cashier'").get() as { id: string };
+  db.prepare("INSERT OR REPLACE INTO auth_role_permissions(role_id,permission_key,effect) VALUES (?,?, 'allow')").run(cashierRole.id, 'backup.restore');
+  const cashierReleaseError = expectThrowsMessage(() => releaseContinuityMarker(db, cashier, prepared.id, 'restore_gate'));
+  releaseContinuityMarker(db, owner, prepared.id, 'restore_gate');
+  const activationReleaseError = expectThrowsMessage(() => releaseContinuityMarker(db, owner, prepared.id, 'activation'));
+  const markers = db.prepare('SELECT marker_type,state,released_by_user_id FROM continuity_markers WHERE incarnation_id=? ORDER BY marker_type').all(prepared.id) as Array<Record<string, unknown>>;
+
+  const protectedFixture = makeProtectedBackupControlFixture(db, owner, workDir);
+  const protectedPrepareError = expectThrowsMessage(() => prepareRestoreIncarnation(db, owner, {
+    backupId: protectedFixture.backup.id, incidentId: 'continuity-drill-protected',
+    ownerRiskAcceptance: { reason: 'continuity drill owner-written acceptance for protected backup evidence', witness: 'drill-owner' },
+  }));
+  const gap = 'production activation and application-level continuity enforcement are not implemented; protected manifest v2 restore preparation is intentionally refused, so counter-sales continuation and sensitive-admin blocking cannot honestly be claimed';
+  const passControlPlane = fileDrill.result === 'pass'
+    && beforeAcceptance.length > 0
+    && cashierReleaseError.length > 0
+    && activationReleaseError.match(/activation.*not implemented|non-mutating/i) !== null
+    && protectedPrepareError.match(/protected|manifest|drill/i) !== null;
+  db.close();
+  return artifactBase('continuity', passControlPlane ? 'blocked_gap' : 'fail', {
+    decisionRef: 'ADR-0019-BR-G8',
+    fileDrillResult: fileDrill.result,
+    restoreIncarnation: prepared,
+    markers: markers.map((row) => ({ markerType: String(row.marker_type), state: String(row.state), releasedBy: row.released_by_user_id === null ? null : String(row.released_by_user_id) })),
+    ownerOnlyReleaseProved: /owner/i.test(cashierReleaseError),
+    cashierReleaseError,
+    activationReleaseBlockedAsNotImplemented: activationReleaseError.match(/activation.*not implemented|non-mutating/i) !== null,
+    activationReleaseError,
+    protectedRestorePreparationRefused: protectedPrepareError.length > 0,
+    protectedPrepareError,
+    counterSalesWithMarkerProductionEnforcement: 'not_proven_no_activation_path',
+    sensitiveAdminBlockedByContinuity: 'not_proven_no_activation_path',
+    gap,
+    evidenceHonesty: 'This drill records a blocked production-credibility gap instead of simulating application enforcement that the frozen production source does not expose.',
+  });
+}
+
+
+function recursiveScriptFiles(directory: string): string[] {
+  if (!existsSync(directory)) return [];
+  const files: string[] = [];
+  const visit = (current: string): void => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) visit(path);
+      else if (entry.isFile()) files.push(path);
+    }
+  };
+  visit(directory);
+  return files.sort();
+}
+
+function reverseSqlDowngradeScriptCandidates(): string[] {
+  return recursiveScriptFiles('scripts')
+    .filter((path) => /(?:downgrade|reverse[-_.]?migration|migration[-_.]?reverse)/i.test(basename(path)))
+    .map((path) => path.split(String.fromCharCode(92)).join('/'));
+}
+
+async function runRollback(workDir: string): Promise<JsonObject> {
+  mkdirSync(workDir, { recursive: true });
+  const sourcePath = join(workDir, 'exact-source.sqlite');
+  createExactMoneyFixtureDatabaseFile(sourcePath);
+  const preSnapshot = createExactMoneyRehearsalSnapshot(sourcePath, join(workDir, 'verified-pre-migration-backup.sqlite'));
+  const preSemanticDb = new DatabaseSync(preSnapshot.path, { readOnly: true });
+  const preSemantic = buildExactMoneySemanticSnapshot(preSemanticDb);
+  preSemanticDb.close();
+
+  const workCopy = join(workDir, 'migration-work-copy.sqlite');
+  copyFileSync(preSnapshot.path, workCopy, constants.COPYFILE_EXCL);
+  const work = new DatabaseSync(workCopy);
+  const migrationRehearsal = runExactMoneyRehearsalMigration(work);
+  work.close();
+  const postSnapshot = createExactMoneyRehearsalSnapshot(workCopy, join(workDir, 'verified-post-migration-backup.sqlite'));
+
+  destroyFile(workCopy);
+  const rollbackPath = join(workDir, 'rollback-restored.sqlite');
+  const preMigrationRestore = restoreExactMoneyRehearsalSnapshot(preSnapshot, rollbackPath, SCHEMA_VERSION);
+  const rollbackDb = new DatabaseSync(rollbackPath, { readOnly: true });
+  const rollbackSemantic = buildExactMoneySemanticSnapshot(rollbackDb);
+  const artifactsAbsent = !exactMoneyRehearsalArtifactsPresent(rollbackDb);
+  rollbackDb.close();
+
+  const postPath = join(workDir, 'post-migration-restored.sqlite');
+  const postMigrationRestore = restoreExactMoneyRehearsalSnapshot(postSnapshot, postPath, EXACT_MONEY_REHEARSAL_SCHEMA_VERSION);
+  const postDb = new DatabaseSync(postPath, { readOnly: true });
+  const priceProbe = postDb.prepare('SELECT price_minor FROM items WHERE id=1').get() as { price_minor: number | bigint };
+  const cashProbe = postDb.prepare('SELECT opening_float_minor,difference_minor FROM cash_sessions WHERE id=901').get() as { opening_float_minor: number | bigint; difference_minor: number | bigint };
+  postDb.close();
+  const exactMinorValues = {
+    item1PriceMinor: String(priceProbe.price_minor),
+    cash901OpeningFloatMinor: String(cashProbe.opening_float_minor),
+    cash901DifferenceMinor: String(cashProbe.difference_minor),
+  };
+  const exactMinorValuesRestored = exactMinorValues.item1PriceMinor === '1500000' && exactMinorValues.cash901OpeningFloatMinor === '25000000' && exactMinorValues.cash901DifferenceMinor === '-100000';
+  const reverseSqlDowngradeCandidates = reverseSqlDowngradeScriptCandidates();
+  const reverseSqlDowngradeScriptPresent = reverseSqlDowngradeCandidates.length > 0;
+  const pass = migrationRehearsal.status === 'pass' && preMigrationRestore.result === 'pass' && postMigrationRestore.result === 'pass' && rollbackSemantic.checksum === preSemantic.checksum && exactMinorValuesRestored && artifactsAbsent && !reverseSqlDowngradeScriptPresent;
+  return artifactBase('rollback', pass ? 'pass' : 'fail', {
+    decisionRef: 'D8 backup-restore-only rollback acceptance',
+    rollbackPolicy: {
+      verifiedBackupRestoreExists: true,
+      soleRollbackPath: 'restore a verified pre-slice backup, then apply continuity/replay analysis; no reverse SQL downgrade',
+      reverseSqlDowngradeScriptPresent,
+      reverseSqlDowngradeScriptCandidates: reverseSqlDowngradeCandidates,
+      reverseSqlDowngradeAttempted: false,
+      rehearsalMechanism: 'lane-local verified file restore with schema, hash, byte, integrity_check, foreign_key_check, and semantic count validation',
+      scripts: ['scripts/em5-rehearse-migration.ts', 'scripts/em5-restore-drill-lib.ts'],
+    },
+    migrationRehearsal,
+    backups: {
+      preMigration: { ...preSnapshot, path: basename(preSnapshot.path) },
+      postMigration: { ...postSnapshot, path: basename(postSnapshot.path) },
+    },
+    migrationWorkCopyDestroyedBeforeRollback: true,
+    preMigrationRestore: { ...preMigrationRestore, schemaVersion: SCHEMA_VERSION },
+    postMigrationRestore: { ...postMigrationRestore, schemaVersion: EXACT_MONEY_REHEARSAL_SCHEMA_VERSION },
+    semanticRollback: {
+      preMigrationChecksumRestored: rollbackSemantic.checksum === preSemantic.checksum,
+      preMigrationChecksum: preSemantic.checksum,
+      rollbackChecksum: rollbackSemantic.checksum,
+      exactMinorValuesRestored,
+      exactMinorValues,
+      rehearsalArtifactsAbsentAfterRollback: artifactsAbsent,
+    },
+  });
+}
+
+const rawOptions = parseArgs();
+const options = { ...rawOptions, 'work-dir': resolve(rawOptions['work-dir'] ?? ''), artifact: resolve(rawOptions.artifact ?? '') };
+mkdirSync(options['work-dir'], { recursive: true });
+let artifact: JsonObject;
+try {
+  if (options.drill === 'restore') artifact = await runRestore(options['work-dir']);
+  else if (options.drill === 'power-loss') artifact = await runPowerLoss(options['work-dir']);
+  else if (options.drill === 'continuity') artifact = await runContinuity(options['work-dir']);
+  else if (options.drill === 'rollback') artifact = await runRollback(options['work-dir']);
+  else throw new Error(`unknown drill: ${options.drill}`);
+} catch (error) {
+  artifact = artifactBase(options.drill ?? 'unknown', 'error', {
+    errorMessage: error instanceof Error ? error.message : String(error),
+    errorStack: error instanceof Error ? error.stack ?? null : null,
+    evidenceHonesty: 'The drill failed before its normal evidence pass/fail artifact could be produced; this error artifact is deliberately structured rather than silent.',
+  });
+}
+writeJson(options.artifact, artifact);
+if (artifact.status === 'fail' || artifact.status === 'error') process.exitCode = 1;

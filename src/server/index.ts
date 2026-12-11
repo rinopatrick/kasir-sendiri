@@ -2,6 +2,7 @@ import { seedIdentityRoles } from '../identity/authorization.ts';
 import { ensureDevSeed } from './seed.ts';
 import { createServer } from './http.ts';
 import { prepareApplicationRuntime } from '../runtime/environment.ts';
+import { loadProductionBackupOperatorDependencies } from '../backup/production-key-custody.ts';
 
 function isLoopbackHost(host: string): boolean {
   const normalized = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
@@ -28,7 +29,17 @@ if (!isLoopbackHost(host) && !plaintextRemoteAccepted) {
   throw new Error('refusing remote plaintext HTTP; bind loopback or set KASIR_ACCEPT_REMOTE_PLAINTEXT_HTTP=1 after explicitly accepting the risk');
 }
 
-const server = createServer(db);
+let backupOperator;
+try {
+  backupOperator = loadProductionBackupOperatorDependencies(db, {
+    dataRoot: runtime.dataRoot,
+    ownerRecoveryKeyFile: process.env.KASIR_BACKUP_RECOVERY_KEY_FILE,
+  });
+} catch (error) {
+  console.error(`Protected backup control plane tidak tersedia; endpoint backup tetap fail-closed: ${error instanceof Error ? error.message : String(error)}`);
+}
+
+const server = createServer(db, backupOperator === undefined ? {} : { backupOperator });
 
 function closeRuntime(): void {
   try {

@@ -42,6 +42,7 @@ export interface RouteContext {
   backupOperator?: {
     signer?: BackupSigner;
     ownerRecoveryPrivateKeyPem?: string;
+    loadOwnerRecoveryPrivateKeyPem?: () => string;
   };
 }
 

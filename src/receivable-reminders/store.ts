@@ -85,6 +85,19 @@ function legacyOutboxRealAmount(minor: string, invoiceId: string): number {
   return Number(units);
 }
 
+function insertOutboxItem(db: DatabaseSync, input: { deliveryId: string; locationId: number; invoiceId: string; bucket: string; businessDate: string; recipientId: string; channel: 'in_app' | 'telegram'; outstandingAmountMinor: string }): void {
+  const amountMinor = parseMoneyMinorString(input.outstandingAmountMinor).units;
+  const amount = legacyOutboxRealAmount(input.outstandingAmountMinor, input.invoiceId);
+  const hasExact = db.prepare("SELECT 1 AS found FROM pragma_table_info('receivable_reminder_outbox_items') WHERE name='amount_minor'").get() !== undefined;
+  if (hasExact) {
+    db.prepare("INSERT OR IGNORE INTO receivable_reminder_outbox_items(id, delivery_id, location_id, invoice_id, bucket, business_date, recipient_id, channel, amount, amount_minor, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')")
+      .run(randomUUID(), input.deliveryId, input.locationId, input.invoiceId, input.bucket, input.businessDate, input.recipientId, input.channel, amount, amountMinor);
+    return;
+  }
+  db.prepare("INSERT OR IGNORE INTO receivable_reminder_outbox_items(id, delivery_id, location_id, invoice_id, bucket, business_date, recipient_id, channel, amount, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')")
+    .run(randomUUID(), input.deliveryId, input.locationId, input.invoiceId, input.bucket, input.businessDate, input.recipientId, input.channel, amount);
+}
+
 export function readReminderConfig(db: DatabaseSync): ReminderConfig {
   const row = db.prepare('SELECT * FROM receivable_reminder_configs WHERE tenant_id = ?').get('local') as Record<string, unknown> | undefined;
   if (!row) throw new Error('reminder config row is missing');
@@ -227,12 +240,8 @@ export function createDeliveryWithOutbox(db: DatabaseSync, input: {
         .get(input.recipientId, input.channel, input.businessDate) as { id: string };
       return { deliveryId: existing.id, created: false };
     }
-    const itemStmt = db.prepare(`
-      INSERT OR IGNORE INTO receivable_reminder_outbox_items(id, delivery_id, location_id, invoice_id, bucket, business_date, recipient_id, channel, amount, status)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
-    `);
     for (const item of input.items) {
-      itemStmt.run(randomUUID(), deliveryId, item.locationId, item.invoiceId, item.bucket, input.businessDate, input.recipientId, input.channel, legacyOutboxRealAmount(item.outstandingAmountMinor, item.invoiceId));
+      insertOutboxItem(db, { deliveryId, locationId: item.locationId, invoiceId: item.invoiceId, bucket: item.bucket, businessDate: input.businessDate, recipientId: input.recipientId, channel: input.channel, outstandingAmountMinor: item.outstandingAmountMinor });
     }
     return { deliveryId, created: true };
   });

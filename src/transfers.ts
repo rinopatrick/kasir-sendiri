@@ -8,7 +8,7 @@ export interface TransferRecord {
   qtyScaledUnits?: bigint | null;
 }
 export interface InstantTransferInput {
-  itemId: number; qty: number; fromLoc: number; toLoc: number;
+  itemId: number; qty: number; exactInput?: { qty: string }; fromLoc: number; toLoc: number;
   actor: Actor; actorContext: ActorContext; deviceId: string; idempotencyKey: string; note?: string;
 }
 export interface InstantTransferResult extends PostingResult { refId: string }
@@ -25,7 +25,7 @@ export function postInstantTransfer(db: DatabaseSync, input: InstantTransferInpu
   assertInput(input);
   return transacted(db, () => {
     const result = postTransfer(db, {
-      itemId: input.itemId, fromLocationId: input.fromLoc, toLocationId: input.toLoc, qty: input.qty,
+      itemId: input.itemId, fromLocationId: input.fromLoc, toLocationId: input.toLoc, qty: input.qty, exactInput: input.exactInput,
       actor: input.actor, actorContext: input.actorContext, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey, note: input.note,
     }, policy, auditContext);
     const row = db.prepare('SELECT ref_id FROM movements WHERE id = ?').get(result.movementIds[0]) as { ref_id: string };

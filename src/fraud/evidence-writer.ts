@@ -3,6 +3,7 @@ import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext } from '../identity/types.ts';
 import { parseMoneyMinorString, parsePercentString, parseQuantityString } from '../lib/exact-values.ts';
 import { assertSqliteInt64Range } from '../lib/sqlite-bigint.ts';
+import { isExactMoneyAuthorityActive } from '../db/exact-money-em9-cutover.ts';
 import {
   legacyMajorRupiahEvidenceToMoneyMinor,
   legacyQuantityEvidenceToQuantity,
@@ -26,9 +27,14 @@ export interface FraudSalePaymentCaptureInput {
 }
 
 export function captureSaleLineEvidence(db: DatabaseSync, input: FraudSaleLineCaptureInput): void {
-  const item = db.prepare('SELECT price FROM items WHERE id = ?').get(input.itemId) as { price: number } | undefined;
+  const exactAuthority = isExactMoneyAuthorityActive(db);
+  const item = exactAuthority
+    ? db.prepare('SELECT price, price_minor AS priceMinor FROM items WHERE id = ?').get(input.itemId) as { price: number; priceMinor: bigint | number | null } | undefined
+    : db.prepare('SELECT price, NULL AS priceMinor FROM items WHERE id = ?').get(input.itemId) as { price: number; priceMinor: bigint | number | null } | undefined;
   if (item === undefined) throw new Error('sale line evidence item missing');
-  const movement = db.prepare('SELECT unit_cost FROM movements WHERE id = ?').get(input.movementId) as { unit_cost: number | null } | undefined;
+  const movement = exactAuthority
+    ? db.prepare('SELECT unit_cost, unit_cost_minor AS unitCostMinor FROM movements WHERE id = ?').get(input.movementId) as { unit_cost: number | null; unitCostMinor: bigint | number | null } | undefined
+    : db.prepare('SELECT unit_cost, NULL AS unitCostMinor FROM movements WHERE id = ?').get(input.movementId) as { unit_cost: number | null; unitCostMinor: bigint | number | null } | undefined;
   if (movement === undefined) throw new Error('sale line evidence movement missing');
   db.prepare(`INSERT INTO fraud_sale_line_evidence(
     movement_id, sale_ref, item_id, qty_units, list_unit_price_minor, unit_price_minor,
@@ -38,10 +44,11 @@ export function captureSaleLineEvidence(db: DatabaseSync, input: FraudSaleLineCa
     input.saleRef,
     input.itemId,
     assertSqliteInt64Range(parseQuantityString(input.qty).units, 'sale line qty'),
-    legacyMajorRupiahEvidenceToMoneyMinor(item.price, 'item list price').units,
+    item.priceMinor === null ? legacyMajorRupiahEvidenceToMoneyMinor(item.price, 'item list price').units : BigInt(item.priceMinor),
     assertSqliteInt64Range(parseMoneyMinorString(input.unitPriceMinor).units, 'sale line unit price'),
     assertSqliteInt64Range(parsePercentString(input.discountPercent ?? '0').units, 'sale line discount percent'),
     (() => {
+      if (movement.unitCostMinor !== null) return BigInt(movement.unitCostMinor);
       if (movement.unit_cost === null) return null;
       try {
         return legacyMajorRupiahEvidenceToMoneyMinor(movement.unit_cost, 'sale line unit cost').units;

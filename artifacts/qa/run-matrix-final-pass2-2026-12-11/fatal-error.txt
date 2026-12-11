@@ -1,0 +1,7 @@
+locator.waitFor: Timeout 10000ms exceeded.
+Call log:
+[2m  - waiting for getByText('Buat salinan lokal').visible().first() to be visible[22m
+
+    at captureSurface (C:\Users\patri\.t3\worktrees\kasir-sendiri\docs-browser-qa-final-a-a8bfdd9e99b37bec\tests\browser-qa\run.ts:951:107)
+    at async main (C:\Users\patri\.t3\worktrees\kasir-sendiri\docs-browser-qa-final-a-a8bfdd9e99b37bec\tests\browser-qa\run.ts:1071:37)
+    at async file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/docs-browser-qa-final-a-a8bfdd9e99b37bec/tests/browser-qa/run.ts:1166:1

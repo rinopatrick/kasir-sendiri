@@ -13,7 +13,7 @@ import {
   type PurchaseSettlementInput,
 } from './accounting/inventory-posting.ts';
 import { assertNoActiveOpnameOverlap } from './opname/conflicts.ts';
-import { parseExactDecimal } from './lib/exact-number.ts';
+import { parseExactDecimal, roundHalfUpToMinorUnits } from './lib/exact-number.ts';
 import {
   applyPercentToMoneyMinor,
   formatMoneyMajorDecimalString,
@@ -29,6 +29,7 @@ import {
 } from './lib/exact-values.ts';
 import { assertSqliteInt64Range } from './lib/sqlite-bigint.ts';
 import { isExactMoneyAuthorityActive } from './db/exact-money-em9-cutover.ts';
+import { isExactMoneyEm10RetirementComplete } from './db/exact-money-em10-retirement.ts';
 
 export interface PostingActor {
   id: string;
@@ -88,6 +89,9 @@ interface MovementInsert {
   unitCost?: number | null; unitPrice?: number | null; discountPercent?: number | null;
   reversalOf?: number | null; note?: string | null;
   qtyScaledUnits?: bigint | null;
+  unitCostMinorUnits?: bigint | null;
+  unitPriceMinorUnits?: bigint | null;
+  discountPercentScaledUnits?: bigint | null;
 }
 
 function assertText(value: string, name: string): void {
@@ -282,7 +286,24 @@ function exactPercentUnitsOrNull(value: number | null | undefined): bigint | nul
 
 function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
   const qtyScaledUnits = movement.qtyScaledUnits ?? exactQuantityUnitsOrNull(movement.qty);
-  const unitCostMinorUnits = exactMoneyUnitsOrNull(movement.unitCost);
+  const unitCostMinorUnits = movement.unitCostMinorUnits !== undefined ? movement.unitCostMinorUnits : exactMoneyUnitsOrNull(movement.unitCost);
+  const unitPriceMinorUnits = movement.unitPriceMinorUnits !== undefined ? movement.unitPriceMinorUnits : exactMoneyUnitsOrNull(movement.unitPrice);
+  const discountPercentScaledUnits = movement.discountPercentScaledUnits !== undefined ? movement.discountPercentScaledUnits : exactPercentUnitsOrNull(movement.discountPercent);
+  if (isExactMoneyEm10RetirementComplete(db)) {
+    if (qtyScaledUnits === null) throw new Error('exact quantity evidence required after EM-10 retirement');
+    const result = db.prepare(`
+      INSERT INTO movements(
+        type, item_id, qty_scaled, from_loc, to_loc, ref_id, device_id, idempotency_key,
+        unit_cost_minor, unit_price_minor, discount_percent_scaled, reversal_of, note, actor_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      movement.type, movement.itemId, qtyScaledUnits, movement.fromLoc, movement.toLoc,
+      movement.refId, movement.deviceId, movement.idempotencyKey,
+      unitCostMinorUnits, unitPriceMinorUnits, discountPercentScaledUnits,
+      movement.reversalOf ?? null, movement.note ?? null, movement.actorId,
+    );
+    return Number(result.lastInsertRowid);
+  }
   if (isExactMoneyAuthorityActive(db)) {
     const result = db.prepare(`
       INSERT INTO movements(
@@ -295,7 +316,7 @@ function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
       movement.refId, movement.deviceId, movement.idempotencyKey,
       movement.unitCost ?? null, movement.unitPrice ?? null, movement.discountPercent ?? null,
       movement.reversalOf ?? null, movement.note ?? null, movement.actorId,
-      qtyScaledUnits, unitCostMinorUnits, exactMoneyUnitsOrNull(movement.unitPrice), exactPercentUnitsOrNull(movement.discountPercent),
+      qtyScaledUnits, unitCostMinorUnits, unitPriceMinorUnits, discountPercentScaledUnits,
     );
     return Number(result.lastInsertRowid);
   }
@@ -326,7 +347,11 @@ function sqliteIntegerUnits(value: unknown, label: string): bigint {
 }
 
 function exactStockUnitsAt(db: DatabaseSync, itemId: number, locationId: number): bigint {
-  const missing = db.prepare(`
+  const retired = isExactMoneyEm10RetirementComplete(db);
+  const missing = db.prepare(retired ? `
+    SELECT COUNT(*) AS count FROM movements
+    WHERE item_id = ? AND qty_scaled IS NULL AND ((qty_scaled < 0 AND from_loc = ?) OR (qty_scaled > 0 AND to_loc = ?))
+  ` : `
     SELECT COUNT(*) AS count FROM movements
     WHERE item_id = ? AND qty_scaled IS NULL AND ((qty < 0 AND from_loc = ?) OR (qty > 0 AND to_loc = ?))
   `).get(itemId, locationId, locationId) as { count: number };
@@ -422,12 +447,18 @@ interface ExactAverageCostRatio {
 
 function exactAverageCost(db: DatabaseSync, itemId: number): ExactAverageCostRatio {
   const stockUnits = exactGlobalStockUnits(db, itemId);
-  const missingCost = db.prepare(`
+  const retired = isExactMoneyEm10RetirementComplete(db);
+  const missingCost = db.prepare(retired ? `
+    SELECT COUNT(*) AS count FROM movements
+    WHERE item_id = ? AND unit_cost_minor IS NOT NULL AND qty_scaled IS NULL
+  ` : `
     SELECT COUNT(*) AS count FROM movements
     WHERE item_id = ? AND unit_cost IS NOT NULL AND (qty_scaled IS NULL OR unit_cost_minor IS NULL)
   `).get(itemId) as { count: number };
   if (missingCost.count > 0) throw new Error('exact inventory cost evidence unavailable');
-  const statement = db.prepare('SELECT qty_scaled, unit_cost_minor FROM movements WHERE item_id = ? AND unit_cost IS NOT NULL');
+  const statement = db.prepare(retired
+    ? 'SELECT qty_scaled, unit_cost_minor FROM movements WHERE item_id = ? AND unit_cost_minor IS NOT NULL'
+    : 'SELECT qty_scaled, unit_cost_minor FROM movements WHERE item_id = ? AND unit_cost IS NOT NULL');
   statement.setReadBigInts(true);
   const rows = statement.all(itemId) as Array<{ qty_scaled: bigint | number | null; unit_cost_minor: bigint | number | null }>;
   let costedQtyUnits = 0n;
@@ -477,6 +508,44 @@ function exactSalePostingValues(input: ExactSalePostingInput, legacy: { qty: num
     discountPercentUnits: discount.units,
     effectiveUnitPriceMinorUnits: unitPrice.units - discountMinor.units,
   };
+}
+
+function exactAverageCostMinorUnits(db: DatabaseSync, itemId: number): bigint {
+  return roundHalfUpToMinorUnits(exactAverageCost(db, itemId), 0);
+}
+
+function exactMinorAsLegacyNumber(units: bigint, label: string): number {
+  assertSqliteInt64Range(units, label);
+  if (units > BigInt(Number.MAX_SAFE_INTEGER) || units < BigInt(-Number.MAX_SAFE_INTEGER)) throw new Error(`${label} exceeds safe numeric adapter range`);
+  return Number(units) / 100;
+}
+
+function exactPurchaseInputValues(input: PurchasePosting, required: boolean): { qtyUnits: bigint; unitCostMinorUnits: bigint } | undefined {
+  if (input.exactInput === undefined) {
+    if (required) throw new Error('exact purchase input required after EM-10 retirement');
+    return undefined;
+  }
+  const qty = parseQuantityString(input.exactInput.qty);
+  const unitCost = parseMoneyMinorString(input.exactInput.unitCostMinor);
+  if (qty.units <= 0n) throw new Error('qty must be positive');
+  if (unitCost.units < 0n) throw new Error('unitCost must be zero or positive');
+  if (!sameExactDecimalText(formatQuantityString(qty), input.qty)) throw new Error('legacy and exact purchase inputs conflict');
+  if (!sameExactDecimalText(formatMoneyMajorDecimalString(unitCost), input.unitCost)) throw new Error('legacy and exact purchase inputs conflict');
+  assertSqliteInt64Range(qty.units, 'exact purchase qty');
+  assertSqliteInt64Range(unitCost.units, 'exact purchase unit cost');
+  return { qtyUnits: qty.units, unitCostMinorUnits: unitCost.units };
+}
+
+function exactTransferQtyUnits(input: TransferPosting, required: boolean): bigint | undefined {
+  if (input.exactInput === undefined) {
+    if (required) throw new Error('exact transfer input required after EM-10 retirement');
+    return undefined;
+  }
+  const qty = parseQuantityString(input.exactInput.qty);
+  if (qty.units <= 0n) throw new Error('qty must be positive');
+  if (!sameExactDecimalText(formatQuantityString(qty), input.qty)) throw new Error('legacy and exact transfer inputs conflict');
+  assertSqliteInt64Range(qty.units, 'exact transfer qty');
+  return qty.units;
 }
 
 function locationCode(db: DatabaseSync, locationId: number): string {
@@ -580,11 +649,14 @@ export function postPurchase(db: DatabaseSync, input: PurchasePosting): PostingR
   assertFullActorContext(input.actorContext); assertPurchaseSettlement(input.settlement);
   if (input.unitCost < 0) throw new Error('unitCost must be zero or positive');
   requirePostingPermission(input.actor, 'inventory.purchase.create');
+  const retired = isExactMoneyEm10RetirementComplete(db);
+  const exactValues = exactPurchaseInputValues(input, retired);
   return executePosting(db, input.idempotencyKey, { op: 'purchase', input: canonicalActorPayloadInput(input) }, () => {
     const movementId = insertMovement(db, {
       type: 'purchase', itemId: input.itemId, qty: input.qty, fromLoc: null, toLoc: input.locationId,
       refId: input.refId ?? nextDocumentRef(db, 'BL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost: input.unitCost, note: input.note,
+      ...(exactValues === undefined ? {} : { qtyScaledUnits: exactValues.qtyUnits, unitCostMinorUnits: exactValues.unitCostMinorUnits }),
     });
     postPurchaseInventoryJournal(db, {
       itemId: input.itemId, locationId: input.locationId, qty: input.qty, unitCost: input.unitCost,
@@ -660,17 +732,23 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
   if (input.fromLocationId === input.toLocationId) throw new Error('transfer locations must differ');
   requirePostingPermission(input.actor, 'inventory.transfer.create');
   return executePosting(db, input.idempotencyKey, { op: 'transfer', input: canonicalActorPayloadInput(input), policy }, () => {
-    const exactQtyUnits = input.exactInput === undefined ? undefined : parseQuantityString(input.exactInput.qty).units;
+    const retired = isExactMoneyEm10RetirementComplete(db);
+    const exactQtyUnits = exactTransferQtyUnits(input, retired);
     const negativeOverride = assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy, input.actor, exactQtyUnits);
-    const cost = averageCost(db, input.itemId);
+    const exactCostMinorUnits = retired ? exactAverageCostMinorUnits(db, input.itemId) : null;
+    const cost = exactCostMinorUnits === null ? averageCost(db, input.itemId) : exactMinorAsLegacyNumber(exactCostMinorUnits, 'exact transfer cost');
     const refId = input.refId ?? nextDocumentRef(db, 'TR', input.fromLocationId);
     const outId = insertMovement(db, {
       type: 'transfer', itemId: input.itemId, qty: -input.qty, fromLoc: input.fromLocationId, toLoc: input.toLocationId,
       refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:out`, actorId: input.actor.id, unitCost: cost, note: input.note,
+      ...(exactQtyUnits === undefined ? {} : { qtyScaledUnits: -exactQtyUnits }),
+      ...(exactCostMinorUnits === null ? {} : { unitCostMinorUnits: exactCostMinorUnits }),
     });
     const inId = insertMovement(db, {
       type: 'transfer', itemId: input.itemId, qty: input.qty, fromLoc: input.fromLocationId, toLoc: input.toLocationId,
       refId, deviceId: input.deviceId, idempotencyKey: `${input.idempotencyKey}:in`, actorId: input.actor.id, unitCost: cost, note: input.note,
+      ...(exactQtyUnits === undefined ? {} : { qtyScaledUnits: exactQtyUnits }),
+      ...(exactCostMinorUnits === null ? {} : { unitCostMinorUnits: exactCostMinorUnits }),
     });
     if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'transfer', negativeOverride, auditContext);
     postTransferInventoryJournal(db, {

@@ -422,6 +422,19 @@ interface PolicyRuleRow {
   deny: number;
   priority: number;
   active: number;
+  limit_value_minor_text?: string | null;
+  limit_value_exact_contract?: string | null;
+}
+
+function exactPolicyThresholdsPresent(db: DatabaseSync): boolean {
+  return db.prepare("SELECT 1 FROM pragma_table_info('auth_policy_rules') WHERE name='limit_value_minor'").get() !== undefined;
+}
+
+function policyRuleSelect(db: DatabaseSync): string {
+  const exact = exactPolicyThresholdsPresent(db);
+  return exact
+    ? 'id, action_type, subject_type, subject_id, location_id, metric, operator, limit_value, requires_approval, deny, priority, active, CAST(limit_value_minor AS TEXT) AS limit_value_minor_text, limit_value_exact_contract'
+    : "id, action_type, subject_type, subject_id, location_id, metric, operator, limit_value, requires_approval, deny, priority, active, NULL AS limit_value_minor_text, 'legacy_schema' AS limit_value_exact_contract";
 }
 
 function querySubjectPolicyRules(
@@ -432,7 +445,7 @@ function querySubjectPolicyRules(
   locationId: number | null,
 ): PolicyRuleRow[] {
   return db.prepare(`
-    SELECT id, action_type, subject_type, subject_id, location_id, metric, operator, limit_value, requires_approval, deny, priority, active
+    SELECT ${policyRuleSelect(db)}
     FROM auth_policy_rules
     WHERE active = 1
       AND action_type = ?
@@ -444,7 +457,7 @@ function querySubjectPolicyRules(
 
 function queryGlobalPolicyRules(db: DatabaseSync, actionType: string, locationId: number | null): PolicyRuleRow[] {
   return db.prepare(`
-    SELECT id, action_type, subject_type, subject_id, location_id, metric, operator, limit_value, requires_approval, deny, priority, active
+    SELECT ${policyRuleSelect(db)}
     FROM auth_policy_rules
     WHERE active = 1
       AND action_type = ?
@@ -481,6 +494,22 @@ function parseIntegerMinorText(value: string): bigint | null {
   return BigInt(value);
 }
 
+function parseCanonicalNonnegativeIntegerText(value: string): bigint | null {
+  if (!/^(0|[1-9][0-9]*)$/.test(value)) return null;
+  return BigInt(value);
+}
+
+function parseActionAmountMinor(value: bigint | string): bigint {
+  if (typeof value === 'bigint') {
+    if (value < 0n) throw new TypeError('context.amountMinor must be a non-negative exact minor-unit bigint or canonical integer string');
+    return value;
+  }
+  if (typeof value !== 'string') throw new TypeError('context.amountMinor must be a non-negative exact minor-unit bigint or canonical integer string');
+  const parsed = parseCanonicalNonnegativeIntegerText(value);
+  if (parsed === null) throw new TypeError('context.amountMinor must be a non-negative exact minor-unit bigint or canonical integer string');
+  return parsed;
+}
+
 function isValidActionType(actionType: unknown): actionType is string {
   return typeof actionType === 'string' && /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/.test(actionType);
 }
@@ -506,9 +535,7 @@ export function evaluateActionPolicy(
 
   const locationId = context.locationId === undefined ? actor.locationId : context.locationId;
   if (locationId !== null && !Number.isInteger(locationId)) throw new TypeError('context.locationId must be an integer location id');
-  if (context.amountMinor !== undefined && typeof context.amountMinor !== 'bigint' && !Number.isSafeInteger(context.amountMinor)) {
-    throw new TypeError('context.amountMinor must be an integer minor-unit value');
-  }
+  if (context.amountMinor !== undefined) parseActionAmountMinor(context.amountMinor);
   if (context.backdateDays !== undefined && (!Number.isSafeInteger(context.backdateDays) || context.backdateDays < 0)) {
     throw new TypeError('context.backdateDays must be a non-negative integer day count');
   }
@@ -538,7 +565,39 @@ export function evaluateActionPolicy(
   }
 
   let thresholdExceeded = true;
-  if (rule.limit_value !== null) {
+  if (rule.metric === 'amount_minor') {
+    const requireAmount = () => {
+      if (context.amountMinor === undefined) throw new TypeError('context.amountMinor must be an exact minor-unit bigint or canonical integer string');
+      return parseActionAmountMinor(context.amountMinor);
+    };
+    let limit: bigint | null = null;
+    if (rule.limit_value_exact_contract === 'legacy_schema') {
+      if (rule.limit_value === null) {
+        thresholdExceeded = true;
+      } else {
+        if (typeof rule.limit_value !== 'string') {
+          return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has malformed limit_value shape` };
+        }
+        limit = parseIntegerMinorText(rule.limit_value);
+        if (limit === null) return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has malformed integer minor-unit limit_value` };
+        thresholdExceeded = requireAmount() > limit;
+      }
+    } else {
+      if (rule.limit_value_exact_contract !== 'certified_scale2_minor') {
+        return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has unmapped or malformed exact threshold representation` };
+      }
+      if (rule.limit_value_minor_text === null) {
+        thresholdExceeded = true;
+      } else {
+        if (typeof rule.limit_value_minor_text !== 'string') {
+          return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has malformed exact threshold shape` };
+        }
+        limit = parseCanonicalNonnegativeIntegerText(rule.limit_value_minor_text);
+        if (limit === null) return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has malformed exact integer minor-unit threshold` };
+        thresholdExceeded = requireAmount() > limit;
+      }
+    }
+  } else if (rule.limit_value !== null) {
     if (typeof rule.limit_value !== 'string') {
       return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has malformed limit_value shape` };
     }
@@ -546,13 +605,8 @@ export function evaluateActionPolicy(
     if (limit === null) {
       return { decision: 'deny', ruleId: rule.id, reason: `policy ${rule.id} has malformed integer minor-unit limit_value` };
     }
-    if (rule.metric === 'amount_minor') {
-      if (context.amountMinor === undefined) throw new TypeError('context.amountMinor must be an integer minor-unit value');
-      thresholdExceeded = BigInt(context.amountMinor) > limit;
-    } else {
-      if (context.backdateDays === undefined) throw new TypeError('context.backdateDays must be an integer day-count value');
-      thresholdExceeded = BigInt(context.backdateDays) > limit;
-    }
+    if (context.backdateDays === undefined) throw new TypeError('context.backdateDays must be an integer day-count value');
+    thresholdExceeded = BigInt(context.backdateDays) > limit;
   }
 
   if (!thresholdExceeded) {

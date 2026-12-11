@@ -1671,6 +1671,14 @@ export function listPolicyRules(db: DatabaseSync): AdminPolicyView[] {
   return rows.map((row) => policyView(row));
 }
 
+function exactPolicyThresholdStoragePresent(db: DatabaseSync): boolean {
+  return db.prepare("SELECT 1 FROM pragma_table_info('auth_policy_rules') WHERE name='limit_value_minor'").get() !== undefined;
+}
+
+function exactPolicyLimitValue(limitValue: string | null): bigint | null {
+  return limitValue === null ? null : BigInt(limitValue);
+}
+
 function normalizeLimitValue(value: unknown): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value === 'number') {
@@ -1763,28 +1771,42 @@ export function createPolicyRule(db: DatabaseSync, actor: ActorContext, rawInput
   const policyId = `pol_${randomUUID()}`;
   const time = nowIso();
   return withImmediateTransaction(db, () => {
-    db.prepare(`
-      INSERT INTO auth_policy_rules(
-        id, action_type, subject_type, subject_id, location_id, metric, operator, limit_value,
-        requires_approval, deny, priority, active, created_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      policyId,
-      normalized.actionType,
-      normalized.subjectType,
-      normalized.subjectId,
-      normalized.locationId,
-      normalized.metric,
-      normalized.operator,
-      normalized.limitValue,
-      normalized.requiresApproval ? 1 : 0,
-      normalized.deny ? 1 : 0,
-      normalized.priority,
-      normalized.active ? 1 : 0,
-      actor.userId,
-      time,
-      time,
-    );
+    if (exactPolicyThresholdStoragePresent(db)) {
+      db.prepare(`
+        INSERT INTO auth_policy_rules(
+          id, action_type, subject_type, subject_id, location_id, metric, operator, limit_value,
+          limit_value_minor, limit_value_exact_contract, requires_approval, deny, priority, active, created_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'certified_scale2_minor', ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        policyId, normalized.actionType, normalized.subjectType, normalized.subjectId, normalized.locationId,
+        normalized.metric, normalized.operator, normalized.limitValue, exactPolicyLimitValue(normalized.limitValue),
+        normalized.requiresApproval ? 1 : 0, normalized.deny ? 1 : 0, normalized.priority, normalized.active ? 1 : 0,
+        actor.userId, time, time,
+      );
+    } else {
+      db.prepare(`
+        INSERT INTO auth_policy_rules(
+          id, action_type, subject_type, subject_id, location_id, metric, operator, limit_value,
+          requires_approval, deny, priority, active, created_by, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        policyId,
+        normalized.actionType,
+        normalized.subjectType,
+        normalized.subjectId,
+        normalized.locationId,
+        normalized.metric,
+        normalized.operator,
+        normalized.limitValue,
+        normalized.requiresApproval ? 1 : 0,
+        normalized.deny ? 1 : 0,
+        normalized.priority,
+        normalized.active ? 1 : 0,
+        actor.userId,
+        time,
+        time,
+      );
+    }
     const row = readPolicyRow(db, policyId);
     if (!row) throw new Error('created policy missing');
     const view = policyView(row);
@@ -1851,26 +1873,48 @@ export function updatePolicyRule(db: DatabaseSync, actor: ActorContext, rawPolic
     active,
   };
   return withImmediateTransaction(db, () => {
-    db.prepare(`
-      UPDATE auth_policy_rules
-      SET action_type = ?, subject_type = ?, subject_id = ?, location_id = ?, metric = ?, operator = ?,
-        limit_value = ?, requires_approval = ?, deny = ?, priority = ?, active = ?, updated_at = ?
-      WHERE id = ?
-    `).run(
-      actionType,
-      subjectType,
-      subjectId,
-      locationId,
-      metric,
-      operator,
-      limitValue,
-      requiresApproval ? 1 : 0,
-      deny ? 1 : 0,
-      priority,
-      active ? 1 : 0,
-      nowIso(),
-      policyId,
-    );
+    const exactStorage = exactPolicyThresholdStoragePresent(db);
+    const exactState = exactStorage
+      ? db.prepare('SELECT limit_value_exact_contract FROM auth_policy_rules WHERE id = ?').get(policyId) as { limit_value_exact_contract: string } | undefined
+      : undefined;
+    if (exactStorage && active && !before.active && exactState?.limit_value_exact_contract !== 'certified_scale2_minor') {
+      validation('inactive unmapped legacy amount policy cannot activate without EM-8 owner-certified exact mapping');
+    }
+    const exactLimit = exactStorage && exactState?.limit_value_exact_contract === 'certified_scale2_minor'
+      ? exactPolicyLimitValue(limitValue)
+      : null;
+    if (exactStorage) {
+      db.prepare(`
+        UPDATE auth_policy_rules
+        SET action_type = ?, subject_type = ?, subject_id = ?, location_id = ?, metric = ?, operator = ?,
+          limit_value = ?, limit_value_minor = ?, requires_approval = ?, deny = ?, priority = ?, active = ?, updated_at = ?
+        WHERE id = ?
+      `).run(
+        actionType, subjectType, subjectId, locationId, metric, operator,
+        limitValue, exactLimit, requiresApproval ? 1 : 0, deny ? 1 : 0, priority, active ? 1 : 0, nowIso(), policyId,
+      );
+    } else {
+      db.prepare(`
+        UPDATE auth_policy_rules
+        SET action_type = ?, subject_type = ?, subject_id = ?, location_id = ?, metric = ?, operator = ?,
+          limit_value = ?, requires_approval = ?, deny = ?, priority = ?, active = ?, updated_at = ?
+        WHERE id = ?
+      `).run(
+        actionType,
+        subjectType,
+        subjectId,
+        locationId,
+        metric,
+        operator,
+        limitValue,
+        requiresApproval ? 1 : 0,
+        deny ? 1 : 0,
+        priority,
+        active ? 1 : 0,
+        nowIso(),
+        policyId,
+      );
+    }
     writeAdminAudit(db, actor, {
       action: 'auth.policy.update',
       objectType: 'auth_policy_rule',

@@ -317,7 +317,7 @@ function cutoverPolicy(
   const locations = batchLocationIds(lines);
   if (locations.length === 0) throw new Error('opening balance requires a location dimension for authorization');
   const evidenceDebit = lines.reduce((sum, line) => sum + line.debitMinor, 0n);
-  const policyAmount = evidenceDebit > BigInt(Number.MAX_SAFE_INTEGER) ? Number.MAX_SAFE_INTEGER : Number(evidenceDebit);
+  const policyAmount = evidenceDebit;
   return {
     locations,
     policy: evaluateActionPolicy(db, actor, ACTION_TYPE, { locationId: locations[0], amountMinor: policyAmount }),

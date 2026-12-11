@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from './audit.ts';
 import { canAccessLocation, requireCapability } from './authorization.ts';
 import { PERMISSION_KEYS } from './permission-registry.ts';
-import { CANONICAL_PAYLOAD_MAX_BREADTH, CANONICAL_PAYLOAD_VERSION, canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
+import { CANONICAL_PAYLOAD_MAX_BREADTH, CANONICAL_PAYLOAD_VERSION, EXACT_MONEY_PAYLOAD_VERSION, canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
 import type { ActorContext, ApprovalConsumeInput, ApprovalRecord, ApprovalStatus } from './types.ts';
 
 const APPROVAL_ID_PREFIX = 'apr_';
@@ -601,7 +601,7 @@ const CANONICAL_APPROVAL_PAYLOAD_VALIDATORS: Readonly<Record<string, CanonicalAp
   'customer.credit_hold.write': assertCanonicalCustomerCreditHoldPayload,
 });
 
-function assertCanonicalApprovalPayload(actionType: string, payload: Record<string, unknown>): void {
+export function assertCanonicalApprovalPayload(actionType: string, payload: Record<string, unknown>): void {
   const validator = CANONICAL_APPROVAL_PAYLOAD_VALIDATORS[actionType];
   if (validator === undefined) throw new TypeError('unsupported approval action type');
   validator(payload, actionType);
@@ -823,6 +823,9 @@ export function requestApproval(db: DatabaseSync, actor: ActorContext, input: Ap
 
   return withinTransaction(db, () => {
     const id = `${APPROVAL_ID_PREFIX}${randomUUID()}`;
+    const payloadVersion = db.prepare("SELECT 1 FROM pragma_table_info('auth_policy_rules') WHERE name='limit_value_minor'").get() === undefined
+      ? CANONICAL_PAYLOAD_VERSION
+      : EXACT_MONEY_PAYLOAD_VERSION;
     const nowMs = Date.now();
     const requestedAt = new Date(nowMs).toISOString();
     const expiresAt = new Date(nowMs + codeExpiryMinutes(db) * 60_000).toISOString();
@@ -835,7 +838,7 @@ export function requestApproval(db: DatabaseSync, actor: ActorContext, input: Ap
     `).run(
       id,
       actionType,
-      CANONICAL_PAYLOAD_VERSION,
+      payloadVersion,
       payloadHash,
       payloadSnapshot,
       JSON.stringify(payloadSummary),
@@ -1473,7 +1476,7 @@ function evaluateConsumption(db: DatabaseSync, input: NormalizedConsumeInput, mo
   if (row.status === 'consumed') return { ok: false, message: 'approval already consumed' };
   if (row.status !== 'approved') return { ok: false, message: `approval cannot be consumed while ${row.status}` };
 
-  if (row.payload_version !== CANONICAL_PAYLOAD_VERSION) return { ok: false, message: 'approval payload version is unsupported' };
+  if (row.payload_version !== CANONICAL_PAYLOAD_VERSION && row.payload_version !== EXACT_MONEY_PAYLOAD_VERSION) return { ok: false, message: 'approval payload version is unsupported' };
   const payloadHash = canonicalPayloadHash(input.payload);
   if (payloadHash !== row.payload_hash) {
     return { ok: false, message: 'approval payload mismatch', details: { attemptedPayloadHash: payloadHash } };

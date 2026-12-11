@@ -26,6 +26,36 @@ const DIMS = ['max_outstanding_amount', 'max_open_document_count', 'max_overdue_
 
 type Row = Record<string, unknown>;
 
+
+const GLOBAL_POLICY_SELECT = `SELECT id, default_due_days, default_credit_enabled,
+  CAST(max_outstanding_amount_minor AS TEXT) AS max_outstanding_amount_minor,
+  max_outstanding_action, max_open_document_count, max_open_document_action,
+  max_overdue_days, max_overdue_action, version, updated_by_user_id, updated_at
+  FROM customer_credit_global_policy`;
+const TIER_POLICY_SELECT = `SELECT tier_id, default_due_days, default_credit_enabled,
+  max_outstanding_amount_mode, CAST(max_outstanding_amount_minor AS TEXT) AS max_outstanding_amount_minor,
+  max_outstanding_action, max_open_document_count_mode, max_open_document_count, max_open_document_action,
+  max_overdue_days_mode, max_overdue_days, max_overdue_action, version, updated_by_user_id, updated_at
+  FROM customer_credit_tier_policies`;
+const CUSTOMER_POLICY_SELECT = `SELECT customer_id, credit_enabled, default_due_days,
+  max_outstanding_amount_mode, CAST(max_outstanding_amount_minor AS TEXT) AS max_outstanding_amount_minor,
+  max_outstanding_action, max_open_document_count_mode, max_open_document_count, max_open_document_action,
+  max_overdue_days_mode, max_overdue_days, max_overdue_action, credit_notes,
+  hold_active, hold_mode, hold_reason, hold_valid_until, hold_set_by_user_id, hold_set_at,
+  hold_updated_by_user_id, hold_updated_at, version, updated_by_user_id, updated_at
+  FROM customer_credit_policies`;
+
+function creditMoneyStoredAsInteger(db: DatabaseSync): boolean {
+  const row = db.prepare("SELECT type FROM pragma_table_info('customer_credit_policies') WHERE name='max_outstanding_amount_minor'").get() as { type: string } | undefined;
+  return row?.type.toUpperCase() === 'INTEGER';
+}
+
+function creditMoneyDbValue(db: DatabaseSync, value: string | null): string | bigint | null {
+  if (value === null) return null;
+  const canonical = assertCreditMoneyText(value, 'customer credit money storage');
+  return creditMoneyStoredAsInteger(db) ? BigInt(canonical) : canonical;
+}
+
 export interface CustomerCreditPolicyView {
   creditEnabled: boolean; defaultDueDays: number | null; dimensions: DimensionLevels; creditNotes: string | null;
   holdActive: boolean; holdMode: unknown; holdReason: string | null; holdValidUntil: string | null; version: number;
@@ -130,7 +160,7 @@ function policyView(row: Row): CustomerCreditPolicyView {
 function customerView(db: DatabaseSync, row: Row): CustomerView {
   const type = db.prepare('SELECT key FROM customer_types WHERE id = ?').get(row.customer_type_id as string) as { key: string };
   const tier = row.customer_tier_id === null ? null : db.prepare('SELECT code FROM customer_tiers WHERE id = ?').get(row.customer_tier_id as string) as { code: string } | undefined;
-  const policy = db.prepare('SELECT * FROM customer_credit_policies WHERE customer_id = ?').get(row.id as string) as Row;
+  const policy = db.prepare(`${CUSTOMER_POLICY_SELECT} WHERE customer_id = ?`).get(row.id as string) as Row;
   return {
     id: String(row.id), code: String(row.code), displayName: String(row.display_name), legalName: row.legal_name as string | null,
     typeKey: type.key, tierCode: tier?.code ?? null, status: String(row.status), phone: row.phone as string | null,
@@ -167,8 +197,8 @@ export function createCustomer(db: DatabaseSync, actor: ActorContext, input: Rec
       optionalText(input.city, 'city', 120), optionalText(input.region, 'region', 120), optionalText(input.notes, 'notes', 1000),
       source, optionalText(input.externalReference, 'externalReference'), actor.userId, actor.sessionId, actor.deviceId, actor.locationId,
     );
-    const globalRow = db.prepare('SELECT * FROM customer_credit_global_policy WHERE id = 1').get() as Row;
-    const tierPolicy = db.prepare('SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?').get(tier.id as string) as Row | undefined;
+    const globalRow = db.prepare(`${GLOBAL_POLICY_SELECT} WHERE id = 1`).get() as Row;
+    const tierPolicy = db.prepare(`${TIER_POLICY_SELECT} WHERE tier_id = ?`).get(tier.id as string) as Row | undefined;
     const enabled = inline ? false : resolveDefaultCreditEnabled(globalPolicyFromRow(globalRow), tierPolicy ? tierPolicyFromRow(tierPolicy) : null);
     insertPolicy(db, id, enabled, actor);
     const row = one(db, 'SELECT * FROM customers WHERE id = ?', id);
@@ -289,7 +319,7 @@ export function updateCreditPolicy(db: DatabaseSync, actor: ActorContext, custom
   assertCapability(db, actor, 'customer.credit_policy.write');
   return transacted(db, () => {
     one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
-    const row = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
+    const row = one(db, `${CUSTOMER_POLICY_SELECT} WHERE customer_id = ?`, customerId);
     const before = policyView(row);
     const creditEnabled = patch.creditEnabled === undefined ? before.creditEnabled : Boolean(patch.creditEnabled);
     if (patch.creditEnabled !== undefined && typeof patch.creditEnabled !== 'boolean') throw new TypeError('creditEnabled must be boolean');
@@ -301,11 +331,11 @@ export function updateCreditPolicy(db: DatabaseSync, actor: ActorContext, custom
     const notes = patch.creditNotes === undefined ? before.creditNotes : optionalText(patch.creditNotes, 'creditNotes', 1000);
     db.prepare(`UPDATE customer_credit_policies SET credit_enabled=?, default_due_days=?, max_outstanding_amount_mode=?, max_outstanding_amount_minor=?, max_outstanding_action=?, max_open_document_count_mode=?, max_open_document_count=?, max_open_document_action=?, max_overdue_days_mode=?, max_overdue_days=?, max_overdue_action=?, credit_notes=?, version=version+1, updated_by_user_id=?, updated_at=? WHERE customer_id=?`)
       .run(creditEnabled ? 1 : 0, due,
-        dims.max_outstanding_amount.limit.mode, dims.max_outstanding_amount.limit.value, dims.max_outstanding_amount.action,
+        dims.max_outstanding_amount.limit.mode, creditMoneyDbValue(db, dims.max_outstanding_amount.limit.value), dims.max_outstanding_amount.action,
         dims.max_open_document_count.limit.mode, dims.max_open_document_count.limit.value, dims.max_open_document_count.action,
         dims.max_overdue_days.limit.mode, dims.max_overdue_days.limit.value, dims.max_overdue_days.action,
         notes, actor.userId, nowIso(), customerId);
-    const after = policyView(one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId));
+    const after = policyView(one(db, `${CUSTOMER_POLICY_SELECT} WHERE customer_id = ?`, customerId));
     audit(db, actor, 'customer.credit_policy.update', customerId, before, after, 'customer', reason);
     return after;
   });
@@ -367,7 +397,7 @@ function manualHoldPayloadFromRow(customerId: string, row: Row, input: Normalize
 export function buildManualHoldApprovalPayload(db: DatabaseSync, customerId: string, input: Record<string, unknown>, locationId: number): Record<string, unknown> {
   if (!Number.isSafeInteger(locationId) || locationId <= 0) throw new Error('manual hold approval requires a location-bound device');
   const normalized = normalizeManualHoldInput(input);
-  const row = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
+  const row = one(db, `${CUSTOMER_POLICY_SELECT} WHERE customer_id = ?`, customerId);
   return manualHoldPayloadFromRow(customerId, row, normalized, locationId);
 }
 
@@ -398,7 +428,7 @@ export function setManualHold(db: DatabaseSync, actor: ActorContext, customerId:
   return transacted(db, () => {
     const customer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
     if (customer.status === 'merged') throw new Error('merged customer is terminal');
-    const row = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
+    const row = one(db, `${CUSTOMER_POLICY_SELECT} WHERE customer_id = ?`, customerId);
     const before = policyView(row);
     const currentPayload = manualHoldPayloadFromRow(customerId, row, normalized, Number(actor.locationId));
     if (canonicalPayloadHash(currentPayload) !== canonicalPayloadHash(preflightPayload)) throw new Error('approval payload mismatch');
@@ -411,7 +441,7 @@ export function setManualHold(db: DatabaseSync, actor: ActorContext, customerId:
       .run(active ? 1 : 0, 'block', active ? reason : null, active ? validUntil : null, active ? 1 : 0, actor.userId, active ? 1 : 0, nowIso(), actor.userId, nowIso(), actor.userId, nowIso(), customerId);
     db.prepare('INSERT INTO customer_manual_hold_events(id, customer_id, event_type, mode, active_before, active_after, reason_before, reason_after, valid_until_before, valid_until_after, actor_user_id, actor_session_id, actor_device_id, actor_location_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .run(randomUUID(), customerId, eventType, 'block', before.holdActive ? 1 : 0, active ? 1 : 0, before.holdReason, reason, before.holdValidUntil, validUntil, actor.userId, actor.sessionId, actor.deviceId, actor.locationId);
-    const after = policyView(one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId));
+    const after = policyView(one(db, `${CUSTOMER_POLICY_SELECT} WHERE customer_id = ?`, customerId));
     audit(db, actor, 'customer.credit_hold.update', customerId, before, after);
     return after;
   });
@@ -419,9 +449,9 @@ export function setManualHold(db: DatabaseSync, actor: ActorContext, customerId:
 
 function readResolvedCreditPolicy(db: DatabaseSync, customerId: string): ResolvedCreditPolicy {
   const customer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
-  const policyRow = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
-  const globalRow = one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1');
-  const tierPolicyRow = customer.customer_tier_id === null ? undefined : db.prepare('SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?').get(customer.customer_tier_id as string) as Row | undefined;
+  const policyRow = one(db, `${CUSTOMER_POLICY_SELECT} WHERE customer_id = ?`, customerId);
+  const globalRow = one(db, `${GLOBAL_POLICY_SELECT} WHERE id = 1`);
+  const tierPolicyRow = customer.customer_tier_id === null ? undefined : db.prepare(`${TIER_POLICY_SELECT} WHERE tier_id = ?`).get(customer.customer_tier_id as string) as Row | undefined;
   return resolveCreditPolicy({
     global: globalPolicyFromRow(globalRow),
     tier: tierPolicyRow ? tierPolicyFromRow(tierPolicyRow) : null,
@@ -497,8 +527,8 @@ export function evaluateCustomerCreditForPosting(
     const evaluationId = randomUUID();
     db.prepare(`INSERT INTO customer_credit_evaluations(id, customer_id, decision, proposed_financed_amount_minor, transaction_date, due_date, projected_outstanding_amount_minor, projected_open_document_count, current_max_overdue_days, input_hash, policy_hash, source_document_hash, input_json, output_json, actor_user_id, actor_session_id, actor_device_id, actor_location_id)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-      evaluationId, customerId, result.decision, effectiveInput.proposedFinancedAmountMinor, effectiveInput.transactionDate, effectiveInput.dueDate,
-      result.projectedOutstandingAmountMinor, result.projectedOpenDocumentCount, result.currentMaxOverdueDays,
+      evaluationId, customerId, result.decision, creditMoneyDbValue(db, effectiveInput.proposedFinancedAmountMinor), effectiveInput.transactionDate, effectiveInput.dueDate,
+      creditMoneyDbValue(db, result.projectedOutstandingAmountMinor), result.projectedOpenDocumentCount, result.currentMaxOverdueDays,
       result.inputHash, result.policyHash, effectiveInput.sourceDocumentHash, JSON.stringify(effectiveInput), JSON.stringify(result),
       actor.userId, actor.sessionId, actor.deviceId, actor.locationId,
     );
@@ -515,9 +545,9 @@ export function evaluateCustomerCredit(db: DatabaseSync, actor: ActorContext, cu
   if (typeof exposureAdapter !== 'function') throw new Error('receivables exposure provider unavailable');
   return transacted(db, () => {
     const customer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
-    const policyRow = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
-    const globalRow = one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1');
-    const tierPolicyRow = customer.customer_tier_id === null ? undefined : db.prepare('SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?').get(customer.customer_tier_id as string) as Row | undefined;
+    const policyRow = one(db, `${CUSTOMER_POLICY_SELECT} WHERE customer_id = ?`, customerId);
+    const globalRow = one(db, `${GLOBAL_POLICY_SELECT} WHERE id = 1`);
+    const tierPolicyRow = customer.customer_tier_id === null ? undefined : db.prepare(`${TIER_POLICY_SELECT} WHERE tier_id = ?`).get(customer.customer_tier_id as string) as Row | undefined;
     const resolved = resolveCreditPolicy({
       global: globalPolicyFromRow(globalRow),
       tier: tierPolicyRow ? tierPolicyFromRow(tierPolicyRow) : null,
@@ -530,8 +560,8 @@ export function evaluateCustomerCredit(db: DatabaseSync, actor: ActorContext, cu
     const evaluationId = randomUUID();
     db.prepare(`INSERT INTO customer_credit_evaluations(id, customer_id, decision, proposed_financed_amount_minor, transaction_date, due_date, projected_outstanding_amount_minor, projected_open_document_count, current_max_overdue_days, input_hash, policy_hash, source_document_hash, input_json, output_json, actor_user_id, actor_session_id, actor_device_id, actor_location_id)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-      evaluationId, customerId, result.decision, effectiveInput.proposedFinancedAmountMinor, effectiveInput.transactionDate, effectiveInput.dueDate,
-      result.projectedOutstandingAmountMinor, result.projectedOpenDocumentCount, result.currentMaxOverdueDays,
+      evaluationId, customerId, result.decision, creditMoneyDbValue(db, effectiveInput.proposedFinancedAmountMinor), effectiveInput.transactionDate, effectiveInput.dueDate,
+      creditMoneyDbValue(db, result.projectedOutstandingAmountMinor), result.projectedOpenDocumentCount, result.currentMaxOverdueDays,
       result.inputHash, result.policyHash, effectiveInput.sourceDocumentHash, JSON.stringify(effectiveInput), JSON.stringify(result),
       actor.userId, actor.sessionId, actor.deviceId, actor.locationId,
     );
@@ -543,9 +573,9 @@ export function evaluateCustomerCredit(db: DatabaseSync, actor: ActorContext, cu
 export function getEffectiveCreditPolicy(db: DatabaseSync, actor: ActorContext, customerId: string) {
   assertCapability(db, actor, 'customer.read');
   const customer = one(db, 'SELECT * FROM customers WHERE id = ?', customerId);
-  const policyRow = one(db, 'SELECT * FROM customer_credit_policies WHERE customer_id = ?', customerId);
-  const globalRow = one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1');
-  const tierPolicyRow = customer.customer_tier_id === null ? undefined : db.prepare('SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?').get(customer.customer_tier_id as string) as Row | undefined;
+  const policyRow = one(db, `${CUSTOMER_POLICY_SELECT} WHERE customer_id = ?`, customerId);
+  const globalRow = one(db, `${GLOBAL_POLICY_SELECT} WHERE id = 1`);
+  const tierPolicyRow = customer.customer_tier_id === null ? undefined : db.prepare(`${TIER_POLICY_SELECT} WHERE tier_id = ?`).get(customer.customer_tier_id as string) as Row | undefined;
   return resolveCreditPolicy({
     global: globalPolicyFromRow(globalRow),
     tier: tierPolicyRow ? tierPolicyFromRow(tierPolicyRow) : null,
@@ -625,14 +655,14 @@ function normalizeGlobalDimensions(input: unknown): GlobalCreditPolicy['dimensio
 
 export function getGlobalCreditPolicy(db: DatabaseSync, actor: ActorContext): GlobalCreditPolicy {
   assertCapability(db, actor, 'customer.read');
-  return globalPolicyFromRow(one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1'));
+  return globalPolicyFromRow(one(db, `${GLOBAL_POLICY_SELECT} WHERE id = 1`));
 }
 
 export function listCustomerTiers(db: DatabaseSync, actor: ActorContext): Array<Record<string, unknown>> {
   assertCapability(db, actor, 'customer.read');
   const rows = db.prepare('SELECT * FROM customer_tiers ORDER BY sort_order, code').all() as Row[];
   return rows.map((row) => {
-    const policy = db.prepare('SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?').get(row.id as string) as Row | undefined;
+    const policy = db.prepare(`${TIER_POLICY_SELECT} WHERE tier_id = ?`).get(row.id as string) as Row | undefined;
     return {
       id: row.id, code: row.code, name: row.name, description: row.description, active: Number(row.active) === 1,
       sortOrder: Number(row.sort_order), isDefault: Number(row.is_default) === 1, system: Number(row.system) === 1,
@@ -704,7 +734,7 @@ export function updateCustomerType(db: DatabaseSync, actor: ActorContext, typeId
 export function updateGlobalCreditPolicy(db: DatabaseSync, actor: ActorContext, patch: Record<string, unknown>): GlobalCreditPolicy {
   assertCapability(db, actor, 'customer.credit_global_policy.write');
   return transacted(db, () => {
-    const row = one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1');
+    const row = one(db, `${GLOBAL_POLICY_SELECT} WHERE id = 1`);
     const before = globalPolicyFromRow(row);
     const due = patch.defaultDueDays === undefined ? before.defaultDueDays : Number(patch.defaultDueDays);
     if (!Number.isSafeInteger(due) || due <= 0 || due > 3650) throw new TypeError('defaultDueDays invalid');
@@ -714,8 +744,8 @@ export function updateGlobalCreditPolicy(db: DatabaseSync, actor: ActorContext, 
     if (enabled !== before.defaultCreditEnabled && reason === null) throw new TypeError('reason required when changing defaultCreditEnabled');
     const dims = patch.dimensions === undefined ? before.dimensions : normalizeGlobalDimensions(patch.dimensions);
     db.prepare(`UPDATE customer_credit_global_policy SET default_due_days=?, default_credit_enabled=?, max_outstanding_amount_minor=?, max_outstanding_action=?, max_open_document_count=?, max_open_document_action=?, max_overdue_days=?, max_overdue_action=?, version=version+1, updated_by_user_id=?, updated_at=? WHERE id=1`)
-      .run(due, enabled ? 1 : 0, dims.max_outstanding_amount.value, dims.max_outstanding_amount.action, dims.max_open_document_count.value, dims.max_open_document_count.action, dims.max_overdue_days.value, dims.max_overdue_days.action, actor.userId, nowIso());
-    const after = globalPolicyFromRow(one(db, 'SELECT * FROM customer_credit_global_policy WHERE id = 1'));
+      .run(due, enabled ? 1 : 0, creditMoneyDbValue(db, dims.max_outstanding_amount.value), dims.max_outstanding_amount.action, dims.max_open_document_count.value, dims.max_open_document_count.action, dims.max_overdue_days.value, dims.max_overdue_days.action, actor.userId, nowIso());
+    const after = globalPolicyFromRow(one(db, `${GLOBAL_POLICY_SELECT} WHERE id = 1`));
     audit(db, actor, 'customer.credit_global_policy.update', 'global', before, after, 'customer_credit_policy', reason);
     return after;
   });
@@ -749,7 +779,7 @@ export function updateTierCreditPolicy(db: DatabaseSync, actor: ActorContext, ti
   assertCapability(db, actor, 'customer.credit_policy.write');
   return transacted(db, () => {
     one(db, 'SELECT * FROM customer_tiers WHERE id = ?', tierId);
-    const row = one(db, 'SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?', tierId);
+    const row = one(db, `${TIER_POLICY_SELECT} WHERE tier_id = ?`, tierId);
     const before = tierPolicyFromRow(row);
     const due = patch.defaultDueDays === undefined ? before.defaultDueDays : patch.defaultDueDays === null ? null : Number(patch.defaultDueDays);
     if (due !== null && (!Number.isSafeInteger(due) || due <= 0 || due > 3650)) throw new TypeError('defaultDueDays invalid');
@@ -760,11 +790,11 @@ export function updateTierCreditPolicy(db: DatabaseSync, actor: ActorContext, ti
     const dims = patch.dimensions === undefined ? before.dimensions : normalizeDimensions(patch.dimensions);
     db.prepare(`UPDATE customer_credit_tier_policies SET default_due_days=?, default_credit_enabled=?, max_outstanding_amount_mode=?, max_outstanding_amount_minor=?, max_outstanding_action=?, max_open_document_count_mode=?, max_open_document_count=?, max_open_document_action=?, max_overdue_days_mode=?, max_overdue_days=?, max_overdue_action=?, version=version+1, updated_by_user_id=?, updated_at=? WHERE tier_id=?`)
       .run(due, defaultCreditEnabled,
-        dims.max_outstanding_amount.limit.mode, dims.max_outstanding_amount.limit.value, dims.max_outstanding_amount.action,
+        dims.max_outstanding_amount.limit.mode, creditMoneyDbValue(db, dims.max_outstanding_amount.limit.value), dims.max_outstanding_amount.action,
         dims.max_open_document_count.limit.mode, dims.max_open_document_count.limit.value, dims.max_open_document_count.action,
         dims.max_overdue_days.limit.mode, dims.max_overdue_days.limit.value, dims.max_overdue_days.action,
         actor.userId, nowIso(), tierId);
-    const after = tierPolicyFromRow(one(db, 'SELECT * FROM customer_credit_tier_policies WHERE tier_id = ?', tierId));
+    const after = tierPolicyFromRow(one(db, `${TIER_POLICY_SELECT} WHERE tier_id = ?`, tierId));
     audit(db, actor, 'customer.credit_tier_policy.update', tierId, before, after, 'customer_tier', reason);
     return after;
   });

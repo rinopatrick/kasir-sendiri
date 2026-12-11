@@ -21,6 +21,9 @@ import { createHash } from 'node:crypto';
  */
 export const CANONICAL_PAYLOAD_VERSION = 1;
 
+/** Approval payload lifecycle version used once EM-8 exact-policy semantics have been applied. */
+export const EXACT_MONEY_PAYLOAD_VERSION = 2;
+
 export const CANONICAL_PAYLOAD_MAX_DEPTH = 16;
 export const CANONICAL_PAYLOAD_MAX_BREADTH = 500;
 export const CANONICAL_PAYLOAD_MAX_STRING_LENGTH = 2048;

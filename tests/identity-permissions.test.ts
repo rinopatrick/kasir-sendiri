@@ -1100,10 +1100,10 @@ test('remote-restricted capabilities require normal permission and remote.admin 
 test('evaluateActionPolicy fails closed for invalid session principal or malformed action type', () => {
   const db = openDb();
   const actor = seedActor(db);
-  assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100 }).decision, 'allow');
+  assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100n }).decision, 'allow');
 
   db.prepare('UPDATE auth_sessions SET revoked_at = ? WHERE id = ?').run('2098-01-01T00:00:00.000Z', actor.sessionId);
-  const invalidSession = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100 });
+  const invalidSession = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100n });
   assert.equal(invalidSession.decision, 'deny');
   assert.equal(invalidSession.ruleId, null);
   assert.match(invalidSession.reason, /session|principal/i);
@@ -1111,7 +1111,7 @@ test('evaluateActionPolicy fails closed for invalid session principal or malform
   const db2 = openDb();
   const validActor = seedActor(db2, { userId: 'user-2', sessionId: 'session-2', deviceId: 'device-2' });
   for (const actionType of ['', '   ', 'bad action type', '*']) {
-    const decision = evaluateActionPolicy(db2, validActor, actionType, { locationId: 1, amountMinor: 100 });
+    const decision = evaluateActionPolicy(db2, validActor, actionType, { locationId: 1, amountMinor: 100n });
     assert.equal(decision.decision, 'deny', `malformed action type ${JSON.stringify(actionType)} must deny`);
     assert.equal(decision.ruleId, null);
   }
@@ -1126,7 +1126,7 @@ test('evaluateActionPolicy applies user role global precedence exactly', () => {
   insertPolicyRule(db, { id: 'role-approval', subjectType: 'role', subjectId: roleId(db, 'cashier'), requiresApproval: true, priority: 100 });
   insertPolicyRule(db, { id: 'user-approval', subjectType: 'user', subjectId: actor.userId, requiresApproval: true, priority: 0 });
 
-  const decision = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100 });
+  const decision = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100n });
   assert.equal(decision.decision, 'require-approval');
   assert.equal(decision.ruleId, 'user-approval');
 });
@@ -1138,10 +1138,10 @@ test('evaluateActionPolicy reads role subjects only from auth_user_roles rather 
   actor.roles = ['cashier'];
   insertPolicyRule(db, { id: 'role-approval', subjectType: 'role', subjectId: roleId(db, 'cashier'), requiresApproval: true });
 
-  assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100 }).decision, 'allow');
+  assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100n }).decision, 'allow');
   assignRole(db, actor.userId, 'cashier');
   actor.roles = [];
-  const decision = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100 });
+  const decision = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100n });
   assert.equal(decision.decision, 'require-approval');
   assert.equal(decision.ruleId, 'role-approval');
 });
@@ -1152,7 +1152,7 @@ test('evaluateActionPolicy prefers location specific rules then priority then le
   const actor = seedActor(db);
   insertPolicyRule(db, { id: 'null-location-high-priority', subjectType: 'user', subjectId: actor.userId, deny: true, priority: 100 });
   insertPolicyRule(db, { id: 'specific-location-approval', subjectType: 'user', subjectId: actor.userId, locationId: 1, requiresApproval: true, priority: 0 });
-  let decision = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100 });
+  let decision = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100n });
   assert.equal(decision.decision, 'require-approval');
   assert.equal(decision.ruleId, 'specific-location-approval');
 
@@ -1160,14 +1160,14 @@ test('evaluateActionPolicy prefers location specific rules then priority then le
   const actor2 = seedActor(db2, { userId: 'user-2', sessionId: 'session-2', deviceId: 'device-2' });
   insertPolicyRule(db2, { id: 'aaa-low-priority', subjectType: 'user', subjectId: actor2.userId, requiresApproval: true, priority: 1 });
   insertPolicyRule(db2, { id: 'zzz-high-priority', subjectType: 'user', subjectId: actor2.userId, requiresApproval: true, priority: 10 });
-  decision = evaluateActionPolicy(db2, actor2, 'sale.price_override', { locationId: 1, amountMinor: 100 });
+  decision = evaluateActionPolicy(db2, actor2, 'sale.price_override', { locationId: 1, amountMinor: 100n });
   assert.equal(decision.ruleId, 'zzz-high-priority', 'higher priority wins before lexical tie-break');
 
   const db3 = openDb();
   const actor3 = seedActor(db3, { userId: 'user-3', sessionId: 'session-3', deviceId: 'device-3' });
   insertPolicyRule(db3, { id: 'tie-b', subjectType: 'user', subjectId: actor3.userId, requiresApproval: true, priority: 10 });
   insertPolicyRule(db3, { id: 'tie-a', subjectType: 'user', subjectId: actor3.userId, requiresApproval: true, priority: 10 });
-  decision = evaluateActionPolicy(db3, actor3, 'sale.price_override', { locationId: 1, amountMinor: 100 });
+  decision = evaluateActionPolicy(db3, actor3, 'sale.price_override', { locationId: 1, amountMinor: 100n });
   assert.equal(decision.ruleId, 'tie-a', 'lexically smaller id wins a full priority tie');
 });
 
@@ -1176,13 +1176,13 @@ test('evaluateActionPolicy compares integer minor units with strict greater-than
   const actor = seedActor(db);
   insertPolicyRule(db, { id: 'threshold', subjectType: 'user', subjectId: actor.userId, limitValue: '10000', requiresApproval: true });
 
-  assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 9999 }).decision, 'allow');
-  assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 10000 }).decision, 'allow');
-  const exceeded = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 10001 });
+  assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 9999n }).decision, 'allow');
+  assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 10000n }).decision, 'allow');
+  const exceeded = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 10001n });
   assert.equal(exceeded.decision, 'require-approval');
   assert.equal(exceeded.ruleId, 'threshold');
   assert.throws(
-    () => evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 10000.5 }),
+    () => evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 10000.5 as never }),
     /integer/i,
   );
   assert.throws(
@@ -1203,7 +1203,7 @@ test('evaluateActionPolicy denies unsupported policy metric or malformed limit s
       VALUES (?, 'sale.price_override', 'user', ?, NULL, ?, 'gt', ?, 1, 0, 0, 1, 'test-owner')
     `).run(fixture.id, actor.userId, fixture.metric, fixture.limitValue);
 
-    const decision = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 101 });
+    const decision = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 101n });
     assert.equal(decision.decision, 'deny', `${fixture.id} must fail closed`);
     assert.equal(decision.ruleId, fixture.id);
     assert.match(decision.reason, fixture.reasonPattern);
@@ -1214,7 +1214,7 @@ test('evaluateActionPolicy returns deny for deny rules allows when no rule match
   const db = openDb();
   const actor = seedActor(db);
   insertPolicyRule(db, { id: 'deny-rule', subjectType: 'user', subjectId: actor.userId, deny: true });
-  const denied = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100 });
+  const denied = evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 100n });
   assert.equal(denied.decision, 'deny');
   assert.equal(denied.ruleId, 'deny-rule');
 
@@ -1223,7 +1223,7 @@ test('evaluateActionPolicy returns deny for deny rules allows when no rule match
   insertPolicyRule(db2, { id: 'inactive-deny', subjectType: 'user', subjectId: actor2.userId, deny: true, active: false });
   insertPolicyRule(db2, { id: 'wrong-location-deny', subjectType: 'user', subjectId: actor2.userId, locationId: 2, deny: true });
   insertPolicyRule(db2, { id: 'wrong-action-deny', actionType: 'inventory.adjust.create', subjectType: 'user', subjectId: actor2.userId, deny: true });
-  const allowed = evaluateActionPolicy(db2, actor2, 'sale.price_override', { locationId: 1, amountMinor: 100 });
+  const allowed = evaluateActionPolicy(db2, actor2, 'sale.price_override', { locationId: 1, amountMinor: 100n });
   assert.deepEqual(allowed, { decision: 'allow', ruleId: null, reason: allowed.reason });
   assert.equal(allowed.ruleId, null);
 });

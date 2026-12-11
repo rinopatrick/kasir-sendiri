@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { DrillName } from '../../scripts/drill/run-drills.ts';
 
 interface DrillArtifact {
   schemaVersion: 1;
@@ -14,7 +15,7 @@ interface DrillArtifact {
   manualOwnerChecklist?: Array<Record<string, unknown>>;
 }
 
-function runDrill(drill: string): { dir: string; artifact: DrillArtifact; cleanup(): void } {
+function runDrill(drill: DrillName): { dir: string; artifact: DrillArtifact; cleanup(): void } {
   const dir = mkdtempSync(join(tmpdir(), `kasir-${drill}-drill-test-`));
   const artifactPath = join(dir, `${drill}.evidence.json`);
   execFileSync(process.execPath, [

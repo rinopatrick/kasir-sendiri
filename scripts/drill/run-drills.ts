@@ -39,6 +39,7 @@ import { buildExactMoneySemanticSnapshot } from '../exact-money-semantic-snapsho
 import { createExactMoneyRehearsalSnapshot, restoreExactMoneyRehearsalSnapshot } from '../em5-restore-drill-lib.ts';
 import { createExactMoneyFixtureDatabaseFile } from '../../tests/helpers/exact-money-pre-migration-fixture.ts';
 
+export type DrillName = 'restore' | 'power-loss' | 'continuity' | 'rollback';
 type JsonObject = Record<string, unknown>;
 const APP_VERSION = applicationVersion();
 const STORE_FINGERPRINT = 'f'.repeat(64);
@@ -542,7 +543,7 @@ async function runRollback(workDir: string): Promise<JsonObject> {
 }
 
 const rawOptions = parseArgs();
-const options = { ...rawOptions, 'work-dir': resolve(rawOptions['work-dir'] ?? ''), artifact: resolve(rawOptions.artifact ?? '') };
+const options: Record<string, string> = { ...rawOptions, 'work-dir': resolve(rawOptions['work-dir'] ?? ''), artifact: resolve(rawOptions.artifact ?? '') };
 mkdirSync(options['work-dir'], { recursive: true });
 let artifact: JsonObject;
 try {

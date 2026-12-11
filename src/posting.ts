@@ -23,10 +23,12 @@ import {
   parseMoneyMinorString,
   parsePercentString,
   parseQuantityString,
+  percentFromExactDecimal,
   quantityFromExactDecimal,
   quantityFromUnits,
 } from './lib/exact-values.ts';
 import { assertSqliteInt64Range } from './lib/sqlite-bigint.ts';
+import { isExactMoneyAuthorityActive } from './db/exact-money-em9-cutover.ts';
 
 export interface PostingActor {
   id: string;
@@ -65,7 +67,7 @@ interface BasePosting {
   refId?: string;
   note?: string;
 }
-export interface PurchasePosting extends BasePosting { locationId: number; qty: number; unitCost: number; actorContext: ActorContext; settlement: PurchaseSettlementInput }
+export interface PurchasePosting extends BasePosting { locationId: number; qty: number; unitCost: number; actorContext: ActorContext; settlement: PurchaseSettlementInput; exactInput?: { qty: string; unitCostMinor: string } }
 export interface ExactSalePostingInput {
   qty: string;
   unitPriceMinor: string;
@@ -75,8 +77,8 @@ export interface SalePosting extends BasePosting {
   locationId: number; qty: number; unitPrice: number; discountPercent?: number;
   exactInput?: ExactSalePostingInput;
 }
-export interface TransferPosting extends BasePosting { fromLocationId: number; toLocationId: number; qty: number; actorContext: ActorContext }
-export interface AdjustPosting extends BasePosting { locationId: number; qty: number; unitCost?: number; actorContext: ActorContext }
+export interface TransferPosting extends BasePosting { fromLocationId: number; toLocationId: number; qty: number; actorContext: ActorContext; exactInput?: { qty: string } }
+export interface AdjustPosting extends BasePosting { locationId: number; qty: number; unitCost?: number; actorContext: ActorContext; exactInput?: { qty: string; unitCostMinor?: string } }
 export interface ReversalPosting { refId: string; actor: Actor; actorContext: ActorContext; deviceId: string; idempotencyKeyPrefix: string; note?: string }
 
 type MovementType = 'sale' | 'purchase' | 'transfer' | 'adjust' | 'bundle_out' | 'reversal';
@@ -273,7 +275,30 @@ function exactMoneyUnitsOrNull(value: number | null | undefined): bigint | null 
   }
 }
 
+function exactPercentUnitsOrNull(value: number | null | undefined): bigint | null {
+  if (value === null || value === undefined) return null;
+  return percentFromExactDecimal(parseExactDecimal(value)).units;
+}
+
 function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
+  const qtyScaledUnits = movement.qtyScaledUnits ?? exactQuantityUnitsOrNull(movement.qty);
+  const unitCostMinorUnits = exactMoneyUnitsOrNull(movement.unitCost);
+  if (isExactMoneyAuthorityActive(db)) {
+    const result = db.prepare(`
+      INSERT INTO movements(
+        type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key,
+        unit_cost, unit_price, discount_percent, reversal_of, note, actor_id,
+        qty_scaled, unit_cost_minor, unit_price_minor, discount_percent_scaled
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      movement.type, movement.itemId, movement.qty, movement.fromLoc, movement.toLoc,
+      movement.refId, movement.deviceId, movement.idempotencyKey,
+      movement.unitCost ?? null, movement.unitPrice ?? null, movement.discountPercent ?? null,
+      movement.reversalOf ?? null, movement.note ?? null, movement.actorId,
+      qtyScaledUnits, unitCostMinorUnits, exactMoneyUnitsOrNull(movement.unitPrice), exactPercentUnitsOrNull(movement.discountPercent),
+    );
+    return Number(result.lastInsertRowid);
+  }
   const result = db.prepare(`
     INSERT INTO movements(
       type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key,
@@ -285,7 +310,7 @@ function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
     movement.refId, movement.deviceId, movement.idempotencyKey,
     movement.unitCost ?? null, movement.unitPrice ?? null, movement.discountPercent ?? null,
     movement.reversalOf ?? null, movement.note ?? null, movement.actorId,
-    movement.qtyScaledUnits ?? exactQuantityUnitsOrNull(movement.qty), exactMoneyUnitsOrNull(movement.unitCost),
+    qtyScaledUnits, unitCostMinorUnits,
   );
   return Number(result.lastInsertRowid);
 }
@@ -635,7 +660,8 @@ export function postTransfer(db: DatabaseSync, input: TransferPosting, policy: P
   if (input.fromLocationId === input.toLocationId) throw new Error('transfer locations must differ');
   requirePostingPermission(input.actor, 'inventory.transfer.create');
   return executePosting(db, input.idempotencyKey, { op: 'transfer', input: canonicalActorPayloadInput(input), policy }, () => {
-    const negativeOverride = assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy, input.actor);
+    const exactQtyUnits = input.exactInput === undefined ? undefined : parseQuantityString(input.exactInput.qty).units;
+    const negativeOverride = assertStockAvailable(db, input.itemId, input.fromLocationId, input.qty, policy, input.actor, exactQtyUnits);
     const cost = averageCost(db, input.itemId);
     const refId = input.refId ?? nextDocumentRef(db, 'TR', input.fromLocationId);
     const outId = insertMovement(db, {

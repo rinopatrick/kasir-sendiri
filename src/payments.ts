@@ -14,6 +14,7 @@ import { evaluateCustomerCreditForPosting, resolveCustomerCreditDueDateForPostin
 import { ensureCustomerCounterparty, openReceivablesForPolicy } from './receivables/exposure.ts';
 import type { ExactSaleDocumentLineInput, ExactSaleDocumentPaymentInput, SaleCreditContractInput } from './receivables/sale-credit.ts';
 import { captureSaleLineEvidence, captureSalePaymentEvidence, writeDrawerCloseAudit, writeSaleDocumentPostedAudit } from './fraud/evidence-writer.ts';
+import { isExactMoneyAuthorityActive } from './db/exact-money-em9-cutover.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
@@ -107,8 +108,8 @@ export interface DrawerSession {
   sessionId: number; locationId: number; cashierId: string; openingFloat: number; openedAt: string;
   closedAt: string | null; expectedCash: number | null; countedCash: number | null; difference: number | null; deviceId: string; closedBy: string | null;
 }
-export interface OpenDrawerInput { locationId: number; cashierId: string; openingFloat: number; deviceId: string; idempotencyKey: string }
-export interface CloseDrawerInput { sessionId: number; countedCash: number; actor: Actor; deviceId: string; idempotencyKey: string; note?: string }
+export interface OpenDrawerInput { locationId: number; cashierId: string; openingFloat: number; openingFloatMinor?: string; deviceId: string; idempotencyKey: string }
+export interface CloseDrawerInput { sessionId: number; countedCash: number; countedCashMinor?: string; actor: Actor; deviceId: string; idempotencyKey: string; note?: string }
 export interface CloseDrawerResult extends DrawerSession { expectedCash: number; countedCash: number; difference: number; closedAt: string }
 
 function assertText(value: string, name: string): void {
@@ -191,8 +192,15 @@ export function openDrawerSession(db: DatabaseSync, input: OpenDrawerInput): Dra
   return executePosting(db, input.idempotencyKey, { op: 'open-drawer', input }, () => {
     const existing = db.prepare('SELECT id FROM cash_sessions WHERE location_id = ? AND device_id = ? AND closed_at IS NULL').get(input.locationId, input.deviceId);
     if (existing) throw new Error('open drawer session already exists');
-    const result = db.prepare('INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key) VALUES (?, ?, ?, ?, ?)')
-      .run(input.locationId, input.cashierId, input.openingFloat, input.deviceId, input.idempotencyKey);
+    const legacyOpeningMinor = minorUnitsOfLegacyMoney(input.openingFloat);
+    const openingFloatMinor = input.openingFloatMinor === undefined ? legacyOpeningMinor : parseMoneyMinorString(input.openingFloatMinor).units;
+    if (openingFloatMinor !== legacyOpeningMinor) throw new Error('legacy and exact drawer inputs conflict');
+    const openingFloat = exactMinorToLegacyNumber(openingFloatMinor, 'opening drawer float');
+    const result = isExactMoneyAuthorityActive(db)
+      ? db.prepare('INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key, opening_float_minor) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(input.locationId, input.cashierId, openingFloat, input.deviceId, input.idempotencyKey, openingFloatMinor)
+      : db.prepare('INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key) VALUES (?, ?, ?, ?, ?)')
+        .run(input.locationId, input.cashierId, openingFloat, input.deviceId, input.idempotencyKey);
     const row = db.prepare('SELECT * FROM cash_sessions WHERE id = ?').get(result.lastInsertRowid) as Record<string, unknown>;
     return sessionFrom(row);
   });
@@ -889,8 +897,13 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
       };
     }
 
-    db.prepare('INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id, customer_id, total_tendered_minor, total_financed_minor, change_minor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(refId, input.idempotencyKey, input.locationId, input.cashSessionId, total, totalPaid, change, input.actor.id, input.deviceId, creditPlan.credit?.customerId ?? null, exactTotals.totalPaidMinor, creditPlan.totalFinancedMinor, exactTotals.changeMinor);
+    if (isExactMoneyAuthorityActive(db)) {
+      db.prepare('INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id, customer_id, total_minor, total_tendered_minor, total_financed_minor, change_minor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(refId, input.idempotencyKey, input.locationId, input.cashSessionId, total, totalPaid, change, input.actor.id, input.deviceId, creditPlan.credit?.customerId ?? null, exactTotals.collectibleMinor, exactTotals.totalPaidMinor, creditPlan.totalFinancedMinor, exactTotals.changeMinor);
+    } else {
+      db.prepare('INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id, customer_id, total_tendered_minor, total_financed_minor, change_minor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(refId, input.idempotencyKey, input.locationId, input.cashSessionId, total, totalPaid, change, input.actor.id, input.deviceId, creditPlan.credit?.customerId ?? null, exactTotals.totalPaidMinor, creditPlan.totalFinancedMinor, exactTotals.changeMinor);
+    }
     const movementIds: number[] = [];
     const movementIdsByLine: number[] = [];
     input.lines.forEach((line, index) => {
@@ -904,8 +917,17 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
       movementIds.push(...posted.movementIds);
       movementIdsByLine.push(posted.movementIds[0]);
     });
-    const paymentAllocationIds = input.payments.map((payment, index) => Number(db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
-      .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`).lastInsertRowid));
+    const paymentAllocationIds = input.payments.map((payment, index) => {
+      const exactPayment = input.exactInput?.payments[index];
+      const amountMinor = exactPayment === undefined ? minorUnitsOfLegacyMoney(payment.amount) : parseMoneyMinorString(exactPayment.amountMinor).units;
+      if (amountMinor !== minorUnitsOfLegacyMoney(payment.amount)) throw new Error('legacy and exact sale inputs conflict');
+      const inserted = isExactMoneyAuthorityActive(db)
+        ? db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, amount_minor, idempotency_key) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, amountMinor, `${input.idempotencyKey}:payment:${index}`)
+        : db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
+          .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`);
+      return Number(inserted.lastInsertRowid);
+    });
     if (input.exactInput !== undefined) {
       input.exactInput.lines.forEach((line, index) => captureSaleLineEvidence(db, {
         movementId: movementIdsByLine[index] as number,
@@ -1145,9 +1167,19 @@ export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): C
     }
     const expectedCashMinor = expectedDrawerCashMinor(db, input.sessionId);
     const expectedCash = exactMinorToLegacyNumber(expectedCashMinor, 'expected drawer cash');
-    const difference = exactMinorToLegacyNumber(minorUnitsOfLegacyMoney(input.countedCash) - expectedCashMinor, 'drawer cash difference');
-    db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), expected_cash = ?, counted_cash = ?, difference = ?, close_note = ?, closed_by = ?, close_idempotency_key = ? WHERE id = ?")
-      .run(expectedCash, input.countedCash, difference, input.note ?? null, input.actor.id, input.idempotencyKey, input.sessionId);
+    const legacyCountedMinor = minorUnitsOfLegacyMoney(input.countedCash);
+    const countedCashMinor = input.countedCashMinor === undefined ? legacyCountedMinor : parseMoneyMinorString(input.countedCashMinor).units;
+    if (countedCashMinor !== legacyCountedMinor) throw new Error('legacy and exact drawer inputs conflict');
+    const differenceMinor = countedCashMinor - expectedCashMinor;
+    const countedCash = exactMinorToLegacyNumber(countedCashMinor, 'counted drawer cash');
+    const difference = exactMinorToLegacyNumber(differenceMinor, 'drawer cash difference');
+    if (isExactMoneyAuthorityActive(db)) {
+      db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), expected_cash = ?, counted_cash = ?, difference = ?, close_note = ?, closed_by = ?, close_idempotency_key = ?, expected_cash_minor = ?, counted_cash_minor = ?, difference_minor = ? WHERE id = ?")
+        .run(expectedCash, countedCash, difference, input.note ?? null, input.actor.id, input.idempotencyKey, expectedCashMinor, countedCashMinor, differenceMinor, input.sessionId);
+    } else {
+      db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), expected_cash = ?, counted_cash = ?, difference = ?, close_note = ?, closed_by = ?, close_idempotency_key = ? WHERE id = ?")
+        .run(expectedCash, countedCash, difference, input.note ?? null, input.actor.id, input.idempotencyKey, input.sessionId);
+    }
     const row = db.prepare('SELECT * FROM cash_sessions WHERE id = ?').get(input.sessionId) as Record<string, unknown>;
     writeDrawerCloseAudit(db, {
       actorUserId: input.actor.id,
@@ -1160,7 +1192,7 @@ export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): C
       closedAt: String(row.closed_at),
       openingFloat: session.openingFloat,
       expectedCash,
-      countedCash: input.countedCash,
+      countedCash,
       difference,
       closedBy: input.actor.id,
     });

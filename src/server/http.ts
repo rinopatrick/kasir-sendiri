@@ -1255,6 +1255,7 @@ function handleOpenDrawer(context: RouteContext): { status: number; body: unknow
         locationId: num(body, 'locationId'),
         cashierId: actor.userId,
         openingFloat: transitionalMoneyNumber(body, 'openingFloat', 'openingFloatMinor', 'openingFloatMinor'),
+        ...(body.openingFloatMinor === undefined ? {} : { openingFloatMinor: body.openingFloatMinor as string }),
         deviceId: actor.deviceId,
         idempotencyKey: text(body, 'idempotencyKey'),
       })),
@@ -1277,6 +1278,7 @@ function handleCloseDrawer(context: RouteContext): { status: number; body: unkno
       body: exactDrawerResponse(closeDrawerSession(context.db, {
         sessionId,
         countedCash: transitionalMoneyNumber(body, 'countedCash', 'countedCashMinor', 'countedCashMinor'),
+        ...(body.countedCashMinor === undefined ? {} : { countedCashMinor: body.countedCashMinor as string }),
         actor: domainActor(context.db, actor, drawerSessionLocation(context.db, sessionId)),
         deviceId: actor.deviceId,
         idempotencyKey: text(body, 'idempotencyKey'),
@@ -2315,6 +2317,7 @@ function handleTransfer(context: RouteContext): { status: number; body: unknown 
       fromLoc,
       toLoc: num(body, 'toLoc'),
       qty: transitionalQuantityNumber(body, 'qty', 'qtyExact', 'qtyExact'),
+      ...(body.qtyExact === undefined ? {} : { exactInput: { qty: body.qtyExact as string } }),
       actor: domainActor(context.db, actor, fromLoc),
       actorContext: actor,
       deviceId: actor.deviceId,

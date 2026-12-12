@@ -132,17 +132,18 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function seedDirectSaleJournal(db: DatabaseSync, actor: ActorContext): string {
-  const cashSession = db.prepare(`
+function seedDirectSaleJournal(db: DatabaseSync, actor: ActorContext, keySuffix = '1', documentDate = today()): string {
+  const existingCashSession = db.prepare('SELECT id FROM cash_sessions WHERE location_id = 1 AND device_id = ?').get(actor.deviceId) as { id: number } | undefined;
+  const cashSession = existingCashSession ?? { id: Number(db.prepare(`
     INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key)
-    VALUES (1, ?, 0, ?, 'api-direct-sale-cash-session')
-  `).run(actor.userId, actor.deviceId);
+    VALUES (1, ?, 0, ?, ?)
+  `).run(actor.userId, actor.deviceId, `api-direct-sale-cash-session-${keySuffix}`).lastInsertRowid) };
   const posted = postBusinessDocument(db, {
-    sourceType: 'sale', sourceId: 'api-direct-sale-1', sourceEventVersion: 1, documentDate: today(),
-    idempotencyKey: 'api-direct-sale-journal-1', actor, payload: { fixture: 'api-direct-sale-1' },
+    sourceType: 'sale', sourceId: `api-direct-sale-${keySuffix}`, sourceEventVersion: 1, documentDate,
+    idempotencyKey: `api-direct-sale-journal-${keySuffix}`, actor, payload: { fixture: `api-direct-sale-${keySuffix}` },
     lines: buildSaleJournalLines({
       locationId: 1,
-      cashSessionId: Number(cashSession.lastInsertRowid),
+      cashSessionId: cashSession.id,
       taxMode: 'none',
       lines: [{ itemId: 1, sourceLineId: 'api-sale-line-1', amountMinor: 100000n, discountMinor: 10000n, costMinor: 60000n, taxRateBasisPoints: 0 }],
       tenders: [{ channelCode: 'cash', custody: 'cash_drawer', grossMinor: 100000n, changeMinor: 10000n }],
@@ -237,7 +238,14 @@ test('financial report endpoints expose statement cash-position and exact minor 
   t.after(async () => { await close(server); });
   const { auth, actor } = await authenticate(port, db);
   const journalId = seedDirectSaleJournal(db, actor);
+  seedDirectSaleJournal(db, actor, 'future', '2099-01-01');
   const date = today();
+
+  const trialAsOf = await call(port, 'GET', `/api/accounting/trial-balance?asOf=${date}&locationId=1`, undefined, auth);
+  assert.equal(trialAsOf.status, 200, JSON.stringify(trialAsOf.json));
+  assert.equal(trialAsOf.json.filter.to, date);
+  assert.equal(trialAsOf.json.totals.debitMinor, '160000');
+  assert.equal(trialAsOf.json.totals.creditMinor, '160000');
 
   const journal = await call(port, 'GET', `/api/accounting/journal/${journalId}`, undefined, auth);
   assert.equal(journal.status, 200);

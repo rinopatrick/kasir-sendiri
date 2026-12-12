@@ -123,6 +123,12 @@ function validateSemanticEvidence(drill: string, evidence: Row): void {
     if (em10.status !== 'pass' || em10.preOrPostStateOnly !== true || Number(em10.partialStateCount) !== 0) fail('power-loss drill does not prove EM-10 crash atomicity');
     const crashPoints = Array.isArray(em10.crashPoints) ? em10.crashPoints.map((point) => object(point, 'EM-10 crash point')) : [];
     if (crashPoints.length !== 6 || crashPoints.some((point) => point.outcome !== point.expectedOutcome || (point.outcome !== 'pre-retirement' && point.outcome !== 'post-retirement'))) fail('power-loss drill EM-10 crash points are incomplete or inconsistent');
+    for (const point of crashPoints) {
+      const forcedTermination = object(point.forcedTermination, 'EM-10 crash point forcedTermination');
+      const pointRecovery = object(point.recovery, 'EM-10 crash point recovery');
+      if (forcedTermination.childProcessDeath !== true || forcedTermination.markerReached !== true) fail('power-loss drill EM-10 crash evidence does not prove forced child death at the intended checkpoint');
+      if (pointRecovery.integrityCheck !== 'ok' || Number(pointRecovery.foreignKeyViolations) !== 0 || Number(pointRecovery.userVersion) !== 905 || pointRecovery.exactRowsPreserved !== true) fail('power-loss drill EM-10 crash recovery evidence is incomplete');
+    }
     return;
   }
   if (drill === 'continuity') {

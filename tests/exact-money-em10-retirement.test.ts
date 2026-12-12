@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applyMigrations } from '../src/db/schema.ts';
@@ -96,28 +96,33 @@ test('EM-10 refuses destructive execution without a cryptographically bound dril
 });
 
 
-test('EM-10 refuses blocked, stale, or wrongly installation/schema/window-bound drill evidence', (t) => {
+test('EM-10 refuses blocked, stale, tampered, or wrongly bound drill evidence', (t) => {
   const db = durableTestDb(t);
   const em9ActivationReportHash = migrateActive(db);
   runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
   const evidence = retirementEvidence(db, em9ActivationReportHash);
-  const cases: ReadonlyArray<readonly [string, (artifact: Record<string, unknown>) => void, RegExp]> = [
-    ['continuity-blocked', (artifact) => {
+  const cases: ReadonlyArray<readonly [string, 'continuity' | 'powerLoss', (artifact: Record<string, unknown>) => void, RegExp]> = [
+    ['continuity-blocked', 'continuity', (artifact) => {
       artifact.status = 'blocked_gap';
       (artifact.evidence as Record<string, unknown>).counterSalesWithMarkerProductionEnforcement = 'not_proven_no_activation_path';
       (artifact.evidence as Record<string, unknown>).sensitiveAdminBlockedByContinuity = 'not_proven_no_activation_path';
     }, /continuity drill artifact status is blocked_gap rather than pass/i],
-    ['wrong-installation', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).installationId = 'other-installation'; }, /installation-bound/i],
-    ['wrong-schema', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).schemaVersion = 904; }, /schema\/app-bound/i],
-    ['wrong-window', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).executionWindow = { id: 'other-window', startedAt: evidence.executionWindow.startedAt, endsAt: evidence.executionWindow.endsAt }; }, /executionWindow|execution window/i],
-    ['stale-generated', (artifact) => { artifact.generatedAt = new Date(Date.parse(evidence.executionWindow.startedAt) - 1).toISOString(); }, /outside the approved execution window/i],
-    ['pre-restore-drill-generated', (artifact) => {
+    ['wrong-installation', 'continuity', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).installationId = 'other-installation'; }, /installation-bound/i],
+    ['wrong-schema', 'continuity', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).schemaVersion = 904; }, /schema\/app-bound/i],
+    ['wrong-app', 'continuity', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).appVersion = 'other-app'; }, /schema\/app-bound/i],
+    ['wrong-backup', 'continuity', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).backupId = 'other-backup'; }, /backup-bound/i],
+    ['wrong-window', 'continuity', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).executionWindow = { id: 'other-window', startedAt: evidence.executionWindow.startedAt, endsAt: evidence.executionWindow.endsAt }; }, /executionWindow|execution window/i],
+    ['stale-generated', 'continuity', (artifact) => { artifact.generatedAt = new Date(Date.parse(evidence.executionWindow.startedAt) - 1).toISOString(); }, /outside the approved execution window/i],
+    ['unproven-em10-crash-kill', 'powerLoss', (artifact) => {
+      ((artifact.evidence as Record<string, unknown>).em10RetirementCrash as { crashPoints: Array<{ forcedTermination: Record<string, unknown> }> }).crashPoints[0].forcedTermination.childProcessDeath = false;
+    }, /forced child death|external termination/i],
+    ['pre-restore-drill-generated', 'continuity', (artifact) => {
       const verification = db.prepare('SELECT verified_at FROM backup_verifications WHERE id=?').get(evidence.restoreDrillVerificationId) as { verified_at: string };
       artifact.generatedAt = new Date(Date.parse(verification.verified_at) - 1).toISOString();
     }, /before the verified restore drill freshness point/i],
   ];
-  for (const [label, mutate, expected] of cases) {
-    const invalid = withMutatedExactMoneyDrillArtifact(evidence, 'continuity', label, mutate);
+  for (const [label, drillField, mutate, expected] of cases) {
+    const invalid = withMutatedExactMoneyDrillArtifact(evidence, drillField, label, mutate);
     assert.throws(
       () => executeExactMoneyEm10Retirement(db, { actor: 'em10-test', process: 'node-test', preconditions: { ...invalid, em9ActivationReportHash } }),
       expected,
@@ -126,6 +131,18 @@ test('EM-10 refuses blocked, stale, or wrongly installation/schema/window-bound 
     assert.equal(isExactMoneyEm10RetirementComplete(db), false, label);
     assert.ok(columns(db, 'movements').includes('qty'), label);
   }
+  const bundlePath = evidence.artifacts.drillEvidenceBundle.path;
+  const bundle = JSON.parse(readFileSync(bundlePath, 'utf8')) as { body: { drills: { continuity: { path: string } } } };
+  const continuityPath = bundle.body.drills.continuity.path;
+  const continuity = JSON.parse(readFileSync(continuityPath, 'utf8')) as Record<string, unknown>;
+  continuity.tampered = true;
+  writeFileSync(continuityPath, `${JSON.stringify(continuity, null, 2)}
+`, 'utf8');
+  assert.throws(
+    () => executeExactMoneyEm10Retirement(db, { actor: 'em10-test', process: 'node-test', preconditions: { ...evidence, em9ActivationReportHash } }),
+    /byte hash does not match the bundle index/i,
+    'nested drill artifact tampering without resealing must fail closed',
+  );
 });
 
 

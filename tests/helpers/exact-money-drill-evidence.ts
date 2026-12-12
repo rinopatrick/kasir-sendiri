@@ -71,7 +71,13 @@ export function writePassingExactMoneyDrillEvidence(root: string, binding: Exact
           ['after-report-insert', 'pre-retirement'],
           ['before-commit', 'pre-retirement'],
           ['after-commit', 'post-retirement'],
-        ].map(([checkpoint, outcome]) => ({ checkpoint, expectedOutcome: outcome, outcome })),
+        ].map(([checkpoint, outcome]) => ({
+          checkpoint,
+          expectedOutcome: outcome,
+          outcome,
+          forcedTermination: { childProcessDeath: true, markerReached: true },
+          recovery: { integrityCheck: 'ok', foreignKeyViolations: 0, userVersion: 905, exactRowsPreserved: true },
+        })),
       },
       recovery: {
         processLockReacquired: true,

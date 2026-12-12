@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
-import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
+import { activateEm9, migrateThroughEm8 } from './helpers/exact-money-chain.ts';
+import { EM10_EXTRA_ARTIFACTS, seedCanonicalExecutionEvidence } from './helpers/exact-money-em8-em10-execution-evidence.ts';
 import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
 import { runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
 import { activateExactMoneyAuthority, runExactMoneyEm9CutoverMigration } from '../src/db/exact-money-em9-cutover.ts';
@@ -14,57 +15,24 @@ import {
   runExactMoneyEm10RetirementMigration,
 } from '../src/db/exact-money-em10-retirement.ts';
 
-const HASHES = {
-  semanticSnapshotHash: 'a'.repeat(64),
-  maintenanceWindowAttestationHash: 'b'.repeat(64),
-  stoppedProcessListHash: 'c'.repeat(64),
-  twoProcessWriterRehearsalHash: 'd'.repeat(64),
-  continuityProcedureHash: 'e'.repeat(64),
-  ownerDowntimeAcceptanceHash: 'f'.repeat(64),
-  serialIntegrationLockHash: '0'.repeat(64),
-} as const;
 
 function userVersion(db: DatabaseSync): number {
   return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
 }
 
-function seedBackupEvidence(db: DatabaseSync, prefix: string, id: number) {
-  db.prepare("INSERT OR IGNORE INTO installation_identity(id,installation_id) VALUES (1,'em10-install')").run();
-  db.prepare(`INSERT INTO backup_inventory(id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status)
-    VALUES ('${prefix}-backup','em10-install','2026-01-08T00:00:00.000Z','em10-owner','pre_update','verified','test','19','pre.sqlite','${'1'.repeat(64)}',1,'{}','manifest.json','${'2'.repeat(64)}','verified')`).run();
-  db.prepare(`INSERT INTO backup_verifications(id,backup_id,verified_at,actor_user_id,verification_kind,integrity_ok,foreign_key_ok,installation_match,schema_version,semantic_counts_json,result)
-    VALUES (${id},'${prefix}-backup','2026-01-08T00:00:00.000Z','em10-owner','restore_file_drill',1,1,1,19,'{}','pass')`).run();
-  return { verifiedBackupId: `${prefix}-backup`, restoreDrillVerificationId: id, ...HASHES };
-}
 
 function migrateActive(db: DatabaseSync): string {
   buildExactMoneyPreMigrationFixture(db);
-  runExactMoneyEm6Migration(db, { actor: 'em6-test', process: 'node-test', preconditions: seedBackupEvidence(db, 'em10-em6', 601) });
-  const em6 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string };
-  const em7Evidence = seedEm7CanonicalExecutionEvidence(db, [], 'em10-install');
-  try {
-    runExactMoneyEm7Migration(db, { actor: 'em7-test', process: 'node-test', preconditions: { ...em7Evidence.evidence, em6ReportHash: em6.report_hash } });
-  } finally {
-    em7Evidence.cleanup();
-  }
-  const em7 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em7'").get() as { report_hash: string };
-  runExactMoneyEm9CutoverMigration(db, { actor: 'em9-test', process: 'node-test', em7ReportHash: em7.report_hash });
-  const activation = activateExactMoneyAuthority(db, {
-    actor: 'em9-test',
-    process: 'node-test',
-    preconditions: { ...seedBackupEvidence(db, 'em10-em9', 603), em7ReportHash: em7.report_hash },
-  });
-  return activation.checksum;
+  const chain = migrateThroughEm8(db, 'em10-install', 'em10test', 6100);
+  return activateEm9(db, 'em10-install', 'em10test', 6103, chain.em7ReportHash).checksum;
 }
 
 function retirementEvidence(db: DatabaseSync, em9ActivationReportHash: string) {
   return {
-    ...seedBackupEvidence(db, 'em10-retire', 604),
-    ownerReadRetirementApprovalHash: '1'.repeat(64),
-    noSupportedConsumerEvidenceHash: '2'.repeat(64),
-    auditExportArchiveHash: '3'.repeat(64),
-    migrationReportArchiveHash: '4'.repeat(64),
-    strictStaticGuardEvidenceHash: '5'.repeat(64),
+    ...seedCanonicalExecutionEvidence(db, {
+      installationId: 'em10-install', schemaVersion: 904, backupId: 'em10-retire-backup', verificationId: 6104,
+      actor: 'em10-test', process: 'node-test', extraArtifacts: EM10_EXTRA_ARTIFACTS,
+    }).evidence,
     em9ActivationReportHash,
   };
 }
@@ -77,7 +45,7 @@ function objectExists(db: DatabaseSync, name: string): boolean {
   return db.prepare("SELECT 1 AS found FROM sqlite_master WHERE name=?").get(name) !== undefined;
 }
 
-test('EM-10 migration is explicit v904 dormant capability and retirement requires owner/P5 evidence', () => {
+test('EM-10 migration is explicit v905 dormant capability and retirement requires owner/P5 evidence', () => {
   const ordinary = new DatabaseSync(':memory:');
   applyMigrations(ordinary);
   assert.equal(objectExists(ordinary, 'exact_money_em10_retirement_state'), false);

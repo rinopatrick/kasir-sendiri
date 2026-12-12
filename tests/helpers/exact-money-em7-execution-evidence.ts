@@ -52,7 +52,7 @@ function writeCanonicalEm7Artifact(root: string, input: {
   return { path, sha256: createHash('sha256').update(bytes, 'utf8').digest('hex') };
 }
 
-export function seedEm7CanonicalExecutionEvidence(db: DatabaseSync, corrections: Array<Record<string, unknown>> = [], installationId = 'em7-install', actor = 'em7-test', process = 'node-test'): Em7ExecutionEvidenceSeed {
+export function seedEm7CanonicalExecutionEvidence(db: DatabaseSync, corrections: Array<Record<string, unknown>> = [], installationId = 'em7-install', actor = 'em7-test', process = 'node-test', backupId = 'em7-backup', verificationId = 42, schemaVersion = EXACT_MONEY_EM6_SCHEMA_VERSION): Em7ExecutionEvidenceSeed {
   const root = mkdtempSync(join(tmpdir(), 'kasir-em7-preconditions-'));
   const now = Date.now();
   const startedMs = now - 90 * 60_000;
@@ -66,20 +66,19 @@ export function seedEm7CanonicalExecutionEvidence(db: DatabaseSync, corrections:
   const lockAcquiredAt = iso(now - 15 * 60_000);
   const executionWindow = { id: 'em7-window-test', startedAt: iso(startedMs), endsAt: iso(endsMs) };
   const appVersion = applicationVersion();
-  const backupId = 'em7-backup';
   db.prepare("INSERT OR IGNORE INTO installation_identity(id,installation_id) VALUES (1,?)").run(installationId);
   db.prepare(`INSERT INTO backup_inventory(id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    backupId, installationId, backupCreatedAt, 'em0-owner', 'pre_update', 'verified', appVersion, EXACT_MONEY_EM6_SCHEMA_VERSION,
+    backupId, installationId, backupCreatedAt, 'em0-owner', 'pre_update', 'verified', appVersion, schemaVersion,
     'pre.sqlite', '1'.repeat(64), 1, '{}', 'manifest.json', '2'.repeat(64), 'verified',
   );
   db.prepare(`INSERT INTO backup_verifications(id,backup_id,verified_at,actor_user_id,verification_kind,integrity_ok,foreign_key_ok,installation_match,schema_version,app_version,semantic_counts_json,result)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    42, backupId, drillVerifiedAt, 'em0-owner', 'restore_file_drill', 1, 1, 1, EXACT_MONEY_EM6_SCHEMA_VERSION, appVersion, '{}', 'pass',
+    verificationId, backupId, drillVerifiedAt, 'em0-owner', 'restore_file_drill', 1, 1, 1, schemaVersion, appVersion, '{}', 'pass',
   );
   const common = {
     installationId,
-    schemaVersion: EXACT_MONEY_EM6_SCHEMA_VERSION,
+    schemaVersion,
     appVersion,
     executionWindow,
     backupId,
@@ -117,7 +116,7 @@ export function seedEm7CanonicalExecutionEvidence(db: DatabaseSync, corrections:
     times: { backupCreatedAt, drillVerifiedAt },
     evidence: {
       verifiedBackupId: backupId,
-      restoreDrillVerificationId: 42,
+      restoreDrillVerificationId: verificationId,
       executionWindow,
       artifacts,
     },

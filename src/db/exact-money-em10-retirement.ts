@@ -1,27 +1,21 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { applyMigrations } from './schema.ts';
 import { countRows, rowEvidenceHash, sha256Canonical, sqliteInput, tableExists, userVersion } from './exact-money-conversion.ts';
-import { isExactMoneyAuthorityActive } from './exact-money-em9-cutover.ts';
+import { EXACT_MONEY_EM9_SCHEMA_VERSION, isExactMoneyAuthorityActive } from './exact-money-em9-cutover.ts';
+import { validateExactMoneyCanonicalPreconditions, type ExactMoneyCanonicalEvidence, type ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
+import type { ExactMoneyArtifactReference } from './exact-money-precondition-artifacts.ts';
 
 export const EXACT_MONEY_EM10_SCHEMA_VERSION = 905;
 export const EXACT_MONEY_EM10_LABEL = 'v905-exact-money-em10-lane-local';
 export const EXACT_MONEY_EM10_SLICE_ID = 'em10';
 
-export interface ExactMoneyEm10PreconditionEvidence {
-  readonly verifiedBackupId: string;
-  readonly restoreDrillVerificationId: number;
-  readonly semanticSnapshotHash: string;
-  readonly maintenanceWindowAttestationHash: string;
-  readonly stoppedProcessListHash: string;
-  readonly twoProcessWriterRehearsalHash: string;
-  readonly continuityProcedureHash: string;
-  readonly ownerDowntimeAcceptanceHash: string;
-  readonly serialIntegrationLockHash: string;
-  readonly ownerReadRetirementApprovalHash: string;
-  readonly noSupportedConsumerEvidenceHash: string;
-  readonly auditExportArchiveHash: string;
-  readonly migrationReportArchiveHash: string;
-  readonly strictStaticGuardEvidenceHash: string;
+export interface ExactMoneyEm10PreconditionEvidence extends ExactMoneyCanonicalEvidence<ExactMoneyCoreExecutionArtifacts & {
+  readonly ownerReadRetirementApproval?: ExactMoneyArtifactReference;
+  readonly noSupportedConsumerEvidence?: ExactMoneyArtifactReference;
+  readonly auditExportArchive?: ExactMoneyArtifactReference;
+  readonly migrationReportArchive?: ExactMoneyArtifactReference;
+  readonly strictStaticGuardEvidence?: ExactMoneyArtifactReference;
+}> {
   readonly em9ActivationReportHash: string;
 }
 
@@ -324,19 +318,23 @@ function validateActivationReport(db: DatabaseSync, hash: string): void {
   if (!state || state.activation_report_hash !== hash) throw new ExactMoneyEm10RetirementError('EM-10 precondition failed: active EM-9 state is not locked to the supplied activation report hash');
 }
 
-function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm10PreconditionEvidence | undefined): string {
+function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm10PreconditionEvidence | undefined, actor: string, process: string): string {
   if (evidence === undefined) throw new ExactMoneyEm10RetirementError('EM-10 precondition evidence is required before destructive legacy retirement');
-  for (const key of EVIDENCE_HASH_KEYS) {
-    if (!/^[a-f0-9]{64}$/.test(evidence[key])) throw new ExactMoneyEm10RetirementError(`EM-10 precondition evidence ${key} must be a sha256 hex artifact hash`);
-  }
-  const backup = db.prepare('SELECT status, authenticity_status FROM backup_inventory WHERE id=?').get(evidence.verifiedBackupId) as { status: string; authenticity_status: string } | undefined;
-  if (!backup || backup.status !== 'verified' || backup.authenticity_status !== 'verified') {
-    throw new ExactMoneyEm10RetirementError('EM-10 D8 precondition failed: verified authentic pre-retirement backup evidence is missing');
-  }
-  const drill = db.prepare("SELECT result FROM backup_verifications WHERE id=? AND backup_id=? AND verification_kind='restore_file_drill'").get(evidence.restoreDrillVerificationId, evidence.verifiedBackupId) as { result: string } | undefined;
-  if (!drill || drill.result !== 'pass') throw new ExactMoneyEm10RetirementError('EM-10 D8 precondition failed: passing restore-file drill evidence is missing');
   validateActivationReport(db, evidence.em9ActivationReportHash);
-  return sha256Canonical(evidence);
+  try {
+    return validateExactMoneyCanonicalPreconditions(db, {
+      slice: 'EM-10', actor, process, schemaVersion: EXACT_MONEY_EM9_SCHEMA_VERSION, predecessorReportHash: evidence.em9ActivationReportHash, evidence,
+      extraArtifactKinds: {
+        ownerReadRetirementApproval: 'owner_read_retirement_approval',
+        noSupportedConsumerEvidence: 'no_supported_consumer_evidence',
+        auditExportArchive: 'audit_export_archive',
+        migrationReportArchive: 'migration_report_archive',
+        strictStaticGuardEvidence: 'strict_static_guard_evidence',
+      },
+    });
+  } catch (error) {
+    throw new ExactMoneyEm10RetirementError(error instanceof Error ? error.message : 'EM-10 canonical precondition evidence is invalid');
+  }
 }
 
 function moneyishRealAffinityColumns(db: DatabaseSync): string[] {
@@ -530,7 +528,7 @@ export function executeExactMoneyEm10Retirement(db: DatabaseSync, options: {
   if (userVersion(db) !== EXACT_MONEY_EM10_SCHEMA_VERSION) throw new ExactMoneyEm10RetirementError(`EM-10 retirement requires lane-local schema ${EXACT_MONEY_EM10_SCHEMA_VERSION}`);
   if (!isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm10RetirementError('EM-10 retirement requires active EM-9 exact authority');
   if (isExactMoneyEm10RetirementComplete(db)) throw new ExactMoneyEm10RetirementError('EM-10 legacy compatibility is already retired');
-  const preconditionEvidenceHash = validatePreconditions(db, options.preconditions);
+  const preconditionEvidenceHash = validatePreconditions(db, options.preconditions, options.actor, options.process);
   validateExactReadiness(db);
   db.exec('PRAGMA foreign_keys = OFF');
   db.exec('BEGIN IMMEDIATE');

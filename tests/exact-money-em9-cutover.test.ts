@@ -15,47 +15,17 @@ import { postPurchase, postTransfer } from '../src/posting.ts';
 import { createDeliveryWithOutbox } from '../src/receivable-reminders/store.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { postingActorContext } from './helpers/posting-actor-context.ts';
-import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
+import { activateEm9, migrateThroughEm8 } from './helpers/exact-money-chain.ts';
 
-const HASHES = {
-  semanticSnapshotHash: 'a'.repeat(64),
-  maintenanceWindowAttestationHash: 'b'.repeat(64),
-  stoppedProcessListHash: 'c'.repeat(64),
-  twoProcessWriterRehearsalHash: 'd'.repeat(64),
-  continuityProcedureHash: 'e'.repeat(64),
-  ownerDowntimeAcceptanceHash: 'f'.repeat(64),
-  serialIntegrationLockHash: '0'.repeat(64),
-} as const;
 
 function userVersion(db: DatabaseSync): number {
   return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
 }
 
-function seedBackupEvidence(db: DatabaseSync, prefix: string, id: number) {
-  db.prepare("INSERT OR IGNORE INTO installation_identity(id,installation_id) VALUES (1,'em9-install')").run();
-  db.prepare(`INSERT INTO backup_inventory(id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status)
-    VALUES ('${prefix}-backup','em9-install','2026-01-06T00:00:00.000Z','em9-owner','pre_update','verified','test','19','pre.sqlite','${'1'.repeat(64)}',1,'{}','manifest.json','${'2'.repeat(64)}','verified')`).run();
-  db.prepare(`INSERT INTO backup_verifications(id,backup_id,verified_at,actor_user_id,verification_kind,integrity_ok,foreign_key_ok,installation_match,schema_version,semantic_counts_json,result)
-    VALUES (${id},'${prefix}-backup','2026-01-06T00:00:00.000Z','em9-owner','restore_file_drill',1,1,1,19,'{}','pass')`).run();
-  return { verifiedBackupId: `${prefix}-backup`, restoreDrillVerificationId: id, ...HASHES };
-}
 
 function migrateThroughEm7(db: DatabaseSync): string {
   buildExactMoneyPreMigrationFixture(db);
-  runExactMoneyEm6Migration(db, { actor: 'em6-test', process: 'node-test', preconditions: seedBackupEvidence(db, 'em6', 61) });
-  const em6 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string };
-  const em7Evidence = seedEm7CanonicalExecutionEvidence(db, [], 'em9-install');
-  try {
-    runExactMoneyEm7Migration(db, {
-      actor: 'em7-test',
-      process: 'node-test',
-      preconditions: { ...em7Evidence.evidence, em6ReportHash: em6.report_hash },
-    });
-  } finally {
-    em7Evidence.cleanup();
-  }
-  const em7 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em7'").get() as { report_hash: string };
-  return em7.report_hash;
+  return migrateThroughEm8(db, 'em9-install', 'em9test', 610).em7ReportHash;
 }
 
 function migrationOptions(db: DatabaseSync) {
@@ -64,12 +34,7 @@ function migrationOptions(db: DatabaseSync) {
 }
 
 function activate(db: DatabaseSync, em7ReportHash: string) {
-  if (userVersion(db) === 902) runExactMoneyEm9CutoverMigration(db, { actor: 'em9-test', process: 'node-test', em7ReportHash });
-  return activateExactMoneyAuthority(db, {
-    actor: 'em9-test',
-    process: 'node-test',
-    preconditions: { ...seedBackupEvidence(db, 'em9', 63), em7ReportHash },
-  });
+  return activateEm9(db, 'em9-install', 'em9test', 613, em7ReportHash);
 }
 
 function bigintRow(db: DatabaseSync, sql: string, ...params: Array<string | number>): Record<string, unknown> {

@@ -16,17 +16,24 @@ import { seedIdentityActor, openIdentityTestDb } from './helpers/identity-actor-
 import { evaluateCustomerCredit, updateCreditPolicy } from '../src/customer-credit/service.ts';
 import { createPolicyRule, updatePolicyRule } from '../src/identity/admin-service.ts';
 import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
+import { EM8_EXTRA_ARTIFACTS, seedCanonicalExecutionEvidence } from './helpers/exact-money-em8-em10-execution-evidence.ts';
 
 const H = (hex: string) => hex.repeat(64 / hex.length);
 const COMMON = {
   semanticSnapshotHash: H('a'), maintenanceWindowAttestationHash: H('b'), stoppedProcessListHash: H('c'),
   twoProcessWriterRehearsalHash: H('d'), continuityProcedureHash: H('e'), ownerDowntimeAcceptanceHash: H('f'),
-  serialIntegrationLockHash: H('0'), activePolicyRulesExportHash: H('1'), pendingApprovalsExportHash: H('2'),
-  customerCreditExportReviewHash: H('3'), customerCreditDigitPreservationCertificationHash: H('4'),
+  serialIntegrationLockHash: H('0'),
 } as const;
 
-function evidence(db: DatabaseSync, prefix: 'em6'|'em7'|'em8') {
-  const id = { em6: 41, em7: 42, em8: 43 }[prefix];
+function em8Evidence(db: DatabaseSync) {
+  return seedCanonicalExecutionEvidence(db, {
+    installationId: 'em8-install', schemaVersion: 902, backupId: 'em8-backup', verificationId: 43,
+    actor: 'em8-test', process: 'node-test', extraArtifacts: EM8_EXTRA_ARTIFACTS,
+  }).evidence;
+}
+
+function evidence(db: DatabaseSync, prefix: 'em6'|'em7') {
+  const id = { em6: 41, em7: 42 }[prefix];
   db.prepare("INSERT OR IGNORE INTO installation_identity(id,installation_id) VALUES (1,'em8-install')").run();
   db.prepare(`INSERT INTO backup_inventory(id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status)
     VALUES ('${prefix}-backup','em8-install','2026-01-05T00:00:00.000Z','em0-owner','pre_update','verified','test','19','pre.sqlite','${H('5')}',1,'{}','manifest.json','${H('6')}','verified')`).run();
@@ -64,7 +71,7 @@ function insertReissuableApproval(db: DatabaseSync): void {
 function options(db: DatabaseSync, em7ReportHash: string): ExactMoneyEm8MigrationOptions {
   return {
     actor: 'em8-test', process: 'node-test',
-    preconditions: { ...evidence(db, 'em8'), em7ReportHash },
+    preconditions: { ...em8Evidence(db), em7ReportHash },
     policyMappings: [
       { ruleId: 'em0-auth-rule-approval', legacyText: '1000000', legacyInterpretation: 'digit preservation scale-2 sen', exactMinorValue: '1000000', actor: 'owner-certifier', evidenceHash: H('8'), approvalReference: 'owner-d4-1' },
       { ruleId: 'em0-auth-rule-deny', legacyText: '5000000', legacyInterpretation: 'manual whole-rupiah to scale-2 mapping', exactMinorValue: '500000000', actor: 'owner-certifier', evidenceHash: H('9'), approvalReference: 'owner-d4-2' },

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildExactMoneyPreMigrationFixture, createExactMoneyFixtureDatabaseFile } from './helpers/exact-money-pre-migration-fixture.ts';
 import { writePassingExactMoneyDrillEvidence } from './helpers/exact-money-drill-evidence.ts';
 import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
-import { generateExactMoneyOperatorEvidence, isExactMoneyProductionGeneratedArtifact } from '../src/db/exact-money-operator-entrypoint.ts';
+import { generateExactMoneyOperatorEvidence, isExactMoneyProductionGeneratedArtifact, assertExactMoneyProductionEvidenceProvenance } from '../src/db/exact-money-operator-entrypoint.ts';
 import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
 import { runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
 import { runExactMoneyEm8Migration } from '../src/db/exact-money-credit-policy-migration.ts';
@@ -103,13 +103,14 @@ test('production operator generator performs observations and emits canonical ev
       assert.equal((semantic.generator as Record<string, unknown>).id, 'exact-money-operator-entrypoint');
       assert.equal((semantic.generator as Record<string, unknown>).production, true);
       assert.equal(isExactMoneyProductionGeneratedArtifact(result.evidence.artifacts.semanticSnapshot.path), true);
+      assertExactMoneyProductionEvidenceProvenance(result.evidence.artifacts);
       const testGenerated = seedEm7CanonicalExecutionEvidence(db, [], result.installationId, 'em7-test', 'node-test', 'test-helper-backup', 987, 901);
       try {
         assert.equal(isExactMoneyProductionGeneratedArtifact(testGenerated.evidence.artifacts.semanticSnapshot.path), false);
       } finally {
         testGenerated.cleanup();
       }
-      assert.match(String((semantic.generator as Record<string, unknown>).boundary), /precondition consumer must enforce/i);
+      assert.match(String((semantic.generator as Record<string, unknown>).boundary), /release gate MUST call assertExactMoneyProductionEvidenceProvenance/i);
     } finally {
       db.close();
     }
@@ -201,6 +202,9 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
     });
 
     const em8Evidence = generate('em8');
+    const pendingExport = JSON.parse(readFileSync(em8Evidence.evidence.artifacts.pendingApprovalsExport.path, 'utf8')) as { body: { rows: Array<{ status?: string }> } };
+    assert.equal(pendingExport.body.rows.length > 0, true);
+    assert.equal(pendingExport.body.rows.every((row) => row.status === 'pending'), true);
     const em8ReportHash = withDb((db) => {
       runExactMoneyEm8Migration(db, {
         actor: ownerActor.userId,
@@ -237,6 +241,77 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
       });
       assert.equal(isExactMoneyEm10RetirementComplete(db), true);
     });
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('production generator requires the migration actor to be an active owner', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-operator-nonowner-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createOperatorFixtureDatabaseFile(dbPath);
+    {
+      const setup = new DatabaseSync(dbPath);
+      const role = setup.prepare("SELECT id FROM auth_roles WHERE key='cashier'").get() as { id: string } | undefined;
+      if (role) {
+        setup.prepare(`INSERT INTO auth_users(id,username,display_name,status,password_verifier,location_scope_mode,auth_version)
+          VALUES ('em0-cashier','em0-cashier','EM0 Fixture Cashier','active','fixture-verifier','all',1)`).run();
+        setup.prepare('INSERT INTO auth_user_roles(user_id,role_id,assigned_by) VALUES (?,?,?)').run('em0-cashier', role.id, 'em0-owner');
+        setup.prepare(`INSERT INTO auth_devices(id,name,type,location_id,status,secret_hash,enrolled_by)
+          VALUES ('em0-cashier-device','EM0 cashier device','counter',NULL,'active','fixture-secret','em0-owner')`).run();
+        setup.prepare(`INSERT INTO auth_sessions(id,user_id,device_id,token_hash,csrf_hash,auth_version,credential_kind,expires_at,idle_expires_at)
+          VALUES ('em0-cashier-session','em0-cashier','em0-cashier-device','em0-cashier-token','em0-cashier-csrf',1,'password','2099-01-01T00:00:00.000Z','2099-01-01T00:00:00.000Z')`).run();
+      }
+      setup.close();
+    }
+    const cashierActor = { ...ownerActor, userId: 'em0-cashier', username: 'em0-cashier', displayName: 'EM0 Fixture Cashier', sessionId: 'em0-cashier-session', deviceId: 'em0-cashier-device', deviceType: 'counter' as const, roles: ['cashier'] };
+    assert.throws(() => generateExactMoneyOperatorEvidence({
+      dbPath,
+      slice: 'em6',
+      artifactRoot: join(dir, 'artifacts'),
+      backupRoot: join(dir, 'backups'),
+      scratchRoot: join(dir, 'scratch'),
+      actor: cashierActor,
+      process: 'exact-money-operator-entrypoint-test',
+      executionWindow: windowNow('nonowner-window'),
+      ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-nonowner' },
+      clock: new LogicalClock(Date.now() - 10 * 60_000),
+    }), /owner/i);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('production provenance gate rejects byte-valid artifacts without generator provenance', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-operator-provenance-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createOperatorFixtureDatabaseFile(dbPath);
+    {
+      const setup = new DatabaseSync(dbPath);
+      setup.exec('PRAGMA user_version=901');
+      setup.close();
+    }
+    const result = generateExactMoneyOperatorEvidence({
+      dbPath,
+      slice: 'em7',
+      artifactRoot: join(dir, 'artifacts'),
+      backupRoot: join(dir, 'backups'),
+      scratchRoot: join(dir, 'scratch'),
+      actor: ownerActor,
+      process: 'exact-money-operator-entrypoint-test',
+      executionWindow: windowNow('provenance-window'),
+      ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-provenance' },
+      clock: new LogicalClock(Date.now() - 10 * 60_000),
+    });
+    const forgedPath = join(dir, 'forged-semantic.json');
+    const parsed = JSON.parse(readFileSync(result.evidence.artifacts.semanticSnapshot.path, 'utf8')) as Record<string, unknown>;
+    delete parsed.generator;
+    writeFileSync(forgedPath, `${JSON.stringify(parsed, null, 2)}\n`, 'utf8');
+    const forgedArtifacts = { ...result.evidence.artifacts, semanticSnapshot: { path: forgedPath, sha256: result.evidence.artifacts.semanticSnapshot.sha256 } };
+    assert.equal(isExactMoneyProductionGeneratedArtifact(forgedPath), false);
+    assert.throws(() => assertExactMoneyProductionEvidenceProvenance(forgedArtifacts), /production generator provenance/i);
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
   }

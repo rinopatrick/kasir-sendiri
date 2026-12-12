@@ -55,7 +55,7 @@ const GENERATOR = {
   id: 'exact-money-operator-entrypoint',
   formatVersion: 1,
   production: true,
-  boundary: 'PRODUCTION GENERATED EVIDENCE: precondition consumer must enforce this generator identity before accepting production migration evidence; test helpers do not emit this metadata. Drill artifacts are separately produced by the isolated drill runner and are only indexed here.',
+  boundary: 'PRODUCTION GATE: canonical migration validators currently prove artifact integrity/binding but do not enforce generator provenance because migration internals are outside R7-03 ownership. Before any production migration invocation, the release gate MUST call assertExactMoneyProductionEvidenceProvenance over the exact artifact set. Test helpers intentionally do not emit this metadata. Drill artifacts are separately produced by the isolated drill runner and are only indexed here.',
 } as const;
 
 const EXPECTED_SCHEMA: Record<ExactMoneyOperatorSlice, number> = { em6: 23, em7: 901, em8: 902, em9: 904, em10: 905 };
@@ -150,6 +150,9 @@ function assertActorIdentity(db: DatabaseSync, actor: NonNullable<GenerateExactM
   if (!user || user.status !== 'active' || user.username.toLowerCase() !== actor.username.toLowerCase() || Number(user.auth_version) !== actor.authVersion) {
     fail('actor identity is not an active database-backed user at the claimed auth version');
   }
+  const ownerRole = db.prepare(`SELECT 1 AS found FROM auth_user_roles ur JOIN auth_roles r ON r.id=ur.role_id
+    WHERE ur.user_id=? AND r.key='owner' AND r.active=1`).get(actor.userId);
+  if (!ownerRole) fail('migration actor identity is not an active owner in this installation');
   const device = db.prepare("SELECT id,type,status FROM auth_devices WHERE id=?").get(actor.deviceId) as { id: string; type: string; status: string } | undefined;
   if (!device || device.status !== 'active' || device.type !== actor.deviceType) fail('actor device identity is not an active enrolled database device');
   const session = db.prepare("SELECT id,user_id,device_id,auth_version,is_remote,credential_kind,expires_at,idle_expires_at,revoked_at FROM auth_sessions WHERE id=?").get(actor.sessionId) as {
@@ -199,14 +202,18 @@ function runStaticGuard(): { passed: boolean; outputTail: string } {
   return { passed: result.status === 0, outputTail: output.split('\n').slice(-12).join('\n') };
 }
 
-function exportTable(db: DatabaseSync, table: string): unknown {
-  const statement = db.prepare(`SELECT * FROM ${table} ORDER BY rowid`);
+function exportRows(db: DatabaseSync, sql: string): unknown[] {
+  const statement = db.prepare(sql);
   statement.setReadBigInts(true);
   return statement.all().map((row) => {
     const out: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(row as Record<string, unknown>)) out[key] = typeof value === 'bigint' ? value.toString() : value;
     return out;
   });
+}
+
+function exportTable(db: DatabaseSync, table: string): unknown[] {
+  return exportRows(db, `SELECT * FROM ${table} ORDER BY rowid`);
 }
 
 export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOperatorEvidenceOptions): ExactMoneyOperatorEvidenceResult {
@@ -223,6 +230,7 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
   const endMs = Date.parse(options.executionWindow.endsAt);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs || endMs - startMs > 24 * 60 * 60_000) fail('execution window must be valid and no longer than 24 hours');
   if (!existsSync(dbPath) || !statSync(dbPath).isFile()) fail('database file is missing');
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(options.executionWindow.id)) fail('execution window id must be a bounded file-safe token');
   if (clock.now() < startMs || clock.now() > endMs) fail('generator invocation is outside the approved execution window');
 
   mkdirSync(artifactRoot, { recursive: true });
@@ -372,8 +380,8 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
       };
 
       if (options.slice === 'em8') {
-        const activePolicyRules = exportTable(db, 'auth_policy_rules');
-        const pendingApprovals = exportTable(db, 'approvals');
+        const activePolicyRules = exportRows(db, 'SELECT * FROM auth_policy_rules WHERE active=1 ORDER BY rowid');
+        const pendingApprovals = exportRows(db, "SELECT * FROM approvals WHERE status='pending' ORDER BY rowid");
         const creditRows = exportTable(db, 'customer_credit_policies');
         artifacts.activePolicyRulesExport = writeArtifact('active_policy_rules_export', { complete: true, exportComplete: true, exportedAt: sealedAt, rowHash: sha256(canonicalJson(activePolicyRules)), rows: activePolicyRules });
         artifacts.pendingApprovalsExport = writeArtifact('pending_approvals_export', { complete: true, exportComplete: true, exportedAt: sealedAt, rowHash: sha256(canonicalJson(pendingApprovals)), rows: pendingApprovals });
@@ -384,7 +392,7 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
         const staticGuard = runStaticGuard();
         if (!staticGuard.passed) fail(`strict static guard did not pass: ${staticGuard.outputTail}`);
         artifacts.ownerReadRetirementApproval = writeArtifact('owner_read_retirement_approval', { complete: true, ownerApproved: true, approvedAt: sealedAt, approvedBy, decisionRef });
-        artifacts.noSupportedConsumerEvidence = writeArtifact('no_supported_consumer_evidence', { complete: true, consumerInventoryComplete: true, noSupportedConsumers: true, inventoryMethod: 'repository exact-money static guard plus owner-approved retirement boundary', decisionRef });
+        artifacts.noSupportedConsumerEvidence = writeArtifact('no_supported_consumer_evidence', { complete: true, consumerInventoryComplete: true, noSupportedConsumers: true, inventoryMethod: 'repository exact-money static guard plus owner-approved retirement boundary', decisionRef, productionBoundary: 'static guard evidence proves the repository scan at generation time; runtime/boot consumer enforceability remains a separate production release gate' });
         artifacts.auditExportArchive = writeArtifact('audit_export_archive', { complete: true, archiveComplete: true, archivedAt: sealedAt, rowHash: sha256(canonicalJson(exportTable(db, 'audit_events'))) });
         artifacts.migrationReportArchive = writeArtifact('migration_report_archive', { complete: true, archiveComplete: true, archivedAt: sealedAt, rowHash: sha256(canonicalJson(exportTable(db, 'exact_money_migration_reports'))) });
         artifacts.strictStaticGuardEvidence = writeArtifact('strict_static_guard_evidence', { complete: true, guardPassed: true, checkedAt: sealedAt, command: 'node scripts/check-exact-money-static.ts', outputTail: staticGuard.outputTail });
@@ -456,10 +464,22 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
 
 export function isExactMoneyProductionGeneratedArtifact(path: string): boolean {
   try {
-    const value = JSON.parse(readFileSync(path, 'utf8')) as { generator?: { id?: unknown; production?: unknown } };
-    return value.generator?.id === GENERATOR.id && value.generator?.production === true;
+    const value = JSON.parse(readFileSync(path, 'utf8')) as { generator?: { id?: unknown; formatVersion?: unknown; production?: unknown; boundary?: unknown } };
+    return value.generator?.id === GENERATOR.id
+      && value.generator?.formatVersion === GENERATOR.formatVersion
+      && value.generator?.production === true
+      && value.generator?.boundary === GENERATOR.boundary;
   } catch {
     return false;
+  }
+}
+
+export function assertExactMoneyProductionEvidenceProvenance(artifacts: Record<string, ExactMoneyArtifactReference | undefined>): void {
+  for (const [name, reference] of Object.entries(artifacts)) {
+    if (reference === undefined) throw new Error(`production generator provenance missing for artifact ${name}`);
+    if (!isExactMoneyProductionGeneratedArtifact(reference.path)) {
+      throw new Error(`production generator provenance missing for artifact ${name}`);
+    }
   }
 }
 

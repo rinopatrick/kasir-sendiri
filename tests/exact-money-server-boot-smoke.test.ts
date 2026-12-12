@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { openDurableKasirDatabase } from '../src/db/durability.ts';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
 import { activateEm9, migrateThroughEm8, retireEm10 } from './helpers/exact-money-chain.ts';
@@ -22,7 +23,8 @@ function tempDir(): string {
 function buildRetiredChain(root: string): string {
   mkdirSync(root, { recursive: true });
   const databasePath = join(root, 'kasir-sendiri.sqlite');
-  const db = new DatabaseSync(databasePath);
+  const handle = openDurableKasirDatabase(databasePath);
+  const db = handle.db;
   try {
     buildExactMoneyPreMigrationFixture(db);
     const chain = migrateThroughEm8(db, 'server-smoke-install', 'server-smoke', 7500);
@@ -34,7 +36,7 @@ function buildRetiredChain(root: string): string {
     assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 905);
     return databasePath;
   } finally {
-    db.close();
+    handle.close();
   }
 }
 

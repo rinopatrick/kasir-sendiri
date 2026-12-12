@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { openDurableKasirDatabase } from '../src/db/durability.ts';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
 import { activateEm9, migrateThroughEm8, retireEm10 } from './helpers/exact-money-chain.ts';
 import { runExactMoneyEm9CutoverMigration } from '../src/db/exact-money-em9-cutover.ts';
@@ -22,7 +23,8 @@ function buildChainDatabase(t: test.TestContext, stage: ChainStage): { root: str
   const root = join(tempDir(t), 'data');
   mkdirSync(root, { recursive: true });
   const databasePath = join(root, 'kasir-sendiri.sqlite');
-  const db = new DatabaseSync(databasePath);
+  const handle = openDurableKasirDatabase(databasePath);
+  const db = handle.db;
   try {
     buildExactMoneyPreMigrationFixture(db);
     const chain = migrateThroughEm8(db, 'boot-contract-install', 'boot-contract', 7300);
@@ -38,7 +40,7 @@ function buildChainDatabase(t: test.TestContext, stage: ChainStage): { root: str
     retireEm10(db, 'boot-contract-install', 'boot-contract', 7304, activation.checksum);
     return { root, databasePath };
   } finally {
-    db.close();
+    handle.close();
   }
 }
 

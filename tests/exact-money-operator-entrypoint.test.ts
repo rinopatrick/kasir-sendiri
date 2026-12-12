@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { openDurableKasirDatabase } from '../src/db/durability.ts';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -153,11 +154,11 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
   const dbPath = join(dir, 'production.sqlite');
   const H = (hex: string) => hex.repeat(64 / hex.length);
   const withDb = <T>(work: (db: DatabaseSync) => T): T => {
-    const db = new DatabaseSync(dbPath);
+    const handle = openDurableKasirDatabase(dbPath);
     try {
-      return work(db);
+      return work(handle.db);
     } finally {
-      db.close();
+      handle.close();
     }
   };
   const generate = (slice: 'em6' | 'em7' | 'em8' | 'em9' | 'em10') => {

@@ -36,10 +36,32 @@ function assertFraudRead(db: DatabaseSync, actor: ActorContext): void {
   if (!access.allowed) throw new Error('fraud permission denied');
 }
 
-function mapFinding(db: DatabaseSync, row: Record<string, unknown>): FraudFindingReadModel {
+function readFindingDetails(db: DatabaseSync, findingIds: number[]): {
+  latestReviews: Map<number, Record<string, unknown>>;
+  sources: Map<number, Array<Record<string, unknown>>>;
+} {
+  const latestReviews = new Map<number, Record<string, unknown>>();
+  const sources = new Map<number, Array<Record<string, unknown>>>();
+  if (findingIds.length === 0) return { latestReviews, sources };
+  const placeholders = findingIds.map(() => '?').join(',');
+  const reviewRows = db.prepare(`SELECT * FROM fraud_finding_reviews WHERE finding_id IN (${placeholders}) ORDER BY finding_id, id DESC`).all(...findingIds) as Array<Record<string, unknown>>;
+  for (const review of reviewRows) {
+    const findingId = Number(review.finding_id);
+    if (!latestReviews.has(findingId)) latestReviews.set(findingId, review);
+  }
+  const sourceRows = db.prepare(`SELECT * FROM fraud_finding_sources WHERE finding_id IN (${placeholders}) ORDER BY finding_id, source_type, source_id`).all(...findingIds) as Array<Record<string, unknown>>;
+  for (const source of sourceRows) {
+    const findingId = Number(source.finding_id);
+    const grouped = sources.get(findingId) ?? [];
+    grouped.push(source);
+    sources.set(findingId, grouped);
+  }
+  return { latestReviews, sources };
+}
+
+function mapFinding(row: Record<string, unknown>, review: Record<string, unknown> | undefined, sourceRows: Array<Record<string, unknown>>): FraudFindingReadModel {
   const findingId = Number(row.id);
-  const review = db.prepare('SELECT * FROM fraud_finding_reviews WHERE finding_id = ? ORDER BY id DESC LIMIT 1').get(findingId) as Record<string, unknown> | undefined;
-  const sources = (db.prepare('SELECT * FROM fraud_finding_sources WHERE finding_id = ? ORDER BY source_type, source_id').all(findingId) as Array<Record<string, unknown>>).map((source) => ({
+  const sources = sourceRows.map((source) => ({
     sourceType: String(source.source_type), sourceId: String(source.source_id), sourceGeneration: String(source.source_generation), sourceRole: String(source.source_role),
   }));
   return {
@@ -53,6 +75,14 @@ function mapFinding(db: DatabaseSync, row: Record<string, unknown>): FraudFindin
       reviewedAt: String(review.reviewed_at), previousReviewId: review.previous_review_id === null ? null : Number(review.previous_review_id),
     },
   };
+}
+
+function mapFindings(db: DatabaseSync, rows: Array<Record<string, unknown>>): FraudFindingReadModel[] {
+  const details = readFindingDetails(db, rows.map((row) => Number(row.id)));
+  return rows.map((row) => {
+    const findingId = Number(row.id);
+    return mapFinding(row, details.latestReviews.get(findingId), details.sources.get(findingId) ?? []);
+  });
 }
 
 function locationVisible(db: DatabaseSync, actor: ActorContext, row: Record<string, unknown>): boolean {
@@ -73,7 +103,7 @@ export function listFraudFindingsWithLatestReview(db: DatabaseSync, input: { act
     after: { limit },
   });
   const rows = db.prepare('SELECT * FROM fraud_findings ORDER BY detected_at DESC, id DESC LIMIT ?').all(limit * 2) as Array<Record<string, unknown>>;
-  return rows.filter((row) => locationVisible(db, input.actorContext, row)).slice(0, limit).map((row) => mapFinding(db, row));
+  return mapFindings(db, rows.filter((row) => locationVisible(db, input.actorContext, row)).slice(0, limit));
 }
 
 export function readFraudFindingWithLatestReview(db: DatabaseSync, input: { actorContext: ActorContext; findingId: number }): FraudFindingReadModel {
@@ -89,5 +119,5 @@ export function readFraudFindingWithLatestReview(db: DatabaseSync, input: { acto
   const row = db.prepare('SELECT * FROM fraud_findings WHERE id = ?').get(input.findingId) as Record<string, unknown> | undefined;
   if (row === undefined) throw new Error('fraud finding not found');
   if (!locationVisible(db, input.actorContext, row)) throw new Error('fraud finding not found');
-  return mapFinding(db, row);
+  return mapFindings(db, [row])[0];
 }

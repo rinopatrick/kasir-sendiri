@@ -132,3 +132,21 @@ test('posting a real receivable payment does not write reminder outbox follow-up
   assert.equal(rows?.find((row) => row.invoiceId === 'INV-A')?.outstandingAmountMinor, '123456689');
   db.close();
 });
+
+test('readOpenItems accepts scoped open-only source reads without dropping revalidation visibility', () => {
+  const { db } = fixture();
+  seedReceivableReminderItems(db, [
+    { invoiceId: 'INV-OPEN-1', customerId: 'cust-open-1', customerName: 'PT Open Satu', locationId: 1, documentDate: '2026-01-01', dueDate: '2026-01-10', originalAmountMinor: 1000n },
+    { invoiceId: 'INV-OPEN-2', customerId: 'cust-open-2', customerName: 'PT Open Dua', locationId: 2, documentDate: '2026-01-01', dueDate: '2026-01-10', originalAmountMinor: 2000n },
+    { invoiceId: 'INV-PAID-1', customerId: 'cust-paid-1', customerName: 'PT Lunas', locationId: 1, documentDate: '2026-01-01', dueDate: '2026-01-10', originalAmountMinor: 3000n, status: 'paid' },
+    { invoiceId: 'INV-CANCEL-1', customerId: 'cust-cancel-1', customerName: 'PT Batal', locationId: 1, documentDate: '2026-01-01', dueDate: '2026-01-10', originalAmountMinor: 4000n, status: 'cancelled' },
+  ]);
+
+  assert.deepEqual(readOpenItems(db)?.map((row) => row.invoiceId).sort(), ['INV-CANCEL-1', 'INV-OPEN-1', 'INV-OPEN-2', 'INV-PAID-1']);
+  assert.deepEqual(readOpenItems(db, { locationIds: [1], openOnly: true })?.map((row) => row.invoiceId), ['INV-OPEN-1']);
+  assert.deepEqual(readOpenItems(db, { locationIds: [1, 2], openOnly: true })?.map((row) => row.invoiceId).sort(), ['INV-OPEN-1', 'INV-OPEN-2']);
+  assert.deepEqual(readOpenItems(db, { locationIds: [], openOnly: true }), []);
+  assert.deepEqual(readOpenItems(db, { locationIds: [1], invoiceId: 'INV-OPEN-1', openOnly: true })?.map((row) => row.invoiceId), ['INV-OPEN-1']);
+  assert.deepEqual(readOpenItems(db, { locationIds: [1], invoiceId: 'INV-PAID-1', openOnly: true }), []);
+  db.close();
+});

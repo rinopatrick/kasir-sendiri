@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { exactSqliteBigInt } from '../lib/sqlite-bigint.ts';
 import { parseMoneyMinorString } from '../lib/exact-values.ts';
 import type { ReceivableOpenItem, ReminderConfigValues, ReminderPrivacyMode, ReminderSnoozeInput } from './types.ts';
@@ -44,15 +44,38 @@ export function hasOpenItemsSource(db: DatabaseSync): boolean {
   return row !== undefined;
 }
 
-export function readOpenItems(db: DatabaseSync): ReceivableOpenItem[] | null {
+export interface OpenItemsReadOptions {
+  locationIds?: readonly number[];
+  invoiceId?: string;
+  openOnly?: boolean;
+}
+
+export function readOpenItems(db: DatabaseSync, options: OpenItemsReadOptions = {}): ReceivableOpenItem[] | null {
   if (!hasOpenItemsSource(db)) return null;
+  if (options.locationIds !== undefined && options.locationIds.length === 0) return [];
+  const where: string[] = [];
+  const params: SQLInputValue[] = [];
+  if (options.locationIds !== undefined) {
+    for (const locationId of options.locationIds) {
+      if (!Number.isSafeInteger(locationId) || locationId <= 0) throw new TypeError('locationIds must contain positive integers');
+    }
+    where.push(`location_id IN (${options.locationIds.map(() => '?').join(',')})`);
+    params.push(...options.locationIds);
+  }
+  if (options.invoiceId !== undefined) {
+    if (typeof options.invoiceId !== 'string' || options.invoiceId.trim() === '') throw new TypeError('invoiceId must be non-empty string');
+    where.push('invoice_id = ?');
+    params.push(options.invoiceId);
+  }
+  if (options.openOnly === true) where.push("outstanding_amount_minor > 0 AND status IN ('open','partial')");
   const statement = db.prepare(`
     SELECT invoice_id, customer_id, customer_name, location_id, document_date, due_date,
       original_amount_minor, original_amount_unknown, outstanding_amount_minor, status
     FROM receivable_reminder_open_items
+    ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
   `);
   statement.setReadBigInts(true);
-  const rows = statement.all() as Array<Record<string, unknown>>;
+  const rows = statement.all(...params) as Array<Record<string, unknown>>;
   return rows.map((row) => {
     const originalAmountMinor = row.original_amount_minor === null
       ? null

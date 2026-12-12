@@ -45,11 +45,13 @@ const VALID_RECEIVABLE_LINKAGE_SQL=`(
   )
 ))`;
 
-export interface ReceivableOpenItemsQuery{customerId?:string;originLocationId?:number;dueBefore?:string;includePaid?:boolean;asOfDate?:string;originLocationIds?:readonly number[]}
+export interface ReceivableOpenItemsCursor{dueDate:string;invoiceId:string}
+export interface ReceivableOpenItemsQuery{customerId?:string;originLocationId?:number;dueBefore?:string;includePaid?:boolean;asOfDate?:string;originLocationIds?:readonly number[];cursor?:ReceivableOpenItemsCursor;limit?:number}
 export interface ReceivableOpenItem{invoiceId:string;documentNo:string;customerId:string;customerName:string;documentDate:string;dueDate:string;originalAmountMinor:string|null;originalAmountUnknown:boolean;initialOutstandingMinor:string;outstandingAmountMinor:string;daysOverdue:number;originLocationId:number;sourceType:'sale'|'opening_balance';status:'cancelled'|'paid'|'partial'|'open';lastPaymentDate:string|null;manualHold:{active:boolean;validUntil:string|null}}
 
 export function listOpenReceivableItems(db:DatabaseSync,q:ReceivableOpenItemsQuery={}):ReceivableOpenItem[]{
  const asOf=day(q.asOfDate??today(),'asOfDate'); if(q.dueBefore)day(q.dueBefore,'dueBefore');
+ if(q.limit!==undefined&&(!Number.isSafeInteger(q.limit)||q.limit<=0))throw new TypeError('limit must be positive integer');
  if(q.originLocationIds&&q.originLocationIds.length===0)return[];
  const w:string[]=[VALID_RECEIVABLE_LINKAGE_SQL],p:SQLInputValue[]=[];
  if(q.customerId){w.push('rd.customer_id = ?');p.push(txt(q.customerId,'customerId'))}
@@ -57,9 +59,14 @@ export function listOpenReceivableItems(db:DatabaseSync,q:ReceivableOpenItemsQue
  if(q.originLocationIds){w.push(`rd.origin_location_id IN (${q.originLocationIds.map(()=>'?').join(',')})`);p.push(...q.originLocationIds)}
  if(q.dueBefore){w.push('rd.due_date <= ?');p.push(q.dueBefore)}
  if(q.includePaid!==true)w.push("rod.derived_status IN ('open','partial') AND rod.outstanding_minor > 0");
+ if(q.cursor){
+  const cursorDueDate=day(q.cursor.dueDate,'cursor.dueDate'),cursorInvoiceId=txt(q.cursor.invoiceId,'cursor.invoiceId');
+  w.push('(rd.due_date > ? OR (rd.due_date = ? AND rd.id > ?))');p.push(cursorDueDate,cursorDueDate,cursorInvoiceId);
+ }
  const sql=`SELECT rd.id,rd.document_no,rd.customer_id,c.display_name customer_name,rd.document_date,rd.due_date,rd.original_amount_minor,rd.original_amount_unknown,rd.initial_outstanding_minor,rod.outstanding_minor,rod.derived_status,rod.last_payment_at,rd.origin_location_id,rd.source_type,COALESCE(cp.hold_active,0) hold_active,cp.hold_valid_until
  FROM receivable_documents rd JOIN customers c ON c.id=rd.customer_id JOIN receivable_outstanding_derived rod ON rod.receivable_id=rd.id LEFT JOIN customer_credit_policies cp ON cp.customer_id=rd.customer_id
- ${w.length?'WHERE '+w.join(' AND '):''} ORDER BY rd.due_date,rd.id`;
+ ${w.length?'WHERE '+w.join(' AND '):''} ORDER BY rd.due_date,rd.id${q.limit===undefined?'':' LIMIT ?'}`;
+ if(q.limit!==undefined)p.push(q.limit);
  return rows(db.prepare(sql),...p).map(r=>Object.freeze({
   invoiceId:txt(r.id,'id'),documentNo:txt(r.document_no,'document_no'),customerId:txt(r.customer_id,'customer_id'),customerName:txt(r.customer_name,'customer_name'),documentDate:txt(r.document_date,'document_date'),dueDate:txt(r.due_date,'due_date'),
   originalAmountMinor:r.original_amount_minor===null?null:minor(r.original_amount_minor,'original_amount_minor'),originalAmountUnknown:Number(r.original_amount_unknown)===1,

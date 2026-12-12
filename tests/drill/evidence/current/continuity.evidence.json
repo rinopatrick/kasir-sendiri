@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "drill": "continuity",
-  "status": "blocked_gap",
-  "generatedAt": "2026-12-11T03:34:54.802Z",
+  "status": "pass",
+  "generatedAt": "2026-12-12T23:10:11.829Z",
   "environment": {
     "platform": "win32",
     "node": "v26.12.1",
@@ -13,47 +13,92 @@
   "productionDataTouched": false,
   "evidence": {
     "decisionRef": "ADR-0019-BR-G8",
-    "fileDrillResult": "pass",
-    "restoreIncarnation": {
-      "id": "2334e22d-08fe-467d-b837-8d411115f792",
-      "installationId": "200dd8f6-ce91-4717-8770-4b0572b2a894",
-      "backupId": "cbf628b0-8f5d-43c5-baa8-3edb5ad44ddc",
-      "incidentId": "continuity-drill-1",
-      "status": "continuity_required",
-      "continuityMode": "fail_closed"
+    "backup": {
+      "id": "b1e07721-0df6-4f34-ba27-bcb1cd17a2f1",
+      "snapshotSha256": "9826233a013880773f2cbd3d0ab2c2bd605de75bf5034202724698ea3c3c39fc",
+      "snapshotBytes": 1728512,
+      "manifestSha256": "02f1a7575bdf5f4c57b6485a46893d06c50bef564fe9a10c0663d78b7ee2ab1f",
+      "controlMetadataRehydratedFromOwnerCatalog": true
     },
-    "markers": [
-      {
-        "markerType": "activation",
-        "state": "pending",
-        "releasedBy": null
+    "primaryLoss": {
+      "corruptionSimulated": true,
+      "primaryUnusable": true,
+      "probeError": "file is not a database"
+    },
+    "activation": {
+      "incarnationId": "bfebdee0-ee2c-4d54-98f7-c991d06bff6f",
+      "backupHashVerified": true,
+      "backupBytesVerified": true,
+      "continuityCopyVerified": true,
+      "verifiedBackupDrillResult": "pass",
+      "restorePreparationControlPlane": true,
+      "protectedManifestFormatVersion": 2,
+      "protectedAuthenticityVerified": true,
+      "encryptedPayloadDecryptionProved": true,
+      "preparationBeforeVerificationBlocked": true,
+      "preparationBeforeVerificationError": "protected manifest v2 requires verified catalog-anchored authenticity and a passing protected restore drill before restore preparation",
+      "integrityCheck": "ok",
+      "foreignKeyViolations": 0,
+      "startupMutationAvoided": true,
+      "startupUserVersion": 23,
+      "startupCounts": {
+        "users": 2,
+        "items": 1,
+        "movements": 1,
+        "locations": 2
       },
-      {
-        "markerType": "replay_suppression",
-        "state": "pending",
-        "releasedBy": null
-      },
-      {
-        "markerType": "restore_gate",
-        "state": "released",
-        "releasedBy": "drill-owner"
-      },
-      {
-        "markerType": "security_reconciliation",
-        "state": "pending",
-        "releasedBy": null
+      "modeAfterSmokeTest": "counter_sales_with_marker"
+    },
+    "operation": {
+      "markedSalePosted": true,
+      "saleRef": "1/JL/DUT/1226",
+      "idempotencyKey": "continuity:bfebdee0-ee2c-4d54-98f7-c991d06bff6f:sale:000001",
+      "markerPrefix": "continuity:bfebdee0-ee2c-4d54-98f7-c991d06bff6f:",
+      "semanticHash": "12a8d6a948f24abdb5271a50c7c113b6613bb449dfdfe442eee7aadc5c80e13d"
+    },
+    "enforcement": {
+      "unmarkedCounterSaleBlocked": true,
+      "unmarkedCounterSaleError": "continuity marker required for counter sales writes until owner release",
+      "sensitiveAdminBlocked": true,
+      "sensitiveAdminError": "continuity mode active: sensitive administration is blocked until owner release",
+      "ownerOnlyReleaseProved": true,
+      "cashierReleaseError": "continuity release is owner-only in V1",
+      "prematureActivationReleaseBlocked": true,
+      "prematureActivationError": "activation release is blocked: continuity marker replay_suppression is not released"
+    },
+    "replayMerge": {
+      "journalPath": "continuity/operations.journal.jsonl",
+      "journalSha256": "0307054cbdc5c2ce56239854228931a84092de26b267dbaea0813cdf56d1032d",
+      "journalChainValid": true,
+      "replayedOperationCount": 1,
+      "journalConsumedForReplay": true,
+      "semanticEquality": true,
+      "continuitySemanticHash": "12a8d6a948f24abdb5271a50c7c113b6613bb449dfdfe442eee7aadc5c80e13d",
+      "recoveredSemanticHash": "12a8d6a948f24abdb5271a50c7c113b6613bb449dfdfe442eee7aadc5c80e13d",
+      "doubleCountingPrevented": true,
+      "copiedControlRows": {
+        "restoreIncarnations": 1,
+        "continuityMarkers": 4,
+        "continuityStates": 1,
+        "securityEvidence": 1,
+        "continuityAuditEvents": 6
       }
-    ],
+    },
+    "release": {
+      "activationReleased": true,
+      "releasedByOwner": true,
+      "sensitiveAdminAllowedAfterRelease": true
+    },
+    "finalPrimary": {
+      "integrityCheck": "ok",
+      "foreignKeyViolations": 0
+    },
     "ownerOnlyReleaseProved": true,
-    "cashierReleaseError": "continuity release is owner-only in V1",
-    "activationReleaseBlockedAsNotImplemented": true,
-    "activationReleaseError": "activation release is not implemented: non-mutating/no-seed startup control does not exist",
-    "protectedRestorePreparationRefused": true,
-    "protectedPrepareError": "protected manifest v2 requires the protected authenticity verification and protected restore drill harness; legacy restore preparation is refused",
-    "counterSalesWithMarkerProductionEnforcement": "not_proven_no_activation_path",
-    "sensitiveAdminBlockedByContinuity": "not_proven_no_activation_path",
-    "gap": "production activation and application-level continuity enforcement are not implemented; protected manifest v2 restore preparation is intentionally refused, so counter-sales continuation and sensitive-admin blocking cannot honestly be claimed",
-    "evidenceHonesty": "This drill records a blocked production-credibility gap instead of simulating application enforcement that the frozen production source does not expose."
+    "counterSalesWithMarkerProductionEnforcement": "pass",
+    "sensitiveAdminBlockedByContinuity": "pass",
+    "activationReleaseBlockedAsNotImplemented": false,
+    "gap": null,
+    "evidenceHonesty": "Real file-backed SQLite drill: primary corruption, byte-verified backup activation without migration/seed replay, database-enforced marked counter sale, journal replay into recovered primary, then owner release."
   },
   "manualOwnerChecklist": []
 }

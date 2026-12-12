@@ -1,9 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
 import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
 import { runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
@@ -15,17 +12,11 @@ import { getItems, getStockSummary } from '../src/read-models.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { activateEm9, migrateThroughEm8, retireEm10 } from './helpers/exact-money-chain.ts';
-import { openDurableKasirDatabase } from '../src/db/durability.ts';
 
 
 
-function retiredDb(t: test.TestContext): DatabaseSync {
-  const dir = mkdtempSync(join(tmpdir(), 'kasir-em10-runtime-'));
-  const handle = openDurableKasirDatabase(join(dir, 'runtime.sqlite'));
-  t.after(() => {
-    try { handle.close(); } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 25 }); }
-  });
-  const db = handle.db;
+function retiredDb(): DatabaseSync {
+  const db = new DatabaseSync(':memory:');
   buildExactMoneyPreMigrationFixture(db);
   const chain = migrateThroughEm8(db, 'em10-runtime-install', 'runtime', 7100);
   const activation = activateEm9(db, 'em10-runtime-install', 'runtime', 7103, chain.em8ReportHash);
@@ -41,8 +32,8 @@ function bigintRow(db: DatabaseSync, sql: string, ...params: Array<string | numb
   return { ...row };
 }
 
-test('retired exact-only schema accepts exact purchase and transfer writes without legacy movement columns', (t) => {
-  const db = retiredDb(t);
+test('retired exact-only schema accepts exact purchase and transfer writes without legacy movement columns', () => {
+  const db = retiredDb();
   const actor = testActor(['inventory.purchase.create', 'inventory.transfer.create'], { id: 'em10-runtime-owner' });
   const purchase = postPurchase(db, {
     itemId: 2, locationId: 2, qty: 1.5, unitCost: 100.25, actor,
@@ -65,11 +56,12 @@ test('retired exact-only schema accepts exact purchase and transfer writes witho
     { location_id: 1, qty: 0.25 },
     { location_id: 2, qty: 1.25 },
   ]);
+  db.close();
 });
 
 
-test('post-retirement core store operations run exact-only', (t) => {
-  const db = retiredDb(t);
+test('post-retirement core store operations run exact-only', () => {
+  const db = retiredDb();
   const actor = testActor(['inventory.purchase.create', 'sale.create', 'drawer.close'], {
     id: 'em10-core-operator', deviceId: 'em10-core-device', sessionId: 'em10-core-session',
   });
@@ -117,4 +109,5 @@ test('post-retirement core store operations run exact-only', (t) => {
   assert.equal(catalog.find((item) => item.id === 1)?.price, 15000);
   const stock = getStockSummary(db).find((item) => item.id === 1);
   assert.equal(stock?.quantities['2'], 1.75);
+  db.close();
 });

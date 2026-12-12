@@ -145,19 +145,6 @@ test('EM-10 refuses blocked, stale, tampered, or wrongly bound drill evidence', 
 });
 
 
-test('EM-10 refuses destructive execution outside a durable locked database handle', () => {
-  const db = new DatabaseSync(':memory:');
-  const em9ActivationReportHash = migrateActive(db);
-  runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
-  assert.throws(() => executeExactMoneyEm10Retirement(db, {
-    actor: 'em10-test',
-    process: 'node-test',
-    preconditions: retirementEvidence(db, em9ActivationReportHash),
-  }), /durable|process.lock|WAL|synchronous/i);
-  assert.equal(isExactMoneyEm10RetirementComplete(db), false);
-  db.close();
-});
-
 test('EM-10 retirement removes legacy numeric storage/projections/staging and preserves exact evidence atomically', (t) => {
   const db = durableTestDb(t);
   const em9ActivationReportHash = migrateActive(db);

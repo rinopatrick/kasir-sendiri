@@ -9,7 +9,7 @@ export const EXACT_MONEY_EM9_LABEL = 'v904-exact-money-em9-lane-local';
 export const EXACT_MONEY_EM9_AUTHORITY_KEY = 'operational_exact_money';
 
 export interface ExactMoneyEm9PreconditionEvidence extends ExactMoneyCanonicalEvidence<ExactMoneyCoreExecutionArtifacts> {
-  readonly em7ReportHash: string;
+  readonly em8ReportHash: string;
 }
 
 export interface ExactMoneyEm9ActivationReport {
@@ -19,7 +19,7 @@ export interface ExactMoneyEm9ActivationReport {
   readonly status: 'active';
   readonly writerMatrixHash: string;
   readonly preconditionEvidenceHash: string;
-  readonly em7ReportHash: string;
+  readonly em8ReportHash: string;
   readonly checksum: string;
 }
 
@@ -30,10 +30,6 @@ export class ExactMoneyEm9CutoverError extends Error {
   }
 }
 
-const EVIDENCE_HASH_KEYS = [
-  'semanticSnapshotHash', 'maintenanceWindowAttestationHash', 'stoppedProcessListHash', 'twoProcessWriterRehearsalHash',
-  'continuityProcedureHash', 'ownerDowntimeAcceptanceHash', 'serialIntegrationLockHash', 'em7ReportHash',
-] as const;
 
 const WRITER_MATRIX = Object.freeze([
   'movements.qty_scaled',
@@ -65,13 +61,13 @@ function count(db: DatabaseSync, sql: string): number {
   return Number((db.prepare(sql).get() as { c: number }).c);
 }
 
-function validateEm7Report(db: DatabaseSync, em7ReportHash: string): void {
-  const row = db.prepare("SELECT report_hash, rejected_row_count, schema_version_after FROM exact_money_migration_reports WHERE slice_id='em7'").get() as
+function validateEm8Report(db: DatabaseSync, em8ReportHash: string): void {
+  const row = db.prepare("SELECT report_hash, rejected_row_count, schema_version_after FROM exact_money_migration_reports WHERE slice_id='em8'").get() as
     { report_hash: string; rejected_row_count: number; schema_version_after: number } | undefined;
-  if (!row) throw new ExactMoneyEm9CutoverError('EM-9 activation precondition failed: EM-7 report is missing');
-  if (row.schema_version_after !== 902) throw new ExactMoneyEm9CutoverError('EM-9 activation precondition failed: EM-7 report is not locked at lane-local schema 902');
-  if (row.rejected_row_count !== 0) throw new ExactMoneyEm9CutoverError('EM-9 activation precondition failed: EM-7 invariant violations require owner resolution');
-  if (row.report_hash !== em7ReportHash) throw new ExactMoneyEm9CutoverError('EM-9 activation precondition failed: supplied EM-7 report hash does not match durable evidence');
+  if (!row) throw new ExactMoneyEm9CutoverError('EM-9 activation precondition failed: EM-8 report is missing');
+  if (row.schema_version_after !== EXACT_MONEY_EM8_SCHEMA_VERSION) throw new ExactMoneyEm9CutoverError('EM-9 activation precondition failed: EM-8 report is not locked at lane-local schema 903');
+  if (row.rejected_row_count !== 0) throw new ExactMoneyEm9CutoverError('EM-9 activation precondition failed: EM-8 invariant violations require owner resolution');
+  if (row.report_hash !== em8ReportHash) throw new ExactMoneyEm9CutoverError('EM-9 activation precondition failed: supplied EM-8 report hash does not match durable evidence');
 }
 
 function validateExactStorageReadiness(db: DatabaseSync): void {
@@ -92,11 +88,11 @@ function validateExactStorageReadiness(db: DatabaseSync): void {
 
 function validateActivationPreconditions(db: DatabaseSync, evidence: ExactMoneyEm9PreconditionEvidence | undefined, actor: string, process: string): string {
   if (evidence === undefined) throw new ExactMoneyEm9CutoverError('EM-9 D7/D8 precondition evidence is required before exact authority activation');
-  validateEm7Report(db, evidence.em7ReportHash);
+  validateEm8Report(db, evidence.em8ReportHash);
   validateExactStorageReadiness(db);
   try {
     return validateExactMoneyCanonicalPreconditions(db, {
-      slice: 'EM-9', actor, process, schemaVersion: EXACT_MONEY_EM8_SCHEMA_VERSION, predecessorReportHash: evidence.em7ReportHash, evidence,
+      slice: 'EM-9', actor, process, schemaVersion: EXACT_MONEY_EM9_SCHEMA_VERSION, predecessorReportHash: evidence.em8ReportHash, evidence,
     });
   } catch (error) {
     throw new ExactMoneyEm9CutoverError(error instanceof Error ? error.message : 'EM-9 canonical precondition evidence is invalid');
@@ -120,7 +116,7 @@ CREATE TABLE exact_money_cutover_states (
 CREATE TABLE exact_money_em9_activation_reports (
   id INTEGER PRIMARY KEY,
   report_hash TEXT NOT NULL UNIQUE CHECK (length(report_hash) = 64),
-  em7_report_hash TEXT NOT NULL CHECK (length(em7_report_hash) = 64),
+  em8_report_hash TEXT NOT NULL CHECK (length(em8_report_hash) = 64),
   writer_matrix_hash TEXT NOT NULL CHECK (length(writer_matrix_hash) = 64),
   precondition_evidence_hash TEXT NOT NULL CHECK (length(precondition_evidence_hash) = 64),
   actor TEXT NOT NULL,
@@ -136,9 +132,9 @@ END;
 INSERT INTO exact_money_cutover_states(authority_key,status) VALUES ('operational_exact_money','dormant');
 `;
 
-export function runExactMoneyEm9CutoverMigration(db: DatabaseSync, options: { actor: string; process: string; em7ReportHash: string }): void {
-  if (userVersion(db) !== 903) throw new ExactMoneyEm9CutoverError(`EM-9 cutover migration requires lane-local schema 903; current schema is ${userVersion(db)}`);
-  validateEm7Report(db, options.em7ReportHash);
+export function runExactMoneyEm9CutoverMigration(db: DatabaseSync, options: { actor: string; process: string; em8ReportHash: string }): void {
+  if (userVersion(db) !== EXACT_MONEY_EM8_SCHEMA_VERSION) throw new ExactMoneyEm9CutoverError(`EM-9 cutover migration requires lane-local schema ${EXACT_MONEY_EM8_SCHEMA_VERSION}; current schema is ${userVersion(db)}`);
+  validateEm8Report(db, options.em8ReportHash);
   applyMigrations(db, EXACT_MONEY_EM9_SCHEMA_VERSION, {
     typeScriptMigrations: [{
       version: EXACT_MONEY_EM9_SCHEMA_VERSION,
@@ -164,7 +160,7 @@ export function activateExactMoneyAuthority(db: DatabaseSync, options: {
   if (isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm9CutoverError('EM-9 exact authority is already active');
   const preconditionEvidenceHash = validateActivationPreconditions(db, options.preconditions, options.actor, options.process);
   const writerMatrixHash = sha256Canonical(WRITER_MATRIX);
-  const em7ReportHash = options.preconditions?.em7ReportHash ?? '0'.repeat(64);
+  const em8ReportHash = options.preconditions?.em8ReportHash ?? '0'.repeat(64);
   const report = finishReport({
     formatVersion: 1,
     sliceId: 'em9',
@@ -172,12 +168,12 @@ export function activateExactMoneyAuthority(db: DatabaseSync, options: {
     status: 'active',
     writerMatrixHash,
     preconditionEvidenceHash,
-    em7ReportHash,
+    em8ReportHash,
   });
   db.exec('BEGIN IMMEDIATE');
   try {
-    db.prepare(`INSERT INTO exact_money_em9_activation_reports(report_hash,em7_report_hash,writer_matrix_hash,precondition_evidence_hash,actor,process)
-      VALUES (?,?,?,?,?,?)`).run(report.checksum, report.em7ReportHash, writerMatrixHash, preconditionEvidenceHash, options.actor, options.process);
+    db.prepare(`INSERT INTO exact_money_em9_activation_reports(report_hash,em8_report_hash,writer_matrix_hash,precondition_evidence_hash,actor,process)
+      VALUES (?,?,?,?,?,?)`).run(report.checksum, report.em8ReportHash, writerMatrixHash, preconditionEvidenceHash, options.actor, options.process);
     db.prepare(`UPDATE exact_money_cutover_states
       SET status='active', activated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'), precondition_evidence_hash=?, activation_report_hash=?, actor=?, process=?
       WHERE authority_key=? AND status='dormant'`).run(preconditionEvidenceHash, report.checksum, options.actor, options.process, EXACT_MONEY_EM9_AUTHORITY_KEY);

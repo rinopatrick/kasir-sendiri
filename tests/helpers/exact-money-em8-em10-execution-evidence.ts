@@ -43,7 +43,18 @@ export function seedCanonicalExecutionEvidence(db: DatabaseSync, options: Canoni
         executionWindow: seed.executionWindow,
         backupId: options.backupId,
         createdAt: template.createdAt,
-        body: { complete: true, finalizedAt: template.createdAt },
+        body: {
+          complete: true,
+          exportComplete: true,
+          ownerReviewed: true,
+          digitPreservationCertified: true,
+          ownerApproved: true,
+          consumerInventoryComplete: true,
+          noSupportedConsumers: true,
+          archiveComplete: true,
+          guardPassed: true,
+          finalizedAt: template.createdAt,
+        },
       };
       const bytes = `${JSON.stringify(artifact, null, 2)}\n`;
       const path = join(seed.root, `${kind}.json`);

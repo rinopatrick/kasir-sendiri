@@ -92,6 +92,20 @@ function validateExtraArtifact(input: {
   if (created > Date.now()) fail(input.slice, `${label} was sealed in the future`);
   const body = object(artifact.body, `${label}.body`, input.slice);
   if (body.complete !== true) fail(input.slice, `${label} does not attest complete owner-reviewed evidence`);
+  const requiredTrueFlags: Record<string, readonly string[]> = {
+    activePolicyRulesExport: ['exportComplete'],
+    pendingApprovalsExport: ['exportComplete'],
+    customerCreditExportReview: ['ownerReviewed'],
+    customerCreditDigitPreservationCertification: ['digitPreservationCertified'],
+    ownerReadRetirementApproval: ['ownerApproved'],
+    noSupportedConsumerEvidence: ['consumerInventoryComplete', 'noSupportedConsumers'],
+    auditExportArchive: ['archiveComplete'],
+    migrationReportArchive: ['archiveComplete'],
+    strictStaticGuardEvidence: ['guardPassed'],
+  };
+  for (const flag of requiredTrueFlags[input.field] ?? []) {
+    if (body[flag] !== true) fail(input.slice, `${label} does not affirm ${flag}`);
+  }
   return { hash, body };
 }
 

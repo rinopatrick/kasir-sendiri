@@ -90,11 +90,6 @@ export class ExactMoneyEm8MigrationError extends Error {
 type Row = Record<string, unknown>;
 type TableName = ExactMoneyEm8TableProof['table'];
 
-const PRECONDITION_HASH_KEYS = [
-  'semanticSnapshotHash','maintenanceWindowAttestationHash','stoppedProcessListHash','twoProcessWriterRehearsalHash',
-  'continuityProcedureHash','ownerDowntimeAcceptanceHash','serialIntegrationLockHash','activePolicyRulesExportHash',
-  'pendingApprovalsExportHash','customerCreditExportReviewHash','customerCreditDigitPreservationCertificationHash','em7ReportHash',
-] as const;
 
 function fail(message: string): never {
   throw new ExactMoneyEm8MigrationError(message);

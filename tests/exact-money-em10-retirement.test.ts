@@ -24,13 +24,13 @@ function userVersion(db: DatabaseSync): number {
 function migrateActive(db: DatabaseSync): string {
   buildExactMoneyPreMigrationFixture(db);
   const chain = migrateThroughEm8(db, 'em10-install', 'em10test', 6100);
-  return activateEm9(db, 'em10-install', 'em10test', 6103, chain.em7ReportHash).checksum;
+  return activateEm9(db, 'em10-install', 'em10test', 6103, chain.em8ReportHash).checksum;
 }
 
 function retirementEvidence(db: DatabaseSync, em9ActivationReportHash: string) {
   return {
     ...seedCanonicalExecutionEvidence(db, {
-      installationId: 'em10-install', schemaVersion: 904, backupId: 'em10-retire-backup', verificationId: 6104,
+      installationId: 'em10-install', schemaVersion: 905, backupId: 'em10-retire-backup', verificationId: 6104,
       actor: 'em10-test', process: 'node-test', extraArtifacts: EM10_EXTRA_ARTIFACTS,
     }).evidence,
     em9ActivationReportHash,
@@ -68,7 +68,7 @@ test('EM-10 retirement removes legacy numeric storage/projections/staging and pr
   runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
   const before = {
     movement: db.prepare('SELECT qty_scaled, unit_cost_minor, unit_price_minor, discount_percent_scaled FROM movements ORDER BY id LIMIT 1').get() as Record<string, unknown>,
-    sale: db.prepare('SELECT total_minor,total_tendered_minor,total_financed_minor,change_minor FROM sale_documents ORDER BY ref_id LIMIT 1').get() as Record<string, unknown>,
+    sale: db.prepare('SELECT total_minor,total_tendered_minor,total_financed_minor,change_minor,split_provenance,split_provenance_evidence_hash FROM sale_documents ORDER BY ref_id LIMIT 1').get() as Record<string, unknown>,
     payment: db.prepare('SELECT amount_minor FROM payment_allocations ORDER BY id LIMIT 1').get() as Record<string, unknown>,
   };
   const report = executeExactMoneyEm10Retirement(db, {
@@ -91,8 +91,15 @@ test('EM-10 retirement removes legacy numeric storage/projections/staging and pr
   assert.ok(!columns(db, 'receivable_reminder_open_items').includes('outstanding_amount'));
   for (const staging of ['exact_money_em6_movement_staging','exact_money_em6_sale_document_staging','exact_money_em6_payment_allocation_staging','exact_money_em6_cash_session_staging']) assert.ok(!objectExists(db, staging));
   assert.deepEqual(db.prepare('SELECT qty_scaled, unit_cost_minor, unit_price_minor, discount_percent_scaled FROM movements ORDER BY id LIMIT 1').get(), before.movement);
-  assert.deepEqual(db.prepare('SELECT total_minor,total_tendered_minor,total_financed_minor,change_minor FROM sale_documents ORDER BY ref_id LIMIT 1').get(), before.sale);
+  assert.deepEqual(db.prepare('SELECT total_minor,total_tendered_minor,total_financed_minor,change_minor,split_provenance,split_provenance_evidence_hash FROM sale_documents ORDER BY ref_id LIMIT 1').get(), before.sale);
+  assert.equal(Number((db.prepare("SELECT COUNT(*) c FROM sale_documents WHERE split_provenance IS NULL").get() as { c: number }).c), 0);
   assert.deepEqual(db.prepare('SELECT amount_minor FROM payment_allocations ORDER BY id LIMIT 1').get(), before.payment);
+  const insertProvenanceProbe = (provenance: string, evidenceHash: string | null) => db.prepare(`INSERT INTO sale_documents(
+      ref_id,idempotency_key,location_id,cash_session_id,total_minor,total_tendered_minor,total_financed_minor,change_minor,actor_id,device_id,created_at,customer_id,split_provenance,split_provenance_evidence_hash
+    ) SELECT ?,?,location_id,cash_session_id,total_minor,total_tendered_minor,total_financed_minor,change_minor,actor_id,device_id,created_at,customer_id,?,? FROM sale_documents LIMIT 1`)
+    .run(`em10-provenance-${provenance}-${evidenceHash === null ? 'null' : 'hash'}`, `em10-provenance-key-${provenance}-${evidenceHash === null ? 'null' : 'hash'}`, provenance, evidenceHash);
+  assert.throws(() => insertProvenanceProbe('owner_corrected', null), /CHECK|provenance/i);
+  assert.throws(() => insertProvenanceProbe('existing_v14_exact', '6'.repeat(64)), /CHECK|provenance/i);
   assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
   const durable = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em10'").get() as { report_hash: string };
   assert.equal(durable.report_hash, report.checksum);

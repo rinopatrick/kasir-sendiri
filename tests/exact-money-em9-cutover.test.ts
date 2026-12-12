@@ -25,16 +25,16 @@ function userVersion(db: DatabaseSync): number {
 
 function migrateThroughEm7(db: DatabaseSync): string {
   buildExactMoneyPreMigrationFixture(db);
-  return migrateThroughEm8(db, 'em9-install', 'em9test', 610).em7ReportHash;
+  return migrateThroughEm8(db, 'em9-install', 'em9test', 610).em8ReportHash;
 }
 
 function migrationOptions(db: DatabaseSync) {
-  const em7ReportHash = migrateThroughEm7(db);
-  return { actor: 'em9-test', process: 'node-test', em7ReportHash };
+  const em8ReportHash = migrateThroughEm7(db);
+  return { actor: 'em9-test', process: 'node-test', em8ReportHash };
 }
 
-function activate(db: DatabaseSync, em7ReportHash: string) {
-  return activateEm9(db, 'em9-install', 'em9test', 613, em7ReportHash);
+function activate(db: DatabaseSync, em8ReportHash: string) {
+  return activateEm9(db, 'em9-install', 'em9test', 613, em8ReportHash);
 }
 
 function bigintRow(db: DatabaseSync, sql: string, ...params: Array<string | number>): Record<string, unknown> {
@@ -48,13 +48,15 @@ function bigintRow(db: DatabaseSync, sql: string, ...params: Array<string | numb
 test('EM-9 lane-local migration is explicit, dormant, and activation requires D7/D8 evidence', () => {
   const db = new DatabaseSync(':memory:');
   const options = migrationOptions(db);
+  assert.throws(() => runExactMoneyEm9CutoverMigration(db, { ...options, em8ReportHash: '8'.repeat(64) }), /EM-8 report hash/i);
+  assert.equal(userVersion(db), 903);
   runExactMoneyEm9CutoverMigration(db, options);
   assert.equal(EXACT_MONEY_EM9_SCHEMA_VERSION, 904);
   assert.equal(userVersion(db), EXACT_MONEY_EM9_SCHEMA_VERSION);
   assert.equal(isExactMoneyAuthorityActive(db), false);
   assert.throws(() => activateExactMoneyAuthority(db, { actor: 'em9-test', process: 'node-test' }), /precondition evidence/i);
   assert.equal(isExactMoneyAuthorityActive(db), false);
-  const report = activate(db, options.em7ReportHash);
+  const report = activate(db, options.em8ReportHash);
   assert.equal(report.status, 'active');
   assert.equal(isExactMoneyAuthorityActive(db), true);
   assert.match(report.checksum, /^[a-f0-9]{64}$/);
@@ -63,8 +65,8 @@ test('EM-9 lane-local migration is explicit, dormant, and activation requires D7
 
 test('active exact authority writes complete exact sale document, allocation, movement, and fraud evidence', () => {
   const db = new DatabaseSync(':memory:');
-  const em7ReportHash = migrateThroughEm7(db);
-  activate(db, em7ReportHash);
+  const em8ReportHash = migrateThroughEm7(db);
+  activate(db, em8ReportHash);
   const cashier = testActor(['sale.create'], { id: 'em9-owner', deviceId: 'em0-device', sessionId: 'em9-session' });
   const result = postSaleDocument(db, {
     locationId: 1,
@@ -100,8 +102,8 @@ test('active exact authority writes complete exact sale document, allocation, mo
 
 test('active exact authority uses exact quantity/cost for purchase and transfer writer pairs', () => {
   const db = new DatabaseSync(':memory:');
-  const em7ReportHash = migrateThroughEm7(db);
-  activate(db, em7ReportHash);
+  const em8ReportHash = migrateThroughEm7(db);
+  activate(db, em8ReportHash);
   const owner = testActor(['inventory.purchase.create', 'inventory.transfer.create'], { id: 'em9-owner' });
   const purchase = postPurchase(db, {
     itemId: 2, locationId: 2, qty: 1.5, unitCost: 100.25, actor: owner,
@@ -125,8 +127,8 @@ test('active exact authority uses exact quantity/cost for purchase and transfer 
 
 test('active exact authority writes exact drawer open/close facts plus exact legacy shadows', () => {
   const db = new DatabaseSync(':memory:');
-  const em7ReportHash = migrateThroughEm7(db);
-  activate(db, em7ReportHash);
+  const em8ReportHash = migrateThroughEm7(db);
+  activate(db, em8ReportHash);
   const actor = testActor(['drawer.close'], { id: 'em9-owner', deviceId: 'em9-drawer-device' });
   const opened = openDrawerSession(db, {
     locationId: 2,
@@ -159,8 +161,8 @@ test('active exact authority writes exact drawer open/close facts plus exact leg
 
 test('active exact authority writes reminder outbox amount_minor as authority and legacy amount only as agreeing shadow', () => {
   const db = new DatabaseSync(':memory:');
-  const em7ReportHash = migrateThroughEm7(db);
-  activate(db, em7ReportHash);
+  const em8ReportHash = migrateThroughEm7(db);
+  activate(db, em8ReportHash);
   const delivery = createDeliveryWithOutbox(db, {
     recipientId: 'em0-recipient',
     channel: 'in_app',

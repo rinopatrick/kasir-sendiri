@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
 import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
 import { EM10_EXTRA_ARTIFACTS, EM8_EXTRA_ARTIFACTS, seedCanonicalExecutionEvidence } from './helpers/exact-money-em8-em10-execution-evidence.ts';
+import type { ExactMoneyArtifactReference } from '../src/db/exact-money-precondition-artifacts.ts';
 import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
 import { runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
 import { runExactMoneyEm8Migration } from '../src/db/exact-money-credit-policy-migration.ts';
@@ -47,7 +49,29 @@ function seedBackupEvidence(db: DatabaseSync, prefix: string, verificationId: nu
   return { verifiedBackupId: `${prefix}-backup`, restoreDrillVerificationId: verificationId, ...COMMON };
 }
 
-function em8Options(db: DatabaseSync, em7ReportHash: string, evidence: ReturnType<typeof seedCanonicalExecutionEvidence>["evidence"]) {
+function mutatedArtifact(reference: ExactMoneyArtifactReference, label: string, mutate: (artifact: Record<string, unknown>) => void): ExactMoneyArtifactReference {
+  const artifact = JSON.parse(readFileSync(reference.path, 'utf8')) as Record<string, unknown>;
+  mutate(artifact);
+  const bytes = `${JSON.stringify(artifact, null, 2)}
+`;
+  const path = `${reference.path}.${label}`;
+  writeFileSync(path, bytes, { encoding: 'utf8', flag: 'wx' });
+  return { path, sha256: createHash('sha256').update(bytes, 'utf8').digest('hex') };
+}
+
+function withMutatedArtifact<TEvidence extends { artifacts: Record<string, ExactMoneyArtifactReference> }>(
+  evidence: TEvidence,
+  field: string,
+  label: string,
+  mutate: (artifact: Record<string, unknown>) => void,
+): TEvidence {
+  return {
+    ...evidence,
+    artifacts: { ...evidence.artifacts, [field]: mutatedArtifact(evidence.artifacts[field], label, mutate) },
+  } as TEvidence;
+}
+
+function em8Options(em7ReportHash: string, evidence: ReturnType<typeof seedCanonicalExecutionEvidence>["evidence"]) {
   return {
     actor: 'em8-chain', process: 'node-test',
     preconditions: {
@@ -84,26 +108,42 @@ test('EM-6 through EM-10 execute sequentially on one file-backed database with c
       actor: 'em8-chain', process: 'node-test', extraArtifacts: EM8_EXTRA_ARTIFACTS,
     });
     try {
-      assert.throws(() => runExactMoneyEm8Migration(db, { ...em8Options(db, em7.report_hash, em8Evidence.evidence), preconditions: { verifiedBackupId: 'em8-chain-backup', restoreDrillVerificationId: 843, ...COMMON, activePolicyRulesExportHash: H('1'), pendingApprovalsExportHash: H('2'), customerCreditExportReviewHash: H('3'), customerCreditDigitPreservationCertificationHash: H('4'), em7ReportHash: em7.report_hash } as never }), /executionWindow|artifact|canonical|byte/i);
-      runExactMoneyEm8Migration(db, em8Options(db, em7.report_hash, em8Evidence.evidence));
+      assert.throws(() => runExactMoneyEm8Migration(db, { ...em8Options(em7.report_hash, em8Evidence.evidence), preconditions: { verifiedBackupId: 'em8-chain-backup', restoreDrillVerificationId: 843, ...COMMON, activePolicyRulesExportHash: H('1'), pendingApprovalsExportHash: H('2'), customerCreditExportReviewHash: H('3'), customerCreditDigitPreservationCertificationHash: H('4'), em7ReportHash: em7.report_hash } as never }), /executionWindow|artifact|canonical|byte/i);
+      const bindingCases: ReadonlyArray<readonly [string, (artifact: Record<string, unknown>) => void, RegExp]> = [
+        ['wrong-installation', (artifact) => { artifact.installationId = 'other-installation'; }, /installation-bound/i],
+        ['wrong-schema', (artifact) => { artifact.schemaVersion = 901; }, /schema\/app-bound/i],
+        ['wrong-backup', (artifact) => { artifact.backupId = 'other-backup'; }, /backup-bound/i],
+        ['wrong-window', (artifact) => { artifact.executionWindow = { ...(artifact.executionWindow as Record<string, unknown>), id: 'other-window' }; }, /executionWindow|execution window/i],
+        ['stale-seal', (artifact) => { artifact.createdAt = em8Evidence.evidence.executionWindow.startedAt; }, /restore drill/i],
+      ];
+      for (const [label, mutate, expected] of bindingCases) {
+        const invalid = withMutatedArtifact(em8Evidence.evidence, 'maintenanceWindowAttestation', label, mutate);
+        assert.throws(
+          () => runExactMoneyEm8Migration(db, em8Options(em7.report_hash, invalid)),
+          expected,
+          `EM-8 must reject ${label} canonical evidence`,
+        );
+      }
+      runExactMoneyEm8Migration(db, em8Options(em7.report_hash, em8Evidence.evidence));
     } finally {
       em8Evidence.cleanup();
     }
     assert.equal(userVersion(db), 903);
+    const em8 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em8'").get() as { report_hash: string };
 
-    runExactMoneyEm9CutoverMigration(db, { actor: 'em9-chain', process: 'node-test', em7ReportHash: em7.report_hash });
+    runExactMoneyEm9CutoverMigration(db, { actor: 'em9-chain', process: 'node-test', em8ReportHash: em8.report_hash });
     assert.equal(userVersion(db), EXACT_MONEY_EM9_SCHEMA_VERSION);
     assert.equal(EXACT_MONEY_EM9_SCHEMA_VERSION, 904);
     const em9Evidence = seedCanonicalExecutionEvidence(db, {
-      installationId: 'chain-install', schemaVersion: 903, backupId: 'em9-chain-backup', verificationId: 894,
+      installationId: 'chain-install', schemaVersion: 904, backupId: 'em9-chain-backup', verificationId: 894,
       actor: 'em9-chain', process: 'node-test',
     });
     let activation: { checksum: string };
     try {
-      assert.throws(() => activateExactMoneyAuthority(db, { actor: 'em9-chain', process: 'node-test', preconditions: { verifiedBackupId: 'em9-chain-backup', restoreDrillVerificationId: 894, ...COMMON, em7ReportHash: em7.report_hash } as never }), /executionWindow|artifact|canonical|byte/i);
+      assert.throws(() => activateExactMoneyAuthority(db, { actor: 'em9-chain', process: 'node-test', preconditions: { verifiedBackupId: 'em9-chain-backup', restoreDrillVerificationId: 894, ...COMMON, em8ReportHash: em8.report_hash } as never }), /executionWindow|artifact|canonical|byte/i);
       activation = activateExactMoneyAuthority(db, {
         actor: 'em9-chain', process: 'node-test',
-        preconditions: { ...em9Evidence.evidence, em7ReportHash: em7.report_hash },
+        preconditions: { ...em9Evidence.evidence, em8ReportHash: em8.report_hash },
       });
     } finally {
       em9Evidence.cleanup();
@@ -113,11 +153,18 @@ test('EM-6 through EM-10 execute sequentially on one file-backed database with c
     assert.equal(userVersion(db), EXACT_MONEY_EM10_SCHEMA_VERSION);
     assert.equal(EXACT_MONEY_EM10_SCHEMA_VERSION, 905);
     const em10Evidence = seedCanonicalExecutionEvidence(db, {
-      installationId: 'chain-install', schemaVersion: 904, backupId: 'em10-chain-backup', verificationId: 8105,
+      installationId: 'chain-install', schemaVersion: 905, backupId: 'em10-chain-backup', verificationId: 8105,
       actor: 'em10-chain', process: 'node-test', extraArtifacts: EM10_EXTRA_ARTIFACTS,
     });
     try {
       assert.throws(() => executeExactMoneyEm10Retirement(db, { actor: 'em10-chain', process: 'node-test', preconditions: { verifiedBackupId: 'em10-chain-backup', restoreDrillVerificationId: 8105, ...COMMON, ownerReadRetirementApprovalHash: H('1'), noSupportedConsumerEvidenceHash: H('2'), auditExportArchiveHash: H('3'), migrationReportArchiveHash: H('4'), strictStaticGuardEvidenceHash: H('5'), em9ActivationReportHash: activation.checksum } as never }), /executionWindow|artifact|canonical|byte/i);
+      const consumerNotProven = withMutatedArtifact(em10Evidence.evidence, 'noSupportedConsumerEvidence', 'consumer-not-proven', (artifact) => {
+        (artifact.body as Record<string, unknown>).noSupportedConsumers = false;
+      });
+      assert.throws(
+        () => executeExactMoneyEm10Retirement(db, { actor: 'em10-chain', process: 'node-test', preconditions: { ...consumerNotProven, em9ActivationReportHash: activation.checksum } }),
+        /no.*supported.*consumer/i,
+      );
       executeExactMoneyEm10Retirement(db, {
         actor: 'em10-chain', process: 'node-test',
         preconditions: {

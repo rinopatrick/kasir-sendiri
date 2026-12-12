@@ -25,7 +25,7 @@ function seedLegacyEm6Evidence(db: DatabaseSync, installationId: string, backupI
   return { verifiedBackupId: backupId, restoreDrillVerificationId: verificationId, ...COMMON };
 }
 
-export function migrateThroughEm8(db: DatabaseSync, installationId: string, prefix: string, verificationBase: number): { em7ReportHash: string } {
+export function migrateThroughEm8(db: DatabaseSync, installationId: string, prefix: string, verificationBase: number): { em8ReportHash: string } {
   runExactMoneyEm6Migration(db, { actor: 'em6-test', process: 'node-test', preconditions: seedLegacyEm6Evidence(db, installationId, `${prefix}-em6-backup`, verificationBase) });
   const em6 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string };
   const em7Evidence = seedEm7CanonicalExecutionEvidence(db, [], installationId, 'em7-test', 'node-test', `${prefix}-em7-backup`, verificationBase + 1);
@@ -52,18 +52,19 @@ export function migrateThroughEm8(db: DatabaseSync, installationId: string, pref
   } finally {
     em8Evidence.cleanup();
   }
-  return { em7ReportHash: em7.report_hash };
+  const em8 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em8'").get() as { report_hash: string };
+  return { em8ReportHash: em8.report_hash };
 }
 
-export function activateEm9(db: DatabaseSync, installationId: string, prefix: string, verificationId: number, em7ReportHash: string) {
+export function activateEm9(db: DatabaseSync, installationId: string, prefix: string, verificationId: number, em8ReportHash: string) {
   const version = Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
-  if (version === 903) runExactMoneyEm9CutoverMigration(db, { actor: 'em9-test', process: 'node-test', em7ReportHash });
+  if (version === 903) runExactMoneyEm9CutoverMigration(db, { actor: 'em9-test', process: 'node-test', em8ReportHash });
   const evidence = seedCanonicalExecutionEvidence(db, {
-    installationId, schemaVersion: 903, backupId: `${prefix}-em9-backup`, verificationId,
+    installationId, schemaVersion: 904, backupId: `${prefix}-em9-backup`, verificationId,
     actor: 'em9-test', process: 'node-test',
   });
   try {
-    return activateExactMoneyAuthority(db, { actor: 'em9-test', process: 'node-test', preconditions: { ...evidence.evidence, em7ReportHash } });
+    return activateExactMoneyAuthority(db, { actor: 'em9-test', process: 'node-test', preconditions: { ...evidence.evidence, em8ReportHash } });
   } finally {
     evidence.cleanup();
   }
@@ -72,7 +73,7 @@ export function activateEm9(db: DatabaseSync, installationId: string, prefix: st
 export function retireEm10(db: DatabaseSync, installationId: string, prefix: string, verificationId: number, em9ActivationReportHash: string) {
   runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
   const evidence = seedCanonicalExecutionEvidence(db, {
-    installationId, schemaVersion: 904, backupId: `${prefix}-em10-backup`, verificationId,
+    installationId, schemaVersion: 905, backupId: `${prefix}-em10-backup`, verificationId,
     actor: 'em10-test', process: 'node-test', extraArtifacts: EM10_EXTRA_ARTIFACTS,
   });
   try {

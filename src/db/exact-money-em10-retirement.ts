@@ -48,12 +48,6 @@ export class ExactMoneyEm10RetirementError extends Error {
 
 type Row = Record<string, unknown>;
 
-const EVIDENCE_HASH_KEYS = [
-  'semanticSnapshotHash', 'maintenanceWindowAttestationHash', 'stoppedProcessListHash', 'twoProcessWriterRehearsalHash',
-  'continuityProcedureHash', 'ownerDowntimeAcceptanceHash', 'serialIntegrationLockHash', 'ownerReadRetirementApprovalHash',
-  'noSupportedConsumerEvidenceHash', 'auditExportArchiveHash', 'migrationReportArchiveHash', 'strictStaticGuardEvidenceHash',
-  'em9ActivationReportHash',
-] as const;
 
 const RETIRED_OBJECTS = Object.freeze([
   'items.price',
@@ -143,6 +137,7 @@ CREATE TABLE sale_documents_em10_new (
   customer_id TEXT REFERENCES customers(id),
   split_provenance TEXT NOT NULL DEFAULT 'existing_v14_exact' CHECK (split_provenance IN ('existing_v14_exact','legacy_reconciled_inference','owner_corrected')),
   split_provenance_evidence_hash TEXT CHECK (split_provenance_evidence_hash IS NULL OR length(split_provenance_evidence_hash) = 64),
+  CHECK ((split_provenance = 'owner_corrected' AND split_provenance_evidence_hash IS NOT NULL) OR (split_provenance <> 'owner_corrected' AND split_provenance_evidence_hash IS NULL)),
   CHECK (total_tendered_minor + total_financed_minor - total_minor = change_minor),
   CHECK (change_minor <= total_tendered_minor)
 );
@@ -323,7 +318,7 @@ function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm10Precond
   validateActivationReport(db, evidence.em9ActivationReportHash);
   try {
     return validateExactMoneyCanonicalPreconditions(db, {
-      slice: 'EM-10', actor, process, schemaVersion: EXACT_MONEY_EM9_SCHEMA_VERSION, predecessorReportHash: evidence.em9ActivationReportHash, evidence,
+      slice: 'EM-10', actor, process, schemaVersion: EXACT_MONEY_EM10_SCHEMA_VERSION, predecessorReportHash: evidence.em9ActivationReportHash, evidence,
       extraArtifactKinds: {
         ownerReadRetirementApproval: 'owner_read_retirement_approval',
         noSupportedConsumerEvidence: 'no_supported_consumer_evidence',
@@ -502,7 +497,7 @@ function applyRetirement(db: DatabaseSync, preconditionEvidenceHash: string, act
 }
 
 export function runExactMoneyEm10RetirementMigration(db: DatabaseSync, options: { actor: string; process: string; em9ActivationReportHash: string }): void {
-  if (userVersion(db) !== 904) throw new ExactMoneyEm10RetirementError(`EM-10 migration requires lane-local schema 904; current schema is ${userVersion(db)}`);
+  if (userVersion(db) !== EXACT_MONEY_EM9_SCHEMA_VERSION) throw new ExactMoneyEm10RetirementError(`EM-10 migration requires lane-local schema ${EXACT_MONEY_EM9_SCHEMA_VERSION}; current schema is ${userVersion(db)}`);
   if (!isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm10RetirementError('EM-10 migration requires active EM-9 exact authority');
   validateActivationReport(db, options.em9ActivationReportHash);
   applyMigrations(db, EXACT_MONEY_EM10_SCHEMA_VERSION, {

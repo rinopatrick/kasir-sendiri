@@ -17,7 +17,7 @@ function retiredDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
   buildExactMoneyPreMigrationFixture(db);
   const chain = migrateThroughEm8(db, 'em10-runtime-install', 'runtime', 7100);
-  const activation = activateEm9(db, 'em10-runtime-install', 'runtime', 7103, chain.em7ReportHash);
+  const activation = activateEm9(db, 'em10-runtime-install', 'runtime', 7103, chain.em8ReportHash);
   retireEm10(db, 'em10-runtime-install', 'runtime', 7104, activation.checksum);
   return db;
 }

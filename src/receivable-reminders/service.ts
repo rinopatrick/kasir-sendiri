@@ -82,7 +82,7 @@ export function readInAppDigest(db: DatabaseSync, actor: ActorContext, input: { 
   const now = input.now ?? new Date();
   const config = readReminderConfig(db);
   const { businessDate } = businessDateAndTime(now, config.timezone);
-  const items = readOpenItems(db);
+  const items = readOpenItems(db, { locationIds: [locationId], openOnly: true });
   if (items === null) return emptyUnavailableDigest(businessDate, now, config.timezone, config);
   return buildDigest({
     items,
@@ -300,7 +300,7 @@ export function recordFollowUp(db: DatabaseSync, actor: ActorContext, input: {
   if (input.promiseDate != null && input.promiseDate !== '' && !validDateOnly(input.promiseDate)) {
     throw new ReminderServiceError('promiseDate must be a valid YYYY-MM-DD date');
   }
-  const items = readOpenItems(db);
+  const items = readOpenItems(db, { locationIds: [locationId], invoiceId: input.invoiceId });
   if (items === null) throw new ReminderServiceError('receivable open-items source is unavailable');
   const invoice = items.find((item) => item.invoiceId === input.invoiceId && item.locationId === locationId);
   if (!invoice) throw new ReminderServiceError('invoice is not present in the accessible piutang reminder source');
@@ -351,7 +351,7 @@ export async function runExternalReminderDelivery(db: DatabaseSync, input: {
   const now = input.now ?? new Date();
   const config = readReminderConfig(db);
   const businessDate = input.businessDate ?? businessDateAndTime(now, config.timezone).businessDate;
-  const items = readOpenItems(db);
+  const items = readOpenItems(db, { openOnly: true });
   if (items === null) {
     const runId = insertRun(db, {
       triggerType: input.triggerType,

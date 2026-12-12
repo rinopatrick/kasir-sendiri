@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { apiPost } from '../api';
 import { humanizeApiError } from '../auth.ts';
 import { rupiahExactMinor } from '../format';
@@ -7,7 +7,7 @@ import { defaultWorkingLocationId, operableLocations, workingLocationId } from '
 import type { AuthMe, Bootstrap, DrawerSession } from '../types';
 import { AttachmentEvidencePanel } from './AttachmentEvidencePanel.tsx';
 import { buildPaymentEvidenceTargets, type PaymentEvidenceTarget } from './attachment-model.ts';
-import { drawerPanelState, lineSubtotalMinor, paymentSettlement, saleSubmissionPayload, saleTotalMinor, type PaymentAllocationInput, type SaleLine } from './kasir-model';
+import { buildItemSkuLookup, drawerPanelState, findItemByScan, lineSubtotalMinor, paymentSettlement, saleSubmissionPayload, saleTotalMinor, type PaymentAllocationInput, type SaleLine } from './kasir-model';
 
 function amountMinorInput(value: string): string | null {
   try { return optionalIdrInputToMinorString(value); } catch { return null; }
@@ -52,6 +52,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     ? '—'
     : bootstrap.locations.find((location) => location.id === activeLocationId)?.name ?? '—';
   const totalMinor = saleTotalMinor(lines);
+  const itemBySku = useMemo(() => buildItemSkuLookup(bootstrap.items), [bootstrap.items]);
   const activeBanks = banks.filter((bank) => bank.active);
   const canOpenDrawer = me.permissions.includes('drawer.open');
   const canCloseDrawer = session !== null
@@ -85,8 +86,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
 
   function addLine(event: React.FormEvent): void {
     event.preventDefault(); setError(null); setNotice(null);
-    const needle = scan.trim().toLowerCase();
-    const item = bootstrap.items.find((candidate) => candidate.sku.toLowerCase() === needle);
+    const item = findItemByScan(itemBySku, scan);
     if (!item) { setError('Item tidak ditemukan. Scan/isi kode exact.'); return; }
     let qtyExact: string;
     try { qtyExact = positiveQuantityInputToExactString(qty); } catch { setError('Qty harus exact desimal scale-6 dan lebih dari nol.'); return; }

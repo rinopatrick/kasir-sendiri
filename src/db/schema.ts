@@ -12,9 +12,10 @@ import { applyRefundReturnMigration } from './refund-return-migration.ts';
 
 import { applyFraudMigration } from './fraud-migration.ts';
 import { applyBackupSubstrateMigration } from './backup-substrate-migration.ts';
+import { applyCatalogHygieneMigration } from './catalog-hygiene-migration.ts';
 import { withSqliteBusyRetry } from './durability.ts';
 
-export const SCHEMA_VERSION = 19;
+export const SCHEMA_VERSION = 22;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -739,6 +740,7 @@ function applyMigrationsOnce(db: DatabaseSync, targetVersion: number, options: A
     if (versionInTransaction < 17 && targetVersion >= 17) applyRefundReturnMigration(db);
     if (versionInTransaction < 18 && targetVersion >= 18) applyFraudMigration(db);
     if (versionInTransaction < 19 && targetVersion >= 19) applyBackupSubstrateMigration(db);
+    if (versionInTransaction < 22 && targetVersion >= 22) applyCatalogHygieneMigration(db);
     for (const migration of typeScriptMigrations) {
       if (versionInTransaction < migration.version && targetVersion >= migration.version) migration.apply(db);
     }

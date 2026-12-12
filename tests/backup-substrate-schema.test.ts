@@ -9,8 +9,8 @@ import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
 test('lane-local backup substrate migration creates protected copy scheduler custody and drill tables', () => {
   const db = new DatabaseSync(':memory:');
   applyMigrations(db);
-  assert.equal(SCHEMA_VERSION, 19);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 19);
+  assert.equal(SCHEMA_VERSION, 22);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 22);
   for (const table of [
     'backup_key_epochs','backup_payload_protection','backup_catalog_anchors','backup_copy_destinations',
     'backup_copy_packages','backup_custody_events','backup_scheduler_state','backup_scheduler_runs',

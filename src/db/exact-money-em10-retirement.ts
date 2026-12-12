@@ -3,8 +3,8 @@ import { applyMigrations } from './schema.ts';
 import { countRows, rowEvidenceHash, sha256Canonical, sqliteInput, tableExists, userVersion } from './exact-money-conversion.ts';
 import { isExactMoneyAuthorityActive } from './exact-money-em9-cutover.ts';
 
-export const EXACT_MONEY_EM10_SCHEMA_VERSION = 904;
-export const EXACT_MONEY_EM10_LABEL = 'v904-exact-money-em10-lane-local';
+export const EXACT_MONEY_EM10_SCHEMA_VERSION = 905;
+export const EXACT_MONEY_EM10_LABEL = 'v905-exact-money-em10-lane-local';
 export const EXACT_MONEY_EM10_SLICE_ID = 'em10';
 
 export interface ExactMoneyEm10PreconditionEvidence {
@@ -147,6 +147,8 @@ CREATE TABLE sale_documents_em10_new (
   device_id TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   customer_id TEXT REFERENCES customers(id),
+  split_provenance TEXT NOT NULL DEFAULT 'existing_v14_exact' CHECK (split_provenance IN ('existing_v14_exact','legacy_reconciled_inference','owner_corrected')),
+  split_provenance_evidence_hash TEXT CHECK (split_provenance_evidence_hash IS NULL OR length(split_provenance_evidence_hash) = 64),
   CHECK (total_tendered_minor + total_financed_minor - total_minor = change_minor),
   CHECK (change_minor <= total_tendered_minor)
 );
@@ -381,7 +383,7 @@ function validateExactReadiness(db: DatabaseSync): void {
 const EXACT_COLUMNS = {
   items: ['id','sku','name','price_minor','barcode','unit','category_id'],
   cash_sessions: ['id','location_id','cashier_id','opening_float_minor','opened_at','closed_at','expected_cash_minor','counted_cash_minor','difference_minor','close_note','closed_by','device_id','open_idempotency_key','close_idempotency_key'],
-  sale_documents: ['ref_id','idempotency_key','location_id','cash_session_id','total_minor','total_tendered_minor','total_financed_minor','change_minor','actor_id','device_id','created_at','customer_id'],
+  sale_documents: ['ref_id','idempotency_key','location_id','cash_session_id','total_minor','total_tendered_minor','total_financed_minor','change_minor','actor_id','device_id','created_at','customer_id','split_provenance','split_provenance_evidence_hash'],
   payment_allocations: ['id','sale_ref','channel_code','bank_id','amount_minor','idempotency_key','created_at'],
   movements: ['id','type','item_id','qty_scaled','from_loc','to_loc','ref_id','created_at','device_id','idempotency_key','unit_cost_minor','unit_price_minor','discount_percent_scaled','reversal_of','note','actor_id'],
   receivable_reminder_outbox_items: ['id','delivery_id','tenant_id','location_id','invoice_id','bucket','business_date','recipient_id','channel','amount_minor','status','error','created_at','updated_at'],
@@ -502,7 +504,7 @@ function applyRetirement(db: DatabaseSync, preconditionEvidenceHash: string, act
 }
 
 export function runExactMoneyEm10RetirementMigration(db: DatabaseSync, options: { actor: string; process: string; em9ActivationReportHash: string }): void {
-  if (userVersion(db) !== 903) throw new ExactMoneyEm10RetirementError(`EM-10 migration requires lane-local schema 903; current schema is ${userVersion(db)}`);
+  if (userVersion(db) !== 904) throw new ExactMoneyEm10RetirementError(`EM-10 migration requires lane-local schema 904; current schema is ${userVersion(db)}`);
   if (!isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm10RetirementError('EM-10 migration requires active EM-9 exact authority');
   validateActivationReport(db, options.em9ActivationReportHash);
   applyMigrations(db, EXACT_MONEY_EM10_SCHEMA_VERSION, {

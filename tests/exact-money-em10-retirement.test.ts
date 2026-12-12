@@ -86,8 +86,8 @@ test('EM-10 migration is explicit v904 dormant capability and retirement require
   const db = new DatabaseSync(':memory:');
   const em9ActivationReportHash = migrateActive(db);
   runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
-  assert.equal(EXACT_MONEY_EM10_SCHEMA_VERSION, 904);
-  assert.equal(userVersion(db), 904);
+  assert.equal(EXACT_MONEY_EM10_SCHEMA_VERSION, 905);
+  assert.equal(userVersion(db), 905);
   assert.equal(isExactMoneyEm10RetirementComplete(db), false);
   assert.throws(() => executeExactMoneyEm10Retirement(db, { actor: 'em10-test', process: 'node-test' }), /precondition evidence/i);
   assert.equal(isExactMoneyEm10RetirementComplete(db), false);
@@ -110,7 +110,7 @@ test('EM-10 retirement removes legacy numeric storage/projections/staging and pr
   });
   assert.equal(report.status, 'pass');
   assert.equal(isExactMoneyEm10RetirementComplete(db), true);
-  assert.equal(userVersion(db), 904);
+  assert.equal(userVersion(db), 905);
   assert.ok(!columns(db, 'items').includes('price'));
   for (const legacy of ['qty','unit_cost','unit_price','discount_percent']) assert.ok(!columns(db, 'movements').includes(legacy));
   for (const legacy of ['total','total_paid','change_amount']) assert.ok(!columns(db, 'sale_documents').includes(legacy));

@@ -84,7 +84,7 @@ test('EM-9 lane-local migration is explicit, dormant, and activation requires D7
   const db = new DatabaseSync(':memory:');
   const options = migrationOptions(db);
   runExactMoneyEm9CutoverMigration(db, options);
-  assert.equal(EXACT_MONEY_EM9_SCHEMA_VERSION, 903);
+  assert.equal(EXACT_MONEY_EM9_SCHEMA_VERSION, 904);
   assert.equal(userVersion(db), EXACT_MONEY_EM9_SCHEMA_VERSION);
   assert.equal(isExactMoneyAuthorityActive(db), false);
   assert.throws(() => activateExactMoneyAuthority(db, { actor: 'em9-test', process: 'node-test' }), /precondition evidence/i);

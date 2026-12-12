@@ -2,8 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from './schema.ts';
 import { sha256Canonical, tableExists } from './exact-money-conversion.ts';
 
-export const EXACT_MONEY_EM9_SCHEMA_VERSION = 903;
-export const EXACT_MONEY_EM9_LABEL = 'v903-exact-money-em9-lane-local';
+export const EXACT_MONEY_EM9_SCHEMA_VERSION = 904;
+export const EXACT_MONEY_EM9_LABEL = 'v904-exact-money-em9-lane-local';
 export const EXACT_MONEY_EM9_AUTHORITY_KEY = 'operational_exact_money';
 
 export interface ExactMoneyEm9PreconditionEvidence {
@@ -147,7 +147,7 @@ INSERT INTO exact_money_cutover_states(authority_key,status) VALUES ('operationa
 `;
 
 export function runExactMoneyEm9CutoverMigration(db: DatabaseSync, options: { actor: string; process: string; em7ReportHash: string }): void {
-  if (userVersion(db) !== 902) throw new ExactMoneyEm9CutoverError(`EM-9 cutover migration requires lane-local schema 902; current schema is ${userVersion(db)}`);
+  if (userVersion(db) !== 903) throw new ExactMoneyEm9CutoverError(`EM-9 cutover migration requires lane-local schema 903; current schema is ${userVersion(db)}`);
   validateEm7Report(db, options.em7ReportHash);
   applyMigrations(db, EXACT_MONEY_EM9_SCHEMA_VERSION, {
     typeScriptMigrations: [{

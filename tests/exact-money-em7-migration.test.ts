@@ -113,6 +113,43 @@ function spawnEm7UncommittedMovementWriter(dbPath: string, idempotencyKey: strin
   return spawnNodeSqliteChild(script, [dbPath, idempotencyKey, String(holdMs)]);
 }
 
+function spawnEm7WriteProbe(dbPath: string, durationMs: number): SpawnedSqliteChild {
+  const script = `
+    import { DatabaseSync } from 'node:sqlite';
+    const db = new DatabaseSync(process.argv[1]);
+    const durationMs = Number(process.argv[2]);
+    db.exec('PRAGMA busy_timeout = 0');
+    const insert = db.prepare('INSERT INTO em7_write_probe DEFAULT VALUES');
+    const events = [];
+    const counts = { ok: 0, busy: 0, error: 0 };
+    let lastOutcome;
+    console.log('READY');
+    const endAt = Date.now() + durationMs;
+    while (Date.now() < endAt) {
+      const at = Date.now();
+      let outcome = 'ok';
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        insert.run();
+        db.exec('ROLLBACK');
+      } catch (error) {
+        try { db.exec('ROLLBACK'); } catch {}
+        const message = error instanceof Error ? error.message : String(error);
+        outcome = /locked|busy/i.test(message) ? 'busy' : 'error';
+      }
+      counts[outcome] += 1;
+      if (outcome !== lastOutcome) {
+        events.push({ at, outcome });
+        lastOutcome = outcome;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    db.close();
+    console.log('PROBE_RESULT ' + JSON.stringify({ events, counts }));
+  `;
+  return spawnNodeSqliteChild(script, [dbPath, String(durationMs)]);
+}
+
 function userVersion(db: DatabaseSync): number {
   return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
 }
@@ -267,6 +304,52 @@ test('EM-7 revalidates inside write exclusion when a writer commits before the m
     assert.equal(tableSql(db, 'movements').includes('unit_price_minor'), false);
   } finally {
     writer?.kill();
+    artifactCleanup?.();
+    db.close();
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    } catch {
+      // Windows may release SQLite file handles shortly after the child process exit event.
+    }
+  }
+});
+
+test('EM-7 denies a real concurrent database writer while the migration write exclusion is held', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-em7-writer-exclusion-'));
+  const dbPath = join(dir, 'fixture.sqlite');
+  const db = new DatabaseSync(dbPath);
+  let artifactCleanup: (() => void) | undefined;
+  let probe: SpawnedSqliteChild | undefined;
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    const em6ReportHash = migrateThroughEm6(db);
+    db.exec('CREATE TABLE em7_write_probe (id INTEGER PRIMARY KEY)');
+    const options = em7Options(db, em6ReportHash);
+    artifactCleanup = options.artifactCleanup;
+    probe = spawnEm7WriteProbe(dbPath, 700);
+    await probe.waitForOutput('READY');
+
+    const migrationStartedAt = Date.now();
+    const report = runExactMoneyEm7Migration(db, options);
+    const migrationFinishedAt = Date.now();
+    const probeResult = await probe.done;
+    assert.equal(report.status, 'pass');
+    assert.equal(probeResult.code, 0, probeResult.stderr);
+    const resultLine = probeResult.stdout.split('\n').find((line) => line.startsWith('PROBE_RESULT '));
+    assert.ok(resultLine, `missing probe result in stdout: ${probeResult.stdout}`);
+    const evidence = JSON.parse(resultLine.slice('PROBE_RESULT '.length)) as {
+      events: Array<{ at: number; outcome: string }>;
+      counts: { ok: number; busy: number; error: number };
+    };
+    assert.equal(evidence.counts.error, 0, JSON.stringify(evidence));
+    assert.ok(evidence.counts.ok > 0, 'probe proves the database is writable when the migration lock is not held');
+    assert.ok(evidence.counts.busy > 0, 'concurrent writer transactions must be rejected with SQLITE_BUSY/database locked while EM-7 holds its write exclusion');
+    const firstBusy = evidence.events.find((event) => event.outcome === 'busy' && event.at >= migrationStartedAt && event.at <= migrationFinishedAt);
+    assert.ok(firstBusy, `no database-level writer denial inside the migration window ${migrationStartedAt}..${migrationFinishedAt}: ${JSON.stringify(evidence)}`);
+    assert.ok(evidence.events.some((event) => event.outcome === 'ok' && event.at > firstBusy.at), 'writer exclusion is released after the atomic migration instead of deadlocking the database');
+    assert.equal(userVersion(db), EXACT_MONEY_EM7_SCHEMA_VERSION);
+  } finally {
+    probe?.kill();
     artifactCleanup?.();
     db.close();
     try {

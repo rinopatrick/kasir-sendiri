@@ -3,7 +3,8 @@ import { ensureDevSeed } from './seed.ts';
 import { createServer } from './http.ts';
 import { prepareApplicationRuntime } from '../runtime/environment.ts';
 import { loadProductionBackupOperatorDependencies } from '../backup/production-key-custody.ts';
-import { assertProductionBindAllowed } from './bind-policy.ts';
+import { assertProductionBindAllowed, parseBindAddressAllowlist } from './bind-policy.ts';
+import { parseTrustedProxyIPList } from './transport-security.ts';
 
 const runtime = prepareApplicationRuntime({ env: process.env });
 const db = runtime.db;
@@ -16,10 +17,17 @@ const port = Number(process.env.PORT ?? 4174);
 if (!Number.isInteger(port) || port <= 0 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535');
 }
+const allowedBindIPs = process.env.KASIR_ALLOWED_BIND_IPS === undefined
+  ? []
+  : parseBindAddressAllowlist(process.env.KASIR_ALLOWED_BIND_IPS);
 const host = assertProductionBindAllowed({
   host: process.env.KASIR_HOST ?? '127.0.0.1',
   plaintextRemoteAccepted: process.env.KASIR_ACCEPT_REMOTE_PLAINTEXT_HTTP === '1',
+  allowedBindIPs,
 }).boundHost;
+const trustedProxyIPs = process.env.KASIR_TRUSTED_PROXY_IPS === undefined
+  ? []
+  : parseTrustedProxyIPList(process.env.KASIR_TRUSTED_PROXY_IPS);
 
 let backupOperator;
 try {
@@ -31,7 +39,10 @@ try {
   console.error(`Protected backup control plane tidak tersedia; endpoint backup tetap fail-closed: ${error instanceof Error ? error.message : String(error)}`);
 }
 
-const server = createServer(db, backupOperator === undefined ? {} : { backupOperator });
+const server = createServer(db, {
+  trustedProxyIPs,
+  ...(backupOperator === undefined ? {} : { backupOperator }),
+});
 
 function closeRuntime(): void {
   try {

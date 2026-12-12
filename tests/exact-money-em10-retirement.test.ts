@@ -326,6 +326,28 @@ test('EM-10 revalidates retirement preconditions inside write exclusion when a w
 });
 
 
+test('EM-10 restores foreign key enforcement when write epoch acquisition fails', (t) => {
+  const db = durableTestDb(t);
+  const em9ActivationReportHash = migrateActive(db);
+  runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
+  const evidence = retirementEvidence(db, em9ActivationReportHash);
+  const dbPath = (db.prepare("SELECT file FROM pragma_database_list WHERE name='main'").get() as { file: string }).file;
+  const blocker = new DatabaseSync(dbPath);
+  try {
+    blocker.exec('BEGIN IMMEDIATE');
+    db.exec('PRAGMA busy_timeout=0');
+    assert.throws(
+      () => executeExactMoneyEm10Retirement(db, { actor: 'em10-test', process: 'node-test', preconditions: evidence }),
+      /locked|busy/i,
+    );
+    assert.equal(Number((db.prepare('PRAGMA foreign_keys').get() as { foreign_keys: number }).foreign_keys), 1);
+  } finally {
+    if (blocker.isTransaction) blocker.exec('ROLLBACK');
+    blocker.close();
+  }
+});
+
+
 test('EM-10 refuses destructive cleanup on wrong activation hash before mutating schema', (t) => {
   const db = durableTestDb(t);
   const em9ActivationReportHash = migrateActive(db);

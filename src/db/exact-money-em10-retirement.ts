@@ -571,9 +571,11 @@ function executeExactMoneyEm10RetirementInternal(db: DatabaseSync, options: Exac
   if (!isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm10RetirementError('EM-10 retirement requires active EM-9 exact authority');
   if (isExactMoneyEm10RetirementComplete(db)) throw new ExactMoneyEm10RetirementError('EM-10 legacy compatibility is already retired');
   db.exec('PRAGMA foreign_keys = OFF');
-  db.exec('BEGIN IMMEDIATE');
   let report: ExactMoneyEm10Report | undefined;
+  let transactionOpen = false;
   try {
+    db.exec('BEGIN IMMEDIATE');
+    transactionOpen = true;
     if (userVersion(db) !== EXACT_MONEY_EM10_SCHEMA_VERSION) throw new ExactMoneyEm10RetirementError(`EM-10 retirement requires lane-local schema ${EXACT_MONEY_EM10_SCHEMA_VERSION}`);
     if (!isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm10RetirementError('EM-10 retirement requires active EM-9 exact authority');
     if (isExactMoneyEm10RetirementComplete(db)) throw new ExactMoneyEm10RetirementError('EM-10 legacy compatibility is already retired');
@@ -583,7 +585,7 @@ function executeExactMoneyEm10RetirementInternal(db: DatabaseSync, options: Exac
     if (!isExactMoneyEm10RetirementComplete(db)) throw new ExactMoneyEm10RetirementError('EM-10 retirement did not commit retirement state');
     db.exec('COMMIT');
   } catch (error) {
-    db.exec('ROLLBACK');
+    if (transactionOpen) db.exec('ROLLBACK');
     throw error;
   } finally {
     db.exec('PRAGMA foreign_keys = ON');

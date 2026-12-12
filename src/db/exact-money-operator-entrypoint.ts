@@ -245,13 +245,12 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
     if (actualSchema !== schemaVersion) fail(`database schema ${actualSchema} does not match required ${options.slice} precondition schema ${schemaVersion}`);
     assertActorIdentity(db, options.actor);
     assertOwner(db, approvedBy);
-    if (!db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get()) {
-      db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run(randomUUID());
-    }
+    if (!db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get()) fail('installation identity is missing');
 
     const writeExclusion = acquireContinuousWriteExclusion(db, dbPath, clock);
     const firstObservedMs = writeExclusion.firstObservedMs;
     const finalObservedMs = writeExclusion.finalObservedMs;
+    const uncommittedFiles: string[] = [];
     try {
       const installation = db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
       if (!installation) fail('installation identity is missing');
@@ -267,6 +266,7 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
       mkdirSync(backupDir, { recursive: true });
       const snapshotPath = join(backupDir, `${backupId}.sqlite`);
       const manifestPath = join(backupDir, `${backupId}.manifest.json`);
+      uncommittedFiles.push(snapshotPath, manifestPath);
       copyFileSync(dbPath, snapshotPath);
       const snapshotBytes = readFileSync(snapshotPath);
       const snapshotSha256 = sha256(snapshotBytes);
@@ -334,7 +334,11 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
       const sealedMs = clock.now();
       const sealedAt = iso(sealedMs);
       const common = { installationId, schemaVersion, appVersion, executionWindow: options.executionWindow, backupId, createdAt: sealedAt };
-      const writeArtifact = (kind: string, body: Record<string, unknown>) => artifact(artifactRoot, kind, { ...common, body });
+      const writeArtifact = (kind: string, body: Record<string, unknown>) => {
+        const reference = artifact(artifactRoot, kind, { ...common, body });
+        uncommittedFiles.push(reference.path);
+        return reference;
+      };
       const continuityInputs = verifyContinuityProcedureInputs(db);
       if (!continuityInputs.continuityTablesPresent) fail('continuity procedure precondition failed: restore incarnation or continuity marker tables are missing');
       if (continuityInputs.reverseSqlRollbackScriptPresent) fail(`continuity procedure precondition failed: reverse SQL rollback candidates exist: ${continuityInputs.reverseSqlCandidates.join(',')}`);
@@ -389,6 +393,7 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
         if (options.drillArtifacts === undefined) fail(`${options.slice} requires isolated drill artifacts produced in this execution window`);
         const paths = typeof options.drillArtifacts === 'function' ? options.drillArtifacts({ installationId, schemaVersion, appVersion, backupId, executionWindow: options.executionWindow }) : options.drillArtifacts;
         const bundlePath = join(artifactRoot, 'exact_money_drill_evidence_bundle.json');
+        uncommittedFiles.push(bundlePath);
         const writtenBundle = writeExactMoneyDrillEvidenceBundle(bundlePath, {
           installationId, schemaVersion, appVersion, backupId, executionWindow: options.executionWindow, createdAt: sealedAt, drills: paths,
         });
@@ -437,6 +442,7 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
       };
     } catch (error) {
       if (db.isTransaction) db.exec('ROLLBACK');
+      for (const path of uncommittedFiles.reverse()) rmSync(path, { force: true });
       throw error;
     }
   } finally {

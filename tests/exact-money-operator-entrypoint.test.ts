@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { buildExactMoneyPreMigrationFixture, createExactMoneyFixtureDatabaseFile } from './helpers/exact-money-pre-migration-fixture.ts';
@@ -35,6 +35,17 @@ function windowNow(id: string) {
   return { id, startedAt: new Date(now - 15 * 60_000).toISOString(), endsAt: new Date(now + 3 * 60 * 60_000).toISOString() };
 }
 
+function createOperatorFixtureDatabaseFile(path: string, options: { wal?: boolean } = {}) {
+  createExactMoneyFixtureDatabaseFile(path);
+  const db = new DatabaseSync(path);
+  try {
+    db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run('operator-test-installation');
+    if (options.wal) db.exec('PRAGMA journal_mode=WAL');
+  } finally {
+    db.close();
+  }
+}
+
 function drillPaths(root: string, binding: { installationId: string; schemaVersion: number; backupId: string; executionWindow: ReturnType<typeof windowNow> }) {
   mkdirSync(root, { recursive: true });
   return writePassingExactMoneyDrillEvidence(root, {
@@ -50,7 +61,7 @@ test('production operator generator performs observations and emits canonical ev
   const dir = mkdtempSync(join(tmpdir(), 'kasir-operator-entrypoint-'));
   const dbPath = join(dir, 'production.sqlite');
   try {
-    createExactMoneyFixtureDatabaseFile(dbPath);
+    createOperatorFixtureDatabaseFile(dbPath, { wal: true });
     {
       const setup = new DatabaseSync(dbPath);
       setup.exec('PRAGMA user_version=901');
@@ -113,6 +124,7 @@ test('production generator fails closed when another SQLite writer holds the dat
   const writer = new DatabaseSync(dbPath);
   try {
     buildExactMoneyPreMigrationFixture(writer);
+    writer.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run('operator-test-installation');
     writer.exec('PRAGMA user_version=901');
     writer.exec('BEGIN IMMEDIATE');
     assert.throws(() => generateExactMoneyOperatorEvidence({
@@ -168,7 +180,7 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
     });
   };
   try {
-    createExactMoneyFixtureDatabaseFile(dbPath);
+    createOperatorFixtureDatabaseFile(dbPath);
 
     const em6Evidence = generate('em6');
     const em6ReportHash = withDb((db) => {
@@ -230,11 +242,69 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
   }
 });
 
+test('production generator fails closed instead of manufacturing installation identity', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-operator-no-installation-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createExactMoneyFixtureDatabaseFile(dbPath);
+    assert.throws(() => generateExactMoneyOperatorEvidence({
+      dbPath,
+      slice: 'em6',
+      artifactRoot: join(dir, 'artifacts'),
+      backupRoot: join(dir, 'backups'),
+      scratchRoot: join(dir, 'scratch'),
+      actor: ownerActor,
+      process: 'exact-money-operator-entrypoint-test',
+      executionWindow: windowNow('missing-installation-window'),
+      ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-missing-installation' },
+      clock: new LogicalClock(Date.now() - 10 * 60_000),
+    }), /installation identity/i);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('production generator removes uncommitted artifact files when drill evidence validation fails', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-operator-drill-failure-'));
+  const dbPath = join(dir, 'production.sqlite');
+  const artifactRoot = join(dir, 'artifacts');
+  try {
+    createOperatorFixtureDatabaseFile(dbPath);
+    {
+      const setup = new DatabaseSync(dbPath);
+      setup.exec('PRAGMA user_version=904');
+      setup.close();
+    }
+    assert.throws(() => generateExactMoneyOperatorEvidence({
+      dbPath,
+      slice: 'em9',
+      artifactRoot,
+      backupRoot: join(dir, 'backups'),
+      scratchRoot: join(dir, 'scratch'),
+      actor: ownerActor,
+      process: 'exact-money-operator-entrypoint-test',
+      executionWindow: windowNow('missing-drill-window'),
+      ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-missing-drill' },
+      clock: new LogicalClock(Date.now() - 10 * 60_000),
+      drillArtifacts: {
+        restore: join(dir, 'missing-restore.json'),
+        powerLoss: join(dir, 'missing-power.json'),
+        continuity: join(dir, 'missing-continuity.json'),
+        rollback: join(dir, 'missing-rollback.json'),
+      },
+    }), /drill|artifact|read/i);
+    assert.equal(existsSync(join(artifactRoot, 'semantic_snapshot.json')), false);
+    assert.equal(existsSync(join(artifactRoot, 'maintenance_window_attestation.json')), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
 test('EM-6 migration accepts operator-generated production precondition hashes on a real database file', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kasir-operator-em6-'));
   const dbPath = join(dir, 'production.sqlite');
   try {
-    createExactMoneyFixtureDatabaseFile(dbPath);
+    createOperatorFixtureDatabaseFile(dbPath);
     const result = generateExactMoneyOperatorEvidence({
       dbPath,
       slice: 'em6',

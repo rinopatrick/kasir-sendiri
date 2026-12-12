@@ -13,9 +13,10 @@ import { applyRefundReturnMigration } from './refund-return-migration.ts';
 import { applyFraudMigration } from './fraud-migration.ts';
 import { applyBackupSubstrateMigration } from './backup-substrate-migration.ts';
 import { applyCatalogHygieneMigration } from './catalog-hygiene-migration.ts';
+import { REPORT_AGGREGATION_MIGRATION_V23_SQL } from './report-aggregation-migration.ts';
 import { withSqliteBusyRetry } from './durability.ts';
 
-export const SCHEMA_VERSION = 22;
+export const SCHEMA_VERSION = 23;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -653,6 +654,42 @@ CREATE TABLE continuity_markers (
 );
 `;
 
+const MIGRATION_0020 = `
+CREATE TABLE stock_balance_projection (
+  item_id INTEGER NOT NULL REFERENCES items(id),
+  location_id INTEGER NOT NULL REFERENCES locations(id),
+  qty REAL NOT NULL,
+  movement_highwater_id INTEGER NOT NULL CHECK (movement_highwater_id >= 0),
+  updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+  PRIMARY KEY (item_id, location_id)
+);
+
+INSERT INTO stock_balance_projection(item_id, location_id, qty, movement_highwater_id)
+SELECT item_id, location_id, SUM(qty) AS qty, MAX(movement_id) AS movement_highwater_id
+FROM (
+  SELECT id AS movement_id, item_id, from_loc AS location_id, qty FROM movements WHERE qty < 0
+  UNION ALL
+  SELECT id AS movement_id, item_id, to_loc AS location_id, qty FROM movements WHERE qty > 0
+) AS movement_deltas
+GROUP BY item_id, location_id;
+
+CREATE TRIGGER movements_stock_balance_projection_after_insert
+AFTER INSERT ON movements
+BEGIN
+  INSERT INTO stock_balance_projection(item_id, location_id, qty, movement_highwater_id)
+  VALUES (
+    NEW.item_id,
+    CASE WHEN NEW.qty < 0 THEN NEW.from_loc ELSE NEW.to_loc END,
+    NEW.qty,
+    NEW.id
+  )
+  ON CONFLICT(item_id, location_id) DO UPDATE SET
+    qty = stock_balance_projection.qty + excluded.qty,
+    movement_highwater_id = MAX(stock_balance_projection.movement_highwater_id, excluded.movement_highwater_id),
+    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+END;
+`;
+
 function userVersion(db: DatabaseSync): number {
   const row = db.prepare('PRAGMA user_version').get() as { user_version: number } | undefined;
   return row?.user_version ?? 0;
@@ -740,7 +777,10 @@ function applyMigrationsOnce(db: DatabaseSync, targetVersion: number, options: A
     if (versionInTransaction < 17 && targetVersion >= 17) applyRefundReturnMigration(db);
     if (versionInTransaction < 18 && targetVersion >= 18) applyFraudMigration(db);
     if (versionInTransaction < 19 && targetVersion >= 19) applyBackupSubstrateMigration(db);
+    if (versionInTransaction < 20 && targetVersion >= 20) db.exec(MIGRATION_0020);
+    // v21 intentionally unused: the piutang-pagination lane evaluated its index needs and required no migration.
     if (versionInTransaction < 22 && targetVersion >= 22) applyCatalogHygieneMigration(db);
+    if (versionInTransaction < 23 && targetVersion >= 23) db.exec(REPORT_AGGREGATION_MIGRATION_V23_SQL);
     for (const migration of typeScriptMigrations) {
       if (versionInTransaction < migration.version && targetVersion >= migration.version) migration.apply(db);
     }

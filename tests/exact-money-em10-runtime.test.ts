@@ -86,5 +86,12 @@ test('retired exact-only schema accepts exact purchase and transfer writes witho
     exactInput: { qty: '0.25' },
   }, { allowNegativeStock: false });
   assert.equal(transfer.movementIds.length, 2);
+  const projected = db.prepare('SELECT location_id, qty FROM stock_balance_projection WHERE item_id=2 ORDER BY location_id').all().map((row) => ({ ...(row as Record<string, unknown>) }));
+  const exact = db.prepare('SELECT location_id, qty_scaled / 1000000.0 AS qty FROM movement_stock_exact WHERE item_id=2 ORDER BY location_id').all().map((row) => ({ ...(row as Record<string, unknown>) }));
+  assert.deepEqual(projected, exact);
+  assert.deepEqual(projected, [
+    { location_id: 1, qty: 0.25 },
+    { location_id: 2, qty: 1.25 },
+  ]);
   db.close();
 });

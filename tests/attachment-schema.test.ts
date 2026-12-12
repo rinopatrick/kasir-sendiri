@@ -24,7 +24,7 @@ function columnNames(db: DatabaseSync, table: string): string[] {
 
 test('schema v15 creates additive attachment foundation objects with exact columns indexes and triggers', () => {
   const db = openDb();
-  assert.equal(SCHEMA_VERSION, 22);
+  assert.equal(SCHEMA_VERSION, 23);
   assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 22);
 
   for (const table of ['attachment_blobs', 'attachments', 'attachment_links', 'attachment_events']) {

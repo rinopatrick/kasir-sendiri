@@ -30,7 +30,7 @@ function seed(db: DatabaseSync): void {
 }
 
 test('schema v17 lane-local creates refund return foundation without new REAL numeric columns', () => {
-  assert.equal(SCHEMA_VERSION, 22);
+  assert.equal(SCHEMA_VERSION, 23);
   assert.ok(!/\bREAL\b/i.test(MIGRATION_0017));
   const db = openDb();
   assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 22);

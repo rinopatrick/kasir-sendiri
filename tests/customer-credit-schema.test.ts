@@ -29,7 +29,7 @@ function seedOwnerAndCustomer(db: DatabaseSync): void {
 test('schema v13 creates customer credit master policy tables and seeds explicit defaults', () => {
   const db = openDb();
   const version = db.prepare('PRAGMA user_version').get() as { user_version: number };
-  assert.equal(version.user_version, 22);
+  assert.equal(version.user_version, 23);
 
   for (const table of [
     'customer_types',

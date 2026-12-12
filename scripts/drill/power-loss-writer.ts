@@ -21,6 +21,9 @@ for (let batch = 1; batch <= batchCount; batch += 1) {
     for (let rowNo = 1; rowNo <= 5; rowNo += 1) {
       opened.db.prepare('INSERT INTO drill_power_loss_batches(batch_id,row_no,exact_minor,payload) VALUES (?,?,?,?)')
         .run(batch, rowNo, batch * 1000 + rowNo, `committed-burst-${batch}-${rowNo}`);
+      opened.db.prepare(`INSERT INTO movements(type,item_id,qty,from_loc,to_loc,ref_id,device_id,idempotency_key,actor_id,qty_scaled,unit_cost_minor)
+        VALUES ('purchase',1,?,NULL,1,?,?,?,?,?,?)`)
+        .run(rowNo, `power-loss-batch-${batch}`, 'power-loss-writer', `power-loss-${batch}-${rowNo}`, 'power-loss-actor', rowNo * 1000000, 100000);
     }
     opened.db.exec('COMMIT');
   } catch (error) {
@@ -35,6 +38,9 @@ opened.db.exec('BEGIN IMMEDIATE');
 for (let rowNo = 1; rowNo <= 3; rowNo += 1) {
   opened.db.prepare('INSERT INTO drill_power_loss_batches(batch_id,row_no,exact_minor,payload) VALUES (?,?,?,?)')
     .run(partialBatch, rowNo, partialBatch * 1000 + rowNo, `in-flight-partial-${rowNo}`);
+  opened.db.prepare(`INSERT INTO movements(type,item_id,qty,from_loc,to_loc,ref_id,device_id,idempotency_key,actor_id,qty_scaled,unit_cost_minor)
+    VALUES ('purchase',1,?,NULL,1,?,?,?,?,?,?)`)
+    .run(rowNo, `power-loss-batch-${partialBatch}`, 'power-loss-writer', `power-loss-${partialBatch}-${rowNo}`, 'power-loss-actor', rowNo * 1000000, 100000);
 }
 console.log(`in-flight-partial:${partialBatch}`);
 setInterval(() => {}, 1000);

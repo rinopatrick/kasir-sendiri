@@ -174,7 +174,7 @@ test('protected backup creates internal plaintext snapshot encrypted package man
   try {
     const { db, backup, backupRoot, catalogPath } = fixture;
     assert.equal(backup.authenticityStatus, 'unverified');
-    assert.equal(backup.schemaVersion, 22);
+    assert.equal(backup.schemaVersion, 23);
     const names = readdirSync(join(backupRoot, backup.installationId)).sort();
     assert.deepEqual(names, [`${backup.id}.ksbrpkg`, `${backup.id}.manifest.v2.json`, `${backup.id}.sig`, `${backup.id}.sqlite`].sort());
     for (const name of names) assert.ok(existsSync(join(backupRoot, backup.installationId, name)), name);

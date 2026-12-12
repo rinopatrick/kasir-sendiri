@@ -527,6 +527,21 @@ WHEN OLD.closed_at IS NOT NULL
 BEGIN
   SELECT RAISE(ABORT, 'closed cash sessions immutable');
 END;
+CREATE TRIGGER movements_stock_balance_projection_after_insert
+AFTER INSERT ON movements
+BEGIN
+  INSERT INTO stock_balance_projection(item_id, location_id, qty, movement_highwater_id)
+  VALUES (
+    NEW.item_id,
+    CASE WHEN NEW.qty < 0 THEN NEW.from_loc ELSE NEW.to_loc END,
+    NEW.qty,
+    NEW.id
+  )
+  ON CONFLICT(item_id, location_id) DO UPDATE SET
+    qty = stock_balance_projection.qty + excluded.qty,
+    movement_highwater_id = MAX(stock_balance_projection.movement_highwater_id, excluded.movement_highwater_id),
+    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+END;
 CREATE VIEW movement_stock AS SELECT item_id, location_id, SUM(qty) AS qty FROM (
   SELECT item_id, from_loc AS location_id, qty FROM movements WHERE qty < 0
   UNION ALL

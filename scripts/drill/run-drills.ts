@@ -331,6 +331,9 @@ async function runPowerLoss(workDir: string): Promise<JsonObject> {
   mkdirSync(workDir, { recursive: true });
   const dbPath = join(workDir, 'power-loss.sqlite');
   const setup = openDurableKasirDatabase(dbPath);
+  applyMigrations(setup.db);
+  setup.db.exec("INSERT INTO locations(id,name,code) VALUES (1,'power-loss utama','PLU')");
+  setup.db.exec("INSERT INTO items(id,sku,name,price,unit) VALUES (1,'POWER-LOSS-ITEM','power loss drill item',1000,'pcs')");
   setup.db.exec('CREATE TABLE IF NOT EXISTS drill_power_loss_anchor(id INTEGER PRIMARY KEY CHECK(id=1), created_at TEXT NOT NULL)');
   setup.db.prepare('INSERT OR REPLACE INTO drill_power_loss_anchor(id,created_at) VALUES (1,?)').run(new Date().toISOString());
   setup.close();
@@ -351,6 +354,16 @@ async function runPowerLoss(workDir: string): Promise<JsonObject> {
   const foreignKeyViolations = recovered.db.prepare('PRAGMA foreign_key_check').all().length;
   const groups = recovered.db.prepare('SELECT batch_id,COUNT(*) AS rows_in_batch,SUM(exact_minor) AS exact_minor_sum FROM drill_power_loss_batches GROUP BY batch_id ORDER BY batch_id').all() as Array<Record<string, unknown>>;
   const partial = recovered.db.prepare('SELECT COUNT(*) AS c FROM drill_power_loss_batches WHERE batch_id=25').get() as { c: number };
+  const partialMovements = recovered.db.prepare("SELECT COUNT(*) AS c FROM movements WHERE ref_id = 'power-loss-batch-25'").get() as { c: number };
+  const projectionRows = recovered.db.prepare('SELECT item_id, location_id, qty, movement_highwater_id FROM stock_balance_projection ORDER BY item_id, location_id').all() as Array<Record<string, unknown>>;
+  const recomputedRows = recovered.db.prepare(`SELECT item_id, location_id, SUM(qty) AS qty, MAX(movement_id) AS movement_highwater_id FROM (
+      SELECT id AS movement_id, item_id, from_loc AS location_id, qty FROM movements WHERE qty < 0
+      UNION ALL
+      SELECT id AS movement_id, item_id, to_loc AS location_id, qty FROM movements WHERE qty > 0
+    ) GROUP BY item_id, location_id ORDER BY item_id, location_id`).all() as Array<Record<string, unknown>>;
+  const stockProjectionConsistent = JSON.stringify(projectionRows) === JSON.stringify(recomputedRows)
+    && projectionRows.length === 1
+    && rowNumber(projectionRows[0] ?? {}, 'qty') === 360;
   const journalMode = String((recovered.db.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode);
   const synchronous = Number((recovered.db.prepare('PRAGMA synchronous').get() as { synchronous: number }).synchronous);
   recovered.close();
@@ -360,7 +373,7 @@ async function runPowerLoss(workDir: string): Promise<JsonObject> {
     const batch = rowNumber(row, 'batch_id');
     return rowNumber(row, 'exact_minor_sum') === [1, 2, 3, 4, 5].reduce((sum, rowNo) => sum + batch * 1000 + rowNo, 0);
   });
-  const pass = child.exitCode !== 0 && integrity === 'ok' && foreignKeyViolations === 0 && Number(partial.c) === 0 && allCommittedBatchesComplete && exactMinorTotalsConsistent;
+  const pass = child.exitCode !== 0 && integrity === 'ok' && foreignKeyViolations === 0 && Number(partial.c) === 0 && Number(partialMovements.c) === 0 && allCommittedBatchesComplete && exactMinorTotalsConsistent && stockProjectionConsistent;
   return artifactBase('power-loss', pass ? 'pass' : 'fail', {
     forcedTermination: { method, pid: childPid, childProcessDeath: child.exitCode !== 0 || child.signalCode !== null, exitCode: child.exitCode, signalCode: child.signalCode, output },
     writeBurst: { committedBatchesBeforeKill: 24, rowsPerCommittedBatch: 5, inFlightBatch: 25, partialBatchVisibleAfterRecovery: Number(partial.c) > 0 },
@@ -374,6 +387,9 @@ async function runPowerLoss(workDir: string): Promise<JsonObject> {
       foreignKeyViolations,
       allCommittedBatchesComplete,
       exactMinorTotalsConsistent,
+      stockProjectionConsistent,
+      stockProjectionRows: projectionRows,
+      stockRecomputedRows: recomputedRows,
       batchGroups: groups.map((row) => ({ batchId: rowNumber(row, 'batch_id'), rows: rowNumber(row, 'rows_in_batch'), exactMinorSum: rowNumber(row, 'exact_minor_sum') })),
     },
   }, [{

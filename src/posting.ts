@@ -336,7 +336,7 @@ function insertMovement(db: DatabaseSync, movement: MovementInsert): number {
   return Number(result.lastInsertRowid);
 }
 function stockAt(db: DatabaseSync, itemId: number, locationId: number): number {
-  const row = db.prepare('SELECT qty FROM movement_stock WHERE item_id = ? AND location_id = ?').get(itemId, locationId) as { qty: number } | undefined;
+  const row = db.prepare('SELECT qty FROM stock_balance_projection WHERE item_id = ? AND location_id = ?').get(itemId, locationId) as { qty: number } | undefined;
   return row?.qty ?? 0;
 }
 
@@ -434,7 +434,7 @@ function averageCost(db: DatabaseSync, itemId: number): number {
     SELECT SUM(qty * unit_cost) AS cost_sum, SUM(qty) AS qty_sum
     FROM movements WHERE item_id = ? AND unit_cost IS NOT NULL
   `).get(itemId) as { cost_sum: number | null; qty_sum: number | null };
-  const stock = db.prepare('SELECT COALESCE(SUM(qty), 0) AS qty FROM movement_stock WHERE item_id = ?').get(itemId) as { qty: number };
+  const stock = db.prepare('SELECT COALESCE(SUM(qty), 0) AS qty FROM stock_balance_projection WHERE item_id = ?').get(itemId) as { qty: number };
   const costedQty = valued.qty_sum ?? 0;
   if (stock.qty - costedQty > 1e-9) throw new Error('cost unknown: unvalued stock exists');
   if (valued.cost_sum === null || valued.qty_sum === null || valued.qty_sum <= 0) throw new Error('cost unknown: purchase movement with unit_cost required');

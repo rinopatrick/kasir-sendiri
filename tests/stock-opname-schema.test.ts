@@ -40,7 +40,7 @@ function insertSession(db: DatabaseSync, id: string, status: string, documentNo 
 
 test('schema v16 creates exact stock-opname foundation without new REAL or future placeholders', () => {
   const db = openDb();
-  assert.equal(SCHEMA_VERSION, 22);
+  assert.equal(SCHEMA_VERSION, 23);
   assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 22);
 
   for (const table of [

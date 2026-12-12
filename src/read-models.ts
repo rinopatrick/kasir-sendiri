@@ -22,8 +22,10 @@ export function getLocations(db: DatabaseSync): LocationRow[] {
 export function getItems(db: DatabaseSync): ItemRow[] {
   return db.prepare('SELECT id, sku, name, price, unit FROM items ORDER BY name').all() as unknown as ItemRow[];
 }
+export const STOCK_BALANCE_READ_SQL = 'SELECT item_id, location_id, qty FROM stock_balance_projection';
+
 export function getStockSummary(db: DatabaseSync): StockSummaryRow[] {
-  const quantities = db.prepare('SELECT item_id, location_id, qty FROM movement_stock').all() as Array<{ item_id: number; location_id: number; qty: number }>;
+  const quantities = db.prepare(STOCK_BALANCE_READ_SQL).all() as Array<{ item_id: number; location_id: number; qty: number }>;
   const byItem = new Map<number, Record<string, number>>();
   for (const row of quantities) {
     const entry = byItem.get(row.item_id) ?? {};

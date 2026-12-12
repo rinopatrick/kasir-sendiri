@@ -13,8 +13,8 @@
       "drill": "power-loss",
       "path": "tests/drill/evidence/current/power-loss.evidence.json",
       "status": "pass",
-      "sha256": "b9500257ef6311ac78a3162b515cc270bbbca4f9333910fc4ebafffae1aea852",
-      "generatedAt": "2026-12-11T03:34:53.810Z",
+      "sha256": "63949435593a95b4e10eb77c7fe1076a90976b28383e13a525441cb4ded7360a",
+      "generatedAt": "2026-12-12T21:05:09.406Z",
       "productionActivationAttempted": false
     },
     {

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "drill": "power-loss",
   "status": "pass",
-  "generatedAt": "2026-12-11T03:34:53.810Z",
+  "generatedAt": "2026-12-12T21:05:09.406Z",
   "environment": {
     "platform": "win32",
     "node": "v26.12.1",
@@ -14,7 +14,7 @@
   "evidence": {
     "forcedTermination": {
       "method": "taskkill /T /F",
-      "pid": 57672,
+      "pid": 42272,
       "childProcessDeath": true,
       "exitCode": 1,
       "signalCode": null,
@@ -26,16 +26,404 @@
       "inFlightBatch": 25,
       "partialBatchVisibleAfterRecovery": false
     },
+    "em10RetirementCrash": {
+      "status": "pass",
+      "schemaVersion": 905,
+      "crashPoints": [
+        {
+          "checkpoint": "after-legacy-drop",
+          "expectedOutcome": "pre-retirement",
+          "outcome": "pre-retirement",
+          "classification": "pre-retirement",
+          "state": {
+            "userVersion": 905,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "relevantObjects": [
+              "cash_sessions",
+              "exact_money_em10_retirement_reports",
+              "exact_money_em10_retirement_state",
+              "items",
+              "movement_stock",
+              "movements",
+              "payment_allocations",
+              "receivable_reminder_outbox_items",
+              "sale_documents"
+            ],
+            "temporaryRetirementObjects": [],
+            "legacyObjectMarkers": {
+              "movementStockObjectPresent": true,
+              "paymentEntriesPresent": false,
+              "movementsQtyPresent": true,
+              "itemsPricePresent": true
+            },
+            "exactRowsHash": "a18ed9147612d274347f1bd2d58b5e075e993786f9fd386b4ddbc3609b233468",
+            "retirementStatus": "dormant",
+            "retirementState": {
+              "status": "dormant",
+              "retired_at": null,
+              "precondition_evidence_hash": null,
+              "retirement_report_hash": null
+            },
+            "migrationReportCount": 0,
+            "retirementReportCount": 0,
+            "retirementReportHash": ""
+          },
+          "forcedTermination": {
+            "method": "taskkill /T /F",
+            "pid": 24064,
+            "markerReached": true,
+            "childProcessDeath": true,
+            "exitCode": 1,
+            "signalCode": null,
+            "outputTail": ""
+          },
+          "recovery": {
+            "processLockReacquired": true,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "userVersion": 905,
+            "exactRowsPreserved": true
+          }
+        },
+        {
+          "checkpoint": "during-copy-back",
+          "expectedOutcome": "pre-retirement",
+          "outcome": "pre-retirement",
+          "classification": "pre-retirement",
+          "state": {
+            "userVersion": 905,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "relevantObjects": [
+              "cash_sessions",
+              "exact_money_em10_retirement_reports",
+              "exact_money_em10_retirement_state",
+              "items",
+              "movement_stock",
+              "movements",
+              "payment_allocations",
+              "receivable_reminder_outbox_items",
+              "sale_documents"
+            ],
+            "temporaryRetirementObjects": [],
+            "legacyObjectMarkers": {
+              "movementStockObjectPresent": true,
+              "paymentEntriesPresent": false,
+              "movementsQtyPresent": true,
+              "itemsPricePresent": true
+            },
+            "exactRowsHash": "a18ed9147612d274347f1bd2d58b5e075e993786f9fd386b4ddbc3609b233468",
+            "retirementStatus": "dormant",
+            "retirementState": {
+              "status": "dormant",
+              "retired_at": null,
+              "precondition_evidence_hash": null,
+              "retirement_report_hash": null
+            },
+            "migrationReportCount": 0,
+            "retirementReportCount": 0,
+            "retirementReportHash": ""
+          },
+          "forcedTermination": {
+            "method": "taskkill /T /F",
+            "pid": 68484,
+            "markerReached": true,
+            "childProcessDeath": true,
+            "exitCode": 1,
+            "signalCode": null,
+            "outputTail": ""
+          },
+          "recovery": {
+            "processLockReacquired": true,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "userVersion": 905,
+            "exactRowsPreserved": true
+          }
+        },
+        {
+          "checkpoint": "before-report-insert",
+          "expectedOutcome": "pre-retirement",
+          "outcome": "pre-retirement",
+          "classification": "pre-retirement",
+          "state": {
+            "userVersion": 905,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "relevantObjects": [
+              "cash_sessions",
+              "exact_money_em10_retirement_reports",
+              "exact_money_em10_retirement_state",
+              "items",
+              "movement_stock",
+              "movements",
+              "payment_allocations",
+              "receivable_reminder_outbox_items",
+              "sale_documents"
+            ],
+            "temporaryRetirementObjects": [],
+            "legacyObjectMarkers": {
+              "movementStockObjectPresent": true,
+              "paymentEntriesPresent": false,
+              "movementsQtyPresent": true,
+              "itemsPricePresent": true
+            },
+            "exactRowsHash": "a18ed9147612d274347f1bd2d58b5e075e993786f9fd386b4ddbc3609b233468",
+            "retirementStatus": "dormant",
+            "retirementState": {
+              "status": "dormant",
+              "retired_at": null,
+              "precondition_evidence_hash": null,
+              "retirement_report_hash": null
+            },
+            "migrationReportCount": 0,
+            "retirementReportCount": 0,
+            "retirementReportHash": ""
+          },
+          "forcedTermination": {
+            "method": "taskkill /T /F",
+            "pid": 19320,
+            "markerReached": true,
+            "childProcessDeath": true,
+            "exitCode": 1,
+            "signalCode": null,
+            "outputTail": ""
+          },
+          "recovery": {
+            "processLockReacquired": true,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "userVersion": 905,
+            "exactRowsPreserved": true
+          }
+        },
+        {
+          "checkpoint": "after-report-insert",
+          "expectedOutcome": "pre-retirement",
+          "outcome": "pre-retirement",
+          "classification": "pre-retirement",
+          "state": {
+            "userVersion": 905,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "relevantObjects": [
+              "cash_sessions",
+              "exact_money_em10_retirement_reports",
+              "exact_money_em10_retirement_state",
+              "items",
+              "movement_stock",
+              "movements",
+              "payment_allocations",
+              "receivable_reminder_outbox_items",
+              "sale_documents"
+            ],
+            "temporaryRetirementObjects": [],
+            "legacyObjectMarkers": {
+              "movementStockObjectPresent": true,
+              "paymentEntriesPresent": false,
+              "movementsQtyPresent": true,
+              "itemsPricePresent": true
+            },
+            "exactRowsHash": "a18ed9147612d274347f1bd2d58b5e075e993786f9fd386b4ddbc3609b233468",
+            "retirementStatus": "dormant",
+            "retirementState": {
+              "status": "dormant",
+              "retired_at": null,
+              "precondition_evidence_hash": null,
+              "retirement_report_hash": null
+            },
+            "migrationReportCount": 0,
+            "retirementReportCount": 0,
+            "retirementReportHash": ""
+          },
+          "forcedTermination": {
+            "method": "taskkill /T /F",
+            "pid": 62160,
+            "markerReached": true,
+            "childProcessDeath": true,
+            "exitCode": 1,
+            "signalCode": null,
+            "outputTail": ""
+          },
+          "recovery": {
+            "processLockReacquired": true,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "userVersion": 905,
+            "exactRowsPreserved": true
+          }
+        },
+        {
+          "checkpoint": "before-commit",
+          "expectedOutcome": "pre-retirement",
+          "outcome": "pre-retirement",
+          "classification": "pre-retirement",
+          "state": {
+            "userVersion": 905,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "relevantObjects": [
+              "cash_sessions",
+              "exact_money_em10_retirement_reports",
+              "exact_money_em10_retirement_state",
+              "items",
+              "movement_stock",
+              "movements",
+              "payment_allocations",
+              "receivable_reminder_outbox_items",
+              "sale_documents"
+            ],
+            "temporaryRetirementObjects": [],
+            "legacyObjectMarkers": {
+              "movementStockObjectPresent": true,
+              "paymentEntriesPresent": false,
+              "movementsQtyPresent": true,
+              "itemsPricePresent": true
+            },
+            "exactRowsHash": "a18ed9147612d274347f1bd2d58b5e075e993786f9fd386b4ddbc3609b233468",
+            "retirementStatus": "dormant",
+            "retirementState": {
+              "status": "dormant",
+              "retired_at": null,
+              "precondition_evidence_hash": null,
+              "retirement_report_hash": null
+            },
+            "migrationReportCount": 0,
+            "retirementReportCount": 0,
+            "retirementReportHash": ""
+          },
+          "forcedTermination": {
+            "method": "taskkill /T /F",
+            "pid": 56104,
+            "markerReached": true,
+            "childProcessDeath": true,
+            "exitCode": 1,
+            "signalCode": null,
+            "outputTail": ""
+          },
+          "recovery": {
+            "processLockReacquired": true,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "userVersion": 905,
+            "exactRowsPreserved": true
+          }
+        },
+        {
+          "checkpoint": "after-commit",
+          "expectedOutcome": "post-retirement",
+          "outcome": "post-retirement",
+          "classification": "post-retirement",
+          "state": {
+            "userVersion": 905,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "relevantObjects": [
+              "cash_sessions",
+              "exact_money_em10_retirement_reports",
+              "exact_money_em10_retirement_state",
+              "items",
+              "movements",
+              "payment_allocations",
+              "receivable_reminder_outbox_items",
+              "sale_documents"
+            ],
+            "temporaryRetirementObjects": [],
+            "legacyObjectMarkers": {
+              "movementStockObjectPresent": false,
+              "paymentEntriesPresent": false,
+              "movementsQtyPresent": false,
+              "itemsPricePresent": false
+            },
+            "exactRowsHash": "a18ed9147612d274347f1bd2d58b5e075e993786f9fd386b4ddbc3609b233468",
+            "retirementStatus": "retired",
+            "retirementState": {
+              "status": "retired",
+              "retired_at": "2026-12-12T21:05:08.671Z",
+              "precondition_evidence_hash": "2021e9500fcc3f7e1e5bb5eddfc2648024bbc12c6035e57309d6bd1f102bc910",
+              "retirement_report_hash": "69a13b495877e39ec8c533d5bc18fe21c013e4d029f1060e6e4299b4b3687969"
+            },
+            "migrationReportCount": 1,
+            "retirementReportCount": 1,
+            "retirementReportHash": "69a13b495877e39ec8c533d5bc18fe21c013e4d029f1060e6e4299b4b3687969"
+          },
+          "forcedTermination": {
+            "method": "taskkill /T /F",
+            "pid": 65768,
+            "markerReached": true,
+            "childProcessDeath": true,
+            "exitCode": 1,
+            "signalCode": null,
+            "outputTail": ""
+          },
+          "recovery": {
+            "processLockReacquired": true,
+            "journalMode": "wal",
+            "synchronous": 2,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "userVersion": 905,
+            "exactRowsPreserved": true
+          }
+        }
+      ],
+      "partialStateCount": 0,
+      "wrongOutcomeCount": 0,
+      "preOrPostStateOnly": true,
+      "forcedTerminationAllExternal": true,
+      "exactRowsHashBefore": "a18ed9147612d274347f1bd2d58b5e075e993786f9fd386b4ddbc3609b233468",
+      "interpretation": "Every external kill must recover either the fully dormant pre-retirement object/control state or the fully committed post-retirement state; mixed schema/control/report/data states are failure."
+    },
     "recovery": {
       "processLockReacquired": true,
       "journalMode": "wal",
       "synchronous": 2,
       "walPresentAfterKill": true,
-      "walBytesAfterKill": 210152,
+      "walBytesAfterKill": 955872,
       "integrityCheck": "ok",
       "foreignKeyViolations": 0,
       "allCommittedBatchesComplete": true,
       "exactMinorTotalsConsistent": true,
+      "stockProjectionConsistent": true,
+      "stockProjectionRows": [
+        {
+          "item_id": 1,
+          "location_id": 1,
+          "qty": 360,
+          "movement_highwater_id": 120
+        }
+      ],
+      "stockRecomputedRows": [
+        {
+          "item_id": 1,
+          "location_id": 1,
+          "qty": 360,
+          "movement_highwater_id": 120
+        }
+      ],
       "batchGroups": [
         {
           "batchId": 1,

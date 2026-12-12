@@ -3,6 +3,8 @@ import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { applyMigrations } from './schema.ts';
 import { rowEvidenceHash, sha256Canonical, tableExists, userVersion } from './exact-money-conversion.ts';
 import { EXACT_MONEY_EM7_SCHEMA_VERSION } from './exact-money-em7-migration.ts';
+import { validateExactMoneyCanonicalPreconditions, type ExactMoneyCanonicalEvidence, type ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
+import type { ExactMoneyArtifactReference } from './exact-money-precondition-artifacts.ts';
 import { EXACT_MONEY_PAYLOAD_VERSION, canonicalJson } from '../lib/canonical-json.ts';
 import { assertSqliteInt64Range } from '../lib/sqlite-bigint.ts';
 import { assertCanonicalApprovalPayload } from '../identity/approvals.ts';
@@ -10,20 +12,12 @@ import { assertCanonicalApprovalPayload } from '../identity/approvals.ts';
 export const EXACT_MONEY_EM8_SCHEMA_VERSION = 903;
 export const EXACT_MONEY_EM8_SLICE_ID = 'em8';
 
-export interface ExactMoneyEm8PreconditionEvidence {
-  readonly verifiedBackupId: string;
-  readonly restoreDrillVerificationId: number;
-  readonly semanticSnapshotHash: string;
-  readonly maintenanceWindowAttestationHash: string;
-  readonly stoppedProcessListHash: string;
-  readonly twoProcessWriterRehearsalHash: string;
-  readonly continuityProcedureHash: string;
-  readonly ownerDowntimeAcceptanceHash: string;
-  readonly serialIntegrationLockHash: string;
-  readonly activePolicyRulesExportHash: string;
-  readonly pendingApprovalsExportHash: string;
-  readonly customerCreditExportReviewHash: string;
-  readonly customerCreditDigitPreservationCertificationHash: string;
+export interface ExactMoneyEm8PreconditionEvidence extends ExactMoneyCanonicalEvidence<ExactMoneyCoreExecutionArtifacts & {
+  readonly activePolicyRulesExport?: ExactMoneyArtifactReference;
+  readonly pendingApprovalsExport?: ExactMoneyArtifactReference;
+  readonly customerCreditExportReview?: ExactMoneyArtifactReference;
+  readonly customerCreditDigitPreservationCertification?: ExactMoneyArtifactReference;
+}> {
   readonly em7ReportHash: string;
 }
 
@@ -96,11 +90,6 @@ export class ExactMoneyEm8MigrationError extends Error {
 type Row = Record<string, unknown>;
 type TableName = ExactMoneyEm8TableProof['table'];
 
-const PRECONDITION_HASH_KEYS = [
-  'semanticSnapshotHash','maintenanceWindowAttestationHash','stoppedProcessListHash','twoProcessWriterRehearsalHash',
-  'continuityProcedureHash','ownerDowntimeAcceptanceHash','serialIntegrationLockHash','activePolicyRulesExportHash',
-  'pendingApprovalsExportHash','customerCreditExportReviewHash','customerCreditDigitPreservationCertificationHash','em7ReportHash',
-] as const;
 
 function fail(message: string): never {
   throw new ExactMoneyEm8MigrationError(message);
@@ -112,21 +101,26 @@ function selectRows(db: DatabaseSync, sql: string, ...params: readonly SQLInputV
   return statement.all(...params) as unknown as Row[];
 }
 
-function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm8PreconditionEvidence | undefined): string {
+function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm8PreconditionEvidence | undefined, actor: string, process: string): string {
   if (evidence === undefined) fail('EM-8 D7/D8/D5 precondition evidence is required before any destructive-schema DDL');
-  for (const key of PRECONDITION_HASH_KEYS) {
-    if (!/^[a-f0-9]{64}$/.test(evidence[key])) fail(`EM-8 precondition evidence ${key} must be a sha256 hex artifact hash`);
-  }
-  const backup = db.prepare('SELECT status, authenticity_status FROM backup_inventory WHERE id=?').get(evidence.verifiedBackupId) as { status: string; authenticity_status: string } | undefined;
-  if (!backup || backup.status !== 'verified' || backup.authenticity_status !== 'verified') fail('EM-8 D8 precondition failed: verified authentic backup evidence is missing');
-  const drill = db.prepare("SELECT result FROM backup_verifications WHERE id=? AND backup_id=? AND verification_kind='restore_file_drill'").get(evidence.restoreDrillVerificationId, evidence.verifiedBackupId) as { result: string } | undefined;
-  if (!drill || drill.result !== 'pass') fail('EM-8 D8 precondition failed: passing restore-file drill evidence is missing');
   const em7 = db.prepare("SELECT report_hash,rejected_row_count,schema_version_after FROM exact_money_migration_reports WHERE slice_id='em7'").get() as { report_hash: string; rejected_row_count: number|bigint; schema_version_after: number|bigint } | undefined;
   if (!em7) fail('EM-8 precondition failed: EM-7 migration report is missing');
   if (Number(em7.schema_version_after) !== EXACT_MONEY_EM7_SCHEMA_VERSION) fail('EM-8 precondition failed: EM-7 report is not hash-locked at lane-local schema 902');
   if (Number(em7.rejected_row_count) !== 0) fail('EM-8 precondition failed: EM-7 rejected rows require owner cleansing');
   if (em7.report_hash !== evidence.em7ReportHash) fail('EM-8 precondition failed: supplied EM-7 report hash does not match the hash-locked migration report');
-  return sha256Canonical(evidence);
+  try {
+    return validateExactMoneyCanonicalPreconditions(db, {
+      slice: 'EM-8', actor, process, schemaVersion: EXACT_MONEY_EM7_SCHEMA_VERSION, predecessorReportHash: evidence.em7ReportHash, evidence,
+      extraArtifactKinds: {
+        activePolicyRulesExport: 'active_policy_rules_export',
+        pendingApprovalsExport: 'pending_approvals_export',
+        customerCreditExportReview: 'customer_credit_export_review',
+        customerCreditDigitPreservationCertification: 'customer_credit_digit_preservation_certification',
+      },
+    });
+  } catch (error) {
+    fail(error instanceof Error ? error.message : 'EM-8 canonical precondition evidence is invalid');
+  }
 }
 
 function canonicalNonnegativeIntegerText(value: string): bigint {
@@ -531,7 +525,7 @@ export function runExactMoneyEm8Migration(db: DatabaseSync, options: ExactMoneyE
   const before = userVersion(db);
   if (before !== EXACT_MONEY_EM7_SCHEMA_VERSION) throw new ExactMoneyEm8MigrationError(`EM-8 requires hash-locked EM-7 lane-local schema ${EXACT_MONEY_EM7_SCHEMA_VERSION}; current schema is ${before}`);
   if (tableExists(db, 'exact_money_em8_policy_threshold_mappings')) throw new ExactMoneyEm8MigrationError('EM-8 capability has already been applied; refusing non-idempotent destructive rebuild');
-  const preconditionEvidenceHash = validatePreconditions(db, options.preconditions);
+  const preconditionEvidenceHash = validatePreconditions(db, options.preconditions, options.actor, options.process);
   const mappings = validateMappings(db, options.policyMappings);
   const transitions = validateApprovalTransitions(db, options.approvalTransitions);
   const credit = {

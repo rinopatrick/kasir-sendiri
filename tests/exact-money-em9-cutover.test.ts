@@ -15,61 +15,26 @@ import { postPurchase, postTransfer } from '../src/posting.ts';
 import { createDeliveryWithOutbox } from '../src/receivable-reminders/store.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { postingActorContext } from './helpers/posting-actor-context.ts';
-import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
+import { activateEm9, migrateThroughEm8 } from './helpers/exact-money-chain.ts';
 
-const HASHES = {
-  semanticSnapshotHash: 'a'.repeat(64),
-  maintenanceWindowAttestationHash: 'b'.repeat(64),
-  stoppedProcessListHash: 'c'.repeat(64),
-  twoProcessWriterRehearsalHash: 'd'.repeat(64),
-  continuityProcedureHash: 'e'.repeat(64),
-  ownerDowntimeAcceptanceHash: 'f'.repeat(64),
-  serialIntegrationLockHash: '0'.repeat(64),
-} as const;
 
 function userVersion(db: DatabaseSync): number {
   return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
 }
 
-function seedBackupEvidence(db: DatabaseSync, prefix: string, id: number) {
-  db.prepare("INSERT OR IGNORE INTO installation_identity(id,installation_id) VALUES (1,'em9-install')").run();
-  db.prepare(`INSERT INTO backup_inventory(id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status)
-    VALUES ('${prefix}-backup','em9-install','2026-01-06T00:00:00.000Z','em9-owner','pre_update','verified','test','19','pre.sqlite','${'1'.repeat(64)}',1,'{}','manifest.json','${'2'.repeat(64)}','verified')`).run();
-  db.prepare(`INSERT INTO backup_verifications(id,backup_id,verified_at,actor_user_id,verification_kind,integrity_ok,foreign_key_ok,installation_match,schema_version,semantic_counts_json,result)
-    VALUES (${id},'${prefix}-backup','2026-01-06T00:00:00.000Z','em9-owner','restore_file_drill',1,1,1,19,'{}','pass')`).run();
-  return { verifiedBackupId: `${prefix}-backup`, restoreDrillVerificationId: id, ...HASHES };
-}
 
 function migrateThroughEm7(db: DatabaseSync): string {
   buildExactMoneyPreMigrationFixture(db);
-  runExactMoneyEm6Migration(db, { actor: 'em6-test', process: 'node-test', preconditions: seedBackupEvidence(db, 'em6', 61) });
-  const em6 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string };
-  const em7Evidence = seedEm7CanonicalExecutionEvidence(db, [], 'em9-install');
-  try {
-    runExactMoneyEm7Migration(db, {
-      actor: 'em7-test',
-      process: 'node-test',
-      preconditions: { ...em7Evidence.evidence, em6ReportHash: em6.report_hash },
-    });
-  } finally {
-    em7Evidence.cleanup();
-  }
-  const em7 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em7'").get() as { report_hash: string };
-  return em7.report_hash;
+  return migrateThroughEm8(db, 'em9-install', 'em9test', 610).em8ReportHash;
 }
 
 function migrationOptions(db: DatabaseSync) {
-  const em7ReportHash = migrateThroughEm7(db);
-  return { actor: 'em9-test', process: 'node-test', em7ReportHash };
+  const em8ReportHash = migrateThroughEm7(db);
+  return { actor: 'em9-test', process: 'node-test', em8ReportHash };
 }
 
-function activate(db: DatabaseSync, em7ReportHash: string) {
-  if (userVersion(db) === 902) runExactMoneyEm9CutoverMigration(db, { actor: 'em9-test', process: 'node-test', em7ReportHash });
-  return activateExactMoneyAuthority(db, {
-    actor: 'em9-test',
-    process: 'node-test',
-    preconditions: { ...seedBackupEvidence(db, 'em9', 63), em7ReportHash },
-  });
+function activate(db: DatabaseSync, em8ReportHash: string) {
+  return activateEm9(db, 'em9-install', 'em9test', 613, em8ReportHash);
 }
 
 function bigintRow(db: DatabaseSync, sql: string, ...params: Array<string | number>): Record<string, unknown> {
@@ -83,13 +48,15 @@ function bigintRow(db: DatabaseSync, sql: string, ...params: Array<string | numb
 test('EM-9 lane-local migration is explicit, dormant, and activation requires D7/D8 evidence', () => {
   const db = new DatabaseSync(':memory:');
   const options = migrationOptions(db);
+  assert.throws(() => runExactMoneyEm9CutoverMigration(db, { ...options, em8ReportHash: '8'.repeat(64) }), /EM-8 report hash/i);
+  assert.equal(userVersion(db), 903);
   runExactMoneyEm9CutoverMigration(db, options);
-  assert.equal(EXACT_MONEY_EM9_SCHEMA_VERSION, 903);
+  assert.equal(EXACT_MONEY_EM9_SCHEMA_VERSION, 904);
   assert.equal(userVersion(db), EXACT_MONEY_EM9_SCHEMA_VERSION);
   assert.equal(isExactMoneyAuthorityActive(db), false);
   assert.throws(() => activateExactMoneyAuthority(db, { actor: 'em9-test', process: 'node-test' }), /precondition evidence/i);
   assert.equal(isExactMoneyAuthorityActive(db), false);
-  const report = activate(db, options.em7ReportHash);
+  const report = activate(db, options.em8ReportHash);
   assert.equal(report.status, 'active');
   assert.equal(isExactMoneyAuthorityActive(db), true);
   assert.match(report.checksum, /^[a-f0-9]{64}$/);
@@ -98,8 +65,8 @@ test('EM-9 lane-local migration is explicit, dormant, and activation requires D7
 
 test('active exact authority writes complete exact sale document, allocation, movement, and fraud evidence', () => {
   const db = new DatabaseSync(':memory:');
-  const em7ReportHash = migrateThroughEm7(db);
-  activate(db, em7ReportHash);
+  const em8ReportHash = migrateThroughEm7(db);
+  activate(db, em8ReportHash);
   const cashier = testActor(['sale.create'], { id: 'em9-owner', deviceId: 'em0-device', sessionId: 'em9-session' });
   const result = postSaleDocument(db, {
     locationId: 1,
@@ -135,8 +102,8 @@ test('active exact authority writes complete exact sale document, allocation, mo
 
 test('active exact authority uses exact quantity/cost for purchase and transfer writer pairs', () => {
   const db = new DatabaseSync(':memory:');
-  const em7ReportHash = migrateThroughEm7(db);
-  activate(db, em7ReportHash);
+  const em8ReportHash = migrateThroughEm7(db);
+  activate(db, em8ReportHash);
   const owner = testActor(['inventory.purchase.create', 'inventory.transfer.create'], { id: 'em9-owner' });
   const purchase = postPurchase(db, {
     itemId: 2, locationId: 2, qty: 1.5, unitCost: 100.25, actor: owner,
@@ -160,8 +127,8 @@ test('active exact authority uses exact quantity/cost for purchase and transfer 
 
 test('active exact authority writes exact drawer open/close facts plus exact legacy shadows', () => {
   const db = new DatabaseSync(':memory:');
-  const em7ReportHash = migrateThroughEm7(db);
-  activate(db, em7ReportHash);
+  const em8ReportHash = migrateThroughEm7(db);
+  activate(db, em8ReportHash);
   const actor = testActor(['drawer.close'], { id: 'em9-owner', deviceId: 'em9-drawer-device' });
   const opened = openDrawerSession(db, {
     locationId: 2,
@@ -194,8 +161,8 @@ test('active exact authority writes exact drawer open/close facts plus exact leg
 
 test('active exact authority writes reminder outbox amount_minor as authority and legacy amount only as agreeing shadow', () => {
   const db = new DatabaseSync(':memory:');
-  const em7ReportHash = migrateThroughEm7(db);
-  activate(db, em7ReportHash);
+  const em8ReportHash = migrateThroughEm7(db);
+  activate(db, em8ReportHash);
   const delivery = createDeliveryWithOutbox(db, {
     recipientId: 'em0-recipient',
     channel: 'in_app',

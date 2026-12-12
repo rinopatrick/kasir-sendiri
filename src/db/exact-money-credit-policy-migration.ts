@@ -525,23 +525,26 @@ export function runExactMoneyEm8Migration(db: DatabaseSync, options: ExactMoneyE
   const before = userVersion(db);
   if (before !== EXACT_MONEY_EM7_SCHEMA_VERSION) throw new ExactMoneyEm8MigrationError(`EM-8 requires hash-locked EM-7 lane-local schema ${EXACT_MONEY_EM7_SCHEMA_VERSION}; current schema is ${before}`);
   if (tableExists(db, 'exact_money_em8_policy_threshold_mappings')) throw new ExactMoneyEm8MigrationError('EM-8 capability has already been applied; refusing non-idempotent destructive rebuild');
-  const preconditionEvidenceHash = validatePreconditions(db, options.preconditions, options.actor, options.process);
-  const mappings = validateMappings(db, options.policyMappings);
-  const transitions = validateApprovalTransitions(db, options.approvalTransitions);
-  const credit = {
-    customer_credit_global_policy: readCreditTable(db, 'customer_credit_global_policy', 'id'),
-    customer_credit_tier_policies: readCreditTable(db, 'customer_credit_tier_policies', 'tier_id'),
-    customer_credit_policies: readCreditTable(db, 'customer_credit_policies', 'customer_id'),
-    customer_credit_evaluations: readCreditTable(db, 'customer_credit_evaluations', 'id'),
-  } as const;
   let migrationReport: ExactMoneyEm8Report | undefined;
   applyMigrations(db, EXACT_MONEY_EM8_SCHEMA_VERSION, {
     typeScriptMigrations: [{
       version: EXACT_MONEY_EM8_SCHEMA_VERSION,
       label: 'v903-exact-money-em8-lane-local',
       apply: (migrationDb) => {
+        const transactionBefore = userVersion(migrationDb);
+        if (transactionBefore !== EXACT_MONEY_EM7_SCHEMA_VERSION) throw new ExactMoneyEm8MigrationError(`EM-8 requires hash-locked EM-7 lane-local schema ${EXACT_MONEY_EM7_SCHEMA_VERSION}; current schema is ${transactionBefore}`);
+        if (tableExists(migrationDb, 'exact_money_em8_policy_threshold_mappings')) throw new ExactMoneyEm8MigrationError('EM-8 capability has already been applied; refusing non-idempotent destructive rebuild');
+        const preconditionEvidenceHash = validatePreconditions(migrationDb, options.preconditions, options.actor, options.process);
+        const mappings = validateMappings(migrationDb, options.policyMappings);
+        const transitions = validateApprovalTransitions(migrationDb, options.approvalTransitions);
+        const credit = {
+          customer_credit_global_policy: readCreditTable(migrationDb, 'customer_credit_global_policy', 'id'),
+          customer_credit_tier_policies: readCreditTable(migrationDb, 'customer_credit_tier_policies', 'tier_id'),
+          customer_credit_policies: readCreditTable(migrationDb, 'customer_credit_policies', 'customer_id'),
+          customer_credit_evaluations: readCreditTable(migrationDb, 'customer_credit_evaluations', 'id'),
+        } as const;
         migrationReport = applyEm8(migrationDb, {
-          before,
+          before: transactionBefore,
           preconditionEvidenceHash,
           actor: options.actor,
           process: options.process,

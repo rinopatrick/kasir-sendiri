@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
@@ -226,6 +229,56 @@ test('pre-migration amount context rejects JS number and preserves exact bigint/
   assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: '900719925474099312' }).decision, 'allow');
   assert.equal(evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 900719925474099313n }).decision, 'require-approval');
   assert.throws(() => evaluateActionPolicy(db, actor, 'sale.price_override', { locationId: 1, amountMinor: 1 as never }), /amountMinor/);
+});
+
+
+test('EM-8 re-reads customer credit rows inside write exclusion when a writer commits before BEGIN IMMEDIATE', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-em8-credit-toctou-'));
+  const dbPath = join(dir, 'fixture.sqlite');
+  const db = new DatabaseSync(dbPath);
+  let injectedWriterCommit = false;
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    insertReissuableApproval(db);
+    const migrationOptions = options(db, throughEm7(db));
+    const originalExec = db.exec.bind(db);
+    Object.defineProperty(db, 'exec', {
+      configurable: true,
+      writable: true,
+      value: (sql: string) => {
+        if (!injectedWriterCommit && sql.trim().toUpperCase() === 'BEGIN IMMEDIATE') {
+          injectedWriterCommit = true;
+          const writer = new DatabaseSync(dbPath);
+          try {
+            writer.exec('BEGIN IMMEDIATE');
+            writer.prepare("UPDATE customer_credit_policies SET max_outstanding_amount_minor='60000000' WHERE customer_id='CUST-EM0-OPEN'").run();
+            writer.exec('COMMIT');
+          } finally {
+            writer.close();
+          }
+        }
+        return originalExec(sql);
+      },
+    });
+
+    let migrationError: unknown;
+    try {
+      runExactMoneyEm8Migration(db, migrationOptions);
+    } catch (error) {
+      migrationError = error;
+    }
+    assert.equal(injectedWriterCommit, true, 'race harness must commit the writer before the migration write epoch is acquired');
+    assert.ok(migrationError instanceof ExactMoneyEm8MigrationError, 'migration must fail closed when the write-exclusion epoch observes a changed semantic snapshot');
+    assert.match((migrationError as Error).message, /semantic snapshot|live pre-rebuild database/i);
+    assert.equal(version(db), 902, 'failed EM-8 must roll back instead of committing a stale destructive rebuild');
+    const durable = one(db, "SELECT max_outstanding_amount_minor FROM customer_credit_policies WHERE customer_id='CUST-EM0-OPEN'");
+    assert.equal(durable.max_outstanding_amount_minor, '60000000', 'the committed writer value must survive instead of being overwritten by a stale rebuild');
+    assert.equal(typeOf(db, 'customer_credit_policies', 'max_outstanding_amount_minor'), 'TEXT');
+    assert.equal(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='exact_money_em8_policy_threshold_mappings'").get(), undefined);
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 25 });
+  }
 });
 
 

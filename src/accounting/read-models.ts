@@ -35,6 +35,11 @@ export interface ReportPeriodFilter {
   locationId?: number;
 }
 
+export interface TrialBalanceFilter extends ReportPeriodFilter {
+  // Backward-compatible alias for `to`; supplying both with different dates is rejected as ambiguous.
+  asOf?: string;
+}
+
 export interface AsOfFilter {
   asOf?: string;
   to?: string;
@@ -402,6 +407,119 @@ function accounts(db: DatabaseSync): AccountRow[] {
   return db.prepare('SELECT id, code, name, type, normal_balance, active FROM accounting_accounts ORDER BY code').all() as unknown as AccountRow[];
 }
 
+export interface ReportAggregateQuery {
+  sql: string;
+  params: readonly unknown[];
+}
+
+interface ReportAggregateOptions {
+  locationId: number | null;
+  from?: string;
+  to?: string;
+}
+
+function aggregateConditions(options: ReportAggregateOptions): { conditions: string[]; params: unknown[] } {
+  const conditions: string[] = [];
+  const params: unknown[] = [];
+  if (options.locationId !== null) { conditions.push('l.location_id = ?'); params.push(options.locationId); }
+  if (options.from !== undefined) { conditions.push('e.document_date >= ?'); params.push(options.from); }
+  if (options.to !== undefined) { conditions.push('e.document_date <= ?'); params.push(options.to); }
+  return { conditions, params };
+}
+
+function aggregateWhere(options: ReportAggregateOptions): { where: string; params: unknown[]; conditions: string[] } {
+  const filter = aggregateConditions(options);
+  return { where: filter.conditions.length > 0 ? `WHERE ${filter.conditions.join(' AND ')}` : '', params: filter.params, conditions: filter.conditions };
+}
+
+export function buildTrialBalanceAggregateQuery(options: ReportAggregateOptions): ReportAggregateQuery {
+  const filter = aggregateWhere(options);
+  return {
+    sql: `
+      SELECT l.account_id,
+        SUM(l.debit_minor) AS debit_minor,
+        SUM(l.credit_minor) AS credit_minor
+      FROM accounting_journal_lines l
+      JOIN accounting_journal_entries e ON e.id = l.journal_id
+      ${filter.where}
+      GROUP BY l.account_id
+    `,
+    params: filter.params,
+  };
+}
+
+export function buildIncomeStatementAggregateQuery(options: ReportAggregateOptions): ReportAggregateQuery {
+  const filter = aggregateWhere(options);
+  const types = ['revenue', 'contra_revenue', 'expense', 'income'];
+  const conditions = [
+    'l.account_id = a.id',
+    'e.id = l.journal_id',
+    ...filter.conditions,
+    `a.type IN (${types.map(() => '?').join(',')})`,
+  ];
+  return {
+    sql: `
+      SELECT l.account_id,
+        a.code AS account_code,
+        a.name AS account_name,
+        a.type AS account_type,
+        SUM(l.debit_minor) AS debit_minor,
+        SUM(l.credit_minor) AS credit_minor
+      FROM accounting_accounts a
+      CROSS JOIN accounting_journal_lines l
+      CROSS JOIN accounting_journal_entries e
+      WHERE ${conditions.join(' AND ')}
+      GROUP BY a.id
+    `,
+    params: [...filter.params, ...types],
+  };
+}
+
+function exactIntegerColumn(value: unknown, name: string): bigint {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
+  throw new TypeError(`${name} aggregate is not an exact integer`);
+}
+
+function trialBalanceAggregates(db: DatabaseSync, options: ReportAggregateOptions): Map<number, { debit: bigint; credit: bigint }> {
+  const query = buildTrialBalanceAggregateQuery(options);
+  const statement = db.prepare(query.sql);
+  statement.setReadBigInts(true);
+  const rows = statement.all(...query.params as never[]) as Array<Record<string, unknown>>;
+  const aggregates = new Map<number, { debit: bigint; credit: bigint }>();
+  for (const row of rows) {
+    aggregates.set(Number(row.account_id), {
+      debit: exactIntegerColumn(row.debit_minor, 'debit_minor'),
+      credit: exactIntegerColumn(row.credit_minor, 'credit_minor'),
+    });
+  }
+  return aggregates;
+}
+
+interface IncomeStatementAggregate {
+  accountId: number;
+  accountCode: string;
+  accountName: string;
+  accountType: string;
+  debit: bigint;
+  credit: bigint;
+}
+
+function incomeStatementAggregates(db: DatabaseSync, options: ReportAggregateOptions): IncomeStatementAggregate[] {
+  const query = buildIncomeStatementAggregateQuery(options);
+  const statement = db.prepare(query.sql);
+  statement.setReadBigInts(true);
+  const rows = statement.all(...query.params as never[]) as Array<Record<string, unknown>>;
+  return rows.map((row) => ({
+    accountId: Number(row.account_id),
+    accountCode: String(row.account_code),
+    accountName: String(row.account_name),
+    accountType: String(row.account_type),
+    debit: exactIntegerColumn(row.debit_minor, 'debit_minor'),
+    credit: exactIntegerColumn(row.credit_minor, 'credit_minor'),
+  }));
+}
+
 function financialLines(db: DatabaseSync, options: {
   locationId: number | null;
   from?: string;
@@ -446,18 +564,17 @@ function financialLines(db: DatabaseSync, options: {
   })) as unknown as FinancialLineRow[];
 }
 
-export function trialBalance(db: DatabaseSync, actor: ActorContext, filter: ReportPeriodFilter) {
-  assertFilterDates(filter);
+function trialBalanceUpperBound(filter: TrialBalanceFilter): string | undefined {
+  if (filter.to !== undefined && filter.asOf !== undefined && filter.to !== filter.asOf) throw new TypeError('asOf and to conflict');
+  return filter.to ?? filter.asOf;
+}
+
+export function trialBalance(db: DatabaseSync, actor: ActorContext, filter: TrialBalanceFilter) {
+  const to = trialBalanceUpperBound(filter);
+  assertFilterDates({ from: filter.from, to });
   assertPositiveInteger(filter.locationId, 'locationId');
   const locationId = reportLocation(db, actor, filter.locationId);
-  const rows = financialLines(db, { locationId, from: filter.from, to: filter.to });
-  const movement = new Map<number, { debit: bigint; credit: bigint }>();
-  for (const row of rows) {
-    const current = movement.get(row.account_id) ?? { debit: 0n, credit: 0n };
-    current.debit += row.debit_minor;
-    current.credit += row.credit_minor;
-    movement.set(row.account_id, current);
-  }
+  const movement = trialBalanceAggregates(db, { locationId, from: filter.from, to });
   const reportRows = accounts(db).filter((account) => Number(account.active) === 1).map((account) => {
     const sums = movement.get(Number(account.id)) ?? { debit: 0n, credit: 0n };
     return {
@@ -476,7 +593,7 @@ export function trialBalance(db: DatabaseSync, actor: ActorContext, filter: Repo
     credit: sum.credit + BigInt(row.creditMinor),
   }), { debit: 0n, credit: 0n });
   return {
-    filter: { from: filter.from ?? null, to: filter.to ?? null, locationId },
+    filter: { from: filter.from ?? null, to: to ?? null, locationId },
     locationName: locationName(db, locationId),
     rows: reportRows,
     totals: { debitMinor: apiMinor(totals.debit), creditMinor: apiMinor(totals.credit), balanced: totals.debit === totals.credit },
@@ -548,8 +665,7 @@ function profitLossAmount(debit: bigint, credit: bigint, accountType: string): b
 export function incomeStatement(db: DatabaseSync, actor: ActorContext, filter: ReportPeriodFilter) {
   assertFilterDates(filter);
   const locationId = reportLocation(db, actor, filter.locationId);
-  const rows = financialLines(db, { locationId, from: filter.from, to: filter.to, types: ['revenue', 'contra_revenue', 'expense', 'income'] });
-  const grouped = sumByAccount(rows);
+  const aggregates = incomeStatementAggregates(db, { locationId, from: filter.from, to: filter.to });
   const sections = {
     revenue: [] as Array<Record<string, string | number>>,
     contraRevenue: [] as Array<Record<string, string | number>>,
@@ -560,19 +676,25 @@ export function incomeStatement(db: DatabaseSync, actor: ActorContext, filter: R
   let contraRevenue = 0n;
   let expense = 0n;
   let otherIncome = 0n;
-  for (const [accountId, sums] of grouped) {
-    const amount = profitLossAmount(sums.debit, sums.credit, sums.row.account_type);
+  for (const sums of aggregates) {
+    const amount = profitLossAmount(sums.debit, sums.credit, sums.accountType);
     const row = {
-      accountId,
-      accountCode: sums.row.account_code,
-      accountName: sums.row.account_name,
+      accountId: sums.accountId,
+      accountCode: sums.accountCode,
+      accountName: sums.accountName,
       amountMinor: apiMinor(amount),
     };
-    if (sums.row.account_type === 'revenue') { sections.revenue.push(row); grossRevenue += amount; }
-    else if (sums.row.account_type === 'contra_revenue') { sections.contraRevenue.push(row); contraRevenue += amount; }
-    else if (sums.row.account_type === 'expense') { sections.expense.push(row); expense += amount; }
+    if (sums.accountType === 'revenue') { sections.revenue.push(row); grossRevenue += amount; }
+    else if (sums.accountType === 'contra_revenue') { sections.contraRevenue.push(row); contraRevenue += amount; }
+    else if (sums.accountType === 'expense') { sections.expense.push(row); expense += amount; }
     else { sections.income.push(row); otherIncome += amount; }
   }
+  const byAccountCode = (left: Record<string, string | number>, right: Record<string, string | number>) =>
+    String(left.accountCode).localeCompare(String(right.accountCode));
+  sections.revenue.sort(byAccountCode);
+  sections.contraRevenue.sort(byAccountCode);
+  sections.expense.sort(byAccountCode);
+  sections.income.sort(byAccountCode);
   const netRevenue = grossRevenue - contraRevenue;
   const netIncome = netRevenue + otherIncome - expense;
   return {

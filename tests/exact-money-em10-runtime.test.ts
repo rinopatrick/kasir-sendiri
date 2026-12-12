@@ -9,6 +9,7 @@ import { executeExactMoneyEm10Retirement, runExactMoneyEm10RetirementMigration }
 import { postPurchase, postTransfer } from '../src/posting.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { postingActorContext } from './helpers/posting-actor-context.ts';
+import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
 
 const HASHES = {
   semanticSnapshotHash: 'a'.repeat(64),
@@ -34,7 +35,12 @@ function retiredDb(): DatabaseSync {
   buildExactMoneyPreMigrationFixture(db);
   runExactMoneyEm6Migration(db, { actor: 'em6-test', process: 'node-test', preconditions: seedBackupEvidence(db, 'runtime-em6', 701) });
   const em6 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string };
-  runExactMoneyEm7Migration(db, { actor: 'em7-test', process: 'node-test', preconditions: { ...seedBackupEvidence(db, 'runtime-em7', 702), em6ReportHash: em6.report_hash } });
+  const em7Evidence = seedEm7CanonicalExecutionEvidence(db, [], 'em10-runtime-install');
+  try {
+    runExactMoneyEm7Migration(db, { actor: 'em7-test', process: 'node-test', preconditions: { ...em7Evidence.evidence, em6ReportHash: em6.report_hash } });
+  } finally {
+    em7Evidence.cleanup();
+  }
   const em7 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em7'").get() as { report_hash: string };
   runExactMoneyEm9CutoverMigration(db, { actor: 'em9-test', process: 'node-test', em7ReportHash: em7.report_hash });
   const activation = activateExactMoneyAuthority(db, { actor: 'em9-test', process: 'node-test', preconditions: { ...seedBackupEvidence(db, 'runtime-em9', 703), em7ReportHash: em7.report_hash } });

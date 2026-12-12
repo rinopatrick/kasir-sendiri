@@ -161,20 +161,24 @@ export function activateExactMoneyAuthority(db: DatabaseSync, options: {
   if (userVersion(db) !== EXACT_MONEY_EM9_SCHEMA_VERSION) throw new ExactMoneyEm9CutoverError(`EM-9 activation requires lane-local cutover schema ${EXACT_MONEY_EM9_SCHEMA_VERSION}`);
   if (!tableExists(db, 'exact_money_cutover_states')) throw new ExactMoneyEm9CutoverError('EM-9 cutover state table missing');
   if (isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm9CutoverError('EM-9 exact authority is already active');
-  const preconditionEvidenceHash = validateActivationPreconditions(db, options.preconditions, options.actor, options.process);
-  const writerMatrixHash = sha256Canonical(WRITER_MATRIX);
-  const em8ReportHash = options.preconditions?.em8ReportHash ?? '0'.repeat(64);
-  const report = finishReport({
-    formatVersion: 1,
-    sliceId: 'em9',
-    laneLocalSchemaVersion: EXACT_MONEY_EM9_SCHEMA_VERSION,
-    status: 'active',
-    writerMatrixHash,
-    preconditionEvidenceHash,
-    em8ReportHash,
-  });
+  let activationReport: ExactMoneyEm9ActivationReport | undefined;
   db.exec('BEGIN IMMEDIATE');
   try {
+    if (userVersion(db) !== EXACT_MONEY_EM9_SCHEMA_VERSION) throw new ExactMoneyEm9CutoverError(`EM-9 activation requires lane-local cutover schema ${EXACT_MONEY_EM9_SCHEMA_VERSION}`);
+    if (!tableExists(db, 'exact_money_cutover_states')) throw new ExactMoneyEm9CutoverError('EM-9 cutover state table missing');
+    if (isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm9CutoverError('EM-9 exact authority is already active');
+    const preconditionEvidenceHash = validateActivationPreconditions(db, options.preconditions, options.actor, options.process);
+    const writerMatrixHash = sha256Canonical(WRITER_MATRIX);
+    const em8ReportHash = options.preconditions?.em8ReportHash ?? '0'.repeat(64);
+    const report = finishReport({
+      formatVersion: 1,
+      sliceId: 'em9',
+      laneLocalSchemaVersion: EXACT_MONEY_EM9_SCHEMA_VERSION,
+      status: 'active',
+      writerMatrixHash,
+      preconditionEvidenceHash,
+      em8ReportHash,
+    });
     db.prepare(`INSERT INTO exact_money_em9_activation_reports(report_hash,em8_report_hash,writer_matrix_hash,precondition_evidence_hash,actor,process)
       VALUES (?,?,?,?,?,?)`).run(report.checksum, report.em8ReportHash, writerMatrixHash, preconditionEvidenceHash, options.actor, options.process);
     db.prepare(`UPDATE exact_money_cutover_states
@@ -182,9 +186,11 @@ export function activateExactMoneyAuthority(db: DatabaseSync, options: {
       WHERE authority_key=? AND status='dormant'`).run(preconditionEvidenceHash, report.checksum, options.actor, options.process, EXACT_MONEY_EM9_AUTHORITY_KEY);
     if (!isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm9CutoverError('EM-9 activation did not commit exact authority state');
     db.exec('COMMIT');
+    activationReport = report;
   } catch (error) {
     db.exec('ROLLBACK');
     throw error;
   }
-  return report;
+  if (activationReport === undefined) throw new ExactMoneyEm9CutoverError('EM-9 activation committed without producing report evidence');
+  return activationReport;
 }

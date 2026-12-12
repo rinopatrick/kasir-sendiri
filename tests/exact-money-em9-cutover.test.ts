@@ -1,11 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
 import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
 import { runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
 import {
   activateExactMoneyAuthority,
+  ExactMoneyEm9CutoverError,
   EXACT_MONEY_EM9_SCHEMA_VERSION,
   isExactMoneyAuthorityActive,
   runExactMoneyEm9CutoverMigration,
@@ -109,6 +113,63 @@ test('EM-9 activation rejects blocked continuity drill evidence before productio
   }
   db.close();
 });
+
+test('EM-9 revalidates activation preconditions inside write exclusion when a writer commits before BEGIN IMMEDIATE', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-em9-activation-toctou-'));
+  const dbPath = join(dir, 'fixture.sqlite');
+  const db = new DatabaseSync(dbPath);
+  let cleanup: (() => void) | undefined;
+  let injectedWriterCommit = false;
+  try {
+    const em8ReportHash = migrateThroughEm7(db);
+    runExactMoneyEm9CutoverMigration(db, { actor: 'em9-test', process: 'node-test', em8ReportHash });
+    const seed = seedCanonicalExecutionEvidence(db, {
+      installationId: 'em9-install', schemaVersion: 904, backupId: 'em9test-em9-backup', verificationId: 613,
+      actor: 'em9-test', process: 'node-test',
+    });
+    cleanup = seed.cleanup;
+    const originalExec = db.exec.bind(db);
+    Object.defineProperty(db, 'exec', {
+      configurable: true,
+      writable: true,
+      value: (sql: string) => {
+        if (!injectedWriterCommit && sql.trim().toUpperCase() === 'BEGIN IMMEDIATE') {
+          injectedWriterCommit = true;
+          const writer = new DatabaseSync(dbPath);
+          try {
+            writer.exec('BEGIN IMMEDIATE');
+            writer.prepare("UPDATE items SET name='em9 writer committed before activation epoch' WHERE id=1").run();
+            writer.exec('COMMIT');
+          } finally {
+            writer.close();
+          }
+        }
+        return originalExec(sql);
+      },
+    });
+
+    let activationError: unknown;
+    try {
+      activateExactMoneyAuthority(db, {
+        actor: 'em9-test', process: 'node-test',
+        preconditions: { ...seed.evidence, em8ReportHash },
+      });
+    } catch (error) {
+      activationError = error;
+    }
+    assert.equal(injectedWriterCommit, true, 'race harness must commit the writer before the activation write epoch is acquired');
+    assert.ok(activationError instanceof ExactMoneyEm9CutoverError, 'activation must fail closed when the write-exclusion epoch observes a changed semantic snapshot');
+    assert.match((activationError as Error).message, /semantic snapshot|live pre-rebuild database/i);
+    assert.equal(isExactMoneyAuthorityActive(db), false);
+    assert.equal((db.prepare('SELECT COUNT(*) c FROM exact_money_em9_activation_reports').get() as { c: number }).c, 0);
+    assert.equal((db.prepare('SELECT name FROM items WHERE id=1').get() as { name: string }).name, 'em9 writer committed before activation epoch');
+  } finally {
+    cleanup?.();
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 25 });
+  }
+});
+
 
 test('active exact authority writes complete exact sale document, allocation, movement, and fraud evidence', () => {
   const db = new DatabaseSync(':memory:');

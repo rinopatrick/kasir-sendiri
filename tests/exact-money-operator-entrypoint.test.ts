@@ -185,6 +185,7 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
 
     const em6Evidence = generate('em6');
     const em6ReportHash = withDb((db) => {
+      assertExactMoneyProductionEvidenceProvenance(em6Evidence.evidence.artifacts);
       runExactMoneyEm6Migration(db, {
         actor: 'em6-production', process: 'exact-money-operator-entrypoint-test', preconditions: em6Evidence.em6Preconditions as never,
       });
@@ -193,6 +194,7 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
 
     const em7Evidence = generate('em7');
     const em7ReportHash = withDb((db) => {
+      assertExactMoneyProductionEvidenceProvenance(em7Evidence.evidence.artifacts);
       runExactMoneyEm7Migration(db, {
         actor: ownerActor.userId,
         process: 'exact-money-operator-entrypoint-test',
@@ -206,6 +208,7 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
     assert.equal(pendingExport.body.rows.length > 0, true);
     assert.equal(pendingExport.body.rows.every((row) => row.status === 'pending'), true);
     const em8ReportHash = withDb((db) => {
+      assertExactMoneyProductionEvidenceProvenance(em8Evidence.evidence.artifacts);
       runExactMoneyEm8Migration(db, {
         actor: ownerActor.userId,
         process: 'exact-money-operator-entrypoint-test',
@@ -223,17 +226,21 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
       runExactMoneyEm9CutoverMigration(db, { actor: 'em9-production', process: 'exact-money-operator-entrypoint-test', em8ReportHash });
     });
     const em9Evidence = generate('em9');
-    const em9Activation = withDb((db) => activateExactMoneyAuthority(db, {
+    const em9Activation = withDb((db) => {
+      assertExactMoneyProductionEvidenceProvenance(em9Evidence.evidence.artifacts);
+      return activateExactMoneyAuthority(db, {
       actor: ownerActor.userId,
       process: 'exact-money-operator-entrypoint-test',
       preconditions: { ...em9Evidence.evidence, em8ReportHash },
-    }));
+      });
+    });
 
     withDb((db) => {
       runExactMoneyEm10RetirementMigration(db, { actor: 'em10-production', process: 'exact-money-operator-entrypoint-test', em9ActivationReportHash: em9Activation.checksum });
     });
     const em10Evidence = generate('em10');
     withDb((db) => {
+      assertExactMoneyProductionEvidenceProvenance(em10Evidence.evidence.artifacts);
       executeExactMoneyEm10Retirement(db, {
         actor: ownerActor.userId,
         process: 'exact-money-operator-entrypoint-test',

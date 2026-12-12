@@ -55,7 +55,7 @@ const GENERATOR = {
   id: 'exact-money-operator-entrypoint',
   formatVersion: 1,
   production: true,
-  boundary: 'PRODUCTION GATE: canonical migration validators currently prove artifact integrity/binding but do not enforce generator provenance because migration internals are outside R7-03 ownership. Before any production migration invocation, the release gate MUST call assertExactMoneyProductionEvidenceProvenance over the exact artifact set. Test helpers intentionally do not emit this metadata. Drill artifacts are separately produced by the isolated drill runner and are only indexed here.',
+  boundary: 'PRODUCTION GATE: canonical migration validators currently prove artifact integrity/binding but do not enforce generator provenance because migration internals are outside R7-03 ownership. Before any production migration invocation, the release gate MUST call assertExactMoneyProductionEvidenceProvenance over the exact artifact set. Test helpers intentionally do not emit this metadata. Drill artifacts are separately produced by an isolated drill lane and are only indexed here; this entrypoint never fabricates drill success and fails closed when genuine passing drill evidence is absent.',
 } as const;
 
 const EXPECTED_SCHEMA: Record<ExactMoneyOperatorSlice, number> = { em6: 23, em7: 901, em8: 902, em9: 904, em10: 905 };

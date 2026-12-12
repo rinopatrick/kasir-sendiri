@@ -1,0 +1,117 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
+import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
+import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
+import { runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
+import { runExactMoneyEm8Migration } from '../src/db/exact-money-credit-policy-migration.ts';
+import {
+  activateExactMoneyAuthority,
+  EXACT_MONEY_EM9_SCHEMA_VERSION,
+  runExactMoneyEm9CutoverMigration,
+} from '../src/db/exact-money-em9-cutover.ts';
+import {
+  EXACT_MONEY_EM10_SCHEMA_VERSION,
+  executeExactMoneyEm10Retirement,
+  isExactMoneyEm10RetirementComplete,
+  runExactMoneyEm10RetirementMigration,
+} from '../src/db/exact-money-em10-retirement.ts';
+
+const H = (hex: string) => hex.repeat(64 / hex.length);
+const COMMON = {
+  semanticSnapshotHash: H('a'), maintenanceWindowAttestationHash: H('b'), stoppedProcessListHash: H('c'),
+  twoProcessWriterRehearsalHash: H('d'), continuityProcedureHash: H('e'), ownerDowntimeAcceptanceHash: H('f'),
+  serialIntegrationLockHash: H('0'),
+} as const;
+
+function userVersion(db: DatabaseSync): number {
+  return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
+}
+
+function seedBackupEvidence(db: DatabaseSync, prefix: string, verificationId: number) {
+  db.prepare("INSERT OR IGNORE INTO installation_identity(id,installation_id) VALUES (1,'chain-install')").run();
+  db.prepare(`INSERT INTO backup_inventory(id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    `${prefix}-backup`, 'chain-install', '2026-01-08T00:00:00.000Z', 'em0-owner', 'pre_update', 'verified', 'test', '19',
+    'pre.sqlite', H('1'), 1, '{}', 'manifest.json', H('2'), 'verified',
+  );
+  db.prepare(`INSERT INTO backup_verifications(id,backup_id,verified_at,actor_user_id,verification_kind,integrity_ok,foreign_key_ok,installation_match,schema_version,semantic_counts_json,result)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
+    verificationId, `${prefix}-backup`, '2026-01-08T00:00:00.000Z', 'em0-owner', 'restore_file_drill', 1, 1, 1, 19, '{}', 'pass',
+  );
+  return { verifiedBackupId: `${prefix}-backup`, restoreDrillVerificationId: verificationId, ...COMMON };
+}
+
+function em8Options(db: DatabaseSync, em7ReportHash: string) {
+  return {
+    actor: 'em8-chain', process: 'node-test',
+    preconditions: {
+      ...seedBackupEvidence(db, 'em8-chain', 843),
+      activePolicyRulesExportHash: H('1'), pendingApprovalsExportHash: H('2'),
+      customerCreditExportReviewHash: H('3'), customerCreditDigitPreservationCertificationHash: H('4'),
+      em7ReportHash,
+    },
+    policyMappings: [
+      { ruleId: 'em0-auth-rule-approval', legacyText: '1000000', legacyInterpretation: 'digit preservation scale-2 sen', exactMinorValue: '1000000', actor: 'owner-certifier', evidenceHash: H('8'), approvalReference: 'owner-d4-1' },
+      { ruleId: 'em0-auth-rule-deny', legacyText: '5000000', legacyInterpretation: 'manual whole-rupiah to scale-2 mapping', exactMinorValue: '500000000', actor: 'owner-certifier', evidenceHash: H('9'), approvalReference: 'owner-d4-2' },
+    ],
+    approvalTransitions: [
+      { approvalId: 'em0-approval-pending', disposition: 'expire' as const, certificationHash: H('aa') },
+    ],
+  };
+}
+
+test('EM-6 through EM-10 execute sequentially on one file-backed database with coherent final state', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-em-chain-'));
+  const path = join(dir, 'chain.sqlite');
+  const db = new DatabaseSync(path);
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    runExactMoneyEm6Migration(db, { actor: 'em6-chain', process: 'node-test', preconditions: seedBackupEvidence(db, 'em6-chain', 861) });
+    const em6 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string };
+    const em7Evidence = seedEm7CanonicalExecutionEvidence(db, [], 'chain-install', 'em7-chain', 'node-test');
+    try {
+      runExactMoneyEm7Migration(db, { actor: 'em7-chain', process: 'node-test', preconditions: { ...em7Evidence.evidence, em6ReportHash: em6.report_hash } });
+    } finally {
+      em7Evidence.cleanup();
+    }
+    const em7 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em7'").get() as { report_hash: string };
+    runExactMoneyEm8Migration(db, em8Options(db, em7.report_hash));
+    assert.equal(userVersion(db), 903);
+
+    runExactMoneyEm9CutoverMigration(db, { actor: 'em9-chain', process: 'node-test', em7ReportHash: em7.report_hash });
+    assert.equal(userVersion(db), EXACT_MONEY_EM9_SCHEMA_VERSION);
+    assert.equal(EXACT_MONEY_EM9_SCHEMA_VERSION, 904);
+    const activation = activateExactMoneyAuthority(db, {
+      actor: 'em9-chain', process: 'node-test',
+      preconditions: { ...seedBackupEvidence(db, 'em9-chain', 894), em7ReportHash: em7.report_hash },
+    });
+
+    runExactMoneyEm10RetirementMigration(db, { actor: 'em10-chain', process: 'node-test', em9ActivationReportHash: activation.checksum });
+    assert.equal(userVersion(db), EXACT_MONEY_EM10_SCHEMA_VERSION);
+    assert.equal(EXACT_MONEY_EM10_SCHEMA_VERSION, 905);
+    executeExactMoneyEm10Retirement(db, {
+      actor: 'em10-chain', process: 'node-test',
+      preconditions: {
+        ...seedBackupEvidence(db, 'em10-chain', 8105),
+        ownerReadRetirementApprovalHash: H('1'), noSupportedConsumerEvidenceHash: H('2'), auditExportArchiveHash: H('3'),
+        migrationReportArchiveHash: H('4'), strictStaticGuardEvidenceHash: H('5'), em9ActivationReportHash: activation.checksum,
+      },
+    });
+
+    assert.equal(isExactMoneyEm10RetirementComplete(db), true);
+    const saleColumns = (db.prepare('PRAGMA table_info(sale_documents)').all() as Array<{ name: string }>).map((row) => row.name);
+    assert.ok(saleColumns.includes('split_provenance'));
+    assert.ok(saleColumns.includes('split_provenance_evidence_hash'));
+    assert.equal(Number((db.prepare("SELECT count(*) c FROM exact_money_migration_reports WHERE slice_id IN ('em6','em7','em8')").get() as { c: number }).c), 3);
+    assert.equal(Number((db.prepare('SELECT count(*) c FROM exact_money_em9_activation_reports').get() as { c: number }).c), 1);
+    assert.equal(Number((db.prepare('SELECT count(*) c FROM exact_money_em10_retirement_reports').get() as { c: number }).c), 1);
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 25 });
+  }
+});

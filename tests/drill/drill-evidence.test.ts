@@ -1,11 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DrillName } from '../../scripts/drill/run-drills.ts';
 import { EXACT_MONEY_REHEARSAL_SCHEMA_VERSION } from '../../src/db/exact-money-rehearsal.ts';
+import { validateExactMoneyDrillEvidenceBundle, writeExactMoneyDrillEvidenceBundle } from '../../src/drill/exact-money-evidence.ts';
+import { writePassingExactMoneyDrillEvidence } from '../helpers/exact-money-drill-evidence.ts';
 import { SCHEMA_VERSION } from '../../src/db/schema.ts';
 
 interface DrillArtifact {
@@ -13,6 +15,7 @@ interface DrillArtifact {
   drill: string;
   status: string;
   productionActivationAttempted: boolean;
+  productionDataTouched: boolean;
   evidence: Record<string, any>;
   manualOwnerChecklist?: Array<Record<string, unknown>>;
 }
@@ -100,23 +103,86 @@ test('power-loss drill evidence proves forced child death during write burst, WA
   assert.equal(em10.crashPoints.find((point) => point.checkpoint === 'after-commit')?.outcome, 'post-retirement');
 });
 
-test('continuity drill evidence is honest about owner-only controls and the missing production activation path', (t) => {
+test('continuity drill evidence proves real activation, marked operation, release, and replay on file-backed databases', (t) => {
   const run = runDrill('continuity');
   t.after(run.cleanup);
   const { artifact } = run;
-  assert.equal(artifact.status, 'blocked_gap');
+  assert.equal(artifact.status, 'pass');
   assert.equal(artifact.productionActivationAttempted, false);
+  assert.equal(artifact.productionDataTouched, false);
   const evidence = artifact.evidence;
   assert.equal(evidence.decisionRef, 'ADR-0019-BR-G8');
+  assert.equal(evidence.primaryLoss.corruptionSimulated, true);
+  assert.equal(evidence.primaryLoss.primaryUnusable, true);
+  assert.equal(evidence.activation.backupHashVerified, true);
+  assert.equal(evidence.activation.backupBytesVerified, true);
+  assert.equal(evidence.activation.integrityCheck, 'ok');
+  assert.equal(evidence.activation.foreignKeyViolations, 0);
+  assert.equal(evidence.activation.startupMutationAvoided, true);
+  assert.equal(evidence.activation.modeAfterSmokeTest, 'counter_sales_with_marker');
+  assert.equal(evidence.operation.markedSalePosted, true);
+  assert.match(String(evidence.operation.saleRef), /\/JL\//);
+  assert.match(String(evidence.operation.idempotencyKey), /^continuity:/);
+  assert.equal(evidence.enforcement.unmarkedCounterSaleBlocked, true);
+  assert.equal(evidence.enforcement.sensitiveAdminBlocked, true);
+  assert.equal(evidence.enforcement.ownerOnlyReleaseProved, true);
+  assert.equal(evidence.enforcement.prematureActivationReleaseBlocked, true);
+  assert.equal(evidence.replayMerge.journalChainValid, true);
+  assert.equal(evidence.replayMerge.replayedOperationCount, 1);
+  assert.equal(evidence.replayMerge.semanticEquality, true);
+  assert.equal(evidence.replayMerge.doubleCountingPrevented, true);
+  assert.equal(evidence.release.activationReleased, true);
+  assert.equal(evidence.release.releasedByOwner, true);
+  assert.equal(evidence.release.sensitiveAdminAllowedAfterRelease, true);
+  assert.equal(evidence.finalPrimary.integrityCheck, 'ok');
+  assert.equal(evidence.finalPrimary.foreignKeyViolations, 0);
   assert.equal(evidence.ownerOnlyReleaseProved, true);
-  assert.match(String(evidence.cashierReleaseError), /owner/i);
-  assert.equal(evidence.activationReleaseBlockedAsNotImplemented, true);
-  assert.equal(evidence.protectedRestorePreparationRefused, true);
-  assert.equal(evidence.counterSalesWithMarkerProductionEnforcement, 'not_proven_no_activation_path');
-  assert.equal(evidence.sensitiveAdminBlockedByContinuity, 'not_proven_no_activation_path');
-  assert.ok(String(evidence.gap).match(/production activation|continuity enforcement|protected manifest/i));
+  assert.equal(evidence.counterSalesWithMarkerProductionEnforcement, 'pass');
+  assert.equal(evidence.sensitiveAdminBlockedByContinuity, 'pass');
+  assert.equal(evidence.activationReleaseBlockedAsNotImplemented, false);
+  assert.equal(evidence.gap, null);
 });
 
+
+test('a real passing continuity drill artifact satisfies the exact-money drill evidence gate interface', (t) => {
+  const startedAt = new Date(Date.now() - 5_000).toISOString();
+  const endsAt = new Date(Date.now() + 120_000).toISOString();
+  const binding = {
+    installationId: 'real-continuity-installation',
+    schemaVersion: 905,
+    appVersion: 'test-app',
+    backupId: 'real-continuity-backup',
+    executionWindow: { id: 'real-continuity-window', startedAt, endsAt },
+  };
+  const run = runDrill('continuity', [
+    '--migration-installation-id', binding.installationId,
+    '--migration-schema-version', String(binding.schemaVersion),
+    '--migration-app-version', binding.appVersion,
+    '--migration-backup-id', binding.backupId,
+    '--execution-window-id', binding.executionWindow.id,
+    '--execution-window-started-at', startedAt,
+    '--execution-window-ended-at', endsAt,
+  ]);
+  t.after(run.cleanup);
+  assert.equal(run.artifact.status, 'pass');
+  const fixtureRoot = join(run.dir, 'bundle-fixture');
+  mkdirSync(fixtureRoot, { recursive: true });
+  const createdAt = new Date().toISOString();
+  const fixture = writePassingExactMoneyDrillEvidence(fixtureRoot, binding, createdAt);
+  const bundlePath = join(fixtureRoot, 'real-continuity-bundle.json');
+  const reference = writeExactMoneyDrillEvidenceBundle(bundlePath, {
+    ...binding,
+    createdAt,
+    drills: { ...fixture.drillPaths, continuity: join(run.dir, 'continuity.evidence.json') },
+  });
+  const bundle = JSON.parse(readFileSync(bundlePath, 'utf8')) as Record<string, unknown>;
+  validateExactMoneyDrillEvidenceBundle({
+    hash: reference.sha256,
+    artifact: bundle,
+    body: bundle.body as Record<string, unknown>,
+    context: { ...binding, drillMs: Date.parse(startedAt) - 1 },
+  });
+});
 
 test('drill artifacts can carry the exact installation schema backup and execution-window binding consumed by migration preconditions', (t) => {
   const now = Date.now();

@@ -9,6 +9,7 @@ import { writeAuditEvent } from '../identity/audit.ts';
 import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { canonicalExistingLocalPath as sharedCanonicalExistingLocalPath, prepareContainedDirectory as sharedPrepareContainedDirectory, type LocalPathFailure } from '../lib/local-paths.ts';
 import type { ActorContext } from '../identity/types.ts';
+import { continuityActivationReleaseBlocker, markContinuityActivationReleased } from './continuity.ts';
 
 export class BackupError extends Error {
   readonly code: string;
@@ -411,14 +412,18 @@ export function releaseContinuityMarker(db: DatabaseSync, actor: ActorContext, i
   authorize(db, actor, 'backup.restore', 'backup.continuity_release');
   if (!isOwner(db, actor)) fail('owner_required', 'continuity release is owner-only in V1');
   if (markerType === 'activation') {
-    writeBackupAuditEvent(db, { actor, action: 'backup.continuity_release', objectType: 'restore_incarnation', objectId: incarnationId, outcome: 'denied', reason: 'activation release is not implemented because non-mutating/no-seed startup control does not exist' });
-    fail('activation_not_implemented', 'activation release is not implemented: non-mutating/no-seed startup control does not exist');
+    const blocker = continuityActivationReleaseBlocker(db, incarnationId);
+    if (blocker !== null) {
+      writeBackupAuditEvent(db, { actor, action: 'backup.continuity_release', objectType: 'restore_incarnation', objectId: incarnationId, outcome: 'denied', reason: blocker });
+      fail('activation_not_ready', `activation release is blocked: ${blocker}`);
+    }
   }
   const row = db.prepare('SELECT id,state FROM continuity_markers WHERE incarnation_id=? AND marker_type=?').get(incarnationId, markerType) as { id: string; state: string } | undefined;
   if (!row) fail('marker_not_found', `continuity marker not found: ${markerType}`);
   if (row.state !== 'pending') fail('marker_not_pending', `continuity marker ${markerType} is ${row.state}`);
   withEvidenceTransaction(db, () => {
     db.prepare('UPDATE continuity_markers SET state=?,released_at=?,released_by_user_id=? WHERE id=?').run('released', nowIso(), actor.userId, row.id);
+    if (markerType === 'activation') markContinuityActivationReleased(db, actor, incarnationId);
     writeBackupAuditEvent(db, { actor, action: 'backup.continuity_release', objectType: 'restore_incarnation', objectId: incarnationId, outcome: 'success', after: { markerType, state: 'released' } });
   });
 }

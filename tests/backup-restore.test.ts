@@ -203,7 +203,7 @@ test('restore preparation is fail-closed without authenticity and explicit risk 
     const markers = db.prepare('SELECT marker_type,state FROM continuity_markers WHERE incarnation_id=? ORDER BY marker_type').all(prepared.id) as Array<{ marker_type: string; state: string }>;
     assert.deepEqual(markers.map((row) => row.marker_type), ['activation', 'replay_suppression', 'restore_gate', 'security_reconciliation']);
     assert.ok(markers.every((row) => row.state === 'pending'));
-    assert.throws(() => releaseContinuityMarker(db, owner, prepared.id, 'activation'), /activation.*not implemented|non-mutating/i);
+    assert.throws(() => releaseContinuityMarker(db, owner, prepared.id, 'activation'), /activation release is blocked: continuity state is missing/i);
     releaseContinuityMarker(db, owner, prepared.id, 'restore_gate');
     const gate = db.prepare("SELECT state FROM continuity_markers WHERE incarnation_id=? AND marker_type='restore_gate'").get(prepared.id) as { state: string };
     assert.equal(gate.state, 'released');

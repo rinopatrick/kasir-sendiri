@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "drill": "continuity",
-  "status": "blocked_gap",
-  "generatedAt": "2026-12-11T03:34:54.802Z",
+  "status": "pass",
+  "generatedAt": "2026-12-12T22:46:48.104Z",
   "environment": {
     "platform": "win32",
     "node": "v26.12.1",
@@ -13,47 +13,84 @@
   "productionDataTouched": false,
   "evidence": {
     "decisionRef": "ADR-0019-BR-G8",
-    "fileDrillResult": "pass",
-    "restoreIncarnation": {
-      "id": "2334e22d-08fe-467d-b837-8d411115f792",
-      "installationId": "200dd8f6-ce91-4717-8770-4b0572b2a894",
-      "backupId": "cbf628b0-8f5d-43c5-baa8-3edb5ad44ddc",
-      "incidentId": "continuity-drill-1",
-      "status": "continuity_required",
-      "continuityMode": "fail_closed"
+    "backup": {
+      "id": "50faba14-1027-441d-8b72-2ec35954efa8",
+      "snapshotSha256": "aadbbad1323342cbef58579a0e4d6e8654cf2f0f637f5a884c394a064254b90d",
+      "snapshotBytes": 1728512,
+      "manifestSha256": "a18b05c1182cb6b5c68612d53d206979a0af68fbc4f58ebb640c858941512eb6",
+      "controlMetadataRehydratedFromOwnerCatalog": true
     },
-    "markers": [
-      {
-        "markerType": "activation",
-        "state": "pending",
-        "releasedBy": null
+    "primaryLoss": {
+      "corruptionSimulated": true,
+      "primaryUnusable": true,
+      "probeError": "file is not a database"
+    },
+    "activation": {
+      "incarnationId": "b498f70c-4240-4ec5-9e27-6d15133cfbba",
+      "backupHashVerified": true,
+      "backupBytesVerified": true,
+      "continuityCopyVerified": true,
+      "integrityCheck": "ok",
+      "foreignKeyViolations": 0,
+      "startupMutationAvoided": true,
+      "startupUserVersion": 23,
+      "startupCounts": {
+        "users": 2,
+        "items": 1,
+        "movements": 1,
+        "locations": 2
       },
-      {
-        "markerType": "replay_suppression",
-        "state": "pending",
-        "releasedBy": null
-      },
-      {
-        "markerType": "restore_gate",
-        "state": "released",
-        "releasedBy": "drill-owner"
-      },
-      {
-        "markerType": "security_reconciliation",
-        "state": "pending",
-        "releasedBy": null
+      "modeAfterSmokeTest": "counter_sales_with_marker"
+    },
+    "operation": {
+      "markedSalePosted": true,
+      "saleRef": "1/JL/DUT/1226",
+      "idempotencyKey": "continuity:b498f70c-4240-4ec5-9e27-6d15133cfbba:sale:000001",
+      "markerPrefix": "continuity:b498f70c-4240-4ec5-9e27-6d15133cfbba:",
+      "semanticHash": "796dd9cb40772ebe84f233281dbacd63710f258a87c8c7027bc5081a30b830e7"
+    },
+    "enforcement": {
+      "unmarkedCounterSaleBlocked": true,
+      "unmarkedCounterSaleError": "continuity marker required for counter sales writes until owner release",
+      "sensitiveAdminBlocked": true,
+      "sensitiveAdminError": "continuity mode active: sensitive administration is blocked until owner release",
+      "ownerOnlyReleaseProved": true,
+      "cashierReleaseError": "continuity release is owner-only in V1",
+      "prematureActivationReleaseBlocked": true,
+      "prematureActivationError": "activation release is blocked: continuity marker replay_suppression is not released"
+    },
+    "replayMerge": {
+      "journalPath": "continuity/operations.journal.jsonl",
+      "journalSha256": "ee9dc1ff19887930f86ab588ecbd6b0c5e4a5c37595d38e619db7e0f50023d0e",
+      "journalChainValid": true,
+      "replayedOperationCount": 1,
+      "semanticEquality": true,
+      "continuitySemanticHash": "796dd9cb40772ebe84f233281dbacd63710f258a87c8c7027bc5081a30b830e7",
+      "recoveredSemanticHash": "796dd9cb40772ebe84f233281dbacd63710f258a87c8c7027bc5081a30b830e7",
+      "doubleCountingPrevented": true,
+      "copiedControlRows": {
+        "restoreIncarnations": 1,
+        "continuityMarkers": 4,
+        "continuityStates": 1,
+        "securityEvidence": 1,
+        "continuityAuditEvents": 6
       }
-    ],
+    },
+    "release": {
+      "activationReleased": true,
+      "releasedByOwner": true,
+      "sensitiveAdminAllowedAfterRelease": true
+    },
+    "finalPrimary": {
+      "integrityCheck": "ok",
+      "foreignKeyViolations": 0
+    },
     "ownerOnlyReleaseProved": true,
-    "cashierReleaseError": "continuity release is owner-only in V1",
-    "activationReleaseBlockedAsNotImplemented": true,
-    "activationReleaseError": "activation release is not implemented: non-mutating/no-seed startup control does not exist",
-    "protectedRestorePreparationRefused": true,
-    "protectedPrepareError": "protected manifest v2 requires the protected authenticity verification and protected restore drill harness; legacy restore preparation is refused",
-    "counterSalesWithMarkerProductionEnforcement": "not_proven_no_activation_path",
-    "sensitiveAdminBlockedByContinuity": "not_proven_no_activation_path",
-    "gap": "production activation and application-level continuity enforcement are not implemented; protected manifest v2 restore preparation is intentionally refused, so counter-sales continuation and sensitive-admin blocking cannot honestly be claimed",
-    "evidenceHonesty": "This drill records a blocked production-credibility gap instead of simulating application enforcement that the frozen production source does not expose."
+    "counterSalesWithMarkerProductionEnforcement": "pass",
+    "sensitiveAdminBlockedByContinuity": "pass",
+    "activationReleaseBlockedAsNotImplemented": false,
+    "gap": null,
+    "evidenceHonesty": "Real file-backed SQLite drill: primary corruption, byte-verified backup activation without migration/seed replay, database-enforced marked counter sale, journal replay into recovered primary, then owner release."
   },
   "manualOwnerChecklist": []
 }

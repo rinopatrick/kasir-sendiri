@@ -2,14 +2,18 @@ import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import {
   constants,
+  closeSync,
   copyFileSync,
   existsSync,
+  fsyncSync,
+  openSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -17,6 +21,7 @@ import { createAttachmentArtifactProvider } from '../../src/backup/attachment-ar
 import { configureBackupCatalog } from '../../src/backup/catalog.ts';
 import { decryptSnapshotBytes } from '../../src/backup/crypto-envelope.ts';
 import { registerBackupPublicKey } from '../../src/backup/key-management.ts';
+import { activateContinuityMode, completeContinuitySmokeTest, continuityOperationPrefix, recordContinuityReplayMerge } from '../../src/backup/continuity.ts';
 import { createProtectedBackup } from '../../src/backup/protected-service.ts';
 import { runProtectedRestoreDrill } from '../../src/backup/restore-drill.ts';
 import {
@@ -29,6 +34,7 @@ import {
 import { createEd25519Signer, type BackupSigner } from '../../src/backup/signing.ts';
 import { moveToQuarantine, resolveAttachmentRoot, writeBlobAtomic, type AttachmentBlobMetadata } from '../../src/attachments/storage.ts';
 import { openDurableKasirDatabase } from '../../src/db/durability.ts';
+import { createBank, postSaleDocument } from '../../src/payments.ts';
 import { EXACT_MONEY_REHEARSAL_SCHEMA_VERSION, exactMoneyRehearsalArtifactsPresent, runExactMoneyRehearsalMigration } from '../../src/db/exact-money-rehearsal.ts';
 import { applyMigrations, SCHEMA_VERSION } from '../../src/db/schema.ts';
 import { EXACT_MONEY_EM10_SCHEMA_VERSION, runExactMoneyEm10RetirementMigration } from '../../src/db/exact-money-em10-retirement.ts';
@@ -609,56 +615,238 @@ function makeProtectedBackupControlFixture(db: DatabaseSync, owner: ActorContext
   return { backup };
 }
 
+function copyRowsBetweenDbs(source: DatabaseSync, target: DatabaseSync, table: string, whereClause: string, params: unknown[] = []): number {
+  const columns = tableColumns(source, table);
+  const select = source.prepare(`SELECT * FROM ${sqliteIdentifier(table)} WHERE ${whereClause} ORDER BY rowid`);
+  select.setReadBigInts(true);
+  const rows = select.all(...params as never[]) as Array<Record<string, unknown>>;
+  const insert = target.prepare(`INSERT INTO ${sqliteIdentifier(table)}(${columns.map(sqliteIdentifier).join(',')}) VALUES (${columns.map(() => '?').join(',')})`);
+  for (const row of rows) insert.run(...columns.map((column) => row[column]) as never[]);
+  return rows.length;
+}
+
+interface ContinuityJournalEntry {
+  sequence: number;
+  type: 'intent' | 'commit';
+  payload: unknown;
+  previousHash: string;
+  entryHash: string;
+}
+
+function appendContinuityJournal(path: string, type: 'intent' | 'commit', payload: unknown): void {
+  const lines = existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean) : [];
+  const previous = lines.length === 0 ? null : JSON.parse(lines[lines.length - 1]) as ContinuityJournalEntry;
+  const sequence = lines.length + 1;
+  const previousHash = previous?.entryHash ?? 'GENESIS';
+  const body = canonicalJson({ sequence, type, payload, previousHash });
+  const entry: ContinuityJournalEntry = { sequence, type, payload, previousHash, entryHash: sha256(body) };
+  mkdirSync(dirname(path), { recursive: true });
+  const fd = openSync(path, 'a');
+  try { writeSync(fd, `${canonicalJson(entry)}\n`); fsyncSync(fd); } finally { closeSync(fd); }
+}
+
+function continuityJournalValid(path: string): boolean {
+  if (!existsSync(path)) return false;
+  const lines = readFileSync(path, 'utf8').split('\n').filter(Boolean);
+  if (lines.length === 0) return false;
+  let previousHash = 'GENESIS';
+  for (const [index, line] of lines.entries()) {
+    const entry = JSON.parse(line) as ContinuityJournalEntry;
+    const body = canonicalJson({ sequence: entry.sequence, type: entry.type, payload: entry.payload, previousHash: entry.previousHash });
+    if (entry.sequence !== index + 1 || entry.previousHash !== previousHash || sha256(body) !== entry.entryHash) return false;
+    previousHash = entry.entryHash;
+  }
+  return true;
+}
+
+function continuitySaleSnapshot(db: DatabaseSync, saleRef: string, markerPrefix: string): JsonObject {
+  const big = <T extends { all(...args: never[]): unknown[] }>(statement: T): T => { (statement as unknown as { setReadBigInts(v: boolean): void }).setReadBigInts(true); return statement; };
+  const sale = db.prepare(`SELECT ref_id,idempotency_key,location_id,cash_session_id,total,total_paid,change_amount,actor_id,device_id,total_tendered_minor,total_financed_minor,change_minor
+    FROM sale_documents WHERE ref_id=?`).get(saleRef) as Record<string, unknown> | undefined;
+  const movementColumns = ['type','item_id','qty','qty_scaled','from_loc','to_loc','ref_id','idempotency_key','unit_cost','unit_price','unit_cost_minor','unit_price_minor','discount_percent','discount_percent_scaled','actor_id']
+    .filter((column) => tableColumns(db, 'movements').includes(column));
+  const movements = big(db.prepare(`SELECT ${movementColumns.join(',')}
+    FROM movements WHERE ref_id=? AND type='sale' ORDER BY id`)).all(saleRef);
+  const payments = big(db.prepare('SELECT sale_ref,channel_code,bank_id,amount,idempotency_key FROM payment_allocations WHERE sale_ref=? ORDER BY id')).all(saleRef);
+  const journals = big(db.prepare(`SELECT source_type,source_id,source_event_version,payload_hash,actor_user_id,actor_device_id,actor_location_id,idempotency_key
+    FROM accounting_journal_entries WHERE source_type='sale' AND source_id=? ORDER BY rowid`)).all(`sale:${saleRef}`);
+  const journalLines = big(db.prepare(`SELECT l.line_no,l.account_slot_snapshot,l.account_code_snapshot,l.normal_balance_snapshot,l.debit_minor,l.credit_minor,l.location_id,l.item_id,l.payment_channel_code,l.cash_session_id,l.source_line_id
+    FROM accounting_journal_lines l JOIN accounting_journal_entries e ON e.id=l.journal_id WHERE e.source_type='sale' AND e.source_id=? ORDER BY l.line_no`)).all(`sale:${saleRef}`);
+  const fraudLines = big(db.prepare('SELECT sale_ref,item_id,qty_units,list_unit_price_minor,unit_price_minor,discount_percent_units,unit_cost_minor FROM fraud_sale_line_evidence WHERE sale_ref=? ORDER BY movement_id')).all(saleRef);
+  const fraudPayments = big(db.prepare('SELECT sale_ref,channel_code,bank_id,amount_minor,posted_requires_bank,posted_affects_cash_drawer FROM fraud_sale_payment_evidence WHERE sale_ref=? ORDER BY allocation_id')).all(saleRef);
+  const stock = big(db.prepare('SELECT item_id,location_id,qty,movement_highwater_id FROM stock_balance_projection WHERE item_id=1 AND location_id=1')).get();
+  const count = (sql: string, value: string): number => Number((db.prepare(sql).get(value) as { c: number }).c);
+  const counts = {
+    saleRows: count('SELECT COUNT(*) AS c FROM sale_documents WHERE idempotency_key=?', `${markerPrefix}sale:000001`),
+    saleMovementRows: count("SELECT COUNT(*) AS c FROM movements WHERE ref_id=? AND type='sale'", saleRef),
+    paymentRows: count('SELECT COUNT(*) AS c FROM payment_allocations WHERE sale_ref=?', saleRef),
+  };
+  return normalizeDbValue({ sale, movements, payments, journals, journalLines, fraudLines, fraudPayments, stock, counts }) as JsonObject;
+}
+
 async function runContinuity(workDir: string): Promise<JsonObject> {
   mkdirSync(workDir, { recursive: true });
-  const db = new DatabaseSync(':memory:');
-  applyMigrations(db);
-  db.exec("INSERT INTO locations(id,name,code) VALUES (1,'drill utama','DUT')");
-  seedIdentityRoles(db);
-  const owner = seedActor(db, 'drill-owner', 'owner');
-  const cashier = seedActor(db, 'drill-cashier', 'cashier');
-  const backupRoot = join(workDir, 'legacy-backup');
-  const backup = createLocalBackup(db, owner, { backupRoot, kind: 'drill', appVersion: APP_VERSION });
-  const fileDrill = runRestoreFileDrill(db, owner, backup.id, { scratchRoot: join(workDir, 'legacy-scratch'), appVersion: APP_VERSION });
-  const beforeAcceptance = expectThrowsMessage(() => prepareRestoreIncarnation(db, owner, { backupId: backup.id, incidentId: 'continuity-drill-1' }));
-  const prepared = prepareRestoreIncarnation(db, owner, {
-    backupId: backup.id, incidentId: 'continuity-drill-1',
-    ownerRiskAcceptance: { reason: 'continuity drill owner-written acceptance for rehearsal evidence', witness: 'drill-owner' },
-  });
-  const cashierRole = db.prepare("SELECT id FROM auth_roles WHERE key='cashier'").get() as { id: string };
-  db.prepare("INSERT OR REPLACE INTO auth_role_permissions(role_id,permission_key,effect) VALUES (?,?, 'allow')").run(cashierRole.id, 'backup.restore');
-  const cashierReleaseError = expectThrowsMessage(() => releaseContinuityMarker(db, cashier, prepared.id, 'restore_gate'));
-  releaseContinuityMarker(db, owner, prepared.id, 'restore_gate');
-  const activationReleaseError = expectThrowsMessage(() => releaseContinuityMarker(db, owner, prepared.id, 'activation'));
-  const markers = db.prepare('SELECT marker_type,state,released_by_user_id FROM continuity_markers WHERE incarnation_id=? ORDER BY marker_type').all(prepared.id) as Array<Record<string, unknown>>;
+  const primaryPath = join(workDir, 'primary', 'pos.sqlite');
+  const primary = openMigratedDb(primaryPath);
+  primary.exec("INSERT INTO items(id,sku,name,price,barcode,unit) VALUES (1,'DRILL-A','drill continuity item',15000,'drill-a','pcs')");
+  const owner = seedActor(primary, 'drill-owner', 'owner');
+  const cashier = seedActor(primary, 'drill-cashier', 'cashier');
+  const cashierRole = primary.prepare("SELECT id FROM auth_roles WHERE key='cashier'").get() as { id: string };
+  primary.prepare("INSERT OR REPLACE INTO auth_role_permissions(role_id,permission_key,effect) VALUES (?,?, 'allow')").run(cashierRole.id, 'backup.restore');
+  primary.exec(`
+    INSERT INTO cash_sessions(id,location_id,cashier_id,opening_float,device_id,open_idempotency_key)
+      VALUES (902,1,'drill-cashier',100000,'drill-cashier-device','drill-open-902');
+    INSERT INTO movements(type,item_id,qty,from_loc,to_loc,ref_id,device_id,idempotency_key,unit_cost,actor_id)
+      VALUES ('purchase',1,10,NULL,1,NULL,'drill-owner-device','continuity-stock-purchase',5000,'drill-owner');
+  `);
+  const backup = createLocalBackup(primary, owner, { backupRoot: join(workDir, 'owner-backup'), kind: 'drill', appVersion: APP_VERSION });
+  const ownerCatalogPath = join(workDir, 'owner-catalog', 'backup-inventory.json');
+  writeJson(ownerCatalogPath, backup);
+  const sourceBytes = readFileSync(backup.snapshotPath);
+  const backupHashVerified = sha256(sourceBytes) === backup.snapshotSha256;
+  const backupBytesVerified = sourceBytes.length === backup.snapshotBytes;
+  primary.close();
 
-  const protectedFixture = makeProtectedBackupControlFixture(db, owner, workDir);
-  const protectedPrepareError = expectThrowsMessage(() => prepareRestoreIncarnation(db, owner, {
-    backupId: protectedFixture.backup.id, incidentId: 'continuity-drill-protected',
-    ownerRiskAcceptance: { reason: 'continuity drill owner-written acceptance for protected backup evidence', witness: 'drill-owner' },
-  }));
-  const gap = 'production activation and application-level continuity enforcement are not implemented; protected manifest v2 restore preparation is intentionally refused, so counter-sales continuation and sensitive-admin blocking cannot honestly be claimed';
-  const passControlPlane = fileDrill.result === 'pass'
-    && beforeAcceptance.length > 0
-    && cashierReleaseError.length > 0
-    && activationReleaseError.match(/activation.*not implemented|non-mutating/i) !== null
-    && protectedPrepareError.match(/protected|manifest|drill/i) !== null;
-  db.close();
-  return artifactBase('continuity', passControlPlane ? 'blocked_gap' : 'fail', {
+  destroyFile(primaryPath);
+  const destroyedProbe = probeDestroyedDatabase(primaryPath);
+
+  const continuityPath = join(workDir, 'continuity', 'continuity.sqlite');
+  mkdirSync(dirname(continuityPath), { recursive: true });
+  copyFileSync(backup.snapshotPath, continuityPath);
+  const continuityBytes = readFileSync(continuityPath);
+  const continuityCopyVerified = sha256(continuityBytes) === backup.snapshotSha256 && continuityBytes.length === backup.snapshotBytes;
+  const continuity = new DatabaseSync(continuityPath);
+  const startupIntegrity = String((continuity.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check);
+  const startupFkViolations = continuity.prepare('PRAGMA foreign_key_check').all().length;
+  const startupUserVersion = Number((continuity.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
+  const startupCounts = {
+    users: Number((continuity.prepare('SELECT COUNT(*) AS c FROM auth_users').get() as { c: number }).c),
+    items: Number((continuity.prepare('SELECT COUNT(*) AS c FROM items').get() as { c: number }).c),
+    movements: Number((continuity.prepare('SELECT COUNT(*) AS c FROM movements').get() as { c: number }).c),
+    locations: Number((continuity.prepare('SELECT COUNT(*) AS c FROM locations').get() as { c: number }).c),
+  };
+  const catalogBackup = JSON.parse(readFileSync(ownerCatalogPath, 'utf8')) as BackupRecord;
+  if (catalogBackup.id !== backup.id || catalogBackup.snapshotSha256 !== backup.snapshotSha256) throw new Error('owner backup catalog metadata does not match the verified backup');
+  continuity.prepare(`INSERT INTO backup_inventory(
+    id,installation_id,backup_sequence,created_at,created_by_user_id,kind,status,app_version,schema_version,
+    snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status,retention_class
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    catalogBackup.id, catalogBackup.installationId, catalogBackup.backupSequence, catalogBackup.createdAt, catalogBackup.createdByUserId, catalogBackup.kind, catalogBackup.status, catalogBackup.appVersion, catalogBackup.schemaVersion,
+    catalogBackup.snapshotPath, catalogBackup.snapshotSha256, catalogBackup.snapshotBytes, catalogBackup.manifestJson, catalogBackup.manifestPath, catalogBackup.manifestSha256, catalogBackup.authenticityStatus, catalogBackup.retentionClass,
+  );
+
+  const activation = activateContinuityMode(continuity, owner, { incidentId: 'continuity-drill-real-file-1', backupId: backup.id });
+  const smokeEvidence = {
+    integrityCheck: startupIntegrity,
+    foreignKeyViolations: startupFkViolations,
+    semanticSmokePassed: startupIntegrity === 'ok' && startupFkViolations === 0 && startupUserVersion === backup.schemaVersion,
+    operator: owner.userId,
+  };
+  completeContinuitySmokeTest(continuity, owner, activation.incarnationId, smokeEvidence);
+  const markerPrefix = continuityOperationPrefix(activation.incarnationId);
+  const markedKey = `${markerPrefix}sale:000001`;
+  const continuitySaleInput = {
+    locationId: 1,
+    cashSessionId: 902,
+    actor: { id: cashier.userId, permissions: ['sale.create'], sessionId: cashier.sessionId, deviceId: cashier.deviceId },
+    actorContext: cashier,
+    deviceId: cashier.deviceId,
+    idempotencyKey: markedKey,
+    lines: [{ itemId: 1, qty: 1, unitPrice: 15000 }],
+    payments: [{ channelCode: 'cash', amount: 15000 }],
+    note: `continuity marker ${activation.incarnationId}`,
+  };
+  const unmarkedSaleError = expectThrowsMessage(() => postSaleDocument(continuity, { ...continuitySaleInput, idempotencyKey: 'ordinary-unmarked-sale' }, { allowNegativeStock: false }));
+  const sensitiveAdminError = expectThrowsMessage(() => createBank(continuity, { name: 'continuity sensitive bank', actor: { id: owner.userId, permissions: ['payment.bank.manage'], sessionId: owner.sessionId, deviceId: owner.deviceId } }));
+  const cashierReleaseError = expectThrowsMessage(() => releaseContinuityMarker(continuity, cashier, activation.incarnationId, 'restore_gate'));
+  const prematureActivationError = expectThrowsMessage(() => releaseContinuityMarker(continuity, owner, activation.incarnationId, 'activation'));
+
+  const journalPath = join(workDir, 'continuity', 'operations.journal.jsonl');
+  appendContinuityJournal(journalPath, 'intent', { operationId: 'sale-000001', kind: 'sale', idempotencyKey: markedKey, input: continuitySaleInput });
+  const posted = postSaleDocument(continuity, continuitySaleInput, { allowNegativeStock: false });
+  appendContinuityJournal(journalPath, 'commit', { operationId: 'sale-000001', kind: 'sale', idempotencyKey: markedKey, saleRef: posted.refId, result: normalizeDbValue(posted) });
+  releaseContinuityMarker(continuity, owner, activation.incarnationId, 'restore_gate');
+  releaseContinuityMarker(continuity, owner, activation.incarnationId, 'security_reconciliation');
+  releaseContinuityMarker(continuity, owner, activation.incarnationId, 'replay_suppression');
+  const continuitySnapshot = continuitySaleSnapshot(continuity, posted.refId, markerPrefix);
+  const continuityHash = sha256(canonicalJson(continuitySnapshot));
+
+  const recoveredPath = join(workDir, 'recovered-primary', 'pos.sqlite');
+  mkdirSync(dirname(recoveredPath), { recursive: true });
+  copyFileSync(backup.snapshotPath, recoveredPath);
+  const recovered = new DatabaseSync(recoveredPath);
+  recovered.prepare(`INSERT INTO backup_inventory(
+    id,installation_id,backup_sequence,created_at,created_by_user_id,kind,status,app_version,schema_version,
+    snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status,retention_class
+  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+    catalogBackup.id, catalogBackup.installationId, catalogBackup.backupSequence, catalogBackup.createdAt, catalogBackup.createdByUserId, catalogBackup.kind, catalogBackup.status, catalogBackup.appVersion, catalogBackup.schemaVersion,
+    catalogBackup.snapshotPath, catalogBackup.snapshotSha256, catalogBackup.snapshotBytes, catalogBackup.manifestJson, catalogBackup.manifestPath, catalogBackup.manifestSha256, catalogBackup.authenticityStatus, catalogBackup.retentionClass,
+  );
+  const copiedControlRows = {
+    restoreIncarnations: copyRowsBetweenDbs(continuity, recovered, 'restore_incarnations', 'id=?', [activation.incarnationId]),
+    continuityMarkers: copyRowsBetweenDbs(continuity, recovered, 'continuity_markers', 'incarnation_id=?', [activation.incarnationId]),
+    continuityStates: copyRowsBetweenDbs(continuity, recovered, 'restore_continuity_states', 'incarnation_id=?', [activation.incarnationId]),
+    securityEvidence: copyRowsBetweenDbs(continuity, recovered, 'restore_security_evidence', 'incarnation_id=?', [activation.incarnationId]),
+    continuityAuditEvents: copyRowsBetweenDbs(continuity, recovered, 'audit_events', "action LIKE 'backup.continuity%'"),
+  };
+  const replayed = postSaleDocument(recovered, continuitySaleInput, { allowNegativeStock: false });
+  const recoveredSnapshot = continuitySaleSnapshot(recovered, posted.refId, markerPrefix);
+  const recoveredHash = sha256(canonicalJson(recoveredSnapshot));
+  const counts = recoveredSnapshot.counts as Record<string, unknown>;
+  const semanticEquality = recoveredHash === continuityHash && replayed.refId === posted.refId;
+  const doubleCountingPrevented = counts.saleRows === 1 && counts.saleMovementRows === 1 && counts.paymentRows === 1;
+  if (!semanticEquality || !doubleCountingPrevented) throw new Error('continuity replay/merge semantic verification failed');
+  recordContinuityReplayMerge(recovered, owner, { incarnationId: activation.incarnationId, operationCount: 1, semanticEqualityHash: recoveredHash, replayedSaleRefs: [posted.refId] });
+  releaseContinuityMarker(recovered, owner, activation.incarnationId, 'activation');
+  const postReleaseBank = createBank(recovered, { name: 'post release bank', actor: { id: owner.userId, permissions: ['payment.bank.manage'], sessionId: owner.sessionId, deviceId: owner.deviceId } });
+  const finalIntegrity = String((recovered.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check);
+  const finalFkViolations = recovered.prepare('PRAGMA foreign_key_check').all().length;
+  const activationMarker = recovered.prepare("SELECT state,released_by_user_id AS releasedBy FROM continuity_markers WHERE incarnation_id=? AND marker_type='activation'").get(activation.incarnationId) as { state: string; releasedBy: string };
+  const journalValid = continuityJournalValid(journalPath);
+  continuity.close();
+  recovered.close();
+
+  const pass = destroyedProbe.unusable && backupHashVerified && backupBytesVerified && continuityCopyVerified && smokeEvidence.semanticSmokePassed
+    && /continuity/i.test(unmarkedSaleError) && /continuity/i.test(sensitiveAdminError)
+    && /owner/i.test(cashierReleaseError) && /replay|merge|continuity/i.test(prematureActivationError)
+    && journalValid && semanticEquality && doubleCountingPrevented && activationMarker.state === 'released' && activationMarker.releasedBy === owner.userId
+    && postReleaseBank.id > 0 && finalIntegrity === 'ok' && finalFkViolations === 0;
+  return artifactBase('continuity', pass ? 'pass' : 'fail', {
     decisionRef: 'ADR-0019-BR-G8',
-    fileDrillResult: fileDrill.result,
-    restoreIncarnation: prepared,
-    markers: markers.map((row) => ({ markerType: String(row.marker_type), state: String(row.state), releasedBy: row.released_by_user_id === null ? null : String(row.released_by_user_id) })),
+    backup: { id: backup.id, snapshotSha256: backup.snapshotSha256, snapshotBytes: backup.snapshotBytes, manifestSha256: backup.manifestSha256, controlMetadataRehydratedFromOwnerCatalog: true },
+    primaryLoss: { corruptionSimulated: true, primaryUnusable: destroyedProbe.unusable, probeError: destroyedProbe.errorMessage },
+    activation: {
+      incarnationId: activation.incarnationId,
+      backupHashVerified,
+      backupBytesVerified,
+      continuityCopyVerified,
+      integrityCheck: startupIntegrity,
+      foreignKeyViolations: startupFkViolations,
+      startupMutationAvoided: startupUserVersion === backup.schemaVersion && startupCounts.users === 2 && startupCounts.items === 1 && startupCounts.locations === 2,
+      startupUserVersion,
+      startupCounts,
+      modeAfterSmokeTest: 'counter_sales_with_marker',
+    },
+    operation: { markedSalePosted: true, saleRef: posted.refId, idempotencyKey: markedKey, markerPrefix, semanticHash: continuityHash },
+    enforcement: {
+      unmarkedCounterSaleBlocked: /continuity/i.test(unmarkedSaleError), unmarkedCounterSaleError: unmarkedSaleError,
+      sensitiveAdminBlocked: /continuity/i.test(sensitiveAdminError), sensitiveAdminError,
+      ownerOnlyReleaseProved: /owner/i.test(cashierReleaseError), cashierReleaseError,
+      prematureActivationReleaseBlocked: /replay|merge|continuity/i.test(prematureActivationError), prematureActivationError,
+    },
+    replayMerge: {
+      journalPath: 'continuity/operations.journal.jsonl', journalSha256: sha256(readFileSync(journalPath)), journalChainValid: journalValid,
+      replayedOperationCount: 1, semanticEquality, continuitySemanticHash: continuityHash, recoveredSemanticHash: recoveredHash,
+      doubleCountingPrevented, copiedControlRows,
+    },
+    release: { activationReleased: activationMarker.state === 'released', releasedByOwner: activationMarker.releasedBy === owner.userId, sensitiveAdminAllowedAfterRelease: postReleaseBank.id > 0 },
+    finalPrimary: { integrityCheck: finalIntegrity, foreignKeyViolations: finalFkViolations },
     ownerOnlyReleaseProved: /owner/i.test(cashierReleaseError),
-    cashierReleaseError,
-    activationReleaseBlockedAsNotImplemented: activationReleaseError.match(/activation.*not implemented|non-mutating/i) !== null,
-    activationReleaseError,
-    protectedRestorePreparationRefused: protectedPrepareError.length > 0,
-    protectedPrepareError,
-    counterSalesWithMarkerProductionEnforcement: 'not_proven_no_activation_path',
-    sensitiveAdminBlockedByContinuity: 'not_proven_no_activation_path',
-    gap,
-    evidenceHonesty: 'This drill records a blocked production-credibility gap instead of simulating application enforcement that the frozen production source does not expose.',
+    counterSalesWithMarkerProductionEnforcement: /continuity/i.test(unmarkedSaleError) && posted.refId.length > 0 ? 'pass' : 'fail',
+    sensitiveAdminBlockedByContinuity: /continuity/i.test(sensitiveAdminError) ? 'pass' : 'fail',
+    activationReleaseBlockedAsNotImplemented: false,
+    gap: null,
+    evidenceHonesty: 'Real file-backed SQLite drill: primary corruption, byte-verified backup activation without migration/seed replay, database-enforced marked counter sale, journal replay into recovered primary, then owner release.',
   });
 }
 

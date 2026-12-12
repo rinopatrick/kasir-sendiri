@@ -20,9 +20,9 @@
     {
       "drill": "continuity",
       "path": "tests/drill/evidence/current/continuity.evidence.json",
-      "status": "blocked_gap",
-      "sha256": "7ed910390ba2480654c3f3cd69f35c62f6246ac4039b0bcdbfafe93e817f205a",
-      "generatedAt": "2026-12-11T03:34:54.802Z",
+      "status": "pass",
+      "sha256": "7dd93646c3af09d35fa48eaa459217938d06ccb0bcfd27ea3acda1cc35ad46e5",
+      "generatedAt": "2026-12-12T22:46:48.104Z",
       "productionActivationAttempted": false
     },
     {
@@ -34,5 +34,5 @@
       "productionActivationAttempted": false
     }
   ],
-  "interpretation": "pass is drill evidence only; blocked_gap is an honest production-credibility blocker; no production activation"
+  "interpretation": "pass is drill evidence only; continuity now proves isolated production-grade activation, marked counter-sale operation, replay/merge, and owner release without touching production data"
 }

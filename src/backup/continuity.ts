@@ -123,49 +123,49 @@ export interface ContinuityActivationResult {
   readonly markerPrefix: string;
 }
 
-export function activateContinuityMode(db: DatabaseSync, actor: ActorContext, input: {
+function armContinuityMode(db: DatabaseSync, actor: ActorContext, input: {
+  readonly incarnationId: string;
   readonly incidentId: string;
-  readonly backupId: string | null;
+  readonly mode: 'fail_closed' | 'full_freeze';
+}): void {
+  const createdAt = nowIso();
+  db.prepare('INSERT INTO restore_continuity_states(incarnation_id,mode,incident_id,smoke_test_completed,full_freeze_reason,updated_at,updated_by_user_id) VALUES (?,?,?,?,?,?,?)')
+    .run(input.incarnationId, input.mode, input.incidentId, 0, input.mode === 'full_freeze' ? 'suspicious restore requires full freeze' : null, createdAt, actor.userId);
+  db.prepare(`INSERT INTO restore_security_evidence(id,incarnation_id,evidence_kind,status,evidence_json,created_at,created_by_user_id)
+    VALUES (?,?,?,?,?,?,?)`).run(`rse_${randomUUID()}`, input.incarnationId, 'operator_smoke_test', 'pending', '{}', createdAt, actor.userId);
+  installContinuityEnforcement(db, input.incarnationId);
+  writeAuditEvent(db, {
+    actor,
+    action: 'backup.continuity_activate',
+    objectType: 'restore_incarnation',
+    objectId: input.incarnationId,
+    outcome: 'success',
+    after: { incidentId: input.incidentId, mode: input.mode, enforcement: 'database_trigger_fail_closed', preparationControlPlane: true },
+  });
+}
+
+export function activatePreparedContinuityMode(db: DatabaseSync, actor: ActorContext, input: {
+  readonly incarnationId: string;
+  readonly incidentId: string;
   readonly suspicious?: boolean;
 }): ContinuityActivationResult {
   requireOwner(db, actor);
+  assertIncarnationId(input.incarnationId);
   if (typeof input.incidentId !== 'string' || input.incidentId.trim().length < 3) fail('incident_required', 'incident id is required');
   const existing = db.prepare(`SELECT s.incarnation_id AS id FROM restore_continuity_states s JOIN continuity_markers m ON m.incarnation_id=s.incarnation_id WHERE m.marker_type='activation' AND m.state='pending' LIMIT 1`).get() as { id: string } | undefined;
   if (existing) fail('continuity_already_active', `continuity mode is already active for incarnation ${existing.id}`);
-  const incarnationId = randomUUID();
-  const createdAt = nowIso();
+  const incarnation = db.prepare('SELECT incident_id AS incidentId,status FROM restore_incarnations WHERE id=?').get(input.incarnationId) as { incidentId: string; status: string } | undefined;
+  if (!incarnation) fail('incarnation_not_found', 'prepared restore incarnation is required before continuity activation');
+  if (incarnation.status !== 'continuity_required') fail('incarnation_not_prepared', `restore incarnation status is ${incarnation.status}, not continuity_required`);
+  if (incarnation.incidentId !== input.incidentId) fail('incident_mismatch', 'continuity activation incident does not match the prepared restore incarnation');
+  const markers = db.prepare('SELECT marker_type AS type,state FROM continuity_markers WHERE incarnation_id=?').all(input.incarnationId) as Array<{ type: string; state: string }>;
+  const requiredMarkers = ['activation', 'replay_suppression', 'restore_gate', 'security_reconciliation'];
+  if (markers.length !== 4 || markers.some((row) => !requiredMarkers.includes(row.type) || row.state !== 'pending')) {
+    fail('continuity_markers_not_prepared', 'all prepared continuity markers must exist and remain pending before activation');
+  }
   const mode = input.suspicious === true ? 'full_freeze' as const : 'fail_closed' as const;
-  transacted(db, () => {
-    db.prepare(`INSERT INTO restore_incarnations(id,installation_id,backup_id,incident_id,status,continuity_mode,owner_risk_acceptance_json,created_at,created_by_user_id)
-      VALUES (?,?,?,?,?,?,?,?,?)`).run(
-      incarnationId,
-      String((db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined)?.installation_id ?? 'unknown'),
-      input.backupId,
-      input.incidentId,
-      'continuity_required',
-      'fail_closed',
-      null,
-      createdAt,
-      actor.userId,
-    );
-    for (const marker of ['restore_gate', 'security_reconciliation', 'replay_suppression', 'activation']) {
-      db.prepare('INSERT INTO continuity_markers(id,incarnation_id,marker_type,state,reason,created_at) VALUES (?,?,?,?,?,?)').run(randomUUID(), incarnationId, marker, 'pending', 'continuity required before any production activation', createdAt);
-    }
-    db.prepare('INSERT INTO restore_continuity_states(incarnation_id,mode,incident_id,smoke_test_completed,full_freeze_reason,updated_at,updated_by_user_id) VALUES (?,?,?,?,?,?,?)')
-      .run(incarnationId, mode, input.incidentId, 0, mode === 'full_freeze' ? 'suspicious restore requires full freeze' : null, createdAt, actor.userId);
-    db.prepare(`INSERT INTO restore_security_evidence(id,incarnation_id,evidence_kind,status,evidence_json,created_at,created_by_user_id)
-      VALUES (?,?,?,?,?,?,?)`).run(`rse_${randomUUID()}`, incarnationId, 'operator_smoke_test', 'pending', '{}', createdAt, actor.userId);
-    installContinuityEnforcement(db, incarnationId);
-    writeAuditEvent(db, {
-      actor,
-      action: 'backup.continuity_activate',
-      objectType: 'restore_incarnation',
-      objectId: incarnationId,
-      outcome: 'success',
-      after: { incidentId: input.incidentId, backupId: input.backupId, mode, enforcement: 'database_trigger_fail_closed' },
-    });
-  });
-  return { incarnationId, incidentId: input.incidentId, mode, markerPrefix: continuityOperationPrefix(incarnationId) };
+  transacted(db, () => armContinuityMode(db, actor, { incarnationId: input.incarnationId, incidentId: input.incidentId, mode }));
+  return { incarnationId: input.incarnationId, incidentId: input.incidentId, mode, markerPrefix: continuityOperationPrefix(input.incarnationId) };
 }
 
 export function completeContinuitySmokeTest(db: DatabaseSync, actor: ActorContext, incarnationId: string, evidence: {

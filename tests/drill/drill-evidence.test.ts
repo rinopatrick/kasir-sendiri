@@ -119,6 +119,12 @@ test('continuity drill evidence proves real activation, marked operation, releas
   assert.equal(evidence.activation.integrityCheck, 'ok');
   assert.equal(evidence.activation.foreignKeyViolations, 0);
   assert.equal(evidence.activation.startupMutationAvoided, true);
+  assert.equal(evidence.activation.verifiedBackupDrillResult, 'pass');
+  assert.equal(evidence.activation.restorePreparationControlPlane, true);
+  assert.equal(evidence.activation.protectedManifestFormatVersion, 2);
+  assert.equal(evidence.activation.protectedAuthenticityVerified, true);
+  assert.equal(evidence.activation.encryptedPayloadDecryptionProved, true);
+  assert.equal(evidence.activation.preparationBeforeVerificationBlocked, true);
   assert.equal(evidence.activation.modeAfterSmokeTest, 'counter_sales_with_marker');
   assert.equal(evidence.operation.markedSalePosted, true);
   assert.match(String(evidence.operation.saleRef), /\/JL\//);
@@ -129,6 +135,7 @@ test('continuity drill evidence proves real activation, marked operation, releas
   assert.equal(evidence.enforcement.prematureActivationReleaseBlocked, true);
   assert.equal(evidence.replayMerge.journalChainValid, true);
   assert.equal(evidence.replayMerge.replayedOperationCount, 1);
+  assert.equal(evidence.replayMerge.journalConsumedForReplay, true);
   assert.equal(evidence.replayMerge.semanticEquality, true);
   assert.equal(evidence.replayMerge.doubleCountingPrevented, true);
   assert.equal(evidence.release.activationReleased, true);

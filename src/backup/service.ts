@@ -372,9 +372,18 @@ export function prepareRestoreIncarnation(
     manifestFormatVersion = null;
   }
   if (manifestFormatVersion === 2) {
-    const reason = 'protected manifest v2 requires the protected authenticity verification and protected restore drill harness; legacy restore preparation is refused';
-    writeBackupAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason });
-    fail('protected_drill_required', reason);
+    const authenticityProof = db.prepare(`SELECT 1 AS found FROM backup_protected_verifications
+      WHERE backup_id=? AND verification_kind='catalog_anchor' AND result='pass'
+        AND payload_hash_match=1 AND manifest_hash_match=1 AND signature_valid=1 AND catalog_anchor_valid=1
+      ORDER BY verified_at DESC LIMIT 1`).get(backup.id);
+    const protectedDrillProof = db.prepare(`SELECT 1 AS found FROM backup_protected_verifications
+      WHERE backup_id=? AND verification_kind='restore_file_drill' AND result='pass'
+      ORDER BY verified_at DESC LIMIT 1`).get(backup.id);
+    if (backup.authenticityStatus !== 'verified' || !authenticityProof || !protectedDrillProof) {
+      const reason = 'protected manifest v2 requires verified catalog-anchored authenticity and a passing protected restore drill before restore preparation';
+      writeBackupAuditEvent(db, { actor, action: 'backup.restore_prepare', objectType: 'backup', objectId: backup.id, outcome: 'denied', reason });
+      fail('protected_drill_required', reason);
+    }
   }
   const passingDrill = db.prepare("SELECT 1 AS found FROM backup_verifications WHERE backup_id=? AND verification_kind='restore_file_drill' AND result='pass' ORDER BY id DESC LIMIT 1").get(backup.id);
   if (!passingDrill) {

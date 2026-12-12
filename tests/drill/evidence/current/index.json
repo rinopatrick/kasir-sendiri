@@ -21,8 +21,8 @@
       "drill": "continuity",
       "path": "tests/drill/evidence/current/continuity.evidence.json",
       "status": "pass",
-      "sha256": "7dd93646c3af09d35fa48eaa459217938d06ccb0bcfd27ea3acda1cc35ad46e5",
-      "generatedAt": "2026-12-12T22:46:48.104Z",
+      "sha256": "7446d5ce439f01edbf9907479322da2043bc4b7527a925310ccec0fc5a32ca89",
+      "generatedAt": "2026-12-12T23:10:11.829Z",
       "productionActivationAttempted": false
     },
     {

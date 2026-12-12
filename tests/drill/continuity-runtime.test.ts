@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
-  activateContinuityMode,
+  activatePreparedContinuityMode,
   completeContinuitySmokeTest,
   continuityOperationPrefix,
   recordContinuityReplayMerge,
 } from '../../src/backup/continuity.ts';
-import { releaseContinuityMarker } from '../../src/backup/service.ts';
+import { createLocalBackup, prepareRestoreIncarnation, releaseContinuityMarker, runRestoreFileDrill } from '../../src/backup/service.ts';
 import { applyMigrations } from '../../src/db/schema.ts';
 import { seedIdentityRoles } from '../../src/identity/authorization.ts';
 import type { ActorContext } from '../../src/identity/types.ts';
@@ -49,6 +49,7 @@ test('continuity mode enforces marked counter sales, sensitive-admin blocking, a
   });
   applyMigrations(db);
   seedIdentityRoles(db);
+  db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run('continuity-runtime-installation');
   db.exec(`
     INSERT INTO locations(id,name,code) VALUES (1,'continuity test','CNT');
     INSERT INTO items(id,sku,name,price,barcode,unit) VALUES (1,'CNT-1','continuity item',10000,'cnt-1','pcs');
@@ -59,9 +60,17 @@ test('continuity mode enforces marked counter sales, sensitive-admin blocking, a
   const owner = seedActor(db, 'owner', 'owner');
   const cashier = seedActor(db, 'cashier', 'cashier');
 
-  const continuity = activateContinuityMode(db, owner, { incidentId: 'incident-real-file-1', backupId: null });
+  const backup = createLocalBackup(db, owner, { backupRoot: join(dir, 'backup'), kind: 'drill', appVersion: 'test-app' });
+  assert.equal(runRestoreFileDrill(db, owner, backup.id, { scratchRoot: join(dir, 'scratch'), appVersion: 'test-app' }).result, 'pass');
+  const prepared = prepareRestoreIncarnation(db, owner, {
+    backupId: backup.id,
+    incidentId: 'incident-real-file-1',
+    ownerRiskAcceptance: { reason: 'owner accepts unverified continuity drill backup', witness: 'owner' },
+  });
+  const continuity = activatePreparedContinuityMode(db, owner, { incarnationId: prepared.id, incidentId: 'incident-real-file-1' });
   assert.match(continuity.incarnationId, /^[0-9a-f-]{36}$/);
   assert.equal(continuity.mode, 'fail_closed');
+  assert.equal(continuity.incarnationId, prepared.id);
 
   assert.throws(() => postSaleDocument(db, saleInput('ordinary-sale-1', cashier), { allowNegativeStock: false }), /continuity/i);
 

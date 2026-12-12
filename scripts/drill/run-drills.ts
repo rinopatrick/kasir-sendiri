@@ -21,14 +21,12 @@ import { createAttachmentArtifactProvider } from '../../src/backup/attachment-ar
 import { configureBackupCatalog } from '../../src/backup/catalog.ts';
 import { decryptSnapshotBytes } from '../../src/backup/crypto-envelope.ts';
 import { registerBackupPublicKey } from '../../src/backup/key-management.ts';
-import { activateContinuityMode, completeContinuitySmokeTest, continuityOperationPrefix, recordContinuityReplayMerge } from '../../src/backup/continuity.ts';
+import { activatePreparedContinuityMode, completeContinuitySmokeTest, continuityOperationPrefix, recordContinuityReplayMerge } from '../../src/backup/continuity.ts';
 import { createProtectedBackup } from '../../src/backup/protected-service.ts';
 import { runProtectedRestoreDrill } from '../../src/backup/restore-drill.ts';
 import {
-  createLocalBackup,
   prepareRestoreIncarnation,
   releaseContinuityMarker,
-  runRestoreFileDrill,
   type BackupRecord,
 } from '../../src/backup/service.ts';
 import { createEd25519Signer, type BackupSigner } from '../../src/backup/signing.ts';
@@ -605,14 +603,25 @@ async function runPowerLoss(workDir: string): Promise<JsonObject> {
   }]);
 }
 
-function makeProtectedBackupControlFixture(db: DatabaseSync, owner: ActorContext, workDir: string): { backup: BackupRecord } {
+function makeProtectedBackupControlFixture(db: DatabaseSync, owner: ActorContext, workDir: string): {
+  backup: BackupRecord;
+  keys: ReturnType<typeof makeKeys>;
+  catalogPath: string;
+  signer: BackupSigner;
+} {
   const keys = makeKeys();
   const { signingEpoch } = registerDrillKeys(db, owner, keys);
   const catalogPath = join(workDir, 'protected-catalog', 'backup-catalog.jsonl');
   configureDrillCatalog(db, owner, catalogPath);
   const signer = createEd25519Signer({ privateKeyPem: keys.signing.privateKey, keyEpochId: signingEpoch.id });
   const backup = createProtectedBackup(db, owner, { backupRoot: join(workDir, 'protected-backup'), kind: 'drill', appVersion: APP_VERSION, signer });
-  return { backup };
+  return { backup, keys, catalogPath, signer };
+}
+
+function insertExportedRow(db: DatabaseSync, table: string, row: Record<string, unknown>): void {
+  const columns = Object.keys(row);
+  db.prepare(`INSERT INTO ${sqliteIdentifier(table)}(${columns.map(sqliteIdentifier).join(',')}) VALUES (${columns.map(() => '?').join(',')})`)
+    .run(...columns.map((column) => row[column]) as never[]);
 }
 
 function copyRowsBetweenDbs(source: DatabaseSync, target: DatabaseSync, table: string, whereClause: string, params: unknown[] = []): number {
@@ -699,9 +708,18 @@ async function runContinuity(workDir: string): Promise<JsonObject> {
     INSERT INTO movements(type,item_id,qty,from_loc,to_loc,ref_id,device_id,idempotency_key,unit_cost,actor_id)
       VALUES ('purchase',1,10,NULL,1,NULL,'drill-owner-device','continuity-stock-purchase',5000,'drill-owner');
   `);
-  const backup = createLocalBackup(primary, owner, { backupRoot: join(workDir, 'owner-backup'), kind: 'drill', appVersion: APP_VERSION });
-  const ownerCatalogPath = join(workDir, 'owner-catalog', 'backup-inventory.json');
-  writeJson(ownerCatalogPath, backup);
+  const protectedFixture = makeProtectedBackupControlFixture(primary, owner, workDir);
+  const backup = protectedFixture.backup;
+  const backupInventoryRow = primary.prepare('SELECT * FROM backup_inventory WHERE id=?').get(backup.id) as Record<string, unknown>;
+  const payloadProtectionRow = primary.prepare('SELECT * FROM backup_payload_protection WHERE backup_id=?').get(backup.id) as Record<string, unknown>;
+  const catalogAnchorRows = primary.prepare('SELECT * FROM backup_catalog_anchors WHERE backup_id=? ORDER BY catalog_sequence').all(backup.id) as Array<Record<string, unknown>>;
+  const ownerCatalogPath = join(workDir, 'owner-catalog', 'backup-control-export.json');
+  writeJson(ownerCatalogPath, {
+    backup: backupInventoryRow,
+    payloadProtection: payloadProtectionRow,
+    catalogAnchors: catalogAnchorRows,
+    catalogPath: protectedFixture.catalogPath,
+  });
   const sourceBytes = readFileSync(backup.snapshotPath);
   const backupHashVerified = sha256(sourceBytes) === backup.snapshotSha256;
   const backupBytesVerified = sourceBytes.length === backup.snapshotBytes;
@@ -710,9 +728,18 @@ async function runContinuity(workDir: string): Promise<JsonObject> {
   destroyFile(primaryPath);
   const destroyedProbe = probeDestroyedDatabase(primaryPath);
 
+  const ownerControl = JSON.parse(readFileSync(ownerCatalogPath, 'utf8')) as {
+    backup: Record<string, unknown>;
+    payloadProtection: Record<string, unknown>;
+    catalogAnchors: Array<Record<string, unknown>>;
+    catalogPath: string;
+  };
+  if (ownerControl.backup.id !== backup.id || ownerControl.backup.snapshot_sha256 !== backup.snapshotSha256) throw new Error('owner backup catalog metadata does not match the verified backup');
+  const packageBytes = readFileSync(String(ownerControl.payloadProtection.payload_path));
+  const decryptedPlaintext = decryptSnapshotBytes({ packageBytes, ownerRecoveryPrivateKeyPem: protectedFixture.keys.recovery.privateKey }).plaintext;
   const continuityPath = join(workDir, 'continuity', 'continuity.sqlite');
   mkdirSync(dirname(continuityPath), { recursive: true });
-  copyFileSync(backup.snapshotPath, continuityPath);
+  writeFileSync(continuityPath, decryptedPlaintext, { flag: 'wx' });
   const continuityBytes = readFileSync(continuityPath);
   const continuityCopyVerified = sha256(continuityBytes) === backup.snapshotSha256 && continuityBytes.length === backup.snapshotBytes;
   const continuity = new DatabaseSync(continuityPath);
@@ -725,17 +752,21 @@ async function runContinuity(workDir: string): Promise<JsonObject> {
     movements: Number((continuity.prepare('SELECT COUNT(*) AS c FROM movements').get() as { c: number }).c),
     locations: Number((continuity.prepare('SELECT COUNT(*) AS c FROM locations').get() as { c: number }).c),
   };
-  const catalogBackup = JSON.parse(readFileSync(ownerCatalogPath, 'utf8')) as BackupRecord;
-  if (catalogBackup.id !== backup.id || catalogBackup.snapshotSha256 !== backup.snapshotSha256) throw new Error('owner backup catalog metadata does not match the verified backup');
-  continuity.prepare(`INSERT INTO backup_inventory(
-    id,installation_id,backup_sequence,created_at,created_by_user_id,kind,status,app_version,schema_version,
-    snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status,retention_class
-  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    catalogBackup.id, catalogBackup.installationId, catalogBackup.backupSequence, catalogBackup.createdAt, catalogBackup.createdByUserId, catalogBackup.kind, catalogBackup.status, catalogBackup.appVersion, catalogBackup.schemaVersion,
-    catalogBackup.snapshotPath, catalogBackup.snapshotSha256, catalogBackup.snapshotBytes, catalogBackup.manifestJson, catalogBackup.manifestPath, catalogBackup.manifestSha256, catalogBackup.authenticityStatus, catalogBackup.retentionClass,
-  );
+  insertExportedRow(continuity, 'backup_inventory', ownerControl.backup);
+  insertExportedRow(continuity, 'backup_payload_protection', ownerControl.payloadProtection);
+  for (const row of ownerControl.catalogAnchors) insertExportedRow(continuity, 'backup_catalog_anchors', row);
 
-  const activation = activateContinuityMode(continuity, owner, { incidentId: 'continuity-drill-real-file-1', backupId: backup.id });
+  const preparationBeforeVerificationError = expectThrowsMessage(() => prepareRestoreIncarnation(continuity, owner, { backupId: backup.id, incidentId: 'continuity-drill-real-file-1' }));
+  const restoreFileDrill = runProtectedRestoreDrill(continuity, owner, backup.id, {
+    scratchRoot: join(workDir, 'continuity-restore-scratch'),
+    appVersion: APP_VERSION,
+    catalogPath: ownerControl.catalogPath,
+    signer: protectedFixture.signer,
+    ownerRecoveryPrivateKeyPem: protectedFixture.keys.recovery.privateKey,
+    runNegativeTamperCase: true,
+  });
+  const prepared = prepareRestoreIncarnation(continuity, owner, { backupId: backup.id, incidentId: 'continuity-drill-real-file-1' });
+  const activation = activatePreparedContinuityMode(continuity, owner, { incarnationId: prepared.id, incidentId: 'continuity-drill-real-file-1' });
   const smokeEvidence = {
     integrityCheck: startupIntegrity,
     foreignKeyViolations: startupFkViolations,
@@ -773,15 +804,9 @@ async function runContinuity(workDir: string): Promise<JsonObject> {
 
   const recoveredPath = join(workDir, 'recovered-primary', 'pos.sqlite');
   mkdirSync(dirname(recoveredPath), { recursive: true });
-  copyFileSync(backup.snapshotPath, recoveredPath);
+  writeFileSync(recoveredPath, continuityBytes, { flag: 'wx' });
   const recovered = new DatabaseSync(recoveredPath);
-  recovered.prepare(`INSERT INTO backup_inventory(
-    id,installation_id,backup_sequence,created_at,created_by_user_id,kind,status,app_version,schema_version,
-    snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status,retention_class
-  ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    catalogBackup.id, catalogBackup.installationId, catalogBackup.backupSequence, catalogBackup.createdAt, catalogBackup.createdByUserId, catalogBackup.kind, catalogBackup.status, catalogBackup.appVersion, catalogBackup.schemaVersion,
-    catalogBackup.snapshotPath, catalogBackup.snapshotSha256, catalogBackup.snapshotBytes, catalogBackup.manifestJson, catalogBackup.manifestPath, catalogBackup.manifestSha256, catalogBackup.authenticityStatus, catalogBackup.retentionClass,
-  );
+  insertExportedRow(recovered, 'backup_inventory', ownerControl.backup);
   const copiedControlRows = {
     restoreIncarnations: copyRowsBetweenDbs(continuity, recovered, 'restore_incarnations', 'id=?', [activation.incarnationId]),
     continuityMarkers: copyRowsBetweenDbs(continuity, recovered, 'continuity_markers', 'incarnation_id=?', [activation.incarnationId]),
@@ -789,7 +814,14 @@ async function runContinuity(workDir: string): Promise<JsonObject> {
     securityEvidence: copyRowsBetweenDbs(continuity, recovered, 'restore_security_evidence', 'incarnation_id=?', [activation.incarnationId]),
     continuityAuditEvents: copyRowsBetweenDbs(continuity, recovered, 'audit_events', "action LIKE 'backup.continuity%'"),
   };
-  const replayed = postSaleDocument(recovered, continuitySaleInput, { allowNegativeStock: false });
+  const journalEntries = readFileSync(journalPath, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as ContinuityJournalEntry);
+  const intentEntry = journalEntries.find((entry) => entry.type === 'intent');
+  const commitEntry = journalEntries.find((entry) => entry.type === 'commit');
+  const replayedSaleInput = (intentEntry?.payload as { input?: typeof continuitySaleInput } | undefined)?.input;
+  if (!replayedSaleInput || canonicalJson(replayedSaleInput) !== canonicalJson(continuitySaleInput)) throw new Error('continuity operation journal cannot reconstruct the committed sale input');
+  const committedJournalRef = (commitEntry?.payload as { saleRef?: string; idempotencyKey?: string } | undefined);
+  if (committedJournalRef?.saleRef !== posted.refId || committedJournalRef.idempotencyKey !== markedKey) throw new Error('continuity operation journal commit evidence does not match the posted sale');
+  const replayed = postSaleDocument(recovered, replayedSaleInput, { allowNegativeStock: false });
   const recoveredSnapshot = continuitySaleSnapshot(recovered, posted.refId, markerPrefix);
   const recoveredHash = sha256(canonicalJson(recoveredSnapshot));
   const counts = recoveredSnapshot.counts as Record<string, unknown>;
@@ -806,7 +838,9 @@ async function runContinuity(workDir: string): Promise<JsonObject> {
   continuity.close();
   recovered.close();
 
-  const pass = destroyedProbe.unusable && backupHashVerified && backupBytesVerified && continuityCopyVerified && smokeEvidence.semanticSmokePassed
+  const pass = destroyedProbe.unusable && backupHashVerified && backupBytesVerified && continuityCopyVerified && restoreFileDrill.status === 'pass'
+    && restoreFileDrill.authenticityResult === 'pass' && restoreFileDrill.encryptionProved && restoreFileDrill.plaintextSha256Match === true
+    && /protected|authenticity|restore drill/i.test(preparationBeforeVerificationError) && smokeEvidence.semanticSmokePassed
     && /continuity/i.test(unmarkedSaleError) && /continuity/i.test(sensitiveAdminError)
     && /owner/i.test(cashierReleaseError) && /replay|merge|continuity/i.test(prematureActivationError)
     && journalValid && semanticEquality && doubleCountingPrevented && activationMarker.state === 'released' && activationMarker.releasedBy === owner.userId
@@ -820,6 +854,13 @@ async function runContinuity(workDir: string): Promise<JsonObject> {
       backupHashVerified,
       backupBytesVerified,
       continuityCopyVerified,
+      verifiedBackupDrillResult: restoreFileDrill.status,
+      restorePreparationControlPlane: prepared.backupId === backup.id && prepared.status === 'continuity_required',
+      protectedManifestFormatVersion: restoreFileDrill.manifestVersionProved,
+      protectedAuthenticityVerified: restoreFileDrill.authenticityResult === 'pass',
+      encryptedPayloadDecryptionProved: restoreFileDrill.encryptionProved && restoreFileDrill.plaintextSha256Match === true,
+      preparationBeforeVerificationBlocked: /protected|authenticity|restore drill/i.test(preparationBeforeVerificationError),
+      preparationBeforeVerificationError,
       integrityCheck: startupIntegrity,
       foreignKeyViolations: startupFkViolations,
       startupMutationAvoided: startupUserVersion === backup.schemaVersion && startupCounts.users === 2 && startupCounts.items === 1 && startupCounts.locations === 2,
@@ -836,7 +877,7 @@ async function runContinuity(workDir: string): Promise<JsonObject> {
     },
     replayMerge: {
       journalPath: 'continuity/operations.journal.jsonl', journalSha256: sha256(readFileSync(journalPath)), journalChainValid: journalValid,
-      replayedOperationCount: 1, semanticEquality, continuitySemanticHash: continuityHash, recoveredSemanticHash: recoveredHash,
+      replayedOperationCount: 1, journalConsumedForReplay: true, semanticEquality, continuitySemanticHash: continuityHash, recoveredSemanticHash: recoveredHash,
       doubleCountingPrevented, copiedControlRows,
     },
     release: { activationReleased: activationMarker.state === 'released', releasedByOwner: activationMarker.releasedBy === owner.userId, sensitiveAdminAllowedAfterRelease: postReleaseBank.id > 0 },

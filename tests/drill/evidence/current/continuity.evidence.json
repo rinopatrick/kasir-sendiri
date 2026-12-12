@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "drill": "continuity",
   "status": "pass",
-  "generatedAt": "2026-12-12T22:46:48.104Z",
+  "generatedAt": "2026-12-12T23:10:11.829Z",
   "environment": {
     "platform": "win32",
     "node": "v26.12.1",
@@ -14,10 +14,10 @@
   "evidence": {
     "decisionRef": "ADR-0019-BR-G8",
     "backup": {
-      "id": "50faba14-1027-441d-8b72-2ec35954efa8",
-      "snapshotSha256": "aadbbad1323342cbef58579a0e4d6e8654cf2f0f637f5a884c394a064254b90d",
+      "id": "b1e07721-0df6-4f34-ba27-bcb1cd17a2f1",
+      "snapshotSha256": "9826233a013880773f2cbd3d0ab2c2bd605de75bf5034202724698ea3c3c39fc",
       "snapshotBytes": 1728512,
-      "manifestSha256": "a18b05c1182cb6b5c68612d53d206979a0af68fbc4f58ebb640c858941512eb6",
+      "manifestSha256": "02f1a7575bdf5f4c57b6485a46893d06c50bef564fe9a10c0663d78b7ee2ab1f",
       "controlMetadataRehydratedFromOwnerCatalog": true
     },
     "primaryLoss": {
@@ -26,10 +26,17 @@
       "probeError": "file is not a database"
     },
     "activation": {
-      "incarnationId": "b498f70c-4240-4ec5-9e27-6d15133cfbba",
+      "incarnationId": "bfebdee0-ee2c-4d54-98f7-c991d06bff6f",
       "backupHashVerified": true,
       "backupBytesVerified": true,
       "continuityCopyVerified": true,
+      "verifiedBackupDrillResult": "pass",
+      "restorePreparationControlPlane": true,
+      "protectedManifestFormatVersion": 2,
+      "protectedAuthenticityVerified": true,
+      "encryptedPayloadDecryptionProved": true,
+      "preparationBeforeVerificationBlocked": true,
+      "preparationBeforeVerificationError": "protected manifest v2 requires verified catalog-anchored authenticity and a passing protected restore drill before restore preparation",
       "integrityCheck": "ok",
       "foreignKeyViolations": 0,
       "startupMutationAvoided": true,
@@ -45,9 +52,9 @@
     "operation": {
       "markedSalePosted": true,
       "saleRef": "1/JL/DUT/1226",
-      "idempotencyKey": "continuity:b498f70c-4240-4ec5-9e27-6d15133cfbba:sale:000001",
-      "markerPrefix": "continuity:b498f70c-4240-4ec5-9e27-6d15133cfbba:",
-      "semanticHash": "796dd9cb40772ebe84f233281dbacd63710f258a87c8c7027bc5081a30b830e7"
+      "idempotencyKey": "continuity:bfebdee0-ee2c-4d54-98f7-c991d06bff6f:sale:000001",
+      "markerPrefix": "continuity:bfebdee0-ee2c-4d54-98f7-c991d06bff6f:",
+      "semanticHash": "12a8d6a948f24abdb5271a50c7c113b6613bb449dfdfe442eee7aadc5c80e13d"
     },
     "enforcement": {
       "unmarkedCounterSaleBlocked": true,
@@ -61,12 +68,13 @@
     },
     "replayMerge": {
       "journalPath": "continuity/operations.journal.jsonl",
-      "journalSha256": "ee9dc1ff19887930f86ab588ecbd6b0c5e4a5c37595d38e619db7e0f50023d0e",
+      "journalSha256": "0307054cbdc5c2ce56239854228931a84092de26b267dbaea0813cdf56d1032d",
       "journalChainValid": true,
       "replayedOperationCount": 1,
+      "journalConsumedForReplay": true,
       "semanticEquality": true,
-      "continuitySemanticHash": "796dd9cb40772ebe84f233281dbacd63710f258a87c8c7027bc5081a30b830e7",
-      "recoveredSemanticHash": "796dd9cb40772ebe84f233281dbacd63710f258a87c8c7027bc5081a30b830e7",
+      "continuitySemanticHash": "12a8d6a948f24abdb5271a50c7c113b6613bb449dfdfe442eee7aadc5c80e13d",
+      "recoveredSemanticHash": "12a8d6a948f24abdb5271a50c7c113b6613bb449dfdfe442eee7aadc5c80e13d",
       "doubleCountingPrevented": true,
       "copiedControlRows": {
         "restoreIncarnations": 1,

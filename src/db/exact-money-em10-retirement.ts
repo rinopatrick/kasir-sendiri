@@ -258,6 +258,21 @@ WHEN OLD.closed_at IS NOT NULL
 BEGIN
   SELECT RAISE(ABORT, 'closed cash sessions immutable');
 END;
+CREATE TRIGGER movements_stock_balance_projection_after_insert
+AFTER INSERT ON movements
+BEGIN
+  INSERT INTO stock_balance_projection(item_id, location_id, qty, movement_highwater_id)
+  VALUES (
+    NEW.item_id,
+    CASE WHEN NEW.qty_scaled < 0 THEN NEW.from_loc ELSE NEW.to_loc END,
+    NEW.qty_scaled / 1000000.0,
+    NEW.id
+  )
+  ON CONFLICT(item_id, location_id) DO UPDATE SET
+    qty = stock_balance_projection.qty + excluded.qty,
+    movement_highwater_id = MAX(stock_balance_projection.movement_highwater_id, excluded.movement_highwater_id),
+    updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
+END;
 CREATE VIEW movement_stock_exact AS SELECT item_id, location_id, SUM(qty_scaled) AS qty_scaled FROM (
   SELECT item_id, from_loc AS location_id, qty_scaled FROM movements WHERE qty_scaled < 0
   UNION ALL
@@ -343,6 +358,7 @@ function validateExactReadiness(db: DatabaseSync): void {
     'payment_allocations.amount',
     'cash_sessions.opening_float', 'cash_sessions.expected_cash', 'cash_sessions.counted_cash', 'cash_sessions.difference',
     'receivable_reminder_outbox_items.amount',
+    'stock_balance_projection.qty',
   ]);
   const uncontrolledRealAffinity = realAffinity.filter((column) => !controlledRetirementColumns.has(column));
   if (uncontrolledRealAffinity.length > 0) {
@@ -394,6 +410,15 @@ function replaceTables(db: DatabaseSync): void {
     db.exec(`DROP TABLE ${table}_em10_new`);
   }
   db.exec(OBJECT_DDL);
+  db.exec('DELETE FROM stock_balance_projection');
+  db.exec(`INSERT INTO stock_balance_projection(item_id, location_id, qty, movement_highwater_id)
+    SELECT item_id, location_id, SUM(qty_scaled) / 1000000.0 AS qty, MAX(movement_id) AS movement_highwater_id
+    FROM (
+      SELECT id AS movement_id, item_id, from_loc AS location_id, qty_scaled FROM movements WHERE qty_scaled < 0
+      UNION ALL
+      SELECT id AS movement_id, item_id, to_loc AS location_id, qty_scaled FROM movements WHERE qty_scaled > 0
+    ) AS exact_movement_deltas
+    GROUP BY item_id, location_id`);
   for (const staging of ['exact_money_em6_movement_staging','exact_money_em6_sale_document_staging','exact_money_em6_payment_allocation_staging','exact_money_em6_cash_session_staging']) {
     db.exec(`DROP TABLE IF EXISTS ${staging}`);
   }

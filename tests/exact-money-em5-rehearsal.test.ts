@@ -241,7 +241,7 @@ test('EM-5 lane-local TypeScript migration steps must be explicit, contiguous, a
     typeScriptMigrations: [
       { version: SCHEMA_VERSION + 1, label: 'first', apply: () => undefined },
     ],
-  }), /target version 21 requires exactly 2 TypeScript migration/);
+  }), new RegExp(`target version ${SCHEMA_VERSION + 2} requires exactly 2 TypeScript migration`));
   assert.throws(() => applyMigrations(db, SCHEMA_VERSION + 2, {
     typeScriptMigrations: [
       { version: SCHEMA_VERSION + 1, label: 'first', apply: () => undefined },

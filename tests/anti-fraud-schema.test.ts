@@ -63,8 +63,8 @@ function insertSaleLineEvidence(db: DatabaseSync, overrides: Record<string, unkn
 
 test('schema v18 creates all anti-fraud foundation objects without new REAL exact columns', () => {
   const db = openDb();
-  assert.equal(SCHEMA_VERSION, 19);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 19);
+  assert.equal(SCHEMA_VERSION, 20);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 20);
 
   const tables = objectNames(db, 'table');
   for (const table of [

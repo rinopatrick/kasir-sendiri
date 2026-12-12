@@ -108,8 +108,8 @@ test('rollback drill evidence proves verified-backup restore is the only exact-m
   assert.equal(evidence.migrationRehearsal.status, 'pass');
   assert.equal(evidence.preMigrationRestore.result, 'pass');
   assert.equal(evidence.postMigrationRestore.result, 'pass');
-  assert.equal(evidence.preMigrationRestore.schemaVersion, 19);
-  assert.equal(evidence.postMigrationRestore.schemaVersion, 20);
+  assert.equal(evidence.preMigrationRestore.schemaVersion, 20);
+  assert.equal(evidence.postMigrationRestore.schemaVersion, 21);
   assert.equal(evidence.semanticRollback.preMigrationChecksumRestored, true);
   assert.equal(evidence.semanticRollback.exactMinorValuesRestored, true);
   assert.equal(evidence.semanticRollback.rehearsalArtifactsAbsentAfterRollback, true);

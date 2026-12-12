@@ -108,6 +108,8 @@ Wajib berisi artifact berikut sebelum release final:
 33-open-exceptions.txt
 ```
 
+Untuk EM-7, file artifact precondition bernomor di atas bukan sekadar catatan bebas. Migration interface menerima path + sha256 untuk canonical JSON artifact dan membacanya sebelum DDL: `semantic_snapshot`, `maintenance_window_attestation`, `stopped_process_list`, `two_process_writer_rehearsal`, `continuity_procedure`, `owner_downtime_acceptance`, `serial_integration_lock`, plus optional `sale_split_owner_corrections`. Setiap artifact harus memuat `formatVersion:1`, `artifactKind`, installation id, schema version EM-6 lane-local, app version, backup id, execution window exact (`id/startedAt/endsAt`), `createdAt`, dan body semantic sesuai kind. Hash referensi harus hash byte file aktual; hex string tanpa file ditolak. Window maksimal 24 jam, invocation harus berada di dalamnya, backup/drill harus fresh dalam window yang sama dan drill untuk backup yang sama, artifact disegel setelah drill serta tidak boleh berasal dari masa depan, writer-stop final harus mendahului semantic snapshot dan backup, dan semantic snapshot harus cocok byte-semantic dengan database live pre-rebuild.
+
 Setiap file minimal memuat tanggal/jam, operator, owner approver, store/installation id, app version/commit, schema version, aksi, hasil PASS/FAIL, hash/id artifact terkait, dan alasan exception. **Jangan menulis password, device secret, private key, session token, signing key, recovery key, DEK, seed phrase, atau full secret-bearing command line ke evidence.**
 
 ### 1.2 Hash artifact lowercase SHA-256

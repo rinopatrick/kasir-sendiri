@@ -22,11 +22,18 @@ test('wildcard bind is refused semantically across IPv4 and IPv6 representation 
     '::ffff:0.0.0.0',
     '0:0:0:0:0:ffff:0.0.0.0',
     '0000:0000:0000:0000:0000:FFFF:0000:0000',
+    '::ffff:0:0',
+    '0:0:0:0:0:ffff:0:0',
+    '[0::]',
+    '0000::',
+    '::0000',
+    '0:0000::0',
+    '::ffff:0000:0000',
   ];
   for (const host of hosts) {
     assert.throws(
-      () => assertProductionBindAllowed({ host, plaintextRemoteAccepted: true, allowedBindIPs: [host] }),
-      /wildcard|interface/i,
+      () => assertProductionBindAllowed({ host, plaintextRemoteAccepted: true }),
+      /refusing wildcard interface bind/i,
       host,
     );
   }

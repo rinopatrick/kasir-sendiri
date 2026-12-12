@@ -175,7 +175,7 @@ test('trusted proxy allowlist parsing is fail-closed and accepts exact non-wildc
   }
 });
 
-function fakeTransportRequest(input: { remoteAddress: string | null; forwardedProto?: string; encrypted?: boolean }): IncomingMessage {
+function fakeTransportRequest(input: { remoteAddress: string | null; forwardedProto?: string | string[]; encrypted?: boolean }): IncomingMessage {
   return {
     socket: { remoteAddress: input.remoteAddress ?? undefined, encrypted: input.encrypted === true },
     headers: input.forwardedProto === undefined ? {} : { 'x-forwarded-proto': input.forwardedProto },
@@ -198,6 +198,13 @@ test('transport evaluator matches IPv4-mapped proxy addresses semantically', () 
   const decision = evaluateTransportSecurity(fakeTransportRequest({ remoteAddress: '::ffff:127.0.0.1', forwardedProto: 'https' }), ['127.0.0.1']);
   assert.equal(decision.transport, 'https');
   assert.equal(decision.rejectReason, null);
+});
+
+
+test('transport evaluator rejects duplicate forwarded proto values even from a trusted proxy', () => {
+  const decision = evaluateTransportSecurity(fakeTransportRequest({ remoteAddress: '127.0.0.1', forwardedProto: ['https', 'https'] }), ['127.0.0.1']);
+  assert.equal(decision.transport, 'http');
+  assert.match(decision.rejectReason ?? '', /exactly|forwarded|https/i);
 });
 
 test('native TLS sockets remain HTTPS without depending on forwarded headers', () => {

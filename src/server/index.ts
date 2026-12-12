@@ -4,6 +4,7 @@ import { createServer } from './http.ts';
 import { prepareApplicationRuntime } from '../runtime/environment.ts';
 import { loadProductionBackupOperatorDependencies } from '../backup/production-key-custody.ts';
 import { assertProductionBindAllowed, parseBindAddressAllowlist } from './bind-policy.ts';
+import { parseTrustedProxyIPList } from './transport-security.ts';
 
 const runtime = prepareApplicationRuntime({ env: process.env });
 const db = runtime.db;
@@ -24,6 +25,9 @@ const host = assertProductionBindAllowed({
   plaintextRemoteAccepted: process.env.KASIR_ACCEPT_REMOTE_PLAINTEXT_HTTP === '1',
   allowedBindIPs,
 }).boundHost;
+const trustedProxyIPs = process.env.KASIR_TRUSTED_PROXY_IPS === undefined
+  ? []
+  : parseTrustedProxyIPList(process.env.KASIR_TRUSTED_PROXY_IPS);
 
 let backupOperator;
 try {
@@ -35,7 +39,10 @@ try {
   console.error(`Protected backup control plane tidak tersedia; endpoint backup tetap fail-closed: ${error instanceof Error ? error.message : String(error)}`);
 }
 
-const server = createServer(db, backupOperator === undefined ? {} : { backupOperator });
+const server = createServer(db, {
+  trustedProxyIPs,
+  ...(backupOperator === undefined ? {} : { backupOperator }),
+});
 
 function closeRuntime(): void {
   try {

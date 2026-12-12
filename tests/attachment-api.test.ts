@@ -32,7 +32,7 @@ test('attachment API enforces auth csrf exact validation create read bytes lifec
   const auditRows=db.prepare("SELECT before_json,after_json,network_context_json FROM audit_events WHERE action LIKE 'attachment.%'").all() as Array<Record<string,string|null>>;
   assert.equal(auditRows.some(row=>Object.values(row).some(value=>typeof value==='string'&&(value.includes('bukti.png')||value.includes(png)))),false);
   const bytes=await call(port,'GET',`/api/attachments/${id}/bytes`,undefined,auth);
-  assert.equal(bytes.status,200);assert.equal(bytes.headers['content-type'],'image/png');assert.equal(bytes.headers['x-content-type-options'],'nosniff');assert.equal(bytes.headers['content-security-policy'],'sandbox');assert.equal(bytes.headers['cache-control'],'private, no-store');
+  assert.equal(bytes.status,200);assert.equal(bytes.headers['content-type'],'image/png');assert.equal(bytes.headers['x-content-type-options'],'nosniff');assert.equal(bytes.headers['content-security-policy'],"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; sandbox");assert.equal(bytes.headers['referrer-policy'],'no-referrer');assert.equal(bytes.headers['cross-origin-resource-policy'],'same-origin');assert.equal(bytes.headers['permissions-policy'],'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()');assert.equal(bytes.headers['cache-control'],'private, no-store');
   assert.deepEqual(bytes.body,Buffer.from(png,'base64'));
   const missing=await call(port,'POST','/api/attachments',{...upload('missing-target'),target:{type:'sale_document',id:'missing'}},auth);
   assert.equal(missing.status,400);assert.equal(missing.json.code,'invalid_attachment_target');

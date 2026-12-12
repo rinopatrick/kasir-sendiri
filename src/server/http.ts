@@ -2751,6 +2751,7 @@ export interface BackupOperatorDependencies {
 
 export interface ServerOptions {
   backupOperator?: BackupOperatorDependencies;
+  trustedProxyIPs?: readonly string[];
 }
 
 function withBackupOperator(context: RouteContext, options: ServerOptions): RouteContext {
@@ -2883,5 +2884,5 @@ export function createRouteDefinitions(db: DatabaseSync, options: ServerOptions 
 }
 
 export function createServer(db: DatabaseSync, options: ServerOptions = {}): Server {
-  return createRouter(db, createRouteDefinitions(db, options));
+  return createRouter(db, createRouteDefinitions(db, options), { trustedProxyIPs: options.trustedProxyIPs });
 }

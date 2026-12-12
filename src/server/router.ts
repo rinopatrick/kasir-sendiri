@@ -8,6 +8,7 @@ import { resolveSession } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext } from '../identity/types.ts';
 import { writeBoundedAuthenticatedAuthorizationDenial } from './authenticated-denial-audit.ts';
 import type { BackupSigner } from '../backup/signing.ts';
+import { evaluateTransportSecurity, validateTrustedProxyIPs, type TransportSecurityOptions } from './transport-security.ts';
 
 export const SESSION_COOKIE = 'ks_session';
 export const DEVICE_COOKIE = 'ks_device';
@@ -291,12 +292,45 @@ function serializeCookie(cookie: RouteCookie, transport: AuditNetworkContext['tr
   return parts.join('; ');
 }
 
+const BASELINE_SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freeze({
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'cross-origin-resource-policy': 'same-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
+});
+function centralizedResponseHeaders(
+  headers: Record<string, string> = {},
+  transport: AuditNetworkContext['transport'],
+): Record<string, string> {
+  const securityHeaders: Record<string, string> = { ...BASELINE_SECURITY_HEADERS };
+  const routeHeaders: Record<string, string> = {};
+  let sandboxed = false;
+  for (const [key, value] of Object.entries(headers)) {
+    const normalized = key.toLowerCase();
+    if (normalized === 'set-cookie' || normalized === 'content-length') continue;
+    if (normalized === 'content-security-policy') {
+      if (value.trim().toLowerCase() === 'sandbox') sandboxed = true;
+      continue;
+    }
+    if (normalized in BASELINE_SECURITY_HEADERS) continue;
+    routeHeaders[normalized] = value;
+  }
+  if (sandboxed) securityHeaders['content-security-policy'] = `${securityHeaders['content-security-policy']}; sandbox`;
+  return {
+    ...securityHeaders,
+    ...(transport === 'https' ? { 'strict-transport-security': 'max-age=31536000' } : {}),
+    ...routeHeaders,
+  };
+}
+
 function writeJson(
   response: ServerResponse,
   status: number,
   payload: unknown,
   headers: Record<string, string> = {},
   cookies: string[] = [],
+  transport: AuditNetworkContext['transport'] = 'http',
 ): void {
   if (response.writableEnded) return;
   const body = JSON.stringify(payload ?? {});
@@ -304,12 +338,7 @@ function writeJson(
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff',
-    'referrer-policy': 'no-referrer',
-    'cross-origin-resource-policy': 'same-origin',
-    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()',
-    'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
-    ...headers,
+    ...centralizedResponseHeaders(headers, transport),
     ...(cookies.length > 0 ? { 'set-cookie': cookies } : {}),
   });
   response.end(body);
@@ -520,22 +549,33 @@ function normalizeHandlerResult(result: unknown): Required<Pick<RouteResult, 'st
   return { status: 200, body: result };
 }
 
-function writeBinary(response: ServerResponse, status: number, bytes: Uint8Array, headers: Record<string,string> = {}): void {
+function writeBinary(
+  response: ServerResponse,
+  status: number,
+  bytes: Uint8Array,
+  headers: Record<string, string> = {},
+  cookies: string[] = [],
+  transport: AuditNetworkContext['transport'] = 'http',
+): void {
   if (response.writableEnded) return;
-  response.writeHead(status, { 'content-length': bytes.byteLength, ...headers });
+  response.writeHead(status, {
+    'content-length': bytes.byteLength,
+    ...centralizedResponseHeaders(headers, transport),
+    ...(cookies.length > 0 ? { 'set-cookie': cookies } : {}),
+  });
   response.end(Buffer.from(bytes));
 }
 
-function sendError(response: ServerResponse, error: unknown): void {
+function sendError(response: ServerResponse, error: unknown, transport: AuditNetworkContext['transport'] = 'http'): void {
   if (error instanceof ApiError) {
-    writeJson(response, error.status, errorPayload(error));
+    writeJson(response, error.status, errorPayload(error), undefined, [], transport);
     return;
   }
   if (error instanceof TypeError) {
-    writeJson(response, 400, errorPayload(new ApiError(400, 'invalid_request', 'invalid request')));
+    writeJson(response, 400, errorPayload(new ApiError(400, 'invalid_request', 'invalid request')), undefined, [], transport);
     return;
   }
-  writeJson(response, 500, errorPayload(new ApiError(500, 'internal_error', 'internal server error')));
+  writeJson(response, 500, errorPayload(new ApiError(500, 'internal_error', 'internal server error')), undefined, [], transport);
 }
 
 /**
@@ -544,17 +584,23 @@ function sendError(response: ServerResponse, error: unknown): void {
  * audit context are middleware concerns here; route handlers never execute
  * before all required checks pass.
  */
-export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[]): Server {
+export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[], options: TransportSecurityOptions = {}): Server {
   const compiledRoutes = compileRoutes(routes);
+  const trustedProxyIPs = validateTrustedProxyIPs(options.trustedProxyIPs ?? []);
   const unauthenticatedAuditLimiter = createUnauthenticatedAuditLimiter();
   return createServer((request, response) => {
+    const networkContext = networkContextForRequest(request);
     void (async () => {
-      const networkContext = networkContextForRequest(request);
+      const transportDecision = evaluateTransportSecurity(request, trustedProxyIPs);
+      networkContext.transport = transportDecision.transport;
+      if (transportDecision.rejectReason !== null) {
+        throw new ApiError(400, 'transport_security_rejected', transportDecision.rejectReason);
+      }
       const url = new URL(request.url ?? '/', 'http://localhost');
       const method = request.method ?? '';
       const matched = matchRoute(compiledRoutes, method, url.pathname);
       if (!matched) {
-        writeJson(response, 404, errorPayload(new ApiError(404, 'not_found', 'not found')));
+        writeJson(response, 404, errorPayload(new ApiError(404, 'not_found', 'not found')), undefined, [], networkContext.transport);
         return;
       }
       const { route, params } = matched;
@@ -684,10 +730,10 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
         deviceSecret,
       }));
       const serializedCookies = (result.cookies ?? []).map((cookie) => serializeCookie(cookie, networkContext.transport));
-      if (result.binaryBody !== undefined) writeBinary(response, result.status, result.binaryBody, result.headers);
-      else writeJson(response, result.status, result.body, result.headers, serializedCookies);
+      if (result.binaryBody !== undefined) writeBinary(response, result.status, result.binaryBody, result.headers, serializedCookies, networkContext.transport);
+      else writeJson(response, result.status, result.body, result.headers, serializedCookies, networkContext.transport);
     })().catch((error) => {
-      sendError(response, error);
+      sendError(response, error, networkContext.transport);
     });
   });
 }

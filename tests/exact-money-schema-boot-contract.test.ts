@@ -113,3 +113,21 @@ test('EM-10 retirement marker must match immutable retirement evidence', (t) => 
   assert.equal(error.code, 'schema_version_incoherent');
   assert.match(error.message, /retirement|evidence|report/i);
 });
+
+
+test('maintenance schema access can open recognized lane states without operational activation markers', (t) => {
+  for (const stage of ['em8', 'em9-dormant', 'em10-dormant'] as const) {
+    const { root } = buildChainDatabase(t, stage);
+    const runtime = prepareApplicationRuntime({
+      env: { KASIR_DATA_ROOT: root },
+      nodeVersion: 'v26.12.1',
+      schemaAccess: 'maintenance',
+    });
+    try {
+      const version = (runtime.db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+      assert.equal([903, 904, 905].includes(version), true);
+    } finally {
+      runtime.close();
+    }
+  }
+});

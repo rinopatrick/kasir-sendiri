@@ -175,12 +175,12 @@ function assertSafeFirstRun(databasePath: string, firstRun: boolean): void {
   }
 }
 
-function verifySchemaCoherence(db: DatabaseSync): void {
+function verifySchemaCoherence(db: DatabaseSync, schemaAccess: 'operational' | 'maintenance'): void {
   const coherence = classifyRuntimeSchemaCoherence(db);
-  if (coherence.kind === 'exact-money-incomplete') {
+  if (coherence.kind === 'exact-money-incomplete' && schemaAccess === 'operational') {
     fail('exact_money_lane_incomplete', `Schema database berada pada lane maintenance exact-money (${coherence.schemaVersion}) tetapi belum menjadi state operasional. Startup POS dihentikan fail-closed; lanjutkan window migration yang sah atau pulihkan backup terverifikasi. Detail: ${coherence.detail}`);
   }
-  if (coherence.kind !== 'base-schema' && coherence.kind !== 'exact-money-em9-dual-write' && coherence.kind !== 'exact-money-final') {
+  if (coherence.kind !== 'base-schema' && coherence.kind !== 'exact-money-em9-dual-write' && coherence.kind !== 'exact-money-final' && coherence.kind !== 'exact-money-incomplete') {
     fail('schema_version_incoherent', `Schema database (${coherence.schemaVersion}) tidak koheren dengan versi aplikasi. Startup dihentikan; jangan mengubah database secara manual. Detail: ${coherence.detail}`);
   }
   const posture = configureDurableSqlite(db);
@@ -216,6 +216,7 @@ export function prepareApplicationRuntime(options: {
   homeDir?: string;
   platform?: NodeJS.Platform;
   lockTimeoutMs?: number;
+  schemaAccess?: 'operational' | 'maintenance';
 } = {}): ApplicationRuntime {
   assertSupportedNodeRuntime(options.nodeVersion ?? process.version);
   const env = options.env ?? process.env;
@@ -239,7 +240,7 @@ export function prepareApplicationRuntime(options: {
     if (initialSchemaVersion <= SCHEMA_VERSION || !isExactMoneyLaneSchemaVersion(initialSchemaVersion)) {
       withSqliteBusyRetry(() => applyMigrations(handle.db));
     }
-    verifySchemaCoherence(handle.db);
+    verifySchemaCoherence(handle.db, options.schemaAccess ?? 'operational');
   } catch (error) {
     try { handle.close(); } catch { /* preserve startup failure */ }
     operatorStartupFailure(error);

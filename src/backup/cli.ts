@@ -227,7 +227,7 @@ export function executeBackupCli(args: readonly string[]): number {
     runtimeEnv.KASIR_DB = options.dbPath;
     delete runtimeEnv.KASIR_DATA_ROOT;
   }
-  const runtime = prepareApplicationRuntime({ env: runtimeEnv });
+  const runtime = prepareApplicationRuntime({ env: runtimeEnv, schemaAccess: 'maintenance' });
   options.productionDataRoot = runtime.dataRoot;
   const db = runtime.db;
   try {

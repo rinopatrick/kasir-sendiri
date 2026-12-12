@@ -5,7 +5,7 @@ import { EXACT_MONEY_EM9_SCHEMA_VERSION, isExactMoneyAuthorityActive } from './e
 import { validateExactMoneyCanonicalPreconditions, type ExactMoneyCanonicalEvidence, type ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
 import type { ExactMoneyArtifactReference } from './exact-money-precondition-artifacts.ts';
 import { EXACT_MONEY_DRILL_EVIDENCE_BUNDLE_KIND, validateExactMoneyDrillEvidenceBundle } from '../drill/exact-money-evidence.ts';
-import { isDurableKasirDatabaseProcessLockHeld, isSqliteBusyError } from './durability.ts';
+import { isDurableKasirDatabaseHandle, isSqliteBusyError } from './durability.ts';
 
 export const EXACT_MONEY_EM10_SCHEMA_VERSION = 905;
 export const EXACT_MONEY_EM10_LABEL = 'v905-exact-money-em10-lane-local';
@@ -82,7 +82,7 @@ function validateDurableExecutionPosture(db: DatabaseSync): void {
   if (journalMode.toLowerCase() !== 'wal') durablePostureFailure(`journal_mode must be WAL; current journal_mode=${journalMode || 'unknown'}`);
   const synchronous = Number((db.prepare('PRAGMA synchronous').get() as { synchronous: number } | undefined)?.synchronous ?? -1);
   if (synchronous !== 2) durablePostureFailure(`synchronous=FULL is required; current synchronous=${String(synchronous)}`);
-  if (!isDurableKasirDatabaseProcessLockHeld(dbPath)) durablePostureFailure('database handle is not registered as process-locked');
+  if (!isDurableKasirDatabaseHandle(db)) durablePostureFailure('database handle is not registered as process-locked');
   if (!processLockSidecarHeld(dbPath)) durablePostureFailure('database process-lock sidecar is not exclusively held');
 }
 

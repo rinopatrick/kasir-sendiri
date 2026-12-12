@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 export interface DurableDatabaseHandle {
@@ -8,27 +7,18 @@ export interface DurableDatabaseHandle {
   close(): void;
 }
 
-const activeDurableDatabaseHandles = new Map<string, number>();
+const activeDurableDatabaseHandles = new WeakSet<DatabaseSync>();
 
-function canonicalDatabasePath(dbPath: string): string {
-  const resolved = resolve(dbPath);
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+function registerDurableDatabaseHandle(db: DatabaseSync): void {
+  activeDurableDatabaseHandles.add(db);
 }
 
-function registerDurableDatabaseHandle(dbPath: string): void {
-  const key = canonicalDatabasePath(dbPath);
-  activeDurableDatabaseHandles.set(key, (activeDurableDatabaseHandles.get(key) ?? 0) + 1);
+function unregisterDurableDatabaseHandle(db: DatabaseSync): void {
+  activeDurableDatabaseHandles.delete(db);
 }
 
-function unregisterDurableDatabaseHandle(dbPath: string): void {
-  const key = canonicalDatabasePath(dbPath);
-  const count = activeDurableDatabaseHandles.get(key) ?? 0;
-  if (count <= 1) activeDurableDatabaseHandles.delete(key);
-  else activeDurableDatabaseHandles.set(key, count - 1);
-}
-
-export function isDurableKasirDatabaseProcessLockHeld(dbPath: string): boolean {
-  return activeDurableDatabaseHandles.has(canonicalDatabasePath(dbPath));
+export function isDurableKasirDatabaseHandle(db: DatabaseSync): boolean {
+  return activeDurableDatabaseHandles.has(db);
 }
 
 export class DurableSqliteError extends Error {
@@ -168,7 +158,7 @@ export function openDurableKasirDatabase(dbPath: string, options: { lockTimeoutM
   try {
     db = new DatabaseSync(dbPath);
     configureDurableSqlite(db);
-    registerDurableDatabaseHandle(dbPath);
+    registerDurableDatabaseHandle(db);
   } catch (error) {
     try {
       db?.close();
@@ -201,7 +191,7 @@ export function openDurableKasirDatabase(dbPath: string, options: { lockTimeoutM
       } catch (error) {
         primaryError ??= error;
       }
-      unregisterDurableDatabaseHandle(dbPath);
+      unregisterDurableDatabaseHandle(db);
       if (primaryError !== undefined) throw primaryError;
     },
   };

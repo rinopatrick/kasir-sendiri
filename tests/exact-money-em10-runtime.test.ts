@@ -5,7 +5,6 @@ import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-mi
 import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
 import { runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
 import { activateExactMoneyAuthority, runExactMoneyEm9CutoverMigration } from '../src/db/exact-money-em9-cutover.ts';
-import { executeExactMoneyEm10Retirement, runExactMoneyEm10RetirementMigration } from '../src/db/exact-money-em10-retirement.ts';
 import { closeDrawerSession, openDrawerSession, postSaleDocument } from '../src/payments.ts';
 import { postPurchase, postTransfer } from '../src/posting.ts';
 import { getItems, getStockSummary } from '../src/read-models.ts';

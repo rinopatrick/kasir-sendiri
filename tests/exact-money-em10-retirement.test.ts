@@ -104,6 +104,25 @@ test('EM-10 production execution rejects non-WAL, non-FULL, and non-process-lock
 });
 
 
+test('EM-10 rejects an unrelated raw handle while another handle holds the same database process lock', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-em10-posture-owner-'));
+  const dbPath = join(dir, 'fixture.sqlite');
+  const durable = openDurableKasirDatabase(dbPath);
+  const raw = new DatabaseSync(dbPath);
+  try {
+    raw.exec('PRAGMA synchronous=FULL');
+    assert.throws(
+      () => executeExactMoneyEm10Retirement(raw, { actor: 'em10-test', process: 'node-test' }),
+      /durable execution posture.*process-lock/i,
+    );
+  } finally {
+    raw.close();
+    durable.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 25 });
+  }
+});
+
+
 test('EM-10 explicit in-memory test path rejects file handles and is unavailable outside node:test', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kasir-em10-test-path-'));
   const fileDb = new DatabaseSync(join(dir, 'fixture.sqlite'));

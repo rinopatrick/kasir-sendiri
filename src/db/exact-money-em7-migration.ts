@@ -762,16 +762,17 @@ function applyEm7(db: DatabaseSync, plan: RebuildPlan, before: number, precondit
 export function runExactMoneyEm7Migration(db: DatabaseSync, options: ExactMoneyEm7MigrationOptions): ExactMoneyEm7Report {
   const before = userVersion(db);
   if (before !== EXACT_MONEY_EM6_SCHEMA_VERSION) throw new ExactMoneyEm7MigrationError(`EM-7 requires hash-locked EM-6 lane-local schema ${EXACT_MONEY_EM6_SCHEMA_VERSION}; current schema is ${before}`);
-  const preconditions = validatePreconditions(db, options.preconditions, options.actor, options.process);
-  const preconditionEvidenceHash = preconditions.hash;
-  const plan = buildRebuildPlan(db, preconditions.ownerSplitCorrections);
   let migrationReport: ExactMoneyEm7Report | undefined;
   applyMigrations(db, EXACT_MONEY_EM7_SCHEMA_VERSION, {
     typeScriptMigrations: [{
       version: EXACT_MONEY_EM7_SCHEMA_VERSION,
       label: 'v902-exact-money-em7-lane-local',
       apply: (migrationDb) => {
-        migrationReport = applyEm7(migrationDb, plan, before, preconditionEvidenceHash, options.actor, options.process);
+        const transactionBefore = userVersion(migrationDb);
+        if (transactionBefore !== EXACT_MONEY_EM6_SCHEMA_VERSION) throw new ExactMoneyEm7MigrationError(`EM-7 requires hash-locked EM-6 lane-local schema ${EXACT_MONEY_EM6_SCHEMA_VERSION}; current schema is ${transactionBefore}`);
+        const preconditions = validatePreconditions(migrationDb, options.preconditions, options.actor, options.process);
+        const plan = buildRebuildPlan(migrationDb, preconditions.ownerSplitCorrections);
+        migrationReport = applyEm7(migrationDb, plan, transactionBefore, preconditions.hash, options.actor, options.process);
       },
     }],
   });

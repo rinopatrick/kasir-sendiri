@@ -7,7 +7,10 @@ import { EXACT_MONEY_EM6_SCHEMA_VERSION, runExactMoneyEm6Migration } from '../sr
 import { EXACT_MONEY_EM7_SCHEMA_VERSION, runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
 import { exactGroupOutputHash } from '../src/db/exact-money-conversion.ts';
 import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawn } from 'node:child_process';
 
 const HASHES = {
   semanticSnapshotHash: 'a'.repeat(64),
@@ -38,6 +41,76 @@ function migrateThroughEm6(db: DatabaseSync): string {
 function em7Options(db: DatabaseSync, em6ReportHash: string, corrections: Array<Record<string, unknown>> = []) {
   const seeded = seedEm7CanonicalExecutionEvidence(db, corrections);
   return { actor: 'em7-test', process: 'node-test', preconditions: { ...seeded.evidence, em6ReportHash }, artifactCleanup: seeded.cleanup, executionEvidence: seeded };
+}
+
+
+interface SpawnedSqliteChild {
+  readonly waitForOutput: (needle: string) => Promise<void>;
+  readonly done: Promise<{ code: number | null; stdout: string; stderr: string }>;
+  readonly kill: () => void;
+}
+
+function spawnNodeSqliteChild(script: string, args: readonly string[]): SpawnedSqliteChild {
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let stdout = '';
+  let stderr = '';
+  const waiters: Array<{ needle: string; resolve: () => void; reject: (error: Error) => void; timer: NodeJS.Timeout }> = [];
+  const flushWaiters = () => {
+    for (let index = waiters.length - 1; index >= 0; index -= 1) {
+      if (!stdout.includes(waiters[index].needle)) continue;
+      clearTimeout(waiters[index].timer);
+      waiters[index].resolve();
+      waiters.splice(index, 1);
+    }
+  };
+  child.stdout.on('data', (chunk) => { stdout += String(chunk); flushWaiters(); });
+  child.stderr.on('data', (chunk) => { stderr += String(chunk); });
+  const done = new Promise<{ code: number | null; stdout: string; stderr: string }>((resolve, reject) => {
+    child.on('error', reject);
+    child.on('close', (code) => {
+      for (const waiter of waiters.splice(0)) {
+        clearTimeout(waiter.timer);
+        waiter.reject(new Error(`child exited before writing ${waiter.needle}; stdout=${stdout} stderr=${stderr}`));
+      }
+      resolve({ code, stdout, stderr });
+    });
+  });
+  return {
+    waitForOutput: (needle) => {
+      if (stdout.includes(needle)) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`timed out waiting for ${needle}; stdout=${stdout} stderr=${stderr}`)), 10_000);
+        waiters.push({ needle, resolve, reject, timer });
+      });
+    },
+    done,
+    kill: () => { child.kill(); },
+  };
+}
+
+function spawnEm7UncommittedMovementWriter(dbPath: string, idempotencyKey: string, holdMs: number): SpawnedSqliteChild {
+  const script = `
+    import { DatabaseSync } from 'node:sqlite';
+    const db = new DatabaseSync(process.argv[1]);
+    const idempotencyKey = process.argv[2];
+    const holdMs = Number(process.argv[3]);
+    db.exec('PRAGMA busy_timeout = 5000');
+    db.exec('BEGIN IMMEDIATE');
+    db.prepare("INSERT INTO movements(type,item_id,qty,from_loc,to_loc,ref_id,created_at,device_id,idempotency_key,actor_id,qty_scaled) VALUES ('purchase',1,1,NULL,1,NULL,'2026-01-05T00:00:00.000Z','em0-device',?,'em0-owner',1000000)").run(idempotencyKey);
+    console.log('LOCK_HELD');
+    setTimeout(() => {
+      try {
+        db.exec('COMMIT');
+        console.log('COMMITTED');
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      } finally {
+        db.close();
+      }
+    }, holdMs);
+  `;
+  return spawnNodeSqliteChild(script, [dbPath, idempotencyKey, String(holdMs)]);
 }
 
 function userVersion(db: DatabaseSync): number {
@@ -157,6 +230,51 @@ test('EM-7 rejects closed cash sessions whose exact expected cash does not recon
   assert.equal(db.prepare("SELECT 1 AS found FROM exact_money_migration_reports WHERE slice_id='em7'").get(), undefined);
   assert.equal(tableSql(db, 'movements').includes('unit_price_minor'), false);
   db.close();
+});
+
+test('EM-7 revalidates inside write exclusion when a writer commits before the migration lock is acquired', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-em7-toctou-'));
+  const dbPath = join(dir, 'fixture.sqlite');
+  const db = new DatabaseSync(dbPath);
+  let artifactCleanup: (() => void) | undefined;
+  let writer: SpawnedSqliteChild | undefined;
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    const em6ReportHash = migrateThroughEm6(db);
+    const options = em7Options(db, em6ReportHash);
+    artifactCleanup = options.artifactCleanup;
+    const movementCountBefore = Number((db.prepare('SELECT COUNT(*) c FROM movements').get() as { c: number }).c);
+    const writerKey = 'em7-toctou-uncommitted-writer';
+    writer = spawnEm7UncommittedMovementWriter(dbPath, writerKey, 1_000);
+    await writer.waitForOutput('LOCK_HELD');
+
+    let migrationError: unknown;
+    try {
+      runExactMoneyEm7Migration(db, options);
+    } catch (error) {
+      migrationError = error;
+    }
+    const writerResult = await writer.done;
+    assert.equal(writerResult.code, 0, writerResult.stderr);
+
+    assert.ok(migrationError instanceof Error, 'EM-7 must reject the changed semantic snapshot instead of rebuilding from a stale plan');
+    assert.match((migrationError as Error).message, /semantic snapshot|staging coverage|changed semantic/i);
+    assert.equal(Number((db.prepare('SELECT COUNT(*) c FROM movements WHERE idempotency_key=?').get(writerKey) as { c: number }).c), 1, 'the committed writer row must not be silently dropped');
+    assert.equal(Number((db.prepare('SELECT COUNT(*) c FROM movements').get() as { c: number }).c), movementCountBefore + 1);
+    assert.equal(userVersion(db), EXACT_MONEY_EM6_SCHEMA_VERSION);
+    assert.equal(db.prepare("SELECT 1 AS found FROM sqlite_master WHERE type='table' AND name='movements_em7_new'").get(), undefined);
+    assert.equal(db.prepare("SELECT 1 AS found FROM exact_money_migration_reports WHERE slice_id='em7'").get(), undefined);
+    assert.equal(tableSql(db, 'movements').includes('unit_price_minor'), false);
+  } finally {
+    writer?.kill();
+    artifactCleanup?.();
+    db.close();
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    } catch {
+      // Windows may release SQLite file handles shortly after the child process exit event.
+    }
+  }
 });
 
 test('EM-7 rollback after a post-rebuild lineage invariant failure restores the pre-rebuild schema and rows', () => {

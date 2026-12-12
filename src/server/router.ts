@@ -297,6 +297,17 @@ const BASELINE_SECURITY_HEADERS: Readonly<Record<string, string>> = Object.freez
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()',
   'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
 });
+const ROUTE_FORBIDDEN_RESPONSE_HEADERS = new Set([
+  'set-cookie',
+  'content-length',
+  'strict-transport-security',
+  'transfer-encoding',
+  'connection',
+  'keep-alive',
+  'proxy-connection',
+  'trailer',
+  'upgrade',
+]);
 function centralizedResponseHeaders(
   headers: Record<string, string> = {},
   transport: AuditNetworkContext['transport'],
@@ -306,7 +317,7 @@ function centralizedResponseHeaders(
   let sandboxed = false;
   for (const [key, value] of Object.entries(headers)) {
     const normalized = key.toLowerCase();
-    if (normalized === 'set-cookie' || normalized === 'content-length' || normalized === 'strict-transport-security') continue;
+    if (ROUTE_FORBIDDEN_RESPONSE_HEADERS.has(normalized)) continue;
     if (normalized === 'content-security-policy') {
       if (value.trim().toLowerCase() === 'sandbox') sandboxed = true;
       continue;
@@ -597,6 +608,7 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
     void (async () => {
       const transportDecision = evaluateTransportSecurity(request, trustedProxyIPs);
       networkContext.transport = transportDecision.transport;
+      if (transportDecision.trustedProxy) networkContext.isLoopback = false;
       if (transportDecision.rejectReason !== null) {
         throw new ApiError(400, 'transport_security_rejected', transportDecision.rejectReason);
       }

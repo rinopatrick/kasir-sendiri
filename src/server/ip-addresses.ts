@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 export type ParsedIpAddress =
   | { version: 4; octets: readonly number[] }
   | { version: 6; groups: readonly number[] };
@@ -67,7 +68,7 @@ function parseIpv6Literal(input: string): readonly number[] | null {
 
 export function parseIpAddress(host: string): ParsedIpAddress | null {
   const normalized = stripOptionalBrackets(host);
-  if (normalized.length === 0 || normalized.includes('[') || normalized.includes(']')) return null;
+  if (normalized.length === 0 || normalized.includes('[') || normalized.includes(']') || isIP(normalized) === 0) return null;
   if (normalized.includes(':')) {
     const groups = parseIpv6Literal(normalized);
     return groups === null ? null : { version: 6, groups };

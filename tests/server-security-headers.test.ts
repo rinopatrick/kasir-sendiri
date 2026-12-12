@@ -53,6 +53,8 @@ test('binary responses use the same centralized baseline and routes cannot overr
         'content-type': 'image/png',
         'content-length': '1',
         'strict-transport-security': 'max-age=0',
+        'transfer-encoding': 'chunked',
+        'connection': 'close',
         'cache-control': 'public, max-age=31536000',
         'content-security-policy': 'sandbox',
         'x-content-type-options': 'unsafe-sniff-override',
@@ -71,6 +73,8 @@ test('binary responses use the same centralized baseline and routes cannot overr
   assert.equal(response.headers['content-type'], 'image/png');
   assert.equal(response.headers['content-length'], '2');
   assert.equal(response.headers['strict-transport-security'], undefined);
+  assert.equal(response.headers['transfer-encoding'], undefined);
+  assert.notEqual(response.headers['connection'], 'close');
   assert.equal(response.headers['cache-control'], 'no-store');
   assert.equal(response.headers['content-security-policy'], "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; sandbox");
   assert.equal(response.headers['x-content-type-options'], 'nosniff');
@@ -139,6 +143,29 @@ test('trusted reverse proxy forwarded HTTPS makes cookies Secure and emits HSTS'
   assert.ok(Array.isArray(cookies));
   assert.match(cookies[0], /(?:^|;\s*)Secure(?:;|$)/i);
   assert.equal(response.headers['strict-transport-security'], 'max-age=31536000');
+});
+
+
+test('trusted proxy requests remain remote for local-only authority boundaries', async (t) => {
+  const routes: RouteDefinition[] = [{
+    method: 'GET',
+    path: '/network-context',
+    auth: 'public',
+    csrf: false,
+    handler: (context) => ({
+      body: {
+        isRemote: context.isRemote,
+        networkLoopback: context.networkContext.isLoopback,
+      },
+    }),
+  }];
+  const db = new DatabaseSync(':memory:');
+  const server = createRouter(db, routes, { trustedProxyIPs: ['127.0.0.1'] });
+  const port = await listen(server);
+  t.after(() => { server.closeAllConnections(); server.close(); db.close(); });
+  const response = await getResponse(port, '/network-context', { 'x-forwarded-proto': 'https' });
+  assert.equal(response.status, 200);
+  assert.deepEqual(JSON.parse(response.text), { isRemote: true, networkLoopback: false });
 });
 
 test('forwarded HTTPS from an untrusted peer is ignored and cannot make cookies Secure', async (t) => {

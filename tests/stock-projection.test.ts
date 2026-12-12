@@ -72,7 +72,7 @@ test('migration v20 rebuilds projection from existing v19 movement data exactly'
 
   applyMigrations(db);
 
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 20);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 23);
   assertProjectionMatchesMovements(db);
   db.close();
 });

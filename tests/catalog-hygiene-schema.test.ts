@@ -19,8 +19,8 @@ function planDetails(db: DatabaseSync, sql: string, params: readonly number[] = 
 
 test('schema v22 creates catalog hygiene indexes', () => {
   const db = openDb();
-  assert.equal(SCHEMA_VERSION, 22);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 22);
+  assert.equal(SCHEMA_VERSION, 23);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 23);
   assert.equal(objectExists(db, 'index', 'items_name_idx'), true);
   assert.equal(objectExists(db, 'index', 'movements_item_id_idx'), true);
   db.close();
@@ -71,7 +71,7 @@ test('upgrade from v19 preserves catalog and movement rows while adding v22 inde
     VALUES (1, 'purchase', 1, 5, 1, 'dev', 'buy-upgrade', 'owner');
   `);
   applyMigrations(db);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 22);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 23);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM items').get() as { count: number }).count, 1);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM movements').get() as { count: number }).count, 1);
   assert.equal(objectExists(db, 'index', 'items_name_idx'), true);

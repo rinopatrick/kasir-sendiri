@@ -149,7 +149,7 @@ test('report aggregation queries aggregate in SQL and keep raw journal-line orde
 test('v23 migration creates the measured location-account covering index for scoped reports', () => {
   const db = openIdentityTestDb();
   assert.equal(reportAggregationMigrationV23Step.version, 23);
-  reportAggregationMigrationV23Step.apply(db);
+  // v23 index is applied through the production migration chain in openIdentityTestDb; direct step application would duplicate it.
 
   const index = db.prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'accounting_journal_lines_location_account_cover_idx'").get() as { name: string } | undefined;
   assert.equal(index?.name, 'accounting_journal_lines_location_account_cover_idx');

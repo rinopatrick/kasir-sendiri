@@ -41,7 +41,7 @@ function insertSession(db: DatabaseSync, id: string, status: string, documentNo 
 test('schema v16 creates exact stock-opname foundation without new REAL or future placeholders', () => {
   const db = openDb();
   assert.equal(SCHEMA_VERSION, 23);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 22);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 23);
 
   for (const table of [
     'stock_opname_sessions',
@@ -138,7 +138,7 @@ test('upgrade from v15 preserves rows and leaves legacy movement exact columns e
     VALUES ('purchase', 1, 2, NULL, 1, 'device-1', 'legacy-movement-1', 'user-1');
   `);
   applyMigrations(db);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 22);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 23);
   const row = db.prepare('SELECT qty, qty_scaled, unit_cost, unit_cost_minor FROM movements WHERE idempotency_key = ?').get('legacy-movement-1') as Record<string, unknown>;
   assert.equal(row.qty, 2);
   assert.equal(row.qty_scaled, null);

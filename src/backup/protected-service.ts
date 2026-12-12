@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { SCHEMA_VERSION } from '../db/schema.ts';
+import { databaseSchemaVersion, isBackupAwareSchemaVersion } from '../runtime/schema-contract.ts';
 import { withSqliteBusyRetry } from '../db/durability.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext } from '../identity/types.ts';
@@ -278,6 +278,8 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
   if ((options.artifactProviders?.length ?? 0) > 0 && filesystemNodeExists(artifactRootPath)) {
     fail('artifact_destination_conflict', 'per-backup artifact directory already exists; overwrite or reuse is refused');
   }
+  const backupSchemaVersion = databaseSchemaVersion(db);
+  if (!isBackupAwareSchemaVersion(backupSchemaVersion)) fail('unsupported_backup_schema', `backup schema ${backupSchemaVersion} is neither the base production schema nor a recognized exact-money lane schema`);
   const writtenPaths = [snapshotPath, packagePath, manifestPath, signaturePath];
   const appendedManifestAnchors: Array<{ catalogPath: string }> = [];
   let signedManifestSha256 = '0'.repeat(64);
@@ -307,7 +309,7 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
       createdAt,
       kind: options.kind,
       appVersion: options.appVersion,
-      schemaVersion: SCHEMA_VERSION,
+      schemaVersion: backupSchemaVersion,
       snapshotSha256,
       snapshotBytes: plaintext.byteLength,
       payloadSha256: sha256(packageBytes),
@@ -359,7 +361,7 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
       db.prepare(`INSERT INTO backup_inventory(
         id,installation_id,backup_sequence,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status,retention_class
       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-        id, installId, backupSequence, createdAt, actor.userId, options.kind, 'created', options.appVersion, SCHEMA_VERSION,
+        id, installId, backupSequence, createdAt, actor.userId, options.kind, 'created', options.appVersion, backupSchemaVersion,
         snapshotPath, snapshotSha256, plaintext.byteLength, manifestJson, manifestPath, canonicalPayloadHash(manifest), 'unverified', 'interval',
       );
       db.prepare(`INSERT INTO backup_payload_protection(

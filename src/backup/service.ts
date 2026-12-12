@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { SCHEMA_VERSION } from '../db/schema.ts';
+import { databaseSchemaVersion, isBackupAwareSchemaVersion } from '../runtime/schema-contract.ts';
 import { withSqliteBusyRetry } from '../db/durability.ts';
 import { assertBackupCapability, type BackupCapability } from './capability-matrix.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
@@ -193,11 +193,13 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
   const snapshotPath = join(directory, `${id}.sqlite`);
   const manifestPath = join(directory, `${id}.manifest.json`);
   try {
+    const backupSchemaVersion = databaseSchemaVersion(db);
+    if (!isBackupAwareSchemaVersion(backupSchemaVersion)) fail('unsupported_backup_schema', `backup schema ${backupSchemaVersion} is neither the base production schema nor a recognized exact-money lane schema`);
     const bytes = createSqliteSnapshotFile(db, snapshotPath);
     const snapshotSha256 = sha256(bytes);
     const manifest = {
       formatVersion: 1, backupId: id, installationId: installId, createdAt, kind,
-      appVersion: options.appVersion, schemaVersion: SCHEMA_VERSION, snapshotSha256, snapshotBytes: bytes.length,
+      appVersion: options.appVersion, schemaVersion: backupSchemaVersion, snapshotSha256, snapshotBytes: bytes.length,
     };
     const manifestJson = canonicalJson(manifest);
     const manifestSha256 = canonicalPayloadHash(manifest);
@@ -206,7 +208,7 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
       db.prepare(`INSERT INTO backup_inventory(
         id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status,retention_class
       ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-        id, installId, createdAt, actor.userId, kind, 'created', options.appVersion, SCHEMA_VERSION, snapshotPath, snapshotSha256, bytes.length, manifestJson, manifestPath, manifestSha256, 'unverified', 'interval',
+        id, installId, createdAt, actor.userId, kind, 'created', options.appVersion, backupSchemaVersion, snapshotPath, snapshotSha256, bytes.length, manifestJson, manifestPath, manifestSha256, 'unverified', 'interval',
       );
       const backup = getBackup(db, id);
       writeBackupAuditEvent(db, { actor, action: 'backup.create', objectType: 'backup', objectId: id, outcome: 'success', after: { kind, snapshotSha256, snapshotBytes: bytes.length, authenticityStatus: 'unverified' } });
@@ -289,7 +291,7 @@ export function runRestoreFileDrill(
     if (manifest.formatVersion === 2) {
       failedDrill(db, actor, backup, 'protected manifest v2 requires the protected restore drill harness; legacy plaintext drill is refused', true);
     }
-    assertBackupCompatibility(manifest, { schemaVersion: SCHEMA_VERSION, appVersion });
+    assertBackupCompatibility(manifest, { schemaVersion: databaseSchemaVersion(db), appVersion });
   } catch (error) {
     if (error instanceof BackupError && error.code === 'drill_failed') throw error;
     failedDrill(db, actor, backup, error instanceof Error ? error.message : String(error), true);

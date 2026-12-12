@@ -13,7 +13,7 @@ import { parseAttachmentArtifactIndex } from './attachment-artifact-index.ts';
 import { restoreToScratch } from './attachment-artifact-restore.ts';
 import type { ActorContext } from '../identity/types.ts';
 import type { BackupSigner } from './signing.ts';
-import { SCHEMA_VERSION } from '../db/schema.ts';
+import { databaseSchemaVersion } from '../runtime/schema-contract.ts';
 
 type TriState = 'pass' | 'fail' | 'not_run';
 export interface ProtectedRestoreDrillResult {
@@ -49,7 +49,7 @@ const nowIso = (): string => new Date().toISOString();
 const passFail = (value: boolean): 'pass' | 'fail' => value ? 'pass' : 'fail';
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
-function insertEvidence(db: DatabaseSync, actor: ActorContext, result: ProtectedRestoreDrillResult, semanticCounts: Record<string, number>, evidence: Record<string, unknown>): void {
+function insertEvidence(db: DatabaseSync, actor: ActorContext, result: ProtectedRestoreDrillResult, semanticCounts: Record<string, number>, evidence: Record<string, unknown>, backupSchemaVersion: number): void {
   withEvidenceTransaction(db, () => {
     db.prepare(`INSERT INTO backup_restore_drill_runs(
       id,backup_id,started_at,finished_at,operator_user_id,status,authenticity_result,integrity_ok,foreign_key_ok,artifact_scan_result,negative_tamper_result,continuity_enforcement_result,duration_ms,semantic_counts_json,evidence_json,error
@@ -76,7 +76,7 @@ function insertEvidence(db: DatabaseSync, actor: ActorContext, result: Protected
       result.integrityCheckResult === 'not_run' ? null : Number(result.integrityCheckResult === 'pass'),
       result.semanticSmokeResult === 'not_run' ? null : Number(result.semanticSmokeResult === 'pass'),
       result.installationMatchResult === 'not_run' ? null : Number(result.installationMatchResult === 'pass'),
-      SCHEMA_VERSION, null, canonicalJson(semanticCounts), result.status, result.failureReason,
+      Number(semanticCounts.schemaVersion ?? backupSchemaVersion), null, canonicalJson(semanticCounts), result.status, result.failureReason,
     );
     writeProtectedAudit(db, {
       actor, action: 'backup.drill', objectType: 'backup', objectId: result.backupId,
@@ -122,7 +122,7 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
       || result.failureReason !== null;
     result.status = result.authenticityResult === 'blocked' ? 'blocked' : result.authenticityResult === 'pass' && !hardFailure ? 'pass' : 'fail';
     try { rmSync(scratch, { recursive: true, force: true }); evidence.scratchCleanup = 'pass'; } catch { evidence.scratchCleanup = 'warning_cleanup_failed'; }
-    insertEvidence(db, actor, result, semanticCounts, evidence);
+    insertEvidence(db, actor, result, semanticCounts, evidence, manifest.schemaVersion);
     return result;
   };
   try {
@@ -184,7 +184,7 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
       const foreignRows = scratchDb.prepare('PRAGMA foreign_key_check').all() as unknown[];
       result.integrityCheckResult = passFail(integrity.integrity_check === 'ok' && foreignRows.length === 0);
       const migration = scratchDb.prepare('PRAGMA user_version').get() as { user_version: number };
-      result.schemaCompatibilityResult = passFail(migration.user_version === SCHEMA_VERSION && manifest.schemaVersion === SCHEMA_VERSION);
+      result.schemaCompatibilityResult = passFail(migration.user_version === manifest.schemaVersion && manifest.schemaVersion === databaseSchemaVersion(db));
       result.appCompatibilityResult = passFail(manifest.appVersion === options.appVersion);
       const installation = scratchDb.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
       result.installationMatchResult = passFail(installation?.installation_id === row.installation_id && installation?.installation_id === manifest.installationId);

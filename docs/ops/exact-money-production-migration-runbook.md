@@ -40,6 +40,27 @@ EM-10 adalah **sub-window/gate terpisah** di dalam chain. Ia tidak boleh diangga
 7. **Test helper bukan production tooling.** Helper di `tests/helpers/` hanya membuktikan format/behavior test; ia tidak boleh dipakai untuk membuat evidence production.
 8. **Repository drill artifact bukan production evidence.** Artifact di `tests/drill/evidence/current/` adalah regression fixture/test evidence. Production membutuhkan drill fresh pada backup production-copy dalam execution window.
 
+### 1.4 Runtime schema contract hasil implementasi R7-02
+
+Kontrak runtime final yang diimplementasikan pada lane perbaikan R7-02 adalah:
+
+| `PRAGMA user_version` | State marker exact-money | Perlakuan startup POS/server normal | Catatan operasional |
+|---|---|---|---|
+| `23` | Tidak ada exact authority state | **BOOT** sebagai base production legacy | Startup biasa hanya migrasi base schema menuju `23`. |
+| `901`, `902`, `903` | State konversi EM-6..EM-8 | **STOP fail-closed** sebagai maintenance lane | Bukan state traffic POS; hanya tooling maintenance eksplisit yang boleh membukanya. |
+| `904` | EM-9 dormant / activation evidence tidak valid | **STOP fail-closed** | Dormant tetap quiet-window state. |
+| `904` | EM-9 active dengan activation report immutable yang cocok | **BOOT** sebagai dual-write exact authority | State operasional window rekonsiliasi EM-9. |
+| `905` | EM-10 dormant / retirement evidence tidak valid | **STOP fail-closed** | Control migration saja tidak cukup untuk traffic. |
+| `905` | EM-10 retired dengan EM-9 active evidence dan EM-10 retirement report immutable yang cocok | **BOOT** sebagai exact-only final schema | Legacy compatibility sudah retired. |
+| `<23` | Base migration chain valid | **MIGRASI BASE lalu BOOT** bila chain legitimate sampai `23` | Tidak ada lane migration; chain base yang corrupt tetap fail-closed. |
+| `24..900`, `906+`, atau lane marker/schema shape inconsistent | — | **STOP fail-closed** | Tidak ada auto-upgrade/downgrade lintas lane dan tidak ada reverse SQL. |
+
+Fail-closed ini sengaja dipilih untuk state yang ambigu: schema number saja tidak cukup karena `904` dapat dormant/active dan `905` dapat dormant/retired. Runtime memeriksa `user_version`, marker authority/retirement, hash report immutable, dan shape kolom harga minimum. Startup normal **tidak pernah** menjalankan lane migration EM-6..EM-10.
+
+Production backup CLI membuka database dengan `schemaAccess: 'maintenance'` agar owner dapat membuat/verify/drill backup pada quiet-window schema `901..905` tanpa membuka POS traffic. Backup manifes/inventory sekarang menyimpan schema aktual database (`23` atau `901..905`), snapshot scratch harus sama dengan schema manifes, dan restore/drill tetap strict same-schema seperti V1. Cross-schema restore tetap ditolak; rollback pasca-commit tetap restore backup terverifikasi plus continuity/replay, bukan downgrade SQL.
+
+Addendum ini menutup kontrak R7-02/P0-2 dan P0-5. Matriks §2 di bawah tetap baseline historis HEAD `ff887f5`; baris yang menyebut runtime/backup lane blocker harus dibaca sebagai kondisi sebelum addendum ini diintegrasikan dan tetap wajib di-regenerate pada HEAD final sesuai blocker R7-05/P1-8.
+
 ## 2. Matriks fakta current HEAD `ff887f5`
 
 Tabel ini adalah baseline factual yang menggantikan klaim lama. Baris **BLOCKED** adalah hard gate; baris **PENDING** menunggu wave drill-continuity/EM-10 yang masih in-flight. R6-10 meminta machine-generated current-capability matrix; karena lane ini dibatasi docs-only, runbook ini tidak menambahkan generator baru di `scripts/`/`src/`. Matrix di bawah adalah re-audit manual yang diketatkan dengan referensi source/test exact dan harus digantikan/di-regenerate oleh generator resmi pada lane integrasi. Jangan memperlakukannya sebagai artifact generated yang otomatis current.

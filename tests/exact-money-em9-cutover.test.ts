@@ -16,6 +16,8 @@ import { createDeliveryWithOutbox } from '../src/receivable-reminders/store.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { activateEm9, migrateThroughEm8 } from './helpers/exact-money-chain.ts';
+import { seedCanonicalExecutionEvidence } from './helpers/exact-money-em8-em10-execution-evidence.ts';
+import { withMutatedExactMoneyDrillArtifact } from './helpers/exact-money-drill-evidence.ts';
 
 
 function userVersion(db: DatabaseSync): number {
@@ -60,6 +62,51 @@ test('EM-9 lane-local migration is explicit, dormant, and activation requires D7
   assert.equal(report.status, 'active');
   assert.equal(isExactMoneyAuthorityActive(db), true);
   assert.match(report.checksum, /^[a-f0-9]{64}$/);
+  db.close();
+});
+
+
+test('EM-9 activation refuses production execution without a cryptographically bound drill evidence bundle', () => {
+  const db = new DatabaseSync(':memory:');
+  const em8ReportHash = migrateThroughEm7(db);
+  runExactMoneyEm9CutoverMigration(db, { actor: 'em9-test', process: 'node-test', em8ReportHash });
+  const seed = seedCanonicalExecutionEvidence(db, {
+    installationId: 'em9-install', schemaVersion: 904, backupId: 'em9test-em9-backup', verificationId: 613,
+    actor: 'em9-test', process: 'node-test',
+  });
+  try {
+    const { drillEvidenceBundle: _omitted, ...artifactsWithoutDrillBundle } = seed.evidence.artifacts as Record<string, unknown>;
+    assert.throws(() => activateExactMoneyAuthority(db, {
+      actor: 'em9-test', process: 'node-test',
+      preconditions: { ...seed.evidence, artifacts: artifactsWithoutDrillBundle, em8ReportHash } as never,
+    }), /drillEvidenceBundle|drill evidence bundle/i);
+    assert.equal(isExactMoneyAuthorityActive(db), false);
+  } finally {
+    seed.cleanup();
+  }
+  db.close();
+});
+
+
+test('EM-9 activation rejects blocked continuity drill evidence before production execution', () => {
+  const db = new DatabaseSync(':memory:');
+  const em8ReportHash = migrateThroughEm7(db);
+  runExactMoneyEm9CutoverMigration(db, { actor: 'em9-test', process: 'node-test', em8ReportHash });
+  const seed = seedCanonicalExecutionEvidence(db, {
+    installationId: 'em9-install', schemaVersion: 904, backupId: 'em9test-em9-backup', verificationId: 613,
+    actor: 'em9-test', process: 'node-test',
+  });
+  try {
+    const blocked = withMutatedExactMoneyDrillArtifact({ ...seed.evidence, em8ReportHash }, 'continuity', 'em9-blocked-continuity', (artifact) => {
+      artifact.status = 'blocked_gap';
+      (artifact.evidence as Record<string, unknown>).counterSalesWithMarkerProductionEnforcement = 'not_proven_no_activation_path';
+      (artifact.evidence as Record<string, unknown>).sensitiveAdminBlockedByContinuity = 'not_proven_no_activation_path';
+    });
+    assert.throws(() => activateExactMoneyAuthority(db, { actor: 'em9-test', process: 'node-test', preconditions: blocked }), /continuity drill artifact status is blocked_gap rather than pass/i);
+    assert.equal(isExactMoneyAuthorityActive(db), false);
+  } finally {
+    seed.cleanup();
+  }
   db.close();
 });
 

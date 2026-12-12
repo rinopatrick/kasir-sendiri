@@ -3,6 +3,7 @@ import { applyMigrations } from './schema.ts';
 import { sha256Canonical, tableExists } from './exact-money-conversion.ts';
 import { validateExactMoneyCanonicalPreconditions, type ExactMoneyCanonicalEvidence, type ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
 import { EXACT_MONEY_EM8_SCHEMA_VERSION } from './exact-money-credit-policy-migration.ts';
+import { EXACT_MONEY_DRILL_EVIDENCE_BUNDLE_KIND, validateExactMoneyDrillEvidenceBundle } from '../drill/exact-money-evidence.ts';
 
 export const EXACT_MONEY_EM9_SCHEMA_VERSION = 904;
 export const EXACT_MONEY_EM9_LABEL = 'v904-exact-money-em9-lane-local';
@@ -93,6 +94,8 @@ function validateActivationPreconditions(db: DatabaseSync, evidence: ExactMoneyE
   try {
     return validateExactMoneyCanonicalPreconditions(db, {
       slice: 'EM-9', actor, process, schemaVersion: EXACT_MONEY_EM9_SCHEMA_VERSION, predecessorReportHash: evidence.em8ReportHash, evidence,
+      extraArtifactKinds: { drillEvidenceBundle: EXACT_MONEY_DRILL_EVIDENCE_BUNDLE_KIND },
+      extraArtifactValidators: { drillEvidenceBundle: validateExactMoneyDrillEvidenceBundle },
     });
   } catch (error) {
     throw new ExactMoneyEm9CutoverError(error instanceof Error ? error.message : 'EM-9 canonical precondition evidence is invalid');

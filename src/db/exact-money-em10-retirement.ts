@@ -1,9 +1,11 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
 import { applyMigrations } from './schema.ts';
+import { isDurableKasirDatabaseOpen } from './durability.ts';
 import { countRows, rowEvidenceHash, sha256Canonical, sqliteInput, tableExists, userVersion } from './exact-money-conversion.ts';
 import { EXACT_MONEY_EM9_SCHEMA_VERSION, isExactMoneyAuthorityActive } from './exact-money-em9-cutover.ts';
 import { validateExactMoneyCanonicalPreconditions, type ExactMoneyCanonicalEvidence, type ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
 import type { ExactMoneyArtifactReference } from './exact-money-precondition-artifacts.ts';
+import { EXACT_MONEY_DRILL_EVIDENCE_BUNDLE_KIND, validateExactMoneyDrillEvidenceBundle } from '../drill/exact-money-evidence.ts';
 
 export const EXACT_MONEY_EM10_SCHEMA_VERSION = 905;
 export const EXACT_MONEY_EM10_LABEL = 'v905-exact-money-em10-lane-local';
@@ -313,6 +315,18 @@ function validateActivationReport(db: DatabaseSync, hash: string): void {
   if (!state || state.activation_report_hash !== hash) throw new ExactMoneyEm10RetirementError('EM-10 precondition failed: active EM-9 state is not locked to the supplied activation report hash');
 }
 
+
+function validateDurableExecutionPosture(db: DatabaseSync): void {
+  if (!isDurableKasirDatabaseOpen(db)) {
+    throw new ExactMoneyEm10RetirementError('EM-10 retirement requires a file-backed durable process-locked database handle');
+  }
+  const journalMode = String((db.prepare('PRAGMA journal_mode').get() as { journal_mode: string } | undefined)?.journal_mode ?? '');
+  const synchronous = Number((db.prepare('PRAGMA synchronous').get() as { synchronous: number } | undefined)?.synchronous ?? -1);
+  if (journalMode.toLowerCase() !== 'wal' || synchronous !== 2) {
+    throw new ExactMoneyEm10RetirementError(`EM-10 retirement requires durable WAL and synchronous=FULL posture; found journal_mode=${journalMode || 'unknown'} synchronous=${String(synchronous)}`);
+  }
+}
+
 function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm10PreconditionEvidence | undefined, actor: string, process: string): string {
   if (evidence === undefined) throw new ExactMoneyEm10RetirementError('EM-10 precondition evidence is required before destructive legacy retirement');
   validateActivationReport(db, evidence.em9ActivationReportHash);
@@ -325,6 +339,10 @@ function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm10Precond
         auditExportArchive: 'audit_export_archive',
         migrationReportArchive: 'migration_report_archive',
         strictStaticGuardEvidence: 'strict_static_guard_evidence',
+        drillEvidenceBundle: EXACT_MONEY_DRILL_EVIDENCE_BUNDLE_KIND,
+      },
+      extraArtifactValidators: {
+        drillEvidenceBundle: validateExactMoneyDrillEvidenceBundle,
       },
     });
   } catch (error) {
@@ -523,6 +541,7 @@ export function executeExactMoneyEm10Retirement(db: DatabaseSync, options: {
   if (userVersion(db) !== EXACT_MONEY_EM10_SCHEMA_VERSION) throw new ExactMoneyEm10RetirementError(`EM-10 retirement requires lane-local schema ${EXACT_MONEY_EM10_SCHEMA_VERSION}`);
   if (!isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm10RetirementError('EM-10 retirement requires active EM-9 exact authority');
   if (isExactMoneyEm10RetirementComplete(db)) throw new ExactMoneyEm10RetirementError('EM-10 legacy compatibility is already retired');
+  validateDurableExecutionPosture(db);
   const preconditionEvidenceHash = validatePreconditions(db, options.preconditions, options.actor, options.process);
   validateExactReadiness(db);
   db.exec('PRAGMA foreign_keys = OFF');

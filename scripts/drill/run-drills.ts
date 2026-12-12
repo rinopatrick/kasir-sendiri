@@ -31,6 +31,9 @@ import { moveToQuarantine, resolveAttachmentRoot, writeBlobAtomic, type Attachme
 import { openDurableKasirDatabase } from '../../src/db/durability.ts';
 import { EXACT_MONEY_REHEARSAL_SCHEMA_VERSION, exactMoneyRehearsalArtifactsPresent, runExactMoneyRehearsalMigration } from '../../src/db/exact-money-rehearsal.ts';
 import { applyMigrations, SCHEMA_VERSION } from '../../src/db/schema.ts';
+import { EXACT_MONEY_EM10_SCHEMA_VERSION, runExactMoneyEm10RetirementMigration } from '../../src/db/exact-money-em10-retirement.ts';
+import { buildExactMoneyPreMigrationFixture } from '../../tests/helpers/exact-money-pre-migration-fixture.ts';
+import { activateEm9, migrateThroughEm8 } from '../../tests/helpers/exact-money-chain.ts';
 import { seedIdentityRoles } from '../../src/identity/authorization.ts';
 import type { ActorContext } from '../../src/identity/types.ts';
 import { applicationVersion } from '../../src/lib/app-meta.ts';
@@ -67,6 +70,29 @@ function writeJson(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
+function drillMigrationBinding(): JsonObject | undefined {
+  const keys = ['migration-installation-id', 'migration-schema-version', 'migration-app-version', 'migration-backup-id', 'execution-window-id', 'execution-window-started-at', 'execution-window-ended-at'];
+  const supplied = keys.filter((key) => rawOptions[key] !== undefined);
+  if (supplied.length === 0) return undefined;
+  if (supplied.length !== keys.length) throw new Error(`migration binding arguments are incomplete: missing ${keys.filter((key) => rawOptions[key] === undefined).join(',')}`);
+  const schemaVersion = Number(rawOptions['migration-schema-version']);
+  if (!Number.isInteger(schemaVersion) || schemaVersion <= 0) throw new Error('migration-schema-version must be a positive integer');
+  for (const key of ['execution-window-started-at', 'execution-window-ended-at']) {
+    if (!Number.isFinite(Date.parse(rawOptions[key] ?? ''))) throw new Error(`${key} must be an ISO timestamp`);
+  }
+  return {
+    installationId: rawOptions['migration-installation-id'],
+    schemaVersion,
+    appVersion: rawOptions['migration-app-version'],
+    backupId: rawOptions['migration-backup-id'],
+    executionWindow: {
+      id: rawOptions['execution-window-id'],
+      startedAt: rawOptions['execution-window-started-at'],
+      endsAt: rawOptions['execution-window-ended-at'],
+    },
+  };
+}
+
 function artifactBase(drill: string, status: string, evidence: JsonObject, manualOwnerChecklist: unknown[] = []): JsonObject {
   return {
     schemaVersion: 1,
@@ -76,6 +102,7 @@ function artifactBase(drill: string, status: string, evidence: JsonObject, manua
     environment: { platform: process.platform, node: process.version, appVersion: APP_VERSION, reproducibleCommand: `node scripts/drill/run-drills.ts --drill ${drill} --work-dir <work> --artifact <artifact>` },
     productionActivationAttempted: false,
     productionDataTouched: false,
+    migrationBinding: drillMigrationBinding(),
     evidence,
     manualOwnerChecklist,
   };
@@ -327,6 +354,171 @@ async function runRestore(workDir: string): Promise<JsonObject> {
   });
 }
 
+async function waitForFile(path: string, timeoutMs = 15_000): Promise<void> {
+  const start = Date.now();
+  while (!existsSync(path)) {
+    if (Date.now() - start > timeoutMs) throw new Error(`timeout waiting for ${path}`);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+const EM10_CRASH_EXACT_COLUMNS: Record<string, readonly string[]> = {
+  items: ['id','sku','name','price_minor','barcode','unit','category_id'],
+  cash_sessions: ['id','location_id','cashier_id','opening_float_minor','opened_at','closed_at','expected_cash_minor','counted_cash_minor','difference_minor','close_note','closed_by','device_id','open_idempotency_key','close_idempotency_key'],
+  sale_documents: ['ref_id','idempotency_key','location_id','cash_session_id','total_minor','total_tendered_minor','total_financed_minor','change_minor','actor_id','device_id','created_at','customer_id','split_provenance','split_provenance_evidence_hash'],
+  payment_allocations: ['id','sale_ref','channel_code','bank_id','amount_minor','idempotency_key','created_at'],
+  movements: ['id','type','item_id','qty_scaled','from_loc','to_loc','ref_id','created_at','device_id','idempotency_key','unit_cost_minor','unit_price_minor','discount_percent_scaled','reversal_of','note','actor_id'],
+  receivable_reminder_outbox_items: ['id','delivery_id','tenant_id','location_id','invoice_id','bucket','business_date','recipient_id','channel','amount_minor','status','error','created_at','updated_at'],
+};
+
+function em10ExactRowsHash(db: DatabaseSync): string {
+  const tables: Record<string, unknown> = {};
+  for (const [table, columns] of Object.entries(EM10_CRASH_EXACT_COLUMNS)) {
+    const orderBy = table === 'sale_documents' ? 'ref_id' : 'id';
+    const rows = db.prepare(`SELECT ${columns.join(',')} FROM ${sqliteIdentifier(table)} ORDER BY ${orderBy}`).all() as Array<Record<string, unknown>>;
+    tables[table] = rows.map((row) => normalizeDbValue(row));
+  }
+  return sha256(canonicalJson(tables));
+}
+
+function tableColumns(db: DatabaseSync, table: string): string[] {
+  return (db.prepare(`PRAGMA table_info(${sqliteIdentifier(table)})`).all() as Array<{ name: string }>).map((row) => row.name);
+}
+
+function captureEm10CrashState(db: DatabaseSync): JsonObject {
+  const objectRows = db.prepare("SELECT name,type FROM sqlite_master WHERE type IN ('table','view') ORDER BY name").all() as Array<Record<string, unknown>>;
+  const objectNames = objectRows.map((row) => String(row.name));
+  const relevantObjects = objectNames.filter((name) => name.endsWith('_em10_new')
+    || ['items','cash_sessions','sale_documents','payment_allocations','movements','receivable_reminder_outbox_items','movement_stock','payment_entries','exact_money_em10_retirement_state','exact_money_em10_retirement_reports'].includes(name));
+  const state = db.prepare("SELECT status,retired_at,precondition_evidence_hash,retirement_report_hash FROM exact_money_em10_retirement_state WHERE authority_key='legacy_numeric_compatibility'").get() as Record<string, unknown> | undefined;
+  const migrationReportCount = Number((db.prepare("SELECT COUNT(*) AS c FROM exact_money_migration_reports WHERE slice_id='em10'").get() as { c: number }).c);
+  const retirementReportCount = Number((db.prepare('SELECT COUNT(*) AS c FROM exact_money_em10_retirement_reports').get() as { c: number }).c);
+  const retirementReportHash = String((db.prepare('SELECT report_hash FROM exact_money_em10_retirement_reports ORDER BY rowid DESC LIMIT 1').get() as { report_hash?: string } | undefined)?.report_hash ?? '');
+  const movementColumns = tableColumns(db, 'movements');
+  const itemColumns = tableColumns(db, 'items');
+  return {
+    userVersion: Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version),
+    journalMode: String((db.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode),
+    synchronous: Number((db.prepare('PRAGMA synchronous').get() as { synchronous: number }).synchronous),
+    integrityCheck: String((db.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check),
+    foreignKeyViolations: db.prepare('PRAGMA foreign_key_check').all().length,
+    relevantObjects,
+    temporaryRetirementObjects: objectNames.filter((name) => name.endsWith('_em10_new')),
+    legacyObjectMarkers: {
+      movementStockObjectPresent: objectNames.includes('movement_stock'),
+      paymentEntriesPresent: objectNames.includes('payment_entries'),
+      movementsQtyPresent: movementColumns.includes('qty'),
+      itemsPricePresent: itemColumns.includes('price'),
+    },
+    exactRowsHash: em10ExactRowsHash(db),
+    retirementStatus: String(state?.status ?? 'missing'),
+    retirementState: state === undefined ? null : normalizeDbValue(state),
+    migrationReportCount,
+    retirementReportCount,
+    retirementReportHash,
+  };
+}
+
+function classifyEm10CrashState(state: JsonObject, preExactRowsHash: string): 'pre-retirement' | 'post-retirement' | 'partial-state' {
+  const durable = state.userVersion === EXACT_MONEY_EM10_SCHEMA_VERSION
+    && String(state.journalMode).toLowerCase() === 'wal'
+    && Number(state.synchronous) === 2
+    && state.integrityCheck === 'ok'
+    && Number(state.foreignKeyViolations) === 0
+    && state.exactRowsHash === preExactRowsHash
+    && (state.temporaryRetirementObjects as unknown[]).length === 0;
+  const legacy = state.legacyObjectMarkers as Record<string, unknown>;
+  const legacyPresent = legacy.movementStockObjectPresent === true || legacy.paymentEntriesPresent === true || legacy.movementsQtyPresent === true || legacy.itemsPricePresent === true;
+  if (durable && legacyPresent && state.retirementStatus === 'dormant' && Number(state.migrationReportCount) === 0 && Number(state.retirementReportCount) === 0) return 'pre-retirement';
+  if (durable && !legacyPresent && state.retirementStatus === 'retired' && Number(state.migrationReportCount) === 1 && Number(state.retirementReportCount) === 1 && String(state.retirementReportHash).length === 64) return 'post-retirement';
+  return 'partial-state';
+}
+
+async function runEm10RetirementCrashDrill(workDir: string): Promise<JsonObject> {
+  const baseDir = join(workDir, 'em10-retirement-crash');
+  mkdirSync(baseDir, { recursive: true });
+  const basePath = join(baseDir, 'prepared-pre-retirement.sqlite');
+  const base = new DatabaseSync(basePath);
+  buildExactMoneyPreMigrationFixture(base);
+  const chain = migrateThroughEm8(base, 'em10-crash-install', 'em10crash', 9500);
+  const em9ActivationReportHash = activateEm9(base, 'em10-crash-install', 'em10crash', 9503, chain.em8ReportHash).checksum;
+  runExactMoneyEm10RetirementMigration(base, { actor: 'em10-crash', process: 'node-crash-drill', em9ActivationReportHash });
+  const preExactRowsHash = em10ExactRowsHash(base);
+  base.close();
+
+  const checkpoints = ['after-legacy-drop','during-copy-back','before-report-insert','after-report-insert','before-commit','after-commit'] as const;
+  const crashPoints: JsonObject[] = [];
+  for (const checkpoint of checkpoints) {
+    const caseDir = join(baseDir, checkpoint);
+    mkdirSync(caseDir, { recursive: true });
+    const dbPath = join(caseDir, 'crash-copy.sqlite');
+    copyFileSync(basePath, dbPath, constants.COPYFILE_EXCL);
+    const markerDir = join(caseDir, 'markers');
+    mkdirSync(markerDir, { recursive: true });
+    const child = spawn(process.execPath, ['scripts/drill/em10-retirement-crash-child.ts', dbPath, checkpoint, markerDir, em9ActivationReportHash], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] });
+    const childPid = child.pid ?? 0;
+    let output = '';
+    child.stdout?.on('data', (chunk) => { output += String(chunk); });
+    child.stderr?.on('data', (chunk) => { output += String(chunk); });
+    let markerReached = true;
+    try {
+      await waitForFile(join(markerDir, `checkpoint-${checkpoint}`));
+    } catch (error) {
+      markerReached = false;
+      output += error instanceof Error ? error.message : String(error);
+    }
+    const method = process.platform === 'win32' ? 'taskkill /T /F' : 'SIGKILL';
+    if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(childPid), '/T', '/F'], { stdio: 'pipe' });
+    else child.kill('SIGKILL');
+    await waitForExit(child);
+
+    const recovered = openDurableKasirDatabase(dbPath, { lockTimeoutMs: 5_000 });
+    const state = captureEm10CrashState(recovered.db);
+    recovered.close();
+    const expectedOutcome = checkpoint === 'after-commit' ? 'post-retirement' : 'pre-retirement';
+    const outcome = markerReached ? classifyEm10CrashState(state, preExactRowsHash) : 'partial-state';
+    crashPoints.push({
+      checkpoint,
+      expectedOutcome,
+      outcome,
+      classification: outcome,
+      state,
+      forcedTermination: {
+        method,
+        pid: childPid,
+        markerReached,
+        childProcessDeath: child.exitCode !== 0 || child.signalCode !== null,
+        exitCode: child.exitCode,
+        signalCode: child.signalCode,
+        outputTail: output.slice(-2000),
+      },
+      recovery: {
+        processLockReacquired: true,
+        journalMode: state.journalMode,
+        synchronous: state.synchronous,
+        integrityCheck: state.integrityCheck,
+        foreignKeyViolations: state.foreignKeyViolations,
+        userVersion: state.userVersion,
+        exactRowsPreserved: state.exactRowsHash === preExactRowsHash,
+      },
+    });
+  }
+  const partialStateCount = crashPoints.filter((point) => point.outcome === 'partial-state').length;
+  const wrongOutcomeCount = crashPoints.filter((point) => point.outcome !== point.expectedOutcome).length;
+  const pass = partialStateCount === 0 && wrongOutcomeCount === 0 && crashPoints.every((point) => (point.forcedTermination as Record<string, unknown>).childProcessDeath === true && (point.forcedTermination as Record<string, unknown>).markerReached === true);
+  return {
+    status: pass ? 'pass' : 'fail',
+    schemaVersion: EXACT_MONEY_EM10_SCHEMA_VERSION,
+    crashPoints,
+    partialStateCount,
+    wrongOutcomeCount,
+    preOrPostStateOnly: partialStateCount === 0,
+    forcedTerminationAllExternal: crashPoints.every((point) => (point.forcedTermination as Record<string, unknown>).childProcessDeath === true),
+    exactRowsHashBefore: preExactRowsHash,
+    interpretation: 'Every external kill must recover either the fully dormant pre-retirement object/control state or the fully committed post-retirement state; mixed schema/control/report/data states are failure.',
+  };
+}
+
 async function runPowerLoss(workDir: string): Promise<JsonObject> {
   mkdirSync(workDir, { recursive: true });
   const dbPath = join(workDir, 'power-loss.sqlite');
@@ -373,10 +565,12 @@ async function runPowerLoss(workDir: string): Promise<JsonObject> {
     const batch = rowNumber(row, 'batch_id');
     return rowNumber(row, 'exact_minor_sum') === [1, 2, 3, 4, 5].reduce((sum, rowNo) => sum + batch * 1000 + rowNo, 0);
   });
-  const pass = child.exitCode !== 0 && integrity === 'ok' && foreignKeyViolations === 0 && Number(partial.c) === 0 && Number(partialMovements.c) === 0 && allCommittedBatchesComplete && exactMinorTotalsConsistent && stockProjectionConsistent;
+  const em10RetirementCrash = await runEm10RetirementCrashDrill(workDir);
+  const pass = child.exitCode !== 0 && integrity === 'ok' && foreignKeyViolations === 0 && Number(partial.c) === 0 && Number(partialMovements.c) === 0 && allCommittedBatchesComplete && exactMinorTotalsConsistent && stockProjectionConsistent && em10RetirementCrash.status === 'pass';
   return artifactBase('power-loss', pass ? 'pass' : 'fail', {
     forcedTermination: { method, pid: childPid, childProcessDeath: child.exitCode !== 0 || child.signalCode !== null, exitCode: child.exitCode, signalCode: child.signalCode, output },
     writeBurst: { committedBatchesBeforeKill: 24, rowsPerCommittedBatch: 5, inFlightBatch: 25, partialBatchVisibleAfterRecovery: Number(partial.c) > 0 },
+    em10RetirementCrash,
     recovery: {
       processLockReacquired: true,
       journalMode,

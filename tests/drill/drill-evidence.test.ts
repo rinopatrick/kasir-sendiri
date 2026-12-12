@@ -5,6 +5,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DrillName } from '../../scripts/drill/run-drills.ts';
+import { EXACT_MONEY_REHEARSAL_SCHEMA_VERSION } from '../../src/db/exact-money-rehearsal.ts';
+import { SCHEMA_VERSION } from '../../src/db/schema.ts';
 
 interface DrillArtifact {
   schemaVersion: 1;
@@ -15,7 +17,7 @@ interface DrillArtifact {
   manualOwnerChecklist?: Array<Record<string, unknown>>;
 }
 
-function runDrill(drill: DrillName): { dir: string; artifact: DrillArtifact; cleanup(): void } {
+function runDrill(drill: DrillName, extraArgs: string[] = []): { dir: string; artifact: DrillArtifact; cleanup(): void } {
   const dir = mkdtempSync(join(tmpdir(), `kasir-${drill}-drill-test-`));
   const artifactPath = join(dir, `${drill}.evidence.json`);
   execFileSync(process.execPath, [
@@ -23,6 +25,7 @@ function runDrill(drill: DrillName): { dir: string; artifact: DrillArtifact; cle
     '--drill', drill,
     '--work-dir', join(dir, 'work'),
     '--artifact', artifactPath,
+    ...extraArgs,
   ], { cwd: process.cwd(), stdio: 'pipe', timeout: 60_000 });
   const artifact = JSON.parse(readFileSync(artifactPath, 'utf8')) as DrillArtifact;
   return { dir, artifact, cleanup: () => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) };
@@ -74,6 +77,27 @@ test('power-loss drill evidence proves forced child death during write burst, WA
   assert.equal(evidence.recovery.foreignKeyViolations, 0);
   assert.equal(evidence.recovery.allCommittedBatchesComplete, true);
   assert.equal(evidence.recovery.exactMinorTotalsConsistent, true);
+  const em10 = evidence.em10RetirementCrash as { status: string; partialStateCount: number; preOrPostStateOnly: boolean; crashPoints: Array<Record<string, any>> };
+  assert.equal(em10.status, 'pass');
+  assert.equal(em10.partialStateCount, 0);
+  assert.equal(em10.preOrPostStateOnly, true);
+  assert.deepEqual(em10.crashPoints.map((point) => point.checkpoint), [
+    'after-legacy-drop',
+    'during-copy-back',
+    'before-report-insert',
+    'after-report-insert',
+    'before-commit',
+    'after-commit',
+  ]);
+  for (const point of em10.crashPoints) {
+    assert.equal(point.forcedTermination.childProcessDeath, true, point.checkpoint);
+    assert.equal(point.recovery.integrityCheck, 'ok', point.checkpoint);
+    assert.equal(point.recovery.foreignKeyViolations, 0, point.checkpoint);
+    assert.equal(point.recovery.userVersion, 905, point.checkpoint);
+    assert.equal(point.outcome, point.expectedOutcome, point.checkpoint);
+  }
+  assert.equal(em10.crashPoints.find((point) => point.checkpoint === 'before-commit')?.outcome, 'pre-retirement');
+  assert.equal(em10.crashPoints.find((point) => point.checkpoint === 'after-commit')?.outcome, 'post-retirement');
 });
 
 test('continuity drill evidence is honest about owner-only controls and the missing production activation path', (t) => {
@@ -93,6 +117,32 @@ test('continuity drill evidence is honest about owner-only controls and the miss
   assert.ok(String(evidence.gap).match(/production activation|continuity enforcement|protected manifest/i));
 });
 
+
+test('drill artifacts can carry the exact installation schema backup and execution-window binding consumed by migration preconditions', (t) => {
+  const now = Date.now();
+  const run = runDrill('continuity', [
+    '--migration-installation-id', 'bound-installation',
+    '--migration-schema-version', '905',
+    '--migration-app-version', 'test-app',
+    '--migration-backup-id', 'bound-backup',
+    '--execution-window-id', 'bound-window',
+    '--execution-window-started-at', new Date(now - 60_000).toISOString(),
+    '--execution-window-ended-at', new Date(now + 60_000).toISOString(),
+  ]);
+  t.after(run.cleanup);
+  assert.deepEqual((run.artifact as Record<string, any>).migrationBinding, {
+    installationId: 'bound-installation',
+    schemaVersion: 905,
+    appVersion: 'test-app',
+    backupId: 'bound-backup',
+    executionWindow: {
+      id: 'bound-window',
+      startedAt: new Date(now - 60_000).toISOString(),
+      endsAt: new Date(now + 60_000).toISOString(),
+    },
+  });
+});
+
 test('rollback drill evidence proves verified-backup restore is the only exact-money rollback path', (t) => {
   const run = runDrill('rollback');
   t.after(run.cleanup);
@@ -108,8 +158,8 @@ test('rollback drill evidence proves verified-backup restore is the only exact-m
   assert.equal(evidence.migrationRehearsal.status, 'pass');
   assert.equal(evidence.preMigrationRestore.result, 'pass');
   assert.equal(evidence.postMigrationRestore.result, 'pass');
-  assert.equal(evidence.preMigrationRestore.schemaVersion, 20);
-  assert.equal(evidence.postMigrationRestore.schemaVersion, 21);
+  assert.equal(evidence.preMigrationRestore.schemaVersion, SCHEMA_VERSION);
+  assert.equal(evidence.postMigrationRestore.schemaVersion, EXACT_MONEY_REHEARSAL_SCHEMA_VERSION);
   assert.equal(evidence.semanticRollback.preMigrationChecksumRestored, true);
   assert.equal(evidence.semanticRollback.exactMinorValuesRestored, true);
   assert.equal(evidence.semanticRollback.rehearsalArtifactsAbsentAfterRollback, true);

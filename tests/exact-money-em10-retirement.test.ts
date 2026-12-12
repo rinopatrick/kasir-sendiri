@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { applyMigrations } from '../src/db/schema.ts';
+import { openDurableKasirDatabase } from '../src/db/durability.ts';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
 import { activateEm9, migrateThroughEm8 } from './helpers/exact-money-chain.ts';
 import { EM10_EXTRA_ARTIFACTS, seedCanonicalExecutionEvidence } from './helpers/exact-money-em8-em10-execution-evidence.ts';
+import { withMutatedExactMoneyDrillArtifact } from './helpers/exact-money-drill-evidence.ts';
 import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
 import { runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
 import { activateExactMoneyAuthority, runExactMoneyEm9CutoverMigration } from '../src/db/exact-money-em9-cutover.ts';
@@ -45,13 +50,27 @@ function objectExists(db: DatabaseSync, name: string): boolean {
   return db.prepare("SELECT 1 AS found FROM sqlite_master WHERE name=?").get(name) !== undefined;
 }
 
-test('EM-10 migration is explicit v905 dormant capability and retirement requires owner/P5 evidence', () => {
+function durableTestDb(t: test.TestContext): DatabaseSync {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-em10-retirement-test-'));
+  const handle = openDurableKasirDatabase(join(dir, 'test.sqlite'));
+  t.after(() => {
+    try {
+      handle.close();
+    } finally {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 25 });
+    }
+  });
+  return handle.db;
+}
+
+
+test('EM-10 migration is explicit v905 dormant capability and retirement requires owner/P5 evidence', (t) => {
   const ordinary = new DatabaseSync(':memory:');
   applyMigrations(ordinary);
   assert.equal(objectExists(ordinary, 'exact_money_em10_retirement_state'), false);
   assert.notEqual(userVersion(ordinary), EXACT_MONEY_EM10_SCHEMA_VERSION);
   ordinary.close();
-  const db = new DatabaseSync(':memory:');
+  const db = durableTestDb(t);
   const em9ActivationReportHash = migrateActive(db);
   runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
   assert.equal(EXACT_MONEY_EM10_SCHEMA_VERSION, 905);
@@ -59,11 +78,72 @@ test('EM-10 migration is explicit v905 dormant capability and retirement require
   assert.equal(isExactMoneyEm10RetirementComplete(db), false);
   assert.throws(() => executeExactMoneyEm10Retirement(db, { actor: 'em10-test', process: 'node-test' }), /precondition evidence/i);
   assert.equal(isExactMoneyEm10RetirementComplete(db), false);
+});
+
+test('EM-10 refuses destructive execution without a cryptographically bound drill evidence bundle', (t) => {
+  const db = durableTestDb(t);
+  const em9ActivationReportHash = migrateActive(db);
+  runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
+  const evidence = retirementEvidence(db, em9ActivationReportHash);
+  const { drillEvidenceBundle: _omitted, ...artifactsWithoutDrillBundle } = evidence.artifacts as Record<string, unknown>;
+  assert.throws(() => executeExactMoneyEm10Retirement(db, {
+    actor: 'em10-test',
+    process: 'node-test',
+    preconditions: { ...evidence, artifacts: artifactsWithoutDrillBundle } as never,
+  }), /drillEvidenceBundle|drill evidence bundle/i);
+  assert.equal(isExactMoneyEm10RetirementComplete(db), false);
+  assert.ok(columns(db, 'movements').includes('qty'));
+});
+
+
+test('EM-10 refuses blocked, stale, or wrongly installation/schema/window-bound drill evidence', (t) => {
+  const db = durableTestDb(t);
+  const em9ActivationReportHash = migrateActive(db);
+  runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
+  const evidence = retirementEvidence(db, em9ActivationReportHash);
+  const cases: ReadonlyArray<readonly [string, (artifact: Record<string, unknown>) => void, RegExp]> = [
+    ['continuity-blocked', (artifact) => {
+      artifact.status = 'blocked_gap';
+      (artifact.evidence as Record<string, unknown>).counterSalesWithMarkerProductionEnforcement = 'not_proven_no_activation_path';
+      (artifact.evidence as Record<string, unknown>).sensitiveAdminBlockedByContinuity = 'not_proven_no_activation_path';
+    }, /continuity drill artifact status is blocked_gap rather than pass/i],
+    ['wrong-installation', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).installationId = 'other-installation'; }, /installation-bound/i],
+    ['wrong-schema', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).schemaVersion = 904; }, /schema\/app-bound/i],
+    ['wrong-window', (artifact) => { (artifact.migrationBinding as Record<string, unknown>).executionWindow = { id: 'other-window', startedAt: evidence.executionWindow.startedAt, endsAt: evidence.executionWindow.endsAt }; }, /executionWindow|execution window/i],
+    ['stale-generated', (artifact) => { artifact.generatedAt = new Date(Date.parse(evidence.executionWindow.startedAt) - 1).toISOString(); }, /outside the approved execution window/i],
+    ['pre-restore-drill-generated', (artifact) => {
+      const verification = db.prepare('SELECT verified_at FROM backup_verifications WHERE id=?').get(evidence.restoreDrillVerificationId) as { verified_at: string };
+      artifact.generatedAt = new Date(Date.parse(verification.verified_at) - 1).toISOString();
+    }, /before the verified restore drill freshness point/i],
+  ];
+  for (const [label, mutate, expected] of cases) {
+    const invalid = withMutatedExactMoneyDrillArtifact(evidence, 'continuity', label, mutate);
+    assert.throws(
+      () => executeExactMoneyEm10Retirement(db, { actor: 'em10-test', process: 'node-test', preconditions: { ...invalid, em9ActivationReportHash } }),
+      expected,
+      label,
+    );
+    assert.equal(isExactMoneyEm10RetirementComplete(db), false, label);
+    assert.ok(columns(db, 'movements').includes('qty'), label);
+  }
+});
+
+
+test('EM-10 refuses destructive execution outside a durable locked database handle', () => {
+  const db = new DatabaseSync(':memory:');
+  const em9ActivationReportHash = migrateActive(db);
+  runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
+  assert.throws(() => executeExactMoneyEm10Retirement(db, {
+    actor: 'em10-test',
+    process: 'node-test',
+    preconditions: retirementEvidence(db, em9ActivationReportHash),
+  }), /durable|process.lock|WAL|synchronous/i);
+  assert.equal(isExactMoneyEm10RetirementComplete(db), false);
   db.close();
 });
 
-test('EM-10 retirement removes legacy numeric storage/projections/staging and preserves exact evidence atomically', () => {
-  const db = new DatabaseSync(':memory:');
+test('EM-10 retirement removes legacy numeric storage/projections/staging and preserves exact evidence atomically', (t) => {
+  const db = durableTestDb(t);
   const em9ActivationReportHash = migrateActive(db);
   runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
   const before = {
@@ -104,11 +184,10 @@ test('EM-10 retirement removes legacy numeric storage/projections/staging and pr
   const durable = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em10'").get() as { report_hash: string };
   assert.equal(durable.report_hash, report.checksum);
   assert.throws(() => db.prepare("UPDATE movements SET note='forbidden' WHERE id=(SELECT id FROM movements LIMIT 1)").run(), /immutable/i);
-  db.close();
 });
 
-test('EM-10 refuses destructive cleanup on wrong activation hash before mutating schema', () => {
-  const db = new DatabaseSync(':memory:');
+test('EM-10 refuses destructive cleanup on wrong activation hash before mutating schema', (t) => {
+  const db = durableTestDb(t);
   const em9ActivationReportHash = migrateActive(db);
   runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
   const evidence = { ...retirementEvidence(db, em9ActivationReportHash), em9ActivationReportHash: '9'.repeat(64) };
@@ -116,11 +195,10 @@ test('EM-10 refuses destructive cleanup on wrong activation hash before mutating
   assert.ok(columns(db, 'movements').includes('qty'));
   assert.ok(objectExists(db, 'movement_stock'));
   assert.equal(isExactMoneyEm10RetirementComplete(db), false);
-  db.close();
 });
 
-test('EM-10 fails closed when any moneyish REAL affinity remains outside controlled retirement scope', () => {
-  const db = new DatabaseSync(':memory:');
+test('EM-10 fails closed when any moneyish REAL affinity remains outside controlled retirement scope', (t) => {
+  const db = durableTestDb(t);
   const em9ActivationReportHash = migrateActive(db);
   runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
   db.exec('CREATE TABLE em10_uncleansed_probe(amount REAL)');
@@ -132,5 +210,4 @@ test('EM-10 fails closed when any moneyish REAL affinity remains outside control
   assert.ok(columns(db, 'movements').includes('qty'));
   assert.ok(objectExists(db, 'movement_stock'));
   assert.equal(isExactMoneyEm10RetirementComplete(db), false);
-  db.close();
 });

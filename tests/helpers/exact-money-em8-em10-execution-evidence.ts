@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { seedEm7CanonicalExecutionEvidence } from './exact-money-em7-execution-evidence.ts';
 import type { ExactMoneyArtifactReference } from '../../src/db/exact-money-precondition-artifacts.ts';
 import type { ExactMoneyCoreExecutionArtifacts } from '../../src/db/exact-money-em8-precondition-artifacts.ts';
+import { writePassingExactMoneyDrillEvidence } from './exact-money-drill-evidence.ts';
 
 export interface CanonicalSeedOptions {
   readonly installationId: string;
@@ -61,12 +62,20 @@ export function seedCanonicalExecutionEvidence(db: DatabaseSync, options: Canoni
       writeFileSync(path, bytes, { encoding: 'utf8', flag: 'wx' });
       artifacts[field] = { path, sha256: createHash('sha256').update(bytes, 'utf8').digest('hex') };
     }
+    const drillEvidenceBundle = writePassingExactMoneyDrillEvidence(seed.root, {
+      installationId: options.installationId,
+      schemaVersion: options.schemaVersion,
+      appVersion: String(template.appVersion),
+      backupId: options.backupId,
+      executionWindow: seed.executionWindow,
+    }, String(template.createdAt)).reference;
+    const artifactsWithDrillEvidence = { ...artifacts, drillEvidenceBundle };
     return {
       evidence: {
         verifiedBackupId: options.backupId,
         restoreDrillVerificationId: options.verificationId,
         executionWindow: seed.executionWindow,
-        artifacts,
+        artifacts: artifactsWithDrillEvidence,
       },
       cleanup: seed.cleanup,
     };

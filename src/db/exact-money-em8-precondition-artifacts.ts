@@ -18,6 +18,7 @@ export interface ExactMoneyCoreExecutionArtifacts {
   readonly continuityProcedure: ExactMoneyArtifactReference;
   readonly ownerDowntimeAcceptance: ExactMoneyArtifactReference;
   readonly serialIntegrationLock: ExactMoneyArtifactReference;
+  readonly drillEvidenceBundle?: ExactMoneyArtifactReference;
 }
 
 export interface ExactMoneyCanonicalEvidence<TArtifacts = ExactMoneyCoreExecutionArtifacts> {
@@ -57,7 +58,7 @@ function validateExtraArtifact(input: {
   readonly backupId: string;
   readonly executionWindow: ExactMoneyExecutionWindow;
   readonly drillMs: number;
-}): { hash: string; body: Row } {
+}): { hash: string; body: Row; artifact: Row } {
   const label = `artifact ${input.field}`;
   if (input.reference === undefined) fail(input.slice, `${label} is required`);
   if (!isAbsolute(input.reference.path)) fail(input.slice, `${label} path must be absolute`);
@@ -106,7 +107,7 @@ function validateExtraArtifact(input: {
   for (const flag of requiredTrueFlags[input.field] ?? []) {
     if (body[flag] !== true) fail(input.slice, `${label} does not affirm ${flag}`);
   }
-  return { hash, body };
+  return { hash, body, artifact };
 }
 
 export function validateExactMoneyCanonicalPreconditions(db: DatabaseSync, input: {
@@ -117,6 +118,19 @@ export function validateExactMoneyCanonicalPreconditions(db: DatabaseSync, input
   readonly predecessorReportHash: string;
   readonly evidence: ExactMoneyCanonicalEvidence<ExactMoneyCoreExecutionArtifacts> | undefined;
   readonly extraArtifactKinds?: Record<string, string>;
+  readonly extraArtifactValidators?: Record<string, (input: {
+    readonly hash: string;
+    readonly body: Row;
+    readonly artifact: Row;
+    readonly context: {
+      readonly installationId: string;
+      readonly schemaVersion: number;
+      readonly appVersion: string;
+      readonly backupId: string;
+      readonly executionWindow: ExactMoneyExecutionWindow;
+      readonly drillMs: number;
+    };
+  }) => void>;
 }): string {
   if (input.evidence === undefined) fail(input.slice, 'canonical execution evidence is required');
   const installation = db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
@@ -162,6 +176,19 @@ export function validateExactMoneyCanonicalPreconditions(db: DatabaseSync, input
       backupId: input.evidence.verifiedBackupId,
       executionWindow: input.evidence.executionWindow,
       drillMs,
+    });
+    input.extraArtifactValidators?.[field]?.({
+      hash: artifact.hash,
+      body: artifact.body,
+      artifact: artifact.artifact,
+      context: {
+        installationId: installation.installation_id,
+        schemaVersion: input.schemaVersion,
+        appVersion: backup.app_version,
+        backupId: input.evidence.verifiedBackupId,
+        executionWindow: input.evidence.executionWindow,
+        drillMs,
+      },
     });
     extraHashes[field] = artifact.hash;
   }

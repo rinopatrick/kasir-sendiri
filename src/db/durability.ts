@@ -17,6 +17,7 @@ export class DurableSqliteError extends Error {
 }
 
 const sleepBuffer = new Int32Array(new SharedArrayBuffer(4));
+const openDurableDatabaseHandles = new WeakSet<DatabaseSync>();
 
 function sleepSync(ms: number): void {
   if (ms <= 0) return;
@@ -41,6 +42,10 @@ function validDatabasePath(dbPath: string): void {
 function sqlitePrimaryResultCode(value: unknown): number | undefined {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) return undefined;
   return value & 0xff;
+}
+
+export function isDurableKasirDatabaseOpen(db: DatabaseSync): boolean {
+  return openDurableDatabaseHandles.has(db);
 }
 
 export function isSqliteBusyError(error: unknown): boolean {
@@ -144,6 +149,7 @@ export function openDurableKasirDatabase(dbPath: string, options: { lockTimeoutM
   try {
     db = new DatabaseSync(dbPath);
     configureDurableSqlite(db);
+    openDurableDatabaseHandles.add(db);
   } catch (error) {
     try {
       db?.close();

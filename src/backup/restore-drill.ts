@@ -49,7 +49,7 @@ const nowIso = (): string => new Date().toISOString();
 const passFail = (value: boolean): 'pass' | 'fail' => value ? 'pass' : 'fail';
 const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
-function insertEvidence(db: DatabaseSync, actor: ActorContext, result: ProtectedRestoreDrillResult, semanticCounts: Record<string, number>, evidence: Record<string, unknown>): void {
+function insertEvidence(db: DatabaseSync, actor: ActorContext, result: ProtectedRestoreDrillResult, semanticCounts: Record<string, number>, evidence: Record<string, unknown>, backupSchemaVersion: number): void {
   withEvidenceTransaction(db, () => {
     db.prepare(`INSERT INTO backup_restore_drill_runs(
       id,backup_id,started_at,finished_at,operator_user_id,status,authenticity_result,integrity_ok,foreign_key_ok,artifact_scan_result,negative_tamper_result,continuity_enforcement_result,duration_ms,semantic_counts_json,evidence_json,error
@@ -76,7 +76,7 @@ function insertEvidence(db: DatabaseSync, actor: ActorContext, result: Protected
       result.integrityCheckResult === 'not_run' ? null : Number(result.integrityCheckResult === 'pass'),
       result.semanticSmokeResult === 'not_run' ? null : Number(result.semanticSmokeResult === 'pass'),
       result.installationMatchResult === 'not_run' ? null : Number(result.installationMatchResult === 'pass'),
-      Number(semanticCounts.schemaVersion ?? manifest.schemaVersion), null, canonicalJson(semanticCounts), result.status, result.failureReason,
+      Number(semanticCounts.schemaVersion ?? backupSchemaVersion), null, canonicalJson(semanticCounts), result.status, result.failureReason,
     );
     writeProtectedAudit(db, {
       actor, action: 'backup.drill', objectType: 'backup', objectId: result.backupId,
@@ -122,7 +122,7 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
       || result.failureReason !== null;
     result.status = result.authenticityResult === 'blocked' ? 'blocked' : result.authenticityResult === 'pass' && !hardFailure ? 'pass' : 'fail';
     try { rmSync(scratch, { recursive: true, force: true }); evidence.scratchCleanup = 'pass'; } catch { evidence.scratchCleanup = 'warning_cleanup_failed'; }
-    insertEvidence(db, actor, result, semanticCounts, evidence);
+    insertEvidence(db, actor, result, semanticCounts, evidence, manifest.schemaVersion);
     return result;
   };
   try {

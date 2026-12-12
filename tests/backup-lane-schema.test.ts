@@ -56,7 +56,7 @@ test('protected backup verify and restore drill are lane-schema aware at EM-9 cu
       runNegativeTamperCase: true,
     });
     assert.equal(drill.schemaCompatibilityResult, 'pass');
-    assert.equal(drill.status, 'pass', drill.failureReason ?? undefined);
+    assert.equal(drill.status, 'pass', drill.failureReason ?? 'protected drill failed');
     const verification = db.prepare("SELECT schema_version FROM backup_verifications WHERE backup_id=? AND verification_kind='restore_file_drill' ORDER BY id DESC LIMIT 1").get(backup.id) as { schema_version: number };
     assert.equal(verification.schema_version, 904);
   } finally {

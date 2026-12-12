@@ -99,7 +99,7 @@ export function classifyRuntimeSchemaCoherence(db: DatabaseSync): RuntimeSchemaC
   }
   if (schemaVersion === EXACT_MONEY_EM9_SCHEMA_VERSION) {
     if (!hasDualWriteItemShape(db)) return { kind: 'incoherent-schema', schemaVersion, detail: 'EM-9 dual-write schema is missing the legacy/exact item price pair' };
-    return { kind: 'exact-money-em9-dual-write', schemaVersion };
+    return { kind: 'exact-money-em9-dual-write', schemaVersion: EXACT_MONEY_EM9_SCHEMA_VERSION };
   }
   const retirement = retirementCoherence(db);
   if (retirement === 'missing' || retirement === 'dormant') {
@@ -111,5 +111,5 @@ export function classifyRuntimeSchemaCoherence(db: DatabaseSync): RuntimeSchemaC
   if (!hasExactOnlyItemShape(db)) {
     return { kind: 'incoherent-schema', schemaVersion, detail: 'EM-10 retired schema does not have the exact-only item price shape' };
   }
-  return { kind: 'exact-money-final', schemaVersion };
+  return { kind: 'exact-money-final', schemaVersion: EXACT_MONEY_EM10_SCHEMA_VERSION };
 }

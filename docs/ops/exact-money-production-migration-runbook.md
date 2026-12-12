@@ -1,502 +1,622 @@
 # Runbook Operator — Migrasi Production Exact-Money KasirSendiri
 
-Status: **siap dipakai sebagai runbook keputusan/eksekusi bersyarat, tetapi BELUM executable pada `main` terkini (`5f3888c`) karena ada precondition-blocking di bawah.** Dokumen ini docs-only; ia tidak mengaktifkan production, tidak mengubah keputusan owner, dan tidak menggantikan lane implementasi/integrasi yang masih wajib menutup blocker.
+Status: **conditional operator runbook, bukan izin eksekusi.** Dokumen ini sudah diregenerasi terhadap `origin/main` / HEAD `ff887f5d8df8f8847bf6ef34dfb950409fae055e` (`ff887f5`). Pada HEAD tersebut window production tetap **NO-GO** karena entrypoint operator final, integrasi runtime schema, backup lane-schema-aware, continuity activation, dan drill power-loss khusus EM-10 belum ada. Dokumen ini docs-only; ia tidak mengaktifkan production, tidak mengubah keputusan owner, dan tidak menggantikan lane implementasi/integrasi.
 
-Audiens: owner/operator toko non-expert yang menjalankan window dengan bantuan agent. Setiap langkah hanya boleh menghasilkan dua outcome: **PASS dengan evidence**, atau **STOP**. Operator tidak boleh mengedit database, menulis/menjalankan SQL mutasi manual, menyalin file database aktif, atau mengubah kode selama window.
+Audiens: owner/operator toko non-expert yang menjalankan window dengan bantuan agent. Setiap langkah hanya boleh menghasilkan dua outcome: **PASS dengan evidence** atau **STOP**. Operator tidak boleh mengedit database, menulis/menjalankan SQL mutasi manual, menyalin file database aktif, memakai test helper sebagai production tool, atau mengubah kode selama window.
 
-## 0. Authority, scope, dan aturan keselamatan
+> **Re-audit wajib sebelum dipakai.** Bila commit bergerak dari `ff887f5`, seluruh matriks fakta §2 harus divalidasi ulang terhadap commit final. Jangan memakai runbook ini sebagai evidence pada commit lain tanpa re-audit.
 
-### 0.1 Authority yang berlaku
+## 1. Authority, scope, dan aturan keselamatan
 
-1. Decision 0017 D1-D8 adalah authority execution exact-money: wire contract freeze, compatibility window, idempotency boundary, policy mapping, XG-6, REAL cleansing, owner-triggered maintenance, dan rollback restore-only (`docs/decisions/0017-exact-money-migration-execution-owner-decisions.md`).
+### 1.1 Authority yang berlaku
+
+1. Decision 0017 adalah authority execution exact-money: wire contract freeze, compatibility window, idempotency boundary, policy mapping, XG-6, REAL cleansing fail-closed, owner-triggered maintenance, dan rollback restore-only (`docs/decisions/0017-exact-money-migration-execution-owner-decisions.md`).
 2. Decision 0019 adalah authority backup/restore: RPO/media floor, authenticity/provenance, key custody, continuity mode, security-state setelah restore, dan attachment byte coverage (`docs/decisions/0019-backup-restore-owner-decisions-consolidated.md`).
 3. Decision 0016 adalah authority display formatting IDR exact (`docs/decisions/0016-idr-display-formatting-decision.md`).
-4. Runbook cutover production umum tetap berlaku sebagai konteks keselamatan; dokumen ini membuat prosedur exact-money-nya lebih operasional (`docs/design/production-cutover-runbook.md`).
-5. Urutan slice mengikuti execution plan dan scope patch current-main EM-6/EM-7/EM-9 (`docs/design/exact-money-migration-execution-plan.md`, `docs/design/exact-money-em679-scope-patch.md`).
+4. Decision 0014 adalah authority numeric scale/control floor dan lane-local migration numbering (`docs/decisions/0014-exact-money-and-control-floor-owner-decisions.md`).
+5. Runbook cutover production umum tetap menjadi konteks keselamatan (`docs/design/production-cutover-runbook.md`).
+6. R6-10 adalah instruksi regenerasi ini; R6-06 dan R6-09 tetap boundary pending yang dirinci di §10 dan §11 (`docs/reviews/adversarial-review-round6-2026-12.md`).
 
-### 0.2 Scope window ini
+### 1.2 Scope window
 
-Window production exact-money yang dimaksud di sini adalah:
+Runbook ini mencakup chain lengkap:
 
 1. **EM-6** additive exact schema + mutable/staging conversion;
 2. **EM-7** immutable operational evidence rebuild + exact sale normalization;
-3. **EM-8** XG-6 customer-credit dan policy-threshold exact conversion;
-4. **EM-9** exact storage authority/integration cutover.
+3. **EM-8** customer-credit/policy-threshold exact conversion;
+4. **EM-9** exact storage authority cutover + activation;
+5. **EM-10** dormant retirement-control migration + destructive legacy compatibility retirement.
 
-**Di luar scope window ini:** EM-10 compatibility retirement, write cutoff/read retirement P4/P5, production activation attachment sebagai fitur baru, dan perubahan arsitektur backup/restore. P4/P5/EM-10 memerlukan window dan owner approval terpisah.
+EM-10 adalah **sub-window/gate terpisah** di dalam chain. Ia tidak boleh dianggap otomatis mengikuti EM-9. Owner harus memberi approval eksplisit untuk read retirement/P5, archive evidence, dan no-supported-consumer evidence sebelum EM-10 execution.
 
-### 0.3 Aturan yang tidak boleh dilanggar
+### 1.3 Aturan yang tidak boleh dilanggar
 
-1. **Tidak ada automatic on-boot migration.** EM-6/EM-7 adalah explicit owner-triggered capabilities; startup biasa menuju schema production v19 dan tidak menjalankan slice lane-local tersebut (`src/db/exact-money-em6-migration.ts`, `src/db/exact-money-em7-migration.ts`, `src/runtime/environment.ts`).
-2. **Quiet window wajib.** POS writes, reminder scheduler/CLI, backup scheduler/copy jobs, restore operations, manual SQL/support scripts, attachment jobs, refund/opname posting, dan semua writer lain berhenti; hanya satu writer migration (D7 dalam `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md`, diperluas dalam `docs/design/exact-money-em679-scope-patch.md`).
-3. **Rollback pasca-commit hanya restore backup terverifikasi + continuity/replay.** Tidak ada reverse SQL downgrade terhadap immutable evidence (D8 dalam `docs/decisions/0017-exact-money-migration-execution-owner-decisions.md`).
-4. **REAL cleansing fail-closed.** Non-representable REAL memblokir migration; tidak ada rounding diam-diam (D6 dalam decision 0017).
-5. **Semua restore masuk continuity mode.** Counter sales hanya boleh lanjut setelah smoke test jelas dan dengan continuity marker; admin sensitif diblokir; release owner/owner-approved dan teraudit (BR-G8 dalam decision 0019).
+1. **Tidak ada automatic on-boot exact-money migration.** Startup biasa hanya menuju base schema production `23`; EM-6..EM-10 adalah explicit owner-triggered lane-local operations.
+2. **Quiet window wajib.** POS writes, reminder scheduler/CLI, backup scheduler/copy jobs, restore operations, manual SQL/support scripts, attachment jobs, refund/opname posting, dan semua writer lain berhenti. Hanya satu writer migration yang sah.
+3. **Rollback pasca-commit hanya restore backup terverifikasi + continuity/replay.** Tidak ada reverse SQL downgrade terhadap immutable evidence.
+4. **REAL cleansing fail-closed.** Non-representable REAL memblokir migration; tidak ada rounding diam-diam.
+5. **Semua restore masuk continuity mode.** Counter sales hanya boleh lanjut setelah smoke test jelas, dengan continuity marker; admin sensitif diblokir; release owner/owner-approved dan teraudit.
 6. **Bila artifact/verification tidak ada atau FAIL, STOP.** Jangan improvisasi.
+7. **Test helper bukan production tooling.** Helper di `tests/helpers/` hanya membuktikan format/behavior test; ia tidak boleh dipakai untuk membuat evidence production.
+8. **Repository drill artifact bukan production evidence.** Artifact di `tests/drill/evidence/current/` adalah regression fixture/test evidence. Production membutuhkan drill fresh pada backup production-copy dalam execution window.
 
-### 0.4 Fakta current-main dan precondition-blocking register
+## 2. Matriks fakta current HEAD `ff887f5`
 
-Tabel ini adalah factual baseline pada `main`/`HEAD` `5f3888c`. Baris **BLOCKED** adalah gate keras: window production tidak boleh dimulai sebelum lane implementasi/integrasi menutupnya dan evidence baru ada.
+Tabel ini adalah baseline factual yang menggantikan klaim lama. Baris **BLOCKED** adalah hard gate; baris **PENDING** menunggu wave drill-continuity/EM-10 yang masih in-flight. R6-10 meminta machine-generated current-capability matrix; karena lane ini dibatasi docs-only, runbook ini tidak menambahkan generator baru di `scripts/`/`src/`. Matrix di bawah adalah re-audit manual yang diketatkan dengan referensi source/test exact dan harus digantikan/di-regenerate oleh generator resmi pada lane integrasi. Jangan memperlakukannya sebagai artifact generated yang otomatis current.
 
-| Area | Fakta current-main | Status untuk production migration |
+| Area | Fakta pada HEAD `ff887f5` | Status production |
 |---|---|---|
-| Schema production | `SCHEMA_VERSION = 19` (`src/db/schema.ts`). | PASS sebagai baseline pre-migration; target final migration number harus locked ulang, bukan diasumsikan. |
-| EM-0 semantic snapshot | `scripts/em0-semantic-snapshot.ts` dan library deterministic snapshot tersedia; snapshot mencakup tabel money/quantity/policy/journal utama (`scripts/exact-money-semantic-snapshot-lib.ts`). | Capability ada; harus dijalankan fresh pada window. |
-| EM-5 rehearsal | `scripts/em5-rehearse-migration.ts` melakukan copy-only rehearsal dan tidak menyentuh production; test evidence ada di `tests/exact-money-em5-rehearsal.test.ts`. | Necessary tetapi not sufficient; rehearsal production-like fresh tetap wajib. |
-| EM-6 capability | `runExactMoneyEm6Migration` ada, lane-local/non-final schema `901`, memvalidasi backup verified + drill pass + hash artifact precondition (`src/db/exact-money-em6-migration.ts`). | **BLOCKED untuk production**: nomor lane-local harus relock/renumber melawan final main; tidak ada CLI/operator entrypoint `scripts/em6-run-migration.ts`; capability belum boleh dijalankan produksi apa adanya. |
-| EM-7 capability | `runExactMoneyEm7Migration` ada, lane-local/non-final schema `902`, hash-locked ke report EM-6 zero rejected (`src/db/exact-money-em7-migration.ts`). | **BLOCKED untuk production**: sama seperti EM-6; tidak ada CLI/operator entrypoint `scripts/em7-run-migration.ts`. |
-| EM-8 capability | Execution plan menamai future `src/db/exact-money-credit-policy-migration.ts`; file tersebut **tidak ada** pada current-main. Policy export/mapping harus dibuktikan manual sebelum slice (`docs/design/exact-money-migration-execution-plan.md`). | **PRECONDITION-BLOCKING**: tidak ada migration capability/entrypoint EM-8 yang dapat dieksekusi. |
-| EM-9 capability | Scope patch mendefinisikan acceptance EM-9, tetapi tidak ada `scripts/em9-cutover.ts` atau migration/operator entrypoint final. Runtime exact seams ada, tetapi legacy compatibility masih physically ada dan authority cutover harus dibuktikan end-to-end (`docs/design/exact-money-em679-scope-patch.md`). | **PRECONDITION-BLOCKING**: integration cutover belum executable sebagai prosedur production final. |
-| Backup protected substrate | Manifest v2 encrypted/authenticity/protected drill ada (`src/backup/protected-service.ts`, `src/backup/restore-drill.ts`). API/CLI menolak plaintext fallback. | Capability substrate ada, tetapi lihat blocker wiring berikut. |
-| Backup production entrypoint | `src/server/index.ts` memanggil `createServer(db)` tanpa `backupOperator` dependencies, sedangkan handler create/verify/drill mewajibkan signer/recovery key (`src/server/http.ts`). CLI juga memanggil `runBackupOperatorCli(db, options)` tanpa dependencies (`src/backup/cli.ts`). | **PRECONDITION-BLOCKING**: operator production tidak punya entrypoint resmi yang wired untuk membuat/verifikasi/drill protected backup. Test harness membuktikan capability dengan injected dependencies, tetapi itu bukan production wiring. |
-| Backup copy/offsite | CLI `copy`/`verify-copy` eksplisit melempar “protected off-device copy packaging is not activated” (`src/backup/cli.ts`); permission registry menyatakan encrypted copy writes masih reserved sampai copy orchestration ada (`src/identity/permission-registry.ts`). | **PRECONDITION-BLOCKING** terhadap media floor BR-G1/BR-G2 untuk evidence off-device yang terotomasi/terverifikasi. |
-| Continuity activation | `prepareRestoreIncarnation` membuat incarnation + continuity markers, tetapi release marker `activation` selalu ditolak karena non-mutating/no-seed startup control belum ada (`src/backup/service.ts`). | **PRECONDITION-BLOCKING** untuk rollback production dan continuity release. |
-| Durability/process lock | Startup memverifikasi schema coherence, WAL, synchronous=FULL, dan menolak instance kedua yang memegang database (`src/runtime/environment.ts`). | Capability ada; tetap harus dibuktikan dalam rehearsal two-process aktual. |
-| Reminder scheduler | UI menyatakan jam kirim hanya konfigurasi; penjadwalan aktual memakai task/CLI yang disiapkan operator (`src/client/screens/PiutangScreen.tsx`). | Tidak ada central stop-control; operator harus menginventarisasi dan menonaktifkan task eksternal bila ada. |
-| Backup UI copy | `BackupScreen` masih berisi copy lama “semua byte tetap plaintext” walaupun protected backup v2 dan copy plaintext untuk v2 ditolak server (`src/client/screens/admin/BackupScreen.tsx`, `src/backup/service.ts`). | **Jangan gunakan copy UI sebagai sumber kebenaran.** Ini documentation/UI drift; runbook ini mengikuti server/source/decision. |
+| Base schema | `SCHEMA_VERSION = 23` di `src/db/schema.ts`; `prepareApplicationRuntime` memanggil `applyMigrations(db)` default dan menolak schema yang tidak sama dengan `23` (`src/runtime/environment.ts`). | PASS sebagai pre-migration baseline. |
+| Exact lane numbering | Chain lane-local sekarang contiguous dan tidak collision: EM-6 `901`, EM-7 `902`, EM-8 `903`, EM-9 `904`, EM-10 `905` (`src/db/exact-money-em6-migration.ts`, `src/db/exact-money-em7-migration.ts`, `src/db/exact-money-credit-policy-migration.ts`, `src/db/exact-money-em9-cutover.ts`, `src/db/exact-money-em10-retirement.ts`). | Numbering collision R6-01 sudah diperbaiki di capability lane; **belum production-final runtime map**. |
+| Runtime setelah lane migration | Database pada `901`..`905` lebih baru daripada target startup default `23`; startup aplikasi biasa akan fail-closed sebagai schema newer/incoherent. | **BLOCKED**: integrator harus menyediakan final schema map/runtime boot contract sebelum window. |
+| End-to-end chain test | `tests/exact-money-chain-integration.test.ts` mengeksekusi EM-6..EM-10 berurutan pada satu file-backed database dan membuktikan final state coherent di test harness. | Capability evidence ada; bukan production execution evidence. |
+| Operator entrypoint | Tidak ada `scripts/em6-run-migration.ts`, `scripts/em7-run-migration.ts`, `scripts/em8-run-migration.ts`, `scripts/em9-run-cutover.ts`, atau `scripts/em10-run-retirement.ts`. Function library ada di `src/db/`, tetapi itu bukan operator entrypoint production. | **BLOCKED**: operator tidak boleh menjalankan snippet ad-hoc. |
+| EM-6 precondition | `runExactMoneyEm6Migration` menerima `verifiedBackupId`, `restoreDrillVerificationId`, dan tujuh hash artifact sebagai string hex. Ia memvalidasi backup/drill database-resident, tetapi tidak membaca artifact byte-level canonical seperti EM-7+. | **BLOCKED untuk quiet-window proof end-to-end** sampai entrypoint final/validator canonical menutup model ini; tidak ada owner-acceptance shortcut untuk quiet-window proof. |
+| EM-7 precondition | `validateExactMoneyExecutionArtifacts` membaca file artifact byte-level, memeriksa SHA-256 bytes, kind/format, installation/schema/app/backup/window binding, freshness, ordering, dan semantic body (`src/db/exact-money-precondition-artifacts.ts`). Validasi/plan/rebuild EM-7 berada dalam write-exclusion transaction. | PASS sebagai capability; production tooling/generator artifact belum ada. |
+| EM-8/EM-9/EM-10 precondition | `validateExactMoneyCanonicalPreconditions` menggeneralize validator canonical dan slice-specific artifacts (`src/db/exact-money-em8-precondition-artifacts.ts`). Random bare hex tidak lagi cukup untuk slice-slice ini. | PASS sebagai library capability; production entrypoint/artifact generator belum ada. |
+| Write-exclusion coverage | EM-7 sudah menjalankan validation/plan/rebuild dalam write-exclusion transaction. Pada HEAD, EM-8 masih melakukan validation/mapping/credit-table reads sebelum `applyMigrations` memperoleh lock; EM-9 activation memvalidasi readiness sebelum `BEGIN IMMEDIATE`; EM-10 memvalidasi precondition/readiness sebelum `BEGIN IMMEDIATE` walaupun exact snapshot/copy terjadi di dalam transaction. | **BLOCKED** untuk production sampai final entrypoint/integrator membuktikan satu technical single-writer epoch mencakup validation, readiness/plan/snapshot, dan destructive/authority mutation untuk setiap slice. |
+| Provenance preservation | Schema EM-10 mempertahankan `sale_documents.split_provenance` dan `split_provenance_evidence_hash`; keduanya masuk `EXACT_COLUMNS` sale proof (`src/db/exact-money-em10-retirement.ts`). Chain test memeriksa keduanya masih ada setelah retirement. | PASS sebagai capability. |
+| Exact-only runtime | `tests/exact-money-em10-runtime.test.ts` membuktikan direct domain operations pasca-retirement untuk purchase, transfer, open/close drawer, sale posting, payment allocation, item catalog, dan stock summary. | PARTIAL: belum ada production startup/server/client smoke pasca-retirement karena runtime schema gate di atas. |
+| Backup/restore schema awareness | Backup service/protected service menulis `schemaVersion: SCHEMA_VERSION` (`23`) dan compatibility check memakai `SCHEMA_VERSION`; test chain mengisi row backup lane-local secara manual. Tidak ada production operator path yang membuat backup post-EM-6 berlabel `901`, post-EM-7 `902`, dst. | **BLOCKED**: backup lane-schema-aware wajib ada karena precondition EM-7+ menuntut schema binding yang tepat. |
+| Drill evidence model | Runner `scripts/drill/run-drills.ts` menghasilkan artifact restore/power-loss/continuity/rollback. Index repository menunjukkan restore `pass`, power-loss `pass`, rollback `pass`, continuity `blocked_gap`, dan `productionActivationAttempted=false` (`tests/drill/evidence/current/index.json`). | Continuity **PENDING/BLOCKED**; drill repository tidak otomatis menjadi production evidence. |
+| Drill validation suite | `tests/drill/drill-evidence.test.ts` berada di luar glob `npm test` (`tests/*.test.ts`). Fresh run eksplisit pada HEAD menghasilkan 5 pass / 1 fail: rollback test masih mengharapkan rehearsal schema lama `20/21` sedangkan current base/rehearsal adalah `23/24` (`23 !== 20`). | **BLOCKED sebagai validation debt**: perbaiki/triase expectation atau drill harness sebelum window; jangan menganggap rollback drill terverifikasi bersih. |
+| Continuity activation | Drill continuity sengaja honest: production activation/application-level continuity enforcement belum implemented; activation marker masih blocked (`scripts/drill/run-drills.ts`, `tests/drill/drill-evidence.test.ts`). | **PENDING R6-09** dan hard gate rollback. |
+| EM-10 power-loss | Power-loss drill yang ada membuktikan forced child death pada write burst umum dengan WAL/FULL, bukan crash di titik drop/copy/rebuild/report EM-10. `executeExactMoneyEm10Retirement` menerima `DatabaseSync` dan tidak sendiri menegakkan durable handle/WAL/FULL/process lock. | **PENDING R6-06** untuk klaim power-loss atomicity EM-10. |
+| Bind policy | Default host `127.0.0.1`; wildcard IPv4/IPv6 ditolak secara semantik termasuk representasi non-canonical; hostname non-loopback ditolak; non-loopback exact IP hanya boleh bila `KASIR_ACCEPT_REMOTE_PLAINTEXT_HTTP=1` dan cocok semantic dengan `KASIR_ALLOWED_BIND_IPS` (`src/server/bind-policy.ts`). | PASS sebagai current security gate. |
+| TLS/cookie/proxy | Server production yang dikirim adalah HTTP listener; contract HTTPS remote adalah trusted reverse proxy exact-IP lewat `KASIR_TRUSTED_PROXY_IPS` + exactly `X-Forwarded-Proto: https`. Cookie `HttpOnly; SameSite=Strict; Path=/`, plus `Secure` bila transport HTTPS; HSTS hanya pada HTTPS. Baseline security headers terpusat untuk JSON dan binary (`src/server/transport-security.ts`, `src/server/router.ts`). | PASS untuk contract yang ada; bukan native TLS. Direct plaintext remote di luar trusted proxy ditolak bila proxy allowlist dikonfigurasi. |
 
-## 1. Evidence packet wajib
+## 3. Chain teknis EM-6..EM-10 yang akurat
 
-### 1.1 Struktur folder
+| Slice | Entry capability di `src/db/` | Schema before → after | Sifat perubahan | Evidence minimum yang divalidasi capability |
+|---|---|---:|---|---|
+| EM-6 | `runExactMoneyEm6Migration` | base `23` → `901` | additive exact columns + staging conversion; fail-closed pada unconvertible rows | verified authentic backup row + passing restore-file drill row + hash strings artifact; report EM-6 zero rejected |
+| EM-7 | `runExactMoneyEm7Migration` | `901` → `902` | destructive rebuild operational money/quantity evidence; immutable triggers ditambahkan | fresh verified backup/drill bound schema `901`, canonical core artifacts, `em6ReportHash`, optional canonical owner split corrections |
+| EM-8 | `runExactMoneyEm8Migration` | `902` → `903` | destructive rebuild customer-credit/policy evidence + immutable mapping/transition evidence | fresh verified backup/drill bound schema `902`, canonical core artifacts + empat artifact EM-8, `em7ReportHash`, owner-certified policy mappings, explicit approval transitions |
+| EM-9 cutover DDL | `runExactMoneyEm9CutoverMigration` | `903` → `904` | non-destructive dormant control state + immutable activation-report storage | durable EM-8 report hash matching input |
+| EM-9 activation | `activateExactMoneyAuthority` | tetap `904`; state dormant → active | activation authority, bukan schema bump | fresh verified backup/drill bound schema `904`, canonical core artifacts, `em8ReportHash`, exact storage readiness, exact sale formula |
+| EM-10 control DDL | `runExactMoneyEm10RetirementMigration` | `904` → `905` | non-destructive dormant retirement-control state + immutable retirement-report storage | active EM-9 authority + activation report hash matching input |
+| EM-10 execution | `executeExactMoneyEm10Retirement` | tetap `905`; state dormant → retired | destructive retirement legacy compatibility columns/views/staging, rebuild exact tables, immutable reports/triggers | fresh verified backup/drill bound schema `905`, canonical core artifacts + lima artifact EM-10, `em9ActivationReportHash`, exact readiness |
 
-Gunakan media owner-controlled di luar database dan, bila memungkinkan, di luar PC kasir. Template PowerShell:
+**Interpretasi penting:** nomor `901..905` adalah lane-local contiguous implementation reality pada HEAD, bukan bukti bahwa integrator sudah memilih production-final numbering. Jangan menyebut chain sebagai “v23 final” atau “v24 final”. Cara menyebut yang benar: **base production schema v23 plus lane-local exact-money chain v901..v905**, sampai owner/integrator mengunci mapping final.
 
-```powershell
-$StoreId = "<store-id-owner>"
-$RunId = Get-Date -Format "yyyyMMdd-HHmm"
-$Evidence = "E:\cutover-evidence\$StoreId\$RunId"
-New-Item -ItemType Directory -Force -Path $Evidence
+## 4. Hard preconditions checklist sebelum window
+
+Gunakan checklist ini persis. Satu item FAIL berarti STOP; tidak ada partial go.
+
+### PF-00 — Build dan repository identity
+
+- [ ] Commit final dicatat lengkap; tidak ada uncommitted change pada tree production.
+- [ ] Node runtime adalah Node 26.x sesuai `package.json` dan `src/runtime/environment.ts`.
+- [ ] `npm run verify` exit `0` pada build final.
+- [ ] `npm run check:exact-money-static` exit `0`.
+- [ ] Focused chain/runtime/API tests exit `0` pada build final:
+
+```bash
+node --test tests/exact-money-chain-integration.test.ts tests/exact-money-em10-runtime.test.ts tests/exact-money-api-contract.test.ts tests/exact-wire-contract.test.ts
 ```
 
-Wajib berisi artifact berikut sebelum release final:
+- [ ] Drill validation suite eksplisit exit `0` karena nested test tidak tercakup glob `npm test`:
 
-```text
-00-owner-go-no-go.txt
-01-preconditions-checklist.txt
-02-process-inventory-before.txt
-02b-process-inventory-after-stop.txt
-03-two-process-rehearsal.txt
-04-preslice-backup-verification.txt
-05-preslice-restore-drill.txt
-06-semantic-counts-before.json
-07-policy-threshold-export.json
-08-customer-credit-export-review.txt
-09-owner-certified-policy-mapping.txt
-10-maintenance-window-attestation.txt
-11-continuity-replay-procedure.txt
-12-owner-downtime-acceptance.txt
-13-serial-integration-lock.txt
-14-em6-console-log.txt
-15-em6-migration-report.json
-16-em6-verification.txt
-17-em6-postslice-backup.txt
-18-em7-console-log.txt
-19-em7-migration-report.json
-20-em7-verification.txt
-21-em7-postslice-backup.txt
-22-em8-console-log.txt
-23-em8-migration-report.json
-24-em8-verification.txt
-25-em8-postslice-backup.txt
-26-em9-console-log.txt
-27-em9-verification.txt
-28-semantic-counts-after.json
-29-final-postslice-backup-verification.txt
-30-smoke-test.txt
-31-continuity-release-or-rollback.txt
-32-first-reconciliation-cycle.txt
-33-open-exceptions.txt
+```bash
+node --test tests/drill/drill-evidence.test.ts
 ```
 
-Untuk EM-7, file artifact precondition bernomor di atas bukan sekadar catatan bebas. Migration interface menerima path + sha256 untuk canonical JSON artifact dan membacanya sebelum DDL: `semantic_snapshot`, `maintenance_window_attestation`, `stopped_process_list`, `two_process_writer_rehearsal`, `continuity_procedure`, `owner_downtime_acceptance`, `serial_integration_lock`, plus optional `sale_split_owner_corrections`. Setiap artifact harus memuat `formatVersion:1`, `artifactKind`, installation id, schema version EM-6 lane-local, app version, backup id, execution window exact (`id/startedAt/endsAt`), `createdAt`, dan body semantic sesuai kind. Hash referensi harus hash byte file aktual; hex string tanpa file ditolak. Window maksimal 24 jam, invocation harus berada di dalamnya, backup/drill harus fresh dalam window yang sama dan drill untuk backup yang sama, artifact disegel setelah drill serta tidak boleh berasal dari masa depan, writer-stop final harus mendahului semantic snapshot dan backup, dan semantic snapshot harus cocok byte-semantic dengan database live pre-rebuild.
+- [ ] Evidence output disimpan sebagai artifact read-only bersama commit hash, timestamp, host, actor, dan Node version.
 
-Setiap file minimal memuat tanggal/jam, operator, owner approver, store/installation id, app version/commit, schema version, aksi, hasil PASS/FAIL, hash/id artifact terkait, dan alasan exception. **Jangan menulis password, device secret, private key, session token, signing key, recovery key, DEK, seed phrase, atau full secret-bearing command line ke evidence.**
+**Status pada HEAD:** command ada dan valid, tetapi pass aktual harus dibuktikan fresh pada machine window; jangan menganggap pass dari review lama. Khusus drill validation suite, fresh audit dokumen ini menemukan 5 pass / 1 fail (`23 !== 20`) seperti dicatat di §2, sehingga gate ini belum hijau.
 
-### 1.2 Hash artifact lowercase SHA-256
+### PF-01 — Integration hard gates yang saat ini BLOCKED
 
-EM-6/EM-7 memvalidasi hash artifact sebagai hex lowercase 64 karakter (`src/db/exact-money-em6-migration.ts`, `src/db/exact-money-em7-migration.ts`). PowerShell `Get-FileHash` mengembalikan uppercase, jadi konversi eksplisit:
+- [ ] Production operator entrypoint final tersedia untuk setiap slice, terdokumentasi, dan bukan test helper/ad-hoc snippet.
+- [ ] Runtime application boot contract mendukung schema exact-money final; startup tidak menolak database setelah migration.
+- [ ] Backup/verify/drill production lane-schema-aware dan dapat membuat evidence schema `901` sampai `905` sesuai tahap.
+- [ ] Technical serial-integration lock benar-benar enforceable, bukan hanya artifact naratif.
+- [ ] Validation, readiness/plan/snapshot, dan destructive/authority mutation EM-8/EM-9/EM-10 berada dalam satu write-exclusion epoch atau kontrol setara terbukti.
+- [ ] Continuity activation/release executable dan drill evidence bukan `blocked_gap` — lihat §11.
+- [ ] EM-10 power-loss crash drill tersedia dan pass — lihat §10.
 
-```powershell
-(Get-FileHash -Algorithm SHA256 "E:\cutover-evidence\<store>\<run>\10-maintenance-window-attestation.txt").Hash.ToLowerInvariant()
+**Status pada HEAD:** semua item di atas belum lengkap. Karena itu **NO-GO**.
+
+### PF-02 — Security posture
+
+- [ ] Host default production adalah loopback, atau non-loopback exact interface IP yang ada dalam owner-approved `KASIR_ALLOWED_BIND_IPS`.
+- [ ] Tidak ada wildcard bind dalam bentuk apa pun (`0.0.0.0`, `::`, `0::`, expanded/zero-padded variants).
+- [ ] Bila remote plaintext dipakai, owner telah menandatangani risk acceptance dan `KASIR_ACCEPT_REMOTE_PLAINTEXT_HTTP=1` hanya pada interface allowlist exact.
+- [ ] Bila remote HTTPS lewat reverse proxy dipakai, `KASIR_TRUSTED_PROXY_IPS` berisi exact IP proxy; proxy mengirim exactly `X-Forwarded-Proto: https`; direct non-loopback bypass gagal dalam smoke.
+- [ ] Smoke membuktikan cookie `Secure` dan HSTS pada HTTPS proxy path, serta tidak ada `Secure` palsu dari untrusted forwarded header.
+- [ ] JSON dan binary response membawa baseline security headers terpusat.
+
+### PF-03 — Quiet window dan writer inventory
+
+- [ ] Owner menyetujui window tertulis dengan `executionWindow.id`, `startedAt`, `endsAt`; durasi positif maksimal 24 jam.
+- [ ] Semua writer production dihentikan sebelum backup: POS/server API, reminder scheduler/CLI, backup scheduler/copy jobs, restore operations, manual SQL/support scripts, attachment jobs, refund/opname posting, migration/agent tools lain.
+- [ ] Writer inventory diamati berulang minimal 120 detik; final observation membuktikan `remainingWriterCount=0` dan `remainingWriters=[]`.
+- [ ] Two-process writer rehearsal membuktikan single-writer enforcement dan second-writer denial.
+- [ ] Serial lock id dimiliki oleh actor/process migration yang akan menjalankan slice.
+- [ ] Urutan waktu evidence valid: writer stop final → semantic snapshot capture → fresh backup created → restore drill verified → artifact sealed → migration invocation, semua dalam execution window.
+
+### PF-04 — Backup dan restore drill fresh per slice
+
+Untuk setiap schema-changing slice, sediakan backup/drill pada state **sebelum** slice itu dijalankan. Untuk slice yang memakai canonical evidence, backup/drill tersebut juga harus exact-bound ke schema input validator.
+
+- [ ] Backup baru dibuat **setelah writer stop dan semantic snapshot**, bukan backup lama.
+- [ ] Backup row berstatus `verified` dan `authenticity_status=verified`.
+- [ ] Backup terikat installation identity yang sama, schema state yang benar, dan app version yang berjalan.
+- [ ] Restore-file drill untuk backup tersebut berstatus `pass`, dengan `integrity_ok=1`, `foreign_key_ok=1`, `installation_match=1`.
+- [ ] Drill terikat schema/app yang sama dengan backup dan `verified_at` tidak lebih awal daripada backup `created_at`.
+- [ ] Scratch restore tidak menyentuh production file; production activation tidak attempted.
+- [ ] Copy/custody media evidence sesuai decision 0019 tersedia bila production final mengharuskan off-host custody.
+
+### PF-05 — Canonical artifact evidence
+
+- [ ] Semua artifact adalah file JSON canonical production-generated, bukan hash karangan dan bukan helper test.
+- [ ] Setiap reference berisi absolute path dan lowercase SHA-256 hex 64 karakter.
+- [ ] Byte hash file cocok dengan reference hash.
+- [ ] Envelope/binding/body sesuai §5.
+- [ ] Artifact tidak stale, tidak wrong-window, tidak wrong-installation, tidak wrong-schema, tidak wrong-backup, dan tidak sealed sebelum restore drill.
+- [ ] Negative-control rehearsal membuktikan mutation satu byte atau wrong binding ditolak oleh validator final.
+
+### PF-06 — Owner approvals dan slice-specific evidence
+
+- [ ] Owner downtime acceptance affirmative untuk window exact.
+- [ ] Continuity procedure menyatakan restore-only rollback, no reverse SQL, dan continuity replay required.
+- [ ] EM-8: active policy rules export, pending approvals export, customer-credit export review, digit-preservation certification lengkap.
+- [ ] EM-8: setiap active amount-based auth policy rule punya owner-certified exact mapping; setiap pending/approved approval punya explicit expire/reissue transition.
+- [ ] EM-10: owner read-retirement approval, no-supported-consumer evidence, audit export archive, migration report archive, dan strict static guard evidence lengkap.
+- [ ] Owner memahami EM-10 adalah destructive retirement dan tidak otomatis mengikuti EM-9.
+
+### PF-07 — Rollback readiness
+
+- [ ] Restore-only rollback executable end-to-end pada production-copy rehearsal.
+- [ ] Continuity activation/release executable — **PENDING R6-09 pada HEAD**.
+- [ ] Pre-restore evidence package procedure final tersedia: forensic preservation, audit/security delta, externally visible reference inventory, replay/reconciliation plan.
+- [ ] Owner tahu bahwa transaksi setelah backup tidak ditulis sebagai histori lama; semuanya masuk replay/reconciliation dengan continuity marker dan anti-double-counting.
+
+## 5. Canonical artifact contract dan operator verification procedure
+
+### 5.1 Envelope wajib
+
+Artifact canonical untuk EM-7+ memiliki bentuk envelope ini:
+
+```json
+{
+  "formatVersion": 1,
+  "artifactKind": "<kind>",
+  "installationId": "<installation identity>",
+  "schemaVersion": 901,
+  "appVersion": "<running app version>",
+  "executionWindow": {
+    "id": "<window id>",
+    "startedAt": "<ISO>",
+    "endsAt": "<ISO>"
+  },
+  "backupId": "<verified backup id>",
+  "createdAt": "<ISO>",
+  "body": {}
+}
 ```
 
-Catat output lowercase tersebut pada checklist. Artifact yang dihash jangan diubah setelah hash dicatat; bila diubah, hash ulang dan catat alasan.
+Validator mengikat artifact pada byte dan semantics, bukan hanya nama file:
 
-## 2. Pre-flight checklist dengan verification command exact
+1. path harus absolute dan file regular, maksimum 1 MiB;
+2. reference SHA-256 harus lowercase hex 64 karakter dan sama dengan SHA-256 byte file;
+3. JSON harus valid, `formatVersion=1`, dan `artifactKind` exact;
+4. `installationId`, `schemaVersion`, `appVersion`, `backupId`, dan seluruh `executionWindow` harus cocok exact dengan binding slice;
+5. `createdAt` harus berada dalam window, tidak di masa depan, dan tidak lebih awal daripada restore drill `verified_at`;
+6. body harus membuktikan semantic yang dimaksud, bukan hanya ada.
 
-Jalankan dari repo/build checkout KasirSendiri kecuali dinyatakan lain. Placeholder `<db>` berarti path file database production, misalnya `C:\KasirData\kasir-sendiri.sqlite`. **Jangan menjalankan perintah mutasi migration apa pun pada tahap pre-flight.**
+**Boundary penting:** canonical validation membuktikan byte integrity, format, binding, freshness, ordering, dan affirmative semantic fields. Ia tidak secara magic membuktikan bahwa operator benar-benar mengamati process OS atau benar-benar menjalankan static guard; artifact harus diproduksi oleh final tooling yang melakukan check nyata. Karena itu production entrypoint/artifact generator dan technical single-writer lock adalah hard gate terpisah, bukan formalitas dokumentasi.
 
-| ID | Gate | Verification command exact | PASS criteria | Status current-main |
-|---|---|---|---|---|
-| PF-01 | Build/commit baseline | `git rev-parse HEAD` lalu `git status --short --branch` | Commit/branch sesuai release yang owner approve; tidak ada perubahan source yang tidak dijelaskan. | Executable. |
-| PF-02 | Node/package baseline | `node --version` lalu `npm run verify` | Node memenuhi `>=26 <27` (`package.json` engines); `verify` exit 0 — verify menjalankan typecheck, static exact-money guard, dan semua test. | Executable; evidence implementasi, bukan evidence production data. |
-| PF-03 | Exact-money focused implementation evidence | `node --test tests/exact-money-em0-rehearsal.test.ts tests/exact-money-em5-rehearsal.test.ts tests/exact-money-em6-migration.test.ts tests/exact-money-em7-migration.test.ts tests/exact-money-api-contract.test.ts tests/exact-money-static.test.ts tests/client-exact-input.test.ts` | Exit 0. Ini membuktikan lane capability/test harness, **bukan** bahwa production migration sudah final/executable. | Executable tetapi tidak cukup; EM final integration tetap blocked. |
-| PF-04 | Backup substrate implementation evidence | `node --test tests/backup-operator-protected.test.ts tests/backup-authenticity.test.ts tests/backup-restore.test.ts tests/backup-attachment-restore-drill.test.ts tests/backup-attachment-integration.test.ts` | Exit 0. Membuktikan substrate/test harness, bukan production wiring. | Executable tetapi production entrypoint blocked. |
-| PF-05 | Schema/data baseline read-only | `node --input-type=module -e "import {DatabaseSync} from 'node:sqlite';const db=new DatabaseSync(process.argv[1],{readOnly:true});try{const row=db.prepare('PRAGMA user_version').get();const integrity=db.prepare('PRAGMA integrity_check').get();const fk=db.prepare('PRAGMA foreign_key_check').all().length;console.log(JSON.stringify({user_version:row.user_version,integrity_check:integrity.integrity_check,foreign_key_violations:fk},null,2))}finally{db.close()}" -- "<db>"` | `user_version` adalah baseline final pre-migration yang di-approve integrator — pada current-main `19`; `integrity_check` = `ok`; `foreign_key_violations` = `0`. | Executable read-only. |
-| PF-06 | Decision documents present | `Test-Path docs/decisions/0016-idr-display-formatting-decision.md, docs/decisions/0017-exact-money-migration-execution-owner-decisions.md, docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` | Output tiga kali `True`; owner memahami D1-D8 dan backup/restore posture. | Executable. |
-| PF-07 | Serial lane/orchestrator lock | `git worktree list` lalu `git branch --list "feat/exact-money*" "fix/*exact*" "feat/backup*"` | Output hanya inventory. PASS memerlukan attestation tertulis orchestrator/owner di `13-serial-integration-lock.txt` bahwa tidak ada lane runtime/schema paralel aktif dan migration number final sudah locked. Branch yang ada tidak otomatis berarti aktif. | **BLOCKED**: tidak ada sistem lane-lock otomatis; wajib evidence manual/orchestrator. |
-| PF-08 | Writer inventory | `Get-CimInstance Win32_Process \| Where-Object { $_.CommandLine -match 'kasir\|receivable-reminders\|backup\|vite\|electron\|node' } \| Select-Object ProcessId,Name,CommandLine \| Format-List` | Semua proses yang dapat menulis teridentifikasi di `02-process-inventory-before.txt`; redaksi secret bila ada. | Executable; bukan bukti quiet sampai H-H inventory kedua. |
-| PF-09 | Two-process writer/startup rehearsal capability | `node --test tests/accounting-multiprocess-concurrency.test.ts tests/backup-durability.test.ts` | Exit 0 sebagai capability evidence. D7 tetap meminta rehearsal two-process production-like aktual yang dicatat di `03-two-process-rehearsal.txt`. | **BLOCKED untuk operator final**: belum ada start/stop control/script resmi non-developer untuk rehearsal production-like; lihat open item runbook cutover. |
-| PF-10 | Fresh verified protected backup | Template setelah production entrypoint wired: `npm run backup:operator -- create --db "<db>" --username "<owner-user>" --backup-root "<backup-root>"` kemudian `npm run backup:operator -- verify --db "<db>" --username "<owner-user>" --backup-id "<backup-id>"` | PASS hanya bila create mengembalikan backup id dan verify menghasilkan verification `pass`; backup row `status=verified`, `authenticity_status=verified`; id/hash dicatat. Env `KASIR_BACKUP_OPERATOR_PASSWORD` dan `KASIR_BACKUP_DEVICE_SECRET` harus tersedia tanpa menulis secret ke command/evidence. | **PRECONDITION-BLOCKING sekarang**: server/CLI tidak inject signer/recovery dependencies; CLI create/verify dipastikan gagal pada entrypoint current-main. |
-| PF-11 | Fresh passing protected restore drill | Template setelah entrypoint wired: `npm run backup:operator -- drill --db "<db>" --username "<owner-user>" --backup-id "<backup-id>" --scratch-root "<scratch-root>"` | PASS hanya bila verification result `pass`, integrity/foreign key pass, negative tamper case rejected, dan verification id dicatat untuk `restoreDrillVerificationId`. | **PRECONDITION-BLOCKING sekarang**: recovery key dependency tidak wired pada production entrypoint. |
-| PF-12 | Media/copy floor BR-G1/BR-G2 | Inventory fisik owner + template verifikasi copy setelah copy orchestration aktif. Saat ini tidak ada command PASS yang factual. | PASS memerlukan disk internal + rotasi minimal dua USB + minimal satu copy offline/write-protected/versioned/offsite encrypted sesuai decision 0019, dengan hash/custody evidence. | **PRECONDITION-BLOCKING**: protected off-device copy packaging not activated (`src/backup/cli.ts`). |
-| PF-13 | EM-6/EM-7 merged capability state | `Test-Path src/db/exact-money-em6-migration.ts, src/db/exact-money-em7-migration.ts` lalu `node --test tests/exact-money-em6-migration.test.ts tests/exact-money-em7-migration.test.ts` | PASS untuk capability lane hanya bila files/tests ada. Untuk production PASS juga memerlukan final renumber/relock evidence dan operator entrypoint. | **BLOCKED**: capability ada tetapi lane-local/non-final dan tanpa entrypoint. |
-| PF-14 | EM-8 merged capability state | `Test-Path src/db/exact-money-credit-policy-migration.ts, scripts/em8-run-migration.ts` | PASS hanya bila keduanya ada dan lane integration report menyatakan final number locked. | **PRECONDITION-BLOCKING**: saat ini output `False`; file tidak ada. |
-| PF-15 | EM-9 merged capability state | `Test-Path scripts/em9-cutover.ts` | PASS hanya bila entrypoint final ada dan integration report membuktikan writer/read authority matrix EM-9. | **PRECONDITION-BLOCKING**: saat ini output `False`; file tidak ada. |
-| PF-16 | Continuity production readiness | `node --test tests/backup-restore.test.ts` | Test membuktikan current fail-closed posture, tetapi PASS production memerlukan activation/non-mutating/no-seed control implemented dan drill evidence. | **PRECONDITION-BLOCKING**: `activation` continuity marker currently always refused (`src/backup/service.ts`). |
-| PF-17 | Semantic count export mechanism | `node scripts/em0-semantic-snapshot.ts --db "<db>" --report "<evidence>\preflight-semantic-counts-rehearsal.json"` | File report baru ada; schemaVersion benar; checksum dicatat. **Penting:** pre-flight memakai nama file rehearsal, BUKAN `06-semantic-counts-before.json` — script menulis dengan `flag: wx` dan tidak menimpa file existing, jadi memakai nama final di pre-flight akan memblokir snapshot authoritative quiet-window di Step 3. | Executable sebagai mechanism rehearsal; snapshot authoritative tetap dibuat fresh di H-H Step 3. |
-| PF-18 | Policy threshold export | Jalankan export read-only pada §2.1 lalu hash output. | `07-policy-threshold-export.json` berisi semua active/inactive amount-based rules; owner-certified mapping lengkap untuk setiap active amount-based rule. | Export read-only executable; migration EM-8 tetap blocked. |
-| PF-19 | XG-6 customer-credit export/provenance | Jalankan export read-only pada §2.1; owner mengisi `08-customer-credit-export-review.txt`. | Owner certification eksplisit: digit preservation sebagai scale-2 sen setelah export review, atau mapping/re-entry manual; tidak ada guess/×100 implicit. | Export read-only executable; EM-8 execution tetap blocked. |
-| PF-20 | Attachment byte coverage conditional | Bila attachment aktif: `node --test tests/backup-attachment-restore-drill.test.ts tests/backup-attachment-integration.test.ts` | Test harness pass dan manifest backup aktual memiliki artifact set verified. Bila attachment tidak aktif, catat “not active — no coverage claim”. | Implementation evidence executable; production backup/copy evidence masih terkait blocker backup. |
+### 5.2 Core artifact kinds untuk EM-7/EM-8/EM-9/EM-10
 
-### 2.1 Read-only export command untuk PF-18/PF-19
+| Artifact kind | Bukti semantic minimum |
+|---|---|
+| `semantic_snapshot` | `capturedAt` dalam window; snapshot cocok exact dengan live pre-rebuild database; ordering writer-stop/backup valid |
+| `maintenance_window_attestation` | window exact sama; `ownerApproved=true`; `writerScopeComplete=true`; memuat `serialIntegrationLockId` |
+| `stopped_process_list` | observasi berulang minimal 120 detik; inventory complete; `remainingWriterCount=0`; `remainingWriters=[]` |
+| `two_process_writer_rehearsal` | `result=pass`; `singleWriterEnforced=true`; `secondWriterDenied=true` |
+| `continuity_procedure` | `restoreOnlyRollback=true`; `reverseSqlRollback=false`; `continuityReplayRequired=true` |
+| `owner_downtime_acceptance` | window exact sama; `ownerAccepted=true`; `acceptedBy` non-empty |
+| `serial_integration_lock` | `singleWriter=true`; `windowId` exact; lock owner process dan migration actor cocok; lock id cocok dengan maintenance attestation |
+| `sale_split_owner_corrections` (EM-7 optional) | corrections non-empty bila artifact disertakan; setiap saleRef unik; amount canonical non-negative integer strings; reason/approver ada |
 
-Command ini hanya membaca database dan menulis JSON export baru di evidence folder. Ia gagal bila file output sudah ada (`flag: wx`), sehingga tidak menimpa evidence.
+### 5.3 Slice-specific artifact kinds
 
-```powershell
-node --input-type=module -e "import {DatabaseSync} from 'node:sqlite';import {writeFileSync,mkdirSync} from 'node:fs';import {dirname} from 'node:path';const [dbPath,out]=process.argv.slice(1);const norm=v=>typeof v==='bigint'?v.toString():Array.isArray(v)?v.map(norm):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,norm(x)])):v;const db=new DatabaseSync(dbPath,{readOnly:true});try{const all=q=>{const s=db.prepare(q);s.setReadBigInts(true);return s.all().map(norm)};const payload={exportedAt:new Date().toISOString(),authPolicyRules:all('SELECT * FROM auth_policy_rules ORDER BY id'),customerCreditPolicies:all('SELECT * FROM customer_credit_policies ORDER BY customer_id'),customerCreditEvaluations:all('SELECT * FROM customer_credit_evaluations ORDER BY created_at,id'),approvals:all('SELECT * FROM approvals ORDER BY requested_at,id')};mkdirSync(dirname(out),{recursive:true});writeFileSync(out,JSON.stringify(payload,null,2)+'\n',{flag:'wx'});console.log(JSON.stringify({out,authPolicyRules:payload.authPolicyRules.length,customerCreditPolicies:payload.customerCreditPolicies.length,customerCreditEvaluations:payload.customerCreditEvaluations.length,approvals:payload.approvals.length},null,2))}finally{db.close()}" -- "<db>" "<evidence>\07-policy-threshold-export.json"
+| Slice | Schema binding artifact | Artifact tambahan wajib |
+|---|---:|---|
+| EM-7 | `901` | tidak ada selain core; `sale_split_owner_corrections` optional bila ada owner correction |
+| EM-8 | `902` | `active_policy_rules_export`, `pending_approvals_export`, `customer_credit_export_review`, `customer_credit_digit_preservation_certification` |
+| EM-9 activation | `904` | tidak ada selain core |
+| EM-10 execution | `905` | `owner_read_retirement_approval`, `no_supported_consumer_evidence`, `audit_export_archive`, `migration_report_archive`, `strict_static_guard_evidence` |
+
+Body artifact tambahan harus memiliki `complete=true` dan flag affirmatif berikut:
+
+- exports: `exportComplete=true`;
+- credit review: `ownerReviewed=true`;
+- digit certification: `digitPreservationCertified=true`;
+- owner read retirement: `ownerApproved=true`;
+- no supported consumer: `consumerInventoryComplete=true` dan `noSupportedConsumers=true`;
+- archives: `archiveComplete=true`;
+- static guard: `guardPassed=true`.
+
+### 5.4 Verification procedure operator sebelum window
+
+Prosedur ini adalah pembuktian manual/read-only minimum. Pada HEAD belum ada production verifier CLI yang mengotomasi seluruh binding; final entrypoint wajib menghasilkan output read-only equivalent. Jangan menganggap hash command saja cukup.
+
+1. **Kumpulkan manifest evidence.** Untuk slice berikutnya catat `verifiedBackupId`, `restoreDrillVerificationId`, execution window, actor, process, expected schema binding, dan daftar `{artifactKind,path,sha256}`.
+2. **Hash byte-level setiap artifact.** Jalankan untuk setiap path dan bandingkan exact case-sensitive dengan reference:
+
+```bash
+node --eval "const fs=require('node:fs'),crypto=require('node:crypto'); const p=process.argv[1]; if(!p) throw new Error('artifact path required'); console.log(crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'))" -- <absolute-artifact-path>
 ```
 
-Setelah export:
+   PASS hanya bila output sama persis dengan `sha256` reference. Hash mismatch/wrong path/unreadable file = STOP.
+3. **Parse dan periksa envelope.** Final verifier/entrypoint harus membaca JSON dan menolak bila `formatVersion`, `artifactKind`, `installationId`, `schemaVersion`, `appVersion`, `backupId`, atau `executionWindow` tidak exact. Operator tidak boleh menganggap file bernama benar sebagai bukti.
+4. **Bandingkan binding database.** Final verifier/entrypoint harus membuktikan secara read-only:
+   - `installation_identity` row cocok dengan artifact;
+   - `backup_inventory` untuk `backupId` ada, `status=verified`, `authenticity_status=verified`, installation/schema/app cocok;
+   - `backup_verifications` untuk `(restoreDrillVerificationId, backupId)` ada dengan `verification_kind='restore_file_drill'`, `result='pass'`, `integrity_ok=1`, `foreign_key_ok=1`, `installation_match=1`, schema/app cocok;
+   - backup `created_at` dan drill `verified_at` berada dalam window, serta drill tidak lebih tua daripada backup.
+5. **Periksa ordering evidence.** Writer-stop final tidak boleh setelah snapshot; snapshot tidak boleh setelah backup; drill tidak boleh sebelum backup; artifact tidak boleh sealed sebelum drill; invocation harus di dalam window.
+6. **Periksa semantic body.** Cocokkan setiap kind dengan tabel §5.2/§5.3. Khusus `semantic_snapshot`, final verifier harus membandingkan canonical JSON snapshot artifact dengan snapshot live database persis.
+7. **Negative control.** Pada rehearsal production-copy, ubah satu byte artifact atau satu field binding (`installationId`, `schemaVersion`, `backupId`, window id) dan buktikan final verifier/migration menolak. Tanpa negative control, positive pass belum cukup.
+8. **Segel evidence.** Simpan artifact asli, manifest hash, output verifier, command/output backup/drill, dan owner approval sebagai read-only evidence pack. Jangan overwrite setelah slice berjalan.
 
-```powershell
-(Get-FileHash -Algorithm SHA256 "<evidence>\07-policy-threshold-export.json").Hash.ToLowerInvariant()
+## 6. Quiet-window procedure
+
+### 6.1 Persiapan sebelum freeze
+
+1. Pilih window dan duration maksimal 24 jam; catat window id.
+2. Finalisasi build/commit dan jalankan PF-00.
+3. Tutup semua integration hard gates PF-01. Pada HEAD ini belum mungkin; jangan lanjut.
+4. Jalankan rehearsal production-like pada copy, termasuk two-process writer rehearsal dan restore drill rehearsal.
+5. Siapkan owner decision refs, policy mapping workbook EM-8, approval transition decisions, dan EM-10 archive/consumer inventory bila EM-10 masuk scope.
+6. Komunikasikan freeze total kepada staf.
+
+### 6.2 Freeze dan evidence capture
+
+1. Stop traffic dan semua writer sesuai PF-03.
+2. Amati process inventory berulang minimal 120 detik; catat timestamp/body evidence untuk `stopped_process_list`, tetapi **jangan seal artifact final** sebelum restore drill karena validator menolak `createdAt` yang mendahului drill.
+3. Capture semantic snapshot live database dan simpan snapshot/body evidence; lagi-lagi jangan seal envelope final sebelum drill.
+4. Buat fresh verified backup melalui production backup path final. Pada base pre-EM-6, operator CLI yang ada berbentuk:
+
+```bash
+npm run backup:operator -- create --username <owner-user> --db <absolute-database-path>
 ```
 
-Owner-certified mapping di `09-owner-certified-policy-mapping.txt` wajib memuat per active amount-based rule: rule id, action type, subject/location, legacy `limit_value`, interpretasi legacy, exact minor value final, alasan provenance, approver, tanggal, dan hash approval/evidence. Inactive unmapped rules tidak boleh diaktifkan sampai dimapping (D4 dalam decision 0017).
+   Password/device secret harus lewat environment variable yang disupport CLI, bukan argument. Protected signing/recovery key custody harus valid; verify/drill juga membutuhkan exactly-one approved catalog configuration. Bila dependency gagal, CLI fail-closed. Command ini hanya relevan untuk base schema `23` pada HEAD; jangan memakainya untuk lane-local backup sampai backup lane-schema-aware selesai.
+5. Verifikasi authenticity backup fresh sebelum drill. Pada base pre-EM-6, bentuk CLI operator yang ada adalah:
 
-## 3. Step-by-step execution window
-
-### 3.1 T-7 sampai T-1 hari
-
-1. Owner memilih window saat toko tutup; isi awal `00-owner-go-no-go.txt` dengan scope EM-6/EM-7/EM-8/EM-9, bukan EM-10.
-2. Jalankan PF-01 sampai PF-20. Satu FAIL atau satu precondition-blocking yang belum ditutup berarti window dibatalkan.
-3. Integrator menuliskan final migration number mapping di `13-serial-integration-lock.txt`. **Jangan menganggap 901/902 final**; keduanya lane-local pada current-main.
-4. Jalankan rehearsal production-like pada copy data, bukan database production:
-   - semantic snapshot copy;
-   - migration rehearsal/copy-only yang tersedia;
-   - two-process startup/writer rehearsal;
-   - restore rehearsal.
-   Catat semua artifact di `03-two-process-rehearsal.txt` dan hash.
-5. Owner menyelesaikan policy mapping dan XG-6 certification. Bila ada active amount rule tanpa mapping atau XG-6 tidak dapat disertifikasi, STOP sesuai stop conditions dalam execution plan.
-6. Pastikan installer/app version target dan versi sebelumnya tersedia beserta hash/signature, mengikuti production cutover runbook.
-
-### 3.2 H-H sebelum migration — freeze, drain, backup
-
-Urutan wajib; jangan menukar.
-
-#### Step 1 — freeze operasional
-
-- Umumkan window ke seluruh kasir/operator.
-- Tutup laci/end-of-day sesuai prosedur toko; pastikan tidak ada sale draft.
-- Jangan membuat transaksi baru.
-
-PASS criteria: owner/operator menandatangani freeze di `00-owner-go-no-go.txt`.
-
-#### Step 2 — stop writers
-
-Hentikan writer dalam urutan ini:
-
-1. POS UI/client traffic dan backend POS writer;
-2. reminder scheduler/CLI atau Windows Task external yang menjalankan `npm run piutang:reminder:daily` / `node src/receivable-reminders/cli.ts`;
-3. backup scheduler/copy jobs bila ada;
-4. restore operations;
-5. fraud scanner/manual scan/job operational lain yang dapat menulis;
-6. attachment reporting/backfill jobs, refund/opname posting, support/manual SQL, dan setiap process yang dapat memanggil posting routes.
-
-Inventory task scheduler external:
-
-```powershell
-Get-ScheduledTask | Where-Object { $_.TaskName -match 'kasir|piutang|backup|reminder' } | Select-Object TaskName,TaskPath,State
+```bash
+npm run backup:operator -- verify --username <owner-user> --db <absolute-database-path> --backup-id <backup-id>
 ```
 
-Template disable hanya untuk task yang sudah teridentifikasi owner sebagai writer KasirSendiri:
+   PASS berarti inventory/authenticity bergerak ke verified sesuai protected backup evidence; bila verify fail/blocked, STOP.
+6. Jalankan restore-file drill pada backup fresh yang sudah verified melalui production path final. Pada base pre-EM-6, bentuk CLI operator yang ada adalah:
 
-```powershell
-Disable-ScheduledTask -TaskName "<task-name-yang-teridentifikasi>"
+```bash
+npm run backup:operator -- drill --username <owner-user> --db <absolute-database-path> --backup-id <backup-id> --scratch-root <scratch-work-dir>
 ```
 
-Inventory process setelah aplikasi ditutup normal:
+   Untuk evidence harness repository, command runner memang ada:
 
-```powershell
-Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'kasir|receivable-reminders|backup|vite|electron|node' } | Select-Object ProcessId,Name,CommandLine | Format-List
+```bash
+node scripts/drill/run-drills.ts --drill restore --work-dir <scratch-work-dir> --artifact <artifact-output-path>
 ```
 
-Tunggu minimal 2 menit idle lalu ulangi command yang sama dan simpan output di `02b-process-inventory-after-stop.txt`.
+   Namun runner ini adalah drill harness repository dan output-nya bukan production backup drill. Gunakan hanya untuk rehearsal/test harness, bukan sebagai pengganti PF-04 production evidence.
+7. Setelah drill pass, finalize/seal seluruh canonical artifacts. Timestamp semantic di dalam `body` boleh lebih awal sesuai ordering writer-stop/snapshot/backup, tetapi envelope `createdAt` harus sesudah drill `verified_at` dan masih dalam window.
+8. Jalankan verification procedure §5.4. Bila ada FAIL, STOP tanpa memulai slice.
+9. Owner memberi go tertulis per slice. Go untuk EM-6..EM-9 tidak berlaku otomatis untuk EM-10.
 
-**Go/no-go G1:** PASS hanya bila tidak ada writer KasirSendiri/reminder/backup/restore/manual job yang tersisa. Bila ada writer hidup: STOP. Jangan paksa kill proses yang tidak dipahami; eskalasi teknis/owner.
+### 6.3 Larangan selama window
 
-#### Step 3 — semantic snapshot before
+- tidak membuka POS/client production;
+- tidak menjalankan reminder scheduler/CLI;
+- tidak membuat/restoring backup lain di database target;
+- tidak memakai SQL mutasi manual;
+- tidak menyalin database aktif manual;
+- tidak menjalankan migration parallel atau dua agent;
+- tidak mengedit artifact setelah sealed; koreksi berarti artifact baru dengan hash baru dan ulang verification.
 
-```powershell
-node scripts/em0-semantic-snapshot.ts --db "<db>" --report "<evidence>\06-semantic-counts-before.json"
-(Get-FileHash -Algorithm SHA256 "<evidence>\06-semantic-counts-before.json").Hash.ToLowerInvariant()
-```
+## 7. Execution steps per slice
 
-PASS criteria: file ada, `schemaVersion` sama baseline final pre-migration, checksum tercatat, hash lowercase tercatat.
+> **Blocking note untuk semua slice:** pada HEAD tidak ada production operator entrypoint final. Nama function di bawah adalah technical contract yang harus dibungkus entrypoint final, bukan perintah untuk mengeksekusi library langsung. Bila entrypoint belum ada, outcome langkah pertama adalah STOP.
 
-#### Step 4 — fresh pre-slice backup + verify + drill + copy/custody
+### 7.1 Slice EM-6 — additive exact schema + staging conversion
 
-Ini adalah gate D8. **Pada current-main langkah ini masih precondition-blocking karena production backup entrypoint/copy orchestration belum wired.** Setelah blocker ditutup, urutan minimum:
+**Technical contract:** `runExactMoneyEm6Migration` (`src/db/exact-money-em6-migration.ts`).
 
-1. create protected backup melalui entrypoint resmi;
-2. verify authenticity/provenance dan catalog chain;
-3. catat backup id, backup sequence, payload/manifest hash, app version, schema version, actor/device;
-4. jalankan protected restore drill ke scratch, termasuk negative tamper case;
-5. catat drill verification id;
-6. copy encrypted package ke media kedua/offsite sesuai BR-G1/BR-G2;
-7. verify copy/custody chain;
-8. catat semuanya di `04-preslice-backup-verification.txt` dan `05-preslice-restore-drill.txt`.
+Precondition slice:
 
-**Go/no-go G2:** PASS hanya bila backup `status=verified`, `authenticity_status=verified`, drill result `pass`, copy/custody evidence valid. Bila salah satu gagal: STOP; jangan migration.
+- database berada pada base schema `23` dan runtime pre-migration coherent;
+- backup/drill fresh base state ada sesuai PF-04;
+- quiet-window evidence lengkap;
+- EM-6 hash-artifact gap sudah ditutup oleh final entrypoint/validator canonical; owner approval tidak menggantikan byte-level quiet-window proof;
+- unconvertible/non-representable REAL rows sudah dikoreksi dengan evidence owner; tidak ada rounding diam-diam.
 
-#### Step 5 — maintenance attestation artifact final
+Execution gate:
 
-Isi dan hash lowercase artifact berikut:
+1. Verifikasi exact schema/version, installation id, app version, backup id, drill id.
+2. Jalankan final EM-6 entrypoint dalam serial lock.
+3. Entrypoint harus memanggil capability `runExactMoneyEm6Migration` tanpa memodifikasi database di luar capability.
+4. Setelah commit, baca durable report; jangan percaya console saja.
 
-- `10-maintenance-window-attestation.txt`
-- `11-continuity-replay-procedure.txt`
-- `12-owner-downtime-acceptance.txt`
-- `13-serial-integration-lock.txt`
-- `02b-process-inventory-after-stop.txt`
-- `03-two-process-rehearsal.txt`
+PASS evidence wajib:
 
-Hash ini adalah input precondition EM-6/EM-7 (`src/db/exact-money-em6-migration.ts`, `src/db/exact-money-em7-migration.ts`).
+- schema setelah slice `901`;
+- report EM-6 `status=pass`, `rejectedRows=0`, `foreignKeyCheckPassed=true`;
+- durable row `exact_money_migration_reports` untuk `slice_id='em6'` ada dan `report_hash` cocok dengan report;
+- staging coverage movements/sale documents/payment allocations/cash sessions complete;
+- post-slice verification output dan fresh backup path berikutnya siap.
 
-**Owner go/no-go akhir:** owner memeriksa artifact PF dan Step 1-5. Tanpa approval eksplisit: STOP.
+GO/NO-GO setelah EM-6:
 
-### 3.3 EM-6 execution
+- **GO ke EM-7** hanya bila report zero rejection, evidence immutable/read-only pack lengkap, dan backup post-EM-6 schema `901` + drill pass dapat dibuat.
+- Pada HEAD backup lane-schema-aware belum ada, sehingga GO ini belum dapat terpenuhi.
 
-**Status current-main: PRECONDITION-BLOCKING.** Jangan menjalankan EM-6 production sampai final integration lane menyediakan:
+### 7.2 Slice EM-7 — immutable operational evidence rebuild
 
-1. final migration number locked terhadap main;
-2. operator entrypoint resmi;
-3. production backup/copy entrypoint berfungsi;
-4. continuity/rollback path executable.
+**Technical contract:** `runExactMoneyEm7Migration` (`src/db/exact-money-em7-migration.ts`).
 
-Technical contract yang harus dibungkus entrypoint final adalah `runExactMoneyEm6Migration(db, { actor, process, preconditions })` (`src/db/exact-money-em6-migration.ts`). Precondition object memuat:
+Precondition slice:
 
-- `verifiedBackupId`
-- `restoreDrillVerificationId`
-- `semanticSnapshotHash`
-- `maintenanceWindowAttestationHash`
-- `stoppedProcessListHash`
-- `twoProcessWriterRehearsalHash`
-- `continuityProcedureHash`
-- `ownerDowntimeAcceptanceHash`
-- `serialIntegrationLockHash`
+- schema saat ini exact `901`;
+- durable EM-6 report ada, zero rejected, schema after `901`; `em6ReportHash` exact;
+- fresh backup/drill schema `901` pass;
+- canonical core artifacts valid pada schema `901`;
+- bila ada sale split owner correction, `sale_split_owner_corrections` artifact valid dan setiap correction amount canonical;
+- semantic snapshot artifact sama persis dengan live pre-rebuild database.
 
-Execution rules:
+Execution gate:
 
-1. Hanya satu process migration menulis; operator tidak menyentuh database.
-2. Simpan stdout/stderr lengkap di `14-em6-console-log.txt`.
-3. Bila migration tampak hang, jangan kill sembarangan; eskalasi teknis. Kill paksa dapat meninggalkan state yang harus dinilai forensic.
-4. Setelah success signal, jangan buka service sebelum verification.
+1. Acquire final technical single-writer lock.
+2. Jalankan final EM-7 entrypoint; capability harus validation/plan/rebuild dalam write-exclusion transaction.
+3. Bila validation/gagal invariant throw, jangan “coba lagi” sampai forensic state diamankan dan penyebab dipahami.
 
-#### EM-6 verification exact
+PASS evidence wajib:
 
-Simpan output command ini ke `16-em6-verification.txt`:
+- schema setelah slice `902`;
+- report EM-7 pass, rejected/invariant count zero, foreign key pass;
+- durable report hash cocok;
+- proofs movements/sale_documents/payment_allocations/cash_sessions menunjukkan source/staging/rebuilt hash sesuai;
+- immutable triggers movement/sale/payment/cash terpasang;
+- sale formula exact: monetary tender + financing - total = change, dan change tidak melebihi monetary tender;
+- `split_provenance`/`split_provenance_evidence_hash` preserved/complete sesuai semantics EM-7;
+- post-slice backup/drill schema `902` siap untuk EM-8.
 
-```powershell
-node --input-type=module -e "import {DatabaseSync} from 'node:sqlite';const db=new DatabaseSync(process.argv[1],{readOnly:true});try{const reports=db.prepare('SELECT slice_id,schema_version_before,schema_version_after,row_count,rejected_row_count,report_hash,precondition_evidence_hash,actor,process,created_at FROM exact_money_migration_reports ORDER BY created_at,slice_id').all();const fk=db.prepare('PRAGMA foreign_key_check').all().length;const counts={movements:db.prepare('SELECT COUNT(*) AS c FROM movements').get().c,movementStaging:db.prepare('SELECT COUNT(*) AS c FROM exact_money_em6_movement_staging').get().c,sales:db.prepare('SELECT COUNT(*) AS c FROM sale_documents').get().c,saleStaging:db.prepare('SELECT COUNT(*) AS c FROM exact_money_em6_sale_document_staging').get().c,allocations:db.prepare('SELECT COUNT(*) AS c FROM payment_allocations').get().c,allocationStaging:db.prepare('SELECT COUNT(*) AS c FROM exact_money_em6_payment_allocation_staging').get().c,cashSessions:db.prepare('SELECT COUNT(*) AS c FROM cash_sessions').get().c,cashSessionStaging:db.prepare('SELECT COUNT(*) AS c FROM exact_money_em6_cash_session_staging').get().c};console.log(JSON.stringify({reports,foreign_key_violations:fk,counts},null,2))}finally{db.close()}" -- "<db>"
-```
+### 7.3 Slice EM-8 — customer credit dan policy threshold exact conversion
 
-PASS criteria EM-6:
+**Technical contract:** `runExactMoneyEm8Migration` (`src/db/exact-money-credit-policy-migration.ts`).
 
-- report slice `em6` ada, migration success menurut console/report, `rejected_row_count = 0`;
-- `schema_version_after` sama dengan final migration number locked, bukan asumsi lane-local;
-- `foreign_key_violations = 0`;
-- source/staging counts sama persis untuk keempat pasangan tabel;
-- runtime authority belum switch; legacy columns masih physically ada;
-- post-EM-6 protected backup dibuat/verified dan dicatat di `17-em6-postslice-backup.txt`.
+Precondition slice:
 
-**Go/no-go G3:** PASS hanya bila semua di atas zero mismatch. Bila verification FAIL setelah commit: jangan buka traffic; masuk rollback §4.
+- schema saat ini exact `902`;
+- durable EM-7 report zero rejected dan `em7ReportHash` exact;
+- fresh backup/drill schema `902` pass;
+- canonical core artifacts + empat artifact EM-8 valid;
+- active amount-based auth policy rules export complete;
+- setiap active rule punya owner-certified mapping yang exact terhadap stored legacy `limit_value`;
+- manual whole-rupiah conversion tidak boleh disamakan dengan digit-preserving scale-2 sen tanpa owner certification;
+- setiap pending/approved approval punya explicit expire/reissue transition; reissue payload canonical dan expiry valid;
+- **HEAD blocker:** validation/plan/read harus dipindahkan ke write-exclusion epoch atau kontrol setara sebelum production.
 
-### 3.4 EM-7 execution
+PASS evidence wajib:
 
-**Status current-main: PRECONDITION-BLOCKING** dengan alasan sama. Technical contract yang harus dibungkus entrypoint final adalah `runExactMoneyEm7Migration(db, { actor, process, preconditions })` (`src/db/exact-money-em7-migration.ts`). Selain artifact EM-6, preconditions membutuhkan `em6ReportHash` yang cocok dengan durable report hash EM-6.
+- schema setelah slice `903`;
+- report EM-8 pass, zero invariant violations, foreign key pass;
+- table proofs customer credit global/tier/customer/evaluations complete;
+- immutable evidence rows untuk policy threshold mappings dan approval transitions ada;
+- active unmapped/malformed amount-based rules = 0;
+- equality/one-sen boundary dan large/factor-100 probes pass;
+- post-slice backup/drill schema `903` siap sebelum EM-9 control migration.
 
-Execution rules sama dengan EM-6. Bila EM-6/EM-7 dipisah window, EM-7 memerlukan fresh verified pre-rebuild backup dan drill baru. Bila satu window, scope backup harus disetujui owner sesuai execution plan.
+### 7.4 Slice EM-9 — cutover dormant control + exact authority activation
 
-#### EM-7 verification exact
+**Technical contracts:** `runExactMoneyEm9CutoverMigration` lalu `activateExactMoneyAuthority` (`src/db/exact-money-em9-cutover.ts`). Ini dua langkah berbeda.
 
-PASS criteria minimum mengikuti scope patch (`docs/design/exact-money-em679-scope-patch.md`):
+Execution gate A — dormant control migration:
 
-- `PRAGMA foreign_key_check` clean;
-- row counts, ids, refs, timestamps, actor/device/idempotency keys, reversal links, immutable evidence hashes cocok dengan staging snapshot;
-- quantity conservation per item/location exact signed scale-6;
-- exactly-one reversal invariant dan immutable triggers pass;
-- `movement_stock_exact` complete dan cocok semantic snapshot;
-- sale formula `total_tendered_minor + total_financed_minor - total_minor = change_minor` untuk setiap sale;
-- allocation sums reconcile per channel-aware monetary/financing facts;
-- cash-session exact opening/expected/counted/difference reconcile;
-- refund/opname/fraud dependent ids resolve;
-- journal rows tidak rewritten dan tetap balanced;
-- report `em7` zero rejected dan hash artifact tersimpan di `19-em7-migration-report.json`.
+1. Verifikasi schema exact `903` dan durable EM-8 report hash.
+2. Buat/verify fresh backup dan restore-file drill pada schema `903` sebelum DDL, sekalipun migration control ini non-destructive.
+3. Jalankan final EM-9 cutover entrypoint.
+4. PASS bila schema menjadi `904`, `exact_money_cutover_states` berisi `operational_exact_money` status `dormant`, dan immutable activation report storage tersedia.
 
-Verification query sale formula zero-tolerance:
+Execution gate B — activation:
 
-```powershell
-node --input-type=module -e "import {DatabaseSync} from 'node:sqlite';const db=new DatabaseSync(process.argv[1],{readOnly:true});try{const out={schema:db.prepare('PRAGMA user_version').get().user_version,fkViolations:db.prepare('PRAGMA foreign_key_check').all().length,saleFormulaViolations:db.prepare('SELECT COUNT(*) AS c FROM sale_documents WHERE total_tendered_minor + total_financed_minor - total_minor <> change_minor').get().c,negativeChange:db.prepare('SELECT COUNT(*) AS c FROM sale_documents WHERE change_minor < 0').get().c,reports:db.prepare('SELECT slice_id,schema_version_after,rejected_row_count,report_hash FROM exact_money_migration_reports ORDER BY slice_id').all()};console.log(JSON.stringify(out,null,2))}finally{db.close()}" -- "<db>"
-```
+1. Buat fresh backup/drill pada schema `904` sesudah dormant migration.
+2. Seal canonical core artifacts schema `904`.
+3. Verifikasi exact storage readiness:
+   - movement exact quantity/facts complete;
+   - sale exact facts complete;
+   - payment allocation exact facts complete;
+   - cash session exact facts complete;
+   - item price exact complete;
+   - reminder outbox exact complete;
+   - exact sale formula violations = 0.
+4. Jalankan activation final.
 
-PASS criteria: `saleFormulaViolations=0`, `negativeChange=0`, `fkViolations=0`, report `em7` zero rejected. Simpan output di `20-em7-verification.txt`; buat/verified post-EM-7 backup di `21-em7-postslice-backup.txt`.
+PASS evidence wajib:
 
-**Go/no-go G4:** PASS hanya bila seluruh invariant zero mismatch. Bila FAIL: rollback §4.
+- authority state `active` dengan `activated_at`, actor/process, precondition hash, activation report hash;
+- immutable `exact_money_em9_activation_reports` row ada;
+- writer matrix hash sesuai matrix exact authority;
+- tidak ada activation kedua/non-idempotent.
 
-### 3.5 EM-8 execution
+GO/NO-GO:
 
-**Status current-main: PRECONDITION-BLOCKING — tidak ada capability executable.** Jangan mengimprovisasi conversion customer-credit/policy dengan SQL/manual edit.
+- **Jangan lanjut EM-10 hanya karena EM-9 active.** Masuk reconciliation/observation dan owner gate P5/read-retirement terpisah.
 
-Setelah lane EM-8 final ada, urutan wajib:
+### 7.5 Slice EM-10 — dormant control migration + legacy retirement
 
-1. Gunakan `07-policy-threshold-export.json`, `08-customer-credit-export-review.txt`, dan `09-owner-certified-policy-mapping.txt` yang sudah dihash.
-2. Export pending approvals; expire/cancel/reissue artifact yang melintasi wire/version boundary sesuai EM-8 plan. Historical/consumed approval payloads tidak boleh direwrite (lihat execution plan EM-8).
-3. Jalankan entrypoint final EM-8 dalam one-writer quiet window.
-4. Simpan console/report di `22-em8-console-log.txt` dan `23-em8-migration-report.json`.
+**Technical contracts:** `runExactMoneyEm10RetirementMigration` lalu `executeExactMoneyEm10Retirement` (`src/db/exact-money-em10-retirement.ts`). Ini dua langkah berbeda.
 
-PASS criteria EM-8:
+Execution gate A — dormant control migration:
 
-- semua active amount-based rules punya exact certified values;
-- zero unmapped/malformed active rules;
-- inactive unmapped rules tetap tidak dapat aktif;
-- customer-credit evaluations mempertahankan hashes/semantics dan immutable triggers;
-- representation conversion TEXT→INTEGER sesuai owner-certified provenance;
-- threshold tests equality, satu sen bawah/atas, large values, factor-100 regression probes pass;
-- post-EM-8 backup verified dicatat di `25-em8-postslice-backup.txt`.
+1. Verifikasi schema exact `904` dan EM-9 authority active.
+2. Verifikasi activation report hash exact.
+3. Buat/verify fresh backup dan restore-file drill pada schema `904` sebelum DDL, sekalipun migration control ini non-destructive.
+4. Jalankan final EM-10 control migration.
+5. PASS bila schema menjadi `905` dan retirement state `legacy_numeric_compatibility` tetap `dormant`.
 
-**Go/no-go G5:** bila ada active rule tanpa mapping, XG-6 provenance tidak sah, malformed exact value, atau rejected row: STOP/rollback sesuai titik failure.
+Execution gate B — destructive retirement:
 
-### 3.6 EM-9 execution dan release aplikasi
+1. Buat fresh backup/drill schema `905` sesudah dormant control migration.
+2. Seal canonical core artifacts + lima artifact EM-10 schema `905`.
+3. Buktikan owner read-retirement approval dan no-supported-consumer evidence.
+4. Buktikan audit export archive dan migration report archive complete.
+5. Buktikan strict static guard evidence pass.
+6. Buktikan EM-10 power-loss readiness sesuai §10 — **PENDING pada HEAD**.
+7. Jalankan destructive execution hanya dalam final write-exclusion/durable runtime epoch.
 
-**Status current-main: PRECONDITION-BLOCKING — tidak ada final cutover entrypoint/prosedur executable.** EM-9 adalah runtime authority cutover, bukan sekadar schema migration (`docs/design/exact-money-em679-scope-patch.md`).
+PASS evidence wajib:
 
-Setelah integration lane final menutup blocker, urutan wajib:
+- retirement state `retired`; immutable `exact_money_em10_retirement_reports` row ada;
+- row exact snapshot before/after hash sama untuk items, cash_sessions, sale_documents, payment_allocations, movements, receivable_reminder_outbox_items;
+- `split_provenance` dan `split_provenance_evidence_hash` masih ada di `sale_documents`;
+- legacy compatibility columns/views/staging yang masuk retired object list tidak ada;
+- exact sale formula dan closed cash reconciliation violations = 0;
+- immutable movement/sale/payment/cash triggers aktif;
+- foreign key violations = 0;
+- final schema state `905` plus retirement state consistent;
+- post-retirement smoke server/client/runtime pass pada final integrated build.
 
-1. Deploy server/client sebagai pair yang disetujui; jangan restart reminder scheduler/CLI dulu.
-2. Jalankan EM-9 authority cutover dalam quiet window dengan backup evidence baru.
-3. Verifikasi writer matrix: sale, payment allocation, drawer open/close, movement purchase/sale/transfer/adjust/reversal, opname, refund create/reversal, reminder outbox, fraud capture, attachment reporting fallback.
-4. Verifikasi exact bigint-safe reads; malformed/dirty exact storage fail closed.
-5. Baru restart komponen non-writer read-only untuk smoke test; writer production tetap tertutup sampai owner release.
+**HEAD outcome:** PASS ini belum dapat diraih production karena runtime startup dan backup/operator integration blockers. Jangan release traffic.
 
-PASS criteria EM-9 minimum:
+## 8. Go/no-go gates ringkas
 
-- tidak ada runtime business decision memakai epsilon/float authority;
-- residual legacy conversion hanya derived compatibility projection;
-- new rows pasca-cutover memiliki exact columns lengkap;
-- scheduler/CLI outbox menghasilkan exact `amount_minor` sebelum scheduler direstart;
-- API matrix legacy-only, exact-only, both-agree, both-conflict, malformed/overscale, write-cutoff, no-partial-side-effect pass;
-- accounting invariant, journal balance, receivables allocation/exposure, drawer, inventory valuation, multiprocess, bigint fail-closed pass;
-- `npm run verify` pass pada final build;
-- browser smoke sale/change, drawer variance, fractional transfer/stock card, piutang reminder, refund/return, opname pass dengan evidence;
-- semantic after export dibuat:
+| Gate | GO hanya bila |
+|---|---|
+| G0 pre-window | PF-00..PF-07 semua PASS; tidak ada BLOCKED/PENDING unresolved. |
+| G1 EM-6 | EM-6 report pass zero rejection; backup schema `901`+drill ready. |
+| G2 EM-7 | EM-7 report pass; provenance exact; backup schema `902`+drill ready. |
+| G3 EM-8 | EM-8 report pass; policy/approval evidence immutable; backup schema `903`+drill ready. |
+| G4 EM-9 control | schema `904`, dormant state benar. |
+| G5 EM-9 activation | backup schema `904`+canonical evidence pass; authority active; readiness zero violations. |
+| G6 reconciliation/P5 | operational reconciliation sufficient; owner explicitly approves EM-10 timing/read retirement. |
+| G7 EM-10 control | schema `905`, dormant retirement state benar. |
+| G8 EM-10 execution | backup schema `905`+canonical evidence pass; R6-06/R6-09 closed; destructive report pass. |
+| G9 release traffic | post-migration backup verified; runtime/server/client smoke pass; continuity posture valid; owner release audited. |
 
-```powershell
-node scripts/em0-semantic-snapshot.ts --db "<db>" --report "<evidence>\28-semantic-counts-after.json"
-(Get-FileHash -Algorithm SHA256 "<evidence>\28-semantic-counts-after.json").Hash.ToLowerInvariant()
-```
+Bila satu gate NO-GO, window berhenti. Slice berikutnya tidak boleh “dicoba”.
 
-**Go/no-go G6 release:** owner hanya boleh release traffic bila G0-G6 semua PASS, final post-slice backup verified ada di `29-final-postslice-backup-verification.txt`, smoke test `30-smoke-test.txt` PASS, dan continuity/release posture documented. P4 write cutoff/P5 read retirement tetap dilarang dalam window ini.
+## 9. Rollback/continuity procedure — restore-only
 
-## 4. Rollback procedure exact — D8 restore-only
+### 9.1 Kapan rollback dipicu
 
-### 4.1 Kapan rollback dipicu
-
-Rollback wajib dipertimbangkan/dijalankan pada kondisi:
+Rollback wajib dipertimbangkan/dijalankan bila:
 
 1. migration commit berhasil tetapi verification FAIL;
 2. post-slice backup gagal;
 3. smoke test gagal;
 4. kesalahan data/authority ditemukan sebelum release;
-5. owner memutuskan abort setelah commit.
+5. owner memutuskan abort setelah commit;
+6. continuity/security posture setelah migration tidak dapat dibuktikan.
 
-Bila kegagalan terjadi **sebelum commit** dan transaction rollback terbukti bersih, window dapat dibatalkan tanpa restore file hanya bila verification pre-slice state pass dan owner approve. Bila ragu, restore.
+Bila kegagalan terjadi sebelum commit dan rollback transaction terbukti bersih, window dapat dibatalkan tanpa restore file hanya bila pre-slice verification pass dan owner approve. Bila ragu, restore.
 
-### 4.2 Prinsip rollback
+### 9.2 Prinsip rollback
 
-- Tidak ada reverse SQL downgrade terhadap immutable evidence.
-- Tidak ada edit manual row financial/audit/journal.
-- Database post-failure tidak dihapus; pindahkan sebagai forensic artifact read-only.
-- Transaksi setelah backup pre-slice tidak boleh “ditulis seolah histori lama”; mereka masuk replay/reconciliation dengan continuity marker dan anti-double-counting.
-- Restore production diblokir bila authenticity/provenance tidak verified; exception hanya incident-specific, time-boxed, owner-written sesuai BR-G18.
+- tidak ada reverse SQL downgrade;
+- tidak ada edit manual financial/audit/journal rows;
+- database post-failure tidak dihapus; pertahankan sebagai forensic artifact read-only;
+- transaksi setelah backup tidak boleh ditulis seolah histori lama;
+- restore production diblokir bila authenticity/provenance tidak verified;
+- restore production memerlukan continuity mode dan owner/owner-approved audited release.
 
-### 4.3 Current-main blocker rollback
+### 9.3 Current HEAD rollback reality
 
-Rollback production **belum executable** pada current-main:
+Continuity production activation/release belum executable: drill continuity tetap `blocked_gap`, activation marker not implemented, dan application-level counter-sales/sensitive-admin enforcement belum proven. Karena itu rollback production juga belum memenuhi precondition. Ini hard blocker; jangan memulai migration dengan alasan “restore drill file pass” saja.
 
-- activation continuity marker selalu ditolak karena non-mutating/no-seed startup control belum ada (`src/backup/service.ts`);
-- tidak ada operator route/CLI final untuk protected production restore activation/decommission;
-- replay/anti-double-counting implementation masih gap pada readiness/runbook cutover (`docs/design/production-cutover-runbook.md`).
+### 9.4 Target procedure setelah R6-09 ditutup
 
-Karena itu **migration production tidak boleh dimulai sama sekali** sampai rollback path ini executable dan terbukti drill. Ini adalah interpretasi langsung D8: missing precondition stops the slice.
-
-### 4.4 Target rollback procedure setelah blocker ditutup
-
-Urutan ini adalah prosedur wajib yang harus didukung implementation final:
-
-1. **Freeze/full stop.** Tutup traffic dan stop semua writer; catat incident id dan waktu trigger.
-2. **Preserve forensic state.** Jangan hapus/overwrite database gagal, sidecar, log, audit tail, migration report, semantic snapshots, console output. Copy/read-only-kan artifact sesuai prosedur resmi; jangan copy database aktif manual.
-3. **Owner incident decision.** Owner menandatangani keputusan rollback, incident id, scope restore, downtime acceptance, dan continuity mode.
-4. **Pilih backup candidate.** Hanya pre-slice backup yang `status=verified`, `authenticity_status=verified`, app/schema compatible, drill pass, dan copy/custody chain valid.
-5. **Verify ulang candidate.** Authenticity/provenance, catalog continuity, payload hash, schema/app version, integrity/foreign key pada scratch.
-6. **Prepare restore incarnation.** Buat incarnation + continuity markers melalui mekanisme resmi. Existing primitive `prepareRestoreIncarnation` mencatat status `continuity_required` dan marker `restore_gate`, `security_reconciliation`, `replay_suppression`, `activation` (`src/backup/service.ts`), tetapi production activation tool masih harus ada.
-7. **Quarantine current file-set.** Pindahkan current database/file-set sebagai forensic artifact dengan label waktu/incident; jangan menghapus.
+1. **Freeze/full stop.** Tutup traffic dan stop semua writer; catat incident id, waktu trigger, actor, witness.
+2. **Preserve forensic state.** Jangan hapus/overwrite database gagal, sidecar, log, audit tail, migration reports, semantic snapshots, artifact evidence, console output.
+3. **Owner incident decision.** Owner menandatangani rollback decision, scope restore, downtime acceptance, continuity mode, dan risk acceptance bila ada exception.
+4. **Pilih backup candidate.** Hanya backup yang verified/authentic, installation/schema/app compatible, drill pass, custody chain valid, dan merupakan pre-slice state yang benar.
+5. **Verify ulang candidate.** Authenticity/provenance, catalog continuity, payload hash, schema/app version, integrity/FK pada scratch.
+6. **Prepare restore incarnation.** Mekanisme resmi harus mencatat continuity markers untuk restore gate, security reconciliation, replay suppression, dan activation.
+7. **Quarantine current file-set.** Pindahkan current database/file-set sebagai forensic artifact berlabel incident; jangan copy database aktif secara manual.
 8. **Activate restored candidate.** Gunakan activation tool resmi yang memastikan single checkpointed database, correct installation id, correct app/schema version, dan no split-brain.
-9. **Start non-mutating/no-seed mode.** Service hanya boleh start dalam posture yang tidak melakukan migration/seed/top-up/writes otomatis. Mode ini saat ini belum ada.
-10. **Security reconciliation.** Force re-login, device/enrollment review, approval/throttle posture, credential decisions, dan audit evidence sesuai BR-G6.
-11. **Smoke test.** Verifikasi schema/version, integrity/FK, login/read-only smoke, sample sale/receivable/inventory data, backup status. Counter sales boleh lanjut hanya untuk corruption/device failure yang jelas, setelah smoke test, dan dengan continuity marker.
+9. **Start non-mutating/no-seed mode.** Service tidak boleh melakukan migration/seed/top-up/writes otomatis sebelum reconciliation.
+10. **Security reconciliation.** Force re-login, device/enrollment review, approval/throttle posture, credential decisions, dan audit evidence sesuai decision 0019.
+11. **Smoke test.** Schema/version, integrity/FK, login/read-only smoke, sample sale/receivable/inventory data, backup status.
 12. **Replay/reconciliation.** Analisis transaksi pasca-backup: posting/idempotency evidence, receipts/manual forms, audit tail, external payment evidence. Tidak ada merge database otomatis.
-13. **Owner release.** Owner/owner-approved me-release marker secara teraudit hanya setelah replay/reconciliation sufficient. Release activation tidak boleh bypass.
-14. **Post-restore backup.** Buat backup baru verified setelah restore stabil.
+13. **Owner release.** Owner/owner-approved me-release continuity marker secara teraudit hanya setelah replay/reconciliation sufficient.
+14. **Post-restore backup.** Buat backup verified baru setelah restore stabil.
 
-## 5. Continuity mode activation + release procedure sesuai decision 0019
+## 10. PENDING R6-06 — EM-10 power-loss atomicity
 
-### 5.1 Policy yang disetujui owner
+Status pada HEAD: **PENDING / belum boleh diklaim.**
 
-Decision BR-G8: continuity wajib untuk semua restore; counter sales boleh lanjut hanya setelah smoke test jelas dan dengan continuity marker; sensitive admin operations blocked; lane sempit incident-scoped owner/owner-approved untuk forensic export/approval reconciliation; suspicious restore dapat full-freeze; release hanya owner/owner-approved dan teraudit (BR-G8 dalam decision 0019).
+Yang sudah ada:
 
-### 5.2 Matrix operasional target
+- `executeExactMoneyEm10Retirement` menjalankan snapshot/copy/drop/rebuild/report/state update dalam explicit transaction dengan `BEGIN IMMEDIATE`, `COMMIT`, dan `ROLLBACK` pada error.
+- Power-loss drill umum membuktikan kill child saat write burst, WAL recovery, `synchronous=FULL`, integrity/FK consistency, dan tidak ada partial batch.
 
-| State | Counter sales | Sensitive admin | Forensic/export lane | Release |
-|---|---|---|---|---|
-| `fail_closed` default restore | Blocked sampai smoke jelas | Blocked | owner/owner-approved incident-scoped saja | owner-only audited |
-| `counter_sales_with_marker` | Allowed hanya setelah smoke test untuk corruption/device failure jelas; semua transaksi diberi continuity marker | Blocked | allowed untuk reconciliation | owner-only audited |
-| `full_freeze` suspicious/unclear restore | Blocked | Blocked | hanya forensic read/export yang owner-approved | owner-only audited setelah investigasi |
+Yang belum ada:
 
-Schema substrate memiliki `restore_continuity_states` dengan mode `fail_closed`, `counter_sales_with_marker`, `full_freeze` (`src/db/backup-substrate-migration.ts`), tetapi ini baru primitive schema. Jangan mengklaim enforcement produksi sudah aktif.
+- assertion di EM-10 bahwa handle adalah durable production handle: WAL, `synchronous=FULL`, process-lock epoch;
+- file-backed forced-kill drill pada crash points khas EM-10: setelah `DROP TABLE`, saat copy back, sebelum/sesudah report insert, dan tepat sebelum `COMMIT`;
+- bukti bahwa recovery selalu berakhir di salah satu dari dua state valid: pre-retirement lengkap atau post-retirement lengkap plus report/state konsisten;
+- integration artifact drill ini sebagai precondition yang dibaca validator EM-10.
 
-### 5.3 Activation/release current-main reality
+Kriteria final untuk menutup PENDING ini:
 
-- Restore preparation primitive ada dan owner-only (`src/backup/service.ts`).
-- Marker non-activation dapat direlease owner-only (`src/backup/service.ts`).
-- Marker `activation` selalu error `activation_not_implemented` karena non-mutating/no-seed startup control tidak ada (`src/backup/service.ts`).
+1. EM-10 execution menolak non-file-backed/non-WAL/non-FULL/unlocked handle pada production path, atau satu-satunya caller adalah production entrypoint yang sudah menegakkan hal tersebut.
+2. File-backed crash drill mencakup setiap instrumented crash point EM-10 dan forced process death nyata.
+3. Recovery verification membuktikan integrity check ok, foreign key violations zero, `user_version` konsisten, immutable reports ada/tidak ada secara konsisten, staging presence/absence konsisten, dan tidak ada half-retired object mix.
+4. Artifact drill berstatus pass, hash-indexed, installation/schema/app/window/backup-bound.
+5. EM-10 validator menolak execution bila artifact drill hilang, stale, wrong-bound, blocked, atau fail.
+6. Runbook ini cukup di-touch-up pada §2, PF-01, §7.5, dan bagian ini; tidak perlu regenerasi total bila kontrak lain tidak berubah.
 
-Karena itu continuity mode production adalah **precondition-blocking**. Sebelum implementation final, tidak ada prosedur operator yang sah untuk “release continuity” pada production. Runbook ini sengaja tidak memberi workaround.
+## 11. PENDING R6-09 — drill continuity/rollback precondition wiring
 
-## 6. Post-migration verification suite
+Status pada HEAD: **PENDING / hard blocker.**
 
-Semua toleransi financial/quantity adalah **zero tolerance** kecuali secara eksplisit merupakan compatibility projection yang owner-approved. Angka minor/scale harus sama persis; tidak ada toleransi rounding.
+Fakta current:
 
-| Check | Exact verification/evidence | PASS tolerance |
+- `tests/drill/evidence/current/index.json` mencatat continuity `blocked_gap` dan `productionActivationAttempted=false`;
+- drill continuity membuktikan owner-only release control plane, tetapi activation release masih blocked karena production activation/non-mutating startup belum implemented;
+- migration precondition canonical memang membaca `continuity_procedure` artifact, tetapi artifact ini belum terhubung cryptographic/executable ke drill continuity index yang membuktikan production activation path;
+- `blocked_gap` tidak boleh diperlakukan sebagai pass.
+
+Kriteria final untuk menutup PENDING ini:
+
+1. Continuity drill end-to-end membuktikan production restore activation pada scratch/production-copy, non-mutating/no-seed startup, counter-sales-with-marker enforcement, sensitive-admin blocking, forensic/export lane, suspicious full-freeze, dan owner-only audited release.
+2. Continuity evidence index tidak lagi berstatus `blocked_gap` untuk skenario production-copy final; status pass harus berarti enforcement application-level, bukan hanya control-plane primitive.
+3. Artifact continuity canonical/hash-indexed terikat installation/schema/app/backup/window dan menjadi input validator migration.
+4. `blocked_gap`, stale artifact, wrong binding, missing index, atau hash mismatch membuat EM-8/EM-9/EM-10 fail-closed.
+5. Protected restore preparation/manifest path yang saat ini intentionally refused memiliki final contract owner-approved atau tetap fail-closed dengan prosedur alternatif yang sah.
+6. Integration test membuktikan blocked continuity menolak execution production slice.
+7. Runbook cukup di-touch-up pada §2, PF-01/PF-07, §9, dan bagian ini.
+
+## 12. Post-migration verification suite
+
+Semua toleransi financial/quantity adalah **zero tolerance** kecuali compatibility projection yang owner-approved. Angka minor/scale harus sama persis; tidak ada toleransi rounding.
+
+| Check | Evidence wajib | PASS tolerance |
 |---|---|---|
-| Migration reports | `15/19/23-*migration-report*.json` + DB report query | semua slice pass, rejected rows `0`, hash artifact cocok. |
-| Integrity database | PF-05 read-only command diulang post migration | `integrity_check=ok`, `foreign_key_violations=0`. |
-| Evidence row preservation | semantic before/after + migration source/rebuilt hashes | row counts/ids/refs/timestamps/actor/device/idempotency/reversal unchanged exactly; checksum whole-row boleh berubah hanya karena kolom exact yang approved. |
-| Sale formula | §3.4 query | `saleFormulaViolations=0`, `negativeChange=0`, change tidak melebihi monetary tender. |
-| Movement stock | migration/invariant evidence + semantic snapshot | signed scale-6 conservation mismatch `0`; `movement_stock_exact` complete. |
-| Drawer/cash session | EM-7 verification + operational drawer sample | exact opening/expected/counted/difference mismatch `0`. |
-| Receivables/reminder | exact projection/API/UI/durable evidence | totals equal exactly; outbox rows baru memakai `amount_minor`. |
-| Journal | before/after count/hash dan accounting invariant harness | journal tidak rewritten; debit/credit balance exact; no plug rows. |
-| Policy/customer credit | export after EM-8 + threshold tests | active unmapped/malformed rules `0`; equality/one-sen boundary exact; large/factor-100 probes pass. |
-| API contract | `node --test tests/exact-money-api-contract.test.ts tests/exact-wire-contract.test.ts` pada final build | exit 0 untuk matrix legacy/exact/conflict/malformed/overscale. |
-| Runtime regression | `npm run verify` pada final build | exit 0. |
-| Browser smoke | manual smoke evidence; bila browser test harness tersedia pada build final, jalankan sesuai dokumentasi harness tersebut | sale/change, drawer variance, fractional transfer/stock card, piutang, refund/return, opname pass; screenshot/log disimpan. |
-| Backup post-slice | final protected backup + verify + copy/custody evidence | backup verified/authentic, drill/copy posture sesuai gate. |
-| First reconciliation cycle | `32-first-reconciliation-cycle.txt` | semua exception count `0` atau owner-approved dengan corrective action; usage evidence legacy-field terkumpul. |
+| Migration reports | durable reports EM-6/EM-7/EM-8/EM-10 + EM-9 activation report, hash chain predecessor exact | semua pass/active/retired sesuai stage; zero rejected/invariant violations |
+| Schema state | read-only schema/version/state check dari final verifier | base/chain state cocok exact dengan stage yang disetujui; tidak ada unexpected lane version |
+| Database integrity | integrity check + foreign key check | `ok` dan zero violations |
+| Evidence row preservation | semantic before/after + migration source/rebuilt hashes | row counts/ids/refs/timestamps/actor/device/idempotency/reversal unchanged exactly sesuai contract slice |
+| Sale formula | exact sale formula probe | violations zero; negative/oversize change invalid |
+| Movement stock | exact movement/projection comparison | signed scale-6 conservation mismatch zero |
+| Drawer/cash session | exact opening/expected/counted/difference probe | mismatch zero |
+| Provenance | sale provenance columns and evidence hashes | preserved exactly; owner-corrected rows retain evidence hash |
+| Receivables/reminder | projection/API/UI/durable evidence | totals exact; outbox rows use exact minor authority |
+| Policy/customer credit | export after EM-8 + threshold probes | active unmapped/malformed rules zero; equality/one-sen boundary exact |
+| Journal/accounting | journal count/hash and accounting invariant harness | journal tidak rewritten; debit/credit balance exact; no plug rows |
+| API contract | `node --test tests/exact-money-api-contract.test.ts tests/exact-wire-contract.test.ts` | exit zero pada final build |
+| Runtime regression | `npm run verify` | exit zero pada final build |
+| Exact-only runtime smoke | final server/client smoke pasca-migration | startup, login, catalog/stock read, sale/payment, drawer close, refund/opname/receivable smoke pass |
+| Backup post-slice | fresh protected backup + verify + restore drill + custody evidence | verified/authentic/pass sesuai gate |
+| First reconciliation cycle | evidence end-of-day pertama | exception count zero atau owner-approved corrective action; tidak menjadwalkan retirement lanjutan otomatis |
 
-### 6.1 Evidence first operational reconciliation cycle
+### 12.1 First operational reconciliation cycle
 
-Jalankan setelah toko beroperasi normal minimal satu siklus tutup laci/end-of-day. Isi `32-first-reconciliation-cycle.txt`:
+Jalankan setelah toko beroperasi normal minimal satu siklus tutup laci/end-of-day dan sebelum owner mempertimbangkan EM-10:
 
 1. total penjualan per hari/channel menurut UI, API exact, dan accounting invariant;
 2. tender/financing/change formula per sample sale;
@@ -508,55 +628,44 @@ Jalankan setelah toko beroperasi normal minimal satu siklus tutup laci/end-of-da
 8. legacy-field usage report per client/scheduler/CLI;
 9. semua exception, owner decision, dan tanggal review berikutnya.
 
-Cycle ini adalah dasar D2 sebelum write cutoff. **Jangan menjadwalkan P4/P5/EM-10 hanya karena migration EM-9 success.**
+Cycle ini adalah dasar compatibility-window decision. Jangan menjadwalkan EM-10 hanya karena EM-9 success.
 
-## 7. Timeline template dan komunikasi pemilik toko
+## 13. Security posture verification untuk window
 
-### 7.1 Timeline template
+1. **Loopback default.** Bila operasi hanya lokal, host harus loopback (`127.0.0.1`/`localhost`) dan tidak memerlukan remote plaintext acceptance.
+2. **Overlay exact-IP.** Bila owner memilih overlay plaintext, host harus exact IP non-loopback yang ada dalam `KASIR_ALLOWED_BIND_IPS`; risk acceptance `KASIR_ACCEPT_REMOTE_PLAINTEXT_HTTP=1` harus documented. Wildcard semantic apa pun ditolak.
+3. **Reverse proxy HTTPS.** Bila remote HTTPS dipakai, proxy exact IP harus masuk `KASIR_TRUSTED_PROXY_IPS`; backend hanya mempercayai exactly lowercase `X-Forwarded-Proto: https` dari IP tersebut. Direct untrusted forwarded header tidak boleh membuat cookie `Secure`.
+4. **Cookie/HSTS smoke.** Pada path HTTPS trusted proxy, cookie session/test harus memuat `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/`, dan response membawa `strict-transport-security: max-age=31536000`. Pada HTTP loopback, HSTS tidak diklaim.
+5. **Headers.** JSON dan binary response membawa `x-content-type-options: nosniff`, `referrer-policy: no-referrer`, `cross-origin-resource-policy: same-origin`, permissions policy restrictive, CSP deny-by-default, dan no-store; route tidak boleh override invariant.
+6. **Mutation transport gates.** Mutation harus memakai `content-type: application/json`; cross-site browser mutation ditolak bila metadata browser menunjukkan cross-site.
 
-| Waktu | Aktivitas | Owner-visible output |
-|---|---|---|
-| T-7 hari | pilih window; freeze scope; assign operator/agent/witness | draft `00-owner-go-no-go.txt` |
-| T-5 hari | PF-01..PF-06 + focused implementation tests | `01-preconditions-checklist.txt` awal |
-| T-3 hari | policy/customer-credit export + owner certification | artifact `07/08/09` |
-| T-2 hari | rehearsal production-like + two-process + restore drill rehearsal | `03-two-process-rehearsal.txt` |
-| T-1 hari | final preflight, media/inventory check, komunikasi toko | owner go/no-go awal |
-| H-H -60 menit | freeze operasional, close drawer, stop writers | process inventory before/after |
-| H-H -45 menit | semantic snapshot + fresh backup/verify/drill/copy | D8 evidence |
-| H-H -15 menit | owner final go/no-go | approval eksplisit |
-| H-H 0 | EM-6 execution | console/report/verification |
-| H-H +verification | EM-7 execution | console/report/verification |
-| H-H +verification | EM-8 execution bila capability final | console/report/verification |
-| H-H +verification | EM-9 deployment/cutover | verification suite |
-| H-H +smoke | final backup + smoke + owner release decision | release/rollback record |
-| H+1 siklus EOD | first operational reconciliation cycle | reconciliation evidence |
+Security posture ini tidak menggantikan backup/key custody. Ikuti `docs/runbooks/backup-key-custody.md` untuk key custody dan larangan secret handling.
 
-Tambahkan buffer; jangan memaksakan semua slice dalam durasi pendek bila verification belum pass. Bila satu slice FAIL dan rollback memakan window, lanjutan slice dibatalkan.
+## 14. Komunikasi operator
 
-### 7.2 Komunikasi sebelum window
-
-Template ke staf/toko:
+### 14.1 Sebelum window
 
 ```text
 Toko akan menjalankan maintenance data exact-money pada [tanggal/jam].
 Selama window, POS dan semua penjualan/pembayaran/stock/piutang berhenti total.
 Jangan membuka aplikasi, menjalankan reminder, membuat backup manual, mengedit database,
 atau melakukan transaksi offline/manual tanpa instruksi owner.
-Perkiraan selesai: [jam]. Bila verification tidak pass, toko tetap tutup sampai
-restore/rollback selesai dan owner memberi release tertulis.
+Bila verification tidak pass, toko tetap tutup sampai restore/rollback selesai
+dan owner memberi release tertulis.
 ```
 
-### 7.3 Komunikasi go/no-go awal
+### 14.2 Go/no-go awal
 
 ```text
 Maintenance dimulai. Semua precondition [PASS/belum PASS].
 Backup terverifikasi: [backup id/hash atau BELUM ADA].
 Restore drill: [PASS/belum PASS].
 Writer status: [semua berhenti/belum].
+Continuity/rollback readiness: [PASS/PENDING/BLOCKED].
 Keputusan owner: [GO/NO-GO]. Bila NO-GO, tidak ada perubahan production.
 ```
 
-### 7.4 Komunikasi delay/rollback
+### 14.3 Delay/rollback
 
 ```text
 Maintenance tidak dilanjutkan/dibatalkan karena [alasan objektif].
@@ -565,7 +674,7 @@ Tim sedang menjaga evidence dan mengikuti prosedur rollback restore-only.
 Jangan membuka POS sampai owner mengirim release resmi.
 ```
 
-### 7.5 Komunikasi release
+### 14.4 Release
 
 ```text
 Maintenance exact-money selesai dan verification PASS.
@@ -575,23 +684,33 @@ Pantauan pertama: [daftar check]. Laporkan selisih satu sen pun sebagai exceptio
 jangan mengoreksi manual.
 ```
 
-### 7.6 Aturan komunikasi
+Aturan komunikasi: factual, sebut artifact/hash/status; jangan menjanjikan zero downtime; jangan mengumumkan success sebelum post-slice backup + smoke + owner release; satu sen selisih adalah exception.
 
-1. Semua pesan bersifat factual: sebut artifact/hash/status, bukan “sepertinya aman”.
-2. Jangan menjanjikan zero downtime; D7 adalah explicit maintenance window.
-3. Jangan mengumumkan success sebelum post-slice backup dan smoke test pass.
-4. Satu sen selisih adalah exception, bukan noise.
+## 15. Quick card operator
 
-## 8. Quick card operator
-
-- Belum ada artifact/hash? **STOP.**
-- Ada precondition-blocking di §0.4? **STOP.**
-- Backup/authenticity/copy/drill belum PASS? **STOP.**
-- Writer masih hidup? **STOP.**
-- Active policy rule belum certified mapping? **STOP.**
-- XG-6 belum owner-certified setelah export review? **STOP.**
-- EM-8/EM-9 entrypoint final belum ada? **STOP.**
-- Continuity activation/rollback production belum executable? **STOP.**
-- Cleansing/rejected row/checksum mismatch? **STOP.**
-- Diminta copy database aktif, edit SQL, atau reverse migration? **STOP dan eskalasi.**
+- Commit/build tidak exact atau verify belum pass? **STOP.**
+- Ada precondition-blocking atau PENDING R6-06/R6-09 unresolved? **STOP.**
+- Tidak ada final operator entrypoint? **STOP.**
+- Runtime belum bisa boot schema post-migration? **STOP.**
+- Backup/drill tidak fresh, tidak schema-bound, atau tidak authentic? **STOP.**
+- Artifact hash/binding/window/freshness gagal? **STOP.**
+- Writer masih hidup atau idle observation <120 detik? **STOP.**
+- Writer-exclusion epoch EM-8/EM-9/EM-10 belum terbukti? **STOP.**
+- Drill validation suite belum hijau? **STOP.**
+- Continuity masih `blocked_gap`? **STOP.**
+- EM-10 power-loss drill belum pass? **STOP untuk EM-10.**
+- Diminta copy database aktif, edit SQL, reverse migration, atau memakai test helper production? **STOP dan eskalasi.**
 - Setelah migration/restore, jangan buka traffic sebelum backup post-slice + smoke test + owner release teraudit.
+
+## 16. Touch-up map untuk wave pending
+
+Saat wave drill-continuity/EM-10 masuk, update hanya bagian ini setelah memverifikasi implementation:
+
+1. §2 rows drill evidence, continuity activation, EM-10 power-loss;
+2. PF-01/PF-07 checklist status;
+3. §7.5 EM-10 gate evidence;
+4. §10 PENDING R6-06 menjadi PASS/factual procedure;
+5. §11 PENDING R6-09 menjadi PASS/factual procedure;
+6. quick card bila blocker terkait sudah hilang.
+
+Jangan menghapus boundary lain tanpa re-audit. Perubahan pada entrypoint, backup lane-schema awareness, runtime schema map, atau security contract tetap membutuhkan regenerasi/re-audit yang lebih luas.

@@ -24,6 +24,7 @@ import {
   parsePercentString,
   parseQuantityString,
   percentFromExactDecimal,
+  percentFromUnits,
   quantityFromExactDecimal,
   quantityFromUnits,
 } from './lib/exact-values.ts';
@@ -563,6 +564,17 @@ export function nextDocumentRef(db: DatabaseSync, typeCode: 'JL' | 'BL' | 'TR', 
 }
 
 function itemPrice(db: DatabaseSync, itemId: number): number {
+  if (isExactMoneyEm10RetirementComplete(db)) {
+    const row = db.prepare('SELECT price_minor AS priceMinor FROM items WHERE id = ?').get(itemId) as { priceMinor: bigint | number | null } | undefined;
+    if (!row || row.priceMinor === null) throw new Error('item not found');
+    return exactMinorAsLegacyNumber(sqliteIntegerUnits(row.priceMinor, 'item list price'), 'item list price');
+  }
+  if (isExactMoneyAuthorityActive(db)) {
+    const row = db.prepare('SELECT price, price_minor AS priceMinor FROM items WHERE id = ?').get(itemId) as { price: number; priceMinor: bigint | number | null } | undefined;
+    if (!row) throw new Error('item not found');
+    if (row.priceMinor === null) throw new Error('item exact price evidence unavailable');
+    return exactMinorAsLegacyNumber(sqliteIntegerUnits(row.priceMinor, 'item list price'), 'item list price');
+  }
   const row = db.prepare('SELECT price FROM items WHERE id = ?').get(itemId) as { price: number } | undefined;
   if (!row) throw new Error('item not found');
   return row.price;
@@ -704,14 +716,24 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     // List-price sales cannot vary their probe point, so they never record
     // probes.
     const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
-    const cost = averageCost(db, input.itemId);
+    const retired = isExactMoneyEm10RetirementComplete(db);
+    if (retired && exactValues === undefined) throw new Error('exact sale input required after EM-10 retirement');
+    let cost: number;
+    let exactCostMinorUnits: bigint | undefined;
     if (isOverride) {
       recordFloorProbe(db, input.actor.id, input.itemId, exactValues === undefined ? `legacy:${effectivePrice}` : `exact-minor:${exactValues.effectiveUnitPriceMinorUnits.toString(10)}`);
     }
     if (exactValues !== undefined) {
       const exactCost = exactAverageCost(db, input.itemId);
       if (exactValues.effectiveUnitPriceMinorUnits * exactCost.denominator < exactCost.numerator) throw new Error('effective price below cost');
+      if (retired) {
+        exactCostMinorUnits = roundHalfUpToMinorUnits(exactCost, 0);
+        cost = exactMinorAsLegacyNumber(exactCostMinorUnits, 'exact sale cost');
+      } else {
+        cost = averageCost(db, input.itemId);
+      }
     } else {
+      cost = averageCost(db, input.itemId);
       if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
     }
     const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor, exactValues?.qtyUnits);
@@ -720,6 +742,7 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
       refId: input.refId ?? nextDocumentRef(db, 'JL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost: cost, unitPrice: input.unitPrice, discountPercent, note: input.note,
       ...(exactValues === undefined ? {} : { qtyScaledUnits: -exactValues.qtyUnits }),
+      ...(exactCostMinorUnits === undefined ? {} : { unitCostMinorUnits: exactCostMinorUnits }),
     });
     if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'sale', negativeOverride, auditContext);
     return { movementIds: [movementId] };
@@ -803,9 +826,19 @@ export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: Posti
   });
 }
 
+function exactMinorAsLegacyNumberOrNull(units: bigint | null): number | null {
+  return units === null ? null : exactMinorAsLegacyNumber(units, 'exact movement money');
+}
+
+function percentUnitsAsLegacyNumberOrNull(units: bigint | null): number | null {
+  return units === null ? null : Number(formatPercentString(percentFromUnits(units)));
+}
+
 interface MovementRow {
-  id: number; type: string; item_id: number; qty: number; from_loc: number | null; to_loc: number | null;
+  id: number; type: string; item_id: number; qty: number | null; from_loc: number | null; to_loc: number | null;
   unit_cost: number | null; unit_price: number | null; discount_percent: number | null;
+  qty_scaled?: bigint | number | null; unit_cost_minor?: bigint | number | null;
+  unit_price_minor?: bigint | number | null; discount_percent_scaled?: bigint | number | null;
 }
 
 export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: PostingPolicy, auditContext: PostingAuditContext = {}): PostingResult {
@@ -814,38 +847,79 @@ export function postReversal(db: DatabaseSync, input: ReversalPosting, policy: P
   const returnOwned = db.prepare('SELECT 1 AS found FROM sales_return_documents WHERE ref_id = ? UNION ALL SELECT 1 FROM sales_return_reversals WHERE ref_id = ? LIMIT 1').get(input.refId, input.refId);
   if (returnOwned !== undefined) throw new Error('return-owned refs must be reversed through the sales return reversal path');
   return executePosting(db, input.idempotencyKeyPrefix, { op: 'reversal', input: canonicalActorPayloadInput(input), policy }, () => {
-    const originals = db.prepare(`
+    const retired = isExactMoneyEm10RetirementComplete(db);
+    const originalsStatement = db.prepare(retired ? `
+      SELECT id, type, item_id, qty_scaled, from_loc, to_loc, unit_cost_minor, unit_price_minor, discount_percent_scaled
+      FROM movements WHERE ref_id = ? AND reversal_of IS NULL ORDER BY id
+    ` : `
       SELECT id, type, item_id, qty, from_loc, to_loc, unit_cost, unit_price, discount_percent
       FROM movements WHERE ref_id = ? AND reversal_of IS NULL ORDER BY id
-    `).all(input.refId) as unknown as MovementRow[];
+    `);
+    if (retired) originalsStatement.setReadBigInts(true);
+    const originals = originalsStatement.all(input.refId) as unknown as MovementRow[];
     if (originals.length === 0) throw new Error('movement ref not found');
     for (const original of originals) {
       const existing = db.prepare('SELECT COUNT(*) AS count FROM movements WHERE reversal_of = ?').get(original.id) as { count: number };
       if (existing.count > 0) throw new Error('movement ref already reversed');
     }
-    assertNoActiveOpnameOverlap(db, originals.map((original) => ({
+    const exactOriginal = (original: MovementRow) => {
+      if (!retired) return null;
+      if (original.qty_scaled === null || original.qty_scaled === undefined) throw new Error('exact movement quantity evidence unavailable');
+      const qtyUnits = sqliteIntegerUnits(original.qty_scaled, 'reversal movement quantity');
+      const exactNumber = (value: bigint | number | null | undefined, label: string): bigint | null => value === null || value === undefined ? null : sqliteIntegerUnits(value, label);
+      return {
+        qty: quantityUnitsAsLegacyNumber(qtyUnits),
+        qtyUnits,
+        unitCost: exactNumber(original.unit_cost_minor, 'reversal unit cost'),
+        unitPrice: exactNumber(original.unit_price_minor, 'reversal unit price'),
+        discountPercent: exactNumber(original.discount_percent_scaled, 'reversal discount percent'),
+      };
+    };
+    const originalValues = originals.map((original) => {
+      const exact = exactOriginal(original);
+      return {
+        qty: exact?.qty ?? (original.qty as number),
+        unitCost: exact === null ? original.unit_cost : exactMinorAsLegacyNumberOrNull(exact.unitCost),
+        unitPrice: exact === null ? original.unit_price : exactMinorAsLegacyNumberOrNull(exact.unitPrice),
+        discountPercent: exact === null ? original.discount_percent : percentUnitsAsLegacyNumberOrNull(exact.discountPercent),
+        qtyUnits: exact?.qtyUnits,
+        unitCostMinor: exact?.unitCost,
+        unitPriceMinor: exact?.unitPrice,
+        discountPercentScaled: exact?.discountPercent,
+      };
+    });
+    assertNoActiveOpnameOverlap(db, originals.map((original, index) => ({
       itemId: original.item_id,
-      locationId: (original.qty < 0 ? original.from_loc : original.to_loc) ?? -1,
+      locationId: ((originalValues[index] as { qty: number }).qty < 0 ? original.from_loc : original.to_loc) ?? -1,
     })));
     const movementIds: number[] = [];
     const reversed: Array<{ type: string; itemId: number; inverseQty: number; locationId: number; unitCost: number | null; movementId: number }> = [];
-    for (const original of originals) {
-      const inverseQty = -original.qty;
-      const originalLocation = original.qty < 0 ? original.from_loc : original.to_loc;
+    for (const [index, original] of originals.entries()) {
+      const values = originalValues[index] as {
+        qty: number; unitCost: number | null; unitPrice: number | null; discountPercent: number | null;
+        qtyUnits?: bigint; unitCostMinor?: bigint | null; unitPriceMinor?: bigint | null; discountPercentScaled?: bigint | null;
+      };
+      const inverseQty = -values.qty;
+      const originalLocation = values.qty < 0 ? original.from_loc : original.to_loc;
       if (originalLocation === null) throw new Error('cannot reverse movement without stock location');
+      const inverseQtyUnits = values.qtyUnits === undefined ? undefined : -values.qtyUnits;
       let negativeOverride: NegativeStockOverride | null = null;
-      if (inverseQty < 0) negativeOverride = assertStockAvailable(db, original.item_id, originalLocation, -inverseQty, policy, input.actor);
+      if (inverseQty < 0) negativeOverride = assertStockAvailable(db, original.item_id, originalLocation, -inverseQty, policy, input.actor, inverseQtyUnits === undefined ? undefined : -inverseQtyUnits);
       const movementId = insertMovement(db, {
         type: 'reversal', itemId: original.item_id, qty: inverseQty,
         fromLoc: inverseQty < 0 ? originalLocation : null,
         toLoc: inverseQty > 0 ? originalLocation : null,
         refId: input.refId, deviceId: input.deviceId,
         idempotencyKey: `${input.idempotencyKeyPrefix}:${original.id}`,
-        actorId: input.actor.id, unitCost: original.unit_cost, unitPrice: original.unit_price,
-        discountPercent: original.discount_percent, reversalOf: original.id, note: input.note,
+        actorId: input.actor.id, unitCost: values.unitCost, unitPrice: values.unitPrice,
+        discountPercent: values.discountPercent, reversalOf: original.id, note: input.note,
+        ...(inverseQtyUnits === undefined ? {} : { qtyScaledUnits: inverseQtyUnits }),
+        ...(values.unitCostMinor === undefined ? {} : { unitCostMinorUnits: values.unitCostMinor }),
+        ...(values.unitPriceMinor === undefined ? {} : { unitPriceMinorUnits: values.unitPriceMinor }),
+        ...(values.discountPercentScaled === undefined ? {} : { discountPercentScaledUnits: values.discountPercentScaled }),
       });
       movementIds.push(movementId);
-      reversed.push({ type: original.type, itemId: original.item_id, inverseQty, locationId: originalLocation, unitCost: original.unit_cost, movementId });
+      reversed.push({ type: original.type, itemId: original.item_id, inverseQty, locationId: originalLocation, unitCost: values.unitCost, movementId });
       if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'reversal', negativeOverride, auditContext);
     }
     postInventoryReversalJournal(db, {

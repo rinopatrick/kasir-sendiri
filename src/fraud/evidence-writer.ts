@@ -4,6 +4,7 @@ import type { ActorContext } from '../identity/types.ts';
 import { parseMoneyMinorString, parsePercentString, parseQuantityString } from '../lib/exact-values.ts';
 import { assertSqliteInt64Range } from '../lib/sqlite-bigint.ts';
 import { isExactMoneyAuthorityActive } from '../db/exact-money-em9-cutover.ts';
+import { isExactMoneyEm10RetirementComplete } from '../db/exact-money-em10-retirement.ts';
 import {
   legacyMajorRupiahEvidenceToMoneyMinor,
   legacyQuantityEvidenceToQuantity,
@@ -26,16 +27,29 @@ export interface FraudSalePaymentCaptureInput {
   amountMinor: string;
 }
 
+function integerUnits(value: bigint | number, label: string): bigint {
+  if (typeof value === 'bigint') return value;
+  if (Number.isSafeInteger(value)) return BigInt(value);
+  throw new Error(`${label} exact integer evidence unavailable`);
+}
+
 export function captureSaleLineEvidence(db: DatabaseSync, input: FraudSaleLineCaptureInput): void {
-  const exactAuthority = isExactMoneyAuthorityActive(db);
-  const item = exactAuthority
-    ? db.prepare('SELECT price, price_minor AS priceMinor FROM items WHERE id = ?').get(input.itemId) as { price: number; priceMinor: bigint | number | null } | undefined
-    : db.prepare('SELECT price, NULL AS priceMinor FROM items WHERE id = ?').get(input.itemId) as { price: number; priceMinor: bigint | number | null } | undefined;
+  const retired = isExactMoneyEm10RetirementComplete(db);
+  const exactAuthority = retired || isExactMoneyAuthorityActive(db);
+  const item = retired
+    ? db.prepare('SELECT price_minor AS priceMinor, NULL AS price FROM items WHERE id = ?').get(input.itemId) as { price: number | null; priceMinor: bigint | number | null } | undefined
+    : exactAuthority
+      ? db.prepare('SELECT price, price_minor AS priceMinor FROM items WHERE id = ?').get(input.itemId) as { price: number; priceMinor: bigint | number | null } | undefined
+      : db.prepare('SELECT price, NULL AS priceMinor FROM items WHERE id = ?').get(input.itemId) as { price: number; priceMinor: bigint | number | null } | undefined;
   if (item === undefined) throw new Error('sale line evidence item missing');
-  const movement = exactAuthority
-    ? db.prepare('SELECT unit_cost, unit_cost_minor AS unitCostMinor FROM movements WHERE id = ?').get(input.movementId) as { unit_cost: number | null; unitCostMinor: bigint | number | null } | undefined
-    : db.prepare('SELECT unit_cost, NULL AS unitCostMinor FROM movements WHERE id = ?').get(input.movementId) as { unit_cost: number | null; unitCostMinor: bigint | number | null } | undefined;
+  if (exactAuthority && item.priceMinor === null) throw new Error('sale line evidence exact item price unavailable');
+  const movement = retired
+    ? db.prepare('SELECT unit_cost_minor AS unitCostMinor, NULL AS unit_cost FROM movements WHERE id = ?').get(input.movementId) as { unit_cost: number | null; unitCostMinor: bigint | number | null } | undefined
+    : exactAuthority
+      ? db.prepare('SELECT unit_cost, unit_cost_minor AS unitCostMinor FROM movements WHERE id = ?').get(input.movementId) as { unit_cost: number | null; unitCostMinor: bigint | number | null } | undefined
+      : db.prepare('SELECT unit_cost, NULL AS unitCostMinor FROM movements WHERE id = ?').get(input.movementId) as { unit_cost: number | null; unitCostMinor: bigint | number | null } | undefined;
   if (movement === undefined) throw new Error('sale line evidence movement missing');
+  if (exactAuthority && movement.unit_cost !== null && movement.unitCostMinor === null) throw new Error('sale line evidence exact movement cost unavailable');
   db.prepare(`INSERT INTO fraud_sale_line_evidence(
     movement_id, sale_ref, item_id, qty_units, list_unit_price_minor, unit_price_minor,
     discount_percent_units, unit_cost_minor, evidence_schema_version
@@ -44,11 +58,11 @@ export function captureSaleLineEvidence(db: DatabaseSync, input: FraudSaleLineCa
     input.saleRef,
     input.itemId,
     assertSqliteInt64Range(parseQuantityString(input.qty).units, 'sale line qty'),
-    item.priceMinor === null ? legacyMajorRupiahEvidenceToMoneyMinor(item.price, 'item list price').units : BigInt(item.priceMinor),
+    item.priceMinor === null ? legacyMajorRupiahEvidenceToMoneyMinor(item.price as number, 'item list price').units : integerUnits(item.priceMinor, 'item list price'),
     assertSqliteInt64Range(parseMoneyMinorString(input.unitPriceMinor).units, 'sale line unit price'),
     assertSqliteInt64Range(parsePercentString(input.discountPercent ?? '0').units, 'sale line discount percent'),
     (() => {
-      if (movement.unitCostMinor !== null) return BigInt(movement.unitCostMinor);
+      if (movement.unitCostMinor !== null) return integerUnits(movement.unitCostMinor, 'sale line unit cost');
       if (movement.unit_cost === null) return null;
       try {
         return legacyMajorRupiahEvidenceToMoneyMinor(movement.unit_cost, 'sale line unit cost').units;

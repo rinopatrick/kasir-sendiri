@@ -15,6 +15,7 @@ import { ensureCustomerCounterparty, openReceivablesForPolicy } from './receivab
 import type { ExactSaleDocumentLineInput, ExactSaleDocumentPaymentInput, SaleCreditContractInput } from './receivables/sale-credit.ts';
 import { captureSaleLineEvidence, captureSalePaymentEvidence, writeDrawerCloseAudit, writeSaleDocumentPostedAudit } from './fraud/evidence-writer.ts';
 import { isExactMoneyAuthorityActive } from './db/exact-money-em9-cutover.ts';
+import { isExactMoneyEm10RetirementComplete } from './db/exact-money-em10-retirement.ts';
 
 export interface Bank { id: number; name: string; kind: 'bank' | 'e_money'; active: boolean }
 export interface PaymentChannel { code: string; name: string; requiresBank: boolean; affectsCashDrawer: boolean; active: boolean; sortOrder: number }
@@ -128,12 +129,26 @@ function bankFrom(row: Record<string, unknown>): Bank {
 function channelFrom(row: Record<string, unknown>): PaymentChannel {
   return { code: String(row.code), name: String(row.name), requiresBank: Boolean(row.requires_bank), affectsCashDrawer: Boolean(row.affects_cash_drawer), active: Boolean(row.active), sortOrder: Number(row.sort_order) };
 }
+function sessionMoney(row: Record<string, unknown>, exactKey: string, legacyKey: string, label: string): number | null {
+  const exact = row[exactKey];
+  if (exact !== undefined && exact !== null) return exactMinorToLegacyNumber(sqliteMinor(exact as number | bigint, label), label);
+  const legacy = row[legacyKey];
+  if (legacy === undefined) {
+    if (exact === null) return null;
+    throw new Error(`${label} exact evidence unavailable`);
+  }
+  return legacy === null ? null : Number(legacy);
+}
+
 function sessionFrom(row: Record<string, unknown>): DrawerSession {
   return {
     sessionId: Number(row.id), locationId: Number(row.location_id), cashierId: String(row.cashier_id),
-    openingFloat: Number(row.opening_float), openedAt: String(row.opened_at), closedAt: row.closed_at === null ? null : String(row.closed_at),
-    expectedCash: row.expected_cash === null ? null : Number(row.expected_cash), countedCash: row.counted_cash === null ? null : Number(row.counted_cash),
-    difference: row.difference === null ? null : Number(row.difference), deviceId: String(row.device_id), closedBy: row.closed_by === null ? null : String(row.closed_by),
+    openingFloat: sessionMoney(row, 'opening_float_minor', 'opening_float', 'opening drawer float') as number,
+    openedAt: String(row.opened_at), closedAt: row.closed_at === null ? null : String(row.closed_at),
+    expectedCash: sessionMoney(row, 'expected_cash_minor', 'expected_cash', 'expected drawer cash'),
+    countedCash: sessionMoney(row, 'counted_cash_minor', 'counted_cash', 'counted drawer cash'),
+    difference: sessionMoney(row, 'difference_minor', 'difference', 'drawer cash difference'),
+    deviceId: String(row.device_id), closedBy: row.closed_by === null ? null : String(row.closed_by),
   };
 }
 
@@ -196,11 +211,14 @@ export function openDrawerSession(db: DatabaseSync, input: OpenDrawerInput): Dra
     const openingFloatMinor = input.openingFloatMinor === undefined ? legacyOpeningMinor : parseMoneyMinorString(input.openingFloatMinor).units;
     if (openingFloatMinor !== legacyOpeningMinor) throw new Error('legacy and exact drawer inputs conflict');
     const openingFloat = exactMinorToLegacyNumber(openingFloatMinor, 'opening drawer float');
-    const result = isExactMoneyAuthorityActive(db)
-      ? db.prepare('INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key, opening_float_minor) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(input.locationId, input.cashierId, openingFloat, input.deviceId, input.idempotencyKey, openingFloatMinor)
-      : db.prepare('INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key) VALUES (?, ?, ?, ?, ?)')
-        .run(input.locationId, input.cashierId, openingFloat, input.deviceId, input.idempotencyKey);
+    const result = isExactMoneyEm10RetirementComplete(db)
+      ? db.prepare('INSERT INTO cash_sessions(location_id, cashier_id, opening_float_minor, device_id, open_idempotency_key) VALUES (?, ?, ?, ?, ?)')
+        .run(input.locationId, input.cashierId, openingFloatMinor, input.deviceId, input.idempotencyKey)
+      : isExactMoneyAuthorityActive(db)
+        ? db.prepare('INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key, opening_float_minor) VALUES (?, ?, ?, ?, ?, ?)')
+          .run(input.locationId, input.cashierId, openingFloat, input.deviceId, input.idempotencyKey, openingFloatMinor)
+        : db.prepare('INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key) VALUES (?, ?, ?, ?, ?)')
+          .run(input.locationId, input.cashierId, openingFloat, input.deviceId, input.idempotencyKey);
     const row = db.prepare('SELECT * FROM cash_sessions WHERE id = ?').get(result.lastInsertRowid) as Record<string, unknown>;
     return sessionFrom(row);
   });
@@ -214,6 +232,17 @@ export function listOpenDrawerSessions(db: DatabaseSync, deviceId: string, locat
 }
 
 function itemListPrice(db: DatabaseSync, itemId: number): number {
+  if (isExactMoneyEm10RetirementComplete(db)) {
+    const row = db.prepare('SELECT price_minor AS priceMinor FROM items WHERE id = ?').get(itemId) as { priceMinor: bigint | number | null } | undefined;
+    if (!row || row.priceMinor === null) throw new Error('item not found');
+    return exactMinorToLegacyNumber(sqliteMinor(row.priceMinor, 'item list price'), 'item list price');
+  }
+  if (isExactMoneyAuthorityActive(db)) {
+    const row = db.prepare('SELECT price, price_minor AS priceMinor FROM items WHERE id = ?').get(itemId) as { price: number; priceMinor: bigint | number | null } | undefined;
+    if (!row) throw new Error('item not found');
+    if (row.priceMinor === null) throw new Error('item exact price evidence unavailable');
+    return exactMinorToLegacyNumber(sqliteMinor(row.priceMinor, 'item list price'), 'item list price');
+  }
   const row = db.prepare('SELECT price FROM items WHERE id = ?').get(itemId) as { price: number } | undefined;
   if (!row) throw new Error('item not found');
   return Number(row.price);
@@ -899,7 +928,10 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
       };
     }
 
-    if (isExactMoneyAuthorityActive(db)) {
+    if (isExactMoneyEm10RetirementComplete(db)) {
+      db.prepare('INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, actor_id, device_id, customer_id, total_minor, total_tendered_minor, total_financed_minor, change_minor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(refId, input.idempotencyKey, input.locationId, input.cashSessionId, input.actor.id, input.deviceId, creditPlan.credit?.customerId ?? null, exactTotals.collectibleMinor, exactTotals.totalPaidMinor, creditPlan.totalFinancedMinor, exactTotals.changeMinor);
+    } else if (isExactMoneyAuthorityActive(db)) {
       db.prepare('INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id, customer_id, total_minor, total_tendered_minor, total_financed_minor, change_minor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
         .run(refId, input.idempotencyKey, input.locationId, input.cashSessionId, total, totalPaid, change, input.actor.id, input.deviceId, creditPlan.credit?.customerId ?? null, exactTotals.collectibleMinor, exactTotals.totalPaidMinor, creditPlan.totalFinancedMinor, exactTotals.changeMinor);
     } else {
@@ -923,11 +955,14 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
       const exactPayment = input.exactInput?.payments[index];
       const amountMinor = exactPayment === undefined ? minorUnitsOfLegacyMoney(payment.amount) : parseMoneyMinorString(exactPayment.amountMinor).units;
       if (amountMinor !== minorUnitsOfLegacyMoney(payment.amount)) throw new Error('legacy and exact sale inputs conflict');
-      const inserted = isExactMoneyAuthorityActive(db)
-        ? db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, amount_minor, idempotency_key) VALUES (?, ?, ?, ?, ?, ?)')
-          .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, amountMinor, `${input.idempotencyKey}:payment:${index}`)
-        : db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
-          .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`);
+      const inserted = isExactMoneyEm10RetirementComplete(db)
+        ? db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount_minor, idempotency_key) VALUES (?, ?, ?, ?, ?)')
+          .run(refId, payment.channelCode, payment.bankId ?? null, amountMinor, `${input.idempotencyKey}:payment:${index}`)
+        : isExactMoneyAuthorityActive(db)
+          ? db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, amount_minor, idempotency_key) VALUES (?, ?, ?, ?, ?, ?)')
+            .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, amountMinor, `${input.idempotencyKey}:payment:${index}`)
+          : db.prepare('INSERT INTO payment_allocations(sale_ref, channel_code, bank_id, amount, idempotency_key) VALUES (?, ?, ?, ?, ?)')
+            .run(refId, payment.channelCode, payment.bankId ?? null, payment.amount, `${input.idempotencyKey}:payment:${index}`);
       return Number(inserted.lastInsertRowid);
     });
     if (input.exactInput !== undefined) {
@@ -1070,11 +1105,16 @@ function sqliteMinor(value: number | bigint, label: string): bigint {
 }
 
 export function expectedDrawerCashComponentsMinor(db: DatabaseSync, sessionId: number): DrawerCashComponentsMinor {
-  const session = db.prepare('SELECT opening_float AS openingFloat FROM cash_sessions WHERE id = ?').get(sessionId) as { openingFloat: number } | undefined;
+  const retired = isExactMoneyEm10RetirementComplete(db);
+  const exactAuthority = retired || isExactMoneyAuthorityActive(db);
+  const session = (exactAuthority
+    ? db.prepare('SELECT opening_float_minor AS openingFloatMinor FROM cash_sessions WHERE id = ?').get(sessionId) as { openingFloatMinor: number | bigint | null } | undefined
+    : db.prepare('SELECT opening_float AS openingFloat FROM cash_sessions WHERE id = ?').get(sessionId) as { openingFloat: number } | undefined);
   if (!session) throw new Error('drawer session not found');
-  const minorOf = minorUnitsOfLegacyMoney;
 
-  const openingFloatMinor = minorOf(session.openingFloat);
+  const openingFloatMinor = exactAuthority
+    ? sqliteMinor((session as { openingFloatMinor: number | bigint | null }).openingFloatMinor ?? (() => { throw new Error('drawer opening exact evidence unavailable'); })(), 'drawer opening float')
+    : minorUnitsOfLegacyMoney((session as { openingFloat: number }).openingFloat);
   let saleCashTenderMinor = 0n;
   let saleCashChangeMinor = 0n;
   let receivablePaymentCashEffectMinor = 0n;
@@ -1082,8 +1122,8 @@ export function expectedDrawerCashComponentsMinor(db: DatabaseSync, sessionId: n
   let refundCashEffectMinor = 0n;
   let salesReturnReversalCashEffectMinor = 0n;
 
-  const cashStatement = db.prepare(`
-    SELECT pa.amount, exact_evidence.amount_minor AS exactAmountMinor
+  const cashStatement = db.prepare(exactAuthority ? `
+    SELECT pa.amount_minor AS exactAmountMinor
     FROM payment_allocations pa
     JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
     LEFT JOIN fraud_sale_payment_evidence exact_evidence ON exact_evidence.allocation_id = pa.id
@@ -1091,15 +1131,37 @@ export function expectedDrawerCashComponentsMinor(db: DatabaseSync, sessionId: n
       (exact_evidence.allocation_id IS NOT NULL AND exact_evidence.posted_affects_cash_drawer = 1)
       OR (exact_evidence.allocation_id IS NULL AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1))
     )
+  ` : `
+    SELECT pa.amount, NULL AS exactAmountMinor
+    FROM payment_allocations pa
+    JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
+    WHERE sd.cash_session_id = ?
+      AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1)
   `);
   cashStatement.setReadBigInts(true);
-  const cashRows = cashStatement.all(sessionId) as Array<{ amount: number; exactAmountMinor: bigint | null }>;
-  for (const row of cashRows) saleCashTenderMinor += exactOrLegacyMinor(row.amount, row.exactAmountMinor, 'sale cash payment');
+  const cashRows = cashStatement.all(sessionId) as Array<{ amount?: number; exactAmountMinor: bigint | number | null }>;
+  for (const row of cashRows) {
+    if (row.exactAmountMinor === null) {
+      if (exactAuthority) throw new Error('sale cash payment exact evidence unavailable');
+      saleCashTenderMinor += minorUnitsOfLegacyMoney(row.amount as number);
+    } else {
+      saleCashTenderMinor += sqliteMinor(row.exactAmountMinor, 'sale cash payment');
+    }
+  }
 
-  const saleStatement = db.prepare('SELECT change_amount AS amount, change_minor AS exactChangeMinor FROM sale_documents WHERE cash_session_id = ?');
+  const saleStatement = db.prepare(exactAuthority
+    ? 'SELECT change_minor AS exactChangeMinor FROM sale_documents WHERE cash_session_id = ?'
+    : 'SELECT change_amount AS amount, NULL AS exactChangeMinor FROM sale_documents WHERE cash_session_id = ?');
   saleStatement.setReadBigInts(true);
-  const saleRows = saleStatement.all(sessionId) as Array<{ amount: number; exactChangeMinor: bigint | null }>;
-  for (const row of saleRows) saleCashChangeMinor += exactOrLegacyMinor(row.amount, row.exactChangeMinor, 'sale cash change');
+  const saleRows = saleStatement.all(sessionId) as Array<{ amount?: number; exactChangeMinor: bigint | number | null }>;
+  for (const row of saleRows) {
+    if (row.exactChangeMinor === null) {
+      if (exactAuthority) throw new Error('sale cash change exact evidence unavailable');
+      saleCashChangeMinor += minorUnitsOfLegacyMoney(row.amount as number);
+    } else {
+      saleCashChangeMinor += sqliteMinor(row.exactChangeMinor, 'sale cash change');
+    }
+  }
 
   const receivablePaymentStatement = db.prepare(`
     SELECT (CASE WHEN t.custody = 'cash_drawer' THEN t.gross_minor ELSE 0 END - t.change_minor) AS minor
@@ -1175,7 +1237,10 @@ export function closeDrawerSession(db: DatabaseSync, input: CloseDrawerInput): C
     const differenceMinor = countedCashMinor - expectedCashMinor;
     const countedCash = exactMinorToLegacyNumber(countedCashMinor, 'counted drawer cash');
     const difference = exactMinorToLegacyNumber(differenceMinor, 'drawer cash difference');
-    if (isExactMoneyAuthorityActive(db)) {
+    if (isExactMoneyEm10RetirementComplete(db)) {
+      db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), close_note = ?, closed_by = ?, close_idempotency_key = ?, expected_cash_minor = ?, counted_cash_minor = ?, difference_minor = ? WHERE id = ?")
+        .run(input.note ?? null, input.actor.id, input.idempotencyKey, expectedCashMinor, countedCashMinor, differenceMinor, input.sessionId);
+    } else if (isExactMoneyAuthorityActive(db)) {
       db.prepare("UPDATE cash_sessions SET closed_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), expected_cash = ?, counted_cash = ?, difference = ?, close_note = ?, closed_by = ?, close_idempotency_key = ?, expected_cash_minor = ?, counted_cash_minor = ?, difference_minor = ? WHERE id = ?")
         .run(expectedCash, countedCash, difference, input.note ?? null, input.actor.id, input.idempotencyKey, expectedCashMinor, countedCashMinor, differenceMinor, input.sessionId);
     } else {

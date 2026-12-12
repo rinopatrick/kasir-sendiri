@@ -6,12 +6,13 @@ import {
   parseExactDecimal,
   roundHalfUpToMinorUnits,
 } from '../lib/exact-number.ts';
-import { formatMoneyMajorDecimalString, parseMoneyMinorString } from '../lib/exact-values.ts';
+import { formatMoneyMajorDecimalString, moneyMinorFromUnits, multiplyMoneyMinorByQuantity, parseMoneyMinorString, parseQuantityString } from '../lib/exact-values.ts';
 import { postBusinessDocument } from './journal-service.ts';
 import type { PostedJournalResult } from './types.ts';
 import { legacyQtyCostMinor } from './inventory-posting.ts';
 import { buildSaleJournalLines } from './posting-rules.ts';
 import type { ChannelCustody } from './types.ts';
+import { isExactMoneyEm10RetirementComplete } from '../db/exact-money-em10-retirement.ts';
 
 export interface ExactSaleLineInput {
   itemId: number;
@@ -149,17 +150,32 @@ export function postSaleAccountingJournal(db: DatabaseSync, input: {
   const monetaryPayments = input.monetaryPayments ?? input.payments;
   const totalsInput = exactSaleTotalsInput(input.lines, monetaryPayments, input.exactInput);
   const totals = exactSaleTotals(totalsInput.lines, totalsInput.payments, input.financing?.amountMinor ?? 0n);
-  const movementStatement = db.prepare('SELECT id, unit_cost AS unitCost FROM movements WHERE id = ?');
+  const retired = isExactMoneyEm10RetirementComplete(db);
+  const movementStatement = db.prepare(retired
+    ? 'SELECT id, unit_cost_minor AS unitCostMinor FROM movements WHERE id = ?'
+    : 'SELECT id, unit_cost AS unitCost FROM movements WHERE id = ?');
+  movementStatement.setReadBigInts(true);
   const accountingLines = totals.lines.map((line, index) => {
     const movementId = input.movementIdsByLine[index];
-    const movement = movementStatement.get(movementId) as { id: number; unitCost: number | null } | undefined;
-    if (!movement || movement.unitCost === null) throw new Error('sale movement cost evidence missing');
+    const movement = movementStatement.get(movementId) as { id: number; unitCost: number | null; unitCostMinor: bigint | number | null } | undefined;
+    if (movement === undefined) throw new Error('sale movement cost evidence missing');
+    let costMinor: bigint;
+    if (retired) {
+      if (movement.unitCostMinor === null) throw new Error('sale movement exact cost evidence missing');
+      const qtyText = input.exactInput?.lines?.[index]?.qty;
+      if (qtyText === undefined) throw new Error('sale movement exact quantity evidence missing');
+      const unitCostMinor = typeof movement.unitCostMinor === 'bigint' ? movement.unitCostMinor : BigInt(movement.unitCostMinor);
+      costMinor = multiplyMoneyMinorByQuantity(moneyMinorFromUnits(unitCostMinor), parseQuantityString(qtyText), 'half-up').units;
+    } else {
+      if (movement.unitCost === null) throw new Error('sale movement cost evidence missing');
+      costMinor = legacyQtyCostMinor(line.qty, movement.unitCost);
+    }
     return {
       itemId: line.itemId,
       sourceLineId: String(movementId),
       amountMinor: line.amountMinor,
       discountMinor: line.discountMinor,
-      costMinor: legacyQtyCostMinor(line.qty, movement.unitCost),
+      costMinor,
       taxRateBasisPoints: 0,
     };
   });

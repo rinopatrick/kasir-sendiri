@@ -1,10 +1,34 @@
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 export interface DurableDatabaseHandle {
   db: DatabaseSync;
   dbPath: string;
   close(): void;
+}
+
+const activeDurableDatabaseHandles = new Map<string, number>();
+
+function canonicalDatabasePath(dbPath: string): string {
+  const resolved = resolve(dbPath);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function registerDurableDatabaseHandle(dbPath: string): void {
+  const key = canonicalDatabasePath(dbPath);
+  activeDurableDatabaseHandles.set(key, (activeDurableDatabaseHandles.get(key) ?? 0) + 1);
+}
+
+function unregisterDurableDatabaseHandle(dbPath: string): void {
+  const key = canonicalDatabasePath(dbPath);
+  const count = activeDurableDatabaseHandles.get(key) ?? 0;
+  if (count <= 1) activeDurableDatabaseHandles.delete(key);
+  else activeDurableDatabaseHandles.set(key, count - 1);
+}
+
+export function isDurableKasirDatabaseProcessLockHeld(dbPath: string): boolean {
+  return activeDurableDatabaseHandles.has(canonicalDatabasePath(dbPath));
 }
 
 export class DurableSqliteError extends Error {
@@ -144,6 +168,7 @@ export function openDurableKasirDatabase(dbPath: string, options: { lockTimeoutM
   try {
     db = new DatabaseSync(dbPath);
     configureDurableSqlite(db);
+    registerDurableDatabaseHandle(dbPath);
   } catch (error) {
     try {
       db?.close();
@@ -176,6 +201,7 @@ export function openDurableKasirDatabase(dbPath: string, options: { lockTimeoutM
       } catch (error) {
         primaryError ??= error;
       }
+      unregisterDurableDatabaseHandle(dbPath);
       if (primaryError !== undefined) throw primaryError;
     },
   };

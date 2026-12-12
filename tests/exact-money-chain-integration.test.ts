@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { openDurableKasirDatabase } from '../src/db/durability.ts';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
 import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
 import { EM10_EXTRA_ARTIFACTS, EM8_EXTRA_ARTIFACTS, seedCanonicalExecutionEvidence } from './helpers/exact-money-em8-em10-execution-evidence.ts';
@@ -91,7 +92,8 @@ function em8Options(em7ReportHash: string, evidence: ReturnType<typeof seedCanon
 test('EM-6 through EM-10 execute sequentially on one file-backed database with coherent final state', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kasir-em-chain-'));
   const path = join(dir, 'chain.sqlite');
-  const db = new DatabaseSync(path);
+  const handle = openDurableKasirDatabase(path);
+  const db = handle.db;
   try {
     buildExactMoneyPreMigrationFixture(db);
     runExactMoneyEm6Migration(db, { actor: 'em6-chain', process: 'node-test', preconditions: seedBackupEvidence(db, 'em6-chain', 861) });
@@ -184,7 +186,7 @@ test('EM-6 through EM-10 execute sequentially on one file-backed database with c
     assert.equal(Number((db.prepare('SELECT count(*) c FROM exact_money_em9_activation_reports').get() as { c: number }).c), 1);
     assert.equal(Number((db.prepare('SELECT count(*) c FROM exact_money_em10_retirement_reports').get() as { c: number }).c), 1);
   } finally {
-    db.close();
+    handle.close();
     rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 25 });
   }
 });

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -17,6 +18,7 @@ import {
   EXACT_MONEY_EM10_SCHEMA_VERSION,
   ExactMoneyEm10RetirementError,
   executeExactMoneyEm10Retirement,
+  executeExactMoneyEm10RetirementInMemoryForNodeTest,
   isExactMoneyEm10RetirementComplete,
   runExactMoneyEm10RetirementMigration,
 } from '../src/db/exact-money-em10-retirement.ts';
@@ -63,6 +65,76 @@ function durableTestDb(t: test.TestContext): DatabaseSync {
   });
   return handle.db;
 }
+
+
+test('EM-10 production execution rejects in-memory handles before any migration validation', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    assert.throws(
+      () => executeExactMoneyEm10Retirement(db, { actor: 'em10-test', process: 'node-test' }),
+      /durable execution posture.*in-memory|in-memory.*durable execution posture/i,
+    );
+  } finally {
+    db.close();
+  }
+});
+
+
+test('EM-10 production execution rejects non-WAL, non-FULL, and non-process-locked file handles', () => {
+  const cases: ReadonlyArray<readonly [string, string, RegExp]> = [
+    ['non-wal', 'PRAGMA synchronous=FULL', /durable execution posture.*WAL/i],
+    ['non-full', 'PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL', /durable execution posture.*synchronous=FULL/i],
+    ['unlocked', 'PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL', /durable execution posture.*process-lock/i],
+  ];
+  for (const [label, pragmas, expected] of cases) {
+    const dir = mkdtempSync(join(tmpdir(), `kasir-em10-posture-${label}-`));
+    const db = new DatabaseSync(join(dir, 'fixture.sqlite'));
+    try {
+      db.exec(pragmas);
+      assert.throws(
+        () => executeExactMoneyEm10Retirement(db, { actor: 'em10-test', process: 'node-test' }),
+        expected,
+        label,
+      );
+    } finally {
+      db.close();
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 25 });
+    }
+  }
+});
+
+
+test('EM-10 explicit in-memory test path rejects file handles and is unavailable outside node:test', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-em10-test-path-'));
+  const fileDb = new DatabaseSync(join(dir, 'fixture.sqlite'));
+  try {
+    assert.throws(
+      () => executeExactMoneyEm10RetirementInMemoryForNodeTest(fileDb, { actor: 'em10-test', process: 'node-test' }),
+      /only accepts in-memory handles/i,
+    );
+  } finally {
+    fileDb.close();
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 25 });
+  }
+
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  const child = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import { DatabaseSync } from 'node:sqlite';
+    import { executeExactMoneyEm10RetirementInMemoryForNodeTest } from './src/db/exact-money-em10-retirement.ts';
+    try {
+      executeExactMoneyEm10RetirementInMemoryForNodeTest(new DatabaseSync(':memory:'), { actor: 'production-probe', process: 'production-probe' });
+      console.error('unexpectedly entered test-only path');
+      process.exitCode = 2;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.log('PROBE ' + message);
+      process.exitCode = /outside node:test/.test(message) ? 0 : 3;
+    }
+  `], { cwd: process.cwd(), env, encoding: 'utf8' });
+  assert.equal(child.status, 0, `stdout=${child.stdout} stderr=${child.stderr}`);
+  assert.match(child.stdout, /outside node:test/);
+});
 
 
 test('EM-10 migration is explicit v905 dormant capability and retirement requires owner/P5 evidence', (t) => {

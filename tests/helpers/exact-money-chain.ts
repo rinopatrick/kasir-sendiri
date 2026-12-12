@@ -3,7 +3,7 @@ import { runExactMoneyEm6Migration } from '../../src/db/exact-money-em6-migratio
 import { runExactMoneyEm7Migration } from '../../src/db/exact-money-em7-migration.ts';
 import { runExactMoneyEm8Migration } from '../../src/db/exact-money-credit-policy-migration.ts';
 import { activateExactMoneyAuthority, runExactMoneyEm9CutoverMigration } from '../../src/db/exact-money-em9-cutover.ts';
-import { executeExactMoneyEm10Retirement, runExactMoneyEm10RetirementMigration } from '../../src/db/exact-money-em10-retirement.ts';
+import { executeExactMoneyEm10RetirementInMemoryForNodeTest, runExactMoneyEm10RetirementMigration } from '../../src/db/exact-money-em10-retirement.ts';
 import { seedEm7CanonicalExecutionEvidence } from './exact-money-em7-execution-evidence.ts';
 import { EM10_EXTRA_ARTIFACTS, EM8_EXTRA_ARTIFACTS, seedCanonicalExecutionEvidence } from './exact-money-em8-em10-execution-evidence.ts';
 
@@ -77,7 +77,7 @@ export function retireEm10(db: DatabaseSync, installationId: string, prefix: str
     actor: 'em10-test', process: 'node-test', extraArtifacts: EM10_EXTRA_ARTIFACTS,
   });
   try {
-    return executeExactMoneyEm10Retirement(db, { actor: 'em10-test', process: 'node-test', preconditions: { ...evidence.evidence, em9ActivationReportHash } });
+    return executeExactMoneyEm10RetirementInMemoryForNodeTest(db, { actor: 'em10-test', process: 'node-test', preconditions: { ...evidence.evidence, em9ActivationReportHash } });
   } finally {
     evidence.cleanup();
   }

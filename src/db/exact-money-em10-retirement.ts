@@ -1,10 +1,11 @@
-import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { applyMigrations } from './schema.ts';
 import { countRows, rowEvidenceHash, sha256Canonical, sqliteInput, tableExists, userVersion } from './exact-money-conversion.ts';
 import { EXACT_MONEY_EM9_SCHEMA_VERSION, isExactMoneyAuthorityActive } from './exact-money-em9-cutover.ts';
 import { validateExactMoneyCanonicalPreconditions, type ExactMoneyCanonicalEvidence, type ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
 import type { ExactMoneyArtifactReference } from './exact-money-precondition-artifacts.ts';
 import { EXACT_MONEY_DRILL_EVIDENCE_BUNDLE_KIND, validateExactMoneyDrillEvidenceBundle } from '../drill/exact-money-evidence.ts';
+import { isDurableKasirDatabaseProcessLockHeld, isSqliteBusyError } from './durability.ts';
 
 export const EXACT_MONEY_EM10_SCHEMA_VERSION = 905;
 export const EXACT_MONEY_EM10_LABEL = 'v905-exact-money-em10-lane-local';
@@ -45,6 +46,44 @@ export class ExactMoneyEm10RetirementError extends Error {
     this.name = 'ExactMoneyEm10RetirementError';
     this.report = report;
   }
+}
+
+
+function durablePostureFailure(message: string): never {
+  throw new ExactMoneyEm10RetirementError(`EM-10 durable execution posture failed: ${message}`);
+}
+
+function mainDatabaseFile(db: DatabaseSync): string {
+  const row = db.prepare("SELECT file FROM pragma_database_list WHERE name='main'").get() as { file: string } | undefined;
+  return String(row?.file ?? '');
+}
+
+function processLockSidecarHeld(dbPath: string): boolean {
+  const probe = new DatabaseSync(`${dbPath}.process-lock.sqlite`);
+  try {
+    probe.exec('PRAGMA busy_timeout=0');
+    try {
+      probe.exec('BEGIN IMMEDIATE');
+    } catch (error) {
+      if (isSqliteBusyError(error)) return true;
+      throw error;
+    }
+    if (probe.isTransaction) probe.exec('ROLLBACK');
+    return false;
+  } finally {
+    probe.close();
+  }
+}
+
+function validateDurableExecutionPosture(db: DatabaseSync): void {
+  const dbPath = mainDatabaseFile(db);
+  if (dbPath.length === 0) durablePostureFailure('in-memory handles are not durable; use the explicit node:test in-memory path');
+  const journalMode = String((db.prepare('PRAGMA journal_mode').get() as { journal_mode: string } | undefined)?.journal_mode ?? '');
+  if (journalMode.toLowerCase() !== 'wal') durablePostureFailure(`journal_mode must be WAL; current journal_mode=${journalMode || 'unknown'}`);
+  const synchronous = Number((db.prepare('PRAGMA synchronous').get() as { synchronous: number } | undefined)?.synchronous ?? -1);
+  if (synchronous !== 2) durablePostureFailure(`synchronous=FULL is required; current synchronous=${String(synchronous)}`);
+  if (!isDurableKasirDatabaseProcessLockHeld(dbPath)) durablePostureFailure('database handle is not registered as process-locked');
+  if (!processLockSidecarHeld(dbPath)) durablePostureFailure('database process-lock sidecar is not exclusively held');
 }
 
 type Row = Record<string, unknown>;
@@ -520,11 +559,14 @@ export function isExactMoneyEm10RetirementComplete(db: DatabaseSync): boolean {
   return row?.status === 'retired';
 }
 
-export function executeExactMoneyEm10Retirement(db: DatabaseSync, options: {
-  actor: string;
-  process: string;
-  preconditions?: ExactMoneyEm10PreconditionEvidence;
-}): ExactMoneyEm10Report {
+interface ExactMoneyEm10ExecutionOptions {
+  readonly actor: string;
+  readonly process: string;
+  readonly preconditions?: ExactMoneyEm10PreconditionEvidence;
+}
+
+function executeExactMoneyEm10RetirementInternal(db: DatabaseSync, options: ExactMoneyEm10ExecutionOptions, control: { readonly allowInMemoryTestHandle: boolean }): ExactMoneyEm10Report {
+  if (!control.allowInMemoryTestHandle) validateDurableExecutionPosture(db);
   if (userVersion(db) !== EXACT_MONEY_EM10_SCHEMA_VERSION) throw new ExactMoneyEm10RetirementError(`EM-10 retirement requires lane-local schema ${EXACT_MONEY_EM10_SCHEMA_VERSION}`);
   if (!isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm10RetirementError('EM-10 retirement requires active EM-9 exact authority');
   if (isExactMoneyEm10RetirementComplete(db)) throw new ExactMoneyEm10RetirementError('EM-10 legacy compatibility is already retired');
@@ -547,6 +589,16 @@ export function executeExactMoneyEm10Retirement(db: DatabaseSync, options: {
     db.exec('PRAGMA foreign_keys = ON');
   }
   return report;
+}
+
+export function executeExactMoneyEm10Retirement(db: DatabaseSync, options: ExactMoneyEm10ExecutionOptions): ExactMoneyEm10Report {
+  return executeExactMoneyEm10RetirementInternal(db, options, { allowInMemoryTestHandle: false });
+}
+
+export function executeExactMoneyEm10RetirementInMemoryForNodeTest(db: DatabaseSync, options: ExactMoneyEm10ExecutionOptions): ExactMoneyEm10Report {
+  if (!process.env.NODE_TEST_CONTEXT) throw new ExactMoneyEm10RetirementError('EM-10 in-memory test execution path is unavailable outside node:test');
+  if (mainDatabaseFile(db).length !== 0) throw new ExactMoneyEm10RetirementError('EM-10 explicit in-memory test execution path only accepts in-memory handles');
+  return executeExactMoneyEm10RetirementInternal(db, options, { allowInMemoryTestHandle: true });
 }
 
 export function exactMoneyEm10RetiredObjectHash(): string {

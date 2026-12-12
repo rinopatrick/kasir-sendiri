@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { databaseSchemaVersion } from '../runtime/schema-contract.ts';
+import { databaseSchemaVersion, isBackupAwareSchemaVersion } from '../runtime/schema-contract.ts';
 import { withSqliteBusyRetry } from '../db/durability.ts';
 import { assertBackupCapability, type BackupCapability } from './capability-matrix.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
@@ -194,6 +194,7 @@ export function createLocalBackup(db: DatabaseSync, actor: ActorContext, options
   const manifestPath = join(directory, `${id}.manifest.json`);
   try {
     const backupSchemaVersion = databaseSchemaVersion(db);
+    if (!isBackupAwareSchemaVersion(backupSchemaVersion)) fail('unsupported_backup_schema', `backup schema ${backupSchemaVersion} is neither the base production schema nor a recognized exact-money lane schema`);
     const bytes = createSqliteSnapshotFile(db, snapshotPath);
     const snapshotSha256 = sha256(bytes);
     const manifest = {

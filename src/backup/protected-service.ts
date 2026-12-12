@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
-import { databaseSchemaVersion } from '../runtime/schema-contract.ts';
+import { databaseSchemaVersion, isBackupAwareSchemaVersion } from '../runtime/schema-contract.ts';
 import { withSqliteBusyRetry } from '../db/durability.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext } from '../identity/types.ts';
@@ -278,6 +278,8 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
   if ((options.artifactProviders?.length ?? 0) > 0 && filesystemNodeExists(artifactRootPath)) {
     fail('artifact_destination_conflict', 'per-backup artifact directory already exists; overwrite or reuse is refused');
   }
+  const backupSchemaVersion = databaseSchemaVersion(db);
+  if (!isBackupAwareSchemaVersion(backupSchemaVersion)) fail('unsupported_backup_schema', `backup schema ${backupSchemaVersion} is neither the base production schema nor a recognized exact-money lane schema`);
   const writtenPaths = [snapshotPath, packagePath, manifestPath, signaturePath];
   const appendedManifestAnchors: Array<{ catalogPath: string }> = [];
   let signedManifestSha256 = '0'.repeat(64);
@@ -291,7 +293,6 @@ export function createProtectedBackup(db: DatabaseSync, actor: ActorContext, opt
       databaseSnapshotSha256: snapshotSha256,
       artifactRootPath,
     });
-    const backupSchemaVersion = databaseSchemaVersion(db);
     const coverage = artifactCoverage(artifactSets);
     const encrypted = encryptSnapshotBytes({
       plaintext,

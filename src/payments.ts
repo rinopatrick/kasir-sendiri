@@ -1122,8 +1122,8 @@ export function expectedDrawerCashComponentsMinor(db: DatabaseSync, sessionId: n
   let refundCashEffectMinor = 0n;
   let salesReturnReversalCashEffectMinor = 0n;
 
-  const cashStatement = db.prepare(exactAuthority ? `
-    SELECT pa.amount_minor AS exactAmountMinor
+  const cashStatement = db.prepare(retired ? `
+    SELECT exact_evidence.amount_minor AS exactAmountMinor
     FROM payment_allocations pa
     JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
     LEFT JOIN fraud_sale_payment_evidence exact_evidence ON exact_evidence.allocation_id = pa.id
@@ -1132,11 +1132,14 @@ export function expectedDrawerCashComponentsMinor(db: DatabaseSync, sessionId: n
       OR (exact_evidence.allocation_id IS NULL AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1))
     )
   ` : `
-    SELECT pa.amount, NULL AS exactAmountMinor
+    SELECT pa.amount, exact_evidence.amount_minor AS exactAmountMinor
     FROM payment_allocations pa
     JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
-    WHERE sd.cash_session_id = ?
-      AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1)
+    LEFT JOIN fraud_sale_payment_evidence exact_evidence ON exact_evidence.allocation_id = pa.id
+    WHERE sd.cash_session_id = ? AND (
+      (exact_evidence.allocation_id IS NOT NULL AND exact_evidence.posted_affects_cash_drawer = 1)
+      OR (exact_evidence.allocation_id IS NULL AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1))
+    )
   `);
   cashStatement.setReadBigInts(true);
   const cashRows = cashStatement.all(sessionId) as Array<{ amount?: number; exactAmountMinor: bigint | number | null }>;
@@ -1144,22 +1147,26 @@ export function expectedDrawerCashComponentsMinor(db: DatabaseSync, sessionId: n
     if (row.exactAmountMinor === null) {
       if (exactAuthority) throw new Error('sale cash payment exact evidence unavailable');
       saleCashTenderMinor += minorUnitsOfLegacyMoney(row.amount as number);
-    } else {
+    } else if (retired) {
       saleCashTenderMinor += sqliteMinor(row.exactAmountMinor, 'sale cash payment');
+    } else {
+      saleCashTenderMinor += exactOrLegacyMinor(row.amount as number, sqliteMinor(row.exactAmountMinor, 'sale cash payment'), 'sale cash payment');
     }
   }
 
-  const saleStatement = db.prepare(exactAuthority
+  const saleStatement = db.prepare(retired
     ? 'SELECT change_minor AS exactChangeMinor FROM sale_documents WHERE cash_session_id = ?'
-    : 'SELECT change_amount AS amount, NULL AS exactChangeMinor FROM sale_documents WHERE cash_session_id = ?');
+    : 'SELECT change_amount AS amount, change_minor AS exactChangeMinor FROM sale_documents WHERE cash_session_id = ?');
   saleStatement.setReadBigInts(true);
   const saleRows = saleStatement.all(sessionId) as Array<{ amount?: number; exactChangeMinor: bigint | number | null }>;
   for (const row of saleRows) {
     if (row.exactChangeMinor === null) {
       if (exactAuthority) throw new Error('sale cash change exact evidence unavailable');
       saleCashChangeMinor += minorUnitsOfLegacyMoney(row.amount as number);
-    } else {
+    } else if (retired) {
       saleCashChangeMinor += sqliteMinor(row.exactChangeMinor, 'sale cash change');
+    } else {
+      saleCashChangeMinor += exactOrLegacyMinor(row.amount as number, sqliteMinor(row.exactChangeMinor, 'sale cash change'), 'sale cash change');
     }
   }
 

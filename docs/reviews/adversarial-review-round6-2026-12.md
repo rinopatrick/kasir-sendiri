@@ -7,15 +7,12 @@
 
 ## 0. Baseline verification
 
-`npm run verify` dijalankan sekali sebelum audit. Hasilnya **tidak hijau di worktree ini** karena `node_modules` tidak ada dan `tsc` tidak ditemukan:
+`npm install` dijalankan sesuai klarifikasi constraint; install sukses dan tidak mengubah `package.json`/`package-lock.json`. Setelah itu `npm run verify` dijalankan dua kali:
 
-```text
-> npm run typecheck
-> tsc --noEmit
-'tsc' is not recognized as an internal or external command
-```
+1. Run pertama: typecheck dan static check berjalan, tetapi test suite gagal satu kali pada performance smoke `tests/accounting-performance.test.ts:56-72` karena `trial p95 290.5918ms` melebihi bound `250ms`; total 1481 pass / 1 fail.
+2. Run kedua yang lengkap dan fresh: **hijau**, 1482 pass / 0 fail, duration 43.7s, exit code 0.
 
-Karena constraint lane melarang menulis apa pun selain dokumen review ini, saya tidak menjalankan `npm install`/`npm ci`. Oleh karena itu audit ini adalah **static adversarial tracing** terhadap kode, test, dokumen, dan diff; saya tidak mengklaim baseline runtime hijau di environment ini. Klaim “aman” di bawah hanya dibuat bila dapat ditelusuri dari kode; sebaliknya absence of runtime proof diperlakukan sebagai unproven, bukan sebagai pass.
+Karena failure pertama hilang pada run lengkap berikutnya tanpa perubahan kode, baseline akhir environment ini hijau, tetapi performance gate terbukti flaky/environment-sensitive; lihat R6-11. Audit correctness di bawah tetap berdasarkan code tracing, bukan menganggap test hijau sebagai bukti negative assurance.
 
 ## 1. Verdict per area
 
@@ -296,6 +293,19 @@ Karena constraint lane melarang menulis apa pun selain dokumen review ini, saya 
 1. Regenerate/rebase runbook terhadap HEAD exact setelah schema renumbering selesai.
 2. Tambahkan machine-generated current-capability matrix dari source/test truth, bukan manual prose yang cepat stale.
 3. Pisahkan runbook EM-6→EM-9 dari runbook EM-10 dengan owner approval artifact dan blockers saat ini.
+
+---
+
+### R6-11 — LOW: performance verification gate flaky karena wall-clock bound sempit pada sample kecil
+
+**Severity:** low
+**Area:** verification reliability, operational regression signal
+
+**Evidence:** `tests/accounting-performance.test.ts:61-72` menjalankan hanya lima iterasi lalu menghitung p95; dengan lima sample, p95 secara efektif adalah sample maksimum. Run pertama `npm run verify` gagal karena satu outlier `trial p95 290.5918ms > 250ms`, sedangkan run kedua lengkap tanpa perubahan kode pass 1482/1482.
+
+**Repro reasoning:** satu scheduling/GC/CPU-noise outlier pada salah satu dari lima iterasi cukup membuat gate merah meskipun tidak ada regression kode. Ini mengurangi kepercayaan pada verify sebagai baseline migration gate.
+
+**Rekomendasi executable:** pisahkan correctness verify dari perf smoke wall-clock atau buat perf gate lebih stabil: warmup, lebih banyak sample, percentile yang bukan max, retry budget yang terukur, atau threshold berbasis benchmark environment. Jangan menurunkan bound tanpa data profiling.
 
 ## 3. Hal yang dapat dibuktikan positif oleh tracing
 

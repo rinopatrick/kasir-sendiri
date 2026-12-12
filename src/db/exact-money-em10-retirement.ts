@@ -528,12 +528,15 @@ export function executeExactMoneyEm10Retirement(db: DatabaseSync, options: {
   if (userVersion(db) !== EXACT_MONEY_EM10_SCHEMA_VERSION) throw new ExactMoneyEm10RetirementError(`EM-10 retirement requires lane-local schema ${EXACT_MONEY_EM10_SCHEMA_VERSION}`);
   if (!isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm10RetirementError('EM-10 retirement requires active EM-9 exact authority');
   if (isExactMoneyEm10RetirementComplete(db)) throw new ExactMoneyEm10RetirementError('EM-10 legacy compatibility is already retired');
-  const preconditionEvidenceHash = validatePreconditions(db, options.preconditions, options.actor, options.process);
-  validateExactReadiness(db);
   db.exec('PRAGMA foreign_keys = OFF');
   db.exec('BEGIN IMMEDIATE');
   let report: ExactMoneyEm10Report | undefined;
   try {
+    if (userVersion(db) !== EXACT_MONEY_EM10_SCHEMA_VERSION) throw new ExactMoneyEm10RetirementError(`EM-10 retirement requires lane-local schema ${EXACT_MONEY_EM10_SCHEMA_VERSION}`);
+    if (!isExactMoneyAuthorityActive(db)) throw new ExactMoneyEm10RetirementError('EM-10 retirement requires active EM-9 exact authority');
+    if (isExactMoneyEm10RetirementComplete(db)) throw new ExactMoneyEm10RetirementError('EM-10 legacy compatibility is already retired');
+    const preconditionEvidenceHash = validatePreconditions(db, options.preconditions, options.actor, options.process);
+    validateExactReadiness(db);
     report = applyRetirement(db, preconditionEvidenceHash, options.actor, options.process, options.preconditions?.em9ActivationReportHash ?? '0'.repeat(64));
     if (!isExactMoneyEm10RetirementComplete(db)) throw new ExactMoneyEm10RetirementError('EM-10 retirement did not commit retirement state');
     db.exec('COMMIT');

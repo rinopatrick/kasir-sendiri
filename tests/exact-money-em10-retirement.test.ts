@@ -15,6 +15,7 @@ import { runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.t
 import { activateExactMoneyAuthority, runExactMoneyEm9CutoverMigration } from '../src/db/exact-money-em9-cutover.ts';
 import {
   EXACT_MONEY_EM10_SCHEMA_VERSION,
+  ExactMoneyEm10RetirementError,
   executeExactMoneyEm10Retirement,
   isExactMoneyEm10RetirementComplete,
   runExactMoneyEm10RetirementMigration,
@@ -188,6 +189,51 @@ test('EM-10 retirement removes legacy numeric storage/projections/staging and pr
   assert.equal(durable.report_hash, report.checksum);
   assert.throws(() => db.prepare("UPDATE movements SET note='forbidden' WHERE id=(SELECT id FROM movements LIMIT 1)").run(), /immutable/i);
 });
+
+test('EM-10 revalidates retirement preconditions inside write exclusion when a writer commits before BEGIN IMMEDIATE', (t) => {
+  const db = durableTestDb(t);
+  const em9ActivationReportHash = migrateActive(db);
+  runExactMoneyEm10RetirementMigration(db, { actor: 'em10-test', process: 'node-test', em9ActivationReportHash });
+  const evidence = retirementEvidence(db, em9ActivationReportHash);
+  let injectedWriterCommit = false;
+  const dbPathRow = db.prepare("SELECT file FROM pragma_database_list WHERE name='main'").get() as { file: string };
+  const originalExec = db.exec.bind(db);
+  Object.defineProperty(db, 'exec', {
+    configurable: true,
+    writable: true,
+    value: (sql: string) => {
+      if (!injectedWriterCommit && sql.trim().toUpperCase() === 'BEGIN IMMEDIATE') {
+        injectedWriterCommit = true;
+        const writer = new DatabaseSync(dbPathRow.file);
+        try {
+          writer.exec('BEGIN IMMEDIATE');
+          writer.prepare("UPDATE items SET name='em10 writer committed before retirement epoch' WHERE id=1").run();
+          writer.exec('COMMIT');
+        } finally {
+          writer.close();
+        }
+      }
+      return originalExec(sql);
+    },
+  });
+
+  let retirementError: unknown;
+  try {
+    executeExactMoneyEm10Retirement(db, {
+      actor: 'em10-test', process: 'node-test', preconditions: evidence,
+    });
+  } catch (error) {
+    retirementError = error;
+  }
+  assert.equal(injectedWriterCommit, true, 'race harness must commit the writer before the retirement write epoch is acquired');
+  assert.ok(retirementError instanceof ExactMoneyEm10RetirementError, 'retirement must fail closed when the write-exclusion epoch observes a changed semantic snapshot');
+  assert.match((retirementError as Error).message, /semantic snapshot|live pre-rebuild database/i);
+  assert.equal(isExactMoneyEm10RetirementComplete(db), false);
+  assert.ok(columns(db, 'movements').includes('qty'));
+  assert.ok(objectExists(db, 'movement_stock'));
+  assert.equal((db.prepare('SELECT name FROM items WHERE id=1').get() as { name: string }).name, 'em10 writer committed before retirement epoch');
+});
+
 
 test('EM-10 refuses destructive cleanup on wrong activation hash before mutating schema', (t) => {
   const db = durableTestDb(t);

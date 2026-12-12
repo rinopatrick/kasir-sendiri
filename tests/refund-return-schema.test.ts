@@ -30,10 +30,10 @@ function seed(db: DatabaseSync): void {
 }
 
 test('schema v17 lane-local creates refund return foundation without new REAL numeric columns', () => {
-  assert.equal(SCHEMA_VERSION, 19);
+  assert.equal(SCHEMA_VERSION, 22);
   assert.ok(!/\bREAL\b/i.test(MIGRATION_0017));
   const db = openDb();
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 19);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 22);
   for (const table of ['sales_return_documents','sales_return_lines','refund_allocations','refund_repayment_claims','sales_return_reversals','document_ref_sequences']) {
     assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(table), `${table} missing`);
   }

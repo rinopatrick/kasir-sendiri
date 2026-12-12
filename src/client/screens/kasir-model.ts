@@ -4,6 +4,19 @@ import type { ItemRow } from '../types';
 
 export interface SaleLine { item: ItemRow; qtyExact: string; unitPriceMinor: string; discountPercentExact: string }
 
+export function buildItemSkuLookup(items: readonly ItemRow[]): ReadonlyMap<string, ItemRow> {
+  const lookup = new Map<string, ItemRow>();
+  for (const item of items) {
+    const key = item.sku.toLowerCase();
+    if (!lookup.has(key)) lookup.set(key, item);
+  }
+  return lookup;
+}
+
+export function findItemByScan(itemBySku: ReadonlyMap<string, ItemRow>, scan: string): ItemRow | undefined {
+  return itemBySku.get(scan.trim().toLowerCase());
+}
+
 function canonicalQuantity(text: string): string {
   return formatQuantityString(parseQuantityString(text));
 }

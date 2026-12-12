@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawerPanelState, lineSubtotalMinor, paymentSettlement, paymentTotalMinor, saleSubmissionPayload, saleTotalMinor } from '../src/client/screens/kasir-model.ts';
+import { buildItemSkuLookup, drawerPanelState, findItemByScan, lineSubtotalMinor, paymentSettlement, paymentTotalMinor, saleSubmissionPayload, saleTotalMinor } from '../src/client/screens/kasir-model.ts';
 
 const item = { id: 1, sku: 'SP-59', name: 'rautan kenko besar SP-59', price: 12000, priceMinor: '1200000', unit: 'pcs' };
 
@@ -38,6 +38,21 @@ test('sale submission payload emits only exact money quantity and percent fields
   assert.equal(payment.amountMinor, '540000');
   for (const legacy of ['qty', 'unitPrice', 'discountPercent']) assert.equal(legacy in line, false, `${legacy} must not be submitted`);
   assert.equal('amount' in payment, false);
+});
+
+test('cashier scan lookup preserves exact SKU behavior, case folding, trimming, and first bootstrap match', () => {
+  const first = { id: 1, sku: 'SP-59', name: 'rautan kenko besar SP-59', price: 12000, priceMinor: '1200000', unit: 'pcs' };
+  const duplicateLater = { id: 2, sku: 'sp-59', name: 'duplikat fixture yang tidak mungkin melalui database production', price: 1, priceMinor: '100', unit: 'pcs' };
+  const other = { id: 3, sku: 'ABC', name: 'item lain', price: 500, priceMinor: '50000', unit: 'pcs' };
+  const lookup = buildItemSkuLookup([first, duplicateLater, other]);
+
+  assert.equal(findItemByScan(lookup, 'SP-59'), first);
+  assert.equal(findItemByScan(lookup, 'sp-59'), first, 'input case folds exactly like the existing cashier scan');
+  assert.equal(findItemByScan(lookup, '  Sp-59  '), first, 'input trims exactly like the existing cashier scan');
+  assert.equal(findItemByScan(lookup, 'ABC'), other);
+  assert.equal(findItemByScan(lookup, 'SP'), undefined, 'partial SKU input remains a miss');
+  assert.equal(findItemByScan(lookup, 'missing-scan'), undefined);
+  assert.equal(findItemByScan(lookup, ''), undefined);
 });
 
 test('drawer panel degrades to the honest empty state when no location is operable — even with full permissions', () => {

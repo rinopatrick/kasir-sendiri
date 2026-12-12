@@ -32,6 +32,7 @@ export interface GenerateExactMoneyOperatorEvidenceOptions {
   readonly drillArtifacts?: ExactMoneyDrillArtifactPaths | ((binding: {
     readonly installationId: string; readonly schemaVersion: number; readonly appVersion: string; readonly backupId: string; readonly executionWindow: ExactMoneyExecutionWindow;
   }) => ExactMoneyDrillArtifactPaths);
+  readonly drillCommand?: string;
   readonly clock?: ExactMoneyOperatorClock;
 }
 
@@ -216,6 +217,33 @@ function exportTable(db: DatabaseSync, table: string): unknown[] {
   return exportRows(db, `SELECT * FROM ${table} ORDER BY rowid`);
 }
 
+function runDrillArtifactCommand(command: string, binding: {
+  installationId: string; schemaVersion: number; appVersion: string; backupId: string; executionWindow: ExactMoneyExecutionWindow;
+}, scratchRoot: string): ExactMoneyDrillArtifactPaths {
+  const outputRoot = join(scratchRoot, `drill-${binding.backupId}`);
+  mkdirSync(outputRoot, { recursive: true });
+  const result = spawnSync(process.execPath, [
+    resolve(command),
+    '--installation-id', binding.installationId,
+    '--schema-version', String(binding.schemaVersion),
+    '--app-version', binding.appVersion,
+    '--backup-id', binding.backupId,
+    '--window-id', binding.executionWindow.id,
+    '--window-started-at', binding.executionWindow.startedAt,
+    '--window-ends-at', binding.executionWindow.endsAt,
+    '--artifact-root', outputRoot,
+  ], { encoding: 'utf8', timeout: 10 * 60_000 });
+  if (result.status !== 0) fail(`drill artifact command failed: ${String(result.stderr ?? result.error?.message ?? '').slice(0, 500)}`);
+  const paths = {
+    restore: join(outputRoot, 'restore.evidence.json'),
+    powerLoss: join(outputRoot, 'power-loss.evidence.json'),
+    continuity: join(outputRoot, 'continuity.evidence.json'),
+    rollback: join(outputRoot, 'rollback.evidence.json'),
+  };
+  for (const path of Object.values(paths)) if (!existsSync(path)) fail(`drill artifact command did not produce ${path}`);
+  return paths;
+}
+
 export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOperatorEvidenceOptions): ExactMoneyOperatorEvidenceResult {
   const clock = options.clock ?? new RealClock();
   const dbPath = resolve(requireText(options.dbPath, 'dbPath'));
@@ -223,6 +251,7 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
   const backupRoot = resolve(requireText(options.backupRoot, 'backupRoot'));
   const scratchRoot = resolve(requireText(options.scratchRoot, 'scratchRoot'));
   const processName = requireText(options.process, 'process');
+  if (options.drillArtifacts !== undefined && options.drillCommand !== undefined) fail('drillArtifacts and drillCommand are mutually exclusive');
   const approvedBy = requireText(options.ownerApproval.approvedBy, 'ownerApproval.approvedBy');
   const decisionRef = requireText(options.ownerApproval.decisionRef, 'ownerApproval.decisionRef');
   const schemaVersion = EXPECTED_SCHEMA[options.slice];
@@ -398,8 +427,11 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
         artifacts.strictStaticGuardEvidence = writeArtifact('strict_static_guard_evidence', { complete: true, guardPassed: true, checkedAt: sealedAt, command: 'node scripts/check-exact-money-static.ts', outputTail: staticGuard.outputTail });
       }
       if (options.slice === 'em9' || options.slice === 'em10') {
-        if (options.drillArtifacts === undefined) fail(`${options.slice} requires isolated drill artifacts produced in this execution window`);
-        const paths = typeof options.drillArtifacts === 'function' ? options.drillArtifacts({ installationId, schemaVersion, appVersion, backupId, executionWindow: options.executionWindow }) : options.drillArtifacts;
+        if (options.drillArtifacts === undefined && options.drillCommand === undefined) fail(`${options.slice} requires isolated drill artifacts produced in this execution window`);
+        const binding = { installationId, schemaVersion, appVersion, backupId, executionWindow: options.executionWindow };
+        const paths = options.drillCommand !== undefined
+          ? runDrillArtifactCommand(options.drillCommand, binding, scratchRoot)
+          : typeof options.drillArtifacts === 'function' ? options.drillArtifacts(binding) : options.drillArtifacts!;
         const bundlePath = join(artifactRoot, 'exact_money_drill_evidence_bundle.json');
         uncommittedFiles.push(bundlePath);
         const writtenBundle = writeExactMoneyDrillEvidenceBundle(bundlePath, {
@@ -489,7 +521,7 @@ function argValue(args: readonly string[], key: string): string | undefined {
 }
 
 export function parseExactMoneyOperatorCliArgs(args: readonly string[]): {
-  dbPath: string; slice: ExactMoneyOperatorSlice; artifactRoot: string; backupRoot: string; scratchRoot: string; actorUserId: string; approvedBy: string; decisionRef: string; windowId: string; startedAt: string; endsAt: string; drillArtifacts?: ExactMoneyDrillArtifactPaths;
+  dbPath: string; slice: ExactMoneyOperatorSlice; artifactRoot: string; backupRoot: string; scratchRoot: string; actorUserId: string; approvedBy: string; decisionRef: string; windowId: string; startedAt: string; endsAt: string; drillArtifacts?: ExactMoneyDrillArtifactPaths; drillCommand?: string;
 } {
   const required = ['--db', '--slice', '--artifact-root', '--backup-root', '--scratch-root', '--actor-user-id', '--approved-by', '--owner-decision-ref', '--window-id', '--window-started-at', '--window-ends-at'] as const;
   for (const key of required) {
@@ -506,6 +538,7 @@ export function parseExactMoneyOperatorCliArgs(args: readonly string[]): {
     drillArtifacts: ['--drill-restore', '--drill-power-loss', '--drill-continuity', '--drill-rollback'].every((key) => argValue(args, key) !== undefined) ? {
       restore: argValue(args, '--drill-restore')!, powerLoss: argValue(args, '--drill-power-loss')!, continuity: argValue(args, '--drill-continuity')!, rollback: argValue(args, '--drill-rollback')!,
     } : undefined,
+    drillCommand: argValue(args, '--drill-command'),
   };
 }
 
@@ -542,6 +575,7 @@ export function runExactMoneyOperatorCli(args: readonly string[]): ExactMoneyOpe
     executionWindow: { id: parsed.windowId, startedAt: parsed.startedAt, endsAt: parsed.endsAt },
     ownerApproval: { approvedBy: parsed.approvedBy, decisionRef: parsed.decisionRef },
     drillArtifacts: parsed.drillArtifacts,
+    drillCommand: parsed.drillCommand,
   });
 }
 

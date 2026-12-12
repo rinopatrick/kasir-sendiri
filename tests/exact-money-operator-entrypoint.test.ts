@@ -4,6 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { buildExactMoneyPreMigrationFixture, createExactMoneyFixtureDatabaseFile } from './helpers/exact-money-pre-migration-fixture.ts';
 import { writePassingExactMoneyDrillEvidence } from './helpers/exact-money-drill-evidence.ts';
 import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
@@ -319,6 +320,41 @@ test('production provenance gate rejects byte-valid artifacts without generator 
     const forgedArtifacts = { ...result.evidence.artifacts, semanticSnapshot: { path: forgedPath, sha256: result.evidence.artifacts.semanticSnapshot.sha256 } };
     assert.equal(isExactMoneyProductionGeneratedArtifact(forgedPath), false);
     assert.throws(() => assertExactMoneyProductionEvidenceProvenance(forgedArtifacts), /production generator provenance/i);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('production drill command receives post-backup binding and produces EM-9 evidence', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-operator-drill-command-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createOperatorFixtureDatabaseFile(dbPath);
+    {
+      const setup = new DatabaseSync(dbPath);
+      setup.exec('PRAGMA user_version=904');
+      setup.close();
+    }
+    const commandPath = join(dir, 'drill-producer.mjs');
+    const helperUrl = pathToFileURL(join(process.cwd(), 'tests/helpers/exact-money-drill-evidence.ts')).href;
+    writeFileSync(commandPath, `import { mkdirSync } from 'node:fs';\nimport { writePassingExactMoneyDrillEvidence } from ${JSON.stringify(helperUrl)};\nconst args=process.argv.slice(2);const value=(key)=>args[args.indexOf(key)+1];const root=value('--artifact-root');mkdirSync(root,{recursive:true});writePassingExactMoneyDrillEvidence(root,{installationId:value('--installation-id'),schemaVersion:Number(value('--schema-version')),appVersion:value('--app-version'),backupId:value('--backup-id'),executionWindow:{id:value('--window-id'),startedAt:value('--window-started-at'),endsAt:value('--window-ends-at')}},new Date().toISOString());\n`, 'utf8');
+    const result = generateExactMoneyOperatorEvidence({
+      dbPath,
+      slice: 'em9',
+      artifactRoot: join(dir, 'artifacts'),
+      backupRoot: join(dir, 'backups'),
+      scratchRoot: join(dir, 'scratch'),
+      actor: ownerActor,
+      process: 'exact-money-operator-entrypoint-test',
+      executionWindow: windowNow('drill-command-window'),
+      ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-drill-command' },
+      clock: new LogicalClock(Date.now() - 10 * 60_000),
+      drillCommand: commandPath,
+    });
+    assertExactMoneyProductionEvidenceProvenance(result.evidence.artifacts);
+    const drillReference = result.evidence.artifacts.drillEvidenceBundle;
+    assert.ok(drillReference);
+    assert.equal(existsSync(drillReference.path), true);
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
   }

@@ -136,8 +136,7 @@ test('EM-10 refuses blocked, stale, tampered, or wrongly bound drill evidence', 
   const continuityPath = bundle.body.drills.continuity.path;
   const continuity = JSON.parse(readFileSync(continuityPath, 'utf8')) as Record<string, unknown>;
   continuity.tampered = true;
-  writeFileSync(continuityPath, `${JSON.stringify(continuity, null, 2)}
-`, 'utf8');
+  writeFileSync(continuityPath, `${JSON.stringify(continuity, null, 2)}\n`, 'utf8');
   assert.throws(
     () => executeExactMoneyEm10Retirement(db, { actor: 'em10-test', process: 'node-test', preconditions: { ...evidence, em9ActivationReportHash } }),
     /byte hash does not match the bundle index/i,

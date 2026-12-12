@@ -1,0 +1,108 @@
+{
+  "startedAt": "2026-12-11T04:22:27.503Z",
+  "purpose": "supplemental audit evidence for exact-money cashier rendering, populated customer exposure, and backup create failure after the final matrix run",
+  "assertions": [
+    {
+      "name": "retail unit price hides trailing zero sen",
+      "pass": true,
+      "detail": "SP-59\trautan kenko besar SP-59\t1.000005\tRp12.000\t0\tRp12.000,06"
+    },
+    {
+      "name": "retail nonzero sen subtotal visible",
+      "pass": true,
+      "detail": "SP-59\trautan kenko besar SP-59\t1.000005\tRp12.000\t0\tRp12.000,06"
+    },
+    {
+      "name": "retail nonzero sen change visible",
+      "pass": true,
+      "detail": "Total belanja\nRp12.000,06\nTotal bayar\nRp12.100\nKurang\nRp0\nKembali\nRp99,94"
+    },
+    {
+      "name": "retail trailing zero payment hidden",
+      "pass": true,
+      "detail": "Total belanja\nRp12.000,06\nTotal bayar\nRp12.100\nKurang\nRp0\nKembali\nRp99,94"
+    },
+    {
+      "name": "cashier sale success keeps nonzero sen change",
+      "pass": true,
+      "detail": "Penjualan 1/JL/UTM/1226 tersimpan. Kembalian Rp99,94."
+    },
+    {
+      "name": "cashier refund exact nonzero sen visible",
+      "pass": true,
+      "detail": "body contains Rp12.000,06"
+    },
+    {
+      "name": "credit sale exact financed minor",
+      "pass": true,
+      "detail": "{\"movementIds\":[4],\"refId\":\"2/JL/UTM/1226\",\"total\":12000.06,\"totalPaid\":7000,\"change\":0,\"paymentAllocationIds\":[2,3],\"totalMinor\":\"1200006\",\"totalTenderedMinor\":\"700000\",\"totalFinancedMinor\":\"500006\",\"changeMinor\":\"0\",\"journalId\":\"jrn_999cc9a0-d1b9-4018-9f4a-467dcaa8e882\",\"receivableDocumentId\":\"rcv_c9d3cb77-3b8b-4f3b-ae63-e7a19d12af09\",\"policySnapshotHash\":\"46f9b5c31e35bb6d95e4992e5765d35c3b60658947e870ee7be5edfbafc2389b\",\"policyDecision\":\"allowed\",\"exactStatus\":{\"totalMinor\":\"exact\",\"totalTenderedMinor\":\"exact\",\"totalFinancedMinor\":\"exact\",\"changeMinor\":\"exact\"}}"
+    },
+    {
+      "name": "customer credit tab populated exposure exact nonzero sen",
+      "pass": true,
+      "detail": "Status kredit\nKredit aktif\nDefault tempo\n7 hari\nExposure\nRp5.000,06\nDokumen terbuka\n1\nMaks. overdue\n0\nPer tanggal\n2026-12-11"
+    },
+    {
+      "name": "customer evaluation exposure exact nonzero sen",
+      "pass": true,
+      "detail": "evaluation tab exposure"
+    }
+  ],
+  "screenshots": [
+    "screenshots\\cashier-exact-money-presubmit-desktop.png",
+    "screenshots\\cashier-exact-money-presubmit-mobile.png",
+    "screenshots\\cashier-exact-money-sale-success-desktop.png",
+    "screenshots\\refund-cashier-exact-sen-success-desktop.png",
+    "screenshots\\refund-cashier-exact-sen-success-mobile.png",
+    "screenshots\\refund-admin-chain-exact-sen-desktop.png",
+    "screenshots\\customer-exposure-populated-desktop.png",
+    "screenshots\\customer-exposure-populated-mobile.png",
+    "screenshots\\customer-evaluation-exposure-populated-desktop.png",
+    "screenshots\\backup-manual-create-result-desktop.png",
+    "screenshots\\backup-manual-create-result-mobile.png"
+  ],
+  "cashierBeforeSubmit": {
+    "saleLineText": "SP-59\trautan kenko besar SP-59\t1.000005\tRp12.000\t0\tRp12.000,06",
+    "paymentSummaryText": "Total belanja\nRp12.000,06\nTotal bayar\nRp12.100\nKurang\nRp0\nKembali\nRp99,94"
+  },
+  "cashierSaleNotice": "Penjualan 1/JL/UTM/1226 tersimpan. Kembalian Rp99,94.",
+  "refundSuccessContainsSen": true,
+  "creditSale": {
+    "movementIds": [
+      4
+    ],
+    "refId": "2/JL/UTM/1226",
+    "total": 12000.06,
+    "totalPaid": 7000,
+    "change": 0,
+    "paymentAllocationIds": [
+      2,
+      3
+    ],
+    "totalMinor": "1200006",
+    "totalTenderedMinor": "700000",
+    "totalFinancedMinor": "500006",
+    "changeMinor": "0",
+    "journalId": "jrn_999cc9a0-d1b9-4018-9f4a-467dcaa8e882",
+    "receivableDocumentId": "rcv_c9d3cb77-3b8b-4f3b-ae63-e7a19d12af09",
+    "policySnapshotHash": "46f9b5c31e35bb6d95e4992e5765d35c3b60658947e870ee7be5edfbafc2389b",
+    "policyDecision": "allowed",
+    "exactStatus": {
+      "totalMinor": "exact",
+      "totalTenderedMinor": "exact",
+      "totalFinancedMinor": "exact",
+      "changeMinor": "exact"
+    }
+  },
+  "customerCreditFacts": "Status kredit\nKredit aktif\nDefault tempo\n7 hari\nExposure\nRp5.000,06\nDokumen terbuka\n1\nMaks. overdue\n0\nPer tanggal\n2026-12-11",
+  "customerEvaluationExposureVisible": true,
+  "backupCreateProbe": {
+    "status": 400,
+    "payload": {
+      "error": "protected backup signing key dependency is not configured; plaintext backup fallback is retired",
+      "code": "validation"
+    }
+  },
+  "backupUiError": "Input belum valid. Periksa isian, lalu coba lagi.",
+  "finishedAt": "2026-12-11T04:22:35.256Z"
+}

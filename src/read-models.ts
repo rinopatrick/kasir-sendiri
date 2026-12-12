@@ -1,5 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { exactSqliteBigInt } from './lib/sqlite-bigint.ts';
+import { parseExactDecimal } from './lib/exact-number.ts';
+import { formatMoneyMajorDecimalString, moneyMinorFromUnits } from './lib/exact-values.ts';
+import { isExactMoneyAuthorityActive } from './db/exact-money-em9-cutover.ts';
+import { isExactMoneyEm10RetirementComplete } from './db/exact-money-em10-retirement.ts';
 
 export interface LocationRow { id: number; name: string }
 export interface ItemRow { id: number; sku: string; name: string; price: number; unit: string }
@@ -19,7 +23,32 @@ export interface MovementRow {
 export function getLocations(db: DatabaseSync): LocationRow[] {
   return db.prepare('SELECT id, name FROM locations ORDER BY CASE WHEN id = 0 THEN 1 ELSE 0 END, id').all() as unknown as LocationRow[];
 }
+function exactBoundaryNumber(text: string, label: string): number {
+  const value = Number(text);
+  if (!Number.isFinite(value)) throw new Error(`${label} cannot be represented exactly in the legacy numeric boundary`);
+  const expected = parseExactDecimal(text);
+  const actual = parseExactDecimal(value);
+  if (expected.coefficient !== actual.coefficient || expected.scale !== actual.scale) throw new Error(`${label} cannot be represented exactly in the legacy numeric boundary`);
+  return value;
+}
+
+function exactMoneyAsLegacyNumber(units: bigint, label: string): number {
+  return exactBoundaryNumber(formatMoneyMajorDecimalString(moneyMinorFromUnits(units)), label);
+}
+
 export function getItems(db: DatabaseSync): ItemRow[] {
+  if (isExactMoneyEm10RetirementComplete(db) || isExactMoneyAuthorityActive(db)) {
+    const statement = db.prepare('SELECT id, sku, name, price_minor AS priceMinor, unit FROM items ORDER BY name');
+    statement.setReadBigInts(true);
+    return (statement.all() as Array<Record<string, unknown>>).map((row) => {
+      if (row.priceMinor === null || row.priceMinor === undefined) throw new Error('item exact price evidence unavailable');
+      return {
+        id: Number(row.id), sku: String(row.sku), name: String(row.name),
+        price: exactMoneyAsLegacyNumber(exactSqliteBigInt(row.priceMinor, 'item price_minor'), 'item price'),
+        unit: String(row.unit),
+      };
+    });
+  }
   return db.prepare('SELECT id, sku, name, price, unit FROM items ORDER BY name').all() as unknown as ItemRow[];
 }
 export const STOCK_BALANCE_READ_SQL = 'SELECT item_id, location_id, qty FROM stock_balance_projection';

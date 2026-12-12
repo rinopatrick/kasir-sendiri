@@ -563,6 +563,17 @@ export function nextDocumentRef(db: DatabaseSync, typeCode: 'JL' | 'BL' | 'TR', 
 }
 
 function itemPrice(db: DatabaseSync, itemId: number): number {
+  if (isExactMoneyEm10RetirementComplete(db)) {
+    const row = db.prepare('SELECT price_minor AS priceMinor FROM items WHERE id = ?').get(itemId) as { priceMinor: bigint | number | null } | undefined;
+    if (!row || row.priceMinor === null) throw new Error('item not found');
+    return exactMinorAsLegacyNumber(sqliteIntegerUnits(row.priceMinor, 'item list price'), 'item list price');
+  }
+  if (isExactMoneyAuthorityActive(db)) {
+    const row = db.prepare('SELECT price, price_minor AS priceMinor FROM items WHERE id = ?').get(itemId) as { price: number; priceMinor: bigint | number | null } | undefined;
+    if (!row) throw new Error('item not found');
+    if (row.priceMinor === null) throw new Error('item exact price evidence unavailable');
+    return exactMinorAsLegacyNumber(sqliteIntegerUnits(row.priceMinor, 'item list price'), 'item list price');
+  }
   const row = db.prepare('SELECT price FROM items WHERE id = ?').get(itemId) as { price: number } | undefined;
   if (!row) throw new Error('item not found');
   return row.price;
@@ -704,14 +715,24 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     // List-price sales cannot vary their probe point, so they never record
     // probes.
     const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
-    const cost = averageCost(db, input.itemId);
+    const retired = isExactMoneyEm10RetirementComplete(db);
+    if (retired && exactValues === undefined) throw new Error('exact sale input required after EM-10 retirement');
+    let cost: number;
+    let exactCostMinorUnits: bigint | undefined;
     if (isOverride) {
       recordFloorProbe(db, input.actor.id, input.itemId, exactValues === undefined ? `legacy:${effectivePrice}` : `exact-minor:${exactValues.effectiveUnitPriceMinorUnits.toString(10)}`);
     }
     if (exactValues !== undefined) {
       const exactCost = exactAverageCost(db, input.itemId);
       if (exactValues.effectiveUnitPriceMinorUnits * exactCost.denominator < exactCost.numerator) throw new Error('effective price below cost');
+      if (retired) {
+        exactCostMinorUnits = roundHalfUpToMinorUnits(exactCost, 0);
+        cost = exactMinorAsLegacyNumber(exactCostMinorUnits, 'exact sale cost');
+      } else {
+        cost = averageCost(db, input.itemId);
+      }
     } else {
+      cost = averageCost(db, input.itemId);
       if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
     }
     const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor, exactValues?.qtyUnits);
@@ -720,6 +741,7 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
       refId: input.refId ?? nextDocumentRef(db, 'JL', input.locationId), deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost: cost, unitPrice: input.unitPrice, discountPercent, note: input.note,
       ...(exactValues === undefined ? {} : { qtyScaledUnits: -exactValues.qtyUnits }),
+      ...(exactCostMinorUnits === undefined ? {} : { unitCostMinorUnits: exactCostMinorUnits }),
     });
     if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'sale', negativeOverride, auditContext);
     return { movementIds: [movementId] };

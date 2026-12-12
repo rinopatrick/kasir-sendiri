@@ -9,6 +9,7 @@ import type { ActorContext, AuditNetworkContext } from '../identity/types.ts';
 import { writeBoundedAuthenticatedAuthorizationDenial } from './authenticated-denial-audit.ts';
 import type { BackupSigner } from '../backup/signing.ts';
 import { evaluateTransportSecurity, validateTrustedProxyIPs, type TransportSecurityOptions } from './transport-security.ts';
+import { isLoopbackIp, parseIpAddress } from './ip-addresses.ts';
 
 export const SESSION_COOKIE = 'ks_session';
 export const DEVICE_COOKIE = 'ks_device';
@@ -214,12 +215,9 @@ function matchRoute(routes: readonly CompiledRoute[], method: string, pathname: 
 
 function isLoopbackAddress(remoteAddress: string | null): boolean {
   if (remoteAddress === null) return false;
-  const normalized = remoteAddress.toLowerCase().replace(/^\[|\]$/g, '');
-  const ipv4 = normalized.startsWith('::ffff:') ? normalized.slice(7) : normalized;
-  return normalized === '::1'
-    || normalized === 'localhost'
-    || ipv4 === '127.0.0.1'
-    || ipv4.startsWith('127.');
+  if (remoteAddress.trim().toLowerCase() === 'localhost') return true;
+  const parsed = parseIpAddress(remoteAddress);
+  return parsed !== null && isLoopbackIp(parsed);
 }
 
 export function networkContextForRequest(request: IncomingMessage): AuditNetworkContext {
@@ -303,14 +301,21 @@ function centralizedResponseHeaders(
   headers: Record<string, string> = {},
   transport: AuditNetworkContext['transport'],
 ): Record<string, string> {
-  const securityHeaders: Record<string, string> = { ...BASELINE_SECURITY_HEADERS };
+  const securityHeaders: Record<string, string> = { ...BASELINE_SECURITY_HEADERS, 'cache-control': 'no-store' };
   const routeHeaders: Record<string, string> = {};
   let sandboxed = false;
   for (const [key, value] of Object.entries(headers)) {
     const normalized = key.toLowerCase();
-    if (normalized === 'set-cookie' || normalized === 'content-length') continue;
+    if (normalized === 'set-cookie' || normalized === 'content-length' || normalized === 'strict-transport-security') continue;
     if (normalized === 'content-security-policy') {
       if (value.trim().toLowerCase() === 'sandbox') sandboxed = true;
+      continue;
+    }
+    if (normalized === 'cache-control') {
+      const directives = value.split(',').map((directive) => directive.trim().toLowerCase());
+      if (directives.includes('no-store')) {
+        securityHeaders['cache-control'] = directives.includes('private') ? 'private, no-store' : 'no-store';
+      }
       continue;
     }
     if (normalized in BASELINE_SECURITY_HEADERS) continue;
@@ -335,10 +340,9 @@ function writeJson(
   if (response.writableEnded) return;
   const body = JSON.stringify(payload ?? {});
   response.writeHead(status, {
+    ...centralizedResponseHeaders(headers, transport),
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(body),
-    'cache-control': 'no-store',
-    ...centralizedResponseHeaders(headers, transport),
     ...(cookies.length > 0 ? { 'set-cookie': cookies } : {}),
   });
   response.end(body);
@@ -559,8 +563,8 @@ function writeBinary(
 ): void {
   if (response.writableEnded) return;
   response.writeHead(status, {
-    'content-length': bytes.byteLength,
     ...centralizedResponseHeaders(headers, transport),
+    'content-length': bytes.byteLength,
     ...(cookies.length > 0 ? { 'set-cookie': cookies } : {}),
   });
   response.end(Buffer.from(bytes));

@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { createServer } from '../src/server/http.ts';
-import { createRouter, type RouteDefinition } from '../src/server/router.ts';
+import { createRouter, networkContextForRequest, type RouteDefinition } from '../src/server/router.ts';
 import { evaluateTransportSecurity, parseTrustedProxyIPList } from '../src/server/transport-security.ts';
 
 async function listen(server: Server): Promise<number> {
@@ -52,6 +52,8 @@ test('binary responses use the same centralized baseline and routes cannot overr
       headers: {
         'content-type': 'image/png',
         'content-length': '1',
+        'strict-transport-security': 'max-age=0',
+        'cache-control': 'public, max-age=31536000',
         'content-security-policy': 'sandbox',
         'x-content-type-options': 'unsafe-sniff-override',
         'referrer-policy': 'unsafe-url',
@@ -68,6 +70,8 @@ test('binary responses use the same centralized baseline and routes cannot overr
   assert.equal(response.status, 200);
   assert.equal(response.headers['content-type'], 'image/png');
   assert.equal(response.headers['content-length'], '2');
+  assert.equal(response.headers['strict-transport-security'], undefined);
+  assert.equal(response.headers['cache-control'], 'no-store');
   assert.equal(response.headers['content-security-policy'], "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; sandbox");
   assert.equal(response.headers['x-content-type-options'], 'nosniff');
   assert.equal(response.headers['referrer-policy'], 'no-referrer');
@@ -75,6 +79,33 @@ test('binary responses use the same centralized baseline and routes cannot overr
   assert.equal(response.headers['permissions-policy'], 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()');
 });
 
+
+
+test('JSON route headers cannot override response framing or media type invariants', async (t) => {
+  const routes: RouteDefinition[] = [{
+    method: 'GET',
+    path: '/json-override',
+    auth: 'public',
+    csrf: false,
+    handler: () => ({
+      body: { ok: true },
+      headers: {
+        'content-type': 'text/html',
+        'content-length': '1',
+        'cache-control': 'public, max-age=31536000',
+      },
+    }),
+  }];
+  const db = new DatabaseSync(':memory:');
+  const server = createRouter(db, routes);
+  const port = await listen(server);
+  t.after(() => { server.closeAllConnections(); server.close(); db.close(); });
+  const response = await getResponse(port, '/json-override');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers['content-type'], 'application/json; charset=utf-8');
+  assert.equal(response.headers['content-length'], String(Buffer.byteLength(JSON.stringify({ ok: true }))));
+  assert.equal(response.headers['cache-control'], 'no-store');
+});
 
 test('application server wires trusted proxy transport options into the router', async (t) => {
   const db = new DatabaseSync(':memory:');
@@ -121,6 +152,7 @@ test('forwarded HTTPS from an untrusted peer is ignored and cannot make cookies 
   assert.ok(Array.isArray(cookies));
   assert.doesNotMatch(cookies[0], /(?:^|;\s*)Secure(?:;|$)/i);
   assert.equal(response.headers['strict-transport-security'], undefined);
+  assert.equal(response.headers['cache-control'], 'no-store');
 });
 
 test('trusted proxy requests fail closed when forwarded proto is absent, plaintext, malformed, or ambiguous', async (t) => {
@@ -172,4 +204,20 @@ test('native TLS sockets remain HTTPS without depending on forwarded headers', (
   const decision = evaluateTransportSecurity(fakeTransportRequest({ remoteAddress: '100.64.1.20', encrypted: true }), []);
   assert.equal(decision.transport, 'https');
   assert.equal(decision.rejectReason, null);
+});
+
+test('network context recognizes expanded IPv6 loopback semantically', () => {
+  const request = fakeTransportRequest({ remoteAddress: '0000:0000:0000:0000:0000:0000:0000:0001' });
+  assert.equal(networkContextForRequest(request).isLoopback, true);
+});
+
+test('router construction rejects invalid trusted proxy configuration before serving', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    for (const trustedProxyIPs of [['example.com'], ['0.0.0.0'], ['::'], [' 127.0.0.1']]) {
+      assert.throws(() => createRouter(db, [cookieRoute()], { trustedProxyIPs }), /trusted proxy|wildcard|ip/i, trustedProxyIPs[0]);
+    }
+  } finally {
+    db.close();
+  }
 });

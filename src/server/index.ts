@@ -2,14 +2,8 @@ import { seedIdentityRoles } from '../identity/authorization.ts';
 import { ensureDevSeed } from './seed.ts';
 import { createServer } from './http.ts';
 import { prepareApplicationRuntime } from '../runtime/environment.ts';
-
-function isLoopbackHost(host: string): boolean {
-  const normalized = host.trim().toLowerCase().replace(/^\[|\]$/g, '');
-  return normalized === 'localhost'
-    || normalized === '::1'
-    || normalized === '127.0.0.1'
-    || /^127\./.test(normalized);
-}
+import { loadProductionBackupOperatorDependencies } from '../backup/production-key-custody.ts';
+import { assertProductionBindAllowed } from './bind-policy.ts';
 
 const runtime = prepareApplicationRuntime({ env: process.env });
 const db = runtime.db;
@@ -22,13 +16,22 @@ const port = Number(process.env.PORT ?? 4174);
 if (!Number.isInteger(port) || port <= 0 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535');
 }
-const host = process.env.KASIR_HOST ?? '127.0.0.1';
-const plaintextRemoteAccepted = process.env.KASIR_ACCEPT_REMOTE_PLAINTEXT_HTTP === '1';
-if (!isLoopbackHost(host) && !plaintextRemoteAccepted) {
-  throw new Error('refusing remote plaintext HTTP; bind loopback or set KASIR_ACCEPT_REMOTE_PLAINTEXT_HTTP=1 after explicitly accepting the risk');
+const host = assertProductionBindAllowed({
+  host: process.env.KASIR_HOST ?? '127.0.0.1',
+  plaintextRemoteAccepted: process.env.KASIR_ACCEPT_REMOTE_PLAINTEXT_HTTP === '1',
+}).boundHost;
+
+let backupOperator;
+try {
+  backupOperator = loadProductionBackupOperatorDependencies(db, {
+    dataRoot: runtime.dataRoot,
+    ownerRecoveryKeyFile: process.env.KASIR_BACKUP_RECOVERY_KEY_FILE,
+  });
+} catch (error) {
+  console.error(`Protected backup control plane tidak tersedia; endpoint backup tetap fail-closed: ${error instanceof Error ? error.message : String(error)}`);
 }
 
-const server = createServer(db);
+const server = createServer(db, backupOperator === undefined ? {} : { backupOperator });
 
 function closeRuntime(): void {
   try {

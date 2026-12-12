@@ -42,6 +42,7 @@ export interface RouteContext {
   backupOperator?: {
     signer?: BackupSigner;
     ownerRecoveryPrivateKeyPem?: string;
+    loadOwnerRecoveryPrivateKeyPem?: () => string;
   };
 }
 
@@ -303,6 +304,11 @@ function writeJson(
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+    'cross-origin-resource-policy': 'same-origin',
+    'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=()',
+    'content-security-policy': "default-src 'none'; frame-ancestors 'none'; base-uri 'none'",
     ...headers,
     ...(cookies.length > 0 ? { 'set-cookie': cookies } : {}),
   });

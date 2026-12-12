@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -7,12 +8,14 @@ import { seedIdentityRoles } from '../identity/authorization.ts';
 import { loginWithPassword, logout, resolveSession } from '../identity/session-service.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
 import { listBackupCopies, listBackups } from './service.ts';
-import { activeApprovedBackupCatalogConfigs } from './catalog.ts';
+import { activeApprovedBackupCatalogConfigs, configureBackupCatalog } from './catalog.ts';
 import { createProtectedBackup, verifyProtectedBackupAuthenticity } from './protected-service.ts';
 import { runProtectedRestoreDrill } from './restore-drill.ts';
 import type { BackupSigner } from './signing.ts';
+import { loadProductionBackupOperatorDependencies, provisionProductionBackupSigningKey, type BackupSecretProtector } from './production-key-custody.ts';
+import { registerBackupPublicKey, type BackupKeyCustodyAttestationInput } from './key-management.ts';
 
-export type BackupCliCommand = 'create' | 'list' | 'verify' | 'copy' | 'verify-copy' | 'drill';
+export type BackupCliCommand = 'create' | 'list' | 'verify' | 'copy' | 'verify-copy' | 'drill' | 'provision-signing-key' | 'register-recovery-key' | 'configure-catalog';
 
 export interface BackupCliOptions {
   command: BackupCliCommand;
@@ -25,11 +28,17 @@ export interface BackupCliOptions {
   destinationRoot?: string;
   backupId?: string;
   copyId?: string;
+  ownerRecoveryKeyFile?: string;
+  ownerDecisionRef?: string;
+  recoveryPublicKeyFile?: string;
+  custodyAttestationFile?: string;
+  catalogPath?: string;
+  productionDataRoot?: string;
 }
 
-const COMMANDS = new Set<BackupCliCommand>(['create', 'list', 'verify', 'copy', 'verify-copy', 'drill']);
-const VALUE_OPTIONS = new Set(['--db', '--username', '--password-env', '--device-secret-env', '--backup-root', '--scratch-root', '--destination-root', '--backup-id', '--copy-id']);
-const SECRET_ARG_OPTIONS = new Set(['--password', '--device-secret']);
+const COMMANDS = new Set<BackupCliCommand>(['create', 'list', 'verify', 'copy', 'verify-copy', 'drill', 'provision-signing-key', 'register-recovery-key', 'configure-catalog']);
+const VALUE_OPTIONS = new Set(['--db', '--username', '--password-env', '--device-secret-env', '--backup-root', '--scratch-root', '--destination-root', '--backup-id', '--copy-id', '--recovery-key-file', '--owner-decision-ref', '--recovery-public-key-file', '--custody-attestation-file', '--catalog-path']);
+const SECRET_ARG_OPTIONS = new Set(['--password', '--device-secret', '--recovery-key', '--signing-key']);
 
 function optionValue(args: readonly string[], index: number): string {
   const value = args[index + 1];
@@ -69,6 +78,11 @@ export function parseBackupCliArgs(args: readonly string[]): BackupCliOptions {
     ['--destination-root', 'destinationRoot'],
     ['--backup-id', 'backupId'],
     ['--copy-id', 'copyId'],
+    ['--recovery-key-file', 'ownerRecoveryKeyFile'],
+    ['--owner-decision-ref', 'ownerDecisionRef'],
+    ['--recovery-public-key-file', 'recoveryPublicKeyFile'],
+    ['--custody-attestation-file', 'custodyAttestationFile'],
+    ['--catalog-path', 'catalogPath'],
   ] as const) {
     const value = values.get(option);
     if (value !== undefined) Object.assign(parsed, { [key]: value });
@@ -76,6 +90,14 @@ export function parseBackupCliArgs(args: readonly string[]): BackupCliOptions {
   if (command === 'verify' || command === 'copy' || command === 'verify-copy' || command === 'drill') requireOption(parsed, 'backupId');
   if (command === 'verify-copy') requireOption(parsed, 'copyId');
   if (command === 'copy') requireOption(parsed, 'destinationRoot');
+  if (command === 'provision-signing-key' || command === 'register-recovery-key' || command === 'configure-catalog') {
+    if (!parsed.ownerDecisionRef) throw new Error('--owner-decision-ref is required');
+  }
+  if (command === 'register-recovery-key') {
+    if (!parsed.recoveryPublicKeyFile) throw new Error('--recovery-public-key-file is required');
+    if (!parsed.custodyAttestationFile) throw new Error('--custody-attestation-file is required');
+  }
+  if (command === 'configure-catalog' && !parsed.catalogPath) throw new Error('--catalog-path is required');
   return parsed;
 }
 
@@ -98,7 +120,9 @@ function requiredSecret(env: Record<string, string | undefined>, key: string): s
 
 export interface BackupCliProtectedDependencies {
   signer?: BackupSigner;
+  secretProtector?: BackupSecretProtector;
   ownerRecoveryPrivateKeyPem?: string;
+  loadOwnerRecoveryPrivateKeyPem?: () => string;
 }
 
 function protectedCatalogPath(db: DatabaseSync): string {
@@ -109,8 +133,9 @@ function protectedCatalogPath(db: DatabaseSync): string {
 
 function requireProtectedDependencies(dependencies: BackupCliProtectedDependencies, recoveryRequired: boolean): { signer: BackupSigner; ownerRecoveryPrivateKeyPem?: string } {
   if (!dependencies.signer) throw new Error('protected backup signing key dependency is not configured; plaintext backup fallback is retired');
-  if (recoveryRequired && !dependencies.ownerRecoveryPrivateKeyPem) throw new Error('owner recovery private key dependency is required for protected restore drill');
-  return { signer: dependencies.signer, ownerRecoveryPrivateKeyPem: dependencies.ownerRecoveryPrivateKeyPem };
+  const ownerRecoveryPrivateKeyPem = dependencies.ownerRecoveryPrivateKeyPem ?? (recoveryRequired ? dependencies.loadOwnerRecoveryPrivateKeyPem?.() : undefined);
+  if (recoveryRequired && !ownerRecoveryPrivateKeyPem) throw new Error('owner recovery private key dependency is required for protected restore drill');
+  return { signer: dependencies.signer, ownerRecoveryPrivateKeyPem };
 }
 
 export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions, env: Record<string, string | undefined> = process.env, dependencies: BackupCliProtectedDependencies = {}): Record<string, unknown> {
@@ -120,6 +145,40 @@ export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions
   const issued = loginWithPassword(db, { username: options.username, password, deviceSecret, isRemote: false }, { networkContext });
   try {
     const actor = resolveSession(db, issued.sessionToken, deviceSecret);
+    if (options.command === 'provision-signing-key') {
+      if (!options.productionDataRoot) throw new Error('production data root is required for signing-key provisioning');
+      const epoch = provisionProductionBackupSigningKey(db, actor, {
+        dataRoot: options.productionDataRoot,
+        ownerDecisionRef: options.ownerDecisionRef!,
+        protector: dependencies.secretProtector,
+      });
+      return { signingKeyEpoch: { id: epoch.id, keyKind: epoch.keyKind, publicKeyFingerprint: epoch.publicKeyFingerprint, status: epoch.status }, operationalStatus: operationalStatus() };
+    }
+    if (options.command === 'register-recovery-key') {
+      const publicKeyPem = readFileSync(options.recoveryPublicKeyFile!, 'utf8');
+      if (publicKeyPem.length > 64 * 1024) throw new Error('recovery public key file exceeds the bounded size');
+      const custodyText = readFileSync(options.custodyAttestationFile!, 'utf8');
+      if (custodyText.length > 256 * 1024) throw new Error('custody attestation file exceeds the bounded size');
+      const custodyCopies = JSON.parse(custodyText) as BackupKeyCustodyAttestationInput[];
+      const epoch = registerBackupPublicKey(db, actor, {
+        keyKind: 'recovery',
+        publicKeyPem,
+        ownerDecisionRef: options.ownerDecisionRef!,
+        custodyCopies,
+      });
+      return { recoveryKeyEpoch: { id: epoch.id, keyKind: epoch.keyKind, publicKeyFingerprint: epoch.publicKeyFingerprint, status: epoch.status }, operationalStatus: operationalStatus() };
+    }
+    if (options.command === 'configure-catalog') {
+      const catalog = configureBackupCatalog(db, actor, {
+        catalogPath: options.catalogPath!,
+        ownerControlled: true,
+        writeProtected: true,
+        offsiteOrSeparated: true,
+        ownerDecisionRef: options.ownerDecisionRef!,
+        ownerApproval: true,
+      });
+      return { catalog, operationalStatus: operationalStatus() };
+    }
     if (options.command === 'create') {
       const protectedDependencies = requireProtectedDependencies(dependencies, false);
       const backup = createProtectedBackup(db, actor, {
@@ -144,13 +203,14 @@ export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions
     if (options.command === 'verify-copy') {
       throw new Error('plaintext backup copy verification path is retired; protected off-device copy packaging is not activated');
     }
+    const protectedDependencies = requireProtectedDependencies(dependencies, true);
     return {
       verification: runProtectedRestoreDrill(db, actor, options.backupId!, {
         scratchRoot: options.scratchRoot ?? env.KASIR_BACKUP_SCRATCH_ROOT ?? join(tmpdir(), 'kasir-sendiri-backup-drills'),
         appVersion: applicationVersion(),
         catalogPath: protectedCatalogPath(db),
-        signer: requireProtectedDependencies(dependencies, true).signer,
-        ownerRecoveryPrivateKeyPem: requireProtectedDependencies(dependencies, true).ownerRecoveryPrivateKeyPem!,
+        signer: protectedDependencies.signer,
+        ownerRecoveryPrivateKeyPem: protectedDependencies.ownerRecoveryPrivateKeyPem!,
         runNegativeTamperCase: true,
       }),
       operationalStatus: operationalStatus(),
@@ -168,10 +228,21 @@ export function executeBackupCli(args: readonly string[]): number {
     delete runtimeEnv.KASIR_DATA_ROOT;
   }
   const runtime = prepareApplicationRuntime({ env: runtimeEnv });
+  options.productionDataRoot = runtime.dataRoot;
   const db = runtime.db;
   try {
     seedIdentityRoles(db);
-    const result = runBackupOperatorCli(db, options);
+    let dependencies: BackupCliProtectedDependencies = {};
+    try {
+      dependencies = loadProductionBackupOperatorDependencies(db, {
+        dataRoot: runtime.dataRoot,
+        ownerRecoveryKeyFile: options.ownerRecoveryKeyFile ?? process.env.KASIR_BACKUP_RECOVERY_KEY_FILE,
+      });
+    } catch (error) {
+      console.error(`Protected backup key custody unavailable; protected commands remain fail-closed: ${error instanceof Error ? error.message : String(error)}`);
+      dependencies = {};
+    }
+    const result = runBackupOperatorCli(db, options, process.env, dependencies);
     console.log(JSON.stringify(result));
     return 0;
   } finally {

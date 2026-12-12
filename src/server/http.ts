@@ -503,7 +503,8 @@ function handleRunBackupDrill(context: RouteContext): Record<string, unknown> {
   return backupEndpoint(() => {
     requireEmptyObjectBody(context.body);
     if (!context.backupOperator?.signer) throw new BackupError('backup_signing_key_unavailable', 'protected backup signing key dependency is not configured; plaintext drill fallback is retired');
-    if (!context.backupOperator.ownerRecoveryPrivateKeyPem) throw new BackupError('recovery_key_unavailable', 'owner recovery private key dependency is required for protected restore drill');
+    const ownerRecoveryPrivateKeyPem = context.backupOperator.ownerRecoveryPrivateKeyPem ?? context.backupOperator.loadOwnerRecoveryPrivateKeyPem?.();
+    if (!ownerRecoveryPrivateKeyPem) throw new BackupError('recovery_key_unavailable', 'owner recovery private key dependency is required for protected restore drill');
     const catalogs = activeApprovedBackupCatalogConfigs(context.db);
     if (catalogs.length !== 1) throw new BackupError('catalog_configuration_required', 'exactly one active owner-approved catalog configuration is required for operator drill');
     const verification = runProtectedRestoreDrill(context.db, requireActor(context), context.params.id, {
@@ -511,7 +512,7 @@ function handleRunBackupDrill(context: RouteContext): Record<string, unknown> {
       appVersion: applicationVersion(),
       catalogPath: catalogs[0].catalogPath,
       signer: context.backupOperator.signer,
-      ownerRecoveryPrivateKeyPem: context.backupOperator.ownerRecoveryPrivateKeyPem,
+      ownerRecoveryPrivateKeyPem,
       runNegativeTamperCase: true,
     });
     return { verification, operationalStatus: backupOperationalStatus() };
@@ -2745,6 +2746,7 @@ function publicRoute(method: RouteDefinition['method'], path: string, handler: R
 export interface BackupOperatorDependencies {
   signer?: import('../backup/signing.ts').BackupSigner;
   ownerRecoveryPrivateKeyPem?: string;
+  loadOwnerRecoveryPrivateKeyPem?: () => string;
 }
 
 export interface ServerOptions {

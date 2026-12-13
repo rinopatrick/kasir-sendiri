@@ -42,6 +42,32 @@ function protectedOperator(db: DatabaseSync, t: test.TestContext, userId: string
   return { owner, backupRoot, catalogPath, scratchRoot, signer };
 }
 
+function dropMigrationEvidenceTriggers(db: DatabaseSync): void {
+  db.exec(`
+    DROP TRIGGER IF EXISTS exact_money_migration_reports_no_update;
+    DROP TRIGGER IF EXISTS exact_money_migration_reports_no_delete;
+    DROP TRIGGER IF EXISTS exact_money_migration_column_reports_no_update;
+    DROP TRIGGER IF EXISTS exact_money_migration_column_reports_no_delete;
+  `);
+}
+
+function createMigrationEvidenceTriggers(db: DatabaseSync): void {
+  db.exec(`
+    CREATE TRIGGER exact_money_migration_reports_no_update BEFORE UPDATE ON exact_money_migration_reports BEGIN
+      SELECT RAISE(ABORT, 'exact-money migration reports immutable');
+    END;
+    CREATE TRIGGER exact_money_migration_reports_no_delete BEFORE DELETE ON exact_money_migration_reports BEGIN
+      SELECT RAISE(ABORT, 'exact-money migration reports immutable');
+    END;
+    CREATE TRIGGER exact_money_migration_column_reports_no_update BEFORE UPDATE ON exact_money_migration_column_reports BEGIN
+      SELECT RAISE(ABORT, 'exact-money migration column reports immutable');
+    END;
+    CREATE TRIGGER exact_money_migration_column_reports_no_delete BEFORE DELETE ON exact_money_migration_column_reports BEGIN
+      SELECT RAISE(ABORT, 'exact-money migration column reports immutable');
+    END;
+  `);
+}
+
 function nextVerificationId(db: DatabaseSync): number {
   const row = db.prepare('SELECT COALESCE(MAX(id), 0) AS max_id FROM backup_verifications').get() as { max_id: number };
   return Number(row.max_id) + 1;
@@ -153,14 +179,114 @@ test('protected backup rejects a real lane chain when column-level migration evi
     buildExactMoneyPreMigrationFixture(db);
     migrateThroughEm8(db, 'backup-evidence-install', 'backup-evidence', 780000);
     const operator = protectedOperator(db, t, 'backup-evidence-owner');
+    dropMigrationEvidenceTriggers(db);
     const removed = db.prepare("DELETE FROM exact_money_migration_column_reports WHERE slice_id='em8' AND table_name='customer_credit_evaluations' AND column_name='proposed_financed_amount_minor'").run();
     assert.equal(removed.changes, 1);
+    createMigrationEvidenceTriggers(db);
     assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'partially deleted EM-8 column evidence must not become a backup precondition');
   } finally {
     db.close();
   }
 });
 
+
+test('protected backup rejects tampered EM-6 report content even when valid-hex evidence triggers are restored', (t) => {
+  const mutations = [
+    ['report hash', (db: DatabaseSync) => {
+      db.prepare("UPDATE exact_money_migration_reports SET report_hash=? WHERE slice_id='em6'").run('0'.repeat(64));
+    }],
+    ['report row count', (db: DatabaseSync) => {
+      db.prepare("UPDATE exact_money_migration_reports SET row_count=row_count+1 WHERE slice_id='em6'").run();
+    }],
+    ['column arithmetic count', (db: DatabaseSync) => {
+      db.prepare("UPDATE exact_money_migration_column_reports SET scanned_count=scanned_count+1 WHERE slice_id='em6' AND table_name='items' AND column_name='price'").run();
+    }],
+    ['column target hash', (db: DatabaseSync) => {
+      db.prepare("UPDATE exact_money_migration_column_reports SET target_hash=? WHERE slice_id='em6' AND table_name='items' AND column_name='price'").run('f'.repeat(64));
+    }],
+    ['negative column count with balanced arithmetic', (db: DatabaseSync) => {
+      db.prepare("UPDATE exact_money_migration_column_reports SET converted_count=-1, scanned_count=scanned_count-1 WHERE slice_id='em6' AND table_name='items' AND column_name='price'").run();
+    }],
+    ['non-integer column count with balanced arithmetic', (db: DatabaseSync) => {
+      db.prepare("UPDATE exact_money_migration_column_reports SET converted_count=0.5, scanned_count=scanned_count-0.5 WHERE slice_id='em6' AND table_name='items' AND column_name='price'").run();
+    }],
+  ] as const;
+
+  for (const [label, mutate] of mutations) {
+    const db = new DatabaseSync(':memory:');
+    try {
+      buildExactMoneyPreMigrationFixture(db);
+      migrateThroughEm6(db, `backup-tamper-${label}`, 'backup-tamper', 786000);
+      const operator = protectedOperator(db, t, `backup-tamper-owner-${label.replaceAll(' ', '-')}`);
+      dropMigrationEvidenceTriggers(db);
+      mutate(db);
+      createMigrationEvidenceTriggers(db);
+      assertProtectedBackupRejected(db, operator, /not_lane_verified/, `tampered EM-6 ${label} must not become a backup precondition`);
+    } finally {
+      db.close();
+    }
+  }
+});
+
+test('EM-6 migration report and column evidence rows are immutable once committed', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    migrateThroughEm6(db, 'backup-immutable-install', 'backup-immutable', 786500);
+    assert.throws(() => db.prepare("UPDATE exact_money_migration_reports SET row_count=row_count+1 WHERE slice_id='em6'").run(), /immutable/i);
+    assert.throws(() => db.prepare("DELETE FROM exact_money_migration_reports WHERE slice_id='em6'").run(), /immutable/i);
+    assert.throws(() => db.prepare("UPDATE exact_money_migration_column_reports SET target_hash=? WHERE slice_id='em6' AND table_name='items' AND column_name='price'").run('f'.repeat(64)), /immutable/i);
+    assert.throws(() => db.prepare("DELETE FROM exact_money_migration_column_reports WHERE slice_id='em6' AND table_name='items' AND column_name='price'").run(), /immutable/i);
+  } finally {
+    db.close();
+  }
+});
+
+test('protected backup rejects inert triggers that merely reuse immutable evidence trigger names', (t) => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    migrateThroughEm6(db, 'backup-inert-trigger-install', 'backup-inert-trigger', 786700);
+    const operator = protectedOperator(db, t, 'backup-inert-trigger-owner');
+    dropMigrationEvidenceTriggers(db);
+    db.exec(`
+      CREATE TRIGGER exact_money_migration_reports_no_update BEFORE UPDATE ON exact_money_migration_reports BEGIN SELECT 1; END;
+      CREATE TRIGGER exact_money_migration_reports_no_delete BEFORE DELETE ON exact_money_migration_reports BEGIN SELECT 1; END;
+      CREATE TRIGGER exact_money_migration_column_reports_no_update BEFORE UPDATE ON exact_money_migration_column_reports BEGIN SELECT 1; END;
+      CREATE TRIGGER exact_money_migration_column_reports_no_delete BEFORE DELETE ON exact_money_migration_column_reports BEGIN SELECT 1; END;
+    `);
+    assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'inert triggers must not satisfy the immutable evidence contract');
+  } finally {
+    db.close();
+  }
+});
+
+test('protected backup rejects conditional triggers that do not unconditionally protect evidence', (t) => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    migrateThroughEm6(db, 'backup-conditional-trigger-install', 'backup-conditional-trigger', 786650);
+    const operator = protectedOperator(db, t, 'backup-conditional-trigger-owner');
+    dropMigrationEvidenceTriggers(db);
+    db.exec(`
+      CREATE TRIGGER exact_money_migration_reports_no_update BEFORE UPDATE ON exact_money_migration_reports WHEN NEW.slice_id <> 'em6' BEGIN
+        SELECT RAISE(ABORT, 'exact-money migration reports immutable');
+      END;
+      CREATE TRIGGER exact_money_migration_reports_no_delete BEFORE DELETE ON exact_money_migration_reports BEGIN
+        SELECT RAISE(ABORT, 'exact-money migration reports immutable');
+      END;
+      CREATE TRIGGER exact_money_migration_column_reports_no_update BEFORE UPDATE ON exact_money_migration_column_reports BEGIN
+        SELECT RAISE(ABORT, 'exact-money migration column reports immutable');
+      END;
+      CREATE TRIGGER exact_money_migration_column_reports_no_delete BEFORE DELETE ON exact_money_migration_column_reports BEGIN
+        SELECT RAISE(ABORT, 'exact-money migration column reports immutable');
+      END;
+    `);
+    assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'conditional evidence triggers must not satisfy the immutable evidence contract');
+  } finally {
+    db.close();
+  }
+});
 
 test('protected backup rejects a genuine lane prefix that is numerically stamped into a future lane', (t) => {
   const db = new DatabaseSync(':memory:');
@@ -213,8 +339,10 @@ test('protected backup rejects an EM-7 report missing its payment-channel policy
     buildExactMoneyPreMigrationFixture(db);
     migrateThroughEm8(db, 'backup-policy-install', 'backup-policy', 784000);
     const operator = protectedOperator(db, t, 'backup-policy-owner');
+    dropMigrationEvidenceTriggers(db);
     const changed = db.prepare("UPDATE exact_money_migration_reports SET payment_channel_policy_hash=NULL WHERE slice_id='em7'").run();
     assert.equal(changed.changes, 1);
+    createMigrationEvidenceTriggers(db);
     assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'EM-7 report without payment-channel policy evidence must not become a backup precondition');
   } finally {
     db.close();

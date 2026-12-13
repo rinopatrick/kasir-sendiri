@@ -5,6 +5,7 @@ import { EXACT_MONEY_EM7_SCHEMA_VERSION } from './exact-money-em7-migration.ts';
 import { EXACT_MONEY_EM8_SCHEMA_VERSION } from './exact-money-credit-policy-migration.ts';
 import { EXACT_MONEY_EM9_AUTHORITY_KEY, EXACT_MONEY_EM9_SCHEMA_VERSION } from './exact-money-em9-cutover.ts';
 import { EXACT_MONEY_EM10_SCHEMA_VERSION, exactMoneyEm10RetiredObjectHash } from './exact-money-em10-retirement.ts';
+import { scanAllColumns, sha256Canonical, type ColumnWork } from './exact-money-conversion.ts';
 
 /**
  * Backup precondition classification is intentionally stronger than PRAGMA user_version:
@@ -202,6 +203,172 @@ const EXPECTED_COLUMN_EVIDENCE: Record<MigrationSlice, readonly (readonly [table
   ],
 };
 
+interface MigrationColumnReportRow {
+  readonly table_name: unknown;
+  readonly column_name: unknown;
+  readonly target_column: unknown;
+  readonly scanned_count: unknown;
+  readonly converted_count: unknown;
+  readonly already_exact_count: unknown;
+  readonly null_preserved_count: unknown;
+  readonly rejected_count: unknown;
+  readonly owner_corrected_count: unknown;
+  readonly source_hash: unknown;
+  readonly target_hash: unknown;
+}
+
+function nonNegativeInteger(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+}
+
+function migrationEvidenceKey(row: MigrationColumnReportRow): string {
+  return `${String(row.table_name)}.${String(row.column_name)}.${String(row.target_column)}`;
+}
+
+function validateColumnEvidenceArithmetic(slice: MigrationSlice, rows: readonly MigrationColumnReportRow[], issues: string[]): void {
+  for (const row of rows) {
+    const key = `${slice} column-level migration evidence ${migrationEvidenceKey(row)}`;
+    const scanned = nonNegativeInteger(row.scanned_count);
+    const converted = nonNegativeInteger(row.converted_count);
+    const alreadyExact = nonNegativeInteger(row.already_exact_count);
+    const nullPreserved = nonNegativeInteger(row.null_preserved_count);
+    const rejected = nonNegativeInteger(row.rejected_count);
+    const ownerCorrected = nonNegativeInteger(row.owner_corrected_count);
+    if (scanned === undefined || converted === undefined || alreadyExact === undefined || nullPreserved === undefined || rejected === undefined || ownerCorrected === undefined) {
+      issues.push(`${key} has a negative, non-integer, or missing count`);
+      continue;
+    }
+    if (scanned !== converted + alreadyExact + nullPreserved + rejected + ownerCorrected) {
+      issues.push(`${key} count arithmetic is incoherent: scanned != converted + alreadyExact + nullPreserved + rejected + ownerCorrected`);
+    }
+    if (!isHash(row.source_hash)) issues.push(`${key} source hash is not a sha256 hex marker`);
+    if (!isHash(row.target_hash)) issues.push(`${key} target hash is not a sha256 hex marker`);
+  }
+}
+
+function validateReportRowCountCoherence(slice: MigrationSlice, reportRow: MigrationReportRow, rows: readonly MigrationColumnReportRow[], issues: string[]): void {
+  const reportCount = nonNegativeInteger(reportRow.row_count);
+  if (reportCount === undefined) {
+    issues.push(`${slice} report row count is negative, non-integer, or missing`);
+    return;
+  }
+  const scannedCounts: number[] = [];
+  const scannedByTable = new Map<string, number>();
+  let tableCountsCoherent = true;
+  for (const row of rows) {
+    const scanned = nonNegativeInteger(row.scanned_count);
+    if (scanned === undefined) continue;
+    scannedCounts.push(scanned);
+    const table = String(row.table_name);
+    const prior = scannedByTable.get(table);
+    if (prior !== undefined && prior !== scanned) {
+      issues.push(`${slice} column-level scanned counts disagree inside table ${table}`);
+      tableCountsCoherent = false;
+    }
+    scannedByTable.set(table, scanned);
+  }
+  if (!tableCountsCoherent || rows.length === 0) return;
+  const expected = slice === 'em6'
+    ? scannedCounts.reduce((sum, count) => sum + count, 0)
+    : [...scannedByTable.values()].reduce((sum, count) => sum + count, 0);
+  if (reportCount !== expected) {
+    issues.push(`${slice} report row count ${reportCount} does not match ${slice === 'em6' ? 'column-scan' : 'rebuilt-table'} evidence total ${expected}`);
+  }
+}
+
+function validateMigrationEvidenceImmutability(db: DatabaseSync, issues: string[]): void {
+  const expectedTriggers = [
+    ['exact_money_migration_reports_no_update', 'UPDATE', 'exact_money_migration_reports', 'exact-money migration reports immutable'],
+    ['exact_money_migration_reports_no_delete', 'DELETE', 'exact_money_migration_reports', 'exact-money migration reports immutable'],
+    ['exact_money_migration_column_reports_no_update', 'UPDATE', 'exact_money_migration_column_reports', 'exact-money migration column reports immutable'],
+    ['exact_money_migration_column_reports_no_delete', 'DELETE', 'exact_money_migration_column_reports', 'exact-money migration column reports immutable'],
+  ] as const;
+  for (const [trigger, event, table, message] of expectedTriggers) {
+    const row = db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(trigger) as { sql: string | null } | undefined;
+    if (row?.sql == null) {
+      issues.push(`missing immutable migration evidence trigger ${trigger}`);
+      continue;
+    }
+    const unconditionalAbort = new RegExp(
+      `^CREATE\\s+TRIGGER\\s+${trigger}\\s+BEFORE\\s+${event}\\s+ON\\s+${table}\\s+BEGIN\\s+SELECT\\s+RAISE\\s*\\(\\s*ABORT\\s*,\\s*'${message}'\\s*\\)\\s*;\\s*END\\s*$`,
+      'i',
+    );
+    if (!unconditionalAbort.test(row.sql.replace(/\s+/g, ' ').trim())) {
+      issues.push(`immutable migration evidence trigger ${trigger} does not unconditionally abort ${event}`);
+    }
+  }
+}
+
+function em6StagingCoverage(db: DatabaseSync): Record<string, { readonly sourceRows: number; readonly stagingRows: number }> {
+  return {
+    movements: { sourceRows: countRows(db, 'movements'), stagingRows: countRows(db, 'exact_money_em6_movement_staging') },
+    sale_documents: { sourceRows: countRows(db, 'sale_documents'), stagingRows: countRows(db, 'exact_money_em6_sale_document_staging') },
+    payment_allocations: { sourceRows: countRows(db, 'payment_allocations'), stagingRows: countRows(db, 'exact_money_em6_payment_allocation_staging') },
+    cash_sessions: { sourceRows: countRows(db, 'cash_sessions'), stagingRows: countRows(db, 'exact_money_em6_cash_session_staging') },
+  };
+}
+
+function validateEm6SemanticEvidence(db: DatabaseSync, reportRow: MigrationReportRow, evidenceRows: readonly MigrationColumnReportRow[], issues: string[]): void {
+  let columns: ColumnWork[];
+  try {
+    columns = scanAllColumns(db).map((column) => column.spec.table === 'cash_sessions'
+      ? { ...column, spec: { ...column.spec, mutable: false }, report: { ...column.report, mutable: false } }
+      : column);
+  } catch {
+    issues.push('em6 report evidence cannot be semantically recalculated from the current dual-write state');
+    return;
+  }
+
+  const workByKey = new Map<string, ColumnWork>(columns.map((column) => [`${column.report.table}.${column.report.column}.${column.report.targetColumn}`, column]));
+  for (const evidence of evidenceRows) {
+    const key = migrationEvidenceKey(evidence);
+    const work = workByKey.get(key);
+    if (work === undefined) continue;
+    const sourceHash = sha256Canonical(work.rows.map((row) => [row.rowId, row.report.sourceValue, row.report.sourceRepresentation]));
+    const label = `em6 column-level migration evidence ${key}`;
+    if (evidence.source_hash !== sourceHash) issues.push(`${label} source hash does not match semantic recalculation`);
+    if (evidence.target_hash !== work.report.exactOutputHash) issues.push(`${label} target hash does not match semantic recalculation`);
+    if (evidence.scanned_count !== work.report.scannedCount) issues.push(`${label} scanned count does not match semantic recalculation`);
+    if (evidence.converted_count !== work.report.convertedCount) issues.push(`${label} converted count does not match semantic recalculation`);
+    if (evidence.already_exact_count !== work.report.alreadyExactCount) issues.push(`${label} already-exact count does not match semantic recalculation`);
+    if (evidence.null_preserved_count !== work.report.nullPreservedCount) issues.push(`${label} null-preserved count does not match semantic recalculation`);
+    if (evidence.rejected_count !== work.report.rejectedCount) issues.push(`${label} rejected count does not match semantic recalculation`);
+  }
+
+  const rows = columns.flatMap((column) => column.report.rows);
+  const reportCount = nonNegativeInteger(reportRow.row_count);
+  if (reportCount !== undefined && reportCount !== rows.length) {
+    issues.push(`em6 report row count ${reportCount} does not match semantic row evidence total ${rows.length}`);
+  }
+
+  let stagingCounts;
+  try {
+    stagingCounts = em6StagingCoverage(db);
+  } catch {
+    issues.push('em6 staging coverage cannot be semantically recalculated from the current lane state');
+    return;
+  }
+  const foreignKeyCheckPassed = db.prepare('PRAGMA foreign_key_check').all().length === 0;
+  if (!foreignKeyCheckPassed) issues.push('em6 pass report is incoherent with current foreign-key violations');
+  const recomputed = sha256Canonical({
+    formatVersion: 1,
+    sliceId: 'em6',
+    laneLocalSchemaVersion: EXACT_MONEY_EM6_SCHEMA_VERSION,
+    schemaVersionBefore: SCHEMA_VERSION,
+    schemaVersionAfter: EXACT_MONEY_EM6_SCHEMA_VERSION,
+    status: 'pass',
+    foreignKeyCheckPassed,
+    rejectedRows: 0,
+    columns: columns.map((column) => column.report),
+    rows,
+    stagingCounts,
+    preconditionEvidenceHash: reportRow.precondition_evidence_hash,
+  });
+  if (reportRow.report_hash !== recomputed) {
+    issues.push('em6 report hash does not match semantic recalculation of current lane evidence');
+  }
+}
+
 interface MigrationReportRow {
   readonly slice_id: string;
   readonly schema_version_before: number;
@@ -229,9 +396,13 @@ function validateMigrationReports(db: DatabaseSync, schemaVersion: number, em10R
     'report_hash', 'precondition_evidence_hash', 'payment_channel_policy_hash', 'actor', 'process',
   ], issues);
   const columnReportsExist = requireTable(db, 'exact_money_migration_column_reports', issues);
-  const columnReportsShapeComplete = columnReportsExist && requireColumns(db, 'exact_money_migration_column_reports', ['slice_id', 'table_name', 'column_name', 'target_column'], issues);
+  const columnReportsShapeComplete = columnReportsExist && requireColumns(db, 'exact_money_migration_column_reports', [
+    'slice_id', 'table_name', 'column_name', 'target_column', 'scanned_count', 'converted_count', 'already_exact_count',
+    'null_preserved_count', 'rejected_count', 'owner_corrected_count', 'source_hash', 'target_hash',
+  ], issues);
   const rejectedRowsExist = requireTable(db, 'exact_money_migration_rejected_rows', issues);
   const rejectedRowsShapeComplete = rejectedRowsExist && requireColumns(db, 'exact_money_migration_rejected_rows', ['slice_id'], issues);
+  validateMigrationEvidenceImmutability(db, issues);
   const required = requiredMigrationSlices(schemaVersion, em10Retired);
   if (!reportsExist || !reportsShapeComplete) return;
 
@@ -250,8 +421,8 @@ function validateMigrationReports(db: DatabaseSync, schemaVersion: number, em10R
     if (Number(row.schema_version_before) !== transition.before || Number(row.schema_version_after) !== transition.after) {
       issues.push(`${slice} report schema transition ${row.schema_version_before}->${row.schema_version_after} does not match ${transition.before}->${transition.after}`);
     }
-    if (Number(row.rejected_row_count) !== 0) issues.push(`${slice} report has rejected rows`);
-    if (Number(row.row_count) < 0) issues.push(`${slice} report row count is negative`);
+    if (nonNegativeInteger(row.rejected_row_count) !== 0) issues.push(`${slice} report has rejected rows or a malformed rejected-row count`);
+    if (nonNegativeInteger(row.row_count) === undefined) issues.push(`${slice} report row count is negative, non-integer, or missing`);
     if (!isHash(row.report_hash)) issues.push(`${slice} report hash is not a sha256 hex marker`);
     if (!isHash(row.precondition_evidence_hash)) issues.push(`${slice} precondition evidence hash is not a sha256 hex marker`);
     if (slice === 'em7' && !isHash(row.payment_channel_policy_hash)) issues.push('em7 report payment-channel policy hash is missing or malformed');
@@ -260,14 +431,17 @@ function validateMigrationReports(db: DatabaseSync, schemaVersion: number, em10R
     if (columnReportsShapeComplete) {
       const expectedEvidence = EXPECTED_COLUMN_EVIDENCE[slice];
       const expectedKeys = new Set(expectedEvidence.map(([table, column, target]) => `${table}.${column}.${target}`));
-      const actualRows = db.prepare('SELECT table_name,column_name,target_column FROM exact_money_migration_column_reports WHERE slice_id=?').all(slice) as Array<{ table_name: string; column_name: string; target_column: string }>;
-      const actualKeys = new Set(actualRows.map((row) => `${row.table_name}.${row.column_name}.${row.target_column}`));
+      const actualRows = db.prepare('SELECT table_name,column_name,target_column,scanned_count,converted_count,already_exact_count,null_preserved_count,rejected_count,owner_corrected_count,source_hash,target_hash FROM exact_money_migration_column_reports WHERE slice_id=?').all(slice) as unknown as MigrationColumnReportRow[];
+      const actualKeys = new Set(actualRows.map((row) => migrationEvidenceKey(row)));
       for (const key of actualKeys) {
         if (!expectedKeys.has(key)) issues.push(`${slice} unexpected column-level migration evidence ${key}`);
       }
       for (const [table, column, target] of expectedEvidence) {
         if (!actualKeys.has(`${table}.${column}.${target}`)) issues.push(`${slice} column-level migration evidence ${table}.${column} -> ${target} is missing`);
       }
+      validateColumnEvidenceArithmetic(slice, actualRows, issues);
+      validateReportRowCountCoherence(slice, row, actualRows, issues);
+      if (slice === 'em6' && schemaVersion === EXACT_MONEY_EM6_SCHEMA_VERSION) validateEm6SemanticEvidence(db, row, actualRows, issues);
     }
     if (rejectedRowsShapeComplete && Number((db.prepare('SELECT COUNT(*) AS c FROM exact_money_migration_rejected_rows WHERE slice_id=?').get(slice) as { c: number }).c) !== 0) {
       issues.push(`${slice} rejected-row evidence exists for a supposedly passing lane`);

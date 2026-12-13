@@ -15,7 +15,7 @@ Workflow juga punya concurrency guard per ref/PR: ketika commit baru memicu run 
 
 Setiap run menjalankan matrix job `verify` di `ubuntu-latest` dan `windows-latest`. Kedua job berjalan paralel dan masing-masing punya `timeout-minutes: 30`. Batas itu adalah ceiling keamanan, bukan target runtime.
 
-Baseline lokal di worktree ini: `npm run verify` menyelesaikan 1.590 test dalam sekitar 65 detik. Runtime end-to-end di GitHub Actions akan lebih lama karena mencakup checkout, setup Node, `npm ci`, verifikasi, audit dependency, cache cold/warm, dan kecepatan runner tiap OS. Bila job mendekati atau menyentuh 30 menit, investigasi test/performa yang menggantung; jangan hanya menaikkan timeout.
+Baseline lokal di worktree ini: `npm run verify` menyelesaikan 1.590 test dalam sekitar satu menit. Runtime end-to-end di GitHub Actions akan lebih lama karena mencakup checkout, setup Node, `npm ci`, verifikasi, audit dependency, cache cold/warm, dan kecepatan runner tiap OS. Bila job mendekati atau menyentuh 30 menit, investigasi test/performa yang menggantung; jangan hanya menaikkan timeout.
 
 ## Isi pipeline
 

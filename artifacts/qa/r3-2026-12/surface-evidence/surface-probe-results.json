@@ -1,0 +1,166 @@
+{
+  "startedAt": "2026-12-13T14:12:37.349Z",
+  "purpose": "round-3 supplemental audit evidence for exact-only cashier rendering, refund/customer exact money, and backup create failure",
+  "assertions": [
+    {
+      "name": "auth wrong password error visible",
+      "pass": true,
+      "detail": "username atau password tidak cocok."
+    },
+    {
+      "name": "auth valid login reaches POS",
+      "pass": true,
+      "detail": "KasirSendiri"
+    },
+    {
+      "name": "drawer open exact minor wire accepted",
+      "pass": true,
+      "detail": "{\"status\":201,\"payload\":{\"sessionId\":2,\"locationId\":1,\"cashierId\":\"usr_442f6659-de85-4c78-a4b2-8cbbb12616f3\",\"openingFloat\":100000,\"openedAt\":\"2026-12-13T14:12:41.683Z\",\"closedAt\":null,\"expectedCash\":null,\"countedCash\":null,\"difference\":null,\"deviceId\":\"dev_f559ea79-b43a-44e5-81a5-1ac6a04fe4e5\",\"closedBy\":null,\"openingFloatMinor\":\"10000000\",\"expectedCashMinor\":null,\"countedCashMinor\":null,\"differenceMinor\":null,\"exactStatus\":{\"openingFloatMinor\":\"legacy_only\",\"expectedCashMinor\":\"unavailable\",\"countedCashMinor\":\"unavailable\",\"differenceMinor\":\"unavailable\"}}}"
+    },
+    {
+      "name": "keyboard tab reaches operable controls with visible focus",
+      "pass": true,
+      "detail": "input:|outline=solid/3px|shadow=none\nbutton:Tambah|outline=solid/3px|shadow=none\ndiv:KodeItemQtyHargaDiskon %Subtotal|outline=solid/3px|shadow=none\ndiv:KanalBank / SettlementNominalTunai—QRISPilih bankSinarmasTra|outline=solid/3px|shadow=none\ninput:|outline=solid/3px|shadow=none\nselect:Pilih bankSinarmas|outline=solid/3px|shadow=none\ninput:|outline=solid/3px|shadow=none\nselect:Pilih bankSinarmas|outline=solid/3px|shadow=none\ninput:|outline=solid/3px|shadow=none\ninput:|outline=solid/3px|shadow=none"
+    },
+    {
+      "name": "POS unknown scan error visible",
+      "pass": true,
+      "detail": "Item tidak ditemukan. Scan/isi kode exact."
+    },
+    {
+      "name": "POS over-precision qty rejected locally",
+      "pass": true,
+      "detail": "Qty harus exact desimal scale-6 dan lebih dari nol."
+    },
+    {
+      "name": "POS exact scale-6 line added by keyboard Enter",
+      "pass": true,
+      "detail": "SP-59\trautan kenko besar SP-59\t0.000001\tRp12.000\t0\tRp0,01"
+    },
+    {
+      "name": "piutang open-items first page contract",
+      "pass": true,
+      "detail": "{\"status\":200,\"payload\":{\"items\":[{\"invoiceId\":\"surface-inv-001\",\"documentNo\":\"AR-SURFACE-001\",\"customerId\":\"172a5fc3-1c13-4f80-8be7-106d3a65e1d7\",\"customerName\":\"QA Piutang Sen\",\"documentDate\":\"2026-01-01\",\"dueDate\":\"2026-01-05\",\"originalAmountMinor\":\"10000\",\"originalAmountUnknown\":false,\"initialOutstandingMinor\":\"10000\",\"outstandingAmountMinor\":\"10000\",\"daysOverdue\":342,\"originLocationId\":1,\"sourceType\":\"sale\",\"status\":\"open\",\"lastPaymentDate\":null,\"manualHold\":{\"active\":false,\"validUntil\":null}}],\"nextCursor\":\"eyJkdWVEYXRlIjoiMjAyNi0wMS0wNSIsImludm9pY2VJZCI6InN1cmZhY2UtaW52LTAwMSJ9\",\"asOfDate\":\"2026-12-13\"}}"
+    },
+    {
+      "name": "piutang open-items cursor page does not duplicate first row",
+      "pass": true,
+      "detail": "{\"firstIds\":[\"surface-inv-001\"],\"second\":{\"items\":[{\"invoiceId\":\"surface-inv-002\",\"documentNo\":\"AR-SURFACE-002\",\"customerId\":\"172a5fc3-1c13-4f80-8be7-106d3a65e1d7\",\"customerName\":\"QA Piutang Sen\",\"documentDate\":\"2026-01-01\",\"dueDate\":\"2026-01-06\",\"originalAmountMinor\":\"10000\",\"originalAmountUnknown\":false,\"initialOutstandingMinor\":\"10000\",\"outstandingAmountMinor\":\"10000\",\"daysOverdue\":341,\"originLocationId\":1,\"sourceType\":\"sale\",\"status\":\"open\",\"lastPaymentDate\":null,\"manualHold\":{\"active\":false,\"validUntil\":null}}],\"nextCursor\":\"eyJkdWVEYXRlIjoiMjAyNi0wMS0wNiIsImludm9pY2VJZCI6InN1cmZhY2UtaW52LTAwMiJ9\",\"asOfDate\":\"2026-12-13\"}}"
+    },
+    {
+      "name": "piutang open-items malformed pagination rejected 400",
+      "pass": true,
+      "detail": "[{\"status\":400,\"payload\":{\"error\":\"limit must be positive integer\",\"code\":\"validation\"}},{\"status\":400,\"payload\":{\"error\":\"limit must be positive integer\",\"code\":\"validation\"}},{\"status\":400,\"payload\":{\"error\":\"cursor must be a valid open-items cursor\",\"code\":\"validation\"}}]"
+    },
+    {
+      "name": "piutang open-items limit above 500 is capped not rejected",
+      "pass": true,
+      "detail": "{\"status\":200,\"count\":3,\"nextCursor\":null}"
+    },
+    {
+      "name": "piutang screen exposes reminder operations not open-items browser",
+      "pass": true,
+      "detail": "KasirSendiri\nKasir\nStok\nOpname\nTransfer\nPiutang\nFraud\nPelanggan\nRetur\nRetur Admin\nPengguna\nPeran\nKebijakan\nPerangkat\nPersetujuan\nAudit\nAkuntansi\nBackup\nBukti\nQA Owner\n@qaowner\nbackoffice · perangkat dev_f559ea79-b43a-44e5-81a5-1ac6a04fe4e5 · utama\nGanti pengguna\nKeluar\nPiutang\n\nPengingat piutang harian berbasis data open-items aplikasi. Layar ini tidak mengisi atau mengubah saldo piutang; sumber dokumen tetap dimiliki receivables-core.\n\nLokasi\nutama\n\nMemuat digest piutang…\n\nCatat tindak lanjut\nInvoice\nPilih invoice\nOutcome\nSudah dihubungi\nJanji bayar\nMinta invoice\nSengketa\nTidak ada respons\nLainnya\nCatatan\nCatat follow-up\nTunda pengingat\nTarget\nInvoice\nPelanggan\nID target\nSnooze sampai\nAlasan\nSimpan snooze\nRecipient notifikasi\n\nSlice ini memakai chat ID manual. Pairing bot dengan kode sekali pakai sudah dimodelkan di schema, tetapi wizard pairing sengaja ditunda agar tidak meniru integra"
+    },
+    {
+      "name": "fraud findings rows populated from batch read model",
+      "pass": true,
+      "detail": "count=2"
+    },
+    {
+      "name": "fraud detail selection moves focus to detail heading",
+      "pass": true,
+      "detail": "h2:Temuan fraud #2|outline=none/3px|shadow=none"
+    },
+    {
+      "name": "fraud return control restores focus to source row button",
+      "pass": true,
+      "detail": "button:Detail|outline=none/3px|shadow=none"
+    },
+    {
+      "name": "fraud manual scan produces explicit outcome",
+      "pass": true,
+      "detail": "Scan manual selesai: coverage complete, 0 finding baru, 2 duplicate terdedup."
+    },
+    {
+      "name": "fraud findings API hard limit shape inspectable",
+      "pass": true,
+      "detail": "{\"status\":200,\"type\":\"array\",\"count\":2,\"keys\":[\"0\",\"1\"]}"
+    },
+    {
+      "name": "stock qty drilldown opens kartu stok aside",
+      "pass": true,
+      "detail": "Kartu Stok SP-59 · utama\nBulan\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\nTahun\nGudang\nSaldo Awal legacy-only 0\nMasuk legacy-only 30\nKeluar legacy-only 10\nSaldo Akhir legacy-only 20\nTanggal\tKantor\tJenis\tNo/Ref\tKeterangan\tMasuk\tKeluar\tSaldo\n2026-12-13 13:44\tutama\tpembelian\t—\tstok awal QA piutang sen\t10\t\tlegacy-only 10\n2026-12-13 13:44\tutama\tpenjualan\t1/JL/UTM/1226\t—\t\t1.000005\tlegacy-only 8.999995\n2026-12-13 13:44\tutama\tpenyesuaian\t—\tisolasi fixture opname QA\t\t8.999995\tlegacy-only 0\n2026-12-13 14:12\tutama\tpembelian\t—\tstok surface probe\t20\t\tlegacy-only 20\n\nRekonsiliasi: legacy-only 0 + legacy-only 30 - legacy-only 10 = legacy-only 20. Link buka detail transaksi: iterasi berikutnya."
+    },
+    {
+      "name": "transfer over-precision qty rejected locally",
+      "pass": true,
+      "detail": "Qty transfer harus exact desimal scale-6 dan lebih dari nol."
+    },
+    {
+      "name": "transfer exact scale-6 accepted and rendered",
+      "pass": true,
+      "detail": "KasirSendiri\nKasir\nStok\nOpname\nTransfer\nPiutang\nFraud\nPelanggan\nRetur\nRetur Admin\nPengguna\nPeran\nKebijakan\nPerangkat\nPersetujuan\nAudit\nAkuntansi\nBackup\nBukti\nQA Owner\n@qaowner\nbackoffice · perangkat dev_f559ea79-b43a-44e5-81a5-1ac6a04fe4e5 · utama\nGanti pengguna\nKeluar\nTransfer\nItem\nPilih item\nBUKU-38 — buku tulis 38 lembar\nSP-59 — rautan kenko besar SP-59\nDari\nutama\nKe\nutama\ncabang\ngudang\nQty\nNote\nCatat Transfer\nRef\tItem\tQty\tLane\tTanggal\tAktor\tKeterangan\n1/TR/UTM/1226\tSP-59\t0.000001\tutama → cabang\t2026-12-13 14:12\tusr_442f6659-de85-4c78-a4b2-8cbbb12616f3\t—"
+    },
+    {
+      "name": "admin create-user validation error visible",
+      "pass": true,
+      "detail": "Password minimal 12 karakter."
+    },
+    {
+      "name": "accounting reversed date filter error visible",
+      "pass": true,
+      "detail": "Input belum valid. Periksa isian, lalu coba lagi."
+    },
+    {
+      "name": "accounting journal report loads after reset",
+      "pass": true,
+      "detail": "KasirSendiri\nKasir\nStok\nOpname\nTransfer\nPiutang\nFraud\nPelanggan\nRetur\nRetur Admin\nPengguna\nPeran\nKebijakan\nPerangkat\nPersetujuan\nAudit\nAkuntansi\nBackup\nBukti\nQA Owner\n@qaowner\nbackoffice · perangkat dev_f559ea79-b43a-44e5-81a5-1ac6a04fe4e5 · utama\nGanti pengguna\nKeluar\nLaporan akuntansi\n\nAngka dibaca dari jurnal immutable server sebagai minor unit exact. HPP tampil hanya bila admin/owner memberi izin inventory.cost.read.\n\nExport CSV\nPrint\nJurnal\nBuku besar\nNeraca saldo\nLaba rugi\nNeraca\nArus kas\nPosisi kas/bank\nValuasi persediaan\nAging clearing\nDari\nSampai\nLokasi\nSemua yang diizinkan\nutama\ncabang\ngudang\nTerapkan filter\nReset\nDaftar jurnal\n\nMemuat jurnal…\n\nPilih jurnal untuk melihat baris, dimensi, actor, dan rantai reversal.\n\nPengecualian selisih kas\nSesi kas\tLokasi\tEkspektasi\tHitung\tSelisih\tDitutup\tAksi\n1\t1\tRp107.000,00\tRp107.000,00\tRp0,00\t2026-12-13 13:44\tPutuskan"
+    }
+  ],
+  "screenshots": [
+    "screenshots\\auth-login-shell-desktop.png",
+    "screenshots\\auth-login-shell-mobile.png",
+    "screenshots\\auth-login-error-desktop.png",
+    "screenshots\\auth-login-error-mobile.png",
+    "screenshots\\pos-scan-error-desktop.png",
+    "screenshots\\pos-scan-error-mobile.png",
+    "screenshots\\pos-qty-scale-error-desktop.png",
+    "screenshots\\pos-qty-scale-error-mobile.png",
+    "screenshots\\pos-exact-line-keyboard-desktop.png",
+    "screenshots\\pos-exact-line-keyboard-mobile.png",
+    "screenshots\\piutang-reminder-populated-desktop.png",
+    "screenshots\\piutang-reminder-populated-mobile.png",
+    "screenshots\\fraud-populated-desktop.png",
+    "screenshots\\fraud-populated-mobile.png",
+    "screenshots\\fraud-detail-selected-desktop.png",
+    "screenshots\\fraud-detail-selected-mobile.png",
+    "screenshots\\stock-populated-desktop.png",
+    "screenshots\\stock-populated-mobile.png",
+    "screenshots\\stock-card-drilldown-desktop.png",
+    "screenshots\\stock-card-drilldown-mobile.png",
+    "screenshots\\transfer-qty-scale-error-desktop.png",
+    "screenshots\\transfer-qty-scale-error-mobile.png",
+    "screenshots\\transfer-exact-success-desktop.png",
+    "screenshots\\transfer-exact-success-mobile.png",
+    "screenshots\\admin-users-validation-error-desktop.png",
+    "screenshots\\admin-users-validation-error-mobile.png",
+    "screenshots\\accounting-filter-error-desktop.png",
+    "screenshots\\accounting-filter-error-mobile.png",
+    "screenshots\\accounting-journal-populated-desktop.png",
+    "screenshots\\accounting-journal-populated-mobile.png"
+  ],
+  "posKeyboardTabTrace": [
+    "input:|outline=solid/3px|shadow=none",
+    "button:Tambah|outline=solid/3px|shadow=none",
+    "div:KodeItemQtyHargaDiskon %Subtotal|outline=solid/3px|shadow=none",
+    "div:KanalBank / SettlementNominalTunai—QRISPilih bankSinarmasTra|outline=solid/3px|shadow=none",
+    "input:|outline=solid/3px|shadow=none",
+    "select:Pilih bankSinarmas|outline=solid/3px|shadow=none",
+    "input:|outline=solid/3px|shadow=none",
+    "select:Pilih bankSinarmas|outline=solid/3px|shadow=none",
+    "input:|outline=solid/3px|shadow=none",
+    "input:|outline=solid/3px|shadow=none"
+  ],
+  "finishedAt": "2026-12-13T14:12:55.421Z"
+}

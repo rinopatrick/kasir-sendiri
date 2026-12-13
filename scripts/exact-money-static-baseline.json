@@ -179,17 +179,6 @@
     },
     {
       "rule": "no-implicit-factor-100",
-      "path": "src/fraud/policy.ts",
-      "fingerprint": "e9955cb0ea0dbab4d8db76e5bef8e5f493abda1e",
-      "snippet": "return moneyMinorFromUnits(BigInt(value) * 100n);",
-      "owner": "Patrick",
-      "reason": "fraud policy integer-rupiah input conversion to minor; antifraud lane provenance audit per v18 addendum, not to be extended",
-      "issue": "EM transitional exact-money migration",
-      "expiresOn": "2027-03-08",
-      "createdOn": "2026-12-08"
-    },
-    {
-      "rule": "no-implicit-factor-100",
       "path": "src/payments.ts",
       "fingerprint": "1e9b6b2b93d58c784a8c5dea072dcd96b58263b1",
       "snippet": "const effectiveUnitPrice = line.unitPrice * (1 - discountPercent / 100);",

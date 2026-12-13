@@ -4,29 +4,18 @@ import { runExactMoneyEm7Migration } from '../../src/db/exact-money-em7-migratio
 import { runExactMoneyEm8Migration } from '../../src/db/exact-money-credit-policy-migration.ts';
 import { activateExactMoneyAuthority, runExactMoneyEm9CutoverMigration } from '../../src/db/exact-money-em9-cutover.ts';
 import { executeExactMoneyEm10Retirement, executeExactMoneyEm10RetirementInMemoryForNodeTest, runExactMoneyEm10RetirementMigration } from '../../src/db/exact-money-em10-retirement.ts';
-import { seedEm7CanonicalExecutionEvidence } from './exact-money-em7-execution-evidence.ts';
+import { seedEm6CanonicalExecutionEvidence, seedEm7CanonicalExecutionEvidence } from './exact-money-em7-execution-evidence.ts';
 import { EM10_EXTRA_ARTIFACTS, EM8_EXTRA_ARTIFACTS, seedCanonicalExecutionEvidence } from './exact-money-em8-em10-execution-evidence.ts';
 
 const H = (hex: string) => hex.repeat(64 / hex.length);
-const COMMON = {
-  semanticSnapshotHash: H('a'), maintenanceWindowAttestationHash: H('b'), stoppedProcessListHash: H('c'),
-  twoProcessWriterRehearsalHash: H('d'), continuityProcedureHash: H('e'), ownerDowntimeAcceptanceHash: H('f'),
-  serialIntegrationLockHash: H('0'),
-} as const;
-
-function seedLegacyEm6Evidence(db: DatabaseSync, installationId: string, backupId: string, verificationId: number) {
-  db.prepare('INSERT OR IGNORE INTO installation_identity(id,installation_id) VALUES (1,?)').run(installationId);
-  db.prepare(`INSERT INTO backup_inventory(id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    backupId, installationId, '2026-01-05T00:00:00.000Z', 'em0-owner', 'pre_update', 'verified', 'test', '19', 'pre.sqlite', H('1'), 1, '{}', 'manifest.json', H('2'), 'verified',
-  );
-  db.prepare(`INSERT INTO backup_verifications(id,backup_id,verified_at,actor_user_id,verification_kind,integrity_ok,foreign_key_ok,installation_match,schema_version,semantic_counts_json,result)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(verificationId, backupId, '2026-01-05T00:00:00.000Z', 'em0-owner', 'restore_file_drill', 1, 1, 1, 19, '{}', 'pass');
-  return { verifiedBackupId: backupId, restoreDrillVerificationId: verificationId, ...COMMON };
-}
 
 export function migrateThroughEm6(db: DatabaseSync, installationId: string, prefix: string, verificationId: number): { em6ReportHash: string } {
-  runExactMoneyEm6Migration(db, { actor: 'em6-test', process: 'node-test', preconditions: seedLegacyEm6Evidence(db, installationId, `${prefix}-em6-backup`, verificationId) });
+  const evidence = seedEm6CanonicalExecutionEvidence(db, installationId, 'em6-test', 'node-test', `${prefix}-em6-backup`, verificationId);
+  try {
+    runExactMoneyEm6Migration(db, { actor: 'em6-test', process: 'node-test', preconditions: evidence.evidence });
+  } finally {
+    evidence.cleanup();
+  }
   const em6 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string };
   return { em6ReportHash: em6.report_hash };
 }

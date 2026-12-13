@@ -1,13 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { openDurableKasirDatabase } from '../src/db/durability.ts';
-import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
 import { generateExactMoneyOperatorEvidence } from '../src/db/exact-money-operator-entrypoint.ts';
 import { createExactMoneyFixtureDatabaseFile } from './helpers/exact-money-pre-migration-fixture.ts';
 
@@ -53,6 +51,7 @@ function generateEvidence(input: {
   dir: string;
   slice: 'em6' | 'em7' | 'em8' | 'em9' | 'em10';
   process?: string;
+  approvedBy?: string;
 }) {
   const executionWindow = windowNow(`${input.slice}-two-cli-window`);
   return generateExactMoneyOperatorEvidence({
@@ -64,7 +63,7 @@ function generateEvidence(input: {
     actor: ownerActor,
     process: input.process ?? 'exact-money-operator-cli',
     executionWindow,
-    ownerApproval: { approvedBy: ownerActor.userId, decisionRef: `owner-two-cli-${input.slice}` },
+    ownerApproval: { approvedBy: input.approvedBy ?? ownerActor.userId, decisionRef: `owner-two-cli-${input.slice}` },
     clock: new LogicalClock(Date.now() - 10 * 60_000),
   });
 }
@@ -74,18 +73,14 @@ function runMigrationCli(args: readonly string[]) {
 }
 
 function prepareSchema901(dbPath: string, dir: string): string {
-  const em6Evidence = generateEvidence({ dbPath, dir, slice: 'em6' });
-  const handle = openDurableKasirDatabase(dbPath);
-  try {
-    const report = runExactMoneyEm6Migration(handle.db, {
-      actor: ownerActor.userId,
-      process: 'exact-money-production-migration-cli',
-      preconditions: em6Evidence.em6Preconditions as never,
-    });
-    return report.checksum;
-  } finally {
-    handle.close();
-  }
+  generateEvidence({ dbPath, dir, slice: 'em6' });
+  const migrated = runMigrationCli([
+    '--step', 'em6-migrate',
+    '--db', dbPath,
+    '--artifact-root', join(dir, 'artifacts-em6'),
+  ]);
+  assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
+  return (JSON.parse(migrated.stdout) as { reportHash: string }).reportHash;
 }
 
 test('packaged migration CLI consumes genuine evidence-CLI artifacts owned by the same owner installation window', () => {
@@ -113,6 +108,30 @@ test('packaged migration CLI consumes genuine evidence-CLI artifacts owned by th
 });
 
 
+
+test('packaged migration CLI accepts downtime approval by a distinct active owner', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-distinct-approver-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    addActiveOwner(dbPath, 'approving-owner');
+    generateEvidence({ dbPath, dir, slice: 'em7', approvedBy: 'approving-owner' });
+
+    const migrated = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', join(dir, 'artifacts-em7'),
+      '--predecessor-hash', em6ReportHash,
+    ]);
+
+    assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
+    assert.equal(schemaVersionOf(dbPath), 902);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
 test('packaged migration CLI rejects artifact lock ownership forged as the migration executor process', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-process-forgery-'));
   const dbPath = join(dir, 'production.sqlite');
@@ -136,6 +155,51 @@ test('packaged migration CLI rejects artifact lock ownership forged as the migra
   }
 });
 
+
+
+function rewriteExecutionWindowEverywhere(artifactRoot: string, window: { id: string; startedAt: string; endsAt: string }): void {
+  for (const file of readdirSync(artifactRoot).filter((name) => name.endsWith('.json'))) {
+    const path = join(artifactRoot, file);
+    const artifact = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+    artifact.executionWindow = window;
+    const body = artifact.body as Record<string, unknown> | undefined;
+    if (body !== undefined) {
+      if (body.window !== undefined) body.window = window;
+      if (body.windowId !== undefined) body.windowId = window.id;
+    }
+    writeFileSync(path, `${JSON.stringify(artifact, null, 2)}
+`, 'utf8');
+  }
+}
+
+test('packaged migration CLI rejects a consistently forged execution window before any migration DDL', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-window-forgery-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    generateEvidence({ dbPath, dir, slice: 'em7' });
+    const now = Date.now();
+    rewriteExecutionWindowEverywhere(join(dir, 'artifacts-em7'), {
+      id: 'FORGED-WINDOW-R11',
+      startedAt: new Date(now - 2 * 60 * 60_000).toISOString(),
+      endsAt: new Date(now + 2 * 60 * 60_000).toISOString(),
+    });
+
+    const rejected = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', join(dir, 'artifacts-em7'),
+      '--predecessor-hash', em6ReportHash,
+    ]);
+
+    assert.notEqual(rejected.status, 0, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stderr, /trusted|anchor|window|artifact/i);
+    assert.equal(schemaVersionOf(dbPath), 901);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
 
 function rewriteSerialLockActor(artifactRoot: string, actor: string): void {
   const path = join(artifactRoot, 'serial_integration_lock.json');
@@ -170,6 +234,80 @@ function migrationCliArgs(dbPath: string, artifactRoot: string, predecessorHash:
     '--predecessor-hash', predecessorHash,
   ];
 }
+
+
+function addActiveOwner(dbPath: string, userId: string): void {
+  const db = new DatabaseSync(dbPath);
+  try {
+    const role = db.prepare("SELECT id FROM auth_roles WHERE key='owner'").get() as { id: string };
+    db.prepare(`INSERT INTO auth_users(id,username,display_name,status,password_verifier,location_scope_mode,auth_version)
+      VALUES (?,?,?,'active','fixture-verifier','all',1)`).run(userId, userId, `${userId} fixture owner`);
+    db.prepare('INSERT INTO auth_user_roles(user_id,role_id,assigned_by) VALUES (?,?,?)').run(userId, role.id, ownerActor.userId);
+    db.prepare(`INSERT INTO auth_devices(id,name,type,location_id,status,secret_hash,enrolled_by)
+      VALUES (?,'probe owner device','backoffice',NULL,'active','fixture-secret',?)`).run(`${userId}-device`, ownerActor.userId);
+    db.prepare(`INSERT INTO auth_sessions(id,user_id,device_id,token_hash,csrf_hash,auth_version,credential_kind,expires_at,idle_expires_at)
+      VALUES (?,?,?,'probe-token','probe-csrf',1,'password','2099-01-01T00:00:00.000Z','2099-01-01T00:00:00.000Z')`).run(`${userId}-session`, userId, `${userId}-device`);
+  } finally {
+    db.close();
+  }
+}
+
+function rewriteOwnerAcceptedBy(artifactRoot: string, acceptedBy: string): void {
+  const path = join(artifactRoot, 'owner_downtime_acceptance.json');
+  const artifact = JSON.parse(readFileSync(path, 'utf8')) as { body?: { acceptedBy?: unknown } };
+  artifact.body!.acceptedBy = acceptedBy;
+  writeFileSync(path, `${JSON.stringify(artifact, null, 2)}
+`, 'utf8');
+}
+
+test('packaged migration CLI rejects artifact rebound to another active owner before any migration DDL', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-owner-rebind-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    generateEvidence({ dbPath, dir, slice: 'em7' });
+    addActiveOwner(dbPath, 'probe-second-owner');
+    rewriteSerialLockActor(join(dir, 'artifacts-em7'), 'probe-second-owner');
+
+    const rejected = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', join(dir, 'artifacts-em7'),
+      '--predecessor-hash', em6ReportHash,
+    ]);
+
+    assert.notEqual(rejected.status, 0, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stderr, /trust anchor|trusted manifest|owner|actor/i);
+    assert.equal(schemaVersionOf(dbPath), 901);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('packaged migration CLI rejects owner acceptance rebound to a non-owner before any migration DDL', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-acceptedby-forgery-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    generateEvidence({ dbPath, dir, slice: 'em7' });
+    rewriteOwnerAcceptedBy(join(dir, 'artifacts-em7'), 'not-an-owner');
+
+    const rejected = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', join(dir, 'artifacts-em7'),
+      '--predecessor-hash', em6ReportHash,
+    ]);
+
+    assert.notEqual(rejected.status, 0, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stderr, /trust anchor|trusted manifest|owner/i);
+    assert.equal(schemaVersionOf(dbPath), 901);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
 
 test('packaged migration CLI rejects a cross-owner artifact before any migration DDL', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-cross-owner-'));

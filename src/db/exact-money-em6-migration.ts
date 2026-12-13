@@ -13,6 +13,9 @@ import {
   sqliteInput,
 } from './exact-money-conversion.ts';
 import { applyMigrations } from './schema.ts';
+import { validateExactMoneyExecutionArtifacts } from './exact-money-precondition-artifacts.ts';
+import type { ExactMoneyCanonicalEvidence, ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
+import { applicationVersion } from '../lib/app-meta.ts';
 
 export const EXACT_MONEY_EM6_SCHEMA_VERSION = 901;
 export const EXACT_MONEY_EM6_LABEL = 'v901-exact-money-em6-lane-local';
@@ -342,23 +345,45 @@ function insertCashSessionStaging(db: DatabaseSync, index: Map<string, WorkRow>)
   }
 }
 
-const EVIDENCE_HASH_KEYS = [
-  'semanticSnapshotHash','maintenanceWindowAttestationHash','stoppedProcessListHash','twoProcessWriterRehearsalHash',
-  'continuityProcedureHash','ownerDowntimeAcceptanceHash','serialIntegrationLockHash',
-] as const;
-
-function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm6PreconditionEvidence | undefined): string {
+function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm6PreconditionEvidence | undefined, input: {
+  readonly actor: string;
+  readonly process: string;
+  readonly schemaVersion: number;
+}): string {
   if (evidence === undefined) throw new Error('EM-6 D7/D8 precondition evidence is required before any destructive-schema DDL');
-  for (const key of EVIDENCE_HASH_KEYS) {
-    if (!/^[a-f0-9]{64}$/.test(evidence[key])) throw new Error(`EM-6 precondition evidence ${key} must be a sha256 hex artifact hash`);
-  }
-  const backup = db.prepare("SELECT status, authenticity_status FROM backup_inventory WHERE id=?").get(evidence.verifiedBackupId) as { status: string; authenticity_status: string } | undefined;
+  const installation = db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
+  if (!installation?.installation_id) throw new Error('EM-6 D7/D8 precondition failed: installation identity is missing');
+  const backup = db.prepare('SELECT installation_id, created_at, status, authenticity_status, schema_version, app_version FROM backup_inventory WHERE id=?').get(evidence.verifiedBackupId) as
+    { installation_id: string; created_at: string; status: string; authenticity_status: string; schema_version: number; app_version: string } | undefined;
   if (!backup || backup.status !== 'verified' || backup.authenticity_status !== 'verified') {
     throw new Error('EM-6 D8 precondition failed: verified authentic pre-slice backup evidence is missing');
   }
-  const drill = db.prepare("SELECT result FROM backup_verifications WHERE id=? AND backup_id=? AND verification_kind='restore_file_drill'").get(evidence.restoreDrillVerificationId, evidence.verifiedBackupId) as { result: string } | undefined;
+  if (backup.installation_id !== installation.installation_id) throw new Error('EM-6 D8 precondition failed: backup evidence is not installation-bound');
+  if (backup.schema_version !== input.schemaVersion || backup.app_version !== applicationVersion()) {
+    throw new Error('EM-6 D8 precondition failed: backup evidence is not schema/app-bound to this migration');
+  }
+  const drill = db.prepare("SELECT verified_at, result, integrity_ok, foreign_key_ok, installation_match, schema_version, app_version FROM backup_verifications WHERE id=? AND backup_id=? AND verification_kind='restore_file_drill'").get(evidence.restoreDrillVerificationId, evidence.verifiedBackupId) as
+    { verified_at: string; result: string; integrity_ok: number; foreign_key_ok: number; installation_match: number; schema_version: number; app_version: string } | undefined;
   if (!drill || drill.result !== 'pass') throw new Error('EM-6 D8 precondition failed: passing restore-file drill evidence is missing');
-  return sha256Canonical(evidence);
+  if (drill.integrity_ok !== 1 || drill.foreign_key_ok !== 1 || drill.installation_match !== 1) {
+    throw new Error('EM-6 D8 precondition failed: restore-file drill evidence is not a valid installation-bound pass');
+  }
+  if (drill.schema_version !== input.schemaVersion || drill.app_version !== backup.app_version) {
+    throw new Error('EM-6 D8 precondition failed: restore-file drill evidence is not schema/app-bound to this migration');
+  }
+  return validateExactMoneyExecutionArtifacts(db, {
+    actor: input.actor,
+    process: input.process,
+    installationId: installation.installation_id,
+    schemaVersion: input.schemaVersion,
+    appVersion: backup.app_version,
+    backupId: evidence.verifiedBackupId,
+    backupCreatedAt: backup.created_at,
+    restoreDrillVerificationId: evidence.restoreDrillVerificationId,
+    drillVerifiedAt: drill.verified_at,
+    executionWindow: evidence.executionWindow,
+    artifacts: evidence.artifacts,
+  }).preconditionEvidenceHash;
 }
 
 function stagingCoverage(db: DatabaseSync): ExactMoneyEm6Report['stagingCounts'] {
@@ -409,7 +434,7 @@ function insertReportEvidence(db: DatabaseSync, report: ExactMoneyEm6Report, col
 
 function applyExactMoneyEm6(db: DatabaseSync, actor: string, processName: string, evidence: ExactMoneyEm6PreconditionEvidence | undefined): ExactMoneyEm6Report {
   const before = userVersion(db);
-  const preconditionEvidenceHash = validatePreconditions(db, evidence);
+  const preconditionEvidenceHash = validatePreconditions(db, evidence, { actor, process: processName, schemaVersion: before });
   const columns = scanAllColumns(db).map((column) => column.spec.table === 'cash_sessions'
     ? { ...column, spec: { ...column.spec, mutable: false }, report: { ...column.report, mutable: false } }
     : column);
@@ -456,17 +481,7 @@ function applyExactMoneyEm6(db: DatabaseSync, actor: string, processName: string
   return report;
 }
 
-export interface ExactMoneyEm6PreconditionEvidence {
-  readonly verifiedBackupId: string;
-  readonly restoreDrillVerificationId: number;
-  readonly semanticSnapshotHash: string;
-  readonly maintenanceWindowAttestationHash: string;
-  readonly stoppedProcessListHash: string;
-  readonly twoProcessWriterRehearsalHash: string;
-  readonly continuityProcedureHash: string;
-  readonly ownerDowntimeAcceptanceHash: string;
-  readonly serialIntegrationLockHash: string;
-}
+export type ExactMoneyEm6PreconditionEvidence = ExactMoneyCanonicalEvidence<ExactMoneyCoreExecutionArtifacts>;
 
 export interface RunExactMoneyEm6Options {
   readonly actor?: string;

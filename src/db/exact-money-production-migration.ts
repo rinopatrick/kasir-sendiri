@@ -13,6 +13,7 @@ import { EXACT_MONEY_EM9_SCHEMA_VERSION, activateExactMoneyAuthority, runExactMo
 import { executeExactMoneyEm10Retirement, runExactMoneyEm10RetirementMigration } from './exact-money-em10-retirement.ts';
 import type { ExactMoneyArtifactReference, ExactMoneyExecutionWindow } from './exact-money-precondition-artifacts.ts';
 import type { ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
+import { assertExactMoneyEvidenceTrustAnchor } from './exact-money-trust-anchor.ts';
 
 type Row = Record<string, unknown>;
 type ArtifactMap = ExactMoneyCoreExecutionArtifacts & Record<string, ExactMoneyArtifactReference | undefined>;
@@ -160,6 +161,16 @@ function loadProductionEvidenceBoundary(db: ProductionDatabase, args: readonly s
   if (!Number.isFinite(backupCreatedAt) || backupCreatedAt < windowMs.startedAt || backupCreatedAt > windowMs.endsAt) fail('artifact-bound backup was not created inside the execution window');
   if (!Number.isFinite(drillVerifiedAt) || drillVerifiedAt < windowMs.startedAt || drillVerifiedAt > windowMs.endsAt) fail('artifact-bound restore drill was not verified inside the execution window');
   if (drillVerifiedAt < backupCreatedAt) fail('artifact-bound restore drill is not fresh for the verified backup');
+
+  assertExactMoneyEvidenceTrustAnchor(db, {
+    backupId: verifiedBackupId,
+    installationId: installation.installation_id,
+    schemaVersion: artifactSchemaVersion,
+    restoreDrillVerificationId: Number(drillRow.id),
+    executionWindow: window,
+    actor,
+    artifacts,
+  });
 
   return {
     artifacts,
@@ -327,17 +338,7 @@ export function runExactMoneyProductionMigrationCli(args: readonly string[]): vo
       const report = runExactMoneyEm6Migration(handle.db, {
         actor,
         process: processName,
-        preconditions: {
-          verifiedBackupId: evidence.verifiedBackupId,
-          restoreDrillVerificationId: evidence.restoreDrillVerificationId,
-          semanticSnapshotHash: artifacts.semanticSnapshot.sha256,
-          maintenanceWindowAttestationHash: artifacts.maintenanceWindowAttestation.sha256,
-          stoppedProcessListHash: artifacts.stoppedProcessList.sha256,
-          twoProcessWriterRehearsalHash: artifacts.twoProcessWriterRehearsal.sha256,
-          continuityProcedureHash: artifacts.continuityProcedure.sha256,
-          ownerDowntimeAcceptanceHash: artifacts.ownerDowntimeAcceptance.sha256,
-          serialIntegrationLockHash: artifacts.serialIntegrationLock.sha256,
-        },
+        preconditions: evidence,
       });
       printAndClose({ step, reportHash: report.checksum, reportStatus: report.status, foreignKeyCheckPassed: report.foreignKeyCheckPassed, rejectedRows: report.rejectedRows });
     } else if (step === 'em7-migrate') {

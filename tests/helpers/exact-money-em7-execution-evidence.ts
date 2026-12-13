@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EXACT_MONEY_EM6_SCHEMA_VERSION } from '../../src/db/exact-money-em6-migration.ts';
+import { SCHEMA_VERSION } from '../../src/db/schema.ts';
 import type { ExactMoneyEm7PreconditionEvidence } from '../../src/db/exact-money-em7-migration.ts';
 import { buildExactMoneySemanticSnapshot } from '../../src/lib/exact-money-semantic-snapshot.ts';
 import { applicationVersion } from '../../src/lib/app-meta.ts';
@@ -52,6 +53,24 @@ function writeCanonicalEm7Artifact(root: string, input: {
   return { path, sha256: createHash('sha256').update(bytes, 'utf8').digest('hex') };
 }
 
+
+export function seedEm6CanonicalExecutionEvidence(db: DatabaseSync, installationId = 'em6-install', actor = 'em6-test', process = 'node-test', backupId = 'em6-backup', verificationId = 41): Em7ExecutionEvidenceSeed {
+  return seedEm7CanonicalExecutionEvidence(db, [], installationId, actor, process, backupId, verificationId, SCHEMA_VERSION);
+}
+
+function ensureActiveOwner(db: DatabaseSync, actor: string): void {
+  const existing = db.prepare('SELECT id, status FROM auth_users WHERE id=?').get(actor) as { id: string; status: string } | undefined;
+  if (existing === undefined) {
+    db.prepare(`INSERT INTO auth_users(id,username,display_name,status,password_verifier,location_scope_mode,auth_version)
+      VALUES (?,?,?,'active','fixture-verifier','all',1)`).run(actor, actor, `${actor} fixture owner`);
+  } else if (existing.status !== 'active') {
+    throw new Error(`canonical evidence fixture actor ${actor} is not active`);
+  }
+  const role = db.prepare("SELECT id FROM auth_roles WHERE key='owner' AND active=1").get() as { id: string } | undefined;
+  if (role === undefined) throw new Error('canonical evidence fixture requires an active owner role');
+  db.prepare('INSERT OR IGNORE INTO auth_user_roles(user_id,role_id,assigned_by) VALUES (?,?,?)').run(actor, role.id, actor);
+}
+
 export function seedEm7CanonicalExecutionEvidence(db: DatabaseSync, corrections: Array<Record<string, unknown>> = [], installationId = 'em7-install', actor = 'em7-test', process = 'node-test', backupId = 'em7-backup', verificationId = 42, schemaVersion = EXACT_MONEY_EM6_SCHEMA_VERSION): Em7ExecutionEvidenceSeed {
   const root = mkdtempSync(join(tmpdir(), 'kasir-em7-preconditions-'));
   const now = Date.now();
@@ -66,6 +85,7 @@ export function seedEm7CanonicalExecutionEvidence(db: DatabaseSync, corrections:
   const lockAcquiredAt = iso(now - 15 * 60_000);
   const executionWindow = { id: 'em7-window-test', startedAt: iso(startedMs), endsAt: iso(endsMs) };
   const appVersion = applicationVersion();
+  ensureActiveOwner(db, actor);
   db.prepare("INSERT OR IGNORE INTO installation_identity(id,installation_id) VALUES (1,?)").run(installationId);
   db.prepare(`INSERT INTO backup_inventory(id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
@@ -89,6 +109,7 @@ export function seedEm7CanonicalExecutionEvidence(db: DatabaseSync, corrections:
     semanticSnapshot: artifact('semantic_snapshot', { capturedAt: semanticCapturedAt, snapshot: buildExactMoneySemanticSnapshot(db) }),
     maintenanceWindowAttestation: artifact('maintenance_window_attestation', {
       finalizedAt: sealedAt, window: executionWindow, ownerApproved: true, writerScopeComplete: true, serialIntegrationLockId: 'em7-lock-1',
+      approvedBy: actor, ownerDecisionRef: 'em7-owner-decision-test',
     }),
     stoppedProcessList: artifact('stopped_process_list', {
       firstObservedAt: firstProcessObservationAt, finalObservedAt: finalProcessObservationAt, idleObservationSeconds: 300,
@@ -101,7 +122,7 @@ export function seedEm7CanonicalExecutionEvidence(db: DatabaseSync, corrections:
       finalizedAt: sealedAt, restoreOnlyRollback: true, reverseSqlRollback: false, continuityReplayRequired: true,
     }),
     ownerDowntimeAcceptance: artifact('owner_downtime_acceptance', {
-      acceptedAt: sealedAt, acceptedBy: 'em0-owner', ownerAccepted: true, window: executionWindow,
+      acceptedAt: sealedAt, acceptedBy: actor, ownerAccepted: true, window: executionWindow, decisionRef: 'em7-owner-decision-test',
     }),
     serialIntegrationLock: artifact('serial_integration_lock', {
       acquiredAt: lockAcquiredAt, lockId: 'em7-lock-1', lockOwnerProcess: process, migrationActor: actor, singleWriter: true, windowId: executionWindow.id,

@@ -11,6 +11,7 @@ import { buildExactMoneySemanticSnapshot } from '../lib/exact-money-semantic-sna
 import { writeExactMoneyDrillEvidenceBundle, type ExactMoneyDrillArtifactPaths } from '../drill/exact-money-evidence.ts';
 import type { ExactMoneyArtifactReference, ExactMoneyExecutionWindow } from './exact-money-precondition-artifacts.ts';
 import type { ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
+import { exactMoneyArtifactHashManifest } from './exact-money-trust-anchor.ts';
 
 export type ExactMoneyOperatorSlice = 'em6' | 'em7' | 'em8' | 'em9' | 'em10';
 
@@ -47,14 +48,13 @@ export interface ExactMoneyOperatorEvidenceResult {
     readonly executionWindow: ExactMoneyExecutionWindow;
     readonly artifacts: ExactMoneyCoreExecutionArtifacts & Record<string, ExactMoneyArtifactReference>;
   };
-  readonly em6Preconditions?: Record<string, string | number>;
   readonly auditEventId: number;
   readonly serialIntegrationLockId: string;
 }
 
 export const EXACT_MONEY_OPERATOR_CLI_PROCESS = 'exact-money-operator-cli' as const;
 
-export const EXACT_MONEY_PROVENANCE_THREAT_MODEL = 'The generator marker is an anti-test-helper and anti-accidental-bypass provenance indicator inside the trusted same-host operator lane; it is not anti-forgery evidence and is intentionally not a signing/key-binding security boundary. Artifact trust instead comes from owner-bound execution, database-durable backup/restore evidence, byte hashes, execution-window binding, and the mandatory packaged production migration entrypoint gate.' as const;
+export const EXACT_MONEY_PROVENANCE_THREAT_MODEL = 'The generator marker is an anti-test-helper and anti-accidental-bypass provenance indicator inside the trusted same-host operator lane; it is not anti-forgery evidence and is intentionally not a signing/key-binding security boundary. Artifact trust instead comes from owner-bound execution, database-durable backup/restore evidence, byte hashes, execution-window binding, the immutable operator audit anchor that binds those artifact hashes to the operator-recorded window and owner identities, and the mandatory packaged production migration entrypoint gate. This detects post-sealing misuse or accidental artifact edits, but a host attacker able to rewrite both artifacts and database/audit remains outside this same-host trust boundary.' as const;
 
 const GENERATOR = {
   id: 'exact-money-operator-entrypoint',
@@ -455,7 +455,21 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
         objectType: 'exact_money_operator_evidence',
         objectId: backupId,
         outcome: 'success',
-        after: { slice: options.slice, installationId, schemaVersion, backupId, restoreDrillVerificationId, lockId, decisionRef, generator: GENERATOR.id },
+        after: {
+          formatVersion: 1,
+          slice: options.slice,
+          installationId,
+          schemaVersion,
+          backupId,
+          restoreDrillVerificationId,
+          lockId,
+          executionWindow: options.executionWindow,
+          migrationActor: options.actor.userId,
+          approvedBy,
+          decisionRef,
+          artifactHashes: exactMoneyArtifactHashManifest(artifacts),
+          generator: GENERATOR.id,
+        },
       });
       db.exec('COMMIT');
       committed = true;
@@ -470,17 +484,6 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
           executionWindow: options.executionWindow,
           artifacts,
         },
-        em6Preconditions: options.slice === 'em6' ? {
-          verifiedBackupId: backupId,
-          restoreDrillVerificationId,
-          semanticSnapshotHash: artifacts.semanticSnapshot.sha256,
-          maintenanceWindowAttestationHash: artifacts.maintenanceWindowAttestation.sha256,
-          stoppedProcessListHash: artifacts.stoppedProcessList.sha256,
-          twoProcessWriterRehearsalHash: artifacts.twoProcessWriterRehearsal.sha256,
-          continuityProcedureHash: artifacts.continuityProcedure.sha256,
-          ownerDowntimeAcceptanceHash: artifacts.ownerDowntimeAcceptance.sha256,
-          serialIntegrationLockHash: artifacts.serialIntegrationLock.sha256,
-        } : undefined,
         auditEventId,
         serialIntegrationLockId: lockId,
       };

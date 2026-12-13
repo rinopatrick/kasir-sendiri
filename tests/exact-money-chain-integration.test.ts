@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openDurableKasirDatabase } from '../src/db/durability.ts';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
-import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
+import { seedEm6CanonicalExecutionEvidence, seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
 import { EM10_EXTRA_ARTIFACTS, EM8_EXTRA_ARTIFACTS, seedCanonicalExecutionEvidence } from './helpers/exact-money-em8-em10-execution-evidence.ts';
 import type { ExactMoneyArtifactReference } from '../src/db/exact-money-precondition-artifacts.ts';
 import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
@@ -34,20 +34,6 @@ const COMMON = {
 
 function userVersion(db: DatabaseSync): number {
   return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
-}
-
-function seedBackupEvidence(db: DatabaseSync, prefix: string, verificationId: number) {
-  db.prepare("INSERT OR IGNORE INTO installation_identity(id,installation_id) VALUES (1,'chain-install')").run();
-  db.prepare(`INSERT INTO backup_inventory(id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-    `${prefix}-backup`, 'chain-install', '2026-01-08T00:00:00.000Z', 'em0-owner', 'pre_update', 'verified', 'test', '19',
-    'pre.sqlite', H('1'), 1, '{}', 'manifest.json', H('2'), 'verified',
-  );
-  db.prepare(`INSERT INTO backup_verifications(id,backup_id,verified_at,actor_user_id,verification_kind,integrity_ok,foreign_key_ok,installation_match,schema_version,semantic_counts_json,result)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(
-    verificationId, `${prefix}-backup`, '2026-01-08T00:00:00.000Z', 'em0-owner', 'restore_file_drill', 1, 1, 1, 19, '{}', 'pass',
-  );
-  return { verifiedBackupId: `${prefix}-backup`, restoreDrillVerificationId: verificationId, ...COMMON };
 }
 
 function mutatedArtifact(reference: ExactMoneyArtifactReference, label: string, mutate: (artifact: Record<string, unknown>) => void): ExactMoneyArtifactReference {
@@ -96,7 +82,14 @@ test('EM-6 through EM-10 execute sequentially on one file-backed database with c
   const db = handle.db;
   try {
     buildExactMoneyPreMigrationFixture(db);
-    runExactMoneyEm6Migration(db, { actor: 'em6-chain', process: 'node-test', preconditions: seedBackupEvidence(db, 'em6-chain', 861) });
+    {
+      const seeded = seedEm6CanonicalExecutionEvidence(db, 'chain-install', 'em6-chain', 'node-test', 'em6-chain-backup', 861);
+      try {
+        runExactMoneyEm6Migration(db, { actor: 'em6-chain', process: 'node-test', preconditions: seeded.evidence });
+      } finally {
+        seeded.cleanup();
+      }
+    }
     const em6 = db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string };
     const em7Evidence = seedEm7CanonicalExecutionEvidence(db, [], 'chain-install', 'em7-chain', 'node-test');
     try {

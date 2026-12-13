@@ -48,3 +48,15 @@ Ditolak. Walaupun bukan ownership, process akuisisi adalah provenance operasiona
 - Artifact cross-owner, cross-installation, wrong-window, wrong backup/schema/app, atau artifact yang mengaku diakuisisi process selain evidence CLI produksi tetap fail-closed.
 - Process string tidak boleh lagi diajarkan sebagai ownership identity di runbook. Operator tidak boleh mengedit artifact; evidence harus digenerate ulang melalui lane sah.
 - Artifacts bersifat window-bound dan tidak reusable; perubahan format/semantics artifact tidak perlu backward-compatible melintasi implementation upgrade karena evidence harus digenerate fresh pada maintenance window yang sama.
+
+
+## Addendum 2026-12 — R11 trust anchor dan batas anti-forgery
+
+Round 11 membuktikan bahwa internal consistency artifact saja circular: actor, owner approval, dan execution window semuanya dapat diganti konsisten di dalam artifact root. Karena itu production boundary sekarang mempunyai trust anchor independen di database yang dibuat sebelum migration:
+
+1. evidence CLI menulis immutable `audit_events` row `exact-money.operator_evidence.generate` untuk backup evidence yang sama;
+2. payload row tersebut mengikat installation, schema, backup/restore drill, execution window yang direkam operator, migration actor, owner approver, owner decision reference, dan manifest hash setiap file artifact;
+3. migration CLI membandingkan seluruh bytes artifact root terhadap manifest itu, membandingkan window artifact terhadap window anchor, dan memvalidasi migration actor dan owner approver sebagai owner aktif pada registry database;
+4. canonical validation juga mewajibkan `acceptedBy`/`approvedBy` owner aktif yang konsisten satu sama lain dan decision reference yang konsisten; approver boleh owner berbeda dari migration actor selama keduanya owner aktif.
+
+Ini menutup circular validation untuk misuse, kesalahan operasional, dan edit artifact setelah sealing: perubahan satu byte membuat artifact root tidak cocok dengan manifest durable. Batas threat model tetap eksplisit: ini **bukan** signature atau key-binding anti-forgery terhadap attacker yang sudah menguasai host dan dapat menulis baik artifact maupun database/audit sebelum migration, atau terhadap offline binary editing yang konsisten. Klaim proteksi hanya berlaku di dalam trusted same-host operator lane; custody backup eksternal tetap boundary recovery yang lebih kuat. Karena anchor berada di dalam database installation, clone byte-identical membawa anchor yang sama; evidence ini bukan replay protection global lintas clone dan clone harus diperlakukan sebagai restore/rollback custody yang sah atau incident.

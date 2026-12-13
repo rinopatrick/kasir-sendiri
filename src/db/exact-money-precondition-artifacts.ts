@@ -48,6 +48,14 @@ function sameWindow(value: unknown, expected: ExactMoneyExecutionWindow, label: 
   const row = obj(value, label);
   if (row.id !== expected.id || row.startedAt !== expected.startedAt || row.endsAt !== expected.endsAt) bad(`${label} does not match the approved execution window exactly`);
 }
+
+function assertActiveOwner(db: DatabaseSync, userId: string, label: string): void {
+  const row = db.prepare(`SELECT 1 AS found FROM auth_users u
+    JOIN auth_user_roles ur ON ur.user_id=u.id JOIN auth_roles r ON r.id=ur.role_id
+    WHERE u.id=? AND u.status='active' AND r.key='owner' AND r.active=1`).get(userId);
+  if (row === undefined) bad(`${label} is not an active owner in this installation`);
+}
+
 function minor(value: unknown, label: string): string {
   const out = str(value, label);
   if (!/^(0|[1-9][0-9]*)$/.test(out)) bad(`${label} must be a canonical non-negative integer string`);
@@ -99,7 +107,7 @@ export function validateExactMoneyExecutionArtifacts(db: DatabaseSync, input: {
     readonly continuityProcedure?:ExactMoneyArtifactReference; readonly ownerDowntimeAcceptance?:ExactMoneyArtifactReference;
     readonly serialIntegrationLock?:ExactMoneyArtifactReference; readonly saleSplitOwnerCorrections?:ExactMoneyArtifactReference;
   };
-  readonly em6ReportHash:string;
+  readonly em6ReportHash?:string;
 }): ValidatedExactMoneyExecutionArtifacts {
   if (!input.executionWindow?.id?.trim()) bad('executionWindow.id is required');
   const start = time(input.executionWindow.startedAt, 'executionWindow.startedAt');
@@ -113,6 +121,7 @@ export function validateExactMoneyExecutionArtifacts(db: DatabaseSync, input: {
   inside(backupMs, w, 'fresh backup created_at');
   inside(drillMs, w, 'restore drill verified_at');
   if (drillMs < backupMs) bad('restore drill is not fresh for the verified backup');
+  assertActiveOwner(db, input.actor, 'migration actor');
   const b: Binding = {...input, start, end, drillMs, nowMs};
   const semantic = artifact(input.artifacts?.semanticSnapshot, 'semantic_snapshot', b);
   const maintenance = artifact(input.artifacts?.maintenanceWindowAttestation, 'maintenance_window_attestation', b);
@@ -137,12 +146,20 @@ export function validateExactMoneyExecutionArtifacts(db: DatabaseSync, input: {
   sameWindow(maintenance.body.window, input.executionWindow, 'maintenance window attestation window');
   if (maintenance.body.ownerApproved !== true || maintenance.body.writerScopeComplete !== true) bad('maintenance window attestation is not owner-approved and writer-scope complete');
   inside(time(maintenance.body.finalizedAt, 'maintenance attestation finalizedAt'), w, 'maintenance attestation finalizedAt');
+  const maintenanceApprovedBy = str(maintenance.body.approvedBy, 'maintenance window attestation approvedBy');
+  assertActiveOwner(db, maintenanceApprovedBy, 'maintenance window attestation approvedBy');
+  const maintenanceDecisionRef = str(maintenance.body.ownerDecisionRef, 'maintenance window attestation ownerDecisionRef');
   const lockId = str(maintenance.body.serialIntegrationLockId, 'maintenance serial integration lock id');
   if (continuity.body.restoreOnlyRollback !== true || continuity.body.reverseSqlRollback !== false || continuity.body.continuityReplayRequired !== true) bad('continuity procedure does not prove restore-only rollback and replay posture');
   inside(time(continuity.body.finalizedAt, 'continuity procedure finalizedAt'), w, 'continuity procedure finalizedAt');
   sameWindow(owner.body.window, input.executionWindow, 'owner downtime acceptance window');
   if (owner.body.ownerAccepted !== true) bad('owner downtime acceptance is not affirmative');
-  str(owner.body.acceptedBy, 'owner downtime acceptance acceptedBy');
+  const acceptedBy = str(owner.body.acceptedBy, 'owner downtime acceptance acceptedBy');
+  assertActiveOwner(db, acceptedBy, 'owner downtime acceptance acceptedBy');
+  if (acceptedBy !== maintenanceApprovedBy) bad('owner downtime acceptance owner does not match the maintenance window approver');
+  if (str(owner.body.decisionRef, 'owner downtime acceptance decisionRef') !== maintenanceDecisionRef) {
+    bad('owner downtime acceptance decision reference does not match the maintenance window attestation');
+  }
   inside(time(owner.body.acceptedAt, 'owner downtime acceptedAt'), w, 'owner downtime acceptedAt');
   if (lock.body.migrationActor !== input.actor) bad('serial integration lock is not owned by this owner actor');
   if (typeof lock.body.lockOwnerProcess !== 'string' || lock.body.lockOwnerProcess.trim().length === 0) bad('serial integration lock does not identify its evidence acquisition process');
@@ -178,7 +195,8 @@ export function validateExactMoneyExecutionArtifacts(db: DatabaseSync, input: {
     preconditionEvidenceHash: sha256Canonical({
       formatVersion:1, installationId:input.installationId, schemaVersion:input.schemaVersion, appVersion:input.appVersion,
       executionWindow:input.executionWindow, verifiedBackupId:input.backupId, backupCreatedAt:input.backupCreatedAt,
-      restoreDrillVerificationId:input.restoreDrillVerificationId, drillVerifiedAt:input.drillVerifiedAt, artifactHashes, em6ReportHash:input.em6ReportHash,
+      restoreDrillVerificationId:input.restoreDrillVerificationId, drillVerifiedAt:input.drillVerifiedAt, artifactHashes,
+      ...(input.em6ReportHash === undefined ? {} : { em6ReportHash:input.em6ReportHash }),
     }),
     ownerSplitCorrections,
   };

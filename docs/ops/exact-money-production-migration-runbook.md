@@ -157,7 +157,7 @@ $ArtifactRootEm10 = Join-Path $Ops "artifacts-em10"
 $BackupRoot = Join-Path $Ops "backup"
 $ScratchRoot = Join-Path $Ops "scratch"
 $ActorUserId = "OWNER_USER_ID_DARI_DATABASE"
-$ApprovedBy = "NAMA_OWNER_ATAU_WITNESS"
+$ApprovedBy = "OWNER_USER_ID_APPROVER_DARI_DATABASE"
 $OwnerDecisionRef = "DECISION-REF-OWNER"
 $WindowId = "MW-YYYYMMDD-01"
 $WindowStartedAt = "2026-01-01T00:00:00.000Z"
@@ -178,7 +178,8 @@ Aturan waktu dan artifact root:
 - jangan memakai timestamp masa lalu/masa depan untuk mengelabui validator;
 - evidence generator melakukan observasi idle writer minimum 120 detik, jadi setiap evidence command dapat berjalan lebih dari dua menit;
 - setiap slice harus memakai artifact root berbeda persis seperti variabel di atas; artifact file canonical memakai nama tetap dan ditulis immutable/no-overwrite, sehingga satu root tidak boleh dipakai ulang antar-slice;
-- `$PolicyMappingFile` dan `$ApprovalTransitionFile` harus JSON array owner-approved untuk input EM-8; keduanya bukan artifact yang boleh ditambal setelah evidence dibuat.
+- `$PolicyMappingFile` dan `$ApprovalTransitionFile` harus JSON array owner-approved untuk input EM-8; keduanya bukan artifact yang boleh ditambal setelah evidence dibuat;
+- `$ApprovedBy` harus berupa `auth_users.id` owner aktif, bukan display name atau label witness arbitrary. Approver boleh actor yang sama atau owner aktif berbeda, tetapi artifact akan mengikat identity tersebut dan migration memvalidasinya ulang.
 
 ### 6.2 Exact evidence CLI invocation per slice
 
@@ -407,8 +408,10 @@ Canonical validator memeriksa, antara lain:
 - semantic snapshot persis cocok dengan database live pre-rebuild dan di-order setelah writer stop serta sebelum backup;
 - two-process rehearsal pass dengan satu writer diizinkan dan writer kedua ditolak;
 - continuity procedure menyatakan rollback restore-only, tidak ada reverse SQL rollback, dan continuity replay wajib;
-- owner downtime acceptance affirmative;
+- owner downtime acceptance affirmative, `acceptedBy` adalah owner aktif yang sama dengan maintenance-window approver, dan owner decision reference konsisten dengan maintenance attestation; approver boleh owner berbeda dari migration actor selama keduanya owner aktif;
 - serial integration lock terikat pada actor, process, dan window;
+- execution window artifact cocok persis dengan maintenance window yang direkam operator pada immutable audit anchor di database;
+- seluruh bytes artifact cocok persis dengan manifest hash durable yang ditulis evidence CLI sebelum migration;
 - hash predecessor report/activation cocok dengan evidence durable yang benar.
 
 ### 8.3 Provenance gate production
@@ -417,9 +420,12 @@ Canonical validator memeriksa, antara lain:
 
 - ia mencegah test helper, fixture, atau copy artifact tanpa provenance dipakai tidak sengaja;
 - ia **bukan** signature anti-forgery dan tidak membuktikan artifact tidak dapat dimodifikasi oleh orang yang menguasai mesin;
-- trust utama tetap berasal dari owner-bound execution, backup/restore evidence durable, byte hash, binding execution window, binding owner/installation, provenance evidence-acquisition process, dan mandatory packaged migration entrypoint gate.
+- trust integrity artifact berasal dari immutable database audit anchor yang dibuat evidence CLI sebelum migration: anchor mencatat execution window yang direkam operator, migration actor/owner approver, owner decision reference, backup/restore drill binding, dan hash setiap file artifact. Migration CLI membandingkan seluruh artifact root terhadap anchor itu dan menolak perbedaan satu byte pun;
+- owner/window binding tidak lagi circular karena actor harus owner aktif pada registry database dan window artifact harus sama dengan window pada anchor database, bukan sekadar konsisten di dalam artifact root;
+- boundary ini menangkap misuse, accidental edit, dan artifact forgery setelah sealing, tetapi tetap bukan anti-forgery proof terhadap attacker yang sudah menguasai host dan dapat menulis artifact sekaligus database/audit sebelum migration atau melakukan offline binary editing secara konsisten;
+- anchor berada di dalam database installation itu sendiri, sehingga clone byte-identical database membawa anchor yang sama. Artifact evidence bukan replay protection global lintas clone; clone harus diperlakukan sebagai restore/rollback custody yang sah atau incident, bukan sebagai installation berbeda.
 
-Karena itu mengedit artifact secara manual tetap pemalsuan evidence walau file masih dapat dibaca JSON.
+Karena itu mengedit artifact secara manual tetap pemalsuan evidence walau file masih dapat dibaca JSON; file hasil edit akan ditolak karena tidak cocok dengan manifest anchor durable.
 
 Hal yang sama berlaku pada migration report database: immutable trigger mencegah update/delete melalui SQLite API dan validator menolak trigger yang hilang, inert, atau conditional, tetapi kontrol ini bukan bukti tamper-proof terhadap offline binary editing atau attacker yang dapat menulis ulang evidence secara konsisten. Report hash adalah attestation migration-time dan coherence checksum, bukan anti-forgery proof yang berdiri sendiri tanpa custody/backup artifact eksternal.
 
@@ -480,7 +486,7 @@ Rollback migration adalah **restore-only**:
 | Gate 3: quiet window | semua writer inventory lengkap, writer stop terbukti, observasi idle >=120 detik, zero remaining writers | proses POS/backup/restore/CLI atau SQLite writer lain masih aktif |
 | Gate 4: backup/restore | protected backup classification coherent, restore drill pass dalam window, byte hashes valid | backup `unsupported_schema`, `schema_number_only`, `not_lane_verified`, atau restore drill gagal |
 | Gate 5: drill hardware/software | empat drill pass, continuity replay proof lengkap, hardware power evidence owner ada | drill artifact hilang, tidak pass, bundle tidak terikat migration, atau hardware evidence belum ada |
-| Gate 6: artifact integrity | artifact provenance valid, hash cocok, owner/installation/window/evidence-acquisition/predecessor binding cocok, artifact root slice/control predecessor tepat | file hilang, hash mismatch, artifact lama, artifact beda slice/schema/window/owner/installation/process akuisisi, root control bukan predecessor package committed, atau actor control tidak cocok |
+| Gate 6: artifact integrity | artifact provenance valid, hash cocok dengan immutable database audit anchor, owner/installation/window/evidence-acquisition/predecessor binding cocok, artifact root slice/control predecessor tepat | file hilang, hash mismatch terhadap anchor, artifact lama, artifact beda slice/schema/window/owner/installation/process akuisisi, root control bukan predecessor package committed, atau actor control tidak cocok |
 | Gate 7: slice execution | step selesai atomic, report `pass`, FK clean, rejected rows zero, schema/report hash sesuai | error apa pun, report fail, invariant violation, rejected rows, atau schema tidak sesuai |
 | Gate 8: final operational state | schema 905, retirement marker `retired`, exact-only shape, smoke test pass, final protected backup dibuat | boot fail-closed, marker dorman/missing, shape masih legacy/dual-write, atau smoke test gagal |
 
@@ -503,6 +509,7 @@ Jangan mengklaim sukses hanya karena command exit 0. Evidence minimal:
 
 | Gejala/error | Arti current | Tindakan sah |
 |---|---|---|
+| `exact-money evidence trust anchor failed` | artifact root tidak cocok dengan immutable operator evidence anchor, window/actor tidak cocok dengan record database, atau anchor evidence tidak ada | STOP. Jangan patch artifact atau audit. Generate ulang evidence melalui lane sah pada window/approval yang benar. |
 | `serial integration lock is not owned by this owner actor` | migration actor bukan owner actor yang terikat pada artifact/window | STOP. Generate ulang evidence sebagai owner yang benar atau loginkan owner tersebut pada device aktif. |
 | `serial integration lock was not acquired through the operator evidence CLI` | artifact mengaku diakuisisi process selain evidence CLI produksi, misalnya migration CLI | STOP. Ini process provenance mismatch/forgery. Generate ulang artifact melalui `exact-money-operator-entrypoint.ts`; jangan wrapper atau patch process string. |
 | `production generator provenance` | artifact hilang/tidak berasal dari generator produksi atau metadata provenance dihapus | STOP. Generate ulang dari lane sah pada window baru; jangan patch metadata. |

@@ -1,31 +1,24 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
 import { buildExactMoneyPreMigrationFixture, buildExactMoneyDirtyFloatNoiseFixture } from './helpers/exact-money-pre-migration-fixture.ts';
+import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
 import {
   EXACT_MONEY_EM6_SCHEMA_VERSION,
   runExactMoneyEm6Migration,
 } from '../src/db/exact-money-em6-migration.ts';
 
 
-const HASHES = {
-  semanticSnapshotHash: 'a'.repeat(64),
-  maintenanceWindowAttestationHash: 'b'.repeat(64),
-  stoppedProcessListHash: 'c'.repeat(64),
-  twoProcessWriterRehearsalHash: 'd'.repeat(64),
-  continuityProcedureHash: 'e'.repeat(64),
-  ownerDowntimeAcceptanceHash: 'f'.repeat(64),
-  serialIntegrationLockHash: '0'.repeat(64),
-} as const;
+const evidenceCleanups: Array<() => void> = [];
+after(() => {
+  for (const cleanup of evidenceCleanups.splice(0)) cleanup();
+});
 
-function seedEm6PreconditionEvidence(db: DatabaseSync): typeof HASHES & { verifiedBackupId: string; restoreDrillVerificationId: number } {
-  db.prepare("INSERT INTO installation_identity(id,installation_id) VALUES (1,'em6-install')").run();
-  db.prepare(`INSERT INTO backup_inventory(id,installation_id,created_at,created_by_user_id,kind,status,app_version,schema_version,snapshot_path,snapshot_sha256,snapshot_bytes,manifest_json,manifest_path,manifest_sha256,authenticity_status)
-    VALUES ('em6-backup','em6-install','2026-01-05T00:00:00.000Z','em0-owner','pre_update','verified','test','19','pre.sqlite','${'1'.repeat(64)}',1,'{}','manifest.json','${'2'.repeat(64)}','verified')`).run();
-  db.prepare(`INSERT INTO backup_verifications(id,backup_id,verified_at,actor_user_id,verification_kind,integrity_ok,foreign_key_ok,installation_match,schema_version,semantic_counts_json,result)
-    VALUES (41,'em6-backup','2026-01-05T00:00:00.000Z','em0-owner','restore_file_drill',1,1,1,19,'{}','pass')`).run();
-  return { verifiedBackupId: 'em6-backup', restoreDrillVerificationId: 41, ...HASHES };
+function seedEm6PreconditionEvidence(db: DatabaseSync) {
+  const seeded = seedEm7CanonicalExecutionEvidence(db, [], 'em6-install', 'em6-test', 'node-test', 'em6-backup', 41, SCHEMA_VERSION);
+  evidenceCleanups.push(seeded.cleanup);
+  return seeded.evidence;
 }
 
 function em6Options(db: DatabaseSync) {

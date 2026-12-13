@@ -107,7 +107,7 @@ function prepareEm9ControlSeed(dir: string): { dbPath: string; artifactRoot: str
   const em6ReportHash = withProductionDatabase(dbPath, (db) => runExactMoneyEm6Migration(db, {
     actor: ownerActor.userId,
     process: 'exact-money-production-migration-cli',
-    preconditions: em6Evidence.em6Preconditions as never,
+    preconditions: em6Evidence.evidence,
   }).checksum);
   const em7Evidence = generateControlBoundaryEvidence(dbPath, dir, 'em7');
   const em7ReportHash = withProductionDatabase(dbPath, (db) => runExactMoneyEm7Migration(db, {
@@ -308,7 +308,7 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
     const em6ReportHash = withDb((db) => {
       assertExactMoneyProductionEvidenceProvenance(em6Evidence.evidence.artifacts);
       runExactMoneyEm6Migration(db, {
-        actor: 'em6-production', process: 'exact-money-production-migration-cli', preconditions: em6Evidence.em6Preconditions as never,
+        actor: ownerActor.userId, process: 'exact-money-production-migration-cli', preconditions: em6Evidence.evidence,
       });
       return String((db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string }).report_hash);
     });
@@ -558,9 +558,9 @@ test('EM-6 migration accepts operator-generated production precondition hashes o
     const db = new DatabaseSync(dbPath);
     try {
       runExactMoneyEm6Migration(db, {
-        actor: 'em6-production',
+        actor: ownerActor.userId,
         process: 'exact-money-production-migration-cli',
-        preconditions: result.em6Preconditions as never,
+        preconditions: result.evidence,
       });
       assert.equal(Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version), 901);
     } finally {
@@ -684,7 +684,7 @@ test('packaged EM-9 control DDL fails closed without the production evidence bou
       actorUserId: ownerActor.userId,
     });
     assert.notEqual(substitutedResult.status, 0, substitutedResult.stdout + substitutedResult.stderr);
-    assert.match(substitutedResult.stderr, /predecessor evidence|committed|report/i);
+    assert.match(substitutedResult.stderr, /predecessor evidence|committed|report|trust anchor|trusted manifest/i);
     assert.equal(schemaVersionOf(substituted.dbPath), 903, 'substituted predecessor evidence must stop before EM-9 control DDL');
 
     const mismatchedActor = copyControlFixture(seed, join(dir, 'mismatched-actor'));

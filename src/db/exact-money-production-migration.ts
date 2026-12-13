@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { openDurableKasirDatabase } from './durability.ts';
-import { assertExactMoneyProductionEvidenceProvenance } from './exact-money-operator-entrypoint.ts';
+import { assertExactMoneyProductionEvidenceProvenance, EXACT_MONEY_OPERATOR_CLI_PROCESS } from './exact-money-operator-entrypoint.ts';
 import { sha256Canonical } from './exact-money-conversion.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
 export { EXACT_MONEY_PROVENANCE_THREAT_MODEL } from './exact-money-operator-entrypoint.ts';
@@ -127,6 +127,9 @@ function loadProductionEvidenceBoundary(db: ProductionDatabase, args: readonly s
   const actor = serialBody?.migrationActor;
   if (typeof actor !== 'string' || actor.length === 0) fail('serial integration lock artifact does not bind a migration actor');
   if (requestedActor !== undefined && requestedActor !== actor) fail('--actor-user-id does not match the artifact-bound migration actor');
+  if (serialBody?.lockOwnerProcess !== EXACT_MONEY_OPERATOR_CLI_PROCESS) {
+    fail('serial integration lock was not acquired through the operator evidence CLI');
+  }
   assertActiveOwnerWithSession(db, actor);
 
   const installation = db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
@@ -277,7 +280,7 @@ Control-DDL artifact roots are predecessor evidence packages, not fresh same-sch
   em9-control-ddl: after em8-migrate and before em9-activate, use the same EM-8 artifact package generated on schema 902 whose evidence hash is committed in the EM-8 migration report.
   em10-control-ddl: after em9-activate and before em10-retire, use the same EM-9 activation artifact package generated on schema 904 whose evidence hash is committed in the EM-9 activation report.
 
-For control DDL, --actor-user-id is required and must match the artifact-bound migration actor. That actor must be an active owner with an active unexpired session on an active device. If canonical validation rejects the serial-lock process binding when the generator and migration CLIs are used together, stop and escalate; do not edit artifact JSON or hashes, create an ad-hoc wrapper, or otherwise bypass the gate.`);
+For control DDL, --actor-user-id is required and must match the artifact-bound migration actor. That actor must be an active owner with an active unexpired session on an active device. Serial-lock ownership is the owner actor plus installation plus execution window, not the literal migration process name; the artifact must still show acquisition through the operator evidence CLI. If canonical validation rejects owner/installation/window/evidence-acquisition binding, stop and escalate; do not edit artifact JSON or hashes, create an ad-hoc wrapper, or otherwise bypass the gate.`);
 }
 
 export function runExactMoneyProductionMigrationCli(args: readonly string[]): void {

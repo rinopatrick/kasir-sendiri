@@ -87,7 +87,7 @@ function generateControlBoundaryEvidence(dbPath: string, dir: string, slice: Exa
     backupRoot: join(dir, `backups-${slice}`),
     scratchRoot: join(dir, `scratch-${slice}`),
     actor: ownerActor,
-    process: 'exact-money-operator-entrypoint-test',
+    process: 'exact-money-operator-cli',
     executionWindow,
     ownerApproval: { approvedBy: ownerActor.userId, decisionRef: `owner-control-boundary-${slice}` },
     clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -106,20 +106,20 @@ function prepareEm9ControlSeed(dir: string): { dbPath: string; artifactRoot: str
   const em6Evidence = generateControlBoundaryEvidence(dbPath, dir, 'em6');
   const em6ReportHash = withProductionDatabase(dbPath, (db) => runExactMoneyEm6Migration(db, {
     actor: ownerActor.userId,
-    process: 'exact-money-operator-entrypoint-test',
+    process: 'exact-money-production-migration-cli',
     preconditions: em6Evidence.em6Preconditions as never,
   }).checksum);
   const em7Evidence = generateControlBoundaryEvidence(dbPath, dir, 'em7');
   const em7ReportHash = withProductionDatabase(dbPath, (db) => runExactMoneyEm7Migration(db, {
     actor: ownerActor.userId,
-    process: 'exact-money-operator-entrypoint-test',
+    process: 'exact-money-production-migration-cli',
     preconditions: { ...em7Evidence.evidence, em6ReportHash },
   }).checksum);
   const em8Evidence = generateControlBoundaryEvidence(dbPath, dir, 'em8');
   const hash = (letter: string) => letter.repeat(64);
   const em8ReportHash = withProductionDatabase(dbPath, (db) => runExactMoneyEm8Migration(db, {
     actor: ownerActor.userId,
-    process: 'exact-money-operator-entrypoint-test',
+    process: 'exact-money-production-migration-cli',
     preconditions: { ...em8Evidence.evidence, em7ReportHash },
     policyMappings: [
       { ruleId: 'em0-auth-rule-approval', legacyText: '1000000', legacyInterpretation: 'digit preservation scale-2 sen', exactMinorValue: '1000000', actor: 'owner-certifier', evidenceHash: hash('8'), approvalReference: 'owner-d4-1' },
@@ -196,7 +196,7 @@ test('production operator generator performs observations and emits canonical ev
       backupRoot: join(dir, 'backups'),
       scratchRoot: join(dir, 'scratch'),
       actor: ownerActor,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-operator-cli',
       executionWindow,
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-em7' },
       clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -207,7 +207,7 @@ test('production operator generator performs observations and emits canonical ev
       const drill = db.prepare('SELECT verified_at FROM backup_verifications WHERE id=? AND backup_id=?').get(result.evidence.restoreDrillVerificationId, result.evidence.verifiedBackupId) as { verified_at: string };
       const validated = validateExactMoneyExecutionArtifacts(db, {
         actor: ownerActor.userId,
-        process: 'exact-money-operator-entrypoint-test',
+        process: 'exact-money-production-migration-cli',
         installationId: result.installationId,
         schemaVersion: 901,
         appVersion: applicationVersion(),
@@ -256,7 +256,7 @@ test('production generator fails closed when another SQLite writer holds the dat
       backupRoot: join(dir, 'backups'),
       scratchRoot: join(dir, 'scratch'),
       actor: ownerActor,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-operator-cli',
       executionWindow: windowNow('busy-window'),
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-busy' },
       clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -289,7 +289,7 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
       backupRoot: join(dir, `backups-${slice}`),
       scratchRoot: join(dir, `scratch-${slice}`),
       actor: ownerActor,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-operator-cli',
       executionWindow,
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: `owner-r7-03-${slice}` },
       clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -308,7 +308,7 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
     const em6ReportHash = withDb((db) => {
       assertExactMoneyProductionEvidenceProvenance(em6Evidence.evidence.artifacts);
       runExactMoneyEm6Migration(db, {
-        actor: 'em6-production', process: 'exact-money-operator-entrypoint-test', preconditions: em6Evidence.em6Preconditions as never,
+        actor: 'em6-production', process: 'exact-money-production-migration-cli', preconditions: em6Evidence.em6Preconditions as never,
       });
       return String((db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em6'").get() as { report_hash: string }).report_hash);
     });
@@ -318,7 +318,7 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
       assertExactMoneyProductionEvidenceProvenance(em7Evidence.evidence.artifacts);
       runExactMoneyEm7Migration(db, {
         actor: ownerActor.userId,
-        process: 'exact-money-operator-entrypoint-test',
+        process: 'exact-money-production-migration-cli',
         preconditions: { ...em7Evidence.evidence, em6ReportHash },
       });
       return String((db.prepare("SELECT report_hash FROM exact_money_migration_reports WHERE slice_id='em7'").get() as { report_hash: string }).report_hash);
@@ -332,7 +332,7 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
       assertExactMoneyProductionEvidenceProvenance(em8Evidence.evidence.artifacts);
       runExactMoneyEm8Migration(db, {
         actor: ownerActor.userId,
-        process: 'exact-money-operator-entrypoint-test',
+        process: 'exact-money-production-migration-cli',
         preconditions: { ...em8Evidence.evidence, em7ReportHash },
         policyMappings: [
           { ruleId: 'em0-auth-rule-approval', legacyText: '1000000', legacyInterpretation: 'digit preservation scale-2 sen', exactMinorValue: '1000000', actor: 'owner-certifier', evidenceHash: H('8'), approvalReference: 'owner-d4-1' },
@@ -344,27 +344,27 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
     });
 
     withDb((db) => {
-      runExactMoneyEm9CutoverMigration(db, { actor: 'em9-production', process: 'exact-money-operator-entrypoint-test', em8ReportHash });
+      runExactMoneyEm9CutoverMigration(db, { actor: 'em9-production', process: 'exact-money-production-migration-cli', em8ReportHash });
     });
     const em9Evidence = generate('em9');
     const em9Activation = withDb((db) => {
       assertExactMoneyProductionEvidenceProvenance(em9Evidence.evidence.artifacts);
       return activateExactMoneyAuthority(db, {
       actor: ownerActor.userId,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-production-migration-cli',
       preconditions: { ...em9Evidence.evidence, em8ReportHash },
       });
     });
 
     withDb((db) => {
-      runExactMoneyEm10RetirementMigration(db, { actor: 'em10-production', process: 'exact-money-operator-entrypoint-test', em9ActivationReportHash: em9Activation.checksum });
+      runExactMoneyEm10RetirementMigration(db, { actor: 'em10-production', process: 'exact-money-production-migration-cli', em9ActivationReportHash: em9Activation.checksum });
     });
     const em10Evidence = generate('em10');
     withDb((db) => {
       assertExactMoneyProductionEvidenceProvenance(em10Evidence.evidence.artifacts);
       executeExactMoneyEm10Retirement(db, {
         actor: ownerActor.userId,
-        process: 'exact-money-operator-entrypoint-test',
+        process: 'exact-money-production-migration-cli',
         preconditions: { ...em10Evidence.evidence, em9ActivationReportHash: em9Activation.checksum },
       });
       assert.equal(isExactMoneyEm10RetirementComplete(db), true);
@@ -401,7 +401,7 @@ test('production generator requires the migration actor to be an active owner', 
       backupRoot: join(dir, 'backups'),
       scratchRoot: join(dir, 'scratch'),
       actor: cashierActor,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-operator-cli',
       executionWindow: windowNow('nonowner-window'),
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-nonowner' },
       clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -428,7 +428,7 @@ test('production provenance gate rejects byte-valid artifacts without generator 
       backupRoot: join(dir, 'backups'),
       scratchRoot: join(dir, 'scratch'),
       actor: ownerActor,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-operator-cli',
       executionWindow: windowNow('provenance-window'),
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-provenance' },
       clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -465,7 +465,7 @@ test('production drill command receives post-backup binding and produces EM-9 ev
       backupRoot: join(dir, 'backups'),
       scratchRoot: join(dir, 'scratch'),
       actor: ownerActor,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-operator-cli',
       executionWindow: windowNow('drill-command-window'),
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-drill-command' },
       clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -492,7 +492,7 @@ test('production generator fails closed instead of manufacturing installation id
       backupRoot: join(dir, 'backups'),
       scratchRoot: join(dir, 'scratch'),
       actor: ownerActor,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-operator-cli',
       executionWindow: windowNow('missing-installation-window'),
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-missing-installation' },
       clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -520,7 +520,7 @@ test('production generator removes uncommitted artifact files when drill evidenc
       backupRoot: join(dir, 'backups'),
       scratchRoot: join(dir, 'scratch'),
       actor: ownerActor,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-operator-cli',
       executionWindow: windowNow('missing-drill-window'),
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-missing-drill' },
       clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -550,7 +550,7 @@ test('EM-6 migration accepts operator-generated production precondition hashes o
       backupRoot: join(dir, 'backups'),
       scratchRoot: join(dir, 'scratch'),
       actor: ownerActor,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-operator-cli',
       executionWindow: windowNow('em6-production-window'),
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r7-03-em6' },
       clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -559,7 +559,7 @@ test('EM-6 migration accepts operator-generated production precondition hashes o
     try {
       runExactMoneyEm6Migration(db, {
         actor: 'em6-production',
-        process: 'exact-money-operator-entrypoint-test',
+        process: 'exact-money-production-migration-cli',
         preconditions: result.em6Preconditions as never,
       });
       assert.equal(Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version), 901);
@@ -590,7 +590,7 @@ test('packaged production migration entrypoint enforces provenance before execut
       backupRoot: join(dir, 'backups-em6'),
       scratchRoot: join(dir, 'scratch-em6'),
       actor: ownerActor,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-operator-cli',
       executionWindow: windowNow('production-entrypoint-em6'),
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r8-03-entrypoint' },
       clock: new LogicalClock(Date.now() - 10 * 60_000),
@@ -737,7 +737,7 @@ test('packaged control DDL accepts owner-bound predecessor evidence and rejects 
     const em9Evidence = generateControlBoundaryEvidence(positiveEm9.dbPath, em9EvidenceDir, 'em9');
     const em9ActivationReportHash = withProductionDatabase(positiveEm9.dbPath, (db) => activateExactMoneyAuthority(db, {
       actor: ownerActor.userId,
-      process: 'exact-money-operator-entrypoint-test',
+      process: 'exact-money-production-migration-cli',
       preconditions: { ...em9Evidence.evidence, em8ReportHash: seed.em8ReportHash },
     }).checksum);
     const em10Seed = {
@@ -799,5 +799,5 @@ test('packaged production migration usage documents the two-CLI evidence workflo
   assert.match(result.stderr, /em10-control-ddl[\s\S]*EM-9 activation artifact/i);
   assert.match(result.stderr, /--actor-user-id[\s\S]*artifact-bound migration actor[\s\S]*active owner/i);
   assert.match(result.stderr, /distinct --artifact-root/i);
-  assert.match(result.stderr, /serial-lock process[\s\S]*stop|process binding[\s\S]*stop/i);
+  assert.match(result.stderr, /owner actor plus installation plus execution window[\s\S]*operator evidence CLI[\s\S]*stop/i);
 });

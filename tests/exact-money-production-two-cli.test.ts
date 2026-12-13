@@ -1,0 +1,370 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+import { openDurableKasirDatabase } from '../src/db/durability.ts';
+import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
+import { generateExactMoneyOperatorEvidence } from '../src/db/exact-money-operator-entrypoint.ts';
+import { createExactMoneyFixtureDatabaseFile } from './helpers/exact-money-pre-migration-fixture.ts';
+
+const ownerActor = {
+  userId: 'em0-owner', username: 'em0-owner', displayName: 'EM0 Fixture Owner', sessionId: 'em0-rehearsal-session',
+  deviceId: 'em0-device', deviceType: 'backoffice' as const, locationId: null, roles: ['owner'], isRemote: false,
+  authVersion: 1, credentialKind: 'password' as const,
+};
+
+class LogicalClock {
+  private current: number;
+  constructor(start: number) { this.current = start; }
+  now(): number { return this.current; }
+  advance(milliseconds: number): void { this.current += milliseconds; }
+}
+
+function windowNow(id: string) {
+  const now = Date.now();
+  return { id, startedAt: new Date(now - 20 * 60_000).toISOString(), endsAt: new Date(now + 3 * 60 * 60_000).toISOString() };
+}
+
+function createFixture(dbPath: string): void {
+  createExactMoneyFixtureDatabaseFile(dbPath);
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run('two-cli-test-installation');
+  } finally {
+    db.close();
+  }
+}
+
+function schemaVersionOf(dbPath: string): number {
+  const db = new DatabaseSync(dbPath);
+  try {
+    return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
+  } finally {
+    db.close();
+  }
+}
+
+function generateEvidence(input: {
+  dbPath: string;
+  dir: string;
+  slice: 'em6' | 'em7' | 'em8' | 'em9' | 'em10';
+  process?: string;
+}) {
+  const executionWindow = windowNow(`${input.slice}-two-cli-window`);
+  return generateExactMoneyOperatorEvidence({
+    dbPath: input.dbPath,
+    slice: input.slice,
+    artifactRoot: join(input.dir, `artifacts-${input.slice}`),
+    backupRoot: join(input.dir, `backups-${input.slice}`),
+    scratchRoot: join(input.dir, `scratch-${input.slice}`),
+    actor: ownerActor,
+    process: input.process ?? 'exact-money-operator-cli',
+    executionWindow,
+    ownerApproval: { approvedBy: ownerActor.userId, decisionRef: `owner-two-cli-${input.slice}` },
+    clock: new LogicalClock(Date.now() - 10 * 60_000),
+  });
+}
+
+function runMigrationCli(args: readonly string[]) {
+  return spawnSync(process.execPath, [join(process.cwd(), 'src', 'db', 'exact-money-production-migration.ts'), ...args], { encoding: 'utf8' });
+}
+
+function prepareSchema901(dbPath: string, dir: string): string {
+  const em6Evidence = generateEvidence({ dbPath, dir, slice: 'em6' });
+  const handle = openDurableKasirDatabase(dbPath);
+  try {
+    const report = runExactMoneyEm6Migration(handle.db, {
+      actor: ownerActor.userId,
+      process: 'exact-money-production-migration-cli',
+      preconditions: em6Evidence.em6Preconditions as never,
+    });
+    return report.checksum;
+  } finally {
+    handle.close();
+  }
+}
+
+test('packaged migration CLI consumes genuine evidence-CLI artifacts owned by the same owner installation window', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-rb01-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    assert.equal(schemaVersionOf(dbPath), 901);
+    generateEvidence({ dbPath, dir, slice: 'em7' });
+
+    const migrated = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', join(dir, 'artifacts-em7'),
+      '--predecessor-hash', em6ReportHash,
+    ]);
+
+    assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
+    assert.match(migrated.stdout, /"step": "em7-migrate"/);
+    assert.equal(schemaVersionOf(dbPath), 902);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+
+test('packaged migration CLI rejects artifact lock ownership forged as the migration executor process', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-process-forgery-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    generateEvidence({ dbPath, dir, slice: 'em7', process: 'exact-money-production-migration-cli' });
+
+    const rejected = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', join(dir, 'artifacts-em7'),
+      '--predecessor-hash', em6ReportHash,
+    ]);
+
+    assert.notEqual(rejected.status, 0, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stderr, /evidence acquisition process|operator evidence CLI/i);
+    assert.equal(schemaVersionOf(dbPath), 901, 'forged process evidence must stop before EM-7 DDL');
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+
+function rewriteSerialLockActor(artifactRoot: string, actor: string): void {
+  const path = join(artifactRoot, 'serial_integration_lock.json');
+  const artifact = JSON.parse(readFileSync(path, 'utf8')) as { body?: { migrationActor?: unknown } };
+  artifact.body!.migrationActor = actor;
+  writeFileSync(path, `${JSON.stringify(artifact, null, 2)}\n`, 'utf8');
+}
+
+function addActiveCashier(dbPath: string): void {
+  const db = new DatabaseSync(dbPath);
+  try {
+    const role = db.prepare("SELECT id FROM auth_roles WHERE key='cashier'").get() as { id: string } | undefined;
+    assert.ok(role, 'fixture must include cashier role');
+    db.prepare(`INSERT INTO auth_users(id,username,display_name,status,password_verifier,location_scope_mode,auth_version)
+      VALUES ('em0-cashier','em0-cashier','EM0 Fixture Cashier','active','fixture-verifier','all',1)`).run();
+    db.prepare('INSERT INTO auth_user_roles(user_id,role_id,assigned_by) VALUES (?,?,?)').run('em0-cashier', role.id, ownerActor.userId);
+    db.prepare(`INSERT INTO auth_devices(id,name,type,location_id,status,secret_hash,enrolled_by)
+      VALUES ('em0-cashier-device','EM0 cashier device','counter',NULL,'active','fixture-secret',?)`).run(ownerActor.userId);
+    db.prepare(`INSERT INTO auth_sessions(id,user_id,device_id,token_hash,csrf_hash,auth_version,credential_kind,expires_at,idle_expires_at)
+      VALUES ('em0-cashier-session','em0-cashier','em0-cashier-device','em0-cashier-token','em0-cashier-csrf',1,'password','2099-01-01T00:00:00.000Z','2099-01-01T00:00:00.000Z')`).run();
+  } finally {
+    db.close();
+  }
+}
+
+function migrationCliArgs(dbPath: string, artifactRoot: string, predecessorHash: string): string[] {
+  return [
+    join(process.cwd(), 'src', 'db', 'exact-money-production-migration.ts'),
+    '--step', 'em7-migrate',
+    '--db', dbPath,
+    '--artifact-root', artifactRoot,
+    '--predecessor-hash', predecessorHash,
+  ];
+}
+
+test('packaged migration CLI rejects a cross-owner artifact before any migration DDL', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-cross-owner-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    generateEvidence({ dbPath, dir, slice: 'em7' });
+    addActiveCashier(dbPath);
+    rewriteSerialLockActor(join(dir, 'artifacts-em7'), 'em0-cashier');
+
+    const rejected = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', join(dir, 'artifacts-em7'),
+      '--predecessor-hash', em6ReportHash,
+    ]);
+
+    assert.notEqual(rejected.status, 0, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stderr, /active owner/i);
+    assert.equal(schemaVersionOf(dbPath), 901);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('packaged migration CLI rejects a cross-installation artifact before any migration DDL', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-cross-installation-'));
+  const dbPath = join(dir, 'production.sqlite');
+  const foreignDbPath = join(dir, 'foreign-installation.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    generateEvidence({ dbPath, dir, slice: 'em7' });
+    copyFileSync(dbPath, foreignDbPath);
+    const foreign = new DatabaseSync(foreignDbPath);
+    try {
+      foreign.prepare('UPDATE installation_identity SET installation_id=? WHERE id=1').run('foreign-installation');
+    } finally {
+      foreign.close();
+    }
+
+    const rejected = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', foreignDbPath,
+      '--artifact-root', join(dir, 'artifacts-em7'),
+      '--predecessor-hash', em6ReportHash,
+    ]);
+
+    assert.notEqual(rejected.status, 0, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stderr, /installation-bound|installation identity/i);
+    assert.equal(schemaVersionOf(foreignDbPath), 901);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('two concurrent packaged migration CLI invocations are serialized to exactly one winner', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-concurrent-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    generateEvidence({ dbPath, dir, slice: 'em7' });
+    const args = migrationCliArgs(dbPath, join(dir, 'artifacts-em7'), em6ReportHash);
+    const runAsync = () => new Promise<{ code: number | null; stdout: string; stderr: string }>((resolveProcess) => {
+      const child = spawn(process.execPath, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      child.stdout.on('data', (chunk) => { stdout += chunk; });
+      child.stderr.on('data', (chunk) => { stderr += chunk; });
+      child.on('close', (code) => resolveProcess({ code, stdout, stderr }));
+    });
+
+    const results = await Promise.all([runAsync(), runAsync()]);
+    const successes = results.filter((result) => result.code === 0);
+    const failures = results.filter((result) => result.code !== 0);
+    assert.equal(successes.length, 1, JSON.stringify(results));
+    assert.equal(failures.length, 1, JSON.stringify(results));
+    assert.match(failures[0]!.stderr, /schema|writer|lock|committed without producing report/i);
+    assert.equal(schemaVersionOf(dbPath), 902);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+
+function writeDrillProducer(dir: string): string {
+  const commandPath = join(dir, 'drill-producer.mjs');
+  const helperUrl = pathToFileURL(join(process.cwd(), 'tests', 'helpers', 'exact-money-drill-evidence.ts')).href;
+  writeFileSync(commandPath, `import { mkdirSync } from 'node:fs';\nimport { writePassingExactMoneyDrillEvidence } from ${JSON.stringify(helperUrl)};\nconst args=process.argv.slice(2);const value=(key)=>args[args.indexOf(key)+1];const root=value('--artifact-root');mkdirSync(root,{recursive:true});writePassingExactMoneyDrillEvidence(root,{installationId:value('--installation-id'),schemaVersion:Number(value('--schema-version')),appVersion:value('--app-version'),backupId:value('--backup-id'),executionWindow:{id:value('--window-id'),startedAt:value('--window-started-at'),endsAt:value('--window-ends-at')}},new Date().toISOString());\n`, 'utf8');
+  return commandPath;
+}
+
+function runPackagedEvidenceCli(input: {
+  dbPath: string;
+  dir: string;
+  slice: 'em6' | 'em7' | 'em8' | 'em9' | 'em10';
+  drillCommand?: string;
+}): string {
+  const artifactRoot = join(input.dir, `artifacts-${input.slice}`);
+  const executionWindow = windowNow(`${input.slice}-packaged-e2e-window`);
+  const hook = pathToFileURL(join(process.cwd(), 'tests', 'helpers', 'fast-forward-clock-hook.mjs')).href;
+  const args = [
+    '--import', hook,
+    join(process.cwd(), 'src', 'db', 'exact-money-operator-entrypoint.ts'),
+    '--db', input.dbPath,
+    '--slice', input.slice,
+    '--artifact-root', artifactRoot,
+    '--backup-root', join(input.dir, `backups-${input.slice}`),
+    '--scratch-root', join(input.dir, `scratch-${input.slice}`),
+    '--actor-user-id', ownerActor.userId,
+    '--approved-by', ownerActor.userId,
+    '--owner-decision-ref', `owner-packaged-e2e-${input.slice}`,
+    '--window-id', executionWindow.id,
+    '--window-started-at', executionWindow.startedAt,
+    '--window-ends-at', executionWindow.endsAt,
+  ];
+  if (input.drillCommand !== undefined) args.push('--drill-command', input.drillCommand);
+  const result = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 60_000 });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const output = JSON.parse(result.stdout) as { status?: string; artifacts?: Record<string, unknown> };
+  assert.equal(output.status, 'pass');
+  assert.ok(output.artifacts?.serialIntegrationLock, 'packaged evidence CLI must emit the serial integration lock artifact');
+  return artifactRoot;
+}
+
+function runPackagedMigrationStep(args: readonly string[]): Record<string, unknown> {
+  const result = runMigrationCli(args);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  const output = JSON.parse(result.stdout) as Record<string, unknown>;
+  assert.equal(output.status, 'pass');
+  return output;
+}
+
+test('packaged CLI sources execute the genuine EM-6 through EM-10 chain on a file-backed database under compressed test time', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-full-chain-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const drillCommand = writeDrillProducer(dir);
+    const hash = (letter: string) => letter.repeat(64);
+    const mappingFile = join(dir, 'em8-policy-mappings.json');
+    const transitionFile = join(dir, 'em8-approval-transitions.json');
+    writeFileSync(mappingFile, `${JSON.stringify([
+      { ruleId: 'em0-auth-rule-approval', legacyText: '1000000', legacyInterpretation: 'digit preservation scale-2 sen', exactMinorValue: '1000000', actor: 'owner-certifier', evidenceHash: hash('8'), approvalReference: 'owner-d4-1' },
+      { ruleId: 'em0-auth-rule-deny', legacyText: '5000000', legacyInterpretation: 'manual whole-rupiah to scale-2 mapping', exactMinorValue: '500000000', actor: 'owner-certifier', evidenceHash: hash('9'), approvalReference: 'owner-d4-2' },
+    ], null, 2)}\n`, 'utf8');
+    writeFileSync(transitionFile, `${JSON.stringify([{ approvalId: 'em0-approval-pending', disposition: 'expire', certificationHash: hash('a') }], null, 2)}\n`, 'utf8');
+
+    const em6Artifacts = runPackagedEvidenceCli({ dbPath, dir, slice: 'em6' });
+    const em6 = runPackagedMigrationStep(['--step', 'em6-migrate', '--db', dbPath, '--artifact-root', em6Artifacts]);
+    assert.equal(schemaVersionOf(dbPath), 901);
+
+    const em7Artifacts = runPackagedEvidenceCli({ dbPath, dir, slice: 'em7' });
+    const em7 = runPackagedMigrationStep(['--step', 'em7-migrate', '--db', dbPath, '--artifact-root', em7Artifacts, '--predecessor-hash', String(em6.reportHash)]);
+    assert.equal(schemaVersionOf(dbPath), 902);
+
+    const em8Artifacts = runPackagedEvidenceCli({ dbPath, dir, slice: 'em8' });
+    const em8 = runPackagedMigrationStep([
+      '--step', 'em8-migrate', '--db', dbPath, '--artifact-root', em8Artifacts, '--predecessor-hash', String(em7.reportHash),
+      '--mapping-file', mappingFile, '--transition-file', transitionFile,
+    ]);
+    assert.equal(schemaVersionOf(dbPath), 903);
+
+    const em9Control = runPackagedMigrationStep([
+      '--step', 'em9-control-ddl', '--db', dbPath, '--artifact-root', em8Artifacts, '--predecessor-hash', String(em8.reportHash), '--actor-user-id', ownerActor.userId,
+    ]);
+    assert.equal(em9Control.controlState, 'em9-dormant-created');
+    assert.equal(schemaVersionOf(dbPath), 904);
+
+    const em9Artifacts = runPackagedEvidenceCli({ dbPath, dir, slice: 'em9', drillCommand });
+    const em9Activation = runPackagedMigrationStep(['--step', 'em9-activate', '--db', dbPath, '--artifact-root', em9Artifacts, '--predecessor-hash', String(em8.reportHash)]);
+    assert.equal(schemaVersionOf(dbPath), 904);
+    assert.match(String(em9Activation.activationReportHash), /^[a-f0-9]{64}$/);
+
+    const em10Control = runPackagedMigrationStep([
+      '--step', 'em10-control-ddl', '--db', dbPath, '--artifact-root', em9Artifacts, '--predecessor-hash', String(em9Activation.activationReportHash), '--actor-user-id', ownerActor.userId,
+    ]);
+    assert.equal(em10Control.controlState, 'em10-dormant-created');
+    assert.equal(schemaVersionOf(dbPath), 905);
+
+    const em10Artifacts = runPackagedEvidenceCli({ dbPath, dir, slice: 'em10', drillCommand });
+    const em10 = runPackagedMigrationStep(['--step', 'em10-retire', '--db', dbPath, '--artifact-root', em10Artifacts, '--predecessor-hash', String(em9Activation.activationReportHash)]);
+    assert.equal(schemaVersionOf(dbPath), 905);
+    assert.equal(em10.reportStatus, 'pass');
+
+    const db = new DatabaseSync(dbPath);
+    try {
+      const retirement = db.prepare("SELECT status FROM exact_money_em10_retirement_state WHERE authority_key='legacy_numeric_compatibility'").get() as { status: string } | undefined;
+      assert.equal(retirement?.status, 'retired');
+    } finally {
+      db.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});

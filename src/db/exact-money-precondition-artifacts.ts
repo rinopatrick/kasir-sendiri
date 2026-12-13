@@ -144,7 +144,8 @@ export function validateExactMoneyExecutionArtifacts(db: DatabaseSync, input: {
   if (owner.body.ownerAccepted !== true) bad('owner downtime acceptance is not affirmative');
   str(owner.body.acceptedBy, 'owner downtime acceptance acceptedBy');
   inside(time(owner.body.acceptedAt, 'owner downtime acceptedAt'), w, 'owner downtime acceptedAt');
-  if (lock.body.lockOwnerProcess !== input.process || lock.body.migrationActor !== input.actor) bad('serial integration lock is not owned by this actor/process');
+  if (lock.body.migrationActor !== input.actor) bad('serial integration lock is not owned by this owner actor');
+  if (typeof lock.body.lockOwnerProcess !== 'string' || lock.body.lockOwnerProcess.trim().length === 0) bad('serial integration lock does not identify its evidence acquisition process');
   if (lock.body.singleWriter !== true || lock.body.windowId !== input.executionWindow.id || lock.body.lockId !== lockId) bad('serial integration lock binding is incomplete');
   inside(time(lock.body.acquiredAt, 'serial integration lock acquiredAt'), w, 'serial integration lock acquiredAt');
 

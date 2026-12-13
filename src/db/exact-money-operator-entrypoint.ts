@@ -52,6 +52,8 @@ export interface ExactMoneyOperatorEvidenceResult {
   readonly serialIntegrationLockId: string;
 }
 
+export const EXACT_MONEY_OPERATOR_CLI_PROCESS = 'exact-money-operator-cli' as const;
+
 export const EXACT_MONEY_PROVENANCE_THREAT_MODEL = 'The generator marker is an anti-test-helper and anti-accidental-bypass provenance indicator inside the trusted same-host operator lane; it is not anti-forgery evidence and is intentionally not a signing/key-binding security boundary. Artifact trust instead comes from owner-bound execution, database-durable backup/restore evidence, byte hashes, execution-window binding, and the mandatory packaged production migration entrypoint gate.' as const;
 
 const GENERATOR = {
@@ -573,7 +575,7 @@ export function runExactMoneyOperatorCli(args: readonly string[]): ExactMoneyOpe
     backupRoot: parsed.backupRoot,
     scratchRoot: parsed.scratchRoot,
     actor,
-    process: 'exact-money-operator-cli',
+    process: EXACT_MONEY_OPERATOR_CLI_PROCESS,
     executionWindow: { id: parsed.windowId, startedAt: parsed.startedAt, endsAt: parsed.endsAt },
     ownerApproval: { approvedBy: parsed.approvedBy, decisionRef: parsed.decisionRef },
     drillArtifacts: parsed.drillArtifacts,

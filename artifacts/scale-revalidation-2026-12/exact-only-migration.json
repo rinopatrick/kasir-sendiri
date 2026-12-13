@@ -1,0 +1,11 @@
+{
+  "generatedAt": "2026-12-13T14:13:26.977Z",
+  "sourceDb": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-scale-r2-e01f45fc\\scale-rehearsal.sqlite",
+  "workDb": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-scale-r2-exact-only-51208.sqlite",
+  "timings": {},
+  "error": {
+    "name": "Error",
+    "message": "canonical json array exceeds maximum breadth",
+    "stack": "Error: canonical json array exceeds maximum breadth\n    at serialize (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/audit-scale-revalidatio-688bda469eecd76f/src/lib/canonical-json.ts:113:57)\n    at canonicalJson (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/audit-scale-revalidatio-688bda469eecd76f/src/lib/canonical-json.ts:147:10)\n    at buildExactMoneySemanticSnapshot (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/audit-scale-revalidatio-688bda469eecd76f/src/lib/exact-money-semantic-snapshot.ts:44:45)\n    at seedEm7CanonicalExecutionEvidence (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/audit-scale-revalidatio-688bda469eecd76f/tests/helpers/exact-money-em7-execution-evidence.ts:109:97)\n    at seedEm6CanonicalExecutionEvidence (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/audit-scale-revalidatio-688bda469eecd76f/tests/helpers/exact-money-em7-execution-evidence.ts:58:10)\n    at migrateThroughEm6 (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/audit-scale-revalidatio-688bda469eecd76f/tests/helpers/exact-money-chain.ts:13:20)\n    at migrateThroughEm8 (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/audit-scale-revalidatio-688bda469eecd76f/tests/helpers/exact-money-chain.ts:57:15)\n    at file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/audit-scale-revalidatio-688bda469eecd76f/artifacts/scale-revalidation-2026-12/migrate-scale-exact-only.ts:31:52\n    at timed (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/audit-scale-revalidatio-688bda469eecd76f/artifacts/scale-revalidation-2026-12/migrate-scale-exact-only.ts:17:18)\n    at file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/audit-scale-revalidatio-688bda469eecd76f/artifacts/scale-revalidation-2026-12/migrate-scale-exact-only.ts:31:17"
+  }
+}

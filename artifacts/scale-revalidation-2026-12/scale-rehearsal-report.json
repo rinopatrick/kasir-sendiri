@@ -1,0 +1,393 @@
+{
+  "generatedAt": "2026-12-13T13:56:20.725Z",
+  "profile": {
+    "seed": 20260331,
+    "items": 10000,
+    "customers": 500,
+    "sales": 100000,
+    "days": 120,
+    "startDate": "2025-12-01",
+    "locations": 3,
+    "creditSaleModulo": 12,
+    "opnameSessions": 3,
+    "opnameLinesPerSession": 50,
+    "transferPairs": 1000
+  },
+  "seed": {
+    "profile": {
+      "seed": 20260331,
+      "items": 10000,
+      "customers": 500,
+      "sales": 100000,
+      "days": 120,
+      "startDate": "2025-12-01",
+      "locations": 3,
+      "creditSaleModulo": 12,
+      "opnameSessions": 3,
+      "opnameLinesPerSession": 50,
+      "transferPairs": 1000
+    },
+    "counts": {
+      "items": 10000,
+      "customers": 500,
+      "cashSessions": 360,
+      "saleDocuments": 100000,
+      "saleMovements": 141745,
+      "movements": 173895,
+      "paymentAllocations": 100000,
+      "receivableDocuments": 8333,
+      "receivablePayments": 5000,
+      "journalEntries": 105153,
+      "journalLines": 523793,
+      "stockOpnameSessions": 3,
+      "stockOpnameLines": 150,
+      "inventoryAdjustments": 150
+    },
+    "ids": {
+      "benchmarkItemId": 5000,
+      "benchmarkCustomerId": "cust_scale_0001",
+      "benchmarkLocationId": 1
+    },
+    "datasetHash": "6915223926dbc9239b366611aa09736fe713cd76dd087d090d50cdf72ea49254",
+    "startedAt": "2026-12-13T13:53:07.984Z",
+    "finishedAt": "2026-12-13T13:55:17.272Z",
+    "seedMs": 129288.055
+  },
+  "databaseBytes": 308588544,
+  "benchmarks": [
+    {
+      "name": "kasir-bootstrap-catalog",
+      "path": "/api/bootstrap",
+      "iterations": 15,
+      "ms": {
+        "min": 329.936,
+        "p50": 384.919,
+        "p95": 483.208,
+        "max": 483.208,
+        "mean": 385.248
+      },
+      "rowsOrBytes": 10000,
+      "thresholdMs": 1500,
+      "withinThreshold": true
+    },
+    {
+      "name": "piutang-open-items",
+      "path": "/api/piutang/open-items?asOfDate=2026-03-30",
+      "iterations": 15,
+      "ms": {
+        "min": 99.477,
+        "p50": 124.507,
+        "p95": 165.394,
+        "max": 165.394,
+        "mean": 122.816
+      },
+      "rowsOrBytes": 500,
+      "thresholdMs": 400,
+      "withinThreshold": true
+    },
+    {
+      "name": "kartu-stok",
+      "path": "/api/items/5000/movements?view=kartu-stok",
+      "iterations": 15,
+      "ms": {
+        "min": 18.582,
+        "p50": 66.305,
+        "p95": 116.532,
+        "max": 116.532,
+        "mean": 70.176
+      },
+      "rowsOrBytes": 8108,
+      "thresholdMs": 50,
+      "withinThreshold": false
+    },
+    {
+      "name": "report-trial-balance",
+      "path": "/api/accounting/trial-balance?asOf=2026-03-30",
+      "iterations": 15,
+      "ms": {
+        "min": 1210.491,
+        "p50": 1360.681,
+        "p95": 1516.198,
+        "max": 1516.198,
+        "mean": 1364.967
+      },
+      "rowsOrBytes": 3814,
+      "thresholdMs": 20000,
+      "withinThreshold": true
+    },
+    {
+      "name": "report-income-statement",
+      "path": "/api/accounting/income-statement?from=2025-12-01&to=2026-03-30",
+      "iterations": 15,
+      "ms": {
+        "min": 515.034,
+        "p50": 595.224,
+        "p95": 681.778,
+        "max": 681.778,
+        "mean": 588.269
+      },
+      "rowsOrBytes": 663,
+      "thresholdMs": 11000,
+      "withinThreshold": true
+    }
+  ],
+  "writeOperations": [
+    {
+      "name": "drawer-open-exact",
+      "method": "POST",
+      "path": "/api/drawer/open",
+      "operations": 1,
+      "successes": 1,
+      "expectedRejections": 0,
+      "durationMs": 28.148,
+      "ms": {
+        "min": 27.966,
+        "p50": 27.966,
+        "p95": 27.966,
+        "max": 27.966,
+        "mean": 27.966
+      },
+      "details": {
+        "status": 201,
+        "sessionId": 300121
+      }
+    },
+    {
+      "name": "sale-exact-cash",
+      "method": "POST",
+      "path": "/api/sales",
+      "operations": 1,
+      "successes": 1,
+      "expectedRejections": 0,
+      "durationMs": 1531.205,
+      "ms": {
+        "min": 1531.076,
+        "p50": 1531.076,
+        "p95": 1531.076,
+        "max": 1531.076,
+        "mean": 1531.076
+      },
+      "details": {
+        "status": 201,
+        "refId": "1/JL/UTM/1226",
+        "exactStatus": null
+      }
+    },
+    {
+      "name": "sale-exact-mixed-credit",
+      "method": "POST",
+      "path": "/api/sales",
+      "operations": 1,
+      "successes": 1,
+      "expectedRejections": 0,
+      "durationMs": 1349.3,
+      "ms": {
+        "min": 1349.123,
+        "p50": 1349.123,
+        "p95": 1349.123,
+        "max": 1349.123,
+        "mean": 1349.123
+      },
+      "details": {
+        "status": 201,
+        "refId": "2/JL/UTM/1226",
+        "receivableDocumentId": "rcv_9ca4d4fa-296e-4819-8d34-5174fe35712f",
+        "totalFinancedMinor": "131850"
+      }
+    },
+    {
+      "name": "sale-idempotent-replay",
+      "method": "POST",
+      "path": "/api/sales",
+      "operations": 1,
+      "successes": 1,
+      "expectedRejections": 0,
+      "durationMs": 1223.976,
+      "ms": {
+        "min": 1223.827,
+        "p50": 1223.827,
+        "p95": 1223.827,
+        "max": 1223.827,
+        "mean": 1223.827
+      },
+      "details": {
+        "status": 201,
+        "refId": "2/JL/UTM/1226",
+        "sameRefId": true,
+        "sameReceivableDocumentId": true
+      }
+    },
+    {
+      "name": "sale-idempotency-conflict",
+      "method": "POST",
+      "path": "/api/sales",
+      "operations": 1,
+      "successes": 0,
+      "expectedRejections": 1,
+      "durationMs": 1077.355,
+      "ms": {
+        "min": 1069.304,
+        "p50": 1069.304,
+        "p95": 1069.304,
+        "max": 1069.304,
+        "mean": 1069.304
+      },
+      "details": {
+        "status": 409,
+        "noPartialWrite": true,
+        "saleRowsBefore": 100002,
+        "saleRowsAfter": 100002
+      }
+    },
+    {
+      "name": "receivable-payment-exact-backoffice",
+      "method": "POST",
+      "path": "/api/piutang/payments",
+      "operations": 1,
+      "successes": 1,
+      "expectedRejections": 0,
+      "durationMs": 82.476,
+      "ms": {
+        "min": 82.31,
+        "p50": 82.31,
+        "p95": 82.31,
+        "max": 82.31,
+        "mean": 82.31
+      },
+      "details": {
+        "status": 201,
+        "paymentId": "rpay_049107a3-eb36-4bed-b1b5-57cc37cff6c4",
+        "invoiceId": "rcv_scale_0042696",
+        "amountMinor": "100000"
+      }
+    },
+    {
+      "name": "transfer-concurrent-batch",
+      "method": "POST",
+      "path": "/api/transfers",
+      "operations": 4,
+      "successes": 4,
+      "expectedRejections": 0,
+      "durationMs": 6964.528,
+      "ms": {
+        "min": 1730.923,
+        "p50": 6962.951,
+        "p95": 6963.312,
+        "max": 6963.312,
+        "mean": 5655.101
+      },
+      "details": {
+        "status": 201,
+        "concurrentSuccesses": 4,
+        "movementRowsDelta": 8
+      }
+    },
+    {
+      "name": "opname-approval-backed-posting",
+      "method": "POST",
+      "path": "/api/opname/sessions/*",
+      "operations": 8,
+      "successes": 7,
+      "expectedRejections": 1,
+      "durationMs": 542.135,
+      "ms": {
+        "min": 41.064,
+        "p50": 54.276,
+        "p95": 94.2,
+        "max": 94.2,
+        "mean": 61.866
+      },
+      "details": {
+        "status": 201,
+        "sessionId": "ops_c5da6ccf-c8f2-48ba-b526-dfb88622f6c8",
+        "approvalRequired": true,
+        "approvalId": "apr_cb0e8977-c177-4fbf-bd06-a9c6c6cc76c7",
+        "posted": true,
+        "adjustmentRowsDelta": 1,
+        "countedQty": "180"
+      }
+    },
+    {
+      "name": "drawer-close-exact",
+      "method": "POST",
+      "path": "/api/drawer/close",
+      "operations": 1,
+      "successes": 1,
+      "expectedRejections": 0,
+      "durationMs": 2145.261,
+      "ms": {
+        "min": 2145.103,
+        "p50": 2145.103,
+        "p95": 2145.103,
+        "max": 2145.103,
+        "mean": 2145.103
+      },
+      "details": {
+        "status": 201,
+        "sessionId": 300121,
+        "expectedCountedMinor": "10395550"
+      }
+    }
+  ],
+  "backup": {
+    "durationMs": 4404.987,
+    "bytes": 295608320,
+    "sha256": "3e35d64635ad084dd13f3b2bbd38d1134bd5fd968d278a2349a698b00c4dd97f",
+    "backupId": "888d5796-887d-445a-82f6-6d20aa260c2f",
+    "formatVersion": 2,
+    "verifyDurationMs": 607.607,
+    "verificationResult": "pass",
+    "drillDurationMs": null,
+    "drillResult": null,
+    "withinThreshold": true,
+    "thresholdMs": 30000
+  },
+  "memory": {
+    "rounds": 6,
+    "samples": [
+      {
+        "round": 1,
+        "rssBytes": 211480576
+      },
+      {
+        "round": 2,
+        "rssBytes": 211779584
+      },
+      {
+        "round": 3,
+        "rssBytes": 211914752
+      },
+      {
+        "round": 4,
+        "rssBytes": 211918848
+      },
+      {
+        "round": 5,
+        "rssBytes": 211922944
+      },
+      {
+        "round": 6,
+        "rssBytes": 183623680
+      }
+    ],
+    "rssDeltaMaxBytes": 442368,
+    "rssDeltaLastBytes": -27856896,
+    "thresholdBytes": 134217728,
+    "withinThreshold": true
+  },
+  "thresholds": {
+    "benchmarks": {
+      "kasir-bootstrap-catalog": 1500,
+      "piutang-open-items": 400,
+      "kartu-stok": 50,
+      "report-trial-balance": 20000,
+      "report-income-statement": 11000
+    },
+    "memoryRssGrowthBytes": 134217728,
+    "backupDurationMs": 30000
+  },
+  "verifyNotes": [
+    "scale tests live outside tests/*.test.ts glob and run through node --test tests/scale/ with optional env gate",
+    "backup root isolated at C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-scale-r2-e01f45fc\\backups"
+  ]
+}

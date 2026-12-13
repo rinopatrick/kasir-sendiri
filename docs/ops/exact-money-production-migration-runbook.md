@@ -63,7 +63,7 @@ Owner atau pemilik toko harus menyiapkan sendiri hal berikut **sebelum** window:
 1. **USB/key-custody rotation.** Minimal dua recovery-copy terpisah secara fisik/kustodian sesuai `docs/runbooks/backup-key-custody.md`: misalnya `owner-safe-usb-a` dan `shop-lockbox-usb-b`. Beri label non-secret; jangan isi private key di chat/screenshot. Jika copy hilang, rusak, diduga compromise, atau rotasi memang jatuh tempo, selesaikan lane custody/rotasi yang sah **sebelum** migration window. Jangan improvisasi dalam window.
    - Pada HEAD ini `copy` dan `verify-copy` plaintext backup CLI fail-closed; USB di sini adalah custody recovery key, **bukan** media untuk copy database atau plaintext backup.
 2. **Jadwal quiet window tertulis.** Pilih window di luar jam toko, minimal 6 jam dan maksimal 24 jam. Setiap evidence generation menunggu observasi writer 120 detik; EM-9/EM-10 juga menjalankan empat drill yang dapat memakan waktu tambahan. Cantumkan tanggal/jam mulai-berakhir UTC dan lokal, witness, dan nomor keputusan owner.
-3. **Lembar keputusan rollback.** Owner menandatangani sebelum window: batas waktu terakhir retry, siapa witness, apakah smoke sale produksi boleh dilakukan, dan kriteria abort/rollback. Template keputusan ada di bagian 8.
+3. **Lembar keputusan rollback.** Owner menandatangani sebelum window: batas waktu terakhir retry, siapa witness, apakah smoke sale produksi boleh dilakukan, dan kriteria abort/rollback. Template keputusan ada di bagian 9.2.
 4. **Owner login aktif.** Owner harus login normal ke POS/backoffice pada device yang sah sebelum freeze. Evidence CLI membaca session aktif dari database. Operator perlu `--actor-user-id` UUID owner; query ada di bagian 3.2.
 5. **Form penjualan manual kertas.** Jika toko tetap berjalan darurat saat window berubah, catat di kertas; jangan input ke sistem sampai owner memutuskan state final/continuity.
 6. **Akses fisik host, UPS/power, dan jaringan.** Pastikan host tidak sleep/hibernate, UPS sehat, dan tidak ada update/reboot terjadwal selama window.
@@ -138,6 +138,7 @@ PowerShell mengubah `''` di dalam single-quoted string menjadi satu apostrof SQL
 Protected backup bukan pengganti backup pre-slice migration, tetapi control plane harus sehat sebagai bagian custody operasional:
 
 ```powershell
+Remove-Item Env:KASIR_DATA_ROOT -ErrorAction SilentlyContinue
 $securePassword = Read-Host "Owner password" -AsSecureString
 $secureDeviceSecret = Read-Host "Device secret" -AsSecureString
 try {
@@ -566,7 +567,7 @@ if ($actualHash -ne $manifest.snapshotSha256 -or $bytes -ne $manifest.snapshotBy
 $stamp = Get-Date -Format "yyyyMMddTHHmmssZ"
 $forensic = Join-Path $Ops "rollback-forensic-$stamp"
 New-Item -ItemType Directory -Force -Path $forensic | Out-Null
-Move-Item $Db (Join-Path $forensic "kasir-sendiri.sqlite")
+Move-Item $Db (Join-Path $forensic (Split-Path $Db -Leaf))
 foreach ($suffix in @("-wal","-shm","-journal",".process-lock.sqlite")) {
   $sidecar = "$Db$suffix"
   if (Test-Path $sidecar) { Move-Item $sidecar (Join-Path $forensic (Split-Path $sidecar -Leaf)) }
@@ -599,13 +600,16 @@ Namun, pada HEAD ini tidak ada CLI produksi yang mengekspos prepare/activate/rel
 Jalankan server maintenance smoke pada port lokal sementara:
 
 ```powershell
+Remove-Item Env:KASIR_DATA_ROOT -ErrorAction SilentlyContinue
 $env:KASIR_DB = $Db
 $env:PORT = "4174"
 $env:KASIR_HOST = "127.0.0.1"
 node src\server\index.ts
 ```
 
-Expected output: `KasirSendiri API listening on http://127.0.0.1:4174`. Jika startup fail dengan `exact_money_lane_incomplete`, `schema_version_incoherent`, atau `durability_posture_failed`, STOP; jangan reopening.
+Expected output: `KasirSendiri API listening on http://127.0.0.1:4174`. Jika startup fail dengan `exact_money_lane_incomplete`, `schema_version_incoherent`, `ambiguous_database_location`, atau `durability_posture_failed`, STOP; jangan reopening.
+
+Fakta HEAD yang owner harus pahami: `src/server/index.ts` selalu memanggil `ensureDevSeed`. Seed itu memakai `INSERT OR IGNORE` untuk lokasi/bank/item baseline dan bukan transaksi bisnis, tetapi berarti boot server tidak dijamin read-only bila id baseline belum ada. Smoke sale tetap tidak boleh memakai item fixture kecuali item itu memang inventory nyata toko; lebih aman gunakan item pelanggan/owner yang sudah ada.
 
 Biarkan server ini berjalan selama smoke UI/API. Buka browser dari terminal/terminal lain; jangan menjalankan instance server kedua. Setelah smoke selesai, hentikan server dengan Ctrl+C, lalu boot ulang sekali untuk membuktikan persistence restart. Jangan meninggalkan server smoke berjalan tanpa pengawasan.
 
@@ -894,3 +898,5 @@ Pernyataan berikut dicek terhadap HEAD target sebelum dokumen ini ditulis:
 - Boot contract hanya menganggap final `905` retired exact-only sebagai `exact-money-final`; schema conversion/intermediate fail-closed untuk operational startup.
 - Backup CLI saat ini fail-closed untuk plaintext copy/verify-copy dan tidak mengaktifkan production restore/continuity CLI.
 - Adapter drill telah diuji syntax dan end-to-end pada scratch dummy binding; keempat artifact berstatus `pass`, `productionDataTouched=false`, dan memuat migration binding.
+- Semua blok PowerShell pada runbook ini lulus parser Windows PowerShell 5.1 setelah placeholder diganti; kedua blok JavaScript appendix lulus `node --check`.
+- Jalur EM-6 telah divalidasi end-to-end pada fixture file-backed scratch: evidence CLI real membutuhkan observasi writer 120 detik dan mengembalikan `status=pass`; `Test-EmArtifacts` mencocokkan ketujuh hash artifact; migration runner mengeksekusi `em6-migrate` sampai schema `901`, `reportStatus=pass`, `foreignKeyCheckPassed=true`, `rejectedRows=0`. Validasi ini memakai fixture scratch, bukan database produksi.

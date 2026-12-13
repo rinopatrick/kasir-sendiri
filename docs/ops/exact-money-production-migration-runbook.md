@@ -4,21 +4,24 @@
 
 ## 1. Target commit dan batas validitas
 
-HEAD implementasi yang diverifikasi untuk dokumen ini:
+Satu-satunya target implementasi yang sah untuk runbook ini:
 
 ```text
-1fc867cd62f38a555b296e61f07ce795ff0a7a16
+96a9c52659ac601c7cf00072afbd746a2b49b2c5
 ```
 
-Sebelum membaca atau menjalankan bagian operasional mana pun, operator wajib memastikan checkout implementasi masih persis:
+Commit dokumentasi anak yang memuat file ini **bukan** target implementasi kedua. Operator boleh membaca runbook dari commit implementasi tersebut atau dari commit dokumentasi anak, tetapi hanya jika implementation surface persis sama. Sumber kebenaran target tetap hash implementasi di atas; jangan mengganti hash ini dengan hash commit dokumentasi.
+
+Dari root repo, operator memverifikasi checkout dengan:
 
 ```powershell
+$ImplementationTarget = "96a9c52659ac601c7cf00072afbd746a2b49b2c5"
 git rev-parse HEAD
-# harus persis pada implementation checkout:
-# 1fc867cd62f38a555b296e61f07ce795ff0a7a16
+git diff --exit-code $ImplementationTarget HEAD -- src scripts package.json package-lock.json
+if ($LASTEXITCODE -ne 0) { throw "implementation surface differs from the runbook target" }
 ```
 
-Dokumen ini **hanya valid untuk implementation commit tersebut**. Commit dokumentasi yang memuat file ini berada di atas commit tersebut dan tidak mengubah target implementasi. Bila runbook dibaca dari commit dokumentasi anak, operator tetap harus memverifikasi bahwa implementation surface (`src/`, `scripts/`, migration chain, drill runner, backup lane, entrypoint, `package.json`, dan lockfile) tidak berbeda dari commit target. Bila implementation surface berubah, dokumen ini kedaluwarsa dan harus diregenerasi serta diverifikasi ulang. Jangan menambal hash, mengedit artifact, menyalin output lama, atau memakai runbook ini pada implementation commit lain.
+`git rev-parse HEAD` menunjukkan commit checkout aktual dan boleh berbeda pada commit dokumentasi anak. Yang wajib kosong adalah diff implementation surface (`src/`, `scripts/`, `package.json`, dan `package-lock.json`) terhadap target. Bila diff tidak kosong atau command gagal, dokumen ini kedaluwarsa untuk checkout itu dan harus diregenerasi/diverifikasi ulang. Jangan menambal hash, mengedit artifact, menyalin output lama, atau memakai runbook ini pada implementation surface lain.
 
 Tanggal verifikasi workspace: **2026-12-13 UTC**.
 
@@ -49,7 +52,7 @@ Konsekuensi operasional:
 
 ## 3. Matriks capability machine-verified pada HEAD target
 
-Matriks berikut diselaraskan dengan implementasi final pada `1fc867cd62f38a555b296e61f07ce795ff0a7a16`. Probe source Node one-off dijalankan pada checkout target dan semua capability berikut keluar `true`; probe ini membuktikan presence/order kontrak source, bukan menggantikan test end-to-end.
+Matriks berikut diselaraskan dengan implementasi final pada `96a9c52659ac601c7cf00072afbd746a2b49b2c5`. Probe source Node one-off dijalankan pada checkout target dan semua capability berikut keluar `true`; probe ini membuktikan presence/order kontrak source, bukan menggantikan test end-to-end.
 
 | Capability | Fakta current |
 |---|---|
@@ -59,7 +62,7 @@ Matriks berikut diselaraskan dengan implementasi final pada `1fc867cd62f38a555b2
 | Production migration CLI | `node src/db/exact-money-production-migration.ts` ada |
 | Production migration steps | `em6-migrate`, `em7-migrate`, `em8-migrate`, `em9-control-ddl`, `em9-activate`, `em10-control-ddl`, `em10-retire` |
 | Process migration | migration production mengeksekusi sebagai `exact-money-production-migration-cli` |
-| Artifact root per slice | evidence artifact files immutable dan memakai nama canonical tetap; operator harus memakai `--artifact-root` berbeda untuk `em6`, `em7`, `em8`, `em9`, dan `em10` |
+| Artifact root per slice | evidence artifact files ditulis no-overwrite dengan nama canonical tetap dan byte hash-nya diaudit anchor; operator harus memakai `--artifact-root` berbeda untuk `em6`, `em7`, `em8`, `em9`, dan `em10` |
 | Provenance gate | enforced oleh packaged migration entrypoint melalui `assertExactMoneyProductionEvidenceProvenance` sebelum cabang step mana pun |
 | Control-DDL evidence boundary | `em9-control-ddl` dan `em10-control-ddl` menempuh provenance/artifact/window/backup/restore-drill/installation/schema/app/owner/session/device boundary sebelum DDL |
 | Control-DDL artifact package | `--artifact-root` wajib; `em9-control-ddl` memakai package evidence EM-8 schema `902` yang committed pada EM-8 report, sedangkan `em10-control-ddl` memakai package evidence aktivasi EM-9 schema `904` yang committed pada EM-9 activation report |
@@ -84,7 +87,7 @@ Probe aman berikut dijalankan pada checkout target setelah `npm ci`; tidak ada p
 | `node src/db/exact-money-production-migration.ts --help` | exit `1`, usage menampilkan persis union `--step em6-migrate|em7-migrate|em8-migrate|em9-control-ddl|em9-activate|em10-control-ddl|em10-retire`, instruksi distinct `--artifact-root`, instruksi artifact predecessor untuk control-DDL, dan larangan bypass owner/installation/window/evidence-acquisition binding |
 | `node scripts/drill/run-drills.ts --help` | exit `1`, `invalid argument near --help` |
 | `node src/backup/cli.ts --help` | exit `2`, usage `create, list, verify, copy, verify-copy, or drill` |
-| `node scripts/check-exact-money-static.ts` | exit `0`, `exact-money static guard: ok (229 files scanned, 41 baselined legacy debt entries)` |
+| `node scripts/check-exact-money-static.ts` | exit `0`, `exact-money static guard: ok (230 files scanned, 41 baselined legacy debt entries)` |
 
 Probe source matrix capability juga dijalankan dengan Node one-off dan semua row capability inti keluar `true`. Verifikasi repo penuh pada checkout target sebelum dokumen ini ditulis:
 
@@ -92,7 +95,7 @@ Probe source matrix capability juga dijalankan dengan Node one-off dan semua row
 npm run verify
 # typecheck: pass
 # exact-money static guard: pass
-# tests: 1579 pass, 0 fail
+# tests: 1590 pass, 0 fail
 ```
 
 Operator tidak boleh menjalankan `--help` di mesin produksi sebagai bagian migration; probe di atas hanya catatan verifikasi dokumentasi. `--help` tidak diimplementasikan sebagai help ramah-operator. Command migration/evidence produksi tidak memiliki dry-run aman end-to-end: evidence CLI sengaja melakukan observasi writer, backup, restore drill, dan audit writes; migration CLI sengaja bermutasi. Karena itu command produksi diverifikasi dari parser/usage, source contract, test suite, dan probe fail-closed, bukan dengan menjalankannya pada database produksi atau pseudo-produksi dari dokumen ini. Automated end-to-end test memakai source packaged CLI apa adanya, file SQLite nyata, artifact/hash/report nyata, dan child process migration nyata; hanya clock observasi 120 detik dikompresi melalui test preload agar suite tidak menunggu sepuluh menit. Produksi tetap memakai clock nyata dan command persis bagian 6.
@@ -177,178 +180,217 @@ Aturan waktu dan artifact root:
 - window maksimum 24 jam;
 - jangan memakai timestamp masa lalu/masa depan untuk mengelabui validator;
 - evidence generator melakukan observasi idle writer minimum 120 detik, jadi setiap evidence command dapat berjalan lebih dari dua menit;
-- setiap slice harus memakai artifact root berbeda persis seperti variabel di atas; artifact file canonical memakai nama tetap dan ditulis immutable/no-overwrite, sehingga satu root tidak boleh dipakai ulang antar-slice;
+- setiap slice harus memakai artifact root berbeda persis seperti variabel di atas; artifact file canonical memakai nama tetap dan ditulis no-overwrite, sehingga satu root tidak boleh dipakai ulang antar-slice; no-overwrite bukan OS immutability, tetapi perubahan pasca-sealing akan mismatch terhadap audit anchor;
 - `$PolicyMappingFile` dan `$ApprovalTransitionFile` harus JSON array owner-approved untuk input EM-8; keduanya bukan artifact yang boleh ditambal setelah evidence dibuat;
-- `$ApprovedBy` harus berupa `auth_users.id` owner aktif, bukan display name atau label witness arbitrary. Approver boleh actor yang sama atau owner aktif berbeda, tetapi artifact akan mengikat identity tersebut dan migration memvalidasinya ulang.
+- `$ApprovedBy` harus berupa `auth_users.id` owner aktif, bukan display name atau label witness arbitrary. Approver boleh actor yang sama atau owner aktif berbeda. Evidence CLI memvalidasi approver sebagai owner aktif, lalu menulis `migrationActor`, `approvedBy`, `ownerDecisionRef`, execution window, binding backup/restore-drill, dan hash seluruh artifact ke database-durable audit anchor. Migration CLI tidak menerima approver baru: ia membaca actor dari artifact, membuktikan actor owner aktif dengan session/device aktif, lalu membandingkan actor, window, backup/restore-drill, dan semua byte artifact dengan anchor tersebut. Karena itu approver/window tidak dapat direbind setelah evidence dibuat.
 
-### 6.2 Exact evidence CLI invocation per slice
-
-Semua command berikut adalah command produksi current. Mereka memakai database untuk membuktikan actor owner aktif, session aktif tidak kedaluwarsa/tidak revoked, device aktif, dan installation identity. Bila actor/session/device tidak cocok, generator fail-closed.
-
-#### EM-6 evidence pada schema 23
+Untuk melihat `auth_users.id` owner aktif yang boleh dipakai sebagai `$ActorUserId`/`$ApprovedBy` sekaligus memastikan owner tersebut punya session unexpired pada device aktif (syarat migration actor), jalankan setelah variabel `$Db` diisi. Output pertama berisi id owner aktif; output kedua berisi session/device aktifnya. Bila owner yang dipilih tidak muncul pada output kedua, owner itu harus login dulu pada device aktif sebelum window:
 
 ```powershell
-node src/db/exact-money-operator-entrypoint.ts `
-  --db $Db `
-  --slice em6 `
-  --artifact-root $ArtifactRootEm6 `
-  --backup-root $BackupRoot `
-  --scratch-root $ScratchRoot `
-  --actor-user-id $ActorUserId `
-  --approved-by $ApprovedBy `
-  --owner-decision-ref $OwnerDecisionRef `
-  --window-id $WindowId `
-  --window-started-at $WindowStartedAt `
-  --window-ends-at $WindowEndsAt
+$env:KASIR_DB = $Db
+@'
+import { DatabaseSync } from "node:sqlite";
+const db = new DatabaseSync(process.env.KASIR_DB, { readOnly: true });
+const owners = db.prepare("SELECT DISTINCT u.id FROM auth_users u JOIN auth_user_roles ur ON ur.user_id=u.id JOIN auth_roles r ON r.id=ur.role_id WHERE u.status=? AND r.key=? AND r.active=1 ORDER BY u.id").all("active", "owner");
+console.log("active owner ids:");
+console.log(JSON.stringify(owners.map((row) => row.id), null, 2));
+const now = new Date().toISOString();
+const sessions = db.prepare("SELECT s.user_id AS userId, s.id AS sessionId, s.device_id AS deviceId, d.status AS deviceStatus, s.expires_at AS expiresAt, s.idle_expires_at AS idleExpiresAt FROM auth_users u JOIN auth_user_roles ur ON ur.user_id=u.id JOIN auth_roles r ON r.id=ur.role_id JOIN auth_sessions s ON s.user_id=u.id JOIN auth_devices d ON d.id=s.device_id WHERE u.status=? AND r.key=? AND r.active=1 AND d.status=? AND s.revoked_at IS NULL AND s.expires_at > ? AND s.idle_expires_at > ? ORDER BY s.user_id").all("active", "owner", "active", now, now);
+console.log("active owner sessions on active devices (unexpired, unrevoked):");
+console.log(JSON.stringify(sessions, null, 2));
+db.close();
+'@ | Set-Content -Encoding utf8 .owner-inventory.mjs
+node .owner-inventory.mjs
 ```
 
-#### EM-7 evidence pada schema 901
+#### Input EM-8: inventory, schema, dan contoh file
+
+`em8-migrate` memerlukan dua file JSON array owner-approved. Inventory dulu semua rule/approval yang harus tercakup:
 
 ```powershell
-node src/db/exact-money-operator-entrypoint.ts `
-  --db $Db `
-  --slice em7 `
-  --artifact-root $ArtifactRootEm7 `
-  --backup-root $BackupRoot `
-  --scratch-root $ScratchRoot `
-  --actor-user-id $ActorUserId `
-  --approved-by $ApprovedBy `
-  --owner-decision-ref $OwnerDecisionRef `
-  --window-id $WindowId `
-  --window-started-at $WindowStartedAt `
-  --window-ends-at $WindowEndsAt
+$env:KASIR_DB = $Db
+@'
+import { DatabaseSync } from "node:sqlite"; const db = new DatabaseSync(process.env.KASIR_DB, { readOnly: true }); console.log(JSON.stringify(db.prepare("SELECT id,limit_value FROM auth_policy_rules WHERE metric=? AND active=1 ORDER BY id").all("amount_minor"), null, 2)); db.close();
+'@ | Set-Content -Encoding utf8 .em8-policy-inventory.mjs
+node .em8-policy-inventory.mjs
+@'
+import { DatabaseSync } from "node:sqlite"; const db = new DatabaseSync(process.env.KASIR_DB, { readOnly: true }); console.log(JSON.stringify(db.prepare("SELECT id,action_type,status,payload_snapshot_json FROM approvals WHERE status IN (?,?) ORDER BY id").all("pending", "approved"), null, 2)); db.close();
+'@ | Set-Content -Encoding utf8 .em8-approvals-inventory.mjs
+node .em8-approvals-inventory.mjs
 ```
 
-#### EM-8 evidence pada schema 902
+Schema `em8-policy-mappings.json` per entry:
+
+| Field | Constraint executable |
+|---|---|
+| `ruleId` | string id row aktif `auth_policy_rules` dengan `metric='amount_minor'`; tidak boleh duplikat; **semua** row aktif semacam itu harus punya mapping atau migration fail-closed |
+| `legacyText` | string persis sama dengan `auth_policy_rules.limit_value` live |
+| `legacyInterpretation` | string non-kosong |
+| `exactMinorValue` | string integer canonical non-negatif (`0` atau tanpa leading zero), harus masuk SQLite int64 |
+| `actor` | string owner certifier; gunakan owner user id |
+| `evidenceHash` | lowercase SHA-256 hex 64 karakter atas evidence owner approval |
+| `approvalReference` | string non-kosong, biasanya `$OwnerDecisionRef` |
+
+Contoh struktur valid yang harus diganti dengan rule/id/hash live:
+
+```json
+[
+  {
+    "ruleId": "RULE_ID_DARI_INVENTORY",
+    "legacyText": "500000.00",
+    "legacyInterpretation": "legacy limit_value dibaca sebagai rupiah scale-2 dan dikonversi owner-approved ke minor units",
+    "exactMinorValue": "50000000",
+    "actor": "OWNER_USER_ID_DARI_DATABASE",
+    "evidenceHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "approvalReference": "DECISION-REF-OWNER"
+  }
+]
+```
+
+Schema `em8-approval-transitions.json` per entry:
+
+| Field | Constraint executable |
+|---|---|
+| `approvalId` | string id approval live berstatus `pending` atau `approved`; semua row semacam itu harus tercakup, tidak boleh duplikat |
+| `disposition` | persis `expire` atau `reissue` |
+| `certificationHash` | lowercase SHA-256 hex 64 karakter atas evidence keputusan owner |
+| `reissue.payload` | wajib hanya untuk `reissue`; object payload canonical untuk `action_type` yang sama dan tidak boleh mengubah action type |
+| `reissue.summary` | opsional object summary |
+| `reissue.reason` | wajib untuk `reissue`; string non-kosong |
+| `reissue.expiresAt` | wajib untuk `reissue`; UTC canonical milliseconds `YYYY-MM-DDTHH:mm:ss.sssZ` |
+
+Contoh struktur valid yang harus diganti dengan approval/id/hash live:
+
+```json
+[
+  {
+    "approvalId": "APPROVAL_ID_EXPIRE_DARI_INVENTORY",
+    "disposition": "expire",
+    "certificationHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "approvalId": "APPROVAL_ID_REISSUE_DARI_INVENTORY",
+    "disposition": "reissue",
+    "certificationHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "reissue": {
+      "payload": {
+        "actionType": "ACTION_TYPE_YANG_SAMA_DENGAN_APPROVAL_LAMA"
+      },
+      "summary": {
+        "ownerDecision": "reissue with exact-money canonical payload"
+      },
+      "reason": "Reissue approval using exact-money canonical payload.",
+      "expiresAt": "2026-01-01T08:00:00.000Z"
+    }
+  }
+]
+```
+
+Contoh `reissue.payload` hanya menunjukkan bentuk object; isi lengkapnya harus payload canonical yang valid untuk `action_type` approval live, biasanya dimulai dari `payload_snapshot_json` lama lalu diubah hanya sesuai approval owner. Setelah kedua file ditulis, validasi parse/array sebelum migration:
 
 ```powershell
-node src/db/exact-money-operator-entrypoint.ts `
-  --db $Db `
-  --slice em8 `
-  --artifact-root $ArtifactRootEm8 `
-  --backup-root $BackupRoot `
-  --scratch-root $ScratchRoot `
-  --actor-user-id $ActorUserId `
-  --approved-by $ApprovedBy `
-  --owner-decision-ref $OwnerDecisionRef `
-  --window-id $WindowId `
-  --window-started-at $WindowStartedAt `
-  --window-ends-at $WindowEndsAt
+$env:POLICY_MAPPING_FILE = $PolicyMappingFile
+$env:APPROVAL_TRANSITION_FILE = $ApprovalTransitionFile
+@'
+import { readFileSync } from "node:fs"; for (const file of [process.env.POLICY_MAPPING_FILE, process.env.APPROVAL_TRANSITION_FILE]) { const value = JSON.parse(readFileSync(file, "utf8")); if (!Array.isArray(value)) throw new Error(file + " must be a JSON array"); console.log(file + ": JSON array entries=" + value.length); }
+'@ | Set-Content -Encoding utf8 .em8-validate-inputs.mjs
+node .em8-validate-inputs.mjs
 ```
 
-#### EM-9 evidence pada schema 904 dormant, dengan drill bundle asli melalui adapter
+### 6.2 Urutan literal evidence + migration
+
+Jangan menjalankan evidence sebagai satu blok terpisah dari migration: setiap evidence hanya valid pada schema lane-nya. Ikuti urutan literal berikut. Helper hanya mengurangi duplikasi; ia tetap memanggil dua packaged CLI asli tanpa wrapper produksi baru. Output CLI disimpan ke `$Ops`, dan hash predecessor diisi dari output step sebelumnya dalam run yang sama. Hentikan seluruh window pada error pertama.
 
 ```powershell
-node src/db/exact-money-operator-entrypoint.ts `
-  --db $Db `
-  --slice em9 `
-  --artifact-root $ArtifactRootEm9 `
-  --backup-root $BackupRoot `
-  --scratch-root $ScratchRoot `
-  --actor-user-id $ActorUserId `
-  --approved-by $ApprovedBy `
-  --owner-decision-ref $OwnerDecisionRef `
-  --window-id $WindowId `
-  --window-started-at $WindowStartedAt `
-  --window-ends-at $WindowEndsAt `
-  --drill-command $DrillCommand
+function Assert-NativeSuccess {
+  param([string]$StepName)
+  if ($LASTEXITCODE -ne 0) { throw "$StepName failed with exit code $LASTEXITCODE" }
+}
+function Save-CliOutput {
+  param([string]$Name, [object[]]$Output)
+  @($Output) | Set-Content -Encoding utf8 (Join-Path $Ops "$Name.cli-output.json")
+}
+function Read-CliJsonProperty {
+  param([object[]]$Output, [string]$Name)
+  return ((@($Output) | Out-String) | ConvertFrom-Json).$Name
+}
+function Require-ReportHash {
+  param([string]$Hash, [string]$Name)
+  if ($Hash -notmatch "^[a-f0-9]{64}$") { throw "$Name is missing or is not lowercase sha256 hex" }
+}
+function Invoke-ExactMoneyEvidence {
+  param([string]$Slice, [string]$ArtifactRoot, [switch]$WithDrill)
+  $CliArgs = @(
+    "src/db/exact-money-operator-entrypoint.ts",
+    "--db", $Db, "--slice", $Slice, "--artifact-root", $ArtifactRoot,
+    "--backup-root", $BackupRoot, "--scratch-root", $ScratchRoot,
+    "--actor-user-id", $ActorUserId, "--approved-by", $ApprovedBy,
+    "--owner-decision-ref", $OwnerDecisionRef, "--window-id", $WindowId,
+    "--window-started-at", $WindowStartedAt, "--window-ends-at", $WindowEndsAt
+  )
+  if ($WithDrill) { $CliArgs += @("--drill-command", $DrillCommand) }
+  $script:Out = node @CliArgs
+  Assert-NativeSuccess "evidence $Slice"
+  Save-CliOutput "evidence-$Slice" $script:Out
+  return $script:Out
+}
+function Invoke-ExactMoneyMigration {
+  param([string]$Step, [string]$ArtifactRoot, [string[]]$ExtraArgs)
+  $CliArgs = @("src/db/exact-money-production-migration.ts", "--step", $Step, "--db", $Db, "--artifact-root", $ArtifactRoot) + $ExtraArgs
+  $script:Out = node @CliArgs
+  Assert-NativeSuccess $Step
+  Save-CliOutput "migration-$Step" $script:Out
+  return $script:Out
+}
 ```
-
-#### EM-10 evidence pada schema 905 dormant, dengan drill bundle asli melalui adapter
 
 ```powershell
-node src/db/exact-money-operator-entrypoint.ts `
-  --db $Db `
-  --slice em10 `
-  --artifact-root $ArtifactRootEm10 `
-  --backup-root $BackupRoot `
-  --scratch-root $ScratchRoot `
-  --actor-user-id $ActorUserId `
-  --approved-by $ApprovedBy `
-  --owner-decision-ref $OwnerDecisionRef `
-  --window-id $WindowId `
-  --window-started-at $WindowStartedAt `
-  --window-ends-at $WindowEndsAt `
-  --drill-command $DrillCommand
+# 1. EM-6 evidence pada schema 23, lalu migrate ke 901.
+Invoke-ExactMoneyEvidence -Slice "em6" -ArtifactRoot $ArtifactRootEm6
+$MigrationOut = Invoke-ExactMoneyMigration -Step "em6-migrate" -ArtifactRoot $ArtifactRootEm6 -ExtraArgs @()
+$Em6ReportHash = Read-CliJsonProperty $MigrationOut "reportHash"
+Require-ReportHash $Em6ReportHash "EM-6 report hash"
+
+# 2. EM-7 evidence pada schema 901, lalu migrate ke 902.
+Invoke-ExactMoneyEvidence -Slice "em7" -ArtifactRoot $ArtifactRootEm7
+$MigrationOut = Invoke-ExactMoneyMigration -Step "em7-migrate" -ArtifactRoot $ArtifactRootEm7 -ExtraArgs @("--predecessor-hash", $Em6ReportHash)
+$Em7ReportHash = Read-CliJsonProperty $MigrationOut "reportHash"
+Require-ReportHash $Em7ReportHash "EM-7 report hash"
+
+# 3. EM-8 evidence pada schema 902, lalu migrate ke 903.
+# Kedua file EM-8 harus sudah dibuat dan parse-check pada bagian 6.1 pass.
+Invoke-ExactMoneyEvidence -Slice "em8" -ArtifactRoot $ArtifactRootEm8
+$MigrationOut = Invoke-ExactMoneyMigration -Step "em8-migrate" -ArtifactRoot $ArtifactRootEm8 -ExtraArgs @("--predecessor-hash", $Em7ReportHash, "--mapping-file", $PolicyMappingFile, "--transition-file", $ApprovalTransitionFile)
+$Em8ReportHash = Read-CliJsonProperty $MigrationOut "reportHash"
+Require-ReportHash $Em8ReportHash "EM-8 report hash"
+
+# 4. EM-9 control DDL ke 904 dormant. Artifact root sengaja EM-8 predecessor package.
+Invoke-ExactMoneyMigration -Step "em9-control-ddl" -ArtifactRoot $ArtifactRootEm8 -ExtraArgs @("--predecessor-hash", $Em8ReportHash, "--actor-user-id", $ActorUserId)
+
+# 5. EM-9 evidence pada schema 904 dormant dengan drill bundle asli, lalu activate authority.
+# Adapter Appendix A harus sudah disimpan persis sebagai $DrillAdapter.
+Invoke-ExactMoneyEvidence -Slice "em9" -ArtifactRoot $ArtifactRootEm9 -WithDrill
+$MigrationOut = Invoke-ExactMoneyMigration -Step "em9-activate" -ArtifactRoot $ArtifactRootEm9 -ExtraArgs @("--predecessor-hash", $Em8ReportHash)
+$Em9ActivationReportHash = Read-CliJsonProperty $MigrationOut "activationReportHash"
+Require-ReportHash $Em9ActivationReportHash "EM-9 activation report hash"
+
+# 6. EM-10 control DDL ke 905 dormant. Artifact root sengaja EM-9 activation evidence package.
+Invoke-ExactMoneyMigration -Step "em10-control-ddl" -ArtifactRoot $ArtifactRootEm9 -ExtraArgs @("--predecessor-hash", $Em9ActivationReportHash, "--actor-user-id", $ActorUserId)
+
+# 7. EM-10 evidence pada schema 905 dormant dengan drill bundle asli, lalu retire legacy compatibility.
+Invoke-ExactMoneyEvidence -Slice "em10" -ArtifactRoot $ArtifactRootEm10 -WithDrill
+$MigrationOut = Invoke-ExactMoneyMigration -Step "em10-retire" -ArtifactRoot $ArtifactRootEm10 -ExtraArgs @("--predecessor-hash", $Em9ActivationReportHash)
+$Em10ReportHash = Read-CliJsonProperty $MigrationOut "reportHash"
+Require-ReportHash $Em10ReportHash "EM-10 report hash"
 ```
 
-**Jangan menambahkan `--drill-restore`, `--drill-power-loss`, `--drill-continuity`, atau `--drill-rollback` sebagai boolean flags.** Keempat flag itu adalah mode artifact-path dan mutually exclusive dengan `--drill-command`; menuliskannya tanpa path membuat parser menganggap flag berikutnya sebagai value dan generator fail-closed karena dua mode drill tercampur. Runbook ini memakai mode `--drill-command` dengan adapter Appendix A yang menjalankan keempat drill asli.
+`--artifact-root` wajib de facto untuk setiap migration step. Ringkasan binding: EM-6/7/8/activate/retire memakai artifact slice sendiri; `em9-control-ddl` memakai artifact EM-8; `em10-control-ddl` memakai artifact EM-9.
 
-### 6.3 Exact production migration CLI invocation per step/command
+**Jangan menambahkan `--drill-restore`, `--drill-power-loss`, `--drill-continuity`, atau `--drill-rollback` sebagai boolean flags.** Keempat flag itu adalah mode artifact-path dan mutually exclusive dengan `--drill-command`; mode runbook ini adalah `--drill-command` dengan adapter Appendix A yang menjalankan keempat drill asli.
 
-`--artifact-root` tercetak opsional di usage ringkas, tetapi implementasi current memang memanggil `need(args, '--artifact-root')` sebelum semua step. Karena itu artifact root adalah **wajib de facto untuk setiap step**. Ringkasan flag wajib:
+**Peringatan boundary:** process name berbeda antara evidence CLI dan migration CLI adalah normal. Yang dilarang adalah artifact process forgery, artifact edit, atau wrapper produksi di luar dua packaged CLI. Evidence-backed step tetap fail-closed bila owner/installation/window/provenance/predecessor/audit-anchor binding tidak cocok.
 
-| Step | Artifact root yang benar | Flag wajib selain `--step`, `--db`, `--artifact-root` |
-|---|---|---|
-| `em6-migrate` | `$ArtifactRootEm6` | tidak ada predecessor hash |
-| `em7-migrate` | `$ArtifactRootEm7` | `--predecessor-hash $Em6ReportHash` |
-| `em8-migrate` | `$ArtifactRootEm8` | `--predecessor-hash $Em7ReportHash`, `--mapping-file`, `--transition-file` |
-| `em9-control-ddl` | `$ArtifactRootEm8` | `--predecessor-hash $Em8ReportHash`, `--actor-user-id $ActorUserId` |
-| `em9-activate` | `$ArtifactRootEm9` | `--predecessor-hash $Em8ReportHash` |
-| `em10-control-ddl` | `$ArtifactRootEm9` | `--predecessor-hash $Em9ActivationReportHash`, `--actor-user-id $ActorUserId` |
-| `em10-retire` | `$ArtifactRootEm10` | `--predecessor-hash $Em9ActivationReportHash` |
-
-Output setiap step migration/evidence harus disimpan. Hash predecessor harus lowercase SHA-256 hex 64 karakter dan berasal dari output step sebelumnya, bukan copy historis.
-
-```powershell
-# 1. EM-6 migrate: schema 23 -> 901
-node src/db/exact-money-production-migration.ts `
-  --step em6-migrate `
-  --db $Db `
-  --artifact-root $ArtifactRootEm6
-
-# 2. EM-7 migrate: schema 901 -> 902
-node src/db/exact-money-production-migration.ts `
-  --step em7-migrate `
-  --db $Db `
-  --artifact-root $ArtifactRootEm7 `
-  --predecessor-hash $Em6ReportHash
-
-# 3. EM-8 migrate: schema 902 -> 903
-node src/db/exact-money-production-migration.ts `
-  --step em8-migrate `
-  --db $Db `
-  --artifact-root $ArtifactRootEm8 `
-  --predecessor-hash $Em7ReportHash `
-  --mapping-file $PolicyMappingFile `
-  --transition-file $ApprovalTransitionFile
-
-# 4. EM-9 control DDL: schema 903 -> 904 dormant.
-# Artifact root sengaja EM-8, bukan evidence baru schema 903/904.
-node src/db/exact-money-production-migration.ts `
-  --step em9-control-ddl `
-  --db $Db `
-  --artifact-root $ArtifactRootEm8 `
-  --predecessor-hash $Em8ReportHash `
-  --actor-user-id $ActorUserId
-
-# 5. Generate ulang evidence EM-9 di schema 904 dormant, lalu activate authority.
-node src/db/exact-money-production-migration.ts `
-  --step em9-activate `
-  --db $Db `
-  --artifact-root $ArtifactRootEm9 `
-  --predecessor-hash $Em8ReportHash
-
-# 6. EM-10 control DDL: schema 904 active authority -> 905 dormant retirement.
-# Artifact root sengaja package evidence aktivasi EM-9, bukan evidence baru schema 905.
-node src/db/exact-money-production-migration.ts `
-  --step em10-control-ddl `
-  --db $Db `
-  --artifact-root $ArtifactRootEm9 `
-  --predecessor-hash $Em9ActivationReportHash `
-  --actor-user-id $ActorUserId
-
-# 7. Generate ulang evidence EM-10 di schema 905 dormant, lalu retire legacy compatibility.
-node src/db/exact-money-production-migration.ts `
-  --step em10-retire `
-  --db $Db `
-  --artifact-root $ArtifactRootEm10 `
-  --predecessor-hash $Em9ActivationReportHash
-```
-
-**Peringatan boundary:** process name berbeda antara evidence CLI dan migration CLI adalah normal. Yang dilarang adalah artifact process forgery, artifact edit, atau wrapper produksi di luar dua packaged CLI. Evidence-backed step tetap fail-closed bila owner/installation/window/provenance/predecessor binding tidak cocok.
-
-### 6.4 Cara owner memenuhi gate evidence-backed dengan evidence lengkap
+### 6.3 Cara owner memenuhi gate evidence-backed dengan evidence lengkap
 
 Owner mengeksekusi lane evidence-backed secara sah hanya bila:
 
@@ -409,8 +451,8 @@ Canonical validator memeriksa, antara lain:
 - two-process rehearsal pass dengan satu writer diizinkan dan writer kedua ditolak;
 - continuity procedure menyatakan rollback restore-only, tidak ada reverse SQL rollback, dan continuity replay wajib;
 - owner downtime acceptance affirmative, `acceptedBy` adalah owner aktif yang sama dengan maintenance-window approver, dan owner decision reference konsisten dengan maintenance attestation; approver boleh owner berbeda dari migration actor selama keduanya owner aktif;
-- serial integration lock terikat pada actor, process, dan window;
-- execution window artifact cocok persis dengan maintenance window yang direkam operator pada immutable audit anchor di database;
+- serial integration lock terikat pada actor owner, installation, execution window, dan provenance akuisisi evidence CLI;
+- execution window artifact cocok persis dengan maintenance window yang direkam operator pada database-durable audit anchor;
 - seluruh bytes artifact cocok persis dengan manifest hash durable yang ditulis evidence CLI sebelum migration;
 - hash predecessor report/activation cocok dengan evidence durable yang benar.
 
@@ -420,7 +462,7 @@ Canonical validator memeriksa, antara lain:
 
 - ia mencegah test helper, fixture, atau copy artifact tanpa provenance dipakai tidak sengaja;
 - ia **bukan** signature anti-forgery dan tidak membuktikan artifact tidak dapat dimodifikasi oleh orang yang menguasai mesin;
-- trust integrity artifact berasal dari immutable database audit anchor yang dibuat evidence CLI sebelum migration: anchor mencatat execution window yang direkam operator, migration actor/owner approver, owner decision reference, backup/restore drill binding, dan hash setiap file artifact. Migration CLI membandingkan seluruh artifact root terhadap anchor itu dan menolak perbedaan satu byte pun;
+- trust integrity artifact berasal dari database-durable audit anchor yang dibuat evidence CLI sebelum migration: anchor mencatat execution window yang direkam operator, migration actor/owner approver, owner decision reference, backup/restore drill binding, dan hash setiap file artifact. Migration CLI membandingkan seluruh artifact root terhadap anchor itu dan menolak perbedaan satu byte pun;
 - owner/window binding tidak lagi circular karena actor harus owner aktif pada registry database dan window artifact harus sama dengan window pada anchor database, bukan sekadar konsisten di dalam artifact root;
 - boundary ini menangkap misuse, accidental edit, dan artifact forgery setelah sealing, tetapi tetap bukan anti-forgery proof terhadap attacker yang sudah menguasai host dan dapat menulis artifact sekaligus database/audit sebelum migration atau melakukan offline binary editing secara konsisten;
 - anchor berada di dalam database installation itu sendiri, sehingga clone byte-identical database membawa anchor yang sama. Artifact evidence bukan replay protection global lintas clone; clone harus diperlakukan sebagai restore/rollback custody yang sah atau incident, bukan sebagai installation berbeda.
@@ -480,13 +522,13 @@ Rollback migration adalah **restore-only**:
 
 | Gate | GO hanya bila | STOP bila |
 |---|---|---|
-| Gate 0: implementation identity | checkout implementation persis target commit dan verification surface tidak berubah | commit implementation berbeda, dependency/lockfile berubah, atau runbook belum diregenerasi |
+| Gate 0: implementation identity | verifikasi bagian 1 pass: diff implementation surface terhadap target commit kosong persis | diff surface tidak kosong, dependency/lockfile berubah, atau runbook belum diregenerasi |
 | Gate 1: owner authorization | window decision, approved-by, decision ref, actor owner aktif, session/device aktif, downtime acceptance lengkap | owner belum memberi written approval atau identity tidak terbukti |
 | Gate 2: environment | Node `>=26 <27`, dependencies `npm ci`, `npm run verify` pass, exact-money static guard pass | dependency/test/typecheck/static guard gagal |
 | Gate 3: quiet window | semua writer inventory lengkap, writer stop terbukti, observasi idle >=120 detik, zero remaining writers | proses POS/backup/restore/CLI atau SQLite writer lain masih aktif |
 | Gate 4: backup/restore | protected backup classification coherent, restore drill pass dalam window, byte hashes valid | backup `unsupported_schema`, `schema_number_only`, `not_lane_verified`, atau restore drill gagal |
 | Gate 5: drill hardware/software | empat drill pass, continuity replay proof lengkap, hardware power evidence owner ada | drill artifact hilang, tidak pass, bundle tidak terikat migration, atau hardware evidence belum ada |
-| Gate 6: artifact integrity | artifact provenance valid, hash cocok dengan immutable database audit anchor, owner/installation/window/evidence-acquisition/predecessor binding cocok, artifact root slice/control predecessor tepat | file hilang, hash mismatch terhadap anchor, artifact lama, artifact beda slice/schema/window/owner/installation/process akuisisi, root control bukan predecessor package committed, atau actor control tidak cocok |
+| Gate 6: artifact integrity | artifact provenance valid, hash cocok dengan database-durable audit anchor, owner/installation/window/evidence-acquisition/predecessor binding cocok, artifact root slice/control predecessor tepat | file hilang, hash mismatch terhadap anchor, artifact lama, artifact beda slice/schema/window/owner/installation/process akuisisi, root control bukan predecessor package committed, atau actor control tidak cocok |
 | Gate 7: slice execution | step selesai atomic, report `pass`, FK clean, rejected rows zero, schema/report hash sesuai | error apa pun, report fail, invariant violation, rejected rows, atau schema tidak sesuai |
 | Gate 8: final operational state | schema 905, retirement marker `retired`, exact-only shape, smoke test pass, final protected backup dibuat | boot fail-closed, marker dorman/missing, shape masih legacy/dual-write, atau smoke test gagal |
 
@@ -509,7 +551,7 @@ Jangan mengklaim sukses hanya karena command exit 0. Evidence minimal:
 
 | Gejala/error | Arti current | Tindakan sah |
 |---|---|---|
-| `exact-money evidence trust anchor failed` | artifact root tidak cocok dengan immutable operator evidence anchor, window/actor tidak cocok dengan record database, atau anchor evidence tidak ada | STOP. Jangan patch artifact atau audit. Generate ulang evidence melalui lane sah pada window/approval yang benar. |
+| `exact-money evidence trust anchor failed` | artifact root tidak cocok dengan database-durable operator evidence anchor, window/actor tidak cocok dengan record database, atau anchor evidence tidak ada | STOP. Jangan patch artifact atau audit. Generate ulang evidence melalui lane sah pada window/approval yang benar. |
 | `serial integration lock is not owned by this owner actor` | migration actor bukan owner actor yang terikat pada artifact/window | STOP. Generate ulang evidence sebagai owner yang benar atau loginkan owner tersebut pada device aktif. |
 | `serial integration lock was not acquired through the operator evidence CLI` | artifact mengaku diakuisisi process selain evidence CLI produksi, misalnya migration CLI | STOP. Ini process provenance mismatch/forgery. Generate ulang artifact melalui `exact-money-operator-entrypoint.ts`; jangan wrapper atau patch process string. |
 | `production generator provenance` | artifact hilang/tidak berasal dari generator produksi atau metadata provenance dihapus | STOP. Generate ulang dari lane sah pada window baru; jangan patch metadata. |

@@ -19,6 +19,27 @@
 | 9 | `audit/scale-revalidation` | `mcp:8be4d62f-c33a-47ad-a616-8fa4ea2088bd` (`audit-scale-revalidation`) | starting | 0 | wait |
 | 10 | `audit/docs-drift` | `mcp:4b140e95-a74e-4f7a-9d70-d015778f726b` (`audit-docs-drift`) | starting | 0 | wait |
 
+## Iteration 2 — 2026-12-13T13:45:52Z
+
+`origin/main` = `dea8ba1` after runbook-v4 integration. Three additional lanes (`ci/verify-pipeline`, `audit/scale-revalidation`, `audit/docs-drift`) failed before agent session startup with `Pi RPC new_session timed out`; because the failure was infrastructural and pre-work, genuine replacement lanes were dispatched rather than blind-retried in place.
+
+| Lane | Thread | T3 status | Commits vs current `origin/main` | Keeper action |
+|---|---|---|---:|---|
+| `proof/positive-chain-e2e` | `mcp:ee70cee2-8f74-42bc-aede-97d496cb604f` | running | 1 | wait; productive |
+| `docs/runbook-final-v4` | `mcp:0234200f-8295-4439-9940-9a5cc4a06ef7` | completed | 0 | already integrated/pushed |
+| `fix/r11-replay-single-use` | `mcp:d426c598-16fb-4503-a6d4-cc192aee3368` | failed | 0 | infra startup failure recorded |
+| `fix/r11-replay-single-use-r2` | `mcp:0cccf031-8937-4f8d-b75c-9d5f86b82459` | running | 0 | replacement dispatched |
+| `feat/identity-recovery-completion` | `mcp:c1778129-0f99-481a-b4d6-2749e64cb900` | running | 0 | wait |
+| `ops/owner-drill-automation` | `mcp:74476562-14be-4969-bcdf-2b5e6331a0c7` | running | 0 | wait |
+| `audit/browser-qa-r3` | `mcp:f61e77ed-eac7-4d6f-b67e-f46d7d7328ea` | running | 0 | wait |
+| `chore/exact-static-debt` | `mcp:8fcb7fc4-c5ba-467d-a05f-361c7f3389a8` | running | 0 | wait |
+| `ci/verify-pipeline` | `mcp:756679b2-347b-4d7e-897d-41d1fe61371b` | failed | 0 | infra startup failure recorded |
+| `ci/verify-pipeline-r2` | `mcp:a824e79d-09e6-44c8-9f81-f2c6c23c2ce6` | starting | 0 | replacement dispatched |
+| `audit/scale-revalidation` | `mcp:8be4d62f-c33a-47ad-a616-8fa4ea2088bd` | failed | 0 | infra startup failure recorded |
+| `audit/scale-revalidation-r2` | `mcp:4bb2e6c0-ef15-4776-8acd-f178c00b45f4` | starting | 0 | replacement dispatched |
+| `audit/docs-drift` | `mcp:4b140e95-a74e-4f7a-9d70-d015778f726b` | failed | 0 | infra startup failure recorded |
+| `audit/docs-drift-r2` | `mcp:97e2800e-e7bb-4fa4-8884-d49277466232` | starting | 0 | replacement dispatched |
+
 ## Integration log
 
 | Time (UTC) | Lane | Result | Main/keeper commit |
@@ -34,3 +55,7 @@ _None currently._
 | Time (UTC) | Trigger | Decision |
 |---|---|---|
 | 2026-12-13T13:40Z | `docs/runbook-final-v4` terminal/integrated | No refill yet: final adversarial-round13 verification explicitly waits for both runbook-v4 **and** positive-chain proof completion; positive-chain is still running. |
+| 2026-12-13T13:43Z | `fix/r11-replay-single-use` failed pre-work (`Pi RPC new_session timed out`) | Dispatched genuine replacement `fix/r11-replay-single-use-r2` as `mcp:0cccf031-8937-4f8d-b75c-9d5f86b82459`. |
+| 2026-12-13T13:45Z | `ci/verify-pipeline` failed pre-work (`Pi RPC new_session timed out`) | Dispatched genuine replacement `ci/verify-pipeline-r2` as `mcp:a824e79d-09e6-44c8-9f81-f2c6c23c2ce6`. |
+| 2026-12-13T13:45Z | `audit/scale-revalidation` failed pre-work (`Pi RPC new_session timed out`) | Dispatched genuine replacement `audit/scale-revalidation-r2` as `mcp:4bb2e6c0-ef15-4776-8acd-f178c00b45f4`. |
+| 2026-12-13T13:45Z | `audit/docs-drift` failed pre-work (`Pi RPC new_session timed out`) | Dispatched genuine replacement `audit/docs-drift-r2` as `mcp:97e2800e-e7bb-4fa4-8884-d49277466232`. |

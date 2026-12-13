@@ -21,7 +21,9 @@
 
 ## Integration log
 
-_No integrations yet._
+| Time (UTC) | Lane | Result | Main/keeper commit |
+|---|---|---|---|
+| 2026-12-13T13:39Z | `docs/runbook-final-v4` | merged docs-only with zero conflicts and pushed `HEAD:main` fast-forward | `dea8ba1` (`merge: docs runbook final v4`) |
 
 ## NEEDS-HUMAN
 
@@ -29,4 +31,6 @@ _None currently._
 
 ## Refill log
 
-_No refills yet._
+| Time (UTC) | Trigger | Decision |
+|---|---|---|
+| 2026-12-13T13:40Z | `docs/runbook-final-v4` terminal/integrated | No refill yet: final adversarial-round13 verification explicitly waits for both runbook-v4 **and** positive-chain proof completion; positive-chain is still running. |

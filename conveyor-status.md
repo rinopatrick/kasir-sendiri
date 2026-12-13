@@ -61,11 +61,34 @@ No lane completed since iteration 2. Several lanes are now productive (commits p
 | `audit/docs-drift` | `mcp:4b140e95-a74e-4f7a-9d70-d015778f726b` | failed | 0 | terminal failure recorded |
 | `audit/docs-drift-r2` | `mcp:97e2800e-e7bb-4fa4-8884-d49277466232` | running | 0 | wait |
 
+## Iteration — 2026-12-13T14:12:05Z
+
+Integrated two completed verified lanes in this poll: `feat/identity-recovery-completion` → `2b79689` and `chore/exact-static-debt` → `3f6e45d`; both merged cleanly, typecheck passed, and pushes were fast-forward. Original `audit/scale-revalidation` remains superseded by r2 even though it is still running after a delayed retry.
+
+| Lane | Thread | T3 status | Commits vs current `origin/main` | Keeper action |
+|---|---|---|---:|---|
+| `proof/positive-chain-e2e` | `mcp:ee70cee2-8f74-42bc-aede-97d496cb604f` | running | 2 | wait; productive |
+| `docs/runbook-final-v4` | `mcp:0234200f-8295-4439-9940-9a5cc4a06ef7` | completed | 0 | terminal; integrated or no unmerged commits |
+| `fix/r11-replay-single-use` | `mcp:d426c598-16fb-4503-a6d4-cc192aee3368` | failed | 0 | terminal failure recorded |
+| `fix/r11-replay-single-use-r2` | `mcp:0cccf031-8937-4f8d-b75c-9d5f86b82459` | running | 1 | wait; productive |
+| `feat/identity-recovery-completion` | `mcp:c1778129-0f99-481a-b4d6-2749e64cb900` | completed | 0 | terminal; integrated or no unmerged commits |
+| `ops/owner-drill-automation` | `mcp:74476562-14be-4969-bcdf-2b5e6331a0c7` | running | 0 | wait |
+| `audit/browser-qa-r3` | `mcp:f61e77ed-eac7-4d6f-b67e-f46d7d7328ea` | running | 0 | wait |
+| `chore/exact-static-debt` | `mcp:8fcb7fc4-c5ba-467d-a05f-361c7f3389a8` | completed | 0 | terminal; integrated or no unmerged commits |
+| `ci/verify-pipeline` | `mcp:756679b2-347b-4d7e-897d-41d1fe61371b` | failed | 0 | terminal failure recorded |
+| `ci/verify-pipeline-r2` | `mcp:a824e79d-09e6-44c8-9f81-f2c6c23c2ce6` | completed | 5 | READY-INTEGRATE |
+| `audit/scale-revalidation` | `mcp:8be4d62f-c33a-47ad-a616-8fa4ea2088bd` | running | 0 | wait |
+| `audit/scale-revalidation-r2` | `mcp:4bb2e6c0-ef15-4776-8acd-f178c00b45f4` | running | 0 | wait |
+| `audit/docs-drift` | `mcp:4b140e95-a74e-4f7a-9d70-d015778f726b` | failed | 0 | terminal failure recorded |
+| `audit/docs-drift-r2` | `mcp:97e2800e-e7bb-4fa4-8884-d49277466232` | running | 0 | wait |
+
 ## Integration log
 
 | Time (UTC) | Lane | Result | Main/keeper commit |
 |---|---|---|---|
 | 2026-12-13T13:39Z | `docs/runbook-final-v4` | merged docs-only with zero conflicts and pushed `HEAD:main` fast-forward | `dea8ba1` (`merge: docs runbook final v4`) |
+| 2026-12-13T14:12Z | `feat/identity-recovery-completion` | merged with zero conflicts; `npm run typecheck` passed; pushed `HEAD:main` fast-forward | `2b79689` (`merge: feat/identity-recovery-completion`) |
+| 2026-12-13T14:14Z | `chore/exact-static-debt` | merged with zero conflicts; `npm run typecheck` passed; pushed `HEAD:main` fast-forward | `3f6e45d` (`merge: chore/exact-static-debt`) |
 
 ## NEEDS-HUMAN
 

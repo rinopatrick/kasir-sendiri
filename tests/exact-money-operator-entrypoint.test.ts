@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { spawnSync } from 'node:child_process';
 import { openDurableKasirDatabase } from '../src/db/durability.ts';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildExactMoneyPreMigrationFixture, createExactMoneyFixtureDatabaseFile } from './helpers/exact-money-pre-migration-fixture.ts';
 import { writePassingExactMoneyDrillEvidence } from './helpers/exact-money-drill-evidence.ts';
 import { seedEm7CanonicalExecutionEvidence } from './helpers/exact-money-em7-execution-evidence.ts';
-import { generateExactMoneyOperatorEvidence, isExactMoneyProductionGeneratedArtifact, assertExactMoneyProductionEvidenceProvenance } from '../src/db/exact-money-operator-entrypoint.ts';
+import { generateExactMoneyOperatorEvidence, isExactMoneyProductionGeneratedArtifact, assertExactMoneyProductionEvidenceProvenance, type ExactMoneyOperatorSlice } from '../src/db/exact-money-operator-entrypoint.ts';
 import { runExactMoneyEm6Migration } from '../src/db/exact-money-em6-migration.ts';
 import { runExactMoneyEm7Migration } from '../src/db/exact-money-em7-migration.ts';
 import { runExactMoneyEm8Migration } from '../src/db/exact-money-credit-policy-migration.ts';
@@ -58,6 +58,124 @@ function drillPaths(root: string, binding: { installationId: string; schemaVersi
     backupId: binding.backupId,
     executionWindow: binding.executionWindow,
   }, new Date().toISOString()).drillPaths;
+}
+
+function schemaVersionOf(dbPath: string): number {
+  const db = new DatabaseSync(dbPath);
+  try {
+    return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
+  } finally {
+    db.close();
+  }
+}
+
+function withProductionDatabase<T>(dbPath: string, work: (db: DatabaseSync) => T): T {
+  const handle = openDurableKasirDatabase(dbPath);
+  try {
+    return work(handle.db);
+  } finally {
+    handle.close();
+  }
+}
+
+function generateControlBoundaryEvidence(dbPath: string, dir: string, slice: ExactMoneyOperatorSlice) {
+  const executionWindow = windowNow(`control-boundary-${slice}-window`);
+  return generateExactMoneyOperatorEvidence({
+    dbPath,
+    slice,
+    artifactRoot: join(dir, `artifacts-${slice}`),
+    backupRoot: join(dir, `backups-${slice}`),
+    scratchRoot: join(dir, `scratch-${slice}`),
+    actor: ownerActor,
+    process: 'exact-money-operator-entrypoint-test',
+    executionWindow,
+    ownerApproval: { approvedBy: ownerActor.userId, decisionRef: `owner-control-boundary-${slice}` },
+    clock: new LogicalClock(Date.now() - 10 * 60_000),
+    drillArtifacts: slice === 'em9' || slice === 'em10' ? (binding) => drillPaths(join(dir, `drill-seed-${slice}`), {
+      installationId: binding.installationId,
+      schemaVersion: binding.schemaVersion,
+      backupId: binding.backupId,
+      executionWindow,
+    }) : undefined,
+  });
+}
+
+function prepareEm9ControlSeed(dir: string): { dbPath: string; artifactRoot: string; em8ReportHash: string } {
+  const dbPath = join(dir, 'production.sqlite');
+  createOperatorFixtureDatabaseFile(dbPath);
+  const em6Evidence = generateControlBoundaryEvidence(dbPath, dir, 'em6');
+  const em6ReportHash = withProductionDatabase(dbPath, (db) => runExactMoneyEm6Migration(db, {
+    actor: ownerActor.userId,
+    process: 'exact-money-operator-entrypoint-test',
+    preconditions: em6Evidence.em6Preconditions as never,
+  }).checksum);
+  const em7Evidence = generateControlBoundaryEvidence(dbPath, dir, 'em7');
+  const em7ReportHash = withProductionDatabase(dbPath, (db) => runExactMoneyEm7Migration(db, {
+    actor: ownerActor.userId,
+    process: 'exact-money-operator-entrypoint-test',
+    preconditions: { ...em7Evidence.evidence, em6ReportHash },
+  }).checksum);
+  const em8Evidence = generateControlBoundaryEvidence(dbPath, dir, 'em8');
+  const hash = (letter: string) => letter.repeat(64);
+  const em8ReportHash = withProductionDatabase(dbPath, (db) => runExactMoneyEm8Migration(db, {
+    actor: ownerActor.userId,
+    process: 'exact-money-operator-entrypoint-test',
+    preconditions: { ...em8Evidence.evidence, em7ReportHash },
+    policyMappings: [
+      { ruleId: 'em0-auth-rule-approval', legacyText: '1000000', legacyInterpretation: 'digit preservation scale-2 sen', exactMinorValue: '1000000', actor: 'owner-certifier', evidenceHash: hash('8'), approvalReference: 'owner-d4-1' },
+      { ruleId: 'em0-auth-rule-deny', legacyText: '5000000', legacyInterpretation: 'manual whole-rupiah to scale-2 mapping', exactMinorValue: '500000000', actor: 'owner-certifier', evidenceHash: hash('9'), approvalReference: 'owner-d4-2' },
+    ],
+    approvalTransitions: [{ approvalId: 'em0-approval-pending', disposition: 'expire' as const, certificationHash: hash('a') }],
+  }).checksum);
+  assert.equal(schemaVersionOf(dbPath), 903);
+  return { dbPath, artifactRoot: dirname(em8Evidence.evidence.artifacts.semanticSnapshot.path), em8ReportHash };
+}
+
+function copyControlFixture(seed: { dbPath: string; artifactRoot: string }, caseDir: string): { dbPath: string; artifactRoot: string } {
+  mkdirSync(caseDir, { recursive: true });
+  const dbPath = join(caseDir, 'production.sqlite');
+  const artifactRoot = join(caseDir, 'artifacts');
+  copyFileSync(seed.dbPath, dbPath);
+  cpSync(seed.artifactRoot, artifactRoot, { recursive: true });
+  return { dbPath, artifactRoot };
+}
+
+function runProductionMigrationCli(input: {
+  step: 'em9-control-ddl' | 'em10-control-ddl';
+  dbPath: string;
+  predecessorHash: string;
+  artifactRoot?: string;
+  actorUserId?: string;
+}) {
+  const runnerPath = join(process.cwd(), 'src', 'db', 'exact-money-production-migration.ts');
+  const args = [runnerPath, '--step', input.step, '--db', input.dbPath, '--predecessor-hash', input.predecessorHash];
+  if (input.artifactRoot !== undefined) args.push('--artifact-root', input.artifactRoot);
+  if (input.actorUserId !== undefined) args.push('--actor-user-id', input.actorUserId);
+  return spawnSync(process.execPath, args, { encoding: 'utf8' });
+}
+
+function addActiveCashier(dbPath: string): void {
+  const db = new DatabaseSync(dbPath);
+  try {
+    const role = db.prepare("SELECT id FROM auth_roles WHERE key='cashier'").get() as { id: string } | undefined;
+    assert.ok(role, 'fixture must include cashier role');
+    db.prepare(`INSERT INTO auth_users(id,username,display_name,status,password_verifier,location_scope_mode,auth_version)
+      VALUES ('em0-cashier','em0-cashier','EM0 Fixture Cashier','active','fixture-verifier','all',1)`).run();
+    db.prepare('INSERT INTO auth_user_roles(user_id,role_id,assigned_by) VALUES (?,?,?)').run('em0-cashier', role.id, ownerActor.userId);
+    db.prepare(`INSERT INTO auth_devices(id,name,type,location_id,status,secret_hash,enrolled_by)
+      VALUES ('em0-cashier-device','EM0 cashier device','counter',NULL,'active','fixture-secret',?)`).run(ownerActor.userId);
+    db.prepare(`INSERT INTO auth_sessions(id,user_id,device_id,token_hash,csrf_hash,auth_version,credential_kind,expires_at,idle_expires_at)
+      VALUES ('em0-cashier-session','em0-cashier','em0-cashier-device','em0-cashier-token','em0-cashier-csrf',1,'password','2099-01-01T00:00:00.000Z','2099-01-01T00:00:00.000Z')`).run();
+  } finally {
+    db.close();
+  }
+}
+
+function rewriteSerialLockActor(artifactRoot: string, actor: string): void {
+  const path = join(artifactRoot, 'serial_integration_lock.json');
+  const artifact = JSON.parse(readFileSync(path, 'utf8')) as { body?: { migrationActor?: unknown } };
+  artifact.body!.migrationActor = actor;
+  writeFileSync(path, `${JSON.stringify(artifact, null, 2)}\n`, 'utf8');
 }
 
 test('production operator generator performs observations and emits canonical evidence accepted by EM-7 core validator', () => {
@@ -453,7 +571,6 @@ test('EM-6 migration accepts operator-generated production precondition hashes o
   }
 });
 
-
 test('packaged production migration entrypoint enforces provenance before executing EM-6', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kasir-production-migration-entrypoint-'));
   const dbPath = join(dir, 'production.sqlite');
@@ -504,4 +621,183 @@ test('packaged production migration entrypoint enforces provenance before execut
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
   }
+});
+
+test('packaged EM-9 control DDL fails closed without the production evidence boundary', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-control-ddl-em9-boundary-'));
+  try {
+    const seed = prepareEm9ControlSeed(join(dir, 'seed'));
+
+    const missingArtifact = copyControlFixture(seed, join(dir, 'missing-artifact'));
+    const missingArtifactResult = runProductionMigrationCli({
+      step: 'em9-control-ddl',
+      dbPath: missingArtifact.dbPath,
+      predecessorHash: seed.em8ReportHash,
+      actorUserId: 'not-an-owner',
+    });
+    assert.notEqual(missingArtifactResult.status, 0, missingArtifactResult.stdout + missingArtifactResult.stderr);
+    assert.match(missingArtifactResult.stderr, /--artifact-root/i);
+    assert.equal(schemaVersionOf(missingArtifact.dbPath), 903, 'missing artifact root must stop before EM-9 control DDL');
+
+    const forged = copyControlFixture(seed, join(dir, 'forged-provenance'));
+    const semanticPath = join(forged.artifactRoot, 'semantic_snapshot.json');
+    const semantic = JSON.parse(readFileSync(semanticPath, 'utf8')) as Record<string, unknown>;
+    delete semantic.generator;
+    writeFileSync(semanticPath, `${JSON.stringify(semantic, null, 2)}\n`, 'utf8');
+    const forgedResult = runProductionMigrationCli({
+      step: 'em9-control-ddl',
+      dbPath: forged.dbPath,
+      artifactRoot: forged.artifactRoot,
+      predecessorHash: seed.em8ReportHash,
+      actorUserId: ownerActor.userId,
+    });
+    assert.notEqual(forgedResult.status, 0, forgedResult.stdout + forgedResult.stderr);
+    assert.match(forgedResult.stderr, /production generator provenance/i);
+    assert.equal(schemaVersionOf(forged.dbPath), 903, 'missing provenance must stop before EM-9 control DDL');
+
+    const wrongAppVersion = copyControlFixture(seed, join(dir, 'wrong-app-version'));
+    const wrongAppSemanticPath = join(wrongAppVersion.artifactRoot, 'semantic_snapshot.json');
+    const wrongAppSemantic = JSON.parse(readFileSync(wrongAppSemanticPath, 'utf8')) as Record<string, unknown>;
+    wrongAppSemantic.appVersion = '0.0.0-forged';
+    writeFileSync(wrongAppSemanticPath, `${JSON.stringify(wrongAppSemantic, null, 2)}\n`, 'utf8');
+    const wrongAppResult = runProductionMigrationCli({
+      step: 'em9-control-ddl',
+      dbPath: wrongAppVersion.dbPath,
+      artifactRoot: wrongAppVersion.artifactRoot,
+      predecessorHash: seed.em8ReportHash,
+      actorUserId: ownerActor.userId,
+    });
+    assert.notEqual(wrongAppResult.status, 0, wrongAppResult.stdout + wrongAppResult.stderr);
+    assert.match(wrongAppResult.stderr, /schema\/app-bound/i);
+    assert.equal(schemaVersionOf(wrongAppVersion.dbPath), 903, 'an artifact from the wrong app version must stop before EM-9 control DDL');
+
+    const substituted = copyControlFixture(seed, join(dir, 'substituted-predecessor-evidence'));
+    const ownerAcceptancePath = join(substituted.artifactRoot, 'owner_downtime_acceptance.json');
+    const ownerAcceptance = JSON.parse(readFileSync(ownerAcceptancePath, 'utf8')) as { body?: Record<string, unknown> };
+    ownerAcceptance.body!.decisionRef = 'substituted-after-predecessor-validation';
+    writeFileSync(ownerAcceptancePath, `${JSON.stringify(ownerAcceptance, null, 2)}\n`, 'utf8');
+    const substitutedResult = runProductionMigrationCli({
+      step: 'em9-control-ddl',
+      dbPath: substituted.dbPath,
+      artifactRoot: substituted.artifactRoot,
+      predecessorHash: seed.em8ReportHash,
+      actorUserId: ownerActor.userId,
+    });
+    assert.notEqual(substitutedResult.status, 0, substitutedResult.stdout + substitutedResult.stderr);
+    assert.match(substitutedResult.stderr, /predecessor evidence|committed|report/i);
+    assert.equal(schemaVersionOf(substituted.dbPath), 903, 'substituted predecessor evidence must stop before EM-9 control DDL');
+
+    const mismatchedActor = copyControlFixture(seed, join(dir, 'mismatched-actor'));
+    const mismatchedResult = runProductionMigrationCli({
+      step: 'em9-control-ddl',
+      dbPath: mismatchedActor.dbPath,
+      artifactRoot: mismatchedActor.artifactRoot,
+      predecessorHash: seed.em8ReportHash,
+      actorUserId: 'not-an-owner',
+    });
+    assert.notEqual(mismatchedResult.status, 0, mismatchedResult.stdout + mismatchedResult.stderr);
+    assert.match(mismatchedResult.stderr, /actor|owner/i);
+    assert.equal(schemaVersionOf(mismatchedActor.dbPath), 903, 'a non-artifact actor must stop before EM-9 control DDL');
+
+    const nonOwner = copyControlFixture(seed, join(dir, 'artifact-bound-nonowner'));
+    addActiveCashier(nonOwner.dbPath);
+    rewriteSerialLockActor(nonOwner.artifactRoot, 'em0-cashier');
+    const nonOwnerResult = runProductionMigrationCli({
+      step: 'em9-control-ddl',
+      dbPath: nonOwner.dbPath,
+      artifactRoot: nonOwner.artifactRoot,
+      predecessorHash: seed.em8ReportHash,
+      actorUserId: 'em0-cashier',
+    });
+    assert.notEqual(nonOwnerResult.status, 0, nonOwnerResult.stdout + nonOwnerResult.stderr);
+    assert.match(nonOwnerResult.stderr, /active owner/i);
+    assert.equal(schemaVersionOf(nonOwner.dbPath), 903, 'an active non-owner must stop before EM-9 control DDL');
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('packaged control DDL accepts owner-bound predecessor evidence and rejects the wrong artifact package', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-control-ddl-positive-'));
+  try {
+    const seed = prepareEm9ControlSeed(join(dir, 'seed'));
+    const positiveEm9 = copyControlFixture(seed, join(dir, 'positive-em9'));
+    const acceptedEm9 = runProductionMigrationCli({
+      step: 'em9-control-ddl',
+      dbPath: positiveEm9.dbPath,
+      artifactRoot: positiveEm9.artifactRoot,
+      predecessorHash: seed.em8ReportHash,
+      actorUserId: ownerActor.userId,
+    });
+    assert.equal(acceptedEm9.status, 0, acceptedEm9.stdout + acceptedEm9.stderr);
+    assert.match(acceptedEm9.stdout, /"controlState": "em9-dormant-created"/);
+    assert.equal(schemaVersionOf(positiveEm9.dbPath), 904);
+
+    const em9EvidenceDir = join(dir, 'em9-evidence');
+    const em9Evidence = generateControlBoundaryEvidence(positiveEm9.dbPath, em9EvidenceDir, 'em9');
+    const em9ActivationReportHash = withProductionDatabase(positiveEm9.dbPath, (db) => activateExactMoneyAuthority(db, {
+      actor: ownerActor.userId,
+      process: 'exact-money-operator-entrypoint-test',
+      preconditions: { ...em9Evidence.evidence, em8ReportHash: seed.em8ReportHash },
+    }).checksum);
+    const em10Seed = {
+      dbPath: positiveEm9.dbPath,
+      artifactRoot: dirname(em9Evidence.evidence.artifacts.semanticSnapshot.path),
+    };
+    assert.equal(schemaVersionOf(em10Seed.dbPath), 904);
+
+    const missingArtifact = copyControlFixture(em10Seed, join(dir, 'em10-missing-artifact'));
+    const missingArtifactResult = runProductionMigrationCli({
+      step: 'em10-control-ddl',
+      dbPath: missingArtifact.dbPath,
+      predecessorHash: em9ActivationReportHash,
+      actorUserId: 'not-an-owner',
+    });
+    assert.notEqual(missingArtifactResult.status, 0, missingArtifactResult.stdout + missingArtifactResult.stderr);
+    assert.match(missingArtifactResult.stderr, /--artifact-root/i);
+    assert.equal(schemaVersionOf(missingArtifact.dbPath), 904, 'missing artifact root must stop before EM-10 control DDL');
+
+    const wrongPackageDir = join(dir, 'em10-wrong-package');
+    mkdirSync(wrongPackageDir, { recursive: true });
+    const wrongPackageDb = join(wrongPackageDir, 'production.sqlite');
+    const wrongPackageArtifacts = join(wrongPackageDir, 'artifacts');
+    copyFileSync(em10Seed.dbPath, wrongPackageDb);
+    cpSync(seed.artifactRoot, wrongPackageArtifacts, { recursive: true });
+    const wrongPackageResult = runProductionMigrationCli({
+      step: 'em10-control-ddl',
+      dbPath: wrongPackageDb,
+      artifactRoot: wrongPackageArtifacts,
+      predecessorHash: em9ActivationReportHash,
+      actorUserId: ownerActor.userId,
+    });
+    assert.notEqual(wrongPackageResult.status, 0, wrongPackageResult.stdout + wrongPackageResult.stderr);
+    assert.match(wrongPackageResult.stderr, /EM-9 activation evidence|artifact package|schema 904/i);
+    assert.equal(schemaVersionOf(wrongPackageDb), 904, 'the wrong predecessor artifact package must stop before EM-10 control DDL');
+
+    const positiveEm10 = copyControlFixture(em10Seed, join(dir, 'positive-em10'));
+    const acceptedEm10 = runProductionMigrationCli({
+      step: 'em10-control-ddl',
+      dbPath: positiveEm10.dbPath,
+      artifactRoot: positiveEm10.artifactRoot,
+      predecessorHash: em9ActivationReportHash,
+      actorUserId: ownerActor.userId,
+    });
+    assert.equal(acceptedEm10.status, 0, acceptedEm10.stdout + acceptedEm10.stderr);
+    assert.match(acceptedEm10.stdout, /"controlState": "em10-dormant-created"/);
+    assert.equal(schemaVersionOf(positiveEm10.dbPath), 905);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('packaged production migration usage documents the two-CLI evidence workflow', () => {
+  const runnerPath = join(process.cwd(), 'src', 'db', 'exact-money-production-migration.ts');
+  const result = spawnSync(process.execPath, [runnerPath], { encoding: 'utf8' });
+  assert.notEqual(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stderr, /exact-money-operator-entrypoint\.ts[\s\S]*artifact|artifact[\s\S]*exact-money-operator-entrypoint\.ts/i);
+  assert.match(result.stderr, /em9-control-ddl[\s\S]*EM-8 artifact/i);
+  assert.match(result.stderr, /em10-control-ddl[\s\S]*EM-9 activation artifact/i);
+  assert.match(result.stderr, /--actor-user-id[\s\S]*artifact-bound migration actor[\s\S]*active owner/i);
+  assert.match(result.stderr, /distinct --artifact-root/i);
+  assert.match(result.stderr, /serial-lock process[\s\S]*stop|process binding[\s\S]*stop/i);
 });

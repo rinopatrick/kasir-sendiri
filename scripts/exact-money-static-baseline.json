@@ -14,17 +14,6 @@
     },
     {
       "rule": "no-implicit-factor-100",
-      "path": "src/client/format.ts",
-      "fingerprint": "7e709c8c977fcbd3079cb0bbc29ad2e5746252bf",
-      "snippet": "if (Number.isSafeInteger(value)) return rupiahExactMinor(String(value * 100));",
-      "owner": "Patrick",
-      "reason": "legacy rupiah(number) input conversion; client exact rendering cutover owned by slice EM-4",
-      "issue": "EM transitional exact-money migration",
-      "expiresOn": "2027-03-08",
-      "createdOn": "2026-12-08"
-    },
-    {
-      "rule": "no-implicit-factor-100",
       "path": "src/db/receivables-migration.ts",
       "fingerprint": "f07239b0b2d9f1d55b303f77474694c69d910260",
       "snippet": "CAST(rd.original_amount_minor AS REAL) / 100.0 AS original_amount,",

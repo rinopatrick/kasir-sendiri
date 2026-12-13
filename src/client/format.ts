@@ -1,5 +1,8 @@
 import {
+  convertLegacyScale0MoneyV1ToMinor,
+  formatMoneyMinorString,
   formatQuantityString,
+  legacyScale0MoneyV1,
   parseQuantityString,
 } from '../lib/exact-values.ts';
 
@@ -56,7 +59,7 @@ export function legacyQuantityProjectionText(value: number): string {
 
 export function rupiah(value: number): string {
   if (!Number.isFinite(value)) throw new Error('rupiah value must be finite');
-  if (Number.isSafeInteger(value)) return rupiahExactMinor(String(value * 100));
+  if (Number.isSafeInteger(value)) return rupiahExactMinor(formatMoneyMinorString(convertLegacyScale0MoneyV1ToMinor(legacyScale0MoneyV1(value))));
   const formatted = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 8 }).format(Math.abs(value));
   return `${value < 0 ? '-' : ''}Rp${formatted}`;
 }

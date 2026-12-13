@@ -234,6 +234,40 @@ function assertCompleteForensicAuditPayload(payload: Record<string, unknown>, si
   }
 }
 
+interface IdentitySeedState {
+  roleKeys: string[];
+  ownerPermissionKeys: string[];
+  configKeys: string[];
+}
+
+function identitySeedState(db: DatabaseSync): IdentitySeedState {
+  const roleKeys = (db.prepare('SELECT key FROM auth_roles ORDER BY key').all() as Array<Record<string, unknown>>)
+    .map((row) => String(row.key));
+  const ownerPermissionKeys = (db.prepare(`
+    SELECT rp.permission_key AS key
+    FROM auth_role_permissions rp
+    JOIN auth_roles role ON role.id = rp.role_id
+    WHERE role.key = 'owner'
+    ORDER BY rp.permission_key
+  `).all() as Array<Record<string, unknown>>).map((row) => String(row.key));
+  const configKeys = (db.prepare('SELECT key FROM auth_config ORDER BY key').all() as Array<Record<string, unknown>>)
+    .map((row) => String(row.key));
+  return { roleKeys, ownerPermissionKeys, configKeys };
+}
+
+function addedKeys(after: readonly string[], before: readonly string[]): string[] {
+  const beforeSet = new Set(before);
+  return after.filter((key) => !beforeSet.has(key));
+}
+
+function identitySeedEffects(before: IdentitySeedState, after: IdentitySeedState): Record<string, unknown> {
+  return {
+    rolesAdded: addedKeys(after.roleKeys, before.roleKeys),
+    ownerRolePermissionsAdded: addedKeys(after.ownerPermissionKeys, before.ownerPermissionKeys),
+    configKeysAdded: addedKeys(after.configKeys, before.configKeys),
+  };
+}
+
 /**
  * Creates or re-enables owner access through the sole local physical
  * break-glass path. The caller is not an authenticated application user:
@@ -259,7 +293,9 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
   const passwordVerifier = hashPassword(input.password, readPasswordMinLengthPolicy(db));
 
   return withImmediateTransaction(db, () => {
+    const identitySeedBefore = identitySeedState(db);
     seedIdentityRoles(db);
+    const identitySeed = identitySeedEffects(identitySeedBefore, identitySeedState(db));
     const ownerRole = db.prepare(`
       SELECT id FROM auth_roles
       WHERE key = 'owner' AND system = 1 AND active = 1
@@ -318,6 +354,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
         sessionsRevoked: liveSessions.count,
         sessionRevocationReason: SESSION_REVOCATION_REASON,
         effectiveAccessAfter,
+        identitySeed,
         physicalOperator: physicalOperatorAudit(operator),
       };
       assertCompleteForensicAuditPayload(before, 'before');
@@ -364,6 +401,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       sessionsRevoked: 0,
       sessionRevocationReason: SESSION_REVOCATION_REASON,
       effectiveAccessAfter,
+      identitySeed,
       physicalOperator: physicalOperatorAudit(operator),
     };
     assertCompleteForensicAuditPayload(after, 'after');

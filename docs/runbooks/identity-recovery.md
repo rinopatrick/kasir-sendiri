@@ -76,7 +76,7 @@ Dalam satu transaksi database, recovery:
 - membuat user owner baru bila username belum ada, atau mengaktifkan kembali user existing yang username-nya cocok dalam bentuk kanonik login (`trim` + Unicode NFKC + lowercase); username legacy yang cocok dinormalisasi ke bentuk kanonik tersebut agar dapat dipakai login;
 - menolak tanpa mutasi bila lebih dari satu user existing cocok pada username kanonik yang sama, karena identitas yang benar ambigu;
 - menulis verifier scrypt untuk password baru, tanpa menyimpan plaintext;
-- memastikan assignment system role `owner` di `auth_user_roles` tanpa menghapus role lain yang sudah ada; recovery juga menjalankan seed identity additive yang sama dengan startup server bila role/config system belum lengkap. Seed ini tidak menghapus atau menimpa role/config existing, dan ikut rollback bila recovery gagal;
+- memastikan assignment system role `owner` di `auth_user_roles` tanpa menghapus role lain yang sudah ada; recovery juga menjalankan seed identity additive yang sama dengan startup server bila role/config system belum lengkap. Seed ini tidak menghapus atau menimpa role/config existing, ikut rollback bila recovery gagal, dan setiap role/permission owner/config key yang ditambahkan dicatat di audit `after.identitySeed` tanpa menyalin value config;
 - menetapkan `must_change_password=0` karena credential baru baru saja dipilih operator pada terminal lokal;
 - menonaktifkan dan menghapus verifier PIN lama pada user existing agar PIN yang mungkin ikut compromise tidak dapat dipakai untuk re-authentication setelah session revocation;
 - menaikkan `auth_version` untuk user existing;

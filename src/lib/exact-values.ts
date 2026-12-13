@@ -74,6 +74,8 @@ function pow10(scale: number): bigint {
   return 10n ** BigInt(scale);
 }
 
+const LEGACY_SCALE0_UNITS_PER_MONEY_MINOR_UNIT = pow10(MONEY_MINOR_SCALE);
+
 function parseScaledDecimalString(input: unknown, scale: number): bigint {
   if (typeof input !== 'string') throw new Error('exact decimal value must be a string');
   const match = /^(-?)(0|[1-9]\d*)(?:\.(\d+))?$/.exec(input);
@@ -260,13 +262,13 @@ function assertLegacyScale0MoneyV1(value: LegacyScale0Money): void {
 
 export function convertLegacyScale0MoneyV1ToMinor(value: LegacyScale0Money): MoneyMinor {
   assertLegacyScale0MoneyV1(value);
-  return exactValue('money_minor', MONEY_MINOR_SCALE, value.units * 100n);
+  return exactValue('money_minor', MONEY_MINOR_SCALE, value.units * LEGACY_SCALE0_UNITS_PER_MONEY_MINOR_UNIT);
 }
 
 export function moneyMinorToLegacyScale0MoneyV1(value: MoneyMinor): LegacyScale0Money {
   assertExactValueShape(value, 'money_minor');
-  if (value.units % 100n !== 0n) throw new Error('money minor value is not exactly convertible to legacy whole-rupiah scale-0');
-  return legacyScale0MoneyV1(value.units / 100n);
+  if (value.units % LEGACY_SCALE0_UNITS_PER_MONEY_MINOR_UNIT !== 0n) throw new Error('money minor value is not exactly convertible to legacy whole-rupiah scale-0');
+  return legacyScale0MoneyV1(value.units / LEGACY_SCALE0_UNITS_PER_MONEY_MINOR_UNIT);
 }
 
 export function serializeExactValue(value: AnyExactScaledInteger): string {

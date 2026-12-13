@@ -10,6 +10,7 @@ import { verifyRefundRepaymentClaim } from '../sales-returns/claims.ts';
 import { getSalesReturnDetail, listRefundRepaymentClaims, listSalesReturns } from '../sales-returns/read-models.ts';
 import type { CreateSalesReturnInput, ReturnCondition, ReturnReasonCategory, ReverseSalesReturnInput, VerifyRefundRepaymentClaimInput } from '../sales-returns/types.ts';
 import { parseQuantityString } from '../lib/exact-values.ts';
+import { exactSqliteBigInt } from '../lib/sqlite-bigint.ts';
 import { ApiError, type RouteContext, type RouteDefinition, type RouteLocationSelector } from './router.ts';
 
 const REASONS: readonly ReturnReasonCategory[] = ['customer_changed_mind', 'defective', 'wrong_item', 'pricing_error', 'expired', 'other'];
@@ -206,10 +207,12 @@ function opaqueId(value: string | undefined, prefix: string, label: string): str
 }
 function reverseApprovalRequest(db: DatabaseSync, returnId: string, input: ReverseSalesReturnInput): Record<string, unknown> | undefined {
   try {
-    const doc = db.prepare('SELECT * FROM sales_return_documents WHERE id = ?').get(returnId) as Record<string, unknown> | undefined;
+    const documentStatement = db.prepare('SELECT * FROM sales_return_documents WHERE id = ?');
+    documentStatement.setReadBigInts(true);
+    const doc = documentStatement.get(returnId) as Record<string, unknown> | undefined;
     if (!doc) return undefined;
     const allocation = db.prepare('SELECT * FROM refund_allocations WHERE return_id = ?').get(returnId) as Record<string, unknown> | undefined;
-    const amountMinor = typeof doc.refund_total_minor === 'bigint' ? doc.refund_total_minor : BigInt(Number(doc.refund_total_minor));
+    const amountMinor = exactSqliteBigInt(doc.refund_total_minor, 'sales_return_documents.refund_total_minor');
     const cashSessionId = allocation?.settlement_kind === 'drawer_cash_out' && allocation.cash_session_id !== null ? Number(allocation.cash_session_id) : null;
     return { actionType: 'sales_return.reverse', reason: input.reason, payload: {
       actionType: 'sales_return.reverse', version: 'sales-return-reversal-v1', returnId, returnRefId: String(doc.ref_id), refundTotalMinor: amountMinor.toString(10), reason: input.reason, cashSessionId,
@@ -247,9 +250,11 @@ function verifyBody(body: unknown): VerifyRefundRepaymentClaimInput {
 }
 function verifyApprovalRequest(db: DatabaseSync, claimId: string, input: VerifyRefundRepaymentClaimInput): Record<string, unknown> | undefined {
   try {
-    const row = db.prepare(`SELECT c.*,d.ref_id AS return_ref_id FROM refund_repayment_claims c JOIN sales_return_documents d ON d.id=c.return_id WHERE c.id = ?`).get(claimId) as Record<string, unknown> | undefined;
+    const claimStatement = db.prepare(`SELECT c.*,d.ref_id AS return_ref_id FROM refund_repayment_claims c JOIN sales_return_documents d ON d.id=c.return_id WHERE c.id = ?`);
+    claimStatement.setReadBigInts(true);
+    const row = claimStatement.get(claimId) as Record<string, unknown> | undefined;
     if (!row) return undefined;
-    const amountMinor = typeof row.amount_minor === 'bigint' ? row.amount_minor : BigInt(Number(row.amount_minor));
+    const amountMinor = exactSqliteBigInt(row.amount_minor, 'refund_repayment_claims.amount_minor');
     return { actionType: 'sales_return.claim.verify', reason: input.reason, payload: {
       actionType: 'sales_return.claim.verify', version: 'refund-claim-verify-v1', claimId, refundAllocationId: String(row.refund_allocation_id), returnRefId: String(row.return_ref_id), amountMinor: amountMinor.toString(10),
       verificationMethod: input.verificationMethod, verificationReference: input.verificationReference, reason: input.reason,

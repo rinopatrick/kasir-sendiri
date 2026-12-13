@@ -1,6 +1,8 @@
 import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { parseExactDecimal } from '../lib/exact-number.ts';
 import {
+  convertLegacyScale0MoneyV1ToMinor,
+  legacyScale0MoneyV1,
   moneyMinorFromUnits,
   percentFromExactDecimal,
   serializeExactValue,
@@ -115,7 +117,7 @@ function parsePolicyMoney(value: unknown, label: string): MoneyMinor {
   if (typeof value !== 'string') throw new TypeError(`${label} must be integer rupiah decimal string`);
   if (value.startsWith('-')) throw new Error(`${label} must not be negative`);
   if (!/^(0|[1-9]\d*)$/.test(value)) throw new Error(`${label} must be integer rupiah decimal string`);
-  return moneyMinorFromUnits(BigInt(value) * 100n);
+  return convertLegacyScale0MoneyV1ToMinor(legacyScale0MoneyV1(value));
 }
 
 function parsePolicyPercent(value: unknown, label: string): PercentRate {

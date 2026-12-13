@@ -21,6 +21,7 @@ export interface RecoveryInput {
 export interface RecoveryOperatorContext {
   operatorName: string;
   deviceName: string;
+  observedHostname: string;
   evidenceSummary: string;
 }
 
@@ -43,7 +44,7 @@ interface ExistingUserRow {
 }
 
 const INPUT_KEYS = ['username', 'displayName', 'password', 'reason'] as const;
-const OPERATOR_CONTEXT_KEYS = ['operatorName', 'deviceName', 'evidenceSummary'] as const;
+const OPERATOR_CONTEXT_KEYS = ['operatorName', 'deviceName', 'observedHostname', 'evidenceSummary'] as const;
 const USERNAME_MAX_LENGTH = 128;
 const USERNAME_CONTROL_PATTERN = /[\u0000-\u001f\u007f]/u;
 const SESSION_REVOCATION_REASON = 'owner-recovery';
@@ -75,9 +76,19 @@ function assertNotStaticRecoveryPassword(password: string): void {
 }
 
 function assertPasswordAbsentFromFreeText(password: string, values: readonly string[]): void {
+  if (password.length === 0) return;
+  if (values.some((value) => value.includes(password))) {
+    throw new Error('password must not appear in recovery free text');
+  }
   const normalizedPassword = password.normalize('NFKC').toLowerCase();
   if (normalizedPassword.length === 0) return;
-  if (values.some((value) => value.normalize('NFKC').toLowerCase().includes(normalizedPassword))) {
+  const passwordNeedles = new Set([normalizedPassword]);
+  const edgeTrimmedPassword = normalizedPassword.trim();
+  if (edgeTrimmedPassword.length > 0) passwordNeedles.add(edgeTrimmedPassword);
+  if (values.some((value) => {
+    const normalizedValue = value.normalize('NFKC').toLowerCase();
+    return [...passwordNeedles].some((needle) => normalizedValue.includes(needle));
+  })) {
     throw new Error('password must not appear in recovery free text');
   }
 }
@@ -133,6 +144,7 @@ function validateOperatorContext(context: RecoveryOperatorContext): RecoveryOper
   return {
     operatorName: nonEmptyString(context.operatorName, 'operatorName', 200),
     deviceName: nonEmptyString(context.deviceName, 'deviceName', 200),
+    observedHostname: nonEmptyString(context.observedHostname, 'observedHostname', 200),
     evidenceSummary: nonEmptyString(context.evidenceSummary, 'evidenceSummary', 500),
   };
 }
@@ -172,6 +184,18 @@ function assertEffectiveOwnerAccess(db: DatabaseSync, userId: string): Record<st
   if (deniedKeys.length > 0) {
     throw new Error('selected user still lacks effective owner access; choose a fresh recovery username');
   }
+  const userScope = db.prepare('SELECT location_scope_mode AS mode FROM auth_users WHERE id = ?').get(userId) as { mode: 'all' | 'selected' } | undefined;
+  if (userScope?.mode === 'selected') {
+    const usableLocations = db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM auth_user_location_scopes scope
+      JOIN locations location ON location.id = scope.location_id
+      WHERE scope.user_id = ?
+    `).get(userId) as { count: number };
+    if (Number(usableLocations.count) === 0) {
+      throw new Error('selected user still lacks effective owner access; choose a fresh recovery username');
+    }
+  }
   return {
     allRegistryKeysAllowed: true,
     checkedPermissionCount: PERMISSION_KEYS.length,
@@ -198,6 +222,7 @@ function physicalOperatorAudit(operator: RecoveryOperatorContext): Record<string
   return {
     operatorName: operator.operatorName,
     deviceName: operator.deviceName,
+    observedHostname: operator.observedHostname,
     evidenceSummary: operator.evidenceSummary,
   };
 }
@@ -207,6 +232,40 @@ function assertCompleteForensicAuditPayload(payload: Record<string, unknown>, si
   if (serializedBytes > AUDIT_PAYLOAD_MAX_SERIALIZED_BYTES) {
     throw new Error(`forensic audit ${side} payload too large; shorten recovery free text`);
   }
+}
+
+interface IdentitySeedState {
+  roleKeys: string[];
+  ownerPermissionKeys: string[];
+  configKeys: string[];
+}
+
+function identitySeedState(db: DatabaseSync): IdentitySeedState {
+  const roleKeys = (db.prepare('SELECT key FROM auth_roles ORDER BY key').all() as Array<Record<string, unknown>>)
+    .map((row) => String(row.key));
+  const ownerPermissionKeys = (db.prepare(`
+    SELECT rp.permission_key AS key
+    FROM auth_role_permissions rp
+    JOIN auth_roles role ON role.id = rp.role_id
+    WHERE role.key = 'owner'
+    ORDER BY rp.permission_key
+  `).all() as Array<Record<string, unknown>>).map((row) => String(row.key));
+  const configKeys = (db.prepare('SELECT key FROM auth_config ORDER BY key').all() as Array<Record<string, unknown>>)
+    .map((row) => String(row.key));
+  return { roleKeys, ownerPermissionKeys, configKeys };
+}
+
+function addedKeys(after: readonly string[], before: readonly string[]): string[] {
+  const beforeSet = new Set(before);
+  return after.filter((key) => !beforeSet.has(key));
+}
+
+function identitySeedEffects(before: IdentitySeedState, after: IdentitySeedState): Record<string, unknown> {
+  return {
+    rolesAdded: addedKeys(after.roleKeys, before.roleKeys),
+    ownerRolePermissionsAdded: addedKeys(after.ownerPermissionKeys, before.ownerPermissionKeys),
+    configKeysAdded: addedKeys(after.configKeys, before.configKeys),
+  };
 }
 
 /**
@@ -228,12 +287,15 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
     input.reason,
     operator.operatorName,
     operator.deviceName,
+    operator.observedHostname,
     operator.evidenceSummary,
   ]);
   const passwordVerifier = hashPassword(input.password, readPasswordMinLengthPolicy(db));
 
   return withImmediateTransaction(db, () => {
+    const identitySeedBefore = identitySeedState(db);
     seedIdentityRoles(db);
+    const identitySeed = identitySeedEffects(identitySeedBefore, identitySeedState(db));
     const ownerRole = db.prepare(`
       SELECT id FROM auth_roles
       WHERE key = 'owner' AND system = 1 AND active = 1
@@ -292,6 +354,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
         sessionsRevoked: liveSessions.count,
         sessionRevocationReason: SESSION_REVOCATION_REASON,
         effectiveAccessAfter,
+        identitySeed,
         physicalOperator: physicalOperatorAudit(operator),
       };
       assertCompleteForensicAuditPayload(before, 'before');
@@ -338,6 +401,7 @@ export function recoverOwnerAccess(db: DatabaseSync, rawInput: RecoveryInput, ra
       sessionsRevoked: 0,
       sessionRevocationReason: SESSION_REVOCATION_REASON,
       effectiveAccessAfter,
+      identitySeed,
       physicalOperator: physicalOperatorAudit(operator),
     };
     assertCompleteForensicAuditPayload(after, 'after');
@@ -544,6 +608,7 @@ async function runRecoveryCli(argv: readonly string[]): Promise<number> {
       const result = recoverOwnerAccess(db, { username, displayName, password, reason }, {
         operatorName,
         deviceName,
+        observedHostname: machineName,
         evidenceSummary,
       });
       const recovered = db.prepare('SELECT username FROM auth_users WHERE id = ?').get(result.userId) as { username: string } | undefined;

@@ -26,6 +26,7 @@ function operatorContext(): RecoveryOperatorContext {
   return {
     operatorName: 'Patrick Owner',
     deviceName: 'POS-BACKOFFICE-01',
+    observedHostname: 'TEST-HOST-01',
     evidenceSummary: 'owner hadir fisik di toko dan otorisasi dicatat di buku operasional',
   };
 }
@@ -231,6 +232,42 @@ test('recovery refuses to copy the new password into forensic free text', () => 
   }
 });
 
+test('recovery refuses exact Unicode password copies when lowercase substring matching is context-sensitive', () => {
+  const sigmaPassword = 'abcdefghijklΣ';
+  const cases: Array<{ input?: ReturnType<typeof recoveryInput>; context?: RecoveryOperatorContext }> = [
+    { input: { ...recoveryInput(sigmaPassword), reason: `x${sigmaPassword}x` } },
+    { input: { ...recoveryInput(sigmaPassword), displayName: `x${sigmaPassword}x` } },
+    { input: recoveryInput(sigmaPassword), context: { ...operatorContext(), evidenceSummary: `x${sigmaPassword}x` } },
+  ];
+  for (const testCase of cases) {
+    const db = openDb();
+    assert.throws(
+      () => recoverOwnerAccess(db, testCase.input ?? recoveryInput(sigmaPassword), testCase.context ?? operatorContext()),
+      /password.*free text|free text.*password/,
+    );
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
+    assert.equal(auditRows(db).length, 0);
+  }
+});
+
+test('recovery refuses password bodies exposed after recovery free text is trimmed', () => {
+  const paddedPassword = ' north lantern river ';
+  const cases: Array<{ input?: ReturnType<typeof recoveryInput>; context?: RecoveryOperatorContext }> = [
+    { input: { ...recoveryInput(paddedPassword), reason: paddedPassword } },
+    { input: { ...recoveryInput(paddedPassword), displayName: paddedPassword } },
+    { input: recoveryInput(paddedPassword), context: { ...operatorContext(), evidenceSummary: paddedPassword } },
+  ];
+  for (const testCase of cases) {
+    const db = openDb();
+    assert.throws(
+      () => recoverOwnerAccess(db, testCase.input ?? recoveryInput(paddedPassword), testCase.context ?? operatorContext()),
+      /password.*free text|free text.*password/,
+    );
+    assert.equal(db.prepare('SELECT COUNT(*) AS count FROM auth_users').get()?.count, 0);
+    assert.equal(auditRows(db).length, 0);
+  }
+});
+
 test('recovery refuses a new password already present in pre-existing audited free text', () => {
   const cases = [
     { column: 'display_name', value: STRONG_RECOVERY_PASSWORD },
@@ -307,6 +344,24 @@ test('forensic audit records claimed physical operator context without forging a
 });
 
 
+test('forensic audit records observed hostname separately from the operator device label', () => {
+  const db = openDb();
+  const context = {
+    operatorName: 'Patrick Owner',
+    deviceName: 'ASSET-LABEL-01',
+    observedHostname: 'OS-HOST-01',
+    evidenceSummary: 'owner hadir fisik di toko',
+  } as RecoveryOperatorContext;
+
+  const result = recoverOwnerAccess(db, recoveryInput(), context);
+
+  const event = db.prepare("SELECT after_json FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  const after = JSON.parse(String(event.after_json)) as { physicalOperator?: Record<string, unknown> };
+  assert.equal(result.userId.startsWith('usr_'), true);
+  assert.equal(after.physicalOperator?.deviceName, 'ASSET-LABEL-01');
+  assert.equal(after.physicalOperator?.observedHostname, 'OS-HOST-01');
+});
+
 test('recovery fails closed instead of silently truncating forensic audit evidence', () => {
   const db = openDb();
   const input = {
@@ -317,6 +372,7 @@ test('recovery fails closed instead of silently truncating forensic audit eviden
   const context = {
     operatorName: '€'.repeat(200),
     deviceName: '€'.repeat(200),
+    observedHostname: '€'.repeat(200),
     evidenceSummary: `${'€'.repeat(450)}${'\u0001'.repeat(50)}`,
   };
 
@@ -496,6 +552,39 @@ test('recovery fails closed when a user-specific deny would still block effectiv
   assertRecoveryLeftUserUntouched(db, 'usr_denied_override');
 });
 
+test('recovery fails closed when an existing owner selected scope has no usable location', () => {
+  const db = openDb();
+  insertDisabledUser(db, 'usr_empty_location_scope');
+  db.prepare("UPDATE auth_users SET location_scope_mode = 'selected' WHERE id = 'usr_empty_location_scope'").run();
+
+  assert.throws(
+    () => recoverOwnerAccess(db, recoveryInput(), operatorContext()),
+    /effective owner access|fresh recovery username|location scope/i,
+  );
+
+  assertRecoveryLeftUserUntouched(db, 'usr_empty_location_scope');
+  const user = db.prepare('SELECT location_scope_mode FROM auth_users WHERE id = ?').get('usr_empty_location_scope') as Record<string, unknown>;
+  assert.equal(user.location_scope_mode, 'selected');
+});
+
+test('recovery preserves an existing selected scope that still has a usable location', () => {
+  const db = openDb();
+  db.prepare("INSERT INTO locations(id, name) VALUES (1, 'Toko Pusat')").run();
+  insertDisabledUser(db, 'usr_usable_location_scope');
+  db.prepare("UPDATE auth_users SET location_scope_mode = 'selected' WHERE id = 'usr_usable_location_scope'").run();
+  db.prepare('INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (?, ?)').run('usr_usable_location_scope', 1);
+
+  const result = recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  assert.equal(result.userId, 'usr_usable_location_scope');
+  const user = db.prepare('SELECT location_scope_mode, status FROM auth_users WHERE id = ?').get(result.userId) as Record<string, unknown>;
+  assert.equal(user.location_scope_mode, 'selected');
+  assert.equal(user.status, 'active');
+  const scopeRows = db.prepare('SELECT location_id FROM auth_user_location_scopes WHERE user_id = ?').all(result.userId) as Array<Record<string, unknown>>;
+  assert.equal(scopeRows.length, 1);
+  assert.equal(scopeRows[0].location_id, 1);
+});
+
 test('recovery fails closed when another assigned role carries a deny that beats owner allow', () => {
   const db = openDb();
   insertDisabledUser(db, 'usr_denied_role');
@@ -508,6 +597,24 @@ test('recovery fails closed when another assigned role carries a deny that beats
     /effective owner access|fresh recovery username/i,
   );
   assertRecoveryLeftUserUntouched(db, 'usr_denied_role');
+});
+
+test('forensic audit records recovery-triggered identity seed effects without config values', () => {
+  const db = openDb();
+  const ownerPermission = PERMISSION_KEYS[PERMISSION_KEYS.length - 1];
+  db.prepare("DELETE FROM auth_role_permissions WHERE role_id = 'role-cashier'").run();
+  db.prepare("DELETE FROM auth_roles WHERE key = 'cashier'").run();
+  db.prepare("DELETE FROM auth_role_permissions WHERE role_id = 'role-owner' AND permission_key = ?").run(ownerPermission);
+  db.prepare("DELETE FROM auth_config WHERE key = 'password.minLength'").run();
+
+  recoverOwnerAccess(db, recoveryInput(), operatorContext());
+
+  const event = db.prepare("SELECT after_json FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  const after = JSON.parse(String(event.after_json)) as { identitySeed?: Record<string, unknown> };
+  assert.deepEqual(after.identitySeed?.rolesAdded, ['cashier']);
+  assert.deepEqual(after.identitySeed?.ownerRolePermissionsAdded, [ownerPermission]);
+  assert.deepEqual(after.identitySeed?.configKeysAdded, ['password.minLength']);
+  assert.equal('configValues' in (after.identitySeed ?? {}), false);
 });
 
 test('successful recovery verifies effective access across every registry permission', () => {

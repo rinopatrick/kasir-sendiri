@@ -126,6 +126,18 @@ CREATE TABLE exact_money_migration_rejected_rows (
   proposed_owner_action TEXT NOT NULL,
   PRIMARY KEY (slice_id, table_name, column_name, row_id)
 );
+CREATE TRIGGER exact_money_migration_reports_no_update BEFORE UPDATE ON exact_money_migration_reports BEGIN
+  SELECT RAISE(ABORT, 'exact-money migration reports immutable');
+END;
+CREATE TRIGGER exact_money_migration_reports_no_delete BEFORE DELETE ON exact_money_migration_reports BEGIN
+  SELECT RAISE(ABORT, 'exact-money migration reports immutable');
+END;
+CREATE TRIGGER exact_money_migration_column_reports_no_update BEFORE UPDATE ON exact_money_migration_column_reports BEGIN
+  SELECT RAISE(ABORT, 'exact-money migration column reports immutable');
+END;
+CREATE TRIGGER exact_money_migration_column_reports_no_delete BEFORE DELETE ON exact_money_migration_column_reports BEGIN
+  SELECT RAISE(ABORT, 'exact-money migration column reports immutable');
+END;
 CREATE TABLE exact_money_em6_movement_staging (
   movement_id INTEGER PRIMARY KEY REFERENCES movements(id),
   type TEXT NOT NULL,

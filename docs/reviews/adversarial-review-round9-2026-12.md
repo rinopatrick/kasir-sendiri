@@ -306,7 +306,7 @@ Fix minimum yang saya rekomendasikan:
 
 ### R9-02 MEDIUM — backup-lane “report coherence” masih presence/format-level
 
-**Status:** OPEN  
+**Status:** FIXED in this worktree, 2026-12-13; residual threat-model boundary documented below.
 **Introduced/expanded by:** `fix: verify exact-money backup lane coherence` wave.
 
 Lane classifier sekarang jauh lebih kuat terhadap numeric-only stamping dan structural deletion. Tetapi report rows dan column evidence rows tidak immutable dan validator tidak memvalidasi isi semantically. Pada genuine EM-6 lane, valid-hex target hash/count/row-count dapat diubah tanpa mengubah classification atau backup acceptance.
@@ -316,6 +316,8 @@ Ini bukan bypass numeric stamp dan tidak membuat shape palsu menjadi shape nyata
 - pertimbangkan immutable triggers untuk report/column evidence jika memang evidence dimaksudkan durable;
 - validasi arithmetic internal yang memang dapat divalidasi (`scanned = converted + alreadyExact + nullPreserved + rejected`, non-negative counts, dsb.);
 - dokumentasikan bahwa report hash adalah attestation operasional, bukti integritas migration-time bukan anti-tamper database-level proof.
+
+**Resolution note:** implementasi fix menambahkan immutable update/delete triggers untuk migration report dan column evidence, mewajibkan trigger itu ada dan berupa satu unconditional `BEFORE ... SELECT RAISE(ABORT, ...)`, menolak negative/non-integer counts, memvalidasi arithmetic count partition, cross-check report row count terhadap column evidence, dan pada schema EM-6 merekalkulasi count/source hash/target hash/report hash dari live frozen dual-write state. Pada lane EM-7+ data input EM-6 sudah di-transform/di-drop, sehingga evidence lama divalidasi sebagai durable chained evidence melalui immutability, arithmetic, schema transition, dan hash linkage; ini tidak diklaim sebagai live recomputation penuh. Trigger SQLite lokal tetap bukan signature anti-forgery terhadap attacker yang menguasai file/host atau melakukan offline binary rewrite.
 
 ### R8-06 tetap OPEN — runbook/operator documentation stale dan kini kontradiktif dengan fix wave
 

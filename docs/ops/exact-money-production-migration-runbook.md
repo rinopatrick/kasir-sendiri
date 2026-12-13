@@ -65,8 +65,8 @@ Matriks berikut dihasilkan dengan script Node one-off yang membaca source curren
 | Conflict CLI produksi | process evidence dan process migration berbeda; evidence-backed EM-7+ fail-closed |
 | Continuity replay proof | drill continuity wajib membuktikan structured proof `continuity_replay_merge_proof` v1, journal hash chain, semantic equality, double-count prevention, owner release, dan final primary integrity |
 | Continuity release enforcement | activation release mem-parse ulang proof tersimpan dan memverifikasi journal/database current melalui `verifyContinuityReplayMerge`; attestation lama saja tidak cukup |
-| Backup lane coherence | protected backup menolak `unsupported_schema`, `schema_number_only`, dan `not_lane_verified` |
-| Lane verification shape | lane diverifikasi dari migration report chain, schema lane-local, marker activation/retirement, dan exact projection; stamp angka 901..905 saja tidak cukup |
+| Backup lane coherence | protected backup menolak `unsupported_schema`, `schema_number_only`, dan `not_lane_verified`; coherence mencakup arithmetic/count consistency, immutable evidence trigger yang benar-benar unconditional aborting, dan rekalkulasi semantic EM-6 selama state lane masih dapat direkalkulasi |
+| Lane verification shape | lane diverifikasi dari migration report chain, arithmetic/count coherence, immutable evidence triggers yang benar-benar unconditional aborting, schema lane-local, marker activation/retirement, dan exact projection; stamp angka 901..905 saja tidak cukup. Pada schema EM-6, report hash/count/source/target hash direkalkulasi dari frozen dual-write state; pada lane berikutnya report lama divalidasi sebagai durable chained evidence, bukan live recomputation penuh |
 | Backup copy boundary | plaintext `copy` dan `verify-copy` retired/fail-closed; CLI operational status masih `productionRestoreActive: false` |
 | Runtime final contract | hanya schema `905` dengan retirement marker `retired` dan shape exact-only yang diklasifikasikan `exact-money-final`; lane intermediate fail-closed untuk operational startup |
 
@@ -384,6 +384,8 @@ Canonical validator memeriksa, antara lain:
 
 Karena itu mengedit artifact secara manual tetap pemalsuan evidence walau file masih dapat dibaca JSON.
 
+Hal yang sama berlaku pada migration report database: immutable trigger mencegah update/delete melalui SQLite API dan validator menolak trigger yang hilang, inert, atau conditional, tetapi kontrol ini bukan bukti tamper-proof terhadap offline binary editing atau attacker yang dapat menulis ulang evidence secara konsisten. Report hash adalah attestation migration-time dan coherence checksum, bukan anti-forgery proof yang berdiri sendiri tanpa custody/backup artifact eksternal.
+
 ## 9. Continuity dan rollback incident lane
 
 ### 9.1 Continuity replay proof yang wajib
@@ -531,6 +533,6 @@ console.log(JSON.stringify({ status: "pass", artifactRoot }, null, 2));
 - Packaged production migration entrypoint kini ada di `src/db/exact-money-production-migration.ts` dan provenance gate dipanggil di dalamnya; harness migration historis tidak lagi dicantumkan sebagai prosedur karena glue panjang di luar packaged CLI bertentangan dengan intent gate.
 - Drill adapter masih diperlukan karena interface drill runner dan evidence CLI berbeda; adapter hanya mengadaptasi arguments.
 - Continuity drill current memerlukan replay merge proof dan release revalidasi proof terhadap state current.
-- Backup lane current coherence-aware; bare `PRAGMA user_version` 901..905 bukan bukti lane.
+- Backup lane current coherence-aware; bare `PRAGMA user_version` 901..905 bukan bukti lane. Evidence report/column bersifat insert-only melalui trigger dan count/hash coherence dicek sejauh state lane memang dapat direkalkulasi, tetapi trigger SQLite lokal dan report hash tetap bukan signature anti-forgery terhadap attacker yang menguasai file/host.
 - Runtime boot final current menolak lane maintenance/incomplete/incoherent untuk operational startup.
 - RB-01 process mismatch adalah temuan audit current, bukan carry-over historis; karena itu dokumen ini NO-GO dan tidak mengklaim migration end-to-end executable pada HEAD target.

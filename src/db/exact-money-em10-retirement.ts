@@ -497,7 +497,7 @@ function insertReportRows(db: DatabaseSync, report: ExactMoneyEm10Report, precon
     slice_id,table_name,column_name,target_column,scanned_count,converted_count,already_exact_count,null_preserved_count,rejected_count,source_hash,target_hash
   ) VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
   for (const proof of report.tableProofs) {
-    insertColumn.run(EXACT_MONEY_EM10_SLICE_ID, proof.table, 'legacy_compatibility_columns', 'exact_authority_columns', proof.rows, proof.rows, proof.rows, 0, report.rejectedRows, proof.beforeHash, proof.afterHash);
+    insertColumn.run(EXACT_MONEY_EM10_SLICE_ID, proof.table, 'legacy_compatibility_columns', 'exact_authority_columns', proof.rows, 0, proof.rows, 0, report.rejectedRows, proof.beforeHash, proof.afterHash);
   }
   db.prepare(`INSERT INTO exact_money_em10_retirement_reports(report_hash,em9_activation_report_hash,precondition_evidence_hash,retired_object_hash,actor,process)
     VALUES (?,?,?,?,?,?)`).run(report.checksum, em9ActivationReportHash, preconditionEvidenceHash, sha256Canonical(RETIRED_OBJECTS), actor, process);

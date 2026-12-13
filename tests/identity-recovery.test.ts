@@ -26,6 +26,7 @@ function operatorContext(): RecoveryOperatorContext {
   return {
     operatorName: 'Patrick Owner',
     deviceName: 'POS-BACKOFFICE-01',
+    observedHostname: 'TEST-HOST-01',
     evidenceSummary: 'owner hadir fisik di toko dan otorisasi dicatat di buku operasional',
   };
 }
@@ -343,6 +344,24 @@ test('forensic audit records claimed physical operator context without forging a
 });
 
 
+test('forensic audit records observed hostname separately from the operator device label', () => {
+  const db = openDb();
+  const context = {
+    operatorName: 'Patrick Owner',
+    deviceName: 'ASSET-LABEL-01',
+    observedHostname: 'OS-HOST-01',
+    evidenceSummary: 'owner hadir fisik di toko',
+  } as RecoveryOperatorContext;
+
+  const result = recoverOwnerAccess(db, recoveryInput(), context);
+
+  const event = db.prepare("SELECT after_json FROM audit_events WHERE action = 'auth.recovery.executed'").get() as Record<string, unknown>;
+  const after = JSON.parse(String(event.after_json)) as { physicalOperator?: Record<string, unknown> };
+  assert.equal(result.userId.startsWith('usr_'), true);
+  assert.equal(after.physicalOperator?.deviceName, 'ASSET-LABEL-01');
+  assert.equal(after.physicalOperator?.observedHostname, 'OS-HOST-01');
+});
+
 test('recovery fails closed instead of silently truncating forensic audit evidence', () => {
   const db = openDb();
   const input = {
@@ -353,6 +372,7 @@ test('recovery fails closed instead of silently truncating forensic audit eviden
   const context = {
     operatorName: '€'.repeat(200),
     deviceName: '€'.repeat(200),
+    observedHostname: '€'.repeat(200),
     evidenceSummary: `${'€'.repeat(450)}${'\u0001'.repeat(50)}`,
   };
 

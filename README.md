@@ -1,5 +1,7 @@
 # KasirSendiri
 
+[![CI](https://github.com/rinopatrick/kasir-sendiri/actions/workflows/ci.yml/badge.svg)](https://github.com/rinopatrick/kasir-sendiri/actions/workflows/ci.yml)
+
 POS/kasir milik toko: online-first, offline hanya untuk darurat, stok dihitung dari ledger `movements`, tanpa langganan.
 
 ## Prinsip

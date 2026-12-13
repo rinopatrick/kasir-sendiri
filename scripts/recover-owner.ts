@@ -81,7 +81,13 @@ function assertPasswordAbsentFromFreeText(password: string, values: readonly str
   }
   const normalizedPassword = password.normalize('NFKC').toLowerCase();
   if (normalizedPassword.length === 0) return;
-  if (values.some((value) => value.normalize('NFKC').toLowerCase().includes(normalizedPassword))) {
+  const passwordNeedles = new Set([normalizedPassword]);
+  const edgeTrimmedPassword = normalizedPassword.trim();
+  if (edgeTrimmedPassword.length > 0) passwordNeedles.add(edgeTrimmedPassword);
+  if (values.some((value) => {
+    const normalizedValue = value.normalize('NFKC').toLowerCase();
+    return [...passwordNeedles].some((needle) => normalizedValue.includes(needle));
+  })) {
     throw new Error('password must not appear in recovery free text');
   }
 }

@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ExactMoneyArtifactReference, ExactMoneyExecutionWindow } from '../../src/db/exact-money-precondition-artifacts.ts';
 import { writeExactMoneyDrillEvidenceBundle, type ExactMoneyDrillArtifactPaths } from '../../src/drill/exact-money-evidence.ts';
+import { canonicalPayloadHash } from '../../src/lib/canonical-json.ts';
 
 export interface ExactMoneyDrillFixtureBinding {
   readonly installationId: string;
@@ -89,11 +90,87 @@ export function writePassingExactMoneyDrillEvidence(root: string, binding: Exact
         exactMinorTotalsConsistent: true,
       },
     }),
-    continuity: writeDrill('continuity', {
-      ownerOnlyReleaseProved: true,
-      counterSalesWithMarkerProductionEnforcement: 'pass',
-      sensitiveAdminBlockedByContinuity: 'pass',
-    }),
+    continuity: writeDrill('continuity', (() => {
+      const incarnationId = '8f9d8403-4a3d-44b3-a656-a9c155f1a35f';
+      const saleRef = '1/JL/DUT/1226';
+      const idempotencyKey = `continuity:${incarnationId}:sale:000001`;
+      const semanticHash = 'a'.repeat(64);
+      const journalSha256 = 'b'.repeat(64);
+      const proofCore = {
+        kind: 'continuity_replay_merge_proof',
+        version: 1,
+        incarnationId,
+        journalPath: 'continuity/operations.journal.jsonl',
+        journalSha256,
+        journalEntryCount: 2,
+        journalHeadHash: 'f'.repeat(64),
+        operationCount: 1,
+        replayedSaleRefs: [saleRef],
+        operations: [{
+          operationId: 'sale-000001',
+          saleRef,
+          idempotencyKey,
+          inputHash: 'd'.repeat(64),
+          continuitySemanticHash: semanticHash,
+          recoveredSemanticHash: semanticHash,
+          semanticEquality: true,
+          rowCounts: { saleRows: 1, saleMovementRows: 1, paymentRows: 1 },
+          intentEntryHash: 'e'.repeat(64),
+          commitEntryHash: 'f'.repeat(64),
+        }],
+        continuitySemanticHash: semanticHash,
+        recoveredSemanticHash: semanticHash,
+        semanticEquality: true,
+        doubleCountingPrevented: true,
+        verifiedAt: createdAt,
+      };
+      const proof = { ...proofCore, proofHash: canonicalPayloadHash(proofCore) };
+      return {
+        decisionRef: 'ADR-0019-BR-G8',
+        primaryLoss: { corruptionSimulated: true, primaryUnusable: true },
+        activation: {
+          incarnationId,
+          backupHashVerified: true,
+          backupBytesVerified: true,
+          continuityCopyVerified: true,
+          integrityCheck: 'ok',
+          foreignKeyViolations: 0,
+          startupMutationAvoided: true,
+          verifiedBackupDrillResult: 'pass',
+          restorePreparationControlPlane: true,
+          protectedManifestFormatVersion: 2,
+          protectedAuthenticityVerified: true,
+          encryptedPayloadDecryptionProved: true,
+          preparationBeforeVerificationBlocked: true,
+          modeAfterSmokeTest: 'counter_sales_with_marker',
+        },
+        operation: { markedSalePosted: true, saleRef, idempotencyKey, semanticHash },
+        enforcement: {
+          unmarkedCounterSaleBlocked: true,
+          sensitiveAdminBlocked: true,
+          ownerOnlyReleaseProved: true,
+          prematureActivationReleaseBlocked: true,
+        },
+        replayMerge: {
+          journalSha256,
+          journalChainValid: true,
+          replayedOperationCount: 1,
+          journalConsumedForReplay: true,
+          semanticEquality: true,
+          continuitySemanticHash: semanticHash,
+          recoveredSemanticHash: semanticHash,
+          doubleCountingPrevented: true,
+          proof,
+        },
+        release: { activationReleased: true, releasedByOwner: true, sensitiveAdminAllowedAfterRelease: true },
+        finalPrimary: { integrityCheck: 'ok', foreignKeyViolations: 0 },
+        ownerOnlyReleaseProved: true,
+        counterSalesWithMarkerProductionEnforcement: 'pass',
+        sensitiveAdminBlockedByContinuity: 'pass',
+        activationReleaseBlockedAsNotImplemented: false,
+        gap: null,
+      };
+    })()),
     rollback: writeDrill('rollback', {
       rollbackPolicy: {
         verifiedBackupRestoreExists: true,

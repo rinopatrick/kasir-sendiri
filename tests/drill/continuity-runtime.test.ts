@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   activatePreparedContinuityMode,
   completeContinuitySmokeTest,
+  continuityActivationReleaseBlocker,
   continuityOperationPrefix,
   recordContinuityReplayMerge,
 } from '../../src/backup/continuity.ts';
@@ -14,6 +15,8 @@ import { createLocalBackup, prepareRestoreIncarnation, releaseContinuityMarker, 
 import { applyMigrations } from '../../src/db/schema.ts';
 import { seedIdentityRoles } from '../../src/identity/authorization.ts';
 import type { ActorContext } from '../../src/identity/types.ts';
+import { appendContinuityOperationJournal, continuitySaleSemanticHash, continuitySaleSemanticSnapshot } from '../../src/backup/continuity-replay.ts';
+import { writeAuditEvent } from '../../src/identity/audit.ts';
 import { createBank, postSaleDocument } from '../../src/payments.ts';
 
 function seedActor(db: DatabaseSync, userId: string, roleKey: 'owner' | 'cashier'): ActorContext {
@@ -83,7 +86,17 @@ test('continuity mode enforces marked counter sales, sensitive-admin blocking, a
 
   const prefix = continuityOperationPrefix(continuity.incarnationId);
   const markedKey = `${prefix}sale:000001`;
-  const posted = postSaleDocument(db, saleInput(markedKey, cashier, `continuity marker ${continuity.incarnationId}`), { allowNegativeStock: false });
+  const journalPath = join(dir, 'operations.journal.jsonl');
+  const input = saleInput(markedKey, cashier, `continuity marker ${continuity.incarnationId}`);
+  appendContinuityOperationJournal(journalPath, 'intent', { operationId: 'sale-000001', kind: 'sale', idempotencyKey: markedKey, input });
+  const posted = postSaleDocument(db, input, { allowNegativeStock: false });
+  appendContinuityOperationJournal(journalPath, 'commit', {
+    operationId: 'sale-000001',
+    kind: 'sale',
+    idempotencyKey: markedKey,
+    saleRef: posted.refId,
+    continuitySemanticHash: continuitySaleSemanticHash(db, posted.refId, markedKey),
+  });
   assert.ok(posted.refId.length > 0);
   const stored = db.prepare('SELECT idempotency_key AS key FROM sale_documents WHERE ref_id=?').get(posted.refId) as { key: string };
   assert.equal(stored.key, markedKey);
@@ -93,12 +106,51 @@ test('continuity mode enforces marked counter sales, sensitive-admin blocking, a
   releaseContinuityMarker(db, owner, continuity.incarnationId, 'replay_suppression');
   assert.throws(() => releaseContinuityMarker(db, owner, continuity.incarnationId, 'activation'), /replay|merge|continuity/i);
 
-  recordContinuityReplayMerge(db, owner, {
-    incarnationId: continuity.incarnationId,
-    operationCount: 1,
-    semanticEqualityHash: 'a'.repeat(64),
-    replayedSaleRefs: [posted.refId],
+  writeAuditEvent(db, {
+    actor: owner,
+    action: 'backup.continuity_replay_merge',
+    objectType: 'restore_incarnation',
+    objectId: continuity.incarnationId,
+    outcome: 'success',
+    after: {
+      operationCount: 1,
+      semanticEqualityHash: 'a'.repeat(64),
+      replayedSaleRefs: [posted.refId],
+      proofHash: 'b'.repeat(64),
+    },
   });
+  assert.match(
+    String(continuityActivationReleaseBlocker(db, continuity.incarnationId)),
+    /proof|journal|semantic/i,
+    'an attestation-only replay audit must not satisfy activation release',
+  );
+
+  assert.throws(
+    () => recordContinuityReplayMerge(db, owner, { incarnationId: continuity.incarnationId, journalPath: join(dir, 'missing.journal.jsonl') }),
+    /journal/i,
+    'replay merge recording must verify a real journal instead of accepting attestation',
+  );
+  const proof = recordContinuityReplayMerge(db, owner, {
+    incarnationId: continuity.incarnationId,
+    journalPath,
+  });
+  assert.equal(proof.kind, 'continuity_replay_merge_proof');
+  assert.equal(proof.operationCount, 1);
+  assert.deepEqual(proof.replayedSaleRefs, [posted.refId]);
+  assert.equal(proof.semanticEquality, true);
+  assert.equal(proof.doubleCountingPrevented, true);
+  const semanticSnapshot = continuitySaleSemanticSnapshot(db, posted.refId, markedKey);
+  assert.equal((semanticSnapshot.movements as Array<Record<string, unknown>>)[0].note, input.note);
+  const journalBytes = readFileSync(journalPath);
+  writeFileSync(journalPath, `${journalBytes.toString('utf8')}tampered
+`);
+  assert.match(
+    String(continuityActivationReleaseBlocker(db, continuity.incarnationId)),
+    /journal|proof|state/i,
+    'activation release must revalidate the journal instead of trusting the audit row',
+  );
+  writeFileSync(journalPath, journalBytes);
+  assert.equal(continuityActivationReleaseBlocker(db, continuity.incarnationId), null);
   releaseContinuityMarker(db, owner, continuity.incarnationId, 'activation');
 
   const activation = db.prepare("SELECT state,released_by_user_id AS releasedBy FROM continuity_markers WHERE incarnation_id=? AND marker_type='activation'").get(continuity.incarnationId) as { state: string; releasedBy: string };

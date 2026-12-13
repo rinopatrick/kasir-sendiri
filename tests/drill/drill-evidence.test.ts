@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DrillName } from '../../scripts/drill/run-drills.ts';
@@ -189,6 +189,109 @@ test('a real passing continuity drill artifact satisfies the exact-money drill e
     body: bundle.body as Record<string, unknown>,
     context: { ...binding, drillMs: Date.parse(startedAt) - 1 },
   });
+});
+
+
+test('exact-money continuity precondition rejects artifacts missing any required lifecycle proof field', (t) => {
+  const requiredFields = ['activation', 'operation', 'enforcement', 'replayMerge', 'release', 'finalPrimary'] as const;
+  for (const field of requiredFields) {
+    const dir = mkdtempSync(join(tmpdir(), `kasir-continuity-missing-${field}-`));
+    t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+    const startedAt = new Date(Date.now() - 1_000).toISOString();
+    const endsAt = new Date(Date.now() + 120_000).toISOString();
+    const binding = {
+      installationId: `missing-${field}-installation`,
+      schemaVersion: 905,
+      appVersion: 'test-app',
+      backupId: `missing-${field}-backup`,
+      executionWindow: { id: `missing-${field}-window`, startedAt, endsAt },
+    };
+    const fixture = writePassingExactMoneyDrillEvidence(dir, binding, new Date().toISOString());
+    const continuityPath = `${fixture.drillPaths.continuity}.missing-${field}`;
+    const artifact = JSON.parse(readFileSync(fixture.drillPaths.continuity, 'utf8')) as Record<string, any>;
+    delete artifact.evidence[field];
+    writeFileSync(continuityPath, `${JSON.stringify(artifact, null, 2)}\n`, 'utf8');
+    const bundlePath = join(dir, `missing-${field}-bundle.json`);
+    const reference = writeExactMoneyDrillEvidenceBundle(bundlePath, {
+      ...binding,
+      createdAt: new Date().toISOString(),
+      drills: { ...fixture.drillPaths, continuity: continuityPath },
+    });
+    const bundle = JSON.parse(readFileSync(bundlePath, 'utf8')) as Record<string, unknown>;
+    assert.throws(
+      () => validateExactMoneyDrillEvidenceBundle({
+        hash: reference.sha256,
+        artifact: bundle,
+        body: bundle.body as Record<string, unknown>,
+        context: { ...binding, drillMs: Date.parse(startedAt) - 1 },
+      }),
+      new RegExp(`continuity drill.*${field}`, 'i'),
+      `artifact without ${field} must fail closed`,
+    );
+  }
+});
+
+test('probe C continuity artifact with only shallow enforcement flags is rejected', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-continuity-probe-c-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const startedAt = new Date(Date.now() - 1_000).toISOString();
+  const endsAt = new Date(Date.now() + 120_000).toISOString();
+  const binding = {
+    installationId: 'probe-c-installation',
+    schemaVersion: 905,
+    appVersion: 'test-app',
+    backupId: 'probe-c-backup',
+    executionWindow: { id: 'probe-c-window', startedAt, endsAt },
+  };
+  const fixture = writePassingExactMoneyDrillEvidence(dir, binding, new Date().toISOString());
+  const artifact = JSON.parse(readFileSync(fixture.drillPaths.continuity, 'utf8')) as Record<string, any>;
+  artifact.evidence = {
+    ownerOnlyReleaseProved: true,
+    counterSalesWithMarkerProductionEnforcement: 'pass',
+    sensitiveAdminBlockedByContinuity: 'pass',
+  };
+  const probePath = `${fixture.drillPaths.continuity}.probe-c`;
+  writeFileSync(probePath, `${JSON.stringify(artifact, null, 2)}\n`, 'utf8');
+  const bundlePath = join(dir, 'probe-c-bundle.json');
+  const reference = writeExactMoneyDrillEvidenceBundle(bundlePath, {
+    ...binding,
+    createdAt: new Date().toISOString(),
+    drills: { ...fixture.drillPaths, continuity: probePath },
+  });
+  const bundle = JSON.parse(readFileSync(bundlePath, 'utf8')) as Record<string, unknown>;
+  assert.throws(
+    () => validateExactMoneyDrillEvidenceBundle({
+      hash: reference.sha256,
+      artifact: bundle,
+      body: bundle.body as Record<string, unknown>,
+      context: { ...binding, drillMs: Date.parse(startedAt) - 1 },
+    }),
+    /continuity drill.*(activation|replay|release|proof)/i,
+    'the round-8 Probe C artifact must no longer pass',
+  );
+
+  const withoutProof = JSON.parse(readFileSync(fixture.drillPaths.continuity, 'utf8')) as Record<string, any>;
+  delete withoutProof.evidence.replayMerge.proof;
+  const withoutProofPath = `${fixture.drillPaths.continuity}.without-proof`;
+  writeFileSync(withoutProofPath, `${JSON.stringify(withoutProof, null, 2)}
+`, 'utf8');
+  const withoutProofBundlePath = join(dir, 'without-proof-bundle.json');
+  const withoutProofReference = writeExactMoneyDrillEvidenceBundle(withoutProofBundlePath, {
+    ...binding,
+    createdAt: new Date().toISOString(),
+    drills: { ...fixture.drillPaths, continuity: withoutProofPath },
+  });
+  const withoutProofBundle = JSON.parse(readFileSync(withoutProofBundlePath, 'utf8')) as Record<string, unknown>;
+  assert.throws(
+    () => validateExactMoneyDrillEvidenceBundle({
+      hash: withoutProofReference.sha256,
+      artifact: withoutProofBundle,
+      body: withoutProofBundle.body as Record<string, unknown>,
+      context: { ...binding, drillMs: Date.parse(startedAt) - 1 },
+    }),
+    /continuity drill.*proof/i,
+    'boolean replay claims without the structured replay proof must fail closed',
+  );
 });
 
 test('drill artifacts can carry the exact installation schema backup and execution-window binding consumed by migration preconditions', (t) => {

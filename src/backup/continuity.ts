@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext } from '../identity/types.ts';
-import { canonicalPayloadHash } from '../lib/canonical-json.ts';
+import { continuityReplayProofDigest, continuityReplayProofsEquivalent, verifyContinuityReplayMerge, type ContinuityReplayProof } from './continuity-replay.ts';
 
 export class ContinuityError extends Error {
   readonly code: string;
@@ -203,16 +203,15 @@ export function completeContinuitySmokeTest(db: DatabaseSync, actor: ActorContex
 
 export function recordContinuityReplayMerge(db: DatabaseSync, actor: ActorContext, input: {
   readonly incarnationId: string;
-  readonly operationCount: number;
-  readonly semanticEqualityHash: string;
-  readonly replayedSaleRefs: readonly string[];
-}): void {
+  readonly journalPath: string;
+}): ContinuityReplayProof {
   requireOwner(db, actor);
   assertIncarnationId(input.incarnationId);
-  if (!Number.isSafeInteger(input.operationCount) || input.operationCount < 1) fail('replay_merge_invalid', 'continuity replay merge must include at least one operation');
-  if (!/^[a-f0-9]{64}$/.test(input.semanticEqualityHash)) fail('replay_merge_invalid', 'continuity replay merge semantic equality hash must be sha256 hex');
-  if (!Array.isArray(input.replayedSaleRefs) || input.replayedSaleRefs.length !== input.operationCount || input.replayedSaleRefs.some((ref) => typeof ref !== 'string' || ref.length === 0)) {
-    fail('replay_merge_invalid', 'continuity replay merge sale references do not match the operation count');
+  let proof: ContinuityReplayProof;
+  try {
+    proof = verifyContinuityReplayMerge(db, input);
+  } catch (error) {
+    fail('replay_merge_invalid', error instanceof Error ? error.message : 'continuity replay proof could not be verified');
   }
   writeAuditEvent(db, {
     actor,
@@ -221,12 +220,32 @@ export function recordContinuityReplayMerge(db: DatabaseSync, actor: ActorContex
     objectId: input.incarnationId,
     outcome: 'success',
     after: {
-      operationCount: input.operationCount,
-      semanticEqualityHash: input.semanticEqualityHash,
-      replayedSaleRefs: [...input.replayedSaleRefs],
-      proofHash: canonicalPayloadHash({ incarnationId: input.incarnationId, operationCount: input.operationCount, semanticEqualityHash: input.semanticEqualityHash, replayedSaleRefs: input.replayedSaleRefs }),
+      operationCount: proof.operationCount,
+      semanticEqualityHash: proof.recoveredSemanticHash,
+      replayedSaleRefs: [...proof.replayedSaleRefs],
+      proofHash: proof.proofHash,
+      proof,
     },
   });
+  return proof;
+}
+
+function parseStoredReplayProof(value: string | null, incarnationId: string): ContinuityReplayProof | null {
+  if (value === null) return null;
+  try {
+    const row = JSON.parse(value) as Record<string, unknown>;
+    const proof = row.proof;
+    if (proof === null || typeof proof !== 'object' || Array.isArray(proof)) return null;
+    const candidate = proof as ContinuityReplayProof;
+    if (candidate.kind !== 'continuity_replay_merge_proof' || candidate.version !== 1 || candidate.incarnationId !== incarnationId) return null;
+    if (!/^[a-f0-9]{64}$/.test(candidate.proofHash)) return null;
+    const { proofHash, ...core } = candidate;
+    if (continuityReplayProofDigest(core) !== proofHash) return null;
+    if (row.proofHash !== proofHash || row.semanticEqualityHash !== candidate.recoveredSemanticHash) return null;
+    return candidate;
+  } catch {
+    return null;
+  }
 }
 
 export function continuityActivationReleaseBlocker(db: DatabaseSync, incarnationId: string): string | null {
@@ -239,8 +258,16 @@ export function continuityActivationReleaseBlocker(db: DatabaseSync, incarnation
   const activation = db.prepare("SELECT state FROM continuity_markers WHERE incarnation_id=? AND marker_type='activation'").get(incarnationId) as { state: string } | undefined;
   if (!activation) return 'continuity activation marker is missing';
   if (activation.state !== 'pending') return `continuity activation marker is ${activation.state}`;
-  const merge = db.prepare("SELECT 1 AS found FROM audit_events WHERE action='backup.continuity_replay_merge' AND object_type='restore_incarnation' AND object_id=? AND outcome='success' LIMIT 1").get(incarnationId);
+  const merge = db.prepare("SELECT after_json AS afterJson FROM audit_events WHERE action='backup.continuity_replay_merge' AND object_type='restore_incarnation' AND object_id=? AND outcome='success' ORDER BY id DESC LIMIT 1").get(incarnationId) as { afterJson: string | null } | undefined;
   if (!merge) return 'continuity replay/merge proof is missing';
+  const storedProof = parseStoredReplayProof(merge.afterJson, incarnationId);
+  if (!storedProof) return 'continuity replay/merge audit does not contain a valid structured proof';
+  try {
+    const currentProof = verifyContinuityReplayMerge(db, { incarnationId, journalPath: storedProof.journalPath });
+    if (!continuityReplayProofsEquivalent(storedProof, currentProof)) return 'continuity replay/merge proof no longer matches the journal and database state';
+  } catch (error) {
+    return error instanceof Error ? error.message.replace('continuity replay proof invalid:', 'continuity replay/merge proof invalid:') : 'continuity replay/merge proof could not be revalidated';
+  }
   return null;
 }
 

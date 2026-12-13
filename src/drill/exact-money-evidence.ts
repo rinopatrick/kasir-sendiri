@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute } from 'node:path';
 import type { ExactMoneyArtifactReference, ExactMoneyExecutionWindow } from '../db/exact-money-precondition-artifacts.ts';
+import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 
 export const EXACT_MONEY_DRILL_EVIDENCE_BUNDLE_KIND = 'exact_money_drill_evidence_bundle';
 export const EXACT_MONEY_DRILL_EVIDENCE_MAX_BYTES = 1024 * 1024;
@@ -132,10 +133,54 @@ function validateSemanticEvidence(drill: string, evidence: Row): void {
     return;
   }
   if (drill === 'continuity') {
+    const sha256Hex = (value: unknown): boolean => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+    const activation = object(evidence.activation, 'continuity drill activation');
+    if (activation.backupHashVerified !== true || activation.backupBytesVerified !== true || activation.continuityCopyVerified !== true) fail('continuity drill activation does not prove byte-verified backup activation');
+    if (activation.integrityCheck !== 'ok' || Number(activation.foreignKeyViolations) !== 0 || activation.startupMutationAvoided !== true) fail('continuity drill activation does not prove a clean startup without mutation');
+    if (activation.verifiedBackupDrillResult !== 'pass' || activation.restorePreparationControlPlane !== true) fail('continuity drill activation does not prove verified restore preparation control');
+    if (Number(activation.protectedManifestFormatVersion) !== 2 || activation.protectedAuthenticityVerified !== true || activation.encryptedPayloadDecryptionProved !== true || activation.preparationBeforeVerificationBlocked !== true) fail('continuity drill activation does not prove protected backup authenticity and decryption');
+    if (activation.modeAfterSmokeTest !== 'counter_sales_with_marker') fail('continuity drill activation does not prove marked counter-sale mode');
+    if (typeof activation.incarnationId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(activation.incarnationId)) fail('continuity drill activation does not carry a valid incarnation id');
+    const operation = object(evidence.operation, 'continuity drill operation');
+    if (operation.markedSalePosted !== true || typeof operation.saleRef !== 'string' || operation.saleRef.length === 0) fail('continuity drill operation does not prove a posted marked sale');
+    if (typeof operation.idempotencyKey !== 'string' || !operation.idempotencyKey.startsWith(`continuity:${String(activation.incarnationId)}:`)) fail('continuity drill operation does not prove continuity marker binding');
+    if (!sha256Hex(operation.semanticHash)) fail('continuity drill operation does not carry a semantic hash');
+    const enforcement = object(evidence.enforcement, 'continuity drill enforcement');
+    if (enforcement.unmarkedCounterSaleBlocked !== true || enforcement.sensitiveAdminBlocked !== true || enforcement.ownerOnlyReleaseProved !== true || enforcement.prematureActivationReleaseBlocked !== true) {
+      fail('continuity drill enforcement does not prove production enforcement and release blocking');
+    }
+    const replayMerge = object(evidence.replayMerge, 'continuity drill replayMerge');
+    if (!sha256Hex(replayMerge.journalSha256) || replayMerge.journalChainValid !== true) fail('continuity drill replayMerge does not prove a valid journal hash chain');
+    if (Number(replayMerge.replayedOperationCount) !== 1 || replayMerge.journalConsumedForReplay !== true) fail('continuity drill replayMerge does not prove journal replay consumption');
+    if (replayMerge.semanticEquality !== true || replayMerge.doubleCountingPrevented !== true) fail('continuity drill replayMerge does not prove semantic equality and double-counting prevention');
+    if (!sha256Hex(replayMerge.continuitySemanticHash) || replayMerge.continuitySemanticHash !== replayMerge.recoveredSemanticHash) fail('continuity drill replayMerge semantic hashes are missing or divergent');
+    if (operation.semanticHash !== replayMerge.continuitySemanticHash) fail('continuity drill operation semantic hash is not bound to the replay proof');
+    const proof = object(replayMerge.proof, 'continuity drill replayMerge proof');
+    if (proof.kind !== 'continuity_replay_merge_proof' || Number(proof.version) !== 1) fail('continuity drill replayMerge proof has an unsupported kind or version');
+    if (proof.incarnationId !== activation.incarnationId || !sha256Hex(proof.journalSha256) || proof.journalSha256 !== replayMerge.journalSha256) fail('continuity drill replayMerge proof is not bound to the activation and journal bytes');
+    if (!sha256Hex(proof.journalHeadHash) || Number(proof.journalEntryCount) < 2 || Number(proof.operationCount) !== Number(replayMerge.replayedOperationCount)) fail('continuity drill replayMerge proof does not commit the journal head and operation count');
+    const { proofHash: artifactProofHash, ...proofCore } = proof;
+    if (!sha256Hex(artifactProofHash) || canonicalPayloadHash(proofCore) !== artifactProofHash) fail('continuity drill replayMerge proof hash does not match its canonical proof payload');
+    if (proof.semanticEquality !== true || proof.doubleCountingPrevented !== true || proof.continuitySemanticHash !== replayMerge.continuitySemanticHash || proof.recoveredSemanticHash !== replayMerge.recoveredSemanticHash) fail('continuity drill replayMerge proof does not prove semantic equality');
+    if (!Array.isArray(proof.replayedSaleRefs) || proof.replayedSaleRefs.length !== Number(proof.operationCount) || !proof.replayedSaleRefs.includes(operation.saleRef)) fail('continuity drill replayMerge proof sale references are incomplete');
+    if (!Array.isArray(proof.operations) || proof.operations.length !== Number(proof.operationCount) || Number(proof.journalEntryCount) !== proof.operations.length * 2) fail('continuity drill replayMerge proof operations are incomplete');
+    const proofOperations = proof.operations.map((entry) => object(entry, 'continuity drill replayMerge proof operation'));
+    for (const row of proofOperations) {
+      if (row.saleRef !== operation.saleRef || row.idempotencyKey !== operation.idempotencyKey || row.semanticEquality !== true) fail('continuity drill replayMerge proof operation is not bound to the marked sale');
+      if (!sha256Hex(row.intentEntryHash) || !sha256Hex(row.commitEntryHash) || !sha256Hex(row.inputHash) || !sha256Hex(row.continuitySemanticHash) || row.continuitySemanticHash !== row.recoveredSemanticHash) fail('continuity drill replayMerge proof operation lacks journal/database semantic hashes');
+      const rowCounts = object(row.rowCounts, 'continuity drill replayMerge proof operation rowCounts');
+      if (Number(rowCounts.saleRows) !== 1 || Number(rowCounts.saleMovementRows) !== 1 || Number(rowCounts.paymentRows) !== 1) fail('continuity drill replayMerge proof does not prevent duplicate replay rows');
+    }
+    if (proofOperations[proofOperations.length - 1]?.commitEntryHash !== proof.journalHeadHash) fail('continuity drill replayMerge proof head is not the final commit entry hash');
+    const release = object(evidence.release, 'continuity drill release');
+    if (release.activationReleased !== true || release.releasedByOwner !== true || release.sensitiveAdminAllowedAfterRelease !== true) fail('continuity drill release does not prove owner activation release and restored administration');
+    const finalPrimary = object(evidence.finalPrimary, 'continuity drill finalPrimary');
+    if (finalPrimary.integrityCheck !== 'ok' || Number(finalPrimary.foreignKeyViolations) !== 0) fail('continuity drill finalPrimary is not integrity-clean');
     if (evidence.ownerOnlyReleaseProved !== true) fail('continuity drill does not prove owner-only release control');
     if (!passed(evidence.counterSalesWithMarkerProductionEnforcement) || !passed(evidence.sensitiveAdminBlockedByContinuity)) {
       fail('continuity drill does not prove production continuity enforcement');
     }
+    if (evidence.activationReleaseBlockedAsNotImplemented !== false || evidence.gap !== null) fail('continuity drill still records an activation/release gap');
     return;
   }
   if (drill === 'rollback') {

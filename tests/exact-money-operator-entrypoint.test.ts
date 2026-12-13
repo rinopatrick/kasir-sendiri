@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
+import { spawnSync } from 'node:child_process';
 import { openDurableKasirDatabase } from '../src/db/durability.ts';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -447,6 +448,59 @@ test('EM-6 migration accepts operator-generated production precondition hashes o
     } finally {
       db.close();
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+
+test('packaged production migration entrypoint enforces provenance before executing EM-6', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-production-migration-entrypoint-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createOperatorFixtureDatabaseFile(dbPath);
+    const runnerPath = join(process.cwd(), 'src', 'db', 'exact-money-production-migration.ts');
+    const runRunner = () => spawnSync(process.execPath, [
+      runnerPath,
+      '--step', 'em6-migrate',
+      '--db', dbPath,
+      '--artifact-root', join(dir, 'artifacts-em6'),
+    ], { encoding: 'utf8' });
+    const evidence = generateExactMoneyOperatorEvidence({
+      dbPath,
+      slice: 'em6',
+      artifactRoot: join(dir, 'artifacts-em6'),
+      backupRoot: join(dir, 'backups-em6'),
+      scratchRoot: join(dir, 'scratch-em6'),
+      actor: ownerActor,
+      process: 'exact-money-operator-entrypoint-test',
+      executionWindow: windowNow('production-entrypoint-em6'),
+      ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r8-03-entrypoint' },
+      clock: new LogicalClock(Date.now() - 10 * 60_000),
+    });
+    const version = () => {
+      const db = new DatabaseSync(dbPath);
+      try { return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version); }
+      finally { db.close(); }
+    };
+    assert.equal(version(), 23);
+
+    const semanticPath = evidence.evidence.artifacts.semanticSnapshot.path;
+    const originalBytes = readFileSync(semanticPath, 'utf8');
+    assert.match(String((JSON.parse(originalBytes) as { generator?: { boundary?: unknown } }).generator?.boundary), /anti-test-helper.*not anti-forgery|not anti-forgery.*anti-test-helper/i);
+    const stripped = JSON.parse(originalBytes) as Record<string, unknown>;
+    delete stripped.generator;
+    writeFileSync(semanticPath, `${JSON.stringify(stripped, null, 2)}\n`, 'utf8');
+    const rejected = runRunner();
+    assert.notEqual(rejected.status, 0, rejected.stdout + rejected.stderr);
+    assert.match(rejected.stderr, /production generator provenance/i);
+    assert.equal(version(), 23, 'rejected evidence must stop before any migration DDL');
+
+    writeFileSync(semanticPath, originalBytes, 'utf8');
+    const accepted = runRunner();
+    assert.equal(accepted.status, 0, accepted.stdout + accepted.stderr);
+    assert.match(accepted.stdout, /"step": "em6-migrate"/);
+    assert.equal(version(), 901);
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
   }

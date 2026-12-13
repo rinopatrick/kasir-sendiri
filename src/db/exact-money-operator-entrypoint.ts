@@ -52,11 +52,13 @@ export interface ExactMoneyOperatorEvidenceResult {
   readonly serialIntegrationLockId: string;
 }
 
+export const EXACT_MONEY_PROVENANCE_THREAT_MODEL = 'The generator marker is an anti-test-helper and anti-accidental-bypass provenance indicator inside the trusted same-host operator lane; it is not anti-forgery evidence and is intentionally not a signing/key-binding security boundary. Artifact trust instead comes from owner-bound execution, database-durable backup/restore evidence, byte hashes, execution-window binding, and the mandatory packaged production migration entrypoint gate.' as const;
+
 const GENERATOR = {
   id: 'exact-money-operator-entrypoint',
   formatVersion: 1,
   production: true,
-  boundary: 'PRODUCTION GATE: canonical migration validators currently prove artifact integrity/binding but do not enforce generator provenance because migration internals are outside R7-03 ownership. Before any production migration invocation, the release gate MUST call assertExactMoneyProductionEvidenceProvenance over the exact artifact set. Test helpers intentionally do not emit this metadata. Drill artifacts are separately produced by an isolated drill lane and are only indexed here; this entrypoint never fabricates drill success and fails closed when genuine passing drill evidence is absent.',
+  boundary: `PRODUCTION GATE: canonical migration validators prove artifact integrity/binding but do not enforce generator provenance because they remain reusable library capabilities. Before any evidence-backed production migration invocation, the release gate MUST call assertExactMoneyProductionEvidenceProvenance; the packaged production migration entrypoint is that mandatory release gate over the exact artifact set. Test helpers intentionally do not emit this metadata. Drill artifacts are separately produced by an isolated drill lane and are only indexed here; this entrypoint never fabricates drill success and fails closed when genuine passing drill evidence is absent. ${EXACT_MONEY_PROVENANCE_THREAT_MODEL}`,
 } as const;
 
 const EXPECTED_SCHEMA: Record<ExactMoneyOperatorSlice, number> = { em6: 23, em7: 901, em8: 902, em9: 904, em10: 905 };

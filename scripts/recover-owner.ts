@@ -182,6 +182,18 @@ function assertEffectiveOwnerAccess(db: DatabaseSync, userId: string): Record<st
   if (deniedKeys.length > 0) {
     throw new Error('selected user still lacks effective owner access; choose a fresh recovery username');
   }
+  const userScope = db.prepare('SELECT location_scope_mode AS mode FROM auth_users WHERE id = ?').get(userId) as { mode: 'all' | 'selected' } | undefined;
+  if (userScope?.mode === 'selected') {
+    const usableLocations = db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM auth_user_location_scopes scope
+      JOIN locations location ON location.id = scope.location_id
+      WHERE scope.user_id = ?
+    `).get(userId) as { count: number };
+    if (Number(usableLocations.count) === 0) {
+      throw new Error('selected user still lacks effective owner access; choose a fresh recovery username');
+    }
+  }
   return {
     allRegistryKeysAllowed: true,
     checkedPermissionCount: PERMISSION_KEYS.length,

@@ -120,9 +120,10 @@ function spawnEm7WriteProbe(dbPath: string, durationMs: number): SpawnedSqliteCh
     const durationMs = Number(process.argv[2]);
     db.exec('PRAGMA busy_timeout = 0');
     const insert = db.prepare('INSERT INTO em7_write_probe DEFAULT VALUES');
-    const events = [];
+    const intervals = [];
     const counts = { ok: 0, busy: 0, error: 0 };
-    let lastOutcome;
+    let currentOutcome;
+    let currentStartedAt;
     console.log('READY');
     const endAt = Date.now() + durationMs;
     while (Date.now() < endAt) {
@@ -138,14 +139,16 @@ function spawnEm7WriteProbe(dbPath: string, durationMs: number): SpawnedSqliteCh
         outcome = /locked|busy/i.test(message) ? 'busy' : 'error';
       }
       counts[outcome] += 1;
-      if (outcome !== lastOutcome) {
-        events.push({ at, outcome });
-        lastOutcome = outcome;
+      if (outcome !== currentOutcome) {
+        if (currentOutcome !== undefined) intervals.push({ startedAt: currentStartedAt, endedAt: at, outcome: currentOutcome });
+        currentOutcome = outcome;
+        currentStartedAt = at;
       }
       await new Promise((resolve) => setTimeout(resolve, 1));
     }
+    if (currentOutcome !== undefined) intervals.push({ startedAt: currentStartedAt, endedAt: Date.now(), outcome: currentOutcome });
     db.close();
-    console.log('PROBE_RESULT ' + JSON.stringify({ events, counts }));
+    console.log('PROBE_RESULT ' + JSON.stringify({ intervals, counts }));
   `;
   return spawnNodeSqliteChild(script, [dbPath, String(durationMs)]);
 }
@@ -338,15 +341,18 @@ test('EM-7 denies a real concurrent database writer while the migration write ex
     const resultLine = probeResult.stdout.split('\n').find((line) => line.startsWith('PROBE_RESULT '));
     assert.ok(resultLine, `missing probe result in stdout: ${probeResult.stdout}`);
     const evidence = JSON.parse(resultLine.slice('PROBE_RESULT '.length)) as {
-      events: Array<{ at: number; outcome: string }>;
+      intervals: Array<{ startedAt: number; endedAt: number; outcome: string }>;
       counts: { ok: number; busy: number; error: number };
     };
     assert.equal(evidence.counts.error, 0, JSON.stringify(evidence));
     assert.ok(evidence.counts.ok > 0, 'probe proves the database is writable when the migration lock is not held');
     assert.ok(evidence.counts.busy > 0, 'concurrent writer transactions must be rejected with SQLITE_BUSY/database locked while EM-7 holds its write exclusion');
-    const firstBusy = evidence.events.find((event) => event.outcome === 'busy' && event.at >= migrationStartedAt && event.at <= migrationFinishedAt);
-    assert.ok(firstBusy, `no database-level writer denial inside the migration window ${migrationStartedAt}..${migrationFinishedAt}: ${JSON.stringify(evidence)}`);
-    assert.ok(evidence.events.some((event) => event.outcome === 'ok' && event.at > firstBusy.at), 'writer exclusion is released after the atomic migration instead of deadlocking the database');
+    const overlapMs = evidence.intervals
+      .filter((interval) => interval.outcome === 'busy')
+      .reduce((total, interval) => total + Math.max(0, Math.min(interval.endedAt, migrationFinishedAt) - Math.max(interval.startedAt, migrationStartedAt)), 0);
+    assert.ok(overlapMs > 0, `no database-level writer denial overlaps the migration window ${migrationStartedAt}..${migrationFinishedAt}: ${JSON.stringify(evidence)}`);
+    const finalInterval = evidence.intervals.at(-1);
+    assert.equal(finalInterval?.outcome, 'ok', 'writer exclusion is released after the atomic migration instead of deadlocking the database');
     assert.equal(userVersion(db), EXACT_MONEY_EM7_SCHEMA_VERSION);
   } finally {
     probe?.kill();

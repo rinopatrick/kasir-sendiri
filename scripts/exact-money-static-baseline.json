@@ -190,28 +190,6 @@
     },
     {
       "rule": "no-implicit-factor-100",
-      "path": "src/lib/exact-values.ts",
-      "fingerprint": "720f3987c19ce098631d75e490ae172629617411",
-      "snippet": "return exactValue('money_minor', MONEY_MINOR_SCALE, value.units * 100n);",
-      "owner": "Patrick",
-      "reason": "sanctioned versioned conversion authority inside convertLegacyScale0MoneyV1ToMinor / moneyMinorToLegacyScale0MoneyV1; the only approved factor-100 conversion path",
-      "issue": "EM transitional exact-money migration",
-      "expiresOn": "2027-03-08",
-      "createdOn": "2026-12-08"
-    },
-    {
-      "rule": "no-implicit-factor-100",
-      "path": "src/lib/exact-values.ts",
-      "fingerprint": "fb6c3b67ec5e561896c5e6a4303af6baa9b44340",
-      "snippet": "return legacyScale0MoneyV1(value.units / 100n);",
-      "owner": "Patrick",
-      "reason": "sanctioned versioned conversion authority inside convertLegacyScale0MoneyV1ToMinor / moneyMinorToLegacyScale0MoneyV1; the only approved factor-100 conversion path",
-      "issue": "EM transitional exact-money migration",
-      "expiresOn": "2027-03-08",
-      "createdOn": "2026-12-08"
-    },
-    {
-      "rule": "no-implicit-factor-100",
       "path": "src/payments.ts",
       "fingerprint": "1e9b6b2b93d58c784a8c5dea072dcd96b58263b1",
       "snippet": "const effectiveUnitPrice = line.unitPrice * (1 - discountPercent / 100);",

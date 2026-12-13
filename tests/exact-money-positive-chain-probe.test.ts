@@ -5,6 +5,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PositiveChainPlan } from '../scripts/prove-exact-money-positive-chain.ts';
+import { validateMigrationStepOutput } from '../scripts/prove-exact-money-positive-chain.ts';
 
 const probeScript = join(process.cwd(), 'scripts', 'prove-exact-money-positive-chain.ts');
 
@@ -69,4 +70,22 @@ test('positive-chain probe refuses a proof root inside the repository', () => {
   const result = runDryRun(['--root', insideRepo, '--dry-run']);
   assert.notEqual(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stderr, /outside the repository/i);
+});
+
+
+test('positive-chain probe accepts the production em9 activation report contract', () => {
+  assert.deepEqual(validateMigrationStepOutput('em9-activate', {
+    status: 'pass',
+    step: 'em9-activate',
+    activationReportHash: 'a'.repeat(64),
+    reportStatus: 'active',
+  }), []);
+  assert.ok(validateMigrationStepOutput('em10-retire', {
+    status: 'pass',
+    step: 'em10-retire',
+    reportHash: 'b'.repeat(64),
+    reportStatus: 'active',
+    foreignKeyCheckPassed: true,
+    rejectedRows: 0,
+  }).some((failure) => failure.includes('reportStatus')));
 });

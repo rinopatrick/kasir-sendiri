@@ -333,12 +333,7 @@ function executeStep(plan: PositiveChainPlan, step: PositiveChainStepPlan, index
       failures.push(error instanceof Error ? error.message : String(error));
     }
   } else {
-    const controlOnly = step.name === 'em9-control-ddl' || step.name === 'em10-control-ddl';
-    const hashField = step.name === 'em9-activate' ? 'activationReportHash' : 'reportHash';
-    if (!controlOnly && (typeof parsed?.[hashField] !== 'string' || !/^[a-f0-9]{64}$/.test(String(parsed[hashField])))) failures.push(`${hashField} is missing or malformed`);
-    if (parsed?.reportStatus !== undefined && parsed.reportStatus !== 'pass') failures.push(`reportStatus is ${String(parsed.reportStatus)}`);
-    if (parsed?.foreignKeyCheckPassed === false) failures.push('foreign key check failed');
-    if (parsed?.rejectedRows !== undefined && Number(parsed.rejectedRows) !== 0) failures.push(`rejectedRows is ${String(parsed.rejectedRows)}`);
+    failures.push(...validateMigrationStepOutput(step.name, parsed ?? {}));
   }
   row.verificationError = failures.length === 0 ? undefined : failures.join('; ');
   row.verdict = failures.length === 0 ? 'pass' : 'fail';
@@ -348,6 +343,18 @@ function executeStep(plan: PositiveChainPlan, step: PositiveChainStepPlan, index
   saveSummary(plan, summary);
   if (failures.length !== 0) fail(`${step.name} did not pass: ${failures.join('; ')}`);
   return row;
+}
+
+export function validateMigrationStepOutput(stepName: string, parsed: Record<string, unknown>): string[] {
+  const failures: string[] = [];
+  const controlOnly = stepName === 'em9-control-ddl' || stepName === 'em10-control-ddl';
+  const hashField = stepName === 'em9-activate' ? 'activationReportHash' : 'reportHash';
+  if (!controlOnly && (typeof parsed[hashField] !== 'string' || !/^[a-f0-9]{64}$/.test(String(parsed[hashField])))) failures.push(`${hashField} is missing or malformed`);
+  const expectedReportStatus = stepName === 'em9-activate' ? 'active' : 'pass';
+  if (parsed.reportStatus !== undefined && parsed.reportStatus !== expectedReportStatus) failures.push(`reportStatus is ${String(parsed.reportStatus)}, expected ${expectedReportStatus}`);
+  if (parsed.foreignKeyCheckPassed === false) failures.push('foreign key check failed');
+  if (parsed.rejectedRows !== undefined && Number(parsed.rejectedRows) !== 0) failures.push(`rejectedRows is ${String(parsed.rejectedRows)}`);
+  return failures;
 }
 
 function writeOperatorInputs(plan: PositiveChainPlan): Record<string, ArtifactHashEntry> {

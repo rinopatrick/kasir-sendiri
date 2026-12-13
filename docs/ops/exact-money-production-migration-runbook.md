@@ -1,24 +1,24 @@
 # Runbook Operator: Migrasi Produksi Exact-Money EM-6..EM-10
 
-**Status dokumen: NO-GO pada HEAD implementasi yang diverifikasi.** Dokumen ini adalah regenerasi R8-06 terhadap kode current. Ia sengaja tidak mengklaim migration produksi dapat diselesaikan end-to-end, karena audit current menemukan gate fail-closed yang memang akan menghentikan lane evidence-backed EM-7..EM-10 bila dua CLI produksi dipakai bersama. Operator non-developer harus berhenti di Gate 0 dan mengeskalasi ke owner/maintainer; jangan memulai maintenance window produksi.
+**Status dokumen: NO-GO pada HEAD implementasi yang diverifikasi.** Dokumen ini adalah touch-up final pasca R9-01/R9-02 terhadap kode current. Ia sengaja tidak mengklaim migration produksi dapat diselesaikan end-to-end: RB-01 process binding masih membuat lane evidence-backed EM-7..EM-10 fail-closed bila dua CLI produksi dipakai bersama. Perbaikan final yang sudah masuk dan didokumentasikan apa adanya: control-DDL sekarang menempuh provenance/artifact/owner boundary, dan backup-lane semantic validation enforced. Operator non-developer harus berhenti di Gate 0 dan mengeskalasi ke owner/maintainer; jangan memulai maintenance window produksi.
 
 ## 1. Target commit dan batas validitas
 
 HEAD implementasi yang diverifikasi untuk dokumen ini:
 
 ```text
-364296bd1942b45d9098650f2496af98a65dcaf9
+71e764fdde00828cd00bdc731af0b3fe4da4c2b4
 ```
 
 Sebelum membaca atau menjalankan bagian operasional mana pun, operator wajib memastikan checkout implementasi masih persis:
 
 ```powershell
 git rev-parse HEAD
-# harus persis:
-# 364296bd1942b45d9098650f2496af98a65dcaf9
+# harus persis pada implementation checkout:
+# 71e764fdde00828cd00bdc731af0b3fe4da4c2b4
 ```
 
-Dokumen ini **hanya valid untuk implementation commit tersebut**. Commit dokumentasi yang memuat file ini berada di atas commit tersebut dan tidak mengubah target implementasi. Bila `src/`, `scripts/`, migration chain, drill runner, backup lane, atau entrypoint berubah, dokumen ini kedaluwarsa dan harus diregenerasi serta diverifikasi ulang. Jangan menambal hash, mengedit artifact, menyalin output lama, atau memakai runbook ini pada commit lain.
+Dokumen ini **hanya valid untuk implementation commit tersebut**. Commit dokumentasi yang memuat file ini berada di atas commit tersebut dan tidak mengubah target implementasi. Bila runbook dibaca dari commit dokumentasi anak, operator tetap harus memverifikasi bahwa implementation surface (`src/`, `scripts/`, migration chain, drill runner, backup lane, entrypoint, `package.json`, dan lockfile) tidak berbeda dari commit target. Bila implementation surface berubah, dokumen ini kedaluwarsa dan harus diregenerasi serta diverifikasi ulang. Jangan menambal hash, mengedit artifact, menyalin output lama, atau memakai runbook ini pada implementation commit lain.
 
 Tanggal verifikasi workspace: **2026-12-13 UTC**.
 
@@ -31,26 +31,43 @@ Bukti source pada target commit:
 | Fakta current | Bukti |
 |---|---|
 | Evidence CLI produksi menulis serial integration lock dengan `process: 'exact-money-operator-cli'` | `src/db/exact-money-operator-entrypoint.ts:576` |
-| Migration CLI produksi memvalidasi evidence sebagai `processName = 'exact-money-production-migration-cli'` | `src/db/exact-money-production-migration.ts:94` |
+| Migration CLI produksi mengeksekusi migration sebagai `processName = 'exact-money-production-migration-cli'` | `src/db/exact-money-production-migration.ts:290` |
 | Canonical validator menolak evidence bila `lock.body.lockOwnerProcess !== input.process` | `src/db/exact-money-precondition-artifacts.ts:147` |
-| Migration CLI memanggil provenance gate sebelum evidence-backed execution | `src/db/exact-money-production-migration.ts:67` |
+| Packaged migration memuat production evidence boundary sebelum cabang step mana pun | `src/db/exact-money-production-migration.ts:300` |
+| Control-DDL mewajibkan `--actor-user-id`, predecessor hash, dan artifact package predecessor yang committed | `src/db/exact-money-production-migration.ts:309-312` |
 
 Konsekuensi bukan teoretis:
 
 1. `node src/db/exact-money-operator-entrypoint.ts` adalah satu-satunya CLI evidence produksi yang ada.
 2. Evidence yang dihasilkannya sah tetapi dimiliki process `exact-money-operator-cli`.
-3. `node src/db/exact-money-production-migration.ts` memvalidasi sebagai process `exact-money-production-migration-cli`.
+3. `node src/db/exact-money-production-migration.ts` memvalidasi evidence-backed migration sebagai process `exact-money-production-migration-cli`.
 4. Canonical validator memang mengharuskan kesamaan owner actor/process.
 5. Karena itu evidence-backed step `em7-migrate`, `em8-migrate`, `em9-activate`, dan `em10-retire` akan fail-closed sebelum mutation bila operator hanya memakai CLI produksi yang tersedia.
 6. `em6-migrate` dapat lolos karena validator EM-6 tidak memakai canonical artifact validator yang sama, tetapi menyelesaikan EM-6 saja justru meninggalkan database pada lane intermediate `901`; itu bukan keberhasilan migration dan tidak boleh dianggap operational state.
 
+### R9-01 sudah memperkeras control-DDL, tetapi tidak menyelesaikan RB-01
+
+Pasca R9-01, `em9-control-ddl` dan `em10-control-ddl` tidak lagi bermutasi hanya dengan actor string dan predecessor hash. Keduanya sekarang menempuh boundary produksi yang sama sebelum DDL:
+
+- `--artifact-root` de facto wajib dan harus memuat artifact produksi ber-provenance lengkap;
+- artifact harus installation/schema/app-bound, berada dalam execution window aktif, dan terikat pada backup plus restore drill yang valid di dalam window;
+- actor yang diminta harus sama dengan migration actor di serial lock, berperan owner aktif, serta memiliki session aktif yang belum kedaluwarsa pada device aktif;
+- `--actor-user-id` wajib untuk control-DDL;
+- artifact root harus memuat predecessor evidence package yang hash-nya committed oleh predecessor report; operator harus memakai root khusus tanpa file tambahan:
+  - `em9-control-ddl` memakai artifact EM-8 dari schema `902` yang committed di EM-8 migration report;
+  - `em10-control-ddl` memakai artifact evidence aktivasi EM-9 dari schema `904` yang committed di EM-9 activation report.
+
+Itu adalah hardening boundary yang benar. Namun hardening tersebut **bukan** perbaikan kompatibilitas process binding. Canonical evidence-backed lanes tetap fail-closed karena generator produksi dan migration executor masih memakai process berbeda.
+
+**Tidak ada cara owner yang sah pada HEAD target untuk mengeksekusi migration end-to-end hanya dengan dua CLI produksi.** Evidence lengkap tidak dapat menyembuhkan RB-01 karena artifact yang sah dari evidence CLI memang menandatangani process `exact-money-operator-cli`, sedangkan canonical validator pada migration CLI menuntut `exact-money-production-migration-cli`. Ini adalah fail-closed behavior yang disengajakan terhadap evidence yang tidak cocok; operasionalnya tetap NO-GO. Owner hanya boleh menunggu implementation change test-first yang menyamakan/menormalkan process boundary secara sah, kemudian runbook diregenerasi. Gate lain yang fail-closed karena evidence belum lengkap hanya boleh dipenuhi dengan evidence lengkap yang dihasilkan ulang melalui lane produksi; lihat bagian 6.4. Jangan pernah “memenuhi” gate dengan mengedit artifact.
+
 **Larangan keras:** jangan mengedit artifact JSON, hash, file serial lock, atau evidence index supaya process terlihat cocok. Itu adalah pemalsuan evidence. Jangan membuat wrapper/migration harness baru dari dokumen ini untuk mengelilingi gate; perbaikan harus dilakukan sebagai implementation change test-first pada lane tersendiri, kemudian runbook diregenerasi pada commit baru.
 
-**Keputusan operator:** NO-GO. Jangan membuka maintenance window produksi untuk migration ini pada HEAD target. Semua command di bawah dicatat karena R8-06 mewajibkan exact CLI invocation current dan untuk membantu preflight/review, tetapi **tidak memberi otorisasi eksekusi produksi selama RB-01 ada**.
+**Keputusan operator:** NO-GO. Jangan membuka maintenance window produksi untuk migration ini pada HEAD target. Semua command di bawah dicatat karena exact CLI invocation current diperlukan untuk preflight/review dan untuk regenerasi berikutnya, tetapi **tidak memberi otorisasi eksekusi produksi selama RB-01 ada**.
 
 ## 3. Matriks capability machine-verified pada HEAD target
 
-Matriks berikut dihasilkan dengan script Node one-off yang membaca source current pada `364296bd1942b45d9098650f2496af98a65dcaf9`; semua row keluar dengan `verified=true`. Ini bukan copy historis dari round sebelumnya.
+Matriks berikut diselaraskan dengan implementasi final pada `71e764fdde00828cd00bdc731af0b3fe4da4c2b4`. Probe source Node one-off dijalankan pada checkout target dan semua capability berikut keluar `true`; probe ini membuktikan presence/order kontrak source, bukan menggantikan test end-to-end.
 
 | Capability | Fakta current |
 |---|---|
@@ -59,14 +76,19 @@ Matriks berikut dihasilkan dengan script Node one-off yang membaca source curren
 | Process evidence | evidence production ditandai `exact-money-operator-cli` |
 | Production migration CLI | `node src/db/exact-money-production-migration.ts` ada |
 | Production migration steps | `em6-migrate`, `em7-migrate`, `em8-migrate`, `em9-control-ddl`, `em9-activate`, `em10-control-ddl`, `em10-retire` |
-| Process migration | migration production memvalidasi sebagai `exact-money-production-migration-cli` |
-| Provenance gate | enforced oleh packaged migration entrypoint melalui `assertExactMoneyProductionEvidenceProvenance` sebelum evidence-backed execution |
+| Process migration | migration production mengeksekusi sebagai `exact-money-production-migration-cli` |
+| Artifact root per slice | evidence artifact files immutable dan memakai nama canonical tetap; operator harus memakai `--artifact-root` berbeda untuk `em6`, `em7`, `em8`, `em9`, dan `em10` |
+| Provenance gate | enforced oleh packaged migration entrypoint melalui `assertExactMoneyProductionEvidenceProvenance` sebelum cabang step mana pun |
+| Control-DDL evidence boundary | `em9-control-ddl` dan `em10-control-ddl` menempuh provenance/artifact/window/backup/restore-drill/installation/schema/app/owner/session/device boundary sebelum DDL |
+| Control-DDL artifact package | `--artifact-root` wajib; `em9-control-ddl` memakai package evidence EM-8 schema `902` yang committed pada EM-8 report, sedangkan `em10-control-ddl` memakai package evidence aktivasi EM-9 schema `904` yang committed pada EM-9 activation report |
+| Control-DDL actor flag | `--actor-user-id` wajib dan harus sama dengan artifact-bound migration actor; actor harus owner aktif dengan session aktif pada device aktif |
 | Rule process binding | canonical validator mewajibkan serial lock `lockOwnerProcess === input.process` |
 | Conflict CLI produksi | process evidence dan process migration berbeda; evidence-backed EM-7+ fail-closed |
 | Continuity replay proof | drill continuity wajib membuktikan structured proof `continuity_replay_merge_proof` v1, journal hash chain, semantic equality, double-count prevention, owner release, dan final primary integrity |
 | Continuity release enforcement | activation release mem-parse ulang proof tersimpan dan memverifikasi journal/database current melalui `verifyContinuityReplayMerge`; attestation lama saja tidak cukup |
-| Backup lane coherence | protected backup menolak `unsupported_schema`, `schema_number_only`, dan `not_lane_verified`; coherence mencakup arithmetic/count consistency, immutable evidence trigger yang benar-benar unconditional aborting, dan rekalkulasi semantic EM-6 selama state lane masih dapat direkalkulasi |
-| Lane verification shape | lane diverifikasi dari migration report chain, arithmetic/count coherence, immutable evidence triggers yang benar-benar unconditional aborting, schema lane-local, marker activation/retirement, dan exact projection; stamp angka 901..905 saja tidak cukup. Pada schema EM-6, report hash/count/source/target hash direkalkulasi dari frozen dual-write state; pada lane berikutnya report lama divalidasi sebagai durable chained evidence, bukan live recomputation penuh |
+| Backup lane coherence | protected backup menolak `unsupported_schema`, `schema_number_only`, dan `not_lane_verified`; enforcement terjadi saat protected backup dibuat, bukan hanya saat reporting |
+| Backup semantic validation | coherence mencakup arithmetic/count consistency, trigger immutable evidence yang benar-benar unconditional aborting, shape/report-chain/marker lane, serta rekalkulasi semantic EM-6 dari frozen dual-write state selama lane `901` memang dapat direkalkulasi |
+| Lane verification shape | lane diverifikasi dari migration report chain, arithmetic/count coherence, immutable evidence triggers, schema lane-local, marker activation/retirement, dan exact projection; stamp angka 901..905 saja tidak cukup. Pada schema EM-6, report hash/count/source/target hash direkalkulasi; pada lane berikutnya report lama divalidasi sebagai durable chained evidence, bukan live recomputation penuh |
 | Backup copy boundary | plaintext `copy` dan `verify-copy` retired/fail-closed; CLI operational status masih `productionRestoreActive: false` |
 | Runtime final contract | hanya schema `905` dengan retirement marker `retired` dan shape exact-only yang diklasifikasikan `exact-money-final`; lane intermediate fail-closed untuk operational startup |
 
@@ -76,22 +98,22 @@ Probe aman berikut dijalankan pada checkout target setelah `npm ci`; tidak ada p
 
 | Command probe | Hasil teramati |
 |---|---|
-| `node src/db/exact-money-operator-entrypoint.ts --help` | exit non-zero, error `--db is required` |
-| `node src/db/exact-money-production-migration.ts --help` | exit non-zero, usage menampilkan persis union `--step em6-migrate|em7-migrate|em8-migrate|em9-control-ddl|em9-activate|em10-control-ddl|em10-retire` |
-| `node scripts/drill/run-drills.ts --help` | exit non-zero, `invalid argument near --help` |
-| `node src/backup/cli.ts --help` | exit non-zero, usage `create, list, verify, copy, verify-copy, or drill` |
+| `node src/db/exact-money-operator-entrypoint.ts --help` | exit `1`, error `--db is required` |
+| `node src/db/exact-money-production-migration.ts --help` | exit `1`, usage menampilkan persis union `--step em6-migrate|em7-migrate|em8-migrate|em9-control-ddl|em9-activate|em10-control-ddl|em10-retire`, instruksi distinct `--artifact-root`, instruksi artifact predecessor untuk control-DDL, dan larangan bypass serial-lock process binding |
+| `node scripts/drill/run-drills.ts --help` | exit `1`, `invalid argument near --help` |
+| `node src/backup/cli.ts --help` | exit `2`, usage `create, list, verify, copy, verify-copy, or drill` |
 | `node scripts/check-exact-money-static.ts` | exit `0`, `exact-money static guard: ok (229 files scanned, 41 baselined legacy debt entries)` |
 
-Verifikasi repo penuh pada checkout target sebelum dokumen ini ditulis:
+Probe source matrix capability juga dijalankan dengan Node one-off dan semua row capability inti keluar `true`. Verifikasi repo penuh pada checkout target sebelum dokumen ini ditulis:
 
 ```text
 npm run verify
 # typecheck: pass
 # exact-money static guard: pass
-# tests: 1566 pass, 0 fail
+# tests: 1573 pass, 0 fail
 ```
 
-Operator tidak boleh menjalankan `--help` di mesin produksi sebagai bagian migration; probe di atas hanya catatan verifikasi dokumentasi. `--help` tidak diimplementasikan sebagai help ramah-operator.
+Operator tidak boleh menjalankan `--help` di mesin produksi sebagai bagian migration; probe di atas hanya catatan verifikasi dokumentasi. `--help` tidak diimplementasikan sebagai help ramah-operator. Command migration/evidence produksi tidak memiliki dry-run aman end-to-end: evidence CLI sengaja melakukan observasi writer, backup, restore drill, dan audit writes; migration CLI sengaja bermutasi. Karena itu command produksi diverifikasi dari parser/usage, source contract, test suite, dan probe fail-closed, bukan dengan menjalankannya pada database produksi atau pseudo-produksi dari dokumen ini.
 
 ## 5. Persiapan fisik owner sebelum window apa pun
 
@@ -145,7 +167,11 @@ Ganti nilai contoh sesuai approval owner. Semua path harus absolute dan tidak me
 $Repo = "C:\path\ke\kasir-sendiri"
 $Db = "D:\KasirSendiriData\kasir.sqlite"
 $Ops = "D:\KasirOps\exact-money\$env:COMPUTERNAME"
-$ArtifactRoot = Join-Path $Ops "artifacts"
+$ArtifactRootEm6 = Join-Path $Ops "artifacts-em6"
+$ArtifactRootEm7 = Join-Path $Ops "artifacts-em7"
+$ArtifactRootEm8 = Join-Path $Ops "artifacts-em8"
+$ArtifactRootEm9 = Join-Path $Ops "artifacts-em9"
+$ArtifactRootEm10 = Join-Path $Ops "artifacts-em10"
 $BackupRoot = Join-Path $Ops "backup"
 $ScratchRoot = Join-Path $Ops "scratch"
 $ActorUserId = "OWNER_USER_ID_DARI_DATABASE"
@@ -154,6 +180,8 @@ $OwnerDecisionRef = "DECISION-REF-OWNER"
 $WindowId = "MW-YYYYMMDD-01"
 $WindowStartedAt = "2026-01-01T00:00:00.000Z"
 $WindowEndsAt = "2026-01-01T08:00:00.000Z"
+$PolicyMappingFile = Join-Path $Ops "em8-policy-mappings.json"
+$ApprovalTransitionFile = Join-Path $Ops "em8-approval-transitions.json"
 $DrillAdapter = Join-Path $Ops "exact-money-drill-adapter.mjs"
 # --drill-command mengharapkan path file adapter .mjs, bukan shell command.
 $DrillCommand = $DrillAdapter
@@ -161,12 +189,14 @@ $env:KASIR_REPO_ROOT = $Repo
 Set-Location $Repo
 ```
 
-Aturan waktu:
+Aturan waktu dan artifact root:
 
 - evidence invocation harus benar-benar terjadi setelah `$WindowStartedAt` dan sebelum `$WindowEndsAt`;
 - window maksimum 24 jam;
 - jangan memakai timestamp masa lalu/masa depan untuk mengelabui validator;
-- evidence generator melakukan observasi idle writer minimum 120 detik, jadi setiap evidence command dapat berjalan lebih dari dua menit.
+- evidence generator melakukan observasi idle writer minimum 120 detik, jadi setiap evidence command dapat berjalan lebih dari dua menit;
+- setiap slice harus memakai artifact root berbeda persis seperti variabel di atas; artifact file canonical memakai nama tetap dan ditulis immutable/no-overwrite, sehingga satu root tidak boleh dipakai ulang antar-slice;
+- `$PolicyMappingFile` dan `$ApprovalTransitionFile` harus JSON array owner-approved untuk input EM-8; keduanya bukan artifact yang boleh ditambal setelah evidence dibuat.
 
 ### 6.2 Exact evidence CLI invocation per slice
 
@@ -178,7 +208,7 @@ Semua command berikut adalah command produksi current. Mereka memakai database u
 node src/db/exact-money-operator-entrypoint.ts `
   --db $Db `
   --slice em6 `
-  --artifact-root $ArtifactRoot `
+  --artifact-root $ArtifactRootEm6 `
   --backup-root $BackupRoot `
   --scratch-root $ScratchRoot `
   --actor-user-id $ActorUserId `
@@ -195,7 +225,7 @@ node src/db/exact-money-operator-entrypoint.ts `
 node src/db/exact-money-operator-entrypoint.ts `
   --db $Db `
   --slice em7 `
-  --artifact-root $ArtifactRoot `
+  --artifact-root $ArtifactRootEm7 `
   --backup-root $BackupRoot `
   --scratch-root $ScratchRoot `
   --actor-user-id $ActorUserId `
@@ -212,7 +242,7 @@ node src/db/exact-money-operator-entrypoint.ts `
 node src/db/exact-money-operator-entrypoint.ts `
   --db $Db `
   --slice em8 `
-  --artifact-root $ArtifactRoot `
+  --artifact-root $ArtifactRootEm8 `
   --backup-root $BackupRoot `
   --scratch-root $ScratchRoot `
   --actor-user-id $ActorUserId `
@@ -223,13 +253,13 @@ node src/db/exact-money-operator-entrypoint.ts `
   --window-ends-at $WindowEndsAt
 ```
 
-#### EM-9 evidence pada schema 904 dormant, dengan drill bundle asli
+#### EM-9 evidence pada schema 904 dormant, dengan drill bundle asli melalui adapter
 
 ```powershell
 node src/db/exact-money-operator-entrypoint.ts `
   --db $Db `
   --slice em9 `
-  --artifact-root $ArtifactRoot `
+  --artifact-root $ArtifactRootEm9 `
   --backup-root $BackupRoot `
   --scratch-root $ScratchRoot `
   --actor-user-id $ActorUserId `
@@ -238,20 +268,16 @@ node src/db/exact-money-operator-entrypoint.ts `
   --window-id $WindowId `
   --window-started-at $WindowStartedAt `
   --window-ends-at $WindowEndsAt `
-  --drill-restore `
-  --drill-power-loss `
-  --drill-continuity `
-  --drill-rollback `
   --drill-command $DrillCommand
 ```
 
-#### EM-10 evidence pada schema 905 dormant, dengan drill bundle asli
+#### EM-10 evidence pada schema 905 dormant, dengan drill bundle asli melalui adapter
 
 ```powershell
 node src/db/exact-money-operator-entrypoint.ts `
   --db $Db `
   --slice em10 `
-  --artifact-root $ArtifactRoot `
+  --artifact-root $ArtifactRootEm10 `
   --backup-root $BackupRoot `
   --scratch-root $ScratchRoot `
   --actor-user-id $ActorUserId `
@@ -260,14 +286,24 @@ node src/db/exact-money-operator-entrypoint.ts `
   --window-id $WindowId `
   --window-started-at $WindowStartedAt `
   --window-ends-at $WindowEndsAt `
-  --drill-restore `
-  --drill-power-loss `
-  --drill-continuity `
-  --drill-rollback `
   --drill-command $DrillCommand
 ```
 
+**Jangan menambahkan `--drill-restore`, `--drill-power-loss`, `--drill-continuity`, atau `--drill-rollback` sebagai boolean flags.** Keempat flag itu adalah mode artifact-path dan mutually exclusive dengan `--drill-command`; menuliskannya tanpa path membuat parser menganggap flag berikutnya sebagai value dan generator fail-closed karena dua mode drill tercampur. Runbook ini memakai mode `--drill-command` dengan adapter Appendix A yang menjalankan keempat drill asli.
+
 ### 6.3 Exact production migration CLI invocation per step/command
+
+`--artifact-root` tercetak opsional di usage ringkas, tetapi implementasi current memang memanggil `need(args, '--artifact-root')` sebelum semua step. Karena itu artifact root adalah **wajib de facto untuk setiap step**. Ringkasan flag wajib:
+
+| Step | Artifact root yang benar | Flag wajib selain `--step`, `--db`, `--artifact-root` |
+|---|---|---|
+| `em6-migrate` | `$ArtifactRootEm6` | tidak ada predecessor hash |
+| `em7-migrate` | `$ArtifactRootEm7` | `--predecessor-hash $Em6ReportHash` |
+| `em8-migrate` | `$ArtifactRootEm8` | `--predecessor-hash $Em7ReportHash`, `--mapping-file`, `--transition-file` |
+| `em9-control-ddl` | `$ArtifactRootEm8` | `--predecessor-hash $Em8ReportHash`, `--actor-user-id $ActorUserId` |
+| `em9-activate` | `$ArtifactRootEm9` | `--predecessor-hash $Em8ReportHash` |
+| `em10-control-ddl` | `$ArtifactRootEm9` | `--predecessor-hash $Em9ActivationReportHash`, `--actor-user-id $ActorUserId` |
+| `em10-retire` | `$ArtifactRootEm10` | `--predecessor-hash $Em9ActivationReportHash` |
 
 Output setiap step migration/evidence harus disimpan. Hash predecessor harus lowercase SHA-256 hex 64 karakter dan berasal dari output step sebelumnya, bukan copy historis.
 
@@ -276,71 +312,90 @@ Output setiap step migration/evidence harus disimpan. Hash predecessor harus low
 node src/db/exact-money-production-migration.ts `
   --step em6-migrate `
   --db $Db `
-  --artifact-root $ArtifactRoot
+  --artifact-root $ArtifactRootEm6
 
 # 2. EM-7 migrate: schema 901 -> 902
 node src/db/exact-money-production-migration.ts `
   --step em7-migrate `
   --db $Db `
-  --artifact-root $ArtifactRoot `
+  --artifact-root $ArtifactRootEm7 `
   --predecessor-hash $Em6ReportHash
 
 # 3. EM-8 migrate: schema 902 -> 903
 node src/db/exact-money-production-migration.ts `
   --step em8-migrate `
   --db $Db `
-  --artifact-root $ArtifactRoot `
+  --artifact-root $ArtifactRootEm8 `
   --predecessor-hash $Em7ReportHash `
   --mapping-file $PolicyMappingFile `
   --transition-file $ApprovalTransitionFile
 
-# 4. EM-9 control DDL: schema 903 -> 904 dormant
+# 4. EM-9 control DDL: schema 903 -> 904 dormant.
+# Artifact root sengaja EM-8, bukan evidence baru schema 903/904.
 node src/db/exact-money-production-migration.ts `
   --step em9-control-ddl `
   --db $Db `
-  --actor-user-id $ActorUserId `
-  --predecessor-hash $Em8ReportHash
+  --artifact-root $ArtifactRootEm8 `
+  --predecessor-hash $Em8ReportHash `
+  --actor-user-id $ActorUserId
 
 # 5. Generate ulang evidence EM-9 di schema 904 dormant, lalu activate authority.
 node src/db/exact-money-production-migration.ts `
   --step em9-activate `
   --db $Db `
-  --artifact-root $ArtifactRoot `
+  --artifact-root $ArtifactRootEm9 `
   --predecessor-hash $Em8ReportHash
 
-# 6. EM-10 control DDL: schema 904 active authority -> 905 dormant retirement
+# 6. EM-10 control DDL: schema 904 active authority -> 905 dormant retirement.
+# Artifact root sengaja package evidence aktivasi EM-9, bukan evidence baru schema 905.
 node src/db/exact-money-production-migration.ts `
   --step em10-control-ddl `
   --db $Db `
-  --actor-user-id $ActorUserId `
-  --predecessor-hash $Em9ActivationReportHash
+  --artifact-root $ArtifactRootEm9 `
+  --predecessor-hash $Em9ActivationReportHash `
+  --actor-user-id $ActorUserId
 
 # 7. Generate ulang evidence EM-10 di schema 905 dormant, lalu retire legacy compatibility.
 node src/db/exact-money-production-migration.ts `
   --step em10-retire `
   --db $Db `
-  --artifact-root $ArtifactRoot `
+  --artifact-root $ArtifactRootEm10 `
   --predecessor-hash $Em9ActivationReportHash
 ```
 
 **Peringatan current:** karena RB-01, step evidence-backed `em7-migrate` dan seterusnya akan gagal dengan mismatch owner process bila evidence dibuat oleh evidence CLI produksi. Itu adalah hasil fail-closed yang benar, bukan prompt untuk bypass.
 
+### 6.4 Cara owner memenuhi gate evidence-backed dengan evidence lengkap
+
+Pada HEAD target cara ini tetap tidak cukup untuk RB-01. Ia dicatat agar operator dapat membedakan gate yang memang menuntut evidence lebih lengkap dari gate process-binding yang tidak dapat disembuhkan oleh evidence. Setelah implementation process-binding diperbaiki pada commit future, owner mengeksekusi lane evidence-backed secara sah hanya bila:
+
+1. maintenance-window decision, witness, actor owner, session/device, USB custody, dan hardware drill fisik dari bagian 5 sudah lengkap;
+2. evidence untuk setiap slice digenerate fresh di dalam window yang sama melalui `exact-money-operator-entrypoint.ts` pada schema lane yang benar dan artifact root slice yang berbeda;
+3. tidak ada file artifact yang diedit, disalin antar-slice, atau dipakai ulang; hash artifact adalah hash file asli;
+4. protected backup dan restore-file drill yang dirujuk semantic snapshot berada di dalam execution window dan schema/app/installation-bound;
+5. EM-9/EM-10 memakai drill bundle asli dari adapter drill, termasuk continuity replay proof current;
+6. setiap predecessor hash diambil dari output report/activation report durable step sebelumnya;
+7. control-DDL memakai predecessor artifact package yang benar (`EM-8` untuk `em9-control-ddl`, `EM-9 activation evidence` untuk `em10-control-ddl`) dan `--actor-user-id` yang sama dengan artifact-bound owner actor;
+8. bila satu gate gagal, operator berhenti dan mengenerate ulang evidence melalui lane sah pada window/approval yang benar; tidak ada patch manual.
+
+Bila evidence lengkap masih ditolak karena `serial integration lock is not owned by this actor/process`, itu bukan permintaan untuk menambah evidence; itu bukti RB-01 dan harus dieskalasi sebagai boundary decision yang membutuhkan implementation change test-first.
+
 ## 7. Urutan migration yang benar secara arsitektur
 
 Urutan wajib, tidak boleh diacak:
 
-1. evidence EM-6 pada schema 23;
-2. `em6-migrate` -> schema 901;
-3. evidence EM-7 pada schema 901;
-4. `em7-migrate` -> schema 902;
-5. evidence EM-8 pada schema 902;
-6. `em8-migrate` -> schema 903;
-7. `em9-control-ddl` dengan hash report EM-8 -> schema 904 dormant;
-8. evidence EM-9 pada schema 904 dormant, termasuk drill bundle asli;
-9. `em9-activate` dengan hash report EM-8 -> authority active, schema tetap 904;
-10. `em10-control-ddl` dengan hash activation report EM-9 -> schema 905 dormant;
-11. evidence EM-10 pada schema 905 dormant, termasuk drill bundle asli dan artifact ekstra EM-10;
-12. `em10-retire` dengan hash activation report EM-9 -> retirement marker `retired`, exact-only final.
+1. evidence EM-6 pada schema 23 ke `$ArtifactRootEm6`;
+2. `em6-migrate` dengan `$ArtifactRootEm6` -> schema 901;
+3. evidence EM-7 pada schema 901 ke `$ArtifactRootEm7`;
+4. `em7-migrate` dengan `$ArtifactRootEm7` dan hash report EM-6 -> schema 902;
+5. evidence EM-8 pada schema 902 ke `$ArtifactRootEm8`;
+6. `em8-migrate` dengan `$ArtifactRootEm8`, hash report EM-7, mapping file, dan transition file -> schema 903;
+7. `em9-control-ddl` dengan hash report EM-8 dan **artifact root EM-8** -> schema 904 dormant;
+8. evidence EM-9 pada schema 904 dormant ke `$ArtifactRootEm9`, termasuk drill bundle asli;
+9. `em9-activate` dengan `$ArtifactRootEm9` dan hash report EM-8 -> authority active, schema tetap 904;
+10. `em10-control-ddl` dengan hash activation report EM-9 dan **artifact root EM-9 activation evidence** -> schema 905 dormant;
+11. evidence EM-10 pada schema 905 dormant ke `$ArtifactRootEm10`, termasuk drill bundle asli dan artifact ekstra EM-10;
+12. `em10-retire` dengan `$ArtifactRootEm10` dan hash activation report EM-9 -> retirement marker `retired`, exact-only final.
 
 Schema intermediate 901, 902, 903, 904 dormant, dan 905 dormant adalah maintenance states. Operational boot sengaja fail-closed untuk state tersebut. Hanya state akhir `905` retired exact-only atau state dual-write EM-9 active yang koheren yang diakui runtime menurut `src/runtime/schema-contract.ts`; tujuan migration ini adalah final `905` retired.
 
@@ -386,6 +441,24 @@ Karena itu mengedit artifact secara manual tetap pemalsuan evidence walau file m
 
 Hal yang sama berlaku pada migration report database: immutable trigger mencegah update/delete melalui SQLite API dan validator menolak trigger yang hilang, inert, atau conditional, tetapi kontrol ini bukan bukti tamper-proof terhadap offline binary editing atau attacker yang dapat menulis ulang evidence secara konsisten. Report hash adalah attestation migration-time dan coherence checksum, bukan anti-forgery proof yang berdiri sendiri tanpa custody/backup artifact eksternal.
 
+### 8.4 Backup lane coherence pasca R9-02
+
+Semantic validation backup lane sekarang enforced pada pembuatan protected backup: `src/backup/protected-service.ts` memanggil `classifyBackupLaneSchema` dan menolak `unsupported_schema` sebagai `unsupported_backup_schema` serta `schema_number_only`/`not_lane_verified` sebagai `backup_lane_not_verified`. Ini berarti angka `PRAGMA user_version` 901..905, evidence yang dipotong, atau marker yang tampak masuk akal tidak cukup untuk menjadikan lane sebagai backup precondition.
+
+Coherence yang divalidasi meliputi:
+
+- chain migration report yang required untuk lane current lengkap, tanpa slice unexpected, dan schema transition tiap report cocok;
+- `row_count`/`rejected_row_count` berupa non-negative integer, rejected rows untuk lane pass harus nol, dan tidak ada rejected-row evidence tambahan;
+- setiap column-level evidence memenuhi arithmetic `scanned = converted + alreadyExact + nullPreserved + rejected + ownerCorrected`;
+- source/target hash column evidence harus lowercase SHA-256 hex;
+- scanned count antar-column dalam table yang sama harus konsisten dan report row count harus cocok dengan total evidence lane (`column-scan` untuk EM-6, rebuilt-table evidence untuk lane berikutnya);
+- immutable evidence trigger untuk migration report/column report harus ada dan SQL-nya benar-benar `BEFORE UPDATE/DELETE ... SELECT RAISE(ABORT, ...)` tanpa kondisi;
+- pada schema `901`, evidence EM-6 direkalkulasi semantic dari frozen dual-write state: source hash, target hash, count per column, staging coverage, FK cleanliness, dan report hash harus cocok;
+- pada lane setelah EM-6, report lama divalidasi sebagai durable chained evidence karena source pre-rebuild tidak lagi dapat direkalkulasi penuh dari state current;
+- lane-local schema shape, absence of future lane objects, activation/retirement marker, immutable activation/retirement report chain, dan exact projection/final shape harus cocok.
+
+Boundary kejujuran tetap sama: trigger SQLite lokal dan report hash adalah coherence evidence/attestation migration-time, bukan signature anti-forgery terhadap attacker yang menguasai file/host atau melakukan offline binary editing secara konsisten. Karena itu backup artifact dan custody eksternal tetap wajib.
+
 ## 9. Continuity dan rollback incident lane
 
 ### 9.1 Continuity replay proof yang wajib
@@ -419,13 +492,13 @@ Rollback migration adalah **restore-only**:
 
 | Gate | GO hanya bila | STOP bila |
 |---|---|---|
-| Gate 0: implementation identity | Tidak ada kondisi GO pada dokumen ini karena RB-01 ada di HEAD target | selalu STOP pada HEAD target; commit berbeda juga membuat dokumen invalid |
+| Gate 0: implementation identity | Tidak ada kondisi GO pada dokumen ini karena RB-01 ada di HEAD target | selalu STOP pada HEAD target; commit implementation berbeda juga membuat dokumen invalid |
 | Gate 1: owner authorization | window decision, approved-by, decision ref, actor owner aktif, session/device aktif, downtime acceptance lengkap | owner belum memberi written approval atau identity tidak terbukti |
 | Gate 2: environment | Node `>=26 <27`, dependencies `npm ci`, `npm run verify` pass, exact-money static guard pass | dependency/test/typecheck/static guard gagal |
 | Gate 3: quiet window | semua writer inventory lengkap, writer stop terbukti, observasi idle >=120 detik, zero remaining writers | proses POS/backup/restore/CLI atau SQLite writer lain masih aktif |
 | Gate 4: backup/restore | protected backup classification coherent, restore drill pass dalam window, byte hashes valid | backup `unsupported_schema`, `schema_number_only`, `not_lane_verified`, atau restore drill gagal |
 | Gate 5: drill hardware/software | empat drill pass, continuity replay proof lengkap, hardware power evidence owner ada | drill artifact hilang, tidak pass, bundle tidak terikat migration, atau hardware evidence belum ada |
-| Gate 6: artifact integrity | artifact provenance valid, hash cocok, window/actor/process/predecessor binding cocok | file hilang, hash mismatch, artifact lama, artifact beda slice/schema/window/process |
+| Gate 6: artifact integrity | artifact provenance valid, hash cocok, window/actor/process/predecessor binding cocok, artifact root slice/control predecessor tepat | file hilang, hash mismatch, artifact lama, artifact beda slice/schema/window/process, root control bukan predecessor package committed, atau actor control tidak cocok |
 | Gate 7: slice execution | step selesai atomic, report `pass`, FK clean, rejected rows zero, schema/report hash sesuai | error apa pun, report fail, invariant violation, rejected rows, atau schema tidak sesuai |
 | Gate 8: final operational state | schema 905, retirement marker `retired`, exact-only shape, smoke test pass, final protected backup dibuat | boot fail-closed, marker dorman/missing, shape masih legacy/dual-write, atau smoke test gagal |
 
@@ -448,8 +521,11 @@ Jangan mengklaim sukses hanya karena command exit 0. Evidence minimal:
 
 | Gejala/error | Arti current | Tindakan sah |
 |---|---|---|
-| `serial integration lock is not owned by this actor/process` | actor/process migration tidak sama dengan artifact lock; pada HEAD target inilah konflik RB-01 | STOP. Jangan edit artifact. Eskalasi maintainer. |
+| `serial integration lock is not owned by this actor/process` | actor/process migration tidak sama dengan artifact lock; pada HEAD target inilah konflik RB-01 | STOP. Jangan edit artifact. Eskalasi maintainer; evidence lengkap tidak menyembuhkan process mismatch dua CLI produksi. |
 | `production generator provenance` | artifact hilang/tidak berasal dari generator produksi atau metadata provenance dihapus | STOP. Generate ulang dari lane sah pada window baru; jangan patch metadata. |
+| `--artifact-root is required` pada migration/control step | boundary evidence production tidak dimuat; pasca R9-01 control-DDL juga tidak dapat berjalan tanpa artifact root | STOP. Gunakan artifact root slice/predecessor yang benar; jangan menjalankan DDL control tanpa evidence boundary. |
+| `artifact root is not the predecessor evidence package committed by the predecessor report` | root control-DDL bukan package evidence yang hash-nya committed oleh report predecessor, atau file di dalamnya berubah | STOP. Jangan patch hash/file. Gunakan root immutable yang benar atau generate ulang lane melalui window sah. |
+| `--actor-user-id does not match the artifact-bound migration actor` / `migration actor is not an active owner` | actor control tidak sama dengan artifact atau bukan owner aktif dengan session/device valid | STOP. Owner yang benar harus login pada device aktif dan evidence harus terikat pada actor tersebut. |
 | `database schema ... does not match required` | evidence slice dipanggil pada schema yang salah | STOP; jangan skip atau reorder slice. |
 | `serial integration lock already exists` | ada execution evidence lane yang belum selesai atau crash sebelumnya | STOP; pastikan tidak ada writer, owner review, lalu ikuti cleanup/incident lane sah. |
 | `another SQLite writer is active` | quiet window belum benar | hentikan writer secara operasional dan ulangi inventory; jangan bypass. |
@@ -530,9 +606,11 @@ console.log(JSON.stringify({ status: "pass", artifactRoot }, null, 2));
 ## Appendix B — Ringkasan audit docs-vs-code pada HEAD target
 
 - `EXPECTED_SCHEMA` current persis `{ em6: 23, em7: 901, em8: 902, em9: 904, em10: 905 }`.
-- Packaged production migration entrypoint kini ada di `src/db/exact-money-production-migration.ts` dan provenance gate dipanggil di dalamnya; harness migration historis tidak lagi dicantumkan sebagai prosedur karena glue panjang di luar packaged CLI bertentangan dengan intent gate.
-- Drill adapter masih diperlukan karena interface drill runner dan evidence CLI berbeda; adapter hanya mengadaptasi arguments.
+- Packaged production migration entrypoint ada di `src/db/exact-money-production-migration.ts`; provenance/artifact/owner boundary dimuat sebelum semua step, termasuk control-DDL.
+- Pasca R9-01, control-DDL memerlukan `--artifact-root`, `--predecessor-hash`, dan `--actor-user-id`; root yang sah adalah predecessor evidence package, bukan fresh same-schema evidence.
+- Artifact root evidence harus berbeda per slice. EM-9/EM-10 dalam runbook ini memakai `--drill-command` adapter; empat `--drill-*` artifact-path flags tidak boleh ditulis sebagai boolean flags bersama `--drill-command`.
+- Drill adapter masih diperlukan karena interface drill runner dan evidence CLI berbeda; adapter hanya mengadaptasi arguments dan tidak memalsukan drill.
 - Continuity drill current memerlukan replay merge proof dan release revalidasi proof terhadap state current.
-- Backup lane current coherence-aware; bare `PRAGMA user_version` 901..905 bukan bukti lane. Evidence report/column bersifat insert-only melalui trigger dan count/hash coherence dicek sejauh state lane memang dapat direkalkulasi, tetapi trigger SQLite lokal dan report hash tetap bukan signature anti-forgery terhadap attacker yang menguasai file/host.
+- Pasca R9-02, backup lane semantic validation enforced saat protected backup dibuat. Evidence report/column bersifat insert-only melalui trigger yang harus benar-benar unconditional aborting; count/hash coherence dicek; EM-6 direkalkulasi semantic selama state lane `901` dapat direkalkulasi. Trigger SQLite lokal dan report hash tetap bukan signature anti-forgery terhadap attacker yang menguasai file/host.
 - Runtime boot final current menolak lane maintenance/incomplete/incoherent untuk operational startup.
-- RB-01 process mismatch adalah temuan audit current, bukan carry-over historis; karena itu dokumen ini NO-GO dan tidak mengklaim migration end-to-end executable pada HEAD target.
+- RB-01 process mismatch masih ada pada HEAD target. Karena itu dokumen ini tetap NO-GO dan tidak mengklaim migration end-to-end executable; perbaikan harus berupa implementation change test-first, bukan edit artifact atau wrapper operator.

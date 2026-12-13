@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { buildExactMoneyPreMigrationFixture } from './helpers/exact-money-pre-migration-fixture.ts';
-import { activateEm9, migrateThroughEm8, retireEm10 } from './helpers/exact-money-chain.ts';
+import { activateEm9, migrateEm8AfterEm7, migrateThroughEm6, migrateThroughEm7, migrateThroughEm8, retireEm10 } from './helpers/exact-money-chain.ts';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
 import { runExactMoneyEm9CutoverMigration } from '../src/db/exact-money-em9-cutover.ts';
+import { runExactMoneyEm10RetirementMigration } from '../src/db/exact-money-em10-retirement.ts';
 import { catalogInput, recoveryKeys, registerProtectedKeys, signingKeys } from './helpers/backup-protected-fixture.ts';
 import { configureBackupCatalog } from '../src/backup/catalog.ts';
 import { createEd25519Signer, type BackupSigner } from '../src/backup/signing.ts';
@@ -39,6 +40,20 @@ function protectedOperator(db: DatabaseSync, t: test.TestContext, userId: string
   configureBackupCatalog(db, owner, catalogInput(catalogPath));
   const signer = createEd25519Signer({ privateKeyPem: signingKeys.privateKey, keyEpochId: signingEpoch.id });
   return { owner, backupRoot, catalogPath, scratchRoot, signer };
+}
+
+function nextVerificationId(db: DatabaseSync): number {
+  const row = db.prepare('SELECT COALESCE(MAX(id), 0) AS max_id FROM backup_verifications').get() as { max_id: number };
+  return Number(row.max_id) + 1;
+}
+
+function assertProtectedBackupRejected(db: DatabaseSync, operator: ReturnType<typeof protectedOperator>, pattern: RegExp, message: string): void {
+  assert.throws(() => createProtectedBackup(db, operator.owner, {
+    backupRoot: operator.backupRoot,
+    kind: 'manual',
+    appVersion: '0.1.0-test',
+    signer: operator.signer,
+  }), pattern, message);
 }
 
 function createAndDrill(db: DatabaseSync, operator: ReturnType<typeof protectedOperator>, expectedSchemaVersion: number): void {
@@ -78,14 +93,158 @@ test('protected backup verify and restore drill are lane-schema aware at EM-9 cu
   }
 });
 
-test('protected backup verify and restore drill preserve every exact-money lane schema number 901 through 905', (t) => {
+test('protected backup rejects numeric-only exact-money lane stamps 901 through 905 as not lane verified', (t) => {
   const db = openIdentityTestDb();
   try {
     const operator = protectedOperator(db, t, 'backup-lane-matrix-owner');
     for (const schemaVersion of [901, 902, 903, 904, 905]) {
       db.exec(`PRAGMA user_version = ${schemaVersion}`);
-      createAndDrill(db, operator, schemaVersion);
+      assertProtectedBackupRejected(db, operator, /schema_number_only/, `stamped schema ${schemaVersion} must not become a backup precondition`);
     }
+  } finally {
+    db.close();
+  }
+});
+
+
+test('protected backup accepts databases that genuinely traverse every exact-money lane state', (t) => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    const operator = protectedOperator(db, t, 'backup-genuine-chain-owner');
+    const version = () => Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version);
+
+    const em6 = migrateThroughEm6(db, 'backup-chain-install', 'backup-chain', nextVerificationId(db));
+    assert.equal(version(), 901);
+    createAndDrill(db, operator, 901);
+
+    const em7 = migrateThroughEm7(db, 'backup-chain-install', 'backup-chain', nextVerificationId(db), em6.em6ReportHash);
+    assert.equal(version(), 902);
+    createAndDrill(db, operator, 902);
+
+    const em8 = migrateEm8AfterEm7(db, 'backup-chain-install', 'backup-chain', nextVerificationId(db), em7.em7ReportHash);
+    assert.equal(version(), 903);
+    createAndDrill(db, operator, 903);
+
+    runExactMoneyEm9CutoverMigration(db, { actor: 'em9-backup-test', process: 'node-test', em8ReportHash: em8.em8ReportHash });
+    assert.equal(version(), 904);
+    createAndDrill(db, operator, 904);
+
+    const activation = activateEm9(db, 'backup-chain-install', 'backup-chain', nextVerificationId(db), em8.em8ReportHash);
+    assert.equal(version(), 904);
+    createAndDrill(db, operator, 904);
+
+    runExactMoneyEm10RetirementMigration(db, { actor: 'em10-backup-test', process: 'node-test', em9ActivationReportHash: activation.checksum });
+    assert.equal(version(), 905);
+    createAndDrill(db, operator, 905);
+
+    retireEm10(db, 'backup-chain-install', 'backup-chain', nextVerificationId(db), activation.checksum);
+    assert.equal(version(), 905);
+    createAndDrill(db, operator, 905);
+  } finally {
+    db.close();
+  }
+});
+
+
+test('protected backup rejects a real lane chain when column-level migration evidence is incomplete', (t) => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    migrateThroughEm8(db, 'backup-evidence-install', 'backup-evidence', 780000);
+    const operator = protectedOperator(db, t, 'backup-evidence-owner');
+    const removed = db.prepare("DELETE FROM exact_money_migration_column_reports WHERE slice_id='em8' AND table_name='customer_credit_evaluations' AND column_name='proposed_financed_amount_minor'").run();
+    assert.equal(removed.changes, 1);
+    assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'partially deleted EM-8 column evidence must not become a backup precondition');
+  } finally {
+    db.close();
+  }
+});
+
+
+test('protected backup rejects a genuine lane prefix that is numerically stamped into a future lane', (t) => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    migrateThroughEm8(db, 'backup-forward-install', 'backup-forward', 781000);
+    const operator = protectedOperator(db, t, 'backup-forward-owner');
+    db.exec('PRAGMA user_version = 904');
+    assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'EM-8 evidence stamped as 904 must not satisfy the EM-9 backup lane');
+  } finally {
+    db.close();
+  }
+});
+
+test('protected backup rejects an active cutover marker that is not chained to its immutable report', (t) => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    const chain = migrateThroughEm8(db, 'backup-marker-install', 'backup-marker', 782000);
+    const activation = activateEm9(db, 'backup-marker-install', 'backup-marker', 782003, chain.em8ReportHash);
+    assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 904);
+    const operator = protectedOperator(db, t, 'backup-marker-owner');
+    const changed = db.prepare('UPDATE exact_money_cutover_states SET activation_report_hash=? WHERE authority_key=?').run('0'.repeat(64), 'operational_exact_money');
+    assert.equal(changed.changes, 1);
+    assert.notEqual(activation.checksum, '0'.repeat(64));
+    assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'a cutover marker disconnected from its immutable report must not become a backup precondition');
+  } finally {
+    db.close();
+  }
+});
+
+
+test('protected backup rejects a dual-write lane when the exact stock projection is missing', (t) => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    migrateThroughEm8(db, 'backup-shape-install', 'backup-shape', 783000);
+    const operator = protectedOperator(db, t, 'backup-shape-owner');
+    db.exec('DROP VIEW movement_stock_exact');
+    assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'a dual-write lane missing its exact projection must not become a backup precondition');
+  } finally {
+    db.close();
+  }
+});
+
+
+test('protected backup rejects an EM-7 report missing its payment-channel policy hash', (t) => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    migrateThroughEm8(db, 'backup-policy-install', 'backup-policy', 784000);
+    const operator = protectedOperator(db, t, 'backup-policy-owner');
+    const changed = db.prepare("UPDATE exact_money_migration_reports SET payment_channel_policy_hash=NULL WHERE slice_id='em7'").run();
+    assert.equal(changed.changes, 1);
+    assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'EM-7 report without payment-channel policy evidence must not become a backup precondition');
+  } finally {
+    db.close();
+  }
+});
+
+
+test('protected backup classifies malformed lane evidence tables instead of throwing raw sqlite errors', (t) => {
+  const db = openIdentityTestDb();
+  try {
+    const operator = protectedOperator(db, t, 'backup-malformed-owner');
+    db.exec('CREATE TABLE exact_money_migration_reports(slice_id TEXT PRIMARY KEY)');
+    db.exec('PRAGMA user_version = 901');
+    assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'malformed lane evidence must be classified rather than trusted or crashing backup validation');
+  } finally {
+    db.close();
+  }
+});
+
+
+test('protected backup rejects extra immutable activation reports outside the authority marker chain', (t) => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    buildExactMoneyPreMigrationFixture(db);
+    const chain = migrateThroughEm8(db, 'backup-extra-report-install', 'backup-extra-report', 785000);
+    activateEm9(db, 'backup-extra-report-install', 'backup-extra-report', 785003, chain.em8ReportHash);
+    const operator = protectedOperator(db, t, 'backup-extra-report-owner');
+    db.prepare(`INSERT INTO exact_money_em9_activation_reports(report_hash,em8_report_hash,writer_matrix_hash,precondition_evidence_hash,actor,process)
+      SELECT ?, em8_report_hash, writer_matrix_hash, precondition_evidence_hash, actor, process FROM exact_money_em9_activation_reports LIMIT 1`).run('f'.repeat(64));
+    assertProtectedBackupRejected(db, operator, /not_lane_verified/, 'extra activation evidence outside the marker chain must not be accepted as coherent lane state');
   } finally {
     db.close();
   }

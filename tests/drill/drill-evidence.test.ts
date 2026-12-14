@@ -59,6 +59,17 @@ test('restore drill evidence proves semantic equality after destruction, includi
   assert.ok(evidence.semanticEquality.exactMinorProbes.length >= 2);
   assert.ok(evidence.semanticEquality.attachmentBlobs.length >= 2);
   assert.match(evidence.artifactSha256, /^[a-f0-9]{64}$/);
+  const legacyMatrix = evidence.legacyForwardRestoreMatrix as Array<Record<string, any>>;
+  assert.deepEqual(legacyMatrix.map((entry) => entry.sourceSchemaVersion), [7, 11, 19, 23]);
+  for (const entry of legacyMatrix) {
+    assert.equal(entry.status, 'pass', `legacy v${entry.sourceSchemaVersion} forward restore`);
+    assert.equal(entry.drill.status, 'pass', `legacy v${entry.sourceSchemaVersion} protected drill`);
+    assert.equal(entry.drillEvidence.forwardMigration.status, 'pass', `legacy v${entry.sourceSchemaVersion} migration evidence`);
+    assert.equal(entry.drillEvidence.forwardMigration.targetSchemaVersion, SCHEMA_VERSION);
+    assert.equal(entry.drillEvidence.forwardMigration.invariants.moneyConservationMatch, true);
+    assert.equal(entry.drillEvidence.forwardMigration.invariants.auditEventsFingerprintMatch, true);
+    assert.equal(entry.drillEvidence.forwardMigration.custodyChainVerified, true);
+  }
 });
 
 test('power-loss drill evidence proves forced child death during write burst, WAL recovery, and transactional consistency', (t) => {

@@ -445,13 +445,15 @@ function safeConflictMessage(message: string): string {
 
 const BACKUP_OPEN_OWNER_GATES = Object.freeze(['G1', 'G2', 'G4', 'G5', 'G6', 'G8', 'G13', 'G16', 'G18'] as const);
 
-function backupOperationalStatus(): Record<string, unknown> {
+function backupOperationalStatus(protectedSigningKeyAvailable: boolean): Record<string, unknown> {
   return {
     posture: 'fail_closed_local_only',
     productionRestoreActive: false,
     plaintextExportOffDeviceActive: false,
     networkBackupActive: false,
     catalogTrustPosture: 'owner_attested_not_technically_enforced',
+    protectedSigningKeyAvailable,
+    manualBackupBlocker: protectedSigningKeyAvailable ? null : 'backup_signing_key_unavailable',
     openOwnerGates: [...BACKUP_OPEN_OWNER_GATES],
   };
 }
@@ -472,6 +474,7 @@ function backupEndpoint<T>(work: () => T): T {
       if (error.code === 'permission_denied') throw new ApiError(403, 'forbidden', 'access denied');
       if (error.code === 'backup_not_found' || error.code === 'backup_copy_not_found') throw new ApiError(404, 'not_found', 'resource not found');
       if (error.code === 'remote_path_refused') throw new ApiError(400, 'remote_path_refused', error.message);
+      if (error.code === 'backup_signing_key_unavailable') throw new ApiError(400, 'backup_signing_key_unavailable', error.message);
       if (error.code === 'drill_failed' || error.code === 'copy_verification_failed' || error.code === 'source_hash_mismatch' || error.code === 'source_manifest_mismatch') {
         throw new ApiError(409, error.code, error.message);
       }
@@ -501,7 +504,7 @@ function handleCreateBackup(context: RouteContext): { status: number; body: Reco
       appVersion: applicationVersion(),
       signer: context.backupOperator.signer,
     });
-    return { status: 201, body: { backup, operationalStatus: backupOperationalStatus() } };
+    return { status: 201, body: { backup, operationalStatus: backupOperationalStatus(context.backupOperator?.signer !== undefined) } };
   });
 }
 
@@ -512,7 +515,7 @@ function handleListBackups(context: RouteContext): Record<string, unknown> {
       ...backup,
       copies: listBackupCopies(context.db, actor, backup.id),
     }));
-    return { backups, operationalStatus: backupOperationalStatus() };
+    return { backups, operationalStatus: backupOperationalStatus(context.backupOperator?.signer !== undefined) };
   });
 }
 
@@ -526,7 +529,7 @@ function handleVerifyBackup(context: RouteContext): Record<string, unknown> {
       catalogPath: catalogs[0].catalogPath,
       signer: context.backupOperator.signer,
     });
-    return { verification, passed: verification.result === 'pass', operationalStatus: backupOperationalStatus() };
+    return { verification, passed: verification.result === 'pass', operationalStatus: backupOperationalStatus(context.backupOperator?.signer !== undefined) };
   });
 }
 
@@ -549,7 +552,7 @@ function handleCreateBackupCopy(context: RouteContext): { status: number; body: 
     const copy = copyBackupToLocalDirectory(context.db, requireActor(context), context.params.id, {
       destinationRoot: requiredLocalAbsolutePath(body, 'destinationRoot'),
     });
-    return { status: 201, body: { copy, operationalStatus: backupOperationalStatus() } };
+    return { status: 201, body: { copy, operationalStatus: backupOperationalStatus(context.backupOperator?.signer !== undefined) } };
   });
 }
 
@@ -557,7 +560,7 @@ function handleVerifyBackupCopy(context: RouteContext): Record<string, unknown> 
   return backupEndpoint(() => {
     requireEmptyObjectBody(context.body);
     const verification = verifyBackupCopy(context.db, requireActor(context), context.params.id, context.params.copyId);
-    return { verification, operationalStatus: backupOperationalStatus() };
+    return { verification, operationalStatus: backupOperationalStatus(context.backupOperator?.signer !== undefined) };
   });
 }
 
@@ -577,7 +580,7 @@ function handleRunBackupDrill(context: RouteContext): Record<string, unknown> {
       ownerRecoveryPrivateKeyPem,
       runNegativeTamperCase: true,
     });
-    return { verification, operationalStatus: backupOperationalStatus() };
+    return { verification, operationalStatus: backupOperationalStatus(context.backupOperator?.signer !== undefined) };
   });
 }
 

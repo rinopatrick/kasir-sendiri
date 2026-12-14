@@ -107,6 +107,12 @@ test('schema v14 creates exact receivable foundation objects without new REAL mo
     for (const [name, type] of moneyLike) assert.equal(type, 'INTEGER', `${table}.${name} must be SQLite INTEGER`);
   }
 
+  const reminderColumns = columns(db, 'receivable_reminder_open_items');
+  assert.equal(reminderColumns.has('original_amount'), false, 'legacy REAL original_amount projection must not exist');
+  assert.equal(reminderColumns.has('outstanding_amount'), false, 'legacy REAL outstanding_amount projection must not exist');
+  assert.equal(reminderColumns.get('original_amount_minor'), 'INTEGER');
+  assert.equal(reminderColumns.get('outstanding_amount_minor'), 'INTEGER');
+
   const channelColumns = columns(db, 'payment_channels');
   for (const name of ['creates_receivable', 'usable_for_receivable_payment', 'usable_for_credit_sale', 'combination_policy_json']) assert.ok(channelColumns.has(name), `payment_channels.${name} missing`);
   const credit = db.prepare('SELECT * FROM payment_channels WHERE code = ?').get('customer_credit') as Record<string, unknown>;

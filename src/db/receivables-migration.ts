@@ -280,8 +280,6 @@ SELECT
   rd.original_amount_minor,
   rd.original_amount_unknown,
   rod.outstanding_minor AS outstanding_amount_minor,
-  CAST(rd.original_amount_minor AS REAL) / 100.0 AS original_amount,
-  CAST(rod.outstanding_minor AS REAL) / 100.0 AS outstanding_amount,
   rod.derived_status AS status
 FROM receivable_documents rd
 JOIN customers c ON c.id = rd.customer_id

@@ -142,6 +142,7 @@ test('owner can create a manual backup and list fail-closed inventory metadata t
   assert.equal(created.status, 201, JSON.stringify(created.json));
   assert.equal(created.json.backup.kind, 'manual');
   assert.equal(created.json.backup.status, 'created');
+  assert.equal(created.json.backup.manifestFormatVersion, 2);
   assert.equal(created.json.backup.schemaVersion, SCHEMA_VERSION);
   assert.equal(typeof created.json.backup.snapshotSha256, 'string');
   assert.ok(existsSync(created.json.backup.snapshotPath));
@@ -153,6 +154,7 @@ test('owner can create a manual backup and list fail-closed inventory metadata t
   assert.equal(listed.status, 200, JSON.stringify(listed.json));
   assert.equal(listed.json.backups.length, 1);
   assert.equal(listed.json.backups[0].id, created.json.backup.id);
+  assert.equal(listed.json.backups[0].manifestFormatVersion, 2);
   assert.deepEqual(listed.json.backups[0].copies, []);
   assert.equal(listed.json.operationalStatus.productionRestoreActive, false);
 
@@ -178,12 +180,14 @@ test('owner can verify a snapshot through the operator API and evidence is recor
   assert.equal(evidence.catalog_anchor_valid, 1);
 });
 
-test('owner can create a tracked local working copy through the operator API', async (t) => {
+test('operator API rejects plaintext local working copies for protected v2 backups with an explicit code', async (t) => {
   const { db, port, ownerAuth, copyRoot } = await fixture(t);
   const created = await call(port, 'POST', '/api/backups', {}, ownerAuth);
   assert.equal(created.status, 201);
   const copied = await call(port, 'POST', `/api/backups/${created.json.backup.id}/copies`, { destinationRoot: copyRoot }, ownerAuth);
-  assert.notEqual(copied.status, 201, JSON.stringify(copied.json));
+  assert.equal(copied.status, 400, JSON.stringify(copied.json));
+  assert.equal(copied.json.code, 'protected_copy_required');
+  assert.equal(copied.json.error, 'plaintext local copy is forbidden for protected v2 backups');
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM backup_copies').get() as { count: number }).count, 0);
   const listed = await call(port, 'GET', '/api/backups', undefined, ownerAuth);
   assert.equal(listed.json.backups[0].copies.length, 0);

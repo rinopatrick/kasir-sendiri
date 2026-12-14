@@ -37,6 +37,7 @@ export interface BackupInventoryRecord {
   snapshotBytes: number;
   manifestPath: string;
   manifestSha256: string;
+  manifestFormatVersion: number | null;
   authenticityStatus: string;
   retentionClass: string;
   copies: BackupCopyRecord[];

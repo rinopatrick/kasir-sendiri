@@ -458,6 +458,15 @@ function backupOperationalStatus(protectedSigningKeyAvailable: boolean): Record<
   };
 }
 
+function backupResponse<T extends { manifestJson: string }>(backup: T): T & { manifestFormatVersion: number | null } {
+  let manifestFormatVersion: number | null = null;
+  try {
+    const parsed = JSON.parse(backup.manifestJson) as { formatVersion?: unknown };
+    manifestFormatVersion = typeof parsed.formatVersion === 'number' ? parsed.formatVersion : null;
+  } catch { }
+  return { ...backup, manifestFormatVersion };
+}
+
 function backupRoot(): string {
   return process.env.KASIR_BACKUP_ROOT ?? join(process.cwd(), 'artifacts', 'backups');
 }
@@ -475,6 +484,7 @@ function backupEndpoint<T>(work: () => T): T {
       if (error.code === 'backup_not_found' || error.code === 'backup_copy_not_found') throw new ApiError(404, 'not_found', 'resource not found');
       if (error.code === 'remote_path_refused') throw new ApiError(400, 'remote_path_refused', error.message);
       if (error.code === 'backup_signing_key_unavailable') throw new ApiError(400, 'backup_signing_key_unavailable', error.message);
+      if (error.code === 'protected_copy_required') throw new ApiError(400, 'protected_copy_required', error.message);
       if (error.code === 'drill_failed' || error.code === 'copy_verification_failed' || error.code === 'source_hash_mismatch' || error.code === 'source_manifest_mismatch') {
         throw new ApiError(409, error.code, error.message);
       }
@@ -504,7 +514,7 @@ function handleCreateBackup(context: RouteContext): { status: number; body: Reco
       appVersion: applicationVersion(),
       signer: context.backupOperator.signer,
     });
-    return { status: 201, body: { backup, operationalStatus: backupOperationalStatus(context.backupOperator?.signer !== undefined) } };
+    return { status: 201, body: { backup: backupResponse(backup), operationalStatus: backupOperationalStatus(context.backupOperator?.signer !== undefined) } };
   });
 }
 
@@ -512,7 +522,7 @@ function handleListBackups(context: RouteContext): Record<string, unknown> {
   return backupEndpoint(() => {
     const actor = requireActor(context);
     const backups = listBackups(context.db, actor).map((backup) => ({
-      ...backup,
+      ...backupResponse(backup),
       copies: listBackupCopies(context.db, actor, backup.id),
     }));
     return { backups, operationalStatus: backupOperationalStatus(context.backupOperator?.signer !== undefined) };

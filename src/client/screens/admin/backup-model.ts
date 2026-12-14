@@ -13,6 +13,11 @@ export function backupManualBlockerMessage(blocker: string | null | undefined): 
   return 'Dependensi protected backup belum siap. Endpoint sengaja fail-closed; periksa konfigurasi backup produksi sebelum mencoba lagi.';
 }
 
+export function backupPlaintextCopyBlockerMessage(formatVersion: number | null | undefined): string | null {
+  if (formatVersion !== 2) return null;
+  return 'Salinan plaintext lokal tidak tersedia untuk backup protected v2. Paket backup sudah terenkripsi dan bertanda tangan; penyalinan protected ke media lain belum diaktifkan.';
+}
+
 export function backupCopyDestinationError(rawValue: string): string | null {
   const value = rawValue.trim();
   if (value === '') return 'Folder tujuan salinan wajib diisi.';

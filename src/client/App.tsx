@@ -18,6 +18,7 @@ import {
 } from './auth.ts';
 import { ApiError, type AuthMe, type Bootstrap } from './types';
 import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, UserMenu } from './screens/AuthScreens';
+import { focusElementNow } from './screens/admin/usePostCommitFocus.ts';
 import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
 import { OpnameScreen } from './screens/OpnameScreen';
@@ -79,12 +80,40 @@ function AuthShell() {
   }, []);
 
   const [locked, setLocked] = useState(false);
+  const relockFocusRestoreRef = useRef<HTMLElement | null>(null);
+  const wasLockedRef = useRef(false);
   const meRef = useRef<AuthMe | null>(null);
   meRef.current = me;
   const lockedRef = useRef(false);
   lockedRef.current = locked;
   const suppressAuthInvalidRef = useRef(false);
   const recoveryInFlightRef = useRef(false);
+
+  function rememberOperationalFocus(): void {
+    const active = document.activeElement;
+    relockFocusRestoreRef.current = active instanceof HTMLElement ? active : null;
+  }
+
+  function focusIfUsable(element: HTMLElement | null): boolean {
+    if (element === null || !element.isConnected) return false;
+    if (element.hasAttribute('disabled') || element.closest('[inert]') !== null) return false;
+    return focusElementNow(element);
+  }
+
+  function restoreOperationalFocus(): void {
+    const preferred = relockFocusRestoreRef.current;
+    relockFocusRestoreRef.current = null;
+    if (focusIfUsable(preferred)) return;
+    if (focusIfUsable(document.querySelector<HTMLElement>('.scan-form input'))) return;
+    focusIfUsable(document.getElementById('main-content'));
+  }
+
+  useEffect(() => {
+    const wasLocked = wasLockedRef.current;
+    wasLockedRef.current = locked;
+    if (!wasLocked || locked || me === null) return;
+    restoreOperationalFocus();
+  }, [locked, me]);
 
   function authenticated(nextMe: AuthMe): void {
     setMe(nextMe);
@@ -131,6 +160,7 @@ function AuthShell() {
         return;
       }
       if (decision === 'relock') {
+        rememberOperationalFocus();
         setLocked(true);
         setAuthError(null);
       }
@@ -172,6 +202,7 @@ function AuthShell() {
 
   async function endSession(kind: 'logout' | 'switch'): Promise<void> {
     if (me === null) return;
+    if (kind === 'switch') rememberOperationalFocus();
     // Deliberate exits coordinate locally: a 401 from the logout itself must
     // not re-enter the central recovery flow, and a failed logout must never
     // dead-end the exit path — an unreachable or already-dead server session

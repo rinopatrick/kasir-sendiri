@@ -391,3 +391,12 @@ test('route changes update the document title and move focus to the module main 
   assert.ok(app.includes('initialRouteFocusRef'), 'initial cashier autofocus must not be stolen on first load');
   assert.ok(app.includes("document.getElementById('main-content')?.focus()"), 'subsequent route changes must move focus past repeated navigation');
 });
+
+test('relock unlock restores the pre-lock control or falls back to scan then main content', () => {
+  const app = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('rememberOperationalFocus'), 'the shell must capture the pre-lock control before the overlay autofocuses credentials');
+  assert.equal((app.match(/rememberOperationalFocus\(\)/g) ?? []).length >= 2, true, 'both session-invalidation and deliberate user-switch lock paths must capture focus');
+  assert.ok(app.includes('restoreOperationalFocus'), 'unlock must use a deterministic restoration helper');
+  assert.ok(app.includes("querySelector<HTMLElement>('.scan-form input')"), 'cashier fallback must prefer the scan input');
+  assert.ok(app.includes("getElementById('main-content')"), 'non-cashier fallback must be the focusable main landmark');
+});

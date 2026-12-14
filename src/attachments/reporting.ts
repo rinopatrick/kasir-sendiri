@@ -5,8 +5,9 @@ import type { DatabaseSync } from 'node:sqlite';
  *
  * Every function is scope-explicit: callers pass the server-derived location
  * set and empty scope returns empty results rather than leaking cross-location
- * evidence metadata. Amounts travel as exact minor-unit strings derived with
- * integer rounding; callers must never re-parse them into floating point.
+ * evidence metadata. Amounts travel as exact minor-unit strings from immutable exact payment
+ * evidence; legacy REAL amounts remain display-only evidence and are never
+ * promoted into exact authority. Callers must never re-parse them into floating point.
  * Original filenames are deliberately never selected: they are uploader input
  * and must not leak into operational lists or audit summaries.
  */
@@ -319,7 +320,7 @@ function linkTarget(db: DatabaseSync, attachmentId: string): PaymentEvidenceTarg
   const row = db.prepare(`
     SELECT l.object_type, l.object_id, l.purpose,
       pa.sale_ref AS pa_sale_ref, pa.id AS pa_id, pa.channel_code, pc.name AS channel_name,
-      CAST(COALESCE(fpe.amount_minor, CAST(ROUND(pa.amount * 100) AS INTEGER)) AS TEXT) AS amount_minor,
+      CAST(fpe.amount_minor AS TEXT) AS amount_minor, CAST(pa.amount AS TEXT) AS legacy_amount_display,
       sd.ref_id AS doc_sale_ref
     FROM attachment_links l
     LEFT JOIN payment_allocations pa ON l.object_type = 'payment_allocation' AND pa.id = CAST(l.object_id AS INTEGER)

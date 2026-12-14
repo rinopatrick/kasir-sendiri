@@ -177,7 +177,7 @@ test('stored float conversion mismatch hard-fails instead of posting a tolerant 
     lines: [{ itemId: 3, qty: 3, unitPrice: 1.005 }],
     payments: [{ channelCode: 'cash', amount: 3.015 }],
   } as SaleDocumentInput;
-  assert.throws(() => postSaleDocument(db, input, policy), /stored money.*exact|float.*exact|mismatch/i);
+  assert.throws(() => postSaleDocument(db, input, policy), /stored money.*exact|float.*exact|mismatch|precision unsupported/i);
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
 });
 

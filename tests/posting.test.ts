@@ -67,6 +67,25 @@ test('sale rejects unknown cost and below-cost effective price', () => {
   assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7900, actor: priceSeller, deviceId: 'dev', idempotencyKey: 'sale-cheap' }, policy), /below cost/i);
 });
 
+test('sale rejects any unvalued stock without epsilon tolerance', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'dev', idempotencyKey: 'buy-cost-epsilon' });
+  db.prepare("INSERT INTO movements(type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key, unit_cost, actor_id) VALUES ('purchase', 1, 0.0000000005, NULL, 1, 'legacy-unvalued-epsilon', 'dev', 'legacy-unvalued-epsilon-key', NULL, 'owner')").run();
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 12000, actor: seller, deviceId: 'dev', idempotencyKey: 'sale-unvalued-epsilon' }, policy), /cost unknown: unvalued stock exists/);
+  db.close();
+});
+
+test('sale rejects below-cost effective price without epsilon tolerance', () => {
+  const db = openDb();
+  postPurchase(db, { itemId: 1, locationId: 1, qty: 1, unitCost: 8000, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'dev', idempotencyKey: 'buy-floor-epsilon' });
+  assert.throws(() => postSale(db, { itemId: 1, locationId: 1, qty: 1, unitPrice: 7999.9999999995, actor: priceSeller, deviceId: 'dev', idempotencyKey: 'sale-floor-epsilon' }, policy), /effective price below cost/);
+  db.close();
+});
+
 test('cashier needs price_override permission to change item price', () => {
   const db = openDb();
   postPurchase(db, { itemId: 1, locationId: 1, qty: 2, unitCost: 8000, actor: purchaser,

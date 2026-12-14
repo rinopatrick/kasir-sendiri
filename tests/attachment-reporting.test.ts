@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
-import { createAttachment, readAttachmentBytes, tombstoneAttachment } from '../src/attachments/service.ts';
+import { createAttachment, readAttachmentBytes, reviewAttachment, tombstoneAttachment } from '../src/attachments/service.ts';
 import { resolveAttachmentRoot } from '../src/attachments/storage.ts';
 import { duplicateBlobUsage, integrityExceptions, missingPaymentEvidence, unreviewedEvidence } from '../src/attachments/reporting.ts';
 
@@ -48,7 +48,8 @@ test('payment evidence reports expose missing non-cash operational exceptions du
   const dupB=createAttachment(f.db,f.cashier,f.input('32','up-dup-b'),f.root);
   const tomb=createAttachment(f.db,f.cashier,f.input('41','up-tomb',bytes(4)),f.root);
   tombstoneAttachment(f.db,f.owner,tomb.attachmentId,{idempotencyKey:'tb-report',reason:'foto terlalu sensitif'});
-  const integrity=createAttachment(f.db,f.cashier,f.input('sale-dup-a','up-integrity',bytes(5),'sale_document'),f.root);
+  const integrity=createAttachment(f.db,f.cashier,f.input('31','up-integrity',bytes(5)),f.root);
+  reviewAttachment(f.db,f.owner,integrity.attachmentId,{idempotencyKey:'rv-integrity',decision:'accepted_as_evidence'});
   rmSync(join(f.root.rootPath,...integrity.storageKey.split('/')),{force:true});
   assert.throws(()=>readAttachmentBytes(f.db,f.owner,integrity.attachmentId,f.root),(e:unknown)=>(e as {code?:string}).code==='attachment_blob_unavailable');
 
@@ -89,6 +90,10 @@ test('payment evidence reports expose missing non-cash operational exceptions du
   assert.equal(exceptions[0].eventType,'integrity_missing');
   assert.equal(exceptions[0].integrityReason,'missing');
   assert.equal(exceptions[0].sha256,integrity.sha256);
+  assert.equal(exceptions[0].target?.allocationId,'31');
+  assert.equal(exceptions[0].target?.amountMinor,null);
+  assert.equal(exceptions[0].target?.amountUnknown,true);
+  assert.equal(exceptions[0].target?.legacyAmountDisplay,'200.0');
   assert.equal(JSON.stringify(exceptions).includes('qris.jpg'),false);
 
   assert.deepEqual(missingPaymentEvidence(f.db,{locationIds:[2]}).map((row)=>row.allocationId),['51']);

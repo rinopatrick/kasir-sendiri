@@ -9,7 +9,7 @@ import { addExactDecimal, multiplyExactDecimal, parseExactDecimal, roundHalfUpTo
 import { formatMoneyMajorDecimalString, formatMoneyMinorString, formatPercentString, formatQuantityString, moneyMinorFromExactDecimal, parseMoneyMinorString, parsePercentString, parseQuantityString, percentFromExactDecimal, quantityFromExactDecimal } from './lib/exact-values.ts';
 import { canonicalActorPayloadInput, classifyPostingRequest, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
 import { assertFullActorContext } from './accounting/inventory-posting.ts';
-import { assertStoredMoneyMatchesExact, exactSaleTotals, exactSaleTotalsInput, postSaleAccountingJournal } from './accounting/sale-posting.ts';
+import { exactSaleTotals, exactSaleTotalsInput, postSaleAccountingJournal } from './accounting/sale-posting.ts';
 import { evaluateCustomerCreditForPosting, resolveCustomerCreditDueDateForPosting } from './customer-credit/service.ts';
 import { ensureCustomerCounterparty, openReceivablesForPolicy } from './receivables/exposure.ts';
 import type { ExactSaleDocumentLineInput, ExactSaleDocumentPaymentInput, SaleCreditContractInput } from './receivables/sale-credit.ts';
@@ -438,14 +438,13 @@ export function buildSalePriceOverrideApprovalInput(db: DatabaseSync, rawPayload
   const summaryLines = lines.map((line) => {
     const listUnitPrice = itemListPrice(db, line.itemId);
     const discountPercent = line.discountPercent ?? 0;
-    const effectiveUnitPrice = line.unitPrice * (1 - discountPercent / 100);
     return {
       itemId: line.itemId,
       qty: line.qty,
       requestedUnitPrice: line.unitPrice,
       listUnitPrice,
       discountPercent,
-      discountMinor: Math.round((listUnitPrice - effectiveUnitPrice) * line.qty),
+      discountMinor: exactLegacyScale0SummaryUnits(concededAmountExact(db, line)),
     };
   });
   const totalDiscountMinor = summaryLines.reduce((sum, line) => sum + line.discountMinor, 0);
@@ -498,20 +497,46 @@ function assertSalePaymentShape(payments: readonly PaymentInput[]): void {
  *   integer minor units, saturating at MAX_SAFE_INTEGER — any value that
  *   large exceeds every representable business threshold anyway.
  */
+function effectiveUnitPriceExact(unitPrice: number, discountPercent: number): ReturnType<typeof parseExactDecimal> {
+  const hundred = parseExactDecimal(100);
+  const cent = parseExactDecimal('0.01');
+  const effective = multiplyExactDecimal(parseExactDecimal(unitPrice), subtractExactDecimal(hundred, parseExactDecimal(discountPercent)));
+  return multiplyExactDecimal(effective, cent);
+}
+
+function concededAmountExact(db: DatabaseSync, line: SaleDocumentLine): ReturnType<typeof parseExactDecimal> {
+  const effectiveUnitPrice = effectiveUnitPriceExact(line.unitPrice, line.discountPercent ?? 0);
+  const concededPerUnit = subtractExactDecimal(parseExactDecimal(itemListPrice(db, line.itemId)), effectiveUnitPrice);
+  return multiplyExactDecimal(concededPerUnit, parseExactDecimal(line.qty));
+}
+
+function floorDivExact(numerator: bigint, denominator: bigint): bigint {
+  const quotient = numerator / denominator;
+  return numerator % denominator !== 0n && numerator < 0n ? quotient - 1n : quotient;
+}
+
+/**
+ * Approval summary concession remains a legacy scale-0 integer because the
+ * artifact predates exact money. Percent division is an exact decimal exponent
+ * shift through `0.01`; rounding deliberately matches the historical
+ * Math.round contract (`floor(x + 0.5)`) without binary floating-point error.
+ */
+function exactLegacyScale0SummaryUnits(value: ReturnType<typeof parseExactDecimal>): number {
+  const denominator = 10n ** BigInt(value.scale);
+  const rounded = floorDivExact(value.coefficient * 2n + denominator, denominator * 2n);
+  if (rounded > BigInt(Number.MAX_SAFE_INTEGER) || rounded < BigInt(-Number.MAX_SAFE_INTEGER)) throw new Error('approval summary discount exceeds safe numeric boundary');
+  return Number(rounded);
+}
+
 function exactPolicyThresholdStoragePresent(db: DatabaseSync): boolean {
   return db.prepare("SELECT 1 FROM pragma_table_info('auth_policy_rules') WHERE name='limit_value_minor'").get() !== undefined;
 }
 
 function overrideDiscountAmountMinor(db: DatabaseSync, lines: readonly SaleDocumentLine[]): bigint {
-  const hundred = parseExactDecimal(100);
-  const cent = parseExactDecimal('0.01');
   let total = parseExactDecimal(0);
   for (const line of lines) {
-    const unitPrice = parseExactDecimal(line.unitPrice);
-    const discountPercent = parseExactDecimal(line.discountPercent ?? 0);
+    const effectiveUnitPrice = effectiveUnitPriceExact(line.unitPrice, line.discountPercent ?? 0);
     const listPrice = parseExactDecimal(itemListPrice(db, line.itemId));
-    const effective = multiplyExactDecimal(unitPrice, subtractExactDecimal(hundred, discountPercent));
-    const effectiveUnitPrice = multiplyExactDecimal(effective, cent);
     const concededPerUnit = subtractExactDecimal(listPrice, effectiveUnitPrice);
     // Per-line clamp: negative concession (a price increase) never offsets
     // discounts on other lines.
@@ -842,21 +867,9 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     let total: number;
     let totalPaid: number;
     let change: number;
-    if (input.exactInput === undefined) {
-      total = input.lines.reduce((sum, line) => {
-        const discount = line.discountPercent ?? 0;
-        return sum + line.qty * line.unitPrice * (1 - discount / 100);
-      }, 0);
-      totalPaid = creditPlan.monetaryPayments.reduce((sum, payment) => sum + payment.amount, 0);
-      change = Math.max(0, totalPaid + creditPlan.totalFinanced - total);
-      assertStoredMoneyMatchesExact(total, exactTotals.collectibleMinor, 'total');
-      assertStoredMoneyMatchesExact(totalPaid, exactTotals.totalPaidMinor, 'totalPaid');
-      assertStoredMoneyMatchesExact(change, exactTotals.changeMinor, 'change');
-    } else {
-      total = exactMinorToLegacyNumber(exactTotals.collectibleMinor, 'total');
-      totalPaid = exactMinorToLegacyNumber(exactTotals.totalPaidMinor, 'totalPaid');
-      change = exactMinorToLegacyNumber(exactTotals.changeMinor, 'change');
-    }
+    total = exactMinorToLegacyNumber(exactTotals.collectibleMinor, 'total');
+    totalPaid = exactMinorToLegacyNumber(exactTotals.totalPaidMinor, 'totalPaid');
+    change = exactMinorToLegacyNumber(exactTotals.changeMinor, 'change');
     const refId = input.refId ?? nextDocumentRef(db, 'JL', input.locationId);
 
     let receivableDocumentId: string | undefined;

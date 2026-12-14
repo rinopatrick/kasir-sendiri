@@ -33,11 +33,12 @@ function em7Options(db: DatabaseSync, em6ReportHash: string, corrections: Array<
 interface SpawnedSqliteChild {
   readonly waitForOutput: (needle: string) => Promise<void>;
   readonly done: Promise<{ code: number | null; stdout: string; stderr: string }>;
+  readonly endInput: () => void;
   readonly kill: () => void;
 }
 
 function spawnNodeSqliteChild(script: string, args: readonly string[]): SpawnedSqliteChild {
-  const child = spawn(process.execPath, ['--input-type=module', '-e', script, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(process.execPath, ['--input-type=module', '-e', script, ...args], { stdio: ['pipe', 'pipe', 'pipe'] });
   let stdout = '';
   let stderr = '';
   const waiters: Array<{ needle: string; resolve: () => void; reject: (error: Error) => void; timer: NodeJS.Timeout }> = [];
@@ -70,6 +71,7 @@ function spawnNodeSqliteChild(script: string, args: readonly string[]): SpawnedS
       });
     },
     done,
+    endInput: () => { child.stdin.end(); },
     kill: () => { child.kill(); },
   };
 }
@@ -100,13 +102,14 @@ function spawnEm7UncommittedMovementWriter(dbPath: string, idempotencyKey: strin
   return spawnNodeSqliteChild(script, [dbPath, idempotencyKey, String(holdMs)]);
 }
 
-function spawnEm7WriteProbe(dbPath: string, durationMs: number, stopPath: string): SpawnedSqliteChild {
+function spawnEm7WriteProbe(dbPath: string): SpawnedSqliteChild {
   const script = `
     import { DatabaseSync } from 'node:sqlite';
     import { existsSync } from 'node:fs';
     const db = new DatabaseSync(process.argv[1]);
-    const durationMs = Number(process.argv[2]);
-    const stopPath = process.argv[3];
+    let stopRequested = false;
+    process.stdin.on('end', () => { stopRequested = true; });
+    process.stdin.resume();
     db.exec('PRAGMA busy_timeout = 0');
     const insert = db.prepare('INSERT INTO em7_write_probe DEFAULT VALUES');
     const intervals = [];
@@ -114,11 +117,8 @@ function spawnEm7WriteProbe(dbPath: string, durationMs: number, stopPath: string
     let currentOutcome;
     let currentStartedAt;
     console.log('READY');
-    const endAt = Date.now() + durationMs;
-    let stopRequested = false;
-    let postStopOk = false;
-    while (Date.now() < endAt && !(stopRequested && postStopOk)) {
-      if (existsSync(stopPath)) stopRequested = true;
+    const hardStopAt = Date.now() + 30_000;
+    while (Date.now() < hardStopAt) {
       const at = Date.now();
       let outcome = 'ok';
       try {
@@ -131,19 +131,19 @@ function spawnEm7WriteProbe(dbPath: string, durationMs: number, stopPath: string
         outcome = /locked|busy/i.test(message) ? 'busy' : 'error';
       }
       counts[outcome] += 1;
-      if (stopRequested && outcome === 'ok') postStopOk = true;
       if (outcome !== currentOutcome) {
         if (currentOutcome !== undefined) intervals.push({ startedAt: currentStartedAt, endedAt: at, outcome: currentOutcome });
         currentOutcome = outcome;
         currentStartedAt = at;
       }
+      if (stopRequested && outcome === 'ok') break;
       await new Promise((resolve) => setTimeout(resolve, 1));
     }
     if (currentOutcome !== undefined) intervals.push({ startedAt: currentStartedAt, endedAt: Date.now(), outcome: currentOutcome });
     db.close();
     console.log('PROBE_RESULT ' + JSON.stringify({ intervals, counts }));
   `;
-  return spawnNodeSqliteChild(script, [dbPath, String(durationMs), stopPath]);
+  return spawnNodeSqliteChild(script, [dbPath]);
 }
 
 function userVersion(db: DatabaseSync): number {
@@ -322,21 +322,15 @@ test('EM-7 denies a real concurrent database writer while the migration write ex
     db.exec('CREATE TABLE em7_write_probe (id INTEGER PRIMARY KEY)');
     const options = em7Options(db, em6ReportHash);
     artifactCleanup = options.artifactCleanup;
-    const stopPath = join(dir, 'stop-write-probe');
-    probe = spawnEm7WriteProbe(dbPath, 20_000, stopPath);
+    probe = spawnEm7WriteProbe(dbPath);
     await probe.waitForOutput('READY');
 
     const migrationStartedAt = Date.now();
-    let probeResult: Awaited<typeof probe.done> | undefined;
-    let report: ReturnType<typeof runExactMoneyEm7Migration> | undefined;
-    try {
-      report = runExactMoneyEm7Migration(db, options);
-    } finally {
-      writeFileSync(stopPath, 'stop', 'utf8');
-    }
+    const report = runExactMoneyEm7Migration(db, options);
     const migrationFinishedAt = Date.now();
-    probeResult = await probe.done;
-    assert.equal(report!.status, 'pass');
+    probe.endInput();
+    const probeResult = await probe.done;
+    assert.equal(report.status, 'pass');
     assert.equal(probeResult.code, 0, probeResult.stderr);
     const resultLine = probeResult.stdout.split('\n').find((line) => line.startsWith('PROBE_RESULT '));
     assert.ok(resultLine, `missing probe result in stdout: ${probeResult.stdout}`);

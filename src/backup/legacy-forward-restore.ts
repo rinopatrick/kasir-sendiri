@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../db/schema.ts';
 import type { ActorContext } from '../identity/types.ts';
-import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
+import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { canonicalExistingLocalPath, prepareContainedDirectory } from '../lib/local-paths.ts';
 import { assertBackupCapability } from './capability-matrix.ts';
 import { decryptSnapshotBytes } from './crypto-envelope.ts';
@@ -14,12 +14,11 @@ import { verifyProtectedBackupAuthenticity } from './protected-service.ts';
 import { BackupError } from './service.ts';
 import type { BackupSigner } from './signing.ts';
 
-type TableRows = Array<Record<string, unknown>>;
+export const MINIMUM_SUPPORTED_LEGACY_SCHEMA_VERSION = 7;
 
 interface TableCapture {
   rowCount: number;
   fingerprint: string;
-  rows: TableRows;
 }
 
 interface InvariantCapture {
@@ -88,6 +87,8 @@ function sha256(bytes: Uint8Array): string {
 
 function normalize(value: unknown): unknown {
   if (typeof value === 'bigint') return { bigint: value.toString() };
+  if (typeof value === 'number' && Object.is(value, -0)) return { negativeZero: true };
+  if (typeof value === 'number' && !Number.isFinite(value)) return { nonFiniteNumber: String(value) };
   if (value instanceof Uint8Array) return { byteLength: value.byteLength, sha256: sha256(value) };
   if (Array.isArray(value)) return value.map(normalize);
   if (value !== null && typeof value === 'object') {
@@ -102,36 +103,55 @@ function tableExists(db: DatabaseSync, table: string): boolean {
   return db.prepare("SELECT 1 AS found FROM sqlite_master WHERE type='table' AND name=?").get(table) !== undefined;
 }
 
-function fingerprintRows(rows: TableRows): string {
-  return createHash('sha256').update(canonicalJson(normalize(rows)), 'utf8').digest('hex');
-}
-
-function numericSum(rows: TableRows, column: string): number {
-  return rows.reduce((total, row) => total + Number(row[column] ?? 0), 0);
+function canonicalDatabaseJson(value: unknown): string {
+  if (value === null || typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonicalDatabaseJson).join(',')}]`;
+  if (value !== null && typeof value === 'object') {
+    return `{${Object.entries(value as Record<string, unknown>).sort(([first], [second]) => (first < second ? -1 : first > second ? 1 : 0)).map(([key, entry]) => `${JSON.stringify(key)}:${canonicalDatabaseJson(entry)}`).join(',')}}`;
+  }
+  throw new Error('sqlite invariant value is not canonically serializable');
 }
 
 function captureInvariants(db: DatabaseSync): InvariantCapture {
   const tables: Record<string, TableCapture> = {};
+  const moneyTotals: Record<string, number> = {
+    movementQtySum: 0,
+    saleDocumentCount: 0,
+    saleTotalSum: 0,
+    saleTotalPaidSum: 0,
+    saleChangeAmountSum: 0,
+    paymentAllocationCount: 0,
+    paymentAllocationAmountSum: 0,
+    accountingJournalDebitMinorSum: 0,
+    accountingJournalCreditMinorSum: 0,
+  };
   for (const [table, spec] of Object.entries(INVARIANT_TABLES)) {
     if (!tableExists(db, table)) continue;
-    const rows = db.prepare(`SELECT ${spec.columns.join(',')} FROM ${table} ORDER BY ${spec.orderBy}`).all() as TableRows;
-    tables[table] = { rowCount: rows.length, rows, fingerprint: fingerprintRows(rows) };
+    const statement = db.prepare(`SELECT ${spec.columns.join(',')} FROM ${table} ORDER BY ${spec.orderBy}`);
+    statement.setReadBigInts(true);
+    const hash = createHash('sha256');
+    let rowCount = 0;
+    for (const rowValue of statement.iterate()) {
+      const row = rowValue as Record<string, unknown>;
+      rowCount += 1;
+      hash.update(canonicalDatabaseJson(normalize(row)), 'utf8');
+      hash.update(String.fromCharCode(10), 'utf8');
+      if (table === 'movements') moneyTotals.movementQtySum += Number(row.qty ?? 0);
+      if (table === 'sale_documents') {
+        moneyTotals.saleTotalSum += Number(row.total ?? 0);
+        moneyTotals.saleTotalPaidSum += Number(row.total_paid ?? 0);
+        moneyTotals.saleChangeAmountSum += Number(row.change_amount ?? 0);
+      }
+      if (table === 'payment_allocations') moneyTotals.paymentAllocationAmountSum += Number(row.amount ?? 0);
+      if (table === 'accounting_journal_lines') {
+        moneyTotals.accountingJournalDebitMinorSum += Number(row.debit_minor ?? 0);
+        moneyTotals.accountingJournalCreditMinorSum += Number(row.credit_minor ?? 0);
+      }
+    }
+    tables[table] = { rowCount, fingerprint: hash.digest('hex') };
   }
-  const movements = tables.movements?.rows ?? [];
-  const sales = tables.sale_documents?.rows ?? [];
-  const allocations = tables.payment_allocations?.rows ?? [];
-  const journalLines = tables.accounting_journal_lines?.rows ?? [];
-  const moneyTotals: Record<string, number> = {
-    movementQtySum: numericSum(movements, 'qty'),
-    saleDocumentCount: sales.length,
-    saleTotalSum: numericSum(sales, 'total'),
-    saleTotalPaidSum: numericSum(sales, 'total_paid'),
-    saleChangeAmountSum: numericSum(sales, 'change_amount'),
-    paymentAllocationCount: allocations.length,
-    paymentAllocationAmountSum: numericSum(allocations, 'amount'),
-    accountingJournalDebitMinorSum: numericSum(journalLines, 'debit_minor'),
-    accountingJournalCreditMinorSum: numericSum(journalLines, 'credit_minor'),
-  };
+  moneyTotals.saleDocumentCount = tables.sale_documents?.rowCount ?? 0;
+  moneyTotals.paymentAllocationCount = tables.payment_allocations?.rowCount ?? 0;
   const publicTables = Object.fromEntries(Object.entries(tables).map(([table, capture]) => [table, { rowCount: capture.rowCount, fingerprint: capture.fingerprint }]));
   const fingerprint = canonicalPayloadHash({ tables: publicTables, moneyTotals });
   return { tables, moneyTotals, fingerprint };
@@ -162,7 +182,7 @@ function compareInvariants(before: InvariantCapture, after: InvariantCapture): L
       mismatches.push(`${table}: stable business-column fingerprint changed`);
     }
   }
-  const moneyConservationMatch = canonicalJson(before.moneyTotals) === canonicalJson(after.moneyTotals);
+  const moneyConservationMatch = canonicalDatabaseJson(before.moneyTotals) === canonicalDatabaseJson(after.moneyTotals);
   if (!moneyConservationMatch) mismatches.push('money or quantity conservation totals changed');
   const inventoryConservationMatch = before.moneyTotals.movementQtySum === after.moneyTotals.movementQtySum
     && before.tables.items?.fingerprint === after.tables.items?.fingerprint
@@ -207,6 +227,9 @@ export function validateAndForwardMigrateRestoredDatabase(input: {
 }): ForwardMigrationEvidence {
   const targetSchemaVersion = input.targetSchemaVersion ?? SCHEMA_VERSION;
   if (!Number.isInteger(targetSchemaVersion) || targetSchemaVersion < 1) fail('invalid_migration_target', 'forward migration target schema must be a positive integer');
+  if (input.expectedSourceSchemaVersion < MINIMUM_SUPPORTED_LEGACY_SCHEMA_VERSION) {
+    fail('unsupported_legacy_schema', `unsupported legacy schema ${input.expectedSourceSchemaVersion}; validated forward-restore coverage starts at schema ${MINIMUM_SUPPORTED_LEGACY_SCHEMA_VERSION}`);
+  }
   if (input.expectedSourceSchemaVersion > targetSchemaVersion) {
     fail('schema_newer_than_app', `backup schema ${input.expectedSourceSchemaVersion} is newer than migration target ${targetSchemaVersion}`);
   }
@@ -298,6 +321,9 @@ export function restoreProtectedBackupToMigratedScratch(db: DatabaseSync, actor:
   if (!protection) fail('protected_payload_missing', 'protected payload metadata is missing');
   const manifest = parseBackupManifestV2(row.manifest_json) as BackupManifestV2;
   if (manifest.schemaVersion > targetSchemaVersion) fail('schema_newer_than_app', `backup schema ${manifest.schemaVersion} is newer than migration target ${targetSchemaVersion}`);
+  if (manifest.schemaVersion < MINIMUM_SUPPORTED_LEGACY_SCHEMA_VERSION) {
+    fail('unsupported_legacy_schema', `unsupported legacy schema ${manifest.schemaVersion}; validated forward-restore coverage starts at schema ${MINIMUM_SUPPORTED_LEGACY_SCHEMA_VERSION}`);
+  }
 
   const scratch = prepareContainedDirectory(options.scratchRoot, `legacy-restore-${randomUUID()}`);
   try {

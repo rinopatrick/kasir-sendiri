@@ -181,7 +181,7 @@ export interface LegacyProtectedFixture {
   packagePath: string;
 }
 
-export function createLegacyProtectedFixture(schemaVersion: number): LegacyProtectedFixture {
+export function createLegacyProtectedFixture(schemaVersion: number, options: { mutateLegacySnapshot?: (db: DatabaseSync) => void } = {}): LegacyProtectedFixture {
   const db = openIdentityTestDb();
   const installationId = `legacy-install-v${schemaVersion}-${randomUUID()}`;
   db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run(installationId);
@@ -197,6 +197,14 @@ export function createLegacyProtectedFixture(schemaVersion: number): LegacyProte
   const signer = createEd25519Signer({ privateKeyPem: signingKeys.privateKey, keyEpochId: signingEpoch.id });
   const legacySnapshotPath = join(dir, `legacy-v${schemaVersion}.sqlite`);
   createLegacyDatabaseFile(legacySnapshotPath, schemaVersion, installationId);
+  if (options.mutateLegacySnapshot) {
+    const legacyDb = new DatabaseSync(legacySnapshotPath);
+    try {
+      options.mutateLegacySnapshot(legacyDb);
+    } finally {
+      legacyDb.close();
+    }
+  }
   const backup = catalogLegacySnapshotAsProtectedBackup(db, owner, { backupRoot, legacySnapshotPath, schemaVersion, appVersion: `0.0.${schemaVersion}-legacy`, signer });
   return { db, owner, dir, backupRoot, catalogPath, signer, backup, installationId, legacySnapshotPath, packagePath: join(backupRoot, installationId, `${backup.id}.ksbrpkg`) };
 }

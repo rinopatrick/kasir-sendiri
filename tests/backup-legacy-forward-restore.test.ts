@@ -60,6 +60,50 @@ for (const legacyVersion of [7, 11, 19, 23]) {
   });
 }
 
+test('legacy invariant validation scales beyond small canonical-payload budgets', (t) => {
+  const fixture = createLegacyProtectedFixture(23, {
+    mutateLegacySnapshot(db) {
+      const movement = db.prepare(`INSERT INTO movements(id,type,item_id,qty,from_loc,to_loc,ref_id,created_at,device_id,idempotency_key)
+        VALUES (?,?,?,?,?,?,?,?,?,?)`);
+      for (let id = 3; id <= 502; id += 1) {
+        movement.run(id, 'purchase', 1, 1, null, 1, null, '2023-01-01T00:02:00.000Z', 'legacy-device', `legacy-bulk-move-${id}`);
+      }
+      db.prepare(`INSERT INTO audit_events(occurred_at,actor_user_id,actor_session_id,actor_device_id,location_id,is_remote,action,object_type,object_id,outcome,reason,before_json,after_json,payload_hash,approval_id,correlation_id,network_context_json)
+        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+        '2023-01-01T00:03:00.000Z', 'legacy-cashier', 'legacy-session', 'legacy-device', 1, 0,
+        'sale.note', 'sale_document', 'legacy-sale-1', 'success', null, null, JSON.stringify({ note: 'x'.repeat(5000) }), 'b'.repeat(64), null, 'legacy-long-correlation', null,
+      );
+    },
+  });
+  t.after(() => closeLegacyProtectedFixture(fixture));
+  const restored = restoreProtectedBackupToMigratedScratch(fixture.db, fixture.owner, fixture.backup.id, {
+    scratchRoot: join(fixture.dir, 'large-scratch'),
+    catalogPath: fixture.catalogPath,
+    signer: fixture.signer,
+    ownerRecoveryPrivateKeyPem: recoveryKeys.privateKey,
+    targetSchemaVersion: SCHEMA_VERSION,
+  });
+  t.after(() => rmSync(dirname(restored.restoredDatabasePath), { recursive: true, force: true }));
+  assert.equal(restored.invariants.result, 'pass');
+  assert.equal(restored.invariants.rowCounts.movements?.before, 502);
+  assert.equal(restored.invariants.rowCounts.movements?.after, 502);
+  assert.equal(restored.invariants.auditEventsFingerprintMatch, true);
+});
+
+test('pre-v7 legacy payloads are refused explicitly rather than silently widening the validated matrix', (t) => {
+  const fixture = createLegacyProtectedFixture(5);
+  t.after(() => closeLegacyProtectedFixture(fixture));
+  const scratchRoot = join(fixture.dir, 'unsupported-scratch');
+  assert.throws(() => restoreProtectedBackupToMigratedScratch(fixture.db, fixture.owner, fixture.backup.id, {
+    scratchRoot,
+    catalogPath: fixture.catalogPath,
+    signer: fixture.signer,
+    ownerRecoveryPrivateKeyPem: recoveryKeys.privateKey,
+    targetSchemaVersion: SCHEMA_VERSION,
+  }), /unsupported legacy schema/i);
+  assert.deepEqual(sqliteFilesUnder(scratchRoot), []);
+});
+
 test('protected restore drill accepts a legacy backup only through the authenticated forward-migration path', (t) => {
   const fixture = createLegacyProtectedFixture(23);
   t.after(() => closeLegacyProtectedFixture(fixture));

@@ -14,7 +14,7 @@ import { restoreToScratch } from './attachment-artifact-restore.ts';
 import type { ActorContext } from '../identity/types.ts';
 import type { BackupSigner } from './signing.ts';
 import { databaseSchemaVersion } from '../runtime/schema-contract.ts';
-import { validateAndForwardMigrateRestoredDatabase } from './legacy-forward-restore.ts';
+import { MINIMUM_SUPPORTED_LEGACY_SCHEMA_VERSION, validateAndForwardMigrateRestoredDatabase } from './legacy-forward-restore.ts';
 import { verifyBackupCustodyChain } from './custody.ts';
 
 type TriState = 'pass' | 'fail' | 'not_run';
@@ -148,6 +148,10 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
 
     let legacyCustodyChainVerified = false;
     if (manifest.schemaVersion < databaseSchemaVersion(db)) {
+      if (manifest.schemaVersion < MINIMUM_SUPPORTED_LEGACY_SCHEMA_VERSION) {
+        result.failureReason = `unsupported legacy schema ${manifest.schemaVersion}; validated forward-restore coverage starts at schema ${MINIMUM_SUPPORTED_LEGACY_SCHEMA_VERSION}`;
+        return finish();
+      }
       const custodyChain = verifyBackupCustodyChain(db, backupId);
       if (custodyChain.result !== 'pass') {
         result.failureReason = `protected backup custody evidence cannot be proven: ${custodyChain.reason ?? 'chain verification failed'}`;

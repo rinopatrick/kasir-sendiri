@@ -67,3 +67,20 @@ test('drawer open and close success hand focus back to the cashier workflow afte
   );
   assert.ok(source.includes('focusLocationSoon'), 'cashiers without sale.create must still receive a deterministic non-body focus target');
 });
+
+test('scan entry errors are programmatically associated with the invalid input (A11Y-10)', () => {
+  const source = readFileSync(new URL('../src/client/screens/KasirScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(source.includes('id="scan-entry-error"'), 'the scan entry error element must carry a stable id');
+  assert.match(source, /ref=\{scanInputRef\}[^>]*aria-invalid/, 'the scan input must expose aria-invalid');
+  assert.match(source, /ref=\{scanInputRef\}[^>]*aria-describedby=\{[^}]*scan-entry-error/, 'the scan input must point at its error element');
+  assert.ok(source.includes("setEntryError({ field: 'scan'"), 'scan failures must be tracked as scan-field errors');
+  assert.ok(source.includes("setEntryError({ field: 'qty'"), 'qty failures must be tracked as qty-field errors');
+});
+
+test('keyboard focus returns to the scan input after add, scan error, and sale success (A11Y-06)', () => {
+  const source = readFileSync(new URL('../src/client/screens/KasirScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(source.includes('function refocusScanForNextEntry'), 'a dedicated scan refocus helper must exist');
+  assert.match(source, /function refocusScanForNextEntry[\s\S]*?\.select\(\)/, 'the refocus helper must select the scan contents so the next scan overwrites them');
+  const callSites = source.match(/refocusScanForNextEntry\(\);/g) ?? [];
+  assert.ok(callSites.length >= 4, `scan refocus must cover add success, scan error paths, and sale success; found ${callSites.length} call sites`);
+});

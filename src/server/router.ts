@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
+import { prepareCachedStatement } from '../lib/sqlite-statement-cache.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
 import { requireCapability } from '../identity/authorization.ts';
 import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
@@ -647,7 +648,7 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
           throw new ApiError(401, 'unauthenticated', 'authentication required');
         }
 
-        const credentialState = db.prepare('SELECT must_change_password FROM auth_users WHERE id = ?')
+        const credentialState = prepareCachedStatement(db, 'SELECT must_change_password FROM auth_users WHERE id = ?')
           .get(actor.userId) as { must_change_password: number } | undefined;
         const forcedCredentialChange = credentialState !== undefined && Number(credentialState.must_change_password) === 1;
         const allowedDuringForcedChange = (route.method === 'GET' && route.path === '/api/auth/me')

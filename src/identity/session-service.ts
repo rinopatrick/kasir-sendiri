@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { prepareCachedStatement } from '../lib/sqlite-statement-cache.ts';
 import { getEffectiveAccess } from './authorization.ts';
 import { writeAuditEvent } from './audit.ts';
 import {
@@ -440,7 +441,7 @@ function getSessionByTokenAndDeviceSecret(db: DatabaseSync, sessionToken: string
   if (typeof sessionToken !== 'string' || sessionToken.length === 0 || typeof deviceSecret !== 'string' || deviceSecret.length === 0) {
     return undefined;
   }
-  return db.prepare(`
+  return prepareCachedStatement(db, `
     SELECT
       s.id AS session_id,
       s.auth_version AS session_auth_version,
@@ -476,7 +477,7 @@ function validateSessionRow(row: SessionJoinRow | undefined, nowMs: number): ass
 }
 
 function activeRoleKeys(db: DatabaseSync, userId: string): string[] {
-  const rows = db.prepare(`
+  const rows = prepareCachedStatement(db, `
     SELECT r.key AS key
     FROM auth_user_roles ur
     JOIN auth_roles r ON r.id = ur.role_id
@@ -495,7 +496,7 @@ export function resolveSession(db: DatabaseSync, sessionToken: string, deviceSec
     const policy = sessionPolicyMinutes(db, Number(row.session_is_remote) === 1);
     const nowIso = new Date(nowMs).toISOString();
     const idleExpiresAt = new Date(nowMs + policy.idleMinutes * 60_000).toISOString();
-    const result = db.prepare(`
+    const result = prepareCachedStatement(db, `
       UPDATE auth_sessions
       SET last_seen_at = ?, idle_expires_at = ?
       WHERE id = ? AND revoked_at IS NULL
@@ -562,7 +563,7 @@ export function bumpUserAuthVersion(db: DatabaseSync, userId: string): void {
 
 function getSessionRowById(db: DatabaseSync, sessionId: string): SessionJoinRow | undefined {
   if (typeof sessionId !== 'string' || sessionId.length === 0) return undefined;
-  return db.prepare(`
+  return prepareCachedStatement(db, `
     SELECT
       s.id AS session_id,
       s.auth_version AS session_auth_version,

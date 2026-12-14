@@ -46,3 +46,46 @@ export function trialBalanceCsvRows(report: TrialBalanceCsvReport): CsvRow[] {
     ['TOTAL', '', '', '', report.totals.debitMinor, report.totals.creditMinor, ''],
   ];
 }
+
+interface IncomeStatementRow {
+  accountCode: string;
+  accountName: string;
+  amountMinor: string;
+}
+
+export interface IncomeStatementCsvReport {
+  sections: {
+    revenue: readonly IncomeStatementRow[];
+    contraRevenue: readonly IncomeStatementRow[];
+    expense: readonly IncomeStatementRow[];
+    income: readonly IncomeStatementRow[];
+  };
+  totals: {
+    grossRevenueMinor: string;
+    contraRevenueMinor: string;
+    netRevenueMinor: string;
+    otherIncomeMinor: string;
+    expenseMinor: string;
+    netIncomeMinor: string;
+  };
+}
+
+function incomeRows(label: string, rows: readonly IncomeStatementRow[]): CsvRow[] {
+  return rows.map((row) => [label, row.accountCode, row.accountName, row.amountMinor]);
+}
+
+export function incomeStatementCsvRows(report: IncomeStatementCsvReport): CsvRow[] {
+  return [
+    ['Bagian', 'Kode Akun', 'Nama Akun', 'Nilai (minor)'],
+    ...incomeRows('Pendapatan', report.sections.revenue),
+    ...incomeRows('Pengurang pendapatan', report.sections.contraRevenue),
+    ...incomeRows('Beban', report.sections.expense),
+    ...incomeRows('Pendapatan lain', report.sections.income),
+    ['TOTAL PENDAPATAN BRUTO', '', '', report.totals.grossRevenueMinor],
+    ['TOTAL PENGURANG PENDAPATAN', '', '', report.totals.contraRevenueMinor],
+    ['PENDAPATAN BERSIH', '', '', report.totals.netRevenueMinor],
+    ['TOTAL PENDAPATAN LAIN', '', '', report.totals.otherIncomeMinor],
+    ['TOTAL BEBAN', '', '', report.totals.expenseMinor],
+    ['LABA BERSIH', '', '', report.totals.netIncomeMinor],
+  ];
+}

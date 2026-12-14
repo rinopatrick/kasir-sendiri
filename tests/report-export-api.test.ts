@@ -98,3 +98,34 @@ test('GET /api/accounting/trial-balance/export returns accountant CSV with BOM h
   assert.ok(lines.includes('1000,Kas di Laci / Cash on Hand,asset,debit,0,4000000,-4000000'), lines.join('\n'));
   assert.ok(lines.includes('1200,Persediaan Barang Dagang,asset,debit,4000000,0,4000000'), lines.join('\n'));
 });
+
+test('GET /api/accounting/income-statement/export returns Indonesian sections totals and exact minor values', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); db.close(); });
+  const auth = await ownerAuth(port);
+  seedPurchase(db, auth);
+  const drawer = await callJson(port, 'POST', '/api/drawer/open', {
+    locationId: 1,
+    openingFloatMinor: '10000000',
+    idempotencyKey: 'report-export-open-drawer',
+  }, auth);
+  assert.equal(drawer.status, 201, JSON.stringify(drawer.json));
+  const sale = await callJson(port, 'POST', '/api/sales', {
+    locationId: 1,
+    cashSessionId: drawer.json.sessionId,
+    lines: [{ itemId: 1, qtyExact: '2', unitPriceMinor: '1200000', discountPercentExact: '0' }],
+    payments: [{ channelCode: 'cash', amountMinor: '2400000' }],
+    idempotencyKey: 'report-export-sale',
+  }, auth);
+  assert.equal(sale.status, 201, JSON.stringify(sale.json));
+
+  const response = await callRaw(port, 'GET', '/api/accounting/income-statement/export?from=2026-01-01&to=2026-12-31&locationId=1', auth);
+
+  assert.equal(response.status, 200);
+  assert.deepEqual([...response.body.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+  const lines = response.body.subarray(3).toString('utf8').trimEnd().split('\r\n');
+  assert.equal(lines[0], 'Bagian,Kode Akun,Nama Akun,Nilai (minor)');
+  assert.ok(lines.includes('Pendapatan,4000,Penjualan,2400000'), lines.join('\n'));
+  assert.ok(lines.includes('Beban,5000,Harga Pokok Penjualan / COGS,1600000'), lines.join('\n'));
+  assert.equal(lines.at(-1), 'LABA BERSIH,,,800000');
+});

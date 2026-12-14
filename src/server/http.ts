@@ -102,7 +102,7 @@ import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { opnameRoutes } from './opname-routes.ts';
 import { refundRoutes } from './refund-routes.ts';
 import { fraudRoutes } from './fraud-routes.ts';
-import { csvAttachmentHeaders, csvBinary, trialBalanceCsvRows } from './report-csv.ts';
+import { csvAttachmentHeaders, csvBinary, incomeStatementCsvRows, trialBalanceCsvRows } from './report-csv.ts';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
@@ -2596,6 +2596,13 @@ function handleIncomeStatement(context: RouteContext): unknown {
     incomeStatement(context.db, requireActor(context), reportFilter(context)));
 }
 
+function handleIncomeStatementExport(context: RouteContext): unknown {
+  return operational(context, '/api/accounting/income-statement/export', () => {
+    const report = incomeStatement(context.db, requireActor(context), reportFilter(context));
+    return csvDownload(reportExportFilename('laba-rugi', report.filter.to), incomeStatementCsvRows(report));
+  });
+}
+
 function handleBalanceSheet(context: RouteContext): unknown {
   return operational(context, '/api/accounting/balance-sheet', () =>
     balanceSheet(context.db, requireActor(context), reportFilter(context)));
@@ -2925,6 +2932,7 @@ export function createRouteDefinitions(db: DatabaseSync, options: ServerOptions 
     requiredRouteAlternatives('GET', '/api/accounting/trial-balance/export', 'accounting.journal.read', ['accounting.company.read'], false, handleTrialBalanceExport, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/gl', 'accounting.journal.read', ['accounting.company.read'], false, handleGeneralLedger, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/income-statement', 'accounting.journal.read', ['accounting.company.read'], false, handleIncomeStatement, queryLocationSelector()),
+    requiredRouteAlternatives('GET', '/api/accounting/income-statement/export', 'accounting.journal.read', ['accounting.company.read'], false, handleIncomeStatementExport, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/balance-sheet', 'accounting.journal.read', ['accounting.company.read'], false, handleBalanceSheet, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/cash-flow', 'accounting.journal.read', ['accounting.company.read'], false, handleCashFlowReport, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/drawer-exceptions', 'accounting.reconciliation.read', ['accounting.company.read'], false, handleDrawerVarianceExceptions, queryLocationSelector()),

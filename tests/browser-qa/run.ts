@@ -3,6 +3,7 @@ import { createServer, request as httpRequest, type Server } from 'node:http';
 import { mkdirSync, rmSync, writeFileSync, createWriteStream, existsSync, readFileSync } from 'node:fs';
 import { extname, join, resolve, sep } from 'node:path';
 import { createServer as createTcpServer } from 'node:net';
+import { generateKeyPairSync } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { chooseBrowserExecutable } from './browser-discovery.ts';
@@ -12,6 +13,9 @@ import { knownProductIssues, matchKnownProductIssue, type KnownProductIssue } fr
 import { renderBrowserQaMarkdown } from './report.ts';
 import { activateFraudPolicyVersion, createFraudPolicyVersion } from '../../src/fraud/policy-service.ts';
 import { defaultFraudPolicyInput } from '../../src/fraud/policy.ts';
+import { configureBackupCatalog } from '../../src/backup/catalog.ts';
+import { registerBackupPublicKey } from '../../src/backup/key-management.ts';
+import { provisionProductionBackupSigningKey } from '../../src/backup/production-key-custody.ts';
 import type { ActorContext } from '../../src/identity/types.ts';
 
 interface QaEvent {
@@ -38,6 +42,7 @@ const screenshotRoot = join(artifactRoot, 'screenshots');
 const clientDist = join(artifactRoot, 'client-dist');
 const fixtureDb = join(artifactRoot, 'fixture.db');
 const backupRoot = join(artifactRoot, 'backups');
+const backupCatalogRoot = join(artifactRoot, 'backup-catalog');
 const events: QaEvent[] = [];
 const surfaces: SurfaceResult[] = [];
 const failures: string[] = [];
@@ -70,6 +75,18 @@ async function freePort(): Promise<number> {
   });
 }
 
+async function fixturePort(envName: 'KASIR_QA_API_PORT' | 'KASIR_QA_CLIENT_PORT'): Promise<number> {
+  const configured = process.env[envName];
+  if (configured !== undefined && configured.trim() !== '') {
+    const port = Number(configured);
+    if (!Number.isInteger(port) || port <= 0 || port > 65535) {
+      throw new Error(`${envName} must be an integer between 1 and 65535`);
+    }
+    return port;
+  }
+  return await freePort();
+}
+
 function runClientBuild(): void {
   log('building client fixture bundle');
   const viteBin = resolve(root, 'node_modules/vite/bin/vite.js');
@@ -82,8 +99,13 @@ function runClientBuild(): void {
   if (result.status !== 0) throw new Error(`vite build failed; see ${join(artifactRoot, 'client-build.log')}`);
 }
 
-function startApi(apiPort: number): { child: ChildProcess; ready: Promise<void> } {
-  log(`starting API fixture on 127.0.0.1:${apiPort}`);
+interface ApiFixture {
+  child: ChildProcess;
+  ready: Promise<void>;
+}
+
+function startApi(apiPort: number, generation: number): ApiFixture {
+  log(`starting API fixture generation ${generation} on 127.0.0.1:${apiPort}`);
   const child = spawn(process.execPath, ['src/server/index.ts'], {
     cwd: root,
     env: {
@@ -95,8 +117,8 @@ function startApi(apiPort: number): { child: ChildProcess; ready: Promise<void> 
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  child.stdout?.pipe(createWriteStream(join(artifactRoot, 'api.stdout.log')));
-  child.stderr?.pipe(createWriteStream(join(artifactRoot, 'api.stderr.log')));
+  child.stdout?.pipe(createWriteStream(join(artifactRoot, `api.${generation}.stdout.log`)));
+  child.stderr?.pipe(createWriteStream(join(artifactRoot, `api.${generation}.stderr.log`)));
   const ready = new Promise<void>((resolveReady, rejectReady) => {
     const timeout = AbortSignal.timeout(15000);
     timeout.addEventListener('abort', () => rejectReady(new Error('timed out waiting for API fixture readiness')), { once: true });
@@ -108,6 +130,111 @@ function startApi(apiPort: number): { child: ChildProcess; ready: Promise<void> 
     child.once('exit', (code) => rejectReady(new Error(`API fixture exited before readiness with code ${code}`)));
   });
   return { child, ready };
+}
+
+async function stopApi(api: ApiFixture): Promise<void> {
+  if (api.child.exitCode !== null || api.child.signalCode !== null) return;
+  const exited = new Promise<void>((resolveExit) => {
+    api.child.once('exit', () => resolveExit());
+  });
+  const timeout = AbortSignal.timeout(5000);
+  const timedOut = new Promise<never>((_resolve, reject) => {
+    timeout.addEventListener('abort', () => reject(new Error('timed out waiting for API fixture shutdown')), { once: true });
+  });
+  api.child.kill();
+  await Promise.race([exited, timedOut]);
+}
+
+interface FixtureOwnerRow {
+  userId: string;
+  username: string;
+  displayName: string;
+  sessionId: string;
+  deviceId: string;
+  deviceType: ActorContext['deviceType'];
+  locationId: number | null;
+  authVersion: number;
+  credentialKind: ActorContext['credentialKind'];
+  isRemote: number;
+}
+
+function fixtureOwnerActor(db: DatabaseSync): ActorContext {
+  const row = db.prepare(`
+    SELECT u.id AS userId, u.username, u.display_name AS displayName,
+      s.id AS sessionId, d.id AS deviceId, d.type AS deviceType, d.location_id AS locationId,
+      s.auth_version AS authVersion, s.credential_kind AS credentialKind, s.is_remote AS isRemote
+    FROM auth_users u
+    JOIN auth_user_roles ur ON ur.user_id = u.id
+    JOIN auth_roles r ON r.id = ur.role_id AND r.key = 'owner' AND r.active = 1
+    JOIN auth_sessions s ON s.user_id = u.id
+    JOIN auth_devices d ON d.id = s.device_id
+    WHERE u.username = 'qaowner'
+    ORDER BY s.rowid DESC
+    LIMIT 1
+  `).get() as FixtureOwnerRow | undefined;
+  if (row === undefined) throw new Error('browser QA owner actor row is missing after first-owner setup');
+  return {
+    userId: row.userId,
+    username: row.username,
+    displayName: row.displayName,
+    sessionId: row.sessionId,
+    deviceId: row.deviceId,
+    deviceType: row.deviceType,
+    locationId: row.locationId,
+    roles: ['owner'],
+    isRemote: row.isRemote === 1,
+    authVersion: row.authVersion,
+    credentialKind: row.credentialKind,
+  };
+}
+
+function provisionBackupFixture(): void {
+  if (process.platform !== 'win32') {
+    throw new Error('browser QA backup fixture requires Windows DPAPI key custody; run the browser QA gate on Windows');
+  }
+  mkdirSync(backupCatalogRoot, { recursive: true });
+  const db = new DatabaseSync(fixtureDb);
+  try {
+    const actor = fixtureOwnerActor(db);
+    provisionProductionBackupSigningKey(db, actor, {
+      dataRoot: artifactRoot,
+      ownerDecisionRef: 'BROWSER-QA-FIXTURE-BACKUP-SIGNING',
+    });
+    const recoveryKeys = generateKeyPairSync('rsa', {
+      modulusLength: 3072,
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    registerBackupPublicKey(db, actor, {
+      keyKind: 'recovery',
+      publicKeyPem: recoveryKeys.publicKey,
+      ownerDecisionRef: 'BROWSER-QA-FIXTURE-BACKUP-RECOVERY',
+      custodyCopies: [
+        {
+          copyLabel: 'fixture-copy-a',
+          storageClass: 'offline_usb',
+          custodianLabel: 'fixture owner',
+          separationAssertion: 'Fixture copy A is separate and independent from fixture copy B.',
+        },
+        {
+          copyLabel: 'fixture-copy-b',
+          storageClass: 'offline_usb',
+          custodianLabel: 'fixture lockbox',
+          separationAssertion: 'Fixture copy B is separate and independent from fixture copy A.',
+        },
+      ],
+    });
+    configureBackupCatalog(db, actor, {
+      catalogPath: join(backupCatalogRoot, 'catalog.jsonl'),
+      ownerControlled: true,
+      writeProtected: true,
+      offsiteOrSeparated: true,
+      ownerDecisionRef: 'BROWSER-QA-FIXTURE-BACKUP-CATALOG',
+      ownerApproval: true,
+    });
+  } finally {
+    db.close();
+  }
 }
 
 async function waitForServerListening(server: Server): Promise<void> {
@@ -1015,19 +1142,25 @@ async function main(): Promise<void> {
   rmSync(artifactRoot, { recursive: true, force: true });
   mkdirSync(screenshotRoot, { recursive: true });
   mkdirSync(backupRoot, { recursive: true });
-  const executable = chooseBrowserExecutable();
-  log(`browser executable: ${executable}`);
-  runClientBuild();
-
-  const apiPort = await freePort();
-  const clientPort = await freePort();
-  const api = startApi(apiPort);
+  let executable = 'browser-not-started';
+  let apiPort = 0;
+  let clientPort = 0;
+  let baseUrl = 'http://127.0.0.1:0/';
+  let api: ApiFixture | null = null;
   let clientServer: Server | null = null;
   let browser: Browser | null = null;
   let exitCode = 1;
-  const baseUrl = `http://127.0.0.1:${clientPort}/`;
 
   try {
+    executable = chooseBrowserExecutable();
+    log(`browser executable: ${executable}`);
+    runClientBuild();
+
+    apiPort = await fixturePort('KASIR_QA_API_PORT');
+    clientPort = await fixturePort('KASIR_QA_CLIENT_PORT');
+    if (apiPort === clientPort) throw new Error('browser QA API and client ports must be distinct');
+    baseUrl = `http://127.0.0.1:${clientPort}/`;
+    api = startApi(apiPort, 1);
     await api.ready;
     clientServer = serveClient(clientPort, apiPort);
     await waitForServerListening(clientServer);
@@ -1046,6 +1179,14 @@ async function main(): Promise<void> {
     await page.getByLabel('Nama perangkat').fill('QA browser backoffice');
     await page.getByLabel('ID lokasi').fill('1');
     await page.getByRole('button', { name: 'Buat owner pertama' }).click();
+    await page.getByText('Scan item pertama untuk mulai transaksi.').waitFor({ state: 'visible', timeout: 10000 });
+
+    log('provisioning ephemeral backup control-plane fixture');
+    await stopApi(api);
+    provisionBackupFixture();
+    api = startApi(apiPort, 2);
+    await api.ready;
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByText('Scan item pertama untuk mulai transaksi.').waitFor({ state: 'visible', timeout: 10000 });
 
     // Exact-money fixture: seed a purchase cost layer with non-zero sen so opname
@@ -1154,10 +1295,15 @@ async function main(): Promise<void> {
     fail(error instanceof Error ? error.message : String(error));
     writeFileSync(join(artifactRoot, 'fatal-error.txt'), `${error instanceof Error ? error.stack ?? error.message : String(error)}\n`);
   } finally {
-    writeReport(executable, baseUrl, apiPort, clientPort);
     if (browser !== null) await browser.close().catch(() => undefined);
     if (clientServer !== null) await new Promise((resolveClose) => clientServer?.close(() => resolveClose(undefined)));
-    api.child.kill();
+    try {
+      if (api !== null) await stopApi(api);
+    } catch (error) {
+      exitCode = 1;
+      fail(error instanceof Error ? error.message : String(error));
+    }
+    writeReport(executable, baseUrl, apiPort, clientPort);
   }
   log(failures.length === 0 ? `PASS artifacts: ${artifactRoot}` : `completed with ${failures.length} failure(s); artifacts: ${artifactRoot}`);
   process.exit(exitCode);

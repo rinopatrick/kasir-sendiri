@@ -13,7 +13,7 @@ import {
   type PurchaseSettlementInput,
 } from './accounting/inventory-posting.ts';
 import { assertNoActiveOpnameOverlap } from './opname/conflicts.ts';
-import { parseExactDecimal, roundHalfUpToMinorUnits } from './lib/exact-number.ts';
+import { addExactDecimal, compareExactDecimal, divideExactDecimal, exactDecimalToString, multiplyExactDecimal, parseExactDecimal, roundHalfUpToMinorUnits, subtractExactDecimal, type ExactDecimal } from './lib/exact-number.ts';
 import {
   applyPercentToMoneyMinor,
   formatMoneyMajorDecimalString,
@@ -430,20 +430,51 @@ function auditNegativeStockOverride(
     networkContext: auditContext.networkContext,
   });
 }
-function averageCost(db: DatabaseSync, itemId: number): number {
+interface ExactAverageCostRatio {
+  numerator: bigint;
+  denominator: bigint;
+}
+
+interface LegacyAverageCostEvidence {
+  cost: number;
+  exactCost: ExactAverageCostRatio;
+}
+
+function exactZeroDecimal(): ExactDecimal {
+  return parseExactDecimal(0);
+}
+
+/**
+ * Legacy movement REALs are evidence, not computational authority. Their
+ * shortest round-trip decimal representations are summed exactly so a binary
+ * float artifact cannot hide or fabricate unvalued stock; the returned `cost`
+ * remains the historical REAL projection only for writing the compatibility
+ * column, while `exactCost` is the comparison authority.
+ */
+function averageCostEvidence(db: DatabaseSync, itemId: number): LegacyAverageCostEvidence {
   const valued = db.prepare(`
     SELECT SUM(qty * unit_cost) AS cost_sum, SUM(qty) AS qty_sum
     FROM movements WHERE item_id = ? AND unit_cost IS NOT NULL
   `).get(itemId) as { cost_sum: number | null; qty_sum: number | null };
-  const stock = db.prepare('SELECT COALESCE(SUM(qty), 0) AS qty FROM stock_balance_projection WHERE item_id = ?').get(itemId) as { qty: number };
-  const costedQty = valued.qty_sum ?? 0;
-  if (stock.qty - costedQty > 1e-9) throw new Error('cost unknown: unvalued stock exists');
-  if (valued.cost_sum === null || valued.qty_sum === null || valued.qty_sum <= 0) throw new Error('cost unknown: purchase movement with unit_cost required');
-  return valued.cost_sum / valued.qty_sum;
+  const rows = db.prepare('SELECT qty, unit_cost FROM movements WHERE item_id = ?').all(itemId) as Array<{ qty: number; unit_cost: number | null }>;
+  let stockQty = exactZeroDecimal();
+  let costedQty = exactZeroDecimal();
+  let exactCostSum = exactZeroDecimal();
+  for (const row of rows) {
+    const qty = parseExactDecimal(row.qty);
+    stockQty = addExactDecimal(stockQty, qty);
+    if (row.unit_cost !== null) {
+      costedQty = addExactDecimal(costedQty, qty);
+      exactCostSum = addExactDecimal(exactCostSum, multiplyExactDecimal(qty, parseExactDecimal(row.unit_cost)));
+    }
+  }
+  if (compareExactDecimal(stockQty, costedQty) > 0) throw new Error('cost unknown: unvalued stock exists');
+  if (valued.cost_sum === null || valued.qty_sum === null || valued.qty_sum <= 0 || costedQty.coefficient <= 0n) throw new Error('cost unknown: purchase movement with unit_cost required');
+  return { cost: valued.cost_sum / valued.qty_sum, exactCost: divideExactDecimal(exactCostSum, costedQty) };
 }
-interface ExactAverageCostRatio {
-  numerator: bigint;
-  denominator: bigint;
+
+function averageCost(db: DatabaseSync, itemId: number): number {
+  return averageCostEvidence(db, itemId).cost;
 }
 
 function exactAverageCost(db: DatabaseSync, itemId: number): ExactAverageCostRatio {
@@ -715,13 +746,17 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
     // mint approvals indefinitely — so the exemption is exactly commit-shaped.
     // List-price sales cannot vary their probe point, so they never record
     // probes.
-    const effectivePrice = input.unitPrice * (1 - discountPercent / 100);
+    const effectivePriceExact = multiplyExactDecimal(
+      multiplyExactDecimal(parseExactDecimal(input.unitPrice), subtractExactDecimal(parseExactDecimal(100), parseExactDecimal(discountPercent))),
+      parseExactDecimal('0.01'),
+    );
+    const effectivePriceText = exactDecimalToString(effectivePriceExact);
     const retired = isExactMoneyEm10RetirementComplete(db);
     if (retired && exactValues === undefined) throw new Error('exact sale input required after EM-10 retirement');
     let cost: number;
     let exactCostMinorUnits: bigint | undefined;
     if (isOverride) {
-      recordFloorProbe(db, input.actor.id, input.itemId, exactValues === undefined ? `legacy:${effectivePrice}` : `exact-minor:${exactValues.effectiveUnitPriceMinorUnits.toString(10)}`);
+      recordFloorProbe(db, input.actor.id, input.itemId, exactValues === undefined ? `legacy:${effectivePriceText}` : `exact-minor:${exactValues.effectiveUnitPriceMinorUnits.toString(10)}`);
     }
     if (exactValues !== undefined) {
       const exactCost = exactAverageCost(db, input.itemId);
@@ -733,8 +768,10 @@ export function postSale(db: DatabaseSync, input: SalePosting, policy: PostingPo
         cost = averageCost(db, input.itemId);
       }
     } else {
-      cost = averageCost(db, input.itemId);
-      if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');
+      const legacyCost = averageCostEvidence(db, input.itemId);
+      cost = legacyCost.cost;
+      const scaleDenominator = 10n ** BigInt(effectivePriceExact.scale);
+      if (effectivePriceExact.coefficient * legacyCost.exactCost.denominator < legacyCost.exactCost.numerator * scaleDenominator) throw new Error('effective price below cost');
     }
     const negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, input.qty, policy, input.actor, exactValues?.qtyUnits);
     const movementId = insertMovement(db, {

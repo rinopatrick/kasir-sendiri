@@ -156,39 +156,6 @@
       "createdOn": "2026-12-08"
     },
     {
-      "rule": "no-new-epsilon-authority",
-      "path": "src/posting.ts",
-      "fingerprint": "cc13861f7b04aa7b76cc35f18f37416648dd89ff",
-      "snippet": "if (stock.qty - costedQty > 1e-9) throw new Error('cost unknown: unvalued stock exists');",
-      "owner": "Patrick",
-      "reason": "legacy float posting authority; exact arithmetic cutover owned by slice EM-3, movement rebuild by EM-7",
-      "issue": "EM transitional exact-money migration",
-      "expiresOn": "2027-03-08",
-      "createdOn": "2026-12-08"
-    },
-    {
-      "rule": "no-new-epsilon-authority",
-      "path": "src/posting.ts",
-      "fingerprint": "333d565f787195d650561d73194ee12712d98754",
-      "snippet": "if (effectivePrice + 1e-9 < cost) throw new Error('effective price below cost');",
-      "owner": "Patrick",
-      "reason": "legacy float posting authority; exact arithmetic cutover owned by slice EM-3, movement rebuild by EM-7",
-      "issue": "EM transitional exact-money migration",
-      "expiresOn": "2027-03-08",
-      "createdOn": "2026-12-08"
-    },
-    {
-      "rule": "no-implicit-factor-100",
-      "path": "src/posting.ts",
-      "fingerprint": "d1dc9c6f961290582a9b37f5a6de365c89b320e9",
-      "snippet": "const effectivePrice = input.unitPrice * (1 - discountPercent / 100);",
-      "owner": "Patrick",
-      "reason": "legacy float posting authority; exact arithmetic cutover owned by slice EM-3, movement rebuild by EM-7",
-      "issue": "EM transitional exact-money migration",
-      "expiresOn": "2027-03-08",
-      "createdOn": "2026-12-08"
-    },
-    {
       "rule": "no-new-real-money-column",
       "path": "src/db/exact-money-em7-migration.ts",
       "fingerprint": "6d4ef04a767dfe2ce6ba9cb59070dba52555b019",

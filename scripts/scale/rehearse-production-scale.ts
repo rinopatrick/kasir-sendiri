@@ -14,6 +14,7 @@ import { registerBackupPublicKey } from '../../src/backup/key-management.ts';
 import { configureBackupCatalog } from '../../src/backup/catalog.ts';
 import { createEd25519Signer } from '../../src/backup/signing.ts';
 import type { ActorContext } from '../../src/identity/types.ts';
+import { buildItemSkuLookup, findItemByScan } from '../../src/client/screens/kasir-model.ts';
 import { ensureScaleLocations, seedProductionScale, PRODUCTION_SCALE_PROFILE, type ScaleSeedProfile, type ScaleSeedResult } from './seed-production-scale.ts';
 
 export interface RehearsalThresholds {
@@ -29,6 +30,7 @@ export interface RehearsalThresholds {
 // headroom so the suite catches order-of-magnitude regressions, not machine noise.
 export const REHEARSAL_THRESHOLDS: RehearsalThresholds = Object.freeze({
   benchmarks: Object.freeze({
+    'kasir-scan-search': 10,
     'kasir-bootstrap-catalog': 1_500,
     'piutang-open-items': 400,
     'kartu-stok': 50,
@@ -283,6 +285,37 @@ async function benchmarkEndpoint(
   };
 }
 
+async function benchmarkKasirScanSearch(
+  port: number,
+  headers: Record<string, string>,
+  iterations: number,
+  thresholdMs: number,
+): Promise<BenchmarkMeasurement> {
+  const warm = await timedCall(port, 'GET', '/api/bootstrap', headers);
+  if (warm.status !== 200) throw new Error(`benchmark kasir-scan-search bootstrap failed ${warm.status}: ${warm.text.slice(0, 300)}`);
+  const rawItems = parseJsonObject(warm.text).items;
+  if (!Array.isArray(rawItems) || rawItems.length === 0) throw new Error('benchmark kasir-scan-search requires bootstrap items');
+  const items = rawItems as Parameters<typeof buildItemSkuLookup>[0];
+  const scanNeedle = 'SKU-NOT-PRESENT';
+  const lookupsPerSample = 10_000;
+  const samples: number[] = [];
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    const started = performance.now();
+    const lookup = buildItemSkuLookup(items);
+    for (let index = 0; index < lookupsPerSample; index += 1) findItemByScan(lookup, scanNeedle);
+    samples.push(performance.now() - started);
+  }
+  return {
+    name: 'kasir-scan-search',
+    path: 'client:kasir-scan-search',
+    iterations,
+    ms: sampleStats(samples),
+    rowsOrBytes: items.length,
+    thresholdMs,
+    withinThreshold: percentile([...samples].sort((a, b) => a - b), 0.5) <= thresholdMs,
+  };
+}
+
 export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise<ScaleRehearsalReport> {
   const profile = options.profile ?? PRODUCTION_SCALE_PROFILE;
   const thresholds = options.thresholds ?? REHEARSAL_THRESHOLDS;
@@ -389,6 +422,9 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
 
     const endDate = seedEndDate(profile);
     const benchmarks: BenchmarkMeasurement[] = [];
+    benchmarks.push(await benchmarkKasirScanSearch(
+      port, headers, iterations, thresholds.benchmarks['kasir-scan-search'] ?? Number.POSITIVE_INFINITY,
+    ));
     benchmarks.push(await benchmarkEndpoint(
       port, headers, 'kasir-bootstrap-catalog', '/api/bootstrap', iterations, thresholds.benchmarks['kasir-bootstrap-catalog'] ?? Number.POSITIVE_INFINITY,
       (json) => Array.isArray((json as { items?: unknown[] }).items) ? (json as { items: unknown[] }).items.length : 0,

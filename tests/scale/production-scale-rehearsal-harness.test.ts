@@ -31,7 +31,7 @@ test('rehearsal harness measures read endpoints, backup substrate, and memory be
 
   assert.equal(report.seed.counts.saleDocuments, 300);
   const benchmarkNames = report.benchmarks.map((benchmark) => benchmark.name);
-  for (const required of ['kasir-bootstrap-catalog', 'piutang-open-items', 'kartu-stok', 'report-trial-balance', 'report-income-statement']) {
+  for (const required of ['kasir-scan-search', 'kasir-bootstrap-catalog', 'piutang-open-items', 'kartu-stok', 'report-trial-balance', 'report-income-statement']) {
     assert.ok(benchmarkNames.includes(required), `missing benchmark ${required}`);
   }
   for (const benchmark of report.benchmarks) {

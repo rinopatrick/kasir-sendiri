@@ -19,6 +19,7 @@ import { executeExactMoneyEm10Retirement, isExactMoneyEm10RetirementComplete, ru
 import { validateExactMoneyExecutionArtifacts } from '../src/db/exact-money-precondition-artifacts.ts';
 import { validateExactMoneyCanonicalPreconditions } from '../src/db/exact-money-em8-precondition-artifacts.ts';
 import { applicationVersion } from '../src/lib/app-meta.ts';
+import { exactMoneyEvidenceSigner, exactMoneyEvidenceSigningFingerprint, registerExactMoneyEvidenceSigningKey } from './helpers/exact-money-signing.ts';
 
 const ownerActor = {
   userId: 'em0-owner', username: 'em0-owner', displayName: 'EM0 Fixture Owner', sessionId: 'em0-rehearsal-session',
@@ -43,6 +44,7 @@ function createOperatorFixtureDatabaseFile(path: string, options: { wal?: boolea
   const db = new DatabaseSync(path);
   try {
     db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run('operator-test-installation');
+    registerExactMoneyEvidenceSigningKey(db);
     if (options.wal) db.exec('PRAGMA journal_mode=WAL');
   } finally {
     db.close();
@@ -90,6 +92,7 @@ function generateControlBoundaryEvidence(dbPath: string, dir: string, slice: Exa
     process: 'exact-money-operator-cli',
     executionWindow,
     ownerApproval: { approvedBy: ownerActor.userId, decisionRef: `owner-control-boundary-${slice}` },
+    evidenceSigner: exactMoneyEvidenceSigner(),
     clock: new LogicalClock(Date.now() - 10 * 60_000),
     drillArtifacts: slice === 'em9' || slice === 'em10' ? (binding) => drillPaths(join(dir, `drill-seed-${slice}`), {
       installationId: binding.installationId,
@@ -151,6 +154,7 @@ function runProductionMigrationCli(input: {
   const args = [runnerPath, '--step', input.step, '--db', input.dbPath, '--predecessor-hash', input.predecessorHash];
   if (input.artifactRoot !== undefined) args.push('--artifact-root', input.artifactRoot);
   if (input.actorUserId !== undefined) args.push('--actor-user-id', input.actorUserId);
+  args.push('--trusted-evidence-signing-key-fingerprint', exactMoneyEvidenceSigningFingerprint);
   return spawnSync(process.execPath, args, { encoding: 'utf8' });
 }
 
@@ -582,6 +586,7 @@ test('packaged production migration entrypoint enforces provenance before execut
       '--step', 'em6-migrate',
       '--db', dbPath,
       '--artifact-root', join(dir, 'artifacts-em6'),
+      '--trusted-evidence-signing-key-fingerprint', exactMoneyEvidenceSigningFingerprint,
     ], { encoding: 'utf8' });
     const evidence = generateExactMoneyOperatorEvidence({
       dbPath,
@@ -593,6 +598,7 @@ test('packaged production migration entrypoint enforces provenance before execut
       process: 'exact-money-operator-cli',
       executionWindow: windowNow('production-entrypoint-em6'),
       ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-r8-03-entrypoint' },
+      evidenceSigner: exactMoneyEvidenceSigner(),
       clock: new LogicalClock(Date.now() - 10 * 60_000),
     });
     const version = () => {

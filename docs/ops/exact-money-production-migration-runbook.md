@@ -32,7 +32,7 @@ Tanggal verifikasi workspace: **2026-12-13 UTC**.
 |---|---|
 | Positive-chain production | **PASS** di `docs/reviews/positive-chain-proof-2026-12.md`: 12/12 langkah exit 0 sampai schema `905` dan EM-10 `retired`; report chain lengkap, artifact hash cocok audit anchor, integrity/FK clean. |
 | Adversarial terbaru | **round 12 = NO-GO** di `docs/reviews/adversarial-review-round12-2026-12.md`. Positive-chain blocker round itu sudah dijelaskan sebagai artefak probe/timeout dan kini PASS. Dua design findings tidak berubah: same-host attacker yang dapat menulis database+artifact dapat consistent-forgery setelah drop trigger; artifact/anchor dapat replay pada clone byte-identical. |
-| Threat boundary wajib | Evidence anchor adalah tamper-evidence operasional/deteksi misuse, **bukan** signature anti-forgery terhadap attacker filesystem-host. Clone byte-identical adalah restore/rollback custody sah atau incident, bukan installation independen. |
+| Threat boundary wajib | Evidence anchor produksi disigning Ed25519 dan diverifikasi terhadap `--trusted-evidence-signing-key-fingerprint` dari custody owner; ini menolak trigger-drop consistent forgery selama private key/fingerprint custody tidak dikuasai attacker. Clone byte-identical adalah restore/rollback custody sah atau incident, bukan installation independen. |
 | Syarat owner tersisa | accepted-risk tertulis untuk dua boundary di atas, maintenance window, USB/key-custody rotation, hardware/power drill fisik. Tanpa owner acceptance eksplisit, production verdict tetap NO-GO. |
 
 
@@ -124,7 +124,7 @@ Owner harus menandatangani atau mencatat decision reference yang memuat:
 - acceptance downtime: toko tutup atau tidak menerima transaksi selama window;
 - kriteria abort/rollback sebelum mulai, termasuk writer masih aktif, drill gagal, artifact mismatch, invariant violation, power/environment tidak stabil, atau waktu tidak cukup;
 - aturan bahwa artifact evidence tidak reusable di luar window tersebut;
-- accepted-risk tertulis atas dua boundary adversarial round 12 (`same-host consistent forgery` dan clone replay) bila owner memilih lanjut.
+- accepted-risk tertulis atas dua boundary adversarial round 12 (residual clone replay/custody boundary) bila owner memilih lanjut.
 
 Command pada subbagian ini memakai variabel PowerShell yang didefinisikan persis di bagian 6.1; copy-paste blok variabel itu dulu, lalu kembali ke sini. Setelah adapter dan input EM-8 siap tetapi sebelum evidence pertama, jalankan preflight resmi dari root repo:
 
@@ -502,10 +502,10 @@ Canonical validator memeriksa, antara lain:
 `assertExactMoneyProductionEvidenceProvenance` mewajibkan setiap artifact reference ada dan setiap file artifact membawa metadata generator produksi. Threat model metadata ini terbatas:
 
 - ia mencegah test helper, fixture, atau copy artifact tanpa provenance dipakai tidak sengaja;
-- ia **bukan** signature anti-forgery dan tidak membuktikan artifact tidak dapat dimodifikasi oleh orang yang menguasai mesin;
+- metadata generator tetap bukan signature; anti-forgery root adalah Ed25519 signature pada canonical audit-anchor payload plus fingerprint operator dari custody eksternal;
 - trust integrity artifact berasal dari database-durable audit anchor yang dibuat evidence CLI sebelum migration: anchor mencatat execution window yang direkam operator, migration actor/owner approver, owner decision reference, backup/restore drill binding, dan hash setiap file artifact. Migration CLI membandingkan seluruh artifact root terhadap anchor itu dan menolak perbedaan satu byte pun;
 - owner/window binding tidak lagi circular karena actor harus owner aktif pada registry database dan window artifact harus sama dengan window pada anchor database, bukan sekadar konsisten di dalam artifact root;
-- boundary ini menangkap misuse, accidental edit, dan artifact forgery setelah sealing, tetapi tetap bukan anti-forgery proof terhadap attacker yang sudah menguasai host dan dapat menulis artifact sekaligus database/audit sebelum migration atau melakukan offline binary editing secara konsisten;
+- boundary ini menangkap misuse, accidental edit, dan artifact forgery setelah sealing, tetapi menolak trigger-drop consistent forgery yang menulis artifact sekaligus database/audit selama attacker tidak menguasai owner-held signing private key, fingerprint custody, invocation operator, atau external catalog; offline binary substitution terhadap seluruh custody evidence tetap di luar klaim;
 - anchor berada di dalam database installation itu sendiri, sehingga clone byte-identical database membawa anchor yang sama. Artifact evidence bukan replay protection global lintas clone; clone harus diperlakukan sebagai restore/rollback custody yang sah atau incident, bukan sebagai installation berbeda.
 
 Karena itu mengedit artifact secara manual tetap pemalsuan evidence walau file masih dapat dibaca JSON; file hasil edit akan ditolak karena tidak cocok dengan manifest anchor durable.

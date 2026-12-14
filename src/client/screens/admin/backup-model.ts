@@ -1,3 +1,23 @@
+export type BackupManualReadiness = 'pending' | 'ready' | 'blocked';
+
+export function backupManualReadiness(status: { manualBackupBlocker?: string | null } | null | undefined): BackupManualReadiness {
+  if (status?.manualBackupBlocker === undefined) return 'pending';
+  return status.manualBackupBlocker === null ? 'ready' : 'blocked';
+}
+
+export function backupManualBlockerMessage(blocker: string | null | undefined): string | null {
+  if (blocker == null) return null;
+  if (blocker === 'backup_signing_key_unavailable') {
+    return 'Kunci penandatanganan backup produksi belum dikonfigurasi. Endpoint sengaja fail-closed; pemilik toko perlu menyelesaikan provisioning key custody sebelum backup dibuat.';
+  }
+  return 'Dependensi protected backup belum siap. Endpoint sengaja fail-closed; periksa konfigurasi backup produksi sebelum mencoba lagi.';
+}
+
+export function backupPlaintextCopyBlockerMessage(formatVersion: number | null | undefined): string | null {
+  if (formatVersion !== 2) return null;
+  return 'Salinan plaintext lokal tidak tersedia untuk backup protected v2. Paket backup sudah terenkripsi dan bertanda tangan; penyalinan protected ke media lain belum diaktifkan.';
+}
+
 export function backupCopyDestinationError(rawValue: string): string | null {
   const value = rawValue.trim();
   if (value === '') return 'Folder tujuan salinan wajib diisi.';

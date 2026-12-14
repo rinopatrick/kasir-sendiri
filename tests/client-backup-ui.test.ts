@@ -16,6 +16,33 @@ function source(path: string): string {
   return readFileSync(new URL(`../src/client/${path}`, import.meta.url), 'utf8');
 }
 
+test('backup manual readiness blocks the action until signing-key dependency state is known and explains fail-closed posture', async () => {
+  const { backupManualBlockerMessage, backupManualReadiness } = await import('../src/client/screens/admin/backup-model.ts');
+  assert.equal(backupManualReadiness(undefined), 'pending');
+  assert.equal(backupManualReadiness({}), 'pending');
+  assert.equal(backupManualReadiness({ manualBackupBlocker: null }), 'ready');
+  assert.equal(backupManualReadiness({ manualBackupBlocker: 'backup_signing_key_unavailable' }), 'blocked');
+
+  const message = backupManualBlockerMessage('backup_signing_key_unavailable');
+  assert.match(message ?? '', /kunci penandatanganan backup produksi belum dikonfigurasi/i);
+  assert.match(message ?? '', /fail-closed/);
+  assert.match(message ?? '', /provisioning key custody/i);
+  assert.doesNotMatch(message ?? '', /input belum valid/i);
+  assert.equal(backupManualBlockerMessage(null), null);
+});
+
+test('protected v2 backups explain that plaintext local copies are retired', async () => {
+  const { backupPlaintextCopyBlockerMessage } = await import('../src/client/screens/admin/backup-model.ts');
+  assert.equal(backupPlaintextCopyBlockerMessage(1), null);
+  assert.equal(backupPlaintextCopyBlockerMessage(null), null);
+  const message = backupPlaintextCopyBlockerMessage(2);
+  assert.match(message ?? '', /plaintext/i);
+  assert.match(message ?? '', /protected v2/i);
+  assert.match(message ?? '', /terenkripsi/i);
+  assert.match(message ?? '', /bertanda tangan/i);
+  assert.match(message ?? '', /belum diaktifkan/i);
+});
+
 test('backup client API uses exact local-only operator routes and CSRF for mutations', async () => {
   const { createBackup, listBackups, runBackupDrill, verifyBackupSnapshot } = await import('../src/client/backup-api.ts');
   const calls: Array<{ path: string; init?: RequestInit }> = [];
@@ -79,9 +106,28 @@ test('backup screen declares fail-closed warning states actions and accessible r
   assert.doesNotMatch(screen, /productionRestoreActive:\s*true|restore produksi sekarang|Aktifkan restore/i);
 });
 
+test('backup screen disables manual creation until readiness is known and explains signing-key blockage upfront', () => {
+  const screen = source('screens/admin/BackupScreen.tsx');
+  assert.match(screen, /backupManualReadiness/);
+  assert.match(screen, /backupManualBlockerMessage/);
+  assert.match(screen, /manualBackupReadiness !== 'ready'/);
+  assert.match(screen, /aria-describedby/);
+  assert.match(screen, /id="backup-manual-blocker"/);
+});
+
+test('backup screen disables plaintext copy controls for protected v2 backups with an upfront explanation', () => {
+  const screen = source('screens/admin/BackupScreen.tsx');
+  assert.match(screen, /manifestFormatVersion/);
+  assert.match(screen, /backupPlaintextCopyBlockerMessage/);
+  assert.match(screen, /plaintextCopyBlocker !== null/);
+  assert.match(screen, /backup-copy-blocker-/);
+  assert.match(screen, /paket protected v2 yang terenkripsi dan bertanda tangan/);
+  assert.doesNotMatch(screen, /Semua byte tetap plaintext SQLite/);
+});
+
 test('backup stylesheet follows dense admin system and responsive wrapping without decorative slop', () => {
   const css = readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
-  for (const selector of ['.backup-warning', '.backup-actions', '.backup-copy-list', '.backup-metadata']) assert.ok(css.includes(selector), selector);
+  for (const selector of ['.backup-warning', '.backup-actions', '.backup-copy-list', '.backup-metadata', '.backup-copy-form input:disabled']) assert.ok(css.includes(selector), selector);
   assert.match(css, /@media\s*\(max-width:\s*760px\)[\s\S]*\.backup-actions/);
   assert.doesNotMatch(css, /\.backup-[^{]+\{[^}]*(linear-gradient|box-shadow|border-radius:\s*(?:1[6-9]|[2-9][0-9])px)/);
 });

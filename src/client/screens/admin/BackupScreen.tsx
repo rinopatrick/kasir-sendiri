@@ -7,12 +7,13 @@ import {
   verifyBackupCopy,
   verifyBackupSnapshot,
   type BackupInventoryRecord,
+  type BackupOperationalStatus,
   type BackupVerificationRecord,
 } from '../../backup-api.ts';
 import { hasPermission, humanizeApiError } from '../../auth.ts';
 import { formatDateTime } from '../../format.ts';
 import type { AuthMe } from '../../types.ts';
-import { backupCopyDestinationError, backupVerificationMessage, formatBackupBytes } from './backup-model.ts';
+import { backupCopyDestinationError, backupManualBlockerMessage, backupManualReadiness, backupPlaintextCopyBlockerMessage, backupVerificationMessage, formatBackupBytes } from './backup-model.ts';
 
 type BusyAction = 'load' | 'create' | `verify:${string}` | `copy:${string}` | `verify-copy:${string}` | `drill:${string}` | null;
 
@@ -43,8 +44,44 @@ function BackupCopies({ backup, me, busyAction, onVerifyCopy }: {
   </ul>;
 }
 
+function BackupCopyForm({ backup, busyAction, destinationRoot, validationError, onDestinationChange, onSubmit }: {
+  backup: BackupInventoryRecord;
+  busyAction: BusyAction;
+  destinationRoot: string;
+  validationError: string | null;
+  onDestinationChange: (value: string) => void;
+  onSubmit: (backup: BackupInventoryRecord) => Promise<void>;
+}) {
+  const plaintextCopyBlocker = backupPlaintextCopyBlockerMessage(backup.manifestFormatVersion);
+  const blockerId = `backup-copy-blocker-${backup.id}`;
+  return <form className="backup-copy-form" onSubmit={(event) => {
+    event.preventDefault();
+    if (plaintextCopyBlocker === null) void onSubmit(backup);
+  }}>
+    <label htmlFor={`backup-copy-${backup.id}`}>Folder tujuan salinan lokal</label>
+    <input
+      id={`backup-copy-${backup.id}`}
+      value={destinationRoot}
+      autoComplete="off"
+      placeholder="contoh: D:\backup-kasir"
+      disabled={plaintextCopyBlocker !== null}
+      aria-describedby={plaintextCopyBlocker === null ? undefined : blockerId}
+      onChange={(event) => onDestinationChange(event.target.value)}
+    />
+    <button
+      type="submit"
+      disabled={busyAction !== null || plaintextCopyBlocker !== null}
+      aria-describedby={plaintextCopyBlocker === null ? undefined : blockerId}
+    >{busyAction === `copy:${backup.id}` ? 'Menyalin…' : 'Buat salinan lokal'}</button>
+    {plaintextCopyBlocker !== null && <p className="field-help" id={blockerId}>{plaintextCopyBlocker}</p>}
+    {validationError && <p className="error-banner" role="alert">{validationError}</p>}
+    {plaintextCopyBlocker === null && <p className="field-help">Hanya path absolut lokal. Path jaringan/UNC ditolak server.</p>}
+  </form>;
+}
+
 export function BackupScreen({ me }: { me: AuthMe }) {
   const [backups, setBackups] = useState<BackupInventoryRecord[]>([]);
+  const [operationalStatus, setOperationalStatus] = useState<BackupOperationalStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
   const [error, setError] = useState<string | null>(null);
@@ -61,6 +98,7 @@ export function BackupScreen({ me }: { me: AuthMe }) {
       const response = await listBackups();
       if (generationRef.current !== generation) return;
       setBackups(response.backups);
+      setOperationalStatus(response.operationalStatus);
       setError(null);
     } catch (loadError) {
       if (generationRef.current !== generation) return;
@@ -104,14 +142,26 @@ export function BackupScreen({ me }: { me: AuthMe }) {
     }, 'Gagal membuat salinan lokal ter-track.');
   }
 
+  const manualBackupReadiness = backupManualReadiness(operationalStatus);
+  const manualBackupBlocker = operationalStatus?.manualBackupBlocker ?? null;
+  const manualBlockerMessage = backupManualBlockerMessage(manualBackupBlocker);
+
   return <section className="module-screen admin-screen backup-screen">
     <h1>Backup</h1>
-    <p className="admin-copy">Inventaris backup manual lokal dan evidence verifikasi. Semua byte tetap plaintext SQLite pada media lokal karena keputusan enkripsi/key custody owner masih terbuka; layar ini tidak menyalin data keluar perangkat.</p>
+    <p className="admin-copy">Inventaris backup manual lokal dan evidence verifikasi. Backup baru memakai paket protected v2 yang terenkripsi dan bertanda tangan. Snapshot plaintext internal tetap berada di media lokal dan tidak ditawarkan sebagai salinan operator.</p>
     <div className="backup-warning" role="alert">
       <strong>Restore produksi belum aktif.</strong> Surface ini fail-closed dan hanya untuk backup manual, inventaris, verifikasi snapshot/salinan, serta uji restore file non-produksi. Tidak ada aktivasi, replay/merge, cloud, scheduler, atau restore produksi.
     </div>
+    {manualBlockerMessage !== null && <div className="backup-warning" role="status" id="backup-manual-blocker">
+      <strong>Backup manual belum tersedia.</strong> {manualBlockerMessage}
+    </div>}
     <div className="admin-button-row">
-      {hasPermission(me, 'backup.create') && <button type="button" disabled={busyAction !== null} onClick={() => void runMutation('create', () => createBackup(me.csrfToken), 'Gagal membuat backup manual.')}>
+      {hasPermission(me, 'backup.create') && <button
+        type="button"
+        disabled={busyAction !== null || manualBackupReadiness !== 'ready'}
+        aria-describedby={manualBlockerMessage === null ? undefined : 'backup-manual-blocker'}
+        onClick={() => void runMutation('create', () => createBackup(me.csrfToken), 'Gagal membuat backup manual.')}
+      >
         {busyAction === 'create' ? 'Membuat backup…' : 'Buat backup manual'}
       </button>}
       <button type="button" className="secondary-action" disabled={busyAction !== null || loading} onClick={() => void load()}>Muat ulang</button>
@@ -143,22 +193,14 @@ export function BackupScreen({ me }: { me: AuthMe }) {
             {hasPermission(me, 'backup.drill') && <button type="button" className="secondary-action" disabled={busyAction !== null} onClick={() => void runMutation(`drill:${backup.id}`, () => runBackupDrill(backup.id, me.csrfToken), 'Gagal menjalankan uji restore file non-produksi.')}>
               {busyAction === `drill:${backup.id}` ? 'Menguji…' : 'Uji restore file non-produksi'}
             </button>}
-            {hasPermission(me, 'backup.copy') && <form className="backup-copy-form" onSubmit={(event) => {
-              event.preventDefault();
-              void submitCopy(backup);
-            }}>
-              <label htmlFor={`backup-copy-${backup.id}`}>Folder tujuan salinan lokal</label>
-              <input
-                id={`backup-copy-${backup.id}`}
-                value={copyRoots[backup.id] ?? ''}
-                autoComplete="off"
-                placeholder="contoh: D:\backup-kasir"
-                onChange={(event) => setCopyRoots((current) => ({ ...current, [backup.id]: event.target.value }))}
-              />
-              <button type="submit" disabled={busyAction !== null}>{busyAction === `copy:${backup.id}` ? 'Menyalin…' : 'Buat salinan lokal'}</button>
-              {copyErrors[backup.id] && <p className="error-banner" role="alert">{copyErrors[backup.id]}</p>}
-              <p className="field-help">Hanya path absolut lokal. Path jaringan/UNC ditolak server.</p>
-            </form>}
+            {hasPermission(me, 'backup.copy') && <BackupCopyForm
+              backup={backup}
+              busyAction={busyAction}
+              destinationRoot={copyRoots[backup.id] ?? ''}
+              validationError={copyErrors[backup.id] ?? null}
+              onDestinationChange={(value) => setCopyRoots((current) => ({ ...current, [backup.id]: value }))}
+              onSubmit={submitCopy}
+            />}
           </div>
         </td>
       </tr>)}</tbody>

@@ -273,6 +273,8 @@ export function humanizeApiError(error: unknown, fallback = 'Terjadi kesalahan. 
       return `Approval ini sudah dipakai. Minta approval baru bila aksi harus diulang. ${draftNote}`;
     case 'remote_path_refused':
       return 'Path jaringan/remote ditolak. Backup hanya boleh memakai media lokal.';
+    case 'backup_signing_key_unavailable':
+      return 'Backup manual tidak dapat dibuat karena kunci penandatanganan backup produksi belum dikonfigurasi. Endpoint sengaja fail-closed; selesaikan provisioning key custody, lalu coba lagi.';
     case 'validation':
     case 'invalid_request':
       return validationMessage(error.message);

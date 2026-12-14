@@ -93,8 +93,16 @@ async function protectedFixture(t: test.TestContext, injectDependencies: boolean
 
 test('operator API without protected key injection fails closed and creates no plaintext v1 backup', async (t) => {
   const { db, port, auth } = await protectedFixture(t, false);
+  const listed = await call(port, 'GET', '/api/backups', undefined, auth);
+  assert.equal(listed.status, 200, JSON.stringify(listed.json));
+  assert.equal(listed.json.operationalStatus.protectedSigningKeyAvailable, false);
+  assert.equal(listed.json.operationalStatus.manualBackupBlocker, 'backup_signing_key_unavailable');
+  assert.equal(JSON.stringify(listed.json).includes('PRIVATE KEY'), false);
+
   const created = await call(port, 'POST', '/api/backups', {}, auth);
-  assert.notEqual(created.status, 201);
+  assert.equal(created.status, 400, JSON.stringify(created.json));
+  assert.equal(created.json.code, 'backup_signing_key_unavailable');
+  assert.equal(created.json.error, 'protected backup signing key dependency is not configured; plaintext backup fallback is retired');
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM backup_inventory').get() as { count: number }).count, 0);
 });
 
@@ -102,6 +110,8 @@ test('operator API create verify and drill use only the protected signed encrypt
   const { db, port, auth } = await protectedFixture(t, true);
   const created = await call(port, 'POST', '/api/backups', {}, auth);
   assert.equal(created.status, 201, JSON.stringify(created.json));
+  assert.equal(created.json.operationalStatus.protectedSigningKeyAvailable, true);
+  assert.equal(created.json.operationalStatus.manualBackupBlocker, null);
   const backup = created.json.backup;
   const manifest = JSON.parse(backup.manifestJson) as { formatVersion: number; backupSequence: number; payloadSha256?: string };
   assert.equal(manifest.formatVersion, 2);

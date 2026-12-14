@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
+import { writeAuditEvent } from '../identity/audit.ts';
 import { canonicalJson } from '../lib/canonical-json.ts';
 import { buildExactMoneySemanticSnapshot } from '../lib/exact-money-semantic-snapshot.ts';
 import { sha256Canonical } from './exact-money-conversion.ts';
+import { exactMoneyDatabaseFileInstance, type ExactMoneyDatabaseFileInstance } from './exact-money-database-file-instance.ts';
 
 export interface ExactMoneyArtifactReference { readonly path: string; readonly sha256: string }
 export interface ExactMoneyExecutionWindow { readonly id: string; readonly startedAt: string; readonly endsAt: string }
@@ -21,6 +23,8 @@ type Row = Record<string, unknown>;
 type Kind = 'semantic_snapshot'|'maintenance_window_attestation'|'stopped_process_list'|'two_process_writer_rehearsal'|'continuity_procedure'|'owner_downtime_acceptance'|'serial_integration_lock'|'sale_split_owner_corrections';
 const MAX_ARTIFACT_BYTES = 1024 * 1024;
 const MAX_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const EXACT_MONEY_EVIDENCE_CONSUMPTION_ACTION = 'exact-money.evidence_artifact.consume' as const;
+export const EXACT_MONEY_EVIDENCE_CONSUMPTION_OBJECT_TYPE = 'exact_money_evidence_artifact' as const;
 
 function bad(message: string): never { throw new Error(`EM-7 precondition evidence failed: ${message}`); }
 function obj(value: unknown, label: string): Row {
@@ -67,6 +71,77 @@ interface Binding {
   start:number; end:number; drillMs:number; nowMs:number;
 }
 
+function currentDatabaseFileInstance(db: DatabaseSync): ExactMoneyDatabaseFileInstance | null {
+  const row = db.prepare("SELECT file FROM pragma_database_list WHERE name='main'").get() as { file?: string } | undefined;
+  if (typeof row?.file !== 'string' || row.file.length === 0) return null;
+  return exactMoneyDatabaseFileInstance(resolve(row.file));
+}
+
+function artifactConsumptionManifest(artifacts: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [field, value] of Object.entries(obj(artifacts, 'artifact consumption manifest'))) {
+    if (value === undefined) continue;
+    const reference = obj(value, `artifact ${field} consumption reference`);
+    const sha256 = reference.sha256;
+    if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(sha256)) bad(`artifact ${field} consumption reference hash must be lowercase sha256 hex`);
+    out[field] = sha256;
+  }
+  return out;
+}
+
+function consumeExactMoneyArtifactEvidence(db: DatabaseSync, input: {
+  readonly actor: string;
+  readonly installationId: string;
+  readonly schemaVersion: number;
+  readonly backupId: string;
+  readonly artifacts: unknown;
+}): void {
+  const artifactHashes = artifactConsumptionManifest(input.artifacts);
+  const databaseFileInstance = currentDatabaseFileInstance(db);
+  const consumptionKey = sha256Canonical({
+    formatVersion: 1,
+    installationId: input.installationId,
+    schemaVersion: input.schemaVersion,
+    backupId: input.backupId,
+    artifactHashes,
+  });
+  const rows = db.prepare(`SELECT id, after_json FROM audit_events
+    WHERE action=? AND object_type=? AND object_id=? AND outcome='success' ORDER BY id ASC LIMIT 2`).all(
+    EXACT_MONEY_EVIDENCE_CONSUMPTION_ACTION,
+    EXACT_MONEY_EVIDENCE_CONSUMPTION_OBJECT_TYPE,
+    consumptionKey,
+  ) as Array<{ id: number; after_json: string | null }>;
+  if (rows.length > 1) bad('multiple artifact consumption markers exist for the same evidence artifact');
+  if (rows.length === 1) {
+    let payload: unknown;
+    try { payload = JSON.parse(rows[0]!.after_json ?? ''); } catch { bad('artifact evidence consumption marker is malformed; refusing artifact reuse'); }
+    const marker = obj(payload, 'artifact evidence consumption marker payload');
+    if (marker.formatVersion !== 1 || marker.consumptionKey !== consumptionKey || marker.installationId !== input.installationId || !('databaseFileInstance' in marker)) {
+      bad('artifact evidence consumption marker conflicts with this installation or evidence artifact');
+    }
+    if (canonicalJson(marker.databaseFileInstance) !== canonicalJson(databaseFileInstance)) {
+      bad('artifact evidence has already been consumed by a different database file instance');
+    }
+    bad('artifact evidence has already been consumed as single-use evidence');
+  }
+  if (!db.isTransaction) bad('artifact consumption must be atomic with the migration transaction');
+  writeAuditEvent(db, {
+    actor: { userId: input.actor },
+    action: EXACT_MONEY_EVIDENCE_CONSUMPTION_ACTION,
+    objectType: EXACT_MONEY_EVIDENCE_CONSUMPTION_OBJECT_TYPE,
+    objectId: consumptionKey,
+    outcome: 'success',
+    after: {
+      formatVersion: 1,
+      consumptionKey,
+      installationId: input.installationId,
+      schemaVersion: input.schemaVersion,
+      backupId: input.backupId,
+      databaseFileInstance,
+    },
+  });
+}
+
 function artifact(reference: ExactMoneyArtifactReference|undefined, kind: Kind, b: Binding): {hash:string;body:Row} {
   if (reference === undefined) bad(`artifact ${kind} is required`);
   if (!isAbsolute(reference.path)) bad(`artifact ${kind} path must be absolute`);
@@ -108,6 +183,7 @@ export function validateExactMoneyExecutionArtifacts(db: DatabaseSync, input: {
     readonly serialIntegrationLock?:ExactMoneyArtifactReference; readonly saleSplitOwnerCorrections?:ExactMoneyArtifactReference;
   };
   readonly em6ReportHash?:string;
+  readonly consumeArtifact?:boolean;
 }): ValidatedExactMoneyExecutionArtifacts {
   if (!input.executionWindow?.id?.trim()) bad('executionWindow.id is required');
   const start = time(input.executionWindow.startedAt, 'executionWindow.startedAt');
@@ -122,6 +198,7 @@ export function validateExactMoneyExecutionArtifacts(db: DatabaseSync, input: {
   inside(drillMs, w, 'restore drill verified_at');
   if (drillMs < backupMs) bad('restore drill is not fresh for the verified backup');
   assertActiveOwner(db, input.actor, 'migration actor');
+  if (input.consumeArtifact === true) consumeExactMoneyArtifactEvidence(db, input);
   const b: Binding = {...input, start, end, drillMs, nowMs};
   const semantic = artifact(input.artifacts?.semanticSnapshot, 'semantic_snapshot', b);
   const maintenance = artifact(input.artifacts?.maintenanceWindowAttestation, 'maintenance_window_attestation', b);

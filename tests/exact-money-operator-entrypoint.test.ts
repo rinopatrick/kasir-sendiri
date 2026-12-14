@@ -678,14 +678,14 @@ test('packaged EM-9 control DDL fails closed without the production evidence bou
     writeFileSync(ownerAcceptancePath, `${JSON.stringify(ownerAcceptance, null, 2)}\n`, 'utf8');
     const substitutedResult = runProductionMigrationCli({
       step: 'em9-control-ddl',
-      dbPath: substituted.dbPath,
+      dbPath: seed.dbPath,
       artifactRoot: substituted.artifactRoot,
       predecessorHash: seed.em8ReportHash,
       actorUserId: ownerActor.userId,
     });
     assert.notEqual(substitutedResult.status, 0, substitutedResult.stdout + substitutedResult.stderr);
     assert.match(substitutedResult.stderr, /predecessor evidence|committed|report|trust anchor|trusted manifest/i);
-    assert.equal(schemaVersionOf(substituted.dbPath), 903, 'substituted predecessor evidence must stop before EM-9 control DDL');
+    assert.equal(schemaVersionOf(seed.dbPath), 903, 'substituted predecessor evidence must stop before EM-9 control DDL');
 
     const mismatchedActor = copyControlFixture(seed, join(dir, 'mismatched-actor'));
     const mismatchedResult = runProductionMigrationCli({
@@ -721,27 +721,26 @@ test('packaged control DDL accepts owner-bound predecessor evidence and rejects 
   const dir = mkdtempSync(join(tmpdir(), 'kasir-control-ddl-positive-'));
   try {
     const seed = prepareEm9ControlSeed(join(dir, 'seed'));
-    const positiveEm9 = copyControlFixture(seed, join(dir, 'positive-em9'));
     const acceptedEm9 = runProductionMigrationCli({
       step: 'em9-control-ddl',
-      dbPath: positiveEm9.dbPath,
-      artifactRoot: positiveEm9.artifactRoot,
+      dbPath: seed.dbPath,
+      artifactRoot: seed.artifactRoot,
       predecessorHash: seed.em8ReportHash,
       actorUserId: ownerActor.userId,
     });
     assert.equal(acceptedEm9.status, 0, acceptedEm9.stdout + acceptedEm9.stderr);
     assert.match(acceptedEm9.stdout, /"controlState": "em9-dormant-created"/);
-    assert.equal(schemaVersionOf(positiveEm9.dbPath), 904);
+    assert.equal(schemaVersionOf(seed.dbPath), 904);
 
     const em9EvidenceDir = join(dir, 'em9-evidence');
-    const em9Evidence = generateControlBoundaryEvidence(positiveEm9.dbPath, em9EvidenceDir, 'em9');
-    const em9ActivationReportHash = withProductionDatabase(positiveEm9.dbPath, (db) => activateExactMoneyAuthority(db, {
+    const em9Evidence = generateControlBoundaryEvidence(seed.dbPath, em9EvidenceDir, 'em9');
+    const em9ActivationReportHash = withProductionDatabase(seed.dbPath, (db) => activateExactMoneyAuthority(db, {
       actor: ownerActor.userId,
       process: 'exact-money-production-migration-cli',
       preconditions: { ...em9Evidence.evidence, em8ReportHash: seed.em8ReportHash },
     }).checksum);
     const em10Seed = {
-      dbPath: positiveEm9.dbPath,
+      dbPath: seed.dbPath,
       artifactRoot: dirname(em9Evidence.evidence.artifacts.semanticSnapshot.path),
     };
     assert.equal(schemaVersionOf(em10Seed.dbPath), 904);
@@ -759,32 +758,29 @@ test('packaged control DDL accepts owner-bound predecessor evidence and rejects 
 
     const wrongPackageDir = join(dir, 'em10-wrong-package');
     mkdirSync(wrongPackageDir, { recursive: true });
-    const wrongPackageDb = join(wrongPackageDir, 'production.sqlite');
     const wrongPackageArtifacts = join(wrongPackageDir, 'artifacts');
-    copyFileSync(em10Seed.dbPath, wrongPackageDb);
     cpSync(seed.artifactRoot, wrongPackageArtifacts, { recursive: true });
     const wrongPackageResult = runProductionMigrationCli({
       step: 'em10-control-ddl',
-      dbPath: wrongPackageDb,
+      dbPath: em10Seed.dbPath,
       artifactRoot: wrongPackageArtifacts,
       predecessorHash: em9ActivationReportHash,
       actorUserId: ownerActor.userId,
     });
     assert.notEqual(wrongPackageResult.status, 0, wrongPackageResult.stdout + wrongPackageResult.stderr);
     assert.match(wrongPackageResult.stderr, /EM-9 activation evidence|artifact package|schema 904/i);
-    assert.equal(schemaVersionOf(wrongPackageDb), 904, 'the wrong predecessor artifact package must stop before EM-10 control DDL');
+    assert.equal(schemaVersionOf(em10Seed.dbPath), 904, 'the wrong predecessor artifact package must stop before EM-10 control DDL');
 
-    const positiveEm10 = copyControlFixture(em10Seed, join(dir, 'positive-em10'));
     const acceptedEm10 = runProductionMigrationCli({
       step: 'em10-control-ddl',
-      dbPath: positiveEm10.dbPath,
-      artifactRoot: positiveEm10.artifactRoot,
+      dbPath: em10Seed.dbPath,
+      artifactRoot: em10Seed.artifactRoot,
       predecessorHash: em9ActivationReportHash,
       actorUserId: ownerActor.userId,
     });
     assert.equal(acceptedEm10.status, 0, acceptedEm10.stdout + acceptedEm10.stderr);
     assert.match(acceptedEm10.stdout, /"controlState": "em10-dormant-created"/);
-    assert.equal(schemaVersionOf(positiveEm10.dbPath), 905);
+    assert.equal(schemaVersionOf(em10Seed.dbPath), 905);
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
   }

@@ -678,14 +678,14 @@ test('packaged EM-9 control DDL fails closed without the production evidence bou
     writeFileSync(ownerAcceptancePath, `${JSON.stringify(ownerAcceptance, null, 2)}\n`, 'utf8');
     const substitutedResult = runProductionMigrationCli({
       step: 'em9-control-ddl',
-      dbPath: substituted.dbPath,
+      dbPath: seed.dbPath,
       artifactRoot: substituted.artifactRoot,
       predecessorHash: seed.em8ReportHash,
       actorUserId: ownerActor.userId,
     });
     assert.notEqual(substitutedResult.status, 0, substitutedResult.stdout + substitutedResult.stderr);
     assert.match(substitutedResult.stderr, /predecessor evidence|committed|report|trust anchor|trusted manifest/i);
-    assert.equal(schemaVersionOf(substituted.dbPath), 903, 'substituted predecessor evidence must stop before EM-9 control DDL');
+    assert.equal(schemaVersionOf(seed.dbPath), 903, 'substituted predecessor evidence must stop before EM-9 control DDL');
 
     const mismatchedActor = copyControlFixture(seed, join(dir, 'mismatched-actor'));
     const mismatchedResult = runProductionMigrationCli({

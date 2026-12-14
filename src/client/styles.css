@@ -122,6 +122,7 @@
 .backup-copy-form{display:grid;gap:5px;width:min(100%,330px);border-top:1px solid #d3cdc1;padding-top:7px}
 .backup-copy-form label{font-weight:650}
 .backup-copy-form input{width:100%;border:1px solid #77705f;background:#fffdf8;padding:6px 8px;min-height:32px}
+.backup-copy-form input:disabled{background:#e9e5dc;color:#59534a}
 .backup-copy-form .error-banner{font-weight:500}
 .backup-copy-list{list-style:none;margin:0;padding:0;display:grid;gap:7px;min-width:230px}
 .backup-copy-list li{display:grid;gap:5px;border-bottom:1px solid #d3cdc1;padding-bottom:7px}

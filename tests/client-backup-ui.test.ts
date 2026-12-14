@@ -127,7 +127,7 @@ test('backup screen disables plaintext copy controls for protected v2 backups wi
 
 test('backup stylesheet follows dense admin system and responsive wrapping without decorative slop', () => {
   const css = readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8');
-  for (const selector of ['.backup-warning', '.backup-actions', '.backup-copy-list', '.backup-metadata']) assert.ok(css.includes(selector), selector);
+  for (const selector of ['.backup-warning', '.backup-actions', '.backup-copy-list', '.backup-metadata', '.backup-copy-form input:disabled']) assert.ok(css.includes(selector), selector);
   assert.match(css, /@media\s*\(max-width:\s*760px\)[\s\S]*\.backup-actions/);
   assert.doesNotMatch(css, /\.backup-[^{]+\{[^}]*(linear-gradient|box-shadow|border-radius:\s*(?:1[6-9]|[2-9][0-9])px)/);
 });

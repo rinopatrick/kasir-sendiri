@@ -1,0 +1,390 @@
+{
+  "generatedAt": "2026-12-14T05:03:52.641Z",
+  "databasePath": "C:/Users/patri/.t3/worktrees/kasir-sendiri/perf-projection-validat-8305af2bce033f8a/artifacts/piutang-projection-validation-2026-12/before-v23.sqlite",
+  "schema": {
+    "initialUserVersion": 23,
+    "migratedUserVersion": 23,
+    "migrationMs": 1.109
+  },
+  "run": {
+    "runId": "11c00b2e868d",
+    "asOfDate": "2026-03-30",
+    "agingCustomerId": "cust_scale_0029",
+    "readIterations": 30,
+    "writeIterations": 20,
+    "microIterations": 200
+  },
+  "baseCounts": {
+    "saleDocuments": 100002,
+    "receivableDocuments": 8334,
+    "receivablePaymentDocuments": 5001,
+    "receivablePaymentAllocations": 5001,
+    "movements": 173906,
+    "journalLines": 523814
+  },
+  "parityAfterMigration": {
+    "projectionPresent": false
+  },
+  "writes": {
+    "itemId": 9440,
+    "iterations": 20,
+    "cashSale": {
+      "min": 284.396,
+      "p50": 304.839,
+      "p95": 463.73,
+      "max": 549.001,
+      "mean": 346.414
+    },
+    "mixedCreditSale": {
+      "min": 302.047,
+      "p50": 332.624,
+      "p95": 556.704,
+      "max": 675.49,
+      "mean": 378.835
+    },
+    "pairedCreditMinusCashMs": {
+      "min": -101.277,
+      "p50": 24.356,
+      "p95": 136.857,
+      "max": 348.668,
+      "mean": 32.421
+    }
+  },
+  "writeMicrobench": {
+    "iterations": 200,
+    "receivableDocumentInsert": {
+      "min": 0.14,
+      "p50": 0.202,
+      "p95": 0.307,
+      "max": 0.699,
+      "mean": 0.219
+    },
+    "paymentAllocationInsert": {
+      "min": 0.136,
+      "p50": 0.243,
+      "p95": 0.402,
+      "max": 0.473,
+      "mean": 0.257
+    }
+  },
+  "allocationGrowth": [
+    {
+      "neutralPaymentReversalPairs": 0,
+      "allocations": 5001,
+      "fixtureInsertMs": 0,
+      "endpoints": {
+        "openItems": {
+          "path": "/api/piutang/open-items?asOfDate=2026-03-30",
+          "iterations": 30,
+          "payloadBytes": 238601,
+          "rowsOrCount": 500,
+          "ms": {
+            "min": 65.267,
+            "p50": 73.466,
+            "p95": 87.34,
+            "max": 102.436,
+            "mean": 76.269
+          }
+        },
+        "customerExposure": {
+          "path": "/api/piutang/customers/cust_scale_0029/exposure?asOfDate=2026-03-30",
+          "iterations": 30,
+          "payloadBytes": 33233,
+          "rowsOrCount": 67,
+          "ms": {
+            "min": 22.161,
+            "p50": 26.925,
+            "p95": 32.767,
+            "max": 36.095,
+            "mean": 26.81
+          }
+        },
+        "reminderDigest": {
+          "path": "/api/piutang/reminders/digest?locationId=1",
+          "iterations": 30,
+          "payloadBytes": 1151492,
+          "rowsOrCount": 3408,
+          "ms": {
+            "min": 90.429,
+            "p50": 106.346,
+            "p95": 147.36,
+            "max": 168.983,
+            "mean": 111.4
+          }
+        }
+      },
+      "readPaths": {
+        "openItemsService": {
+          "min": 53.685,
+          "p50": 61.109,
+          "p95": 72.808,
+          "max": 74.433,
+          "mean": 61.912
+        },
+        "customerExposureService": {
+          "min": 13.625,
+          "p50": 15.583,
+          "p95": 20.43,
+          "max": 21.928,
+          "mean": 16.414
+        },
+        "reminderSourceService": {
+          "min": 59.292,
+          "p50": 71.711,
+          "p95": 151.417,
+          "max": 152.342,
+          "mean": 79.335
+        }
+      }
+    },
+    {
+      "neutralPaymentReversalPairs": 5000,
+      "allocations": 15001,
+      "fixtureInsertMs": 1212.216,
+      "endpoints": {
+        "openItems": {
+          "path": "/api/piutang/open-items?asOfDate=2026-03-30",
+          "iterations": 30,
+          "payloadBytes": 245729,
+          "rowsOrCount": 500,
+          "ms": {
+            "min": 84.804,
+            "p50": 98.031,
+            "p95": 143.692,
+            "max": 167.345,
+            "mean": 104.311
+          }
+        },
+        "customerExposure": {
+          "path": "/api/piutang/customers/cust_scale_0029/exposure?asOfDate=2026-03-30",
+          "iterations": 30,
+          "payloadBytes": 33233,
+          "rowsOrCount": 67,
+          "ms": {
+            "min": 42.886,
+            "p50": 48.037,
+            "p95": 76.764,
+            "max": 101.282,
+            "mean": 52.41
+          }
+        },
+        "reminderDigest": {
+          "path": "/api/piutang/reminders/digest?locationId=1",
+          "iterations": 30,
+          "payloadBytes": 1151492,
+          "rowsOrCount": 3408,
+          "ms": {
+            "min": 105.781,
+            "p50": 122.985,
+            "p95": 176.458,
+            "max": 185.592,
+            "mean": 133.092
+          }
+        }
+      },
+      "readPaths": {
+        "openItemsService": {
+          "min": 77.94,
+          "p50": 95.732,
+          "p95": 123.789,
+          "max": 133.573,
+          "mean": 98.461
+        },
+        "customerExposureService": {
+          "min": 34.096,
+          "p50": 50.629,
+          "p95": 64.676,
+          "max": 72.828,
+          "mean": 50.266
+        },
+        "reminderSourceService": {
+          "min": 80.324,
+          "p50": 91.241,
+          "p95": 139.487,
+          "max": 147.664,
+          "mean": 100.288
+        }
+      }
+    },
+    {
+      "neutralPaymentReversalPairs": 15000,
+      "allocations": 35001,
+      "fixtureInsertMs": 2488.684,
+      "endpoints": {
+        "openItems": {
+          "path": "/api/piutang/open-items?asOfDate=2026-03-30",
+          "iterations": 30,
+          "payloadBytes": 245729,
+          "rowsOrCount": 500,
+          "ms": {
+            "min": 275.335,
+            "p50": 303.86,
+            "p95": 445.312,
+            "max": 465.444,
+            "mean": 323.183
+          }
+        },
+        "customerExposure": {
+          "path": "/api/piutang/customers/cust_scale_0029/exposure?asOfDate=2026-03-30",
+          "iterations": 30,
+          "payloadBytes": 33233,
+          "rowsOrCount": 67,
+          "ms": {
+            "min": 223.015,
+            "p50": 254.105,
+            "p95": 346.834,
+            "max": 349.465,
+            "mean": 265.845
+          }
+        },
+        "reminderDigest": {
+          "path": "/api/piutang/reminders/digest?locationId=1",
+          "iterations": 30,
+          "payloadBytes": 1151492,
+          "rowsOrCount": 3408,
+          "ms": {
+            "min": 299.636,
+            "p50": 335.236,
+            "p95": 482.329,
+            "max": 501.224,
+            "mean": 364.03
+          }
+        }
+      },
+      "readPaths": {
+        "openItemsService": {
+          "min": 258.358,
+          "p50": 291.02,
+          "p95": 424.405,
+          "max": 463.669,
+          "mean": 305.148
+        },
+        "customerExposureService": {
+          "min": 220.318,
+          "p50": 237.243,
+          "p95": 333.177,
+          "max": 347.938,
+          "mean": 254.623
+        },
+        "reminderSourceService": {
+          "min": 272.898,
+          "p50": 296.734,
+          "p95": 439.245,
+          "max": 476.401,
+          "mean": 319.309
+        }
+      }
+    },
+    {
+      "neutralPaymentReversalPairs": 30000,
+      "allocations": 65001,
+      "fixtureInsertMs": 3934.023,
+      "endpoints": {
+        "openItems": {
+          "path": "/api/piutang/open-items?asOfDate=2026-03-30",
+          "iterations": 30,
+          "payloadBytes": 245729,
+          "rowsOrCount": 500,
+          "ms": {
+            "min": 532.663,
+            "p50": 585.851,
+            "p95": 786.509,
+            "max": 800.683,
+            "mean": 637.427
+          }
+        },
+        "customerExposure": {
+          "path": "/api/piutang/customers/cust_scale_0029/exposure?asOfDate=2026-03-30",
+          "iterations": 30,
+          "payloadBytes": 33233,
+          "rowsOrCount": 67,
+          "ms": {
+            "min": 490.267,
+            "p50": 532.358,
+            "p95": 687.489,
+            "max": 703.619,
+            "mean": 558.547
+          }
+        },
+        "reminderDigest": {
+          "path": "/api/piutang/reminders/digest?locationId=1",
+          "iterations": 30,
+          "payloadBytes": 1151492,
+          "rowsOrCount": 3408,
+          "ms": {
+            "min": 542.685,
+            "p50": 592.808,
+            "p95": 770.713,
+            "max": 843.724,
+            "mean": 628.003
+          }
+        }
+      },
+      "readPaths": {
+        "openItemsService": {
+          "min": 513.765,
+          "p50": 583.018,
+          "p95": 749.141,
+          "max": 811.812,
+          "mean": 617.759
+        },
+        "customerExposureService": {
+          "min": 460.269,
+          "p50": 528.183,
+          "p95": 695.077,
+          "max": 701.053,
+          "mean": 549.394
+        },
+        "reminderSourceService": {
+          "min": 529.547,
+          "p50": 618.776,
+          "p95": 798.163,
+          "max": 826.457,
+          "mean": 644.582
+        }
+      }
+    }
+  ],
+  "explainFinal": {
+    "openItemsFirstPage": [
+      "MATERIALIZE allocation_totals",
+      "SCAN pa USING INDEX receivable_payment_allocations_receivable_idx",
+      "SEARCH pd USING INDEX sqlite_autoindex_receivable_payment_documents_1 (id=?)",
+      "SEARCH rd USING INDEX receivable_documents_origin_idx (origin_location_id=?)",
+      "CORRELATED SCALAR SUBQUERY 1",
+      "SEARCH jl USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=? AND line_no=?)",
+      "SEARCH obl USING INDEX sqlite_autoindex_accounting_opening_balance_lines_1 (batch_id=? AND line_no=?)",
+      "SEARCH obb USING INDEX sqlite_autoindex_accounting_opening_balance_batches_1 (id=?)",
+      "SEARCH je USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)",
+      "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+      "SEARCH rd USING INDEX sqlite_autoindex_receivable_documents_1 (id=?)",
+      "BLOOM FILTER ON at (receivable_id=?)",
+      "SEARCH at USING AUTOMATIC COVERING INDEX (receivable_id=?) LEFT-JOIN",
+      "SEARCH rc USING INDEX sqlite_autoindex_receivable_document_cancellations_2 (receivable_id=?) LEFT-JOIN",
+      "SEARCH cp USING INDEX sqlite_autoindex_customer_credit_policies_1 (customer_id=?) LEFT-JOIN",
+      "USE TEMP B-TREE FOR ORDER BY"
+    ],
+    "customerExposureAging": [
+      "MATERIALIZE allocation_totals",
+      "SCAN pa USING INDEX receivable_payment_allocations_receivable_idx",
+      "SEARCH pd USING INDEX sqlite_autoindex_receivable_payment_documents_1 (id=?)",
+      "SEARCH rd USING INDEX receivable_documents_customer_due_idx (customer_id=?)",
+      "SEARCH rd USING INDEX sqlite_autoindex_receivable_documents_1 (id=?)",
+      "BLOOM FILTER ON at (receivable_id=?)",
+      "SEARCH at USING AUTOMATIC COVERING INDEX (receivable_id=?) LEFT-JOIN",
+      "SEARCH rc USING INDEX sqlite_autoindex_receivable_document_cancellations_2 (receivable_id=?) LEFT-JOIN",
+      "USE TEMP B-TREE FOR LAST TERM OF ORDER BY"
+    ],
+    "reminderDigestScopedOpenOnly": [
+      "MATERIALIZE allocation_totals",
+      "SCAN pa USING INDEX receivable_payment_allocations_receivable_idx",
+      "SEARCH pd USING INDEX sqlite_autoindex_receivable_payment_documents_1 (id=?)",
+      "SEARCH rd USING INDEX receivable_documents_origin_idx (origin_location_id=?)",
+      "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+      "SEARCH rd USING INDEX sqlite_autoindex_receivable_documents_1 (id=?)",
+      "BLOOM FILTER ON at (receivable_id=?)",
+      "SEARCH at USING AUTOMATIC COVERING INDEX (receivable_id=?) LEFT-JOIN",
+      "SEARCH rc USING INDEX sqlite_autoindex_receivable_document_cancellations_2 (receivable_id=?) LEFT-JOIN"
+    ]
+  }
+}

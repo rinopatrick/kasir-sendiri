@@ -1,0 +1,14 @@
+{
+  "generatedAt": "2026-12-14T05:15:32.956Z",
+  "note": "Independent recomputation of projection rows from receivable_documents, allocations/payment documents, and cancellations on the final mutated after-v24 benchmark database; does not read compatibility view receivable_outstanding_derived.",
+  "expectedRows": 8355,
+  "projectionRows": 8355,
+  "mismatchedRows": 0,
+  "missingRows": 0,
+  "extraRows": 0,
+  "finalCounts": {
+    "allocations": 65001,
+    "sales": 100044,
+    "receivables": 8355
+  }
+}

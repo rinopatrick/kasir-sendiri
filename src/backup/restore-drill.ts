@@ -146,6 +146,16 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
       return finish();
     }
 
+    let legacyCustodyChainVerified = false;
+    if (manifest.schemaVersion < databaseSchemaVersion(db)) {
+      const custodyChain = verifyBackupCustodyChain(db, backupId);
+      if (custodyChain.result !== 'pass') {
+        result.failureReason = `protected backup custody evidence cannot be proven: ${custodyChain.reason ?? 'chain verification failed'}`;
+        return finish();
+      }
+      legacyCustodyChainVerified = true;
+    }
+
     const externalByteCoverage = manifest.artifactCoverage === 'database_plus_external_bytes';
     if (manifest.artifactCoverage === 'database_plus_interface_manifest_only') {
       result.artifactScanResult = 'skipped_interface_only';
@@ -203,8 +213,6 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
     }
     if (needsForwardMigration) {
       try {
-        const custodyChain = verifyBackupCustodyChain(db, backupId);
-        if (custodyChain.result !== 'pass') throw new Error(`protected backup custody evidence cannot be proven: ${custodyChain.reason ?? 'chain verification failed'}`);
         const forwardMigration = validateAndForwardMigrateRestoredDatabase({
           scratchDatabasePath: restoredPath,
           expectedSourceSchemaVersion: manifest.schemaVersion,
@@ -213,7 +221,7 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
         });
         evidence.forwardMigration = {
           ...forwardMigration,
-          custodyChainVerified: true,
+          custodyChainVerified: legacyCustodyChainVerified,
           appCompatibilityPolicy: 'signed legacy application metadata is accepted only inside the evidence-bound scratch forward-migration path',
           manifestAppVersion: manifest.appVersion,
           currentAppVersion: options.appVersion,

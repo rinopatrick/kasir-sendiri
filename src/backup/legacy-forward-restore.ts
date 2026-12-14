@@ -66,11 +66,15 @@ export interface LegacyForwardRestoreResult extends ForwardMigrationEvidence {
 
 const INVARIANT_TABLES: Record<string, { columns: readonly string[]; orderBy: string }> = {
   locations: { columns: ['id', 'name'], orderBy: 'id' },
+  banks: { columns: ['id', 'name', 'kind', 'active', 'created_at'], orderBy: 'id' },
+  auth_users: { columns: ['id', 'username', 'display_name', 'status', 'password_verifier', 'pin_verifier', 'pin_enabled', 'must_change_password', 'location_scope_mode', 'auth_version', 'created_at', 'updated_at', 'disabled_at', 'disabled_reason'], orderBy: 'id' },
   items: { columns: ['id', 'sku', 'name', 'price', 'barcode', 'unit', 'category_id'], orderBy: 'id' },
   movements: { columns: ['id', 'type', 'item_id', 'qty', 'from_loc', 'to_loc', 'ref_id', 'created_at', 'device_id', 'idempotency_key'], orderBy: 'id' },
   cash_sessions: { columns: ['id', 'location_id', 'cashier_id', 'opening_float', 'opened_at', 'closed_at', 'expected_cash', 'counted_cash', 'difference', 'close_note', 'closed_by', 'device_id', 'open_idempotency_key', 'close_idempotency_key'], orderBy: 'id' },
   sale_documents: { columns: ['ref_id', 'idempotency_key', 'location_id', 'cash_session_id', 'total', 'total_paid', 'change_amount', 'actor_id', 'device_id', 'created_at'], orderBy: 'ref_id' },
   payment_allocations: { columns: ['id', 'sale_ref', 'channel_code', 'bank_id', 'amount', 'idempotency_key', 'created_at'], orderBy: 'id' },
+  accounting_journal_entries: { columns: ['id', 'journal_no', 'source_type', 'source_id', 'source_event_version', 'document_date', 'posted_at', 'posting_rule_set_id', 'payload_hash', 'actor_user_id', 'actor_session_id', 'actor_device_id', 'actor_location_id', 'is_remote', 'approval_id', 'reversal_of', 'correction_of', 'reason', 'memo', 'idempotency_key'], orderBy: 'id' },
+  accounting_journal_lines: { columns: ['journal_id', 'line_no', 'account_id', 'account_slot_snapshot', 'account_code_snapshot', 'account_name_snapshot', 'normal_balance_snapshot', 'debit_minor', 'credit_minor', 'currency_code', 'counterparty_type', 'counterparty_id', 'location_id', 'origin_location_id', 'item_id', 'payment_channel_code', 'bank_id', 'cash_session_id', 'source_line_id', 'transfer_reference', 'tax_rate_basis_points', 'tax_rule', 'memo', 'metadata_json'], orderBy: 'journal_id,line_no' },
   audit_events: { columns: ['id', 'occurred_at', 'actor_user_id', 'actor_session_id', 'actor_device_id', 'location_id', 'is_remote', 'action', 'object_type', 'object_id', 'outcome', 'reason', 'before_json', 'after_json', 'payload_hash', 'approval_id', 'correlation_id', 'network_context_json'], orderBy: 'id' },
 };
 
@@ -116,6 +120,7 @@ function captureInvariants(db: DatabaseSync): InvariantCapture {
   const movements = tables.movements?.rows ?? [];
   const sales = tables.sale_documents?.rows ?? [];
   const allocations = tables.payment_allocations?.rows ?? [];
+  const journalLines = tables.accounting_journal_lines?.rows ?? [];
   const moneyTotals: Record<string, number> = {
     movementQtySum: numericSum(movements, 'qty'),
     saleDocumentCount: sales.length,
@@ -124,6 +129,8 @@ function captureInvariants(db: DatabaseSync): InvariantCapture {
     saleChangeAmountSum: numericSum(sales, 'change_amount'),
     paymentAllocationCount: allocations.length,
     paymentAllocationAmountSum: numericSum(allocations, 'amount'),
+    accountingJournalDebitMinorSum: numericSum(journalLines, 'debit_minor'),
+    accountingJournalCreditMinorSum: numericSum(journalLines, 'credit_minor'),
   };
   const publicTables = Object.fromEntries(Object.entries(tables).map(([table, capture]) => [table, { rowCount: capture.rowCount, fingerprint: capture.fingerprint }]));
   const fingerprint = canonicalPayloadHash({ tables: publicTables, moneyTotals });

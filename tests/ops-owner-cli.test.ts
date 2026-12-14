@@ -41,3 +41,11 @@ test('power-loss prepare only passes after the writer is genuinely in-flight', (
     cleanupRoot(dir);
   }
 });
+
+
+test('usb rotation usage errors use the operator script failure exit code', () => {
+  const result = runOpsScript('usb-rotate.ts', ['--backup-root', 'C:\missing']);
+  assert.equal(result.status, 2, `${result.stdout}
+${result.stderr}`);
+  assert.match(result.stderr + result.stdout, /--usb-root wajib diisi/);
+});

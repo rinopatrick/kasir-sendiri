@@ -13,7 +13,7 @@ export interface FraudReviewResult {
   reviewId: number;
   findingId: number;
   previousReviewId: number | null;
-  disposition: 'acknowledged' | 'investigating' | 'explained' | 'escalated';
+  disposition: 'acknowledged' | 'investigating' | 'explained' | 'escalated' | 'reviewed' | 'false-positive';
   auditEventId: number;
 }
 
@@ -21,14 +21,15 @@ export function addFraudFindingReview(db: DatabaseSync, input: {
   actorContext: ActorContext;
   findingId: number;
   expectedPreviousReviewId: number | null;
-  disposition: 'acknowledged' | 'investigating' | 'explained' | 'escalated';
+  disposition: 'acknowledged' | 'investigating' | 'explained' | 'escalated' | 'reviewed' | 'false-positive';
   reason: string;
 }): FraudReviewResult {
   const access = requireCapability(db, input.actorContext, 'fraud.review');
   if (!access.allowed) throw new Error(DENIED);
   if (!Number.isSafeInteger(input.findingId) || input.findingId <= 0) throw new TypeError('findingId invalid');
   assertReason(input.reason);
-  if (!['acknowledged', 'investigating', 'explained', 'escalated'].includes(input.disposition)) throw new Error('review disposition invalid');
+  if (!['acknowledged', 'investigating', 'explained', 'escalated', 'reviewed', 'false-positive'].includes(input.disposition)) throw new Error('review disposition invalid');
+  const storedDisposition = input.disposition === 'reviewed' ? 'acknowledged' : input.disposition === 'false-positive' ? 'explained' : input.disposition;
 
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -54,7 +55,7 @@ export function addFraudFindingReview(db: DatabaseSync, input: {
     const result = db.prepare(`INSERT INTO fraud_finding_reviews(
       finding_id, previous_review_id, disposition, reason, reviewer_user_id, reviewer_session_id, reviewer_device_id, reviewed_at, audit_event_id
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-      input.findingId, latestId, input.disposition, input.reason.trim(), input.actorContext.userId,
+      input.findingId, latestId, storedDisposition, input.reason.trim(), input.actorContext.userId,
       input.actorContext.sessionId, input.actorContext.deviceId, new Date().toISOString(), auditId,
     );
     db.exec('COMMIT');

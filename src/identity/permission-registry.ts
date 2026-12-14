@@ -286,6 +286,7 @@ export const ROUTE_PERMISSIONS: readonly RoutePermission[] = freezeEntries([
   { method: 'POST', path: '/api/piutang/followups', permission: 'piutang.followup.create' },
   { method: 'GET', path: '/api/fraud/health', permission: 'fraud.read' },
   { method: 'GET', path: '/api/fraud/findings', permission: 'fraud.read' },
+  { method: 'POST', path: '/api/fraud/findings/:id/reviews', permission: 'fraud.review' },
   { method: 'POST', path: '/api/fraud/scans', permission: 'fraud.scan' },
   { method: 'GET', path: '/api/accounting/journal', permission: 'accounting.journal.read' },
   { method: 'GET', path: '/api/accounting/journal/:id', permission: 'accounting.journal.read' },

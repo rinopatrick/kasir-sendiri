@@ -1,3 +1,5 @@
+> **Status arsip: SUPERSEDED — digantikan oleh [Adversarial Review Round 9](adversarial-review-round9-2026-12.md).** Round 9 memverifikasi continuity semantics, backup numeric-only lane, release-proof, dan writer-exclusion flake closed, tetapi provenance/gate masih partial dan control-DDL bypass baru ditemukan. Dokumen ini dipertahankan sebagai evidence historis dan bukan current gate verdict.
+
 # Adversarial Review Round 8 — Closure Verification Round-7 Required Blockers
 
 Review HEAD: `bc1d7e887efb3171a7dd16997b57e578b576c8e8` (`origin/main`). Lane read-only terhadap source; hanya dokumen ini yang ditambahkan. Worktree awal tidak memiliki `node_modules`, jadi `npm ci --ignore-scripts --no-audit --no-fund` dijalankan; `node_modules/` ignored dan bukan source change.

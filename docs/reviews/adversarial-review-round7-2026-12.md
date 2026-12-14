@@ -1,3 +1,5 @@
+> **Status arsip: SUPERSEDED — digantikan oleh [Adversarial Review Round 8](adversarial-review-round8-2026-12.md).** Round 8 memverifikasi writer-exclusion EM-8/EM-9/EM-10, exact-only boot/POS smoke, durable posture, dan kontrol validation sudah closed, tetapi provenance/continuity/backup-lane masih partial dan runbook tetap open. Dokumen ini dipertahankan sebagai evidence historis dan bukan current gate verdict.
+
 # Adversarial Review Round 7 — Closure Verification Round-6 Fix Wave
 
 **Tanggal:** 2026-12-13  

@@ -1,3 +1,5 @@
+> **Status arsip: SUPERSEDED — digantikan oleh [Adversarial Review Round 10](adversarial-review-round10-2026-12.md).** Round 10 memverifikasi control-DDL bypass dan backup-lane coherence closed dalam scope/threat model yang didokumentasikan, tetapi runbook masih stale dan blocker two-CLI RB-01 tetap open. Dokumen ini dipertahankan sebagai evidence historis dan bukan current gate verdict.
+
 # Adversarial Review Round 9 — Verifikasi Penutup Exact-Money Endgame
 
 **Tanggal audit:** 2026-12  

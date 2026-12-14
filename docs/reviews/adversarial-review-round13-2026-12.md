@@ -1,3 +1,5 @@
+> **Status lifecycle: CURRENT VERDICT per tanggal audit 2026-12-14 UTC.** Ini adalah verdict adversarial terbaru yang ada di `docs/reviews/` saat indeks ini dibuat; probe bypass-nya dilakukan sebelum merge `fix/em-evidence-trigger-hardening` (`879a8d8`) dan `fix/r11-replay-single-use-r3` (`b98ec06`), sehingga closure status untuk clone replay/trigger-forgery menunggu verifikasi round 14.
+
 # Adversarial Review Round 13 — Verifikasi Penutup Exact-Money Endgame
 
 **Tanggal:** 2026-12-14 UTC  

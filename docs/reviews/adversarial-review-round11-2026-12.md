@@ -1,3 +1,5 @@
+> **Status arsip: SUPERSEDED — digantikan oleh [Adversarial Review Round 12](adversarial-review-round12-2026-12.md).** Round 12 memverifikasi serangan round 11 fail-closed setelah trust-anchor fix, tetapi menemukan bypass trigger/audit-anchor dan clone replay serta belum membuktikan positive chain end-to-end. Dokumen ini dipertahankan sebagai evidence historis dan bukan current gate verdict.
+
 # Adversarial Review Round 11 — Verifikasi Final Endgame Exact-Money
 
 **Tanggal audit:** 2026-12-13 UTC  

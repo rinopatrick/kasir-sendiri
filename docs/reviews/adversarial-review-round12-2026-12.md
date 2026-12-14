@@ -1,3 +1,5 @@
+> **Status arsip: SUPERSEDED — digantikan oleh [Adversarial Review Round 13](adversarial-review-round13-2026-12.md).** Round 13 mengoreksi kegagalan harness positive-chain round 12 dan membuktikan chain EM-6..EM-10 pass end-to-end, sambil mengonfirmasi clone replay serta trigger-drop consistent forgery masih hidup sebagai residual boundary/accepted-risk. Dokumen ini dipertahankan sebagai evidence historis dan bukan current gate verdict.
+
 # Adversarial Review Round 12 — Verifikasi Final Endgame Exact-Money
 
 **Tanggal:** 2026-12-13

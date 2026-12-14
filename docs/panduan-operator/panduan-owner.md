@@ -158,7 +158,7 @@ Batasan penting di HEAD:
 [SCREENSHOT: owner-piutang-followup]
 
 1. Pada form **Catat tindak lanjut**, pilih invoice.
-2. Pilih outcome yang sesuai, misalnya sudah dihubungi, janji bayar, invoice diminta, dispute, tidak ada respons, atau lainnya.
+2. Pilih outcome exact yang sesuai: **Sudah dihubungi**, **Janji bayar**, **Minta invoice**, **Sengketa**, **Tidak ada respons**, atau **Lainnya**.
 3. Bila memilih janji bayar, isi **Tanggal janji bayar**.
 4. Isi catatan.
 5. Tekan **Catat follow-up**.

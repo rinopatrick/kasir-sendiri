@@ -51,7 +51,9 @@ Catatan penting:
 
 - Bila item yang sama dimasukkan lagi, baris item itu diganti dengan qty terakhir yang Anda isi. Jadi isi **qty total** untuk item tersebut, bukan qty tambahan.
 - Periksa tabel penjualan: kode, nama item, qty, harga, diskon, dan subtotal.
-- Layar kasir saat ini tidak menyediakan tombol edit/hapus baris terpisah. Bila salah input sebelum disimpan, masukkan item yang sama dengan qty yang benar. Bila transaksi sudah tersimpan, jangan mencoba menghapus; ikuti prosedur retur/koreksi resmi.
+- Layar kasir saat ini tidak menyediakan tombol edit/hapus baris terpisah. Bila salah qty sebelum disimpan, masukkan item yang sama dengan qty total yang benar.
+- Bila item yang salah sudah masuk daftar, layar tidak punya tombol untuk membuang baris itu. Jangan tekan **Simpan Penjualan**; hentikan transaksi dan minta owner/admin memutuskan langkah resmi.
+- Bila transaksi sudah tersimpan, jangan mencoba menghapus; ikuti prosedur retur/koreksi resmi.
 
 ### Mengisi pembayaran
 
@@ -101,7 +103,27 @@ Upload bukti bersifat opsional: penjualan tetap tersimpan meskipun bukti belum d
 
 Jika bank tujuan belum ada di daftar dan layar Anda menampilkan form **Bank / e-money**, tambahkan nama bank/e-money di situ. Jika form itu tidak terlihat, minta owner/admin menambahkannya.
 
-## 5. Membuat retur penjualan
+## 5. Mencatat transfer stok antar lokasi
+
+[SCREENSHOT: transfer-stok]
+
+Menu **Transfer** di KasirSendiri berbeda dari pembayaran transfer bank. Menu ini untuk memindahkan stok barang antar lokasi toko.
+
+Penting: di HEAD tidak ada proses terpisah **kirim** lalu **terima**. Saat Anda menekan **Catat Transfer**, stok langsung dianggap pindah dari lokasi asal ke lokasi tujuan. Sistem tidak menyimpan status “barang masih di jalan”. Karena itu catat hanya saat owner menetapkan barang boleh diakui di lokasi tujuan; bila ragu, tunggu barang benar-benar diterima fisik.
+
+1. Buka menu **Transfer**.
+2. Pilih **Item**.
+3. Pilih lokasi asal di **Dari**. Pilihan dibatasi pada lokasi yang dapat dioperasikan akun Anda.
+4. Pilih lokasi tujuan di **Ke**.
+5. Isi **Qty** dengan angka desimal yang benar.
+6. Isi **Note** dengan keterangan operasional, misalnya nama pengirim/penerima atau nomor surat jalan bila owner memintanya.
+7. Periksa ulang item, arah lokasi, dan qty. Kesalahan arah dapat memindahkan stok ke lokasi yang salah.
+8. Tekan **Catat Transfer**.
+9. Periksa riwayat transfer di bawah form: Ref, item, qty, lane asal → tujuan, tanggal, aktor, dan keterangan.
+
+Jika layar menampilkan “Akun ini tidak punya izin mencatat transfer”, hubungi owner/admin. Jangan memindahkan stok fisik tanpa mencatat transfer, dan jangan mencatat transfer untuk barang yang belum jelas status fisiknya.
+
+## 6. Membuat retur penjualan
 
 [SCREENSHOT: retur-penjualan]
 
@@ -143,7 +165,7 @@ Jangan meminta approver menyetujui payload yang berbeda. Jika isian retur perlu 
 
 Setelah berhasil, layar menampilkan **Retur tersimpan immutable** beserta nomor referensi, total refund, dan journal. Tekan **Retur baru** untuk transaksi retur berikutnya.
 
-## 6. Tutup shift / laci kasir
+## 7. Tutup shift / laci kasir
 
 [SCREENSHOT: kasir-tutup-laci]
 
@@ -161,7 +183,7 @@ Lakukan ini di akhir shift atau saat serah terima akhir hari.
 
 Setelah laci ditutup, gunakan **Ganti pengguna** untuk serah terima di perangkat yang sama, atau **Keluar** bila selesai.
 
-## 7. Masalah umum di kasir
+## 8. Masalah umum di kasir
 
 | Masalah di layar | Artinya | Yang harus dilakukan |
 |---|---|---|

@@ -89,3 +89,58 @@ export function incomeStatementCsvRows(report: IncomeStatementCsvReport): CsvRow
     ['LABA BERSIH', '', '', report.totals.netIncomeMinor],
   ];
 }
+
+export function csvDownload(filename: string, rows: readonly CsvRow[]): { status: number; binaryBody: Uint8Array; headers: Record<string, string> } {
+  return { status: 200, binaryBody: csvBinary(rows), headers: csvAttachmentHeaders(filename) };
+}
+
+export interface ReceivableAgingCsvItem {
+  invoiceId: string;
+  documentNo: string;
+  customerId: string;
+  customerName: string;
+  documentDate: string;
+  dueDate: string;
+  originalAmountMinor: string | null;
+  originalAmountUnknown: boolean;
+  initialOutstandingMinor: string;
+  outstandingAmountMinor: string;
+  daysOverdue: number;
+  originLocationId: number;
+  sourceType: 'sale' | 'opening_balance';
+  status: 'cancelled' | 'paid' | 'partial' | 'open';
+  lastPaymentDate: string | null;
+}
+
+function receivableStatusLabel(status: ReceivableAgingCsvItem['status']): string {
+  return { cancelled: 'dibatalkan', paid: 'lunas', partial: 'sebagian', open: 'terbuka' }[status];
+}
+
+function receivableSourceLabel(sourceType: ReceivableAgingCsvItem['sourceType']): string {
+  return sourceType === 'sale' ? 'penjualan' : 'saldo awal';
+}
+
+export function receivableAgingCsvRows(items: readonly ReceivableAgingCsvItem[]): CsvRow[] {
+  const totalOutstanding = items.reduce((sum, item) => sum + BigInt(item.outstandingAmountMinor), 0n).toString();
+  return [
+    ['ID Invoice', 'Nomor Dokumen', 'ID Pelanggan', 'Nama Pelanggan', 'Tanggal Dokumen', 'Jatuh Tempo', 'Hari Keterlambatan', 'Nilai Dokumen (minor)', 'Nilai Dokumen Tidak Diketahui', 'Piutang Awal (minor)', 'Sisa Piutang (minor)', 'Status', 'Lokasi Asal', 'Sumber', 'Pembayaran Terakhir'],
+    ...items.map((item) => [
+      item.invoiceId,
+      item.documentNo,
+      item.customerId,
+      item.customerName,
+      item.documentDate,
+      item.dueDate,
+      item.daysOverdue,
+      item.originalAmountMinor ?? '',
+      item.originalAmountUnknown ? 'ya' : 'tidak',
+      item.initialOutstandingMinor,
+      item.outstandingAmountMinor,
+      receivableStatusLabel(item.status),
+      item.originLocationId,
+      receivableSourceLabel(item.sourceType),
+      item.lastPaymentDate ?? '',
+    ]),
+    ['TOTAL', '', '', '', '', '', '', '', '', '', totalOutstanding, '', '', '', ''],
+  ];
+}

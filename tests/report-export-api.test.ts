@@ -129,3 +129,50 @@ test('GET /api/accounting/income-statement/export returns Indonesian sections to
   assert.ok(lines.includes('Beban,5000,Harga Pokok Penjualan / COGS,1600000'), lines.join('\n'));
   assert.equal(lines.at(-1), 'LABA BERSIH,,,800000');
 });
+
+test('GET /api/piutang/open-items/export returns complete aging CSV without pagination truncation', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); db.close(); });
+  const auth = await ownerAuth(port);
+  seedPurchase(db, auth);
+  const customer = await callJson(port, 'POST', '/api/customers/inline', { displayName: '=1+1' }, auth);
+  assert.equal(customer.status, 200, JSON.stringify(customer.json));
+  const policy = await callJson(port, 'PATCH', `/api/customers/${customer.json.id}/credit-policy`, { creditEnabled: true, defaultDueDays: 10, reason: 'aktivasi kredit uji export' }, auth);
+  assert.equal(policy.status, 200, JSON.stringify(policy.json));
+  const drawer = await callJson(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloatMinor: '10000000', idempotencyKey: 'piutang-export-open-drawer' }, auth);
+  assert.equal(drawer.status, 201, JSON.stringify(drawer.json));
+  for (const key of ['piutang-export-sale-1', 'piutang-export-sale-2']) {
+    const sale = await callJson(port, 'POST', '/api/sales', {
+      locationId: 1,
+      cashSessionId: drawer.json.sessionId,
+      idempotencyKey: key,
+      lines: [{ itemId: 1, qtyExact: '1', unitPriceMinor: '1200000' }],
+      payments: [{ channelCode: 'cash', amountMinor: '700000' }, { channelCode: 'customer_credit', amountMinor: '500000' }],
+      credit: { customerId: customer.json.id },
+    }, auth);
+    assert.equal(sale.status, 201, JSON.stringify(sale.json));
+  }
+
+  const response = await callRaw(port, 'GET', '/api/piutang/open-items/export?originLocationId=1&asOfDate=2099-01-01&limit=1', auth);
+
+  assert.equal(response.status, 200);
+  assert.match(String(response.headers['content-type']), /^text\/csv; charset=utf-8/);
+  assert.match(String(response.headers['content-disposition']), /^attachment; filename="piutang-aging-/);
+  assert.deepEqual([...response.body.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+  const lines = response.body.subarray(3).toString('utf8').trimEnd().split('\r\n');
+  assert.equal(lines[0], 'ID Invoice,Nomor Dokumen,ID Pelanggan,Nama Pelanggan,Tanggal Dokumen,Jatuh Tempo,Hari Keterlambatan,Nilai Dokumen (minor),Nilai Dokumen Tidak Diketahui,Piutang Awal (minor),Sisa Piutang (minor),Status,Lokasi Asal,Sumber,Pembayaran Terakhir');
+  assert.equal(lines.length, 4, `expected header + 2 complete rows + total even when limit=1: ${lines.join('\n')}`);
+  for (const line of lines.slice(1, 3)) {
+    const cells = line.split(',');
+    assert.equal(cells[3], "'=1+1", 'formula-leading customer names must be escaped');
+    assert.equal(cells[7], '500000');
+    assert.equal(cells[8], 'tidak');
+    assert.equal(cells[9], '500000');
+    assert.equal(cells[10], '500000');
+    assert.equal(cells[11], 'terbuka');
+    assert.equal(cells[12], '1');
+    assert.equal(cells[13], 'penjualan');
+    assert.ok(Number(cells[6]) > 0, `asOfDate should produce positive aging days: ${line}`);
+  }
+  assert.equal(lines[3].split(',')[10], '1000000');
+});

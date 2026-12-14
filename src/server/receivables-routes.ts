@@ -7,6 +7,7 @@ import { parseMoneyMinorString } from '../lib/exact-values.ts';
 import { getCustomerReceivableExposure, getReceivableDocumentDetail, getReceivablePaymentDetail, listOpenReceivableItems } from '../receivables/read-models.ts';
 import { postReceivablePayment, reverseReceivablePayment, receivablePaymentBackdateApprovalPayload, receivablePaymentReversalApprovalPayload, type PostReceivablePaymentInput, type ReverseReceivablePaymentInput } from '../receivables/receivable-service.ts';
 import { ApiError, type RouteContext, type RouteDefinition, type RouteLocationSelector } from './router.ts';
+import { csvDownload, receivableAgingCsvRows } from './report-csv.ts';
 
 function actor(c:RouteContext):ActorContext{if(!c.actor)throw new ApiError(401,'unauthenticated','authentication required');return c.actor}
 function q(c:RouteContext){return new URL(c.request.url??'/','http://localhost').searchParams}
@@ -147,6 +148,16 @@ export function receivablesRoutes():RouteDefinition[]{
    });
    const items=rows.slice(0,limit),nextCursor=rows.length>limit&&items.length>0?encodeOpenItemsCursor(items[items.length-1]):null;
    return{items,nextCursor,asOfDate:query.get('asOfDate')??new Date().toISOString().slice(0,10)};
+  }),openItemsLocation),
+  route('GET','/api/piutang/open-items/export',c=>handle(()=>{
+   const a=actor(c),query=q(c),explicit=num(query.get('originLocationId'));
+   const locations=scopedLocations(c.db,a,explicit);
+   const rows=listOpenReceivableItems(c.db,{
+    ...(query.get('customerId')?{customerId:query.get('customerId')!}:{}),...(explicit!==undefined?{originLocationId:explicit}:{}),...(query.get('dueBefore')?{dueBefore:query.get('dueBefore')!}:{}),
+    includePaid:query.get('includePaid')==='true',...(query.get('asOfDate')?{asOfDate:query.get('asOfDate')!}:{}),originLocationIds:locations
+   });
+   const asOfDate=query.get('asOfDate')??new Date().toISOString().slice(0,10);
+   return csvDownload(`piutang-aging-${asOfDate}.csv`,receivableAgingCsvRows(rows));
   }),openItemsLocation),
   route('GET','/api/piutang/customers/:customerId/exposure',c=>handle(()=>{
    const query=q(c);return getCustomerReceivableExposure(c.db,c.params.customerId!,query.get('asOfDate')??undefined)

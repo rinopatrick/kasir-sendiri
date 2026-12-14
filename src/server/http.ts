@@ -102,7 +102,7 @@ import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { opnameRoutes } from './opname-routes.ts';
 import { refundRoutes } from './refund-routes.ts';
 import { fraudRoutes } from './fraud-routes.ts';
-import { csvAttachmentHeaders, csvBinary, incomeStatementCsvRows, trialBalanceCsvRows } from './report-csv.ts';
+import { csvDownload, incomeStatementCsvRows, trialBalanceCsvRows } from './report-csv.ts';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
@@ -2554,10 +2554,6 @@ function handleSettlementEvidence(context: RouteContext): { status: number; body
 function handleTrialBalance(context: RouteContext): unknown {
   return operational(context, '/api/accounting/trial-balance', () =>
     trialBalance(context.db, requireActor(context), reportFilter(context)));
-}
-
-function csvDownload(filename: string, rows: readonly unknown[][]): { status: number; binaryBody: Uint8Array; headers: Record<string, string> } {
-  return { status: 200, binaryBody: csvBinary(rows), headers: csvAttachmentHeaders(filename) };
 }
 
 function reportExportFilename(slug: string, date: string | null): string {

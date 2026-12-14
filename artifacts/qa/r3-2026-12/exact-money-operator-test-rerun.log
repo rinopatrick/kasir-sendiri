@@ -1,0 +1,21 @@
+✔ production operator generator performs observations and emits canonical evidence accepted by EM-7 core validator (1295.3485ms)
+✔ production generator fails closed when another SQLite writer holds the database (3950.2083ms)
+✔ file-backed production evidence drives EM-7 through EM-10 validators and migration consumers unmodified (7564.5486ms)
+✔ production generator requires the migration actor to be an active owner (415.4183ms)
+✔ production provenance gate rejects byte-valid artifacts without generator provenance (609.8146ms)
+✔ production drill command receives post-backup binding and produces EM-9 evidence (979.3338ms)
+✔ production generator fails closed instead of manufacturing installation identity (187.6723ms)
+✔ production generator removes uncommitted artifact files when drill evidence validation fails (755.3504ms)
+✔ EM-6 migration accepts operator-generated production precondition hashes on a real database file (626.8128ms)
+✔ packaged production migration entrypoint enforces provenance before executing EM-6 (1981.261ms)
+✔ packaged EM-9 control DDL fails closed without the production evidence boundary (6486.6897ms)
+✔ packaged control DDL accepts owner-bound predecessor evidence and rejects the wrong artifact package (5460.3446ms)
+✔ packaged production migration usage documents the two-CLI evidence workflow (539.5677ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 32377.7188

@@ -1,0 +1,26 @@
+✔ EM-5 migration runner runs a lane-local TypeScript migration inside the migration transaction (81.9967ms)
+✔ EM-5 clean fixture conversion is deterministic and writes exact mutable copies (272.002ms)
+✔ EM-5 existing exact movement evidence must agree exactly with legacy companion or fail closed (90.6969ms)
+✔ EM-5 immutable staging and rebuild preserve evidence identity, exact values, nulls, and immutability (132.9431ms)
+✔ EM-5 rebuild evidence preserves source foreign keys indexes and translated movement shape invariants (121.2416ms)
+✔ EM-5 dirty-noise fixture fails closed with actionable row evidence and rolls back all rehearsal mutation (85.8423ms)
+✔ EM-5 migration preserves mutable-table invariants after privileged conversion writes (133.1123ms)
+✔ EM-5 lane-local TypeScript migration failure rolls back schema and user_version atomically (75.2848ms)
+✔ EM-5 lane-local TypeScript migration steps must be explicit, contiguous, and beyond current schema (65.3773ms)
+✔ EM-5 rehearsal script migrates only database copies and writes deterministic report artifact outside the database (1318.4264ms)
+✔ EM-5 rehearsal script writes fail-closed dirty cleansing artifact without migrating the work copy (733.1699ms)
+✔ EM-5 rehearsal script refuses a missing or non-current source without creating or migrating it (767.4337ms)
+✔ EM-5 rehearsal script never overwrites an existing work-copy path (629.5269ms)
+✔ EM-5 two-process startup and reminder scheduler are blocked fail-closed while another writer holds the database (7485.9279ms)
+✔ EM-5 restore drills restore pre-migration backup into v19 app and post-migration backup into lane-local v20 rehearsal app (804.5717ms)
+✔ EM-5 restore drill never overwrites an existing restore path (181.9405ms)
+✔ EM-5 lane-local runner can advance an existing lane database with only missing TypeScript steps (61.3653ms)
+✔ two real Node processes cannot allocate more than invoice outstanding (2961.7866ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 13567.1759

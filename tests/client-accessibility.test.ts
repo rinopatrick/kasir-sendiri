@@ -400,3 +400,26 @@ test('relock unlock restores the pre-lock control or falls back to scan then mai
   assert.ok(app.includes("querySelector<HTMLElement>('.scan-form input')"), 'cashier fallback must prefer the scan input');
   assert.ok(app.includes("getElementById('main-content')"), 'non-cashier fallback must be the focusable main landmark');
 });
+
+test('primary input and select boundaries meet WCAG non-text contrast on beige and admin panels', () => {
+  const css = readClientStyles();
+  const boundary = '#77705f';
+  for (const [surface, minimum] of [['#e7e2d8', 3.8], ['#eeeae1', 4.0]] as const) {
+    assert.ok(
+      contrastRatio(boundary, surface) >= minimum,
+      `${boundary} on ${surface} must remain at least ${minimum}:1`,
+    );
+  }
+  for (const selector of [
+    '.scan-form input,.scan-form select',
+    '.payment-table input',
+    '.payment-table select',
+    '.admin-form input,.admin-form select,.admin-form textarea,.admin-filter-form input',
+    '.accounting-filter input,.accounting-filter select',
+  ]) {
+    assert.ok(
+      cssRuleBody(css, selector).includes(`border:1px solid ${boundary}`),
+      `${selector} must use the measured 3:1 boundary color`,
+    );
+  }
+});

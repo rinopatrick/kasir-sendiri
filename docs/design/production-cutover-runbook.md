@@ -1,5 +1,7 @@
 # Production Cutover Runbook — Toko Pertama KasirSendiri
 
+> **Status superseded untuk exact-money production migration:** dokumen ini design/cutover plan historis, bukan operator runbook current. Untuk EM-6..EM-10 pada HEAD `0102aad798c757ad4e2af66ad632dfab8486cdc2` gunakan `docs/ops/exact-money-production-migration-runbook.md`; validity rule dan gate status di sana controlling. Open-items register di sini jangan dibaca sebagai status current tanpa regenerasi.
+
 Status: **target runbook; belum executable untuk production sampai semua gate di §1 dan open-items di §6 tertutup dengan evidence**. Dokumen ini tidak mengaktifkan apa pun. Ia mengubah keputusan owner dan rencana yang sudah ada menjadi urutan operasional yang dapat dijalankan operator non-developer.
 
 Audiens: operator toko/owner-operator. Operator tidak boleh mengedit database, menulis SQL, menyalin file database aktif, atau mengubah kode. Setiap langkah memiliki hasil biner: **PASS** dengan artifact evidence, atau **STOP**.

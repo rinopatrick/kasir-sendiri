@@ -1,13 +1,13 @@
 # Runbook Operator: Migrasi Produksi Exact-Money EM-6..EM-10
 
-**Status dokumen: GO BERSYARAT pada HEAD implementasi yang diverifikasi.** RB-01 sudah ditutup oleh implementation change test-first: dua CLI produksi dapat menyelesaikan chain evidence-backed EM-6..EM-10 sebagai satu owner pada installation dan execution window yang sama. GO bersyarat berarti operator tetap harus lulus semua gate owner/environment/quiet-window/backup/drill/artifact/slice/final di bagian 10; dokumen ini bukan otorisasi memulai window tanpa approval owner.
+**Status dokumen: FINAL OPERATOR RUNBOOK untuk HEAD `0102aad`; BUKAN otorisasi otomatis untuk memulai produksi.** Positive-chain production EM-6..EM-10 sudah PASS end-to-end. Adversarial review terbaru round 12 tetap `NO-GO` karena design-boundary `same-host trigger-drop consistent forgery` dan clone replay tidak berubah. Operator hanya boleh lanjut setelah owner memberi accepted-risk tertulis atas boundary itu **dan** semua gate owner/fisik/software di bagian 10 PASS; satu FAIL berarti STOP.
 
 ## 1. Target commit dan batas validitas
 
-Satu-satunya target implementasi yang sah untuk runbook ini:
+Baseline implementasi yang diverifikasi untuk runbook ini:
 
 ```text
-96a9c52659ac601c7cf00072afbd746a2b49b2c5
+0102aad798c757ad4e2af66ad632dfab8486cdc2
 ```
 
 Commit dokumentasi anak yang memuat file ini **bukan** target implementasi kedua. Operator boleh membaca runbook dari commit implementasi tersebut atau dari commit dokumentasi anak, tetapi hanya jika implementation surface persis sama. Sumber kebenaran target tetap hash implementasi di atas; jangan mengganti hash ini dengan hash commit dokumentasi.
@@ -15,17 +15,26 @@ Commit dokumentasi anak yang memuat file ini **bukan** target implementasi kedua
 Dari root repo, operator memverifikasi checkout dengan:
 
 ```powershell
-$ImplementationTarget = "96a9c52659ac601c7cf00072afbd746a2b49b2c5"
-git rev-parse HEAD
-git diff --exit-code $ImplementationTarget HEAD -- src scripts package.json package-lock.json
-if ($LASTEXITCODE -ne 0) { throw "implementation surface differs from the runbook target" }
+$ImplementationBaseline = "0102aad798c757ad4e2af66ad632dfab8486cdc2"
+git merge-base --is-ancestor $ImplementationBaseline HEAD
+if ($LASTEXITCODE -ne 0) { throw "checkout is not the documented baseline or its descendant" }
+git diff --exit-code $ImplementationBaseline HEAD -- src scripts package.json package-lock.json
+if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invalid" }
 ```
 
-`git rev-parse HEAD` menunjukkan commit checkout aktual dan boleh berbeda pada commit dokumentasi anak. Yang wajib kosong adalah diff implementation surface (`src/`, `scripts/`, `package.json`, dan `package-lock.json`) terhadap target. Bila diff tidak kosong atau command gagal, dokumen ini kedaluwarsa untuk checkout itu dan harus diregenerasi/diverifikasi ulang. Jangan menambal hash, mengedit artifact, menyalin output lama, atau memakai runbook ini pada implementation surface lain.
+Runbook valid hanya pada baseline di atas dan descendant dokumentasi yang tidak mengubah implementation surface (`src/`, `scripts/`, `package.json`, `package-lock.json`). Dengan demikian range validitas eksplisit adalah mulai commit `0102aad798c757ad4e2af66ad632dfab8486cdc2` inklusif sampai tepat sebelum commit pertama yang mengubah implementation surface atau gate evidence; dokumen invalid segera pada commit itu. Yang wajib kosong adalah diff implementation surface terhadap baseline. Bila diff tidak kosong, checkout bukan descendant, atau command gagal, dokumen ini kedaluwarsa dan harus diregenerasi/diverifikasi ulang. Jangan menambal hash, mengedit artifact, menyalin output lama, atau memakai runbook ini pada implementation surface lain.
 
 Tanggal verifikasi workspace: **2026-12-13 UTC**.
 
-## 2. Keputusan gate current: GO bersyarat setelah fix RB-01
+## 2. Gate status current — positive PASS, adversarial NO-GO, owner/fisik tersisa
+
+| Evidence/gate | Status akurat pada baseline |
+|---|---|
+| Positive-chain production | **PASS** di `docs/reviews/positive-chain-proof-2026-12.md`: 12/12 langkah exit 0 sampai schema `905` dan EM-10 `retired`; report chain lengkap, artifact hash cocok audit anchor, integrity/FK clean. |
+| Adversarial terbaru | **round 12 = NO-GO** di `docs/reviews/adversarial-review-round12-2026-12.md`. Positive-chain blocker round itu sudah dijelaskan sebagai artefak probe/timeout dan kini PASS. Dua design findings tidak berubah: same-host attacker yang dapat menulis database+artifact dapat consistent-forgery setelah drop trigger; artifact/anchor dapat replay pada clone byte-identical. |
+| Threat boundary wajib | Evidence anchor adalah tamper-evidence operasional/deteksi misuse, **bukan** signature anti-forgery terhadap attacker filesystem-host. Clone byte-identical adalah restore/rollback custody sah atau incident, bukan installation independen. |
+| Syarat owner tersisa | accepted-risk tertulis untuk dua boundary di atas, maintenance window, USB/key-custody rotation, hardware/power drill fisik. Tanpa owner acceptance eksplisit, production verdict tetap NO-GO. |
+
 
 ### RB-01 — identity model yang benar: owner + installation + window
 
@@ -52,7 +61,7 @@ Konsekuensi operasional:
 
 ## 3. Matriks capability machine-verified pada HEAD target
 
-Matriks berikut diselaraskan dengan implementasi final pada `96a9c52659ac601c7cf00072afbd746a2b49b2c5`. Probe source Node one-off dijalankan pada checkout target dan semua capability berikut keluar `true`; probe ini membuktikan presence/order kontrak source, bukan menggantikan test end-to-end.
+Matriks berikut diselaraskan dengan implementasi final pada `0102aad798c757ad4e2af66ad632dfab8486cdc2`. Probe source Node one-off dijalankan pada checkout target dan semua capability berikut keluar `true`; probe ini membuktikan presence/order kontrak source, bukan menggantikan test end-to-end.
 
 | Capability | Fakta current |
 |---|---|
@@ -87,7 +96,7 @@ Probe aman berikut dijalankan pada checkout target setelah `npm ci`; tidak ada p
 | `node src/db/exact-money-production-migration.ts --help` | exit `1`, usage menampilkan persis union `--step em6-migrate|em7-migrate|em8-migrate|em9-control-ddl|em9-activate|em10-control-ddl|em10-retire`, instruksi distinct `--artifact-root`, instruksi artifact predecessor untuk control-DDL, dan larangan bypass owner/installation/window/evidence-acquisition binding |
 | `node scripts/drill/run-drills.ts --help` | exit `1`, `invalid argument near --help` |
 | `node src/backup/cli.ts --help` | exit `2`, usage `create, list, verify, copy, verify-copy, or drill` |
-| `node scripts/check-exact-money-static.ts` | exit `0`, `exact-money static guard: ok (230 files scanned, 41 baselined legacy debt entries)` |
+| `node scripts/check-exact-money-static.ts` | exit `0`, `exact-money static guard: ok (230 files scanned, 35 baselined legacy debt entries)` |
 
 Probe source matrix capability juga dijalankan dengan Node one-off dan semua row capability inti keluar `true`. Verifikasi repo penuh pada checkout target sebelum dokumen ini ditulis:
 
@@ -95,7 +104,7 @@ Probe source matrix capability juga dijalankan dengan Node one-off dan semua row
 npm run verify
 # typecheck: pass
 # exact-money static guard: pass
-# tests: 1590 pass, 0 fail
+# tests: 1612 pass, 0 fail
 ```
 
 Operator tidak boleh menjalankan `--help` di mesin produksi sebagai bagian migration; probe di atas hanya catatan verifikasi dokumentasi. `--help` tidak diimplementasikan sebagai help ramah-operator. Command migration/evidence produksi tidak memiliki dry-run aman end-to-end: evidence CLI sengaja melakukan observasi writer, backup, restore drill, dan audit writes; migration CLI sengaja bermutasi. Karena itu command produksi diverifikasi dari parser/usage, source contract, test suite, dan probe fail-closed, bukan dengan menjalankannya pada database produksi atau pseudo-produksi dari dokumen ini. Automated end-to-end test memakai source packaged CLI apa adanya, file SQLite nyata, artifact/hash/report nyata, dan child process migration nyata; hanya clock observasi 120 detik dikompresi melalui test preload agar suite tidak menunggu sepuluh menit. Produksi tetap memakai clock nyata dan command persis bagian 6.
@@ -114,7 +123,16 @@ Owner harus menandatangani atau mencatat decision reference yang memuat:
 - witness/approver (`--approved-by`) dan owner decision reference (`--owner-decision-ref`);
 - acceptance downtime: toko tutup atau tidak menerima transaksi selama window;
 - kriteria abort/rollback sebelum mulai, termasuk writer masih aktif, drill gagal, artifact mismatch, invariant violation, power/environment tidak stabil, atau waktu tidak cukup;
-- aturan bahwa artifact evidence tidak reusable di luar window tersebut.
+- aturan bahwa artifact evidence tidak reusable di luar window tersebut;
+- accepted-risk tertulis atas dua boundary adversarial round 12 (`same-host consistent forgery` dan clone replay) bila owner memilih lanjut.
+
+Command pada subbagian ini memakai variabel PowerShell yang didefinisikan persis di bagian 6.1; copy-paste blok variabel itu dulu, lalu kembali ke sini. Setelah adapter dan input EM-8 siap tetapi sebelum evidence pertama, jalankan preflight resmi dari root repo:
+
+```powershell
+scripts/ops/preflight-check.cmd --db $Db --ops-root $Ops --backup-root $BackupRoot --drill-adapter $DrillAdapter --policy-mapping-file $PolicyMappingFile --approval-transition-file $ApprovalTransitionFile --report (Join-Path $Ops "preflight-report.json")
+```
+
+Expected: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Abort bila ada `FAIL`, writer aktif, backup invalid/basi, disk kurang, artifact lama, adapter/input EM-8 invalid.
 
 ### 5.2 USB/key-custody rotation
 
@@ -126,6 +144,14 @@ Ikuti `docs/runbooks/backup-key-custody.md` sebagai otoritas custody. Ringkasan 
 - rotasi harus atomic di control plane backup; tidak boleh ada durable zero-active-key gap atau two-active-key conflict;
 - kehilangan satu copy adalah incident custody dan harus dipulihkan sebelum owner mengklaim margin recovery;
 - plaintext `copy`/`verify-copy` backup CLI retired; jangan membuat copy database plaintext ke USB sebagai “jalan pintas”.
+
+Copy USB resmi dijalankan setelah backup protected terbaru valid:
+
+```powershell
+scripts/ops/usb-rotate.cmd --backup-root $BackupRoot --usb-root "E:\KasirProtectedBackup" --operator-label "OWNER-NAMA" --report (Join-Path $Ops "usb-rotation-report.json")
+```
+
+Expected: semua `PASS |`, termasuk `verifikasi ulang checksum USB | manifest=True payload=True signature=True`; exit `0`. Ganti `E:\KasirProtectedBackup` dengan mount USB nyata. Abort bila FAIL.
 
 ### 5.3 Hardware/power drill fisik
 
@@ -139,6 +165,21 @@ Drill software `power-loss` memuat manual owner checklist karena perilaku UPS/ha
 6. lampirkan evidence owner yang ditandatangani ke record drill sebelum mengklaim readiness power-loss fisik.
 
 Tanpa evidence fisik ini, software drill hanya membuktikan recovery SQLite/aplikasi pada fixture drill, bukan kesiapan UPS/hardware toko.
+
+Command resmi memakai database drill terpisah, bukan database produksi:
+
+```powershell
+$PowerWork = Join-Path $Ops "power-loss-hardware-drill"
+scripts/ops/power-loss-drill.cmd --command prepare --work-dir $PowerWork
+```
+
+Expected: `PASS | persiapan drill selesai` plus instruksi fisik. Ikuti instruksi persis, lalu setelah boot ulang:
+
+```powershell
+scripts/ops/power-loss-drill.cmd --command verify --work-dir $PowerWork --machine-label "POS-01" --ups-model "MODEL-UPS" --battery-age-months "12" --witness "NAMA-SAKSI" --power-pulled-at "2026-01-01T01:00:00.000Z" --power-restored-at "2026-01-01T01:08:00.000Z" --smoke-passed yes
+```
+
+Expected: semua `PASS |`, `HASIL AKHIR: PASS`, `power-loss-physical-evidence.json` dibuat, exit `0`. Abort bila integrity/atomicity/attestation FAIL.
 
 ## 6. Preconditions teknis current
 
@@ -547,6 +588,14 @@ Jangan mengklaim sukses hanya karena command exit 0. Evidence minimal:
 - protected backup final dibuat dan diverifikasi;
 - audit export dan migration report archive masuk custody artifact.
 
+Smoke check resmi sebelum traffic POS dibuka:
+
+```powershell
+scripts/ops/post-migration-smoke.cmd --db $Db --report (Join-Path $Ops "post-migration-smoke-report.json")
+```
+
+Expected: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Bila FAIL, STOP dan jangan buka traffic POS.
+
 ## 12. Troubleshooting fail-closed umum
 
 | Gejala/error | Arti current | Tindakan sah |
@@ -569,7 +618,7 @@ Jangan mengklaim sukses hanya karena command exit 0. Evidence minimal:
 
 ## Appendix A — Drill adapter operator yang masih diperlukan
 
-`scripts/drill/run-drills.ts` menerima `--drill restore|power-loss|continuity|rollback`, `--work-dir`, `--artifact`, dan migration-binding arguments berbeda dari `--drill-command` evidence CLI. Karena itu adapter tetap diperlukan. Simpan sebagai `$Ops\exact-money-drill-adapter.mjs`. Adapter ini tidak memalsukan drill; ia hanya meneruskan binding dan gagal bila salah satu drill gagal.
+`scripts/drill/run-drills.ts` menerima `--drill restore|power-loss|continuity|rollback`, `--work-dir`, `--artifact`, dan migration-binding arguments berbeda dari `--drill-command` evidence CLI. Karena itu adapter tetap diperlukan. Simpan sebagai `$Ops\exact-money-drill-adapter.mjs`. Adapter ini tidak memalsukan drill; ia hanya meneruskan binding dan gagal bila salah satu drill gagal. Pada baseline HEAD file yang sama tersedia sebagai `scripts/exact-money-drill-command-adapter.mjs`; operator boleh menyalin file repo itu persis ke `$DrillAdapter` dan wajib membiarkan isinya byte-identical.
 
 ```javascript
 import { spawnSync } from "node:child_process";
@@ -635,7 +684,7 @@ for (const drill of ["restore", "power-loss", "continuity", "rollback"]) {
 console.log(JSON.stringify({ status: "pass", artifactRoot }, null, 2));
 ```
 
-## Appendix B — Ringkasan audit docs-vs-code pada HEAD target
+## Appendix B — Ringkasan audit docs-vs-code pada baseline HEAD
 
 - `EXPECTED_SCHEMA` current persis `{ em6: 23, em7: 901, em8: 902, em9: 904, em10: 905 }`.
 - Packaged production migration entrypoint ada di `src/db/exact-money-production-migration.ts`; provenance/artifact/owner boundary dimuat sebelum semua step, termasuk control-DDL.
@@ -645,4 +694,4 @@ console.log(JSON.stringify({ status: "pass", artifactRoot }, null, 2));
 - Continuity drill current memerlukan replay merge proof dan release revalidasi proof terhadap state current.
 - Pasca R9-02, backup lane semantic validation enforced saat protected backup dibuat. Evidence report/column bersifat insert-only melalui trigger yang harus benar-benar unconditional aborting; count/hash coherence dicek; EM-6 direkalkulasi semantic selama state lane `901` dapat direkalkulasi. Trigger SQLite lokal dan report hash tetap bukan signature anti-forgery terhadap attacker yang menguasai file/host.
 - Runtime boot final current menolak lane maintenance/incomplete/incoherent untuk operational startup.
-- RB-01 process mismatch sudah ditutup: identity serial lock adalah owner actor + installation + execution window, sedangkan process evidence tetap provenance akuisisi `exact-money-operator-cli`. Positive end-to-end test membuktikan packaged evidence CLI → packaged migration CLI menyelesaikan EM-6..EM-10 pada file-backed database; negative tests membuktikan process forgery, cross-owner, cross-installation, dan concurrent migration fail/serialize correctly.
+- RB-01 process mismatch sudah ditutup: identity serial lock adalah owner actor + installation + execution window, sedangkan process evidence tetap provenance akuisisi `exact-money-operator-cli`. Positive-chain proof pada baseline final membuktikan packaged evidence CLI → packaged migration CLI menyelesaikan EM-6..EM-10 sampai retirement. Negative mutation baseline tetap fail-closed; boundary same-host/clone replay tetap harus diterima owner eksplisit dan tidak boleh dipresentasikan sebagai kontrol anti-forgery kuat.

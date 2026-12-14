@@ -374,7 +374,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
 
   useEffect(() => {
     if (activeRoute === null) return;
-    document.title = `${activeModuleLabel} — KasirSendiri`;
+    document.title = `${activeModuleLabel} â€” KasirSendiri`;
     if (initialRouteFocusRef.current) {
       initialRouteFocusRef.current = false;
       return;

@@ -387,7 +387,7 @@ test('skip link activation uses a deterministic focus handoff to main content', 
 test('route changes update the document title and move focus to the module main after initial load', () => {
   const app = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
   assert.ok(app.includes('activeModuleLabel'), 'the active module label must drive route-specific document titles');
-  assert.ok(app.includes('document.title = `${activeModuleLabel} — KasirSendiri`'), 'every operational route must have a distinct document title');
+  assert.ok(app.includes('document.title = `${activeModuleLabel} â€” KasirSendiri`'), 'every operational route must have a distinct document title');
   assert.ok(app.includes('initialRouteFocusRef'), 'initial cashier autofocus must not be stolen on first load');
   assert.ok(app.includes("document.getElementById('main-content')?.focus()"), 'subsequent route changes must move focus past repeated navigation');
 });

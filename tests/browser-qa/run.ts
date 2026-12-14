@@ -46,6 +46,7 @@ const backupCatalogRoot = join(artifactRoot, 'backup-catalog');
 const events: QaEvent[] = [];
 const surfaces: SurfaceResult[] = [];
 const failures: string[] = [];
+const accessibilityEvidence: Record<string, unknown> = {};
 const documentedIssues: Array<{ surface: string; viewport: 'desktop' | 'mobile'; kind: string; message: string; reference: string; note: string }> = [];
 const usedKnownIssues = new Set<KnownProductIssue>();
 
@@ -1145,6 +1146,149 @@ async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void
   if (focusVisible === false) fail(`${input.name}/${input.viewport}: keyboard focus has no visible outline or shadow`);
 }
 
+async function captureAccessibilityRegressionEvidence(page: Page): Promise<void> {
+  log('capturing accessibility regression evidence');
+  const evidence = accessibilityEvidence;
+  async function activeElementEvidence(): Promise<Record<string, string>> {
+    return await page.evaluate(() => {
+      const active = document.activeElement;
+      if (!(active instanceof HTMLElement)) return { tag: 'none', id: '', className: '', text: '', scanForm: 'no' };
+      return { tag: active.tagName.toLowerCase(), id: active.id, className: String(active.className), text: active.textContent?.trim().slice(0, 80) ?? '', scanForm: active.closest('.scan-form') !== null ? 'yes' : 'no' };
+    });
+  }
+
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.evaluate(() => { window.location.hash = '#/kasir'; });
+  await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await settle(page);
+
+  const skipLinkFirstStop = await page.evaluate(() => {
+    const focusables = Array.from(document.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, [tabindex]'))
+      .filter((element) => !element.hasAttribute('disabled') && element.tabIndex >= 0);
+    const skip = document.querySelector<HTMLElement>('.skip-link');
+    const nav = document.querySelector<HTMLElement>('.module-nav');
+    const first = focusables[0];
+    return {
+      skipIsFirstTabbable: skip !== null && first === skip,
+      firstText: first?.textContent?.trim() ?? '',
+      firstClass: first?.className ?? '',
+      beforeNav: skip !== null && nav !== null && (skip.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0,
+    };
+  });
+  evidence.skipLinkFirstStop = skipLinkFirstStop;
+  if (!skipLinkFirstStop.skipIsFirstTabbable || !skipLinkFirstStop.beforeNav) fail(`skip link is not the first tabbable shell control: ${JSON.stringify(skipLinkFirstStop)}`);
+  await page.locator('.skip-link').focus();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.activeElement?.id === 'main-content', undefined, { timeout: 5000 });
+  evidence.skipLinkActivation = await activeElementEvidence();
+
+  await page.locator('.scan-form input').first().fill('SP-59');
+  await page.getByLabel('Qty').fill('1.000005');
+  await page.locator('.scan-form').getByRole('button', { name: 'Tambah' }).click();
+  await page.waitForFunction(() => document.querySelector('.sr-only[role="status"]')?.textContent === 'Ditambahkan SP-59. Total Rp12.000,06.', undefined, { timeout: 5000 });
+  evidence.scanAnnouncement = await page.locator('.sr-only[role="status"]').textContent();
+
+  const paymentInput = page.locator('.payment-table input').first();
+  await paymentInput.fill('10000');
+  await paymentInput.press('Tab');
+  await page.waitForFunction(() => document.querySelector('.sr-only[role="status"]')?.textContent?.includes('Kurang Rp2.000,06.') === true, undefined, { timeout: 5000 });
+  evidence.paymentShortageAnnouncement = await page.locator('.sr-only[role="status"]').textContent();
+  await paymentInput.fill('12000,06');
+  await paymentInput.press('Tab');
+  await page.waitForFunction(() => document.querySelector('.sr-only[role="status"]')?.textContent?.includes('Kembali Rp0.') === true, undefined, { timeout: 5000 });
+  evidence.paymentSufficientAnnouncement = await page.locator('.sr-only[role="status"]').textContent();
+
+  evidence.controlContrast = await page.evaluate(() => {
+    function rgb(value: string): [number, number, number] | null {
+      const match = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(value);
+      if (match === null || (match[4] !== undefined && Number(match[4]) === 0)) return null;
+      return [Number(match[1]), Number(match[2]), Number(match[3])];
+    }
+    function luminance(color: [number, number, number]): number {
+      const channel = (value: number) => {
+        const normalized = value / 255;
+        return normalized <= 0.04045 ? normalized / 12.92 : Math.pow((normalized + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * channel(color[0]) + 0.7152 * channel(color[1]) + 0.0722 * channel(color[2]);
+    }
+    function ratio(a: [number, number, number], b: [number, number, number]): number {
+      return (Math.max(luminance(a), luminance(b)) + 0.05) / (Math.min(luminance(a), luminance(b)) + 0.05);
+    }
+    function measure(selector: string): Record<string, unknown> {
+      const element = document.querySelector<HTMLElement>(selector);
+      if (element === null) return { selector, missing: true };
+      let surface: HTMLElement | null = element.parentElement;
+      let surfaceColor: [number, number, number] | null = null;
+      while (surface !== null && surfaceColor === null) {
+        surfaceColor = rgb(getComputedStyle(surface).backgroundColor);
+        surface = surface.parentElement;
+      }
+      const border = rgb(getComputedStyle(element).borderColor);
+      return {
+        selector,
+        border: border?.join(','),
+        surface: surfaceColor?.join(','),
+        ratio: border !== null && surfaceColor !== null ? Number(ratio(border, surfaceColor).toFixed(3)) : null,
+      };
+    }
+    return [measure('.scan-form input'), measure('.payment-table input'), measure('.payment-table select')];
+  });
+  for (const measurement of evidence.controlContrast as Array<Record<string, unknown>>) {
+    if (typeof measurement.ratio !== 'number' || measurement.ratio < 3) fail(`control boundary below 3:1 in browser: ${JSON.stringify(measurement)}`);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('link', { name: 'Piutang', exact: true }).click();
+  await page.waitForFunction(() => document.title === 'Piutang — KasirSendiri' && document.activeElement?.id === 'main-content', undefined, { timeout: 5000 });
+  evidence.routeFocus = { title: await page.title(), activeElement: await activeElementEvidence() };
+  await settle(page);
+  const scrollRegions = await page.evaluate(() => Array.from(document.querySelectorAll<HTMLElement>('.table-scroll')).map((element) => ({
+    label: element.getAttribute('aria-label'),
+    role: element.getAttribute('role'),
+    tabIndex: element.tabIndex,
+    overflowX: element.scrollWidth > element.clientWidth + 1,
+    scrollWidth: element.scrollWidth,
+    clientWidth: element.clientWidth,
+  })));
+  evidence.piutangScrollRegions = scrollRegions;
+  const overflowing = scrollRegions.filter((region) => region.overflowX);
+  if (overflowing.length === 0) fail('piutang mobile fixture did not expose an overflowing table region');
+  for (const region of overflowing) {
+    if (region.role !== 'region' || region.tabIndex !== 0 || typeof region.label !== 'string' || region.label.trim() === '') fail(`piutang overflow region is not keyboard-addressable: ${JSON.stringify(region)}`);
+  }
+  const documentRegion = page.getByRole('region', { name: 'Dokumen dalam bucket piutang' });
+  await documentRegion.focus();
+  await page.keyboard.press('ArrowRight');
+  const arrowScrollMoved = await page.waitForFunction(() => {
+    const element = Array.from(document.querySelectorAll<HTMLElement>('.table-scroll')).find((candidate) => candidate.getAttribute('aria-label') === 'Dokumen dalam bucket piutang');
+    return element !== undefined && element.scrollLeft > 0;
+  }, undefined, { timeout: 1200 }).then(() => true, () => false);
+  evidence.piutangArrowScrollMoved = arrowScrollMoved;
+  if (!arrowScrollMoved) fail('focused piutang table region did not scroll horizontally with ArrowRight');
+
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.evaluate(() => { window.location.hash = '#/kasir'; });
+  await page.getByLabel('Modal awal').waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByLabel('Modal awal').fill('1000');
+  await page.getByRole('button', { name: 'Buka Laci' }).click();
+  await page.getByLabel('Hitung fisik').waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForFunction(() => document.activeElement instanceof HTMLElement && document.activeElement.closest('.scan-form') !== null, undefined, { timeout: 5000 });
+  evidence.drawerOpenFocus = await activeElementEvidence();
+  await page.getByLabel('Hitung fisik').fill('1000');
+  await page.getByRole('button', { name: 'Tutup Laci' }).click();
+  await page.getByLabel('Modal awal').waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForFunction(() => document.activeElement instanceof HTMLElement && document.activeElement.closest('.scan-form') !== null, undefined, { timeout: 5000 });
+  evidence.drawerCloseFocus = await activeElementEvidence();
+
+  await page.getByRole('button', { name: 'Ganti pengguna' }).click();
+  await page.getByRole('heading', { name: 'Layar terkunci' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.locator('.relock-dialog input[type="password"]').first().fill('browser-qa-pass-1');
+  await page.getByRole('button', { name: 'Buka kunci' }).click();
+  await page.waitForFunction(() => document.querySelector('.relock-backdrop') === null, undefined, { timeout: 10000 });
+  await page.waitForFunction(() => document.activeElement !== document.body && document.activeElement !== document.documentElement, undefined, { timeout: 5000 });
+  evidence.relockFocus = await activeElementEvidence();
+}
+
 function writeReport(executable: string, baseUrl: string, apiPort: number, clientPort: number): void {
   const report = {
     browserExecutable: executable,
@@ -1159,7 +1303,10 @@ function writeReport(executable: string, baseUrl: string, apiPort: number, clien
     pass: failures.length === 0,
     documentedIssues,
   };
-  writeFileSync(join(artifactRoot, 'report.json'), `${JSON.stringify(report, null, 2)}\n`);
+  writeFileSync(join(artifactRoot, 'report.json'), `${JSON.stringify({ ...report, accessibilityEvidence }, null, 2)}
+`);
+  writeFileSync(join(artifactRoot, 'accessibility-regression.json'), `${JSON.stringify(accessibilityEvidence, null, 2)}
+`);
   writeFileSync(join(artifactRoot, 'report.md'), renderBrowserQaMarkdown(report));
 }
 
@@ -1235,6 +1382,8 @@ async function main(): Promise<void> {
     const captures = expandSmokeCaptures(smokeSurfaceSpecs);
     log(`capturing ${captures.length} deterministic surface/viewport smoke states`);
     for (const capture of captures) await captureSurface(page, capture);
+
+    await captureAccessibilityRegressionEvidence(page);
 
     log('capturing interactive refund return journey');
     const fixture = new DatabaseSync(fixtureDb);

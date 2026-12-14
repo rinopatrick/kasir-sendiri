@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "drill": "restore",
   "status": "pass",
-  "generatedAt": "2026-12-14T06:42:44.660Z",
+  "generatedAt": "2026-12-14T06:47:23.195Z",
   "environment": {
     "platform": "win32",
     "node": "v26.12.1",
@@ -12,20 +12,20 @@
   "productionActivationAttempted": false,
   "productionDataTouched": false,
   "evidence": {
-    "backupId": "f7974ba8-c10f-442a-bf0c-7c029cd65603",
-    "backupPackageSha256": "bbe6f589b1105253be49ae6f96db9675d50cf5038aa8a956e85c678b2deb2c83",
+    "backupId": "68a683f3-70a9-4b76-a686-379ceedc98be",
+    "backupPackageSha256": "ead604670b7bd35243f7b19684ababbed8dd880494bf728985dfda39fb883ee3",
     "workingCopyDestroyedBeforeRestore": true,
     "destructionMethod": "overwrite source working-copy bytes with deterministic non-SQLite filler after closing the source handle",
     "destroyedWorkingCopySha256": "f302957da5220938a7e3e51a8718c79b9e00dc13ab2119e8cfc978f041720382",
     "destroyedWorkingCopyUnusable": true,
     "destroyedWorkingCopyProbeError": "file is not a database",
     "protectedDrill": {
-      "drillRunId": "bdr_9fdfdbce-e201-44ba-be07-70d494bf0c59",
-      "backupId": "f7974ba8-c10f-442a-bf0c-7c029cd65603",
+      "drillRunId": "bdr_bbafc286-7f42-41b8-b0ea-6472ea670ceb",
+      "backupId": "68a683f3-70a9-4b76-a686-379ceedc98be",
       "status": "pass",
-      "startedAt": "2026-12-14T06:42:43.629Z",
-      "completedAt": "2026-12-14T06:42:43.773Z",
-      "durationMs": 144,
+      "startedAt": "2026-12-14T06:47:21.785Z",
+      "completedAt": "2026-12-14T06:47:21.931Z",
+      "durationMs": 146,
       "authenticityResult": "pass",
       "scratchRestoreResult": "pass",
       "integrityCheckResult": "pass",
@@ -57,8 +57,8 @@
         "status": "pass",
         "totalBytes": 91
       },
-      "backupId": "f7974ba8-c10f-442a-bf0c-7c029cd65603",
-      "drillRunId": "bdr_9fdfdbce-e201-44ba-be07-70d494bf0c59",
+      "backupId": "68a683f3-70a9-4b76-a686-379ceedc98be",
+      "drillRunId": "bdr_bbafc286-7f42-41b8-b0ea-6472ea670ceb",
       "productionActivationAttempted": false,
       "protectedPackage": true,
       "scratchCleanup": "pass"
@@ -67,14 +67,14 @@
       {
         "sourceSchemaVersion": 7,
         "targetSchemaVersion": 24,
-        "backupId": "204e0f45-3d81-485c-9036-aaf800d8b8a4",
+        "backupId": "ce5e36b5-b635-419a-9f60-327b87175c6d",
         "status": "pass",
         "drill": {
-          "drillRunId": "bdr_7b667049-ac44-42d7-a33e-51c1d538d529",
-          "backupId": "204e0f45-3d81-485c-9036-aaf800d8b8a4",
+          "drillRunId": "bdr_ba0fd0fb-bdea-4d04-84ce-7724dc6ba380",
+          "backupId": "ce5e36b5-b635-419a-9f60-327b87175c6d",
           "status": "pass",
-          "startedAt": "2026-12-14T06:42:43.851Z",
-          "completedAt": "2026-12-14T06:42:43.964Z",
+          "startedAt": "2026-12-14T06:47:22.009Z",
+          "completedAt": "2026-12-14T06:47:22.122Z",
           "durationMs": 113,
           "authenticityResult": "pass",
           "scratchRestoreResult": "pass",
@@ -100,8 +100,8 @@
             "byteCoverage": false,
             "status": "not_applicable_database_only"
           },
-          "backupId": "204e0f45-3d81-485c-9036-aaf800d8b8a4",
-          "drillRunId": "bdr_7b667049-ac44-42d7-a33e-51c1d538d529",
+          "backupId": "ce5e36b5-b635-419a-9f60-327b87175c6d",
+          "drillRunId": "bdr_ba0fd0fb-bdea-4d04-84ce-7724dc6ba380",
           "forwardMigration": {
             "appCompatibilityPolicy": "signed legacy application metadata is accepted only inside the evidence-bound scratch forward-migration path",
             "currentAppVersion": "0.1.0",
@@ -180,9 +180,9 @@
             },
             "manifestAppVersion": "0.0.7-legacy",
             "migrationApplied": true,
-            "migrationEvidenceHash": "28c1752cf448e93ccd0d521e5f75abf06ed4be5da4bbbfd04bda19904b5f99db",
-            "postMigrationEvidenceHash": "6542eb67c2052799131ffe84985e9cd04a73089bdf4e250c5ceded328c8db3a8",
-            "preMigrationEvidenceHash": "49e1777bb0d5e7a49aba7e266aef5646af178d776a50f1a56348d0b790fc8251",
+            "migrationEvidenceHash": "908d68d812776d354cf7e3f65550ed641ed72f7c1b8799623c06f8d76c699a9c",
+            "postMigrationEvidenceHash": "73cf5001294751ad4037bf0edc1be9fec8f76b42b6b396c75447e57feea11d22",
+            "preMigrationEvidenceHash": "8b9ed3b031992a5ab6c5fe18de47b4b0781becdc0e42db4c885d2fb69fca777d",
             "semanticCounts": {
               "auditEvents": 1,
               "authUsers": 0,
@@ -204,15 +204,15 @@
       {
         "sourceSchemaVersion": 11,
         "targetSchemaVersion": 24,
-        "backupId": "b1b3b391-4a54-435e-83b4-fcde75ea3e8b",
+        "backupId": "a97633ad-fc28-450a-a27b-076c642a8891",
         "status": "pass",
         "drill": {
-          "drillRunId": "bdr_50844383-7f84-48db-85af-e9f5b9b66faa",
-          "backupId": "b1b3b391-4a54-435e-83b4-fcde75ea3e8b",
+          "drillRunId": "bdr_dba99973-ed56-4108-b2d8-e168c6fa7318",
+          "backupId": "a97633ad-fc28-450a-a27b-076c642a8891",
           "status": "pass",
-          "startedAt": "2026-12-14T06:42:44.045Z",
-          "completedAt": "2026-12-14T06:42:44.164Z",
-          "durationMs": 119,
+          "startedAt": "2026-12-14T06:47:22.205Z",
+          "completedAt": "2026-12-14T06:47:22.371Z",
+          "durationMs": 166,
           "authenticityResult": "pass",
           "scratchRestoreResult": "pass",
           "integrityCheckResult": "pass",
@@ -237,8 +237,8 @@
             "byteCoverage": false,
             "status": "not_applicable_database_only"
           },
-          "backupId": "b1b3b391-4a54-435e-83b4-fcde75ea3e8b",
-          "drillRunId": "bdr_50844383-7f84-48db-85af-e9f5b9b66faa",
+          "backupId": "a97633ad-fc28-450a-a27b-076c642a8891",
+          "drillRunId": "bdr_dba99973-ed56-4108-b2d8-e168c6fa7318",
           "forwardMigration": {
             "appCompatibilityPolicy": "signed legacy application metadata is accepted only inside the evidence-bound scratch forward-migration path",
             "currentAppVersion": "0.1.0",
@@ -317,9 +317,9 @@
             },
             "manifestAppVersion": "0.0.11-legacy",
             "migrationApplied": true,
-            "migrationEvidenceHash": "aba26d4eb206c4570f4e285105d8c364b23b74cf072489b1229bc7ba964b370f",
-            "postMigrationEvidenceHash": "6542eb67c2052799131ffe84985e9cd04a73089bdf4e250c5ceded328c8db3a8",
-            "preMigrationEvidenceHash": "8275e696a25501937f49b243d631fe464948297fc03017a9701d085560c5637c",
+            "migrationEvidenceHash": "e7423078e72387c116b1b28d37abe66c7447adf625145bb747f418c078969a9b",
+            "postMigrationEvidenceHash": "73cf5001294751ad4037bf0edc1be9fec8f76b42b6b396c75447e57feea11d22",
+            "preMigrationEvidenceHash": "69af5caa43b96ef17d47a6d01c38bddc01143002976979be5070f05b589a27c0",
             "semanticCounts": {
               "auditEvents": 1,
               "authUsers": 0,
@@ -341,15 +341,15 @@
       {
         "sourceSchemaVersion": 19,
         "targetSchemaVersion": 24,
-        "backupId": "7071fd66-3bfd-4911-9eea-629259d7d143",
+        "backupId": "22df9d65-030f-4395-a594-4a8fbc1d93f6",
         "status": "pass",
         "drill": {
-          "drillRunId": "bdr_9429fa8a-4535-4c70-bc71-22229096e3b3",
-          "backupId": "7071fd66-3bfd-4911-9eea-629259d7d143",
+          "drillRunId": "bdr_6bcca917-1f70-41d8-9254-3128685b0565",
+          "backupId": "22df9d65-030f-4395-a594-4a8fbc1d93f6",
           "status": "pass",
-          "startedAt": "2026-12-14T06:42:44.287Z",
-          "completedAt": "2026-12-14T06:42:44.380Z",
-          "durationMs": 93,
+          "startedAt": "2026-12-14T06:47:22.589Z",
+          "completedAt": "2026-12-14T06:47:22.743Z",
+          "durationMs": 154,
           "authenticityResult": "pass",
           "scratchRestoreResult": "pass",
           "integrityCheckResult": "pass",
@@ -374,8 +374,8 @@
             "byteCoverage": false,
             "status": "not_applicable_database_only"
           },
-          "backupId": "7071fd66-3bfd-4911-9eea-629259d7d143",
-          "drillRunId": "bdr_9429fa8a-4535-4c70-bc71-22229096e3b3",
+          "backupId": "22df9d65-030f-4395-a594-4a8fbc1d93f6",
+          "drillRunId": "bdr_6bcca917-1f70-41d8-9254-3128685b0565",
           "forwardMigration": {
             "appCompatibilityPolicy": "signed legacy application metadata is accepted only inside the evidence-bound scratch forward-migration path",
             "currentAppVersion": "0.1.0",
@@ -454,9 +454,9 @@
             },
             "manifestAppVersion": "0.0.19-legacy",
             "migrationApplied": true,
-            "migrationEvidenceHash": "63b90b3afbe38d7214d36d9664d3f8e3cb81d46f450d03b51b73a6963c22ed71",
-            "postMigrationEvidenceHash": "6542eb67c2052799131ffe84985e9cd04a73089bdf4e250c5ceded328c8db3a8",
-            "preMigrationEvidenceHash": "03674d3f00229a020c546e144fbe77f302a2cbdb22007fd12a2ba668d7b96b95",
+            "migrationEvidenceHash": "1936edb1ddcea75ff0814bdf082ce064e6db103bd9bd3c778f7f299cfc78a0c7",
+            "postMigrationEvidenceHash": "73cf5001294751ad4037bf0edc1be9fec8f76b42b6b396c75447e57feea11d22",
+            "preMigrationEvidenceHash": "37c9ebe8632a151e04fc909b51b1f0da41ccfc976f044a4e72ee48728825111e",
             "semanticCounts": {
               "auditEvents": 1,
               "authUsers": 0,
@@ -478,15 +478,15 @@
       {
         "sourceSchemaVersion": 23,
         "targetSchemaVersion": 24,
-        "backupId": "86dfcd20-c644-4544-9ab5-eb5a31f59e58",
+        "backupId": "4e78d848-8f4a-4420-9171-4764ffc45837",
         "status": "pass",
         "drill": {
-          "drillRunId": "bdr_a1dc12a5-b989-4ece-846b-2e6966dfe0fe",
-          "backupId": "86dfcd20-c644-4544-9ab5-eb5a31f59e58",
+          "drillRunId": "bdr_4c2e46e2-69de-46cf-ad00-8eec922f459d",
+          "backupId": "4e78d848-8f4a-4420-9171-4764ffc45837",
           "status": "pass",
-          "startedAt": "2026-12-14T06:42:44.505Z",
-          "completedAt": "2026-12-14T06:42:44.591Z",
-          "durationMs": 86,
+          "startedAt": "2026-12-14T06:47:22.941Z",
+          "completedAt": "2026-12-14T06:47:23.104Z",
+          "durationMs": 163,
           "authenticityResult": "pass",
           "scratchRestoreResult": "pass",
           "integrityCheckResult": "pass",
@@ -511,8 +511,8 @@
             "byteCoverage": false,
             "status": "not_applicable_database_only"
           },
-          "backupId": "86dfcd20-c644-4544-9ab5-eb5a31f59e58",
-          "drillRunId": "bdr_a1dc12a5-b989-4ece-846b-2e6966dfe0fe",
+          "backupId": "4e78d848-8f4a-4420-9171-4764ffc45837",
+          "drillRunId": "bdr_4c2e46e2-69de-46cf-ad00-8eec922f459d",
           "forwardMigration": {
             "appCompatibilityPolicy": "signed legacy application metadata is accepted only inside the evidence-bound scratch forward-migration path",
             "currentAppVersion": "0.1.0",
@@ -591,9 +591,9 @@
             },
             "manifestAppVersion": "0.0.23-legacy",
             "migrationApplied": true,
-            "migrationEvidenceHash": "3b7de0004d0ea601f719284bb4f856f126e3091986f839b8207a40dfe4cb7267",
-            "postMigrationEvidenceHash": "6542eb67c2052799131ffe84985e9cd04a73089bdf4e250c5ceded328c8db3a8",
-            "preMigrationEvidenceHash": "490c7f3c5e6b72b2f507e3e33c4d22f2aadce82e1b276b7818ceb2768636c4ed",
+            "migrationEvidenceHash": "03ccc9b76db45650fe12557a37f829228e899b075a76d5ddbc6597c08ea3d977",
+            "postMigrationEvidenceHash": "73cf5001294751ad4037bf0edc1be9fec8f76b42b6b396c75447e57feea11d22",
+            "preMigrationEvidenceHash": "ce417254d3e1dcdd946f439b72b10ce91ad36add698d6aa4adbddb1028fa383b",
             "semanticCounts": {
               "auditEvents": 1,
               "authUsers": 0,
@@ -618,8 +618,8 @@
       "comparedTables": 17,
       "rowCountsMatch": true,
       "tableChecksumsMatch": true,
-      "sourceChecksum": "1ca8c154cf4e2afc2aae5b30f190211582629620b3461acc6b5aa0c80fa8d76a",
-      "restoredChecksum": "1ca8c154cf4e2afc2aae5b30f190211582629620b3461acc6b5aa0c80fa8d76a",
+      "sourceChecksum": "7f1af765ee19cf43850d5e081886ea8bcd02ae2751f9d7c866a433a834c39906",
+      "restoredChecksum": "7f1af765ee19cf43850d5e081886ea8bcd02ae2751f9d7c866a433a834c39906",
       "exactMinorValuesMatch": true,
       "exactMinorProbes": [
         {
@@ -645,8 +645,8 @@
       "databaseWideComparedTables": 110,
       "databaseWideRowCountsMatch": true,
       "databaseWideChecksumsMatch": true,
-      "databaseWideChecksum": "36da52bc786198069d91edc256adb45a640190106c4a3f7fa035b8ee38b7090c",
-      "restoredDatabaseWideChecksum": "36da52bc786198069d91edc256adb45a640190106c4a3f7fa035b8ee38b7090c",
+      "databaseWideChecksum": "3ebc95b30995486cd152bf214ac9e868f21174375c64ba95d2bdf7162faa14b5",
+      "restoredDatabaseWideChecksum": "3ebc95b30995486cd152bf214ac9e868f21174375c64ba95d2bdf7162faa14b5",
       "databaseWideRowCountMismatches": [],
       "databaseWideChecksumMismatches": [],
       "attachmentBlobs": [
@@ -668,7 +668,7 @@
         }
       ]
     },
-    "artifactSha256": "b340c55474cd3073b250531d153bc0a5752281674d71fd7d9b5f8c5987fb3fde"
+    "artifactSha256": "f3102e3aae7156203bfc29df5d71e134a78a957d65f880376b9571335c8b1507"
   },
   "manualOwnerChecklist": []
 }

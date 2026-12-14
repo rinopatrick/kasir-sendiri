@@ -102,7 +102,7 @@ import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { opnameRoutes } from './opname-routes.ts';
 import { refundRoutes } from './refund-routes.ts';
 import { fraudRoutes } from './fraud-routes.ts';
-import { csvDownload, incomeStatementCsvRows, trialBalanceCsvRows } from './report-csv.ts';
+import { csvDownload, incomeStatementCsvRows, stockCardCsvRows, trialBalanceCsvRows } from './report-csv.ts';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
@@ -1394,6 +1394,25 @@ function handleItemMovements(context: RouteContext): unknown {
   }
   const rows = scopedItemMovements(context.db, itemId, locationIds);
   return (includeCosts ? rows : omitCostFields(rows)).map(exactMovementResponse);
+}
+
+function handleStockCardExport(context: RouteContext): unknown {
+  const itemId = Number(context.params.id);
+  if (!Number.isInteger(itemId) || itemId <= 0) throw new ApiError(400, 'validation', 'item id must be a positive integer');
+  const actor = requireActor(context);
+  const locationIds = readLocationScope(context.db, context.request, actor);
+  const url = new URL(context.request.url ?? '/', 'http://localhost');
+  if (url.searchParams.get('view') !== 'kartu-stok') throw new ApiError(400, 'validation', 'view must be kartu-stok');
+  if (locationIds.length !== 1) throw new ApiError(403, 'forbidden', 'access denied');
+  const locationId = locationIds[0];
+  const includeCosts = canReadCosts(context.db, actor, locationIds);
+  const source = getStockCard(context.db, itemId, locationId, url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
+  const card = exactStockCardResponse(includeCosts ? source : { ...source, rows: omitCostFields(source.rows) });
+  const location = context.db.prepare('SELECT name FROM locations WHERE id = ?').get(locationId) as { name: string } | undefined;
+  return csvDownload(
+    reportExportFilename(`kartu-stok-item-${itemId}-lokasi-${locationId}`, url.searchParams.get('to')),
+    stockCardCsvRows(card, { itemId, locationName: location?.name ?? String(locationId) }),
+  );
 }
 
 function reminderError(error: unknown): never {
@@ -2969,6 +2988,7 @@ export function createRouteDefinitions(db: DatabaseSync, options: ServerOptions 
     requiredRoute('POST', '/api/piutang/followups', 'piutang.followup.create', true, handleReceivableFollowUp, bodyLocationSelector('locationId')),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),
     requiredRoute('GET', '/api/items/:id/movements', 'inventory.movement.read', false, handleItemMovements, movementQueryLocationSelector),
+    requiredRoute('GET', '/api/items/:id/movements/export', 'inventory.movement.read', false, handleStockCardExport, movementQueryLocationSelector),
     requiredRoute('GET', '/api/transfers', 'inventory.transfer.read', false, handleTransferList, readQueryLocationSelector),
     // A transfer's operating authority is its source location; the destination
     // is the transfer target inherent to inventory.transfer.create.

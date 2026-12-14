@@ -144,3 +144,82 @@ export function receivableAgingCsvRows(items: readonly ReceivableAgingCsvItem[])
     ['TOTAL', '', '', '', '', '', '', '', '', '', totalOutstanding, '', '', '', ''],
   ];
 }
+
+export interface StockCardCsvRow {
+  createdAt: string;
+  type: string;
+  refId: string | null;
+  note: string | null;
+  masuk: number;
+  keluar: number;
+  saldo: number;
+  qtyExact?: string;
+  exactStatus?: { qtyExact?: string };
+  unitCostMinor?: string | null;
+  unitPriceMinor?: string | null;
+  discountPercentExact?: string | null;
+}
+
+export interface StockCardCsvReport {
+  saldoAwal: number;
+  totalMasuk: number;
+  totalKeluar: number;
+  saldoAkhir: number;
+  rows: readonly StockCardCsvRow[];
+}
+
+function movementTypeCsvLabel(type: string): string {
+  const labels: Record<string, string> = { sale: 'penjualan', purchase: 'pembelian', transfer: 'transfer', adjust: 'penyesuaian', reversal: 'reversal', bundle_out: 'bundle keluar' };
+  return labels[type] ?? type;
+}
+
+function quantityStatusCsvLabel(status: string | undefined): string {
+  if (status === 'exact') return 'exact';
+  if (status === 'legacy_only') return 'legacy-only';
+  if (status === 'dirty_legacy') return 'legacy kotor';
+  if (status === 'unavailable') return 'tidak tersedia';
+  return '';
+}
+
+function legacyQuantityCell(value: number): string {
+  return value === 0 ? '' : String(value);
+}
+
+function movementInOutCsvCells(row: StockCardCsvRow): { masuk: string; keluar: string } {
+  if (row.qtyExact !== undefined && row.exactStatus?.qtyExact === 'exact') {
+    if (row.qtyExact.startsWith('-')) return { masuk: '', keluar: row.qtyExact.slice(1) };
+    if (/^0(?:\.0+)?$/.test(row.qtyExact)) return { masuk: '', keluar: '' };
+    return { masuk: row.qtyExact, keluar: '' };
+  }
+  return { masuk: legacyQuantityCell(row.masuk), keluar: legacyQuantityCell(row.keluar) };
+}
+
+export function stockCardCsvRows(report: StockCardCsvReport, meta: { itemId: number; locationName: string }): CsvRow[] {
+  return [
+    ['Tanggal', 'Kantor', 'Jenis', 'No/Ref', 'Keterangan', 'Masuk', 'Keluar', 'Saldo', 'Status Kuantitas', 'Biaya Satuan (minor)', 'Harga Jual (minor)', 'Diskon (%)'],
+    ...report.rows.map((row) => {
+      const qty = movementInOutCsvCells(row);
+      return [
+        row.createdAt.slice(0, 16).replace('T', ' '),
+        meta.locationName,
+        movementTypeCsvLabel(row.type),
+        row.refId ?? '',
+        row.note ?? '',
+        qty.masuk,
+        qty.keluar,
+        String(row.saldo),
+        quantityStatusCsvLabel(row.exactStatus?.qtyExact),
+        row.unitCostMinor ?? '',
+        row.unitPriceMinor ?? '',
+        row.discountPercentExact ?? '',
+      ];
+    }),
+    ['RINGKASAN'],
+    ['Item ID', meta.itemId],
+    ['Lokasi', meta.locationName],
+    ['Saldo awal', String(report.saldoAwal)],
+    ['Total masuk', String(report.totalMasuk)],
+    ['Total keluar', String(report.totalKeluar)],
+    ['Saldo akhir', String(report.saldoAkhir)],
+  ];
+}

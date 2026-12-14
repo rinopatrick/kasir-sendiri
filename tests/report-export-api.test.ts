@@ -176,3 +176,34 @@ test('GET /api/piutang/open-items/export returns complete aging CSV without pagi
   }
   assert.equal(lines[3].split(',')[10], '1000000');
 });
+
+test('GET /api/items/:id/movements/export?view=kartu-stok returns exact-first stock card CSV', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); db.close(); });
+  const auth = await ownerAuth(port);
+  seedPurchase(db, auth);
+
+  const response = await callRaw(port, 'GET', '/api/items/1/movements/export?view=kartu-stok&locationId=1', auth);
+
+  assert.equal(response.status, 200);
+  assert.match(String(response.headers['content-type']), /^text\/csv; charset=utf-8/);
+  assert.match(String(response.headers['content-disposition']), /^attachment; filename="kartu-stok-item-1-lokasi-1-/);
+  assert.deepEqual([...response.body.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+  const lines = response.body.subarray(3).toString('utf8').trimEnd().split('\r\n');
+  assert.equal(lines[0], 'Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)');
+  const cells = lines[1].split(',');
+  assert.equal(cells[1], 'utama');
+  assert.equal(cells[2], 'pembelian');
+  assert.equal(cells[5], '5');
+  assert.equal(cells[6], '');
+  assert.equal(cells[7], '5');
+  assert.equal(cells[8], 'exact');
+  assert.equal(cells[9], '800000');
+  assert.equal(lines[2], 'RINGKASAN');
+  assert.ok(lines.includes('Item ID,1'));
+  assert.ok(lines.includes('Lokasi,utama'));
+  assert.ok(lines.includes('Saldo awal,0'));
+  assert.ok(lines.includes('Total masuk,5'));
+  assert.ok(lines.includes('Total keluar,0'));
+  assert.ok(lines.includes('Saldo akhir,5'));
+});

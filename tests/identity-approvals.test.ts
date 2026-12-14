@@ -1746,8 +1746,13 @@ test('expireApprovals lazily expires pending and approved approvals exactly at t
   const consumedPair = requestAndApprove(db, cashier, owner);
   consumeApproval(db, consumeInputFor(consumedPair.requested.id, consumedPair.decided.code, cashier));
 
-  const pendingExpiry = approvalRow(db, pending.id).expires_at;
-  const approvedExpiry = approvalRow(db, approvedPair.requested.id).expires_at;
+  const pendingExpiry = '2099-01-01T00:00:00.000Z';
+  const approvedExpiry = '2099-01-01T00:00:01.000Z';
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(pendingExpiry, pending.id);
+  for (const pair of [approvedPair, consumedPair]) {
+    db.prepare('UPDATE approvals SET expires_at = ?, code_expires_at = ? WHERE id = ?')
+      .run(approvedExpiry, approvedExpiry, pair.requested.id);
+  }
 
   const beforeBoundary = new Date(Date.parse(pendingExpiry) - 1).toISOString();
   assert.equal(expireApprovals(db, beforeBoundary), 0, 'one millisecond before expiry nothing expires');
@@ -1771,6 +1776,37 @@ test('expireApprovals lazily expires pending and approved approvals exactly at t
     () => consumeApproval(db, consumeInputFor(approvedPair.requested.id, approvedPair.decided.code, cashier)),
     /expired/,
   );
+});
+
+test('expireApprovals expires every due pending and approved row when expiry boundaries collide', () => {
+  const db = openDb();
+  const cashier = seedCashier(db);
+  const owner = seedOwner(db);
+
+  const pending = requestApproval(db, cashier, saleRequestInput());
+  const approvedPair = requestAndApprove(db, cashier, owner);
+  const consumedPair = requestAndApprove(db, cashier, owner);
+  consumeApproval(db, consumeInputFor(consumedPair.requested.id, consumedPair.decided.code, cashier));
+
+  const collisionExpiry = '2099-01-01T00:00:00.000Z';
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(collisionExpiry, pending.id);
+  db.prepare('UPDATE approvals SET expires_at = ?, code_expires_at = ? WHERE id = ?')
+    .run(collisionExpiry, collisionExpiry, approvedPair.requested.id);
+  db.prepare('UPDATE approvals SET expires_at = ? WHERE id = ?').run(collisionExpiry, consumedPair.requested.id);
+
+  const beforeBoundary = new Date(Date.parse(collisionExpiry) - 1).toISOString();
+  assert.equal(expireApprovals(db, beforeBoundary), 0, 'one millisecond before the shared boundary nothing expires');
+  assert.equal(expireApprovals(db, collisionExpiry), 2, 'a shared boundary expires every due pending and approved row');
+  assert.equal(approvalRow(db, pending.id).status, 'expired');
+  assert.equal(approvalRow(db, approvedPair.requested.id).status, 'expired');
+  assert.equal(approvalRow(db, consumedPair.requested.id).status, 'consumed', 'a due consumed row is still never expired');
+  assert.equal(expireApprovals(db, collisionExpiry), 0, 'collision expiry is idempotent');
+
+  for (const approvalId of [pending.id, approvedPair.requested.id]) {
+    const expiryAudits = approvalAuditRows(db, approvalId).filter((row) => row.action === 'approval.expired');
+    assert.equal(expiryAudits.length, 1, 'each expired row has exactly one expiry audit');
+    assert.equal(expiryAudits[0].actor_user_id, null, 'collision expiry remains a system event');
+  }
 });
 
 test('consume and preflight reject pending and rejected approvals without side effects', () => {

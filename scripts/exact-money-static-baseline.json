@@ -167,17 +167,6 @@
       "createdOn": "2026-12-08"
     },
     {
-      "rule": "no-implicit-factor-100",
-      "path": "src/payments.ts",
-      "fingerprint": "f7135b89d661635b6bea0c3f6ce8e3d8d6fad093",
-      "snippet": "return sum + line.qty * line.unitPrice * (1 - discount / 100);",
-      "owner": "Patrick",
-      "reason": "legacy float payment math; exact arithmetic cutover owned by slice EM-3",
-      "issue": "EM transitional exact-money migration",
-      "expiresOn": "2027-03-08",
-      "createdOn": "2026-12-08"
-    },
-    {
       "rule": "no-new-epsilon-authority",
       "path": "src/posting.ts",
       "fingerprint": "cc13861f7b04aa7b76cc35f18f37416648dd89ff",

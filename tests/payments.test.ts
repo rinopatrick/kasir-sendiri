@@ -61,6 +61,30 @@ test('atomic multi-line sale records split payments and combined change', () => 
   assert.throws(() => db.prepare('UPDATE payment_allocations SET amount = amount + 1 WHERE sale_ref = ?').run(result.refId), /payment allocations immutable/);
   assert.throws(() => db.prepare('DELETE FROM sale_documents WHERE ref_id = ?').run(result.refId), /sale documents immutable/);
 });
+test('legacy sale document total uses exact per-line rounding authority at half-minor boundaries', () => {
+  const db = openDb();
+  db.exec("INSERT INTO items(id, sku, name, price) VALUES (3, 'EXACT-1', 'exact boundary item', 1)");
+  postPurchase(db, { itemId: 3, locationId: 1, qty: 1, unitCost: 0, actor: purchaser,
+    actorContext: postingActorContext(db, purchaser),
+    settlement: { kind: 'paid_now' as const, channelCode: 'cash' as const }, deviceId: 'dev', idempotencyKey: 'buy-exact-boundary' });
+  const { session } = fixture(db);
+  const overrideCashier: Actor = testActor(['sale.create', 'sale.price_override'], { id: 'kasir-exact-boundary' });
+  const result = postSaleDocument(db, {
+    locationId: 1, cashSessionId: session.sessionId, actor: overrideCashier, actorContext: postingActorContext(db, overrideCashier), deviceId: 'dev', idempotencyKey: 'sale-exact-rounding-boundary',
+    lines: [{ itemId: 3, qty: 1, unitPrice: 1, discountPercent: 12.5 }],
+    payments: [{ channelCode: 'cash', amount: 0.87 }],
+  }, policy);
+  assert.equal(result.total, 0.87);
+  assert.equal(result.totalPaid, 0.87);
+  assert.equal(result.change, 0);
+  assert.equal(result.totalMinor, '87');
+  const stored = db.prepare('SELECT total, total_paid, change_amount FROM sale_documents WHERE ref_id = ?').get(result.refId) as Record<string, unknown>;
+  assert.equal(stored.total, 0.87);
+  assert.equal(stored.total_paid, 0.87);
+  assert.equal(stored.change_amount, 0);
+  db.close();
+});
+
 test('sale can be split across cash qris and transfer debit in one atomic document', () => {
   const db = openDb(); const { bank, session } = fixture(db);
   const input = saleInput(db, session.sessionId, bank.id, 'sale-doc-three-channels');

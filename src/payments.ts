@@ -9,7 +9,7 @@ import { addExactDecimal, multiplyExactDecimal, parseExactDecimal, roundHalfUpTo
 import { formatMoneyMajorDecimalString, formatMoneyMinorString, formatPercentString, formatQuantityString, moneyMinorFromExactDecimal, parseMoneyMinorString, parsePercentString, parseQuantityString, percentFromExactDecimal, quantityFromExactDecimal } from './lib/exact-values.ts';
 import { canonicalActorPayloadInput, classifyPostingRequest, executePosting, nextDocumentRef, postSale, PostingPermissionError, transacted, type Actor, type PostingAuditContext, type PostingPolicy, type PostingResult } from './posting.ts';
 import { assertFullActorContext } from './accounting/inventory-posting.ts';
-import { assertStoredMoneyMatchesExact, exactSaleTotals, exactSaleTotalsInput, postSaleAccountingJournal } from './accounting/sale-posting.ts';
+import { exactSaleTotals, exactSaleTotalsInput, postSaleAccountingJournal } from './accounting/sale-posting.ts';
 import { evaluateCustomerCreditForPosting, resolveCustomerCreditDueDateForPosting } from './customer-credit/service.ts';
 import { ensureCustomerCounterparty, openReceivablesForPolicy } from './receivables/exposure.ts';
 import type { ExactSaleDocumentLineInput, ExactSaleDocumentPaymentInput, SaleCreditContractInput } from './receivables/sale-credit.ts';
@@ -842,21 +842,9 @@ export function postSaleDocument(db: DatabaseSync, input: SaleDocumentInput, pol
     let total: number;
     let totalPaid: number;
     let change: number;
-    if (input.exactInput === undefined) {
-      total = input.lines.reduce((sum, line) => {
-        const discount = line.discountPercent ?? 0;
-        return sum + line.qty * line.unitPrice * (1 - discount / 100);
-      }, 0);
-      totalPaid = creditPlan.monetaryPayments.reduce((sum, payment) => sum + payment.amount, 0);
-      change = Math.max(0, totalPaid + creditPlan.totalFinanced - total);
-      assertStoredMoneyMatchesExact(total, exactTotals.collectibleMinor, 'total');
-      assertStoredMoneyMatchesExact(totalPaid, exactTotals.totalPaidMinor, 'totalPaid');
-      assertStoredMoneyMatchesExact(change, exactTotals.changeMinor, 'change');
-    } else {
-      total = exactMinorToLegacyNumber(exactTotals.collectibleMinor, 'total');
-      totalPaid = exactMinorToLegacyNumber(exactTotals.totalPaidMinor, 'totalPaid');
-      change = exactMinorToLegacyNumber(exactTotals.changeMinor, 'change');
-    }
+    total = exactMinorToLegacyNumber(exactTotals.collectibleMinor, 'total');
+    totalPaid = exactMinorToLegacyNumber(exactTotals.totalPaidMinor, 'totalPaid');
+    change = exactMinorToLegacyNumber(exactTotals.changeMinor, 'change');
     const refId = input.refId ?? nextDocumentRef(db, 'JL', input.locationId);
 
     let receivableDocumentId: string | undefined;

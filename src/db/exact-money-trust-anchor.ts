@@ -1,6 +1,8 @@
 import { basename } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { canonicalJson } from '../lib/canonical-json.ts';
+import type { ExactMoneyDatabaseFileInstance } from './exact-money-database-file-instance.ts';
+import { sameExactMoneyDatabaseFileInstance } from './exact-money-database-file-instance.ts';
 import type { ExactMoneyArtifactReference, ExactMoneyExecutionWindow } from './exact-money-precondition-artifacts.ts';
 
 export const EXACT_MONEY_OPERATOR_AUDIT_ACTION = 'exact-money.operator_evidence.generate' as const;
@@ -13,6 +15,7 @@ export interface ExactMoneyEvidenceTrustAnchor {
   readonly approvedBy: string;
   readonly decisionRef: string;
   readonly executionWindow: ExactMoneyExecutionWindow;
+  readonly databaseFileInstance: ExactMoneyDatabaseFileInstance;
   readonly artifactHashes: Readonly<Record<string, string>>;
 }
 
@@ -55,6 +58,15 @@ function sameWindow(left: ExactMoneyExecutionWindow, right: ExactMoneyExecutionW
   return left.id === right.id && left.startedAt === right.startedAt && left.endsAt === right.endsAt;
 }
 
+function databaseFileInstanceFrom(value: unknown): ExactMoneyDatabaseFileInstance {
+  const row = object(value, 'anchored database file instance');
+  if (row.formatVersion !== 1) fail('anchored database file instance format is unsupported');
+  const dev = text(row.dev, 'anchored database file instance device');
+  const ino = text(row.ino, 'anchored database file instance inode');
+  if (!/^[1-9][0-9]*$/.test(dev) || !/^[1-9][0-9]*$/.test(ino)) fail('anchored database file instance device/inode is malformed');
+  return { formatVersion: 1, dev, ino };
+}
+
 export function assertExactMoneyEvidenceTrustAnchor(db: DatabaseSync, input: {
   readonly backupId: string;
   readonly installationId: string;
@@ -62,6 +74,7 @@ export function assertExactMoneyEvidenceTrustAnchor(db: DatabaseSync, input: {
   readonly restoreDrillVerificationId: number;
   readonly executionWindow: ExactMoneyExecutionWindow;
   readonly actor: string;
+  readonly databaseFileInstance: ExactMoneyDatabaseFileInstance;
   readonly artifacts: Readonly<Record<string, ExactMoneyArtifactReference | undefined>>;
 }): ExactMoneyEvidenceTrustAnchor {
   const rows = db.prepare(`SELECT id, occurred_at, actor_user_id, after_json FROM audit_events
@@ -88,6 +101,10 @@ export function assertExactMoneyEvidenceTrustAnchor(db: DatabaseSync, input: {
   const decisionRef = text(payload.decisionRef, 'anchored owner decision reference');
   const anchoredWindow = windowFrom(payload.executionWindow);
   if (!sameWindow(anchoredWindow, input.executionWindow)) fail('artifact execution window does not match the operator-recorded maintenance window');
+  const anchoredDatabaseFileInstance = databaseFileInstanceFrom(payload.databaseFileInstance);
+  if (!sameExactMoneyDatabaseFileInstance(anchoredDatabaseFileInstance, input.databaseFileInstance)) {
+    fail('artifact database file instance does not match the database file that generated the operator evidence');
+  }
   const occurredMs = Date.parse(row.occurred_at);
   const startMs = Date.parse(anchoredWindow.startedAt);
   const endMs = Date.parse(anchoredWindow.endsAt);
@@ -109,6 +126,7 @@ export function assertExactMoneyEvidenceTrustAnchor(db: DatabaseSync, input: {
     approvedBy,
     decisionRef,
     executionWindow: anchoredWindow,
+    databaseFileInstance: anchoredDatabaseFileInstance,
     artifactHashes: actualHashes as Readonly<Record<string, string>>,
   };
 }

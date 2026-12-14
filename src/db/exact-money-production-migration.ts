@@ -14,6 +14,7 @@ import { executeExactMoneyEm10Retirement, runExactMoneyEm10RetirementMigration }
 import type { ExactMoneyArtifactReference, ExactMoneyExecutionWindow } from './exact-money-precondition-artifacts.ts';
 import type { ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
 import { assertExactMoneyEvidenceTrustAnchor } from './exact-money-trust-anchor.ts';
+import { exactMoneyDatabaseFileInstance } from './exact-money-database-file-instance.ts';
 
 type Row = Record<string, unknown>;
 type ArtifactMap = ExactMoneyCoreExecutionArtifacts & Record<string, ExactMoneyArtifactReference | undefined>;
@@ -118,7 +119,7 @@ function assertActiveOwnerWithSession(db: ProductionDatabase, actor: string): vo
   if (!session) fail('migration actor does not have an active unexpired session on an active device');
 }
 
-function loadProductionEvidenceBoundary(db: ProductionDatabase, args: readonly string[], requestedActor: string | undefined): ProductionEvidenceBoundary {
+function loadProductionEvidenceBoundary(db: ProductionDatabase, dbPath: string, args: readonly string[], requestedActor: string | undefined): ProductionEvidenceBoundary {
   const artifacts = loadArtifacts(resolve(need(args, '--artifact-root')));
   const requiredCore = ['maintenanceWindowAttestation', 'stoppedProcessList', 'twoProcessWriterRehearsal', 'continuityProcedure', 'ownerDowntimeAcceptance', 'serialIntegrationLock'] as const;
   for (const key of requiredCore) if (artifacts[key] === undefined) fail(`canonical artifact ${key} is incomplete`);
@@ -169,6 +170,7 @@ function loadProductionEvidenceBoundary(db: ProductionDatabase, args: readonly s
     restoreDrillVerificationId: Number(drillRow.id),
     executionWindow: window,
     actor,
+    databaseFileInstance: exactMoneyDatabaseFileInstance(dbPath),
     artifacts,
   });
 
@@ -311,7 +313,7 @@ export function runExactMoneyProductionMigrationCli(args: readonly string[]): vo
     }
   };
   try {
-    const boundary = loadProductionEvidenceBoundary(handle.db, args, requestedActor);
+    const boundary = loadProductionEvidenceBoundary(handle.db, dbPath, args, requestedActor);
     const { artifacts, actor } = boundary;
     const evidence = {
       verifiedBackupId: boundary.verifiedBackupId,

@@ -365,6 +365,46 @@ test('packaged migration CLI rejects a cross-installation artifact before any mi
   }
 });
 
+function copyArtifactRoot(sourceRoot: string, targetRoot: string): void {
+  mkdirSync(targetRoot, { recursive: true });
+  for (const file of readdirSync(sourceRoot).filter((name) => name.endsWith('.json'))) {
+    copyFileSync(join(sourceRoot, file), join(targetRoot, file));
+  }
+}
+
+test('packaged migration CLI rejects replay of one artifact into byte-identical clone databases', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-replay-clone-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    generateEvidence({ dbPath, dir, slice: 'em7' });
+    const sourceArtifactRoot = join(dir, 'artifacts-em7');
+
+    for (const cloneName of ['clone-a', 'clone-b']) {
+      const cloneDir = join(dir, cloneName);
+      mkdirSync(cloneDir, { recursive: true });
+      const cloneDbPath = join(cloneDir, 'production.sqlite');
+      const cloneArtifactRoot = join(cloneDir, 'artifacts-em7');
+      copyFileSync(dbPath, cloneDbPath);
+      copyArtifactRoot(sourceArtifactRoot, cloneArtifactRoot);
+
+      const replayed = runMigrationCli([
+        '--step', 'em7-migrate',
+        '--db', cloneDbPath,
+        '--artifact-root', cloneArtifactRoot,
+        '--predecessor-hash', em6ReportHash,
+      ]);
+
+      assert.notEqual(replayed.status, 0, `${cloneName} replay must not migrate: ${replayed.stdout}${replayed.stderr}`);
+      assert.match(replayed.stderr, /database file instance|single-use|already been consumed/i);
+      assert.equal(schemaVersionOf(cloneDbPath), 901, `${cloneName} replay must stop before EM-7 DDL`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
 test('two concurrent packaged migration CLI invocations are serialized to exactly one winner', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-concurrent-'));
   const dbPath = join(dir, 'production.sqlite');

@@ -12,6 +12,7 @@ import { writeExactMoneyDrillEvidenceBundle, type ExactMoneyDrillArtifactPaths }
 import type { ExactMoneyArtifactReference, ExactMoneyExecutionWindow } from './exact-money-precondition-artifacts.ts';
 import type { ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
 import { exactMoneyArtifactHashManifest } from './exact-money-trust-anchor.ts';
+import { exactMoneyDatabaseFileInstance, sameExactMoneyDatabaseFileInstance } from './exact-money-database-file-instance.ts';
 
 export type ExactMoneyOperatorSlice = 'em6' | 'em7' | 'em8' | 'em9' | 'em10';
 
@@ -263,6 +264,7 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
   const endMs = Date.parse(options.executionWindow.endsAt);
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs || endMs - startMs > 24 * 60 * 60_000) fail('execution window must be valid and no longer than 24 hours');
   if (!existsSync(dbPath) || !statSync(dbPath).isFile()) fail('database file is missing');
+  const initialDatabaseFileInstance = exactMoneyDatabaseFileInstance(dbPath);
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(options.executionWindow.id)) fail('execution window id must be a bounded file-safe token');
   if (clock.now() < startMs || clock.now() > endMs) fail('generator invocation is outside the approved execution window');
 
@@ -449,6 +451,10 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
         (artifacts as Record<string, ExactMoneyArtifactReference>).drillEvidenceBundle = { path: writtenBundle.path, sha256: sha256(bundleBytes) };
       }
 
+      const sealedDatabaseFileInstance = exactMoneyDatabaseFileInstance(dbPath);
+      if (!sameExactMoneyDatabaseFileInstance(initialDatabaseFileInstance, sealedDatabaseFileInstance)) {
+        fail('database file instance changed while operator evidence was being generated');
+      }
       auditEventId = writeAuditEvent(db, {
         actor: options.actor,
         action: 'exact-money.operator_evidence.generate',
@@ -467,6 +473,7 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
           migrationActor: options.actor.userId,
           approvedBy,
           decisionRef,
+          databaseFileInstance: sealedDatabaseFileInstance,
           artifactHashes: exactMoneyArtifactHashManifest(artifacts),
           generator: GENERATOR.id,
         },

@@ -120,4 +120,6 @@ test('fraud HTTP findings paginate by keyset and accept canonical review disposi
   const unreviewed = await call(port, 'GET', '/api/fraud/findings?limit=100&unreviewed=true', undefined, auth);
   assert.equal(unreviewed.status, 200);
   assert.equal(unreviewed.json.findings.some((row: { id: number }) => row.id === target.id), false);
+  const reread = await call(port, 'GET', `/api/fraud/findings?limit=1&cursor=${encodeURIComponent(first.json.nextCursor)}`, undefined, auth);
+  assert.equal(reread.json.findings[0]?.latestReview?.disposition, 'false-positive');
 });

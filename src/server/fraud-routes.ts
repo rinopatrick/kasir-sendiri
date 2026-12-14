@@ -38,6 +38,17 @@ function reviewBody(body: unknown): { expectedPreviousReviewId: number | null; d
   return { expectedPreviousReviewId: value.expectedPreviousReviewId, disposition: value.disposition, reason: value.reason };
 }
 
+function canonicalFindingPage(page: ReturnType<typeof listFraudFindingsPage>): ReturnType<typeof listFraudFindingsPage> {
+  return {
+    ...page,
+    findings: page.findings.map((finding) => {
+      if (finding.latestReview === null) return finding;
+      const disposition = finding.latestReview.disposition === 'acknowledged' ? 'reviewed' : finding.latestReview.disposition === 'explained' ? 'false-positive' : finding.latestReview.disposition;
+      return { ...finding, latestReview: { ...finding.latestReview, disposition } };
+    }),
+  };
+}
+
 function handleRouteError(error: unknown): never {
   if (error instanceof ApiError) throw error;
   if (error instanceof Error) {
@@ -67,7 +78,7 @@ export function fraudRoutes(): RouteDefinition[] {
           const cursor = url.searchParams.get('cursor');
           const unreviewed = url.searchParams.get('unreviewed');
           if (unreviewed !== null && unreviewed !== 'true' && unreviewed !== 'false') throw new ApiError(400, 'validation', 'unreviewed must be true or false');
-          return listFraudFindingsPage(c.db, { actorContext: actor(c), limit, cursor, unreviewed: unreviewed === 'true' });
+          return canonicalFindingPage(listFraudFindingsPage(c.db, { actorContext: actor(c), limit, cursor, unreviewed: unreviewed === 'true' }));
         } catch (error) {
           handleRouteError(error);
         }

@@ -102,6 +102,7 @@ import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { opnameRoutes } from './opname-routes.ts';
 import { refundRoutes } from './refund-routes.ts';
 import { fraudRoutes } from './fraud-routes.ts';
+import { csvAttachmentHeaders, csvBinary, trialBalanceCsvRows } from './report-csv.ts';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
@@ -2555,6 +2556,21 @@ function handleTrialBalance(context: RouteContext): unknown {
     trialBalance(context.db, requireActor(context), reportFilter(context)));
 }
 
+function csvDownload(filename: string, rows: readonly unknown[][]): { status: number; binaryBody: Uint8Array; headers: Record<string, string> } {
+  return { status: 200, binaryBody: csvBinary(rows), headers: csvAttachmentHeaders(filename) };
+}
+
+function reportExportFilename(slug: string, date: string | null): string {
+  return `${slug}-${date ?? new Date().toISOString().slice(0, 10)}.csv`;
+}
+
+function handleTrialBalanceExport(context: RouteContext): unknown {
+  return operational(context, '/api/accounting/trial-balance/export', () => {
+    const report = trialBalance(context.db, requireActor(context), reportFilter(context));
+    return csvDownload(reportExportFilename('neraca-saldo', report.filter.to), trialBalanceCsvRows(report));
+  });
+}
+
 function handleGeneralLedger(context: RouteContext): unknown {
   return operational(context, '/api/accounting/gl', () => {
     const filter = reportFilter(context);
@@ -2906,6 +2922,7 @@ export function createRouteDefinitions(db: DatabaseSync, options: ServerOptions 
     requiredRouteAlternatives('POST', '/api/accounting/journal/:id/correct', 'accounting.journal.correct', [], true, handleAccountingJournalCorrect, journalLocationsSelector),
     requiredRoute('POST', '/api/accounting/settlement-evidence', 'accounting.settlement.import', true, handleSettlementEvidence, bodyLocationSelector('locationId')),
     requiredRouteAlternatives('GET', '/api/accounting/trial-balance', 'accounting.journal.read', ['accounting.company.read'], false, handleTrialBalance, queryLocationSelector()),
+    requiredRouteAlternatives('GET', '/api/accounting/trial-balance/export', 'accounting.journal.read', ['accounting.company.read'], false, handleTrialBalanceExport, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/gl', 'accounting.journal.read', ['accounting.company.read'], false, handleGeneralLedger, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/income-statement', 'accounting.journal.read', ['accounting.company.read'], false, handleIncomeStatement, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/balance-sheet', 'accounting.journal.read', ['accounting.company.read'], false, handleBalanceSheet, queryLocationSelector()),

@@ -99,6 +99,14 @@ test('review cannot cross the reviewer location scope', () => {
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM fraud_finding_reviews WHERE finding_id = ?').get(finding.id) as { count: number }).count, 0);
 });
 
+test('unbound all-location owner reviews a finding at its explicit location', () => {
+  const db = openDb();
+  const owner = postingActorContext(db, testActor([], { id: 'unbound-owner', deviceId: 'dev-unbound-owner', sessionId: 'ses-unbound-owner' }), null);
+  const findingId = seedFinding(db);
+  const review = addFraudFindingReview(db, { actorContext: owner, findingId, expectedPreviousReviewId: null, disposition: 'acknowledged', reason: 'owner remote membaca evidence cabang' });
+  assert.equal(review.findingId, findingId);
+});
+
 test('implicated actor cannot explain own finding; owner conflict escalates without closure', () => {
   const db = openDb();
   const cashier = cashierContext(db);

@@ -308,7 +308,8 @@ export function warmOperationalReadPaths(db: DatabaseSync, operatorActor?: Actor
   requireCapability(db, warmupActor, 'inventory.movement.read', { locationId: 1 });
   requireCapability(db, warmupActor, 'inventory.cost.read', { locationId: 1 });
   canAccessLocation(db, warmupActor, 1);
-  const warmupRequest = { url: '/api/items/1/movements?view=kartu-stok&locationId=1' } as RouteContext['request'];
+  const warmupItemId = Number.MAX_SAFE_INTEGER;
+  const warmupRequest = { url: `/api/items/${warmupItemId}/movements?view=kartu-stok&locationId=1` } as RouteContext['request'];
   movementQueryLocationSelector({ db, request: warmupRequest, body: undefined, params: {}, actor: warmupActor });
   let handlerWarmedCard = false;
   try {
@@ -316,7 +317,7 @@ export function warmOperationalReadPaths(db: DatabaseSync, operatorActor?: Actor
       db,
       request: warmupRequest,
       body: undefined,
-      params: { id: '1' },
+      params: { id: String(warmupItemId) },
       cookies: new Map(),
       actor: warmupActor,
       networkContext: { remoteAddress: null, userAgent: null, isLoopback: true, transport: 'http' },
@@ -327,7 +328,7 @@ export function warmOperationalReadPaths(db: DatabaseSync, operatorActor?: Actor
     handlerWarmedCard = true;
   } catch { }
   if (!handlerWarmedCard) {
-    const card = getStockCard(db, 1, 1);
+    const card = getStockCard(db, warmupItemId, 1);
     exactStockCardResponse(card);
   }
   const syntheticRows: MovementExactProjectionInput[] = [

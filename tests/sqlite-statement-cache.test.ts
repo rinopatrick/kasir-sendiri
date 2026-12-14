@@ -27,3 +27,18 @@ test('prepareCachedStatement does not share statements across databases', () => 
 
   assert.notEqual(prepareCachedStatement(firstDb, sql), prepareCachedStatement(secondDb, sql));
 });
+
+
+test('prepareCachedStatement separates bigint and numeric reads for identical SQL', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec('CREATE TABLE values_exact(value INTEGER)');
+  db.prepare('INSERT INTO values_exact(value) VALUES (?)').run(42n);
+  const sql = 'SELECT value FROM values_exact';
+
+  const numericStatement = prepareCachedStatement(db, sql);
+  const bigintStatement = prepareCachedStatement(db, sql, { readBigInts: true });
+
+  assert.notEqual(numericStatement, bigintStatement);
+  assert.equal(typeof (numericStatement.get() as { value: unknown }).value, 'number');
+  assert.equal((bigintStatement.get() as { value: unknown }).value, 42n);
+});

@@ -63,7 +63,7 @@ const GENERATOR = {
   boundary: `PRODUCTION GATE: canonical migration validators prove artifact integrity/binding but do not enforce generator provenance because they remain reusable library capabilities. Before any evidence-backed production migration invocation, the release gate MUST call assertExactMoneyProductionEvidenceProvenance; the packaged production migration entrypoint is that mandatory release gate over the exact artifact set. Test helpers intentionally do not emit this metadata. Drill artifacts are separately produced by an isolated drill lane and are only indexed here; this entrypoint never fabricates drill success and fails closed when genuine passing drill evidence is absent. ${EXACT_MONEY_PROVENANCE_THREAT_MODEL}`,
 } as const;
 
-const EXPECTED_SCHEMA: Record<ExactMoneyOperatorSlice, number> = { em6: 23, em7: 901, em8: 902, em9: 904, em10: 905 };
+const EXPECTED_SCHEMA: Record<ExactMoneyOperatorSlice, number> = { em6: 24, em7: 901, em8: 902, em9: 904, em10: 905 };
 const iso = (ms: number): string => new Date(ms).toISOString();
 const sha256 = (bytes: Uint8Array | string): string => createHash('sha256').update(bytes).digest('hex');
 

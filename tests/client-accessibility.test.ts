@@ -347,15 +347,14 @@ function cssMediaBody(css: string, mediaQuery: string): string {
   throw new Error(`unterminated media query ${mediaQuery}`);
 }
 
-test('mobile module navigation keeps module access in one compact horizontal-scroll strip', () => {
+test('mobile module navigation wraps all module links without internal horizontal scroll (A11Y-08)', () => {
   const app = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
-  assert.ok(app.includes('className="module-nav-links"'), 'module links must have their own scroll container so the user menu is not pushed off-screen horizontally');
+  assert.ok(app.includes('className="module-nav-links"'), 'module links must keep their own container inside the navigation chrome');
   const mobile = cssMediaBody(readClientStyles(), 'max-width:760px');
   const links = cssRuleBody(mobile, '.module-nav-links');
-  assert.match(links, /overflow-x\s*:\s*auto/, 'mobile module links must scroll horizontally instead of wrapping into a tall stack');
-  assert.match(links, /flex-wrap\s*:\s*nowrap/, 'mobile module links must stay on one compact strip');
-  const nav = cssRuleBody(mobile, '.module-nav');
-  assert.doesNotMatch(nav, /flex-wrap\s*:\s*wrap/, 'the mobile nav shell must not wrap sixteen modules before the main content');
+  assert.match(links, /flex-wrap\s*:\s*wrap/, 'mobile module links must wrap so every module is visible without horizontal scrolling');
+  assert.doesNotMatch(links, /overflow-x\s*:\s*auto/, 'mobile module links must not become an internal horizontal scroll region');
+  assert.doesNotMatch(links, /flex-wrap\s*:\s*nowrap/, 'mobile module links must not be forced onto one strip');
 });
 
 test('mobile session menu is compacted within the navigation chrome', () => {
@@ -422,4 +421,44 @@ test('primary input and select boundaries meet WCAG non-text contrast on beige a
       `${selector} must use the measured 3:1 boundary color`,
     );
   }
+});
+
+test('document title follows the active hash route instead of staying static (A11Y-07)', () => {
+  const source = readSource('App.tsx');
+  assert.match(source, /document\.title\s*=\s*`\$\{activeModuleLabel\}/, 'the route lifecycle must update document.title with the active module label');
+});
+
+test('mobile module navigation wraps instead of forcing horizontal scroll (A11Y-08)', () => {
+  const css = readClientStyles();
+  const bodies = [...css.matchAll(/\.module-nav-links\{([^{}]*)\}/g)].map((match) => match[1]);
+  assert.ok(bodies.length > 0, 'module-nav-links rules must exist');
+  for (const body of bodies) {
+    assert.ok(!body.includes('flex-wrap:nowrap'), 'no module-nav-links rule may force a single nowrap row');
+    assert.ok(!/overflow-x\s*:\s*auto/.test(body), 'no module-nav-links rule may force horizontal scrolling');
+  }
+  assert.ok(bodies.some((body) => /flex-wrap\s*:\s*wrap/.test(body)), 'the mobile navigation must wrap its links');
+});
+
+test('aria-label on generic div containers is backed by a semantic role (A11Y-09)', () => {
+  const cases = [
+    ['screens/AuthScreens.tsx', 'user-menu'],
+    ['screens/PiutangScreen.tsx', 'piutang-summary'],
+    ['screens/PiutangScreen.tsx', 'admin-action-block'],
+    ['screens/admin/AttachmentsScreen.tsx', 'attachment-report-controls'],
+  ] as const;
+  for (const [path, className] of cases) {
+    const source = readSource(path);
+    const tag = source.match(new RegExp(`<div[^>]*className="[^"]*${className}[^"]*"[^>]*`));
+    assert.ok(tag !== null, `${className} container must exist in ${path}`);
+    assert.ok(/aria-label/.test(tag[0]), `${className} must keep its accessible name`);
+    assert.ok(/role="(group|region)"/.test(tag[0]), `${className} must pair the label with a role in ${path}`);
+  }
+});
+
+test('admin and piutang checkbox rows meet the minimum 24px target height (A11Y-11)', () => {
+  const css = readClientStyles();
+  const body = cssRuleBody(css, '.admin-check-grid label,.admin-check-inline');
+  const minHeight = /min-height\s*:\s*(\d+(?:\.\d+)?)px/.exec(body);
+  assert.ok(minHeight !== null, 'checkbox rows must declare a min-height');
+  assert.ok(Number.parseFloat(minHeight[1]) >= 24, `checkbox rows must reach at least the WCAG 2.5.8 minimum 24px, got ${minHeight[1]}px`);
 });

@@ -30,6 +30,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const [lines, setLines] = useState<SaleLine[]>([]); const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null); const [posting, setPosting] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
+  const [entryError, setEntryError] = useState<{ field: 'scan' | 'qty'; message: string } | null>(null);
   const [openingFloat, setOpeningFloat] = useState('');
   const [locationId, setLocationId] = useState<number | null>(() => defaultWorkingLocationId(me, bootstrap.locations, bootstrap.accessibleLocationIds));
   const [countedCash, setCountedCash] = useState(''); const [closeReport, setCloseReport] = useState<DrawerSession | null>(null);
@@ -110,19 +111,35 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     else setStatusMessage('');
   }
 
+  /**
+   * Returns focus to the scan input and selects its contents so the next
+   * scan overwrites whatever is left in the field. focusScanSoon survives
+   * the disabled-busy commit race; the trailing timeout runs after the
+   * focus handoff queued inside it, so the selection only applies once
+   * focus verifiably sits on the input.
+   */
+  function refocusScanForNextEntry(): void {
+    focusScanSoon();
+    window.setTimeout(() => {
+      const input = scanInputRef.current;
+      if (input !== null && input.ownerDocument.activeElement === input) input.select();
+    }, 0);
+  }
+
   function addLine(event: React.FormEvent): void {
-    event.preventDefault(); setError(null); setNotice(null);
+    event.preventDefault(); setError(null); setNotice(null); setEntryError(null);
     const item = findItemByScan(itemBySku, scan);
-    if (!item) { setError('Item tidak ditemukan. Scan/isi kode exact.'); return; }
+    if (!item) { setEntryError({ field: 'scan', message: 'Item tidak ditemukan. Scan/isi kode exact.' }); refocusScanForNextEntry(); return; }
     let qtyExact: string;
-    try { qtyExact = positiveQuantityInputToExactString(qty); } catch { setError('Qty harus exact desimal scale-6 dan lebih dari nol.'); return; }
+    try { qtyExact = positiveQuantityInputToExactString(qty); } catch { setEntryError({ field: 'qty', message: 'Qty harus exact desimal scale-6 dan lebih dari nol.' }); return; }
     const unitPriceMinor = item.priceMinor;
-    if (unitPriceMinor === undefined) { setError('Harga exact item belum tersedia; transaksi tidak boleh memakai angka legacy.'); return; }
+    if (unitPriceMinor === undefined) { setEntryError({ field: 'scan', message: 'Harga exact item belum tersedia; transaksi tidak boleh memakai angka legacy.' }); refocusScanForNextEntry(); return; }
     const nextLine = { item, qtyExact, unitPriceMinor, discountPercentExact: '0' };
     const nextLines = [...lines.filter((line) => line.item.id !== item.id), nextLine];
     setLines(nextLines);
     setStatusMessage(scanAddedAnnouncement(item, saleTotalMinor(nextLines)));
     setScan(''); setQty('1');
+    refocusScanForNextEntry();
   }
   async function openDrawer(event: React.FormEvent): Promise<void> {
     event.preventDefault();
@@ -172,6 +189,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
       const evidenceTargets = buildPaymentEvidenceTargets(payments, result.paymentAllocationIds, bootstrap.paymentChannels);
       saleIdempotencyKey.current = crypto.randomUUID();
       setLines([]); setScan(''); setQty('1'); setAmounts({}); setStatusMessage(''); paymentCommitFingerprint.current = emptyPaymentFingerprint;
+      refocusScanForNextEntry();
       setEvidenceTargets(evidenceTargets);
       setNotice(`Penjualan ${result.refId} tersimpan. Total bayar ${rupiahExactMinor(settlement.totalPaidMinor)}. Kembalian ${rupiahExactMinor(result.changeMinor)}.`);
       onPosted();
@@ -222,9 +240,10 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     <div className="cashier-workspace">
       <div className="sale-entry">
         {canCreateSale ? <form className="scan-form" onSubmit={addLine}>
-          <label>Scan / kode item<input ref={scanInputRef} autoFocus value={scan} onChange={(event) => setScan(event.target.value)} /></label>
-          <label>Qty<input inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} /></label>
+          <label>Scan / kode item<input ref={scanInputRef} autoFocus aria-invalid={entryError?.field === 'scan' ? true : undefined} aria-describedby={entryError?.field === 'scan' ? 'scan-entry-error' : undefined} value={scan} onChange={(event) => { setScan(event.target.value); if (entryError?.field === 'scan') setEntryError(null); }} /></label>
+          <label>Qty<input inputMode="decimal" aria-invalid={entryError?.field === 'qty' ? true : undefined} aria-describedby={entryError?.field === 'qty' ? 'scan-entry-error' : undefined} value={qty} onChange={(event) => { setQty(event.target.value); if (entryError?.field === 'qty') setEntryError(null); }} /></label>
           <button type="submit">Tambah</button>
+          {entryError && <p id="scan-entry-error" className="field-error scan-entry-error" role="alert">{entryError.message}</p>}
         </form> : <p className="empty-state">Akun ini tidak punya izin membuat penjualan.</p>}
         <div className="table-scroll" role="region" aria-label="Daftar item penjualan" tabIndex={0}><table className="dense-table"><thead><tr><th>Kode</th><th>Item</th><th className="num">Qty</th><th className="num">Harga</th><th className="num">Diskon %</th><th className="num">Subtotal</th></tr></thead>
           <tbody>{lines.map((line) => <tr key={line.item.id}><td>{line.item.sku}</td><td>{line.item.name}</td><td className="num">{line.qtyExact}</td><td className="num">{rupiahExactMinor(line.unitPriceMinor)}</td><td className="num">{line.discountPercentExact}</td><td className="num">{rupiahExactMinor(lineSubtotalMinor(line))}</td></tr>)}</tbody></table></div>

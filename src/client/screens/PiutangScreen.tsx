@@ -263,7 +263,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
     {digestState === 'empty' && effectiveLocationId !== null && !loading && <p className="empty-state">Tidak ada dokumen piutang yang masuk bucket pengingat pada lokasi ini.</p>}
 
     {digest !== null && digestState === 'data' && <>
-      <div className="piutang-summary" aria-label="Ringkasan bucket pengingat">
+      <div className="piutang-summary" role="group" aria-label="Ringkasan bucket pengingat">
         {bucketSummaryRows(digest).map((row) => <div key={row.key}>
           <span>{row.label}</span>
           <strong>{row.count} dok</strong>
@@ -334,7 +334,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
           <label><input type="checkbox" checked={config.overdueEnabled} onChange={(event) => setConfig({ ...config, overdueEnabled: event.target.checked })} /> Overdue</label>
         </div></fieldset>
         <button type="submit" disabled={busy}>Simpan konfigurasi</button>
-        <div className="admin-action-block" aria-label="Run manual pengingat">
+        <div className="admin-action-block" role="group" aria-label="Run manual pengingat">
           <p className="field-help">Run manual mengirim Telegram nyata bila token server tersedia. Jika token belum terpasang, run tercatat gagal tanpa membuat dedupe delivery.</p>
           {confirmManualRun
             ? <span className="admin-inline-actions"><button type="button" disabled={busy} onClick={() => { void runReminderNow(); }}>Konfirmasi kirim sekarang</button><button type="button" className="secondary-action" disabled={busy} onClick={() => setConfirmManualRun(false)}>Batal</button></span>

@@ -237,7 +237,7 @@ function invoicePlan(db: DatabaseSync, receivableId: string): InvoicePlan {
   const row = readBigOne(db, `
     SELECT rd.id, rd.customer_id, rd.origin_location_id, rod.outstanding_minor, rod.derived_status
     FROM receivable_documents rd
-    JOIN receivable_outstanding_derived rod ON rod.receivable_id = rd.id
+    JOIN receivable_outstanding_projection rod ON rod.receivable_id = rd.id
     WHERE rd.id = ?
   `, receivableId);
   if (!row) throw new Error('receivable invoice not found');
@@ -285,7 +285,7 @@ function paymentPayload(input: NormalizedInput, plans: readonly TenderPlan[], pa
 function outstandingAfterCommit(db: DatabaseSync, receivableIds: readonly string[]): Record<string, string> {
   const result: Record<string, string> = {};
   for (const receivableId of [...new Set(receivableIds)]) {
-    const row = readBigOne(db, 'SELECT outstanding_minor FROM receivable_outstanding_derived WHERE receivable_id = ?', receivableId);
+    const row = readBigOne(db, 'SELECT outstanding_minor FROM receivable_outstanding_projection WHERE receivable_id = ?', receivableId);
     if (!row) throw new Error('receivable outstanding evidence missing');
     result[receivableId] = exactSqliteBigInt(row.outstanding_minor, 'outstanding minor').toString(10);
   }

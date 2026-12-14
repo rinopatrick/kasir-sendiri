@@ -32,9 +32,9 @@ export function openReceivablesForPolicy(db: DatabaseSync, customerId: string): 
   const id = nonEmptyText(customerId, 'customerId');
   const statement = db.prepare(`
     SELECT rd.id AS document_id, rd.due_date, rod.outstanding_minor
-    FROM receivable_outstanding_derived rod
-    JOIN receivable_documents rd ON rd.id = rod.receivable_id
-    WHERE rod.customer_id = ?
+    FROM receivable_documents rd
+    JOIN receivable_outstanding_projection rod ON rod.receivable_id = rd.id
+    WHERE rd.customer_id = ?
       AND rod.outstanding_minor > 0
       AND rod.derived_status IN ('open', 'partial')
     ORDER BY rd.due_date, rd.id

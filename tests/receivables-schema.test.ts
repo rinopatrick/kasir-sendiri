@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
+import { listOpenReceivableItems } from '../src/receivables/read-models.ts';
 
 function openDb(): DatabaseSync {
   const db = new DatabaseSync(':memory:');
@@ -87,14 +88,15 @@ function seedReceivables(db: DatabaseSync): void {
 
 test('schema v14 creates exact receivable foundation objects without new REAL money columns', () => {
   const db = openDb();
-  assert.equal(SCHEMA_VERSION, 23);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 23);
+  assert.equal(SCHEMA_VERSION, 24);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 24);
   for (const table of [
     'receivable_documents',
     'receivable_payment_documents',
     'receivable_payment_tenders',
     'receivable_payment_allocations',
     'receivable_document_cancellations',
+    'receivable_outstanding_projection',
   ]) assert.ok(tableExists(db, table), `${table} missing`);
   assert.ok(viewExists(db, 'receivable_outstanding_derived'));
   assert.ok(viewExists(db, 'receivable_reminder_open_items'));
@@ -224,7 +226,7 @@ test('sale receivable original amount must equal initial outstanding', () => {
 test('outstanding and reminder projections derive payment reversal paid and cancelled states exactly', () => {
   const db = openDb();
   seedReceivables(db);
-  const rows = db.prepare('SELECT receivable_id, allocated_minor, outstanding_minor, derived_status FROM receivable_outstanding_derived ORDER BY receivable_id').all() as Array<Record<string, unknown>>;
+  const rows = db.prepare('SELECT receivable_id, allocated_minor, outstanding_minor, derived_status FROM receivable_outstanding_projection ORDER BY receivable_id').all() as Array<Record<string, unknown>>;
   assert.deepEqual(rows.map((row) => ({ ...row })), [
     { receivable_id: 'inv-1', allocated_minor: 3000, outstanding_minor: 7000, derived_status: 'partial' },
     { receivable_id: 'inv-2', allocated_minor: 0, outstanding_minor: 0, derived_status: 'cancelled' },
@@ -288,6 +290,105 @@ test('schema v14 versions sale posting rules and seeds payment rule sets fail-cl
       ['receivable_payment.asset.receivable', ['counterpartyType', 'counterpartyId', 'originLocationId']],
     ]);
   }
+  db.close();
+});
+
+test('schema v24 backfills existing facts into the materialized outstanding projection', () => {
+  const db = new DatabaseSync(':memory:');
+  applyMigrations(db, 23);
+  seedReceivables(db);
+  applyMigrations(db, 24);
+  const rows = db.prepare(`
+    SELECT receivable_id, initial_outstanding_minor, allocated_minor, outstanding_minor, cancelled_amount_minor, derived_status, last_payment_at
+    FROM receivable_outstanding_projection ORDER BY receivable_id
+  `).all() as Array<Record<string, unknown>>;
+  assert.deepEqual(rows.map((row) => ({ ...row })), [
+    { receivable_id: 'inv-1', initial_outstanding_minor: 10000, allocated_minor: 3000, outstanding_minor: 7000, cancelled_amount_minor: 0, derived_status: 'partial', last_payment_at: '2026-01-05' },
+    { receivable_id: 'inv-2', initial_outstanding_minor: 5000, allocated_minor: 0, outstanding_minor: 0, cancelled_amount_minor: 5000, derived_status: 'cancelled', last_payment_at: null },
+    { receivable_id: 'inv-3', initial_outstanding_minor: 2000, allocated_minor: 2000, outstanding_minor: 0, cancelled_amount_minor: 0, derived_status: 'paid', last_payment_at: '2026-01-05' },
+  ]);
+  const definition = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'view' AND name = 'receivable_outstanding_derived'").get() as { sql: string };
+  assert.match(definition.sql, /receivable_outstanding_projection/i);
+  assert.doesNotMatch(definition.sql, /receivable_payment_allocations/i);
+  db.close();
+});
+
+test('outstanding projection rolls back with the posting transaction', () => {
+  const db = openDb();
+  seedReceivables(db);
+  const before = db.prepare("SELECT allocated_minor, outstanding_minor, derived_status FROM receivable_outstanding_projection WHERE receivable_id = 'inv-1'").get() as Record<string, unknown>;
+  db.exec('BEGIN');
+  try {
+    insertJournal(db, 'journal-pay-rollback', 'journal-pay-rollback');
+    db.prepare(`
+      INSERT INTO receivable_payment_documents(
+        id, payment_no, customer_id, document_kind, collection_context, received_at, location_id, device_id,
+        overpayment_outcome, total_tendered_minor, cash_change_minor, total_allocated_minor,
+        journal_id, actor_user_id, actor_device_id, idempotency_key
+      ) VALUES ('pay-rollback', 'PTG-ROLLBACK', 'customer-1', 'payment', 'counter', '2026-01-07', 1, 'device-1', 'none', 1000, 0, 1000, 'journal-pay-rollback', 'user-owner', 'device-1', 'pay-rollback-key')
+    `).run();
+    db.prepare(`
+      INSERT INTO receivable_payment_allocations(id, payment_document_id, line_no, receivable_id, allocation_type, amount_minor, origin_location_id, idempotency_key)
+      VALUES ('alloc-rollback', 'pay-rollback', 1, 'inv-1', 'payment', 1000, 1, 'alloc-rollback-key')
+    `).run();
+    const inside = db.prepare("SELECT allocated_minor, outstanding_minor, derived_status FROM receivable_outstanding_projection WHERE receivable_id = 'inv-1'").get() as Record<string, unknown>;
+    assert.deepEqual({ ...inside }, { allocated_minor: 4000, outstanding_minor: 6000, derived_status: 'partial' });
+    db.exec('ROLLBACK');
+  } catch (error) {
+    if (db.isTransaction) db.exec('ROLLBACK');
+    throw error;
+  }
+  const after = db.prepare("SELECT allocated_minor, outstanding_minor, derived_status FROM receivable_outstanding_projection WHERE receivable_id = 'inv-1'").get() as Record<string, unknown>;
+  assert.deepEqual({ ...after }, { ...before });
+  db.close();
+});
+
+test('outstanding projection returns to open after a fully reversed payment cycle', () => {
+  const db = openDb();
+  seedReceivables(db);
+  db.exec(`
+    INSERT INTO sale_documents(ref_id, idempotency_key, location_id, cash_session_id, total, total_paid, change_amount, actor_id, device_id)
+    VALUES ('sale-cycle', 'sale-key-cycle', 1, 1, 0, 0, 0, 'user-owner', 'device-1');
+  `);
+  for (const id of ['journal-inv-cycle', 'journal-pay-cycle', 'journal-rev-cycle']) insertJournal(db, id, id);
+  db.prepare(`
+    INSERT INTO receivable_documents(
+      id, document_no, customer_id, source_type, sale_ref, document_date, due_date,
+      original_amount_minor, initial_outstanding_minor, origin_location_id, due_date_source,
+      journal_id, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES ('inv-cycle', 'AR-CYCLE', 'customer-1', 'sale', 'sale-cycle', '2026-01-01', '2026-01-11', 1000, 1000, 1, 'customer', 'journal-inv-cycle', 'user-owner', 'device-1', 'inv-key-cycle')
+  `).run();
+  db.prepare(`
+    INSERT INTO receivable_payment_documents(
+      id, payment_no, customer_id, document_kind, collection_context, received_at, location_id, device_id,
+      overpayment_outcome, total_tendered_minor, cash_change_minor, total_allocated_minor,
+      journal_id, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES ('pay-cycle', 'PTG-CYCLE', 'customer-1', 'payment', 'counter', '2026-01-06', 1, 'device-1', 'none', 1000, 0, 1000, 'journal-pay-cycle', 'user-owner', 'device-1', 'pay-key-cycle')
+  `).run();
+  db.prepare(`INSERT INTO receivable_payment_allocations(id, payment_document_id, line_no, receivable_id, allocation_type, amount_minor, origin_location_id, idempotency_key)
+    VALUES ('alloc-pay-cycle', 'pay-cycle', 1, 'inv-cycle', 'payment', 1000, 1, 'alloc-pay-cycle-key')`).run();
+  db.prepare(`
+    INSERT INTO receivable_payment_documents(
+      id, payment_no, customer_id, document_kind, reversal_of_payment_id, collection_context, received_at, location_id, device_id,
+      overpayment_outcome, total_tendered_minor, cash_change_minor, total_allocated_minor,
+      journal_id, actor_user_id, actor_device_id, idempotency_key
+    ) VALUES ('rev-cycle', 'PTG-RCYCLE', 'customer-1', 'reversal', 'pay-cycle', 'counter', '2026-01-07', 1, 'device-1', 'none', 1000, 0, 1000, 'journal-rev-cycle', 'user-owner', 'device-1', 'rev-key-cycle')
+  `).run();
+  db.prepare(`INSERT INTO receivable_payment_allocations(id, payment_document_id, line_no, receivable_id, allocation_type, amount_minor, origin_location_id, idempotency_key)
+    VALUES ('alloc-rev-cycle', 'rev-cycle', 1, 'inv-cycle', 'reversal', 1000, 1, 'alloc-rev-cycle-key')`).run();
+  const row = db.prepare("SELECT allocated_minor, outstanding_minor, derived_status, last_payment_at FROM receivable_outstanding_projection WHERE receivable_id = 'inv-cycle'").get() as Record<string, unknown>;
+  assert.deepEqual({ ...row }, { allocated_minor: 0, outstanding_minor: 1000, derived_status: 'open', last_payment_at: '2026-01-06' });
+  db.close();
+});
+
+test('open-items reads do not depend on the compatibility derived view', () => {
+  const db = openDb();
+  seedReceivables(db);
+  const reminder = db.prepare("SELECT outstanding_amount_minor, status FROM receivable_reminder_open_items WHERE invoice_id = 'inv-1'").get() as Record<string, unknown>;
+  assert.deepEqual({ ...reminder }, { outstanding_amount_minor: 7000, status: 'partial' });
+  db.exec('DROP VIEW receivable_outstanding_derived');
+  const rows = listOpenReceivableItems(db, { asOfDate: '2026-01-21', includePaid: true });
+  assert.equal(rows.find((row) => row.invoiceId === 'inv-1')?.outstandingAmountMinor, '7000');
   db.close();
 });
 

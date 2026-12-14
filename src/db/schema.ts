@@ -14,9 +14,10 @@ import { applyFraudMigration } from './fraud-migration.ts';
 import { applyBackupSubstrateMigration } from './backup-substrate-migration.ts';
 import { applyCatalogHygieneMigration } from './catalog-hygiene-migration.ts';
 import { REPORT_AGGREGATION_MIGRATION_V23_SQL } from './report-aggregation-migration.ts';
+import { applyReceivablesOutstandingProjectionMigration } from './receivables-outstanding-projection-migration.ts';
 import { withSqliteBusyRetry } from './durability.ts';
 
-export const SCHEMA_VERSION = 23;
+export const SCHEMA_VERSION = 24;
 
 const MOVEMENT_OBJECTS = `
 CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc);
@@ -781,6 +782,7 @@ function applyMigrationsOnce(db: DatabaseSync, targetVersion: number, options: A
     // v21 intentionally unused: the piutang-pagination lane evaluated its index needs and required no migration.
     if (versionInTransaction < 22 && targetVersion >= 22) applyCatalogHygieneMigration(db);
     if (versionInTransaction < 23 && targetVersion >= 23) db.exec(REPORT_AGGREGATION_MIGRATION_V23_SQL);
+    if (versionInTransaction < 24 && targetVersion >= 24) applyReceivablesOutstandingProjectionMigration(db);
     for (const migration of typeScriptMigrations) {
       if (versionInTransaction < migration.version && targetVersion >= migration.version) migration.apply(db);
     }

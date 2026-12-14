@@ -1,3 +1,5 @@
+> **Status arsip: SUPERSEDED — digantikan oleh [Adversarial Review Round 11](adversarial-review-round11-2026-12.md).** Round 11 memverifikasi RB-01 executability closed end-to-end, tetapi owner/window artifact tampering masih pass dan EM-6 belum menjalankan canonical semantic validation. Dokumen ini dipertahankan sebagai evidence historis dan bukan current gate verdict.
+
 # Adversarial Review Round 10 — Final Endgame Exact-Money Controls
 
 **Tanggal audit:** 2026-12-13  

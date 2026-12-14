@@ -1,0 +1,23 @@
+# Adversarial review index
+
+Indeks ini adalah lifecycle map untuk seluruh adversarial review exact-money/integration batch. Dokumen review adalah evidence historis dan tidak di-rewrite; status di bawah menentukan dokumen mana yang boleh dibaca sebagai gate terbaru.
+
+**Aturan baca cepat:** jangan mengutip verdict round 7–12 sebagai current production gate. Sampai round 14 terbit, verdict terbaru adalah [round 13](adversarial-review-round13-2026-12.md), dengan catatan bahwa probe bypass round 13 mendahului merge `fix/em-evidence-trigger-hardening` dan `fix/r11-replay-single-use-r3`.
+
+| Urutan | Dokumen | Tanggal audit | Status lifecycle | Superseded oleh / catatan |
+|---|---|---:|---|---|
+| Batch awal | [adversarial-review-2026-12-batch.md](adversarial-review-2026-12-batch.md) | 2026-12-08 | **SUPERSEDED** | [Round 2](adversarial-review-2026-12-round2.md) |
+| Round 2 | [adversarial-review-2026-12-round2.md](adversarial-review-2026-12-round2.md) | 2026-12-08 | **SUPERSEDED** | [Round 3](adversarial-review-2026-12-round3.md) |
+| Round 3 | [adversarial-review-2026-12-round3.md](adversarial-review-2026-12-round3.md) | 2026-12-08 | **SUPERSEDED** | [Round 4](adversarial-review-2026-12-round4.md) |
+| Round 4 | [adversarial-review-2026-12-round4.md](adversarial-review-2026-12-round4.md) | 2026-12-09 | **SUPERSEDED** | [Round 5](adversarial-review-2026-12-round5.md) |
+| Round 5 | [adversarial-review-2026-12-round5.md](adversarial-review-2026-12-round5.md) | 2026-12 travel-period batch | **SUPERSEDED** | [Round 6](adversarial-review-round6-2026-12.md) |
+| Round 6 | [adversarial-review-round6-2026-12.md](adversarial-review-round6-2026-12.md) | 2026-12-13 | **SUPERSEDED** | [Round 7](adversarial-review-round7-2026-12.md) |
+| Round 7 | [adversarial-review-round7-2026-12.md](adversarial-review-round7-2026-12.md) | 2026-12-13 | **SUPERSEDED** | [Round 8](adversarial-review-round8-2026-12.md) |
+| Round 8 | [adversarial-review-round8-2026-12.md](adversarial-review-round8-2026-12.md) | not stated | **SUPERSEDED** | [Round 9](adversarial-review-round9-2026-12.md) |
+| Round 9 | [adversarial-review-round9-2026-12.md](adversarial-review-round9-2026-12.md) | 2026-12 | **SUPERSEDED** | [Round 10](adversarial-review-round10-2026-12.md) |
+| Round 10 | [adversarial-review-round10-2026-12.md](adversarial-review-round10-2026-12.md) | 2026-12-13 | **SUPERSEDED** | [Round 11](adversarial-review-round11-2026-12.md) |
+| Round 11 | [adversarial-review-round11-2026-12.md](adversarial-review-round11-2026-12.md) | 2026-12-13 | **SUPERSEDED** | [Round 12](adversarial-review-round12-2026-12.md) |
+| Round 12 | [adversarial-review-round12-2026-12.md](adversarial-review-round12-2026-12.md) | 2026-12-13 | **SUPERSEDED** | [Round 13](adversarial-review-round13-2026-12.md) |
+| Round 13 | [adversarial-review-round13-2026-12.md](adversarial-review-round13-2026-12.md) | 2026-12-14 UTC | **CURRENT** | Verdict terbaru yang ada; closure bypass pasca `trigger-hardening` + `replay-single-use-r3` menunggu round 14. |
+
+Round 14 belum memiliki dokumen di direktori ini pada saat indeks dibuat. Ketika round 14 ditambahkan, update tabel ini dan turunkan status round 13 bila verdict baru menggantikannya.

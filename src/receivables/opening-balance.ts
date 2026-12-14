@@ -406,7 +406,7 @@ function storedOpeningDocuments(db: DatabaseSync, batchId: string): StoredOpenin
       rd.journal_id AS journalId, rd.idempotency_key AS idempotencyKey,
       rod.outstanding_minor AS outstandingMinor
     FROM receivable_documents rd
-    JOIN receivable_outstanding_derived rod ON rod.receivable_id = rd.id
+    JOIN receivable_outstanding_projection rod ON rod.receivable_id = rd.id
     WHERE rd.opening_balance_batch_id = ?
     ORDER BY rd.opening_balance_line_no
   `);

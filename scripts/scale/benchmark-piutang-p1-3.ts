@@ -5,6 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../../src/db/schema.ts';
 import { createServer } from '../../src/server/http.ts';
 import { ensureDevSeed } from '../../src/server/seed.ts';
+import { getCustomerReceivableExposure, listOpenReceivableItems } from '../../src/receivables/read-models.ts';
+import { readOpenItems } from '../../src/receivable-reminders/store.ts';
 
 const PASSWORD = 'owner benchmark password';
 
@@ -171,6 +173,97 @@ async function measure(port: number, path: string, cookie: string, iterations: n
   return { path, iterations, payloadBytes: Buffer.byteLength(first!.text), rowsOrCount: rowsOrCount(json), ms: stats(samples) };
 }
 
+function measureSamples(iterations: number, operation: () => unknown): EndpointMeasurement['ms'] {
+  for (let index = 0; index < 3; index += 1) operation();
+  const samples: number[] = [];
+  for (let index = 0; index < iterations; index += 1) {
+    const started = performance.now();
+    operation();
+    samples.push(performance.now() - started);
+  }
+  return stats(samples);
+}
+
+function measureReadPaths(db: DatabaseSync, businessDate: string, iterations: number) {
+  return {
+    openItems: {
+      rowsOrCount: 500,
+      ms: measureSamples(iterations, () => listOpenReceivableItems(db, {
+        asOfDate: businessDate,
+        originLocationIds: [1],
+        limit: 501,
+      })),
+    },
+    customerExposureAging: {
+      ms: measureSamples(iterations, () => getCustomerReceivableExposure(db, 'bench-customer-1', businessDate)),
+    },
+    reminderSource: {
+      ms: measureSamples(iterations, () => readOpenItems(db, { locationIds: [1], openOnly: true })),
+    },
+  };
+}
+
+function addNeutralPaymentReversalPairs(db: DatabaseSync, ownerUserId: string, businessDate: string, count: number): number {
+  if (count === 0) return 0;
+  const candidates = db.prepare(`
+    SELECT rd.id, rd.customer_id, rd.origin_location_id
+    FROM receivable_documents rd
+    WHERE NOT EXISTS (SELECT 1 FROM receivable_payment_allocations pa WHERE pa.receivable_id = rd.id)
+    ORDER BY rd.id
+    LIMIT ?
+  `).all(count) as Array<{ id: string; customer_id: string; origin_location_id: number }>;
+  if (candidates.length < count) throw new Error(`only ${candidates.length} unallocated receivables available for growth benchmark`);
+  const byCustomer = new Map<string, typeof candidates>();
+  for (const candidate of candidates) {
+    const group = byCustomer.get(candidate.customer_id) ?? [];
+    group.push(candidate);
+    byCustomer.set(candidate.customer_id, group);
+  }
+  const journalStatement = db.prepare(`
+    INSERT INTO accounting_journal_entries(id, journal_no, source_type, source_id, source_event_version, document_date, posting_rule_set_id, payload_hash, actor_user_id, actor_device_id, idempotency_key)
+    VALUES (?, ?, 'bench-growth', ?, 1, '2026-01-01', 'rules-sale-v2', ?, ?, 'bench-device', ?)
+  `);
+  const paymentStatement = db.prepare(`
+    INSERT INTO receivable_payment_documents(id, payment_no, customer_id, document_kind, collection_context, received_at, location_id, device_id, cash_session_id, overpayment_outcome, total_tendered_minor, cash_change_minor, total_allocated_minor, journal_id, actor_user_id, actor_device_id, actor_location_id, idempotency_key)
+    VALUES (?, ?, ?, 'payment', 'counter', ?, 1, 'bench-device', 991, 'none', ?, 0, ?, ?, ?, 'bench-device', 1, ?)
+  `);
+  const reversalStatement = db.prepare(`
+    INSERT INTO receivable_payment_documents(id, payment_no, customer_id, document_kind, reversal_of_payment_id, collection_context, received_at, location_id, device_id, cash_session_id, overpayment_outcome, total_tendered_minor, cash_change_minor, total_allocated_minor, journal_id, actor_user_id, actor_device_id, actor_location_id, idempotency_key)
+    VALUES (?, ?, ?, 'reversal', ?, 'counter', ?, 1, 'bench-device', 991, 'none', ?, 0, ?, ?, ?, 'bench-device', 1, ?)
+  `);
+  const allocationStatement = db.prepare('INSERT INTO receivable_payment_allocations(id, payment_document_id, line_no, receivable_id, allocation_type, amount_minor, origin_location_id, idempotency_key) VALUES (?, ?, ?, ?, ?, 1, ?, ?)');
+  db.exec('BEGIN');
+  try {
+    for (const [customerId, group] of byCustomer) {
+      const batchKey = group[0].id;
+      const paymentId = `growth-pay-${batchKey}`;
+      const reversalId = `growth-rev-${batchKey}`;
+      const paymentJournalId = `growth-journal-pay-${batchKey}`;
+      const reversalJournalId = `growth-journal-rev-${batchKey}`;
+      const receivedAt = `${businessDate}T09:00:00.000Z`;
+      journalStatement.run(paymentJournalId, `JRN-gp-${batchKey}`, paymentId, `hash-gp-${batchKey}`, ownerUserId, `growth-journal-pay-key-${batchKey}`);
+      paymentStatement.run(paymentId, `PTG-G-${batchKey}`, customerId, receivedAt, group.length, group.length, paymentJournalId, ownerUserId, `growth-payment-key-${batchKey}`);
+      group.forEach((candidate, index) => {
+        allocationStatement.run(`growth-alloc-pay-${candidate.id}`, paymentId, index + 1, candidate.id, 'payment', candidate.origin_location_id, `growth-alloc-pay-key-${candidate.id}`);
+      });
+      journalStatement.run(reversalJournalId, `JRN-gr-${batchKey}`, reversalId, `hash-gr-${batchKey}`, ownerUserId, `growth-journal-rev-key-${batchKey}`);
+      reversalStatement.run(reversalId, `PTG-GR-${batchKey}`, customerId, paymentId, receivedAt, group.length, group.length, reversalJournalId, ownerUserId, `growth-reversal-key-${batchKey}`);
+      group.forEach((candidate, index) => {
+        allocationStatement.run(`growth-alloc-rev-${candidate.id}`, reversalId, index + 1, candidate.id, 'reversal', candidate.origin_location_id, `growth-alloc-rev-key-${candidate.id}`);
+      });
+    }
+    db.exec('COMMIT');
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+  return candidates.length;
+}
+
+function allocationCount(db: DatabaseSync): number {
+  return Number((db.prepare('SELECT COUNT(*) AS count FROM receivable_payment_allocations').get() as { count: number }).count);
+}
+
 async function main(): Promise<void> {
   const documentCount = argNumber('--documents', 8_400);
   const iterations = argNumber('--iterations', 30);
@@ -185,15 +278,38 @@ async function main(): Promise<void> {
     if (bootstrap.status !== 201) throw new Error(`bootstrap failed: ${bootstrap.status}`);
     const businessDate = new Date().toISOString().slice(0, 10);
     const seed = seedBenchmark(db, String(bootstrap.json.user.id), documentCount, businessDate);
-    const openItems = await measure(port, `/api/piutang/open-items?asOfDate=${businessDate}`, bootstrap.cookie, iterations, (json) => json.items.length);
-    const digest = await measure(port, '/api/piutang/reminders/digest?locationId=1', bootstrap.cookie, iterations, (json) => json.totalCount);
-    const result = {
+    const growthSpec = argValue('--growth-stages');
+    const result: Record<string, unknown> = {
       generatedAt: new Date().toISOString(),
       businessDate,
       profile: { receivableDocuments: seed.receivableDocuments, allocations: seed.allocations, locations: 3, iterations },
       seedMs: seed.seedMs,
-      endpoints: { openItems, digest },
     };
+    if (growthSpec === undefined) {
+      const openItems = await measure(port, `/api/piutang/open-items?asOfDate=${businessDate}`, bootstrap.cookie, iterations, (json) => json.items.length);
+      const digest = await measure(port, '/api/piutang/reminders/digest?locationId=1', bootstrap.cookie, iterations, (json) => json.totalCount);
+      result.endpoints = { openItems, digest };
+    } else {
+      const stages = growthSpec.split(',').map((value) => {
+        const parsed = Number(value);
+        if (!Number.isSafeInteger(parsed) || parsed < 0) throw new TypeError('--growth-stages must be comma-separated non-negative integers');
+        return parsed;
+      });
+      if (stages.length === 0 || stages[0] !== 0 || stages.some((value, index) => index > 0 && value <= stages[index - 1])) {
+        throw new TypeError('--growth-stages must start at 0 and increase strictly');
+      }
+      let insertedPairs = 0;
+      const allocationGrowth = [];
+      for (const stage of stages) {
+        insertedPairs += addNeutralPaymentReversalPairs(db, String(bootstrap.json.user.id), businessDate, stage - insertedPairs);
+        allocationGrowth.push({
+          neutralPaymentReversalPairs: insertedPairs,
+          allocations: allocationCount(db),
+          readPaths: measureReadPaths(db, businessDate, iterations),
+        });
+      }
+      result.allocationGrowth = allocationGrowth;
+    }
     const output = `${JSON.stringify(result, null, 2)}\n`;
     const outPath = argValue('--out');
     if (outPath) writeFileSync(outPath, output);

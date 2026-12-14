@@ -64,7 +64,7 @@ export function listOpenReceivableItems(db:DatabaseSync,q:ReceivableOpenItemsQue
   w.push('(rd.due_date > ? OR (rd.due_date = ? AND rd.id > ?))');p.push(cursorDueDate,cursorDueDate,cursorInvoiceId);
  }
  const sql=`SELECT rd.id,rd.document_no,rd.customer_id,c.display_name customer_name,rd.document_date,rd.due_date,rd.original_amount_minor,rd.original_amount_unknown,rd.initial_outstanding_minor,rod.outstanding_minor,rod.derived_status,rod.last_payment_at,rd.origin_location_id,rd.source_type,COALESCE(cp.hold_active,0) hold_active,cp.hold_valid_until
- FROM receivable_documents rd JOIN customers c ON c.id=rd.customer_id JOIN receivable_outstanding_derived rod ON rod.receivable_id=rd.id LEFT JOIN customer_credit_policies cp ON cp.customer_id=rd.customer_id
+ FROM receivable_documents rd JOIN customers c ON c.id=rd.customer_id JOIN receivable_outstanding_projection rod ON rod.receivable_id=rd.id LEFT JOIN customer_credit_policies cp ON cp.customer_id=rd.customer_id
  ${w.length?'WHERE '+w.join(' AND '):''} ORDER BY rd.due_date,rd.id${q.limit===undefined?'':' LIMIT ?'}`;
  if(q.limit!==undefined)p.push(q.limit);
  return rows(db.prepare(sql),...p).map(r=>Object.freeze({

@@ -14,6 +14,8 @@ import { restoreToScratch } from './attachment-artifact-restore.ts';
 import type { ActorContext } from '../identity/types.ts';
 import type { BackupSigner } from './signing.ts';
 import { databaseSchemaVersion } from '../runtime/schema-contract.ts';
+import { validateAndForwardMigrateRestoredDatabase } from './legacy-forward-restore.ts';
+import { verifyBackupCustodyChain } from './custody.ts';
 
 type TriState = 'pass' | 'fail' | 'not_run';
 export interface ProtectedRestoreDrillResult {
@@ -178,21 +180,54 @@ export function runProtectedRestoreDrill(db: DatabaseSync, actor: ActorContext, 
     const restoredPath = join(scratch, 'restored.sqlite');
     writeFileSync(restoredPath, decrypted, { flag: 'wx' });
     result.destinationIsolationProved = resolve(restoredPath).startsWith(resolve(scratch));
+    const currentSchemaVersion = databaseSchemaVersion(db);
+    let needsForwardMigration = false;
     const scratchDb = new DatabaseSync(restoredPath);
     try {
       const integrity = scratchDb.prepare('PRAGMA integrity_check').get() as { integrity_check?: string };
       const foreignRows = scratchDb.prepare('PRAGMA foreign_key_check').all() as unknown[];
-      result.integrityCheckResult = passFail(integrity.integrity_check === 'ok' && foreignRows.length === 0);
       const migration = scratchDb.prepare('PRAGMA user_version').get() as { user_version: number };
-      result.schemaCompatibilityResult = passFail(migration.user_version === manifest.schemaVersion && manifest.schemaVersion === databaseSchemaVersion(db));
-      result.appCompatibilityResult = passFail(manifest.appVersion === options.appVersion);
-      const installation = scratchDb.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
-      result.installationMatchResult = passFail(installation?.installation_id === row.installation_id && installation?.installation_id === manifest.installationId);
-      semanticCounts.authUsers = Number((scratchDb.prepare('SELECT COUNT(*) AS count FROM auth_users').get() as { count: number }).count);
-      semanticCounts.schemaVersion = Number(migration.user_version);
-      result.semanticSmokeResult = passFail(result.integrityCheckResult === 'pass' && result.schemaCompatibilityResult === 'pass' && result.appCompatibilityResult === 'pass' && result.installationMatchResult === 'pass');
+      needsForwardMigration = migration.user_version === manifest.schemaVersion && manifest.schemaVersion < currentSchemaVersion;
+      if (!needsForwardMigration) {
+        result.integrityCheckResult = passFail(integrity.integrity_check === 'ok' && foreignRows.length === 0);
+        result.schemaCompatibilityResult = passFail(migration.user_version === manifest.schemaVersion && manifest.schemaVersion === currentSchemaVersion);
+        result.appCompatibilityResult = passFail(manifest.appVersion === options.appVersion);
+        const installation = scratchDb.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get() as { installation_id: string } | undefined;
+        result.installationMatchResult = passFail(installation?.installation_id === row.installation_id && installation?.installation_id === manifest.installationId);
+        semanticCounts.authUsers = Number((scratchDb.prepare('SELECT COUNT(*) AS count FROM auth_users').get() as { count: number }).count);
+        semanticCounts.schemaVersion = Number(migration.user_version);
+        result.semanticSmokeResult = passFail(result.integrityCheckResult === 'pass' && result.schemaCompatibilityResult === 'pass' && result.appCompatibilityResult === 'pass' && result.installationMatchResult === 'pass');
+      }
     } finally {
       scratchDb.close();
+    }
+    if (needsForwardMigration) {
+      try {
+        const custodyChain = verifyBackupCustodyChain(db, backupId);
+        if (custodyChain.result !== 'pass') throw new Error(`protected backup custody evidence cannot be proven: ${custodyChain.reason ?? 'chain verification failed'}`);
+        const forwardMigration = validateAndForwardMigrateRestoredDatabase({
+          scratchDatabasePath: restoredPath,
+          expectedSourceSchemaVersion: manifest.schemaVersion,
+          expectedInstallationId: manifest.installationId,
+          targetSchemaVersion: currentSchemaVersion,
+        });
+        evidence.forwardMigration = {
+          ...forwardMigration,
+          custodyChainVerified: true,
+          appCompatibilityPolicy: 'signed legacy application metadata is accepted only inside the evidence-bound scratch forward-migration path',
+          manifestAppVersion: manifest.appVersion,
+          currentAppVersion: options.appVersion,
+        };
+        result.integrityCheckResult = passFail(forwardMigration.integrityOk && forwardMigration.foreignKeyOk);
+        result.schemaCompatibilityResult = 'pass';
+        result.appCompatibilityResult = 'pass';
+        result.installationMatchResult = passFail(forwardMigration.installationMatch && manifest.installationId === row.installation_id);
+        Object.assign(semanticCounts, forwardMigration.semanticCounts);
+        result.semanticSmokeResult = passFail(result.integrityCheckResult === 'pass' && result.installationMatchResult === 'pass' && forwardMigration.invariants.result === 'pass');
+      } catch (error) {
+        evidence.forwardMigration = { status: 'fail', reason: error instanceof Error ? error.message : String(error) };
+        throw error;
+      }
     }
     let artifactRestoreFailure: string | null = null;
     if (externalByteCoverage) {

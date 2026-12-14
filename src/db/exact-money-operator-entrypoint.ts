@@ -4,6 +4,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { writeAuditEvent } from '../identity/audit.ts';
+import { activeBackupKey } from '../backup/key-management.ts';
+import { createEd25519Signer, type BackupSigner } from '../backup/signing.ts';
 import type { ActorContext } from '../identity/types.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
 import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
@@ -35,6 +37,7 @@ export interface GenerateExactMoneyOperatorEvidenceOptions {
     readonly installationId: string; readonly schemaVersion: number; readonly appVersion: string; readonly backupId: string; readonly executionWindow: ExactMoneyExecutionWindow;
   }) => ExactMoneyDrillArtifactPaths);
   readonly drillCommand?: string;
+  readonly evidenceSigner?: BackupSigner;
   readonly clock?: ExactMoneyOperatorClock;
 }
 
@@ -455,28 +458,42 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
       if (!sameExactMoneyDatabaseFileInstance(initialDatabaseFileInstance, sealedDatabaseFileInstance)) {
         fail('database file instance changed while operator evidence was being generated');
       }
+      const anchorPayload: Record<string, unknown> = {
+        formatVersion: 1,
+        slice: options.slice,
+        installationId,
+        schemaVersion,
+        backupId,
+        restoreDrillVerificationId,
+        lockId,
+        executionWindow: options.executionWindow,
+        migrationActor: options.actor.userId,
+        approvedBy,
+        decisionRef,
+        databaseFileInstance: sealedDatabaseFileInstance,
+        artifactHashes: exactMoneyArtifactHashManifest(artifacts),
+        generator: GENERATOR.id,
+      };
+      if (options.evidenceSigner !== undefined) {
+        const activeSigningKey = activeBackupKey(db, 'signing');
+        if (options.evidenceSigner.keyEpochId !== activeSigningKey.id || options.evidenceSigner.publicKeyFingerprint !== activeSigningKey.publicKeyFingerprint) {
+          fail('evidence signer is not bound to the active registered backup signing key epoch');
+        }
+        anchorPayload.evidenceSignature = {
+          formatVersion: 1,
+          algorithm: 'Ed25519',
+          keyEpochId: options.evidenceSigner.keyEpochId,
+          publicKeyFingerprint: options.evidenceSigner.publicKeyFingerprint,
+          signature: options.evidenceSigner.signPayload(anchorPayload),
+        };
+      }
       auditEventId = writeAuditEvent(db, {
         actor: options.actor,
         action: 'exact-money.operator_evidence.generate',
         objectType: 'exact_money_operator_evidence',
         objectId: backupId,
         outcome: 'success',
-        after: {
-          formatVersion: 1,
-          slice: options.slice,
-          installationId,
-          schemaVersion,
-          backupId,
-          restoreDrillVerificationId,
-          lockId,
-          executionWindow: options.executionWindow,
-          migrationActor: options.actor.userId,
-          approvedBy,
-          decisionRef,
-          databaseFileInstance: sealedDatabaseFileInstance,
-          artifactHashes: exactMoneyArtifactHashManifest(artifacts),
-          generator: GENERATOR.id,
-        },
+        after: anchorPayload,
       });
       db.exec('COMMIT');
       committed = true;
@@ -535,7 +552,7 @@ function argValue(args: readonly string[], key: string): string | undefined {
 }
 
 export function parseExactMoneyOperatorCliArgs(args: readonly string[]): {
-  dbPath: string; slice: ExactMoneyOperatorSlice; artifactRoot: string; backupRoot: string; scratchRoot: string; actorUserId: string; approvedBy: string; decisionRef: string; windowId: string; startedAt: string; endsAt: string; drillArtifacts?: ExactMoneyDrillArtifactPaths; drillCommand?: string;
+  dbPath: string; slice: ExactMoneyOperatorSlice; artifactRoot: string; backupRoot: string; scratchRoot: string; actorUserId: string; approvedBy: string; decisionRef: string; windowId: string; startedAt: string; endsAt: string; drillArtifacts?: ExactMoneyDrillArtifactPaths; drillCommand?: string; evidenceSigningKeyFile?: string;
 } {
   const required = ['--db', '--slice', '--artifact-root', '--backup-root', '--scratch-root', '--actor-user-id', '--approved-by', '--owner-decision-ref', '--window-id', '--window-started-at', '--window-ends-at'] as const;
   for (const key of required) {
@@ -553,6 +570,7 @@ export function parseExactMoneyOperatorCliArgs(args: readonly string[]): {
       restore: argValue(args, '--drill-restore')!, powerLoss: argValue(args, '--drill-power-loss')!, continuity: argValue(args, '--drill-continuity')!, rollback: argValue(args, '--drill-rollback')!,
     } : undefined,
     drillCommand: argValue(args, '--drill-command'),
+    evidenceSigningKeyFile: argValue(args, '--evidence-signing-key-file'),
   };
 }
 
@@ -578,6 +596,21 @@ export function runExactMoneyOperatorCli(args: readonly string[]): ExactMoneyOpe
   } finally {
     lookup.close();
   }
+  if (parsed.evidenceSigningKeyFile === undefined) throw new Error('--evidence-signing-key-file is required for production operator evidence');
+  const keyProbe = new DatabaseSync(parsed.dbPath);
+  let evidenceSigner: BackupSigner;
+  try {
+    const activeSigningKey = activeBackupKey(keyProbe, 'signing');
+    evidenceSigner = createEd25519Signer({
+      privateKeyPem: readFileSync(parsed.evidenceSigningKeyFile, 'utf8'),
+      keyEpochId: activeSigningKey.id,
+    });
+    if (evidenceSigner.publicKeyFingerprint !== activeSigningKey.publicKeyFingerprint) {
+      throw new Error('evidence signing private key does not match the active registered backup signing public key');
+    }
+  } finally {
+    keyProbe.close();
+  }
   return generateExactMoneyOperatorEvidence({
     dbPath: parsed.dbPath,
     slice: parsed.slice,
@@ -590,6 +623,7 @@ export function runExactMoneyOperatorCli(args: readonly string[]): ExactMoneyOpe
     ownerApproval: { approvedBy: parsed.approvedBy, decisionRef: parsed.decisionRef },
     drillArtifacts: parsed.drillArtifacts,
     drillCommand: parsed.drillCommand,
+    evidenceSigner,
   });
 }
 

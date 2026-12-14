@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { exactMoneyEvidenceSigner, exactMoneyEvidenceSigningFingerprint, exactMoneyEvidenceSigningKeys, registerExactMoneyEvidenceSigningKey } from './helpers/exact-money-signing.ts';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,6 +34,7 @@ function createFixture(dbPath: string): void {
   const db = new DatabaseSync(dbPath);
   try {
     db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run('two-cli-test-installation');
+    registerExactMoneyEvidenceSigningKey(db);
   } finally {
     db.close();
   }
@@ -64,12 +67,16 @@ function generateEvidence(input: {
     process: input.process ?? 'exact-money-operator-cli',
     executionWindow,
     ownerApproval: { approvedBy: input.approvedBy ?? ownerActor.userId, decisionRef: `owner-two-cli-${input.slice}` },
+    evidenceSigner: exactMoneyEvidenceSigner(),
     clock: new LogicalClock(Date.now() - 10 * 60_000),
   });
 }
 
 function runMigrationCli(args: readonly string[]) {
-  return spawnSync(process.execPath, [join(process.cwd(), 'src', 'db', 'exact-money-production-migration.ts'), ...args], { encoding: 'utf8' });
+  const trustedArgs = args.includes('--trusted-evidence-signing-key-fingerprint')
+    ? args
+    : [...args, '--trusted-evidence-signing-key-fingerprint', exactMoneyEvidenceSigningFingerprint];
+  return spawnSync(process.execPath, [join(process.cwd(), 'src', 'db', 'exact-money-production-migration.ts'), ...trustedArgs], { encoding: 'utf8' });
 }
 
 function prepareSchema901(dbPath: string, dir: string): string {
@@ -232,6 +239,7 @@ function migrationCliArgs(dbPath: string, artifactRoot: string, predecessorHash:
     '--db', dbPath,
     '--artifact-root', artifactRoot,
     '--predecessor-hash', predecessorHash,
+    '--trusted-evidence-signing-key-fingerprint', exactMoneyEvidenceSigningFingerprint,
   ];
 }
 
@@ -372,6 +380,71 @@ function copyArtifactRoot(sourceRoot: string, targetRoot: string): void {
   }
 }
 
+
+function auditPayloadHash(beforeText: string | null, afterText: string | null): string {
+  return createHash('sha256').update(`${beforeText ?? ''}\n${afterText ?? ''}`, 'utf8').digest('hex');
+}
+
+function forgeAuditAnchorConsistently(dbPath: string, backupId: string, window: { id: string; startedAt: string; endsAt: string }, artifactRoot: string): void {
+  const artifactHashes: Record<string, string> = {};
+  for (const file of readdirSync(artifactRoot).filter((name) => name.endsWith('.json')).sort()) {
+    artifactHashes[file] = createHash('sha256').update(readFileSync(join(artifactRoot, file))).digest('hex');
+  }
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.exec('DROP TRIGGER audit_events_no_update; DROP TRIGGER audit_events_no_delete;');
+    const row = db.prepare(`SELECT id,before_json,after_json FROM audit_events
+      WHERE action='exact-money.operator_evidence.generate' AND object_type='exact_money_operator_evidence' AND object_id=?`).get(backupId) as
+      { id: number; before_json: string | null; after_json: string } | undefined;
+    assert.ok(row, 'probe requires an operator evidence anchor');
+    const payload = JSON.parse(row.after_json) as Record<string, unknown>;
+    payload.executionWindow = window;
+    payload.artifactHashes = artifactHashes;
+    const afterText = JSON.stringify(payload);
+    db.prepare('UPDATE audit_events SET after_json=?, payload_hash=? WHERE id=?').run(afterText, auditPayloadHash(row.before_json, afterText), row.id);
+    db.exec(`CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON audit_events BEGIN
+  SELECT RAISE(ABORT, 'audit immutable: append correction events instead');
+END;
+CREATE TRIGGER audit_events_no_delete BEFORE DELETE ON audit_events BEGIN
+  SELECT RAISE(ABORT, 'audit immutable: append correction events instead');
+END;`);
+  } finally {
+    db.close();
+  }
+}
+
+test('packaged migration CLI rejects trigger-drop consistent forgery of the audit anchor and artifact manifest', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-trigger-drop-forgery-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    const generated = generateEvidence({ dbPath, dir, slice: 'em7' });
+    const artifactRoot = join(dir, 'artifacts-em7');
+    const now = Date.now();
+    const forgedWindow = {
+      id: 'FORGED-TRIGGER-DROP-WINDOW',
+      startedAt: new Date(now - 2 * 60 * 60_000).toISOString(),
+      endsAt: new Date(now + 2 * 60 * 60_000).toISOString(),
+    };
+    rewriteExecutionWindowEverywhere(artifactRoot, forgedWindow);
+    forgeAuditAnchorConsistently(dbPath, generated.backupId, forgedWindow, artifactRoot);
+
+    const rejected = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', artifactRoot,
+      '--predecessor-hash', em6ReportHash,
+    ]);
+
+    assert.notEqual(rejected.status, 0, `trigger-drop consistent forgery must not migrate: ${rejected.stdout}${rejected.stderr}`);
+    assert.match(rejected.stderr, /signature|trust anchor|trusted manifest|artifact/i);
+    assert.equal(schemaVersionOf(dbPath), 901, 'trigger-drop consistent forgery must stop before EM-7 DDL');
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
 test('packaged migration CLI rejects replay of one artifact into byte-identical clone databases', () => {
   const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-replay-clone-'));
   const dbPath = join(dir, 'production.sqlite');
@@ -484,6 +557,8 @@ function runPackagedEvidenceCli(input: {
   drillCommand?: string;
 }): string {
   const artifactRoot = join(input.dir, `artifacts-${input.slice}`);
+  const signingKeyPath = join(input.dir, 'evidence-signing-key.pem');
+  writeFileSync(signingKeyPath, exactMoneyEvidenceSigningKeys.privateKey, { mode: 0o600 });
   const executionWindow = windowNow(`${input.slice}-packaged-e2e-window`);
   const hook = pathToFileURL(join(process.cwd(), 'tests', 'helpers', 'fast-forward-clock-hook.mjs')).href;
   const args = [
@@ -500,6 +575,7 @@ function runPackagedEvidenceCli(input: {
     '--window-id', executionWindow.id,
     '--window-started-at', executionWindow.startedAt,
     '--window-ends-at', executionWindow.endsAt,
+    '--evidence-signing-key-file', signingKeyPath,
   ];
   if (input.drillCommand !== undefined) args.push('--drill-command', input.drillCommand);
   const result = spawnSync(process.execPath, args, { encoding: 'utf8', timeout: 60_000 });

@@ -172,6 +172,7 @@ function loadProductionEvidenceBoundary(db: ProductionDatabase, dbPath: string, 
     actor,
     databaseFileInstance: exactMoneyDatabaseFileInstance(dbPath),
     artifacts,
+    trustedEvidenceSigningKeyFingerprint: need(args, '--trusted-evidence-signing-key-fingerprint'),
   });
 
   return {
@@ -281,13 +282,13 @@ function assertControlArtifactPackage(step: ControlStep, evidence: ProductionEvi
 }
 
 function usage(): never {
-  fail(`usage: --step em6-migrate|em7-migrate|em8-migrate|em9-control-ddl|em9-activate|em10-control-ddl|em10-retire --db PATH [--artifact-root PATH] [--predecessor-hash HEX] [--mapping-file PATH] [--transition-file PATH] [--actor-user-id ID]
+  fail(`usage: --step em6-migrate|em7-migrate|em8-migrate|em9-control-ddl|em9-activate|em10-control-ddl|em10-retire --db PATH [--artifact-root PATH] [--predecessor-hash HEX] [--mapping-file PATH] [--transition-file PATH] [--actor-user-id ID] --trusted-evidence-signing-key-fingerprint HEX
 
 Production migration uses two CLIs with separate roles:
   1. node src/db/exact-money-operator-entrypoint.ts generates the owner-bound artifact root, fresh backup, and restore-drill evidence only; it does not run migration DDL.
   2. node src/db/exact-money-production-migration.ts consumes that artifact root and is the only packaged migration executor.
 
-Use a distinct --artifact-root for each evidence slice (for example artifacts-em6, artifacts-em7, artifacts-em8, and artifacts-em9). Artifact files are immutable evidence and must not be overwritten.
+Use a distinct --artifact-root for each evidence slice (for example artifacts-em6, artifacts-em7, artifacts-em8, and artifacts-em9). Artifact files are immutable evidence and must not be overwritten. --trusted-evidence-signing-key-fingerprint must be the SHA-256 fingerprint read from the owner-controlled backup signing-key custody record, not copied from the artifact root or database being verified.
 
 Control-DDL artifact roots are predecessor evidence packages, not fresh same-schema evidence:
   em9-control-ddl: after em8-migrate and before em9-activate, use the same EM-8 artifact package generated on schema 902 whose evidence hash is committed in the EM-8 migration report.

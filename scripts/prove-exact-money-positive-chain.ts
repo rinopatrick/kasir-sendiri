@@ -1,10 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createExactMoneyFixtureDatabaseFile } from '../tests/helpers/exact-money-pre-migration-fixture.ts';
+import { ed25519PublicKeyFingerprint } from '../src/backup/signing.ts';
 
 type EvidenceSlice = 'em6' | 'em7' | 'em8' | 'em9' | 'em10';
 type StepKind = 'evidence' | 'migration';
@@ -37,6 +38,8 @@ export interface PositiveChainPlan {
   readonly transitionFile: string;
   readonly drillAdapterSource: string;
   readonly drillAdapterPath: string;
+  readonly evidenceSigningKeyFile: string;
+  readonly evidenceSigningKeyFingerprint: string;
   readonly installationId: string;
   readonly ownerUserId: string;
   readonly window: ExecutionWindow;
@@ -103,6 +106,11 @@ const defaultRepoRoot = resolve(dirname(scriptPath), '..');
 const evidenceCli = join(defaultRepoRoot, 'src', 'db', 'exact-money-operator-entrypoint.ts');
 const migrationCli = join(defaultRepoRoot, 'src', 'db', 'exact-money-production-migration.ts');
 const ownerUserId = 'em0-owner';
+const positiveChainSigningKeys = generateKeyPairSync('ed25519', {
+  publicKeyEncoding: { type: 'spki', format: 'pem' },
+  privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+});
+const positiveChainSigningFingerprint = ed25519PublicKeyFingerprint(positiveChainSigningKeys.publicKey);
 const evidenceSlices: readonly EvidenceSlice[] = ['em6', 'em7', 'em8', 'em9', 'em10'];
 
 const tokenEm6ReportHash = '${EM6_REPORT_HASH}';
@@ -184,6 +192,7 @@ export function buildPositiveChainPlan(input: {
   const transitionFile = join(opsRoot, 'em8-approval-transitions.json');
   const drillAdapterSource = join(repoRoot, 'scripts', 'exact-money-drill-command-adapter.mjs');
   const drillAdapterPath = join(opsRoot, 'exact-money-drill-adapter.mjs');
+  const evidenceSigningKeyFile = join(opsRoot, 'proof-only-evidence-signing-key.pem');
   const window = input.window ?? defaultWindow();
   const installationId = input.installationId ?? 'positive-chain-proof-installation';
   const artifactRoot = (slice: EvidenceSlice) => join(opsRoot, `artifacts-${slice}`);
@@ -205,6 +214,7 @@ export function buildPositiveChainPlan(input: {
       '--window-id', window.id,
       '--window-started-at', window.startedAt,
       '--window-ends-at', window.endsAt,
+      '--evidence-signing-key-file', evidenceSigningKeyFile,
       ...extraArgs,
     ],
     artifactRoot: artifactRoot(slice),
@@ -215,14 +225,14 @@ export function buildPositiveChainPlan(input: {
     name,
     kind: 'migration',
     script: join(repoRoot, 'src', 'db', 'exact-money-production-migration.ts'),
-    args: ['--step', step, '--db', dbPath, '--artifact-root', root, ...extraArgs],
+    args: ['--step', step, '--db', dbPath, '--artifact-root', root, '--trusted-evidence-signing-key-fingerprint', positiveChainSigningFingerprint, ...extraArgs],
     artifactRoot: root,
     expectedSchemaAfter,
     timeoutMs: 10 * 60_000,
   });
   return {
     root, repoRoot, opsRoot, dbPath, backupRoot, scratchRoot, mappingFile, transitionFile,
-    drillAdapterSource, drillAdapterPath, installationId, ownerUserId, window,
+    drillAdapterSource, drillAdapterPath, evidenceSigningKeyFile, evidenceSigningKeyFingerprint: positiveChainSigningFingerprint, installationId, ownerUserId, window,
     steps: [
       evidence('em6', 23),
       migration('em6-migrate', 'em6-migrate', artifactRoot('em6'), 901),
@@ -361,8 +371,15 @@ function writeOperatorInputs(plan: PositiveChainPlan): Record<string, ArtifactHa
   mkdirSync(plan.opsRoot, { recursive: true });
   createExactMoneyFixtureDatabaseFile(plan.dbPath);
   const db = new DatabaseSync(plan.dbPath);
-  try { db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run(plan.installationId); }
-  finally { db.close(); }
+  try {
+    db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run(plan.installationId);
+    db.prepare(`INSERT INTO backup_key_epochs(id,key_kind,public_key_pem,public_key_fingerprint,status,owner_decision_ref,created_at,created_by_user_id)
+      VALUES (?,?,?,?,?,?,?,?)`).run(
+      'positive-chain-proof-signing-epoch', 'signing', positiveChainSigningKeys.publicKey, positiveChainSigningFingerprint,
+      'active', 'positive-chain-proof-fixture-signing-key', new Date().toISOString(), ownerUserId,
+    );
+  } finally { db.close(); }
+  writeFileSync(plan.evidenceSigningKeyFile, positiveChainSigningKeys.privateKey, { mode: 0o600 });
   const hex = (letter: string) => letter.repeat(64);
   writeJson(plan.mappingFile, [
     { ruleId: 'em0-auth-rule-approval', legacyText: '1000000', legacyInterpretation: 'digit preservation scale-2 sen', exactMinorValue: '1000000', actor: 'owner-certifier', evidenceHash: hex('8'), approvalReference: 'owner-d4-1' },

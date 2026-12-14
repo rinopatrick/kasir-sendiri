@@ -38,3 +38,41 @@ jobs:
 
       - name: Audit dependencies
         run: npm audit --audit-level=high
+
+  browser-qa:
+    timeout-minutes: 15
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run browser QA matrix once (no automatic retries)
+        run: npm run test:browser
+        env:
+          KASIR_QA_API_PORT: '43174'
+          KASIR_QA_CLIENT_PORT: '43175'
+
+      - name: Upload browser QA artifacts
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-qa-windows-latest
+          path: |
+            artifacts/browser-qa/latest/screenshots/
+            artifacts/browser-qa/latest/report.json
+            artifacts/browser-qa/latest/report.md
+            artifacts/browser-qa/latest/client-build.log
+            artifacts/browser-qa/latest/api.*.log
+            artifacts/browser-qa/latest/fatal-error.txt
+          retention-days: 14
+          if-no-files-found: warn

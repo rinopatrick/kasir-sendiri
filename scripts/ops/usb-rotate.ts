@@ -1,20 +1,20 @@
 import { copyProtectedBackupToUsb, verifyCopiedBackupPackage } from './lib/backup-copy.ts';
 import { parseOpsArgs, required, writeJsonEvidenceNewFile } from './lib/cli.ts';
 
-let args: Record<string, string>;
+let args: Record<string, string> | undefined;
 try {
-  args = parseOpsArgs(process.argv.slice(2));
-  required(args, 'backup-root');
-  required(args, 'usb-root');
+  const parsed = parseOpsArgs(process.argv.slice(2));
+  required(parsed, 'backup-root');
+  required(parsed, 'usb-root');
+  args = parsed;
 } catch (error) {
   console.error('\nROTASI USB BACKUP PROTECTED');
   console.error(`FAIL | ${error instanceof Error ? error.message : String(error)}`);
   console.error('STOP. Perbaiki argumen script lalu jalankan ulang; jangan memakai copy manual.');
   process.exitCode = 2;
-  args = {};
 }
 
-if (process.exitCode !== 2) {
+if (args !== undefined) {
   try {
     const result = copyProtectedBackupToUsb({
       backupRoot: required(args, 'backup-root'),

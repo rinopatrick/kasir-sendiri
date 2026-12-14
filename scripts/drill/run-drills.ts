@@ -42,6 +42,7 @@ import { canonicalJson } from '../../src/lib/canonical-json.ts';
 import { buildExactMoneySemanticSnapshot } from '../exact-money-semantic-snapshot-lib.ts';
 import { createExactMoneyRehearsalSnapshot, restoreExactMoneyRehearsalSnapshot } from '../em5-restore-drill-lib.ts';
 import { createExactMoneyFixtureDatabaseFile } from '../../tests/helpers/exact-money-pre-migration-fixture.ts';
+import { catalogLegacySnapshotAsProtectedBackup, createLegacyDatabaseFile } from '../../tests/helpers/legacy-protected-backup-fixture.ts';
 
 export type DrillName = 'restore' | 'power-loss' | 'continuity' | 'rollback';
 type JsonObject = Record<string, unknown>;
@@ -295,6 +296,35 @@ async function runRestore(workDir: string): Promise<JsonObject> {
   });
   const drillEvidenceRow = db.prepare('SELECT evidence_json FROM backup_restore_drill_runs WHERE id=?').get(drill.drillRunId) as { evidence_json: string } | undefined;
   const protectedDrillEvidence = drillEvidenceRow === undefined ? null : JSON.parse(drillEvidenceRow.evidence_json) as unknown;
+
+  const legacyForwardRestoreMatrix = [];
+  for (const legacySchemaVersion of [7, 11, 19, 23]) {
+    const legacySnapshotPath = join(workDir, `legacy-v${legacySchemaVersion}-source.sqlite`);
+    createLegacyDatabaseFile(legacySnapshotPath, legacySchemaVersion, backup.installationId);
+    const legacyBackup = catalogLegacySnapshotAsProtectedBackup(db, owner, {
+      backupRoot,
+      legacySnapshotPath,
+      schemaVersion: legacySchemaVersion,
+      appVersion: `0.0.${legacySchemaVersion}-legacy`,
+      signer,
+    });
+    const legacyDrill = runProtectedRestoreDrill(db, owner, legacyBackup.id, {
+      scratchRoot: join(workDir, `protected-scratch-legacy-v${legacySchemaVersion}`), appVersion: APP_VERSION, catalogPath, signer,
+      ownerRecoveryPrivateKeyPem: keys.recovery.privateKey, runNegativeTamperCase: true,
+    });
+    const legacyEvidenceRow = db.prepare('SELECT evidence_json FROM backup_restore_drill_runs WHERE id=?').get(legacyDrill.drillRunId) as { evidence_json: string } | undefined;
+    const legacyDrillEvidence = legacyEvidenceRow === undefined ? null : JSON.parse(legacyEvidenceRow.evidence_json) as Record<string, any>;
+    const forwardMigration = legacyDrillEvidence?.forwardMigration as Record<string, any> | undefined;
+    legacyForwardRestoreMatrix.push({
+      sourceSchemaVersion: legacySchemaVersion,
+      targetSchemaVersion: forwardMigration?.targetSchemaVersion ?? null,
+      backupId: legacyBackup.id,
+      status: legacyDrill.status === 'pass' && forwardMigration?.status === 'pass' ? 'pass' : 'fail',
+      drill: legacyDrill,
+      drillEvidence: legacyDrillEvidence,
+    });
+  }
+  const legacyForwardRestorePass = legacyForwardRestoreMatrix.every((entry) => entry.status === 'pass');
   db.close();
 
   destroyFile(dbPath);
@@ -338,7 +368,7 @@ async function runRestore(workDir: string): Promise<JsonObject> {
     databaseWideChecksumMismatches: Object.keys(sourceDatabaseWide.tables).filter((table) => sourceDatabaseWide.tables[table]?.checksum !== restoredDatabaseWide.tables[table]?.checksum),
     attachmentBlobs,
   };
-  const pass = drill.status === 'pass' && semanticEquality.rowCountsMatch && semanticEquality.tableChecksumsMatch && semanticEquality.exactMinorValuesMatch && semanticEquality.attachmentByteHashesMatch && semanticEquality.databaseWideRowCountsMatch && semanticEquality.databaseWideChecksumsMatch;
+  const pass = drill.status === 'pass' && semanticEquality.rowCountsMatch && semanticEquality.tableChecksumsMatch && semanticEquality.exactMinorValuesMatch && semanticEquality.attachmentByteHashesMatch && semanticEquality.databaseWideRowCountsMatch && semanticEquality.databaseWideChecksumsMatch && legacyForwardRestorePass;
   return artifactBase('restore', pass ? 'pass' : 'fail', {
     backupId: backup.id,
     backupPackageSha256: sha256(packageBytes),
@@ -349,9 +379,10 @@ async function runRestore(workDir: string): Promise<JsonObject> {
     destroyedWorkingCopyProbeError: destroyedProbe.errorMessage,
     protectedDrill: drill,
     protectedDrillEvidence,
+    legacyForwardRestoreMatrix,
     restoredPathIsolatedFromSource: restoredPath !== dbPath,
     semanticEquality,
-    artifactSha256: sha256(canonicalJson({ sourceSemantic, restoredSemantic, attachmentBlobs, drillStatus: drill.status })),
+    artifactSha256: sha256(canonicalJson({ sourceSemantic, restoredSemantic, attachmentBlobs, drillStatus: drill.status, legacyForwardRestoreMatrix: legacyForwardRestoreMatrix.map((entry) => ({ sourceSchemaVersion: entry.sourceSchemaVersion, targetSchemaVersion: entry.targetSchemaVersion, status: entry.status })) })),
   });
 }
 

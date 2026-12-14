@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "drill": "restore",
   "status": "pass",
-  "generatedAt": "2026-12-11T03:34:52.469Z",
+  "generatedAt": "2026-12-14T06:47:23.195Z",
   "environment": {
     "platform": "win32",
     "node": "v26.12.1",
@@ -12,20 +12,20 @@
   "productionActivationAttempted": false,
   "productionDataTouched": false,
   "evidence": {
-    "backupId": "89e2b28b-5862-4801-bf7d-f627e4dbc5a3",
-    "backupPackageSha256": "1420c0ee7266d262cd0f9da3ffd7c0e3d65ca1eb3b8829020b47b5a6f7035e96",
+    "backupId": "68a683f3-70a9-4b76-a686-379ceedc98be",
+    "backupPackageSha256": "ead604670b7bd35243f7b19684ababbed8dd880494bf728985dfda39fb883ee3",
     "workingCopyDestroyedBeforeRestore": true,
     "destructionMethod": "overwrite source working-copy bytes with deterministic non-SQLite filler after closing the source handle",
     "destroyedWorkingCopySha256": "f302957da5220938a7e3e51a8718c79b9e00dc13ab2119e8cfc978f041720382",
     "destroyedWorkingCopyUnusable": true,
     "destroyedWorkingCopyProbeError": "file is not a database",
     "protectedDrill": {
-      "drillRunId": "bdr_e4606ac0-0270-4d09-bd0d-b75dfbb9a89e",
-      "backupId": "89e2b28b-5862-4801-bf7d-f627e4dbc5a3",
+      "drillRunId": "bdr_bbafc286-7f42-41b8-b0ea-6472ea670ceb",
+      "backupId": "68a683f3-70a9-4b76-a686-379ceedc98be",
       "status": "pass",
-      "startedAt": "2026-12-11T03:34:51.896Z",
-      "completedAt": "2026-12-11T03:34:52.392Z",
-      "durationMs": 496,
+      "startedAt": "2026-12-14T06:47:21.785Z",
+      "completedAt": "2026-12-14T06:47:21.931Z",
+      "durationMs": 146,
       "authenticityResult": "pass",
       "scratchRestoreResult": "pass",
       "integrityCheckResult": "pass",
@@ -57,19 +57,569 @@
         "status": "pass",
         "totalBytes": 91
       },
-      "backupId": "89e2b28b-5862-4801-bf7d-f627e4dbc5a3",
-      "drillRunId": "bdr_e4606ac0-0270-4d09-bd0d-b75dfbb9a89e",
+      "backupId": "68a683f3-70a9-4b76-a686-379ceedc98be",
+      "drillRunId": "bdr_bbafc286-7f42-41b8-b0ea-6472ea670ceb",
       "productionActivationAttempted": false,
       "protectedPackage": true,
       "scratchCleanup": "pass"
     },
+    "legacyForwardRestoreMatrix": [
+      {
+        "sourceSchemaVersion": 7,
+        "targetSchemaVersion": 24,
+        "backupId": "ce5e36b5-b635-419a-9f60-327b87175c6d",
+        "status": "pass",
+        "drill": {
+          "drillRunId": "bdr_ba0fd0fb-bdea-4d04-84ce-7724dc6ba380",
+          "backupId": "ce5e36b5-b635-419a-9f60-327b87175c6d",
+          "status": "pass",
+          "startedAt": "2026-12-14T06:47:22.009Z",
+          "completedAt": "2026-12-14T06:47:22.122Z",
+          "durationMs": 113,
+          "authenticityResult": "pass",
+          "scratchRestoreResult": "pass",
+          "integrityCheckResult": "pass",
+          "semanticSmokeResult": "pass",
+          "artifactScanResult": "pass",
+          "continuityEnforcementResult": "pass",
+          "negativeTamperResult": "pass",
+          "productionActivationAttempted": false,
+          "productionDataTouched": false,
+          "manifestVersionProved": 2,
+          "packageFormatProved": true,
+          "encryptionProved": true,
+          "destinationIsolationProved": true,
+          "schemaCompatibilityResult": "pass",
+          "appCompatibilityResult": "pass",
+          "installationMatchResult": "pass",
+          "plaintextSha256Match": true,
+          "failureReason": null
+        },
+        "drillEvidence": {
+          "attachmentArtifactRestore": {
+            "byteCoverage": false,
+            "status": "not_applicable_database_only"
+          },
+          "backupId": "ce5e36b5-b635-419a-9f60-327b87175c6d",
+          "drillRunId": "bdr_ba0fd0fb-bdea-4d04-84ce-7724dc6ba380",
+          "forwardMigration": {
+            "appCompatibilityPolicy": "signed legacy application metadata is accepted only inside the evidence-bound scratch forward-migration path",
+            "currentAppVersion": "0.1.0",
+            "custodyChainVerified": true,
+            "foreignKeyOk": true,
+            "installationIdentityBoundFromSignedManifest": true,
+            "installationMatch": true,
+            "integrityOk": true,
+            "invariants": {
+              "auditEventsFingerprintMatch": true,
+              "comparedTables": [
+                "locations",
+                "banks",
+                "auth_users",
+                "items",
+                "movements",
+                "cash_sessions",
+                "sale_documents",
+                "payment_allocations",
+                "accounting_journal_entries",
+                "accounting_journal_lines",
+                "audit_events"
+              ],
+              "inventoryConservationMatch": true,
+              "mismatches": [],
+              "moneyConservationMatch": true,
+              "result": "pass",
+              "rowCounts": {
+                "accounting_journal_entries": {
+                  "after": 0,
+                  "before": 0
+                },
+                "accounting_journal_lines": {
+                  "after": 0,
+                  "before": 0
+                },
+                "audit_events": {
+                  "after": 1,
+                  "before": 1
+                },
+                "auth_users": {
+                  "after": 0,
+                  "before": 0
+                },
+                "banks": {
+                  "after": 0,
+                  "before": 0
+                },
+                "cash_sessions": {
+                  "after": 1,
+                  "before": 1
+                },
+                "items": {
+                  "after": 2,
+                  "before": 2
+                },
+                "locations": {
+                  "after": 2,
+                  "before": 2
+                },
+                "movements": {
+                  "after": 2,
+                  "before": 2
+                },
+                "payment_allocations": {
+                  "after": 1,
+                  "before": 1
+                },
+                "sale_documents": {
+                  "after": 1,
+                  "before": 1
+                }
+              },
+              "rowCountsMatch": true,
+              "tableFingerprintsMatch": true
+            },
+            "manifestAppVersion": "0.0.7-legacy",
+            "migrationApplied": true,
+            "migrationEvidenceHash": "908d68d812776d354cf7e3f65550ed641ed72f7c1b8799623c06f8d76c699a9c",
+            "postMigrationEvidenceHash": "73cf5001294751ad4037bf0edc1be9fec8f76b42b6b396c75447e57feea11d22",
+            "preMigrationEvidenceHash": "8b9ed3b031992a5ab6c5fe18de47b4b0781becdc0e42db4c885d2fb69fca777d",
+            "semanticCounts": {
+              "auditEvents": 1,
+              "authUsers": 0,
+              "items": 2,
+              "movements": 2,
+              "paymentAllocations": 1,
+              "saleDocuments": 1,
+              "schemaVersion": 24
+            },
+            "sourceSchemaVersion": 7,
+            "status": "pass",
+            "targetSchemaVersion": 24
+          },
+          "productionActivationAttempted": false,
+          "protectedPackage": true,
+          "scratchCleanup": "pass"
+        }
+      },
+      {
+        "sourceSchemaVersion": 11,
+        "targetSchemaVersion": 24,
+        "backupId": "a97633ad-fc28-450a-a27b-076c642a8891",
+        "status": "pass",
+        "drill": {
+          "drillRunId": "bdr_dba99973-ed56-4108-b2d8-e168c6fa7318",
+          "backupId": "a97633ad-fc28-450a-a27b-076c642a8891",
+          "status": "pass",
+          "startedAt": "2026-12-14T06:47:22.205Z",
+          "completedAt": "2026-12-14T06:47:22.371Z",
+          "durationMs": 166,
+          "authenticityResult": "pass",
+          "scratchRestoreResult": "pass",
+          "integrityCheckResult": "pass",
+          "semanticSmokeResult": "pass",
+          "artifactScanResult": "pass",
+          "continuityEnforcementResult": "pass",
+          "negativeTamperResult": "pass",
+          "productionActivationAttempted": false,
+          "productionDataTouched": false,
+          "manifestVersionProved": 2,
+          "packageFormatProved": true,
+          "encryptionProved": true,
+          "destinationIsolationProved": true,
+          "schemaCompatibilityResult": "pass",
+          "appCompatibilityResult": "pass",
+          "installationMatchResult": "pass",
+          "plaintextSha256Match": true,
+          "failureReason": null
+        },
+        "drillEvidence": {
+          "attachmentArtifactRestore": {
+            "byteCoverage": false,
+            "status": "not_applicable_database_only"
+          },
+          "backupId": "a97633ad-fc28-450a-a27b-076c642a8891",
+          "drillRunId": "bdr_dba99973-ed56-4108-b2d8-e168c6fa7318",
+          "forwardMigration": {
+            "appCompatibilityPolicy": "signed legacy application metadata is accepted only inside the evidence-bound scratch forward-migration path",
+            "currentAppVersion": "0.1.0",
+            "custodyChainVerified": true,
+            "foreignKeyOk": true,
+            "installationIdentityBoundFromSignedManifest": false,
+            "installationMatch": true,
+            "integrityOk": true,
+            "invariants": {
+              "auditEventsFingerprintMatch": true,
+              "comparedTables": [
+                "locations",
+                "banks",
+                "auth_users",
+                "items",
+                "movements",
+                "cash_sessions",
+                "sale_documents",
+                "payment_allocations",
+                "accounting_journal_entries",
+                "accounting_journal_lines",
+                "audit_events"
+              ],
+              "inventoryConservationMatch": true,
+              "mismatches": [],
+              "moneyConservationMatch": true,
+              "result": "pass",
+              "rowCounts": {
+                "accounting_journal_entries": {
+                  "after": 0,
+                  "before": 0
+                },
+                "accounting_journal_lines": {
+                  "after": 0,
+                  "before": 0
+                },
+                "audit_events": {
+                  "after": 1,
+                  "before": 1
+                },
+                "auth_users": {
+                  "after": 0,
+                  "before": 0
+                },
+                "banks": {
+                  "after": 0,
+                  "before": 0
+                },
+                "cash_sessions": {
+                  "after": 1,
+                  "before": 1
+                },
+                "items": {
+                  "after": 2,
+                  "before": 2
+                },
+                "locations": {
+                  "after": 2,
+                  "before": 2
+                },
+                "movements": {
+                  "after": 2,
+                  "before": 2
+                },
+                "payment_allocations": {
+                  "after": 1,
+                  "before": 1
+                },
+                "sale_documents": {
+                  "after": 1,
+                  "before": 1
+                }
+              },
+              "rowCountsMatch": true,
+              "tableFingerprintsMatch": true
+            },
+            "manifestAppVersion": "0.0.11-legacy",
+            "migrationApplied": true,
+            "migrationEvidenceHash": "e7423078e72387c116b1b28d37abe66c7447adf625145bb747f418c078969a9b",
+            "postMigrationEvidenceHash": "73cf5001294751ad4037bf0edc1be9fec8f76b42b6b396c75447e57feea11d22",
+            "preMigrationEvidenceHash": "69af5caa43b96ef17d47a6d01c38bddc01143002976979be5070f05b589a27c0",
+            "semanticCounts": {
+              "auditEvents": 1,
+              "authUsers": 0,
+              "items": 2,
+              "movements": 2,
+              "paymentAllocations": 1,
+              "saleDocuments": 1,
+              "schemaVersion": 24
+            },
+            "sourceSchemaVersion": 11,
+            "status": "pass",
+            "targetSchemaVersion": 24
+          },
+          "productionActivationAttempted": false,
+          "protectedPackage": true,
+          "scratchCleanup": "pass"
+        }
+      },
+      {
+        "sourceSchemaVersion": 19,
+        "targetSchemaVersion": 24,
+        "backupId": "22df9d65-030f-4395-a594-4a8fbc1d93f6",
+        "status": "pass",
+        "drill": {
+          "drillRunId": "bdr_6bcca917-1f70-41d8-9254-3128685b0565",
+          "backupId": "22df9d65-030f-4395-a594-4a8fbc1d93f6",
+          "status": "pass",
+          "startedAt": "2026-12-14T06:47:22.589Z",
+          "completedAt": "2026-12-14T06:47:22.743Z",
+          "durationMs": 154,
+          "authenticityResult": "pass",
+          "scratchRestoreResult": "pass",
+          "integrityCheckResult": "pass",
+          "semanticSmokeResult": "pass",
+          "artifactScanResult": "pass",
+          "continuityEnforcementResult": "pass",
+          "negativeTamperResult": "pass",
+          "productionActivationAttempted": false,
+          "productionDataTouched": false,
+          "manifestVersionProved": 2,
+          "packageFormatProved": true,
+          "encryptionProved": true,
+          "destinationIsolationProved": true,
+          "schemaCompatibilityResult": "pass",
+          "appCompatibilityResult": "pass",
+          "installationMatchResult": "pass",
+          "plaintextSha256Match": true,
+          "failureReason": null
+        },
+        "drillEvidence": {
+          "attachmentArtifactRestore": {
+            "byteCoverage": false,
+            "status": "not_applicable_database_only"
+          },
+          "backupId": "22df9d65-030f-4395-a594-4a8fbc1d93f6",
+          "drillRunId": "bdr_6bcca917-1f70-41d8-9254-3128685b0565",
+          "forwardMigration": {
+            "appCompatibilityPolicy": "signed legacy application metadata is accepted only inside the evidence-bound scratch forward-migration path",
+            "currentAppVersion": "0.1.0",
+            "custodyChainVerified": true,
+            "foreignKeyOk": true,
+            "installationIdentityBoundFromSignedManifest": false,
+            "installationMatch": true,
+            "integrityOk": true,
+            "invariants": {
+              "auditEventsFingerprintMatch": true,
+              "comparedTables": [
+                "locations",
+                "banks",
+                "auth_users",
+                "items",
+                "movements",
+                "cash_sessions",
+                "sale_documents",
+                "payment_allocations",
+                "accounting_journal_entries",
+                "accounting_journal_lines",
+                "audit_events"
+              ],
+              "inventoryConservationMatch": true,
+              "mismatches": [],
+              "moneyConservationMatch": true,
+              "result": "pass",
+              "rowCounts": {
+                "accounting_journal_entries": {
+                  "after": 0,
+                  "before": 0
+                },
+                "accounting_journal_lines": {
+                  "after": 0,
+                  "before": 0
+                },
+                "audit_events": {
+                  "after": 1,
+                  "before": 1
+                },
+                "auth_users": {
+                  "after": 0,
+                  "before": 0
+                },
+                "banks": {
+                  "after": 0,
+                  "before": 0
+                },
+                "cash_sessions": {
+                  "after": 1,
+                  "before": 1
+                },
+                "items": {
+                  "after": 2,
+                  "before": 2
+                },
+                "locations": {
+                  "after": 2,
+                  "before": 2
+                },
+                "movements": {
+                  "after": 2,
+                  "before": 2
+                },
+                "payment_allocations": {
+                  "after": 1,
+                  "before": 1
+                },
+                "sale_documents": {
+                  "after": 1,
+                  "before": 1
+                }
+              },
+              "rowCountsMatch": true,
+              "tableFingerprintsMatch": true
+            },
+            "manifestAppVersion": "0.0.19-legacy",
+            "migrationApplied": true,
+            "migrationEvidenceHash": "1936edb1ddcea75ff0814bdf082ce064e6db103bd9bd3c778f7f299cfc78a0c7",
+            "postMigrationEvidenceHash": "73cf5001294751ad4037bf0edc1be9fec8f76b42b6b396c75447e57feea11d22",
+            "preMigrationEvidenceHash": "37c9ebe8632a151e04fc909b51b1f0da41ccfc976f044a4e72ee48728825111e",
+            "semanticCounts": {
+              "auditEvents": 1,
+              "authUsers": 0,
+              "items": 2,
+              "movements": 2,
+              "paymentAllocations": 1,
+              "saleDocuments": 1,
+              "schemaVersion": 24
+            },
+            "sourceSchemaVersion": 19,
+            "status": "pass",
+            "targetSchemaVersion": 24
+          },
+          "productionActivationAttempted": false,
+          "protectedPackage": true,
+          "scratchCleanup": "pass"
+        }
+      },
+      {
+        "sourceSchemaVersion": 23,
+        "targetSchemaVersion": 24,
+        "backupId": "4e78d848-8f4a-4420-9171-4764ffc45837",
+        "status": "pass",
+        "drill": {
+          "drillRunId": "bdr_4c2e46e2-69de-46cf-ad00-8eec922f459d",
+          "backupId": "4e78d848-8f4a-4420-9171-4764ffc45837",
+          "status": "pass",
+          "startedAt": "2026-12-14T06:47:22.941Z",
+          "completedAt": "2026-12-14T06:47:23.104Z",
+          "durationMs": 163,
+          "authenticityResult": "pass",
+          "scratchRestoreResult": "pass",
+          "integrityCheckResult": "pass",
+          "semanticSmokeResult": "pass",
+          "artifactScanResult": "pass",
+          "continuityEnforcementResult": "pass",
+          "negativeTamperResult": "pass",
+          "productionActivationAttempted": false,
+          "productionDataTouched": false,
+          "manifestVersionProved": 2,
+          "packageFormatProved": true,
+          "encryptionProved": true,
+          "destinationIsolationProved": true,
+          "schemaCompatibilityResult": "pass",
+          "appCompatibilityResult": "pass",
+          "installationMatchResult": "pass",
+          "plaintextSha256Match": true,
+          "failureReason": null
+        },
+        "drillEvidence": {
+          "attachmentArtifactRestore": {
+            "byteCoverage": false,
+            "status": "not_applicable_database_only"
+          },
+          "backupId": "4e78d848-8f4a-4420-9171-4764ffc45837",
+          "drillRunId": "bdr_4c2e46e2-69de-46cf-ad00-8eec922f459d",
+          "forwardMigration": {
+            "appCompatibilityPolicy": "signed legacy application metadata is accepted only inside the evidence-bound scratch forward-migration path",
+            "currentAppVersion": "0.1.0",
+            "custodyChainVerified": true,
+            "foreignKeyOk": true,
+            "installationIdentityBoundFromSignedManifest": false,
+            "installationMatch": true,
+            "integrityOk": true,
+            "invariants": {
+              "auditEventsFingerprintMatch": true,
+              "comparedTables": [
+                "locations",
+                "banks",
+                "auth_users",
+                "items",
+                "movements",
+                "cash_sessions",
+                "sale_documents",
+                "payment_allocations",
+                "accounting_journal_entries",
+                "accounting_journal_lines",
+                "audit_events"
+              ],
+              "inventoryConservationMatch": true,
+              "mismatches": [],
+              "moneyConservationMatch": true,
+              "result": "pass",
+              "rowCounts": {
+                "accounting_journal_entries": {
+                  "after": 0,
+                  "before": 0
+                },
+                "accounting_journal_lines": {
+                  "after": 0,
+                  "before": 0
+                },
+                "audit_events": {
+                  "after": 1,
+                  "before": 1
+                },
+                "auth_users": {
+                  "after": 0,
+                  "before": 0
+                },
+                "banks": {
+                  "after": 0,
+                  "before": 0
+                },
+                "cash_sessions": {
+                  "after": 1,
+                  "before": 1
+                },
+                "items": {
+                  "after": 2,
+                  "before": 2
+                },
+                "locations": {
+                  "after": 2,
+                  "before": 2
+                },
+                "movements": {
+                  "after": 2,
+                  "before": 2
+                },
+                "payment_allocations": {
+                  "after": 1,
+                  "before": 1
+                },
+                "sale_documents": {
+                  "after": 1,
+                  "before": 1
+                }
+              },
+              "rowCountsMatch": true,
+              "tableFingerprintsMatch": true
+            },
+            "manifestAppVersion": "0.0.23-legacy",
+            "migrationApplied": true,
+            "migrationEvidenceHash": "03ccc9b76db45650fe12557a37f829228e899b075a76d5ddbc6597c08ea3d977",
+            "postMigrationEvidenceHash": "73cf5001294751ad4037bf0edc1be9fec8f76b42b6b396c75447e57feea11d22",
+            "preMigrationEvidenceHash": "ce417254d3e1dcdd946f439b72b10ce91ad36add698d6aa4adbddb1028fa383b",
+            "semanticCounts": {
+              "auditEvents": 1,
+              "authUsers": 0,
+              "items": 2,
+              "movements": 2,
+              "paymentAllocations": 1,
+              "saleDocuments": 1,
+              "schemaVersion": 24
+            },
+            "sourceSchemaVersion": 23,
+            "status": "pass",
+            "targetSchemaVersion": 24
+          },
+          "productionActivationAttempted": false,
+          "protectedPackage": true,
+          "scratchCleanup": "pass"
+        }
+      }
+    ],
     "restoredPathIsolatedFromSource": true,
     "semanticEquality": {
       "comparedTables": 17,
       "rowCountsMatch": true,
       "tableChecksumsMatch": true,
-      "sourceChecksum": "fa09cf4907fa74cf94f5e2f44364aa8b8af0a7da8ff5aaa645a4200a687cdeb6",
-      "restoredChecksum": "fa09cf4907fa74cf94f5e2f44364aa8b8af0a7da8ff5aaa645a4200a687cdeb6",
+      "sourceChecksum": "7f1af765ee19cf43850d5e081886ea8bcd02ae2751f9d7c866a433a834c39906",
+      "restoredChecksum": "7f1af765ee19cf43850d5e081886ea8bcd02ae2751f9d7c866a433a834c39906",
       "exactMinorValuesMatch": true,
       "exactMinorProbes": [
         {
@@ -92,11 +642,11 @@
         }
       ],
       "attachmentByteHashesMatch": true,
-      "databaseWideComparedTables": 108,
+      "databaseWideComparedTables": 110,
       "databaseWideRowCountsMatch": true,
       "databaseWideChecksumsMatch": true,
-      "databaseWideChecksum": "7e68057362c97942ab564f67d12598094e42ff7cfccf2a5732c674f8999c9826",
-      "restoredDatabaseWideChecksum": "7e68057362c97942ab564f67d12598094e42ff7cfccf2a5732c674f8999c9826",
+      "databaseWideChecksum": "3ebc95b30995486cd152bf214ac9e868f21174375c64ba95d2bdf7162faa14b5",
+      "restoredDatabaseWideChecksum": "3ebc95b30995486cd152bf214ac9e868f21174375c64ba95d2bdf7162faa14b5",
       "databaseWideRowCountMismatches": [],
       "databaseWideChecksumMismatches": [],
       "attachmentBlobs": [
@@ -118,7 +668,7 @@
         }
       ]
     },
-    "artifactSha256": "bf055e0bc924fe4834a0243d69541add2aaf5f355be0b97ed60a33e939184881"
+    "artifactSha256": "f3102e3aae7156203bfc29df5d71e134a78a957d65f880376b9571335c8b1507"
   },
   "manualOwnerChecklist": []
 }

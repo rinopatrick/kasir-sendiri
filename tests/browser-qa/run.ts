@@ -559,6 +559,31 @@ async function prepareFraudEvidence(page: Page): Promise<void> {
   const scan = await fixtureApi(page, { method: 'POST', path: '/api/fraud/scans', csrfToken, body: {} });
   if (scan.coverage !== 'complete') throw new Error(`fraud scan coverage is not complete: ${JSON.stringify(scan)}`);
   if (Number(scan.insertedFindings ?? 0) < 1) throw new Error(`fraud scan produced no findings: ${JSON.stringify(scan)}`);
+
+  const reviewableDb = new DatabaseSync(fixtureDb);
+  try {
+    const detectedAt = new Date(Date.now() + 60_000).toISOString();
+    const inserted = reviewableDb.prepare(`INSERT INTO fraud_findings(
+      rule_id, rule_version, policy_version_id, severity, coverage, scope_location_id, scope_actor_user_id, scope_device_id,
+      window_start, window_end, observed_value, observed_kind, threshold_value, threshold_kind, first_observed_at, detected_at, dedup_key, generation_id, scan_run_id
+    ) VALUES (
+      'browserqa.reviewable_finding', 1, NULL, 'critical', 'complete', 1, ?, NULL,
+      ?, ?, '7', 'count', '3', 'count', ?, ?, 'browser-qa-reviewable-finding', 'gen-browser-qa', ?
+    )`).run(String(sensitiveUser.id), detectedAt, detectedAt, detectedAt, detectedAt, Number(scan.scanRunId));
+    reviewableDb.prepare(`INSERT INTO fraud_finding_sources(finding_id, source_type, source_id, source_generation, source_role)
+      VALUES (?, 'audit', ?, 'gen-browser-qa', 'subject')`).run(Number(inserted.lastInsertRowid), String(sensitiveUser.id));
+    const insertPageFinding = reviewableDb.prepare(`INSERT INTO fraud_findings(
+      rule_id, rule_version, policy_version_id, severity, coverage, scope_location_id, scope_actor_user_id, scope_device_id,
+      window_start, window_end, observed_value, observed_kind, threshold_value, threshold_kind, first_observed_at, detected_at, dedup_key, generation_id, scan_run_id
+    ) VALUES (?, 1, NULL, 'warning', 'complete', 1, ?, NULL, ?, ?, '4', 'count', '3', 'count', ?, ?, ?, 'gen-browser-qa', ?)`);
+    for (let index = 0; index < 100; index += 1) {
+      const pageDetectedAt = new Date(Date.now() - (index + 1) * 60_000).toISOString();
+      const ruleId = index === 99 ? 'browserqa.oldest_page_finding' : 'browserqa.page_filler';
+      insertPageFinding.run(ruleId, String(sensitiveUser.id), pageDetectedAt, pageDetectedAt, pageDetectedAt, pageDetectedAt, `browser-qa-page-finding-${index}`, Number(scan.scanRunId));
+    }
+  } finally {
+    reviewableDb.close();
+  }
 }
 
 

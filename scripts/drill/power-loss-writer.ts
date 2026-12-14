@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { openDurableKasirDatabase } from '../../src/db/durability.ts';
 
 const [dbPath, batchCountText] = process.argv.slice(2);
@@ -42,5 +44,7 @@ for (let rowNo = 1; rowNo <= 3; rowNo += 1) {
     VALUES ('purchase',1,?,NULL,1,?,?,?,?,?,?)`)
     .run(rowNo, `power-loss-batch-${partialBatch}`, 'power-loss-writer', `power-loss-${partialBatch}-${rowNo}`, 'power-loss-actor', rowNo * 1000000, 100000);
 }
+writeFileSync(join(dirname(dbPath), 'power-loss-writer-ready.json'), `${JSON.stringify({ formatVersion: 1, phase: 'in-flight-partial', writerPid: process.pid, partialBatch, startedAt: new Date().toISOString() }, null, 2)}
+`, { encoding: 'utf8', flag: 'wx' });
 console.log(`in-flight-partial:${partialBatch}`);
 setInterval(() => {}, 1000);

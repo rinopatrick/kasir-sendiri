@@ -5,8 +5,8 @@
       "drill": "restore",
       "path": "tests/drill/evidence/current/restore.evidence.json",
       "status": "pass",
-      "sha256": "2a793d6818569c8d4027920c6c7487ee6b9a59670dcfdeb740c8792a00731679",
-      "generatedAt": "2026-12-14T06:32:12.930Z",
+      "sha256": "ed6595e13a3b8e8dcf88ab637a4cc191c88610d145b10c9efccfd5dc5c9a8862",
+      "generatedAt": "2026-12-14T06:42:44.660Z",
       "productionActivationAttempted": false
     },
     {

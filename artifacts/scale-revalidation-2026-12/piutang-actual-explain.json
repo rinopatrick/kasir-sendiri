@@ -1,0 +1,25 @@
+{
+  "sql": "SELECT rd.id,rd.document_no,rd.customer_id,c.display_name customer_name,rd.document_date,rd.due_date,rd.original_amount_minor,rd.original_amount_unknown,rd.initial_outstanding_minor,rod.outstanding_minor,rod.derived_status,rod.last_payment_at,rd.origin_location_id,rd.source_type,COALESCE(cp.hold_active,0) hold_active,cp.hold_valid_until\n FROM receivable_documents rd JOIN customers c ON c.id=rd.customer_id JOIN receivable_outstanding_derived rod ON rod.receivable_id=rd.id LEFT JOIN customer_credit_policies cp ON cp.customer_id=rd.customer_id\n WHERE (\r\n rd.source_type='sale' OR (\r\n  rd.source_type='opening_balance'\r\n  AND rd.opening_balance_batch_id IS NOT NULL\r\n  AND rd.opening_balance_line_no IS NOT NULL\r\n  AND EXISTS(\r\n   SELECT 1\r\n   FROM accounting_opening_balance_batches obb\r\n   JOIN accounting_journal_entries je ON je.id=obb.journal_id\r\n   JOIN accounting_opening_balance_lines obl ON obl.batch_id=obb.id AND obl.line_no=rd.opening_balance_line_no\r\n   JOIN accounting_journal_lines jl ON jl.journal_id=je.id AND jl.line_no=obl.line_no\r\n   WHERE obb.id=rd.opening_balance_batch_id\r\n    AND obb.status='posted'\r\n    AND obb.journal_id=rd.journal_id\r\n    AND je.source_type='opening_balance'\r\n    AND je.source_id='opening-balance:'||obb.id\r\n    AND jl.account_code_snapshot='1100'\r\n    AND jl.debit_minor=rd.initial_outstanding_minor\r\n    AND jl.credit_minor=0\r\n    AND jl.counterparty_type='customer'\r\n    AND jl.counterparty_id=rd.customer_id\r\n    AND jl.origin_location_id=rd.origin_location_id\r\n    AND jl.transfer_reference=obl.evidence_ref\r\n    AND obl.debit_minor=rd.initial_outstanding_minor\r\n    AND obl.credit_minor=0\r\n    AND json_extract(obl.dimensions_json,'$.counterpartyType')='customer'\r\n    AND json_extract(obl.dimensions_json,'$.counterpartyId')=rd.customer_id\r\n    AND json_extract(obl.dimensions_json,'$.originLocationId')=rd.origin_location_id\r\n  )\r\n)) AND rd.origin_location_id IN (?) AND rod.derived_status IN ('open','partial') AND rod.outstanding_minor > 0 ORDER BY rd.due_date,rd.id LIMIT ?",
+  "params": [
+    1,
+    501
+  ],
+  "plan": [
+    "MATERIALIZE allocation_totals",
+    "SCAN pa USING INDEX receivable_payment_allocations_receivable_idx",
+    "SEARCH pd USING INDEX sqlite_autoindex_receivable_payment_documents_1 (id=?)",
+    "SEARCH rd USING INDEX receivable_documents_origin_idx (origin_location_id=?)",
+    "CORRELATED SCALAR SUBQUERY 1",
+    "SEARCH jl USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=? AND line_no=?)",
+    "SEARCH obl USING INDEX sqlite_autoindex_accounting_opening_balance_lines_1 (batch_id=? AND line_no=?)",
+    "SEARCH obb USING INDEX sqlite_autoindex_accounting_opening_balance_batches_1 (id=?)",
+    "SEARCH je USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)",
+    "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+    "SEARCH rd USING INDEX sqlite_autoindex_receivable_documents_1 (id=?)",
+    "BLOOM FILTER ON at (receivable_id=?)",
+    "SEARCH at USING AUTOMATIC COVERING INDEX (receivable_id=?) LEFT-JOIN",
+    "SEARCH rc USING INDEX sqlite_autoindex_receivable_document_cancellations_2 (receivable_id=?) LEFT-JOIN",
+    "SEARCH cp USING INDEX sqlite_autoindex_customer_credit_policies_1 (customer_id=?) LEFT-JOIN",
+    "USE TEMP B-TREE FOR ORDER BY"
+  ]
+}

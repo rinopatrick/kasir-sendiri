@@ -38,6 +38,27 @@ export function writeJsonEvidence(path: string, value: unknown): void {
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });
 }
 
+function evidenceSequencePath(path: string, sequence: number): string {
+  return /\.json$/i.test(path) ? path.replace(/\.json$/i, `-${sequence}.json`) : `${path}-${sequence}`;
+}
+
+function isFileExistsError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'EEXIST';
+}
+
+export function writeJsonEvidenceNewFile(path: string, value: unknown): string {
+  for (let sequence = 1; sequence < 1000; sequence += 1) {
+    const candidate = sequence === 1 ? path : evidenceSequencePath(path, sequence);
+    try {
+      writeJsonEvidence(candidate, value);
+      return candidate;
+    } catch (error) {
+      if (!isFileExistsError(error)) throw error;
+    }
+  }
+  throw new Error(`tidak dapat menemukan nama evidence baru setelah 999 percobaan: ${path}`);
+}
+
 export function exitCode(status: OpsCheckStatus): number {
   return status === 'PASS' ? 0 : 1;
 }

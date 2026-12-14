@@ -1,5 +1,5 @@
 import { copyProtectedBackupToUsb, verifyCopiedBackupPackage } from './lib/backup-copy.ts';
-import { parseOpsArgs, required, writeJsonEvidence } from './lib/cli.ts';
+import { parseOpsArgs, required, writeJsonEvidenceNewFile } from './lib/cli.ts';
 
 let args: Record<string, string>;
 try {
@@ -32,8 +32,8 @@ if (process.exitCode !== 2) {
     console.log(`PASS | verifikasi ulang checksum USB | manifest=${verification.manifestHashMatch} payload=${verification.payloadHashMatch} signature=${verification.signatureBytesMatch}`);
     console.log('\nBATAS AMAN: tidak ada snapshot .sqlite plaintext yang disalin. Jangan copy file database manual ke USB.');
     if (args.report) {
-      writeJsonEvidence(args.report, { kind: 'usb-rotation-report', result, verification });
-      console.log(`Evidence JSON ditulis: ${args.report}`);
+      const evidencePath = writeJsonEvidenceNewFile(args.report, { kind: 'usb-rotation-report', result, verification });
+      console.log(`Evidence JSON ditulis: ${evidencePath}`);
     }
   } catch (error) {
     console.error('\nROTASI USB BACKUP PROTECTED');

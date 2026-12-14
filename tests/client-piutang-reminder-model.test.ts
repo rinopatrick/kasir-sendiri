@@ -150,7 +150,7 @@ test('piutang screen wiring keeps module additive, labeled, and honest about the
   assert.match(screen, /role="alert"/);
   assert.match(screen, /role="status"/);
   assert.doesNotMatch(screen, /Lorem|lorem|hero|gradient|shadow-lg|rounded-/);
-  assert.match(screen, /recipients\.length > 0 && <div className="table-scroll">/, 'empty recipient state must not render a header-only table');
+  assert.match(screen, /recipients\.length > 0 && <TableScrollRegion label="Recipient pengingat piutang">/, 'empty recipient state must not render a header-only table');
   assert.match(screen, /postRecipientRevoke\(recipient\.id, me\.csrfToken\)/, 'recipient revoke action must use the typed API client');
   assert.match(screen, /Konfirmasi cabut/, 'recipient revoke must be an explicit two-step destructive action');
   assert.match(screen, /postReminderRun\(me\.csrfToken\)/, 'manual run must use the typed API client');

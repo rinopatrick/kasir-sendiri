@@ -302,6 +302,21 @@ test('duplicate bank names are rejected with operational error', () => {
 });
 
 
+test('price override approval summary rounds concession exactly at decimal half boundaries', () => {
+  const db = openDb();
+  db.prepare('UPDATE items SET price = 9999 WHERE id = 1').run();
+  const approval = buildSalePriceOverrideApprovalInput(db, {
+    locationId: 1,
+    cashSessionId: 1,
+    lines: [{ itemId: 1, qty: 2.5, unitPrice: 9999, discountPercent: 20 }],
+    payments: [{ channelCode: 'cash', amount: 20000 }],
+  }, 'boundary discount');
+  const summaryLines = approval.summary.lines as readonly { discountMinor: number }[];
+  assert.equal(summaryLines[0]?.discountMinor, 5000);
+  assert.equal(approval.summary.totalDiscountMinor, 5000);
+  db.close();
+});
+
 test('approval payload breadth caps reject oversized lines and payments before per-line item lookups', () => {
   const db = openDb();
   const oversizedLines = Array.from({ length: 501 }, () => ({ itemId: 999999, qty: 1, unitPrice: 1 }));

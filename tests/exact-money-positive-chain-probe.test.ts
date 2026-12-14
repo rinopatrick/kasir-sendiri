@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PositiveChainPlan } from '../scripts/prove-exact-money-positive-chain.ts';
 import { validateMigrationStepOutput } from '../scripts/prove-exact-money-positive-chain.ts';
+import { SCHEMA_VERSION } from '../src/db/schema.ts';
 
 const probeScript = join(process.cwd(), 'scripts', 'prove-exact-money-positive-chain.ts');
 
@@ -20,6 +21,8 @@ test('positive-chain probe dry-run exposes the complete production CLI chain in 
     assert.equal(result.status, 0, result.stdout + result.stderr);
     const plan = JSON.parse(result.stdout) as PositiveChainPlan & { status: string };
     assert.equal(plan.status, 'dry-run');
+    const evidenceEm6 = plan.steps.find((step) => step.name === 'evidence-em6');
+    assert.equal(evidenceEm6?.expectedSchemaAfter, SCHEMA_VERSION, 'evidence-em6 must follow the current pre-migration base schema contract');
     assert.deepEqual(plan.steps.map((step) => step.name), [
       'evidence-em6',
       'em6-migrate',

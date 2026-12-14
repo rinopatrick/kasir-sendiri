@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { createExactMoneyFixtureDatabaseFile } from '../tests/helpers/exact-money-pre-migration-fixture.ts';
 import { ed25519PublicKeyFingerprint } from '../src/backup/signing.ts';
+import { SCHEMA_VERSION } from '../src/db/schema.ts';
 
 type EvidenceSlice = 'em6' | 'em7' | 'em8' | 'em9' | 'em10';
 type StepKind = 'evidence' | 'migration';
@@ -234,7 +235,7 @@ export function buildPositiveChainPlan(input: {
     root, repoRoot, opsRoot, dbPath, backupRoot, scratchRoot, mappingFile, transitionFile,
     drillAdapterSource, drillAdapterPath, evidenceSigningKeyFile, evidenceSigningKeyFingerprint: positiveChainSigningFingerprint, installationId, ownerUserId, window,
     steps: [
-      evidence('em6', 23),
+      evidence('em6', SCHEMA_VERSION),
       migration('em6-migrate', 'em6-migrate', artifactRoot('em6'), 901),
       evidence('em7', 901),
       migration('em7-migrate', 'em7-migrate', artifactRoot('em7'), 902, ['--predecessor-hash', tokenEm6ReportHash]),
@@ -480,7 +481,7 @@ export function executePositiveChainProof(plan: PositiveChainPlan): ProofSummary
     window: plan.window,
     fixturePreparation: {
       method: 'tests/helpers/exact-money-pre-migration-fixture.ts#createExactMoneyFixtureDatabaseFile',
-      boundary: 'fixture creation only seeds the synthetic pre-migration schema-23 input database; every evidence, migration, activation, control-DDL, and retirement transition below is executed through the packaged production CLIs',
+      boundary: `fixture creation only seeds the synthetic pre-migration schema-${SCHEMA_VERSION} input database; every evidence, migration, activation, control-DDL, and retirement transition below is executed through the packaged production CLIs`,
     },
     operatorInputHashes,
     initialSchema: schemaVersion(plan.dbPath) ?? undefined,

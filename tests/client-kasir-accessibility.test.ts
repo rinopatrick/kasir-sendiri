@@ -54,3 +54,16 @@ test('payment blur announcements are deduplicated so unchanged focus movement is
   assert.ok(source.includes('paymentCommitFingerprint.current = fingerprint'), 'a materially changed payment commitment must be recorded');
   assert.ok(source.includes("paymentCommitFingerprint.current = emptyPaymentFingerprint"), 'sale completion must reset the commitment baseline for the next transaction');
 });
+
+test('drawer open and close success hand focus back to the cashier workflow after refresh commits', () => {
+  const source = readFileSync(new URL('../src/client/screens/KasirScreen.tsx', import.meta.url), 'utf8');
+  assert.ok(source.includes("import { usePostCommitFocus } from './admin/usePostCommitFocus.ts'"), 'cashier must reuse the verified post-commit focus hook');
+  assert.ok(source.includes('focusTargetSoon: focusScanSoon'), 'scan input must be the primary post-drawer target');
+  assert.ok(source.includes('ref={scanInputRef}'), 'scan input must expose its focus target ref');
+  assert.equal(
+    (source.match(/onPosted\(\); focusAfterDrawerCommit\(\)/g) ?? []).length,
+    2,
+    'both drawer-open and drawer-close success paths must request focus restoration',
+  );
+  assert.ok(source.includes('focusLocationSoon'), 'cashiers without sale.create must still receive a deterministic non-body focus target');
+});

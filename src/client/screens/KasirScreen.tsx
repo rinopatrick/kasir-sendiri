@@ -9,6 +9,7 @@ import { AttachmentEvidencePanel } from './AttachmentEvidencePanel.tsx';
 import { buildPaymentEvidenceTargets, type PaymentEvidenceTarget } from './attachment-model.ts';
 import { buildItemSkuLookup, drawerPanelState, findItemByScan, lineSubtotalMinor, paymentSettlement, saleSubmissionPayload, saleTotalMinor, type PaymentAllocationInput, type SaleLine } from './kasir-model';
 import { paymentSettlementAnnouncement, scanAddedAnnouncement } from './kasir-announcements.ts';
+import { usePostCommitFocus } from './admin/usePostCommitFocus.ts';
 
 function amountMinorInput(value: string): string | null {
   try { return optionalIdrInputToMinorString(value); } catch { return null; }
@@ -40,6 +41,8 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const [bankName, setBankName] = useState(''); const [bankKind, setBankKind] = useState<'bank' | 'e_money'>('bank');
   const saleIdempotencyKey = useRef(crypto.randomUUID());
   const saleInFlight = useRef(false);
+  const { targetRef: scanInputRef, focusTargetSoon: focusScanSoon } = usePostCommitFocus<HTMLInputElement>();
+  const { targetRef: locationSelectRef, focusTargetSoon: focusLocationSoon } = usePostCommitFocus<HTMLSelectElement>();
   const operable = operableLocations(bootstrap.locations, bootstrap.accessibleLocationIds);
   // The stored pick is a user preference, never scope truth: after a user
   // switch or scope change it can name a location the current actor cannot
@@ -64,6 +67,11 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     && (session.cashierId === me.userId || me.permissions.includes('drawer.close_other'));
   const canCreateSale = me.permissions.includes('sale.create');
   const canManageBanks = me.permissions.includes('payment.bank.manage');
+
+  function focusAfterDrawerCommit(): void {
+    if (canCreateSale) focusScanSoon();
+    else focusLocationSoon();
+  }
 
   function selectedBank(channelCode: string): string {
     const selected = bankSelections[channelCode];
@@ -124,7 +132,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     setPosting(true); setError(null); setNotice(null);
     try {
       await apiPost('/api/drawer/open', { locationId: activeLocationId, openingFloatMinor: parseIdrInputToMinorString(openingFloat), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
-      setCountedCash(''); setCloseReport(null); onPosted();
+      setCountedCash(''); setCloseReport(null); onPosted(); focusAfterDrawerCommit();
     } catch (err) { setError(humanizeApiError(err, 'Gagal membuka laci.')); }
     finally { setPosting(false); }
   }
@@ -133,7 +141,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     setPosting(true); setError(null); setNotice(null);
     try {
       const closed = await apiPost<DrawerSession>('/api/drawer/close', { sessionId: session.sessionId, countedCashMinor: parseIdrInputToMinorString(countedCash), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
-      setCloseReport(closed); setCountedCash(''); onPosted();
+      setCloseReport(closed); setCountedCash(''); onPosted(); focusAfterDrawerCommit();
     } catch (err) { setError(humanizeApiError(err, 'Gagal menutup laci.')); }
     finally { setPosting(false); }
   }
@@ -180,7 +188,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
 
   return <section className="module-screen">
     <section className="drawer-panel" aria-label="Sesi laci">
-      {activeLocationId !== null && <div className="drawer-location"><label>Lokasi kerja<select value={activeLocationId} onChange={(event) => setLocationId(Number(event.target.value))}>{operable.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>}
+      {activeLocationId !== null && <div className="drawer-location"><label>Lokasi kerja<select ref={locationSelectRef} value={activeLocationId} onChange={(event) => setLocationId(Number(event.target.value))}>{operable.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>}
       {panel.kind === 'no-operable-location' && <div className="drawer-form">
         <strong>Sesi laci tidak tersedia</strong>
         <span className="muted">Tidak ada lokasi kerja yang dapat dioperasikan akun ini di perangkat ini. Minta owner/admin memeriksa scope lokasi akun atau penugasan perangkat.</span>
@@ -214,7 +222,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     <div className="cashier-workspace">
       <div className="sale-entry">
         {canCreateSale ? <form className="scan-form" onSubmit={addLine}>
-          <label>Scan / kode item<input autoFocus value={scan} onChange={(event) => setScan(event.target.value)} /></label>
+          <label>Scan / kode item<input ref={scanInputRef} autoFocus value={scan} onChange={(event) => setScan(event.target.value)} /></label>
           <label>Qty<input inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} /></label>
           <button type="submit">Tambah</button>
         </form> : <p className="empty-state">Akun ini tidak punya izin membuat penjualan.</p>}

@@ -347,3 +347,23 @@ test('browser QA markdown report renders documented known product issues separat
   assert.match(markdown, /browser-qa-audit-2026-12 F3/);
   assert.match(markdown, /Pass: true/, 'documented issues must not flip the run to fail');
 });
+
+test('browser QA runner captures the 2026-12 critical/high accessibility regression evidence', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('./browser-qa/run.ts', import.meta.url), 'utf8');
+  for (const required of [
+    'captureAccessibilityRegressionEvidence',
+    'skipLinkFirstStop',
+    'scanAnnouncement',
+    'paymentShortageAnnouncement',
+    'paymentSufficientAnnouncement',
+    'piutangScrollRegions',
+    'drawerOpenFocus',
+    'drawerCloseFocus',
+    'relockFocus',
+    'controlContrast',
+  ]) {
+    assert.ok(source.includes(required), `missing browser accessibility evidence: ${required}`);
+  }
+  assert.match(source, /accessibility-regression\.json/, 'measured evidence must be persisted as an artifact');
+});

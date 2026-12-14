@@ -18,6 +18,7 @@ import {
 } from './auth.ts';
 import { ApiError, type AuthMe, type Bootstrap } from './types';
 import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, UserMenu } from './screens/AuthScreens';
+import { focusElementNow } from './screens/admin/usePostCommitFocus.ts';
 import { KasirScreen } from './screens/KasirScreen';
 import { StockScreen } from './screens/StockScreen';
 import { OpnameScreen } from './screens/OpnameScreen';
@@ -79,12 +80,40 @@ function AuthShell() {
   }, []);
 
   const [locked, setLocked] = useState(false);
+  const relockFocusRestoreRef = useRef<HTMLElement | null>(null);
+  const wasLockedRef = useRef(false);
   const meRef = useRef<AuthMe | null>(null);
   meRef.current = me;
   const lockedRef = useRef(false);
   lockedRef.current = locked;
   const suppressAuthInvalidRef = useRef(false);
   const recoveryInFlightRef = useRef(false);
+
+  function rememberOperationalFocus(): void {
+    const active = document.activeElement;
+    relockFocusRestoreRef.current = active instanceof HTMLElement ? active : null;
+  }
+
+  function focusIfUsable(element: HTMLElement | null): boolean {
+    if (element === null || !element.isConnected) return false;
+    if (element.hasAttribute('disabled') || element.closest('[inert]') !== null) return false;
+    return focusElementNow(element);
+  }
+
+  function restoreOperationalFocus(): void {
+    const preferred = relockFocusRestoreRef.current;
+    relockFocusRestoreRef.current = null;
+    if (focusIfUsable(preferred)) return;
+    if (focusIfUsable(document.querySelector<HTMLElement>('.scan-form input'))) return;
+    focusIfUsable(document.getElementById('main-content'));
+  }
+
+  useEffect(() => {
+    const wasLocked = wasLockedRef.current;
+    wasLockedRef.current = locked;
+    if (!wasLocked || locked || me === null) return;
+    restoreOperationalFocus();
+  }, [locked, me]);
 
   function authenticated(nextMe: AuthMe): void {
     setMe(nextMe);
@@ -131,6 +160,7 @@ function AuthShell() {
         return;
       }
       if (decision === 'relock') {
+        rememberOperationalFocus();
         setLocked(true);
         setAuthError(null);
       }
@@ -172,6 +202,7 @@ function AuthShell() {
 
   async function endSession(kind: 'logout' | 'switch'): Promise<void> {
     if (me === null) return;
+    if (kind === 'switch') rememberOperationalFocus();
     // Deliberate exits coordinate locally: a 401 from the logout itself must
     // not re-enter the central recovery flow, and a failed logout must never
     // dead-end the exit path — an unreachable or already-dead server session
@@ -271,7 +302,9 @@ function OperationalApp({ me, onEndSession, shellError }: {
   const modules = visibleModules(me);
   const routeParts = splitClientHashRoute(route);
   const activeRoute = modules.find((module) => module.href === routeParts.path)?.href ?? modules[0]?.href ?? null;
+  const activeModuleLabel = modules.find((module) => module.href === activeRoute)?.label ?? 'KasirSendiri';
   const routeSearch = activeRoute !== null && routeParts.path === activeRoute ? routeParts.search : '';
+  const initialRouteFocusRef = useRef(true);
   const locationName = me.locationId === null
     ? 'semua lokasi'
     : bootstrap?.data.locations.find((location) => location.id === me.locationId)?.name ?? `lokasi ID ${me.locationId}`;
@@ -339,7 +372,23 @@ function OperationalApp({ me, onEndSession, shellError }: {
     if (activeRoute !== null && routeParts.path !== activeRoute) window.location.hash = activeRoute;
   }, [activeRoute, routeParts.path]);
 
-  return <main className="app-shell">
+  useEffect(() => {
+    if (activeRoute === null) return;
+    document.title = `${activeModuleLabel} — KasirSendiri`;
+    if (initialRouteFocusRef.current) {
+      initialRouteFocusRef.current = false;
+      return;
+    }
+    document.getElementById('main-content')?.focus();
+  }, [activeRoute, activeModuleLabel]);
+
+  function focusMainContent(event: React.MouseEvent<HTMLAnchorElement>): void {
+    event.preventDefault();
+    document.getElementById('main-content')?.focus();
+  }
+
+  return <div className="app-shell">
+    <a className="skip-link" href="#main-content" onClick={focusMainContent}>Lewati ke konten utama</a>
     <nav className="module-nav" aria-label="Modul utama">
       <h1>KasirSendiri</h1>
       <div className="module-nav-links">{modules.map((module) => <a key={module.href} href={module.href} aria-current={activeRoute === module.href ? 'page' : undefined}>{module.label}</a>)}</div>
@@ -350,6 +399,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
         onSwitchUser={() => onEndSession('switch')}
       />
     </nav>
+    <main id="main-content" className="app-main" tabIndex={-1}>
     {shellError && <p className="error-banner" role="alert">{shellError}</p>}
     {error && <p className="error-banner" role="alert">{error}</p>}
     {!bootstrap && !error && !bootstrapIndependentRoute && <p className="loading" role="status">Memuat data operasional…</p>}
@@ -391,5 +441,6 @@ function OperationalApp({ me, onEndSession, shellError }: {
       {activeRoute === '#/piutang' && <PiutangScreen bootstrap={bootstrap.data} me={me} />}
       {activeRoute === '#/retur' && <SalesReturnScreen bootstrap={bootstrap.data} onPosted={refresh} me={me} />}
     </div>}
-  </main>;
+    </main>
+  </div>;
 }

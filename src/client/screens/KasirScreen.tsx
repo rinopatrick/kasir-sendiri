@@ -8,6 +8,8 @@ import type { AuthMe, Bootstrap, DrawerSession } from '../types';
 import { AttachmentEvidencePanel } from './AttachmentEvidencePanel.tsx';
 import { buildPaymentEvidenceTargets, type PaymentEvidenceTarget } from './attachment-model.ts';
 import { buildItemSkuLookup, drawerPanelState, findItemByScan, lineSubtotalMinor, paymentSettlement, saleSubmissionPayload, saleTotalMinor, type PaymentAllocationInput, type SaleLine } from './kasir-model';
+import { paymentSettlementAnnouncement, scanAddedAnnouncement } from './kasir-announcements.ts';
+import { usePostCommitFocus } from './admin/usePostCommitFocus.ts';
 
 function amountMinorInput(value: string): string | null {
   try { return optionalIdrInputToMinorString(value); } catch { return null; }
@@ -27,15 +29,20 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const [scan, setScan] = useState(''); const [qty, setQty] = useState('1');
   const [lines, setLines] = useState<SaleLine[]>([]); const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null); const [posting, setPosting] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
   const [openingFloat, setOpeningFloat] = useState('');
   const [locationId, setLocationId] = useState<number | null>(() => defaultWorkingLocationId(me, bootstrap.locations, bootstrap.accessibleLocationIds));
   const [countedCash, setCountedCash] = useState(''); const [closeReport, setCloseReport] = useState<DrawerSession | null>(null);
   const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const emptyPaymentFingerprint = JSON.stringify(bootstrap.paymentChannels.map((channel) => [channel.code, '']));
+  const paymentCommitFingerprint = useRef(emptyPaymentFingerprint);
   const [bankSelections, setBankSelections] = useState<Record<string, string>>({});
   const [evidenceTargets, setEvidenceTargets] = useState<PaymentEvidenceTarget[]>([]);
   const [bankName, setBankName] = useState(''); const [bankKind, setBankKind] = useState<'bank' | 'e_money'>('bank');
   const saleIdempotencyKey = useRef(crypto.randomUUID());
   const saleInFlight = useRef(false);
+  const { targetRef: scanInputRef, focusTargetSoon: focusScanSoon } = usePostCommitFocus<HTMLInputElement>();
+  const { targetRef: locationSelectRef, focusTargetSoon: focusLocationSoon } = usePostCommitFocus<HTMLSelectElement>();
   const operable = operableLocations(bootstrap.locations, bootstrap.accessibleLocationIds);
   // The stored pick is a user preference, never scope truth: after a user
   // switch or scope change it can name a location the current actor cannot
@@ -61,6 +68,11 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const canCreateSale = me.permissions.includes('sale.create');
   const canManageBanks = me.permissions.includes('payment.bank.manage');
 
+  function focusAfterDrawerCommit(): void {
+    if (canCreateSale) focusScanSoon();
+    else focusLocationSoon();
+  }
+
   function selectedBank(channelCode: string): string {
     const selected = bankSelections[channelCode];
     if (selected && activeBanks.some((bank) => String(bank.id) === selected)) return selected;
@@ -84,6 +96,20 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   });
   const missingBank = bootstrap.paymentChannels.some((channel) => channel.requiresBank && (amountMinorInput(amounts[channel.code] ?? '') ?? '0') !== '0' && !selectedBank(channel.code));
 
+  function paymentFingerprint(): string {
+    return JSON.stringify(bootstrap.paymentChannels.map((channel) => [channel.code, amounts[channel.code] ?? '']));
+  }
+
+  function announcePaymentCommitment(): void {
+    const fingerprint = paymentFingerprint();
+    if (paymentCommitFingerprint.current === fingerprint) return;
+    paymentCommitFingerprint.current = fingerprint;
+    if (lines.length === 0 || invalidAmount) { setStatusMessage(''); return; }
+    const announcement = paymentSettlementAnnouncement(settlement);
+    if (announcement !== null) setStatusMessage(announcement);
+    else setStatusMessage('');
+  }
+
   function addLine(event: React.FormEvent): void {
     event.preventDefault(); setError(null); setNotice(null);
     const item = findItemByScan(itemBySku, scan);
@@ -92,7 +118,10 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     try { qtyExact = positiveQuantityInputToExactString(qty); } catch { setError('Qty harus exact desimal scale-6 dan lebih dari nol.'); return; }
     const unitPriceMinor = item.priceMinor;
     if (unitPriceMinor === undefined) { setError('Harga exact item belum tersedia; transaksi tidak boleh memakai angka legacy.'); return; }
-    setLines((current) => [...current.filter((line) => line.item.id !== item.id), { item, qtyExact, unitPriceMinor, discountPercentExact: '0' }]);
+    const nextLine = { item, qtyExact, unitPriceMinor, discountPercentExact: '0' };
+    const nextLines = [...lines.filter((line) => line.item.id !== item.id), nextLine];
+    setLines(nextLines);
+    setStatusMessage(scanAddedAnnouncement(item, saleTotalMinor(nextLines)));
     setScan(''); setQty('1');
   }
   async function openDrawer(event: React.FormEvent): Promise<void> {
@@ -103,7 +132,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     setPosting(true); setError(null); setNotice(null);
     try {
       await apiPost('/api/drawer/open', { locationId: activeLocationId, openingFloatMinor: parseIdrInputToMinorString(openingFloat), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
-      setCountedCash(''); setCloseReport(null); onPosted();
+      setCountedCash(''); setCloseReport(null); onPosted(); focusAfterDrawerCommit();
     } catch (err) { setError(humanizeApiError(err, 'Gagal membuka laci.')); }
     finally { setPosting(false); }
   }
@@ -112,7 +141,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     setPosting(true); setError(null); setNotice(null);
     try {
       const closed = await apiPost<DrawerSession>('/api/drawer/close', { sessionId: session.sessionId, countedCashMinor: parseIdrInputToMinorString(countedCash), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
-      setCloseReport(closed); setCountedCash(''); onPosted();
+      setCloseReport(closed); setCountedCash(''); onPosted(); focusAfterDrawerCommit();
     } catch (err) { setError(humanizeApiError(err, 'Gagal menutup laci.')); }
     finally { setPosting(false); }
   }
@@ -142,9 +171,9 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
       }), { csrfToken: me.csrfToken });
       const evidenceTargets = buildPaymentEvidenceTargets(payments, result.paymentAllocationIds, bootstrap.paymentChannels);
       saleIdempotencyKey.current = crypto.randomUUID();
-      setLines([]); setScan(''); setQty('1'); setAmounts({});
+      setLines([]); setScan(''); setQty('1'); setAmounts({}); setStatusMessage(''); paymentCommitFingerprint.current = emptyPaymentFingerprint;
       setEvidenceTargets(evidenceTargets);
-      setNotice(`Penjualan ${result.refId} tersimpan. Kembalian ${rupiahExactMinor(result.changeMinor)}.`);
+      setNotice(`Penjualan ${result.refId} tersimpan. Total bayar ${rupiahExactMinor(settlement.totalPaidMinor)}. Kembalian ${rupiahExactMinor(result.changeMinor)}.`);
       onPosted();
     } catch (err) { setError(humanizeApiError(err, 'Gagal menyimpan penjualan.')); }
     finally { saleInFlight.current = false; setPosting(false); }
@@ -159,7 +188,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
 
   return <section className="module-screen">
     <section className="drawer-panel" aria-label="Sesi laci">
-      {activeLocationId !== null && <div className="drawer-location"><label>Lokasi kerja<select value={activeLocationId} onChange={(event) => setLocationId(Number(event.target.value))}>{operable.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>}
+      {activeLocationId !== null && <div className="drawer-location"><label>Lokasi kerja<select ref={locationSelectRef} value={activeLocationId} onChange={(event) => setLocationId(Number(event.target.value))}>{operable.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}</select></label></div>}
       {panel.kind === 'no-operable-location' && <div className="drawer-form">
         <strong>Sesi laci tidak tersedia</strong>
         <span className="muted">Tidak ada lokasi kerja yang dapat dioperasikan akun ini di perangkat ini. Minta owner/admin memeriksa scope lokasi akun atau penugasan perangkat.</span>
@@ -186,13 +215,14 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
       {closeReport && <p className="close-report" role="status">Laci #{closeReport.sessionId} tutup: seharusnya <strong>{exactAwareMinorLabel(closeReport.expectedCashMinor, closeReport.exactStatus?.expectedCashMinor)}</strong>, hitung fisik <strong>{exactAwareMinorLabel(closeReport.countedCashMinor, closeReport.exactStatus?.countedCashMinor)}</strong>, selisih <strong>{exactAwareMinorLabel(closeReport.differenceMinor, closeReport.exactStatus?.differenceMinor)}</strong>.</p>}
     </section>
 
+    <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusMessage}</p>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {notice && <p className="success-banner" role="status">{notice}</p>}
 
     <div className="cashier-workspace">
       <div className="sale-entry">
         {canCreateSale ? <form className="scan-form" onSubmit={addLine}>
-          <label>Scan / kode item<input autoFocus value={scan} onChange={(event) => setScan(event.target.value)} /></label>
+          <label>Scan / kode item<input ref={scanInputRef} autoFocus value={scan} onChange={(event) => setScan(event.target.value)} /></label>
           <label>Qty<input inputMode="decimal" value={qty} onChange={(event) => setQty(event.target.value)} /></label>
           <button type="submit">Tambah</button>
         </form> : <p className="empty-state">Akun ini tidak punya izin membuat penjualan.</p>}
@@ -209,7 +239,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
             <td>{channel.requiresBank ? <select aria-label={`Bank ${channel.name}`} value={selectedBank(channel.code)} onChange={(event) => setBankSelections((current) => ({ ...current, [channel.code]: event.target.value }))}>
               <option value="">Pilih bank</option>{activeBanks.map((bank) => <option key={bank.id} value={bank.id}>{bank.name}</option>)}
             </select> : <span className="muted">—</span>}</td>
-            <td><input aria-label={`Nominal ${channel.name}`} inputMode="decimal" value={amounts[channel.code] ?? ''} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void submitSale(); } }} onChange={(event) => setAmounts((current) => ({ ...current, [channel.code]: event.target.value }))} /></td>
+            <td><input aria-label={`Nominal ${channel.name}`} inputMode="decimal" value={amounts[channel.code] ?? ''} onBlur={announcePaymentCommitment} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); void submitSale(); } }} onChange={(event) => setAmounts((current) => ({ ...current, [channel.code]: event.target.value }))} /></td>
           </tr>)}
         </tbody></table></div>
         <dl className="payment-summary">

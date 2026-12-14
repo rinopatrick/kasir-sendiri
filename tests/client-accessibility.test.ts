@@ -364,3 +364,30 @@ test('mobile session menu is compacted within the navigation chrome', () => {
   assert.match(menu, /gap\s*:\s*4px 8px/, 'session identity/actions should use compact mobile spacing');
   assert.match(menu, /padding-top\s*:\s*0/, 'session menu must not add a second large block of vertical chrome');
 });
+
+test('app shell provides a skip link before repeated navigation and limits main to module content', () => {
+  const app = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('return <div className="app-shell">'), 'app shell must not claim the repeated nav is part of the main landmark');
+  assert.ok(app.includes('className="skip-link" href="#main-content"'), 'first keyboard stop must be a bypass link to the module content');
+  assert.ok(app.includes('<main id="main-content" className="app-main" tabIndex={-1}>'), 'module content must be the single focusable main landmark target');
+  const skipIndex = app.indexOf('className="skip-link"');
+  const navIndex = app.indexOf('<nav className="module-nav"');
+  const mainIndex = app.indexOf('<main id="main-content"');
+  assert.ok(skipIndex !== -1 && navIndex !== -1 && mainIndex !== -1, 'skip link, nav, and main must all exist');
+  assert.ok(skipIndex < navIndex && navIndex < mainIndex, 'skip link must precede repeated nav and main must follow it');
+});
+
+test('skip link activation uses a deterministic focus handoff to main content', () => {
+  const app = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('function focusMainContent'), 'skip link must have an explicit focus handoff rather than relying on inconsistent fragment-focus behavior');
+  assert.ok(app.includes('onClick={focusMainContent}'), 'skip link activation must move focus into the content');
+  assert.ok(app.includes("document.getElementById('main-content')"), 'the handoff must target the real main landmark');
+});
+
+test('route changes update the document title and move focus to the module main after initial load', () => {
+  const app = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('activeModuleLabel'), 'the active module label must drive route-specific document titles');
+  assert.ok(app.includes('document.title = `${activeModuleLabel} — KasirSendiri`'), 'every operational route must have a distinct document title');
+  assert.ok(app.includes('initialRouteFocusRef'), 'initial cashier autofocus must not be stolen on first load');
+  assert.ok(app.includes("document.getElementById('main-content')?.focus()"), 'subsequent route changes must move focus past repeated navigation');
+});

@@ -271,7 +271,9 @@ function OperationalApp({ me, onEndSession, shellError }: {
   const modules = visibleModules(me);
   const routeParts = splitClientHashRoute(route);
   const activeRoute = modules.find((module) => module.href === routeParts.path)?.href ?? modules[0]?.href ?? null;
+  const activeModuleLabel = modules.find((module) => module.href === activeRoute)?.label ?? 'KasirSendiri';
   const routeSearch = activeRoute !== null && routeParts.path === activeRoute ? routeParts.search : '';
+  const initialRouteFocusRef = useRef(true);
   const locationName = me.locationId === null
     ? 'semua lokasi'
     : bootstrap?.data.locations.find((location) => location.id === me.locationId)?.name ?? `lokasi ID ${me.locationId}`;
@@ -339,7 +341,23 @@ function OperationalApp({ me, onEndSession, shellError }: {
     if (activeRoute !== null && routeParts.path !== activeRoute) window.location.hash = activeRoute;
   }, [activeRoute, routeParts.path]);
 
-  return <main className="app-shell">
+  useEffect(() => {
+    if (activeRoute === null) return;
+    document.title = `${activeModuleLabel} — KasirSendiri`;
+    if (initialRouteFocusRef.current) {
+      initialRouteFocusRef.current = false;
+      return;
+    }
+    document.getElementById('main-content')?.focus();
+  }, [activeRoute, activeModuleLabel]);
+
+  function focusMainContent(event: React.MouseEvent<HTMLAnchorElement>): void {
+    event.preventDefault();
+    document.getElementById('main-content')?.focus();
+  }
+
+  return <div className="app-shell">
+    <a className="skip-link" href="#main-content" onClick={focusMainContent}>Lewati ke konten utama</a>
     <nav className="module-nav" aria-label="Modul utama">
       <h1>KasirSendiri</h1>
       <div className="module-nav-links">{modules.map((module) => <a key={module.href} href={module.href} aria-current={activeRoute === module.href ? 'page' : undefined}>{module.label}</a>)}</div>
@@ -350,6 +368,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
         onSwitchUser={() => onEndSession('switch')}
       />
     </nav>
+    <main id="main-content" className="app-main" tabIndex={-1}>
     {shellError && <p className="error-banner" role="alert">{shellError}</p>}
     {error && <p className="error-banner" role="alert">{error}</p>}
     {!bootstrap && !error && !bootstrapIndependentRoute && <p className="loading" role="status">Memuat data operasionalâ€¦</p>}
@@ -391,5 +410,6 @@ function OperationalApp({ me, onEndSession, shellError }: {
       {activeRoute === '#/piutang' && <PiutangScreen bootstrap={bootstrap.data} me={me} />}
       {activeRoute === '#/retur' && <SalesReturnScreen bootstrap={bootstrap.data} onPosted={refresh} me={me} />}
     </div>}
-  </main>;
+    </main>
+  </div>;
 }

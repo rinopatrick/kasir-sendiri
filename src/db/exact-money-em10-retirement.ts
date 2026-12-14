@@ -359,6 +359,7 @@ function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm10Precond
   try {
     return validateExactMoneyCanonicalPreconditions(db, {
       slice: 'EM-10', actor, process, schemaVersion: EXACT_MONEY_EM10_SCHEMA_VERSION, predecessorReportHash: evidence.em9ActivationReportHash, evidence,
+      consumeArtifact: true,
       extraArtifactKinds: {
         ownerReadRetirementApproval: 'owner_read_retirement_approval',
         noSupportedConsumerEvidence: 'no_supported_consumer_evidence',

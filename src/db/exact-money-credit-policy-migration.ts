@@ -111,6 +111,7 @@ function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm8Precondi
   try {
     return validateExactMoneyCanonicalPreconditions(db, {
       slice: 'EM-8', actor, process, schemaVersion: EXACT_MONEY_EM7_SCHEMA_VERSION, predecessorReportHash: evidence.em7ReportHash, evidence,
+      consumeArtifact: true,
       extraArtifactKinds: {
         activePolicyRulesExport: 'active_policy_rules_export',
         pendingApprovalsExport: 'pending_approvals_export',

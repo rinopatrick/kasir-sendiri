@@ -383,6 +383,7 @@ function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm6Precondi
     drillVerifiedAt: drill.verified_at,
     executionWindow: evidence.executionWindow,
     artifacts: evidence.artifacts,
+    consumeArtifact: true,
   }).preconditionEvidenceHash;
 }
 

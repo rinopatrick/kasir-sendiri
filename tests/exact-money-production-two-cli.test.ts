@@ -405,6 +405,41 @@ test('packaged migration CLI rejects replay of one artifact into byte-identical 
   }
 });
 
+test('packaged migration CLI rejects artifact reuse after consumption even when the schema gate is rewound', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-replay-consume-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    generateEvidence({ dbPath, dir, slice: 'em7' });
+    const artifactRoot = join(dir, 'artifacts-em7');
+    const args = [
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', artifactRoot,
+      '--predecessor-hash', em6ReportHash,
+    ];
+
+    const first = runMigrationCli(args);
+    assert.equal(first.status, 0, first.stdout + first.stderr);
+    assert.equal(schemaVersionOf(dbPath), 902);
+
+    const rewind = new DatabaseSync(dbPath);
+    try {
+      rewind.exec('PRAGMA user_version=901');
+    } finally {
+      rewind.close();
+    }
+
+    const replayed = runMigrationCli(args);
+    assert.notEqual(replayed.status, 0, `consumed artifact replay must not migrate: ${replayed.stdout}${replayed.stderr}`);
+    assert.match(replayed.stderr, /already been consumed|single-use/i);
+    assert.equal(schemaVersionOf(dbPath), 901, 'consumed artifact replay must stop before EM-7 DDL');
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
 test('two concurrent packaged migration CLI invocations are serialized to exactly one winner', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-concurrent-'));
   const dbPath = join(dir, 'production.sqlite');

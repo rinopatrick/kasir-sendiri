@@ -94,6 +94,7 @@ function validateActivationPreconditions(db: DatabaseSync, evidence: ExactMoneyE
   try {
     return validateExactMoneyCanonicalPreconditions(db, {
       slice: 'EM-9', actor, process, schemaVersion: EXACT_MONEY_EM9_SCHEMA_VERSION, predecessorReportHash: evidence.em8ReportHash, evidence,
+      consumeArtifact: true,
       extraArtifactKinds: { drillEvidenceBundle: EXACT_MONEY_DRILL_EVIDENCE_BUNDLE_KIND },
       extraArtifactValidators: { drillEvidenceBundle: validateExactMoneyDrillEvidenceBundle },
     });

@@ -145,6 +145,7 @@ function validatePreconditions(db: DatabaseSync, evidence: ExactMoneyEm7Precondi
     executionWindow: evidence.executionWindow,
     artifacts: evidence.artifacts,
     em6ReportHash: evidence.em6ReportHash,
+    consumeArtifact: true,
   });
   return { hash: artifacts.preconditionEvidenceHash, ownerSplitCorrections: artifacts.ownerSplitCorrections };
 }

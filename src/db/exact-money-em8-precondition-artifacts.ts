@@ -117,6 +117,7 @@ export function validateExactMoneyCanonicalPreconditions(db: DatabaseSync, input
   readonly schemaVersion: number;
   readonly predecessorReportHash: string;
   readonly evidence: ExactMoneyCanonicalEvidence<ExactMoneyCoreExecutionArtifacts> | undefined;
+  readonly consumeArtifact?: boolean;
   readonly extraArtifactKinds?: Record<string, string>;
   readonly extraArtifactValidators?: Record<string, (input: {
     readonly hash: string;
@@ -161,6 +162,7 @@ export function validateExactMoneyCanonicalPreconditions(db: DatabaseSync, input
     executionWindow: input.evidence.executionWindow,
     artifacts: input.evidence.artifacts,
     em6ReportHash: input.predecessorReportHash,
+    consumeArtifact: input.consumeArtifact,
   });
   const extraHashes: Record<string, string> = {};
   const drillMs = isoMs(drill.verified_at, 'restore drill verified_at', input.slice);

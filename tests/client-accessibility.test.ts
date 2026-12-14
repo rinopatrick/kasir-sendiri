@@ -357,6 +357,25 @@ test('mobile module navigation wraps all module links without internal horizonta
   assert.doesNotMatch(links, /flex-wrap\s*:\s*nowrap/, 'mobile module links must not be forced onto one strip');
 });
 
+test('mobile module navigation starts collapsed behind an accessible disclosure control', () => {
+  const app = readFileSync(new URL('../src/client/App.tsx', import.meta.url), 'utf8');
+  assert.ok(app.includes('className="module-nav-toggle"'), 'mobile module navigation must expose a disclosure control');
+  assert.ok(app.includes('aria-controls="module-nav-links"'), 'the disclosure control must point at the module link container');
+  assert.match(app, /aria-expanded=\{[^}]+\}/, 'the disclosure control must expose its expanded state');
+  assert.ok(app.includes('id="module-nav-links"'), 'the module link container must be the controlled disclosure target');
+  assert.ok(app.includes('data-open='), 'the module link container must carry the disclosure state needed by responsive CSS');
+
+  const mobile = cssMediaBody(readClientStyles(), 'max-width:760px');
+  const links = cssRuleBody(mobile, '.module-nav-links');
+  assert.match(links, /display\s*:\s*none/, 'mobile module links must start out of the navigation chrome instead of forming a tall stack');
+  const openLinks = cssRuleBody(mobile, '.module-nav-links[data-open=true]');
+  assert.match(openLinks, /display\s*:\s*flex/, 'the opened disclosure must reveal the wrapping module links');
+  const toggle = cssRuleBody(mobile, '.module-nav-toggle');
+  const minHeight = /min-height\s*:\s*(\d+(?:\.\d+)?)px/.exec(toggle);
+  assert.ok(minHeight !== null, 'the disclosure control must declare a touch-target height');
+  assert.ok(Number.parseFloat(minHeight[1]) >= 24, `disclosure control must meet the WCAG 24px target floor, got ${minHeight[1]}px`);
+});
+
 test('mobile session menu is compacted within the navigation chrome', () => {
   const mobile = cssMediaBody(readClientStyles(), 'max-width:760px');
   const menu = cssRuleBody(mobile, '.user-menu');

@@ -18,6 +18,7 @@
 .auth-card>.error-banner,.auth-card>.success-banner{margin-top:2px}
 .module-nav{flex-wrap:wrap;row-gap:6px}
 .module-nav-links{display:contents}
+.module-nav-toggle{display:none}
 .user-menu{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:#f4efe6;min-width:0}
 .user-menu-identity{display:flex;gap:5px;align-items:baseline;white-space:nowrap}
 .user-menu-context{color:#d8d1c3;font-size:12px;white-space:nowrap;min-width:0;overflow-wrap:anywhere}
@@ -25,7 +26,7 @@
 .user-menu button{padding:5px 8px;border-color:#d8d1c3;background:transparent;color:#f4efe6}
 .user-menu button:hover{background:#3a352d}
 .user-menu button:disabled{opacity:.6}
-@media(max-width:760px){.auth-shell{padding-top:18px}.auth-card{padding:16px}.module-nav{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:6px 8px}.module-nav h1{margin:0;font-size:13px}.module-nav-links{display:flex;flex-wrap:wrap;gap:2px;padding-bottom:2px}.module-nav-links a{flex:0 0 auto;padding:6px 9px;font-size:12px}.user-menu{margin-left:0;width:100%;padding-top:0;gap:4px 8px}.user-menu-identity{font-size:12px}.user-menu-context{white-space:normal;flex-basis:100%;font-size:11px}.user-menu button{padding:4px 7px;font-size:12px}}
+@media(max-width:760px){.auth-shell{padding-top:18px}.auth-card{padding:16px}.module-nav{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 8px;padding:6px 8px}.module-nav h1{margin:0;font-size:13px}.module-nav-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 10px;border-color:#d8d1c3;background:transparent;color:#f4efe6;font-size:12px;font-weight:700}.module-nav-toggle:hover{background:#3a352d}.module-nav-links{display:none;grid-column:1/-1;flex-wrap:wrap;gap:2px;padding-bottom:2px}.module-nav-links[data-open=true]{display:flex}.module-nav-links a{flex:0 0 auto;padding:6px 9px;font-size:12px}.user-menu{grid-column:1/-1;margin-left:0;width:100%;padding-top:0;gap:4px 8px}.user-menu-identity{font-size:12px}.user-menu-context{white-space:normal;flex-basis:100%;font-size:11px}.user-menu button{padding:4px 7px;font-size:12px}}
 
 .relock-backdrop{position:fixed;inset:0;z-index:40;display:grid;place-items:start center;padding:42px 14px;background:rgba(30,26,20,.62)}
 .relock-dialog{width:min(520px,100%);border:1px solid #77705f;background:#fffdf8;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 16px 44px rgba(20,17,12,.4)}

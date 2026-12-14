@@ -79,10 +79,51 @@ test('fraud HTTP read models and authenticated manual scan expose scan health an
 
   const findings = await call(port, 'GET', '/api/fraud/findings', undefined, auth);
   assert.equal(findings.status, 200);
-  assert.ok(Array.isArray(findings.json));
-  const sensitive = findings.json.find((finding: Record<string, unknown>) => finding.ruleId === 'af04.sensitive_change');
+  assert.ok(Array.isArray(findings.json.findings));
+  const sensitive = findings.json.findings.find((finding: Record<string, unknown>) => finding.ruleId === 'af04.sensitive_change');
   assert.ok(sensitive, JSON.stringify(findings.json));
   assert.equal(sensitive.severity, 'critical');
   assert.ok(Array.isArray(sensitive.sources));
   assert.ok(sensitive.sources.length > 0);
+});
+
+
+test('fraud HTTP findings paginate by keyset and accept canonical review dispositions with audit', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); db.close(); });
+  const { auth, actor } = await ownerAuth(port);
+  const createdPolicy = createFraudPolicyVersion(db, { actorContext: actor, input: defaultFraudPolicyInput(), reason: 'pagination fixture' });
+  activateFraudPolicyVersion(db, { actorContext: actor, policyVersionId: createdPolicy.policyVersionId, ownerDecisionRef: 'AF-G1-ratified' });
+  db.prepare(`INSERT INTO fraud_scan_runs(id, policy_version_id, rule_id, rule_version, trigger_type, status, started_at, completed_at, coverage, generation_id)
+    VALUES (999, NULL, 'page.rule', 1, 'manual', 'complete', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:01.000Z', 'complete', 'gen-page')`).run();
+  const insert = db.prepare(`INSERT INTO fraud_findings(rule_id, rule_version, policy_version_id, severity, coverage, window_start, window_end, observed_value, observed_kind, first_observed_at, detected_at, dedup_key, generation_id, scan_run_id)
+    VALUES ('page.rule',1,NULL,'critical','complete','2026-01-01T00:00:00.000Z','2026-01-01T01:00:00.000Z','1','count','2026-01-01T00:00:00.000Z',?,?,'gen-page',999)`);
+  for (let id = 1; id <= 101; id += 1) insert.run(`2026-01-02T00:${String(Math.floor(id/60)).padStart(2,'0')}:${String(id%60).padStart(2,'0')}.000Z`, `page-${id}`);
+  const first = await call(port, 'GET', '/api/fraud/findings?limit=100', undefined, auth);
+  assert.equal(first.status, 200, JSON.stringify(first.json));
+  assert.equal(first.json.findings.length, 100);
+  assert.equal(first.json.hasMore, true);
+  const second = await call(port, 'GET', `/api/fraud/findings?limit=100&cursor=${encodeURIComponent(first.json.nextCursor)}`, undefined, auth);
+  assert.equal(second.status, 200);
+  assert.equal(second.json.findings.length, 1);
+  assert.equal(second.json.hasMore, false);
+  const target = second.json.findings[0];
+  const review = await call(port, 'POST', `/api/fraud/findings/${target.id}/reviews`, { expectedPreviousReviewId: null, disposition: 'false-positive', reason: 'fixture terbukti bukan fraud' }, auth);
+  assert.equal(review.status, 201, JSON.stringify(review.json));
+  assert.equal(review.json.disposition, 'false-positive');
+  assert.ok(review.json.auditEventId > 0);
+  const audit = db.prepare('SELECT action, object_type, object_id, after_json FROM audit_events WHERE id = ?').get(review.json.auditEventId) as { action: string; object_type: string; object_id: string; after_json: string };
+  assert.equal(audit.action, 'fraud.review');
+  assert.equal(audit.object_type, 'fraud_finding');
+  assert.equal(audit.object_id, String(target.id));
+  assert.equal(JSON.parse(audit.after_json).disposition, 'false-positive');
+  const stale = await call(port, 'POST', `/api/fraud/findings/${target.id}/reviews`, { expectedPreviousReviewId: null, disposition: 'reviewed', reason: 'retry dengan expected review lama' }, auth);
+  assert.equal(stale.status, 409);
+  const missing = await call(port, 'POST', '/api/fraud/findings/999999/reviews', { expectedPreviousReviewId: null, disposition: 'reviewed', reason: 'finding tidak ada' }, auth);
+  assert.equal(missing.status, 404);
+  const unreviewed = await call(port, 'GET', '/api/fraud/findings?limit=100&unreviewed=true', undefined, auth);
+  assert.equal(unreviewed.status, 200);
+  assert.equal(unreviewed.json.findings.some((row: { id: number }) => row.id === target.id), false);
+  const reread = await call(port, 'GET', `/api/fraud/findings?limit=1&cursor=${encodeURIComponent(first.json.nextCursor)}`, undefined, auth);
+  assert.equal(reread.json.findings[0]?.latestReview?.disposition, 'false-positive');
 });

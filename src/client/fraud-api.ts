@@ -41,6 +41,20 @@ export interface FraudFinding {
   };
 }
 
+export interface FraudFindingPage {
+  findings: FraudFinding[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+export interface FraudReviewResult {
+  reviewId: number;
+  findingId: number;
+  previousReviewId: number | null;
+  disposition: 'reviewed' | 'false-positive' | 'escalated';
+  auditEventId: number;
+}
+
 export interface FraudScanResult {
   scanRunId: number;
   coverage: 'complete' | 'partial' | 'unavailable';
@@ -59,8 +73,20 @@ export function fetchFraudHealth(): Promise<FraudHealth> {
   return apiGet<FraudHealth>('/api/fraud/health');
 }
 
-export function fetchFraudFindings(): Promise<FraudFinding[]> {
-  return apiGet<FraudFinding[]>('/api/fraud/findings');
+export function fetchFraudFindings(options: { limit?: number; cursor?: string | null; unreviewed?: boolean } = {}): Promise<FraudFindingPage> {
+  const params = new URLSearchParams();
+  params.set('limit', String(options.limit ?? 100));
+  if (options.cursor) params.set('cursor', options.cursor);
+  if (options.unreviewed === true) params.set('unreviewed', 'true');
+  return apiGet<FraudFindingPage>(`/api/fraud/findings?${params.toString()}`);
+}
+
+export function postFraudFindingReview(csrfToken: string, findingId: number, input: {
+  expectedPreviousReviewId: number | null;
+  disposition: 'reviewed' | 'false-positive' | 'escalated';
+  reason: string;
+}): Promise<FraudReviewResult> {
+  return apiPost<FraudReviewResult>(`/api/fraud/findings/${findingId}/reviews`, input, { csrfToken });
 }
 
 export function postFraudScan(csrfToken: string): Promise<FraudScanResult> {

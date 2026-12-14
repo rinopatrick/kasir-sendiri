@@ -89,21 +89,80 @@ function locationVisible(db: DatabaseSync, actor: ActorContext, row: Record<stri
   return row.scope_location_id === null || canAccessLocation(db, actor, Number(row.scope_location_id));
 }
 
-/** Lists newest findings without weakening location scope; global findings have no location totals. */
-export function listFraudFindingsWithLatestReview(db: DatabaseSync, input: { actorContext: ActorContext; limit?: number }): FraudFindingReadModel[] {
+export interface FraudFindingPage {
+  findings: FraudFindingReadModel[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+function encodeFindingCursor(row: Record<string, unknown>): string {
+  return `${String(row.detected_at)}|${Number(row.id)}`;
+}
+
+function parseFindingCursor(cursor: string): { detectedAt: string; id: number } {
+  const match = /^([^|]+)\|(\d+)$/.exec(cursor);
+  if (match === null) throw new TypeError('finding cursor invalid');
+  const id = Number(match[2]);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new TypeError('finding cursor invalid');
+  return { detectedAt: match[1], id };
+}
+
+/** Lists newest findings by keyset cursor without weakening location scope; immutable ordering makes every row reachable. */
+export function listFraudFindingsPage(db: DatabaseSync, input: {
+  actorContext: ActorContext;
+  limit?: number;
+  cursor?: string | null;
+  unreviewed?: boolean;
+}): FraudFindingPage {
   assertFraudRead(db, input.actorContext);
   const limit = input.limit ?? 100;
   if (!Number.isSafeInteger(limit) || limit <= 0 || limit > 500) throw new TypeError('finding limit invalid');
+  const cursor = input.cursor === undefined || input.cursor === null || input.cursor === '' ? null : parseFindingCursor(input.cursor);
   writeAuditEvent(db, {
     actor: input.actorContext,
     action: 'fraud.read',
     objectType: 'fraud_finding_list',
-    objectId: 'latest',
+    objectId: cursor === null ? 'latest' : 'cursor',
     outcome: 'success',
-    after: { limit },
+    after: { limit, cursor, unreviewed: input.unreviewed === true },
   });
-  const rows = db.prepare('SELECT * FROM fraud_findings ORDER BY detected_at DESC, id DESC LIMIT ?').all(limit * 2) as Array<Record<string, unknown>>;
-  return mapFindings(db, rows.filter((row) => locationVisible(db, input.actorContext, row)).slice(0, limit));
+
+  const batchSize = limit + 2;
+  const visible: Array<Record<string, unknown>> = [];
+  let scanCursor = cursor;
+  let exhausted = false;
+  while (visible.length < limit + 1 && !exhausted) {
+    const clauses: string[] = [];
+    const args: Array<string | number> = [];
+    if (scanCursor !== null) {
+      clauses.push('(detected_at < ? OR (detected_at = ? AND id < ?))');
+      args.push(scanCursor.detectedAt, scanCursor.detectedAt, scanCursor.id);
+    }
+    if (input.unreviewed === true) clauses.push('NOT EXISTS (SELECT 1 FROM fraud_finding_reviews review_filter WHERE review_filter.finding_id = fraud_findings.id)');
+    const where = clauses.length === 0 ? '' : ` WHERE ${clauses.join(' AND ')}`;
+    const rows = db.prepare(`SELECT * FROM fraud_findings${where} ORDER BY detected_at DESC, id DESC LIMIT ?`).all(...args, batchSize) as Array<Record<string, unknown>>;
+    if (rows.length === 0) {
+      exhausted = true;
+      break;
+    }
+    for (const row of rows) if (locationVisible(db, input.actorContext, row)) visible.push(row);
+    const last = rows[rows.length - 1];
+    scanCursor = { detectedAt: String(last.detected_at), id: Number(last.id) };
+    if (rows.length < batchSize) exhausted = true;
+  }
+
+  const pageRows = visible.slice(0, limit);
+  const lastIncluded = pageRows[pageRows.length - 1];
+  const hasMore = visible.length > limit || !exhausted;
+  return {
+    findings: mapFindings(db, pageRows),
+    nextCursor: hasMore && lastIncluded !== undefined ? encodeFindingCursor(lastIncluded) : null,
+    hasMore,
+  };
+}
+
+export function listFraudFindingsWithLatestReview(db: DatabaseSync, input: { actorContext: ActorContext; limit?: number; cursor?: string | null; unreviewed?: boolean }): FraudFindingReadModel[] {
+  return listFraudFindingsPage(db, input).findings;
 }
 
 export function readFraudFindingWithLatestReview(db: DatabaseSync, input: { actorContext: ActorContext; findingId: number }): FraudFindingReadModel {

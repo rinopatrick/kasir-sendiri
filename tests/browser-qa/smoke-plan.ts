@@ -111,9 +111,16 @@ export const smokeSurfaceSpecs: readonly SmokeSurfaceSpec[] = [
     name: 'fraud',
     hash: '#/fraud',
     expectedText: 'Fraud',
-    visibleText: ['Fraud', 'Kesehatan scan', 'healthy', 'complete', 'Temuan fraud', 'af04.sensitive_change', 'critical', 'auth.user.create', 'Jalankan scan manual'],
+    visibleText: ['Fraud', 'Kesehatan scan', 'healthy', 'complete', 'Temuan fraud', 'browserqa.reviewable_finding', 'browserqa.oldest_page_finding', 'af04.sensitive_change', 'critical', 'auth.user.create', 'Jalankan scan manual', 'Hanya belum direview', 'Seluruh temuan fraud dalam filter ini sudah terjangkau.', 'Disposition review', 'Disposition reviewed tersimpan', 'reviewed'],
     viewports: bothViewports,
     focusCheck: true,
+    prepareOnce: true,
+    preparations: [
+      { role: 'button', name: 'Muat 100 temuan berikutnya', thenVisibleText: 'browserqa.oldest_page_finding' },
+      { role: 'button', name: 'Buka detail temuan fraud', thenVisibleText: 'Disposition review' },
+      { role: 'button', name: '', fillLabel: 'Alasan review', fillValue: 'Browser QA menandai finding sebagai reviewed', thenVisibleText: 'Disposition review', transient: true },
+      { role: 'button', name: 'Simpan disposition', thenVisibleText: 'Disposition reviewed tersimpan' },
+    ],
   },
   {
     name: 'retur-kasir-empty',

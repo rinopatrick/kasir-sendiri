@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
-import { listFraudFindingsWithLatestReview } from '../src/fraud/read-models.ts';
+import { listFraudFindingsPage, listFraudFindingsWithLatestReview } from '../src/fraud/read-models.ts';
 import { postingActorContext } from './helpers/posting-actor-context.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import type { ActorContext } from '../src/identity/types.ts';
@@ -69,9 +69,8 @@ function seedManyFindings(db: DatabaseSync, count: number): void {
     VALUES (?, ?, ?, 'gen-batch', 'batch')
   `);
   for (let id = 1; id <= count; id += 1) {
-    const second = String(id).padStart(2, '0');
-    insertFinding.run(id, `2026-01-02T00:00:${second}.000Z`, `batch-${id}`);
-    insertReview.run(id, id, `2026-01-02T01:00:${second}.000Z`);
+      insertFinding.run(id, `2026-01-02T00:${String(Math.floor(id / 60)).padStart(2, '0')}:${String(id % 60).padStart(2, '0')}.000Z`, `batch-${id}`);
+    insertReview.run(id, id, `2026-01-02T01:${String(Math.floor(id / 60)).padStart(2, '0')}:${String(id % 60).padStart(2, '0')}.000Z`);
     insertSource.run(id, 'movement', `m-${id}`);
     insertSource.run(id, 'sale', `s-${id}`);
   }
@@ -116,6 +115,30 @@ test('fraud finding list read model remains byte-identical for ordering grouping
   assert.equal(rows.map((row) => row.id).join(','), '15,14,13,12,11');
   assert.equal(rows[2]?.latestReview?.id, 92);
   assert.deepEqual(rows[1]?.sources.map((source) => `${source.sourceType}:${source.sourceId}`), ['cash-session:c-1', 'movement:m-1', 'sale:s-10', 'sale:s-2']);
+  db.close();
+});
+
+
+
+test('fraud finding page keyset reaches findings beyond the first page and filters unreviewed', () => {
+  const { db, actor } = openFixture();
+  seedManyFindings(db, 105);
+  const first = listFraudFindingsPage(db, { actorContext: actor, limit: 100 });
+  assert.equal(first.findings.length, 100);
+  assert.equal(first.findings[0]?.id, 105);
+  assert.ok(first.hasMore);
+  assert.ok(first.nextCursor);
+  const second = listFraudFindingsPage(db, { actorContext: actor, limit: 100, cursor: first.nextCursor });
+  assert.deepEqual(second.findings.map((row) => row.id), [5, 4, 3, 2, 1]);
+  assert.equal(second.hasMore, false);
+  const unreviewed = listFraudFindingsPage(db, { actorContext: actor, limit: 500, unreviewed: true });
+  assert.equal(unreviewed.findings.length, 0);
+  db.prepare(`INSERT INTO fraud_findings(id, rule_id, rule_version, policy_version_id, severity, coverage, scope_location_id, scope_actor_user_id, scope_device_id,
+    window_start, window_end, observed_value, observed_kind, threshold_value, threshold_kind, first_observed_at, detected_at, dedup_key, generation_id, scan_run_id)
+    VALUES (106, 'batch.rule', 1, NULL, 'critical', 'complete', NULL, NULL, NULL, '2026-01-01T00:00:00.000Z', '2026-01-01T01:00:00.000Z', '1000', 'money_minor', '500', 'money_minor',
+    '2026-01-01T00:30:00.000Z', '2026-01-02T00:02:00.000Z', 'batch-106', 'gen-batch', 1)`).run();
+  const oneUnreviewed = listFraudFindingsPage(db, { actorContext: actor, limit: 500, unreviewed: true });
+  assert.deepEqual(oneUnreviewed.findings.map((row) => row.id), [106]);
   db.close();
 });
 

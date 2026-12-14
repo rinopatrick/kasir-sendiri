@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite';
+import { prepareCachedStatement } from '../lib/sqlite-statement-cache.ts';
 import { getPermissionDefinition, LOCATION_REQUIRED_PERMISSION_KEYS, PERMISSION_KEYS, PIN_SESSION_ALLOWED_KEYS, validatePermissionRegistry } from './permission-registry.ts';
 import type {
   ActionPolicyContext,
@@ -220,7 +221,7 @@ interface UserAccessRow {
 }
 
 function getUserAccessRow(db: DatabaseSync, userId: string): UserAccessRow | undefined {
-  return db.prepare(`
+  return prepareCachedStatement(db, `
     SELECT id, status, location_scope_mode, auth_version
     FROM auth_users
     WHERE id = ?
@@ -239,7 +240,7 @@ export function getEffectiveAccess(db: DatabaseSync, userId: string, key: string
     return access(key, 'default-deny', 'default', null, 'permission is not registered; default deny');
   }
 
-  const override = db.prepare(`
+  const override = prepareCachedStatement(db, `
     SELECT effect
     FROM auth_user_permission_overrides
     WHERE user_id = ? AND permission_key = ?
@@ -254,7 +255,7 @@ export function getEffectiveAccess(db: DatabaseSync, userId: string, key: string
     );
   }
 
-  const roleRows = db.prepare(`
+  const roleRows = prepareCachedStatement(db, `
     SELECT r.id AS role_id, rp.effect AS effect
     FROM auth_user_roles ur
     JOIN auth_roles r ON r.id = ur.role_id
@@ -299,7 +300,7 @@ function validateActorSession(
   actor: ActorContext,
 ): { valid: true; deviceLocationId: number | null } | { valid: false; reason: string } {
   if (!actor.sessionId || !actor.userId || !actor.deviceId) return { valid: false, reason: 'actor session context is incomplete' };
-  const row = db.prepare(`
+  const row = prepareCachedStatement(db, `
     SELECT
       s.id AS session_id,
       s.user_id AS session_user_id,
@@ -341,7 +342,7 @@ function validateActorSession(
 
 export function canAccessLocation(db: DatabaseSync, actor: ActorContext, locationId: number): boolean {
   if (!Number.isInteger(locationId)) return false;
-  const location = db.prepare('SELECT 1 AS found FROM locations WHERE id = ?').get(locationId) as { found: number } | undefined;
+  const location = prepareCachedStatement(db, 'SELECT 1 AS found FROM locations WHERE id = ?').get(locationId) as { found: number } | undefined;
   if (!location) return false;
   const session = validateActorSession(db, actor);
   if (!session.valid) return false;
@@ -350,7 +351,7 @@ export function canAccessLocation(db: DatabaseSync, actor: ActorContext, locatio
   const user = getUserAccessRow(db, actor.userId);
   if (!user || user.status !== 'active') return false;
   if (user.location_scope_mode === 'all') return true;
-  const scoped = db.prepare(`
+  const scoped = prepareCachedStatement(db, `
     SELECT 1 AS found
     FROM auth_user_location_scopes
     WHERE user_id = ? AND location_id = ?

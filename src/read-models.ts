@@ -4,6 +4,7 @@ import { parseExactDecimal } from './lib/exact-number.ts';
 import { formatMoneyMajorDecimalString, formatPercentString, formatQuantityString, moneyMinorFromUnits, percentFromUnits, quantityFromUnits } from './lib/exact-values.ts';
 import { isExactMoneyAuthorityActive } from './db/exact-money-em9-cutover.ts';
 import { isExactMoneyEm10RetirementComplete } from './db/exact-money-em10-retirement.ts';
+import { prepareCachedStatement } from './lib/sqlite-statement-cache.ts';
 
 export interface LocationRow { id: number; name: string }
 export interface ItemRow { id: number; sku: string; name: string; price: number; unit: string }
@@ -21,7 +22,7 @@ export interface MovementRow {
 }
 
 export function getLocations(db: DatabaseSync): LocationRow[] {
-  return db.prepare('SELECT id, name FROM locations ORDER BY CASE WHEN id = 0 THEN 1 ELSE 0 END, id').all() as unknown as LocationRow[];
+  return prepareCachedStatement(db, 'SELECT id, name FROM locations ORDER BY CASE WHEN id = 0 THEN 1 ELSE 0 END, id').all() as unknown as LocationRow[];
 }
 function exactBoundaryNumber(text: string, label: string): number {
   const value = Number(text);
@@ -46,8 +47,7 @@ function exactPercentAsLegacyNumber(units: bigint, label: string): number {
 
 export function getItems(db: DatabaseSync): ItemRow[] {
   if (isExactMoneyEm10RetirementComplete(db) || isExactMoneyAuthorityActive(db)) {
-    const statement = db.prepare('SELECT id, sku, name, price_minor AS priceMinor, unit FROM items ORDER BY name');
-    statement.setReadBigInts(true);
+    const statement = prepareCachedStatement(db, 'SELECT id, sku, name, price_minor AS priceMinor, unit FROM items ORDER BY name', { readBigInts: true });
     return (statement.all() as Array<Record<string, unknown>>).map((row) => {
       if (row.priceMinor === null || row.priceMinor === undefined) throw new Error('item exact price evidence unavailable');
       return {
@@ -57,12 +57,12 @@ export function getItems(db: DatabaseSync): ItemRow[] {
       };
     });
   }
-  return db.prepare('SELECT id, sku, name, price, unit FROM items ORDER BY name').all() as unknown as ItemRow[];
+  return prepareCachedStatement(db, 'SELECT id, sku, name, price, unit FROM items ORDER BY name').all() as unknown as ItemRow[];
 }
 export const STOCK_BALANCE_READ_SQL = 'SELECT item_id, location_id, qty FROM stock_balance_projection';
 
 export function getStockSummary(db: DatabaseSync): StockSummaryRow[] {
-  const quantities = db.prepare(STOCK_BALANCE_READ_SQL).all() as Array<{ item_id: number; location_id: number; qty: number }>;
+  const quantities = prepareCachedStatement(db, STOCK_BALANCE_READ_SQL).all() as Array<{ item_id: number; location_id: number; qty: number }>;
   const byItem = new Map<number, Record<string, number>>();
   for (const row of quantities) {
     const entry = byItem.get(row.item_id) ?? {};
@@ -105,7 +105,7 @@ export function getItemMovements(db: DatabaseSync, itemId: number, locationId?: 
     if (locationId !== undefined) {
       locationFilter = 'AND ((m.qty_scaled < 0 AND m.from_loc = ?) OR (m.qty_scaled > 0 AND m.to_loc = ?))';
     }
-    const exactStatement = db.prepare(`
+    const exactStatement = prepareCachedStatement(db, `
       SELECT m.id, m.type, m.qty_scaled, lf.name AS from_location_name, lt.name AS to_location_name,
         m.ref_id, m.created_at, m.actor_id, m.unit_cost_minor, m.unit_price_minor, m.discount_percent_scaled, m.reversal_of, m.note,
         f.qty_units AS evidence_qty_units, f.unit_cost_minor AS evidence_unit_cost_minor,
@@ -116,8 +116,7 @@ export function getItemMovements(db: DatabaseSync, itemId: number, locationId?: 
       LEFT JOIN fraud_sale_line_evidence f ON f.movement_id = m.id
       WHERE m.item_id = ? ${locationFilter}
       ORDER BY m.id DESC
-    `);
-    exactStatement.setReadBigInts(true);
+    `, { readBigInts: true });
     const exactRows = exactStatement.all(...params) as Array<Record<string, unknown>>;
     const exactNullableBigint = (value: unknown, label: string): bigint | null => value === null || value === undefined ? null : exactSqliteBigInt(value, label);
     return exactRows.map((row) => {
@@ -144,7 +143,7 @@ export function getItemMovements(db: DatabaseSync, itemId: number, locationId?: 
       };
     });
   }
-  const statement = db.prepare(`
+  const statement = prepareCachedStatement(db, `
     SELECT m.id, m.type, m.qty, lf.name AS from_location_name, lt.name AS to_location_name,
       m.ref_id, m.created_at, m.actor_id, m.unit_cost, m.unit_price, m.discount_percent, m.reversal_of, m.note,
       m.qty_scaled, m.unit_cost_minor AS movement_unit_cost_minor,
@@ -156,8 +155,7 @@ export function getItemMovements(db: DatabaseSync, itemId: number, locationId?: 
     LEFT JOIN fraud_sale_line_evidence f ON f.movement_id = m.id
     WHERE m.item_id = ? ${locationFilter}
     ORDER BY m.id DESC
-  `);
-  statement.setReadBigInts(true);
+  `, { readBigInts: true });
   const rows = statement.all(...params) as Array<Record<string, unknown>>;
   const nullableBigint = (value: unknown, label: string): bigint | null => value === null || value === undefined ? null : exactSqliteBigInt(value, label);
   return rows.map((row) => ({

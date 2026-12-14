@@ -23,7 +23,7 @@ interface TableCapture {
 
 interface InvariantCapture {
   tables: Record<string, TableCapture>;
-  moneyTotals: Record<string, number>;
+  moneyTotals: Record<string, number | string>;
   fingerprint: string;
 }
 
@@ -112,9 +112,16 @@ function canonicalDatabaseJson(value: unknown): string {
   throw new Error('sqlite invariant value is not canonically serializable');
 }
 
+function exactIntegerValue(value: unknown): bigint {
+  if (value === null || value === undefined) return 0n;
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number' && Number.isInteger(value)) return BigInt(value);
+  throw new Error('exact integer invariant column is missing, non-integer, or unreadable');
+}
+
 function captureInvariants(db: DatabaseSync): InvariantCapture {
   const tables: Record<string, TableCapture> = {};
-  const moneyTotals: Record<string, number> = {
+  const moneyTotals: Record<string, number | string> = {
     movementQtySum: 0,
     saleDocumentCount: 0,
     saleTotalSum: 0,
@@ -122,9 +129,16 @@ function captureInvariants(db: DatabaseSync): InvariantCapture {
     saleChangeAmountSum: 0,
     paymentAllocationCount: 0,
     paymentAllocationAmountSum: 0,
-    accountingJournalDebitMinorSum: 0,
-    accountingJournalCreditMinorSum: 0,
+    accountingJournalDebitMinorSum: '0',
+    accountingJournalCreditMinorSum: '0',
   };
+  let movementQtySum = 0;
+  let saleTotalSum = 0;
+  let saleTotalPaidSum = 0;
+  let saleChangeAmountSum = 0;
+  let paymentAllocationAmountSum = 0;
+  let accountingJournalDebitMinorSum = 0n;
+  let accountingJournalCreditMinorSum = 0n;
   for (const [table, spec] of Object.entries(INVARIANT_TABLES)) {
     if (!tableExists(db, table)) continue;
     const statement = db.prepare(`SELECT ${spec.columns.join(',')} FROM ${table} ORDER BY ${spec.orderBy}`);
@@ -136,20 +150,27 @@ function captureInvariants(db: DatabaseSync): InvariantCapture {
       rowCount += 1;
       hash.update(canonicalDatabaseJson(normalize(row)), 'utf8');
       hash.update(String.fromCharCode(10), 'utf8');
-      if (table === 'movements') moneyTotals.movementQtySum += Number(row.qty ?? 0);
+      if (table === 'movements') movementQtySum += Number(row.qty ?? 0);
       if (table === 'sale_documents') {
-        moneyTotals.saleTotalSum += Number(row.total ?? 0);
-        moneyTotals.saleTotalPaidSum += Number(row.total_paid ?? 0);
-        moneyTotals.saleChangeAmountSum += Number(row.change_amount ?? 0);
+        saleTotalSum += Number(row.total ?? 0);
+        saleTotalPaidSum += Number(row.total_paid ?? 0);
+        saleChangeAmountSum += Number(row.change_amount ?? 0);
       }
-      if (table === 'payment_allocations') moneyTotals.paymentAllocationAmountSum += Number(row.amount ?? 0);
+      if (table === 'payment_allocations') paymentAllocationAmountSum += Number(row.amount ?? 0);
       if (table === 'accounting_journal_lines') {
-        moneyTotals.accountingJournalDebitMinorSum += Number(row.debit_minor ?? 0);
-        moneyTotals.accountingJournalCreditMinorSum += Number(row.credit_minor ?? 0);
+        accountingJournalDebitMinorSum += exactIntegerValue(row.debit_minor);
+        accountingJournalCreditMinorSum += exactIntegerValue(row.credit_minor);
       }
     }
     tables[table] = { rowCount, fingerprint: hash.digest('hex') };
   }
+  moneyTotals.movementQtySum = movementQtySum;
+  moneyTotals.saleTotalSum = saleTotalSum;
+  moneyTotals.saleTotalPaidSum = saleTotalPaidSum;
+  moneyTotals.saleChangeAmountSum = saleChangeAmountSum;
+  moneyTotals.paymentAllocationAmountSum = paymentAllocationAmountSum;
+  moneyTotals.accountingJournalDebitMinorSum = accountingJournalDebitMinorSum.toString();
+  moneyTotals.accountingJournalCreditMinorSum = accountingJournalCreditMinorSum.toString();
   moneyTotals.saleDocumentCount = tables.sale_documents?.rowCount ?? 0;
   moneyTotals.paymentAllocationCount = tables.payment_allocations?.rowCount ?? 0;
   const publicTables = Object.fromEntries(Object.entries(tables).map(([table, capture]) => [table, { rowCount: capture.rowCount, fingerprint: capture.fingerprint }]));

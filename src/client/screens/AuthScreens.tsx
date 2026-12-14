@@ -380,7 +380,7 @@ export function UserMenu({ me, locationName, onLogout, onSwitchUser }: {
     try { await action(); }
     finally { setBusy(null); }
   }
-  return <div className="user-menu" aria-label="Sesi pengguna">
+  return <div className="user-menu" role="group" aria-label="Sesi pengguna">
     <span className="user-menu-identity"><strong>{me.displayName}</strong> <span className="muted">@{me.username}</span></span>
     <span className="user-menu-context">{deviceTypeLabel(me.deviceType)} · perangkat {me.deviceId} · {locationName}{me.isRemote ? ' · remote' : ''}</span>
     <button type="button" disabled={busy !== null} onClick={() => { void run('switch', onSwitchUser); }}>{busy === 'switch' ? 'Memproses…' : 'Ganti pengguna'}</button>

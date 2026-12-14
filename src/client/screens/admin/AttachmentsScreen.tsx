@@ -106,7 +106,7 @@ export function AttachmentsScreen({ me, locations }: { me: AuthMe; locations: re
     {catalogs.error && <p className="error-banner" role="alert">{catalogs.error}</p>}
     {catalogs.unavailableExplanation && <p className="field-help">{catalogs.unavailableExplanation}</p>}
 
-    <div className="admin-form attachment-report-controls" aria-label="Kontrol laporan bukti">
+    <div className="admin-form attachment-report-controls" role="group" aria-label="Kontrol laporan bukti">
       <div className="admin-button-row">
         {showLocationFilter && <label>Lokasi
           <select value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)}>

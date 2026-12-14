@@ -14,6 +14,7 @@ import { humanizeApiError } from '../auth.ts';
 import { rupiahAccountingMinor } from '../format.ts';
 import { operableLocations } from '../locations.ts';
 import type { AuthMe, Bootstrap } from '../types.ts';
+import { TableScrollRegion } from '../TableScrollRegion.tsx';
 import {
   bucketLabel,
   bucketSummaryRows,
@@ -271,15 +272,15 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
       </div>
       {digest.priorityCustomers.length > 0 && <section className="admin-subpanel" aria-labelledby="prioritas-piutang-title">
         <h2 id="prioritas-piutang-title">Prioritas follow-up</h2>
-        <div className="table-scroll"><table className="dense-table small"><thead><tr><th>Pelanggan</th><th className="num">Dokumen</th><th className="num">Nominal overdue</th><th className="num">Overdue tertua</th></tr></thead>
-          <tbody>{digest.priorityCustomers.map((customer) => <tr key={customer.customerId}><td>{customer.customerName}</td><td className="num">{customer.documentCount}</td><td className="num">{rupiahAccountingMinor(customer.amountMinor)}</td><td className="num">{customer.oldestOverdueDays} hari</td></tr>)}</tbody></table></div>
+        <TableScrollRegion label="Prioritas follow-up piutang"><table className="dense-table small"><thead><tr><th>Pelanggan</th><th className="num">Dokumen</th><th className="num">Nominal overdue</th><th className="num">Overdue tertua</th></tr></thead>
+          <tbody>{digest.priorityCustomers.map((customer) => <tr key={customer.customerId}><td>{customer.customerName}</td><td className="num">{customer.documentCount}</td><td className="num">{rupiahAccountingMinor(customer.amountMinor)}</td><td className="num">{customer.oldestOverdueDays} hari</td></tr>)}</tbody></table></TableScrollRegion>
       </section>}
       <section className="admin-subpanel" aria-labelledby="dokumen-piutang-title">
         <h2 id="dokumen-piutang-title">Dokumen dalam bucket</h2>
-        <div className="table-scroll"><table className="dense-table"><thead><tr><th>Invoice</th><th>Pelanggan</th><th>Bucket</th><th>Jatuh tempo</th><th className="num">Sisa</th><th>Status</th></tr></thead>
+        <TableScrollRegion label="Dokumen dalam bucket piutang"><table className="dense-table"><thead><tr><th>Invoice</th><th>Pelanggan</th><th>Bucket</th><th>Jatuh tempo</th><th className="num">Sisa</th><th>Status</th></tr></thead>
           <tbody>{digest.items.map((item) => <tr key={item.invoiceId}>
             <td className="strong">{item.invoiceId}</td><td>{item.customerName}</td><td>{bucketLabel(item.bucket)}</td><td>{dateId(item.dueDate)}</td><td className="num">{rupiahAccountingMinor(item.outstandingAmountMinor)}</td><td>{item.status}</td>
-          </tr>)}</tbody></table></div>
+          </tr>)}</tbody></table></TableScrollRegion>
       </section>
     </>}
 
@@ -360,13 +361,13 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
           </div></fieldset>}
           <button type="submit" disabled={busy}>Tambah recipient</button>
         </form>
-        {recipients.length > 0 && <div className="table-scroll"><table className="dense-table small"><thead><tr><th>Nama</th><th>Channel</th><th>Privacy</th><th>Scope</th><th>Status</th><th>Aksi</th></tr></thead>
+        {recipients.length > 0 && <TableScrollRegion label="Recipient pengingat piutang"><table className="dense-table small"><thead><tr><th>Nama</th><th>Channel</th><th>Privacy</th><th>Scope</th><th>Status</th><th>Aksi</th></tr></thead>
           <tbody>{recipients.map((recipient) => <tr key={recipient.id}>
             <td>{recipient.displayName}</td><td>{recipient.channel}</td><td>{recipient.privacyMode}</td><td>{recipient.scopeMode === 'all' ? 'semua lokasi' : `${recipient.locationIds.length} lokasi`}</td><td>{recipient.status}</td>
             <td>{recipient.status === 'active' && (pendingRevokeId === recipient.id
               ? <span className="admin-inline-actions"><button type="button" disabled={busy} onClick={() => { void revokeRecipient(recipient); }}>Konfirmasi cabut</button><button type="button" className="secondary-action" disabled={busy} onClick={() => setPendingRevokeId(null)}>Batal</button></span>
               : <button type="button" className="secondary-action" disabled={busy} onClick={() => setPendingRevokeId(recipient.id)}>Cabut</button>)}</td>
-          </tr>)}</tbody></table></div>}
+          </tr>)}</tbody></table></TableScrollRegion>}
         {recipients.length === 0 && <p className="empty-state">Belum ada recipient notifikasi.</p>}
       </section>}
     </div>}

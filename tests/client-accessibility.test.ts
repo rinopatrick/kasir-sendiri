@@ -196,6 +196,25 @@ test('shared table scroll region primitive is keyboard focusable and exposes an 
   assert.ok(source.includes('tabIndex={0}'), 'the primitive must place horizontal-scroll tables in keyboard tab order');
 });
 
+test('piutang scrollable tables use shared named keyboard-focusable scroll regions', () => {
+  const source = readSource('screens/PiutangScreen.tsx');
+  for (const label of [
+    'Prioritas follow-up piutang',
+    'Dokumen dalam bucket piutang',
+    'Recipient pengingat piutang',
+  ]) {
+    assert.ok(
+      source.includes(`<TableScrollRegion label="${label}">`),
+      `missing accessible scroll region: ${label}`,
+    );
+  }
+  assert.equal(
+    countMatches(source, /<div className="table-scroll">/g),
+    0,
+    'Piutang must not keep raw anonymous unfocusable horizontal-scroll table containers',
+  );
+});
+
 test('audit event table uses a named keyboard-focusable scroll region', () => {
   const source = readSource('screens/admin/AuditScreen.tsx');
   assert.ok(

@@ -117,6 +117,10 @@ test('fraud HTTP findings paginate by keyset and accept canonical review disposi
   assert.equal(audit.object_type, 'fraud_finding');
   assert.equal(audit.object_id, String(target.id));
   assert.equal(JSON.parse(audit.after_json).disposition, 'false-positive');
+  const stale = await call(port, 'POST', `/api/fraud/findings/${target.id}/reviews`, { expectedPreviousReviewId: null, disposition: 'reviewed', reason: 'retry dengan expected review lama' }, auth);
+  assert.equal(stale.status, 409);
+  const missing = await call(port, 'POST', '/api/fraud/findings/999999/reviews', { expectedPreviousReviewId: null, disposition: 'reviewed', reason: 'finding tidak ada' }, auth);
+  assert.equal(missing.status, 404);
   const unreviewed = await call(port, 'GET', '/api/fraud/findings?limit=100&unreviewed=true', undefined, auth);
   assert.equal(unreviewed.status, 200);
   assert.equal(unreviewed.json.findings.some((row: { id: number }) => row.id === target.id), false);

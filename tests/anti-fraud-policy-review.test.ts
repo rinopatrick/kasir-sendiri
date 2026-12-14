@@ -78,6 +78,27 @@ test('review lifecycle appends immutable CAS reviews and rejects stale reviewers
   assert.throws(() => db.prepare('UPDATE fraud_finding_reviews SET reason = ? WHERE id = ?').run('ubah', first.reviewId), /immutable/i);
 });
 
+test('review cannot cross the reviewer location scope', () => {
+  const db = openDb();
+  db.exec(`
+    INSERT INTO locations(id, name, code) VALUES (2, 'cabang', 'CBG');
+    INSERT INTO cash_sessions(id, location_id, cashier_id, opening_float, device_id, open_idempotency_key)
+      VALUES (2, 2, 'kasir', 100000, 'dev-2', 'open-2');
+    UPDATE cash_sessions SET closed_at = '2026-01-01T10:00:00.000Z', expected_cash = 100000, counted_cash = 50000,
+      difference = -50000, close_note = NULL, closed_by = 'kasir', close_idempotency_key = 'close-2' WHERE id = 2;
+  `);
+  const scopedOwner = postingActorContext(db, testActor([], { id: 'scoped-owner', deviceId: 'dev-scoped-owner', sessionId: 'ses-scoped-owner' }), 1);
+  db.prepare("UPDATE auth_users SET location_scope_mode = 'selected' WHERE id = ?").run(scopedOwner.userId);
+  db.prepare('INSERT INTO auth_user_location_scopes(user_id, location_id) VALUES (?, ?)').run(scopedOwner.userId, 1);
+  runFraudScan(db, { triggerType: 'manual', policy: validateFraudPolicyRules(policyInput(), { validLocationIds: [1, 2] }) });
+  const finding = db.prepare('SELECT id FROM fraud_findings WHERE scope_location_id = 2').get() as { id: number };
+  assert.throws(
+    () => addFraudFindingReview(db, { actorContext: scopedOwner, findingId: Number(finding.id), expectedPreviousReviewId: null, disposition: 'acknowledged', reason: 'coba review cabang' }),
+    /permission denied/i,
+  );
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM fraud_finding_reviews WHERE finding_id = ?').get(finding.id) as { count: number }).count, 0);
+});
+
 test('implicated actor cannot explain own finding; owner conflict escalates without closure', () => {
   const db = openDb();
   const cashier = cashierContext(db);

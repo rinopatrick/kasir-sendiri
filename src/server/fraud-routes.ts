@@ -53,6 +53,9 @@ function handleRouteError(error: unknown): never {
   if (error instanceof ApiError) throw error;
   if (error instanceof Error) {
     if (error.message === 'fraud permission denied') throw new ApiError(403, 'forbidden', 'access denied');
+    if (error.message.startsWith('stale review CAS:')) throw new ApiError(409, 'review_conflict', error.message);
+    if (error.message === 'fraud finding not found') throw new ApiError(404, 'not_found', 'resource not found');
+    if (error.message.startsWith('implicated actor conflict:')) throw new ApiError(403, 'forbidden', error.message);
     if (error.message.includes('historical scan')) throw new ApiError(400, 'validation', error.message);
     throw new ApiError(400, 'validation', error.message.length < 160 ? error.message : 'invalid request');
   }

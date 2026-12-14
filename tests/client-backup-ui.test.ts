@@ -16,6 +16,21 @@ function source(path: string): string {
   return readFileSync(new URL(`../src/client/${path}`, import.meta.url), 'utf8');
 }
 
+test('backup manual readiness blocks the action until signing-key dependency state is known and explains fail-closed posture', async () => {
+  const { backupManualBlockerMessage, backupManualReadiness } = await import('../src/client/screens/admin/backup-model.ts');
+  assert.equal(backupManualReadiness(undefined), 'pending');
+  assert.equal(backupManualReadiness({}), 'pending');
+  assert.equal(backupManualReadiness({ manualBackupBlocker: null }), 'ready');
+  assert.equal(backupManualReadiness({ manualBackupBlocker: 'backup_signing_key_unavailable' }), 'blocked');
+
+  const message = backupManualBlockerMessage('backup_signing_key_unavailable');
+  assert.match(message ?? '', /kunci penandatanganan backup produksi belum dikonfigurasi/i);
+  assert.match(message ?? '', /fail-closed/);
+  assert.match(message ?? '', /provisioning key custody/i);
+  assert.doesNotMatch(message ?? '', /input belum valid/i);
+  assert.equal(backupManualBlockerMessage(null), null);
+});
+
 test('backup client API uses exact local-only operator routes and CSRF for mutations', async () => {
   const { createBackup, listBackups, runBackupDrill, verifyBackupSnapshot } = await import('../src/client/backup-api.ts');
   const calls: Array<{ path: string; init?: RequestInit }> = [];
@@ -77,6 +92,15 @@ test('backup screen declares fail-closed warning states actions and accessible r
     assert.ok(screen.includes(label), label);
   }
   assert.doesNotMatch(screen, /productionRestoreActive:\s*true|restore produksi sekarang|Aktifkan restore/i);
+});
+
+test('backup screen disables manual creation until readiness is known and explains signing-key blockage upfront', () => {
+  const screen = source('screens/admin/BackupScreen.tsx');
+  assert.match(screen, /backupManualReadiness/);
+  assert.match(screen, /backupManualBlockerMessage/);
+  assert.match(screen, /manualBackupReadiness !== 'ready'/);
+  assert.match(screen, /aria-describedby/);
+  assert.match(screen, /id="backup-manual-blocker"/);
 });
 
 test('backup stylesheet follows dense admin system and responsive wrapping without decorative slop', () => {

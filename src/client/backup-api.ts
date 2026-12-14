@@ -5,6 +5,8 @@ export interface BackupOperationalStatus {
   productionRestoreActive: false;
   plaintextExportOffDeviceActive: false;
   networkBackupActive: false;
+  protectedSigningKeyAvailable: boolean;
+  manualBackupBlocker: 'backup_signing_key_unavailable' | null;
   openOwnerGates: string[];
 }
 

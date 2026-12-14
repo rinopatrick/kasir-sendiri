@@ -338,4 +338,8 @@ test('human-readable auth errors avoid enumeration and preserve cashier draft co
   assert.match(humanizeApiError(new ApiError('access denied', 403, 'forbidden')), /hak akses/i);
   assert.match(humanizeApiError(new ApiError('access denied', 403, 'forbidden')), /tidak dihapus/i);
   assert.match(humanizeApiError(new ApiError('invalid csrf token', 403, 'invalid_csrf')), /sesi/i);
+  const backupSigningError = humanizeApiError(new ApiError('protected backup signing key dependency is not configured; plaintext backup fallback is retired', 400, 'backup_signing_key_unavailable'));
+  assert.match(backupSigningError, /kunci penandatanganan backup produksi belum dikonfigurasi/i);
+  assert.match(backupSigningError, /fail-closed/);
+  assert.doesNotMatch(backupSigningError, /input belum valid/i);
 });

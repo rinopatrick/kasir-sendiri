@@ -23,7 +23,7 @@ import {
 } from '../identity/admin-service.ts';
 import { assertApprovalDecisionTarget, cancelOrRevokeApproval, decideApproval, listApprovalQueue, readApprovalDetail, requestApproval, type ApprovalQueueFilter } from '../identity/approvals.ts';
 import { exportAuditEvents, readAuditEvents, writeAuditEvent, type AuditReadFilter } from '../identity/audit.ts';
-import { canAccessLocation, requireCapability } from '../identity/authorization.ts';
+import { canAccessLocation, getEffectiveAccess, requireCapability } from '../identity/authorization.ts';
 import { bootstrapOwner, BootstrapClosedError, BootstrapLoopbackError, type BootstrapOwnerInput } from '../identity/bootstrap.ts';
 import { assertLoginAllowed, checkLoginSourceAttempt, clearLoginFailures, hashPassword, hashPin, readPasswordMinLengthPolicy, readPinLengthPolicy, recordLoginSourceFailure, registerLoginFailure, verifyPassword } from '../identity/credentials.ts';
 import { consumeDeviceEnrollment, createDeviceEnrollment, revokeDevice } from '../identity/device-service.ts';
@@ -32,6 +32,7 @@ import {
   loginWithPassword,
   loginWithPin,
   logout,
+  resolveSession,
   rotateSessionForCredentialChange,
 } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext, IssuedSession } from '../identity/types.ts';
@@ -285,6 +286,66 @@ function exactStockCardResponse<T extends { rows: Array<MovementExactProjectionI
     rows: card.rows.map((row) => exactMovementResponse(row)),
   };
 }
+
+export function warmOperationalReadPaths(db: DatabaseSync, operatorActor?: ActorContext): void {
+  const warmupActor: ActorContext = operatorActor ?? {
+    userId: 'startup-warmup-user',
+    username: 'startup-warmup',
+    displayName: 'Startup warmup',
+    sessionId: 'startup-warmup-session',
+    deviceId: 'startup-warmup-device',
+    deviceType: 'backoffice',
+    locationId: 1,
+    roles: [],
+    isRemote: false,
+    authVersion: 1,
+    credentialKind: 'password',
+  };
+  if (operatorActor === undefined) {
+    try { resolveSession(db, 'startup-warmup-invalid-session', 'startup-warmup-invalid-device'); } catch { }
+    getEffectiveAccess(db, warmupActor.userId, 'inventory.movement.read');
+  }
+  requireCapability(db, warmupActor, 'inventory.movement.read', { locationId: 1 });
+  requireCapability(db, warmupActor, 'inventory.cost.read', { locationId: 1 });
+  canAccessLocation(db, warmupActor, 1);
+  const warmupRequest = { url: '/api/items/1/movements?view=kartu-stok&locationId=1' } as RouteContext['request'];
+  movementQueryLocationSelector({ db, request: warmupRequest, body: undefined, params: {}, actor: warmupActor });
+  let handlerWarmedCard = false;
+  try {
+    handleItemMovements({
+      db,
+      request: warmupRequest,
+      body: undefined,
+      params: { id: '1' },
+      cookies: new Map(),
+      actor: warmupActor,
+      networkContext: { remoteAddress: null, userAgent: null, isLoopback: true, transport: 'http' },
+      isRemote: false,
+      sessionToken: null,
+      deviceSecret: null,
+    });
+    handlerWarmedCard = true;
+  } catch { }
+  if (!handlerWarmedCard) {
+    const card = getStockCard(db, 1, 1);
+    exactStockCardResponse(card);
+  }
+  const syntheticRows: MovementExactProjectionInput[] = [
+    {
+      type: 'purchase', qty: 1, unitCost: 1, unitPrice: null, discountPercent: null,
+      qtyScaledUnits: null, movementUnitCostMinorUnits: null,
+      evidenceQtyUnits: null, evidenceUnitCostMinorUnits: null, evidenceUnitPriceMinorUnits: null, evidenceDiscountPercentUnits: null,
+    },
+    {
+      type: 'sale', qty: -1, unitCost: 1, unitPrice: 2, discountPercent: 0,
+      qtyScaledUnits: null, movementUnitCostMinorUnits: null,
+      evidenceQtyUnits: null, evidenceUnitCostMinorUnits: null, evidenceUnitPriceMinorUnits: null, evidenceDiscountPercentUnits: null,
+    },
+  ];
+  exactStockCardResponse({ saldoAwal: 0, saldoAkhir: 0, totalMasuk: 0, totalKeluar: 0, rows: syntheticRows });
+  exactStockCardResponse({ saldoAwal: 0, saldoAkhir: 0, totalMasuk: 0, totalKeluar: 0, rows: omitCostFields(syntheticRows) });
+}
+
 function exactDrawerResponse<T extends { openingFloat: number; expectedCash: number | null; countedCash: number | null; difference: number | null }>(row: T): T & { openingFloatMinor: string | undefined; expectedCashMinor: string | null | undefined; countedCashMinor: string | null | undefined; differenceMinor: string | null | undefined; exactStatus: ExactFieldStatusMap } {
   const statusOf = (value: number | null): ExactFieldWireStatus => value === null ? 'unavailable' : legacyProjectionStatus(value, MONEY_MINOR_SCALE);
   return {
@@ -826,6 +887,10 @@ function handleLogin(context: RouteContext, credentialKind: 'password' | 'pin'):
         deviceSecret,
         isRemote: context.isRemote,
       }, { networkContext: context.networkContext });
+    try {
+      const warmupActor = resolveSession(context.db, issued.sessionToken, deviceSecret);
+      warmOperationalReadPaths(context.db, warmupActor);
+    } catch { }
     return loginSuccessResponse(context.db, issued, deviceSecret);
   } catch (error) {
     if (error instanceof Error && (error.message === 'invalid credentials' || error.message === 'login temporarily locked')) {

@@ -1,6 +1,6 @@
 import { seedIdentityRoles } from '../identity/authorization.ts';
 import { ensureDevSeed } from './seed.ts';
-import { createServer } from './http.ts';
+import { createServer, warmOperationalReadPaths } from './http.ts';
 import { prepareApplicationRuntime } from '../runtime/environment.ts';
 import { loadProductionBackupOperatorDependencies } from '../backup/production-key-custody.ts';
 import { assertProductionBindAllowed, parseBindAddressAllowlist } from './bind-policy.ts';
@@ -43,6 +43,10 @@ const server = createServer(db, {
   trustedProxyIPs,
   ...(backupOperator === undefined ? {} : { backupOperator }),
 });
+
+try {
+  warmOperationalReadPaths(db);
+} catch { }
 
 function closeRuntime(): void {
   try {

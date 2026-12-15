@@ -1,0 +1,21 @@
+﻿Kode Akun,Nama Akun,Tipe Akun,Saldo Normal,Debit (minor),Kredit (minor),Saldo (minor)
+1000,Kas di Laci / Cash on Hand,asset,debit,3100012,1200006,1900006
+1010,Bank Settlement,asset,debit,0,0,0
+1020,Clearing Channel Settlement,asset,debit,2400012,2400012,0
+1030,Kas dalam Perjalanan / Cash in Transit,asset,debit,0,0,0
+1100,Piutang Usaha / Accounts Receivable,asset,debit,500006,0,500006
+1200,Persediaan Barang Dagang,asset,debit,2400012,4000020,-1600008
+1300,Uang Muka Pemasok / Supplier Deposit,asset,debit,0,0,0
+2000,Utang Usaha / Accounts Payable,liability,credit,0,0,0
+2100,PPN Keluaran,liability,credit,0,0,0
+2200,Deposit Pelanggan,liability,credit,0,0,0
+2300,Utang Refund Pelanggan,liability,credit,2400012,2400012,0
+3000,Modal / Owner Equity,equity,credit,0,0,0
+3900,Opening Balance Equity,equity,credit,0,0,0
+4000,Penjualan,revenue,credit,3600018,6000030,2400012
+4100,Diskon Penjualan,contra_revenue,debit,0,0,0
+5000,Harga Pokok Penjualan / COGS,expense,debit,4000020,2400012,1600008
+5100,Penyesuaian Persediaan Gain/Loss,expense,debit,0,0,0
+5200,Biaya Kanal Pembayaran,expense,debit,0,0,0
+5300,Selisih Kas Short/Over,expense,debit,0,0,0
+TOTAL,,,,18400092,18400092,

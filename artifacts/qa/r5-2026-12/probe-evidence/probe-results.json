@@ -1,0 +1,923 @@
+{
+  "startedAt": "2026-12-15T02:46:12.377Z",
+  "assertions": [
+    {
+      "name": "owner login on copied fixture",
+      "pass": true,
+      "details": "qaowner authenticated using patched copy-only device secret"
+    },
+    {
+      "name": "piutang WhatsApp contact column visible",
+      "pass": true,
+      "details": "rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef\tQA Piutang Sen\tQA WA Contact | +6281234567890\tH-7\t22/12/2026\tRp5.000,06\topen\t | WhatsApp | Salin pesan | Catat WA terkirim"
+    },
+    {
+      "name": "wa.me deep-link recipient and encoding",
+      "pass": true,
+      "details": "https://wa.me/6281234567890?text=Assalamu'alaikum%20Bapak%2FIbu%20QA%20Piutang%20Sen%2C%0A%0AKami%20ingin%20mengingatkan%20dengan%20hormat%20bahwa%20invoice%20rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef%20sebesar%20Rp5.000%2C06%20akan%20jatuh%20tempo%20pada%2022%2F12%2F2026.%0A%0AMohon%20konfirmasi%20atau%20pembayaran%20sebelum%20tanggal%20jatuh%20tempo.%20Terima%20kasih%20atas%20kerja%20samanya."
+    },
+    {
+      "name": "wa.me message content exact facts",
+      "pass": true,
+      "details": "Assalamu'alaikum Bapak/Ibu QA Piutang Sen,\n\nKami ingin mengingatkan dengan hormat bahwa invoice rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef sebesar Rp5.000,06 akan jatuh tempo pada 22/12/2026.\n\nMohon konfirmasi atau pembayaran sebelum tanggal jatuh tempo. Terima kasih atas kerja samanya."
+    },
+    {
+      "name": "wa.me click opens deep-link target",
+      "pass": true,
+      "details": "https://wa.me/6281234567890?text=Assalamu%27alaikum%20Bapak%2FIbu%20QA%20Piutang%20Sen%2C%0A%0AKami%20ingin%20mengingatkan%20dengan%20hormat%20bahwa%20invoice%20rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef%20sebesar%20Rp5.000%2C06%20akan%20jatuh%20tempo%20pada%2022%2F12%2F2026.%0A%0AMohon%20konfirmasi%20atau%20pembayaran%20sebelum%20tanggal%20jatuh%20tempo.%20Terima%20kasih%20atas%20kerja%20samanya."
+    },
+    {
+      "name": "deep-link click gives honest manual-send feedback",
+      "pass": true,
+      "details": "WhatsApp manual disiapkan visible"
+    },
+    {
+      "name": "copy message writes exact reminder to clipboard",
+      "pass": true,
+      "details": {
+        "clipboardLength": 289,
+        "decodedLength": 285,
+        "note": "Windows clipboard normalizes LF to CRLF; comparison normalizes line endings only"
+      }
+    },
+    {
+      "name": "mark WhatsApp sent posts follow-up successfully",
+      "pass": true,
+      "details": {
+        "status": 201,
+        "requestBody": "{\"invoiceId\":\"rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef\",\"locationId\":1,\"outcome\":\"contacted\",\"note\":\"Pengingat WhatsApp manual terkirim ke QA WA Contact.\"}"
+      }
+    },
+    {
+      "name": "piutang desktop document has no horizontal overflow",
+      "pass": true,
+      "details": {
+        "scrollWidth": 1366,
+        "innerWidth": 1366,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "piutang mobile document has no horizontal overflow",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "piutang mobile table remains inside scrollable region",
+      "pass": true,
+      "details": {
+        "scrollWidth": 716,
+        "clientWidth": 348,
+        "scrollLeft": 368,
+        "tabIndex": 0,
+        "role": "region",
+        "label": "Dokumen dalam bucket piutang"
+      }
+    },
+    {
+      "name": "piutang mobile WhatsApp actions reachable by internal horizontal scroll",
+      "pass": true,
+      "details": {
+        "x": 268.734375,
+        "y": 1171.53125,
+        "width": 90.859375,
+        "height": 52
+      }
+    },
+    {
+      "name": "piutang aging CSV button downloads valid server CSV",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "contentType": "text/csv; charset=utf-8",
+        "contentDisposition": "attachment; filename=\"piutang-aging-2026-12-15.csv\"",
+        "suggestedFilename": "piutang-aging-2026-12-15.csv",
+        "validation": {
+          "bytes": 454,
+          "hasUtf8Bom": true,
+          "usesCrlf": true,
+          "rowCount": 3,
+          "contains": {
+            "500006": true,
+            "QA Piutang Sen": true,
+            "TOTAL": true
+          },
+          "firstLine": "ID Invoice,Nomor Dokumen,ID Pelanggan,Nama Pelanggan,Tanggal Dokumen,Jatuh Tempo,Hari Keterlambatan,Nilai Dokumen (minor),Nilai Dokumen Tidak Diketahui,Piutang Awal (minor),Sisa Piutang (minor),Status,Lokasi Asal,Sumber,Pembayaran Terakhir",
+          "valid": true
+        }
+      }
+    },
+    {
+      "name": "trial-balance CSV button downloads valid server CSV",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "contentType": "text/csv; charset=utf-8",
+        "contentDisposition": "attachment; filename=\"neraca-saldo-2026-12-15.csv\"",
+        "suggestedFilename": "neraca-saldo-2026-12-15.csv",
+        "validation": {
+          "bytes": 1198,
+          "hasUtf8Bom": true,
+          "usesCrlf": true,
+          "rowCount": 21,
+          "contains": {
+            "TOTAL": true
+          },
+          "firstLine": "Kode Akun,Nama Akun,Tipe Akun,Saldo Normal,Debit (minor),Kredit (minor),Saldo (minor)",
+          "valid": true
+        }
+      }
+    },
+    {
+      "name": "income-statement CSV button downloads valid server CSV",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "contentType": "text/csv; charset=utf-8",
+        "contentDisposition": "attachment; filename=\"laba-rugi-2026-12-15.csv\"",
+        "suggestedFilename": "laba-rugi-2026-12-15.csv",
+        "validation": {
+          "bytes": 296,
+          "hasUtf8Bom": true,
+          "usesCrlf": true,
+          "rowCount": 9,
+          "contains": {
+            "LABA BERSIH": true
+          },
+          "firstLine": "Bagian,Kode Akun,Nama Akun,Nilai (minor)",
+          "valid": true
+        }
+      }
+    },
+    {
+      "name": "stock card CSV button downloads valid server CSV",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "contentType": "text/csv; charset=utf-8",
+        "contentDisposition": "attachment; filename=\"kartu-stok-item-1-lokasi-1-2026-12-31.csv\"",
+        "suggestedFilename": "kartu-stok-item-1-lokasi-1-2026-12-31.csv",
+        "validation": {
+          "bytes": 1322,
+          "hasUtf8Bom": true,
+          "usesCrlf": true,
+          "rowCount": 17,
+          "contains": {
+            "RINGKASAN": true,
+            "Saldo akhir": true
+          },
+          "firstLine": "Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)",
+          "valid": true
+        }
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/kasir",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/kasir",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/stok",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/stok",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/opname",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/opname",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/transfer",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/transfer",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/piutang",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/piutang",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/fraud",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/fraud",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/pelanggan",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/pelanggan",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/retur",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/retur",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/retur",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/retur",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/users",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/users",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/roles",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/roles",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/policies",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/policies",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/devices",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/devices",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/approvals",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/approvals",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/audit",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/audit",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/akuntansi",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/akuntansi",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/backup",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/backup",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/attachments",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/attachments",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "no post-login console/page/request failure across main-page sweep",
+      "pass": true,
+      "details": {
+        "errors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      }
+    }
+  ],
+  "failures": [],
+  "piutang": {
+    "rowText": "rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef\tQA Piutang Sen\tQA WA Contact\n+6281234567890\tH-7\t22/12/2026\tRp5.000,06\topen\t\nWhatsApp\nSalin pesan\nCatat WA terkirim",
+    "deepLinkHref": "https://wa.me/6281234567890?text=Assalamu'alaikum%20Bapak%2FIbu%20QA%20Piutang%20Sen%2C%0A%0AKami%20ingin%20mengingatkan%20dengan%20hormat%20bahwa%20invoice%20rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef%20sebesar%20Rp5.000%2C06%20akan%20jatuh%20tempo%20pada%2022%2F12%2F2026.%0A%0AMohon%20konfirmasi%20atau%20pembayaran%20sebelum%20tanggal%20jatuh%20tempo.%20Terima%20kasih%20atas%20kerja%20samanya.",
+    "decodedMessage": "Assalamu'alaikum Bapak/Ibu QA Piutang Sen,\n\nKami ingin mengingatkan dengan hormat bahwa invoice rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef sebesar Rp5.000,06 akan jatuh tempo pada 22/12/2026.\n\nMohon konfirmasi atau pembayaran sebelum tanggal jatuh tempo. Terima kasih atas kerja samanya.",
+    "popupUrl": "https://wa.me/6281234567890?text=Assalamu%27alaikum%20Bapak%2FIbu%20QA%20Piutang%20Sen%2C%0A%0AKami%20ingin%20mengingatkan%20dengan%20hormat%20bahwa%20invoice%20rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef%20sebesar%20Rp5.000%2C06%20akan%20jatuh%20tempo%20pada%2022%2F12%2F2026.%0A%0AMohon%20konfirmasi%20atau%20pembayaran%20sebelum%20tanggal%20jatuh%20tempo.%20Terima%20kasih%20atas%20kerja%20samanya.",
+    "clipboardText": "Assalamu'alaikum Bapak/Ibu QA Piutang Sen,\r\n\r\nKami ingin mengingatkan dengan hormat bahwa invoice rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef sebesar Rp5.000,06 akan jatuh tempo pada 22/12/2026.\r\n\r\nMohon konfirmasi atau pembayaran sebelum tanggal jatuh tempo. Terima kasih atas kerja samanya.",
+    "followup": {
+      "status": 201,
+      "requestBody": "{\"invoiceId\":\"rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef\",\"locationId\":1,\"outcome\":\"contacted\",\"note\":\"Pengingat WhatsApp manual terkirim ke QA WA Contact.\"}"
+    },
+    "desktopOverflow": {
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": 0
+    },
+    "desktopNavHeight": 96,
+    "mobileOverflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflow": 0
+    },
+    "mobileNavHeightClosed": 128,
+    "mobileTableMetrics": {
+      "scrollWidth": 716,
+      "clientWidth": 348,
+      "scrollLeft": 368,
+      "tabIndex": 0,
+      "role": "region",
+      "label": "Dokumen dalam bucket piutang"
+    },
+    "mobileCopyButtonBoxAfterInternalScroll": {
+      "x": 268.734375,
+      "y": 1171.53125,
+      "width": 90.859375,
+      "height": 52
+    }
+  },
+  "csv": {
+    "piutang": {
+      "status": 200,
+      "contentType": "text/csv; charset=utf-8",
+      "contentDisposition": "attachment; filename=\"piutang-aging-2026-12-15.csv\"",
+      "suggestedFilename": "piutang-aging-2026-12-15.csv",
+      "validation": {
+        "bytes": 454,
+        "hasUtf8Bom": true,
+        "usesCrlf": true,
+        "rowCount": 3,
+        "contains": {
+          "500006": true,
+          "QA Piutang Sen": true,
+          "TOTAL": true
+        },
+        "firstLine": "ID Invoice,Nomor Dokumen,ID Pelanggan,Nama Pelanggan,Tanggal Dokumen,Jatuh Tempo,Hari Keterlambatan,Nilai Dokumen (minor),Nilai Dokumen Tidak Diketahui,Piutang Awal (minor),Sisa Piutang (minor),Status,Lokasi Asal,Sumber,Pembayaran Terakhir",
+        "valid": true
+      }
+    },
+    "trial-balance": {
+      "status": 200,
+      "contentType": "text/csv; charset=utf-8",
+      "contentDisposition": "attachment; filename=\"neraca-saldo-2026-12-15.csv\"",
+      "suggestedFilename": "neraca-saldo-2026-12-15.csv",
+      "validation": {
+        "bytes": 1198,
+        "hasUtf8Bom": true,
+        "usesCrlf": true,
+        "rowCount": 21,
+        "contains": {
+          "TOTAL": true
+        },
+        "firstLine": "Kode Akun,Nama Akun,Tipe Akun,Saldo Normal,Debit (minor),Kredit (minor),Saldo (minor)",
+        "valid": true
+      }
+    },
+    "income-statement": {
+      "status": 200,
+      "contentType": "text/csv; charset=utf-8",
+      "contentDisposition": "attachment; filename=\"laba-rugi-2026-12-15.csv\"",
+      "suggestedFilename": "laba-rugi-2026-12-15.csv",
+      "validation": {
+        "bytes": 296,
+        "hasUtf8Bom": true,
+        "usesCrlf": true,
+        "rowCount": 9,
+        "contains": {
+          "LABA BERSIH": true
+        },
+        "firstLine": "Bagian,Kode Akun,Nama Akun,Nilai (minor)",
+        "valid": true
+      }
+    },
+    "stockCard": {
+      "status": 200,
+      "contentType": "text/csv; charset=utf-8",
+      "contentDisposition": "attachment; filename=\"kartu-stok-item-1-lokasi-1-2026-12-31.csv\"",
+      "suggestedFilename": "kartu-stok-item-1-lokasi-1-2026-12-31.csv",
+      "validation": {
+        "bytes": 1322,
+        "hasUtf8Bom": true,
+        "usesCrlf": true,
+        "rowCount": 17,
+        "contains": {
+          "RINGKASAN": true,
+          "Saldo akhir": true
+        },
+        "firstLine": "Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)",
+        "valid": true
+      }
+    }
+  },
+  "mobileNav": {
+    "budgetPx": 180,
+    "routes": [
+      {
+        "href": "#/kasir",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/stok",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/opname",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/transfer",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/piutang",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/fraud",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/pelanggan",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/retur",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/retur",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/users",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/roles",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/policies",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/devices",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/approvals",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/audit",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/akuntansi",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/backup",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/attachments",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      }
+    ],
+    "moduleHrefs": [
+      "#/kasir",
+      "#/stok",
+      "#/opname",
+      "#/transfer",
+      "#/piutang",
+      "#/fraud",
+      "#/pelanggan",
+      "#/retur",
+      "#/admin/retur",
+      "#/admin/users",
+      "#/admin/roles",
+      "#/admin/policies",
+      "#/admin/devices",
+      "#/approvals",
+      "#/audit",
+      "#/akuntansi",
+      "#/admin/backup",
+      "#/admin/attachments"
+    ]
+  },
+  "consoleSweep": {
+    "errors": [],
+    "pageErrors": [],
+    "requestFailures": [],
+    "httpErrors": []
+  },
+  "artifacts": {
+    "screenshots": [
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r5b-644e856775ee3877\\artifacts\\qa\\r5-2026-12\\probe-evidence\\screenshots\\piutang-whatsapp-desktop.png",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r5b-644e856775ee3877\\artifacts\\qa\\r5-2026-12\\probe-evidence\\screenshots\\piutang-whatsapp-mobile-scrolled.png"
+    ],
+    "downloads": [
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r5b-644e856775ee3877\\artifacts\\qa\\r5-2026-12\\probe-evidence\\downloads\\piutang-aging.csv",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r5b-644e856775ee3877\\artifacts\\qa\\r5-2026-12\\probe-evidence\\downloads\\neraca-saldo.csv",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r5b-644e856775ee3877\\artifacts\\qa\\r5-2026-12\\probe-evidence\\downloads\\laba-rugi.csv",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r5b-644e856775ee3877\\artifacts\\qa\\r5-2026-12\\probe-evidence\\downloads\\kartu-stok.csv"
+    ]
+  },
+  "browserExecutable": "C:\\Program Files/Google/Chrome/Application/chrome.exe",
+  "baseUrl": "http://127.0.0.1:55384/",
+  "finishedAt": "2026-12-15T02:46:24.759Z",
+  "pass": true
+}

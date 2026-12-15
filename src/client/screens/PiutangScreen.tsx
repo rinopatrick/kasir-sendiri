@@ -293,7 +293,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
       </section>
     </>}
 
-    {capabilities.canFollowUp && effectiveLocationId !== null && <div className="piutang-actions-grid">
+    {capabilities.canFollowUp && effectiveLocationId !== null && <div className="piutang-actions-grid print-hidden">
       <form className="admin-form piutang-panel" onSubmit={submitFollowUp} aria-labelledby="followup-title">
         <h2 id="followup-title">Catat tindak lanjut</h2>
         <label>Invoice<select value={followupDraft.invoiceId} onChange={(event) => setFollowupDraft((draft) => ({ ...draft, invoiceId: event.target.value }))}>
@@ -325,7 +325,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
       </form>
     </div>}
 
-    {(capabilities.canConfigure || capabilities.canManageRecipients) && <div className="piutang-admin-grid">
+    {(capabilities.canConfigure || capabilities.canManageRecipients) && <div className="piutang-admin-grid print-hidden">
       {capabilities.canConfigure && config !== null && <form className="admin-form piutang-panel" onSubmit={submitConfig} aria-labelledby="reminder-config-title">
         <h2 id="reminder-config-title">Konfigurasi pengingat</h2>
         <div className="admin-field-grid">

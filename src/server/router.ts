@@ -148,6 +148,9 @@ function assertValidRoute(route: RouteDefinition, seen: Set<string>): void {
   if (route.auth === 'required' && (route.permission === undefined || !PERMISSION_KEY_SET.has(route.permission))) {
     throw new TypeError(`invalid route permission: ${String(route.permission)}`);
   }
+  if (route.auth === 'required' && route.method !== 'GET' && mutationPermissionClass(route.permission!) === null) {
+    throw new TypeError(`unclassified mutation permission: ${route.permission}`);
+  }
   if (route.alternativePermissions !== undefined) {
     if (route.auth !== 'required') throw new TypeError('public routes cannot declare alternative permissions');
     if (!Array.isArray(route.alternativePermissions)) throw new TypeError('route alternative permissions must be an array');
@@ -634,6 +637,9 @@ function mutationPermissionClass(permission: string): MutationPermissionClass | 
     || permission === 'customer.write'
     || permission === 'customer.inline_create'
     || permission.startsWith('piutang.reminder.')
+    || permission.startsWith('auth.')
+    || permission.startsWith('backup.')
+    || permission.startsWith('fraud.')
   ) return 'operational';
   if (permission.startsWith('approval.')) return 'administrative';
   return null;
@@ -744,7 +750,7 @@ function createMutationReplayTracker(): MutationReplayTracker {
     if (nowMs - lastSweepMs < MUTATION_REPLAY_SWEEP_INTERVAL_MS) return;
     lastSweepMs = nowMs;
     for (const [key, entry] of entries) {
-      if (entry.expiresAtMs <= nowMs) entries.delete(key);
+      if (!entry.committed && entry.expiresAtMs <= nowMs) entries.delete(key);
     }
   };
 
@@ -758,6 +764,7 @@ function createMutationReplayTracker(): MutationReplayTracker {
         oldestExpiry = entry.expiresAtMs;
       }
     }
+    if (oldestKey === null) oldestKey = entries.keys().next().value ?? null;
     if (oldestKey !== null) entries.delete(oldestKey);
   };
 
@@ -772,7 +779,7 @@ function createMutationReplayTracker(): MutationReplayTracker {
       const key = sha256Hex(`${actorUserId}\0${scope}\0${idempotencyKey}`);
       const existing = entries.get(key);
       if (existing !== undefined) {
-        if (existing.expiresAtMs <= nowMs) {
+        if (!existing.committed && existing.expiresAtMs <= nowMs) {
           entries.delete(key);
         } else if (existing.bodyHash === bodyHash) {
           return { key, bodyHash, replay: true, tracked: false };
@@ -789,7 +796,7 @@ function createMutationReplayTracker(): MutationReplayTracker {
       if (successful) {
         const existing = entries.get(lease.key);
         if (existing === undefined || existing.bodyHash === lease.bodyHash) {
-          entries.set(lease.key, { bodyHash: lease.bodyHash, committed: true, expiresAtMs: nowMs + MUTATION_RATE_LIMIT_WINDOW_MS });
+          entries.set(lease.key, { bodyHash: lease.bodyHash, committed: true, expiresAtMs: Number.POSITIVE_INFINITY });
         }
         return;
       }

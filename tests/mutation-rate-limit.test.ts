@@ -7,7 +7,7 @@ import type { AddressInfo } from 'node:net';
 import { applyMigrations } from '../src/db/schema.ts';
 import { hashPassword } from '../src/identity/credentials.ts';
 import { createServer } from '../src/server/http.ts';
-import { DEVICE_COOKIE } from '../src/server/router.ts';
+import { createRouter, DEVICE_COOKIE } from '../src/server/router.ts';
 import { ensureDevSeed } from '../src/server/seed.ts';
 
 const OWNER_PASSWORD = 'owner rate-limit test password';
@@ -187,3 +187,46 @@ test('roles in different mutation permission classes observe different burst lim
   assert.ok(inventoryResponses.every((response) => response.status === 400), 'inventory probes remain authorized and reach validation');
 });
 
+test('committed replay exemption survives refill windows while the budget stays under pressure', async (t) => {
+  const fixture = await startFixture();
+  t.after(async () => { await close(fixture.server); });
+
+  const realDateNow = Date.now;
+  let nowMs = realDateNow();
+  Date.now = () => nowMs;
+  try {
+    const openBody = { locationId: 1, openingFloat: 100000, idempotencyKey: 'rate-limit-open-aged-replay' };
+    const opened = await call(fixture.port, 'POST', '/api/drawer/open', openBody, fixture.ownerAuth);
+    assert.equal(opened.status, 201);
+
+    const exhaustBudget = async (keyPrefix: string): Promise<void> => {
+      const responses = await burstSales(fixture, fixture.ownerAuth, keyPrefix);
+      assert.ok(responses.some((response) => response.status === 429), `${keyPrefix} must keep the financial budget exhausted`);
+    };
+    await exhaustBudget('aged-replay-initial-pressure');
+    nowMs += 5 * 60_000;
+    await exhaustBudget('aged-replay-later-pressure');
+
+    const replay = await call(fixture.port, 'POST', '/api/drawer/open', openBody, fixture.ownerAuth);
+    assert.equal(replay.status, 201, 'an exact committed replay must remain exempt even when unrelated traffic keeps the bucket empty');
+    assert.equal(replay.json.sessionId, opened.json.sessionId);
+  } finally {
+    Date.now = realDateNow;
+  }
+});
+
+test('router construction rejects unclassified authenticated mutation permissions', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    assert.throws(() => createRouter(db, [{
+      method: 'POST',
+      path: '/rate-limit-probe',
+      auth: 'required',
+      csrf: true,
+      permission: 'audit.read',
+      handler: () => ({ status: 200, body: {} }),
+    }]), /unclassified mutation permission/);
+  } finally {
+    db.close();
+  }
+});

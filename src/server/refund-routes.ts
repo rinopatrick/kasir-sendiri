@@ -12,6 +12,7 @@ import type { CreateSalesReturnInput, ReturnCondition, ReturnReasonCategory, Rev
 import { parseQuantityString } from '../lib/exact-values.ts';
 import { exactSqliteBigInt } from '../lib/sqlite-bigint.ts';
 import { ApiError, type RouteContext, type RouteDefinition, type RouteLocationSelector } from './router.ts';
+import { assertNoDuplicateQueryKeys, assertQueryKeys } from './query-validation.ts';
 
 const REASONS: readonly ReturnReasonCategory[] = ['customer_changed_mind', 'defective', 'wrong_item', 'pricing_error', 'expired', 'other'];
 const CONDITIONS: readonly ReturnCondition[] = ['sellable', 'damaged'];
@@ -24,7 +25,9 @@ function allLocationIds(db: DatabaseSync): number[] {
   return (db.prepare('SELECT id FROM locations WHERE id <> 0 ORDER BY id').all() as Array<{ id: number }>).map((row) => Number(row.id));
 }
 function readLocations(db: DatabaseSync, request: RouteContext['request'], a: ActorContext): number[] {
-  const raw = new URL(request.url ?? '/', 'http://localhost').searchParams.get('locationId');
+  const params = new URL(request.url ?? '/', 'http://localhost').searchParams;
+  assertNoDuplicateQueryKeys(params, ['locationId']);
+  const raw = params.get('locationId');
   if (raw !== null && /^\d+$/.test(raw)) return [Number(raw)];
   return allLocationIds(db).filter((locationId) => canAccessLocation(db, a, locationId));
 }
@@ -277,10 +280,6 @@ function handleVerifyClaim(c: RouteContext) {
 function query(c: RouteContext): URLSearchParams {
   return new URL(c.request.url ?? '/', 'http://localhost').searchParams;
 }
-function assertQueryKeys(params: URLSearchParams, allowed: readonly string[]): void {
-  for (const key of params.keys()) if (!allowed.includes(key)) throw new TypeError(`query contains unknown key ${key}`);
-  for (const key of allowed) if (params.getAll(key).length > 1) throw new TypeError(`query key ${key} must not be repeated`);
-}
 function serializeReturnable(read: ReturnType<typeof getReturnableSale>) {
   return {
     sale: read.sale,
@@ -391,7 +390,9 @@ const claimLocationSelector: RouteLocationSelector = ({ db, params }) => {
   return row ? Number(row.location_id) : undefined;
 };
 const returnableLocationSelector: RouteLocationSelector = ({ db, request }) => {
-  const refId = new URL(request.url ?? '/', 'http://localhost').searchParams.get('refId');
+  const params = new URL(request.url ?? '/', 'http://localhost').searchParams;
+  assertNoDuplicateQueryKeys(params, ['refId']);
+  const refId = params.get('refId');
   if (refId === null) return undefined;
   const row = db.prepare('SELECT location_id FROM sale_documents WHERE ref_id = ?').get(refId) as { location_id: number } | undefined;
   return row ? Number(row.location_id) : undefined;

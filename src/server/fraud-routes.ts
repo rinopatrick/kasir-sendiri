@@ -4,6 +4,7 @@ import { listFraudFindingsPage } from '../fraud/read-models.ts';
 import { addFraudFindingReview } from '../fraud/review-service.ts';
 import { runManualFraudScan } from '../fraud/scheduler.ts';
 import { ApiError, type RouteContext, type RouteDefinition } from './router.ts';
+import { assertNoDuplicateQueryKeys } from './query-validation.ts';
 
 function actor(c: RouteContext) {
   if (!c.actor) throw new ApiError(401, 'unauthenticated', 'authentication required');
@@ -76,6 +77,7 @@ export function fraudRoutes(): RouteDefinition[] {
       handler: (c) => {
         try {
           const url = new URL(c.request.url ?? '/', 'http://localhost');
+          assertNoDuplicateQueryKeys(url.searchParams);
           const limitText = url.searchParams.get('limit');
           const limit = limitText === null ? 100 : Number(limitText);
           const cursor = url.searchParams.get('cursor');

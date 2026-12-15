@@ -18,6 +18,7 @@ import {
 } from '../opname/session-service.ts';
 import { exactCurrentStock } from '../opname/stock.ts';
 import { ApiError, type RouteContext, type RouteDefinition, type RouteLocationSelector } from './router.ts';
+import { assertNoDuplicateQueryKeys } from './query-validation.ts';
 
 function actor(c: RouteContext): ActorContext {
   if (!c.actor) throw new ApiError(401, 'unauthenticated', 'authentication required');
@@ -312,7 +313,9 @@ function handlePost(c: RouteContext) {
 }
 
 function query(c: RouteContext): URLSearchParams {
-  return new URL(c.request.url ?? '/', 'http://localhost').searchParams;
+  const params = new URL(c.request.url ?? '/', 'http://localhost').searchParams;
+  assertNoDuplicateQueryKeys(params);
+  return params;
 }
 
 function queryLocation(params: URLSearchParams): number | undefined {
@@ -382,7 +385,9 @@ const sessionLocation: RouteLocationSelector = ({ db, params }) => {
 };
 
 const listLocation: RouteLocationSelector = ({ request }) => {
-  const raw = new URL(request.url ?? '/', 'http://localhost').searchParams.get('locationId');
+  const params = new URL(request.url ?? '/', 'http://localhost').searchParams;
+  assertNoDuplicateQueryKeys(params, ['locationId']);
+  const raw = params.get('locationId');
   return raw !== null && /^[1-9][0-9]*$/.test(raw) ? Number(raw) : undefined;
 };
 

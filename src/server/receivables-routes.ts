@@ -8,9 +8,10 @@ import { getCustomerReceivableExposure, getReceivableDocumentDetail, getReceivab
 import { postReceivablePayment, reverseReceivablePayment, receivablePaymentBackdateApprovalPayload, receivablePaymentReversalApprovalPayload, type PostReceivablePaymentInput, type ReverseReceivablePaymentInput } from '../receivables/receivable-service.ts';
 import { ApiError, type RouteContext, type RouteDefinition, type RouteLocationSelector } from './router.ts';
 import { csvDownload, receivableAgingCsvRows } from './report-csv.ts';
+import { assertNoDuplicateQueryKeys } from './query-validation.ts';
 
 function actor(c:RouteContext):ActorContext{if(!c.actor)throw new ApiError(401,'unauthenticated','authentication required');return c.actor}
-function q(c:RouteContext){return new URL(c.request.url??'/','http://localhost').searchParams}
+function q(c:RouteContext){const params=new URL(c.request.url??'/','http://localhost').searchParams;assertNoDuplicateQueryKeys(params);return params}
 function handle<T>(work:()=>T):T{try{return work()}catch(e){if(e instanceof ApiError)throw e;if(e instanceof Error){if(e.message==='customer not found')throw new ApiError(404,'not_found','customer not found');if(e.message==='receivable document not found'||e.message==='receivable payment not found')throw new ApiError(404,'not_found',e.message);throw new ApiError(400,'validation',e.message.length<160?e.message:'invalid request')}throw e}}
 function num(v:string|null):number|undefined{if(v===null)return undefined;if(!/^\d+$/.test(v))throw new TypeError('originLocationId must be positive integer');return Number(v)}
 const OPEN_ITEMS_PAGE_LIMIT=500;
@@ -132,7 +133,7 @@ const createPaymentLocation:RouteLocationSelector=({body})=>{if(typeof body==='o
 
 const documentLocation:RouteLocationSelector=({db,params})=>{const r=db.prepare('SELECT origin_location_id FROM receivable_documents WHERE id=?').get(params.id) as {origin_location_id:number}|undefined;return r?Number(r.origin_location_id):undefined};
 const paymentLocations:RouteLocationSelector=({db,params})=>{const locations=new Set<number>();const p=db.prepare('SELECT location_id FROM receivable_payment_documents WHERE id=?').get(params.id) as {location_id:number}|undefined;if(p)locations.add(Number(p.location_id));for(const r of db.prepare('SELECT DISTINCT origin_location_id FROM receivable_payment_allocations WHERE payment_document_id=?').all(params.id) as Array<{origin_location_id:number}>)locations.add(Number(r.origin_location_id));return[...locations]};
-const openItemsLocation:RouteLocationSelector=({request})=>{const raw=new URL(request.url??'/','http://localhost').searchParams.get('originLocationId');return raw===null?undefined:num(raw)};
+const openItemsLocation:RouteLocationSelector=({request})=>{const params=new URL(request.url??'/','http://localhost').searchParams;assertNoDuplicateQueryKeys(params,['originLocationId']);const raw=params.get('originLocationId');return raw===null?undefined:num(raw)};
 
 export function receivablesRoutes():RouteDefinition[]{
  return[

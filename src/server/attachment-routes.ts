@@ -8,6 +8,7 @@ import { resolveAttachmentRoot, type AttachmentStorageRoot } from '../attachment
 import { AttachmentError } from '../attachments/types.ts';
 import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { ApiError, type RouteContext, type RouteDefinition } from './router.ts';
+import { assertNoDuplicateQueryKeys } from './query-validation.ts';
 
 const CREATE_BODY_CAP = 4*1024*1024;
 function actor(c:RouteContext):ActorContext{if(c.actor===null)throw new ApiError(401,'unauthenticated','authentication required');return c.actor}
@@ -77,6 +78,7 @@ function reportLocationParam(query:URLSearchParams):number|null{
 }
 function reportLocation({request}:LocationInput):number|null|undefined{
  const query=reportQuery(request);
+ assertNoDuplicateQueryKeys(query,['locationId']);
  const raw=query.get('locationId');
  if(raw!==null&&/^[1-9][0-9]*$/.test(raw)&&Number(raw)<=2147483647)return Number(raw);
  return undefined;
@@ -90,7 +92,7 @@ function reportScope(db:LocationInput['db'],actorUser:ActorContext,explicit:numb
 
 export function attachmentRoutes():RouteDefinition[]{const rateLimitCreate=createRateLimiter();return[
  {method:'POST',path:'/api/attachments',permission:'attachment.create',auth:'required',csrf:true,maxBodyBytes:CREATE_BODY_CAP,bodyTooLargeCode:'attachment_file_too_large',location:createLocation,handler:c=>handle(()=>{rateLimitCreate(c);return{status:201,body:publicCreate(createAttachment(c.db,actor(c),c.body,storage()))}})},
- {method:'GET',path:'/api/attachments',permission:'attachment.read_own',alternativePermissions:['attachment.read'],auth:'required',csrf:false,location:listLocation,handler:c=>handle(()=>{const q=new URL(c.request.url??'/','http://localhost').searchParams;return{items:listAttachments(c.db,actor(c),{...(q.get('objectType')?{objectType:q.get('objectType')!}:{}),...(q.get('objectId')?{objectId:q.get('objectId')!}:{}),...(q.get('purpose')?{purpose:q.get('purpose')!}:{})})}})},
+ {method:'GET',path:'/api/attachments',permission:'attachment.read_own',alternativePermissions:['attachment.read'],auth:'required',csrf:false,location:listLocation,handler:c=>handle(()=>{const q=new URL(c.request.url??'/','http://localhost').searchParams;assertNoDuplicateQueryKeys(q);return{items:listAttachments(c.db,actor(c),{...(q.get('objectType')?{objectType:q.get('objectType')!}:{}),...(q.get('objectId')?{objectId:q.get('objectId')!}:{}),...(q.get('purpose')?{purpose:q.get('purpose')!}:{})})}})},
  {method:'GET',path:'/api/attachments/:id',permission:'attachment.read_own',alternativePermissions:['attachment.read'],auth:'required',csrf:false,location:attachmentLocation,handler:c=>handle(()=>readAttachmentDetail(c.db,actor(c),c.params.id!))},
  {method:'GET',path:'/api/attachments/:id/bytes',permission:'attachment.read_own',alternativePermissions:['attachment.read'],auth:'required',csrf:false,location:attachmentLocation,handler:c=>handle(()=>{const bytes=readAttachmentBytes(c.db,actor(c),c.params.id!,storage());const row=c.db.prepare('SELECT mime_type FROM attachments WHERE id=?').get(c.params.id!) as {mime_type:string};return{binaryBody:bytes,headers:byteHeaders(c.params.id!,row.mime_type)}})},
  {method:'POST',path:'/api/attachments/:id/review',permission:'attachment.review',auth:'required',csrf:true,location:attachmentLocation,handler:c=>handle(()=>reviewAttachment(c.db,actor(c),c.params.id!,c.body))},
@@ -101,6 +103,7 @@ export function attachmentRoutes():RouteDefinition[]{const rateLimitCreate=creat
  // list and that decision is recorded in the implementation report.
  {method:'GET',path:'/api/attachment-reports/payment-evidence',permission:'attachment.read',auth:'required',csrf:false,location:reportLocation,handler:c=>handle(()=>{
   const query=reportQuery(c.request);
+  assertNoDuplicateQueryKeys(query);
   const explicit=reportLocationParam(query);
   const scope=reportScope(c.db,actor(c),explicit);
   const report=paymentEvidenceReport(c.db,{locationIds:scope});

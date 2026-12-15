@@ -25,15 +25,14 @@ async function fixture() {
   return { db, server, port };
 }
 
-function call(
+function callPayload(
   port: number,
   method: string,
   path: string,
-  body?: unknown,
+  payload: string,
   extraHeaders: Record<string, string> = {},
 ): Promise<{ status: number; json: any; headers: IncomingHttpHeaders }> {
   return new Promise((resolve, reject) => {
-    const payload = body === undefined ? '' : JSON.stringify(body);
     const req = request({
       host: '127.0.0.1',
       port,
@@ -46,6 +45,26 @@ function call(
     });
     req.on('error', reject); req.end(payload);
   });
+}
+
+function call(
+  port: number,
+  method: string,
+  path: string,
+  body?: unknown,
+  extraHeaders: Record<string, string> = {},
+): Promise<{ status: number; json: any; headers: IncomingHttpHeaders }> {
+  return callPayload(port, method, path, body === undefined ? '' : JSON.stringify(body), extraHeaders);
+}
+
+function callRaw(
+  port: number,
+  method: string,
+  path: string,
+  payload: string,
+  extraHeaders: Record<string, string> = {},
+): Promise<{ status: number; json: any; headers: IncomingHttpHeaders }> {
+  return callPayload(port, method, path, payload, extraHeaders);
 }
 
 async function close(server: import('node:http').Server): Promise<void> {
@@ -213,13 +232,13 @@ test('sale endpoint posts atomic split payment sale through open drawer session'
   const bootAfterOpen = (await call(port, 'GET', '/api/bootstrap', undefined, auth)).json;
   assert.equal(bootAfterOpen.openDrawerSessions.some((row: { sessionId: number }) => row.sessionId === opened.json.sessionId), true);
   const sale = await call(port, 'POST', '/api/sales', {
-    locationId: 1, cashSessionId: opened.json.sessionId, cashierId: 'kasir-pagi', idempotencyKey: 'sale-api-1',
+    locationId: 1, cashSessionId: opened.json.sessionId, idempotencyKey: 'sale-api-1',
     lines: [{ itemId: 1, qty: 2, unitPrice: 12000 }],
     payments: [{ channelCode: 'cash', amount: 15000 }, { channelCode: 'qris', amount: 10000, bankId: bank.json.id }],
   }, auth);
   assert.equal(sale.status, 201); assert.equal(sale.json.total, 24000); assert.equal(sale.json.totalPaid, 25000); assert.equal(sale.json.change, 1000);
   const underpaid = await call(port, 'POST', '/api/sales', {
-    locationId: 1, cashSessionId: opened.json.sessionId, cashierId: 'kasir-pagi', idempotencyKey: 'sale-api-2',
+    locationId: 1, cashSessionId: opened.json.sessionId, idempotencyKey: 'sale-api-2',
     lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }], payments: [{ channelCode: 'cash', amount: 1000 }],
   }, auth);
   assert.equal(underpaid.status, 400); assert.match(underpaid.json.error, /payment total/i);
@@ -425,6 +444,86 @@ test('closing another user drawer requires drawer.close_other and denial is audi
   const persisted = db.prepare('SELECT closed_by FROM cash_sessions WHERE id = ?').get(opened.json.sessionId) as { closed_by: string };
   assert.equal(persisted.closed_by, ownerUser.id, 'server must persist the authenticated owner as the closer');
   assert.notEqual(closed.json.closedBy, opened.json.cashierId);
+});
+
+test('POST /api/sales rejects unknown top-level keys before posting', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'strict-sale-open' }, auth);
+  assert.equal(opened.status, 201);
+
+  const saleBody = {
+    locationId: 1,
+    cashSessionId: opened.json.sessionId,
+    idempotencyKey: 'strict-sale-control',
+    lines: [{ itemId: 1, qtyExact: '1', unitPriceMinor: '1200000' }],
+    payments: [{ channelCode: 'cash', amountMinor: '1200000' }],
+  };
+  const control = await call(port, 'POST', '/api/sales', saleBody, auth);
+  assert.equal(control.status, 201);
+
+  const malicious = await call(port, 'POST', '/api/sales', {
+    ...saleBody,
+    idempotencyKey: 'strict-sale-unknown-keys',
+    unexpectedField: true,
+    actorId: 'evil',
+    roles: ['owner'],
+  }, auth);
+  assert.equal(malicious.status, 400);
+  assert.equal(malicious.json.code, 'validation');
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 1);
+});
+
+test('POST /api/sales rejects duplicate JSON keys at the parser boundary', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'duplicate-json-open' }, auth);
+  assert.equal(opened.status, 201);
+
+  const rawBody = `{
+    "locationId": 1,
+    "locationId": 2,
+    "cashSessionId": ${opened.json.sessionId},
+    "idempotencyKey": "duplicate-json-sale",
+    "lines": [{ "itemId": 1, "qtyExact": "1", "unitPriceMinor": "1200000" }],
+    "payments": [{ "channelCode": "cash", "amountMinor": "1200000" }]
+  }`;
+  const response = await callRaw(port, 'POST', '/api/sales', rawBody, auth);
+  assert.equal(response.status, 400);
+  assert.equal(response.json.code, 'invalid_request');
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
+});
+
+test('POST /api/sales rejects unknown nested sale input keys before posting', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'strict-nested-sale-open' }, auth);
+  assert.equal(opened.status, 201);
+
+  const saleBody = {
+    locationId: 1,
+    cashSessionId: opened.json.sessionId,
+    idempotencyKey: 'strict-nested-sale-control',
+    lines: [{ itemId: 1, qty: 1, unitPrice: 12000 }],
+    payments: [{ channelCode: 'cash', amount: 12000 }],
+  };
+  const control = await call(port, 'POST', '/api/sales', saleBody, auth);
+  assert.equal(control.status, 201);
+
+  const attempts: Array<[string, Record<string, unknown>]> = [
+    ['line', { ...saleBody, idempotencyKey: 'strict-nested-sale-line', lines: [{ ...saleBody.lines[0], unexpectedField: true }] }],
+    ['payment', { ...saleBody, idempotencyKey: 'strict-nested-sale-payment', payments: [{ ...saleBody.payments[0], unexpectedField: true }] }],
+    ['credit', { ...saleBody, idempotencyKey: 'strict-nested-sale-credit', credit: { customerId: 'customer', unexpectedField: true } }],
+  ];
+  for (const [label, body] of attempts) {
+    const response = await call(port, 'POST', '/api/sales', body, auth);
+    assert.equal(response.status, 400, label);
+    assert.equal(response.json.code, 'validation', label);
+  }
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 1);
 });
 
 test('sale price override uses exact capability and writes authorization denial audit', async (t) => {

@@ -1591,6 +1591,22 @@ function assertSaleKeys(record: Record<string, unknown>, allowed: readonly strin
   }
 }
 
+const SALE_REQUEST_KEYS = ['locationId', 'cashSessionId', 'idempotencyKey', 'lines', 'payments', 'credit', 'approval', 'overrideReason'] as const;
+const SALE_LINE_KEYS = ['itemId', 'qty', 'qtyExact', 'unitPrice', 'unitPriceMinor', 'discountPercent', 'discountPercentExact'] as const;
+const SALE_PAYMENT_KEYS = ['channelCode', 'amount', 'amountMinor', 'bankId', 'customerId'] as const;
+const SALE_CREDIT_KEYS = ['customerId', 'dueDate', 'dueDateOverrideReason', 'approvalId', 'approvalCode'] as const;
+
+function assertSaleInputKeys(body: Record<string, unknown>): void {
+  assertSaleKeys(body, SALE_REQUEST_KEYS, 'request body');
+  if (Array.isArray(body.lines)) {
+    body.lines.forEach((line, index) => assertSaleKeys(assertSaleObject(line, `lines[${index}]`), SALE_LINE_KEYS, `lines[${index}]`));
+  }
+  if (Array.isArray(body.payments)) {
+    body.payments.forEach((payment, index) => assertSaleKeys(assertSaleObject(payment, `payments[${index}]`), SALE_PAYMENT_KEYS, `payments[${index}]`));
+  }
+  if (body.credit !== undefined) assertSaleKeys(assertSaleObject(body.credit, 'credit'), SALE_CREDIT_KEYS, 'credit');
+}
+
 function legacyMoneyExact(value: unknown, label: string) {
   if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError(`${label} legacy value must be number`);
   return moneyMinorFromExactDecimal(parseExactDecimal(value));
@@ -1810,6 +1826,7 @@ function handleSale(context: RouteContext): { status: number; body: unknown } {
   const actor = requireActor(context);
   const body = asRecord(context.body);
   try {
+    assertSaleInputKeys(body);
     if (!Array.isArray(body.lines) || !Array.isArray(body.payments)) throw new TypeError('lines and payments must be arrays');
     const locationId = num(body, 'locationId');
     const common = {

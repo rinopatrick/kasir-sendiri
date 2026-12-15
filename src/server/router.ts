@@ -149,6 +149,9 @@ function assertValidRoute(route: RouteDefinition, seen: Set<string>): void {
   if (route.auth === 'required' && (route.permission === undefined || !PERMISSION_KEY_SET.has(route.permission))) {
     throw new TypeError(`invalid route permission: ${String(route.permission)}`);
   }
+  if (route.auth === 'required' && route.method !== 'GET' && mutationPermissionClass(route.permission!) === null) {
+    throw new TypeError(`unclassified mutation permission: ${route.permission}`);
+  }
   if (route.alternativePermissions !== undefined) {
     if (route.auth !== 'required') throw new TypeError('public routes cannot declare alternative permissions');
     if (!Array.isArray(route.alternativePermissions)) throw new TypeError('route alternative permissions must be an array');
@@ -597,6 +600,217 @@ function sendError(response: ServerResponse, error: unknown, transport: AuditNet
   writeJson(response, 500, errorPayload(new ApiError(500, 'internal_error', 'internal server error')), undefined, [], transport);
 }
 
+// Mutation throttling is deliberately process-local and bounded: KasirSendiri runs as
+// one local POS server process, and restart-resetting both quota and replay memory is
+// coherent for that deployment model. The replay cache below is not domain idempotency;
+// it only recognizes exactly equivalent parsed JSON payloads carrying the same idempotency key.
+type MutationPermissionClass = 'financial' | 'operational' | 'administrative';
+
+interface MutationRateLimitRule {
+  sustainedPerMinute: number;
+  burstTokens: number;
+}
+
+const MUTATION_RATE_LIMIT_WINDOW_MS = 60_000;
+const MUTATION_RATE_LIMIT_MAX_BUCKETS = 4096;
+const MUTATION_REPLAY_MAX_ENTRIES = 8192;
+const MUTATION_REPLAY_SWEEP_INTERVAL_MS = 1000;
+const MUTATION_RATE_LIMIT_RULES: Readonly<Record<MutationPermissionClass, MutationRateLimitRule>> = Object.freeze({
+  financial: Object.freeze({ sustainedPerMinute: 60, burstTokens: 20 }),
+  operational: Object.freeze({ sustainedPerMinute: 120, burstTokens: 30 }),
+  administrative: Object.freeze({ sustainedPerMinute: 30, burstTokens: 8 }),
+});
+
+function mutationPermissionClass(permission: string): MutationPermissionClass | null {
+  if (
+    permission.startsWith('sale.')
+    || permission.startsWith('sales_return.')
+    || permission.startsWith('drawer.')
+    || permission.startsWith('payment.')
+    || permission.startsWith('piutang.payment.')
+    || permission === 'piutang.opening.import'
+    || permission === 'piutang.followup.create'
+    || permission.startsWith('accounting.')
+    || permission.startsWith('customer.credit')
+    || permission === 'customer.merge.write'
+  ) return 'financial';
+  if (
+    permission.startsWith('inventory.')
+    || permission.startsWith('attachment.')
+    || permission === 'customer.write'
+    || permission === 'customer.inline_create'
+    || permission.startsWith('piutang.reminder.')
+    || permission.startsWith('auth.')
+    || permission.startsWith('backup.')
+    || permission.startsWith('fraud.')
+  ) return 'operational';
+  if (permission.startsWith('approval.')) return 'administrative';
+  return null;
+}
+
+interface MutationRateBucket {
+  tokens: number;
+  updatedAtMs: number;
+}
+
+interface MutationRateLimitDecision {
+  allowed: boolean;
+  retryAfterSeconds?: number;
+}
+
+interface MutationRateLimiter {
+  consume(userId: string, permissionClass: MutationPermissionClass, nowMs: number): MutationRateLimitDecision;
+}
+
+function createMutationRateLimiter(): MutationRateLimiter {
+  const buckets = new Map<string, MutationRateBucket>();
+
+  const evictForNewBucket = (nowMs: number): void => {
+    if (buckets.size < MUTATION_RATE_LIMIT_MAX_BUCKETS) return;
+    for (const [key, bucket] of buckets) {
+      if (nowMs - bucket.updatedAtMs >= MUTATION_RATE_LIMIT_WINDOW_MS) buckets.delete(key);
+    }
+    if (buckets.size < MUTATION_RATE_LIMIT_MAX_BUCKETS) return;
+    let oldestKey: string | null = null;
+    let oldestUpdatedAtMs = Number.POSITIVE_INFINITY;
+    for (const [key, bucket] of buckets) {
+      if (bucket.updatedAtMs < oldestUpdatedAtMs) {
+        oldestKey = key;
+        oldestUpdatedAtMs = bucket.updatedAtMs;
+      }
+    }
+    if (oldestKey !== null) buckets.delete(oldestKey);
+  };
+
+  return {
+    consume(userId, permissionClass, nowMs) {
+      const rule = MUTATION_RATE_LIMIT_RULES[permissionClass];
+      const key = `${userId}|${permissionClass}`;
+      let bucket = buckets.get(key);
+      if (bucket === undefined) {
+        evictForNewBucket(nowMs);
+        bucket = { tokens: rule.burstTokens, updatedAtMs: nowMs };
+        buckets.set(key, bucket);
+      }
+      const elapsedMs = Math.max(0, nowMs - bucket.updatedAtMs);
+      bucket.tokens = Math.min(rule.burstTokens, bucket.tokens + elapsedMs * (rule.sustainedPerMinute / MUTATION_RATE_LIMIT_WINDOW_MS));
+      bucket.updatedAtMs = nowMs;
+      if (bucket.tokens < 1) {
+        const refillTokensPerMs = rule.sustainedPerMinute / MUTATION_RATE_LIMIT_WINDOW_MS;
+        return {
+          allowed: false,
+          retryAfterSeconds: Math.max(1, Math.ceil((1 - bucket.tokens) / refillTokensPerMs / 1000)),
+        };
+      }
+      bucket.tokens -= 1;
+      return { allowed: true };
+    },
+  };
+}
+
+function stableMutationJson(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map((item) => stableMutationJson(item)).join(',')}]`;
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableMutationJson(record[key])}`).join(',')}}`;
+}
+
+interface MutationReplayEntry {
+  bodyHash: string;
+  committed: boolean;
+  expiresAtMs: number;
+}
+
+interface MutationReplayLease {
+  key: string;
+  bodyHash: string;
+  replay: boolean;
+  tracked: boolean;
+}
+
+interface MutationReplayTracker {
+  begin(input: {
+    actorUserId: string;
+    method: string;
+    routePath: string;
+    params: Readonly<Record<string, string>>;
+    body: unknown;
+    nowMs: number;
+  }): MutationReplayLease | null;
+  finish(lease: MutationReplayLease | null, successful: boolean, nowMs: number): void;
+}
+
+function createMutationReplayTracker(): MutationReplayTracker {
+  // Successful exact mutations remain recognizable until bounded capacity eviction,
+  // not merely for one refill window; otherwise continuous legitimate traffic could
+  // keep a bucket empty and lock out an old retry. In-flight duplicates are treated
+  // as the same retry because business mutations in this router are key-idempotent;
+  // failed first attempts are removed before they can create a lasting exemption.
+  const entries = new Map<string, MutationReplayEntry>();
+  let lastSweepMs = Number.NEGATIVE_INFINITY;
+
+  const sweep = (nowMs: number): void => {
+    if (nowMs - lastSweepMs < MUTATION_REPLAY_SWEEP_INTERVAL_MS) return;
+    lastSweepMs = nowMs;
+    for (const [key, entry] of entries) {
+      if (!entry.committed && entry.expiresAtMs <= nowMs) entries.delete(key);
+    }
+  };
+
+  const evictForNewEntry = (): void => {
+    if (entries.size < MUTATION_REPLAY_MAX_ENTRIES) return;
+    let oldestKey: string | null = null;
+    let oldestExpiry = Number.POSITIVE_INFINITY;
+    for (const [key, entry] of entries) {
+      if (entry.expiresAtMs < oldestExpiry) {
+        oldestKey = key;
+        oldestExpiry = entry.expiresAtMs;
+      }
+    }
+    if (oldestKey === null) oldestKey = entries.keys().next().value ?? null;
+    if (oldestKey !== null) entries.delete(oldestKey);
+  };
+
+  return {
+    begin({ actorUserId, method, routePath, params, body, nowMs }) {
+      if (typeof body !== 'object' || body === null || Array.isArray(body)) return null;
+      const idempotencyKey = (body as Record<string, unknown>).idempotencyKey;
+      if (typeof idempotencyKey !== 'string' || idempotencyKey.trim() === '' || idempotencyKey.length > 512) return null;
+      sweep(nowMs);
+      const bodyHash = sha256Hex(stableMutationJson(body));
+      const scope = `${method}\0${routePath}\0${stableMutationJson(params)}`;
+      const key = sha256Hex(`${actorUserId}\0${scope}\0${idempotencyKey}`);
+      const existing = entries.get(key);
+      if (existing !== undefined) {
+        if (!existing.committed && existing.expiresAtMs <= nowMs) {
+          entries.delete(key);
+        } else if (existing.bodyHash === bodyHash) {
+          return { key, bodyHash, replay: true, tracked: false };
+        }
+      }
+      const current = entries.get(key);
+      if (current !== undefined) return { key, bodyHash, replay: false, tracked: false };
+      evictForNewEntry();
+      entries.set(key, { bodyHash, committed: false, expiresAtMs: nowMs + MUTATION_RATE_LIMIT_WINDOW_MS });
+      return { key, bodyHash, replay: false, tracked: true };
+    },
+    finish(lease, successful, nowMs) {
+      if (lease === null) return;
+      if (successful) {
+        const existing = entries.get(lease.key);
+        if (existing === undefined || existing.bodyHash === lease.bodyHash) {
+          entries.set(lease.key, { bodyHash: lease.bodyHash, committed: true, expiresAtMs: Number.POSITIVE_INFINITY });
+        }
+        return;
+      }
+      const existing = entries.get(lease.key);
+      if (lease.tracked && existing !== undefined && !existing.committed && existing.bodyHash === lease.bodyHash) {
+        entries.delete(lease.key);
+      }
+    },
+  };
+}
+
 /**
  * Creates the default-deny HTTP router. Authentication, effective permission
  * authorization, CSRF validation, cookie parsing, body limits, and network
@@ -607,6 +821,8 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
   const compiledRoutes = compileRoutes(routes);
   const trustedProxyIPs = validateTrustedProxyIPs(options.trustedProxyIPs ?? []);
   const unauthenticatedAuditLimiter = createUnauthenticatedAuditLimiter();
+  const mutationRateLimiter = createMutationRateLimiter();
+  const mutationReplayTracker = createMutationReplayTracker();
   return createServer((request, response) => {
     const networkContext = networkContextForRequest(request);
     void (async () => {
@@ -631,6 +847,7 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
       const deviceSecret = cookies.get(DEVICE_COOKIE) ?? null;
       const isRemote = networkContext.isLoopback !== true;
       let actor: ActorContext | null = null;
+      let mutationReplayLease: MutationReplayLease | null = null;
 
       if (route.auth === 'required') {
         if (sessionToken === null || deviceSecret === null) {
@@ -735,20 +952,49 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
           });
           throw new ApiError(403, 'forbidden', 'access denied');
         }
+
+        const mutationClass = route.method === 'GET' ? null : mutationPermissionClass(route.permission!);
+        if (mutationClass !== null) {
+          const nowMs = Date.now();
+          mutationReplayLease = mutationReplayTracker.begin({
+            actorUserId: actor!.userId,
+            method: route.method,
+            routePath: route.path,
+            params,
+            body,
+            nowMs,
+          });
+          if (mutationReplayLease?.replay !== true) {
+            const decision = mutationRateLimiter.consume(actor!.userId, mutationClass, nowMs);
+            if (!decision.allowed) {
+              mutationReplayTracker.finish(mutationReplayLease, false, nowMs);
+              throw new ApiError(429, 'mutation_rate_limited', 'mutation rate limit exceeded', {
+                retryAfterSeconds: decision.retryAfterSeconds,
+              });
+            }
+          }
+        }
       }
 
-      const result = normalizeHandlerResult(await route.handler({
-        db,
-        request,
-        body,
-        params: Object.freeze(params),
-        cookies,
-        actor,
-        networkContext,
-        isRemote,
-        sessionToken,
-        deviceSecret,
-      }));
+      let result: ReturnType<typeof normalizeHandlerResult>;
+      try {
+        result = normalizeHandlerResult(await route.handler({
+          db,
+          request,
+          body,
+          params: Object.freeze(params),
+          cookies,
+          actor,
+          networkContext,
+          isRemote,
+          sessionToken,
+          deviceSecret,
+        }));
+      } catch (error) {
+        mutationReplayTracker.finish(mutationReplayLease, false, Date.now());
+        throw error;
+      }
+      mutationReplayTracker.finish(mutationReplayLease, result.status >= 200 && result.status < 300, Date.now());
       const serializedCookies = (result.cookies ?? []).map((cookie) => serializeCookie(cookie, networkContext.transport));
       if (result.binaryBody !== undefined) writeBinary(response, result.status, result.binaryBody, result.headers, serializedCookies, networkContext.transport);
       else writeJson(response, result.status, result.body, result.headers, serializedCookies, networkContext.transport);

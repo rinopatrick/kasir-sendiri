@@ -176,4 +176,82 @@ Fraud detection bukan interceptor sinkron yang memblokir sale. Pada exact sale, 
 
 Karena evidence lama bisa hilang pada data legacy, coverage scan harus dibaca sebelum mengartikan “tidak ada finding” sebagai bersih.
 
+## 4. Schema versioning: main v1–v24 vs exact-money 9xx
+
+### 4.1 Main schema stream
+
+`SCHEMA_VERSION` di `src/db/schema.ts` adalah **24**. `applyMigrations(db)` tanpa target berhenti di v24. Runtime startup memanggilnya hanya bila database masih di jalur base/non-exact; migration berjalan dalam satu transaction, foreign-key check wajib bersih, lalu `PRAGMA user_version` diset ke target.
+
+Ringkasan owner per versi:
+
+| Versi | Isi utama yang terverifikasi |
+|---|---|
+| v1 | `locations`, `items`, ledger `movements`, view `movement_stock`, trigger no-update/no-delete movement. |
+| v2 | rebuild `movements_v2` menjadi ledger transfer/adjust yang lebih kaya. |
+| v3 | `actor_id`, reversal linkage, dan tabel idempotency `posting_requests`. |
+| v4 | kode lokasi. |
+| v5 | bank/payment channel, cash sessions, `sale_documents`, `payment_allocations`, trigger immutable untuk dokumen/alokasi. |
+| v6 | auth users/roles/sessions/devices/credentials, approvals, policy, audit substrate. |
+| v7 | accounting chart/rules/counterparty/journal entries/lines, settlement/drawer/opening-balance tables. |
+| v8 | accounting cutover hardening untuk system accounts/manual posting. |
+| v9 | guard bundle-out. |
+| v10 | receivable reminder config/recipient/delivery/run/outbox. |
+| v11 | backup inventory/continuity/attachment artifact substrate. |
+| v12 | opening-balance rules. |
+| v13 | customer credit master/policy/hold/evaluation/merge substrate. |
+| v14 | receivable documents/payments/allocations dan sale rules v2 untuk piutang. |
+| v15 | attachment blobs/documents/links/events. |
+| v16 | stock opname sessions/lines/count/review/adjustment/reversal evidence. |
+| v17 | sales return/refund claim/line/allocation/reversal substrate. |
+| v18 | fraud policy/evidence/scan/finding/review/checkpoint substrate. |
+| v19 | backup protected-package/key/copy/restore/retention substrate. |
+| v20 | `stock_balance_projection` trigger dari insert movement. |
+| v21 | **sengaja tidak dipakai**: komentar di schema menyatakan lane piutang-pagination tidak membutuhkan migration. Jangan “memperbaiki” gap ini dengan mengisi v21 belakangan. |
+| v22 | catalog hygiene. |
+| v23 | report aggregation projection/index. |
+| v24 | receivables outstanding projection. |
+
+Main stream tetap contiguous 1→24 meskipun v21 no-op. Migration baru produk biasa harus memakai nomor main berikutnya dan tetap masuk lewat `schema.ts`; jangan menaruhnya di 9xx.
+
+### 4.2 Exact-money lane-local 901–905
+
+Exact-money bukan “v25” dan bukan migration otomatis. Slice EM-6 sampai EM-10 memakai target lane-local:
+
+| Schema | Slice | State/kemampuan |
+|---|---|---|
+| 901 | EM-6 | staging dan conversion evidence/report untuk inventory/sale/payment/cash-session numeric legacy. |
+| 902 | EM-7 | core exact-storage conversion/rebuild. |
+| 903 | EM-8 | customer-credit/policy/approval exact conversion dengan mapping certified. |
+| 904 | EM-9 | control DDL activation lane; setelah activation sah, exact authority aktif dan write dual-shape (`price` + `price_minor`, `qty` + `qty_scaled`, dst.). |
+| 905 | EM-10 | retirement-control lane; setelah retirement execution sah, legacy numeric columns/view staging dipensiunkan dan exact-only menjadi authority. |
+
+`validateTypeScriptMigrationSteps` memberi target `>=901` aturan khusus: bila current version masih di bawah 901, base lane dihitung sebagai **900** dan step TypeScript harus contiguous 901,902,... sampai target. Angka 900 adalah sentinel/batas aritmatika lane di kode migrasi, bukan schema produksi yang pernah valid. Mekanisme ini membuat lane exact terpisah dari main stream.
+
+Kenapa dual-numbering ada:
+
+1. main schema v1–v24 adalah upgrade base yang boleh berjalan saat startup;
+2. exact-money D7 melarang automatic on-boot migration: slice harus explicit owner-triggered maintenance window, writer lain berhenti, satu writer SQLite, rehearsal dua proses, backup/drill evidence sah;
+3. lane local harus dapat bergerak serial tanpa berebut nomor v25+ dengan lane produk lain; ADR 0017 menyatakan nomor lane-local non-final dan final numbering dikunci saat integrasi ke main;
+4. runtime perlu membedakan state maintenance exact dari schema produk biasa agar startup POS fail-closed, bukan diam-diam berjalan di schema setengah jadi.
+
+### 4.3 Arti “dormant capability”
+
+“Dormant” berarti struktur/control row exact-money sudah ada tetapi **belum menjadi authority operasional**. Contohnya:
+
+- pada EM-9, control DDL/report/activation state dapat ada sebelum exact authority diaktifkan;
+- pada EM-10, retirement control/report dapat ada dengan status `dormant` sebelum eksekusi retirement yang sah;
+- activation/retirement hanya sah bila precondition artifact, backup/restore drill evidence, execution window, owner approval, report hash chain, dan provenance/database anchor konsisten;
+- report migration/activation/retirement immutable.
+
+Runtime `schema-contract` membagi state secara kasar:
+
+- v24 tanpa exact-money authority tables = base schema valid;
+- 901–903 = quiet-window conversion states yang **belum** operational;
+- 904 hanya operational bila activation evidence koheren dan dual-write shape terlihat;
+- 905 hanya operational bila retirement evidence koheren dan exact-only shape terlihat;
+- dormant/missing/incomplete/inconsistent markers menyebabkan startup operasional ditolak fail-closed.
+
+Rollback lane ini bukan reverse SQL downgrade. ADR 0017/D8 menerima rollback hanya lewat backup/restore dengan precondition lengkap karena immutable evidence tidak boleh “diedit balik”.
+
+
 

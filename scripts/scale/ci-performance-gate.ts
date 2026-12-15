@@ -2,6 +2,7 @@ import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { assertLocalWorkingPath } from '../../src/lib/local-paths.ts';
 import { PRODUCTION_SCALE_PROFILE, type ScaleSeedProfile } from './seed-production-scale.ts';
 import { runScaleRehearsal, type ScaleRehearsalOptions, type ScaleRehearsalReport } from './rehearse-production-scale.ts';
 
@@ -113,7 +114,7 @@ export interface RunCiPerformanceGateOptions {
 }
 
 export async function runCiPerformanceGate(options: RunCiPerformanceGateOptions): Promise<CiPerformanceGateReport> {
-  const artifactRoot = resolve(options.artifactRoot);
+  const artifactRoot = assertLocalWorkingPath(options.artifactRoot, { noun: 'performance artifact' });
   mkdirSync(artifactRoot, { recursive: true });
   const benchmarkIterations = options.benchmarkIterations ?? 7;
   const runRehearsal = options.runRehearsal ?? runScaleRehearsal;

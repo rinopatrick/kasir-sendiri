@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../../src/db/schema.ts';
 import { bootstrapOwner } from '../../src/identity/bootstrap.ts';
@@ -13,6 +13,7 @@ import { decideApproval, requestApproval } from '../../src/identity/approvals.ts
 import { registerBackupPublicKey } from '../../src/backup/key-management.ts';
 import { configureBackupCatalog } from '../../src/backup/catalog.ts';
 import { createEd25519Signer } from '../../src/backup/signing.ts';
+import { assertLocalWorkingPath } from '../../src/lib/local-paths.ts';
 import type { ActorContext } from '../../src/identity/types.ts';
 import { buildItemSkuLookup, findItemByScan } from '../../src/client/screens/kasir-model.ts';
 import { ensureScaleLocations, seedProductionScale, PRODUCTION_SCALE_PROFILE, type ScaleSeedProfile, type ScaleSeedResult } from './seed-production-scale.ts';
@@ -324,7 +325,7 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
   const memoryRounds = options.memoryRounds ?? 12;
   const backupDrill = options.backupDrill ?? true;
   const writeRehearsal = options.writeRehearsal ?? true;
-  const artifactRoot = resolve(options.artifactRoot);
+  const artifactRoot = assertLocalWorkingPath(options.artifactRoot, { noun: 'scale rehearsal artifact' });
   mkdirSync(artifactRoot, { recursive: true });
   const backupRoot = join(artifactRoot, 'backups');
   process.env.KASIR_BACKUP_ROOT = backupRoot;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join, relative } from 'node:path';
 import { CI_CRITICAL_PERFORMANCE_BUDGETS, CI_SCALE_PROFILE, evaluatePerformanceBudgets, runCiPerformanceGate } from '../scripts/scale/ci-performance-gate.ts';
@@ -98,7 +98,9 @@ test('ci performance gate writes a pass report from rehearsal benchmarks', async
 });
 
 test('ci performance gate resolves a relative artifact root before entering the scale rehearsal', async (t) => {
-  const artifactRoot = mkdtempSync(join(process.cwd(), '.ci-perf-gate-test-'));
+  const artifactParent = join(process.cwd(), 'artifacts');
+  mkdirSync(artifactParent, { recursive: true });
+  const artifactRoot = mkdtempSync(join(artifactParent, 'ci-perf-gate-test-'));
   t.after(() => rmSync(artifactRoot, { recursive: true, force: true }));
   const relativeArtifactRoot = relative(process.cwd(), artifactRoot);
   assert.equal(isAbsolute(relativeArtifactRoot), false, 'test fixture must exercise a relative artifact root');
@@ -138,6 +140,23 @@ test('ci performance gate resolves a relative artifact root before entering the 
   assert.equal(isAbsolute(rehearsalArtifactRoot ?? ''), true);
   assert.equal(report.scaleRehearsalReportPath, join(expectedArtifactRoot, 'scale-rehearsal-report.json'));
   assert.equal(isAbsolute(report.scaleRehearsalReportPath), true);
+});
+
+test('ci performance gate rejects an empty artifact root before entering the scale rehearsal', async () => {
+  let rehearsalStarted = false;
+
+  await assert.rejects(
+    runCiPerformanceGate({
+      artifactRoot: '',
+      benchmarkIterations: 1,
+      runRehearsal: async () => {
+        rehearsalStarted = true;
+        throw new Error('rehearsal should not start');
+      },
+    }),
+    /performance artifact path must be a non-empty local path without NUL/,
+  );
+  assert.equal(rehearsalStarted, false);
 });
 
 test('ci performance gate returns a failing report instead of throwing when budgets are exceeded', async (t) => {

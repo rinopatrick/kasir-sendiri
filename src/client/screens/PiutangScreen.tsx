@@ -224,19 +224,11 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
     }
   }
 
-  function prepareManualWhatsAppFollowUp(item: ReminderDigest['items'][number], channel: 'deep-link' | 'copy'): void {
-    const action = reminderWhatsAppAction(item);
-    if (action === null) return;
-    setFollowupDraft({
-      invoiceId: item.invoiceId,
-      outcome: 'other',
-      promiseDate: '',
-      note: `Pengingat WhatsApp manual disiapkan untuk ${action.contactLabel}. Catat outcome akhir setelah pelanggan merespons.`,
-    });
+  function announceManualWhatsApp(channel: 'deep-link' | 'copy'): void {
     setError(null);
     setSuccess(channel === 'deep-link'
-      ? 'WhatsApp manual disiapkan; pengiriman tetap dilakukan staf di aplikasi WhatsApp, lalu outcome dapat dicatat di form tindak lanjut.'
-      : 'Pesan WhatsApp disalin; pengiriman tetap manual, lalu outcome dapat dicatat di form tindak lanjut.');
+      ? 'WhatsApp manual disiapkan; pengiriman tetap dilakukan staf di aplikasi WhatsApp.'
+      : 'Pesan WhatsApp disalin; pengiriman tetap manual di aplikasi WhatsApp.');
   }
 
   async function recordManualWhatsAppSent(item: ReminderDigest['items'][number]): Promise<void> {
@@ -263,7 +255,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
     if (action === null) return;
     try {
       await navigator.clipboard.writeText(action.message);
-      prepareManualWhatsAppFollowUp(item, 'copy');
+      announceManualWhatsApp('copy');
     } catch {
       setError('Pesan belum tersalin. Izinkan akses clipboard browser lalu coba lagi.');
       setSuccess(null);
@@ -332,10 +324,10 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
               <td>{whatsappAction === null ? 'Tidak ada' : <>{whatsappAction.contactLabel}<br /><span>{whatsappAction.normalized.e164}</span></>}</td>
               <td>{bucketLabel(item.bucket)}</td><td>{dateId(item.dueDate)}</td><td className="num">{rupiahAccountingMinor(item.outstandingAmountMinor)}</td><td>{item.status}</td>
               <td>{whatsappAction === null
-                ? <span className="field-help">Nomor WA belum valid</span>
+                ? <span className="field-help">Nomor WhatsApp belum valid</span>
                 : <span className="admin-inline-actions">
-                    <a className="button-link" href={whatsappAction.deepLink} target="_blank" rel="noreferrer" onClick={() => prepareManualWhatsAppFollowUp(item, 'deep-link')}>WhatsApp</a>
-                    <button type="button" className="secondary-action" disabled={busy} onClick={() => { void copyWhatsAppMessage(item); }}>Copy pesan</button>
+                    <a className="button-link" href={whatsappAction.deepLink} target="_blank" rel="noreferrer" onClick={() => announceManualWhatsApp('deep-link')}>WhatsApp</a>
+                    <button type="button" className="secondary-action" disabled={busy} onClick={() => { void copyWhatsAppMessage(item); }}>Salin pesan</button>
                     {capabilities.canFollowUp && <button type="button" className="secondary-action" disabled={busy} onClick={() => { void recordManualWhatsAppSent(item); }}>Catat WA terkirim</button>}
                   </span>}</td>
             </tr>;

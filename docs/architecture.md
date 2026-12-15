@@ -42,7 +42,7 @@ KasirSendiri adalah POS/kasir milik toko dengan SQLite lokal sebagai database ca
 3. menolak path remote/relatif/symlink indirection dan menjalankan writability probe;
 4. menolak first-run berbahaya bila ada sidecar SQLite tanpa database utama;
 5. membuka database dengan process lock eksklusif;
-6. menjalankan base migration bila schema masih di jalur base/non-exact;
+6. menjalankan base migration bila schema bukan lane exact-money yang dikenali;
 7. mengklasifikasi schema coherence dan menolak state exact-money yang incomplete/incoherent untuk traffic operasional;
 8. mewajibkan SQLite WAL dan `synchronous=FULL` sebelum server menerima traffic.
 
@@ -71,14 +71,14 @@ server/index/http/router
 | `src/posting.ts` | Inventory posting ledger: purchase/sale/transfer/adjust/reversal, idempotency `posting_requests`, nested transaction, stock availability, cost floor, reversal-only correction. | `postPurchase`, `postSale`, `postTransfer`, `postAdjust`, `postReversal`, `executePosting`, `transacted` | `movements`, accounting inventory posting, fraud audit evidence, identity actor/audit. |
 | `src/payments.ts` | Dokumen sale multi-line/multi-tender, drawer sessions, bank/channel admin, exact-vs-legacy transitional sale authority, credit sale orchestration. | `postSaleDocument`, `openDrawerSession`, `closeDrawerSession` | `posting`, `accounting/sale-posting`, `customer-credit`, `receivables`, fraud evidence writer. |
 | `src/transfers.ts` | Domain service instant transfer stok dan read list transfer. | `postInstantTransfer`, `listTransfers` | `posting.postTransfer`. |
-| `src/read-models.ts` | Read model operasional stok/item/transfer/kartu stok dengan exact response shaping. | handler `/api/bootstrap`, stock/transfer endpoints | SQLite read queries, exact formatting. |
+| `src/read-models.ts` | Read model operasional lokasi/item/stock summary/kartu stok/movement item dengan exact response shaping. | `getLocations`, `getItems`, `getStockSummary`, `getStockCard`, `getItemMovements` | SQLite read queries, exact formatting; dipanggil handler bootstrap/stock. |
 | `src/accounting/` | Double-entry journal, chart of accounts, posting-rule mapping, custody channel, sale/purchase/transfer/adjustment journal adapters, cutover/opening balance, drawer reconciliation, laporan. | `journal-service.postBusinessDocument`, `sale-posting.postSaleAccountingJournal`, `posting-rules.build*` | Dipanggil domain writers; journal immutable di schema. |
 | `src/identity/` | User/role/permission/location scope, credentials, sessions/devices, bootstrap owner, approvals, policy rules, audit append/redaction/read/export. | `authorization.requireCapability`, `session-service.resolveSession`, `approvals.consumeApproval`, `audit.writeAuditEvent` | `lib`; dipakai hampir semua domain. |
 | `src/customer-credit/` | Customer master/type/tier/contact, credit policy resolution/evaluation, manual hold, duplicate/merge. | `service.evaluateCustomerCreditForPosting`, `service.resolveCustomerCreditDueDateForPosting` | Dipakai sale credit; admin route sendiri. |
 | `src/receivables/` | Piutang/AR: sale-credit seam, invoice/open item, payment + allocation, reversal, exposure/opening balance/read models. | `sale-credit.postExactSaleDocument`, `receivable-service`, `payment-journal` | `payments`, `posting`, accounting, customer-credit. |
-| `src/receivable-reminders/` | Digest dan pengiriman reminder piutang (in-app/Telegram), snooze/follow-up/outbox/run evidence. | `engine.buildDigest`, `service`, `cli.ts` | read model open-items, identity actor, runtime paths. |
+| `src/receivable-reminders/` | Digest dan outbox reminder piutang, snooze/follow-up/run evidence. Delivery aktif adalah Telegram; service saat ini menolak recipient `in_app` sebagai deferred karena digest in-app V1 bersifat permission-based. | `engine.buildDigest`, `service`, `cli.ts` | read model open-items, identity actor, runtime paths. |
 | `src/opname/` | Stock opname: session lifecycle, count observations, review/recount, conflict guard, posting adjustment + reversal evidence. | `session-service`, `posting-service.postOpnameSession` | `posting`, accounting inventory posting, approvals/audit. |
-| `src/sales-returns/` | Return/refund anchored ke sale asal, exact math, returnable logic, refund allocation/claim, reversal khusus retur. | `service`, route `server/refund-routes.ts` | `posting`, `payments`, accounting, attachments/approval/audit. |
+| `src/sales-returns/` | Return/refund anchored ke sale asal, exact math, returnable logic, refund allocation/claim, reversal khusus retur. `attachmentId` pada refund claim saat ini eksplisit ditolak karena attachment evidence belum diaktifkan. | `service`, route `server/refund-routes.ts` | `posting`, `payments`, accounting, approval/audit. |
 | `src/fraud/` | Anti-fraud policy, immutable sale evidence capture, scanner AF rules, findings/review/digest/health/noncash report/scheduler. | `evidence-writer.captureSale*Evidence`, `scanner.runFraudScan` | Membaca ledger/audit/payment evidence; menulis `fraud_*`. |
 | `src/attachments/` | Attachment blob/content-addressed storage, object links, lifecycle/tombstone/quarantine, reporting evidence. | `service`, `storage`, route `server/attachment-routes.ts` | identity/audit; digunakan sale/payment evidence dan backup artifact integration. |
 | `src/backup/` | Backup inventory/catalog, protected backup package crypto/signing/key custody, copy/verify, restore drill, continuity/replay, retention, operator CLI. | `service`, `protected-service`, `restore-drill`, `cli.ts` | db backup schema, attachment artifacts, identity, runtime durability. |
@@ -115,7 +115,7 @@ Flow ini adalah jalur exact yang dipakai UI kasir saat ini. Jalur legacy masih a
 1. memvalidasi `lines` dan `payments` adalah array;
 2. membangun actor domain server-side (`domainActor`) dan selalu menyertakan `actorContext` asli;
 3. mendeteksi exact contract bila ada `qtyExact`, `unitPriceMinor`, `discountPercentExact`, atau `amountMinor`;
-4. untuk exact contract, `exactSaleContract` menolak unknown fields dan input exact campur sebagian (“all-or-nothing”), parse canonical quantity/money/percent strings, memastikan field legacy numeric yang ikut dikirim persis sama, menolak cross-customer financing, lalu mengembalikan bentuk `ExactSaleDocumentInput`;
+4. untuk exact contract, `exactSaleContract` menolak unknown fields pada objek line/payment (objek `credit` diteruskan untuk validasi domain) dan input exact campur sebagian (“all-or-nothing”), parse canonical quantity/money/percent strings, memastikan field legacy numeric yang ikut dikirim persis sama, menolak cross-customer financing, lalu mengembalikan bentuk `ExactSaleDocumentInput`;
 5. exact path memanggil `receivables/sale-credit.postExactSaleDocument`; legacy path memanggil `payments.postSaleDocument` langsung.
 
 `postExactSaleDocument` adalah seam transitional: exact string authoritative, lalu menurunkan numeric legacy hanya bila nilai exact-nya dapat direpresentasikan persis di boundary legacy. Ia tetap memanggil `postSaleDocument` dengan `exactInput` authoritative.
@@ -174,34 +174,34 @@ Fraud detection bukan interceptor sinkron yang memblokir sale. Pada exact sale, 
 4. insert finding baru berdasarkan `dedup_key`, sumber bukti per finding, audit `fraud.finding.created`;
 5. update highwater checkpoint dan status scan run atomically.
 
-Karena evidence lama bisa hilang pada data legacy, coverage scan harus dibaca sebelum mengartikan “tidak ada finding” sebagai bersih.
+Karena evidence lama bisa hilang pada data legacy, coverage scan harus dibaca sebelum mengartikan “tidak ada finding” sebagai bersih. AF05 berbeda: `af05.noncash_claim_report` ada di policy surface, tetapi scanner tidak mengevaluasinya dan `readNonCashClaimReport` tidak membaca toggle itu; non-cash claim adalah report read-model berstatus `unverified_external_claim`, dan test boundary membuktikan report itu tidak menghasilkan `fraud_findings`.
 
 ## 4. Schema versioning: main v1–v24 vs exact-money 9xx
 
 ### 4.1 Main schema stream
 
-`SCHEMA_VERSION` di `src/db/schema.ts` adalah **24**. `applyMigrations(db)` tanpa target berhenti di v24. Runtime startup memanggilnya hanya bila database masih di jalur base/non-exact; migration berjalan dalam satu transaction, foreign-key check wajib bersih, lalu `PRAGMA user_version` diset ke target.
+`SCHEMA_VERSION` di `src/db/schema.ts` adalah **24**. `applyMigrations(db)` tanpa target berhenti di v24. Runtime startup tidak menjalankannya pada lane exact-money yang dikenali; di luar lane itu startup mencoba migrasi base ke target default, sedangkan schema yang lebih baru/unknown tetap gagal fail-closed. Migration berjalan dalam satu transaction, foreign-key check wajib bersih, lalu `PRAGMA user_version` diset ke target.
 
 Ringkasan owner per versi:
 
 | Versi | Isi utama yang terverifikasi |
 |---|---|
 | v1 | `locations`, `items`, ledger `movements`, view `movement_stock`, trigger no-update/no-delete movement. |
-| v2 | rebuild `movements_v2` menjadi ledger transfer/adjust yang lebih kaya. |
-| v3 | `actor_id`, reversal linkage, dan tabel idempotency `posting_requests`. |
+| v2 | rebuild `movements_v2` menjadi ledger yang lebih kaya: type sale/purchase/transfer/adjust/bundle_out/reversal, unit cost/price/discount evidence, dan linkage `reversal_of`. |
+| v3 | unique partial index one-reversal-per-original, `actor_id`, dan tabel idempotency `posting_requests`. |
 | v4 | kode lokasi. |
 | v5 | bank/payment channel, cash sessions, `sale_documents`, `payment_allocations`, trigger immutable untuk dokumen/alokasi. |
 | v6 | auth users/roles/sessions/devices/credentials, approvals, policy, audit substrate. |
 | v7 | accounting chart/rules/counterparty/journal entries/lines, settlement/drawer/opening-balance tables. |
-| v8 | accounting cutover hardening untuk system accounts/manual posting. |
+| v8 | seed `rules-opening-balance-v1` posting-rule lines untuk opening balance account mapping. |
 | v9 | guard bundle-out. |
 | v10 | receivable reminder config/recipient/delivery/run/outbox. |
-| v11 | backup inventory/continuity/attachment artifact substrate. |
-| v12 | opening-balance rules. |
+| v11 | installation identity, backup inventory/copies/verifications, restore incarnations, dan continuity markers. |
+| v12 | supersede opening-balance rules v1 dan aktifkan v2 yang membatasi opening balance ke akun neraca plus offset `3900`. |
 | v13 | customer credit master/policy/hold/evaluation/merge substrate. |
 | v14 | receivable documents/payments/allocations dan sale rules v2 untuk piutang. |
 | v15 | attachment blobs/documents/links/events. |
-| v16 | stock opname sessions/lines/count/review/adjustment/reversal evidence. |
+| v16 | stock opname sessions/lines/count observations/interim movements, inventory adjustment/reversal evidence, dan document sequences. |
 | v17 | sales return/refund claim/line/allocation/reversal substrate. |
 | v18 | fraud policy/evidence/scan/finding/review/checkpoint substrate. |
 | v19 | backup protected-package/key/copy/restore/retention substrate. |
@@ -361,7 +361,7 @@ Harness ini sengaja tidak termasuk `npm run verify` karena membutuhkan browser s
 
 | Command | Fungsi |
 |---|---|
-| `npm run dev:api` | Menjalankan API production-like lewat `src/server/index.ts`. Hormati `KASIR_DATA_ROOT`/legacy `KASIR_DB`; jangan arahkan ke database produksi kecuali memang sengaja. |
+| `npm run dev:api` | Menjalankan API server lokal langsung dari source TypeScript lewat `src/server/index.ts`. Hormati `KASIR_DATA_ROOT`/legacy `KASIR_DB`; jangan arahkan ke database produksi kecuali memang sengaja. |
 | `npm run dev:client` | Menjalankan Vite dev server untuk React client. |
 | `npm run build` | Build client production. |
 | `npm run verify` | Typecheck + exact-money static guard + top-level tests. Ini gate minimum sebelum merge. |

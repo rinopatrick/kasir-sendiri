@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { CI_CRITICAL_PERFORMANCE_BUDGETS, CI_SCALE_PROFILE, evaluatePerformanceBudgets, runCiPerformanceGate } from '../scripts/scale/ci-performance-gate.ts';
 import type { ScaleRehearsalReport } from '../scripts/scale/rehearse-production-scale.ts';
 
@@ -95,6 +95,49 @@ test('ci performance gate writes a pass report from rehearsal benchmarks', async
   const written = JSON.parse(readFileSync(join(artifactRoot, 'ci-performance-gate-report.json'), 'utf8')) as { passed: boolean; results: unknown[] };
   assert.equal(written.passed, true);
   assert.equal(written.results.length, CI_CRITICAL_PERFORMANCE_BUDGETS.length);
+});
+
+test('ci performance gate resolves a relative artifact root before entering the scale rehearsal', async (t) => {
+  const artifactRoot = mkdtempSync(join(tmpdir(), 'kasir-ci-perf-gate-test-'));
+  t.after(() => rmSync(artifactRoot, { recursive: true, force: true }));
+  const relativeArtifactRoot = relative(process.cwd(), artifactRoot);
+  assert.equal(isAbsolute(relativeArtifactRoot), false, 'test fixture must exercise a relative artifact root');
+  const expectedArtifactRoot = resolve(relativeArtifactRoot);
+  const rehearsalReport = {
+    generatedAt: '2026-12-14T00:00:00.000Z',
+    profile: CI_SCALE_PROFILE,
+    seed: { counts: { saleDocuments: 10_000 }, seedMs: 1, datasetHash: 'seed-hash' },
+    databaseBytes: 123,
+    benchmarks: CI_CRITICAL_PERFORMANCE_BUDGETS.map((budget) => ({
+      name: budget.name,
+      path: `test:${budget.name}`,
+      iterations: 1,
+      ms: { min: budget.budgetMs, p50: budget.budgetMs, p95: budget.budgetMs, max: budget.budgetMs, mean: budget.budgetMs },
+      rowsOrBytes: 1,
+      thresholdMs: budget.budgetMs,
+      withinThreshold: true,
+    })),
+    writeOperations: [],
+    backup: { durationMs: 1, bytes: 1, sha256: 'sha', backupId: 'backup', formatVersion: 2, verifyDurationMs: 1, verificationResult: 'pass', drillDurationMs: null, drillResult: null, withinThreshold: true, thresholdMs: 1 },
+    memory: { rounds: 1, samples: [], rssDeltaMaxBytes: 0, rssDeltaLastBytes: 0, thresholdBytes: 1, withinThreshold: true },
+    thresholds: { benchmarks: {}, memoryRssGrowthBytes: 1, backupDurationMs: 1 },
+    verifyNotes: [],
+  } as unknown as ScaleRehearsalReport;
+  let rehearsalArtifactRoot: string | undefined;
+
+  const report = await runCiPerformanceGate({
+    artifactRoot: relativeArtifactRoot,
+    benchmarkIterations: 1,
+    runRehearsal: async (options) => {
+      rehearsalArtifactRoot = options.artifactRoot;
+      return rehearsalReport;
+    },
+  });
+
+  assert.equal(rehearsalArtifactRoot, expectedArtifactRoot);
+  assert.equal(isAbsolute(rehearsalArtifactRoot ?? ''), true);
+  assert.equal(report.scaleRehearsalReportPath, join(expectedArtifactRoot, 'scale-rehearsal-report.json'));
+  assert.equal(isAbsolute(report.scaleRehearsalReportPath), true);
 });
 
 test('ci performance gate returns a failing report instead of throwing when budgets are exceeded', async (t) => {

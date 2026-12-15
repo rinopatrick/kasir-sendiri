@@ -113,12 +113,13 @@ export interface RunCiPerformanceGateOptions {
 }
 
 export async function runCiPerformanceGate(options: RunCiPerformanceGateOptions): Promise<CiPerformanceGateReport> {
-  mkdirSync(options.artifactRoot, { recursive: true });
+  const artifactRoot = resolve(options.artifactRoot);
+  mkdirSync(artifactRoot, { recursive: true });
   const benchmarkIterations = options.benchmarkIterations ?? 7;
   const runRehearsal = options.runRehearsal ?? runScaleRehearsal;
   const rehearsal = await runRehearsal({
     profile: CI_SCALE_PROFILE,
-    artifactRoot: options.artifactRoot,
+    artifactRoot,
     benchmarkIterations,
     memoryRounds: options.memoryRounds ?? 2,
     backupDrill: false,
@@ -133,11 +134,11 @@ export async function runCiPerformanceGate(options: RunCiPerformanceGateOptions)
     seedMs: rehearsal.seed.seedMs,
     databaseBytes: rehearsal.databaseBytes,
     saleDocuments: rehearsal.seed.counts.saleDocuments,
-    scaleRehearsalReportPath: join(options.artifactRoot, 'scale-rehearsal-report.json'),
+    scaleRehearsalReportPath: join(artifactRoot, 'scale-rehearsal-report.json'),
     results: evaluation.results,
     failures: evaluation.failures,
   };
-  writeFileSync(join(options.artifactRoot, 'ci-performance-gate-report.json'), JSON.stringify(report, null, 2));
+  writeFileSync(join(artifactRoot, 'ci-performance-gate-report.json'), JSON.stringify(report, null, 2));
   return report;
 }
 

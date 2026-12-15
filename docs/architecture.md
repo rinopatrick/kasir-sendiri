@@ -281,5 +281,79 @@ Aturan praktis saat mengubah invariant:
 3. bila menambah fakta bisnis baru, putuskan sejak awal apakah immutable/append-only dan bagaimana reversal/correction-nya;
 4. jangan memakai trigger/projection untuk menyembunyikan mutation ledger yang seharusnya append-only.
 
+## 6. Test infrastructure
+
+### 6.1 Default gate
+
+`npm run verify` adalah gate utama lokal/CI:
+
+1. `npm run typecheck` (`tsc --noEmit`);
+2. `npm run check:exact-money-static`;
+3. `npm test` (`node --test tests/*.test.ts`).
+
+Perhatikan glob `tests/*.test.ts`: ia hanya menjangkau test top-level, bukan `tests/scale/` atau `tests/drill/`. Itu berarti harness khusus harus dipanggil eksplisit; jangan menganggap hijau `npm test` berarti full rehearsal sudah berjalan.
+
+### 6.2 Fixture patterns
+
+Pola yang dipakai test top-level:
+
+- domain unit/integration test umumnya membuka `new DatabaseSync(':memory:')`, menjalankan `applyMigrations(db)`, lalu seed minimal lewat SQL langsung dan/atau service call;
+- `tests/helpers/posting-actor.ts` dan `posting-actor-context.ts` membuat actor/context konsisten tanpa mengambil auth dari client;
+- HTTP test membuat server asli dengan `createServer(db)`, listen di `127.0.0.1` port acak, bootstrap owner, enroll device, login, lalu memakai cookie session/device + `x-csrf-token`;
+- banyak fixture sengaja insert SQL langsung untuk menyiapkan state historis/immutable yang tidak bisa atau tidak boleh dibuat ulang lewat service produksi;
+- fixture exact-money (`tests/helpers/exact-money-*`) membangun database pre-migration deterministic, evidence precondition canonical, lalu menjalankan chain EM6→EM10 dengan hash report dari slice sebelumnya;
+- static-guard seeds di `tests/fixtures/exact-money-static-seeds/` membuktikan scanner mendeteksi pola terlarang, sementara `scripts/exact-money-static-baseline.json` adalah ratchet legacy debt; baseline tidak boleh diregenerasi diam-diam.
+
+Konsekuensi: direct SQL fixture bukan license untuk bypass invariant. Migration, CHECK, FK, dan immutable triggers tetap aktif; fixture yang memalsukan state harus jelas sebagai test harness/historical fixture.
+
+### 6.3 Production-scale rehearsal harness
+
+Harness skala ada di `tests/scale/` + `scripts/scale/`, dengan README sendiri. Dataset production profile deterministic: 10.000 item, 500 customer, 100.000 sale documents selama 120 hari dari anchor tetap, sekitar 145 ribu sale movements, transfer pairs, piutang berkala, dan opname sessions. Direct insert dipakai karena service layer memakai jam nyata; insert tetap tunduk pada schema constraint/triggers dan dual-write exact semantics.
+
+Mode penting:
+
+- `node --test tests/scale/` — fast small-profile suite yang memverifikasi determinisme, exactness, benchmark harness, backup smoke, memory smoke;
+- `KASIR_SCALE_REHEARSAL=1 node --test tests/scale/production-scale-rehearsal.test.ts` atau `node scripts/scale/run-rehearsal.ts` — full rehearsal opt-in;
+- output artifacts ditulis ke temp dir/`KASIR_SCALE_ARTIFACT_ROOT`, bukan repo.
+
+Harness mengukur read endpoints seperti bootstrap catalog, open-items piutang, kartu stok, trial balance, income statement; write operations seperti drawer open, sale exact/credit, idempotent replay/conflict, transfer concurrent batch, opname approval posting, drawer close; plus protected backup create/verify/restore drill dan memory samples. Threshold berasal dari pengukuran aktual dengan headroom, bukan angka performa arbitrer.
+
+### 6.4 Drill evidence harness
+
+`node scripts/drill/run-drills.ts --drill <restore|power-loss|continuity|rollback> --work-dir <dir> --artifact <file>` menghasilkan JSON evidence schema v1. Artifact menyatakan production tidak disentuh dan activation tidak dicoba, lalu berisi command reproduksi, environment, serta evidence terstruktur.
+
+Yang dibuktikan test drill:
+
+- **restore**: working copy dihancurkan dan terbukti tidak usable, protected restore/artifact scan/tamper negative pass, semantic equality meliputi row counts, table checksums, exact minor probes, attachment byte hashes, database-wide comparison, dan forward restore matrix legacy v7/v11/v19/v23 ke schema saat ini;
+- **power-loss**: child writer dibunuh paksa saat write burst, WAL recovery berjalan, process lock dapat diambil ulang, integrity check ok, dan partial batch tidak terlihat;
+- **continuity/rollback**: evidence lifecycle continuity/replay/rollback dikonsumsi oleh exact-money validation dengan binding installation/schema/app/backup/execution window.
+
+`src/drill/exact-money-evidence.ts` memvalidasi bundle lintas drill dan hash; `tests/drill/drill-evidence.test.ts` juga membuktikan artifact yang missing lifecycle field atau tidak cocok binding ditolak.
+
+### 6.5 Exact-money positive-chain probe
+
+“Probe harness” utama adalah `scripts/prove-exact-money-positive-chain.ts` dan test `tests/exact-money-positive-chain-probe.test.ts`. Probe dry-run mengeluarkan rencana production chain lengkap dalam urutan runbook:
+
+```text
+evidence-em6 → em6-migrate → evidence-em7 → em7-migrate
+→ evidence-em8 → em8-migrate → em9-control-ddl → evidence-em9
+→ em9-activate → em10-control-ddl → evidence-em10 → em10-retire
+```
+
+Step evidence harus memakai `exact-money-operator-entrypoint.ts`; step migration harus memakai `exact-money-production-migration.ts`; drill-command adapter hanya dibawa pada evidence EM9/EM10. Probe menolak proof root di dalam repo dan memvalidasi shape output activation/retirement. Ini adalah harness positive-chain proof, bukan izin untuk menjalankan production migration tanpa owner window.
+
+### 6.6 Browser QA harness
+
+`npm run test:browser` menjalankan `tests/browser-qa/run.ts`. Harness ini:
+
+1. build client production ke artifact dir;
+2. memakai fixture SQLite deterministik dan menjalankan API asli pada loopback;
+3. bootstrap owner lewat UI/API flow;
+4. memakai `playwright-core` dengan Chrome/Edge yang sudah terinstall di host, bukan browser download;
+5. menelusuri surface matrix desktop/mobile, menangkap screenshot/console/page/network errors, focus/overflow/nav-height/accessibility evidence, dan known-product-issue matching;
+6. menulis screenshot, report, logs, dan fatal-error artifacts ke `artifacts/browser-qa/latest/`.
+
+Harness ini sengaja tidak termasuk `npm run verify` karena membutuhkan browser sistem lokal; CI menjalankannya sebagai job terpisah.
+
 
 

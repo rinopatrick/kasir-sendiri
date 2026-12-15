@@ -299,6 +299,7 @@ function OperationalApp({ me, onEndSession, shellError }: {
   const [bootstrap, setBootstrap] = useState<{ scopeKey: string; data: Bootstrap } | null>(null);
   const [refreshGeneration, setRefreshGeneration] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const modules = visibleModules(me);
   const routeParts = splitClientHashRoute(route);
   const activeRoute = modules.find((module) => module.href === routeParts.path)?.href ?? modules[0]?.href ?? null;
@@ -391,7 +392,21 @@ function OperationalApp({ me, onEndSession, shellError }: {
     <a className="skip-link" href="#main-content" onClick={focusMainContent}>Lewati ke konten utama</a>
     <nav className="module-nav" aria-label="Modul utama">
       <h1>KasirSendiri</h1>
-      <div className="module-nav-links">{modules.map((module) => <a key={module.href} href={module.href} aria-current={activeRoute === module.href ? 'page' : undefined}>{module.label}</a>)}</div>
+      <button
+        type="button"
+        className="module-nav-toggle"
+        aria-expanded={mobileNavOpen}
+        aria-controls="module-nav-links"
+        onClick={() => setMobileNavOpen((open) => !open)}
+      >Menu modul</button>
+      <div id="module-nav-links" className="module-nav-links" data-open={mobileNavOpen ? 'true' : 'false'}>
+        {modules.map((module) => <a
+          key={module.href}
+          href={module.href}
+          aria-current={activeRoute === module.href ? 'page' : undefined}
+          onClick={() => setMobileNavOpen(false)}
+        >{module.label}</a>)}
+      </div>
       <UserMenu
         me={me}
         locationName={locationName}

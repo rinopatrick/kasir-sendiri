@@ -7,6 +7,25 @@ import { openDurableKasirDatabase } from '../../src/db/durability.ts';
 import { buildPowerLossInstructions, evaluatePowerLossRecovery, type PhysicalPowerLossEvidence } from './lib/power-loss.ts';
 import { exitCode, parseOpsArgs, printCheckItems, printOverall, required, writeJsonEvidence } from './lib/cli.ts';
 
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+function waitForWriterReadiness(readinessPath: string, writerPid: number | undefined, timeoutMs = 10_000): void {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (existsSync(readinessPath)) {
+      try {
+        const readiness = JSON.parse(readFileSync(readinessPath, 'utf8')) as { phase?: string; writerPid?: number };
+        if (readiness.phase === 'in-flight-partial' && readiness.writerPid === writerPid) return;
+      } catch {
+      }
+    }
+    sleepSync(50);
+  }
+  throw new Error(`writer drill tidak mencapai batch in-flight dalam ${timeoutMs / 1000} detik; jangan cabut listrik karena drill belum valid`);
+}
+
 function prepare(workDir: string): void {
   mkdirSync(workDir, { recursive: true });
   const dbPath = join(workDir, 'power-loss.sqlite');
@@ -25,11 +44,21 @@ function prepare(workDir: string): void {
     detached: true,
     stdio: 'ignore',
   });
+  const readinessPath = join(workDir, 'power-loss-writer-ready.json');
+  try {
+    waitForWriterReadiness(readinessPath, child.pid);
+  } catch (error) {
+    if (child.pid !== undefined) {
+      try { process.kill(child.pid); } catch { }
+    }
+    throw error;
+  }
   child.unref();
-  const state = { formatVersion: 1, phase: 'prepared', workDir, dbPath, writerPid: child.pid ?? null, preparedAt: new Date().toISOString() };
+  const state = { formatVersion: 1, phase: 'prepared', workDir, dbPath, writerPid: child.pid ?? null, readinessPath, preparedAt: new Date().toISOString() };
   writeJsonEvidence(join(workDir, 'power-loss-drill-state.json'), state);
   console.log(buildPowerLossInstructions({ workDir, dbPath, writerPid: child.pid }));
-  console.log('\nPASS | persiapan drill selesai | writer burst sudah dimulai di database drill terpisah.');
+  console.log('\nPASS | writer in-flight terkonfirmasi | batch partial sedang terbuka di database drill terpisah.');
+  console.log('PASS | persiapan drill selesai | writer burst sudah dimulai di database drill terpisah.');
   console.log('JANGAN jalankan verify sebelum mesin benar-benar kehilangan listrik dan boot ulang.');
 }
 

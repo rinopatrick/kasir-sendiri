@@ -1238,6 +1238,7 @@ async function captureAccessibilityRegressionEvidence(page: Page): Promise<void>
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Menu modul', exact: true }).click();
   await page.getByRole('link', { name: 'Piutang', exact: true }).click();
   await page.waitForFunction(() => document.title === 'Piutang — KasirSendiri' && document.activeElement?.id === 'main-content', undefined, { timeout: 5000 });
   evidence.routeFocus = { title: await page.title(), activeElement: await activeElementEvidence() };

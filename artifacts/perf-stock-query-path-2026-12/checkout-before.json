@@ -1,0 +1,49 @@
+{
+  "generatedAt": "2026-12-15T05:31:58.820Z",
+  "databasePath": "C:/Users/patri/AppData/Local/Temp/kasir-stock-before.sqlite",
+  "rowCounts": {
+    "sales": 100013,
+    "movements": 173917
+  },
+  "itemId": 5000,
+  "iterations": 10,
+  "saleExactCashMs": {
+    "min": 301.579,
+    "p50": 325.155,
+    "p95": 442.891,
+    "max": 442.891,
+    "mean": 339.393
+  },
+  "samples": [
+    344.678,
+    376.448,
+    302.687,
+    335.464,
+    309.643,
+    301.579,
+    442.891,
+    325.155,
+    302.83,
+    352.553
+  ],
+  "primitive": {
+    "legacyPlan": [
+      "CO-ROUTINE movement_stock_exact",
+      "CO-ROUTINE exact_movement_deltas",
+      "COMPOUND QUERY",
+      "LEFT-MOST SUBQUERY",
+      "SCAN movements",
+      "UNION ALL",
+      "SCAN movements",
+      "SCAN exact_movement_deltas",
+      "SCAN movement_stock_exact"
+    ],
+    "indexedPlan": [
+      "SCAN CONSTANT ROW",
+      "SCALAR SUBQUERY 1",
+      "SEARCH movements USING INDEX movements_item_location_idx (item_id=? AND from_loc=?)",
+      "SCALAR SUBQUERY 2",
+      "SEARCH movements USING INDEX movements_item_id_idx (item_id=?)"
+    ]
+  }
+}

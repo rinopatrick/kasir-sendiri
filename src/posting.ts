@@ -31,6 +31,7 @@ import {
 import { assertSqliteInt64Range } from './lib/sqlite-bigint.ts';
 import { isExactMoneyAuthorityActive } from './db/exact-money-em9-cutover.ts';
 import { isExactMoneyEm10RetirementComplete } from './db/exact-money-em10-retirement.ts';
+import { exactStockUnitsAt } from './stock-exact.ts';
 
 export interface PostingActor {
   id: string;
@@ -345,23 +346,6 @@ function sqliteIntegerUnits(value: unknown, label: string): bigint {
   if (typeof value === 'bigint') return value;
   if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
   throw new Error(`${label} sqlite integer units unavailable`);
-}
-
-function exactStockUnitsAt(db: DatabaseSync, itemId: number, locationId: number): bigint {
-  const retired = isExactMoneyEm10RetirementComplete(db);
-  const missing = db.prepare(retired ? `
-    SELECT COUNT(*) AS count FROM movements
-    WHERE item_id = ? AND qty_scaled IS NULL AND ((qty_scaled < 0 AND from_loc = ?) OR (qty_scaled > 0 AND to_loc = ?))
-  ` : `
-    SELECT COUNT(*) AS count FROM movements
-    WHERE item_id = ? AND qty_scaled IS NULL AND ((qty < 0 AND from_loc = ?) OR (qty > 0 AND to_loc = ?))
-  `).get(itemId, locationId, locationId) as { count: number };
-  if (missing.count > 0) throw new Error('exact inventory quantity evidence unavailable');
-  const statement = db.prepare('SELECT qty_scaled FROM movement_stock_exact WHERE item_id = ? AND location_id = ?');
-  statement.setReadBigInts(true);
-  const row = statement.get(itemId, locationId) as { qty_scaled: bigint | number | null } | undefined;
-  if (row === undefined || row.qty_scaled === null) return 0n;
-  return sqliteIntegerUnits(row.qty_scaled, 'exact movement stock');
 }
 
 function exactGlobalStockUnits(db: DatabaseSync, itemId: number): bigint {

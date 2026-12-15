@@ -44,21 +44,31 @@ export interface BackupInventoryRecord {
   copies: BackupCopyRecord[];
 }
 
-export interface BackupVerificationRecord {
+export interface BackupResultVerificationRecord {
   backupId: string;
   copyId?: string | null;
-  kind: 'snapshot' | 'restore_file_drill';
+  kind?: 'snapshot' | 'restore_file_drill';
+  verificationKind?: 'protected_package' | 'catalog_anchor' | 'copy_package' | 'restore_file_drill' | 'tamper_negative';
   result: 'pass' | 'fail' | 'blocked';
   reason: string | null;
-  hashMatch: boolean | null;
-  bytesMatch: boolean | null;
-  integrityOk: boolean | null;
-  foreignKeyOk: boolean | null;
-  installationMatch: boolean | null;
-  schemaVersion: number | null;
-  appVersion: string | null;
-  semanticCounts: Record<string, number>;
+  hashMatch?: boolean | null;
+  bytesMatch?: boolean | null;
+  integrityOk?: boolean | null;
+  foreignKeyOk?: boolean | null;
+  installationMatch?: boolean | null;
+  schemaVersion?: number | null;
+  appVersion?: string | null;
+  semanticCounts?: Record<string, number>;
 }
+
+export interface BackupDrillVerificationRecord {
+  drillRunId: string;
+  backupId: string;
+  status: 'pass' | 'fail' | 'blocked';
+  failureReason: string | null;
+}
+
+export type BackupVerificationRecord = BackupResultVerificationRecord | BackupDrillVerificationRecord;
 
 interface BackupListResponse {
   backups: BackupInventoryRecord[];

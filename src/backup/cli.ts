@@ -220,7 +220,18 @@ export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions
   }
 }
 
-export function executeBackupCli(args: readonly string[]): number {
+export function backupCliExitCode(command: BackupCliCommand, result: Record<string, unknown>): number {
+  if (command !== 'drill') return 0;
+  const verification = result.verification;
+  if (typeof verification !== 'object' || verification === null) return 1;
+  return (verification as { status?: unknown }).status === 'pass' ? 0 : 1;
+}
+
+export interface BackupCliExecutionOptions {
+  dependencies?: BackupCliProtectedDependencies;
+}
+
+export function executeBackupCli(args: readonly string[], execution: BackupCliExecutionOptions = {}): number {
   const options = parseBackupCliArgs(args);
   const runtimeEnv = { ...process.env };
   if (options.dbPath !== undefined) {
@@ -232,19 +243,21 @@ export function executeBackupCli(args: readonly string[]): number {
   const db = runtime.db;
   try {
     seedIdentityRoles(db);
-    let dependencies: BackupCliProtectedDependencies = {};
-    try {
-      dependencies = loadProductionBackupOperatorDependencies(db, {
-        dataRoot: runtime.dataRoot,
-        ownerRecoveryKeyFile: options.ownerRecoveryKeyFile ?? process.env.KASIR_BACKUP_RECOVERY_KEY_FILE,
-      });
-    } catch (error) {
-      console.error(`Protected backup key custody unavailable; protected commands remain fail-closed: ${error instanceof Error ? error.message : String(error)}`);
-      dependencies = {};
+    let dependencies: BackupCliProtectedDependencies = execution.dependencies ?? {};
+    if (execution.dependencies === undefined) {
+      try {
+        dependencies = loadProductionBackupOperatorDependencies(db, {
+          dataRoot: runtime.dataRoot,
+          ownerRecoveryKeyFile: options.ownerRecoveryKeyFile ?? process.env.KASIR_BACKUP_RECOVERY_KEY_FILE,
+        });
+      } catch (error) {
+        console.error(`Protected backup key custody unavailable; protected commands remain fail-closed: ${error instanceof Error ? error.message : String(error)}`);
+        dependencies = {};
+      }
     }
     const result = runBackupOperatorCli(db, options, process.env, dependencies);
     console.log(JSON.stringify(result));
-    return 0;
+    return backupCliExitCode(options.command, result);
   } finally {
     runtime.close();
   }

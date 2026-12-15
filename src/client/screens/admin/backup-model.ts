@@ -29,11 +29,41 @@ export function backupCopyDestinationError(rawValue: string): string | null {
   return null;
 }
 
-export function backupVerificationMessage(kind: 'snapshot' | 'copy' | 'drill', result: string | undefined): string {
+export interface BackupVerificationOutcomeInput {
+  backupId?: string;
+  drillRunId?: string;
+  copyId?: string | null;
+  kind?: string;
+  verificationKind?: string;
+  result?: 'pass' | 'fail' | 'blocked';
+  reason?: string | null;
+  status?: 'pass' | 'fail' | 'blocked';
+  failureReason?: string | null;
+}
+
+export function backupVerificationMessage(kind: 'snapshot' | 'copy' | 'drill', result: string | undefined, reason?: string | null): string {
   const outcome = result === 'pass' ? 'lulus' : result === 'blocked' ? 'terblokir fail-closed' : 'gagal';
-  if (kind === 'snapshot') return `Verifikasi snapshot ${outcome}. Evidence append-only sudah dicatat.`;
-  if (kind === 'copy') return `Verifikasi salinan ${outcome}. Evidence append-only sudah dicatat.`;
-  return `Uji restore file non-produksi ${outcome}. Tidak ada data produksi yang diganti.`;
+  const detail = result !== 'pass' && reason !== null && reason !== undefined && reason.trim() !== '' ? ` Alasan: ${reason}.` : '';
+  if (kind === 'snapshot') return `Verifikasi snapshot ${outcome}. Evidence append-only sudah dicatat.${detail}`;
+  if (kind === 'copy') return `Verifikasi salinan ${outcome}. Evidence append-only sudah dicatat.${detail}`;
+  return `Uji restore file non-produksi ${outcome}.${detail} Tidak ada data produksi yang diganti.`;
+}
+
+function backupVerificationOutcomeParts(verification: BackupVerificationOutcomeInput): { kind: 'snapshot' | 'copy' | 'drill'; result: 'pass' | 'fail' | 'blocked' | undefined; reason: string | null } {
+  const drill = verification.status !== undefined || verification.kind === 'restore_file_drill' || verification.verificationKind === 'restore_file_drill';
+  const kind = drill ? 'drill' : verification.copyId ? 'copy' : 'snapshot';
+  const result = drill ? verification.status ?? verification.result : verification.result;
+  const reason = drill ? verification.failureReason ?? verification.reason ?? null : verification.reason ?? null;
+  return { kind, result, reason };
+}
+
+export function backupVerificationOutcomeMessage(verification: BackupVerificationOutcomeInput): string {
+  const outcome = backupVerificationOutcomeParts(verification);
+  return backupVerificationMessage(outcome.kind, outcome.result, outcome.reason);
+}
+
+export function backupVerificationOutcomeTone(verification: BackupVerificationOutcomeInput): 'success' | 'error' {
+  return backupVerificationOutcomeParts(verification).result === 'pass' ? 'success' : 'error';
 }
 
 export function formatBackupBytes(bytes: number): string {

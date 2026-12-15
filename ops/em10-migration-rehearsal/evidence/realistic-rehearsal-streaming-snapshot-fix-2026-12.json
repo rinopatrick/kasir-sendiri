@@ -1,0 +1,261 @@
+{
+  "generatedAt": "2026-12-15T07:10:03.339772Z",
+  "status": "pass",
+  "lane": "fix-em6-canonical-budget",
+  "purpose": "Before/after evidence for EM-6 canonical-budget blocker and streaming semantic snapshot formatVersion 2.",
+  "environment": {
+    "node": "v26.12.1",
+    "platform": "win32",
+    "arch": "x64",
+    "cpuModel": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S",
+    "cpuCount": 32
+  },
+  "dataset": {
+    "profileCounts": {
+      "items": 400,
+      "customers": 120,
+      "cashSessions": 135,
+      "saleDocuments": 3000,
+      "saleMovements": 4245,
+      "movements": 5760,
+      "paymentAllocations": 3000,
+      "receivableDocuments": 375,
+      "receivablePayments": 225,
+      "journalEntries": 3303,
+      "journalLines": 16293,
+      "stockOpnameSessions": 3,
+      "stockOpnameLines": 75,
+      "inventoryAdjustments": 75
+    },
+    "supplementalCounts": {
+      "salesReturnDocuments": 1,
+      "salesReturnLines": 1,
+      "refundAllocations": 1,
+      "reminderDeliveries": 1,
+      "reminderOutboxItems": 1,
+      "fraudScanRuns": 1,
+      "fraudFindings": 1
+    },
+    "databaseBytes": 11730944,
+    "schemaVersion": 24,
+    "baseDatasetHashBeforeRun": "8816e67728d90c5956ec406ae48136e3831ca8b43d1d73ba9123bd73805b4d4d",
+    "baseDatasetHashAfterRun": "8816e67728d90c5956ec406ae48136e3831ca8b43d1d73ba9123bd73805b4d4d",
+    "sameScaleHarnessBaseDataset": true,
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0
+  },
+  "before": {
+    "source": "pre-fix rehearsal run at C:/Users/patri/AppData/Local/Temp/em10-canonical-baseline/rehearsal-report.json",
+    "evidenceProbe": {
+      "startedAt": "2026-12-15T06:32:12.792Z",
+      "finishedAt": "2026-12-15T06:34:13.079Z",
+      "durationMs": 120286.233,
+      "exitCode": 1,
+      "signal": null,
+      "errorClass": "canonical-budget",
+      "errorMessage": "canonical json object key bytes exceed maximum total"
+    },
+    "rollbackProbe": {
+      "durationMs": 1344.975,
+      "exitCode": 0,
+      "status": "pass",
+      "preMigrationChecksumRestored": true,
+      "semanticEquality": true,
+      "exactMinorValuesRestored": true,
+      "reverseSqlDowngradeScriptPresent": false,
+      "rollbackPolicyText": "restore a verified pre-slice backup, then apply continuity/replay analysis; no reverse SQL downgrade"
+    }
+  },
+  "after": {
+    "source": "post-fix rehearsal run at C:/Users/patri/AppData/Local/Temp/em10-canonical-final-v2/rehearsal-report.json",
+    "evidenceProbe": {
+      "startedAt": "2026-12-15T07:02:43.885Z",
+      "finishedAt": "2026-12-15T07:04:49.153Z",
+      "durationMs": 125268.367,
+      "exitCode": 0,
+      "signal": null,
+      "errorClass": "none"
+    },
+    "rollbackProbe": {
+      "durationMs": 1078.916,
+      "exitCode": 0,
+      "status": "pass",
+      "preMigrationChecksumRestored": true,
+      "semanticEquality": true,
+      "exactMinorValuesRestored": true,
+      "reverseSqlDowngradeScriptPresent": false,
+      "rollbackPolicyText": "restore a verified pre-slice backup, then apply continuity/replay analysis; no reverse SQL downgrade"
+    },
+    "semanticSnapshotArtifact": {
+      "bytes": 5057,
+      "artifactFormatVersion": 1,
+      "snapshotFormatVersion": 2,
+      "snapshotChecksum": "b529b26418236271309a306ec25f8b56b78a3b732f6e9ac3f0b770c0cc11c3ba",
+      "semanticRows": 33068,
+      "captureMethod": "live_database_inside_operator_write_exclusion_epoch",
+      "capturedAt": "2026-12-15T07:04:44.199Z"
+    },
+    "semanticSnapshotBenchmark": {
+      "measuredAt": "2026-12-15T07:05:03.333Z",
+      "samplesMs": [
+        646.713,
+        621.102,
+        680.631,
+        700.347,
+        633.531
+      ],
+      "minMs": 621.102,
+      "medianMs": 646.713,
+      "maxMs": 700.347,
+      "semanticRows": 33068,
+      "tableRows": {
+        "items": 400,
+        "movements": 5760,
+        "sale_documents": 3000,
+        "payment_allocations": 3000,
+        "cash_sessions": 135,
+        "receivable_documents": 375,
+        "receivable_payment_documents": 225,
+        "receivable_payment_tenders": 225,
+        "receivable_payment_allocations": 225,
+        "receivable_document_cancellations": 0,
+        "receivable_reminder_outbox_items": 1,
+        "customer_credit_policies": 120,
+        "customer_credit_evaluations": 0,
+        "auth_policy_rules": 2,
+        "approvals": 1,
+        "accounting_journal_entries": 3304,
+        "accounting_journal_lines": 16295
+      },
+      "snapshotChecksum": "b529b26418236271309a306ec25f8b56b78a3b732f6e9ac3f0b770c0cc11c3ba",
+      "formatVersion": 2
+    },
+    "stoppedProcessObservation": {
+      "idleObservationSeconds": 120,
+      "firstObservedAt": "2026-12-15T07:02:44.186Z",
+      "finalObservedAt": "2026-12-15T07:04:44.198Z",
+      "durationMeasurement": "monotonic clock; wall timestamps remain audit/window-binding metadata"
+    }
+  },
+  "positiveChain": {
+    "scope": "small control fixture end-to-end proof; validates chain mechanics and artifact/audit binding, not production-scale conversion time",
+    "status": "pass",
+    "root": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-positive-chain-final-v2",
+    "startedAt": "2026-12-15T06:58:04.804Z",
+    "finishedAt": "2026-12-15T07:09:08.265Z",
+    "wallDurationMs": 663461.0,
+    "stepCount": 12,
+    "steps": [
+      {
+        "name": "evidence-em6",
+        "verdict": "pass",
+        "durationMs": 124466
+      },
+      {
+        "name": "em6-migrate",
+        "verdict": "pass",
+        "durationMs": 481
+      },
+      {
+        "name": "evidence-em7",
+        "verdict": "pass",
+        "durationMs": 124641
+      },
+      {
+        "name": "em7-migrate",
+        "verdict": "pass",
+        "durationMs": 446
+      },
+      {
+        "name": "evidence-em8",
+        "verdict": "pass",
+        "durationMs": 124496
+      },
+      {
+        "name": "em8-migrate",
+        "verdict": "pass",
+        "durationMs": 608
+      },
+      {
+        "name": "em9-control-ddl",
+        "verdict": "pass",
+        "durationMs": 452
+      },
+      {
+        "name": "evidence-em9",
+        "verdict": "pass",
+        "durationMs": 142933
+      },
+      {
+        "name": "em9-activate",
+        "verdict": "pass",
+        "durationMs": 470
+      },
+      {
+        "name": "em10-control-ddl",
+        "verdict": "pass",
+        "durationMs": 502
+      },
+      {
+        "name": "evidence-em10",
+        "verdict": "pass",
+        "durationMs": 143213
+      },
+      {
+        "name": "em10-retire",
+        "verdict": "pass",
+        "durationMs": 488
+      }
+    ],
+    "finalSchema": 905,
+    "retirementStatus": "retired",
+    "retirementReportHash": "49692e9bd2a6eb171fef69a7fe40d24438b8641dd638dfcb10055672bc9c8a98",
+    "checks": {
+      "schemaIs905": true,
+      "retirementStatusIsRetired": true,
+      "retirementReportHashMatchesCli": true,
+      "migrationReportSlicesCoherent": true,
+      "migrationRejectedRowsZero": true,
+      "activationReportCountOne": true,
+      "retirementReportCountOne": true,
+      "integrityClean": true,
+      "foreignKeyClean": true,
+      "auditImmutableTriggersPresent": true,
+      "migrationEvidenceTriggersPresent": true,
+      "exactlyOneAuditAnchorPerEvidenceSlice": true,
+      "artifactHashesMatchAuditAnchors": true
+    },
+    "auditAnchorCounts": {
+      "em6": 1,
+      "em7": 1,
+      "em8": 1,
+      "em9": 1,
+      "em10": 1
+    },
+    "auditAnchorArtifactMatch": {
+      "em6": true,
+      "em7": true,
+      "em8": true,
+      "em9": true,
+      "em10": true
+    },
+    "summarySha256": "a887a4b89f6c63dbea7e2572d868afcd5371f3c2cd2a7eb1e6ab47ac3d5d7fa5",
+    "summaryBytes": 84521,
+    "finalDatabaseSha256": "7a140ef70f0b5ca821e98a273d188621ab4ec47b742f0f473ce6f8b1174f1ae7"
+  },
+  "maintenanceWindowAssessment": {
+    "em6EvidenceEndToEndMs": 125268.367,
+    "quietWriterObservationDesignedFloorMs": 120000,
+    "semanticSnapshotComputeMedianMs": 646.713,
+    "controlPositiveChainWallDurationMs": 663461.0,
+    "interpretation": "EM-6 evidence now completes in about 2.1 minutes on the realistic rehearsal dataset; the floor is the designed 120-second quiet-writer observation plus backup/drill work, not snapshot computation. Full EM-6..EM-10 control-chain wall-clock is about 11.1 minutes because five evidence slices each carry observation/backup/drill floors. Production-scale post-migration conversion remains unmeasured because the realistic probe intentionally exercises the first evidence slice."
+  },
+  "constraintChecks": {
+    "canonicalApprovalBudgetsRaised": false,
+    "tamperEvidenceWeakened": false,
+    "semanticAnchoringShapeChanged": false,
+    "exactlyOneAuditAnchorPerEvidenceSlice": true,
+    "artifactHashesMatchAuditAnchors": true,
+    "migrationRejectedRowsZero": true
+  }
+}

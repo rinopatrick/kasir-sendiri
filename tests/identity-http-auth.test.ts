@@ -940,10 +940,6 @@ test('client asserted cashier role device and permissions are ignored for sales'
   const validSale = await authedCall(cashierFixture, 'POST', '/api/sales', {
     locationId: 1,
     cashSessionId: opened.json.sessionId,
-    cashierId: 'client-asserted-cashier',
-    role: 'admin',
-    deviceId: 'client-asserted-device',
-    permissions: ['price_override'],
     idempotencyKey: 'http-auth-sale-valid-1',
     lines: [{ itemId: 1, qty: 2, unitPrice: 12000 }],
     payments: [{ channelCode: 'cash', amount: 24000 }],

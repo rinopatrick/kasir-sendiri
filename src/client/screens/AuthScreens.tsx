@@ -226,10 +226,10 @@ export function RelockOverlay({ me, pinAvailable, onUnlocked, onAbandon }: {
   const [abandonArmed, setAbandonArmed] = useState(false);
   // A must-change identity must never unlock the shell directly: the
   // operational tree would unmount for the forced-change interstitial and
-  // the preserved draft would die. Instead the overlay routes the account
-  // into its own forced-change stage — the operational tree stays mounted
-  // behind the dialog the whole time, and only the completed, gate-free
-  // identity unlocks the screen into the preserved state.
+  // same-user preserved work would die. Instead the overlay routes the account
+  // into its own forced-change stage behind the dialog, and only the
+  // completed, gate-free identity unlocks the screen into the workspace that
+  // belongs to its actor scope.
   const [stage, setStage] = useState<'credentials' | 'forced-change'>('credentials');
   const [pendingMe, setPendingMe] = useState<AuthMe | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
@@ -336,11 +336,11 @@ export function RelockOverlay({ me, pinAvailable, onUnlocked, onAbandon }: {
       <p className="auth-kicker">Sesi berakhir</p>
       <h1 id="relock-title">Layar terkunci</h1>
       {stage === 'forced-change' && pendingMe !== null ? <>
-        <p className="auth-copy">Akun <strong>{pendingMe.displayName}</strong> masih memakai password sementara. Ganti password dulu untuk membuka layar ini; isian yang sedang dikerjakan tetap tersimpan di belakang layar dan lanjut persis setelah penggantian selesai.</p>
+        <p className="auth-copy">Akun <strong>{pendingMe.displayName}</strong> masih memakai password sementara. Ganti password dulu untuk membuka layar ini. Isian selalu dilanjutkan hanya untuk pemilik akunnya.</p>
         <ChangeSecretForm me={pendingMe} onChanged={onUnlocked} />
         <button type="button" className="secondary-action" disabled={busy !== null} onClick={() => { void returnToCredentials(); }}>Masuk dengan akun lain</button>
       </> : <>
-        <p className="auth-copy">Isian yang sedang dikerjakan tetap tersimpan di belakang layar ini. Masuk lagi dengan akun yang sama atau akun lain untuk melanjutkan pekerjaan di perangkat ini.</p>
+        <p className="auth-copy">Isian yang sedang dikerjakan tetap tersimpan untuk pemilik akunnya. Masuk lagi dengan akun yang sama untuk melanjutkan isian tersebut; akun lain membuka workspace bersih yang terpisah.</p>
         <form className="auth-form" onSubmit={submitPassword}>
           <label>Username<input autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} required /></label>
           <label>Password<input autoFocus type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>

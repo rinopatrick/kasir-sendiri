@@ -1381,6 +1381,181 @@ async function captureCartDraftRecoveryEvidence(page: Page): Promise<void> {
   await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
 }
 
+type CartDraftBrowserRecord = {
+  key: string;
+  value: {
+    idempotencyKey?: unknown;
+    paymentAmounts?: Record<string, unknown>;
+    scope?: { userId?: unknown };
+  } | null;
+};
+
+async function cartDraftBrowserRecords(page: Page): Promise<CartDraftBrowserRecord[]> {
+  return await page.evaluate((prefix) => Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+    .filter((key): key is string => key !== null && key.startsWith(prefix))
+    .map((key) => {
+      const raw = localStorage.getItem(key);
+      let value: CartDraftBrowserRecord['value'] = null;
+      try { value = raw === null ? null : JSON.parse(raw) as CartDraftBrowserRecord['value']; } catch { value = null; }
+      return { key, value };
+    }), 'kasir-sendiri.cart-draft.v1:');
+}
+
+async function loginPasswordFlow(page: Page, input: { username: string; password: string; nextPassword?: string }): Promise<void> {
+  await page.getByLabel('Username').first().fill(input.username);
+  await page.getByLabel('Password', { exact: true }).first().fill(input.password);
+  await page.getByRole('button', { name: /^(Masuk|Buka kunci)$/ }).first().click();
+  const currentPassword = page.getByLabel('Password saat ini');
+  const forcedChange = await currentPassword.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false);
+  if (forcedChange) {
+    if (input.nextPassword === undefined) throw new Error(`${input.username} requires forced password change without a replacement fixture`);
+    await currentPassword.fill(input.password);
+    await page.getByLabel('Password baru', { exact: true }).fill(input.nextPassword);
+    await page.getByLabel('Konfirmasi password baru').fill(input.nextPassword);
+    await page.getByRole('button', { name: 'Ganti password' }).click();
+  }
+}
+
+async function captureMultiUserEvidenceSurface(page: Page, input: { name: string; visibleText: readonly string[] }): Promise<void> {
+  const screenshot = join('screenshots', `${input.name}-desktop.png`);
+  await page.screenshot({ path: join(artifactRoot, screenshot), fullPage: true });
+  surfaces.push({
+    name: input.name,
+    viewport: 'desktop',
+    screenshot,
+    antiSlop: [],
+    focusVisible: 'not-testable',
+    navHeight: await navigationChromeHeight(page),
+    scrollWidth: await documentScrollWidth(page),
+    visibleText: input.visibleText,
+  });
+}
+
+async function captureMultiUserDraftIsolationEvidence(page: Page, input: { refundCashSessionId: number }): Promise<void> {
+  log('capturing multi-user cart draft isolation regression evidence');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  const ownerMe = await fixtureApi(page, { method: 'GET', path: '/api/auth/me' });
+  const ownerCsrf = String(ownerMe.csrfToken);
+  await fixtureApi(page, { method: 'POST', path: '/api/drawer/close', csrfToken: ownerCsrf, body: { sessionId: input.refundCashSessionId, countedCash: 100000, idempotencyKey: 'browser-qa-multiuser-refund-drawer-close' } });
+  const cashier = await fixtureApi(page, {
+    method: 'POST', path: '/api/auth/users', csrfToken: ownerCsrf,
+    body: {
+      username: 'qacashierdraftiso', displayName: 'QA Cashier Draft Isolation', password: 'cashier-iso-temp-1',
+      roles: ['cashier'], locationScopeMode: 'all', reason: 'browser QA multi-user draft isolation fixture',
+    },
+  });
+  if (typeof cashier.id !== 'string') throw new Error(`multi-user draft isolation cashier fixture was not created: ${JSON.stringify(cashier)}`);
+  const cashierId = cashier.id;
+  const secondOwner = await fixtureApi(page, {
+    method: 'POST', path: '/api/auth/users', csrfToken: ownerCsrf,
+    body: {
+      username: 'qaownerdraftiso', displayName: 'QA Owner Draft Isolation', password: 'owner-iso-temp-1',
+      roles: ['owner'], locationScopeMode: 'all', reason: 'browser QA multi-user draft isolation role contrast fixture',
+    },
+  });
+  if (typeof secondOwner.id !== 'string') throw new Error(`multi-user draft isolation second owner fixture was not created: ${JSON.stringify(secondOwner)}`);
+  const secondOwnerId = secondOwner.id;
+
+  await page.getByRole('button', { name: 'Keluar', exact: true }).click();
+  await page.getByRole('heading', { name: 'Masuk ke toko' }).waitFor({ state: 'visible', timeout: 10000 });
+  await loginPasswordFlow(page, { username: 'qacashierdraftiso', password: 'cashier-iso-temp-1', nextPassword: 'cashier-iso-final-1' });
+  await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.evaluate(() => { window.location.hash = '#/kasir'; });
+  await settle(page);
+  if (await page.getByLabel('Modal awal').isVisible().catch(() => false)) {
+    await page.getByLabel('Modal awal').fill('100000');
+    await page.getByRole('button', { name: 'Buka Laci' }).click();
+    await page.getByText('Sesi laci', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  }
+
+  await page.locator('.scan-form input').first().fill('SP-59');
+  await page.getByLabel('Qty').fill('1');
+  await page.locator('.scan-form').getByRole('button', { name: 'Tambah' }).click();
+  await page.getByText('rautan kenko besar SP-59', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByLabel('Nominal Tunai').fill('12000');
+  await page.waitForTimeout(350);
+
+  const eventsBeforeIntentionalAbort = events.length;
+  await page.route('**/api/sales', async (route) => {
+    if (route.request().method() !== 'POST') { await route.continue(); return; }
+    await route.abort('failed');
+  });
+  await page.getByRole('button', { name: 'Simpan Penjualan', exact: true }).click();
+  await page.getByText('Transaksi mungkin sudah tersimpan di server.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.unroute('**/api/sales');
+  events.length = eventsBeforeIntentionalAbort;
+
+  const keysBeforeSwitch = await cartDraftBrowserRecords(page);
+  const ownedBeforeSwitch = keysBeforeSwitch.filter((record) => record.value?.scope?.userId === cashierId);
+  if (ownedBeforeSwitch.length !== 1) fail(`cashier A durable draft fixture missing or duplicated before switch: ${JSON.stringify(keysBeforeSwitch)}`);
+
+  await page.getByRole('button', { name: 'Ganti pengguna', exact: true }).click();
+  await page.getByRole('heading', { name: 'Layar terkunci' }).waitFor({ state: 'visible', timeout: 10000 });
+  await loginPasswordFlow(page, { username: 'qaownerdraftiso', password: 'owner-iso-temp-1', nextPassword: 'owner-iso-final-1' });
+  await page.waitForFunction(() => document.querySelector('.relock-backdrop') === null, undefined, { timeout: 10000 });
+  await page.getByText('@qaownerdraftiso', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await settle(page);
+
+  const ownerSeesLine = await page.getByText('rautan kenko besar SP-59', { exact: false }).filter({ visible: true }).first().isVisible().catch(() => false);
+  const ownerSeesRecoveryBanner = await page.getByText('Draft kasir dipulihkan', { exact: false }).filter({ visible: true }).first().isVisible().catch(() => false);
+  const ownerSeesAmbiguity = await page.getByText('Transaksi mungkin sudah tersimpan di server.', { exact: false }).filter({ visible: true }).first().isVisible().catch(() => false);
+  const ownerCashNominal = await page.getByLabel('Nominal Tunai').inputValue().catch(() => null);
+  const keysAfterOwnerUnlock = await cartDraftBrowserRecords(page);
+  const ownerDraftKeys = keysAfterOwnerUnlock.filter((record) => record.value?.scope?.userId === secondOwnerId);
+  if (ownerSeesLine || ownerSeesRecoveryBanner || ownerSeesAmbiguity || ownerCashNominal === '12000' || ownerDraftKeys.length !== 0) {
+    fail(`cashier A cart state leaked into owner session after switch-user: ${JSON.stringify({ ownerSeesLine, ownerSeesRecoveryBanner, ownerSeesAmbiguity, ownerCashNominal, ownerDraftKeys: ownerDraftKeys.map((record) => record.key) })}`);
+  }
+  await captureMultiUserEvidenceSurface(page, { name: 'multiuser-owner-after-cashier-switch', visibleText: ['@qaownerdraftiso', 'Scan item pertama untuk mulai transaksi.'] });
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('@qaownerdraftiso', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  await settle(page);
+  const ownerReloadSeesLine = await page.getByText('rautan kenko besar SP-59', { exact: false }).filter({ visible: true }).first().isVisible().catch(() => false);
+  const ownerReloadSeesRecovery = await page.getByText('Draft kasir dipulihkan', { exact: false }).filter({ visible: true }).first().isVisible().catch(() => false);
+  if (ownerReloadSeesLine || ownerReloadSeesRecovery) {
+    fail(`cashier A durable draft restored into owner session after hard reload: ${JSON.stringify({ ownerReloadSeesLine, ownerReloadSeesRecovery, keys: await cartDraftBrowserRecords(page) })}`);
+  }
+
+  await page.getByRole('button', { name: 'Ganti pengguna', exact: true }).click();
+  await page.getByRole('heading', { name: 'Layar terkunci' }).waitFor({ state: 'visible', timeout: 10000 });
+  await loginPasswordFlow(page, { username: 'qacashierdraftiso', password: 'cashier-iso-final-1' });
+  await page.waitForFunction(() => document.querySelector('.relock-backdrop') === null, undefined, { timeout: 10000 });
+  await settle(page);
+  const returningSeesLine = await page.getByText('rautan kenko besar SP-59', { exact: false }).filter({ visible: true }).first().isVisible().catch(() => false);
+  const returningSeesRecovery = await page.getByText('Draft kasir dipulihkan', { exact: false }).filter({ visible: true }).first().isVisible().catch(() => false);
+  const returningCashNominal = await page.getByLabel('Nominal Tunai').inputValue().catch(() => null);
+  if (!returningSeesLine || !returningSeesRecovery || returningCashNominal !== '12000') {
+    fail(`returning cashier A did not recover their own durable draft: ${JSON.stringify({ returningSeesLine, returningSeesRecovery, returningCashNominal, keys: await cartDraftBrowserRecords(page) })}`);
+  }
+  await captureMultiUserEvidenceSurface(page, { name: 'multiuser-cashier-draft-recovered', visibleText: ['Draft kasir dipulihkan', 'rautan kenko besar SP-59'] });
+
+  const eventsBeforeOfflineCycle = events.length;
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: 'Ganti pengguna', exact: true }).click();
+  await page.getByRole('heading', { name: 'Layar terkunci' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.waitForTimeout(150);
+  await page.context().setOffline(false);
+  events.length = eventsBeforeOfflineCycle;
+  await loginPasswordFlow(page, { username: 'qacashierdraftiso', password: 'cashier-iso-final-1' });
+  await page.waitForFunction(() => document.querySelector('.relock-backdrop') === null, undefined, { timeout: 10000 });
+  await settle(page);
+  const offlineCycleSeesLine = await page.getByText('rautan kenko besar SP-59', { exact: false }).filter({ visible: true }).first().isVisible().catch(() => false);
+  const offlineCycleCashNominal = await page.getByLabel('Nominal Tunai').inputValue().catch(() => null);
+  if (!offlineCycleSeesLine || offlineCycleCashNominal !== '12000') {
+    fail(`same-user offline lock/unlock cycle lost the preserved cashier draft: ${JSON.stringify({ offlineCycleSeesLine, offlineCycleCashNominal })}`);
+  }
+  await captureMultiUserEvidenceSurface(page, { name: 'multiuser-same-user-offline-relock', visibleText: ['@qacashierdraftiso', 'rautan kenko besar SP-59'] });
+
+  accessibilityEvidence.multiUserDraftIsolation = {
+    cashierId,
+    ownerId: secondOwnerId,
+    rolesCompared: ['cashier', 'owner'],
+    keysBeforeSwitch,
+    keysAfterOwnerUnlock,
+    offlineLockUnlockCycle: true,
+  };
+}
+
 function writeReport(executable: string, baseUrl: string, apiPort: number, clientPort: number): void {
   const report = {
     browserExecutable: executable,
@@ -1516,6 +1691,7 @@ async function main(): Promise<void> {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
     await captureRefundReturnJourney(page, { cashSaleRef, qrisSaleRef });
+    await captureMultiUserDraftIsolationEvidence(page, { refundCashSessionId: cashSessionId });
     await context.close();
 
     const loginContext = await browser.newContext({ viewport: { width: 1366, height: 900 } });

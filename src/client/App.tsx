@@ -133,9 +133,10 @@ function AuthShell() {
    * (stale CSRF token after rotation) the client state is silently renewed
    * and nothing else changes. When the session is truly gone the shell locks
    * in place rather than resetting: the operational tree stays mounted behind
-   * the overlay, so a mid-draft cashier never loses work to session expiry,
-   * and the next authentication — same user or the next cashier on a shared
-   * counter — resumes exactly where the screen left off.
+   * the overlay, so a mid-draft cashier never loses work to session expiry.
+   * Same-user re-authentication resumes exactly where the screen left off; a
+   * different user receives a fresh operational instance while durable drafts
+   * remain scoped to their owning user.
    */
   async function recoverInvalidSession(): Promise<void> {
     if (suppressAuthInvalidRef.current) return;
@@ -217,11 +218,11 @@ function AuthShell() {
       suppressAuthInvalidRef.current = false;
     }
     if (kind === 'switch') {
-      // User switch on a shared counter is a handover, not an abandonment:
-      // the screen locks in place so the next cashier resumes the preserved
-      // work under their own name, while the previous session is already
-      // revoked server-side. Server remains the authority for every action
-      // the next user takes.
+      // User switch on a shared counter is a lock handover, not an abandonment:
+      // the screen locks in place so the same user can resume preserved work,
+      // while an identity change invalidates the in-memory workspace before it
+      // can render. The previous session is already revoked server-side, and
+      // the server remains the authority for every action the next user takes.
       setLocked(true);
       setAuthError(null);
       return;
@@ -269,11 +270,12 @@ function AuthShell() {
     />;
   }
   if (me !== null) {
-    // The authenticated tree is never unmounted by a lock transition: the
-    // inert wrapper blocks all interaction while the overlay is up, but React
-    // state — the cashier draft, payment allocations, transfer form — survives
-    // underneath. Re-authentication swaps only the me object, so the same
-    // component instances resume with their drafts intact.
+    // The authenticated tree is never unmounted by a lock transition itself:
+    // the inert wrapper blocks all interaction while the overlay is up, but
+    // React state — the cashier draft, payment allocations, transfer form —
+    // survives underneath for the same actor scope. Re-authentication swaps
+    // the me object; actor-scope changes then reset the operational subtree
+    // instead of letting one user's memory render for another user.
     const screen = requiresForcedCredentialChange(me)
       ? <ChangeSecretScreen me={me} onChanged={authenticated} onLogout={() => endSession('logout')} shellError={authError} />
       : <OperationalApp me={me} onEndSession={endSession} shellError={authError} />;
@@ -339,13 +341,14 @@ function OperationalApp({ me, onEndSession, shellError }: {
   // drawer sessions) is valid exactly for the actor scope it was fetched
   // under. A login, relock, or user switch that changes any scoping input —
   // user, device binding, network context, or the permission projection —
-  // invalidates the data and re-fetches it for the new actor, so no
-  // stale-scope residue persists across the transition. The replacement is
-  // atomic rather than clear-then-load because clearing would unmount the
-  // operational screens and destroy the preserved drafts the relock design
-  // exists to protect; the server remains the enforcement authority during
-  // the brief refresh window. A same-user relock rotates credentials without
-  // moving any scoping input, so it does not re-fetch at all.
+  // invalidates the data and re-fetches it for the new actor. While the
+  // bootstrap is stale for the current scope the operational subtree is not
+  // rendered at all: same-user relock does not move any scoping input and
+  // therefore keeps its draft, whereas a user/scope change drops in-memory
+  // workspace state immediately instead of merely hiding it. Once matching
+  // bootstrap data arrives, screens mount fresh and user-owned durable drafts
+  // can restore; the server remains the enforcement authority during the
+  // brief refresh window.
   useEffect(() => {
     if (!canReadBootstrap) {
       // Identity-only administrators may administer users/roles without the
@@ -445,17 +448,14 @@ function OperationalApp({ me, onEndSession, shellError }: {
       routeSearch={routeSearch}
       operationalCatalogsLoading={canReadBootstrap && usableBootstrap === null && error === null}
     />}
-    {bootstrap && activeRoute !== null && !bootstrapIndependentRoute && <div
-      inert={!bootstrapMatchesScope(bootstrap.scopeKey, scopeKey)}
-      style={bootstrapMatchesScope(bootstrap.scopeKey, scopeKey) ? { display: 'contents' } : { display: 'none' }}
-    >
-      {activeRoute === '#/kasir' && <KasirScreen bootstrap={bootstrap.data} onPosted={refresh} me={me} />}
-      {activeRoute === '#/stok' && <StockScreen bootstrap={bootstrap.data} me={me} />}
-      {activeRoute === '#/opname' && <OpnameScreen bootstrap={bootstrap.data} me={me} />}
-      {activeRoute === '#/transfer' && <TransferScreen bootstrap={bootstrap.data} onChanged={refresh} me={me} />}
-      {activeRoute === '#/piutang' && <PiutangScreen bootstrap={bootstrap.data} me={me} />}
-      {activeRoute === '#/retur' && <SalesReturnScreen bootstrap={bootstrap.data} onPosted={refresh} me={me} />}
-    </div>}
+    {usableBootstrap !== null && activeRoute !== null && !bootstrapIndependentRoute && <>
+      {activeRoute === '#/kasir' && <KasirScreen key={`kasir-${scopeKey}`} bootstrap={usableBootstrap} onPosted={refresh} me={me} />}
+      {activeRoute === '#/stok' && <StockScreen key={`stok-${scopeKey}`} bootstrap={usableBootstrap} me={me} />}
+      {activeRoute === '#/opname' && <OpnameScreen key={`opname-${scopeKey}`} bootstrap={usableBootstrap} me={me} />}
+      {activeRoute === '#/transfer' && <TransferScreen key={`transfer-${scopeKey}`} bootstrap={usableBootstrap} onChanged={refresh} me={me} />}
+      {activeRoute === '#/piutang' && <PiutangScreen key={`piutang-${scopeKey}`} bootstrap={usableBootstrap} me={me} />}
+      {activeRoute === '#/retur' && <SalesReturnScreen key={`retur-${scopeKey}`} bootstrap={usableBootstrap} onPosted={refresh} me={me} />}
+    </>}
     </main>
   </div>;
 }

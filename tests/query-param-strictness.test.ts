@@ -74,3 +74,29 @@ test('attachment and customer list endpoints reject repeated query parameters in
     assert.equal(response.status, 200, `${path}: ${response.text}`);
   }
 });
+
+test('receivable opname fraud and refund list endpoints share duplicate query rejection', async (t) => {
+  const { db, server, port, cookie } = await fixture();
+  t.after(async () => { await close(db, server); });
+
+  for (const path of [
+    '/api/piutang/open-items?originLocationId=1&originLocationId=2',
+    '/api/opname/sessions?locationId=1&locationId=2',
+    '/api/fraud/findings?limit=1&limit=2',
+    '/api/sales-returns?locationId=1&locationId=2',
+  ]) {
+    const response = await call(port, path, cookie);
+    assert.equal(response.status, 400, `${path}: ${response.text}`);
+    assert.equal(response.json.code, 'validation', `${path}: ${response.text}`);
+  }
+
+  for (const path of [
+    '/api/piutang/open-items?originLocationId=1',
+    '/api/opname/sessions?locationId=1',
+    '/api/fraud/findings?limit=1',
+    '/api/sales-returns?locationId=1',
+  ]) {
+    const response = await call(port, path, cookie);
+    assert.equal(response.status, 200, `${path}: ${response.text}`);
+  }
+});

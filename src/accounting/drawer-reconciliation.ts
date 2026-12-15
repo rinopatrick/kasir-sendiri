@@ -10,6 +10,7 @@ import { expectedDrawerCashComponentsMinor } from '../payments.ts';
 import { postBusinessDocument } from './journal-service.ts';
 import type { JournalLineInput } from './types.ts';
 import { buildDrawerVarianceJournalLines } from './posting-rules.ts';
+import { isExactMoneyEm10RetirementComplete } from '../db/exact-money-em10-retirement.ts';
 
 export interface DrawerVarianceDecisionInput {
   cashSessionId: number;
@@ -46,6 +47,10 @@ function exactMinorUnits(value: number, label: string): bigint {
   const scaled = multiplyExactDecimal(parseExactDecimal(value), parseExactDecimal(100));
   if (scaled.scale !== 0) throw new Error(`stored money ${label} is not exact minor-unit representable`);
   return scaled.coefficient;
+}
+
+function drawerMinorEvidence(value: unknown, label: string, retired: boolean): bigint {
+  return retired ? exactBigInt(value, label) : exactMinorUnits(Number(value), label);
 }
 
 export interface CashSessionJournalReconciliation {
@@ -304,20 +309,30 @@ export function reconcileReceivablesJournal(db: DatabaseSync): ReceivableJournal
   };
 }
 
-function sessionRow(db: DatabaseSync, cashSessionId: number): Record<string, unknown> {
-  const row = db.prepare('SELECT * FROM cash_sessions WHERE id = ?').get(cashSessionId) as Record<string, unknown> | undefined;
+function sessionRow(db: DatabaseSync, cashSessionId: number): { locationId: number; varianceMinor: bigint } {
+  const retired = isExactMoneyEm10RetirementComplete(db);
+  let row: Record<string, unknown> | undefined;
+  let varianceEvidence: unknown;
+  if (retired) {
+    const statement = db.prepare('SELECT location_id, closed_at, difference_minor AS varianceEvidence FROM cash_sessions WHERE id = ?');
+    statement.setReadBigInts(true);
+    row = statement.get(cashSessionId) as Record<string, unknown> | undefined;
+    varianceEvidence = row?.varianceEvidence;
+  } else {
+    row = db.prepare('SELECT * FROM cash_sessions WHERE id = ?').get(cashSessionId) as Record<string, unknown> | undefined;
+    varianceEvidence = row?.difference;
+  }
   if (!row) throw new Error('drawer session not found');
-  if (row.closed_at === null || row.difference === null) throw new Error('drawer session must be closed before variance decision');
-  return row;
+  if (row.closed_at === null || varianceEvidence === null) throw new Error('drawer session must be closed before variance decision');
+  return {
+    locationId: Number(row.location_id),
+    varianceMinor: drawerMinorEvidence(varianceEvidence, 'drawer variance', retired),
+  };
 }
 
 export function readDrawerVarianceSnapshot(db: DatabaseSync, cashSessionId: number): { locationId: number; varianceMinor: bigint } {
   assertId(cashSessionId, 'cashSessionId');
-  const row = sessionRow(db, cashSessionId);
-  return {
-    locationId: Number(row.location_id),
-    varianceMinor: exactMinorUnits(Number(row.difference), 'drawer variance'),
-  };
+  return sessionRow(db, cashSessionId);
 }
 
 function decisionPayload(cashSessionId: number, locationId: number, varianceMinor: bigint, input: DrawerVarianceDecisionInput): Record<string, unknown> {
@@ -507,6 +522,32 @@ export function listDrawerVarianceExceptions(
       .filter((locationId) => requireCapability(db, actor, 'accounting.reconciliation.read', { locationId }).allowed);
     if (locationIds.length === 0) throw new Error(ACCESS_DENIED);
   }
+  const retired = isExactMoneyEm10RetirementComplete(db);
+  if (retired) {
+    const statement = db.prepare(`
+      SELECT cs.id, cs.location_id AS locationId,
+        cs.expected_cash_minor AS expectedCashEvidence,
+        cs.counted_cash_minor AS countedCashEvidence,
+        cs.difference_minor AS varianceEvidence,
+        cs.closed_at AS closedAt, d.id AS decisionId
+      FROM cash_sessions cs
+      LEFT JOIN accounting_drawer_variance_decisions d ON d.cash_session_id = cs.id AND d.status = 'active'
+      WHERE cs.closed_at IS NOT NULL AND cs.location_id IN (${locationIds.map(() => '?').join(',')})
+      ORDER BY cs.closed_at DESC, cs.id DESC
+    `);
+    statement.setReadBigInts(true);
+    const rows = statement.all(...locationIds) as Array<Record<string, unknown>>;
+    return rows
+      .filter((row) => filter.includeDecided === true || row.decisionId === null)
+      .map((row) => ({
+        cashSessionId: Number(row.id),
+        locationId: Number(row.locationId),
+        expectedMinor: drawerMinorEvidence(row.expectedCashEvidence, 'expected cash', true).toString(10),
+        countedMinor: drawerMinorEvidence(row.countedCashEvidence, 'counted cash', true).toString(10),
+        varianceMinor: drawerMinorEvidence(row.varianceEvidence, 'drawer variance', true).toString(10),
+        closedAt: String(row.closedAt),
+      }));
+  }
   const rows = db.prepare(`
     SELECT cs.id, cs.location_id AS locationId, cs.expected_cash AS expectedCash, cs.counted_cash AS countedCash,
       cs.difference, cs.closed_at AS closedAt, d.id AS decisionId
@@ -550,8 +591,8 @@ export function decideDrawerVariance(
   }
 
   const session = sessionRow(db, input.cashSessionId);
-  const locationId = Number(session.location_id);
-  const varianceMinor = exactMinorUnits(Number(session.difference), 'drawer variance');
+  const locationId = session.locationId;
+  const varianceMinor = session.varianceMinor;
   validateDecisionSign(input.decision, varianceMinor);
 
   const active = db.prepare("SELECT * FROM accounting_drawer_variance_decisions WHERE cash_session_id = ? AND status = 'active'")

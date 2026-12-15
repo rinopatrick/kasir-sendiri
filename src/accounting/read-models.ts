@@ -935,7 +935,9 @@ function divideIntegerHalfUp(numerator: bigint, denominator: bigint): bigint {
 }
 function companyMovingAverageCostMinor(db: DatabaseSync, itemId: number): bigint | null {
   if (isExactMoneyEm10RetirementComplete(db)) {
-    const exactRows = db.prepare('SELECT qty_scaled, unit_cost_minor FROM movements WHERE item_id = ? AND unit_cost_minor IS NOT NULL').all(itemId) as Array<{ qty_scaled: bigint | number; unit_cost_minor: bigint | number }>;
+    const statement = db.prepare('SELECT qty_scaled, unit_cost_minor FROM movements WHERE item_id = ? AND unit_cost_minor IS NOT NULL');
+    statement.setReadBigInts(true);
+    const exactRows = statement.all(itemId) as unknown as Array<{ qty_scaled: bigint | number; unit_cost_minor: bigint | number }>;
     let quantityUnits = 0n, costUnits = 0n;
     for (const row of exactRows) {
       const qty = integerUnits(row.qty_scaled);
@@ -961,17 +963,33 @@ function stockQuantities(db: DatabaseSync, locationId: number | null): Map<strin
   const params: unknown[] = [];
   if (locationId !== null) params.push(locationId, locationId);
   const retired = isExactMoneyEm10RetirementComplete(db);
-  const rows = db.prepare(`
-    SELECT item_id, ${retired ? 'qty_scaled' : 'qty'} AS qtyEvidence, from_loc, to_loc FROM movements
-    WHERE 1 = 1 ${locationId === null ? '' : 'AND (from_loc = ? OR to_loc = ?)'}
-  `).all(...params as never[]) as Array<{ item_id: number; qtyEvidence: number | bigint; from_loc: number | null; to_loc: number | null }>;
   const grouped = new Map<string, ExactDecimal>();
+  if (retired) {
+    const statement = db.prepare(`
+      SELECT item_id, qty_scaled AS qtyEvidence, from_loc, to_loc FROM movements
+      WHERE 1 = 1 ${locationId === null ? '' : 'AND (from_loc = ? OR to_loc = ?)'}
+    `);
+    statement.setReadBigInts(true);
+    const rows = statement.all(...params as never[]) as unknown as Array<{ item_id: number | bigint; qtyEvidence: number | bigint; from_loc: number | bigint | null; to_loc: number | bigint | null }>;
+    for (const row of rows) {
+      const qty = Object.freeze({ coefficient: integerUnits(row.qtyEvidence), scale: 6 });
+      const rowLocationValue = qty.coefficient < 0n ? row.from_loc : row.to_loc;
+      const rowLocation = rowLocationValue === null ? null : Number(rowLocationValue);
+      if (rowLocation === null || (locationId !== null && rowLocation !== locationId)) continue;
+      const key = `${row.item_id}|${rowLocation}`;
+      grouped.set(key, addExactDecimal(grouped.get(key) ?? exactZero(), qty));
+    }
+    return grouped;
+  }
+  const rows = db.prepare(`
+    SELECT item_id, qty, from_loc, to_loc FROM movements
+    WHERE 1 = 1 ${locationId === null ? '' : 'AND (from_loc = ? OR to_loc = ?)'}
+  `).all(...params as never[]) as Array<{ item_id: number; qty: number; from_loc: number | null; to_loc: number | null }>;
   for (const row of rows) {
-    const qty = retired ? Object.freeze({ coefficient: integerUnits(row.qtyEvidence), scale: 6 }) : parseExactDecimal(Number(row.qtyEvidence));
-    const rowLocation = qty.coefficient < 0n ? row.from_loc : row.to_loc;
+    const rowLocation = row.qty < 0 ? row.from_loc : row.to_loc;
     if (rowLocation === null || (locationId !== null && rowLocation !== locationId)) continue;
     const key = `${row.item_id}|${rowLocation}`;
-    grouped.set(key, addExactDecimal(grouped.get(key) ?? exactZero(), qty));
+    grouped.set(key, addExactDecimal(grouped.get(key) ?? exactZero(), parseExactDecimal(row.qty)));
   }
   return grouped;
 }
@@ -979,30 +997,41 @@ function stockQuantities(db: DatabaseSync, locationId: number | null): Map<strin
 function movementInventoryEvidence(db: DatabaseSync, locationId: number | null): Map<string, bigint> {
   const params: unknown[] = [];
   const retired = isExactMoneyEm10RetirementComplete(db);
-  let where = retired ? 'WHERE unit_cost_minor IS NOT NULL' : 'WHERE unit_cost IS NOT NULL';
-  if (locationId !== null) { where += ' AND (from_loc = ? OR to_loc = ?)'; params.push(locationId, locationId); }
-  const movementRows = db.prepare(`SELECT item_id, ${retired ? 'qty_scaled AS qtyEvidence, unit_cost_minor AS costEvidence' : 'qty AS qtyEvidence, unit_cost AS costEvidence'}, from_loc, to_loc FROM movements ${where}`)
-    .all(...params as never[]) as Array<{ item_id: number; qtyEvidence: number | bigint; costEvidence: number | bigint; from_loc: number | null; to_loc: number | null }>;
   const evidence = new Map<string, bigint>();
   const add = (itemId: number, rowLocationId: number, amount: bigint) => {
     const key = `${itemId}|${rowLocationId}`;
     evidence.set(key, (evidence.get(key) ?? 0n) + amount);
   };
-  for (const row of movementRows) {
-    let qtySign: number;
-    let amount: bigint;
-    if (retired) {
+  if (retired) {
+    let where = 'WHERE unit_cost_minor IS NOT NULL';
+    if (locationId !== null) { where += ' AND (from_loc = ? OR to_loc = ?)'; params.push(locationId, locationId); }
+    const statement = db.prepare(`SELECT item_id, qty_scaled AS qtyEvidence, unit_cost_minor AS costEvidence, from_loc, to_loc FROM movements ${where}`);
+    statement.setReadBigInts(true);
+    const movementRows = statement.all(...params as never[]) as unknown as Array<{ item_id: number | bigint; qtyEvidence: number | bigint; costEvidence: number | bigint; from_loc: number | bigint | null; to_loc: number | bigint | null }>;
+    for (const row of movementRows) {
       const qtyUnits = integerUnits(row.qtyEvidence);
-      qtySign = qtyUnits > 0n ? 1 : qtyUnits < 0n ? -1 : 0;
-      amount = divideIntegerHalfUp((qtyUnits < 0n ? -qtyUnits : qtyUnits) * integerUnits(row.costEvidence), 1_000_000n);
-    } else {
-      const qty = Number(row.qtyEvidence);
-      qtySign = qty > 0 ? 1 : qty < 0 ? -1 : 0;
-      amount = roundHalfUpToMinorUnits(multiplyExactDecimal(parseExactDecimal(Math.abs(qty)), parseExactDecimal(Number(row.costEvidence))), 2);
+      const qtySign = qtyUnits > 0n ? 1 : qtyUnits < 0n ? -1 : 0;
+      const amount = divideIntegerHalfUp((qtyUnits < 0n ? -qtyUnits : qtyUnits) * integerUnits(row.costEvidence), 1_000_000n);
+      const toLocationId = row.to_loc === null ? null : Number(row.to_loc);
+      const fromLocationId = row.from_loc === null ? null : Number(row.from_loc);
+      if (qtySign > 0) {
+        if (toLocationId !== null && (locationId === null || toLocationId === locationId)) add(Number(row.item_id), toLocationId, amount);
+      } else if (qtySign < 0 && fromLocationId !== null && (locationId === null || fromLocationId === locationId)) {
+        add(Number(row.item_id), fromLocationId, -amount);
+      }
     }
-    if (qtySign > 0) {
+    return evidence;
+  }
+  let where = 'WHERE unit_cost IS NOT NULL';
+  if (locationId !== null) { where += ' AND (from_loc = ? OR to_loc = ?)'; params.push(locationId, locationId); }
+  const movementRows = db.prepare(`SELECT item_id, qty, from_loc, to_loc, unit_cost FROM movements ${where}`)
+    .all(...params as never[]) as Array<{ item_id: number; qty: number; from_loc: number | null; to_loc: number | null; unit_cost: number }>;
+  for (const row of movementRows) {
+    const qty = Number(row.qty);
+    const amount = roundHalfUpToMinorUnits(multiplyExactDecimal(parseExactDecimal(Math.abs(qty)), parseExactDecimal(Number(row.unit_cost))), 2);
+    if (qty > 0) {
       if (row.to_loc !== null && (locationId === null || row.to_loc === locationId)) add(Number(row.item_id), Number(row.to_loc), amount);
-    } else if (qtySign < 0 && row.from_loc !== null && (locationId === null || row.from_loc === locationId)) {
+    } else if (row.from_loc !== null && (locationId === null || row.from_loc === locationId)) {
       add(Number(row.item_id), Number(row.from_loc), -amount);
     }
   }

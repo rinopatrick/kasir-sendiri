@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { visibleModuleHrefs } from '../src/client/auth.ts';
 import {
+  appendUniqueOpenItems,
   bucketSummaryRows,
+  receivableOriginalAmountText,
   followupDraftError,
   reminderCapabilities,
   reminderDigestState,
@@ -12,7 +14,7 @@ import {
 } from '../src/client/screens/piutang-model.ts';
 import type { AuthMe, LocationRow } from '../src/client/types.ts';
 
-import { fetchReminderConfig, fetchReminderDigest, fetchReminderRecipients, postFollowUp, postRecipient, postRecipientRevoke, postReminderRun, postSnooze, updateReminderConfig } from '../src/client/piutang-api.ts';
+import { fetchPiutangDocument, fetchPiutangOpenItems, fetchReminderConfig, fetchReminderDigest, fetchReminderRecipients, postFollowUp, postRecipient, postRecipientRevoke, postReminderRun, postSnooze, updateReminderConfig } from '../src/client/piutang-api.ts';
 import { rupiahExactMinor } from '../src/client/format.ts';
 
 function jsonResponse(status: number, payload: unknown): Response {
@@ -57,8 +59,9 @@ function digest(overrides: Partial<ReminderDigest> = {}): ReminderDigest {
   };
 }
 
-test('piutang module appears for view permission and not for unrelated write permissions', () => {
+test('piutang module appears for read or reminder view permission and not for unrelated write permissions', () => {
   assert.deepEqual(visibleModuleHrefs({ ...base, permissions: ['piutang.reminder.view'] }), ['#/piutang']);
+  assert.deepEqual(visibleModuleHrefs({ ...base, permissions: ['piutang.read'] }), ['#/piutang']);
   assert.deepEqual(visibleModuleHrefs({ ...base, permissions: ['piutang.reminder.configure'] }), []);
   assert.deepEqual(visibleModuleHrefs({ ...base, permissions: ['piutang.followup.create'] }), []);
 });
@@ -94,6 +97,18 @@ test('bucket summary rows use owner-facing Indonesian labels in reminder order',
   ]);
 });
 
+test('open-items pagination appends keyset pages once and keeps stable invoice order', () => {
+  const first = [{ invoiceId: 'inv-1' }, { invoiceId: 'inv-2' }];
+  const retryAndNextPage = [{ invoiceId: 'inv-2' }, { invoiceId: 'inv-3' }, { invoiceId: 'inv-1' }];
+  assert.deepEqual(appendUniqueOpenItems(first, retryAndNextPage).map((item) => item.invoiceId), ['inv-1', 'inv-2', 'inv-3']);
+});
+
+test('open-items original amount stays honest when opening-balance original is unknown', () => {
+  assert.equal(receivableOriginalAmountText({ originalAmountMinor: null, originalAmountUnknown: true }), 'Nominal asli tidak diketahui');
+  assert.equal(receivableOriginalAmountText({ originalAmountMinor: null, originalAmountUnknown: false }), 'Nominal asli tidak diketahui');
+  assert.equal(receivableOriginalAmountText({ originalAmountMinor: '1001', originalAmountUnknown: false }), 'Rp10,01');
+});
+
 test('piutang exact minor display formats sen and large integers presentation-only', () => {
   assert.equal(rupiahExactMinor('123456789'), 'Rp1.234.567,89');
   assert.equal(rupiahExactMinor('5555'), 'Rp55,55');
@@ -107,6 +122,18 @@ test('follow-up draft validation requires invoice outcome and promise date only 
   assert.equal(followupDraftError({ invoiceId: 'INV-1', outcome: 'contacted', promiseDate: '', note: 'sudah ditelepon' }), null);
 });
 
+
+test('piutang open-items API client serializes keyset pagination and document detail paths exactly', async () => {
+  installFetch(() => jsonResponse(200, {}));
+  await fetchPiutangOpenItems({ originLocationId: 2, limit: 25 });
+  await fetchPiutangOpenItems({ originLocationId: 2, limit: 25, cursor: 'cursor with/special+chars' });
+  await fetchPiutangDocument('probe-inv-001/odd');
+  assert.deepEqual(calls, [
+    '/api/piutang/open-items?originLocationId=2&limit=25',
+    '/api/piutang/open-items?originLocationId=2&limit=25&cursor=cursor+with%2Fspecial%2Bchars',
+    '/api/piutang/documents/probe-inv-001%2Fodd',
+  ]);
+});
 
 test('piutang API client uses exact additive endpoints and CSRF for mutations', async () => {
   installFetch(() => jsonResponse(200, {}));
@@ -132,6 +159,34 @@ test('piutang API client uses exact additive endpoints and CSRF for mutations', 
     '/api/piutang/reminders/snoozes',
     '/api/piutang/followups',
   ]);
+});
+
+
+test('open-items browser surface exposes keyset pagination, required exact columns, and invoice detail honestly', () => {
+  const screen = String(readFileSync(new URL('../src/client/screens/PiutangScreen.tsx', import.meta.url), 'utf8'));
+  const openItems = String(readFileSync(new URL('../src/client/screens/PiutangOpenItems.tsx', import.meta.url), 'utf8'));
+  assert.ok(screen.includes('<PiutangOpenItems'));
+  assert.ok(screen.includes("me.permissions.includes('piutang.read')"), 'open-items must be controlled by piutang.read independently from reminder permissions');
+  assert.match(screen, /if \(!capabilities\.canView \|\| effectiveLocationId === null\)/, 'read-only piutang users must not call the reminder digest endpoint');
+  assert.match(openItems, /aria-labelledby="open-items-title"/);
+  for (const column of ['Invoice', 'Pelanggan', 'Jatuh tempo', 'Overdue', 'Sisa piutang', 'Lokasi asal', 'Status', 'Pembayaran terakhir']) {
+    assert.ok(openItems.includes(`<th${column === 'Overdue' || column === 'Sisa piutang' ? ' className="num"' : ''}>${column}</th>`), `missing required column ${column}`);
+  }
+  for (const label of ['Invoice', 'Pelanggan', 'Jatuh tempo', 'Overdue', 'Sisa piutang', 'Lokasi asal', 'Status', 'Pembayaran terakhir']) {
+    assert.ok(openItems.includes(`data-label="${label}"`), `mobile row card missing data label ${label}`);
+  }
+  assert.match(openItems, /className="dense-table open-items-table"/);
+  assert.match(openItems, /fetchPiutangOpenItems\(\{ originLocationId: locationId, limit: OPEN_ITEMS_PAGE_SIZE/);
+  assert.match(openItems, /cursor/);
+  assert.match(openItems, /listVersion\.current !== requestVersion/, 'stale keyset responses must not append rows after the location changes');
+  assert.match(openItems, /appendUniqueOpenItems/);
+  assert.match(openItems, /Muat open items berikutnya/);
+  assert.match(openItems, /Semua open items sudah dimuat\./);
+  assert.match(openItems, /rupiahAccountingMinor\(item\.outstandingAmountMinor\)/);
+  assert.match(openItems, /fetchPiutangDocument\(invoiceId\)/);
+  assert.match(openItems, /Detail invoice/);
+  assert.match(openItems, /receivableOriginalAmountText\(detail\)/);
+  assert.doesNotMatch(openItems, /Catat pembayaran|Mark as paid|Lorem|gradient|shadow-lg|rounded-/);
 });
 
 test('piutang screen wiring keeps module additive, labeled, and honest about the missing receivables source', () => {

@@ -100,26 +100,35 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
     return () => { cancelled = true; };
   }, [me.permissions]);
 
-  function journalQuery(): string {
-    const params = new URLSearchParams();
-    if (draft.from) params.set('from', draft.from);
-    if (draft.to) params.set('to', draft.to);
-    if (draft.locationId) params.set('locationId', draft.locationId);
+  function journalQuery(serializedQuery: string): string {
+    const params = new URLSearchParams(serializedQuery);
     params.set('limit', '100');
     return params.toString();
   }
 
-  function loadJournals(): void {
+  function loadJournals(serializedQuery: string): void {
     setJournals({ status: 'loading' });
-    listAccountingJournals(journalQuery())
+    listAccountingJournals(journalQuery(serializedQuery))
       .then((data) => setJournals({ status: 'ready', data }))
       .catch((error) => setJournals({ status: 'error', error: humanizeApiError(error, 'Gagal memuat jurnal.') }));
   }
 
   function loadReport(): void {
     if (activeReport === 'journal') {
+      const serialized = serializeAccountingPeriod({
+        report: activeReport,
+        from: draft.from,
+        to: draft.to,
+        locationId: draft.locationId,
+        accountId: '',
+      });
+      if (!serialized.ok) {
+        setFilterError(serialized.error);
+        setJournals({ status: 'idle' });
+        return;
+      }
       setFilterError(null);
-      loadJournals();
+      loadJournals(serialized.query);
       return;
     }
     const serialized = serializeAccountingPeriod({
@@ -254,7 +263,7 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
       }, me.csrfToken);
       const refreshed = await selectJournal(selectedJournalId);
       if (refreshed) setReverseSuccess(`Reversal ${result.journalNo} dibuat dan tercatat dalam rantai jurnal.`);
-      if (activeReport === 'journal') loadJournals();
+      if (activeReport === 'journal') loadReport();
     } catch (error) {
       setReverseError(humanizeApiError(error, 'Reversal jurnal ditolak server.'));
     } finally {

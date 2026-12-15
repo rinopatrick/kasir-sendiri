@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   accountingReportFromSearch,
   accountingReportServerExportPath,
@@ -51,6 +52,15 @@ test('period serialization validates dates and requires account only for general
     ok: true,
     query: 'locationId=2&accountId=7',
   });
+});
+
+test('journal filter applies the same client period validation before calling the journal endpoint', () => {
+  const screen = String(readFileSync(new URL('../src/client/screens/admin/AccountingScreen.tsx', import.meta.url), 'utf8'));
+  const journalBranch = screen.match(/if \(activeReport === 'journal'\) \{([\s\S]*?)\n    \}/);
+  assert.ok(journalBranch, 'journal branch must exist');
+  assert.ok(journalBranch[1].includes('serializeAccountingPeriod'), 'journal filter must validate through the shared period serializer');
+  assert.ok(journalBranch[1].includes('setFilterError(serialized.error)'), 'journal validation failure must surface the specific field error');
+  assert.ok(journalBranch[1].includes("setJournals({ status: 'idle' })"), 'journal validation failure must not leave stale rows under invalid input');
 });
 
 test('visible report tabs follow accounting permissions while journal remains available to journal readers', () => {

@@ -1,0 +1,671 @@
+{
+  "generatedAt": "2026-12-15T08:26:18.519Z",
+  "verdict": "NO-GO",
+  "dataset": {
+    "dbPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\production.sqlite",
+    "schemaVersion": 24,
+    "owner": {
+      "userId": "usr_e4d152d8-6df7-4b2a-ac57-a6835d8a139e",
+      "deviceId": "dev_5dd034f6-e586-452e-8e4c-3d6079fcee1c",
+      "sessionId": "ses_9aed0e23-ead0-44ef-84b4-4b6b3a82b1cd"
+    },
+    "seed": {
+      "profile": {
+        "seed": 20261215,
+        "items": 400,
+        "customers": 120,
+        "sales": 3000,
+        "days": 45,
+        "startDate": "2025-12-01",
+        "locations": 3,
+        "creditSaleModulo": 8,
+        "opnameSessions": 3,
+        "opnameLinesPerSession": 25,
+        "transferPairs": 120
+      },
+      "counts": {
+        "items": 400,
+        "customers": 120,
+        "cashSessions": 135,
+        "saleDocuments": 3000,
+        "saleMovements": 4245,
+        "movements": 5760,
+        "paymentAllocations": 3000,
+        "receivableDocuments": 375,
+        "receivablePayments": 225,
+        "journalEntries": 3303,
+        "journalLines": 16293,
+        "stockOpnameSessions": 3,
+        "stockOpnameLines": 75,
+        "inventoryAdjustments": 75
+      },
+      "ids": {
+        "benchmarkItemId": 200,
+        "benchmarkCustomerId": "cust_scale_0001",
+        "benchmarkLocationId": 1
+      },
+      "datasetHash": "8816e67728d90c5956ec406ae48136e3831ca8b43d1d73ba9123bd73805b4d4d",
+      "startedAt": "2026-12-15T08:11:49.363Z",
+      "finishedAt": "2026-12-15T08:11:51.197Z",
+      "seedMs": 1833.659
+    },
+    "supplementalCounts": {
+      "salesReturnDocuments": 1,
+      "salesReturnLines": 1,
+      "refundAllocations": 1,
+      "reminderDeliveries": 1,
+      "reminderOutboxItems": 1,
+      "fraudScanRuns": 1,
+      "fraudFindings": 1,
+      "reconciledClosedCashSessions": 132,
+      "customerCreditPolicyRows": 12
+    },
+    "baseDatasetHash": "8816e67728d90c5956ec406ae48136e3831ca8b43d1d73ba9123bd73805b4d4d",
+    "finalDatasetHash": "e4bddea4b788b84973e22f70a97801b9911a29287d31241f4ce082a5c3566b3b",
+    "supplementalDatasetHash": "cda2753371d925b4a2ad463d48b61bfa469062f0edea0971c89173220860d479",
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0,
+    "databaseBytes": 11730944,
+    "buildMs": 3376.556
+  },
+  "window": {
+    "id": "EM10-R2-20261215081152",
+    "startedAt": "2026-12-15T08:06:52.552Z",
+    "endsAt": "2026-12-15T16:11:52.552Z"
+  },
+  "scaleBasis": {
+    "sales": 3000,
+    "targetSales": 100000,
+    "scaleFactor": 33.333333333333336
+  },
+  "initialUnboundedRealisticAttempt": {
+    "status": "fail",
+    "error": "evidence-em8: exit 1 signal null; stdout JSON status is not pass",
+    "wallClockMs": 384524.656,
+    "steps": [
+      {
+        "name": "evidence-em6",
+        "durationMs": 125179.578,
+        "exitCode": 0,
+        "schemaBefore": 24,
+        "schemaAfter": 24,
+        "verdict": "pass",
+        "output": {}
+      },
+      {
+        "name": "em6-migrate",
+        "durationMs": 2530.193,
+        "exitCode": 0,
+        "schemaBefore": 24,
+        "schemaAfter": 901,
+        "verdict": "pass",
+        "output": {
+          "reportHash": "c2cf8165b777c34dbe21b62f4b619a5714e49d0941b570ead52dbeae18a62d3a",
+          "rejectedRows": 0
+        }
+      },
+      {
+        "name": "evidence-em7",
+        "durationMs": 125343.513,
+        "exitCode": 0,
+        "schemaBefore": 901,
+        "schemaAfter": 901,
+        "verdict": "pass",
+        "output": {}
+      },
+      {
+        "name": "em7-migrate",
+        "durationMs": 2508.958,
+        "exitCode": 0,
+        "schemaBefore": 901,
+        "schemaAfter": 902,
+        "verdict": "pass",
+        "output": {
+          "reportHash": "fbf92e849c3c7a2bcbf8cad74f8551bdd93fd2ed1060435dcb80eb33aef544df",
+          "rejectedRows": 0
+        }
+      },
+      {
+        "name": "evidence-em8",
+        "durationMs": 125290.854,
+        "exitCode": 1,
+        "schemaBefore": 902,
+        "schemaAfter": 902,
+        "verdict": "fail",
+        "error": "exit 1 signal null; stdout JSON status is not pass"
+      }
+    ],
+    "em8Stderr": "canonical json object key bytes exceed maximum total\n"
+  },
+  "boundedPositiveChainAttempt": {
+    "status": "fail",
+    "error": "evidence-em10: exit 1 signal null; stdout JSON status is not pass",
+    "root": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148",
+    "steps": [
+      {
+        "name": "evidence-em6",
+        "kind": "evidence",
+        "startedAt": "2026-12-15T08:11:52.555Z",
+        "durationMs": 125163.536,
+        "exitCode": 0,
+        "schemaBefore": 24,
+        "schemaAfter": 24,
+        "verdict": "pass",
+        "output": {
+          "status": "pass",
+          "backupId": "418fb505-b30b-464c-b7e6-266e2b537a60",
+          "restoreDrillVerificationId": 1,
+          "artifacts": {
+            "semanticSnapshot": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em6\\semantic_snapshot.json",
+              "sha256": "1a938c048d722cde044359730ec29c30511e0c1874897a156c6473e81705246e"
+            },
+            "maintenanceWindowAttestation": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em6\\maintenance_window_attestation.json",
+              "sha256": "487bd65bcd3cc08ed0a2ab8542c6e16a07a79ca6ebdcad5d6c2b92671f68a1a3"
+            },
+            "stoppedProcessList": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em6\\stopped_process_list.json",
+              "sha256": "f110fe7eee01c93f84ab4622b3466ab84ca841ead193ef7a31f9b81da561c36d"
+            },
+            "twoProcessWriterRehearsal": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em6\\two_process_writer_rehearsal.json",
+              "sha256": "4f17b0d80da9babb15f77c19c837cba25ba96988e2de1c69a5f1844d53e67982"
+            },
+            "continuityProcedure": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em6\\continuity_procedure.json",
+              "sha256": "46cd741903d7f8c3060291d14f43042dd465eae0c95d8052802eb273dbe7d65f"
+            },
+            "ownerDowntimeAcceptance": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em6\\owner_downtime_acceptance.json",
+              "sha256": "6ccae58b6a61290471f3c736f433f42f28714e6c1fee497560729c226c0e4c6f"
+            },
+            "serialIntegrationLock": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em6\\serial_integration_lock.json",
+              "sha256": "ab7e7d397713fe941c998e7dffb77e9f49f1e19ae651b1859888cf940918a683"
+            }
+          }
+        },
+        "artifactSha256": {
+          "semanticSnapshot": "1a938c048d722cde044359730ec29c30511e0c1874897a156c6473e81705246e",
+          "maintenanceWindowAttestation": "487bd65bcd3cc08ed0a2ab8542c6e16a07a79ca6ebdcad5d6c2b92671f68a1a3",
+          "stoppedProcessList": "f110fe7eee01c93f84ab4622b3466ab84ca841ead193ef7a31f9b81da561c36d",
+          "twoProcessWriterRehearsal": "4f17b0d80da9babb15f77c19c837cba25ba96988e2de1c69a5f1844d53e67982",
+          "continuityProcedure": "46cd741903d7f8c3060291d14f43042dd465eae0c95d8052802eb273dbe7d65f",
+          "ownerDowntimeAcceptance": "6ccae58b6a61290471f3c736f433f42f28714e6c1fee497560729c226c0e4c6f",
+          "serialIntegrationLock": "ab7e7d397713fe941c998e7dffb77e9f49f1e19ae651b1859888cf940918a683"
+        }
+      },
+      {
+        "name": "em6-migrate",
+        "kind": "migration",
+        "startedAt": "2026-12-15T08:13:57.733Z",
+        "durationMs": 2536.73,
+        "exitCode": 0,
+        "schemaBefore": 24,
+        "schemaAfter": 901,
+        "verdict": "pass",
+        "output": {
+          "status": "pass",
+          "schemaVersion": 901,
+          "step": "em6-migrate",
+          "reportHash": "3d061ebcb0598e5d6e39d42f38d945bee227392e9d91d6332f7599d77630a796",
+          "reportStatus": "pass",
+          "foreignKeyCheckPassed": true,
+          "rejectedRows": 0
+        }
+      },
+      {
+        "name": "evidence-em7",
+        "kind": "evidence",
+        "startedAt": "2026-12-15T08:14:00.277Z",
+        "durationMs": 125405.312,
+        "exitCode": 0,
+        "schemaBefore": 901,
+        "schemaAfter": 901,
+        "verdict": "pass",
+        "output": {
+          "status": "pass",
+          "backupId": "9dd6a2c0-95e3-46e5-beb6-aa0569045c1f",
+          "restoreDrillVerificationId": 2,
+          "artifacts": {
+            "semanticSnapshot": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em7\\semantic_snapshot.json",
+              "sha256": "288b36081e5f986b387c46fe616b816164d6fd8711642013e4e4adc377c6081b"
+            },
+            "maintenanceWindowAttestation": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em7\\maintenance_window_attestation.json",
+              "sha256": "80f17dc799a3560eb3e328621c85334f1d7ab5bd703aea754f3c3aa6acaf5548"
+            },
+            "stoppedProcessList": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em7\\stopped_process_list.json",
+              "sha256": "fe65e8cf212ca1230145ca055347969098e89a44a42f38e3972ae1172567ded4"
+            },
+            "twoProcessWriterRehearsal": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em7\\two_process_writer_rehearsal.json",
+              "sha256": "06937bdda29a846f4ec7c9e0d580b2b383ae0848eb358fdfc8fe41aa28707360"
+            },
+            "continuityProcedure": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em7\\continuity_procedure.json",
+              "sha256": "7b882ef8231f266c1a4096629e8554d826ac61ae192946ff2d2b7cb33cb52225"
+            },
+            "ownerDowntimeAcceptance": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em7\\owner_downtime_acceptance.json",
+              "sha256": "b175f148bca4c8011f5642f11f576ac96b063734dd7c8b38fcff6eca982d6b92"
+            },
+            "serialIntegrationLock": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em7\\serial_integration_lock.json",
+              "sha256": "f42a097cdae9fa1194473d79c2c7be32b3ffe871d0d77da80877d029a25f0fc0"
+            }
+          }
+        },
+        "artifactSha256": {
+          "semanticSnapshot": "288b36081e5f986b387c46fe616b816164d6fd8711642013e4e4adc377c6081b",
+          "maintenanceWindowAttestation": "80f17dc799a3560eb3e328621c85334f1d7ab5bd703aea754f3c3aa6acaf5548",
+          "stoppedProcessList": "fe65e8cf212ca1230145ca055347969098e89a44a42f38e3972ae1172567ded4",
+          "twoProcessWriterRehearsal": "06937bdda29a846f4ec7c9e0d580b2b383ae0848eb358fdfc8fe41aa28707360",
+          "continuityProcedure": "7b882ef8231f266c1a4096629e8554d826ac61ae192946ff2d2b7cb33cb52225",
+          "ownerDowntimeAcceptance": "b175f148bca4c8011f5642f11f576ac96b063734dd7c8b38fcff6eca982d6b92",
+          "serialIntegrationLock": "f42a097cdae9fa1194473d79c2c7be32b3ffe871d0d77da80877d029a25f0fc0"
+        }
+      },
+      {
+        "name": "em7-migrate",
+        "kind": "migration",
+        "startedAt": "2026-12-15T08:16:05.698Z",
+        "durationMs": 2471.874,
+        "exitCode": 0,
+        "schemaBefore": 901,
+        "schemaAfter": 902,
+        "verdict": "pass",
+        "output": {
+          "status": "pass",
+          "schemaVersion": 902,
+          "step": "em7-migrate",
+          "reportHash": "8c70960520212d96fbc754ec461c84528bb6cd1dfb6921ae25272e93856b1907",
+          "reportStatus": "pass",
+          "foreignKeyCheckPassed": true,
+          "rejectedRows": 0
+        }
+      },
+      {
+        "name": "evidence-em8",
+        "kind": "evidence",
+        "startedAt": "2026-12-15T08:16:08.178Z",
+        "durationMs": 125248.572,
+        "exitCode": 0,
+        "schemaBefore": 902,
+        "schemaAfter": 902,
+        "verdict": "pass",
+        "output": {
+          "status": "pass",
+          "backupId": "a2d8baec-d81c-4db6-83ff-f63771cd7296",
+          "restoreDrillVerificationId": 3,
+          "artifacts": {
+            "semanticSnapshot": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\semantic_snapshot.json",
+              "sha256": "7e9e8b2d794d71f5a336b62484b5f8f4b3f686ba583e861bc11d59a90133f26d"
+            },
+            "maintenanceWindowAttestation": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\maintenance_window_attestation.json",
+              "sha256": "4a55d734bf9d880b114e5f96f30082ee45d6886e99a719c93a255fcd0a77d499"
+            },
+            "stoppedProcessList": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\stopped_process_list.json",
+              "sha256": "76619aeb2ce7f2fc4636e2e25baa54111fa8fa40bc4a0b4c21746dccabd96e70"
+            },
+            "twoProcessWriterRehearsal": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\two_process_writer_rehearsal.json",
+              "sha256": "e1d2aa968c4ea35a33110c4b1fa27c1d16ec429b32fd3b3ba96c22a1a6c3d4a4"
+            },
+            "continuityProcedure": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\continuity_procedure.json",
+              "sha256": "5b47a58e10a208530387549f9891412ac6176fcf6610b27a9b3f2529355ac1b5"
+            },
+            "ownerDowntimeAcceptance": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\owner_downtime_acceptance.json",
+              "sha256": "811e6a4fbe6473652f9c157a1030d3a21bdf03778375c9b0e3773fca3d49856c"
+            },
+            "serialIntegrationLock": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\serial_integration_lock.json",
+              "sha256": "72c101a0741f444d03fbee4e519312fc98378338fc45dca3e3f1e8d0d49e45bc"
+            },
+            "activePolicyRulesExport": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\active_policy_rules_export.json",
+              "sha256": "547069bf6dfcddaa0bd98dcecc6e1b3126c2aab6912411e54a3d7ea9d12e0a45"
+            },
+            "pendingApprovalsExport": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\pending_approvals_export.json",
+              "sha256": "238a4a5b3287487f481632c6046e97d921aab01d803cc80d11f5eaacbd5491d8"
+            },
+            "customerCreditExportReview": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\customer_credit_export_review.json",
+              "sha256": "b2d4114c4cf62972b362c4e85d47116c59ebf0ba9ef3ec8c7ca280638dcebfe7"
+            },
+            "customerCreditDigitPreservationCertification": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em8\\customer_credit_digit_preservation_certification.json",
+              "sha256": "aaa010156d1ffc0d68b7be6a63bda14e3c1fbbebd3112b9a614d9748748980e0"
+            }
+          }
+        },
+        "artifactSha256": {
+          "semanticSnapshot": "7e9e8b2d794d71f5a336b62484b5f8f4b3f686ba583e861bc11d59a90133f26d",
+          "maintenanceWindowAttestation": "4a55d734bf9d880b114e5f96f30082ee45d6886e99a719c93a255fcd0a77d499",
+          "stoppedProcessList": "76619aeb2ce7f2fc4636e2e25baa54111fa8fa40bc4a0b4c21746dccabd96e70",
+          "twoProcessWriterRehearsal": "e1d2aa968c4ea35a33110c4b1fa27c1d16ec429b32fd3b3ba96c22a1a6c3d4a4",
+          "continuityProcedure": "5b47a58e10a208530387549f9891412ac6176fcf6610b27a9b3f2529355ac1b5",
+          "ownerDowntimeAcceptance": "811e6a4fbe6473652f9c157a1030d3a21bdf03778375c9b0e3773fca3d49856c",
+          "serialIntegrationLock": "72c101a0741f444d03fbee4e519312fc98378338fc45dca3e3f1e8d0d49e45bc",
+          "activePolicyRulesExport": "547069bf6dfcddaa0bd98dcecc6e1b3126c2aab6912411e54a3d7ea9d12e0a45",
+          "pendingApprovalsExport": "238a4a5b3287487f481632c6046e97d921aab01d803cc80d11f5eaacbd5491d8",
+          "customerCreditExportReview": "b2d4114c4cf62972b362c4e85d47116c59ebf0ba9ef3ec8c7ca280638dcebfe7",
+          "customerCreditDigitPreservationCertification": "aaa010156d1ffc0d68b7be6a63bda14e3c1fbbebd3112b9a614d9748748980e0"
+        }
+      },
+      {
+        "name": "em8-migrate",
+        "kind": "migration",
+        "startedAt": "2026-12-15T08:18:13.444Z",
+        "durationMs": 1157.659,
+        "exitCode": 0,
+        "schemaBefore": 902,
+        "schemaAfter": 903,
+        "verdict": "pass",
+        "output": {
+          "status": "pass",
+          "schemaVersion": 903,
+          "step": "em8-migrate",
+          "reportHash": "005071390df787f35b0e70d941d6a01e994b743bae45e981e980ba3095395c54",
+          "reportStatus": "pass",
+          "foreignKeyCheckPassed": true,
+          "rejectedRows": 0
+        }
+      },
+      {
+        "name": "em9-control-ddl",
+        "kind": "migration",
+        "startedAt": "2026-12-15T08:18:14.610Z",
+        "durationMs": 416.798,
+        "exitCode": 0,
+        "schemaBefore": 903,
+        "schemaAfter": 904,
+        "verdict": "pass",
+        "output": {
+          "status": "pass",
+          "schemaVersion": 904,
+          "step": "em9-control-ddl",
+          "actor": "usr_e4d152d8-6df7-4b2a-ac57-a6835d8a139e",
+          "controlState": "em9-dormant-created"
+        }
+      },
+      {
+        "name": "evidence-em9",
+        "kind": "evidence",
+        "startedAt": "2026-12-15T08:18:15.036Z",
+        "durationMs": 140592.47,
+        "exitCode": 0,
+        "schemaBefore": 904,
+        "schemaAfter": 904,
+        "verdict": "pass",
+        "output": {
+          "status": "pass",
+          "backupId": "e73ec0e1-d72b-4f78-8dd8-203d4ed65229",
+          "restoreDrillVerificationId": 4,
+          "artifacts": {
+            "semanticSnapshot": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em9\\semantic_snapshot.json",
+              "sha256": "cf1bdb1c155d0d0553cb5259a157f35e053d78b635399e99d549c4945d79d827"
+            },
+            "maintenanceWindowAttestation": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em9\\maintenance_window_attestation.json",
+              "sha256": "607893a6223ea51a7c79bcd2e4ef36c18b227144273a054dc0693d0f61ab8268"
+            },
+            "stoppedProcessList": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em9\\stopped_process_list.json",
+              "sha256": "943de4e105e727e62c19426937dfe82f4f9c9e046dc2c1b0561fdee70ec9a705"
+            },
+            "twoProcessWriterRehearsal": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em9\\two_process_writer_rehearsal.json",
+              "sha256": "73a5561e37e315a7bc34660abf6bee53e2cbfad7623a08d730bfd8e5ddbc1944"
+            },
+            "continuityProcedure": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em9\\continuity_procedure.json",
+              "sha256": "73d99a2627dab602884465b6287241f699ea499e226f83d59b902597b0b05ab0"
+            },
+            "ownerDowntimeAcceptance": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em9\\owner_downtime_acceptance.json",
+              "sha256": "62225ce3955ef5cb944b6448ee766ca0bc3c1ccdc74a6ad018198593ce93e589"
+            },
+            "serialIntegrationLock": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em9\\serial_integration_lock.json",
+              "sha256": "49d8139f7f4fdfd5433f46774e2256a5cf9523f30a6fdab224ba7403bbfa2584"
+            },
+            "drillEvidenceBundle": {
+              "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\artifacts-em9\\exact_money_drill_evidence_bundle.json",
+              "sha256": "b5580a5ea45b99ac94f8f89431dca5254fde62de916ff173f9c8fce801b10355"
+            }
+          }
+        },
+        "artifactSha256": {
+          "semanticSnapshot": "cf1bdb1c155d0d0553cb5259a157f35e053d78b635399e99d549c4945d79d827",
+          "maintenanceWindowAttestation": "607893a6223ea51a7c79bcd2e4ef36c18b227144273a054dc0693d0f61ab8268",
+          "stoppedProcessList": "943de4e105e727e62c19426937dfe82f4f9c9e046dc2c1b0561fdee70ec9a705",
+          "twoProcessWriterRehearsal": "73a5561e37e315a7bc34660abf6bee53e2cbfad7623a08d730bfd8e5ddbc1944",
+          "continuityProcedure": "73d99a2627dab602884465b6287241f699ea499e226f83d59b902597b0b05ab0",
+          "ownerDowntimeAcceptance": "62225ce3955ef5cb944b6448ee766ca0bc3c1ccdc74a6ad018198593ce93e589",
+          "serialIntegrationLock": "49d8139f7f4fdfd5433f46774e2256a5cf9523f30a6fdab224ba7403bbfa2584",
+          "drillEvidenceBundle": "b5580a5ea45b99ac94f8f89431dca5254fde62de916ff173f9c8fce801b10355"
+        }
+      },
+      {
+        "name": "em9-activate",
+        "kind": "migration",
+        "startedAt": "2026-12-15T08:20:35.643Z",
+        "durationMs": 976.059,
+        "exitCode": 0,
+        "schemaBefore": 904,
+        "schemaAfter": 904,
+        "verdict": "pass",
+        "output": {
+          "status": "pass",
+          "schemaVersion": 904,
+          "step": "em9-activate",
+          "activationReportHash": "73168a23043069db30931cb2a651582049693fa1c9e5d36aec258d30c9d3ea74",
+          "reportStatus": "active"
+        }
+      },
+      {
+        "name": "em10-control-ddl",
+        "kind": "migration",
+        "startedAt": "2026-12-15T08:20:36.629Z",
+        "durationMs": 401.568,
+        "exitCode": 0,
+        "schemaBefore": 904,
+        "schemaAfter": 905,
+        "verdict": "pass",
+        "output": {
+          "status": "pass",
+          "schemaVersion": 905,
+          "step": "em10-control-ddl",
+          "actor": "usr_e4d152d8-6df7-4b2a-ac57-a6835d8a139e",
+          "controlState": "em10-dormant-created"
+        }
+      },
+      {
+        "name": "evidence-em10",
+        "kind": "evidence",
+        "startedAt": "2026-12-15T08:20:37.038Z",
+        "durationMs": 127766.683,
+        "exitCode": 1,
+        "schemaBefore": 905,
+        "schemaAfter": 905,
+        "verdict": "fail",
+        "error": "exit 1 signal null; stdout JSON status is not pass"
+      }
+    ],
+    "totals": {
+      "wallClockMs": 655668.015,
+      "stepMs": 652137.261,
+      "evidenceMs": 644176.573,
+      "migrationMs": 7960.688,
+      "quietObservationFloorMs": 480000,
+      "measuredVariableMs": 172137.261
+    },
+    "counts": {
+      "saleDocuments": 3000,
+      "movements": 5760,
+      "journalLines": 16293,
+      "semanticRows": 0
+    }
+  },
+  "partialPostMigrationStateAtSchema905": {
+    "schemaVersion": 905,
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0,
+    "migrationReports": [
+      {
+        "slice_id": "em6",
+        "schema_version_before": 24,
+        "schema_version_after": 901,
+        "row_count": 35981,
+        "rejected_row_count": 0,
+        "report_hash": "3d061ebcb0598e5d6e39d42f38d945bee227392e9d91d6332f7599d77630a796",
+        "precondition_evidence_hash": "1e4f6d92feec8c8c1c1504fefb10fc39ea4edbfd5fea439562bb63628254d1c3",
+        "payment_channel_policy_hash": null,
+        "actor": "usr_e4d152d8-6df7-4b2a-ac57-a6835d8a139e",
+        "process": "exact-money-production-migration-cli",
+        "created_at": "2026-12-15T08:14:00.111Z"
+      },
+      {
+        "slice_id": "em7",
+        "schema_version_before": 901,
+        "schema_version_after": 902,
+        "row_count": 11895,
+        "rejected_row_count": 0,
+        "report_hash": "8c70960520212d96fbc754ec461c84528bb6cd1dfb6921ae25272e93856b1907",
+        "precondition_evidence_hash": "8890505e009697c5131e094f52cfdcf2e59b5377c03e5d7d3ad65222261e37e4",
+        "payment_channel_policy_hash": "676a73ca5742eb5d73fe4e18392940e156a6cd6e6be80eb1340f18be162f35d7",
+        "actor": "usr_e4d152d8-6df7-4b2a-ac57-a6835d8a139e",
+        "process": "exact-money-production-migration-cli",
+        "created_at": "2026-12-15T08:16:08.009Z"
+      },
+      {
+        "slice_id": "em8",
+        "schema_version_before": 902,
+        "schema_version_after": 903,
+        "row_count": 14,
+        "rejected_row_count": 0,
+        "report_hash": "005071390df787f35b0e70d941d6a01e994b743bae45e981e980ba3095395c54",
+        "precondition_evidence_hash": "0777bb2850fe0768d6e05fb3d7dab0a2b5fe43f94565bd3876fe87d7a4c496dc",
+        "payment_channel_policy_hash": null,
+        "actor": "usr_e4d152d8-6df7-4b2a-ac57-a6835d8a139e",
+        "process": "exact-money-production-migration-cli",
+        "created_at": "2026-12-15T08:18:14.534Z"
+      }
+    ],
+    "activationReports": [
+      {
+        "report_hash": "73168a23043069db30931cb2a651582049693fa1c9e5d36aec258d30c9d3ea74",
+        "em8_report_hash": "005071390df787f35b0e70d941d6a01e994b743bae45e981e980ba3095395c54",
+        "writer_matrix_hash": "f460716e35f8270b3a80754147b680acfc7084f2162346aa466f819de5b867ca",
+        "precondition_evidence_hash": "364583fc1e9b3c43caa0c0ef1a3b7b98b1265be4b253895b29eeb26713d1773f",
+        "actor": "usr_e4d152d8-6df7-4b2a-ac57-a6835d8a139e",
+        "process": "exact-money-production-migration-cli",
+        "created_at": "2026-12-15T08:20:36.582Z"
+      }
+    ],
+    "retirementState": {
+      "authority_key": "legacy_numeric_compatibility",
+      "status": "dormant",
+      "retired_at": null,
+      "precondition_evidence_hash": null,
+      "retirement_report_hash": null,
+      "actor": null,
+      "process": null
+    },
+    "counts": {
+      "items": 400,
+      "movements": 5760,
+      "sale_documents": 3000,
+      "payment_allocations": 3000,
+      "cash_sessions": 135,
+      "receivable_documents": 375,
+      "sales_return_documents": 1,
+      "sales_return_lines": 1,
+      "refund_allocations": 1,
+      "receivable_reminder_outbox_items": 1,
+      "fraud_scan_runs": 1,
+      "fraud_findings": 1,
+      "accounting_journal_entries": 3304,
+      "accounting_journal_lines": 16295
+    }
+  },
+  "restoreAndRollback": {
+    "plainRestoreRto": {
+      "sourceDbPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\pre-window-source.sqlite",
+      "backupSnapshotPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\manual-restore-rto\\backup\\pre-window.sqlite",
+      "restoredDbPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\manual-restore-rto\\restored-runtime\\kasir-sendiri.sqlite",
+      "backupMs": 101.456,
+      "verifyBackupMs": 15.643,
+      "copyRestoreMs": 7.743,
+      "runtimeStartupMs": 38.464,
+      "operationalSmokeMs": 139.044,
+      "saleWriteMs": 34.633,
+      "restoreRtoMs": 245.306,
+      "snapshotSha256": "53d2060f1df1e54b50150cc719eb512b59c46d070203e8006ca468892050cf26",
+      "snapshotBytes": 11288576,
+      "integrityCheck": "ok",
+      "foreignKeyViolations": 0,
+      "runtimeSchemaVersion": 24,
+      "operationalSaleRef": "1/JL/UTM/1226",
+      "operationalSaleTotalMinor": "263700",
+      "status": "pass"
+    },
+    "protectedRestoreRto": {
+      "sourceDbPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\pre-window-source.sqlite",
+      "backupId": "a6d3b9e4-8717-4958-afe6-36b95606ad09",
+      "backupBytes": 11288576,
+      "packageBytes": 11289575,
+      "createProtectedBackupMs": 205.968,
+      "preWindowVerifyMs": 40.538,
+      "incidentVerifyMs": 41.937,
+      "decryptAndWriteMs": 44.193,
+      "runtimeStartupMs": 30.959,
+      "operationalSmokeMs": 152.889,
+      "saleWriteMs": 21.081,
+      "restoreRtoMs": 306.767,
+      "plaintextSha256Matched": true,
+      "runtimeSchemaVersion": 24,
+      "integrityCheck": "ok",
+      "foreignKeyViolations": 0,
+      "operationalSaleRef": "1/JL/UTM/1226",
+      "operationalSaleTotalMinor": "263700",
+      "status": "pass"
+    },
+    "rollbackProbe": {
+      "durationMs": 1113.881,
+      "exitCode": 0,
+      "artifactPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\em10-r2-full-chain-r2-20261215151148\\manual-rollback-probe\\rollback.evidence.json",
+      "status": "pass",
+      "preMigrationChecksumRestored": true,
+      "semanticEquality": true,
+      "exactMinorValuesRestored": true,
+      "reverseSqlDowngradeScriptPresent": false,
+      "rollbackPolicyText": "restore a verified pre-slice backup, then apply continuity/replay analysis; no reverse SQL downgrade"
+    }
+  },
+  "scalingInputs": {
+    "completedEvidenceCount": 4,
+    "failedEvidenceCount": 1,
+    "evidenceInvocations": 5,
+    "observedQuietFloorMs": 600000,
+    "measuredEvidenceMs": 644176.573,
+    "measuredMigrationMs": 7960.688,
+    "nonQuietEvidenceOverheadMs": 44176.572999999975
+  },
+  "notes": [
+    "initial attempt retained all 120 seeded customer_credit_policies rows and failed EM-8 evidence with canonical json object key bytes exceed maximum total",
+    "bounded measurement dataset retained 12 customer credit policy rows only to measure later phases; it progressed through EM-10 control DDL but failed EM-10 evidence with canonical json string exceeds maximum string length",
+    "therefore the chain never reached em10-retire and there is no legitimate realistic retired post-migration database"
+  ]
+}

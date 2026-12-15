@@ -6,7 +6,11 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { buildRealisticPremigrationDataset, EM10_REHEARSAL_PROFILE } from '../ops/em10-migration-rehearsal/build-realistic-dataset.ts';
 import { runRollbackProbe } from '../ops/em10-migration-rehearsal/run-rollback-probe.ts';
+import { probeRestoreRto } from '../ops/em10-migration-rehearsal/probe-restore-rto.ts';
+import { buildRealisticChainSteps } from '../ops/em10-migration-rehearsal/run-full-chain.ts';
+import { probeProtectedRestoreRto } from '../ops/em10-migration-rehearsal/probe-protected-restore-rto.ts';
 import { buildExactMoneySemanticSnapshot } from '../src/lib/exact-money-semantic-snapshot.ts';
+import { canonicalJson } from '../src/lib/canonical-json.ts';
 
 function smallProfile() {
   return {
@@ -42,6 +46,8 @@ test('EM-10 rehearsal dataset covers realistic business history at pre-migration
     reminderOutboxItems: 1,
     fraudScanRuns: 1,
     fraudFindings: 1,
+    reconciledClosedCashSessions: 12,
+    customerCreditPolicyRows: 10,
   });
   const db = new DatabaseSync(result.dbPath, { readOnly: true });
   try {
@@ -53,6 +59,10 @@ test('EM-10 rehearsal dataset covers realistic business history at pre-migration
     assert.equal(first.tables.items.rowCount, 30);
     assert.equal(first.tables.sale_documents.rowCount, 60);
     assert.match(first.checksum, /^[0-9a-f]{64}$/);
+    const creditRows = (db.prepare('SELECT * FROM customer_credit_policies ORDER BY rowid').all() as Array<Record<string, unknown>>)
+      .map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint' ? value.toString() : value])));
+    assert.ok(creditRows.length <= 12);
+    assert.doesNotThrow(() => canonicalJson(creditRows));
   } finally {
     db.close();
   }
@@ -68,4 +78,70 @@ test('rollback drill proves documented restore-only path on the control fixture'
   assert.equal(result.exactMinorValuesRestored, true);
   assert.equal(result.reverseSqlDowngradeScriptPresent, false);
   assert.match(result.rollbackPolicyText ?? '', /no reverse SQL downgrade/);
+});
+
+
+test('restore RTO probe reaches runtime startup and a committed operational sale on the restored pre-window backup', () => {
+  const root = mkdtempSync(join(tmpdir(), 'em10-rehearsal-rto-test-'));
+  const dataset = buildRealisticPremigrationDataset({ dbPath: join(root, 'source.sqlite'), profile: smallProfile() });
+  const result = probeRestoreRto({ sourceDbPath: dataset.dbPath, workRoot: join(root, 'rto'), owner: dataset.owner });
+  assert.equal(result.status, 'pass');
+  assert.equal(result.integrityCheck, 'ok');
+  assert.equal(result.foreignKeyViolations, 0);
+  assert.equal(result.runtimeSchemaVersion, 24);
+  assert.match(result.snapshotSha256, /^[0-9a-f]{64}$/);
+  assert.ok(result.snapshotBytes > 0);
+  assert.ok(result.restoreRtoMs > 0);
+  assert.ok(result.runtimeStartupMs > 0);
+  assert.ok(result.saleWriteMs > 0);
+  assert.match(result.operationalSaleRef, /\/JL\//);
+  assert.match(result.operationalSaleTotalMinor, /^[0-9]+$/);
+});
+
+
+test('protected restore RTO probe decrypts the pre-window backup and reaches a committed operational sale', () => {
+  const root = mkdtempSync(join(tmpdir(), 'em10-rehearsal-protected-rto-test-'));
+  const dataset = buildRealisticPremigrationDataset({ dbPath: join(root, 'source.sqlite'), profile: smallProfile() });
+  const result = probeProtectedRestoreRto({ sourceDbPath: dataset.dbPath, workRoot: join(root, 'protected-rto'), owner: dataset.owner });
+  assert.equal(result.status, 'pass');
+  assert.equal(result.integrityCheck, 'ok');
+  assert.equal(result.foreignKeyViolations, 0);
+  assert.equal(result.runtimeSchemaVersion, 24);
+  assert.equal(result.plaintextSha256Matched, true);
+  assert.ok(result.createProtectedBackupMs > 0);
+  assert.ok(result.incidentVerifyMs > 0);
+  assert.ok(result.decryptAndWriteMs > 0);
+  assert.ok(result.restoreRtoMs > 0);
+  assert.match(result.operationalSaleRef, /\/JL\//);
+});
+
+test('realistic positive-chain plan covers the complete EM-6 through EM-10 production CLI sequence', () => {
+  const root = join(tmpdir(), 'em10-plan-fixture');
+  const steps = buildRealisticChainSteps({
+    root,
+    dbPath: join(root, 'production.sqlite'),
+    backupRoot: join(root, 'backup'),
+    scratchRoot: join(root, 'scratch'),
+    mappingFile: join(root, 'ops', 'mappings.json'),
+    transitionFile: join(root, 'ops', 'transitions.json'),
+    drillAdapterPath: join(root, 'ops', 'drill-adapter.mjs'),
+    evidenceSigningKeyFile: join(root, 'ops', 'evidence-key.pem'),
+    trustedEvidenceSigningKeyFingerprint: 'f'.repeat(64),
+    ownerUserId: 'owner-fixture',
+    window: { id: 'window-fixture', startedAt: '2026-12-15T00:00:00.000Z', endsAt: '2026-12-15T08:00:00.000Z' },
+  });
+  assert.deepEqual(steps.map((step) => step.name), [
+    'evidence-em6', 'em6-migrate',
+    'evidence-em7', 'em7-migrate',
+    'evidence-em8', 'em8-migrate',
+    'em9-control-ddl', 'evidence-em9', 'em9-activate',
+    'em10-control-ddl', 'evidence-em10', 'em10-retire',
+  ]);
+  assert.deepEqual(steps.map((step) => step.expectedSchemaAfter), [24, 901, 901, 902, 902, 903, 904, 904, 904, 905, 905, 905]);
+  assert.equal(steps.filter((step) => step.kind === 'evidence').length, 5);
+  assert.equal(steps.filter((step) => step.kind === 'migration').length, 7);
+  assert.ok(steps.every((step) => step.script.includes('exact-money-operator-entrypoint') || step.script.includes('exact-money-production-migration')));
+  assert.equal(steps.find((step) => step.name === 'em9-control-ddl')?.artifactRoot, join(root, 'artifacts-em8'));
+  assert.equal(steps.find((step) => step.name === 'em10-control-ddl')?.artifactRoot, join(root, 'artifacts-em9'));
+  assert.equal(steps.find((step) => step.name === 'em10-retire')?.artifactRoot, join(root, 'artifacts-em10'));
 });

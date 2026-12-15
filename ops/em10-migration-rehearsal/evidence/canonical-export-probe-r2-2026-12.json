@@ -1,0 +1,100 @@
+{
+  "generatedAt": "2026-12-15T08:14:59.020Z",
+  "source": "EM-8 evidence canonical export probe against realistic r2 schema-902 database after EM-7 migration",
+  "creditPolicyRowCount": 120,
+  "auditEventRowCount": 5,
+  "creditPolicyExport": [
+    {
+      "label": "customer_credit_policies",
+      "rows": 1,
+      "result": "pass",
+      "serializedBytes": 707
+    },
+    {
+      "label": "customer_credit_policies",
+      "rows": 2,
+      "result": "pass",
+      "serializedBytes": 1413
+    },
+    {
+      "label": "customer_credit_policies",
+      "rows": 5,
+      "result": "pass",
+      "serializedBytes": 3534
+    },
+    {
+      "label": "customer_credit_policies",
+      "rows": 8,
+      "result": "pass",
+      "serializedBytes": 5655
+    },
+    {
+      "label": "customer_credit_policies",
+      "rows": 10,
+      "result": "pass",
+      "serializedBytes": 7069
+    },
+    {
+      "label": "customer_credit_policies",
+      "rows": 12,
+      "result": "pass",
+      "serializedBytes": 8483
+    },
+    {
+      "label": "customer_credit_policies",
+      "rows": 15,
+      "result": "pass",
+      "serializedBytes": 10604
+    },
+    {
+      "label": "customer_credit_policies",
+      "rows": 20,
+      "result": "fail",
+      "error": "canonical json object key bytes exceed maximum total"
+    },
+    {
+      "label": "customer_credit_policies",
+      "rows": 120,
+      "result": "fail",
+      "error": "canonical json object key bytes exceed maximum total"
+    }
+  ],
+  "auditExportApproximation": [
+    {
+      "label": "audit_events",
+      "rows": 1,
+      "result": "pass",
+      "serializedBytes": 873
+    },
+    {
+      "label": "audit_events",
+      "rows": 5,
+      "result": "pass",
+      "serializedBytes": 7529
+    },
+    {
+      "label": "audit_events",
+      "rows": 10,
+      "result": "pass",
+      "serializedBytes": 15057
+    },
+    {
+      "label": "audit_events",
+      "rows": 20,
+      "result": "pass",
+      "serializedBytes": 30113
+    },
+    {
+      "label": "audit_events",
+      "rows": 50,
+      "result": "fail",
+      "error": "canonical json object key bytes exceed maximum total"
+    },
+    {
+      "label": "audit_events",
+      "rows": 100,
+      "result": "fail",
+      "error": "canonical json object key bytes exceed maximum total"
+    }
+  ]
+}

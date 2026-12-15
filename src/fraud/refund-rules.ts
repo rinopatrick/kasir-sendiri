@@ -22,6 +22,26 @@ export interface RefundRuleFacts {
 function id(value: unknown): number { return Number(value); }
 function text(value: unknown): string { return String(value); }
 function units(value: unknown): bigint { return typeof value === 'bigint' ? value : BigInt(text(value)); }
+function integerUnits(value: unknown): bigint | null {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
+  return null;
+}
+function saleTotalMinorUnits(row: Row): bigint {
+  const exact = integerUnits(row.total_minor);
+  if (exact !== null) return exact;
+  return legacyMajorRupiahEvidenceToMoneyMinor(Number(row.total), 'sale total').units;
+}
+function cashSessionDifferenceMinorUnits(row: Row): bigint {
+  const exact = integerUnits(row.difference_minor);
+  if (exact !== null) return exact;
+  return legacyMajorRupiahEvidenceToMoneyMinor(Number(row.difference), 'cash session difference').units;
+}
+function movementQuantityIsPositive(row: Row): boolean {
+  const exact = integerUnits(row.qty_scaled);
+  if (exact !== null) return exact > 0n;
+  return Number(row.qty) > 0;
+}
 function timeMs(value: unknown): number { return Date.parse(String(value)); }
 function abs(value: bigint): bigint { return value < 0n ? -value : value; }
 function source(type: string, sourceId: string | number, role = 'primary'): FraudSourceRef {
@@ -132,7 +152,7 @@ function saleTotalsByWindow(facts: RefundRuleFacts, days: number): Map<string, b
   const totals = new Map<string, bigint>();
   for (const sale of facts.saleDocuments) {
     const key = `${text(sale.actor_id)}|${id(sale.location_id)}|${windowIndex(text(sale.created_at), days)}`;
-    const amount = legacyMajorRupiahEvidenceToMoneyMinor(Number(sale.total), 'sale total').units;
+    const amount = saleTotalMinorUnits(sale);
     totals.set(key, (totals.get(key) ?? 0n) + amount);
   }
   return totals;
@@ -187,7 +207,7 @@ function hasMatchingRestock(facts: RefundRuleFacts, document: Row, line: Row): b
   return facts.movements.some((movement) => text(movement.type) === 'adjust'
     && id(movement.item_id) === id(line.item_id)
     && text(movement.ref_id) === text(document.ref_id)
-    && Number(movement.qty) > 0
+    && movementQuantityIsPositive(movement)
     && movement.to_loc !== null
     && id(movement.to_loc) === id(document.location_id));
 }
@@ -297,7 +317,7 @@ function evaluateCustody(facts: RefundRuleFacts, policy: ValidatedFraudPolicy): 
     if (session.closed_at === null) continue;
     const allocations = allocationsBySession.get(id(session.id)) ?? [];
     if (allocations.length === 0) continue;
-    const difference = legacyMajorRupiahEvidenceToMoneyMinor(Number(session.difference), 'cash session difference').units;
+    const difference = cashSessionDifferenceMinorUnits(session);
     if (difference >= 0n) continue;
     const shortage = abs(difference);
     if (shortage < af01.warningMoney.units) continue;

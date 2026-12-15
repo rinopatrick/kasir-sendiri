@@ -3,7 +3,7 @@ import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { mkdirSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../../src/db/schema.ts';
 import { bootstrapOwner } from '../../src/identity/bootstrap.ts';
@@ -324,12 +324,13 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
   const memoryRounds = options.memoryRounds ?? 12;
   const backupDrill = options.backupDrill ?? true;
   const writeRehearsal = options.writeRehearsal ?? true;
-  mkdirSync(options.artifactRoot, { recursive: true });
-  const backupRoot = join(options.artifactRoot, 'backups');
+  const artifactRoot = resolve(options.artifactRoot);
+  mkdirSync(artifactRoot, { recursive: true });
+  const backupRoot = join(artifactRoot, 'backups');
   process.env.KASIR_BACKUP_ROOT = backupRoot;
-  process.env.KASIR_BACKUP_SCRATCH_ROOT = join(options.artifactRoot, 'drill-scratch');
+  process.env.KASIR_BACKUP_SCRATCH_ROOT = join(artifactRoot, 'drill-scratch');
 
-  const databasePath = join(options.artifactRoot, 'scale-rehearsal.sqlite');
+  const databasePath = join(artifactRoot, 'scale-rehearsal.sqlite');
   const db = new DatabaseSync(databasePath);
   let server: Server | null = null;
   try {
@@ -395,7 +396,7 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
       publicKeyPem: signingKeys.publicKey,
       ownerDecisionRef: 'ADR-0019-BR-G18',
     });
-    const catalogDir = join(options.artifactRoot, 'catalog');
+    const catalogDir = join(artifactRoot, 'catalog');
     mkdirSync(catalogDir, { recursive: true });
     const catalogPath = join(catalogDir, 'backup-catalog.jsonl');
     configureBackupCatalog(db, backupActor, {
@@ -777,7 +778,7 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
         `backup root isolated at ${backupRoot}`,
       ],
     };
-    writeFileSync(join(options.artifactRoot, 'scale-rehearsal-report.json'), JSON.stringify(report, null, 2));
+    writeFileSync(join(artifactRoot, 'scale-rehearsal-report.json'), JSON.stringify(report, null, 2));
     return report;
   } finally {
     if (server !== null) await closeServer(server);

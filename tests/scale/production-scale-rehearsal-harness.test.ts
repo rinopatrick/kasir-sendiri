@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, resolve } from 'node:path';
 import { runScaleRehearsal, REHEARSAL_THRESHOLDS } from '../../scripts/scale/rehearse-production-scale.ts';
 import { PRODUCTION_SCALE_PROFILE, type ScaleSeedProfile } from '../../scripts/scale/seed-production-scale.ts';
 
@@ -97,4 +97,36 @@ test('rehearsal can skip write operations for read-only performance gates', { ti
   assert.deepEqual(report.writeOperations, []);
   assert.ok(report.benchmarks.some((benchmark) => benchmark.name === 'report-trial-balance'));
   assert.ok(report.backup.durationMs > 0, 'backup substrate still measured');
+});
+
+test('rehearsal resolves a relative artifact root before configuring backup artifacts', { timeout: 120_000 }, async (t) => {
+  const artifactRoot = mkdtempSync(join(tmpdir(), 'kasir-scale-rehearsal-relative-test-'));
+  t.after(() => rmSync(artifactRoot, { recursive: true, force: true }));
+  const relativeArtifactRoot = relative(process.cwd(), artifactRoot);
+  assert.equal(isAbsolute(relativeArtifactRoot), false, 'test fixture must exercise a relative artifact root');
+  const expectedArtifactRoot = resolve(relativeArtifactRoot);
+
+  const report = await runScaleRehearsal({
+    profile: {
+      ...smallProfile,
+      items: 1,
+      customers: 1,
+      sales: 1,
+      days: 1,
+      locations: 1,
+      creditSaleModulo: 2,
+      opnameSessions: 0,
+      opnameLinesPerSession: 1,
+      transferPairs: 0,
+    },
+    artifactRoot: relativeArtifactRoot,
+    benchmarkIterations: 1,
+    memoryRounds: 1,
+    backupDrill: false,
+    writeRehearsal: false,
+  });
+
+  assert.equal(report.seed.counts.saleDocuments, 1);
+  assert.equal(existsSync(join(expectedArtifactRoot, 'catalog', 'backup-catalog.jsonl')), true);
+  assert.equal(existsSync(join(expectedArtifactRoot, 'scale-rehearsal-report.json')), true);
 });

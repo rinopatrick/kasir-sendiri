@@ -81,7 +81,7 @@ server/index/http/router
 | `src/sales-returns/` | Return/refund anchored ke sale asal, exact math, returnable logic, refund allocation/claim, reversal khusus retur. `attachmentId` pada refund claim saat ini eksplisit ditolak karena attachment evidence belum diaktifkan. | `service`, route `server/refund-routes.ts` | `posting`, `payments`, accounting, approval/audit. |
 | `src/fraud/` | Anti-fraud policy, immutable sale evidence capture, scanner AF rules, findings/review/digest/health/noncash report/scheduler. | `evidence-writer.captureSale*Evidence`, `scanner.runFraudScan` | Membaca ledger/audit/payment evidence; menulis `fraud_*`. |
 | `src/attachments/` | Attachment blob/content-addressed storage, object links, lifecycle/tombstone/quarantine, reporting evidence. | `service`, `storage`, route `server/attachment-routes.ts` | identity/audit; digunakan sale/payment evidence dan backup artifact integration. |
-| `src/backup/` | Backup inventory/catalog, protected backup package crypto/signing/key custody, copy/verify, restore drill, continuity/replay, retention, operator CLI. | `service`, `protected-service`, `restore-drill`, `cli.ts` | db backup schema, attachment artifacts, identity, runtime durability. |
+| `src/backup/` | Backup inventory/catalog, protected backup package crypto/signing/key custody, copy/verification substrate, restore drill, continuity/replay, retention, operator CLI. | `service`, `protected-service`, `restore-drill`, `cli.ts` | db backup schema, attachment artifacts, identity, runtime durability. |
 | `src/db/` | Base schema migrations v1–v24, domain migration files, exact-money EM migration/cutover/retirement machinery, durability/process lock. | `schema.applyMigrations`, migration modules | Dipakai runtime, tests, backup/restore, exact CLI. |
 | `src/runtime/` | Node/data-root/schema/durability startup contract. | `environment.prepareApplicationRuntime`, `schema-contract` | `db/schema`, exact lane state. |
 | `src/lib/` | Exact decimal semantics, canonical JSON/hashing, exact wire validation/formatting, app metadata, local path canonicalization, SQLite bigint/statement helpers. | `exact-values`, `exact-number`, `canonical-json` | Shared leaf module; hampir tidak bergantung ke domain. |
@@ -205,7 +205,7 @@ Ringkasan owner per versi:
 | v17 | sales return/refund claim/line/allocation/reversal substrate. |
 | v18 | fraud policy/evidence/scan/finding/review/checkpoint substrate. |
 | v19 | backup protected-package/key/copy/restore/retention substrate. |
-| v20 | `stock_balance_projection` trigger dari insert movement. |
+| v20 | `stock_balance_projection` dibuat dan di-backfill dari `movements` yang ada; trigger insert movement menjaga projection berikutnya. |
 | v21 | **sengaja tidak dipakai**: komentar di schema menyatakan lane piutang-pagination tidak membutuhkan migration. Jangan “memperbaiki” gap ini dengan mengisi v21 belakangan. |
 | v22 | catalog hygiene indexes untuk item/movement. |
 | v23 | covering index journal-line scoped untuk report aggregation. |
@@ -262,7 +262,7 @@ Invariant di bawah adalah kontrak yang paling sering menentukan desain perubahan
 | Exact numeric | Boundary/API baru memakai decimal/minor string canonical; uang minor integer scale-2, quantity/percent exact scale-6; tidak ada float/epsilon sebagai authority baru. | `lib/exact-values` + `exact-number` parse/format/hitung exact; static guard `scripts/check-exact-money-static.ts` menolak pola baru seperti `parseFloat`, REAL money column baru, epsilon authority, unsafe `Number(...)`, dan movement write legacy-only. |
 | Inventory ledger | `movements` append-only; koreksi lewat reversal row; idempotency key unik; sale qty negatif/purchase positif/transfer pair berbagi `ref_id`. | Trigger no-update/no-delete, reversal uniqueness/FK/check shape, `posting_requests`, service `postSale/postPurchase/postTransfer/postReversal`. |
 | Stock projection | Projection boleh mempercepat read tetapi tidak boleh menjadi sumber kebenaran terpisah. | Trigger v20 update `stock_balance_projection` pada insert movement; ledger tetap `movements`. |
-| Sale/payment | Sale multi-line/multi-tender atomic; dokumen dan allocation immutable; drawer yang dipakai harus open dan cocok lokasi/device; total tender+financing harus cocok dengan total/change; harga override/stock override memerlukan permission/policy dan audit. | Schema immutable triggers + service `postSaleDocument` dalam satu transaction; permission server-side; exact totals; approval consume atomik. |
+| Sale/payment | Sale multi-line/multi-tender atomic; dokumen dan allocation immutable; drawer yang dipakai harus open dan cocok lokasi/device; exact totals wajib memenuhi `total_tendered + total_financed - total = change` dan `change <= total_tendered`; harga override/stock override memerlukan permission/policy dan audit. | Schema immutable triggers + service `postSaleDocument` dalam satu transaction; permission server-side; exact totals; approval consume atomik. |
 | Idempotency/approval | Key yang sama dengan payload sama = replay; payload berbeda = conflict; approval one-time dan tidak boleh terbakar oleh idempotency conflict. | canonical payload hash + `posting_requests`; `classifyPostingRequest` sebelum consume; `consumeApproval` memvalidasi payload hash/live actor/session/device dalam transaction bisnis. |
 | Accounting | Jurnal double-entry balanced nonzero; setiap line tepat satu sisi debit/credit; akun aktif dan dimensions/counterparty wajib sesuai posting rule; koreksi lewat reversal/correction entry, bukan edit. | `validateLines`, posting-rule mappings, CHECK debit/credit, immutable triggers pada journal entries/lines dan banyak accounting fact tables. |
 | Customer credit/piutang | Financing memerlukan exact input dan credit contract; cross-customer financing dilarang; exposure/hold/policy dievaluasi server-side; piutang dan allocation facts append-only/dikoreksi lewat reversal/correction. | `evaluateCustomerCreditForPosting`, due-date resolver, approval/policy audit, schema immutable triggers receivable. |
@@ -308,7 +308,7 @@ Konsekuensi: direct SQL fixture bukan license untuk bypass invariant. Migration,
 
 ### 6.3 Production-scale rehearsal harness
 
-Harness skala ada di `tests/scale/` + `scripts/scale/`, dengan README sendiri. Dataset production profile deterministic: 10.000 item, 500 customer, 100.000 sale documents selama 120 hari dari anchor tetap, sekitar 145 ribu sale movements, transfer pairs, piutang berkala, dan opname sessions. Direct insert dipakai karena service layer memakai jam nyata; insert tetap tunduk pada schema constraint/triggers dan dual-write exact semantics.
+Harness skala ada di `tests/scale/` + `scripts/scale/`; README operasionalnya berada di `scripts/scale/README.md`. Dataset production profile deterministic: 10.000 item, 500 customer, 100.000 sale documents selama 120 hari dari anchor tetap, sekitar 145 ribu sale movements, transfer pairs, piutang berkala, dan opname sessions. Direct insert dipakai karena service layer memakai jam nyata; insert tetap tunduk pada schema constraint/triggers dan dual-write exact semantics.
 
 Mode penting:
 

@@ -7,6 +7,7 @@ import { openReceivablesForPolicy } from '../receivables/exposure.ts';
 import { getCustomerReceivableExposure } from '../receivables/read-models.ts';
 import { approvalConflictCode } from './approval-conflict.ts';
 import { ApiError, type RouteContext, type RouteDefinition } from './router.ts';
+import { singleValueQueryObject } from './query-validation.ts';
 
 function actor(context: RouteContext) {
   if (context.actor === null) throw new ApiError(401, 'unauthenticated', 'authentication required');
@@ -18,7 +19,7 @@ function body(context: RouteContext): Record<string, unknown> {
 }
 function query(context: RouteContext): Record<string, unknown> {
   const url = new URL(context.request.url ?? '/', 'http://localhost');
-  return Object.fromEntries(url.searchParams.entries());
+  return singleValueQueryObject(url.searchParams);
 }
 function handle<T>(work: () => T): T {
   try { return work(); } catch (error) {

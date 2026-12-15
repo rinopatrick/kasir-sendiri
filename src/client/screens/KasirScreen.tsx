@@ -7,7 +7,7 @@ import { defaultWorkingLocationId, operableLocations, workingLocationId } from '
 import type { AuthMe, Bootstrap, DrawerSession } from '../types';
 import { AttachmentEvidencePanel } from './AttachmentEvidencePanel.tsx';
 import { buildPaymentEvidenceTargets, type PaymentEvidenceTarget } from './attachment-model.ts';
-import { buildItemSkuLookup, drawerPanelState, findItemByScan, lineSubtotalMinor, paymentSettlement, saleSubmissionPayload, saleTotalMinor, type PaymentAllocationInput, type SaleLine } from './kasir-model';
+import { buildItemSkuLookup, createCartIdempotencySession, drawerPanelState, findItemByScan, lineSubtotalMinor, paymentSettlement, saleSubmissionPayload, saleTotalMinor, type PaymentAllocationInput, type SaleLine } from './kasir-model';
 import { paymentSettlementAnnouncement, scanAddedAnnouncement } from './kasir-announcements.ts';
 import { usePostCommitFocus } from './admin/usePostCommitFocus.ts';
 
@@ -40,7 +40,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const [bankSelections, setBankSelections] = useState<Record<string, string>>({});
   const [evidenceTargets, setEvidenceTargets] = useState<PaymentEvidenceTarget[]>([]);
   const [bankName, setBankName] = useState(''); const [bankKind, setBankKind] = useState<'bank' | 'e_money'>('bank');
-  const saleIdempotencyKey = useRef(crypto.randomUUID());
+  const [saleIdempotencySession] = useState(() => createCartIdempotencySession());
   const saleInFlight = useRef(false);
   const { targetRef: scanInputRef, focusTargetSoon: focusScanSoon } = usePostCommitFocus<HTMLInputElement>();
   const { targetRef: locationSelectRef, focusTargetSoon: focusLocationSoon } = usePostCommitFocus<HTMLSelectElement>();
@@ -179,15 +179,15 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     if (saleInFlight.current) return;
     saleInFlight.current = true;
     setPosting(true); setError(null); setNotice(null);
-    const submissionId = saleIdempotencyKey.current;
+    const submissionKey = saleIdempotencySession.keyForSubmit();
     try {
       const result = await apiPost<{ refId: string; changeMinor: string; paymentAllocationIds: number[] }>('/api/sales', saleSubmissionPayload({
-        locationId: session.locationId, cashSessionId: session.sessionId, idempotencyKey: submissionId,
+        locationId: session.locationId, cashSessionId: session.sessionId, idempotencyKey: submissionKey,
         lines,
         payments,
       }), { csrfToken: me.csrfToken });
       const evidenceTargets = buildPaymentEvidenceTargets(payments, result.paymentAllocationIds, bootstrap.paymentChannels);
-      saleIdempotencyKey.current = crypto.randomUUID();
+      saleIdempotencySession.finishCart();
       setLines([]); setScan(''); setQty('1'); setAmounts({}); setStatusMessage(''); paymentCommitFingerprint.current = emptyPaymentFingerprint;
       refocusScanForNextEntry();
       setEvidenceTargets(evidenceTargets);

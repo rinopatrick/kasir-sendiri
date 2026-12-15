@@ -248,6 +248,28 @@ test('sale endpoint posts atomic split payment sale through open drawer session'
   assert.equal(closed.status, 201); assert.equal(closed.json.expectedCash, 114000); assert.equal(closed.json.difference, -500);
 });
 
+test('sale endpoint replay with the same idempotency key returns the original sale without a second document', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'sale-replay-open' }, auth);
+  assert.equal(opened.status, 201);
+  const saleBody = {
+    locationId: 1,
+    cashSessionId: opened.json.sessionId,
+    idempotencyKey: 'sale-replay-key',
+    lines: [{ itemId: 1, qtyExact: '1', unitPriceMinor: '1200000' }],
+    payments: [{ channelCode: 'cash', amountMinor: '1200000' }],
+  };
+
+  const first = await call(port, 'POST', '/api/sales', saleBody, auth);
+  assert.equal(first.status, 201, JSON.stringify(first.json));
+  const replay = await call(port, 'POST', '/api/sales', saleBody, auth);
+  assert.equal(replay.status, 201, JSON.stringify(replay.json));
+  assert.equal(replay.json.refId, first.json.refId);
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 1);
+});
+
 test('transfer endpoint posts instant transfer without in-transit or lifecycle actions', async (t) => {
   const { db, server, port } = await fixture();
   t.after(async () => { await close(server); });

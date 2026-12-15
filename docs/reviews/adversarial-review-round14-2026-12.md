@@ -1,3 +1,5 @@
+> **Status integrasi 2026-12-15:** dokumen ini adalah verifikasi closure untuk dua serangan round 13, bukan verdict round 14 yang lengkap. Audit paralel commit `96f463d` menemukan **critical trust-anchor bypass via key substitution**; baca companion [adversarial-review-round14-key-substitution-2026-12.md](adversarial-review-round14-key-substitution-2026-12.md) sebelum memakai dokumen ini sebagai gate. Drift positive-chain yang dilaporkan di bawah sudah diperbaiki oleh `1cfbccb` dan merge `030cb7b`; bagian itu sekarang evidence historis. Pada base integrasi `e44ca7e`, F1 companion masih belum difix: `src/db/exact-money-trust-anchor.ts:95-100` masih lookup epoch dari kolom fingerprint tersimpan lalu memakai `public_key_pem` row yang sama tanpa recompute fingerprint dari PEM.
+
 # Adversarial Review Round 14 — Verifikasi Dua Bypass Exact-Money di HEAD
 
 **Tanggal:** 2026-12-14 UTC  

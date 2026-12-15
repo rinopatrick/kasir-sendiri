@@ -2,7 +2,7 @@
 
 Indeks ini adalah lifecycle map untuk seluruh adversarial review exact-money/integration batch. Dokumen review adalah evidence historis dan tidak di-rewrite; status di bawah menentukan dokumen mana yang boleh dibaca sebagai gate terbaru.
 
-**Aturan baca cepat:** jangan mengutip verdict round 7–12 sebagai current production gate. Sampai round 14 terbit, verdict terbaru adalah [round 13](adversarial-review-round13-2026-12.md), dengan catatan bahwa probe bypass round 13 mendahului merge `fix/em-evidence-trigger-hardening` dan `fix/r11-replay-single-use-r3`.
+**Aturan baca cepat:** jangan mengutip verdict round 7–13 sebagai current production gate. Round 14 terbit sebagai dua dokumen paralel yang harus dibaca bersama: [closure verification](adversarial-review-round14-2026-12.md) untuk dua serangan round 13, dan [key-substitution audit](adversarial-review-round14-key-substitution-2026-12.md) untuk critical bypass trust-anchor. Verdict production current tetap **NO-GO** sampai F1 key-substitution difix dan terverifikasi.
 
 | Urutan | Dokumen | Tanggal audit | Status lifecycle | Superseded oleh / catatan |
 |---|---|---:|---|---|
@@ -18,6 +18,6 @@ Indeks ini adalah lifecycle map untuk seluruh adversarial review exact-money/int
 | Round 10 | [adversarial-review-round10-2026-12.md](adversarial-review-round10-2026-12.md) | 2026-12-13 | **SUPERSEDED** | [Round 11](adversarial-review-round11-2026-12.md) |
 | Round 11 | [adversarial-review-round11-2026-12.md](adversarial-review-round11-2026-12.md) | 2026-12-13 | **SUPERSEDED** | [Round 12](adversarial-review-round12-2026-12.md) |
 | Round 12 | [adversarial-review-round12-2026-12.md](adversarial-review-round12-2026-12.md) | 2026-12-13 | **SUPERSEDED** | [Round 13](adversarial-review-round13-2026-12.md) |
-| Round 13 | [adversarial-review-round13-2026-12.md](adversarial-review-round13-2026-12.md) | 2026-12-14 UTC | **CURRENT** | Verdict terbaru yang ada; closure bypass pasca `trigger-hardening` + `replay-single-use-r3` menunggu round 14. |
-
-Round 14 belum memiliki dokumen di direktori ini pada saat indeks dibuat. Ketika round 14 ditambahkan, update tabel ini dan turunkan status round 13 bila verdict baru menggantikannya.
+| Round 13 | [adversarial-review-round13-2026-12.md](adversarial-review-round13-2026-12.md) | 2026-12-14 UTC | **SUPERSEDED** | Digantikan oleh round 14; closure bypass pasca `trigger-hardening` + `replay-single-use-r3` diverifikasi di round 14 closure report. |
+| Round 14 closure verification | [adversarial-review-round14-2026-12.md](adversarial-review-round14-2026-12.md) | 2026-12-14 UTC | **PARTIAL / HISTORICAL** | Membuktikan clone replay dan trigger-drop consistent forgery round 13 fail-closed dalam signing boundary. Bukan gate lengkap karena audit paralel menemukan key-substitution bypass. Positive-chain drift di dalamnya sudah difix oleh `1cfbccb`/merge `030cb7b`. |
+| Round 14 key-substitution audit | [adversarial-review-round14-key-substitution-2026-12.md](adversarial-review-round14-key-substitution-2026-12.md) | 2026-12-14 | **CURRENT — NO-GO** | F1 critical masih current pada base integrasi `e44ca7e`: trust-anchor verification tidak me-recompute fingerprint dari `public_key_pem`. F2 positive-chain drift historical; runbook regen tetap open. |

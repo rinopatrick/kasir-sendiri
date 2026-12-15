@@ -2969,6 +2969,20 @@ export function createRouteDefinitions(db: DatabaseSync, options: ServerOptions 
   ];
 }
 
+function withStrictGetQueryStrings(routes: readonly RouteDefinition[]): RouteDefinition[] {
+  return routes.map((route) => {
+    if (route.method !== 'GET') return route;
+    const handler = route.handler;
+    return {
+      ...route,
+      handler: (context: RouteContext) => {
+        assertNoDuplicateQueryKeys(new URL(context.request.url ?? '/', 'http://localhost').searchParams);
+        return handler(context);
+      },
+    };
+  });
+}
+
 export function createServer(db: DatabaseSync, options: ServerOptions = {}): Server {
-  return createRouter(db, createRouteDefinitions(db, options), { trustedProxyIPs: options.trustedProxyIPs });
+  return createRouter(db, withStrictGetQueryStrings(createRouteDefinitions(db, options)), { trustedProxyIPs: options.trustedProxyIPs });
 }

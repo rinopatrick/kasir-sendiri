@@ -151,3 +151,15 @@ test('duplicate location selectors reject before first-value authorization order
   const report = await call(port, '/api/attachment-reports/payment-evidence?locationId=1', cookie);
   assert.equal(report.status, 200, report.text);
 });
+
+test('GET routes reject repeated keys even when the endpoint has no query contract', async (t) => {
+  const { db, server, port, cookie } = await fixture();
+  t.after(async () => { await close(db, server); });
+
+  const duplicate = await call(port, '/api/banks?ignored=1&ignored=2', cookie);
+  assert.equal(duplicate.status, 400, duplicate.text);
+  assert.equal(duplicate.json.code, 'validation', duplicate.text);
+
+  const single = await call(port, '/api/banks?ignored=1', cookie);
+  assert.equal(single.status, 200, single.text);
+});

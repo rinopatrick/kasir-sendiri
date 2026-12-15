@@ -26,6 +26,7 @@ import type { AuthMe, DrawerVarianceException, LocationRow } from '../../types.t
 import {
   accountingReportDefinition,
   accountingReportFromSearch,
+  accountingReportServerExportPath,
   costAmountLabel,
   csvText,
   drawerDecisionLabel,
@@ -298,9 +299,16 @@ export function AccountingScreen({ me, locations, routeSearch }: { me: AuthMe; l
   }
 
   function exportCsv(): void {
+    const serverExportPath = visibleReport.status === 'ready'
+      ? accountingReportServerExportPath(activeReport, (visibleReport.data as { filter: { from: string | null; to: string | null; locationId: number | null } }).filter)
+      : null;
+    if (serverExportPath !== null) {
+      window.location.assign(serverExportPath);
+      return;
+    }
     const rows = exportRows();
     if (rows.length === 0) return;
-    const blob = new Blob([csvText(rows)], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob([String.fromCharCode(0xfeff), csvText(rows)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;

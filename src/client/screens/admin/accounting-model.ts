@@ -40,6 +40,24 @@ export function accountingReportDefinition(key: AccountingReportKey): Accounting
   return ACCOUNTING_REPORTS.find((report) => report.key === key) ?? ACCOUNTING_REPORTS[0];
 }
 
+export interface AccountingServerExportFilter {
+  from: string | null;
+  to: string | null;
+  locationId: number | null;
+}
+
+/** Server CSV is authoritative for the primary accountant accounting reports; other report kinds keep the legacy client export fallback. */
+export function accountingReportServerExportPath(report: AccountingReportKey, filter: AccountingServerExportFilter): string | null {
+  if (report !== 'trial-balance' && report !== 'income-statement') return null;
+  const params = new URLSearchParams();
+  if (filter.from !== null) params.set('from', filter.from);
+  if (filter.to !== null) params.set('to', filter.to);
+  if (filter.locationId !== null) params.set('locationId', String(filter.locationId));
+  const query = params.toString();
+  const endpoint = `${accountingReportDefinition(report).endpoint}/export`;
+  return query === '' ? endpoint : `${endpoint}?${query}`;
+}
+
 export function visibleAccountingReports(permissions: readonly string[]): readonly AccountingReportDefinition[] {
   const granted = new Set(permissions);
   return ACCOUNTING_REPORTS.filter((report) => granted.has(report.permission));
@@ -102,13 +120,14 @@ export function serializeAccountingPeriod(draft: AccountingPeriodDraft): Account
 
 function csvCell(value: unknown): string {
   let text = String(value ?? '');
-  if (/^[=+\-@]/.test(text)) text = `'${text}`;
+  const numericText = /^-?\d+(?:\.\d+)?$/.test(text);
+  if (!numericText && /^[=+\-@]/.test(text)) text = `'${text}`;
   if (/[",\n\r]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
   return text;
 }
 
 export function csvText(rows: readonly (readonly unknown[])[]): string {
-  return rows.map((row) => row.map(csvCell).join(',')).join('\n') + '\n';
+  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
 
 

@@ -47,11 +47,7 @@ export function trialBalanceCsvRows(report: TrialBalanceCsvReport): CsvRow[] {
   ];
 }
 
-interface IncomeStatementRow {
-  accountCode: string;
-  accountName: string;
-  amountMinor: string;
-}
+type IncomeStatementRow = Record<string, string | number>;
 
 export interface IncomeStatementCsvReport {
   sections: {

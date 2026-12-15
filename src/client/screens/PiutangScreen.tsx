@@ -110,6 +110,11 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
     if (effectiveLocationId !== null) await loadDigest(effectiveLocationId);
   }
 
+  function exportAgingCsv(): void {
+    if (effectiveLocationId === null) return;
+    window.location.assign(`/api/piutang/open-items/export?originLocationId=${effectiveLocationId}`);
+  }
+
   async function submitFollowUp(event: React.FormEvent): Promise<void> {
     event.preventDefault();
     if (effectiveLocationId === null) return;
@@ -251,6 +256,10 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
           {operable.map((location) => <option key={location.id} value={location.id}>{location.name}</option>)}
         </select>
       </label>
+      <div className="admin-button-row print-hidden">
+        <button type="button" className="secondary-action" disabled={effectiveLocationId === null} onClick={exportAgingCsv}>Export CSV</button>
+        <button type="button" className="secondary-action" disabled={effectiveLocationId === null} onClick={() => window.print()}>Print</button>
+      </div>
     </div>
 
     {error && <p className="error-banner" role="alert">{error}</p>}

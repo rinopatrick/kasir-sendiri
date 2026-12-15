@@ -355,5 +355,79 @@ Step evidence harus memakai `exact-money-operator-entrypoint.ts`; step migration
 
 Harness ini sengaja tidak termasuk `npm run verify` karena membutuhkan browser sistem lokal; CI menjalankannya sebagai job terpisah.
 
+## 7. Operational surfaces
+
+### 7.1 npm scripts
+
+| Command | Fungsi |
+|---|---|
+| `npm run dev:api` | Menjalankan API production-like lewat `src/server/index.ts`. Hormati `KASIR_DATA_ROOT`/legacy `KASIR_DB`; jangan arahkan ke database produksi kecuali memang sengaja. |
+| `npm run dev:client` | Menjalankan Vite dev server untuk React client. |
+| `npm run build` | Build client production. |
+| `npm run verify` | Typecheck + exact-money static guard + top-level tests. Ini gate minimum sebelum merge. |
+| `npm run test:browser` | Browser QA end-to-end terpisah; butuh Chrome/Edge sistem. |
+| `npm run gate:posting -- setup|rows|reverse-sale` | Hands-on posting gate kecil di `artifacts/posting-gate.db` untuk membuktikan purchase/sale/reversal ledger. |
+| `npm run recovery:owner` | Break-glass owner recovery CLI. Ia menolak password statis/umum, merevoke sesi, dan menulis audit; jangan dipakai sebagai cara biasa membuat user. |
+| `npm run piutang:reminder:daily` | CLI reminder piutang harian; konfigurasi/privacy/recipient/outbox berada di domain `receivable-reminders`. |
+| `npm run backup:operator -- <command>` | Operator CLI backup di `src/backup/cli.ts`. |
+
+### 7.2 Backup operator CLI
+
+Command yang dikenali: `create`, `list`, `verify`, `copy`, `verify-copy`, `drill`, `provision-signing-key`, `register-recovery-key`, `configure-catalog`.
+
+Perilaku penting yang terverifikasi:
+
+- CLI login sebagai user dengan password dan device secret dari environment, lalu menjalankan permission/audit seperti operator lain;
+- `create/list/verify/drill` memakai protected backup substrate, catalog, signing/recovery key dependencies, manifest dan restore drill;
+- `provision-signing-key`, `register-recovery-key`, dan `configure-catalog` membutuhkan owner decision reference serta evidence custody/catalog yang sesuai;
+- `copy` dan `verify-copy` masih ada di parser tetapi saat ini melempar error karena plaintext copy path sudah retired dan protected off-device copy packaging belum diaktifkan. Jangan menulis dokumentasi/runbook seolah command itu berfungsi.
+
+### 7.3 Exact-money maintenance/ops surface
+
+Exact-money production migration tidak diekspos sebagai npm script biasa karena bukan operasi routine. Surface utamanya:
+
+- `src/db/exact-money-operator-entrypoint.ts` — mengobservasi quiet window, membuat/menyegel backup-restore-drill evidence precondition;
+- `src/db/exact-money-production-migration.ts` — mengeksekusi slice migration/activation/retirement setelah artifact valid;
+- `scripts/prove-exact-money-positive-chain.ts` — merencanakan/membuktikan positive chain CLI production;
+- `scripts/exact-money-drill-command-adapter.mjs` — adapter drill yang dipakai evidence lane EM9/EM10;
+- `scripts/em0-*` dan `scripts/em5-*` — rehearsal/semantic snapshot/restore proof lanes untuk exact-money;
+- `scripts/ops/preflight-check.ts` — preflight owner window: path database/backup/ops, process inventory, artifact mapping EM8, minimum free space, dan evidence JSON;
+- `scripts/ops/post-migration-smoke.ts`, `power-loss-drill.ts`, `usb-rotate.ts` plus wrapper `.cmd` — operational checks/rotation/drill di luar app runtime.
+
+Prinsipnya sama dengan D7/D8: jalankan hanya dalam explicit owner maintenance window, writer lain berhenti, backup/restore preconditions lengkap, artifact fresh untuk window itu. Probe/test dry-run bukan authorization operasional.
+
+### 7.4 Drill/scale commands yang berguna
+
+```powershell
+# drill evidence individual
+node scripts/drill/run-drills.ts --drill restore --work-dir <work> --artifact <artifact.json>
+node scripts/drill/run-drills.ts --drill power-loss --work-dir <work> --artifact <artifact.json>
+
+# scale fast suite / full rehearsal
+node --test tests/scale/
+$env:KASIR_SCALE_REHEARSAL='1'; node --test tests/scale/production-scale-rehearsal.test.ts
+
+# positive-chain dry-run probe; root harus di luar repo
+node scripts/prove-exact-money-positive-chain.ts --root <outside-repo> --dry-run
+```
+
+### 7.5 CI gates
+
+`.github/workflows/ci.yml` punya dua job utama:
+
+1. `verify` berjalan di `ubuntu-latest` dan `windows-latest` dengan Node 26: checkout, `npm ci`, `npm run verify`, lalu `npm audit --audit-level=high`;
+2. `browser-qa` berjalan di `windows-latest` dengan Node 26: `npm ci`, `npm run test:browser` pada loopback ports yang dikontrol, lalu upload screenshots/report/logs/fatal-error artifacts.
+
+Tidak ada deployment gate di workflow ini. CI hijau berarti static/unit/top-level gate dan browser QA terpisah; ia tidak menggantikan full scale rehearsal atau exact-money production owner evidence.
+
+## 8. Jalan cepat saat mengubah sistem
+
+- Mengubah checkout: mulai dari `KasirScreen`/`kasir-model` → `handleSale` → `postExactSaleDocument` → `postSaleDocument` → `postSale` → `sale-posting`/`journal-service`; tambahkan test top-level untuk invariant dan HTTP boundary.
+- Mengubah schema: tentukan apakah ini main migration produk (`schema.ts` nomor berikutnya) atau exact-money lane; jangan campur. Perbarui startup/schema contract bila runtime state berubah.
+- Mengubah exact numeric: baca `lib/exact-values`, jalankan static guard, dan cari dual-write/legacy compatibility boundary sebelum menambah kolom/field.
+- Mengubah journal: posting rules/adapters menentukan semantic lines, tetapi `journal-service` tetap penjaga balance/dimensions/immutability.
+- Mengubah operational migration/backup: evidence dan drill adalah bagian fitur, bukan appendix. Perubahan CLI harus tetap fail-closed bila precondition artifact hilang atau tidak cocok.
+- Bila ragu apakah tabel boleh diupdate: cari trigger no-update/no-delete di migration file; bila immutable, desain reversal/correction/tombstone/event baru.
+
 
 

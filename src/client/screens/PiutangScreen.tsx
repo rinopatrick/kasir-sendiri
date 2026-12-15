@@ -11,7 +11,7 @@ import {
   updateReminderConfig,
 } from '../piutang-api.ts';
 import { humanizeApiError } from '../auth.ts';
-import { formatDateId, rupiahAccountingMinor } from '../format.ts';
+import { formatDateId, formatDateTime, rupiahAccountingMinor } from '../format.ts';
 import { operableLocations } from '../locations.ts';
 import type { AuthMe, Bootstrap } from '../types.ts';
 import { TableScrollRegion } from '../TableScrollRegion.tsx';
@@ -29,6 +29,25 @@ import {
   type ReminderDigest,
   type ReminderRecipient,
 } from './piutang-model.ts';
+import {
+  clearPiutangFollowupDraft,
+  piutangFollowupDraftHasContent,
+  readPiutangFollowupDraft,
+  writePiutangFollowupDraft,
+  type PiutangFollowupDraftScope,
+} from './piutang-draft.ts';
+import type { KeyValueStorage } from './kasir-draft.ts';
+
+function localDraftStorage(): KeyValueStorage | null {
+  if (typeof window === 'undefined') return null;
+  try { return window.localStorage; } catch { return null; }
+}
+
+const emptyFollowupDraft = (): FollowupDraft => ({ invoiceId: '', outcome: 'contacted', promiseDate: '', note: '' });
+
+function followupScopeKey(scope: PiutangFollowupDraftScope | null): string {
+  return scope === null ? 'none' : `${scope.userId}:${scope.deviceId}:${scope.locationId}`;
+}
 
 const outcomeOptions = [
   ['contacted', 'Sudah dihubungi'],
@@ -51,7 +70,20 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [followupDraft, setFollowupDraft] = useState<FollowupDraft>({ invoiceId: '', outcome: 'contacted', promiseDate: '', note: '' });
+  const followupScope: PiutangFollowupDraftScope | null = effectiveLocationId === null
+    ? null
+    : { userId: me.userId, deviceId: me.deviceId, locationId: effectiveLocationId };
+  const currentFollowupScopeKey = followupScopeKey(followupScope);
+  const [initialFollowupDraft] = useState(() => {
+    const storage = localDraftStorage();
+    if (storage === null || followupScope === null) return null;
+    try { return readPiutangFollowupDraft(storage, followupScope); } catch { return null; }
+  });
+  const [followupDraft, setFollowupDraft] = useState<FollowupDraft>(initialFollowupDraft ?? emptyFollowupDraft());
+  const [followupRecovery, setFollowupRecovery] = useState<{ savedAt: string } | null>(() => (
+    initialFollowupDraft !== null && piutangFollowupDraftHasContent(initialFollowupDraft) ? { savedAt: initialFollowupDraft.savedAt } : null
+  ));
+  const [loadedFollowupScopeKey, setLoadedFollowupScopeKey] = useState(currentFollowupScopeKey);
   const [snoozeDraft, setSnoozeDraft] = useState({ targetType: 'invoice' as 'invoice' | 'customer', targetId: '', snoozedUntil: '', reason: '' });
   const [pendingRevokeId, setPendingRevokeId] = useState<string | null>(null);
   const [confirmManualRun, setConfirmManualRun] = useState(false);
@@ -81,6 +113,54 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
     }
     void loadDigest(effectiveLocationId);
   }, [capabilities.canView, effectiveLocationId]);
+
+  useEffect(() => {
+    if (loadedFollowupScopeKey === currentFollowupScopeKey) return;
+    const storage = localDraftStorage();
+    const restored = storage !== null && followupScope !== null ? readPiutangFollowupDraft(storage, followupScope) : null;
+    setFollowupDraft(restored ?? emptyFollowupDraft());
+    setFollowupRecovery(restored !== null && piutangFollowupDraftHasContent(restored) ? { savedAt: restored.savedAt } : null);
+    setLoadedFollowupScopeKey(currentFollowupScopeKey);
+  }, [loadedFollowupScopeKey, currentFollowupScopeKey]);
+
+  useEffect(() => {
+    if (loadedFollowupScopeKey !== currentFollowupScopeKey || followupScope === null) return;
+    const storage = localDraftStorage();
+    if (storage === null) return;
+    try {
+      if (!piutangFollowupDraftHasContent(followupDraft)) {
+        clearPiutangFollowupDraft(storage, followupScope);
+        return;
+      }
+      const prior = readPiutangFollowupDraft(storage, followupScope);
+      const unchanged = prior !== null
+        && prior.invoiceId === followupDraft.invoiceId
+        && prior.outcome === followupDraft.outcome
+        && prior.promiseDate === followupDraft.promiseDate
+        && prior.note === followupDraft.note;
+      writePiutangFollowupDraft(storage, followupScope, {
+        ...followupDraft,
+        savedAt: unchanged ? prior.savedAt : new Date().toISOString(),
+      });
+    } catch { /* durable recovery is best-effort and must never block follow-up entry */ }
+  }, [followupDraft, loadedFollowupScopeKey, currentFollowupScopeKey]);
+
+  function clearPersistedFollowupDraft(): void {
+    const storage = localDraftStorage();
+    if (storage === null || followupScope === null) return;
+    try { clearPiutangFollowupDraft(storage, followupScope); } catch { /* scoped stale data still fails closed */ }
+  }
+
+  function continueRecoveredFollowupDraft(): void {
+    setFollowupRecovery(null);
+  }
+
+  function deleteRecoveredFollowupDraft(): void {
+    clearPersistedFollowupDraft();
+    setFollowupDraft(emptyFollowupDraft());
+    setFollowupRecovery(null);
+    setSuccess('Draft piutang dipulihkan dihapus.');
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -129,7 +209,9 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
         ...(followupDraft.promiseDate ? { promiseDate: followupDraft.promiseDate } : {}),
         ...(followupDraft.note.trim() ? { note: followupDraft.note.trim() } : {}),
       }, me.csrfToken);
-      setFollowupDraft({ invoiceId: '', outcome: 'contacted', promiseDate: '', note: '' });
+      clearPersistedFollowupDraft();
+      setFollowupDraft(emptyFollowupDraft());
+      setFollowupRecovery(null);
       await refreshAfterMutation('Tindak lanjut piutang tercatat.');
     } catch (err) {
       setError(humanizeApiError(err, 'Gagal mencatat tindak lanjut piutang.'));
@@ -297,6 +379,16 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
       </div>
     </div>
 
+    {followupRecovery && <section className="draft-recovery-banner" role="status" aria-label="Draft piutang dipulihkan">
+      <div className="draft-recovery-copy">
+        <strong>Draft piutang dipulihkan.</strong>
+        <span>Disimpan {formatDateTime(followupRecovery.savedAt)}. Periksa invoice, outcome, tanggal janji, dan catatan sebelum submit.</span>
+      </div>
+      <div className="draft-recovery-actions">
+        <button type="button" onClick={continueRecoveredFollowupDraft}>Lanjutkan draft</button>
+        <button type="button" className="danger-action" onClick={deleteRecoveredFollowupDraft}>Hapus draft</button>
+      </div>
+    </section>}
     {error && <p className="error-banner" role="alert">{error}</p>}
     {success && <p className="success-banner" role="status">{success}</p>}
     {capabilities.canView && loading && <p className="loading" role="status">Memuat digest piutang…</p>}

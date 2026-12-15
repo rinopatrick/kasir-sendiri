@@ -1,0 +1,5 @@
+Kamu lane fix/ci-perf-gate-path untuk repo kasir-sendiri, base origin/main. Baca AGENTS.md, TDD.
+
+MASALAH: CI main merah sejak merge perf-ci-gate — error: "backup catalog artifacts require an absolute local path" (src/backup/catalog.ts) saat harness perf gate berjalan di CI runner Linux. Root cause kemungkinan: harness/scripts perf gate meneruskan path relatif atau path Windows-style ke backup catalog yang menuntut absolute path — lolos di Windows dev tapi gagal di Linux CI.
+
+TUGAS: (1) repro lokal: jalankan command persis seperti step CI (.github/workflows/ci.yml) dan temukan di mana path non-absolute masuk ke catalog; (2) perbaiki root cause — resolve ke absolute path di boundary harness (bukan melonggarkan validasi catalog — validasi itu benar); (3) verifikasi step perf gate hijau lokal; (4) pastikan tidak ada asumsi Windows-only lain di path handling harness yang sama (path separators, temp dirs). Scope: scripts/perf atau test harness perf gate + minimal fix. Jangan sentuh src/backup/catalog.ts validation. npm run verify hijau. Commit bertahap.

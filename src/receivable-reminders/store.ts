@@ -76,6 +76,24 @@ export function readOpenItems(db: DatabaseSync, options: OpenItemsReadOptions = 
   `);
   statement.setReadBigInts(true);
   const rows = statement.all(...params) as Array<Record<string, unknown>>;
+  const customerIds = [...new Set(rows.map((row) => String(row.customer_id)))];
+  const customerPhones = new Map<string, string | null>();
+  const contacts = new Map<string, { name: string; phone: string | null }>();
+  if (customerIds.length > 0) {
+    const placeholders = customerIds.map(() => '?').join(',');
+    const customerRows = db.prepare(`SELECT id, phone FROM customers WHERE id IN (${placeholders})`).all(...customerIds) as Array<Record<string, unknown>>;
+    for (const customer of customerRows) customerPhones.set(String(customer.id), customer.phone === null ? null : String(customer.phone));
+    const contactRows = db.prepare(`
+      SELECT customer_id, name, phone
+      FROM customer_contact_persons
+      WHERE customer_id IN (${placeholders}) AND active = 1 AND phone IS NOT NULL AND trim(phone) <> ''
+      ORDER BY customer_id, is_primary DESC, name COLLATE NOCASE
+    `).all(...customerIds) as Array<Record<string, unknown>>;
+    for (const contact of contactRows) {
+      const customerId = String(contact.customer_id);
+      if (!contacts.has(customerId)) contacts.set(customerId, { name: String(contact.name), phone: contact.phone === null ? null : String(contact.phone) });
+    }
+  }
   return rows.map((row) => {
     const originalAmountMinor = row.original_amount_minor === null
       ? null
@@ -88,6 +106,9 @@ export function readOpenItems(db: DatabaseSync, options: OpenItemsReadOptions = 
       invoiceId: String(row.invoice_id),
       customerId: String(row.customer_id),
       customerName: String(row.customer_name),
+      customerPhone: customerPhones.get(String(row.customer_id)) ?? null,
+      contactName: contacts.get(String(row.customer_id))?.name ?? null,
+      contactPhone: contacts.get(String(row.customer_id))?.phone ?? null,
       locationId: Number(exactSqliteBigInt(row.location_id, 'receivable_reminder_open_items.location_id')),
       documentDate: String(row.document_date),
       dueDate: String(row.due_date),

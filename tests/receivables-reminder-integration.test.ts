@@ -49,6 +49,37 @@ test('readOpenItems consumes exact projection minor columns as canonical strings
   db.close();
 });
 
+
+test('readOpenItems and in-app digest carry customer master phone plus primary contact person without mutating raw contact data', () => {
+  const { db, actor } = fixture();
+  seedExactFacts(db);
+  db.prepare("UPDATE customers SET phone = '0812-0000-1111' WHERE id = 'cust-a'").run();
+  db.prepare(`
+    INSERT INTO customer_contact_persons(id, customer_id, name, role_title, phone, is_primary, active, created_by_user_id)
+    VALUES ('contact-a', 'cust-a', 'Bu Rina', 'Admin', '0813 2222 3333', 1, 1, ?)
+  `).run(actor.userId);
+  db.prepare("UPDATE customers SET phone = '+62 812-4444-5555' WHERE id = 'cust-c'").run();
+
+  const rows = readOpenItems(db);
+  assert.ok(rows);
+  const alpha = rows.find((row) => row.invoiceId === 'INV-A');
+  assert.equal(alpha?.customerPhone, '0812-0000-1111');
+  assert.equal(alpha?.contactName, 'Bu Rina');
+  assert.equal(alpha?.contactPhone, '0813 2222 3333');
+  const h7 = rows.find((row) => row.invoiceId === 'INV-C');
+  assert.equal(h7?.customerPhone, '+62 812-4444-5555');
+  assert.equal(h7?.contactName, null);
+  assert.equal(h7?.contactPhone, null);
+
+  const digest = readInAppDigest(db, actor, { locationId: 1, now: NOW });
+  const digestAlpha = digest.items.find((row) => row.invoiceId === 'INV-A');
+  assert.equal(digestAlpha?.customerPhone, '0812-0000-1111');
+  assert.equal(digestAlpha?.contactName, 'Bu Rina');
+  assert.equal(digestAlpha?.contactPhone, '0813 2222 3333');
+  assert.equal(db.prepare("SELECT phone FROM customers WHERE id = 'cust-a'").get()?.phone, '0812-0000-1111');
+  db.close();
+});
+
 test('real receivable facts produce exactly agreeing open items digest message API evidence and outbox evidence', async () => {
   const { db, actor } = fixture();
   seedExactFacts(db);

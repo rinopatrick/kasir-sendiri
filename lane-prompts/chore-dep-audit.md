@@ -1,0 +1,3 @@
+Kamu lane chore/dependency-audit untuk repo kasir-sendiri, base origin/main. Baca AGENTS.md. Scope ketat: package.json, package-lock.json, dan penyesuaian kode minimum bila upgrade memaksa.
+
+TUGAS: audit dependency health. Jalankan npm audit + npm outdated. Klasifikasikan: (1) vulnerability dengan fix non-breaking — upgrade langsung; (2) outdated minor/patch yang aman — upgrade; (3) major upgrades — JANGAN dilakukan, cukup didokumentasikan risknya di lane report sebagai input owner. Untuk setiap upgrade: npm run verify harus tetap hijau penuh; bila satu upgrade merusak, revert upgrade itu dan catat. Hati-hati: repo ini high-stakes, jangan floating range baru, pin versi exact. Commit bertahap per kelompok upgrade.

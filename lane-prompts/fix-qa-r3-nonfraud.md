@@ -1,0 +1,3 @@
+Kamu lane fix/qa-r3-nonfraud-blockers untuk repo kasir-sendiri, base origin/main. Baca AGENTS.md, TDD.
+
+KONTEKS: browser-qa-r3 (docs/reviews/browser-qa-r3-2026-12.md) memberi HOLD dengan beberapa blocker non-fraud. Backup-manual SUDAH ditangani lane lain — JANGAN sentuh area backup UI/server backup routes. Baca review itu, petakan SEMUA blocker non-fraud lainnya (selain backup-manual), dan perbaiki yang genuine di scope: src/client UI + test terkait, TIDAK termasuk backup. Untuk setiap blocker: repro dulu, test gagal, implementasi, evidence browser/probe. Bila ternyata blocker selain backup-manual tidak ada, dokumentasikan itu dengan evidence dan selesai — jangan mengarang scope. npm run verify hijau. Commit bertahap.

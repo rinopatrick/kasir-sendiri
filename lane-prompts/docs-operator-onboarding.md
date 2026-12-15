@@ -1,0 +1,3 @@
+Kamu lane docs/operator-onboarding untuk repo kasir-sendiri, base origin/main. Scope: docs/ saja. Baca AGENTS.md.
+
+TUGAS: tidak ada panduan operasional untuk pengguna non-teknis. Tulis docs/panduan-operator/ dalam Bahasa Indonesia sederhana untuk: (1) panduan-kasir.md — buka/tutup shift laci, jualan, retur, terima transfer; (2) panduan-owner.md — approval, opname, piutang, fraud review, backup harian; (3) panduan-darurat.md — listrik mati, laptop rusak, restore dari USB, siapa dihubungi. Setiap prosedur harus akurat terhadap UI aktual di HEAD — verifikasi dengan membaca client code, bukan mengarang. Sertakan screenshot-placeholder marker [SCREENSHOT: nama-halaman] agar owner mudah menambahkan nanti. Commit bertahap.

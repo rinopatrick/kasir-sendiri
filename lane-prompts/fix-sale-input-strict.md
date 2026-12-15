@@ -1,0 +1,3 @@
+Kamu lane x/fix-sale-input-strict-validation untuk repo kasir-sendiri, base origin/main. Baca AGENTS.md, TDD. Temuan F2 docs/reviews/security-deep-2026-12.md.
+
+TUGAS: (1) POST /api/sales harus menolak unknown top-level keys (exactKeys) — repro audit menunjukkan actorId/roles menyusup tanpa penolakan; tulis regression test dulu membuktikan payload jahat audit ditolak, lalu implementasi mengikuti pola validasi strict yang sudah dipakai handler lain di repo; (2) evaluasi duplicate-key detection di JSON boundary — duplicate JSON key saat ini silent last-wins; bila parser boundaries memungkinkan deteksi murah, implementasikan, bila tidak, dokumentasikan alasannya. Scope: src/server sale handler + validation helpers + test. npm run verify hijau. Commit bertahap.

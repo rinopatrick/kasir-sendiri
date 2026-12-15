@@ -1,0 +1,3 @@
+Kamu lane audit/scale-revalidation untuk repo kasir-sendiri, base origin/main — READ-ONLY terhadap kode produksi. Baca AGENTS.md + docs/reviews/performance-index-analysis-2026-12.md.
+TUGAS: revalidasi performance di HEAD setelah perf fixes + exact-only runtime. Jalankan scale harness dataset 100k sales: ukur latency POS search, bootstrap, piutang open-items paginated, fraud findings batched, trial balance SQL, kartu stok projection. Bandingkan baseline — apakah P0/P1 improvements benar-delivered? Ada regresi dari exact-only runtime? Output docs/reviews/scale-revalidation-2026-12.md dengan angka before/after + EXPLAIN untuk regresi.
+OUTPUT: dokumen + artifacts saja. Jangan ubah kode produksi. Jangan tanya owner.

@@ -1,0 +1,5 @@
+Kamu lane fix/backup-manual-ui untuk repo kasir-sendiri, base origin/main. Baca AGENTS.md, TDD.
+
+KONTEKS: browser-qa-r3 (docs/reviews/browser-qa-r3-2026-12.md) memberi HOLD dengan blocker non-fraud seputar backup manual. Baca review itu untuk detail persisnya, juga browser-qa-r4 (docs/reviews/browser-qa-r4-2026-12.md bila ada) untuk konteks tambahan.
+
+TUGAS: perbaiki blocker backup-manual yang terdokumentasi — kemungkinan besar menyangkut UX/operasional backup manual dari browser surface (trigger backup, feedback progress, verifikasi hasil, atau download/restore path). Ikuti persis apa yang didokumentasikan sebagai blocker; jangan mengarang scope baru. Scope file: src/server routes backup + src/client backup UI + test terkait. Jangan sentuh src/backup/legacy-forward-restore.ts atau drill evidence (lane lain sedang bekerja di situ). npm run verify hijau. Commit bertahap.

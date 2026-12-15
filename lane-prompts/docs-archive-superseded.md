@@ -1,0 +1,5 @@
+Kamu lane chore/docs-archive-superseded untuk repo kasir-sendiri, base origin/main. Baca AGENTS.md. Scope file: docs/reviews/** dan docs/runbooks/** saja.
+
+TUGAS: rekomendasi docs-drift audit #5 belum dieksekusi. Adversarial rounds 7-12 adalah evidence historis berharga tapi BUKAN current gate verdict — pembaca bisa salah mengira round-11/12 NO-GO masih berlaku padahal sudah di-supersede round-13/14.
+
+Implementasi: tambahkan header banner singkat di bagian paling atas setiap dokumen adversarial-review-round7..round12: status SUPERSEDED, digantikan oleh round berikutnya, satu kalimat konteks (misal findings round-N sudah diverifikasi closed/open di round-N+1). JANGAN mengubah isi historis dokumen. Untuk round-13 tambahkan banner: current verdict per tanggalnya, dengan catatan bahwa probe bypass-nya dilakukan sebelum merge trigger-hardening + replay-single-use-r3 sehingga status closure-nya menunggu round-14. Tambahkan docs/reviews/README.md indeks satu halaman: tabel semua round + status superseded/current + link. Commit ke branch.

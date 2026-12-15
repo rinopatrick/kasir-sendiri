@@ -1,0 +1,4 @@
+Kamu lane feat/identity-recovery-completion untuk repo kasir-sendiri, base origin/main. Baca AGENTS.md.
+KONTEKS: branch unmerged feat/identity-recovery-complete dan feat/identity-recovery-task14 berisi pekerjaan fitur identity recovery yang tidak pernah selesai terintegrasi, plus docs/runbooks/identity-recovery.md.
+TUGAS: (1) assess isi kedua branch vs main — apa yang sudah masuk, apa yang belum. (2) Lengkapi dan integrasikan fitur identity recovery sampai utuh sesuai scope asli yang terverifikasi lewat docs/decisions dan tests. (3) Bila ternyata sudah lengkap di main, buktikan dan dokumentasikan.
+ATURAN: TDD, npm run verify hijau, commit bertahap. Scope: src/**/*identity*, src/**/*recovery*, tests terkait. Hindari exact-money migration internals. Jangan tanya owner — dokumentasikan pertanyaan di laporan akhir.

@@ -1,0 +1,3 @@
+Kamu lane x/fix-query-param-strictness untuk repo kasir-sendiri, base origin/main. Baca AGENTS.md, TDD. Temuan F3 docs/reviews/security-deep-2026-12.md — baca detailnya di sana.
+
+TUGAS: uniform duplicate query-param rejection di semua list endpoint (getAll duplicate rejection) dan audit Object.fromEntries(searchParams) yang silent-collapses duplicates. Ikuti pola helper existing bila ada; bila belum ada, buat helper kecil di validation utils dan terapkan konsisten. Test per endpoint representatif. Scope: src/server list endpoints + validation helpers + test. npm run verify hijau. Commit bertahap.

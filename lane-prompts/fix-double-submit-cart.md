@@ -1,0 +1,5 @@
+Kamu lane fix/double-submit-cart untuk repo kasir-sendiri, base origin/main. Baca AGENTS.md, TDD. Baca skenario 5b di docs/reviews/concurrency-race-2026-12.md.
+
+MASALAH: logical cart yang sama bisa tercatat sebagai dua sale bila client generate idempotency key berbeda per attempt (misal double-click, retry manual, atau re-render). Server hanya menjanjikan dedup key-scoped — kontrak itu benar, jangan diubah jadi fuzzy server-side dedup (false positive berbahaya untuk dua pelanggan kebetulan belanja sama).
+
+TUGAS — perbaiki di sisi yang benar: (1) CLIENT: idempotency key harus stabil per logical cart/checkout session — generate sekali saat cart mulai/checkout pertama, reuse untuk semua retry/submit ulang cart yang sama, regenerate hanya saat cart baru. Verifikasi semua jalur submit sale mengikuti ini; (2) bila ada jalur submit lain (retry UI, reconnect recovery) yang me-regenerate key, perbaiki juga; (3) regression test: double-submit payload bisnis sama dengan key sama (stabil) menghasilkan tepat satu sale — probe seperti 5b tapi dengan key stabil. Scope: src/client sale/checkout flow + test. Jangan ubah kontrak server. npm run verify hijau. Commit bertahap.

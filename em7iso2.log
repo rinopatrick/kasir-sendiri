@@ -1,0 +1,25 @@
+✔ EM-7 lane-local migration rebuilds immutable evidence with complete exact columns and preserves dependent evidence (196.1615ms)
+✔ EM-7 migration is owner-triggered capability only and never runs during ordinary schema startup (55.1775ms)
+✔ EM-7 rejects closed cash sessions whose exact expected cash does not reconcile to exact drawer effects and rolls back atomically (159.0128ms)
+✔ EM-7 revalidates inside write exclusion when a writer commits before the migration lock is acquired (1427.3305ms)
+✔ EM-7 denies a real concurrent database writer while the migration write exclusion is held (487.9101ms)
+✔ EM-7 rollback after a post-rebuild lineage invariant failure restores the pre-rebuild schema and rows (236.2199ms)
+✔ EM-7 cash-session trigger protects exact opening evidence during the single close transition (193.0966ms)
+✔ EM-7 refuses destructive DDL without explicit fresh backup evidence or with a mismatched EM-6 hash lock (271.1044ms)
+✔ EM-7 reconciles monetary tender and financing allocations separately, not merely by total allocation sum (147.4582ms)
+✔ EM-7 rejects backup evidence outside the approved execution window instead of accepting hash-shaped attestation (121.8655ms)
+✔ EM-7 preserves exact split provenance instead of presenting derived inference as observed fact (147.0246ms)
+✔ EM-7 requires explicit owner decision evidence when v14 exact split facts conflict with legacy projection (133.8827ms)
+✔ EM-7 applies canonical owner-corrected split evidence with explicit provenance binding (138.8037ms)
+✔ EM-7 derives financing reconciliation from payment-channel metadata rather than the customer_credit literal (138.6133ms)
+✔ EM-7 fails closed when payment-channel combination policy conflicts with financing metadata (155.032ms)
+✔ EM-7 close invariant rejects exact cash arithmetic that does not satisfy counted minus expected equals difference (196.4336ms)
+✔ EM-7 rejects a canonical precondition artifact whose bytes do not match the supplied hash (173.8804ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4731.935

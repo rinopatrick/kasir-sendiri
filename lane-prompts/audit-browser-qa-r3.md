@@ -1,0 +1,3 @@
+Kamu lane audit/browser-qa-r3 untuk repo kasir-sendiri, base origin/main — READ-ONLY terhadap kode produksi. Baca AGENTS.md + docs/reviews/browser-qa-final-2026-12.md.
+TUGAS: audit browser QA menyeluruh ulang di HEAD — UI berubah banyak sejak audit terakhir (pagination piutang, exact-only runtime, fraud batch). Jalankan server + browser automation: semua surface utama (POS kasir, piutang open-items, fraud findings, inventory/transfer, admin, laporan accounting). Desktop + mobile viewport, keyboard accessibility, error/empty states. Dokumentasikan di docs/reviews/browser-qa-r3-2026-12.md dengan screenshot evidence per temuan, severity, repro steps.
+OUTPUT: dokumen + artifacts saja. Jangan ubah kode produksi. Jangan tanya owner.

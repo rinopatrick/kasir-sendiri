@@ -1,0 +1,56 @@
+{
+  "generatedAt": "2026-12-15T05:48:31.685Z",
+  "dataset": {
+    "profileCounts": {
+      "items": 400,
+      "customers": 120,
+      "cashSessions": 135,
+      "saleDocuments": 3000,
+      "saleMovements": 4245,
+      "movements": 5760,
+      "paymentAllocations": 3000,
+      "receivableDocuments": 375,
+      "receivablePayments": 225,
+      "journalEntries": 3303,
+      "journalLines": 16293,
+      "stockOpnameSessions": 3,
+      "stockOpnameLines": 75,
+      "inventoryAdjustments": 75
+    },
+    "supplementalCounts": {
+      "salesReturnDocuments": 1,
+      "salesReturnLines": 1,
+      "refundAllocations": 1,
+      "reminderDeliveries": 1,
+      "reminderOutboxItems": 1,
+      "fraudScanRuns": 1,
+      "fraudFindings": 1
+    },
+    "databaseBytes": 11730944,
+    "buildMs": 3542.134,
+    "baseDatasetHash": "8816e67728d90c5956ec406ae48136e3831ca8b43d1d73ba9123bd73805b4d4d",
+    "finalDatasetHash": "ac11d0649f03805696c4bb71b4084393b3f2fa351725fc977ac94825bf79c7ae",
+    "schemaVersion": 24,
+    "supplementalDatasetHash": "b66f9bdaff205a444365fd6125966e1f522d9c3940a2c2c384651b6f9783a5fe",
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0
+  },
+  "realisticEvidenceProbe": {
+    "startedAt": "2026-12-15T05:46:29.787Z",
+    "finishedAt": "2026-12-15T05:48:30.180Z",
+    "durationMs": 120393.808,
+    "exitCode": 1,
+    "errorClass": "canonical-budget",
+    "errorMessage": "canonical json object key bytes exceed maximum total"
+  },
+  "rollbackProbe": {
+    "durationMs": 1363.929,
+    "exitCode": 0,
+    "status": "pass",
+    "preMigrationChecksumRestored": true,
+    "semanticEquality": true,
+    "exactMinorValuesRestored": true,
+    "reverseSqlDowngradeScriptPresent": false,
+    "rollbackPolicyText": "restore a verified pre-slice backup, then apply continuity/replay analysis; no reverse SQL downgrade"
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "generatedAt": "2026-12-15T05:54:04.526Z",
+  "status": "fail",
+  "note": "control positive-chain run on the small fixture in scripts/prove-exact-money-positive-chain.ts with real wall-clock time; it is not production-scale evidence",
+  "steps": [
+    {
+      "name": "evidence-em6",
+      "startedAt": "2026-12-15T05:42:07.851Z",
+      "durationMs": 124515,
+      "verdict": "pass"
+    },
+    {
+      "name": "em6-migrate",
+      "startedAt": "2026-12-15T05:44:12.394Z",
+      "durationMs": 460,
+      "verdict": "pass"
+    },
+    {
+      "name": "evidence-em7",
+      "startedAt": "2026-12-15T05:44:12.864Z",
+      "durationMs": 124663,
+      "verdict": "pass"
+    },
+    {
+      "name": "em7-migrate",
+      "startedAt": "2026-12-15T05:46:17.556Z",
+      "durationMs": 471,
+      "verdict": "pass"
+    },
+    {
+      "name": "evidence-em8",
+      "startedAt": "2026-12-15T05:46:18.042Z",
+      "durationMs": 124572,
+      "verdict": "pass"
+    },
+    {
+      "name": "em8-migrate",
+      "startedAt": "2026-12-15T05:48:22.649Z",
+      "durationMs": 567,
+      "verdict": "pass"
+    },
+    {
+      "name": "em9-control-ddl",
+      "startedAt": "2026-12-15T05:48:23.228Z",
+      "durationMs": 476,
+      "verdict": "pass"
+    },
+    {
+      "name": "evidence-em9",
+      "startedAt": "2026-12-15T05:48:23.720Z",
+      "durationMs": 142418,
+      "verdict": "pass"
+    },
+    {
+      "name": "em9-activate",
+      "startedAt": "2026-12-15T05:50:46.194Z",
+      "durationMs": 440,
+      "verdict": "pass"
+    },
+    {
+      "name": "em10-control-ddl",
+      "startedAt": "2026-12-15T05:50:46.654Z",
+      "durationMs": 440,
+      "verdict": "pass"
+    },
+    {
+      "name": "evidence-em10",
+      "startedAt": "2026-12-15T05:50:47.109Z",
+      "durationMs": 127026,
+      "verdict": "fail"
+    }
+  ],
+  "finalFailure": {
+    "step": "evidence-em10",
+    "durationMs": 127026,
+    "stderr": "exact-money operator entrypoint failed: strict static guard did not pass: stale baseline entry (debt removed or code changed; review and prune): no-em10-retired-column-reference src/sales-returns/service.ts movements.unit_cost retired in EM10 [sql ae83aee97de7 occurrence 1]: const movementEvidence = db.prepare('SELECT unit_cost AS unitCost FROM …\nstale baseline entry (debt removed or code changed; review and prune): no-em10-retired-column-reference src/sales-returns/service.ts movements.qty retired in EM10 [sql ad0c9a3739ce occurrence 1]: const movement = db.prepare('SELECT qty FROM movements WHERE id = ?').get(Num…\nstale baseline entry (debt removed or code changed; review and prune): no-em10-retired-column-reference src/sales-returns/service.ts movements.qty+unit_cost retired in EM10 [sql 4101733f5b50 occurrence 1]: inventoryMovementId = Number(db.prepare(`INSERT INTO movements(type…\n\nviolation: no-em10-retired-column-reference src/opname/stock.ts:67 movements.qty+unit_cost retired in EM10 [sql 2c525078c435 occurrence 1]: : db.prepare(`\nviolation: no-em10-retired-column-reference src/sales-returns/reversal.ts:34 movements.qty retired in EM10 [sql 4e8f1a6dfeb4 occurrence 1]: : 'SELECT qty, qty_scaled, from_loc, to_loc FROM movements WHERE item_id = ? …\nviolation: no-em10-retired-column-reference src/sales-returns/reversal.ts:124 movements.qty+unit_cost retired in EM10 [sql 146e6e0c21f3 occurrence 1]: : db.prepare(`INSERT INTO movements(type,item_id,qty,from_loc,ref_i…\nviolation: no-em10-retired-column-reference src/sales-returns/service.ts:88 movements.unit_cost retired in EM10 [sql ae83aee97de7 occurrence 1]: : 'SELECT unit_cost AS unitCost FROM movements WHERE id = ?').get(line.…\nviolation: no-em10-retired-column-reference src/sales-returns/service.ts:113 movements.qty retired in EM10 [sql ad0c9a3739ce occurrence 1]: const movement = db.prepare(retired ? 'SELECT qty_scaled AS qtyScaled FROM mo…\nviolation: no-em10-retired-column-reference src/sales-returns/service.ts:209 movements.qty+unit_cost retired in EM10 [sql 4101733f5b50 occurrence 1]: : db.prepare(`INSERT INTO movements(type,item_id,qty,to_loc,ref_id,…\nexact-money static guard: 6 violation(s) in 242 scanned files\n\n"
+  }
+}

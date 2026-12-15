@@ -568,6 +568,23 @@ function exactPurchaseInputValues(input: PurchasePosting, required: boolean): { 
   return { qtyUnits: qty.units, unitCostMinorUnits: unitCost.units };
 }
 
+function exactAdjustInputValues(input: AdjustPosting, required: boolean): { qtyUnits: bigint; unitCostMinorUnits?: bigint } | undefined {
+  if (input.exactInput === undefined) {
+    if (required) throw new Error('exact adjust input required after EM-10 retirement');
+    return undefined;
+  }
+  const qty = parseQuantityString(input.exactInput.qty);
+  if (qty.units === 0n) throw new Error('adjust qty must be non-zero');
+  if (!sameExactDecimalText(formatQuantityString(qty), input.qty)) throw new Error('legacy and exact adjust inputs conflict');
+  assertSqliteInt64Range(qty.units, 'exact adjust qty');
+  if (input.exactInput.unitCostMinor === undefined) return { qtyUnits: qty.units };
+  const unitCost = parseMoneyMinorString(input.exactInput.unitCostMinor);
+  if (unitCost.units < 0n) throw new Error('unitCost must be zero or positive');
+  if (input.unitCost === undefined || !sameExactDecimalText(formatMoneyMajorDecimalString(unitCost), input.unitCost)) throw new Error('legacy and exact adjust inputs conflict');
+  assertSqliteInt64Range(unitCost.units, 'exact adjust unit cost');
+  return { qtyUnits: qty.units, unitCostMinorUnits: unitCost.units };
+}
+
 function exactTransferQtyUnits(input: TransferPosting, required: boolean): bigint | undefined {
   if (input.exactInput === undefined) {
     if (required) throw new Error('exact transfer input required after EM-10 retirement');
@@ -828,15 +845,29 @@ export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: Posti
   if (!input.note || input.note.trim().length === 0) throw new Error('adjust note required');
   return executePosting(db, input.idempotencyKey, { op: 'adjust', input: canonicalActorPayloadInput(input), policy }, () => {
     assertNoActiveOpnameOverlap(db, [{ itemId: input.itemId, locationId: input.locationId }]);
+    const retired = isExactMoneyEm10RetirementComplete(db);
+    const exactInputValues = exactAdjustInputValues(input, retired);
+    const exactQtyUnits = exactInputValues?.qtyUnits;
     let unitCost = input.unitCost;
+    let exactUnitCostMinorUnits: bigint | undefined;
     let negativeOverride: NegativeStockOverride | null = null;
     if (input.qty > 0) {
       if (unitCost === undefined) throw new Error('positive adjust requires unitCost');
       assertFinite(unitCost, 'unitCost');
       if (unitCost < 0) throw new Error('unitCost must be zero or positive');
+      if (exactInputValues?.unitCostMinorUnits !== undefined) {
+        exactUnitCostMinorUnits = exactInputValues.unitCostMinorUnits;
+      } else if (retired) {
+        throw new Error('exact unit cost evidence required after EM-10 retirement');
+      }
     } else {
-      negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, -input.qty, policy, input.actor);
-      unitCost = averageCost(db, input.itemId);
+      negativeOverride = assertStockAvailable(db, input.itemId, input.locationId, -input.qty, policy, input.actor, exactQtyUnits === undefined ? undefined : -exactQtyUnits);
+      if (retired) {
+        exactUnitCostMinorUnits = exactAverageCostMinorUnits(db, input.itemId);
+        unitCost = exactMinorAsLegacyNumber(exactUnitCostMinorUnits, 'exact adjustment cost');
+      } else {
+        unitCost = averageCost(db, input.itemId);
+      }
     }
     const negative = input.qty < 0;
     const movementId = insertMovement(db, {
@@ -844,6 +875,8 @@ export function postAdjust(db: DatabaseSync, input: AdjustPosting, policy: Posti
       fromLoc: negative ? input.locationId : null, toLoc: negative ? null : input.locationId,
       refId: input.refId ?? input.idempotencyKey, deviceId: input.deviceId, idempotencyKey: input.idempotencyKey,
       actorId: input.actor.id, unitCost, note: input.note,
+      ...(exactQtyUnits === undefined ? {} : { qtyScaledUnits: exactQtyUnits }),
+      ...(exactUnitCostMinorUnits === undefined ? {} : { unitCostMinorUnits: exactUnitCostMinorUnits }),
     });
     if (negativeOverride !== null) auditNegativeStockOverride(db, input.actor, input.deviceId, 'adjust', negativeOverride, auditContext);
     postAdjustmentInventoryJournal(db, {

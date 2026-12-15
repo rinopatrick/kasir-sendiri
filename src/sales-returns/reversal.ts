@@ -10,6 +10,7 @@ import { exactDecimalToString, parseExactDecimal } from '../lib/exact-number.ts'
 import type { PostingAuditContext, PostingPolicy } from '../posting.ts';
 import { transacted } from '../posting.ts';
 import { legacyQuantityNumber, scaledUnitsFromDecimalText } from './exact-math.ts';
+import { isExactMoneyEm10RetirementComplete } from '../db/exact-money-em10-retirement.ts';
 import { buildSalesReturnJournalLines } from './journal.ts';
 import { nextSalesReturnRef } from './refs.ts';
 import type { ReverseSalesReturnInput, ReverseSalesReturnResult } from './types.ts';
@@ -28,7 +29,9 @@ function movementQtyScaled(row: Record<string, unknown>): bigint {
   return row.qty_scaled === null || row.qty_scaled === undefined ? legacyQtyScaled(row.qty) : bigintOf(row.qty_scaled);
 }
 function exactStockAtLocation(db: DatabaseSync, itemId: number, locationId: number): bigint {
-  const rows = db.prepare('SELECT qty, qty_scaled, from_loc, to_loc FROM movements WHERE item_id = ? AND (to_loc = ? OR from_loc = ?)').all(itemId, locationId, locationId) as Array<Record<string, unknown>>;
+  const rows = db.prepare(isExactMoneyEm10RetirementComplete(db)
+    ? 'SELECT qty_scaled, from_loc, to_loc FROM movements WHERE item_id = ? AND (to_loc = ? OR from_loc = ?)'
+    : 'SELECT qty, qty_scaled, from_loc, to_loc FROM movements WHERE item_id = ? AND (to_loc = ? OR from_loc = ?)').all(itemId, locationId, locationId) as Array<Record<string, unknown>>;
   let total = 0n;
   for (const row of rows) {
     const qty = movementQtyScaled(row);
@@ -115,9 +118,12 @@ export function reverseSalesReturn(db: DatabaseSync, returnId: string, input: Re
           const original = db.prepare('SELECT * FROM movements WHERE id = ?').get(Number(line.inventory_movement_id)) as Record<string, unknown>;
           const inverseQtyScaled = -bigintOf(line.qty_scaled);
           if (inverseQtyScaled < 0n && exactStockAtLocation(db, Number(line.item_id), locationId) + inverseQtyScaled < 0n) throw new Error('negative stock would result');
-          const inverseQty = legacyQuantityNumber(inverseQtyScaled);
-          movementIds.push(Number(db.prepare(`INSERT INTO movements(type,item_id,qty,from_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,reversal_of,note,qty_scaled,unit_cost_minor)
-            VALUES ('reversal',?,?,?,?,?,?,?,?,?,?,?,?)`).run(Number(line.item_id), inverseQty, inverseQtyScaled < 0n ? locationId : null, reversalRef, actor.deviceId, `${input.idempotencyKey}:line:${line.line_no}:inventory`, actor.userId, original.unit_cost === null ? null : Number(original.unit_cost), Number(line.inventory_movement_id), `sales_return_reversal:${reason}`, inverseQtyScaled, unitCostMinor(original)).lastInsertRowid));
+          const movementInsert = isExactMoneyEm10RetirementComplete(db)
+            ? db.prepare(`INSERT INTO movements(type,item_id,from_loc,ref_id,device_id,idempotency_key,actor_id,reversal_of,note,qty_scaled,unit_cost_minor)
+              VALUES ('reversal',?,?,?,?,?,?,?,?,?,?)`).run(Number(line.item_id), inverseQtyScaled < 0n ? locationId : null, reversalRef, actor.deviceId, `${input.idempotencyKey}:line:${line.line_no}:inventory`, actor.userId, Number(line.inventory_movement_id), `sales_return_reversal:${reason}`, inverseQtyScaled, unitCostMinor(original))
+            : db.prepare(`INSERT INTO movements(type,item_id,qty,from_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,reversal_of,note,qty_scaled,unit_cost_minor)
+              VALUES ('reversal',?,?,?,?,?,?,?,?,?,?,?,?)`).run(Number(line.item_id), legacyQuantityNumber(inverseQtyScaled), inverseQtyScaled < 0n ? locationId : null, reversalRef, actor.deviceId, `${input.idempotencyKey}:line:${line.line_no}:inventory`, actor.userId, original.unit_cost === null ? null : Number(original.unit_cost), Number(line.inventory_movement_id), `sales_return_reversal:${reason}`, inverseQtyScaled, unitCostMinor(original));
+          movementIds.push(Number(movementInsert.lastInsertRowid));
         }
         db.prepare(`INSERT INTO sales_return_reversals(id,return_id,ref_id,actor_user_id,actor_device_id,location_id,cash_session_id,reason,journal_id,approval_id,payload_hash,idempotency_key)
           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(reversalId, id, reversalRef, actor.userId, actor.deviceId, locationId, reversalCashSessionId, reason, journalId, input.approval?.approvalId ?? null, canonicalPayloadHash(payload), input.idempotencyKey);

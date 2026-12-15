@@ -114,10 +114,10 @@ export type SessionRecoveryDecision = 'ignore' | 'renew' | 'relock';
  * Recovery decision for a session-invalidating response after the shell has
  * re-read /api/auth/me. `relock` — not a shell reset — is the answer for a
  * dead session because the shared-counter workflow depends on drafts surviving
- * user rotation: the operational tree stays mounted behind the lock overlay
- * and a successful re-authentication (same user or the next cashier) resumes
- * exactly where the counter left off. `renew` covers the stale-CSRF case where
- * the session was secretly valid all along.
+ * relock: the operational tree stays mounted behind the lock overlay, a same-user
+ * re-authentication resumes where the counter left off, and a different user
+ * receives a freshly scoped workspace rather than the previous user's memory.
+ * `renew` covers the stale-CSRF case where the session was secretly valid all along.
  */
 export function decideSessionRecovery(input: {
   hasSession: boolean;

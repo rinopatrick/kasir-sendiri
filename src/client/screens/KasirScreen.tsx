@@ -87,7 +87,6 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const [evidenceTargets, setEvidenceTargets] = useState<PaymentEvidenceTarget[]>([]);
   const [bankName, setBankName] = useState(''); const [bankKind, setBankKind] = useState<'bank' | 'e_money'>('bank');
   const [saleIdempotencySession] = useState(() => createCartIdempotencySession(undefined, initialDraft?.restored.draft.idempotencyKey ?? null));
-  const [draftOwnerUserId, setDraftOwnerUserId] = useState(me.userId);
   const [draftRecovery, setDraftRecovery] = useState<{ lineCount: number; droppedLineCount: number; savedAt: string } | null>(() => {
     if (initialDraft === null || !cartDraftHasContent(initialDraft.restored.draft)) return null;
     return {
@@ -157,7 +156,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   const workspaceDraftHasContent = lines.length > 0 || Object.values(amounts).some((amount) => amount.trim() !== '') || saleIdempotencySession.currentKey() !== null;
 
   function currentDraftScope(): CartDraftScope | null {
-    return cashierDraftScope(me, activeLocationId, session, draftOwnerUserId);
+    return cashierDraftScope(me, activeLocationId, session, me.userId);
   }
 
   function persistCartDraftForScope(scope: CartDraftScope | null, idempotencyKey: string | null = saleIdempotencySession.currentKey()): void {
@@ -183,10 +182,6 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
   }
 
   useEffect(() => {
-    if (!workspaceDraftHasContent && draftOwnerUserId !== me.userId) setDraftOwnerUserId(me.userId);
-  }, [workspaceDraftHasContent, draftOwnerUserId, me.userId]);
-
-  useEffect(() => {
     const scope = currentDraftScope();
     persistCurrentCartDraft();
     const previousScope = lastPersistedDraftScope.current;
@@ -194,7 +189,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     if (scope !== null) lastPersistedDraftScope.current = scope;
     // persistCurrentCartDraft reads the current render's draft state and the stable idempotency session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lines, amounts, bankSelections, activeLocationId, session?.sessionId, draftOwnerUserId, me.deviceId]);
+  }, [lines, amounts, bankSelections, activeLocationId, session?.sessionId, me.userId, me.deviceId]);
 
   function paymentFingerprint(): string {
     return JSON.stringify(bootstrap.paymentChannels.map((channel) => [channel.code, amounts[channel.code] ?? '']));
@@ -249,7 +244,7 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     try {
       const opened = await apiPost<DrawerSession>('/api/drawer/open', { locationId: activeLocationId, openingFloatMinor: parseIdrInputToMinorString(openingFloat), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
       const preOpenScope = currentDraftScope();
-      persistCartDraftForScope({ userId: draftOwnerUserId, deviceId: me.deviceId, locationId: activeLocationId, cashSessionId: opened.sessionId });
+      persistCartDraftForScope({ userId: me.userId, deviceId: me.deviceId, locationId: activeLocationId, cashSessionId: opened.sessionId });
       clearCartDraftForScope(preOpenScope);
       setCountedCash(''); setCloseReport(null); onPosted(); focusAfterDrawerCommit();
     } catch (err) { setError(humanizeApiError(err, 'Gagal membuka laci.')); }

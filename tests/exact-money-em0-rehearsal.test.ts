@@ -78,6 +78,7 @@ test('EM-0 semantic snapshot is deterministic, includes financial tables, and wr
   const second = buildExactMoneySemanticSnapshot(db);
   assert.deepEqual(first, second);
   assert.equal(first.schemaVersion, SCHEMA_VERSION);
+  assert.equal(first.formatVersion, 2);
   for (const table of ['items','movements','sale_documents','payment_allocations','cash_sessions','receivable_documents','receivable_reminder_outbox_items','customer_credit_evaluations','auth_policy_rules','approvals']) {
     assert.ok(first.tables[table], table);
     assert.match(first.tables[table].checksum, /^[a-f0-9]{64}$/);
@@ -89,6 +90,27 @@ test('EM-0 semantic snapshot is deterministic, includes financial tables, and wr
     assert.equal(existsSync(reportPath), true);
     assert.deepEqual(JSON.parse(readFileSync(reportPath,'utf8')), first);
   } finally { rmSync(dir,{recursive:true,force:true}); db.close(); }
+});
+
+test('EM-0 semantic snapshot streams rows, survives long business text, and detects any row mutation', () => {
+  const db = new DatabaseSync(':memory:');
+  buildExactMoneyPreMigrationFixture(db);
+  db.prepare('UPDATE items SET name=? WHERE id=1').run(`canonical long business note ${'x'.repeat(4096)}`);
+  const before = buildExactMoneySemanticSnapshot(db);
+  assert.match(before.tables.items.checksum, /^[a-f0-9]{64}$/);
+  db.prepare('UPDATE items SET name=? WHERE id=2').run('tampered item name');
+  const after = buildExactMoneySemanticSnapshot(db);
+  assert.notEqual(after.tables.items.checksum, before.tables.items.checksum);
+  assert.notEqual(after.checksum, before.checksum);
+  db.prepare("INSERT INTO items(id,sku,name,price,barcode,unit,category_id) VALUES (4,'EM0-D','tamper insertion item',1000,NULL,'pcs',NULL)").run();
+  const inserted = buildExactMoneySemanticSnapshot(db);
+  assert.equal(inserted.tables.items.rowCount, before.tables.items.rowCount + 1);
+  assert.notEqual(inserted.tables.items.checksum, after.tables.items.checksum);
+  db.prepare('DELETE FROM items WHERE id=4').run();
+  const deleted = buildExactMoneySemanticSnapshot(db);
+  assert.equal(deleted.tables.items.rowCount, after.tables.items.rowCount);
+  assert.equal(deleted.tables.items.checksum, after.tables.items.checksum);
+  db.close();
 });
 
 test('EM-0 rehearsal scripts create backup evidence then verify restore-file drill without activating production restore', () => {

@@ -64,8 +64,14 @@ export interface ValidatedFraudPolicy {
   canonicalRulesJson: Record<string, unknown>;
 }
 
-type RuleKey = keyof ValidatedFraudPolicyRules;
+export type FraudPolicyRuleKey = keyof ValidatedFraudPolicyRules;
+type RuleKey = FraudPolicyRuleKey;
 type FieldKind = 'money' | 'percent' | 'positiveInt' | 'boolean';
+
+export function fraudPolicyRulesForLocation(policy: ValidatedFraudPolicy, locationId: number | null | undefined): ValidatedFraudPolicyRules {
+  if (locationId === null || locationId === undefined) return policy.rules;
+  return policy.locationOverrides.get(locationId) ?? policy.rules;
+}
 
 const RULE_SCHEMAS: Record<RuleKey, Record<string, FieldKind>> = {
   'af01.cash_variance': {

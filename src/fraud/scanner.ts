@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { legacyMajorRupiahEvidenceToMoneyMinor, legacyQuantityEvidenceToQuantity, moneyMinorToApiString } from './exact-evidence.ts';
 import { writeAuditEvent } from '../identity/audit.ts';
-import type { ValidatedFraudPolicy } from './policy.ts';
+import { canonicalJson } from '../lib/canonical-json.ts';
+import { fraudPolicyRulesForLocation, type FraudPolicyRuleKey, type ValidatedFraudPolicy } from './policy.ts';
 import type { CoverageState, FraudFindingDraft, FraudSourceRef } from './types.ts';
 import { evaluateRefundRules } from './refund-rules.ts';
 import { isExactMoneyAuthorityActive } from '../db/exact-money-em9-cutover.ts';
@@ -71,6 +72,23 @@ function draft(input: Omit<FraudFindingDraft, 'coverage' | 'sources'> & { source
 }
 function moneyObserved(signedUnits: bigint): { observedValue: string; observedMoneyMinor: bigint } {
   return { observedValue: signedUnits.toString(10), observedMoneyMinor: abs(signedUnits) };
+}
+
+function policyRuleKeyForFinding(policy: ValidatedFraudPolicy, ruleId: string): FraudPolicyRuleKey | null {
+  if (ruleId.startsWith('af01.')) return 'af01.cash_variance';
+  if (ruleId === 'af02.margin_below_cost' || ruleId === 'af02.low_margin') return 'af02.posting_margin_exception';
+  if (ruleId === 'af04.sensitive_change') return 'af04.sensitive_audit_access';
+  if (ruleId.startsWith('af06.')) return 'af06.document_integrity';
+  if (Object.hasOwn(policy.rules, ruleId)) return ruleId as FraudPolicyRuleKey;
+  return null;
+}
+
+function findingsAllowedByLocationRuleEnablement(policy: ValidatedFraudPolicy, findings: readonly FraudFindingDraft[]): FraudFindingDraft[] {
+  return findings.filter((finding) => {
+    const ruleKey = policyRuleKeyForFinding(policy, finding.ruleId);
+    if (ruleKey === null) return true;
+    return fraudPolicyRulesForLocation(policy, finding.scopeLocationId)[ruleKey].enabled;
+  });
 }
 
 export interface FraudScanResult {
@@ -622,7 +640,42 @@ function validateDraft(finding: FraudFindingDraft): void {
   for (const ref of finding.sources) if (!ref.sourceType || !ref.sourceId || !ref.sourceRole) throw new Error('unknown or malformed finding source');
 }
 
-function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, findings: readonly FraudFindingDraft[], highwater: Facts['highwater'], coverage: CoverageState, detectedAtInput?: string): { inserted: number; duplicates: number } {
+function policyVersionIdForScan(db: DatabaseSync, policy: ValidatedFraudPolicy, effectiveAt: string): number {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const active = db.prepare(`SELECT v.id
+      FROM fraud_policy_versions v
+      JOIN fraud_policy_active a ON a.policy_version_id = v.id
+      WHERE a.id = 1 AND v.rules_hash = ?`).get(policy.rulesHash) as { id: number } | undefined;
+    if (active !== undefined) {
+      db.exec('COMMIT');
+      return Number(active.id);
+    }
+    const existing = db.prepare('SELECT id FROM fraud_policy_versions WHERE rules_hash = ? ORDER BY id LIMIT 1').get(policy.rulesHash) as { id: number } | undefined;
+    if (existing !== undefined) {
+      db.exec('COMMIT');
+      return Number(existing.id);
+    }
+    const version = Number((db.prepare('SELECT COALESCE(MAX(version), 0) + 1 AS next FROM fraud_policy_versions').get() as { next: number }).next);
+    const result = db.prepare(`INSERT INTO fraud_policy_versions(
+      version, status, effective_at, author_user_id, reason, rules_json, rules_hash
+    ) VALUES (?, 'preview', ?, ?, ?, ?, ?)`).run(
+      version,
+      effectiveAt,
+      'fraud-scanner',
+      'scanner observed unversioned policy definition',
+      canonicalJson(policy.canonicalRulesJson),
+      policy.rulesHash,
+    );
+    db.exec('COMMIT');
+    return Number(result.lastInsertRowid);
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, policyVersionId: number, findings: readonly FraudFindingDraft[], highwater: Facts['highwater'], coverage: CoverageState, detectedAtInput?: string): { inserted: number; duplicates: number } {
   db.exec('BEGIN IMMEDIATE');
   try {
     let inserted = 0;
@@ -632,7 +685,7 @@ function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, findin
       window_start, window_end, observed_value, observed_kind, threshold_value, threshold_kind,
       observed_money_minor, threshold_money_minor, observed_quantity_units, threshold_quantity_units, observed_percent_units, threshold_percent_units,
       first_observed_at, detected_at, dedup_key, generation_id, scan_run_id
-    ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     const insertSource = db.prepare('INSERT INTO fraud_finding_sources(finding_id, source_type, source_id, source_generation, source_role) VALUES (?, ?, ?, ?, ?)');
     const exists = db.prepare('SELECT id FROM fraud_findings WHERE dedup_key = ?');
     const detectedAt = detectedAtInput ?? new Date().toISOString();
@@ -640,7 +693,7 @@ function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, findin
       validateDraft(finding);
       if (exists.get(finding.dedupKey) !== undefined) { duplicates += 1; continue; }
       const result = insertFinding.run(
-        finding.ruleId, finding.ruleVersion, finding.severity, finding.coverage,
+        finding.ruleId, finding.ruleVersion, policyVersionId, finding.severity, finding.coverage,
         finding.scopeLocationId ?? null, finding.scopeActorUserId ?? null, finding.scopeDeviceId ?? null,
         finding.windowStart, finding.windowEnd, finding.observedValue, finding.observedKind,
         finding.thresholdValue ?? null, finding.thresholdKind ?? null,
@@ -718,23 +771,24 @@ function markRunFailed(db: DatabaseSync, scanRunId: number, error: unknown): voi
 
 export function runFraudScan(db: DatabaseSync, input: { triggerType: 'startup' | 'scheduled' | 'manual' | 'catchup' | 'historical'; policy: ValidatedFraudPolicy; now?: string }): FraudScanResult {
   const now = input.now ?? new Date().toISOString();
+  const policyVersionId = policyVersionIdForScan(db, input.policy, now);
   const run = db.prepare(`INSERT INTO fraud_scan_runs(
     policy_version_id, rule_id, rule_version, trigger_type, status, started_at, coverage, generation_id
-  ) VALUES (NULL, ?, ?, ?, 'running', ?, 'unavailable', ?)`).run(SCAN_RULE_ID, SCAN_RULE_VERSION, input.triggerType, now, GENERATION);
+  ) VALUES (?, ?, ?, ?, 'running', ?, 'unavailable', ?)`).run(policyVersionId, SCAN_RULE_ID, SCAN_RULE_VERSION, input.triggerType, now, GENERATION);
   const scanRunId = Number(run.lastInsertRowid);
   try {
     const facts = readFacts(db);
     let coverage: CoverageState = facts.saleMovementsMissingEvidence.length > 0 ? 'partial' : 'complete';
     const coverageReason = facts.saleMovementsMissingEvidence.length > 0 ? `missing required evidence for ${facts.saleMovementsMissingEvidence.length} sale movement(s)` : undefined;
-    const findings = [
+    const findings = findingsAllowedByLocationRuleEnablement(input.policy, [
       ...evaluateAf01(facts, input.policy, now),
       ...evaluateAf02(facts, input.policy),
       ...evaluateAf03(facts, input.policy),
       ...evaluateAf04(facts, input.policy),
       ...evaluateAf06(facts, input.policy),
       ...evaluateRefundRules(facts, input.policy, now),
-    ];
-    const persisted = insertFindingsAndCheckpoint(db, scanRunId, findings, facts.highwater, coverage, now);
+    ]);
+    const persisted = insertFindingsAndCheckpoint(db, scanRunId, policyVersionId, findings, facts.highwater, coverage, now);
     return {
       scanRunId, coverage, ...(coverageReason === undefined ? {} : { coverageReason }),
       insertedFindings: persisted.inserted, duplicateFindings: persisted.duplicates,

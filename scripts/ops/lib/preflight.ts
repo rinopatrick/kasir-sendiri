@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statfsSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { selectLatestProtectedBackupPackage } from './backup-copy.ts';
 import { verifyProtectedBackupIntegrity } from './backup-integrity.ts';
@@ -18,6 +18,24 @@ export interface PreflightReport {
   readonly overallStatus: OpsCheckStatus;
   readonly items: readonly OpsCheckItem[];
   readonly generatedAt: string;
+}
+
+export function defaultOpsPaths(input: {
+  readonly platform: NodeJS.Platform;
+  readonly homeDir: string;
+  readonly computer: string;
+}): { readonly opsRoot: string; readonly dbPath: string } {
+  if (input.platform === 'win32') {
+    return {
+      opsRoot: `D:\\KasirOps\\exact-money\\${input.computer}`,
+      dbPath: 'D:\\KasirSendiriData\\kasir.sqlite',
+    };
+  }
+  const dataRoot = posix.join(input.homeDir, '.local', 'share', 'kasirsendiri');
+  return {
+    opsRoot: posix.join(dataRoot, 'ops', 'exact-money', input.computer),
+    dbPath: posix.join(dataRoot, 'kasir.sqlite'),
+  };
 }
 
 export interface ProcessInventoryEntry {

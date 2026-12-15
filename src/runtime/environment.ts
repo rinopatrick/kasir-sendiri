@@ -1,12 +1,12 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, realpathSync, rmSync, writeSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, posix, resolve, win32 } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../db/schema.ts';
 import { configureDurableSqlite, openDurableKasirDatabase, withSqliteBusyRetry, type DurableDatabaseHandle } from '../db/durability.ts';
 import { classifyRuntimeSchemaCoherence, databaseSchemaVersion, isExactMoneyLaneSchemaVersion } from './schema-contract.ts';
-import { canonicalizePathLenient, hasRemotePathSyntax, samePath } from '../lib/local-paths.ts';
+import { canonicalizePathLenient, hasRemotePathSyntax, isFullyQualifiedAbsoluteLocalPath, samePath } from '../lib/local-paths.ts';
 
 export class RuntimeEnvironmentError extends Error {
   readonly code: string;
@@ -38,16 +38,15 @@ export interface DataRootResolution {
 }
 
 function absoluteForPlatform(path: string, platform: NodeJS.Platform): boolean {
-  if (platform === 'win32') return /^[A-Za-z]:[\\/]/.test(path);
-  return path.startsWith('/');
+  return isFullyQualifiedAbsoluteLocalPath(path, platform);
 }
 
 function joinForPlatform(platform: NodeJS.Platform, ...segments: string[]): string {
-  return segments.join(platform === 'win32' ? '\\' : '/');
+  return (platform === 'win32' ? win32 : posix).join(...segments);
 }
 
 function filesystemRootForPlatform(path: string, platform: NodeJS.Platform): boolean {
-  if (platform === 'win32') return /^[A-Za-z]:[\/]+$/.test(path);
+  if (platform === 'win32') return /^[A-Za-z]:[\\/]+$/.test(path);
   return /^\/+$/.test(path);
 }
 

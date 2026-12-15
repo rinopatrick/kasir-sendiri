@@ -49,6 +49,21 @@ test('data root resolution uses explicit root or documented platform-local root,
     () => resolveDataRoot({ env: { KASIR_DATA_ROOT: '/' }, homeDir: '/home/kasir', platform: 'linux' }),
     /filesystem root|akar filesystem|tidak aman/i,
   );
+  for (const windowsRoot of ['C:\\', 'C:/']) {
+    assert.throws(
+      () => resolveDataRoot({ env: { KASIR_DATA_ROOT: windowsRoot }, homeDir: 'C:\\Users\\kasir', platform: 'win32' }),
+      /filesystem root|akar filesystem|tidak aman/i,
+    );
+  }
+});
+
+
+test('data root platform defaults normalize separators for Linux-style and Windows-style homes', () => {
+  const linux = resolveDataRoot({ env: {}, homeDir: '/', platform: 'linux' });
+  assert.equal(linux.root, '/.local/share/kasirsendiri');
+
+  const windows = resolveDataRoot({ env: {}, homeDir: 'C:\\Users\\kasir\\', platform: 'win32' });
+  assert.equal(windows.root, 'C:\\Users\\kasir\\AppData\\Local\\KasirSendiri');
 });
 
 test('first-run startup initializes explicit data root, verifies schema and WAL FULL posture, and closes idempotently', (t) => {

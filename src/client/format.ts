@@ -1,9 +1,7 @@
 import {
   convertLegacyScale0MoneyV1ToMinor,
   formatMoneyMinorString,
-  formatQuantityString,
   legacyScale0MoneyV1,
-  parseQuantityString,
 } from '../lib/exact-values.ts';
 
 const MINOR_PATTERN = /^-?(?:0|[1-9]\d*)$/;
@@ -35,27 +33,7 @@ export function rupiahAccountingMinor(minor: string): string {
 }
 
 
-/** Canonical public rendering for exact scale-6 quantity wire text; malformed input fails closed. */
-export function canonicalQuantityExactText(text: string): string {
-  return formatQuantityString(parseQuantityString(text));
-}
-
-/**
- * Transitional display for a legacy numeric quantity projection. Exact-looking
- * output is emitted only when the number's shortest decimal representation is
- * losslessly representable at scale 6; otherwise the UI names the data dirty
- * instead of rendering binary noise as fact.
- */
-export function legacyQuantityProjectionText(value: number): string {
-  if (!Number.isFinite(value)) throw new Error('legacy quantity must be finite');
-  const text = JSON.stringify(value);
-  if (typeof text !== 'string') throw new Error('legacy quantity must be finite');
-  try {
-    return `legacy-only ${canonicalQuantityExactText(text)}`;
-  } catch {
-    return 'legacy dirty — exact tidak tersedia';
-  }
-}
+export { canonicalQuantityExactText, legacyQuantityProjectionText } from '../lib/quantity-projection.ts';
 
 export function rupiah(value: number): string {
   if (!Number.isFinite(value)) throw new Error('rupiah value must be finite');

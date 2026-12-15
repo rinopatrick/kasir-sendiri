@@ -1,4 +1,5 @@
 import { Buffer } from 'node:buffer';
+import { legacyQuantityProjectionText } from '../lib/quantity-projection.ts';
 
 export type CsvRow = readonly unknown[];
 
@@ -178,7 +179,7 @@ function quantityStatusCsvLabel(status: string | undefined): string {
 }
 
 function legacyQuantityCell(value: number): string {
-  return value === 0 ? '' : String(value);
+  return value === 0 ? '' : legacyQuantityProjectionText(value);
 }
 
 function movementInOutCsvCells(row: StockCardCsvRow): { masuk: string; keluar: string } {
@@ -203,7 +204,7 @@ export function stockCardCsvRows(report: StockCardCsvReport, meta: { itemId: num
         row.note ?? '',
         qty.masuk,
         qty.keluar,
-        String(row.saldo),
+        legacyQuantityProjectionText(row.saldo),
         quantityStatusCsvLabel(row.exactStatus?.qtyExact),
         row.unitCostMinor ?? '',
         row.unitPriceMinor ?? '',
@@ -213,9 +214,9 @@ export function stockCardCsvRows(report: StockCardCsvReport, meta: { itemId: num
     ['RINGKASAN'],
     ['Item ID', meta.itemId],
     ['Lokasi', meta.locationName],
-    ['Saldo awal', String(report.saldoAwal)],
-    ['Total masuk', String(report.totalMasuk)],
-    ['Total keluar', String(report.totalKeluar)],
-    ['Saldo akhir', String(report.saldoAkhir)],
+    ['Saldo awal', legacyQuantityProjectionText(report.saldoAwal)],
+    ['Total masuk', legacyQuantityProjectionText(report.totalMasuk)],
+    ['Total keluar', legacyQuantityProjectionText(report.totalKeluar)],
+    ['Saldo akhir', legacyQuantityProjectionText(report.saldoAkhir)],
   ];
 }

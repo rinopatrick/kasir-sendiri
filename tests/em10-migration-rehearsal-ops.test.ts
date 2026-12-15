@@ -47,7 +47,12 @@ test('EM-10 rehearsal dataset covers realistic business history at pre-migration
   try {
     assert.equal((db.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check, 'ok');
     assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0);
-    assert.throws(() => buildExactMoneySemanticSnapshot(db), /canonical json/);
+    const first = buildExactMoneySemanticSnapshot(db);
+    const second = buildExactMoneySemanticSnapshot(db);
+    assert.deepEqual(second, first);
+    assert.equal(first.tables.items.rowCount, 30);
+    assert.equal(first.tables.sale_documents.rowCount, 60);
+    assert.match(first.checksum, /^[0-9a-f]{64}$/);
   } finally {
     db.close();
   }

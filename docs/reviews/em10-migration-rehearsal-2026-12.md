@@ -4,6 +4,8 @@ Lane: `validate-em10-migration-rehearsal`
 Tanggal evidence: 2026-12-15 UTC  
 Sifat: read-only terhadap kode produksi. Lane ini hanya menambah harness/test/dokumentasi di `ops/`, `tests/`, dan `docs/`; tidak ada defect produksi yang diperbaiki.
 
+> Update 2026-12-15: blocker #2 (canonical-budget EM-6) sudah diperbaiki di lane `fix-em6-canonical-budget`; lihat resolution record `docs/reviews/em6-canonical-budget-fix-2026-12.md` dan ADR `docs/decisions/0025-exact-money-semantic-snapshot-streaming.md`. Verdict NO-GO di bawah tetap evidence historis untuk commit/head yang direhearse lane tersebut, bukan verdict current setelah fix.
+
 ## Verdict akhir
 
 **NO-GO untuk window produksi.** Rehearsal operator-realistis tidak dapat menyelesaikan bahkan evidence slice pertama pada dataset realistis. Ada tiga blocker independen:

@@ -31,7 +31,25 @@ class LogicalClock {
   private current: number;
   constructor(start: number) { this.current = start; }
   now(): number { return this.current; }
+  monotonicNow(): number { return this.current; }
   advance(milliseconds: number): void { this.current += milliseconds; }
+}
+
+class WallRegressionClock {
+  private wallNow: number;
+  private monotonic: number;
+  private readonly regressionMilliseconds: number;
+  constructor(start: number, regressionMilliseconds: number) {
+    this.wallNow = start;
+    this.monotonic = start;
+    this.regressionMilliseconds = regressionMilliseconds;
+  }
+  now(): number { return this.wallNow; }
+  monotonicNow(): number { return this.monotonic; }
+  advance(milliseconds: number): void {
+    this.monotonic += milliseconds;
+    this.wallNow += milliseconds - this.regressionMilliseconds;
+  }
 }
 
 function windowNow(id: string) {
@@ -239,6 +257,67 @@ test('production operator generator performs observations and emits canonical ev
     } finally {
       db.close();
     }
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('production generator measures idle observation monotonically when wall clock regresses', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-operator-clock-regression-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createOperatorFixtureDatabaseFile(dbPath);
+    const result = generateExactMoneyOperatorEvidence({
+      dbPath,
+      slice: 'em6',
+      artifactRoot: join(dir, 'artifacts-em6'),
+      backupRoot: join(dir, 'backups'),
+      scratchRoot: join(dir, 'scratch'),
+      actor: ownerActor,
+      process: 'exact-money-operator-cli',
+      executionWindow: windowNow('clock-regression-window'),
+      ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-clock-regression' },
+      clock: new WallRegressionClock(Date.now() - 10 * 60_000, 6_000),
+    });
+    const stopped = JSON.parse(readFileSync(result.evidence.artifacts.stoppedProcessList.path, 'utf8')) as {
+      body: { firstObservedAt: string; finalObservedAt: string; idleObservationSeconds: number };
+    };
+    const wallObservationSeconds = Math.floor((Date.parse(stopped.body.finalObservedAt) - Date.parse(stopped.body.firstObservedAt)) / 1000);
+    assert.equal(wallObservationSeconds, 114);
+    assert.equal(stopped.body.idleObservationSeconds, 120);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('production generator fails closed when monotonic idle observation is short', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-operator-short-monotonic-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createOperatorFixtureDatabaseFile(dbPath);
+    const start = Date.now() - 10 * 60_000;
+    const clock = {
+      wallNow: start,
+      monotonic: start,
+      now(): number { return this.wallNow; },
+      monotonicNow(): number { return this.monotonic; },
+      advance(milliseconds: number): void {
+        this.wallNow += milliseconds;
+        this.monotonic += milliseconds - 1_000;
+      },
+    };
+    assert.throws(() => generateExactMoneyOperatorEvidence({
+      dbPath,
+      slice: 'em6',
+      artifactRoot: join(dir, 'artifacts-em6'),
+      backupRoot: join(dir, 'backups'),
+      scratchRoot: join(dir, 'scratch'),
+      actor: ownerActor,
+      process: 'exact-money-operator-cli',
+      executionWindow: windowNow('short-monotonic-window'),
+      ownerApproval: { approvedBy: 'em0-owner', decisionRef: 'owner-short-monotonic' },
+      clock,
+    }), /monotonic 120-second interval/);
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
   }

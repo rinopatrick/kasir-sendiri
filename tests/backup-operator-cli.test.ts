@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { seedIdentityRoles } from '../src/identity/authorization.ts';
 import { hashPassword } from '../src/identity/credentials.ts';
-import { parseBackupCliArgs, runBackupOperatorCli } from '../src/backup/cli.ts';
+import { executeBackupCli, parseBackupCliArgs, runBackupOperatorCli } from '../src/backup/cli.ts';
 import { catalogInput, recoveryKeys, registerProtectedKeys, signingKeys } from './helpers/backup-protected-fixture.ts';
 import { configureBackupCatalog } from '../src/backup/catalog.ts';
 import { createEd25519Signer } from '../src/backup/signing.ts';
@@ -45,6 +45,80 @@ test('backup CLI parser rejects missing commands secret arguments network-ish un
   assert.throws(() => parseBackupCliArgs(['activate', '--username', 'owner']), /unknown|command/);
   assert.throws(() => parseBackupCliArgs(['list', '--username', 'owner', '--password', 'secret']), /secret/i);
   assert.throws(() => parseBackupCliArgs(['copy', '--username', 'owner', '--backup-id', 'b']), /destination-root/);
+});
+
+test('backup CLI drill exit code is nonzero when verification does not pass', async () => {
+  const { backupCliExitCode } = await import('../src/backup/cli.ts');
+  assert.equal(backupCliExitCode('drill', { verification: { status: 'pass' } }), 0);
+  assert.equal(backupCliExitCode('drill', { verification: { status: 'fail' } }), 1);
+  assert.equal(backupCliExitCode('drill', { verification: { status: 'blocked' } }), 1);
+});
+
+test('executeBackupCli exits nonzero for a tampered drill while preserving the JSON verification result', (t) => {
+  const root = tempRoot('execute-negative');
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dbPath = join(root, 'control.sqlite');
+  const backupRoot = join(root, 'backups');
+  const scratchRoot = join(root, 'scratch');
+  const catalogPath = join(root, 'backup-catalog.jsonl');
+  mkdirSync(backupRoot, { recursive: true });
+
+  const db = new DatabaseSync(dbPath);
+  let backupId = '';
+  let installationId = '';
+  let signer: ReturnType<typeof createEd25519Signer>;
+  try {
+    applyMigrations(db);
+    db.exec("INSERT INTO locations(id,name,code) VALUES (1,'utama','UTM')");
+    seedIdentityRoles(db);
+    insertUser(db, 'owner');
+    const deviceSecret = 'operator device secret';
+    insertDevice(db, deviceSecret);
+    const ownerActor = { userId: 'u-owner', username: 'owner', displayName: 'owner', sessionId: 'fixture-session', deviceId: 'd-operator', deviceType: 'backoffice' as const, locationId: null, roles: ['owner'], isRemote: false, authVersion: 1, credentialKind: 'password' as const };
+    const { signingEpoch } = registerProtectedKeys(db, ownerActor);
+    configureBackupCatalog(db, ownerActor, catalogInput(catalogPath));
+    signer = createEd25519Signer({ privateKeyPem: signingKeys.privateKey, keyEpochId: signingEpoch.id });
+    const created = runBackupOperatorCli(db, parseBackupCliArgs(['create', '--username', 'owner', '--backup-root', backupRoot]), envFor('owner', deviceSecret), { signer }) as { backup: { id: string; installationId: string } };
+    backupId = created.backup.id;
+    installationId = created.backup.installationId;
+  } finally {
+    db.close();
+  }
+
+  const packagePath = join(backupRoot, installationId, `${backupId}.ksbrpkg`);
+  const tampered = readFileSync(packagePath);
+  tampered[tampered.length - 20] ^= 1;
+  writeFileSync(packagePath, tampered);
+
+  const priorPassword = process.env.KASIR_BACKUP_OPERATOR_PASSWORD;
+  const priorDeviceSecret = process.env.KASIR_BACKUP_DEVICE_SECRET;
+  const priorLog = console.log;
+  const stdoutLines: string[] = [];
+  process.env.KASIR_BACKUP_OPERATOR_PASSWORD = 'owner test password';
+  process.env.KASIR_BACKUP_DEVICE_SECRET = 'operator device secret';
+  console.log = (...values: unknown[]) => { stdoutLines.push(values.map(String).join(' ')); };
+  let exitCode: number;
+  try {
+    exitCode = executeBackupCli([
+      'drill',
+      '--db', dbPath,
+      '--username', 'owner',
+      '--backup-id', backupId,
+      '--scratch-root', scratchRoot,
+    ], { dependencies: { signer, ownerRecoveryPrivateKeyPem: recoveryKeys.privateKey } });
+  } finally {
+    console.log = priorLog;
+    if (priorPassword === undefined) delete process.env.KASIR_BACKUP_OPERATOR_PASSWORD;
+    else process.env.KASIR_BACKUP_OPERATOR_PASSWORD = priorPassword;
+    if (priorDeviceSecret === undefined) delete process.env.KASIR_BACKUP_DEVICE_SECRET;
+    else process.env.KASIR_BACKUP_DEVICE_SECRET = priorDeviceSecret;
+  }
+
+  assert.equal(exitCode, 1);
+  const output = JSON.parse(stdoutLines[0]) as { verification: { status: string; failureReason: string | null } };
+  assert.equal(stdoutLines.length, 1);
+  assert.equal(output.verification.status, 'fail');
+  assert.equal(output.verification.failureReason, 'encrypted payload hash, byte size, or protection metadata mismatch');
 });
 
 test('authenticated owner CLI can create list verify copy verify-copy and drill with exact service audit', async () => {

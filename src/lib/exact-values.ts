@@ -1,4 +1,4 @@
-import type { ExactDecimal } from './exact-number.ts';
+import { exactDecimalToString, parseExactDecimal, type ExactDecimal } from './exact-number.ts';
 
 export const EXACT_NUMERIC_CONTRACT_VERSION = 'exact-numeric-v1' as const;
 export const LEGACY_SCALE0_MONEY_CONTRACT_VERSION = 'legacy-scale0-money-v1' as const;
@@ -174,6 +174,13 @@ export function parseMoneyMajorDecimalString(input: unknown): MoneyMinor {
 export function formatMoneyMajorDecimalString(value: MoneyMinor): string {
   assertExactValueShape(value, 'money_minor');
   return formatScaledDecimalUnits(value.units, value.scale);
+}
+
+export function moneyMinorToLegacyNumber(value: MoneyMinor, label = 'money minor'): number {
+  const text = formatMoneyMajorDecimalString(value);
+  const numeric = Number(text);
+  if (!Number.isFinite(numeric) || exactDecimalToString(parseExactDecimal(numeric)) !== text) throw new Error(`${label} cannot be represented exactly in the legacy numeric boundary`);
+  return numeric;
 }
 
 export function parsePercentString(input: unknown): PercentRate {

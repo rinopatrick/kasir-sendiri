@@ -23,6 +23,7 @@ import {
   parseQuantityString,
   legacyScale0MoneyV1,
   moneyMinorToLegacyScale0MoneyV1,
+  moneyMinorToLegacyNumber,
   moneyMinorFromExactDecimal,
   moneyMinorFromUnits,
   multiplyMoneyMinorByQuantity,
@@ -100,6 +101,16 @@ test('major-unit rupiah decimal strings convert explicitly to scale-2 minor unit
   assert.equal(formatMoneyMajorDecimalString(parseMoneyMajorDecimalString('1.20')), '1.2');
   assert.throws(() => parseMoneyMajorDecimalString('1.200'), /scale 2/);
   assert.throws(() => parseMoneyMajorDecimalString('0.005'), /scale 2/);
+});
+
+test('money minor legacy numeric conversion round-trips exact decimals or fails closed', () => {
+  assert.equal(moneyMinorToLegacyNumber(moneyMinorFromUnits(100n)), 1);
+  assert.equal(moneyMinorToLegacyNumber(moneyMinorFromUnits(12345n)), 123.45);
+  assert.equal(moneyMinorToLegacyNumber(moneyMinorFromUnits(-100n)), -1);
+  assert.throws(
+    () => moneyMinorToLegacyNumber(moneyMinorFromUnits(9007199254740991n)),
+    /cannot be represented exactly in the legacy numeric boundary/,
+  );
 });
 
 test('percent decimal strings use a separate scale-6 semantic type', () => {

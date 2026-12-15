@@ -253,5 +253,33 @@ Runtime `schema-contract` membagi state secara kasar:
 
 Rollback lane ini bukan reverse SQL downgrade. ADR 0017/D8 menerima rollback hanya lewat backup/restore dengan precondition lengkap karena immutable evidence tidak boleh “diedit balik”.
 
+## 5. Invariant inti dan mekanisme enforcement
+
+Invariant di bawah adalah kontrak yang paling sering menentukan desain perubahan. “Schema” berarti CHECK/FK/UNIQUE/trigger SQLite; “service” berarti validasi domain sebelum/di dalam transaction; “process” berarti gate operasional/CLI.
+
+| Domain | Invariant inti | Enforcement utama |
+|---|---|---|
+| Exact numeric | Boundary/API baru memakai decimal/minor string canonical; uang minor integer scale-2, quantity/percent exact scale-6; tidak ada float/epsilon sebagai authority baru. | `lib/exact-values` + `exact-number` parse/format/hitung exact; static guard `scripts/check-exact-money-static.ts` menolak pola baru seperti `parseFloat`, REAL money column baru, epsilon authority, unsafe `Number(...)`, dan movement write legacy-only. |
+| Inventory ledger | `movements` append-only; koreksi lewat reversal row; idempotency key unik; sale qty negatif/purchase positif/transfer pair berbagi `ref_id`. | Trigger no-update/no-delete, reversal uniqueness/FK/check shape, `posting_requests`, service `postSale/postPurchase/postTransfer/postReversal`. |
+| Stock projection | Projection boleh mempercepat read tetapi tidak boleh menjadi sumber kebenaran terpisah. | Trigger v20 update `stock_balance_projection` pada insert movement; ledger tetap `movements`. |
+| Sale/payment | Sale multi-line/multi-tender atomic; dokumen dan allocation immutable; drawer yang dipakai harus open dan cocok lokasi/device; total tender+financing harus cocok dengan total/change; harga override/stock override memerlukan permission/policy dan audit. | Schema immutable triggers + service `postSaleDocument` dalam satu transaction; permission server-side; exact totals; approval consume atomik. |
+| Idempotency/approval | Key yang sama dengan payload sama = replay; payload berbeda = conflict; approval one-time dan tidak boleh terbakar oleh idempotency conflict. | canonical payload hash + `posting_requests`; `classifyPostingRequest` sebelum consume; `consumeApproval` memvalidasi payload hash/live actor/session/device dalam transaction bisnis. |
+| Accounting | Jurnal double-entry balanced nonzero; setiap line tepat satu sisi debit/credit; akun aktif dan dimensions/counterparty wajib sesuai posting rule; koreksi lewat reversal/correction entry, bukan edit. | `validateLines`, posting-rule mappings, CHECK debit/credit, immutable triggers pada journal entries/lines dan banyak accounting fact tables. |
+| Customer credit/piutang | Financing memerlukan exact input dan credit contract; cross-customer financing dilarang; exposure/hold/policy dievaluasi server-side; piutang dan allocation facts append-only/dikoreksi lewat reversal/correction. | `evaluateCustomerCreditForPosting`, due-date resolver, approval/policy audit, schema immutable triggers receivable. |
+| Opname | Count/observation dan adjustment evidence immutable; session lifecycle/versioned; overlap aktif terhadap movement/reversal/opname lain harus terdeteksi sebelum posting. | Schema immutable triggers, `version`/expected version checks, `assertNoActiveOpnameOverlap`, scan interim movements, approval-backed posting. |
+| Sales return/refund | Return/refund anchored ke sale asal; allocation tidak boleh melebihi returnable/refundable exact; fakta immutable dan reversal/exchange dicatat eksplisit. | exact allocation math di `sales-returns`, immutable triggers refund/return, service reversal khusus. |
+| Identity/audit/approval | Client tidak authoritative untuk actor/permission; audit append-only dan payload redacted/bounded; perubahan privileged diaudit. | Router resolve session/device/permission; server-derived `ActorContext`; audit schema/write API; approval lifecycle + wrong-attempt accounting. |
+| Fraud | Policy content/evidence/finding facts immutable; scan harus menyatakan coverage; finding deduplicated. | fraud schema triggers/singleton active policy, evidence capture atomic with sale, `dedup_key`, checkpoint transaction. |
+| Attachment | Blob content-addressed oleh SHA-256 dan byte size; fakta upload/link/event tidak dihapus; removal berupa tombstone/quarantine/retention lifecycle. | storage hash/size validation, immutable triggers blob/attachment/link/event, lifecycle service. |
+| Backup/continuity | Backup package harus authenticated/protected; key custody dan catalog owner-controlled; restore/continuity harus dibuktikan drill, bukan diasumsikan. | crypto envelope/signing/key epochs, manifest/hash, protected restore drill, continuity markers/replay journal, immutable backup schema rows. |
+| Schema/runtime | Database tidak boleh berjalan pada schema unknown atau exact-lane incomplete; satu proses memegang database; durability harus aktif. | `schema-contract`, process lock, WAL + synchronous FULL startup gate, fail-closed errors. |
+
+Aturan praktis saat mengubah invariant:
+
+1. enforcement terkuat harus sedekat mungkin ke database/transaction, bukan hanya UI;
+2. validasi service boleh memberi error operasional yang baik, tetapi schema tetap harus fail-closed;
+3. bila menambah fakta bisnis baru, putuskan sejak awal apakah immutable/append-only dan bagaimana reversal/correction-nya;
+4. jangan memakai trigger/projection untuk menyembunyikan mutation ledger yang seharusnya append-only.
+
 
 

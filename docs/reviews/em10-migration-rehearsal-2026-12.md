@@ -55,8 +55,9 @@ Metadata dataset:
 - ukuran database: **11.730.944 bytes**
 - waktu build+seed: **3.542,134 ms**
 - hash scale harness sebelum suplementasi: `8816e67728d90c5956ec406ae48136e3831ca8b43d1d73ba9123bd73805b4d4d`
-- hash final setelah suplementasi: `ac11d0649f03805696c4bb71b4084393b3f2fa351725fc977ac94825bf79c7ae`
-- integrity/FK pada test fixture kecil: `integrity_check=ok`, `foreign_key_check=0` (lihat `tests/em10-migration-rehearsal-ops.test.ts`).
+- hash scale-harness final setelah suplementasi: `ac11d0649f03805696c4bb71b4084393b3f2fa351725fc977ac94825bf79c7ae` (scope digest harness; tidak mencakup semua tabel suplemental)
+- hash supplemental lane (`sales_return*`, refund, reminder, fraud scan/policy, policy/approval transition, installation identity): `b66f9bdaff205a444365fd6125966e1f522d9c3940a2c2c384651b6f9783a5fe`
+- integrity/FK database realistis: `integrity_check=ok`, `foreign_key_check=0`; regression fixture kecil juga menegaskan hal yang sama di `tests/em10-migration-rehearsal-ops.test.ts`.
 
 Catatan harness: `scripts/scale/seed-production-scale.ts` tidak menanam retur, reminder delivery/outbox, atau fraud scan history yang lengkap; lane menambah wrapper additive di `ops/` agar dataset memenuhi scope rehearsal. Ini adalah **harness gap**, bukan defect runtime.
 

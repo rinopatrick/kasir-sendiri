@@ -34,6 +34,9 @@ export interface RealisticDatasetResult {
   supplementalCounts: Record<string, number>;
   baseDatasetHash: string;
   finalDatasetHash: string;
+  supplementalDatasetHash: string;
+  integrityCheck: string;
+  foreignKeyViolations: number;
   databaseBytes: number;
   buildMs: number;
 }
@@ -44,6 +47,33 @@ function sha256Text(value: string): string {
 
 function count(db: DatabaseSync, table: string): number {
   return Number((db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count);
+}
+
+function digestValue(value: unknown): string {
+  if (value === null) return 'null';
+  if (typeof value === 'bigint') return `bigint:${value.toString(10)}`;
+  if (typeof value === 'number') return `number:${JSON.stringify(value)}`;
+  if (typeof value === 'string') return `string:${JSON.stringify(value)}`;
+  if (value instanceof Uint8Array) return `bytes:${createHash('sha256').update(value).digest('hex')}`;
+  throw new TypeError(`unsupported supplemental digest value ${typeof value}`);
+}
+
+export function computeSupplementalDatasetHash(db: DatabaseSync): string {
+  const hash = createHash('sha256');
+  hash.update('em10-rehearsal-supplemental-digest-v1\n');
+  for (const table of ['sales_return_documents','sales_return_lines','refund_allocations','receivable_reminder_recipients','receivable_reminder_deliveries','receivable_reminder_outbox_items','receivable_reminder_runs','fraud_policy_versions','fraud_scan_runs','fraud_findings','auth_policy_rules','approvals','installation_identity']) {
+    const statement = db.prepare(`SELECT * FROM "${table}" ORDER BY rowid`);
+    statement.setReadBigInts(true);
+    hash.update(`table:${table}\n`);
+    let rows = 0;
+    for (const row of statement.iterate()) {
+      rows += 1;
+      const entries = Object.entries(row as Record<string, unknown>).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
+      hash.update(`${rows}:${entries.map(([key, value]) => `${key}=${digestValue(value)}`).join('|')}\n`);
+    }
+    hash.update(`rows:${rows}\n`);
+  }
+  return hash.digest('hex');
 }
 
 function insertJournalLine(db: DatabaseSync, input: {
@@ -288,6 +318,9 @@ export function buildRealisticPremigrationDataset(input: {
       },
       baseDatasetHash,
       finalDatasetHash: computeScaleDatasetHash(probe),
+      supplementalDatasetHash: computeSupplementalDatasetHash(probe),
+      integrityCheck: String((probe.prepare('PRAGMA integrity_check').get() as { integrity_check: string }).integrity_check),
+      foreignKeyViolations: probe.prepare('PRAGMA foreign_key_check').all().length,
       databaseBytes: bytes,
       buildMs: Math.round((performance.now() - started) * 1000) / 1000,
     };

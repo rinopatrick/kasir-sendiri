@@ -30,7 +30,10 @@
     "buildMs": 3542.134,
     "baseDatasetHash": "8816e67728d90c5956ec406ae48136e3831ca8b43d1d73ba9123bd73805b4d4d",
     "finalDatasetHash": "ac11d0649f03805696c4bb71b4084393b3f2fa351725fc977ac94825bf79c7ae",
-    "schemaVersion": 24
+    "schemaVersion": 24,
+    "supplementalDatasetHash": "b66f9bdaff205a444365fd6125966e1f522d9c3940a2c2c384651b6f9783a5fe",
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0
   },
   "realisticEvidenceProbe": {
     "startedAt": "2026-12-15T05:46:29.787Z",

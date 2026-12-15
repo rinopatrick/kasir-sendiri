@@ -26,6 +26,9 @@ test('EM-10 rehearsal dataset covers realistic business history at pre-migration
   const root = mkdtempSync(join(tmpdir(), 'em10-rehearsal-dataset-test-'));
   const result = buildRealisticPremigrationDataset({ dbPath: join(root, 'dataset.sqlite'), profile: smallProfile() });
   assert.equal(result.schemaVersion, 24);
+  assert.equal(result.integrityCheck, 'ok');
+  assert.equal(result.foreignKeyViolations, 0);
+  assert.match(result.supplementalDatasetHash, /^[0-9a-f]{64}$/);
   assert.equal(result.seed.counts.items, 30);
   assert.equal(result.seed.counts.saleDocuments, 60);
   assert.ok(result.seed.counts.receivableDocuments > 0);

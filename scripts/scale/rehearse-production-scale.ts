@@ -13,6 +13,7 @@ import { decideApproval, requestApproval } from '../../src/identity/approvals.ts
 import { registerBackupPublicKey } from '../../src/backup/key-management.ts';
 import { configureBackupCatalog } from '../../src/backup/catalog.ts';
 import { createEd25519Signer } from '../../src/backup/signing.ts';
+import { assertLocalWorkingPath } from '../../src/lib/local-paths.ts';
 import type { ActorContext } from '../../src/identity/types.ts';
 import { buildItemSkuLookup, findItemByScan } from '../../src/client/screens/kasir-model.ts';
 import { ensureScaleLocations, seedProductionScale, PRODUCTION_SCALE_PROFILE, type ScaleSeedProfile, type ScaleSeedResult } from './seed-production-scale.ts';
@@ -324,12 +325,13 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
   const memoryRounds = options.memoryRounds ?? 12;
   const backupDrill = options.backupDrill ?? true;
   const writeRehearsal = options.writeRehearsal ?? true;
-  mkdirSync(options.artifactRoot, { recursive: true });
-  const backupRoot = join(options.artifactRoot, 'backups');
+  const artifactRoot = assertLocalWorkingPath(options.artifactRoot, { noun: 'scale rehearsal artifact' });
+  mkdirSync(artifactRoot, { recursive: true });
+  const backupRoot = join(artifactRoot, 'backups');
   process.env.KASIR_BACKUP_ROOT = backupRoot;
-  process.env.KASIR_BACKUP_SCRATCH_ROOT = join(options.artifactRoot, 'drill-scratch');
+  process.env.KASIR_BACKUP_SCRATCH_ROOT = join(artifactRoot, 'drill-scratch');
 
-  const databasePath = join(options.artifactRoot, 'scale-rehearsal.sqlite');
+  const databasePath = join(artifactRoot, 'scale-rehearsal.sqlite');
   const db = new DatabaseSync(databasePath);
   let server: Server | null = null;
   try {
@@ -395,7 +397,7 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
       publicKeyPem: signingKeys.publicKey,
       ownerDecisionRef: 'ADR-0019-BR-G18',
     });
-    const catalogDir = join(options.artifactRoot, 'catalog');
+    const catalogDir = join(artifactRoot, 'catalog');
     mkdirSync(catalogDir, { recursive: true });
     const catalogPath = join(catalogDir, 'backup-catalog.jsonl');
     configureBackupCatalog(db, backupActor, {
@@ -777,7 +779,7 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
         `backup root isolated at ${backupRoot}`,
       ],
     };
-    writeFileSync(join(options.artifactRoot, 'scale-rehearsal-report.json'), JSON.stringify(report, null, 2));
+    writeFileSync(join(artifactRoot, 'scale-rehearsal-report.json'), JSON.stringify(report, null, 2));
     return report;
   } finally {
     if (server !== null) await closeServer(server);

@@ -10,7 +10,7 @@ import { probeRestoreRto } from '../ops/em10-migration-rehearsal/probe-restore-r
 import { buildRealisticChainSteps } from '../ops/em10-migration-rehearsal/run-full-chain.ts';
 import { probeProtectedRestoreRto } from '../ops/em10-migration-rehearsal/probe-protected-restore-rto.ts';
 import { buildExactMoneySemanticSnapshot } from '../src/lib/exact-money-semantic-snapshot.ts';
-import { canonicalJson } from '../src/lib/canonical-json.ts';
+import { checksumExactMoneyRows } from '../src/lib/exact-money-semantic-snapshot.ts';
 
 function smallProfile() {
   return {
@@ -59,13 +59,21 @@ test('EM-10 rehearsal dataset covers realistic business history at pre-migration
     assert.equal(first.tables.items.rowCount, 30);
     assert.equal(first.tables.sale_documents.rowCount, 60);
     assert.match(first.checksum, /^[0-9a-f]{64}$/);
-    const creditRows = (db.prepare('SELECT * FROM customer_credit_policies ORDER BY rowid').all() as Array<Record<string, unknown>>)
-      .map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, typeof value === 'bigint' ? value.toString() : value])));
-    assert.ok(creditRows.length <= 12);
-    assert.doesNotThrow(() => canonicalJson(creditRows));
+    const creditStatement = db.prepare('SELECT * FROM customer_credit_policies ORDER BY rowid');
+    creditStatement.setReadBigInts(true);
+    const creditDigest = checksumExactMoneyRows('kasir-sendiri/test/credit-policy-export\0', creditStatement.iterate());
+    assert.equal(creditDigest.rowCount, 10);
+    assert.match(creditDigest.checksum, /^[0-9a-f]{64}$/);
+    assert.ok(creditDigest.canonicalBytes > 0);
   } finally {
     db.close();
   }
+});
+
+test('realistic dataset default preserves credit-policy scale instead of the bounded r2 probe variant', () => {
+  const root = mkdtempSync(join(tmpdir(), 'em10-rehearsal-credit-scale-test-'));
+  const result = buildRealisticPremigrationDataset({ dbPath: join(root, 'dataset.sqlite'), profile: { ...smallProfile(), customers: 20 } });
+  assert.equal(result.supplementalCounts.customerCreditPolicyRows, 20);
 });
 
 test('rollback drill proves documented restore-only path on the control fixture', () => {

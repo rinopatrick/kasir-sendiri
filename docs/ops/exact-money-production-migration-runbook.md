@@ -479,7 +479,7 @@ Evidence generator membuat artifact inti berikut untuk slice evidence-backed:
 - `owner_downtime_acceptance.json`
 - `serial_integration_lock.json`
 
-EM-8 menambah `active_policy_rules_export.json`, `pending_approvals_export.json`, `customer_credit_export_review.json`, dan `customer_credit_digit_preservation_certification.json`. EM-9/EM-10 juga membutuhkan `exact_money_drill_evidence_bundle.json` dari drill lane asli. EM-10 menambah `owner_read_retirement_approval.json`, `no_supported_consumer_evidence.json`, `audit_export_archive.json`, `migration_report_archive.json`, dan `strict_static_guard_evidence.json` sesuai generator/validator EM-10. EM-6 dan EM-7 tidak memiliki artifact ekstra slice pada generator current.
+EM-8 menambah `active_policy_rules_export.json`, `pending_approvals_export.json`, `customer_credit_export_review.json`, dan `customer_credit_digit_preservation_certification.json`. Export/archive berskala database memakai kontrak streaming row-digest ADR 0026 (`rowHash`/`rowDigest`, tanpa array `rows`); jangan memakai budget approval `canonicalJson` untuk export row. EM-9/EM-10 juga membutuhkan `exact_money_drill_evidence_bundle.json` dari drill lane asli. EM-10 menambah `owner_read_retirement_approval.json`, `no_supported_consumer_evidence.json`, `audit_export_archive.json`, `migration_report_archive.json`, dan `strict_static_guard_evidence.json` sesuai generator/validator EM-10. EM-6 dan EM-7 tidak memiliki artifact ekstra slice pada generator current.
 
 ### 8.2 Yang divalidasi canonical precondition
 

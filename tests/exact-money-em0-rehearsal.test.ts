@@ -13,6 +13,7 @@ import {
   createExactMoneyFixtureDatabaseFile,
 } from './helpers/exact-money-pre-migration-fixture.ts';
 import { buildExactMoneySemanticSnapshot, writeExactMoneySemanticSnapshot } from '../scripts/exact-money-semantic-snapshot-lib.ts';
+import { checksumExactMoneyRows } from '../src/lib/exact-money-semantic-snapshot.ts';
 
 function count(db: DatabaseSync, table: string): number {
   return Number((db.prepare(`SELECT COUNT(*) AS c FROM ${table}`).get() as {c:number}).c);
@@ -111,6 +112,21 @@ test('EM-0 semantic snapshot streams rows, survives long business text, and dete
   assert.equal(deleted.tables.items.rowCount, after.tables.items.rowCount);
   assert.equal(deleted.tables.items.checksum, after.tables.items.checksum);
   db.close();
+});
+
+test('exact-money streaming row checksum survives long strings and detects type/order substitution', () => {
+  const domain = 'kasir-sendiri/test/streaming-row-checksum/v1';
+  const rows = [
+    { id: 1n, note: `legitimate long business note ${'x'.repeat(3_000)}` },
+    { id: 2n, note: 'second row' },
+  ];
+  const digest = checksumExactMoneyRows(domain, rows);
+  assert.equal(digest.rowCount, 2);
+  assert.ok(digest.maxRowBytes > 2_048);
+  assert.match(digest.checksum, /^[a-f0-9]{64}$/);
+  assert.notEqual(checksumExactMoneyRows(domain, [{ ...rows[0], id: '1' }, rows[1]]).checksum, digest.checksum);
+  assert.notEqual(checksumExactMoneyRows(domain, [rows[1], rows[0]]).checksum, digest.checksum);
+  assert.notEqual(checksumExactMoneyRows(`${domain}/other`, rows).checksum, digest.checksum);
 });
 
 test('EM-0 rehearsal scripts create backup evidence then verify restore-file drill without activating production restore', () => {

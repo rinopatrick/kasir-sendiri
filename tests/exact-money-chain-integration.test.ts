@@ -104,6 +104,14 @@ test('EM-6 through EM-10 execute sequentially on one file-backed database with c
     });
     try {
       assert.throws(() => runExactMoneyEm8Migration(db, { ...em8Options(em7.report_hash, em8Evidence.evidence), preconditions: { verifiedBackupId: 'em8-chain-backup', restoreDrillVerificationId: 843, ...COMMON, activePolicyRulesExportHash: H('1'), pendingApprovalsExportHash: H('2'), customerCreditExportReviewHash: H('3'), customerCreditDigitPreservationCertificationHash: H('4'), em7ReportHash: em7.report_hash } as never }), /executionWindow|artifact|canonical|byte/i);
+      const missingRowDigest = withMutatedArtifact(em8Evidence.evidence, 'customerCreditExportReview', 'missing-row-digest', (artifact) => {
+        delete (artifact.body as Record<string, unknown>).rowDigest;
+      });
+      assert.throws(
+        () => runExactMoneyEm8Migration(db, em8Options(em7.report_hash, missingRowDigest)),
+        /rowDigest|streaming-row-digest/i,
+        'EM-8 must reject export evidence without its streaming row digest commitment',
+      );
       const bindingCases: ReadonlyArray<readonly [string, (artifact: Record<string, unknown>) => void, RegExp]> = [
         ['wrong-installation', (artifact) => { artifact.installationId = 'other-installation'; }, /installation-bound/i],
         ['wrong-schema', (artifact) => { artifact.schemaVersion = 901; }, /schema\/app-bound/i],

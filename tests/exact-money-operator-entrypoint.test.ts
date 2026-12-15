@@ -20,6 +20,7 @@ import { validateExactMoneyExecutionArtifacts } from '../src/db/exact-money-prec
 import { validateExactMoneyCanonicalPreconditions } from '../src/db/exact-money-em8-precondition-artifacts.ts';
 import { applicationVersion } from '../src/lib/app-meta.ts';
 import { exactMoneyEvidenceSigner, exactMoneyEvidenceSigningFingerprint, registerExactMoneyEvidenceSigningKey } from './helpers/exact-money-signing.ts';
+import { writeAuditEvent } from '../src/identity/audit.ts';
 
 const ownerActor = {
   userId: 'em0-owner', username: 'em0-owner', displayName: 'EM0 Fixture Owner', sessionId: 'em0-rehearsal-session',
@@ -87,6 +88,10 @@ function schemaVersionOf(dbPath: string): number {
   } finally {
     db.close();
   }
+}
+
+function em10EvidencePlaceholderHashes(): Record<string, string> {
+  return Object.fromEntries(Array.from({ length: 25 }, (_, index) => [`artifact${String(index).padStart(2, '0')}`, String((index % 9) + 1).repeat(64)]));
 }
 
 function withProductionDatabase<T>(dbPath: string, work: (db: DatabaseSync) => T): T {
@@ -386,6 +391,22 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
   };
   try {
     createOperatorFixtureDatabaseFile(dbPath);
+    {
+      const setup = new DatabaseSync(dbPath);
+      try {
+        const insertCustomer = setup.prepare(`INSERT INTO customers(id,code,display_name,customer_type_id,customer_tier_id,source,created_by_user_id)
+          VALUES (?,?,?,?,?,'admin','em0-owner')`);
+        const insertPolicy = setup.prepare(`INSERT INTO customer_credit_policies(customer_id,credit_enabled,default_due_days,max_outstanding_amount_mode,max_outstanding_amount_minor,max_outstanding_action,updated_by_user_id)
+          VALUES (?,1,14,'value',?,'warn','em0-owner')`);
+        for (let index = 1; index <= 119; index += 1) {
+          const customerId = `CUST-EM8-SCALE-${String(index).padStart(3, '0')}`;
+          insertCustomer.run(customerId, customerId, `EM8 scale customer ${index}`, 'ctype-individual', 'ctier-umum');
+          insertPolicy.run(customerId, `${50000000 + index}`);
+        }
+      } finally {
+        setup.close();
+      }
+    }
 
     const em6Evidence = generate('em6');
     const em6ReportHash = withDb((db) => {
@@ -408,9 +429,15 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
     });
 
     const em8Evidence = generate('em8');
-    const pendingExport = JSON.parse(readFileSync(em8Evidence.evidence.artifacts.pendingApprovalsExport.path, 'utf8')) as { body: { rows: Array<{ status?: string }> } };
-    assert.equal(pendingExport.body.rows.length > 0, true);
-    assert.equal(pendingExport.body.rows.every((row) => row.status === 'pending'), true);
+    const pendingExport = JSON.parse(readFileSync(em8Evidence.evidence.artifacts.pendingApprovalsExport.path, 'utf8')) as { body: { rows?: unknown; rowDigest?: { rowCount: number; checksum: string; canonicalBytes: number } } };
+    assert.equal(pendingExport.body.rows, undefined, 'scale-safe export evidence must not materialize the table into the artifact');
+    assert.equal(pendingExport.body.rowDigest?.rowCount, 1);
+    assert.match(pendingExport.body.rowDigest?.checksum ?? '', /^[a-f0-9]{64}$/);
+    assert.ok((pendingExport.body.rowDigest?.canonicalBytes ?? 0) > 0);
+    const creditReview = JSON.parse(readFileSync(em8Evidence.evidence.artifacts.customerCreditExportReview.path, 'utf8')) as { body: { rows?: unknown; rowDigest?: { rowCount: number; checksum: string } } };
+    assert.equal(creditReview.body.rows, undefined, '120 credit-policy rows must be committed by digest, not embedded as an unbounded array');
+    assert.equal(creditReview.body.rowDigest?.rowCount, 120);
+    assert.match(creditReview.body.rowDigest?.checksum ?? '', /^[a-f0-9]{64}$/);
     const em8ReportHash = withDb((db) => {
       assertExactMoneyProductionEvidenceProvenance(em8Evidence.evidence.artifacts);
       runExactMoneyEm8Migration(db, {
@@ -441,8 +468,21 @@ test('file-backed production evidence drives EM-7 through EM-10 validators and m
 
     withDb((db) => {
       runExactMoneyEm10RetirementMigration(db, { actor: 'em10-production', process: 'exact-money-production-migration-cli', em9ActivationReportHash: em9Activation.checksum });
+      writeAuditEvent(db, {
+        actor: ownerActor,
+        action: 'exact-money.operator_evidence.generate',
+        objectType: 'exact_money_operator_evidence',
+        objectId: 'long-audit-archive-regression',
+        outcome: 'success',
+        after: { artifactHashes: em10EvidencePlaceholderHashes(), operatorNote: `archive regression ${'x'.repeat(300)}` },
+      });
     });
     const em10Evidence = generate('em10');
+    const auditArchive = JSON.parse(readFileSync(em10Evidence.evidence.artifacts.auditExportArchive.path, 'utf8')) as { body: { rows?: unknown; rowDigest?: { rowCount: number; checksum: string; maxRowBytes: number } } };
+    assert.equal(auditArchive.body.rows, undefined, 'audit archive must remain scale-safe and must not embed audit rows wholesale');
+    assert.ok((auditArchive.body.rowDigest?.rowCount ?? 0) >= 5);
+    assert.match(auditArchive.body.rowDigest?.checksum ?? '', /^[a-f0-9]{64}$/);
+    assert.ok((auditArchive.body.rowDigest?.maxRowBytes ?? 0) > 2_048);
     withDb((db) => {
       assertExactMoneyProductionEvidenceProvenance(em10Evidence.evidence.artifacts);
       executeExactMoneyEm10Retirement(db, {

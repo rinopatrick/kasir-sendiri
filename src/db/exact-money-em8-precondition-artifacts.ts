@@ -107,6 +107,26 @@ function validateExtraArtifact(input: {
   for (const flag of requiredTrueFlags[input.field] ?? []) {
     if (body[flag] !== true) fail(input.slice, `${label} does not affirm ${flag}`);
   }
+  const streamingDigestArtifacts = new Set(['activePolicyRulesExport', 'pendingApprovalsExport', 'customerCreditExportReview', 'auditExportArchive', 'migrationReportArchive']);
+  if (streamingDigestArtifacts.has(input.field)) {
+    if (body.exportMode !== 'streaming-row-digest' || body.rowsMaterialized !== false || 'rows' in body) {
+      fail(input.slice, `${label} does not use the scale-safe streaming-row-digest export contract`);
+    }
+    if (typeof body.rowHash !== 'string' || !/^[a-f0-9]{64}$/.test(body.rowHash)) fail(input.slice, `${label}.rowHash must be lowercase sha256 hex`);
+    const digest = object(body.rowDigest, `${label}.body.rowDigest`, input.slice);
+    if (digest.formatVersion !== 1 || digest.algorithm !== 'sqlite-canonical-row-sha256-chain' || digest.ordering !== 'rowid' || digest.valueEncoding !== 'sqlite-exact-canonical-row-v1') {
+      fail(input.slice, `${label}.rowDigest has invalid streaming digest metadata`);
+    }
+    if (digest.checksum !== body.rowHash || typeof digest.checksum !== 'string' || !/^[a-f0-9]{64}$/.test(digest.checksum)) {
+      fail(input.slice, `${label}.rowDigest checksum does not match rowHash`);
+    }
+    for (const field of ['rowCount', 'canonicalBytes', 'maxRowBytes'] as const) {
+      if (typeof digest[field] !== 'number' || !Number.isSafeInteger(digest[field]) || Number(digest[field]) < 0) fail(input.slice, `${label}.rowDigest.${field} must be a non-negative safe integer`);
+    }
+    if (Number(digest.maxRowBytes) > Number(digest.canonicalBytes)) fail(input.slice, `${label}.rowDigest byte counters are inconsistent`);
+    if (Number(digest.rowCount) === 0 && (Number(digest.canonicalBytes) !== 0 || Number(digest.maxRowBytes) !== 0)) fail(input.slice, `${label}.rowDigest empty-row counters are inconsistent`);
+    if (Number(digest.rowCount) > 0 && Number(digest.maxRowBytes) === 0) fail(input.slice, `${label}.rowDigest non-empty rows lack canonical bytes`);
+  }
   return { hash, body, artifact };
 }
 

@@ -9,7 +9,7 @@ import { createEd25519Signer, type BackupSigner } from '../backup/signing.ts';
 import type { ActorContext } from '../identity/types.ts';
 import { applicationVersion } from '../lib/app-meta.ts';
 import { canonicalJson, canonicalPayloadHash } from '../lib/canonical-json.ts';
-import { buildExactMoneySemanticSnapshot } from '../lib/exact-money-semantic-snapshot.ts';
+import { buildExactMoneySemanticSnapshot, checksumExactMoneyRows, type ExactMoneyRowChecksum } from '../lib/exact-money-semantic-snapshot.ts';
 import { writeExactMoneyDrillEvidenceBundle, type ExactMoneyDrillArtifactPaths } from '../drill/exact-money-evidence.ts';
 import type { ExactMoneyArtifactReference, ExactMoneyExecutionWindow } from './exact-money-precondition-artifacts.ts';
 import type { ExactMoneyCoreExecutionArtifacts } from './exact-money-em8-precondition-artifacts.ts';
@@ -219,18 +219,32 @@ function runStaticGuard(): { passed: boolean; outputTail: string } {
   return { passed: result.status === 0, outputTail: output.split('\n').slice(-12).join('\n') };
 }
 
-function exportRows(db: DatabaseSync, sql: string): unknown[] {
+function exportRowDigest(db: DatabaseSync, exportKind: string, sql: string): ExactMoneyRowChecksum {
   const statement = db.prepare(sql);
   statement.setReadBigInts(true);
-  return statement.all().map((row) => {
-    const out: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(row as Record<string, unknown>)) out[key] = typeof value === 'bigint' ? value.toString() : value;
-    return out;
-  });
+  return checksumExactMoneyRows(`kasir-sendiri/exact-money-evidence-export/v1\0${exportKind}\0`, statement.iterate());
 }
 
-function exportTable(db: DatabaseSync, table: string): unknown[] {
-  return exportRows(db, `SELECT * FROM ${table} ORDER BY rowid`);
+function streamingExportEvidence(digest: ExactMoneyRowChecksum): Record<string, unknown> {
+  return {
+    rowHash: digest.checksum,
+    exportMode: 'streaming-row-digest',
+    rowsMaterialized: false,
+    rowDigest: {
+      formatVersion: 1,
+      algorithm: 'sqlite-canonical-row-sha256-chain',
+      ordering: 'rowid',
+      valueEncoding: 'sqlite-exact-canonical-row-v1',
+      rowCount: digest.rowCount,
+      checksum: digest.checksum,
+      canonicalBytes: digest.canonicalBytes,
+      maxRowBytes: digest.maxRowBytes,
+    },
+  };
+}
+
+function tableExportRowDigest(db: DatabaseSync, exportKind: string, table: string): ExactMoneyRowChecksum {
+  return exportRowDigest(db, exportKind, `SELECT * FROM ${table} ORDER BY rowid`);
 }
 
 function runDrillArtifactCommand(command: string, binding: {
@@ -426,12 +440,12 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
       };
 
       if (options.slice === 'em8') {
-        const activePolicyRules = exportRows(db, 'SELECT * FROM auth_policy_rules WHERE active=1 ORDER BY rowid');
-        const pendingApprovals = exportRows(db, "SELECT * FROM approvals WHERE status='pending' ORDER BY rowid");
-        const creditRows = exportTable(db, 'customer_credit_policies');
-        artifacts.activePolicyRulesExport = writeArtifact('active_policy_rules_export', { complete: true, exportComplete: true, exportedAt: sealedAt, rowHash: sha256(canonicalJson(activePolicyRules)), rows: activePolicyRules });
-        artifacts.pendingApprovalsExport = writeArtifact('pending_approvals_export', { complete: true, exportComplete: true, exportedAt: sealedAt, rowHash: sha256(canonicalJson(pendingApprovals)), rows: pendingApprovals });
-        artifacts.customerCreditExportReview = writeArtifact('customer_credit_export_review', { complete: true, ownerReviewed: true, reviewedAt: sealedAt, approvedBy, decisionRef, rowHash: sha256(canonicalJson(creditRows)), rows: creditRows });
+        const activePolicyRulesDigest = exportRowDigest(db, 'active_policy_rules_export', 'SELECT * FROM auth_policy_rules WHERE active=1 ORDER BY rowid');
+        const pendingApprovalsDigest = exportRowDigest(db, 'pending_approvals_export', "SELECT * FROM approvals WHERE status='pending' ORDER BY rowid");
+        const creditRowsDigest = tableExportRowDigest(db, 'customer_credit_export_review', 'customer_credit_policies');
+        artifacts.activePolicyRulesExport = writeArtifact('active_policy_rules_export', { complete: true, exportComplete: true, exportedAt: sealedAt, ...streamingExportEvidence(activePolicyRulesDigest) });
+        artifacts.pendingApprovalsExport = writeArtifact('pending_approvals_export', { complete: true, exportComplete: true, exportedAt: sealedAt, ...streamingExportEvidence(pendingApprovalsDigest) });
+        artifacts.customerCreditExportReview = writeArtifact('customer_credit_export_review', { complete: true, ownerReviewed: true, reviewedAt: sealedAt, approvedBy, decisionRef, ...streamingExportEvidence(creditRowsDigest) });
         artifacts.customerCreditDigitPreservationCertification = writeArtifact('customer_credit_digit_preservation_certification', { complete: true, digitPreservationCertified: true, certifiedAt: sealedAt, approvedBy, decisionRef });
       }
       if (options.slice === 'em10') {
@@ -439,8 +453,8 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
         if (!staticGuard.passed) fail(`strict static guard did not pass: ${staticGuard.outputTail}`);
         artifacts.ownerReadRetirementApproval = writeArtifact('owner_read_retirement_approval', { complete: true, ownerApproved: true, approvedAt: sealedAt, approvedBy, decisionRef });
         artifacts.noSupportedConsumerEvidence = writeArtifact('no_supported_consumer_evidence', { complete: true, consumerInventoryComplete: true, noSupportedConsumers: true, inventoryMethod: 'repository exact-money static guard plus owner-approved retirement boundary', decisionRef, productionBoundary: 'static guard evidence proves the repository scan at generation time; runtime/boot consumer enforceability remains a separate production release gate' });
-        artifacts.auditExportArchive = writeArtifact('audit_export_archive', { complete: true, archiveComplete: true, archivedAt: sealedAt, rowHash: sha256(canonicalJson(exportTable(db, 'audit_events'))) });
-        artifacts.migrationReportArchive = writeArtifact('migration_report_archive', { complete: true, archiveComplete: true, archivedAt: sealedAt, rowHash: sha256(canonicalJson(exportTable(db, 'exact_money_migration_reports'))) });
+        artifacts.auditExportArchive = writeArtifact('audit_export_archive', { complete: true, archiveComplete: true, archivedAt: sealedAt, ...streamingExportEvidence(tableExportRowDigest(db, 'audit_export_archive', 'audit_events')) });
+        artifacts.migrationReportArchive = writeArtifact('migration_report_archive', { complete: true, archiveComplete: true, archivedAt: sealedAt, ...streamingExportEvidence(tableExportRowDigest(db, 'migration_report_archive', 'exact_money_migration_reports')) });
         artifacts.strictStaticGuardEvidence = writeArtifact('strict_static_guard_evidence', { complete: true, guardPassed: true, checkedAt: sealedAt, command: 'node scripts/check-exact-money-static.ts', outputTail: staticGuard.outputTail });
       }
       if (options.slice === 'em9' || options.slice === 'em10') {

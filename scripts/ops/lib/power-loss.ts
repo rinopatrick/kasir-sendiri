@@ -85,7 +85,7 @@ export function buildPowerLossInstructions(state: { readonly workDir: string; re
     '',
     'Langkah owner:',
     '1. Pastikan ini mesin POS nyata pada maintenance window dan bukan database produksi.',
-    '2. Biarkan writer burst berjalan sampai pesan in-flight-partial muncul.',
+    '2. Writer burst sudah dikonfirmasi berada di batch in-flight sebelum prepare PASS; tidak ada output tambahan yang perlu ditunggu.',
     '3. Cabut listrik di input UPS secara fisik. Jangan shutdown rapi.',
     '4. Pulihkan listrik, boot mesin, dan catat jam cabut/pulih, model UPS, umur baterai, dan saksi.',
     '5. Jalankan script ini dengan subcommand verify pada workdir yang sama.',

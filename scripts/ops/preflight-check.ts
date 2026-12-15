@@ -3,7 +3,7 @@ import { hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evaluatePreflight, type ProcessInventoryEntry } from './lib/preflight.ts';
-import { exitCode, parseOpsArgs, printCheckItems, printOverall, writeJsonEvidence } from './lib/cli.ts';
+import { exitCode, parseOpsArgs, printCheckItems, printOverall, writeJsonEvidenceNewFile } from './lib/cli.ts';
 
 function collectWindowsProcesses(): ProcessInventoryEntry[] {
   const command = 'Get-CimInstance Win32_Process | Select-Object ProcessId,Name,CommandLine | ConvertTo-Json -Compress';
@@ -53,8 +53,8 @@ try {
   printCheckItems('PRE-FLIGHT MIGRATION OWNER — pemeriksaan sebelum window', report.items);
   printOverall(report.overallStatus);
   if (args.report) {
-    writeJsonEvidence(args.report, { kind: 'owner-preflight-report', repoRoot, dbPath, backupRoot, opsRoot, processInventory: processEntries, report });
-    console.log(`Evidence JSON ditulis: ${args.report}`);
+    const evidencePath = writeJsonEvidenceNewFile(args.report, { kind: 'owner-preflight-report', repoRoot, dbPath, backupRoot, opsRoot, processInventory: processEntries, report });
+    console.log(`Evidence JSON ditulis: ${evidencePath}`);
   }
   process.exitCode = exitCode(report.overallStatus);
 } catch (error) {

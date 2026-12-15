@@ -17,7 +17,7 @@ Semua script:
 - berjalan di Windows (double-click dari `cmd` atau ketik di terminal);
 - memberi output per item: `PASS` atau `FAIL` dalam bahasa Indonesia, plus tindakan yang harus dilakukan;
 - exit code `0` = semua PASS, `1` = ada FAIL, `2` = script sendiri gagal jalan;
-- dapat menulis evidence JSON bila diberi `--report <path\file.json>` — **selalu pakai `--report`** agar bukti tersimpan untuk gate migration.
+- dapat menulis evidence JSON bila diberi `--report <path\file.json>` — **selalu pakai `--report`** agar bukti tersimpan untuk gate migration. Evidence bersifat immutable: bila path yang diminta sudah ada, script menulis file baru dengan suffix `-2`, `-3`, dan seterusnya lalu mencetak path aktual; jangan mengedit atau menghapus evidence lama.
 
 ## 1. Persiapan satu kali (sebelum hari-H)
 

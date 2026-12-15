@@ -11,10 +11,11 @@ import {
   updateReminderConfig,
 } from '../piutang-api.ts';
 import { humanizeApiError } from '../auth.ts';
-import { rupiahAccountingMinor } from '../format.ts';
+import { formatDateId, rupiahAccountingMinor } from '../format.ts';
 import { operableLocations } from '../locations.ts';
 import type { AuthMe, Bootstrap } from '../types.ts';
 import { TableScrollRegion } from '../TableScrollRegion.tsx';
+import { PiutangOpenItems } from './PiutangOpenItems.tsx';
 import {
   bucketLabel,
   bucketSummaryRows,
@@ -36,11 +37,6 @@ const outcomeOptions = [
   ['no_response', 'Tidak ada respons'],
   ['other', 'Lainnya'],
 ] as const;
-
-function dateId(value: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}/.test(value)) return value;
-  return `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
-}
 
 export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: AuthMe }) {
   const capabilities = reminderCapabilities(me);
@@ -78,12 +74,12 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
   }
 
   useEffect(() => {
-    if (effectiveLocationId === null) {
+    if (!capabilities.canView || effectiveLocationId === null) {
       setDigest(null);
       return;
     }
     void loadDigest(effectiveLocationId);
-  }, [effectiveLocationId]);
+  }, [capabilities.canView, effectiveLocationId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -243,7 +239,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
     <div className="piutang-heading">
       <div>
         <h1>Piutang</h1>
-        <p className="admin-copy">Pengingat piutang harian berbasis data open-items aplikasi. Layar ini tidak mengisi atau mengubah saldo piutang; sumber dokumen tetap dimiliki receivables-core.</p>
+        <p className="admin-copy">Open items dan pengingat piutang harian berbasis data aplikasi. Layar ini tidak mengisi atau mengubah saldo piutang; sumber dokumen tetap dimiliki receivables-core.</p>
       </div>
       <label>Lokasi
         <select value={effectiveLocationId ?? ''} onChange={(event) => setPreferredLocation(Number(event.target.value))} disabled={operable.length === 0}>
@@ -255,14 +251,15 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
 
     {error && <p className="error-banner" role="alert">{error}</p>}
     {success && <p className="success-banner" role="status">{success}</p>}
-    {loading && <p className="loading" role="status">Memuat digest piutang…</p>}
+    {capabilities.canView && loading && <p className="loading" role="status">Memuat digest piutang…</p>}
     {effectiveLocationId === null && <p className="empty-state">Tidak ada lokasi operasional dalam scope akun ini.</p>}
-    {digestState === 'source-unavailable' && <div className="admin-warning" role="status">
+    {me.permissions.includes('piutang.read') && <PiutangOpenItems locationId={effectiveLocationId} locations={bootstrap.locations} />}
+    {capabilities.canView && digestState === 'source-unavailable' && <div className="admin-warning" role="status">
       <strong>Sumber piutang belum tersedia.</strong> Receivables-core belum menyediakan kontrak <code>receivable_reminder_open_items</code>, jadi digest tidak menganggap piutang kosong. Konfigurasi bisa disiapkan, tetapi angka dokumen menunggu integrasi sumber.
     </div>}
-    {digestState === 'empty' && effectiveLocationId !== null && !loading && <p className="empty-state">Tidak ada dokumen piutang yang masuk bucket pengingat pada lokasi ini.</p>}
+    {capabilities.canView && digestState === 'empty' && effectiveLocationId !== null && !loading && <p className="empty-state">Tidak ada dokumen piutang yang masuk bucket pengingat pada lokasi ini.</p>}
 
-    {digest !== null && digestState === 'data' && <>
+    {capabilities.canView && digest !== null && digestState === 'data' && <>
       <div className="piutang-summary" role="group" aria-label="Ringkasan bucket pengingat">
         {bucketSummaryRows(digest).map((row) => <div key={row.key}>
           <span>{row.label}</span>
@@ -279,7 +276,7 @@ export function PiutangScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Aut
         <h2 id="dokumen-piutang-title">Dokumen dalam bucket</h2>
         <TableScrollRegion label="Dokumen dalam bucket piutang"><table className="dense-table"><thead><tr><th>Invoice</th><th>Pelanggan</th><th>Bucket</th><th>Jatuh tempo</th><th className="num">Sisa</th><th>Status</th></tr></thead>
           <tbody>{digest.items.map((item) => <tr key={item.invoiceId}>
-            <td className="strong">{item.invoiceId}</td><td>{item.customerName}</td><td>{bucketLabel(item.bucket)}</td><td>{dateId(item.dueDate)}</td><td className="num">{rupiahAccountingMinor(item.outstandingAmountMinor)}</td><td>{item.status}</td>
+            <td className="strong">{item.invoiceId}</td><td>{item.customerName}</td><td>{bucketLabel(item.bucket)}</td><td>{formatDateId(item.dueDate)}</td><td className="num">{rupiahAccountingMinor(item.outstandingAmountMinor)}</td><td>{item.status}</td>
           </tr>)}</tbody></table></TableScrollRegion>
       </section>
     </>}

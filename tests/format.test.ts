@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { canonicalQuantityExactText, legacyQuantityProjectionText, rupiah, rupiahExactMinor, rupiahAccountingMinor } from '../src/client/format.ts';
+import { canonicalQuantityExactText, legacyQuantityProjectionText, rupiah, rupiahExactMinor, rupiahAccountingMinor, formatDateId } from '../src/client/format.ts';
 
 test('rupiah places a negative sign before the currency prefix', () => {
   assert.equal(rupiah(-500), '-Rp500');
@@ -63,4 +63,10 @@ test('legacy quantity projection is explicit and never renders binary noise as f
   assert.equal(legacyQuantityProjectionText(2), 'legacy-only 2');
   assert.equal(legacyQuantityProjectionText(0.30000000000000004), 'legacy dirty — exact tidak tersedia');
   assert.throws(() => legacyQuantityProjectionText(Number.NaN), /finite/);
+});
+
+test('formatDateId renders exact ISO dates in Indonesian day-first order without reparsing', () => {
+  assert.equal(formatDateId('2026-12-02'), '02/12/2026');
+  assert.equal(formatDateId('2026-12-02T04:32:41.123Z'), '02/12/2026');
+  assert.equal(formatDateId('bukan-tanggal'), 'bukan-tanggal');
 });

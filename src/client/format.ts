@@ -72,6 +72,11 @@ export function movementLocationLabel(fromName: string | null, toName: string | 
 export function signedQty(value: number): string {
   return value > 0 ? `+${value}` : String(value);
 }
+export function formatDateId(value: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(value)) return value;
+  return `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
+}
+
 export function formatDateTime(iso: string): string {
   return `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
 }

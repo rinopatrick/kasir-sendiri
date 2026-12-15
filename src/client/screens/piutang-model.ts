@@ -1,3 +1,4 @@
+import { rupiahAccountingMinor } from '../format.ts';
 import { workingLocationId } from '../locations.ts';
 import type { AuthMe, LocationRow } from '../types.ts';
 
@@ -115,6 +116,21 @@ export function bucketSummaryRows(digest: ReminderDigest): Array<{ key: Reminder
     { key: 'due_today', label: 'Jatuh tempo hari ini', count: digest.buckets.due_today.count, amountMinor: digest.buckets.due_today.amountMinor },
     { key: 'overdue', label: 'Overdue', count: digest.buckets.overdue.count, amountMinor: digest.buckets.overdue.amountMinor },
   ];
+}
+
+export function receivableOriginalAmountText(item: { originalAmountMinor: string | null; originalAmountUnknown: boolean }): string {
+  if (item.originalAmountUnknown || item.originalAmountMinor === null) return 'Nominal asli tidak diketahui';
+  return rupiahAccountingMinor(item.originalAmountMinor);
+}
+
+export function appendUniqueOpenItems<T extends { invoiceId: string }>(current: readonly T[], incoming: readonly T[]): T[] {
+  const seen = new Set(current.map((item) => item.invoiceId));
+  const appended = incoming.filter((item) => {
+    if (seen.has(item.invoiceId)) return false;
+    seen.add(item.invoiceId);
+    return true;
+  });
+  return [...current, ...appended];
 }
 
 export function followupDraftError(draft: FollowupDraft): string | null {

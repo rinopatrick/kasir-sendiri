@@ -206,6 +206,7 @@ node --test --test-concurrency=1 tests/receivable-reminders-em10.test.ts tests/a
 
 Verification lane:
 
+- `npm run verify`: FAIL — typecheck pass, lalu berhenti di `check:exact-money-static` dengan 6 violation EM-10; `npm test` tidak tercapai karena chaining `&&`
 - `npm run typecheck -- --pretty false`: PASS
 - `node --test tests/em10-migration-rehearsal-ops.test.ts`: 2/2 PASS
 - targeted EM-10 cluster command di atas: 13/13 PASS

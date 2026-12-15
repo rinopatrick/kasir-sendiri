@@ -428,6 +428,3 @@ Tidak ada deployment gate di workflow ini. CI hijau berarti static/unit/top-leve
 - Mengubah journal: posting rules/adapters menentukan semantic lines, tetapi `journal-service` tetap penjaga balance/dimensions/immutability.
 - Mengubah operational migration/backup: evidence dan drill adalah bagian fitur, bukan appendix. Perubahan CLI harus tetap fail-closed bila precondition artifact hilang atau tidak cocok.
 - Bila ragu apakah tabel boleh diupdate: cari trigger no-update/no-delete di migration file; bila immutable, desain reversal/correction/tombstone/event baru.
-
-
-

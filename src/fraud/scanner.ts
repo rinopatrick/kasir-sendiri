@@ -5,6 +5,8 @@ import { writeAuditEvent } from '../identity/audit.ts';
 import type { ValidatedFraudPolicy } from './policy.ts';
 import type { CoverageState, FraudFindingDraft, FraudSourceRef } from './types.ts';
 import { evaluateRefundRules } from './refund-rules.ts';
+import { isExactMoneyAuthorityActive } from '../db/exact-money-em9-cutover.ts';
+import { isExactMoneyEm10RetirementComplete } from '../db/exact-money-em10-retirement.ts';
 
 const GENERATION = 'unanchored-baseline';
 const SCAN_RULE_ID = 'core';
@@ -51,6 +53,14 @@ function movementQuantityUnitsOrNull(row: Row): bigint | null {
     return null;
   }
 }
+function cashSessionMoneyMinorUnits(row: Row, exactColumn: string, legacyColumn: string, label: string): bigint {
+  const exact = integerUnits(row[exactColumn]);
+  if (exact !== null) return exact;
+  return legacyMajorRupiahEvidenceToMoneyMinor(Number(row[legacyColumn]), label).units;
+}
+function cashSessionDifferenceMinorUnits(row: Row): bigint {
+  return cashSessionMoneyMinorUnits(row, 'difference_minor', 'difference', 'cash session difference');
+}
 function source(type: string, sourceId: string | number, role = 'primary'): FraudSourceRef {
   return { sourceType: type, sourceId: String(sourceId), sourceGeneration: GENERATION, sourceRole: role };
 }
@@ -78,7 +88,6 @@ interface Facts {
   saleMovementsMissingEvidence: Row[];
   movements: Row[];
   saleDocuments: Row[];
-  payments: Row[];
   audit: Row[];
   returnDocuments: Row[];
   returnLines: Row[];
@@ -88,8 +97,22 @@ interface Facts {
 }
 
 function readFacts(db: DatabaseSync): Facts {
-  const cashSessions = rows(db, 'SELECT * FROM cash_sessions ORDER BY id');
-  const saleLines = rows(db, `SELECT e.*, m.created_at AS movement_created_at, m.actor_id AS movement_actor_id,
+  const exactAuthority = isExactMoneyEm10RetirementComplete(db) || isExactMoneyAuthorityActive(db);
+  const cashMoneyColumns = exactAuthority
+    ? "opening_float_minor, expected_cash_minor, counted_cash_minor, difference_minor"
+    : "opening_float, expected_cash, counted_cash, difference";
+  const movementNumericColumns = exactAuthority
+    ? "qty_scaled, unit_cost_minor, unit_price_minor, discount_percent_scaled"
+    : "qty, unit_cost, unit_price, discount_percent";
+  const saleTotalColumn = exactAuthority ? "total_minor" : "total";
+
+  const cashSessions = rows(db,
+    `SELECT id, location_id, cashier_id, opened_at, closed_at, close_note, closed_by, device_id,
+      open_idempotency_key, close_idempotency_key, ${cashMoneyColumns}
+      FROM cash_sessions ORDER BY id`);
+  const saleLines = rows(db, `SELECT e.movement_id, e.sale_ref, e.item_id, e.qty_units,
+    e.list_unit_price_minor, e.unit_price_minor, e.discount_percent_units, e.unit_cost_minor,
+    m.created_at AS movement_created_at, m.actor_id AS movement_actor_id,
     sd.location_id AS sale_location_id, sd.actor_id AS sale_actor_id, sd.created_at AS sale_created_at
     FROM fraud_sale_line_evidence e
     JOIN movements m ON m.id = e.movement_id
@@ -98,21 +121,39 @@ function readFacts(db: DatabaseSync): Facts {
   const saleMovementsMissingEvidence = rows(db, `SELECT m.id, m.ref_id FROM movements m
     LEFT JOIN fraud_sale_line_evidence e ON e.movement_id = m.id
     WHERE m.type = 'sale' AND m.ref_id IS NOT NULL AND e.movement_id IS NULL ORDER BY m.id`);
-  const movements = rows(db, 'SELECT * FROM movements ORDER BY id');
-  const saleDocuments = rows(db, 'SELECT * FROM sale_documents ORDER BY rowid');
-  const payments = rows(db, 'SELECT * FROM payment_allocations ORDER BY id');
-  const audit = rows(db, 'SELECT * FROM audit_events ORDER BY id');
-  const returnDocuments = rows(db, 'SELECT * FROM sales_return_documents ORDER BY created_at, id');
-  const returnLines = rows(db, 'SELECT * FROM sales_return_lines ORDER BY return_id, line_no');
-  const refundAllocations = rows(db, 'SELECT * FROM refund_allocations ORDER BY created_at, id');
-  const refundClaims = rows(db, 'SELECT * FROM refund_repayment_claims ORDER BY created_at, id');
+  const movements = rows(db,
+    `SELECT id, type, item_id, from_loc, to_loc, ref_id, created_at, device_id, idempotency_key,
+      reversal_of, note, actor_id, ${movementNumericColumns}
+      FROM movements ORDER BY id`);
+  const saleDocuments = rows(db,
+    `SELECT ref_id, location_id, cash_session_id, actor_id, device_id, created_at, ${saleTotalColumn}
+      FROM sale_documents ORDER BY rowid`);
+  const audit = rows(db, `SELECT id, occurred_at, actor_user_id, actor_device_id, location_id, is_remote,
+    action, object_type, object_id, outcome, reason, before_json, after_json, payload_hash
+    FROM audit_events ORDER BY id`);
+  const returnDocuments = rows(db, `SELECT id, ref_id, receipt_mode, reference_sale_ref, location_id,
+    cash_session_id, actor_user_id, actor_device_id, reason_category, reason_note,
+    refund_total_minor, inventory_cost_total_minor, journal_id, approval_id, payload_hash,
+    idempotency_key, created_at
+    FROM sales_return_documents ORDER BY created_at, id`);
+  const returnLines = rows(db, `SELECT id, return_id, line_no, original_movement_id, item_id, qty_scaled,
+    refund_minor, cost_reversal_minor, condition, inventory_movement_id, inspection_note
+    FROM sales_return_lines ORDER BY return_id, line_no`);
+  const refundAllocations = rows(db, `SELECT id, return_id, allocation_no, original_payment_allocation_id,
+    channel_code, bank_id, amount_minor, custody_snapshot, affects_cash_drawer_snapshot,
+    settlement_kind, cash_session_id, journal_id, idempotency_key, created_at
+    FROM refund_allocations ORDER BY created_at, id`);
+  const refundClaims = rows(db, `SELECT id, refund_allocation_id, return_id, status, amount_minor,
+    verification_method, verification_reference, verification_reason, verified_by_user_id, verified_at,
+    verification_journal_id, cancelled_by_user_id, cancelled_at, cancellation_reason, created_at, updated_at
+    FROM refund_repayment_claims ORDER BY created_at, id`);
   const highwaterRow = one(db, `SELECT
     COALESCE((SELECT MAX(id) FROM audit_events), 0) AS audit,
     COALESCE((SELECT MAX(id) FROM movements), 0) AS movement,
     COALESCE((SELECT MAX(id) FROM payment_allocations), 0) AS payment,
     COALESCE((SELECT MAX(id) FROM cash_sessions), 0) AS cashSession`) ?? { audit: 0n, movement: 0n, payment: 0n, cashSession: 0n };
   return {
-    cashSessions, saleLines, saleMovementsMissingEvidence, movements, saleDocuments, payments, audit,
+    cashSessions, saleLines, saleMovementsMissingEvidence, movements, saleDocuments, audit,
     returnDocuments, returnLines, refundAllocations, refundClaims,
     highwater: { audit: id(highwaterRow.audit), movement: id(highwaterRow.movement), payment: id(highwaterRow.payment), cashSession: id(highwaterRow.cashSession) },
   };
@@ -124,10 +165,10 @@ function evaluateAf01(facts: Facts, policy: ValidatedFraudPolicy, now: string): 
   const out: FraudFindingDraft[] = [];
   const closed = facts.cashSessions.filter((row) => row.closed_at !== null);
   for (const session of closed) {
-    const difference = legacyMajorRupiahEvidenceToMoneyMinor(Number(session.difference), 'cash session difference').units;
+    const difference = cashSessionDifferenceMinorUnits(session);
     if (difference === 0n) continue;
     const magnitude = abs(difference);
-    const expected = legacyMajorRupiahEvidenceToMoneyMinor(Number(session.expected_cash), 'cash session expected cash').units;
+    const expected = cashSessionMoneyMinorUnits(session, 'expected_cash_minor', 'expected_cash', 'cash session expected cash');
     const percentTriggered = expected > 0n && magnitude * 100000000n >= config.warningPercent.units * expected;
     const severity = magnitude >= config.criticalMoney.units ? 'critical' : magnitude >= config.warningMoney.units || percentTriggered ? 'warning' : null;
     if (severity === null) continue;
@@ -147,9 +188,9 @@ function evaluateAf01(facts: Facts, policy: ValidatedFraudPolicy, now: string): 
 
   const groups = new Map<string, Row[]>();
   for (const session of closed) {
-    const difference = Number(session.difference);
-    if (!Number.isFinite(difference) || difference === 0) continue;
-    const key = `${text(session.cashier_id)}|${id(session.location_id)}|${difference > 0 ? 'pos' : 'neg'}`;
+    const difference = cashSessionDifferenceMinorUnits(session);
+    if (difference === 0n) continue;
+    const key = `${text(session.cashier_id)}|${id(session.location_id)}|${difference > 0n ? 'pos' : 'neg'}`;
     groups.set(key, [...(groups.get(key) ?? []), session]);
   }
   for (const [key, group] of groups) {
@@ -163,7 +204,7 @@ function evaluateAf01(facts: Facts, policy: ValidatedFraudPolicy, now: string): 
       const beforeLatest = group.filter((row) => row !== latest && end - timeMs(row.closed_at) <= config.repeatedWindowHours * 3600000 && timeMs(row.closed_at) <= end);
       if (beforeLatest.length >= config.repeatedSessionCount && priorEnd !== end) continue;
       let signedScaled = 0n;
-      for (const row of window) signedScaled += legacyMajorRupiahEvidenceToMoneyMinor(Number(row.difference), 'cash session difference').units;
+      for (const row of window) signedScaled += cashSessionDifferenceMinorUnits(row);
       if (abs(signedScaled) < config.repeatedSignedSumMoney.units) continue;
       const [cashier, locationText, sign] = key.split('|');
       out.push(draft({
@@ -548,10 +589,10 @@ function evaluateAf06(facts: Facts, policy: ValidatedFraudPolicy): FraudFindingD
     }
   }
   for (const session of facts.cashSessions.filter((row) => row.closed_at !== null)) {
-    const expected = Number(session.expected_cash);
-    const counted = Number(session.counted_cash);
-    const difference = Number(session.difference);
-    if (!Number.isFinite(expected) || !Number.isFinite(counted) || !Number.isFinite(difference) || Math.abs((counted - expected) - difference) > 0.000001) {
+    const expected = cashSessionMoneyMinorUnits(session, 'expected_cash_minor', 'expected_cash', 'cash session expected cash');
+    const counted = cashSessionMoneyMinorUnits(session, 'counted_cash_minor', 'counted_cash', 'cash session counted cash');
+    const difference = cashSessionDifferenceMinorUnits(session);
+    if (counted - expected !== difference) {
       const at = text(session.closed_at);
       out.push(draft({
         ruleId: 'af06.cash_session_closure_inconsistent', ruleVersion: 1, severity: 'critical', scopeLocationId: id(session.location_id), scopeActorUserId: text(session.cashier_id),

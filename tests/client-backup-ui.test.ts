@@ -71,6 +71,24 @@ test('backup client API uses exact local-only operator routes and CSRF for mutat
   }
 });
 
+test('drill outcome honors the backend status contract and surfaces the exact failure reason', async () => {
+  const { backupVerificationOutcomeMessage, backupVerificationOutcomeTone } = await import('../src/client/screens/admin/backup-model.ts');
+  const passingDrill = { backupId: 'backup-1', drillRunId: 'drill-1', status: 'pass' as const, failureReason: null };
+  assert.equal(
+    backupVerificationOutcomeMessage(passingDrill),
+    'Uji restore file non-produksi lulus. Tidak ada data produksi yang diganti.',
+  );
+  assert.equal(backupVerificationOutcomeTone(passingDrill), 'success');
+
+  const reason = 'encrypted payload hash, byte size, or protection metadata mismatch';
+  const failingDrill = { backupId: 'backup-1', drillRunId: 'drill-2', status: 'fail' as const, failureReason: reason };
+  assert.equal(
+    backupVerificationOutcomeMessage(failingDrill),
+    `Uji restore file non-produksi gagal. Alasan: ${reason}. Tidak ada data produksi yang diganti.`,
+  );
+  assert.equal(backupVerificationOutcomeTone(failingDrill), 'error');
+});
+
 test('backup copy destination validation accepts only non-empty explicit local absolute paths', async () => {
   const { backupCopyDestinationError } = await import('../src/client/screens/admin/backup-model.ts');
   assert.equal(backupCopyDestinationError(''), 'Folder tujuan salinan wajib diisi.');

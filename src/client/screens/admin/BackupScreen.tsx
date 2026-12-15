@@ -13,13 +13,9 @@ import {
 import { hasPermission, humanizeApiError } from '../../auth.ts';
 import { formatDateTime } from '../../format.ts';
 import type { AuthMe } from '../../types.ts';
-import { backupCopyDestinationError, backupManualBlockerMessage, backupManualReadiness, backupPlaintextCopyBlockerMessage, backupVerificationMessage, formatBackupBytes } from './backup-model.ts';
+import { backupCopyDestinationError, backupManualBlockerMessage, backupManualReadiness, backupPlaintextCopyBlockerMessage, backupVerificationOutcomeMessage, backupVerificationOutcomeTone, formatBackupBytes } from './backup-model.ts';
 
 type BusyAction = 'load' | 'create' | `verify:${string}` | `copy:${string}` | `verify-copy:${string}` | `drill:${string}` | null;
-
-function verificationLabel(verification: BackupVerificationRecord): string {
-  return backupVerificationMessage(verification.copyId ? 'copy' : verification.kind === 'snapshot' ? 'snapshot' : 'drill', verification.result);
-}
 
 function BackupCopies({ backup, me, busyAction, onVerifyCopy }: {
   backup: BackupInventoryRecord;
@@ -85,7 +81,7 @@ export function BackupScreen({ me }: { me: AuthMe }) {
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState<BusyAction>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ message: string; tone: 'success' | 'error' } | null>(null);
   const [copyRoots, setCopyRoots] = useState<Record<string, string>>({});
   const [copyErrors, setCopyErrors] = useState<Record<string, string>>({});
   const generationRef = useRef(0);
@@ -119,7 +115,9 @@ export function BackupScreen({ me }: { me: AuthMe }) {
     setNotice(null);
     try {
       const result = await mutation();
-      setNotice(result.verification === undefined ? 'Aksi backup selesai dan evidence audit dicatat server.' : verificationLabel(result.verification));
+      setNotice(result.verification === undefined
+        ? { message: 'Aksi backup selesai dan evidence audit dicatat server.', tone: 'success' }
+        : { message: backupVerificationOutcomeMessage(result.verification), tone: backupVerificationOutcomeTone(result.verification) });
       await load();
     } catch (mutationError) {
       setError(humanizeApiError(mutationError, fallback));
@@ -166,7 +164,7 @@ export function BackupScreen({ me }: { me: AuthMe }) {
       </button>}
       <button type="button" className="secondary-action" disabled={busyAction !== null || loading} onClick={() => void load()}>Muat ulang</button>
     </div>
-    {notice && <p className="success-banner" role="status">{notice}</p>}
+    {notice && <p className={notice.tone === 'error' ? 'error-banner' : 'success-banner'} role={notice.tone === 'error' ? 'alert' : 'status'}>{notice.message}</p>}
     {error && <p className="error-banner" role="alert">{error}</p>}
     {loading && <p className="loading" role="status">Memuat inventaris backup…</p>}
     {!loading && backups.length === 0 && error === null && <p className="empty-state">Belum ada backup manual. Buat backup pertama hanya setelah media lokal yang aman tersedia.</p>}

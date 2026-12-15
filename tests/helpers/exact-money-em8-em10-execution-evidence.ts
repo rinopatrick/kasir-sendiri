@@ -6,6 +6,7 @@ import { seedEm7CanonicalExecutionEvidence } from './exact-money-em7-execution-e
 import type { ExactMoneyArtifactReference } from '../../src/db/exact-money-precondition-artifacts.ts';
 import type { ExactMoneyCoreExecutionArtifacts } from '../../src/db/exact-money-em8-precondition-artifacts.ts';
 import { writePassingExactMoneyDrillEvidence } from './exact-money-drill-evidence.ts';
+import { checksumExactMoneyRows } from '../../src/lib/exact-money-semantic-snapshot.ts';
 
 export interface CanonicalSeedOptions {
   readonly installationId: string;
@@ -15,6 +16,36 @@ export interface CanonicalSeedOptions {
   readonly actor: string;
   readonly process: string;
   readonly extraArtifacts?: Record<string, string>;
+}
+
+function streamingDigestFixture(db: DatabaseSync, kind: string) {
+  const sqlByKind: Record<string, string> = {
+    active_policy_rules_export: 'SELECT * FROM auth_policy_rules WHERE active=1 ORDER BY rowid',
+    pending_approvals_export: "SELECT * FROM approvals WHERE status='pending' ORDER BY rowid",
+    customer_credit_export_review: 'SELECT * FROM customer_credit_policies ORDER BY rowid',
+    audit_export_archive: 'SELECT * FROM audit_events ORDER BY rowid',
+    migration_report_archive: 'SELECT * FROM exact_money_migration_reports ORDER BY rowid',
+  };
+  const sql = sqlByKind[kind];
+  if (sql === undefined) return {};
+  const statement = db.prepare(sql);
+  statement.setReadBigInts(true);
+  const digest = checksumExactMoneyRows(`kasir-sendiri/exact-money-evidence-export/v1\0${kind}\0`, statement.iterate());
+  return {
+    rowHash: digest.checksum,
+    exportMode: 'streaming-row-digest',
+    rowsMaterialized: false,
+    rowDigest: {
+      formatVersion: 1,
+      algorithm: 'sqlite-canonical-row-sha256-chain',
+      ordering: 'rowid',
+      valueEncoding: 'sqlite-exact-canonical-row-v1',
+      rowCount: digest.rowCount,
+      checksum: digest.checksum,
+      canonicalBytes: digest.canonicalBytes,
+      maxRowBytes: digest.maxRowBytes,
+    },
+  };
 }
 
 function rewrite(reference: ExactMoneyArtifactReference, schemaVersion: number, backupId: string): ExactMoneyArtifactReference {
@@ -55,6 +86,7 @@ export function seedCanonicalExecutionEvidence(db: DatabaseSync, options: Canoni
           archiveComplete: true,
           guardPassed: true,
           finalizedAt: template.createdAt,
+          ...streamingDigestFixture(db, kind),
         },
       };
       const bytes = `${JSON.stringify(artifact, null, 2)}\n`;

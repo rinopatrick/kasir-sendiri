@@ -375,7 +375,7 @@ export function buildRealisticPremigrationDataset(input: {
     supplementFraudHistory(db, owner);
     supplementCreditPolicyEvidence(db, owner);
     reconciledClosedCashSessions = reconcileClosedCashSessions(db);
-    customerCreditPolicyRows = pruneInheritedCreditPolicies(db, input.customerCreditPolicyKeepCount === undefined ? 12 : input.customerCreditPolicyKeepCount);
+    customerCreditPolicyRows = pruneInheritedCreditPolicies(db, input.customerCreditPolicyKeepCount === undefined ? null : input.customerCreditPolicyKeepCount);
     db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run(input.installationId ?? 'em10-rehearsal-installation');
   } finally {
     db.close();

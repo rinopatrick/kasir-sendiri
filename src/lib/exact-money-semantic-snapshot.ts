@@ -28,25 +28,35 @@ function canonicalDatabaseValue(value: unknown): string {
   throw new Error(`semantic snapshot database value is not canonically serializable: ${typeof value}`);
 }
 
-function canonicalDatabaseRow(row: Record<string, unknown>): string {
+export function canonicalExactMoneyDatabaseRow(row: Record<string, unknown>): string {
   const entries = Object.entries(row);
   entries.sort(([first], [second]) => (first < second ? -1 : first > second ? 1 : 0));
   return `{${entries.map(([key, value]) => `${JSON.stringify(key)}:${canonicalDatabaseValue(value)}`).join(',')}}`;
 }
 
-function checksumRows(table: string, rows: Iterable<unknown>): { rowCount: number; checksum: string } {
+export interface ExactMoneyRowChecksum {
+  readonly rowCount: number;
+  readonly checksum: string;
+  readonly canonicalBytes: number;
+  readonly maxRowBytes: number;
+}
+
+export function checksumExactMoneyRows(domain: string, rows: Iterable<unknown>): ExactMoneyRowChecksum {
   const hash = createHash('sha256');
-  hash.update('kasir-sendiri/exact-money-semantic-table/v1\0', 'utf8');
-  hash.update(table, 'utf8');
-  hash.update('\0', 'utf8');
+  hash.update(domain, 'utf8');
   let rowCount = 0;
+  let canonicalBytes = 0;
+  let maxRowBytes = 0;
   for (const row of rows) {
     rowCount += 1;
-    const canonicalRow = canonicalDatabaseRow(row as Record<string, unknown>);
+    const canonicalRow = canonicalExactMoneyDatabaseRow(row as Record<string, unknown>);
+    const rowBytes = Buffer.byteLength(canonicalRow, 'utf8');
+    canonicalBytes += rowBytes;
+    maxRowBytes = Math.max(maxRowBytes, rowBytes);
     const rowDigest = createHash('sha256').update(canonicalRow, 'utf8').digest();
     hash.update(rowDigest);
   }
-  return { rowCount, checksum: hash.digest('hex') };
+  return { rowCount, checksum: hash.digest('hex'), canonicalBytes, maxRowBytes };
 }
 
 export interface ExactMoneySemanticSnapshot {
@@ -63,7 +73,8 @@ export function buildExactMoneySemanticSnapshot(db: DatabaseSync): ExactMoneySem
   for (const table of EXACT_MONEY_SEMANTIC_TABLES) {
     const statement = db.prepare(`SELECT * FROM ${table} ORDER BY rowid`);
     statement.setReadBigInts(true);
-    tables[table] = checksumRows(table, statement.iterate());
+    const streamed = checksumExactMoneyRows(`kasir-sendiri/exact-money-semantic-table/v1\0${table}\0`, statement.iterate());
+    tables[table] = { rowCount: streamed.rowCount, checksum: streamed.checksum };
   }
   const core = { formatVersion: 2 as const, schemaVersion, appVersion: applicationVersion(), tables };
   return { ...core, checksum: createHash('sha256').update(canonicalJson(core),'utf8').digest('hex') };

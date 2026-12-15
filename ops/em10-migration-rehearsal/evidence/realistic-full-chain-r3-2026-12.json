@@ -1,0 +1,783 @@
+{
+  "generatedAt": "2026-12-15T09:04:14.368Z",
+  "status": "pass",
+  "root": "C:\\tmp\\em10-r3-lane",
+  "dataset": {
+    "dbPath": "C:\\tmp\\em10-r3-lane\\production.sqlite",
+    "schemaVersion": 24,
+    "owner": {
+      "userId": "usr_8b12dfaa-c114-40c6-801c-ba94105963c7",
+      "deviceId": "dev_504d1b65-3078-452c-8dfa-89ca4ad4131a",
+      "sessionId": "ses_a7a87a93-0c9f-4e2a-b060-42e4eff1e352"
+    },
+    "seed": {
+      "profile": {
+        "seed": 20261215,
+        "items": 400,
+        "customers": 120,
+        "sales": 3000,
+        "days": 45,
+        "startDate": "2025-12-01",
+        "locations": 3,
+        "creditSaleModulo": 8,
+        "opnameSessions": 3,
+        "opnameLinesPerSession": 25,
+        "transferPairs": 120
+      },
+      "counts": {
+        "items": 400,
+        "customers": 120,
+        "cashSessions": 135,
+        "saleDocuments": 3000,
+        "saleMovements": 4245,
+        "movements": 5760,
+        "paymentAllocations": 3000,
+        "receivableDocuments": 375,
+        "receivablePayments": 225,
+        "journalEntries": 3303,
+        "journalLines": 16293,
+        "stockOpnameSessions": 3,
+        "stockOpnameLines": 75,
+        "inventoryAdjustments": 75
+      },
+      "ids": {
+        "benchmarkItemId": 200,
+        "benchmarkCustomerId": "cust_scale_0001",
+        "benchmarkLocationId": 1
+      },
+      "datasetHash": "8816e67728d90c5956ec406ae48136e3831ca8b43d1d73ba9123bd73805b4d4d",
+      "startedAt": "2026-12-15T09:04:10.621Z",
+      "finishedAt": "2026-12-15T09:04:12.820Z",
+      "seedMs": 2199.349
+    },
+    "supplementalCounts": {
+      "salesReturnDocuments": 1,
+      "salesReturnLines": 1,
+      "refundAllocations": 1,
+      "reminderDeliveries": 1,
+      "reminderOutboxItems": 1,
+      "fraudScanRuns": 1,
+      "fraudFindings": 1,
+      "reconciledClosedCashSessions": 132,
+      "customerCreditPolicyRows": 120
+    },
+    "baseDatasetHash": "8816e67728d90c5956ec406ae48136e3831ca8b43d1d73ba9123bd73805b4d4d",
+    "finalDatasetHash": "e49949c62241074ae264f1456fed178786ba9a09b6bee8c118dbcd802a50dd6f",
+    "supplementalDatasetHash": "8952f4e14f38e24015a1f527a54858aa78b6ef61e2fb6398650e05d93362f598",
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0,
+    "databaseBytes": 11730944,
+    "buildMs": 3977.318
+  },
+  "window": {
+    "id": "EM10-R2-20261215090414",
+    "startedAt": "2026-12-15T08:59:14.367Z",
+    "endsAt": "2026-12-15T17:04:14.367Z"
+  },
+  "totals": {
+    "wallClockMs": 691963.436,
+    "stepMs": 682890.457,
+    "evidenceMs": 671144.231,
+    "migrationMs": 11746.226,
+    "quietObservationFloorMs": 600000,
+    "measuredVariableMs": 82890.457
+  },
+  "counts": {
+    "saleDocuments": 3000,
+    "movements": 5760,
+    "journalLines": 16293,
+    "semanticRows": 0
+  },
+  "steps": [
+    {
+      "name": "evidence-em6",
+      "kind": "evidence",
+      "slice": "em6",
+      "startedAt": "2026-12-15T09:04:14.370Z",
+      "durationMs": 125281.618,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 24,
+      "schemaAfter": 24,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\01-evidence-em6.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\01-evidence-em6.stderr.txt",
+      "output": {
+        "status": "pass",
+        "backupId": "ca4d1ec7-de3a-4a28-aca4-5037444f64f0",
+        "restoreDrillVerificationId": 1,
+        "artifacts": {
+          "semanticSnapshot": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em6\\semantic_snapshot.json",
+            "sha256": "afe1fe8475dfbbe36c6d1834ab0ade2aacf41bc1c604246b844f43eece7dc4dd"
+          },
+          "maintenanceWindowAttestation": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em6\\maintenance_window_attestation.json",
+            "sha256": "d26781c8e96e27bd04c4cb4c1acfba78490094430e3d6fd000420fa5f827d347"
+          },
+          "stoppedProcessList": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em6\\stopped_process_list.json",
+            "sha256": "4d42c44c09e3c77ddeb9cd1c9d1f642305ae497cf44c896b6c97e76385aa5de1"
+          },
+          "twoProcessWriterRehearsal": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em6\\two_process_writer_rehearsal.json",
+            "sha256": "09c693a2e69f3cec8f1e1c407c96c33a730ba2f1469f5ee72a092180a772b65f"
+          },
+          "continuityProcedure": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em6\\continuity_procedure.json",
+            "sha256": "78fbcd49efdb796d5deb1e63d9ec8d19f4de82e3f828f457c96abe3eefdc638a"
+          },
+          "ownerDowntimeAcceptance": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em6\\owner_downtime_acceptance.json",
+            "sha256": "09f691002b92fe6a41e0c08485e541347c5c8c69ab96bc79785079baf8ae5ffd"
+          },
+          "serialIntegrationLock": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em6\\serial_integration_lock.json",
+            "sha256": "a191c2471d196c4e739e9460ea2e75e0afc615cd2d58f7a1594c8561a5256de1"
+          }
+        }
+      },
+      "artifactSha256": {
+        "semanticSnapshot": "afe1fe8475dfbbe36c6d1834ab0ade2aacf41bc1c604246b844f43eece7dc4dd",
+        "maintenanceWindowAttestation": "d26781c8e96e27bd04c4cb4c1acfba78490094430e3d6fd000420fa5f827d347",
+        "stoppedProcessList": "4d42c44c09e3c77ddeb9cd1c9d1f642305ae497cf44c896b6c97e76385aa5de1",
+        "twoProcessWriterRehearsal": "09c693a2e69f3cec8f1e1c407c96c33a730ba2f1469f5ee72a092180a772b65f",
+        "continuityProcedure": "78fbcd49efdb796d5deb1e63d9ec8d19f4de82e3f828f457c96abe3eefdc638a",
+        "ownerDowntimeAcceptance": "09f691002b92fe6a41e0c08485e541347c5c8c69ab96bc79785079baf8ae5ffd",
+        "serialIntegrationLock": "a191c2471d196c4e739e9460ea2e75e0afc615cd2d58f7a1594c8561a5256de1"
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "em6-migrate",
+      "kind": "migration",
+      "startedAt": "2026-12-15T09:06:19.665Z",
+      "durationMs": 2452.965,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 24,
+      "schemaAfter": 901,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\02-em6-migrate.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\02-em6-migrate.stderr.txt",
+      "output": {
+        "status": "pass",
+        "schemaVersion": 901,
+        "step": "em6-migrate",
+        "reportHash": "ed85ed326e5f12b56e52cb968e75e9939434c5ed30f5783b8580691a178a458c",
+        "reportStatus": "pass",
+        "foreignKeyCheckPassed": true,
+        "rejectedRows": 0
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "evidence-em7",
+      "kind": "evidence",
+      "slice": "em7",
+      "startedAt": "2026-12-15T09:06:22.127Z",
+      "durationMs": 126335.949,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 901,
+      "schemaAfter": 901,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\03-evidence-em7.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\03-evidence-em7.stderr.txt",
+      "output": {
+        "status": "pass",
+        "backupId": "95534945-f697-4278-a9c5-cd948d8f8dde",
+        "restoreDrillVerificationId": 2,
+        "artifacts": {
+          "semanticSnapshot": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em7\\semantic_snapshot.json",
+            "sha256": "a6d7967ae5fcb0b3ff3b064e98cc4bcde0873762324269c92bad37523de0a5d5"
+          },
+          "maintenanceWindowAttestation": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em7\\maintenance_window_attestation.json",
+            "sha256": "9f44673017c0243a404d5b162486d723477698f0ddce62e86739d3e0e9e3cf3a"
+          },
+          "stoppedProcessList": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em7\\stopped_process_list.json",
+            "sha256": "248ed3b298f4a0fdda4893e0ebf20b7763208f97475200d9f28fde6a5c22109b"
+          },
+          "twoProcessWriterRehearsal": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em7\\two_process_writer_rehearsal.json",
+            "sha256": "01d529f94d6121ae73cb12a6e5418affc6f9c542d97e497e2b39ad9fd4d41d86"
+          },
+          "continuityProcedure": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em7\\continuity_procedure.json",
+            "sha256": "0fc93b9ad3dc00141d903ce7f43bb9111a3833b751391b56485a47ed55a6c74c"
+          },
+          "ownerDowntimeAcceptance": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em7\\owner_downtime_acceptance.json",
+            "sha256": "6d65baf064da8f1eb5d6ec3beb93a86f577bf671c02572f860f45aeb2cdcc343"
+          },
+          "serialIntegrationLock": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em7\\serial_integration_lock.json",
+            "sha256": "0926b5f12588d039862cd68665120f3dcd82667eb79158cc8eab1e25e3950bac"
+          }
+        }
+      },
+      "artifactSha256": {
+        "semanticSnapshot": "a6d7967ae5fcb0b3ff3b064e98cc4bcde0873762324269c92bad37523de0a5d5",
+        "maintenanceWindowAttestation": "9f44673017c0243a404d5b162486d723477698f0ddce62e86739d3e0e9e3cf3a",
+        "stoppedProcessList": "248ed3b298f4a0fdda4893e0ebf20b7763208f97475200d9f28fde6a5c22109b",
+        "twoProcessWriterRehearsal": "01d529f94d6121ae73cb12a6e5418affc6f9c542d97e497e2b39ad9fd4d41d86",
+        "continuityProcedure": "0fc93b9ad3dc00141d903ce7f43bb9111a3833b751391b56485a47ed55a6c74c",
+        "ownerDowntimeAcceptance": "6d65baf064da8f1eb5d6ec3beb93a86f577bf671c02572f860f45aeb2cdcc343",
+        "serialIntegrationLock": "0926b5f12588d039862cd68665120f3dcd82667eb79158cc8eab1e25e3950bac"
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "em7-migrate",
+      "kind": "migration",
+      "startedAt": "2026-12-15T09:08:28.483Z",
+      "durationMs": 3460.499,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 901,
+      "schemaAfter": 902,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\04-em7-migrate.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\04-em7-migrate.stderr.txt",
+      "output": {
+        "status": "pass",
+        "schemaVersion": 902,
+        "step": "em7-migrate",
+        "reportHash": "4a085d581b2af65952ec4a5336c3be0edd42a8b06044d21cb56f0a21696ff6a0",
+        "reportStatus": "pass",
+        "foreignKeyCheckPassed": true,
+        "rejectedRows": 0
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "evidence-em8",
+      "kind": "evidence",
+      "slice": "em8",
+      "startedAt": "2026-12-15T09:08:31.966Z",
+      "durationMs": 125476.311,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 902,
+      "schemaAfter": 902,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\05-evidence-em8.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\05-evidence-em8.stderr.txt",
+      "output": {
+        "status": "pass",
+        "backupId": "8bd7d87c-8760-42aa-aa2a-34392fab0f62",
+        "restoreDrillVerificationId": 3,
+        "artifacts": {
+          "semanticSnapshot": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\semantic_snapshot.json",
+            "sha256": "e194e0ab9024a7f0e626fe04bb94bc15de8c41c30050f3650c4113fe2b1bf3af"
+          },
+          "maintenanceWindowAttestation": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\maintenance_window_attestation.json",
+            "sha256": "78e2ba906631d86c858e859284c23579f18a7a4f34f4e4ff587e37b2829b27a8"
+          },
+          "stoppedProcessList": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\stopped_process_list.json",
+            "sha256": "c463a2e3c9a985174d4728a41a60f310a19c670f3c3a90f0e83cd5989ef62f8d"
+          },
+          "twoProcessWriterRehearsal": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\two_process_writer_rehearsal.json",
+            "sha256": "6488e256528c49f24f6d911f0dd5189deeafb58f02f7b4c386642fca6f01d144"
+          },
+          "continuityProcedure": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\continuity_procedure.json",
+            "sha256": "00e215805473ad73304114df036501cb3f814dad3df32883ac3159192227732b"
+          },
+          "ownerDowntimeAcceptance": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\owner_downtime_acceptance.json",
+            "sha256": "fa8f938323e9cd9bf039f08050cd0271e00fa68154fa35245a676ed9f0bdf192"
+          },
+          "serialIntegrationLock": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\serial_integration_lock.json",
+            "sha256": "24884e93079ac617b43723e8d29a0300a1a10871234e7a96b6971b52e1c9c6f6"
+          },
+          "activePolicyRulesExport": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\active_policy_rules_export.json",
+            "sha256": "3d3e0315184f6f9bdc75e20406a03a5c21958c354fa68ccb4a1fa01cea49c50d"
+          },
+          "pendingApprovalsExport": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\pending_approvals_export.json",
+            "sha256": "b707634576eb795230f10397c892aec2cc6377ed1ff07541a1d0e995bb41bf56"
+          },
+          "customerCreditExportReview": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\customer_credit_export_review.json",
+            "sha256": "0bbec7c7eaa864931e50cc55705a127df4143346421cf8461fe795fe0db5a4a5"
+          },
+          "customerCreditDigitPreservationCertification": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em8\\customer_credit_digit_preservation_certification.json",
+            "sha256": "d08e912e306d9684c529292eed3469d0e43b58ae2deb207f447a52a394329a8d"
+          }
+        }
+      },
+      "artifactSha256": {
+        "semanticSnapshot": "e194e0ab9024a7f0e626fe04bb94bc15de8c41c30050f3650c4113fe2b1bf3af",
+        "maintenanceWindowAttestation": "78e2ba906631d86c858e859284c23579f18a7a4f34f4e4ff587e37b2829b27a8",
+        "stoppedProcessList": "c463a2e3c9a985174d4728a41a60f310a19c670f3c3a90f0e83cd5989ef62f8d",
+        "twoProcessWriterRehearsal": "6488e256528c49f24f6d911f0dd5189deeafb58f02f7b4c386642fca6f01d144",
+        "continuityProcedure": "00e215805473ad73304114df036501cb3f814dad3df32883ac3159192227732b",
+        "ownerDowntimeAcceptance": "fa8f938323e9cd9bf039f08050cd0271e00fa68154fa35245a676ed9f0bdf192",
+        "serialIntegrationLock": "24884e93079ac617b43723e8d29a0300a1a10871234e7a96b6971b52e1c9c6f6",
+        "activePolicyRulesExport": "3d3e0315184f6f9bdc75e20406a03a5c21958c354fa68ccb4a1fa01cea49c50d",
+        "pendingApprovalsExport": "b707634576eb795230f10397c892aec2cc6377ed1ff07541a1d0e995bb41bf56",
+        "customerCreditExportReview": "0bbec7c7eaa864931e50cc55705a127df4143346421cf8461fe795fe0db5a4a5",
+        "customerCreditDigitPreservationCertification": "d08e912e306d9684c529292eed3469d0e43b58ae2deb207f447a52a394329a8d"
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "em8-migrate",
+      "kind": "migration",
+      "startedAt": "2026-12-15T09:10:37.463Z",
+      "durationMs": 1506.96,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 902,
+      "schemaAfter": 903,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\06-em8-migrate.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\06-em8-migrate.stderr.txt",
+      "output": {
+        "status": "pass",
+        "schemaVersion": 903,
+        "step": "em8-migrate",
+        "reportHash": "76c80a8f06401277de1877c0cf17911015d6052b706bd00b09941fdb9694fdc9",
+        "reportStatus": "pass",
+        "foreignKeyCheckPassed": true,
+        "rejectedRows": 0
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "em9-control-ddl",
+      "kind": "migration",
+      "startedAt": "2026-12-15T09:10:38.979Z",
+      "durationMs": 480.5,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 903,
+      "schemaAfter": 904,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\07-em9-control-ddl.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\07-em9-control-ddl.stderr.txt",
+      "output": {
+        "status": "pass",
+        "schemaVersion": 904,
+        "step": "em9-control-ddl",
+        "actor": "usr_8b12dfaa-c114-40c6-801c-ba94105963c7",
+        "controlState": "em9-dormant-created"
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "evidence-em9",
+      "kind": "evidence",
+      "slice": "em9",
+      "startedAt": "2026-12-15T09:10:39.468Z",
+      "durationMs": 144617.274,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 904,
+      "schemaAfter": 904,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\08-evidence-em9.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\08-evidence-em9.stderr.txt",
+      "output": {
+        "status": "pass",
+        "backupId": "2ea5544e-3509-4ce0-bf8a-497527f9b795",
+        "restoreDrillVerificationId": 4,
+        "artifacts": {
+          "semanticSnapshot": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em9\\semantic_snapshot.json",
+            "sha256": "310118899382d1ffe6c406d46441a504c143c03475d7c8b8e0a144b4f4df3f46"
+          },
+          "maintenanceWindowAttestation": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em9\\maintenance_window_attestation.json",
+            "sha256": "ae87172976b2bbd864514c7c91f6a129fbd4f7252c28a8e64d93d287d7a98d08"
+          },
+          "stoppedProcessList": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em9\\stopped_process_list.json",
+            "sha256": "161b42ae21abad402ce5ce4b475e8b7261fa09f5c8e1eabf826d5191d562cc58"
+          },
+          "twoProcessWriterRehearsal": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em9\\two_process_writer_rehearsal.json",
+            "sha256": "f3fb3be9a00f6f4bcf3a7134cbef0d1f098dacb40d888163e7a7496b347ac084"
+          },
+          "continuityProcedure": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em9\\continuity_procedure.json",
+            "sha256": "ce821576e7682d65575df4e2719e73a60e51c3d17f57fb1fe0ade23a33fcd6ce"
+          },
+          "ownerDowntimeAcceptance": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em9\\owner_downtime_acceptance.json",
+            "sha256": "994ce4c7f488be40e63ec2b509b0a898a03db0becb2aa98cb9d79c7ff0266892"
+          },
+          "serialIntegrationLock": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em9\\serial_integration_lock.json",
+            "sha256": "57b03d5663e2cf11ea1336e2a6d3f69c0a9589b6029236c20f68ba7ec37ca7e2"
+          },
+          "drillEvidenceBundle": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em9\\exact_money_drill_evidence_bundle.json",
+            "sha256": "8eaf49dfb01f3d7d1485bdb4cda08e6f84f2f15e3d0b754653382c43ff4442f4"
+          }
+        }
+      },
+      "artifactSha256": {
+        "semanticSnapshot": "310118899382d1ffe6c406d46441a504c143c03475d7c8b8e0a144b4f4df3f46",
+        "maintenanceWindowAttestation": "ae87172976b2bbd864514c7c91f6a129fbd4f7252c28a8e64d93d287d7a98d08",
+        "stoppedProcessList": "161b42ae21abad402ce5ce4b475e8b7261fa09f5c8e1eabf826d5191d562cc58",
+        "twoProcessWriterRehearsal": "f3fb3be9a00f6f4bcf3a7134cbef0d1f098dacb40d888163e7a7496b347ac084",
+        "continuityProcedure": "ce821576e7682d65575df4e2719e73a60e51c3d17f57fb1fe0ade23a33fcd6ce",
+        "ownerDowntimeAcceptance": "994ce4c7f488be40e63ec2b509b0a898a03db0becb2aa98cb9d79c7ff0266892",
+        "serialIntegrationLock": "57b03d5663e2cf11ea1336e2a6d3f69c0a9589b6029236c20f68ba7ec37ca7e2",
+        "drillEvidenceBundle": "8eaf49dfb01f3d7d1485bdb4cda08e6f84f2f15e3d0b754653382c43ff4442f4"
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "em9-activate",
+      "kind": "migration",
+      "startedAt": "2026-12-15T09:13:04.106Z",
+      "durationMs": 1246.54,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 904,
+      "schemaAfter": 904,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\09-em9-activate.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\09-em9-activate.stderr.txt",
+      "output": {
+        "status": "pass",
+        "schemaVersion": 904,
+        "step": "em9-activate",
+        "activationReportHash": "8c44954572ad1e020a86ecd12fa315110ee98431ed4004737f8ede55559d8394",
+        "reportStatus": "active"
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "em10-control-ddl",
+      "kind": "migration",
+      "startedAt": "2026-12-15T09:13:05.362Z",
+      "durationMs": 539.314,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 904,
+      "schemaAfter": 905,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\10-em10-control-ddl.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\10-em10-control-ddl.stderr.txt",
+      "output": {
+        "status": "pass",
+        "schemaVersion": 905,
+        "step": "em10-control-ddl",
+        "actor": "usr_8b12dfaa-c114-40c6-801c-ba94105963c7",
+        "controlState": "em10-dormant-created"
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "evidence-em10",
+      "kind": "evidence",
+      "slice": "em10",
+      "startedAt": "2026-12-15T09:13:05.910Z",
+      "durationMs": 149433.079,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 905,
+      "schemaAfter": 905,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\11-evidence-em10.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\11-evidence-em10.stderr.txt",
+      "output": {
+        "status": "pass",
+        "backupId": "ad359a90-c5c6-4b80-87dc-bc29c082ea2f",
+        "restoreDrillVerificationId": 5,
+        "artifacts": {
+          "semanticSnapshot": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\semantic_snapshot.json",
+            "sha256": "7872e756e598fd7bb2b9104efb4f3efc43e0a1290af4360e75ae22beea9133bc"
+          },
+          "maintenanceWindowAttestation": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\maintenance_window_attestation.json",
+            "sha256": "05d5bb8fdd0563fe54d46905b3998d1422edb6355f9d854b3da2357cab9281a3"
+          },
+          "stoppedProcessList": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\stopped_process_list.json",
+            "sha256": "c8a954a19257762816bbd24188e4514ddc90d98137d6e28d28f699d046340d9f"
+          },
+          "twoProcessWriterRehearsal": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\two_process_writer_rehearsal.json",
+            "sha256": "ed6d12980f50ee001b3e310b07efc2e1f5bac8e16e16e34cb4cb35f7046bacf1"
+          },
+          "continuityProcedure": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\continuity_procedure.json",
+            "sha256": "2dbc6d9115a427afdf4c7f03565840c5999c1bc4e4ec5a7d8766462b530d9f16"
+          },
+          "ownerDowntimeAcceptance": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\owner_downtime_acceptance.json",
+            "sha256": "03f7e3f67f6d44d87c9dbf5716a7f298e78144d1c4962c6222ff6e90b2595c59"
+          },
+          "serialIntegrationLock": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\serial_integration_lock.json",
+            "sha256": "4c77038249f25aa74c00e46c44e70d2805c8581588a64759f1a8cc766c77966a"
+          },
+          "ownerReadRetirementApproval": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\owner_read_retirement_approval.json",
+            "sha256": "51fe5bed5b70dcc1da7023c2ab181a5b5b9ad4217717e618015f9bea8df9fa9a"
+          },
+          "noSupportedConsumerEvidence": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\no_supported_consumer_evidence.json",
+            "sha256": "65f13cd967ec240ceefda7b4b17747147ffa6638991a138046c065d3b109d481"
+          },
+          "auditExportArchive": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\audit_export_archive.json",
+            "sha256": "c27360d1608d93cb5cdaddfb722a1fa6411c12f3cfc393399801ce35e80456dc"
+          },
+          "migrationReportArchive": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\migration_report_archive.json",
+            "sha256": "e3cc227ccfc1bf4b5d0baf4fa77eadb0d9376de748d842f51aa6f746692d989b"
+          },
+          "strictStaticGuardEvidence": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\strict_static_guard_evidence.json",
+            "sha256": "169e0430106046e11a244d98d52ea5a6ed69f8a2d883c62e4e21e811e4c735a8"
+          },
+          "drillEvidenceBundle": {
+            "path": "C:\\tmp\\em10-r3-lane\\artifacts-em10\\exact_money_drill_evidence_bundle.json",
+            "sha256": "38348fb4b7f0e9299cdc3776e6e4f56cfa00a7bfde04dbd7809b2d7e3eb96bd0"
+          }
+        }
+      },
+      "artifactSha256": {
+        "semanticSnapshot": "7872e756e598fd7bb2b9104efb4f3efc43e0a1290af4360e75ae22beea9133bc",
+        "maintenanceWindowAttestation": "05d5bb8fdd0563fe54d46905b3998d1422edb6355f9d854b3da2357cab9281a3",
+        "stoppedProcessList": "c8a954a19257762816bbd24188e4514ddc90d98137d6e28d28f699d046340d9f",
+        "twoProcessWriterRehearsal": "ed6d12980f50ee001b3e310b07efc2e1f5bac8e16e16e34cb4cb35f7046bacf1",
+        "continuityProcedure": "2dbc6d9115a427afdf4c7f03565840c5999c1bc4e4ec5a7d8766462b530d9f16",
+        "ownerDowntimeAcceptance": "03f7e3f67f6d44d87c9dbf5716a7f298e78144d1c4962c6222ff6e90b2595c59",
+        "serialIntegrationLock": "4c77038249f25aa74c00e46c44e70d2805c8581588a64759f1a8cc766c77966a",
+        "ownerReadRetirementApproval": "51fe5bed5b70dcc1da7023c2ab181a5b5b9ad4217717e618015f9bea8df9fa9a",
+        "noSupportedConsumerEvidence": "65f13cd967ec240ceefda7b4b17747147ffa6638991a138046c065d3b109d481",
+        "auditExportArchive": "c27360d1608d93cb5cdaddfb722a1fa6411c12f3cfc393399801ce35e80456dc",
+        "migrationReportArchive": "e3cc227ccfc1bf4b5d0baf4fa77eadb0d9376de748d842f51aa6f746692d989b",
+        "strictStaticGuardEvidence": "169e0430106046e11a244d98d52ea5a6ed69f8a2d883c62e4e21e811e4c735a8",
+        "drillEvidenceBundle": "38348fb4b7f0e9299cdc3776e6e4f56cfa00a7bfde04dbd7809b2d7e3eb96bd0"
+      },
+      "verdict": "pass"
+    },
+    {
+      "name": "em10-retire",
+      "kind": "migration",
+      "startedAt": "2026-12-15T09:15:35.367Z",
+      "durationMs": 2059.448,
+      "exitCode": 0,
+      "signal": null,
+      "schemaBefore": 905,
+      "schemaAfter": 905,
+      "stdoutPath": "C:\\tmp\\em10-r3-lane\\12-em10-retire.stdout.txt",
+      "stderrPath": "C:\\tmp\\em10-r3-lane\\12-em10-retire.stderr.txt",
+      "output": {
+        "status": "pass",
+        "schemaVersion": 905,
+        "step": "em10-retire",
+        "reportHash": "f37b6fe6b08919c2343f1abe886e0d6d17c5f2e017a87addc57cb636eef90b37",
+        "reportStatus": "pass",
+        "foreignKeyCheckPassed": true,
+        "rejectedRows": 0
+      },
+      "verdict": "pass"
+    }
+  ],
+  "runtimeStartup": {
+    "durationMs": 36.313,
+    "schemaVersion": 905,
+    "status": "pass"
+  },
+  "finalValidation": {
+    "pass": true,
+    "checks": {
+      "schemaIs905": true,
+      "integrityClean": true,
+      "foreignKeyClean": true,
+      "migrationSlicesComplete": true,
+      "rejectedRowsZero": true,
+      "activationReportPresent": true,
+      "retirementReportPresent": true,
+      "retirementStatusRetired": true
+    },
+    "schema": 905,
+    "integrity": "ok",
+    "foreignKeyViolations": 0,
+    "migrationReports": [
+      {
+        "slice_id": "em6",
+        "schema_version_before": 24,
+        "schema_version_after": 901,
+        "row_count": 35981,
+        "rejected_row_count": 0,
+        "report_hash": "ed85ed326e5f12b56e52cb968e75e9939434c5ed30f5783b8580691a178a458c"
+      },
+      {
+        "slice_id": "em7",
+        "schema_version_before": 901,
+        "schema_version_after": 902,
+        "row_count": 11895,
+        "rejected_row_count": 0,
+        "report_hash": "4a085d581b2af65952ec4a5336c3be0edd42a8b06044d21cb56f0a21696ff6a0"
+      },
+      {
+        "slice_id": "em8",
+        "schema_version_before": 902,
+        "schema_version_after": 903,
+        "row_count": 122,
+        "rejected_row_count": 0,
+        "report_hash": "76c80a8f06401277de1877c0cf17911015d6052b706bd00b09941fdb9694fdc9"
+      },
+      {
+        "slice_id": "em10",
+        "schema_version_before": 905,
+        "schema_version_after": 905,
+        "row_count": 12296,
+        "rejected_row_count": 0,
+        "report_hash": "f37b6fe6b08919c2343f1abe886e0d6d17c5f2e017a87addc57cb636eef90b37"
+      }
+    ],
+    "activationCount": 1,
+    "retirementReportCount": 1,
+    "retirement": {
+      "status": "retired",
+      "retirement_report_hash": "f37b6fe6b08919c2343f1abe886e0d6d17c5f2e017a87addc57cb636eef90b37"
+    },
+    "businessCounts": {
+      "items": 400,
+      "movements": 5760,
+      "sale_documents": 3000,
+      "payment_allocations": 3000,
+      "cash_sessions": 135,
+      "receivable_documents": 375,
+      "sales_return_documents": 1,
+      "sales_return_lines": 1,
+      "refund_allocations": 1,
+      "receivable_reminder_outbox_items": 1,
+      "fraud_scan_runs": 1,
+      "fraud_findings": 1,
+      "accounting_journal_entries": 3304,
+      "accounting_journal_lines": 16295
+    }
+  },
+  "postMigrationOperationalSale": {
+    "durationMs": 234.208,
+    "saleRef": "1/JL/UTM/1226",
+    "totalMinor": "263700",
+    "journalId": "jrn_032b84bc-f6d8-4a0b-ae53-a224908d5939",
+    "paymentAmountMinor": "263700",
+    "movementQtyScaled": "-1000000",
+    "journalDebitMinor": "419283",
+    "journalCreditMinor": "419283",
+    "schemaVersion": 905,
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0,
+    "retirementStatus": "retired",
+    "status": "pass"
+  },
+  "finalProtectedBackup": {
+    "pass": true,
+    "backupId": "45fa6dda-c2ce-43b0-9bc9-59d5a7525a88",
+    "schemaVersion": 905,
+    "snapshotBytes": 11169792,
+    "createMs": 303.343,
+    "verifyMs": 42.944,
+    "verificationResult": "pass",
+    "verificationReason": null,
+    "totalMs": 1388.588
+  },
+  "postMigrationSmoke": {
+    "overallStatus": "PASS",
+    "items": [
+      {
+        "id": "sqlite-integrity",
+        "label": "Integritas SQLite pasca-migrasi",
+        "status": "PASS",
+        "detail": "integrity_check=ok; foreign_key_violations=0"
+      },
+      {
+        "id": "final-schema",
+        "label": "Schema final exact-money",
+        "status": "PASS",
+        "detail": "PRAGMA user_version=905; target 905"
+      },
+      {
+        "id": "retirement-marker",
+        "label": "Marker retirement EM-10",
+        "status": "PASS",
+        "detail": "legacy compatibility retired dengan immutable report yang cocok"
+      },
+      {
+        "id": "exact-only-shape",
+        "label": "Bentuk schema exact-only",
+        "status": "PASS",
+        "detail": "semua kolom money exact-only ada; legacy mutable/staging/compatibility view sudah retired"
+      },
+      {
+        "id": "migration-reports",
+        "label": "Report migration immutable",
+        "status": "PASS",
+        "detail": "report em6/em7/em8/em10 ada, hash valid, rejected rows nol"
+      },
+      {
+        "id": "final-backup",
+        "label": "Backup final pasca-migrasi",
+        "status": "PASS",
+        "detail": "backup final schema 905 ada; manifest/payload checksum cocok"
+      }
+    ],
+    "generatedAt": "2026-12-15T09:15:39.490Z"
+  },
+  "restoreRto": {
+    "sourceDbPath": "C:\\tmp\\em10-r3-lane\\pre-window-source.sqlite",
+    "backupSnapshotPath": "C:\\tmp\\em10-r3-lane\\restore-rto\\backup\\pre-window.sqlite",
+    "restoredDbPath": "C:\\tmp\\em10-r3-lane\\restore-rto\\restored-runtime\\kasir-sendiri.sqlite",
+    "backupMs": 122.293,
+    "verifyBackupMs": 14.647,
+    "copyRestoreMs": 6.442,
+    "runtimeStartupMs": 36.967,
+    "operationalSmokeMs": 190.045,
+    "saleWriteMs": 27.267,
+    "restoreRtoMs": 285.651,
+    "snapshotSha256": "dc60ce47bff10bef41addd3963bb273bee86242c23e8cc0b182287203e50f67a",
+    "snapshotBytes": 11309056,
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0,
+    "runtimeSchemaVersion": 24,
+    "operationalSaleRef": "1/JL/UTM/1226",
+    "operationalSaleTotalMinor": "263700",
+    "status": "pass"
+  },
+  "protectedRestoreRto": {
+    "sourceDbPath": "C:\\tmp\\em10-r3-lane\\pre-window-source.sqlite",
+    "backupId": "5d4a6355-3c34-4aba-9f23-3ee7ae3dd435",
+    "backupBytes": 11309056,
+    "packageBytes": 11310055,
+    "createProtectedBackupMs": 209.343,
+    "preWindowVerifyMs": 45.385,
+    "incidentVerifyMs": 46.751,
+    "decryptAndWriteMs": 46.303,
+    "runtimeStartupMs": 33.586,
+    "operationalSmokeMs": 229.735,
+    "saleWriteMs": 29.574,
+    "restoreRtoMs": 408.218,
+    "plaintextSha256Matched": true,
+    "runtimeSchemaVersion": 24,
+    "integrityCheck": "ok",
+    "foreignKeyViolations": 0,
+    "operationalSaleRef": "1/JL/UTM/1226",
+    "operationalSaleTotalMinor": "263700",
+    "status": "pass"
+  },
+  "rollbackProbe": {
+    "durationMs": 1346.579,
+    "exitCode": 0,
+    "artifactPath": "C:\\tmp\\em10-r3-lane\\rollback-probe\\rollback.evidence.json",
+    "status": "pass",
+    "preMigrationChecksumRestored": true,
+    "semanticEquality": true,
+    "exactMinorValuesRestored": true,
+    "reverseSqlDowngradeScriptPresent": false,
+    "rollbackPolicyText": "restore a verified pre-slice backup, then apply continuity/replay analysis; no reverse SQL downgrade"
+  }
+}

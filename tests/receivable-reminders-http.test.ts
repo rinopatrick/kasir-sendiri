@@ -62,6 +62,12 @@ test('piutang reminder API serves scoped digest and explicit source state', asyn
   try {
     const auth = await authenticate(port);
     seedReminderItems(db);
+    const owner = db.prepare('SELECT id FROM auth_users WHERE username = ?').get('owner') as { id: string };
+    db.prepare("UPDATE customers SET phone = '0812-0000-1111' WHERE id = 'cust-1'").run();
+    db.prepare(`
+      INSERT INTO customer_contact_persons(id, customer_id, name, phone, is_primary, active, created_by_user_id)
+      VALUES ('contact-1', 'cust-1', 'Bu Rina', '0813 2222 3333', 1, 1, ?)
+    `).run(owner.id);
     const denied = await call(port, 'GET', '/api/piutang/reminders/digest');
     assert.equal(denied.status, 401);
     const digest = await call(port, 'GET', '/api/piutang/reminders/digest?locationId=1', undefined, auth);
@@ -75,8 +81,10 @@ test('piutang reminder API serves scoped digest and explicit source state', asyn
     assert.equal(digest.json.items[0].originalAmountUnknown, false);
     assert.equal(digest.json.items[0].outstandingAmountMinor, '980000000');
     assert.equal(digest.json.items[0].outstandingAmount, undefined);
+    assert.equal(digest.json.items[0].customerPhone, '0812-0000-1111');
+    assert.equal(digest.json.items[0].contactName, 'Bu Rina');
+    assert.equal(digest.json.items[0].contactPhone, '0813 2222 3333');
 
-    const owner = db.prepare('SELECT id FROM auth_users WHERE username = ?').get('owner') as { id: string };
     db.prepare(`INSERT INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by) VALUES (?, 'piutang.reminder.view', 'deny', 'test denial', 'test')`).run(owner.id);
     const forbidden = await call(port, 'GET', '/api/piutang/reminders/digest?locationId=1', undefined, auth);
     assert.equal(forbidden.status, 403);

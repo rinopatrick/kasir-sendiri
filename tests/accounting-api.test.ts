@@ -128,11 +128,9 @@ async function loginUser(port: number, ownerAuth: Record<string, string>, userna
   };
 }
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+const FIXTURE_BUSINESS_DATE = '2099-01-15';
 
-function seedDirectSaleJournal(db: DatabaseSync, actor: ActorContext, keySuffix = '1', documentDate = today()): string {
+function seedDirectSaleJournal(db: DatabaseSync, actor: ActorContext, keySuffix = '1', documentDate = FIXTURE_BUSINESS_DATE): string {
   const existingCashSession = db.prepare('SELECT id FROM cash_sessions WHERE location_id = 1 AND device_id = ?').get(actor.deviceId) as { id: number } | undefined;
   const cashSession = existingCashSession ?? { id: Number(db.prepare(`
     INSERT INTO cash_sessions(location_id, cashier_id, opening_float, device_id, open_idempotency_key)
@@ -238,8 +236,8 @@ test('financial report endpoints expose statement cash-position and exact minor 
   t.after(async () => { await close(server); });
   const { auth, actor } = await authenticate(port, db);
   const journalId = seedDirectSaleJournal(db, actor);
-  seedDirectSaleJournal(db, actor, 'future', '2099-01-01');
-  const date = today();
+  seedDirectSaleJournal(db, actor, 'future', '2099-01-16');
+  const date = FIXTURE_BUSINESS_DATE;
 
   const trialAsOf = await call(port, 'GET', `/api/accounting/trial-balance?asOf=${date}&locationId=1`, undefined, auth);
   assert.equal(trialAsOf.status, 200, JSON.stringify(trialAsOf.json));

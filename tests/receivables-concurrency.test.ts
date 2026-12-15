@@ -17,25 +17,32 @@ interface ChildResult {
   stderr: string;
 }
 
-function runChild(dbPath: string, worker: number, count: number, actorContextJson: string, cashSessionId: number, mode = 'pay', targetPaymentId = ''): Promise<ChildResult> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [
-      'tests/helpers/receivables-concurrency-child.ts',
-      dbPath,
-      String(worker),
-      String(count),
-      actorContextJson,
-      String(cashSessionId),
-      mode,
-      targetPaymentId,
-    ], { cwd: process.cwd(), stdio: ['ignore', 'pipe', 'pipe'] });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.on('data', (chunk) => { stdout += chunk; });
-    child.stderr.on('data', (chunk) => { stderr += chunk; });
+interface PendingChild {
+  result: Promise<ChildResult>;
+  start: () => void;
+}
+
+function spawnChild(dbPath: string, worker: number, count: number, actorContextJson: string, cashSessionId: number, mode = 'pay', targetPaymentId = ''): PendingChild {
+  const child = spawn(process.execPath, [
+    'tests/helpers/receivables-concurrency-child.ts',
+    dbPath,
+    String(worker),
+    String(count),
+    actorContextJson,
+    String(cashSessionId),
+    mode,
+    targetPaymentId,
+  ], { cwd: process.cwd(), stdio: ['pipe', 'pipe', 'pipe'] });
+  child.stdin.on('error', () => {});
+  let stdout = '';
+  let stderr = '';
+  child.stdout.on('data', (chunk) => { stdout += chunk; });
+  child.stderr.on('data', (chunk) => { stderr += chunk; });
+  const result = new Promise<ChildResult>((resolve, reject) => {
     child.on('error', reject);
     child.on('close', (code) => resolve({ code, stdout, stderr }));
   });
+  return { result, start: () => child.stdin.end('start\n') };
 }
 
 test('two real Node processes cannot allocate more than invoice outstanding', async () => {
@@ -87,10 +94,11 @@ test('two real Node processes cannot allocate more than invoice outstanding', as
 
   const operationsPerProcess = 3;
   const actorContextJson = JSON.stringify(actorContext);
-  const [first, second] = await Promise.all([
-    runChild(dbPath, 1, operationsPerProcess, actorContextJson, drawer.sessionId),
-    runChild(dbPath, 2, operationsPerProcess, actorContextJson, drawer.sessionId),
-  ]);
+  const firstChild = spawnChild(dbPath, 1, operationsPerProcess, actorContextJson, drawer.sessionId);
+  const secondChild = spawnChild(dbPath, 2, operationsPerProcess, actorContextJson, drawer.sessionId);
+  firstChild.start();
+  secondChild.start();
+  const [first, second] = await Promise.all([firstChild.result, secondChild.result]);
   assert.equal(first.code, 0, `first child stderr: ${first.stderr}`);
   assert.equal(second.code, 0, `second child stderr: ${second.stderr}`);
   assert.equal(first.stderr.includes('SQLITE_BUSY'), false, first.stderr);
@@ -140,12 +148,11 @@ test('two real Node processes cannot allocate more than invoice outstanding', as
     idempotencyKey: 'mp-reversal-drawer-open',
   });
   write.close();
-  rmSync(`${dbPath}.ready-1`, { force: true });
-  rmSync(`${dbPath}.ready-2`, { force: true });
-  const [reverseFirst, reverseSecond] = await Promise.all([
-    runChild(dbPath, 1, 1, actorContextJson, reversalDrawer.sessionId, 'reverse', winningPaymentId!),
-    runChild(dbPath, 2, 1, actorContextJson, reversalDrawer.sessionId, 'reverse', winningPaymentId!),
-  ]);
+  const reverseFirstChild = spawnChild(dbPath, 1, 1, actorContextJson, reversalDrawer.sessionId, 'reverse', winningPaymentId!);
+  const reverseSecondChild = spawnChild(dbPath, 2, 1, actorContextJson, reversalDrawer.sessionId, 'reverse', winningPaymentId!);
+  reverseFirstChild.start();
+  reverseSecondChild.start();
+  const [reverseFirst, reverseSecond] = await Promise.all([reverseFirstChild.result, reverseSecondChild.result]);
   assert.equal(reverseFirst.code, 0, reverseFirst.stderr);
   assert.equal(reverseSecond.code, 0, reverseSecond.stderr);
   const reversalRows = [...reverseFirst.stdout.trim().split(String.fromCharCode(10)), ...reverseSecond.stdout.trim().split(String.fromCharCode(10))].filter(Boolean).map((line) => JSON.parse(line) as { ok: boolean; error?: string });
@@ -167,12 +174,11 @@ test('two real Node processes cannot allocate more than invoice outstanding', as
     allocations: [{ receivableId: 'inv-mp', amountMinor: 40_000n }],
   }, actorContext);
   writeAgain.close();
-  rmSync(`${dbPath}.ready-1`, { force: true });
-  rmSync(`${dbPath}.ready-2`, { force: true });
-  const [raceReverse, racePayment] = await Promise.all([
-    runChild(dbPath, 1, 1, actorContextJson, reversalDrawer.sessionId, 'reverse', secondPayment.paymentId),
-    runChild(dbPath, 2, 1, actorContextJson, reversalDrawer.sessionId, 'pay-small'),
-  ]);
+  const raceReverseChild = spawnChild(dbPath, 1, 1, actorContextJson, reversalDrawer.sessionId, 'reverse', secondPayment.paymentId);
+  const racePaymentChild = spawnChild(dbPath, 2, 1, actorContextJson, reversalDrawer.sessionId, 'pay-small');
+  raceReverseChild.start();
+  racePaymentChild.start();
+  const [raceReverse, racePayment] = await Promise.all([raceReverseChild.result, racePaymentChild.result]);
   assert.equal(raceReverse.code, 0, raceReverse.stderr);
   assert.equal(racePayment.code, 0, racePayment.stderr);
   const mixedRows = [...raceReverse.stdout.trim().split(String.fromCharCode(10)), ...racePayment.stdout.trim().split(String.fromCharCode(10))].filter(Boolean).map((line) => JSON.parse(line) as { ok: boolean; error?: string });

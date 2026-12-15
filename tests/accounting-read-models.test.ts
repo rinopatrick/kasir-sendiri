@@ -24,9 +24,7 @@ import type { JournalLineInput } from '../src/accounting/types.ts';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
 import type { ActorContext } from '../src/identity/types.ts';
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+const FIXTURE_BUSINESS_DATE = '2099-01-15';
 
 function fixture(): { db: DatabaseSync; owner: ActorContext; cashier: ActorContext; localAccountant: ActorContext } {
   const db = openIdentityTestDb();
@@ -50,7 +48,7 @@ function postJournal(db: DatabaseSync, actor: ActorContext, key: string, sourceT
     sourceType,
     sourceId,
     sourceEventVersion: 1,
-    documentDate: today(),
+    documentDate: FIXTURE_BUSINESS_DATE,
     idempotencyKey: key,
     actor,
     payload: { fixture: sourceId },
@@ -71,7 +69,7 @@ function postCashSale(db: DatabaseSync, actor: ActorContext) {
 test('journal list and detail expose exact immutable money strings and reversal metadata', () => {
   const { db, owner } = fixture();
   const posted = postCashSale(db, owner);
-  const list = listJournalEntries(db, owner, { from: today(), to: today(), sourceType: 'sale' });
+  const list = listJournalEntries(db, owner, { from: FIXTURE_BUSINESS_DATE, to: FIXTURE_BUSINESS_DATE, sourceType: 'sale' });
   assert.equal(list.entries.length, 1);
   assert.equal(list.entries[0].journalId, posted.journalId);
   assert.equal(list.entries[0].totalDebitMinor, '160000');
@@ -106,7 +104,7 @@ test('journal visibility hides cross-location entries from actors lacking the fu
 test('trial balance and general ledger calculate normal-balance exact minor strings', () => {
   const { db, owner } = fixture();
   postCashSale(db, owner);
-  const trial = trialBalance(db, owner, { from: today(), to: today(), locationId: 1 });
+  const trial = trialBalance(db, owner, { from: FIXTURE_BUSINESS_DATE, to: FIXTURE_BUSINESS_DATE, locationId: 1 });
   const cash = trial.rows.find((row) => row.accountCode === '1000');
   const revenue = trial.rows.find((row) => row.accountCode === '4000');
   const inventory = trial.rows.find((row) => row.accountCode === '1200');
@@ -116,7 +114,7 @@ test('trial balance and general ledger calculate normal-balance exact minor stri
   assert.equal(trial.totals.debitMinor, '160000');
   assert.equal(trial.totals.creditMinor, '160000');
 
-  const ledger = generalLedger(db, owner, { accountId: cash!.accountId, from: today(), to: today(), locationId: 1 });
+  const ledger = generalLedger(db, owner, { accountId: cash!.accountId, from: FIXTURE_BUSINESS_DATE, to: FIXTURE_BUSINESS_DATE, locationId: 1 });
   assert.equal(ledger.account.code, '1000');
   assert.equal(ledger.openingBalanceMinor, '0');
   assert.equal(ledger.rows.length, 1);
@@ -127,20 +125,20 @@ test('trial balance and general ledger calculate normal-balance exact minor stri
 test('income statement balance sheet cash flow and cash position derive coherent financial statements', () => {
   const { db, owner } = fixture();
   postCashSale(db, owner);
-  const income = incomeStatement(db, owner, { from: today(), to: today(), locationId: 1 });
+  const income = incomeStatement(db, owner, { from: FIXTURE_BUSINESS_DATE, to: FIXTURE_BUSINESS_DATE, locationId: 1 });
   assert.equal(income.totals.grossRevenueMinor, '100000');
   assert.equal(income.totals.contraRevenueMinor, '10000');
   assert.equal(income.totals.expenseMinor, '60000');
   assert.equal(income.totals.netIncomeMinor, '30000');
 
-  const sheet = balanceSheet(db, owner, { to: today(), locationId: 1 });
+  const sheet = balanceSheet(db, owner, { to: FIXTURE_BUSINESS_DATE, locationId: 1 });
   assert.equal(sheet.totals.assetMinor, '30000');
   assert.equal(sheet.totals.liabilityMinor, '0');
   assert.equal(sheet.totals.equityBeforeEarningsMinor, '0');
   assert.equal(sheet.totals.currentEarningsMinor, '30000');
   assert.equal(sheet.totals.balanced, true);
 
-  const flow = cashFlowReport(db, owner, { from: today(), to: today(), locationId: 1 });
+  const flow = cashFlowReport(db, owner, { from: FIXTURE_BUSINESS_DATE, to: FIXTURE_BUSINESS_DATE, locationId: 1 });
   assert.equal(flow.totals.openingCashMinor, '0');
   assert.equal(flow.totals.netCashMovementMinor, '90000');
   assert.equal(flow.totals.closingCashMinor, '90000');
@@ -168,14 +166,14 @@ test('clearing aging keeps unsettled provider custody amount and clears settled 
     locationId: 1,
     settlementReference: 'settlement-evidence-1',
   }));
-  const aging = clearingAging(db, owner, { asOf: today() });
+  const aging = clearingAging(db, owner, { asOf: FIXTURE_BUSINESS_DATE });
   const row = aging.rows.find((entry) => entry.channelCode === 'qris' && entry.locationId === 1);
   assert.equal(row?.balanceMinor, '20000');
   assert.equal(aging.totals.balanceMinor, '20000');
 });
 
 function daysAgo(days: number): string {
-  const date = new Date();
+  const date = new Date(`${FIXTURE_BUSINESS_DATE}T00:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() - days);
   return date.toISOString().slice(0, 10);
 }
@@ -206,7 +204,7 @@ test('clearing aging allocates settlements FIFO before determining oldest unpaid
   insertClearingFixture(db, owner, 'old-lot', twentyDaysAgo, 20000, 0);
   insertClearingFixture(db, owner, 'new-lot', fiveDaysAgo, 30000, 0);
   insertClearingFixture(db, owner, 'partial-settlement', daysAgo(1), 0, 20000);
-  const aging = clearingAging(db, owner, { asOf: today() });
+  const aging = clearingAging(db, owner, { asOf: FIXTURE_BUSINESS_DATE });
   const row = aging.rows.find((entry) => entry.channelCode === 'qris' && entry.locationId === 1);
   assert.equal(row?.balanceMinor, '30000');
   assert.equal(row?.oldestDebitDate, fiveDaysAgo);

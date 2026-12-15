@@ -81,3 +81,20 @@ test('rehearsal harness measures read endpoints, backup substrate, and memory be
   assert.equal(typeof report.memory.withinThreshold, 'boolean');
   assert.equal(report.thresholds, REHEARSAL_THRESHOLDS);
 });
+
+test('rehearsal can skip write operations for read-only performance gates', { timeout: 120_000 }, async (t) => {
+  const artifactRoot = mkdtempSync(join(tmpdir(), 'kasir-scale-readonly-rehearsal-test-'));
+  t.after(() => rmSync(artifactRoot, { recursive: true, force: true }));
+  const report = await runScaleRehearsal({
+    profile: { ...smallProfile, sales: 120 },
+    artifactRoot,
+    benchmarkIterations: 1,
+    memoryRounds: 1,
+    backupDrill: false,
+    writeRehearsal: false,
+  });
+
+  assert.deepEqual(report.writeOperations, []);
+  assert.ok(report.benchmarks.some((benchmark) => benchmark.name === 'report-trial-balance'));
+  assert.ok(report.backup.durationMs > 0, 'backup substrate still measured');
+});

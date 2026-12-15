@@ -122,6 +122,7 @@ export async function runCiPerformanceGate(options: RunCiPerformanceGateOptions)
     benchmarkIterations,
     memoryRounds: options.memoryRounds ?? 2,
     backupDrill: false,
+    writeRehearsal: false,
   });
   const evaluation = evaluatePerformanceBudgets(rehearsal.benchmarks);
   const report: CiPerformanceGateReport = {

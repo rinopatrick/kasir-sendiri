@@ -8,6 +8,7 @@ import { PERMISSION_KEYS } from '../identity/permission-registry.ts';
 import { resolveSession } from '../identity/session-service.ts';
 import type { ActorContext, AuditNetworkContext } from '../identity/types.ts';
 import { writeBoundedAuthenticatedAuthorizationDenial } from './authenticated-denial-audit.ts';
+import { assertNoDuplicateJsonKeys } from './json-validation.ts';
 import type { BackupSigner } from '../backup/signing.ts';
 import { evaluateTransportSecurity, validateTrustedProxyIPs, type TransportSecurityOptions } from './transport-security.ts';
 import { isLoopbackIp, parseIpAddress } from './ip-addresses.ts';
@@ -265,7 +266,9 @@ async function readJsonBody(request: IncomingMessage, maxBytes = MAX_JSON_BODY_B
   if (size === 0) return undefined;
   const text = Buffer.concat(chunks).toString('utf8');
   try {
-    return JSON.parse(text) as unknown;
+    const parsed = JSON.parse(text) as unknown;
+    assertNoDuplicateJsonKeys(text);
+    return parsed;
   } catch {
     throw new ApiError(400, 'invalid_request', 'invalid JSON body');
   }

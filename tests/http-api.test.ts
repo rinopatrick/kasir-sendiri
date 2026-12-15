@@ -25,15 +25,14 @@ async function fixture() {
   return { db, server, port };
 }
 
-function call(
+function callPayload(
   port: number,
   method: string,
   path: string,
-  body?: unknown,
+  payload: string,
   extraHeaders: Record<string, string> = {},
 ): Promise<{ status: number; json: any; headers: IncomingHttpHeaders }> {
   return new Promise((resolve, reject) => {
-    const payload = body === undefined ? '' : JSON.stringify(body);
     const req = request({
       host: '127.0.0.1',
       port,
@@ -46,6 +45,26 @@ function call(
     });
     req.on('error', reject); req.end(payload);
   });
+}
+
+function call(
+  port: number,
+  method: string,
+  path: string,
+  body?: unknown,
+  extraHeaders: Record<string, string> = {},
+): Promise<{ status: number; json: any; headers: IncomingHttpHeaders }> {
+  return callPayload(port, method, path, body === undefined ? '' : JSON.stringify(body), extraHeaders);
+}
+
+function callRaw(
+  port: number,
+  method: string,
+  path: string,
+  payload: string,
+  extraHeaders: Record<string, string> = {},
+): Promise<{ status: number; json: any; headers: IncomingHttpHeaders }> {
+  return callPayload(port, method, path, payload, extraHeaders);
 }
 
 async function close(server: import('node:http').Server): Promise<void> {
@@ -454,6 +473,27 @@ test('POST /api/sales rejects unknown top-level keys before posting', async (t) 
   assert.equal(malicious.status, 400);
   assert.equal(malicious.json.code, 'validation');
   assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 1);
+});
+
+test('POST /api/sales rejects duplicate JSON keys at the parser boundary', async (t) => {
+  const { db, server, port } = await fixture();
+  t.after(async () => { await close(server); });
+  const auth = await authenticate(port, db);
+  const opened = await call(port, 'POST', '/api/drawer/open', { locationId: 1, openingFloat: 100000, idempotencyKey: 'duplicate-json-open' }, auth);
+  assert.equal(opened.status, 201);
+
+  const rawBody = `{
+    "locationId": 1,
+    "locationId": 2,
+    "cashSessionId": ${opened.json.sessionId},
+    "idempotencyKey": "duplicate-json-sale",
+    "lines": [{ "itemId": 1, "qtyExact": "1", "unitPriceMinor": "1200000" }],
+    "payments": [{ "channelCode": "cash", "amountMinor": "1200000" }]
+  }`;
+  const response = await callRaw(port, 'POST', '/api/sales', rawBody, auth);
+  assert.equal(response.status, 400);
+  assert.equal(response.json.code, 'invalid_request');
+  assert.equal((db.prepare('SELECT COUNT(*) AS count FROM sale_documents').get() as { count: number }).count, 0);
 });
 
 test('POST /api/sales rejects unknown nested sale input keys before posting', async (t) => {

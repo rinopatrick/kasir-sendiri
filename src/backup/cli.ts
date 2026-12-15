@@ -11,11 +11,12 @@ import { listBackupCopies, listBackups } from './service.ts';
 import { activeApprovedBackupCatalogConfigs, configureBackupCatalog } from './catalog.ts';
 import { createProtectedBackup, verifyProtectedBackupAuthenticity } from './protected-service.ts';
 import { runProtectedRestoreDrill } from './restore-drill.ts';
+import { executeBackupRetentionRotation, planBackupRetentionRotation } from './retention-policy.ts';
 import type { BackupSigner } from './signing.ts';
 import { loadProductionBackupOperatorDependencies, provisionProductionBackupSigningKey, type BackupSecretProtector } from './production-key-custody.ts';
 import { registerBackupPublicKey, type BackupKeyCustodyAttestationInput } from './key-management.ts';
 
-export type BackupCliCommand = 'create' | 'list' | 'verify' | 'copy' | 'verify-copy' | 'drill' | 'provision-signing-key' | 'register-recovery-key' | 'configure-catalog';
+export type BackupCliCommand = 'create' | 'list' | 'verify' | 'copy' | 'verify-copy' | 'drill' | 'provision-signing-key' | 'register-recovery-key' | 'configure-catalog' | 'retention';
 
 export interface BackupCliOptions {
   command: BackupCliCommand;
@@ -34,10 +35,12 @@ export interface BackupCliOptions {
   custodyAttestationFile?: string;
   catalogPath?: string;
   productionDataRoot?: string;
+  execute?: boolean;
+  reason?: string;
 }
 
-const COMMANDS = new Set<BackupCliCommand>(['create', 'list', 'verify', 'copy', 'verify-copy', 'drill', 'provision-signing-key', 'register-recovery-key', 'configure-catalog']);
-const VALUE_OPTIONS = new Set(['--db', '--username', '--password-env', '--device-secret-env', '--backup-root', '--scratch-root', '--destination-root', '--backup-id', '--copy-id', '--recovery-key-file', '--owner-decision-ref', '--recovery-public-key-file', '--custody-attestation-file', '--catalog-path']);
+const COMMANDS = new Set<BackupCliCommand>(['create', 'list', 'verify', 'copy', 'verify-copy', 'drill', 'provision-signing-key', 'register-recovery-key', 'configure-catalog', 'retention']);
+const VALUE_OPTIONS = new Set(['--db', '--username', '--password-env', '--device-secret-env', '--backup-root', '--scratch-root', '--destination-root', '--backup-id', '--copy-id', '--recovery-key-file', '--owner-decision-ref', '--recovery-public-key-file', '--custody-attestation-file', '--catalog-path', '--reason']);
 const SECRET_ARG_OPTIONS = new Set(['--password', '--device-secret', '--recovery-key', '--signing-key']);
 
 function optionValue(args: readonly string[], index: number): string {
@@ -54,11 +57,16 @@ function requireOption(options: Partial<BackupCliOptions>, key: 'backupId' | 'co
 
 export function parseBackupCliArgs(args: readonly string[]): BackupCliOptions {
   const command = args[0] as BackupCliCommand | undefined;
-  if (command === undefined || !COMMANDS.has(command)) throw new Error('usage requires a backup command: create, list, verify, copy, verify-copy, or drill');
+  if (command === undefined || !COMMANDS.has(command)) throw new Error('usage requires a backup command: create, list, verify, copy, verify-copy, drill, or retention');
   const values = new Map<string, string>();
+  let execute = false;
   for (let index = 1; index < args.length; index += 1) {
     const key = args[index];
     if (SECRET_ARG_OPTIONS.has(key)) throw new Error('secret values must be supplied through environment variables, never command arguments');
+    if (key === '--execute') {
+      execute = true;
+      continue;
+    }
     if (!VALUE_OPTIONS.has(key)) throw new Error(`unknown backup CLI argument: ${key}`);
     values.set(key, optionValue(args, index));
     index += 1;
@@ -71,6 +79,8 @@ export function parseBackupCliArgs(args: readonly string[]): BackupCliOptions {
     username,
     passwordEnv: values.get('--password-env') ?? 'KASIR_BACKUP_OPERATOR_PASSWORD',
     deviceSecretEnv: values.get('--device-secret-env') ?? 'KASIR_BACKUP_DEVICE_SECRET',
+    execute,
+    reason: values.get('--reason'),
   };
   for (const [option, key] of [
     ['--backup-root', 'backupRoot'],
@@ -98,6 +108,7 @@ export function parseBackupCliArgs(args: readonly string[]): BackupCliOptions {
     if (!parsed.custodyAttestationFile) throw new Error('--custody-attestation-file is required');
   }
   if (command === 'configure-catalog' && !parsed.catalogPath) throw new Error('--catalog-path is required');
+  if (command === 'retention' && !parsed.reason) throw new Error('--reason is required');
   return parsed;
 }
 
@@ -203,6 +214,22 @@ export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions
     if (options.command === 'verify-copy') {
       throw new Error('plaintext backup copy verification path is retired; protected off-device copy packaging is not activated');
     }
+    if (options.command === 'retention') {
+      const retentionPlan = planBackupRetentionRotation(db, new Date());
+      const execute = options.execute === true;
+      let verifyBackup: ((backupId: string) => ReturnType<typeof verifyProtectedBackupAuthenticity>) | undefined;
+      if (execute) {
+        const protectedDependencies = requireProtectedDependencies(dependencies, false);
+        const catalogPath = protectedCatalogPath(db);
+        verifyBackup = (backupId) => verifyProtectedBackupAuthenticity(db, actor, backupId, { catalogPath, signer: protectedDependencies.signer });
+      }
+      const retentionRotation = executeBackupRetentionRotation(db, actor, retentionPlan, {
+        execute,
+        reason: options.reason!,
+        verifyBackup,
+      });
+      return { retentionPlan, retentionRotation, operationalStatus: operationalStatus() };
+    }
     const protectedDependencies = requireProtectedDependencies(dependencies, true);
     return {
       verification: runProtectedRestoreDrill(db, actor, options.backupId!, {
@@ -221,6 +248,10 @@ export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions
 }
 
 export function backupCliExitCode(command: BackupCliCommand, result: Record<string, unknown>): number {
+  if (command === 'retention') {
+    const rotation = result.retentionRotation as { executed?: unknown; blockedCount?: unknown } | undefined;
+    return rotation?.executed === true && typeof rotation.blockedCount === 'number' && rotation.blockedCount > 0 ? 1 : 0;
+  }
   if (command !== 'drill') return 0;
   const verification = result.verification;
   if (typeof verification !== 'object' || verification === null) return 1;

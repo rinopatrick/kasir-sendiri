@@ -41,10 +41,15 @@ function envFor(key: 'owner' | 'cashier', secret: string): Record<string, string
 
 test('backup CLI parser rejects missing commands secret arguments network-ish unknowns and activation commands', () => {
   assert.equal(parseBackupCliArgs(['list', '--username', 'owner']).command, 'list');
+  const retentionReview = parseBackupCliArgs(['retention', '--username', 'owner', '--reason', 'owner retention decision ADR-test']);
+  assert.equal(retentionReview.command, 'retention');
+  assert.equal(retentionReview.execute, false);
+  assert.equal(parseBackupCliArgs(['retention', '--username', 'owner', '--reason', 'owner retention decision ADR-test', '--execute']).execute, true);
   assert.throws(() => parseBackupCliArgs([]), /command/);
   assert.throws(() => parseBackupCliArgs(['activate', '--username', 'owner']), /unknown|command/);
   assert.throws(() => parseBackupCliArgs(['list', '--username', 'owner', '--password', 'secret']), /secret/i);
   assert.throws(() => parseBackupCliArgs(['copy', '--username', 'owner', '--backup-id', 'b']), /destination-root/);
+  assert.throws(() => parseBackupCliArgs(['retention', '--username', 'owner']), /--reason/);
 });
 
 test('backup CLI drill exit code is nonzero when verification does not pass', async () => {
@@ -148,6 +153,12 @@ test('authenticated owner CLI can create list verify copy verify-copy and drill 
     assert.throws(() => runBackupOperatorCli(db, parseBackupCliArgs(['verify-copy', '--username', 'owner', '--backup-id', created.backup.id, '--copy-id', 'copy-retired']), env, dependencies), /retired|not activated/i);
     const drilled = await runBackupOperatorCli(db, parseBackupCliArgs(['drill', '--username', 'owner', '--backup-id', created.backup.id, '--scratch-root', scratchRoot]), env, dependencies) as any;
     assert.equal(drilled.verification.status, 'pass');
+    const retention = await runBackupOperatorCli(db, parseBackupCliArgs(['retention', '--username', 'owner', '--reason', 'owner retention decision ADR-test review']), env, dependencies) as any;
+    assert.equal(retention.retentionPlan.dryRun, true);
+    assert.equal(retention.retentionRotation.executed, false);
+    assert.equal(retention.retentionRotation.retiredCount, 0);
+    assert.equal(retention.retentionRotation.blockedCount, 0);
+    assert.ok(existsSync(created.backup.snapshotPath));
     for (const action of ['backup.create', 'backup.read', 'backup.protected_verify', 'backup.drill']) {
       assert.ok((db.prepare('SELECT COUNT(*) AS count FROM audit_events WHERE action=? AND outcome=?').get(action, 'success') as { count: number }).count > 0, action);
     }

@@ -6,6 +6,9 @@ export interface ReceivableOpenItem {
   invoiceId: string;
   customerId: string;
   customerName: string;
+  customerPhone: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
   locationId: number;
   documentDate: string;
   dueDate: string;

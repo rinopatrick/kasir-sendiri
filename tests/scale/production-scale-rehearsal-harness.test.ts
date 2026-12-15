@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { runScaleRehearsal, REHEARSAL_THRESHOLDS } from '../../scripts/scale/rehearse-production-scale.ts';
 import { PRODUCTION_SCALE_PROFILE, type ScaleSeedProfile } from '../../scripts/scale/seed-production-scale.ts';
 
@@ -100,11 +100,11 @@ test('rehearsal can skip write operations for read-only performance gates', { ti
 });
 
 test('rehearsal resolves a relative artifact root before configuring backup artifacts', { timeout: 120_000 }, async (t) => {
-  const artifactRoot = mkdtempSync(join(tmpdir(), 'kasir-scale-rehearsal-relative-test-'));
+  const artifactRoot = mkdtempSync(join(process.cwd(), '.scale-rehearsal-relative-test-'));
   t.after(() => rmSync(artifactRoot, { recursive: true, force: true }));
   const relativeArtifactRoot = relative(process.cwd(), artifactRoot);
   assert.equal(isAbsolute(relativeArtifactRoot), false, 'test fixture must exercise a relative artifact root');
-  const expectedArtifactRoot = resolve(relativeArtifactRoot);
+  const expectedArtifactRoot = artifactRoot;
 
   const report = await runScaleRehearsal({
     profile: {

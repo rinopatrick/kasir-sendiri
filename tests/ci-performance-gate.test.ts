@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { CI_CRITICAL_PERFORMANCE_BUDGETS, CI_SCALE_PROFILE, evaluatePerformanceBudgets, runCiPerformanceGate } from '../scripts/scale/ci-performance-gate.ts';
 import type { ScaleRehearsalReport } from '../scripts/scale/rehearse-production-scale.ts';
 
@@ -98,11 +98,11 @@ test('ci performance gate writes a pass report from rehearsal benchmarks', async
 });
 
 test('ci performance gate resolves a relative artifact root before entering the scale rehearsal', async (t) => {
-  const artifactRoot = mkdtempSync(join(tmpdir(), 'kasir-ci-perf-gate-test-'));
+  const artifactRoot = mkdtempSync(join(process.cwd(), '.ci-perf-gate-test-'));
   t.after(() => rmSync(artifactRoot, { recursive: true, force: true }));
   const relativeArtifactRoot = relative(process.cwd(), artifactRoot);
   assert.equal(isAbsolute(relativeArtifactRoot), false, 'test fixture must exercise a relative artifact root');
-  const expectedArtifactRoot = resolve(relativeArtifactRoot);
+  const expectedArtifactRoot = artifactRoot;
   const rehearsalReport = {
     generatedAt: '2026-12-14T00:00:00.000Z',
     profile: CI_SCALE_PROFILE,

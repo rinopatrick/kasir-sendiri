@@ -36,7 +36,7 @@ Periksa minimal:
 
 Layar hanya punya ringkasan khusus untuk `sale.price_override`. Untuk action type lain, layar menampilkan peringatan bahwa renderer ringkasan khusus belum ada. Dalam kondisi itu:
 
-- minta peminta menunjukkan payload exact dari layar asal;
+- minta peminta menunjukkan payload exact (rincian persis permintaan) dari layar asal;
 - cocokkan nomor dokumen/sesi, versi, hash, jumlah baris, total variance, dan alasan bila tersedia;
 - jika tidak bisa dicocokkan, jangan setujui.
 
@@ -76,7 +76,7 @@ Opname berjalan bertahap: draft → hitung → review → disetujui → posting.
 2. Tekan **Sesi baru**.
 3. Pilih **Lokasi**.
 4. Pilih **Mode**:
-   - **Blind count**: penghitung tidak melihat qty buku.
+   - **Blind count**: penghitung tanpa izin review tidak melihat qty buku.
    - **Visible count**: qty buku dapat terlihat sesuai izin.
 5. Centang item yang akan dihitung. Bila tidak ada item yang dipilih, sesi mencakup semua item.
 6. Tekan **Buat draft**.
@@ -87,11 +87,11 @@ Opname berjalan bertahap: draft → hitung → review → disetujui → posting.
 [SCREENSHOT: owner-opname-hitung]
 
 1. Pada setiap baris item, isi qty fisik di kolom **Hitung**.
-2. Format qty harus angka desimal canonical, maksimal 6 digit pecahan.
+2. Format qty memakai titik desimal, bukan koma, dengan maksimal 6 angka di belakang titik. Contoh: `1.5` atau `0.125`.
 3. Ingat: **kosong bukan nol**. Bila qty fisik benar-benar nol, centang **benar-benar nol**.
 4. Isi **Catatan** bila ada temuan.
 5. Tekan **Simpan** pada baris tersebut.
-6. Jika hasil jaringan tidak diketahui, jangan mengisi ulang qty baru. Tekan **Simpan ulang** agar idempotency key yang sama dipakai.
+6. Jika hasil jaringan tidak diketahui, jangan mengisi ulang qty baru. Tekan **Simpan ulang** agar kunci anti-duplikat yang sama dipakai dan hitungan tidak tercatat ganda.
 7. Pastikan progress sesi menunjukkan semua baris sudah dihitung, misalnya `20/20`.
 8. Tekan **Kirim review**.
 
@@ -105,7 +105,7 @@ Opname berjalan bertahap: draft → hitung → review → disetujui → posting.
    - **Terima** bila hitungan diterima.
    - **Exclude** bila baris dikeluarkan dari penyesuaian.
    - **Recount** bila item harus dihitung ulang. Recount memerlukan catatan/alasan.
-4. Isi **Alasan review** seperti selisih opname, rusak, hilang, expired, koreksi admin, atau lainnya.
+4. Pilih **Alasan review** yang sesuai: **Selisih opname**, **Rusak**, **Hilang**, **Expired**, **Koreksi admin**, atau **Lainnya**. Isi **Catatan/alasan review** bila perlu; untuk **Recount**, catatan ini wajib.
 5. Setelah review selesai, tekan **Setujui review**.
 
 ### Posting opname
@@ -122,7 +122,7 @@ Bila server meminta approval:
 [SCREENSHOT: owner-opname-approval]
 
 1. Layar opname menampilkan payload approval: dokumen, sesi, versi sesi, hash review, jumlah baris, jumlah penyesuaian nonzero, total variance, dan alasan.
-2. Buka tautan **Buka approval di UX Persetujuan**.
+2. Buka tautan **Buka approval di UX Persetujuan** bila tautan itu tersedia. Bila tidak tersedia, baca pesan pada panel; akun mungkin tidak punya hak membuat permintaan approval atau permintaan belum terkonfirmasi server. Serahkan payload exact yang sama ke approver/teknisi; jangan membuat payload berbeda.
 3. Putuskan approval hanya bila payload exact cocok.
 4. Setelah disetujui, kembali ke opname.
 5. Isi **Approval ID** dan **Kode approval**.
@@ -136,15 +136,15 @@ Untuk membatalkan sesi, isi alasan lalu tekan **Batalkan**. Tombol berubah menja
 
 Buka menu **Piutang**.
 
-Layar ini adalah permukaan pengingat dan tindak lanjut. Kalimat di layar menyatakan bahwa layar ini **tidak mengisi atau mengubah saldo piutang**; sumber dokumen tetap dimiliki receivables-core.
+Layar ini adalah permukaan pengingat dan tindak lanjut. Kalimat di layar menyatakan bahwa layar ini **tidak mengisi atau mengubah saldo piutang**; dokumen sumber tetap dikelola modul piutang inti.
 
-Batasan penting di HEAD:
+Batasan penting pada versi aplikasi saat ini:
 
-- Tidak ada form kasir untuk membuat penjualan kredit/piutang di HEAD.
+- Tidak ada form kasir untuk membuat penjualan kredit/piutang pada versi aplikasi saat ini.
 - Tidak ada form kasir/backoffice untuk menerima pembayaran piutang dari layar ini.
 - Tidak ada form reversal pembayaran piutang dari layar ini.
 - Jangan menganggap pembayaran piutang sudah tercatat hanya karena follow-up ditulis.
-- Bila pelanggan membayar piutang, catat tindakan nyata sesuai prosedur implementasi yang sah. Bila belum ada layar operasional untuk itu, eskalasikan ke owner teknis/implementer; jangan mengarang jurnal manual.
+- Bila pelanggan membayar piutang, catat tindakan nyata sesuai prosedur implementasi yang sah. Bila belum ada layar operasional untuk itu, eskalasikan ke teknisi/implementer; jangan mengarang jurnal manual.
 
 ### Membaca digest
 
@@ -178,7 +178,7 @@ Batasan penting di HEAD:
 Bila akun Anda punya izin konfigurasi:
 
 - Atur zona waktu, jam kirim, privacy, dan bucket aktif, lalu tekan **Simpan konfigurasi**.
-- Layar menyatakan jam kirim hanya tersimpan sebagai konfigurasi; slice ini tidak membuat atau mengubah Windows Task Scheduler. Penjadwalan aktual tetap mengikuti task/CLI yang disiapkan operator teknis.
+- Layar menyatakan jam kirim hanya tersimpan sebagai konfigurasi; bagian aplikasi ini tidak membuat atau mengubah Windows Task Scheduler. Penjadwalan aktual tetap mengikuti task/CLI yang disiapkan operator teknis.
 - **Jalankan pengingat sekarang** mengirim Telegram nyata bila token server tersedia. Tombol meminta konfirmasi: tekan **Konfirmasi kirim sekarang** hanya bila memang ingin mengirim.
 
 Untuk recipient, isi nama, privacy, scope lokasi, dan chat ID Telegram manual. **Cabut** recipient hanya setelah yakin; layar meminta **Konfirmasi cabut**. Histori recipient tetap tersimpan.
@@ -212,7 +212,7 @@ Untuk recipient, isi nama, privacy, scope lokasi, dan chat ID Telegram manual. *
 10. Isi **Alasan review**. Ini wajib.
 11. Tekan **Simpan disposition**.
 
-Review fraud bersifat immutable. Layar tidak mengubah dokumen sumber; ia menambah event review dan audit. Jangan menandai false-positive hanya untuk membersihkan antrean.
+Review fraud bersifat immutable: setelah tersimpan, review tidak dapat diedit atau dihapus. Layar tidak mengubah dokumen sumber; ia menambah event review dan audit. Jangan menandai false-positive hanya untuk membersihkan antrean.
 
 ## 6. Backup harian
 
@@ -231,7 +231,7 @@ Layar saat ini menyatakan:
 
 1. Pastikan laptop/PC kasir menyala normal dan media lokal yang aman tersedia.
 2. Buka **Backup**.
-3. Jika tombol **Buat backup manual** tidak aktif dan muncul pesan kunci penandatanganan/protected dependency belum siap, berhenti. Ini disengaja fail-closed. Selesaikan provisioning key custody dengan teknisi/implementer; jangan mencoba menyalin database manual.
+3. Jika tombol **Buat backup manual** tidak aktif dan muncul pesan kunci penandatanganan/dependensi proteksi belum siap, berhenti. Aplikasi sengaja menolak demi keamanan. Selesaikan penyiapan kunci penandatanganan bersama teknisi/implementer; jangan mencoba menyalin database manual.
 4. Tekan **Buat backup manual**.
 5. Tunggu sampai backup baru muncul di inventaris.
 6. Catat waktu dan ID backup pada buku/checklist harian toko.
@@ -246,7 +246,7 @@ Layar saat ini menyatakan:
 - Jangan menyalin file `.sqlite`, `-wal`, `-shm`, atau `-journal` secara manual.
 - Jangan mengedit isi backup, manifest, signature, atau checksum.
 - Jangan menganggap backup aman hanya karena file terlihat ada.
-- Jangan memakai tombol/form **Buat salinan lokal** untuk backup protected v2; kontrol itu sengaja dinonaktifkan karena salinan plaintext lokal tidak tersedia.
+- Bila tombol/form **Buat salinan lokal** nonaktif untuk backup protected v2, jangan mencari cara copy manual; layar memang menolak salinan plaintext lokal.
 - Jangan menganggap uji restore non-produksi sebagai bukti restore produksi sudah aktif.
 
 Untuk rotasi USB dan keadaan darurat, ikuti `panduan-darurat.md`. Jika layar tidak menyediakan langkah yang Anda butuhkan, berhenti dan eskalasikan; jangan berimprovisasi pada file data.

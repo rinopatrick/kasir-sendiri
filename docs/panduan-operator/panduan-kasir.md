@@ -64,7 +64,7 @@ Catatan penting:
 2. Untuk QRIS atau Transfer/Debit, pilih **Bank / Settlement** yang benar.
 3. Pembayaran dapat dibagi. Contoh: sebagian Tunai, sebagian Transfer/Debit.
 
-   Batasan penting di HEAD: layar kasir tidak menampilkan kanal **Kredit/Piutang** dan tidak menyediakan pilihan customer/jatuh tempo untuk penjualan kredit. Jangan mencatat penjualan kredit sebagai Tunai, QRIS, atau Transfer/Debit. Bila pelanggan meminta kredit/piutang, hentikan transaksi dan eskalasikan ke owner/admin.
+   Batasan penting pada versi aplikasi saat ini: layar kasir tidak menampilkan kanal **Kredit/Piutang** dan tidak menyediakan pilihan customer/jatuh tempo untuk penjualan kredit. Jangan mencatat penjualan kredit sebagai Tunai, QRIS, atau Transfer/Debit. Bila pelanggan meminta kredit/piutang, hentikan transaksi dan eskalasikan ke owner/admin.
 4. Periksa ringkasan:
    - **Total belanja**
    - **Total bayar**
@@ -111,7 +111,7 @@ Jika bank tujuan belum ada di daftar dan layar Anda menampilkan form **Bank / e-
 
 Menu **Transfer** di KasirSendiri berbeda dari pembayaran transfer bank. Menu ini untuk memindahkan stok barang antar lokasi toko.
 
-Penting: di HEAD tidak ada proses terpisah **kirim** lalu **terima**. Saat Anda menekan **Catat Transfer**, stok langsung dianggap pindah dari lokasi asal ke lokasi tujuan. Sistem tidak menyimpan status “barang masih di jalan”. Karena itu catat hanya saat owner menetapkan barang boleh diakui di lokasi tujuan; bila ragu, tunggu barang benar-benar diterima fisik.
+Penting: pada versi aplikasi saat ini tidak ada proses terpisah **kirim** lalu **terima**. Saat Anda menekan **Catat Transfer**, stok langsung dianggap pindah dari lokasi asal ke lokasi tujuan. Sistem tidak menyimpan status “barang masih di jalan”. Karena itu catat hanya saat owner menetapkan barang boleh diakui di lokasi tujuan; bila ragu, tunggu barang benar-benar diterima fisik.
 
 1. Buka menu **Transfer**.
 2. Pilih **Item**.
@@ -156,7 +156,7 @@ Jika struk tidak eligible, layar menampilkan alasannya, misalnya qty sudah habis
 
 Kadang server menolak retur langsung dan membuka dialog **Approval retur diperlukan**.
 
-1. Periksa payload yang tampil: struk asal, lokasi, sesi laci, total refund, alasan, item, qty, kondisi, dan settlement.
+1. Periksa payload exact yang tampil. Artinya rincian persis permintaan retur: struk asal, lokasi, sesi laci, total refund, alasan, item, qty, kondisi, dan settlement.
 2. Tekan **Buat permintaan approval**.
 3. Beri tahu owner/approver bahwa ada permintaan approval untuk payload exact tersebut.
 4. Setelah approver menyetujui, Anda menerima **Approval ID** dan **Kode approval** sekali pakai.

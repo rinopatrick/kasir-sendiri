@@ -120,7 +120,17 @@ Tidak boleh dilakukan operator:
 
 Layar **Backup** di aplikasi saat ini tidak menyediakan tombol copy protected ke USB. Kontrol salinan plaintext lokal sengaja dinonaktifkan untuk backup protected v2. Jangan mengisi celah itu dengan copy manual.
 
-## 6. Restore dari USB — status sebenarnya di HEAD
+### Rotasi USB resmi
+
+Rotasi USB bukan tugas kasir biasa. Hanya owner/teknisi yang sudah dilatih boleh menjalankan jalur resmi dari terminal, dari folder aplikasi yang berisi script ini:
+
+```bat
+scripts\ops\usb-rotate.cmd --backup-root <folder-backup-lokal> --usb-root <root-USB>
+```
+
+`<root-USB>` adalah lokasi USB yang terpasang, misalnya huruf drive USB pada Windows. Jalur resmi itu menyalin hanya paket protected (`.ksbrpkg`, `.manifest.v2.json`, dan `.sig`), menulis receipt checksum yang berakhiran `.rotation-receipt.json`, lalu memverifikasi ulang checksum setelah copy. Bila jalur gagal, berhenti; jangan “memperbaiki” dengan copy file manual. Kasir cukup mengamankan USB, label, dan receipt.
+
+## 6. Restore dari USB — status sebenarnya pada versi aplikasi saat ini
 
 [SCREENSHOT: darurat-restore-belum-aktif]
 
@@ -146,7 +156,7 @@ Artinya:
    - backup terbaru yang pernah lulus verifikasi;
    - label USB dan backup ID bila ada;
    - perubahan manual apa pun yang sudah terlanjur dilakukan.
-6. Tunggu instruksi teknisi. Teknisi harus mengikuti jalur recovery resmi dan pemeriksaan evidence, bukan copy file manual.
+6. Tunggu instruksi teknisi. Teknisi harus memakai prosedur recovery resmi yang berlaku saat itu dan memeriksa evidence, bukan copy file manual. Sampai restore produksi diaktifkan, tidak ada jalur operator yang sah untuk mengembalikan data produksi.
 
 ### Yang tidak boleh dilakukan
 
@@ -179,4 +189,4 @@ Bila teknisi belum tersedia dan toko harus tetap berjalan, owner harus membuat k
 | Laptop rusak, data belum jelas | Jangan restore sendiri | Owner + teknisi |
 | Backup harian gagal verifikasi | Jangan anggap backup aman | Owner + teknisi |
 | Restore dari USB dibutuhkan | Bukan prosedur operator | Teknisi/implementer dengan keputusan owner |
-| Internet/remote access mati tetapi aplikasi lokal normal | Penjualan lokal dapat berjalan bila aplikasi memang normal | Owner/admin |
+| Internet/remote access mati tetapi aplikasi dan server lokal normal | Penjualan lokal dapat berjalan hanya bila owner menilai pembayaran tetap dapat diverifikasi; jangan anggap QRIS/transfer masuk tanpa bukti resmi | Owner/admin |

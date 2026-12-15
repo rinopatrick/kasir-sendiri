@@ -108,6 +108,82 @@ function insertJournalLine(db: DatabaseSync, input: {
   );
 }
 
+function bigintValue(value: unknown): bigint {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number') return BigInt(Math.trunc(value));
+  if (typeof value === 'string' && /^-?[0-9]+$/.test(value)) return BigInt(value);
+  return 0n;
+}
+
+function legacyMoneyMinor(value: unknown): bigint {
+  return BigInt(Math.round(Number(value) * 100));
+}
+
+function pruneInheritedCreditPolicies(db: DatabaseSync, keepCount: number | null = 12): number {
+  if (keepCount !== null) {
+    db.prepare(`DELETE FROM customer_credit_policies
+      WHERE customer_id NOT IN (SELECT customer_id FROM customer_credit_policies ORDER BY customer_id LIMIT ?)`).run(keepCount);
+  }
+  return Number((db.prepare('SELECT COUNT(*) AS count FROM customer_credit_policies').get() as { count: number }).count);
+}
+
+function reconcileClosedCashSessions(db: DatabaseSync): number {
+  const sessions = db.prepare('SELECT id,opening_float FROM cash_sessions WHERE closed_at IS NOT NULL ORDER BY id').all() as Array<{ id: number; opening_float: number }>;
+  const cashPayments = db.prepare(`
+    SELECT pa.amount
+    FROM payment_allocations pa
+    JOIN sale_documents sd ON sd.ref_id = pa.sale_ref
+    LEFT JOIN fraud_sale_payment_evidence exact_evidence ON exact_evidence.allocation_id = pa.id
+    WHERE sd.cash_session_id = ? AND (
+      (exact_evidence.allocation_id IS NOT NULL AND exact_evidence.posted_affects_cash_drawer = 1)
+      OR (exact_evidence.allocation_id IS NULL AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer = 1))
+    )
+  `);
+  const saleChanges = db.prepare('SELECT change_minor FROM sale_documents WHERE cash_session_id=?');
+  const receivablePayments = db.prepare(`
+    SELECT t.gross_minor,t.change_minor,t.custody
+    FROM receivable_payment_tenders t
+    JOIN receivable_payment_documents pd ON pd.id = t.payment_document_id
+    WHERE pd.cash_session_id = ? AND pd.collection_context = 'counter' AND pd.document_kind = 'payment'
+  `);
+  const receivableReversals = db.prepare(`
+    SELECT original_tender.gross_minor,original_tender.change_minor,original_tender.custody
+    FROM receivable_payment_documents reversal_doc
+    JOIN receivable_payment_documents original_doc ON original_doc.id = reversal_doc.reversal_of_payment_id
+    JOIN receivable_payment_tenders original_tender ON original_tender.payment_document_id = original_doc.id
+    WHERE reversal_doc.cash_session_id = ? AND reversal_doc.collection_context = 'counter' AND reversal_doc.document_kind = 'reversal'
+  `);
+  const refunds = db.prepare("SELECT amount_minor FROM refund_allocations WHERE cash_session_id = ? AND settlement_kind = 'drawer_cash_out'");
+  const returnReversals = db.prepare(`
+    SELECT ra.amount_minor FROM sales_return_reversals rr
+    JOIN refund_allocations ra ON ra.return_id = rr.return_id
+    WHERE rr.cash_session_id = ? AND ra.settlement_kind = 'drawer_cash_out'
+  `);
+  const update = db.prepare('UPDATE cash_sessions SET expected_cash=?, counted_cash=?, difference=0 WHERE id=?');
+  const triggerRows = db.prepare("SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name='cash_sessions' ORDER BY name").all() as Array<{ name: string; sql: string }>;
+  for (const trigger of triggerRows) db.exec(`DROP TRIGGER "${trigger.name}"`);
+  try {
+    for (const session of sessions) {
+      let expectedMinor = legacyMoneyMinor(session.opening_float);
+      for (const row of cashPayments.all(session.id) as Array<{ amount: number }>) expectedMinor += legacyMoneyMinor(row.amount);
+      for (const row of saleChanges.all(session.id) as Array<{ change_minor: unknown }>) expectedMinor -= bigintValue(row.change_minor);
+      for (const row of receivablePayments.all(session.id) as Array<{ gross_minor: unknown; change_minor: unknown; custody: string }>) {
+      expectedMinor += (row.custody === 'cash_drawer' ? bigintValue(row.gross_minor) : 0n) - bigintValue(row.change_minor);
+    }
+      for (const row of receivableReversals.all(session.id) as Array<{ gross_minor: unknown; change_minor: unknown; custody: string }>) {
+      expectedMinor -= (row.custody === 'cash_drawer' ? bigintValue(row.gross_minor) : 0n) - bigintValue(row.change_minor);
+    }
+      for (const row of refunds.all(session.id) as Array<{ amount_minor: unknown }>) expectedMinor -= bigintValue(row.amount_minor);
+      for (const row of returnReversals.all(session.id) as Array<{ amount_minor: unknown }>) expectedMinor += bigintValue(row.amount_minor);
+      const expectedLegacy = Number(expectedMinor) / 100;
+      update.run(expectedLegacy, expectedLegacy, session.id);
+    }
+  } finally {
+    for (const trigger of triggerRows) db.exec(trigger.sql);
+  }
+  return sessions.length;
+}
+
 function supplementReturns(db: DatabaseSync, owner: BootstrapOwnerResult): void {
   const source = db.prepare(`
     SELECT m.id AS movementId, m.item_id AS itemId, m.ref_id AS saleRef, m.qty_scaled AS qtyScaled,
@@ -272,6 +348,7 @@ export function buildRealisticPremigrationDataset(input: {
   dbPath: string;
   profile?: ScaleSeedProfile;
   installationId?: string;
+  customerCreditPolicyKeepCount?: number | null;
 }): RealisticDatasetResult {
   const started = performance.now();
   const dbPath = resolve(input.dbPath);
@@ -281,6 +358,8 @@ export function buildRealisticPremigrationDataset(input: {
   let owner!: BootstrapOwnerResult;
   let seed!: ScaleSeedResult;
   let baseDatasetHash = '';
+  let reconciledClosedCashSessions = 0;
+  let customerCreditPolicyRows = 0;
   try {
     applyMigrations(db, SCHEMA_VERSION);
     ensureScaleLocations(db);
@@ -295,6 +374,8 @@ export function buildRealisticPremigrationDataset(input: {
     supplementReminderHistory(db, owner);
     supplementFraudHistory(db, owner);
     supplementCreditPolicyEvidence(db, owner);
+    reconciledClosedCashSessions = reconcileClosedCashSessions(db);
+    customerCreditPolicyRows = pruneInheritedCreditPolicies(db, input.customerCreditPolicyKeepCount === undefined ? 12 : input.customerCreditPolicyKeepCount);
     db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run(input.installationId ?? 'em10-rehearsal-installation');
   } finally {
     db.close();
@@ -315,6 +396,8 @@ export function buildRealisticPremigrationDataset(input: {
         reminderOutboxItems: count(probe, 'receivable_reminder_outbox_items'),
         fraudScanRuns: count(probe, 'fraud_scan_runs'),
         fraudFindings: count(probe, 'fraud_findings'),
+        reconciledClosedCashSessions,
+        customerCreditPolicyRows,
       },
       baseDatasetHash,
       finalDatasetHash: computeScaleDatasetHash(probe),

@@ -1,0 +1,17 @@
+﻿Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)
+2026-12-15 02:31,utama,pembelian,,stok awal QA piutang sen,10,,legacy-only 10,exact,800000,,
+2026-12-15 02:31,utama,penjualan,1/JL/UTM/1226,,,1.000005,legacy-only 8.999995,exact,800000,1200000,0
+2026-12-15 02:31,utama,penyesuaian,,isolasi fixture opname QA,,8.999995,legacy-only 0,exact,,,
+2026-12-15 02:31,utama,pembelian,,stok awal QA refund,20,,legacy-only 20,exact,800000,,
+2026-12-15 02:31,utama,penjualan,2/JL/UTM/1226,,,1.000005,legacy-only 18.999995,exact,800000,1200000,0
+2026-12-15 02:31,utama,penjualan,3/JL/UTM/1226,,,2.00001,legacy-only 16.999985,exact,800000,1200000,0
+2026-12-15 02:31,utama,penyesuaian,1/RJ/UTM/1226,sales_return:defective,1.000005,,legacy-only 17.99999,exact,800000,,
+2026-12-15 02:31,utama,penyesuaian,2/RJ/UTM/1226,sales_return:defective,2.00001,,legacy-only 20,exact,800000,,
+2026-12-15 02:31,utama,reversal,1/RV/UTM/1226,sales_return_reversal:retur tunai salah struk dan harus dibalik whole-document,,1.000005,legacy-only 18.999995,exact,800000,,
+RINGKASAN
+Item ID,1
+Lokasi,utama
+Saldo awal,legacy-only 0
+Total masuk,legacy dirty — exact tidak tersedia
+Total keluar,legacy-only 14.00002
+Saldo akhir,legacy dirty — exact tidak tersedia

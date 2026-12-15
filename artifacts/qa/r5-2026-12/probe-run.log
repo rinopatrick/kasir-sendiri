@@ -1,0 +1,58 @@
+[r5-probe] PASS owner login on copied fixture — qaowner authenticated using patched copy-only device secret
+[r5-probe] PASS piutang WhatsApp contact column visible — rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef	QA Piutang Sen	QA WA Contact | +6281234567890	H-7	22/12/2026	Rp5.000,06	open	 | WhatsApp | Salin pesan | Catat WA terkirim
+[r5-probe] PASS wa.me deep-link recipient and encoding — https://wa.me/6281234567890?text=Assalamu'alaikum%20Bapak%2FIbu%20QA%20Piutang%20Sen%2C%0A%0AKami%20ingin%20mengingatkan%20dengan%20hormat%20bahwa%20invoice%20rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef%20sebesar%20Rp5.000%2C06%20akan%20jatuh%20tempo%20pada%2022%2F12%2F2026.%0A%0AMohon%20konfirmasi%20atau%20pembayaran%20sebelum%20tanggal%20jatuh%20tempo.%20Terima%20kasih%20atas%20kerja%20samanya.
+[r5-probe] PASS wa.me message content exact facts — Assalamu'alaikum Bapak/Ibu QA Piutang Sen,
+
+Kami ingin mengingatkan dengan hormat bahwa invoice rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef sebesar Rp5.000,06 akan jatuh tempo pada 22/12/2026.
+
+Mohon konfirmasi atau pembayaran sebelum tanggal jatuh tempo. Terima kasih atas kerja samanya.
+[r5-probe] PASS wa.me click opens deep-link target — https://wa.me/6281234567890?text=Assalamu%27alaikum%20Bapak%2FIbu%20QA%20Piutang%20Sen%2C%0A%0AKami%20ingin%20mengingatkan%20dengan%20hormat%20bahwa%20invoice%20rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef%20sebesar%20Rp5.000%2C06%20akan%20jatuh%20tempo%20pada%2022%2F12%2F2026.%0A%0AMohon%20konfirmasi%20atau%20pembayaran%20sebelum%20tanggal%20jatuh%20tempo.%20Terima%20kasih%20atas%20kerja%20samanya.
+[r5-probe] PASS deep-link click gives honest manual-send feedback — WhatsApp manual disiapkan visible
+[r5-probe] PASS copy message writes exact reminder to clipboard — {"clipboardLength":289,"decodedLength":285,"note":"Windows clipboard normalizes LF to CRLF; comparison normalizes line endings only"}
+[r5-probe] PASS mark WhatsApp sent posts follow-up successfully — {"status":201,"requestBody":"{\"invoiceId\":\"rcv_e2ef2dd4-e0c2-469a-b3ea-d1af52e5c3ef\",\"locationId\":1,\"outcome\":\"contacted\",\"note\":\"Pengingat WhatsApp manual terkirim ke QA WA Contact.\"}"}
+[r5-probe] PASS piutang desktop document has no horizontal overflow — {"scrollWidth":1366,"innerWidth":1366,"overflow":0}
+[r5-probe] PASS piutang mobile document has no horizontal overflow — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS piutang mobile table remains inside scrollable region — {"scrollWidth":716,"clientWidth":348,"scrollLeft":368,"tabIndex":0,"role":"region","label":"Dokumen dalam bucket piutang"}
+[r5-probe] PASS piutang mobile WhatsApp actions reachable by internal horizontal scroll — {"x":268.734375,"y":1171.53125,"width":90.859375,"height":52}
+[r5-probe] PASS piutang aging CSV button downloads valid server CSV — {"status":200,"contentType":"text/csv; charset=utf-8","contentDisposition":"attachment; filename=\"piutang-aging-2026-12-15.csv\"","suggestedFilename":"piutang-aging-2026-12-15.csv","validation":{"bytes":454,"hasUtf8Bom":true,"usesCrlf":true,"rowCount":3,"contains":{"500006":true,"QA Piutang Sen":true,"TOTAL":true},"firstLine":"ID Invoice,Nomor Dokumen,ID Pelanggan,Nama Pelanggan,Tanggal Dokumen,Jatuh Tempo,Hari Keterlambatan,Nilai Dokumen (minor),Nilai Dokumen Tidak Diketahui,Piutang Awal (minor),Sisa Piutang (minor),Status,Lokasi Asal,Sumber,Pembayaran Terakhir","valid":true}}
+[r5-probe] PASS trial-balance CSV button downloads valid server CSV — {"status":200,"contentType":"text/csv; charset=utf-8","contentDisposition":"attachment; filename=\"neraca-saldo-2026-12-15.csv\"","suggestedFilename":"neraca-saldo-2026-12-15.csv","validation":{"bytes":1198,"hasUtf8Bom":true,"usesCrlf":true,"rowCount":21,"contains":{"TOTAL":true},"firstLine":"Kode Akun,Nama Akun,Tipe Akun,Saldo Normal,Debit (minor),Kredit (minor),Saldo (minor)","valid":true}}
+[r5-probe] PASS income-statement CSV button downloads valid server CSV — {"status":200,"contentType":"text/csv; charset=utf-8","contentDisposition":"attachment; filename=\"laba-rugi-2026-12-15.csv\"","suggestedFilename":"laba-rugi-2026-12-15.csv","validation":{"bytes":296,"hasUtf8Bom":true,"usesCrlf":true,"rowCount":9,"contains":{"LABA BERSIH":true},"firstLine":"Bagian,Kode Akun,Nama Akun,Nilai (minor)","valid":true}}
+[r5-probe] PASS stock card CSV button downloads valid server CSV — {"status":200,"contentType":"text/csv; charset=utf-8","contentDisposition":"attachment; filename=\"kartu-stok-item-1-lokasi-1-2026-12-31.csv\"","suggestedFilename":"kartu-stok-item-1-lokasi-1-2026-12-31.csv","validation":{"bytes":1322,"hasUtf8Bom":true,"usesCrlf":true,"rowCount":17,"contains":{"RINGKASAN":true,"Saldo akhir":true},"firstLine":"Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)","valid":true}}
+[r5-probe] PASS mobile nav closed within budget on #/kasir — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/kasir — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/stok — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/stok — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/opname — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/opname — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/transfer — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/transfer — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/piutang — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/piutang — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/fraud — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/fraud — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/pelanggan — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/pelanggan — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/retur — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/retur — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/admin/retur — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/admin/retur — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/admin/users — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/admin/users — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/admin/roles — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/admin/roles — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/admin/policies — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/admin/policies — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/admin/devices — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/admin/devices — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/approvals — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/approvals — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/audit — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/audit — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/akuntansi — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/akuntansi — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/admin/backup — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/admin/backup — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS mobile nav closed within budget on #/admin/attachments — {"closedHeight":128,"budget":180}
+[r5-probe] PASS mobile document no horizontal overflow on #/admin/attachments — {"scrollWidth":390,"innerWidth":390,"overflow":0}
+[r5-probe] PASS no post-login console/page/request failure across main-page sweep — {"errors":[],"pageErrors":[],"requestFailures":[],"httpErrors":[]}
+[r5-probe] PASS evidence: C:\Users\patri\.t3\worktrees\kasir-sendiri\x-audit-browser-qa-r5b-644e856775ee3877\artifacts\qa\r5-2026-12\probe-evidence

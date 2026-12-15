@@ -1,16 +1,22 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ApiError, type AuthMe, type Bootstrap, type ItemRow } from '../types.ts';
 import { actorScopeKey, humanizeApiError } from '../auth.ts';
-import { rupiahAccountingMinor } from '../format.ts';
+import { formatDateTime, rupiahAccountingMinor } from '../format.ts';
 import * as api from '../opname-api.ts';
 import { requestApproval } from '../approval-audit-api.ts';
 import { canonicalCountInput, countInputProblem, countProgress, opnameCapabilities, opnameErrorCopy, visibleBookkeeping, valuationTotalState, type OpnameSessionDetail } from './opname-model.ts';
+import { clearOpnameCountDraft, opnameCountDraftHasContent, removeOpnameCountLineDraft, restoreOpnameCountDraft, writeOpnameCountDraft, type OpnameCountDraftScope, type OpnameCountLineDraft } from './opname-draft.ts';
+import type { KeyValueStorage } from './kasir-draft.ts';
 
-type Draft = { qty: string; note: string; zeroConfirmed: boolean; key: string; state?: 'idle'|'saving'|'unknown'|'saved'; error?: string; reviewReason?: api.OpnameReasonCode; reviewNote?: string };
+type Draft = { qty: string; note: string; zeroConfirmed: boolean; key: string; state?: 'idle'|'saving'|'unknown'|'saved'; error?: string; reviewReason?: api.OpnameReasonCode; reviewNote?: string; savedAt?: string };
 type ApprovalHandoffState = { actionType: string; reason: string; payload: Record<string, unknown> };
 function payloadField(payload: Record<string, unknown>, key: string): string { const value=payload[key]; return typeof value==='string'||typeof value==='number' ? String(value) : '—'; }
 const newKey = () => crypto.randomUUID();
 const draftFor = (): Draft => ({ qty:'', note:'', zeroConfirmed:false, key:newKey(), state:'idle', reviewReason:'selisih_opname', reviewNote:'' });
+function localDraftStorage(): KeyValueStorage | null {
+  if (typeof window === 'undefined') return null;
+  try { return window.localStorage; } catch { return null; }
+}
 function errorCopy(error: unknown): string {
   return opnameErrorCopy(error instanceof ApiError ? error : null, () => humanizeApiError(error, 'Aksi opname gagal.'));
 }
@@ -33,19 +39,82 @@ export function OpnameScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Auth
   const [approvalIdInput,setApprovalIdInput]=useState('');
   const [approvalCodeInput,setApprovalCodeInput]=useState('');
   const [cancelArmed,setCancelArmed]=useState(false);
+  const [draftRecovery,setDraftRecovery]=useState<{restoredLineCount:number;droppedStaleLineCount:number;savedAt:string|null}|null>(null);
   const locations = bootstrap.locations.filter(l=>bootstrap.accessibleLocationIds.includes(l.id));
   const itemsById = useMemo(()=>new Map<number,ItemRow>(bootstrap.items.map(i=>[i.id,i])),[bootstrap.items]);
   async function refreshList(){ try{setSessions((await api.listOpnameSessions(locationId||undefined)).sessions)}catch(e){setError(humanizeApiError(e,'Gagal memuat sesi opname.'))} }
-  async function open(id:string): Promise<boolean>{ try{const d=await api.getOpnameSession(id);setDetail(d);setDrafts(Object.fromEntries(d.lines.map(l=>[l.id,draftFor()])));setError('');return true}catch(e){setError(humanizeApiError(e,'Gagal membuka sesi opname.'));return false} }
+  function countDraftScope(d:OpnameSessionDetail): OpnameCountDraftScope {
+    return { userId:me.userId, deviceId:me.deviceId, locationId:d.locationId, sessionId:d.sessionId };
+  }
+  function baseDraftsForDetail(d:OpnameSessionDetail, restoredLines:Record<string,OpnameCountLineDraft>={}): Record<string,Draft> {
+    return Object.fromEntries(d.lines.map(l=>{
+      const base=draftFor();
+      const restored=restoredLines[l.id];
+      return [l.id,restored?{...base,...restored}:base];
+    }));
+  }
+  async function open(id:string): Promise<boolean>{
+    try{
+      const d=await api.getOpnameSession(id);
+      const storage=localDraftStorage();
+      const restored=storage===null?null:restoreOpnameCountDraft(storage,countDraftScope(d),d);
+      setDetail(d);
+      setDrafts(baseDraftsForDetail(d,restored?.lines??{}));
+      setDraftRecovery(restored!==null&&(restored.restoredLineCount>0||restored.droppedStaleLineCount>0)
+        ? {restoredLineCount:restored.restoredLineCount,droppedStaleLineCount:restored.droppedStaleLineCount,savedAt:restored.savedAt}
+        : null);
+      setError('');
+      return true
+    }catch(e){setError(humanizeApiError(e,'Gagal membuka sesi opname.'));return false}
+  }
   useEffect(()=>{ if(caps.read) void refreshList() },[locationId,me.userId]);
   useEffect(()=>{
     setSessions([]); setDetail(null); setDrafts({}); setNotice(''); setError('');
-    setApprovalFocus(null); setApprovalHandoff(null); setApprovalHandoffProblem(''); setSessionReason(''); setApprovalIdInput(''); setApprovalCodeInput(''); setCancelArmed(false); setSelectedItems([]);
+    setApprovalFocus(null); setApprovalHandoff(null); setApprovalHandoffProblem(''); setSessionReason(''); setApprovalIdInput(''); setApprovalCodeInput(''); setCancelArmed(false); setSelectedItems([]); setDraftRecovery(null);
     setLocationId(me.locationId ?? bootstrap.accessibleLocationIds[0] ?? 0);
   },[actorScopeKey(me)]);
   async function run(work:()=>Promise<unknown>,ok:string){ setBusy(true);setError('');setNotice(''); try{await work();await refreshList(); const detailRefreshed = detail ? await open(detail.sessionId) : true; if(detailRefreshed) setNotice(ok); else setDetail(null)}catch(e){setError(errorCopy(e))}finally{setBusy(false)} }
   function create(){ const itemIds=selectedItems.length?selectedItems:bootstrap.items.map(i=>i.id); void run(async()=>{const s=await api.createOpnameSession({locationId,countMode,itemIds,idempotencyKey:newKey()},me);await open(s.sessionId);setShowCreate(false)},'Sesi opname dibuat.') }
-  function setDraft(id:string,patch:Partial<Draft>){setDrafts(d=>({...d,[id]:{...(d[id]??draftFor()),...patch}}))}
+  useEffect(()=>{
+    if(!detail) return;
+    const storage=localDraftStorage();
+    if(storage===null) return;
+    const scope=countDraftScope(detail);
+    const serverLines=new Map(detail.lines.map(line=>[line.id,line]));
+    const persistable:Record<string,OpnameCountLineDraft>={};
+    for(const [lineId,draft] of Object.entries(drafts)){
+      const serverLine=serverLines.get(lineId);
+      if(serverLine===undefined||!opnameCountDraftHasContent(draft)) continue;
+      persistable[lineId]={
+        qty:draft.qty,
+        note:draft.note,
+        zeroConfirmed:draft.zeroConfirmed,
+        key:draft.key,
+        sessionVersion:detail.version,
+        lineVersion:serverLine.version,
+        serverCountedQty:serverLine.countedQty??null,
+        savedAt:draft.savedAt??new Date().toISOString(),
+      };
+    }
+    try{
+      if(Object.keys(persistable).length===0) clearOpnameCountDraft(storage,scope);
+      else writeOpnameCountDraft(storage,scope,persistable);
+    }catch{/* durable recovery is best-effort and must never block counting */}
+  },[drafts,detail,me.userId,me.deviceId]);
+  function setDraft(id:string,patch:Partial<Draft>){
+    const contentEdited=['qty','note','zeroConfirmed','key'].some(key=>key in patch);
+    setDrafts(d=>({...d,[id]:{...(d[id]??draftFor()),...patch,...(contentEdited?{savedAt:new Date().toISOString()}:{})}}))
+  }
+  function continueRecoveredCountDraft():void{setDraftRecovery(null)}
+  function deleteRecoveredCountDraft():void{
+    if(detail){
+      const storage=localDraftStorage();
+      if(storage!==null) try{clearOpnameCountDraft(storage,countDraftScope(detail))}catch{/* scoped stale data still fails closed */}
+      setDrafts(baseDraftsForDetail(detail));
+    }
+    setDraftRecovery(null);
+    setNotice('Draft opname dipulihkan dihapus.');
+  }
   async function postWithApprovalHandoff(reason:string): Promise<unknown> {
     setApprovalFocus(null); setApprovalHandoff(null); setApprovalHandoffProblem('');
     if (!detail) return;
@@ -87,12 +156,18 @@ export function OpnameScreen({ bootstrap, me }: { bootstrap: Bootstrap; me: Auth
   function saveCount(lineId:string){ if(!detail)return; const d=drafts[lineId]??draftFor(); const problem=countInputProblem(d.qty,d.zeroConfirmed); if(problem){setDraft(lineId,{error:problem==='missing'?'Qty belum diisi; kosong bukan nol.':problem==='invalid'?'Qty harus canonical desimal scale-6.':'Konfirmasi eksplisit bahwa hitungan benar-benar nol.'});return}
     const countedQty=canonicalCountInput(d.qty)!; setDraft(lineId,{state:'saving',error:undefined});
     api.submitOpnameCount(detail.sessionId,{lineId,countedQty,note:d.note||undefined,idempotencyKey:d.key,expectedSessionVersion:detail.version},me)
-      .then(async()=>{setDraft(lineId,{state:'saved',key:newKey(),error:undefined});await open(detail.sessionId)})
+      .then(async()=>{
+        const storage=localDraftStorage();
+        if(storage!==null) try{removeOpnameCountLineDraft(storage,countDraftScope(detail),lineId)}catch{/* local cleanup is best-effort */}
+        setDraft(lineId,{state:'saved',qty:'',note:'',zeroConfirmed:false,key:newKey(),error:undefined});
+        await open(detail.sessionId)
+      })
       .catch(e=>{setDraft(lineId,{state:e instanceof ApiError?'idle':'unknown',error:errorCopy(e)})}) }
   const reviewLines = detail?.lines ?? [];
   if(!caps.read) return <section className="module-screen"><h1>Stock Opname</h1><p className="empty-state">Akun ini tidak memiliki akses opname.</p></section>;
   const picker=<div className="opname-item-picker">{bootstrap.items.map(i=><label key={i.id}><input type="checkbox" checked={selectedItems.includes(i.id)} onChange={e=>setSelectedItems(s=>e.target.checked?[...s,i.id]:s.filter(x=>x!==i.id))}/> {i.sku} — {i.name}</label>)}</div>;
   return <section className="module-screen opname-screen"><div className="opname-heading"><div><h1>Stock Opname</h1><p className="muted">Qty exact scale-6; kosong bukan nol.</p></div>{caps.create&&<div className="opname-create"><button type="button" className="primary-action" aria-expanded={showCreate} onClick={()=>setShowCreate(open=>!open)}>Sesi baru</button>{showCreate&&<form className="scan-form" onSubmit={e=>{e.preventDefault();create()}}><label>Lokasi<select value={locationId} onChange={e=>setLocationId(Number(e.target.value))}>{locations.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label><label>Mode<select value={countMode} onChange={e=>setCountMode(e.target.value as 'blind'|'visible')}><option value="blind">Blind count</option><option value="visible">Visible count</option></select></label><fieldset><legend>Item</legend>{picker}<p className="muted">Tanpa pilihan berarti semua item.</p></fieldset><button disabled={busy||!locationId}>Buat draft</button></form>}</div>}</div>
+  {draftRecovery&&<section className="draft-recovery-banner" role="status" aria-label="Draft opname dipulihkan"><div className="draft-recovery-copy"><strong>Draft opname dipulihkan.</strong><span>{draftRecovery.restoredLineCount} baris qty belum tersimpan dipulihkan{draftRecovery.droppedStaleLineCount>0?`; ${draftRecovery.droppedStaleLineCount} draft basi dihapus karena server sudah lebih baru`:''}{draftRecovery.savedAt?` · Disimpan ${formatDateTime(draftRecovery.savedAt)}`:''}. Server tetap otoritas; periksa ulang sebelum Simpan.</span></div><div className="draft-recovery-actions"><button type="button" onClick={continueRecoveredCountDraft}>Lanjutkan draft</button><button type="button" className="danger-action" onClick={deleteRecoveredCountDraft}>Hapus draft</button></div></section>}
   {error&&<p className="error-banner" role="alert">{error}</p>}{notice&&<p className="attachment-success" role="status">{notice}</p>}{approvalFocus&&<p className="admin-warning">Posting menunggu keputusan approval untuk payload exact sesi ini. <a href={`#/approvals?focus=${encodeURIComponent(approvalFocus)}`}>Buka approval di UX Persetujuan</a>.</p>}{approvalHandoff&&<aside className="opname-approval-panel" aria-label="Payload approval posting opname"><h2>Approval posting opname</h2><dl><div><dt>Dokumen</dt><dd>{payloadField(approvalHandoff.payload,'documentNo')}</dd></div><div><dt>Sesi</dt><dd><button className="qty-link" onClick={()=>detail&&void open(detail.sessionId)}>{payloadField(approvalHandoff.payload,'sessionId')}</button></dd></div><div><dt>Versi sesi</dt><dd>{payloadField(approvalHandoff.payload,'sessionVersion')}</dd></div><div><dt>Hash review</dt><dd className="opname-hash">{payloadField(approvalHandoff.payload,'reviewPayloadHash')}</dd></div><div><dt>Jumlah baris</dt><dd>{payloadField(approvalHandoff.payload,'lineCount')}</dd></div><div><dt>Adjust nonzero</dt><dd>{payloadField(approvalHandoff.payload,'nonZeroAdjustmentCount')}</dd></div><div><dt>Total variance</dt><dd>{rupiahAccountingMinor(payloadField(approvalHandoff.payload,'totalAbsoluteVarianceMinor'))}</dd></div><div><dt>Alasan</dt><dd>{approvalHandoff.reason}</dd></div></dl>{approvalHandoffProblem&&<p className="error-banner" role="alert">{approvalHandoffProblem}</p>}</aside>}
   {!detail?<div className="table-scroll"><table className="dense-table"><thead><tr><th>Dokumen</th><th>Status</th><th>Mode</th><th className="num">Progress</th><th>Diperbarui</th></tr></thead><tbody>{sessions.map(s=><tr key={s.sessionId}><td><button className="qty-link" onClick={()=>void open(s.sessionId)}>{s.documentNo}</button></td><td>{s.status}</td><td>{s.countMode}</td><td className="num">{countProgress(s)}</td><td>{s.updatedAt?.slice(0,16).replace('T',' ')}</td></tr>)}</tbody></table>{sessions.length===0&&<p className="empty-state">Belum ada sesi opname.</p>}</div>:<>
   <div className="opname-session-head"><button onClick={()=>setDetail(null)}>← Daftar</button><div><h2>{detail.documentNo}</h2><p className="muted">{detail.status} · {detail.countMode} · versi {detail.version} · {countProgress(detail)}</p></div><div className="opname-actions"><label className="opname-session-reason">Alasan posting/pembatalan<input aria-label="Alasan posting atau pembatalan" value={sessionReason} onChange={e=>{setSessionReason(e.target.value);setCancelArmed(false)}}/></label>

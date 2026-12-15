@@ -14,7 +14,7 @@ Target pembaca: developer atau agent baru yang harus produktif dalam ±1 jam tan
 
 ## 1. Bentuk sistem
 
-KasirSendiri adalah POS/kasir milik toko dengan SQLite lokal sebagai database canonical. Postur produknya **online-first** terhadap server toko; offline hanya jalur darurat. Prinsip domain yang terlihat langsung di kode:
+KasirSendiri adalah POS/kasir milik toko dengan SQLite lokal sebagai database canonical. Metadata `package.json`/README menyebut postur **online-first** dengan offline darurat, sedangkan dokumen deployment/backup memakai premis local-first. Implementasi HEAD untuk flow inti adalah API server + SQLite lokal; tidak ada modul sinkronisasi/emergency-offline terpisah. Perlakukan wording offline itu sebagai istilah produk yang belum sepenuhnya konsisten, bukan bukti adanya mode offline khusus. Prinsip domain yang terlihat langsung di kode:
 
 - stok dihitung dari ledger `movements`, bukan kolom mutable;
 - koreksi dilakukan dengan baris pembalik/reversal, bukan update/delete fakta;
@@ -38,7 +38,7 @@ KasirSendiri adalah POS/kasir milik toko dengan SQLite lokal sebagai database ca
 `prepareApplicationRuntime` melakukan urutan penting berikut:
 
 1. menolak Node selain 26.x;
-2. menentukan data root eksplisit `KASIR_DATA_ROOT`, override legacy `KASIR_DB` yang tidak boleh digabung dengan `KASIR_DATA_ROOT`, atau default platform;
+2. menentukan lokasi database dari `KASIR_DATA_ROOT` atau legacy `KASIR_DB` (keduanya tidak boleh dipakai bersamaan), atau default platform;
 3. menolak path remote/relatif/symlink indirection dan menjalankan writability probe;
 4. menolak first-run berbahaya bila ada sidecar SQLite tanpa database utama;
 5. membuka database dengan process lock eksklusif;
@@ -70,7 +70,7 @@ server/index/http/router
 | `src/server/` | HTTP transport, auth context, CSRF, routing, permission/location enforcement, response/error translation, security headers/bind/proxy policy. | `index.ts`, `http.ts`, `router.ts`; route modular di `*-routes.ts` | Memanggil semua domain service; memakai `identity` untuk actor/permission. |
 | `src/posting.ts` | Inventory posting ledger: purchase/sale/transfer/adjust/reversal, idempotency `posting_requests`, nested transaction, stock availability, cost floor, reversal-only correction. | `postPurchase`, `postSale`, `postTransfer`, `postAdjust`, `postReversal`, `executePosting`, `transacted` | `movements`, accounting inventory posting, fraud audit evidence, identity actor/audit. |
 | `src/payments.ts` | Dokumen sale multi-line/multi-tender, drawer sessions, bank/channel admin, exact-vs-legacy transitional sale authority, credit sale orchestration. | `postSaleDocument`, `openDrawerSession`, `closeDrawerSession` | `posting`, `accounting/sale-posting`, `customer-credit`, `receivables`, fraud evidence writer. |
-| `src/transfers.ts` | HTTP/domain adapter transfer stok. | `postTransferDocument` melalui handler transfer | `posting.postTransfer`. |
+| `src/transfers.ts` | Domain service instant transfer stok dan read list transfer. | `postInstantTransfer`, `listTransfers` | `posting.postTransfer`. |
 | `src/read-models.ts` | Read model operasional stok/item/transfer/kartu stok dengan exact response shaping. | handler `/api/bootstrap`, stock/transfer endpoints | SQLite read queries, exact formatting. |
 | `src/accounting/` | Double-entry journal, chart of accounts, posting-rule mapping, custody channel, sale/purchase/transfer/adjustment journal adapters, cutover/opening balance, drawer reconciliation, laporan. | `journal-service.postBusinessDocument`, `sale-posting.postSaleAccountingJournal`, `posting-rules.build*` | Dipanggil domain writers; journal immutable di schema. |
 | `src/identity/` | User/role/permission/location scope, credentials, sessions/devices, bootstrap owner, approvals, policy rules, audit append/redaction/read/export. | `authorization.requireCapability`, `session-service.resolveSession`, `approvals.consumeApproval`, `audit.writeAuditEvent` | `lib`; dipakai hampir semua domain. |
@@ -140,13 +140,13 @@ Untuk approval-backed price override atau credit override:
 1. drawer session dibaca ulang dan harus cocok `locationId` serta `deviceId`;
 2. approval bila ada dikonsumsi dengan `consumeApproval` di transaction yang sama;
 3. total exact sale dihitung ulang;
-4. satu baris `sale_documents` dibuat dengan `ref_id` format dokumen `.../JL/<location>/<seq>`;
+4. satu baris `sale_documents` dibuat dengan `ref_id` format `<seq>/JL/<location-code>/<MMYY>` dari `nextDocumentRef`, bila caller tidak memberi `refId`;
 5. untuk setiap line, `postSale` memeriksa permission dan override policy, menolak effective price di bawah moving-average cost floor, memeriksa stok dengan policy negative-stock, lalu insert satu `movements` baris `type='sale'` dengan qty negatif, `from_loc` lokasi sale, `ref_id` sale, actor/device/idempotency key line, serta unit cost/price/discount evidence;
 6. trigger schema v20 ikut memutakhirkan `stock_balance_projection` setelah insert movement;
 7. setiap tender insert `payment_allocations` dengan channel/bank/amount dan idempotency key per payment;
 8. bila exact input ada, fraud evidence immutable ditulis: `fraud_sale_line_evidence` per movement line dan `fraud_sale_payment_evidence` per allocation;
 9. audit `sale.document.posted` ditulis;
-10. `postSaleAccountingJournal` membangun journal double-entry: cost dibaca dari movement yang baru ditulis, `buildSaleJournalLines` membuat COGS/inventory, tender cash/bank/clearing, receivable financing, discount, revenue, tax lines, lalu `postBusinessDocument` memvalidasi mapping akun aktif, dimensions, counterparty, exactly-one-side per line, serta total debit = total credit nonzero;
+10. `postSaleAccountingJournal` membangun journal double-entry: cost dibaca dari movement yang baru ditulis, `buildSaleJournalLines` (dipanggil dengan `taxMode: 'none'` pada flow ini) membuat COGS/inventory, tender cash/bank/clearing, receivable financing, discount, dan revenue, lalu `postBusinessDocument` memvalidasi mapping akun aktif, dimensions, counterparty, exactly-one-side per line, serta total debit = total credit nonzero;
 11. untuk credit sale, invoice piutang `receivable_documents` dibuat sebagai `businessWrite` dalam posting journal yang sama, dengan snapshot policy/hash/approval linkage;
 12. audit khusus credit/approval ditulis bila relevan;
 13. cached result dimasukkan ke `posting_requests` di outer transaction.
@@ -155,7 +155,7 @@ Bila satu langkah gagal, semua langkah di atas rollback. Sale tidak boleh seteng
 
 ### 3.5 Response dan read-side
 
-Response HTTP `201` berisi `refId`, `movementIds`, totals legacy transitional, totals exact `*Minor`, `paymentAllocationIds`, `journalId`, dan bila kredit `receivableDocumentId`/policy metadata. Client membersihkan cart dan memakai allocation ids untuk menautkan bukti pembayaran bila ada.
+Response HTTP `201` berisi `refId`, `movementIds`, totals legacy transitional, totals exact `*Minor`, `exactStatus` per-field, `paymentAllocationIds`, `journalId`, dan bila kredit `receivableDocumentId`/policy metadata. Client membersihkan cart dan memakai allocation ids untuk menautkan bukti pembayaran bila ada.
 
 Read-side tidak membaca “cart”. Ia membaca:
 
@@ -207,8 +207,8 @@ Ringkasan owner per versi:
 | v19 | backup protected-package/key/copy/restore/retention substrate. |
 | v20 | `stock_balance_projection` trigger dari insert movement. |
 | v21 | **sengaja tidak dipakai**: komentar di schema menyatakan lane piutang-pagination tidak membutuhkan migration. Jangan “memperbaiki” gap ini dengan mengisi v21 belakangan. |
-| v22 | catalog hygiene. |
-| v23 | report aggregation projection/index. |
+| v22 | catalog hygiene indexes untuk item/movement. |
+| v23 | covering index journal-line scoped untuk report aggregation. |
 | v24 | receivables outstanding projection. |
 
 Main stream tetap contiguous 1→24 meskipun v21 no-op. Migration baru produk biasa harus memakai nomor main berikutnya dan tetap masuk lewat `schema.ts`; jangan menaruhnya di 9xx.

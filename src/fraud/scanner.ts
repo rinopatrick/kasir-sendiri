@@ -6,6 +6,7 @@ import { canonicalJson } from '../lib/canonical-json.ts';
 import { fraudPolicyRulesForLocation, type FraudPolicyRuleKey, type ValidatedFraudPolicy } from './policy.ts';
 import type { CoverageState, FraudFindingDraft, FraudSourceRef } from './types.ts';
 import { evaluateRefundRules } from './refund-rules.ts';
+import { evaluateAggregationRules } from './aggregation-rules.ts';
 import { isExactMoneyAuthorityActive } from '../db/exact-money-em9-cutover.ts';
 import { isExactMoneyEm10RetirementComplete } from '../db/exact-money-em10-retirement.ts';
 
@@ -787,6 +788,7 @@ export function runFraudScan(db: DatabaseSync, input: { triggerType: 'startup' |
       ...evaluateAf04(facts, input.policy),
       ...evaluateAf06(facts, input.policy),
       ...evaluateRefundRules(facts, input.policy, now),
+      ...evaluateAggregationRules(facts, input.policy, now),
     ]);
     const persisted = insertFindingsAndCheckpoint(db, scanRunId, policyVersionId, findings, facts.highwater, coverage, now);
     return {

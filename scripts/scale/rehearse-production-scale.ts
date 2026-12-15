@@ -14,6 +14,7 @@ import { registerBackupPublicKey } from '../../src/backup/key-management.ts';
 import { configureBackupCatalog } from '../../src/backup/catalog.ts';
 import { createEd25519Signer } from '../../src/backup/signing.ts';
 import type { ActorContext } from '../../src/identity/types.ts';
+import { buildItemSkuLookup, findItemByScan } from '../../src/client/screens/kasir-model.ts';
 import { ensureScaleLocations, seedProductionScale, PRODUCTION_SCALE_PROFILE, type ScaleSeedProfile, type ScaleSeedResult } from './seed-production-scale.ts';
 
 export interface RehearsalThresholds {
@@ -29,6 +30,7 @@ export interface RehearsalThresholds {
 // headroom so the suite catches order-of-magnitude regressions, not machine noise.
 export const REHEARSAL_THRESHOLDS: RehearsalThresholds = Object.freeze({
   benchmarks: Object.freeze({
+    'kasir-scan-search': 10,
     'kasir-bootstrap-catalog': 1_500,
     'piutang-open-items': 400,
     'kartu-stok': 50,
@@ -99,6 +101,7 @@ export interface ScaleRehearsalOptions {
   benchmarkIterations?: number;
   memoryRounds?: number;
   backupDrill?: boolean;
+  writeRehearsal?: boolean;
   thresholds?: RehearsalThresholds;
 }
 
@@ -283,12 +286,44 @@ async function benchmarkEndpoint(
   };
 }
 
+async function benchmarkKasirScanSearch(
+  port: number,
+  headers: Record<string, string>,
+  iterations: number,
+  thresholdMs: number,
+): Promise<BenchmarkMeasurement> {
+  const warm = await timedCall(port, 'GET', '/api/bootstrap', headers);
+  if (warm.status !== 200) throw new Error(`benchmark kasir-scan-search bootstrap failed ${warm.status}: ${warm.text.slice(0, 300)}`);
+  const rawItems = parseJsonObject(warm.text).items;
+  if (!Array.isArray(rawItems) || rawItems.length === 0) throw new Error('benchmark kasir-scan-search requires bootstrap items');
+  const items = rawItems as Parameters<typeof buildItemSkuLookup>[0];
+  const scanNeedle = 'SKU-NOT-PRESENT';
+  const lookupsPerSample = 10_000;
+  const samples: number[] = [];
+  for (let iteration = 0; iteration < iterations; iteration += 1) {
+    const started = performance.now();
+    const lookup = buildItemSkuLookup(items);
+    for (let index = 0; index < lookupsPerSample; index += 1) findItemByScan(lookup, scanNeedle);
+    samples.push(performance.now() - started);
+  }
+  return {
+    name: 'kasir-scan-search',
+    path: 'client:kasir-scan-search',
+    iterations,
+    ms: sampleStats(samples),
+    rowsOrBytes: items.length,
+    thresholdMs,
+    withinThreshold: percentile([...samples].sort((a, b) => a - b), 0.5) <= thresholdMs,
+  };
+}
+
 export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise<ScaleRehearsalReport> {
   const profile = options.profile ?? PRODUCTION_SCALE_PROFILE;
   const thresholds = options.thresholds ?? REHEARSAL_THRESHOLDS;
   const iterations = options.benchmarkIterations ?? 5;
   const memoryRounds = options.memoryRounds ?? 12;
   const backupDrill = options.backupDrill ?? true;
+  const writeRehearsal = options.writeRehearsal ?? true;
   mkdirSync(options.artifactRoot, { recursive: true });
   const backupRoot = join(options.artifactRoot, 'backups');
   process.env.KASIR_BACKUP_ROOT = backupRoot;
@@ -389,6 +424,9 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
 
     const endDate = seedEndDate(profile);
     const benchmarks: BenchmarkMeasurement[] = [];
+    benchmarks.push(await benchmarkKasirScanSearch(
+      port, headers, iterations, thresholds.benchmarks['kasir-scan-search'] ?? Number.POSITIVE_INFINITY,
+    ));
     benchmarks.push(await benchmarkEndpoint(
       port, headers, 'kasir-bootstrap-catalog', '/api/bootstrap', iterations, thresholds.benchmarks['kasir-bootstrap-catalog'] ?? Number.POSITIVE_INFINITY,
       (json) => Array.isArray((json as { items?: unknown[] }).items) ? (json as { items: unknown[] }).items.length : 0,
@@ -421,262 +459,265 @@ export async function runScaleRehearsal(options: ScaleRehearsalOptions): Promise
     const rssDeltaLast = rssValues[rssValues.length - 1] - rssValues[0];
 
     const writeOperations: WriteOperationMeasurement[] = [];
-    const writePrefix = `scale-write:${profile.seed}`;
-    const stockItem = db.prepare(`
-      SELECT i.id AS item_id, i.price AS price, s.qty_scaled AS qty_scaled
-      FROM movement_stock_exact s
-      JOIN items i ON i.id = s.item_id
-      WHERE s.location_id = 1 AND s.qty_scaled >= 2000000
-      ORDER BY i.id
-      LIMIT 1
-    `).get() as { item_id: number; price: number; qty_scaled: number | bigint } | undefined;
-    if (stockItem === undefined) throw new Error('write rehearsal requires a seeded item with at least two units at location 1');
-    const writeItemId = Number(stockItem.item_id);
-    const writePriceMinor = BigInt(stockItem.price) * 100n;
+    if (writeRehearsal) {
+      const writePrefix = `scale-write:${profile.seed}`;
+      const stockItem = db.prepare(`
+        SELECT i.id AS item_id, i.price AS price, s.qty_scaled AS qty_scaled
+        FROM movement_stock_exact s
+        JOIN items i ON i.id = s.item_id
+        WHERE s.location_id = 1 AND s.qty_scaled >= 2000000
+        ORDER BY i.id
+        LIMIT 1
+      `).get() as { item_id: number; price: number; qty_scaled: number | bigint } | undefined;
+      if (stockItem === undefined) throw new Error('write rehearsal requires a seeded item with at least two units at location 1');
+      const writeItemId = Number(stockItem.item_id);
+      const writePriceMinor = BigInt(stockItem.price) * 100n;
 
-    let writeWallStart = performance.now();
-    const drawerOpenBody = {
-      locationId: 1,
-      openingFloatMinor: '10000000',
-      idempotencyKey: `${writePrefix}:drawer-open`,
-    };
-    const drawerOpen = await timedCall(port, 'POST', '/api/drawer/open', headers, drawerOpenBody);
-    writeOperations.push(writeOperationMeasurement('drawer-open-exact', 'POST', '/api/drawer/open', [drawerOpen], performance.now() - writeWallStart, {
-      sessionId: typeof parseJsonObject(drawerOpen.text).sessionId === 'number' ? Number(parseJsonObject(drawerOpen.text).sessionId) : null,
-    }));
-    assertHttpStatus(drawerOpen, 201, 'exact drawer open write rehearsal');
-    const writeSessionId = Number(parseJsonObject(drawerOpen.text).sessionId);
+      let writeWallStart = performance.now();
+      const drawerOpenBody = {
+        locationId: 1,
+        openingFloatMinor: '10000000',
+        idempotencyKey: `${writePrefix}:drawer-open`,
+      };
+      const drawerOpen = await timedCall(port, 'POST', '/api/drawer/open', headers, drawerOpenBody);
+      writeOperations.push(writeOperationMeasurement('drawer-open-exact', 'POST', '/api/drawer/open', [drawerOpen], performance.now() - writeWallStart, {
+        sessionId: typeof parseJsonObject(drawerOpen.text).sessionId === 'number' ? Number(parseJsonObject(drawerOpen.text).sessionId) : null,
+      }));
+      assertHttpStatus(drawerOpen, 201, 'exact drawer open write rehearsal');
+      const writeSessionId = Number(parseJsonObject(drawerOpen.text).sessionId);
 
-    const exactCashSaleBody = {
-      locationId: 1,
-      cashSessionId: writeSessionId,
-      idempotencyKey: `${writePrefix}:sale-cash`,
-      lines: [{ itemId: writeItemId, qtyExact: '1', unitPriceMinor: writePriceMinor.toString() }],
-      payments: [{ channelCode: 'cash', amountMinor: writePriceMinor.toString() }],
-    };
-    writeWallStart = performance.now();
-    const exactCashSale = await timedCall(port, 'POST', '/api/sales', headers, exactCashSaleBody);
-    const exactCashSaleJson = parseJsonObject(exactCashSale.text);
-    writeOperations.push(writeOperationMeasurement('sale-exact-cash', 'POST', '/api/sales', [exactCashSale], performance.now() - writeWallStart, {
-      refId: typeof exactCashSaleJson.refId === 'string' ? exactCashSaleJson.refId : null,
-      exactStatus: typeof exactCashSaleJson.exactStatus === 'string' ? exactCashSaleJson.exactStatus : null,
-    }));
-    assertHttpStatus(exactCashSale, 201, 'exact cash sale write rehearsal');
+      const exactCashSaleBody = {
+        locationId: 1,
+        cashSessionId: writeSessionId,
+        idempotencyKey: `${writePrefix}:sale-cash`,
+        lines: [{ itemId: writeItemId, qtyExact: '1', unitPriceMinor: writePriceMinor.toString() }],
+        payments: [{ channelCode: 'cash', amountMinor: writePriceMinor.toString() }],
+      };
+      writeWallStart = performance.now();
+      const exactCashSale = await timedCall(port, 'POST', '/api/sales', headers, exactCashSaleBody);
+      const exactCashSaleJson = parseJsonObject(exactCashSale.text);
+      writeOperations.push(writeOperationMeasurement('sale-exact-cash', 'POST', '/api/sales', [exactCashSale], performance.now() - writeWallStart, {
+        refId: typeof exactCashSaleJson.refId === 'string' ? exactCashSaleJson.refId : null,
+        exactStatus: typeof exactCashSaleJson.exactStatus === 'string' ? exactCashSaleJson.exactStatus : null,
+      }));
+      assertHttpStatus(exactCashSale, 201, 'exact cash sale write rehearsal');
 
-    const mixedCashMinor = writePriceMinor / 2n;
-    const mixedCreditMinor = writePriceMinor - mixedCashMinor;
-    const exactMixedSaleBody = {
-      locationId: 1,
-      cashSessionId: writeSessionId,
-      idempotencyKey: `${writePrefix}:sale-mixed-credit`,
-      lines: [{ itemId: writeItemId, qtyExact: '1', unitPriceMinor: writePriceMinor.toString() }],
-      payments: [
-        { channelCode: 'cash', amountMinor: mixedCashMinor.toString() },
-        { channelCode: 'customer_credit', amountMinor: mixedCreditMinor.toString() },
-      ],
-      credit: { customerId: seed.ids.benchmarkCustomerId },
-    };
-    writeWallStart = performance.now();
-    const exactMixedSale = await timedCall(port, 'POST', '/api/sales', headers, exactMixedSaleBody);
-    const exactMixedSaleJson = parseJsonObject(exactMixedSale.text);
-    writeOperations.push(writeOperationMeasurement('sale-exact-mixed-credit', 'POST', '/api/sales', [exactMixedSale], performance.now() - writeWallStart, {
-      refId: typeof exactMixedSaleJson.refId === 'string' ? exactMixedSaleJson.refId : null,
-      receivableDocumentId: typeof exactMixedSaleJson.receivableDocumentId === 'string' ? exactMixedSaleJson.receivableDocumentId : null,
-      totalFinancedMinor: typeof exactMixedSaleJson.totalFinancedMinor === 'string' ? exactMixedSaleJson.totalFinancedMinor : null,
-    }));
-    assertHttpStatus(exactMixedSale, 201, 'exact mixed cash/credit sale write rehearsal');
+      const mixedCashMinor = writePriceMinor / 2n;
+      const mixedCreditMinor = writePriceMinor - mixedCashMinor;
+      const exactMixedSaleBody = {
+        locationId: 1,
+        cashSessionId: writeSessionId,
+        idempotencyKey: `${writePrefix}:sale-mixed-credit`,
+        lines: [{ itemId: writeItemId, qtyExact: '1', unitPriceMinor: writePriceMinor.toString() }],
+        payments: [
+          { channelCode: 'cash', amountMinor: mixedCashMinor.toString() },
+          { channelCode: 'customer_credit', amountMinor: mixedCreditMinor.toString() },
+        ],
+        credit: { customerId: seed.ids.benchmarkCustomerId },
+      };
+      writeWallStart = performance.now();
+      const exactMixedSale = await timedCall(port, 'POST', '/api/sales', headers, exactMixedSaleBody);
+      const exactMixedSaleJson = parseJsonObject(exactMixedSale.text);
+      writeOperations.push(writeOperationMeasurement('sale-exact-mixed-credit', 'POST', '/api/sales', [exactMixedSale], performance.now() - writeWallStart, {
+        refId: typeof exactMixedSaleJson.refId === 'string' ? exactMixedSaleJson.refId : null,
+        receivableDocumentId: typeof exactMixedSaleJson.receivableDocumentId === 'string' ? exactMixedSaleJson.receivableDocumentId : null,
+        totalFinancedMinor: typeof exactMixedSaleJson.totalFinancedMinor === 'string' ? exactMixedSaleJson.totalFinancedMinor : null,
+      }));
+      assertHttpStatus(exactMixedSale, 201, 'exact mixed cash/credit sale write rehearsal');
 
-    writeWallStart = performance.now();
-    const exactMixedReplay = await timedCall(port, 'POST', '/api/sales', headers, exactMixedSaleBody);
-    const exactMixedReplayJson = parseJsonObject(exactMixedReplay.text);
-    writeOperations.push(writeOperationMeasurement('sale-idempotent-replay', 'POST', '/api/sales', [exactMixedReplay], performance.now() - writeWallStart, {
-      refId: typeof exactMixedReplayJson.refId === 'string' ? exactMixedReplayJson.refId : null,
-      sameRefId: exactMixedReplayJson.refId === exactMixedSaleJson.refId,
-      sameReceivableDocumentId: exactMixedReplayJson.receivableDocumentId === exactMixedSaleJson.receivableDocumentId,
-    }));
-    assertHttpStatus(exactMixedReplay, 201, 'exact sale idempotent replay rehearsal');
+      writeWallStart = performance.now();
+      const exactMixedReplay = await timedCall(port, 'POST', '/api/sales', headers, exactMixedSaleBody);
+      const exactMixedReplayJson = parseJsonObject(exactMixedReplay.text);
+      writeOperations.push(writeOperationMeasurement('sale-idempotent-replay', 'POST', '/api/sales', [exactMixedReplay], performance.now() - writeWallStart, {
+        refId: typeof exactMixedReplayJson.refId === 'string' ? exactMixedReplayJson.refId : null,
+        sameRefId: exactMixedReplayJson.refId === exactMixedSaleJson.refId,
+        sameReceivableDocumentId: exactMixedReplayJson.receivableDocumentId === exactMixedSaleJson.receivableDocumentId,
+      }));
+      assertHttpStatus(exactMixedReplay, 201, 'exact sale idempotent replay rehearsal');
 
-    const salesBeforeConflict = countRows(db, 'sale_documents');
-    const conflictBody = {
-      ...exactMixedSaleBody,
-      payments: [
-        { channelCode: 'cash', amountMinor: (mixedCashMinor + 1n).toString() },
-        { channelCode: 'customer_credit', amountMinor: mixedCreditMinor.toString() },
-      ],
-    };
-    writeWallStart = performance.now();
-    const exactMixedConflict = await timedCall(port, 'POST', '/api/sales', headers, conflictBody);
-    const salesAfterConflict = countRows(db, 'sale_documents');
-    writeOperations.push(writeOperationMeasurement('sale-idempotency-conflict', 'POST', '/api/sales', [exactMixedConflict], performance.now() - writeWallStart, {
-      noPartialWrite: salesAfterConflict === salesBeforeConflict,
-      saleRowsBefore: salesBeforeConflict,
-      saleRowsAfter: salesAfterConflict,
-    }));
-    assertHttpStatus(exactMixedConflict, 409, 'exact sale idempotency conflict rehearsal');
+      const salesBeforeConflict = countRows(db, 'sale_documents');
+      const conflictBody = {
+        ...exactMixedSaleBody,
+        payments: [
+          { channelCode: 'cash', amountMinor: (mixedCashMinor + 1n).toString() },
+          { channelCode: 'customer_credit', amountMinor: mixedCreditMinor.toString() },
+        ],
+      };
+      writeWallStart = performance.now();
+      const exactMixedConflict = await timedCall(port, 'POST', '/api/sales', headers, conflictBody);
+      const salesAfterConflict = countRows(db, 'sale_documents');
+      writeOperations.push(writeOperationMeasurement('sale-idempotency-conflict', 'POST', '/api/sales', [exactMixedConflict], performance.now() - writeWallStart, {
+        noPartialWrite: salesAfterConflict === salesBeforeConflict,
+        saleRowsBefore: salesBeforeConflict,
+        saleRowsAfter: salesAfterConflict,
+      }));
+      assertHttpStatus(exactMixedConflict, 409, 'exact sale idempotency conflict rehearsal');
 
-    const openItemsResponse = await timedCall(port, 'GET', `/api/piutang/open-items?asOfDate=${endDate}`, headers);
-    assertHttpStatus(openItemsResponse, 200, 'open receivable lookup for write rehearsal');
-    const openItemsValue = parseJsonObject(openItemsResponse.text).items;
-    if (!Array.isArray(openItemsValue) || openItemsValue.length === 0) throw new Error('write rehearsal requires at least one open receivable');
-    const openItem = (openItemsValue as Array<Record<string, unknown>>).find((item) => Number(item.originLocationId) === 1) ?? (openItemsValue as Array<Record<string, unknown>>)[0];
-    const outstandingMinor = bigIntish(openItem.outstandingAmountMinor);
-    const paymentMinor = outstandingMinor < 100000n ? outstandingMinor : 100000n;
-    if (paymentMinor <= 0n) throw new Error('write rehearsal open receivable has no positive outstanding amount');
-    const receivablePaymentBody = {
-      customerId: String(openItem.customerId),
-      collectionContext: 'backoffice',
-      locationId: 1,
-      deviceId: owner.deviceId,
-      cashSessionId: null,
-      receivedAt: new Date().toISOString().slice(0, 10),
-      tenders: [{ channelCode: 'qris', grossMinor: paymentMinor.toString(), changeMinor: '0', bankId: 1, settlementReference: `${writePrefix}:receivable-payment` }],
-      allocations: [{ receivableId: String(openItem.invoiceId), amountMinor: paymentMinor.toString() }],
-      idempotencyKey: `${writePrefix}:receivable-payment`,
-    };
-    writeWallStart = performance.now();
-    const receivablePayment = await timedCall(port, 'POST', '/api/piutang/payments', headers, receivablePaymentBody);
-    const receivablePaymentJson = parseJsonObject(receivablePayment.text);
-    writeOperations.push(writeOperationMeasurement('receivable-payment-exact-backoffice', 'POST', '/api/piutang/payments', [receivablePayment], performance.now() - writeWallStart, {
-      paymentId: typeof receivablePaymentJson.paymentId === 'string' ? receivablePaymentJson.paymentId : null,
-      invoiceId: String(openItem.invoiceId),
-      amountMinor: paymentMinor.toString(),
-    }));
-    assertHttpStatus(receivablePayment, 201, 'exact receivable payment write rehearsal');
+      const openItemsResponse = await timedCall(port, 'GET', `/api/piutang/open-items?asOfDate=${endDate}`, headers);
+      assertHttpStatus(openItemsResponse, 200, 'open receivable lookup for write rehearsal');
+      const openItemsValue = parseJsonObject(openItemsResponse.text).items;
+      if (!Array.isArray(openItemsValue) || openItemsValue.length === 0) throw new Error('write rehearsal requires at least one open receivable');
+      const openItem = (openItemsValue as Array<Record<string, unknown>>).find((item) => Number(item.originLocationId) === 1) ?? (openItemsValue as Array<Record<string, unknown>>)[0];
+      const outstandingMinor = bigIntish(openItem.outstandingAmountMinor);
+      const paymentMinor = outstandingMinor < 100000n ? outstandingMinor : 100000n;
+      if (paymentMinor <= 0n) throw new Error('write rehearsal open receivable has no positive outstanding amount');
+      const receivablePaymentBody = {
+        customerId: String(openItem.customerId),
+        collectionContext: 'backoffice',
+        locationId: 1,
+        deviceId: owner.deviceId,
+        cashSessionId: null,
+        receivedAt: new Date().toISOString().slice(0, 10),
+        tenders: [{ channelCode: 'qris', grossMinor: paymentMinor.toString(), changeMinor: '0', bankId: 1, settlementReference: `${writePrefix}:receivable-payment` }],
+        allocations: [{ receivableId: String(openItem.invoiceId), amountMinor: paymentMinor.toString() }],
+        idempotencyKey: `${writePrefix}:receivable-payment`,
+      };
+      writeWallStart = performance.now();
+      const receivablePayment = await timedCall(port, 'POST', '/api/piutang/payments', headers, receivablePaymentBody);
+      const receivablePaymentJson = parseJsonObject(receivablePayment.text);
+      writeOperations.push(writeOperationMeasurement('receivable-payment-exact-backoffice', 'POST', '/api/piutang/payments', [receivablePayment], performance.now() - writeWallStart, {
+        paymentId: typeof receivablePaymentJson.paymentId === 'string' ? receivablePaymentJson.paymentId : null,
+        invoiceId: String(openItem.invoiceId),
+        amountMinor: paymentMinor.toString(),
+      }));
+      assertHttpStatus(receivablePayment, 201, 'exact receivable payment write rehearsal');
 
-    const transferItems = db.prepare(`
-      SELECT item_id AS itemId
-      FROM movement_stock_exact
-      WHERE location_id = 1 AND qty_scaled >= 2000000
-      ORDER BY item_id
-      LIMIT 4
-    `).all() as Array<{ itemId: number }>;
-    if (transferItems.length < 4) throw new Error('write rehearsal requires four seeded items with transferable stock');
-    const movementsBeforeTransfers = countRows(db, 'movements');
-    writeWallStart = performance.now();
-    const transferResults = await Promise.all(transferItems.map((item, index) => timedCall(port, 'POST', '/api/transfers', headers, {
-      itemId: Number(item.itemId),
-      fromLoc: 1,
-      toLoc: 2,
-      qtyExact: '1',
-      idempotencyKey: `${writePrefix}:transfer:${index}`,
-      note: 'scale concurrent transfer rehearsal',
-    })));
-    const transferWallMs = performance.now() - writeWallStart;
-    const movementsAfterTransfers = countRows(db, 'movements');
-    const transferSuccesses = transferResults.filter((result) => result.status === 201).length;
-    writeOperations.push(writeOperationMeasurement('transfer-concurrent-batch', 'POST', '/api/transfers', transferResults, transferWallMs, {
-      concurrentSuccesses: transferSuccesses,
-      movementRowsDelta: movementsAfterTransfers - movementsBeforeTransfers,
-    }));
-    if (transferSuccesses !== transferResults.length) throw new Error(`concurrent transfer rehearsal failed: ${transferResults.map((result) => `${result.status}:${result.text.slice(0, 80)}`).join('; ')}`);
-    if (movementsAfterTransfers - movementsBeforeTransfers !== transferResults.length * 2) throw new Error('concurrent transfer rehearsal did not write exactly one movement pair per transfer');
+      const transferItems = db.prepare(`
+        SELECT item_id AS itemId
+        FROM movement_stock_exact
+        WHERE location_id = 1 AND qty_scaled >= 2000000
+        ORDER BY item_id
+        LIMIT 4
+      `).all() as Array<{ itemId: number }>;
+      if (transferItems.length < 4) throw new Error('write rehearsal requires four seeded items with transferable stock');
+      const movementsBeforeTransfers = countRows(db, 'movements');
+      writeWallStart = performance.now();
+      const transferResults = await Promise.all(transferItems.map((item, index) => timedCall(port, 'POST', '/api/transfers', headers, {
+        itemId: Number(item.itemId),
+        fromLoc: 1,
+        toLoc: 2,
+        qtyExact: '1',
+        idempotencyKey: `${writePrefix}:transfer:${index}`,
+        note: 'scale concurrent transfer rehearsal',
+      })));
+      const transferWallMs = performance.now() - writeWallStart;
+      const movementsAfterTransfers = countRows(db, 'movements');
+      const transferSuccesses = transferResults.filter((result) => result.status === 201).length;
+      writeOperations.push(writeOperationMeasurement('transfer-concurrent-batch', 'POST', '/api/transfers', transferResults, transferWallMs, {
+        concurrentSuccesses: transferSuccesses,
+        movementRowsDelta: movementsAfterTransfers - movementsBeforeTransfers,
+      }));
+      if (transferSuccesses !== transferResults.length) throw new Error(`concurrent transfer rehearsal failed: ${transferResults.map((result) => `${result.status}:${result.text.slice(0, 80)}`).join('; ')}`);
+      if (movementsAfterTransfers - movementsBeforeTransfers !== transferResults.length * 2) throw new Error('concurrent transfer rehearsal did not write exactly one movement pair per transfer');
 
-    const reviewerFixture = scaleReviewerFixture(db);
-    const opnameStock = db.prepare(`
-      SELECT s.item_id AS itemId, s.qty_scaled AS qtyScaled
-      FROM movement_stock_exact s
-      JOIN items i ON i.id = s.item_id
-      WHERE s.location_id = 1 AND s.qty_scaled >= 5000000 AND i.unit = 'pcs'
-      ORDER BY s.item_id
-      LIMIT 1
-    `).get() as { itemId: number; qtyScaled: number | bigint } | undefined;
-    if (opnameStock === undefined) throw new Error('write rehearsal requires a pcs item with stock for opname posting');
-    const opnameCountedQty = formatScaledQuantity(bigIntish(opnameStock.qtyScaled) - 1_000_000n);
-    const adjustmentsBeforeOpname = countRows(db, 'inventory_adjustments');
-    const opnameResults: HttpResult[] = [];
-    writeWallStart = performance.now();
-    const opnameCreate = await timedCall(port, 'POST', '/api/opname/sessions', headers, {
-      locationId: 1,
-      countMode: 'blind',
-      itemIds: [Number(opnameStock.itemId)],
-      idempotencyKey: `${writePrefix}:opname:create`,
-    });
-    opnameResults.push(opnameCreate);
-    assertHttpStatus(opnameCreate, 201, 'opname create write rehearsal');
-    const opnameCreateJson = parseJsonObject(opnameCreate.text);
-    const opnameSessionId = String(opnameCreateJson.sessionId);
-    const opnameActivate = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/activate`, headers, {
-      expectedSessionVersion: Number(opnameCreateJson.version),
-    });
-    opnameResults.push(opnameActivate);
-    assertHttpStatus(opnameActivate, 200, 'opname activate write rehearsal');
-    const opnameActiveJson = parseJsonObject(opnameActivate.text);
-    const opnameLines = opnameActiveJson.lines as Array<Record<string, unknown>>;
-    const opnameLineId = String(opnameLines[0].id);
-    const opnameCount = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/counts`, headers, {
-      lineId: opnameLineId,
-      countedQty: opnameCountedQty,
-      note: 'scale physical count',
-      idempotencyKey: `${writePrefix}:opname:count`,
-      expectedSessionVersion: Number(opnameActiveJson.version),
-    });
-    opnameResults.push(opnameCount);
-    assertHttpStatus(opnameCount, 201, 'opname count write rehearsal');
-    const opnameSubmit = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/submit-review`, headers, {
-      expectedSessionVersion: Number(opnameActiveJson.version),
-    });
-    opnameResults.push(opnameSubmit);
-    assertHttpStatus(opnameSubmit, 200, 'opname submit review write rehearsal');
-    const opnameSubmitJson = parseJsonObject(opnameSubmit.text);
-    const opnameDecision = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/lines/${encodeURIComponent(opnameLineId)}/decision`, reviewerFixture.headers, {
-      decision: 'accept',
-      expectedSessionVersion: Number(opnameSubmitJson.version),
-    });
-    opnameResults.push(opnameDecision);
-    assertHttpStatus(opnameDecision, 200, 'opname review decision write rehearsal');
-    const opnameDecisionJson = parseJsonObject(opnameDecision.text);
-    const opnameApproveReview = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/approve-review`, reviewerFixture.headers, {
-      expectedSessionVersion: Number(opnameDecisionJson.version),
-    });
-    opnameResults.push(opnameApproveReview);
-    assertHttpStatus(opnameApproveReview, 200, 'opname approve review write rehearsal');
-    const opnameApprovedJson = parseJsonObject(opnameApproveReview.text);
-    const opnamePostBody = {
-      expectedSessionVersion: Number(opnameApprovedJson.version),
-      idempotencyKey: `${writePrefix}:opname:post`,
-      reason: 'posting opname scale rehearsal',
-    };
-    const opnameApprovalRequired = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/post`, headers, opnamePostBody);
-    opnameResults.push(opnameApprovalRequired);
-    assertHttpStatus(opnameApprovalRequired, 409, 'opname approval-required checkpoint rehearsal');
-    const approvalRequestPayload = (parseJsonObject(opnameApprovalRequired.text).approvalRequest as Record<string, unknown>).payload as Record<string, unknown>;
-    const opnameApproval = requestApproval(db, backupActor, {
-      actionType: 'inventory.opname.post',
-      payload: approvalRequestPayload,
-      reason: opnamePostBody.reason,
-    });
-    const opnameApprovalDecision = decideApproval(db, reviewerFixture.actor, opnameApproval.id, 'approve', 'setuju posting opname scale rehearsal');
-    const opnamePost = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/post`, headers, {
-      ...opnamePostBody,
-      approval: { approvalId: opnameApproval.id, code: opnameApprovalDecision.code },
-    });
-    opnameResults.push(opnamePost);
-    assertHttpStatus(opnamePost, 201, 'opname approval-backed posting write rehearsal');
-    const opnamePostJson = parseJsonObject(opnamePost.text);
-    const adjustmentsAfterOpname = countRows(db, 'inventory_adjustments');
-    writeOperations.push(writeOperationMeasurement('opname-approval-backed-posting', 'POST', '/api/opname/sessions/*', opnameResults, performance.now() - writeWallStart, {
-      sessionId: opnameSessionId,
-      approvalRequired: parseJsonObject(opnameApprovalRequired.text).code === 'approval_required',
-      approvalId: opnameApproval.id,
-      posted: opnamePostJson.status === 'posted',
-      adjustmentRowsDelta: adjustmentsAfterOpname - adjustmentsBeforeOpname,
-      countedQty: opnameCountedQty,
-    }));
-    if (adjustmentsAfterOpname - adjustmentsBeforeOpname !== 1) throw new Error('opname posting rehearsal did not write exactly one inventory adjustment');
+      const reviewerFixture = scaleReviewerFixture(db);
+      const opnameStock = db.prepare(`
+        SELECT s.item_id AS itemId, s.qty_scaled AS qtyScaled
+        FROM movement_stock_exact s
+        JOIN items i ON i.id = s.item_id
+        WHERE s.location_id = 1 AND s.qty_scaled >= 5000000 AND i.unit = 'pcs'
+        ORDER BY s.item_id
+        LIMIT 1
+      `).get() as { itemId: number; qtyScaled: number | bigint } | undefined;
+      if (opnameStock === undefined) throw new Error('write rehearsal requires a pcs item with stock for opname posting');
+      const opnameCountedQty = formatScaledQuantity(bigIntish(opnameStock.qtyScaled) - 1_000_000n);
+      const adjustmentsBeforeOpname = countRows(db, 'inventory_adjustments');
+      const opnameResults: HttpResult[] = [];
+      writeWallStart = performance.now();
+      const opnameCreate = await timedCall(port, 'POST', '/api/opname/sessions', headers, {
+        locationId: 1,
+        countMode: 'blind',
+        itemIds: [Number(opnameStock.itemId)],
+        idempotencyKey: `${writePrefix}:opname:create`,
+      });
+      opnameResults.push(opnameCreate);
+      assertHttpStatus(opnameCreate, 201, 'opname create write rehearsal');
+      const opnameCreateJson = parseJsonObject(opnameCreate.text);
+      const opnameSessionId = String(opnameCreateJson.sessionId);
+      const opnameActivate = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/activate`, headers, {
+        expectedSessionVersion: Number(opnameCreateJson.version),
+      });
+      opnameResults.push(opnameActivate);
+      assertHttpStatus(opnameActivate, 200, 'opname activate write rehearsal');
+      const opnameActiveJson = parseJsonObject(opnameActivate.text);
+      const opnameLines = opnameActiveJson.lines as Array<Record<string, unknown>>;
+      const opnameLineId = String(opnameLines[0].id);
+      const opnameCount = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/counts`, headers, {
+        lineId: opnameLineId,
+        countedQty: opnameCountedQty,
+        note: 'scale physical count',
+        idempotencyKey: `${writePrefix}:opname:count`,
+        expectedSessionVersion: Number(opnameActiveJson.version),
+      });
+      opnameResults.push(opnameCount);
+      assertHttpStatus(opnameCount, 201, 'opname count write rehearsal');
+      const opnameSubmit = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/submit-review`, headers, {
+        expectedSessionVersion: Number(opnameActiveJson.version),
+      });
+      opnameResults.push(opnameSubmit);
+      assertHttpStatus(opnameSubmit, 200, 'opname submit review write rehearsal');
+      const opnameSubmitJson = parseJsonObject(opnameSubmit.text);
+      const opnameDecision = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/lines/${encodeURIComponent(opnameLineId)}/decision`, reviewerFixture.headers, {
+        decision: 'accept',
+        expectedSessionVersion: Number(opnameSubmitJson.version),
+      });
+      opnameResults.push(opnameDecision);
+      assertHttpStatus(opnameDecision, 200, 'opname review decision write rehearsal');
+      const opnameDecisionJson = parseJsonObject(opnameDecision.text);
+      const opnameApproveReview = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/approve-review`, reviewerFixture.headers, {
+        expectedSessionVersion: Number(opnameDecisionJson.version),
+      });
+      opnameResults.push(opnameApproveReview);
+      assertHttpStatus(opnameApproveReview, 200, 'opname approve review write rehearsal');
+      const opnameApprovedJson = parseJsonObject(opnameApproveReview.text);
+      const opnamePostBody = {
+        expectedSessionVersion: Number(opnameApprovedJson.version),
+        idempotencyKey: `${writePrefix}:opname:post`,
+        reason: 'posting opname scale rehearsal',
+      };
+      const opnameApprovalRequired = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/post`, headers, opnamePostBody);
+      opnameResults.push(opnameApprovalRequired);
+      assertHttpStatus(opnameApprovalRequired, 409, 'opname approval-required checkpoint rehearsal');
+      const approvalRequestPayload = (parseJsonObject(opnameApprovalRequired.text).approvalRequest as Record<string, unknown>).payload as Record<string, unknown>;
+      const opnameApproval = requestApproval(db, backupActor, {
+        actionType: 'inventory.opname.post',
+        payload: approvalRequestPayload,
+        reason: opnamePostBody.reason,
+      });
+      const opnameApprovalDecision = decideApproval(db, reviewerFixture.actor, opnameApproval.id, 'approve', 'setuju posting opname scale rehearsal');
+      const opnamePost = await timedCall(port, 'POST', `/api/opname/sessions/${encodeURIComponent(opnameSessionId)}/post`, headers, {
+        ...opnamePostBody,
+        approval: { approvalId: opnameApproval.id, code: opnameApprovalDecision.code },
+      });
+      opnameResults.push(opnamePost);
+      assertHttpStatus(opnamePost, 201, 'opname approval-backed posting write rehearsal');
+      const opnamePostJson = parseJsonObject(opnamePost.text);
+      const adjustmentsAfterOpname = countRows(db, 'inventory_adjustments');
+      writeOperations.push(writeOperationMeasurement('opname-approval-backed-posting', 'POST', '/api/opname/sessions/*', opnameResults, performance.now() - writeWallStart, {
+        sessionId: opnameSessionId,
+        approvalRequired: parseJsonObject(opnameApprovalRequired.text).code === 'approval_required',
+        approvalId: opnameApproval.id,
+        posted: opnamePostJson.status === 'posted',
+        adjustmentRowsDelta: adjustmentsAfterOpname - adjustmentsBeforeOpname,
+        countedQty: opnameCountedQty,
+      }));
+      if (adjustmentsAfterOpname - adjustmentsBeforeOpname !== 1) throw new Error('opname posting rehearsal did not write exactly one inventory adjustment');
 
-    const expectedCountedMinor = 10_000_000n + writePriceMinor + mixedCashMinor;
-    writeWallStart = performance.now();
-    const drawerClose = await timedCall(port, 'POST', '/api/drawer/close', headers, {
-      sessionId: writeSessionId,
-      countedCashMinor: expectedCountedMinor.toString(),
-      idempotencyKey: `${writePrefix}:drawer-close`,
-      note: 'scale write rehearsal close',
-    });
-    writeOperations.push(writeOperationMeasurement('drawer-close-exact', 'POST', '/api/drawer/close', [drawerClose], performance.now() - writeWallStart, {
-      sessionId: writeSessionId,
-      expectedCountedMinor: expectedCountedMinor.toString(),
-    }));
-    assertHttpStatus(drawerClose, 201, 'exact drawer close write rehearsal');
+      const expectedCountedMinor = 10_000_000n + writePriceMinor + mixedCashMinor;
+      writeWallStart = performance.now();
+      const drawerClose = await timedCall(port, 'POST', '/api/drawer/close', headers, {
+        sessionId: writeSessionId,
+        countedCashMinor: expectedCountedMinor.toString(),
+        idempotencyKey: `${writePrefix}:drawer-close`,
+        note: 'scale write rehearsal close',
+      });
+      writeOperations.push(writeOperationMeasurement('drawer-close-exact', 'POST', '/api/drawer/close', [drawerClose], performance.now() - writeWallStart, {
+        sessionId: writeSessionId,
+        expectedCountedMinor: expectedCountedMinor.toString(),
+      }));
+      assertHttpStatus(drawerClose, 201, 'exact drawer close write rehearsal');
+
+    }
 
     const backupStart = performance.now();
     const backupResponse = await timedCall(port, 'POST', '/api/backups', headers, {});

@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "verify": "npm run typecheck && npm run check:exact-money-static && npm test",
     "gate:posting": "node scripts/posting-gate.ts",
+    "perf:ci-gate": "node scripts/scale/ci-performance-gate.ts",
     "recovery:owner": "node scripts/recover-owner.ts",
     "dev:api": "node src/server/index.ts",
     "dev:client": "vite",

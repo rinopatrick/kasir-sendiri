@@ -39,6 +39,39 @@ jobs:
       - name: Audit dependencies
         run: npm audit --audit-level=high
 
+  performance-gate:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run scaled performance regression gate
+        run: npm run perf:ci-gate
+        env:
+          KASIR_PERF_CI_ARTIFACT_ROOT: artifacts/perf-ci-gate/latest
+
+      - name: Upload performance gate report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: performance-gate-ubuntu-latest
+          path: |
+            artifacts/perf-ci-gate/latest/ci-performance-gate-report.json
+            artifacts/perf-ci-gate/latest/scale-rehearsal-report.json
+          retention-days: 14
+          if-no-files-found: warn
+
   browser-qa:
     timeout-minutes: 15
     runs-on: windows-latest

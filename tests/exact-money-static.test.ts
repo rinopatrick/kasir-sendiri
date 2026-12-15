@@ -76,6 +76,19 @@ test('guard detects movement writes missing exact scaled columns', () => {
   assert.equal(violations.length, 1);
 });
 
+test('guard detects EM10 retired column references inside production inventory SQL', () => {
+  const violations = seededViolations().filter(
+    (v) => v.path.endsWith('src/opname/seed-em10-retired-reference.ts') && v.ruleId === 'no-em10-retired-column-reference',
+  );
+  assert.equal(violations.length, 4);
+  assert.ok(violations.some((v) => v.snippet.includes('movements.qty+unit_cost')));
+  assert.ok(violations.some((v) => v.snippet.includes('payment_allocations.amount')));
+  assert.ok(violations.some((v) => v.snippet.includes('cash_sessions.opening_float')));
+  assert.ok(violations.some((v) => v.snippet.includes('movement_stock retired')));
+  assert.ok(!violations.some((v) => v.snippet.includes('qty_scaled')), 'exact replacement columns are not retired');
+  assert.ok(!violations.some((v) => v.snippet.includes('movement_stock_exact')), 'exact replacement view is not retired');
+});
+
 test('guard accepts the approved exact patterns without violations', () => {
   const violations = seededViolations().filter((v) => v.path.endsWith('seed-clean.ts'));
   assert.deepEqual(violations, []);
@@ -132,6 +145,7 @@ test('expired baseline entries stop suppressing violations and fail closed', () 
 test('guard rule set is frozen and covers every EM-1 mandate', () => {
   assert.deepEqual([...STATIC_GUARD_RULE_IDS].sort(), [
     'no-bigint-in-canonical-json',
+    'no-em10-retired-column-reference',
     'no-implicit-factor-100',
     'no-legacy-only-movement-write',
     'no-new-epsilon-authority',

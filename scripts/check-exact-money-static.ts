@@ -20,6 +20,10 @@
  * - no-legacy-only-movement-write: INSERT INTO movements writing legacy qty /
  *   unit_cost without their exact qty_scaled / unit_cost_minor counterparts
  *   (v18 inventory refresh addendum mandate).
+ * - no-em10-retired-column-reference: SQL in scoped inventory/accounting
+ *   production paths referencing columns or views physically retired by EM10.
+ *   Existing transitional dual-schema references are frozen in the baseline;
+ *   new references fail closed because they cannot execute after retirement.
  *
  * The guard is a ratchet: violations frozen in
  * scripts/exact-money-static-baseline.json are documented legacy debt owned by
@@ -48,6 +52,7 @@ export const STATIC_GUARD_RULE_IDS = [
   'no-implicit-factor-100',
   'no-bigint-in-canonical-json',
   'no-legacy-only-movement-write',
+  'no-em10-retired-column-reference',
 ] as const;
 
 export type StaticGuardRuleId = (typeof STATIC_GUARD_RULE_IDS)[number];
@@ -441,6 +446,64 @@ function skipQuoted(source: string, start: number, quote: string): number | unde
   return undefined;
 }
 
+const EM10_RETIRED_TABLE_COLUMNS = [
+  ['items', ['price']],
+  ['movements', ['qty', 'unit_cost', 'unit_price', 'discount_percent']],
+  ['sale_documents', ['total', 'total_paid', 'change_amount']],
+  ['payment_allocations', ['amount']],
+  ['cash_sessions', ['opening_float', 'expected_cash', 'counted_cash', 'difference']],
+  ['receivable_reminder_outbox_items', ['amount']],
+] as const;
+
+function em10RetiredGuardScope(path: string): boolean {
+  return /(?:^|\/)src\/(opname|sales-returns|accounting|receivables|receivable-reminders)\//.test(path)
+    || /(?:^|\/)src\/(posting|payments|read-models)\.ts$/.test(path);
+}
+
+function sqlReferencesTable(sql: string, table: string): boolean {
+  return new RegExp(`\\b(?:from|into|update|join)\\s+${table}\\b`, 'i').test(sql);
+}
+
+function scanEm10RetiredColumnReferences(ctx: ScanContext, out: StaticGuardViolation[]): void {
+  if (!em10RetiredGuardScope(ctx.path)) return;
+  const sourceFile = ts.createSourceFile(
+    ctx.path,
+    ctx.stripped,
+    ts.ScriptTarget.ES2024,
+    true,
+    ctx.path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const sqlOccurrences = new Map<string, number>();
+  const report = (node: ts.Node, objectName: string, sql: string): void => {
+    const index = node.getStart(sourceFile);
+    const sqlHash = createHash('sha1').update(sql, 'utf8').digest('hex').slice(0, 12);
+    const occurrenceKey = `${objectName}|${sqlHash}`;
+    const occurrence = (sqlOccurrences.get(occurrenceKey) ?? 0) + 1;
+    sqlOccurrences.set(occurrenceKey, occurrence);
+    out.push({
+      ruleId: 'no-em10-retired-column-reference',
+      path: ctx.path,
+      line: lineNumberAt(ctx.stripped, index),
+      snippet: snippetOf(`${objectName} retired in EM10 [sql ${sqlHash} occurrence ${occurrence}]: ${lineTextAt(ctx.stripped, index)}`),
+    });
+  };
+  const scanSqlNode = (node: ts.Node): void => {
+    const sql = normalizeWhitespace(node.getText(sourceFile));
+    const withoutExactAliases = sql.replace(/\bAS\s+(qty|unit_cost|unit_price|discount_percent|amount|opening_float|expected_cash|counted_cash|difference|total|total_paid|change_amount|price)\b/gi, 'AS exact_projection_alias');
+    for (const [table, columns] of EM10_RETIRED_TABLE_COLUMNS) {
+      if (!sqlReferencesTable(sql, table)) continue;
+      const retiredColumns = columns.filter((column) => new RegExp(`\\b${column}\\b`, 'i').test(withoutExactAliases));
+      if (retiredColumns.length > 0) report(node, `${table}.${retiredColumns.join('+')}`, sql);
+    }
+    if (/\b(?:from|join)\s+movement_stock\b/i.test(sql)) report(node, 'movement_stock', sql);
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) scanSqlNode(node);
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+}
+
 function scanLegacyOnlyMovementWrites(ctx: ScanContext, out: StaticGuardViolation[]): void {
   const pattern = /\bINSERT\s+INTO\s+movements\s*\(([^)]*)\)/gi;
   for (const match of ctx.stripped.matchAll(pattern)) {
@@ -470,6 +533,7 @@ const RULE_SCANNERS: Record<StaticGuardRuleId, (ctx: ScanContext, out: StaticGua
   'no-implicit-factor-100': scanImplicitFactor100,
   'no-bigint-in-canonical-json': scanBigintInCanonicalJson,
   'no-legacy-only-movement-write': scanLegacyOnlyMovementWrites,
+  'no-em10-retired-column-reference': scanEm10RetiredColumnReferences,
 };
 
 function collectSourceFiles(scanDir: string, baseDir: string, out: string[]): void {

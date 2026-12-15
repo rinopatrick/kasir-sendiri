@@ -17,7 +17,8 @@
     "piutang:reminder:daily": "node src/receivable-reminders/cli.ts --daily",
     "backup:operator": "node src/backup/cli.ts",
     "test:browser": "node tests/browser-qa/run.ts",
-    "check:exact-money-static": "node scripts/check-exact-money-static.ts"
+    "check:exact-money-static": "node scripts/check-exact-money-static.ts",
+    "test:em10-retired": "node --test --test-concurrency=1 tests/exact-money-em10-runtime.test.ts tests/inventory-invariants-audit.test.ts tests/exact-money-production-two-cli.test.ts tests/backup-restore.test.ts"
   },
   "engines": {
     "node": ">=26.0.0 <27.0.0"

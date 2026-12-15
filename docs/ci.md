@@ -33,15 +33,25 @@ Urutan step tiap job:
 
 Setiap step yang keluar dengan exit code non-zero menggagalkan job dan workflow. Tidak ada `continue-on-error`.
 
+## Job EM10 retired-state guard
+
+Job `em10-retired-guard` berjalan di `ubuntu-latest` sebagai lapisan tambahan, paralel dengan matrix `verify`. Job ini menjalankan:
+
+1. `npm run check:exact-money-static`, termasuk ratchet `no-em10-retired-column-reference` untuk SQL production di `src/opname`, `src/sales-returns`, `src/accounting`, `src/receivables`, `src/receivable-reminders`, serta `src/posting.ts`, `src/payments.ts`, dan `src/read-models.ts`;
+2. `npm run test:em10-retired`, subset serial yang mencakup runtime EM10 exact-only, inventory invariants/probe IA-6, chain produksi dua CLI EM6→EM10, dan backup restore.
+
+Rasionale dan bukti biaya didokumentasikan di `docs/decisions/0022-em10-retired-state-ci-guard.md`. Kegagalan job ini bukan noise baseline biasa: artinya runtime exact-only rusak, migration/backup evidence chain rusak, baseline ratchet berubah/stale, atau ada referensi baru ke kolom legacy yang sudah retired EM10.
+
 ## Cara membaca failure
 
-1. Dari PR, buka check **CI** yang merah, lalu pilih job matrix yang gagal: `verify (ubuntu-latest)` atau `verify (windows-latest)`.
+1. Dari PR, buka check **CI** yang merah, lalu pilih job yang gagal: `verify (ubuntu-latest)`, `verify (windows-latest)`, `em10-retired-guard`, atau job lain yang dilaporkan check.
 2. Lihat step pertama yang merah. Step setelahnya tidak berjalan, jadi jangan menafsirkan absennya output sebagai keberhasilan.
 3. Artikan failure per step:
    - **Install dependencies**: lockfile tidak konsisten, registry/network runner bermasalah, atau dependency tidak bisa dipasang pada Node/OS tersebut.
    - **Verify / typecheck**: error TypeScript dari `tsc --noEmit`; perbaiki tipe di lokasi yang dilaporkan.
    - **Verify / exact-money static**: static guard menemukan pola uang non-exact baru atau baseline yang berubah; jangan menambah baseline untuk menyembunyikan debt baru.
    - **Verify / tests**: cari baris `✖` dari Node test runner beserta nama test dan assertion/stack pertama. Ringkasan `tests/pass/fail` di akhir hanya indikator, bukan diagnosis.
+   - **Run EM10 retired-state regression subset**: runtime exact-only, inventory invariant/probe IA-6, chain migrasi produksi, atau backup/restore regression rusak; bandingkan dengan `npm run test:em10-retired` lokal.
    - **Audit dependencies**: ada advisory high/critical pada dependency tree. Evaluasi dan perbarui dependency atau mitigasi eksplisit; jangan menurunkan level audit agar hijau.
 4. Jika failure hanya terjadi di satu OS, prioritaskan investigasi perbedaan platform (path, line ending, permission, SQLite locking, atau executable). Jika gagal di kedua OS, biasanya akar masalahnya ada di perubahan repo.
 5. Reproduksi lokal dengan `npm ci` lalu `npm run verify` pada Node 26.x. Untuk meniru seluruh pipeline, jalankan juga `npm audit --audit-level=high`.

@@ -27,6 +27,29 @@ function text(value: unknown): string { return String(value); }
 function timeMs(value: unknown): number { return Date.parse(String(value)); }
 function dayOf(value: string): string { return value.slice(0, 10); }
 function abs(value: bigint): bigint { return value < 0n ? -value : value; }
+function integerUnits(value: unknown): bigint | null {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
+  return null;
+}
+function movementQuantityUnits(row: Row): bigint {
+  const exact = integerUnits(row.qty_scaled);
+  if (exact !== null) return exact;
+  return legacyQuantityEvidenceToQuantity(row.qty as number, 'movement qty').units;
+}
+function movementCostMinorUnits(row: Row): bigint | null {
+  const exact = integerUnits(row.unit_cost_minor);
+  if (exact !== null) return exact;
+  if (row.unit_cost === null || row.unit_cost === undefined) return null;
+  return legacyMajorRupiahEvidenceToMoneyMinor(row.unit_cost as number, 'movement unit cost').units;
+}
+function movementQuantityUnitsOrNull(row: Row): bigint | null {
+  try {
+    return movementQuantityUnits(row);
+  } catch {
+    return null;
+  }
+}
 function source(type: string, sourceId: string | number, role = 'primary'): FraudSourceRef {
   return { sourceType: type, sourceId: String(sourceId), sourceGeneration: GENERATION, sourceRole: role };
 }
@@ -353,10 +376,10 @@ function evaluateAf03(facts: Facts, policy: ValidatedFraudPolicy): FraudFindingD
       let valueScaled = 0n;
       let costUnknown = false;
       for (const row of group) {
-        if (row.unit_cost === null) { costUnknown = true; continue; }
         try {
-          const qty = legacyQuantityEvidenceToQuantity(Math.abs(Number(row.qty)), 'adjustment qty').units;
-          const cost = legacyMajorRupiahEvidenceToMoneyMinor(Number(row.unit_cost), 'adjustment unit cost').units;
+          const cost = movementCostMinorUnits(row);
+          if (cost === null) { costUnknown = true; continue; }
+          const qty = abs(movementQuantityUnits(row));
           valueScaled += qty * cost;
         } catch {
           costUnknown = true;
@@ -475,13 +498,20 @@ function evaluateAf06(facts: Facts, policy: ValidatedFraudPolicy): FraudFindingD
         dedupKey: `af06.missing_reversal_original:v1:${GENERATION}:movement:${id(row.id)}`,
         sources: [source('movement', id(row.id))],
       }));
-    } else if (id(original.item_id) !== id(row.item_id) || Number(original.qty) !== -Number(row.qty)) {
+    } else {
+      const originalQtyUnits = movementQuantityUnitsOrNull(original);
+      const reversalQtyUnits = movementQuantityUnitsOrNull(row);
+      if (id(original.item_id) !== id(row.item_id)
+        || originalQtyUnits === null
+        || reversalQtyUnits === null
+        || originalQtyUnits !== -reversalQtyUnits) {
       out.push(draft({
         ruleId: 'af06.reversal_inverse_mismatch', ruleVersion: 1, severity: 'critical',
         windowStart: text(row.created_at), windowEnd: text(row.created_at), observedValue: String(id(row.id)), observedKind: 'text', firstObservedAt: text(row.created_at),
         dedupKey: `af06.reversal_inverse_mismatch:v1:${GENERATION}:movement:${id(row.id)}`,
         sources: [source('movement', id(row.id)), source('movement', originalId, 'original')],
       }));
+      }
     }
   }
   for (const [originalId, count] of reversalCount) {

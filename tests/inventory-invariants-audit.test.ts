@@ -6,7 +6,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
-import { postPurchase, postReversal, postSale, postTransfer, type Actor, type PostingPolicy } from '../src/posting.ts';
+import { postAdjust, postPurchase, postReversal, postSale, postTransfer, type Actor, type PostingPolicy } from '../src/posting.ts';
 import { openDrawerSession, postSaleDocument } from '../src/payments.ts';
 import { createSalesReturn } from '../src/sales-returns/service.ts';
 import { reverseSalesReturn } from '../src/sales-returns/reversal.ts';
@@ -273,7 +273,7 @@ test('IA-5B void reversal: reversing an exact sale restores exactly the sold mic
   db.close();
 });
 
-test('IA-6 exact-money retirement probe: opname and refund inventory paths are not EM10-retirement compatible', () => {
+test('IA-6 exact-money retirement probe: opname and refund inventory paths use EM10 exact columns', () => {
   const db = new DatabaseSync(':memory:');
   buildExactMoneyPreMigrationFixture(db);
   const chain = migrateThroughEm8(db, 'inventory-audit-em10', 'inventory-audit', 8100);
@@ -283,11 +283,74 @@ test('IA-6 exact-money retirement probe: opname and refund inventory paths are n
     userId: 'em0-owner', username: 'em0-owner', displayName: 'EM0 Fixture Owner', sessionId: 'em0-rehearsal-session', deviceId: 'em0-device',
     deviceType: 'backoffice', locationId: null, roles: [], isRemote: false, authVersion: 1, credentialKind: 'password',
   };
-  assert.throws(() => insertExactInventoryMovement(db, {
+  const movementId = insertExactInventoryMovement(db, {
     type: 'adjust', itemId: 1, qtyExact: '-0.000001', fromLocationId: 1, toLocationId: null, unitCostMinor: '100', refId: 'em10-opname-adjust', idempotencyKey: 'em10-opname-adjust', actor,
-  }), /no column named qty|no such column: qty|exact quantity evidence/, 'opname adjustment writer still inserts retired legacy qty/unit_cost columns');
+  });
+  const movement = db.prepare('SELECT qty_scaled, unit_cost_minor FROM movements WHERE id = ?').get(movementId) as Record<string, unknown>;
+  assert.equal(bigintValue(movement.qty_scaled), -1n, 'opname adjustment must write exact scale-6 quantity evidence');
+  assert.equal(bigintValue(movement.unit_cost_minor), 100n, 'opname adjustment must write exact minor-unit cost evidence');
   db.prepare("INSERT OR REPLACE INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by) VALUES ('em0-owner', 'sales_return.read', 'allow', 'EM10 audit probe', 'em0-owner')").run();
-  assert.throws(() => getReturnableSale(db, { referenceSaleRef: 'em0-sale-1' }, actor), /no such column: pa\.amount/, 'return read model still queries retired legacy payment amount columns before it can evaluate inventory evidence');
+  const readModel = getReturnableSale(db, { referenceSaleRef: 'em0-sale-1' }, actor);
+  assert.equal(readModel.sale.totalMinor, '10000000');
+  assert.equal(readModel.sale.totalPaidMinor, '10000000');
+  assert.equal(readModel.sale.changeMinor, '0');
+  assert.deepEqual(readModel.sale.payments.map((payment) => payment.amountMinor), ['6000000', '4000000']);
+  assert.deepEqual(readModel.lines.map((line) => line.originalQtyText), ['1.250000', '1.000000']);
+
+  for (const permission of ['sales_return.create', 'sales_return.reverse', 'sales_return.refund.cash']) {
+    db.prepare("INSERT OR REPLACE INTO auth_user_permission_overrides(user_id, permission_key, effect, reason, created_by) VALUES (?, ?, 'allow', 'EM10 audit probe', 'em0-owner')").run('em0-owner', permission);
+  }
+  const postingActor: Actor = { id: 'em0-owner', permissions: ['inventory.purchase.create', 'sale.create'], deviceId: 'em0-device', sessionId: 'em0-rehearsal-session' };
+  postPurchase(db, {
+    itemId: 1, locationId: 1, qty: 0.01, unitCost: 9000, actor: postingActor, actorContext: actor,
+    settlement: { kind: 'paid_now', channelCode: 'cash' }, deviceId: 'em0-device', idempotencyKey: 'em10-purchase',
+    exactInput: { qty: '0.010000', unitCostMinor: '900000' },
+  });
+  postingActor.permissions.push('inventory.adjust.create');
+  assert.throws(() => postAdjust(db, {
+    itemId: 1, locationId: 1, qty: 0.001, unitCost: 9000, actor: postingActor, actorContext: actor,
+    deviceId: 'em0-device', idempotencyKey: 'em10-adjust-conflict', note: 'conflicting exact probe',
+    exactInput: { qty: '0.002000', unitCostMinor: '900000' },
+  }, policy), /legacy and exact adjust inputs conflict/, 'exact adjustment input must be authoritative, not decorative');
+  const adjustment = postAdjust(db, {
+    itemId: 1, locationId: 1, qty: 0.001, unitCost: 9000, actor: postingActor, actorContext: actor,
+    deviceId: 'em0-device', idempotencyKey: 'em10-adjust-positive', note: 'exact adjustment probe',
+    exactInput: { qty: '0.001000', unitCostMinor: '900000' },
+  }, policy);
+  const adjustmentRow = db.prepare('SELECT qty_scaled, unit_cost_minor FROM movements WHERE id = ?').get(adjustment.movementIds[0]) as Record<string, unknown>;
+  assert.equal(bigintValue(adjustmentRow.qty_scaled), 1000n);
+  assert.equal(bigintValue(adjustmentRow.unit_cost_minor), 900000n);
+  const negativeAdjustment = postAdjust(db, {
+    itemId: 1, locationId: 1, qty: -0.001, actor: postingActor, actorContext: actor,
+    deviceId: 'em0-device', idempotencyKey: 'em10-adjust-negative', note: 'exact negative adjustment probe',
+    exactInput: { qty: '-0.001000' },
+  }, policy);
+  const negativeRow = db.prepare('SELECT qty_scaled, unit_cost_minor FROM movements WHERE id = ?').get(negativeAdjustment.movementIds[0]) as Record<string, unknown>;
+  assert.equal(bigintValue(negativeRow.qty_scaled), -1000n);
+  assert.equal(bigintValue(negativeRow.unit_cost_minor), 900000n);
+
+  const sale = postSaleDocument(db, {
+    locationId: 1, cashSessionId: 902, actor: postingActor, actorContext: actor, deviceId: 'em0-device', idempotencyKey: 'em10-sale',
+    lines: [{ itemId: 1, qty: 0.001, unitPrice: 15000 }], payments: [{ channelCode: 'cash', amount: 15 }],
+    exactInput: { lines: [{ itemId: 1, qty: '0.001000', unitPriceMinor: '1500000', discountPercent: '0' }], payments: [{ channelCode: 'cash', amountMinor: '1500' }] },
+  }, policy);
+  const returned = createSalesReturn(db, {
+    idempotencyKey: 'em10-return', receiptMode: 'anchored', referenceSaleRef: sale.refId, locationId: 1, cashSessionId: 902,
+    reasonCategory: 'customer_changed_mind', reasonNote: 'EM10 exact return probe',
+    lines: [{ originalMovementId: sale.movementIds[0], qty: '0.001000', condition: 'sellable' }],
+    refund: { channelCode: 'cash', originalPaymentAllocationId: sale.paymentAllocationIds[0] },
+  }, policy, actor);
+  assert.equal(returned.refundTotalMinor, '1500');
+  const restock = db.prepare("SELECT qty_scaled, unit_cost_minor, to_loc FROM movements WHERE ref_id = ? AND type = 'adjust'").get(returned.refId) as Record<string, unknown>;
+  assert.equal(bigintValue(restock.qty_scaled), 1000n, 'EM10 return restock must write exact scale-6 quantity');
+  assert.equal(bigintValue(restock.unit_cost_minor), 900000n, 'EM10 return restock must write exact minor-unit cost');
+  assert.equal(Number(restock.to_loc), 1);
+  const reversal = reverseSalesReturn(db, returned.returnId, { idempotencyKey: 'em10-return-reversal', reason: 'EM10 reversal probe' }, policy, actor);
+  assert.equal(reversal.inventoryReversalMovementIds.length, 1);
+  const inverse = db.prepare('SELECT qty_scaled, unit_cost_minor, from_loc FROM movements WHERE id = ?').get(reversal.inventoryReversalMovementIds[0]) as Record<string, unknown>;
+  assert.equal(bigintValue(inverse.qty_scaled), -1000n, 'EM10 return reversal must remove exactly the restocked quantity');
+  assert.equal(bigintValue(inverse.unit_cost_minor), 900000n, 'EM10 return reversal must preserve exact minor-unit cost');
+  assert.equal(Number(inverse.from_loc), 1);
   db.close();
 });
 

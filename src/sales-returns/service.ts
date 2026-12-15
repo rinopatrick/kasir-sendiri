@@ -10,7 +10,8 @@ import { exactDecimalToString, parseExactDecimal } from '../lib/exact-number.ts'
 import type { PostingAuditContext, PostingPolicy } from '../posting.ts';
 import { transacted } from '../posting.ts';
 import { expectedDrawerCashMinor } from '../payments.ts';
-import { computeReturnLineComputation, legacyQuantityNumber, parseQuantityText, quantityText, scaledUnitsFromDecimalText } from './exact-math.ts';
+import { computeReturnLineComputation, fixedDecimalString, legacyQuantityNumber, parseQuantityText, quantityText, scaledUnitsFromDecimalText } from './exact-math.ts';
+import { isExactMoneyEm10RetirementComplete } from '../db/exact-money-em10-retirement.ts';
 import { buildSalesReturnJournalLines } from './journal.ts';
 import { nextSalesReturnRef } from './refs.ts';
 import { getReturnableSale } from './returnable.ts';
@@ -19,6 +20,11 @@ import type { CreateSalesReturnInput, CreateSalesReturnResult, ReturnableSaleLin
 function assertText(value: unknown, name: string, max = 500): asserts value is string {
   if (typeof value !== 'string' || value.trim().length === 0) throw new TypeError(`${name} must be non-empty string`);
   if (value.length > max) throw new TypeError(`${name} exceeds maximum length`);
+}
+function bigintOf(value: unknown): bigint {
+  if (typeof value === 'bigint') return value;
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return BigInt(value);
+  throw new Error('exact integer evidence invalid');
 }
 function exactCostMinorUnits(text: string): bigint {
   return scaledUnitsFromDecimalText(text, 2, 'cost');
@@ -76,10 +82,13 @@ function prepareCreate(db: DatabaseSync, input: CreateSalesReturnInput, actor: A
     if (!['sellable','damaged'].includes(line.condition)) throw new TypeError('condition invalid');
     if (line.condition === 'damaged' && (typeof line.inspectionNote !== 'string' || line.inspectionNote.trim() === '')) throw new Error('inspection note required');
     const qtyScaled = parseQuantityText(line.qty);
-    const movementEvidence = db.prepare('SELECT unit_cost AS unitCost FROM movements WHERE id = ?').get(line.originalMovementId) as { unitCost: number | null } | undefined;
-    const authoritativeEvidence = movementEvidence?.unitCost == null
-      ? evidence
-      : { ...evidence, unitCostText: exactDecimalToString(parseExactDecimal(movementEvidence.unitCost)) };
+    const retired = isExactMoneyEm10RetirementComplete(db);
+    const movementEvidence = db.prepare(retired
+      ? 'SELECT unit_cost_minor AS unitCostMinor FROM movements WHERE id = ?'
+      : 'SELECT unit_cost AS unitCost FROM movements WHERE id = ?').get(line.originalMovementId) as { unitCost: number | null; unitCostMinor: bigint | number | null } | undefined;
+    const authoritativeEvidence = retired
+      ? (movementEvidence?.unitCostMinor == null ? evidence : { ...evidence, unitCostText: fixedDecimalString(bigintOf(movementEvidence.unitCostMinor), 2) })
+      : (movementEvidence?.unitCost == null ? evidence : { ...evidence, unitCostText: exactDecimalToString(parseExactDecimal(movementEvidence.unitCost)) });
     if (line.condition === 'sellable' && authoritativeEvidence.unitCostText === null) throw new Error('missing_sellable_cost_evidence');
     const calc = computeReturnLineComputation({ evidence: authoritativeEvidence, qtyBeforeScaled: evidence.returnedQtyScaled, qtyAfterScaled: evidence.returnedQtyScaled + qtyScaled, condition: line.condition });
 
@@ -100,8 +109,11 @@ function buildResult(db: DatabaseSync, idempotencyKey: string, replay: boolean):
   return {
     returnId: String(doc.id), refId: String(doc.ref_id), status: 'posted', refundTotalMinor: String(doc.refund_total_minor), journalId: String(doc.journal_id),
     lines: lines.map((line) => {
-      const movement = db.prepare('SELECT qty FROM movements WHERE id = ?').get(Number(line.original_movement_id)) as { qty: number };
-      const originalQty = scaledUnitsFromDecimalText(exactDecimalToString(parseExactDecimal(Math.abs(movement.qty))), 6, 'original qty');
+      const retired = isExactMoneyEm10RetirementComplete(db);
+      const movement = db.prepare(retired ? 'SELECT qty_scaled AS qtyScaled FROM movements WHERE id = ?' : 'SELECT qty FROM movements WHERE id = ?').get(Number(line.original_movement_id)) as { qty: number; qtyScaled: bigint | number | null };
+      const originalQty = retired
+        ? (bigintOf(movement.qtyScaled) < 0n ? -bigintOf(movement.qtyScaled) : bigintOf(movement.qtyScaled))
+        : scaledUnitsFromDecimalText(exactDecimalToString(parseExactDecimal(Math.abs(movement.qty))), 6, 'original qty');
       const returnedRow = db.prepare(`
         SELECT COALESCE(SUM(l.qty_scaled),0) AS qty FROM sales_return_lines l
         JOIN sales_return_documents d ON d.id=l.return_id
@@ -191,8 +203,12 @@ export function createSalesReturn(db: DatabaseSync, input: CreateSalesReturnInpu
         prepared.computed.forEach((line, index) => {
           let inventoryMovementId: number | null = null;
           if (line.input.condition === 'sellable') {
-            inventoryMovementId = Number(db.prepare(`INSERT INTO movements(type,item_id,qty,to_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,note,qty_scaled,unit_cost_minor)
-              VALUES ('adjust',?,?,?,?,?,?,?,?,?,?,?)`).run(line.evidence.itemId, legacyQuantityNumber(line.calc.qtyScaled), input.locationId, refId, actor.deviceId, `${input.idempotencyKey}:line:${index}:inventory`, actor.userId, exactCostNumber(line.evidence.unitCostText as string), `sales_return:${input.reasonCategory}`, line.calc.qtyScaled, exactCostMinorUnits(line.evidence.unitCostText as string)).lastInsertRowid);
+            const movementInsert = isExactMoneyEm10RetirementComplete(db)
+              ? db.prepare(`INSERT INTO movements(type,item_id,to_loc,ref_id,device_id,idempotency_key,actor_id,note,qty_scaled,unit_cost_minor)
+                VALUES ('adjust',?,?,?,?,?,?,?,?,?)`).run(line.evidence.itemId, input.locationId, refId, actor.deviceId, `${input.idempotencyKey}:line:${index}:inventory`, actor.userId, `sales_return:${input.reasonCategory}`, line.calc.qtyScaled, exactCostMinorUnits(line.evidence.unitCostText as string))
+              : db.prepare(`INSERT INTO movements(type,item_id,qty,to_loc,ref_id,device_id,idempotency_key,actor_id,unit_cost,note,qty_scaled,unit_cost_minor)
+                VALUES ('adjust',?,?,?,?,?,?,?,?,?,?,?)`).run(line.evidence.itemId, legacyQuantityNumber(line.calc.qtyScaled), input.locationId, refId, actor.deviceId, `${input.idempotencyKey}:line:${index}:inventory`, actor.userId, exactCostNumber(line.evidence.unitCostText as string), `sales_return:${input.reasonCategory}`, line.calc.qtyScaled, exactCostMinorUnits(line.evidence.unitCostText as string));
+            inventoryMovementId = Number(movementInsert.lastInsertRowid);
           }
           db.prepare(`INSERT INTO sales_return_lines(id,return_id,line_no,original_movement_id,item_id,qty_scaled,qty_text,unit_price_text,discount_percent_text,unit_cost_text,gross_reversal_minor,discount_reversal_minor,refund_minor,cost_reversal_minor,condition,inventory_movement_id,inspection_note)
             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(line.lineId, returnId, index + 1, line.input.originalMovementId, line.evidence.itemId, line.calc.qtyScaled, line.calc.qtyText, line.evidence.unitPriceText, line.evidence.discountPercentText, line.evidence.unitCostText, line.calc.grossReversalMinor, line.calc.discountReversalMinor, line.calc.refundMinor, line.calc.costReversalMinor, line.input.condition, inventoryMovementId, line.input.inspectionNote ?? null);

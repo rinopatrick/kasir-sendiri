@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ActorContext } from '../identity/types.ts';
 import { formatQuantityString, moneyMinorFromUnits, moneyMinorToLegacyNumber, parseMoneyMinorString, quantityFromUnits, type MoneyMinor, type Quantity } from '../lib/exact-values.ts';
 import { OpnameDomainError, parseSignedAdjustmentQuantity } from './primitives.ts';
+import { isExactMoneyEm10RetirementComplete } from '../db/exact-money-em10-retirement.ts';
 
 export interface ExactMovementInsertInput {
   type: 'purchase' | 'adjust' | 'reversal';
@@ -43,29 +44,47 @@ export function insertExactInventoryMovement(db: DatabaseSync, input: ExactMovem
   if (input.type === 'adjust' && ((quantity.units < 0n && (input.fromLocationId === null || input.toLocationId !== null)) || (quantity.units > 0n && (input.fromLocationId !== null || input.toLocationId === null)))) {
     throw new OpnameDomainError('invalid_input', 'adjustment exact movement direction invalid');
   }
-  const compatibilityQty = finiteCompatibilityNumber(quantity);
-  if (unitCost.units > BigInt(Number.MAX_SAFE_INTEGER)) throw new OpnameDomainError('invalid_input', 'unit cost is outside legacy compatibility shadow range');
-  const result = db.prepare(`
-    INSERT INTO movements(
-      type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key,
-      unit_cost, reversal_of, note, actor_id, qty_scaled, unit_cost_minor
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    input.type,
-    input.itemId,
-    compatibilityQty,
-    input.fromLocationId,
-    input.toLocationId,
-    input.refId,
-    input.actor.deviceId,
-    input.idempotencyKey,
-    moneyMinorToLegacyNumber(unitCost, 'exact movement money'),
-    input.reversalOf ?? null,
-    input.note ?? null,
-    input.actor.userId,
-    quantity.units,
-    unitCost.units,
-  );
+  const result = isExactMoneyEm10RetirementComplete(db)
+    ? db.prepare(`
+      INSERT INTO movements(
+        type, item_id, from_loc, to_loc, ref_id, device_id, idempotency_key,
+        reversal_of, note, actor_id, qty_scaled, unit_cost_minor
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      input.type,
+      input.itemId,
+      input.fromLocationId,
+      input.toLocationId,
+      input.refId,
+      input.actor.deviceId,
+      input.idempotencyKey,
+      input.reversalOf ?? null,
+      input.note ?? null,
+      input.actor.userId,
+      quantity.units,
+      unitCost.units,
+    )
+    : db.prepare(`
+      INSERT INTO movements(
+        type, item_id, qty, from_loc, to_loc, ref_id, device_id, idempotency_key,
+        unit_cost, reversal_of, note, actor_id, qty_scaled, unit_cost_minor
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      input.type,
+      input.itemId,
+      finiteCompatibilityNumber(quantity),
+      input.fromLocationId,
+      input.toLocationId,
+      input.refId,
+      input.actor.deviceId,
+      input.idempotencyKey,
+      moneyMinorToLegacyNumber(unitCost, 'exact movement money'),
+      input.reversalOf ?? null,
+      input.note ?? null,
+      input.actor.userId,
+      quantity.units,
+      unitCost.units,
+    );
   return Number(result.lastInsertRowid);
 }
 

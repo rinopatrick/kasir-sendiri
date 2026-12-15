@@ -1,13 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { apiPost } from '../api';
 import { humanizeApiError } from '../auth.ts';
-import { rupiahExactMinor } from '../format';
+import { formatDateTime, rupiahExactMinor } from '../format';
 import { optionalIdrInputToMinorString, parseIdrInputToMinorString, positiveQuantityInputToExactString } from '../exact-input.ts';
 import { defaultWorkingLocationId, operableLocations, workingLocationId } from '../locations.ts';
 import type { AuthMe, Bootstrap, DrawerSession } from '../types';
 import { AttachmentEvidencePanel } from './AttachmentEvidencePanel.tsx';
 import { buildPaymentEvidenceTargets, type PaymentEvidenceTarget } from './attachment-model.ts';
-import { buildItemSkuLookup, createCartIdempotencySession, drawerPanelState, findItemByScan, lineSubtotalMinor, paymentSettlement, saleSubmissionPayload, saleTotalMinor, type PaymentAllocationInput, type SaleLine } from './kasir-model';
+import { buildItemSkuLookup, createCartIdempotencySession, drawerPanelState, findItemByScan, lineSubtotalMinor, paymentSettlement, saleSubmissionPayload, saleSubmitFailureKind, saleTotalMinor, type PaymentAllocationInput, type SaleLine } from './kasir-model';
+import { cartDraftHasContent, clearCartDraft, restoreCartDraft, snapshotCartDraft, writeCartDraft, type CartDraftScope, type KeyValueStorage, type RestoredCartDraft } from './kasir-draft.ts';
 import { paymentSettlementAnnouncement, scanAddedAnnouncement } from './kasir-announcements.ts';
 import { usePostCommitFocus } from './admin/usePostCommitFocus.ts';
 
@@ -25,23 +26,80 @@ function openingFloatLabel(session: DrawerSession): string {
   return exactAwareMinorLabel(session.openingFloatMinor, session.exactStatus?.openingFloatMinor);
 }
 
+const SALE_HISTORY_HREF = '#/audit?action=sale.document.posted&objectType=sale_document';
+const AMBIGUOUS_SUBMIT_MESSAGE = 'Koneksi/timeout terputus sebelum status transaksi diketahui. Transaksi mungkin sudah tersimpan di server. Periksa riwayat penjualan sebelum input ulang; bila tidak ada catatan penjualan untuk draft ini, lanjutkan draft yang sama.';
+
+function localDraftStorage(): KeyValueStorage | null {
+  if (typeof window === 'undefined') return null;
+  try { return window.localStorage; } catch { return null; }
+}
+
+function openSessionAtLocation(bootstrap: Bootstrap, locationId: number | null): DrawerSession | null {
+  if (locationId === null) return null;
+  return (bootstrap.openDrawerSessions ?? []).find((candidate) => candidate.locationId === locationId) ?? null;
+}
+
+function cashierDraftScope(me: AuthMe, activeLocationId: number | null, session: DrawerSession | null, userId: string): CartDraftScope | null {
+  if (activeLocationId === null) return null;
+  return {
+    userId,
+    deviceId: me.deviceId,
+    locationId: activeLocationId,
+    cashSessionId: session?.sessionId ?? null,
+  };
+}
+
+function sameDraftScope(left: CartDraftScope, right: CartDraftScope): boolean {
+  return left.userId === right.userId
+    && left.deviceId === right.deviceId
+    && left.locationId === right.locationId
+    && left.cashSessionId === right.cashSessionId;
+}
+
+function initialCartDraftRestore(me: AuthMe, bootstrap: Bootstrap, preferredLocationId: number | null): { scope: CartDraftScope; restored: RestoredCartDraft } | null {
+  const storage = localDraftStorage();
+  const activeLocationId = workingLocationId(preferredLocationId, me, bootstrap.locations, bootstrap.accessibleLocationIds);
+  const session = openSessionAtLocation(bootstrap, activeLocationId);
+  const scope = cashierDraftScope(me, activeLocationId, session, me.userId);
+  if (storage === null || scope === null) return null;
+  try {
+    const restored = restoreCartDraft(storage, scope, bootstrap.items);
+    return restored === null ? null : { scope, restored };
+  } catch {
+    return null;
+  }
+}
+
 export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap; onPosted: () => void; me: AuthMe }) {
+  const [locationId, setLocationId] = useState<number | null>(() => defaultWorkingLocationId(me, bootstrap.locations, bootstrap.accessibleLocationIds));
+  const [initialDraft] = useState(() => initialCartDraftRestore(me, bootstrap, locationId));
   const [scan, setScan] = useState(''); const [qty, setQty] = useState('1');
-  const [lines, setLines] = useState<SaleLine[]>([]); const [error, setError] = useState<string | null>(null);
+  const [lines, setLines] = useState<SaleLine[]>(initialDraft?.restored.lines ?? []); const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null); const [posting, setPosting] = useState(false);
   const [statusMessage, setStatusMessage] = useState('');
   const [entryError, setEntryError] = useState<{ field: 'scan' | 'qty'; message: string } | null>(null);
   const [openingFloat, setOpeningFloat] = useState('');
-  const [locationId, setLocationId] = useState<number | null>(() => defaultWorkingLocationId(me, bootstrap.locations, bootstrap.accessibleLocationIds));
   const [countedCash, setCountedCash] = useState(''); const [closeReport, setCloseReport] = useState<DrawerSession | null>(null);
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [amounts, setAmounts] = useState<Record<string, string>>(initialDraft?.restored.draft.paymentAmounts ?? {});
   const emptyPaymentFingerprint = JSON.stringify(bootstrap.paymentChannels.map((channel) => [channel.code, '']));
   const paymentCommitFingerprint = useRef(emptyPaymentFingerprint);
-  const [bankSelections, setBankSelections] = useState<Record<string, string>>({});
+  const [bankSelections, setBankSelections] = useState<Record<string, string>>(initialDraft?.restored.draft.bankSelections ?? {});
   const [evidenceTargets, setEvidenceTargets] = useState<PaymentEvidenceTarget[]>([]);
   const [bankName, setBankName] = useState(''); const [bankKind, setBankKind] = useState<'bank' | 'e_money'>('bank');
-  const [saleIdempotencySession] = useState(() => createCartIdempotencySession());
+  const [saleIdempotencySession] = useState(() => createCartIdempotencySession(undefined, initialDraft?.restored.draft.idempotencyKey ?? null));
+  const [draftOwnerUserId, setDraftOwnerUserId] = useState(me.userId);
+  const [draftRecovery, setDraftRecovery] = useState<{ lineCount: number; droppedLineCount: number; savedAt: string } | null>(() => {
+    if (initialDraft === null || !cartDraftHasContent(initialDraft.restored.draft)) return null;
+    return {
+      lineCount: initialDraft.restored.lines.length,
+      droppedLineCount: initialDraft.restored.droppedLineCount,
+      savedAt: initialDraft.restored.draft.savedAt,
+    };
+  });
+  const [saleSubmitAmbiguous, setSaleSubmitAmbiguous] = useState(false);
+  const [resetDraftArmed, setResetDraftArmed] = useState(false);
   const saleInFlight = useRef(false);
+  const lastPersistedDraftScope = useRef<CartDraftScope | null>(initialDraft?.scope ?? null);
   const { targetRef: scanInputRef, focusTargetSoon: focusScanSoon } = usePostCommitFocus<HTMLInputElement>();
   const { targetRef: locationSelectRef, focusTargetSoon: focusLocationSoon } = usePostCommitFocus<HTMLSelectElement>();
   const operable = operableLocations(bootstrap.locations, bootstrap.accessibleLocationIds);
@@ -96,6 +154,47 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     return raw.trim() !== '' && amountMinorInput(raw) === null;
   });
   const missingBank = bootstrap.paymentChannels.some((channel) => channel.requiresBank && (amountMinorInput(amounts[channel.code] ?? '') ?? '0') !== '0' && !selectedBank(channel.code));
+  const workspaceDraftHasContent = lines.length > 0 || Object.values(amounts).some((amount) => amount.trim() !== '') || saleIdempotencySession.currentKey() !== null;
+
+  function currentDraftScope(): CartDraftScope | null {
+    return cashierDraftScope(me, activeLocationId, session, draftOwnerUserId);
+  }
+
+  function persistCartDraftForScope(scope: CartDraftScope | null, idempotencyKey: string | null = saleIdempotencySession.currentKey()): void {
+    const storage = localDraftStorage();
+    if (scope === null || storage === null) return;
+    const snapshot = snapshotCartDraft({ lines, paymentAmounts: amounts, bankSelections, idempotencyKey });
+    if (!cartDraftHasContent(snapshot)) return;
+    try { writeCartDraft(storage, scope, snapshot); } catch { /* durable recovery is best-effort; the sale path itself must never be blocked by local storage */ }
+  }
+
+  function clearCartDraftForScope(scope: CartDraftScope | null): void {
+    const storage = localDraftStorage();
+    if (scope === null || storage === null) return;
+    try { clearCartDraft(storage, scope); } catch { /* local cleanup is best-effort; stale scoped drafts still fail closed on scope mismatch */ }
+  }
+
+  function persistCurrentCartDraft(idempotencyKey: string | null = saleIdempotencySession.currentKey()): void {
+    persistCartDraftForScope(currentDraftScope(), idempotencyKey);
+  }
+
+  function clearPersistedCartDraft(): void {
+    clearCartDraftForScope(currentDraftScope());
+  }
+
+  useEffect(() => {
+    if (!workspaceDraftHasContent && draftOwnerUserId !== me.userId) setDraftOwnerUserId(me.userId);
+  }, [workspaceDraftHasContent, draftOwnerUserId, me.userId]);
+
+  useEffect(() => {
+    const scope = currentDraftScope();
+    persistCurrentCartDraft();
+    const previousScope = lastPersistedDraftScope.current;
+    if (scope !== null && previousScope !== null && !sameDraftScope(scope, previousScope)) clearCartDraftForScope(previousScope);
+    if (scope !== null) lastPersistedDraftScope.current = scope;
+    // persistCurrentCartDraft reads the current render's draft state and the stable idempotency session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lines, amounts, bankSelections, activeLocationId, session?.sessionId, draftOwnerUserId, me.deviceId]);
 
   function paymentFingerprint(): string {
     return JSON.stringify(bootstrap.paymentChannels.map((channel) => [channel.code, amounts[channel.code] ?? '']));
@@ -148,7 +247,10 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     if (activeLocationId === null) return;
     setPosting(true); setError(null); setNotice(null);
     try {
-      await apiPost('/api/drawer/open', { locationId: activeLocationId, openingFloatMinor: parseIdrInputToMinorString(openingFloat), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
+      const opened = await apiPost<DrawerSession>('/api/drawer/open', { locationId: activeLocationId, openingFloatMinor: parseIdrInputToMinorString(openingFloat), idempotencyKey: crypto.randomUUID() }, { csrfToken: me.csrfToken });
+      const preOpenScope = currentDraftScope();
+      persistCartDraftForScope({ userId: draftOwnerUserId, deviceId: me.deviceId, locationId: activeLocationId, cashSessionId: opened.sessionId });
+      clearCartDraftForScope(preOpenScope);
       setCountedCash(''); setCloseReport(null); onPosted(); focusAfterDrawerCommit();
     } catch (err) { setError(humanizeApiError(err, 'Gagal membuka laci.')); }
     finally { setPosting(false); }
@@ -170,6 +272,35 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     } catch (err) { setError(humanizeApiError(err, 'Gagal menambah bank.')); }
     finally { setPosting(false); }
   }
+
+  function discardCartDraft(): void {
+    saleIdempotencySession.finishCart();
+    clearPersistedCartDraft();
+    setLines([]); setScan(''); setQty('1'); setAmounts({}); setBankSelections({}); setEvidenceTargets([]);
+    setDraftRecovery(null); setSaleSubmitAmbiguous(false); setStatusMessage(''); setError(null);
+    paymentCommitFingerprint.current = emptyPaymentFingerprint;
+  }
+
+  function resetCartDraft(): void {
+    if (!resetDraftArmed) { setResetDraftArmed(true); return; }
+    setResetDraftArmed(false);
+    discardCartDraft();
+    setNotice('Draft kasir dikosongkan.');
+    refocusScanForNextEntry();
+  }
+
+  function continueRecoveredDraft(): void {
+    setDraftRecovery(null);
+    refocusScanForNextEntry();
+  }
+
+  function deleteRecoveredDraft(): void {
+    setResetDraftArmed(false);
+    discardCartDraft();
+    setNotice('Draft dipulihkan dihapus.');
+    refocusScanForNextEntry();
+  }
+
   async function submitSale(): Promise<void> {
     if (!canCreateSale) return;
     if (!session) { setError('Buka sesi laci dulu sebelum menyimpan penjualan.'); return; }
@@ -178,8 +309,9 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     if (settlement.shortageMinor !== '0') { setError(`Pembayaran kurang ${rupiahExactMinor(settlement.shortageMinor)}.`); return; }
     if (saleInFlight.current) return;
     saleInFlight.current = true;
-    setPosting(true); setError(null); setNotice(null);
+    setPosting(true); setError(null); setNotice(null); setSaleSubmitAmbiguous(false);
     const submissionKey = saleIdempotencySession.keyForSubmit();
+    persistCurrentCartDraft(submissionKey);
     try {
       const result = await apiPost<{ refId: string; changeMinor: string; paymentAllocationIds: number[] }>('/api/sales', saleSubmissionPayload({
         locationId: session.locationId, cashSessionId: session.sessionId, idempotencyKey: submissionKey,
@@ -188,12 +320,18 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
       }), { csrfToken: me.csrfToken });
       const evidenceTargets = buildPaymentEvidenceTargets(payments, result.paymentAllocationIds, bootstrap.paymentChannels);
       saleIdempotencySession.finishCart();
-      setLines([]); setScan(''); setQty('1'); setAmounts({}); setStatusMessage(''); paymentCommitFingerprint.current = emptyPaymentFingerprint;
+      clearPersistedCartDraft();
+      setLines([]); setScan(''); setQty('1'); setAmounts({}); setBankSelections({}); setStatusMessage(''); setDraftRecovery(null); setResetDraftArmed(false);
+      paymentCommitFingerprint.current = emptyPaymentFingerprint;
       refocusScanForNextEntry();
       setEvidenceTargets(evidenceTargets);
       setNotice(`Penjualan ${result.refId} tersimpan. Total bayar ${rupiahExactMinor(settlement.totalPaidMinor)}. Kembalian ${rupiahExactMinor(result.changeMinor)}.`);
       onPosted();
-    } catch (err) { setError(humanizeApiError(err, 'Gagal menyimpan penjualan.')); }
+    } catch (err) {
+      const ambiguousNetwork = saleSubmitFailureKind(err) === 'ambiguous-network';
+      setSaleSubmitAmbiguous(ambiguousNetwork);
+      setError(ambiguousNetwork ? AMBIGUOUS_SUBMIT_MESSAGE : humanizeApiError(err, 'Gagal menyimpan penjualan.'));
+    }
     finally { saleInFlight.current = false; setPosting(false); }
   }
 
@@ -234,7 +372,30 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
     </section>
 
     <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusMessage}</p>
-    {error && <p className="error-banner" role="alert">{error}</p>}
+    {draftRecovery && <section className="draft-recovery-banner" role="status" aria-label="Draft kasir dipulihkan">
+      <div className="draft-recovery-copy">
+        <strong>Draft kasir dipulihkan.</strong>
+        <span>
+          {draftRecovery.lineCount === 0
+            ? 'Tidak ada baris item yang dapat dipulihkan; periksa nominal pembayaran yang tersisa.'
+            : `${draftRecovery.lineCount} baris item dipulihkan.`}
+          {draftRecovery.droppedLineCount > 0 ? ` ${draftRecovery.droppedLineCount} baris lama tidak dipulihkan karena harga exact item tidak tersedia lagi.` : ''}
+          {' '}Disimpan {formatDateTime(draftRecovery.savedAt)}. Periksa ulang item, total, dan pembayaran sebelum menyimpan.
+        </span>
+      </div>
+      <div className="draft-recovery-actions">
+        <button type="button" onClick={continueRecoveredDraft}>Lanjutkan draft</button>
+        <button type="button" className="danger-action" onClick={deleteRecoveredDraft}>Hapus draft</button>
+      </div>
+    </section>}
+    {error && <p className="error-banner" role="alert">
+      <span>{error}</span>
+      {saleSubmitAmbiguous && <span className="error-banner-action">
+        {me.permissions.includes('audit.read')
+          ? <a href={SALE_HISTORY_HREF}>Buka riwayat penjualan</a>
+          : 'Akun ini tidak punya akses audit; minta owner/admin memeriksa riwayat penjualan.'}
+      </span>}
+    </p>}
     {notice && <p className="success-banner" role="status">{notice}</p>}
 
     <div className="cashier-workspace">
@@ -283,6 +444,6 @@ export function KasirScreen({ bootstrap, onPosted, me }: { bootstrap: Bootstrap;
       csrfToken={me.csrfToken}
     />}
 
-    <footer className="total-bar"><span>Total</span><strong>{rupiahExactMinor(totalMinor)}</strong>{canCreateSale && <button disabled={lines.length === 0 || posting || !session} onClick={submitSale}>{posting ? 'Menyimpan…' : 'Simpan Penjualan'}</button>}</footer>
+    <footer className="total-bar"><span>Total</span><strong>{rupiahExactMinor(totalMinor)}</strong>{canCreateSale && <button type="button" className={resetDraftArmed ? 'danger-action' : 'secondary-action'} disabled={!workspaceDraftHasContent || posting} onClick={resetCartDraft}>{resetDraftArmed ? 'Konfirmasi kosongkan' : 'Kosongkan draft'}</button>}{canCreateSale && <button disabled={lines.length === 0 || posting || !session} onClick={submitSale}>{posting ? 'Menyimpan…' : 'Simpan Penjualan'}</button>}</footer>
   </section>;
 }

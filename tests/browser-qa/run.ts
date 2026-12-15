@@ -1290,6 +1290,97 @@ async function captureAccessibilityRegressionEvidence(page: Page): Promise<void>
   evidence.relockFocus = await activeElementEvidence();
 }
 
+async function captureCartDraftRecoveryEvidence(page: Page): Promise<void> {
+  log('capturing cart draft recovery regression evidence');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.evaluate(() => { window.location.hash = '#/kasir'; });
+  await settle(page);
+
+  const resetButton = page.getByRole('button', { name: 'Kosongkan draft', exact: true });
+  if (await resetButton.isEnabled().catch(() => false)) {
+    await resetButton.click();
+    await page.getByRole('button', { name: 'Konfirmasi kosongkan', exact: true }).click();
+    await page.getByText('Draft kasir dikosongkan.', { exact: false }).waitFor({ state: 'visible', timeout: 5000 });
+  }
+
+  const stockFixture = new DatabaseSync(fixtureDb);
+  stockFixture.prepare(`INSERT INTO movements(
+    type,item_id,qty,from_loc,to_loc,ref_id,device_id,idempotency_key,unit_cost,unit_price,discount_percent,reversal_of,note,actor_id,qty_scaled,unit_cost_minor
+  ) VALUES ('purchase',2,5,NULL,1,NULL,'qa-fixture-device','browser-qa-draft-recovery-purchase',3500,NULL,NULL,NULL,'stok awal QA draft recovery','qa-fixture',5000000,350000)`).run();
+  stockFixture.close();
+
+  const mePayload = await fixtureApi(page, { method: 'GET', path: '/api/auth/me' });
+  const csrfToken = String(mePayload.csrfToken);
+  const drawer = await fixtureApi(page, { method: 'POST', path: '/api/drawer/open', csrfToken, body: { locationId: 1, openingFloat: 100000, idempotencyKey: 'browser-qa-draft-recovery-drawer-open' } });
+  const cashSessionId = Number(drawer.sessionId);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+
+  type DraftRecord = { key: string; value: { idempotencyKey?: unknown; lines?: unknown[] } | null };
+  async function cartDraftRecords(): Promise<DraftRecord[]> {
+    return await page.evaluate((prefix) => Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+      .filter((key): key is string => key !== null && key.startsWith(prefix))
+      .map((key) => {
+        const raw = localStorage.getItem(key);
+        let value: { idempotencyKey?: unknown; lines?: unknown[] } | null = null;
+        try { value = raw === null ? null : JSON.parse(raw) as { idempotencyKey?: unknown; lines?: unknown[] }; } catch { value = null; }
+        return { key, value };
+      }), 'kasir-sendiri.cart-draft.v1:');
+  }
+
+  await page.locator('.scan-form input').first().fill('BUKU-38');
+  await page.locator('.scan-form').getByRole('button', { name: 'Tambah' }).click();
+  await page.getByText('BUKU-38', { exact: false }).first().waitFor({ state: 'visible', timeout: 5000 });
+  await page.locator('.payment-table input').first().fill('6000');
+
+  let requestIdempotencyKey: string | null = null;
+  let persistedKeyAtRequest: string | null = null;
+  const eventsBeforeIntentionalAbort = events.length;
+  await page.route('**/api/sales', async (route) => {
+    const request = route.request();
+    if (request.method() !== 'POST') { await route.continue(); return; }
+    const body = JSON.parse(request.postData() ?? '{}') as { idempotencyKey?: unknown };
+    requestIdempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey : null;
+    const recordsAtRequest = await cartDraftRecords();
+    persistedKeyAtRequest = recordsAtRequest.length === 1 && typeof recordsAtRequest[0]?.value?.idempotencyKey === 'string'
+      ? recordsAtRequest[0].value.idempotencyKey
+      : null;
+    await route.abort('failed');
+  });
+  await page.getByRole('button', { name: 'Simpan Penjualan', exact: true }).click();
+  await page.getByText('Transaksi mungkin sudah tersimpan di server.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  if (requestIdempotencyKey === null) fail('sale submit request did not carry an idempotency key in draft recovery browser regression');
+  if (persistedKeyAtRequest === null || persistedKeyAtRequest !== requestIdempotencyKey) fail(`durable cart draft did not contain the submit idempotency key before the network request: request=${String(requestIdempotencyKey)} persisted=${String(persistedKeyAtRequest)}`);
+  await page.waitForTimeout(50);
+  events.length = eventsBeforeIntentionalAbort;
+  await captureNamedSurface(page, {
+    name: 'kasir-draft-submit-ambiguous', viewport: 'desktop',
+    visibleText: ['Transaksi mungkin sudah tersimpan di server', 'Periksa riwayat penjualan sebelum input ulang', 'Buka riwayat penjualan'],
+  });
+  await page.unroute('**/api/sales');
+
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('Draft kasir dipulihkan.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  const restoredRecords = await cartDraftRecords();
+  const restoredKey = restoredRecords.length === 1 && typeof restoredRecords[0]?.value?.idempotencyKey === 'string' ? restoredRecords[0].value.idempotencyKey : null;
+  if (restoredKey !== requestIdempotencyKey) fail(`reloaded durable draft did not preserve the submit idempotency key: before=${String(requestIdempotencyKey)} after=${String(restoredKey)}`);
+  await captureNamedSurface(page, {
+    name: 'kasir-draft-recovery-banner', viewport: 'mobile',
+    visibleText: ['Draft kasir dipulihkan', '1 baris item dipulihkan', 'Lanjutkan draft', 'Hapus draft'],
+  });
+
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.getByRole('button', { name: 'Lanjutkan draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Simpan Penjualan', exact: true }).click();
+  await page.getByText('tersimpan. Total bayar', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+  const afterSuccessRecords = await cartDraftRecords();
+  if (afterSuccessRecords.length !== 0) fail(`successful sale left durable cart draft keys behind: ${afterSuccessRecords.map((record) => record.key).join(', ')}`);
+
+  await fixtureApi(page, { method: 'POST', path: '/api/drawer/close', csrfToken, body: { sessionId: cashSessionId, countedCash: 106000, idempotencyKey: 'browser-qa-draft-recovery-drawer-close' } });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+}
+
 function writeReport(executable: string, baseUrl: string, apiPort: number, clientPort: number): void {
   const report = {
     browserExecutable: executable,
@@ -1385,6 +1476,7 @@ async function main(): Promise<void> {
     for (const capture of captures) await captureSurface(page, capture);
 
     await captureAccessibilityRegressionEvidence(page);
+    await captureCartDraftRecoveryEvidence(page);
 
     log('capturing interactive refund return journey');
     const fixture = new DatabaseSync(fixtureDb);

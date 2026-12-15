@@ -1,6 +1,6 @@
 import { divideExactDecimal, multiplyExactDecimal, parseExactDecimal, roundHalfUpToMinorUnits } from '../../lib/exact-number.ts';
 import { formatMoneyMajorDecimalString, formatMoneyMinorString, formatPercentString, formatQuantityString, parseMoneyMinorString, parsePercentString, parseQuantityString } from '../../lib/exact-values.ts';
-import type { ItemRow } from '../types';
+import { ApiError, type ItemRow } from '../types.ts';
 
 export interface SaleLine { item: ItemRow; qtyExact: string; unitPriceMinor: string; discountPercentExact: string }
 
@@ -81,20 +81,30 @@ export interface SaleSubmissionPayloadInput {
 
 export interface CartIdempotencySession {
   keyForSubmit(): string;
+  currentKey(): string | null;
   finishCart(): void;
 }
 
-export function createCartIdempotencySession(generateKey: () => string = () => crypto.randomUUID()): CartIdempotencySession {
-  let key: string | null = null;
+export function createCartIdempotencySession(generateKey: () => string = () => crypto.randomUUID(), restoredKey: string | null = null): CartIdempotencySession {
+  let key: string | null = restoredKey;
   return {
     keyForSubmit() {
       if (key === null) key = generateKey();
+      return key;
+    },
+    currentKey() {
       return key;
     },
     finishCart() {
       key = null;
     },
   };
+}
+
+export type SaleSubmitFailureKind = 'ambiguous-network' | 'server-answered';
+
+export function saleSubmitFailureKind(error: unknown): SaleSubmitFailureKind {
+  return error instanceof ApiError ? 'server-answered' : 'ambiguous-network';
 }
 
 export function saleSubmissionPayload(input: SaleSubmissionPayloadInput): Record<string, unknown> {

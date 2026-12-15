@@ -414,14 +414,17 @@ test('successful resolve rolls idle expiry and last_seen together without changi
   const issued = loginWithPassword(db, { username: fixture.username, password: PASSWORD, deviceSecret: fixture.deviceSecret, isRemote: false });
   const original = sessionRow(db, issued.sessionId);
   db.prepare('UPDATE auth_sessions SET last_seen_at = ?, idle_expires_at = ? WHERE id = ?')
-    .run('2000-01-01T00:00:00.000Z', new Date(Date.now() + 1_000).toISOString(), issued.sessionId);
+    .run('2000-01-01T00:00:00.000Z', '9999-12-31T00:00:00.000Z', issued.sessionId);
 
+  const beforeResolveMs = Date.now();
   resolveSession(db, issued.sessionToken, fixture.deviceSecret);
+  const afterResolveMs = Date.now();
   const updated = sessionRow(db, issued.sessionId);
   assert.notEqual(updated.last_seen_at, '2000-01-01T00:00:00.000Z');
   assert.equal(Date.parse(updated.idle_expires_at) - Date.parse(updated.last_seen_at), minuteMs(30));
   assert.equal(updated.expires_at, original.expires_at);
-  assert.ok(Date.parse(updated.idle_expires_at) > Date.now() + minuteMs(29));
+  assert.ok(Date.parse(updated.last_seen_at) >= beforeResolveMs);
+  assert.ok(Date.parse(updated.last_seen_at) <= afterResolveMs);
 });
 
 test('absolute or idle expiry fails generically and does not extend session state', () => {

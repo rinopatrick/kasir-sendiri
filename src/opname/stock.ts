@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { ActorContext } from '../identity/types.ts';
-import { formatQuantityString, moneyMinorFromUnits, parseMoneyMinorString, quantityFromUnits, type MoneyMinor, type Quantity } from '../lib/exact-values.ts';
+import { formatQuantityString, moneyMinorFromUnits, moneyMinorToLegacyNumber, parseMoneyMinorString, quantityFromUnits, type MoneyMinor, type Quantity } from '../lib/exact-values.ts';
 import { OpnameDomainError, parseSignedAdjustmentQuantity } from './primitives.ts';
 
 export interface ExactMovementInsertInput {
@@ -59,7 +59,7 @@ export function insertExactInventoryMovement(db: DatabaseSync, input: ExactMovem
     input.refId,
     input.actor.deviceId,
     input.idempotencyKey,
-    Number(unitCost.units),
+    moneyMinorToLegacyNumber(unitCost, 'exact movement money'),
     input.reversalOf ?? null,
     input.note ?? null,
     input.actor.userId,

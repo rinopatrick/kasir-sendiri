@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   accountingReportFromSearch,
+  accountingReportServerExportPath,
   costAmountLabel,
   csvText,
   formatMinorUnits,
@@ -62,18 +63,36 @@ test('visible report tabs follow accounting permissions while journal remains av
 });
 
 test('csv export escapes formula-leading text and commas without calculating amounts', () => {
+  const lf = String.fromCharCode(10);
+  const crlf = String.fromCharCode(13, 10);
   assert.equal(csvText([
     ['Akun', 'Nilai'],
     ['=HYPERLINK("x")', '1.234,56'],
-    ['teks "kutip"', 'baris\nbaru'],
+    ['teks "kutip"', `baris${lf}baru`],
+    ['Saldo negatif', '-4000000'],
+    ['Catatan negatif', '-bukan angka'],
   ]), [
     'Akun,Nilai',
     `"'=HYPERLINK(""x"")","1.234,56"`,
-    '"teks ""kutip""","baris\nbaru"',
-  ].join('\n') + '\n');
+    `"teks ""kutip""","baris${lf}baru"`,
+    'Saldo negatif,-4000000',
+    "Catatan negatif,'-bukan angka",
+  ].join(crlf) + crlf);
 });
 
-
+test('server export paths are available only for accountant primary accounting reports and preserve applied filters', () => {
+  const filter = { from: '2026-01-01', to: '2026-01-31', locationId: 2 };
+  assert.equal(
+    accountingReportServerExportPath('trial-balance', filter),
+    '/api/accounting/trial-balance/export?from=2026-01-01&to=2026-01-31&locationId=2',
+  );
+  assert.equal(
+    accountingReportServerExportPath('income-statement', { from: null, to: null, locationId: null }),
+    '/api/accounting/income-statement/export',
+  );
+  assert.equal(accountingReportServerExportPath('journal', filter), null);
+  assert.equal(accountingReportServerExportPath('balance-sheet', filter), null);
+});
 
 test('journal chain label distinguishes original reversal and correction entries', () => {
   assert.equal(journalChainLabel({ reversalOf: null, correctionOf: null }), 'Jurnal asli');

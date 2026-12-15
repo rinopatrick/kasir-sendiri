@@ -102,6 +102,7 @@ import { canonicalPayloadHash } from '../lib/canonical-json.ts';
 import { opnameRoutes } from './opname-routes.ts';
 import { refundRoutes } from './refund-routes.ts';
 import { fraudRoutes } from './fraud-routes.ts';
+import { csvDownload, incomeStatementCsvRows, stockCardCsvRows, trialBalanceCsvRows } from './report-csv.ts';
 
 const ENROLLMENT_THROTTLE_NAMESPACE = 'device-enrollment';
 
@@ -1395,6 +1396,25 @@ function handleItemMovements(context: RouteContext): unknown {
   return (includeCosts ? rows : omitCostFields(rows)).map(exactMovementResponse);
 }
 
+function handleStockCardExport(context: RouteContext): unknown {
+  const itemId = Number(context.params.id);
+  if (!Number.isInteger(itemId) || itemId <= 0) throw new ApiError(400, 'validation', 'item id must be a positive integer');
+  const actor = requireActor(context);
+  const locationIds = readLocationScope(context.db, context.request, actor);
+  const url = new URL(context.request.url ?? '/', 'http://localhost');
+  if (url.searchParams.get('view') !== 'kartu-stok') throw new ApiError(400, 'validation', 'view must be kartu-stok');
+  if (locationIds.length !== 1) throw new ApiError(403, 'forbidden', 'access denied');
+  const locationId = locationIds[0];
+  const includeCosts = canReadCosts(context.db, actor, locationIds);
+  const source = getStockCard(context.db, itemId, locationId, url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
+  const card = exactStockCardResponse(includeCosts ? source : { ...source, rows: omitCostFields(source.rows) });
+  const location = context.db.prepare('SELECT name FROM locations WHERE id = ?').get(locationId) as { name: string } | undefined;
+  return csvDownload(
+    reportExportFilename(`kartu-stok-item-${itemId}-lokasi-${locationId}`, url.searchParams.get('to')),
+    stockCardCsvRows(card, { itemId, locationName: location?.name ?? String(locationId) }),
+  );
+}
+
 function reminderError(error: unknown): never {
   if (error instanceof ReminderServiceError) {
     if (/access denied|capability|permission|location scope/i.test(error.message)) throw new ApiError(403, 'forbidden', 'access denied');
@@ -2555,6 +2575,17 @@ function handleTrialBalance(context: RouteContext): unknown {
     trialBalance(context.db, requireActor(context), reportFilter(context)));
 }
 
+function reportExportFilename(slug: string, date: string | null): string {
+  return `${slug}-${date ?? new Date().toISOString().slice(0, 10)}.csv`;
+}
+
+function handleTrialBalanceExport(context: RouteContext): unknown {
+  return operational(context, '/api/accounting/trial-balance/export', () => {
+    const report = trialBalance(context.db, requireActor(context), reportFilter(context));
+    return csvDownload(reportExportFilename('neraca-saldo', report.filter.to), trialBalanceCsvRows(report));
+  });
+}
+
 function handleGeneralLedger(context: RouteContext): unknown {
   return operational(context, '/api/accounting/gl', () => {
     const filter = reportFilter(context);
@@ -2578,6 +2609,13 @@ function reportFilter(context: RouteContext, extra: readonly string[] = []) {
 function handleIncomeStatement(context: RouteContext): unknown {
   return operational(context, '/api/accounting/income-statement', () =>
     incomeStatement(context.db, requireActor(context), reportFilter(context)));
+}
+
+function handleIncomeStatementExport(context: RouteContext): unknown {
+  return operational(context, '/api/accounting/income-statement/export', () => {
+    const report = incomeStatement(context.db, requireActor(context), reportFilter(context));
+    return csvDownload(reportExportFilename('laba-rugi', report.filter.to), incomeStatementCsvRows(report));
+  });
 }
 
 function handleBalanceSheet(context: RouteContext): unknown {
@@ -2906,8 +2944,10 @@ export function createRouteDefinitions(db: DatabaseSync, options: ServerOptions 
     requiredRouteAlternatives('POST', '/api/accounting/journal/:id/correct', 'accounting.journal.correct', [], true, handleAccountingJournalCorrect, journalLocationsSelector),
     requiredRoute('POST', '/api/accounting/settlement-evidence', 'accounting.settlement.import', true, handleSettlementEvidence, bodyLocationSelector('locationId')),
     requiredRouteAlternatives('GET', '/api/accounting/trial-balance', 'accounting.journal.read', ['accounting.company.read'], false, handleTrialBalance, queryLocationSelector()),
+    requiredRouteAlternatives('GET', '/api/accounting/trial-balance/export', 'accounting.journal.read', ['accounting.company.read'], false, handleTrialBalanceExport, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/gl', 'accounting.journal.read', ['accounting.company.read'], false, handleGeneralLedger, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/income-statement', 'accounting.journal.read', ['accounting.company.read'], false, handleIncomeStatement, queryLocationSelector()),
+    requiredRouteAlternatives('GET', '/api/accounting/income-statement/export', 'accounting.journal.read', ['accounting.company.read'], false, handleIncomeStatementExport, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/balance-sheet', 'accounting.journal.read', ['accounting.company.read'], false, handleBalanceSheet, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/cash-flow', 'accounting.journal.read', ['accounting.company.read'], false, handleCashFlowReport, queryLocationSelector()),
     requiredRouteAlternatives('GET', '/api/accounting/drawer-exceptions', 'accounting.reconciliation.read', ['accounting.company.read'], false, handleDrawerVarianceExceptions, queryLocationSelector()),
@@ -2948,6 +2988,7 @@ export function createRouteDefinitions(db: DatabaseSync, options: ServerOptions 
     requiredRoute('POST', '/api/piutang/followups', 'piutang.followup.create', true, handleReceivableFollowUp, bodyLocationSelector('locationId')),
     requiredRoute('GET', '/api/stock/summary', 'inventory.stock.read', false, handleStockSummary, readQueryLocationSelector),
     requiredRoute('GET', '/api/items/:id/movements', 'inventory.movement.read', false, handleItemMovements, movementQueryLocationSelector),
+    requiredRoute('GET', '/api/items/:id/movements/export', 'inventory.movement.read', false, handleStockCardExport, movementQueryLocationSelector),
     requiredRoute('GET', '/api/transfers', 'inventory.transfer.read', false, handleTransferList, readQueryLocationSelector),
     // A transfer's operating authority is its source location; the destination
     // is the transfer target inherent to inventory.transfer.create.

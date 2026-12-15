@@ -1,4 +1,5 @@
 import { workingLocationId } from '../locations.ts';
+import { buildWhatsAppDeepLink, normalizeIndonesianWhatsAppNumber, renderCustomerReminderMessage, type IndonesianWhatsAppNumber } from '../../receivable-reminders/whatsapp.ts';
 import type { AuthMe, LocationRow } from '../types.ts';
 
 export type ReminderBucketKey = 'h7' | 'h1' | 'due_today' | 'overdue';
@@ -8,6 +9,9 @@ export interface ReminderDigestItem {
   invoiceId: string;
   customerId: string;
   customerName: string;
+  customerPhone: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
   locationId: number;
   documentDate: string;
   dueDate: string;
@@ -115,6 +119,31 @@ export function bucketSummaryRows(digest: ReminderDigest): Array<{ key: Reminder
     { key: 'due_today', label: 'Jatuh tempo hari ini', count: digest.buckets.due_today.count, amountMinor: digest.buckets.due_today.amountMinor },
     { key: 'overdue', label: 'Overdue', count: digest.buckets.overdue.count, amountMinor: digest.buckets.overdue.amountMinor },
   ];
+}
+
+
+export function reminderWhatsAppAction(item: ReminderDigestItem): {
+  contactLabel: string;
+  normalized: IndonesianWhatsAppNumber;
+  message: string;
+  deepLink: string;
+} | null {
+  const candidates = [
+    { phone: item.contactPhone, label: item.contactName ?? item.customerName },
+    { phone: item.customerPhone, label: item.customerName },
+  ];
+  for (const candidate of candidates) {
+    const normalized = normalizeIndonesianWhatsAppNumber(candidate.phone);
+    if (normalized === null) continue;
+    const message = renderCustomerReminderMessage(item);
+    return {
+      contactLabel: candidate.label,
+      normalized,
+      message,
+      deepLink: buildWhatsAppDeepLink(normalized.waMeDigits, message),
+    };
+  }
+  return null;
 }
 
 export function followupDraftError(draft: FollowupDraft): string | null {

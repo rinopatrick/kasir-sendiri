@@ -1,8 +1,0 @@
-
-> kasir-sendiri@0.1.0 verify
-> npm run typecheck && npm run check:exact-money-static && npm test
-
-
-> kasir-sendiri@0.1.0 typecheck
-> tsc --noEmit
-

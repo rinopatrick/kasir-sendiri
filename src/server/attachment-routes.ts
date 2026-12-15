@@ -78,6 +78,7 @@ function reportLocationParam(query:URLSearchParams):number|null{
 }
 function reportLocation({request}:LocationInput):number|null|undefined{
  const query=reportQuery(request);
+ assertNoDuplicateQueryKeys(query,['locationId']);
  const raw=query.get('locationId');
  if(raw!==null&&/^[1-9][0-9]*$/.test(raw)&&Number(raw)<=2147483647)return Number(raw);
  return undefined;

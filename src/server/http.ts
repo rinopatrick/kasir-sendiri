@@ -70,6 +70,7 @@ import {
   type RouteDefinition,
   type RouteLocationSelector,
 } from './router.ts';
+import { assertNoDuplicateQueryKeys } from './query-validation.ts';
 import { writeBoundedAuthenticatedAuthorizationDenial } from './authenticated-denial-audit.ts';
 import { readDrawerVarianceSnapshot } from '../accounting/drawer-reconciliation.ts';
 import { listAccounts, createAccount, setAccountActive, createPostingRuleSet, activePostingRuleSet } from '../accounting/coa.ts';
@@ -1099,6 +1100,7 @@ function handleUpdateRole(context: RouteContext): unknown {
 function handleEffectiveAccess(context: RouteContext): unknown {
   return adminEndpoint(() => {
     const url = new URL(context.request.url ?? '/', 'http://localhost');
+    assertNoDuplicateQueryKeys(url.searchParams, ['userId']);
     const userId = url.searchParams.get('userId');
     if (userId === null) throw new AdminServiceError(400, 'validation', 'invalid request');
     return effectiveAccessForUser(context.db, userId);
@@ -1226,6 +1228,7 @@ function allLocationIds(db: DatabaseSync): number[] {
 
 function queryLocationSelectorValue(request: RouteContext['request']): number | undefined {
   const url = new URL(request.url ?? '/', 'http://localhost');
+  assertNoDuplicateQueryKeys(url.searchParams, ['locationId']);
   const raw = url.searchParams.get('locationId');
   if (raw === null || !/^\d+$/.test(raw)) return undefined;
   return Number(raw);
@@ -1386,6 +1389,7 @@ function handleItemMovements(context: RouteContext): unknown {
   const locationIds = readLocationScope(context.db, context.request, actor);
   const includeCosts = canReadCosts(context.db, actor, locationIds);
   const url = new URL(context.request.url ?? '/', 'http://localhost');
+  assertNoDuplicateQueryKeys(url.searchParams, ['locationId', 'view', 'from', 'to']);
   if (url.searchParams.get('view') === 'kartu-stok') {
     if (locationIds.length !== 1) throw new ApiError(403, 'forbidden', 'access denied');
     const card = getStockCard(context.db, itemId, locationIds[0], url.searchParams.get('from') ?? undefined, url.searchParams.get('to') ?? undefined);
@@ -2126,9 +2130,8 @@ function handleRequestApproval(context: RouteContext): { status: number; body: u
 }
 
 function singleQueryValue(url: URL, key: string): string | undefined {
-  const values = url.searchParams.getAll(key);
-  if (values.length > 1) throw new TypeError(`${key} query parameter must appear at most once`);
-  return values[0];
+  assertNoDuplicateQueryKeys(url.searchParams, [key]);
+  return url.searchParams.get(key) ?? undefined;
 }
 
 function approvalQueueFilterFromRequest(context: RouteContext): ApprovalQueueFilter {
@@ -2414,6 +2417,7 @@ function queryParameters(context: RouteContext, allowed: readonly string[]): URL
   for (const key of url.searchParams.keys()) {
     if (!allowed.includes(key)) throw new ApiError(400, 'validation', `unknown query parameter: ${key}`);
   }
+  assertNoDuplicateQueryKeys(url.searchParams, allowed);
   return url.searchParams;
 }
 
@@ -2742,6 +2746,7 @@ const readQueryLocationSelector: RouteLocationSelector = ({ db, request, actor }
 const movementQueryLocationSelector: RouteLocationSelector = ({ db, request, actor }) => {
   const locationIds = readLocationScope(db, request, actor);
   const url = new URL(request.url ?? '/', 'http://localhost');
+  assertNoDuplicateQueryKeys(url.searchParams, ['view']);
   if (url.searchParams.get('view') === 'kartu-stok' && locationIds.length !== 1) return null;
   return locationIds;
 };
@@ -2766,7 +2771,9 @@ const deviceRevokeLocationSelector: RouteLocationSelector = ({ db, params }) => 
 };
 
 const queryLocationSelector = (key = 'locationId'): RouteLocationSelector => ({ request }) => {
-  const value = new URL(request.url ?? '/', 'http://localhost').searchParams.get(key);
+  const params = new URL(request.url ?? '/', 'http://localhost').searchParams;
+  assertNoDuplicateQueryKeys(params, [key]);
+  const value = params.get(key);
   if (value === null) return undefined;
   if (!/^\d+$/.test(value)) return undefined;
   return Number(value);

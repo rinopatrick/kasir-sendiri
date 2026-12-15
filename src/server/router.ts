@@ -662,7 +662,15 @@ interface MutationRateLimiter {
   consume(userId: string, permissionClass: MutationPermissionClass, nowMs: number): MutationRateLimitDecision;
 }
 
-function createMutationRateLimiter(): MutationRateLimiter {
+interface MutationTargetRateLimiter {
+  consume(targetKeys: readonly string[], nowMs: number): MutationRateLimitDecision;
+}
+
+interface MutationTokenBucketLimiter {
+  consumeMany(keys: readonly string[], rule: MutationRateLimitRule, nowMs: number): MutationRateLimitDecision;
+}
+
+function createMutationTokenBucketLimiter(): MutationTokenBucketLimiter {
   const buckets = new Map<string, MutationRateBucket>();
 
   const evictForNewBucket = (nowMs: number): void => {
@@ -683,29 +691,94 @@ function createMutationRateLimiter(): MutationRateLimiter {
   };
 
   return {
-    consume(userId, permissionClass, nowMs) {
-      const rule = MUTATION_RATE_LIMIT_RULES[permissionClass];
-      const key = `${userId}|${permissionClass}`;
-      let bucket = buckets.get(key);
-      if (bucket === undefined) {
-        evictForNewBucket(nowMs);
-        bucket = { tokens: rule.burstTokens, updatedAtMs: nowMs };
-        buckets.set(key, bucket);
+    consumeMany(keys, rule, nowMs) {
+      const selected: MutationRateBucket[] = [];
+      let retryAfterSeconds = 1;
+      for (const key of new Set(keys)) {
+        let bucket = buckets.get(key);
+        if (bucket === undefined) {
+          evictForNewBucket(nowMs);
+          bucket = { tokens: rule.burstTokens, updatedAtMs: nowMs };
+          buckets.set(key, bucket);
+        }
+        const elapsedMs = Math.max(0, nowMs - bucket.updatedAtMs);
+        bucket.tokens = Math.min(rule.burstTokens, bucket.tokens + elapsedMs * (rule.sustainedPerMinute / MUTATION_RATE_LIMIT_WINDOW_MS));
+        bucket.updatedAtMs = nowMs;
+        selected.push(bucket);
+        if (bucket.tokens < 1) {
+          const refillTokensPerMs = rule.sustainedPerMinute / MUTATION_RATE_LIMIT_WINDOW_MS;
+          retryAfterSeconds = Math.max(retryAfterSeconds, Math.max(1, Math.ceil((1 - bucket.tokens) / refillTokensPerMs / 1000)));
+        }
       }
-      const elapsedMs = Math.max(0, nowMs - bucket.updatedAtMs);
-      bucket.tokens = Math.min(rule.burstTokens, bucket.tokens + elapsedMs * (rule.sustainedPerMinute / MUTATION_RATE_LIMIT_WINDOW_MS));
-      bucket.updatedAtMs = nowMs;
-      if (bucket.tokens < 1) {
-        const refillTokensPerMs = rule.sustainedPerMinute / MUTATION_RATE_LIMIT_WINDOW_MS;
-        return {
-          allowed: false,
-          retryAfterSeconds: Math.max(1, Math.ceil((1 - bucket.tokens) / refillTokensPerMs / 1000)),
-        };
-      }
-      bucket.tokens -= 1;
+      if (selected.some((bucket) => bucket.tokens < 1)) return { allowed: false, retryAfterSeconds };
+      for (const bucket of selected) bucket.tokens -= 1;
       return { allowed: true };
     },
   };
+}
+
+function createMutationRateLimiter(): MutationRateLimiter {
+  const limiter = createMutationTokenBucketLimiter();
+  return {
+    consume(userId, permissionClass, nowMs) {
+      return limiter.consumeMany([`${userId}|${permissionClass}`], MUTATION_RATE_LIMIT_RULES[permissionClass], nowMs);
+    },
+  };
+}
+
+// Per-target throttling is deliberately independent of actor identity. Thirty mutations
+// against one business object in a minute is far above normal cashier workflows (including
+// repeated payment attempts, follow-up notes, snoozes, or attachment uploads for the same
+// document), while still stopping sustained two-account throughput multiplication.
+const MUTATION_TARGET_RATE_LIMIT_RULE: MutationRateLimitRule = Object.freeze({ sustainedPerMinute: 30, burstTokens: 30 });
+
+function createMutationTargetRateLimiter(): MutationTargetRateLimiter {
+  const limiter = createMutationTokenBucketLimiter();
+  return {
+    consume(targetKeys, nowMs) {
+      if (targetKeys.length === 0) return { allowed: true };
+      return limiter.consumeMany(targetKeys, MUTATION_TARGET_RATE_LIMIT_RULE, nowMs);
+    },
+  };
+}
+
+function mutationTargetKey(targetType: string, targetId: string): string {
+  return `target|${sha256Hex(`${targetType}\0${targetId}`)}`;
+}
+
+function mutationTargetKeys(method: string, routePath: string, params: Readonly<Record<string, string>>, body: unknown): readonly string[] {
+  if (method === 'GET') return [];
+  const targets: Array<[string, string]> = [];
+  const addTarget = (targetType: unknown, targetId: unknown): void => {
+    if (typeof targetType !== 'string' || targetType.trim() === '' || typeof targetId !== 'string' || targetId.trim() === '') return;
+    targets.push([targetType, targetId]);
+  };
+  const routeKey = `${method} ${routePath}`;
+  const record = typeof body === 'object' && body !== null && !Array.isArray(body) ? body as Record<string, unknown> : null;
+
+  if (record !== null && routeKey === 'POST /api/attachments') {
+    const target = typeof record.target === 'object' && record.target !== null && !Array.isArray(record.target)
+      ? record.target as Record<string, unknown>
+      : null;
+    if (target !== null) addTarget(target.type, target.id);
+  }
+  if (record !== null && routeKey === 'POST /api/piutang/followups') addTarget('invoice', record.invoiceId);
+  if (record !== null && routeKey === 'POST /api/piutang/reminders/snoozes') addTarget(record.targetType, record.targetId);
+  if (record !== null && routeKey === 'POST /api/piutang/payments' && Array.isArray(record.allocations)) {
+    for (const allocation of record.allocations) {
+      if (typeof allocation === 'object' && allocation !== null && !Array.isArray(allocation)) {
+        addTarget('invoice', (allocation as Record<string, unknown>).receivableId);
+      }
+    }
+  }
+  if (routeKey === 'POST /api/piutang/payments/:id/reverse') addTarget('receivable_payment', params.id);
+  if (
+    routeKey === 'POST /api/attachments/:id/review'
+    || routeKey === 'POST /api/attachments/:id/tombstone'
+    || routeKey === 'POST /api/attachments/:id/quarantine'
+  ) addTarget('attachment', params.id);
+
+  return [...new Set(targets.map(([targetType, targetId]) => mutationTargetKey(targetType, targetId)))];
 }
 
 function stableMutationJson(value: unknown): string {
@@ -822,6 +895,7 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
   const trustedProxyIPs = validateTrustedProxyIPs(options.trustedProxyIPs ?? []);
   const unauthenticatedAuditLimiter = createUnauthenticatedAuditLimiter();
   const mutationRateLimiter = createMutationRateLimiter();
+  const mutationTargetRateLimiter = createMutationTargetRateLimiter();
   const mutationReplayTracker = createMutationReplayTracker();
   return createServer((request, response) => {
     const networkContext = networkContextForRequest(request);
@@ -965,11 +1039,18 @@ export function createRouter(db: DatabaseSync, routes: readonly RouteDefinition[
             nowMs,
           });
           if (mutationReplayLease?.replay !== true) {
-            const decision = mutationRateLimiter.consume(actor!.userId, mutationClass, nowMs);
-            if (!decision.allowed) {
+            const userDecision = mutationRateLimiter.consume(actor!.userId, mutationClass, nowMs);
+            if (!userDecision.allowed) {
               mutationReplayTracker.finish(mutationReplayLease, false, nowMs);
               throw new ApiError(429, 'mutation_rate_limited', 'mutation rate limit exceeded', {
-                retryAfterSeconds: decision.retryAfterSeconds,
+                retryAfterSeconds: userDecision.retryAfterSeconds,
+              });
+            }
+            const targetDecision = mutationTargetRateLimiter.consume(mutationTargetKeys(route.method, route.path, params, body), nowMs);
+            if (!targetDecision.allowed) {
+              mutationReplayTracker.finish(mutationReplayLease, false, nowMs);
+              throw new ApiError(429, 'mutation_rate_limited', 'mutation rate limit exceeded', {
+                retryAfterSeconds: targetDecision.retryAfterSeconds,
               });
             }
           }

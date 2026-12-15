@@ -43,7 +43,7 @@ Jika layar menampilkan pesan bahwa akun tidak punya izin membuka laci, hubungi o
 
 1. Pastikan sesi laci sudah terbuka.
 2. Di kolom **Scan / kode item**, scan barcode atau ketik kode item persis sama.
-3. Periksa **Qty**. Untuk qty pecahan, gunakan angka desimal yang benar.
+3. Periksa **Qty**. Untuk qty pecahan, gunakan titik atau koma desimal dengan maksimal 6 angka di belakangnya. Contoh: `1.5` atau `1,5`.
 4. Tekan **Tambah**.
 5. Ulangi untuk item berikutnya.
 
@@ -117,7 +117,7 @@ Penting: pada versi aplikasi saat ini tidak ada proses terpisah **kirim** lalu *
 2. Pilih **Item**.
 3. Pilih lokasi asal di **Dari**. Pilihan dibatasi pada lokasi yang dapat dioperasikan akun Anda.
 4. Pilih lokasi tujuan di **Ke**.
-5. Isi **Qty** dengan angka desimal yang benar.
+5. Isi **Qty** dengan titik atau koma desimal, maksimal 6 angka di belakangnya.
 6. Isi **Note** dengan keterangan operasional, misalnya nama pengirim/penerima atau nomor surat jalan bila owner memintanya.
 7. Periksa ulang item, arah lokasi, dan qty. Kesalahan arah dapat memindahkan stok ke lokasi yang salah.
 8. Tekan **Catat Transfer**.
@@ -137,7 +137,7 @@ Retur tidak menghapus struk lama. Retur membuat dokumen baru yang tidak dapat di
 4. Tekan **Cari struk**.
 5. Baca ringkasan struk: tanggal, total, total dibayar, dan lokasi struk.
 6. Pada daftar item, centang item yang diretur.
-7. Isi **Qty retur**. Jangan melebihi sisa qty yang boleh diretur.
+7. Isi **Qty retur** dengan titik atau koma desimal, maksimal 6 angka di belakangnya. Jangan melebihi sisa qty yang boleh diretur.
 8. Pilih kondisi:
    - **Layak jual** bila barang dapat dijual kembali.
    - **Rusak** bila barang tidak layak jual.

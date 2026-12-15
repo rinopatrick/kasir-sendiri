@@ -28,7 +28,7 @@ Panduan ini untuk owner/admin yang memeriksa approval, opname, piutang, fraud, d
 Periksa minimal:
 
 - **Aksi** dan kode action type.
-- **Peminta**, **perangkat peminta**, dan **lokasi peminta**.
+- **Peminta**, **Perangkat peminta**, dan **Lokasi peminta**.
 - **Alasan permintaan**.
 - **Kedaluwarsa**.
 - **Hash payload**.

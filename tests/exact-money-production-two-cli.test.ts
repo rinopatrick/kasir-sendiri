@@ -23,6 +23,7 @@ class LogicalClock {
   private current: number;
   constructor(start: number) { this.current = start; }
   now(): number { return this.current; }
+  monotonicNow(): number { return this.current; }
   advance(milliseconds: number): void { this.current += milliseconds; }
 }
 

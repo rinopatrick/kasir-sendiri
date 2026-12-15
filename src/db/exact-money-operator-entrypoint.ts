@@ -20,6 +20,7 @@ export type ExactMoneyOperatorSlice = 'em6' | 'em7' | 'em8' | 'em9' | 'em10';
 
 export interface ExactMoneyOperatorClock {
   now(): number;
+  monotonicNow(): number;
   advance(milliseconds: number): void;
 }
 
@@ -73,6 +74,7 @@ const sha256 = (bytes: Uint8Array | string): string => createHash('sha256').upda
 
 class RealClock implements ExactMoneyOperatorClock {
   now(): number { return Date.now(); }
+  monotonicNow(): number { return performance.now(); }
   advance(milliseconds: number): void {
     const buffer = new SharedArrayBuffer(4);
     Atomics.wait(new Int32Array(buffer), 0, 0, milliseconds);
@@ -125,7 +127,7 @@ function walBytes(dbPath: string): number {
   return existsSync(path) ? statSync(path).size : 0;
 }
 
-function acquireContinuousWriteExclusion(db: DatabaseSync, dbPath: string, clock: ExactMoneyOperatorClock): { firstObservedMs: number; finalObservedMs: number; journalMode: string } {
+function acquireContinuousWriteExclusion(db: DatabaseSync, dbPath: string, clock: ExactMoneyOperatorClock): { firstObservedMs: number; finalObservedMs: number; idleObservationMilliseconds: number; journalMode: string } {
   const journalMode = String((db.prepare('PRAGMA journal_mode').get() as { journal_mode: string }).journal_mode).toLowerCase();
   db.exec('PRAGMA busy_timeout=1000');
   let acquired = false;
@@ -148,10 +150,16 @@ function acquireContinuousWriteExclusion(db: DatabaseSync, dbPath: string, clock
   }
   if (!acquired || !db.isTransaction) fail('continuous SQLite write-exclusion lock was not acquired');
   const firstObservedMs = clock.now();
+  const firstMonotonicMs = clock.monotonicNow();
   clock.advance(120_000);
   const finalObservedMs = clock.now();
+  const finalMonotonicMs = clock.monotonicNow();
+  const idleObservationMilliseconds = finalMonotonicMs - firstMonotonicMs;
+  if (!Number.isFinite(idleObservationMilliseconds) || idleObservationMilliseconds < 120_000) {
+    fail('continuous SQLite write-exclusion quiet observation did not prove a monotonic 120-second interval');
+  }
   if (!db.isTransaction) fail('continuous SQLite write-exclusion lock was lost during quiet observation');
-  return { firstObservedMs, finalObservedMs, journalMode };
+  return { firstObservedMs, finalObservedMs, idleObservationMilliseconds, journalMode };
 }
 
 function assertActorIdentity(db: DatabaseSync, actor: NonNullable<GenerateExactMoneyOperatorEvidenceOptions['actor']>): void {
@@ -395,7 +403,7 @@ export function generateExactMoneyOperatorEvidence(options: GenerateExactMoneyOp
           ownerDecisionRef: decisionRef, approvedBy,
         }),
         stoppedProcessList: writeArtifact('stopped_process_list', {
-          firstObservedAt: iso(firstObservedMs), finalObservedAt: iso(finalObservedMs), idleObservationSeconds: Math.floor((finalObservedMs - firstObservedMs) / 1000),
+          firstObservedAt: iso(firstObservedMs), finalObservedAt: iso(finalObservedMs), idleObservationSeconds: Math.floor(writeExclusion.idleObservationMilliseconds / 1000),
           writerInventoryComplete: true, remainingWriterCount: 0, remainingWriters: [],
           observationMethod: 'begin_immediate_write_exclusion_acquired_then_held_continuously_for_observation_window', journalMode: writeExclusion.journalMode, probes: [{ at: iso(firstObservedMs), result: 'write_exclusion_acquired' }, { at: iso(finalObservedMs), result: 'write_exclusion_still_held' }],
         }),

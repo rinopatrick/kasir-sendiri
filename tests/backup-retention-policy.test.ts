@@ -119,7 +119,7 @@ function createTwoBackupRotationFixture(): TwoBackupRotationFixture {
         catalogPath: fixture.catalogPath,
         signer: fixture.signer,
       });
-      assert.equal(verification.result, 'pass', verification.reason ?? undefined);
+      assert.equal(verification.result, 'pass', verification.reason ?? 'expected pass');
     }
     fixture.db.prepare('UPDATE backup_inventory SET created_at=? WHERE id=?').run('2024-01-01T00:00:00.000Z', fixture.backup.id);
     fixture.db.prepare('UPDATE backup_inventory SET created_at=? WHERE id=?').run('2026-12-14T08:00:00.000Z', newerBackup.id);
@@ -317,7 +317,7 @@ test('owner execution prunes only the selected local package with audit custody 
       ownerRecoveryPrivateKeyPem: recoveryKeys.privateKey,
       runNegativeTamperCase: true,
     });
-    assert.equal(drill.status, 'pass', drill.failureReason ?? undefined);
+    assert.equal(drill.status, 'pass', drill.failureReason ?? 'expected pass');
 
     const latestOnDisk = selectLatestProtectedBackupPackage(fixture.backupRoot);
     assert.equal(latestOnDisk.backupId, fixture.newerBackup.id);

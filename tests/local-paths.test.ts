@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   assertLocalWorkingPath,
+  isFullyQualifiedAbsoluteLocalPath,
   canonicalizePathLenient,
   pathBelow,
   pathWithin,
@@ -45,6 +46,36 @@ test('local path validation rejects network syntax, NUL, relative paths, and tra
     () => assertLocalWorkingPath(`bad\0path`, attachmentPaths),
     (error: unknown) => error instanceof Error && (error as { code?: string }).code === 'invalid_attachment_path',
   );
+});
+
+
+test('fully qualified absolute path detection simulates Windows and Linux path grammar', () => {
+  assert.equal(isFullyQualifiedAbsoluteLocalPath('C:\\catalog\\backup.jsonl', 'win32'), true);
+  assert.equal(isFullyQualifiedAbsoluteLocalPath('C:/catalog/backup.jsonl', 'win32'), true);
+  assert.equal(isFullyQualifiedAbsoluteLocalPath('/catalog/backup.jsonl', 'win32'), false);
+  assert.equal(isFullyQualifiedAbsoluteLocalPath('C:catalog\\backup.jsonl', 'win32'), false);
+  assert.equal(isFullyQualifiedAbsoluteLocalPath('\\\\server\\share\\backup.jsonl', 'win32'), false);
+
+  assert.equal(isFullyQualifiedAbsoluteLocalPath('/var/lib/kasir/backup.jsonl', 'linux'), true);
+  assert.equal(isFullyQualifiedAbsoluteLocalPath('C:\\catalog\\backup.jsonl', 'linux'), false);
+  assert.equal(isFullyQualifiedAbsoluteLocalPath('var/lib/kasir/backup.jsonl', 'linux'), false);
+});
+
+test('local working path validation enforces the host fully-qualified absolute grammar', () => {
+  const options = { ...attachmentPaths, requireAbsoluteInput: true };
+  if (process.platform === 'win32') {
+    assert.throws(
+      () => assertLocalWorkingPath('/catalog/backup.jsonl', options),
+      (error: unknown) => error instanceof Error && (error as { code?: string }).code === 'invalid_attachment_path',
+    );
+    assert.doesNotThrow(() => assertLocalWorkingPath('C:\\catalog\\backup.jsonl', options));
+  } else {
+    assert.doesNotThrow(() => assertLocalWorkingPath('/catalog/backup.jsonl', options));
+    assert.throws(
+      () => assertLocalWorkingPath('C:\\catalog\\backup.jsonl', options),
+      (error: unknown) => error instanceof Error && (error as { code?: string }).code === 'invalid_attachment_path',
+    );
+  }
 });
 
 test('contained directory preparation rejects symlink escape before creating outside directories', (t) => {

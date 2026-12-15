@@ -28,6 +28,11 @@ function raise(options: LocalPathOptions, code: string, message: string): never 
   throw new LocalPathError(code, message);
 }
 
+export function isFullyQualifiedAbsoluteLocalPath(path: string, platform: NodeJS.Platform = process.platform): boolean {
+  if (platform === 'win32') return /^[A-Za-z]:[\\/]/.test(path);
+  return path.startsWith('/');
+}
+
 export function hasRemotePathSyntax(path: string): boolean {
   if (path.charCodeAt(0) === 92 || path.startsWith('//')) return true;
   const scheme = /^[A-Za-z][A-Za-z0-9+.-]*:/.exec(path);
@@ -42,7 +47,7 @@ export function assertLocalWorkingPath(path: string, options: LocalPathOptions =
   const opts = normalizedOptions(options);
   if (path.trim().length === 0 || path.includes('\0')) raise(opts, opts.invalidCode, `${opts.noun} path must be a non-empty local path without NUL`);
   if (hasRemotePathSyntax(path)) raise(opts, 'remote_path_refused', `${opts.noun} artifacts must remain on local working media; network paths are refused`);
-  if (opts.requireAbsoluteInput === true && !isAbsolute(path)) raise(opts, opts.invalidCode, `${opts.noun} artifacts require an absolute local path`);
+  if (opts.requireAbsoluteInput === true && !isFullyQualifiedAbsoluteLocalPath(path)) raise(opts, opts.invalidCode, `${opts.noun} artifacts require an absolute local path`);
   if (opts.rejectTraversal === true && path.split(/[\\/]+/).includes('..')) raise(opts, opts.invalidCode, `${opts.noun} path must not contain traversal segments`);
   const resolved = resolve(path);
   if (hasRemotePathSyntax(resolved)) raise(opts, 'remote_path_refused', `${opts.noun} artifacts must remain on local working media; network paths are refused`);

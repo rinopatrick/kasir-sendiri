@@ -9,7 +9,7 @@ import { catalogInput, cleanupRoot, ownerActor, registerProtectedKeys, signingKe
 import { createEd25519Signer } from '../src/backup/signing.ts';
 import { configureBackupCatalog } from '../src/backup/catalog.ts';
 import { createProtectedBackup } from '../src/backup/protected-service.ts';
-import { evaluatePreflight, classifyProcessInventory } from '../scripts/ops/lib/preflight.ts';
+import { evaluatePreflight, classifyProcessInventory, defaultOpsPaths } from '../scripts/ops/lib/preflight.ts';
 
 function fileBackedProtectedFixture() {
   const dir = tempRoot();
@@ -43,6 +43,17 @@ function readyOpsRoot(dir: string): string {
   writeFileSync(join(opsRoot, 'em8-approval-transitions.json'), '[]\n');
   return opsRoot;
 }
+
+
+test('ops default paths are generated for the host path grammar instead of hardcoded Windows drives', () => {
+  const windows = defaultOpsPaths({ platform: 'win32', homeDir: 'C:\\Users\\owner', computer: 'TOKO-1' });
+  assert.equal(windows.opsRoot, 'D:\\KasirOps\\exact-money\\TOKO-1');
+  assert.equal(windows.dbPath, 'D:\\KasirSendiriData\\kasir.sqlite');
+
+  const linux = defaultOpsPaths({ platform: 'linux', homeDir: '/home/owner', computer: 'toko-1' });
+  assert.equal(linux.opsRoot, '/home/owner/.local/share/kasirsendiri/ops/exact-money/toko-1');
+  assert.equal(linux.dbPath, '/home/owner/.local/share/kasirsendiri/kasir.sqlite');
+});
 
 test('preflight passes a realistic ready owner machine and reports PASS per required item', () => {
   const fixture = fileBackedProtectedFixture();

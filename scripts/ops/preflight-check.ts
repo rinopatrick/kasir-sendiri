@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { hostname } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { evaluatePreflight, type ProcessInventoryEntry } from './lib/preflight.ts';
+import { defaultOpsPaths, evaluatePreflight, type ProcessInventoryEntry } from './lib/preflight.ts';
 import { exitCode, parseOpsArgs, printCheckItems, printOverall, writeJsonEvidenceNewFile } from './lib/cli.ts';
 
 function collectWindowsProcesses(): ProcessInventoryEntry[] {
@@ -34,8 +34,9 @@ try {
   const args = parseOpsArgs(process.argv.slice(2));
   const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
   const computer = process.env.COMPUTERNAME ?? hostname();
-  const opsRoot = args['ops-root'] ?? process.env.KASIR_OPS_ROOT ?? `D:\\KasirOps\\exact-money\\${computer}`;
-  const dbPath = args.db ?? process.env.KASIR_DB ?? 'D:\\KasirSendiriData\\kasir.sqlite';
+  const defaults = defaultOpsPaths({ platform: process.platform, homeDir: homedir(), computer });
+  const opsRoot = args['ops-root'] ?? process.env.KASIR_OPS_ROOT ?? defaults.opsRoot;
+  const dbPath = args.db ?? process.env.KASIR_DB ?? defaults.dbPath;
   const backupRoot = args['backup-root'] ?? join(opsRoot, 'backup');
   const minFreeGb = Number(args['min-free-gb'] ?? '5');
   if (!Number.isFinite(minFreeGb) || minFreeGb < 0) throw new Error('--min-free-gb harus angka non-negatif');

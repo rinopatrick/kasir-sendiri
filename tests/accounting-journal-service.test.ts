@@ -15,9 +15,7 @@ import { createPostingRuleSet } from '../src/accounting/coa.ts';
 import { openIdentityTestDb, seedIdentityActor } from './helpers/identity-actor-context.ts';
 import type { ActorContext } from '../src/identity/types.ts';
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+const FIXTURE_BUSINESS_DATE = '2099-01-15';
 
 function fixture(): { db: DatabaseSync; owner: ActorContext; cashier: ActorContext } {
   const db = openIdentityTestDb();
@@ -47,7 +45,7 @@ function input(actor: ActorContext, overrides: Partial<BusinessDocumentJournalIn
     sourceType: 'adjustment',
     sourceId: 'adj-doc-1',
     sourceEventVersion: 1,
-    documentDate: today(),
+    documentDate: FIXTURE_BUSINESS_DATE,
     idempotencyKey: 'caller-1',
     actor,
     payload: { document: 'adj-doc-1' },

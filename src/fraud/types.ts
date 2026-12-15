@@ -34,6 +34,7 @@ export interface FraudFindingDraft {
   readonly observedPercentUnits?: bigint;
   readonly thresholdPercentUnits?: bigint;
   readonly firstObservedAt: string;
+  readonly context?: Readonly<Record<string, string | number | boolean | null>>;
   readonly dedupKey: string;
   readonly sources: readonly FraudSourceRef[];
 }

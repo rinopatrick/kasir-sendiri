@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultFraudPolicyInput, validateFraudPolicyRules } from '../src/fraud/policy.ts';
 
-test('proposed AF-01..AF-06 policy normalizes integer rupiah to canonical minor units', () => {
+test('proposed AF-01..AF-07 policy normalizes integer rupiah to canonical minor units', () => {
   const policy = validateFraudPolicyRules(defaultFraudPolicyInput());
   assert.equal(policy.schema, 'fraud-policy-v1');
   assert.equal(policy.timezone, 'UTC');
@@ -11,6 +11,12 @@ test('proposed AF-01..AF-06 policy normalizes integer rupiah to canonical minor 
   assert.equal(policy.rules['af01.cash_variance'].warningPercent.units, 1000000n);
   assert.equal(policy.rules['af02.override_count_or_reduction'].reductionMoney.units, 10000000n);
   assert.equal(policy.rules['af03.adjustment_frequency_or_value'].valueMoney.units, 10000000n);
+  assert.equal(policy.rules['af07.refund_frequency'].warningCount, 3);
+  assert.equal(policy.rules['af07.refund_value_share'].warningMoney.units, 25000000n);
+  assert.equal(policy.rules['af07.refund_value_share'].warningSharePercent.units, 15000000n);
+  assert.equal(policy.rules['af07.damaged_no_restock'].criticalMoney.units, 5000000n);
+  assert.equal(policy.rules['af07.unverified_external_refund'].warningAgeHours, 72);
+  assert.equal(policy.rules['af07.refund_custody_correlation'].warningCashRefundMoney.units, 5000000n);
   assert.equal(policy.rulesHash.length, 64);
   assert.equal(validateFraudPolicyRules(defaultFraudPolicyInput()).rulesHash, policy.rulesHash);
 });

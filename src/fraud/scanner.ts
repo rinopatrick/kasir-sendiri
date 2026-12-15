@@ -4,6 +4,7 @@ import { legacyMajorRupiahEvidenceToMoneyMinor, legacyQuantityEvidenceToQuantity
 import { writeAuditEvent } from '../identity/audit.ts';
 import type { ValidatedFraudPolicy } from './policy.ts';
 import type { CoverageState, FraudFindingDraft, FraudSourceRef } from './types.ts';
+import { evaluateRefundRules } from './refund-rules.ts';
 
 const GENERATION = 'unanchored-baseline';
 const SCAN_RULE_ID = 'core';
@@ -79,6 +80,10 @@ interface Facts {
   saleDocuments: Row[];
   payments: Row[];
   audit: Row[];
+  returnDocuments: Row[];
+  returnLines: Row[];
+  refundAllocations: Row[];
+  refundClaims: Row[];
   highwater: { audit: number; movement: number; payment: number; cashSession: number };
 }
 
@@ -97,6 +102,10 @@ function readFacts(db: DatabaseSync): Facts {
   const saleDocuments = rows(db, 'SELECT * FROM sale_documents ORDER BY rowid');
   const payments = rows(db, 'SELECT * FROM payment_allocations ORDER BY id');
   const audit = rows(db, 'SELECT * FROM audit_events ORDER BY id');
+  const returnDocuments = rows(db, 'SELECT * FROM sales_return_documents ORDER BY created_at, id');
+  const returnLines = rows(db, 'SELECT * FROM sales_return_lines ORDER BY return_id, line_no');
+  const refundAllocations = rows(db, 'SELECT * FROM refund_allocations ORDER BY created_at, id');
+  const refundClaims = rows(db, 'SELECT * FROM refund_repayment_claims ORDER BY created_at, id');
   const highwaterRow = one(db, `SELECT
     COALESCE((SELECT MAX(id) FROM audit_events), 0) AS audit,
     COALESCE((SELECT MAX(id) FROM movements), 0) AS movement,
@@ -104,6 +113,7 @@ function readFacts(db: DatabaseSync): Facts {
     COALESCE((SELECT MAX(id) FROM cash_sessions), 0) AS cashSession`) ?? { audit: 0n, movement: 0n, payment: 0n, cashSession: 0n };
   return {
     cashSessions, saleLines, saleMovementsMissingEvidence, movements, saleDocuments, payments, audit,
+    returnDocuments, returnLines, refundAllocations, refundClaims,
     highwater: { audit: id(highwaterRow.audit), movement: id(highwaterRow.movement), payment: id(highwaterRow.payment), cashSession: id(highwaterRow.cashSession) },
   };
 }
@@ -560,6 +570,14 @@ function validateDraft(finding: FraudFindingDraft): void {
   if (!finding.observedValue || !finding.observedKind || !finding.firstObservedAt || !finding.windowStart || !finding.windowEnd) throw new Error('malformed finding value/window');
   if (!finding.dedupKey || finding.dedupKey.length > 500) throw new Error('malformed finding dedup key');
   if (!Array.isArray(finding.sources) || finding.sources.length === 0 || finding.sources.length > 100) throw new Error('finding source list invalid');
+  if (finding.context !== undefined) {
+    const entries = Object.entries(finding.context);
+    if (entries.length > 30) throw new Error('finding context invalid');
+    for (const [key, value] of entries) {
+      if (!key || key.length > 100 || !['string', 'number', 'boolean'].includes(typeof value) && value !== null) throw new Error('finding context invalid');
+      if (typeof value === 'string' && value.length > 500) throw new Error('finding context invalid');
+    }
+  }
   for (const ref of finding.sources) if (!ref.sourceType || !ref.sourceId || !ref.sourceRole) throw new Error('unknown or malformed finding source');
 }
 
@@ -609,6 +627,7 @@ function insertFindingsAndCheckpoint(db: DatabaseSync, scanRunId: number, findin
           scopeActorUserId: finding.scopeActorUserId ?? null,
           scopeDeviceId: finding.scopeDeviceId ?? null,
           firstObservedAt: finding.firstObservedAt,
+          ...(finding.context === undefined ? {} : { context: finding.context }),
           detectedAt,
         },
       });
@@ -672,6 +691,7 @@ export function runFraudScan(db: DatabaseSync, input: { triggerType: 'startup' |
       ...evaluateAf03(facts, input.policy),
       ...evaluateAf04(facts, input.policy),
       ...evaluateAf06(facts, input.policy),
+      ...evaluateRefundRules(facts, input.policy, now),
     ];
     const persisted = insertFindingsAndCheckpoint(db, scanRunId, findings, facts.highwater, coverage, now);
     return {

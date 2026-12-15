@@ -28,6 +28,11 @@ export interface Af03RapidReversalPolicy { enabled: boolean; minutes: number }
 export interface Af03AdjustmentPolicy { enabled: boolean; rowCount: number; windowHours: number; valueMoney: MoneyMinor }
 export interface Af04BurstPolicy { enabled: boolean; count: number; windowMinutes: number }
 export interface EnabledOnlyPolicy { enabled: boolean }
+export interface Af07RefundFrequencyPolicy { enabled: boolean; windowDays: number; warningCount: number; criticalCount: number; peerMultiplier: number }
+export interface Af07RefundValuePolicy { enabled: boolean; windowDays: number; warningMoney: MoneyMinor; criticalMoney: MoneyMinor; warningSharePercent: PercentRate; criticalSharePercent: PercentRate; peerMultiplier: number }
+export interface Af07DamagedNoRestockPolicy { enabled: boolean; windowDays: number; warningCount: number; warningMoney: MoneyMinor; criticalMoney: MoneyMinor }
+export interface Af07UnverifiedExternalRefundPolicy { enabled: boolean; warningAgeHours: number; criticalAgeHours: number; criticalMoney: MoneyMinor }
+export interface Af07RefundCustodyPolicy { enabled: boolean; warningCashRefundMoney: MoneyMinor; warningShareOfShortagePercent: PercentRate; criticalShareOfShortagePercent: PercentRate }
 
 export interface ValidatedFraudPolicyRules {
   'af01.cash_variance': Af01CashVariancePolicy;
@@ -43,6 +48,11 @@ export interface ValidatedFraudPolicyRules {
   'af04.clock_rollback': EnabledOnlyPolicy;
   'af05.noncash_claim_report': EnabledOnlyPolicy;
   'af06.document_integrity': EnabledOnlyPolicy;
+  'af07.refund_frequency': Af07RefundFrequencyPolicy;
+  'af07.refund_value_share': Af07RefundValuePolicy;
+  'af07.damaged_no_restock': Af07DamagedNoRestockPolicy;
+  'af07.unverified_external_refund': Af07UnverifiedExternalRefundPolicy;
+  'af07.refund_custody_correlation': Af07RefundCustodyPolicy;
 }
 
 export interface ValidatedFraudPolicy {
@@ -74,6 +84,11 @@ const RULE_SCHEMAS: Record<RuleKey, Record<string, FieldKind>> = {
   'af04.clock_rollback': { enabled: 'boolean' },
   'af05.noncash_claim_report': { enabled: 'boolean' },
   'af06.document_integrity': { enabled: 'boolean' },
+  'af07.refund_frequency': { enabled: 'boolean', windowDays: 'positiveInt', warningCount: 'positiveInt', criticalCount: 'positiveInt', peerMultiplier: 'positiveInt' },
+  'af07.refund_value_share': { enabled: 'boolean', windowDays: 'positiveInt', warningMoney: 'money', criticalMoney: 'money', warningSharePercent: 'percent', criticalSharePercent: 'percent', peerMultiplier: 'positiveInt' },
+  'af07.damaged_no_restock': { enabled: 'boolean', windowDays: 'positiveInt', warningCount: 'positiveInt', warningMoney: 'money', criticalMoney: 'money' },
+  'af07.unverified_external_refund': { enabled: 'boolean', warningAgeHours: 'positiveInt', criticalAgeHours: 'positiveInt', criticalMoney: 'money' },
+  'af07.refund_custody_correlation': { enabled: 'boolean', warningCashRefundMoney: 'money', warningShareOfShortagePercent: 'percent', criticalShareOfShortagePercent: 'percent' },
 };
 const RULE_KEYS = Object.keys(RULE_SCHEMAS) as RuleKey[];
 const ROOT_KEYS = new Set(['schema', 'timezone', 'rules', 'locationOverrides']);
@@ -104,6 +119,11 @@ export function defaultFraudPolicyInput(): {
       'af04.clock_rollback': { enabled: true },
       'af05.noncash_claim_report': { enabled: true },
       'af06.document_integrity': { enabled: true },
+      'af07.refund_frequency': { enabled: true, windowDays: 7, warningCount: 3, criticalCount: 5, peerMultiplier: 3 },
+      'af07.refund_value_share': { enabled: true, windowDays: 7, warningMoney: '250000', criticalMoney: '1000000', warningSharePercent: '15', criticalSharePercent: '30', peerMultiplier: 3 },
+      'af07.damaged_no_restock': { enabled: true, windowDays: 7, warningCount: 2, warningMoney: '50000', criticalMoney: '50000' },
+      'af07.unverified_external_refund': { enabled: true, warningAgeHours: 72, criticalAgeHours: 168, criticalMoney: '250000' },
+      'af07.refund_custody_correlation': { enabled: true, warningCashRefundMoney: '50000', warningShareOfShortagePercent: '20', criticalShareOfShortagePercent: '50' },
     },
   };
 }

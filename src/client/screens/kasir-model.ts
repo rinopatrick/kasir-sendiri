@@ -71,13 +71,33 @@ export function paymentSettlement(totalMinor: string, payments: PaymentAllocatio
   };
 }
 
-export function saleSubmissionPayload(input: {
+export interface SaleSubmissionPayloadInput {
   locationId: number;
   cashSessionId: number;
   idempotencyKey: string;
   lines: readonly SaleLine[];
   payments: readonly PaymentAllocationInput[];
-}): Record<string, unknown> {
+}
+
+export interface CartIdempotencySession {
+  keyForSubmit(): string;
+  finishCart(): void;
+}
+
+export function createCartIdempotencySession(generateKey: () => string = () => crypto.randomUUID()): CartIdempotencySession {
+  let key: string | null = null;
+  return {
+    keyForSubmit() {
+      if (key === null) key = generateKey();
+      return key;
+    },
+    finishCart() {
+      key = null;
+    },
+  };
+}
+
+export function saleSubmissionPayload(input: SaleSubmissionPayloadInput): Record<string, unknown> {
   return {
     locationId: input.locationId,
     cashSessionId: input.cashSessionId,

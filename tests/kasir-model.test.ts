@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildItemSkuLookup, drawerPanelState, findItemByScan, lineSubtotalMinor, paymentSettlement, paymentTotalMinor, saleSubmissionPayload, saleTotalMinor } from '../src/client/screens/kasir-model.ts';
+import { buildItemSkuLookup, createCartIdempotencySession, drawerPanelState, findItemByScan, lineSubtotalMinor, paymentSettlement, paymentTotalMinor, saleSubmissionPayload, saleTotalMinor } from '../src/client/screens/kasir-model.ts';
 
 const item = { id: 1, sku: 'SP-59', name: 'rautan kenko besar SP-59', price: 12000, priceMinor: '1200000', unit: 'pcs' };
 
@@ -38,6 +38,34 @@ test('sale submission payload emits only exact money quantity and percent fields
   assert.equal(payment.amountMinor, '540000');
   for (const legacy of ['qty', 'unitPrice', 'discountPercent']) assert.equal(legacy in line, false, `${legacy} must not be submitted`);
   assert.equal('amount' in payment, false);
+});
+
+test('cart idempotency session reuses one key for identical repeated submissions and rotates only for a new cart', () => {
+  const generated: string[] = [];
+  const session = createCartIdempotencySession(() => {
+    const key = `cart-key-${generated.length + 1}`;
+    generated.push(key);
+    return key;
+  });
+  const input = {
+    locationId: 1,
+    cashSessionId: 7,
+    lines: [{ item, qtyExact: '0.5', unitPriceMinor: '1200000', discountPercentExact: '10' }],
+    payments: [{ channelCode: 'cash', amountMinor: '540000' }],
+  };
+
+  const first = saleSubmissionPayload({ ...input, idempotencyKey: session.keyForSubmit() });
+  const retry = saleSubmissionPayload({ ...input, idempotencyKey: session.keyForSubmit() });
+  assert.equal(retry.idempotencyKey, first.idempotencyKey);
+  assert.deepEqual(retry, first);
+  assert.equal(generated.length, 1, 'repeated submits of one cart must not mint another key');
+
+  session.finishCart();
+  const newCart = saleSubmissionPayload({ ...input, idempotencyKey: session.keyForSubmit() });
+  assert.notEqual(newCart.idempotencyKey, first.idempotencyKey);
+  assert.equal(generated.length, 2, 'a genuinely new cart gets exactly one new key');
+  assert.equal(saleSubmissionPayload({ ...input, idempotencyKey: session.keyForSubmit() }).idempotencyKey, newCart.idempotencyKey);
+  assert.equal(generated.length, 2);
 });
 
 test('cashier scan lookup preserves exact SKU behavior, case folding, trimming, and first bootstrap match', () => {

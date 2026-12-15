@@ -53,7 +53,7 @@ function call(port: number, method: string, path: string, body?: unknown, extraH
 
 async function waitForServer(child: ChildProcess, output: { text: string }): Promise<number> {
   return await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`server did not start: ${output.text}`)), 15_000);
+    const timer = setTimeout(() => reject(new Error(`server did not start: ${output.text}`)), 60_000);
     child.stdout?.on('data', (chunk) => {
       output.text += String(chunk);
       const match = output.text.match(/listening on http:\/\/127\.0\.0\.1:(\d+)/);

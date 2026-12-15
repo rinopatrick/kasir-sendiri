@@ -5,7 +5,7 @@ import { canonicalJson } from '../lib/canonical-json.ts';
 import type { ExactMoneyDatabaseFileInstance } from './exact-money-database-file-instance.ts';
 import { sameExactMoneyDatabaseFileInstance } from './exact-money-database-file-instance.ts';
 import type { ExactMoneyArtifactReference, ExactMoneyExecutionWindow } from './exact-money-precondition-artifacts.ts';
-import { verifyEd25519Payload } from '../backup/signing.ts';
+import { ed25519PublicKeyFingerprint, verifyEd25519Payload } from '../backup/signing.ts';
 
 export const EXACT_MONEY_OPERATOR_AUDIT_ACTION = 'exact-money.operator_evidence.generate' as const;
 export const EXACT_MONEY_OPERATOR_AUDIT_OBJECT_TYPE = 'exact_money_operator_evidence' as const;
@@ -95,6 +95,10 @@ function assertEvidenceSignature(db: DatabaseSync, payload: Record<string, unkno
   const keyRows = db.prepare("SELECT id,public_key_pem,public_key_fingerprint,status FROM backup_key_epochs WHERE key_kind='signing' AND public_key_fingerprint=?").all(trustedFingerprint) as Array<{ id: string; public_key_pem: string; public_key_fingerprint: string; status: string }>;
   if (keyRows.length !== 1 || keyRows[0]!.status !== 'active') fail('the owner-trusted evidence signing key is not the unique active backup signing key epoch');
   if (signatureRow.keyEpochId !== keyRows[0]!.id) fail('operator evidence signature key epoch does not match the trusted active signing key');
+  const storedKeyFingerprint = ed25519PublicKeyFingerprint(keyRows[0]!.public_key_pem);
+  if (storedKeyFingerprint !== keyRows[0]!.public_key_fingerprint || storedKeyFingerprint !== trustedFingerprint) {
+    fail('the owner-trusted evidence signing key fingerprint does not match its stored public key');
+  }
   const unsignedPayload: Record<string, unknown> = { ...payload };
   delete unsignedPayload.evidenceSignature;
   if (!verifyEd25519Payload(unsignedPayload, signature, keyRows[0]!.public_key_pem)) {

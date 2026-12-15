@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { exactMoneyEvidenceSigner, exactMoneyEvidenceSigningFingerprint, exactMoneyEvidenceSigningKeys, registerExactMoneyEvidenceSigningKey } from './helpers/exact-money-signing.ts';
+import { createEd25519Signer } from '../src/backup/signing.ts';
+import { rotateBackupPublicKey } from '../src/backup/key-management.ts';
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -55,6 +57,7 @@ function generateEvidence(input: {
   slice: 'em6' | 'em7' | 'em8' | 'em9' | 'em10';
   process?: string;
   approvedBy?: string;
+  evidenceSigner?: ReturnType<typeof createEd25519Signer>;
 }) {
   const executionWindow = windowNow(`${input.slice}-two-cli-window`);
   return generateExactMoneyOperatorEvidence({
@@ -67,7 +70,7 @@ function generateEvidence(input: {
     process: input.process ?? 'exact-money-operator-cli',
     executionWindow,
     ownerApproval: { approvedBy: input.approvedBy ?? ownerActor.userId, decisionRef: `owner-two-cli-${input.slice}` },
-    evidenceSigner: exactMoneyEvidenceSigner(),
+    evidenceSigner: input.evidenceSigner ?? exactMoneyEvidenceSigner(),
     clock: new LogicalClock(Date.now() - 10 * 60_000),
   });
 }
@@ -440,6 +443,110 @@ test('packaged migration CLI rejects trigger-drop consistent forgery of the audi
     assert.notEqual(rejected.status, 0, `trigger-drop consistent forgery must not migrate: ${rejected.stdout}${rejected.stderr}`);
     assert.match(rejected.stderr, /signature|trust anchor|trusted manifest|artifact/i);
     assert.equal(schemaVersionOf(dbPath), 901, 'trigger-drop consistent forgery must stop before EM-7 DDL');
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+function substituteTrustedSigningKeyAndResignAuditAnchor(dbPath: string, backupId: string): void {
+  const attackerKeys = generateKeyPairSync('ed25519', {
+    publicKeyEncoding: { type: 'spki', format: 'pem' },
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+  });
+  const db = new DatabaseSync(dbPath);
+  try {
+    const keyRow = db.prepare("SELECT id FROM backup_key_epochs WHERE key_kind='signing' AND status='active' AND public_key_fingerprint=?")
+      .get(exactMoneyEvidenceSigningFingerprint) as { id: string } | undefined;
+    assert.ok(keyRow, 'probe requires the trusted active signing key epoch');
+    db.prepare('UPDATE backup_key_epochs SET public_key_pem=? WHERE id=?').run(attackerKeys.publicKey, keyRow.id);
+    db.exec('DROP TRIGGER audit_events_no_update; DROP TRIGGER audit_events_no_delete;');
+    const row = db.prepare(`SELECT id,before_json,after_json FROM audit_events
+      WHERE action='exact-money.operator_evidence.generate' AND object_type='exact_money_operator_evidence' AND object_id=?`).get(backupId) as
+      { id: number; before_json: string | null; after_json: string } | undefined;
+    assert.ok(row, 'probe requires an operator evidence anchor');
+    const payload = JSON.parse(row.after_json) as Record<string, unknown>;
+    delete payload.evidenceSignature;
+    const attackerSigner = createEd25519Signer({ privateKeyPem: attackerKeys.privateKey, keyEpochId: keyRow.id });
+    payload.evidenceSignature = {
+      formatVersion: 1,
+      algorithm: 'Ed25519',
+      keyEpochId: keyRow.id,
+      publicKeyFingerprint: exactMoneyEvidenceSigningFingerprint,
+      signature: attackerSigner.signPayload(payload),
+    };
+    const afterText = JSON.stringify(payload);
+    db.prepare('UPDATE audit_events SET after_json=?, payload_hash=? WHERE id=?').run(afterText, auditPayloadHash(row.before_json, afterText), row.id);
+    db.exec(`CREATE TRIGGER audit_events_no_update BEFORE UPDATE ON audit_events BEGIN
+  SELECT RAISE(ABORT, 'audit immutable: append correction events instead');
+END;
+CREATE TRIGGER audit_events_no_delete BEFORE DELETE ON audit_events BEGIN
+  SELECT RAISE(ABORT, 'audit immutable: append correction events instead');
+END;`);
+  } finally {
+    db.close();
+  }
+}
+
+test('packaged migration CLI rejects trust-anchor key substitution even when the attacker re-signs the anchor', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-key-substitution-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    const generated = generateEvidence({ dbPath, dir, slice: 'em7' });
+    const artifactRoot = join(dir, 'artifacts-em7');
+    substituteTrustedSigningKeyAndResignAuditAnchor(dbPath, generated.backupId);
+
+    const rejected = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', artifactRoot,
+      '--predecessor-hash', em6ReportHash,
+    ]);
+
+    assert.notEqual(rejected.status, 0, `key-substituted trust anchor must not migrate: ${rejected.stdout}${rejected.stderr}`);
+    assert.match(rejected.stderr, /fingerprint|signing key|trust anchor/i);
+    assert.equal(schemaVersionOf(dbPath), 901, 'key substitution must stop before EM-7 DDL');
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
+  }
+});
+
+test('packaged migration CLI accepts owner-approved signing-key rotation for subsequent evidence', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kasir-two-cli-key-rotation-'));
+  const dbPath = join(dir, 'production.sqlite');
+  try {
+    createFixture(dbPath);
+    const em6ReportHash = prepareSchema901(dbPath, dir);
+    const replacementKeys = generateKeyPairSync('ed25519', {
+      publicKeyEncoding: { type: 'spki', format: 'pem' },
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+    });
+    const db = new DatabaseSync(dbPath);
+    let rotation: ReturnType<typeof rotateBackupPublicKey>;
+    try {
+      rotation = rotateBackupPublicKey(db, ownerActor, {
+        keyKind: 'signing',
+        newPublicKeyPem: replacementKeys.publicKey,
+        ownerDecisionRef: 'owner-approved-signing-key-rotation-test',
+        retirementReason: 'Scheduled exact-money evidence signing key rotation.',
+      });
+    } finally {
+      db.close();
+    }
+    const rotatedSigner = createEd25519Signer({ privateKeyPem: replacementKeys.privateKey, keyEpochId: rotation.active.id });
+    generateEvidence({ dbPath, dir, slice: 'em7', evidenceSigner: rotatedSigner });
+
+    const migrated = runMigrationCli([
+      '--step', 'em7-migrate',
+      '--db', dbPath,
+      '--artifact-root', join(dir, 'artifacts-em7'),
+      '--predecessor-hash', em6ReportHash,
+      '--trusted-evidence-signing-key-fingerprint', rotation.active.publicKeyFingerprint,
+    ]);
+
+    assert.equal(migrated.status, 0, migrated.stdout + migrated.stderr);
+    assert.equal(schemaVersionOf(dbPath), 902);
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 100, retryDelay: 50 });
   }

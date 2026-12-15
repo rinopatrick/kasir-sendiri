@@ -63,6 +63,8 @@ Catatan penting:
    - **Transfer/Debit** untuk transfer bank atau debit.
 2. Untuk QRIS atau Transfer/Debit, pilih **Bank / Settlement** yang benar.
 3. Pembayaran dapat dibagi. Contoh: sebagian Tunai, sebagian Transfer/Debit.
+
+   Batasan penting di HEAD: layar kasir tidak menampilkan kanal **Kredit/Piutang** dan tidak menyediakan pilihan customer/jatuh tempo untuk penjualan kredit. Jangan mencatat penjualan kredit sebagai Tunai, QRIS, atau Transfer/Debit. Bila pelanggan meminta kredit/piutang, hentikan transaksi dan eskalasikan ke owner/admin.
 4. Periksa ringkasan:
    - **Total belanja**
    - **Total bayar**

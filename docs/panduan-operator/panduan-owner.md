@@ -140,6 +140,7 @@ Layar ini adalah permukaan pengingat dan tindak lanjut. Kalimat di layar menyata
 
 Batasan penting di HEAD:
 
+- Tidak ada form kasir untuk membuat penjualan kredit/piutang di HEAD.
 - Tidak ada form kasir/backoffice untuk menerima pembayaran piutang dari layar ini.
 - Tidak ada form reversal pembayaran piutang dari layar ini.
 - Jangan menganggap pembayaran piutang sudah tercatat hanya karena follow-up ditulis.

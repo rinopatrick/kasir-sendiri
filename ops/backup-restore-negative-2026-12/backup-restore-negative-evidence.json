@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "lane": "audit-backup-restore-negative",
+  "generatedAt": "2026-12-16T06:09:53.700Z",
+  "repo": {
+    "branch": "x/audit-backup-restore-negative",
+    "commit": "caeba6041f1636e9d79ea11df66ec547c31d3d7f"
+  },
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1"
+  },
+  "methodLimits": [
+    "All fixtures are ephemeral validation instances; production implementation files are not modified.",
+    "Interrupted restore is a process-kill drill around the real protected scratch restore, not a hardware power-loss test.",
+    "Full-volume is a fault-injected ENOSPC at the restored.sqlite write boundary using a module loader in ops/, not a physical full disk."
+  ],
+  "scenarios": {
+    "cryptoEnvelopeNegativeControls": {
+      "truncatedPackage": {
+        "accepted": false,
+        "error": "backup envelope ciphertext hash mismatch",
+        "leaksPrivateKey": false
+      },
+      "bitflippedPackage": {
+        "accepted": false,
+        "error": "backup envelope ciphertext hash mismatch",
+        "leaksPrivateKey": false
+      },
+      "wrongRecoveryKey": {
+        "accepted": false,
+        "error": "backup envelope wrapped key unwrap failed",
+        "leaksPrivateKey": false
+      },
+      "correctKeyControl": {
+        "accepted": true,
+        "plaintextBytes": 30,
+        "plaintextSha256": "b7b72bf5d1019afc151b7c0deab3ca1d3f6b8be55405f4bef2108e73c6c8aab3"
+      }
+    },
+    "corruptProtectedBackupFile": {
+      "mutation": "one byte flipped in the original encrypted .ksbrpkg payload",
+      "verification": {
+        "id": "bpv_53837161-5078-4dae-863c-3a0183537ee5",
+        "backupId": "b2ae847b-ea83-493b-8261-0b6d56c37e16",
+        "copyPackageId": null,
+        "verificationKind": "catalog_anchor",
+        "result": "fail",
+        "payloadHashMatch": false,
+        "manifestHashMatch": true,
+        "signatureValid": true,
+        "catalogAnchorValid": true,
+        "artifactScanResult": null,
+        "reason": "encrypted payload hash, byte size, or protection metadata mismatch"
+      },
+      "drill": {
+        "status": "fail",
+        "authenticityResult": "fail",
+        "scratchRestoreResult": "not_run",
+        "encryptionProved": false,
+        "failureReason": "encrypted payload hash, byte size, or protection metadata mismatch",
+        "productionActivationAttempted": false,
+        "productionDataTouched": false
+      }
+    },
+    "wrongRecoveryKeyDrill": {
+      "drill": {
+        "status": "fail",
+        "authenticityResult": "pass",
+        "scratchRestoreResult": "not_run",
+        "encryptionProved": false,
+        "failureReason": "backup envelope wrapped key unwrap failed",
+        "productionActivationAttempted": false,
+        "productionDataTouched": false
+      },
+      "persistedEvidence": {
+        "status": "fail",
+        "error": "backup envelope wrapped key unwrap failed",
+        "evidence": {
+          "attachmentArtifactRestore": {
+            "byteCoverage": false,
+            "status": "not_applicable_database_only"
+          },
+          "backupId": "feda9c02-7134-417e-99dd-f77cf1b22503",
+          "drillRunId": "bdr_b1bb3999-7447-4029-a671-6a90cba85635",
+          "productionActivationAttempted": false,
+          "protectedPackage": true,
+          "scratchCleanup": "pass"
+        }
+      },
+      "operatorMessageLeaksKeyMaterial": false
+    },
+    "manifestMismatch": {
+      "mutation": "one hex digit in signed manifest snapshotSha256; manifest remains well-formed but no longer matches inventory/signature",
+      "verification": {
+        "id": "bpv_330fd73f-32df-4f91-87aa-34ac40726b79",
+        "backupId": "afc31ed5-affc-4b7a-8073-d0ff7a45f3d6",
+        "copyPackageId": null,
+        "verificationKind": "catalog_anchor",
+        "result": "fail",
+        "payloadHashMatch": false,
+        "manifestHashMatch": false,
+        "signatureValid": false,
+        "catalogAnchorValid": true,
+        "artifactScanResult": null,
+        "reason": "encrypted payload hash, byte size, or protection metadata mismatch"
+      },
+      "drill": {
+        "status": "fail",
+        "authenticityResult": "fail",
+        "scratchRestoreResult": "not_run",
+        "encryptionProved": false,
+        "failureReason": "encrypted payload hash, byte size, or protection metadata mismatch",
+        "productionActivationAttempted": false,
+        "productionDataTouched": false
+      }
+    },
+    "interruptedRestoreProcessKill": {
+      "paddingBytes": 100663296,
+      "killedAfterRestoreFileVisible": true,
+      "childExit": {
+        "code": null,
+        "signal": "SIGKILL"
+      },
+      "completedJsonExists": false,
+      "plaintextBytesExpected": 102526976,
+      "leftoverFiles": [
+        {
+          "path": "drill-bdr_58ab56e1-e4f5-4a66-8b4a-37463f68b9af\\4fc84b5f-e8c9-4bf5-9d2c-e73f01e701e5.ksbrpkg",
+          "bytes": 102527976
+        },
+        {
+          "path": "drill-bdr_58ab56e1-e4f5-4a66-8b4a-37463f68b9af\\restored.sqlite",
+          "bytes": 102526976
+        }
+      ],
+      "restoredSqliteBytes": 102526976,
+      "restoredSqliteFraction": 1,
+      "restoredSqliteIntegrity": "ok",
+      "drillEvidenceRowsAfterKill": 0,
+      "operatorMeaning": "no passing drill evidence was committed",
+      "childStderrBytes": 0
+    },
+    "simulatedFullVolumeRestoreWrite": {
+      "injection": "ENOSPC thrown when writeFileSync targets restored.sqlite inside scratch",
+      "exitCode": 0,
+      "stderrBytes": 390,
+      "result": {
+        "status": "fail",
+        "failureReason": "ENOSPC: no space left on device, write",
+        "encryptionProved": true,
+        "scratchRestoreResult": "not_run",
+        "productionActivationAttempted": false,
+        "productionDataTouched": false,
+        "drillRows": [
+          {
+            "status": "fail",
+            "error": "ENOSPC: no space left on device, write",
+            "evidence": {
+              "attachmentArtifactRestore": {
+                "byteCoverage": false,
+                "status": "not_applicable_database_only"
+              },
+              "backupId": "13c55acc-a7a5-412e-8aa4-d026f1de7d5a",
+              "drillRunId": "bdr_9f9b3c9b-023c-4e56-b6ac-395c1ebbdb20",
+              "productionActivationAttempted": false,
+              "protectedPackage": true,
+              "scratchCleanup": "pass"
+            }
+          }
+        ],
+        "scratchRootExists": true,
+        "scratchEntries": []
+      }
+    }
+  },
+  "status": "pass"
+}

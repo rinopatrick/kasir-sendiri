@@ -58,8 +58,11 @@ Beberapa path operasional mengambil tanggal bisnis dengan `new Date().toISOStrin
 - inventory posting `today()`: `src/accounting/inventory-posting.ts:23-24`
 - drawer variance journal: `src/accounting/drawer-reconciliation.ts:475` dan `:625`
 - settlement custody journal: `src/accounting/custody.ts:180`
+- sales-return journal/document date: `src/sales-returns/claims.ts:59`, `src/sales-returns/reversal.ts:112`, dan `src/sales-returns/service.ts:197`
+- aging/report/as-of default: `src/receivables/read-models.ts:11`, `src/accounting/read-models.ts:848`, `src/server/receivables-routes.ts:151` dan `:160`, plus `src/server/customer-credit-routes.ts:50`
+- client/default export date inputs: `src/client/screens/admin/AccountingScreen.tsx:59`, `src/client/screens/customer/CreditEvaluationPanel.tsx:19`, dan `src/server/http.ts:2600`
 
-Ini bukan satu typo lokal; ini pola shared implementation yang perlu diganti oleh satu authoritative business-date/clock seam post-freeze.
+List di atas adalah audit pola `new Date().toISOString().slice(0, 10)` di `src/`, bukan hanya dua probe reproduksi. Ini bukan satu typo lokal; ini pola shared implementation yang perlu diganti oleh satu authoritative business-date/clock seam post-freeze.
 
 #### Impact operasional
 
@@ -70,7 +73,8 @@ Selama window `00:00–07:00 WIB` setiap hari:
 3. payment piutang default dapat tercatat kemarin;
 4. payment dengan `receivedAt` tanggal bisnis lokal yang benar dapat salah ditolak sebagai future date;
 5. perhitungan `backdateDays`, threshold approval, future tolerance, journal sequence per tanggal, laporan per document date, dan aging/enforcement dapat off-by-one;
-6. reversal/correction/inventory/drawer/settlement journals yang memakai pola sama berisiko ikut salah tanggal.
+6. reversal/correction/inventory/drawer/settlement/sales-return journals yang memakai pola sama berisiko ikut salah tanggal;
+7. aging, as-of report, credit evaluation default date, dan export filename dapat menggunakan tanggal UTC yang berbeda dari tanggal operasional kasir.
 
 #### Arah perbaikan post-freeze (bukan implementation sekarang)
 

@@ -210,7 +210,8 @@ test('ADV-DRAFT-01/02: raw localStorage is readable/deletable, but copied foreig
   });
 
   const raw = storage.getItem(cartDraftStorageKey(userA));
-  assert.ok(raw?.includes('draft-victim-key'), 'same-origin localStorage attacker can read victim draft bytes');
+  assert.ok(raw !== null);
+  assert.ok(!raw.includes('draft-victim-key'), 'stored draft bytes must not expose victim secrets to casual same-profile inspection');
   storage.setItem(cartDraftStorageKey(userB), raw!);
   assert.equal(readCartDraft(storage, userB), null, 'foreign scope payload must not restore for another user');
   assert.equal(backing.has(cartDraftStorageKey(userB)), false, 'invalid foreign payload is removed fail-closed');

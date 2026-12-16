@@ -1,0 +1,210 @@
+{
+  "generatedAt": "2026-12-16T04:07:39.205218Z",
+  "frozenHead": "762dc179d635e6ecc0c2acaf81738f74b40e02c6",
+  "node": "v26.12.1",
+  "npm": "11.12.0",
+  "implementationSurface": {
+    "baselineAncestorExit": 0,
+    "diffAgainstBaselineExit": 0,
+    "paths": [
+      "src/",
+      "scripts/",
+      "package.json",
+      "package-lock.json"
+    ]
+  },
+  "dependencyInstall": {
+    "command": "npm ci",
+    "exit": 0,
+    "logSha256": "946874d6414c5c7eabc3955260f08dadc777270fad461df094b81a290546b55d"
+  },
+  "repoVerify": {
+    "command": "npm run verify",
+    "exit": 0,
+    "result": "typecheck pass; exact-money static guard pass; tests 1847/1847 pass, 0 fail",
+    "staticGuard": "ok (249 files scanned, 66 baselined legacy debt entries)",
+    "logSha256": "9d3877a82243ea192018e9395227073806e82583c37ebb5c5a424cd5619f77e6"
+  },
+  "adversarialRound15Final": {
+    "command": "node --test tests/adversarial-round15-final.test.ts",
+    "exit": 0,
+    "result": "7/7 pass, 0 fail",
+    "logSha256": "fde1d36267650210f005bc2634f1e9a46c4797154c0e3e92a36d13c6db60fafd"
+  },
+  "signingCustodyClosure": {
+    "id": "BK-01",
+    "status": "CLOSED at frozen implementation HEAD",
+    "evidenceCommand": "node --test tests/backup-signing-key-custody-e2e.test.ts tests/backup-production-wiring.test.ts",
+    "exit": 0,
+    "result": "13/13 pass, 0 fail",
+    "logSha256": "01a6f7fdbf9548b0a554a47cda7cab43ec3630357ddfa5cc2eb604b8342c10b8",
+    "packagedCliCommandsPresent": {
+      "provision-signing-key": true,
+      "export-signing-key": true,
+      "register-signing-key": true,
+      "rotate-signing-key": true,
+      "retire-signing-key": true,
+      "register-recovery-key": true,
+      "rotate-recovery-key": true,
+      "retire-recovery-key": true
+    },
+    "executableProcedure": "docs/runbooks/backup-key-custody.md",
+    "executableProcedureSha256": "643b5b501ca52492c95a23b18241e45bf44599a2b4d484dd9dd3fd5b79cd8919",
+    "plaintextBoundary": "owner-confirmed export writes plaintext Ed25519 key only to a new local NTFS owner path, applies current-user ACL, proves sign/verify roundtrip, audits non-secret metadata, and removes plaintext on failure"
+  },
+  "cliProbes": [
+    {
+      "command": "node src/db/exact-money-operator-entrypoint.ts --help",
+      "exit": 1,
+      "observed": "--db is required",
+      "outputSha256": "7831f74aa6fc1f6593187b76bd54c52d7b83567a217790831f39de2ec1c2225b"
+    },
+    {
+      "command": "node src/db/exact-money-production-migration.ts --help",
+      "exit": 1,
+      "observed": "usage includes exact 7-step union and --trusted-evidence-signing-key-fingerprint HEX",
+      "outputSha256": "d66f692ad1a828642a2a88532e2701b5902147e7f1b86dcdfd9559947ac87e01"
+    },
+    {
+      "command": "node scripts/drill/run-drills.ts --help",
+      "exit": 1,
+      "observed": "invalid argument near --help",
+      "outputSha256": "9138947171a6e56a853f87567a4e211b36a989ce6421463cd0145449abc3731b"
+    },
+    {
+      "command": "node src/backup/cli.ts --help",
+      "exit": 2,
+      "observed": "usage requires a backup command: create, list, verify, copy, verify-copy, drill, provision-signing-key, export-signing-key, register-signing-key, rotate-signing-key, retire-signing-key, register-recovery-key, rotate-recovery-key, retire-recovery-key, configure-catalog, or retention",
+      "outputSha256": "5de6995177f9e061b04bc6107570e1ec93556e912b30e5a23d09bca9a473be87"
+    },
+    {
+      "command": "node scripts/check-exact-money-static.ts",
+      "exit": 0,
+      "observed": "exact-money static guard: ok (249 files scanned, 66 baselined legacy debt entries)",
+      "outputSha256": "4c1652afce442c8e2aa141ac8b91ed87721c08a67c6afe79befcd878805ddd9e"
+    },
+    {
+      "command": "node scripts/ops/preflight-check.ts --help",
+      "exit": 2,
+      "observed": "FAIL | preflight tidak dapat dijalankan | argumen tidak valid dekat --help STOP. Perbaiki konfigurasi/path lalu jalankan ulang.",
+      "outputSha256": "73bddbfd5bd9a435b4dadca8f7afe05dc66200e5ed5335c57479e4eadd2749d1"
+    },
+    {
+      "command": "node scripts/ops/post-migration-smoke.ts --help",
+      "exit": 2,
+      "observed": "FAIL | smoke check tidak dapat dijalankan | argumen tidak valid dekat --help STOP. Jangan buka traffic POS.",
+      "outputSha256": "8762790dba5627848e8dbf86170de10ccfbe1105d3cb185284ad1196f212892d"
+    },
+    {
+      "command": "node scripts/ops/usb-rotate.ts --help",
+      "exit": 2,
+      "observed": "ROTASI USB BACKUP PROTECTED FAIL | argumen tidak valid dekat --help STOP. Perbaiki argumen script lalu jalankan ulang; jangan memakai copy manual.",
+      "outputSha256": "80e3336b83292a499b9977bae76c70e4337c426ec97a9c46b15e5d1fce43a924"
+    },
+    {
+      "command": "node scripts/ops/power-loss-drill.ts --help",
+      "exit": 2,
+      "observed": "FAIL | power-loss drill tidak dapat dijalankan | argumen tidak valid dekat --help STOP. Jangan klaim hardware readiness tanpa evidence fisik lengkap.",
+      "outputSha256": "b72c655b0fb3748d0cfc7d341306205316608053afafaa41047c6159d8e7defa"
+    },
+    {
+      "command": "node scripts/exact-money-drill-command-adapter.mjs --help",
+      "exit": 1,
+      "observed": "--installation-id is required",
+      "outputSha256": "769d0c83fc59c6da93e1086d5eee723dc91fb031c2a699e29ad4e2fc17ca638f"
+    }
+  ],
+  "documentedFilesExist": [
+    "scripts/ops/preflight-check.cmd",
+    "scripts/ops/preflight-check.ts",
+    "scripts/ops/post-migration-smoke.cmd",
+    "scripts/ops/post-migration-smoke.ts",
+    "scripts/ops/usb-rotate.cmd",
+    "scripts/ops/usb-rotate.ts",
+    "scripts/ops/power-loss-drill.cmd",
+    "scripts/ops/power-loss-drill.ts",
+    "scripts/exact-money-drill-command-adapter.mjs",
+    "scripts/drill/run-drills.ts",
+    "scripts/prove-exact-money-positive-chain.ts",
+    "src/backup/cli.ts",
+    "src/backup/key-management.ts",
+    "src/backup/production-key-custody.ts",
+    "src/db/exact-money-operator-entrypoint.ts",
+    "src/db/exact-money-production-migration.ts",
+    "docs/runbooks/backup-key-custody.md",
+    "docs/ops/owner-decision-packet-2026-12.md"
+  ],
+  "inlinePowerShellNodeScripts": {
+    "extracted": 4,
+    "nodeCheckExit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "sha256": [
+      "3b8e8d23b2bb0e83da2065ef7868f95eb7a5cd60b3200298bb598a38141e5853",
+      "2cb6f62bff5ca3c0765577124ac0f9794a178e950b3d1e699c3332d72e274418",
+      "39ad73fddd4073c53794931a144c5c35ddd2a599281c79ed609e36db83a16d5f",
+      "281a422772fbd50b6ac8f0942dbb3294208cb3fb31cbd68f38de6a64e94e5d33"
+    ]
+  },
+  "documentedFilesMissing": [],
+  "powershellSyntax": {
+    "document": "docs/ops/exact-money-production-migration-runbook.md",
+    "blocksExtracted": 14,
+    "parser": "System.Management.Automation.Language.Parser.ParseFile",
+    "parseExit": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "failures": [],
+    "harnessExit": 0
+  },
+  "custodyPowerShellSyntax": {
+    "document": "docs/runbooks/backup-key-custody.md",
+    "blocksExtracted": 14,
+    "parser": "System.Management.Automation.Language.Parser.ParseFile",
+    "parseExit": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "failures": [],
+    "harnessExit": 0
+  },
+  "drillAdapterDocumentation": {
+    "appendixMatchesRepoFileByteForByte": true,
+    "comparison": "LF-normalized bytes because Markdown fences are stored with repository line endings",
+    "sha256": "caa17e5895eae0edf8f99470642c407ce162ea57f51d896962e4270778c0f2c9",
+    "bytes": 2206
+  },
+  "ownerDecisionPacket": {
+    "path": "docs/ops/owner-decision-packet-2026-12.md",
+    "exists": true,
+    "sha256": "b699ecb626c95517b5166af19f00fb80fdcd819a18138adc4854e353caa674ec"
+  }
+}

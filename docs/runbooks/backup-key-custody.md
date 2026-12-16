@@ -58,7 +58,7 @@ node src/backup/cli.ts export-signing-key `
   --username owner `
   --owner-decision-ref ADR-0019-BK01-EXPORT-001 `
   --signing-key-output-file E:\kasir-evidence-signing-key.pem `
-  --confirm-fingerprint <64-hex-active-signing-public-key-fingerprint>
+  --confirm-fingerprint $ActiveSigningPublicKeyFingerprint
 ```
 
 Konsekuensi yang harus dipahami operator:
@@ -78,12 +78,12 @@ node src/db/exact-money-operator-entrypoint.ts `
   --artifact-root C:\path\exact-money-artifacts `
   --backup-root C:\path\exact-money-backups `
   --scratch-root C:\path\exact-money-scratch `
-  --actor-user-id <owner-user-id> `
-  --approved-by <owner-user-id> `
-  --owner-decision-ref <owner-decision-ref-window> `
-  --window-id <window-id> `
-  --window-started-at <iso-start> `
-  --window-ends-at <iso-end> `
+  --actor-user-id $OwnerUserId `
+  --approved-by $OwnerUserId `
+  --owner-decision-ref $OwnerDecisionRefWindow `
+  --window-id $WindowId `
+  --window-started-at $WindowStartedAt `
+  --window-ends-at $WindowEndsAt `
   --evidence-signing-key-file E:\kasir-evidence-signing-key.pem
 ```
 
@@ -149,7 +149,7 @@ node src/backup/cli.ts retire-signing-key `
   --db $Db `
   --username owner `
   --owner-decision-ref ADR-0019-BK01-SIGNING-RETIRE-001 `
-  --key-epoch-id <active-signing-key-epoch-id> `
+  --key-epoch-id $ActiveSigningKeyEpochId `
   --outcome retired `
   --reason "Signing key retired by owner decision."
 ```
@@ -161,7 +161,7 @@ node src/backup/cli.ts retire-signing-key `
   --db $Db `
   --username owner `
   --owner-decision-ref ADR-0019-BK01-SIGNING-COMPROMISE-001 `
-  --key-epoch-id <active-signing-key-epoch-id> `
+  --key-epoch-id $ActiveSigningKeyEpochId `
   --outcome compromised `
   --reason "Signing private key custody may have been exposed outside owner control."
 ```
@@ -247,7 +247,7 @@ node src/backup/cli.ts retire-recovery-key `
   --db $Db `
   --username owner `
   --owner-decision-ref ADR-0019-BR-G4-RETIRE-001 `
-  --key-epoch-id <active-recovery-key-epoch-id> `
+  --key-epoch-id $ActiveRecoveryKeyEpochId `
   --outcome retired `
   --reason "Recovery key retired by owner decision."
 ```
@@ -259,7 +259,7 @@ node src/backup/cli.ts retire-recovery-key `
   --db $Db `
   --username owner `
   --owner-decision-ref ADR-0019-BR-G4-COMPROMISE-001 `
-  --key-epoch-id <active-recovery-key-epoch-id> `
+  --key-epoch-id $ActiveRecoveryKeyEpochId `
   --outcome compromised `
   --reason "Recovery private key custody may have been exposed outside owner control."
 ```

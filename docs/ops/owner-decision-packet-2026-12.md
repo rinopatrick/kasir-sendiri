@@ -2,7 +2,7 @@
 
 **Status: paket keputusan untuk owner. Bukan otorisasi otomatis.** Dokumen ini merangkum semua keputusan yang HANYA bisa diambil owner, dengan evidence dan trade-off yang sudah terukur. Agent tidak boleh memilih atas nama owner untuk enam item di bawah.
 
-Implementation baseline freeze: `9996957` (lihat runbook final untuk hash lengkap). Semua angka di bawah diukur pada atau sebelum freeze ini.
+Implementation baseline freeze: `762dc17` (lihat runbook final untuk hash lengkap). Semua angka di bawah diukur pada atau sebelum freeze ini.
 
 ---
 

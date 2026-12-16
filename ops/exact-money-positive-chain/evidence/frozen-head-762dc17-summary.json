@@ -1,0 +1,1497 @@
+{
+  "status": "pass",
+  "proofFormatVersion": 1,
+  "root": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1",
+  "repoRoot": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25",
+  "dbPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+  "installationId": "positive-chain-proof-installation",
+  "ownerUserId": "em0-owner",
+  "nodeVersion": "v26.12.1",
+  "startedAt": "2026-12-16T03:49:00.164Z",
+  "window": {
+    "id": "PCP-20261216034859-a5e9fb21",
+    "startedAt": "2026-12-16T03:43:59.974Z",
+    "endsAt": "2026-12-16T09:48:59.974Z"
+  },
+  "fixturePreparation": {
+    "method": "tests/helpers/exact-money-pre-migration-fixture.ts#createExactMoneyFixtureDatabaseFile",
+    "boundary": "fixture creation only seeds the synthetic pre-migration schema-25 input database; every evidence, migration, activation, control-DDL, and retirement transition below is executed through the packaged production CLIs"
+  },
+  "operatorInputHashes": {
+    "em8-policy-mappings.json": {
+      "sha256": "b77cb568e76d68de4612e1ac4a345792e907f807a7cb009bf7de6387891b31f8",
+      "bytes": 673,
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\em8-policy-mappings.json"
+    },
+    "em8-approval-transitions.json": {
+      "sha256": "2dba1210b62f953ea80b98d222a4a122ee576be2212cf280561f22e9963a3b6c",
+      "bytes": 175,
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\em8-approval-transitions.json"
+    },
+    "exact-money-drill-adapter.mjs": {
+      "sha256": "211859c2244efb1a994de8363213aa094ba0a829d3965ebe23e13cfa775cddda",
+      "bytes": 2267,
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\exact-money-drill-adapter.mjs"
+    }
+  },
+  "initialSchema": 25,
+  "steps": [
+    {
+      "name": "evidence-em6",
+      "kind": "evidence",
+      "slice": "em6",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-operator-entrypoint.ts",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--slice",
+        "em6",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup",
+        "--scratch-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch",
+        "--actor-user-id",
+        "em0-owner",
+        "--approved-by",
+        "em0-owner",
+        "--owner-decision-ref",
+        "owner-positive-chain-em6",
+        "--window-id",
+        "PCP-20261216034859-a5e9fb21",
+        "--window-started-at",
+        "2026-12-16T03:43:59.974Z",
+        "--window-ends-at",
+        "2026-12-16T09:48:59.974Z",
+        "--evidence-signing-key-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-operator-entrypoint.ts --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --slice em6 --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6 --backup-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup --scratch-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch --actor-user-id em0-owner --approved-by em0-owner --owner-decision-ref owner-positive-chain-em6 --window-id PCP-20261216034859-a5e9fb21 --window-started-at 2026-12-16T03:43:59.974Z --window-ends-at 2026-12-16T09:48:59.974Z --evidence-signing-key-file C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem",
+      "args": [
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--slice",
+        "em6",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup",
+        "--scratch-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch",
+        "--actor-user-id",
+        "em0-owner",
+        "--approved-by",
+        "em0-owner",
+        "--owner-decision-ref",
+        "owner-positive-chain-em6",
+        "--window-id",
+        "PCP-20261216034859-a5e9fb21",
+        "--window-started-at",
+        "2026-12-16T03:43:59.974Z",
+        "--window-ends-at",
+        "2026-12-16T09:48:59.974Z",
+        "--evidence-signing-key-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6",
+      "expectedSchemaAfter": 25,
+      "startedAt": "2026-12-16T03:49:00.167Z",
+      "schemaBefore": 25,
+      "verdict": "pass",
+      "durationMs": 124535,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 25,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\01-evidence-em6.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\01-evidence-em6.stderr.txt",
+      "stdoutSha256": "3d9acd1f66c41a9b4a56b65a6510bf7f6c17eb0936d6a8ac3de69ab657e1fad6",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "backupId": "92c873fb-4443-4129-92bc-70a54a1a9ca3",
+        "restoreDrillVerificationId": 1
+      },
+      "artifactHashes": {
+        "continuity_procedure.json": {
+          "sha256": "f0541f1abbae5a685c3a5a244d905583641f97d92ffecd3dd4933884289f130f",
+          "bytes": 2330,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\continuity_procedure.json"
+        },
+        "maintenance_window_attestation.json": {
+          "sha256": "d3c7813b6d468ea0848098ade2e5c663994dc1ebdc307a678c7a64ebfe9081fa",
+          "bytes": 2416,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\maintenance_window_attestation.json"
+        },
+        "owner_downtime_acceptance.json": {
+          "sha256": "6eacb39a6a1661a0fe4d44cb5b5e8161945cbd45c88536ef4b56ef7c8d526234",
+          "bytes": 2386,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\owner_downtime_acceptance.json"
+        },
+        "semantic_snapshot.json": {
+          "sha256": "da8147e030c491a2e942db35065eb1e06f25f59d1f19a6c51c62291433050f0a",
+          "bytes": 5038,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\semantic_snapshot.json"
+        },
+        "serial_integration_lock.json": {
+          "sha256": "31a27130f82d645de4bad3ec11c91d6338e44e0e0b9bdbd1aabd981cc8f7f9d2",
+          "bytes": 2432,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\serial_integration_lock.json"
+        },
+        "stopped_process_list.json": {
+          "sha256": "d111f9536963617d334ff24bc4979ce7ddb1765f07ecfb5d24a24cc7f78be13d",
+          "bytes": 2590,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\stopped_process_list.json"
+        },
+        "two_process_writer_rehearsal.json": {
+          "sha256": "c0babd4a83f3a59e93bd752c04f6543746b1ce384149e7976756ed7a50bce48e",
+          "bytes": 2283,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\two_process_writer_rehearsal.json"
+        }
+      }
+    },
+    {
+      "name": "em6-migrate",
+      "kind": "migration",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts",
+        "--step",
+        "em6-migrate",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts --step em6-migrate --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6 --trusted-evidence-signing-key-fingerprint c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+      "args": [
+        "--step",
+        "em6-migrate",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6",
+      "expectedSchemaAfter": 901,
+      "startedAt": "2026-12-16T03:51:04.728Z",
+      "schemaBefore": 25,
+      "verdict": "pass",
+      "durationMs": 443,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 901,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\02-em6-migrate.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\02-em6-migrate.stderr.txt",
+      "stdoutSha256": "79d856b24d289ab888e0d9631c0c538b727b13c9e17b43dda0e370861e55d694",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "step": "em6-migrate",
+        "schemaVersion": 901,
+        "reportHash": "51605fa7efaa796ddd45930217b4863d2ef0faff396c96ae89ca3a7af7f275c2",
+        "reportStatus": "pass",
+        "foreignKeyCheckPassed": true,
+        "rejectedRows": 0
+      }
+    },
+    {
+      "name": "evidence-em7",
+      "kind": "evidence",
+      "slice": "em7",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-operator-entrypoint.ts",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--slice",
+        "em7",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup",
+        "--scratch-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch",
+        "--actor-user-id",
+        "em0-owner",
+        "--approved-by",
+        "em0-owner",
+        "--owner-decision-ref",
+        "owner-positive-chain-em7",
+        "--window-id",
+        "PCP-20261216034859-a5e9fb21",
+        "--window-started-at",
+        "2026-12-16T03:43:59.974Z",
+        "--window-ends-at",
+        "2026-12-16T09:48:59.974Z",
+        "--evidence-signing-key-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-operator-entrypoint.ts --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --slice em7 --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7 --backup-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup --scratch-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch --actor-user-id em0-owner --approved-by em0-owner --owner-decision-ref owner-positive-chain-em7 --window-id PCP-20261216034859-a5e9fb21 --window-started-at 2026-12-16T03:43:59.974Z --window-ends-at 2026-12-16T09:48:59.974Z --evidence-signing-key-file C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem",
+      "args": [
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--slice",
+        "em7",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup",
+        "--scratch-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch",
+        "--actor-user-id",
+        "em0-owner",
+        "--approved-by",
+        "em0-owner",
+        "--owner-decision-ref",
+        "owner-positive-chain-em7",
+        "--window-id",
+        "PCP-20261216034859-a5e9fb21",
+        "--window-started-at",
+        "2026-12-16T03:43:59.974Z",
+        "--window-ends-at",
+        "2026-12-16T09:48:59.974Z",
+        "--evidence-signing-key-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7",
+      "expectedSchemaAfter": 901,
+      "startedAt": "2026-12-16T03:51:05.178Z",
+      "schemaBefore": 901,
+      "verdict": "pass",
+      "durationMs": 124477,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 901,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\03-evidence-em7.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\03-evidence-em7.stderr.txt",
+      "stdoutSha256": "62258720c3fc2fa63767b69334a2e54a81cc07a2439a4f650e0d680dc0d8d7d3",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "backupId": "47edb8ad-c109-45fd-8d50-8d075e345573",
+        "restoreDrillVerificationId": 2
+      },
+      "artifactHashes": {
+        "continuity_procedure.json": {
+          "sha256": "412b32e18ed8acb1e421683b6b7fa5ccfd7f0d8799e9595670b91c0e7506d3d1",
+          "bytes": 2331,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\continuity_procedure.json"
+        },
+        "maintenance_window_attestation.json": {
+          "sha256": "a860fc72677e7094f3566658c02f3af63d78a6376c6335083a2338a33346e0a2",
+          "bytes": 2417,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\maintenance_window_attestation.json"
+        },
+        "owner_downtime_acceptance.json": {
+          "sha256": "5d5799b24a4daef8bf3d12508e804750f3aa1d1097b5b9ee752e6b28c2226995",
+          "bytes": 2387,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\owner_downtime_acceptance.json"
+        },
+        "semantic_snapshot.json": {
+          "sha256": "066d272ad48709136eb28640916486767fc390c8f49de6b5c65476921f4a94f2",
+          "bytes": 5040,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\semantic_snapshot.json"
+        },
+        "serial_integration_lock.json": {
+          "sha256": "ec430ab1acf75f81f5bbb305dc0ab21dad4fe2ea60768b722f6f7571a18d8868",
+          "bytes": 2432,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\serial_integration_lock.json"
+        },
+        "stopped_process_list.json": {
+          "sha256": "0dada31fa3f90500bc4599cb342825a82689cbfdc6bce4efc89b5e74d2229b35",
+          "bytes": 2588,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\stopped_process_list.json"
+        },
+        "two_process_writer_rehearsal.json": {
+          "sha256": "f71bb6140be50a4fdb60578941bdc1b4edc9bfa4d31b34c87559705b07c5283b",
+          "bytes": 2284,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\two_process_writer_rehearsal.json"
+        }
+      }
+    },
+    {
+      "name": "em7-migrate",
+      "kind": "migration",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts",
+        "--step",
+        "em7-migrate",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "51605fa7efaa796ddd45930217b4863d2ef0faff396c96ae89ca3a7af7f275c2"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts --step em7-migrate --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7 --trusted-evidence-signing-key-fingerprint c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c --predecessor-hash 51605fa7efaa796ddd45930217b4863d2ef0faff396c96ae89ca3a7af7f275c2",
+      "args": [
+        "--step",
+        "em7-migrate",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "51605fa7efaa796ddd45930217b4863d2ef0faff396c96ae89ca3a7af7f275c2"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7",
+      "expectedSchemaAfter": 902,
+      "startedAt": "2026-12-16T03:53:09.681Z",
+      "schemaBefore": 901,
+      "verdict": "pass",
+      "durationMs": 429,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 902,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\04-em7-migrate.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\04-em7-migrate.stderr.txt",
+      "stdoutSha256": "d9b96102b3ddf38c6fa7bda8f810e1ce915521a3fefc225839bb28f30a471fe8",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "step": "em7-migrate",
+        "schemaVersion": 902,
+        "reportHash": "91f42f237dd17fe25af7cb141f2cba29b3c1ec3167b8d610b4558c61924d33ea",
+        "reportStatus": "pass",
+        "foreignKeyCheckPassed": true,
+        "rejectedRows": 0
+      }
+    },
+    {
+      "name": "evidence-em8",
+      "kind": "evidence",
+      "slice": "em8",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-operator-entrypoint.ts",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--slice",
+        "em8",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup",
+        "--scratch-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch",
+        "--actor-user-id",
+        "em0-owner",
+        "--approved-by",
+        "em0-owner",
+        "--owner-decision-ref",
+        "owner-positive-chain-em8",
+        "--window-id",
+        "PCP-20261216034859-a5e9fb21",
+        "--window-started-at",
+        "2026-12-16T03:43:59.974Z",
+        "--window-ends-at",
+        "2026-12-16T09:48:59.974Z",
+        "--evidence-signing-key-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-operator-entrypoint.ts --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --slice em8 --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8 --backup-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup --scratch-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch --actor-user-id em0-owner --approved-by em0-owner --owner-decision-ref owner-positive-chain-em8 --window-id PCP-20261216034859-a5e9fb21 --window-started-at 2026-12-16T03:43:59.974Z --window-ends-at 2026-12-16T09:48:59.974Z --evidence-signing-key-file C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem",
+      "args": [
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--slice",
+        "em8",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup",
+        "--scratch-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch",
+        "--actor-user-id",
+        "em0-owner",
+        "--approved-by",
+        "em0-owner",
+        "--owner-decision-ref",
+        "owner-positive-chain-em8",
+        "--window-id",
+        "PCP-20261216034859-a5e9fb21",
+        "--window-started-at",
+        "2026-12-16T03:43:59.974Z",
+        "--window-ends-at",
+        "2026-12-16T09:48:59.974Z",
+        "--evidence-signing-key-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8",
+      "expectedSchemaAfter": 902,
+      "startedAt": "2026-12-16T03:53:10.122Z",
+      "schemaBefore": 902,
+      "verdict": "pass",
+      "durationMs": 124518,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 902,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\05-evidence-em8.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\05-evidence-em8.stderr.txt",
+      "stdoutSha256": "8d2ca7b024533559ef72c8f348c7990307b2a4ab2e9ebe5cb3c0b880129250ac",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "backupId": "864115e1-78f1-4a4c-ab7f-6f86742f890f",
+        "restoreDrillVerificationId": 3
+      },
+      "artifactHashes": {
+        "active_policy_rules_export.json": {
+          "sha256": "cc8f40ac496b2360d374074be2883d94a963c2a99f249e27f58c64251fe7dcc4",
+          "bytes": 2592,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\active_policy_rules_export.json"
+        },
+        "continuity_procedure.json": {
+          "sha256": "0d2c6ac65e3b753c55e5bcd742f2cbe12f2fed8519e85342ce7403534fba10f8",
+          "bytes": 2331,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\continuity_procedure.json"
+        },
+        "customer_credit_digit_preservation_certification.json": {
+          "sha256": "f0af470b0ea28d22773d1caf09d48e8912ade85c2f2a7052c989331b6d8560ed",
+          "bytes": 2197,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\customer_credit_digit_preservation_certification.json"
+        },
+        "customer_credit_export_review.json": {
+          "sha256": "47dc1f7f69028525054ed9e6da4b13f0903368776d0128d2fa896b715c986913",
+          "bytes": 2672,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\customer_credit_export_review.json"
+        },
+        "maintenance_window_attestation.json": {
+          "sha256": "2564083b549f8cc08ee48b63a71017591ddd03b90578b489fe85eaf168beef23",
+          "bytes": 2417,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\maintenance_window_attestation.json"
+        },
+        "owner_downtime_acceptance.json": {
+          "sha256": "950d99ad09424c1ddb7b92815cfb2a3e664d75490ffe8dcb885508d3973f75f3",
+          "bytes": 2387,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\owner_downtime_acceptance.json"
+        },
+        "pending_approvals_export.json": {
+          "sha256": "3bba5c9991aca1621758b9220f50a48d5fc2237ce0a008e616775549ef7703d1",
+          "bytes": 2590,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\pending_approvals_export.json"
+        },
+        "semantic_snapshot.json": {
+          "sha256": "ed062abecaefe339aa624244e08a0b3abd664f5ba2389b96a44dd9a01228fd2a",
+          "bytes": 5040,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\semantic_snapshot.json"
+        },
+        "serial_integration_lock.json": {
+          "sha256": "fec42885d01ae5e10b48b22039a128d2265d2ed9e964792f597a2ec5435b6830",
+          "bytes": 2433,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\serial_integration_lock.json"
+        },
+        "stopped_process_list.json": {
+          "sha256": "2ac129c0e2a5fbd7ffc2a6d6184367c84786582e036eb78fa3b8011485e1319f",
+          "bytes": 2588,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\stopped_process_list.json"
+        },
+        "two_process_writer_rehearsal.json": {
+          "sha256": "21529aa82860f8ffafdb0900b7adfdc8e0de616e6c740b3419e2ed497f521f73",
+          "bytes": 2284,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\two_process_writer_rehearsal.json"
+        }
+      }
+    },
+    {
+      "name": "em8-migrate",
+      "kind": "migration",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts",
+        "--step",
+        "em8-migrate",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "91f42f237dd17fe25af7cb141f2cba29b3c1ec3167b8d610b4558c61924d33ea",
+        "--mapping-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\em8-policy-mappings.json",
+        "--transition-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\em8-approval-transitions.json"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts --step em8-migrate --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8 --trusted-evidence-signing-key-fingerprint c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c --predecessor-hash 91f42f237dd17fe25af7cb141f2cba29b3c1ec3167b8d610b4558c61924d33ea --mapping-file C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\em8-policy-mappings.json --transition-file C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\em8-approval-transitions.json",
+      "args": [
+        "--step",
+        "em8-migrate",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "91f42f237dd17fe25af7cb141f2cba29b3c1ec3167b8d610b4558c61924d33ea",
+        "--mapping-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\em8-policy-mappings.json",
+        "--transition-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\em8-approval-transitions.json"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8",
+      "expectedSchemaAfter": 903,
+      "startedAt": "2026-12-16T03:55:14.672Z",
+      "schemaBefore": 902,
+      "verdict": "pass",
+      "durationMs": 541,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 903,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\06-em8-migrate.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\06-em8-migrate.stderr.txt",
+      "stdoutSha256": "0219c576db5e75c05869e39a446f74c56656004824f8f4d68a969bbf97caf6ce",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "step": "em8-migrate",
+        "schemaVersion": 903,
+        "reportHash": "73a7e18b9802d56a937f741cdf62dd9989310d9096ec900d5c045e7922febf89",
+        "reportStatus": "pass",
+        "foreignKeyCheckPassed": true,
+        "rejectedRows": 0
+      }
+    },
+    {
+      "name": "em9-control-ddl",
+      "kind": "migration",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts",
+        "--step",
+        "em9-control-ddl",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "73a7e18b9802d56a937f741cdf62dd9989310d9096ec900d5c045e7922febf89",
+        "--actor-user-id",
+        "em0-owner"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts --step em9-control-ddl --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8 --trusted-evidence-signing-key-fingerprint c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c --predecessor-hash 73a7e18b9802d56a937f741cdf62dd9989310d9096ec900d5c045e7922febf89 --actor-user-id em0-owner",
+      "args": [
+        "--step",
+        "em9-control-ddl",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "73a7e18b9802d56a937f741cdf62dd9989310d9096ec900d5c045e7922febf89",
+        "--actor-user-id",
+        "em0-owner"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8",
+      "expectedSchemaAfter": 904,
+      "startedAt": "2026-12-16T03:55:15.225Z",
+      "schemaBefore": 903,
+      "verdict": "pass",
+      "durationMs": 415,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 904,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\07-em9-control-ddl.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\07-em9-control-ddl.stderr.txt",
+      "stdoutSha256": "6ef933567ef04c7c948a4020ec9657e2473bf4dc3f066c83c29874cf008d8c9c",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "step": "em9-control-ddl",
+        "schemaVersion": 904,
+        "controlState": "em9-dormant-created"
+      }
+    },
+    {
+      "name": "evidence-em9",
+      "kind": "evidence",
+      "slice": "em9",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-operator-entrypoint.ts",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--slice",
+        "em9",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup",
+        "--scratch-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch",
+        "--actor-user-id",
+        "em0-owner",
+        "--approved-by",
+        "em0-owner",
+        "--owner-decision-ref",
+        "owner-positive-chain-em9",
+        "--window-id",
+        "PCP-20261216034859-a5e9fb21",
+        "--window-started-at",
+        "2026-12-16T03:43:59.974Z",
+        "--window-ends-at",
+        "2026-12-16T09:48:59.974Z",
+        "--evidence-signing-key-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem",
+        "--drill-command",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\exact-money-drill-adapter.mjs"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-operator-entrypoint.ts --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --slice em9 --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9 --backup-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup --scratch-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch --actor-user-id em0-owner --approved-by em0-owner --owner-decision-ref owner-positive-chain-em9 --window-id PCP-20261216034859-a5e9fb21 --window-started-at 2026-12-16T03:43:59.974Z --window-ends-at 2026-12-16T09:48:59.974Z --evidence-signing-key-file C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem --drill-command C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\exact-money-drill-adapter.mjs",
+      "args": [
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--slice",
+        "em9",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup",
+        "--scratch-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch",
+        "--actor-user-id",
+        "em0-owner",
+        "--approved-by",
+        "em0-owner",
+        "--owner-decision-ref",
+        "owner-positive-chain-em9",
+        "--window-id",
+        "PCP-20261216034859-a5e9fb21",
+        "--window-started-at",
+        "2026-12-16T03:43:59.974Z",
+        "--window-ends-at",
+        "2026-12-16T09:48:59.974Z",
+        "--evidence-signing-key-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem",
+        "--drill-command",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\exact-money-drill-adapter.mjs"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9",
+      "expectedSchemaAfter": 904,
+      "startedAt": "2026-12-16T03:55:15.651Z",
+      "schemaBefore": 904,
+      "verdict": "pass",
+      "durationMs": 142800,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 904,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\08-evidence-em9.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\08-evidence-em9.stderr.txt",
+      "stdoutSha256": "851ef72ba41a7026f66826c6671681602be21113fded0b3cd87dab096f9508f2",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "backupId": "2ecd7f71-c641-442d-bbe6-5ea4f6ea7421",
+        "restoreDrillVerificationId": 4
+      },
+      "artifactHashes": {
+        "continuity_procedure.json": {
+          "sha256": "18d5b79a277520abf7209eb93eb1d55aa24d88ebf3f762908e973c84b5e775dc",
+          "bytes": 2331,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\continuity_procedure.json"
+        },
+        "exact_money_drill_evidence_bundle.json": {
+          "sha256": "cbe2e17de8afa6db096938123c4db23b382f8946dd140083e6c875b271ce0bf8",
+          "bytes": 3160,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\exact_money_drill_evidence_bundle.json"
+        },
+        "maintenance_window_attestation.json": {
+          "sha256": "941acd0bf63d8a516928b7e8fc9247fc252f84033ce174424999975fa43e0d01",
+          "bytes": 2417,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\maintenance_window_attestation.json"
+        },
+        "owner_downtime_acceptance.json": {
+          "sha256": "718214ff6aea7682b36ba49603e0c9500cc4947160fc89a1f6e50dc25c5df17c",
+          "bytes": 2387,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\owner_downtime_acceptance.json"
+        },
+        "semantic_snapshot.json": {
+          "sha256": "a773d0d807f2cbf3d28380e37e0da4cf0c8482a68ef2e59561f16c5ee3738ea9",
+          "bytes": 5040,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\semantic_snapshot.json"
+        },
+        "serial_integration_lock.json": {
+          "sha256": "13343c34b8d6e579feb42e7f176a5a6c6cbe41afcdc77b38a1c5dd67f58ba3fc",
+          "bytes": 2433,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\serial_integration_lock.json"
+        },
+        "stopped_process_list.json": {
+          "sha256": "b46f772926e3fb93a8794ace930094982c369200fa8d6d18ac9b13029a01f945",
+          "bytes": 2588,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\stopped_process_list.json"
+        },
+        "two_process_writer_rehearsal.json": {
+          "sha256": "fdd357adfd1d19fed7e8a19a62f2415e4bec6f99f62df12c0a2edd8fbc9d7016",
+          "bytes": 2284,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\two_process_writer_rehearsal.json"
+        }
+      }
+    },
+    {
+      "name": "em9-activate",
+      "kind": "migration",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts",
+        "--step",
+        "em9-activate",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "73a7e18b9802d56a937f741cdf62dd9989310d9096ec900d5c045e7922febf89"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts --step em9-activate --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9 --trusted-evidence-signing-key-fingerprint c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c --predecessor-hash 73a7e18b9802d56a937f741cdf62dd9989310d9096ec900d5c045e7922febf89",
+      "args": [
+        "--step",
+        "em9-activate",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "73a7e18b9802d56a937f741cdf62dd9989310d9096ec900d5c045e7922febf89"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9",
+      "expectedSchemaAfter": 904,
+      "startedAt": "2026-12-16T03:57:38.483Z",
+      "schemaBefore": 904,
+      "verdict": "pass",
+      "durationMs": 527,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 904,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\09-em9-activate.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\09-em9-activate.stderr.txt",
+      "stdoutSha256": "d9bc69eb257bf06b05298e878b1a32403305fb142803dc933e59b130b9547d12",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "step": "em9-activate",
+        "schemaVersion": 904,
+        "activationReportHash": "5430f6fc216a5b9a15dd09c3add12d857647db9d7b3e74ddf2c2d38f2a2595ed",
+        "reportStatus": "active"
+      }
+    },
+    {
+      "name": "em10-control-ddl",
+      "kind": "migration",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts",
+        "--step",
+        "em10-control-ddl",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "5430f6fc216a5b9a15dd09c3add12d857647db9d7b3e74ddf2c2d38f2a2595ed",
+        "--actor-user-id",
+        "em0-owner"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts --step em10-control-ddl --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9 --trusted-evidence-signing-key-fingerprint c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c --predecessor-hash 5430f6fc216a5b9a15dd09c3add12d857647db9d7b3e74ddf2c2d38f2a2595ed --actor-user-id em0-owner",
+      "args": [
+        "--step",
+        "em10-control-ddl",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "5430f6fc216a5b9a15dd09c3add12d857647db9d7b3e74ddf2c2d38f2a2595ed",
+        "--actor-user-id",
+        "em0-owner"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9",
+      "expectedSchemaAfter": 905,
+      "startedAt": "2026-12-16T03:57:39.022Z",
+      "schemaBefore": 904,
+      "verdict": "pass",
+      "durationMs": 473,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 905,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\10-em10-control-ddl.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\10-em10-control-ddl.stderr.txt",
+      "stdoutSha256": "c71e232a38fe96096c0654cedb21d937ef036d5f4643b51d45ac435b3c68cc43",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "step": "em10-control-ddl",
+        "schemaVersion": 905,
+        "controlState": "em10-dormant-created"
+      }
+    },
+    {
+      "name": "evidence-em10",
+      "kind": "evidence",
+      "slice": "em10",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-operator-entrypoint.ts",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--slice",
+        "em10",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup",
+        "--scratch-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch",
+        "--actor-user-id",
+        "em0-owner",
+        "--approved-by",
+        "em0-owner",
+        "--owner-decision-ref",
+        "owner-positive-chain-em10",
+        "--window-id",
+        "PCP-20261216034859-a5e9fb21",
+        "--window-started-at",
+        "2026-12-16T03:43:59.974Z",
+        "--window-ends-at",
+        "2026-12-16T09:48:59.974Z",
+        "--evidence-signing-key-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem",
+        "--drill-command",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\exact-money-drill-adapter.mjs"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-operator-entrypoint.ts --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --slice em10 --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10 --backup-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup --scratch-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch --actor-user-id em0-owner --approved-by em0-owner --owner-decision-ref owner-positive-chain-em10 --window-id PCP-20261216034859-a5e9fb21 --window-started-at 2026-12-16T03:43:59.974Z --window-ends-at 2026-12-16T09:48:59.974Z --evidence-signing-key-file C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem --drill-command C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\exact-money-drill-adapter.mjs",
+      "args": [
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--slice",
+        "em10",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\backup",
+        "--scratch-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\scratch",
+        "--actor-user-id",
+        "em0-owner",
+        "--approved-by",
+        "em0-owner",
+        "--owner-decision-ref",
+        "owner-positive-chain-em10",
+        "--window-id",
+        "PCP-20261216034859-a5e9fb21",
+        "--window-started-at",
+        "2026-12-16T03:43:59.974Z",
+        "--window-ends-at",
+        "2026-12-16T09:48:59.974Z",
+        "--evidence-signing-key-file",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\proof-only-evidence-signing-key.pem",
+        "--drill-command",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\exact-money-drill-adapter.mjs"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10",
+      "expectedSchemaAfter": 905,
+      "startedAt": "2026-12-16T03:57:39.506Z",
+      "schemaBefore": 905,
+      "verdict": "pass",
+      "durationMs": 143934,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 905,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\11-evidence-em10.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\11-evidence-em10.stderr.txt",
+      "stdoutSha256": "03b00026a71a88cfa56c6ca2714566dfec918bda975fa45107f2e51d016bd15e",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "backupId": "8629e232-0baa-48b7-81b9-bfd6abff2d33",
+        "restoreDrillVerificationId": 5
+      },
+      "artifactHashes": {
+        "audit_export_archive.json": {
+          "sha256": "281d5be76b2859f436937608ec10945e0eef95e1a7710542525bcec5201383e9",
+          "bytes": 2590,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\audit_export_archive.json"
+        },
+        "continuity_procedure.json": {
+          "sha256": "2a8d61f1632bef4674dda2806dbf21a65babb254813a84f9fd1f603f7e513c1f",
+          "bytes": 2331,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\continuity_procedure.json"
+        },
+        "exact_money_drill_evidence_bundle.json": {
+          "sha256": "3c0db8afc0022e86a5f9133635ba5dfa249d88d1989d61a7835715d412515b3c",
+          "bytes": 3160,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\exact_money_drill_evidence_bundle.json"
+        },
+        "maintenance_window_attestation.json": {
+          "sha256": "58b7bc3dc6a8fd7f727b7d9b2e896f6f261efcba1f24536f59248bbaff9d60e6",
+          "bytes": 2418,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\maintenance_window_attestation.json"
+        },
+        "migration_report_archive.json": {
+          "sha256": "0c985081e9272e98b83115e6cf580668dc2a3f9423c238ed5d12e3d82401c7b2",
+          "bytes": 2592,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\migration_report_archive.json"
+        },
+        "no_supported_consumer_evidence.json": {
+          "sha256": "206950cb45ed92b193b4cf0374064c04ea4a99a8abdeafeeb8df9317269c069c",
+          "bytes": 2415,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\no_supported_consumer_evidence.json"
+        },
+        "owner_downtime_acceptance.json": {
+          "sha256": "7a4dbf6e59ccccff42633aca8c06fbbabf9f223580704533b797b54a01b820a6",
+          "bytes": 2388,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\owner_downtime_acceptance.json"
+        },
+        "owner_read_retirement_approval.json": {
+          "sha256": "028ceabd46b297795d61ca865b65b06dda04aa71a24bf642b11cb45d2a2296a1",
+          "bytes": 2166,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\owner_read_retirement_approval.json"
+        },
+        "semantic_snapshot.json": {
+          "sha256": "acdc27b86ec1bc8b6885393a45b4ca20fee334b091e661d305747aa6836407e6",
+          "bytes": 5040,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\semantic_snapshot.json"
+        },
+        "serial_integration_lock.json": {
+          "sha256": "8e8b5513e1d1ef1334a3b64ab1532472cb7851714343d5a4186fb613f10798a3",
+          "bytes": 2434,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\serial_integration_lock.json"
+        },
+        "stopped_process_list.json": {
+          "sha256": "0b6c8e616c43b2efdd721531a3dd5302abcf4b52595f3a8b971730e7d3655024",
+          "bytes": 2588,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\stopped_process_list.json"
+        },
+        "strict_static_guard_evidence.json": {
+          "sha256": "3b92eec59451ba07b49a43415a5757725444286f1ce14a4a2660a838ca322856",
+          "bytes": 4226,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\strict_static_guard_evidence.json"
+        },
+        "two_process_writer_rehearsal.json": {
+          "sha256": "dcdc77de7633a052ef22d541730244282837c47bfa840033c4dbd529e7475582",
+          "bytes": 2284,
+          "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\two_process_writer_rehearsal.json"
+        }
+      }
+    },
+    {
+      "name": "em10-retire",
+      "kind": "migration",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts",
+        "--step",
+        "em10-retire",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "5430f6fc216a5b9a15dd09c3add12d857647db9d7b3e74ddf2c2d38f2a2595ed"
+      ],
+      "commandText": "\"C:\\\\Program Files\\\\nodejs\\\\node.exe\" C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-runbook-final-amendme-47fb98637c0cbc25\\src\\db\\exact-money-production-migration.ts --step em10-retire --db C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite --artifact-root C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10 --trusted-evidence-signing-key-fingerprint c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c --predecessor-hash 5430f6fc216a5b9a15dd09c3add12d857647db9d7b3e74ddf2c2d38f2a2595ed",
+      "args": [
+        "--step",
+        "em10-retire",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\production.sqlite",
+        "--artifact-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10",
+        "--trusted-evidence-signing-key-fingerprint",
+        "c95756d4e0a7a227cbaf1bfd1472480a8444defb9a1a46471f569f628483591c",
+        "--predecessor-hash",
+        "5430f6fc216a5b9a15dd09c3add12d857647db9d7b3e74ddf2c2d38f2a2595ed"
+      ],
+      "artifactRoot": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10",
+      "expectedSchemaAfter": 905,
+      "startedAt": "2026-12-16T04:00:03.479Z",
+      "schemaBefore": 905,
+      "verdict": "pass",
+      "durationMs": 534,
+      "exit": 0,
+      "signal": null,
+      "schemaAfter": 905,
+      "stdoutFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\12-em10-retire.stdout.txt",
+      "stderrFile": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\12-em10-retire.stderr.txt",
+      "stdoutSha256": "9098306372969602fd42175ce00a8422daff8c494f5c4d91e35e3db8085c799d",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "output": {
+        "status": "pass",
+        "step": "em10-retire",
+        "schemaVersion": 905,
+        "reportHash": "95af5c0a565890a7e614d7a001b46124eaca19d0ba91773837f903c415adbc20",
+        "reportStatus": "pass",
+        "foreignKeyCheckPassed": true,
+        "rejectedRows": 0
+      }
+    }
+  ],
+  "artifactHashes": {
+    "em6": {
+      "continuity_procedure.json": {
+        "sha256": "f0541f1abbae5a685c3a5a244d905583641f97d92ffecd3dd4933884289f130f",
+        "bytes": 2330,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\continuity_procedure.json"
+      },
+      "maintenance_window_attestation.json": {
+        "sha256": "d3c7813b6d468ea0848098ade2e5c663994dc1ebdc307a678c7a64ebfe9081fa",
+        "bytes": 2416,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\maintenance_window_attestation.json"
+      },
+      "owner_downtime_acceptance.json": {
+        "sha256": "6eacb39a6a1661a0fe4d44cb5b5e8161945cbd45c88536ef4b56ef7c8d526234",
+        "bytes": 2386,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\owner_downtime_acceptance.json"
+      },
+      "semantic_snapshot.json": {
+        "sha256": "da8147e030c491a2e942db35065eb1e06f25f59d1f19a6c51c62291433050f0a",
+        "bytes": 5038,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\semantic_snapshot.json"
+      },
+      "serial_integration_lock.json": {
+        "sha256": "31a27130f82d645de4bad3ec11c91d6338e44e0e0b9bdbd1aabd981cc8f7f9d2",
+        "bytes": 2432,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\serial_integration_lock.json"
+      },
+      "stopped_process_list.json": {
+        "sha256": "d111f9536963617d334ff24bc4979ce7ddb1765f07ecfb5d24a24cc7f78be13d",
+        "bytes": 2590,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\stopped_process_list.json"
+      },
+      "two_process_writer_rehearsal.json": {
+        "sha256": "c0babd4a83f3a59e93bd752c04f6543746b1ce384149e7976756ed7a50bce48e",
+        "bytes": 2283,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em6\\two_process_writer_rehearsal.json"
+      }
+    },
+    "em7": {
+      "continuity_procedure.json": {
+        "sha256": "412b32e18ed8acb1e421683b6b7fa5ccfd7f0d8799e9595670b91c0e7506d3d1",
+        "bytes": 2331,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\continuity_procedure.json"
+      },
+      "maintenance_window_attestation.json": {
+        "sha256": "a860fc72677e7094f3566658c02f3af63d78a6376c6335083a2338a33346e0a2",
+        "bytes": 2417,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\maintenance_window_attestation.json"
+      },
+      "owner_downtime_acceptance.json": {
+        "sha256": "5d5799b24a4daef8bf3d12508e804750f3aa1d1097b5b9ee752e6b28c2226995",
+        "bytes": 2387,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\owner_downtime_acceptance.json"
+      },
+      "semantic_snapshot.json": {
+        "sha256": "066d272ad48709136eb28640916486767fc390c8f49de6b5c65476921f4a94f2",
+        "bytes": 5040,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\semantic_snapshot.json"
+      },
+      "serial_integration_lock.json": {
+        "sha256": "ec430ab1acf75f81f5bbb305dc0ab21dad4fe2ea60768b722f6f7571a18d8868",
+        "bytes": 2432,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\serial_integration_lock.json"
+      },
+      "stopped_process_list.json": {
+        "sha256": "0dada31fa3f90500bc4599cb342825a82689cbfdc6bce4efc89b5e74d2229b35",
+        "bytes": 2588,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\stopped_process_list.json"
+      },
+      "two_process_writer_rehearsal.json": {
+        "sha256": "f71bb6140be50a4fdb60578941bdc1b4edc9bfa4d31b34c87559705b07c5283b",
+        "bytes": 2284,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em7\\two_process_writer_rehearsal.json"
+      }
+    },
+    "em8": {
+      "active_policy_rules_export.json": {
+        "sha256": "cc8f40ac496b2360d374074be2883d94a963c2a99f249e27f58c64251fe7dcc4",
+        "bytes": 2592,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\active_policy_rules_export.json"
+      },
+      "continuity_procedure.json": {
+        "sha256": "0d2c6ac65e3b753c55e5bcd742f2cbe12f2fed8519e85342ce7403534fba10f8",
+        "bytes": 2331,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\continuity_procedure.json"
+      },
+      "customer_credit_digit_preservation_certification.json": {
+        "sha256": "f0af470b0ea28d22773d1caf09d48e8912ade85c2f2a7052c989331b6d8560ed",
+        "bytes": 2197,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\customer_credit_digit_preservation_certification.json"
+      },
+      "customer_credit_export_review.json": {
+        "sha256": "47dc1f7f69028525054ed9e6da4b13f0903368776d0128d2fa896b715c986913",
+        "bytes": 2672,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\customer_credit_export_review.json"
+      },
+      "maintenance_window_attestation.json": {
+        "sha256": "2564083b549f8cc08ee48b63a71017591ddd03b90578b489fe85eaf168beef23",
+        "bytes": 2417,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\maintenance_window_attestation.json"
+      },
+      "owner_downtime_acceptance.json": {
+        "sha256": "950d99ad09424c1ddb7b92815cfb2a3e664d75490ffe8dcb885508d3973f75f3",
+        "bytes": 2387,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\owner_downtime_acceptance.json"
+      },
+      "pending_approvals_export.json": {
+        "sha256": "3bba5c9991aca1621758b9220f50a48d5fc2237ce0a008e616775549ef7703d1",
+        "bytes": 2590,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\pending_approvals_export.json"
+      },
+      "semantic_snapshot.json": {
+        "sha256": "ed062abecaefe339aa624244e08a0b3abd664f5ba2389b96a44dd9a01228fd2a",
+        "bytes": 5040,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\semantic_snapshot.json"
+      },
+      "serial_integration_lock.json": {
+        "sha256": "fec42885d01ae5e10b48b22039a128d2265d2ed9e964792f597a2ec5435b6830",
+        "bytes": 2433,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\serial_integration_lock.json"
+      },
+      "stopped_process_list.json": {
+        "sha256": "2ac129c0e2a5fbd7ffc2a6d6184367c84786582e036eb78fa3b8011485e1319f",
+        "bytes": 2588,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\stopped_process_list.json"
+      },
+      "two_process_writer_rehearsal.json": {
+        "sha256": "21529aa82860f8ffafdb0900b7adfdc8e0de616e6c740b3419e2ed497f521f73",
+        "bytes": 2284,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em8\\two_process_writer_rehearsal.json"
+      }
+    },
+    "em9": {
+      "continuity_procedure.json": {
+        "sha256": "18d5b79a277520abf7209eb93eb1d55aa24d88ebf3f762908e973c84b5e775dc",
+        "bytes": 2331,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\continuity_procedure.json"
+      },
+      "exact_money_drill_evidence_bundle.json": {
+        "sha256": "cbe2e17de8afa6db096938123c4db23b382f8946dd140083e6c875b271ce0bf8",
+        "bytes": 3160,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\exact_money_drill_evidence_bundle.json"
+      },
+      "maintenance_window_attestation.json": {
+        "sha256": "941acd0bf63d8a516928b7e8fc9247fc252f84033ce174424999975fa43e0d01",
+        "bytes": 2417,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\maintenance_window_attestation.json"
+      },
+      "owner_downtime_acceptance.json": {
+        "sha256": "718214ff6aea7682b36ba49603e0c9500cc4947160fc89a1f6e50dc25c5df17c",
+        "bytes": 2387,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\owner_downtime_acceptance.json"
+      },
+      "semantic_snapshot.json": {
+        "sha256": "a773d0d807f2cbf3d28380e37e0da4cf0c8482a68ef2e59561f16c5ee3738ea9",
+        "bytes": 5040,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\semantic_snapshot.json"
+      },
+      "serial_integration_lock.json": {
+        "sha256": "13343c34b8d6e579feb42e7f176a5a6c6cbe41afcdc77b38a1c5dd67f58ba3fc",
+        "bytes": 2433,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\serial_integration_lock.json"
+      },
+      "stopped_process_list.json": {
+        "sha256": "b46f772926e3fb93a8794ace930094982c369200fa8d6d18ac9b13029a01f945",
+        "bytes": 2588,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\stopped_process_list.json"
+      },
+      "two_process_writer_rehearsal.json": {
+        "sha256": "fdd357adfd1d19fed7e8a19a62f2415e4bec6f99f62df12c0a2edd8fbc9d7016",
+        "bytes": 2284,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em9\\two_process_writer_rehearsal.json"
+      }
+    },
+    "em10": {
+      "audit_export_archive.json": {
+        "sha256": "281d5be76b2859f436937608ec10945e0eef95e1a7710542525bcec5201383e9",
+        "bytes": 2590,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\audit_export_archive.json"
+      },
+      "continuity_procedure.json": {
+        "sha256": "2a8d61f1632bef4674dda2806dbf21a65babb254813a84f9fd1f603f7e513c1f",
+        "bytes": 2331,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\continuity_procedure.json"
+      },
+      "exact_money_drill_evidence_bundle.json": {
+        "sha256": "3c0db8afc0022e86a5f9133635ba5dfa249d88d1989d61a7835715d412515b3c",
+        "bytes": 3160,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\exact_money_drill_evidence_bundle.json"
+      },
+      "maintenance_window_attestation.json": {
+        "sha256": "58b7bc3dc6a8fd7f727b7d9b2e896f6f261efcba1f24536f59248bbaff9d60e6",
+        "bytes": 2418,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\maintenance_window_attestation.json"
+      },
+      "migration_report_archive.json": {
+        "sha256": "0c985081e9272e98b83115e6cf580668dc2a3f9423c238ed5d12e3d82401c7b2",
+        "bytes": 2592,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\migration_report_archive.json"
+      },
+      "no_supported_consumer_evidence.json": {
+        "sha256": "206950cb45ed92b193b4cf0374064c04ea4a99a8abdeafeeb8df9317269c069c",
+        "bytes": 2415,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\no_supported_consumer_evidence.json"
+      },
+      "owner_downtime_acceptance.json": {
+        "sha256": "7a4dbf6e59ccccff42633aca8c06fbbabf9f223580704533b797b54a01b820a6",
+        "bytes": 2388,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\owner_downtime_acceptance.json"
+      },
+      "owner_read_retirement_approval.json": {
+        "sha256": "028ceabd46b297795d61ca865b65b06dda04aa71a24bf642b11cb45d2a2296a1",
+        "bytes": 2166,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\owner_read_retirement_approval.json"
+      },
+      "semantic_snapshot.json": {
+        "sha256": "acdc27b86ec1bc8b6885393a45b4ca20fee334b091e661d305747aa6836407e6",
+        "bytes": 5040,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\semantic_snapshot.json"
+      },
+      "serial_integration_lock.json": {
+        "sha256": "8e8b5513e1d1ef1334a3b64ab1532472cb7851714343d5a4186fb613f10798a3",
+        "bytes": 2434,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\serial_integration_lock.json"
+      },
+      "stopped_process_list.json": {
+        "sha256": "0b6c8e616c43b2efdd721531a3dd5302abcf4b52595f3a8b971730e7d3655024",
+        "bytes": 2588,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\stopped_process_list.json"
+      },
+      "strict_static_guard_evidence.json": {
+        "sha256": "3b92eec59451ba07b49a43415a5757725444286f1ce14a4a2660a838ca322856",
+        "bytes": 4226,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\strict_static_guard_evidence.json"
+      },
+      "two_process_writer_rehearsal.json": {
+        "sha256": "dcdc77de7633a052ef22d541730244282837c47bfa840033c4dbd529e7475582",
+        "bytes": 2284,
+        "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-762dc17-run1\\ops\\artifacts-em10\\two_process_writer_rehearsal.json"
+      }
+    }
+  },
+  "sliceVerdicts": {
+    "evidence-em6": "pass",
+    "em6-migrate": "pass",
+    "evidence-em7": "pass",
+    "em7-migrate": "pass",
+    "evidence-em8": "pass",
+    "em8-migrate": "pass",
+    "em9-control-ddl": "pass",
+    "evidence-em9": "pass",
+    "em9-activate": "pass",
+    "em10-control-ddl": "pass",
+    "evidence-em10": "pass",
+    "em10-retire": "pass"
+  },
+  "final": {
+    "pass": true,
+    "checks": {
+      "schemaIs905": true,
+      "retirementStatusIsRetired": true,
+      "retirementReportHashMatchesCli": true,
+      "migrationReportSlicesCoherent": true,
+      "migrationRejectedRowsZero": true,
+      "activationReportCountOne": true,
+      "retirementReportCountOne": true,
+      "integrityClean": true,
+      "foreignKeyClean": true,
+      "auditImmutableTriggersPresent": true,
+      "migrationEvidenceTriggersPresent": true,
+      "exactlyOneAuditAnchorPerEvidenceSlice": true,
+      "artifactHashesMatchAuditAnchors": true
+    },
+    "schema": 905,
+    "integrity": "ok",
+    "foreignKeyViolations": 0,
+    "retirement": {
+      "authority_key": "legacy_numeric_compatibility",
+      "status": "retired",
+      "retired_at": "2026-12-16T04:00:03.978Z",
+      "precondition_evidence_hash": "ca5afe6600ef96ea0bf232ea9f80e2ae2aaf1dd3df65cf1040b11636523b1da2",
+      "retirement_report_hash": "95af5c0a565890a7e614d7a001b46124eaca19d0ba91773837f903c415adbc20",
+      "actor": "em0-owner",
+      "process": "exact-money-production-migration-cli"
+    },
+    "migrationReports": [
+      {
+        "slice_id": "em6",
+        "schema_version_before": 25,
+        "schema_version_after": 901,
+        "row_count": 77,
+        "rejected_row_count": 0,
+        "report_hash": "51605fa7efaa796ddd45930217b4863d2ef0faff396c96ae89ca3a7af7f275c2",
+        "precondition_evidence_hash": "7c5b7430e16116bcd6f018cc83e56a723902d75699e7bc25f3c14ea2547348f1",
+        "actor": "em0-owner",
+        "process": "exact-money-production-migration-cli"
+      },
+      {
+        "slice_id": "em7",
+        "schema_version_before": 901,
+        "schema_version_after": 902,
+        "row_count": 21,
+        "rejected_row_count": 0,
+        "report_hash": "91f42f237dd17fe25af7cb141f2cba29b3c1ec3167b8d610b4558c61924d33ea",
+        "precondition_evidence_hash": "d275c1310540de5dddd230c560e0b145a3403312d4870f3a6c5583f55c122c9d",
+        "actor": "em0-owner",
+        "process": "exact-money-production-migration-cli"
+      },
+      {
+        "slice_id": "em8",
+        "schema_version_before": 902,
+        "schema_version_after": 903,
+        "row_count": 4,
+        "rejected_row_count": 0,
+        "report_hash": "73a7e18b9802d56a937f741cdf62dd9989310d9096ec900d5c045e7922febf89",
+        "precondition_evidence_hash": "7f0445e459e26ba393c5d541d37ce5c7539ec5dc7b0d1237c206d483eaf5c77a",
+        "actor": "em0-owner",
+        "process": "exact-money-production-migration-cli"
+      },
+      {
+        "slice_id": "em10",
+        "schema_version_before": 905,
+        "schema_version_after": 905,
+        "row_count": 30,
+        "rejected_row_count": 0,
+        "report_hash": "95af5c0a565890a7e614d7a001b46124eaca19d0ba91773837f903c415adbc20",
+        "precondition_evidence_hash": "ca5afe6600ef96ea0bf232ea9f80e2ae2aaf1dd3df65cf1040b11636523b1da2",
+        "actor": "em0-owner",
+        "process": "exact-money-production-migration-cli"
+      }
+    ],
+    "activationReports": [
+      {
+        "report_hash": "5430f6fc216a5b9a15dd09c3add12d857647db9d7b3e74ddf2c2d38f2a2595ed",
+        "em8_report_hash": "73a7e18b9802d56a937f741cdf62dd9989310d9096ec900d5c045e7922febf89",
+        "precondition_evidence_hash": "b78b30f27fd2d024e3f7776f4905f1f2d7c02d7860293473f430b77835047411",
+        "actor": "em0-owner",
+        "process": "exact-money-production-migration-cli"
+      }
+    ],
+    "retirementReports": [
+      {
+        "report_hash": "95af5c0a565890a7e614d7a001b46124eaca19d0ba91773837f903c415adbc20",
+        "em9_activation_report_hash": "5430f6fc216a5b9a15dd09c3add12d857647db9d7b3e74ddf2c2d38f2a2595ed",
+        "precondition_evidence_hash": "ca5afe6600ef96ea0bf232ea9f80e2ae2aaf1dd3df65cf1040b11636523b1da2",
+        "retired_object_hash": "fc3c210bc1dad69837194bfdbcef217bf515e7a449546fa99d165ee22df1f280",
+        "actor": "em0-owner",
+        "process": "exact-money-production-migration-cli"
+      }
+    ],
+    "auditAnchors": {
+      "em6": {
+        "auditEventId": 1,
+        "artifactHashes": {
+          "continuity_procedure.json": "f0541f1abbae5a685c3a5a244d905583641f97d92ffecd3dd4933884289f130f",
+          "maintenance_window_attestation.json": "d3c7813b6d468ea0848098ade2e5c663994dc1ebdc307a678c7a64ebfe9081fa",
+          "owner_downtime_acceptance.json": "6eacb39a6a1661a0fe4d44cb5b5e8161945cbd45c88536ef4b56ef7c8d526234",
+          "semantic_snapshot.json": "da8147e030c491a2e942db35065eb1e06f25f59d1f19a6c51c62291433050f0a",
+          "serial_integration_lock.json": "31a27130f82d645de4bad3ec11c91d6338e44e0e0b9bdbd1aabd981cc8f7f9d2",
+          "stopped_process_list.json": "d111f9536963617d334ff24bc4979ce7ddb1765f07ecfb5d24a24cc7f78be13d",
+          "two_process_writer_rehearsal.json": "c0babd4a83f3a59e93bd752c04f6543746b1ce384149e7976756ed7a50bce48e"
+        },
+        "backupId": "92c873fb-4443-4129-92bc-70a54a1a9ca3"
+      },
+      "em7": {
+        "auditEventId": 3,
+        "artifactHashes": {
+          "continuity_procedure.json": "412b32e18ed8acb1e421683b6b7fa5ccfd7f0d8799e9595670b91c0e7506d3d1",
+          "maintenance_window_attestation.json": "a860fc72677e7094f3566658c02f3af63d78a6376c6335083a2338a33346e0a2",
+          "owner_downtime_acceptance.json": "5d5799b24a4daef8bf3d12508e804750f3aa1d1097b5b9ee752e6b28c2226995",
+          "semantic_snapshot.json": "066d272ad48709136eb28640916486767fc390c8f49de6b5c65476921f4a94f2",
+          "serial_integration_lock.json": "ec430ab1acf75f81f5bbb305dc0ab21dad4fe2ea60768b722f6f7571a18d8868",
+          "stopped_process_list.json": "0dada31fa3f90500bc4599cb342825a82689cbfdc6bce4efc89b5e74d2229b35",
+          "two_process_writer_rehearsal.json": "f71bb6140be50a4fdb60578941bdc1b4edc9bfa4d31b34c87559705b07c5283b"
+        },
+        "backupId": "47edb8ad-c109-45fd-8d50-8d075e345573"
+      },
+      "em8": {
+        "auditEventId": 5,
+        "artifactHashes": {
+          "active_policy_rules_export.json": "cc8f40ac496b2360d374074be2883d94a963c2a99f249e27f58c64251fe7dcc4",
+          "continuity_procedure.json": "0d2c6ac65e3b753c55e5bcd742f2cbe12f2fed8519e85342ce7403534fba10f8",
+          "customer_credit_digit_preservation_certification.json": "f0af470b0ea28d22773d1caf09d48e8912ade85c2f2a7052c989331b6d8560ed",
+          "customer_credit_export_review.json": "47dc1f7f69028525054ed9e6da4b13f0903368776d0128d2fa896b715c986913",
+          "maintenance_window_attestation.json": "2564083b549f8cc08ee48b63a71017591ddd03b90578b489fe85eaf168beef23",
+          "owner_downtime_acceptance.json": "950d99ad09424c1ddb7b92815cfb2a3e664d75490ffe8dcb885508d3973f75f3",
+          "pending_approvals_export.json": "3bba5c9991aca1621758b9220f50a48d5fc2237ce0a008e616775549ef7703d1",
+          "semantic_snapshot.json": "ed062abecaefe339aa624244e08a0b3abd664f5ba2389b96a44dd9a01228fd2a",
+          "serial_integration_lock.json": "fec42885d01ae5e10b48b22039a128d2265d2ed9e964792f597a2ec5435b6830",
+          "stopped_process_list.json": "2ac129c0e2a5fbd7ffc2a6d6184367c84786582e036eb78fa3b8011485e1319f",
+          "two_process_writer_rehearsal.json": "21529aa82860f8ffafdb0900b7adfdc8e0de616e6c740b3419e2ed497f521f73"
+        },
+        "backupId": "864115e1-78f1-4a4c-ab7f-6f86742f890f"
+      },
+      "em9": {
+        "auditEventId": 7,
+        "artifactHashes": {
+          "continuity_procedure.json": "18d5b79a277520abf7209eb93eb1d55aa24d88ebf3f762908e973c84b5e775dc",
+          "exact_money_drill_evidence_bundle.json": "cbe2e17de8afa6db096938123c4db23b382f8946dd140083e6c875b271ce0bf8",
+          "maintenance_window_attestation.json": "941acd0bf63d8a516928b7e8fc9247fc252f84033ce174424999975fa43e0d01",
+          "owner_downtime_acceptance.json": "718214ff6aea7682b36ba49603e0c9500cc4947160fc89a1f6e50dc25c5df17c",
+          "semantic_snapshot.json": "a773d0d807f2cbf3d28380e37e0da4cf0c8482a68ef2e59561f16c5ee3738ea9",
+          "serial_integration_lock.json": "13343c34b8d6e579feb42e7f176a5a6c6cbe41afcdc77b38a1c5dd67f58ba3fc",
+          "stopped_process_list.json": "b46f772926e3fb93a8794ace930094982c369200fa8d6d18ac9b13029a01f945",
+          "two_process_writer_rehearsal.json": "fdd357adfd1d19fed7e8a19a62f2415e4bec6f99f62df12c0a2edd8fbc9d7016"
+        },
+        "backupId": "2ecd7f71-c641-442d-bbe6-5ea4f6ea7421"
+      },
+      "em10": {
+        "auditEventId": 9,
+        "artifactHashes": {
+          "audit_export_archive.json": "281d5be76b2859f436937608ec10945e0eef95e1a7710542525bcec5201383e9",
+          "continuity_procedure.json": "2a8d61f1632bef4674dda2806dbf21a65babb254813a84f9fd1f603f7e513c1f",
+          "exact_money_drill_evidence_bundle.json": "3c0db8afc0022e86a5f9133635ba5dfa249d88d1989d61a7835715d412515b3c",
+          "maintenance_window_attestation.json": "58b7bc3dc6a8fd7f727b7d9b2e896f6f261efcba1f24536f59248bbaff9d60e6",
+          "migration_report_archive.json": "0c985081e9272e98b83115e6cf580668dc2a3f9423c238ed5d12e3d82401c7b2",
+          "no_supported_consumer_evidence.json": "206950cb45ed92b193b4cf0374064c04ea4a99a8abdeafeeb8df9317269c069c",
+          "owner_downtime_acceptance.json": "7a4dbf6e59ccccff42633aca8c06fbbabf9f223580704533b797b54a01b820a6",
+          "owner_read_retirement_approval.json": "028ceabd46b297795d61ca865b65b06dda04aa71a24bf642b11cb45d2a2296a1",
+          "semantic_snapshot.json": "acdc27b86ec1bc8b6885393a45b4ca20fee334b091e661d305747aa6836407e6",
+          "serial_integration_lock.json": "8e8b5513e1d1ef1334a3b64ab1532472cb7851714343d5a4186fb613f10798a3",
+          "stopped_process_list.json": "0b6c8e616c43b2efdd721531a3dd5302abcf4b52595f3a8b971730e7d3655024",
+          "strict_static_guard_evidence.json": "3b92eec59451ba07b49a43415a5757725444286f1ce14a4a2660a838ca322856",
+          "two_process_writer_rehearsal.json": "dcdc77de7633a052ef22d541730244282837c47bfa840033c4dbd529e7475582"
+        },
+        "backupId": "8629e232-0baa-48b7-81b9-bfd6abff2d33"
+      }
+    },
+    "auditAnchorCounts": {
+      "em6": 1,
+      "em7": 1,
+      "em8": 1,
+      "em9": 1,
+      "em10": 1
+    },
+    "auditAnchorArtifactMatch": {
+      "em6": true,
+      "em7": true,
+      "em8": true,
+      "em9": true,
+      "em10": true
+    }
+  },
+  "finishedAt": "2026-12-16T04:00:04.051Z"
+}

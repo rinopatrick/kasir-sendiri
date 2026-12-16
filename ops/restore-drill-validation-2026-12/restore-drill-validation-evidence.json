@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "lane": "validate-restore-drill-full",
+  "generatedAt": "2026-12-16T05:16:41.724Z",
+  "repo": {
+    "branch": "x/validate-restore-drill-full",
+    "commit": "91336ed263989056d485e85c03b55eb8452ab389"
+  },
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "appVersion": "0.1.0"
+  },
+  "workRoot": "ephemeral-temp-workroot-not-preserved",
+  "phases": {
+    "ownerRestoreDrillScript": {
+      "command": "node scripts/drill/run-drills.ts --drill restore --work-dir <temp> --artifact ops/restore-drill-validation-2026-12/owner-restore-drill-artifact.json",
+      "exitCode": 0,
+      "durationMs": 3214.171,
+      "stdoutBytes": 0,
+      "stderrBytes": 0
+    },
+    "prepareProtectedSource": {
+      "durationMs": 488.571,
+      "operatorProvisioned": true,
+      "stockPurchaseMovement": true,
+      "externalAttachmentCoverage": "covered_by_owner_script_not_duplicated_in_controlled_server_fixture"
+    },
+    "createProtectedBackup": {
+      "durationMs": 141.335,
+      "backupId": "8b6f75aa-a072-4ffd-90da-d141fbb13e90",
+      "installationId": "8fb143a0-78e4-498a-bed4-9310dfa7b04b",
+      "schemaVersion": 25,
+      "snapshotBytes": 1761280
+    },
+    "verifyProtectedBackup": {
+      "durationMs": 38.449,
+      "result": "pass",
+      "payloadHashMatch": true,
+      "manifestHashMatch": true,
+      "signatureValid": true,
+      "catalogAnchorValid": true,
+      "artifactScanResult": null,
+      "reason": null
+    },
+    "protectedRestoreDrill": {
+      "durationMs": 96.593,
+      "serviceReportedDurationMs": 83,
+      "status": "pass",
+      "drillRunId": "bdr_fff916af-be44-4a69-a303-cfef8966fd59",
+      "backupId": "8b6f75aa-a072-4ffd-90da-d141fbb13e90",
+      "authenticityResult": "pass",
+      "scratchRestoreResult": "pass",
+      "integrityCheckResult": "pass",
+      "semanticSmokeResult": "pass",
+      "artifactScanResult": "pass",
+      "continuityEnforcementResult": "pass",
+      "appCompatibilityResult": "pass",
+      "schemaCompatibilityResult": "pass",
+      "installationMatchResult": "pass",
+      "manifestVersionProved": 2,
+      "packageFormatProved": true,
+      "destinationIsolationProved": true,
+      "negativeTamperResult": "pass",
+      "productionActivationAttempted": false,
+      "productionDataTouched": false,
+      "encryptionProved": true,
+      "plaintextSha256Match": true,
+      "failureReason": null
+    },
+    "materializeRestoreToSeparateLocation": {
+      "durationMs": 12.653,
+      "databasePathSeparated": true,
+      "databaseBytes": 1761280,
+      "databaseSha256": "1ef05e9c400dd9b9d1165bef739f0bb76de4124ed4845e75f5fcf1064893a146"
+    },
+    "bootServerFromRestoredData": {
+      "durationMs": 1153.202,
+      "serviceReportedStartupMs": 1109.918,
+      "port": 54373,
+      "status": "listening"
+    },
+    "loginRestoredOperator": {
+      "durationMs": 174.44,
+      "status": 200,
+      "userId": "usr_664b4b87-fdf3-4dcf-a80d-b4c0f7de1dbe",
+      "deviceId": "dev_0774e151-76ce-415f-8304-c8d609d36c64"
+    },
+    "smokeOpenDrawer": {
+      "durationMs": 9.047,
+      "status": 201,
+      "cashSessionId": 1
+    },
+    "smokeCreateSale": {
+      "durationMs": 59.791,
+      "status": 201,
+      "saleRef": "1/JL/UTM/1226",
+      "totalMinor": "1200000",
+      "totalTenderedMinor": "1200000",
+      "exactStatus": {
+        "totalMinor": "exact",
+        "totalTenderedMinor": "exact",
+        "totalFinancedMinor": "exact",
+        "changeMinor": "exact"
+      }
+    },
+    "smokeIdempotentSaleReplay": {
+      "durationMs": 36.74,
+      "status": 201,
+      "sameSaleRef": true,
+      "saleRef": "1/JL/UTM/1226"
+    },
+    "smokeCloseDrawer": {
+      "durationMs": 38.882,
+      "status": 201,
+      "cashSessionId": 1,
+      "expectedCashMinor": "11200000",
+      "countedCashMinor": "11200000",
+      "differenceMinor": "0"
+    },
+    "shutdownServer": {
+      "durationMs": 20.056,
+      "exitCode": null,
+      "signal": "SIGTERM"
+    }
+  },
+  "findings": [
+    {
+      "id": "RTO-MEASUREMENT-SPLIT",
+      "severity": "implementation-gap",
+      "summary": "Owner script validates restore end-to-end but does not expose separate wall-clock timings for create/verify/restore/boot/POS smoke; validation harness measured those phases externally without modifying frozen implementation."
+    },
+    {
+      "id": "PRODUCTION-RESTORE-NOT-ACTIVE",
+      "severity": "scope",
+      "summary": "All restore execution remained scratch/separate-location validation; productionActivationAttempted=false and productionDataTouched=false."
+    }
+  ],
+  "credentialPolicy": "validation credentials are ephemeral and intentionally not written to evidence",
+  "ownerDrill": {
+    "status": "pass",
+    "protectedDrillStatus": "pass",
+    "protectedDrillDurationMs": 154,
+    "semanticEquality": {
+      "comparedTables": 17,
+      "rowCountsMatch": true,
+      "tableChecksumsMatch": true,
+      "sourceChecksum": "3515be0a86bbd1d21554bf82459d61661f2188b0343dc9d39e551616a742b737",
+      "restoredChecksum": "3515be0a86bbd1d21554bf82459d61661f2188b0343dc9d39e551616a742b737",
+      "exactMinorValuesMatch": true,
+      "exactMinorProbes": [
+        {
+          "name": "saleTotalTenderedMinor",
+          "before": "10000000",
+          "after": "10000000",
+          "match": true
+        },
+        {
+          "name": "saleTotalFinancedMinor",
+          "before": "0",
+          "after": "0",
+          "match": true
+        },
+        {
+          "name": "saleChangeMinor",
+          "before": "0",
+          "after": "0",
+          "match": true
+        }
+      ],
+      "attachmentByteHashesMatch": true,
+      "databaseWideComparedTables": 111,
+      "databaseWideRowCountsMatch": true,
+      "databaseWideChecksumsMatch": true,
+      "databaseWideChecksum": "ad560443ef316675ac8cd51b3f46df6660bef63bc92fd3ad238e40a6df45c8d9",
+      "restoredDatabaseWideChecksum": "ad560443ef316675ac8cd51b3f46df6660bef63bc92fd3ad238e40a6df45c8d9",
+      "databaseWideRowCountMismatches": [],
+      "databaseWideChecksumMismatches": [],
+      "attachmentBlobs": [
+        {
+          "sha256": "069296c5189c20537cc4060d1705ac845bdfecc31baf1c0a7b8f4e998155a170",
+          "byteSize": 48,
+          "state": "quarantined",
+          "artifactPathPresent": true,
+          "artifactHash": "069296c5189c20537cc4060d1705ac845bdfecc31baf1c0a7b8f4e998155a170",
+          "hashMatchesManifest": true
+        },
+        {
+          "sha256": "4d880b957e2f3c366c4bf31b48f7fe98f9743e5c3951a364134324ff5246fd92",
+          "byteSize": 43,
+          "state": "active",
+          "artifactPathPresent": true,
+          "artifactHash": "4d880b957e2f3c366c4bf31b48f7fe98f9743e5c3951a364134324ff5246fd92",
+          "hashMatchesManifest": true
+        }
+      ]
+    },
+    "legacyForwardRestoreMatrix": [
+      {
+        "sourceSchemaVersion": 7,
+        "targetSchemaVersion": 25,
+        "status": "pass",
+        "durationMs": 179
+      },
+      {
+        "sourceSchemaVersion": 11,
+        "targetSchemaVersion": 25,
+        "status": "pass",
+        "durationMs": 183
+      },
+      {
+        "sourceSchemaVersion": 19,
+        "targetSchemaVersion": 25,
+        "status": "pass",
+        "durationMs": 143
+      },
+      {
+        "sourceSchemaVersion": 23,
+        "targetSchemaVersion": 25,
+        "status": "pass",
+        "durationMs": 268
+      }
+    ]
+  },
+  "postSmokeDatabase": {
+    "integrityCheck": "ok",
+    "saleDocuments": 1,
+    "paymentAllocations": 1,
+    "cashSessions": 1,
+    "smokeSalePresent": true
+  },
+  "rto": {
+    "definition": "serviceRestoreRtoMs = protected restore drill + separate-location materialization + server boot + restored operator login + drawer open + first successful POS sale. operationalRecoveryRtoMs adds idempotent replay and drawer close. fullValidationWallClockMs includes owner drill script, controlled source setup, backup create/verify, restore, boot, smoke, and shutdown.",
+    "serviceRestoreRtoMs": 1505.726,
+    "operationalRecoveryRtoMs": 1581.348,
+    "fullValidationWallClockMs": 5638
+  },
+  "status": "pass",
+  "temporaryWorkRootRemoved": true
+}

@@ -1,6 +1,19 @@
 # KasirSendiri Conveyor Resume Brief — 2026-12-09
 
-Dokumen ini memungkinkan SESI APAPUN (laptop baru, VPS, agent baru) melanjutkan conveyor tanpa konteks sesi sebelumnya. Ditulis sebelum owner pergi 20 jam.
+> **HISTORICAL SNAPSHOT 2026-12-09 — DO NOT USE FOR CURRENT RESUME.**
+>
+> Dokumen ini retired sebagai handoff point-in-time. State di bawah — hash `main`, schema, test count, wave kerja, browser signoff, dan versi Node VPS — tidak lagi merepresentasikan HEAD current.
+>
+> Untuk resume current, jangan mengikuti snapshot ini. Gunakan sumber berikut lalu verifikasi ulang terhadap `git status`, `git log`, dan `package.json` pada checkout aktual:
+>
+> - `docs/ops/exact-money-production-migration-runbook.md` untuk frozen implementation baseline dan production migration gate;
+> - `docs/ops/owner-execution-playbook.md` untuk urutan operasional owner current;
+> - `docs/reviews/README.md` untuk lifecycle adversarial review current;
+> - `conveyor-status.md` untuk living conveyor log bila conveyor masih dipakai.
+>
+> Konten setelah banner ini dipertahankan hanya sebagai evidence historis. Jangan menjalankan instruksi VPS/Node/wave di bawah tanpa revalidasi eksplisit terhadap HEAD.
+
+Dokumen historis ini awalnya memungkinkan SESI APAPUN (laptop baru, VPS, agent baru) melanjutkan conveyor tanpa konteks sesi sebelumnya. Ditulis sebelum owner pergi 20 jam.
 
 ## State terkini
 

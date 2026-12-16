@@ -1,479 +1,530 @@
 # Audit Pertumbuhan Data dan Strategi Retensi — 2026-12
 
-Lane: `audit-data-retention-growth`
-Sifat: **read-only terhadap kode produksi**. Dokumen ini berisi analisis dan rekomendasi saja; tidak ada implementasi retensi, penghapusan data, atau perubahan schema yang dilakukan lane ini.
+Lane: `audit-data-retention-growth-r2`
+Sifat: **read-only terhadap kode produksi**. Dokumen ini merevisi audit round-1 di file yang sama berdasarkan schema current `user_version=25`; tidak ada implementasi retensi, penghapusan data, atau perubahan schema yang dilakukan lane ini.
 
 ## Ringkasan eksekutif
 
-1. **Database inti tumbuh sekitar 2,8–3,7 KB per penjualan** tergantung apakah audit production nyata dihitung. Pada harness 100k→200k sales, snapshot vacuumed SQLite tumbuh 280,6 MB per 100k sales (~2.806 byte/sale). Tambahan audit production minimum satu event per sale menambah ~601 byte/sale terukur, sehingga model operasional yang lebih realistis adalah ~3,4–3,7 KB/sale sebelum metadata attachment.
-2. **Ukuran database 5 tahun masih orde 1–4 GiB**, bukan puluhan GB, untuk toko kecil-menengah. Pada skenario dasar 300 sales/hari × 330 hari/tahun, proyeksi database 5 tahun adalah ~1,67 GiB termasuk audit minimal dan metadata attachment ringan. Masalah utama bukan kapasitas database inti.
-3. **Masalah retensi terbesar adalah amplifikasi backup dan bytes attachment eksternal.** Setiap protected backup package memuat plaintext snapshot **dan** encrypted payload, sehingga satu package ≈2× ukuran snapshot. Pada skenario dasar tahun 5, satu package ~3,34 GiB; menyimpan 23 package sekaligus (7 daily + 4 weekly + 12 monthly, upper bound pada ukuran akhir) dapat mencapai ~77 GiB. Attachment eksternal pada asumsi 10% sales punya foto 250 KB sudah ~11,5 GiB sebelum redundancy backup.
-4. **Degradasi critical path tidak akan diselesaikan oleh retensi data.** Bukti query plan menunjukkan checkout exact-stock memakai view `movement_stock_exact` yang **full-scan `movements` dua kali per pembacaan stok**; fraud scan membaca seluruh fact tables ke memory; audit write melakukan `MAX(occurred_at)` yang scan index seluruh audit history. Ini masalah arsitektur akses data, bukan masalah yang aman diperbaiki dengan menghapus immutable evidence.
-5. **Restore drill masih feasible tetapi window-nya menyempit.** Pada 200k sales / snapshot 549 MiB: backup create 7,20 s, verify 0,82 s, protected restore drill 25,52 s. Ekstrapolasi linear kasar: database/snapshot 3 GiB membutuhkan create ~34 s dan drill ~143 s. Masih feasible untuk maintenance window malam, tetapi tidak untuk operasi ad-hoc siang hari.
-6. **Immutable evidence tidak boleh diarsipkan dengan DELETE.** 113 trigger database menegakkan no-update/no-delete pada journal, movements, sale/payment documents, audit events, fraud evidence/findings, attachment metadata/events, opname, returns, receivables, dan backup custody evidence. Kandidat retensi yang aman dalam desain sekarang terutama **backup package superseded**, karena modul `src/backup/retention.ts` sudah menulis terminal custody evidence sebelum menghapus satu package utuh. Retensi row-level database inti memerlukan spec/migration baru; jangan dilakukan ad-hoc.
+1. **Database inti tetap tumbuh sekitar 2,8 KB per sale pada harness direct-seed, sebelum metadata production-only seperti audit dan posting-requests.** Pengukuran baru pada schema v25 untuk dataset deterministik 100.000 sales menghasilkan file live 310.964.224 byte (~296,5 MiB) dan snapshot vacuumed 297.734.144 byte (~283,9 MiB). Slope linear round-1 dari 100k→200k sales (~2.806 byte/sale) masih konsisten dengan distribusi byte/row current.
+2. **Audit production menambah ±676 byte/event, bukan angka nol seperti harness mentah.** Dengan asumsi perencanaan 1,5 audit event/sale, metadata posting-request production, dan metadata attachment ringan, model operasional adalah sekitar **4,84 KB/sale**. Pada skenario dasar 300 sales/hari × 330 hari/tahun, realistic DB 5 tahun adalah **±2,25 GiB**; high scenario 600 sales/hari mencapai **±4,47 GiB** dalam 5 tahun.
+3. **Database inti tidak melampaui 5 GB dalam horizon 5 tahun untuk volume toko yang realistis.** Central estimate base scenario menembus 1 GiB sekitar tahun **2,2**, 5 GiB sekitar tahun **11,2**, dan 10 GiB sekitar tahun **22,4**. Pada high scenario waktunya kira-kira setengahnya. Kesimpulan kapasitas: SQLite masih feasible, tetapi backup/artifact working set jauh lebih besar daripada live DB.
+4. **Risiko storage terbesar bukan row database inti.** Protected backup package memuat plaintext snapshot dan encrypted payload, sehingga database-only package ≈2× realistic DB. Upper bound 23 package rotasi pada akhir tahun-5 base adalah sekitar **103 GiB**. Attachment external bytes pada skenario 10% sales × 250 KB mencapai **11,53 GiB** dalam 5 tahun base, dan saat ini **tidak masuk backup production** karena API/CLI production tidak memasang artifact provider.
+5. **Audit/evidence memang tumbuh tak terbatas, tetapi itu konsekuensi desain tamper-evidence.** Schema v25 memiliki 111 user tables dan 124 trigger; 51 tabel memiliki kombinasi trigger update-restricting dan delete-blocking, dengan tingkat immutability berbeda per domain. `audit_events`, fraud evidence/findings/reviews, movement/journal/sale/payment/receivable/opname/return facts tidak boleh dihapus in-place. Retensi row-level ad-hoc bukan opsi aman.
+6. **Klaim round-1 tentang exact-stock full-scan sudah stale dan dikoreksi.** `movement_stock_exact` masih ada sebagai compatibility/audit view, tetapi checkout current memakai `exactStockUnitsAt` di `src/stock-exact.ts` dengan dua signed branch `(from_loc, qty_scaled<0)` dan `(to_loc, qty_scaled>0)`; keduanya memakai index movement per item/lokasi. Bottleneck write-path yang tersisa adalah audit-write linear dan cost evidence per item, bukan full-scan global exact stock.
+7. **Fraud scan tetap scaling blocker utama.** Pada schema v25 dataset 100k sales, satu manual scan memakan **8,86 s** dan heap-used naik **±535,7 MB** setelah return, karena `readFacts` tetap membaca seluruh fact tables termasuk semua audit events. Checkpoint highwater disimpan tetapi tidak digunakan untuk membatasi input scan. Ini adalah masalah arsitektur akses data, bukan alasan menghapus evidence.
+8. **Retensi backup kini sudah punya CLI rotation, tetapi masih terbatas.** `backup retention` ada di `src/backup/cli.ts` dan policy default-nya interval 48 jam + 7 daily + 4 weekly + 12 monthly. Namun protected off-device copy/export masih retired/not activated, `backup.retention_hold` masih `reserved-future`, dan kind `pre_update`/`pre_restore`/drill evidence tidak pernah dipruning otomatis.
 
-Rekomendasi tertinggi: **pertahankan semua immutable evidence di database live; kendalikan biaya melalui retensi backup package, kebijakan bytes attachment eksternal, dan perbaikan akses data**. Jangan memulai dengan purge data operasional.
+Rekomendasi tertinggi tidak berubah: **pertahankan immutable evidence di live DB; kendalikan biaya melalui backup-package lifecycle, rancang lifecycle attachment external bytes, dan perbaiki fraud/audit data access**. Jangan memulai dengan purge data operasional.
 
-## 1. Metode, sumber bukti, dan batasan
+## 1. Metode, evidence, dan batasan
 
-### 1.1 Harness dan probe yang dipakai
+### 1.1 Pengukuran round-2 yang baru
 
-- Harness existing `scripts/scale/rehearse-production-scale.ts`, profile production-scale: 10.000 items, 500 customers, 3 locations, 100k sales/120 hari.
-- Copy database scale lama: `scale-rehearsal.sqlite`, 100k sales, file database 308.588.544 bytes (~294,3 MiB), schema backup manifest v23.
-- Probe lane tambahan 200k sales/240 hari pada schema migration current (`user_version=24`): file database 601.481.216 bytes (~573,5 MiB).
-- `dbstat` dipakai untuk ukuran table+index pada database 100k.
-- Probe sintetis direct-insert dipakai untuk mengukur marginal storage `audit_events`, fraud findings, dan attachment metadata karena seed harness bypass service layer.
-- Probe operabilitas memakai copy database, bukan database asli.
+Lane ini membuat database baru dari harness production-scale pada schema current:
 
-### 1.2 Batasan penting
+- schema: `PRAGMA user_version = 25`;
+- profile: seed `20260331`, 10.000 items, 500 customers, 3 locations, 100.000 sales selama 120 hari, credit sale setiap sale ke-12, 3 opname sessions × 50 lines, 1.000 transfer pairs;
+- dataset digest: `6915223926dbc9239b366611aa09736fe713cd76dd087d090d50cdf72ea49254`;
+- file live: **310.964.224 byte**; `VACUUM INTO` snapshot: **297.734.144 byte**;
+- `page_size=4096`, `page_count=75.919`, `freelist_count=0`, `quick_check=ok`;
+- count utama: 100.000 sale documents, 173.895 movements, 105.153 journal entries, 523.793 journal lines, 141.745 fraud sale-line evidence rows, 100.000 payment allocations, 8.333 receivable documents, 5.000 receivable payment documents.
 
-1. **Seed bypass service layer.** Akibatnya harness 100k hanya punya 31 `audit_events` dan tidak punya attachments/fraud findings production-like. Angka audit/attachment/findings adalah model marginal terukur, bukan telemetry production.
-2. **Schema state tidak identik.** Database 100k lama adalah schema v23; probe 200k memakai schema v24 termasuk `receivable_outstanding_projection`. Endpoint piutang 100k-v23 vs 200k-v24 tidak apple-to-apple.
-3. **Exact-only runtime tetap tidak terukur.** Temuan P0 lane scale-revalidation masih berlaku: migrasi exact-only gagal pada database besar karena `canonicalJson` breadth 500. Pengukuran ini menggambarkan runtime dual-write/compatibility, bukan exact-only final.
-4. **Timing adalah single-machine Windows loopback.** Berguna untuk orde besaran dan scaling shape, bukan SLA hardware minimum.
-5. Asumsi attachment eksternal sangat sensitif terhadap perilaku pengguna. Tidak ada data production nyata; skenario harus diperlakukan sebagai model kapasitas.
+Pengukuran tambahan pada copy database v25:
 
-## 2. Model pertumbuhan database
+| probe | hasil current |
+|---|---:|
+| insert 1.000 audit events production-like melalui `writeAuditEvent` | **675,84 byte/row** termasuk table+index |
+| `SELECT MAX(occurred_at)` pada ±100k audit rows | p50 **25,92 ms** |
+| satu `writeAuditEvent` pada ±100k audit rows | p50 **32,66 ms** |
+| satu manual `runFraudScan` pada 100k sales | **8.863 ms**, RSS delta **646,99 MB**, heap-used delta **535,72 MB** |
+| direct probe `posting_requests` sale-line/document realistic | **229,38 byte/line-row** dan **507,49 byte/document-row** ⇒ **±832,62 byte/sale** pada 1,417 lines/sale |
+| findings yang ter-insert pada scan tersebut | 6 findings; repeat findings tetap deduplicated |
 
-### 2.1 Pengukuran aktual 100k sales (table + index)
+### 1.2 Evidence round-1 yang masih dipakai
 
-Database file: 308.588.544 bytes; page size 4.096; page count 75.339; freelist 0.
-
-| object utama | rows | table+index | byte/sale harness | share file |
-|---|---:|---:|---:|---:|
-| `accounting_journal_lines` | 523.814 | 114,33 MiB | 1.198,8 | 38,8% |
-| `accounting_journal_entries` | 105.161 | 58,14 MiB | 609,6 | 19,8% |
-| `movements` | 173.906 | 53,70 MiB | 563,1 | 18,2% |
-| `sale_documents` | 100.002 | 21,82 MiB | 228,8 | 7,4% |
-| `payment_allocations` | 100.003 | 15,42 MiB | 161,7 | 5,2% |
-| `fraud_sale_line_evidence` | 141.747 | 9,74 MiB | 102,2 | 3,3% |
-| `fraud_sale_payment_evidence` | 100.003 | 6,27 MiB | 65,8 | 2,1% |
-
-Tujuh object itu mewakili ~95% file. Tiga besar — journal lines, journal entries, movements — adalah ~76% file. Karena itu retensi row-level yang menyasar tabel kecil tidak akan menyelesaikan growth database. Catatan: row counts pada tabel ini diambil setelah write-rehearsal kecil harness (mis. dua sale tambahan), sehingga byte/sale adalah rata-rata operasional yang dibulatkan per 100k sales seed, bukan marginal exact per satu sale.
-
-### 2.2 Scaling linear 100k → 200k sales
-
-| metrik | 100k sales | 200k sales | delta per 100k tambahan |
-|---|---:|---:|---:|
-| database file bytes | 308.588.544 (~294,3 MiB) | 601.481.216 (~573,5 MiB) | 292.892.672 (~279,4 MiB) |
-| backup snapshot bytes (`VACUUM INTO`) | 295.608.320 (~281,9 MiB) | 576.245.760 (~549,5 MiB) | 280.637.440 (~267,6 MiB) |
-| rows sale documents | 100.000 | 200.000 | 100.000 |
-| rows movements | 173.895 | 317.940 | 144.045 |
-| rows journal entries | 105.153 | 210.303 | 105.150 |
-| rows journal lines | 523.793 | 1.017.883 | 494.090 |
-
-Model snapshot baseline:
+Round-1 mengukur scaling linear 100k→200k sales:
 
 ```text
 snapshot_bytes ≈ 14.970.880 + sales × 2.806,4
 ```
 
-`VACUUM INTO` penting: backup production tidak menyalin file database mentah; ia membuat snapshot vacuumed. Karena itu file live dapat lebih besar dari snapshot walau freelist nol.
+Setelah schema v25 diukur, fixed overhead schema/config naik sekitar 2,0 MiB. Model yang dipakai dokumen ini adalah versi anchored-current:
 
-### 2.3 Marginal storage untuk audit, fraud findings, attachment metadata
+```text
+core_snapshot_bytes ≈ 17.094.144 + sales × 2.806,4
+```
 
-Probe sintetis pada copy database 100k:
+Karena perbedaan fixed overhead hanya ±0,7% pada 100k sales dan slope per-sale mendominasi proyeksi multi-year, evidence round-1 tetap berguna sebagai slope. Angka v25 current menggantikan baseline absolut.
 
-| object | shape probe | marginal terukur |
-|---|---|---:|
-| `audit_events` | 100.000 events payload sale-posted realistic | **600,6 byte/row** termasuk index |
-| `fraud_findings` | 1.000 findings | 491,5 byte/finding |
-| `fraud_finding_sources` | 3.000 sources | 203,4 byte/source |
-| `fraud_finding_reviews` | 1.000 reviews | 135,2 byte/review |
-| `attachment_blobs` | 10.000 blobs | 421,1 byte/row |
-| `attachments` | 10.000 attachments | 423,1 byte/row |
-| `attachment_links` | 10.000 links | 330,1 byte/row |
-| `attachment_events` | 20.000 events | 328,1 byte/row |
+### 1.3 Batasan penting
 
-Untuk satu attachment dengan satu blob, satu metadata row, satu link, dan dua events, metadata SQLite ≈ **1.830 byte/attachment**. Itu kecil dibanding bytes file eksternal; pada asumsi rata-rata 250 KB/file, satu attachment eksternal ~140× lebih besar dari metadata database-nya.
+1. **Harness bypass service layer** untuk sebagian besar sales. Karena itu harness hanya memiliki sedikit audit events, nol `posting_requests`, dan tidak mereproduksi semua audit production, fraud findings, attachments, return/refund, dan reminder traffic. Byte/row tabel fact aktual tetap terukur; rate operasional adalah model eksplisit.
+2. **Audit rate 1,5 event/sale adalah planning assumption**, bukan telemetry production. Lower bound write-critical adalah sekitar 1,08 event/sale bila 1/12 sales adalah credit sale; sensitive reads, login/logout, drawer operations, approvals, returns, backup, dan attachment access dapat menaikkan rate. Sensitivitas threshold dihitung pada 1,1–2,0 event/sale.
+3. **Attachment distribution adalah skenario**, bukan pengukuran: 10% sales memiliki satu attachment rata-rata 250 KB. Kamera/resolusi nyata dapat mengubah total beberapa kali lipat.
+4. **Fraud scan memory adalah delta sesudah return**, bukan peak exact, karena scan sinkron menghalangi sampling event-loop. Peak dapat lebih tinggi.
+5. **Pengukuran dilakukan pada Windows single-machine loopback** dan copy database. Berguna untuk orde besaran serta scaling shape, bukan SLA hardware.
+6. Exact-only retirement/migration dapat mengubah byte/row di masa depan bila kolom legacy REAL benar-benar retired. Dokumen ini mengukur **schema production current v25 dual-write/compatibility**, bukan post-retirement hypothetical.
 
-Audit production minimum yang wajar dimodelkan adalah satu `sale.document.posted` per sale. Aktivitas lain — login, drawer close, void/return, approval, read sensitif, backup, attachment read — menambah lagi. Dokumen ini memakai 1 event/sale sebagai lower bound, bukan estimasi lengkap.
+## 2. Byte-per-row aktual schema v25
 
-### 2.4 Asumsi transaksi dan proyeksi 1/3/5 tahun
+### 2.1 Object dominan pada 100k sales
 
-Asumsi operasional yang didokumentasikan:
+`dbstat` current, termasuk index implicit `sqlite_autoindex_*`:
 
-- Toko buka **330 hari/tahun**.
-- Skenario small: **150 sales/hari** = 49.500 sales/tahun.
-- Skenario base small-medium sibuk: **300 sales/hari** = 99.000 sales/tahun.
-- Skenario high stress: **600 sales/hari** = 198.000 sales/tahun. Harness 833 sales/hari adalah stress profile 120 hari, bukan asumsi tahunan.
-- Snapshot baseline memakai model vacuumed di §2.2.
-- Realistic DB menambah 601 byte/sale audit minimal + metadata attachment untuk 10% sales.
-- External attachment bytes memakai 10% sales × 250 KB/file. Ini skenario, bukan pengukuran.
+| object | rows | table+index bytes | byte/row non-zero | share file live |
+|---|---:|---:|---:|---:|
+| `accounting_journal_lines` | 523.793 | 119.877.632 | 228,9 | 38,6% |
+| `accounting_journal_entries` | 105.153 | 60.952.576 | 579,7 | 19,6% |
+| `movements` | 173.895 | 56.299.520 | 323,8 | 18,1% |
+| `sale_documents` | 100.000 | 22.876.160 | 228,8 | 7,4% |
+| `payment_allocations` | 100.000 | 16.166.912 | 161,7 | 5,2% |
+| `fraud_sale_line_evidence` | 141.745 | 10.215.424 | 72,1 | 3,3% |
+| `fraud_sale_payment_evidence` | 100.000 | 6.578.176 | 65,8 | 2,1% |
+| `receivable_documents` | 8.333 | 5.451.776 | 654,2 | 1,8% |
+| `receivable_payment_documents` | 5.000 | 2.887.680 | 577,5 | 0,9% |
+| `stock_balance_projection` | 30.000 | 2.174.976 | 72,5 | 0,7% |
 
-| skenario | horizon | sales | core DB no-audit | realistic DB | satu backup package ≈2× realistic DB | external attachment bytes |
+Tiga besar — journal lines, journal entries, movements — menyumbang sekitar **76%** file live. Tujuh object pertama menyumbang sekitar **94%**. Karena itu purge tabel kecil tidak berarti terhadap kapasitas, tetapi tetap dapat merusak evidence chain. Tabel lengkap seluruh 111 user tables ada di appendix A. Perbedaan penting dari draft awal probe: index implicit SQLite dihitung; tanpa itu total `dbstat` under-report ±50 MB.
+
+### 2.2 Marginal metadata yang tidak muncul natural di harness
+
+| object | marginal terukur | catatan |
+|---|---:|---|
+| `audit_events` | **675,84 byte/event** | round-2 v25, payload sale-posted production-like termasuk hash payload dan index |
+| `posting_requests` | **±832,62 byte/sale** | round-2 v25: 507,49 byte/document row + 1,41745 × 229,38 byte/line row; harness direct-seed tidak memuat rows ini |
+| `fraud_findings` | ±491,5 byte/finding | probe round-1; schema finding inti tidak berubah material |
+| `fraud_finding_sources` | ±203,4 byte/source | round-1; biasanya 1–3 sources/finding |
+| `fraud_finding_reviews` | >135,2 byte/review round-1 | schema v25 menambah `audit_event_id` NOT NULL dan lineage/quarantine; delta kecil tetapi belum diukur ulang |
+| metadata attachment lengkap | ±1.830 byte/attachment | 1 blob + 1 attachment + 1 link + 2 events; round-1 |
+| external attachment bytes | skenario 250.000 byte/file | ±137× metadata SQLite per file |
+
+`fraud_finding_reviews_quarantine` baru di v25. Ia bukan jalur normal, tetapi tumbuh bila lineage review tidak dapat direkonsiliasi saat migration; volumenya tidak material dibanding sales facts.
+
+## 3. Model volume operasional dan proyeksi 1/3/5 tahun
+
+### 3.1 Asumsi volume realistis
+
+| dimensi | asumsi dasar | alasan/anchor |
+|---|---:|---|
+| hari operasi | 330 hari/tahun | toko kecil umumnya tidak 365 hari penuh |
+| sales small/base/high | 150 / 300 / 600 per hari | base small-medium sibuk; high stress untuk kapasitas |
+| credit sale | 1 dari 12 sales | sama dengan harness; sekitar 8,3% sales |
+| item/payment lines | mengikuti harness | 1,417 sale-line movements dan 1 payment allocation per sale rata-rata |
+| transfer stock | sekitar 1% dari sales volume | harness: 1.000 transfer pairs untuk 100k sales/120 hari |
+| opname | bulanan per lokasi atau setara harness | harness: 3 sessions × 50 lines/120 hari; kecil dibanding sales |
+| audit events | central 1,5/sale; sensitivitas 1,1–2,0 | 1 sale audit minimum + credit/security/admin/read-sensitive noise |
+| fraud scan | manual/periodic, bukan continuous | scheduler exported tetapi tidak ditemukan dipasang di production `src`; defaultnya 60 detik bila suatu hari dipasang |
+| fraud findings | 10–100 unique findings/tahun | sangat tergantung threshold dan anomaly; dedup mencegah repeat finding identik |
+| attachment | 10% sales × 1 file × 250 KB | skenario kapasitas, bukan telemetry |
+
+Coefficient 2.806 byte/sale sudah memuat campuran sales, transfer, opname, accounting journal, fraud sale evidence, dan piutang pada proporsi harness. Opname/transfer pada tingkat realistis tidak di-double-count.
+
+### 3.2 Formula realistic database
+
+```text
+realistic_db_bytes ≈
+  17.094.144
+  + sales × 2.806,4                 ; core operational + accounting facts
+  + sales × audit_rate × 675,84     ; audit events production-like
+  + sales × 832,62                  ; posting_requests: document + sale-line idempotency rows
+  + sales × 0,10 × 1.830            ; metadata attachment untuk 10% sales
+```
+
+Central `audit_rate=1,5` menghasilkan slope sekitar **4.836 byte/sale**. Audit sensitive read yang ramai dapat membuat rate lebih tinggi.
+
+### 3.3 Proyeksi database dan attachment
+
+| skenario | horizon | sales | core DB no-audit | realistic DB central | satu database-only backup package ≈2× realistic DB | external attachment bytes |
 |---|---:|---:|---:|---:|---:|---:|
-| small | 1 tahun | 49.500 | 146,8 MiB | 183,8 MiB | 367,5 MiB | 1,15 GiB |
-| small | 3 tahun | 148.500 | 411,7 MiB | 522,7 MiB | 1,02 GiB | 3,46 GiB |
-| small | 5 tahun | 247.500 | 676,7 MiB | 861,6 MiB | 1,68 GiB | 5,76 GiB |
-| base | 1 tahun | 99.000 | 279,2 MiB | 353,2 MiB | 706,4 MiB | 2,31 GiB |
-| base | 3 tahun | 297.000 | 809,2 MiB | 1,01 GiB | 2,01 GiB | 6,92 GiB |
-| base | 5 tahun | 495.000 | 1,31 GiB | 1,67 GiB | 3,34 GiB | 11,53 GiB |
-| high | 1 tahun | 198.000 | 544,2 MiB | 692,2 MiB | 1,35 GiB | 4,61 GiB |
-| high | 3 tahun | 594.000 | 1,57 GiB | 2,00 GiB | 4,00 GiB | 13,83 GiB |
-| high | 5 tahun | 990.000 | 2,60 GiB | 3,32 GiB | 6,65 GiB | 23,05 GiB |
+| small | 1 tahun | 49.500 | 148,8 MiB | 244,6 MiB | 489,2 MiB | 1,15 GiB |
+| small | 3 tahun | 148.500 | 413,7 MiB | 701,1 MiB | 1,37 GiB | 3,46 GiB |
+| small | 5 tahun | 247.500 | 678,7 MiB | 1,13 GiB | 2,26 GiB | 5,76 GiB |
+| base | 1 tahun | 99.000 | 281,3 MiB | 472,9 MiB | 945,7 MiB | 2,31 GiB |
+| base | 3 tahun | 297.000 | 811,2 MiB | 1,35 GiB | 2,71 GiB | 6,92 GiB |
+| base | 5 tahun | 495.000 | 1,31 GiB | 2,25 GiB | 4,49 GiB | 11,53 GiB |
+| high | 1 tahun | 198.000 | 546,2 MiB | 929,4 MiB | 1,82 GiB | 4,61 GiB |
+| high | 3 tahun | 594.000 | 1,57 GiB | 2,69 GiB | 5,38 GiB | 13,83 GiB |
+| high | 5 tahun | 990.000 | 2,60 GiB | 4,47 GiB | 8,95 GiB | 23,05 GiB |
 
-Interpretasi:
+Interpretasi: live database masih moderat; satu backup package jauh lebih besar daripada margin pertumbuhan harian; attachment external bytes melampaui database inti jauh lebih awal. Jika artifact external bytes suatu hari masuk setiap backup tanpa dedup/incremental artifact strategy, total backup storage berlipat lagi. Saat ini production create-backup tidak memasang artifact provider, sehingga package production database-only dan attachment bytes tidak tercakup.
 
-1. Database inti masih layak disimpan penuh bertahun-tahun pada SSD single-machine.
-2. Working set backup/restore/vacuum memerlukan free space beberapa kali database, bukan hanya ukuran database.
-3. Attachment bytes dan backup copies — bukan row database — adalah driver kapasitas dominan.
-4. Jika attachment coverage ikut masuk artifact backup, total storage backup dapat tumbuh lebih dari angka package database-only di atas.
 
-### 2.5 Amplifikasi retensi backup
+### 3.4 Proyeksi row-count operasional base scenario
 
-Protected package berisi plaintext snapshot + encrypted payload + manifest + signature. Pada dua measurement aktual:
+Untuk base 99.000 sales/tahun, harness-scaled row growth adalah:
 
-- 100k: snapshot 295.608.320 bytes, payload 295.609.320 bytes, manifest+signature 1.198 bytes, total package ~591.218.838 bytes (~563,8 MiB).
-- 200k: snapshot 576.245.760 bytes, payload 576.246.760 bytes, manifest+signature 1.198 bytes, total package ~1.152.493.718 bytes (~1,07 GiB).
-
-Dengan demikian setiap snapshot yang dipertahankan memakan hampir **2×** ukuran database vacuumed. Upper bound steady-state untuk menyimpan 7 daily + 4 weekly + 12 monthly = 23 package pada ukuran akhir horizon:
-
-| skenario base | realistic DB akhir | upper bound 23 package |
-|---|---:|---:|
-| 1 tahun | 353,2 MiB | 15,87 GiB |
-| 3 tahun | 1,01 GiB | 46,32 GiB |
-| 5 tahun | 1,67 GiB | 76,77 GiB |
-
-Upper bound ini menganggap semua 23 package sebesar database akhir; package lama sebenarnya lebih kecil. Angka tetap berguna untuk capacity planning konservatif.
-
-## 3. Titik degradasi critical path
-
-### 3.1 Budget/baseline yang sudah terbukti
-
-Lane `scale-revalidation-2026-12` membuktikan di 100k sales schema v23:
-
-- POS scan search: O(1), ~0,000025 ms per lookup setelah index Map.
-- `/api/bootstrap`: p50 340 ms warm; threshold rehearsal 1.500 ms.
-- piutang open-items: p50 64 ms warm; threshold rehearsal 400 ms.
-- kartu stok: p50 8,9 ms warm; threshold rehearsal 50 ms.
-- fraud findings endpoint: p50 92 ms warm, regresi non-SQL walau SQL batching 6 ms.
-- trial balance: p50 1.360 ms; threshold rehearsal 20.000 ms.
-- income statement: p50 595 ms; threshold rehearsal 11.000 ms.
-
-Probe lane ini pada 200k sales schema v24:
-
-| endpoint | p50 200k | threshold rehearsal | catatan |
+| stream | tahun-1 | tahun-5 | catatan |
 |---|---:|---:|---|
-| scan search client | 2,67 ms untuk build lookup 10k items + 10.000 scan misses | 10 ms | tetap jauh di bawah threshold; lookup marginal tetap orde mikrodetik |
-| `/api/bootstrap` | 280,3 ms | 1.500 ms | headroom ~5x |
-| piutang open-items | 28,6 ms | 400 ms | v24 memakai `receivable_outstanding_projection`; tidak dibandingkan langsung dengan v23 |
-| kartu stok | 12,9 ms | 50 ms | masih dalam budget, p95 37,4 ms |
-| trial balance | 2.570,8 ms | 20.000 ms | scaling kira-kira linear dengan journal lines |
-| income statement | 844,2 ms | 11.000 ms | masih headroom besar |
+| sale documents / payment allocations | ±99.000 / tahun masing-masing | ±495.000 masing-masing | satu payment allocation rata-rata per sale pada harness |
+| sale-line fraud evidence | ±140.328 | ±701.638 | 1,417 lines/sale |
+| movements total | ±172.156 | ±860.780 | termasuk sale lines, transfer, adjustment/opname pada mix harness; opening stock awal tidak linear selamanya |
+| journal entries / lines | ±104.101 / ±518.555 | ±520.507 / ±2,59 juta | driver storage terbesar |
+| receivable documents | ±8.250 | ±41.248 | 1/12 sales |
+| receivable payment documents | ±4.950 | ±24.750 | rasio harness 5.000 payment per 8.333 documents; perilaku pelunasan nyata dapat berbeda |
+| audit events central | ±148.500 | ±742.500 | 1,5 event/sale; lower bound ±1,08/sale |
+| posting requests | ±239.328 | ±1.196.638 | 1 document row + 1,417 line rows per sale; idempotency evidence production |
+| fraud scan runs | 52–330/tahun untuk weekly/daily manual | 260–1.650 | bila scheduler 60 detik diaktifkan: ±525.600/tahun; jangan aktifkan sebelum scan incremental |
+| unique fraud findings | 10–100/tahun | 50–500 | storage findings+sources+reviews masih orde ratusan KB sampai beberapa MB, jauh di bawah sale evidence |
+| attachments | ±9.900 files | ±49.500 files | 10% sales; external bytes dominan |
+| transfer pairs | ±990 pairs/tahun | ±4.950 pairs | asumsi 1% sales; dua movement rows per pair |
+| opname | ±36 sessions / ±1.800 lines/tahun | ±180 sessions / ±9.000 lines | asumsi bulanan per lokasi, 50 lines/session; bahkan bila frekuensi berbeda, kontribusinya kecil |
 
-Kesimpulan read endpoints: pada 200k sales current schema belum ada yang melewati budget. Trial balance/income statement tetap linear karena agregasi full-period, tetapi masih jauh di bawah threshold pada skala ini.
+Angka receivable/opname/transfer adalah model kapasitas, bukan accounting forecast. Yang penting untuk retensi: fraud findings sendiri bukan driver storage; sale evidence, journal, movement, audit events, dan attachment bytes-lah yang material.
 
-### 3.2 Checkout exact stock — degradation paling langsung
 
-Write-operation harness 100k mengukur:
+## 4. Threshold 1/5/10 GB
 
-| operation | p50/observed |
-|---|---:|
-| sale exact cash | 1.531 ms |
-| sale exact mixed credit | 1.349 ms |
-| sale idempotent replay | 1.224 ms |
-| sale idempotency conflict rejection | 1.077 ms |
-| drawer close exact | 2.145 ms |
-| transfer concurrent batch | 6.963 ms |
-| receivable payment backoffice | 82 ms |
+Tabel berikut memakai realistic DB central 1,5 audit event/sale. Rentang sensitivitas memakai 1,1–2,0 event/sale.
 
-Angka sale ini single observation, tetapi query plan menjelaskan mengapa bentuk degradasinya struktural. Pada database 200k:
+| threshold realistic DB | sales central | base 300/day central | high 600/day central | rentang base | rentang high |
+|---|---:|---:|---:|---:|---:|
+| 1 GiB | ±219.000 sales | **2,2 tahun** | **1,1 tahun** | 2,1–2,3 tahun | 1,0–1,2 tahun |
+| 5 GiB | ±1,11 juta sales | **11,2 tahun** | **5,6 tahun** | 10,4–11,8 tahun | 5,2–5,9 tahun |
+| 10 GiB | ±2,22 juta sales | **22,4 tahun** | **11,2 tahun** | 20,9–23,7 tahun | 10,5–11,9 tahun |
 
-```sql
-SELECT qty_scaled FROM movement_stock_exact WHERE item_id = 5000 AND location_id = 1;
-```
+Artinya: 1 GB adalah milestone dekat untuk toko sibuk multi-year; 5 GB bukan masalah 5 tahun untuk volume single-store; 10 GB hanya relevan untuk high-volume >1 juta sales atau audit/attachment metadata jauh lebih padat. Ini ukuran database, bukan total storage operasional. Backup rotation, restore scratch, vacuum staging, dan attachment objects dapat melampaui threshold disk jauh lebih awal.
 
-plan:
+## 5. Backup package, copy gap, dan attachment storage
 
-```text
-CO-ROUTINE movement_stock_exact
-CO-ROUTINE exact_movement_deltas
-COMPOUND QUERY
-LEFT-MOST SUBQUERY
-SCAN movements
-UNION ALL
-SCAN movements
-SCAN exact_movement_deltas
-SCAN movement_stock_exact
-```
+### 5.1 Amplifikasi backup database-only
 
-Artinya setiap exact stock availability check membaca ulang seluruh `movements` dua cabang, lalu aggregasi in-memory. Probe read-only pada database 200k (60 query atas tiga item) mengukur shape produksi ini p50 **273 ms per availability check**. Sebagai shape comparison, indexed aggregate per item hanya p50 0,18 ms dan lookup `stock_balance_projection` legacy p50 0,13 ms; comparison ini tidak semantically equivalent, tetapi menunjukkan bahwa biaya 273 ms bukan harga inherent pembacaan saldo per item — ia berasal dari bentuk view full-scan. Sale 5–8 line dapat membayar detik hanya untuk availability checks.
-
-Ketika movements tumbuh linear dengan sales, biaya checkout ikut linear. Pada 100k sales movements sudah ~174k rows; pada base 5 tahun proyeksi movements ~850k rows. Tanpa perubahan akses data, checkout akan makin buruk walaupun database masih kecil.
-
-Retensi tidak boleh menjadi solusi: `movements` immutable dan merupakan source of truth inventory. Solusi yang aman adalah exact stock projection/materialized balance yang tetap verifiable terhadap immutable movements, bukan penghapusan movements.
-
-### 3.3 Audit write — hidden linear tax pada hampir semua critical paths
-
-`writeAuditEvent` selalu menjalankan:
-
-```sql
-SELECT MAX(occurred_at) AS maxAt FROM audit_events
-```
-
-untuk deteksi clock rollback. Index yang tersedia adalah `(action, occurred_at)`, `(actor_user_id, occurred_at)`, `(object_type, object_id, occurred_at)`; tidak ada index yang membuat global max occurred_at O(log n)/O(1). Query plan terukur:
+`createProtectedBackup` menulis plaintext snapshot melalui `VACUUM INTO`, encrypted payload `.ksbrpkg`, manifest v2, signature, dan metadata inventory/protection. Manifest menyatakan `database_only_no_external_bytes_claimed` bila tidak ada artifact provider. Karena plaintext snapshot tetap disimpan bersama payload encrypted:
 
 ```text
-SEARCH audit_events USING COVERING INDEX audit_events_actor_idx
+package_bytes ≈ 2 × realistic snapshot/database bytes + manifest/signature
 ```
 
-Probe pada copy database:
+Policy rotation default current: interval 48 jam, 7 daily, 4 weekly, 12 monthly. Upper bound konservatif 23 package sebesar ukuran akhir base tahun-5:
 
-| audit rows | `SELECT MAX(occurred_at)` p50 | `writeAuditEvent` p50 |
-|---:|---:|---:|
-| 31 | 0,168 ms | 4,78 ms |
-| 100.031 | 21,46 ms | 21,42 ms |
-
-Ini pertumbuhan linear kasar ~21 ms per 100k audit rows. Titik 50 ms untuk audit write tunggal tercapai sekitar **230k audit rows**. Pada skenario base 99k sales/tahun dan minimum satu audit per sale, itu terjadi sekitar tahun ke-2–3; pada 495k sales tahun 5 overhead audit write dapat ~100 ms per event. Composite operation yang menulis beberapa audit events mendapat kelipatannya.
-
-Ini tidak berarti checkout 50 ms; checkout sudah jauh di atas itu karena exact stock scan. Artinya audit sendiri akan menjadi latency tax signifikan pada semua write dan sensitive reads (mis. fraud findings write-audit-per-read). Rekomendasi teknisnya adalah index/checkpoint monotonic khusus atau perubahan desain clock-rollback detection — bukan purge `audit_events`, yang dilarang trigger.
-
-### 3.4 Fraud scan — full-table memory scan, degradation paling berbahaya
-
-`runFraudScan` membaca seluruh fact tables tanpa highwater filtering:
-
-```sql
-SELECT * FROM cash_sessions ORDER BY id;
-SELECT e.*, ... FROM fraud_sale_line_evidence ...;
-SELECT * FROM movements ORDER BY id;
-SELECT * FROM sale_documents ORDER BY rowid;
-SELECT * FROM payment_allocations ORDER BY id;
-SELECT * FROM audit_events ORDER BY id;
+```text
+23 × 4,49 GiB/package ≈ 103,3 GiB
 ```
 
-Probe pada 100k sales:
+Package lama sebenarnya lebih kecil karena database tumbuh; angka ini ceiling untuk disk planning.
 
-| run | wall time | memory sesudah return |
+### 5.2 Perubahan current dibanding round-1
+
+Round-1 menyatakan retirement belum terekspos CLI. Itu sudah stale: command `backup retention` sekarang ada dan menjalankan `planBackupRetentionRotation` + `executeBackupRetentionRotation` dengan owner capability serta audit/custody evidence. Yang tetap terbatas:
+
+1. `copy` dan `verify-copy` plaintext path retired; protected off-device copy packaging masih “not activated”.
+2. permission `backup.export` masih `reserved-future`.
+3. `backup.retention_hold` masih `reserved-future`, walaupun lifecycle investigation/custody hold dibaca fail-closed.
+4. backup kind `pre_update`, `pre_restore`, dan drill evidence tidak pernah dihapus automatic rotation.
+5. newest verified backup dan backup tanpa successor verified tidak boleh dipruning.
+
+Jadi retention backup sudah operasional sebagai substrate/CLI, tetapi belum lengkap sebagai disaster-recovery copy lifecycle off-device. Urutan aman: pastikan copy/export/restore path disetujui dulu, baru pruning agresif.
+
+### 5.3 Attachment bytes tidak hilang lewat tombstone
+
+Attachment external bytes berada di object store terpisah dengan default quota **5 GiB**. Metadata database immutable. `attachment.tombstone` hanya mengubah status dan menulis event/audit; ia tidak menghapus blob fisik. Artifact index bahkan menyatakan tombstoned attachment masih mereferensikan blob dan evidence bytes harus dipertahankan. Permission `attachment.purge` masih `reserved-future`.
+
+Konsekuensi:
+
+- tombstone mengurangi exposure operasional, **bukan storage**;
+- dedup content-addressed membantu file identik, tetapi tidak membantu foto nota yang unik;
+- quota 5 GiB dapat tercapai sekitar 20.000 file × 250 KB — setara ±200k sales pada asumsi 10% sales dengan attachment, atau sekitar akhir tahun-2 base;
+- production backup database-only tidak mencakup object bytes, sehingga owner perlu kebijakan copy/backup artifact terpisah sebelum purge apapun dibahas.
+
+
+### 5.4 Operabilitas backup/restore yang sudah terukur
+
+Evidence round-1 pada snapshot historical masih berguna untuk orde operasi, walau schema-nya v23/v24:
+
+| operasi | 100k sales / ±281,9 MiB snapshot | 200k sales / ±549,5 MiB snapshot |
 |---|---:|---:|
-| first startup scan | 4.628 ms | RSS 845 MB, heap used 684 MB |
-| repeat scheduled scan | 3.628 ms | RSS 1.512 MB, heap used 1.316 MB |
+| backup create | 4,405 s | 7,202 s |
+| protected verify | 0,608 s | 0,824 s |
+| protected restore drill | belum diukur langsung | 25,524 s |
 
-Catatan: event loop tidak dapat sampling selama scan sinkron, jadi heap sesudah return bukan peak exact; repeat menunjukkan retensi/alokasi ratusan MB per scan. Harness juga hanya punya 31–34 audit rows, sehingga production dengan audit nyata akan lebih berat.
+Pada realistic DB base tahun-5 ±2,25 GiB, extrapolasi linear kasar menempatkan backup create orde 25–35 detik dan restore drill orde sekitar 2 menit, sebelum overhead artifact/IO nyata. Masih feasible untuk maintenance window, tetapi disk scratch dan package history harus direncanakan.
 
-Ekstrapolasi linear kasar:
 
-- base 1 tahun (~99k sales): ~3,6 s dan ~0,6–0,7 GB heap delta/scan.
-- base 3 tahun (~297k sales): ~11 s dan ~1,9–2,1 GB.
-- base 5 tahun (~495k sales): ~18 s dan ~3,1–3,5 GB sebelum audit production penuh.
-- high 5 tahun (~990k sales): ~36 s dan >6 GB — praktis tidak feasible pada Node default heap single-process.
+## 6. Inventory unbounded vs bounded
 
-Deduplication findings membuat scan repeat tidak menambah findings baru, tetapi **tidak membuat scan incremental**. Checkpoint highwater dicatat, namun fact queries masih full scan. Ini harus diperlakukan sebagai scaling blocker sebelum database mencapai beberapa ratus ribu sales, terutama bila scan berjalan startup/foreground.
+### 6.1 Unbounded operational/evidence tables
 
-### 3.5 Piutang, kartu stok, fraud findings endpoint
+Kelompok ini tumbuh dengan transaksi/events. Mayoritas trigger-immutable dan tidak boleh dipurge in-place:
 
-- **Piutang:** schema v24 memiliki `receivable_outstanding_projection`; pada 200k p50 28,6 ms. Ini menjawab regresi laten `MATERIALIZE allocation_totals` di schema v23. Risiko bergeser ke correctness/pertumbuhan projection maintenance, tetapi projection rows bounded oleh dokumen receivable (~1/12 sales di harness), bukan allocations.
-- **Kartu stok:** endpoint memakai `movements_item_id_idx` dan selective per item. Ini scalable. Yang tidak scalable adalah exact availability check di posting path melalui view penuh, meski keduanya membaca movement history.
-- **Fraud findings endpoint:** pagination sudah keyset dan SQL batching cepat di lane sebelumnya. Risiko growth jangka panjang bukan query findings utama, melainkan audit write per read (§3.3) dan overhead non-SQL yang belum diprofile.
+- sales/payment/inventory: `sale_documents`, `movements`, `payment_allocations`, `posting_requests`;
+- accounting: journal entries/lines serta settlement/drawer evidence;
+- receivables: documents, payment documents/tenders/allocations, followups, reminder runs/outbox/deliveries/snoozes;
+- returns/refunds: return docs/lines/reversals, refund allocations/claims;
+- opname/adjustment: sessions/lines/count observations/interim movements/adjustments/reversals;
+- security/audit: `audit_events`, approvals, auth sessions/login-throttle state yang berumur panjang;
+- fraud: sale line/payment evidence, scan runs, findings, sources, reviews, review quarantine;
+- attachments: blobs, metadata, links, events;
+- customer lifecycle: credit evaluations, manual hold events, merge plans/members;
+- backup/restore/continuity: inventory, payload protection, verifications, copies/package metadata, custody events, drill runs, catalog anchors, restore incarnations/security evidence/continuity states.
 
-### 3.6 Ringkasan titik crossing terhadap budget
+`fraud_scan_runs` kecil per row, tetapi bila scheduler default 60 detik suatu hari dipasang production, tabel ini bertambah ±1.440 rows/hari atau ±525.600 rows/tahun bahkan tanpa finding. Saat ini pemanggilan `startFraudScanScheduler` tidak ditemukan di production `src` selain tests; itu harus tetap demikian sampai scan incremental.
 
-Tabel ini menjawab “di ukuran berapa budget mulai dilewati” dengan membedakan budget formal rehearsal dan referensi operasional. Angka crossing adalah ekstrapolasi linear kasar, bukan prediksi exact.
+`posting_requests` berbeda dari facts lain: tabel ini **tidak** memiliki trigger no-delete/no-update, tetapi tetap jangan diperlakukan sebagai cache bebas-hapus. Row ini adalah replay boundary idempotency; menghapusnya dapat mengubah retry lama dari “kembalikan cached result” menjadi eksekusi ulang atau error constraint di tabel turunan. Jika suatu hari ingin expire idempotency rows, perlu spec eksplisit tentang horizon retry, constraint backstop di child tables, export hash, dan behavior replay-after-expiry.
 
-| critical path | budget acuan | bukti scale | estimasi titik crossing | confidence |
-|---|---|---|---|---|
-| checkout sale posting | **belum ada budget formal** di scale-revalidation; 400 ms hanya referensi interaktif backoffice/read | 1,35–1,53 s per sale pada 100k | **sudah di luar referensi interaktif sejak 100k**; memburuk linear karena `movement_stock_exact` full-scan | tinggi untuk structural shape; formal budget harus ditetapkan |
-| fraud scan | belum ada budget formal; risiko utama memory/startup window | 3,63–4,63 s dan indikasi 0,6–0,7 GB heap delta per scan pada 100k | mulai berisiko berat di **300k–500k sales**; high multi-year dapat menembus heap Node sebelum latency menjadi satu-satunya masalah | medium; memory measurement bukan peak exact |
-| audit write | 50 ms sebagai referensi interactive tax, bukan threshold formal | p50 21,4 ms pada 100k audit rows | **~230k audit rows** untuk 50 ms/event; ~500k rows untuk ~100 ms/event | tinggi untuk linear scan |
-| kartu stok | 50 ms formal rehearsal | p50 12,9 ms pada 200k; p95 37,4 ms | jika density movements/item sama, rough crossing p50 di **~700k–800k sales**; p95 bisa lebih awal | low-medium; biaya tergantung distribusi item, bukan total sales global |
-| piutang open-items | 400 ms formal rehearsal | p50 28,6 ms pada 200k schema v24 dengan projection | **tidak ada crossing yang dapat diproyeksikan valid** dari total sales; projection membuat first page tidak lagi full-allocation scan | n/a |
-| `/api/bootstrap` | 1.500 ms formal rehearsal | p50 280 ms pada 200k | **tidak sales-driven** selama item/customer count tetap; crossing ditentukan ukuran catalog/payload, bukan sales history | n/a |
-| trial balance | 20.000 ms formal rehearsal | p50 2.571 ms pada 200k | sekitar **1,5–1,6 juta sales** bila linear pada journal lines | medium |
-| income statement | 11.000 ms formal rehearsal | p50 844 ms pada 200k | sekitar **2,6 juta sales** bila linear | medium |
+### 6.2 Bounded/slow-changing tables
 
-Kesimpulan crossing: read endpoints yang sudah di-index/projection masih punya headroom sampai jutaan sales atau tidak driven oleh sales history. Yang lebih dulu menjadi blocker adalah **checkout posting, audit write, dan fraud scan** — ketiganya pada ratusan ribu sales, bukan jutaan.
+Catalog/master/config bukan driver utama: items, customers, locations, banks, payment channels, auth roles/users/devices, accounting accounts/posting rules, credit policies, fraud policy versions, counter/control singletons, backup key epochs/config. Derived projections (`stock_balance_projection`, `receivable_outstanding_projection`) bukan evidence retention unit; mereka dapat direbuild/validated dari immutable facts.
 
-## 4. Operabilitas backup, restore, vacuum
+### 6.3 Apa yang aman diretensi sekarang
 
-### 4.1 Pengukuran aktual
-
-| operasi | 100k sales / 281,9 MiB snapshot | 200k sales / 549,5 MiB snapshot |
-|---|---:|---:|
-| protected backup create (`VACUUM INTO` + encrypt/sign) | 4.405 ms | 7.202 ms |
-| protected authenticity verify | 608 ms | 824 ms |
-| protected restore drill | tidak diukur di run lama | **25.524 ms, pass** |
-| threshold backup harness | 30.000 ms | pass |
-
-Vacuum/integrity probes pada copy 100k:
-
-| operasi | waktu |
-|---|---:|
-| copy file database 294 MiB | 0,185 s |
-| `PRAGMA quick_check` | 1,923 s |
-| `PRAGMA integrity_check` | 10,404 s |
-| `VACUUM` full rewrite | 5,216 s |
-| `ANALYZE` | 1,137 s |
-
-`VACUUM` pada copy 100k menurunkan file dari 308.588.544 ke 295.608.320 bytes walau freelist awal nol. Ini konsisten dengan snapshot backup yang dibuat melalui `VACUUM INTO`.
-
-### 4.2 Ekstrapolasi maintenance window
-
-Dengan scaling linear kasar dari dua titik backup:
-
-| snapshot size | create estimate | verify estimate | restore drill estimate linear |
-|---:|---:|---:|---:|
-| 0,28 GiB (100k) | 4,4 s | 0,6 s | ~13 s* |
-| 0,54 GiB (200k) | 7,2 s | 0,8 s | 25,5 s measured |
-| 1,5 GiB | 17,5 s | 1,6 s | ~71 s |
-| 3,0 GiB | 33,6 s | 2,9 s | ~143 s |
-
-\* 100k drill tidak diukur; angka ini interpolasi linear mundur dan hanya indikatif.
-
-Kesimpulan operabilitas:
-
-1. Restore drill tetap feasible dalam maintenance window 5–10 menit sampai database beberapa GiB.
-2. Drill tidak feasible sebagai operasi kasual saat toko ramai karena decrypt+copy+semantic verification menyentuh seluruh dataset.
-3. `VACUUM` rutin tidak diperlukan hanya karena database bertambah; backup sendiri sudah `VACUUM INTO`. Full vacuum live hanya berguna setelah reclamation besar dan membutuhkan lock/maintenance window plus free disk sekitar ukuran database baru.
-4. Bottleneck storage operasional adalah retensi banyak backup package, bukan waktu membuat satu backup.
-
-### 4.3 Status retention backup saat ini
-
-`src/backup/retention.ts` sudah memiliki primitive yang baik:
-
-- evaluasi read-only fail-closed;
-- package metadata/bytes diverifikasi sebelum deletion;
-- evidence kinds `pre_update`, `pre_restore`, `drill` tidak pernah dihapus retention;
-- investigation/custody holds, active restore incarnation, dan live copy references memblokir deletion;
-- execution menulis hash-chained `retirement_executed` custody event plus audit sebelum bytes dihapus;
-- deletion bersifat all-or-nothing per package dan tidak pernah menyentuh attachment source store.
-
-Namun:
-
-- `retention_hold` production capability masih explicitly closed (`backup_retention_hold_not_implemented`);
-- retirement tidak terekspos di operator CLI (`create/list/verify/copy/drill/provision...` saja);
-- scheduler state default disabled dan tidak terlihat policy umur/count otomatis;
-- copy/export off-device production capability juga masih closed.
-
-Jadi substrate evidence-aware ada, tetapi operasional retensi belum menjadi workflow owner yang aman dan mudah.
-
-## 5. Inventory unbounded vs bounded
-
-### 5.1 Unbounded operational/evidence tables
-
-Kelompok ini tumbuh dengan transaksi atau events operasional. Mayoritas dilindungi trigger immutable dan **tidak boleh dihapus in-place**.
-
-| kelompok | tables |
-|---|---|
-| sales/payments/inventory core | `sale_documents`, `movements`, `payment_allocations`, `posting_requests` |
-| accounting source of truth | `accounting_journal_entries`, `accounting_journal_lines`, `accounting_drawer_variance_decisions`, `accounting_settlement_evidence` |
-| receivables | `receivable_documents`, `receivable_document_cancellations`, `receivable_payment_documents`, `receivable_payment_tenders`, `receivable_payment_allocations`, `receivable_followups` |
-| returns/refunds | `sales_return_documents`, `sales_return_lines`, `sales_return_reversals`, `refund_allocations`, `refund_repayment_claims` |
-| stock opname/adjustment | `inventory_adjustments`, `inventory_adjustment_reversals`, `stock_opname_sessions`, `stock_opname_lines`, `stock_opname_count_observations`, `stock_opname_interim_movements` |
-| cash/audit/security event | `cash_sessions`, `audit_events`, `approvals`, `auth_sessions` |
-| fraud evidence/findings | `fraud_sale_line_evidence`, `fraud_sale_payment_evidence`, `fraud_scan_runs`, `fraud_findings`, `fraud_finding_sources`, `fraud_finding_reviews` |
-| attachments | `attachment_blobs`, `attachments`, `attachment_links`, `attachment_events` |
-| customer lifecycle events | `customer_credit_evaluations`, `customer_manual_hold_events`, `customer_merge_plans`, `customer_merge_members` |
-| reminder operations | `receivable_reminder_runs`, `receivable_reminder_outbox_items`, `receivable_reminder_deliveries`, `receivable_reminder_snoozes` |
-| backup/restore operations | `backup_inventory`, `backup_payload_protection`, `backup_protected_verifications`, `backup_verifications`, `backup_copies`, `backup_copy_packages`, `backup_custody_events`, `backup_staleness_events`, `backup_restore_drill_runs`, `backup_scheduler_runs`, `backup_catalog_anchors` |
-| restore/continuity operations | `continuity_markers`, `restore_incarnations`, `restore_security_evidence`, `restore_continuity_states` |
-
-Catatan: beberapa tabel operational low-volume secara praktis tidak material untuk storage, tetapi tetap secara bentuk unbounded.
-
-### 5.2 Bounded atau slow-changing reference/config/control tables
-
-“Bounded” di sini berarti dibatasi jumlah master data/config/entity, bukan selalu ada constraint hard cap.
-
-| kelompok | tables |
-|---|---|
-| catalog/master data | `items`, `customers`, `customer_contact_persons`, `customer_types`, `customer_tiers`, `locations`, `banks`, `payment_channels` |
-| identity/config | `auth_config`, `auth_roles`, `auth_role_permissions`, `auth_users`, `auth_devices`, `auth_device_enrollments`, `auth_user_roles`, `auth_user_permission_overrides`, `auth_user_location_scopes`, `auth_policy_rules`, `auth_login_throttle`, `first_trusted_device_ceremonies` |
-| accounting config/reference | `accounting_accounts`, `accounting_counterparties`, `accounting_posting_rule_sets`, `accounting_posting_rule_lines`, `accounting_channel_custody_versions` |
-| credit/reminder config | `customer_credit_policies`, `customer_credit_tier_policies`, `customer_credit_global_policy`, `receivable_reminder_configs`, `receivable_reminder_recipients`, `receivable_reminder_recipient_locations`, `receivable_reminder_pairing_codes` |
-| fraud policy/control | `fraud_policy_active`, `fraud_policy_versions`, `fraud_checkpoints` |
-| counters/control singletons | `document_ref_sequences`, `inventory_document_sequences`, `accounting_journal_sequences`, `backup_scheduler_state`, `installation_identity` |
-| backup key/config reference | `backup_key_epochs`, `backup_key_custody_attestations`, `backup_catalog_configs`, `backup_copy_destinations` |
-| opening/migration evidence | `accounting_opening_balance_batches`, `accounting_opening_balance_lines` |
-| derived projections | `stock_balance_projection`, `receivable_outstanding_projection` |
-
-`fraud_policy_versions` technically bertambah per policy edit, tetapi frekuensinya administrative dan tidak material. `backup_key_custody_attestations` immutable namun hanya tumbuh saat key registration/rotation.
-
-### 5.3 Kandidat retensi/arsip yang aman
-
-| kandidat | aman sekarang? | analisis tamper-evidence |
+| kandidat | aman sekarang? | alasan |
 |---|---|---|
-| backup package superseded | **Ya, paling aman** | Sudah ada design all-or-nothing dengan terminal custody evidence. Retensi package tidak menghapus source-of-truth live DB. Harus tetap owner-explicit/fail-closed sampai workflow production disetujui. |
-| derived projections | bukan retensi | `stock_balance_projection` dan `receivable_outstanding_projection` dapat dibangun ulang dari immutable facts. Boleh di-rebuild/repair, tetapi jangan diperlakukan sebagai evidence archival. |
-| reminder outbox/deliveries/runs lama | kandidat fase lanjut | Volume kecil. Karena berkaitan komunikasi piutang, purge memerlukan spec legal/audit dan export dulu; jangan dihapus hanya untuk capacity sekarang. |
-| expired `auth_sessions` / throttle rows | kandidat hygiene kecil | Tidak material untuk storage. Keamanan/forensik perlu diputuskan eksplisit; audit event utama tetap immutable. |
-| attachment **bytes** eksternal | belum aman/diizinkan | Trigger metadata no-delete, permission `attachment.purge` masih `reserved-future`, dan backup retention secara eksplisit tidak menyentuh source store. Perlu spec purge/tombstone bytes terpisah. |
-| attachment metadata/database rows | **tidak** | `attachments`, `attachment_blobs`, `attachment_links`, `attachment_events` immutable. |
-| `audit_events` | **tidak** | append-only immutable. Tidak boleh DELETE; hanya copy-out/export tambahan. |
-| `fraud_sale_*_evidence`, findings, sources, reviews | **tidak** | immutable fraud evidence. Ukurannya moderat; penghapusan merusak investigasi dan dedup chain. |
-| `movements`, journal, sale/payment/receivable/return/opname facts | **tidak** | source of truth dan trigger-immutable. Arsip row-level hanya mungkin lewat redesign partition/generation baru, bukan DELETE ad-hoc. |
+| superseded backup packages | **ya, dengan owner evidence-first flow** | satu-satunya unit retensi yang sudah punya all-or-nothing custody evidence dan CLI rotation |
+| derived projections | bukan retensi | dapat rebuild/repair, tetapi bukan evidence archive |
+| expired auth sessions/throttle rows | kandidat hygiene kecil | tidak material untuk kapasitas; keputusan security/forensik tetap perlu spec |
+| reminder operational rows lama | kandidat fase lanjut | volume kecil; perlu export/spec karena berkaitan komunikasi piutang |
+| attachment external bytes | **belum** | tombstone tidak delete bytes; `attachment.purge` reserved-future; backup/copy artifact belum production-ready |
+| attachment metadata rows | **tidak** | upload fields/links/events immutable dan rows no-delete; lifecycle review/tombstone fields memang intentionally updatable. Storage-nya kecil dibanding file bytes |
+| `audit_events` | **tidak** | append-only evidence; jangan DELETE |
+| fraud evidence/findings/reviews | **tidak** | dedup, investigasi, dan tamper-evidence bergantung pada history |
+| movements/journal/sale/payment/receivable/opname/return facts | **tidak** | source of truth dan trigger-immutable |
 
-Kesimpulan inventory: dalam arsitektur sekarang, **retensi database inti bukan tuas yang aman**. Tuas aman jangka pendek adalah backup package lifecycle, copy/export policy, dan bytes attachment eksternal setelah spec purge disetujui.
+Kesimpulan inventory: **retensi database inti bukan tuas aman saat ini**. Tuas aman adalah backup-package lifecycle dan desain artifact lifecycle baru.
 
-## 6. Strategi retensi bertahap yang direkomendasikan
+## 7. Scaling operational paths — koreksi round-2
 
-### Fase 0 — sekarang: jangan purge, tambahkan visibility
+### 7.1 Exact stock: klaim full-scan round-1 sudah tidak current
+
+Round-1 menyatakan checkout exact availability full-scan seluruh `movements` melalui `movement_stock_exact`. Pada current HEAD, jalur posting memanggil `exactStockUnitsAt` dari `src/stock-exact.ts`:
+
+```sql
+(SELECT COALESCE(SUM(qty_scaled), 0)
+ FROM movements WHERE item_id=? AND from_loc=? AND qty_scaled < 0)
++
+(SELECT COALESCE(SUM(qty_scaled), 0)
+ FROM movements WHERE item_id=? AND to_loc=? AND qty_scaled > 0)
+```
+
+`EXPLAIN QUERY PLAN` pada database v25:
+
+```text
+SEARCH movements USING INDEX movements_item_location_idx (item_id=? AND from_loc=?)
+SEARCH movements USING INDEX movements_item_id_idx (item_id=?)
+```
+
+Cabang kedua belum memakai composite ideal `(item_id,to_loc)` karena `to_loc` bukan kolom kedua di `movements_item_location_idx(item_id,from_loc,to_loc)`, tetapi tetap selective per item melalui `movements_item_id_idx`. Ini jauh lebih baik daripada full-scan global. Rekomendasi round-1 direvisi: pertimbangkan index `(item_id,to_loc)` atau exact projection bila density per item tinggi, dan ukur ulang checkout end-to-end karena bottleneck bergeser.
+
+### 7.2 Cost evidence masih scan movement history per item
+
+`averageCostEvidence` membaca semua rows `movements` untuk satu item:
+
+```sql
+SELECT qty, unit_cost FROM movements WHERE item_id=?
+```
+
+Query menggunakan `movements_item_id_idx`, jadi bukan whole-database scan. Tetapi biayanya linear terhadap movement count item tersebut. Pada 10k items dan volume merata ini kecil; pada fast-moving SKU multi-year, biaya checkout item itu akan tumbuh. Solusinya projection cost/balance yang dapat direkonsiliasi, bukan penghapusan movements.
+
+### 7.3 Audit write linear tax masih current
+
+`writeAuditEvent` masih menjalankan `SELECT MAX(occurred_at) AS maxAt FROM audit_events` untuk clock-rollback detection. Query planner memakai covering index `audit_events_actor_idx`, tetapi tetap scan index yang tumbuh linear.
+
+Pengukuran v25 pada ±100k audit rows:
+
+- `MAX(occurred_at)` p50 **25,92 ms**;
+- `writeAuditEvent` p50 **32,66 ms**.
+
+Dengan extrapolasi linear kasar, 50 ms/event tercapai sekitar **150k–200k audit rows** pada mesin probe ini. Pada base 99k sales/tahun dan 1,5 event/sale, audit rows tahun-5 ±742k, sehingga audit write dapat menjadi puluhan hingga >100 ms per event. Composite operations yang menulis beberapa audit events membayar kelipatannya.
+
+### 7.4 Fraud scan full-fact scan masih current dan lebih berbahaya
+
+`runFraudScan` memanggil `readFacts`, yang masih membaca seluruh cash sessions, sale-line evidence, movements, sale documents, payment allocations, audit events, returns, refund allocations, dan refund claims. Highwater checkpoint ditulis ke `fraud_checkpoints`, tetapi tidak dipakai untuk filter query. Hasil v25 100k sales:
+
+```text
+wall time:       8.863 ms
+inserted:        6 findings
+heap delta:      ±535,7 MB setelah return
+RSS delta:       ±647,0 MB setelah return
+```
+
+Dengan extrapolasi linear kasar terhadap fact rows:
+
+- base 3 tahun (~297k sales): scan orde **25–30 s** dan heap delta orde **1,5–1,8 GB**;
+- base 5 tahun (~495k sales): scan orde **40–45 s** dan heap delta orde **2,5–3,0 GB** sebelum audit production penuh;
+- high 5 tahun (~990k sales): scan orde **80–90 s** dan heap delta berpotensi melampaui practical heap Node, apalagi bila audit rows production ikut dibaca.
+
+Deduplication mencegah duplicate findings, tetapi tidak membuat scan incremental. Scheduler default exported adalah 60 detik; untungnya tidak terlihat dipasang production. Mengaktifkannya pada dataset besar akan menjadi continuous memory/CPU denial-of-service operasional. Ini implementation risk yang didokumentasikan, bukan diperbaiki lane ini.
+
+### 7.5 Read endpoints
+
+Evidence round-1/perf lanes menunjukkan read endpoints yang sudah indexed/projection masih punya headroom di 200k sales. Audit ini tidak menemukan alasan mengubah kesimpulan kapasitas utama. Risiko paling awal adalah write/audit/fraud batch; trial balance/income statement linear tetapi threshold-nya jauh lebih longgar.
+
+## 8. Strategi retensi/arsip yang direkomendasikan owner
+
+### Fase 0 — sekarang: jangan purge, ukur dan pagari kapasitas
 
 1. Tetapkan policy eksplisit: immutable evidence live DB **tidak dihapus**.
-2. Tambahkan monitoring ukuran: database file, page count/freelist, table dbstat top-N, backup package count/bytes, attachment object store bytes, fraud scan duration/RSS.
-3. Catat capacity threshold operational: free disk minimal `live DB + satu backup package + satu restore scratch + headroom 20%`. Untuk database 2 GiB ini berarti kira-kira 8–10 GiB free sebelum maintenance besar.
-4. Jalankan restore drill terjadwal di maintenance window, bukan siang hari.
+2. Monitor bulanan: file bytes, page count/freelist, `dbstat` top-20, audit row count/rate, fraud scan duration/RSS, backup package count/bytes, attachment object-store bytes/quota.
+3. Disk planning minimum: `live DB + satu backup package + satu restore scratch + 20% headroom`. Pada base tahun-5 realistic DB ±2,25 GiB, package ±4,49 GiB dan scratch ±2,3 GiB; siapkan sekitar **11–12 GiB free** hanya untuk database lifecycle, belum termasuk attachment objects dan package history.
+4. Restore drill hanya maintenance window; jangan ad-hoc siang hari pada database multi-GB.
 
-### Fase 1 — 0–6 bulan: operasionalisasikan retensi backup package
+### Fase 1 — 0–6 bulan: backup rotation dengan copy prerequisite
 
-1. Expose workflow owner untuk `evaluateBackupPackageRetention`/`retireBackupPackage` melalui CLI/UI setelah spec owner gate; jangan silent automation.
-2. Policy awal yang disarankan setelah minimal dua verified copies tersedia di media terpisah:
-   - daily: 7 package;
-   - weekly: 4 package;
-   - monthly: 12 package;
-   - yearly/annual closing: 5 package atau sesuai kewajiban fiscal owner;
-   - `pre_update`, `pre_restore`, `drill`, investigation holds: never automatic delete.
-3. Sebelum retiring package: verify authenticity/catalog/custody chain, pastikan ada successor backup verified, tulis owner decision reason exact, lalu gunakan path evidence-first yang sudah ada.
-4. Pisahkan policy backup database-only dari artifact coverage attachment; jangan menyalin attachment bytes berulang tanpa deduplication/content-addressed artifact plan.
+1. Gunakan/uji `backup retention` dry-run terlebih dahulu; execution hanya owner-explicit dengan reason.
+2. Sebelum pruning nyata, pastikan ada successor verified dan salinan recovery terpisah. Selama protected off-device copy/export masih not activated, pruning lokal meningkatkan concentration risk.
+3. Pertahankan policy awal 7 daily + 4 weekly + 12 monthly, tetapi hitung disk ceiling memakai upper bound package pada ukuran akhir.
+4. Jangan mengubah treatment `pre_update`/`pre_restore`/drill evidence; mereka sengaja never automatic delete.
+5. Tambahkan yearly/fiscal closing retention sesuai kewajiban pajak/akuntansi owner; policy saat ini belum memiliki bucket yearly.
 
-### Fase 1 paralel — perbaiki degradation yang bukan masalah retensi
+### Fase 1 paralel — perbaiki access scaling, bukan purge facts
 
-Prioritas ini lebih tinggi daripada purge database:
+1. **Fraud scan incremental/windowed** memakai highwater/projection agar tidak membaca seluruh fact tables/audit history ke memory.
+2. **Audit max lookup** melalui index monotonic khusus atau checkpoint tamper-aware agar tidak scan seluruh history per event.
+3. **Cost/stock projection** untuk hot SKU; pertimbangkan index `(item_id,to_loc)` atau projection exact bila evidence query plan membutuhkannya.
+4. Tambahkan budget formal checkout write end-to-end dan fraud scan di scale rehearsal.
 
-1. **Exact stock projection**: ganti checkout availability read dari `movement_stock_exact` full-scan view ke projection exact yang maintained transactionally dan dapat direkonsiliasi ke `movements`.
-2. **Audit highwater/index**: hilangkan scan linear `MAX(occurred_at)` melalui index yang tepat atau checkpoint/monotonic metadata yang tamper-aware.
-3. **Fraud scan incremental/windowed**: gunakan checkpoint highwater untuk membatasi fact loading, atau bangun projection/index yang membuat scan tidak perlu memuat seluruh movements/sales/payments/audit ke memory.
-4. **Checkout benchmark budget formal**: tambahkan threshold sale posting di scale rehearsal; saat ini harness mengukur write ops tetapi tidak menjadikannya latency budget seperti read endpoints.
+### Fase 2 — 6–18 bulan: archive/export read-only dan lifecycle attachment bytes
 
-### Fase 2 — 6–18 bulan: export/archive read-only, bukan delete
+1. Buat cold export analytical per bulan/tahun dengan manifest hash, row counts, schema version, id/time range, generation/cutover state, dan referential coverage. Live DB tetap mempertahankan original rows.
+2. Gunakan cold export untuk reporting/investigasi offline; jangan jadikan export alasan menghapus immutable live facts.
+3. Rancang spec lifecycle attachment external bytes: kapan quarantined/tombstoned bytes boleh dipurge, bagaimana artifact references diverifikasi, custody evidence purge, dedup/copy/restore semantics, dan legal/fiscal retention.
+4. Sampai spec itu ada, perlakukan tombstone sebagai access control, bukan storage reclamation.
 
-1. Buat export analytical/cold archive per periode (mis. bulan/tahun) dari immutable facts ke file terpisah yang hash-manifested. Live DB tetap mempertahankan row asli.
-2. Export harus memuat manifest: schema version, range ids/timestamps, row counts, sha256 per table/chunk, generation/cutover state, dan referential coverage. Tanpa itu export bukan evidence archive, hanya data dump.
-3. Gunakan export ini untuk reporting/investigasi offline, mengurangi kebutuhan query forensic terhadap live DB.
-4. Bangun lifecycle bytes attachment eksternal: dedup by sha256 sudah ada secara konsep; tentukan kapan tombstoned/quarantined bytes boleh dipurge, bagaimana backup artifact references diverifikasi, dan bagaimana custody purge dicatat. Jangan implementasikan purge sebelum spec ini.
+### Fase 3 — hanya jika DB benar-benar menjadi masalah
 
-### Fase 3 — >18 bulan / hanya jika database benar-benar menjadi masalah: partition/generation design
+Jangan menambah DELETE row-level ke immutable tables. Bila hardware benar-benar tidak mampu, pertimbangkan generation partition append-only: generation lama tetap immutable/read-only; opening stock, outstanding receivables, account balances, customer/item refs, dan audit/fraud chain anchors hash-linked ke closing generation lama; query lintas periode explicit; reconciliation proof wajib sebelum cutover. Ini migration/spec besar, bukan operasi retensi rutin.
 
-Jika suatu saat live DB melampaui kemampuan hardware atau operasional, jangan menambahkan DELETE row-level ke tabel immutable. Desain yang dapat dipertimbangkan:
+### Vacuum/integrity
 
-1. **generation partition append-only baru**: facts periode baru ditulis ke generation/tablespace baru; generation lama tetap immutable dan read-only, bukan dihapus.
-2. Checkpoint opening state harus signed/hash-linked ke generation sebelumnya: opening stock, outstanding receivables, account balances, customer/item references, fraud/audit chain anchors.
-3. Query lintas periode harus explicit union/partition routing; jangan diam-diam kehilangan history.
-4. Perlu proof reconcile: total opening generation baru harus dapat diverifikasi terhadap closing immutable generation lama.
-5. Ini adalah migration/spec besar, bukan operasi retensi rutin.
+1. Jangan vacuum rutin hanya karena umur data.
+2. `quick_check` berkala; `integrity_check` pada maintenance besar/sebelum migration.
+3. Vacuum live hanya setelah reclamation signifikan atau sebelum archival/migration, dengan backup verified dan free disk memadai.
+4. Backup `VACUUM INTO` sudah menghasilkan snapshot compact tanpa mengubah live file.
 
-### Kebijakan vacuum/integrity yang disarankan
+## 9. Rekomendasi akhir owner
 
-1. Jangan jadwalkan live `VACUUM` rutin hanya karena umur data.
-2. Jalankan `quick_check` lebih sering (mis. mingguan/bulanan) dan `integrity_check` pada maintenance window besar atau sebelum migration.
-3. Vacuum live hanya setelah ada reclamation signifikan atau sebelum archival/migration besar, dengan backup verified terlebih dahulu dan free disk memadai.
-4. Karena backup melakukan `VACUUM INTO`, snapshot backup sudah compact tanpa mengubah live file.
+1. **Jangan purge row-level database inti sekarang.** Bahkan high scenario 5 tahun masih ±4,47 GiB realistic DB; evidence value lebih besar daripada reclaim kecil.
+2. **Jadikan backup package unit retensi utama**, tetapi jangan pruning agresif sebelum off-device copy/export dan restore governance jelas.
+3. **Rancang attachment lifecycle sekarang.** Attachment bytes akan menekan quota/disk jauh sebelum database inti; default 5 GiB quota dapat habis sekitar akhir tahun-2 base pada asumsi dokumen ini.
+4. **Perbaiki fraud scan sebelum volume mencapai ratusan ribu sales.** Ini scaling blocker paling nyata; retensi data bukan solusinya.
+5. **Perbaiki audit write max scan.** Pada multi-year base, audit write akan menjadi tax puluhan–ratusan ms pada banyak operasi bila tidak diubah.
+6. **Pertahankan periodic restore drill.** Pada proyeksi 5 tahun, database masih orde single-digit GiB sehingga drill feasible dalam maintenance window.
+7. **Ukur telemetry production-like berikutnya:** audit events per sale/action, attachment-per-sale dan byte distribution, fraud scan cadence/finding rate, hot-SKU movement density, serta checkout write latency end-to-end pada schema current.
 
-## 7. Gap pengukuran dan pekerjaan lanjutan
+Keputusan praktisnya: arsitektur current membutuhkan **data-access scaling + backup/artifact lifecycle discipline**, bukan “hapus data lama”. Retensi row-level baru layak dibahas setelah ada generation/archive design yang membuktikan tamper-evidence end-to-end melalui spec tersendiri.
 
-1. **Checkout exact write scaling belum cukup measured**: hanya satu observation di 100k; perlu repeated probe 100k/200k/300k dengan schema current.
-2. **Audit production rate belum diketahui**: model memakai minimum 1 event/sale. Instrument count per action di rehearsal service-layer setelah harness bisa menulis lewat service.
-3. **Attachment distribution belum diketahui**: perlu telemetry nyata attachment-per-sale, byte size distribution, mime type, dedup hit rate.
-4. **Fraud scan memory peak belum precise**: scan sinkron menghalangi sampling event loop; perlu worker/process instrumentation atau streaming implementation.
-5. **100k restore drill belum measured langsung**: 200k pass 25,5 s; angka 100k hanya interpolasi.
-6. **Exact-only migration P0 masih menghalangi kesimpulan final**: semua proyeksi row size dapat berubah setelah kolom legacy retired dan snapshot/migration scale diperbaiki.
+## 10. Verifikasi lane
 
-## 8. Rekomendasi akhir
+Verifikasi yang dilakukan lane ini:
 
-Untuk POS single-machine multi-year:
+- database v25 100k sales berhasil dibuat deterministik dan `quick_check=ok`;
+- `dbstat` dihitung ulang termasuk implicit SQLite autoindexes;
+- probe audit dan fraud scan dilakukan pada copy database, bukan database sumber;
+- query plan exact-stock/audit diverifikasi langsung pada database v25;
+- tidak ada file `src/`, `scripts/`, `package.json`, atau `package-lock.json` yang diubah.
 
-1. **Jangan melakukan retensi/purge row-level database inti sekarang.** Immutable facts adalah audit trail dan ukurannya masih moderat.
-2. **Perlakukan backup package sebagai unit retensi utama.** Operasionalisasikan lifecycle daily/weekly/monthly/yearly dengan evidence-first retirement yang sudah ada, setelah owner workflow dan copy/export prerequisites disetujui.
-3. **Prioritaskan tiga performance fixes struktural** — exact stock projection, audit max lookup, fraud scan incremental — karena merekalah yang menentukan apakah sistem masih usable pada 300k–1M sales, bukan ukuran file semata.
-4. **Rancang lifecycle attachment eksternal sekarang**, karena bytes attachment akan mendominasi storage jauh sebelum database inti menjadi masalah.
-5. **Pertahankan restore drill berkala.** Pada proyeksi 5 tahun base, drill masih orde menit, sehingga feasible asalkan disk/free space dan maintenance window direncanakan.
+## Appendix A — byte/row seluruh user tables schema v25
 
-Keputusan praktisnya: arsitektur saat ini lebih membutuhkan **data access scaling + backup lifecycle discipline** daripada “arsipkan/hapus data lama”. Retensi row-level baru layak dibahas setelah ada generation/archive design yang membuktikan tamper-evidence end-to-end, dan itu harus melalui spec tersendiri.
+Dataset: 100k sales deterministic production-scale. Byte adalah table+index dari `dbstat`; tabel kosong tetap memiliki page/index baseline sehingga byte/row ditampilkan `n/a`.
+
+| tabel | rows | table bytes | index bytes | total bytes | byte/row non-zero |
+|---|---:|---:|---:|---:|---:|
+| `accounting_journal_lines` | 523.793 | 60.633.088 | 59.244.544 | 119.877.632 | 228,9 |
+| `accounting_journal_entries` | 105.153 | 39.677.952 | 21.274.624 | 60.952.576 | 579,7 |
+| `movements` | 173.895 | 33.562.624 | 22.736.896 | 56.299.520 | 323,8 |
+| `sale_documents` | 100.000 | 17.113.088 | 5.763.072 | 22.876.160 | 228,8 |
+| `payment_allocations` | 100.000 | 9.519.104 | 6.647.808 | 16.166.912 | 161,7 |
+| `fraud_sale_line_evidence` | 141.745 | 10.215.424 | 0 | 10.215.424 | 72,1 |
+| `fraud_sale_payment_evidence` | 100.000 | 6.578.176 | 0 | 6.578.176 | 65,8 |
+| `receivable_documents` | 8.333 | 2.846.720 | 2.605.056 | 5.451.776 | 654,2 |
+| `receivable_payment_documents` | 5.000 | 1.867.776 | 1.019.904 | 2.887.680 | 577,5 |
+| `stock_balance_projection` | 30.000 | 1.789.952 | 385.024 | 2.174.976 | 72,5 |
+| `receivable_outstanding_projection` | 8.333 | 909.312 | 638.976 | 1.548.288 | 185,8 |
+| `receivable_payment_allocations` | 5.000 | 671.744 | 749.568 | 1.421.312 | 284,3 |
+| `receivable_payment_tenders` | 5.000 | 544.768 | 630.784 | 1.175.552 | 235,1 |
+| `items` | 10.000 | 614.400 | 507.904 | 1.122.304 | 112,2 |
+| `customers` | 500 | 188.416 | 90.112 | 278.528 | 557,1 |
+| `cash_sessions` | 360 | 110.592 | 36.864 | 147.456 | 409,6 |
+| `inventory_adjustments` | 150 | 65.536 | 65.536 | 131.072 | 873,8 |
+| `customer_credit_policies` | 500 | 86.016 | 16.384 | 102.400 | 204,8 |
+| `accounting_counterparties` | 500 | 65.536 | 16.384 | 81.920 | 163,8 |
+| `stock_opname_count_observations` | 150 | 57.344 | 24.576 | 81.920 | 546,1 |
+| `stock_opname_lines` | 150 | 32.768 | 16.384 | 49.152 | 327,7 |
+| `refund_allocations` | 0 | 4.096 | 24.576 | 28.672 | n/a |
+| `sales_return_documents` | 0 | 4.096 | 24.576 | 28.672 | n/a |
+| `sales_return_lines` | 0 | 4.096 | 24.576 | 28.672 | n/a |
+| `sales_return_reversals` | 0 | 4.096 | 24.576 | 28.672 | n/a |
+| `auth_role_permissions` | 174 | 12.288 | 12.288 | 24.576 | 141,2 |
+| `inventory_adjustment_reversals` | 0 | 4.096 | 20.480 | 24.576 | n/a |
+| `stock_opname_sessions` | 3 | 4.096 | 20.480 | 24.576 | 8192,0 |
+| `attachments` | 0 | 4.096 | 16.384 | 20.480 | n/a |
+| `backup_copy_packages` | 0 | 4.096 | 16.384 | 20.480 | n/a |
+| `backup_inventory` | 0 | 4.096 | 16.384 | 20.480 | n/a |
+| `fraud_findings` | 0 | 4.096 | 16.384 | 20.480 | n/a |
+| `receivable_document_cancellations` | 0 | 4.096 | 16.384 | 20.480 | n/a |
+| `refund_repayment_claims` | 0 | 4.096 | 16.384 | 20.480 | n/a |
+| `accounting_drawer_variance_decisions` | 0 | 4.096 | 12.288 | 16.384 | n/a |
+| `accounting_opening_balance_batches` | 0 | 4.096 | 12.288 | 16.384 | n/a |
+| `accounting_posting_rule_lines` | 83 | 12.288 | 4.096 | 16.384 | 197,4 |
+| `accounting_posting_rule_sets` | 14 | 4.096 | 12.288 | 16.384 | 1170,3 |
+| `accounting_settlement_evidence` | 0 | 4.096 | 12.288 | 16.384 | n/a |
+| `attachment_links` | 0 | 4.096 | 12.288 | 16.384 | n/a |
+| `audit_events` | 1 | 4.096 | 12.288 | 16.384 | 16384,0 |
+| `backup_copies` | 0 | 4.096 | 12.288 | 16.384 | n/a |
+| `backup_key_epochs` | 0 | 4.096 | 12.288 | 16.384 | n/a |
+| `customer_contact_persons` | 0 | 4.096 | 12.288 | 16.384 | n/a |
+| `customer_tiers` | 1 | 4.096 | 12.288 | 16.384 | 16384,0 |
+| `receivable_followups` | 0 | 4.096 | 12.288 | 16.384 | n/a |
+| `receivable_reminder_outbox_items` | 0 | 4.096 | 12.288 | 16.384 | n/a |
+| `receivable_reminder_recipients` | 0 | 4.096 | 12.288 | 16.384 | n/a |
+| `accounting_channel_custody_versions` | 3 | 4.096 | 8.192 | 12.288 | 4096,0 |
+| `approvals` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `attachment_blobs` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `attachment_events` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `auth_device_enrollments` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `auth_roles` | 3 | 4.096 | 8.192 | 12.288 | 4096,0 |
+| `auth_sessions` | 1 | 4.096 | 8.192 | 12.288 | 12288,0 |
+| `auth_users` | 1 | 4.096 | 8.192 | 12.288 | 12288,0 |
+| `backup_catalog_anchors` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `backup_catalog_configs` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `backup_key_custody_attestations` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `backup_payload_protection` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `backup_protected_verifications` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `continuity_markers` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `customer_credit_evaluations` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `customer_manual_hold_events` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `customer_merge_plans` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `customer_types` | 2 | 4.096 | 8.192 | 12.288 | 6144,0 |
+| `first_trusted_device_ceremonies` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `fraud_checkpoints` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `fraud_finding_sources` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `locations` | 3 | 4.096 | 8.192 | 12.288 | 4096,0 |
+| `receivable_reminder_deliveries` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `receivable_reminder_pairing_codes` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `receivable_reminder_runs` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `receivable_reminder_snoozes` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `restore_incarnations` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `restore_security_evidence` | 0 | 4.096 | 8.192 | 12.288 | n/a |
+| `accounting_accounts` | 19 | 4.096 | 4.096 | 8.192 | 431,2 |
+| `accounting_journal_sequences` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `accounting_opening_balance_lines` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `auth_config` | 14 | 4.096 | 4.096 | 8.192 | 585,1 |
+| `auth_devices` | 4 | 4.096 | 4.096 | 8.192 | 2048,0 |
+| `auth_login_throttle` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `auth_policy_rules` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `auth_user_location_scopes` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `auth_user_permission_overrides` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `auth_user_roles` | 1 | 4.096 | 4.096 | 8.192 | 8192,0 |
+| `backup_copy_destinations` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `backup_custody_events` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `backup_restore_drill_runs` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `backup_verifications` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `banks` | 2 | 4.096 | 4.096 | 8.192 | 4096,0 |
+| `customer_credit_tier_policies` | 1 | 4.096 | 4.096 | 8.192 | 8192,0 |
+| `customer_merge_members` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `document_ref_sequences` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `fraud_finding_reviews` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `fraud_policy_versions` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `fraud_scan_runs` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `installation_identity` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `inventory_document_sequences` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `payment_channels` | 4 | 4.096 | 4.096 | 8.192 | 2048,0 |
+| `posting_requests` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `receivable_reminder_configs` | 1 | 4.096 | 4.096 | 8.192 | 8192,0 |
+| `receivable_reminder_recipient_locations` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `restore_continuity_states` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `stock_opname_interim_movements` | 0 | 4.096 | 4.096 | 8.192 | n/a |
+| `backup_scheduler_runs` | 0 | 4.096 | 0 | 4.096 | n/a |
+| `backup_scheduler_state` | 1 | 4.096 | 0 | 4.096 | 4096,0 |
+| `backup_staleness_events` | 0 | 4.096 | 0 | 4.096 | n/a |
+| `customer_credit_global_policy` | 1 | 4.096 | 0 | 4.096 | 4096,0 |
+| `fraud_finding_reviews_quarantine` | 0 | 4.096 | 0 | 4.096 | n/a |
+| `fraud_policy_active` | 0 | 4.096 | 0 | 4.096 | n/a |

@@ -1,0 +1,2547 @@
+{
+  "audit": "scale-capacity-2026-12",
+  "startedAt": "2026-12-16T09:16:17.886Z",
+  "completedAt": "2026-12-16T09:21:16.356Z",
+  "repository": {
+    "branch": "x/audit-scale-capacity",
+    "head": "cda1bab7543972058387e7589a914d3402a0e0d8",
+    "implementationSurfaceStatus": ""
+  },
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v26.12.1",
+    "cpus": 32,
+    "cpuModel": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S          ",
+    "totalMemoryBytes": 59751862272
+  },
+  "configuration": {
+    "scales": [
+      50000,
+      100000,
+      250000,
+      500000
+    ],
+    "lightIterations": 9,
+    "heavyIterations": 5,
+    "exportIterations": 3,
+    "saleIterations": 7,
+    "memoryRounds": 8
+  },
+  "results": [
+    {
+      "scaleSales": 50000,
+      "profile": {
+        "seed": 20310331,
+        "items": 10000,
+        "customers": 500,
+        "sales": 50000,
+        "days": 143,
+        "startDate": "2025-12-01",
+        "locations": 3,
+        "creditSaleModulo": 12,
+        "opnameSessions": 3,
+        "opnameLinesPerSession": 50,
+        "transferPairs": 1000
+      },
+      "fixture": {
+        "hash": "9d51a2e6b2541fe70cb44e6e7ff4e35a2be50275071c51c04d1051a22b5f28cd",
+        "counts": {
+          "items": 10000,
+          "customers": 500,
+          "sale_documents": 50000,
+          "payment_allocations": 50000,
+          "movements": 103013,
+          "accounting_journal_entries": 52653,
+          "accounting_journal_lines": 277029,
+          "receivable_documents": 4166,
+          "receivable_payment_documents": 2500,
+          "cash_sessions": 429,
+          "stock_balance_projection": 30000
+        },
+        "databaseBytes": 166699008,
+        "seedMs": 91773.7657,
+        "datasetHashMs": 5200.3655,
+        "mode": "generated"
+      },
+      "coldStartMs": 1117.8065,
+      "endpoints": {
+        "bootstrap": {
+          "stats": {
+            "n": 9,
+            "min": 187.4777,
+            "p50": 210.872,
+            "p95": 223.0593,
+            "max": 223.0725,
+            "mean": 208.4283
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 3488066,
+            "p50": 3488066,
+            "p95": 3488066,
+            "max": 3488066,
+            "mean": 3488066
+          },
+          "firstColdMs": 271.1079,
+          "warmup": 1
+        },
+        "openItemsFirstPage": {
+          "stats": {
+            "n": 9,
+            "min": 14.0518,
+            "p50": 14.9327,
+            "p95": 17.4218,
+            "max": 17.5178,
+            "mean": 15.4418
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 237951,
+            "p50": 237951,
+            "p95": 237951,
+            "max": 237951,
+            "mean": 237951
+          },
+          "firstColdMs": 21.9355,
+          "warmup": 1
+        },
+        "openItemsFirstPageLocation1": {
+          "stats": {
+            "n": 9,
+            "min": 12.8382,
+            "p50": 15.94,
+            "p95": 17.1659,
+            "max": 17.4659,
+            "mean": 15.6634
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 237951,
+            "p50": 237951,
+            "p95": 237951,
+            "max": 237951,
+            "mean": 237951
+          },
+          "firstColdMs": 14.8806,
+          "warmup": 1
+        },
+        "openItemsExport": {
+          "stats": {
+            "n": 3,
+            "min": 35.0604,
+            "p50": 36.8007,
+            "p95": 36.933,
+            "max": 36.9477,
+            "mean": 36.2696
+          },
+          "statuses": {
+            "200": 4
+          },
+          "responseBytes": {
+            "n": 3,
+            "min": 269414,
+            "p50": 269414,
+            "p95": 269414,
+            "max": 269414,
+            "mean": 269414
+          },
+          "firstColdMs": 43.6883,
+          "warmup": 1
+        },
+        "reminderDigest": {
+          "stats": {
+            "n": 9,
+            "min": 27.248,
+            "p50": 32.0022,
+            "p95": 36.6597,
+            "max": 36.8366,
+            "mean": 31.9654
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 681912,
+            "p50": 681912,
+            "p95": 681912,
+            "max": 681912,
+            "mean": 681912
+          },
+          "firstColdMs": 52.8464,
+          "warmup": 1
+        },
+        "stockCard": {
+          "stats": {
+            "n": 9,
+            "min": 2.2534,
+            "p50": 2.5683,
+            "p95": 3.06,
+            "max": 3.1323,
+            "mean": 2.5798
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 3306,
+            "p50": 3306,
+            "p95": 3306,
+            "max": 3306,
+            "mean": 3306
+          },
+          "firstColdMs": 5.2685,
+          "warmup": 1
+        },
+        "trialBalance": {
+          "stats": {
+            "n": 5,
+            "min": 579.5343,
+            "p50": 599.1793,
+            "p95": 624.807,
+            "max": 627.0031,
+            "mean": 604.141
+          },
+          "statuses": {
+            "200": 6
+          },
+          "responseBytes": {
+            "n": 5,
+            "min": 3812,
+            "p50": 3812,
+            "p95": 3812,
+            "max": 3812,
+            "mean": 3812
+          },
+          "firstColdMs": 683.7859,
+          "warmup": 1
+        },
+        "incomeStatement": {
+          "stats": {
+            "n": 5,
+            "min": 223.1907,
+            "p50": 241.4074,
+            "p95": 266.3447,
+            "max": 271.0728,
+            "mean": 243.2559
+          },
+          "statuses": {
+            "200": 6
+          },
+          "responseBytes": {
+            "n": 5,
+            "min": 660,
+            "p50": 660,
+            "p95": 660,
+            "max": 660,
+            "mean": 660
+          },
+          "firstColdMs": 269.2508,
+          "warmup": 1
+        }
+      },
+      "saleWriteExactCash": {
+        "stats": {
+          "n": 7,
+          "min": 62.7776,
+          "p50": 71.8778,
+          "p95": 81.8032,
+          "max": 83.2069,
+          "mean": 72.6931
+        },
+        "statuses": {
+          "201": 8
+        },
+        "responseBytes": {
+          "n": 7,
+          "min": 391,
+          "p50": 391,
+          "p95": 391,
+          "max": 391,
+          "mean": 391
+        },
+        "retries429": 0,
+        "itemId": 1286,
+        "stockBeforeQty": 873,
+        "plannedIterations": 7
+      },
+      "memory": {
+        "afterListenMiB": 110.1055,
+        "afterBootstrapMiB": 270.7617,
+        "afterOpenItemsExportMiB": 280.8594,
+        "afterReportsMiB": 286.6367,
+        "afterSalesMiB": 202.6133,
+        "steadyStateSamples": [
+          {
+            "round": 0,
+            "workingSetMiB": 203.6445
+          },
+          {
+            "round": 1,
+            "workingSetMiB": 218.832
+          },
+          {
+            "round": 2,
+            "workingSetMiB": 241.8242
+          },
+          {
+            "round": 3,
+            "workingSetMiB": 253.6914
+          },
+          {
+            "round": 4,
+            "workingSetMiB": 253.3633
+          },
+          {
+            "round": 5,
+            "workingSetMiB": 253.5273
+          },
+          {
+            "round": 6,
+            "workingSetMiB": 253.125
+          },
+          {
+            "round": 7,
+            "workingSetMiB": 254.5625
+          }
+        ],
+        "steadyStateMiB": {
+          "n": 8,
+          "min": 203.6445,
+          "p50": 253.2442,
+          "p95": 254.2576,
+          "max": 254.5625,
+          "mean": 241.5713,
+          "firstMiB": 203.6445,
+          "lastMiB": 254.5625,
+          "slopeMiBPerRound": 7.274
+        }
+      },
+      "queryEvidence": {
+        "plans": [
+          {
+            "label": "bootstrap stock projection",
+            "plan": [
+              "SCAN stock_balance_projection"
+            ]
+          },
+          {
+            "label": "open-items first page production query all locations",
+            "plan": [
+              "SEARCH rd USING INDEX receivable_documents_origin_idx (origin_location_id=?)",
+              "CORRELATED SCALAR SUBQUERY 1",
+              "SEARCH jl USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=? AND line_no=?)",
+              "SEARCH obl USING INDEX sqlite_autoindex_accounting_opening_balance_lines_1 (batch_id=? AND line_no=?)",
+              "SEARCH obb USING INDEX sqlite_autoindex_accounting_opening_balance_batches_1 (id=?)",
+              "SEARCH je USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)",
+              "SEARCH rod USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+              "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+              "SEARCH cp USING INDEX sqlite_autoindex_customer_credit_policies_1 (customer_id=?) LEFT-JOIN",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          },
+          {
+            "label": "open-items first page production query location 1",
+            "plan": [
+              "SEARCH rd USING INDEX receivable_documents_origin_due_id_idx (origin_location_id=?)",
+              "CORRELATED SCALAR SUBQUERY 1",
+              "SEARCH jl USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=? AND line_no=?)",
+              "SEARCH obl USING INDEX sqlite_autoindex_accounting_opening_balance_lines_1 (batch_id=? AND line_no=?)",
+              "SEARCH obb USING INDEX sqlite_autoindex_accounting_opening_balance_batches_1 (id=?)",
+              "SEARCH je USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)",
+              "SEARCH rod USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+              "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+              "SEARCH cp USING INDEX sqlite_autoindex_customer_credit_policies_1 (customer_id=?) LEFT-JOIN"
+            ]
+          },
+          {
+            "label": "stock card item hot path",
+            "plan": [
+              "SEARCH m USING INDEX movements_item_id_idx (item_id=?)",
+              "SEARCH lf USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+              "SEARCH lt USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+              "SEARCH f USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN"
+            ]
+          },
+          {
+            "label": "trial balance SQL aggregate",
+            "plan": [
+              "SCAN l USING INDEX accounting_journal_lines_account_idx",
+              "SEARCH e USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)"
+            ]
+          },
+          {
+            "label": "income statement SQL aggregate",
+            "plan": [
+              "SCAN a",
+              "SEARCH l USING INDEX accounting_journal_lines_account_idx (account_id=?)",
+              "SEARCH e USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)"
+            ]
+          }
+        ],
+        "primitives": [
+          {
+            "label": "bootstrap stock projection rows",
+            "rows": 30000,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 13.6754,
+              "p50": 20.19,
+              "p95": 28.934,
+              "max": 30.4447,
+              "mean": 21.3165
+            }
+          },
+          {
+            "label": "open-items first page production query all locations",
+            "rows": 501,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 14.9109,
+              "p50": 17.4688,
+              "p95": 21.7888,
+              "max": 22.5133,
+              "mean": 17.8942
+            }
+          },
+          {
+            "label": "open-items first page production query location 1",
+            "rows": 501,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 4.3647,
+              "p50": 4.6818,
+              "p95": 5.0467,
+              "max": 5.1241,
+              "mean": 4.6716
+            }
+          },
+          {
+            "label": "stock card item hot path",
+            "rows": 6,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 0.0673,
+              "p50": 0.084,
+              "p95": 0.2884,
+              "max": 0.3373,
+              "mean": 0.1298
+            }
+          },
+          {
+            "label": "trial balance SQL aggregate",
+            "rows": 8,
+            "iterations": 3,
+            "stats": {
+              "n": 3,
+              "min": 572.3384,
+              "p50": 597.563,
+              "p95": 618.494,
+              "max": 620.8197,
+              "mean": 596.907
+            }
+          },
+          {
+            "label": "income statement SQL aggregate",
+            "rows": 3,
+            "iterations": 3,
+            "stats": {
+              "n": 3,
+              "min": 229.0616,
+              "p50": 237.3636,
+              "p95": 242.614,
+              "max": 243.1974,
+              "mean": 236.5409
+            }
+          }
+        ],
+        "indexes": {
+          "items": [
+            {
+              "name": "items_name_idx",
+              "sql": "CREATE INDEX items_name_idx ON items(name)"
+            },
+            {
+              "name": "sqlite_autoindex_items_1",
+              "sql": null
+            }
+          ],
+          "movements": [
+            {
+              "name": "movements_created_at_idx",
+              "sql": "CREATE INDEX movements_created_at_idx ON movements(created_at)"
+            },
+            {
+              "name": "movements_item_id_idx",
+              "sql": "CREATE INDEX movements_item_id_idx ON movements(item_id, id)"
+            },
+            {
+              "name": "movements_item_location_idx",
+              "sql": "CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc)"
+            },
+            {
+              "name": "movements_one_reversal_idx",
+              "sql": "CREATE UNIQUE INDEX movements_one_reversal_idx ON movements(reversal_of) WHERE reversal_of IS NOT NULL"
+            },
+            {
+              "name": "movements_ref_idx",
+              "sql": "CREATE INDEX movements_ref_idx ON movements(ref_id) WHERE ref_id IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_movements_1",
+              "sql": null
+            }
+          ],
+          "sale_documents": [
+            {
+              "name": "sale_documents_customer_idx",
+              "sql": "CREATE INDEX sale_documents_customer_idx ON sale_documents(customer_id) WHERE customer_id IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_sale_documents_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_sale_documents_2",
+              "sql": null
+            }
+          ],
+          "payment_allocations": [
+            {
+              "name": "payment_allocations_sale_idx",
+              "sql": "CREATE INDEX payment_allocations_sale_idx ON payment_allocations(sale_ref)"
+            },
+            {
+              "name": "sqlite_autoindex_payment_allocations_1",
+              "sql": null
+            }
+          ],
+          "accounting_journal_entries": [
+            {
+              "name": "accounting_journal_document_date_idx",
+              "sql": "CREATE INDEX accounting_journal_document_date_idx ON accounting_journal_entries(document_date)"
+            },
+            {
+              "name": "accounting_journal_one_full_reversal_idx",
+              "sql": "CREATE UNIQUE INDEX accounting_journal_one_full_reversal_idx\n  ON accounting_journal_entries(reversal_of) WHERE reversal_of IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_posted_at_idx",
+              "sql": "CREATE INDEX accounting_journal_posted_at_idx ON accounting_journal_entries(posted_at)"
+            },
+            {
+              "name": "accounting_journal_source_idx",
+              "sql": "CREATE INDEX accounting_journal_source_idx ON accounting_journal_entries(source_type, source_id)"
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_2",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_3",
+              "sql": null
+            }
+          ],
+          "accounting_journal_lines": [
+            {
+              "name": "accounting_journal_lines_account_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_account_idx ON accounting_journal_lines(account_id)"
+            },
+            {
+              "name": "accounting_journal_lines_channel_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_channel_idx ON accounting_journal_lines(payment_channel_code, bank_id) WHERE payment_channel_code IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_counterparty_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_counterparty_idx ON accounting_journal_lines(counterparty_type, counterparty_id) WHERE counterparty_id IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_item_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_item_idx ON accounting_journal_lines(item_id) WHERE item_id IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_location_account_cover_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_location_account_cover_idx\nON accounting_journal_lines(location_id, account_id, journal_id, debit_minor, credit_minor)"
+            },
+            {
+              "name": "accounting_journal_lines_location_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_location_idx ON accounting_journal_lines(location_id)"
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_lines_1",
+              "sql": null
+            }
+          ],
+          "receivable_documents": [
+            {
+              "name": "receivable_documents_customer_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_customer_due_id_idx ON receivable_documents(customer_id, due_date, id)"
+            },
+            {
+              "name": "receivable_documents_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_due_id_idx ON receivable_documents(due_date, id)"
+            },
+            {
+              "name": "receivable_documents_due_idx",
+              "sql": "CREATE INDEX receivable_documents_due_idx ON receivable_documents(due_date)"
+            },
+            {
+              "name": "receivable_documents_opening_unique_idx",
+              "sql": "CREATE UNIQUE INDEX receivable_documents_opening_unique_idx ON receivable_documents(opening_balance_batch_id, opening_balance_line_no) WHERE opening_balance_batch_id IS NOT NULL"
+            },
+            {
+              "name": "receivable_documents_origin_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_origin_due_id_idx ON receivable_documents(origin_location_id, due_date, id)"
+            },
+            {
+              "name": "receivable_documents_origin_idx",
+              "sql": "CREATE INDEX receivable_documents_origin_idx ON receivable_documents(origin_location_id, document_date)"
+            },
+            {
+              "name": "receivable_documents_sale_unique_idx",
+              "sql": "CREATE UNIQUE INDEX receivable_documents_sale_unique_idx ON receivable_documents(sale_ref) WHERE sale_ref IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_2",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_3",
+              "sql": null
+            }
+          ],
+          "receivable_outstanding_projection": [
+            {
+              "name": "receivable_outstanding_projection_customer_idx",
+              "sql": "CREATE INDEX receivable_outstanding_projection_customer_idx ON receivable_outstanding_projection(customer_id, receivable_id)"
+            },
+            {
+              "name": "sqlite_autoindex_receivable_outstanding_projection_1",
+              "sql": null
+            }
+          ],
+          "stock_balance_projection": [
+            {
+              "name": "sqlite_autoindex_stock_balance_projection_1",
+              "sql": null
+            }
+          ]
+        }
+      },
+      "runtimeDatabaseBytes": 166699008
+    },
+    {
+      "scaleSales": 100000,
+      "profile": {
+        "seed": 20260331,
+        "items": 10000,
+        "customers": 500,
+        "sales": 100000,
+        "days": 120,
+        "startDate": "2025-12-01",
+        "locations": 3,
+        "creditSaleModulo": 12,
+        "opnameSessions": 3,
+        "opnameLinesPerSession": 50,
+        "transferPairs": 1000
+      },
+      "fixture": {
+        "hash": "49e67a6d0c189bca7271937d550a8ffd6a45dd5fef44260ae4a56f4a7c892b6a",
+        "counts": {
+          "items": 10000,
+          "customers": 500,
+          "sale_documents": 100000,
+          "payment_allocations": 100000,
+          "movements": 173895,
+          "accounting_journal_entries": 105153,
+          "accounting_journal_lines": 523793,
+          "receivable_documents": 8333,
+          "receivable_payment_documents": 5000,
+          "cash_sessions": 360,
+          "stock_balance_projection": 30000
+        },
+        "databaseBytes": 308166656,
+        "seedMs": 0,
+        "datasetHashMs": 23024.3607,
+        "mode": "copied:external-kasir-perf-baseline-2026-12/base-fixture.sqlite"
+      },
+      "coldStartMs": 824.0333,
+      "endpoints": {
+        "bootstrap": {
+          "stats": {
+            "n": 9,
+            "min": 221.8612,
+            "p50": 246.629,
+            "p95": 270.2445,
+            "max": 270.6834,
+            "mean": 246.1925
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 3487946,
+            "p50": 3487946,
+            "p95": 3487946,
+            "max": 3487946,
+            "mean": 3487946
+          },
+          "firstColdMs": 294.5421,
+          "warmup": 1
+        },
+        "openItemsFirstPage": {
+          "stats": {
+            "n": 9,
+            "min": 21.8636,
+            "p50": 24.2886,
+            "p95": 27.6375,
+            "max": 28.3655,
+            "mean": 24.5452
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 238590,
+            "p50": 238590,
+            "p95": 238590,
+            "max": 238590,
+            "mean": 238590
+          },
+          "firstColdMs": 29.8261,
+          "warmup": 1
+        },
+        "openItemsFirstPageLocation1": {
+          "stats": {
+            "n": 9,
+            "min": 16.7244,
+            "p50": 21.3591,
+            "p95": 25.3463,
+            "max": 25.86,
+            "mean": 21.7992
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 238590,
+            "p50": 238590,
+            "p95": 238590,
+            "max": 238590,
+            "mean": 238590
+          },
+          "firstColdMs": 20.1792,
+          "warmup": 1
+        },
+        "openItemsExport": {
+          "stats": {
+            "n": 3,
+            "min": 118.5234,
+            "p50": 124.3304,
+            "p95": 130.9956,
+            "max": 131.7362,
+            "mean": 124.8633
+          },
+          "statuses": {
+            "200": 4
+          },
+          "responseBytes": {
+            "n": 3,
+            "min": 549714,
+            "p50": 549714,
+            "p95": 549714,
+            "max": 549714,
+            "mean": 549714
+          },
+          "firstColdMs": 128.337,
+          "warmup": 1
+        },
+        "reminderDigest": {
+          "stats": {
+            "n": 9,
+            "min": 80.4976,
+            "p50": 94.6895,
+            "p95": 112.3637,
+            "max": 120.0077,
+            "mean": 94.3971
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 1389624,
+            "p50": 1389624,
+            "p95": 1389624,
+            "max": 1389624,
+            "mean": 1389624
+          },
+          "firstColdMs": 125.161,
+          "warmup": 1
+        },
+        "stockCard": {
+          "stats": {
+            "n": 9,
+            "min": 2.882,
+            "p50": 3.3601,
+            "p95": 3.8652,
+            "max": 4.0703,
+            "mean": 3.3328
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 8108,
+            "p50": 8108,
+            "p95": 8108,
+            "max": 8108,
+            "mean": 8108
+          },
+          "firstColdMs": 7.3523,
+          "warmup": 1
+        },
+        "trialBalance": {
+          "stats": {
+            "n": 5,
+            "min": 1274.9586,
+            "p50": 1495.7786,
+            "p95": 1618.6769,
+            "max": 1644.104,
+            "mean": 1479.655
+          },
+          "statuses": {
+            "200": 6
+          },
+          "responseBytes": {
+            "n": 5,
+            "min": 3814,
+            "p50": 3814,
+            "p95": 3814,
+            "max": 3814,
+            "mean": 3814
+          },
+          "firstColdMs": 1414.1676,
+          "warmup": 1
+        },
+        "incomeStatement": {
+          "stats": {
+            "n": 5,
+            "min": 476.9712,
+            "p50": 603.7436,
+            "p95": 866.7805,
+            "max": 931.9976,
+            "mean": 639.2346
+          },
+          "statuses": {
+            "200": 6
+          },
+          "responseBytes": {
+            "n": 5,
+            "min": 663,
+            "p50": 663,
+            "p95": 663,
+            "max": 663,
+            "mean": 663
+          },
+          "firstColdMs": 566.7929,
+          "warmup": 1
+        }
+      },
+      "saleWriteExactCash": {
+        "firstFailure": {
+          "iteration": 4,
+          "status": 400,
+          "response": {
+            "error": "invalid request",
+            "code": "validation"
+          }
+        },
+        "stats": {
+          "n": 3,
+          "min": 103.7463,
+          "p50": 112.8847,
+          "p95": 126.1564,
+          "max": 127.631,
+          "mean": 114.754
+        },
+        "statuses": {
+          "201": 4,
+          "400": 1
+        },
+        "responseBytes": {
+          "n": 3,
+          "min": 392,
+          "p50": 392,
+          "p95": 392,
+          "max": 392,
+          "mean": 392
+        },
+        "retries429": 0,
+        "itemId": 6678,
+        "stockBeforeQty": 875,
+        "plannedIterations": 7
+      },
+      "memory": {
+        "afterListenMiB": 109.4805,
+        "afterBootstrapMiB": 269.1797,
+        "afterOpenItemsExportMiB": 277.4727,
+        "afterReportsMiB": 282.4023,
+        "afterSalesMiB": 226.0781,
+        "steadyStateSamples": [
+          {
+            "round": 0,
+            "workingSetMiB": 229.3672
+          },
+          {
+            "round": 1,
+            "workingSetMiB": 228.6172
+          },
+          {
+            "round": 2,
+            "workingSetMiB": 233.0352
+          },
+          {
+            "round": 3,
+            "workingSetMiB": 236.8164
+          },
+          {
+            "round": 4,
+            "workingSetMiB": 244.4258
+          },
+          {
+            "round": 5,
+            "workingSetMiB": 254.8906
+          },
+          {
+            "round": 6,
+            "workingSetMiB": 265.1797
+          },
+          {
+            "round": 7,
+            "workingSetMiB": 275.6133
+          }
+        ],
+        "steadyStateMiB": {
+          "n": 8,
+          "min": 228.6172,
+          "p50": 240.6211,
+          "p95": 271.9615,
+          "max": 275.6133,
+          "mean": 245.9932,
+          "firstMiB": 229.3672,
+          "lastMiB": 275.6133,
+          "slopeMiBPerRound": 6.6066
+        }
+      },
+      "queryEvidence": {
+        "plans": [
+          {
+            "label": "bootstrap stock projection",
+            "plan": [
+              "SCAN stock_balance_projection"
+            ]
+          },
+          {
+            "label": "open-items first page production query all locations",
+            "plan": [
+              "SEARCH rd USING INDEX receivable_documents_origin_idx (origin_location_id=?)",
+              "CORRELATED SCALAR SUBQUERY 1",
+              "SEARCH jl USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=? AND line_no=?)",
+              "SEARCH obl USING INDEX sqlite_autoindex_accounting_opening_balance_lines_1 (batch_id=? AND line_no=?)",
+              "SEARCH obb USING INDEX sqlite_autoindex_accounting_opening_balance_batches_1 (id=?)",
+              "SEARCH je USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)",
+              "SEARCH rod USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+              "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+              "SEARCH cp USING INDEX sqlite_autoindex_customer_credit_policies_1 (customer_id=?) LEFT-JOIN",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          },
+          {
+            "label": "open-items first page production query location 1",
+            "plan": [
+              "SEARCH rd USING INDEX receivable_documents_origin_due_id_idx (origin_location_id=?)",
+              "CORRELATED SCALAR SUBQUERY 1",
+              "SEARCH jl USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=? AND line_no=?)",
+              "SEARCH obl USING INDEX sqlite_autoindex_accounting_opening_balance_lines_1 (batch_id=? AND line_no=?)",
+              "SEARCH obb USING INDEX sqlite_autoindex_accounting_opening_balance_batches_1 (id=?)",
+              "SEARCH je USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)",
+              "SEARCH rod USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+              "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+              "SEARCH cp USING INDEX sqlite_autoindex_customer_credit_policies_1 (customer_id=?) LEFT-JOIN"
+            ]
+          },
+          {
+            "label": "stock card item hot path",
+            "plan": [
+              "SEARCH m USING INDEX movements_item_id_idx (item_id=?)",
+              "SEARCH lf USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+              "SEARCH lt USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+              "SEARCH f USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN"
+            ]
+          },
+          {
+            "label": "trial balance SQL aggregate",
+            "plan": [
+              "SCAN l USING INDEX accounting_journal_lines_account_idx",
+              "SEARCH e USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)"
+            ]
+          },
+          {
+            "label": "income statement SQL aggregate",
+            "plan": [
+              "SCAN a",
+              "SEARCH l USING INDEX accounting_journal_lines_account_idx (account_id=?)",
+              "SEARCH e USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)"
+            ]
+          }
+        ],
+        "primitives": [
+          {
+            "label": "bootstrap stock projection rows",
+            "rows": 30000,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 16.5297,
+              "p50": 19.7617,
+              "p95": 23.8654,
+              "max": 24.478,
+              "mean": 20.2307
+            }
+          },
+          {
+            "label": "open-items first page production query all locations",
+            "rows": 501,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 72.5773,
+              "p50": 84.3436,
+              "p95": 88.2255,
+              "max": 88.7956,
+              "mean": 82.9054
+            }
+          },
+          {
+            "label": "open-items first page production query location 1",
+            "rows": 501,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 10.1477,
+              "p50": 10.3787,
+              "p95": 13.0454,
+              "max": 13.1036,
+              "mean": 11.3489
+            }
+          },
+          {
+            "label": "stock card item hot path",
+            "rows": 15,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 0.0799,
+              "p50": 0.094,
+              "p95": 0.6668,
+              "max": 0.8009,
+              "mean": 0.2378
+            }
+          },
+          {
+            "label": "trial balance SQL aggregate",
+            "rows": 8,
+            "iterations": 3,
+            "stats": {
+              "n": 3,
+              "min": 1291.879,
+              "p50": 1446.4981,
+              "p95": 1584.3622,
+              "max": 1599.6804,
+              "mean": 1446.0192
+            }
+          },
+          {
+            "label": "income statement SQL aggregate",
+            "rows": 3,
+            "iterations": 3,
+            "stats": {
+              "n": 3,
+              "min": 564.4683,
+              "p50": 578.6059,
+              "p95": 640.4646,
+              "max": 647.3378,
+              "mean": 596.804
+            }
+          }
+        ],
+        "indexes": {
+          "items": [
+            {
+              "name": "items_name_idx",
+              "sql": "CREATE INDEX items_name_idx ON items(name)"
+            },
+            {
+              "name": "sqlite_autoindex_items_1",
+              "sql": null
+            }
+          ],
+          "movements": [
+            {
+              "name": "movements_created_at_idx",
+              "sql": "CREATE INDEX movements_created_at_idx ON movements(created_at)"
+            },
+            {
+              "name": "movements_item_id_idx",
+              "sql": "CREATE INDEX movements_item_id_idx ON movements(item_id, id)"
+            },
+            {
+              "name": "movements_item_location_idx",
+              "sql": "CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc)"
+            },
+            {
+              "name": "movements_one_reversal_idx",
+              "sql": "CREATE UNIQUE INDEX movements_one_reversal_idx ON movements(reversal_of) WHERE reversal_of IS NOT NULL"
+            },
+            {
+              "name": "movements_ref_idx",
+              "sql": "CREATE INDEX movements_ref_idx ON movements(ref_id) WHERE ref_id IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_movements_1",
+              "sql": null
+            }
+          ],
+          "sale_documents": [
+            {
+              "name": "sale_documents_customer_idx",
+              "sql": "CREATE INDEX sale_documents_customer_idx ON sale_documents(customer_id) WHERE customer_id IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_sale_documents_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_sale_documents_2",
+              "sql": null
+            }
+          ],
+          "payment_allocations": [
+            {
+              "name": "payment_allocations_sale_idx",
+              "sql": "CREATE INDEX payment_allocations_sale_idx ON payment_allocations(sale_ref)"
+            },
+            {
+              "name": "sqlite_autoindex_payment_allocations_1",
+              "sql": null
+            }
+          ],
+          "accounting_journal_entries": [
+            {
+              "name": "accounting_journal_document_date_idx",
+              "sql": "CREATE INDEX accounting_journal_document_date_idx ON accounting_journal_entries(document_date)"
+            },
+            {
+              "name": "accounting_journal_one_full_reversal_idx",
+              "sql": "CREATE UNIQUE INDEX accounting_journal_one_full_reversal_idx\n  ON accounting_journal_entries(reversal_of) WHERE reversal_of IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_posted_at_idx",
+              "sql": "CREATE INDEX accounting_journal_posted_at_idx ON accounting_journal_entries(posted_at)"
+            },
+            {
+              "name": "accounting_journal_source_idx",
+              "sql": "CREATE INDEX accounting_journal_source_idx ON accounting_journal_entries(source_type, source_id)"
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_2",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_3",
+              "sql": null
+            }
+          ],
+          "accounting_journal_lines": [
+            {
+              "name": "accounting_journal_lines_account_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_account_idx ON accounting_journal_lines(account_id)"
+            },
+            {
+              "name": "accounting_journal_lines_channel_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_channel_idx ON accounting_journal_lines(payment_channel_code, bank_id) WHERE payment_channel_code IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_counterparty_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_counterparty_idx ON accounting_journal_lines(counterparty_type, counterparty_id) WHERE counterparty_id IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_item_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_item_idx ON accounting_journal_lines(item_id) WHERE item_id IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_location_account_cover_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_location_account_cover_idx\nON accounting_journal_lines(location_id, account_id, journal_id, debit_minor, credit_minor)"
+            },
+            {
+              "name": "accounting_journal_lines_location_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_location_idx ON accounting_journal_lines(location_id)"
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_lines_1",
+              "sql": null
+            }
+          ],
+          "receivable_documents": [
+            {
+              "name": "receivable_documents_customer_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_customer_due_id_idx ON receivable_documents(customer_id, due_date, id)"
+            },
+            {
+              "name": "receivable_documents_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_due_id_idx ON receivable_documents(due_date, id)"
+            },
+            {
+              "name": "receivable_documents_due_idx",
+              "sql": "CREATE INDEX receivable_documents_due_idx ON receivable_documents(due_date)"
+            },
+            {
+              "name": "receivable_documents_opening_unique_idx",
+              "sql": "CREATE UNIQUE INDEX receivable_documents_opening_unique_idx ON receivable_documents(opening_balance_batch_id, opening_balance_line_no) WHERE opening_balance_batch_id IS NOT NULL"
+            },
+            {
+              "name": "receivable_documents_origin_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_origin_due_id_idx ON receivable_documents(origin_location_id, due_date, id)"
+            },
+            {
+              "name": "receivable_documents_origin_idx",
+              "sql": "CREATE INDEX receivable_documents_origin_idx ON receivable_documents(origin_location_id, document_date)"
+            },
+            {
+              "name": "receivable_documents_sale_unique_idx",
+              "sql": "CREATE UNIQUE INDEX receivable_documents_sale_unique_idx ON receivable_documents(sale_ref) WHERE sale_ref IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_2",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_3",
+              "sql": null
+            }
+          ],
+          "receivable_outstanding_projection": [
+            {
+              "name": "receivable_outstanding_projection_customer_idx",
+              "sql": "CREATE INDEX receivable_outstanding_projection_customer_idx ON receivable_outstanding_projection(customer_id, receivable_id)"
+            },
+            {
+              "name": "sqlite_autoindex_receivable_outstanding_projection_1",
+              "sql": null
+            }
+          ],
+          "stock_balance_projection": [
+            {
+              "name": "sqlite_autoindex_stock_balance_projection_1",
+              "sql": null
+            }
+          ]
+        }
+      },
+      "runtimeDatabaseBytes": 308166656
+    },
+    {
+      "scaleSales": 250000,
+      "profile": {
+        "seed": 20510331,
+        "items": 10000,
+        "customers": 500,
+        "sales": 250000,
+        "days": 714,
+        "startDate": "2025-12-01",
+        "locations": 3,
+        "creditSaleModulo": 12,
+        "opnameSessions": 3,
+        "opnameLinesPerSession": 50,
+        "transferPairs": 1000
+      },
+      "fixture": {
+        "hash": "b334442973c632480e2a1dfc2a39c162f0fd0c45ffd0f2e54d93daeb5e9e1437",
+        "counts": {
+          "items": 10000,
+          "customers": 500,
+          "sale_documents": 250000,
+          "payment_allocations": 250000,
+          "movements": 385575,
+          "accounting_journal_entries": 262653,
+          "accounting_journal_lines": 1262153,
+          "receivable_documents": 20833,
+          "receivable_payment_documents": 12500,
+          "cash_sessions": 2142,
+          "stock_balance_projection": 30000
+        },
+        "databaseBytes": 746098688,
+        "seedMs": 398732.4333,
+        "datasetHashMs": 45159.8049,
+        "mode": "generated"
+      },
+      "coldStartMs": 3925.9014,
+      "endpoints": {
+        "bootstrap": {
+          "stats": {
+            "n": 9,
+            "min": 308.7076,
+            "p50": 361.2466,
+            "p95": 422.9133,
+            "max": 424.1623,
+            "mean": 366.3794
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 3487666,
+            "p50": 3487666,
+            "p95": 3487666,
+            "max": 3487666,
+            "mean": 3487666
+          },
+          "firstColdMs": 409.4342,
+          "warmup": 1
+        },
+        "openItemsFirstPage": {
+          "stats": {
+            "n": 9,
+            "min": 26.398,
+            "p50": 33.6453,
+            "p95": 36.5044,
+            "max": 36.7094,
+            "mean": 32.2221
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 239226,
+            "p50": 239226,
+            "p95": 239226,
+            "max": 239226,
+            "mean": 239226
+          },
+          "firstColdMs": 56.6427,
+          "warmup": 1
+        },
+        "openItemsFirstPageLocation1": {
+          "stats": {
+            "n": 9,
+            "min": 32.4127,
+            "p50": 35.3435,
+            "p95": 38.8423,
+            "max": 38.945,
+            "mean": 35.1597
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 239226,
+            "p50": 239226,
+            "p95": 239226,
+            "max": 239226,
+            "mean": 239226
+          },
+          "firstColdMs": 36.7341,
+          "warmup": 1
+        },
+        "openItemsExport": {
+          "stats": {
+            "n": 3,
+            "min": 458.1428,
+            "p50": 461.9697,
+            "p95": 469.5867,
+            "max": 470.433,
+            "mean": 463.5152
+          },
+          "statuses": {
+            "200": 4
+          },
+          "responseBytes": {
+            "n": 3,
+            "min": 1389179,
+            "p50": 1389179,
+            "p95": 1389179,
+            "max": 1389179,
+            "mean": 1389179
+          },
+          "firstColdMs": 504.8511,
+          "warmup": 1
+        },
+        "reminderDigest": {
+          "stats": {
+            "n": 9,
+            "min": 302.2823,
+            "p50": 332.5826,
+            "p95": 406.8437,
+            "max": 414.3927,
+            "mean": 346.1152
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 1797419,
+            "p50": 1797419,
+            "p95": 1797419,
+            "max": 1797419,
+            "mean": 1797419
+          },
+          "firstColdMs": 400.3833,
+          "warmup": 1
+        },
+        "stockCard": {
+          "stats": {
+            "n": 9,
+            "min": 3.7249,
+            "p50": 4.6024,
+            "p95": 5.0126,
+            "max": 5.1835,
+            "mean": 4.5141
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 10784,
+            "p50": 10784,
+            "p95": 10784,
+            "max": 10784,
+            "mean": 10784
+          },
+          "firstColdMs": 10.8088,
+          "warmup": 1
+        },
+        "trialBalance": {
+          "stats": {
+            "n": 5,
+            "min": 3271.9764,
+            "p50": 3595.2496,
+            "p95": 3906.0531,
+            "max": 3913.6805,
+            "mean": 3602.6287
+          },
+          "statuses": {
+            "200": 6
+          },
+          "responseBytes": {
+            "n": 5,
+            "min": 3822,
+            "p50": 3822,
+            "p95": 3822,
+            "max": 3822,
+            "mean": 3822
+          },
+          "firstColdMs": 3417.0118,
+          "warmup": 1
+        },
+        "incomeStatement": {
+          "stats": {
+            "n": 5,
+            "min": 1263.5934,
+            "p50": 1398.3838,
+            "p95": 1504.9285,
+            "max": 1510.8714,
+            "mean": 1396.3448
+          },
+          "statuses": {
+            "200": 6
+          },
+          "responseBytes": {
+            "n": 5,
+            "min": 665,
+            "p50": 665,
+            "p95": 665,
+            "max": 665,
+            "mean": 665
+          },
+          "firstColdMs": 1248.6808,
+          "warmup": 1
+        }
+      },
+      "saleWriteExactCash": {
+        "stats": {
+          "n": 7,
+          "min": 135.3763,
+          "p50": 140.5611,
+          "p95": 147.4458,
+          "max": 148.5144,
+          "mean": 141.516
+        },
+        "statuses": {
+          "201": 8
+        },
+        "responseBytes": {
+          "n": 7,
+          "min": 392,
+          "p50": 392,
+          "p95": 392,
+          "max": 392,
+          "mean": 392
+        },
+        "retries429": 0,
+        "itemId": 6451,
+        "stockBeforeQty": 837,
+        "plannedIterations": 7
+      },
+      "memory": {
+        "afterListenMiB": 109.2813,
+        "afterBootstrapMiB": 274.6484,
+        "afterOpenItemsExportMiB": 282.9648,
+        "afterReportsMiB": 105.1641,
+        "afterSalesMiB": 162.6602,
+        "steadyStateSamples": [
+          {
+            "round": 0,
+            "workingSetMiB": 189.7578
+          },
+          {
+            "round": 1,
+            "workingSetMiB": 194.0898
+          },
+          {
+            "round": 2,
+            "workingSetMiB": 187.7031
+          },
+          {
+            "round": 3,
+            "workingSetMiB": 200.0313
+          },
+          {
+            "round": 4,
+            "workingSetMiB": 211.3242
+          },
+          {
+            "round": 5,
+            "workingSetMiB": 211.8242
+          },
+          {
+            "round": 6,
+            "workingSetMiB": 213.1289
+          },
+          {
+            "round": 7,
+            "workingSetMiB": 212.3711
+          }
+        ],
+        "steadyStateMiB": {
+          "n": 8,
+          "min": 187.7031,
+          "p50": 205.6778,
+          "p95": 212.8637,
+          "max": 213.1289,
+          "mean": 202.5288,
+          "firstMiB": 189.7578,
+          "lastMiB": 212.3711,
+          "slopeMiBPerRound": 3.2305
+        }
+      },
+      "queryEvidence": {
+        "plans": [
+          {
+            "label": "bootstrap stock projection",
+            "plan": [
+              "SCAN stock_balance_projection"
+            ]
+          },
+          {
+            "label": "open-items first page production query all locations",
+            "plan": [
+              "SEARCH rd USING INDEX receivable_documents_origin_idx (origin_location_id=?)",
+              "CORRELATED SCALAR SUBQUERY 1",
+              "SEARCH jl USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=? AND line_no=?)",
+              "SEARCH obl USING INDEX sqlite_autoindex_accounting_opening_balance_lines_1 (batch_id=? AND line_no=?)",
+              "SEARCH obb USING INDEX sqlite_autoindex_accounting_opening_balance_batches_1 (id=?)",
+              "SEARCH je USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)",
+              "SEARCH rod USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+              "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+              "SEARCH cp USING INDEX sqlite_autoindex_customer_credit_policies_1 (customer_id=?) LEFT-JOIN",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          },
+          {
+            "label": "open-items first page production query location 1",
+            "plan": [
+              "SEARCH rd USING INDEX receivable_documents_origin_due_id_idx (origin_location_id=?)",
+              "CORRELATED SCALAR SUBQUERY 1",
+              "SEARCH jl USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=? AND line_no=?)",
+              "SEARCH obl USING INDEX sqlite_autoindex_accounting_opening_balance_lines_1 (batch_id=? AND line_no=?)",
+              "SEARCH obb USING INDEX sqlite_autoindex_accounting_opening_balance_batches_1 (id=?)",
+              "SEARCH je USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)",
+              "SEARCH rod USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+              "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+              "SEARCH cp USING INDEX sqlite_autoindex_customer_credit_policies_1 (customer_id=?) LEFT-JOIN"
+            ]
+          },
+          {
+            "label": "stock card item hot path",
+            "plan": [
+              "SEARCH m USING INDEX movements_item_id_idx (item_id=?)",
+              "SEARCH lf USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+              "SEARCH lt USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+              "SEARCH f USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN"
+            ]
+          },
+          {
+            "label": "trial balance SQL aggregate",
+            "plan": [
+              "SCAN l USING INDEX accounting_journal_lines_account_idx",
+              "SEARCH e USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)"
+            ]
+          },
+          {
+            "label": "income statement SQL aggregate",
+            "plan": [
+              "SCAN a",
+              "SEARCH l USING INDEX accounting_journal_lines_account_idx (account_id=?)",
+              "SEARCH e USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)"
+            ]
+          }
+        ],
+        "primitives": [
+          {
+            "label": "bootstrap stock projection rows",
+            "rows": 30000,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 17.9317,
+              "p50": 21.5886,
+              "p95": 28.7116,
+              "max": 29.8483,
+              "mean": 22.954
+            }
+          },
+          {
+            "label": "open-items first page production query all locations",
+            "rows": 501,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 488.5233,
+              "p50": 531.976,
+              "p95": 608.8085,
+              "max": 624.0462,
+              "mean": 540.8353
+            }
+          },
+          {
+            "label": "open-items first page production query location 1",
+            "rows": 501,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 18.8805,
+              "p50": 22.9391,
+              "p95": 26.2558,
+              "max": 26.8053,
+              "mean": 22.7144
+            }
+          },
+          {
+            "label": "stock card item hot path",
+            "rows": 20,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 0.2276,
+              "p50": 0.2628,
+              "p95": 1.2499,
+              "max": 1.4837,
+              "mean": 0.5044
+            }
+          },
+          {
+            "label": "trial balance SQL aggregate",
+            "rows": 8,
+            "iterations": 3,
+            "stats": {
+              "n": 3,
+              "min": 2982.7427,
+              "p50": 3086.0986,
+              "p95": 3347.0426,
+              "max": 3376.0364,
+              "mean": 3148.2926
+            }
+          },
+          {
+            "label": "income statement SQL aggregate",
+            "rows": 3,
+            "iterations": 3,
+            "stats": {
+              "n": 3,
+              "min": 1409.1949,
+              "p50": 1453.8581,
+              "p95": 1554.2524,
+              "max": 1565.4073,
+              "mean": 1476.1534
+            }
+          }
+        ],
+        "indexes": {
+          "items": [
+            {
+              "name": "items_name_idx",
+              "sql": "CREATE INDEX items_name_idx ON items(name)"
+            },
+            {
+              "name": "sqlite_autoindex_items_1",
+              "sql": null
+            }
+          ],
+          "movements": [
+            {
+              "name": "movements_created_at_idx",
+              "sql": "CREATE INDEX movements_created_at_idx ON movements(created_at)"
+            },
+            {
+              "name": "movements_item_id_idx",
+              "sql": "CREATE INDEX movements_item_id_idx ON movements(item_id, id)"
+            },
+            {
+              "name": "movements_item_location_idx",
+              "sql": "CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc)"
+            },
+            {
+              "name": "movements_one_reversal_idx",
+              "sql": "CREATE UNIQUE INDEX movements_one_reversal_idx ON movements(reversal_of) WHERE reversal_of IS NOT NULL"
+            },
+            {
+              "name": "movements_ref_idx",
+              "sql": "CREATE INDEX movements_ref_idx ON movements(ref_id) WHERE ref_id IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_movements_1",
+              "sql": null
+            }
+          ],
+          "sale_documents": [
+            {
+              "name": "sale_documents_customer_idx",
+              "sql": "CREATE INDEX sale_documents_customer_idx ON sale_documents(customer_id) WHERE customer_id IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_sale_documents_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_sale_documents_2",
+              "sql": null
+            }
+          ],
+          "payment_allocations": [
+            {
+              "name": "payment_allocations_sale_idx",
+              "sql": "CREATE INDEX payment_allocations_sale_idx ON payment_allocations(sale_ref)"
+            },
+            {
+              "name": "sqlite_autoindex_payment_allocations_1",
+              "sql": null
+            }
+          ],
+          "accounting_journal_entries": [
+            {
+              "name": "accounting_journal_document_date_idx",
+              "sql": "CREATE INDEX accounting_journal_document_date_idx ON accounting_journal_entries(document_date)"
+            },
+            {
+              "name": "accounting_journal_one_full_reversal_idx",
+              "sql": "CREATE UNIQUE INDEX accounting_journal_one_full_reversal_idx\n  ON accounting_journal_entries(reversal_of) WHERE reversal_of IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_posted_at_idx",
+              "sql": "CREATE INDEX accounting_journal_posted_at_idx ON accounting_journal_entries(posted_at)"
+            },
+            {
+              "name": "accounting_journal_source_idx",
+              "sql": "CREATE INDEX accounting_journal_source_idx ON accounting_journal_entries(source_type, source_id)"
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_2",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_3",
+              "sql": null
+            }
+          ],
+          "accounting_journal_lines": [
+            {
+              "name": "accounting_journal_lines_account_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_account_idx ON accounting_journal_lines(account_id)"
+            },
+            {
+              "name": "accounting_journal_lines_channel_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_channel_idx ON accounting_journal_lines(payment_channel_code, bank_id) WHERE payment_channel_code IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_counterparty_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_counterparty_idx ON accounting_journal_lines(counterparty_type, counterparty_id) WHERE counterparty_id IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_item_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_item_idx ON accounting_journal_lines(item_id) WHERE item_id IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_location_account_cover_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_location_account_cover_idx\nON accounting_journal_lines(location_id, account_id, journal_id, debit_minor, credit_minor)"
+            },
+            {
+              "name": "accounting_journal_lines_location_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_location_idx ON accounting_journal_lines(location_id)"
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_lines_1",
+              "sql": null
+            }
+          ],
+          "receivable_documents": [
+            {
+              "name": "receivable_documents_customer_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_customer_due_id_idx ON receivable_documents(customer_id, due_date, id)"
+            },
+            {
+              "name": "receivable_documents_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_due_id_idx ON receivable_documents(due_date, id)"
+            },
+            {
+              "name": "receivable_documents_due_idx",
+              "sql": "CREATE INDEX receivable_documents_due_idx ON receivable_documents(due_date)"
+            },
+            {
+              "name": "receivable_documents_opening_unique_idx",
+              "sql": "CREATE UNIQUE INDEX receivable_documents_opening_unique_idx ON receivable_documents(opening_balance_batch_id, opening_balance_line_no) WHERE opening_balance_batch_id IS NOT NULL"
+            },
+            {
+              "name": "receivable_documents_origin_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_origin_due_id_idx ON receivable_documents(origin_location_id, due_date, id)"
+            },
+            {
+              "name": "receivable_documents_origin_idx",
+              "sql": "CREATE INDEX receivable_documents_origin_idx ON receivable_documents(origin_location_id, document_date)"
+            },
+            {
+              "name": "receivable_documents_sale_unique_idx",
+              "sql": "CREATE UNIQUE INDEX receivable_documents_sale_unique_idx ON receivable_documents(sale_ref) WHERE sale_ref IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_2",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_3",
+              "sql": null
+            }
+          ],
+          "receivable_outstanding_projection": [
+            {
+              "name": "receivable_outstanding_projection_customer_idx",
+              "sql": "CREATE INDEX receivable_outstanding_projection_customer_idx ON receivable_outstanding_projection(customer_id, receivable_id)"
+            },
+            {
+              "name": "sqlite_autoindex_receivable_outstanding_projection_1",
+              "sql": null
+            }
+          ],
+          "stock_balance_projection": [
+            {
+              "name": "sqlite_autoindex_stock_balance_projection_1",
+              "sql": null
+            }
+          ]
+        }
+      },
+      "runtimeDatabaseBytes": 746098688
+    },
+    {
+      "scaleSales": 500000,
+      "profile": {
+        "seed": 20760331,
+        "items": 10000,
+        "customers": 500,
+        "sales": 500000,
+        "days": 1429,
+        "startDate": "2025-12-01",
+        "locations": 3,
+        "creditSaleModulo": 12,
+        "opnameSessions": 3,
+        "opnameLinesPerSession": 50,
+        "transferPairs": 1000
+      },
+      "fixture": {
+        "hash": "9d99fe74076e615fd84e937df49f750f362a59b6460b3b9d49b73372c97c2549",
+        "counts": {
+          "items": 10000,
+          "customers": 500,
+          "sale_documents": 500000,
+          "payment_allocations": 500000,
+          "movements": 739973,
+          "accounting_journal_entries": 525153,
+          "accounting_journal_lines": 2495949,
+          "receivable_documents": 41666,
+          "receivable_payment_documents": 25000,
+          "cash_sessions": 4287,
+          "stock_balance_projection": 30000
+        },
+        "databaseBytes": 1469530112,
+        "seedMs": 833472.5049,
+        "datasetHashMs": 62500.0402,
+        "mode": "generated"
+      },
+      "coldStartMs": 6674.0078,
+      "endpoints": {
+        "bootstrap": {
+          "stats": {
+            "n": 9,
+            "min": 408.7958,
+            "p50": 528.372,
+            "p95": 566.7516,
+            "max": 581.55,
+            "mean": 503.2328
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 3485878,
+            "p50": 3485878,
+            "p95": 3485878,
+            "max": 3485878,
+            "mean": 3485878
+          },
+          "firstColdMs": 424.4672,
+          "warmup": 1
+        },
+        "openItemsFirstPage": {
+          "stats": {
+            "n": 9,
+            "min": 29.8013,
+            "p50": 31.0507,
+            "p95": 35.4811,
+            "max": 37.6811,
+            "mean": 31.5731
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 239499,
+            "p50": 239499,
+            "p95": 239499,
+            "max": 239499,
+            "mean": 239499
+          },
+          "firstColdMs": 56.0413,
+          "warmup": 1
+        },
+        "openItemsFirstPageLocation1": {
+          "stats": {
+            "n": 9,
+            "min": 30.262,
+            "p50": 34.8467,
+            "p95": 43.936,
+            "max": 43.9542,
+            "mean": 36.4653
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 239499,
+            "p50": 239499,
+            "p95": 239499,
+            "max": 239499,
+            "mean": 239499
+          },
+          "firstColdMs": 31.4727,
+          "warmup": 1
+        },
+        "openItemsExport": {
+          "stats": {
+            "n": 3,
+            "min": 797.9889,
+            "p50": 831.332,
+            "p95": 1047.9104,
+            "max": 1071.9747,
+            "mean": 900.4319
+          },
+          "statuses": {
+            "200": 4
+          },
+          "responseBytes": {
+            "n": 3,
+            "min": 2756857,
+            "p50": 2756857,
+            "p95": 2756857,
+            "max": 2756857,
+            "mean": 2756857
+          },
+          "firstColdMs": 1053.3625,
+          "warmup": 1
+        },
+        "reminderDigest": {
+          "stats": {
+            "n": 9,
+            "min": 588.2817,
+            "p50": 734.0281,
+            "p95": 778.6072,
+            "max": 781.8704,
+            "mean": 713.6588
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 1760208,
+            "p50": 1760208,
+            "p95": 1760208,
+            "max": 1760208,
+            "mean": 1760208
+          },
+          "firstColdMs": 610.8169,
+          "warmup": 1
+        },
+        "stockCard": {
+          "stats": {
+            "n": 9,
+            "min": 3.044,
+            "p50": 3.9053,
+            "p95": 4.9688,
+            "max": 5.3737,
+            "mean": 4.0391
+          },
+          "statuses": {
+            "200": 10
+          },
+          "responseBytes": {
+            "n": 9,
+            "min": 23065,
+            "p50": 23065,
+            "p95": 23065,
+            "max": 23065,
+            "mean": 23065
+          },
+          "firstColdMs": 11.9971,
+          "warmup": 1
+        },
+        "trialBalance": {
+          "stats": {
+            "n": 5,
+            "min": 5982.5408,
+            "p50": 6280.2637,
+            "p95": 6736.0347,
+            "max": 6803.031,
+            "mean": 6329.1666
+          },
+          "statuses": {
+            "200": 6
+          },
+          "responseBytes": {
+            "n": 5,
+            "min": 3824,
+            "p50": 3824,
+            "p95": 3824,
+            "max": 3824,
+            "mean": 3824
+          },
+          "firstColdMs": 7243.9645,
+          "warmup": 1
+        },
+        "incomeStatement": {
+          "stats": {
+            "n": 5,
+            "min": 2720.2228,
+            "p50": 2783.802,
+            "p95": 2841.3623,
+            "max": 2854.9296,
+            "mean": 2774.6146
+          },
+          "statuses": {
+            "200": 6
+          },
+          "responseBytes": {
+            "n": 5,
+            "min": 666,
+            "p50": 666,
+            "p95": 666,
+            "max": 666,
+            "mean": 666
+          },
+          "firstColdMs": 2620.7727,
+          "warmup": 1
+        }
+      },
+      "saleWriteExactCash": {
+        "firstFailure": {
+          "iteration": 4,
+          "status": 400,
+          "response": {
+            "error": "invalid request",
+            "code": "validation"
+          }
+        },
+        "stats": {
+          "n": 3,
+          "min": 392.9361,
+          "p50": 434.387,
+          "p95": 459.3891,
+          "max": 462.1671,
+          "mean": 429.8301
+        },
+        "statuses": {
+          "201": 4,
+          "400": 1
+        },
+        "responseBytes": {
+          "n": 3,
+          "min": 392,
+          "p50": 392,
+          "p95": 392,
+          "max": 392,
+          "mean": 392
+        },
+        "retries429": 0,
+        "itemId": 8040,
+        "stockBeforeQty": 785,
+        "plannedIterations": 7
+      },
+      "memory": {
+        "afterListenMiB": 109.8984,
+        "afterBootstrapMiB": 270.6406,
+        "afterOpenItemsExportMiB": 255.9766,
+        "afterReportsMiB": 105.2227,
+        "afterSalesMiB": 161.418,
+        "steadyStateSamples": [
+          {
+            "round": 0,
+            "workingSetMiB": 191.2109
+          },
+          {
+            "round": 1,
+            "workingSetMiB": 112.9141
+          },
+          {
+            "round": 2,
+            "workingSetMiB": 162.7109
+          },
+          {
+            "round": 3,
+            "workingSetMiB": 188.2813
+          },
+          {
+            "round": 4,
+            "workingSetMiB": 189.3477
+          },
+          {
+            "round": 5,
+            "workingSetMiB": 188.6602
+          },
+          {
+            "round": 6,
+            "workingSetMiB": 201.25
+          },
+          {
+            "round": 7,
+            "workingSetMiB": 201.5508
+          }
+        ],
+        "steadyStateMiB": {
+          "n": 8,
+          "min": 112.9141,
+          "p50": 189.004,
+          "p95": 201.4455,
+          "max": 201.5508,
+          "mean": 179.4907,
+          "firstMiB": 191.2109,
+          "lastMiB": 201.5508,
+          "slopeMiBPerRound": 1.4771
+        }
+      },
+      "queryEvidence": {
+        "plans": [
+          {
+            "label": "bootstrap stock projection",
+            "plan": [
+              "SCAN stock_balance_projection"
+            ]
+          },
+          {
+            "label": "open-items first page production query all locations",
+            "plan": [
+              "SEARCH rd USING INDEX receivable_documents_origin_idx (origin_location_id=?)",
+              "CORRELATED SCALAR SUBQUERY 1",
+              "SEARCH jl USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=? AND line_no=?)",
+              "SEARCH obl USING INDEX sqlite_autoindex_accounting_opening_balance_lines_1 (batch_id=? AND line_no=?)",
+              "SEARCH obb USING INDEX sqlite_autoindex_accounting_opening_balance_batches_1 (id=?)",
+              "SEARCH je USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)",
+              "SEARCH rod USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+              "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+              "SEARCH cp USING INDEX sqlite_autoindex_customer_credit_policies_1 (customer_id=?) LEFT-JOIN",
+              "USE TEMP B-TREE FOR ORDER BY"
+            ]
+          },
+          {
+            "label": "open-items first page production query location 1",
+            "plan": [
+              "SEARCH rd USING INDEX receivable_documents_origin_due_id_idx (origin_location_id=?)",
+              "CORRELATED SCALAR SUBQUERY 1",
+              "SEARCH jl USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=? AND line_no=?)",
+              "SEARCH obl USING INDEX sqlite_autoindex_accounting_opening_balance_lines_1 (batch_id=? AND line_no=?)",
+              "SEARCH obb USING INDEX sqlite_autoindex_accounting_opening_balance_batches_1 (id=?)",
+              "SEARCH je USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)",
+              "SEARCH rod USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+              "SEARCH c USING INDEX sqlite_autoindex_customers_1 (id=?)",
+              "SEARCH cp USING INDEX sqlite_autoindex_customer_credit_policies_1 (customer_id=?) LEFT-JOIN"
+            ]
+          },
+          {
+            "label": "stock card item hot path",
+            "plan": [
+              "SEARCH m USING INDEX movements_item_id_idx (item_id=?)",
+              "SEARCH lf USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+              "SEARCH lt USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+              "SEARCH f USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN"
+            ]
+          },
+          {
+            "label": "trial balance SQL aggregate",
+            "plan": [
+              "SCAN l USING INDEX accounting_journal_lines_account_idx",
+              "SEARCH e USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)"
+            ]
+          },
+          {
+            "label": "income statement SQL aggregate",
+            "plan": [
+              "SCAN a",
+              "SEARCH l USING INDEX accounting_journal_lines_account_idx (account_id=?)",
+              "SEARCH e USING INDEX sqlite_autoindex_accounting_journal_entries_1 (id=?)"
+            ]
+          }
+        ],
+        "primitives": [
+          {
+            "label": "bootstrap stock projection rows",
+            "rows": 30000,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 21.4957,
+              "p50": 24.1998,
+              "p95": 102.6966,
+              "max": 121.7552,
+              "mean": 43.5002
+            }
+          },
+          {
+            "label": "open-items first page production query all locations",
+            "rows": 501,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 1235.2755,
+              "p50": 1944.5724,
+              "p95": 2525.8545,
+              "max": 2669.6828,
+              "mean": 1874.8615
+            }
+          },
+          {
+            "label": "open-items first page production query location 1",
+            "rows": 501,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 24.4243,
+              "p50": 32.0867,
+              "p95": 69.3721,
+              "max": 69.4452,
+              "mean": 44.8489
+            }
+          },
+          {
+            "label": "stock card item hot path",
+            "rows": 43,
+            "iterations": 5,
+            "stats": {
+              "n": 5,
+              "min": 0.3871,
+              "p50": 0.6554,
+              "p95": 2.1867,
+              "max": 2.5532,
+              "mean": 0.9635
+            }
+          },
+          {
+            "label": "trial balance SQL aggregate",
+            "rows": 8,
+            "iterations": 3,
+            "stats": {
+              "n": 3,
+              "min": 8554.3286,
+              "p50": 9158.477,
+              "p95": 9249.4595,
+              "max": 9259.5687,
+              "mean": 8990.7914
+            }
+          },
+          {
+            "label": "income statement SQL aggregate",
+            "rows": 3,
+            "iterations": 3,
+            "stats": {
+              "n": 3,
+              "min": 3243.0618,
+              "p50": 3314.4843,
+              "p95": 4843.0425,
+              "max": 5012.8823,
+              "mean": 3856.8095
+            }
+          }
+        ],
+        "indexes": {
+          "items": [
+            {
+              "name": "items_name_idx",
+              "sql": "CREATE INDEX items_name_idx ON items(name)"
+            },
+            {
+              "name": "sqlite_autoindex_items_1",
+              "sql": null
+            }
+          ],
+          "movements": [
+            {
+              "name": "movements_created_at_idx",
+              "sql": "CREATE INDEX movements_created_at_idx ON movements(created_at)"
+            },
+            {
+              "name": "movements_item_id_idx",
+              "sql": "CREATE INDEX movements_item_id_idx ON movements(item_id, id)"
+            },
+            {
+              "name": "movements_item_location_idx",
+              "sql": "CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc)"
+            },
+            {
+              "name": "movements_one_reversal_idx",
+              "sql": "CREATE UNIQUE INDEX movements_one_reversal_idx ON movements(reversal_of) WHERE reversal_of IS NOT NULL"
+            },
+            {
+              "name": "movements_ref_idx",
+              "sql": "CREATE INDEX movements_ref_idx ON movements(ref_id) WHERE ref_id IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_movements_1",
+              "sql": null
+            }
+          ],
+          "sale_documents": [
+            {
+              "name": "sale_documents_customer_idx",
+              "sql": "CREATE INDEX sale_documents_customer_idx ON sale_documents(customer_id) WHERE customer_id IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_sale_documents_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_sale_documents_2",
+              "sql": null
+            }
+          ],
+          "payment_allocations": [
+            {
+              "name": "payment_allocations_sale_idx",
+              "sql": "CREATE INDEX payment_allocations_sale_idx ON payment_allocations(sale_ref)"
+            },
+            {
+              "name": "sqlite_autoindex_payment_allocations_1",
+              "sql": null
+            }
+          ],
+          "accounting_journal_entries": [
+            {
+              "name": "accounting_journal_document_date_idx",
+              "sql": "CREATE INDEX accounting_journal_document_date_idx ON accounting_journal_entries(document_date)"
+            },
+            {
+              "name": "accounting_journal_one_full_reversal_idx",
+              "sql": "CREATE UNIQUE INDEX accounting_journal_one_full_reversal_idx\n  ON accounting_journal_entries(reversal_of) WHERE reversal_of IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_posted_at_idx",
+              "sql": "CREATE INDEX accounting_journal_posted_at_idx ON accounting_journal_entries(posted_at)"
+            },
+            {
+              "name": "accounting_journal_source_idx",
+              "sql": "CREATE INDEX accounting_journal_source_idx ON accounting_journal_entries(source_type, source_id)"
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_2",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_entries_3",
+              "sql": null
+            }
+          ],
+          "accounting_journal_lines": [
+            {
+              "name": "accounting_journal_lines_account_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_account_idx ON accounting_journal_lines(account_id)"
+            },
+            {
+              "name": "accounting_journal_lines_channel_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_channel_idx ON accounting_journal_lines(payment_channel_code, bank_id) WHERE payment_channel_code IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_counterparty_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_counterparty_idx ON accounting_journal_lines(counterparty_type, counterparty_id) WHERE counterparty_id IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_item_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_item_idx ON accounting_journal_lines(item_id) WHERE item_id IS NOT NULL"
+            },
+            {
+              "name": "accounting_journal_lines_location_account_cover_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_location_account_cover_idx\nON accounting_journal_lines(location_id, account_id, journal_id, debit_minor, credit_minor)"
+            },
+            {
+              "name": "accounting_journal_lines_location_idx",
+              "sql": "CREATE INDEX accounting_journal_lines_location_idx ON accounting_journal_lines(location_id)"
+            },
+            {
+              "name": "sqlite_autoindex_accounting_journal_lines_1",
+              "sql": null
+            }
+          ],
+          "receivable_documents": [
+            {
+              "name": "receivable_documents_customer_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_customer_due_id_idx ON receivable_documents(customer_id, due_date, id)"
+            },
+            {
+              "name": "receivable_documents_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_due_id_idx ON receivable_documents(due_date, id)"
+            },
+            {
+              "name": "receivable_documents_due_idx",
+              "sql": "CREATE INDEX receivable_documents_due_idx ON receivable_documents(due_date)"
+            },
+            {
+              "name": "receivable_documents_opening_unique_idx",
+              "sql": "CREATE UNIQUE INDEX receivable_documents_opening_unique_idx ON receivable_documents(opening_balance_batch_id, opening_balance_line_no) WHERE opening_balance_batch_id IS NOT NULL"
+            },
+            {
+              "name": "receivable_documents_origin_due_id_idx",
+              "sql": "CREATE INDEX receivable_documents_origin_due_id_idx ON receivable_documents(origin_location_id, due_date, id)"
+            },
+            {
+              "name": "receivable_documents_origin_idx",
+              "sql": "CREATE INDEX receivable_documents_origin_idx ON receivable_documents(origin_location_id, document_date)"
+            },
+            {
+              "name": "receivable_documents_sale_unique_idx",
+              "sql": "CREATE UNIQUE INDEX receivable_documents_sale_unique_idx ON receivable_documents(sale_ref) WHERE sale_ref IS NOT NULL"
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_1",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_2",
+              "sql": null
+            },
+            {
+              "name": "sqlite_autoindex_receivable_documents_3",
+              "sql": null
+            }
+          ],
+          "receivable_outstanding_projection": [
+            {
+              "name": "receivable_outstanding_projection_customer_idx",
+              "sql": "CREATE INDEX receivable_outstanding_projection_customer_idx ON receivable_outstanding_projection(customer_id, receivable_id)"
+            },
+            {
+              "name": "sqlite_autoindex_receivable_outstanding_projection_1",
+              "sql": null
+            }
+          ],
+          "stock_balance_projection": [
+            {
+              "name": "sqlite_autoindex_stock_balance_projection_1",
+              "sql": null
+            }
+          ]
+        }
+      },
+      "runtimeDatabaseBytes": 1469530112
+    }
+  ]
+}

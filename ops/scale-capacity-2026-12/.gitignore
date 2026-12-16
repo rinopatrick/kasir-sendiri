@@ -1,0 +1,6 @@
+fixtures/
+runtime/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal

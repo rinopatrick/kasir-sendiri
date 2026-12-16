@@ -1,0 +1,112 @@
+{
+  "createdAt": "2026-12-16T09:24:24.799Z",
+  "note": "Direct read-only-audit probe on disposable runtime copies; implementation was not modified.",
+  "scales": {
+    "100000": {
+      "itemId": 6678,
+      "capacityMovements": [
+        {
+          "id": 173896,
+          "type": "sale",
+          "qty": -1,
+          "unit_cost": 9973.62,
+          "qty_scaled": -1000000,
+          "unit_cost_minor": 997362,
+          "ref_id": "1/JL/UTM/1226",
+          "idempotency_key": "capacity-100000-sale-0:line:0"
+        },
+        {
+          "id": 173897,
+          "type": "sale",
+          "qty": -1,
+          "unit_cost": 9973.62,
+          "qty_scaled": -1000000,
+          "unit_cost_minor": 997362,
+          "ref_id": "2/JL/UTM/1226",
+          "idempotency_key": "capacity-100000-sale-1:line:0"
+        },
+        {
+          "id": 173898,
+          "type": "sale",
+          "qty": -1,
+          "unit_cost": 9973.62,
+          "qty_scaled": -1000000,
+          "unit_cost_minor": 997362,
+          "ref_id": "3/JL/UTM/1226",
+          "idempotency_key": "capacity-100000-sale-2:line:0"
+        },
+        {
+          "id": 173899,
+          "type": "sale",
+          "qty": -1,
+          "unit_cost": 9973.619999999999,
+          "qty_scaled": -1000000,
+          "unit_cost_minor": null,
+          "ref_id": "4/JL/UTM/1226",
+          "idempotency_key": "capacity-100000-sale-3:line:0"
+        }
+      ],
+      "missingExactCostEvidenceCount": 1,
+      "directProbe": {
+        "attempted": true,
+        "outcome": "error",
+        "name": "Error",
+        "message": "exact inventory cost evidence unavailable",
+        "stackFirstLine": "Error: exact inventory cost evidence unavailable"
+      }
+    },
+    "500000": {
+      "itemId": 8040,
+      "capacityMovements": [
+        {
+          "id": 739974,
+          "type": "sale",
+          "qty": -1,
+          "unit_cost": 9069.2,
+          "qty_scaled": -1000000,
+          "unit_cost_minor": 906920,
+          "ref_id": "1/JL/UTM/1226",
+          "idempotency_key": "capacity-500000-sale-0:line:0"
+        },
+        {
+          "id": 739975,
+          "type": "sale",
+          "qty": -1,
+          "unit_cost": 9069.2,
+          "qty_scaled": -1000000,
+          "unit_cost_minor": 906920,
+          "ref_id": "2/JL/UTM/1226",
+          "idempotency_key": "capacity-500000-sale-1:line:0"
+        },
+        {
+          "id": 739976,
+          "type": "sale",
+          "qty": -1,
+          "unit_cost": 9069.2,
+          "qty_scaled": -1000000,
+          "unit_cost_minor": 906920,
+          "ref_id": "3/JL/UTM/1226",
+          "idempotency_key": "capacity-500000-sale-2:line:0"
+        },
+        {
+          "id": 739977,
+          "type": "sale",
+          "qty": -1,
+          "unit_cost": 9069.199999999999,
+          "qty_scaled": -1000000,
+          "unit_cost_minor": null,
+          "ref_id": "4/JL/UTM/1226",
+          "idempotency_key": "capacity-500000-sale-3:line:0"
+        }
+      ],
+      "missingExactCostEvidenceCount": 1,
+      "directProbe": {
+        "attempted": true,
+        "outcome": "error",
+        "name": "Error",
+        "message": "exact inventory cost evidence unavailable",
+        "stackFirstLine": "Error: exact inventory cost evidence unavailable"
+      }
+    }
+  }
+}

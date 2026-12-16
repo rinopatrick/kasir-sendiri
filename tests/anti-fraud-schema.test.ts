@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { applyMigrations, SCHEMA_VERSION } from '../src/db/schema.ts';
 import { applyFraudMigration, MIGRATION_0018 } from '../src/db/fraud-migration.ts';
+import { insertReviewAuditEvent } from './helpers/fraud-review-audit-fixture.ts';
 
 function openDb(targetVersion?: number): DatabaseSync {
   const db = new DatabaseSync(':memory:');
@@ -63,8 +64,8 @@ function insertSaleLineEvidence(db: DatabaseSync, overrides: Record<string, unkn
 
 test('schema v18 creates all anti-fraud foundation objects without new REAL exact columns', () => {
   const db = openDb();
-  assert.equal(SCHEMA_VERSION, 24);
-  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 24);
+  assert.equal(SCHEMA_VERSION, 25);
+  assert.equal((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version, 25);
 
   const tables = objectNames(db, 'table');
   for (const table of [
@@ -77,6 +78,7 @@ test('schema v18 creates all anti-fraud foundation objects without new REAL exac
     'fraud_findings',
     'fraud_finding_sources',
     'fraud_finding_reviews',
+    'fraud_finding_reviews_quarantine',
   ]) assert.ok(tables.has(table), `missing table ${table}`);
 
   const triggers = objectNames(db, 'trigger');
@@ -93,6 +95,12 @@ test('schema v18 creates all anti-fraud foundation objects without new REAL exac
     'fraud_finding_sources_no_delete',
     'fraud_finding_reviews_no_update',
     'fraud_finding_reviews_no_delete',
+    'fraud_finding_reviews_lineage_insert',
+    'fraud_finding_reviews_quarantine_no_update',
+    'fraud_finding_reviews_quarantine_no_delete',
+    'fraud_policy_active_lineage_insert',
+    'fraud_policy_active_lineage_update',
+    'fraud_policy_versions_lineage_immutable',
     'fraud_scan_runs_no_completed_rewrite',
     'fraud_checkpoints_no_regress',
     'cash_sessions_closed_immutable',
@@ -165,10 +173,11 @@ test('fraud evidence, findings, sources, reviews, and policy content are immutab
   )`).run();
   db.prepare(`INSERT INTO fraud_finding_sources(finding_id, source_type, source_id, source_generation, source_role)
     VALUES (1, 'cash_session', '1', 'unanchored-baseline', 'primary')`).run();
+  const reviewAuditId = insertReviewAuditEvent(db, { findingId: 1, disposition: 'acknowledged', previousReviewId: null, reviewerUserId: 'owner', reviewerSessionId: 'session-1', reviewerDeviceId: 'device-1' });
   db.prepare(`INSERT INTO fraud_finding_reviews(
     id, finding_id, previous_review_id, disposition, reason, reviewer_user_id, reviewer_session_id,
     reviewer_device_id, reviewed_at, audit_event_id
-  ) VALUES (1, 1, NULL, 'acknowledged', 'dilihat owner', 'owner', 'session-1', 'device-1', '2026-01-01T00:00:02.000Z', NULL)`).run();
+  ) VALUES (1, 1, NULL, 'acknowledged', 'dilihat owner', 'owner', 'session-1', 'device-1', '2026-01-01T00:00:02.000Z', ?)`).run(reviewAuditId);
 
   assert.throws(() => db.prepare('UPDATE fraud_findings SET severity = \'warning\' WHERE id = 1').run(), /immutable/i);
   assert.throws(() => db.prepare('DELETE FROM fraud_findings WHERE id = 1').run(), /immutable/i);
@@ -192,12 +201,13 @@ test('finding dedup and review reason constraints reject invalid rows', () => {
     '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:01.000Z', 'same-key', 'unanchored-baseline', 1)`);
   insertFinding.run(1);
   assert.throws(() => insertFinding.run(2), /UNIQUE|constraint/i);
+  const checkAuditId = insertReviewAuditEvent(db, { findingId: 1, disposition: 'acknowledged', previousReviewId: null, reviewerUserId: 'owner' });
   assert.throws(() => db.prepare(`INSERT INTO fraud_finding_reviews(
-    id, finding_id, previous_review_id, disposition, reason, reviewer_user_id, reviewed_at
-  ) VALUES (1, 1, NULL, 'acknowledged', '', 'owner', '2026-01-01T00:00:02.000Z')`).run(), /CHECK|constraint/i);
+    id, finding_id, previous_review_id, disposition, reason, reviewer_user_id, reviewed_at, audit_event_id
+  ) VALUES (1, 1, NULL, 'acknowledged', '', 'owner', '2026-01-01T00:00:02.000Z', ?)`).run(checkAuditId), /CHECK|constraint/i);
   assert.throws(() => db.prepare(`INSERT INTO fraud_finding_reviews(
-    id, finding_id, previous_review_id, disposition, reason, reviewer_user_id, reviewed_at
-  ) VALUES (1, 1, NULL, 'acknowledged', ?, 'owner', '2026-01-01T00:00:02.000Z')`).run('x'.repeat(501)), /CHECK|constraint/i);
+    id, finding_id, previous_review_id, disposition, reason, reviewer_user_id, reviewed_at, audit_event_id
+  ) VALUES (1, 1, NULL, 'acknowledged', ?, 'owner', '2026-01-01T00:00:02.000Z', ?)`).run('x'.repeat(501), checkAuditId), /CHECK|constraint/i);
 });
 
 test('policy active is singleton, scan completed cannot rewrite, checkpoints cannot regress', () => {
@@ -205,10 +215,14 @@ test('policy active is singleton, scan completed cannot rewrite, checkpoints can
   db.prepare(`INSERT INTO fraud_policy_versions(
     id, version, status, effective_at, author_user_id, reason, rules_json, rules_hash
   ) VALUES (1, 1, 'preview', '2026-01-01T00:00:00.000Z', 'owner', 'initial', '{}', '${'b'.repeat(64)}')`).run();
+  const activationAuditId = Number(db.prepare(`INSERT INTO audit_events(
+    occurred_at, actor_user_id, action, object_type, object_id, outcome, after_json
+  ) VALUES ('2026-01-01T00:00:00.000Z', 'owner', 'fraud.policy.change', 'fraud_policy_version', '1', 'success', '{"activePolicyVersionId":1,"policyVersion":1}')`).run().lastInsertRowid);
+  db.prepare('UPDATE fraud_policy_versions SET status = ?, activation_audit_id = ? WHERE id = 1').run('active', activationAuditId);
   db.prepare(`INSERT INTO fraud_policy_active(id, policy_version_id, activated_at, activated_by_user_id, activation_audit_id)
-    VALUES (1, 1, '2026-01-01T00:00:00.000Z', 'owner', NULL)`).run();
-  assert.throws(() => db.prepare(`INSERT INTO fraud_policy_active(id, policy_version_id, activated_at, activated_by_user_id)
-    VALUES (2, 1, '2026-01-01T00:00:00.000Z', 'owner')`).run(), /CHECK|constraint/i);
+    VALUES (1, 1, '2026-01-01T00:00:00.000Z', 'owner', ?)`).run(activationAuditId);
+  assert.throws(() => db.prepare(`INSERT INTO fraud_policy_active(id, policy_version_id, activated_at, activated_by_user_id, activation_audit_id)
+    VALUES (2, 1, '2026-01-01T00:00:00.000Z', 'owner', ?)`).run(activationAuditId), /CHECK|constraint/i);
 
   db.prepare(`INSERT INTO fraud_scan_runs(
     id, policy_version_id, rule_id, rule_version, trigger_type, status, started_at, coverage, generation_id

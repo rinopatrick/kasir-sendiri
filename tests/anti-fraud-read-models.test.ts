@@ -4,6 +4,7 @@ import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import { applyMigrations } from '../src/db/schema.ts';
 import { listFraudFindingsPage, listFraudFindingsWithLatestReview } from '../src/fraud/read-models.ts';
 import { postingActorContext } from './helpers/posting-actor-context.ts';
+import { insertReviewAuditEvent } from './helpers/fraud-review-audit-fixture.ts';
 import { testActor } from './helpers/posting-actor.ts';
 import type { ActorContext } from '../src/identity/types.ts';
 
@@ -42,12 +43,19 @@ INSERT INTO fraud_finding_sources(finding_id, source_type, source_id, source_gen
 (13, 'zeta', 'z-1', 'gen-exact', 'evidence'),
 (13, 'audit', 'a-1', 'gen-exact', 'context'),
 (11, 'movement', 'm-11', 'gen-exact', 'evidence');
-INSERT INTO fraud_finding_reviews(id, finding_id, previous_review_id, disposition, reason, reviewer_user_id, reviewer_session_id, reviewer_device_id, reviewed_at, audit_event_id) VALUES
-(91, 13, NULL, 'acknowledged', 'first by time but lower id', 'owner', 'ses-owner', 'dev-owner', '2026-01-02T03:00:00.000Z', NULL),
-(92, 13, 91, 'investigating', 'higher id is the current latest review', 'owner', 'ses-owner', 'dev-owner', '2026-01-02T02:30:00.000Z', NULL),
-(93, 15, NULL, 'explained', 'review without sources', 'owner', 'ses-owner', 'dev-owner', '2026-01-04T03:00:00.000Z', NULL),
-(94, 11, NULL, 'escalated', 'tie row review', 'owner', 'ses-owner', 'dev-owner', '2026-01-01T03:00:00.000Z', NULL);
   `);
+  const insertReview = db.prepare(`
+    INSERT INTO fraud_finding_reviews(id, finding_id, previous_review_id, disposition, reason, reviewer_user_id, reviewer_session_id, reviewer_device_id, reviewed_at, audit_event_id)
+    VALUES (?, ?, ?, ?, ?, 'owner', 'ses-owner', 'dev-owner', ?, ?)
+  `);
+  const seedReview = (id: number, findingId: number, previousReviewId: number | null, disposition: string, reason: string, reviewedAt: string): void => {
+    const auditId = insertReviewAuditEvent(db, { findingId, disposition, previousReviewId, reviewerUserId: 'owner', reviewerSessionId: 'ses-owner', reviewerDeviceId: 'dev-owner' });
+    insertReview.run(id, findingId, previousReviewId, disposition, reason, reviewedAt, auditId);
+  };
+  seedReview(91, 13, null, 'acknowledged', 'first by time but lower id', '2026-01-02T03:00:00.000Z');
+  seedReview(92, 13, 91, 'investigating', 'higher id is the current latest review', '2026-01-02T02:30:00.000Z');
+  seedReview(93, 15, null, 'explained', 'review without sources', '2026-01-04T03:00:00.000Z');
+  seedReview(94, 11, null, 'escalated', 'tie row review', '2026-01-01T03:00:00.000Z');
 }
 
 function seedManyFindings(db: DatabaseSync, count: number): void {
@@ -62,7 +70,7 @@ function seedManyFindings(db: DatabaseSync, count: number): void {
   `);
   const insertReview = db.prepare(`
     INSERT INTO fraud_finding_reviews(id, finding_id, previous_review_id, disposition, reason, reviewer_user_id, reviewer_session_id, reviewer_device_id, reviewed_at, audit_event_id)
-    VALUES (?, ?, NULL, 'acknowledged', 'batch review', 'owner', 'ses-owner', 'dev-owner', ?, NULL)
+    VALUES (?, ?, NULL, 'acknowledged', 'batch review', 'owner', 'ses-owner', 'dev-owner', ?, ?)
   `);
   const insertSource = db.prepare(`
     INSERT INTO fraud_finding_sources(finding_id, source_type, source_id, source_generation, source_role)
@@ -70,7 +78,8 @@ function seedManyFindings(db: DatabaseSync, count: number): void {
   `);
   for (let id = 1; id <= count; id += 1) {
       insertFinding.run(id, `2026-01-02T00:${String(Math.floor(id / 60)).padStart(2, '0')}:${String(id % 60).padStart(2, '0')}.000Z`, `batch-${id}`);
-    insertReview.run(id, id, `2026-01-02T01:${String(Math.floor(id / 60)).padStart(2, '0')}:${String(id % 60).padStart(2, '0')}.000Z`);
+    const auditId = insertReviewAuditEvent(db, { findingId: id, disposition: 'acknowledged', previousReviewId: null, reviewerUserId: 'owner', reviewerSessionId: 'ses-owner', reviewerDeviceId: 'dev-owner' });
+    insertReview.run(id, id, `2026-01-02T01:${String(Math.floor(id / 60)).padStart(2, '0')}:${String(id % 60).padStart(2, '0')}.000Z`, auditId);
     insertSource.run(id, 'movement', `m-${id}`);
     insertSource.run(id, 'sale', `s-${id}`);
   }

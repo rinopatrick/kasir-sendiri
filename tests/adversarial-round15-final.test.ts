@@ -92,7 +92,7 @@ test('ADV-FRAUD-01/02: same-user amount splitting is caught, but cross-user spli
   }
 });
 
-test('ADV-FRAUD-03/04: policy versions cannot be deleted or edited, but a forged active policy pointer bypasses activation lineage', () => {
+test('ADV-FRAUD-03/04 FIXED: policy versions cannot be deleted or edited, and a forged active policy pointer is rejected by lineage enforcement', () => {
   const db = openIdentityTestDb();
   try {
     const owner = seedIdentityActor(db, { userId: 'owner-adv', roleKey: 'owner' });
@@ -111,11 +111,13 @@ test('ADV-FRAUD-03/04: policy versions cannot be deleted or edited, but a forged
     ) VALUES (99,'active','2026-01-01T00:00:00.000Z',?,?,?,?,?,NULL)`)
       .run('attacker-sql', 'forged direct SQL policy', canonicalJson(forgedRules.canonicalRulesJson), forgedRules.rulesHash, 'forged-outside-service');
     const beforeAudit = Number((db.prepare("SELECT COUNT(*) c FROM audit_events WHERE action='fraud.policy.change'").get() as { c: number }).c);
-    db.prepare('UPDATE fraud_policy_active SET policy_version_id=?, activated_by_user_id=?, activation_audit_id=NULL WHERE id=1')
-      .run(Number(forged.lastInsertRowid), 'attacker-sql');
+    assert.throws(() => db.prepare('UPDATE fraud_policy_active SET policy_version_id=?, activated_by_user_id=?, activation_audit_id=NULL WHERE id=1')
+      .run(Number(forged.lastInsertRowid), 'attacker-sql'), /audited lineage/i, 'forged repoint must be rejected by the lineage trigger');
+    assert.throws(() => db.prepare('UPDATE fraud_policy_versions SET activation_audit_id=NULL WHERE id=?').run(base.policyVersionId), /immutable/i,
+      'activation lineage on the legitimate version cannot be cleared');
     const active = readActiveFraudPolicy(db);
-    assert.equal(active?.version, 99);
-    assert.equal(active?.rulesHash, forgedRules.rulesHash);
+    assert.equal(active?.policyVersionId, base.policyVersionId, 'audited baseline policy survives the repoint attempt');
+    assert.notEqual(active?.version, 99);
     const afterAudit = Number((db.prepare("SELECT COUNT(*) c FROM audit_events WHERE action='fraud.policy.change'").get() as { c: number }).c);
     assert.equal(afterAudit, beforeAudit, 'forged activation created no lineage audit');
   } finally {
@@ -123,7 +125,7 @@ test('ADV-FRAUD-03/04: policy versions cannot be deleted or edited, but a forged
   }
 });
 
-test('ADV-FRAUD-05/06: service review is CAS/audited, but direct SQL can mass-disposition findings with NULL audit linkage', () => {
+test('ADV-FRAUD-05/06 FIXED: service review is CAS/audited, and direct SQL mass-disposition with NULL audit linkage is rejected', () => {
   const db = openIdentityTestDb();
   try {
     const reviewer = seedIdentityActor(db, { userId: 'reviewer-adv', roleKey: 'owner' });
@@ -148,14 +150,15 @@ test('ADV-FRAUD-05/06: service review is CAS/audited, but direct SQL can mass-di
     const insert = db.prepare(`INSERT INTO fraud_finding_reviews(
       finding_id,previous_review_id,disposition,reason,reviewer_user_id,reviewer_session_id,reviewer_device_id,reviewed_at,audit_event_id
     ) VALUES (?,NULL,'explained','bulk disposition by direct SQL',?,?,?,?,NULL)`);
-    for (const id of massIds) insert.run(id, 'ghost-reviewer', 'ghost-session', 'ghost-device', '2026-01-03T00:00:00.000Z');
+    for (const id of massIds) {
+      assert.throws(() => insert.run(id, 'ghost-reviewer', 'ghost-session', 'ghost-device', '2026-01-03T00:00:00.000Z'), /audited reviewer identity|constraint/i, 'ghost mass-insert must be rejected');
+    }
     const ghostAudits = db.prepare("SELECT COUNT(*) c FROM audit_events WHERE actor_user_id='ghost-reviewer' OR action='fraud.review' AND object_id IN (?,?,?)")
       .get(...massIds) as { c: number };
     assert.equal(ghostAudits.c, 0);
     const visible = db.prepare(`SELECT finding_id,disposition,reviewer_user_id,audit_event_id FROM fraud_finding_reviews
       WHERE finding_id IN (?,?,?) ORDER BY finding_id`).all(...massIds) as Row[];
-    assert.equal(visible.length, massIds.length);
-    assert.ok(visible.every((review) => review.disposition === 'explained' && review.reviewer_user_id === 'ghost-reviewer' && review.audit_event_id === null));
+    assert.equal(visible.length, 0, 'no ghost disposition enters the live review chain');
   } finally {
     db.close();
   }

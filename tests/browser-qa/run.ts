@@ -1316,15 +1316,25 @@ async function captureCartDraftRecoveryEvidence(page: Page): Promise<void> {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText('Scan item pertama untuk mulai transaksi.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
 
-  type DraftRecord = { key: string; value: { idempotencyKey?: unknown; lines?: unknown[] } | null };
+  type DraftRecord = { key: string; raw: string | null; value: { idempotencyKey?: unknown; lines?: unknown[] } | null };
   async function cartDraftRecords(): Promise<DraftRecord[]> {
     return await page.evaluate((prefix) => Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
       .filter((key): key is string => key !== null && key.startsWith(prefix))
       .map((key) => {
         const raw = localStorage.getItem(key);
         let value: { idempotencyKey?: unknown; lines?: unknown[] } | null = null;
-        try { value = raw === null ? null : JSON.parse(raw) as { idempotencyKey?: unknown; lines?: unknown[] }; } catch { value = null; }
-        return { key, value };
+        try {
+          if (raw !== null) {
+            const envelope = JSON.parse(raw) as { version?: unknown; payload?: unknown };
+            if (envelope.version === 2 && typeof envelope.payload === 'string') {
+              const padded = envelope.payload.replaceAll('-', '+').replaceAll('_', '/') + '='.repeat((4 - (envelope.payload.length % 4)) % 4);
+              const binary = atob(padded);
+              const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+              value = JSON.parse(new TextDecoder().decode(bytes)) as { idempotencyKey?: unknown; lines?: unknown[] };
+            }
+          }
+        } catch { value = null; }
+        return { key, raw, value };
       }), 'kasir-sendiri.cart-draft.v1:');
   }
 
@@ -1351,6 +1361,8 @@ async function captureCartDraftRecoveryEvidence(page: Page): Promise<void> {
   await page.getByText('Transaksi mungkin sudah tersimpan di server.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
   if (requestIdempotencyKey === null) fail('sale submit request did not carry an idempotency key in draft recovery browser regression');
   if (persistedKeyAtRequest === null || persistedKeyAtRequest !== requestIdempotencyKey) fail(`durable cart draft did not contain the submit idempotency key before the network request: request=${String(requestIdempotencyKey)} persisted=${String(persistedKeyAtRequest)}`);
+  const rawAtRequest = (await cartDraftRecords())[0]?.raw ?? '';
+  if ((requestIdempotencyKey !== null && rawAtRequest.includes(requestIdempotencyKey)) || rawAtRequest.includes('"paymentAmounts"') || rawAtRequest.includes('"lines"')) fail('durable cart draft bytes expose plaintext draft content to casual storage inspection');
   await page.waitForTimeout(50);
   events.length = eventsBeforeIntentionalAbort;
   await captureNamedSurface(page, {
@@ -1383,6 +1395,8 @@ async function captureCartDraftRecoveryEvidence(page: Page): Promise<void> {
 
 type CartDraftBrowserRecord = {
   key: string;
+  keyUserId: string | null;
+  raw: string | null;
   value: {
     idempotencyKey?: unknown;
     paymentAmounts?: Record<string, unknown>;
@@ -1397,7 +1411,10 @@ async function cartDraftBrowserRecords(page: Page): Promise<CartDraftBrowserReco
       const raw = localStorage.getItem(key);
       let value: CartDraftBrowserRecord['value'] = null;
       try { value = raw === null ? null : JSON.parse(raw) as CartDraftBrowserRecord['value']; } catch { value = null; }
-      return { key, value };
+      const keyUserIdPart = key.slice(prefix.length).split(':')[0];
+      let keyUserId: string | null = null;
+      try { keyUserId = keyUserIdPart === undefined ? null : decodeURIComponent(keyUserIdPart); } catch { keyUserId = null; }
+      return { key, keyUserId, raw, value };
     }), 'kasir-sendiri.cart-draft.v1:');
 }
 
@@ -1486,7 +1503,7 @@ async function captureMultiUserDraftIsolationEvidence(page: Page, input: { refun
   events.length = eventsBeforeIntentionalAbort;
 
   const keysBeforeSwitch = await cartDraftBrowserRecords(page);
-  const ownedBeforeSwitch = keysBeforeSwitch.filter((record) => record.value?.scope?.userId === cashierId);
+  const ownedBeforeSwitch = keysBeforeSwitch.filter((record) => record.keyUserId === cashierId);
   if (ownedBeforeSwitch.length !== 1) fail(`cashier A durable draft fixture missing or duplicated before switch: ${JSON.stringify(keysBeforeSwitch)}`);
 
   await page.getByRole('button', { name: 'Ganti pengguna', exact: true }).click();
@@ -1501,7 +1518,7 @@ async function captureMultiUserDraftIsolationEvidence(page: Page, input: { refun
   const ownerSeesAmbiguity = await page.getByText('Transaksi mungkin sudah tersimpan di server.', { exact: false }).filter({ visible: true }).first().isVisible().catch(() => false);
   const ownerCashNominal = await page.getByLabel('Nominal Tunai').inputValue().catch(() => null);
   const keysAfterOwnerUnlock = await cartDraftBrowserRecords(page);
-  const ownerDraftKeys = keysAfterOwnerUnlock.filter((record) => record.value?.scope?.userId === secondOwnerId);
+  const ownerDraftKeys = keysAfterOwnerUnlock.filter((record) => record.keyUserId === secondOwnerId);
   if (ownerSeesLine || ownerSeesRecoveryBanner || ownerSeesAmbiguity || ownerCashNominal === '12000' || ownerDraftKeys.length !== 0) {
     fail(`cashier A cart state leaked into owner session after switch-user: ${JSON.stringify({ ownerSeesLine, ownerSeesRecoveryBanner, ownerSeesAmbiguity, ownerCashNominal, ownerDraftKeys: ownerDraftKeys.map((record) => record.key) })}`);
   }

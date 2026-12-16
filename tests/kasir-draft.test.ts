@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   cartDraftStorageKey,
   clearCartDraft,
+  clearCartDraftsForUser,
   readCartDraft,
   restoreCartDraft,
   snapshotCartDraft,
@@ -19,6 +20,8 @@ function makeStorage(): KeyValueStorage & { entries: Map<string, string> } {
     getItem: (key) => entries.get(key) ?? null,
     setItem: (key, value) => { entries.set(key, value); },
     removeItem: (key) => { entries.delete(key); },
+    get length() { return entries.size; },
+    key: (index) => Array.from(entries.keys())[index] ?? null,
   };
 }
 
@@ -48,6 +51,51 @@ test('cart draft persists and restores lines, payment metadata, and idempotency 
   assert.deepEqual(restored?.draft.bankSelections, { qris: '3' });
   assert.deepEqual(restored?.lines, [{ item, qtyExact: '2', unitPriceMinor: '1200000', discountPercentExact: '0' }]);
   assert.equal(restored?.droppedLineCount, 0);
+});
+
+test('stored cart draft bytes are opaque to casual inspection and modified bytes fail closed', () => {
+  const storage = makeStorage();
+  writeCartDraft(storage, scope, draftSnapshot());
+  const key = cartDraftStorageKey(scope);
+  const raw = storage.getItem(key);
+  assert.ok(raw !== null);
+  assert.ok(!raw.includes('sale-draft-key-1'), 'raw bytes must not expose the idempotency key in plaintext');
+  assert.ok(!raw.includes('"paymentAmounts"'), 'raw bytes must not expose payment field names in plaintext');
+  assert.ok(!raw.includes('"lines"'), 'raw bytes must not expose cart field names in plaintext');
+
+  const envelope = JSON.parse(raw) as { payload: string };
+  const firstPayloadChar = envelope.payload[0] === 'A' ? 'B' : 'A';
+  envelope.payload = `${firstPayloadChar}${envelope.payload.slice(1)}`;
+  storage.setItem(key, JSON.stringify(envelope));
+  assert.equal(readCartDraft(storage, scope), null, 'foreign-modified draft bytes must not restore');
+  assert.equal(storage.entries.size, 0, 'modified draft bytes are removed fail-closed');
+});
+
+test('legacy plaintext drafts are migrated to the opaque envelope before recovery', () => {
+  const storage = makeStorage();
+  const key = cartDraftStorageKey(scope);
+  const snapshot = draftSnapshot();
+  storage.setItem(key, JSON.stringify({ version: 1, scope, ...snapshot, lines: [{ ...snapshot.lines[0], unitPriceMinor: '1200000' }] }));
+
+  const migrated = readCartDraft(storage, scope);
+  assert.equal(migrated?.idempotencyKey, 'sale-draft-key-1');
+  assert.equal(migrated?.lines[0]?.unitPriceMinor, undefined, 'migration drops stale persisted prices and keeps fresh-catalog authority');
+  const raw = storage.getItem(key);
+  assert.ok(raw !== null && !raw.includes('sale-draft-key-1'), 'successful migration rewrites legacy plaintext before returning');
+});
+
+test('explicit logout cleanup removes every durable cart draft owned by that user on the device only', () => {
+  const storage = makeStorage();
+  writeCartDraft(storage, scope, draftSnapshot());
+  writeCartDraft(storage, { ...scope, cashSessionId: null }, draftSnapshot());
+  writeCartDraft(storage, { ...scope, userId: 'kasir-sore' }, draftSnapshot());
+  writeCartDraft(storage, { ...scope, deviceId: 'counter-2' }, draftSnapshot());
+
+  assert.equal(clearCartDraftsForUser(storage, scope.userId, scope.deviceId), 2);
+  assert.equal(readCartDraft(storage, scope), null);
+  assert.equal(readCartDraft(storage, { ...scope, cashSessionId: null }), null);
+  assert.notEqual(readCartDraft(storage, { ...scope, userId: 'kasir-sore' }), null);
+  assert.notEqual(readCartDraft(storage, { ...scope, deviceId: 'counter-2' }), null);
 });
 
 test('restored idempotency key remains stable across a simulated reload retry', () => {
@@ -97,7 +145,7 @@ test('corrupt or malformed stored drafts fail closed and are removed instead of 
   assert.equal(storage.entries.size, 0);
 
   writeCartDraft(storage, scope, draftSnapshot());
-  storage.setItem(cartDraftStorageKey(scope), JSON.stringify({ ...JSON.parse(storage.entries.get(cartDraftStorageKey(scope)) as string), idempotencyKey: 42 }));
+  storage.setItem(cartDraftStorageKey(scope), JSON.stringify({ ...JSON.parse(storage.entries.get(cartDraftStorageKey(scope)) as string), payload: 'not-valid-base64url!!!' }));
   assert.equal(readCartDraft(storage, scope), null);
   assert.equal(storage.entries.size, 0);
 });

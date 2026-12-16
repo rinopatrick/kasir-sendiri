@@ -20,6 +20,7 @@ import { ApiError, type AuthMe, type Bootstrap } from './types';
 import { BootstrapOwnerScreen, ChangeSecretScreen, LoginScreen, RelockOverlay, UserMenu } from './screens/AuthScreens';
 import { focusElementNow } from './screens/admin/usePostCommitFocus.ts';
 import { KasirScreen } from './screens/KasirScreen';
+import { clearCartDraftsForUser } from './screens/kasir-draft.ts';
 import { StockScreen } from './screens/StockScreen';
 import { OpnameScreen } from './screens/OpnameScreen';
 import { TransferScreen } from './screens/TransferScreen';
@@ -187,6 +188,11 @@ function AuthShell() {
     } finally {
       suppressAuthInvalidRef.current = false;
     }
+    try {
+      if (typeof window !== 'undefined' && meRef.current !== null) clearCartDraftsForUser(window.localStorage, meRef.current.userId, meRef.current.deviceId);
+    } catch {
+      // Local cleanup is best-effort; the session is already being abandoned.
+    }
     setLocked(false);
     setMe(null);
     setAuthError(null);
@@ -216,6 +222,14 @@ function AuthShell() {
       serverLogoutCompleted = false;
     } finally {
       suppressAuthInvalidRef.current = false;
+    }
+    if (kind === 'logout') {
+      try {
+        if (typeof window !== 'undefined') clearCartDraftsForUser(window.localStorage, me.userId, me.deviceId);
+      } catch {
+        // Explicit logout must never be blocked by local cleanup; malformed or
+        // inaccessible leftovers still fail closed on scope/integrity validation.
+      }
     }
     if (kind === 'switch') {
       // User switch on a shared counter is a lock handover, not an abandonment:

@@ -68,9 +68,9 @@ Mitigasi yang sudah masuk (OPEN-5 CLOSED): draft v2 envelope integrity-tagged sc
 
 ## D6 — USB backup rotation + hardware/power drill fisik
 
-Backup retention control plane sudah otomatis (revalidation sebelum prune, OPEN-4 CLOSED). Yang tersisa fisik:
+Backup retention control-plane logic sudah implemented untuk revalidation sebelum prune saat command retention dijalankan (OPEN-4 CLOSED), tetapi scheduling/backup creation **belum otomatis**; tidak ada scheduler/daemon backup pada HEAD. Yang tersisa fisik/manual:
 - Rotasi USB offsite: jadwal, berapa copy, siapa membawa
-- Hardware drill: verifikasi restore di mesin cadangan (script drill owner sudah divalidasi lane validate-owner-drills)
+- Hardware drill: verifikasi restore di mesin cadangan (script drill owner sudah divalidasi melalui lane merge historis `x/validate-owner-drills`; nama itu bukan command owner atau packaged script yang dapat dijalankan)
 - Power drill: UPS/genset behavior saat listrik padam mid-window migration — rollback drill sudah terdokumentasi, tapi eksekusi fisik pertama kali butuh owner hadir
 
 ---

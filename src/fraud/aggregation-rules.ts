@@ -98,6 +98,62 @@ function evaluateCumulativeCashVariance(facts: AggregationRuleFacts, policy: Val
       sources: window.slice(0, 90).map((row) => source('cash_session', id(row.id), row === latest ? 'anchor' : 'contributing')),
     }));
   }
+  const locationGroups = new Map<string, Row[]>();
+  for (const session of facts.cashSessions) {
+    if (session.closed_at === null) continue;
+    const difference = cashSessionDifferenceMinorUnits(session);
+    if (difference === 0n || abs(difference) >= config.warningMoney.units) continue;
+    const key = `${id(session.location_id)}|${difference > 0n ? 'positive' : 'negative'}`;
+    locationGroups.set(key, [...(locationGroups.get(key) ?? []), session]);
+  }
+  for (const [key, group] of locationGroups) {
+    group.sort((a, b) => timeMs(a.closed_at) - timeMs(b.closed_at));
+    let best: Row[] | null = null;
+    let bestActorTotals = new Map<string, bigint>();
+    for (let endIndex = 0; endIndex < group.length; endIndex += 1) {
+      const latest = group[endIndex] as Row;
+      const endMs = timeMs(latest.closed_at);
+      const window = group.filter((row) => timeMs(row.closed_at) <= endMs && endMs - timeMs(row.closed_at) <= 30 * DAY_MS);
+      if (window.length < 3 || dayCount(window, 'closed_at') < 3) continue;
+      const actorTotals = new Map<string, bigint>();
+      for (const row of window) {
+        const actor = text(row.cashier_id);
+        actorTotals.set(actor, (actorTotals.get(actor) ?? 0n) + cashSessionDifferenceMinorUnits(row));
+      }
+      if (actorTotals.size < 2) continue;
+      if ([...actorTotals.values()].some((total) => abs(total) >= config.repeatedSignedSumMoney.units)) continue;
+      const signedTotal = window.reduce((sum, row) => sum + cashSessionDifferenceMinorUnits(row), 0n);
+      if (abs(signedTotal) < config.repeatedSignedSumMoney.units) continue;
+      if (best === null || window.length > best.length) {
+        best = window;
+        bestActorTotals = actorTotals;
+      }
+    }
+    if (best === null) continue;
+    const window = best;
+    const first = window[0] as Row;
+    const latest = window[window.length - 1] as Row;
+    const signedTotal = window.reduce((sum, row) => sum + cashSessionDifferenceMinorUnits(row), 0n);
+    const [locationId, sign] = key.split('|');
+    const actorEntries = [...bestActorTotals.entries()].sort(([left], [right]) => left.localeCompare(right));
+    out.push(draft({
+      ruleId: 'af08.cumulative_divergence', ruleVersion: 1, severity: 'warning',
+      scopeLocationId: Number(locationId), scopeActorUserId: null,
+      windowStart: text(first.closed_at), windowEnd: text(latest.closed_at),
+      observedValue: signedTotal.toString(10), observedKind: 'money_minor', observedMoneyMinor: abs(signedTotal),
+      thresholdValue: config.repeatedSignedSumMoney.units.toString(10), thresholdKind: 'money_minor', thresholdMoneyMinor: config.repeatedSignedSumMoney.units,
+      firstObservedAt: text(first.closed_at),
+      context: {
+        targetFamily: 'cash_session_variance_location', eventCount: window.length, distinctDayCount: dayCount(window, 'closed_at'),
+        distinctActorCount: actorEntries.length, actorUserIds: actorEntries.map(([actor]) => actor).join(','),
+        actorContributionsMinor: actorEntries.map(([actor, total]) => `${actor}=${total.toString(10)}`).join(','),
+        direction: sign, singleEventCeilingMinor: (config.warningMoney.units - 1n).toString(10),
+        interpretation: 'below-warning same-sign cash variances from multiple actors aggregate at one location over rolling 30 days while each actor stays below the cumulative actor floor',
+      },
+      dedupKey: `af08.cumulative_divergence:v1:${GENERATION}:cash-location:${key}:${id(first.id)}:${id(latest.id)}`,
+      sources: window.slice(0, 90).map((row) => source('cash_session', id(row.id), row === latest ? 'anchor' : 'contributing')),
+    }));
+  }
   return out;
 }
 

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "drill": "continuity",
+  "status": "error",
+  "generatedAt": "2026-12-16T10:23:32.581Z",
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "appVersion": "0.1.0",
+    "reproducibleCommand": "node scripts/drill/run-drills.ts --drill continuity --work-dir <work> --artifact <artifact>"
+  },
+  "productionActivationAttempted": false,
+  "productionDataTouched": false,
+  "migrationBinding": {
+    "installationId": "diagnostic-installation",
+    "schemaVersion": 904,
+    "appVersion": "0.1.0",
+    "backupId": "diagnostic-backup",
+    "executionWindow": {
+      "id": "MW-DIAG",
+      "startedAt": "2026-12-16T10:00:00.000Z",
+      "endsAt": "2026-12-16T23:00:00.000Z"
+    }
+  },
+  "evidence": {
+    "errorMessage": "unable to open database file",
+    "errorStack": "Error: unable to open database file\n    at createSqliteSnapshotFile (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-migration-dryrun-r2-c7a1900aa8d1d4d5/src/backup/service.ts:93:8)\n    at createProtectedBackup (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-migration-dryrun-r2-c7a1900aa8d1d4d5/src/backup/protected-service.ts:291:23)\n    at makeProtectedBackupControlFixture (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-migration-dryrun-r2-c7a1900aa8d1d4d5/scripts/drill/run-drills.ts:645:18)\n    at runContinuity (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-migration-dryrun-r2-c7a1900aa8d1d4d5/scripts/drill/run-drills.ts:680:28)\n    at file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-migration-dryrun-r2-c7a1900aa8d1d4d5/scripts/drill/run-drills.ts:960:61\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\n    at async node:internal/modules/esm/loader:650:26\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)",
+    "evidenceHonesty": "The drill failed before its normal evidence pass/fail artifact could be produced; this error artifact is deliberately structured rather than silent."
+  },
+  "manualOwnerChecklist": []
+}

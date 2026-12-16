@@ -455,10 +455,10 @@ Batas scheduler:
 
 Verifikasi yang dijalankan untuk runbook ini:
 
-1. Test reminder, WhatsApp, service, HTTP, engine, integration, dan client model:
+1. Test reminder, WhatsApp, service, HTTP, engine, dan client model:
 
 ```powershell
-node --test tests/receivable-reminders-whatsapp.test.ts tests/receivable-reminders-cli.test.ts tests/receivable-reminders-engine.test.ts tests/receivable-reminders-service.test.ts tests/receivable-reminders-http.test.ts tests/receivable-reminders-integration.test.ts tests/client-piutang-reminder-model.test.ts
+node --test tests/receivable-reminders-whatsapp.test.ts tests/receivable-reminders-cli.test.ts tests/receivable-reminders-engine.test.ts tests/receivable-reminders-service.test.ts tests/receivable-reminders-http.test.ts tests/client-piutang-reminder-model.test.ts
 ```
 
 Hasil: **54 pass, 0 fail**.

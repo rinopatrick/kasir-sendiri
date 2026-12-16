@@ -71,19 +71,21 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 | [Exact Money Migration Execution Plan](../design/exact-money-migration-execution-plan.md) | Memahami desain teknis historis slice EM-0..EM-10, invariant exact-money, rollback restore-only, dan alasan gate production ada. | Dokumen planning teknis/agentic, bukan playbook hari-H owner dan bukan approval implementasi; beberapa baseline awal sudah dilengkapi dokumen lane lanjutan. |
 | [Production Cutover Runbook — Toko Pertama KasirSendiri](../design/production-cutover-runbook.md) | Melihat cutover lintas-domain toko pertama, dependency antar-domain, rollback decision tree, dan open-items register. | Bukan pengganti runbook migration exact-money; cek status open-items dan validitasnya sebelum dipakai. |
 | [Panduan Owner](../panduan-operator/panduan-owner.md), [Panduan Kasir](../panduan-operator/panduan-kasir.md), [Panduan Darurat](../panduan-operator/panduan-darurat.md) | Onboarding harian non-teknis untuk pekerjaan POS, approval, opname, piutang, fraud review, backup harian, dan kondisi darurat. | Panduan operasional umum; bila bertentangan dengan runbook gate yang lebih ketat, ikuti runbook gate dan eskalasi. |
+| [Runbook Operasi Shift Kasir](shift-operations-runbook.md) | Alur harian buka shift, transaksi, draft/disconnect, retur dengan approval, tutup shift/handover, dan tugas owner mingguan-bulanan. | Runbook timeline operasional berbasis UI HEAD; untuk detail per modul tetap rujuk panduan operator dan runbook backup/fraud. |
 | [Adversarial review index](../reviews/README.md) | Mengetahui verdict security/adversarial mana yang current, historical, atau superseded. | Index review, bukan prosedur operator; jangan mengutip round lama sebagai gate current tanpa membaca status lifecycle. |
 
 ## Urutan baca untuk owner baru
 
 1. **[Panduan Owner](../panduan-operator/panduan-owner.md)** — pahami pekerjaan harian dan batas peran owner sebelum masuk materi migration.
-2. **[Owner Decision Packet](owner-decision-packet-2026-12.md)** — pahami enam keputusan yang hanya owner boleh ambil; jangan menandatangani sebelum pertanyaan operasional terjawab.
-3. **[Backup key custody](../runbooks/backup-key-custody.md)** — pahami custody key sebelum menyetujui migration atau menganggap backup dapat dipakai.
-4. **[Runbook Operasi Backup Harian](backup-operations-runbook.md)** — jalankan disiplin backup/verify/rotasi/restore drill yang menjadi fondasi rollback.
-5. **[Runbook Automasi Owner](../runbooks/owner-migration-automation.md)** — latih pre-flight, USB rotation, power-loss drill, dan smoke check sebelum hari-H.
-6. **[Runbook Migrasi Produksi Exact-Money](exact-money-production-migration-runbook.md)** — baca gate dan validitas frozen baseline; production tetap NO-GO bila ada gate yang belum PASS.
-7. **[Runbook Operasional Piutang](piutang-operations-runbook.md)** — setelah migration atau dalam operasi normal, jalankan penagihan dengan ekspektasi yang benar tentang WhatsApp/Telegram.
-8. **[Runbook Operasi Fraud](fraud-operations-runbook.md)** — akhiri dengan proses review fraud agar owner tidak salah membaca temuan sebagai vonis atau mengabaikan disposition.
-9. **[Runbook Respons Insiden Produksi](incident-response-runbook.md)** — baca setelah runbook operasional inti agar owner tahu jalur STOP/evidence/eskalasi saat keadaan tidak normal.
+2. **[Runbook Operasi Shift Kasir](shift-operations-runbook.md)** — pakai sebagai timeline harian kasir/operator dan checklist mingguan-bulanan owner sebelum masuk runbook teknis.
+3. **[Owner Decision Packet](owner-decision-packet-2026-12.md)** — pahami enam keputusan yang hanya owner boleh ambil; jangan menandatangani sebelum pertanyaan operasional terjawab.
+4. **[Backup key custody](../runbooks/backup-key-custody.md)** — pahami custody key sebelum menyetujui migration atau menganggap backup dapat dipakai.
+5. **[Runbook Operasi Backup Harian](backup-operations-runbook.md)** — jalankan disiplin backup/verify/rotasi/restore drill yang menjadi fondasi rollback.
+6. **[Runbook Automasi Owner](../runbooks/owner-migration-automation.md)** — latih pre-flight, USB rotation, power-loss drill, dan smoke check sebelum hari-H.
+7. **[Runbook Migrasi Produksi Exact-Money](exact-money-production-migration-runbook.md)** — baca gate dan validitas frozen baseline; production tetap NO-GO bila ada gate yang belum PASS.
+8. **[Runbook Operasional Piutang](piutang-operations-runbook.md)** — setelah migration atau dalam operasi normal, jalankan penagihan dengan ekspektasi yang benar tentang WhatsApp/Telegram.
+9. **[Runbook Operasi Fraud](fraud-operations-runbook.md)** — akhiri dengan proses review fraud agar owner tidak salah membaca temuan sebagai vonis atau mengabaikan disposition.
+10. **[Runbook Respons Insiden Produksi](incident-response-runbook.md)** — baca setelah runbook operasional inti agar owner tahu jalur STOP/evidence/eskalasi saat keadaan tidak normal.
 10. **Opsional/teknis:** [Exact Money Migration Execution Plan](../design/exact-money-migration-execution-plan.md) dan [Production Cutover Runbook](../design/production-cutover-runbook.md) — baca hanya bila owner ingin memahami latar teknis dan dependency cutover lintas-domain.
 
 ## Flowchart hubungan antar dokumen

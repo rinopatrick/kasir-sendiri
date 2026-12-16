@@ -1,0 +1,601 @@
+{
+  "schemaVersion": 1,
+  "lane": "validate-migration-runbook-dry",
+  "generatedAt": "2026-12-16T09:25:04.900Z",
+  "repo": {
+    "branch": "x/validate-migration-runbook-dry",
+    "commit": "cda1bab7543972058387e7589a914d3402a0e0d8"
+  },
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "shell": "Windows PowerShell through powershell -NoProfile -ExecutionPolicy Bypass -File",
+    "runbookSha256": "300ca89e5dfd947c275686503c974cade973982d66ddde94233b38c3b335389b"
+  },
+  "disposableEnvironment": {
+    "databasePathIsEphemeral": true,
+    "usbDriveEWasAbsentBeforeValidation": true,
+    "usbDriveEmulation": "subst E: <ephemeral-ntfs-temp-usb-root>",
+    "productionDataTouched": false,
+    "credentialPolicy": "validation credentials and private keys are ephemeral, never written to evidence, and removed with the temporary workroot"
+  },
+  "validationAdaptations": [
+    "fixture database is synthetic schema-25 exact-money pre-migration input, not production data",
+    "fixture owner password verifier/device secret hash are replaced with ephemeral validation credentials so packaged backup CLI login can be exercised",
+    "installation id is synthetic and inserted only into the disposable fixture",
+    "E: is a temporary subst mapping to ephemeral NTFS storage because no physical USB owner media may be touched",
+    "power-loss physical power pull cannot be performed by this harness; the writer process is terminated only as a crash-shaped validation adaptation, and no hardware/UPS readiness is claimed",
+    "EM-8 owner evidence hashes are synthetic fixture hashes; inventory outputs and file shape are still validated through the documented commands",
+    "backup catalog configuration and initial protected backup are production prerequisites not fully spelled out as migration-runbook commands; they are executed through packaged backup CLI only so preflight can be tested meaningfully",
+    "the documented PowerShell variable block is executed after replacing only the operator-supplied example values, as the runbook instructs; all other command blocks are byte-exact fenced blocks extracted from the runbook",
+    "npm commands are invoked through cmd.exe on Windows because Node cannot spawn npm.cmd directly; the npm subcommand and arguments remain exactly npm ci / npm run verify",
+    "repository verification and test probes run before subst E: is created because key-custody tests and validation lanes correctly refuse to collide with pre-existing owner media"
+  ],
+  "setupActions": [
+    {
+      "id": "subst-e-drive",
+      "command": "subst E: C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\usb",
+      "disposable": true
+    },
+    {
+      "id": "usb-root-directory-adaptation",
+      "command": "create empty disposable E:KasirProtectedBackup before exact usb-rotate command",
+      "reason": "runbook never instructs creation of the subdirectory, while usb-rotate requires --usb-root to pre-exist",
+      "disposable": true
+    },
+    {
+      "id": "fixture-database",
+      "boundary": "synthetic exact-money pre-migration fixture plus ephemeral credentials",
+      "dbPathEphemeral": true
+    },
+    {
+      "id": "em8-inputs-and-adapter",
+      "inputBoundary": "synthetic owner-approved fixture inputs; adapter copied byte-identical from scripts/exact-money-drill-command-adapter.mjs"
+    },
+    {
+      "id": "power-writer-termination",
+      "boundary": "process termination is a validation crash adaptation only; physical UPS/power pull was not performed or claimed"
+    }
+  ],
+  "probes": [
+    {
+      "id": "npm-ci",
+      "command": [
+        "C:\\WINDOWS\\system32\\cmd.exe",
+        "/d",
+        "/s",
+        "/c",
+        "npm",
+        "ci"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 4198,
+      "stdout": "\nadded 27 packages, and audited 28 packages in 4s\n\n8 packages are looking for funding\n  run `npm fund` for details\n\nfound 0 vulnerabilities\n",
+      "stderr": ""
+    },
+    {
+      "id": "probe-operator-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/db/exact-money-operator-entrypoint.ts",
+        "--help"
+      ],
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 239,
+      "stdout": "",
+      "stderr": "--db is required\n"
+    },
+    {
+      "id": "probe-migration-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/db/exact-money-production-migration.ts",
+        "--help"
+      ],
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 295,
+      "stdout": "",
+      "stderr": "exact-money production migration failed: usage: --step em6-migrate|em7-migrate|em8-migrate|em9-control-ddl|em9-activate|em10-control-ddl|em10-retire --db PATH [--artifact-root PATH] [--predecessor-hash HEX] [--mapping-file PATH] [--transition-file PATH] [--actor-user-id ID] --trusted-evidence-signing-key-fingerprint HEX\n\nProduction migration uses two CLIs with separate roles:\n  1. node src/db/exact-money-operator-entrypoint.ts generates the owner-bound artifact root, fresh backup, and restore-drill evidence only; it does not run migration DDL.\n  2. node src/db/exact-money-production-migration.ts consumes that artifact root and is the only packaged migration executor.\n\nUse a distinct --artifact-root for each evidence slice (for example artifacts-em6, artifacts-em7, artifacts-em8, and artifacts-em9). Artifact files are immutable evidence and must not be overwritten. --trusted-evidence-signing-key-fingerprint must be the SHA-256 fingerprint read from the owner-controlled backup signing-key custody record, not copied from the artifact root or database being verified.\n\nControl-DDL artifact roots are predecessor evidence packages, not fresh same-schema evidence:\n  em9-control-ddl: after em8-migrate and before em9-activate, use the same EM-8 artifact package generated on schema 902 whose evidence hash is committed in the EM-8 migration report.\n  em10-control-ddl: after em9-activate and before em10-retire, use the same EM-9 activation artifact package generated on schema 904 whose evidence hash is committed in the EM-9 activation report.\n\nFor control DDL, --actor-user-id is required and must match the artifact-bound migration actor. That actor must be an active owner with an active unexpired session on an active device. Serial-lock ownership is the owner actor plus installation plus execution window, not the literal migration process name; the artifact must still show acquisition through the operator evidence CLI. If canonical validation rejects owner/installation/window/evidence-acquisition binding, stop and escalate; do not edit artifact JSON or hashes, create an ad-hoc wrapper, or otherwise bypass the gate.\n"
+    },
+    {
+      "id": "probe-drill-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/drill/run-drills.ts",
+        "--help"
+      ],
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 692,
+      "stdout": "",
+      "stderr": "file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-validate-migration-ru-dfbf7adc6fa693cb/scripts/drill/run-drills.ts:58\r\n    if (!key?.startsWith('--') || value === undefined || value.startsWith('--')) throw new Error(`invalid argument near ${String(key)}`);\r\n                                                                                       ^\r\n\r\nError: invalid argument near --help\r\n    at parseArgs (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-validate-migration-ru-dfbf7adc6fa693cb/scripts/drill/run-drills.ts:58:88)\r\n    at file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-validate-migration-ru-dfbf7adc6fa693cb/scripts/drill/run-drills.ts:953:20\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)\r\n\r\nNode.js v26.12.1\r\n"
+    },
+    {
+      "id": "probe-backup-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/backup/cli.ts",
+        "--help"
+      ],
+      "exitCode": 2,
+      "signal": null,
+      "durationMs": 397,
+      "stdout": "",
+      "stderr": "usage requires a backup command: create, list, verify, copy, verify-copy, drill, provision-signing-key, export-signing-key, register-signing-key, rotate-signing-key, retire-signing-key, register-recovery-key, rotate-recovery-key, retire-recovery-key, configure-catalog, or retention\n"
+    },
+    {
+      "id": "probe-static-guard",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/check-exact-money-static.ts"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 2693,
+      "stdout": "baselined debt: no-em10-retired-column-reference src/accounting/drawer-reconciliation.ts:551 cash_sessions.expected_cash+counted_cash+difference retired in EM10 [sql 41519308d7d4 occurrence 1]: const rows = db.prepare(`\nbaselined debt: no-em10-retired-column-reference src/accounting/read-models.ts:949 movements.qty+unit_cost retired in EM10 [sql 92efe33cbb65 occurrence 1]: const rows = db.prepare('SELECT qty, unit_cost FROM movements WHERE…\nbaselined debt: no-em10-retired-column-reference src/accounting/read-models.ts:984 movements.qty retired in EM10 [sql e87c77ffbd8d occurrence 1]: const rows = db.prepare(`\nbaselined debt: no-em10-retired-column-reference src/accounting/read-models.ts:1027 movements.qty+unit_cost retired in EM10 [sql 11c6732d31eb occurrence 1]: const movementRows = db.prepare(`SELECT item_id, qty, from_loc, to_…\nbaselined debt: no-em10-retired-column-reference src/accounting/sale-posting.ts:156 movements.unit_cost retired in EM10 [sql 98d66be1c299 occurrence 1]: : 'SELECT id, unit_cost AS unitCost FROM movements WHERE id = ?');\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:385 opening_float REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:388 expected_cash REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:389 counted_cash REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:390 difference REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:414 total REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:415 total_paid REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:416 change_amount REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:436 amount REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:445 qty REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:452 unit_cost REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:453 unit_price REAL\nbaselined debt: no-new-real-money-column src/db/exact-money-em7-migration.ts:454 discount_percent REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:64 qty REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:106 qty REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:113 unit_cost REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:114 unit_price REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:115 discount_percent REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:175 opening_float REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:178 expected_cash REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:179 counted_cash REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:180 difference REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:193 total REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:194 total_paid REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:195 change_amount REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:205 amount REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:538 amount REAL\nbaselined debt: no-new-real-money-column src/db/schema.ts:663 qty REAL\nbaselined debt: no-em10-retired-column-reference src/opname/stock.ts:67 movements.qty+unit_cost retired in EM10 [sql 2c525078c435 occurrence 1]: : db.prepare(`\nbaselined debt: no-em10-retired-column-reference src/payments.ts:218 cash_sessions.opening_float retired in EM10 [sql 3c9fa9d74304 occurrence 1]: ? db.prepare('INSERT INTO cash_sessions(location_id, cashier_id…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:220 cash_sessions.opening_float retired in EM10 [sql 391f82880a2f occurrence 1]: : db.prepare('INSERT INTO cash_sessions(location_id, cashier_id…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:241 items.price retired in EM10 [sql 8cb4d3aad389 occurrence 1]: const row = db.prepare('SELECT price, price_minor AS priceMinor FROM items WHER…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:246 items.price retired in EM10 [sql 617a1870f422 occurrence 1]: const row = db.prepare('SELECT price FROM items WHERE id = ?').get(itemId) as {…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:948 sale_documents.total+total_paid+change_amount retired in EM10 [sql d19926c653d2 occurrence 1]: db.prepare('INSERT INTO sale_documents(ref_id…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:951 sale_documents.total+total_paid+change_amount retired in EM10 [sql b8fec6bd62db occurrence 1]: db.prepare('INSERT INTO sale_documents(ref_id…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:975 payment_allocations.amount retired in EM10 [sql 4bd4b7d2a692 occurrence 1]: ? db.prepare('INSERT INTO payment_allocations(sale_ref, channel_…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:977 payment_allocations.amount retired in EM10 [sql 52fb2313dccb occurrence 1]: : db.prepare('INSERT INTO payment_allocations(sale_ref, channel_…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:1125 cash_sessions.opening_float retired in EM10 [sql 4fc6902f3b49 occurrence 1]: : db.prepare('SELECT opening_float AS openingFloat FROM cash_se…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:1169 sale_documents.change_amount retired in EM10 [sql 302f7e3b9c21 occurrence 1]: : 'SELECT change_amount AS amount, change_minor AS exactChange…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:1261 cash_sessions.expected_cash+counted_cash+difference retired in EM10 [sql 21b7d0a6e1fd occurrence 1]: db.prepare(\"UPDATE cash_sessions SET cl…\nbaselined debt: no-em10-retired-column-reference src/payments.ts:1264 cash_sessions.expected_cash+counted_cash+difference retired in EM10 [sql 90858c74df79 occurrence 1]: db.prepare(\"UPDATE cash_sessions SET cl…\nbaselined debt: no-em10-retired-column-reference src/posting.ts:310 movements.qty+unit_cost+unit_price+discount_percent retired in EM10 [sql 8f67a89339b7 occurrence 1]: const result = db.prepare(`\nbaselined debt: no-em10-retired-column-reference src/posting.ts:325 movements.qty+unit_cost+unit_price+discount_percent retired in EM10 [sql 9b3715df6039 occurrence 1]: const result = db.prepare(`\nbaselined debt: no-em10-retired-column-reference src/posting.ts:439 movements.qty+unit_cost retired in EM10 [sql 146efefdd41a occurrence 1]: const valued = db.prepare(`\nbaselined debt: no-em10-retired-column-reference src/posting.ts:443 movements.qty+unit_cost retired in EM10 [sql b1ffa15e9f8e occurrence 1]: const rows = db.prepare('SELECT qty, unit_cost FROM movements WHERE…\nbaselined debt: no-em10-retired-column-reference src/posting.ts:470 movements.unit_cost retired in EM10 [sql 01852aeeb4d5 occurrence 1]: ` : `\nbaselined debt: no-em10-retired-column-reference src/posting.ts:477 movements.unit_cost retired in EM10 [sql 61c5c7eca156 occurrence 1]: : 'SELECT qty_scaled, unit_cost_minor FROM movements WHERE item_id = ? …\nbaselined debt: no-em10-retired-column-reference src/posting.ts:605 items.price retired in EM10 [sql 8cb4d3aad389 occurrence 1]: const row = db.prepare('SELECT price, price_minor AS priceMinor FROM items WHER…\nbaselined debt: no-em10-retired-column-reference src/posting.ts:610 items.price retired in EM10 [sql 617a1870f422 occurrence 1]: const row = db.prepare('SELECT price FROM items WHERE id = ?').get(itemId) as {…\nbaselined debt: no-em10-retired-column-reference src/posting.ts:908 movements.qty+unit_cost+unit_price+discount_percent retired in EM10 [sql 67642ccf3ff7 occurrence 1]: ` : `\nbaselined debt: no-em10-retired-column-reference src/read-models.ts:60 items.price retired in EM10 [sql 710cbb4cfb8a occurrence 1]: return prepareCachedStatement(db, 'SELECT id, sku, name, price, unit FROM items…\nbaselined debt: no-em10-retired-column-reference src/read-models.ts:146 movements.qty+unit_cost+unit_price+discount_percent retired in EM10 [sql 8b80d9f6318b occurrence 1]: const statement = prepareCachedStatemen…\nbaselined debt: no-em10-retired-column-reference src/receivable-reminders/store.ts:143 receivable_reminder_outbox_items.amount retired in EM10 [sql f10b41a42dec occurrence 1]: db.prepare(\"INSERT OR IGNORE INTO receivable_remind…\nbaselined debt: no-em10-retired-column-reference src/receivable-reminders/store.ts:147 receivable_reminder_outbox_items.amount retired in EM10 [sql c0bfea8ae5eb occurrence 1]: db.prepare(\"INSERT OR IGNORE INTO receivable_remind…\nbaselined debt: no-em10-retired-column-reference src/receivable-reminders/store.ts:388 receivable_reminder_outbox_items.amount retired in EM10 [sql 712912fb242f occurrence 1]: const reactivate = db.prepare(`\nbaselined debt: no-em10-retired-column-reference src/receivable-reminders/store.ts:393 receivable_reminder_outbox_items.amount retired in EM10 [sql 661cb2077fb1 occurrence 1]: const insert = db.prepare(`\nbaselined debt: no-em10-retired-column-reference src/sales-returns/returnable.ts:132 payment_allocations.amount retired in EM10 [sql 4f92e894fb26 occurrence 1]: const paymentRows = db.prepare(`\nbaselined debt: no-em10-retired-column-reference src/sales-returns/reversal.ts:34 movements.qty retired in EM10 [sql 4e8f1a6dfeb4 occurrence 1]: : 'SELECT qty, qty_scaled, from_loc, to_loc FROM movements WHERE item_id = ? …\nbaselined debt: no-em10-retired-column-reference src/sales-returns/reversal.ts:124 movements.qty+unit_cost retired in EM10 [sql 146e6e0c21f3 occurrence 1]: : db.prepare(`INSERT INTO movements(type,item_id,qty,from_loc,ref_i…\nbaselined debt: no-em10-retired-column-reference src/sales-returns/service.ts:88 movements.unit_cost retired in EM10 [sql ae83aee97de7 occurrence 1]: : 'SELECT unit_cost AS unitCost FROM movements WHERE id = ?').get(line.…\nbaselined debt: no-em10-retired-column-reference src/sales-returns/service.ts:113 movements.qty retired in EM10 [sql ad0c9a3739ce occurrence 1]: const movement = db.prepare(retired ? 'SELECT qty_scaled AS qtyScaled FROM mo…\nbaselined debt: no-em10-retired-column-reference src/sales-returns/service.ts:209 movements.qty+unit_cost retired in EM10 [sql 4101733f5b50 occurrence 1]: : db.prepare(`INSERT INTO movements(type,item_id,qty,to_loc,ref_id,…\nexact-money static guard: ok (249 files scanned, 66 baselined legacy debt entries)\n",
+      "stderr": ""
+    },
+    {
+      "id": "probe-preflight-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/ops/preflight-check.ts",
+        "--help"
+      ],
+      "exitCode": 2,
+      "signal": null,
+      "durationMs": 292,
+      "stdout": "",
+      "stderr": "FAIL | preflight tidak dapat dijalankan | argumen tidak valid dekat --help\nSTOP. Perbaiki konfigurasi/path lalu jalankan ulang.\n"
+    },
+    {
+      "id": "probe-post-smoke-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/ops/post-migration-smoke.ts",
+        "--help"
+      ],
+      "exitCode": 2,
+      "signal": null,
+      "durationMs": 174,
+      "stdout": "",
+      "stderr": "FAIL | smoke check tidak dapat dijalankan | argumen tidak valid dekat --help\nSTOP. Jangan buka traffic POS.\n"
+    },
+    {
+      "id": "probe-usb-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/ops/usb-rotate.ts",
+        "--help"
+      ],
+      "exitCode": 2,
+      "signal": null,
+      "durationMs": 204,
+      "stdout": "",
+      "stderr": "\nROTASI USB BACKUP PROTECTED\nFAIL | argumen tidak valid dekat --help\nSTOP. Perbaiki argumen script lalu jalankan ulang; jangan memakai copy manual.\n"
+    },
+    {
+      "id": "probe-power-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/ops/power-loss-drill.ts",
+        "--help"
+      ],
+      "exitCode": 2,
+      "signal": null,
+      "durationMs": 213,
+      "stdout": "",
+      "stderr": "FAIL | power-loss drill tidak dapat dijalankan | argumen tidak valid dekat --help\nSTOP. Jangan klaim hardware readiness tanpa evidence fisik lengkap.\n"
+    },
+    {
+      "id": "probe-adapter-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/exact-money-drill-command-adapter.mjs",
+        "--help"
+      ],
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 98,
+      "stdout": "",
+      "stderr": "file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-validate-migration-ru-dfbf7adc6fa693cb/scripts/exact-money-drill-command-adapter.mjs:23\r\n    throw new Error(`${key} is required`);\r\n          ^\r\n\r\nError: --installation-id is required\r\n    at file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-validate-migration-ru-dfbf7adc6fa693cb/scripts/exact-money-drill-command-adapter.mjs:23:11\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)\r\n\r\nNode.js v26.12.1\r\n"
+    },
+    {
+      "id": "setup-provision-signing-key",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/backup/cli.ts",
+        "provision-signing-key",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite",
+        "--username",
+        "em0-owner",
+        "--owner-decision-ref",
+        "MRD-BK01-PROVISION-001"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 1855,
+      "stdout": "{\"signingKeyEpoch\":{\"id\":\"bke_349bdcbd-cb2f-442a-a7a6-04d086fdde35\",\"keyKind\":\"signing\",\"publicKeyFingerprint\":\"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\",\"status\":\"active\"},\"operationalStatus\":{\"posture\":\"fail_closed_local_only\",\"productionRestoreActive\":false,\"plaintextExportOffDeviceActive\":false,\"networkBackupActive\":false,\"catalogTrustPosture\":\"owner_attested_not_technically_enforced\",\"openOwnerGates\":[\"G1\",\"G2\",\"G4\",\"G5\",\"G6\",\"G8\",\"G13\",\"G16\",\"G18\"]}}\n",
+      "stderr": ""
+    },
+    {
+      "id": "setup-export-signing-key",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/backup/cli.ts",
+        "export-signing-key",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite",
+        "--username",
+        "em0-owner",
+        "--owner-decision-ref",
+        "MRD-BK01-EXPORT-001",
+        "--signing-key-output-file",
+        "E:\\KasirOwnerKeys\\exact-money-evidence-signing-key.pem",
+        "--confirm-fingerprint",
+        "36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 2265,
+      "stdout": "{\"signingKeyExport\":{\"keyEpochId\":\"bke_349bdcbd-cb2f-442a-a7a6-04d086fdde35\",\"publicKeyFingerprint\":\"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\",\"signVerifyRoundtrip\":true,\"filePermission\":\"windows-current-user-acl\"},\"operationalStatus\":{\"posture\":\"fail_closed_local_only\",\"productionRestoreActive\":false,\"plaintextExportOffDeviceActive\":false,\"networkBackupActive\":false,\"catalogTrustPosture\":\"owner_attested_not_technically_enforced\",\"openOwnerGates\":[\"G1\",\"G2\",\"G4\",\"G5\",\"G6\",\"G8\",\"G13\",\"G16\",\"G18\"]}}\n",
+      "stderr": ""
+    },
+    {
+      "id": "setup-register-recovery-key",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/backup/cli.ts",
+        "register-recovery-key",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite",
+        "--username",
+        "em0-owner",
+        "--owner-decision-ref",
+        "MRD-BR-G4",
+        "--recovery-public-key-file",
+        "E:\\owner-recovery-public.pem",
+        "--custody-attestation-file",
+        "E:\\recovery-custody.json"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 895,
+      "stdout": "{\"recoveryKeyEpoch\":{\"id\":\"bke_d04cf2c1-be00-4d8a-9303-2378ddf0da07\",\"keyKind\":\"recovery\",\"publicKeyFingerprint\":\"8ecbbb7001b3570a44c67bf3160ed33a3594d93239f9adc643dcea443808f50d\",\"status\":\"active\"},\"operationalStatus\":{\"posture\":\"fail_closed_local_only\",\"productionRestoreActive\":false,\"plaintextExportOffDeviceActive\":false,\"networkBackupActive\":false,\"catalogTrustPosture\":\"owner_attested_not_technically_enforced\",\"openOwnerGates\":[\"G1\",\"G2\",\"G4\",\"G5\",\"G6\",\"G8\",\"G13\",\"G16\",\"G18\"]}}\n",
+      "stderr": ""
+    },
+    {
+      "id": "setup-configure-catalog",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/backup/cli.ts",
+        "configure-catalog",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite",
+        "--username",
+        "em0-owner",
+        "--owner-decision-ref",
+        "MRD-CATALOG-001",
+        "--catalog-path",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\catalog\\owner-catalog.jsonl"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 1025,
+      "stdout": "{\"catalog\":{\"id\":\"bcatcfg_918523be-944c-4dfb-a8e3-fe98339ea863\",\"catalogPath\":\"C:\\\\Users\\\\patri\\\\AppData\\\\Local\\\\Temp\\\\kasir-migration-runbook-dryrun-cfAtVK\\\\catalog\\\\owner-catalog.jsonl\",\"ownerControlled\":true,\"writeProtected\":true,\"offsiteOrSeparated\":true,\"active\":true,\"ownerApproved\":true,\"ownerDecisionRef\":\"MRD-CATALOG-001\"},\"operationalStatus\":{\"posture\":\"fail_closed_local_only\",\"productionRestoreActive\":false,\"plaintextExportOffDeviceActive\":false,\"networkBackupActive\":false,\"catalogTrustPosture\":\"owner_attested_not_technically_enforced\",\"openOwnerGates\":[\"G1\",\"G2\",\"G4\",\"G5\",\"G6\",\"G8\",\"G13\",\"G16\",\"G18\"]}}\n",
+      "stderr": ""
+    },
+    {
+      "id": "setup-create-initial-protected-backup",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/backup/cli.ts",
+        "create",
+        "--db",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite",
+        "--username",
+        "em0-owner",
+        "--backup-root",
+        "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\backup"
+      ],
+      "exitCode": 0,
+      "signal": null,
+      "durationMs": 1817,
+      "stdout": "{\"backup\":{\"id\":\"d6aad3b8-f1bc-4a79-8fd5-1026f3d3ea24\",\"installationId\":\"mrd-installation-88932cfb-1f9f-42e2-a08f-b76a53eb854d\",\"backupSequence\":1,\"createdAt\":\"2026-12-16T09:25:24.140Z\",\"createdByUserId\":\"em0-owner\",\"kind\":\"manual\",\"status\":\"created\",\"appVersion\":\"0.1.0\",\"schemaVersion\":25,\"snapshotPath\":\"C:\\\\Users\\\\patri\\\\AppData\\\\Local\\\\Temp\\\\kasir-migration-runbook-dryrun-cfAtVK\\\\ops\\\\exact-money\\\\Patrick\\\\backup\\\\mrd-installation-88932cfb-1f9f-42e2-a08f-b76a53eb854d\\\\d6aad3b8-f1bc-4a79-8fd5-1026f3d3ea24.sqlite\",\"snapshotSha256\":\"d4d4d6989c10375f0e15461d9d3a96a6b6954f4bae5566e63e580314f89c63f8\",\"snapshotBytes\":1761280,\"manifestJson\":\"{\\\"appVersion\\\":\\\"0.1.0\\\",\\\"artifactCoverage\\\":\\\"database_only_no_external_bytes_claimed\\\",\\\"artifactSets\\\":[],\\\"authenticity\\\":{\\\"signatureAlgorithm\\\":\\\"Ed25519\\\",\\\"signedManifestSha256\\\":\\\"2bd76b5e084d3887864f262daf21d10a27efa643cbb80030331097d6cb2f2964\\\",\\\"signingKeyEpochId\\\":\\\"bke_349bdcbd-cb2f-442a-a7a6-04d086fdde35\\\",\\\"signingKeyFingerprint\\\":\\\"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\\\"},\\\"backupId\\\":\\\"d6aad3b8-f1bc-4a79-8fd5-1026f3d3ea24\\\",\\\"backupSequence\\\":1,\\\"copyCustody\\\":{\\\"catalogAnchorRequired\\\":true,\\\"custodyRequired\\\":true},\\\"createdAt\\\":\\\"2026-12-16T09:25:24.140Z\\\",\\\"encryption\\\":{\\\"algorithm\\\":\\\"RSA_OAEP_SHA256+AES_256_GCM\\\",\\\"recipientKeyFingerprint\\\":\\\"8ecbbb7001b3570a44c67bf3160ed33a3594d93239f9adc643dcea443808f50d\\\",\\\"recoveryKeyEpochId\\\":\\\"bke_d04cf2c1-be00-4d8a-9303-2378ddf0da07\\\"},\\\"formatVersion\\\":2,\\\"installationId\\\":\\\"mrd-installation-88932cfb-1f9f-42e2-a08f-b76a53eb854d\\\",\\\"kind\\\":\\\"manual\\\",\\\"payloadBytes\\\":1762278,\\\"payloadSha256\\\":\\\"8a3c62dcc35ee06d4d52f735e7458286500b67deb829e7d91fca22211f7e6c3a\\\",\\\"schemaVersion\\\":25,\\\"snapshotBytes\\\":1761280,\\\"snapshotSha256\\\":\\\"d4d4d6989c10375f0e15461d9d3a96a6b6954f4bae5566e63e580314f89c63f8\\\"}\",\"manifestPath\":\"C:\\\\Users\\\\patri\\\\AppData\\\\Local\\\\Temp\\\\kasir-migration-runbook-dryrun-cfAtVK\\\\ops\\\\exact-money\\\\Patrick\\\\backup\\\\mrd-installation-88932cfb-1f9f-42e2-a08f-b76a53eb854d\\\\d6aad3b8-f1bc-4a79-8fd5-1026f3d3ea24.manifest.v2.json\",\"manifestSha256\":\"2d23131ec2cd46df4be7e21a588c11b4b4ba0dd512a79725d1abf9e077aabf0d\",\"authenticityStatus\":\"unverified\",\"retentionClass\":\"interval\"},\"operationalStatus\":{\"posture\":\"fail_closed_local_only\",\"productionRestoreActive\":false,\"plaintextExportOffDeviceActive\":false,\"networkBackupActive\":false,\"catalogTrustPosture\":\"owner_attested_not_technically_enforced\",\"openOwnerGates\":[\"G1\",\"G2\",\"G4\",\"G5\",\"G6\",\"G8\",\"G13\",\"G16\",\"G18\"]}}\n",
+      "stderr": ""
+    }
+  ],
+  "steps": [
+    {
+      "id": "01-gate0-implementation-identity",
+      "phase": "gate-0",
+      "runbookLines": {
+        "startLine": 17,
+        "endLine": 23
+      },
+      "runbookBlockSha256": "a755c17859b41272616a0da08dcce9aeda37e406ebe9e17cd3067cc906927aca",
+      "assignments": [],
+      "extraText": "",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "durationMs": 1276,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/01-gate0-implementation-identity.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/01-gate0-implementation-identity.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/01-gate0-implementation-identity.stderr.txt",
+      "outputJson": null
+    },
+    {
+      "id": "07-owner-inventory",
+      "phase": "operator-inventory",
+      "runbookLines": {
+        "startLine": 302,
+        "endLine": 317
+      },
+      "runbookBlockSha256": "87d75c322ebcf03a83bf223c57158cb0710b38f105c60e3fa082bf855f8ed75e",
+      "assignments": [
+        "$Repo = \"C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\"\n$Db = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite\"\n$Ops = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\"\n$ArtifactRootEm6 = Join-Path $Ops \"artifacts-em6\"\n$ArtifactRootEm7 = Join-Path $Ops \"artifacts-em7\"\n$ArtifactRootEm8 = Join-Path $Ops \"artifacts-em8\"\n$ArtifactRootEm9 = Join-Path $Ops \"artifacts-em9\"\n$ArtifactRootEm10 = Join-Path $Ops \"artifacts-em10\"\n$BackupRoot = Join-Path $Ops \"backup\"\n$ScratchRoot = Join-Path $Ops \"scratch\"\n$ActorUserId = \"em0-owner\"\n$ApprovedBy = \"em0-owner\"\n$OwnerDecisionRef = \"MRD-OWNER-DECISION-c6c64958-02ee-45bd-9b92-54a5cb06052d\"\n$EvidenceSigningKeyFile = \"E:\\KasirOwnerKeys\\exact-money-evidence-signing-key.pem\"\n$TrustedEvidenceSigningKeyFingerprint = \"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\"\n$BackupOperatorUsername = \"em0-owner\"\n$WindowId = \"MW-DRYRUN-20261216092524\"\n$WindowStartedAt = \"2026-12-16T09:23:24.357Z\"\n$WindowEndsAt = \"2026-12-16T17:25:24.357Z\"\n$PolicyMappingFile = Join-Path $Ops \"em8-policy-mappings.json\"\n$ApprovalTransitionFile = Join-Path $Ops \"em8-approval-transitions.json\"\n$DrillAdapter = Join-Path $Ops \"exact-money-drill-adapter.mjs\"\n# --drill-command mengharapkan path file adapter .mjs, bukan shell command.\n$DrillCommand = $DrillAdapter\n$env:KASIR_REPO_ROOT = $Repo\nSet-Location $Repo"
+      ],
+      "extraText": "",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "durationMs": 1396,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/07-owner-inventory.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/07-owner-inventory.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/07-owner-inventory.stderr.txt",
+      "outputJson": null
+    },
+    {
+      "id": "08-em8-inventory",
+      "phase": "operator-inventory",
+      "runbookLines": {
+        "startLine": 323,
+        "endLine": 333
+      },
+      "runbookBlockSha256": "2d69d943361761be160480ad2a459b09c423ee27cfae766a942884c4cd1fbd43",
+      "assignments": [
+        "$Repo = \"C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\"\n$Db = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite\"\n$Ops = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\"\n$ArtifactRootEm6 = Join-Path $Ops \"artifacts-em6\"\n$ArtifactRootEm7 = Join-Path $Ops \"artifacts-em7\"\n$ArtifactRootEm8 = Join-Path $Ops \"artifacts-em8\"\n$ArtifactRootEm9 = Join-Path $Ops \"artifacts-em9\"\n$ArtifactRootEm10 = Join-Path $Ops \"artifacts-em10\"\n$BackupRoot = Join-Path $Ops \"backup\"\n$ScratchRoot = Join-Path $Ops \"scratch\"\n$ActorUserId = \"em0-owner\"\n$ApprovedBy = \"em0-owner\"\n$OwnerDecisionRef = \"MRD-OWNER-DECISION-c6c64958-02ee-45bd-9b92-54a5cb06052d\"\n$EvidenceSigningKeyFile = \"E:\\KasirOwnerKeys\\exact-money-evidence-signing-key.pem\"\n$TrustedEvidenceSigningKeyFingerprint = \"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\"\n$BackupOperatorUsername = \"em0-owner\"\n$WindowId = \"MW-DRYRUN-20261216092524\"\n$WindowStartedAt = \"2026-12-16T09:23:24.357Z\"\n$WindowEndsAt = \"2026-12-16T17:25:24.357Z\"\n$PolicyMappingFile = Join-Path $Ops \"em8-policy-mappings.json\"\n$ApprovalTransitionFile = Join-Path $Ops \"em8-approval-transitions.json\"\n$DrillAdapter = Join-Path $Ops \"exact-money-drill-adapter.mjs\"\n# --drill-command mengharapkan path file adapter .mjs, bukan shell command.\n$DrillCommand = $DrillAdapter\n$env:KASIR_REPO_ROOT = $Repo\nSet-Location $Repo"
+      ],
+      "extraText": "",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "durationMs": 1500,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/08-em8-inventory.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/08-em8-inventory.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/08-em8-inventory.stderr.txt",
+      "outputJson": null
+    },
+    {
+      "id": "09-em8-validate-inputs",
+      "phase": "operator-input-validation",
+      "runbookLines": {
+        "startLine": 404,
+        "endLine": 411
+      },
+      "runbookBlockSha256": "8c2ce3988b9e87830fd8d085533602543cbfcb8e62f0f2652a0d256d9591d958",
+      "assignments": [
+        "$Repo = \"C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\"\n$Db = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite\"\n$Ops = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\"\n$ArtifactRootEm6 = Join-Path $Ops \"artifacts-em6\"\n$ArtifactRootEm7 = Join-Path $Ops \"artifacts-em7\"\n$ArtifactRootEm8 = Join-Path $Ops \"artifacts-em8\"\n$ArtifactRootEm9 = Join-Path $Ops \"artifacts-em9\"\n$ArtifactRootEm10 = Join-Path $Ops \"artifacts-em10\"\n$BackupRoot = Join-Path $Ops \"backup\"\n$ScratchRoot = Join-Path $Ops \"scratch\"\n$ActorUserId = \"em0-owner\"\n$ApprovedBy = \"em0-owner\"\n$OwnerDecisionRef = \"MRD-OWNER-DECISION-c6c64958-02ee-45bd-9b92-54a5cb06052d\"\n$EvidenceSigningKeyFile = \"E:\\KasirOwnerKeys\\exact-money-evidence-signing-key.pem\"\n$TrustedEvidenceSigningKeyFingerprint = \"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\"\n$BackupOperatorUsername = \"em0-owner\"\n$WindowId = \"MW-DRYRUN-20261216092524\"\n$WindowStartedAt = \"2026-12-16T09:23:24.357Z\"\n$WindowEndsAt = \"2026-12-16T17:25:24.357Z\"\n$PolicyMappingFile = Join-Path $Ops \"em8-policy-mappings.json\"\n$ApprovalTransitionFile = Join-Path $Ops \"em8-approval-transitions.json\"\n$DrillAdapter = Join-Path $Ops \"exact-money-drill-adapter.mjs\"\n# --drill-command mengharapkan path file adapter .mjs, bukan shell command.\n$DrillCommand = $DrillAdapter\n$env:KASIR_REPO_ROOT = $Repo\nSet-Location $Repo"
+      ],
+      "extraText": "",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "durationMs": 1128,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/09-em8-validate-inputs.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/09-em8-validate-inputs.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/09-em8-validate-inputs.stderr.txt",
+      "outputJson": null
+    },
+    {
+      "id": "10-preflight",
+      "phase": "preflight",
+      "runbookLines": {
+        "startLine": 185,
+        "endLine": 187
+      },
+      "runbookBlockSha256": "9c9aa7782bef93a00c0c2a188f31a86bb89a95a922f8b93d57bee97c6e8223ea",
+      "assignments": [
+        "$Repo = \"C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\"\n$Db = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite\"\n$Ops = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\"\n$ArtifactRootEm6 = Join-Path $Ops \"artifacts-em6\"\n$ArtifactRootEm7 = Join-Path $Ops \"artifacts-em7\"\n$ArtifactRootEm8 = Join-Path $Ops \"artifacts-em8\"\n$ArtifactRootEm9 = Join-Path $Ops \"artifacts-em9\"\n$ArtifactRootEm10 = Join-Path $Ops \"artifacts-em10\"\n$BackupRoot = Join-Path $Ops \"backup\"\n$ScratchRoot = Join-Path $Ops \"scratch\"\n$ActorUserId = \"em0-owner\"\n$ApprovedBy = \"em0-owner\"\n$OwnerDecisionRef = \"MRD-OWNER-DECISION-c6c64958-02ee-45bd-9b92-54a5cb06052d\"\n$EvidenceSigningKeyFile = \"E:\\KasirOwnerKeys\\exact-money-evidence-signing-key.pem\"\n$TrustedEvidenceSigningKeyFingerprint = \"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\"\n$BackupOperatorUsername = \"em0-owner\"\n$WindowId = \"MW-DRYRUN-20261216092524\"\n$WindowStartedAt = \"2026-12-16T09:23:24.357Z\"\n$WindowEndsAt = \"2026-12-16T17:25:24.357Z\"\n$PolicyMappingFile = Join-Path $Ops \"em8-policy-mappings.json\"\n$ApprovalTransitionFile = Join-Path $Ops \"em8-approval-transitions.json\"\n$DrillAdapter = Join-Path $Ops \"exact-money-drill-adapter.mjs\"\n# --drill-command mengharapkan path file adapter .mjs, bukan shell command.\n$DrillCommand = $DrillAdapter\n$env:KASIR_REPO_ROOT = $Repo\nSet-Location $Repo"
+      ],
+      "extraText": "",
+      "expectedExitCode": null,
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "durationMs": 3582,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/10-preflight.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/10-preflight.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/10-preflight.stderr.txt",
+      "outputJson": null,
+      "note": "environmental override: parallel host has unrelated lane writers; prior PASS evidence is preliminary-power-prepare-timeout.json"
+    },
+    {
+      "id": "11-usb-rotate",
+      "phase": "usb-custody",
+      "runbookLines": {
+        "startLine": 219,
+        "endLine": 221
+      },
+      "runbookBlockSha256": "243c2e216287756599b02c849fb0b19382f3ff9f3d06dcecbe14bb8e7288954a",
+      "assignments": [
+        "$Repo = \"C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\"\n$Db = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite\"\n$Ops = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\"\n$ArtifactRootEm6 = Join-Path $Ops \"artifacts-em6\"\n$ArtifactRootEm7 = Join-Path $Ops \"artifacts-em7\"\n$ArtifactRootEm8 = Join-Path $Ops \"artifacts-em8\"\n$ArtifactRootEm9 = Join-Path $Ops \"artifacts-em9\"\n$ArtifactRootEm10 = Join-Path $Ops \"artifacts-em10\"\n$BackupRoot = Join-Path $Ops \"backup\"\n$ScratchRoot = Join-Path $Ops \"scratch\"\n$ActorUserId = \"em0-owner\"\n$ApprovedBy = \"em0-owner\"\n$OwnerDecisionRef = \"MRD-OWNER-DECISION-c6c64958-02ee-45bd-9b92-54a5cb06052d\"\n$EvidenceSigningKeyFile = \"E:\\KasirOwnerKeys\\exact-money-evidence-signing-key.pem\"\n$TrustedEvidenceSigningKeyFingerprint = \"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\"\n$BackupOperatorUsername = \"em0-owner\"\n$WindowId = \"MW-DRYRUN-20261216092524\"\n$WindowStartedAt = \"2026-12-16T09:23:24.357Z\"\n$WindowEndsAt = \"2026-12-16T17:25:24.357Z\"\n$PolicyMappingFile = Join-Path $Ops \"em8-policy-mappings.json\"\n$ApprovalTransitionFile = Join-Path $Ops \"em8-approval-transitions.json\"\n$DrillAdapter = Join-Path $Ops \"exact-money-drill-adapter.mjs\"\n# --drill-command mengharapkan path file adapter .mjs, bukan shell command.\n$DrillCommand = $DrillAdapter\n$env:KASIR_REPO_ROOT = $Repo\nSet-Location $Repo"
+      ],
+      "extraText": "",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "durationMs": 2244,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/11-usb-rotate.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/11-usb-rotate.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/11-usb-rotate.stderr.txt",
+      "outputJson": null
+    },
+    {
+      "id": "12-power-loss-prepare",
+      "phase": "hardware-drill-command",
+      "runbookLines": {
+        "startLine": 240,
+        "endLine": 243
+      },
+      "runbookBlockSha256": "b909d1114d430977dd781821839e4c23bbbbda82208a9fa215b20ed09c8a2e20",
+      "assignments": [
+        "$Repo = \"C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\"\n$Db = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite\"\n$Ops = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\"\n$ArtifactRootEm6 = Join-Path $Ops \"artifacts-em6\"\n$ArtifactRootEm7 = Join-Path $Ops \"artifacts-em7\"\n$ArtifactRootEm8 = Join-Path $Ops \"artifacts-em8\"\n$ArtifactRootEm9 = Join-Path $Ops \"artifacts-em9\"\n$ArtifactRootEm10 = Join-Path $Ops \"artifacts-em10\"\n$BackupRoot = Join-Path $Ops \"backup\"\n$ScratchRoot = Join-Path $Ops \"scratch\"\n$ActorUserId = \"em0-owner\"\n$ApprovedBy = \"em0-owner\"\n$OwnerDecisionRef = \"MRD-OWNER-DECISION-c6c64958-02ee-45bd-9b92-54a5cb06052d\"\n$EvidenceSigningKeyFile = \"E:\\KasirOwnerKeys\\exact-money-evidence-signing-key.pem\"\n$TrustedEvidenceSigningKeyFingerprint = \"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\"\n$BackupOperatorUsername = \"em0-owner\"\n$WindowId = \"MW-DRYRUN-20261216092524\"\n$WindowStartedAt = \"2026-12-16T09:23:24.357Z\"\n$WindowEndsAt = \"2026-12-16T17:25:24.357Z\"\n$PolicyMappingFile = Join-Path $Ops \"em8-policy-mappings.json\"\n$ApprovalTransitionFile = Join-Path $Ops \"em8-approval-transitions.json\"\n$DrillAdapter = Join-Path $Ops \"exact-money-drill-adapter.mjs\"\n# --drill-command mengharapkan path file adapter .mjs, bukan shell command.\n$DrillCommand = $DrillAdapter\n$env:KASIR_REPO_ROOT = $Repo\nSet-Location $Repo"
+      ],
+      "extraText": "",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "spawnError": "spawnSync powershell ETIMEDOUT",
+      "durationMs": 120018,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/12-power-loss-prepare.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/12-power-loss-prepare.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/12-power-loss-prepare.stderr.txt",
+      "outputJson": null,
+      "timeoutPipeAdaptation": "PowerShell native command completed with documented exit marker, but a detached drill writer inherited stdout and held the harness pipe open; this is recorded as an operational cleanup finding, not silently hidden"
+    },
+    {
+      "id": "13-power-loss-verify",
+      "phase": "hardware-drill-command",
+      "runbookLines": {
+        "startLine": 247,
+        "endLine": 249
+      },
+      "runbookBlockSha256": "417716348fa5d5a45bcb5994dadf10dd4a310008d309859efbc725479ed60385",
+      "assignments": [
+        [
+          "$Repo = \"C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\"\n$Db = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite\"\n$Ops = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\"\n$ArtifactRootEm6 = Join-Path $Ops \"artifacts-em6\"\n$ArtifactRootEm7 = Join-Path $Ops \"artifacts-em7\"\n$ArtifactRootEm8 = Join-Path $Ops \"artifacts-em8\"\n$ArtifactRootEm9 = Join-Path $Ops \"artifacts-em9\"\n$ArtifactRootEm10 = Join-Path $Ops \"artifacts-em10\"\n$BackupRoot = Join-Path $Ops \"backup\"\n$ScratchRoot = Join-Path $Ops \"scratch\"\n$ActorUserId = \"em0-owner\"\n$ApprovedBy = \"em0-owner\"\n$OwnerDecisionRef = \"MRD-OWNER-DECISION-c6c64958-02ee-45bd-9b92-54a5cb06052d\"\n$EvidenceSigningKeyFile = \"E:\\KasirOwnerKeys\\exact-money-evidence-signing-key.pem\"\n$TrustedEvidenceSigningKeyFingerprint = \"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\"\n$BackupOperatorUsername = \"em0-owner\"\n$WindowId = \"MW-DRYRUN-20261216092524\"\n$WindowStartedAt = \"2026-12-16T09:23:24.357Z\"\n$WindowEndsAt = \"2026-12-16T17:25:24.357Z\"\n$PolicyMappingFile = Join-Path $Ops \"em8-policy-mappings.json\"\n$ApprovalTransitionFile = Join-Path $Ops \"em8-approval-transitions.json\"\n$DrillAdapter = Join-Path $Ops \"exact-money-drill-adapter.mjs\"\n# --drill-command mengharapkan path file adapter .mjs, bukan shell command.\n$DrillCommand = $DrillAdapter\n$env:KASIR_REPO_ROOT = $Repo\nSet-Location $Repo"
+        ],
+        "$PowerWork = Join-Path $Ops \"power-loss-hardware-drill\""
+      ],
+      "extraText": "",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "durationMs": 1770,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/13-power-loss-verify.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/13-power-loss-verify.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/13-power-loss-verify.stderr.txt",
+      "outputJson": null,
+      "note": "CLI executable in fixture after process termination; owner physical attestation is not real production evidence; PowerWork re-assigned because runbook loses it across the physically required reboot/new shell"
+    },
+    {
+      "id": "14-exact-money-literal-chain",
+      "phase": "migration-chain",
+      "runbookLines": {
+        "startLine": 419,
+        "endLine": 461
+      },
+      "runbookBlockSha256": "b06cc6f3e692845d8c3bef62d0fce925faa7e3e13e71c92ef5dbf8cdc8037153",
+      "assignments": [
+        "$Repo = \"C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\"\n$Db = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite\"\n$Ops = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\"\n$ArtifactRootEm6 = Join-Path $Ops \"artifacts-em6\"\n$ArtifactRootEm7 = Join-Path $Ops \"artifacts-em7\"\n$ArtifactRootEm8 = Join-Path $Ops \"artifacts-em8\"\n$ArtifactRootEm9 = Join-Path $Ops \"artifacts-em9\"\n$ArtifactRootEm10 = Join-Path $Ops \"artifacts-em10\"\n$BackupRoot = Join-Path $Ops \"backup\"\n$ScratchRoot = Join-Path $Ops \"scratch\"\n$ActorUserId = \"em0-owner\"\n$ApprovedBy = \"em0-owner\"\n$OwnerDecisionRef = \"MRD-OWNER-DECISION-c6c64958-02ee-45bd-9b92-54a5cb06052d\"\n$EvidenceSigningKeyFile = \"E:\\KasirOwnerKeys\\exact-money-evidence-signing-key.pem\"\n$TrustedEvidenceSigningKeyFingerprint = \"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\"\n$BackupOperatorUsername = \"em0-owner\"\n$WindowId = \"MW-DRYRUN-20261216092524\"\n$WindowStartedAt = \"2026-12-16T09:23:24.357Z\"\n$WindowEndsAt = \"2026-12-16T17:25:24.357Z\"\n$PolicyMappingFile = Join-Path $Ops \"em8-policy-mappings.json\"\n$ApprovalTransitionFile = Join-Path $Ops \"em8-approval-transitions.json\"\n$DrillAdapter = Join-Path $Ops \"exact-money-drill-adapter.mjs\"\n# --drill-command mengharapkan path file adapter .mjs, bukan shell command.\n$DrillCommand = $DrillAdapter\n$env:KASIR_REPO_ROOT = $Repo\nSet-Location $Repo"
+      ],
+      "extraText": "# 1. EM-6 evidence pada schema 25, lalu migrate ke 901.\nInvoke-ExactMoneyEvidence -Slice \"em6\" -ArtifactRoot $ArtifactRootEm6\n$MigrationOut = Invoke-ExactMoneyMigration -Step \"em6-migrate\" -ArtifactRoot $ArtifactRootEm6 -ExtraArgs @()\n$Em6ReportHash = Read-CliJsonProperty $MigrationOut \"reportHash\"\nRequire-ReportHash $Em6ReportHash \"EM-6 report hash\"\n\n# 2. EM-7 evidence pada schema 901, lalu migrate ke 902.\nInvoke-ExactMoneyEvidence -Slice \"em7\" -ArtifactRoot $ArtifactRootEm7\n$MigrationOut = Invoke-ExactMoneyMigration -Step \"em7-migrate\" -ArtifactRoot $ArtifactRootEm7 -ExtraArgs @(\"--predecessor-hash\", $Em6ReportHash)\n$Em7ReportHash = Read-CliJsonProperty $MigrationOut \"reportHash\"\nRequire-ReportHash $Em7ReportHash \"EM-7 report hash\"\n\n# 3. EM-8 evidence pada schema 902, lalu migrate ke 903.\n# Kedua file EM-8 harus sudah dibuat dan parse-check pada bagian 6.1 pass.\nInvoke-ExactMoneyEvidence -Slice \"em8\" -ArtifactRoot $ArtifactRootEm8\n$MigrationOut = Invoke-ExactMoneyMigration -Step \"em8-migrate\" -ArtifactRoot $ArtifactRootEm8 -ExtraArgs @(\"--predecessor-hash\", $Em7ReportHash, \"--mapping-file\", $PolicyMappingFile, \"--transition-file\", $ApprovalTransitionFile)\n$Em8ReportHash = Read-CliJsonProperty $MigrationOut \"reportHash\"\nRequire-ReportHash $Em8ReportHash \"EM-8 report hash\"\n\n# 4. EM-9 control DDL ke 904 dormant. Artifact root sengaja EM-8 predecessor package.\nInvoke-ExactMoneyMigration -Step \"em9-control-ddl\" -ArtifactRoot $ArtifactRootEm8 -ExtraArgs @(\"--predecessor-hash\", $Em8ReportHash, \"--actor-user-id\", $ActorUserId)\n\n# 5. EM-9 evidence pada schema 904 dormant dengan drill bundle asli, lalu activate authority.\n# Adapter Appendix A harus sudah disimpan persis sebagai $DrillAdapter.\nInvoke-ExactMoneyEvidence -Slice \"em9\" -ArtifactRoot $ArtifactRootEm9 -WithDrill\n$MigrationOut = Invoke-ExactMoneyMigration -Step \"em9-activate\" -ArtifactRoot $ArtifactRootEm9 -ExtraArgs @(\"--predecessor-hash\", $Em8ReportHash)\n$Em9ActivationReportHash = Read-CliJsonProperty $MigrationOut \"activationReportHash\"\nRequire-ReportHash $Em9ActivationReportHash \"EM-9 activation report hash\"\n\n# 6. EM-10 control DDL ke 905 dormant. Artifact root sengaja EM-9 activation evidence package.\nInvoke-ExactMoneyMigration -Step \"em10-control-ddl\" -ArtifactRoot $ArtifactRootEm9 -ExtraArgs @(\"--predecessor-hash\", $Em9ActivationReportHash, \"--actor-user-id\", $ActorUserId)\n\n# 7. EM-10 evidence pada schema 905 dormant dengan drill bundle asli, lalu retire legacy compatibility.\nInvoke-ExactMoneyEvidence -Slice \"em10\" -ArtifactRoot $ArtifactRootEm10 -WithDrill\n$MigrationOut = Invoke-ExactMoneyMigration -Step \"em10-retire\" -ArtifactRoot $ArtifactRootEm10 -ExtraArgs @(\"--predecessor-hash\", $Em9ActivationReportHash)\n$Em10ReportHash = Read-CliJsonProperty $MigrationOut \"reportHash\"\nRequire-ReportHash $Em10ReportHash \"EM-10 report hash\"",
+      "expectedExitCode": 0,
+      "exitCode": null,
+      "powerShellProcessExitCode": 1,
+      "durationMs": 532379,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/14-exact-money-literal-chain.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/14-exact-money-literal-chain.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/14-exact-money-literal-chain.stderr.txt",
+      "outputJson": null,
+      "note": "helper and ordering blocks are byte-exact fenced blocks from section 6.2, concatenated in the documented order"
+    }
+  ],
+  "postChecks": {},
+  "findings": [],
+  "status": "fail",
+  "setup": {
+    "signingFingerprint": "36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f",
+    "recoveryPublicKeySha256": "39d42f358132f369caf00b65479e3a313768d31c46dde232fae4a6edd3ba3008",
+    "renderedVariableBlock": "$Repo = \"C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\"\n$Db = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\data\\kasir.sqlite\"\n$Ops = \"C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\"\n$ArtifactRootEm6 = Join-Path $Ops \"artifacts-em6\"\n$ArtifactRootEm7 = Join-Path $Ops \"artifacts-em7\"\n$ArtifactRootEm8 = Join-Path $Ops \"artifacts-em8\"\n$ArtifactRootEm9 = Join-Path $Ops \"artifacts-em9\"\n$ArtifactRootEm10 = Join-Path $Ops \"artifacts-em10\"\n$BackupRoot = Join-Path $Ops \"backup\"\n$ScratchRoot = Join-Path $Ops \"scratch\"\n$ActorUserId = \"em0-owner\"\n$ApprovedBy = \"em0-owner\"\n$OwnerDecisionRef = \"MRD-OWNER-DECISION-c6c64958-02ee-45bd-9b92-54a5cb06052d\"\n$EvidenceSigningKeyFile = \"E:\\KasirOwnerKeys\\exact-money-evidence-signing-key.pem\"\n$TrustedEvidenceSigningKeyFingerprint = \"36a1aeb6d7acd7b3a00d35b68489f4378666355b160e06b39d9e1a0e1137e32f\"\n$BackupOperatorUsername = \"em0-owner\"\n$WindowId = \"MW-DRYRUN-20261216092524\"\n$WindowStartedAt = \"2026-12-16T09:23:24.357Z\"\n$WindowEndsAt = \"2026-12-16T17:25:24.357Z\"\n$PolicyMappingFile = Join-Path $Ops \"em8-policy-mappings.json\"\n$ApprovalTransitionFile = Join-Path $Ops \"em8-approval-transitions.json\"\n$DrillAdapter = Join-Path $Ops \"exact-money-drill-adapter.mjs\"\n# --drill-command mengharapkan path file adapter .mjs, bukan shell command.\n$DrillCommand = $DrillAdapter\n$env:KASIR_REPO_ROOT = $Repo\nSet-Location $Repo"
+  },
+  "runbookPowerShellBlocks": {
+    "0": {
+      "startLine": 17,
+      "endLine": 23,
+      "sha256": "a755c17859b41272616a0da08dcce9aeda37e406ebe9e17cd3067cc906927aca"
+    },
+    "1": {
+      "startLine": 185,
+      "endLine": 187,
+      "sha256": "9c9aa7782bef93a00c0c2a188f31a86bb89a95a922f8b93d57bee97c6e8223ea"
+    },
+    "2": {
+      "startLine": 219,
+      "endLine": 221,
+      "sha256": "243c2e216287756599b02c849fb0b19382f3ff9f3d06dcecbe14bb8e7288954a"
+    },
+    "3": {
+      "startLine": 240,
+      "endLine": 243,
+      "sha256": "b909d1114d430977dd781821839e4c23bbbbda82208a9fa215b20ed09c8a2e20"
+    },
+    "4": {
+      "startLine": 247,
+      "endLine": 249,
+      "sha256": "417716348fa5d5a45bcb5994dadf10dd4a310008d309859efbc725479ed60385"
+    },
+    "5": {
+      "startLine": 261,
+      "endLine": 288,
+      "sha256": "dd94b64bfdf456759108606e15fdd6b62c207e5493c53d283915517250cded6e"
+    },
+    "6": {
+      "startLine": 302,
+      "endLine": 317,
+      "sha256": "87d75c322ebcf03a83bf223c57158cb0710b38f105c60e3fa082bf855f8ed75e"
+    },
+    "7": {
+      "startLine": 323,
+      "endLine": 333,
+      "sha256": "2d69d943361761be160480ad2a459b09c423ee27cfae766a942884c4cd1fbd43"
+    },
+    "8": {
+      "startLine": 404,
+      "endLine": 411,
+      "sha256": "8c2ce3988b9e87830fd8d085533602543cbfcb8e62f0f2652a0d256d9591d958"
+    },
+    "9": {
+      "startLine": 419,
+      "endLine": 461,
+      "sha256": "b06cc6f3e692845d8c3bef62d0fce925faa7e3e13e71c92ef5dbf8cdc8037153"
+    },
+    "10": {
+      "startLine": 463,
+      "endLine": 501,
+      "sha256": "d3929eea97e0cf7694b8dd6ec7018c78605ad91a06b8a8ce8c166e6248857d76"
+    },
+    "11": {
+      "startLine": 623,
+      "endLine": 625,
+      "sha256": "b160c4fcf13ab3033a180d911725bd76fa951be17974c1ff40ecbe98b35859ce"
+    },
+    "12": {
+      "startLine": 629,
+      "endLine": 631,
+      "sha256": "01dfe5eaf429d830a4efb388f5bf7fadd2b70bc5aedfabafbd1c1d0efbe43344"
+    },
+    "13": {
+      "startLine": 701,
+      "endLine": 703,
+      "sha256": "85c63f3fdee9657aebb63b1091ceabfb6bf2097400513d9145bf32bf4919e75b"
+    }
+  },
+  "error": "14-exact-money-literal-chain exit null, expected 0; stderr=exact-money operator entrypoint failed: drill artifact command failed: \nevidence em9 failed with exit code 1\r\nAt C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\\ops\\migration-runbook-dryrun-202\r\n6-12\\transcripts\\14-exact-money-literal-chain.ps1:29 char:30\r\n+ ... CODE -ne 0) { throw \"$StepName failed with exit code $LASTEXITCODE\" }\r\n+                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\r\n    + CategoryInfo          : OperationStopped: (evidence em9 failed with exit code 1:String) [], RuntimeException\r\n    + FullyQualifiedErrorId : evidence em9 failed with exit code 1\r\n \r\n; stdout=527114d36ec8\"\r\n    },\r\n    \"ownerDowntimeAcceptance\": {\r\n      \"path\": \"C:\\\\Users\\\\patri\\\\AppData\\\\Local\\\\Temp\\\\kasir-migration-runbook-dryrun-cfAtVK\\\\ops\\\\exact-money\\\\Patrick\\\\artifacts-em8\\\\owner_downtime_acceptance.json\",\r\n      \"sha256\": \"3ccb00e1b13ec61045dab8fdfaadb3718b153e8bea1a78582a4233f8d7d47f2e\"\r\n    },\r\n    \"serialIntegrationLock\": {\r\n      \"path\": \"C:\\\\Users\\\\patri\\\\AppData\\\\Local\\\\Temp\\\\kasir-migration-runbook-dryrun-cfAtVK\\\\ops\\\\exact-money\\\\Patrick\\\\artifacts-em8\\\\serial_integration_lock.json\",\r\n      \"sha256\": \"9884ef9af0a64d01272397730b84911dd39e85e139779873fefd4f538a8774b9\"\r\n    },\r\n    \"activePolicyRulesExport\": {\r\n      \"path\": \"C:\\\\Users\\\\patri\\\\AppData\\\\Local\\\\Temp\\\\kasir-migration-runbook-dryrun-cfAtVK\\\\ops\\\\exact-money\\\\Patrick\\\\artifacts-em8\\\\active_policy_rules_export.json\",\r\n      \"sha256\": \"10e72c92eebfb90d6252f3ae454d275d920c61d6be9d5f2d886af900d9b62242\"\r\n    },\r\n    \"pendingApprovalsExport\": {\r\n      \"path\": \"C:\\\\Users\\\\patri\\\\AppData\\\\Local\\\\Temp\\\\kasir-migration-runbook-dryrun-cfAtVK\\\\ops\\\\exact-money\\\\Patrick\\\\artifacts-em8\\\\pending_approvals_export.json\",\r\n      \"sha256\": \"c35c542860ccdcdd944be570cee0e9932b47e1d03f9440d10ced09cd35039fbf\"\r\n    },\r\n    \"customerCreditExportReview\": {\r\n      \"path\": \"C:\\\\Users\\\\patri\\\\AppData\\\\Local\\\\Temp\\\\kasir-migration-runbook-dryrun-cfAtVK\\\\ops\\\\exact-money\\\\Patrick\\\\artifacts-em8\\\\customer_credit_export_review.json\",\r\n      \"sha256\": \"e70c389c16c1630a5adbcfb06ae3af5e2e82f932795144e13813c9d21654ddaf\"\r\n    },\r\n    \"customerCreditDigitPreservationCertification\": {\r\n      \"path\": \"C:\\\\Users\\\\patri\\\\AppData\\\\Local\\\\Temp\\\\kasir-migration-runbook-dryrun-cfAtVK\\\\ops\\\\exact-money\\\\Patrick\\\\artifacts-em8\\\\customer_credit_digit_preservation_certification.json\",\r\n      \"sha256\": \"004b8a1d7d513071c6c3a518900195b5e8bb3bc49502123f24a85c64d3bb8442\"\r\n    }\r\n  }\r\n}\r\n{\r\n  \"status\": \"pass\",\r\n  \"schemaVersion\": 904,\r\n  \"step\": \"em9-control-ddl\",\r\n  \"actor\": \"em0-owner\",\r\n  \"controlState\": \"em9-dormant-created\"\r\n}\r\n",
+  "failedStep": {
+    "id": "14-exact-money-literal-chain",
+    "phase": "migration-chain",
+    "exitCode": null,
+    "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/14-exact-money-literal-chain.stdout.txt",
+    "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/14-exact-money-literal-chain.stderr.txt"
+  },
+  "cleanup": {
+    "temporaryWorkRootRemoved": true,
+    "substDriveRemoved": true
+  }
+}

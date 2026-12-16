@@ -1,0 +1,16 @@
+active owner ids:
+[
+  "em0-owner"
+]
+active owner sessions on active devices (unexpired, unrevoked):
+[
+  {
+    "userId": "em0-owner",
+    "sessionId": "em0-rehearsal-session",
+    "deviceId": "em0-device",
+    "deviceStatus": "active",
+    "expiresAt": "2099-01-01T00:00:00.000Z",
+    "idleExpiresAt": "2099-01-01T00:00:00.000Z"
+  }
+]
+__MRD_EXIT=0

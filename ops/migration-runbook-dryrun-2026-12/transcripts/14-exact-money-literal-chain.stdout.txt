@@ -1,0 +1,128 @@
+{
+  "status": "pass",
+  "backupId": "4fd4a55b-3a2c-4876-ba4a-3205986500c3",
+  "restoreDrillVerificationId": 1,
+  "artifacts": {
+    "semanticSnapshot": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em6\\semantic_snapshot.json",
+      "sha256": "1298b2032b1912a8b21b53e08568729f019cb7bcfdc35ff42b7e9c21d9169692"
+    },
+    "maintenanceWindowAttestation": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em6\\maintenance_window_attestation.json",
+      "sha256": "ab5211cca870b74348ac4d9237a8cadb4371aad7b0fe3d9a2c21456d037aa0bf"
+    },
+    "stoppedProcessList": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em6\\stopped_process_list.json",
+      "sha256": "cebb1e576016a91bcda0109eefda2d978c61af8fdc874ab5bdaae5418d9bd153"
+    },
+    "twoProcessWriterRehearsal": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em6\\two_process_writer_rehearsal.json",
+      "sha256": "c57d07a0d16c9a383f9ee0fd356be52e5448523e27e8914f7d44459601665579"
+    },
+    "continuityProcedure": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em6\\continuity_procedure.json",
+      "sha256": "0fdde28af273ec8f7d8a75712fa0a2df568c27b0a1a87f46b9d88194d650667e"
+    },
+    "ownerDowntimeAcceptance": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em6\\owner_downtime_acceptance.json",
+      "sha256": "3d121b7f4ceef119789df9b5163f926f676730ee9d3df3e2c093877be51a108c"
+    },
+    "serialIntegrationLock": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em6\\serial_integration_lock.json",
+      "sha256": "a5dc5cc7cc38f5c0005a36aa2bf28dc083612ce7606cafe31364f08921b64063"
+    }
+  }
+}
+{
+  "status": "pass",
+  "backupId": "97fe7f3a-787b-44a7-87af-a69c93344690",
+  "restoreDrillVerificationId": 2,
+  "artifacts": {
+    "semanticSnapshot": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em7\\semantic_snapshot.json",
+      "sha256": "a3bb8e3054752fc35092b47b4fb94c8e68a4a7c6f33feef0286937d4333b96b6"
+    },
+    "maintenanceWindowAttestation": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em7\\maintenance_window_attestation.json",
+      "sha256": "536885b0881fba6b1c7c84303f5db113f3a76e46d95c1c93932676c9cea93779"
+    },
+    "stoppedProcessList": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em7\\stopped_process_list.json",
+      "sha256": "8823c30ffc0c90e25892b468f95f3d387c2990460a1e79c399465e43c55ada67"
+    },
+    "twoProcessWriterRehearsal": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em7\\two_process_writer_rehearsal.json",
+      "sha256": "0429f4b052df3202e4d4e732f14d1bdca824d873e56eebfbb6d299518cf4a76e"
+    },
+    "continuityProcedure": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em7\\continuity_procedure.json",
+      "sha256": "9306f2d11a0a8eeb72ae1f3d290e92463a04c858363d6a26687ca6e87a3bc418"
+    },
+    "ownerDowntimeAcceptance": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em7\\owner_downtime_acceptance.json",
+      "sha256": "e8c12bab7446afff946456859bb78adba402745c61c2e0e5c3b49b226b5b0752"
+    },
+    "serialIntegrationLock": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em7\\serial_integration_lock.json",
+      "sha256": "6e999d663f88e774403cd781b0b63bb3296fb88cfab240457f0d8f8146f2fc13"
+    }
+  }
+}
+{
+  "status": "pass",
+  "backupId": "18cdb8f1-50ae-4314-88ac-74ee08001f40",
+  "restoreDrillVerificationId": 3,
+  "artifacts": {
+    "semanticSnapshot": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\semantic_snapshot.json",
+      "sha256": "607fdd42dcc924c01d9dd083321044afe01dc6541da4ebd211f967d735a1f17f"
+    },
+    "maintenanceWindowAttestation": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\maintenance_window_attestation.json",
+      "sha256": "872250f52da73c359dfdbe6cf8713c37b9333b2c3fb4c1953b92ee7d1ebf4be3"
+    },
+    "stoppedProcessList": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\stopped_process_list.json",
+      "sha256": "362b7f301c84cdda111214042295ee2d81289884f96360b405295d028227452f"
+    },
+    "twoProcessWriterRehearsal": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\two_process_writer_rehearsal.json",
+      "sha256": "f25ab681dca5f564a6e3c3de2206644b4b647e4150c5583308044c799f95727c"
+    },
+    "continuityProcedure": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\continuity_procedure.json",
+      "sha256": "37652419b06f37711d506664773e679ed8e94f103cbea3b04420527114d36ec8"
+    },
+    "ownerDowntimeAcceptance": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\owner_downtime_acceptance.json",
+      "sha256": "3ccb00e1b13ec61045dab8fdfaadb3718b153e8bea1a78582a4233f8d7d47f2e"
+    },
+    "serialIntegrationLock": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\serial_integration_lock.json",
+      "sha256": "9884ef9af0a64d01272397730b84911dd39e85e139779873fefd4f538a8774b9"
+    },
+    "activePolicyRulesExport": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\active_policy_rules_export.json",
+      "sha256": "10e72c92eebfb90d6252f3ae454d275d920c61d6be9d5f2d886af900d9b62242"
+    },
+    "pendingApprovalsExport": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\pending_approvals_export.json",
+      "sha256": "c35c542860ccdcdd944be570cee0e9932b47e1d03f9440d10ced09cd35039fbf"
+    },
+    "customerCreditExportReview": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\customer_credit_export_review.json",
+      "sha256": "e70c389c16c1630a5adbcfb06ae3af5e2e82f932795144e13813c9d21654ddaf"
+    },
+    "customerCreditDigitPreservationCertification": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-cfAtVK\\ops\\exact-money\\Patrick\\artifacts-em8\\customer_credit_digit_preservation_certification.json",
+      "sha256": "004b8a1d7d513071c6c3a518900195b5e8bb3bc49502123f24a85c64d3bb8442"
+    }
+  }
+}
+{
+  "status": "pass",
+  "schemaVersion": 904,
+  "step": "em9-control-ddl",
+  "actor": "em0-owner",
+  "controlState": "em9-dormant-created"
+}

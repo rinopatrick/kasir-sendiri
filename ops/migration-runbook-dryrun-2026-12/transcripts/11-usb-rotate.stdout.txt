@@ -1,0 +1,13 @@
+
+ROTASI USB BACKUP PROTECTED
+PASS | backup terbaru disalin | d6aad3b8-f1bc-4a79-8fd5-1026f3d3ea24
+PASS | lokasi paket USB | E:\KasirProtectedBackup\kasir-backups\d6aad3b8-f1bc-4a79-8fd5-1026f3d3ea24
+PASS | receipt checksum | E:\KasirProtectedBackup\kasir-backups\d6aad3b8-f1bc-4a79-8fd5-1026f3d3ea24.rotation-receipt.json
+PASS | d6aad3b8-f1bc-4a79-8fd5-1026f3d3ea24.ksbrpkg | 1762278 bytes | sha256 8a3c62dcc35ee06d4d52f735e7458286500b67deb829e7d91fca22211f7e6c3a
+PASS | d6aad3b8-f1bc-4a79-8fd5-1026f3d3ea24.manifest.v2.json | 1123 bytes | sha256 2d23131ec2cd46df4be7e21a588c11b4b4ba0dd512a79725d1abf9e077aabf0d
+PASS | d6aad3b8-f1bc-4a79-8fd5-1026f3d3ea24.sig | 88 bytes | sha256 36398a49abbff00c5b46f1a0aa643d101f3daee791fbef3f573080afd30bbcd3
+PASS | verifikasi ulang checksum USB | manifest=true payload=true signature=true
+
+BATAS AMAN: tidak ada snapshot .sqlite plaintext yang disalin. Jangan copy file database manual ke USB.
+Evidence JSON ditulis: C:\Users\patri\AppData\Local\Temp\kasir-migration-runbook-dryrun-cfAtVK\ops\exact-money\Patrick\usb-rotation-report.json
+__MRD_EXIT=0

@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "lane": "validate-migration-runbook-dry",
+  "generatedAt": "2026-12-16T08:52:26.692Z",
+  "repo": {
+    "branch": "x/validate-migration-runbook-dry",
+    "commit": "cda1bab7543972058387e7589a914d3402a0e0d8"
+  },
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "shell": "Windows PowerShell through powershell -NoProfile -ExecutionPolicy Bypass -File",
+    "runbookSha256": "300ca89e5dfd947c275686503c974cade973982d66ddde94233b38c3b335389b"
+  },
+  "disposableEnvironment": {
+    "databasePathIsEphemeral": true,
+    "usbDriveEWasAbsentBeforeValidation": true,
+    "usbDriveEmulation": "subst E: <ephemeral-ntfs-temp-usb-root>",
+    "productionDataTouched": false,
+    "credentialPolicy": "validation credentials and private keys are ephemeral, never written to evidence, and removed with the temporary workroot"
+  },
+  "validationAdaptations": [
+    "fixture database is synthetic schema-25 exact-money pre-migration input, not production data",
+    "fixture owner password verifier/device secret hash are replaced with ephemeral validation credentials so packaged backup CLI login can be exercised",
+    "installation id is synthetic and inserted only into the disposable fixture",
+    "E: is a temporary subst mapping to ephemeral NTFS storage because no physical USB owner media may be touched",
+    "power-loss physical power pull cannot be performed by this harness; the writer process is terminated only as a crash-shaped validation adaptation, and no hardware/UPS readiness is claimed",
+    "EM-8 owner evidence hashes are synthetic fixture hashes; inventory outputs and file shape are still validated through the documented commands",
+    "backup catalog configuration and initial protected backup are production prerequisites not fully spelled out as migration-runbook commands; they are executed through packaged backup CLI only so preflight can be tested meaningfully",
+    "the documented PowerShell variable block is executed after replacing only the operator-supplied example values, as the runbook instructs; all other command blocks are byte-exact fenced blocks extracted from the runbook"
+  ],
+  "setupActions": [
+    {
+      "id": "subst-e-drive",
+      "command": "subst E: C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-8wnkhs\\usb",
+      "disposable": true
+    },
+    {
+      "id": "fixture-database",
+      "boundary": "synthetic exact-money pre-migration fixture plus ephemeral credentials",
+      "dbPathEphemeral": true
+    }
+  ],
+  "probes": [
+    {
+      "id": "npm-ci",
+      "command": [
+        "npm.cmd",
+        "ci"
+      ],
+      "exitCode": null,
+      "signal": null,
+      "spawnError": "spawnSync npm.cmd EINVAL",
+      "durationMs": 1,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "steps": [
+    {
+      "id": "01-gate0-implementation-identity",
+      "phase": "gate-0",
+      "runbookLines": {
+        "startLine": 17,
+        "endLine": 23
+      },
+      "runbookBlockSha256": "a755c17859b41272616a0da08dcce9aeda37e406ebe9e17cd3067cc906927aca",
+      "assignments": [],
+      "extraText": "",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "durationMs": 2655,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/01-gate0-implementation-identity.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/01-gate0-implementation-identity.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/01-gate0-implementation-identity.stderr.txt",
+      "outputJson": null
+    }
+  ],
+  "postChecks": {},
+  "findings": [],
+  "status": "fail",
+  "setup": {},
+  "runbookPowerShellBlocks": {
+    "0": {
+      "startLine": 17,
+      "endLine": 23,
+      "sha256": "a755c17859b41272616a0da08dcce9aeda37e406ebe9e17cd3067cc906927aca"
+    },
+    "1": {
+      "startLine": 185,
+      "endLine": 187,
+      "sha256": "9c9aa7782bef93a00c0c2a188f31a86bb89a95a922f8b93d57bee97c6e8223ea"
+    },
+    "2": {
+      "startLine": 219,
+      "endLine": 221,
+      "sha256": "243c2e216287756599b02c849fb0b19382f3ff9f3d06dcecbe14bb8e7288954a"
+    },
+    "3": {
+      "startLine": 240,
+      "endLine": 243,
+      "sha256": "b909d1114d430977dd781821839e4c23bbbbda82208a9fa215b20ed09c8a2e20"
+    },
+    "4": {
+      "startLine": 247,
+      "endLine": 249,
+      "sha256": "417716348fa5d5a45bcb5994dadf10dd4a310008d309859efbc725479ed60385"
+    },
+    "5": {
+      "startLine": 261,
+      "endLine": 288,
+      "sha256": "dd94b64bfdf456759108606e15fdd6b62c207e5493c53d283915517250cded6e"
+    },
+    "6": {
+      "startLine": 302,
+      "endLine": 317,
+      "sha256": "87d75c322ebcf03a83bf223c57158cb0710b38f105c60e3fa082bf855f8ed75e"
+    },
+    "7": {
+      "startLine": 323,
+      "endLine": 333,
+      "sha256": "2d69d943361761be160480ad2a459b09c423ee27cfae766a942884c4cd1fbd43"
+    },
+    "8": {
+      "startLine": 404,
+      "endLine": 411,
+      "sha256": "8c2ce3988b9e87830fd8d085533602543cbfcb8e62f0f2652a0d256d9591d958"
+    },
+    "9": {
+      "startLine": 419,
+      "endLine": 461,
+      "sha256": "b06cc6f3e692845d8c3bef62d0fce925faa7e3e13e71c92ef5dbf8cdc8037153"
+    },
+    "10": {
+      "startLine": 463,
+      "endLine": 501,
+      "sha256": "d3929eea97e0cf7694b8dd6ec7018c78605ad91a06b8a8ce8c166e6248857d76"
+    },
+    "11": {
+      "startLine": 623,
+      "endLine": 625,
+      "sha256": "b160c4fcf13ab3033a180d911725bd76fa951be17974c1ff40ecbe98b35859ce"
+    },
+    "12": {
+      "startLine": 629,
+      "endLine": 631,
+      "sha256": "01dfe5eaf429d830a4efb388f5bf7fadd2b70bc5aedfabafbd1c1d0efbe43344"
+    },
+    "13": {
+      "startLine": 701,
+      "endLine": 703,
+      "sha256": "85c63f3fdee9657aebb63b1091ceabfb6bf2097400513d9145bf32bf4919e75b"
+    }
+  },
+  "error": "npm-ci exit null, expected 0: ",
+  "cleanup": {
+    "temporaryWorkRootRemoved": true,
+    "substDriveRemoved": true
+  }
+}

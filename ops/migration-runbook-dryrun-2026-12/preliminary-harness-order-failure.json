@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "lane": "validate-migration-runbook-dry",
+  "generatedAt": "2026-12-16T08:50:12.112Z",
+  "repo": {
+    "branch": "x/validate-migration-runbook-dry",
+    "commit": "cda1bab7543972058387e7589a914d3402a0e0d8"
+  },
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "shell": "Windows PowerShell through powershell -NoProfile -ExecutionPolicy Bypass -File",
+    "runbookSha256": "300ca89e5dfd947c275686503c974cade973982d66ddde94233b38c3b335389b"
+  },
+  "disposableEnvironment": {
+    "databasePathIsEphemeral": true,
+    "usbDriveEWasAbsentBeforeValidation": true,
+    "usbDriveEmulation": "subst E: <ephemeral-ntfs-temp-usb-root>",
+    "productionDataTouched": false,
+    "credentialPolicy": "validation credentials and private keys are ephemeral, never written to evidence, and removed with the temporary workroot"
+  },
+  "validationAdaptations": [
+    "fixture database is synthetic schema-25 exact-money pre-migration input, not production data",
+    "fixture owner password verifier/device secret hash are replaced with ephemeral validation credentials so packaged backup CLI login can be exercised",
+    "installation id is synthetic and inserted only into the disposable fixture",
+    "E: is a temporary subst mapping to ephemeral NTFS storage because no physical USB owner media may be touched",
+    "power-loss physical power pull cannot be performed by this harness; the writer process is terminated only as a crash-shaped validation adaptation, and no hardware/UPS readiness is claimed",
+    "EM-8 owner evidence hashes are synthetic fixture hashes; inventory outputs and file shape are still validated through the documented commands",
+    "backup catalog configuration and initial protected backup are production prerequisites not fully spelled out as migration-runbook commands; they are executed through packaged backup CLI only so preflight can be tested meaningfully",
+    "the documented PowerShell variable block is executed after replacing only the operator-supplied example values, as the runbook instructs; all other command blocks are byte-exact fenced blocks extracted from the runbook"
+  ],
+  "setupActions": [
+    {
+      "id": "subst-e-drive",
+      "command": "subst E: C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-XufATU\\usb",
+      "disposable": true
+    },
+    {
+      "id": "fixture-database",
+      "boundary": "synthetic exact-money pre-migration fixture plus ephemeral credentials",
+      "dbPathEphemeral": true
+    }
+  ],
+  "probes": [
+    {
+      "id": "probe-operator-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/db/exact-money-operator-entrypoint.ts",
+        "--help"
+      ],
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 1562,
+      "stdout": "",
+      "stderr": "--db is required\n"
+    },
+    {
+      "id": "probe-migration-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/db/exact-money-production-migration.ts",
+        "--help"
+      ],
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 1825,
+      "stdout": "",
+      "stderr": "exact-money production migration failed: usage: --step em6-migrate|em7-migrate|em8-migrate|em9-control-ddl|em9-activate|em10-control-ddl|em10-retire --db PATH [--artifact-root PATH] [--predecessor-hash HEX] [--mapping-file PATH] [--transition-file PATH] [--actor-user-id ID] --trusted-evidence-signing-key-fingerprint HEX\n\nProduction migration uses two CLIs with separate roles:\n  1. node src/db/exact-money-operator-entrypoint.ts generates the owner-bound artifact root, fresh backup, and restore-drill evidence only; it does not run migration DDL.\n  2. node src/db/exact-money-production-migration.ts consumes that artifact root and is the only packaged migration executor.\n\nUse a distinct --artifact-root for each evidence slice (for example artifacts-em6, artifacts-em7, artifacts-em8, and artifacts-em9). Artifact files are immutable evidence and must not be overwritten. --trusted-evidence-signing-key-fingerprint must be the SHA-256 fingerprint read from the owner-controlled backup signing-key custody record, not copied from the artifact root or database being verified.\n\nControl-DDL artifact roots are predecessor evidence packages, not fresh same-schema evidence:\n  em9-control-ddl: after em8-migrate and before em9-activate, use the same EM-8 artifact package generated on schema 902 whose evidence hash is committed in the EM-8 migration report.\n  em10-control-ddl: after em9-activate and before em10-retire, use the same EM-9 activation artifact package generated on schema 904 whose evidence hash is committed in the EM-9 activation report.\n\nFor control DDL, --actor-user-id is required and must match the artifact-bound migration actor. That actor must be an active owner with an active unexpired session on an active device. Serial-lock ownership is the owner actor plus installation plus execution window, not the literal migration process name; the artifact must still show acquisition through the operator evidence CLI. If canonical validation rejects owner/installation/window/evidence-acquisition binding, stop and escalate; do not edit artifact JSON or hashes, create an ad-hoc wrapper, or otherwise bypass the gate.\n"
+    },
+    {
+      "id": "probe-drill-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/drill/run-drills.ts",
+        "--help"
+      ],
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 3462,
+      "stdout": "",
+      "stderr": "file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-validate-migration-ru-dfbf7adc6fa693cb/scripts/drill/run-drills.ts:58\r\n    if (!key?.startsWith('--') || value === undefined || value.startsWith('--')) throw new Error(`invalid argument near ${String(key)}`);\r\n                                                                                       ^\r\n\r\nError: invalid argument near --help\r\n    at parseArgs (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-validate-migration-ru-dfbf7adc6fa693cb/scripts/drill/run-drills.ts:58:88)\r\n    at file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-validate-migration-ru-dfbf7adc6fa693cb/scripts/drill/run-drills.ts:953:20\r\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\r\n    at async node:internal/modules/esm/loader:650:26\r\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)\r\n\r\nNode.js v26.12.1\r\n"
+    },
+    {
+      "id": "probe-backup-help",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "src/backup/cli.ts",
+        "--help"
+      ],
+      "exitCode": 2,
+      "signal": null,
+      "durationMs": 1797,
+      "stdout": "",
+      "stderr": "usage requires a backup command: create, list, verify, copy, verify-copy, drill, provision-signing-key, export-signing-key, register-signing-key, rotate-signing-key, retire-signing-key, register-recovery-key, rotate-recovery-key, retire-recovery-key, configure-catalog, or retention\n"
+    },
+    {
+      "id": "probe-static-guard",
+      "command": [
+        "C:\\Program Files\\nodejs\\node.exe",
+        "scripts/check-exact-money-static.ts"
+      ],
+      "exitCode": 1,
+      "signal": null,
+      "durationMs": 540,
+      "stdout": "",
+      "stderr": "node:internal/modules/package_json_reader:343\r\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\r\n        ^\r\n\r\nError [ERR_MODULE_NOT_FOUND]: Cannot find package 'typescript' imported from C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\\scripts\\check-exact-money-static.ts\r\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:343:9)\r\n    at packageResolve (node:internal/modules/esm/resolve:751:25)\r\n    at moduleResolve (node:internal/modules/esm/resolve:840:18)\r\n    at defaultResolve (node:internal/modules/esm/resolve:973:11)\r\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)\r\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)\r\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)\r\n    at #resolve (node:internal/modules/esm/loader:690:17)\r\n    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)\r\n    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33) {\r\n  code: 'ERR_MODULE_NOT_FOUND'\r\n}\r\n\r\nNode.js v26.12.1\r\n"
+    }
+  ],
+  "steps": [
+    {
+      "id": "01-gate0-implementation-identity",
+      "phase": "gate-0",
+      "runbookLines": {
+        "startLine": 17,
+        "endLine": 23
+      },
+      "runbookBlockSha256": "a755c17859b41272616a0da08dcce9aeda37e406ebe9e17cd3067cc906927aca",
+      "assignments": [],
+      "extraText": "",
+      "expectedExitCode": 0,
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "durationMs": 2353,
+      "generatedScript": "ops/migration-runbook-dryrun-2026-12/transcripts/01-gate0-implementation-identity.ps1",
+      "stdoutTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/01-gate0-implementation-identity.stdout.txt",
+      "stderrTranscript": "ops/migration-runbook-dryrun-2026-12/transcripts/01-gate0-implementation-identity.stderr.txt",
+      "outputJson": null
+    }
+  ],
+  "postChecks": {},
+  "findings": [],
+  "status": "fail",
+  "setup": {},
+  "runbookPowerShellBlocks": {
+    "0": {
+      "startLine": 17,
+      "endLine": 23,
+      "sha256": "a755c17859b41272616a0da08dcce9aeda37e406ebe9e17cd3067cc906927aca"
+    },
+    "1": {
+      "startLine": 185,
+      "endLine": 187,
+      "sha256": "9c9aa7782bef93a00c0c2a188f31a86bb89a95a922f8b93d57bee97c6e8223ea"
+    },
+    "2": {
+      "startLine": 219,
+      "endLine": 221,
+      "sha256": "243c2e216287756599b02c849fb0b19382f3ff9f3d06dcecbe14bb8e7288954a"
+    },
+    "3": {
+      "startLine": 240,
+      "endLine": 243,
+      "sha256": "b909d1114d430977dd781821839e4c23bbbbda82208a9fa215b20ed09c8a2e20"
+    },
+    "4": {
+      "startLine": 247,
+      "endLine": 249,
+      "sha256": "417716348fa5d5a45bcb5994dadf10dd4a310008d309859efbc725479ed60385"
+    },
+    "5": {
+      "startLine": 261,
+      "endLine": 288,
+      "sha256": "dd94b64bfdf456759108606e15fdd6b62c207e5493c53d283915517250cded6e"
+    },
+    "6": {
+      "startLine": 302,
+      "endLine": 317,
+      "sha256": "87d75c322ebcf03a83bf223c57158cb0710b38f105c60e3fa082bf855f8ed75e"
+    },
+    "7": {
+      "startLine": 323,
+      "endLine": 333,
+      "sha256": "2d69d943361761be160480ad2a459b09c423ee27cfae766a942884c4cd1fbd43"
+    },
+    "8": {
+      "startLine": 404,
+      "endLine": 411,
+      "sha256": "8c2ce3988b9e87830fd8d085533602543cbfcb8e62f0f2652a0d256d9591d958"
+    },
+    "9": {
+      "startLine": 419,
+      "endLine": 461,
+      "sha256": "b06cc6f3e692845d8c3bef62d0fce925faa7e3e13e71c92ef5dbf8cdc8037153"
+    },
+    "10": {
+      "startLine": 463,
+      "endLine": 501,
+      "sha256": "d3929eea97e0cf7694b8dd6ec7018c78605ad91a06b8a8ce8c166e6248857d76"
+    },
+    "11": {
+      "startLine": 623,
+      "endLine": 625,
+      "sha256": "b160c4fcf13ab3033a180d911725bd76fa951be17974c1ff40ecbe98b35859ce"
+    },
+    "12": {
+      "startLine": 629,
+      "endLine": 631,
+      "sha256": "01dfe5eaf429d830a4efb388f5bf7fadd2b70bc5aedfabafbd1c1d0efbe43344"
+    },
+    "13": {
+      "startLine": 701,
+      "endLine": 703,
+      "sha256": "85c63f3fdee9657aebb63b1091ceabfb6bf2097400513d9145bf32bf4919e75b"
+    }
+  },
+  "error": "probe-static-guard exit 1, expected 0: node:internal/modules/package_json_reader:343\r\n  throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);\r\n        ^\r\n\r\nError [ERR_MODULE_NOT_FOUND]: Cannot find package 'typescript' imported from C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-ru-dfbf7adc6fa693cb\\scripts\\check-exact-money-static.ts\r\n    at Object.getPackageJSONURL (node:internal/modules/package_json_reader:343:9)\r\n    at packageResolve (node:internal/modules/esm/resolve:751:25)\r\n    at moduleResolve (node:internal/modules/esm/resolve:840:18)\r\n    at defaultResolve (node:internal/modules/esm/resolve:973:11)\r\n    at #cachedDefaultResolve (node:internal/modules/esm/loader:708:20)\r\n    at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:728:38)\r\n    at ModuleLoader.resolveSync (node:internal/modules/esm/loader:766:56)\r\n    at #resolve (node:internal/modules/esm/loader:690:17)\r\n    at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:610:35)\r\n    at ModuleJob.syncLink (node:internal/modules/esm/module_job:277:33) {\r\n  code: 'ERR_MODULE_NOT_FOUND'\r\n}\r\n\r\nNode.js v26.12.1\r\n",
+  "cleanup": {
+    "temporaryWorkRootRemoved": true,
+    "substDriveRemoved": true
+  }
+}

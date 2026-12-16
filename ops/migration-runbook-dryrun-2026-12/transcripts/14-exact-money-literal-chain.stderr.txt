@@ -1,0 +1,9 @@
+exact-money operator entrypoint failed: drill artifact command failed: 
+evidence em9 failed with exit code 1
+At C:\Users\patri\.t3\worktrees\kasir-sendiri\x-validate-migration-ru-dfbf7adc6fa693cb\ops\migration-runbook-dryrun-202
+6-12\transcripts\14-exact-money-literal-chain.ps1:29 char:30
++ ... CODE -ne 0) { throw "$StepName failed with exit code $LASTEXITCODE" }
++                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (evidence em9 failed with exit code 1:String) [], RuntimeException
+    + FullyQualifiedErrorId : evidence em9 failed with exit code 1
+ 

@@ -1,0 +1,194 @@
+{
+  "generatedAt": "2026-12-16T02:35:48.740394Z",
+  "frozenHead": "9996957f356bf4c4fca3e54757f625ff187df906",
+  "command": "node scripts/prove-exact-money-positive-chain.ts --root C:/Users/patri/AppData/Local/Temp/pcp-frozen-9996957-run1",
+  "status": "pass",
+  "stepCount": 12,
+  "finalSchema": 905,
+  "startedAt": "2026-12-16T02:21:53.912Z",
+  "finishedAt": "2026-12-16T02:33:12.412Z",
+  "wallClockMs": 678500.0,
+  "nodeVersion": "v26.12.1",
+  "window": {
+    "id": "PCP-20261216022153-f43a80ed",
+    "startedAt": "2026-12-16T02:16:53.749Z",
+    "endsAt": "2026-12-16T08:21:53.749Z"
+  },
+  "installationId": "positive-chain-proof-installation",
+  "summarySha256": "d15597584de2ba5b242e0d0bbd470ac87223fed6634b4cc3983361f940807ca3",
+  "summaryBytes": 83161,
+  "finalDatabaseSha256": "daaec244c2dbac14261c0a64c6f3dd565100f2149fcba07bfbdbe0171d2781fb",
+  "retirementReportHash": "3ce66a3a93524be456e29bc829deab1ea491dda9db5260e8cb9e422db1846b88",
+  "finalChecks": {
+    "schemaIs905": true,
+    "retirementStatusIsRetired": true,
+    "retirementReportHashMatchesCli": true,
+    "migrationReportSlicesCoherent": true,
+    "migrationRejectedRowsZero": true,
+    "activationReportCountOne": true,
+    "retirementReportCountOne": true,
+    "integrityClean": true,
+    "foreignKeyClean": true,
+    "auditImmutableTriggersPresent": true,
+    "migrationEvidenceTriggersPresent": true,
+    "exactlyOneAuditAnchorPerEvidenceSlice": true,
+    "artifactHashesMatchAuditAnchors": true
+  },
+  "steps": [
+    {
+      "name": "evidence-em6",
+      "kind": "evidence",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 25,
+      "schemaAfter": 25,
+      "durationMs": 124652,
+      "stdoutSha256": "409e3d810f13262547dd7c1fc1fb8d8fe0cbba044cc15c78f7663d09cfc0b9cf",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "em6-migrate",
+      "kind": "migration",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 25,
+      "schemaAfter": 901,
+      "durationMs": 559,
+      "stdoutSha256": "13fe4077062fd017530b26f6b40a0d7b7befe22a438d6b9143ad1bc44682e648",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reportHash": "fe5577652ab2458fb5f9f56911c4bbd215eead0904eb27530cf89338b9f96726"
+    },
+    {
+      "name": "evidence-em7",
+      "kind": "evidence",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 901,
+      "schemaAfter": 901,
+      "durationMs": 124715,
+      "stdoutSha256": "99fa446a182f35b06db82d5fc27f75a3e0945af497a2e23fc8397c207c9cf5d0",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "em7-migrate",
+      "kind": "migration",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 901,
+      "schemaAfter": 902,
+      "durationMs": 580,
+      "stdoutSha256": "8b69840d9cef38e588cc4f8bd868e3167ed6b9cdc231f3fcbcfc690cdf32de24",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reportHash": "f9cebe349c730b3eb8a8c228ca99e7d998cb73d3b5edcf189ed42aa7297b321f"
+    },
+    {
+      "name": "evidence-em8",
+      "kind": "evidence",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 902,
+      "schemaAfter": 902,
+      "durationMs": 124828,
+      "stdoutSha256": "78209516090b53dd98200ef1506655c5b999f53057b8bcc82ac34276c396551d",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "em8-migrate",
+      "kind": "migration",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 902,
+      "schemaAfter": 903,
+      "durationMs": 560,
+      "stdoutSha256": "19e6ec938add9681477f0cf24e31bf6f4fd8d17670b64fce7e6effc5ea9150fd",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reportHash": "17fc0d523bf1051607c19bf64f888b144c58661e8aaab8631a1cf3e29492447c"
+    },
+    {
+      "name": "em9-control-ddl",
+      "kind": "migration",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 903,
+      "schemaAfter": 904,
+      "durationMs": 440,
+      "stdoutSha256": "6ef933567ef04c7c948a4020ec9657e2473bf4dc3f066c83c29874cf008d8c9c",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "evidence-em9",
+      "kind": "evidence",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 904,
+      "schemaAfter": 904,
+      "durationMs": 142521,
+      "stdoutSha256": "1d22f79aa285a0c58e1eef70846034e91d790745c0bb82f9a3e46deb922f8783",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "em9-activate",
+      "kind": "migration",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 904,
+      "schemaAfter": 904,
+      "durationMs": 550,
+      "stdoutSha256": "cb96eb193d8653afbdddb60a1d38cc50a1d507ee5f4c57d90ba0159672208d14",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "activationReportHash": "f185432f89ab94ab827fea561032e63f35a9642a6035d27306c39098d98fdd0c"
+    },
+    {
+      "name": "em10-control-ddl",
+      "kind": "migration",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 904,
+      "schemaAfter": 905,
+      "durationMs": 603,
+      "stdoutSha256": "c71e232a38fe96096c0654cedb21d937ef036d5f4643b51d45ac435b3c68cc43",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "evidence-em10",
+      "kind": "evidence",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 905,
+      "schemaAfter": 905,
+      "durationMs": 157356,
+      "stdoutSha256": "4e7e69464603efe84f6fe4f7d556c20a16e8eee3db69f88feddcd9b0de4a4286",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "em10-retire",
+      "kind": "migration",
+      "exit": 0,
+      "verdict": "pass",
+      "schemaBefore": 905,
+      "schemaAfter": 905,
+      "durationMs": 786,
+      "stdoutSha256": "55e642391413914510d7295fd85874c2583013cf0f68a20f647e09c8183071a8",
+      "stderrSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "reportHash": "3ce66a3a93524be456e29bc829deab1ea491dda9db5260e8cb9e422db1846b88"
+    }
+  ],
+  "operatorInputHashes": {
+    "em8-policy-mappings.json": {
+      "sha256": "b77cb568e76d68de4612e1ac4a345792e907f807a7cb009bf7de6387891b31f8",
+      "bytes": 673,
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-9996957-run1\\ops\\em8-policy-mappings.json"
+    },
+    "em8-approval-transitions.json": {
+      "sha256": "2dba1210b62f953ea80b98d222a4a122ee576be2212cf280561f22e9963a3b6c",
+      "bytes": 175,
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-9996957-run1\\ops\\em8-approval-transitions.json"
+    },
+    "exact-money-drill-adapter.mjs": {
+      "sha256": "211859c2244efb1a994de8363213aa094ba0a829d3965ebe23e13cfa775cddda",
+      "bytes": 2267,
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\pcp-frozen-9996957-run1\\ops\\exact-money-drill-adapter.mjs"
+    }
+  },
+  "boundary": "fixture creation only seeds the synthetic pre-migration input database; all evidence/migration/control/activation/retirement transitions executed through packaged production CLIs"
+}

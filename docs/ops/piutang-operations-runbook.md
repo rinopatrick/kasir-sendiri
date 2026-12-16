@@ -493,7 +493,7 @@ Hasil fresh pada lane ini: **11 pass, 0 fail**.
 npm run verify
 ```
 
-Hasil fresh pada lane ini: typecheck exit 0, exact-money static check exit 0 (dengan output baselined debt yang memang sudah di-baseline), dan test suite **1847 pass, 0 fail**.
+Hasil fresh pada lane ini: typecheck exit 0, exact-money static check exit 0 (dengan output baselined debt yang memang sudah di-baseline), dan test suite **1847 pass, 0 fail pada lane tersebut**. Angka itu adalah versioned evidence count, bukan exact invariant current; descendant documentation/test-only dapat menambah test, jadi gate reproducible adalah exit 0 dan `fail 0`.
 
 6. Trace implementation utama:
 

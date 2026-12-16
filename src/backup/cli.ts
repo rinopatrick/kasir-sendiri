@@ -13,10 +13,10 @@ import { createProtectedBackup, verifyProtectedBackupAuthenticity } from './prot
 import { runProtectedRestoreDrill } from './restore-drill.ts';
 import { executeBackupRetentionRotation, planBackupRetentionRotation } from './retention-policy.ts';
 import type { BackupSigner } from './signing.ts';
-import { loadProductionBackupOperatorDependencies, provisionProductionBackupSigningKey, type BackupSecretProtector } from './production-key-custody.ts';
-import { registerBackupPublicKey, type BackupKeyCustodyAttestationInput } from './key-management.ts';
+import { exportProductionBackupSigningKey, loadProductionBackupOperatorDependencies, provisionProductionBackupSigningKey, type BackupSecretProtector } from './production-key-custody.ts';
+import { registerBackupPublicKey, retireBackupPublicKey, rotateBackupPublicKey, type BackupKeyCustodyAttestationInput } from './key-management.ts';
 
-export type BackupCliCommand = 'create' | 'list' | 'verify' | 'copy' | 'verify-copy' | 'drill' | 'provision-signing-key' | 'register-recovery-key' | 'configure-catalog' | 'retention';
+export type BackupCliCommand = 'create' | 'list' | 'verify' | 'copy' | 'verify-copy' | 'drill' | 'provision-signing-key' | 'export-signing-key' | 'register-signing-key' | 'rotate-signing-key' | 'retire-signing-key' | 'register-recovery-key' | 'rotate-recovery-key' | 'retire-recovery-key' | 'configure-catalog' | 'retention';
 
 export interface BackupCliOptions {
   command: BackupCliCommand;
@@ -32,15 +32,20 @@ export interface BackupCliOptions {
   ownerRecoveryKeyFile?: string;
   ownerDecisionRef?: string;
   recoveryPublicKeyFile?: string;
+  signingPublicKeyFile?: string;
   custodyAttestationFile?: string;
   catalogPath?: string;
   productionDataRoot?: string;
+  signingKeyOutputFile?: string;
+  confirmPublicKeyFingerprint?: string;
+  keyEpochId?: string;
+  outcome?: 'retired' | 'compromised';
   execute?: boolean;
   reason?: string;
 }
 
-const COMMANDS = new Set<BackupCliCommand>(['create', 'list', 'verify', 'copy', 'verify-copy', 'drill', 'provision-signing-key', 'register-recovery-key', 'configure-catalog', 'retention']);
-const VALUE_OPTIONS = new Set(['--db', '--username', '--password-env', '--device-secret-env', '--backup-root', '--scratch-root', '--destination-root', '--backup-id', '--copy-id', '--recovery-key-file', '--owner-decision-ref', '--recovery-public-key-file', '--custody-attestation-file', '--catalog-path', '--reason']);
+const COMMANDS = new Set<BackupCliCommand>(['create', 'list', 'verify', 'copy', 'verify-copy', 'drill', 'provision-signing-key', 'export-signing-key', 'register-signing-key', 'rotate-signing-key', 'retire-signing-key', 'register-recovery-key', 'rotate-recovery-key', 'retire-recovery-key', 'configure-catalog', 'retention']);
+const VALUE_OPTIONS = new Set(['--db', '--username', '--password-env', '--device-secret-env', '--backup-root', '--scratch-root', '--destination-root', '--backup-id', '--copy-id', '--recovery-key-file', '--owner-decision-ref', '--recovery-public-key-file', '--signing-public-key-file', '--custody-attestation-file', '--catalog-path', '--signing-key-output-file', '--confirm-fingerprint', '--key-epoch-id', '--outcome', '--reason']);
 const SECRET_ARG_OPTIONS = new Set(['--password', '--device-secret', '--recovery-key', '--signing-key']);
 
 function optionValue(args: readonly string[], index: number): string {
@@ -57,7 +62,7 @@ function requireOption(options: Partial<BackupCliOptions>, key: 'backupId' | 'co
 
 export function parseBackupCliArgs(args: readonly string[]): BackupCliOptions {
   const command = args[0] as BackupCliCommand | undefined;
-  if (command === undefined || !COMMANDS.has(command)) throw new Error('usage requires a backup command: create, list, verify, copy, verify-copy, drill, or retention');
+  if (command === undefined || !COMMANDS.has(command)) throw new Error('usage requires a backup command: create, list, verify, copy, verify-copy, drill, provision-signing-key, export-signing-key, register-signing-key, rotate-signing-key, retire-signing-key, register-recovery-key, rotate-recovery-key, retire-recovery-key, configure-catalog, or retention');
   const values = new Map<string, string>();
   let execute = false;
   for (let index = 1; index < args.length; index += 1) {
@@ -91,8 +96,13 @@ export function parseBackupCliArgs(args: readonly string[]): BackupCliOptions {
     ['--recovery-key-file', 'ownerRecoveryKeyFile'],
     ['--owner-decision-ref', 'ownerDecisionRef'],
     ['--recovery-public-key-file', 'recoveryPublicKeyFile'],
+    ['--signing-public-key-file', 'signingPublicKeyFile'],
     ['--custody-attestation-file', 'custodyAttestationFile'],
     ['--catalog-path', 'catalogPath'],
+    ['--signing-key-output-file', 'signingKeyOutputFile'],
+    ['--confirm-fingerprint', 'confirmPublicKeyFingerprint'],
+    ['--key-epoch-id', 'keyEpochId'],
+    ['--outcome', 'outcome'],
   ] as const) {
     const value = values.get(option);
     if (value !== undefined) Object.assign(parsed, { [key]: value });
@@ -100,8 +110,31 @@ export function parseBackupCliArgs(args: readonly string[]): BackupCliOptions {
   if (command === 'verify' || command === 'copy' || command === 'verify-copy' || command === 'drill') requireOption(parsed, 'backupId');
   if (command === 'verify-copy') requireOption(parsed, 'copyId');
   if (command === 'copy') requireOption(parsed, 'destinationRoot');
-  if (command === 'provision-signing-key' || command === 'register-recovery-key' || command === 'configure-catalog') {
+  if (command === 'provision-signing-key' || command === 'export-signing-key' || command === 'register-signing-key' || command === 'rotate-signing-key' || command === 'retire-signing-key' || command === 'register-recovery-key' || command === 'rotate-recovery-key' || command === 'retire-recovery-key' || command === 'configure-catalog') {
     if (!parsed.ownerDecisionRef) throw new Error('--owner-decision-ref is required');
+  }
+  if (command === 'export-signing-key') {
+    if (!parsed.signingKeyOutputFile) throw new Error('--signing-key-output-file is required');
+    if (!parsed.confirmPublicKeyFingerprint) throw new Error('--confirm-fingerprint is required');
+  }
+  if ((command === 'register-signing-key' || command === 'rotate-signing-key') && !parsed.signingPublicKeyFile) throw new Error('--signing-public-key-file is required');
+  if (command === 'rotate-signing-key' && !parsed.reason) throw new Error('--reason is required');
+  if (command === 'rotate-recovery-key') {
+    if (!parsed.recoveryPublicKeyFile) throw new Error('--recovery-public-key-file is required');
+    if (!parsed.custodyAttestationFile) throw new Error('--custody-attestation-file is required');
+    if (!parsed.reason) throw new Error('--reason is required');
+  }
+  if (command === 'retire-recovery-key') {
+    if (!parsed.keyEpochId) throw new Error('--key-epoch-id is required');
+    if (!parsed.outcome) throw new Error('--outcome is required');
+    if (parsed.outcome !== 'retired' && parsed.outcome !== 'compromised') throw new Error('--outcome must be retired or compromised');
+    if (!parsed.reason) throw new Error('--reason is required');
+  }
+  if (command === 'retire-signing-key') {
+    if (!parsed.keyEpochId) throw new Error('--key-epoch-id is required');
+    if (!parsed.outcome) throw new Error('--outcome is required');
+    if (parsed.outcome !== 'retired' && parsed.outcome !== 'compromised') throw new Error('--outcome must be retired or compromised');
+    if (!parsed.reason) throw new Error('--reason is required');
   }
   if (command === 'register-recovery-key') {
     if (!parsed.recoveryPublicKeyFile) throw new Error('--recovery-public-key-file is required');
@@ -164,6 +197,87 @@ export function runBackupOperatorCli(db: DatabaseSync, options: BackupCliOptions
         protector: dependencies.secretProtector,
       });
       return { signingKeyEpoch: { id: epoch.id, keyKind: epoch.keyKind, publicKeyFingerprint: epoch.publicKeyFingerprint, status: epoch.status }, operationalStatus: operationalStatus() };
+    }
+    if (options.command === 'export-signing-key') {
+      if (!options.productionDataRoot) throw new Error('production data root is required for signing-key export');
+      const signingKeyExport = exportProductionBackupSigningKey(db, actor, {
+        dataRoot: options.productionDataRoot,
+        outputFile: options.signingKeyOutputFile!,
+        confirmPublicKeyFingerprint: options.confirmPublicKeyFingerprint!,
+        ownerDecisionRef: options.ownerDecisionRef!,
+        protector: dependencies.secretProtector,
+      });
+      return { signingKeyExport, operationalStatus: operationalStatus() };
+    }
+    if (options.command === 'register-signing-key') {
+      const publicKeyPem = readFileSync(options.signingPublicKeyFile!, 'utf8');
+      if (publicKeyPem.length > 64 * 1024) throw new Error('signing public key file exceeds the bounded size');
+      const epoch = registerBackupPublicKey(db, actor, {
+        keyKind: 'signing',
+        publicKeyPem,
+        ownerDecisionRef: options.ownerDecisionRef!,
+      });
+      return { signingKeyEpoch: { id: epoch.id, keyKind: epoch.keyKind, publicKeyFingerprint: epoch.publicKeyFingerprint, status: epoch.status }, operationalStatus: operationalStatus() };
+    }
+    if (options.command === 'rotate-signing-key') {
+      const publicKeyPem = readFileSync(options.signingPublicKeyFile!, 'utf8');
+      if (publicKeyPem.length > 64 * 1024) throw new Error('signing public key file exceeds the bounded size');
+      const rotation = rotateBackupPublicKey(db, actor, {
+        keyKind: 'signing',
+        newPublicKeyPem: publicKeyPem,
+        ownerDecisionRef: options.ownerDecisionRef!,
+        retirementReason: options.reason!,
+      });
+      return {
+        signingKeyRotation: {
+          retired: { id: rotation.retired.id, keyKind: rotation.retired.keyKind, publicKeyFingerprint: rotation.retired.publicKeyFingerprint, status: rotation.retired.status },
+          active: { id: rotation.active.id, keyKind: rotation.active.keyKind, publicKeyFingerprint: rotation.active.publicKeyFingerprint, status: rotation.active.status },
+        },
+        operationalStatus: operationalStatus(),
+      };
+    }
+    if (options.command === 'retire-signing-key') {
+      const keyRow = db.prepare('SELECT key_kind FROM backup_key_epochs WHERE id=?').get(options.keyEpochId!) as { key_kind?: string } | undefined;
+      if (keyRow?.key_kind !== 'signing') throw new Error('retire-signing-key requires a signing key epoch id');
+      const epoch = retireBackupPublicKey(db, actor, {
+        keyEpochId: options.keyEpochId!,
+        outcome: options.outcome!,
+        reason: options.reason!,
+        ownerDecisionRef: options.ownerDecisionRef!,
+      });
+      return { retiredSigningKeyEpoch: { id: epoch.id, keyKind: epoch.keyKind, publicKeyFingerprint: epoch.publicKeyFingerprint, status: epoch.status }, operationalStatus: operationalStatus() };
+    }
+    if (options.command === 'rotate-recovery-key') {
+      const publicKeyPem = readFileSync(options.recoveryPublicKeyFile!, 'utf8');
+      if (publicKeyPem.length > 64 * 1024) throw new Error('recovery public key file exceeds the bounded size');
+      const custodyText = readFileSync(options.custodyAttestationFile!, 'utf8');
+      if (custodyText.length > 256 * 1024) throw new Error('custody attestation file exceeds the bounded size');
+      const custodyCopies = JSON.parse(custodyText) as BackupKeyCustodyAttestationInput[];
+      const rotation = rotateBackupPublicKey(db, actor, {
+        keyKind: 'recovery',
+        newPublicKeyPem: publicKeyPem,
+        ownerDecisionRef: options.ownerDecisionRef!,
+        custodyCopies,
+        retirementReason: options.reason!,
+      });
+      return {
+        recoveryKeyRotation: {
+          retired: { id: rotation.retired.id, keyKind: rotation.retired.keyKind, publicKeyFingerprint: rotation.retired.publicKeyFingerprint, status: rotation.retired.status },
+          active: { id: rotation.active.id, keyKind: rotation.active.keyKind, publicKeyFingerprint: rotation.active.publicKeyFingerprint, status: rotation.active.status },
+        },
+        operationalStatus: operationalStatus(),
+      };
+    }
+    if (options.command === 'retire-recovery-key') {
+      const keyRow = db.prepare('SELECT key_kind FROM backup_key_epochs WHERE id=?').get(options.keyEpochId!) as { key_kind?: string } | undefined;
+      if (keyRow?.key_kind !== 'recovery') throw new Error('retire-recovery-key requires a recovery key epoch id');
+      const epoch = retireBackupPublicKey(db, actor, {
+        keyEpochId: options.keyEpochId!,
+        outcome: options.outcome!,
+        reason: options.reason!,
+        ownerDecisionRef: options.ownerDecisionRef!,
+      });
+      return { retiredRecoveryKeyEpoch: { id: epoch.id, keyKind: epoch.keyKind, publicKeyFingerprint: epoch.publicKeyFingerprint, status: epoch.status }, operationalStatus: operationalStatus() };
     }
     if (options.command === 'register-recovery-key') {
       const publicKeyPem = readFileSync(options.recoveryPublicKeyFile!, 'utf8');
@@ -275,7 +389,16 @@ export function executeBackupCli(args: readonly string[], execution: BackupCliEx
   try {
     seedIdentityRoles(db);
     let dependencies: BackupCliProtectedDependencies = execution.dependencies ?? {};
-    if (execution.dependencies === undefined) {
+    const keyCustodyOnlyCommand = options.command === 'provision-signing-key'
+      || options.command === 'export-signing-key'
+      || options.command === 'register-signing-key'
+      || options.command === 'rotate-signing-key'
+      || options.command === 'retire-signing-key'
+      || options.command === 'register-recovery-key'
+      || options.command === 'rotate-recovery-key'
+      || options.command === 'retire-recovery-key'
+      || options.command === 'configure-catalog';
+    if (execution.dependencies === undefined && !keyCustodyOnlyCommand) {
       try {
         dependencies = loadProductionBackupOperatorDependencies(db, {
           dataRoot: runtime.dataRoot,

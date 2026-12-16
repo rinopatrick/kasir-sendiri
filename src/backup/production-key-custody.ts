@@ -1,11 +1,13 @@
 import { createHash, createPrivateKey, createPublicKey, generateKeyPairSync, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import type { DatabaseSync } from 'node:sqlite';
+import { writeAuditEvent } from '../identity/audit.ts';
 import type { ActorContext } from '../identity/types.ts';
-import { activeBackupKey, registerBackupPublicKey } from './key-management.ts';
-import { createEd25519Signer, ed25519PublicKeyFingerprint, type BackupSigner } from './signing.ts';
+import { assertLocalWorkingPath } from '../lib/local-paths.ts';
+import { activeBackupKey, assertOwnerActor, registerBackupPublicKey } from './key-management.ts';
+import { createEd25519Signer, ed25519PublicKeyFingerprint, verifyEd25519Payload, type BackupSigner } from './signing.ts';
 
 export interface BackupSecretProtector {
   name: string;
@@ -169,7 +171,7 @@ export function provisionProductionBackupSigningKey(db: DatabaseSync, actor: Act
   }
 }
 
-function signerFromCustody(db: DatabaseSync, dataRoot: string, protector: BackupSecretProtector): BackupSigner {
+function plaintextSigningKeyFromCustody(db: DatabaseSync, dataRoot: string, protector: BackupSecretProtector): { privateKeyPem: string; active: ReturnType<typeof activeBackupKey> } {
   const metadata = readMetadata(dataRoot);
   const active = activeBackupKey(db, 'signing');
   if (metadata.keyEpochId !== active.id || metadata.publicKeyFingerprint !== active.publicKeyFingerprint) {
@@ -183,7 +185,158 @@ function signerFromCustody(db: DatabaseSync, dataRoot: string, protector: Backup
   if (signer.publicKeyFingerprint !== active.publicKeyFingerprint) {
     fail('decrypted signing key fingerprint does not match the active public key epoch');
   }
-  return signer;
+  return { privateKeyPem, active };
+}
+
+function signerFromCustody(db: DatabaseSync, dataRoot: string, protector: BackupSecretProtector): BackupSigner {
+  const { privateKeyPem, active } = plaintextSigningKeyFromCustody(db, dataRoot, protector);
+  return createEd25519Signer({ privateKeyPem, keyEpochId: active.id });
+}
+
+function windowsSystem32Executable(name: string): string {
+  return join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', name);
+}
+
+function windowsCurrentUserSid(): string {
+  const result = spawnSync(windowsSystem32Executable('whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024,
+    windowsHide: true,
+  });
+  if (result.error || result.status !== 0) fail('current Windows user SID cannot be determined for owner-only export permissions');
+  const line = result.stdout.split(/\r?\n/).map((entry) => entry.trim()).find((entry) => entry.length > 0);
+  const match = line === undefined ? null : /^"[^"]+","(S-[^"]+)"(?:,"[^"]*")*$/.exec(line);
+  if (match === null) fail('current Windows user SID output is malformed; refusing plaintext export');
+  return match[1];
+}
+
+function hardenOwnerOnlyFilePermissions(path: string): 'posix-0600' | 'windows-current-user-acl' {
+  if (process.platform !== 'win32') {
+    chmodSync(path, 0o600);
+    return 'posix-0600';
+  }
+  const sid = windowsCurrentUserSid();
+  const result = spawnSync(windowsSystem32Executable('icacls.exe'), [path, '/inheritance:r', '/grant:r', `*${sid}:F`], {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024,
+    windowsHide: true,
+  });
+  if (result.error || result.status !== 0) fail('owner-only Windows ACL could not be applied to the plaintext export; file was removed');
+  return 'windows-current-user-acl';
+}
+
+function exportOutputPath(path: string): string {
+  try {
+    return assertLocalWorkingPath(path, {
+      noun: 'signing key export file',
+      requireAbsoluteInput: true,
+      rejectTraversal: true,
+    });
+  } catch (error) {
+    fail(`signing key export file path is invalid: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+function writeOwnerOnlyPlaintextKeyFile(path: string, plaintext: string): 'posix-0600' | 'windows-current-user-acl' {
+  const output = exportOutputPath(path);
+  try {
+    writeFileSync(output, '', { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+  } catch {
+    fail('signing key export file cannot be created exclusively; choose an absent path on owner-controlled offline media');
+  }
+  try {
+    const permissionMode = hardenOwnerOnlyFilePermissions(output);
+    writeFileSync(output, plaintext, { encoding: 'utf8', flag: 'w' });
+    if (readFileSync(output, 'utf8') !== plaintext) fail('signing key export readback did not match the decrypted key; file was removed');
+    return permissionMode;
+  } catch (error) {
+    rmSync(output, { force: true });
+    throw error;
+  }
+}
+
+function assertExportOwnerDecisionRef(value: string): void {
+  if (typeof value !== 'string' || value.trim().length === 0 || value.length > 200) {
+    fail('owner decision ref must be a non-empty bounded reference');
+  }
+  if (/PRIVATE KEY|seed phrase|passphrase/i.test(value) || /[A-Za-z]:[\\/]/.test(value) || value.startsWith('\\\\') || value.startsWith('/')) {
+    fail('owner decision ref must be non-secret and must not contain a private key, seed phrase, passphrase, or full path');
+  }
+}
+
+function writeExportDeniedAudit(db: DatabaseSync, actor: ActorContext, keyEpochId: string, reason: string, ownerDecisionRef: string): void {
+  writeAuditEvent(db, {
+    actor,
+    action: 'backup.signing_key_exported',
+    objectType: 'backup_key_epoch',
+    objectId: keyEpochId,
+    outcome: 'denied',
+    reason,
+    after: {
+      keyKind: 'signing',
+      ownerDecisionRef,
+    },
+  });
+}
+
+export function exportProductionBackupSigningKey(db: DatabaseSync, actor: ActorContext, options: {
+  dataRoot: string;
+  outputFile: string;
+  confirmPublicKeyFingerprint: string;
+  ownerDecisionRef: string;
+  protector?: BackupSecretProtector;
+}): { keyEpochId: string; publicKeyFingerprint: string; signVerifyRoundtrip: true; filePermission: 'posix-0600' | 'windows-current-user-acl' } {
+  assertOwnerActor(db, actor, 'backup.signing_key_exported');
+  assertExportOwnerDecisionRef(options.ownerDecisionRef);
+  const active = activeBackupKey(db, 'signing');
+  if (!HEX_64.test(options.confirmPublicKeyFingerprint) || options.confirmPublicKeyFingerprint !== active.publicKeyFingerprint) {
+    const reason = 'explicit public key fingerprint confirmation does not match the active signing key epoch';
+    writeExportDeniedAudit(db, actor, active.id, reason, options.ownerDecisionRef.trim());
+    fail(reason);
+  }
+  const { privateKeyPem } = plaintextSigningKeyFromCustody(db, options.dataRoot, options.protector ?? defaultProtector());
+  const filePermission = writeOwnerOnlyPlaintextKeyFile(options.outputFile, privateKeyPem);
+  const signer = createEd25519Signer({ privateKeyPem, keyEpochId: active.id });
+  const exportedAt = new Date().toISOString();
+  const proofPayload = {
+    formatVersion: 1,
+    purpose: 'production-backup-signing-key-export-roundtrip',
+    keyEpochId: active.id,
+    publicKeyFingerprint: active.publicKeyFingerprint,
+    exportedAt,
+  };
+  const signVerifyRoundtrip = verifyEd25519Payload(proofPayload, signer.signPayload(proofPayload), active.publicKeyPem);
+  if (!signVerifyRoundtrip) {
+    rmSync(exportOutputPath(options.outputFile), { force: true });
+    fail('exported signing key failed the sign/verify roundtrip; plaintext export was removed');
+  }
+  try {
+    writeAuditEvent(db, {
+      actor,
+      action: 'backup.signing_key_exported',
+      objectType: 'backup_key_epoch',
+      objectId: active.id,
+      outcome: 'success',
+      after: {
+        keyKind: 'signing',
+        status: active.status,
+        publicKeyFingerprint: active.publicKeyFingerprint,
+        ownerDecisionRef: options.ownerDecisionRef.trim(),
+        confirmation: 'active-public-key-fingerprint',
+        filePermission,
+        signVerifyRoundtrip,
+      },
+    });
+  } catch (error) {
+    rmSync(exportOutputPath(options.outputFile), { force: true });
+    throw error;
+  }
+  return {
+    keyEpochId: active.id,
+    publicKeyFingerprint: active.publicKeyFingerprint,
+    signVerifyRoundtrip,
+    filePermission,
+  };
 }
 
 function recoveryPublicKeyFingerprint(privateKeyPem: string): string {

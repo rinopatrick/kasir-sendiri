@@ -1,0 +1,922 @@
+{
+  "schemaVersion": 1,
+  "lane": "validate-key-custody-docs",
+  "generatedAt": "2026-12-16T06:26:55.595Z",
+  "repo": {
+    "branch": "x/validate-key-custody-docs",
+    "commit": "caeba6041f1636e9d79ea11df66ec547c31d3d7f"
+  },
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "shell": "Windows PowerShell through powershell -NoProfile -ExecutionPolicy Bypass -File",
+    "runbookSha256": "643b5b501ca52492c95a23b18241e45bf44599a2b4d484dd9dd3fd5b79cd8919"
+  },
+  "disposableEnvironment": {
+    "databasePathIsEphemeral": true,
+    "usbDriveEWasAbsentBeforeValidation": true,
+    "usbDriveEmulation": "subst E: <ephemeral-ntfs-temp-usb-root>",
+    "productionDataTouched": false,
+    "credentialPolicy": "validation credentials and private keys are ephemeral, never written to evidence, and removed with the temporary workroot"
+  },
+  "prerequisiteEvidence": {
+    "databaseFixture": "migrated disposable database with one local owner and one owner console device",
+    "nodeVersionObserved": "v26.12.1"
+  },
+  "steps": [
+    {
+      "id": "setup-01-generate-external-signing-a",
+      "phase": "setup-documented-external-key-generation",
+      "documentedCommand": "node -e \"const c=require('node:crypto'),f=require('node:fs');const p=c.generateKeyPairSync('ed25519',{publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});f.writeFileSync(process.argv[1],p.publicKey);f.writeFileSync(process.argv[2],p.privateKey)\" E:\\owner-signing-public.pem E:\\owner-signing-private.pem",
+      "assignments": [],
+      "prerequisiteBlock": "not applicable to this owner-controlled key-generation command",
+      "note": "verbatim owner-controlled key-generation example from runbook section 5",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 872.651,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/setup-01-generate-external-signing-a.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/setup-01-generate-external-signing-a.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/setup-01-generate-external-signing-a.ps1",
+      "outputJson": null
+    },
+    {
+      "id": "cli-01-provision-signing-key",
+      "phase": "section-3-provision-signing-key-production",
+      "documentedCommand": "node src/backup/cli.ts provision-signing-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BK01-PROVISION-001",
+      "assignments": [],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1508.791,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-01-provision-signing-key.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-01-provision-signing-key.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-01-provision-signing-key.ps1",
+      "outputJson": {
+        "signingKeyEpoch": {
+          "id": "bke_c716aa5b-6c67-4c7c-a827-4c2fd8b42d43",
+          "keyKind": "signing",
+          "publicKeyFingerprint": "119aafa42a630f845c1935bad58db2cad4182b91ba06a94f817bb016302d218d",
+          "status": "active"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-02-export-signing-key-wrong-fingerprint-negative",
+      "phase": "section-4-negative-fingerprint-consequence",
+      "documentedCommand": "node src/backup/cli.ts export-signing-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BK01-EXPORT-001 `\r\n  --signing-key-output-file E:\\kasir-evidence-signing-key.pem `\r\n  --confirm-fingerprint $ActiveSigningPublicKeyFingerprint",
+      "assignments": [
+        "$ActiveSigningPublicKeyFingerprint = '0000000000000000000000000000000000000000000000000000000000000000'"
+      ],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "note": "intentional wrong-fingerprint probe for the documented denial consequence; it does not create the plaintext file",
+      "exitCode": 2,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 2,
+      "durationMs": 1026.323,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-02-export-signing-key-wrong-fingerprint-negative.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-02-export-signing-key-wrong-fingerprint-negative.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-02-export-signing-key-wrong-fingerprint-negative.ps1",
+      "outputJson": null
+    },
+    {
+      "id": "cli-03-export-signing-key",
+      "phase": "section-4-export-plaintext-signing-key",
+      "documentedCommand": "node src/backup/cli.ts export-signing-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BK01-EXPORT-001 `\r\n  --signing-key-output-file E:\\kasir-evidence-signing-key.pem `\r\n  --confirm-fingerprint $ActiveSigningPublicKeyFingerprint",
+      "assignments": [
+        "$ActiveSigningPublicKeyFingerprint = '119aafa42a630f845c1935bad58db2cad4182b91ba06a94f817bb016302d218d'"
+      ],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "note": "the fingerprint variable is populated from the preceding CLI JSON because the runbook does not define the assignment command",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1573.278,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-03-export-signing-key.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-03-export-signing-key.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-03-export-signing-key.ps1",
+      "outputJson": {
+        "signingKeyExport": {
+          "keyEpochId": "bke_c716aa5b-6c67-4c7c-a827-4c2fd8b42d43",
+          "publicKeyFingerprint": "119aafa42a630f845c1935bad58db2cad4182b91ba06a94f817bb016302d218d",
+          "signVerifyRoundtrip": true,
+          "filePermission": "windows-current-user-acl"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-04-retire-provisioned-signing-key-retired",
+      "phase": "section-7-retire-signing-key-retired",
+      "documentedCommand": "node src/backup/cli.ts retire-signing-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BK01-SIGNING-RETIRE-001 `\r\n  --key-epoch-id $ActiveSigningKeyEpochId `\r\n  --outcome retired `\r\n  --reason \"Signing key retired by owner decision.\"",
+      "assignments": [
+        "$ActiveSigningKeyEpochId = 'bke_c716aa5b-6c67-4c7c-a827-4c2fd8b42d43'"
+      ],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1456.791,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-04-retire-provisioned-signing-key-retired.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-04-retire-provisioned-signing-key-retired.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-04-retire-provisioned-signing-key-retired.ps1",
+      "outputJson": {
+        "retiredSigningKeyEpoch": {
+          "id": "bke_c716aa5b-6c67-4c7c-a827-4c2fd8b42d43",
+          "keyKind": "signing",
+          "publicKeyFingerprint": "119aafa42a630f845c1935bad58db2cad4182b91ba06a94f817bb016302d218d",
+          "status": "retired"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-05-register-external-signing-key",
+      "phase": "section-5-register-signing-key-ed25519-external",
+      "documentedCommand": "node src/backup/cli.ts register-signing-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BK01-EXTERNAL-SIGNING-001 `\r\n  --signing-public-key-file E:\\owner-signing-public.pem",
+      "assignments": [],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "note": "executed only after the provisioned epoch was retired because register-signing-key is documented as zero-active-only",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1670.511,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-05-register-external-signing-key.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-05-register-external-signing-key.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-05-register-external-signing-key.ps1",
+      "outputJson": {
+        "signingKeyEpoch": {
+          "id": "bke_827bbf68-6f85-4982-8e63-26cc12d447a8",
+          "keyKind": "signing",
+          "publicKeyFingerprint": "7b028b5fff6e89c333fa4104aae468a1eb9e38a3cb9c2852a9f898258402e767",
+          "status": "active"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-06-rotate-signing-key",
+      "phase": "section-6-rotate-signing-key",
+      "documentedCommand": "node src/backup/cli.ts rotate-signing-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BK01-SIGNING-ROTATE-001 `\r\n  --signing-public-key-file E:\\next-owner-signing-public.pem `\r\n  --reason \"Scheduled owner signing-key rotation.\"",
+      "assignments": [],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1436.577,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-06-rotate-signing-key.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-06-rotate-signing-key.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-06-rotate-signing-key.ps1",
+      "outputJson": {
+        "signingKeyRotation": {
+          "retired": {
+            "id": "bke_827bbf68-6f85-4982-8e63-26cc12d447a8",
+            "keyKind": "signing",
+            "publicKeyFingerprint": "7b028b5fff6e89c333fa4104aae468a1eb9e38a3cb9c2852a9f898258402e767",
+            "status": "retired"
+          },
+          "active": {
+            "id": "bke_5f3136a1-78d7-4ead-97f5-69baadb3ab65",
+            "keyKind": "signing",
+            "publicKeyFingerprint": "6b44e0b508b5efcadb4a521e4e7c5d1fcac9d92d7ebb9b6add60f862ab205f77",
+            "status": "active"
+          }
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-07-retire-signing-key-compromised",
+      "phase": "section-7-retire-signing-key-compromised",
+      "documentedCommand": "node src/backup/cli.ts retire-signing-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BK01-SIGNING-COMPROMISE-001 `\r\n  --key-epoch-id $ActiveSigningKeyEpochId `\r\n  --outcome compromised `\r\n  --reason \"Signing private key custody may have been exposed outside owner control.\"",
+      "assignments": [
+        "$ActiveSigningKeyEpochId = 'bke_5f3136a1-78d7-4ead-97f5-69baadb3ab65'"
+      ],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1511.773,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-07-retire-signing-key-compromised.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-07-retire-signing-key-compromised.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-07-retire-signing-key-compromised.ps1",
+      "outputJson": {
+        "retiredSigningKeyEpoch": {
+          "id": "bke_5f3136a1-78d7-4ead-97f5-69baadb3ab65",
+          "keyKind": "signing",
+          "publicKeyFingerprint": "6b44e0b508b5efcadb4a521e4e7c5d1fcac9d92d7ebb9b6add60f862ab205f77",
+          "status": "compromised"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "setup-02-regenerate-clean-external-signing-key",
+      "phase": "setup-compromise-response-clean-signing-key",
+      "documentedCommand": "node -e \"const c=require('node:crypto'),f=require('node:fs');const p=c.generateKeyPairSync('ed25519',{publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});f.writeFileSync(process.argv[1],p.publicKey);f.writeFileSync(process.argv[2],p.privateKey)\" E:\\owner-signing-public.pem E:\\owner-signing-private.pem",
+      "assignments": [],
+      "prerequisiteBlock": "not applicable to this owner-controlled key-generation command",
+      "note": "the documented generation command is repeated so the exact register-signing-key path contains a clean ephemeral key; it silently overwrites the prior files, which is itself recorded as a documentation safety finding",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 731.2,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/setup-02-regenerate-clean-external-signing-key.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/setup-02-regenerate-clean-external-signing-key.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/setup-02-regenerate-clean-external-signing-key.ps1",
+      "outputJson": null
+    },
+    {
+      "id": "cli-08-register-clean-signing-key-after-compromise",
+      "phase": "section-7-compromise-response-register-clean-signing-key",
+      "documentedCommand": "node src/backup/cli.ts register-signing-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BK01-EXTERNAL-SIGNING-001 `\r\n  --signing-public-key-file E:\\owner-signing-public.pem",
+      "assignments": [],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "note": "same documented command shape; file content is a new clean ephemeral key before invocation",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1398.127,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-08-register-clean-signing-key-after-compromise.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-08-register-clean-signing-key-after-compromise.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-08-register-clean-signing-key-after-compromise.ps1",
+      "outputJson": {
+        "signingKeyEpoch": {
+          "id": "bke_6b095af6-0132-42a9-9011-60bce3a1f7c9",
+          "keyKind": "signing",
+          "publicKeyFingerprint": "c191bf90e649b8dcd789bb523fc76934d52ddec35de6bae6a2e1af66e0ea4072",
+          "status": "active"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-09-register-recovery-key",
+      "phase": "section-8-register-recovery-key-rsa-and-custody-copies",
+      "documentedCommand": "node src/backup/cli.ts register-recovery-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BR-G4 `\r\n  --recovery-public-key-file E:\\owner-recovery-public.pem `\r\n  --custody-attestation-file E:\\recovery-custody.json",
+      "assignments": [],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1534.219,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-09-register-recovery-key.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-09-register-recovery-key.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-09-register-recovery-key.ps1",
+      "outputJson": {
+        "recoveryKeyEpoch": {
+          "id": "bke_95ff8fb0-655d-43a1-b2be-146b397ac873",
+          "keyKind": "recovery",
+          "publicKeyFingerprint": "759b1ae6fd3b7d58c6a627509e7c4b32b92136e132f9a8bf38a2cb5040ccb5f9",
+          "status": "active"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-10-rotate-recovery-key",
+      "phase": "section-9-rotate-recovery-key-lost-copy-response",
+      "documentedCommand": "node src/backup/cli.ts rotate-recovery-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BR-G4-ROTATE-001 `\r\n  --recovery-public-key-file E:\\next-owner-recovery-public.pem `\r\n  --custody-attestation-file E:\\next-recovery-custody.json `\r\n  --reason \"A recovery copy was lost and the key custody margin is being restored.\"",
+      "assignments": [],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1851.958,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-10-rotate-recovery-key.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-10-rotate-recovery-key.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-10-rotate-recovery-key.ps1",
+      "outputJson": {
+        "recoveryKeyRotation": {
+          "retired": {
+            "id": "bke_95ff8fb0-655d-43a1-b2be-146b397ac873",
+            "keyKind": "recovery",
+            "publicKeyFingerprint": "759b1ae6fd3b7d58c6a627509e7c4b32b92136e132f9a8bf38a2cb5040ccb5f9",
+            "status": "retired"
+          },
+          "active": {
+            "id": "bke_de3861f5-bce3-4188-9162-6bdc323c3b26",
+            "keyKind": "recovery",
+            "publicKeyFingerprint": "707e6b878b478c17d729bebec997326b14e72baea6f37faee70d57c1e7a19bf7",
+            "status": "active"
+          }
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-11-retire-recovery-key-retired",
+      "phase": "section-10-retire-recovery-key-retired",
+      "documentedCommand": "node src/backup/cli.ts retire-recovery-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BR-G4-RETIRE-001 `\r\n  --key-epoch-id $ActiveRecoveryKeyEpochId `\r\n  --outcome retired `\r\n  --reason \"Recovery key retired by owner decision.\"",
+      "assignments": [
+        "$ActiveRecoveryKeyEpochId = 'bke_de3861f5-bce3-4188-9162-6bdc323c3b26'"
+      ],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1308.882,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-11-retire-recovery-key-retired.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-11-retire-recovery-key-retired.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-11-retire-recovery-key-retired.ps1",
+      "outputJson": {
+        "retiredRecoveryKeyEpoch": {
+          "id": "bke_de3861f5-bce3-4188-9162-6bdc323c3b26",
+          "keyKind": "recovery",
+          "publicKeyFingerprint": "707e6b878b478c17d729bebec997326b14e72baea6f37faee70d57c1e7a19bf7",
+          "status": "retired"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-12-register-recovery-key-after-retirement",
+      "phase": "section-8-register-recovery-key-second-lifecycle",
+      "documentedCommand": "node src/backup/cli.ts register-recovery-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BR-G4 `\r\n  --recovery-public-key-file E:\\owner-recovery-public.pem `\r\n  --custody-attestation-file E:\\recovery-custody.json",
+      "assignments": [],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1455.444,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-12-register-recovery-key-after-retirement.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-12-register-recovery-key-after-retirement.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-12-register-recovery-key-after-retirement.ps1",
+      "outputJson": {
+        "recoveryKeyEpoch": {
+          "id": "bke_4b86d020-c788-49a7-96aa-4a189a1ad024",
+          "keyKind": "recovery",
+          "publicKeyFingerprint": "780218a8e240e5dcc4294863b05a59386c9bc1f73cb2710bb43c3333577e69a4",
+          "status": "active"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-13-retire-recovery-key-compromised",
+      "phase": "section-10-retire-recovery-key-compromised",
+      "documentedCommand": "node src/backup/cli.ts retire-recovery-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BR-G4-COMPROMISE-001 `\r\n  --key-epoch-id $ActiveRecoveryKeyEpochId `\r\n  --outcome compromised `\r\n  --reason \"Recovery private key custody may have been exposed outside owner control.\"",
+      "assignments": [
+        "$ActiveRecoveryKeyEpochId = 'bke_4b86d020-c788-49a7-96aa-4a189a1ad024'"
+      ],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1215.363,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-13-retire-recovery-key-compromised.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-13-retire-recovery-key-compromised.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-13-retire-recovery-key-compromised.ps1",
+      "outputJson": {
+        "retiredRecoveryKeyEpoch": {
+          "id": "bke_4b86d020-c788-49a7-96aa-4a189a1ad024",
+          "keyKind": "recovery",
+          "publicKeyFingerprint": "780218a8e240e5dcc4294863b05a59386c9bc1f73cb2710bb43c3333577e69a4",
+          "status": "compromised"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cli-14-register-clean-recovery-key-after-compromise",
+      "phase": "section-10-compromise-response-register-clean-recovery-key",
+      "documentedCommand": "node src/backup/cli.ts register-recovery-key `\r\n  --db $Db `\r\n  --username owner `\r\n  --owner-decision-ref ADR-0019-BR-G4 `\r\n  --recovery-public-key-file E:\\owner-recovery-public.pem `\r\n  --custody-attestation-file E:\\recovery-custody.json",
+      "assignments": [],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 1098.405,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-14-register-clean-recovery-key-after-compromise.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/cli-14-register-clean-recovery-key-after-compromise.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/cli-14-register-clean-recovery-key-after-compromise.ps1",
+      "outputJson": {
+        "recoveryKeyEpoch": {
+          "id": "bke_875bb4a0-bf00-4613-8116-1a3b5eb7576a",
+          "keyKind": "recovery",
+          "publicKeyFingerprint": "fb84199e72488a4c88b013ba937bd57ffa985a9df0b64afa63b63f17086237dc",
+          "status": "active"
+        },
+        "operationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      }
+    },
+    {
+      "id": "doc-15-cleanup-shell-environment",
+      "phase": "section-2-post-window-environment-cleanup",
+      "documentedCommand": "Remove-Item Env:KASIR_BACKUP_OPERATOR_PASSWORD\r\nRemove-Item Env:KASIR_BACKUP_DEVICE_SECRET",
+      "assignments": [],
+      "prerequisiteBlock": "documented lines executed verbatim in the same generated PowerShell script; secrets supplied through piped Read-Host input and redacted from transcript",
+      "note": "the two Remove-Item lines are verbatim; the two Write-Output lines are validation-only probes after the documented commands",
+      "exitCode": 0,
+      "powerShellProcessExitCode": 0,
+      "expectedExitCode": 0,
+      "durationMs": 733.682,
+      "stdoutTranscript": "ops/key-custody-validation-2026-12/transcripts/doc-15-cleanup-shell-environment.stdout.txt",
+      "stderrTranscript": "ops/key-custody-validation-2026-12/transcripts/doc-15-cleanup-shell-environment.stderr.txt",
+      "generatedScript": "ops/key-custody-validation-2026-12/transcripts/doc-15-cleanup-shell-environment.ps1",
+      "outputJson": null
+    }
+  ],
+  "setupActions": [
+    {
+      "id": "subst-e-drive",
+      "command": "subst E: C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-key-custody-validation-yrrJrK\\usb",
+      "disposable": true
+    },
+    {
+      "id": "setup-next-signing-key",
+      "deviation": "NEXT-SIGNING-KEY-GENERATION-NOT-DOCUMENTED",
+      "summary": "E:\\next-owner-signing-public.pem is required by the rotate-signing-key command but the runbook gives no generation command for it; harness generated an equivalent external Ed25519 pair."
+    },
+    {
+      "id": "setup-recovery-keys-and-custody",
+      "deviation": "RECOVERY-KEY-GENERATION-AND-ROTATION-CUSTODY-TEMPLATE-NOT-DOCUMENTED",
+      "summary": "Recovery public/private key files and next-recovery-custody.json are required by documented commands but their generation/preparation commands are not specified; harness generated ephemeral RSA-3072 pairs and non-secret custody attestations."
+    },
+    {
+      "id": "setup-clean-recovery-c-before-compromised-case",
+      "summary": "replaced ephemeral owner-recovery files and custody attestation so the same documented register command could be executed for a new zero-active epoch"
+    },
+    {
+      "id": "setup-clean-recovery-d-after-compromise",
+      "summary": "prepared clean ephemeral recovery key and two new custody attestations for documented post-compromise recovery registration"
+    }
+  ],
+  "postChecks": {
+    "wrongFingerprintDeniedAndNoFile": true,
+    "exportedKey": {
+      "keyEpochId": "bke_c716aa5b-6c67-4c7c-a827-4c2fd8b42d43",
+      "publicKeyFingerprint": "119aafa42a630f845c1935bad58db2cad4182b91ba06a94f817bb016302d218d",
+      "signVerifyRoundtrip": true,
+      "filePermission": "windows-current-user-acl",
+      "fileExistsDuringWindow": true,
+      "acl": {
+        "commandExitCode": 0,
+        "exactlyOneExplicitAce": true,
+        "explicitAceCount": 1,
+        "rawAclTranscriptWithheld": "local account/SID details are not needed as evidence; count mirrors the existing implementation test"
+      }
+    },
+    "exportedKeyIndependentSignVerify": true,
+    "preRotationSignatureVerifiesAgainstRetainedPublicMetadata": true,
+    "environmentCleanupVariablesAbsent": true,
+    "cliTranscriptsContainPrivateKeyArmor": false,
+    "cliTranscriptsContainValidationSecrets": false,
+    "allExpectedActiveEpochsActive": true,
+    "noUnexpectedActiveSigningEpochs": true,
+    "noUnexpectedActiveRecoveryEpochs": true,
+    "custodyRowsForActiveRecovery": 2,
+    "evidenceSecretScanHits": []
+  },
+  "deviations": [
+    {
+      "id": "UNINITIALIZED-LIFECYCLE-VARIABLES",
+      "severity": "documentation-ambiguity",
+      "summary": "$ActiveSigningPublicKeyFingerprint, $ActiveSigningKeyEpochId, and $ActiveRecoveryKeyEpochId are used by executable blocks but the runbook never gives commands to assign them; validation populated them from prior CLI JSON outputs."
+    },
+    {
+      "id": "EXTERNAL-KEY-MATERIAL-PREREQUISITE-INCOMPLETE",
+      "severity": "documentation-gap",
+      "summary": "The runbook documents generation only for the first external Ed25519 signing key. It does not specify generation of next-owner-signing-public.pem or any RSA recovery key files required by register/rotate commands."
+    },
+    {
+      "id": "ROTATION-CUSTODY-TEMPLATE-MISSING",
+      "severity": "documentation-gap",
+      "summary": "next-recovery-custody.json is required by rotate-recovery-key but no example content or preparation command is given."
+    },
+    {
+      "id": "SECTIONS-ARE-BRANCHES-NOT-ONE-LINEAR-SEQUENCE",
+      "severity": "documentation-ambiguity",
+      "summary": "provision-signing-key creates an active epoch, while register-signing-key requires zero active. The procedures cannot be executed in document order without retirement; validation ordered them as a valid lifecycle."
+    },
+    {
+      "id": "USB-MEDIA-EMULATED",
+      "severity": "validation-scope-limitation",
+      "summary": "The validation host had no physical E: USB drive. E: was a temporary subst mapping to an ephemeral NTFS directory, so ACL/local-path behavior was exercised but physical removable-media properties were not."
+    },
+    {
+      "id": "READ-HOST-NONINTERACTIVE-ADAPTATION",
+      "severity": "validation-adaptation",
+      "summary": "Read-Host lines were executed verbatim in generated PowerShell scripts, but secrets were supplied by piped stdin for automation and redacted from evidence. A human operator would type them interactively."
+    },
+    {
+      "id": "EXTERNAL-GENERATION-OVERWRITES-AND-HAS-NO-ACL-COMMAND",
+      "severity": "documentation-safety-gap",
+      "summary": "The documented Node key-generation example uses writeFileSync default overwrite behavior and the runbook does not provide an executable ACL-hardening command for the generated private key."
+    },
+    {
+      "id": "REGISTER-PATH-REUSED-FOR-CLEAN-EPOCHS",
+      "severity": "validation-adaptation",
+      "summary": "To exercise post-retirement/compromise registration with the exact documented commands, ephemeral key material at E:\\owner-signing-public.pem and E:\\owner-recovery-public.pem was replaced before later registrations. This is validation fixture setup, not a production custody recommendation."
+    },
+    {
+      "id": "EXACT-MONEY-EVIDENCE-COMMAND-NOT-CUSTODY-CLI",
+      "severity": "scope-boundary",
+      "summary": "The exact-money operator-entrypoint example in section 4 was not executed because it is not one of the custody CLI procedures and depends on migration-window variables/preconditions explicitly delegated to the migration runbook."
+    }
+  ],
+  "findings": [],
+  "status": "pass",
+  "finalState": {
+    "signingEpochs": [
+      {
+        "id": "bke_c716aa5b-6c67-4c7c-a827-4c2fd8b42d43",
+        "key_kind": "signing",
+        "status": "retired",
+        "public_key_fingerprint": "119aafa42a630f845c1935bad58db2cad4182b91ba06a94f817bb016302d218d",
+        "owner_decision_ref": "ADR-0019-BK01-PROVISION-001",
+        "created_at": "2026-12-16T06:26:59.672Z",
+        "retired_at": "2026-12-16T06:27:04.138Z",
+        "compromise_reason": null
+      },
+      {
+        "id": "bke_827bbf68-6f85-4982-8e63-26cc12d447a8",
+        "key_kind": "signing",
+        "status": "retired",
+        "public_key_fingerprint": "7b028b5fff6e89c333fa4104aae468a1eb9e38a3cb9c2852a9f898258402e767",
+        "owner_decision_ref": "ADR-0019-BK01-EXTERNAL-SIGNING-001",
+        "created_at": "2026-12-16T06:27:05.774Z",
+        "retired_at": "2026-12-16T06:27:07.252Z",
+        "compromise_reason": null
+      },
+      {
+        "id": "bke_5f3136a1-78d7-4ead-97f5-69baadb3ab65",
+        "key_kind": "signing",
+        "status": "compromised",
+        "public_key_fingerprint": "6b44e0b508b5efcadb4a521e4e7c5d1fcac9d92d7ebb9b6add60f862ab205f77",
+        "owner_decision_ref": "ADR-0019-BK01-SIGNING-ROTATE-001",
+        "created_at": "2026-12-16T06:27:07.253Z",
+        "retired_at": "2026-12-16T06:27:08.787Z",
+        "compromise_reason": "Signing private key custody may have been exposed outside owner control."
+      },
+      {
+        "id": "bke_6b095af6-0132-42a9-9011-60bce3a1f7c9",
+        "key_kind": "signing",
+        "status": "active",
+        "public_key_fingerprint": "c191bf90e649b8dcd789bb523fc76934d52ddec35de6bae6a2e1af66e0ea4072",
+        "owner_decision_ref": "ADR-0019-BK01-EXTERNAL-SIGNING-001",
+        "created_at": "2026-12-16T06:27:10.901Z",
+        "retired_at": null,
+        "compromise_reason": null
+      }
+    ],
+    "recoveryEpochs": [
+      {
+        "id": "bke_95ff8fb0-655d-43a1-b2be-146b397ac873",
+        "key_kind": "recovery",
+        "status": "retired",
+        "public_key_fingerprint": "759b1ae6fd3b7d58c6a627509e7c4b32b92136e132f9a8bf38a2cb5040ccb5f9",
+        "owner_decision_ref": "ADR-0019-BR-G4",
+        "created_at": "2026-12-16T06:27:12.430Z",
+        "retired_at": "2026-12-16T06:27:14.303Z",
+        "compromise_reason": null
+      },
+      {
+        "id": "bke_de3861f5-bce3-4188-9162-6bdc323c3b26",
+        "key_kind": "recovery",
+        "status": "retired",
+        "public_key_fingerprint": "707e6b878b478c17d729bebec997326b14e72baea6f37faee70d57c1e7a19bf7",
+        "owner_decision_ref": "ADR-0019-BR-G4-ROTATE-001",
+        "created_at": "2026-12-16T06:27:14.304Z",
+        "retired_at": "2026-12-16T06:27:15.616Z",
+        "compromise_reason": null
+      },
+      {
+        "id": "bke_4b86d020-c788-49a7-96aa-4a189a1ad024",
+        "key_kind": "recovery",
+        "status": "compromised",
+        "public_key_fingerprint": "780218a8e240e5dcc4294863b05a59386c9bc1f73cb2710bb43c3333577e69a4",
+        "owner_decision_ref": "ADR-0019-BR-G4",
+        "created_at": "2026-12-16T06:27:17.072Z",
+        "retired_at": "2026-12-16T06:27:18.309Z",
+        "compromise_reason": "Recovery private key custody may have been exposed outside owner control."
+      },
+      {
+        "id": "bke_875bb4a0-bf00-4613-8116-1a3b5eb7576a",
+        "key_kind": "recovery",
+        "status": "active",
+        "public_key_fingerprint": "fb84199e72488a4c88b013ba937bd57ffa985a9df0b64afa63b63f17086237dc",
+        "owner_decision_ref": "ADR-0019-BR-G4",
+        "created_at": "2026-12-16T06:27:19.411Z",
+        "retired_at": null,
+        "compromise_reason": null
+      }
+    ],
+    "custodyAttestations": [
+      {
+        "key_epoch_id": "bke_4b86d020-c788-49a7-96aa-4a189a1ad024",
+        "copy_label": "offsite-paper-c2",
+        "storage_class": "paper_backup",
+        "custodian_label": "owner-family",
+        "separation_assertion": "Stored as a paper backup in an independent offsite location controlled by owner family."
+      },
+      {
+        "key_epoch_id": "bke_4b86d020-c788-49a7-96aa-4a189a1ad024",
+        "copy_label": "owner-safe-usb-c1",
+        "storage_class": "offline_usb",
+        "custodian_label": "owner",
+        "separation_assertion": "Stored in owner home safe, physically separated from shop backup media."
+      },
+      {
+        "key_epoch_id": "bke_875bb4a0-bf00-4613-8116-1a3b5eb7576a",
+        "copy_label": "offsite-paper-d2",
+        "storage_class": "paper_backup",
+        "custodian_label": "owner-family",
+        "separation_assertion": "Stored as a paper backup in an independent offsite location controlled by owner family."
+      },
+      {
+        "key_epoch_id": "bke_875bb4a0-bf00-4613-8116-1a3b5eb7576a",
+        "copy_label": "owner-safe-usb-d1",
+        "storage_class": "offline_usb",
+        "custodian_label": "owner",
+        "separation_assertion": "Stored in owner home safe, physically separated from shop backup media."
+      },
+      {
+        "key_epoch_id": "bke_95ff8fb0-655d-43a1-b2be-146b397ac873",
+        "copy_label": "offsite-paper-b",
+        "storage_class": "paper_backup",
+        "custodian_label": "owner-family",
+        "separation_assertion": "Stored as a paper backup in an independent offsite location controlled by owner family."
+      },
+      {
+        "key_epoch_id": "bke_95ff8fb0-655d-43a1-b2be-146b397ac873",
+        "copy_label": "owner-safe-usb-a",
+        "storage_class": "offline_usb",
+        "custodian_label": "owner",
+        "separation_assertion": "Stored in owner home safe, physically separated from shop backup media."
+      },
+      {
+        "key_epoch_id": "bke_de3861f5-bce3-4188-9162-6bdc323c3b26",
+        "copy_label": "offsite-paper-b2",
+        "storage_class": "paper_backup",
+        "custodian_label": "owner-family",
+        "separation_assertion": "Stored as a paper backup in an independent offsite location controlled by owner family."
+      },
+      {
+        "key_epoch_id": "bke_de3861f5-bce3-4188-9162-6bdc323c3b26",
+        "copy_label": "owner-safe-usb-b1",
+        "storage_class": "offline_usb",
+        "custodian_label": "owner",
+        "separation_assertion": "Stored in owner home safe, physically separated from shop backup media."
+      }
+    ],
+    "auditSummary": {
+      "counts": [
+        {
+          "action": "backup.key_registered",
+          "outcome": "success",
+          "count": 8
+        },
+        {
+          "action": "backup.key_retired",
+          "outcome": "success",
+          "count": 6
+        },
+        {
+          "action": "backup.signing_key_exported",
+          "outcome": "denied",
+          "count": 1
+        },
+        {
+          "action": "backup.signing_key_exported",
+          "outcome": "success",
+          "count": 1
+        }
+      ],
+      "containsPrivateKeyArmor": false,
+      "containsValidationPassword": false,
+      "containsValidationDeviceSecret": false
+    },
+    "activeSigningEpochId": "bke_6b095af6-0132-42a9-9011-60bce3a1f7c9",
+    "activeRecoveryEpochId": "bke_875bb4a0-bf00-4613-8116-1a3b5eb7576a",
+    "registeredRecoveryInitialEpochId": "bke_95ff8fb0-655d-43a1-b2be-146b397ac873"
+  },
+  "durationMs": 24639,
+  "cleanup": {
+    "temporaryWorkRootRemoved": true,
+    "substDriveRemoved": true
+  }
+}

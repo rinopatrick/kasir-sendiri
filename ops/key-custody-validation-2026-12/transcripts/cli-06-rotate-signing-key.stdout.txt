@@ -1,0 +1,5 @@
+v26.12.1
+<redacted-validation-password>
+<redacted-validation-device-secret>
+{"signingKeyRotation":{"retired":{"id":"bke_827bbf68-6f85-4982-8e63-26cc12d447a8","keyKind":"signing","publicKeyFingerprint":"7b028b5fff6e89c333fa4104aae468a1eb9e38a3cb9c2852a9f898258402e767","status":"retired"},"active":{"id":"bke_5f3136a1-78d7-4ead-97f5-69baadb3ab65","keyKind":"signing","publicKeyFingerprint":"6b44e0b508b5efcadb4a521e4e7c5d1fcac9d92d7ebb9b6add60f862ab205f77","status":"active"}},"operationalStatus":{"posture":"fail_closed_local_only","productionRestoreActive":false,"plaintextExportOffDeviceActive":false,"networkBackupActive":false,"catalogTrustPosture":"owner_attested_not_technically_enforced","openOwnerGates":["G1","G2","G4","G5","G6","G8","G13","G16","G18"]}}
+__KC_EXIT=0

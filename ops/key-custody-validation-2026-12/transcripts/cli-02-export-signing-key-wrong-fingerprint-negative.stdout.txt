@@ -1,0 +1,4 @@
+v26.12.1
+<redacted-validation-password>
+<redacted-validation-device-secret>
+__KC_EXIT=2

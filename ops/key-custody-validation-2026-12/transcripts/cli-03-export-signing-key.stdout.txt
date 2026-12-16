@@ -1,0 +1,5 @@
+v26.12.1
+<redacted-validation-password>
+<redacted-validation-device-secret>
+{"signingKeyExport":{"keyEpochId":"bke_c716aa5b-6c67-4c7c-a827-4c2fd8b42d43","publicKeyFingerprint":"119aafa42a630f845c1935bad58db2cad4182b91ba06a94f817bb016302d218d","signVerifyRoundtrip":true,"filePermission":"windows-current-user-acl"},"operationalStatus":{"posture":"fail_closed_local_only","productionRestoreActive":false,"plaintextExportOffDeviceActive":false,"networkBackupActive":false,"catalogTrustPosture":"owner_attested_not_technically_enforced","openOwnerGates":["G1","G2","G4","G5","G6","G8","G13","G16","G18"]}}
+__KC_EXIT=0

@@ -1,0 +1,5 @@
+v26.12.1
+<redacted-validation-password>
+<redacted-validation-device-secret>
+{"retiredSigningKeyEpoch":{"id":"bke_5f3136a1-78d7-4ead-97f5-69baadb3ab65","keyKind":"signing","publicKeyFingerprint":"6b44e0b508b5efcadb4a521e4e7c5d1fcac9d92d7ebb9b6add60f862ab205f77","status":"compromised"},"operationalStatus":{"posture":"fail_closed_local_only","productionRestoreActive":false,"plaintextExportOffDeviceActive":false,"networkBackupActive":false,"catalogTrustPosture":"owner_attested_not_technically_enforced","openOwnerGates":["G1","G2","G4","G5","G6","G8","G13","G16","G18"]}}
+__KC_EXIT=0

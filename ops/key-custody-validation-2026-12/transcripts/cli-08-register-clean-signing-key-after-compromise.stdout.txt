@@ -1,0 +1,5 @@
+v26.12.1
+<redacted-validation-password>
+<redacted-validation-device-secret>
+{"signingKeyEpoch":{"id":"bke_6b095af6-0132-42a9-9011-60bce3a1f7c9","keyKind":"signing","publicKeyFingerprint":"c191bf90e649b8dcd789bb523fc76934d52ddec35de6bae6a2e1af66e0ea4072","status":"active"},"operationalStatus":{"posture":"fail_closed_local_only","productionRestoreActive":false,"plaintextExportOffDeviceActive":false,"networkBackupActive":false,"catalogTrustPosture":"owner_attested_not_technically_enforced","openOwnerGates":["G1","G2","G4","G5","G6","G8","G13","G16","G18"]}}
+__KC_EXIT=0

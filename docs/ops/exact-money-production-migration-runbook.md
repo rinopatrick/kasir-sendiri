@@ -14,8 +14,6 @@ Commit dokumentasi anak yang memuat file ini **bukan** target implementasi kedua
 
 Dari root repo, operator memverifikasi checkout dengan:
 
-> **Anti-drift guard migration commands.** Blok fenced PowerShell yang diberi marker `migration-command-guard` berperan canonical dan harus tetap byte-identical dengan `docs/ops/owner-execution-playbook.md`. Bila command berubah, update kedua file pada marker dengan id sama dalam commit yang sama; jangan memperbaiki hanya satu sisi.
-
 <!-- migration-command-guard id="baseline-validation-v1" role="canonical" counterpart="docs/ops/owner-execution-playbook.md" -->
 ```powershell
 $ImplementationBaseline = "762dc179d635e6ecc0c2acaf81738f74b40e02c6"
@@ -25,6 +23,8 @@ git diff --exit-code $ImplementationBaseline HEAD -- src scripts package.json pa
 if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invalid" }
 ```
 <!-- end-migration-command-guard id="baseline-validation-v1" -->
+
+> **Anti-drift guard migration commands.** Blok fenced PowerShell yang diberi marker `migration-command-guard` berperan canonical dan harus tetap byte-identical dengan `docs/ops/owner-execution-playbook.md`. Bila command berubah, update kedua file pada marker dengan id sama dalam commit yang sama; jangan memperbaiki hanya satu sisi.
 
 Runbook valid hanya pada baseline di atas dan descendant dokumentasi yang tidak mengubah implementation surface (`src/`, `scripts/`, `package.json`, `package-lock.json`). Dengan demikian range validitas eksplisit adalah mulai commit `762dc179d635e6ecc0c2acaf81738f74b40e02c6` inklusif sampai tepat sebelum commit pertama yang mengubah implementation surface atau gate evidence; dokumen invalid segera pada commit itu. Yang wajib kosong adalah diff implementation surface terhadap baseline. Bila diff tidak kosong, checkout bukan descendant, atau command gagal, dokumen ini kedaluwarsa dan harus diregenerasi/diverifikasi ulang. Jangan menambal hash, mengedit artifact, menyalin output lama, atau memakai runbook ini pada implementation surface lain.
 

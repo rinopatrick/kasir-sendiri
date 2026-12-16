@@ -298,8 +298,6 @@ Pada HEAD, **belum ada prosedur owner-supported** untuk mengambil USB backup, me
 - [ ] `docs/ops/exact-money-production-migration-runbook.md` dibaca operator teknis, bukan hanya owner.
 - [ ] Implementation identity diverifikasi oleh operator sesuai runbook bagian 1. Command yang dipakai runbook adalah:
 
-> **Anti-drift guard migration commands.** Blok fenced PowerShell yang diberi marker `migration-command-guard` berperan duplicate dan harus tetap byte-identical dengan `docs/ops/exact-money-production-migration-runbook.md`. Bila command berubah, update kedua file pada marker dengan id sama dalam commit yang sama; jangan memperbaiki hanya satu sisi.
-
 <!-- migration-command-guard id="baseline-validation-v1" role="duplicate" counterpart="docs/ops/exact-money-production-migration-runbook.md" -->
 ```powershell
 $ImplementationBaseline = "762dc179d635e6ecc0c2acaf81738f74b40e02c6"
@@ -309,6 +307,8 @@ git diff --exit-code $ImplementationBaseline HEAD -- src scripts package.json pa
 if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invalid" }
 ```
 <!-- end-migration-command-guard id="baseline-validation-v1" -->
+
+> **Anti-drift guard migration commands.** Blok fenced PowerShell yang diberi marker `migration-command-guard` berperan duplicate dan harus tetap byte-identical dengan `docs/ops/exact-money-production-migration-runbook.md`. Bila command berubah, update kedua file pada marker dengan id sama dalam commit yang sama; jangan memperbaiki hanya satu sisi.
 
 - [ ] `npm ci` exact lockfile selesai exit `0` pada mesin migration yang sama.
 - [ ] `npm run verify` PASS pada mesin migration yang sama.

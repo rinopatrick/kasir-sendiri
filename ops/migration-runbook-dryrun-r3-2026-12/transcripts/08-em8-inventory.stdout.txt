@@ -1,0 +1,20 @@
+continuity snapshot path probe length=210 probe=C:\KasirOps\mrd-r3-ACtd1X\exact-money\Patrick\scratch\drill-00000000-0000-0000-0000-000000000000\work-continuity\protected-backup\00000000-0000-0000-0000-000000000000\00000000-0000-0000-0000-000000000000.sqlite
+[
+  {
+    "id": "em0-auth-rule-approval",
+    "limit_value": "1000000"
+  },
+  {
+    "id": "em0-auth-rule-deny",
+    "limit_value": "5000000"
+  }
+]
+[
+  {
+    "id": "em0-approval-pending",
+    "action_type": "sale.discount",
+    "status": "pending",
+    "payload_snapshot_json": "{\"fixture\":\"em0\"}"
+  }
+]
+__MRD_EXIT=0

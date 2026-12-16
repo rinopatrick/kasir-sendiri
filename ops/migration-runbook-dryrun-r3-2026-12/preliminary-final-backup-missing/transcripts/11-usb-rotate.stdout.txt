@@ -1,0 +1,14 @@
+continuity snapshot path probe length=210 probe=C:\KasirOps\mrd-r3-ACtd1X\exact-money\Patrick\scratch\drill-00000000-0000-0000-0000-000000000000\work-continuity\protected-backup\00000000-0000-0000-0000-000000000000\00000000-0000-0000-0000-000000000000.sqlite
+
+ROTASI USB BACKUP PROTECTED
+PASS | backup terbaru disalin | 7ccd943e-954e-49bb-afa0-14ef405fd8f8
+PASS | lokasi paket USB | E:\KasirProtectedBackup\kasir-backups\7ccd943e-954e-49bb-afa0-14ef405fd8f8
+PASS | receipt checksum | E:\KasirProtectedBackup\kasir-backups\7ccd943e-954e-49bb-afa0-14ef405fd8f8.rotation-receipt.json
+PASS | 7ccd943e-954e-49bb-afa0-14ef405fd8f8.ksbrpkg | 1762278 bytes | sha256 a671ef45c689c7bb18badfc4e2b6278ffdd29394a42e4b9788ef8171f2d334b9
+PASS | 7ccd943e-954e-49bb-afa0-14ef405fd8f8.manifest.v2.json | 1123 bytes | sha256 89d7acc35a91750cb8dd32797ebaabc3022476788256e78ea7539f98afa34785
+PASS | 7ccd943e-954e-49bb-afa0-14ef405fd8f8.sig | 88 bytes | sha256 744ae076e55ec3f62d542d5e4390a67aaec3731afae283b3eff4ead3a7d5afca
+PASS | verifikasi ulang checksum USB | manifest=true payload=true signature=true
+
+BATAS AMAN: tidak ada snapshot .sqlite plaintext yang disalin. Jangan copy file database manual ke USB.
+Evidence JSON ditulis: C:\KasirOps\mrd-r3-ACtd1X\exact-money\Patrick\usb-rotation-report.json
+__MRD_EXIT=0

@@ -1,0 +1,41 @@
+{
+  "formatVersion": 1,
+  "artifactKind": "exact_money_drill_evidence_bundle",
+  "installationId": "mrd-installation-83f52a36-337d-4bc9-8b03-c47864b7df78",
+  "schemaVersion": 904,
+  "appVersion": "0.1.0",
+  "executionWindow": {
+    "id": "MW-DRYRUN-20261216122358",
+    "startedAt": "2026-12-16T12:21:58.384Z",
+    "endsAt": "2026-12-16T20:23:58.384Z"
+  },
+  "backupId": "09f5aab6-9de2-4497-b0d4-636679399141",
+  "createdAt": "2026-12-16T12:34:28.615Z",
+  "body": {
+    "complete": true,
+    "drills": {
+      "restore": {
+        "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\scratch\\drill-09f5aab6-9de2-4497-b0d4-636679399141\\restore.evidence.json",
+        "sha256": "20f8e08dcb229bcd4ee17847792b7148bcf77867e415dec3ad03eeb1427141dc"
+      },
+      "powerLoss": {
+        "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\scratch\\drill-09f5aab6-9de2-4497-b0d4-636679399141\\power-loss.evidence.json",
+        "sha256": "ba3caafe1886e457942e944f5fafc73aa406154d6b466959fa9752a54975712f"
+      },
+      "continuity": {
+        "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\scratch\\drill-09f5aab6-9de2-4497-b0d4-636679399141\\continuity.evidence.json",
+        "sha256": "74b41f4aa8a1356f2058ca341b5b3d02393fa46cb3abf7a90b6c1cfb0bd2ebdc"
+      },
+      "rollback": {
+        "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\scratch\\drill-09f5aab6-9de2-4497-b0d4-636679399141\\rollback.evidence.json",
+        "sha256": "8cd5cec5caffb9c0c384460ff0f7cf87cd3eb3bc39d294edd49c0b268ce8df67"
+      }
+    }
+  },
+  "generator": {
+    "id": "exact-money-operator-entrypoint",
+    "formatVersion": 1,
+    "production": true,
+    "boundary": "PRODUCTION GATE: canonical migration validators prove artifact integrity/binding but do not enforce generator provenance because they remain reusable library capabilities. Before any evidence-backed production migration invocation, the release gate MUST call assertExactMoneyProductionEvidenceProvenance; the packaged production migration entrypoint is that mandatory release gate over the exact artifact set. Test helpers intentionally do not emit this metadata. Drill artifacts are separately produced by an isolated drill lane and are only indexed here; this entrypoint never fabricates drill success and fails closed when genuine passing drill evidence is absent. The generator marker is an anti-test-helper and anti-accidental-bypass provenance indicator inside the trusted same-host operator lane; it is not anti-forgery evidence and is intentionally not a signing/key-binding security boundary. Artifact trust instead comes from owner-bound execution, database-durable backup/restore evidence, byte hashes, execution-window binding, the immutable operator audit anchor that binds those artifact hashes to the operator-recorded window and owner identities, and the mandatory packaged production migration entrypoint gate. This detects post-sealing misuse or accidental artifact edits, but a host attacker able to rewrite both artifacts and database/audit remains outside this same-host trust boundary."
+  }
+}

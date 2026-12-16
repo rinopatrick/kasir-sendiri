@@ -1,0 +1,10 @@
+{
+  "status": "pass",
+  "evidencePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-migration-dryrun-r3-3e8e54f34c9947c3\\ops\\migration-runbook-dryrun-r3-2026-12\\migration-runbook-dryrun-r3-final-evidence.json",
+  "wallClockMs": 895008,
+  "cleanup": {
+    "temporaryWorkRootRemoved": true,
+    "substDriveRemoved": true
+  }
+}
+harness exit=0

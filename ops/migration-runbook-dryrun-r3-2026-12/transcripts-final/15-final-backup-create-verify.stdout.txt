@@ -1,0 +1,3 @@
+continuity snapshot path probe length=210 probe=C:\KasirOps\mrd-r3-qEiFdX\exact-money\Patrick\scratch\drill-00000000-0000-0000-0000-000000000000\work-continuity\protected-backup\00000000-0000-0000-0000-000000000000\00000000-0000-0000-0000-000000000000.sqlite
+final protected backup verified: 278002e5-a703-452a-922b-eb325bc8ad95
+__MRD_EXIT=0

@@ -12,6 +12,8 @@
 
 Tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 
+> **Catatan supersession r3 (2026-12-16):** dokumen ini tetap evidence historis r1/r2 yang valid. Lane lanjutan `migration-dryrun-r3` mengamendemen runbook dengan short-root path constraint/preflight, dokumentasi empty-stderr adapter, dan explicit final-backup command, lalu mengeksekusi ulang full chain dari root `C:\KasirOps\mrd-r3-*` sampai exit `0` (schema `905`, integrity `ok`, EM-10 `retired`). Verdict operational terbaru untuk blocker path-length adalah **PASS/CLOSED** dan production runbook software lane menjadi **CONDITIONAL GO**, bukan production authorization tanpa gate owner/fisik/window. Lihat `docs/reviews/migration-runbook-dryrun-r3-2026-12.md` dan evidence `ops/migration-runbook-dryrun-r3-2026-12/migration-runbook-dryrun-r3-final-evidence.json`.
+
 ## Evidence artifact
 
 Evidence berada di `ops/migration-runbook-dryrun-2026-12/`:

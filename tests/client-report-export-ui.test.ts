@@ -30,3 +30,16 @@ test('stock screen exports the scoped kartu stok server CSV and can print', () =
   assert.ok(source.includes('window.print()'), 'stock screen must expose print');
   assert.ok(source.includes('<div className="print-hidden"><h1>Stok</h1>'), 'stock card print output must focus on the selected card rather than the navigation-like stock grid');
 });
+
+test('print controls stay scoped to a loaded report and print CSS suppresses mutation surfaces', () => {
+  const accounting = readSource('screens/admin/AccountingScreen.tsx');
+  const piutang = readSource('screens/PiutangScreen.tsx');
+  const stock = readSource('screens/StockScreen.tsx');
+  const styles = readSource('styles.css');
+
+  assert.ok(accounting.includes('disabled={!exportable} onClick={() => window.print()}'), 'accounting print must be disabled unless a server-exportable report/filter is loaded');
+  assert.ok(piutang.includes('disabled={effectiveLocationId === null} onClick={() => window.print()}'), 'piutang print must be disabled before an authoritative location scope exists');
+  assert.ok(stock.includes('effectiveSelected && <div className="admin-button-row print-hidden">'), 'stock print control must exist only after a specific stock card is selected');
+  assert.ok(styles.includes('@media print'), 'print-specific CSS contract must exist');
+  assert.ok(styles.includes('.module-nav,.print-hidden,.error-banner,.admin-warning{display:none!important}'), 'print output must suppress navigation, mutation controls, and transient failure banners');
+});

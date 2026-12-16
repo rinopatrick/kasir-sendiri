@@ -1,0 +1,131 @@
+{
+  "generatedAt": "2026-12-16T02:45:11.082146Z",
+  "frozenHead": "9996957f356bf4c4fca3e54757f625ff187df906",
+  "node": "v26.12.1",
+  "npm": "11.12.0",
+  "dependencyInstall": {
+    "command": "npm ci",
+    "exit": 0,
+    "logSha256": "946874d6414c5c7eabc3955260f08dadc777270fad461df094b81a290546b55d"
+  },
+  "repoVerify": {
+    "command": "npm run verify",
+    "exit": 0,
+    "result": "typecheck pass; exact-money static guard pass; tests 1840 pass / 0 fail",
+    "staticGuard": "ok (249 files scanned, 66 baselined legacy debt entries)",
+    "logSha256": "b219a9b5f3bffd93088c66b058793cf2da463861affbf8e8528a95a5ce22b2d9"
+  },
+  "adversarialRound15Final": {
+    "command": "node --test tests/adversarial-round15-final.test.ts",
+    "exit": 0,
+    "result": "7 pass / 0 fail",
+    "logSha256": "365f85082614ee8c2a24e9c43f3aaeca7f6077d6ee1b4eb123b710cc0738589e"
+  },
+  "cliProbes": [
+    {
+      "command": "node src/db/exact-money-operator-entrypoint.ts --help",
+      "exit": 1,
+      "observed": "--db is required"
+    },
+    {
+      "command": "node src/db/exact-money-production-migration.ts --help",
+      "exit": 1,
+      "observed": "usage includes exact 7-step union and --trusted-evidence-signing-key-fingerprint HEX"
+    },
+    {
+      "command": "node scripts/drill/run-drills.ts --help",
+      "exit": 1,
+      "observed": "invalid argument near --help"
+    },
+    {
+      "command": "node src/backup/cli.ts --help",
+      "exit": 2,
+      "observed": "usage requires a backup command: create, list, verify, copy, verify-copy, drill, or retention"
+    },
+    {
+      "command": "node scripts/check-exact-money-static.ts",
+      "exit": 0,
+      "observed": "exact-money static guard: ok (249 files scanned, 66 baselined legacy debt entries)"
+    },
+    {
+      "command": "node scripts/ops/preflight-check.ts --help",
+      "exit": 2,
+      "observed": "FAIL preflight invalid argument near --help"
+    },
+    {
+      "command": "node scripts/ops/post-migration-smoke.ts --help",
+      "exit": 2,
+      "observed": "FAIL smoke invalid argument near --help"
+    },
+    {
+      "command": "node scripts/ops/usb-rotate.ts --help",
+      "exit": 2,
+      "observed": "FAIL USB rotation invalid argument near --help"
+    },
+    {
+      "command": "node scripts/ops/power-loss-drill.ts --help",
+      "exit": 2,
+      "observed": "FAIL power-loss drill invalid argument near --help"
+    },
+    {
+      "command": "node scripts/exact-money-drill-command-adapter.mjs --help",
+      "exit": 1,
+      "observed": "--installation-id is required"
+    }
+  ],
+  "documentedFilesExist": [
+    "scripts/ops/preflight-check.cmd",
+    "scripts/ops/preflight-check.ts",
+    "scripts/ops/post-migration-smoke.cmd",
+    "scripts/ops/post-migration-smoke.ts",
+    "scripts/ops/usb-rotate.cmd",
+    "scripts/ops/usb-rotate.ts",
+    "scripts/ops/power-loss-drill.cmd",
+    "scripts/ops/power-loss-drill.ts",
+    "scripts/exact-money-drill-command-adapter.mjs",
+    "scripts/drill/run-drills.ts",
+    "src/backup/cli.ts",
+    "src/db/exact-money-operator-entrypoint.ts",
+    "src/db/exact-money-production-migration.ts"
+  ],
+  "inlinePowerShellNodeScripts": {
+    "extracted": 4,
+    "nodeCheckExit": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "documentedFilesMissing": [],
+  "powershellSyntax": {
+    "blocksExtracted": 14,
+    "parser": "System.Management.Automation.Language.Parser.ParseFile",
+    "parseExit": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "drillAdapterDocumentation": {
+    "appendixMatchesRepoFileByteForByte": true,
+    "sha256": "211859c2244efb1a994de8363213aa094ba0a829d3965ebe23e13cfa775cddda",
+    "bytes": 2267
+  },
+  "signingCustodyBlocker": {
+    "id": "BK-01",
+    "status": "OPEN production blocker documented in runbook",
+    "reason": "evidence CLI requires plaintext owner-held Ed25519 key file, but frozen packaged backup signing-key provisioning stores only DPAPI-protected metadata and exposes no signing-public-key registration/export lane"
+  }
+}

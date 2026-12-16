@@ -1,0 +1,1222 @@
+{
+  "schemaVersion": 1,
+  "lane": "validate-backup-retention-drill",
+  "generatedAt": "2026-12-16T09:11:03.800Z",
+  "repo": {
+    "branch": "x/validate-backup-retention-drill",
+    "commit": "cda1bab7543972058387e7589a914d3402a0e0d8"
+  },
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "appVersion": "0.1.0",
+    "runbookSha256": "97bc8d31ff392044459e9d9b95fc2eb2272f845204108fe6a363a7639448b8a3"
+  },
+  "disposableEnvironment": {
+    "workRoot": "ephemeral-temp-workroot-not-preserved",
+    "productionDataTouched": false,
+    "credentialPolicy": "validation credentials and private keys are ephemeral, never written to evidence, and removed with the temporary workroot",
+    "backupAgeControl": "real protected backups were created and verified first, then only backup_inventory.created_at was rewritten in the disposable fixture to reproduce operator history; the signed manifest timestamps were not rewritten"
+  },
+  "scenarios": {
+    "happyPath": {
+      "status": "pass",
+      "durationMs": 10919.344,
+      "backupCount": 29,
+      "backups": [
+        {
+          "label": "outside-13-months",
+          "backupId": "474f3825-2ad9-4dd2-ade1-58e1072e5bb7",
+          "backupSequence": 1,
+          "controlledCreatedAt": "2025-11-15T12:00:00.000Z",
+          "expectedPlanAction": "recommend_retire",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 0
+        },
+        {
+          "label": "outside-12-months",
+          "backupId": "7a39ff62-bfa5-4cbb-8b36-47f30d2224c9",
+          "backupSequence": 2,
+          "controlledCreatedAt": "2025-12-15T12:00:00.000Z",
+          "expectedPlanAction": "recommend_retire",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 0
+        },
+        {
+          "label": "month11-duplicate-older",
+          "backupId": "a72d8116-63cd-4272-a203-d76f55b3062c",
+          "backupSequence": 3,
+          "controlledCreatedAt": "2026-01-10T12:00:00.000Z",
+          "expectedPlanAction": "recommend_retire",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 0
+        },
+        {
+          "label": "month11-representative",
+          "backupId": "c4cbbc85-bbc7-4e91-9d70-7fbf4e537388",
+          "backupSequence": 4,
+          "controlledCreatedAt": "2026-01-20T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "month10-representative",
+          "backupId": "9f50bd95-2dd3-4565-8c31-e3b3861e9694",
+          "backupSequence": 5,
+          "controlledCreatedAt": "2026-02-15T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "month9-representative",
+          "backupId": "7955db30-6cb8-41e8-ac79-1c843aeb3f41",
+          "backupSequence": 6,
+          "controlledCreatedAt": "2026-03-15T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "month8-representative",
+          "backupId": "ba7c68aa-8e14-4108-898a-cf09f003db06",
+          "backupSequence": 7,
+          "controlledCreatedAt": "2026-04-15T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "month7-representative",
+          "backupId": "8dacb933-32c1-41b4-bca9-eb67b7780bc2",
+          "backupSequence": 8,
+          "controlledCreatedAt": "2026-05-15T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "month6-representative",
+          "backupId": "63ea78e1-7083-472a-bbc8-3081be90cd60",
+          "backupSequence": 9,
+          "controlledCreatedAt": "2026-06-15T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "month5-representative",
+          "backupId": "025aa975-9aa6-4ef4-8a64-dffd98337ec6",
+          "backupSequence": 10,
+          "controlledCreatedAt": "2026-07-15T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "month4-representative",
+          "backupId": "db960c7e-598d-46ee-8ff6-75f88f87eefe",
+          "backupSequence": 11,
+          "controlledCreatedAt": "2026-08-15T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "month3-representative",
+          "backupId": "274d5c20-148d-4cb8-bf53-98649e2b2237",
+          "backupSequence": 12,
+          "controlledCreatedAt": "2026-09-15T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "month2-representative",
+          "backupId": "d022efa7-6ee6-40a1-9997-3ce6c7cd190e",
+          "backupSequence": 13,
+          "controlledCreatedAt": "2026-10-15T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "month1-representative",
+          "backupId": "8babeba3-02c9-431c-b283-d2a2335b63c6",
+          "backupSequence": 14,
+          "controlledCreatedAt": "2026-11-15T12:00:00.000Z",
+          "expectedPlanAction": "recommend_retire",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 0
+        },
+        {
+          "label": "week4-representative",
+          "backupId": "61104b79-b044-41dc-94a0-1fafa5a6e185",
+          "backupSequence": 15,
+          "controlledCreatedAt": "2026-11-24T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "week3-representative",
+          "backupId": "07d1eceb-b2ef-4fb7-b930-4b3b23eb70dd",
+          "backupSequence": 16,
+          "controlledCreatedAt": "2026-12-01T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "week2-duplicate-older",
+          "backupId": "9cc8b3cb-9b51-4dfb-a920-a02a63c3f3be",
+          "backupSequence": 17,
+          "controlledCreatedAt": "2026-12-08T12:00:00.000Z",
+          "expectedPlanAction": "recommend_retire",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 0
+        },
+        {
+          "label": "daily-6-representative",
+          "backupId": "deb95bee-51e6-45e9-9592-1e6974c06a2c",
+          "backupSequence": 18,
+          "controlledCreatedAt": "2026-12-10T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "daily-5-representative",
+          "backupId": "a8c50dd3-217f-4df2-9eca-80ebbfa42ac9",
+          "backupSequence": 19,
+          "controlledCreatedAt": "2026-12-11T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "daily-4-representative",
+          "backupId": "ec7b8db6-2f55-4d23-a9ec-109d9ec55166",
+          "backupSequence": 20,
+          "controlledCreatedAt": "2026-12-12T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "daily-3-duplicate-oldest",
+          "backupId": "61931e8f-c03d-4b63-b0fd-84c8fb1837d3",
+          "backupSequence": 21,
+          "controlledCreatedAt": "2026-12-13T06:00:00.000Z",
+          "expectedPlanAction": "recommend_retire",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 0
+        },
+        {
+          "label": "daily-3-duplicate-middle",
+          "backupId": "409265a5-de8b-459d-86da-8581064d2386",
+          "backupSequence": 22,
+          "controlledCreatedAt": "2026-12-13T08:00:00.000Z",
+          "expectedPlanAction": "recommend_retire",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 0
+        },
+        {
+          "label": "daily-3-representative",
+          "backupId": "bf25fcdf-1e85-4845-bf0f-2852b75fda79",
+          "backupSequence": 23,
+          "controlledCreatedAt": "2026-12-13T10:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "interval-47h",
+          "backupId": "d16c06d4-de90-46af-b5c2-b97aea6af285",
+          "backupSequence": 24,
+          "controlledCreatedAt": "2026-12-14T10:11:06.164Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "daily-2-representative",
+          "backupId": "45844523-4558-4954-90d3-4ba0552dac25",
+          "backupSequence": 25,
+          "controlledCreatedAt": "2026-12-14T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "daily-1-representative",
+          "backupId": "e4aed7cc-11eb-43ec-ac40-b7905e496406",
+          "backupSequence": 26,
+          "controlledCreatedAt": "2026-12-15T12:00:00.000Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "interval-6h",
+          "backupId": "93d64f89-f77d-4898-8dc4-5e00faea1ca5",
+          "backupSequence": 27,
+          "controlledCreatedAt": "2026-12-16T03:11:06.164Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "interval-2h",
+          "backupId": "92f82cc7-07ba-4238-afbb-575a918ec402",
+          "backupSequence": 28,
+          "controlledCreatedAt": "2026-12-16T07:11:06.164Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        },
+        {
+          "label": "newest-verified-successor",
+          "backupId": "0ff3ece3-750b-4c00-b0b0-58914d3bea94",
+          "backupSequence": 29,
+          "controlledCreatedAt": "2026-12-16T08:56:06.164Z",
+          "expectedPlanAction": "retain",
+          "initialVerification": {
+            "result": "pass",
+            "payloadHashMatch": true,
+            "manifestHashMatch": true,
+            "signatureValid": true,
+            "catalogAnchorValid": true
+          },
+          "packageFilesBefore": 4,
+          "packageFilesAfter": 4
+        }
+      ],
+      "policy": {
+        "intervalHours": 48,
+        "daily": 7,
+        "weekly": 4,
+        "monthly": 12
+      },
+      "plan": [
+        {
+          "backupId": "025aa975-9aa6-4ef4-8a64-dffd98337ec6",
+          "label": "month5-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "07d1eceb-b2ef-4fb7-b930-4b3b23eb70dd",
+          "label": "week3-representative",
+          "coverageClass": "weekly",
+          "coverageClasses": [
+            "weekly"
+          ],
+          "action": "retain",
+          "reason": "retained by weekly coverage policy"
+        },
+        {
+          "backupId": "0ff3ece3-750b-4c00-b0b0-58914d3bea94",
+          "label": "newest-verified-successor",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "interval",
+            "daily",
+            "weekly",
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "newest verified backup package is never pruned"
+        },
+        {
+          "backupId": "274d5c20-148d-4cb8-bf53-98649e2b2237",
+          "label": "month3-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "409265a5-de8b-459d-86da-8581064d2386",
+          "label": "daily-3-duplicate-middle",
+          "coverageClass": "outside_policy",
+          "coverageClasses": [],
+          "action": "recommend_retire",
+          "reason": "outside retention policy; a newer verified successor exists"
+        },
+        {
+          "backupId": "45844523-4558-4954-90d3-4ba0552dac25",
+          "label": "daily-2-representative",
+          "coverageClass": "daily",
+          "coverageClasses": [
+            "interval",
+            "daily"
+          ],
+          "action": "retain",
+          "reason": "retained by daily coverage policy"
+        },
+        {
+          "backupId": "474f3825-2ad9-4dd2-ade1-58e1072e5bb7",
+          "label": "outside-13-months",
+          "coverageClass": "outside_policy",
+          "coverageClasses": [],
+          "action": "recommend_retire",
+          "reason": "outside retention policy; a newer verified successor exists"
+        },
+        {
+          "backupId": "61104b79-b044-41dc-94a0-1fafa5a6e185",
+          "label": "week4-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "weekly",
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "61931e8f-c03d-4b63-b0fd-84c8fb1837d3",
+          "label": "daily-3-duplicate-oldest",
+          "coverageClass": "outside_policy",
+          "coverageClasses": [],
+          "action": "recommend_retire",
+          "reason": "outside retention policy; a newer verified successor exists"
+        },
+        {
+          "backupId": "63ea78e1-7083-472a-bbc8-3081be90cd60",
+          "label": "month6-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "7955db30-6cb8-41e8-ac79-1c843aeb3f41",
+          "label": "month9-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "7a39ff62-bfa5-4cbb-8b36-47f30d2224c9",
+          "label": "outside-12-months",
+          "coverageClass": "outside_policy",
+          "coverageClasses": [],
+          "action": "recommend_retire",
+          "reason": "outside retention policy; a newer verified successor exists"
+        },
+        {
+          "backupId": "8babeba3-02c9-431c-b283-d2a2335b63c6",
+          "label": "month1-representative",
+          "coverageClass": "outside_policy",
+          "coverageClasses": [],
+          "action": "recommend_retire",
+          "reason": "outside retention policy; a newer verified successor exists"
+        },
+        {
+          "backupId": "8dacb933-32c1-41b4-bca9-eb67b7780bc2",
+          "label": "month7-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "92f82cc7-07ba-4238-afbb-575a918ec402",
+          "label": "interval-2h",
+          "coverageClass": "interval",
+          "coverageClasses": [
+            "interval"
+          ],
+          "action": "retain",
+          "reason": "retained by interval coverage policy"
+        },
+        {
+          "backupId": "93d64f89-f77d-4898-8dc4-5e00faea1ca5",
+          "label": "interval-6h",
+          "coverageClass": "interval",
+          "coverageClasses": [
+            "interval"
+          ],
+          "action": "retain",
+          "reason": "retained by interval coverage policy"
+        },
+        {
+          "backupId": "9cc8b3cb-9b51-4dfb-a920-a02a63c3f3be",
+          "label": "week2-duplicate-older",
+          "coverageClass": "outside_policy",
+          "coverageClasses": [],
+          "action": "recommend_retire",
+          "reason": "outside retention policy; a newer verified successor exists"
+        },
+        {
+          "backupId": "9f50bd95-2dd3-4565-8c31-e3b3861e9694",
+          "label": "month10-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "a72d8116-63cd-4272-a203-d76f55b3062c",
+          "label": "month11-duplicate-older",
+          "coverageClass": "outside_policy",
+          "coverageClasses": [],
+          "action": "recommend_retire",
+          "reason": "outside retention policy; a newer verified successor exists"
+        },
+        {
+          "backupId": "a8c50dd3-217f-4df2-9eca-80ebbfa42ac9",
+          "label": "daily-5-representative",
+          "coverageClass": "daily",
+          "coverageClasses": [
+            "daily"
+          ],
+          "action": "retain",
+          "reason": "retained by daily coverage policy"
+        },
+        {
+          "backupId": "ba7c68aa-8e14-4108-898a-cf09f003db06",
+          "label": "month8-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "bf25fcdf-1e85-4845-bf0f-2852b75fda79",
+          "label": "daily-3-representative",
+          "coverageClass": "weekly",
+          "coverageClasses": [
+            "daily",
+            "weekly"
+          ],
+          "action": "retain",
+          "reason": "retained by weekly coverage policy"
+        },
+        {
+          "backupId": "c4cbbc85-bbc7-4e91-9d70-7fbf4e537388",
+          "label": "month11-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "d022efa7-6ee6-40a1-9997-3ce6c7cd190e",
+          "label": "month2-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "d16c06d4-de90-46af-b5c2-b97aea6af285",
+          "label": "interval-47h",
+          "coverageClass": "interval",
+          "coverageClasses": [
+            "interval"
+          ],
+          "action": "retain",
+          "reason": "retained by interval coverage policy"
+        },
+        {
+          "backupId": "db960c7e-598d-46ee-8ff6-75f88f87eefe",
+          "label": "month4-representative",
+          "coverageClass": "monthly",
+          "coverageClasses": [
+            "monthly"
+          ],
+          "action": "retain",
+          "reason": "retained by monthly coverage policy"
+        },
+        {
+          "backupId": "deb95bee-51e6-45e9-9592-1e6974c06a2c",
+          "label": "daily-6-representative",
+          "coverageClass": "daily",
+          "coverageClasses": [
+            "daily"
+          ],
+          "action": "retain",
+          "reason": "retained by daily coverage policy"
+        },
+        {
+          "backupId": "e4aed7cc-11eb-43ec-ac40-b7905e496406",
+          "label": "daily-1-representative",
+          "coverageClass": "daily",
+          "coverageClasses": [
+            "interval",
+            "daily"
+          ],
+          "action": "retain",
+          "reason": "retained by daily coverage policy"
+        },
+        {
+          "backupId": "ec7b8db6-2f55-4d23-a9ec-109d9ec55166",
+          "label": "daily-4-representative",
+          "coverageClass": "daily",
+          "coverageClasses": [
+            "daily"
+          ],
+          "action": "retain",
+          "reason": "retained by daily coverage policy"
+        }
+      ],
+      "cli": {
+        "usbRotate": {
+          "command": "C:\\Program Files\\nodejs\\node.exe scripts/ops/usb-rotate.ts --backup-root <disposable-workroot>\\happy\\backup --usb-root <disposable-workroot>\\happy\\usb-a --backup-id 0ff3ece3-750b-4c00-b0b0-58914d3bea94 --operator-label backup-retention-validation",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 6756.969,
+          "stdoutTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\happy-usb-rotate-before-retention.stdout.txt",
+          "stderrTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\happy-usb-rotate-before-retention.stderr.txt"
+        },
+        "dryRun": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts retention --db <disposable-workroot>\\happy\\data\\kasir-sendiri.sqlite --username owner --reason KEPUTUSAN-OWNER-RETENTION-REVIEW",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1205.58,
+          "stdoutTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\happy-retention-dry-run.stdout.txt",
+          "stderrTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\happy-retention-dry-run.stderr.txt"
+        },
+        "execute": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts retention --db <disposable-workroot>\\happy\\data\\kasir-sendiri.sqlite --username owner --reason KEPUTUSAN-OWNER-RETENTION-EXECUTE --execute",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 2114.026,
+          "stdoutTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\happy-retention-execute.stdout.txt",
+          "stderrTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\happy-retention-execute.stderr.txt"
+        },
+        "verifyNewest": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts verify --db <disposable-workroot>\\happy\\data\\kasir-sendiri.sqlite --username owner --backup-id 0ff3ece3-750b-4c00-b0b0-58914d3bea94",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1194.925,
+          "stdoutTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\happy-verify-newest-after-retention.stdout.txt",
+          "stderrTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\happy-verify-newest-after-retention.stderr.txt"
+        },
+        "drillNewest": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts drill --db <disposable-workroot>\\happy\\data\\kasir-sendiri.sqlite --username owner --backup-id 0ff3ece3-750b-4c00-b0b0-58914d3bea94 --scratch-root <disposable-workroot>\\happy\\scratch --recovery-key-file <disposable-workroot>\\happy\\owner-recovery-private.pem",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1241.365,
+          "stdoutTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\happy-drill-newest-after-retention.stdout.txt",
+          "stderrTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\happy-drill-newest-after-retention.stderr.txt"
+        }
+      },
+      "dryRunRotation": {
+        "planId": "rrp_bf5231a865395a8a175ab2f0bb93f0825b589b91381b0f61a565945b98c3047d",
+        "executed": false,
+        "retiredCount": 0,
+        "blockedCount": 0,
+        "custodyEventIds": [],
+        "results": [
+          {
+            "backupId": "409265a5-de8b-459d-86da-8581064d2386",
+            "action": "dry_run",
+            "reason": "dry-run only; package is eligible but no bytes or evidence were deleted",
+            "custodyEventId": null,
+            "removedBytes": null
+          },
+          {
+            "backupId": "474f3825-2ad9-4dd2-ade1-58e1072e5bb7",
+            "action": "dry_run",
+            "reason": "dry-run only; package is eligible but no bytes or evidence were deleted",
+            "custodyEventId": null,
+            "removedBytes": null
+          },
+          {
+            "backupId": "61931e8f-c03d-4b63-b0fd-84c8fb1837d3",
+            "action": "dry_run",
+            "reason": "dry-run only; package is eligible but no bytes or evidence were deleted",
+            "custodyEventId": null,
+            "removedBytes": null
+          },
+          {
+            "backupId": "7a39ff62-bfa5-4cbb-8b36-47f30d2224c9",
+            "action": "dry_run",
+            "reason": "dry-run only; package is eligible but no bytes or evidence were deleted",
+            "custodyEventId": null,
+            "removedBytes": null
+          },
+          {
+            "backupId": "8babeba3-02c9-431c-b283-d2a2335b63c6",
+            "action": "dry_run",
+            "reason": "dry-run only; package is eligible but no bytes or evidence were deleted",
+            "custodyEventId": null,
+            "removedBytes": null
+          },
+          {
+            "backupId": "9cc8b3cb-9b51-4dfb-a920-a02a63c3f3be",
+            "action": "dry_run",
+            "reason": "dry-run only; package is eligible but no bytes or evidence were deleted",
+            "custodyEventId": null,
+            "removedBytes": null
+          },
+          {
+            "backupId": "a72d8116-63cd-4272-a203-d76f55b3062c",
+            "action": "dry_run",
+            "reason": "dry-run only; package is eligible but no bytes or evidence were deleted",
+            "custodyEventId": null,
+            "removedBytes": null
+          }
+        ]
+      },
+      "executeRotation": {
+        "planId": "rrp_c5dbed85b1a1488b2d415b60f65c5216981958da7e60b28d7516f189b18e92e6",
+        "executed": true,
+        "retiredCount": 7,
+        "blockedCount": 0,
+        "custodyEventIds": [
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36
+        ],
+        "results": [
+          {
+            "backupId": "409265a5-de8b-459d-86da-8581064d2386",
+            "action": "retired",
+            "reason": "package retired through evidence-first owner-approved rotation",
+            "custodyEventId": 30,
+            "removedBytes": 3852433
+          },
+          {
+            "backupId": "474f3825-2ad9-4dd2-ade1-58e1072e5bb7",
+            "action": "retired",
+            "reason": "package retired through evidence-first owner-approved rotation",
+            "custodyEventId": 31,
+            "removedBytes": 3524752
+          },
+          {
+            "backupId": "61931e8f-c03d-4b63-b0fd-84c8fb1837d3",
+            "action": "retired",
+            "reason": "package retired through evidence-first owner-approved rotation",
+            "custodyEventId": 32,
+            "removedBytes": 3819665
+          },
+          {
+            "backupId": "7a39ff62-bfa5-4cbb-8b36-47f30d2224c9",
+            "action": "retired",
+            "reason": "package retired through evidence-first owner-approved rotation",
+            "custodyEventId": 33,
+            "removedBytes": 3524752
+          },
+          {
+            "backupId": "8babeba3-02c9-431c-b283-d2a2335b63c6",
+            "action": "retired",
+            "reason": "package retired through evidence-first owner-approved rotation",
+            "custodyEventId": 34,
+            "removedBytes": 3737745
+          },
+          {
+            "backupId": "9cc8b3cb-9b51-4dfb-a920-a02a63c3f3be",
+            "action": "retired",
+            "reason": "package retired through evidence-first owner-approved rotation",
+            "custodyEventId": 35,
+            "removedBytes": 3770513
+          },
+          {
+            "backupId": "a72d8116-63cd-4272-a203-d76f55b3062c",
+            "action": "retired",
+            "reason": "package retired through evidence-first owner-approved rotation",
+            "custodyEventId": 36,
+            "removedBytes": 3524752
+          }
+        ]
+      },
+      "volumeCapacity": {
+        "backupRootLogicalBytesBefore": 108591204,
+        "backupRootLogicalBytesAfter": 82836592,
+        "backupRootFileCountBefore": 116,
+        "backupRootFileCountAfter": 88,
+        "removedBytesReported": 25754612,
+        "logicalBytesFreedMatchesReport": true,
+        "packageCountBefore": 29,
+        "packageCountAfter": 22
+      },
+      "usbUntouched": {
+        "before": {
+          "fileCount": 4,
+          "sha256": "718999991da040dac8b95b564bf4f37a3c3f69271e01695890b52e1928645065"
+        },
+        "after": {
+          "fileCount": 4,
+          "sha256": "718999991da040dac8b95b564bf4f37a3c3f69271e01695890b52e1928645065"
+        },
+        "unchanged": true
+      },
+      "retirementCustodyEvidence": [
+        {
+          "backupId": "409265a5-de8b-459d-86da-8581064d2386",
+          "reason": "KEPUTUSAN-OWNER-RETENTION-EXECUTE",
+          "packageBytes": 3852433,
+          "packageFileCount": 4,
+          "artifactBytes": 0,
+          "retiredAt": "2026-12-16T09:11:13.342Z"
+        },
+        {
+          "backupId": "474f3825-2ad9-4dd2-ade1-58e1072e5bb7",
+          "reason": "KEPUTUSAN-OWNER-RETENTION-EXECUTE",
+          "packageBytes": 3524752,
+          "packageFileCount": 4,
+          "artifactBytes": 0,
+          "retiredAt": "2026-12-16T09:11:13.502Z"
+        },
+        {
+          "backupId": "61931e8f-c03d-4b63-b0fd-84c8fb1837d3",
+          "reason": "KEPUTUSAN-OWNER-RETENTION-EXECUTE",
+          "packageBytes": 3819665,
+          "packageFileCount": 4,
+          "artifactBytes": 0,
+          "retiredAt": "2026-12-16T09:11:13.649Z"
+        },
+        {
+          "backupId": "7a39ff62-bfa5-4cbb-8b36-47f30d2224c9",
+          "reason": "KEPUTUSAN-OWNER-RETENTION-EXECUTE",
+          "packageBytes": 3524752,
+          "packageFileCount": 4,
+          "artifactBytes": 0,
+          "retiredAt": "2026-12-16T09:11:13.804Z"
+        },
+        {
+          "backupId": "8babeba3-02c9-431c-b283-d2a2335b63c6",
+          "reason": "KEPUTUSAN-OWNER-RETENTION-EXECUTE",
+          "packageBytes": 3737745,
+          "packageFileCount": 4,
+          "artifactBytes": 0,
+          "retiredAt": "2026-12-16T09:11:13.950Z"
+        },
+        {
+          "backupId": "9cc8b3cb-9b51-4dfb-a920-a02a63c3f3be",
+          "reason": "KEPUTUSAN-OWNER-RETENTION-EXECUTE",
+          "packageBytes": 3770513,
+          "packageFileCount": 4,
+          "artifactBytes": 0,
+          "retiredAt": "2026-12-16T09:11:14.094Z"
+        },
+        {
+          "backupId": "a72d8116-63cd-4272-a203-d76f55b3062c",
+          "reason": "KEPUTUSAN-OWNER-RETENTION-EXECUTE",
+          "packageBytes": 3524752,
+          "packageFileCount": 4,
+          "artifactBytes": 0,
+          "retiredAt": "2026-12-16T09:11:14.235Z"
+        }
+      ],
+      "postChecks": {
+        "newestVerifyResult": "pass",
+        "newestDrillStatus": "pass",
+        "productionActivationAttempted": false,
+        "productionDataTouched": false
+      }
+    },
+    "successorPackageCorruption": {
+      "status": "pass",
+      "durationMs": 2047.624,
+      "injection": "one byte-string appended to the newest successor encrypted payload after its historical verification, before retention --execute",
+      "cli": {
+        "execute": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts retention --db <disposable-workroot>\\successor-corruption\\data\\kasir-sendiri.sqlite --username owner --reason KEPUTUSAN-OWNER-RETENTION-EXECUTE --execute",
+          "exitCode": 1,
+          "expectedExitCode": 1,
+          "durationMs": 1444.908,
+          "stdoutTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\successor-corruption-retention-execute-corrupt-successor.stdout.txt",
+          "stderrTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\successor-corruption-retention-execute-corrupt-successor.stderr.txt"
+        }
+      },
+      "rotationResult": {
+        "backupId": "5548f3cb-0cb1-43e7-84bd-29dd47f35745",
+        "action": "blocked",
+        "reason": "no newer verified successor with consistent package members exists; local package cannot be pruned",
+        "custodyEventId": null,
+        "removedBytes": null
+      },
+      "packageFilesBefore": 4,
+      "packageFilesAfter": 4,
+      "retirementCustodyEventCount": 0
+    },
+    "successorCatalogRollback": {
+      "status": "pass",
+      "durationMs": 1543.325,
+      "injection": "catalog file rolled back to the byte state before the successor manifest/verification anchors, after historical verification",
+      "cli": {
+        "execute": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts retention --db <disposable-workroot>\\catalog-rollback\\data\\kasir-sendiri.sqlite --username owner --reason KEPUTUSAN-OWNER-RETENTION-EXECUTE --execute",
+          "exitCode": 1,
+          "expectedExitCode": 1,
+          "durationMs": 1107.503,
+          "stdoutTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\catalog-rollback-retention-execute-catalog-rollback.stdout.txt",
+          "stderrTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\catalog-rollback-retention-execute-catalog-rollback.stderr.txt"
+        }
+      },
+      "rotationResult": {
+        "backupId": "0ee2d1ee-3d3a-4e2b-b606-b00024c5a7ec",
+        "action": "blocked",
+        "reason": "fresh verification before pruning did not pass: catalog head continuity mismatch; rollback, truncation, or unreconciled fork is refused",
+        "custodyEventId": null,
+        "removedBytes": null
+      },
+      "successorFreshVerificationEvidence": {
+        "result": "fail",
+        "catalog_anchor_valid": 0,
+        "reason": "catalog head continuity mismatch; rollback, truncation, or unreconciled fork is refused"
+      },
+      "packageFilesBefore": 4,
+      "packageFilesAfter": 4,
+      "retirementCustodyEventCount": 0
+    },
+    "toctouFixedWindow": {
+      "status": "pass",
+      "durationMs": 861.193,
+      "boundary": "deterministic executor seam: successor is downgraded after the pre-verification callback starts but before retireBackupPackage commits its custody evidence; the final in-transaction prune safety revalidation must block deletion",
+      "cli": {
+        "command": "C:\\Program Files\\nodejs\\node.exe C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-reten-4ad303453160df51\\ops\\backup-retention-validation-2026-12\\toctou-retention-child.mjs",
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "durationMs": 858.522,
+        "stdoutTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\toctou-retention-child.stdout.txt",
+        "stderrTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\toctou-retention-child.stderr.txt"
+      },
+      "result": {
+        "status": "pass",
+        "injection": {
+          "seam": "inside verifyBackup(successor), after successor verification returns pass and before the retirement evidence transaction commits",
+          "successorMarkedUnverifiedInsideVerifyCallback": true,
+          "verifyCalls": [
+            "689f5e5c-f44a-425f-a17e-ae6c02f0af9f",
+            "b96a0ff1-94cd-40e0-90da-13996e220e5f"
+          ]
+        },
+        "planCandidate": {
+          "copyPackageId": null,
+          "backupId": "b96a0ff1-94cd-40e0-90da-13996e220e5f",
+          "coverageClass": "outside_policy",
+          "coverageClasses": [],
+          "action": "recommend_retire",
+          "reason": "outside retention policy; a newer verified successor exists"
+        },
+        "rotation": {
+          "planId": "rrp_6aced215e6c592b8b8b097929babc3083adea07ac49af764883bffb756954a3d",
+          "executed": true,
+          "retiredCount": 0,
+          "blockedCount": 1,
+          "custodyEventIds": [],
+          "results": [
+            {
+              "backupId": "b96a0ff1-94cd-40e0-90da-13996e220e5f",
+              "action": "blocked",
+              "reason": "final prune safety revalidation failed inside the retirement write epoch: newest verified backup package is never pruned",
+              "custodyEventId": null,
+              "removedBytes": null
+            }
+          ]
+        },
+        "post": {
+          "successorAuthenticityStatus": "unverified",
+          "candidateInventoryStatus": "created",
+          "packageFilesBefore": [
+            "b96a0ff1-94cd-40e0-90da-13996e220e5f.ksbrpkg",
+            "b96a0ff1-94cd-40e0-90da-13996e220e5f.manifest.v2.json",
+            "b96a0ff1-94cd-40e0-90da-13996e220e5f.sig",
+            "b96a0ff1-94cd-40e0-90da-13996e220e5f.sqlite"
+          ],
+          "packageFilesAfter": [
+            "b96a0ff1-94cd-40e0-90da-13996e220e5f.ksbrpkg",
+            "b96a0ff1-94cd-40e0-90da-13996e220e5f.manifest.v2.json",
+            "b96a0ff1-94cd-40e0-90da-13996e220e5f.sig",
+            "b96a0ff1-94cd-40e0-90da-13996e220e5f.sqlite"
+          ],
+          "packageFilesRemain": true,
+          "retirementCustodyEventCount": 0,
+          "retirementAuditSuccessCount": 0
+        }
+      }
+    },
+    "volumeCapacityEnospc": {
+      "status": "pass",
+      "durationMs": 1346.809,
+      "injection": "fault-injected ENOSPC on creation of the exact .retirement-pending staging directory; this is filesystem fault injection, not a physically full disk",
+      "cli": {
+        "command": "C:\\Program Files\\nodejs\\node.exe --experimental-loader ./ops/backup-retention-validation-2026-12/enospc-loader.mjs C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-reten-4ad303453160df51\\ops\\backup-retention-validation-2026-12\\enospc-retention-child.mjs",
+        "exitCode": 0,
+        "expectedExitCode": 0,
+        "durationMs": 1343.454,
+        "stdoutTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\enospc-retention-child.stdout.txt",
+        "stderrTranscript": "ops\\backup-retention-validation-2026-12\\transcripts\\enospc-retention-child.stderr.txt"
+      },
+      "result": {
+        "status": "pass",
+        "executionError": {
+          "message": "retirement staging directory cannot be created after evidence commit: ENOSPC: no space left on device, write",
+          "code": "backup_retirement_incomplete"
+        },
+        "rotation": null,
+        "injection": {
+          "interceptedPath": "5eea1d79-0f69-4981-99b0-330c31283da5.retirement-pending",
+          "note": "wrapper throws ENOSPC when mkdirSync targets the exact backup-id retirement staging path suffix"
+        },
+        "afterFailure": {
+          "candidateInventoryStatus": "superseded",
+          "terminalCustodyEvidenceCommitted": true,
+          "packageFiles": [
+            "5eea1d79-0f69-4981-99b0-330c31283da5.ksbrpkg",
+            "5eea1d79-0f69-4981-99b0-330c31283da5.manifest.v2.json",
+            "5eea1d79-0f69-4981-99b0-330c31283da5.sig",
+            "5eea1d79-0f69-4981-99b0-330c31283da5.sqlite"
+          ],
+          "packageFilesRemain": true,
+          "stagingPathExists": false
+        },
+        "reconciliation": {
+          "backupId": "5eea1d79-0f69-4981-99b0-330c31283da5",
+          "action": "completed_cleanup",
+          "terminalEvidence": true
+        },
+        "afterReconciliation": {
+          "packageFiles": [],
+          "packageFileCount": 0,
+          "terminalCustodyEvidenceCount": 1
+        }
+      }
+    }
+  },
+  "findings": [
+    {
+      "id": "RETENTION-ENOSPC-NO-CLI-RECONCILIATION",
+      "severity": "implementation-gap",
+      "summary": "Fault-injected ENOSPC during post-evidence retirement cleanup is recoverable through reconcileBackupPackageRetirement, but no owner-facing CLI/runbook command exposes that reconciliation path on HEAD."
+    },
+    {
+      "id": "RETENTION-AGE-FIXTURE-BOUNDARY",
+      "severity": "validation-scope",
+      "summary": "Aged-backup history was reproduced by rewriting backup_inventory.created_at in disposable fixtures after creating real verified packages; this validates policy execution over mixed ages but does not prove cryptographic integrity of inventory timestamps."
+    }
+  ],
+  "status": "pass",
+  "fullValidationWallClockMs": 23530,
+  "cleanup": {
+    "temporaryWorkRootRemoved": true
+  }
+}

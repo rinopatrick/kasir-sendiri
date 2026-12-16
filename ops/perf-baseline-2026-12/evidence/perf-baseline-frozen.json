@@ -1,0 +1,756 @@
+{
+  "audit": "perf-baseline-frozen-2026-12",
+  "startedAt": "2026-12-16T06:42:04.550Z",
+  "completedAt": "2026-12-16T06:45:01.278Z",
+  "repository": {
+    "cwd": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-perf-baseline-f-d0d53c5045120e77",
+    "branch": "x/audit-perf-baseline-frozen",
+    "head": "caeba6041f1636e9d79ea11df66ec547c31d3d7f",
+    "implementationSurfaceStatus": ""
+  },
+  "environment": {
+    "platform": "win32",
+    "arch": "x64",
+    "node": "v26.12.1",
+    "cpus": 32,
+    "cpuModel": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S          ",
+    "totalMemoryBytes": 59751862272
+  },
+  "configuration": {
+    "iterations": 30,
+    "coldStartCount": 5,
+    "memoryRounds": 20,
+    "batchIterations": 20,
+    "scanOpsPerSample": 10000,
+    "draftOpsPerSample": 1000,
+    "artifactRoot": "C:/Users/patri/AppData/Local/Temp/kasir-perf-baseline-full",
+    "sourceDb": null
+  },
+  "fixture": {
+    "reused": true,
+    "schemaUserVersion": 25,
+    "migrationMs": null,
+    "seedMs": null,
+    "fixturePreparationMs": 99809.2472,
+    "datasetHash": "6915223926dbc9239b366611aa09736fe713cd76dd087d090d50cdf72ea49254",
+    "datasetHashMs": 8576.132,
+    "counts": {
+      "items": 10000,
+      "customers": 500,
+      "sale_documents": 100000,
+      "payment_allocations": 100000,
+      "movements": 173895,
+      "accounting_journal_entries": 105153,
+      "accounting_journal_lines": 523793,
+      "receivable_documents": 8333,
+      "cash_sessions": 360,
+      "stock_balance_projection": 30000
+    },
+    "seedProfile": {
+      "seed": 20260331,
+      "items": 10000,
+      "customers": 500,
+      "sales": 100000,
+      "days": 120,
+      "startDate": "2025-12-01",
+      "locations": 3,
+      "creditSaleModulo": 12,
+      "opnameSessions": 3,
+      "opnameLinesPerSession": 50,
+      "transferPairs": 1000
+    },
+    "item5000": {
+      "id": 5000,
+      "sku": "SKU-005000",
+      "name": "Barang Toko 005000",
+      "price": 22500,
+      "unit": "pcs"
+    },
+    "stock5000Location1": {
+      "qty": 349
+    }
+  },
+  "coldStart": {
+    "definition": "spawn child process node src/server/index.ts dengan KASIR_DB copy fixture schema sudah v25 sampai stdout memuat KasirSendiri API listening; termasuk module load, migration no-op, dependency loading, bind/listen; tidak termasuk request pertama.",
+    "samplesMs": [
+      {
+        "run": 1,
+        "port": 64825,
+        "startMs": 2914.0281
+      },
+      {
+        "run": 2,
+        "port": 54096,
+        "startMs": 3667.9134
+      },
+      {
+        "run": 3,
+        "port": 56722,
+        "startMs": 3995.6789
+      },
+      {
+        "run": 4,
+        "port": 51886,
+        "startMs": 3821.514
+      },
+      {
+        "run": 5,
+        "port": 58276,
+        "startMs": 4226.0861
+      }
+    ],
+    "statsMs": {
+      "n": 5,
+      "min": 2914.0281,
+      "p50": 3821.514,
+      "p95": 4180.0047,
+      "max": 4226.0861,
+      "mean": 3725.0441
+    }
+  },
+  "endpoints": {
+    "bootstrap": {
+      "stats": {
+        "n": 30,
+        "min": 290.9697,
+        "p50": 370.0371,
+        "p95": 547.5462,
+        "max": 583.8367,
+        "mean": 393.2199
+      },
+      "statuses": {
+        "200": 33
+      },
+      "responseBytes": {
+        "n": 30,
+        "min": 3487946,
+        "p50": 3487946,
+        "p95": 3487946,
+        "max": 3487946,
+        "mean": 3487946
+      },
+      "firstColdMs": 661.9281
+    },
+    "itemMovementsStockCard": {
+      "stats": {
+        "n": 30,
+        "min": 2.7864,
+        "p50": 4.0298,
+        "p95": 5.9553,
+        "max": 6.5075,
+        "mean": 4.2957
+      },
+      "statuses": {
+        "200": 33
+      },
+      "responseBytes": {
+        "n": 30,
+        "min": 8108,
+        "p50": 8108,
+        "p95": 8108,
+        "max": 8108,
+        "mean": 8108
+      },
+      "firstColdMs": 10.6322
+    },
+    "salePostExactCash": {
+      "stats": {
+        "n": 30,
+        "min": 106.3049,
+        "p50": 218.4639,
+        "p95": 393.7792,
+        "max": 419.3601,
+        "mean": 226.2652
+      },
+      "statuses": {
+        "201": 33,
+        "429": 6
+      },
+      "responseBytes": {
+        "n": 30,
+        "min": 392,
+        "p50": 393,
+        "p95": 393,
+        "max": 393,
+        "mean": 392.8
+      },
+      "firstSaleAfterDrawerOpenMs": 263.8503,
+      "warmupSalesExcluded": 3,
+      "rateLimitRetries": 6,
+      "rateLimitMethod": "HTTP 429 dihormati dengan menunggu retryAfterSeconds+100ms lalu retry idempotency key yang sama; percobaan 429 tidak masuk sampel latency.",
+      "lineProfile": {
+        "itemId": 5000,
+        "qtyExact": "1",
+        "sku": "SKU-005000"
+      }
+    }
+  },
+  "clientOperations": {
+    "productSearchAndCart": {
+      "note": "Operasi ini adalah komputasi client-side cashier; tidak ada endpoint server product-search atau cart di frozen HEAD.",
+      "representativeCartLines": 20,
+      "skuLookupBuildMs": {
+        "n": 20,
+        "min": 2.7498,
+        "p50": 3.0706,
+        "p95": 5.6812,
+        "max": 6.2418,
+        "mean": 3.4716
+      },
+      "scanHit": {
+        "batchMs": {
+          "n": 20,
+          "min": 0.5789,
+          "p50": 0.6449,
+          "p95": 0.88,
+          "max": 1.2955,
+          "mean": 0.7001
+        },
+        "perOpMicroseconds": {
+          "n": 20,
+          "min": 0.0579,
+          "p50": 0.0645,
+          "p95": 0.088,
+          "max": 0.1296,
+          "mean": 0.07
+        },
+        "opsPerSample": 10000
+      },
+      "scanMiss": {
+        "batchMs": {
+          "n": 20,
+          "min": 0.7703,
+          "p50": 1.0507,
+          "p95": 2.2817,
+          "max": 3.8858,
+          "mean": 1.2274
+        },
+        "perOpMicroseconds": {
+          "n": 20,
+          "min": 0.077,
+          "p50": 0.1051,
+          "p95": 0.2282,
+          "max": 0.3886,
+          "mean": 0.1227
+        },
+        "opsPerSample": 10000
+      },
+      "cartScanAddLineMutation": {
+        "batchMs": {
+          "n": 20,
+          "min": 50.7106,
+          "p50": 67.8275,
+          "p95": 131.6274,
+          "max": 164.1719,
+          "mean": 76.8422
+        },
+        "perOpMicroseconds": {
+          "n": 20,
+          "min": 5.0711,
+          "p50": 6.7828,
+          "p95": 13.1627,
+          "max": 16.4172,
+          "mean": 7.6842
+        },
+        "opsPerSample": 10000
+      },
+      "cartTotalsAndSettlement": {
+        "batchMs": {
+          "n": 20,
+          "min": 1237.5138,
+          "p50": 1474.9514,
+          "p95": 1802.0949,
+          "max": 1848.8977,
+          "mean": 1493.3366
+        },
+        "perOpMicroseconds": {
+          "n": 20,
+          "min": 123.7514,
+          "p50": 147.4951,
+          "p95": 180.2095,
+          "max": 184.8898,
+          "mean": 149.3337
+        },
+        "opsPerSample": 10000
+      },
+      "salePayloadBuild": {
+        "batchMs": {
+          "n": 20,
+          "min": 526.4509,
+          "p50": 729.4423,
+          "p95": 1004.706,
+          "max": 1149.7383,
+          "mean": 760.2118
+        },
+        "perOpMicroseconds": {
+          "n": 20,
+          "min": 52.6451,
+          "p50": 72.9442,
+          "p95": 100.4706,
+          "max": 114.9738,
+          "mean": 76.0212
+        },
+        "opsPerSample": 10000
+      },
+      "cartDraftWrite": {
+        "batchMs": {
+          "n": 20,
+          "min": 121.1423,
+          "p50": 172.6545,
+          "p95": 254.2163,
+          "max": 270.7655,
+          "mean": 179.7586
+        },
+        "perOpMicroseconds": {
+          "n": 20,
+          "min": 121.1423,
+          "p50": 172.6545,
+          "p95": 254.2163,
+          "max": 270.7655,
+          "mean": 179.7586
+        },
+        "opsPerSample": 1000
+      },
+      "cartDraftRestore": {
+        "batchMs": {
+          "n": 20,
+          "min": 1040.1345,
+          "p50": 1320.3731,
+          "p95": 1693.9632,
+          "max": 2326.5548,
+          "mean": 1371.4902
+        },
+        "perOpMicroseconds": {
+          "n": 20,
+          "min": 1040.1345,
+          "p50": 1320.3731,
+          "p95": 1693.9632,
+          "max": 2326.5548,
+          "mean": 1371.4902
+        },
+        "opsPerSample": 1000
+      }
+    }
+  },
+  "memory": {
+    "idleAfterListenMiB": 109.668,
+    "afterReadEndpointsMiB": 232.332,
+    "afterSalesMiB": 106.2578,
+    "serverWorkingSetMiB": {
+      "n": 20,
+      "min": 158.6758,
+      "p50": 224.8711,
+      "p95": 231.2742,
+      "max": 231.5859,
+      "mean": 211.44,
+      "slopeMiBPerRound": 1.4003,
+      "firstMiB": 158.6758,
+      "lastMiB": 185.2813
+    },
+    "method": "Windows WorkingSet64 dibaca external dari PID server child process; tiap round menjalankan GET /api/bootstrap dan 1000 scan lookup client-side.",
+    "samples": [
+      {
+        "round": 0,
+        "rssBytes": 166383616,
+        "at": "2026-12-16T06:44:20.950Z"
+      },
+      {
+        "round": 1,
+        "rssBytes": 191893504,
+        "at": "2026-12-16T06:44:22.995Z"
+      },
+      {
+        "round": 2,
+        "rssBytes": 194072576,
+        "at": "2026-12-16T06:44:24.759Z"
+      },
+      {
+        "round": 3,
+        "rssBytes": 194183168,
+        "at": "2026-12-16T06:44:26.039Z"
+      },
+      {
+        "round": 4,
+        "rssBytes": 205967360,
+        "at": "2026-12-16T06:44:28.023Z"
+      },
+      {
+        "round": 5,
+        "rssBytes": 217841664,
+        "at": "2026-12-16T06:44:29.358Z"
+      },
+      {
+        "round": 6,
+        "rssBytes": 235753472,
+        "at": "2026-12-16T06:44:31.293Z"
+      },
+      {
+        "round": 7,
+        "rssBytes": 235835392,
+        "at": "2026-12-16T06:44:32.796Z"
+      },
+      {
+        "round": 8,
+        "rssBytes": 235536384,
+        "at": "2026-12-16T06:44:34.380Z"
+      },
+      {
+        "round": 9,
+        "rssBytes": 236122112,
+        "at": "2026-12-16T06:44:36.692Z"
+      },
+      {
+        "round": 10,
+        "rssBytes": 236724224,
+        "at": "2026-12-16T06:44:38.319Z"
+      },
+      {
+        "round": 11,
+        "rssBytes": 242417664,
+        "at": "2026-12-16T06:44:39.709Z"
+      },
+      {
+        "round": 12,
+        "rssBytes": 241283072,
+        "at": "2026-12-16T06:44:41.266Z"
+      },
+      {
+        "round": 13,
+        "rssBytes": 241713152,
+        "at": "2026-12-16T06:44:43.475Z"
+      },
+      {
+        "round": 14,
+        "rssBytes": 242294784,
+        "at": "2026-12-16T06:44:45.166Z"
+      },
+      {
+        "round": 15,
+        "rssBytes": 242835456,
+        "at": "2026-12-16T06:44:46.907Z"
+      },
+      {
+        "round": 16,
+        "rssBytes": 241463296,
+        "at": "2026-12-16T06:44:48.806Z"
+      },
+      {
+        "round": 17,
+        "rssBytes": 242491392,
+        "at": "2026-12-16T06:44:52.989Z"
+      },
+      {
+        "round": 18,
+        "rssBytes": 195125248,
+        "at": "2026-12-16T06:44:58.841Z"
+      },
+      {
+        "round": 19,
+        "rssBytes": 194281472,
+        "at": "2026-12-16T06:45:01.231Z"
+      }
+    ]
+  },
+  "queryPlans": {
+    "plans": [
+      {
+        "label": "bootstrap items catalog",
+        "sql": "SELECT id, sku, name, price, unit FROM items ORDER BY name",
+        "params": [],
+        "plan": [
+          "SCAN items USING INDEX items_name_idx"
+        ]
+      },
+      {
+        "label": "bootstrap stock projection scan",
+        "sql": "SELECT item_id, location_id, qty FROM stock_balance_projection",
+        "params": [],
+        "plan": [
+          "SCAN stock_balance_projection"
+        ]
+      },
+      {
+        "label": "sale availability exact stock",
+        "sql": "\nSELECT\n  (SELECT COALESCE(SUM(qty_scaled), 0) FROM movements WHERE item_id = ? AND from_loc = ? AND qty_scaled < 0) +\n  (SELECT COALESCE(SUM(qty_scaled), 0) FROM movements WHERE item_id = ? AND to_loc = ? AND qty_scaled > 0) AS qty_scaled\n",
+        "params": [
+          5000,
+          1,
+          5000,
+          1
+        ],
+        "plan": [
+          "SCAN CONSTANT ROW",
+          "SCALAR SUBQUERY 1",
+          "SEARCH movements USING INDEX movements_item_location_idx (item_id=? AND from_loc=?)",
+          "SCALAR SUBQUERY 2",
+          "SEARCH movements USING INDEX movements_item_id_idx (item_id=?)"
+        ]
+      },
+      {
+        "label": "sale availability missing exact evidence",
+        "sql": "\nSELECT\n  (SELECT COUNT(*) FROM movements WHERE item_id = ? AND from_loc = ? AND qty_scaled IS NULL AND qty < 0) +\n  (SELECT COUNT(*) FROM movements WHERE item_id = ? AND to_loc = ? AND qty_scaled IS NULL AND qty > 0) AS count\n",
+        "params": [
+          5000,
+          1,
+          5000,
+          1
+        ],
+        "plan": [
+          "SCAN CONSTANT ROW",
+          "SCALAR SUBQUERY 1",
+          "SEARCH movements USING INDEX movements_item_location_idx (item_id=? AND from_loc=?)",
+          "SCALAR SUBQUERY 2",
+          "SEARCH movements USING INDEX movements_item_id_idx (item_id=?)"
+        ]
+      },
+      {
+        "label": "posting idempotency lookup",
+        "sql": "SELECT payload_hash FROM posting_requests WHERE idempotency_key = ?",
+        "params": [
+          "perf-plan-key"
+        ],
+        "plan": [
+          "SEARCH posting_requests USING INDEX sqlite_autoindex_posting_requests_1 (idempotency_key=?)"
+        ]
+      },
+      {
+        "label": "sale document by ref",
+        "sql": "SELECT ref_id, total, total_tendered_minor, total_financed_minor, change_minor, location_id, cash_session_id, device_id, created_at FROM sale_documents WHERE ref_id = ?",
+        "params": [
+          "JL-1-00000001"
+        ],
+        "plan": [
+          "SEARCH sale_documents USING INDEX sqlite_autoindex_sale_documents_1 (ref_id=?)"
+        ]
+      },
+      {
+        "label": "journal entries by source sale",
+        "sql": "SELECT id, journal_no, source_type, source_id, document_date, memo FROM accounting_journal_entries WHERE source_type = 'sale' AND source_id = ? ORDER BY document_date DESC, id DESC",
+        "params": [
+          "sale:JL-1-00000001"
+        ],
+        "plan": [
+          "SEARCH accounting_journal_entries USING INDEX accounting_journal_source_idx (source_type=? AND source_id=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ]
+      },
+      {
+        "label": "journal lines by entry",
+        "sql": "SELECT journal_id, line_no, account_id, account_code_snapshot, debit_minor, credit_minor, item_id, location_id, counterparty_type, counterparty_id FROM accounting_journal_lines WHERE journal_id = ? ORDER BY line_no",
+        "params": [
+          "jrnl-plan"
+        ],
+        "plan": [
+          "SEARCH accounting_journal_lines USING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=?)"
+        ]
+      },
+      {
+        "label": "item movements stock card location 1",
+        "sql": "\nSELECT m.id, m.type, m.qty, lf.name AS from_location_name, lt.name AS to_location_name,\n  m.ref_id, m.created_at, m.actor_id, m.unit_cost, m.unit_price, m.discount_percent, m.reversal_of, m.note,\n  m.qty_scaled, m.unit_cost_minor AS movement_unit_cost_minor,\n  f.qty_units AS evidence_qty_units, f.unit_cost_minor AS evidence_unit_cost_minor,\n  f.unit_price_minor AS evidence_unit_price_minor, f.discount_percent_units AS evidence_discount_percent_units\nFROM movements m\nLEFT JOIN locations lf ON lf.id = m.from_loc\nLEFT JOIN locations lt ON lt.id = m.to_loc\nLEFT JOIN fraud_sale_line_evidence f ON f.movement_id = m.id\nWHERE m.item_id = ? AND ((m.qty < 0 AND m.from_loc = ?) OR (m.qty > 0 AND m.to_loc = ?))\nORDER BY m.id DESC\n",
+        "params": [
+          5000,
+          1,
+          1
+        ],
+        "plan": [
+          "SEARCH m USING INDEX movements_item_id_idx (item_id=?)",
+          "SEARCH lf USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+          "SEARCH lt USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN",
+          "SEARCH f USING INTEGER PRIMARY KEY (rowid=?) LEFT-JOIN"
+        ]
+      },
+      {
+        "label": "open receivables for credit policy",
+        "sql": "SELECT rd.id AS document_id, rd.due_date, rod.outstanding_minor FROM receivable_documents rd JOIN receivable_outstanding_projection rod ON rod.receivable_id = rd.id WHERE rd.customer_id = ? AND rod.outstanding_minor > 0 AND rod.derived_status IN ('open', 'partial') ORDER BY rd.due_date, rd.id",
+        "params": [
+          "cust-0001"
+        ],
+        "plan": [
+          "SEARCH rd USING COVERING INDEX receivable_documents_customer_due_id_idx (customer_id=?)",
+          "SEARCH rod USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)"
+        ]
+      }
+    ],
+    "indexes": {
+      "items": [
+        {
+          "name": "items_name_idx",
+          "sql": "CREATE INDEX items_name_idx ON items(name)"
+        },
+        {
+          "name": "sqlite_autoindex_items_1",
+          "sql": null
+        }
+      ],
+      "movements": [
+        {
+          "name": "movements_created_at_idx",
+          "sql": "CREATE INDEX movements_created_at_idx ON movements(created_at)"
+        },
+        {
+          "name": "movements_item_id_idx",
+          "sql": "CREATE INDEX movements_item_id_idx ON movements(item_id, id)"
+        },
+        {
+          "name": "movements_item_location_idx",
+          "sql": "CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc)"
+        },
+        {
+          "name": "movements_one_reversal_idx",
+          "sql": "CREATE UNIQUE INDEX movements_one_reversal_idx ON movements(reversal_of) WHERE reversal_of IS NOT NULL"
+        },
+        {
+          "name": "movements_ref_idx",
+          "sql": "CREATE INDEX movements_ref_idx ON movements(ref_id) WHERE ref_id IS NOT NULL"
+        },
+        {
+          "name": "sqlite_autoindex_movements_1",
+          "sql": null
+        }
+      ],
+      "sale_documents": [
+        {
+          "name": "sale_documents_customer_idx",
+          "sql": "CREATE INDEX sale_documents_customer_idx ON sale_documents(customer_id) WHERE customer_id IS NOT NULL"
+        },
+        {
+          "name": "sqlite_autoindex_sale_documents_1",
+          "sql": null
+        },
+        {
+          "name": "sqlite_autoindex_sale_documents_2",
+          "sql": null
+        }
+      ],
+      "payment_allocations": [
+        {
+          "name": "payment_allocations_sale_idx",
+          "sql": "CREATE INDEX payment_allocations_sale_idx ON payment_allocations(sale_ref)"
+        },
+        {
+          "name": "sqlite_autoindex_payment_allocations_1",
+          "sql": null
+        }
+      ],
+      "accounting_journal_entries": [
+        {
+          "name": "accounting_journal_document_date_idx",
+          "sql": "CREATE INDEX accounting_journal_document_date_idx ON accounting_journal_entries(document_date)"
+        },
+        {
+          "name": "accounting_journal_one_full_reversal_idx",
+          "sql": "CREATE UNIQUE INDEX accounting_journal_one_full_reversal_idx\n  ON accounting_journal_entries(reversal_of) WHERE reversal_of IS NOT NULL"
+        },
+        {
+          "name": "accounting_journal_posted_at_idx",
+          "sql": "CREATE INDEX accounting_journal_posted_at_idx ON accounting_journal_entries(posted_at)"
+        },
+        {
+          "name": "accounting_journal_source_idx",
+          "sql": "CREATE INDEX accounting_journal_source_idx ON accounting_journal_entries(source_type, source_id)"
+        },
+        {
+          "name": "sqlite_autoindex_accounting_journal_entries_1",
+          "sql": null
+        },
+        {
+          "name": "sqlite_autoindex_accounting_journal_entries_2",
+          "sql": null
+        },
+        {
+          "name": "sqlite_autoindex_accounting_journal_entries_3",
+          "sql": null
+        }
+      ],
+      "accounting_journal_lines": [
+        {
+          "name": "accounting_journal_lines_account_idx",
+          "sql": "CREATE INDEX accounting_journal_lines_account_idx ON accounting_journal_lines(account_id)"
+        },
+        {
+          "name": "accounting_journal_lines_channel_idx",
+          "sql": "CREATE INDEX accounting_journal_lines_channel_idx ON accounting_journal_lines(payment_channel_code, bank_id) WHERE payment_channel_code IS NOT NULL"
+        },
+        {
+          "name": "accounting_journal_lines_counterparty_idx",
+          "sql": "CREATE INDEX accounting_journal_lines_counterparty_idx ON accounting_journal_lines(counterparty_type, counterparty_id) WHERE counterparty_id IS NOT NULL"
+        },
+        {
+          "name": "accounting_journal_lines_item_idx",
+          "sql": "CREATE INDEX accounting_journal_lines_item_idx ON accounting_journal_lines(item_id) WHERE item_id IS NOT NULL"
+        },
+        {
+          "name": "accounting_journal_lines_location_account_cover_idx",
+          "sql": "CREATE INDEX accounting_journal_lines_location_account_cover_idx\nON accounting_journal_lines(location_id, account_id, journal_id, debit_minor, credit_minor)"
+        },
+        {
+          "name": "accounting_journal_lines_location_idx",
+          "sql": "CREATE INDEX accounting_journal_lines_location_idx ON accounting_journal_lines(location_id)"
+        },
+        {
+          "name": "sqlite_autoindex_accounting_journal_lines_1",
+          "sql": null
+        }
+      ],
+      "receivable_documents": [
+        {
+          "name": "receivable_documents_customer_due_id_idx",
+          "sql": "CREATE INDEX receivable_documents_customer_due_id_idx ON receivable_documents(customer_id, due_date, id)"
+        },
+        {
+          "name": "receivable_documents_due_id_idx",
+          "sql": "CREATE INDEX receivable_documents_due_id_idx ON receivable_documents(due_date, id)"
+        },
+        {
+          "name": "receivable_documents_due_idx",
+          "sql": "CREATE INDEX receivable_documents_due_idx ON receivable_documents(due_date)"
+        },
+        {
+          "name": "receivable_documents_opening_unique_idx",
+          "sql": "CREATE UNIQUE INDEX receivable_documents_opening_unique_idx ON receivable_documents(opening_balance_batch_id, opening_balance_line_no) WHERE opening_balance_batch_id IS NOT NULL"
+        },
+        {
+          "name": "receivable_documents_origin_due_id_idx",
+          "sql": "CREATE INDEX receivable_documents_origin_due_id_idx ON receivable_documents(origin_location_id, due_date, id)"
+        },
+        {
+          "name": "receivable_documents_origin_idx",
+          "sql": "CREATE INDEX receivable_documents_origin_idx ON receivable_documents(origin_location_id, document_date)"
+        },
+        {
+          "name": "receivable_documents_sale_unique_idx",
+          "sql": "CREATE UNIQUE INDEX receivable_documents_sale_unique_idx ON receivable_documents(sale_ref) WHERE sale_ref IS NOT NULL"
+        },
+        {
+          "name": "sqlite_autoindex_receivable_documents_1",
+          "sql": null
+        },
+        {
+          "name": "sqlite_autoindex_receivable_documents_2",
+          "sql": null
+        },
+        {
+          "name": "sqlite_autoindex_receivable_documents_3",
+          "sql": null
+        }
+      ],
+      "posting_requests": [
+        {
+          "name": "sqlite_autoindex_posting_requests_1",
+          "sql": null
+        }
+      ],
+      "stock_balance_projection": [
+        {
+          "name": "sqlite_autoindex_stock_balance_projection_1",
+          "sql": null
+        }
+      ]
+    }
+  },
+  "artifacts": {
+    "baseFixture": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-perf-baseline-full\\base-fixture.sqlite",
+    "runtimeFixture": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-perf-baseline-full\\runtime-measurement.sqlite",
+    "outputPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-perf-baseline-f-d0d53c5045120e77\\ops\\perf-baseline-2026-12\\evidence\\perf-baseline-frozen.json"
+  }
+}

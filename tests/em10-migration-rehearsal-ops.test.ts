@@ -29,7 +29,7 @@ function smallProfile() {
 test('EM-10 rehearsal dataset covers realistic business history at pre-migration schema', () => {
   const root = mkdtempSync(join(tmpdir(), 'em10-rehearsal-dataset-test-'));
   const result = buildRealisticPremigrationDataset({ dbPath: join(root, 'dataset.sqlite'), profile: smallProfile() });
-  assert.equal(result.schemaVersion, 24);
+  assert.equal(result.schemaVersion, 25);
   assert.equal(result.integrityCheck, 'ok');
   assert.equal(result.foreignKeyViolations, 0);
   assert.match(result.supplementalDatasetHash, /^[0-9a-f]{64}$/);
@@ -96,7 +96,7 @@ test('restore RTO probe reaches runtime startup and a committed operational sale
   assert.equal(result.status, 'pass');
   assert.equal(result.integrityCheck, 'ok');
   assert.equal(result.foreignKeyViolations, 0);
-  assert.equal(result.runtimeSchemaVersion, 24);
+  assert.equal(result.runtimeSchemaVersion, 25);
   assert.match(result.snapshotSha256, /^[0-9a-f]{64}$/);
   assert.ok(result.snapshotBytes > 0);
   assert.ok(result.restoreRtoMs > 0);
@@ -114,7 +114,7 @@ test('protected restore RTO probe decrypts the pre-window backup and reaches a c
   assert.equal(result.status, 'pass');
   assert.equal(result.integrityCheck, 'ok');
   assert.equal(result.foreignKeyViolations, 0);
-  assert.equal(result.runtimeSchemaVersion, 24);
+  assert.equal(result.runtimeSchemaVersion, 25);
   assert.equal(result.plaintextSha256Matched, true);
   assert.ok(result.createProtectedBackupMs > 0);
   assert.ok(result.incidentVerifyMs > 0);
@@ -145,7 +145,7 @@ test('realistic positive-chain plan covers the complete EM-6 through EM-10 produ
     'em9-control-ddl', 'evidence-em9', 'em9-activate',
     'em10-control-ddl', 'evidence-em10', 'em10-retire',
   ]);
-  assert.deepEqual(steps.map((step) => step.expectedSchemaAfter), [24, 901, 901, 902, 902, 903, 904, 904, 904, 905, 905, 905]);
+  assert.deepEqual(steps.map((step) => step.expectedSchemaAfter), [25, 901, 901, 902, 902, 903, 904, 904, 904, 905, 905, 905]);
   assert.equal(steps.filter((step) => step.kind === 'evidence').length, 5);
   assert.equal(steps.filter((step) => step.kind === 'migration').length, 7);
   assert.ok(steps.every((step) => step.script.includes('exact-money-operator-entrypoint') || step.script.includes('exact-money-production-migration')));

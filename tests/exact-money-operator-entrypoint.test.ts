@@ -725,7 +725,7 @@ test('packaged production migration entrypoint enforces provenance before execut
       try { return Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version); }
       finally { db.close(); }
     };
-    assert.equal(version(), 24);
+    assert.equal(version(), 25);
 
     const semanticPath = evidence.evidence.artifacts.semanticSnapshot.path;
     const originalBytes = readFileSync(semanticPath, 'utf8');
@@ -736,7 +736,7 @@ test('packaged production migration entrypoint enforces provenance before execut
     const rejected = runRunner();
     assert.notEqual(rejected.status, 0, rejected.stdout + rejected.stderr);
     assert.match(rejected.stderr, /production generator provenance/i);
-    assert.equal(version(), 24, 'rejected evidence must stop before any migration DDL');
+    assert.equal(version(), 25, 'rejected evidence must stop before any migration DDL');
 
     writeFileSync(semanticPath, originalBytes, 'utf8');
     const accepted = runRunner();

@@ -1,0 +1,66 @@
+{
+  "createdAt": "2026-12-16T09:25:28.239Z",
+  "purpose": "Supplemental bootstrap decomposition: listTransfers scans movements because no type index exists.",
+  "results": {
+    "50000": {
+      "rows": 1000,
+      "stats": {
+        "n": 5,
+        "min": 41.7896,
+        "p50": 44.1679,
+        "p95": 46.4592,
+        "max": 49.2822,
+        "mean": 45.1713
+      },
+      "plan": [
+        "SCAN movements"
+      ],
+      "movementCount": 103013
+    },
+    "100000": {
+      "rows": 1000,
+      "stats": {
+        "n": 5,
+        "min": 67.3845,
+        "p50": 71.572,
+        "p95": 72.1361,
+        "max": 73.5947,
+        "mean": 71.1225
+      },
+      "plan": [
+        "SCAN movements"
+      ],
+      "movementCount": 173895
+    },
+    "250000": {
+      "rows": 1000,
+      "stats": {
+        "n": 5,
+        "min": 144.3587,
+        "p50": 151.0636,
+        "p95": 159.6687,
+        "max": 161.165,
+        "mean": 152.5512
+      },
+      "plan": [
+        "SCAN movements"
+      ],
+      "movementCount": 385575
+    },
+    "500000": {
+      "rows": 1000,
+      "stats": {
+        "n": 5,
+        "min": 284.0241,
+        "p50": 293.0923,
+        "p95": 305.8021,
+        "max": 315.0473,
+        "mean": 296.523
+      },
+      "plan": [
+        "SCAN movements"
+      ],
+      "movementCount": 739973
+    }
+  }
+}

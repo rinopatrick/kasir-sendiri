@@ -259,7 +259,7 @@ function packageEntries(fixture: TwoBackupFixture, backupId: string): string[] {
   });
 }
 
-test('ADV-BACKUP-01/02/03: dry-run stays inert, package tamper fails, but verify→prune has a stale-cache TOCTOU', (t) => {
+test('ADV-BACKUP-01/02/03: dry-run stays inert, package tamper fails, and verify→prune revalidation blocks successor corruption', (t) => {
   const dry = rotationFixture();
   t.after(() => closeProtectedFixture(dry));
   const dryBefore = packageEntries(dry, dry.olderBackup.id);
@@ -302,8 +302,12 @@ test('ADV-BACKUP-01/02/03: dry-run stays inert, package tamper fails, but verify
       return verification;
     },
   });
-  assert.equal(result.retiredCount, 1, 'TOCTOU: predecessor was pruned after successor bytes changed post-verification');
-  assert.equal(packageEntries(race, race.olderBackup.id).length, 0);
+  assert.equal(result.retiredCount, 0, 'successor corruption after verification must block predecessor pruning');
+  assert.equal(result.blockedCount, 1);
+  assert.match(result.results[0]?.reason ?? '', /final prune safety revalidation|successor/i);
+  assert.ok(packageEntries(race, race.olderBackup.id).length > 0, 'predecessor package bytes must be preserved when the successor is corrupt');
+  const retirementEvidence = race.db.prepare("SELECT COUNT(*) AS count FROM backup_custody_events WHERE backup_id=? AND event_type='retirement_executed'").get(race.olderBackup.id) as { count: number };
+  assert.equal(retirementEvidence.count, 0, 'failed write-epoch revalidation must roll back terminal retirement evidence');
   const post = verifyProtectedBackupAuthenticity(race.db, race.owner, race.newerBackup.id, {
     catalogPath: race.catalogPath,
     signer: race.signer,

@@ -306,16 +306,12 @@ function timestampUsableForExecution(row: BackupInventoryRetentionRow, nowMs: nu
   return ms !== null && ms <= nowMs;
 }
 
-function protectedPackageBytesConsistent(db: DatabaseSync, row: BackupInventoryRetentionRow, consistencyCache: Map<string, boolean>): boolean {
-  const cached = consistencyCache.get(row.id);
-  if (cached !== undefined) return cached;
-  const consistent = protectedPackageMembersPresent(row)
+function protectedPackageBytesConsistent(db: DatabaseSync, row: BackupInventoryRetentionRow): boolean {
+  return protectedPackageMembersPresent(row)
     && evaluateBackupPackageRetention(db, row.id).metadataConsistent;
-  consistencyCache.set(row.id, consistent);
-  return consistent;
 }
 
-function currentPruneSafety(db: DatabaseSync, backupId: string, consistencyCache: Map<string, boolean>): { eligible: true; successorBackupId: string } | { eligible: false; reason: string } {
+function currentPruneSafety(db: DatabaseSync, backupId: string): { eligible: true; successorBackupId: string } | { eligible: false; reason: string } {
   const rows = loadRotationRows(db);
   const row = rows.find((candidate) => candidate.id === backupId);
   if (!row) return { eligible: false, reason: 'backup package no longer exists in inventory' };
@@ -335,7 +331,7 @@ function currentPruneSafety(db: DatabaseSync, backupId: string, consistencyCache
   if (newestVerified !== null && newestVerified.id === row.id) {
     return { eligible: false, reason: 'newest verified backup package is never pruned' };
   }
-  const successor = verifiedRows.find((candidate) => compareRows(candidate, row) > 0 && protectedPackageBytesConsistent(db, candidate, consistencyCache));
+  const successor = verifiedRows.find((candidate) => compareRows(candidate, row) > 0 && protectedPackageBytesConsistent(db, candidate));
   if (!successor) {
     return { eligible: false, reason: 'no newer verified successor with consistent package members exists; local package cannot be pruned' };
   }
@@ -392,10 +388,9 @@ export function executeBackupRetentionRotation(db: DatabaseSync, actor: ActorCon
 
   const results: RetentionRotationItemResult[] = [];
   const custodyEventIds: number[] = [];
-  const successorConsistencyCache = new Map<string, boolean>();
   for (const candidate of plan.candidates) {
     if (candidate.action !== 'recommend_retire') continue;
-    const safety = currentPruneSafety(db, candidate.backupId, successorConsistencyCache);
+    const safety = currentPruneSafety(db, candidate.backupId);
     if (!safety.eligible) {
       results.push({ backupId: candidate.backupId, action: 'blocked', reason: safety.reason, custodyEventId: null, removedBytes: null });
       continue;
@@ -430,15 +425,19 @@ export function executeBackupRetentionRotation(db: DatabaseSync, actor: ActorCon
         });
         continue;
       }
-      const refreshedSafety = currentPruneSafety(db, candidate.backupId, successorConsistencyCache);
-      if (!refreshedSafety.eligible) {
-        results.push({ backupId: candidate.backupId, action: 'blocked', reason: refreshedSafety.reason, custodyEventId: null, removedBytes: null });
-        continue;
-      }
     }
 
     try {
-      const retired = retireBackupPackage(db, actor, candidate.backupId, { execute: true, reason });
+      const retired = retireBackupPackage(db, actor, candidate.backupId, {
+        execute: true,
+        reason,
+        preCommitInvariant: () => {
+          const finalSafety = currentPruneSafety(db, candidate.backupId);
+          if (!finalSafety.eligible) {
+            throw new BackupError('backup_retention_blocked', `final prune safety revalidation failed inside the retirement write epoch: ${finalSafety.reason}`);
+          }
+        },
+      });
       custodyEventIds.push(retired.custodyEventId!);
       results.push({
         backupId: candidate.backupId,

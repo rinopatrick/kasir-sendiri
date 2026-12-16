@@ -609,11 +609,16 @@ export function reconcileBackupPackageRetirement(db: DatabaseSync, actor: ActorC
 export function retireBackupPackage(db: DatabaseSync, actor: ActorContext, backupId: string, input: {
   execute: boolean;
   reason: string;
+  preCommitInvariant?: () => void;
 }): BackupPackageRetirementResult {
   if (!db || typeof db.prepare !== 'function') fail('invalid_backup_path', 'an open database is required for backup retention');
   if (!actor || typeof actor.userId !== 'string') fail('permission_denied', 'an authenticated actor is required for backup retention');
   const reason = assertReason(input?.reason);
   const execute = input?.execute === true;
+  const preCommitInvariant = input?.preCommitInvariant;
+  if (preCommitInvariant !== undefined && typeof preCommitInvariant !== 'function') {
+    fail('invalid_retirement_invariant', 'retirement pre-commit invariant must be a function');
+  }
 
   const backup = loadBackupRow(db, backupId);
   try {
@@ -683,6 +688,7 @@ export function retireBackupPackage(db: DatabaseSync, actor: ActorContext, backu
       occurredAt: retiredAt,
       evidence: custodyEvidence,
     });
+    preCommitInvariant?.();
     db.prepare('UPDATE backup_inventory SET status=? WHERE id=?').run('superseded', backupId);
     writeRetentionAudit(db, {
       actor,

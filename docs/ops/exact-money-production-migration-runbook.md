@@ -14,6 +14,9 @@ Commit dokumentasi anak yang memuat file ini **bukan** target implementasi kedua
 
 Dari root repo, operator memverifikasi checkout dengan:
 
+> **Anti-drift guard migration commands.** Blok fenced PowerShell yang diberi marker `migration-command-guard` berperan canonical dan harus tetap byte-identical dengan `docs/ops/owner-execution-playbook.md`. Bila command berubah, update kedua file pada marker dengan id sama dalam commit yang sama; jangan memperbaiki hanya satu sisi.
+
+<!-- migration-command-guard id="baseline-validation-v1" role="canonical" counterpart="docs/ops/owner-execution-playbook.md" -->
 ```powershell
 $ImplementationBaseline = "762dc179d635e6ecc0c2acaf81738f74b40e02c6"
 git merge-base --is-ancestor $ImplementationBaseline HEAD
@@ -21,6 +24,7 @@ if ($LASTEXITCODE -ne 0) { throw "checkout is not the documented baseline or its
 git diff --exit-code $ImplementationBaseline HEAD -- src scripts package.json package-lock.json
 if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invalid" }
 ```
+<!-- end-migration-command-guard id="baseline-validation-v1" -->
 
 Runbook valid hanya pada baseline di atas dan descendant dokumentasi yang tidak mengubah implementation surface (`src/`, `scripts/`, `package.json`, `package-lock.json`). Dengan demikian range validitas eksplisit adalah mulai commit `762dc179d635e6ecc0c2acaf81738f74b40e02c6` inklusif sampai tepat sebelum commit pertama yang mengubah implementation surface atau gate evidence; dokumen invalid segera pada commit itu. Yang wajib kosong adalah diff implementation surface terhadap baseline. Bila diff tidak kosong, checkout bukan descendant, atau command gagal, dokumen ini kedaluwarsa dan harus diregenerasi/diverifikasi ulang. Jangan menambal hash, mengedit artifact, menyalin output lama, atau memakai runbook ini pada implementation surface lain.
 
@@ -184,9 +188,11 @@ Owner harus menandatangani atau mencatat decision reference yang memuat:
 
 Command pada subbagian ini memakai variabel PowerShell yang didefinisikan persis di bagian 6.1; copy-paste blok variabel itu dulu, lalu kembali ke sini. Setelah adapter dan input EM-8 siap tetapi sebelum evidence pertama, jalankan preflight resmi dari root repo:
 
+<!-- migration-command-guard id="preflight-command-v1" role="canonical" counterpart="docs/ops/owner-execution-playbook.md" -->
 ```powershell
 scripts/ops/preflight-check.cmd --db $Db --ops-root $Ops --backup-root $BackupRoot --drill-adapter $DrillAdapter --policy-mapping-file $PolicyMappingFile --approval-transition-file $ApprovalTransitionFile --report (Join-Path $Ops "preflight-report.json")
 ```
+<!-- end-migration-command-guard id="preflight-command-v1" -->
 
 Expected: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Abort bila ada `FAIL`, writer aktif, backup invalid/basi, disk kurang, artifact lama, adapter/input EM-8 invalid.
 
@@ -700,9 +706,11 @@ Jangan mengklaim sukses hanya karena command exit 0. Evidence minimal:
 
 Smoke check resmi sebelum traffic POS dibuka:
 
+<!-- migration-command-guard id="post-migration-smoke-command-v1" role="canonical" counterpart="docs/ops/owner-execution-playbook.md" -->
 ```powershell
 scripts/ops/post-migration-smoke.cmd --db $Db --report (Join-Path $Ops "post-migration-smoke-report.json")
 ```
+<!-- end-migration-command-guard id="post-migration-smoke-command-v1" -->
 
 Expected: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Bila FAIL, STOP dan jangan buka traffic POS.
 

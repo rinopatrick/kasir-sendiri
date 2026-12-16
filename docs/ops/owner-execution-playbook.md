@@ -298,6 +298,9 @@ Pada HEAD, **belum ada prosedur owner-supported** untuk mengambil USB backup, me
 - [ ] `docs/ops/exact-money-production-migration-runbook.md` dibaca operator teknis, bukan hanya owner.
 - [ ] Implementation identity diverifikasi oleh operator sesuai runbook bagian 1. Command yang dipakai runbook adalah:
 
+> **Anti-drift guard migration commands.** Blok fenced PowerShell yang diberi marker `migration-command-guard` berperan duplicate dan harus tetap byte-identical dengan `docs/ops/exact-money-production-migration-runbook.md`. Bila command berubah, update kedua file pada marker dengan id sama dalam commit yang sama; jangan memperbaiki hanya satu sisi.
+
+<!-- migration-command-guard id="baseline-validation-v1" role="duplicate" counterpart="docs/ops/exact-money-production-migration-runbook.md" -->
 ```powershell
 $ImplementationBaseline = "762dc179d635e6ecc0c2acaf81738f74b40e02c6"
 git merge-base --is-ancestor $ImplementationBaseline HEAD
@@ -305,6 +308,7 @@ if ($LASTEXITCODE -ne 0) { throw "checkout is not the documented baseline or its
 git diff --exit-code $ImplementationBaseline HEAD -- src scripts package.json package-lock.json
 if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invalid" }
 ```
+<!-- end-migration-command-guard id="baseline-validation-v1" -->
 
 - [ ] `npm ci` exact lockfile selesai exit `0` pada mesin migration yang sama.
 - [ ] `npm run verify` PASS pada mesin migration yang sama.
@@ -347,9 +351,11 @@ Daftar ini adalah ringkasan pengawasan owner. Detail literal dan command lengkap
 - [ ] Owner memeriksa bahwa `windowId`, actor, approver, decision reference, waktu mulai/selesai, dan path key sesuai lembar keputusan.
 - [ ] Operator menjalankan preflight resmi:
 
+<!-- migration-command-guard id="preflight-command-v1" role="duplicate" counterpart="docs/ops/exact-money-production-migration-runbook.md" -->
 ```powershell
 scripts/ops/preflight-check.cmd --db $Db --ops-root $Ops --backup-root $BackupRoot --drill-adapter $DrillAdapter --policy-mapping-file $PolicyMappingFile --approval-transition-file $ApprovalTransitionFile --report (Join-Path $Ops "preflight-report.json")
 ```
+<!-- end-migration-command-guard id="preflight-command-v1" -->
 
 - [ ] Owner melihat hasil: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`.
 - [ ] Satu `FAIL` berarti STOP.
@@ -389,9 +395,11 @@ Checklist pengawasan owner selama proses:
 - [ ] Protected backup final pasca-migration dibuat dan diverifikasi sesuai `docs/ops/backup-operations-runbook.md`. Ini harus ada sebelum command smoke resmi berikut dijalankan karena `post-migration-smoke.cmd` ikut memeriksa backup final schema `905`.
 - [ ] Smoke resmi dijalankan:
 
+<!-- migration-command-guard id="post-migration-smoke-command-v1" role="duplicate" counterpart="docs/ops/exact-money-production-migration-runbook.md" -->
 ```powershell
 scripts/ops/post-migration-smoke.cmd --db $Db --report (Join-Path $Ops "post-migration-smoke-report.json")
 ```
+<!-- end-migration-command-guard id="post-migration-smoke-command-v1" -->
 
 - [ ] Hasil smoke resmi: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Owner memahami script ini structural/database smoke; ia bukan bukti flow bisnis POS end-to-end, sehingga smoke POS owner-approved di atas tetap wajib dicatat.
 - [ ] Backup final dirotasikan ke `KASIR-A` dan `KASIR-B` melalui `scripts\ops\usb-rotate.cmd`; keduanya PASS.

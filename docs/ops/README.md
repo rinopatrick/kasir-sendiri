@@ -58,6 +58,12 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 **Kapan dibaca:** pada siklus review fraud harian/berkala, saat ada temuan critical/warning, saat onboarding reviewer baru, dan sebelum mengubah disposition atau menyimpulkan policy lineage.
 **Siapa yang membaca:** owner, admin toko, dan reviewer fraud yang memiliki permission; kasir hanya perlu bagian batasan peran, bukan prosedur reviewer.
 
+### 8. [Runbook Respons Insiden Produksi — Operator Non-Teknis](incident-response-runbook.md)
+
+**Ringkasan:** Panduan incident-first ini memberi decision tree tekstual untuk delapan skenario produksi: data corruption, fraud emergency, backup gagal, restore diperlukan, listrik mati saat shift, komputer kasir rusak, owner key hilang/compromise, dan migration abort. Ia tidak menduplikasi runbook rinci; setiap skenario menunjuk tanda-tanda, langkah segera, larangan, eskalasi, dan dokumen resmi yang harus dipakai.
+**Kapan dibaca:** saat incident nyata terjadi, saat latihan kesiapan darurat, dan saat onboarding owner/operator agar mereka tahu kapan harus STOP, membekukan evidence, dan eskalasi.
+**Siapa yang membaca:** owner, admin toko, operator kasir senior, dan teknisi pendamping; kasir biasa cukup memahami decision tree cepat dan larangan dasar.
+
 ## Dokumen pendukung yang sering dibutuhkan
 
 | Dokumen | Gunakan untuk | Catatan batas |
@@ -77,7 +83,8 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 6. **[Runbook Migrasi Produksi Exact-Money](exact-money-production-migration-runbook.md)** — baca gate dan validitas frozen baseline; production tetap NO-GO bila ada gate yang belum PASS.
 7. **[Runbook Operasional Piutang](piutang-operations-runbook.md)** — setelah migration atau dalam operasi normal, jalankan penagihan dengan ekspektasi yang benar tentang WhatsApp/Telegram.
 8. **[Runbook Operasi Fraud](fraud-operations-runbook.md)** — akhiri dengan proses review fraud agar owner tidak salah membaca temuan sebagai vonis atau mengabaikan disposition.
-9. **Opsional/teknis:** [Exact Money Migration Execution Plan](../design/exact-money-migration-execution-plan.md) dan [Production Cutover Runbook](../design/production-cutover-runbook.md) — baca hanya bila owner ingin memahami latar teknis dan dependency cutover lintas-domain.
+9. **[Runbook Respons Insiden Produksi](incident-response-runbook.md)** — baca setelah runbook operasional inti agar owner tahu jalur STOP/evidence/eskalasi saat keadaan tidak normal.
+10. **Opsional/teknis:** [Exact Money Migration Execution Plan](../design/exact-money-migration-execution-plan.md) dan [Production Cutover Runbook](../design/production-cutover-runbook.md) — baca hanya bila owner ingin memahami latar teknis dan dependency cutover lintas-domain.
 
 ## Flowchart hubungan antar dokumen
 
@@ -119,11 +126,12 @@ Exact Money Migration Execution Plan ── menjelaskan desain/why ──▶ Mig
 Production Cutover Runbook ─────────── dependency lintas-domain ─▶ Migration Runbook
 Adversarial review index ───────────── status gate historis ─────▶ Migration Runbook
 Panduan operator umum ──────────────── onboarding harian ────────▶ semua runbook operasional
+Incident Response Runbook ───────────── STOP/evidence/eskalasi ──▶ memilih runbook resmi saat incident
 ```
 
 ## Verifikasi path pada baseline indeks
 
-Semua path berikut ada pada `HEAD` baseline `caeba6041f1636e9d79ea11df66ec547c31d3d7f` saat indeks ini dibuat:
+Semua path berikut ada pada `HEAD` saat indeks ini diperbarui di lane docs incident-response. Baseline indeks asli adalah `caeba6041f1636e9d79ea11df66ec547c31d3d7f`; penambahan `incident-response-runbook.md` adalah perubahan docs-only setelah baseline tersebut:
 
 - `docs/ops/owner-decision-packet-2026-12.md`
 - `docs/runbooks/backup-key-custody.md`
@@ -132,6 +140,7 @@ Semua path berikut ada pada `HEAD` baseline `caeba6041f1636e9d79ea11df66ec547c31
 - `docs/ops/exact-money-production-migration-runbook.md`
 - `docs/ops/piutang-operations-runbook.md`
 - `docs/ops/fraud-operations-runbook.md`
+- `docs/ops/incident-response-runbook.md`
 - `docs/design/exact-money-migration-execution-plan.md`
 - `docs/design/production-cutover-runbook.md`
 - `docs/panduan-operator/panduan-owner.md`

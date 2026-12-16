@@ -298,6 +298,7 @@ Pada HEAD, **belum ada prosedur owner-supported** untuk mengambil USB backup, me
 - [ ] `docs/ops/exact-money-production-migration-runbook.md` dibaca operator teknis, bukan hanya owner.
 - [ ] Implementation identity diverifikasi oleh operator sesuai runbook bagian 1. Command yang dipakai runbook adalah:
 
+<!-- migration-command-guard id="baseline-validation-v1" role="duplicate" counterpart="docs/ops/exact-money-production-migration-runbook.md" -->
 ```powershell
 $ImplementationBaseline = "762dc179d635e6ecc0c2acaf81738f74b40e02c6"
 git merge-base --is-ancestor $ImplementationBaseline HEAD
@@ -305,6 +306,9 @@ if ($LASTEXITCODE -ne 0) { throw "checkout is not the documented baseline or its
 git diff --exit-code $ImplementationBaseline HEAD -- src scripts package.json package-lock.json
 if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invalid" }
 ```
+<!-- end-migration-command-guard id="baseline-validation-v1" -->
+
+> **Anti-drift guard migration commands.** Blok fenced PowerShell yang diberi marker `migration-command-guard` berperan duplicate dan harus tetap byte-identical dengan `docs/ops/exact-money-production-migration-runbook.md`. Bila command berubah, update kedua file pada marker dengan id sama dalam commit yang sama; jangan memperbaiki hanya satu sisi.
 
 - [ ] `npm ci` exact lockfile selesai exit `0` pada mesin migration yang sama.
 - [ ] `npm run verify` PASS pada mesin migration yang sama.
@@ -347,9 +351,11 @@ Daftar ini adalah ringkasan pengawasan owner. Detail literal dan command lengkap
 - [ ] Owner memeriksa bahwa `windowId`, actor, approver, decision reference, waktu mulai/selesai, dan path key sesuai lembar keputusan.
 - [ ] Operator menjalankan preflight resmi:
 
+<!-- migration-command-guard id="preflight-command-v1" role="duplicate" counterpart="docs/ops/exact-money-production-migration-runbook.md" -->
 ```powershell
 scripts/ops/preflight-check.cmd --db $Db --ops-root $Ops --backup-root $BackupRoot --drill-adapter $DrillAdapter --policy-mapping-file $PolicyMappingFile --approval-transition-file $ApprovalTransitionFile --report (Join-Path $Ops "preflight-report.json")
 ```
+<!-- end-migration-command-guard id="preflight-command-v1" -->
 
 - [ ] Owner melihat hasil: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`.
 - [ ] Satu `FAIL` berarti STOP.
@@ -389,9 +395,11 @@ Checklist pengawasan owner selama proses:
 - [ ] Protected backup final pasca-migration dibuat dan diverifikasi sesuai `docs/ops/backup-operations-runbook.md`. Ini harus ada sebelum command smoke resmi berikut dijalankan karena `post-migration-smoke.cmd` ikut memeriksa backup final schema `905`.
 - [ ] Smoke resmi dijalankan:
 
+<!-- migration-command-guard id="post-migration-smoke-command-v1" role="duplicate" counterpart="docs/ops/exact-money-production-migration-runbook.md" -->
 ```powershell
 scripts/ops/post-migration-smoke.cmd --db $Db --report (Join-Path $Ops "post-migration-smoke-report.json")
 ```
+<!-- end-migration-command-guard id="post-migration-smoke-command-v1" -->
 
 - [ ] Hasil smoke resmi: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Owner memahami script ini structural/database smoke; ia bukan bukti flow bisnis POS end-to-end, sehingga smoke POS owner-approved di atas tetap wajib dicatat.
 - [ ] Backup final dirotasikan ke `KASIR-A` dan `KASIR-B` melalui `scripts\ops\usb-rotate.cmd`; keduanya PASS.
@@ -450,4 +458,4 @@ Label UI yang disebut dokumen ini juga ada di `src/client/screens/PiutangScreen.
 
 Nama berikut adalah input/output yang dibuat saat operasi, bukan file tracked yang sudah ada di HEAD: `exact-money-drill-adapter.mjs`, `em8-policy-mappings.json`, `em8-approval-transitions.json`, `preflight-report.json`, `post-migration-smoke-report.json`, dan `power-loss-physical-evidence.json`. Keberadaan/kevalidannya harus dibuktikan pada run operasional, bukan diasumsikan dari repository.
 
-Catatan drift dokumentasi: `owner-decision-packet-2026-12.md` menyebut “docs/decisions/0023” sebagai shorthand. Path lengkap yang ada pada HEAD adalah `docs/decisions/0023-pos-cart-draft-recovery-scoping.md`; playbook ini memakai path lengkap tersebut. Paket yang sama juga menyebut lane `validate-owner-drills`; pada audit dokumen ini tidak ditemukan packaged script/command bernama `validate-owner-drills` di `package.json` maupun `scripts/`, jadi jangan memperlakukan nama itu sebagai command owner yang dapat dijalankan. Status executable yang benar tetap mengikuti batas mesin cadangan di bagian 5.6. Catatan tambahan: bagian pembuka `docs/runbooks/owner-migration-automation.md` menyamaratakan bahwa semua script otomasi menulis evidence bila diberi `--report`; pada HEAD itu berlaku untuk preflight/USB rotation/post-smoke, sedangkan power-loss drill menulis `power-loss-physical-evidence.json` ke `--work-dir` dan tidak memakai `--report`. Playbook ini mengikuti perilaku executable power-loss drill.
+Catatan canonical reference: POS draft recovery merujuk path lengkap `docs/decisions/0023-pos-cart-draft-recovery-scoping.md`; backup retention merujuk `docs/decisions/0028-backup-protected-retention-rotation.md`. Playbook ini tidak memakai shorthand `docs/decisions/0023`. `validate-owner-drills` adalah nama lane merge historis, bukan packaged script/command owner yang dapat dijalankan; status executable tetap mengikuti batas mesin cadangan di bagian 5.6. Catatan evidence automation: preflight/USB rotation/post-smoke memakai `--report` immutable, sedangkan power-loss drill menulis `power-loss-physical-evidence.json` tetap ke `--work-dir` dan tidak memakai `--report`; playbook ini mengikuti perilaku executable power-loss drill.

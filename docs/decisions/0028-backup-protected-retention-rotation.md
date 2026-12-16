@@ -1,6 +1,8 @@
-# 0023 — Protected backup retention rotation count policy
+# 0028 — Protected backup retention rotation count policy
 
 Status: implementation decision, 2026-12-15
+
+Catatan numbering: ADR ini awalnya terbit sebagai `0023` pada 2026-12-15, lalu di-renumber menjadi `0028` pada 2026-12-16 untuk menyelesaikan collision dengan ADR POS cart draft. Isi keputusan retention tidak berubah; shorthand `docs/decisions/0023` bukan referensi valid untuk dokumen ini.
 
 ## Konteks
 

@@ -14,6 +14,7 @@ Commit dokumentasi anak yang memuat file ini **bukan** target implementasi kedua
 
 Dari root repo, operator memverifikasi checkout dengan:
 
+<!-- migration-command-guard id="baseline-validation-v1" role="canonical" counterpart="docs/ops/owner-execution-playbook.md" -->
 ```powershell
 $ImplementationBaseline = "762dc179d635e6ecc0c2acaf81738f74b40e02c6"
 git merge-base --is-ancestor $ImplementationBaseline HEAD
@@ -21,8 +22,13 @@ if ($LASTEXITCODE -ne 0) { throw "checkout is not the documented baseline or its
 git diff --exit-code $ImplementationBaseline HEAD -- src scripts package.json package-lock.json
 if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invalid" }
 ```
+<!-- end-migration-command-guard id="baseline-validation-v1" -->
+
+> **Anti-drift guard migration commands.** Blok fenced PowerShell yang diberi marker `migration-command-guard` berperan canonical dan harus tetap byte-identical dengan `docs/ops/owner-execution-playbook.md`. Bila command berubah, update kedua file pada marker dengan id sama dalam commit yang sama; jangan memperbaiki hanya satu sisi.
 
 Runbook valid hanya pada baseline di atas dan descendant dokumentasi yang tidak mengubah implementation surface (`src/`, `scripts/`, `package.json`, `package-lock.json`). Dengan demikian range validitas eksplisit adalah mulai commit `762dc179d635e6ecc0c2acaf81738f74b40e02c6` inklusif sampai tepat sebelum commit pertama yang mengubah implementation surface atau gate evidence; dokumen invalid segera pada commit itu. Yang wajib kosong adalah diff implementation surface terhadap baseline. Bila diff tidak kosong, checkout bukan descendant, atau command gagal, dokumen ini kedaluwarsa dan harus diregenerasi/diverifikasi ulang. Jangan menambal hash, mengedit artifact, menyalin output lama, atau memakai runbook ini pada implementation surface lain.
+
+Catatan versioned test count: angka **1847 pass / 0 fail** di dokumen ini adalah evidence count pada frozen implementation baseline, bukan invariant exact untuk setiap descendant. Descendant documentation/test-only yang sah dapat menambah test sehingga total pass berubah. Gate operator pada checkout descendant adalah `npm run verify` exit `0`, typecheck/static guard pass, dan `fail 0`; jangan menganggap runbook invalid hanya karena jumlah pass lebih besar selama implementation-surface diff tetap kosong.
 
 Tanggal verifikasi workspace: **2026-12-16 UTC** — re-verifikasi final frozen HEAD `762dc17`; positive-chain selesai `2026-12-16T04:00:04.051Z` dan verification JSON diregenerasi pada tanggal yang sama.
 
@@ -31,7 +37,7 @@ Tanggal verifikasi workspace: **2026-12-16 UTC** — re-verifikasi final frozen 
 | Evidence/gate | Status akurat pada frozen HEAD |
 |---|---|
 | Positive-chain production | **PASS** pada frozen HEAD `762dc179d635e6ecc0c2acaf81738f74b40e02c6`: 12/12 langkah exit 0 sampai schema `905` dan EM-10 `retired`; report chain lengkap, artifact hash cocok audit anchor, integrity/FK clean; wall-clock total `663887.000ms`. Evidence machine-generated: `ops/exact-money-positive-chain/evidence/frozen-head-762dc17-summary.json`; index/hash/wall-clock: `ops/exact-money-positive-chain/evidence/frozen-head-762dc17-proof-index.json`. |
-| Repo verification | **PASS** sesudah `npm ci` exact lockfile: `npm run verify` exit 0; `tsc --noEmit` pass; exact-money static guard `ok (249 files scanned, 66 baselined legacy debt entries)`; tests **1847 pass / 0 fail**. Evidence probe command surface: `ops/exact-money-runbook-verification-762dc179d635e6ecc0c2acaf81738f74b40e02c6.json`. |
+| Repo verification | **PASS** sesudah `npm ci` exact lockfile: `npm run verify` exit 0; `tsc --noEmit` pass; exact-money static guard `ok (249 files scanned, 66 baselined legacy debt entries)`; tests **1847 pass / 0 fail pada frozen-baseline evidence** (versioned count, bukan exact invariant descendant). Evidence probe command surface: `ops/exact-money-runbook-verification-762dc179d635e6ecc0c2acaf81738f74b40e02c6.json`. |
 | Adversarial round15-final | Review asli `docs/reviews/adversarial-round15-final-2026-12.md` = **NO-GO, 15/20 CLOSED + 5 OPEN**. Pada frozen HEAD semua 20 attack cases **CLOSED/dispositioned untuk migration gate**: OPEN-1 aggregation collusion ditutup `0807aef8dc33f5d9b0f0f8da111623b3de927ac6`; OPEN-2+3 policy/review audit lineage ditutup `c3b8484064e562986bcb7272c88cdbf32c69093a`; OPEN-4 retention verify→prune TOCTOU ditutup `91fbd0fcca6daab37874f18fa829d315436088cf`; OPEN-5 POS draft hardening ditutup sebagai hardening/accepted-residual di `9996957f356bf4c4fca3e54757f625ff187df906`. Probe permanen `node --test tests/adversarial-round15-final.test.ts` pass **7/7** pada frozen HEAD. |
 | Threat boundary wajib | Evidence anchor produksi disigning Ed25519 dan migration wajib menerima `--trusted-evidence-signing-key-fingerprint` dari custody owner eksternal. Ini menolak trigger-drop consistent forgery selama private key/fingerprint custody tidak dikuasai attacker. Boundary same-host tetap **tamper-evident, not tamper-proof**: SQLite trigger, hash, artifact manifest, dan audit anchor adalah coherence/tamper-evidence controls; attacker yang menguasai private signing key, sumber fingerprint, invocation operator, atau host cukup dalam untuk substitusi binary/custody evidence berada di luar klaim. Clone replay setelah consumption ditolak oleh database-file-instance single-use marker; clone byte-identical sebelum consumption tetap restore/rollback custody sah atau incident, bukan installation independen. |
 | POS draft residual risk | OPEN-5 tidak dihapus dari threat model. Keputusan `docs/decisions/0023-pos-cart-draft-recovery-scoping.md`: payload v2 diminimalkan, base64url + scope-bound integrity menolak naive copy/edit dan tidak lagi plaintext JSON casual, tetapi **bukan encryption, bukan ACL, dan bukan defense terhadap same-origin JavaScript atau browser-profile access terampil**. Draft masih dapat dibaca/dihapus oleh attacker dengan akses browser profile/same-origin yang cukup. Owner harus menerima residual ini tertulis atau draft tidak boleh berisi data yang dianggap sensitif. |
@@ -152,7 +158,7 @@ npm ci
 npm run verify
 # typecheck: pass
 # exact-money static guard: pass (249 files scanned, 66 baselined legacy debt entries)
-# tests: 1847 pass, 0 fail
+# tests: 1847 pass, 0 fail  # versioned frozen-baseline count; descendant test-only may be higher
 
 node --test tests/adversarial-round15-final.test.ts
 # 7 pass, 0 fail
@@ -182,9 +188,11 @@ Owner harus menandatangani atau mencatat decision reference yang memuat:
 
 Command pada subbagian ini memakai variabel PowerShell yang didefinisikan persis di bagian 6.1; copy-paste blok variabel itu dulu, lalu kembali ke sini. Setelah adapter dan input EM-8 siap tetapi sebelum evidence pertama, jalankan preflight resmi dari root repo:
 
+<!-- migration-command-guard id="preflight-command-v1" role="canonical" counterpart="docs/ops/owner-execution-playbook.md" -->
 ```powershell
 scripts/ops/preflight-check.cmd --db $Db --ops-root $Ops --backup-root $BackupRoot --drill-adapter $DrillAdapter --policy-mapping-file $PolicyMappingFile --approval-transition-file $ApprovalTransitionFile --report (Join-Path $Ops "preflight-report.json")
 ```
+<!-- end-migration-command-guard id="preflight-command-v1" -->
 
 Expected: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Abort bila ada `FAIL`, writer aktif, backup invalid/basi, disk kurang, artifact lama, adapter/input EM-8 invalid.
 
@@ -607,7 +615,7 @@ Boundary kejujuran tetap sama: trigger SQLite lokal dan report hash adalah coher
 
 ### 8.5 Backup retention control plane — revalidation sebelum prune
 
-Retention protected backup memakai control plane `node src/backup/cli.ts retention`; plaintext copy lane tetap retired. Policy implementasi pada frozen HEAD adalah union count-based **7 daily + 4 weekly + 12 monthly** dengan coverage interval 48 jam sebagai floor operasional (`docs/decisions/0023-backup-protected-retention-rotation.md`). Control plane tidak pernah prune hanya karena row plan lama mengatakan eligible.
+Retention protected backup memakai control plane `node src/backup/cli.ts retention`; plaintext copy lane tetap retired. Policy implementasi pada frozen HEAD adalah union count-based **7 daily + 4 weekly + 12 monthly** dengan coverage interval 48 jam sebagai floor operasional (`docs/decisions/0028-backup-protected-retention-rotation.md`). Control plane tidak pernah prune hanya karena row plan lama mengatakan eligible.
 
 Urutan yang wajib dipahami operator:
 
@@ -669,7 +677,7 @@ Software gate yang dapat dibuktikan di frozen HEAD sudah PASS dan tidak boleh di
 |---|---|---|---|
 | Gate 0: implementation identity | **PASS** bila checkout diverifikasi persis sesuai bagian 1 terhadap baseline `762dc179d635e6ecc0c2acaf81738f74b40e02c6` | diff implementation surface kosong; runbook ini dibaca dari baseline atau descendant docs-only | diff surface tidak kosong, dependency/lockfile berubah, atau hash diganti tanpa regenerasi |
 | Gate 1: owner authorization | owner responsibility; tidak software-verified | window decision, approved-by, decision ref, actor owner aktif, session/device aktif, downtime acceptance, dan accepted-risk same-host/POS draft lengkap | owner belum memberi written approval atau identity/custody tidak terbukti |
-| Gate 2: environment/software | **PASS**: `npm ci` exit 0; `npm run verify` exit 0; typecheck pass; static guard pass; tests 1847/1847 pass | dependency/typecheck/test/static guard pass pada mesin migration yang sama | dependency/test/typecheck/static guard gagal atau Node bukan `>=26 <27` |
+| Gate 2: environment/software | **PASS**: `npm ci` exit 0; `npm run verify` exit 0; typecheck pass; static guard pass; tests 1847/1847 pass pada frozen-baseline evidence; invariant descendant adalah exit 0 dan fail 0 | dependency/typecheck/test/static guard pass pada mesin migration yang sama | dependency/test/typecheck/static guard gagal atau Node bukan `>=26 <27` |
 | Gate 3: adversarial disposition | **PASS**: round15-final probe 7/7; 15 original CLOSED + 5 fix lanes dispositioned | evidence fix lanes tetap pada implementation surface frozen dan owner menerima residual POS draft/same-host | probe adversarial gagal, implementation surface berubah, atau owner menolak residual |
 | Gate 4: positive-chain software proof | **PASS**: harness frozen HEAD 12/12 exit 0; schema final 905; EM-10 retired; artifact/audit anchor exact; integrity/FK clean | evidence proof index/summary hash cocok dan tidak ada step fail | satu step bukan exit 0/pass, schema/retirement/report/audit mismatch |
 | Gate 5: quiet window | runtime owner/operator gate; capability dibuktikan dalam positive-chain tetapi harus fresh di window | writer inventory lengkap, writer stop terbukti, observasi idle >=120 detik per evidence, zero remaining writers | POS/backup/restore/CLI atau SQLite writer lain masih aktif |
@@ -698,9 +706,11 @@ Jangan mengklaim sukses hanya karena command exit 0. Evidence minimal:
 
 Smoke check resmi sebelum traffic POS dibuka:
 
+<!-- migration-command-guard id="post-migration-smoke-command-v1" role="canonical" counterpart="docs/ops/owner-execution-playbook.md" -->
 ```powershell
 scripts/ops/post-migration-smoke.cmd --db $Db --report (Join-Path $Ops "post-migration-smoke-report.json")
 ```
+<!-- end-migration-command-guard id="post-migration-smoke-command-v1" -->
 
 Expected: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Bila FAIL, STOP dan jangan buka traffic POS.
 

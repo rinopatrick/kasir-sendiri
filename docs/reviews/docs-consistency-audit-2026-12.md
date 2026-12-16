@@ -86,6 +86,8 @@ Hasil negative berikut penting agar scope tidak dibaca sebagai sampling kecil:
 
 ### F-03 — P1: collision nomor ADR 0023 membuat referensi keputusan ambiguous
 
+> **Disposition perbaikan 2026-12-16:** collision ini sudah diselesaikan dengan renumber ADR backup retention ke `docs/decisions/0028-backup-protected-retention-rotation.md`; ADR POS cart draft tetap canonical `0023`. Path `0023-backup-protected-retention-rotation.md` di bawah adalah evidence historis saat audit ditulis, bukan path current.
+
 **Lokasi exact:**
 
 - `docs/decisions/0023-backup-protected-retention-rotation.md:1` adalah ADR 0023 untuk retention backup.
@@ -127,6 +129,8 @@ Hasil negative berikut penting agar scope tidak dibaca sebagai sampling kecil:
 **Rekomendasi:** pisahkan “evidence count pada saat freeze” dari “pass/fail invariant yang harus diverifikasi operator”. Operator cukup memerlukan exit 0 dan `fail 0`; bila count harus exact, test manifest juga harus ikut dibekukan atau runbook harus menyatakan count dapat berubah pada descendant documentation/test-only.
 
 ### F-06 — P1: audit drift sebelumnya memuat referensi ADR yang tidak ada dan meringkas decision yang tidak terbukti ada
+
+> **Disposition perbaikan 2026-12-16:** row audit drift sudah dikoreksi untuk menunjuk ADR 0018 yang benar-benar ada (`0018-backup-restore-gate-consolidation-brief.md`) sebagai decision-prep, dengan ADR 0019 sebagai owner-decision constraint current. Path hardware-binding di bawah adalah evidence historis atas citation yang salah, bukan path current.
 
 **Lokasi exact:**
 

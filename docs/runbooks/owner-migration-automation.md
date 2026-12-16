@@ -16,8 +16,11 @@
 Semua script:
 - berjalan di Windows (double-click dari `cmd` atau ketik di terminal);
 - memberi output per item: `PASS` atau `FAIL` dalam bahasa Indonesia, plus tindakan yang harus dilakukan;
-- exit code `0` = semua PASS, `1` = ada FAIL, `2` = script sendiri gagal jalan;
-- dapat menulis evidence JSON bila diberi `--report <path\file.json>` — **selalu pakai `--report`** agar bukti tersimpan untuk gate migration. Evidence bersifat immutable: bila path yang diminta sudah ada, script menulis file baru dengan suffix `-2`, `-3`, dan seterusnya lalu mencetak path aktual; jangan mengedit atau menghapus evidence lama.
+- exit code `0` = semua PASS, `1` = ada FAIL, `2` = script sendiri gagal jalan.
+
+Evidence JSON tidak disamaratakan:
+- **Pre-flight check, rotasi USB, dan post-migration smoke** dapat menulis evidence JSON bila diberi `--report <path\file.json>` — **selalu pakai `--report`** untuk tiga script itu agar bukti tersimpan untuk gate migration. Evidence bersifat immutable: bila path yang diminta sudah ada, script menulis file baru dengan suffix `-2`, `-3`, dan seterusnya lalu mencetak path aktual; jangan mengedit atau menghapus evidence lama.
+- **Power-loss hardware drill** tidak memakai `--report` untuk evidence akhir. Fase `verify` selalu menulis file tetap `power-loss-physical-evidence.json` di dalam `--work-dir`. File itu juga no-overwrite; gunakan work-dir baru untuk drill baru atau arsipkan evidence lama melalui custody sebelum mengulang di workdir yang sama.
 
 ## 1. Persiapan satu kali (sebelum hari-H)
 

@@ -62,15 +62,15 @@ Tanpa keputusan ini, gate owner di runbook section 10 tidak bisa PASS.
 
 Mitigasi yang sudah masuk (OPEN-5 CLOSED): draft v2 envelope integrity-tagged scope-bound, payload minimized (unitPriceMinor tidak lagi disimpan), auto-clear saat logout/abandon, foreign-modified draft ditolak fail-closed.
 
-**Residual risk yang TIDAK bisa dihilangkan** (dokumentasi jujur di docs/decisions/0023): same-origin JS berbahaya tetap bisa membaca localStorage — tidak ada enkripsi client-side yang menyelesaikan ini tanpa key management eksternal. Yang realistis sudah dimitigasi: casual snooping, tampering/foreign-restore, data tertinggal setelah logout.
+**Residual risk yang TIDAK bisa dihilangkan** (dokumentasi jujur di docs/decisions/0023-pos-cart-draft-recovery-scoping.md): same-origin JS berbahaya tetap bisa membaca localStorage — tidak ada enkripsi client-side yang menyelesaikan ini tanpa key management eksternal. Yang realistis sudah dimitigasi: casual snooping, tampering/foreign-restore, data tertinggal setelah logout.
 
 **Keputusan owner:** terima residual risk ini secara tertulis (rekomendasi agent: proporsional untuk POS lokal) atau tolak fitur draft-recovery sama sekali.
 
 ## D6 — USB backup rotation + hardware/power drill fisik
 
-Backup retention control plane sudah otomatis (revalidation sebelum prune, OPEN-4 CLOSED). Yang tersisa fisik:
+Backup retention control-plane logic sudah implemented untuk revalidation sebelum prune saat command retention dijalankan (OPEN-4 CLOSED), tetapi scheduling/backup creation **belum otomatis**; tidak ada scheduler/daemon backup pada HEAD. Yang tersisa fisik/manual:
 - Rotasi USB offsite: jadwal, berapa copy, siapa membawa
-- Hardware drill: verifikasi restore di mesin cadangan (script drill owner sudah divalidasi lane validate-owner-drills)
+- Hardware drill: verifikasi restore di mesin cadangan (script drill owner sudah divalidasi melalui lane merge historis `x/validate-owner-drills`; nama itu bukan command owner atau packaged script yang dapat dijalankan)
 - Power drill: UPS/genset behavior saat listrik padam mid-window migration — rollback drill sudah terdokumentasi, tapi eksekusi fisik pertama kali butuh owner hadir
 
 ---

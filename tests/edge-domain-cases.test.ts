@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { DatabaseSync } from 'node:sqlite';
 import { readJournalEntry } from '../src/accounting/journal-service.ts';
+import { decideApproval, requestApproval } from '../src/identity/approvals.ts';
 import { createBank, openDrawerSession, postSaleDocument, type SaleDocumentInput } from '../src/payments.ts';
 import { postPurchase, postReversal, postTransfer, type Actor, type PostingPolicy } from '../src/posting.ts';
 import { postReceivablePayment, type PostReceivablePaymentInput } from '../src/receivables/receivable-service.ts';
@@ -206,6 +207,31 @@ test('opname approval accepts a counted line while an uncounted line is explicit
   const approvalPayload = postAttempt.details?.approvalPayload as Record<string, unknown>;
   assert.equal(approvalPayload.lineCount, 1);
   assert.equal(approvalPayload.nonZeroAdjustmentCount, 1);
+
+  const approval = requestApproval(db, owner, {
+    actionType: 'inventory.opname.post',
+    payload: approvalPayload,
+    reason: 'posting partial count',
+  });
+  const decision = decideApproval(db, reviewer, approval.id, 'approve', 'setuju posting partial count');
+  const posted = postOpnameSession(db, owner, {
+    sessionId: session.sessionId,
+    expectedSessionVersion: approved.version,
+    idempotencyKey: 'opname-partial-post',
+    reason: 'posting partial count',
+    approval: { approvalId: approval.id, code: decision.code ?? '' },
+  });
+  assert.equal(posted.status, 'posted');
+  assert.equal(posted.adjustments.length, 1);
+  assert.equal(posted.adjustments[0].lineId, countedLine.id);
+  assert.equal(posted.adjustments[0].itemId, 1);
+  assert.equal(posted.adjustments[0].varianceQty, '-0.5');
+  assert.equal(posted.adjustments[0].amountMinor, '50');
+  assert.equal(posted.adjustments[0].journalState, 'posted');
+  const adjustmentRows = db.prepare('SELECT opname_line_id AS lineId, item_id AS itemId FROM inventory_adjustments').all() as Array<{ lineId: string; itemId: number }>;
+  assert.deepEqual(adjustmentRows.map((row) => ({ lineId: row.lineId, itemId: row.itemId })), [{ lineId: countedLine.id, itemId: 1 }]);
+  const excludedStock = db.prepare('SELECT qty FROM movement_stock WHERE item_id = 2 AND location_id = 1').get() as { qty: number };
+  assert.equal(excludedStock.qty, 10);
   db.close();
 });
 

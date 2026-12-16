@@ -1,0 +1,4 @@
+continuity snapshot path probe length=210 probe=C:\KasirOps\mrd-r3-qEiFdX\exact-money\Patrick\scratch\drill-00000000-0000-0000-0000-000000000000\work-continuity\protected-backup\00000000-0000-0000-0000-000000000000\00000000-0000-0000-0000-000000000000.sqlite
+C:\KasirOps\mrd-r3-qEiFdX\exact-money\Patrick\em8-policy-mappings.json: JSON array entries=2
+C:\KasirOps\mrd-r3-qEiFdX\exact-money\Patrick\em8-approval-transitions.json: JSON array entries=1
+__MRD_EXIT=0

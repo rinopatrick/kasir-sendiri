@@ -266,6 +266,8 @@ Bagian ini adalah prosedur operator current. Ia hanya boleh dijalankan setelah G
 
 Ganti nilai contoh sesuai approval owner. Semua path harus absolute dan tidak mengandung data production yang salah.
 
+**Constraint path pendek Windows (wajib).** Seluruh ops/scratch root untuk lane migration harus sengaja dibuat pendek, bukan di bawah profile/temp deeply nested. Continuity drill membuat protected-backup snapshot di bawah `$ScratchRoot\drill-<uuid>\work-continuity\protected-backup\<installation-uuid>\<backup-uuid>.sqlite`; dry-run 2026-12 membuktikan path sekitar 260 karakter gagal pada `VACUUM INTO` SQLite Windows host, sedangkan short path pass. Karena itu bentuk yang direkomendasikan adalah `D:\KasirOps\exact-money\$env:COMPUTERNAME` atau `C:\KasirOps\exact-money\$env:COMPUTERNAME`, dengan database/data root juga sedangkalnya mungkin. Preflight manual operator: setelah blok variabel di-paste, wajib membaca output `continuity snapshot path probe length=...`; target maksimum adalah **di bawah 240 karakter**. Bila output `>=240`, STOP sebelum evidence pertama, pindahkan `$Ops`/`$ScratchRoot` ke root lebih pendek, lalu ulangi preflight. Jangan mencoba production window pada path yang gagal preflight ini.
+
 ```powershell
 $Repo = "C:\path\ke\kasir-sendiri"
 $Db = "D:\KasirSendiriData\kasir.sqlite"
@@ -291,6 +293,14 @@ $ApprovalTransitionFile = Join-Path $Ops "em8-approval-transitions.json"
 $DrillAdapter = Join-Path $Ops "exact-money-drill-adapter.mjs"
 # --drill-command mengharapkan path file adapter .mjs, bukan shell command.
 $DrillCommand = $DrillAdapter
+# Manual path-length preflight: continuity drill nests two UUID directories plus
+# work/protected-backup segments under ScratchRoot. Keep the probe below 240 chars.
+$UuidShape = "00000000-0000-0000-0000-000000000000"
+$ContinuitySnapshotPathProbe = Join-Path (Join-Path (Join-Path (Join-Path (Join-Path $ScratchRoot ("drill-" + $UuidShape)) "work-continuity") "protected-backup") $UuidShape) ($UuidShape + ".sqlite")
+if ($ContinuitySnapshotPathProbe.Length -ge 240) {
+  throw "ops/scratch root too long: continuity snapshot path probe is $($ContinuitySnapshotPathProbe.Length) chars; use a short root such as D:\KasirOps or C:\KasirOps and stop before evidence"
+}
+Write-Output "continuity snapshot path probe length=$($ContinuitySnapshotPathProbe.Length) probe=$ContinuitySnapshotPathProbe"
 $env:KASIR_REPO_ROOT = $Repo
 Set-Location $Repo
 ```
@@ -704,6 +714,25 @@ Jangan mengklaim sukses hanya karena command exit 0. Evidence minimal:
 - protected backup final dibuat dan diverifikasi;
 - audit export dan migration report archive masuk custody artifact.
 
+Sebelum smoke check resmi, protected backup final pasca-migration wajib dibuat dan diverifikasi melalui packaged backup CLI. Ini harus terjadi setelah EM-10 retirement sukses dan sebelum `post-migration-smoke.cmd`, karena smoke check ikut memeriksa backup final schema `905`. Pastikan `KASIR_BACKUP_OPERATOR_PASSWORD` dan `KASIR_BACKUP_DEVICE_SECRET` hanya ada sebagai environment variable shell operator sesuai `docs/ops/backup-operations-runbook.md`; jangan menaruh secret sebagai command argument, transcript, screenshot, chat, atau artifact.
+
+```powershell
+$FinalBackupCreateText = node src/backup/cli.ts create --db $Db --username $BackupOperatorUsername --backup-root $BackupRoot | Out-String
+if ($LASTEXITCODE -ne 0) { throw "final protected backup create failed with exit code $LASTEXITCODE" }
+$FinalBackupCreateText | Set-Content -Encoding utf8 (Join-Path $Ops "final-backup-create.json")
+$FinalBackupCreate = $FinalBackupCreateText | ConvertFrom-Json
+$FinalBackupId = [string]$FinalBackupCreate.backup.id
+if ($FinalBackupId.Length -eq 0) { throw "final protected backup create output is missing backup.id" }
+$FinalBackupVerifyText = node src/backup/cli.ts verify --db $Db --username $BackupOperatorUsername --backup-id $FinalBackupId | Out-String
+if ($LASTEXITCODE -ne 0) { throw "final protected backup verify failed with exit code $LASTEXITCODE" }
+$FinalBackupVerifyText | Set-Content -Encoding utf8 (Join-Path $Ops "final-backup-verify.json")
+$FinalBackupVerify = $FinalBackupVerifyText | ConvertFrom-Json
+if ($FinalBackupVerify.verification.result -ne "pass") { throw "final protected backup verification result is not pass: $($FinalBackupVerify.verification.reason)" }
+Write-Host "final protected backup verified: $FinalBackupId"
+```
+
+Expected: create exit `0` dengan `backup.id` non-kosong, verify exit `0`, dan `verification.result = pass`. Bila create/verify gagal, STOP; traffic POS tetap tertutup dan ikuti troubleshooting/incident lane yang sah.
+
 Smoke check resmi sebelum traffic POS dibuka:
 
 <!-- migration-command-guard id="post-migration-smoke-command-v1" role="canonical" counterpart="docs/ops/owner-execution-playbook.md" -->
@@ -730,7 +759,7 @@ Expected: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Bila FAIL, STOP da
 | `database schema ... does not match required` | evidence slice dipanggil pada schema yang salah | STOP; jangan skip atau reorder slice. |
 | `serial integration lock already exists` | ada execution evidence lane yang belum selesai atau crash sebelumnya | STOP; pastikan tidak ada writer, owner review, lalu ikuti cleanup/incident lane sah. |
 | `another SQLite writer is active` | quiet window belum benar | hentikan writer secara operasional dan ulangi inventory; jangan bypass. |
-| `drill artifact command failed` | drill lane tidak pass atau adapter/runner error | STOP; baca stderr, perbaiki lingkungan drill, generate ulang evidence. |
+| `drill artifact command failed` | drill lane tidak pass atau adapter/runner error | STOP. Pada baseline ini stderr adapter **dapat kosong**; dry-run 2026-12 EM-9 gagal persis dengan stderr kosong ketika continuity drill tidak menulis artifact. Stderr kosong bukan berarti tidak ada kegagalan dan bukan izin retry. Baca artifact drill yang ada di artifact root (`restore.evidence.json`, `power-loss.evidence.json`, `continuity.evidence.json`, `rollback.evidence.json`) dan/atau work-dir drill, perbaiki lingkungan drill/path, lalu generate ulang evidence dari lane sah. |
 | `exact_money_lane_incomplete` saat boot | schema masih intermediate/dormant | bukan bug boot; lanjutkan window yang sah atau rollback/continuity. |
 | `schema_version_incoherent` | marker dan immutable evidence tidak cocok atau shape salah | STOP total; jangan manual SQL. |
 | `plaintext backup copy path is retired` | copy/verify-copy plaintext memang dimatikan | jangan mencoba jalur plaintext; gunakan protected lane yang sah. |
@@ -739,6 +768,8 @@ Expected: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Bila FAIL, STOP da
 ## Appendix A — Drill adapter operator yang masih diperlukan
 
 `scripts/drill/run-drills.ts` menerima `--drill restore|power-loss|continuity|rollback`, `--work-dir`, `--artifact`, dan migration-binding arguments berbeda dari `--drill-command` evidence CLI. Karena itu adapter tetap diperlukan. Simpan sebagai `$Ops\exact-money-drill-adapter.mjs`. Adapter ini tidak memalsukan drill; ia hanya meneruskan binding dan gagal bila salah satu drill gagal. Pada baseline HEAD file yang sama tersedia sebagai `scripts/exact-money-drill-command-adapter.mjs`; operator boleh menyalin file repo itu persis ke `$DrillAdapter` dan wajib membiarkan isinya byte-identical.
+
+**Observability caveat yang belum diperbaiki pada baseline ini:** bila drill runner gagal sebelum menulis artifact/error detail ke output process, adapter dapat memunculkan `drill artifact command failed:` dengan stderr kosong. Temuan ini dibuktikan pada dry-run EM-9 path-length failure (`docs/reviews/migration-runbook-dryrun-2026-12.md`). Operator harus memperlakukan stderr kosong sebagai failure fail-closed, memeriksa artifact/work-dir drill dan constraint path pendek di bagian 6.1, lalu mengenerate ulang evidence; jangan menganggapnya sukses, jangan menambal artifact, dan jangan retry berulang pada root yang sama.
 
 ```javascript
 import { spawnSync } from "node:child_process";

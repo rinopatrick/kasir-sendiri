@@ -1,0 +1,235 @@
+continuity snapshot path probe length=210 probe=C:\KasirOps\mrd-r3-qEiFdX\exact-money\Patrick\scratch\drill-00000000-0000-0000-0000-000000000000\work-continuity\protected-backup\00000000-0000-0000-0000-000000000000\00000000-0000-0000-0000-000000000000.sqlite
+{
+  "status": "pass",
+  "backupId": "3eb05a94-3e43-4e7e-9b93-2acf232d5ae3",
+  "restoreDrillVerificationId": 1,
+  "artifacts": {
+    "semanticSnapshot": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em6\\semantic_snapshot.json",
+      "sha256": "b9eb777bcad51c9ba2dcc28ccc77e57ce80fdb9230c67e51bbde22ddd5ea6c04"
+    },
+    "maintenanceWindowAttestation": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em6\\maintenance_window_attestation.json",
+      "sha256": "44fbce5e8bb5a296e475ef0b499948179440e04df82a8e1bf0784f8d56e5e7f6"
+    },
+    "stoppedProcessList": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em6\\stopped_process_list.json",
+      "sha256": "69e418c5d7b724165be204b3be7513f386257d1aab0c18293d88eaf5b65fb7d1"
+    },
+    "twoProcessWriterRehearsal": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em6\\two_process_writer_rehearsal.json",
+      "sha256": "dd1b2b8660d43d7e909907651e18f06c6e6ad11001cf234478fea8f43d9c0d6c"
+    },
+    "continuityProcedure": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em6\\continuity_procedure.json",
+      "sha256": "114f17dce5fe21b9027e89f349374c41fe6bb78d9811c512141530d8be9c9a91"
+    },
+    "ownerDowntimeAcceptance": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em6\\owner_downtime_acceptance.json",
+      "sha256": "b3f918bdf2edd23fad8d4a127f88ce77ac03bc2b2b6292367f0328d8c332c418"
+    },
+    "serialIntegrationLock": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em6\\serial_integration_lock.json",
+      "sha256": "53d71fa52c327c49099e8560d8b507123160bb1b7ce6f451dcc166504620025f"
+    }
+  }
+}
+{
+  "status": "pass",
+  "backupId": "93a8f72c-1d86-49be-9134-9863cfaa81a3",
+  "restoreDrillVerificationId": 2,
+  "artifacts": {
+    "semanticSnapshot": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em7\\semantic_snapshot.json",
+      "sha256": "89fc25f257ef125ddf20d12fa2a6314600d056b8ec1575df67e1b18f260dda34"
+    },
+    "maintenanceWindowAttestation": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em7\\maintenance_window_attestation.json",
+      "sha256": "56c065b704ffa1201f33895e886dc653f28cff476bebe144f365c3d3bdd630ad"
+    },
+    "stoppedProcessList": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em7\\stopped_process_list.json",
+      "sha256": "c3b614f310aa657fc31400ce74c7b0bdcba3d70daf15f1b68424afd2789d31b9"
+    },
+    "twoProcessWriterRehearsal": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em7\\two_process_writer_rehearsal.json",
+      "sha256": "a28e4b709e0796935c464169f1063b7916ad07884f5207958d6f556cf2029870"
+    },
+    "continuityProcedure": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em7\\continuity_procedure.json",
+      "sha256": "7f508a55c338012525057a7f61df7a0c31300b90e974422ae2dfe5b6cfca1d47"
+    },
+    "ownerDowntimeAcceptance": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em7\\owner_downtime_acceptance.json",
+      "sha256": "e0526a9384ad408751ce4ff3312e7b2933693fb09f258a3a51ed7371c0409d6e"
+    },
+    "serialIntegrationLock": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em7\\serial_integration_lock.json",
+      "sha256": "e2f2de3aee3d3bed52b008c859051e963ef4cd629276fbc26ff5e21dd7d316e6"
+    }
+  }
+}
+{
+  "status": "pass",
+  "backupId": "156d2d68-ca25-418e-a325-710f06cfec9e",
+  "restoreDrillVerificationId": 3,
+  "artifacts": {
+    "semanticSnapshot": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\semantic_snapshot.json",
+      "sha256": "6288fecdae6ed676b1acf7f593369a2bce67b17124665602bc3c1dde28f33339"
+    },
+    "maintenanceWindowAttestation": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\maintenance_window_attestation.json",
+      "sha256": "1fa27b230946ea63b28671582b863efbbd0d925aa622fbe4fb76ac4fd543b8d7"
+    },
+    "stoppedProcessList": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\stopped_process_list.json",
+      "sha256": "bf4354e3e4732757c8c0fefd866831d7d6951cfdc1a02a1f4c018223c86e795c"
+    },
+    "twoProcessWriterRehearsal": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\two_process_writer_rehearsal.json",
+      "sha256": "c0fe79fa6bad740c48c66093d3c1aa8baafd63d812fe15f2754bbadc947cbc8f"
+    },
+    "continuityProcedure": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\continuity_procedure.json",
+      "sha256": "62cca2d7aabb1837f9c379bcbcab948545144036c8f8e9311deb6df05bf8f4c1"
+    },
+    "ownerDowntimeAcceptance": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\owner_downtime_acceptance.json",
+      "sha256": "b6e19b16b4635af663fdb772ee253009628df128e713f2f014a541ad5068559f"
+    },
+    "serialIntegrationLock": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\serial_integration_lock.json",
+      "sha256": "3e8a2c3efe73aa5f5e6653bafc7d41e279990ca7398a7b31e7483056f78b7d98"
+    },
+    "activePolicyRulesExport": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\active_policy_rules_export.json",
+      "sha256": "f287cd5ba978b92c302fe725fbb891dbe87d93580af347e159f007c79ce4d326"
+    },
+    "pendingApprovalsExport": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\pending_approvals_export.json",
+      "sha256": "f7398973a48ab4522aaa7bd40071522543f1d0d868677cf9b91add93b3eb1fb2"
+    },
+    "customerCreditExportReview": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\customer_credit_export_review.json",
+      "sha256": "fbd0a1d788b40b2e0b0b3deaff80972f86e611bc7b18c063bb2d3b6de6538b9f"
+    },
+    "customerCreditDigitPreservationCertification": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em8\\customer_credit_digit_preservation_certification.json",
+      "sha256": "01dd64f99701c4ce0800fcb82a17ab308c8c8dd2bba71274f187d8f6aada1256"
+    }
+  }
+}
+{
+  "status": "pass",
+  "schemaVersion": 904,
+  "step": "em9-control-ddl",
+  "actor": "em0-owner",
+  "controlState": "em9-dormant-created"
+}
+{
+  "status": "pass",
+  "backupId": "09f5aab6-9de2-4497-b0d4-636679399141",
+  "restoreDrillVerificationId": 4,
+  "artifacts": {
+    "semanticSnapshot": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em9\\semantic_snapshot.json",
+      "sha256": "94bae092b8ce99a44a33df3776ba2d2b07f39aac578dd66be9a68fe3bdc41897"
+    },
+    "maintenanceWindowAttestation": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em9\\maintenance_window_attestation.json",
+      "sha256": "7e7f4b0dade733cdd9abf92d7fc315c3e6dc933f70bf6acd23079ff4cf2d8aaf"
+    },
+    "stoppedProcessList": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em9\\stopped_process_list.json",
+      "sha256": "10700beda780bf45fe9778329be5ac26a4777bd926725f898b8348b505cab09f"
+    },
+    "twoProcessWriterRehearsal": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em9\\two_process_writer_rehearsal.json",
+      "sha256": "b39b8e0707dfd8ff1af30e182e44382a19136fea0ced3d925dfdf99020721af4"
+    },
+    "continuityProcedure": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em9\\continuity_procedure.json",
+      "sha256": "04c0f0fab351bb20b1d0dae38741f06cd9dd373f5475bc4e4466a41238c1ae89"
+    },
+    "ownerDowntimeAcceptance": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em9\\owner_downtime_acceptance.json",
+      "sha256": "5835c8f3387ec4b2c03319808cb59554d3f450d5ae62617ce0b1c53648c004ee"
+    },
+    "serialIntegrationLock": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em9\\serial_integration_lock.json",
+      "sha256": "308671c0ecc2f20439a801cbda1df0b03f4197ed4286b7abdf070eabf69e14b5"
+    },
+    "drillEvidenceBundle": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em9\\exact_money_drill_evidence_bundle.json",
+      "sha256": "6d65d52a555bb471dd14bf50209288d5ca0ef5194fceff3bf05df84af030f48c"
+    }
+  }
+}
+{
+  "status": "pass",
+  "schemaVersion": 905,
+  "step": "em10-control-ddl",
+  "actor": "em0-owner",
+  "controlState": "em10-dormant-created"
+}
+{
+  "status": "pass",
+  "backupId": "a6c2dd60-6384-4af8-af94-ee2052ecc673",
+  "restoreDrillVerificationId": 5,
+  "artifacts": {
+    "semanticSnapshot": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\semantic_snapshot.json",
+      "sha256": "6c88cd8f7298c2263b449c75ef68ad7007cb44cbe3d29f562f78025d12f89575"
+    },
+    "maintenanceWindowAttestation": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\maintenance_window_attestation.json",
+      "sha256": "2c7fc79608aec4b541a34d5d5cb798406358573e5b7321eaabaf7ab87b9c0559"
+    },
+    "stoppedProcessList": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\stopped_process_list.json",
+      "sha256": "1b46e3a14c85eccfafe3ec581b4c5e5906dd15ab718f46229853cc28664d8da7"
+    },
+    "twoProcessWriterRehearsal": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\two_process_writer_rehearsal.json",
+      "sha256": "72d368ec786d0cbc1c7518006c0e70845737e35bcc6a443946248f5da42b559a"
+    },
+    "continuityProcedure": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\continuity_procedure.json",
+      "sha256": "2f9209cdbe419fc24bc7576228cafea3126c14719fe1ba19dec1194aca61355c"
+    },
+    "ownerDowntimeAcceptance": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\owner_downtime_acceptance.json",
+      "sha256": "6d002b34fe289368e0be0ce70021997211fe536083689568b395f7456c0def05"
+    },
+    "serialIntegrationLock": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\serial_integration_lock.json",
+      "sha256": "a821e0adcd22650abd375b11ab3328bd2a376d91b49090b9caa42c50ed0511d2"
+    },
+    "ownerReadRetirementApproval": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\owner_read_retirement_approval.json",
+      "sha256": "99b4fb120e87cb4d4160f31a149a3367e6105fde3c5d0fd5968f3d555ca2283c"
+    },
+    "noSupportedConsumerEvidence": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\no_supported_consumer_evidence.json",
+      "sha256": "c5ebcd6816764c3ff4a5e11609a0be97b9c3ded3056a326d7b26fe60b7d9f813"
+    },
+    "auditExportArchive": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\audit_export_archive.json",
+      "sha256": "332272b25319cb777f0f7303485ef51c23086def32d68b188a266ad0e3a14a97"
+    },
+    "migrationReportArchive": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\migration_report_archive.json",
+      "sha256": "51d6592ccc851e59cdc8a2e5080fdf1f32bd292fb62808d2b6d2f48ad283750e"
+    },
+    "strictStaticGuardEvidence": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\strict_static_guard_evidence.json",
+      "sha256": "cefd87011688ae5c3792323eeccd8f00b8670f4152391836ad54e6dec3f17108"
+    },
+    "drillEvidenceBundle": {
+      "path": "C:\\KasirOps\\mrd-r3-qEiFdX\\exact-money\\Patrick\\artifacts-em10\\exact_money_drill_evidence_bundle.json",
+      "sha256": "7367a11cb93d8f32a0b20bbd872a391f777c088cea233b1624d0f695c3799b9a"
+    }
+  }
+}
+__MRD_EXIT=0

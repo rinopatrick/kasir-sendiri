@@ -1,0 +1,25 @@
+15-post-migration-smoke exit 1, expected 0; stderr=; stdout=continuity snapshot path probe length=210 probe=C:\KasirOps\mrd-r3-ACtd1X\exact-money\Patrick\scratch\drill-00000000-0000-0000-0000-000000000000\work-continuity\protected-backup\00000000-0000-0000-0000-000000000000\00000000-0000-0000-0000-000000000000.sqlite
+
+POST-MIGRATION SMOKE CHECK — sebelum traffic POS dibuka
+PASS | Integritas SQLite pasca-migrasi | integrity_check=ok; foreign_key_violations=0
+PASS | Schema final exact-money | PRAGMA user_version=905; target 905
+PASS | Marker retirement EM-10 | legacy compatibility retired dengan immutable report yang cocok
+PASS | Bentuk schema exact-only | semua kolom money exact-only ada; legacy mutable/staging/compatibility view sudah retired
+PASS | Report migration immutable | report em6/em7/em8/em10 ada, hash valid, rejected rows nol
+FAIL | Backup final pasca-migrasi | backup terakhir schema 25, bukan 905
+  TINDAKAN: Jangan release traffic; buat/verifikasi backup protected final melalui lane resmi.
+
+HASIL AKHIR: FAIL
+STOP. Jangan lanjutkan migration/release sebelum semua FAIL diperbaiki melalui lane sah.
+Evidence JSON ditulis: C:\KasirOps\mrd-r3-ACtd1X\exact-money\Patrick\post-migration-smoke-report.json
+__MRD_EXIT=1
+
+{
+  "status": "fail",
+  "evidencePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-migration-dryrun-r3-3e8e54f34c9947c3\\ops\\migration-runbook-dryrun-r3-2026-12\\migration-runbook-dryrun-r3-evidence.json",
+  "cleanup": {
+    "temporaryWorkRootRemoved": true,
+    "substDriveRemoved": true
+  }
+}
+harness exit=1

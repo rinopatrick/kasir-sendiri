@@ -1,0 +1,17 @@
+continuity snapshot path probe length=210 probe=C:\KasirOps\mrd-r3-qEiFdX\exact-money\Patrick\scratch\drill-00000000-0000-0000-0000-000000000000\work-continuity\protected-backup\00000000-0000-0000-0000-000000000000\00000000-0000-0000-0000-000000000000.sqlite
+
+PRE-FLIGHT MIGRATION OWNER — pemeriksaan sebelum window
+PASS | File database produksi | database ditemukan: C:\KasirOps\mrd-r3-qEiFdX\data\kasir.sqlite
+PASS | Integritas SQLite | integrity_check=ok; foreign_key_violations=0
+PASS | Integritas backup terakhir | backup 4996e7c7-7f87-4ac5-a910-8977bf07e90d sequence 1: hash payload, signature, inventory, dan catalog anchor valid
+PASS | Umur backup terakhir | backup dibuat 2026-12-16T12:23:58.264Z; umur 0.0 jam; batas 24.0 jam
+PASS | Ruang disk bebas | C:\KasirOps\mrd-r3-qEiFdX\data\kasir.sqlite: 119.8 GiB bebas | C:\KasirOps\mrd-r3-qEiFdX\exact-money\Patrick\backup: 119.8 GiB bebas | C:\KasirOps\mrd-r3-qEiFdX\exact-money\Patrick: 119.8 GiB bebas; minimum 5.0 GiB
+PASS | Inventaris proses writer | tidak ada writer POS/backup/restore/migration/scheduler yang terdeteksi dari 601 proses
+PASS | Kesiapan artifact migration | artifact root em6..em10 kosong/belum dibuat; evidence generator dapat menulis immutable artifact baru
+PASS | Adapter drill evidence | adapter ditemukan dan memuat runner drill lengkap: C:\KasirOps\mrd-r3-qEiFdX\exact-money\Patrick\exact-money-drill-adapter.mjs
+PASS | Input owner-approved EM-8 | policy mapping dan approval transition JSON array siap
+
+HASIL AKHIR: PASS
+Boleh lanjut hanya bila owner tetap memberi approval tertulis sesuai runbook.
+Evidence JSON ditulis: C:\KasirOps\mrd-r3-qEiFdX\exact-money\Patrick\preflight-report.json
+__MRD_EXIT=0

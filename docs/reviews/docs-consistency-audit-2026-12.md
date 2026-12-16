@@ -130,6 +130,8 @@ Hasil negative berikut penting agar scope tidak dibaca sebagai sampling kecil:
 
 ### F-06 — P1: audit drift sebelumnya memuat referensi ADR yang tidak ada dan meringkas decision yang tidak terbukti ada
 
+> **Disposition perbaikan 2026-12-16:** row audit drift sudah dikoreksi untuk menunjuk ADR 0018 yang benar-benar ada (`0018-backup-restore-gate-consolidation-brief.md`) sebagai decision-prep, dengan ADR 0019 sebagai owner-decision constraint current. Path hardware-binding di bawah adalah evidence historis atas citation yang salah, bukan path current.
+
 **Lokasi exact:**
 
 - `docs/reviews/docs-drift-audit-2026-12.md:111` menyebut `docs/decisions/0018-backup-hardware-binding-owner-decision.md` dan menilai dokumen itu `ACCURATE`.

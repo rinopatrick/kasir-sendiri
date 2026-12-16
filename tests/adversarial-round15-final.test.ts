@@ -69,7 +69,7 @@ function seedFinding(db: DatabaseSync, index: number, policyVersionId: number | 
   return Number(result.lastInsertRowid);
 }
 
-test('ADV-FRAUD-01/02: same-user amount splitting is caught, but cross-user splitting below per-actor floors evades AF-08', () => {
+test('ADV-FRAUD-01/02: same-user amount splitting is caught and cross-user splitting is correlated at location level', () => {
   const caught = openFraudDb();
   try {
     for (const day of [13, 21, 29]) addCashSession(caught, 'dina', day, -4000);
@@ -86,7 +86,19 @@ test('ADV-FRAUD-01/02: same-user amount splitting is caught, but cross-user spli
     const totalMinor = sessions.length * -4000 * 100;
     assert.ok(Math.abs(totalMinor) >= 1_000_000, 'colluding users moved more than the aggregate threshold');
     runFraudScan(evaded, { triggerType: 'historical', policy: fraudPolicy, now: '2026-01-31T23:00:00.000Z' });
-    assert.equal(af08Findings(evaded).length, 0, 'cross-user split evades actor-keyed stealth aggregation');
+    const findings = af08Findings(evaded);
+    assert.ok(findings.length > 0, 'cross-user split must be detected by location-level stealth aggregation');
+    const locationFinding = findings.find((row) => row.scope_actor_user_id === null);
+    assert.ok(locationFinding, 'aggregate finding must be actorless at scope so it cannot be split across users');
+    assert.equal(Number(locationFinding.scope_location_id), 1, 'aggregate finding is keyed to the shared location');
+    assert.equal(Number(locationFinding.observed_money_minor), 1_200_000, 'observed aggregate combines all colluding actors');
+    assert.equal(Number(locationFinding.threshold_money_minor), 1_000_000, 'threshold is the cumulative signed floor');
+    const attributed = evaded.prepare(
+      `SELECT DISTINCT cs.cashier_id AS actor FROM fraud_finding_sources ffs
+       JOIN cash_sessions cs ON cs.id = ffs.source_id
+       WHERE ffs.finding_id = ? AND ffs.source_type = 'cash_session'`,
+    ).all(Number(locationFinding.id)).map((row) => (row as Row).actor).sort();
+    assert.deepEqual(attributed, ['dina-a', 'dina-b', 'dina-c'], 'contributing actors remain attributed as evidence');
   } finally {
     evaded.close();
   }

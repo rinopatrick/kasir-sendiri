@@ -86,6 +86,8 @@ Hasil negative berikut penting agar scope tidak dibaca sebagai sampling kecil:
 
 ### F-03 — P1: collision nomor ADR 0023 membuat referensi keputusan ambiguous
 
+> **Disposition perbaikan 2026-12-16:** collision ini sudah diselesaikan dengan renumber ADR backup retention ke `docs/decisions/0028-backup-protected-retention-rotation.md`; ADR POS cart draft tetap canonical `0023`. Path `0023-backup-protected-retention-rotation.md` di bawah adalah evidence historis saat audit ditulis, bukan path current.
+
 **Lokasi exact:**
 
 - `docs/decisions/0023-backup-protected-retention-rotation.md:1` adalah ADR 0023 untuk retention backup.

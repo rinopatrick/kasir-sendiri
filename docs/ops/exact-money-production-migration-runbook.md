@@ -607,7 +607,7 @@ Boundary kejujuran tetap sama: trigger SQLite lokal dan report hash adalah coher
 
 ### 8.5 Backup retention control plane — revalidation sebelum prune
 
-Retention protected backup memakai control plane `node src/backup/cli.ts retention`; plaintext copy lane tetap retired. Policy implementasi pada frozen HEAD adalah union count-based **7 daily + 4 weekly + 12 monthly** dengan coverage interval 48 jam sebagai floor operasional (`docs/decisions/0023-backup-protected-retention-rotation.md`). Control plane tidak pernah prune hanya karena row plan lama mengatakan eligible.
+Retention protected backup memakai control plane `node src/backup/cli.ts retention`; plaintext copy lane tetap retired. Policy implementasi pada frozen HEAD adalah union count-based **7 daily + 4 weekly + 12 monthly** dengan coverage interval 48 jam sebagai floor operasional (`docs/decisions/0028-backup-protected-retention-rotation.md`). Control plane tidak pernah prune hanya karena row plan lama mengatakan eligible.
 
 Urutan yang wajib dipahami operator:
 

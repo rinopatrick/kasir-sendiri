@@ -502,7 +502,7 @@ Dokumen ini sengaja tidak mengulang audit sebagai klaim current tanpa verifikasi
 - `scripts/ops/usb-rotate.ts` — copy protected package ke USB dengan staging, fsync, receipt checksum, dan verifikasi ulang; menolak plaintext `.sqlite` dan external-byte coverage yang belum portable.
 - `scripts/ops/power-loss-drill.ts` — dua fase `prepare`/`verify` untuk power-loss hardware drill pada database drill terpisah.
 - `src/backup/restore-drill.ts` — protected restore drill scratch-only, termasuk negative tamper case dan boundary `productionActivationAttempted=false`/`productionDataTouched=false`.
-- `src/backup/retention-policy.ts` dan `docs/decisions/0023-backup-protected-retention-rotation.md` — policy 7 daily + 4 weekly + 12 monthly serta revalidation sebelum prune.
+- `src/backup/retention-policy.ts` dan `docs/decisions/0028-backup-protected-retention-rotation.md` — policy 7 daily + 4 weekly + 12 monthly serta revalidation sebelum prune.
 - `docs/decisions/0013-backup-restore-owner-decisions.md` — cadence owner untuk verification harian, restore-file drill mingguan, dan target guided restore non-produksi bulanan/quarterly; bagian guided restore tetap dicatat sebagai gap pada HEAD.
 - `docs/decisions/0019-backup-restore-owner-decisions-consolidated.md` — media floor owner: disk internal, rotasi minimal dua USB khusus, dan copy offline/offsite; RPO copy offline/offsite maksimal 24 jam/close-of-business.
 - `docs/runbooks/backup-key-custody.md` — satu-satunya referensi untuk recovery key, signing key, custody copies, rotation, retirement, compromise, dan owner death/unavailability.

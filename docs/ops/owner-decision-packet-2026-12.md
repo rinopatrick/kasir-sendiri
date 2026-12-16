@@ -62,7 +62,7 @@ Tanpa keputusan ini, gate owner di runbook section 10 tidak bisa PASS.
 
 Mitigasi yang sudah masuk (OPEN-5 CLOSED): draft v2 envelope integrity-tagged scope-bound, payload minimized (unitPriceMinor tidak lagi disimpan), auto-clear saat logout/abandon, foreign-modified draft ditolak fail-closed.
 
-**Residual risk yang TIDAK bisa dihilangkan** (dokumentasi jujur di docs/decisions/0023): same-origin JS berbahaya tetap bisa membaca localStorage — tidak ada enkripsi client-side yang menyelesaikan ini tanpa key management eksternal. Yang realistis sudah dimitigasi: casual snooping, tampering/foreign-restore, data tertinggal setelah logout.
+**Residual risk yang TIDAK bisa dihilangkan** (dokumentasi jujur di docs/decisions/0023-pos-cart-draft-recovery-scoping.md): same-origin JS berbahaya tetap bisa membaca localStorage — tidak ada enkripsi client-side yang menyelesaikan ini tanpa key management eksternal. Yang realistis sudah dimitigasi: casual snooping, tampering/foreign-restore, data tertinggal setelah logout.
 
 **Keputusan owner:** terima residual risk ini secara tertulis (rekomendasi agent: proporsional untuk POS lokal) atau tolak fitur draft-recovery sama sekali.
 

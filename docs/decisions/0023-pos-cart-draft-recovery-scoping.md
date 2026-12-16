@@ -2,6 +2,8 @@
 
 Tanggal: 2026-12-15
 
+Catatan numbering: ADR ini adalah canonical `0023`. Collision numbering yang sempat ada dengan ADR backup retention diselesaikan dengan renumber ADR backup retention menjadi `docs/decisions/0028-backup-protected-retention-rotation.md`.
+
 ## Konteks
 
 Audit `docs/reviews/pos-disconnect-resilience-2026-12.md` membuktikan cart kasir dan idempotency key sale hanya hidup di memori React. Refresh/crash/listrik kedip menghilangkan draft; pada submit-in-flight ambiguity kasir dapat input ulang manual dan berisiko membuat sale duplikat. Mesin kasir toko dapat dipakai bergantian oleh beberapa user, sementara cash session adalah shift operasional yang otoritatif di server.

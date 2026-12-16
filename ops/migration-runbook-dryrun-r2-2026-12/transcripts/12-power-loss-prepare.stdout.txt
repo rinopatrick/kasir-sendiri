@@ -1,0 +1,18 @@
+DRILL POWER-LOSS HARDWARE NYATA
+Workdir: C:\Temp\kasir-mrd-rXxP32\ops\exact-money\Patrick\power-loss-hardware-drill
+Database drill: C:\Temp\kasir-mrd-rXxP32\ops\exact-money\Patrick\power-loss-hardware-drill\power-loss.sqlite
+Writer burst PID: 47884
+
+Langkah owner:
+1. Pastikan ini mesin POS nyata pada maintenance window dan bukan database produksi.
+2. Writer burst sudah dikonfirmasi berada di batch in-flight sebelum prepare PASS; tidak ada output tambahan yang perlu ditunggu.
+3. Cabut listrik di input UPS secara fisik. Jangan shutdown rapi.
+4. Pulihkan listrik, boot mesin, dan catat jam cabut/pulih, model UPS, umur baterai, dan saksi.
+5. Jalankan script ini dengan subcommand verify pada workdir yang sama.
+
+Batas bukti: process kill/software simulation bukan bukti otomatis kesiapan hardware. PASS hanya attestation owner setelah integrity, atomicity, dan smoke test pass.
+
+PASS | writer in-flight terkonfirmasi | batch partial sedang terbuka di database drill terpisah.
+PASS | persiapan drill selesai | writer burst sudah dimulai di database drill terpisah.
+JANGAN jalankan verify sebelum mesin benar-benar kehilangan listrik dan boot ulang.
+__MRD_EXIT=0

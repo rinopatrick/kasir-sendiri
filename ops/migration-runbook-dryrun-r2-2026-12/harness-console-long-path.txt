@@ -1,0 +1,53 @@
+14-exact-money-literal-chain exit null, expected 0; stderr=exact-money operator entrypoint failed: drill artifact command failed: 
+evidence em9 failed with exit code 1
+At C:\Users\patri\.t3\worktrees\kasir-sendiri\x-migration-dryrun-r2-c7a1900aa8d1d4d5\ops\migration-runbook-dryrun-r2-20
+26-12\transcripts\14-exact-money-literal-chain.ps1:29 char:30
++ ... CODE -ne 0) { throw "$StepName failed with exit code $LASTEXITCODE" }
++                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : OperationStopped: (evidence em9 failed with exit code 1:String) [], RuntimeException
+    + FullyQualifiedErrorId : evidence em9 failed with exit code 1
+ 
+; stdout=52ad404274b8"
+    },
+    "ownerDowntimeAcceptance": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-8l2ZSL\\ops\\exact-money\\Patrick\\artifacts-em8\\owner_downtime_acceptance.json",
+      "sha256": "86b4a64d62a44e2f614f2d6ef59a9723251f6bb6f1b31d666d69c8e815c76dd7"
+    },
+    "serialIntegrationLock": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-8l2ZSL\\ops\\exact-money\\Patrick\\artifacts-em8\\serial_integration_lock.json",
+      "sha256": "0d3b58c1f7e7e006cf768a36d7289befddb7c9f624185934e09692d811d71647"
+    },
+    "activePolicyRulesExport": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-8l2ZSL\\ops\\exact-money\\Patrick\\artifacts-em8\\active_policy_rules_export.json",
+      "sha256": "599b7f7653210b4029297250e4dc6e7c6d661bce46262c51fe979c55467b3c55"
+    },
+    "pendingApprovalsExport": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-8l2ZSL\\ops\\exact-money\\Patrick\\artifacts-em8\\pending_approvals_export.json",
+      "sha256": "005b110df6188444e587c973aa5a71cc882482808bd59b12eac2fa15f94b6d96"
+    },
+    "customerCreditExportReview": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-8l2ZSL\\ops\\exact-money\\Patrick\\artifacts-em8\\customer_credit_export_review.json",
+      "sha256": "b273ba05e8412c738995eea69d9c8893bdd97d42f110c6beeb7add37f22564c9"
+    },
+    "customerCreditDigitPreservationCertification": {
+      "path": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-8l2ZSL\\ops\\exact-money\\Patrick\\artifacts-em8\\customer_credit_digit_preservation_certification.json",
+      "sha256": "f9957d9312aa122e1f366466b7f9e18d9b35cdd13bdd0632b378fc834f601066"
+    }
+  }
+}
+{
+  "status": "pass",
+  "schemaVersion": 904,
+  "step": "em9-control-ddl",
+  "actor": "em0-owner",
+  "controlState": "em9-dormant-created"
+}
+
+{
+  "status": "fail",
+  "evidencePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-migration-dryrun-r2-c7a1900aa8d1d4d5\\ops\\migration-runbook-dryrun-r2-2026-12\\migration-runbook-dryrun-evidence.json",
+  "cleanup": {
+    "temporaryWorkRootRemoved": true,
+    "substDriveRemoved": true
+  }
+}

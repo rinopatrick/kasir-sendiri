@@ -1,0 +1,19 @@
+[
+  {
+    "id": "em0-auth-rule-approval",
+    "limit_value": "1000000"
+  },
+  {
+    "id": "em0-auth-rule-deny",
+    "limit_value": "5000000"
+  }
+]
+[
+  {
+    "id": "em0-approval-pending",
+    "action_type": "sale.discount",
+    "status": "pending",
+    "payload_snapshot_json": "{\"fixture\":\"em0\"}"
+  }
+]
+__MRD_EXIT=0

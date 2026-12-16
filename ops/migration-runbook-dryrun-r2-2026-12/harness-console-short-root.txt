@@ -1,0 +1,10 @@
+14-exact-money-literal-chain PowerShell spawn failed: spawnSync powershell ETIMEDOUT
+{
+  "status": "fail",
+  "evidencePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-migration-dryrun-r2-c7a1900aa8d1d4d5\\ops\\migration-runbook-dryrun-r2-2026-12\\migration-runbook-dryrun-evidence.json",
+  "cleanup": {
+    "temporaryWorkRootRemoved": false,
+    "substDriveRemoved": true,
+    "error": "EPERM, Permission denied: 'C:\\Temp\\kasir-mrd-rXxP32'"
+  }
+}

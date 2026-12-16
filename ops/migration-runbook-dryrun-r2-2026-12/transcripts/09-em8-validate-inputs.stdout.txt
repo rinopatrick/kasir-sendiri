@@ -1,0 +1,3 @@
+C:\Temp\kasir-mrd-rXxP32\ops\exact-money\Patrick\em8-policy-mappings.json: JSON array entries=2
+C:\Temp\kasir-mrd-rXxP32\ops\exact-money\Patrick\em8-approval-transitions.json: JSON array entries=1
+__MRD_EXIT=0

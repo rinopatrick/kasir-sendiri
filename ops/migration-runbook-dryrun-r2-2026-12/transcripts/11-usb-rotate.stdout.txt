@@ -1,0 +1,13 @@
+
+ROTASI USB BACKUP PROTECTED
+PASS | backup terbaru disalin | 83e3ffb5-891a-44a1-8822-03bac6ca234c
+PASS | lokasi paket USB | E:\KasirProtectedBackup\kasir-backups\83e3ffb5-891a-44a1-8822-03bac6ca234c
+PASS | receipt checksum | E:\KasirProtectedBackup\kasir-backups\83e3ffb5-891a-44a1-8822-03bac6ca234c.rotation-receipt.json
+PASS | 83e3ffb5-891a-44a1-8822-03bac6ca234c.ksbrpkg | 1762278 bytes | sha256 7091a5562b039deb77d1f55c9db0f89d569fcff5c5ed4abf709a5e74bc9863a4
+PASS | 83e3ffb5-891a-44a1-8822-03bac6ca234c.manifest.v2.json | 1123 bytes | sha256 a65d03543fb0ada4b2d873669274cc520879e39b975fd3d347bb9ae0ac84e56b
+PASS | 83e3ffb5-891a-44a1-8822-03bac6ca234c.sig | 88 bytes | sha256 bd560d4ecad4d6a407c574ef2a2bc8afc092b705a125750ca4557723112bbb23
+PASS | verifikasi ulang checksum USB | manifest=true payload=true signature=true
+
+BATAS AMAN: tidak ada snapshot .sqlite plaintext yang disalin. Jangan copy file database manual ke USB.
+Evidence JSON ditulis: C:\Temp\kasir-mrd-rXxP32\ops\exact-money\Patrick\usb-rotation-report.json
+__MRD_EXIT=0

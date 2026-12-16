@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "lane": "migration-dryrun-r2",
+  "generatedAt": "2026-12-16T11:41:00.454580Z",
+  "question": "UNRESOLVED-EM9-DRILL-CHAIN-FAILURE environmental interference or real runbook/implementation problem",
+  "isolatedLongPathRun": {
+    "evidence": "ops/migration-runbook-dryrun-r2-2026-12/migration-runbook-dryrun-evidence-long-path.json",
+    "status": "fail",
+    "failedStep": "14-exact-money-literal-chain at evidence em9",
+    "stderr": "exact-money operator entrypoint failed: drill artifact command failed: <empty>",
+    "restoreDrillArtifact": {
+      "path": "ops/migration-runbook-dryrun-r2-2026-12/live-drill-artifacts/drill-4fcc3177-731d-42e4-993f-0576324139ec-restore.evidence.json",
+      "sha256": "20be9e0fd198e3fe544d10f49f7a85b891ad9589f42f0f20704a8782312bfad0",
+      "status": "pass"
+    },
+    "powerLossDrillArtifact": {
+      "path": "ops/migration-runbook-dryrun-r2-2026-12/live-drill-artifacts/drill-4fcc3177-731d-42e4-993f-0576324139ec-power-loss.evidence.json",
+      "sha256": "b9934ec4f96106b29581fe131b24b992fa4b2018a732f041151a21908e026675",
+      "status": "pass"
+    },
+    "continuityArtifact": "missing because adapter stops after continuity nonzero exit",
+    "estimatedContinuitySnapshotPathLength": 260,
+    "estimatedContinuitySnapshotPath": "C:/Users/patri/AppData/Local/Temp/kasir-migration-runbook-dryrun-8l2ZSL/ops/exact-money/Patrick/scratch/drill-4fcc3177-731d-42e4-993f-0576324139ec/work-continuity/protected-backup/<internal-drill-installation-uuid>/8b719bc0-3f7c-463f-9adb-b50cbd711090.sqlite (260 chars in controlled reproduction; backup uuid differs per run)"
+  },
+  "controlledContinuityExperiments": {
+    "longWorkdir": {
+      "artifact": "ops/migration-runbook-dryrun-r2-2026-12/drill-diagnostic/continuity.evidence.json",
+      "status": "error",
+      "errorMessage": "unable to open database file",
+      "errorTop": "Error: unable to open database file",
+      "estimatedSnapshotPathLength": 252
+    },
+    "shortWorkdir": {
+      "artifact": "ops/migration-runbook-dryrun-r2-2026-12/drill-diagnostic/continuity-short.evidence.json",
+      "status": "pass",
+      "snapshotPathLengthObserved": 114
+    },
+    "chainShapedWorkdir": {
+      "artifact": "ops/migration-runbook-dryrun-r2-2026-12/drill-diagnostic/continuity-chain-shaped-path.evidence.json",
+      "status": "error",
+      "errorMessage": "unable to open database: C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-8l2ZSL\\ops\\exact-money\\Patrick\\scratch\\drill-4fcc3177-731d-42e4-993f-0576324139ec\\work-continuity\\protected-backup\\6d5fd754-beb6-4913-8fa3-6d0d9781bbdd\\8b719bc0-3f7c-463f-9adb-b50cbd711090.sqlite",
+      "observedSnapshotPathLength": 260,
+      "exitCode": 1,
+      "interpretation": "exact chain-shaped scratch path reproduces the continuity failure deterministically"
+    }
+  },
+  "vacuumPathProbe": {
+    "script": "ops/migration-runbook-dryrun-r2-2026-12/drill-diagnostic/vacuum-path-threshold.mjs",
+    "result": "VACUUM INTO passes through actual path length 250 and fails at actual path length 252 with \"unable to open database file\" on this Windows host"
+  },
+  "interimConclusion": "superseded by finalConclusion: controlled reproduction later measured the exact chain-shaped continuity snapshot path at 260 chars; the short-root follow-up remained inconclusive and is not required for the interference/root-cause decision because the isolated long-path chain reproduction plus controlled continuity experiments already establish a real operational blocker.",
+  "shortRootFollowup": {
+    "evidence": "ops/migration-runbook-dryrun-r2-2026-12/migration-runbook-dryrun-evidence-short-root-timeout.json",
+    "status": "fail",
+    "error": "14-exact-money-literal-chain PowerShell spawn failed: spawnSync powershell ETIMEDOUT",
+    "interpretation": "inconclusive harness timeout before the first evidence slice completed; it neither reproduces the EM-9 drill failure nor proves a short-path full-chain pass. No product-level error was emitted before the harness timeout.",
+    "cleanup": {
+      "temporaryWorkRootRemoved": false,
+      "substDriveRemoved": true,
+      "error": "EPERM, Permission denied: 'C:\\Temp\\kasir-mrd-rXxP32'"
+    }
+  },
+  "finalConclusion": "UNRESOLVED-EM9-DRILL-CHAIN-FAILURE is reproducible in an isolated clean lane and therefore is not explained by concurrent-lane interference. The isolated failure is continuity-drill protected-backup snapshot path-length sensitivity: restore and power-loss pass, continuity is the next drill and fails before producing its artifact; controlled long-path continuity fails with SQLite \"unable to open database file\", controlled short-path continuity passes, and a minimal VACUUM INTO probe passes at path length 250 but fails at 252 on this Windows host. Because the runbook accepts operator-chosen absolute ops/scratch paths but neither constrains nor preflight-checks their length, and the adapter surfaces an empty stderr, this remains a real operational/production readiness blocker until implementation or runbook/preflight is corrected. The documented short D:\\KasirOps shape is likely below the threshold, but the r1/r2 failure is not environmental interference.",
+  "evidenceHashes": {
+    "migration-runbook-dryrun-evidence-long-path.json": "3c3fd3fd3fe3d4d3001f7c918aef9639cfe196a05be802186b3875cda596e454",
+    "migration-runbook-dryrun-evidence-short-root-timeout.json": "39de0da7954da8a2e8da8484b28a9bb87d4bea1658f857e5e8609b687ee50d60",
+    "continuity.evidence.json": "4d6446273add2aa65195071b13484fd16cd022e31a59068fc62170c4fda0988e",
+    "continuity-short.evidence.json": "d62cd13fe3e45c5612b33c005550064c34037f5802ffe7c021bb4dff740d0151",
+    "vacuum-path-threshold.mjs": "439134b9b069994bed94cbac709bdee56265e7e2ffa14ff6d7ecfdd5581a9452",
+    "continuity-chain-shaped-path.evidence.json": "ad384847cb1ea4a82537f3d548bc1b90f5dfa128370baab0c7e432d773ea4276"
+  }
+}

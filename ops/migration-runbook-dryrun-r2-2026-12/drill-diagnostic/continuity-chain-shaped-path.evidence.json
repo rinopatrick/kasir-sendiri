@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "drill": "continuity",
+  "status": "error",
+  "generatedAt": "2026-12-16T11:32:57.017Z",
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "appVersion": "0.1.0",
+    "reproducibleCommand": "node scripts/drill/run-drills.ts --drill continuity --work-dir <work> --artifact <artifact>"
+  },
+  "productionActivationAttempted": false,
+  "productionDataTouched": false,
+  "migrationBinding": {
+    "installationId": "mrd-installation-afd423c6-deaa-465d-acec-aacd7231d2af",
+    "schemaVersion": 904,
+    "appVersion": "0.1.0",
+    "backupId": "4fcc3177-731d-42e4-993f-0576324139ec",
+    "executionWindow": {
+      "id": "MW-DRYRUN-20261216101019",
+      "startedAt": "2026-12-16T10:08:19.000Z",
+      "endsAt": "2026-12-16T18:10:19.000Z"
+    }
+  },
+  "evidence": {
+    "errorMessage": "unable to open database: C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-8l2ZSL\\ops\\exact-money\\Patrick\\scratch\\drill-4fcc3177-731d-42e4-993f-0576324139ec\\work-continuity\\protected-backup\\6d5fd754-beb6-4913-8fa3-6d0d9781bbdd\\8b719bc0-3f7c-463f-9adb-b50cbd711090.sqlite",
+    "errorStack": "Error: unable to open database: C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-migration-runbook-dryrun-8l2ZSL\\ops\\exact-money\\Patrick\\scratch\\drill-4fcc3177-731d-42e4-993f-0576324139ec\\work-continuity\\protected-backup\\6d5fd754-beb6-4913-8fa3-6d0d9781bbdd\\8b719bc0-3f7c-463f-9adb-b50cbd711090.sqlite\n    at createSqliteSnapshotFile (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-migration-dryrun-r2-c7a1900aa8d1d4d5/src/backup/service.ts:93:8)\n    at createProtectedBackup (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-migration-dryrun-r2-c7a1900aa8d1d4d5/src/backup/protected-service.ts:291:23)\n    at makeProtectedBackupControlFixture (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-migration-dryrun-r2-c7a1900aa8d1d4d5/scripts/drill/run-drills.ts:645:18)\n    at runContinuity (file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-migration-dryrun-r2-c7a1900aa8d1d4d5/scripts/drill/run-drills.ts:680:28)\n    at file:///C:/Users/patri/.t3/worktrees/kasir-sendiri/x-migration-dryrun-r2-c7a1900aa8d1d4d5/scripts/drill/run-drills.ts:960:61\n    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)\n    at async node:internal/modules/esm/loader:650:26\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5)",
+    "evidenceHonesty": "The drill failed before its normal evidence pass/fail artifact could be produced; this error artifact is deliberately structured rather than silent."
+  },
+  "manualOwnerChecklist": []
+}

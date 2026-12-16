@@ -1,0 +1,10 @@
+Verify log preservation note (r2 lane)
+
+The r1 review references npm-run-verify.log, npm-test.log, and npm-run-verify-final.log. Those files were untracked and are excluded by the repository *.log ignore rule, so their raw bytes are not present in the committed r1 evidence and are not recoverable from this r2 worktree.
+
+Committed facts preserved from docs/reviews/migration-runbook-dryrun-2026-12.md:
+- initial independent npm run verify: exit 0; typecheck PASS; exact-money static guard PASS; 1870/1870 tests PASS.
+- npm test evidence was reported as part of the same repo verification surface; no failing test count was reported.
+- final lane npm run verify: exit 0; typecheck PASS; exact-money static guard PASS; 1870/1870 tests PASS.
+
+Machine-readable cross-check: ops/migration-runbook-dryrun-2026-12/migration-runbook-dryrun-evidence.json does not contain a repo-verify probe because the final harness run appears to have used MRD_SKIP_REPO_PROOFS=1 after independent verification. Therefore this file intentionally preserves a review summary, not fabricated raw log content.

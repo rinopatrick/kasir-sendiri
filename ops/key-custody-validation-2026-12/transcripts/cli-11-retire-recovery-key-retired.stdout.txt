@@ -1,0 +1,5 @@
+v26.12.1
+<redacted-validation-password>
+<redacted-validation-device-secret>
+{"retiredRecoveryKeyEpoch":{"id":"bke_de3861f5-bce3-4188-9162-6bdc323c3b26","keyKind":"recovery","publicKeyFingerprint":"707e6b878b478c17d729bebec997326b14e72baea6f37faee70d57c1e7a19bf7","status":"retired"},"operationalStatus":{"posture":"fail_closed_local_only","productionRestoreActive":false,"plaintextExportOffDeviceActive":false,"networkBackupActive":false,"catalogTrustPosture":"owner_attested_not_technically_enforced","openOwnerGates":["G1","G2","G4","G5","G6","G8","G13","G16","G18"]}}
+__KC_EXIT=0

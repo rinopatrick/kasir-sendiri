@@ -70,7 +70,7 @@ function writeDeniedAudit(db: DatabaseSync, actor: ActorContext, action: string,
   });
 }
 
-function assertOwnerActor(db: DatabaseSync, actor: ActorContext, action: string): void {
+export function assertOwnerActor(db: DatabaseSync, actor: ActorContext, action: string): void {
   const serviceActor = (actor as ActorContext & { serviceActorId?: unknown }).serviceActorId;
   if (serviceActor !== undefined || actor.isRemote || !hasOwnerRole(db, actor)) {
     const reason = 'backup public-key custody operations are owner-only, local, and unavailable to service actors';

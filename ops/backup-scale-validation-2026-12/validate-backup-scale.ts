@@ -184,19 +184,22 @@ function childPidLockProbe(): void {
     interpretation: 'canonical exact-money operator lock acquisition fails closed by throwing before database access; no pid-file restore implementation or process.pid assignment/self-kill path was reached' });
 }
 function childStaticScan(): void {
-  const files = ['src/backup/service.ts', 'src/backup/restore-drill.ts', 'src/db/exact-money-operator-entrypoint.ts', 'scripts/ops/lib/backup-copy.ts', 'scripts/ops/lib/backup-integrity.ts'];
-  const patterns = [/process\.pid\s*=/, /process\.kill\s*\(\s*process\.pid/, /kill\s*\(\s*process\.pid/, /pidfile|pid_file|\.pid\b/i];
-  const matches: unknown[] = [];
+  const files = ['src/backup/service.ts', 'src/backup/protected-service.ts', 'src/backup/restore-drill.ts', 'src/db/exact-money-operator-entrypoint.ts', 'scripts/ops/lib/backup-copy.ts', 'scripts/ops/lib/backup-integrity.ts'];
+  const dangerousPatterns = [/process\.pid\s*=/, /process\.kill\s*\(\s*process\.pid/, /kill\s*\(\s*process\.pid/];
+  const pidReferencePattern = /pidfile|pid_file|\.pid\b/i;
+  const pidReferences: unknown[] = [];
+  const dangerousMatches: unknown[] = [];
   for (const file of files) {
     readFileSync(join(repoRoot, file), 'utf8').split(/\r?\n/).forEach((line, index) => {
-      if (patterns.some((pattern) => pattern.test(line))) matches.push({ file, line: index + 1, text: line.trim() });
+      if (dangerousPatterns.some((pattern) => pattern.test(line))) dangerousMatches.push({ file, line: index + 1, text: line.trim() });
+      if (pidReferencePattern.test(line)) pidReferences.push({ file, line: index + 1, text: line.trim() });
     });
   }
-  writeOut('static-scan', { pidAssignmentOrSelfKillMatches: matches, scanPatterns: patterns.map(String), restoreLines: {
+  writeOut('static-scan', { dangerousPidControlMatches: dangerousMatches, pidReferenceMatches: pidReferences, scanPatterns: [...dangerousPatterns, pidReferencePattern].map(String), restoreLines: {
     protectedScratchWrite: 'src/backup/restore-drill.ts:184-196', protectedScratchCleanup: 'src/backup/restore-drill.ts:126',
-    legacyScratchWrite: 'src/backup/service.ts:299-343', legacyScratchCleanup: 'src/backup/service.ts:342-344',
-    exactLockWrite: 'src/db/exact-money-operator-entrypoint.ts:428-431', exactLockArtifact: 'src/db/exact-money-operator-entrypoint.ts:559-562',
-    fullFileReads: ['src/backup/service.ts:521-526', 'src/backup/protected-service.ts:980-982', 'scripts/ops/lib/backup-copy.ts:71-73', 'scripts/ops/lib/backup-copy.ts:164-172'],
+    legacyScratchWrite: 'src/backup/service.ts:300-311', legacyScratchCleanup: 'src/backup/service.ts:339-340',
+    exactLockWrite: 'src/db/exact-money-operator-entrypoint.ts:299-308', exactLockProcessArtifact: 'src/db/exact-money-operator-entrypoint.ts:437-438', exactLockCleanup: 'src/db/exact-money-operator-entrypoint.ts:546',
+    fullFileReads: ['src/backup/service.ts:90-95', 'src/backup/protected-service.ts:291-307', 'src/backup/protected-service.ts:980-982', 'src/backup/restore-drill.ts:187', 'scripts/ops/lib/backup-copy.ts:71-73', 'scripts/ops/lib/backup-copy.ts:164-172', 'scripts/ops/lib/backup-integrity.ts:31'],
   } });
 }
 function runChild(op: string): void {

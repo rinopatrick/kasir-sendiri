@@ -159,6 +159,18 @@ def main():
         fitted['stepStatuses'] = statuses
         fitted['observedScaleCount'] = len(xs)
         metrics[key] = fitted
+    derived = {'method': 'evidence floor = 5 x one measured EM6 evidence slice + fixed quiet floor; excludes positive drill overhead in EM9/EM10 and all migration/backup work, so it is a lower bound rather than a completion estimate', 'scenarios': {}}
+    evmodels = metrics.get('evidence-em6-scale-dependent-real-work', {}).get('models', {})
+    em6models = metrics.get('em6-exact-money-conversion', {}).get('models', {})
+    for name, model in evmodels.items():
+        evidence_floor = 5*model['targetMs'] + 5*120_000
+        row = {
+            'oneEvidenceSliceTargetMinutes': model['targetMs']/60000,
+            'evidenceFiveSlicesPlusQuietLowerBoundMinutes': evidence_floor/60000,
+        }
+        if name in em6models:
+            row['plusEm6TimeToFailureLowerBoundMinutes'] = (evidence_floor + em6models[name]['targetMs'])/60000
+        derived['scenarios'][name] = row
     out = {
         'analysisFormatVersion': 1,
         'lane': 'migration-scaling-curve-2026-12',
@@ -167,6 +179,7 @@ def main():
         'fixedQuietFloorMs': 5*120_000,
         'statisticalCaveat': 'Only three primary scale points are required/available. Mean-confidence intervals with residual df=1 are extremely wide and the data cannot conclusively distinguish linear from power-law scaling; report model envelopes rather than a single false-precision estimate.',
         'metrics': metrics,
+        'derivedWindowLowerBounds': derived,
     }
     path = os.path.join(ROOT, 'scaling-analysis.json')
     with open(path, 'w', encoding='utf-8') as f:

@@ -1,162 +1,137 @@
 # Lane 19 — Federated Exact Reporting Bridge WS-03e
 
-Kamu lane implementasi `post-migration-19-federated-reporting-bridge` untuk repo `kasir-sendiri`. Walaupun berada di folder `post-migration/`, lane ini adalah **WS-03e pre-migration blocker P0** untuk archive-cutoff. Tugasmu mengimplementasikan desain authoritative `docs/ops/federated-reporting-bridge-design-2026-12.md` sehingga laporan lintas archive/exact tetap exact, ber-provenance, performant pada data 10 tahun, dan fail-closed bila archive/projection/boundary belum sealed.
+Kamu lane implementasi `post-migration-19-federated-reporting-bridge` untuk repo `kasir-sendiri`. Walaupun berada di folder `post-migration/`, lane ini adalah **WS-03e pre-migration blocker P0** untuk archive-cutoff. Tugasmu mengimplementasikan kontrak authoritative R3 `docs/ops/federated-reporting-bridge-design-2026-12.md` sehingga laporan lintas archive/exact exact, ber-provenance, performant pada data 10 tahun, dan fail-closed bila boundary/copy/projection/audit evidence belum sah.
 
-Prompt ini adalah dispatch fokus WS-03e. Ia tidak menghapus parent `lane-prompts/post-migration/19-cutoff-security-implementation.md`, yang tetap mencakup closure R21 menyeluruh. Nomor file mengikuti instruksi owner; jangan merenumber sendiri.
+Prompt ini adalah dispatch fokus WS-03e. Ia tidak menghapus parent `lane-prompts/post-migration/19-cutoff-security-implementation.md`. Nomor file mengikuti instruksi owner; jangan merenumber sendiri.
 
 ## PRECONDITION KERAS
 
-1. **Owner gate dulu.** Lane ini hanya boleh mulai setelah Patrick eksplisit membuka freeze implementation untuk WS-03e dan menyatakan sequencing terhadap WS-03a–WS-03d serta parent cutoff-security lane. Jika freeze masih aktif atau sequencing belum jelas, STOP; jangan mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
-2. Wajib sebelum apa pun: jalankan `git remote -v` dan pastikan mengarah `rinopatrick/kasir-sendiri`. Jika bukan, STOP dan laporkan mismatch.
-3. Baca `AGENTS.md`. Invoke skill lifecycle yang relevan. Implementation wajib TDD red-green-refactor dan serial: maksimal satu writing implementation context; tidak ada parallel write subagent. Review/research subagent hanya read-only bila Patrick mengizinkan.
-4. Baca lengkap sebelum coding:
-   - `docs/ops/federated-reporting-bridge-design-2026-12.md` — source of truth lane ini;
-   - `docs/ops/cutoff-security-hardening-2026-12.md` khususnya R21-01..R21-06;
-   - `docs/ops/archive-cutoff-migration-design-2026-12.md` bagian reporting/export/evidence chain;
-   - `docs/ops/cutoff-window-analysis-2026-12.md` khususnya piutang, reporting, opname, dan measurement wajib;
-   - `docs/ops/pre-migration-program-r2-2026-12.md` khususnya WS-03e dan dependency WS-01/WS-02/WS-04;
-   - `docs/reviews/migration-scaling-curve-2026-12.md` dan `docs/reviews/scale-revalidation-2026-12.md` untuk batas memory/index/performance;
-   - `docs/decisions/0021-exact-money-evidence-signing-boundary.md`, `docs/decisions/0025-exact-money-semantic-snapshot-streaming.md`, `docs/decisions/0026-exact-money-evidence-export-streaming.md`;
-   - `tests/archive-cutoff-characterization.test.ts` sebagai seed oracle, bukan sebagai implementation utuh.
-5. Re-check HEAD aktual untuk semua line references. Jangan menyalin klaim line lama tanpa verifikasi.
-6. Jangan menambah dependency tanpa persetujuan Patrick. Node menjalankan TypeScript langsung; tests mengimpor `.ts` dengan ekstensi eksplisit.
-7. Jangan membocorkan private key material, secret, attachment bytes, HPP exact ke actor yang tidak berhak, internal path operator-facing, atau detail cost yang dilindungi permission.
-8. Commit incremental sesuai slice TDD. Push dilarang kecuali Patrick explicitly memerintahkan. `npm run verify` wajib hijau sebelum lane dilaporkan selesai.
+1. **Owner gate dulu.** Lane ini hanya boleh mulai setelah Patrick eksplisit membuka freeze implementation WS-03e, meratifikasi OD-1..OD-6/R3 owner gates, dan menyatakan sequencing terhadap WS-03a–WS-03d serta parent cutoff-security lane. Jika belum, STOP; jangan mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
+2. **Upstream artifact gate dulu.** Sebelum inventory/kartu stok/opname implementation, signed `copyforward-movement-ordinal-manifest.v1` dan allocator highwater proof harus ada. Sebelum partition federation, signed `copyforward-row-partition-manifest.v1`, logical lineage companion manifest (OG-FB-03), boundary manifest, baseline artifact, dan registry hash yang cocok harus ada. Bila artifact belum ada, bangun hanya fixture/contract/oracle atau STOP sesuai owner sequencing; jangan invent semantics upstream.
+3. Wajib jalankan `git remote -v` dan pastikan `rinopatrick/kasir-sendiri`; mismatch => STOP.
+4. Baca `AGENTS.md`. Invoke skill lifecycle yang relevan. Implementation wajib TDD red-green-refactor dan serial: maksimal satu writing implementation context; tidak ada parallel write subagent. Review/research subagent read-only bila Patrick mengizinkan.
+5. Baca lengkap sebelum coding:
+   - `docs/ops/federated-reporting-bridge-design-2026-12.md` — satu-satunya source of truth lane ini;
+   - `docs/reviews/federated-bridge-amendments-r3-2026-12.md` — traceability dan residual owner gates;
+   - `docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md` terutama canonicalization, registry, manifest, baseline, production bridge requirement;
+   - `docs/ops/copy-forward-engine-design-2026-12.md` section 20 terutama CF-TIME-1, partition manifest, baseline equations, key/highwater, finalization;
+   - `docs/ops/cross-cutoff-domain-closure-2026-12.md`;
+   - `docs/ops/cutoff-security-hardening-2026-12.md` R21;
+   - `docs/ops/pre-migration-program-r2-2026-12.md` dependency WS-01/02/04;
+   - evidence scale/performance dan characterization tests yang dirujuk desain.
+6. Re-check HEAD aktual untuk line references. Jangan menyalin klaim line lama tanpa verifikasi.
+7. Jangan menambah dependency tanpa persetujuan Patrick. Node menjalankan TypeScript langsung; tests mengimpor `.ts` dengan ekstensi eksplisit.
+8. Jangan membocorkan private key material, secret, attachment bytes, HPP exact ke actor tidak berhak, internal path operator-facing, atau detail cost yang dilindungi permission.
+9. Commit incremental sesuai slice TDD. Push dilarang kecuali Patrick explicitly memerintahkan. `npm run verify` wajib hijau sebelum lane dilaporkan selesai.
 
 ## Misi
 
-Implementasikan federated exact reporting bridge sesuai desain: sealed archive read-only → deterministic exact projection artifact+manifest → boundary-aware report router bersama exact operational DB. Crossing GL, trial balance, income statement, inventory valuation, kartu stok, piutang aging/open-items, clearing aging, opname variance, dan export harus reconcile exact terhadap full-history/full-conversion oracle pada fixture multi-tahun. Bila bridge belum lengkap, crossing/archive report fail-closed machine-readable; silent truncation atau live-only fallback dilarang.
+Implementasikan federated exact reporting bridge sesuai R3: sealed archive read-only → deterministic exact projection artifact+manifest → verified boundary/copy/baseline artifacts → boundary-aware report router bersama exact operational DB dalam snapshot/epoch konsisten. Crossing accounting, inventory valuation, kartu stok, piutang aging/open-items, clearing aging, opname variance, audit/report export harus reconcile exact terhadap independent full-history oracle pada fixture multi-tahun. Bila bridge/evidence belum lengkap, crossing/archive report fail-closed machine-readable; silent truncation/live-only fallback dilarang.
 
-## Keputusan yang tidak boleh dilanggar
+## Keputusan R3 yang tidak boleh dilanggar
 
-1. **Exactly-once physical row identity.** Canonical identity `(sourceTable, sourceRowId)` harus complete/disjoint/tanpa duplicate. Timestamp bukan satu-satunya completeness mechanism.
-2. **Baseline bukan activity.** Baseline inventory/accounting/clearing/receivable genesis tidak pernah tampil sebagai transaksi atau dijumlahkan lagi pada crossing yang sudah memakai archive opening/activity.
-3. **Tidak ada raw union legacy REAL + exact units.** Archive facts diprojection ke integer exact minor/scaled units dan diverifikasi sebelum router membacanya.
-4. **Boundary day konservatif.** Input date-grain yang ambiguous pada hari `B0` menghasilkan crossing yang dapat dibuktikan atau `REPORT_BOUNDARY_PRECISION_REQUIRED`; jangan menebak.
-5. **Non-additive state tidak diunion sebagai angka final.** Running balance, moving average, clearing FIFO lots, outstanding piutang, balance sheet/cash position, inventory valuation, dan opname variance direkonstruksi sesuai oracle state.
-6. **REFERENCE_COPY bukan aktivitas baru.** Untuk activity reports, original occurrence archive yang tampil; copy exact dipakai untuk operational/live state, bukan double-emission.
-7. **Fail-closed provenance.** Missing/corrupt/incomplete projection, invalid manifest, partition gap/overlap/quarantine, atau hash mismatch menghasilkan error kode mesin sebelum rows/file valid dikembalikan.
-8. **Streaming/bounded memory.** Tidak ada `.all()` tak terbatas, array/string canonical monolitik, atau full-result materialization untuk fact besar di builder/router/export.
-9. **Permissions tidak berubah.** Federation tidak melewati location scope, cost visibility, blind opname rules, audit permissions, atau approval semantics.
-10. **Tidak ada production GO claim.** Lane ini membuktikan bridge correctness/performance evidence; GO migration tetap gate owner/program.
-
-## Amendment R2 yang menjadi kontrak implementasi
-
-Desain `docs/ops/federated-reporting-bridge-design-2026-12.md` §0A adalah normatif dan menang atas frasa lama yang kontradiktif. Implementasi wajib mengikuti minimum dependency order berikut:
-
-1. temporal/owner algebra dual-clock, timezone `Asia/Jakarta`, exact-`T0`, classifier dua-axis, dan policy backdate/postdate;
-2. canonical structured identity, ingestion key/highwater bertype, copy lineage, exact-side partition contract, duplicate/precedence matrix termasuk opname `CASE_DETAIL`;
-3. numeric/wire/hash contract: exact decimal strings, inventory rational cost, canonical JSON/CSV/digest;
-4. state reconstruction interfaces: baseline+delta equations, migration-baseline lineage, global movement ordering, support matrix historical as-of;
-5. exact-leg consistency epoch/snapshot isolation dan mutable-state provenance;
-6. API/UI/export compatibility matrix, format negotiation, atomic two-phase export artifact;
-7. audit projection/export chain dan backup/artifact verification lifecycle;
-8. logical DDL v1 lengkap + query/index/performance matrix;
-9. oracle expansion ber-test-id `FB-T01..FB-T16`;
-10. owner scope decisions OD-1..OD-6.
-
-Dedupe exactly-once wajib memahami `ARCHIVE_ONLY`, `EXACT_NEW`, `COPY_FORWARD_ACTIVITY`, `BASELINE_EFFECT`, `REFERENCE_COPY`, dan `QUARANTINED`; union naif archive+exact dilarang. Response/export wajib membawa selection partition counts/digests per leg dan total setelah precedence/dedupe. Export canonical memakai data file + sidecar manifest yang terbit atomically; client-generated crossing export tidak pernah success.
+1. **Temporal lexicon sinkron.** `T0econUtc` adalah business/effect cutoff upstream `T0`; `H_T` adalah ingestion/membership boundary vector per table; `E0:=T0econUtc` untuk v2. Tidak ada comparison lintas type timestamp↔ingestion position.
+2. **Partition vocabulary upstream pass-through.** Gunakan `EXACT_ACTIVITY_COPY`, `BASELINE_EFFECT`, `REFERENCE_COPY`, `ARCHIVE_ONLY_DETAIL`, `REJECT_QUARANTINED`, plus exact-side `EXACT_NEW`. Jangan memakai `COPY_FORWARD_ACTIVITY`/`QUARANTINED` pada implementation v2.
+3. **Exactly-once logical identity.** Dedupe pada `logicalFactIdentity` setelah actor filter dan sebelum totals/pagination. `BASELINE_EFFECT` represented dan `REFERENCE_COPY` tidak menjadi activity baru; late-backdated apply once.
+4. **Baseline bukan activity.** Baseline genesis adalah typed state/proof pada `T0`; tidak pernah tampil/dihitung sebagai journal/movement/payment activity.
+5. **Non-additive algebra per family.** Running balance, moving average, clearing FIFO, receivable state, cash position, inventory valuation, opname variance direkonstruksi sesuai R3; tidak menjumlahkan saldo final legs.
+6. **Exact leg mutable epoch.** Semua exact reads satu snapshot; multi-page cursor revalidates epoch/artifact digests; mismatch => `REPORT_SNAPSHOT_INCONSISTENT`.
+7. **Export atomic.** Immutable generation directory + registry compare-and-swap adalah satu-satunya publish authority. Data+sidecar bukan pair atomic hanya karena dua rename.
+8. **Streaming/bounded memory.** Tidak ada `.all()` tak terbatas/full-result materialization untuk facts besar.
+9. **Permissions tidak berubah.** Location scope, cost visibility, blind opname, audit/export/attachment permission diterapkan sebelum totals/emission.
+10. **Tidak ada production GO claim.** Lane membuktikan correctness/performance evidence; GO migration tetap owner/program gate.
 
 ## Order implementasi yang diwajibkan
 
-Ikuti order ini agar setiap slice punya red-green loop jelas. Jangan menulis seluruh arsitektur dalam satu commit besar tanpa test intermediate.
+Ikuti order ini; setiap slice punya red-green loop jelas.
 
-### 1. Contract, fixture, dan oracle lebih dulu
+### 1. Contract, oracle, fixture
 
-- Definisikan/implementasikan types kontrak normalized report request, classification dua-axis, provenance mutable/immutable, structured source identity/copy lineage, partition classes, dan error codes sesuai desain §0A.
-- Bangun fixture multi-tahun deterministic dengan boundary day mixed, ancient open receivable, exact-`T0` per family, exact-owned backdated pre-only, archive-owned postdated post-only, malformed quarantine, transfer pair, reversal/correction lintas boundary, clearing lot archive yang dikonsumsi exact, opname active/posted, inventory rounded-cost/residual trap, midnight UTC↔Asia/Jakarta, concurrent exact write, original opening versus migration baseline, artifact TOCTOU/replacement, audit chain break, dan permission redaction totals.
-- Implementasikan independent full-history oracle evaluator. Oracle tidak boleh memakai router federated sebagai satu-satunya sumber truth.
-- Port/pertahankan golden characterization: federation row identity exactly-once, naive timestamp missing row `[5]`, overlap duplicate `[3]`, cost baseline exact vs rounded divergence 1 minor unit, dan evidence-chain archive→genesis→manifest→post-cutover.
+- Implement types normalized request, temporal parser `CF-TIME-1`, classification dua-axis, canonical identity/lineage/partition, provenance v2, errors.
+- Implement independent full-history oracle. Oracle tidak boleh memakai router federated sebagai source truth.
+- Bangun fixture FB-T01..FB-T24 sesuai desain, termasuk exact-at-`T0econUtc`, backdated/postdated, malformed timestamps, transfer pair, reversal dua arah, active opname, clearing lot archive consumed exact, ancient receivable, concurrent writes, artifact TOCTOU, audit chain, permission/redaction, partition manipulation, ordinal gap/reuse, reference rename, CAS restore, document-number collision.
 
-### 2. Archive read-only dan projection builder streaming
+### 2. Archive projection builder streaming
 
-- Implementasikan/integrasikan dedicated archive read-only opener sesuai R21-04 bila parent lane belum menyediakannya; jangan duplikasi implementasi bila sudah ada, tetapi konsumsi kontraknya.
-- Builder offline membangun projection artifact SQLite exact-normalized dari verified archive copy. Streaming `iterate()`, batch transaction kecil, memory bounded, resume workspace binding input digest.
-- Projection manifest v1 memuat boundary/archive/projection artifact ids, versions, highwaters, counts/digests, partition counts/digests, checkpoint digests, completeness, quarantine, validation artifact ids.
-- Verification exactly-once dan conservation harus executable. Corruption satu byte, missing table/chunk, wrong environment, stale manifest, duplicate/gap identity, incomplete projection semuanya fail-closed.
+- Dedicated archive read-only opener sesuai parent contract; jangan duplikasi bila sudah ada.
+- Builder offline streaming ke typed projection DDL R3: partition rows, financial lines, movement deltas, receivable/opname/audit/reference, typed baseline/checkpoints.
+- Manifest memuat boundary/archive/projection ids, versions, `H_T`, counts/digests, partition counts/digests, checkpoint digests, completeness, quarantine, validation ids.
+- Negative tests corruption satu byte, missing table/chunk, wrong environment, stale manifest, duplicate/gap identity, incomplete projection fail-closed.
 
-### 3. Canonical boundary router
+### 3. Boundary/copy/baseline verification dan router
 
-- Implementasikan normalisasi `(reportType, reportFamily, grain, from, to, asOf, filters, formatVersion, actorScope)` dan classification dua-axis `ARCHIVE_ONLY|EXACT_ONLY|CROSSING` berdasarkan semantic universe plus proof of ownership, bukan business date saja.
-- Implementasikan merge deterministic, keyset pagination federated, exact bigint aggregate merge, provenance response, dan row/leg hash calculation.
-- Implementasikan continuity rules §0A: ownership archive `<T0` / exact `>=T0`, economic-date filter sesuai report, baseline+delta equations `E0`/`T0`, global movement ordering/highwater, dan dedupe `BASELINE_EFFECT`/`REFERENCE_COPY` sebelum output.
-- Boundary day precision wajib fail sesuai kontrak bila pembuktian exact tidak mungkin.
+- Verify boundary manifest, row partition manifest, baseline artifact, key/highwater registry, movement ordinal manifest, schema/registry hash equality sebelum crossing.
+- Implement classification proof, deterministic merge/keyset, exact bigint merge, precedence/dedupe, structured provenance v2.
+- Implement exact mutation ledger/lineage/audit-chain migration dan snapshot/cursor/export epoch semantics.
+- Boundary day precision fail sesuai kontrak bila pembuktian exact tidak mungkin.
 
-### 4. Accounting federation
+### 4. Report families
 
-- Trial balance dan income statement: aggregate per leg SQL exact bigint, merge per account/type, preserve asOf alias/conflict behavior.
-- General ledger: opening/running continuity exact; detail lines ber-provenance.
-- Balance sheet, cash flow, cash/bank position: point-in-time/running state continuity yang benar, bukan saldo final union.
-- Clearing aging: unresolved lots baseline + exact replay untuk post-cutover; archive replay/checkpoint untuk pre-cutover. Jangan union bucket final.
-- Journal list/detail: federated keyset pagination, reversal/correction lookup lintas boundary, provenance rows. Hilangkan offset/full-result materialization untuk federated format tanpa merusak compatibility yang masih disepakati.
+- Accounting: TB/IS additive exact, GL running continuity, BS/cash position/cash flow dimensional replay, journal inverse reversal/correction lineage.
+- Clearing: unresolved FIFO lots baseline+delta; no bucket union/netting.
+- Inventory valuation: current+historical rational reconstruction; negative/depleted/residual/overflow exact.
+- Kartu stok: ordinal reconstruction, transfer signed, timezone manifest, keyset/export streaming.
+- Opname: exact/live precedence, highwater ordinal reconstruction, blind/cost redaction regression.
+- Piutang: state-set dedupe exact/live precedence, ancient open preserved, direct detail lookup, aging calendar exact, historical final reconstructible.
 
-### 5. Inventory valuation, kartu stok, dan opname
+### 5. Export, audit, backup, permission/UI
 
-- Inventory valuation: implementasikan current dan historical as-of reconstruction final sesuai OD-1. `REPORT_ASOF_UNSUPPORTED` hanya intermediate-visible state; gunakan cost rational numerator/denominator exact plus conservation residual, bukan rounded average.
-- Kartu stok: pushdown range/location/item ke projection/exact indexes; opening/running continuity; transfer direction benar; detail rows provenance; export streaming.
-- Opname: session/detail union by `(sessionId,lineId)` dengan precedence exact untuk active/live sessions; book/cost highwater archive terbukti; variance amount/qty exact; total absolute variance setelah dedupe.
-- Permission/redaction cost dan blind opname harus regression-tested.
+- Export v2 two-phase generation directory + registry publish; canonical bytes/sidecar/digest verified; client-generated crossing never success.
+- Audit export lintas genesis memakai retroactive archive chain + post-genesis exact chain; verify before emission; no partial file.
+- Backup integration menambahkan amendment manifest yang mengikat boundary/exact/projection/archive/CAS restore evidence sesuai R3; jangan klaim HEAD sudah mencakup bila field belum ada.
+- Permission/redaction matrix R3 dan UI provenance/error states regression-tested bila UI masuk owner scope.
 
-### 6. Piutang state-set federation
+### 6. Performance/index evidence
 
-- Current open/partial post-cutover dari exact operational DB tanpa batas umur.
-- `includePaid=true`/historical export adalah union state: exact/live precedence + archive-only terminal rows. Dedupe by invoice identity sebelum totals.
-- Document/payment detail direct lookup by canonical owner/current lineage; jangan scan semua include-paid lalu `.find`.
-- Aging days-overdue exact calendar-day `Asia/Jakarta` pada federated-v2. Historical as-of final wajib reconstructible sesuai OD-1; intermediate unsupported harus fail eksplisit dan UI tidak misleading.
-- Export aging streaming seluruh universe actor-visible; tidak ada pagination truncation tersembunyi.
-
-### 7. Export, audit, dan backup integration
-
-- Export v2: metadata crossing/boundary/timezone/artifact ids/hashes/conversion+report versions/row count+hash per leg/reconciliation totals/filter canonical harus machine-parseable. Gunakan data file + sidecar manifest atomic; CSV tanpa sidecar bukan evidence crossing.
-- Export streaming berjalan two-phase ke temp artifact dalam consistent snapshot, seal+verify, lalu atomic publish; failure/retry/idempotency mengikuti `exportJobId` dan tidak meninggalkan file partial yang tampak valid.
-- Audit export lintas genesis harus federated dari audit projection schema §0A atau fail-closed; predecessor chain archive terminal digest → exact genesis/baseline digest → boundary manifest → first post-cutover event diverifikasi sebelum rows emitted.
-- Backup integration: tambahkan/menetapkan amendment manifest yang mengikat boundary manifest, exact DB snapshot, projection artifact coverage/reference, dan archive digest. Jangan mengklaim backup v2 HEAD sudah mencakup semuanya bila field belum ada.
-
-### 8. Performance/index evidence
-
-- Terapkan index projection v1 sesuai desain. Untuk hot exact DB, tambahkan index hanya setelah EXPLAIN regression membuktikan perlu.
-- Bangun account/inventory/clearing checkpoints yang direcompute dan terhash.
-- Ukur builder wall time, peak memory, batch count, disk workspace/projection; endpoint latency warm/cold; bytes payload; EXPLAIN setiap report family.
-- Simpan evidence di `ops/` dengan nama jelas dan boundary synthetic/disposable. Jangan overwrite evidence lama.
+- Terapkan projection indexes R3. Hot exact DB index baru hanya setelah EXPLAIN regression.
+- Bangun/reconcile checkpoints typed, bukan opaque payload.
+- Ukur EXPLAIN per family, rows examined, temp sort/memory/bytes, cold/warm latency, builder wall time/peak memory/batch/disk.
+- Simpan evidence di `ops/` dengan nama jelas dan batas synthetic/disposable. Jangan overwrite evidence lama.
 
 ## Test plan minimum
 
-Semua wajib ada/pass sebelum lane dianggap implementation-complete:
+Semua wajib pass sebelum implementation-complete:
 
-1. Unit contract classification dua-axis archive/exact/crossing, boundary day `Asia/Jakarta`, unbounded range, exact-`T0` per family, backdated/postdated ownership proof, dan malformed input.
-2. Exactly-once row identity: no missing/unexpected/duplicate; overlap/gap injection fail; `BASELINE_EFFECT`/`REFERENCE_COPY` tidak double-count dan partition counts/digests reconcile.
-3. Projection builder streaming golden roundtrip, deterministic hash, resume/kill matrix, corruption/negative tests.
-4. Crossing trial balance, income statement, GL, balance sheet, cash flow, cash/bank position, clearing aging reconcile exact ke full-history oracle.
-5. Crossing inventory valuation/stock card/detail export current+historical reconcile exact; rounded-unit-cost/residual trap terdeteksi.
-6. Piutang open-items/includePaid/aging/detail union precedence exact; ancient open invoice benar; export total benar dan tidak truncated.
-7. Opname posted archive, active-boundary-posted-exact, dan new exact session variance/history benar.
-8. Provenance JSON/detail/export manifest lengkap termasuk serving/origin owner, partition class/copy lineage, `exactStateEpoch`, partition counts/digests; UI badges/error states tested bila UI implementation masuk scope owner gate.
-9. Permission regression: scoped location, cost hidden, blind opname, audit/export permissions.
-10. Fail-closed negative matrix: unsealed archive, missing/corrupt/incomplete projection, invalid/wrong-environment manifest, partition quarantine/resolution, precision insufficiency, provenance hash mismatch, artifact TOCTOU/replacement, snapshot inconsistency, audit chain break, dan partial export tamper.
-11. Performance regression: EXPLAIN evidence, bounded memory/static guard untuk pola monolitik, latency/bytes before-after pada fixture yang sama.
-12. Backup/audit chain validation archive terminal digest → exact genesis/baseline digest → boundary manifest → first post-cutover event; export canonical bytes/sidecar hash diverifikasi.
-13. `npm run verify` hijau.
+1. Unit temporal/classification exact: `T0econUtc`, `H_T` typed boundary, boundary day `Asia/Jakarta`, backdated/postdated, malformed/mixed grammar, exact-at-cutoff.
+2. Partition/identity exactly-once: no missing/unexpected/duplicate; `BASELINE_EFFECT`/`REFERENCE_COPY` suppression/effect rules; count/digest per class reconcile; manipulated partition fail.
+3. Ordinal: dense archive mapping, first exact ordinal highwater+1, no gap/reuse/collision.
+4. Projection builder golden deterministic roundtrip, streaming/memory bound, kill/resume/corruption negatives.
+5. Crossing accounting/GL/BS/cash/clearing reconcile exact ke oracle.
+6. Inventory valuation/stock card current+historical reconcile; rational residual/negative/depleted/overflow exact.
+7. Piutang includePaid/aging/detail/ancient open/reversal exact.
+8. Opname archive/active-boundary/exact-new precedence and variance exact.
+9. Export canonical bytes, sidecar registry, crash matrix, detached/replaced artifact, partial export negatives.
+10. Audit chain positive pre/post genesis dan tamper fail.
+11. Permission/redaction totals visible-universe, cost-hidden, blind opname, audit/attachment scope.
+12. Snapshot/cursor concurrency dan epoch invalidation exact.
+13. Reference snapshot rename/valid-time/correction chain.
+14. Backup/CAS replica missing/corrupt/repair/restore rebuild drill.
+15. Performance EXPLAIN/bounded memory/static guard/latency/bytes evidence.
+16. `npm run verify` hijau.
 
 ## Acceptance criteria
 
-Lane selesai hanya bila semua benar:
+Lane selesai hanya bila:
 
-- federated outputs equal full-history oracle pada fixture multi-tahun untuk semua report families dalam scope;
-- exactly-once provenance terbukti dan terlihat pada detail/export;
-- baseline tidak double-count/missing/suppressed-salah dalam semua running/as-of oracle, termasuk original opening activity versus migration baseline effect;
-- archive/projection/boundary tamper negative tests fail-closed dengan kode mesin yang benar;
-- crossing export selalu membawa data file + sidecar manifest/provenance atomic; tidak ada partial valid-looking export;
-- piutang/open-items tidak menjatuhkan ancient open state dan tidak double-count terminal/live identity;
-- inventory cost continuation memakai exact rational numerator/denominator state dan rounding residual conservation;
-- performance evidence menunjukkan query path indexed/streaming/bounded pada fixture multi-tahun dan tidak ada monolithic pattern baru;
-- dokumentasi operator/dev yang berubah mencerminkan implemented truth, bukan aspirasi;
+- semua report family scope equal independent full-history oracle pada fixture multi-tahun;
+- exactly-once provenance terbukti pada detail/export dengan vocabulary R3;
+- baseline tidak double-count/missing/suppressed-salah, termasuk original opening vs migration baseline;
+- exact snapshot/cursor/export tidak pernah mixed epoch;
+- export publish authority registry/generation atomic terbukti dalam crash matrix;
+- audit chain archive terminal → exact genesis → boundary manifest → first post-cutover event valid;
+- archive/projection/boundary/copy/artifact tamper negatives fail-closed dengan kode mesin benar;
+- inventory cost continuation exact rational/residual conservation;
+- piutang/open-items tidak menjatuhkan ancient open atau double-count identity;
+- performance evidence indexed/streaming/bounded pada fixture multi-tahun;
+- dokumentasi implemented-truth diperbarui;
 - `npm run verify` hijau;
-- ringkasan final eksplisit memisahkan apa yang terbukti, apa yang belum, dan menegaskan bahwa production migration GO tetap belum diberikan.
+- ringkasan final memisahkan terbukti/belum dan menegaskan production migration GO belum diberikan.
 
 ## Out of scope
 
 - Owner-approved perubahan cutoff length atau production GO.
 - Implementasi WS-03a–WS-03d yang belum dibuka: profiling production, final partition migration engine, baseline derivation production engine, copy-forward executor.
+- Operational resolver sales-return/opname posting/cash/fraud/clearing milik workstream lain.
 - Perubahan signing key custody/backup encryption architecture di luar integration boundary bridge.
 - Menghapus/menulis ulang evidence lama.
 - Menaikkan heap Node atau menambah dependency sebagai substitute bounded streaming.
@@ -164,21 +139,22 @@ Lane selesai hanya bila semua benar:
 
 ## Risiko khusus
 
-- **HIGH:** duplicate/gap pada boundary day karena input date-grain. Mitigasi: physical identity partition, conservative crossing, precision error.
-- **HIGH:** baseline double-count pada GL/stock/inventory state. Mitigasi: oracle running continuity dan fixture rounded-cost/backdated.
-- **HIGH:** clearing aging salah karena credit exact consumes archive debit lots. Mitigasi: unresolved lots baseline, bukan saldo net.
-- **HIGH:** piutang includePaid union double-count atau ancient open hilang. Mitigasi: state-set precedence dan canonical invoice identity tests.
-- **HIGH:** builder/router kembali monolitik pada 10 tahun data. Mitigasi: static guard, streaming tests, memory evidence.
-- **MEDIUM:** provenance payload terlalu besar. Mitigasi: leg-level artifact metadata + row-level compact source fields.
-- **MEDIUM:** semantic drift timezone stock card UTC slicing vs business date. Mitigasi: manifest timezone dan compatibility notes/tests eksplisit.
+- **HIGH:** type confusion `T0econUtc` vs `H_T`; mitigasi parser/registry typed tests.
+- **HIGH:** duplicate/gap partition/copy lineage; mitigasi signed manifest + complement digests.
+- **HIGH:** baseline double-count/non-additive union; mitigasi algebra oracle dan fixture residual/backdated.
+- **HIGH:** movement ordinal mismatch; mitigasi upstream signed highwater + allocator proof.
+- **HIGH:** mixed exact epoch pada pagination/export; mitigasi snapshot/cursor invalidation tests.
+- **HIGH:** export pair non-atomic; mitigasi generation directory + registry CAS crash matrix.
+- **MEDIUM:** provenance payload besar; mitigasi leg-level metadata + compact row identity.
+- **MEDIUM:** semantic drift timezone/reference rename; mitigasi CF-TIME-1 dan valid-time snapshots.
 
 ## Output wajib commit
 
 1. implementation bridge/projection/router/export beserta schema/migration yang disetujui owner;
-2. tests lengkap di atas dan fixture/oracle artifacts;
+2. tests lengkap dan fixture/oracle artifacts;
 3. performance/scale evidence baru di `ops/` dengan batas synthetic/disposable jelas;
 4. dokumentasi/runbook amendment implemented-truth yang diperlukan;
-5. ringkasan `npm run verify` hijau, exact oracle coverage, performance measurements, dan deviation yang masih ada;
+5. ringkasan `npm run verify` hijau, oracle coverage, performance measurements, deviation;
 6. explicit note bahwa lane ini **bukan owner GO production migration**.
 
-Lane prompt ini siap dispatch hanya setelah precondition owner gate di awal terpenuhi.
+Lane prompt ini siap dispatch hanya setelah precondition owner/upstream gate di awal terpenuhi.

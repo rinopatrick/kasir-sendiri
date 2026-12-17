@@ -86,7 +86,7 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 8. **[Runbook Operasional Piutang](piutang-operations-runbook.md)** — setelah migration atau dalam operasi normal, jalankan penagihan dengan ekspektasi yang benar tentang WhatsApp/Telegram.
 9. **[Runbook Operasi Fraud](fraud-operations-runbook.md)** — akhiri dengan proses review fraud agar owner tidak salah membaca temuan sebagai vonis atau mengabaikan disposition.
 10. **[Runbook Respons Insiden Produksi](incident-response-runbook.md)** — baca setelah runbook operasional inti agar owner tahu jalur STOP/evidence/eskalasi saat keadaan tidak normal.
-10. **Opsional/teknis:** [Exact Money Migration Execution Plan](../design/exact-money-migration-execution-plan.md) dan [Production Cutover Runbook](../design/production-cutover-runbook.md) — baca hanya bila owner ingin memahami latar teknis dan dependency cutover lintas-domain.
+11. **Opsional/teknis:** [Exact Money Migration Execution Plan](../design/exact-money-migration-execution-plan.md) dan [Production Cutover Runbook](../design/production-cutover-runbook.md) — baca hanya bila owner ingin memahami latar teknis dan dependency cutover lintas-domain.
 
 ## Flowchart hubungan antar dokumen
 

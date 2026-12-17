@@ -1,8 +1,8 @@
 # Program Pre-Migration R2 — exact-money production migration pada skala nyata
 
-Tanggal: 2026-12-17  
-Status: **master program aktif; menggantikan asumsi window monolitik lama**  
-Baseline dokumen: HEAD lane ini dibuat dari `origin/main` pada commit `dd5224338f7416b63f4f00fee223da366b70af14`  
+Tanggal: 2026-12-17
+Status: **master program aktif; menggantikan asumsi window monolitik lama**
+Baseline dokumen: HEAD lane ini dibuat dari `origin/main` pada commit `dd5224338f7416b63f4f00fee223da366b70af14`
 Sifat dokumen: program/gate planning. Dokumen ini tidak mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 
 ## 0. Ringkasan untuk owner dalam bahasa sederhana
@@ -147,7 +147,7 @@ Exit gate:
 - copy-handling procedure tertulis;
 - tidak ada akses copy produksi sebelum owner approval.
 
-Estimasi effort: **1–2 engineer-days** plus waktu keputusan owner.  
+Estimasi effort: **1–2 engineer-days** plus waktu keputusan owner.
 Parallelization: dapat berjalan sejak sekarang dan paralel dengan semua analisis read-only.
 
 ### WS-01 — Lane 11 scale-cost evidence fix sebagai PRE-MIGRATION BLOCKER
@@ -178,8 +178,8 @@ Exit gate:
 - `npm run verify` hijau;
 - rehearsal chain baru memiliki evidence artifact yang dapat ditinjau owner.
 
-Estimasi effort: **8–13 engineer-days**, belum termasuk review owner atau perbaikan temuan rehearsal.  
-Dependency: tidak bergantung pada EM6 streaming redesign, tetapi harus mendahului redesign final integration bila keduanya menyentuh scan/staging EM6.  
+Estimasi effort: **8–13 engineer-days**, belum termasuk review owner atau perbaikan temuan rehearsal.
+Dependency: tidak bergantung pada EM6 streaming redesign, tetapi harus mendahului redesign final integration bila keduanya menyentuh scan/staging EM6.
 Parallelization: desain artifact, test matrix, dan owner decision dapat paralel; implementation tidak boleh paralel dengan EM6 streaming karena overlap conversion semantics.
 
 Mengapa P0: write volume produksi 800–4.000/hari membuat risiko dirty-state terus bertambah. Migration yang dimulai tanpa fix ini dapat mengunci data produksi atau memproduksi evidence yang harus diulang.
@@ -213,8 +213,8 @@ Exit gate teknis minimum:
 - EM7 tetap memvalidasi EM6 report hash/metadata secara eksplisit;
 - `npm run verify` hijau.
 
-Estimasi effort: **10–15 engineer-days implementation** plus **2–4 engineer-days measurement/scale validation**, belum termasuk perbaikan defect yang ditemukan pada run besar. Confidence estimasi medium-low karena arsitektur digest/report berubah dalam.  
-Dependency: ideal setelah WS-01 agar semantics `owner_corrected` tidak memaksa redesign ulang. Beberapa desain workspace/canonical-writer proof-of-concept dapat disiapkan paralel sebagai read-only/spike, tetapi implementation serial setelah WS-01.  
+Estimasi effort: **10–15 engineer-days implementation** plus **2–4 engineer-days measurement/scale validation**, belum termasuk perbaikan defect yang ditemukan pada run besar. Confidence estimasi medium-low karena arsitektur digest/report berubah dalam.
+Dependency: ideal setelah WS-01 agar semantics `owner_corrected` tidak memaksa redesign ulang. Beberapa desain workspace/canonical-writer proof-of-concept dapat disiapkan paralel sebagai read-only/spike, tetapi implementation serial setelah WS-01.
 Parallelization: harness measurement dan test-vector preparation dapat paralel; implementation EM6 tidak paralel dengan WS-01 atau archive integration.
 
 Mengapa P0: current chain tidak punya completion finite. Tanpa workstream ini, semua pilihan migration — full, archive-cutoff, atau chunked-resumable — tetap mustahil.
@@ -304,8 +304,8 @@ Exit gate: crossing reports reconcile terhadap full-conversion oracle pada fixtu
 
 Estimasi: **6–10 engineer-days**.
 
-Total WS-03: **21–34 engineer-days** plus waktu akses data, review owner, dan defect-fix cycles. Confidence low karena ini implementation baru, bukan dokumentasi lagi.  
-Dependency: desain dapat mulai sekarang; implementation integration harus menunggu semantics WS-01 dan engine WS-02 cukup stabil.  
+Total WS-03: **21–34 engineer-days** plus waktu akses data, review owner, dan defect-fix cycles. Confidence low karena ini implementation baru, bukan dokumentasi lagi.
+Dependency: desain dapat mulai sekarang; implementation integration harus menunggu semantics WS-01 dan engine WS-02 cukup stabil.
 Parallelization: profiling, fixture/oracle construction, manifest schema, dan reporting-bridge design dapat paralel sebagai track read-only/design. Implementation file yang menyentuh migration engine harus serial.
 
 ### WS-04 — Rehearsal-at-scale memakai copy data produksi nyata
@@ -346,8 +346,8 @@ Exit gate minimum:
 - evidence packet lengkap tersimpan di `ops/` atau lokasi artifact owner-approved;
 - owner sign-off GO/NO-GO terpisah setelah membaca evidence.
 
-Estimasi effort: **5–8 engineer-days preparation/analysis** plus wall-clock rehearsal dan setidaknya satu repeat rehearsal bila implementation berubah material. Estimasi tidak mencakup defect fixing.  
-Dependency: WS-01, WS-02, dan WS-03 implementation candidate harus lengkap; copy-handling WS-00 harus disetujui.  
+Estimasi effort: **5–8 engineer-days preparation/analysis** plus wall-clock rehearsal dan setidaknya satu repeat rehearsal bila implementation berubah material. Estimasi tidak mencakup defect fixing.
+Dependency: WS-01, WS-02, dan WS-03 implementation candidate harus lengkap; copy-handling WS-00 harus disetujui.
 Parallelization: tidak paralel dengan implementation lane aktif pada codebase yang sama karena harus menguji frozen candidate. Beberapa metric dashboard/checklist dapat disiapkan paralel.
 
 ### WS-05 — Regenerasi runbook, owner packet, dan migration execution plan
@@ -365,8 +365,8 @@ Scope:
 
 Exit gate: operator dry-run dapat mengikuti runbook baru tanpa interpretasi bebas; semua command dan artifact binding cocok dengan implementation final.
 
-Estimasi effort: **2–4 engineer-days**, sebagian besar setelah rehearsal-at-scale.  
-Dependency: final command surface WS-01–WS-04.  
+Estimasi effort: **2–4 engineer-days**, sebagian besar setelah rehearsal-at-scale.
+Dependency: final command surface WS-01–WS-04.
 Parallelization: template/checklist dapat disiapkan awal; angka final tidak boleh diisi sebelum rehearsal.
 
 ## 5. Dependency graph program

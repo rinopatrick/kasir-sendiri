@@ -86,7 +86,7 @@ Kesimpulan: copy primitive OS dapat streaming, tetapi **backup chain canonical b
 
 Evidence static dan executable:
 
-- Scan canonical tidak menemukan `process.pid =`, `process.kill(process.pid)`, atau `kill(process.pid)` pada `src/backup/service.ts`, `src/backup/restore-drill.ts`, `src/db/exact-money-operator-entrypoint.ts`, `scripts/ops/lib/backup-copy.ts`, dan `scripts/ops/lib/backup-integrity.ts`.
+- Scan canonical tidak menemukan `process.pid =`, `process.kill(process.pid)`, atau `kill(process.pid)` pada `src/backup/service.ts`, `src/backup/protected-service.ts`, `src/backup/restore-drill.ts`, `src/db/exact-money-operator-entrypoint.ts`, `scripts/ops/lib/backup-copy.ts`, dan `scripts/ops/lib/backup-integrity.ts`.
 - Yang ada hanya penulisan metadata lock `pid: process.pid` di `src/db/exact-money-operator-entrypoint.ts:305` dan staging name yang mengandung pid di `scripts/ops/lib/backup-copy.ts:216`; keduanya bukan assignment ke properti read-only dan bukan self-kill.
 - Lock exact-money ditulis dengan `flag: 'wx'` di `src/db/exact-money-operator-entrypoint.ts:93-96`. Di `src/db/exact-money-operator-entrypoint.ts:305-308`, failure menulis lock ditangkap dan diubah menjadi error fail-closed `serial integration lock already exists or cannot be acquired`.
 - Probe executable membuat lock tersebut terlebih dahulu. Hasil: error persis `exact-money operator entrypoint failed: serial integration lock already exists or cannot be acquired`, `processAliveAfterCatch=true`, dan lock tetap ada. Tidak ada self-kill.

@@ -275,8 +275,8 @@
     },
     "pid-lock-probe": {
       "operation": "pid-lock-probe",
-      "startedAt": "2026-12-17T13:00:07.079Z",
-      "durationMs": 1505.0134,
+      "startedAt": "2026-12-17T13:03:32.951Z",
+      "durationMs": 854.461,
       "exitCode": 0,
       "signal": null,
       "peakWorkingSetMiB": null,
@@ -286,7 +286,7 @@
       "output": {
         "preexistingLockPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\pid-lock-probe\\artifacts\\serial-integration-pid-probe-window.lock",
         "processAliveAfterCatch": true,
-        "error": "exact-money operator entrypoint failed: database file is missing",
+        "error": "exact-money operator entrypoint failed: serial integration lock already exists or cannot be acquired",
         "lockStillExists": true,
         "interpretation": "canonical exact-money operator lock acquisition fails closed by throwing before database access; no pid-file restore implementation or process.pid assignment/self-kill path was reached"
       },
@@ -295,8 +295,8 @@
     },
     "static-scan": {
       "operation": "static-scan",
-      "startedAt": "2026-12-17T13:00:08.588Z",
-      "durationMs": 1001.8162,
+      "startedAt": "2026-12-17T13:12:53.625Z",
+      "durationMs": 1218.9538,
       "exitCode": 0,
       "signal": null,
       "peakWorkingSetMiB": null,
@@ -304,7 +304,8 @@
       "memorySamples": 0,
       "memorySamplingIntervalMs": 125,
       "output": {
-        "pidAssignmentOrSelfKillMatches": [
+        "dangerousPidControlMatches": [],
+        "pidReferenceMatches": [
           {
             "file": "src/db/exact-money-operator-entrypoint.ts",
             "line": 305,
@@ -330,15 +331,19 @@
         "restoreLines": {
           "protectedScratchWrite": "src/backup/restore-drill.ts:184-196",
           "protectedScratchCleanup": "src/backup/restore-drill.ts:126",
-          "legacyScratchWrite": "src/backup/service.ts:299-343",
-          "legacyScratchCleanup": "src/backup/service.ts:342-344",
-          "exactLockWrite": "src/db/exact-money-operator-entrypoint.ts:428-431",
-          "exactLockArtifact": "src/db/exact-money-operator-entrypoint.ts:559-562",
+          "legacyScratchWrite": "src/backup/service.ts:300-311",
+          "legacyScratchCleanup": "src/backup/service.ts:339-340",
+          "exactLockWrite": "src/db/exact-money-operator-entrypoint.ts:299-308",
+          "exactLockProcessArtifact": "src/db/exact-money-operator-entrypoint.ts:437-438",
+          "exactLockCleanup": "src/db/exact-money-operator-entrypoint.ts:546",
           "fullFileReads": [
-            "src/backup/service.ts:521-526",
+            "src/backup/service.ts:90-95",
+            "src/backup/protected-service.ts:291-307",
             "src/backup/protected-service.ts:980-982",
+            "src/backup/restore-drill.ts:187",
             "scripts/ops/lib/backup-copy.ts:71-73",
-            "scripts/ops/lib/backup-copy.ts:164-172"
+            "scripts/ops/lib/backup-copy.ts:164-172",
+            "scripts/ops/lib/backup-integrity.ts:31"
           ]
         }
       },
@@ -353,5 +358,16 @@
   "artifacts": {
     "runtimeRootIgnored": true,
     "operationsRoot": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\evidence\\operations"
-  }
+  },
+  "postRunRefreshes": {
+    "pid-lock-probe": {
+      "reason": "corrected targeted probe/static scan after the full scale chain completed; original scale-chain artifacts are unchanged",
+      "refreshedAt": "2026-12-17T13:03:32.951Z"
+    },
+    "static-scan": {
+      "reason": "corrected targeted probe/static scan after the full scale chain completed; original scale-chain artifacts are unchanged",
+      "refreshedAt": "2026-12-17T13:12:53.625Z"
+    }
+  },
+  "evidenceCorrectedAt": "2026-12-17T13:13:33.262Z"
 }

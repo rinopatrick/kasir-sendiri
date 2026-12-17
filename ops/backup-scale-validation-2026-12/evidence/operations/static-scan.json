@@ -1,7 +1,7 @@
 {
   "operation": "static-scan",
-  "startedAt": "2026-12-17T13:00:08.588Z",
-  "durationMs": 1001.8162,
+  "startedAt": "2026-12-17T13:12:53.625Z",
+  "durationMs": 1218.9538,
   "exitCode": 0,
   "signal": null,
   "peakWorkingSetMiB": null,
@@ -9,7 +9,8 @@
   "memorySamples": 0,
   "memorySamplingIntervalMs": 125,
   "output": {
-    "pidAssignmentOrSelfKillMatches": [
+    "dangerousPidControlMatches": [],
+    "pidReferenceMatches": [
       {
         "file": "src/db/exact-money-operator-entrypoint.ts",
         "line": 305,
@@ -35,15 +36,19 @@
     "restoreLines": {
       "protectedScratchWrite": "src/backup/restore-drill.ts:184-196",
       "protectedScratchCleanup": "src/backup/restore-drill.ts:126",
-      "legacyScratchWrite": "src/backup/service.ts:299-343",
-      "legacyScratchCleanup": "src/backup/service.ts:342-344",
-      "exactLockWrite": "src/db/exact-money-operator-entrypoint.ts:428-431",
-      "exactLockArtifact": "src/db/exact-money-operator-entrypoint.ts:559-562",
+      "legacyScratchWrite": "src/backup/service.ts:300-311",
+      "legacyScratchCleanup": "src/backup/service.ts:339-340",
+      "exactLockWrite": "src/db/exact-money-operator-entrypoint.ts:299-308",
+      "exactLockProcessArtifact": "src/db/exact-money-operator-entrypoint.ts:437-438",
+      "exactLockCleanup": "src/db/exact-money-operator-entrypoint.ts:546",
       "fullFileReads": [
-        "src/backup/service.ts:521-526",
+        "src/backup/service.ts:90-95",
+        "src/backup/protected-service.ts:291-307",
         "src/backup/protected-service.ts:980-982",
+        "src/backup/restore-drill.ts:187",
         "scripts/ops/lib/backup-copy.ts:71-73",
-        "scripts/ops/lib/backup-copy.ts:164-172"
+        "scripts/ops/lib/backup-copy.ts:164-172",
+        "scripts/ops/lib/backup-integrity.ts:31"
       ]
     }
   },

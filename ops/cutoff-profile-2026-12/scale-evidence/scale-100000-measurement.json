@@ -1,0 +1,1 @@
+{"exitCode":0,"wallMs":11847.93,"peakWorkingSetBytes":88846336,"stdoutBytes":114307,"stderrBytes":0,"nodePath":"C:\\Program Files\\nodejs\\node.exe","argumentLine":"ops/cutoff-profile-2026-12/run.ts ops/scale-capacity-2026-12/fixtures/scale-100000.sqlite --reference-now 2026-04-07T00:00:00.000Z --scratch-root C:/ops"}

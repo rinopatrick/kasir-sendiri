@@ -1,0 +1,638 @@
+{
+  "evidenceFormatVersion": 1,
+  "lane": "validate-cutoff-profile-scale",
+  "generatedAt": "2026-12-17T17:07:53Z",
+  "repository": {
+    "root": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-d5c0c6cb14bf4e99",
+    "branch": "x/validate-cutoff-profile-scale",
+    "head": "faa7a34a37a298ea25f205015dc16f39480ae98e",
+    "remoteOrigin": "https://github.com/rinopatrick/kasir-sendiri.git",
+    "integrationBaseExpected": "faa7a34a37a298ea25f205015dc16f39480ae98e"
+  },
+  "environment": {
+    "python": "3.14.2",
+    "node": "v26.12.1",
+    "sqliteLibraryUsedByValidator": "3.50.4",
+    "sqliteUsedByHarness": "3.54.0",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "logicalCpus": 32,
+    "totalMemoryBytes": 59751862272
+  },
+  "measurementMethod": {
+    "commandSurface": "node ops/cutoff-profile-2026-12/run.ts <fixture> --reference-now <fixture-business-next-utc-midnight> --scratch-root C:/ops; explicit reference anchors the synthetic fixture business horizon and avoids wall-clock bootstrap audit rows skewing scale cutoff windows",
+    "processTimer": "PowerShell System.Diagnostics.Stopwatch around the exact node child process; stdout/stderr redirected to files",
+    "memory": "PeakWorkingSet64 polled every 10 ms from the child Process object; process peak working set, not only V8 heap",
+    "readOnly": "SHA-256, byte size, and mtime recorded immediately before/after profiling; -wal/-shm/-journal sidecars checked after the run",
+    "repetitions": "one profiling run per scale; no statistical repetition because fixture generation/profiling is expensive"
+  },
+  "scanBehavior": {
+    "queryPlans": {
+      "source": "query-plans-scale-100000.json",
+      "plans": [
+        {
+          "label": "stream.histogram.sales",
+          "plan": [
+            "SCAN sale_documents",
+            "USE TEMP B-TREE FOR GROUP BY"
+          ]
+        },
+        {
+          "label": "stream.minmax.sales",
+          "plan": [
+            "SCAN sale_documents"
+          ]
+        },
+        {
+          "label": "stream.timeRows.sales",
+          "plan": [
+            "SCAN sale_documents"
+          ]
+        },
+        {
+          "label": "closure.sales",
+          "plan": [
+            "SCAN s",
+            "CORRELATED SCALAR SUBQUERY 1",
+            "SEARCH rd USING INDEX receivable_documents_sale_unique_idx (sale_ref=?)",
+            "SEARCH receivable_outstanding_projection USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+            "CORRELATED SCALAR SUBQUERY 2",
+            "SEARCH cs USING INTEGER PRIMARY KEY (rowid=?)"
+          ]
+        },
+        {
+          "label": "closure.paymentAllocations",
+          "plan": [
+            "SEARCH p USING INDEX payment_allocations_sale_idx (sale_ref=?)",
+            "LIST SUBQUERY 4",
+            "SCAN s",
+            "CORRELATED SCALAR SUBQUERY 1",
+            "SEARCH rd USING INDEX receivable_documents_sale_unique_idx (sale_ref=?)",
+            "SEARCH receivable_outstanding_projection USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+            "CORRELATED SCALAR SUBQUERY 2",
+            "SEARCH cs USING INTEGER PRIMARY KEY (rowid=?)"
+          ]
+        },
+        {
+          "label": "closure.journalLines",
+          "plan": [
+            "SEARCH e USING INDEX accounting_journal_source_idx (source_type=? AND source_id=?)",
+            "LIST SUBQUERY 2",
+            "SCAN s",
+            "SEARCH l USING COVERING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=?)"
+          ]
+        },
+        {
+          "label": "openReceivables.total",
+          "plan": [
+            "SCAN receivable_outstanding_projection",
+            "SEARCH rd USING COVERING INDEX sqlite_autoindex_receivable_documents_1 (id=?)"
+          ]
+        }
+      ]
+    },
+    "interpretationNotes": [
+      "EXPLAIN QUERY PLAN shows SCAN for stream histogram, combined MIN/MAX, and datetime() timeRows on sale_documents; substr()/datetime() expressions do not use plain timestamp indexes for range elimination.",
+      "Closure probes use relational indexes for receivable sale lookup, outstanding projection lookup, cash-session rowid lookup, payment sale_ref lookup, journal source lookup, and journal-line journal_id lookup.",
+      "The profiler is bounded-memory aggregation but not single-pass I/O: large streams are scanned repeatedly for profiling and once per cutoff estimate, while closure work is mixed table scan plus indexed probes.",
+      "streamRowsPerWallSecond uses distinct logical stream rows once as the numerator; it is not physical row-read throughput because profiling and cutoff estimation scan some streams repeatedly."
+    ],
+    "scalingComparison": {
+      "salesRatio": 2.5,
+      "databaseBytesRatio": 2.3993,
+      "streamRowsRatio": 2.4065,
+      "wallTimeRatio": 2.523,
+      "peakWorkingSetRatio": 1.0059,
+      "outputBytesRatio": 4.9595,
+      "streamRowsPerWallSecond100k": 86220.8,
+      "streamRowsPerWallSecond250k": 82239.089
+    }
+  },
+  "scaleResults": [
+    {
+      "scaleSales": 100000,
+      "fixture": {
+        "path": "ops/scale-capacity-2026-12/fixtures/scale-100000.sqlite",
+        "bytes": 310964224,
+        "sha256Before": "c90d40803d427aad43c87340ad4f66e5f4a210a5380848c26bb77c559bb29aa8",
+        "sha256After": "c90d40803d427aad43c87340ad4f66e5f4a210a5380848c26bb77c559bb29aa8",
+        "mtimeMsBefore": 1797525919889.396,
+        "mtimeMsAfter": 1797525919889.396,
+        "writeSidecarsBefore": [],
+        "writeSidecarsAfter": [],
+        "generation": {
+          "mode": "generated",
+          "seedProfile": {
+            "seed": 20260331,
+            "items": 10000,
+            "customers": 500,
+            "sales": 100000,
+            "days": 120,
+            "startDate": "2025-12-01",
+            "locations": 3,
+            "creditSaleModulo": 12,
+            "opnameSessions": 3,
+            "opnameLinesPerSession": 50,
+            "transferPairs": 1000
+          },
+          "schemaUserVersion": 25,
+          "migrationMs": 111.638,
+          "seedMs": 109103.8113,
+          "fixturePreparationMs": 119438.5944,
+          "datasetHash": "6915223926dbc9239b366611aa09736fe713cd76dd087d090d50cdf72ea49254",
+          "datasetHashMs": 9862.3833,
+          "counts": {
+            "items": 10000,
+            "customers": 500,
+            "sale_documents": 100000,
+            "payment_allocations": 100000,
+            "movements": 173895,
+            "accounting_journal_entries": 105153,
+            "accounting_journal_lines": 523793,
+            "receivable_documents": 8333,
+            "receivable_payment_documents": 5000,
+            "cash_sessions": 360,
+            "stock_balance_projection": 30000
+          },
+          "databaseBytes": 310964224,
+          "createdAt": "2026-12-17T16:45:29.897Z",
+          "repoHead": "faa7a34a37a298ea25f205015dc16f39480ae98e"
+        }
+      },
+      "run": {
+        "measurement": {
+          "exitCode": 0,
+          "wallMs": 11847.93,
+          "peakWorkingSetBytes": 88846336,
+          "stdoutBytes": 114307,
+          "stderrBytes": 0,
+          "nodePath": "C:\\Program Files\\nodejs\\node.exe",
+          "argumentLine": "ops/cutoff-profile-2026-12/run.ts ops/scale-capacity-2026-12/fixtures/scale-100000.sqlite --reference-now 2026-04-07T00:00:00.000Z --scratch-root C:/ops"
+        },
+        "wallSeconds": 11.848,
+        "peakWorkingSetMiB": 84.73,
+        "stdoutBytesMeasured": 114307,
+        "reportBytes": 114307,
+        "reportSha256": "2cdeaeb6e974878be11afd8e6bc3c45e32efd0cb6a151a9001bfa80163bb9309",
+        "referenceNow": "2026-04-07T00:00:00.000Z",
+        "referenceSource": "cli",
+        "pathPreflightStatus": "pass"
+      },
+      "aggregateSummary": {
+        "streamRowsTotal": 1021538,
+        "streams": {
+          "sales": {
+            "totalRows": 100000,
+            "firstTimestamp": "2025-12-01T08:00:00.000Z",
+            "lastTimestamp": "2026-03-30T19:58:00.000Z",
+            "dailyBuckets": 120,
+            "monthlyBuckets": 4
+          },
+          "movements": {
+            "totalRows": 173895,
+            "firstTimestamp": "2025-12-01T06:00:00.000Z",
+            "lastTimestamp": "2026-03-30T19:58:00.000Z",
+            "dailyBuckets": 120,
+            "monthlyBuckets": 4
+          },
+          "paymentAllocations": {
+            "totalRows": 100000,
+            "firstTimestamp": "2025-12-01T08:00:00.000Z",
+            "lastTimestamp": "2026-03-30T19:58:00.000Z",
+            "dailyBuckets": 120,
+            "monthlyBuckets": 4
+          },
+          "journalEntries": {
+            "totalRows": 105153,
+            "firstTimestamp": "2025-12-01T06:00:00.000Z",
+            "lastTimestamp": "2026-04-06T13:12:00.000Z",
+            "dailyBuckets": 127,
+            "monthlyBuckets": 5
+          },
+          "journalLines": {
+            "totalRows": 523793,
+            "firstTimestamp": "2025-12-01T06:00:00.000Z",
+            "lastTimestamp": "2026-04-06T13:12:00.000Z",
+            "dailyBuckets": 127,
+            "monthlyBuckets": 5
+          },
+          "attachments": {
+            "totalRows": 0,
+            "firstTimestamp": null,
+            "lastTimestamp": null,
+            "dailyBuckets": 0,
+            "monthlyBuckets": 0
+          },
+          "attachmentLinks": {
+            "totalRows": 0,
+            "firstTimestamp": null,
+            "lastTimestamp": null,
+            "dailyBuckets": 0,
+            "monthlyBuckets": 0
+          },
+          "auditEvents": {
+            "totalRows": 1,
+            "firstTimestamp": "2026-12-17T16:43:30.746Z",
+            "lastTimestamp": "2026-12-17T16:43:30.746Z",
+            "dailyBuckets": 1,
+            "monthlyBuckets": 1
+          },
+          "cashSessions": {
+            "totalRows": 360,
+            "firstTimestamp": "2025-12-01T07:00:00.000Z",
+            "lastTimestamp": "2026-03-30T07:00:00.000Z",
+            "dailyBuckets": 120,
+            "monthlyBuckets": 4
+          },
+          "stockOpnameSessions": {
+            "totalRows": 3,
+            "firstTimestamp": "2026-03-27T18:00:00.000Z",
+            "lastTimestamp": "2026-03-29T18:00:00.000Z",
+            "dailyBuckets": 3,
+            "monthlyBuckets": 1
+          },
+          "receivableDocuments": {
+            "totalRows": 8333,
+            "firstTimestamp": "2025-12-01",
+            "lastTimestamp": "2026-03-30",
+            "dailyBuckets": 120,
+            "monthlyBuckets": 4
+          },
+          "receivablePaymentDocuments": {
+            "totalRows": 5000,
+            "firstTimestamp": "2025-12-02T10:12:00.000Z",
+            "lastTimestamp": "2026-04-06T13:12:00.000Z",
+            "dailyBuckets": 126,
+            "monthlyBuckets": 5
+          },
+          "receivablePaymentAllocations": {
+            "totalRows": 5000,
+            "firstTimestamp": "2025-12-02T10:12:00.000Z",
+            "lastTimestamp": "2026-04-06T13:12:00.000Z",
+            "dailyBuckets": 126,
+            "monthlyBuckets": 5
+          },
+          "salesReturnDocuments": {
+            "totalRows": 0,
+            "firstTimestamp": null,
+            "lastTimestamp": null,
+            "dailyBuckets": 0,
+            "monthlyBuckets": 0
+          }
+        },
+        "openReceivables": {
+          "totalOpenOrPartial": 5000,
+          "byStatus": {
+            "open": 3333,
+            "partial": 1667
+          },
+          "oldestDocumentDate": "2025-12-01"
+        },
+        "activeOperationalTail": {
+          "cashSessionsActive": 3,
+          "stockOpnameSessionsActive": 0,
+          "stockOpnameByStatus": {}
+        },
+        "cutoffTotals": {
+          "14": {
+            "timeRows": 58112,
+            "referenceClosureRows": 23859,
+            "estimatedSelectedRows": 81971
+          },
+          "30": {
+            "timeRows": 186358,
+            "referenceClosureRows": 20426,
+            "estimatedSelectedRows": 206784
+          },
+          "62": {
+            "timeRows": 441086,
+            "referenceClosureRows": 13711,
+            "estimatedSelectedRows": 454797
+          },
+          "90": {
+            "timeRows": 666896,
+            "referenceClosureRows": 7405,
+            "estimatedSelectedRows": 674301
+          }
+        }
+      },
+      "correctness": {
+        "status": "pass",
+        "checkCount": 262,
+        "failures": [],
+        "targetedClosureIndependent": {
+          "14": {
+            "receivableDocuments": 4714,
+            "cashSessions": 0,
+            "stockOpnameSessions": 0,
+            "sales": 4714
+          },
+          "30": {
+            "receivableDocuments": 4046,
+            "cashSessions": 0,
+            "stockOpnameSessions": 0,
+            "sales": 4046
+          },
+          "62": {
+            "receivableDocuments": 2717,
+            "cashSessions": 0,
+            "stockOpnameSessions": 0,
+            "sales": 2717
+          },
+          "90": {
+            "receivableDocuments": 1471,
+            "cashSessions": 0,
+            "stockOpnameSessions": 0,
+            "sales": 1471
+          }
+        },
+        "independentValidationScope": [
+          "direct stream totalRows and first/last timestamps for every stream",
+          "daily/monthly histogram sums for every stream",
+          "open/partial receivable totals, status split, oldest date, outstanding sum, and bucket count sums",
+          "active cash-session and opname-session tail counts",
+          "timeRows for every stream and cutoff recomputed independently with UTC-date lexicographic comparisons in one scan per stream",
+          "referenceClosureRows independently recomputed for sales, cash sessions, stock opname sessions, and receivable documents",
+          "cutoff per-stream and total arithmetic consistency"
+        ],
+        "residualValidationBoundary": "closure for payment/movement/journal/attachment/audit/return evidence is validated here for arithmetic consistency at scale; row-level semantics for those evidence links are covered by small-fixture harness tests rather than recomputed independently in this scale lane."
+      },
+      "performance": {
+        "streamRowsPerWallSecond": 86220.8,
+        "databaseMiBPerWallSecond": 25.03,
+        "outputBytesPerStreamRow": 0.111897
+      }
+    },
+    {
+      "scaleSales": 250000,
+      "fixture": {
+        "path": "ops/scale-capacity-2026-12/fixtures/scale-250000.sqlite",
+        "bytes": 746098688,
+        "sha256Before": "affe34cbf8e56e736f379b7a07d6c6157b56ad2298f8800e8ebbe44cf3589e14",
+        "sha256After": "affe34cbf8e56e736f379b7a07d6c6157b56ad2298f8800e8ebbe44cf3589e14",
+        "mtimeMsBefore": 1797526234828.2065,
+        "mtimeMsAfter": 1797526234828.2065,
+        "writeSidecarsBefore": [],
+        "writeSidecarsAfter": [],
+        "generation": {
+          "mode": "generated",
+          "seedProfile": {
+            "seed": 20510331,
+            "items": 10000,
+            "customers": 500,
+            "sales": 250000,
+            "days": 714,
+            "startDate": "2025-12-01",
+            "locations": 3,
+            "creditSaleModulo": 12,
+            "opnameSessions": 3,
+            "opnameLinesPerSession": 50,
+            "transferPairs": 1000
+          },
+          "schemaUserVersion": 25,
+          "migrationMs": 123.9246,
+          "seedMs": 303795.2624,
+          "fixturePreparationMs": 325295.8229,
+          "datasetHash": "b334442973c632480e2a1dfc2a39c162f0fd0c45ffd0f2e54d93daeb5e9e1437",
+          "datasetHashMs": 20962.6855,
+          "counts": {
+            "items": 10000,
+            "customers": 500,
+            "sale_documents": 250000,
+            "payment_allocations": 250000,
+            "movements": 385575,
+            "accounting_journal_entries": 262653,
+            "accounting_journal_lines": 1262153,
+            "receivable_documents": 20833,
+            "receivable_payment_documents": 12500,
+            "cash_sessions": 2142,
+            "stock_balance_projection": 30000
+          },
+          "databaseBytes": 746098688,
+          "createdAt": "2026-12-17T16:50:55.913Z",
+          "repoHead": "faa7a34a37a298ea25f205015dc16f39480ae98e"
+        }
+      },
+      "run": {
+        "measurement": {
+          "exitCode": 0,
+          "wallMs": 29892.841,
+          "peakWorkingSetBytes": 89370624,
+          "stdoutBytes": 566911,
+          "stderrBytes": 0,
+          "nodePath": "C:\\Program Files\\nodejs\\node.exe",
+          "argumentLine": "ops/cutoff-profile-2026-12/run.ts ops/scale-capacity-2026-12/fixtures/scale-250000.sqlite --reference-now 2027-11-22T00:00:00.000Z --scratch-root C:/ops"
+        },
+        "wallSeconds": 29.893,
+        "peakWorkingSetMiB": 85.23,
+        "stdoutBytesMeasured": 566911,
+        "reportBytes": 566911,
+        "reportSha256": "4630a2eee4f6208e14a673dbb313f684531a481c745953aa56d546c7febd0622",
+        "referenceNow": "2027-11-22T00:00:00.000Z",
+        "referenceSource": "cli",
+        "pathPreflightStatus": "pass"
+      },
+      "aggregateSummary": {
+        "streamRowsTotal": 2458360,
+        "streams": {
+          "sales": {
+            "totalRows": 250000,
+            "firstTimestamp": "2025-12-01T08:06:00.000Z",
+            "lastTimestamp": "2027-11-14T19:57:00.000Z",
+            "dailyBuckets": 714,
+            "monthlyBuckets": 24
+          },
+          "movements": {
+            "totalRows": 385575,
+            "firstTimestamp": "2025-12-01T06:00:00.000Z",
+            "lastTimestamp": "2027-11-14T19:57:00.000Z",
+            "dailyBuckets": 714,
+            "monthlyBuckets": 24
+          },
+          "paymentAllocations": {
+            "totalRows": 250000,
+            "firstTimestamp": "2025-12-01T08:06:00.000Z",
+            "lastTimestamp": "2027-11-14T19:57:00.000Z",
+            "dailyBuckets": 714,
+            "monthlyBuckets": 24
+          },
+          "journalEntries": {
+            "totalRows": 262653,
+            "firstTimestamp": "2025-12-01T06:00:00.000Z",
+            "lastTimestamp": "2027-11-21T13:12:00.000Z",
+            "dailyBuckets": 721,
+            "monthlyBuckets": 24
+          },
+          "journalLines": {
+            "totalRows": 1262153,
+            "firstTimestamp": "2025-12-01T06:00:00.000Z",
+            "lastTimestamp": "2027-11-21T13:12:00.000Z",
+            "dailyBuckets": 721,
+            "monthlyBuckets": 24
+          },
+          "attachments": {
+            "totalRows": 0,
+            "firstTimestamp": null,
+            "lastTimestamp": null,
+            "dailyBuckets": 0,
+            "monthlyBuckets": 0
+          },
+          "attachmentLinks": {
+            "totalRows": 0,
+            "firstTimestamp": null,
+            "lastTimestamp": null,
+            "dailyBuckets": 0,
+            "monthlyBuckets": 0
+          },
+          "auditEvents": {
+            "totalRows": 1,
+            "firstTimestamp": "2026-12-17T16:45:30.955Z",
+            "lastTimestamp": "2026-12-17T16:45:30.955Z",
+            "dailyBuckets": 1,
+            "monthlyBuckets": 1
+          },
+          "cashSessions": {
+            "totalRows": 2142,
+            "firstTimestamp": "2025-12-01T07:00:00.000Z",
+            "lastTimestamp": "2027-11-14T07:00:00.000Z",
+            "dailyBuckets": 714,
+            "monthlyBuckets": 24
+          },
+          "stockOpnameSessions": {
+            "totalRows": 3,
+            "firstTimestamp": "2027-11-11T18:00:00.000Z",
+            "lastTimestamp": "2027-11-13T18:00:00.000Z",
+            "dailyBuckets": 3,
+            "monthlyBuckets": 1
+          },
+          "receivableDocuments": {
+            "totalRows": 20833,
+            "firstTimestamp": "2025-12-01",
+            "lastTimestamp": "2027-11-14",
+            "dailyBuckets": 714,
+            "monthlyBuckets": 24
+          },
+          "receivablePaymentDocuments": {
+            "totalRows": 12500,
+            "firstTimestamp": "2025-12-02T10:00:00.000Z",
+            "lastTimestamp": "2027-11-21T13:12:00.000Z",
+            "dailyBuckets": 720,
+            "monthlyBuckets": 24
+          },
+          "receivablePaymentAllocations": {
+            "totalRows": 12500,
+            "firstTimestamp": "2025-12-02T10:00:00.000Z",
+            "lastTimestamp": "2027-11-21T13:12:00.000Z",
+            "dailyBuckets": 720,
+            "monthlyBuckets": 24
+          },
+          "salesReturnDocuments": {
+            "totalRows": 0,
+            "firstTimestamp": null,
+            "lastTimestamp": null,
+            "dailyBuckets": 0,
+            "monthlyBuckets": 0
+          }
+        },
+        "openReceivables": {
+          "totalOpenOrPartial": 12500,
+          "byStatus": {
+            "open": 8333,
+            "partial": 4167
+          },
+          "oldestDocumentDate": "2025-12-01"
+        },
+        "activeOperationalTail": {
+          "cashSessionsActive": 3,
+          "stockOpnameSessionsActive": 0,
+          "stockOpnameByStatus": {}
+        },
+        "cutoffTotals": {
+          "14": {
+            "timeRows": 24946,
+            "referenceClosureRows": 62835,
+            "estimatedSelectedRows": 87781
+          },
+          "30": {
+            "timeRows": 79345,
+            "referenceClosureRows": 61339,
+            "estimatedSelectedRows": 140684
+          },
+          "62": {
+            "timeRows": 185857,
+            "referenceClosureRows": 58588,
+            "estimatedSelectedRows": 244445
+          },
+          "90": {
+            "timeRows": 279996,
+            "referenceClosureRows": 56170,
+            "estimatedSelectedRows": 336166
+          }
+        }
+      },
+      "correctness": {
+        "status": "pass",
+        "checkCount": 262,
+        "failures": [],
+        "targetedClosureIndependent": {
+          "14": {
+            "receivableDocuments": 12384,
+            "cashSessions": 0,
+            "stockOpnameSessions": 0,
+            "sales": 12384
+          },
+          "30": {
+            "receivableDocuments": 12088,
+            "cashSessions": 0,
+            "stockOpnameSessions": 0,
+            "sales": 12088
+          },
+          "62": {
+            "receivableDocuments": 11544,
+            "cashSessions": 0,
+            "stockOpnameSessions": 0,
+            "sales": 11544
+          },
+          "90": {
+            "receivableDocuments": 11069,
+            "cashSessions": 0,
+            "stockOpnameSessions": 0,
+            "sales": 11069
+          }
+        },
+        "independentValidationScope": [
+          "direct stream totalRows and first/last timestamps for every stream",
+          "daily/monthly histogram sums for every stream",
+          "open/partial receivable totals, status split, oldest date, outstanding sum, and bucket count sums",
+          "active cash-session and opname-session tail counts",
+          "timeRows for every stream and cutoff recomputed independently with UTC-date lexicographic comparisons in one scan per stream",
+          "referenceClosureRows independently recomputed for sales, cash sessions, stock opname sessions, and receivable documents",
+          "cutoff per-stream and total arithmetic consistency"
+        ],
+        "residualValidationBoundary": "closure for payment/movement/journal/attachment/audit/return evidence is validated here for arithmetic consistency at scale; row-level semantics for those evidence links are covered by small-fixture harness tests rather than recomputed independently in this scale lane."
+      },
+      "performance": {
+        "streamRowsPerWallSecond": 82239.089,
+        "databaseMiBPerWallSecond": 23.803,
+        "outputBytesPerStreamRow": 0.230605
+      }
+    }
+  ],
+  "overall": {
+    "status": "pass",
+    "scales": [
+      100000,
+      250000
+    ],
+    "maxScaleTested": 250000,
+    "readOnlyStatus": "pass",
+    "correctnessStatus": "pass"
+  },
+  "limitations": [
+    "Fixture data is deterministic synthetic production-scale shape from ops/scale-capacity-2026-12; it is not a production copy and does not measure real production data distribution.",
+    "One run per scale; wall time includes machine I/O noise and cannot statistically separate cache effects.",
+    "PeakWorkingSet64 is sampled at 10 ms, so very short transient allocations can be missed; long-running SQLite aggregation phases dominate these measurements.",
+    "The large fixture generator inserts fresh measurement identity credentials after seeding; those operator credentials are intentionally excluded from the semantic dataset hash and are not copied into this evidence.",
+    "The lane target was explicitly 100k minimum and 250k when feasible. 250k was feasible and therefore is the maximum scale tested; a synthetic fixture near 2.9 million sales was not pursued because it would require multi-GB additional disk and much longer generation/profiling for evidence beyond the lane target."
+  ]
+}

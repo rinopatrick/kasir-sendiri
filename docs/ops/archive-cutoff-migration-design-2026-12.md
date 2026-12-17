@@ -12,7 +12,7 @@ Rekomendasi kontingensi: **copy-forward archive-cutoff** — bukan convert-in-pl
 2. **Exact-money operational database** baru: berisi master lengkap, state operasional terbuka, opening baseline pada cutoff, dan evidence transaksi recent.
 3. **Signed boundary manifest**: commitment hash yang mengikat archive lama, selection predicate cutoff, baseline turunan, database exact hasil copy-forward, fingerprint signing key, dan owner approval.
 
-Cutoff waktu **provisional: 13 bulan kalender penuh terakhir** (misalnya cutover 2027-03-15 memakai boundary 2026-02-01T00:00:00Z). Angka 13 bulan bukan invariant yang diturunkan paksa dari kode; kode justru mendukung range laporan arbitrer. Ia adalah parameter operasional yang menutup bulan berjalan, 12 bulan penuh terakhir, dan bulan yang sama tahun sebelumnya. Keputusan final harus menunggu pengukuran scaling curve dan profil produksi. Yang tidak boleh dipotong murni oleh tanggal: **semua piutang open/partial, semua master, seluruh opening inventory/accounting/clearing baseline, dan dokumen lama yang masih direferensikan state terbuka.**
+Cutoff waktu **provisional awal: 14 hari kalender** dihitung mundur dari timestamp UTC exact `T0`, plus state/reference closure penuh. Angka ini mengikuti `docs/ops/cutoff-window-analysis-2026-12.md`; 30 hari hanya ceiling alternatif bila measurement production dan rehearsal pasca-EM6 mendukungnya. Opsi lama 6/13/24 bulan deprecated sebagai cutoff migration. Yang tidak boleh dipotong murni oleh tanggal: **semua piutang open/partial, semua master, seluruh opening inventory/accounting/clearing baseline, dan dokumen lama yang masih direferensikan state terbuka.**
 
 Alasan arsitektur ini: migration exact-money saat ini dirancang memindai dan membangun ulang evidence untuk **seluruh** `movements`, `sale_documents`, dan `payment_allocations` (`src/db/exact-money-rehearsal.ts:254`, `src/db/exact-money-rehearsal.ts:314`, `src/db/exact-money-rehearsal.ts:367`) lalu mensyaratkan count source=staging=rebuild (`src/db/exact-money-rehearsal.ts:428-447`). Pada 2,9 juta sales, full conversion berpotensi menjadi puluhan jam bila extrapolasi linear diterima; tetapi extrapolasi itu belum valid, jadi desain ini menyiapkan jalur yang tidak bergantung pada asumsi tersebut.
 
@@ -93,11 +93,11 @@ source pre-copy at low watermark                     │
 
 `T0` harus dinyatakan sebagai timestamp UTC inclusive-exact, bukan “bulan lalu” informal. Semua predicate, row count, highwater IDs, dan hash harus ditulis di boundary manifest. Untuk data bisnis Asia/Jakarta, manifest juga menyimpan business-date interpretation agar laporan harian tidak ambiguous.
 
-### Mengapa 13 bulan provisional
+### Mengapa 14 hari provisional
 
 - Kode tidak memberi hard window, jadi angka apa pun adalah risk/operations decision.
-- 13 bulan menjaga operasional bulanan normal dan perbandingan bulan yang sama tahun sebelumnya tetap berada di hot path.
-- Dengan rata-rata disclosed ±795 sales/hari, 13 bulan kira-kira 313 ribu sale documents atau ±10,8% dari 2,9 juta. Pada peak 4.000/hari selama 13 bulan penuh bisa mencapai ±1,56 juta; distribusi aktual harus diukur. Karena itu pengurangan beban belum dijamin tanpa histogram bulanan produksi.
+- 14 hari meminimalkan hot transactional volume; kebutuhan bulanan/tahunan tetap dilayani federated archive reporting yang memang wajib.
+- 13 bulan pada rata-rata disclosed sudah sekitar 313–316 ribu sale documents, di atas failure deterministic 100k/250k; high envelope jauh di atas fatal 500k. Karena itu 13 bulan bukan cutoff awal yang defensible.
 - Bila owner ternyata rutin membuka range multi-tahun, cutoff dapat diperpanjang; tetapi reporting bridge tetap wajib karena arbitrary range tidak hilang.
 
 ## 3. Apa yang migrasi penuh vs cutoff
@@ -121,7 +121,7 @@ Untuk setiap `(item_id, location_id)` pada T0 simpan:
 - boundary highwater movement id,
 - hash baseline.
 
-Karena read model valuation saat ini menjumlahkan seluruh movements (`src/accounting/read-models.ts:962-1040`), implementation masa depan harus memasukkan baseline sebagai input genesis. Desain tidak boleh hanya menyalin movement 13 bulan: itu mengubah qty dan moving-average cost.
+Karena read model valuation saat ini menjumlahkan seluruh movements (`src/accounting/read-models.ts:962-1040`), implementation masa depan harus memasukkan baseline sebagai input genesis. Desain tidak boleh hanya menyalin movement dalam hot cutoff window: itu mengubah qty dan moving-average cost.
 
 ### Accounting baseline minimal
 
@@ -238,7 +238,7 @@ Chunked-resumable adalah fallback yang lebih sederhana secara semantik tetapi le
 Decision rule:
 
 - Jika full conversion measured masuk window owner tanpa accepted-risk besar → pilih chunked-resumable/full migration karena semantik paling sederhana.
-- Jika tidak → pilih copy-forward archive-cutoff dengan 13 bulan provisional atau cutoff lain yang owner setujui.
+- Jika tidak → pilih copy-forward archive-cutoff dengan 14 hari provisional atau amendment lain yang owner setujui berdasarkan measurement+rehearsal proof.
 - Jika bridge/baseline correctness belum dapat dibuktikan → **no-GO** untuk archive-cutoff; jangan mengganti bukti dengan asumsi.
 
 ## 9. Pekerjaan lanjutan yang disarankan setelah freeze

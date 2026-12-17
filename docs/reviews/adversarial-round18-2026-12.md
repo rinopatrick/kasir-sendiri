@@ -72,7 +72,7 @@ Rekomendasi implementation lane lain: deteksi formula setelah stripping Unicode 
 
 `ADV18-PRINT-HTML-01` (`tests/adversarial-round18-probe.test.ts:298-315`) merender product name hostile berisi `<img src=x onerror="alert(1)">` dan `<style>@media print{body{display:none!important}}</style>` melalui React static renderer. Output memuat entity-encoded `&lt;img` / `&lt;style&gt;`, bukan tag aktif. Static sink scan pada `StockScreen.tsx`, `PiutangScreen.tsx`, dan `admin/AccountingScreen.tsx` juga tidak menemukan `dangerouslySetInnerHTML`, `innerHTML`, `insertAdjacentHTML`, atau `document.write`.
 
-Batasannya: ini bukan bukti input master data aman; round 16 sudah mendokumentasikan schema item menerima control/long text pada boundary schema/import. Kesimpulan round 18 sempit: pada print/report React surface yang diperiksa, HTML/CSS crafted product name tidak terekseskusi sebagai markup.
+Batasannya: ini bukan bukti input master data aman; round 16 sudah mendokumentasikan schema item menerima control/long text pada boundary schema/import. Kesimpulan round 18 sempit: pada print/report React surface yang diperiksa, HTML/CSS crafted product name tidak tereksekusi sebagai markup.
 
 ### Cross-endpoint idempotency collision gagal atomically
 

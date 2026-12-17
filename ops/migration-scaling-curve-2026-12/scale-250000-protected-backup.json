@@ -1,0 +1,46 @@
+{
+  "measurementFormatVersion": 1,
+  "lane": "migration-scaling-curve-2026-12-protected-backup",
+  "scaleSales": 250000,
+  "status": "pass",
+  "startedAt": "2026-12-17T07:09:53.092Z",
+  "boundary": "Disposable fixture copy; measures real production protected-backup create/authenticity-verify code without artifact providers. No production data touched.",
+  "steps": [
+    {
+      "name": "copy-fixture",
+      "durationMs": 556.879,
+      "status": "pass",
+      "detail": {
+        "databaseBytes": 746098688
+      }
+    },
+    {
+      "name": "register-keys-and-catalog-not-chain-additive",
+      "durationMs": 25.983,
+      "status": "pass",
+      "detail": {
+        "signingEpochId": "bke_74f4bce9-df39-438e-9c12-bd8dfc669f64"
+      }
+    },
+    {
+      "name": "protected-backup-create",
+      "durationMs": 14215.157,
+      "status": "pass",
+      "detail": {
+        "backupId": "2fe305a7-4ef6-42bc-8037-7ce3a7451bde",
+        "snapshotBytes": 713379840,
+        "schemaVersion": 25
+      }
+    },
+    {
+      "name": "protected-backup-verify-authenticity",
+      "durationMs": 937.319,
+      "status": "pass",
+      "detail": {
+        "result": "pass",
+        "backupId": "2fe305a7-4ef6-42bc-8037-7ce3a7451bde"
+      }
+    }
+  ],
+  "finishedAt": "2026-12-17T07:10:09.337Z"
+}

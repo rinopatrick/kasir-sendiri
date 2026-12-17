@@ -1,0 +1,13 @@
+{
+  "incidentFormatVersion": 1,
+  "scaleSales": 500000,
+  "status": "fatal-process-crash",
+  "exitCode": 134,
+  "failure": "FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory",
+  "failedStep": "em6-exact-money-conversion",
+  "processLifetimeMsAtFatalGclog": 593644,
+  "completedCheckpointedStepDurationMs": 301721.23000000004,
+  "derivedEm6TimeToFatalOomMs": 291922.76999999996,
+  "derivationBoundary": "Approximate duration derived by subtracting checkpointed completed-step durations from the V8 fatal-GC process timestamp. Small inter-step overhead is included in this residue, so true in-step duration is slightly lower but same order; it is not a strict lower bound. Unlike 100k/250k catchable RangeError, the 500k process died before harness could checkpoint the failed step.",
+  "rawLogPath": "ops/migration-scaling-curve-2026-12/scale-500000-em6-fatal-oom.log"
+}

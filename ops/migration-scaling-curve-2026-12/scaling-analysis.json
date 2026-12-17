@@ -1,0 +1,587 @@
+{
+  "analysisFormatVersion": 1,
+  "lane": "migration-scaling-curve-2026-12",
+  "targetSales": 2900000,
+  "primaryScales": [
+    100000,
+    250000,
+    500000
+  ],
+  "fixedQuietFloorMs": 600000,
+  "statisticalCaveat": "Only three primary scale points are required/available. Mean-confidence intervals with residual df=1 are extremely wide and the data cannot conclusively distinguish linear from power-law scaling; report model envelopes rather than a single false-precision estimate.",
+  "metrics": {
+    "integrity-check-premigration-schema25": {
+      "points": [
+        {
+          "sales": 100000,
+          "durationMs": 9022.7,
+          "minutes": 0.15037833333333334
+        },
+        {
+          "sales": 250000,
+          "durationMs": 27795.134,
+          "minutes": 0.4632522333333333
+        },
+        {
+          "sales": 500000,
+          "durationMs": 56743.723,
+          "minutes": 0.9457287166666667
+        }
+      ],
+      "models": {
+        "strict_linear_origin": {
+          "model": "strict_linear_origin",
+          "slopeMsPerSale": 0.11231911627906976,
+          "r2Arithmetic": 0.9954123582312249,
+          "predictionsMs": [
+            11231.911627906977,
+            28079.779069767443,
+            56159.558139534885
+          ],
+          "targetMs": 325725.4372093023,
+          "targetCi95Ms": [
+            289947.88374986587,
+            361502.9906687388
+          ],
+          "residualDf": 2
+        },
+        "linear_intercept": {
+          "model": "linear_intercept",
+          "interceptMs": -2513.778030612244,
+          "slopeMsPerSale": 0.11894457775510205,
+          "r2Arithmetic": 0.9995654096619443,
+          "predictionsMs": [
+            9380.679744897961,
+            27222.366408163267,
+            56958.51084693878
+          ],
+          "targetMs": 342425.4974591837,
+          "targetCi95Ms": [
+            259801.73825235263,
+            425049.2566660147
+          ],
+          "residualDf": 1
+        },
+        "power_law_loglog": {
+          "model": "power_law_loglog",
+          "coefficientMs": 0.016988225755592883,
+          "exponent": 1.1469765955398867,
+          "r2Arithmetic": 0.9957605269380781,
+          "r2Log": 0.9976405213097458,
+          "predictionsMs": [
+            9226.372856950908,
+            26391.184190475713,
+            58443.09907879966
+          ],
+          "targetMs": 438901.7154857595,
+          "targetCi95MsLogSpace": [
+            69023.77148236208,
+            2790845.990001681
+          ],
+          "residualDf": 1
+        }
+      },
+      "label": "PRAGMA integrity_check pada copy fixture schema 25",
+      "stepStatuses": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "observedScaleCount": 3
+    },
+    "backup-create-copy-sha256": {
+      "points": [
+        {
+          "sales": 100000,
+          "durationMs": 506.124,
+          "minutes": 0.008435400000000001
+        },
+        {
+          "sales": 250000,
+          "durationMs": 1176.826,
+          "minutes": 0.019613766666666668
+        },
+        {
+          "sales": 500000,
+          "durationMs": 2596.304,
+          "minutes": 0.04327173333333333
+        }
+      ],
+      "models": {
+        "strict_linear_origin": {
+          "model": "strict_linear_origin",
+          "slopeMsPerSale": 0.005094483410852713,
+          "r2Arithmetic": 0.9948252529365793,
+          "predictionsMs": [
+            509.44834108527135,
+            1273.6208527131782,
+            2547.2417054263565
+          ],
+          "targetMs": 14774.001891472868,
+          "targetCi95Ms": [
+            13087.202206997406,
+            16460.80157594833
+          ],
+          "residualDf": 2
+        },
+        "linear_intercept": {
+          "model": "linear_intercept",
+          "interceptMs": -67.20755102040812,
+          "slopeMsPerSale": 0.005271619591836735,
+          "r2Arithmetic": 0.9963316639511517,
+          "predictionsMs": [
+            459.9544081632654,
+            1250.6973469387756,
+            2568.6022448979593
+          ],
+          "targetMs": 15220.489265306123,
+          "targetCi95Ms": [
+            4564.285128160283,
+            25876.693402451965
+          ],
+          "residualDf": 1
+        },
+        "power_law_loglog": {
+          "model": "power_law_loglog",
+          "coefficientMs": 0.004352186453367689,
+          "exponent": 1.0109519303594976,
+          "r2Arithmetic": 0.9946992019827757,
+          "r2Log": 0.9962430815767542,
+          "predictionsMs": [
+            493.70456695879125,
+            1246.7097747938408,
+            2512.4198718671173
+          ],
+          "targetMs": 14855.293050672126,
+          "targetCi95MsLogSpace": [
+            1895.59848010008,
+            116416.91736833245
+          ],
+          "residualDf": 1
+        }
+      },
+      "label": "backup operator-evidence copy + SHA-256 (tidak encrypted)",
+      "stepStatuses": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "observedScaleCount": 3
+    },
+    "backup-verify-restore-copy-integrity": {
+      "points": [
+        {
+          "sales": 100000,
+          "durationMs": 10616.865,
+          "minutes": 0.17694775
+        },
+        {
+          "sales": 250000,
+          "durationMs": 27360.144,
+          "minutes": 0.45600240000000003
+        },
+        {
+          "sales": 500000,
+          "durationMs": 92077.229,
+          "minutes": 1.5346204833333335
+        }
+      ],
+      "models": {
+        "strict_linear_origin": {
+          "model": "strict_linear_origin",
+          "slopeMsPerSale": 0.1672568589147287,
+          "r2Arithmetic": 0.9141909801944726,
+          "predictionsMs": [
+            16725.68589147287,
+            41814.21472868217,
+            83628.42945736434
+          ],
+          "targetMs": 485044.8908527132,
+          "targetCi95Ms": [
+            208154.16970524675,
+            761935.6120001797
+          ],
+          "residualDf": 2
+        },
+        "linear_intercept": {
+          "model": "linear_intercept",
+          "interceptMs": -15946.10079591837,
+          "slopeMsPerSale": 0.2092853416326531,
+          "r2Arithmetic": 0.9663789477013803,
+          "predictionsMs": [
+            4982.433367346941,
+            36375.23461224491,
+            88696.5700204082
+          ],
+          "targetMs": 590981.3899387757,
+          "targetCi95Ms": [
+            -709477.4464023109,
+            1891440.2262798622
+          ],
+          "residualDf": 1
+        },
+        "power_law_loglog": {
+          "model": "power_law_loglog",
+          "coefficientMs": 0.002294687002127477,
+          "exponent": 1.326036893457893,
+          "r2Arithmetic": 0.967701917393196,
+          "r2Log": 0.9773449610157169,
+          "predictionsMs": [
+            9792.823406134725,
+            33005.86019977587,
+            82749.98736190141
+          ],
+          "targetMs": 851337.2203071822,
+          "targetCi95MsLogSpace": [
+            1052.8737456130946,
+            688377942.4648086
+          ],
+          "residualDf": 1
+        }
+      },
+      "label": "verify restore-copy backup operator-evidence",
+      "stepStatuses": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "observedScaleCount": 3
+    },
+    "evidence-em6-scale-dependent-real-work": {
+      "points": [
+        {
+          "sales": 100000,
+          "durationMs": 28768.851,
+          "minutes": 0.47948084999999996
+        },
+        {
+          "sales": 250000,
+          "durationMs": 77016.766,
+          "minutes": 1.2836127666666668
+        },
+        {
+          "sales": 500000,
+          "durationMs": 146213.135,
+          "minutes": 2.4368855833333334
+        }
+      ],
+      "models": {
+        "strict_linear_origin": {
+          "model": "strict_linear_origin",
+          "slopeMsPerSale": 0.2953105243410853,
+          "r2Arithmetic": 0.9981589986186085,
+          "predictionsMs": [
+            29531.05243410853,
+            73827.63108527132,
+            147655.26217054264
+          ],
+          "targetMs": 856400.5205891473,
+          "targetCi95Ms": [
+            800747.4482797148,
+            912053.5928985799
+          ],
+          "residualDf": 2
+        },
+        "linear_intercept": {
+          "model": "linear_intercept",
+          "interceptMs": 1296.3266734693752,
+          "slopeMsPerSale": 0.2918938493877552,
+          "r2Arithmetic": 0.9983421667762487,
+          "predictionsMs": [
+            30485.711612244897,
+            74269.78902040818,
+            147243.25136734697
+          ],
+          "targetMs": 847788.4898979595,
+          "targetCi95Ms": [
+            451527.30518134986,
+            1244049.6746145692
+          ],
+          "residualDf": 1
+        },
+        "power_law_loglog": {
+          "model": "power_law_loglog",
+          "coefficientMs": 0.2503979035279465,
+          "exponent": 1.0135238443829582,
+          "r2Arithmetic": 0.9971492192744796,
+          "r2Log": 0.9982726435976427,
+          "predictionsMs": [
+            29258.35535606248,
+            74057.93492061293,
+            149510.83818015805
+          ],
+          "targetMs": 888024.9157433396,
+          "targetCi95MsLogSpace": [
+            219388.62240469956,
+            3594481.073527507
+          ],
+          "residualDf": 1
+        }
+      },
+      "label": "satu slice evidence EM6 tanpa quiet floor 120 detik",
+      "stepStatuses": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "observedScaleCount": 3
+    },
+    "em6-exact-money-conversion": {
+      "points": [
+        {
+          "sales": 100000,
+          "durationMs": 58520.799,
+          "minutes": 0.97534665
+        },
+        {
+          "sales": 250000,
+          "durationMs": 134554.73,
+          "minutes": 2.2425788333333334
+        },
+        {
+          "sales": 500000,
+          "durationMs": 291922.76999999996,
+          "minutes": 4.8653794999999995
+        }
+      ],
+      "models": {
+        "strict_linear_origin": {
+          "model": "strict_linear_origin",
+          "slopeMsPerSale": 0.5750454182945736,
+          "r2Arithmetic": 0.9962896133508541,
+          "predictionsMs": [
+            57504.541829457354,
+            143761.3545736434,
+            287522.7091472868
+          ],
+          "targetMs": 1667631.7130542633,
+          "targetCi95Ms": [
+            1508311.8529606208,
+            1826951.5731479058
+          ],
+          "residualDf": 2
+        },
+        "linear_intercept": {
+          "model": "linear_intercept",
+          "interceptMs": -4989.281071428559,
+          "slopeMsPerSale": 0.5881954614285714,
+          "r2Arithmetic": 0.9969568816831388,
+          "predictionsMs": [
+            53830.26507142858,
+            142059.58428571429,
+            289108.44964285713
+          ],
+          "targetMs": 1700777.5570714283,
+          "targetCi95Ms": [
+            618175.6741737628,
+            2783379.4399690935
+          ],
+          "residualDf": 1
+        },
+        "power_law_loglog": {
+          "model": "power_law_loglog",
+          "coefficientMs": 0.6135485221528529,
+          "exponent": 0.9938510205645839,
+          "r2Arithmetic": 0.9951119908006987,
+          "r2Log": 0.9965208255777334,
+          "predictionsMs": [
+            57161.5527013737,
+            142100.989121964,
+            282993.24514859496
+          ],
+          "targetMs": 1623714.839710597,
+          "targetCi95MsLogSpace": [
+            231597.29134917218,
+            11383768.200991256
+          ],
+          "residualDf": 1
+        }
+      },
+      "label": "EM6 aktual; pada skala besar ini adalah time-to-failure, bukan successful completion",
+      "stepStatuses": [
+        "fail",
+        "fail",
+        "fatal-oom-derived"
+      ],
+      "observedScaleCount": 3
+    },
+    "protected_backup_create": {
+      "points": [
+        {
+          "sales": 100000,
+          "durationMs": 4729.573,
+          "minutes": 0.07882621666666667
+        },
+        {
+          "sales": 250000,
+          "durationMs": 14215.157,
+          "minutes": 0.2369192833333333
+        },
+        {
+          "sales": 500000,
+          "durationMs": 29351.925,
+          "minutes": 0.48919875
+        }
+      ],
+      "models": {
+        "strict_linear_origin": {
+          "model": "strict_linear_origin",
+          "slopeMsPerSale": 0.05799289627906977,
+          "r2Arithmetic": 0.9956207736742416,
+          "predictionsMs": [
+            5799.289627906977,
+            14498.224069767442,
+            28996.448139534885
+          ],
+          "targetMs": 168179.39920930233,
+          "targetCi95Ms": [
+            150122.32185057216,
+            186236.4765680325
+          ],
+          "residualDf": 2
+        },
+        "linear_intercept": {
+          "model": "linear_intercept",
+          "interceptMs": -1312.781448979591,
+          "slopeMsPerSale": 0.06145294040816327,
+          "r2Arithmetic": 0.9998653326555615,
+          "predictionsMs": [
+            4832.512591836736,
+            14050.453653061228,
+            29413.688755102048
+          ],
+          "targetMs": 176900.7457346939,
+          "targetCi95Ms": [
+            153141.70302351416,
+            200659.78844587362
+          ],
+          "residualDf": 1
+        },
+        "power_law_loglog": {
+          "model": "power_law_loglog",
+          "coefficientMs": 0.009854674816345268,
+          "exponent": 1.137751486083699,
+          "r2Arithmetic": 0.9974240497710537,
+          "r2Log": 0.9985335903439677,
+          "predictionsMs": [
+            4812.821209498331,
+            13650.751623285014,
+            30036.81568704642
+          ],
+          "targetMs": 221944.92752119864,
+          "targetCi95MsLogSpace": [
+            52273.755765620605,
+            942338.0840139887
+          ],
+          "residualDf": 1
+        }
+      },
+      "label": "protected backup production create (encrypted, signed, cataloged)",
+      "stepStatuses": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "observedScaleCount": 3
+    },
+    "protected_backup_verify": {
+      "points": [
+        {
+          "sales": 100000,
+          "durationMs": 383.163,
+          "minutes": 0.00638605
+        },
+        {
+          "sales": 250000,
+          "durationMs": 937.319,
+          "minutes": 0.015621983333333332
+        },
+        {
+          "sales": 500000,
+          "durationMs": 1740.975,
+          "minutes": 0.029016249999999997
+        }
+      ],
+      "models": {
+        "strict_linear_origin": {
+          "model": "strict_linear_origin",
+          "slopeMsPerSale": 0.00354460015503876,
+          "r2Arithmetic": 0.9952549066018598,
+          "predictionsMs": [
+            354.460015503876,
+            886.1500387596899,
+            1772.3000775193798
+          ],
+          "targetMs": 10279.340449612404,
+          "targetCi95Ms": [
+            9246.02772709958,
+            11312.653172125229
+          ],
+          "residualDf": 2
+        },
+        "linear_intercept": {
+          "model": "linear_intercept",
+          "interceptMs": 63.90353061224482,
+          "slopeMsPerSale": 0.0033761722448979593,
+          "r2Arithmetic": 0.9985828517183223,
+          "predictionsMs": [
+            401.52075510204077,
+            907.9465918367347,
+            1751.9896530612245
+          ],
+          "targetMs": 9854.803040816327,
+          "targetCi95Ms": [
+            5617.7288522715235,
+            14091.87722936113
+          ],
+          "residualDf": 1
+        },
+        "power_law_loglog": {
+          "model": "power_law_loglog",
+          "coefficientMs": 0.007505817057251522,
+          "exponent": 0.9424087966666309,
+          "r2Arithmetic": 0.9990495681402356,
+          "r2Log": 0.9993864290791739,
+          "predictionsMs": [
+            386.76036220298187,
+            917.2001624904917,
+            1762.6149078197832
+          ],
+          "targetMs": 9238.866586182297,
+          "targetCi95MsLogSpace": [
+            4258.9760682637325,
+            20041.59084934077
+          ],
+          "residualDf": 1
+        }
+      },
+      "label": "protected backup production authenticity verify",
+      "stepStatuses": [
+        "pass",
+        "pass",
+        "pass"
+      ],
+      "observedScaleCount": 3
+    }
+  },
+  "derivedWindowLowerBounds": {
+    "method": "evidence floor = 5 x one measured EM6 evidence slice + fixed quiet floor; excludes positive drill overhead in EM9/EM10 and all migration/backup work, so it is a lower bound rather than a completion estimate",
+    "scenarios": {
+      "strict_linear_origin": {
+        "oneEvidenceSliceTargetMinutes": 14.273342009819123,
+        "evidenceFiveSlicesPlusQuietLowerBoundMinutes": 81.36671004909562,
+        "plusEm6TimeToFailureLowerBoundMinutes": 109.16057193333333
+      },
+      "linear_intercept": {
+        "oneEvidenceSliceTargetMinutes": 14.129808164965992,
+        "evidenceFiveSlicesPlusQuietLowerBoundMinutes": 80.64904082482995,
+        "plusEm6TimeToFailureLowerBoundMinutes": 108.99533344268708
+      },
+      "power_law_loglog": {
+        "oneEvidenceSliceTargetMinutes": 14.800415262388993,
+        "evidenceFiveSlicesPlusQuietLowerBoundMinutes": 84.00207631194498,
+        "plusEm6TimeToFailureLowerBoundMinutes": 111.06399030712159
+      }
+    }
+  }
+}

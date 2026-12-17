@@ -1,0 +1,20 @@
+
+<--- Last few GCs --->
+
+[89156:000001DB544EA000]   592089 ms: Mark-Compact 3975.4 (4137.2) -> 3946.7 (4139.0) MB, pooled: 7.5 MB, 1498.71 / 0.00 ms (average mu = 0.205, current mu = 0.028) allocation failure; scavenge might not succeed
+[89156:000001DB544EA000]   593644 ms: Mark-Compact 3978.7 (4140.5) -> 3949.9 (4142.2) MB, pooled: 7.5 MB, 1514.95 / 0.00 ms (average mu = 0.128, current mu = 0.026) allocation failure; scavenge might not succeed
+
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+----- Native stack trace -----
+
+ 1: 00007FF675BCA336 node::SetAbortHandler+54
+ 2: 00007FF675BCA8BB node::OnFatalError+1355
+ 3: 00007FF6769B31E1 v8::Function::NewInstance+577
+ 4: 00007FF676796B17 EVP_PKEY_meth_set_public_check+504087
+ 5: 00007FF6767946DD EVP_PKEY_meth_set_public_check+494813
+ 6: 00007FF6767B110A v8::internal::StrongRootAllocatorBase::deallocate_impl+45626
+ 7: 00007FF6767B25A3 v8::internal::StrongRootAllocatorBase::deallocate_impl+50899
+ 8: 00007FF6767B21B3 v8::internal::StrongRootAllocatorBase::deallocate_impl+49891
+ 9: 00007FF6767C3AF0 v8::internal::StrongRootAllocatorBase::deallocate_impl+121888
+10: 00007FF67634A452 v8::String::Value::~Value+166722
+11: 000001DB7C43F43A 

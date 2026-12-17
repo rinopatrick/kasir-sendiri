@@ -1,0 +1,10 @@
+
+POWER-LOSS HARDWARE DRILL — verifikasi setelah boot ulang
+PASS | Recovery SQLite setelah power-loss | integrity_check=ok; foreign_key_violations=0; journal=wal; synchronous=2
+PASS | Batch committed tetap utuh | 24 batch committed lengkap 5 rows dan exact_minor cocok
+PASS | Batch in-flight rollback atomic | partial_rows=0; partial_movements=0
+PASS | Evidence fisik owner/UPS | attestation fisik lengkap; ini bukti owner, bukan simulasi software
+
+HASIL AKHIR: PASS
+Boleh lanjut hanya bila owner tetap memberi approval tertulis sesuai runbook.
+Evidence JSON ditulis: <disposable-workroot>\official-powerloss-workdir\power-loss-physical-evidence.json

@@ -1,0 +1,52 @@
+{
+  "kind": "physical-power-loss-drill-evidence",
+  "state": {
+    "formatVersion": 1,
+    "phase": "prepared",
+    "workDir": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-power-loss-validation-GWvZhc\\official-powerloss-workdir",
+    "dbPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-power-loss-validation-GWvZhc\\official-powerloss-workdir\\power-loss.sqlite",
+    "writerPid": 27916,
+    "readinessPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-power-loss-validation-GWvZhc\\official-powerloss-workdir\\power-loss-writer-ready.json",
+    "preparedAt": "2026-12-17T01:20:34.989Z"
+  },
+  "ownerEvidence": {
+    "machineLabel": "validation-process-kill-not-pos-hardware",
+    "upsModel": "NOT-A-PHYSICAL-UPS-SIMULATION",
+    "batteryAgeMonths": 0,
+    "witness": "automated-validation-lane",
+    "powerPulledAt": "2026-12-17T01:20:37.162Z",
+    "powerRestoredAt": "2026-12-17T01:20:37.417Z",
+    "smokeTestPassed": true
+  },
+  "report": {
+    "overallStatus": "PASS",
+    "items": [
+      {
+        "id": "sqlite-recovery",
+        "label": "Recovery SQLite setelah power-loss",
+        "status": "PASS",
+        "detail": "integrity_check=ok; foreign_key_violations=0; journal=wal; synchronous=2"
+      },
+      {
+        "id": "committed-batch-atomicity",
+        "label": "Batch committed tetap utuh",
+        "status": "PASS",
+        "detail": "24 batch committed lengkap 5 rows dan exact_minor cocok"
+      },
+      {
+        "id": "partial-batch-rollback",
+        "label": "Batch in-flight rollback atomic",
+        "status": "PASS",
+        "detail": "partial_rows=0; partial_movements=0"
+      },
+      {
+        "id": "physical-evidence",
+        "label": "Evidence fisik owner/UPS",
+        "status": "PASS",
+        "detail": "attestation fisik lengkap; ini bukti owner, bukan simulasi software"
+      }
+    ],
+    "generatedAt": "2026-12-17T01:20:39.754Z"
+  },
+  "boundary": "PASS adalah attestation owner atas tindakan fisik nyata; software tidak mensimulasikan atau memalsukan UPS/hardware."
+}

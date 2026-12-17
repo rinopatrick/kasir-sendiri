@@ -174,10 +174,11 @@ test('device enrollment creation returns plaintext once and stores only salted h
   const beforeMs = Date.now();
 
   const created = createDeviceEnrollment(db, actor, { deviceName: '  Counter 1  ', deviceType: 'counter', locationId: 1 });
+  const afterMs = Date.now();
   assert.match(created.enrollmentId, /^enr_[0-9a-f-]{36}$/);
   assert.match(created.code, /^[0-9]{10}$/);
   const expiresMs = Date.parse(created.expiresAt);
-  assert.ok(expiresMs - beforeMs <= 15 * 60_000 + 100);
+  assert.ok(expiresMs - afterMs <= 15 * 60_000 + 100);
   assert.ok(expiresMs - beforeMs >= 15 * 60_000 - 2_000);
 
   const row = enrollmentRow(db, created.enrollmentId);

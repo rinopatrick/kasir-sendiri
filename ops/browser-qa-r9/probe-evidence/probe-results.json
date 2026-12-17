@@ -1,0 +1,2655 @@
+{
+  "startedAt": "2026-12-17T15:28:36.328Z",
+  "assertions": [
+    {
+      "name": "owner login on copied fixture",
+      "pass": true,
+      "details": "qaowner authenticated using patched copy-only device secret"
+    },
+    {
+      "name": "piutang WhatsApp contact column visible",
+      "pass": true,
+      "details": "rcv_7af37b24-aed7-42f2-841e-06466f258e85\tQA Piutang Sen\tQA WA Contact | +6281234567890\tH-7\t24/12/2026\tRp5.000,06\topen\t | WhatsApp | Salin pesan | Catat WA terkirim"
+    },
+    {
+      "name": "wa.me deep-link recipient and encoding",
+      "pass": true,
+      "details": "https://wa.me/6281234567890?text=Assalamu'alaikum%20Bapak%2FIbu%20QA%20Piutang%20Sen%2C%0A%0AKami%20ingin%20mengingatkan%20dengan%20hormat%20bahwa%20invoice%20rcv_7af37b24-aed7-42f2-841e-06466f258e85%20sebesar%20Rp5.000%2C06%20akan%20jatuh%20tempo%20pada%2024%2F12%2F2026.%0A%0AMohon%20konfirmasi%20atau%20pembayaran%20sebelum%20tanggal%20jatuh%20tempo.%20Terima%20kasih%20atas%20kerja%20samanya."
+    },
+    {
+      "name": "wa.me message content exact facts",
+      "pass": true,
+      "details": "Assalamu'alaikum Bapak/Ibu QA Piutang Sen,\n\nKami ingin mengingatkan dengan hormat bahwa invoice rcv_7af37b24-aed7-42f2-841e-06466f258e85 sebesar Rp5.000,06 akan jatuh tempo pada 24/12/2026.\n\nMohon konfirmasi atau pembayaran sebelum tanggal jatuh tempo. Terima kasih atas kerja samanya."
+    },
+    {
+      "name": "wa.me click opens deep-link target",
+      "pass": true,
+      "details": "https://wa.me/6281234567890?text=Assalamu%27alaikum%20Bapak%2FIbu%20QA%20Piutang%20Sen%2C%0A%0AKami%20ingin%20mengingatkan%20dengan%20hormat%20bahwa%20invoice%20rcv_7af37b24-aed7-42f2-841e-06466f258e85%20sebesar%20Rp5.000%2C06%20akan%20jatuh%20tempo%20pada%2024%2F12%2F2026.%0A%0AMohon%20konfirmasi%20atau%20pembayaran%20sebelum%20tanggal%20jatuh%20tempo.%20Terima%20kasih%20atas%20kerja%20samanya."
+    },
+    {
+      "name": "deep-link click gives honest manual-send feedback",
+      "pass": true,
+      "details": "WhatsApp manual disiapkan visible"
+    },
+    {
+      "name": "copy message writes exact reminder to clipboard",
+      "pass": true,
+      "details": {
+        "clipboardLength": 289,
+        "decodedLength": 285,
+        "note": "Windows clipboard normalizes LF to CRLF; comparison normalizes line endings only"
+      }
+    },
+    {
+      "name": "mark WhatsApp sent posts follow-up successfully",
+      "pass": true,
+      "details": {
+        "status": 201,
+        "requestBody": "{\"invoiceId\":\"rcv_7af37b24-aed7-42f2-841e-06466f258e85\",\"locationId\":1,\"outcome\":\"contacted\",\"note\":\"Pengingat WhatsApp manual terkirim ke QA WA Contact.\"}"
+      }
+    },
+    {
+      "name": "piutang desktop document has no horizontal overflow",
+      "pass": true,
+      "details": {
+        "scrollWidth": 1366,
+        "innerWidth": 1366,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "piutang mobile document has no horizontal overflow",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "piutang mobile table remains inside scrollable region",
+      "pass": true,
+      "details": {
+        "scrollWidth": 716,
+        "clientWidth": 348,
+        "scrollLeft": 368,
+        "tabIndex": 0,
+        "role": "region",
+        "label": "Dokumen dalam bucket piutang"
+      }
+    },
+    {
+      "name": "piutang mobile WhatsApp actions reachable by internal horizontal scroll",
+      "pass": true,
+      "details": {
+        "x": 268.890625,
+        "y": 1171.53125,
+        "width": 90.859375,
+        "height": 52
+      }
+    },
+    {
+      "name": "open item invoice detail opens with source/outstanding/allocation facts",
+      "pass": true,
+      "details": {
+        "openItemDocumentNo": "AR-1/JL/UTM/1226",
+        "detailExcerpt": "Detail invoice\nInvoice\nAR-1/JL/UTM/1226\nrcv_7af37b24-aed7-42f2-841e-06466f258e85\nPelanggan\nQA Piutang Sen\nSumber\nPenjualan\n1/JL/UTM/1226\nTanggal dokumen\n17/12/2026\nJatuh tempo\n24/12/2026 (0 hari overdue)\nsumber: customer\nNominal asli\nRp5.000,06\nOutstanding awal\nRp5.000,06\nSisa piutang\nRp5.000,06\nStatus\nBelum lunas\nLokasi asal\nutama\nJournal\njrn_44e64d06-dbc4-4fd2-bfba-4ad8feedc3a6\nActor/device\nusr_9035f473-d9c4-451e-96d9-e8877a351f50\ndev_c4bbeda2-649e-42a3-b1c2-450767670d84\nAlokasi pembayaran\n\nBe"
+      }
+    },
+    {
+      "name": "open items stay read-only and expose no payment-posting form",
+      "pass": true,
+      "details": "Open items piutang\n\nDaftar dokumen open/partial per 17/12/2026. Nominal memakai minor exact. Daftar ini read-only dan tidak menawarkan aksi pembayaran baru.\n\n1 dokumen dimuat\n\nInvoice\tPelanggan\tJatuh tempo\tOverdue\tSisa piutang\tLokasi asal\tStatus\tPembayaran terakhir\nAR-1/JL/UTM/1226\tQA Piutang Sen\t24/12/2026\t0 hari\tRp5.000,06\tutama\tBelum lunas\tBelum ada\n\nSemua open items sudah dimuat.\n\nDetail invoice\nInvoice\nAR-1/JL/UTM/1226\nrcv_7af37b24-aed7-42f2-841e-06466f258e85\nPelanggan\nQA Piutang Sen\nSumber"
+    },
+    {
+      "name": "piutang follow-up draft survives reload scoped and intact",
+      "pass": true,
+      "details": {
+        "invoiceId": "rcv_7af37b24-aed7-42f2-841e-06466f258e85",
+        "outcome": "promise_to_pay",
+        "promiseDate": "2026-12-24",
+        "note": "Browser QA r9: janji bayar setelah kontak WhatsApp manual.",
+        "storageKeys": [
+          "kasir-sendiri.piutang-followup-draft.v1:usr_9035f473-d9c4-451e-96d9-e8877a351f50:dev_c4bbeda2-649e-42a3-b1c2-450767670d84:1"
+        ]
+      }
+    },
+    {
+      "name": "promise-to-pay follow-up submits exact outcome/date after recovery",
+      "pass": true,
+      "details": {
+        "status": 201,
+        "requestBody": "{\"invoiceId\":\"rcv_7af37b24-aed7-42f2-841e-06466f258e85\",\"locationId\":1,\"outcome\":\"promise_to_pay\",\"promiseDate\":\"2026-12-24\",\"note\":\"Browser QA r9: janji bayar setelah kontak WhatsApp manual.\"}"
+      }
+    },
+    {
+      "name": "invoice snooze posts and hides target from digest inclusively on business date",
+      "pass": true,
+      "details": {
+        "status": 201,
+        "requestBody": "{\"targetType\":\"invoice\",\"targetId\":\"rcv_7af37b24-aed7-42f2-841e-06466f258e85\",\"snoozedUntil\":\"2026-12-17\",\"reason\":\"Browser QA r9: invoice sedang diproses pelanggan, validasi snooze inklusif.\",\"locationId\":1}",
+        "snoozeDate": "2026-12-17",
+        "digestRegionCount": 0,
+        "digestContainsInvoice": false
+      }
+    },
+    {
+      "name": "piutang aging CSV button downloads valid server CSV",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "contentType": "text/csv; charset=utf-8",
+        "contentDisposition": "attachment; filename=\"piutang-aging-2026-12-17.csv\"",
+        "suggestedFilename": "piutang-aging-2026-12-17.csv",
+        "validation": {
+          "bytes": 454,
+          "hasUtf8Bom": true,
+          "usesCrlf": true,
+          "rowCount": 3,
+          "contains": {
+            "500006": true,
+            "QA Piutang Sen": true,
+            "TOTAL": true
+          },
+          "firstLine": "ID Invoice,Nomor Dokumen,ID Pelanggan,Nama Pelanggan,Tanggal Dokumen,Jatuh Tempo,Hari Keterlambatan,Nilai Dokumen (minor),Nilai Dokumen Tidak Diketahui,Piutang Awal (minor),Sisa Piutang (minor),Status,Lokasi Asal,Sumber,Pembayaran Terakhir",
+          "valid": true
+        }
+      }
+    },
+    {
+      "name": "trial-balance CSV button downloads valid server CSV",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "contentType": "text/csv; charset=utf-8",
+        "contentDisposition": "attachment; filename=\"neraca-saldo-2026-12-17.csv\"",
+        "suggestedFilename": "neraca-saldo-2026-12-17.csv",
+        "validation": {
+          "bytes": 1198,
+          "hasUtf8Bom": true,
+          "usesCrlf": true,
+          "rowCount": 21,
+          "contains": {
+            "TOTAL": true
+          },
+          "firstLine": "Kode Akun,Nama Akun,Tipe Akun,Saldo Normal,Debit (minor),Kredit (minor),Saldo (minor)",
+          "valid": true
+        }
+      }
+    },
+    {
+      "name": "income-statement CSV button downloads valid server CSV",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "contentType": "text/csv; charset=utf-8",
+        "contentDisposition": "attachment; filename=\"laba-rugi-2026-12-17.csv\"",
+        "suggestedFilename": "laba-rugi-2026-12-17.csv",
+        "validation": {
+          "bytes": 296,
+          "hasUtf8Bom": true,
+          "usesCrlf": true,
+          "rowCount": 9,
+          "contains": {
+            "LABA BERSIH": true
+          },
+          "firstLine": "Bagian,Kode Akun,Nama Akun,Nilai (minor)",
+          "valid": true
+        }
+      }
+    },
+    {
+      "name": "stock card CSV button downloads valid server CSV",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "contentType": "text/csv; charset=utf-8",
+        "contentDisposition": "attachment; filename=\"kartu-stok-item-1-lokasi-1-2026-12-31.csv\"",
+        "suggestedFilename": "kartu-stok-item-1-lokasi-1-2026-12-31.csv",
+        "validation": {
+          "bytes": 1322,
+          "hasUtf8Bom": true,
+          "usesCrlf": true,
+          "rowCount": 17,
+          "contains": {
+            "RINGKASAN": true,
+            "Saldo akhir": true
+          },
+          "firstLine": "Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)",
+          "valid": true
+        }
+      }
+    },
+    {
+      "name": "client hash routes render real module content and unknown hash falls back instead of being a real route",
+      "pass": true,
+      "details": {
+        "staticFallback": {
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "hasSpaRoot": true,
+          "bytes": 360
+        },
+        "validRoutes": [
+          {
+            "hash": "#/stok",
+            "finalHash": "#/stok",
+            "title": "Stok — KasirSendiri",
+            "proofVisible": true
+          },
+          {
+            "hash": "#/akuntansi?report=inventory-valuation",
+            "finalHash": "#/akuntansi?report=inventory-valuation",
+            "title": "Akuntansi — KasirSendiri",
+            "proofVisible": true
+          },
+          {
+            "hash": "#/akuntansi?report=trial-balance",
+            "finalHash": "#/akuntansi?report=trial-balance",
+            "title": "Akuntansi — KasirSendiri",
+            "proofVisible": true
+          },
+          {
+            "hash": "#/piutang",
+            "finalHash": "#/piutang",
+            "title": "Piutang — KasirSendiri",
+            "proofVisible": true
+          }
+        ],
+        "invalidHashFinalHash": "#/kasir",
+        "invalidHashProof": true
+      }
+    },
+    {
+      "name": "inventory valuation API accepts date-looking query keys but current response is date-blind and equivalent",
+      "pass": true,
+      "details": {
+        "probes": {
+          "baseline": {
+            "status": 200,
+            "filter": {
+              "locationId": null,
+              "itemId": null
+            },
+            "reportStatus": "unexplained_difference",
+            "rowCount": 2,
+            "totals": {
+              "movementValuationMinor": "29167172",
+              "journalBalanceMinor": "-2083378",
+              "unexplainedRowCount": 2
+            },
+            "firstRows": [
+              {
+                "itemId": 2,
+                "sku": "BUKU-38",
+                "itemName": "buku tulis 38 lembar",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "14",
+                "companyAverageCostMinor": "483370",
+                "movementValuationMinor": "6767180",
+                "movingAverageValuationMinor": "6767180",
+                "journalBalanceMinor": "-483370",
+                "differenceMinor": "7250550",
+                "status": "unexplained_difference"
+              },
+              {
+                "itemId": 1,
+                "sku": "SP-59",
+                "itemName": "rautan kenko besar SP-59",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "18.999995",
+                "companyAverageCostMinor": "800000",
+                "movementValuationMinor": "22399992",
+                "movingAverageValuationMinor": "15199996",
+                "journalBalanceMinor": "-1600008",
+                "differenceMinor": "24000000",
+                "status": "unexplained_difference"
+              }
+            ]
+          },
+          "toPast": {
+            "status": 200,
+            "filter": {
+              "locationId": null,
+              "itemId": null
+            },
+            "reportStatus": "unexplained_difference",
+            "rowCount": 2,
+            "totals": {
+              "movementValuationMinor": "29167172",
+              "journalBalanceMinor": "-2083378",
+              "unexplainedRowCount": 2
+            },
+            "firstRows": [
+              {
+                "itemId": 2,
+                "sku": "BUKU-38",
+                "itemName": "buku tulis 38 lembar",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "14",
+                "companyAverageCostMinor": "483370",
+                "movementValuationMinor": "6767180",
+                "movingAverageValuationMinor": "6767180",
+                "journalBalanceMinor": "-483370",
+                "differenceMinor": "7250550",
+                "status": "unexplained_difference"
+              },
+              {
+                "itemId": 1,
+                "sku": "SP-59",
+                "itemName": "rautan kenko besar SP-59",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "18.999995",
+                "companyAverageCostMinor": "800000",
+                "movementValuationMinor": "22399992",
+                "movingAverageValuationMinor": "15199996",
+                "journalBalanceMinor": "-1600008",
+                "differenceMinor": "24000000",
+                "status": "unexplained_difference"
+              }
+            ]
+          },
+          "asOfPast": {
+            "status": 200,
+            "filter": {
+              "locationId": null,
+              "itemId": null
+            },
+            "reportStatus": "unexplained_difference",
+            "rowCount": 2,
+            "totals": {
+              "movementValuationMinor": "29167172",
+              "journalBalanceMinor": "-2083378",
+              "unexplainedRowCount": 2
+            },
+            "firstRows": [
+              {
+                "itemId": 2,
+                "sku": "BUKU-38",
+                "itemName": "buku tulis 38 lembar",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "14",
+                "companyAverageCostMinor": "483370",
+                "movementValuationMinor": "6767180",
+                "movingAverageValuationMinor": "6767180",
+                "journalBalanceMinor": "-483370",
+                "differenceMinor": "7250550",
+                "status": "unexplained_difference"
+              },
+              {
+                "itemId": 1,
+                "sku": "SP-59",
+                "itemName": "rautan kenko besar SP-59",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "18.999995",
+                "companyAverageCostMinor": "800000",
+                "movementValuationMinor": "22399992",
+                "movingAverageValuationMinor": "15199996",
+                "journalBalanceMinor": "-1600008",
+                "differenceMinor": "24000000",
+                "status": "unexplained_difference"
+              }
+            ]
+          },
+          "wideRange": {
+            "status": 200,
+            "filter": {
+              "locationId": null,
+              "itemId": null
+            },
+            "reportStatus": "unexplained_difference",
+            "rowCount": 2,
+            "totals": {
+              "movementValuationMinor": "29167172",
+              "journalBalanceMinor": "-2083378",
+              "unexplainedRowCount": 2
+            },
+            "firstRows": [
+              {
+                "itemId": 2,
+                "sku": "BUKU-38",
+                "itemName": "buku tulis 38 lembar",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "14",
+                "companyAverageCostMinor": "483370",
+                "movementValuationMinor": "6767180",
+                "movingAverageValuationMinor": "6767180",
+                "journalBalanceMinor": "-483370",
+                "differenceMinor": "7250550",
+                "status": "unexplained_difference"
+              },
+              {
+                "itemId": 1,
+                "sku": "SP-59",
+                "itemName": "rautan kenko besar SP-59",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "18.999995",
+                "companyAverageCostMinor": "800000",
+                "movementValuationMinor": "22399992",
+                "movingAverageValuationMinor": "15199996",
+                "journalBalanceMinor": "-1600008",
+                "differenceMinor": "24000000",
+                "status": "unexplained_difference"
+              }
+            ]
+          }
+        },
+        "canonicalBaselineEqualsToPast": true,
+        "exportRoute": {
+          "status": 404,
+          "contentType": "application/json; charset=utf-8",
+          "contentDisposition": null,
+          "bytesApprox": 40,
+          "rowCount": null,
+          "firstLine": "{\"error\":\"not found\",\"code\":\"not_found\"}",
+          "containsBoundaryManifest": false,
+          "errorText": "{\"error\":\"not found\",\"code\":\"not_found\"}"
+        }
+      }
+    },
+    {
+      "name": "inventory valuation has no authoritative server CSV export route today",
+      "pass": true,
+      "details": {
+        "status": 404,
+        "contentType": "application/json; charset=utf-8",
+        "contentDisposition": null,
+        "bytesApprox": 40,
+        "rowCount": null,
+        "firstLine": "{\"error\":\"not found\",\"code\":\"not_found\"}",
+        "containsBoundaryManifest": false,
+        "errorText": "{\"error\":\"not found\",\"code\":\"not_found\"}"
+      }
+    },
+    {
+      "name": "inventory valuation UI exposes Per tanggal but applying a past date leaves current valuation rows unchanged",
+      "pass": true,
+      "details": {
+        "defaultDate": "2026-12-17",
+        "filteredStatus": 200,
+        "filteredRequestUrl": "http://127.0.0.1:63236/api/accounting/reconciliation/inventory?to=2026-12-16",
+        "tableUnchangedAfterPastAsOf": true,
+        "tableExcerpt": "SKU\tItem\tLokasi\tQty\tHPP rata-rata\tValuasi movement\tSaldo jurnal\tSelisih\tStatus\nBUKU-38\tbuku tulis 38 lembar\tutama\t14\tRp4.833,70\tRp67.671,80\t-Rp4.833,70\tRp72.505,50\tselisih belum dijelaskan\nSP-59\trautan kenko besar SP-59\tutama\t18.999995\tRp8.000,00\tRp223.999,92\t-Rp16.000,08\tRp240.000,00\tselisih belum dijelaskan"
+      }
+    },
+    {
+      "name": "inventory valuation Export CSV is a client-generated fallback file, not a server manifest-bearing export",
+      "pass": true,
+      "details": {
+        "suggestedFilename": "kasirsendiri-inventory-valuation-2026-12-17.csv",
+        "validation": {
+          "bytes": 280,
+          "hasUtf8Bom": true,
+          "usesCrlf": true,
+          "rowCount": 3,
+          "contains": {},
+          "firstLine": "SKU,Item,Lokasi,Qty,HPP minor,Valuasi minor,Jurnal minor,Selisih minor,Status",
+          "valid": true
+        }
+      }
+    },
+    {
+      "name": "stock card API applies textual month range and computes opening balance only from rows before from",
+      "pass": true,
+      "details": {
+        "probes": {
+          "baseline": {
+            "status": 200,
+            "rowCount": 9,
+            "saldoAwal": 0,
+            "totalMasuk": 33.000015000000005,
+            "totalKeluar": 14.00002,
+            "saldoAkhir": 18.999995000000006,
+            "firstRowDates": [
+              "2026-12-17T15:11:14.611Z",
+              "2026-12-17T15:11:14.734Z",
+              "2026-12-17T15:11:14.774Z",
+              "2026-12-17T15:11:25.789Z"
+            ],
+            "errorText": null
+          },
+          "currentMonth": {
+            "status": 200,
+            "rowCount": 9,
+            "saldoAwal": 0,
+            "totalMasuk": 33.000015000000005,
+            "totalKeluar": 14.00002,
+            "saldoAkhir": 18.999995000000006,
+            "firstRowDates": [
+              "2026-12-17T15:11:14.611Z",
+              "2026-12-17T15:11:14.734Z",
+              "2026-12-17T15:11:14.774Z",
+              "2026-12-17T15:11:25.789Z"
+            ],
+            "errorText": null
+          },
+          "pastMonth": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 0,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 0,
+            "firstRowDates": [],
+            "errorText": null
+          },
+          "futureMonth": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 18.999995,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 18.999995,
+            "firstRowDates": [],
+            "errorText": null
+          },
+          "malformedFrom": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 18.999995,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 18.999995,
+            "firstRowDates": [],
+            "errorText": null
+          },
+          "malformedTo": {
+            "status": 200,
+            "rowCount": 9,
+            "saldoAwal": 0,
+            "totalMasuk": 33.000015000000005,
+            "totalKeluar": 14.00002,
+            "saldoAkhir": 18.999995000000006,
+            "firstRowDates": [
+              "2026-12-17T15:11:14.611Z",
+              "2026-12-17T15:11:14.734Z",
+              "2026-12-17T15:11:14.774Z",
+              "2026-12-17T15:11:25.789Z"
+            ],
+            "errorText": null
+          },
+          "reversedRange": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 18.999995,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 18.999995,
+            "firstRowDates": [],
+            "errorText": null
+          }
+        },
+        "wideCsv": {
+          "status": 200,
+          "contentType": "text/csv; charset=utf-8",
+          "contentDisposition": "attachment; filename=\"kartu-stok-item-1-lokasi-1-2026-12-17.csv\"",
+          "bytesApprox": 1315,
+          "rowCount": 17,
+          "firstLine": "Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)",
+          "containsBoundaryManifest": false,
+          "errorText": null
+        }
+      }
+    },
+    {
+      "name": "stock card API currently accepts malformed or reversed date text without validation",
+      "pass": true,
+      "details": {
+        "probes": {
+          "baseline": {
+            "status": 200,
+            "rowCount": 9,
+            "saldoAwal": 0,
+            "totalMasuk": 33.000015000000005,
+            "totalKeluar": 14.00002,
+            "saldoAkhir": 18.999995000000006,
+            "firstRowDates": [
+              "2026-12-17T15:11:14.611Z",
+              "2026-12-17T15:11:14.734Z",
+              "2026-12-17T15:11:14.774Z",
+              "2026-12-17T15:11:25.789Z"
+            ],
+            "errorText": null
+          },
+          "currentMonth": {
+            "status": 200,
+            "rowCount": 9,
+            "saldoAwal": 0,
+            "totalMasuk": 33.000015000000005,
+            "totalKeluar": 14.00002,
+            "saldoAkhir": 18.999995000000006,
+            "firstRowDates": [
+              "2026-12-17T15:11:14.611Z",
+              "2026-12-17T15:11:14.734Z",
+              "2026-12-17T15:11:14.774Z",
+              "2026-12-17T15:11:25.789Z"
+            ],
+            "errorText": null
+          },
+          "pastMonth": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 0,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 0,
+            "firstRowDates": [],
+            "errorText": null
+          },
+          "futureMonth": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 18.999995,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 18.999995,
+            "firstRowDates": [],
+            "errorText": null
+          },
+          "malformedFrom": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 18.999995,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 18.999995,
+            "firstRowDates": [],
+            "errorText": null
+          },
+          "malformedTo": {
+            "status": 200,
+            "rowCount": 9,
+            "saldoAwal": 0,
+            "totalMasuk": 33.000015000000005,
+            "totalKeluar": 14.00002,
+            "saldoAkhir": 18.999995000000006,
+            "firstRowDates": [
+              "2026-12-17T15:11:14.611Z",
+              "2026-12-17T15:11:14.734Z",
+              "2026-12-17T15:11:14.774Z",
+              "2026-12-17T15:11:25.789Z"
+            ],
+            "errorText": null
+          },
+          "reversedRange": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 18.999995,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 18.999995,
+            "firstRowDates": [],
+            "errorText": null
+          }
+        },
+        "wideCsv": {
+          "status": 200,
+          "contentType": "text/csv; charset=utf-8",
+          "contentDisposition": "attachment; filename=\"kartu-stok-item-1-lokasi-1-2026-12-17.csv\"",
+          "bytesApprox": 1315,
+          "rowCount": 17,
+          "firstLine": "Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)",
+          "containsBoundaryManifest": false,
+          "errorText": null
+        }
+      }
+    },
+    {
+      "name": "stock card server CSV accepts arbitrary wide range but carries no archive boundary or provenance manifest",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "contentType": "text/csv; charset=utf-8",
+        "contentDisposition": "attachment; filename=\"kartu-stok-item-1-lokasi-1-2026-12-17.csv\"",
+        "bytesApprox": 1315,
+        "rowCount": 17,
+        "firstLine": "Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)",
+        "containsBoundaryManifest": false,
+        "errorText": null
+      }
+    },
+    {
+      "name": "stock card UI offers month and year controls only, not arbitrary archive-aware from or to dates",
+      "pass": true,
+      "details": {
+        "filterText": "Bulan\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\nTahun\nGudang",
+        "dateInputCount": 0,
+        "hasArbitraryRangeLabels": false
+      }
+    },
+    {
+      "name": "accounting reports accept arbitrary ten year ranges directly and derive answers solely from current journal tables",
+      "pass": true,
+      "details": {
+        "probes": {
+          "trialCurrentMonth": {
+            "status": 200,
+            "filter": {
+              "from": "2026-12-01",
+              "to": "2026-12-17",
+              "locationId": null
+            },
+            "rowCount": 19,
+            "totals": {
+              "debitMinor": "19433462",
+              "creditMinor": "19433462",
+              "balanced": true
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": null,
+            "errorText": null
+          },
+          "trialWideTenYear": {
+            "status": 200,
+            "filter": {
+              "from": "2016-01-01",
+              "to": "2026-12-17",
+              "locationId": null
+            },
+            "rowCount": 19,
+            "totals": {
+              "debitMinor": "19433462",
+              "creditMinor": "19433462",
+              "balanced": true
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": null,
+            "errorText": null
+          },
+          "trialPastOnly": {
+            "status": 200,
+            "filter": {
+              "from": "2016-01-01",
+              "to": "2016-12-31",
+              "locationId": null
+            },
+            "rowCount": 19,
+            "totals": {
+              "debitMinor": "0",
+              "creditMinor": "0",
+              "balanced": true
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": null,
+            "errorText": null
+          },
+          "trialReversed": {
+            "status": 400,
+            "filter": null,
+            "rowCount": null,
+            "totals": null,
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": null,
+            "errorText": "{\"error\":\"invalid request\",\"code\":\"validation\"}"
+          },
+          "incomeWideTenYear": {
+            "status": 200,
+            "filter": {
+              "from": "2016-01-01",
+              "to": "2026-12-17",
+              "locationId": null
+            },
+            "rowCount": null,
+            "totals": {
+              "grossRevenueMinor": "2950012",
+              "contraRevenueMinor": "0",
+              "netRevenueMinor": "2950012",
+              "otherIncomeMinor": "0",
+              "expenseMinor": "2083378",
+              "netIncomeMinor": "866634"
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": {
+              "revenue": 1,
+              "contraRevenue": 0,
+              "expense": 1,
+              "income": 0
+            },
+            "errorText": null
+          },
+          "incomePastOnly": {
+            "status": 200,
+            "filter": {
+              "from": "2016-01-01",
+              "to": "2016-12-31",
+              "locationId": null
+            },
+            "rowCount": null,
+            "totals": {
+              "grossRevenueMinor": "0",
+              "contraRevenueMinor": "0",
+              "netRevenueMinor": "0",
+              "otherIncomeMinor": "0",
+              "expenseMinor": "0",
+              "netIncomeMinor": "0"
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": {
+              "revenue": 0,
+              "contraRevenue": 0,
+              "expense": 0,
+              "income": 0
+            },
+            "errorText": null
+          },
+          "balancePast": {
+            "status": 200,
+            "filter": {
+              "asOf": "2016-12-31",
+              "locationId": null
+            },
+            "rowCount": null,
+            "totals": {
+              "assetMinor": "0",
+              "liabilityMinor": "0",
+              "equityBeforeEarningsMinor": "0",
+              "currentEarningsMinor": "0",
+              "liabilitiesAndEquityMinor": "0",
+              "balanced": true
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": {
+              "assets": 0,
+              "liabilities": 0,
+              "equity": 0
+            },
+            "errorText": null
+          },
+          "balanceCurrent": {
+            "status": 200,
+            "filter": {
+              "asOf": "2026-12-17",
+              "locationId": null
+            },
+            "rowCount": null,
+            "totals": {
+              "assetMinor": "866634",
+              "liabilityMinor": "0",
+              "equityBeforeEarningsMinor": "0",
+              "currentEarningsMinor": "866634",
+              "liabilitiesAndEquityMinor": "866634",
+              "balanced": true
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": {
+              "assets": 4,
+              "liabilities": 1,
+              "equity": 0
+            },
+            "errorText": null
+          },
+          "glWideTenYear": {
+            "status": 200,
+            "filter": {
+              "from": "2016-01-01",
+              "to": "2026-12-17",
+              "locationId": null
+            },
+            "rowCount": 5,
+            "totals": null,
+            "openingBalanceMinor": "0",
+            "closingBalanceMinor": "2450006",
+            "sectionCounts": null,
+            "errorText": null
+          },
+          "glFutureOpening": {
+            "status": 200,
+            "filter": {
+              "from": "2027-01-01",
+              "to": "2027-01-31",
+              "locationId": null
+            },
+            "rowCount": 0,
+            "totals": null,
+            "openingBalanceMinor": "2450006",
+            "closingBalanceMinor": "2450006",
+            "sectionCounts": null,
+            "errorText": null
+          }
+        },
+        "accountUsedForGl": {
+          "id": 1,
+          "code": "1000",
+          "name": "Kas di Laci / Cash on Hand"
+        },
+        "csv": {
+          "trialWide": {
+            "status": 200,
+            "contentType": "text/csv; charset=utf-8",
+            "contentDisposition": "attachment; filename=\"neraca-saldo-2026-12-17.csv\"",
+            "bytesApprox": 1195,
+            "rowCount": 21,
+            "firstLine": "Kode Akun,Nama Akun,Tipe Akun,Saldo Normal,Debit (minor),Kredit (minor),Saldo (minor)",
+            "containsBoundaryManifest": false,
+            "errorText": null
+          },
+          "incomeWide": {
+            "status": 200,
+            "contentType": "text/csv; charset=utf-8",
+            "contentDisposition": "attachment; filename=\"laba-rugi-2026-12-17.csv\"",
+            "bytesApprox": 293,
+            "rowCount": 9,
+            "firstLine": "Bagian,Kode Akun,Nama Akun,Nilai (minor)",
+            "containsBoundaryManifest": false,
+            "errorText": null
+          }
+        }
+      }
+    },
+    {
+      "name": "accounting report API validates reversed ranges while stock card API does not",
+      "pass": true,
+      "details": {
+        "trialReversed": {
+          "status": 400,
+          "filter": null,
+          "rowCount": null,
+          "totals": null,
+          "openingBalanceMinor": null,
+          "closingBalanceMinor": null,
+          "sectionCounts": null,
+          "errorText": "{\"error\":\"invalid request\",\"code\":\"validation\"}"
+        },
+        "stockReversed": {
+          "status": 200,
+          "rowCount": 0,
+          "saldoAwal": 18.999995,
+          "totalMasuk": 0,
+          "totalKeluar": 0,
+          "saldoAkhir": 18.999995,
+          "firstRowDates": [],
+          "errorText": null
+        }
+      }
+    },
+    {
+      "name": "accounting server CSV exports accept wide ranges but contain no archive-cutoff provenance manifest",
+      "pass": true,
+      "details": {
+        "trialWide": {
+          "status": 200,
+          "contentType": "text/csv; charset=utf-8",
+          "contentDisposition": "attachment; filename=\"neraca-saldo-2026-12-17.csv\"",
+          "bytesApprox": 1195,
+          "rowCount": 21,
+          "firstLine": "Kode Akun,Nama Akun,Tipe Akun,Saldo Normal,Debit (minor),Kredit (minor),Saldo (minor)",
+          "containsBoundaryManifest": false,
+          "errorText": null
+        },
+        "incomeWide": {
+          "status": 200,
+          "contentType": "text/csv; charset=utf-8",
+          "contentDisposition": "attachment; filename=\"laba-rugi-2026-12-17.csv\"",
+          "bytesApprox": 293,
+          "rowCount": 9,
+          "firstLine": "Bagian,Kode Akun,Nama Akun,Nilai (minor)",
+          "containsBoundaryManifest": false,
+          "errorText": null
+        }
+      }
+    },
+    {
+      "name": "piutang aging asOfDate re-ages current open items but does not reconstruct historical documents or outstanding state",
+      "pass": true,
+      "details": {
+        "probes": {
+          "currentAsOf": {
+            "status": 200,
+            "asOfDate": "2026-12-17",
+            "itemCount": 1,
+            "nextCursor": null,
+            "containsTargetInvoice": true,
+            "target": {
+              "documentDate": "2026-12-17",
+              "dueDate": "2026-12-24",
+              "outstandingAmountMinor": "500006",
+              "daysOverdue": 0,
+              "status": "open"
+            },
+            "errorText": null
+          },
+          "beforeDocumentAsOf": {
+            "status": 200,
+            "asOfDate": "2026-12-16",
+            "itemCount": 1,
+            "nextCursor": null,
+            "containsTargetInvoice": true,
+            "target": {
+              "documentDate": "2026-12-17",
+              "dueDate": "2026-12-24",
+              "outstandingAmountMinor": "500006",
+              "daysOverdue": 0,
+              "status": "open"
+            },
+            "errorText": null
+          },
+          "futureAsOf": {
+            "status": 200,
+            "asOfDate": "2027-01-15",
+            "itemCount": 1,
+            "nextCursor": null,
+            "containsTargetInvoice": true,
+            "target": {
+              "documentDate": "2026-12-17",
+              "dueDate": "2026-12-24",
+              "outstandingAmountMinor": "500006",
+              "daysOverdue": 22,
+              "status": "open"
+            },
+            "errorText": null
+          },
+          "malformedAsOf": {
+            "status": 400,
+            "asOfDate": null,
+            "itemCount": 0,
+            "nextCursor": null,
+            "containsTargetInvoice": false,
+            "target": null,
+            "errorText": "{\"error\":\"asOfDate\",\"code\":\"validation\"}"
+          }
+        },
+        "historicalExport": {
+          "status": 200,
+          "contentType": "text/csv; charset=utf-8",
+          "contentDisposition": "attachment; filename=\"piutang-aging-2026-12-16.csv\"",
+          "bytesApprox": 451,
+          "rowCount": 3,
+          "firstLine": "ID Invoice,Nomor Dokumen,ID Pelanggan,Nama Pelanggan,Tanggal Dokumen,Jatuh Tempo,Hari Keterlambatan,Nilai Dokumen (minor),Nilai Dokumen Tidak Diketahui,Piutang Awal (minor),Sisa Piutang (minor),Status,Lokasi Asal,Sumber,Pembayaran Terakhir",
+          "containsBoundaryManifest": false,
+          "errorText": null
+        }
+      }
+    },
+    {
+      "name": "piutang aging malformed asOfDate is rejected by API validation",
+      "pass": true,
+      "details": {
+        "status": 400,
+        "asOfDate": null,
+        "itemCount": 0,
+        "nextCursor": null,
+        "containsTargetInvoice": false,
+        "target": null,
+        "errorText": "{\"error\":\"asOfDate\",\"code\":\"validation\"}"
+      }
+    },
+    {
+      "name": "piutang aging historical export filename honors asOfDate but rows remain current-projection rows without boundary manifest",
+      "pass": true,
+      "details": {
+        "status": 200,
+        "contentType": "text/csv; charset=utf-8",
+        "contentDisposition": "attachment; filename=\"piutang-aging-2026-12-16.csv\"",
+        "bytesApprox": 451,
+        "rowCount": 3,
+        "firstLine": "ID Invoice,Nomor Dokumen,ID Pelanggan,Nama Pelanggan,Tanggal Dokumen,Jatuh Tempo,Hari Keterlambatan,Nilai Dokumen (minor),Nilai Dokumen Tidak Diketahui,Piutang Awal (minor),Sisa Piutang (minor),Status,Lokasi Asal,Sumber,Pembayaran Terakhir",
+        "containsBoundaryManifest": false,
+        "errorText": null
+      }
+    },
+    {
+      "name": "piutang aging UI exposes no operator as-of or range control; only server API accepts asOfDate",
+      "pass": true,
+      "details": {
+        "openItemsHeadingText": "Open items piutang\n\nDaftar dokumen open/partial per 17/12/2026. Nominal memakai minor exact. Daftar ini read-only dan tidak menawarkan aksi pembayaran baru.\n\n1 dokumen dimuat",
+        "openItemsDateControlCount": 0,
+        "openItemsSelectControlCount": 0
+      }
+    },
+    {
+      "name": "fraud manual scan button posts scan and reports honest coverage outcome",
+      "pass": true,
+      "details": {
+        "status": 201,
+        "message": "Scan manual selesai: coverage complete, 5 finding baru, 2 duplicate terdedup."
+      }
+    },
+    {
+      "name": "owner close-other drawer workflow renders exact close evidence",
+      "pass": true,
+      "details": {
+        "closeStatus": 201,
+        "drawerSessionId": 5,
+        "closeReportText": "Laci #5 tutup: seharusnya legacy-only Rp100.000, hitung fisik legacy-only Rp100.001, selisih legacy-only Rp1."
+      }
+    },
+    {
+      "name": "owner drawer variance decision posts and clears exception queue row",
+      "pass": true,
+      "details": {
+        "status": 201,
+        "drawerSessionId": 5,
+        "exceptionRowText": "5\t1\tRp100.000,00\tRp100.001,00\tRp1,00\t2026-12-17 15:28\tPutuskan",
+        "decisionNotice": "Keputusan tersimpan (dvd_c9b793cf-550f-4634-b7ca-ebafef7a1f25); jurnal jrn_5138cfb8-d313-4798-b82e-01399677946c.",
+        "remainingTargetRows": 0
+      }
+    },
+    {
+      "name": "protected v2 backup copy action is disabled with honest plaintext-copy explanation",
+      "pass": true,
+      "details": {
+        "copyButtonCount": 1,
+        "firstDisabled": true,
+        "blockerVisible": true
+      }
+    },
+    {
+      "name": "protected v2 verification passes and non-production drill passes without production restore controls or business mutation",
+      "pass": true,
+      "details": {
+        "verifyStatus": 200,
+        "verifySnapshotNotice": "Verifikasi snapshot lulus. Evidence append-only sudah dicatat.",
+        "drillStatus": 200,
+        "drillNotice": "Uji restore file non-produksi lulus. Tidak ada data produksi yang diganti.",
+        "drillResponseBody": "{\"verification\":{\"drillRunId\":\"bdr_e259f17a-0c9f-4f8f-b468-af32b337536d\",\"backupId\":\"30648656-cba3-468e-8b91-e450cbd830e2\",\"status\":\"pass\",\"startedAt\":\"2026-12-17T15:28:46.761Z\",\"completedAt\":\"2026-12-17T15:28:46.824Z\",\"durationMs\":63,\"authenticityResult\":\"pass\",\"scratchRestoreResult\":\"pass\",\"integrityCheckResult\":\"pass\",\"semanticSmokeResult\":\"pass\",\"artifactScanResult\":\"pass\",\"continuityEnforcementResult\":\"pass\",\"negativeTamperResult\":\"pass\",\"productionActivationAttempted\":false,\"productionDataTouched\":false,\"manifestVersionProved\":2,\"packageFormatProved\":true,\"encryptionProved\":true,\"destinationIsolationProved\":true,\"schemaCompatibilityResult\":\"pass\",\"appCompatibilityResult\":\"pass\",\"installationMatchResult\":\"pass\",\"plaintextSha256Match\":true,\"failureReason\":null},\"operationalStatus\":{\"posture\":\"fail_closed_local_only\",\"productionRestoreActive\":false,\"plaintextExportOffDeviceActive\":false,\"networkBackupActive\":false,\"catalogTrustPosture\":\"owner_attested_not_technically_enforced\",\"protectedSigningKeyAvailable\":true,\"manualBackupBlocker\":null,\"openOwnerGates\":[\"G1\",\"G2\",\"G4\",\"G5\",\"G6\",\"G8\",\"G13\",\"G16\",\"G18\"]}}",
+        "productionRestoreControlCount": 0,
+        "drillBeforeCounts": {
+          "sale_documents": 4,
+          "movements": 12,
+          "payment_allocations": 5,
+          "cash_sessions": 5
+        },
+        "drillAfterCounts": {
+          "sale_documents": 4,
+          "movements": 12,
+          "payment_allocations": 5,
+          "cash_sessions": 5
+        }
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/kasir",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/kasir",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/stok",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/stok",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/opname",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/opname",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/transfer",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/transfer",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/piutang",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/piutang",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/fraud",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/fraud",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/pelanggan",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/pelanggan",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/retur",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/retur",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/retur",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/retur",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/users",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/users",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/roles",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/roles",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/policies",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/policies",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/devices",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/devices",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/approvals",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/approvals",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/audit",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/audit",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/akuntansi",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/akuntansi",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/backup",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/backup",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "mobile nav closed within budget on #/admin/attachments",
+      "pass": true,
+      "details": {
+        "closedHeight": 128,
+        "budget": 180
+      }
+    },
+    {
+      "name": "mobile document no horizontal overflow on #/admin/attachments",
+      "pass": true,
+      "details": {
+        "scrollWidth": 390,
+        "innerWidth": 390,
+        "overflow": 0
+      }
+    },
+    {
+      "name": "no post-login console/page/request failure across main-page sweep",
+      "pass": true,
+      "details": {
+        "errors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      }
+    }
+  ],
+  "failures": [],
+  "piutang": {
+    "rowText": "rcv_7af37b24-aed7-42f2-841e-06466f258e85\tQA Piutang Sen\tQA WA Contact\n+6281234567890\tH-7\t24/12/2026\tRp5.000,06\topen\t\nWhatsApp\nSalin pesan\nCatat WA terkirim",
+    "invoiceId": "rcv_7af37b24-aed7-42f2-841e-06466f258e85",
+    "deepLinkHref": "https://wa.me/6281234567890?text=Assalamu'alaikum%20Bapak%2FIbu%20QA%20Piutang%20Sen%2C%0A%0AKami%20ingin%20mengingatkan%20dengan%20hormat%20bahwa%20invoice%20rcv_7af37b24-aed7-42f2-841e-06466f258e85%20sebesar%20Rp5.000%2C06%20akan%20jatuh%20tempo%20pada%2024%2F12%2F2026.%0A%0AMohon%20konfirmasi%20atau%20pembayaran%20sebelum%20tanggal%20jatuh%20tempo.%20Terima%20kasih%20atas%20kerja%20samanya.",
+    "decodedMessage": "Assalamu'alaikum Bapak/Ibu QA Piutang Sen,\n\nKami ingin mengingatkan dengan hormat bahwa invoice rcv_7af37b24-aed7-42f2-841e-06466f258e85 sebesar Rp5.000,06 akan jatuh tempo pada 24/12/2026.\n\nMohon konfirmasi atau pembayaran sebelum tanggal jatuh tempo. Terima kasih atas kerja samanya.",
+    "popupUrl": "https://wa.me/6281234567890?text=Assalamu%27alaikum%20Bapak%2FIbu%20QA%20Piutang%20Sen%2C%0A%0AKami%20ingin%20mengingatkan%20dengan%20hormat%20bahwa%20invoice%20rcv_7af37b24-aed7-42f2-841e-06466f258e85%20sebesar%20Rp5.000%2C06%20akan%20jatuh%20tempo%20pada%2024%2F12%2F2026.%0A%0AMohon%20konfirmasi%20atau%20pembayaran%20sebelum%20tanggal%20jatuh%20tempo.%20Terima%20kasih%20atas%20kerja%20samanya.",
+    "clipboardText": "Assalamu'alaikum Bapak/Ibu QA Piutang Sen,\r\n\r\nKami ingin mengingatkan dengan hormat bahwa invoice rcv_7af37b24-aed7-42f2-841e-06466f258e85 sebesar Rp5.000,06 akan jatuh tempo pada 24/12/2026.\r\n\r\nMohon konfirmasi atau pembayaran sebelum tanggal jatuh tempo. Terima kasih atas kerja samanya.",
+    "followup": {
+      "status": 201,
+      "requestBody": "{\"invoiceId\":\"rcv_7af37b24-aed7-42f2-841e-06466f258e85\",\"locationId\":1,\"outcome\":\"contacted\",\"note\":\"Pengingat WhatsApp manual terkirim ke QA WA Contact.\"}"
+    },
+    "desktopOverflow": {
+      "scrollWidth": 1366,
+      "innerWidth": 1366,
+      "overflow": 0
+    },
+    "desktopNavHeight": 96,
+    "mobileOverflow": {
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "overflow": 0
+    },
+    "mobileNavHeightClosed": 128,
+    "mobileTableMetrics": {
+      "scrollWidth": 716,
+      "clientWidth": 348,
+      "scrollLeft": 368,
+      "tabIndex": 0,
+      "role": "region",
+      "label": "Dokumen dalam bucket piutang"
+    },
+    "mobileCopyButtonBoxAfterInternalScroll": {
+      "x": 268.890625,
+      "y": 1171.53125,
+      "width": 90.859375,
+      "height": 52
+    },
+    "openItemDocumentNo": "AR-1/JL/UTM/1226",
+    "openItemDetailText": "Detail invoice\nInvoice\nAR-1/JL/UTM/1226\nrcv_7af37b24-aed7-42f2-841e-06466f258e85\nPelanggan\nQA Piutang Sen\nSumber\nPenjualan\n1/JL/UTM/1226\nTanggal dokumen\n17/12/2026\nJatuh tempo\n24/12/2026 (0 hari overdue)\nsumber: customer\nNominal asli\nRp5.000,06\nOutstanding awal\nRp5.000,06\nSisa piutang\nRp5.000,06\nStatus\nBelum lunas\nLokasi asal\nutama\nJournal\njrn_44e64d06-dbc4-4fd2-bfba-4ad8feedc3a6\nActor/device\nusr_9035f473-d9c4-451e-96d9-e8877a351f50\ndev_c4bbeda2-649e-42a3-b1c2-450767670d84\nAlokasi pembayaran\n\nBelum ada pembayaran yang terealokasi.",
+    "followupDraftRecovery": {
+      "invoiceId": "rcv_7af37b24-aed7-42f2-841e-06466f258e85",
+      "outcome": "promise_to_pay",
+      "promiseDate": "2026-12-24",
+      "note": "Browser QA r9: janji bayar setelah kontak WhatsApp manual.",
+      "storageKeys": [
+        "kasir-sendiri.piutang-followup-draft.v1:usr_9035f473-d9c4-451e-96d9-e8877a351f50:dev_c4bbeda2-649e-42a3-b1c2-450767670d84:1"
+      ]
+    },
+    "promiseFollowup": {
+      "status": 201,
+      "requestBody": "{\"invoiceId\":\"rcv_7af37b24-aed7-42f2-841e-06466f258e85\",\"locationId\":1,\"outcome\":\"promise_to_pay\",\"promiseDate\":\"2026-12-24\",\"note\":\"Browser QA r9: janji bayar setelah kontak WhatsApp manual.\"}"
+    },
+    "snooze": {
+      "status": 201,
+      "requestBody": "{\"targetType\":\"invoice\",\"targetId\":\"rcv_7af37b24-aed7-42f2-841e-06466f258e85\",\"snoozedUntil\":\"2026-12-17\",\"reason\":\"Browser QA r9: invoice sedang diproses pelanggan, validasi snooze inklusif.\",\"locationId\":1}",
+      "snoozeDate": "2026-12-17",
+      "digestRegionCount": 0,
+      "digestContainsInvoice": false
+    }
+  },
+  "csv": {
+    "piutang": {
+      "status": 200,
+      "contentType": "text/csv; charset=utf-8",
+      "contentDisposition": "attachment; filename=\"piutang-aging-2026-12-17.csv\"",
+      "suggestedFilename": "piutang-aging-2026-12-17.csv",
+      "validation": {
+        "bytes": 454,
+        "hasUtf8Bom": true,
+        "usesCrlf": true,
+        "rowCount": 3,
+        "contains": {
+          "500006": true,
+          "QA Piutang Sen": true,
+          "TOTAL": true
+        },
+        "firstLine": "ID Invoice,Nomor Dokumen,ID Pelanggan,Nama Pelanggan,Tanggal Dokumen,Jatuh Tempo,Hari Keterlambatan,Nilai Dokumen (minor),Nilai Dokumen Tidak Diketahui,Piutang Awal (minor),Sisa Piutang (minor),Status,Lokasi Asal,Sumber,Pembayaran Terakhir",
+        "valid": true
+      }
+    },
+    "trial-balance": {
+      "status": 200,
+      "contentType": "text/csv; charset=utf-8",
+      "contentDisposition": "attachment; filename=\"neraca-saldo-2026-12-17.csv\"",
+      "suggestedFilename": "neraca-saldo-2026-12-17.csv",
+      "validation": {
+        "bytes": 1198,
+        "hasUtf8Bom": true,
+        "usesCrlf": true,
+        "rowCount": 21,
+        "contains": {
+          "TOTAL": true
+        },
+        "firstLine": "Kode Akun,Nama Akun,Tipe Akun,Saldo Normal,Debit (minor),Kredit (minor),Saldo (minor)",
+        "valid": true
+      }
+    },
+    "income-statement": {
+      "status": 200,
+      "contentType": "text/csv; charset=utf-8",
+      "contentDisposition": "attachment; filename=\"laba-rugi-2026-12-17.csv\"",
+      "suggestedFilename": "laba-rugi-2026-12-17.csv",
+      "validation": {
+        "bytes": 296,
+        "hasUtf8Bom": true,
+        "usesCrlf": true,
+        "rowCount": 9,
+        "contains": {
+          "LABA BERSIH": true
+        },
+        "firstLine": "Bagian,Kode Akun,Nama Akun,Nilai (minor)",
+        "valid": true
+      }
+    },
+    "stockCard": {
+      "status": 200,
+      "contentType": "text/csv; charset=utf-8",
+      "contentDisposition": "attachment; filename=\"kartu-stok-item-1-lokasi-1-2026-12-31.csv\"",
+      "suggestedFilename": "kartu-stok-item-1-lokasi-1-2026-12-31.csv",
+      "validation": {
+        "bytes": 1322,
+        "hasUtf8Bom": true,
+        "usesCrlf": true,
+        "rowCount": 17,
+        "contains": {
+          "RINGKASAN": true,
+          "Saldo akhir": true
+        },
+        "firstLine": "Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)",
+        "valid": true
+      }
+    }
+  },
+  "mobileNav": {
+    "budgetPx": 180,
+    "routes": [
+      {
+        "href": "#/kasir",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/stok",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/opname",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/transfer",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/piutang",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/fraud",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/pelanggan",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/retur",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/retur",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/users",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/roles",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/policies",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/devices",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/approvals",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/audit",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/akuntansi",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/backup",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      },
+      {
+        "href": "#/admin/attachments",
+        "closedHeight": 128,
+        "expandedHeight": 260,
+        "overflow": {
+          "scrollWidth": 390,
+          "innerWidth": 390,
+          "overflow": 0
+        },
+        "withinClosedBudget": true,
+        "consoleErrors": [],
+        "pageErrors": [],
+        "requestFailures": [],
+        "httpErrors": []
+      }
+    ],
+    "moduleHrefs": [
+      "#/kasir",
+      "#/stok",
+      "#/opname",
+      "#/transfer",
+      "#/piutang",
+      "#/fraud",
+      "#/pelanggan",
+      "#/retur",
+      "#/admin/retur",
+      "#/admin/users",
+      "#/admin/roles",
+      "#/admin/policies",
+      "#/admin/devices",
+      "#/approvals",
+      "#/audit",
+      "#/akuntansi",
+      "#/admin/backup",
+      "#/admin/attachments"
+    ]
+  },
+  "consoleSweep": {
+    "errors": [],
+    "pageErrors": [],
+    "requestFailures": [],
+    "httpErrors": []
+  },
+  "artifacts": {
+    "screenshots": [
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-whatsapp-desktop.png",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-whatsapp-mobile-scrolled.png",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-r8-followup-snooze-desktop.png",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\akuntansi-r9-inventory-valuation-date-blind.png",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\piutang-r9-aging-current-state.png",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\fraud-r8-manual-scan-desktop.png",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\kasir-r8-drawer-close-desktop.png",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\akuntansi-r8-drawer-decision-desktop.png",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\screenshots\\backup-r9-verify-drill-pass-desktop.png"
+    ],
+    "downloads": [
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\piutang-aging.csv",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\neraca-saldo.csv",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\laba-rugi.csv",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\kartu-stok.csv",
+      "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-audit-browser-qa-r9-c-d469d171b4388493\\ops\\browser-qa-r9\\probe-evidence\\downloads\\inventory-valuation-client.csv"
+    ]
+  },
+  "browserExecutable": "C:\\Program Files/Google/Chrome/Application/chrome.exe",
+  "baseUrl": "http://127.0.0.1:63236/",
+  "routeValidation": {
+    "staticFallback": {
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "hasSpaRoot": true,
+      "bytes": 360
+    },
+    "validRoutes": [
+      {
+        "hash": "#/stok",
+        "finalHash": "#/stok",
+        "title": "Stok — KasirSendiri",
+        "proofVisible": true
+      },
+      {
+        "hash": "#/akuntansi?report=inventory-valuation",
+        "finalHash": "#/akuntansi?report=inventory-valuation",
+        "title": "Akuntansi — KasirSendiri",
+        "proofVisible": true
+      },
+      {
+        "hash": "#/akuntansi?report=trial-balance",
+        "finalHash": "#/akuntansi?report=trial-balance",
+        "title": "Akuntansi — KasirSendiri",
+        "proofVisible": true
+      },
+      {
+        "hash": "#/piutang",
+        "finalHash": "#/piutang",
+        "title": "Piutang — KasirSendiri",
+        "proofVisible": true
+      }
+    ],
+    "invalidHashFinalHash": "#/kasir",
+    "invalidHashProof": true
+  },
+  "archiveCutoff": {
+    "inventoryValuation": {
+      "api": {
+        "probes": {
+          "baseline": {
+            "status": 200,
+            "filter": {
+              "locationId": null,
+              "itemId": null
+            },
+            "reportStatus": "unexplained_difference",
+            "rowCount": 2,
+            "totals": {
+              "movementValuationMinor": "29167172",
+              "journalBalanceMinor": "-2083378",
+              "unexplainedRowCount": 2
+            },
+            "firstRows": [
+              {
+                "itemId": 2,
+                "sku": "BUKU-38",
+                "itemName": "buku tulis 38 lembar",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "14",
+                "companyAverageCostMinor": "483370",
+                "movementValuationMinor": "6767180",
+                "movingAverageValuationMinor": "6767180",
+                "journalBalanceMinor": "-483370",
+                "differenceMinor": "7250550",
+                "status": "unexplained_difference"
+              },
+              {
+                "itemId": 1,
+                "sku": "SP-59",
+                "itemName": "rautan kenko besar SP-59",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "18.999995",
+                "companyAverageCostMinor": "800000",
+                "movementValuationMinor": "22399992",
+                "movingAverageValuationMinor": "15199996",
+                "journalBalanceMinor": "-1600008",
+                "differenceMinor": "24000000",
+                "status": "unexplained_difference"
+              }
+            ]
+          },
+          "toPast": {
+            "status": 200,
+            "filter": {
+              "locationId": null,
+              "itemId": null
+            },
+            "reportStatus": "unexplained_difference",
+            "rowCount": 2,
+            "totals": {
+              "movementValuationMinor": "29167172",
+              "journalBalanceMinor": "-2083378",
+              "unexplainedRowCount": 2
+            },
+            "firstRows": [
+              {
+                "itemId": 2,
+                "sku": "BUKU-38",
+                "itemName": "buku tulis 38 lembar",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "14",
+                "companyAverageCostMinor": "483370",
+                "movementValuationMinor": "6767180",
+                "movingAverageValuationMinor": "6767180",
+                "journalBalanceMinor": "-483370",
+                "differenceMinor": "7250550",
+                "status": "unexplained_difference"
+              },
+              {
+                "itemId": 1,
+                "sku": "SP-59",
+                "itemName": "rautan kenko besar SP-59",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "18.999995",
+                "companyAverageCostMinor": "800000",
+                "movementValuationMinor": "22399992",
+                "movingAverageValuationMinor": "15199996",
+                "journalBalanceMinor": "-1600008",
+                "differenceMinor": "24000000",
+                "status": "unexplained_difference"
+              }
+            ]
+          },
+          "asOfPast": {
+            "status": 200,
+            "filter": {
+              "locationId": null,
+              "itemId": null
+            },
+            "reportStatus": "unexplained_difference",
+            "rowCount": 2,
+            "totals": {
+              "movementValuationMinor": "29167172",
+              "journalBalanceMinor": "-2083378",
+              "unexplainedRowCount": 2
+            },
+            "firstRows": [
+              {
+                "itemId": 2,
+                "sku": "BUKU-38",
+                "itemName": "buku tulis 38 lembar",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "14",
+                "companyAverageCostMinor": "483370",
+                "movementValuationMinor": "6767180",
+                "movingAverageValuationMinor": "6767180",
+                "journalBalanceMinor": "-483370",
+                "differenceMinor": "7250550",
+                "status": "unexplained_difference"
+              },
+              {
+                "itemId": 1,
+                "sku": "SP-59",
+                "itemName": "rautan kenko besar SP-59",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "18.999995",
+                "companyAverageCostMinor": "800000",
+                "movementValuationMinor": "22399992",
+                "movingAverageValuationMinor": "15199996",
+                "journalBalanceMinor": "-1600008",
+                "differenceMinor": "24000000",
+                "status": "unexplained_difference"
+              }
+            ]
+          },
+          "wideRange": {
+            "status": 200,
+            "filter": {
+              "locationId": null,
+              "itemId": null
+            },
+            "reportStatus": "unexplained_difference",
+            "rowCount": 2,
+            "totals": {
+              "movementValuationMinor": "29167172",
+              "journalBalanceMinor": "-2083378",
+              "unexplainedRowCount": 2
+            },
+            "firstRows": [
+              {
+                "itemId": 2,
+                "sku": "BUKU-38",
+                "itemName": "buku tulis 38 lembar",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "14",
+                "companyAverageCostMinor": "483370",
+                "movementValuationMinor": "6767180",
+                "movingAverageValuationMinor": "6767180",
+                "journalBalanceMinor": "-483370",
+                "differenceMinor": "7250550",
+                "status": "unexplained_difference"
+              },
+              {
+                "itemId": 1,
+                "sku": "SP-59",
+                "itemName": "rautan kenko besar SP-59",
+                "locationId": 1,
+                "locationName": "utama",
+                "quantity": "18.999995",
+                "companyAverageCostMinor": "800000",
+                "movementValuationMinor": "22399992",
+                "movingAverageValuationMinor": "15199996",
+                "journalBalanceMinor": "-1600008",
+                "differenceMinor": "24000000",
+                "status": "unexplained_difference"
+              }
+            ]
+          }
+        },
+        "canonicalBaselineEqualsToPast": true,
+        "exportRoute": {
+          "status": 404,
+          "contentType": "application/json; charset=utf-8",
+          "contentDisposition": null,
+          "bytesApprox": 40,
+          "rowCount": null,
+          "firstLine": "{\"error\":\"not found\",\"code\":\"not_found\"}",
+          "containsBoundaryManifest": false,
+          "errorText": "{\"error\":\"not found\",\"code\":\"not_found\"}"
+        }
+      },
+      "ui": {
+        "defaultDate": "2026-12-17",
+        "filteredStatus": 200,
+        "filteredRequestUrl": "http://127.0.0.1:63236/api/accounting/reconciliation/inventory?to=2026-12-16",
+        "tableUnchangedAfterPastAsOf": true,
+        "tableExcerpt": "SKU\tItem\tLokasi\tQty\tHPP rata-rata\tValuasi movement\tSaldo jurnal\tSelisih\tStatus\nBUKU-38\tbuku tulis 38 lembar\tutama\t14\tRp4.833,70\tRp67.671,80\t-Rp4.833,70\tRp72.505,50\tselisih belum dijelaskan\nSP-59\trautan kenko besar SP-59\tutama\t18.999995\tRp8.000,00\tRp223.999,92\t-Rp16.000,08\tRp240.000,00\tselisih belum dijelaskan"
+      },
+      "clientCsv": {
+        "suggestedFilename": "kasirsendiri-inventory-valuation-2026-12-17.csv",
+        "validation": {
+          "bytes": 280,
+          "hasUtf8Bom": true,
+          "usesCrlf": true,
+          "rowCount": 3,
+          "contains": {},
+          "firstLine": "SKU,Item,Lokasi,Qty,HPP minor,Valuasi minor,Jurnal minor,Selisih minor,Status",
+          "valid": true
+        }
+      }
+    },
+    "stockCard": {
+      "api": {
+        "probes": {
+          "baseline": {
+            "status": 200,
+            "rowCount": 9,
+            "saldoAwal": 0,
+            "totalMasuk": 33.000015000000005,
+            "totalKeluar": 14.00002,
+            "saldoAkhir": 18.999995000000006,
+            "firstRowDates": [
+              "2026-12-17T15:11:14.611Z",
+              "2026-12-17T15:11:14.734Z",
+              "2026-12-17T15:11:14.774Z",
+              "2026-12-17T15:11:25.789Z"
+            ],
+            "errorText": null
+          },
+          "currentMonth": {
+            "status": 200,
+            "rowCount": 9,
+            "saldoAwal": 0,
+            "totalMasuk": 33.000015000000005,
+            "totalKeluar": 14.00002,
+            "saldoAkhir": 18.999995000000006,
+            "firstRowDates": [
+              "2026-12-17T15:11:14.611Z",
+              "2026-12-17T15:11:14.734Z",
+              "2026-12-17T15:11:14.774Z",
+              "2026-12-17T15:11:25.789Z"
+            ],
+            "errorText": null
+          },
+          "pastMonth": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 0,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 0,
+            "firstRowDates": [],
+            "errorText": null
+          },
+          "futureMonth": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 18.999995,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 18.999995,
+            "firstRowDates": [],
+            "errorText": null
+          },
+          "malformedFrom": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 18.999995,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 18.999995,
+            "firstRowDates": [],
+            "errorText": null
+          },
+          "malformedTo": {
+            "status": 200,
+            "rowCount": 9,
+            "saldoAwal": 0,
+            "totalMasuk": 33.000015000000005,
+            "totalKeluar": 14.00002,
+            "saldoAkhir": 18.999995000000006,
+            "firstRowDates": [
+              "2026-12-17T15:11:14.611Z",
+              "2026-12-17T15:11:14.734Z",
+              "2026-12-17T15:11:14.774Z",
+              "2026-12-17T15:11:25.789Z"
+            ],
+            "errorText": null
+          },
+          "reversedRange": {
+            "status": 200,
+            "rowCount": 0,
+            "saldoAwal": 18.999995,
+            "totalMasuk": 0,
+            "totalKeluar": 0,
+            "saldoAkhir": 18.999995,
+            "firstRowDates": [],
+            "errorText": null
+          }
+        },
+        "wideCsv": {
+          "status": 200,
+          "contentType": "text/csv; charset=utf-8",
+          "contentDisposition": "attachment; filename=\"kartu-stok-item-1-lokasi-1-2026-12-17.csv\"",
+          "bytesApprox": 1315,
+          "rowCount": 17,
+          "firstLine": "Tanggal,Kantor,Jenis,No/Ref,Keterangan,Masuk,Keluar,Saldo,Status Kuantitas,Biaya Satuan (minor),Harga Jual (minor),Diskon (%)",
+          "containsBoundaryManifest": false,
+          "errorText": null
+        }
+      },
+      "controls": {
+        "filterText": "Bulan\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\nTahun\nGudang",
+        "dateInputCount": 0,
+        "hasArbitraryRangeLabels": false
+      }
+    },
+    "accountingReports": {
+      "api": {
+        "probes": {
+          "trialCurrentMonth": {
+            "status": 200,
+            "filter": {
+              "from": "2026-12-01",
+              "to": "2026-12-17",
+              "locationId": null
+            },
+            "rowCount": 19,
+            "totals": {
+              "debitMinor": "19433462",
+              "creditMinor": "19433462",
+              "balanced": true
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": null,
+            "errorText": null
+          },
+          "trialWideTenYear": {
+            "status": 200,
+            "filter": {
+              "from": "2016-01-01",
+              "to": "2026-12-17",
+              "locationId": null
+            },
+            "rowCount": 19,
+            "totals": {
+              "debitMinor": "19433462",
+              "creditMinor": "19433462",
+              "balanced": true
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": null,
+            "errorText": null
+          },
+          "trialPastOnly": {
+            "status": 200,
+            "filter": {
+              "from": "2016-01-01",
+              "to": "2016-12-31",
+              "locationId": null
+            },
+            "rowCount": 19,
+            "totals": {
+              "debitMinor": "0",
+              "creditMinor": "0",
+              "balanced": true
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": null,
+            "errorText": null
+          },
+          "trialReversed": {
+            "status": 400,
+            "filter": null,
+            "rowCount": null,
+            "totals": null,
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": null,
+            "errorText": "{\"error\":\"invalid request\",\"code\":\"validation\"}"
+          },
+          "incomeWideTenYear": {
+            "status": 200,
+            "filter": {
+              "from": "2016-01-01",
+              "to": "2026-12-17",
+              "locationId": null
+            },
+            "rowCount": null,
+            "totals": {
+              "grossRevenueMinor": "2950012",
+              "contraRevenueMinor": "0",
+              "netRevenueMinor": "2950012",
+              "otherIncomeMinor": "0",
+              "expenseMinor": "2083378",
+              "netIncomeMinor": "866634"
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": {
+              "revenue": 1,
+              "contraRevenue": 0,
+              "expense": 1,
+              "income": 0
+            },
+            "errorText": null
+          },
+          "incomePastOnly": {
+            "status": 200,
+            "filter": {
+              "from": "2016-01-01",
+              "to": "2016-12-31",
+              "locationId": null
+            },
+            "rowCount": null,
+            "totals": {
+              "grossRevenueMinor": "0",
+              "contraRevenueMinor": "0",
+              "netRevenueMinor": "0",
+              "otherIncomeMinor": "0",
+              "expenseMinor": "0",
+              "netIncomeMinor": "0"
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": {
+              "revenue": 0,
+              "contraRevenue": 0,
+              "expense": 0,
+              "income": 0
+            },
+            "errorText": null
+          },
+          "balancePast": {
+            "status": 200,
+            "filter": {
+              "asOf": "2016-12-31",
+              "locationId": null
+            },
+            "rowCount": null,
+            "totals": {
+              "assetMinor": "0",
+              "liabilityMinor": "0",
+              "equityBeforeEarningsMinor": "0",
+              "currentEarningsMinor": "0",
+              "liabilitiesAndEquityMinor": "0",
+              "balanced": true
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": {
+              "assets": 0,
+              "liabilities": 0,
+              "equity": 0
+            },
+            "errorText": null
+          },
+          "balanceCurrent": {
+            "status": 200,
+            "filter": {
+              "asOf": "2026-12-17",
+              "locationId": null
+            },
+            "rowCount": null,
+            "totals": {
+              "assetMinor": "866634",
+              "liabilityMinor": "0",
+              "equityBeforeEarningsMinor": "0",
+              "currentEarningsMinor": "866634",
+              "liabilitiesAndEquityMinor": "866634",
+              "balanced": true
+            },
+            "openingBalanceMinor": null,
+            "closingBalanceMinor": null,
+            "sectionCounts": {
+              "assets": 4,
+              "liabilities": 1,
+              "equity": 0
+            },
+            "errorText": null
+          },
+          "glWideTenYear": {
+            "status": 200,
+            "filter": {
+              "from": "2016-01-01",
+              "to": "2026-12-17",
+              "locationId": null
+            },
+            "rowCount": 5,
+            "totals": null,
+            "openingBalanceMinor": "0",
+            "closingBalanceMinor": "2450006",
+            "sectionCounts": null,
+            "errorText": null
+          },
+          "glFutureOpening": {
+            "status": 200,
+            "filter": {
+              "from": "2027-01-01",
+              "to": "2027-01-31",
+              "locationId": null
+            },
+            "rowCount": 0,
+            "totals": null,
+            "openingBalanceMinor": "2450006",
+            "closingBalanceMinor": "2450006",
+            "sectionCounts": null,
+            "errorText": null
+          }
+        },
+        "accountUsedForGl": {
+          "id": 1,
+          "code": "1000",
+          "name": "Kas di Laci / Cash on Hand"
+        },
+        "csv": {
+          "trialWide": {
+            "status": 200,
+            "contentType": "text/csv; charset=utf-8",
+            "contentDisposition": "attachment; filename=\"neraca-saldo-2026-12-17.csv\"",
+            "bytesApprox": 1195,
+            "rowCount": 21,
+            "firstLine": "Kode Akun,Nama Akun,Tipe Akun,Saldo Normal,Debit (minor),Kredit (minor),Saldo (minor)",
+            "containsBoundaryManifest": false,
+            "errorText": null
+          },
+          "incomeWide": {
+            "status": 200,
+            "contentType": "text/csv; charset=utf-8",
+            "contentDisposition": "attachment; filename=\"laba-rugi-2026-12-17.csv\"",
+            "bytesApprox": 293,
+            "rowCount": 9,
+            "firstLine": "Bagian,Kode Akun,Nama Akun,Nilai (minor)",
+            "containsBoundaryManifest": false,
+            "errorText": null
+          }
+        }
+      }
+    },
+    "piutangAging": {
+      "api": {
+        "probes": {
+          "currentAsOf": {
+            "status": 200,
+            "asOfDate": "2026-12-17",
+            "itemCount": 1,
+            "nextCursor": null,
+            "containsTargetInvoice": true,
+            "target": {
+              "documentDate": "2026-12-17",
+              "dueDate": "2026-12-24",
+              "outstandingAmountMinor": "500006",
+              "daysOverdue": 0,
+              "status": "open"
+            },
+            "errorText": null
+          },
+          "beforeDocumentAsOf": {
+            "status": 200,
+            "asOfDate": "2026-12-16",
+            "itemCount": 1,
+            "nextCursor": null,
+            "containsTargetInvoice": true,
+            "target": {
+              "documentDate": "2026-12-17",
+              "dueDate": "2026-12-24",
+              "outstandingAmountMinor": "500006",
+              "daysOverdue": 0,
+              "status": "open"
+            },
+            "errorText": null
+          },
+          "futureAsOf": {
+            "status": 200,
+            "asOfDate": "2027-01-15",
+            "itemCount": 1,
+            "nextCursor": null,
+            "containsTargetInvoice": true,
+            "target": {
+              "documentDate": "2026-12-17",
+              "dueDate": "2026-12-24",
+              "outstandingAmountMinor": "500006",
+              "daysOverdue": 22,
+              "status": "open"
+            },
+            "errorText": null
+          },
+          "malformedAsOf": {
+            "status": 400,
+            "asOfDate": null,
+            "itemCount": 0,
+            "nextCursor": null,
+            "containsTargetInvoice": false,
+            "target": null,
+            "errorText": "{\"error\":\"asOfDate\",\"code\":\"validation\"}"
+          }
+        },
+        "historicalExport": {
+          "status": 200,
+          "contentType": "text/csv; charset=utf-8",
+          "contentDisposition": "attachment; filename=\"piutang-aging-2026-12-16.csv\"",
+          "bytesApprox": 451,
+          "rowCount": 3,
+          "firstLine": "ID Invoice,Nomor Dokumen,ID Pelanggan,Nama Pelanggan,Tanggal Dokumen,Jatuh Tempo,Hari Keterlambatan,Nilai Dokumen (minor),Nilai Dokumen Tidak Diketahui,Piutang Awal (minor),Sisa Piutang (minor),Status,Lokasi Asal,Sumber,Pembayaran Terakhir",
+          "containsBoundaryManifest": false,
+          "errorText": null
+        }
+      },
+      "controls": {
+        "openItemsHeadingText": "Open items piutang\n\nDaftar dokumen open/partial per 17/12/2026. Nominal memakai minor exact. Daftar ini read-only dan tidak menawarkan aksi pembayaran baru.\n\n1 dokumen dimuat",
+        "openItemsDateControlCount": 0,
+        "openItemsSelectControlCount": 0
+      }
+    }
+  },
+  "fraud": {
+    "manualScan": {
+      "status": 201,
+      "message": "Scan manual selesai: coverage complete, 5 finding baru, 2 duplicate terdedup."
+    }
+  },
+  "drawer": {
+    "closeReport": {
+      "closeStatus": 201,
+      "drawerSessionId": 5,
+      "closeReportText": "Laci #5 tutup: seharusnya legacy-only Rp100.000, hitung fisik legacy-only Rp100.001, selisih legacy-only Rp1."
+    },
+    "varianceDecision": {
+      "status": 201,
+      "drawerSessionId": 5,
+      "exceptionRowText": "5\t1\tRp100.000,00\tRp100.001,00\tRp1,00\t2026-12-17 15:28\tPutuskan",
+      "decisionNotice": "Keputusan tersimpan (dvd_c9b793cf-550f-4634-b7ca-ebafef7a1f25); jurnal jrn_5138cfb8-d313-4798-b82e-01399677946c.",
+      "remainingTargetRows": 0
+    }
+  },
+  "backup": {
+    "copyHonesty": {
+      "copyButtonCount": 1,
+      "firstDisabled": true,
+      "blockerVisible": true
+    },
+    "verifyAndDrill": {
+      "verifyStatus": 200,
+      "verifySnapshotNotice": "Verifikasi snapshot lulus. Evidence append-only sudah dicatat.",
+      "drillStatus": 200,
+      "drillNotice": "Uji restore file non-produksi lulus. Tidak ada data produksi yang diganti.",
+      "drillResponseBody": "{\"verification\":{\"drillRunId\":\"bdr_e259f17a-0c9f-4f8f-b468-af32b337536d\",\"backupId\":\"30648656-cba3-468e-8b91-e450cbd830e2\",\"status\":\"pass\",\"startedAt\":\"2026-12-17T15:28:46.761Z\",\"completedAt\":\"2026-12-17T15:28:46.824Z\",\"durationMs\":63,\"authenticityResult\":\"pass\",\"scratchRestoreResult\":\"pass\",\"integrityCheckResult\":\"pass\",\"semanticSmokeResult\":\"pass\",\"artifactScanResult\":\"pass\",\"continuityEnforcementResult\":\"pass\",\"negativeTamperResult\":\"pass\",\"productionActivationAttempted\":false,\"productionDataTouched\":false,\"manifestVersionProved\":2,\"packageFormatProved\":true,\"encryptionProved\":true,\"destinationIsolationProved\":true,\"schemaCompatibilityResult\":\"pass\",\"appCompatibilityResult\":\"pass\",\"installationMatchResult\":\"pass\",\"plaintextSha256Match\":true,\"failureReason\":null},\"operationalStatus\":{\"posture\":\"fail_closed_local_only\",\"productionRestoreActive\":false,\"plaintextExportOffDeviceActive\":false,\"networkBackupActive\":false,\"catalogTrustPosture\":\"owner_attested_not_technically_enforced\",\"protectedSigningKeyAvailable\":true,\"manualBackupBlocker\":null,\"openOwnerGates\":[\"G1\",\"G2\",\"G4\",\"G5\",\"G6\",\"G8\",\"G13\",\"G16\",\"G18\"]}}",
+      "productionRestoreControlCount": 0,
+      "drillBeforeCounts": {
+        "sale_documents": 4,
+        "movements": 12,
+        "payment_allocations": 5,
+        "cash_sessions": 5
+      },
+      "drillAfterCounts": {
+        "sale_documents": 4,
+        "movements": 12,
+        "payment_allocations": 5,
+        "cash_sessions": 5
+      }
+    }
+  },
+  "finishedAt": "2026-12-17T15:28:52.840Z",
+  "pass": true
+}

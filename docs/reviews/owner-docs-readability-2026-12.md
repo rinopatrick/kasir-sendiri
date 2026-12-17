@@ -1,7 +1,9 @@
 # Audit Keterbacaan Dokumen Owner — 2026-12
 
-**Lane:** `docs-owner-grade5-readability`  
-**Pembaca sasaran:** owner non-teknis dengan kemampuan membaca sekitar kelas 5 SD.  
+**Lane:** `docs-owner-grade5-readability`
+
+**Pembaca sasaran:** owner non-teknis dengan kemampuan membaca sekitar kelas 5 SD.
+
 **Nomor baris:** mengacu pada versi dokumen **sebelum revisi keterbacaan** di lane ini. Setelah dokumen diperbaiki, nomor baris dapat bergeser.
 
 ## Audit serupa yang sudah ada

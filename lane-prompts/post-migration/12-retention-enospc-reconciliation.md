@@ -2,7 +2,7 @@ Kamu lane `post-migration-retention-enospc-reconciliation`. Repo kasir-sendiri, 
 
 ## PRECONDITION KERAS
 
-1. Migrasi produksi exact-money sudah final, smoke pasca-migrasi hijau, dan lane post-migration 01-10 yang menjadi dependency runtime/catalog/backup sudah selesai atau secara eksplisit dinyatakan tidak menghalangi lane ini oleh Patrick. Pada grounding prompt ini tidak ada file lane `post-migration/11`; jangan menganggap ada dependency lane 11 kecuali Patrick menambahkannya.
+1. Migrasi produksi exact-money sudah final, smoke pasca-migrasi hijau, dan lane post-migration 01-10 yang menjadi dependency runtime/catalog/backup sudah selesai atau secara eksplisit dinyatakan tidak menghalangi lane ini oleh Patrick. Lane `post-migration/11` sekarang ada dan merupakan hotfix pre-migration blocker yang harus selesai atau ter-disposition sebelum production migration final. Lane 12 tidak menduplikasi atau menutup lane 11; bila lane 11 masih open saat precondition migration final dicek, STOP dan minta sequencing/owner decision. Dependency lane 12 terhadap lane 11 bersifat indirect melalui precondition migration final, bukan reuse implementation.
 2. Baca dan jadikan sumber kebenaran, dalam urutan ini:
    - `docs/reviews/backup-retention-validation-2026-12.md`, terutama skenario 5 dan temuan `RETENTION-ENOSPC-NO-CLI-RECONCILIATION`;
    - `docs/decisions/0028-backup-protected-retention-rotation.md`;

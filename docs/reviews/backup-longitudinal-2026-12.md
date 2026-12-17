@@ -1,5 +1,8 @@
 # Validasi Longitudinal Backup Chain — 2026-12
 
+> **Catatan test-count:** exact count pada dokumen ini adalah **lane-time evidence** pada merge order/HEAD saat lane berjalan, bukan invariant current. Gate current adalah `npm run verify` exit 0 dan `fail 0`.
+
+
 - Lane: `validate-backup-longitudinal`
 - Branch kerja: `x/validate-backup-longitudinal`
 - Base evidence: commit `8b3e52c2cdb80a75fe4bf5672e576d0363ed9afb`

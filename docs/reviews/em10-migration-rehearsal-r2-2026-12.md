@@ -6,6 +6,8 @@ Sifat: read-only terhadap kode produksi. Lane ini hanya mengubah/menambah harnes
 
 Dokumen ini adalah re-run r2 setelah fix streaming semantic snapshot formatVersion 2 dan perbaikan static-guard baseline di main. Dokumen r1 (`docs/reviews/em10-migration-rehearsal-2026-12.md`) tetap konteks historis, bukan sumber status current.
 
+> **Supersession note 2026-12-17:** verdict `NO-GO` dan dua blocker canonical-budget di bawah adalah evidence historis yang valid untuk r2, tetapi **bukan status production-current**. Kedua blocker itu kemudian ditutup oleh `docs/reviews/em8-em10-canonical-budget-fix-2026-12.md` dan realistic full-chain r3 (`ops/em10-migration-rehearsal/evidence/realistic-full-chain-r3-2026-12.json`), yang PASS 12/12 sampai `em10-retire` pada dataset realistic tanpa pruning credit-policy. Dokumen ini tetap penting sebagai reproduksi defect r2; jangan mengutipnya sebagai blocker aktual tanpa membaca successor r3. Supersession ini tidak menghapus gate owner/fisik/window dan tidak membuat window 90 menit evidence-backed untuk target mendekati 100k sales.
+
 ## Verdict akhir
 
 **NO-GO untuk window produksi.**

@@ -1,10 +1,15 @@
 # Edge-case findings round 5 — 2026-12
 
+> **Catatan test-count:** exact count pada dokumen ini adalah **lane-time evidence** pada merge order/HEAD saat lane berjalan, bukan invariant current. Gate current adalah `npm run verify` exit 0 dan `fail 0`.
+
+
 - **Lane:** `test-deepen-edge-cases-r5`
 - **Tanggal:** 2026-12-17 UTC
 - **Base:** `origin/main` pada branch `x/test-deepen-edge-cases-r5`
 - **Freeze:** tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 - **Verdict ringkas:** **satu bug implementation baru ditemukan dan didokumentasikan tanpa fix** (R5-01): recount/second count opname untuk variance non-zero dapat dilakukan oleh actor yang sama tanpa owner approval atau penanda `same_actor_recount`. Lima test backend round-5 hijau untuk shift open/close boundary, final quantum piutang satu minor, isolasi multi-user opname, export saat write concurrent, dan session expiry pada mutation transaction. Temuan lama BD-01, EXP-01, DV-01, dan R4-01 tidak diduplikasi.
+
+> **Lifecycle/disposition note 2026-12-17:** R5-01 sekarang terindeks di `docs/reviews/README.md` dan tercatat sebagai temuan wave-5 tanpa lane di `docs/ops/post-migration-sequencing-plan.md`. Statusnya tetap **OPEN — belum ada lane implementation atau owner decision**. Lane 17 operator-error clarity bukan coverage untuk kontrol segregation-of-duties opname. Bila exception staffing kecil dipertahankan, owner harus memutuskan eksplisit mekanisme/evidence `same_actor_recount`; otherwise strict rejection adalah arah kontrol. Catatan ini lifecycle metadata inbound dan tidak mengubah evidence probe.
 
 ## Blocker/temuan implementation post-freeze
 

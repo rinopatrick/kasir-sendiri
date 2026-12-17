@@ -1,7 +1,7 @@
 # Post-Migration Sequencing Plan — exact-money dan hardening operasional
 
 Tanggal validasi: 2026-12-17 UTC  
-HEAD validasi: `8b3e52c2cdb80a75fe4bf5672e576d0363ed9afb`  
+HEAD validasi awal: `8b3e52c2cdb80a75fe4bf5672e576d0363ed9afb`; amendemen wave-5/6 berbasis HEAD `94a3f89d4a5a6f1e4ce52bfb4cce10ecf0ea0e8a`  
 Sifat dokumen: master execution plan read-only/planning. Dokumen ini tidak mengubah implementation surface dan tidak mengeksekusi lane.
 
 ## 1. Keputusan sequencing utama
@@ -14,7 +14,7 @@ Sifat dokumen: master execution plan read-only/planning. Dokumen ini tidak mengu
    - `10` sendiri memerintahkan implementer membaca/menghormati parser dan boundary dari `09` bila lane itu ada;
    - `13` kemudian harus memakai primitive `09` dan struktur transaction baru `10`, bukan membuat duplikat atau mengembalikan stale-read pattern.
 4. **Lane 08 adalah high-risk cross-cutting authority.** Business date/timezone mengubah economic recognition di POS, piutang, accounting, inventory, retur, drawer, report, dan nomor dokumen. Jangan menjalankannya bersama exact-only cleanup. Rekomendasi: setelah `07`, sebelum `09`.
-5. **Feature extraction dari unmerged branches bukan bagian nomor 01–14.** Tiga residual — cashier credit UI, fraud detail/digest/policy/redaction surface, dan WhatsApp reminder privacy — harus dijadikan lane prompt tersendiri hanya setelah correctness/core hardening stabil. Snapshot branch lama adalah behavioral checklist, bukan implementation source.
+5. **Feature extraction dari unmerged branches bukan bagian nomor 01–17.** Tiga residual — cashier credit UI, fraud detail/digest/policy/redaction surface, dan WhatsApp reminder privacy — harus dijadikan lane prompt tersendiri hanya setelah correctness/core hardening stabil. Snapshot branch lama adalah behavioral checklist, bukan implementation source.
 
 ## 2. Sumber yang dibangun, bukan diduplikasi
 
@@ -23,11 +23,13 @@ Dokumen ini membangun di atas audit/review berikut:
 - `docs/reviews/static-debt-payoff-plan-2026-12.md` — cluster 66 static-debt entries dan urutan runtime-before-schema.
 - `docs/reviews/em10-legacy-columns-wide-2026-12.md` — audit object retired EM10.
 - `docs/ops/exact-money-production-migration-runbook.md` — final valid state schema `905`, EM-10 retired, smoke/backup final.
-- `docs/reviews/adversarial-round16-2026-12.md` dan `docs/reviews/adversarial-round17-2026-12.md` — input-validation dan adversarial findings yang masih open characterization.
+- `docs/reviews/adversarial-round16-2026-12.md`, `docs/reviews/adversarial-round17-2026-12.md`, `docs/reviews/adversarial-round18-2026-12.md`, dan `docs/reviews/adversarial-round19-2026-12.md` — input-validation/adversarial findings yang masih open characterization atau belum dispositioned.
+- `docs/reviews/edge-case-findings-r5-2026-12.md` — bug control-floor R5-01 yang belum punya lane.
+- `docs/reviews/power-loss-validation-2026-12.md` dan `docs/reviews/owner-packet-evidence-update-2026-12.md` — orphan plaintext backup, late-stage kill boundary, dan owner decision D6.
 - `docs/reviews/concurrency-race-audit-2026-12.md` dan probe executable concurrency.
 - `docs/reviews/backup-retention-validation-2026-12.md`, migration dry-run reviews, backup/restore reviews — basis lane 12 dan 14.
 - `docs/reviews/unmerged-branches-audit-2026-12.md` — residual extraction cashier credit UI, fraud surface, WhatsApp privacy.
-- Empat belas lane prompt di `lane-prompts/post-migration/01`–`14`.
+- Tujuh belas lane prompt di `lane-prompts/post-migration/01`–`17`.
 
 Tidak ada review sequencing setara yang sudah menutup kebutuhan master dependency/conflict/batching ini; dokumen ini melengkapi payoff plan, bukan menggandakan audit defect.
 
@@ -48,7 +50,10 @@ Tidak ada review sequencing setara yang sudah menutup kebutuhan master dependenc
 | 10 concurrency race | checkout identity, transaction boundary, approval markers, sales-return settlement | very high correctness/security | 01–08; owner decisions API/schema/ADR; authority schema dari 06 | setelah 09; sebelum 13 bila mengubah shared transaction structure |
 | 13 edge adversarial batch | calendar date, drawer replay binding, int64 guards, CSV/formula, ledger refs, fraud rolling window | high security/correctness | 01–08; dedup/reuse 09/10 bila ada | rekomendasi setelah 09+10 |
 | 12 retention ENOSPC | owner-initiated retention reconciliation + disk preflight | high destructive/evidence boundary | production final; 01–10 selesai atau owner nonblocking | serial terhadap 14 karena backup overlap |
-| 14 adapter observability | drill/migration diagnostic propagation | medium-high operability | migration final + freeze dibuka | independen secara semantic; konflik file dengan 12 |
+| 14 adapter observability | drill/migration diagnostic propagation | medium-high operability | migration final + freeze dibuka | independen secara semantic; konflik file dengan 12/15 |
+| 15 backup orphan reconciliation | deteksi, scan, reconcile, secure-delete orphan plaintext backup | **high security/data hygiene** | migration final + freeze dibuka | serial dengan 12/14 karena backup root, `protected-service`, CLI, startup detection, dan harness power-loss overlap |
+| 16 R18 security batch | aggregate overflow piutang, transactional device-secret rotation, CSV BOM delta | **high security/correctness** | lane 13 untuk shared CSV helper/task 3; task 1–2 independen | completion penuh setelah 13; jangan paralel-write dengan 13 atau 17 pada HTTP/client surface |
+| 17 operator error clarity | taxonomy error operator, exact-zero stock ordering, transport/client error clarity | **high operability/correctness** | lane 14 AO-05..08 harus dibaca/di-honor; end-to-end backup diagnostic menunggu/integrasi 14 | setelah 14 untuk claim backup diagnostic end-to-end; jangan duplikat reason selection lane 14 |
 | EX-WA WA privacy | privacy gate `piutang.reminder.view` vs `customer.read` | high privacy, scope kecil | belum ada prompt; bergantung keputusan owner | setelah 05/09; ideal sebelum feature UI besar |
 | EX-CR cashier credit UI | cashier credit sale form end-to-end | high product/correctness | belum ada prompt; depend strongly pada 01,08,09,10 | extraction high priority tetapi implementation besar |
 | EX-FR fraud surface | detail/digest/policy/redaction API+UI | medium-high security/ops | belum ada prompt; depend pada fraud semantics 13 | jangan memakai patch scrap lama |
@@ -79,6 +84,9 @@ flowchart TD
   L09 --> L10[10 concurrency race fixes]
   L10 --> L13[13 edge adversarial batch]
   L10 --> L12[12 retention ENOSPC reconciliation]
+  MIG --> L15[15 backup orphan reconciliation]
+  L13 --> L16[16 R18 security batch]
+  L14[14 adapter observability] --> L17[17 operator error clarity]
 
   L09 -. reused primitives .-> L13
   L13 -. fraud semantics v2 .-> XFR[EX-FR fraud surface]
@@ -94,6 +102,9 @@ Catatan penting graph:
 - `14` tidak memiliki dependency semantic pada `01`–`13`, tetapi tidak boleh paralel-write dengan `12` karena overlap backup/drill surface.
 - `12` hanya mensyaratkan `01`–`10` selesai **atau** owner menyatakan tidak menghalangi. Rekomendasi plan: tunggu `10`, lalu jalankan paralel dengan `13` bila parallel dispatch disetujui.
 - `13` secara prompt hanya berkata “jika `09`/`10` sudah selesai/aktif, hormati outputnya”. Master plan mengubahnya menjadi recommended order `09 -> 10 -> 13` karena overlap file dan primitive reuse.
+- `15` tidak menunggu output implementation `12`/`14`; ordering terhadap keduanya adalah conflict sequencing pada backup surface, bukan semantic dependency.
+- `16` task R18-03 memiliki dependency nyata pada shared CSV helper lane 13. Task R18-01/R18-02 dapat independen, tetapi lane tidak boleh diklaim selesai penuh sebelum integrasi lane 13.
+- `17` bukan duplikasi lane 14. Ia mengonsumsi diagnostic/reason output lane 14 dan memperbaiki transport/UI taxonomy; karena itu claim end-to-end backup diagnostic harus setelah lane 14 atau integration commit yang jelas.
 
 ## 5. Conflict matrix file bersama
 
@@ -111,9 +122,9 @@ Tabel ini adalah matrix konflik praktis berdasarkan ownership yang dideklarasika
 | `src/sales-returns/reversal.ts` | 04,08,10 | serial |
 | `src/receivable-reminders/store.ts` | 05, EX-WA (terutama tests/direct-row assertion) | 05 exact-only dulu |
 | `src/receivable-reminders/service.ts` / `engine.ts` | 08,EX-WA | privacy extraction setelah keputusan permission; jangan parallel dengan business-date resolver |
-| `src/receivables/receivable-service.ts` | 08,EX-CR | serial; EX-CR memakai exposure server-side current |
+| `src/receivables/receivable-service.ts` | 08,16,EX-CR | serial; EX-CR memakai exposure server-side current |
 | `src/receivables/read-models.ts` / `src/server/receivables-routes.ts` | 08,13,EX-WA,EX-CR | serial; open-items/contact/date boundary beririsan |
-| `src/server/http.ts` | 08,09,10,11,13,EX-WA,EX-CR,EX-FR | conflict hub utama; hindari paralel implementation |
+| `src/server/http.ts` | 08,09,10,11,13,16,17,EX-WA,EX-CR,EX-FR | conflict hub utama; hindari paralel implementation |
 | `src/db/schema.ts` | 06,09,10 | 06 authority; 09/10 schema evolution harus serial dan owner-approved |
 | runtime/backup-lane schema contract | 06,10,11 | schema awareness additive harus serial |
 | `src/db/exact-money-em7-migration.ts` dan migration authority | 06,11 | 11 pre-migration; 06 post-migration; jangan campur window |
@@ -124,10 +135,13 @@ Tabel ini adalah matrix konflik praktis berdasarkan ownership yang dideklarasika
 | `src/client/screens/customer/CreditEvaluationPanel.tsx` | 08,EX-CR | EX-CR reuse contract current, bukan snapshot lama |
 | `src/fraud/refund-rules.ts` / `src/fraud/policy.ts` | 13,EX-FR | 13 mengubah semantics rolling window/rule version; EX-FR setelahnya |
 | fraud read/API/client surface | EX-FR, potensi overlap wiring 13 | prompt EX-FR harus rebase pada output 13 |
-| `src/server/report-csv.ts` / shared CSV helper | 13, potensi EX-FR/export lanes | ekstrak satu pure helper; jangan copy implementasi ketiga |
-| `src/backup/retention*.ts`, `src/backup/cli.ts`, retention harness | 12 | owner-initiated destructive-boundary surface; tidak ada lane lain saat aktif |
-| `src/backup/protected-service.ts` | 12,14 | overlap nyata ops track; jangan paralel-write |
-| `src/backup/service.ts` / `restore-drill.ts` | 14 | lane 14 scoped diagnostics |
+| `src/server/report-csv.ts` / shared CSV helper | 13,16, potensi EX-FR/export lanes | ekstrak satu pure helper; jangan copy implementasi ketiga |
+| `src/backup/retention*.ts`, `src/backup/cli.ts`, retention/orphan harness | 12,15 | owner-initiated destructive-boundary surface; tidak ada lane lain saat aktif |
+| `src/backup/protected-service.ts` | 12,14,15 | overlap nyata ops track; jangan paralel-write |
+| `src/backup/service.ts` / `restore-drill.ts` | 14,17 | lane 14 scoped diagnostics; lane 17 hanya transport/UI error clarity dan tidak mengambil AO-05..08 |
+| `src/server/index.ts` startup/backup-root wiring | 14,15 | startup detection/resolution overlap; serial ops track |
+| `src/receivables/allocation.ts`, `payment-journal.ts` | 16 | lane 16 scoped aggregate guard |
+| `src/identity/device-service.ts`, session/device registry, device admin client | 16,17 | lane 16 transactional rotation; lane 17 error taxonomy dapat menyentuh transport/client yang sama |
 | `src/db/exact-money-operator-entrypoint.ts` | 11,14 | 11 pre-migration; 14 post-migration diagnostics |
 | drill adapter/runner/evidence/preflight/runbook | 14, sebagian 11/12 docs-ops | Appendix A byte-copy harus disinkronkan atomic dalam lane 14 |
 | permission registry / navigation / client API wiring | EX-WA,EX-CR,EX-FR, sebagian 09/10 | extraction lanes serial atau wiring dipisah eksplisit |
@@ -175,16 +189,16 @@ Tidak ada paralel implementation yang benar-benar aman di batch ini karena share
 
 Bila owner mengizinkan dua track:
 
-- Track core: `13`
-- Track ops: `12` bila `14` sudah selesai atau belum aktif; jika `14` sedang aktif, tunggu.
+- Track core: `13`, lalu `16` setelah CSV helper/output `13` tersedia.
+- Track ops: `15` dan `12` hanya bila `14` sudah selesai atau belum aktif; jika `14` sedang aktif, tunggu.
 
-`12` dan `13` disjoint secara implementation utama (`backup/*` versus validation/fraud/sales/accounting), sehingga ini adalah pasangan paralel paling aman setelah `10`. Dokumentasi ops tetap harus koordinasi nama file/section.
+`12`/`15` dan `13`/`16` sebagian besar disjoint secara implementation utama (`backup/*` versus validation/fraud/sales/accounting/identity), tetapi `16` tetap bergantung pada output `13` untuk completion CSV. Dokumentasi ops tetap harus koordinasi nama file/section.
 
 ### Batch D — ops observability
 
 `14` dapat ditarik lebih awal sebagai ops track setelah migration final dan setelah `07`, paralel dengan `08/09/10`, karena surface-nya drill/backup/operator evidence. Syarat:
 
-- tidak aktif bersamaan dengan `12`;
+- tidak aktif bersamaan dengan `12` atau `15`;
 - tidak menyentuh migration semantic/trust/precondition;
 - integrator memastikan perubahan runbook Appendix A/adapter byte-copy tidak bertabrakan dengan docs lane lain.
 
@@ -192,9 +206,9 @@ Jika memakai batch C/D paralel maksimal, pola yang aman adalah:
 
 ```text
 setelah 07:
-  core:  08 -> 09 -> 10 -> 13
-  ops:   14 -> (tunggu 10 selesai) -> 12
-join setelah 13+12+14
+  core:  08 -> 09 -> 10 -> 13 -> 16
+  ops:   14 -> 15 -> (tunggu 10 selesai) -> 12
+join setelah 16+12+14+15, lalu 17
 ```
 
 ### Batch E — extraction lanes dari unmerged audit
@@ -215,13 +229,13 @@ Urutan recommended:
 11
 -> production migration gate
 -> 01 -> 02 -> 04 -> 03 -> 05 -> 06 -> 07
--> 08 -> 09 -> 10 -> 13 -> 12 -> 14
+-> 08 -> 09 -> 10 -> 13 -> 15 -> 12 -> 14 -> 16 -> 17
 -> EX-WA prompt+implementation
 -> EX-CR prompt+implementation
 -> EX-FR prompt+implementation
 ```
 
-Catatan: `14` boleh dipindah sebelum `12` bila operator pain drill diagnostics lebih mendesak; jangan paralelkan keduanya.
+Catatan: `15` ditempatkan sebelum `12` karena residue plaintext sensitif dan pre-create guard bernilai risk-reduction tinggi; `12`/`14` yang belum dieksekusi wajib rebase pada outputnya. `14` boleh dipindah sebelum `12` bila operator pain drill diagnostics lebih mendesak; jangan paralelkan lane backup mana pun. `16` menunggu output `13` untuk completion penuh, dan `17` menunggu/integrasi `14` sebelum claim backup diagnostic end-to-end.
 
 ### Mode parallel owner-approved (maksimum aman)
 
@@ -230,9 +244,9 @@ Catatan: `14` boleh dipindah sebelum `12` bila operator pain drill diagnostics l
 -> production migration gate
 -> 01 -> 02 -> 04 -> 03 -> 05 -> 06 -> 07
 -> fork:
-   core: 08 -> 09 -> 10 -> 13
-   ops:  14 -> wait(10) -> 12
--> join
+   core: 08 -> 09 -> 10 -> 13 -> 16
+   ops:  14 -> 15 -> wait(10) -> 12
+-> join -> 17
 -> EX-WA
 -> EX-CR atau EX-FR serial sesuai prioritas owner
 -> lane extraction sisanya
@@ -274,42 +288,37 @@ Namun jangan menyatakan hard dependency absolut untuk semua finding: discount ap
 
 Urutan extraction audit asli menaruh cashier credit UI pertama karena nilai produk. Master plan tetap menghormati priority itu, tetapi menempatkan EX-WA lebih dulu sebagai quick security/privacy hardening yang kecil. Owner dapat menukar EX-CR/EX-FR sesuai prioritas; keduanya tetap setelah core correctness.
 
+### Temuan wave-5 yang belum punya lane implementation
+
+Overlap teknis dengan lane lama **tidak** dihitung sebagai coverage. Owner/integrator harus memilih eksplisit: amend lane yang ada, buat lane baru, atau accepted-risk tertulis.
+
+| Finding | Evidence | Status sequencing current |
+|---|---|---|
+| R19-01 clock rollback/business-date/audit ordering | `docs/reviews/adversarial-round19-2026-12.md` | belum ada lane; lane08 overlap business-date tetapi tidak menyelesaikan monotonic audit/evidence ordering |
+| R19-02 removable-media copy failure tidak teraudit | same | belum ada lane; lane15 overlap backup surface tetapi bukan copy-failure audit evidence |
+| R19-03 ESC/POS-like control bytes | same | belum ada lane; lane09 overlap input validation tetapi belum ada print-profile/control-byte decision |
+| R19-04 movement note 1 MB | same | belum ada lane; lane09 overlap boundary tetapi tidak menjadwalkan note/storage-growth fix ini |
+| R19-05 finite raksasa mencapai SQLite binding error | same | belum ada lane; perlu domain numeric-boundary decision, tidak cukup overlap implisit lane09/13 |
+| R5-01 same-actor recount opname variance non-zero | `docs/reviews/edge-case-findings-r5-2026-12.md` | belum ada lane; segregation-of-duties opname dan kemungkinan exception `same_actor_recount` memerlukan owner decision eksplisit |
+
+Temuan ini sengaja tidak dimasukkan ke execution order sebagai lane implementation karena belum ada prompt/owner decision. Jangan menganggap lane 15–17 menutupnya tanpa amendemen eksplisit.
+
+
 ## 10. Validasi ulang referensi `file:line`
 
-Metode validasi pada HEAD `8b3e52c2cdb80a75fe4bf5672e576d0363ed9afb`:
+Validasi machine current untuk seluruh 17 prompt dirangkum di `docs/reviews/lane-prompts-anchor-validation-2026-12.md` pada HEAD `50779a054c20a8a761c72d3e30633f7f14b08d7c`: 853 referensi diekstrak, 479 referensi `file:line`, 478 berada dalam rentang file, dan 1 out-of-range. Tidak ada bukti drift implementation pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`; drift anchor yang dikonfirmasi berada di test/browser-QA.
 
-1. Ekstrak seluruh pola literal `(src|scripts|tests|docs|ops|lane-prompts)/...:<line>` termasuk range dan comma range.
-2. Expand shorthand same-file seperti `` `:495-499` `` atau `` `:99+` `` yang mengikuti referensi file utama pada kalimat yang sama; shorthand tanpa `file:` dihitung sebagai referensi line karena executor akan membacanya sebagai anchor file terakhir.
-3. Cek file ada dan range berada dalam line count.
-4. Cocokkan anchor identifier/function/field dari prompt terhadap isi target ±2 lines.
-5. Untuk referensi tanpa anchor identifier eksplisit, lakukan corroboration token dan manual inspection pada kasus yang tidak ter-corroborate.
+Tiga kelompok koreksi yang harus dibawa saat prompt dieksekusi/direvisi:
 
-Hasil:
+| Prompt | Masalah | Correct/disposition anchor |
+|---|---|---|
+| `08-business-date-timezone.md` | `tests/browser-qa/run.ts:605-607` bergeser; sekarang blank/function boundary | gunakan sekitar `tests/browser-qa/run.ts:608-615` atau function anchor `piutangDueDaysForH7` |
+| `13-edge-adversarial-batch.md` | `tests/adversarial-round17-probe.test.ts:239-256` melampaui EOF | gunakan `tests/adversarial-round17-probe.test.ts:239-253` atau nama test/case |
+| `11-scale-cost-evidence-fix.md` | `src/lib/exact-money.ts` dan `src/db/runtime-schema-contract.ts` tidak ada sejak authoring | ganti dengan path nyata atau minta owner decision bila maksudnya modul baru |
 
-| Lane prompt | refs line-level (literal + same-file shorthand) | Status |
-|---|---:|---|
-| 01–07 | 0 | tidak ada referensi line-level literal untuk divalidasi |
-| 08 | 81 | 80 akurat; 1 stale semantic |
-| 09 | 46 | akurat di HEAD |
-| 10 | 50 | akurat di HEAD |
-| 11 | 16 | akurat di HEAD |
-| 12 | 0 | tidak ada referensi line-level literal untuk divalidasi |
-| 13 | 43 | 42 akurat; 1 range end stale/out-of-range |
-| 14 | 45 | akurat di HEAD |
-| **Total** | **281** | **279 akurat penuh, 2 perlu koreksi** |
+Lane 15–17 sudah masuk matrix validator dan tidak memiliki stale anchor terkonfirmasi; missing refs mereka adalah module/test/command planned atau future target yang diberi label eksplisit. Precondition lane 12 tentang lane 11 dikoreksi terpisah oleh lane docs-consistency-r4.
 
-Koreksi wajib saat lane dieksekusi/prompt direvisi:
-
-| Prompt | Referensi saat ini | Masalah di HEAD | Correct anchor |
-|---|---|---|---|
-| `08-business-date-timezone.md` line 212 | `tests/browser-qa/run.ts:605-607` | lines 605–607 blank; juxtaposition UTC/Jakarta bergeser | `tests/browser-qa/run.ts:608-617` (`piutangDueDaysForH7`) |
-| `13-edge-adversarial-batch.md` line 222 | `tests/adversarial-round17-probe.test.ts:239-256` | file hanya 253 lines; evidence test berakhir line 253 | `tests/adversarial-round17-probe.test.ts:239-253` |
-
-Catatan interpretasi:
-
-- Banyak prompt sendiri menyatakan line numbers adalah anchor investigasi dan harus diverifikasi ulang setelah merge. Temuan di atas membuktikan instruksi itu tetap perlu.
-- Tidak ada referensi 01–07/12 yang berbentuk `file:line`; mereka memakai file ownership dan baseline entry numbers, jadi validasi line-level tidak applicable.
-- Koreksi di atas didokumentasikan di master plan sesuai freeze; prompt lane tidak diubah dalam lane ini.
+Nomor baris prompt adalah anchor investigasi, bukan kontrak immutable. Implementer wajib re-check `git rev-parse HEAD` dan anchor sebelum implementation.
 
 ## 11. Gate eksekusi lintas-lane
 

@@ -49,7 +49,7 @@ function writeOut(op: string, value: unknown): void { writeJson(outPath(op), val
 function actor(): ActorContext {
   return {
     userId: `usr_capacity_${scale}`, username: `capacity-${scale}`, displayName: `Capacity Audit ${scale}`,
-    sessionId: `ses_capacity_${scale}`, deviceId: `dev_capacity_${scale}`, deviceType: 'backoffice', locationId: null,
+    sessionId: `ses_capacity_${scale}`, deviceId: `dev_capacity_${scale}`, deviceType: 'backoffice', locationId: 1,
     roles: ['owner'], isRemote: false, authVersion: 1, credentialKind: 'password',
   };
 }

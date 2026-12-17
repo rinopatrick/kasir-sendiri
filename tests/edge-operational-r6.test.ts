@@ -11,7 +11,7 @@ import { createEd25519Signer } from '../src/backup/signing.ts';
 import { applyMigrations, SCHEMA_VERSION, type TypeScriptMigrationStep } from '../src/db/schema.ts';
 import { hashPassword } from '../src/identity/credentials.ts';
 import { revokeDevice } from '../src/identity/device-service.ts';
-import { loginWithPassword, logout, resolveSession } from '../src/identity/session-service.ts';
+import { loginWithPassword, logout, resolveSession, rotateSessionForCredentialChange } from '../src/identity/session-service.ts';
 import { defaultFraudPolicyInput, validateFraudPolicyRules } from '../src/fraud/policy.ts';
 import { runFraudScan } from '../src/fraud/scanner.ts';
 import { buildWhatsAppDeepLink, renderCustomerReminderMessage } from '../src/receivable-reminders/whatsapp.ts';
@@ -132,6 +132,41 @@ function createFutureProtectedFixture() {
   });
   return { db, owner, dir, catalogPath, signer, backup, futureSchemaVersion };
 }
+
+test('credential rotation on one concurrent device revokes the same-user session on the other device', () => {
+  const { db, password, secrets } = seedPasswordLoginFixture();
+  try {
+    const first = loginWithPassword(db, { username: 'r6shared', password, deviceSecret: secrets.first });
+    const second = loginWithPassword(db, { username: 'r6shared', password, deviceSecret: secrets.second });
+    assert.equal(countRows(db, "SELECT COUNT(*) AS count FROM auth_sessions WHERE user_id='r6-shared-user' AND revoked_at IS NULL"), 2);
+
+    db.exec('BEGIN IMMEDIATE');
+    let replacement: ReturnType<typeof rotateSessionForCredentialChange>;
+    try {
+      replacement = rotateSessionForCredentialChange(db, first.sessionId);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+
+    assert.notEqual(replacement.sessionId, first.sessionId);
+    assert.equal(replacement.deviceId, 'r6-first-device');
+    assert.equal(Number((db.prepare("SELECT auth_version FROM auth_users WHERE id='r6-shared-user'").get() as { auth_version: number }).auth_version), 2);
+    assert.equal(resolveSession(db, replacement.sessionToken, secrets.first).deviceId, 'r6-first-device');
+    assert.throws(() => resolveSession(db, first.sessionToken, secrets.first), /invalid session/);
+    assert.throws(() => resolveSession(db, second.sessionToken, secrets.second), /invalid session/);
+    const reasons = db.prepare('SELECT id, revocation_reason FROM auth_sessions WHERE id IN (?, ?) ORDER BY id').all(first.sessionId, second.sessionId) as Array<{ id: string; revocation_reason: string }>;
+    assert.deepEqual(reasons.map((row) => row.revocation_reason), ['credential_changed', 'credential_changed']);
+    assert.equal(countRows(db, "SELECT COUNT(*) AS count FROM auth_sessions WHERE user_id='r6-shared-user' AND revoked_at IS NULL"), 1);
+
+    logout(db, replacement.sessionId);
+    assert.throws(() => resolveSession(db, replacement.sessionToken, secrets.first), /invalid session/);
+    assert.equal(countRows(db, "SELECT COUNT(*) AS count FROM auth_sessions WHERE user_id='r6-shared-user' AND revoked_at IS NULL"), 0);
+  } finally {
+    db.close();
+  }
+});
 
 test('forward-compatibility boundary: an authenticated backup from a newer schema fails before scratch restore exposure', (t) => {
   const fixture = createFutureProtectedFixture();

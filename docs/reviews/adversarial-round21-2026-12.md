@@ -2,7 +2,7 @@
 
 Tanggal: 2026-12  
 Lane: `x/audit-adversarial-probe-r21`  
-Base saat probe: `origin/main` `671ff32`  
+Base saat probe: `origin/main` `671ff32`; lane kemudian mengintegrasikan update docs-only `origin/main` `5fc2a60` sebelum verifikasi final
 Freeze: dipatuhi. Tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 
 ## Status eksekusi

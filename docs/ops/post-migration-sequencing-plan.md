@@ -83,7 +83,7 @@ flowchart TD
   EM6S --> ARC[WS-03 archive-cutoff copy-forward]
   ARC --> REH[WS-04 rehearsal-at-scale copy produksi]
   REH --> RUNBOOK[WS-05 final runbook + owner sign-off]
-  RUNBOOK --> MIG["Batch M production exact-money migration selesai<br/>schema 905 + EM10 retired + backup final"]
+  RUNBOOK --> MIG["Batch M production exact-money migration selesai<br/>schema/version final sesuai R2 + EM10 retired + backup final"]
   MIG --> L01[01 payment drawer]
   MIG --> L02[02 movement posting]
   MIG --> L05[05 receivable reminders]
@@ -191,7 +191,7 @@ Batch 0 bukan lagi `11` sendirian. Urutan implementation conservatif mengikuti `
 
 ### Batch M — migration production
 
-Bukan lane implementation repo. Batch M hanya boleh mulai setelah seluruh Batch 0/WS-01–WS-05 selesai dan owner GO tertulis ada. End-state yang masih harus dibuktikan sebelum lane post-migration dibuka: schema `905`, EM-10 retired, smoke pass, backup protected final diverifikasi, freeze implementation dibuka sesuai scope lane.
+Bukan lane implementation repo. Batch M hanya boleh mulai setelah seluruh Batch 0/WS-01–WS-05 selesai dan owner GO tertulis ada. End-state yang masih harus dibuktikan sebelum lane post-migration dibuka: schema/version final yang disetujui program R2 (current baseline lama memakai `905`, tetapi archive-cutoff dapat membutuhkan additive genesis/baseline schema decision), EM-10 retired atau superseded oleh final migration authority yang owner-approved, smoke pass, backup protected final diverifikasi, freeze implementation dibuka sesuai scope lane.
 
 ### Batch A — exact-only/static debt, strict serial
 
@@ -297,7 +297,7 @@ Mode ini menghemat waktu tanpa overlap implementation utama **setelah Batch M**.
 | EM6 streaming redesign | dimasukkan sebagai WS-02 P0 walaupun bukan lane 01–17 | setelah WS-01, sebelum archive integration dan Batch M |
 | Archive-cutoff | naik dari desain kontingensi menjadi WS-03 implementation pre-migration | sebelum WS-04 rehearsal final |
 | Rehearsal-at-scale copy produksi | menjadi WS-04 final gate | sebelum WS-05 runbook final, owner GO, dan Batch M |
-| `01`–`07` | tidak berubah ordering internal; start tertunda | hanya setelah Batch M benar-benar selesai |
+| `01`–`07` | tidak berubah ordering internal; start tertunda; scope lane 06/07 wajib direanchor bila final schema authority berubah karena archive-cutoff | hanya setelah Batch M benar-benar selesai |
 | `08`–`10`, `13`, `16`, `17` | tidak ditarik lebih awal | ordering lama setelah batch exact-only/static-debt |
 | `12`/`15` | tidak dipromosikan formal oleh R2, tetapi copy hygiene selama WS-04 wajib secara operasional | tetap post-migration kecuali owner membuat keputusan reprioritas terpisah |
 | `14` | tidak dipromosikan formal; instrumentation migration menjadi bagian WS-02–WS-04 | tetap post-migration closeout/diagnostics |

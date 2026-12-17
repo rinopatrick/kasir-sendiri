@@ -283,6 +283,7 @@ Implementasikan:
 - immutable delta copy;
 - selection-aware validation `selectedSourceRows == stagingRows == rebuildRows`;
 - referential closure ke exact DB atau explicit archive reference;
+- evidence schedule yang dipisah antara pre-window online validation dan short-freeze closeout; jangan memaksa struktur T+10→T+68 monolitik lama, tetapi quiet floor/evidence slice yang masih diperlukan harus ditempatkan eksplisit dan diukur;
 - rollback/quarantine procedure untuk writes pasca-cutover.
 
 Exit gate: copy-forward dapat diulang pada fixture multi-tahun dan copy produksi dengan mismatch zero atau semua mismatch fail-closed terjelaskan.
@@ -479,6 +480,8 @@ Track kedua boleh menghasilkan dokumen, fixture, oracle, dan measurement, tetapi
 
 Kesimpulan ordering: **tidak ada lane post-migration yang menjadi lebih awal secara formal**. Yang berubah adalah gate sebelum Batch M menjadi jauh lebih ketat dan explicit.
 
+Schema caveat penting: dokumen lama memakai `user_version=905` sebagai end-state migration. Angka itu adalah baseline current chain, bukan invariant program R2. Bila implementasi archive-cutoff membutuhkan genesis/baseline schema additive atau version baru, owner harus menyetujui schema decision itu eksplisit; lane 06/07 dan semua prompt post-migration kemudian wajib direanchor terhadap final schema authority, tanpa mengubah ordering relatifnya secara diam-diam.
+
 ## 9. Gate resmi menuju production migration
 
 Production migration hanya boleh dijadwalkan setelah semua gate berikut hijau:
@@ -502,7 +505,7 @@ Jika satu gate gagal, default program adalah **NO-GO**, bukan menurunkan thresho
 4. **Archive access:** siapa boleh query archive, latency yang dapat diterima, retention, dan restore drill cadence.
 5. **Crossing reports:** apakah full federated reporting wajib sebelum cutover — rekomendasi program: ya.
 6. **Copy produksi:** lokasi, encryption, access list, witness, retention, dan destruction evidence.
-7. **Maintenance window:** batas freeze/closeout yang dapat diterima dan margin minimal.
+7. **Maintenance window dan evidence schedule:** batas freeze/closeout yang dapat diterima, margin minimal, serta pembagian evidence pre-window versus closeout yang menggantikan asumsi window monolitik lama.
 8. **Rollback:** policy restore-only, quarantine/replay writes pasca-cutover, serta owner witness.
 9. **Fallback full migration:** apakah full/chunked conversion tetap dipertahankan sebagai alternatif bila suatu hari terbukti masuk window.
 10. **No-GO authority:** siapa yang boleh membatalkan window dan pada evidence apa.

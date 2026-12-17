@@ -1,5 +1,8 @@
 # Adversarial Probe Round 18 — 2026-12
 
+> **Catatan test-count:** exact count pada dokumen ini adalah **lane-time evidence** pada merge order/HEAD saat lane berjalan, bukan invariant current. Gate current adalah `npm run verify` exit 0 dan `fail 0`.
+
+
 ## Status dan cakupan
 
 Round 18 melanjutkan `adversarial-round16-2026-12.md` dan `adversarial-round17-2026-12.md` dengan enam vektor baru: race fraud disposition antar-reviewer, overflow agregat alokasi pembayaran piutang, timing rotasi device-secret terhadap session fixation, Unicode BOM confusion pada export CSV, print/report injection melalui product name HTML/CSS, dan collision idempotency key lintas endpoint.

@@ -1,5 +1,8 @@
 # Owner packet evidence update — 2026-12
 
+> **Catatan test-count:** exact count pada dokumen ini adalah **lane-time evidence** pada merge order/HEAD saat lane berjalan, bukan invariant current. Gate current adalah `npm run verify` exit 0 dan `fail 0`.
+
+
 **Lane:** `docs-owner-packet-evidence-r2`  
 **Scope:** dokumentasi saja. Implementation surface (`src/`, `scripts/`, `package.json`, `package-lock.json`) tidak diubah.
 

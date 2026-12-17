@@ -1,5 +1,8 @@
 # Adversarial probe round 19 — 2026-12
 
+> **Catatan test-count:** exact count pada dokumen ini adalah **lane-time evidence** pada merge order/HEAD saat lane berjalan, bukan invariant current. Gate current adalah `npm run verify` exit 0 dan `fail 0`.
+
+
 ## Status dan cakupan
 
 Lane: `audit-adversarial-probe-r19`. Implementation freeze dihormati: tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`; bug implementation hanya didokumentasikan.

@@ -43,6 +43,7 @@ const clientDist = join(artifactRoot, 'client-dist');
 const fixtureDb = join(artifactRoot, 'fixture.db');
 const backupRoot = join(artifactRoot, 'backups');
 const backupCatalogRoot = join(artifactRoot, 'backup-catalog');
+const backupOwnerRecoveryKeyFile = join(artifactRoot, 'backup-key-custody', 'owner-recovery-private-key.pem');
 const events: QaEvent[] = [];
 const surfaces: SurfaceResult[] = [];
 const failures: string[] = [];
@@ -113,6 +114,7 @@ function startApi(apiPort: number, generation: number): ApiFixture {
       ...process.env,
       KASIR_DB: fixtureDb,
       KASIR_BACKUP_ROOT: backupRoot,
+      KASIR_BACKUP_RECOVERY_KEY_FILE: backupOwnerRecoveryKeyFile,
       PORT: String(apiPort),
       KASIR_HOST: '127.0.0.1',
     },
@@ -206,6 +208,7 @@ function provisionBackupFixture(): void {
       publicKeyEncoding: { type: 'spki', format: 'pem' },
       privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
     });
+    writeFileSync(backupOwnerRecoveryKeyFile, recoveryKeys.privateKey, { mode: 0o600 });
     registerBackupPublicKey(db, actor, {
       keyKind: 'recovery',
       publicKeyPem: recoveryKeys.publicKey,
@@ -1146,6 +1149,57 @@ async function captureSurface(page: Page, input: SmokeCaptureSpec): Promise<void
   if (focusVisible === false) fail(`${input.name}/${input.viewport}: keyboard focus has no visible outline or shadow`);
 }
 
+function fixtureBusinessCounts(): Record<string, number> {
+  const db = new DatabaseSync(fixtureDb, { readOnly: true });
+  try {
+    const counts: Record<string, number> = {};
+    for (const table of ['sale_documents', 'movements', 'payment_allocations', 'cash_sessions']) {
+      counts[table] = Number((db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count);
+    }
+    return counts;
+  } finally {
+    db.close();
+  }
+}
+
+async function captureBackupRestoreEdgeEvidence(page: Page): Promise<void> {
+  log('capturing backup/restore protected-v2 browser edge evidence');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.evaluate(() => { window.location.hash = '#/admin/backup'; });
+  await page.getByText('Restore produksi belum aktif', { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 10000 });
+  await settle(page);
+
+  const copyInput = page.getByLabel('Folder tujuan salinan lokal').first();
+  const copyButton = page.getByRole('button', { name: 'Buat salinan lokal', exact: true }).first();
+  if (!(await copyInput.isDisabled())) fail('protected v2 backup copy input must be disabled in the browser');
+  if (!(await copyButton.isDisabled())) fail('protected v2 backup copy submit must be disabled in the browser');
+  await page.getByText('Salinan plaintext lokal tidak tersedia untuk backup protected v2', { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 10000 });
+  const productionRestoreControls = await page.locator('button, a').filter({ hasText: /restore produksi|aktivasi restore/i }).count();
+  if (productionRestoreControls !== 0) fail(`browser exposes ${productionRestoreControls} production restore control(s)`);
+
+  const beforeCounts = fixtureBusinessCounts();
+  const drillButton = page.getByRole('button', { name: 'Uji restore file non-produksi', exact: true }).first();
+  await drillButton.click();
+  await page.getByText('Uji restore file non-produksi lulus.', { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 30000 });
+  await page.getByText('Tidak ada data produksi yang diganti.', { exact: false }).filter({ visible: true }).first().waitFor({ state: 'visible', timeout: 10000 });
+  const failureVisible = await page.getByText('Uji restore file non-produksi gagal', { exact: false }).filter({ visible: true }).first().isVisible().catch(() => false);
+  if (failureVisible) fail('backup drill passed backend-side but browser rendered the failure outcome');
+  const afterCounts = fixtureBusinessCounts();
+  if (JSON.stringify(afterCounts) !== JSON.stringify(beforeCounts)) {
+    fail(`restore drill mutated production business tables: before=${JSON.stringify(beforeCounts)} after=${JSON.stringify(afterCounts)}`);
+  }
+  await captureNamedSurface(page, {
+    name: 'backup-restore-edge-drill-pass',
+    viewport: 'desktop',
+    visibleText: [
+      'Restore produksi belum aktif',
+      'Salinan plaintext lokal tidak tersedia untuk backup protected v2',
+      'Uji restore file non-produksi lulus.',
+      'Tidak ada data produksi yang diganti.',
+    ],
+  });
+}
+
 async function captureAccessibilityRegressionEvidence(page: Page): Promise<void> {
   log('capturing accessibility regression evidence');
   const evidence = accessibilityEvidence;
@@ -1667,6 +1721,7 @@ async function main(): Promise<void> {
     log(`capturing ${captures.length} deterministic surface/viewport smoke states`);
     for (const capture of captures) await captureSurface(page, capture);
 
+    await captureBackupRestoreEdgeEvidence(page);
     await captureAccessibilityRegressionEvidence(page);
     await captureCartDraftRecoveryEvidence(page);
 

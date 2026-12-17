@@ -117,10 +117,10 @@ def fit_all(xs, ys):
             result['models']['power_law_loglog'] = fit_power(xs, ys, TARGET_SALES)
     return result
 
-def metric_points(metric):
+def metric_points(metric, protected=False):
     xs, ys, statuses, dbbytes = [], [], [], []
     for scale in PRIMARY_SCALES:
-        if metric.startswith('protected_'):
+        if protected:
             doc = load_json(os.path.join(ROOT, f'scale-{scale}-protected-backup.json'))
             row = step_map(doc).get(metric)
         else:
@@ -153,7 +153,7 @@ def main():
     metrics = {}
     for key, label in METRICS.items():
         internal = INTERNAL_NAMES.get(key, key)
-        xs, ys, statuses, dbbytes = metric_points(internal)
+        xs, ys, statuses, dbbytes = metric_points(internal, protected=key.startswith('protected_backup_'))
         fitted = fit_all(xs, ys) if len(xs) >= 2 else {'points': [{'sales': x, 'durationMs': y, 'minutes': y/60000} for x, y in zip(xs, ys)], 'models': {}}
         fitted['label'] = label
         fitted['stepStatuses'] = statuses

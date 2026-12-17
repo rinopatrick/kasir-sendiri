@@ -5,7 +5,7 @@
 1. memutuskan enam hal D1–D6 dari `docs/ops/owner-decision-packet-2026-12.md`,
 2. menyiapkan USB dan kunci dengan aman,
 3. berlatih mematikan/menghidupkan perangkat,
-4. memilih waktu migrasi 60–90 menit, dan
+4. memilih jalur evidence/risiko D2 terlebih dahulu, lalu menurunkan jadwal window dari keputusan tertulis itu, dan
 5. mengawasi pekerjaan pada hari-H.
 
 Dokumen ini **bukan** pengganti `docs/ops/exact-money-production-migration-runbook.md` dan **bukan** otorisasi otomatis.
@@ -61,11 +61,11 @@ Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sam
 | Keputusan | Bahasa sederhana | Pilihan owner |
 |---|---|---|
 | D1 — trust boundary | Database dan bukti digital berada pada satu mesin. Bila penyerang menguasai mesin dan key owner sekaligus, bukti tidak bisa dipercaya. | **A** terima sisa risiko dengan penjagaan key owner yang ketat dan kontrol fisik, atau **B** investasi external anchoring. Rekomendasi agent di decision packet: A untuk toko tunggal bila key custody benar-benar offline; lihat nuansa DPAPI host pada bagian D3 sebelum menandatangani. |
-| D2 — window migration | Migrasi hanya boleh dilakukan saat database tidak sedang ditulis. Pemeriksaan lima evidence slice memakai waktu minimal sekitar 10 menit. Backup, drill, perbaikan masalah, backup final, dan smoke test masih di luar waktu itu. | Jadwalkan **minimal 60 menit**, lebih aman **90 menit**, saat toko tutup atau tidak menerima transaksi. |
+| D2 — window migration | Realistic rehearsal 3k terukur **11m31.963s** (mendekati 11,5 menit), tetapi itu bukan janji production-scale. Strict-linear sensitivity untuk 100k memberi contingency **84,075 menit** dengan completion sekitar **T+94,075**; window 90 menit tidak evidence-backed untuk target mendekati 100k tanpa rehearsal production-scale atau accepted-risk tertulis. | Pilih tertulis **A** production-scale rehearsal dulu atau **B** accepted-risk tertulis sebelum mengisi jadwal/durasi apa pun. Durasi window hanya turunan dari keputusan D2 tersebut. Jangan memotong window di bawah 60 menit karena quiet floor, backup awal/akhir, verifikasi, business smoke, dan restore contingency berada di luar chain internal. |
 | D3 — signing key custody | Signing key Ed25519 adalah tanda tangan digital owner atas evidence migration. Ia berbeda dari recovery key backup. | Tentukan media, pemegang, lokasi, jadwal rotasi, dan langkah bila key hilang/dicuri. |
 | D4 — WhatsApp piutang | Pada HEAD, tombol **WhatsApp** di menu **Piutang** membuka tautan `wa.me`. Staf tetap menekan kirim manual di aplikasi WhatsApp. | **A** lanjut manual tanpa biaya, atau **B** evaluasi Meta WhatsApp Business API berbayar. Rekomendasi agent: A dulu. |
 | D5 — POS draft recovery | Draft POS dilindungi integrity/scope dan dibersihkan saat logout/abandon. Tetapi same-origin JavaScript berbahaya tetap dapat membaca `localStorage`. Artinya, draft belum aman dari serangan browser yang sudah berada di asal aplikasi yang sama. | Terima sisa risiko secara tertulis atau tolak fitur draft-recovery. Detail ada di `docs/decisions/0023-pos-cart-draft-recovery-scoping.md`. |
-| D6 — USB rotation + drill fisik | Backup protected sudah punya jalur software. Tetapi copy USB, lokasi penyimpanan, UPS, dan mesin nyata hanya bisa dibuktikan lewat latihan fisik. | Tetapkan penanggung jawab dan jadwal. Drill fisik harus PASS sebelum window produksi. |
+| D6 — USB rotation + drill fisik + orphan-backup reconciliation | Backup protected sudah punya jalur software. Tetapi copy USB, lokasi penyimpanan, UPS, mesin nyata, dan cleanup residue backup yang terinterupsi hanya bisa dibuktikan/diputus lewat latihan fisik dan prosedur owner-approved. Validasi power-loss software menyisakan deviasi orphan plaintext backup dan late-stage kill window yang belum terbukti. | Tetapkan penanggung jawab dan jadwal rotasi/drill, plus penanggung jawab pemeriksaan, karantina, rekonsiliasi, dan penghapusan orphan plaintext backup. Drill fisik harus PASS sebelum window produksi. |
 
 ## 2. Checklist pembelian dan custody USB
 
@@ -154,10 +154,30 @@ Catatan owner: `________________________________________________`
 
 ### D2 — Maintenance window
 
+**Isi bagian ini hanya setelah jalur D2 pada `docs/ops/owner-decision-packet-2026-12.md` dipilih tertulis.** Durasi dan jam di bawah adalah konsekuensi dari keputusan itu, bukan rekomendasi menit yang berdiri sendiri.
+
+Evidence timing yang wajib dibaca owner/operator sebelum memilih:
+
+- realistic rehearsal 3k terukur **11m31.963s** (mendekati 11,5 menit) pada 3.000 sales; ini bukan janji durasi untuk production-scale 100k sales;
+- strict-linear sensitivity untuk 100k memberi contingency **84,075 menit**; karena contingency dimulai sekitar T+10, completion jatuh sekitar **T+94,075** dan tidak muat dalam hard gate T+68 maupun window 90 menit;
+- untuk owner target mendekati 100k sales, window 90 menit **tidak evidence-backed** tanpa rehearsal production-scale atau measurement tambahan;
+- jangan memotong window di bawah 60 menit karena quiet floor, backup awal, verifikasi, input/drill, protected backup akhir, business smoke, dan restore contingency berada di luar angka chain internal.
+
+Pilihan jalur D2 yang sudah ditandatangani di decision packet:
+
+- [ ] **A — Production-scale rehearsal dulu.** Window produksi hanya dijadwalkan setelah rehearsal pada dataset mendekati skala nyata dan hardware kelas produksi selesai, dengan hasil ukur chain, backup final, smoke, dan restore path dicatat sebagai evidence.
+- [ ] **B — Accepted-risk tertulis tanpa rehearsal production-scale.** Owner menandatangani secara eksplisit bahwa window yang dipilih belum evidence-backed untuk skala 100k, dan abort/incident criteria tidak boleh dilonggarkan.
+
+Keputusan jalur D2: `A / B`  
+Decision reference untuk jalur D2: `________________________________`  
+Tanggal evidence rehearsal production-scale (wajib bila memilih A): `________________________________`  
+Ringkasan hasil rehearsal/accepted risk yang menjadi dasar durasi: `________________________________________________`
+
 Hari/tanggal lokal: `________________________________`  
 Jam mulai lokal: `________________________________`  
 Jam selesai lokal: `________________________________`  
-Durasi yang disediakan: `[ ] 60 menit  [ ] 75 menit  [ ] 90 menit  [ ] lainnya: ______`  
+Durasi yang disediakan sebagai turunan keputusan D2: `________ menit`  
+Dasar perhitungan durasi: `[ ] hasil rehearsal production-scale  [ ] accepted-risk tertulis  [ ] lainnya: ______`  
 `windowId`: `MW-________________________`  
 `windowStartedAt` UTC ISO-8601: `________________________`  
 `windowEndsAt` UTC ISO-8601: `________________________`  
@@ -166,7 +186,7 @@ Owner actor user id: `________________________________`
 Approver/witness (`--approved-by`, harus `auth_users.id` owner aktif, bukan display name): `________________________________`  
 Nama saksi manusia yang hadir fisik: `________________________________`  
 Operator teknis: `________________________________`  
-Catatan validitas window: maksimum 24 jam; window ini direncanakan 60–90 menit.  
+Catatan validitas window: maksimum 24 jam; durasi aktual harus diturunkan dari keputusan D2 di atas, bukan dari preset menit playbook.  
 Mesin POS target/model CPU-RAM-disk: `________________________________`  
 Bukti perbandingan dengan hardware rehearsal: `________________________________`
 
@@ -177,7 +197,9 @@ Saya menyetujui:
 - [ ] POS server, sinkronisasi, restore job, backup writer, dan SQLite writer lain dihentikan sebelum evidence pertama.
 - [ ] Evidence artifact tidak boleh dipakai ulang di luar window ini.
 - [ ] Restore/continuity contingency tetap tersedia selama window.
+- [ ] Saya membaca/menggunakan `docs/ops/migration-window-minute-by-minute.md` sebagai kontrol abort/reschedule: T+68 adalah latest hard gate untuk chain completion, delay start chain adalah keputusan abort/reschedule, quiet floor tidak boleh dikompresi, dan tidak ada mutation baru setelah T+60 kecuali chain masih berada dalam satu lane sah yang diyakini selesai sebelum T+68.
 - [ ] Window dibatalkan bila writer masih aktif, drill gagal, artifact mismatch, invariant violation, listrik/UPS tidak stabil, atau waktu tersisa tidak cukup.
+- [ ] Untuk target mendekati 100k sales, saya tidak memperlakukan window 90 menit sebagai bukti kesiapan; bila contingency strict-linear muncul, operator menghentikan forward progress sesuai runbook/minute-by-minute alih-alih memaksakan selesai.
 
 ### D3 — Signing key custody
 
@@ -237,13 +259,19 @@ Tanggal power-loss hardware drill yang PASS: `________________________________`
 Mesin/label POS yang dipakai drill: `________________________________`  
 Model UPS: `________________________________`  
 Umur baterai UPS (bulan): `________________________________`  
-Saksi drill: `________________________________`
+Saksi drill: `________________________________`  
+Penanggung jawab pemeriksaan backup interruption/orphan plaintext: `________________________________`  
+Penanggung jawab karantina/rekonsiliasi/penghapusan orphan plaintext: `________________________________`  
+Owner decision reference untuk cleanup/reconciliation orphan: `________________________________`  
+Tanggal pemeriksaan/rekonsiliasi orphan terakhir: `________________________________`
 
 Saya menyetujui:
 
 - [ ] USB-A dan USB-B diperbarui setiap hari setelah backup verify PASS dan tidak bermalam di lokasi yang sama.
 - [ ] Rotasi tambahan dilakukan sebelum migration window.
 - [ ] Drill fisik harus PASS dengan evidence jujur sebelum production migration.
+- [ ] Saya memahami validasi power-loss software menyisakan dua deviasi: orphan plaintext backup dapat tertinggal tanpa inventory/catalog/custody context, dan late-stage kill window belum terbukti.
+- [ ] Setelah backup interruption/crash, backup root tidak dianggap bersih sebelum penanggung jawab yang saya tunjuk memeriksa, mengkarantina, merekonsiliasi, dan bila memang diputuskan menghapus orphan plaintext melalui prosedur owner-approved dengan evidence tertulis.
 - [ ] Saya memahami HEAD belum menyediakan prosedur owner-supported untuk restore produksi di mesin cadangan kosong; saya tidak mengklaim disaster recovery mesin cadangan siap tanpa lane validasi terpisah.
 
 ### Tanda tangan
@@ -260,17 +288,20 @@ Operator teknis nama lengkap: `________________________________`
 Tanda tangan operator: `________________________________`  
 Tanggal/jam: `________________________________`
 
-## 4. Cara menjadwalkan window 60–90 menit
+## 4. Cara menjadwalkan window setelah keputusan D2
 
+- [ ] Pastikan jalur D2 sudah dipilih tertulis terlebih dahulu: production-scale rehearsal dulu **atau** accepted-risk tertulis. Jangan mengisi durasi/jam sebagai rekomendasi independen.
 - [ ] Pilih malam atau hari quiet saat toko benar-benar tutup. Jangan memilih jam yang masih mungkin ada transaksi, update OS, restore job, atau backup writer lain.
-- [ ] Alokasikan **90 menit** bila ini pertama kali dilakukan. Batas minimum adalah **60 menit**; jangan memotong di bawah itu.
-- [ ] Ingat bahwa quiet-writer observation floor saja total sekitar 10 menit untuk lima evidence slice. Backup awal, verifikasi, input EM-8, drill, perbaikan masalah, backup final, dan smoke test berada di luar floor tersebut.
+- [ ] Turunkan durasi dari evidence keputusan D2. Realistic 3k yang terukur sekitar 11,5 menit hanya data skala rehearsal; strict-linear contingency 100k adalah 84,075 menit dengan completion sekitar T+94,075 dan tidak muat dalam window 90 menit.
+- [ ] Batas minimum tetap **60 menit** karena quiet-writer observation floor, backup awal, verifikasi, input EM-8, drill, backup final, business smoke, dan restore contingency berada di luar chain internal. Batas minimum ini bukan bukti bahwa window pendek cukup untuk 100k.
 - [ ] Tentukan satu owner actor, satu operator teknis, satu witness/approver, dan satu orang yang mengamankan media fisik. Satu orang boleh merangkap hanya bila identitas `--approved-by` tetap valid sebagai owner aktif sesuai runbook.
 - [ ] Pastikan owner yang menjadi actor sudah login pada device aktif sebelum window; migration memerlukan session/device aktif.
 - [ ] Siapkan UPS terisi, mesin POS nyata, USB custody, buku log, pena, jam yang benar, dan akses fisik ke stopkontak/input UPS.
 - [ ] Tulis abort criteria di lembar keputusan sebelum mulai. Waktu tidak cukup adalah alasan sah untuk membatalkan, bukan alasan untuk mempercepat secara berbahaya.
+- [ ] Pakai checkpoint abort/reschedule dari `docs/ops/migration-window-minute-by-minute.md`: T+68 adalah latest hard gate chain completion; delay start chain adalah keputusan abort/reschedule, bukan slack otomatis; quiet floor tidak boleh dikompresi; tidak ada mutation baru setelah T+60 kecuali chain masih berada dalam satu lane sah yang diyakini selesai sebelum T+68; backup/smoke FAIL berarti traffic POS tetap tertutup.
+- [ ] `docs/ops/migration-window-minute-by-minute.md` saat ini adalah rencana kontrol untuk window 90 menit. Bila keputusan D2 menghasilkan durasi lain, STOP dan minta rencana menit-per-menit yang direvisi/disetujui; jangan mengubah checkpoint sendiri.
 - [ ] Jangan memakai timestamp masa lalu/masa depan untuk mengelabui validator. Evidence harus benar-benar terjadi setelah `windowStartedAt` dan sebelum `windowEndsAt`.
-- [ ] Bila dataset produksi lebih besar dari dataset rehearsal, hardware lebih lemah, atau operator ragu, pilih 90 menit atau jadwalkan ulang dengan margin lebih besar berdasarkan evidence teknis; 60–90 menit adalah rekomendasi bounded untuk konteks decision packet, bukan janji SLA universal.
+- [ ] Bila dataset produksi lebih besar dari dataset rehearsal, hardware lebih lemah, atau operator ragu, jangan “menambah menit” berdasarkan intuisi. Jadwalkan ulang berdasarkan production-scale rehearsal atau minta owner memperbarui accepted-risk tertulis.
 
 Pola penggunaan window yang lebih aman: awal untuk freeze/preflight/custody, inti window tanpa interupsi untuk evidence dan migration, akhir untuk backup final/smoke/rotasi USB, dan sisa waktu sebagai buffer. Jangan mengisi seluruh window tanpa buffer perbaikan masalah.
 
@@ -504,6 +535,8 @@ Referensi berikut dicek ada pada HEAD saat dokumen ini dibuat:
 
 - `docs/ops/owner-decision-packet-2026-12.md`
 - `docs/ops/exact-money-production-migration-runbook.md`
+- `docs/ops/migration-window-minute-by-minute.md`
+- `ops/migration-timing-analysis-2026-12/README.md`
 - `docs/ops/backup-operations-runbook.md`
 - `docs/ops/piutang-operations-runbook.md`
 - `docs/runbooks/backup-key-custody.md`

@@ -1,0 +1,279 @@
+{
+  "generatedAt": "2026-12-17T12:06:11.619Z",
+  "node": "v26.12.1",
+  "platform": "win32",
+  "probe": "adversarial-round21 archive-cutoff executable evidence",
+  "boundaryManipulation": {
+    "cutoff": "2026-02-01T00:00:00.000Z",
+    "preCopyHighwaterId": 1,
+    "rows": [
+      {
+        "id": 1,
+        "type": "purchase",
+        "qty": 10,
+        "createdAt": "2026-01-10T10:00:00.000Z",
+        "unitCost": 8000
+      },
+      {
+        "id": 2,
+        "type": "sale",
+        "qty": -4,
+        "createdAt": "2026-01-31T23:59:59.000Z",
+        "unitCost": 8000
+      },
+      {
+        "id": 3,
+        "type": "sale",
+        "qty": -2,
+        "createdAt": "2026-02-03T10:00:00.000Z",
+        "unitCost": 8000
+      }
+    ],
+    "immutableTriggers": {
+      "updateBlocked": true,
+      "deleteBlocked": true
+    },
+    "malformedTimestampInserts": [
+      {
+        "label": "nonIsoText",
+        "createdAt": "not-a-date",
+        "accepted": true
+      },
+      {
+        "label": "farFuture",
+        "createdAt": "9999-12-31T23:59:59.000Z",
+        "accepted": true
+      },
+      {
+        "label": "unixEpoch",
+        "createdAt": "1970-01-01T00:00:00.000Z",
+        "accepted": true
+      }
+    ],
+    "oracleFinalQty": 4,
+    "freezeBaselineQty": 6,
+    "copiedPostCutoffQty": -2,
+    "interpretations": {
+      "timestampOnlyFreezeBaseline": {
+        "finalQty": 4,
+        "equalsOracle": true,
+        "hiddenTransactionalDetailQty": -4,
+        "note": "aggregate accidentally matches, but the backdated sale is compressed into opening baseline rather than migrated as a transaction"
+      },
+      "idDeltaPlusTimestampBaseline": {
+        "finalQty": 0,
+        "equalsOracle": false,
+        "deltaVsOracle": -4,
+        "note": "the backdated row is inside both the baseline and the id-highwater delta"
+      },
+      "lowWatermarkBaselinePlusTimestampDelta": {
+        "finalQty": 8,
+        "equalsOracle": false,
+        "deltaVsOracle": 4,
+        "note": "the backdated row inserted after the low watermark is in neither baseline nor timestamp-selected exact delta"
+      }
+    }
+  },
+  "openingBaselineForgery": {
+    "sequence": [
+      "purchase 10 @ 8000 through production postPurchase",
+      "positive adjust 10 @ 20000 through production postAdjust",
+      "negative adjust 10 through production postAdjust, which prices removal at then-current moving average"
+    ],
+    "before": {
+      "rows": 1,
+      "stockQty": 10,
+      "costedQty": 10,
+      "costSum": 80000,
+      "movingAverageCost": 8000
+    },
+    "after": {
+      "rows": 3,
+      "stockQty": 10,
+      "costedQty": 10,
+      "costSum": 140000,
+      "movingAverageCost": 14000
+    },
+    "quantityDelta": 0,
+    "inventoryValueDelta": 60000,
+    "movingAverageCostDelta": 6000,
+    "rows": [
+      {
+        "id": 1,
+        "type": "purchase",
+        "qty": 10,
+        "unitCost": 8000,
+        "createdAt": "2026-12-17T12:06:11.864Z"
+      },
+      {
+        "id": 2,
+        "type": "adjust",
+        "qty": 10,
+        "unitCost": 20000,
+        "createdAt": "2026-12-17T12:06:11.877Z"
+      },
+      {
+        "id": 3,
+        "type": "adjust",
+        "qty": -10,
+        "unitCost": 14000,
+        "createdAt": "2026-12-17T12:06:11.883Z"
+      }
+    ],
+    "invariantObserved": {
+      "stockQtyEqualsCostedQtyAfter": true,
+      "oneSidedUnvaluedStockGuardWouldPass": true
+    },
+    "existingInventoryJournalReconciliation": {
+      "status": "matched",
+      "rows": [
+        {
+          "itemId": 1,
+          "locationId": 1,
+          "quantity": "10",
+          "movementValuationMinor": "14000000",
+          "journalBalanceMinor": "14000000",
+          "differenceMinor": "0",
+          "status": "matched"
+        }
+      ],
+      "unexplainedRowCount": 0
+    }
+  },
+  "archiveReadOnlyEnforcement": {
+    "sqliteReadOnlyControl": {
+      "writeRejected": true,
+      "hashUnchanged": true
+    },
+    "rollbackJournalCandidateWithoutLogicalWrites": {
+      "beforeHash": "fe91fd7ed928b036c6958c3e6c64ce45f1386c159225cc3e0b113cbf384d0954",
+      "afterHash": "2c3181bc87ad32d7fd369ff0e8ff4023977ab4d0bf979c88fbdb4c94f1c4796c",
+      "hashChanged": true,
+      "processLockSidecarCreated": true,
+      "interpretation": "converting a rollback-journal database to WAL is itself a byte-level write"
+    },
+    "productionShapedWalCandidate": {
+      "sealedHash": "871ad353f79ad8f2b8a83677ab6afa5062449b4c1ea892e9fa952a5c9839e87c",
+      "afterNoopOpenHash": "871ad353f79ad8f2b8a83677ab6afa5062449b4c1ea892e9fa952a5c9839e87c",
+      "noopMainFileHashChanged": false,
+      "logicalWriteAccepted": true,
+      "afterLogicalWriteHash": "0baeafecd6ca11c11753fcd4c3dce18e9d377379d90536474d19797ec91d7f2d",
+      "logicalWriteChangedHash": true,
+      "processLockSidecarCreated": true,
+      "interpretation": "an already-WAL archive may survive a no-op open byte-identically, but the production opener still creates a lock sidecar and exposes a writable handle"
+    }
+  },
+  "federatedReportSurface": {
+    "sourceBoundaryImplementationFiles": [],
+    "implementationAbsent": true
+  },
+  "signedBoundaryManifest": {
+    "keyFingerprint": "a9d11798e57ead9dcdfb851307f5bdcfe71b8925e77a650692ea9c909e6e8073",
+    "validSignatureOverFalseSemanticClaim": true,
+    "tamperedSignatureStillValid": false,
+    "interpretation": "Ed25519 detects byte tampering after signing, but it cannot know whether the signed selection/baseline claims are semantically true",
+    "artifactHashManifestPathIndependence": {
+      "productionManifest": {
+        "archive.sqlite": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "rehearsalManifest": {
+        "archive.sqlite": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "identical": true
+    }
+  },
+  "sourceLineRefs": {
+    "schema": {
+      "saleDocumentsCreatedAt": [
+        68,
+        110,
+        141,
+        157,
+        188,
+        198,
+        207,
+        236,
+        268,
+        296,
+        310,
+        345,
+        439,
+        463,
+        480,
+        500,
+        522,
+        541,
+        571
+      ],
+      "immutableMovements": [
+        38,
+        41,
+        90,
+        93,
+        99,
+        100
+      ]
+    },
+    "posting": {
+      "positiveAdjustCost": [
+        839
+      ],
+      "negativeAdjustAverage": [
+        853
+      ],
+      "legacyOneSidedCostGuard": [
+        455
+      ],
+      "exactOneSidedCostGuard": [
+        489
+      ]
+    },
+    "rehearsal": {
+      "movementCreatedAtCopied": [
+        298,
+        355,
+        388
+      ],
+      "fullMovementScan": [
+        254
+      ]
+    },
+    "reports": {
+      "glOpeningBeforeFrom": [
+        611,
+        774
+      ],
+      "inventoryAllMovements": [
+        985
+      ]
+    },
+    "stockCard": {
+      "arbitraryRangeStockCard": [
+        79
+      ]
+    },
+    "durability": {
+      "writableOpen": [
+        159
+      ],
+      "walWritePragma": [
+        72
+      ]
+    },
+    "trustAnchor": {
+      "artifactBasename": [
+        51
+      ],
+      "verifiesSignatureOnlyAfterPayloadBuilt": [
+        104
+      ]
+    },
+    "productionMigration": {
+      "trustedFingerprintCliInput": [
+        175,
+        285,
+        291
+      ]
+    }
+  }
+}

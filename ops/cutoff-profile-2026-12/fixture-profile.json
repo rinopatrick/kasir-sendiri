@@ -1,0 +1,1236 @@
+{
+  "schemaVersion": 1,
+  "lane": "WS-03a-cutoff-profile",
+  "input": {
+    "path": "ops/cutoff-profile-2026-12/validation-fixture.sqlite",
+    "resolvedPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite",
+    "directory": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12",
+    "bytes": 1748992,
+    "openedReadOnly": true
+  },
+  "reference": {
+    "now": "2026-01-06T00:00:00.000Z",
+    "source": "cli",
+    "cutoffDays": [
+      14,
+      30,
+      62,
+      90
+    ]
+  },
+  "streams": {
+    "sales": {
+      "table": "sale_documents",
+      "timestampColumn": "created_at",
+      "missing": false,
+      "totalRows": 6,
+      "firstTimestamp": "2025-09-27T10:00:00.000Z",
+      "lastTimestamp": "2026-01-05T10:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-27",
+          "count": 1
+        },
+        {
+          "date": "2025-10-27",
+          "count": 1
+        },
+        {
+          "date": "2025-11-26",
+          "count": 1
+        },
+        {
+          "date": "2025-12-16",
+          "count": 1
+        },
+        {
+          "date": "2025-12-26",
+          "count": 1
+        },
+        {
+          "date": "2026-01-05",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-10",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        },
+        {
+          "month": "2025-12",
+          "count": 2
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "movements": {
+      "table": "movements",
+      "timestampColumn": "created_at",
+      "missing": false,
+      "totalRows": 6,
+      "firstTimestamp": "2025-09-27T10:00:00.000Z",
+      "lastTimestamp": "2026-01-05T10:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-27",
+          "count": 1
+        },
+        {
+          "date": "2025-10-27",
+          "count": 1
+        },
+        {
+          "date": "2025-11-26",
+          "count": 1
+        },
+        {
+          "date": "2025-12-16",
+          "count": 1
+        },
+        {
+          "date": "2025-12-26",
+          "count": 1
+        },
+        {
+          "date": "2026-01-05",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-10",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        },
+        {
+          "month": "2025-12",
+          "count": 2
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "paymentAllocations": {
+      "table": "payment_allocations",
+      "timestampColumn": "created_at",
+      "missing": false,
+      "totalRows": 6,
+      "firstTimestamp": "2025-09-27T10:00:00.000Z",
+      "lastTimestamp": "2026-01-05T10:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-27",
+          "count": 1
+        },
+        {
+          "date": "2025-10-27",
+          "count": 1
+        },
+        {
+          "date": "2025-11-26",
+          "count": 1
+        },
+        {
+          "date": "2025-12-16",
+          "count": 1
+        },
+        {
+          "date": "2025-12-26",
+          "count": 1
+        },
+        {
+          "date": "2026-01-05",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-10",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        },
+        {
+          "month": "2025-12",
+          "count": 2
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "journalEntries": {
+      "table": "accounting_journal_entries",
+      "timestampColumn": "posted_at",
+      "missing": false,
+      "totalRows": 6,
+      "firstTimestamp": "2025-09-27T10:00:00.000Z",
+      "lastTimestamp": "2026-01-05T10:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-27",
+          "count": 1
+        },
+        {
+          "date": "2025-10-27",
+          "count": 1
+        },
+        {
+          "date": "2025-11-26",
+          "count": 1
+        },
+        {
+          "date": "2025-12-16",
+          "count": 1
+        },
+        {
+          "date": "2025-12-26",
+          "count": 1
+        },
+        {
+          "date": "2026-01-05",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-10",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        },
+        {
+          "month": "2025-12",
+          "count": 2
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "journalLines": {
+      "table": "accounting_journal_lines",
+      "timestampColumn": "posted_at",
+      "missing": false,
+      "totalRows": 6,
+      "firstTimestamp": "2025-09-27T10:00:00.000Z",
+      "lastTimestamp": "2026-01-05T10:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-27",
+          "count": 1
+        },
+        {
+          "date": "2025-10-27",
+          "count": 1
+        },
+        {
+          "date": "2025-11-26",
+          "count": 1
+        },
+        {
+          "date": "2025-12-16",
+          "count": 1
+        },
+        {
+          "date": "2025-12-26",
+          "count": 1
+        },
+        {
+          "date": "2026-01-05",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-10",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        },
+        {
+          "month": "2025-12",
+          "count": 2
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "attachments": {
+      "table": "attachments",
+      "timestampColumn": "uploaded_at",
+      "missing": false,
+      "totalRows": 6,
+      "firstTimestamp": "2025-09-27T10:00:00.000Z",
+      "lastTimestamp": "2026-01-05T10:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-27",
+          "count": 1
+        },
+        {
+          "date": "2025-10-27",
+          "count": 1
+        },
+        {
+          "date": "2025-11-26",
+          "count": 1
+        },
+        {
+          "date": "2025-12-16",
+          "count": 1
+        },
+        {
+          "date": "2025-12-26",
+          "count": 1
+        },
+        {
+          "date": "2026-01-05",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-10",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        },
+        {
+          "month": "2025-12",
+          "count": 2
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "attachmentLinks": {
+      "table": "attachment_links",
+      "timestampColumn": "linked_at",
+      "missing": false,
+      "totalRows": 6,
+      "firstTimestamp": "2025-09-27T10:00:00.000Z",
+      "lastTimestamp": "2026-01-05T10:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-27",
+          "count": 1
+        },
+        {
+          "date": "2025-10-27",
+          "count": 1
+        },
+        {
+          "date": "2025-11-26",
+          "count": 1
+        },
+        {
+          "date": "2025-12-16",
+          "count": 1
+        },
+        {
+          "date": "2025-12-26",
+          "count": 1
+        },
+        {
+          "date": "2026-01-05",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-10",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        },
+        {
+          "month": "2025-12",
+          "count": 2
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "auditEvents": {
+      "table": "audit_events",
+      "timestampColumn": "occurred_at",
+      "missing": false,
+      "totalRows": 6,
+      "firstTimestamp": "2025-09-27T10:00:00.000Z",
+      "lastTimestamp": "2026-01-05T10:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-27",
+          "count": 1
+        },
+        {
+          "date": "2025-10-27",
+          "count": 1
+        },
+        {
+          "date": "2025-11-26",
+          "count": 1
+        },
+        {
+          "date": "2025-12-16",
+          "count": 1
+        },
+        {
+          "date": "2025-12-26",
+          "count": 1
+        },
+        {
+          "date": "2026-01-05",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-10",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        },
+        {
+          "month": "2025-12",
+          "count": 2
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "cashSessions": {
+      "table": "cash_sessions",
+      "timestampColumn": "opened_at",
+      "missing": false,
+      "totalRows": 4,
+      "firstTimestamp": "2025-09-27T08:00:00.000Z",
+      "lastTimestamp": "2026-01-05T08:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-27",
+          "count": 2
+        },
+        {
+          "date": "2025-12-16",
+          "count": 1
+        },
+        {
+          "date": "2026-01-05",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 2
+        },
+        {
+          "month": "2025-12",
+          "count": 1
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "stockOpnameSessions": {
+      "table": "stock_opname_sessions",
+      "timestampColumn": "created_at",
+      "missing": false,
+      "totalRows": 4,
+      "firstTimestamp": "2025-09-08T09:00:00.000Z",
+      "lastTimestamp": "2026-01-04T09:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-08",
+          "count": 1
+        },
+        {
+          "date": "2025-10-27",
+          "count": 1
+        },
+        {
+          "date": "2025-11-22",
+          "count": 1
+        },
+        {
+          "date": "2026-01-04",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-10",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "receivableDocuments": {
+      "table": "receivable_documents",
+      "timestampColumn": "document_date",
+      "missing": false,
+      "totalRows": 4,
+      "firstTimestamp": "2025-09-28",
+      "lastTimestamp": "2026-01-01",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-28",
+          "count": 1
+        },
+        {
+          "date": "2025-11-22",
+          "count": 1
+        },
+        {
+          "date": "2025-12-17",
+          "count": 1
+        },
+        {
+          "date": "2026-01-01",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        },
+        {
+          "month": "2025-12",
+          "count": 1
+        },
+        {
+          "month": "2026-01",
+          "count": 1
+        }
+      ]
+    },
+    "receivablePaymentDocuments": {
+      "table": "receivable_payment_documents",
+      "timestampColumn": "received_at",
+      "missing": false,
+      "totalRows": 2,
+      "firstTimestamp": "2025-09-29T10:00:00.000Z",
+      "lastTimestamp": "2025-11-23T10:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-29",
+          "count": 1
+        },
+        {
+          "date": "2025-11-23",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        }
+      ]
+    },
+    "receivablePaymentAllocations": {
+      "table": "receivable_payment_allocations",
+      "timestampColumn": "created_at",
+      "missing": false,
+      "totalRows": 2,
+      "firstTimestamp": "2025-09-29T10:00:00.000Z",
+      "lastTimestamp": "2025-11-23T10:00:00.000Z",
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [
+        {
+          "date": "2025-09-29",
+          "count": 1
+        },
+        {
+          "date": "2025-11-23",
+          "count": 1
+        }
+      ],
+      "monthly": [
+        {
+          "month": "2025-09",
+          "count": 1
+        },
+        {
+          "month": "2025-11",
+          "count": 1
+        }
+      ]
+    },
+    "salesReturnDocuments": {
+      "table": "sales_return_documents",
+      "timestampColumn": "created_at",
+      "missing": false,
+      "totalRows": 0,
+      "firstTimestamp": null,
+      "lastTimestamp": null,
+      "malformedTimestampRows": 0,
+      "futureRows": 0,
+      "daily": [],
+      "monthly": []
+    }
+  },
+  "salesDailyHistogram": [
+    {
+      "date": "2025-09-27",
+      "count": 1
+    },
+    {
+      "date": "2025-10-27",
+      "count": 1
+    },
+    {
+      "date": "2025-11-26",
+      "count": 1
+    },
+    {
+      "date": "2025-12-16",
+      "count": 1
+    },
+    {
+      "date": "2025-12-26",
+      "count": 1
+    },
+    {
+      "date": "2026-01-05",
+      "count": 1
+    }
+  ],
+  "openReceivables": {
+    "missing": false,
+    "totalOpenOrPartial": 4,
+    "byStatus": {
+      "open": 2,
+      "partial": 2
+    },
+    "oldestDocumentDate": "2025-09-28",
+    "ageBuckets": [
+      {
+        "key": "0-7",
+        "minDays": 0,
+        "maxDays": 7,
+        "count": 1,
+        "open": 1,
+        "partial": 0,
+        "outstandingMinor": "5000"
+      },
+      {
+        "key": "8-14",
+        "minDays": 8,
+        "maxDays": 14,
+        "count": 0,
+        "open": 0,
+        "partial": 0,
+        "outstandingMinor": "0"
+      },
+      {
+        "key": "15-30",
+        "minDays": 15,
+        "maxDays": 30,
+        "count": 1,
+        "open": 1,
+        "partial": 0,
+        "outstandingMinor": "5000"
+      },
+      {
+        "key": "31-62",
+        "minDays": 31,
+        "maxDays": 62,
+        "count": 1,
+        "open": 0,
+        "partial": 1,
+        "outstandingMinor": "3000"
+      },
+      {
+        "key": "63-90",
+        "minDays": 63,
+        "maxDays": 90,
+        "count": 0,
+        "open": 0,
+        "partial": 0,
+        "outstandingMinor": "0"
+      },
+      {
+        "key": "91+",
+        "minDays": 91,
+        "maxDays": null,
+        "count": 1,
+        "open": 0,
+        "partial": 1,
+        "outstandingMinor": "3000"
+      }
+    ]
+  },
+  "activeOperationalTail": {
+    "cashSessions": {
+      "activeCount": 3,
+      "oldestOpenedAt": "2025-09-27T08:00:00.000Z",
+      "ageBuckets": [
+        {
+          "key": "0-7",
+          "minDays": 0,
+          "maxDays": 7,
+          "count": 1
+        },
+        {
+          "key": "8-14",
+          "minDays": 8,
+          "maxDays": 14,
+          "count": 0
+        },
+        {
+          "key": "15-30",
+          "minDays": 15,
+          "maxDays": 30,
+          "count": 1
+        },
+        {
+          "key": "31-62",
+          "minDays": 31,
+          "maxDays": 62,
+          "count": 0
+        },
+        {
+          "key": "63-90",
+          "minDays": 63,
+          "maxDays": 90,
+          "count": 0
+        },
+        {
+          "key": "91+",
+          "minDays": 91,
+          "maxDays": null,
+          "count": 1
+        }
+      ]
+    },
+    "stockOpnameSessions": {
+      "activeCount": 3,
+      "oldestCreatedAt": "2025-09-08T09:00:00.000Z",
+      "byStatus": {
+        "counting": 1,
+        "draft": 1,
+        "in_review": 1
+      },
+      "ageBuckets": [
+        {
+          "key": "0-7",
+          "minDays": 0,
+          "maxDays": 7,
+          "count": 1
+        },
+        {
+          "key": "8-14",
+          "minDays": 8,
+          "maxDays": 14,
+          "count": 0
+        },
+        {
+          "key": "15-30",
+          "minDays": 15,
+          "maxDays": 30,
+          "count": 0
+        },
+        {
+          "key": "31-62",
+          "minDays": 31,
+          "maxDays": 62,
+          "count": 1
+        },
+        {
+          "key": "63-90",
+          "minDays": 63,
+          "maxDays": 90,
+          "count": 0
+        },
+        {
+          "key": "91+",
+          "minDays": 91,
+          "maxDays": null,
+          "count": 1
+        }
+      ]
+    }
+  },
+  "cutoffEstimates": [
+    {
+      "ageDays": 14,
+      "boundary": "2025-12-23T00:00:00.000Z",
+      "rowsByStream": {
+        "sales": {
+          "timeRows": 2,
+          "referenceClosureRows": 3,
+          "estimatedSelectedRows": 5
+        },
+        "movements": {
+          "timeRows": 2,
+          "referenceClosureRows": 3,
+          "estimatedSelectedRows": 5
+        },
+        "paymentAllocations": {
+          "timeRows": 2,
+          "referenceClosureRows": 3,
+          "estimatedSelectedRows": 5
+        },
+        "journalEntries": {
+          "timeRows": 2,
+          "referenceClosureRows": 3,
+          "estimatedSelectedRows": 5
+        },
+        "journalLines": {
+          "timeRows": 2,
+          "referenceClosureRows": 3,
+          "estimatedSelectedRows": 5
+        },
+        "attachments": {
+          "timeRows": 2,
+          "referenceClosureRows": 3,
+          "estimatedSelectedRows": 5
+        },
+        "attachmentLinks": {
+          "timeRows": 2,
+          "referenceClosureRows": 3,
+          "estimatedSelectedRows": 5
+        },
+        "auditEvents": {
+          "timeRows": 2,
+          "referenceClosureRows": 3,
+          "estimatedSelectedRows": 5
+        },
+        "cashSessions": {
+          "timeRows": 1,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 3
+        },
+        "stockOpnameSessions": {
+          "timeRows": 1,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 3
+        },
+        "receivableDocuments": {
+          "timeRows": 1,
+          "referenceClosureRows": 3,
+          "estimatedSelectedRows": 4
+        },
+        "receivablePaymentDocuments": {
+          "timeRows": 0,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 2
+        },
+        "receivablePaymentAllocations": {
+          "timeRows": 0,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 2
+        },
+        "salesReturnDocuments": {
+          "timeRows": 0,
+          "referenceClosureRows": 0,
+          "estimatedSelectedRows": 0
+        }
+      },
+      "totals": {
+        "timeRows": 19,
+        "referenceClosureRows": 35,
+        "estimatedSelectedRows": 54
+      }
+    },
+    {
+      "ageDays": 30,
+      "boundary": "2025-12-07T00:00:00.000Z",
+      "rowsByStream": {
+        "sales": {
+          "timeRows": 3,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 5
+        },
+        "movements": {
+          "timeRows": 3,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 5
+        },
+        "paymentAllocations": {
+          "timeRows": 3,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 5
+        },
+        "journalEntries": {
+          "timeRows": 3,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 5
+        },
+        "journalLines": {
+          "timeRows": 3,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 5
+        },
+        "attachments": {
+          "timeRows": 3,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 5
+        },
+        "attachmentLinks": {
+          "timeRows": 3,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 5
+        },
+        "auditEvents": {
+          "timeRows": 3,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 5
+        },
+        "cashSessions": {
+          "timeRows": 2,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 3
+        },
+        "stockOpnameSessions": {
+          "timeRows": 1,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 3
+        },
+        "receivableDocuments": {
+          "timeRows": 2,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 4
+        },
+        "receivablePaymentDocuments": {
+          "timeRows": 0,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 2
+        },
+        "receivablePaymentAllocations": {
+          "timeRows": 0,
+          "referenceClosureRows": 2,
+          "estimatedSelectedRows": 2
+        },
+        "salesReturnDocuments": {
+          "timeRows": 0,
+          "referenceClosureRows": 0,
+          "estimatedSelectedRows": 0
+        }
+      },
+      "totals": {
+        "timeRows": 29,
+        "referenceClosureRows": 25,
+        "estimatedSelectedRows": 54
+      }
+    },
+    {
+      "ageDays": 62,
+      "boundary": "2025-11-05T00:00:00.000Z",
+      "rowsByStream": {
+        "sales": {
+          "timeRows": 4,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 5
+        },
+        "movements": {
+          "timeRows": 4,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 5
+        },
+        "paymentAllocations": {
+          "timeRows": 4,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 5
+        },
+        "journalEntries": {
+          "timeRows": 4,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 5
+        },
+        "journalLines": {
+          "timeRows": 4,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 5
+        },
+        "attachments": {
+          "timeRows": 4,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 5
+        },
+        "attachmentLinks": {
+          "timeRows": 4,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 5
+        },
+        "auditEvents": {
+          "timeRows": 4,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 5
+        },
+        "cashSessions": {
+          "timeRows": 2,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 3
+        },
+        "stockOpnameSessions": {
+          "timeRows": 2,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 3
+        },
+        "receivableDocuments": {
+          "timeRows": 3,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 4
+        },
+        "receivablePaymentDocuments": {
+          "timeRows": 1,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 2
+        },
+        "receivablePaymentAllocations": {
+          "timeRows": 1,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 2
+        },
+        "salesReturnDocuments": {
+          "timeRows": 0,
+          "referenceClosureRows": 0,
+          "estimatedSelectedRows": 0
+        }
+      },
+      "totals": {
+        "timeRows": 41,
+        "referenceClosureRows": 13,
+        "estimatedSelectedRows": 54
+      }
+    },
+    {
+      "ageDays": 90,
+      "boundary": "2025-10-08T00:00:00.000Z",
+      "rowsByStream": {
+        "sales": {
+          "timeRows": 5,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 6
+        },
+        "movements": {
+          "timeRows": 5,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 6
+        },
+        "paymentAllocations": {
+          "timeRows": 5,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 6
+        },
+        "journalEntries": {
+          "timeRows": 5,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 6
+        },
+        "journalLines": {
+          "timeRows": 5,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 6
+        },
+        "attachments": {
+          "timeRows": 5,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 6
+        },
+        "attachmentLinks": {
+          "timeRows": 5,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 6
+        },
+        "auditEvents": {
+          "timeRows": 5,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 6
+        },
+        "cashSessions": {
+          "timeRows": 2,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 3
+        },
+        "stockOpnameSessions": {
+          "timeRows": 3,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 4
+        },
+        "receivableDocuments": {
+          "timeRows": 3,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 4
+        },
+        "receivablePaymentDocuments": {
+          "timeRows": 1,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 2
+        },
+        "receivablePaymentAllocations": {
+          "timeRows": 1,
+          "referenceClosureRows": 1,
+          "estimatedSelectedRows": 2
+        },
+        "salesReturnDocuments": {
+          "timeRows": 0,
+          "referenceClosureRows": 0,
+          "estimatedSelectedRows": 0
+        }
+      },
+      "totals": {
+        "timeRows": 50,
+        "referenceClosureRows": 13,
+        "estimatedSelectedRows": 63
+      }
+    }
+  ],
+  "pathPreflight": {
+    "thresholdChars": 240,
+    "overallStatus": "pass",
+    "input": {
+      "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite",
+      "length": 136,
+      "status": "pass",
+      "exists": true
+    },
+    "sidecars": [
+      {
+        "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite-wal",
+        "length": 140,
+        "status": "pass",
+        "exists": false
+      },
+      {
+        "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-cutoff-profi-5b1908f442292209\\ops\\cutoff-profile-2026-12\\validation-fixture.sqlite-shm",
+        "length": 140,
+        "status": "pass",
+        "exists": false
+      }
+    ],
+    "continuityProbe": {
+      "path": "C:\\ops\\drill-00000000-0000-0000-0000-000000000000\\work-continuity\\protected-backup\\00000000-0000-0000-0000-000000000000\\00000000-0000-0000-0000-000000000000.sqlite",
+      "length": 163,
+      "status": "pass",
+      "exists": null
+    },
+    "notes": [
+      "240 characters is the conservative operator stop threshold documented for the Windows continuity-snapshot path; it is stricter than the measured 252-character SQLite failure boundary.",
+      "Input and SQLite sidecar lengths are measured with JavaScript UTF-16 string length, matching the Windows path character accounting relevant to this lane."
+    ]
+  },
+  "selectionNotes": [
+    "timeRows count rows whose stream timestamp is inside [cutoffBoundary, referenceNow).",
+    "referenceClosureRows is the estimated additional old-row tail pulled by open/partial receivables, open cash sessions, active opname sessions, and direct sale evidence links; it is a profiling estimate, not the final canonical partition oracle.",
+    "Inventory/accounting opening baseline rows are intentionally not counted as activity rows; WS-03b/WS-03d must derive and prove them separately."
+  ]
+}

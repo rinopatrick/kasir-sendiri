@@ -4,21 +4,57 @@
 
 **Baseline implementasi:** `762dc179d635e6ecc0c2acaf81738f74b40e02c6` atau descendant documentation-only dengan diff kosong pada `src/`, `scripts/`, `package.json`, dan `package-lock.json`, diverifikasi sesuai runbook bagian 1. Satu perbedaan implementation surface membuat rencana ini invalid.
 
+**Recalibration timing 2026-12-17:** dokumen ini sudah dikalibrasi ulang terhadap dry-run runbook r3 dan positive/realistic chain evidence. Analisis lengkap ada di `ops/migration-timing-analysis-2026-12/README.md`; extraction machine-readable ada di `ops/migration-timing-analysis-2026-12/measurements.json`. Dua konsekuensi utama: extrapolasi r2 `38,965m/58,448m` **superseded** karena berasal dari chain parsial/gagal, dan window 90 menit **tidak evidence-backed** untuk owner target mendekati 100k sale tanpa rehearsal production-scale atau accepted-risk eksplisit.
+
 ## 1. Evidence duration yang dipakai
 
-Angka measured di bawah adalah evidence rehearsal, bukan SLA produksi. Dataset rehearsal: 400 item, 3.000 sale, 16.293 journal lines. Extrapolasi owner memakai 100.000 sale dan sengaja konservatif.
+Angka measured di bawah adalah evidence rehearsal, bukan SLA produksi. Dataset rehearsal: 400 item, 3.000 sale, 16.293 journal lines. Extrapolasi owner memakai 100.000 sale sebagai sensitivity analysis, bukan prediksi; strict-linear sengaja konservatif dan karena itu dipakai untuk menguji apakah window masih punya margin.
 
 | Evidence | Angka terdokumentasi | Cara rencana ini memakainya |
 |---|---:|---|
-| `ops/em10-migration-rehearsal/evidence/realistic-full-chain-r3-2026-12.json`, dirangkum di runbook bagian 5.1 | total chain PASS `691.963,436 ms` ±11m32s; evidence `671.144,231 ms`; migration/control/retire `11.746,226 ms` | baseline end-to-end terbaik pada 3.000 sale |
-| runbook bagian 5.1 | quiet-observation floor lima evidence `600.000 ms` = **10 menit** | floor yang tidak boleh dikompresi, di-retry, atau dihapus dari jadwal |
-| `docs/reviews/em10-migration-rehearsal-r2-2026-12.md` bagian 6 | extrapolasi 100k sale: quiet floor 10m + overhead evidence 24,543m + migration/control/activation 4,423m = **38,965m**; contingency 1,5x = **58,448m** | envelope maksimum chain T+10 sampai T+68 |
-| positive-chain frozen HEAD di runbook bagian 2 | per evidence fixture: EM-6 124,535s; EM-7 124,477s; EM-8 124,518s; EM-9 142,800s; EM-10 143,934s; seluruh mutation/control/activate/retire di bawah 1s per step pada fixture | membuktikan floor ±120s per evidence dan overhead drill EM-9/EM-10; tidak dipakai sebagai janji waktu produksi |
-| `docs/reviews/em10-migration-rehearsal-r2-2026-12.md` bagian 5.2 | protected restore production-like incident RTO `306.767 ms` pada fixture; create protected backup pre-window `205.968 ms`; verify `40.538 ms` | lower bound restore/backup rehearsal saja; produksi lebih besar dapat lebih lama |
+| `ops/em10-migration-rehearsal/evidence/realistic-full-chain-r3-2026-12.json`, dirangkum di runbook bagian 5.1 | total chain PASS `691.963,436 ms` ±11m32s; step total `682.890,457 ms`; evidence `671.144,231 ms`; migration/control/retire `11.746,226 ms` | baseline end-to-end measured terbaik pada 3.000 sale; provenance dataset schema-24, bukan production-scale proof |
+| runbook bagian 5.1 | quiet-observation floor lima evidence `600.000 ms` = **10 menit** | floor yang tidak boleh dikompresi, di-retry parsial, atau dihapus dari jadwal |
+| `ops/migration-runbook-dryrun-r3-2026-12/migration-runbook-dryrun-r3-final-evidence.json` + first-run evidence | literal 12-step chain final `658.241 ms` = **10m58.241s**; first-run replication `664.502 ms` = **11m04.502s**; beda replikasi `6.261 ms` / 0,942% | membuktikan runbook amended executable end-to-end dan aggregate chain konsisten dengan positive-chain; dry-run harness tidak menyimpan per-step duration internal |
+| positive-chain frozen HEAD di runbook bagian 2 | per evidence fixture: EM-6 124,535s; EM-7 124,477s; EM-8 124,518s; EM-9 142,800s; EM-10 143,934s; seluruh mutation/control/activate/retire di bawah 1s per step pada fixture; wall-clock total `663.887 ms` | per-step reference frozen HEAD; membuktikan floor ±120s per evidence dan overhead drill EM-9/EM-10; tidak dipakai sebagai janji waktu produksi |
+| realistic rehearsal r3 per-step | EM-6 lane 2m07.735s; EM-7 lane 2m09.796s; EM-8 lane 2m06.983s; EM-9 evidence+activation 2m25.864s; EM-10 evidence+retirement 2m31.493s; control DDL masing-masing <0,6s | measured-vs-estimated per lane pada dataset 3k; EM-9/EM-10 adalah evidence lanes paling lambat karena drill bundle |
+| strict-linear sensitivity dari realistic r3 | quiet floor 10m + overhead evidence non-quiet scaled 39,525m + migration/control/retire scaled 6,526m = **56,050m**; contingency 1,5x = **84,075m** | upper-bound sensitivity untuk 100k sale, bukan prediksi; menunjukkan desain T+10–T+68 tidak punya ruang untuk contingency strict-linear dan window 90m tidak evidence-backed untuk 100k sale |
+| `docs/reviews/em10-migration-rehearsal-r2-2026-12.md` bagian 6 | extrapolasi lama **38,965m** / contingency **58,448m** | **superseded; jangan dipakai sebagai envelope maksimum** karena dihitung dari chain r2 parsial/gagal sebelum successful EM-10 evidence dan `em10-retire` |
+| `ops/em10-migration-rehearsal/evidence/realistic-full-chain-r3-2026-12.json` protected restore | protected restore incident RTO `408.218 ms`; create protected backup pre-window `209.343 ms`; pre-window verify `45.385 ms`; incident verify `46.751 ms`; decrypt/write `46.303 ms`; startup `33.586 ms`; operational smoke `229.735 ms`; first sale write `29.574 ms` | lower-scale restore/backup reference terbaru pada database ±11MB; produksi lebih besar dapat lebih lama |
 | `docs/reviews/restore-drill-validation-2026-12.md` | owner drill wall-clock `3.214,171 ms`; controlled create protected backup `141.335 ms`; verify `38.449 ms`; protected restore drill `96.593 ms`; boot server `1.153,202 ms`; smoke POS per aksi 9–60ms pada fixture kecil | membuktikan drill/restore executable; tidak dianggap RTO produksi |
-| `docs/reviews/em10-migration-rehearsal-r2-2026-12.md` bagian 5.3 | control rollback drill `1.113,881 ms`; policy restore-only, semantic equality true | membuktikan tidak ada reverse SQL rollback; bukan batas waktu incident produksi |
+| realistic rehearsal r3 rollback probe | control rollback drill `1.346,579 ms`; policy restore-only, semantic equality true, reverse SQL absent | membuktikan tidak ada reverse SQL rollback; bukan batas waktu incident produksi |
 
-**Aturan durasi:** semua slot selain floor quiet-writer dan envelope 58,448m adalah budget operator konservatif, bukan measurement. Jadwal sengaja menyediakan ruang untuk inventory writer, input EM-8, drill, backup final, smoke POS, dan troubleshooting karena runbook bagian 5.1 menyatakan hal-hal itu belum termasuk baseline chain.
+**Aturan durasi:** floor quiet-writer adalah satu-satunya floor arsitektural yang pasti. Slot menit lain adalah budget operator/conservative control structure, bukan measurement. Dry-run r3 mengukur command wall-clock pada fixture synthetic kecil; realistic rehearsal mengukur dataset 3.000 sale tetapi tetap bukan produksi 100k. Jadwal sengaja menyediakan ruang untuk inventory writer, input EM-8, drill, backup final, smoke POS, scale/IO produksi, dan troubleshooting karena runbook bagian 5.1 menyatakan hal-hal itu belum termasuk baseline chain.
+
+### 1.1 Measured-vs-estimated hasil recalibration r3
+
+Budget adalah slot timeline di bagian 4. Realistic 3k adalah measurement paling relevan yang tersedia, bukan SLA produksi. Positive fixture/dry-run membuktikan reproducibility pada frozen implementation tetapi memakai dataset jauh lebih kecil.
+
+| Window/fase | Budget current | Measured realistic 3k | Positive/dry-run corroboration | Delta vs budget | Interpretasi |
+|---|---:|---:|---:|---:|---|
+| T+10–T+16 EM-6 evidence+migrate | 6m00.000s | 2m07.735s | positive 2m04.978s | 3m52.265s lebih cepat | lebih cepat; 35,5% budget |
+| T+16–T+22 EM-7 evidence+migrate | 6m00.000s | 2m09.796s | positive 2m04.906s | 3m50.204s lebih cepat | lebih cepat; 36,1% budget |
+| T+22–T+28 EM-8 evidence+migrate | 6m00.000s | 2m06.983s | positive 2m05.059s | 3m53.017s lebih cepat | lebih cepat; 35,3% budget |
+| T+28–T+29 EM-9 control DDL | 1m00.000s | 0m00.480s | positive 0m00.415s | 59.520s lebih cepat | correctness gate, bukan bottleneck duration |
+| T+29–T+37 EM-9 evidence+activation | 8m00.000s | 2m25.864s | positive 2m23.327s | 5m34.136s lebih cepat | lebih cepat, tetapi EM-9 evidence termasuk lane lambat karena drill bundle |
+| T+37–T+38 EM-10 control DDL | 1m00.000s | 0m00.539s | positive 0m00.473s | 59.461s lebih cepat | correctness gate, bukan bottleneck duration |
+| T+38–T+46 EM-10 evidence+retirement | 8m00.000s | 2m31.493s | positive 2m24.468s | 5m28.507s lebih cepat | lebih cepat, tetapi EM-10 evidence adalah evidence paling lambat |
+| T+10–T+68 seluruh chain allocation | 58m00.000s | 11m31.963s wall | dry-run r3 final 10m58.241s; first-run 11m04.502s; positive 11m03.887s | 46m28.037s headroom vs realistic | measured scale jauh lebih cepat; slack adalah reserve, bukan license kompresi |
+| T+74–T+78 backup final lalu smoke POS | 4m00.000s | realistic final backup total 1.389s; smoke duration tidak tercatat | dry-run final backup+smoke 4.353s | sekitar 3m55s lebih cepat pada fixture | lebih cepat pada fixture; produksi besar/IO nyata dapat lebih lama |
+| T+00–T+03 Gate 0 command subset | 3m00.000s | — | dry-run final 0.905s; first-run 1.039s | sekitar 2m59s lebih cepat | command cepat; human logging/owner decision tidak terukur |
+| T+03–T+06 readiness inventory/input subset | 3m00.000s | — | dry-run final steps 07+08+09 total 2.786s | sekitar 2m57s lebih cepat | subset saja; custody/fisik/owner readiness tetap human gate |
+| T+06–T+10 preflight command subset | 4m00.000s | — | dry-run final 2.829s; first-run 3.201s | sekitar 3m57s lebih cepat | command cepat; stop-writer operasional tidak terukur |
+
+### 1.2 Slack tersembunyi dan maknanya
+
+Jika chain dimulai tepat T+10, measured completion adalah:
+
+| Basis measured | Perkiraan chain selesai | Lebih awal vs planned active end T+46 | Headroom sampai hard gate T+68 |
+|---|---:|---:|---:|
+| dry-run r3 final aggregate 10m58.241s | T+20m58.241s | 25m01.759s | **47m01.759s** |
+| positive fixture wall 11m03.887s | T+21m03.887s | 24m56.113s | **46m56.113s** |
+| realistic 3k wall 11m31.963s | T+21m31.963s | 24m28.037s | **46m28.037s** |
+
+Slack ini nyata pada measured scale, tetapi **bukan waktu kosong**. Ia adalah reserve untuk quiet-observation retry, writer yang ternyata masih aktif, artifact/drill invalid sebelum acceptance, database produksi yang lebih besar, IO backup/restore, dan troubleshooting. Operator boleh maju lebih awal ke closeout/post-verification bila chain lengkap dan semua gate pass; T+68 adalah latest hard gate, bukan waktu tunggu wajib. Lima floor observasi 10 menit tetap tidak dapat dikompresi.
 
 ## 2. Keputusan owner D1–D6 yang harus sudah tertulis
 
@@ -27,7 +63,7 @@ Window tidak boleh dibuka sebelum keenam keputusan di `docs/ops/owner-decision-p
 | Decision | Isi yang harus ada sebelum T+00 | Dampak pada jadwal |
 |---|---|---|
 | D1 trust boundary | pilihan A terima residual same-host dengan key offline, atau B external anchoring; accepted-risk same-host tertulis | tanpa ini Gate 1/7/10 STOP |
-| D2 window timing | tanggal/jam UTC, durasi 90m, operator, approver, acceptance downtime, hardware tidak lebih lemah dari rehearsal | menentukan `$WindowStartedAt`/`$WindowEndsAt`; evidence tidak reusable di luar window |
+| D2 window timing | tanggal/jam UTC, durasi 90m, operator, approver, acceptance downtime, hardware tidak lebih lemah dari rehearsal, plus production-scale timing evidence atau accepted-risk tertulis bahwa 90m belum evidence-backed untuk target mendekati 100k sale | menentukan `$WindowStartedAt`/`$WindowEndsAt`; evidence tidak reusable di luar window; delay start chain adalah abort/reschedule decision, bukan slack otomatis |
 | D3 signing-key custody | lokasi private key, holder, dual-control bila ada, rotasi, fingerprint source independent | key/fingerprint disiapkan sebelum window; tidak boleh improvisasi saat evidence berjalan |
 | D4 WhatsApp reminder | pilihan wa.me manual atau Meta API | tidak mengubah menit migration, tetapi production verdict owner packet tetap mensyaratkan keputusan tertulis |
 | D5 POS draft residual | tertulis terima/tolak residual localStorage draft | owner harus menerima residual untuk gate adversarial/owner; bila menolak fitur, STOP dan eskalasi karena runbook current mengasumsikan disposition accepted-risk |
@@ -46,11 +82,12 @@ Semua item ini wajib selesai sebelum menit nol. Jika belum selesai, window dibat
 7. Hardware restore drill dan power-loss physical evidence owner lengkap.
 8. Toko dinyatakan tutup; POS server, sync, restore job, backup writer, dan semua SQLite writer lain siap dihentikan.
 9. Owner/approver/witness hadir atau tersedia pada channel keputusan yang disepakati; actor owner, session, dan device aktif.
-10. Log hari-H di bagian 8 sudah disiapkan dengan nama operator, approver, witness, window ID, timezone UTC, dan baseline hash.
+10. Untuk target dataset mendekati 100k sale, production-scale timing evidence sudah ada atau owner accepted-risk tertulis menyatakan bahwa window 90 menit belum evidence-backed; tanpa salah satu ini D2 belum lengkap.
+11. Log hari-H di bagian 8 sudah disiapkan dengan nama operator, approver, witness, window ID, timezone UTC, dan baseline hash.
 
 ## 4. Timeline menit-per-menit 90 menit
 
-`T+00` adalah waktu mulai window UTC yang ditandatangani owner. “Target” adalah budget operator; “hard gate” adalah keputusan wajib.
+`T+00` adalah waktu mulai window UTC yang ditandatangani owner. “Target” adalah budget operator; “hard gate” adalah keputusan wajib. Setelah recalibration r3, menit pada tabel dibaca sebagai **latest control checkpoints**, bukan waktu tunggu wajib: bila satu lane selesai lebih awal dan gate-nya PASS, operator boleh melanjutkan fase berikutnya lebih awal dengan tetap mencatat actual start/end. T+68 tetap latest hard gate untuk chain completion; slack measured-scale tidak boleh dipakai untuk retry liar, patch artifact, atau kompresi quiet floor.
 
 | Waktu | Fase dan aksi operator | Bukti minimum | GO/NO-GO exact |
 |---|---|---|---|
@@ -64,11 +101,11 @@ Semua item ini wajib selesai sebelum menit nol. Jika belum selesai, window dibat
 | T+29–T+37 | **EM-9 evidence + activation.** Evidence EM-9 dengan drill bundle asli lalu `em9-activate`. | drill restore/power/continuity/rollback pass; continuity replay proof v1 lengkap; activation hash valid | GO bila proof current, journal hash chain valid, semantic equality/double-count prevention pass, activation exit 0. NO-GO: STOP, jangan patch proof atau artifact. |
 | T+37–T+38 | **EM-10 control DDL.** Jalankan `em10-control-ddl` memakai artifact EM-9 activation evidence. | schema 905 dormant; exit 0 | GO hanya bila predecessor activation binding cocok. NO-GO: jangan retire; rollback restore-only. |
 | T+38–T+46 | **EM-10 evidence + retirement.** Evidence EM-10 dengan drill bundle lalu `em10-retire`. | schema 905; retirement marker `retired`; final report hash valid | GO bila evidence fresh, drill pass, retirement exit 0, exact-only shape terlihat. NO-GO: STOP; state dormant/intermediate bukan operasional. |
-| T+46–T+56 | **Buffer pertama / closeout chain.** Validasi ulang report chain, hash predecessor, artifact manifest/audit anchor, integrity/FK, dan log CLI. Bila ada slippage produksi, lanjutkan lane yang sah tanpa mengubah urutan. | checklist artifact/hash/integrity lengkap | Ini bukan waktu kosong yang boleh dihapus. GO hanya bila semua step 12/12 dalam run ini pass. Bila satu gate evidence gagal sebelum artifact accepted, regenerasi hanya melalui lane sah; tidak ada edit artifact. |
-| T+56–T+68 | **Buffer kedua / rehearsal ulang terbatas.** Cadangan untuk quiet-observation yang harus diulang, writer masih terdeteksi lalu dibuktikan berhenti, drill artifact invalid sebelum acceptance, atau slippage dataset. Tidak boleh memulai mutation baru setelah T+60 kecuali chain masih berada dalam satu lane yang sudah sah dan operator yakin selesai sebelum T+68. | alasan pemakaian buffer, waktu mulai/selesai retry, evidence retry yang sah | hard checkpoint T+68: bila chain belum selesai, STOP forward progress. Window berubah menjadi incident/rollback atau closeout; jangan mengejar retirement di sisa menit. |
-| T+68 | **Gate 8 chain completion hard gate.** Operator menyatakan chain lengkap atau tidak lengkap. | status 12 step dan hash final | GO hanya bila schema 905, marker retired, report final valid, FK/integrity clean. NO-GO: rollback/incident lane; toko tetap tutup. |
-| T+68–T+74 | **Post-migration verification.** Verifikasi schema final, retirement marker, shape exact-only, tidak ada staging/projection legacy yang seharusnya retired, integrity/FK, startup aplikasi production. | output query/check dan boot log | GO hanya bila semua item runbook bagian 11 pass. Bila boot fail-closed, itu perlindungan benar; jangan bypass. |
-| T+74–T+78 | **Smoke POS + backup final.** Jalankan `post-migration-smoke.cmd`; buat dan verify protected backup final. | smoke report `HASIL AKHIR: PASS`; backup final verified | GO hanya bila smoke exit 0 dan backup final valid. Smoke/backup FAIL = traffic POS tetap tertutup. |
+| T+46–T+56 | **Buffer pertama / closeout chain.** Validasi ulang report chain, hash predecessor, artifact manifest/audit anchor, integrity/FK, dan log CLI. Bila chain sudah lengkap lebih awal, closeout ini boleh dimulai lebih awal. Bila ada slippage produksi, lanjutkan lane yang sah tanpa mengubah urutan. | checklist artifact/hash/integrity lengkap | Ini bukan waktu kosong yang boleh dihapus. GO hanya bila semua step 12/12 dalam run ini pass. Bila satu gate evidence gagal sebelum artifact accepted, regenerasi hanya melalui lane sah; tidak ada edit artifact. |
+| T+56–T+68 | **Buffer kedua / rehearsal ulang terbatas.** Cadangan untuk quiet-observation yang harus diulang, writer masih terdeteksi lalu dibuktikan berhenti, drill artifact invalid sebelum acceptance, atau slippage dataset. Tidak boleh memulai mutation baru setelah T+60 kecuali chain masih berada dalam satu lane yang sudah sah dan operator yakin selesai sebelum T+68. Bila buffer tidak dipakai karena chain sudah PASS, operator tidak menunggu sampai T+68; lanjutkan post-verification. | alasan pemakaian buffer, waktu mulai/selesai retry, evidence retry yang sah | hard checkpoint T+68: bila chain belum selesai, STOP forward progress. Window berubah menjadi incident/rollback atau closeout; jangan mengejar retirement di sisa menit. |
+| T+68 | **Gate 8 chain completion hard gate.** Operator menyatakan chain lengkap atau tidak lengkap. Evaluasi boleh dilakukan lebih awal bila chain sudah selesai; T+68 adalah batas terakhir, bukan earliest start. | status 12 step dan hash final | GO hanya bila schema 905, marker retired, report final valid, FK/integrity clean. NO-GO: rollback/incident lane; toko tetap tutup. |
+| T+68–T+74 | **Post-migration verification.** Verifikasi schema final, retirement marker, shape exact-only, tidak ada staging/projection legacy yang seharusnya retired, integrity/FK, startup aplikasi production. Boleh mulai lebih awal setelah Gate 8 PASS. | output query/check dan boot log | GO hanya bila semua item runbook bagian 11 pass. Bila boot fail-closed, itu perlindungan benar; jangan bypass. |
+| T+74–T+78 | **Backup final lalu smoke POS.** Buat dan verify protected backup final terlebih dahulu, baru jalankan `post-migration-smoke.cmd`; ordering ini wajib karena smoke memeriksa backup final schema 905. | backup final verified; smoke report `HASIL AKHIR: PASS` | GO hanya bila backup final valid dan smoke exit 0. Backup/smoke FAIL = traffic POS tetap tertutup. |
 | T+78–T+82 | **Custody closeout.** Archive CLI output, migration reports, audit export, smoke report, backup metadata; lepas private signing key dari mesin; amankan artifact ke custody yang disepakati. | manifest artifact final; witness custody; key removed confirmation | GO hanya bila tidak ada secret/private key di artifact/log/chat dan fingerprint/anchor custody valid. |
 | T+82–T+86 | **Gate 9 owner reopen decision.** Owner memutuskan buka traffic atau tetap tutup. | owner decision reopen/tidak, waktu, approver | GO buka hanya bila Gate 5–10 runtime semua PASS. Satu FAIL = tetap tutup dan incident lane. |
 | T+86–T+90 | **Controlled reopen dan closeout.** Buka traffic terbatas; observasi transaction pertama; tutup log window. Jika rollback/incident sedang berjalan, jangan buka traffic; gunakan waktu ini untuk handoff incident resmi. | first operational transaction atau incident handoff; log lengkap ditandatangani | Window berakhir T+90. Keberhasilan migration tidak diklaim sebelum post-migration evidence dan owner signoff lengkap. |
@@ -82,7 +119,19 @@ Semua item ini wajib selesai sebelum menit nol. Jika belum selesai, window dibat
 | C2 setelah setiap migration step | exit 0; schema exact; report pass/active sesuai; predecessor hash benar; rejected rows zero; integrity/FK clean | error apa pun, report fail, invariant violation, artifact hash/signature/binding mismatch |
 | C3 sebelum activation/retirement | drill bundle asli pass; continuity proof current dan lengkap; owner/installation/window binding valid | proof lama/attestation-only, drill hilang/fail, artifact beda slice/window/owner/installation/process |
 | C4 T+68 | 12/12 chain pass; schema 905; EM-10 retired | chain belum lengkap atau satu step gagal |
-| C5 sebelum reopen | startup production pass; smoke POS PASS; final protected backup dibuat+verified; artifact custody lengkap | boot/smoke/backup/custody apa pun FAIL |
+| C5 sebelum reopen | startup production pass; smoke POS PASS; final protected backup dibuat+verified sebelum smoke; artifact custody lengkap | boot/smoke/backup/custody apa pun FAIL |
+
+### 5.1 Checkpoint yang time-critical setelah recalibration
+
+| Checkpoint | Kelas timing | Alasan |
+|---|---|---|
+| C1 T+10 quiet freeze/preflight | **paling time-critical** | Delay start chain langsung memakan envelope T+10–T+68. Strict-linear sensitivity dari realistic r3 memberi latest start baseline hanya ±T+11,950; model contingency-nya tidak muat sama sekali. Writer aktif harus diselesaikan sebelum evidence; jangan mengejar sambil jalan. |
+| C2 setelah migration step | correctness-critical, bukan duration-critical | Mutation/control measured sub-detik sampai ±3,5 detik pada realistic 3k. Failure satu step tetap STOP karena state/hash/predecessor invalid, bukan karena duration. |
+| C3 sebelum activation/retirement | correctness-critical dengan late-chain timing risk | EM-9/EM-10 evidence adalah lane paling lambat karena drill bundle. Failure di sini terjadi setelah beberapa menit chain dan retry memakan hard-gate reserve. |
+| C4 T+68 chain completion | **absolute hard gate** | Chain belum lengkap = STOP forward progress. Strict-linear baseline yang start T+10 selesai ±T+66,050; strict-linear contingency selesai ±T+94,075 sehingga tidak dapat dijadikan janji dalam window 90m. |
+| backup final → smoke | **dependency-critical dan time-critical** | Run pertama r3 membuktikan chain PASS tetapi smoke FAIL bila backup final schema 905 belum ada. Backup final create/verify wajib mendahului smoke. |
+| C5 sebelum reopen | **release-blocking** | Startup, smoke, backup final, dan custody harus PASS. Failure di sini menahan traffic meskipun chain selesai lebih awal. |
+| owner decision T+82–T+86 | human-latency critical | Keputusan owner yang terlambat dapat menghabiskan window meskipun software selesai. Owner/approver harus tersedia pada channel keputusan. |
 
 ## 6. Trigger rollback dan abort per fase
 
@@ -97,11 +146,11 @@ Rollback migration adalah **restore-only**. Tidak ada reverse SQL rollback; oper
 | E. Post-migration sebelum reopen | boot fail-closed, smoke FAIL, backup final gagal, final shape/marker/integrity invalid | traffic tetap tertutup. Bila final state invalid, restore pre-window backup. Bila final state valid tetapi backup final gagal, boleh retry backup final hanya bila penyebab jelas, masih dalam window, dan tidak mengubah database; kalau tidak yakin, incident lane. |
 | F. Setelah reopen/T+90 | defect atau failure operasional ditemukan | window migration sudah ditutup; gunakan incident/backup continuity lane normal, bukan improvisasi rollback dalam log window. |
 
-Protected restore rehearsal memberi lower bound incident RTO `306.767 ms` pada fixture 11MB, tetapi produksi dapat lebih besar dan continuity replay/merge belum diukur untuk skenario counter tetap beroperasi. Karena itu rollback tidak dijamin selesai di dalam sisa 90 menit; konsekuensi operasionalnya adalah toko tetap tutup sampai owner incident release.
+Protected restore rehearsal realistic r3 memberi lower-scale incident RTO `408.218 ms` pada database ±11MB (`incident verify 46.751 ms` + decrypt/write `46.303 ms` + startup `33.586 ms` + operational smoke `229.735 ms` + first sale write `29.574 ms`). Angka ini lebih baru daripada referensi r2 `306.767 ms`, tetapi tetap bukan janji RTO produksi: database produksi dapat lebih besar dan continuity replay/merge belum diukur untuk skenario counter tetap beroperasi. Karena itu rollback tidak dijamin selesai di dalam sisa 90 menit; konsekuensi operasionalnya adalah toko tetap tutup sampai owner incident release.
 
 ## 7. Aturan buffer rehearsal ulang
 
-Buffer T+46–T+68 bukan license untuk mencoba ulang sembarangan.
+Buffer T+46–T+68 bukan license untuk mencoba ulang sembarangan. Setelah recalibration r3, buffer juga tidak boleh dianggap cukup untuk target 100k sale: strict-linear sensitivity memberi chain baseline 56,050 menit dan contingency 84,075 menit, sehingga delay start chain secara langsung menggerus hard gate. Bila chain tidak dapat mulai tepat T+10, operator harus segera menilai abort/reschedule berdasarkan measurement production-scale yang sah atau owner timing decision tertulis; jangan menganggap “masih ada buffer” tanpa hitung sisa chain.
 
 Boleh memakai buffer hanya bila semua benar:
 
@@ -156,7 +205,7 @@ Private key mounted at / removed at:
 | T+56–T+68 |  |  | buffer kedua / retry sah |  |  |  |  |  |
 | T+68 |  |  | hard gate chain completion |  |  |  |  |  |
 | T+68–T+74 |  |  | post-migration verification |  |  |  |  |  |
-| T+74–T+78 |  |  | smoke POS + final protected backup |  |  |  |  |  |
+| T+74–T+78 |  |  | final protected backup create/verify lalu smoke POS |  |  |  |  |  |
 | T+78–T+82 |  |  | artifact/custody closeout |  |  |  |  |  |
 | T+82–T+86 |  |  | owner reopen decision |  |  |  |  |  |
 | T+86–T+90 |  |  | controlled reopen / incident handoff |  |  |  |  |  |
@@ -188,7 +237,9 @@ Witness signature/time:
 ## 9. Prinsip operator terakhir
 
 1. Sepuluh menit quiet-writer floor adalah floor arsitektural, bukan target performa.
-2. Evidence tidak reusable antar-window, antar-schema, antar-slice, atau antar-owner/installation binding.
-3. Positive-chain PASS pada frozen HEAD bukan izin melewati owner decision atau runtime gate.
-4. Satu FAIL berarti STOP; tidak ada patch manual, wrapper produksi baru, copy plaintext, atau reverse SQL.
-5. Keberhasilan hanya boleh diklaim setelah schema 905 retired, startup dan smoke POS pass, protected backup final verified, artifact custody lengkap, dan owner signoff tercatat.
+2. T+68 adalah latest hard gate, bukan waktu tunggu wajib; operator boleh maju lebih awal hanya setelah chain lengkap dan semua gate pass.
+3. Slack measured-scale adalah reserve produksi/retry/incident, bukan license kompresi, patch artifact, atau retry liar.
+4. Evidence tidak reusable antar-window, antar-schema, antar-slice, atau antar-owner/installation binding.
+5. Positive-chain PASS pada frozen HEAD bukan izin melewati owner decision atau runtime gate.
+6. Satu FAIL berarti STOP; tidak ada patch manual, wrapper produksi baru, copy plaintext, atau reverse SQL.
+7. Keberhasilan hanya boleh diklaim setelah schema 905 retired, startup dan smoke POS pass, protected backup final verified sebelum smoke, artifact custody lengkap, dan owner signoff tercatat.

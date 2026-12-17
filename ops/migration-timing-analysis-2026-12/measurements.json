@@ -1,0 +1,647 @@
+{
+  "schemaVersion": 1,
+  "lane": "validate-migration-timing",
+  "generatedAt": "2026-12-17T01:14:25.628Z",
+  "status": "analysis-complete",
+  "sources": {
+    "dryrunFinal": "ops/migration-runbook-dryrun-r3-2026-12/migration-runbook-dryrun-r3-final-evidence.json",
+    "dryrunPreliminary": "ops/migration-runbook-dryrun-r3-2026-12/migration-runbook-dryrun-r3-first-run-final-backup-missing-evidence.json",
+    "positiveChain": "ops/exact-money-positive-chain/evidence/frozen-head-762dc17-summary.json",
+    "realisticR3": "ops/em10-migration-rehearsal/evidence/realistic-full-chain-r3-2026-12.json",
+    "minuteWindow": "docs/ops/migration-window-minute-by-minute.md",
+    "productionRunbook": "docs/ops/exact-money-production-migration-runbook.md",
+    "rehearsalR2Review": "docs/reviews/em10-migration-rehearsal-r2-2026-12.md",
+    "dryrunR3Review": "docs/reviews/migration-runbook-dryrun-r3-2026-12.md"
+  },
+  "measurementBoundaries": [
+    "dryrun durationMs is wall-clock around powershell -File, including PowerShell startup and harness pipe capture overhead",
+    "dryrun step 14 is one aggregate timing for the 12 internal exact-money steps; it has no isolated per-command durations",
+    "12-power-loss-prepare duration is a harness timeout/pipe adaptation artifact and must not calibrate window minutes",
+    "dryrun fixture is small synthetic schema-25 data; realistic rehearsal has 400 items, 3000 sale documents, 5760 movements, 16293 journal lines, but schema-24 provenance and must not be treated as production 100k proof",
+    "all production extrapolations are sensitivity models, not SLAs"
+  ],
+  "dryrunHarness": {
+    "finalStatus": "pass",
+    "finalGeneratedAt": "2026-12-16T12:22:19.224Z",
+    "finalWallClockMs": 895008,
+    "steps": [
+      {
+        "id": "01-gate0-implementation-identity",
+        "phase": "gate-0",
+        "finalExitCode": 0,
+        "finalDurationMs": 905,
+        "preliminaryStepId": "01-gate0-implementation-identity",
+        "preliminaryExitCode": 0,
+        "preliminaryDurationMs": 1039,
+        "finalMinusPreliminaryMs": -134,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "07-owner-inventory",
+        "phase": "operator-inventory",
+        "finalExitCode": 0,
+        "finalDurationMs": 920,
+        "preliminaryStepId": "07-owner-inventory",
+        "preliminaryExitCode": 0,
+        "preliminaryDurationMs": 994,
+        "finalMinusPreliminaryMs": -74,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "08-em8-inventory",
+        "phase": "operator-inventory",
+        "finalExitCode": 0,
+        "finalDurationMs": 964,
+        "preliminaryStepId": "08-em8-inventory",
+        "preliminaryExitCode": 0,
+        "preliminaryDurationMs": 1180,
+        "finalMinusPreliminaryMs": -216,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "09-em8-validate-inputs",
+        "phase": "operator-input-validation",
+        "finalExitCode": 0,
+        "finalDurationMs": 902,
+        "preliminaryStepId": "09-em8-validate-inputs",
+        "preliminaryExitCode": 0,
+        "preliminaryDurationMs": 1140,
+        "finalMinusPreliminaryMs": -238,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "10-preflight",
+        "phase": "preflight",
+        "finalExitCode": 0,
+        "finalDurationMs": 2829,
+        "preliminaryStepId": "10-preflight",
+        "preliminaryExitCode": 0,
+        "preliminaryDurationMs": 3201,
+        "finalMinusPreliminaryMs": -372,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "11-usb-rotate",
+        "phase": "usb-custody",
+        "finalExitCode": 0,
+        "finalDurationMs": 1224,
+        "preliminaryStepId": "11-usb-rotate",
+        "preliminaryExitCode": 0,
+        "preliminaryDurationMs": 1270,
+        "finalMinusPreliminaryMs": -46,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "12-power-loss-prepare",
+        "phase": "hardware-drill-command",
+        "finalExitCode": 0,
+        "finalDurationMs": 120015,
+        "preliminaryStepId": "12-power-loss-prepare",
+        "preliminaryExitCode": 0,
+        "preliminaryDurationMs": 120019,
+        "finalMinusPreliminaryMs": -4,
+        "measurementNote": "invalid as operational drill duration: harness timeout/pipe adaptation around detached writer; not physical power-pull evidence"
+      },
+      {
+        "id": "13-power-loss-verify",
+        "phase": "hardware-drill-command",
+        "finalExitCode": 0,
+        "finalDurationMs": 1154,
+        "preliminaryStepId": "13-power-loss-verify",
+        "preliminaryExitCode": 0,
+        "preliminaryDurationMs": 1423,
+        "finalMinusPreliminaryMs": -269,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "14-exact-money-literal-chain",
+        "phase": "migration-chain",
+        "finalExitCode": 0,
+        "finalDurationMs": 658241,
+        "preliminaryStepId": "14-exact-money-literal-chain",
+        "preliminaryExitCode": 0,
+        "preliminaryDurationMs": 664502,
+        "finalMinusPreliminaryMs": -6261,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "15-final-backup-create-verify",
+        "phase": "post-migration",
+        "finalExitCode": 0,
+        "finalDurationMs": 3365,
+        "preliminaryStepId": null,
+        "preliminaryExitCode": null,
+        "preliminaryDurationMs": null,
+        "finalMinusPreliminaryMs": null,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "16-post-migration-smoke",
+        "phase": "post-migration",
+        "finalExitCode": 0,
+        "finalDurationMs": 988,
+        "preliminaryStepId": "15-post-migration-smoke",
+        "preliminaryExitCode": 1,
+        "preliminaryDurationMs": 1044,
+        "finalMinusPreliminaryMs": -56,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "17-retention-dry-run",
+        "phase": "retention-command",
+        "finalExitCode": 0,
+        "finalDurationMs": 1799,
+        "preliminaryStepId": null,
+        "preliminaryExitCode": null,
+        "preliminaryDurationMs": null,
+        "finalMinusPreliminaryMs": null,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      },
+      {
+        "id": "18-retention-execute",
+        "phase": "retention-command",
+        "finalExitCode": 0,
+        "finalDurationMs": 1881,
+        "preliminaryStepId": null,
+        "preliminaryExitCode": null,
+        "preliminaryDurationMs": null,
+        "finalMinusPreliminaryMs": null,
+        "measurementNote": "PowerShell process wall-clock including process startup and harness capture overhead"
+      }
+    ],
+    "chainReplication": {
+      "finalChainMs": 658241,
+      "preliminaryChainMs": 664502,
+      "preliminaryMinusFinalMs": 6261,
+      "preliminaryMinusFinalPctOfPreliminary": 0.009422093537716968
+    }
+  },
+  "positiveChain": {
+    "startedAt": "2026-12-16T03:49:00.164Z",
+    "finishedAt": "2026-12-16T04:00:04.051Z",
+    "wallClockMs": 663887,
+    "stepMs": 663626,
+    "steps": [
+      {
+        "name": "evidence-em6",
+        "kind": "evidence",
+        "schemaBefore": 25,
+        "schemaAfter": 25,
+        "durationMs": 124535,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:49:00.167Z"
+      },
+      {
+        "name": "em6-migrate",
+        "kind": "migration",
+        "schemaBefore": 25,
+        "schemaAfter": 901,
+        "durationMs": 443,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:51:04.728Z"
+      },
+      {
+        "name": "evidence-em7",
+        "kind": "evidence",
+        "schemaBefore": 901,
+        "schemaAfter": 901,
+        "durationMs": 124477,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:51:05.178Z"
+      },
+      {
+        "name": "em7-migrate",
+        "kind": "migration",
+        "schemaBefore": 901,
+        "schemaAfter": 902,
+        "durationMs": 429,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:53:09.681Z"
+      },
+      {
+        "name": "evidence-em8",
+        "kind": "evidence",
+        "schemaBefore": 902,
+        "schemaAfter": 902,
+        "durationMs": 124518,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:53:10.122Z"
+      },
+      {
+        "name": "em8-migrate",
+        "kind": "migration",
+        "schemaBefore": 902,
+        "schemaAfter": 903,
+        "durationMs": 541,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:55:14.672Z"
+      },
+      {
+        "name": "em9-control-ddl",
+        "kind": "migration",
+        "schemaBefore": 903,
+        "schemaAfter": 904,
+        "durationMs": 415,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:55:15.225Z"
+      },
+      {
+        "name": "evidence-em9",
+        "kind": "evidence",
+        "schemaBefore": 904,
+        "schemaAfter": 904,
+        "durationMs": 142800,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:55:15.651Z"
+      },
+      {
+        "name": "em9-activate",
+        "kind": "migration",
+        "schemaBefore": 904,
+        "schemaAfter": 904,
+        "durationMs": 527,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:57:38.483Z"
+      },
+      {
+        "name": "em10-control-ddl",
+        "kind": "migration",
+        "schemaBefore": 904,
+        "schemaAfter": 905,
+        "durationMs": 473,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:57:39.022Z"
+      },
+      {
+        "name": "evidence-em10",
+        "kind": "evidence",
+        "schemaBefore": 905,
+        "schemaAfter": 905,
+        "durationMs": 143934,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T03:57:39.506Z"
+      },
+      {
+        "name": "em10-retire",
+        "kind": "migration",
+        "schemaBefore": 905,
+        "schemaAfter": 905,
+        "durationMs": 534,
+        "exitCode": 0,
+        "startedAt": "2026-12-16T04:00:03.479Z"
+      }
+    ]
+  },
+  "realisticChain": {
+    "generatedAt": "2026-12-15T09:04:14.368Z",
+    "dataset": {
+      "schemaVersion": 24,
+      "databaseBytes": 11730944,
+      "buildMs": 3977.318
+    },
+    "counts": {
+      "saleDocuments": 3000,
+      "movements": 5760,
+      "journalLines": 16293,
+      "semanticRows": 0
+    },
+    "totals": {
+      "wallClockMs": 691963.436,
+      "stepMs": 682890.457,
+      "evidenceMs": 671144.231,
+      "migrationMs": 11746.226,
+      "quietObservationFloorMs": 600000,
+      "measuredVariableMs": 82890.457
+    },
+    "steps": [
+      {
+        "name": "evidence-em6",
+        "kind": "evidence",
+        "schemaBefore": 24,
+        "schemaAfter": 24,
+        "durationMs": 125281.618,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:04:14.370Z"
+      },
+      {
+        "name": "em6-migrate",
+        "kind": "migration",
+        "schemaBefore": 24,
+        "schemaAfter": 901,
+        "durationMs": 2452.965,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:06:19.665Z"
+      },
+      {
+        "name": "evidence-em7",
+        "kind": "evidence",
+        "schemaBefore": 901,
+        "schemaAfter": 901,
+        "durationMs": 126335.949,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:06:22.127Z"
+      },
+      {
+        "name": "em7-migrate",
+        "kind": "migration",
+        "schemaBefore": 901,
+        "schemaAfter": 902,
+        "durationMs": 3460.499,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:08:28.483Z"
+      },
+      {
+        "name": "evidence-em8",
+        "kind": "evidence",
+        "schemaBefore": 902,
+        "schemaAfter": 902,
+        "durationMs": 125476.311,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:08:31.966Z"
+      },
+      {
+        "name": "em8-migrate",
+        "kind": "migration",
+        "schemaBefore": 902,
+        "schemaAfter": 903,
+        "durationMs": 1506.96,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:10:37.463Z"
+      },
+      {
+        "name": "em9-control-ddl",
+        "kind": "migration",
+        "schemaBefore": 903,
+        "schemaAfter": 904,
+        "durationMs": 480.5,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:10:38.979Z"
+      },
+      {
+        "name": "evidence-em9",
+        "kind": "evidence",
+        "schemaBefore": 904,
+        "schemaAfter": 904,
+        "durationMs": 144617.274,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:10:39.468Z"
+      },
+      {
+        "name": "em9-activate",
+        "kind": "migration",
+        "schemaBefore": 904,
+        "schemaAfter": 904,
+        "durationMs": 1246.54,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:13:04.106Z"
+      },
+      {
+        "name": "em10-control-ddl",
+        "kind": "migration",
+        "schemaBefore": 904,
+        "schemaAfter": 905,
+        "durationMs": 539.314,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:13:05.362Z"
+      },
+      {
+        "name": "evidence-em10",
+        "kind": "evidence",
+        "schemaBefore": 905,
+        "schemaAfter": 905,
+        "durationMs": 149433.079,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:13:05.910Z"
+      },
+      {
+        "name": "em10-retire",
+        "kind": "migration",
+        "schemaBefore": 905,
+        "schemaAfter": 905,
+        "durationMs": 2059.448,
+        "exitCode": 0,
+        "startedAt": "2026-12-15T09:15:35.367Z"
+      }
+    ],
+    "runtimeStartup": {
+      "durationMs": 36.313,
+      "schemaVersion": 905,
+      "status": "pass"
+    },
+    "postMigrationOperationalSale": {
+      "durationMs": 234.208,
+      "saleRef": "1/JL/UTM/1226",
+      "totalMinor": "263700",
+      "journalId": "jrn_032b84bc-f6d8-4a0b-ae53-a224908d5939",
+      "paymentAmountMinor": "263700",
+      "movementQtyScaled": "-1000000",
+      "journalDebitMinor": "419283",
+      "journalCreditMinor": "419283",
+      "schemaVersion": 905,
+      "integrityCheck": "ok",
+      "foreignKeyViolations": 0,
+      "retirementStatus": "retired",
+      "status": "pass"
+    },
+    "finalProtectedBackup": {
+      "pass": true,
+      "backupId": "45fa6dda-c2ce-43b0-9bc9-59d5a7525a88",
+      "schemaVersion": 905,
+      "snapshotBytes": 11169792,
+      "createMs": 303.343,
+      "verifyMs": 42.944,
+      "verificationResult": "pass",
+      "verificationReason": null,
+      "totalMs": 1388.588
+    },
+    "protectedRestoreRto": {
+      "sourceDbPath": "C:\\tmp\\em10-r3-lane\\pre-window-source.sqlite",
+      "backupId": "5d4a6355-3c34-4aba-9f23-3ee7ae3dd435",
+      "backupBytes": 11309056,
+      "packageBytes": 11310055,
+      "createProtectedBackupMs": 209.343,
+      "preWindowVerifyMs": 45.385,
+      "incidentVerifyMs": 46.751,
+      "decryptAndWriteMs": 46.303,
+      "runtimeStartupMs": 33.586,
+      "operationalSmokeMs": 229.735,
+      "saleWriteMs": 29.574,
+      "restoreRtoMs": 408.218,
+      "plaintextSha256Matched": true,
+      "runtimeSchemaVersion": 24,
+      "integrityCheck": "ok",
+      "foreignKeyViolations": 0,
+      "operationalSaleRef": "1/JL/UTM/1226",
+      "operationalSaleTotalMinor": "263700",
+      "status": "pass"
+    },
+    "rollbackProbe": {
+      "durationMs": 1346.579,
+      "exitCode": 0,
+      "artifactPath": "C:\\tmp\\em10-r3-lane\\rollback-probe\\rollback.evidence.json",
+      "status": "pass",
+      "preMigrationChecksumRestored": true,
+      "semanticEquality": true,
+      "exactMinorValuesRestored": true,
+      "reverseSqlDowngradeScriptPresent": false,
+      "rollbackPolicyText": "restore a verified pre-slice backup, then apply continuity/replay analysis; no reverse SQL downgrade"
+    }
+  },
+  "laneComparisons": [
+    {
+      "window": "T+10–T+16",
+      "label": "EM-6 lane evidence+migrate",
+      "budgetMs": 360000,
+      "realistic3kMs": 127734.583,
+      "positiveFixtureMs": 124978,
+      "realisticMinusPositiveMs": 2756.5829999999987,
+      "budgetMinusRealisticMs": 232265.41700000002,
+      "realisticPctOfBudget": 0.3548182861111111
+    },
+    {
+      "window": "T+16–T+22",
+      "label": "EM-7 lane evidence+migrate",
+      "budgetMs": 360000,
+      "realistic3kMs": 129796.44799999999,
+      "positiveFixtureMs": 124906,
+      "realisticMinusPositiveMs": 4890.447999999989,
+      "budgetMinusRealisticMs": 230203.55200000003,
+      "realisticPctOfBudget": 0.3605456888888889
+    },
+    {
+      "window": "T+22–T+28",
+      "label": "EM-8 lane evidence+migrate",
+      "budgetMs": 360000,
+      "realistic3kMs": 126983.27100000001,
+      "positiveFixtureMs": 125059,
+      "realisticMinusPositiveMs": 1924.271000000008,
+      "budgetMinusRealisticMs": 233016.729,
+      "realisticPctOfBudget": 0.3527313083333334
+    },
+    {
+      "window": "T+28–T+29",
+      "label": "EM-9 control DDL",
+      "budgetMs": 60000,
+      "realistic3kMs": 480.5,
+      "positiveFixtureMs": 415,
+      "realisticMinusPositiveMs": 65.5,
+      "budgetMinusRealisticMs": 59519.5,
+      "realisticPctOfBudget": 0.008008333333333333
+    },
+    {
+      "window": "T+29–T+37",
+      "label": "EM-9 evidence+activation",
+      "budgetMs": 480000,
+      "realistic3kMs": 145863.814,
+      "positiveFixtureMs": 143327,
+      "realisticMinusPositiveMs": 2536.814000000013,
+      "budgetMinusRealisticMs": 334136.186,
+      "realisticPctOfBudget": 0.30388294583333336
+    },
+    {
+      "window": "T+37–T+38",
+      "label": "EM-10 control DDL",
+      "budgetMs": 60000,
+      "realistic3kMs": 539.314,
+      "positiveFixtureMs": 473,
+      "realisticMinusPositiveMs": 66.31399999999996,
+      "budgetMinusRealisticMs": 59460.686,
+      "realisticPctOfBudget": 0.008988566666666666
+    },
+    {
+      "window": "T+38–T+46",
+      "label": "EM-10 evidence+retirement",
+      "budgetMs": 480000,
+      "realistic3kMs": 151492.527,
+      "positiveFixtureMs": 144468,
+      "realisticMinusPositiveMs": 7024.527000000002,
+      "budgetMinusRealisticMs": 328507.473,
+      "realisticPctOfBudget": 0.31560943125
+    }
+  ],
+  "chainTotalsComparedTo58MinuteAllocation": {
+    "allocationMs": 3480000,
+    "positiveFixtureWallMs": 663887,
+    "dryrunFinalMs": 658241,
+    "dryrunPreliminaryMs": 664502,
+    "realistic3kStepMs": 682890.457,
+    "realistic3kWallMs": 691963.436,
+    "allocationMinusDryrunFinalMs": 2821759,
+    "allocationMinusRealistic3kWallMs": 2788036.5640000002,
+    "dryrunFinalPctOfAllocation": 0.18914971264367816,
+    "realistic3kWallPctOfAllocation": 0.19884006781609195
+  },
+  "extrapolation100kSales": {
+    "scaleFactor": 33.333333333333336,
+    "supersededR2PlanningEnvelope": {
+      "baselineMinutes": 38.965,
+      "contingencyMinutes": 58.448,
+      "whySuperseded": "computed from r2 partial/failed chain: four completed evidence slices plus failed EM-10 evidence; omitted successful EM-10 evidence overhead and EM-10 retirement"
+    },
+    "strictLinearR3Sensitivity": {
+      "method": "same deliberately conservative method as r2: scale all non-quiet variable work linearly by sales count; includes constant process/drill overhead as if it scaled, so upper-bound sensitivity rather than forecast",
+      "quietFloorMs": 600000,
+      "evidenceNonQuietMs": 71144.23100000003,
+      "migrationControlRetireMs": 11746.226,
+      "measuredVariableMs": 82890.457,
+      "scaledEvidenceNonQuietMinutes": 39.52457277777779,
+      "scaledMigrationControlRetireMinutes": 6.525681111111112,
+      "scaledVariableMinutes": 46.05025388888889,
+      "baselineMinutes": 56.05025388888889,
+      "contingencyMinutes": 84.07538083333333,
+      "chainStartAtMinute": 10,
+      "baselineCompletionMinuteIfStartT10": 66.05025388888889,
+      "contingencyCompletionMinuteIfStartT10": 94.07538083333333,
+      "latestStartMinuteForT68Baseline": 11.94974611111111,
+      "latestStartMinuteForT68Contingency": -16.075380833333327
+    },
+    "twoPointConstantPlusScaleSensitivity": {
+      "method": "low-confidence sensitivity only: treat tiny-fixture positive-chain variable work as constant and scale only delta observed at 3k; not production proof because only two points, tiny fixture, schema provenance differs, and constant/scale decomposition is inferred",
+      "positiveFixtureVariableMs": 63626,
+      "realisticMinusPositiveVariableMs": 19264.456999999995,
+      "scaledVariableMinutes": 11.762909444444443,
+      "baselineMinutes": 21.76290944444444,
+      "contingencyMinutes": 32.64436416666666,
+      "latestStartMinuteForT68Baseline": 46.23709055555556,
+      "latestStartMinuteForT68Contingency": 35.35563583333334
+    }
+  },
+  "hiddenSlackMeasuredScale": {
+    "chainStartMinute": 10,
+    "plannedActiveChainEndMinute": 46,
+    "hardGateMinute": 68,
+    "dryrunFinalCompletionMinute": 20.970683333333334,
+    "dryrunFinalHardGateHeadroomMinutes": 47.029316666666666,
+    "realistic3kCompletionMinute": 21.532723933333333,
+    "realistic3kHardGateHeadroomMinutes": 46.46727606666667,
+    "quietObservationFloorMinutes": 10,
+    "realisticVariableMinutes": 1.3815076166666667,
+    "note": "measured-scale slack is contingency reserve, not permission to compress schedule or skip retry buffer"
+  },
+  "timeCriticalCheckpoints": [
+    {
+      "checkpoint": "C1 T+10 quiet freeze/preflight",
+      "why": "chain start delay consumes the same T+10–T+68 envelope; strict-linear r3 baseline latest start is only T+11.950 and contingency cannot fit T+68"
+    },
+    {
+      "checkpoint": "C2 after each migration step",
+      "why": "correctness-critical more than duration-critical; measured mutation/control steps are milliseconds-to-seconds, but one failure invalidates forward progress"
+    },
+    {
+      "checkpoint": "EM-9/EM-10 evidence lanes",
+      "why": "slowest evidence slices because drill bundles add about 18–24s beyond the 120s quiet floor at measured scale; failure occurs late and retry consumes hard-gate reserve"
+    },
+    {
+      "checkpoint": "C4 T+68 chain completion",
+      "why": "absolute hard gate: strict-linear r3 baseline finishes T+66.050 only if started T+10; strict-linear contingency finishes T+94.075, outside window"
+    },
+    {
+      "checkpoint": "final protected backup before smoke",
+      "why": "first r3 run proved ordering dependency: chain passed but smoke failed when final schema-905 backup did not exist"
+    },
+    {
+      "checkpoint": "C5 before reopen and owner decision T+82–T+86",
+      "why": "backup/smoke/custody failure or owner decision latency directly prevents reopen even if migration chain completed early"
+    }
+  ]
+}

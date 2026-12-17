@@ -28,7 +28,7 @@ Keputusan yang mengikat:
 3. **Copy-forward tidak menggantikan kontrol R21.** Partition oracle, archive read-only substrate, baseline gate, federated bridge, dan signed boundary manifest milik WS-03b/c/e dan Lane 19. Engine mengkonsumsi boundary/classification output itu dan memproduksi measurement tambahan.
 4. **14 hari bukan bukti safety.** 14 hari hanya sizing recommendation. GO tetap tergantung EM6 streaming, executable R21 controls, production histogram, rehearsal copy produksi, rollback drill, dan owner gate.
 5. **Source production tidak pernah dimutasi.** Tidak ada tabel/index/pragma write di source production. Semua selection state ada di workspace sidecar; control checkpoint authoritative ada di shadow target.
-6. **Tidak ada partial target yang eligible cutover.** Target memiliki status migration-only; hanya target `SEALED` yang lolos seluruh verification boleh masuk EM6/chain berikutnya.
+6. **Tidak ada partial target yang eligible cutover.** Target memiliki status migration-only; hanya artifact pair `(target sqlite + external evidence manifest)` yang berstatus `SEALED` setelah seluruh verification boleh masuk EM6/chain berikutnya.
 
 ---
 
@@ -88,10 +88,10 @@ Delta immutable dilakukan dengan anti-join primary key pada snapshot, bukan asum
 
 Checkpoint batch authoritative harus commit bersama row-copy batch. Karena itu control tables `_cf_*` berada di **shadow target**, bukan hanya workspace terpisah:
 
-- `_cf_session`: session binding, schema hash, snapshot identity, cutoff, classifier version, owner approval reference, status.
+- `_cf_session`: session binding, source schema hash, target migration-load inventory hash, expected final baseline inventory hash, control schema version, snapshot identity, cutoff, classifier version, owner approval reference, status. Hash target tidak boleh memakai satu nama “schema hash” yang ambigu karena triggers memang absent selama load dan direstore sebelum seal.
 - `_cf_copy_unit`: table/copy-unit order, selection digest, source count, target count, status.
 - `_cf_batch`: unit, ordinal, key range, row count, bytes estimate, row hash, status, transaction token.
-- `_cf_final_gate`: hasil FK/integrity/count/hash/economic verification dan status `INCOMPLETE|FAILED_CLOSED|SEALED`.
+- `_cf_final_gate`: hasil FK/integrity/count/hash/economic verification dan status transient `INCOMPLETE|FAILED_CLOSED|GATES_PASSED`. Status `SEALED` bukan flag sqlite; ia hanya valid pada artifact pair setelah `_cf_*` dibersihkan dan manifest eksternal menunjuk content hash target final.
 
 Workspace menyimpan mirror/progress untuk operator, tetapi resume authority adalah `_cf_batch` di target. Semua `_cf_*` wajib diekspor ke evidence lalu dibersihkan sebelum target masuk EM6.
 
@@ -161,7 +161,7 @@ Rules minimal:
 5. `accounting_journal_lines`: semua lines untuk selected journal; tidak pernah partial per journal.
 6. `receivable_documents`: hot/open/partial state plus selected sale/opening-balance lineage.
 7. `receivable_payment_documents`: hot plus allocation/receivable lineage plus reversal chain.
-8. `receivable_payment_allocations`: payment/receivable lineage; total allocation tidak boleh partial dalam satu payment document.
+8. `receivable_payment_allocations`: payment/receivable lineage; total allocation tidak boleh partial dalam satu payment document. Untuk receivable yang selected, seluruh allocation/cancellation lineage historis wajib ikut tanpa mempedulikan business-date window, karena outstanding saat ini adalah `initial_outstanding - net payment allocation - cancellation`. Men-copy receivable lama tanpa pre-cutoff allocation lineage akan meng-overstate outstanding.
 9. `cash_sessions`: open at `H`, overlap window, atau referenced by selected sale/payment/refund/journal line.
 10. `stock_opname_sessions`: active/in window; semua lines/observations/interim untuk selected session.
 11. `approvals`: pending/open state plus approval_id lineage dari selected rows.
@@ -170,8 +170,19 @@ Rules minimal:
 14. `fraud_*`: policy/current config plus findings/reviews/evidence yang mereferensikan selected movement/payment/sale atau masih unresolved.
 15. `receivable_reminder_*`: recipient/config/scope full; delivery/outbox/runs/snooze hot/pending/invoice-lineage; pairing code tidak ikut default.
 16. Semua rows yang di-copy hanya untuk memenuhi FK diberi partition `REFERENCE_COPY`, bukan `EXACT_ACTIVITY_COPY`.
+17. `REFERENCE_COPY` tidak boleh silently override klasifikasi `NO_COPY_ARCHIVE_EVIDENCE`, `NO_COPY_EPHEMERAL`, atau `BOUNDARY_CONFIG_REVIEW`. Bila copied child punya mandatory FK ke tabel/row kelas itu, engine fail-closed untuk owner decision; tidak ada override otomatis demi FK closure.
 
 Malformed/postdated business dates (`not-a-date`, `1970`, `9999`, exact-`T0`, backdated/postdated rows) tetap harus masuk fixture classification oracle. Untuk rows tanpa tanggal valid, engine tidak boleh silent exclude; ia masuk quarantine atau lineage/physical identity class sesuai partition oracle.
+
+### 5.4 Online pre-copy versus final closeout reconciliation
+
+Pre-copy online boleh mengisi shadow target lebih awal, tetapi target itu **belum authoritative** dan masih migration workspace. Karena final closeout wajib recompute terhadap `S_final`, engine harus mendukung tiga bentuk reconcile checkpointed:
+
+1. **Append-only delta**: rows immutable baru pada `S_final` ditambah dengan anti-join primary key/membership boundary.
+2. **Mutable full-reference reconcile**: untuk master/current-state yang memang mutable, key set dan column values target dibandingkan full terhadap `S_final`; update/delete/insert dilakukan dalam migration mode. Versioned/immutable reference tables tidak di-update; perbedaan berarti rows baru atau corruption dan fail-closed.
+3. **Selection retraction**: rows fact/lineage yang sudah ter-copy online tetapi tidak lagi masuk final selection harus dihapus dari pre-seal target dalam batch checkpointed, atau target dibuat ulang dari clean shadow. Keberadaan rows itu tidak boleh diam-diam dipertahankan sebagai “extra” karena akan merusak partition exactness.
+
+Delete/update ini tidak melanggar immutability production karena terjadi sebelum seal pada artifact migration-only dengan runtime triggers disuppress. Setelah seal, target menjadi input immutable chain dan tidak boleh diubah copy engine. Reconciliation units memakai `_cf_batch` sama seperti copy units; tidak ada bulk delete tanpa checkpoint. Insert/reconcile mengikuti topological parent-before-child, sedangkan retraction/delete mengikuti reverse topological child-before-parent atau satu deferred batch yang memuat seluruh dependent range.
 
 ---
 
@@ -203,7 +214,9 @@ Rationale: konfigurasi backup mungkin harus melanjutkan proteksi pasca-cutover, 
 
 `stock_balance_projection`, `receivable_outstanding_projection`, `fraud_checkpoints`.
 
-Rationale: projections/checkpoints harus dibangun ulang dari copied facts. Source projection boleh dibandingkan sebagai oracle/evidence tetapi tidak menjadi row authority. Ini juga menghindari double-apply trigger projection.
+Rationale: projections/checkpoints harus dibangun ulang secara deterministic. `stock_balance_projection` tidak boleh hanya menjumlah copied hot movements karena gerakan pre-cutoff sengaja tidak ikut; ia harus di-seed dari opening quantity baseline pada `T0` lalu menerapkan hot copied movements. `movement_highwater_id` harus highwater processing deterministic (maksimum movement source yang sudah direpresentasikan baseline/copy sesuai boundary), bukan `0` atau wall-clock-dependent value. `receivable_outstanding_projection` dibangun dari copied receivable facts/state closure, termasuk full allocation/cancellation lineage historis untuk receivable selected. `fraud_checkpoints` tidak copy mentah: highwater per input table di-clamp maksimum ke final ingestion boundary tanpa pernah memajukan checkpoint melewati evidence scan yang benar-benar ada; `last_successful_scan_run_id` direbind ke copied scan run atau `NULL` dengan evidence; `non_integer_checkpoint_json` direconcile terhadap membership boundary. Checkpoint tidak boleh dimajukan ke `H` hanya karena archive sengaja tidak di-copy.
+
+`updated_at` pada derived rows tidak boleh wall clock rebuild. Gunakan deterministic boundary timestamp `H` atau value canonical yang ditetapkan plan digest; wall clock aktual hanya masuk evidence metadata. Perbandingan dengan source projection memakai semantic fields (`qty`, highwater/equation, allocation/outstanding/status), bukan timestamp trigger yang memang nondeterministic. Source projection boleh dibandingkan sebagai oracle/evidence tetapi tidak menjadi row authority. Ini juga menghindari double-apply trigger projection.
 
 ### 6.6 `NO_COPY_ARCHIVE_EVIDENCE` — tetap archive-only
 
@@ -223,7 +236,7 @@ Rationale: force re-auth adalah posture aman; pairing code one-time tidak boleh 
 
 ### 7.1 Sumber order
 
-Order tidak boleh hardcoded manual tanpa validasi schema. Implementation menghitung dependency graph dari `PRAGMA foreign_key_list` pada source/target, mengabaikan self-edge untuk sort level, lalu fail-closed bila menemukan cycle lintas tabel. Self-referencing tables di-copy dengan intra-table deterministic order memakai lineage dependency bila dapat dibuktikan; enforcement FK lintas batch memakai controlled deferment.
+Order tidak boleh hardcoded manual tanpa validasi schema. Implementation menghitung dependency graph dari `PRAGMA foreign_key_list` pada source/target, mengabaikan self-edge untuk sort level, lalu fail-closed bila menemukan cycle lintas tabel. Self-referencing tables wajib mendapatkan intra-table topological `copy_sequence` parent-before-child di workspace; bila self-edge membentuk cycle atau ordering tidak dapat dibuktikan, engine fail-closed. Controlled FK deferment hanya menutup ordering di dalam satu batch, bukan pengganti topological sequence lintas batch.
 
 Skeleton topological level pada HEAD adalah:
 
@@ -286,8 +299,8 @@ Aturan pemakaian skeleton:
 1. No-copy nodes di-skip, tetapi tidak boleh menurunkan level dependen.
 2. `DERIVED_REBUILD` tidak copy pada level aslinya; rebuild terjadi setelah seluruh fact input selesai.
 3. Dalam satu level, order default lexicographic kecuali dependency intra-level eksplisit mengharuskan order lain.
-4. `accounting_accounts`, `customers`, `movements`, `accounting_journal_entries`, `receivable_payment_documents`, drawer decisions, dan fraud reviews memiliki self-reference. Engine harus mengurutkan parent-before-child bila memungkinkan, tetapi correctness tidak bergantung pada asumsi itu; final `PRAGMA foreign_key_check` adalah gate.
-5. FK enforcement tetap `ON` selama copy. Untuk self/cross-cycle yang valid tetapi ordering tidak total, batch transaction memakai `PRAGMA defer_foreign_keys=ON` scoped transaction. Jika SQLite/build tidak mendukung semantics itu untuk kasus nyata, lane implementation harus STOP dan meminta owner approval untuk mode FK-off terkontrol; tidak boleh diam-diam fallback.
+4. `accounting_accounts`, `customers`, `movements`, `accounting_journal_entries`, `receivable_payment_documents`, drawer decisions, dan fraud reviews memiliki self-reference. Engine wajib membangun `copy_sequence` parent-before-child; bila sequence tidak dapat dibuktikan acyclic/total untuk selected rows, engine fail-closed. Final `PRAGMA foreign_key_check` adalah gate tambahan, bukan pengganti ordering.
+5. FK enforcement tetap `ON` selama copy. `PRAGMA defer_foreign_keys=ON` hanya boleh scoped dalam satu batch transaction untuk ordering valid yang parent/child-nya berada dalam transaction itu; ia tidak menyelesaikan parent yang datang di batch berikutnya. Jika SQLite/build tidak mendukung semantics itu untuk kasus nyata, lane implementation harus STOP dan meminta owner approval untuk mode FK-off terkontrol; tidak boleh diam-diam fallback.
 
 ### 7.2 Copy waves operasional
 
@@ -375,8 +388,8 @@ LIMIT ?batch_size;
 Ketentuan:
 
 1. Column list dibuat dari schema introspection dan dipin ke schema hash; tidak ada `SELECT *` production.
-2. Batch keyset memakai primary key canonical. Composite keys memakai tuple comparison atau materialized ordered key table.
-3. Untuk text IDs, ordering PK cukup untuk determinisme, bukan asumsi insertion order.
+2. Batch keyset memakai primary key canonical untuk tabel tanpa self-reference. Composite keys memakai tuple comparison atau materialized ordered key table.
+3. Untuk text IDs, ordering PK cukup untuk determinisme, bukan asumsi insertion order. Untuk self-referencing tables (`movements`, `accounting_journal_entries`, `receivable_payment_documents`, customers/accounts/drawer/fraud review self-links), workspace memberi `copy_sequence` topological intra-table parent-before-child; batching memakai sequence itu, bukan PK keyset mentah, agar FK parent tidak datang di batch berikutnya.
 4. Batch size punya dua batas: row cap dan estimated byte cap. Nilai awal engineering: 5.000–25.000 rows atau 32–128 MiB SQL payload per batch, lalu dikalibrasi rehearsal. Nilai final wajib preflight evidence, bukan hardcoded dogma.
 5. Satu batch = satu target transaction yang juga menulis `_cf_batch`.
 6. Attachment file bytes berada di luar row SQLite bila `storage_key` menunjuk file; copy file memakai streaming filesystem chunks + SHA-256, bukan `readFileSync` penuh.
@@ -387,24 +400,25 @@ Ketentuan:
 
 ### 10.1 Trigger posture
 
-Schema HEAD punya banyak immutable triggers. Insert-only copy umumnya aman, tetapi projection triggers berbahaya:
+Schema HEAD hasil introspeksi memiliki **124 DML triggers**: 57 update, 52 delete, dan 15 insert. Inventory implementation harus schema-derived, tetapi klasifikasi exact pada HEAD adalah:
 
-- `movements_stock_balance_projection_after_insert`;
-- receivable document/allocation/cancellation projection triggers.
+1. **Update/delete enforcement triggers** — 109 triggers update/delete. Mayoritas immutable guards; subset juga lineage/transition enforcement seperti fraud policy/update guards. Insert-only copy tidak mengeksekusinya, tetapi final reconcile update/delete pre-seal akan terhalang atau divalidasi oleh runtime semantics yang tidak sesuai untuk migration bila triggers aktif.
+2. **Projection after-insert triggers** — 4 triggers: `movements_stock_balance_projection_after_insert`, `receivable_documents_outstanding_projection_after_insert`, `receivable_allocations_outstanding_projection_after_insert`, `receivable_cancellations_outstanding_projection_after_insert`. Ini berbahaya karena hot copy bukan full movement history dan karena `updated_at` trigger memakai wall clock sehingga tidak deterministic.
+3. **Projection consistency guards** — 2 triggers: `receivable_allocations_outstanding_projection_guard` dan `receivable_cancellations_outstanding_projection_guard`. Guard ini menolak insert bila projection tidak konsisten pada saat itu; ordering bulk copy historis tidak boleh bergantung pada projection transient.
+4. **Runtime insert-validation/lineage triggers** — 9 triggers: `movements_bundle_out_transformation_required`, `sales_return_lines_anchor_validate`, `receivable_allocations_validate_insert`, `receivable_allocations_guard_amounts`, `receivable_payment_reversal_target_validate`, `receivable_tenders_validate_insert`, `receivable_cancellation_validate_insert`, `fraud_finding_reviews_lineage_insert`, dan `fraud_policy_active_lineage_insert`. Trigger-trigger ini menegakkan invariant untuk write runtime sekarang, bukan migration copy historis. Contoh konkret: trigger bundle_out saat ini selalu abort insertion baru; copy historis `bundle_out` akan gagal walau row itu valid sebagai evidence lama.
 
-Karena `stock_balance_projection` dan `receivable_outstanding_projection` adalah `DERIVED_REBUILD`, engine harus menonaktifkan atau mencegah efek projection triggers selama bulk copy. Strategi preferred:
+Karena SQLite tidak punya selective `DISABLE TRIGGER` yang portable dan aman, production design memakai **migration-load schema posture**:
 
-1. copy facts ke target;
-2. rebuild projection sekali dari facts;
-3. compare dengan source projection snapshot untuk selected scope;
-4. baru aktifkan/validasi trigger inventory.
+1. target shadow dibuat dengan tables/indexes/views/constraints base yang sama tetapi **tanpa DML triggers** selama bulk copy/reconcile;
+2. target harus benar-benar zero-row sebelum copy pertama. Migration chain HEAD mengandung seed/reference DML; initializer harus memakai schema-only DDL reconstruction atau men-scrub seed rows reverse-topological sebelum session binding. Scrub/exclusion manifest wajib masuk evidence. `INSERT OR REPLACE`, `INSERT OR IGNORE`, atau merge diam-diam terhadap seed rows dilarang karena merusak value-preservation proof;
+3. copy/reconcile insert/update/delete pre-seal terjadi dalam migration mode;
+4. historical rows di-copy apa adanya; engine tidak menjalankan current-runtime write validation sebagai syarat copy;
+5. verifier menjalankan invariant historis/lineage secara eksplisit dan memisahkan valid legacy state dari corruption/quarantine;
+6. derived projections dibangun deterministic setelah facts complete — stock projection di-seed opening baseline lalu hot movements, receivable projection dari copied receivable facts;
+7. seluruh trigger DDL final dibuat ulang persis sesuai schema baseline sebelum seal;
+8. trigger/index/schema inventory hash final harus identical dengan expected baseline. Menghapus/merename trigger secara ad hoc tanpa inventory hash tidak boleh.
 
-Karena SQLite tidak punya `DISABLE TRIGGER` portable, implementation harus memilih salah satu dan menguji eksplisit:
-
-- create target schema tanpa projection triggers selama bulk load, lalu create triggers sesuai schema DDL sebelum seal dengan schema-hash proof; atau
-- copy melalui shadow staging tables lalu insert final menggunakan controlled trigger-suppression migration mode yang terdokumentasi.
-
-Menghapus/merename trigger secara ad hoc tanpa inventory hash tidak boleh.
+Konsekuensi penting: copy executor tidak boleh bergantung pada side effect trigger untuk correctness. Semua derived state harus reproducible dari baseline+copied facts, dan semua validation yang disuppress selama load harus punya verifier counterpart atau quarantine.
 
 ### 10.2 FK preservation
 
@@ -422,15 +436,19 @@ Remapping hanya diperbolehkan untuk multi-source merge masa depan, bukan migrati
 
 ### 10.4 Global uniqueness/idempotency
 
-Selective copy menciptakan risiko besar: UNIQUE constraints target hanya melihat rows yang ikut, sehingga idempotency key/document number lama yang tidak ikut dapat dipakai ulang. Engine wajib membangun `copyforward_idempotency_registry` minimal berisi:
+Selective copy menciptakan risiko besar: UNIQUE constraints target hanya melihat rows yang ikut, sehingga idempotency key/document number lama yang tidak ikut dapat dipakai ulang. Engine wajib membangun logical `copyforward_idempotency_registry` minimal berisi:
 
 ```text
 table_name, key_kind, key_value, source_partition, source_row_key, source_row_hash
 ```
 
-Registry mencakup seluruh source untuk unique operational keys, termasuk rows `ARCHIVE_ONLY_DETAIL`: idempotency keys sales/movements/payment/cash/journals/receivables/returns/opname/posting requests, document/journal/payment/ref numbers, SKU/barcode bila unique constraints/runtime menganggap unik, dan numbering sequences.
+Registry mencakup seluruh source untuk unique operational keys, termasuk rows `ARCHIVE_ONLY_DETAIL`: idempotency keys sales/movements/payment/cash/journals/receivables/returns/opname/posting requests/attachments, document/journal/payment/ref numbers, attachment `storage_key`/link/event idempotency keys, SKU/barcode bila unique constraints/runtime menganggap unik, dan numbering sequences.
 
-Runtime pasca-cutover harus memeriksa registry sebelum menerima key baru. Jika integration runtime itu belum ada, copy-forward belum production GO. Registry tidak menyimpan payload besar; `posting_requests.result_json` lama tetap archive-only bila tidak selected.
+Placement harus tegas: registry dibangun streaming di **workspace/evidence artifact**, bukan application table baru di shadow target pre-conversion, agar final baseline schema hash tetap exact. Registry diekspor content-addressed dan menjadi input boundary untuk EM6/final migration/runtime integration. Jika final operational DB memerlukan tabel enforcement baru, pembuatan tabel itu adalah migration/runtime integration step yang owner-authorized di luar artifact pre-conversion WS-03d. Runtime pasca-cutover harus memeriksa registry sebelum menerima key baru. Jika integration runtime itu belum ada, copy-forward belum production GO.
+
+Registry tidak menyimpan payload besar; `posting_requests.result_json` lama tetap archive-only bila tidak selected. Pembuatannya streaming/bounded-memory dan bytes-nya masuk workspace/evidence disk preflight.
+
+Risiko reuse juga berlaku untuk **integer/rowid primary keys**, bukan hanya business idempotency keys. Selective copy dapat membuat `MAX(pk)` target lebih rendah daripada source karena rows archive-only berada di tail; SQLite/runtime kemudian dapat mengalokasikan ulang ID yang sudah dipakai archive. Engine wajib mengekspor `copyforward_key_highwater_manifest` untuk setiap tabel integer-monotonic: table/pk columns, source highwater pada `H`, copied max key, boundary digest, dan apakah tail archive-only ada. Manifest ini bagian dari generalized ingestion boundary dan runtime/final migration wajib membuktikan enforcement sebelum operational cutover (misalnya sequence/highwater control atau runtime allocator gate yang owner-approved). Tidak ada runtime write pada sealed pre-conversion target; artifact itu hanya input EM6. Jika enforcement highwater belum ada, copy-forward belum production GO.
 
 ---
 
@@ -441,7 +459,7 @@ Runtime pasca-cutover harus memeriksa registry sebelum menerima key baru. Jika i
 `_cf_session` mem-bind:
 
 - source snapshot identity/content digest dan boundary identity;
-- target schema hash + application/schema version;
+- target migration-load inventory hash, expected final baseline inventory hash, control schema version, dan application/schema version;
 - cutoff `T0`, timezone/UTC representation, selection algorithm version;
 - partition oracle version/hash;
 - copy plan digest, dependency graph digest, git commit/build hash;
@@ -455,28 +473,33 @@ Setiap batch:
 
 1. hitung key range deterministic dari snapshot/selection;
 2. `BEGIN IMMEDIATE` pada target;
-3. `INSERT SELECT` batch;
-4. hitung count/batch digest;
-5. insert/update `_cf_batch` dalam transaction sama;
-6. `COMMIT`.
+3. stream-scan rows source pada key range itu satu row at a time untuk count + canonical batch digest; ini double-scan kecil per batch, bukan `.all()` atau array batch di Node;
+4. `INSERT SELECT` batch pada key range yang sama;
+5. cocokkan `changes()`/count insert dengan scan count;
+6. insert/update `_cf_batch` dalam transaction sama;
+7. `COMMIT`.
+
+Digest batch adalah digest source-canonical untuk rows yang seharusnya tercopy; full target/source comparison pada section 12 tetap wajib karena batch digest saja tidak membuktikan SQLite type/affinity roundtrip. Attachment bytes memakai streaming file hash terpisah. Bila double-scan cost terbukti terlalu besar, implementation boleh mengusulkan SQL-level digest extension, tetapi harus tetap membuktikan canonicalization type-stable dan bounded-memory; tidak boleh menurunkan verification menjadi count-only.
 
 Crash sebelum commit menyebabkan rollback seluruh batch. Crash setelah commit sudah punya checkpoint. Resume mulai pada ordinal/key checkpoint terakhir; tidak scan/copy ulang dari nol.
 
-Seluruh copy tidak dibungkus satu transaction raksasa karena WAL/disk explosion. Atomicity semantic diberikan oleh status: target default `INCOMPLETE` dan tidak eligible. Final seal transaction hanya menandai `SEALED` setelah seluruh verification pass.
+Seluruh copy tidak dibungkus satu transaction raksasa karena WAL/disk explosion. Atomicity semantic diberikan oleh status migration-only: target default `INCOMPLETE` dan tidak eligible. Setelah verification pass, status `SEALED` diterbitkan sebagai artifact-pair manifest eksternal sesuai finalization sequence; tidak ada target partial yang dapat menjadi eligible hanya karena file SQLite ada.
 
 ### 11.3 Finalization atomicity
 
 Finalization sequence:
 
-1. semua copy units complete;
-2. derived rebuild complete;
+1. semua copy/reconcile units complete;
+2. derived rebuild baseline-aware complete;
 3. verification queries full selesai;
-4. `_cf_final_gate` ditulis dalam transaction final bersama schema/trigger inventory restoration;
-5. checkpoint/WAL dimitigate sesuai runbook;
-6. evidence manifest final ditulis dan di-hash;
-7. target dinyatakan `SEALED` hanya setelah evidence export ikut lengkap.
+4. trigger DDL final direstore dan inventory hash diverifikasi;
+5. `_cf_final_gate` ditulis dalam transaction final sebagai transient control evidence;
+6. checkpoint/WAL dimitigate sesuai runbook;
+7. `_cf_*` control evidence diekspor dan diverifikasi;
+8. `_cf_*` objects dibersihkan, lalu schema hash final dibuktikan;
+9. evidence manifest final ditulis/di-hash/ditandatangani sesuai boundary substrate.
 
-Jika final verification gagal, target `FAILED_CLOSED`; tidak boleh diperbaiki manual di tempat. Perbaikan dilakukan dengan mengubah selection/plan/correction artifact dan rerun deterministic.
+`SEALED` adalah status **artifact pair** `(shadow target sqlite + external evidence manifest)`, bukan hanya flag dalam sqlite. Karena `_cf_*` transient dibersihkan, file target tanpa evidence manifest tidak pernah eligible. Manifest harus menunjuk content hash target setelah cleanup/checkpoint/close dan seluruh gate results. Setelah hash final diambil, write/checkpoint apa pun pada file itu meng-invalidasi manifest dan memaksa re-verification/reseal. Jika final verification gagal, artifact pair `FAILED_CLOSED`; tidak boleh diperbaiki manual di tempat. Perbaikan dilakukan dengan mengubah selection/plan/correction artifact dan rerun deterministic.
 
 ### 11.4 Kill/resume matrix minimum
 
@@ -617,7 +640,7 @@ Sebelum target masuk EM6:
 
 1. export `_cf_session`, `_cf_copy_unit`, `_cf_batch`, `_cf_final_gate` ke evidence;
 2. drop migration-only `_cf_*` objects dari target;
-3. restore/verify trigger/index/schema inventory;
+3. verify trigger/index/schema inventory final;
 4. run final FK/integrity/schema hash;
 5. checkpoint shadow target sesuai runbook;
 6. bersihkan workspace/temp artifact yang tidak masuk retention;

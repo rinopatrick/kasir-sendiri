@@ -9,7 +9,7 @@
 
 **Verdict keseluruhan: PASS untuk perilaku backup retention yang divalidasi pada fixture disposable lokal.**
 
-Pada HEAD `cda1bab7543972058387e7589a914d3402a0e0d8`, validasi end-to-end membuktikan bahwa policy protected-backup retention berperilaku sesuai kontrak operator di `docs/ops/backup-operations-runbook.md` dan keputusan `0023` untuk skenario yang dieksekusi:
+Pada HEAD `cda1bab7543972058387e7589a914d3402a0e0d8`, validasi end-to-end membuktikan bahwa policy protected-backup retention berperilaku sesuai kontrak operator di `docs/ops/backup-operations-runbook.md` dan keputusan retention canonical `0028` (`docs/decisions/0028-backup-protected-retention-rotation.md`; saat evidence awal ditulis sempat bernomor `0023`) untuk skenario yang dieksekusi:
 
 1. Policy aktif persis **48 jam interval + 7 daily + 4 weekly + 12 monthly**.
 2. `retention` tanpa `--execute` adalah dry-run murni: `executed=false`, `retiredCount=0`, `blockedCount=0`, tidak ada byte paket yang hilang, dan tidak ada custody/audit `retirement_executed` yang dibuat.
@@ -260,7 +260,7 @@ Ada dua arti kapasitas yang divalidasi.
 
 ### 5a. Bounded logical capacity melalui count rotation
 
-Pada happy path, count policy membuang tujuh paket redundant/outside-policy dan logical byte usage turun persis sebesar byte yang dilaporkan custody evidence. Ini membuktikan mekanisme capacity control yang menjadi dasar decision `0023` bekerja pada paket nyata.
+Pada happy path, count policy membuang tujuh paket redundant/outside-policy dan logical byte usage turun persis sebesar byte yang dilaporkan custody evidence. Ini membuktikan mekanisme capacity control yang menjadi dasar decision retention `0028` (nomor awal `0023`) bekerja pada paket nyata.
 
 ### 5b. Volume-full fault injection saat byte cleanup
 

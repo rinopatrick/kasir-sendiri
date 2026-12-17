@@ -127,7 +127,7 @@ locations/items/customers/payment_channels/banks/auth/accounting masters
 
 Reverse/live-state closure yang wajib:
 
-- open/partial receivable → receivable document + sale_ref + allocation/payment/journal lineage;
+- open/partial receivable → receivable document + sale_ref + allocation/payment/journal lineage; pre-cutoff rows pada chain ini yang mempengaruhi outstanding opening state ber-partition `BASELINE_EFFECT`, bukan `REFERENCE_COPY`;
 - payment document reversal → reversal target closure;
 - return/refund/claim → original sale + original payment allocation + original/inventory movement;
 - active/open cash session → sale/payment/refund rows yang menyebut session itu;
@@ -161,7 +161,7 @@ Rules minimal:
 5. `accounting_journal_lines`: semua lines untuk selected journal; tidak pernah partial per journal.
 6. `receivable_documents`: hot/open/partial state plus selected sale/opening-balance lineage.
 7. `receivable_payment_documents`: hot plus allocation/receivable lineage plus reversal chain.
-8. `receivable_payment_allocations`: payment/receivable lineage; total allocation tidak boleh partial dalam satu payment document. Untuk receivable yang selected, seluruh allocation/cancellation lineage historis wajib ikut tanpa mempedulikan business-date window, karena outstanding saat ini adalah `initial_outstanding - net payment allocation - cancellation`. Men-copy receivable lama tanpa pre-cutoff allocation lineage akan meng-overstate outstanding.
+8. `receivable_payment_allocations`: payment/receivable lineage; total allocation tidak boleh partial dalam satu payment document. Untuk receivable yang selected, seluruh allocation/cancellation lineage historis wajib ikut tanpa mempedulikan business-date window, karena outstanding saat ini adalah `initial_outstanding - net payment allocation - cancellation`. Men-copy receivable lama tanpa pre-cutoff allocation lineage akan meng-overstate outstanding. Pre-cutoff rows yang ikut dalam equation itu ber-partition `BASELINE_EFFECT`; post-`T0` rows tetap `EXACT_ACTIVITY_COPY`.
 9. `cash_sessions`: open at `H`, overlap window, atau referenced by selected sale/payment/refund/journal line.
 10. `stock_opname_sessions`: active/in window; semua lines/observations/interim untuk selected session.
 11. `approvals`: pending/open state plus approval_id lineage dari selected rows.
@@ -169,7 +169,7 @@ Rules minimal:
 13. `attachments`: active review/quarantine plus links ke selected object; blob metadata/bytes untuk selected attachment; events/links closure.
 14. `fraud_*`: policy/current config plus findings/reviews/evidence yang mereferensikan selected movement/payment/sale atau masih unresolved.
 15. `receivable_reminder_*`: recipient/config/scope full; delivery/outbox/runs/snooze hot/pending/invoice-lineage; pairing code tidak ikut default.
-16. Semua rows yang di-copy hanya untuk memenuhi FK diberi partition `REFERENCE_COPY`, bukan `EXACT_ACTIVITY_COPY`.
+16. Rows yang di-copy hanya untuk memenuhi FK dan tidak mempengaruhi opening state/economic equation diberi partition `REFERENCE_COPY`, bukan `EXACT_ACTIVITY_COPY`. Row pre-`T0` yang mempengaruhi opening state tetap `BASELINE_EFFECT` walau juga diperlukan untuk closure.
 17. `REFERENCE_COPY` tidak boleh silently override klasifikasi `NO_COPY_ARCHIVE_EVIDENCE`, `NO_COPY_EPHEMERAL`, atau `BOUNDARY_CONFIG_REVIEW`. Bila copied child punya mandatory FK ke tabel/row kelas itu, engine fail-closed untuk owner decision; tidak ada override otomatis demi FK closure.
 
 Malformed/postdated business dates (`not-a-date`, `1970`, `9999`, exact-`T0`, backdated/postdated rows) tetap harus masuk fixture classification oracle. Untuk rows tanpa tanggal valid, engine tidak boleh silent exclude; ia masuk quarantine atau lineage/physical identity class sesuai partition oracle.
@@ -535,7 +535,7 @@ Verification production wajib full untuk copied set; sampling hanya debugging ta
 1. Quantity conservation: `BASELINE_EFFECT + hot EXACT_ACTIVITY_COPY` mereproduksi full quantity untuk item/location oracle. Oracle `+10/-4/-2 => 4` wajib.
 2. Cost conservation: opening moving-average numerator/denominator + hot costed movements = full cost evidence, dengan mismatch fail-closed.
 3. Journal conservation: debit/credit balance per selected journal; total debit/credit conservation untuk partition boundaries yang didefinisikan R21.
-4. Receivable conservation: initial outstanding + allocation/cancellation transitions konsisten; tidak ada allocation yatim atau payment partial.
+4. Receivable conservation: initial outstanding + allocation/cancellation transitions yang terklasifikasi `BASELINE_EFFECT`/`EXACT_ACTIVITY_COPY` konsisten exactly-once; tidak ada allocation yatim, payment partial, atau pre-cutoff payment yang diam-diam diperlakukan sebagai `REFERENCE_COPY` non-ekonomis.
 5. Inventory/return/opname lineage: return lines menunjuk original/inventory movement closure yang benar; opname adjustments dan interim movement tidak double-count.
 6. Reference closure tidak boleh menjadi aktivitas ekonomi kedua. `REFERENCE_COPY` hanya referential, tidak dihitung ulang dalam baseline/hot aggregation.
 7. Crossing/full report equivalence adalah tanggung jawab federated bridge WS-03e; engine hanya menjamin row evidence yang diperlukan bridge tersedia.

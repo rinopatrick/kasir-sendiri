@@ -42,7 +42,7 @@ Engine bukan archive substrate, bukan EM6 streaming, bukan reporting bridge, dan
 1. **Source production tidak dimutasi.** Tidak ada DDL/DML/index/pragma write pada source. Copy engine bekerja pada snapshot/copy read-only.
 2. **Tidak ada CTAS production artifact.** CTAS hanya scratch/harness. Target harus schema nyata; copy memakai explicit-column batched `INSERT SELECT`.
 3. **Tidak ada key remapping.** IDs/foreign keys harus value-identical. Collision/ambiguity adalah failure, bukan auto-remap.
-4. **Closure fixpoint wajib.** Mandatory FK parent dari copied child harus ikut sebagai `REFERENCE_COPY`. Polymorphic archive references boleh archive-only hanya bila lineage manifest membuktikan class benar.
+4. **Closure fixpoint wajib.** Mandatory FK parent dari copied child harus ikut; parent non-ekonomis menjadi `REFERENCE_COPY`, sedangkan row pre-`T0` yang mempengaruhi opening state/economic equation menjadi `BASELINE_EFFECT`. Polymorphic archive references boleh archive-only hanya bila lineage manifest membuktikan class benar.
 5. **Derived projections tidak copy sebagai authority.** `stock_balance_projection`, `receivable_outstanding_projection`, dan `fraud_checkpoints` dibangun ulang atau direbindar sesuai desain; source projection hanya oracle comparison.
 6. **Checkpoint bersama batch.** `_cf_batch`/control authoritative commit dalam transaction yang sama dengan copied rows. Workspace mirror bukan authority.
 7. **Input binding fail-closed.** Source mutation, schema hash mismatch, classifier/partition oracle mismatch, atau plan digest mismatch menghentikan resume; jangan auto-delete workspace/target.
@@ -75,7 +75,7 @@ Ikuti order ini agar setiap perubahan punya red-green loop. Jangan menulis selur
 - Ikuti selection rules desain untuk sales, movements, payments, journals/lines, receivables, cash, opname, approvals, audit, attachments, fraud, reminders.
 - Implementasikan final closeout reconciliation terhadap frozen `S_final`: append-only delta, mutable full-reference reconcile, dan selection retraction/delete pre-seal dalam checkpointed batches. Insert parent-before-child; retraction child-before-parent.
 - Test fixture wajib: backdated sale, postdated rows, exact-`T0`, malformed `not-a-date`, `1970`, `9999`, open/partial receivable lama, reversal chains, return/refund lineage, active opname, reference-closure inflation, state berubah antara online pre-copy dan final freeze.
-- Property test: closure terminate, disjointness, completeness, no double representation, dan tidak ada online-only extra rows setelah final reconcile.
+- Property test: closure terminate, disjointness, completeness, no double representation, pre-cutoff receivable allocation/cancellation yang mempengaruhi outstanding terklasifikasi `BASELINE_EFFECT` bukan `REFERENCE_COPY`, dan tidak ada online-only extra rows setelah final reconcile.
 
 ### 4. Target initializer dan trigger/projection posture
 

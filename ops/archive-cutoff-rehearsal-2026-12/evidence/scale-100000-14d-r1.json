@@ -2,7 +2,7 @@
   "evidenceFormatVersion": 1,
   "lane": "archive-cutoff-rehearsal-2026-12",
   "status": "pass",
-  "createdAt": "2026-12-17T13:12:56.037Z",
+  "createdAt": "2026-12-17T13:14:44.776Z",
   "fixture": {
     "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-archive-cuto-047ca2f92b6daf3c\\ops\\scale-capacity-2026-12\\fixtures\\scale-100000.sqlite",
     "scaleSales": 100000,
@@ -523,35 +523,35 @@
   "stages": [
     {
       "name": "copy-source-fixture-to-disposable-copy",
-      "durationMs": 122.8149
+      "durationMs": 148.7914
     },
     {
       "name": "hash-disposable-source-copy-sha256",
-      "durationMs": 434.3403
+      "durationMs": 983.707
     },
     {
       "name": "profile-source-and-resolve-cutoff-boundary",
-      "durationMs": 121.4917
+      "durationMs": 172.8803
     },
     {
       "name": "selection-and-open-state-closure-analysis",
-      "durationMs": 380.6576
+      "durationMs": 513.6476
     },
     {
       "name": "copy-forward-recent-plus-state-closure-rows",
-      "durationMs": 1443.3027
+      "durationMs": 3469.4105
     },
     {
       "name": "derive-opening-moving-average-baseline",
-      "durationMs": 2525.627
+      "durationMs": 3854.4845
     },
     {
       "name": "verify-moving-average-opening-baseline-samples",
-      "durationMs": 3556.1132
+      "durationMs": 3452.0323
     },
     {
       "name": "hash-copy-forward-target-sha256",
-      "durationMs": 30.9105
+      "durationMs": 32.2221
     }
   ],
   "hashes": {
@@ -564,6 +564,6 @@
       "bytes": 27258880
     }
   },
-  "totalWallTimeMs": 8742.849,
+  "totalWallTimeMs": 12641.2262,
   "evidencePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-archive-cuto-047ca2f92b6daf3c\\ops\\archive-cutoff-rehearsal-2026-12\\evidence\\scale-100000-14d-r1.json"
 }

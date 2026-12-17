@@ -58,4 +58,10 @@ Formulir ini tidak memilih untuk owner. Setiap keputusan berisi pilihan exact, a
 
 ## Verifikasi lane
 
-`npm run verify` wajib dijalankan sebelum lane ini dianggap selesai. Hasil exact dicatat pada laporan akhir lane; bila gagal, error exact akan didokumentasikan tanpa mengubah batas freeze implementation.
+Verifikasi dijalankan setelah deliverable ditulis:
+
+1. Percobaan pertama `npm run verify` gagal karena dependensi worktree belum terpasang. Error exact: `'tsc' is not recognized as an internal or external command, operable program or batch file.` Exit code `1`.
+2. `npm ci` dijalankan untuk memasang dependensi dari lockfile. Hasil: exit code `0`, `added 27 packages, and audited 28 packages`, `found 0 vulnerabilities`.
+3. `npm run verify` diulang. Hasil: exit code `0`; `tests 1932`, `pass 1932`, `fail 0`, `cancelled 0`, `skipped 0`, `todo 0`, `duration_ms 65174.3253`.
+
+Tidak ada perubahan implementation yang dilakukan untuk mencapai hasil ini.

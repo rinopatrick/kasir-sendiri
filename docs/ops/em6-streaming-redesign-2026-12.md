@@ -1,8 +1,8 @@
 # Desain rekayasa ulang EM6 streaming/chunked untuk skala produksi
 
-Tanggal: 2026-12  
-Status: **desain bersih untuk implementasi WS-02; belum ada implementasi**  
-Prioritas: **P0 pre-migration blocker**  
+Tanggal: 2026-12
+Status: **desain bersih untuk implementasi WS-02; belum ada implementasi**
+Prioritas: **P0 pre-migration blocker**
 Batas lane ini: desain saja. Tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 
 ## 0. Keputusan desain
@@ -109,15 +109,19 @@ Implementasi memerlukan modul baru sekelas `src/lib/canonical-json-stream.ts` at
 1. primitive writer untuk scalar/object kecil yang byte-parity dengan `stableReportJson`;
 2. schema-specific emitters untuk report EM6 yang dapat streaming iterable rows tanpa materialisasi array.
 
-Row canonical bytes disimpan per-row di workspace sebagai `canonical_row_json`. Maka emission row array menjadi:
+Untuk menghindari duplikasi disk yang tidak perlu, high-volume conversion rows **tidak** menyimpan canonical JSON terpisah di workspace. Workspace menyimpan structured typed fields; emitter schema-specific merekonstruksi canonical bytes satu row pada demand. Parity emitter dibuktikan golden/differential test. Cross evidence jumlahnya kecil tetapi sparse, sehingga canonical bytes object cross boleh disimpan persis di workspace.
+
+Emission row array menjadi:
 
 ```text
 write '['
 for row in iterateLogicalRows(...):
   if not first: write ','
-  write row.canonical_row_json   // satu row bounded, bukan seluruh array
+  emitCanonicalCleansingRow(row.structuredFields)   // satu row bounded
 write ']'
 ```
+
+Archive JSONL menyimpan hasil emission tersebut. Dengan demikian canonical row bytes disimpan sekali dalam compressed archive, bukan diduplikasi sebagai uncompressed text di workspace.
 
 Digest final membutuhkan dua logical pass atas evidence yang sama:
 
@@ -125,6 +129,19 @@ Digest final membutuhkan dua logical pass atas evidence yang sama:
 2. pass kedua saat menulis top-level `rows`.
 
 Workspace menyimpan evidence sekali; duplikasi hanya terjadi pada stream digest, bukan disk/archive. Hash per kolom (`exactOutputHash`, `sourceHash`) juga dihitung streaming dari iterable entries dengan punctuation array yang sama seperti canonical lama.
+
+Bentuk logical entries hash kolom pada baseline saat ini harus dipertahankan persis:
+
+- `exactOutputHash`: array berisi object `{ rowId, exactOutput, outcome }` untuk setiap row, termasuk row rejected yang `exactOutput`-nya `null`; canonical object-key sorting tetap berlaku;
+- `sourceHash` untuk persistence: array berisi tuple `[rowId, sourceValue, sourceRepresentation]` untuk setiap row.
+
+Pada baseline saat ini canonical object-key order yang terlihat adalah:
+
+- report root input (tanpa `checksum`, karena checksum dihitung sebelum properti itu ditambahkan): `columns`, `foreignKeyCheckPassed`, `formatVersion`, `laneLocalSchemaVersion`, `preconditionEvidenceHash`, `rejectedRows`, `rows`, `schemaVersionAfter`, `schemaVersionBefore`, `sliceId`, `stagingCounts`, `status`;
+- column report: `alreadyExactCount`, `column`, `convertedCount`, `exactOutputHash`, `mutable`, `nullPreservedCount`, `rejectedCount`, `rowIdColumn`, `rows`, `scannedCount`, `table`, `targetColumn`;
+- cleansing row report: `column`, `exactOutput`, `exactOutputHash`, `outcome`, `proposedOwnerAction`, `rejectionReason`, `rowId`, `scaleViolation`, `shortestRoundTripEvidence`, `sourceRepresentation`, `sourceValue`, `table`, `unconvertibleValue`.
+
+Ordering tersebut adalah contoh derivatif untuk membantu implementer, bukan lisensi hardcode yang mengabaikan WS-01. Golden differential test terhadap baseline implementation tetap authority.
 
 ## 3. Arsitektur pipeline dan workspace resumable
 
@@ -136,21 +153,21 @@ Sebelum scan:
 2. hitung `preconditionEvidenceHash` deterministic yang sama dengan yang nanti dikonsumsi final;
 3. recompute/verify semantic snapshot live sesuai validator existing;
 4. hitung `fraud_payment_input_digest` streaming atas `fraud_sale_payment_evidence ORDER BY allocation_id` memakai canonical database row encoding, karena table ini dipakai EM6 tetapi tidak tercakup semantic snapshot formatVersion 2;
-5. bentuk `em6_input_binding_hash` dari installation id, database file instance, schema/app version, backup/drill ids, execution window, artifact hashes, semantic snapshot checksum, fraud digest, conversion-spec hash, dan algorithm label;
-6. preflight disk free untuk workspace, archive, dan rollback/WAL final.
+5. validasi setiap `rowIdColumn` conversion non-null dan unique sebelum keyset pagination dianggap resume-safe;
+6. bentuk `em6_input_binding_hash` dari installation id, database locator/relative filename yang operator berikan, schema/app version, backup/drill ids, execution window, artifact hashes, semantic snapshot checksum, fraud digest, conversion-spec hash, dan algorithm label. Locator bukan cryptographic proof; content/provenance hash yang menjadi identity, tetapi locator mencegah operator diam-diam memakai workspace untuk file lain;
+7. preflight disk free untuk workspace, archive, dan rollback/WAL final.
 
 Workspace key diturunkan deterministic dari binding tersebut. Session dengan binding berbeda **fail closed**; operator yang sadar harus menghapus/quarantine workspace secara eksplisit, bukan auto-delete.
 
 Batas threat model: writer-stop/serial lock tetap operational boundary. Binding dapat mendeteksi net change antara preflight dan final, tetapi tidak dapat membuktikan serangan revert-to-identical-state oleh host attacker yang sangat kuat. Itu konsisten dengan boundary evidence existing dan harus tetap didokumentasikan.
 
-### 3.2 Fase 1 — scan row-major, evidence column-major
+### 3.2 Fase 1 — scan conversion row-major, evidence column-major
 
-Untuk mengurangi IO, scan sumber dilakukan sekali per table, bukan sekali per kolom:
+Scan conversion dilakukan sekali per table, bukan sekali per kolom, tetapi tetap merupakan **scan sempit conversion fields**. Ini penting untuk parity failure behavior: implementasi lama tidak membaca/men-hash full source row sebelum conversion scan bersih, sehingga desain baru juga tidak boleh memasukkan pekerjaan staging yang dapat throw/mengubah outcome saat conversion rejection ada.
 
 - table order physical deterministic: `items`, `cash_sessions`, `receivable_reminder_outbox_items`, `movements`, `sale_documents`, `payment_allocations`;
 - setiap table dibaca keyset pagination `ORDER BY rowIdColumn`, batch tetap;
-- query membaca full source row plus legacy/existing exact fields yang dibutuhkan;
-- untuk payment allocations, fraud payment evidence di-join langsung pada `allocation_id` (primary key) atau dibaca streaming terurut; tidak ada `Map` seluruh evidence;
+- query hanya membaca row id, legacy conversion values, dan existing exact values yang dibutuhkan conversion specs;
 - setiap row dievaluasi dengan conversion semantics yang sama untuk semua conversion columns table itu;
 - cash sessions tetap memakai override report `mutable:false` seperti EM6 sekarang;
 - evidence per conversion column ditulis normalized ke workspace.
@@ -158,11 +175,10 @@ Untuk mengurangi IO, scan sumber dilakukan sekali per table, bukan sekali per ko
 Setiap batch menulis dalam satu transaksi workspace:
 
 - evidence rows batch;
-- wide projection/group metadata;
 - cursor keyset terakhir dan counters;
 - checkpoint batch.
 
-Crash di tengah batch berarti batch rollback dan diulang. Crash setelah commit tidak mengulang batch. Batch boundary tidak memengaruhi digest.
+Crash di tengah batch berarti batch rollback dan diulang. Crash setelah commit tidak mengulang batch. Batch boundary tidak memengaruhi digest. `group_projection` belum diisi pada fase ini.
 
 ### 3.3 Schema workspace konseptual
 
@@ -173,13 +189,15 @@ Tabel minimal:
 1. `session_meta` — binding hash, algorithm labels, schema/app/installation/window/backup ids, phase status, created/updated time.
 2. `scan_checkpoint` — table name, last typed row id, last `table_row_ordinal`, completed flag, batch count.
 3. `conversion_evidence` — satu row per `(column_ordinal, table_row_ordinal)`:
-   - table/column names, row key typed dan canonical;
+   - `column_ordinal` sebagai referensi normalized ke conversion spec, bukan duplikasi table/column names di setiap row;
+   - row key typed dan canonical;
    - outcome, source representation/value, shortest-round-trip evidence, scale violation;
    - exact units typed integer/null, exact output string/hash;
    - unconvertible value, rejection reason, proposed owner action;
-   - `canonical_row_json`, byte count, row sha256;
    - optional owner-correction provenance fields persis seperti baseline WS-01 bila sudah ada.
-4. `group_projection` per logical table atau satu schema wide-equivalent:
+
+   Jangan menyimpan `canonical_row_json` untuk high-volume conversion rows; canonical bytes direkonstruksi deterministic oleh emitter. Bila implementer memilih menyimpan diagnostic row hash/byte count, itu harus kecil fixed-size dan bukan payload canonical.
+4. `group_projection` per logical table atau satu schema wide-equivalent, diisi hanya setelah conversion scan terbukti bersih:
    - typed outputs/source evidence untuk semua conversion fields satu business row;
    - `conversion_status`, `source_row_hash`, `exact_row_hash`;
    - validation inputs kecil seperti sale exact split values dan payment fraud amount.
@@ -201,19 +219,33 @@ Setelah scan semua table selesai, column summaries dihitung streaming. Jika ada 
 
 Ini menggantikan behavior lama yang melempar object report raksasa, tanpa menghilangkan evidence.
 
-### 3.5 Fase 3 — cross validation bila scan bersih
+### 3.5 Fase 3 — staging projection dan cross validation bila scan bersih
 
-Jika tidak ada conversion rejection, cross validation dievaluasi streaming dari `group_projection`:
+Hanya jika tidak ada conversion rejection, scan staging dilakukan streaming per business table. Ini adalah pass terpisah dari conversion scan dan membaca full source rows seperti implementasi lama:
 
-1. sale exact split partial/invalid dalam sale row order;
-2. payment fraud conflict dalam payment row order;
-3. hasil ditulis ke `cross_evidence` dengan `cross_seq` stable.
+1. movement/sale/payment/cash rows dibaca keyset dalam row order yang sama;
+2. payment fraud evidence di-join pada `allocation_id` atau dibaca streaming terurut; tidak ada `Map` seluruh evidence;
+3. conversion outputs diambil dari workspace berdasarkan row key dan digabung menjadi `group_projection` wide kecil;
+4. hitung `conversion_status`, `source_row_hash`, dan `exact_row_hash` dengan logic yang sama seperti staging lama;
+5. simpan validation inputs kecil yang dibutuhkan cross checks;
+6. evaluasi sale exact split partial/invalid dalam sale row order;
+7. evaluasi payment fraud conflict dalam payment row order;
+8. tulis projection dan sparse cross evidence dengan checkpoint batch atomic; `cross_seq` stable mengikuti detection order sale lalu payment.
+
+Pemisahan ini menjaga parity: bila conversion scan rejected, full-row staging/hash/cross validation memang tidak pernah berjalan. Bila conversion bersih, pass staging tambahan adalah IO linear bounded-memory yang menggantikan `selectRows(...).all()` lama. Optimasi fusing conversion+staging scan boleh dipertimbangkan setelah lane ini hanya jika dibuktikan tidak mengubah failure behavior dan digest; jangan menjadikannya requirement WS-02.
 
 Jika cross rejection ada, failure report digest adalah conversion rows + cross rows dalam urutan invariant. Jika bersih, pipeline lanjut ke archive/final.
 
 ### 3.6 Fase 4 — archive seal lalu final atomic transaction
 
-Archive harus sealed dan diverifikasi **sebelum** final transaction. Ini menghindari state pasca-commit di mana DB menunjuk archive yang belum lengkap.
+Archive harus sealed dan diverifikasi **sebelum** final transaction. Ini menghindari state pasca-commit di mana DB menunjuk archive yang belum lengkap. Urutan seal yang benar menghindari circular dependency karena manifest memuat report checksum:
+
+1. scan/cross validation selesai dan column summaries final;
+2. tulis seluruh chunk JSONL gzip dari logical evidence order, hitung hash/chains, tetapi jangan tulis manifest final dulu;
+3. hitung report checksum streaming dari workspace (atau replay archive yang sudah diverifikasi) memakai duplikasi logical v1;
+4. tulis manifest final berisi report checksum, chain digest, counts, binding, dan chunk descriptors;
+5. verifikasi ulang manifest + semua chunk streaming sebelum final transaction;
+6. baru masuk `applyMigrations`.
 
 Di dalam `applyMigrations` final transaction:
 
@@ -229,6 +261,20 @@ Di dalam `applyMigrations` final transaction:
 
 Crash sebelum/di dalam final transaction: SQLite rollback membuat artifact consumption ikut rollback; resume mengulang final transaction dengan workspace/archive yang sudah sealed. Crash setelah commit: `user_version` dan immutable report rows adalah authority; workspace hanya diagnostic/recovery artifact.
 
+### 3.7 Model disk production yang harus dipreflight
+
+Dari rasio fixture 100k yang dipakai cutoff analysis (`1,73895 movements/sale`, `1 payment allocation/sale`, `1 sale document/sale`), conversion evidence rows per sale kira-kira:
+
+```text
+4 × movements/sale + 3 × sale_documents/sale + 1 × payment_allocations/sale
+= 4×1,73895 + 3 + 1
+= 10,9558 evidence rows/sale
+```
+
+Untuk 2,9 juta sales full migration, model itu berarti sekitar **31,8 juta conversion evidence rows** sebelum rows master kecil seperti items/cash/receivable. Ini model envelope, bukan histogram production. Jika canonical row rata-rata 300–800 byte, uncompressed canonical JSONL berada pada orde **9,5–25,4 GB**; gzip akan lebih kecil tetapi rasio kompresi tidak boleh diasumsikan sebelum diukur. Workspace structured/indexed menambah disk lagi, demikian pula staging final/WAL. Karena itu preflight disk harus memakai measurement rehearsal aktual, bukan angka ini. Desain sengaja tidak menyimpan canonical JSON high-volume rows lagi di workspace untuk menghindari duplikasi uncompressed penuh.
+
+Archive-cutoff 14 hari menurunkan volume ini secara material, tetapi tidak menghapus kebutuhan capacity check; full migration fallback harus tetap feasible secara disk/IO.
+
 ## 4. Chunked persistence report dan manifest hash-chaining
 
 ### 4.1 Layout artifact
@@ -243,7 +289,7 @@ em6-row-evidence/
   manifest.json
 ```
 
-Setiap JSONL line adalah tepat satu `canonical_row_json` plus `\n`. Logical sequence zero-based:
+Setiap JSONL line adalah tepat satu emitted canonical row object plus `\n`. Logical sequence zero-based:
 
 1. semua conversion rows dalam ordering canonical section 2.3;
 2. semua cross rows yang memang termasuk logical report, dalam `cross_seq`.
@@ -273,7 +319,7 @@ chainN  = sha256(chain(N-1)
           || u64be(row_countN))
 ```
 
-`raw32` adalah digest binary 32 byte, bukan hex string. U64 big-endian menghilangkan ambiguity decimal/concatenation. Manifest kecil berisi:
+`raw32` adalah digest binary 32 byte, bukan hex string. Setiap `chainN` dalam rumus juga berarti raw 32-byte digest; hex hanya representasi penyimpanan/tampilan. U64 big-endian menghilangkan ambiguity decimal/concatenation. Manifest kecil berisi:
 
 - format/algorithm labels, ordering label, chunking constants;
 - installation/database/schema/app/backup/window binding;
@@ -284,7 +330,7 @@ chainN  = sha256(chain(N-1)
 - total canonical/uncompressed/compressed bytes;
 - gzip settings (`mtime=0`, no original filename, fixed compression level).
 
-`manifest_hash` adalah SHA-256 canonical artifact JSON kecil dengan `manifestHash` dihilangkan. Gzip compressed-byte reproducibility tidak boleh menjadi identity logical; identity rows adalah uncompressed canonical JSONL hash/chain. Compressed hash adalah integrity artifact byte yang benar-benar disimpan.
+`manifest_hash` adalah SHA-256 atas byte canonical manifest dengan properti `manifestHash` dihilangkan. Canonicalization memakai aturan JSON deterministic yang sama (key sort UTF-16, array order, shortest-round-trip number, string escaping JSON) tetapi ditulis melalui streaming writer dengan hard cap 1 MiB; jangan memakai budget 64 KiB `canonicalJson` approval artifact karena jumlah chunk production dapat melewati budget itu walau manifest tetap jauh lebih kecil daripada payload. Payload row evidence tidak boleh masuk manifest. Gzip compressed-byte reproducibility tidak boleh menjadi identity logical; identity rows adalah uncompressed canonical JSONL hash/chain. Compressed hash adalah integrity artifact byte yang benar-benar disimpan.
 
 ### 4.3 Metadata immutable di database
 

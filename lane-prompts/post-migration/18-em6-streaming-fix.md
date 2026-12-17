@@ -56,9 +56,9 @@ Ikuti order ini agar setiap perubahan punya red-green loop yang jelas. Jangan me
 ### 3. Workspace schema dan scan resumable
 
 - Buat workspace SQLite sidecar dan session binding sesuai desain.
-- Implementasikan scan keyset row-major per table dengan batch transaction atomic: evidence rows + checkpoint dalam commit yang sama.
-- Simpan `canonical_row_json` per evidence row dan typed exact units/lookup fields.
-- Implementasikan wide `group_projection` untuk final staging/cross validation; jangan menyalin seluruh staging rows ke workspace.
+- Implementasikan scan conversion keyset row-major per table dengan batch transaction atomic: evidence rows + checkpoint dalam commit yang sama.
+- Scan conversion harus narrow (row id + legacy/existing exact conversion fields); jangan membaca/men-hash full source row atau mengisi `group_projection` sebelum conversion scan terbukti bersih, karena itu mengubah failure behavior legacy.
+- Simpan structured typed evidence fields; jangan menyimpan canonical JSON high-volume rows sebagai duplikasi uncompressed di workspace. Canonical row bytes harus direkonstruksi deterministic oleh streaming emitter dan dibuktikan parity. Sparse cross evidence boleh menyimpan canonical bytes exact.
 - Test integer/text row ordering, kill mid-batch, resume after committed batch, duplicate/gap absence, dan binding mismatch fail-closed.
 
 ### 4. Column summaries dan failure digest streaming
@@ -68,12 +68,14 @@ Ikuti order ini agar setiap perubahan punya red-green loop yang jelas. Jangan me
 - Error/result runtime harus object kecil dengan descriptor/accessor streaming; jangan kembalikan array rows raksasa.
 - Golden failure checksum parity wajib pass.
 
-### 5. Cross validation streaming
+### 5. Staging projection dan cross validation streaming
 
-- Evaluasi sale exact split dan payment fraud conflicts dari projection/lookup streaming.
+- Hanya setelah conversion scan bersih, scan full business rows streaming/keyset untuk membangun wide `group_projection`; jangan menyalin seluruh staging rows ke workspace.
+- Hitung `conversion_status`, `source_row_hash`, dan `exact_row_hash` dengan logic staging lama.
+- Evaluasi sale exact split dan payment fraud conflicts dari projection/lookup streaming dalam detection order sale lalu payment.
 - Payment fraud evidence tidak boleh dimaterialkan menjadi `Map`; gunakan join/indexed lookup/order streaming.
 - Simpan sparse cross evidence canonical exact dalam detection order.
-- Test cross-only failure, sale-before-payment ordering, conflict/non-conflict, dan golden checksum.
+- Test cross-only failure, sale-before-payment ordering, conflict/non-conflict, conversion-rejection-no-cross behavior, dan golden checksum.
 
 ### 6. Archive chunk writer/reader dan manifest chain
 

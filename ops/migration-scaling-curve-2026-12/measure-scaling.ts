@@ -37,7 +37,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const writeJson = (path: string, value: unknown) => writeFileSync(path, `${JSON.stringify(value, (_key, entry) => typeof entry === 'bigint' ? entry.toString() : entry, 2)}\n`, 'utf8');
 
 class FastClock implements ExactMoneyOperatorClock {
-  private wall = Date.now();
+  private wall = Date.now() - 9 * 60_000;
   private mono = 0;
   now(): number { return this.wall; }
   monotonicNow(): number { return this.mono; }
@@ -127,8 +127,6 @@ function generateEvidence(slice: ExactMoneyOperatorSlice, artifactRoot: string, 
 }
 function backupPrimitives(): void {
   const dir = join(workRoot, 'primitive-backup');
-function backupPrimitives(): void {
-  const dir = join(workRoot, 'primitive-backup');
   mkdirSync(dir, { recursive: true });
   const snapshot = join(dir, 'snapshot.sqlite');
   step('backup-create-copy-sha256', 'backup primitive', false, () => {
@@ -168,7 +166,7 @@ try {
   try {
     const ev6root = join(workRoot, 'artifacts-em6');
     const ev6 = step('evidence-em6-scale-dependent-real-work', 'evidence slice', true, () => generateEvidence('em6', ev6root, actorContext), (r) => ({ backupId: r.backupId, restoreDrillVerificationId: r.restoreDrillVerificationId }));
-    const em6 = step('em6-exact-money-conversion', 'migration', true, () => runExactMoneyEm6Migration(db, { actor: actorContext.userId, process: processName }), (r) => ({ rowCount: r.rows.length, rejectedRows: r.rejectedRows, reportHash: r.checksum }));
+    const em6 = step('em6-exact-money-conversion', 'migration', true, () => runExactMoneyEm6Migration(db, { actor: actorContext.userId, process: processName, preconditions: ev6.evidence }), (r) => ({ rowCount: r.rows.length, rejectedRows: r.rejectedRows, reportHash: r.checksum }));
     const ev7root = join(workRoot, 'artifacts-em7');
     const ev7 = step('evidence-em7-scale-dependent-real-work', 'evidence slice', true, () => generateEvidence('em7', ev7root, actorContext), (r) => ({ backupId: r.backupId, restoreDrillVerificationId: r.restoreDrillVerificationId }));
     const em7 = step('em7-table-rebuild-and-index-rebuild', 'migration', true, () => runExactMoneyEm7Migration(db, { actor: actorContext.userId, process: processName, preconditions: { ...ev7.evidence, em6ReportHash: em6.checksum } }), (r) => ({ rowCount: r.rowCount, rejectedRows: r.rejectedRows, reportHash: r.checksum, tables: r.tables.map((t) => ({ table: t.table, rows: t.rebuiltRows })) }));

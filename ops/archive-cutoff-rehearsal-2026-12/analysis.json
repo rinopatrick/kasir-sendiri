@@ -1,0 +1,617 @@
+{
+  "analysisFormatVersion": 1,
+  "lane": "archive-cutoff-rehearsal-2026-12",
+  "generatedAt": "2026-12-17T13:30:18.514Z",
+  "input": {
+    "evidenceDir": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-archive-cuto-047ca2f92b6daf3c\\ops\\archive-cutoff-rehearsal-2026-12\\evidence",
+    "passingRuns": 12,
+    "scales": [
+      100000,
+      250000
+    ],
+    "windows": [
+      "14d",
+      "1m",
+      "3m"
+    ],
+    "repeatsPerScaleWindow": 2
+  },
+  "fixtureVolumeSummary": [
+    {
+      "scaleSales": 100000,
+      "windowKey": "14d",
+      "repeats": 2,
+      "dateWindowSaleDocumentsMean": 5920,
+      "dateWindowCoreRowsMean": 56712,
+      "selectedCoreRowsIncludingClosureMean": 104855,
+      "copiedRowsTotalMean": 189451,
+      "closureInflationRatioMean": 1.8489,
+      "closureInflationRatioMin": 1.8489,
+      "closureInflationRatioMax": 1.8489,
+      "evidenceZone": "above-success-proof-below-100k-deterministic-failure",
+      "invariantCheckedItemsMean": 256,
+      "invariantMismatchCountMax": 0
+    },
+    {
+      "scaleSales": 100000,
+      "windowKey": "1m",
+      "repeats": 2,
+      "dateWindowSaleDocumentsMean": 20103,
+      "dateWindowCoreRowsMean": 190446,
+      "selectedCoreRowsIncludingClosureMean": 231203,
+      "copiedRowsTotalMean": 350709,
+      "closureInflationRatioMean": 1.214,
+      "closureInflationRatioMin": 1.214,
+      "closureInflationRatioMax": 1.214,
+      "evidenceZone": "above-success-proof-below-100k-deterministic-failure",
+      "invariantCheckedItemsMean": 256,
+      "invariantMismatchCountMax": 0
+    },
+    {
+      "scaleSales": 100000,
+      "windowKey": "3m",
+      "repeats": 2,
+      "dateWindowSaleDocumentsMean": 69294,
+      "dateWindowCoreRowsMean": 653494,
+      "selectedCoreRowsIncludingClosureMean": 668484,
+      "copiedRowsTotalMean": 908955,
+      "closureInflationRatioMean": 1.0229,
+      "closureInflationRatioMin": 1.0229,
+      "closureInflationRatioMax": 1.0229,
+      "evidenceZone": "above-success-proof-below-100k-deterministic-failure",
+      "invariantCheckedItemsMean": 256,
+      "invariantMismatchCountMax": 0
+    },
+    {
+      "scaleSales": 250000,
+      "windowKey": "14d",
+      "repeats": 2,
+      "dateWindowSaleDocumentsMean": 2512,
+      "dateWindowCoreRowsMean": 24355,
+      "selectedCoreRowsIncludingClosureMean": 150982,
+      "copiedRowsTotalMean": 269264,
+      "closureInflationRatioMean": 6.1992,
+      "closureInflationRatioMin": 6.1992,
+      "closureInflationRatioMax": 6.1992,
+      "evidenceZone": "within-only-success-proof-3k",
+      "invariantCheckedItemsMean": 256,
+      "invariantMismatchCountMax": 0
+    },
+    {
+      "scaleSales": 250000,
+      "windowKey": "1m",
+      "repeats": 2,
+      "dateWindowSaleDocumentsMean": 8558,
+      "dateWindowCoreRowsMean": 81298,
+      "selectedCoreRowsIncludingClosureMean": 204730,
+      "copiedRowsTotalMean": 337894,
+      "closureInflationRatioMean": 2.5183,
+      "closureInflationRatioMin": 2.5183,
+      "closureInflationRatioMax": 2.5183,
+      "evidenceZone": "above-success-proof-below-100k-deterministic-failure",
+      "invariantCheckedItemsMean": 256,
+      "invariantMismatchCountMax": 0
+    },
+    {
+      "scaleSales": 250000,
+      "windowKey": "3m",
+      "repeats": 2,
+      "dateWindowSaleDocumentsMean": 29812,
+      "dateWindowCoreRowsMean": 280861,
+      "selectedCoreRowsIncludingClosureMean": 393734,
+      "copiedRowsTotalMean": 579227,
+      "closureInflationRatioMean": 1.4019,
+      "closureInflationRatioMin": 1.4019,
+      "closureInflationRatioMax": 1.4019,
+      "evidenceZone": "above-success-proof-below-100k-deterministic-failure",
+      "invariantCheckedItemsMean": 256,
+      "invariantMismatchCountMax": 0
+    }
+  ],
+  "productionSourceBytesEstimate": {
+    "bytes": 8704843776,
+    "gibibytes": 8.107,
+    "ci95Bytes": [
+      7113423551,
+      10296264001
+    ],
+    "ci95Gibibytes": [
+      6.6249,
+      9.5891
+    ],
+    "bytesPerSaleSlope": 3001.6703,
+    "residualDf": 1,
+    "note": "linear fixture-size projection only; production bytes/distribution are not measured; byte uncertainty is not propagated into stage intervals"
+  },
+  "productionEstimateAssumptions": {
+    "targetProductionSales": 2900000,
+    "cutoffWindow": "14 calendar days",
+    "fixtureRowsPerSale": {
+      "movements": 1.73895,
+      "coreFactRows": 10.02841
+    },
+    "sampleItems": 256,
+    "closureRatioMean14d": 4.0241,
+    "closureRatioMax14d": 6.1992,
+    "copiedRowsTotalPerSelectedCoreRow": 1.7951
+  },
+  "productionEstimates": {
+    "date-only-800": {
+      "key": "date-only-800",
+      "label": "14d at 800 sales/day, no open-state tail inflation",
+      "salesPerDay": 800,
+      "closureRatio": 1,
+      "exposure": {
+        "hotSaleDocs": 11200,
+        "dateOnlyCoreRows": 112318.192,
+        "selectedCoreRows": 112318.192,
+        "copiedRowsTotal": 201622.8481,
+        "copiedMovements": 19476.24,
+        "preCutoffMovements": 5023478.76
+      },
+      "stages": {
+        "archive byte-copy + SHA-256 of source": {
+          "targetMs": 13946.2687,
+          "targetMinutes": 0.2324,
+          "ci95Ms": [
+            11848.6463,
+            16043.8911
+          ],
+          "ci95Minutes": [
+            0.1975,
+            0.2674
+          ],
+          "residualDf": 11,
+          "variance": 908281.3648
+        },
+        "source profiling + boundary/open-state selection": {
+          "targetMs": 22403.1397,
+          "targetMinutes": 0.3734,
+          "ci95Ms": [
+            13573.5056,
+            31232.7737
+          ],
+          "ci95Minutes": [
+            0.2262,
+            0.5205
+          ],
+          "residualDf": 11,
+          "variance": 16093525.094
+        },
+        "copy-forward recent rows + state closure": {
+          "targetMs": 48733.8421,
+          "targetMinutes": 0.8122,
+          "ci95Ms": [
+            0,
+            107733.9619
+          ],
+          "ci95Minutes": [
+            0,
+            1.7956
+          ],
+          "residualDf": 10,
+          "variance": 701166701.4428
+        },
+        "derive opening moving-average baseline": {
+          "targetMs": 96411.548,
+          "targetMinutes": 1.6069,
+          "ci95Ms": [
+            86802.7792,
+            106020.3168
+          ],
+          "ci95Minutes": [
+            1.4467,
+            1.767
+          ],
+          "residualDf": 11,
+          "variance": 19059050.3935
+        },
+        "sampled moving-average invariant verification (CTAS/no-index harness)": {
+          "targetMs": 3825.9082,
+          "targetMinutes": 0.0638,
+          "ci95Ms": [
+            3133.6466,
+            4518.1697
+          ],
+          "ci95Minutes": [
+            0.0522,
+            0.0753
+          ],
+          "residualDf": 11,
+          "variance": 98925.032
+        },
+        "hash copy-forward target artifact": {
+          "targetMs": 32.992,
+          "targetMinutes": 0.0005,
+          "ci95Ms": [
+            32.1943,
+            33.7898
+          ],
+          "ci95Minutes": [
+            0.0005,
+            0.0006
+          ],
+          "residualDf": 11,
+          "variance": 0.1314
+        }
+      },
+      "total": {
+        "targetMs": 185353.6986,
+        "targetMinutes": 3.0892,
+        "ci95Ms": [
+          125588.6839,
+          245118.7134
+        ],
+        "ci95Minutes": [
+          2.0931,
+          4.0853
+        ],
+        "effectiveDf": 11.0453,
+        "conservativeFullyCorrelatedLowerMs": 105124.4943,
+        "conservativeFullyCorrelatedUpperMs": 265582.903,
+        "conservativeFullyCorrelatedLowerMinutes": 1.7521,
+        "conservativeFullyCorrelatedUpperMinutes": 4.4264
+      }
+    },
+    "fixture-closure-800": {
+      "key": "fixture-closure-800",
+      "label": "14d at 800 sales/day, measured fixture closure inflation mean",
+      "salesPerDay": 800,
+      "closureRatio": 4.0241,
+      "exposure": {
+        "hotSaleDocs": 11200,
+        "dateOnlyCoreRows": 112318.192,
+        "selectedCoreRows": 451974.0205,
+        "copiedRowsTotal": 811340.4219,
+        "copiedMovements": 78373.3636,
+        "preCutoffMovements": 4964581.6364
+      },
+      "stages": {
+        "archive byte-copy + SHA-256 of source": {
+          "targetMs": 13946.2687,
+          "targetMinutes": 0.2324,
+          "ci95Ms": [
+            11848.6463,
+            16043.8911
+          ],
+          "ci95Minutes": [
+            0.1975,
+            0.2674
+          ],
+          "residualDf": 11,
+          "variance": 908281.3648
+        },
+        "source profiling + boundary/open-state selection": {
+          "targetMs": 22403.1397,
+          "targetMinutes": 0.3734,
+          "ci95Ms": [
+            13573.5056,
+            31232.7737
+          ],
+          "ci95Minutes": [
+            0.2262,
+            0.5205
+          ],
+          "residualDf": 11,
+          "variance": 16093525.094
+        },
+        "copy-forward recent rows + state closure": {
+          "targetMs": 49027.8097,
+          "targetMinutes": 0.8171,
+          "ci95Ms": [
+            0,
+            104460.6624
+          ],
+          "ci95Minutes": [
+            0,
+            1.741
+          ],
+          "residualDf": 10,
+          "variance": 618942000.9595
+        },
+        "derive opening moving-average baseline": {
+          "targetMs": 95281.1833,
+          "targetMinutes": 1.588,
+          "ci95Ms": [
+            85785.0713,
+            104777.2953
+          ],
+          "ci95Minutes": [
+            1.4298,
+            1.7463
+          ],
+          "residualDf": 11,
+          "variance": 18614759.5502
+        },
+        "sampled moving-average invariant verification (CTAS/no-index harness)": {
+          "targetMs": 15395.6457,
+          "targetMinutes": 0.2566,
+          "ci95Ms": [
+            12609.9506,
+            18181.3408
+          ],
+          "ci95Minutes": [
+            0.2102,
+            0.303
+          ],
+          "residualDf": 11,
+          "variance": 1601890.9069
+        },
+        "hash copy-forward target artifact": {
+          "targetMs": 132.7617,
+          "targetMinutes": 0.0022,
+          "ci95Ms": [
+            129.5514,
+            135.9719
+          ],
+          "ci95Minutes": [
+            0.0022,
+            0.0023
+          ],
+          "residualDf": 11,
+          "variance": 2.1274
+        }
+      },
+      "total": {
+        "targetMs": 196186.8087,
+        "targetMinutes": 3.2698,
+        "ci95Ms": [
+          139807.1889,
+          252566.4285
+        ],
+        "ci95Minutes": [
+          2.3301,
+          4.2094
+        ],
+        "effectiveDf": 11.2226,
+        "conservativeFullyCorrelatedLowerMs": 117541.6821,
+        "conservativeFullyCorrelatedUpperMs": 274831.9353,
+        "conservativeFullyCorrelatedLowerMinutes": 1.959,
+        "conservativeFullyCorrelatedUpperMinutes": 4.5805
+      }
+    },
+    "fixture-closure-4000": {
+      "key": "fixture-closure-4000",
+      "label": "14d at 4,000 sales/day, measured fixture closure inflation mean",
+      "salesPerDay": 4000,
+      "closureRatio": 4.0241,
+      "exposure": {
+        "hotSaleDocs": 56000,
+        "dateOnlyCoreRows": 561590.96,
+        "selectedCoreRows": 2259870.1026,
+        "copiedRowsTotal": 4056702.1096,
+        "copiedMovements": 391866.8179,
+        "preCutoffMovements": 4651088.1821
+      },
+      "stages": {
+        "archive byte-copy + SHA-256 of source": {
+          "targetMs": 13946.2687,
+          "targetMinutes": 0.2324,
+          "ci95Ms": [
+            11848.6463,
+            16043.8911
+          ],
+          "ci95Minutes": [
+            0.1975,
+            0.2674
+          ],
+          "residualDf": 11,
+          "variance": 908281.3648
+        },
+        "source profiling + boundary/open-state selection": {
+          "targetMs": 22403.1397,
+          "targetMinutes": 0.3734,
+          "ci95Ms": [
+            13573.5056,
+            31232.7737
+          ],
+          "ci95Minutes": [
+            0.2262,
+            0.5205
+          ],
+          "residualDf": 11,
+          "variance": 16093525.094
+        },
+        "copy-forward recent rows + state closure": {
+          "targetMs": 50592.5196,
+          "targetMinutes": 0.8432,
+          "ci95Ms": [
+            9623.9603,
+            91561.0789
+          ],
+          "ci95Minutes": [
+            0.1604,
+            1.526
+          ],
+          "residualDf": 10,
+          "variance": 338077976.8267
+        },
+        "derive opening moving-average baseline": {
+          "targetMs": 89264.558,
+          "targetMinutes": 1.4877,
+          "ci95Ms": [
+            80368.0875,
+            98161.0286
+          ],
+          "ci95Minutes": [
+            1.3395,
+            1.636
+          ],
+          "residualDf": 11,
+          "variance": 16338089.2762
+        },
+        "sampled moving-average invariant verification (CTAS/no-index harness)": {
+          "targetMs": 76978.2285,
+          "targetMinutes": 1.283,
+          "ci95Ms": [
+            63049.7529,
+            90906.7041
+          ],
+          "ci95Minutes": [
+            1.0508,
+            1.5151
+          ],
+          "residualDf": 11,
+          "variance": 40047272.6726
+        },
+        "hash copy-forward target artifact": {
+          "targetMs": 663.8083,
+          "targetMinutes": 0.0111,
+          "ci95Ms": [
+            647.7569,
+            679.8596
+          ],
+          "ci95Minutes": [
+            0.0108,
+            0.0113
+          ],
+          "residualDf": 11,
+          "variance": 53.185
+        }
+      },
+      "total": {
+        "targetMs": 253848.5228,
+        "targetMinutes": 4.2308,
+        "ci95Ms": [
+          210342.372,
+          297354.6735
+        ],
+        "ci95Minutes": [
+          3.5057,
+          4.9559
+        ],
+        "effectiveDf": 14.5658,
+        "conservativeFullyCorrelatedLowerMs": 179111.7095,
+        "conservativeFullyCorrelatedUpperMs": 328585.3361,
+        "conservativeFullyCorrelatedLowerMinutes": 2.9852,
+        "conservativeFullyCorrelatedUpperMinutes": 5.4764
+      }
+    },
+    "worst-fixture-closure-4000": {
+      "key": "worst-fixture-closure-4000",
+      "label": "14d at 4,000 sales/day, maximum measured fixture closure inflation",
+      "salesPerDay": 4000,
+      "closureRatio": 6.1992,
+      "exposure": {
+        "hotSaleDocs": 56000,
+        "dateOnlyCoreRows": 561590.96,
+        "selectedCoreRows": 3481414.6792,
+        "copiedRowsTotal": 6249501.8,
+        "copiedMovements": 603685.535,
+        "preCutoffMovements": 4439269.465
+      },
+      "stages": {
+        "archive byte-copy + SHA-256 of source": {
+          "targetMs": 13946.2687,
+          "targetMinutes": 0.2324,
+          "ci95Ms": [
+            11848.6463,
+            16043.8911
+          ],
+          "ci95Minutes": [
+            0.1975,
+            0.2674
+          ],
+          "residualDf": 11,
+          "variance": 908281.3648
+        },
+        "source profiling + boundary/open-state selection": {
+          "targetMs": 22403.1397,
+          "targetMinutes": 0.3734,
+          "ci95Ms": [
+            13573.5056,
+            31232.7737
+          ],
+          "ci95Minutes": [
+            0.2262,
+            0.5205
+          ],
+          "residualDf": 11,
+          "variance": 16093525.094
+        },
+        "copy-forward recent rows + state closure": {
+          "targetMs": 51649.7501,
+          "targetMinutes": 0.8608,
+          "ci95Ms": [
+            13202.0086,
+            90097.4917
+          ],
+          "ci95Minutes": [
+            0.22,
+            1.5016
+          ],
+          "residualDf": 10,
+          "variance": 297753698.8955
+        },
+        "derive opening moving-average baseline": {
+          "targetMs": 85199.2934,
+          "targetMinutes": 1.42,
+          "ci95Ms": [
+            76707.9837,
+            93690.6031
+          ],
+          "ci95Minutes": [
+            1.2785,
+            1.5615
+          ],
+          "residualDf": 11,
+          "variance": 14883844.8046
+        },
+        "sampled moving-average invariant verification (CTAS/no-index harness)": {
+          "targetMs": 118587.8491,
+          "targetMinutes": 1.9765,
+          "ci95Ms": [
+            97130.5099,
+            140045.1883
+          ],
+          "ci95Minutes": [
+            1.6188,
+            2.3341
+          ],
+          "residualDf": 11,
+          "variance": 95042423.9425
+        },
+        "hash copy-forward target artifact": {
+          "targetMs": 1022.6215,
+          "targetMinutes": 0.017,
+          "ci95Ms": [
+            997.8938,
+            1047.3492
+          ],
+          "ci95Minutes": [
+            0.0166,
+            0.0175
+          ],
+          "residualDf": 11,
+          "variance": 126.2216
+        }
+      },
+      "total": {
+        "targetMs": 292808.9225,
+        "targetMinutes": 4.8801,
+        "ci95Ms": [
+          249513.5169,
+          336104.3282
+        ],
+        "ci95Minutes": [
+          4.1586,
+          5.6017
+        ],
+        "effectiveDf": 18.5347,
+        "conservativeFullyCorrelatedLowerMs": 213460.5479,
+        "conservativeFullyCorrelatedUpperMs": 372157.2972,
+        "conservativeFullyCorrelatedLowerMinutes": 3.5577,
+        "conservativeFullyCorrelatedUpperMinutes": 6.2026
+      }
+    }
+  },
+  "recommendedPlanningEstimateKey": "fixture-closure-800",
+  "statisticalCaveat": "Intervals are small-sample mean-confidence intervals against synthetic deterministic fixtures on one Windows/Ryzen machine. Repeats share hardware and data generation shape, open-receivable tail closure is not production-measured, and SQLite CTAS target tables lack production constraints/indexes. Treat totals as mechanism rehearsal estimates/lower bounds, never as production GO evidence.",
+  "scopeExclusions": [
+    "EM6 exact-money conversion defect redesign and downstream EM7-EM10 migration steps",
+    "accounting/clearing opening baseline correctness proof",
+    "federated archive reporting bridge implementation/proof",
+    "production histogram, production open-state tail, owner human gates, signing ceremony, protected backup/restore drills",
+    "target production schema constraints and index build strategy"
+  ]
+}

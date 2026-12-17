@@ -1,0 +1,599 @@
+{
+  "evidenceFormatVersion": 1,
+  "lane": "archive-cutoff-rehearsal-2026-12",
+  "status": "pass",
+  "createdAt": "2026-12-17T13:15:55.338Z",
+  "fixture": {
+    "path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-archive-cuto-047ca2f92b6daf3c\\ops\\scale-capacity-2026-12\\fixtures\\scale-100000.sqlite",
+    "scaleSales": 100000,
+    "basename": "scale-100000.sqlite",
+    "bytes": 310964224,
+    "sha256": "ca572db351889d219244823c6644ad5e87f8374018d6ac3d73ae34b1b66a5135"
+  },
+  "boundary": {
+    "window": {
+      "key": "3m",
+      "label": "3 calendar months",
+      "unit": "calendar_months",
+      "amount": 3
+    },
+    "latestBusinessTimestamp": "2026-04-06T13:12:00.000Z",
+    "referenceNow": "2026-04-07T00:00:00.000Z",
+    "cutoffBoundary": "2026-01-07T00:00:00.000Z",
+    "windowDays": 90,
+    "selectionPredicate": "created_at/posted_at/received_at >= cutoffBoundary AND < referenceNow, plus open/partial receivable state closure and selected lineage"
+  },
+  "selection": {
+    "salesDateWindow": 69294,
+    "salesOpenClosureAdded": 1471,
+    "salesSelected": 70765,
+    "receivablesDateWindow": 5850,
+    "receivablesOpenStateAdded": 1471,
+    "receivablesSelected": 7321,
+    "paymentDocsDateWindow": 3650,
+    "paymentDocsLineageAdded": 447,
+    "paymentDocsSelected": 4097,
+    "journalsDateWindow": 73094,
+    "journalsLineageAdded": 1918,
+    "journalsSelected": 75012,
+    "salesDateOnly": 69294,
+    "movementsDateOnly": 99532,
+    "paymentAllocationsDateOnly": 69294,
+    "journalEntriesDateOnly": 73094,
+    "journalLinesDateOnly": 342280,
+    "fraudLineDateOnly": 98046,
+    "fraudPaymentDateOnly": 69294,
+    "coreRowsDateOnly": 653494,
+    "planningRowsDateOnly": 167340
+  },
+  "copiedRows": {
+    "locations": 3,
+    "items": 10000,
+    "customers": 500,
+    "customer_types": 2,
+    "customer_tiers": 1,
+    "payment_channels": 4,
+    "banks": 2,
+    "accounting_accounts": 19,
+    "accounting_counterparties": 500,
+    "accounting_posting_rule_sets": 14,
+    "accounting_posting_rule_lines": 83,
+    "customer_credit_global_policy": 1,
+    "customer_credit_policies": 500,
+    "customer_credit_tier_policies": 1,
+    "auth_roles": 3,
+    "auth_users": 2,
+    "auth_devices": 5,
+    "auth_user_roles": 2,
+    "auth_role_permissions": 174,
+    "sale_documents": 70765,
+    "payment_allocations": 70765,
+    "movements": 101630,
+    "fraud_sale_line_evidence": 100144,
+    "fraud_sale_payment_evidence": 70765,
+    "cash_sessions": 360,
+    "accounting_journal_entries": 75012,
+    "accounting_journal_lines": 350312,
+    "receivable_documents": 7321,
+    "receivable_payment_documents": 4097,
+    "receivable_payment_allocations": 4097,
+    "receivable_payment_tenders": 4097,
+    "receivable_outstanding_projection": 7321,
+    "stock_balance_projection": 30000,
+    "inventory_adjustments": 150,
+    "stock_opname_sessions": 3,
+    "stock_opname_lines": 150,
+    "stock_opname_count_observations": 150,
+    "sales_return_documents": 0,
+    "sales_return_lines": 0,
+    "audit_events": 0,
+    "posting_requests": 0
+  },
+  "sourceCounts": {
+    "items": 10000,
+    "customers": 500,
+    "sale_documents": 100000,
+    "payment_allocations": 100000,
+    "movements": 173895,
+    "accounting_journal_entries": 105153,
+    "accounting_journal_lines": 523793,
+    "receivable_documents": 8333,
+    "receivable_payment_documents": 5000,
+    "receivable_payment_allocations": 5000,
+    "cash_sessions": 360,
+    "fraud_sale_line_evidence": 141745,
+    "fraud_sale_payment_evidence": 100000,
+    "stock_balance_projection": 30000
+  },
+  "volumeAssessment": {
+    "evidenceZoneByDateWindowSaleDocuments": "above-success-proof-below-100k-deterministic-failure",
+    "dateWindowSaleDocuments": 69294,
+    "dateWindowSalesPerCalendarDay": 769.9333,
+    "dateOnlyCoreRows": 653494,
+    "selectedCoreRowsIncludingClosure": 668484,
+    "closureInflationCoreRows": 14990,
+    "closureInflationRatioVsDateOnly": 1.0229,
+    "copiedRowsTotal": 908955
+  },
+  "baseline": {
+    "quantityHash": "433f14b1beae5199b402805af4bdeb4bb82414a020865ea04ab01038ebd1404c",
+    "costHash": "c98d7a3ef66a47582524915e185cb0fda65f8c568af8c32db8aca680af533935",
+    "quantityRows": 30000,
+    "costRows": 10000,
+    "highwaterMovementId": 173737
+  },
+  "invariant": {
+    "sampleItemsRequested": 256,
+    "checkedItems": 256,
+    "passedItems": 256,
+    "mismatchCount": 0,
+    "mismatches": [],
+    "sampleDetails": [
+      {
+        "itemId": 1,
+        "quantityBaselineLocations": {
+          "1": "223000000",
+          "2": "236000000",
+          "3": "247000000"
+        },
+        "quantityHotLocations": {
+          "1": "-39000000",
+          "2": "-15000000",
+          "3": "-2000000"
+        },
+        "quantityFullLocations": {
+          "1": "184000000",
+          "2": "221000000",
+          "3": "245000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "706000000",
+          "costSumMinorQtyUnits": "109841598000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-56000000",
+          "costSumMinorQtyUnits": "-8712648000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "650000000",
+          "costSumMinorQtyUnits": "101128950000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "650000000",
+          "costSumMinorQtyUnits": "101128950000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 40,
+        "quantityBaselineLocations": {
+          "1": "262000000",
+          "2": "275000000",
+          "3": "293000000"
+        },
+        "quantityHotLocations": {
+          "1": "-19000000",
+          "2": "-3000000",
+          "3": "-5000000"
+        },
+        "quantityFullLocations": {
+          "1": "243000000",
+          "2": "272000000",
+          "3": "288000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "830000000",
+          "costSumMinorQtyUnits": "470261400000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-27000000",
+          "costSumMinorQtyUnits": "-15297660000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "803000000",
+          "costSumMinorQtyUnits": "454963740000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "803000000",
+          "costSumMinorQtyUnits": "454963740000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 79,
+        "quantityBaselineLocations": {
+          "1": "308000000",
+          "2": "323000000",
+          "3": "336000000"
+        },
+        "quantityHotLocations": {
+          "1": "-12000000",
+          "2": "-14000000",
+          "3": "-8000000"
+        },
+        "quantityFullLocations": {
+          "1": "296000000",
+          "2": "309000000",
+          "3": "328000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "967000000",
+          "costSumMinorQtyUnits": "1069317303000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-34000000",
+          "costSumMinorQtyUnits": "-37597506000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "933000000",
+          "costSumMinorQtyUnits": "1031719797000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "933000000",
+          "costSumMinorQtyUnits": "1031719797000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 118,
+        "quantityBaselineLocations": {
+          "1": "354000000",
+          "2": "363000000",
+          "3": "369000000"
+        },
+        "quantityHotLocations": {
+          "1": "-15000000",
+          "2": "-18000000",
+          "3": "-4000000"
+        },
+        "quantityFullLocations": {
+          "1": "339000000",
+          "2": "345000000",
+          "3": "365000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "1086000000",
+          "costSumMinorQtyUnits": "1378446768000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-37000000",
+          "costSumMinorQtyUnits": "-46963656000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "1049000000",
+          "costSumMinorQtyUnits": "1331483112000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "1049000000",
+          "costSumMinorQtyUnits": "1331483112000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 157,
+        "quantityBaselineLocations": {
+          "1": "400000000",
+          "2": "404000000",
+          "3": "422000000"
+        },
+        "quantityHotLocations": {
+          "1": "-16000000",
+          "2": "-8000000",
+          "3": "-4000000"
+        },
+        "quantityFullLocations": {
+          "1": "384000000",
+          "2": "396000000",
+          "3": "418000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "1226000000",
+          "costSumMinorQtyUnits": "2354802720000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-28000000",
+          "costSumMinorQtyUnits": "-53780160000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "1198000000",
+          "costSumMinorQtyUnits": "2301022560000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "1198000000",
+          "costSumMinorQtyUnits": "2301022560000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 197,
+        "quantityBaselineLocations": {
+          "1": "465000000",
+          "2": "491000000",
+          "3": "498000000"
+        },
+        "quantityHotLocations": {
+          "1": "-22000000",
+          "2": "-17000000"
+        },
+        "quantityFullLocations": {
+          "1": "443000000",
+          "2": "474000000",
+          "3": "498000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "1454000000",
+          "costSumMinorQtyUnits": "2829882396000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-39000000",
+          "costSumMinorQtyUnits": "-75904686000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "1415000000",
+          "costSumMinorQtyUnits": "2753977710000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "1415000000",
+          "costSumMinorQtyUnits": "2753977710000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 236,
+        "quantityBaselineLocations": {
+          "1": "518000000",
+          "2": "532000000",
+          "3": "545000000"
+        },
+        "quantityHotLocations": {
+          "1": "-28000000",
+          "2": "-10000000",
+          "3": "-15000000"
+        },
+        "quantityFullLocations": {
+          "1": "490000000",
+          "2": "522000000",
+          "3": "530000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "1595000000",
+          "costSumMinorQtyUnits": "4333449120000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-53000000",
+          "costSumMinorQtyUnits": "-143995488000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "1542000000",
+          "costSumMinorQtyUnits": "4189453632000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "1542000000",
+          "costSumMinorQtyUnits": "4189453632000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 275,
+        "quantityBaselineLocations": {
+          "1": "553000000",
+          "2": "576000000",
+          "3": "587000000"
+        },
+        "quantityHotLocations": {
+          "1": "-17000000",
+          "2": "-4000000",
+          "3": "-10000000"
+        },
+        "quantityFullLocations": {
+          "1": "536000000",
+          "2": "572000000",
+          "3": "577000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "1716000000",
+          "costSumMinorQtyUnits": "4343238900000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-31000000",
+          "costSumMinorQtyUnits": "-78461775000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "1685000000",
+          "costSumMinorQtyUnits": "4264777125000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "1685000000",
+          "costSumMinorQtyUnits": "4264777125000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 314,
+        "quantityBaselineLocations": {
+          "1": "598000000",
+          "2": "620000000",
+          "3": "631000000"
+        },
+        "quantityHotLocations": {
+          "1": "-17000000",
+          "2": "-5000000",
+          "3": "-9000000"
+        },
+        "quantityFullLocations": {
+          "1": "581000000",
+          "2": "615000000",
+          "3": "622000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "1849000000",
+          "costSumMinorQtyUnits": "6312208650000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-31000000",
+          "costSumMinorQtyUnits": "-105829350000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "1818000000",
+          "costSumMinorQtyUnits": "6206379300000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "1818000000",
+          "costSumMinorQtyUnits": "6206379300000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 353,
+        "quantityBaselineLocations": {
+          "1": "642000000",
+          "2": "662000000",
+          "3": "673000000"
+        },
+        "quantityHotLocations": {
+          "1": "-18000000",
+          "2": "-9000000",
+          "3": "-2000000"
+        },
+        "quantityFullLocations": {
+          "1": "624000000",
+          "2": "653000000",
+          "3": "671000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "1977000000",
+          "costSumMinorQtyUnits": "398681820000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-29000000",
+          "costSumMinorQtyUnits": "-5848140000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "1948000000",
+          "costSumMinorQtyUnits": "392833680000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "1948000000",
+          "costSumMinorQtyUnits": "392833680000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 393,
+        "quantityBaselineLocations": {
+          "1": "730000000",
+          "2": "743000000",
+          "3": "744000000"
+        },
+        "quantityHotLocations": {
+          "1": "-22000000",
+          "2": "-10000000",
+          "3": "-2000000"
+        },
+        "quantityFullLocations": {
+          "1": "708000000",
+          "2": "733000000",
+          "3": "742000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "2217000000",
+          "costSumMinorQtyUnits": "1430836281000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-34000000",
+          "costSumMinorQtyUnits": "-21943362000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "2183000000",
+          "costSumMinorQtyUnits": "1408892919000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "2183000000",
+          "costSumMinorQtyUnits": "1408892919000000"
+        },
+        "passed": true
+      },
+      {
+        "itemId": 432,
+        "quantityBaselineLocations": {
+          "1": "769000000",
+          "2": "778000000",
+          "3": "795000000"
+        },
+        "quantityHotLocations": {
+          "1": "-32000000",
+          "2": "-15000000",
+          "3": "-6000000"
+        },
+        "quantityFullLocations": {
+          "1": "737000000",
+          "2": "763000000",
+          "3": "789000000"
+        },
+        "costBaseline": {
+          "costedQtyUnits": "2342000000",
+          "costSumMinorQtyUnits": "1926697824000000"
+        },
+        "costHot": {
+          "costedQtyUnits": "-53000000",
+          "costSumMinorQtyUnits": "-43601616000000"
+        },
+        "costFull": {
+          "costedQtyUnits": "2289000000",
+          "costSumMinorQtyUnits": "1883096208000000"
+        },
+        "costBaselinePlusHot": {
+          "costedQtyUnits": "2289000000",
+          "costSumMinorQtyUnits": "1883096208000000"
+        },
+        "passed": true
+      }
+    ]
+  },
+  "stages": [
+    {
+      "name": "copy-source-fixture-to-disposable-copy",
+      "durationMs": 123.2185
+    },
+    {
+      "name": "hash-disposable-source-copy-sha256",
+      "durationMs": 341.8672
+    },
+    {
+      "name": "profile-source-and-resolve-cutoff-boundary",
+      "durationMs": 139.7752
+    },
+    {
+      "name": "selection-and-open-state-closure-analysis",
+      "durationMs": 2593.5341
+    },
+    {
+      "name": "copy-forward-recent-plus-state-closure-rows",
+      "durationMs": 2790.5808
+    },
+    {
+      "name": "derive-opening-moving-average-baseline",
+      "durationMs": 2661.3629
+    },
+    {
+      "name": "verify-moving-average-opening-baseline-samples",
+      "durationMs": 27627.6352
+    },
+    {
+      "name": "hash-copy-forward-target-sha256",
+      "durationMs": 148.9454
+    }
+  ],
+  "hashes": {
+    "disposableSource": {
+      "sha256": "ca572db351889d219244823c6644ad5e87f8374018d6ac3d73ae34b1b66a5135",
+      "bytes": 310964224
+    },
+    "copyForwardTarget": {
+      "sha256": "988f4bc7d0ff5242d483c41b35569eab0cffdad8b3670b0090fcf7f7dc53129d",
+      "bytes": 127156224
+    }
+  },
+  "totalWallTimeMs": 36438.1934,
+  "evidencePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-archive-cuto-047ca2f92b6daf3c\\ops\\archive-cutoff-rehearsal-2026-12\\evidence\\scale-100000-3m-r2.json"
+}

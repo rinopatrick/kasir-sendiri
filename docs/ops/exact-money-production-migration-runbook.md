@@ -1,6 +1,8 @@
 # Runbook Operator: Migrasi Produksi Exact-Money EM-6..EM-10
 
-**Status dokumen: FINAL OPERATOR RUNBOOK untuk HEAD `762dc179d635e6ecc0c2acaf81738f74b40e02c6`; BUKAN otorisasi otomatis untuk memulai produksi.** Positive-chain packaged production CLI EM-6..EM-10 diverifikasi ulang PASS end-to-end pada frozen HEAD ini: 12/12 langkah exit 0 sampai schema `905` dan EM-10 `retired` (`ops/exact-money-positive-chain/evidence/frozen-head-762dc17-proof-index.json`). Adversarial round15-final awalnya `NO-GO` dengan 15/20 CLOSED + 5 OPEN; kelima OPEN itu kini CLOSED/dispositioned oleh fix lanes yang disebut di bagian 2. BK-01 signing-key custody juga **CLOSED** pada frozen HEAD melalui packaged backup CLI dan prosedur executable `docs/runbooks/backup-key-custody.md`. Verdict software transition: **PASS**. Verdict production saat ini: **NO-GO** karena production tetap memerlukan enam keputusan owner tertulis di `docs/ops/owner-decision-packet-2026-12.md` serta gate owner/fisik/window di bagian 10 PASS — accepted-risk same-host/POS draft, signing-key custody owner, USB custody, maintenance window, dan hardware/power drill. Satu FAIL berarti STOP.
+> **STATUS: superseded / pending-r2-program untuk migration produksi monolitik.** Evidence scaling baru di `docs/reviews/migration-scaling-curve-2026-12.md` membuktikan chain EM-6..EM-10 saat ini **tidak memiliki completion finite** pada skala produksi: EM-6 gagal deterministic `RangeError: Invalid string length` pada fixture 100k/250k sales dan heap-OOM/exit 134 pada 500k. Produksi owner sekitar 2,9 juta sales. Bahkan lower-bound evidence-only sekitar 81–84 menit sudah melampaui budget chain monolitik T+10→T+68 yang hanya 58 menit. Dokumen ini tidak boleh dipakai untuk menjadwalkan atau menjalankan window migration produksi monolitik. Konten dipertahankan sebagai evidence historis/referensi kontrol; keputusan arsitektur pengganti menunggu program-r2, dengan `docs/ops/archive-cutoff-migration-design-2026-12.md` sebagai desain kontingensi yang belum GO.
+
+**Status dokumen: historical frozen-HEAD operator runbook; superseded / pending-r2-program untuk eksekusi produksi monolitik; BUKAN otorisasi otomatis.** Positive-chain packaged production CLI EM-6..EM-10 diverifikasi PASS end-to-end pada fixture/validation frozen HEAD `762dc179d635e6ecc0c2acaf81738f74b40e02c6`, tetapi evidence scaling terbaru membuktikan chain yang sama gagal deterministic pada 100k/250k sales dan fatal heap-OOM pada 500k sales. Verdict software historis pada fixture: **PASS**. Verdict production untuk chain monolitik ini: **NO-GO tanpa memandang owner gates** karena tidak ada completion finite pada skala produksi. Jangan menjalankan bagian 5–11 sebagai rencana migration produksi; gunakan hanya sebagai evidence historis, referensi invariant/gate, dan bahan desain program-r2.
 
 ## 1. Target commit dan batas validitas
 
@@ -197,6 +199,8 @@ scripts/ops/preflight-check.cmd --db $Db --ops-root $Ops --backup-root $BackupRo
 Expected: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Abort bila ada `FAIL`, writer aktif, backup invalid/basi, disk kurang, artifact lama, adapter/input EM-8 invalid.
 
 #### Migration-window measurement dari rehearsal r2/r3
+
+> **Scaling boundary:** semua angka rehearsal r2/r3 di bawah adalah evidence historis fixture 3k/validasi, bukan envelope yang dapat dipakai untuk produksi. Scaling curve 100k–500k membuktikan hard failure EM-6; karena itu rekomendasi “window produksi harus lebih panjang” tidak lagi cukup dan superseded untuk chain monolitik.
 
 Pengukuran window tidak boleh memakai intuisi atau run lama pra-streaming. Evidence canonical pada frozen HEAD adalah:
 
@@ -429,6 +433,8 @@ node .em8-validate-inputs.mjs
 ```
 
 ### 6.2 Urutan literal evidence + migration
+
+> **Jangan dieksekusi untuk produksi.** Urutan literal ini adalah chain monolitik yang sudah superseded / pending-r2-program pada skala produksi. Ia boleh dibaca untuk memahami invariant dan evidence binding historis, bukan sebagai instruksi window nyata.
 
 **BK-01 custody gate (software lane CLOSED):** sebelum evidence pertama operator wajib menyiapkan signing key melalui prosedur executable `docs/runbooks/backup-key-custody.md`: provision atau register/rotate epoch active, export plaintext key owner-confirmed ke media owner NTFS untuk window, dan baca fingerprint active dari custody/catalog independent. Jangan membuat key dengan manual SQL, script ad hoc, atau wrapper baru hanya untuk memenuhi parameter.
 

@@ -386,13 +386,15 @@ Selalu **segera** ke owner dan teknisi/security. Eskalasi succession/hukum diper
 
 ## 11. Skenario 8 — Migration abort, gagal, atau berhenti di tengah
 
+> **STATUS: respons incident historis / pending-r2-program.** Skenario ini tetap dipakai bila ada migration monolitik lama yang terlanjur dimulai atau evidence lama harus diamankan, tetapi window monolitik baru tidak boleh dijadwalkan. Scaling evidence membuktikan chain current tidak feasible pada produksi ±2,9 juta sales.
+
 ### Tanda-tanda
 
 - Preflight gagal, writer masih aktif, backup invalid/basi, disk kurang, artifact lama, adapter/input invalid, power/environment tidak stabil, atau waktu tidak cukup.
 - USB rotation, drill, evidence generation, control DDL, activation, retirement, startup final, smoke POS, atau backup final gagal.
 - Error seperti `exact_money_lane_incomplete`, `schema_version_incoherent`, artifact/hash/signature/fingerprint mismatch, `serial integration lock already exists`, `another SQLite writer is active`, atau report fail.
 - Mesin crash/listrik mati saat window migration.
-- Window 90 menit mencapai hard checkpoint dan chain belum lengkap.
+- Window monolitik lama mencapai hard checkpoint dan chain belum lengkap; untuk produksi current, scaling blocker EM-6/OOM sudah cukup menjadi alasan tidak membuka window sama sekali.
 
 Tidak ada tombol “abort” migration untuk operator. “Abort” berarti **STOP forward progress, freeze writer, preserve evidence, lalu owner/teknisi memilih continue sah atau restore-only incident lane**.
 

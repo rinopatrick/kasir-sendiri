@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: use `executing-plans` only after Patrick explicitly approves implementation. This document is a docs-only planning artifact, not approval to implement, not an ADR, and not evidence that any owner gate is approved. Checkbox steps are for a later implementation lane.
 
+**Status update 2026-12:** historical planning artifact; the production execution chain derived from it is `superseded / pending-r2-program` for monolithic production use. Scaling validation shows EM-6 deterministic/fatal failure at 100k–500k sales while production is about 2.9M sales. Do not use this plan alone to schedule production migration.
+
 **Goal:** migrate KasirSendiri from mixed legacy numeric money/quantity/percent representations to exact canonical representations without corrupting immutable financial evidence, client compatibility, policy thresholds, backup/restore continuity, or parallel receivables/refund/opname work.
 
 **Architecture:** freeze the approved scale semantics, expand exact API/domain contracts before destructive schema work, rehearse conversion against production-like backups, then run narrow serial SQLite migration slices with verified backups and restore-only rollback. Exact values become the single business authority; legacy numbers survive only as bounded compatibility projections and are retired by explicit contract phase.

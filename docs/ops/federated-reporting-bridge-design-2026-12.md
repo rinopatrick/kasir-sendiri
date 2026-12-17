@@ -29,6 +29,158 @@ Keputusan inti:
 
 Dokumen ini menurunkan R21-03 dari `docs/ops/cutoff-security-hardening-2026-12.md` menjadi kontrak implementable untuk WS-03e pada `docs/ops/pre-migration-program-r2-2026-12.md`.
 
+## 0A. Amendment R2 normatif — temporal, identity, consistency, dan scope
+
+Amendment ini adalah **authoritative design direction** untuk R2. Bila bagian lain dokumen ini berbeda, bagian ini menang sampai seluruh dokumen direwrite; bagian lama tetap evidence/context, bukan license untuk implementasi yang menyimpang. Amendment ini menutup review adversarial F-01..F-12 dan N-01..N-08 serta closure lintas cutoff, termasuk dedupe `BASELINE_EFFECT`/`REFERENCE_COPY` dan partition counts/digests.
+
+### 0A.1 Keputusan scope owner yang dipakai desain
+
+| ID | Keputusan design-authoritative |
+|---|---|
+| OD-1 | Historical as-of inventory valuation dan piutang adalah **in-scope final bridge**. Slice awal boleh membangun current-state lebih dulu, tetapi final acceptance tidak boleh memakai `REPORT_ASOF_UNSUPPORTED` sebagai escape untuk endpoint yang dijanjikan. Kontrol UI/API historical wajib benar atau disembunyikan sampai slice final. |
+| OD-2 | Timezone bisnis federated format v2 adalah `Asia/Jakarta`. `formatVersion=legacy-v1` mempertahankan behavior UTC/exact-only hanya untuk compatibility dan tidak valid untuk crossing; `formatVersion=federated-v2` adalah default crossing. |
+| OD-3 | Export canonical adalah data file + sidecar manifest yang terikat `exportId`, digest data, digest canonical rows, dan report request canonical. CSV tanpa sidecar bukan evidence crossing. Export dibuat two-phase dan dipublish atomically. |
+| OD-4 | Backdated/postdated operational writes tetap diizinkan sepanjang validasi domain; reporting tidak boleh menggunakan business date sebagai ownership proof. Ownership ditentukan physical ingestion/copy lineage. |
+| OD-5 | Runtime partition quarantine memfailkan seluruh report/export yang universe-nya menyentuh partition terdampak sampai resolution, rebuild/reseal, dan digest baru diverifikasi. Tidak ada partial-success badge hijau. |
+| OD-6 | Projection bytes disimpan content-addressed dan direplikasi minimal dua copy. Backup byte-includes manifest kecil dan reference CAS; restore drill wajib membuktikan artifact tersedia atau rebuild deterministic dari archive sebelum crossing dibuka. |
+
+### 0A.2 Temporal/owner algebra dual-clock
+
+1. `T0` adalah instant ingestion cutoff UTC. Ownership physical: archive-owned bila ingestion position `<T0`; exact-owned bila ingestion position `>=T0`. Tidak ada interval `(T0` yang membuang row exactly-at-`T0`. `E0` adalah economic continuity instant yang dinyatakan manifest (boundary bisnis `Asia/Jakarta`); `E0` berbeda dari `T0` dan tidak boleh disamakan implisit.
+2. Setiap fact membawa tiga clock/position: `economicAt` (waktu efek bisnis), `postedAt`/`createdAt` (waktu posting domain), dan `ingestionKey` (posisi physical/monotonik per table). Filter report memakai clock yang dinyatakan per report; continuity memakai ingestion/ordering canonical; provenance menampilkan ketiganya bila relevan.
+3. Business date, as-of date, aging day, checkpoint daily/monthly, dan boundary day `B0` dalam `federated-v2` dievaluasi pada `Asia/Jakarta`; manifest mencatat `businessTimezone` dan `utcOffsetTransitionPolicy`. Malformed/missing timezone fail validation, bukan fallback lokal server.
+4. Classification dua-axis: semantic universe query × proof of ownership. `ARCHIVE_ONLY` hanya bila constraint proof menjamin exact tidak dapat memuat row dalam universe; `EXACT_ONLY` hanya bila constraint proof menjamin archive tidak dapat memuat row dalam universe. Tanpa proof: `CROSSING`; bila crossing tidak dapat dibuktikan exactly-once: fail-closed.
+5. Copy-forward eligibility minimum: archive-owned postdated rows yang masih operational/live harus disalin sebagai `COPY_FORWARD_ACTIVITY`; open state sebagai `BASELINE_EFFECT` atau `REFERENCE_COPY` sesuai lifecycle; rows immutable terminal tidak disalin kecuali reference closure. Registry eligibility per table adalah input manifest.
+6. Ordering oracle: accounting `(documentDate, postedAt, journalNo, lineNo, canonicalIdentity)`; kartu stok `canonicalMovementOrdinal`; piutang `(dueDate, invoiceCanonicalIdentity, allocationSequence)`; opname `(sessionCreatedAt, sessionId, lineNo)`.
+
+### 0A.3 Canonical structured identity, ingestion key, dan copy lineage
+
+Canonical identity bukan string tunggal ambigu:
+
+```json
+{"table":"accounting_journal_lines","keyVersion":1,"keyParts":[{"t":"text","v":"jrn_..."},{"t":"int","v":2}]}
+```
+
+Registry minimum: journal line `(journalId,lineNo)`; payment allocation `(paymentDocumentId,lineNo)` walau ada surrogate unique; movement memakai `canonicalMovementOrdinal` global, dengan mapping immutable ke original/archive `movements.id` dan exact physical id; opname line `(sessionId,lineNo)`; receivable document/payment memakai document id ditambah allocation sequence untuk fact turunan; audit event memakai `(sequence,eventId)`. Table tanpa monotonik id wajib memakai composite PK atau ingestion sequence yang dicatat migration. Tidak ada fact table yang boleh masuk projection/router sebelum registry entry berisi key parts, type, collation, ingestion ordering, lineage behavior, dan copy eligibility ditulis untuk table itu.
+
+Exact DB wajib memiliki `federation_lineage` atau contract equivalent yang immutable-append untuk memetakan physical copy ke lineage original; projection-only `partition_rows` tidak cukup. Setiap output row/fact wajib dapat membawa metadata internal: `originalSourceIdentity`, `physicalCopyIdentity`, `logicalFactIdentity`, `lineageParentIdentity`, `partitionClass`, `servingOwner`, `originOwner`. `partitionClass ∈ ARCHIVE_ONLY|EXACT_NEW|COPY_FORWARD_ACTIVITY|BASELINE_EFFECT|REFERENCE_COPY|QUARANTINED`. Dedupe exactly-once dilakukan pada `logicalFactIdentity`; physical copy tidak otomatis duplicate bila precedence matrix menetapkan satu serving representation.
+
+Precedence matrix minimum: activity reports memilih original archive untuk `REFERENCE_COPY`; state-set/live reports memilih exact/live copy atas archive sealed; opname `CASE_DETAIL` memakai exact precedence untuk session copied/live, dengan archive copy tetap provenance; `BASELINE_EFFECT` tidak pernah menjadi activity row. Duplicate output setelah precedence adalah corruption; duplicate physical yang diselesaikan precedence bukan corruption.
+
+Highwater adalah logical position dalam ordering canonical per table, bertype dan ber-collation explicit. Text key tidak dibandingkan dengan `<=` SQL implicit; gunakan integer rowid/sequence, composite ordering tuple, atau collation canonical yang ditulis di manifest. Document numbers (`journalNo`, payment/document no, opname no) harus globally unique lintas archive/exact atau explicitly namespaced per origin dengan sequence continuity digest; ordering/API/client correlation tidak boleh bergantung pada nomor yang collision.
+
+### 0A.4 Numeric, wire, dan hash contract
+
+1. JSON federated-v2 memakai decimal strings: `moneyMinor` integer decimal string, `quantityScale6` decimal string dengan enam digit fraksi canonical, `percentScale6` sama. Tidak ada float untuk nilai exact. Legacy number aliases hanya pada `legacy-v1`, ditandai deprecated, dan tidak dipakai hashing/oracle.
+2. `report-federation-canonical-json-sha256-v1`: UTF-8; object keys disortir UTF-16 code-unit ascending; array order canonical; bigint/integers sebagai decimal string tanpa plus/leading zero; decimal strings dinormalisasi scale; strings Unicode NFC dengan escaping JSON minimal deterministic; `null` explicit; `undefined` dilarang di input canonical; number non-integer/float dilarang.
+3. CSV canonical: UTF-8 tanpa BOM, CRLF, RFC-4180 quoting, NULL/unknown sebagai empty field dengan metadata column presence, decimal canonical scale, formula-injection escaping dengan leading apostrophe untuk cell yang mulai `= + - @`, dan data digest atas bytes final file.
+4. Inventory cost state menyimpan pasangan rational `costNumeratorMinor` dan `costedQtyScaled`; valuasi quantity `qScaled` adalah bigint rational `(costNumeratorMinor*qScaled)/costedQtyScaled` dengan ties away-from-zero pada satu titik rounding yang dinyatakan; tidak ada float intermediates. Checkpoint juga menyimpan akumulasi movement valuation/residual bila report memerlukan conservation per movement. Depleted-to-zero reset, negative stock, dan unvalued movement adalah exception states explicit yang fail-closed bila tidak dapat direkonsiliasi.
+5. Oracle dan provenance membandingkan integer/decimal strings plus digest vectors, bukan numeric equality JavaScript.
+
+### 0A.5 State reconstruction, baseline, dan support matrix
+
+Continuity canonical membedakan retrospective economic state dan physical ingestion state. Canonical truth untuk economic as-of `A` adalah semua serving delta dengan `economicAt<=A` lintas archive/exact setelah precedence/dedupe. Baseline hanyalah acceleration yang dapat direcompute:
+
+```text
+economicState(A) = archiveOriginSum(A) + exactOriginSum(A)
+
+exactOriginSum(A)   = sum exact-origin serving deltas where economicAt<=A
+archiveOriginSum(A) = baselineGenesis(E0, artifactDigest)
+                    + sign(A,E0) × archiveOriginDeltaMagnitude(between A and E0)
+
+physicalState(P) = servingDelta(ingestionPosition<=P)
+```
+
+`baselineGenesis(E0)` adalah sum archive-origin serving economic effects `<E0` beserta digest/counts. Untuk `A>=E0`, delta magnitude adalah `[E0,A]`; untuk `A<E0`, delta magnitude yang dikurangkan adalah `(A,E0)`. `sign(A,E0)=+1` bila `A>=E0` dan `-1` bila `A<E0`. Origin ditentukan lineage, bukan lokasi physical copy: exact copy-forward dari archive tetap archive-origin bila logical fact sama; genuinely new exact/backdated row adalah exact-origin. Dengan demikian archive-owned postdated row tidak masuk baseline sebelum efek ekonominya, exact-owned backdated row tetap masuk retrospective economic state, dan exact-at-`T0` tidak hilang. Untuk running report: opening mengikuti `economicState` tepat sebelum `from`; activity memakai economic filter report; ownership/dedupe tetap physical. Baseline genesis tidak pernah menjadi journal/movement/payment activity. `ORIGINAL_OPENING_ACTIVITY` historical dan `MIGRATION_BASELINE_EFFECT` archive-cutoff adalah lineage berbeda; tidak dibedakan hanya oleh legacy `source_type`.
+
+Representation matrix minimum: accounting baseline di exact baseline artifact/table per account/location/dimension; inventory per item/location plus company cost rational; clearing unresolved debit/credit lots; receivable open positions per invoice/customer; active opname per session/line/highwater. Masing-masing membawa artifact id/version/digest, algorithm version, input digest, amount/qty/lot counts, exception/resolution digest, dan visibility rule `not_activity`.
+
+Inventory/opname memakai global `canonicalMovementOrdinal`. Highwater opname adalah posisi ordinal ini. Book quantity/cost session = baseline pada ordinal highwater + delta archive/exact sesuai posisi highwater; transfer pair dihitung satu kali per location direction. Active-at-freeze migration menyimpan immutable original evidence dan mutable recompute inputs; posting exact tidak boleh memakai highwater integer local stale.
+
+Support matrix final: inventory valuation current+historical supported; piutang current+historical aging/open-items supported; stock-card range supported; accounting as-of/range supported. Selama slice intermediate, endpoint historical yang belum implemented mengembalikan `REPORT_ASOF_UNSUPPORTED` dan UI menonaktifkan/menandai kontrol itu; final acceptance tidak selesai sebelum support matrix OD-1 hijau.
+
+### 0A.6 Exact-leg consistency epoch dan audit projection
+
+Exact leg adalah mutable state, bukan immutable artifact. Provenancenya: `exactStateEpoch` = mutation-ledger sequence monotonik yang dibaca dalam satu SQLite read transaction, snapshot mode, snapshot start UTC, mutation highwater, query timestamp, row count/hash commitment. Semua exact reads untuk satu request berada dalam satu SQLite read snapshot; export besar memakai snapshot artifact/temp workspace. Concurrent mutation tidak boleh menghasilkan mixed state; bila snapshot/epoch validation gagal, error `REPORT_SNAPSHOT_INCONSISTENT` atau provenance mismatch.
+
+Audit projection minimum berisi `eventSequence,eventId,occurredAtUtc,ingestionKey,actorId,deviceId,sessionId,locationId,action,entityType,entityCanonicalIdentity,payloadCanonicalSha256,predecessorEventId,predecessorDigest,boundaryLineage,redactionClass,attachmentRefs`. Chain verification berjalan sebelum rows emitted: archive terminal digest → exact genesis mutation/baseline digest → boundary manifest digest → first post-cutover event. Permission/redaction mengikuti matrix per report × permission × row/field/aggregate. Minimum: actor location scope filter diterapkan sebelum totals; journal whole-entry suppression behavior HEAD dipertahankan kecuali owner memutus line-level redaction; cost-hidden meredact cost/book-value fields dan aggregate cost provenance; blind opname tidak membocorkan book qty/variance sebelum stage yang sah. Provenance totals hanya atas visible universe atau di-redact explicit.
+
+Reference/master-data closure disimpan sebagai snapshot-on-fact untuk display dimensions yang dipakai historical report (item SKU/name/unit, location, customer, bank/channel, account, opname unit). Matrix per report menyatakan field snapshot versus current-label; canonical federated default adalah snapshot-on-fact, current label hanya compatibility/display secondary. Name ordering memakai collation/locale explicit, bukan SQLite/Python default yang berubah.
+
+Backup/availability contract: restore order adalah sealed archive digest/manifest → projection CAS bytes atau deterministic rebuild → boundary/baseline artifacts → exact DB snapshot → verification chain → enable crossing. Crossing tetap unavailable sampai chain valid; rehearsal drill harus membuktikan restore/rebuild selesai dalam maintenance window owner sebelum GO, tanpa mengklaim time-SLO produksi yang belum diratifikasi. Artifact verification lifecycle: verify manifest+bytes saat build/seal, saat open/startup artifact cache, setelah replacement, dan untuk setiap export job. Query online boleh memakai cache epoch yang open-file pinned/content-addressed; periodic verification dan epoch invalidation wajib. Verification unavailable/corrupt fail-closed.
+
+### 0A.7 API/UI/export compatibility dan atomicity
+
+`formatVersion` valid: `legacy-v1` exact-only compatibility, `federated-v2` canonical exact/default crossing. Negotiation: explicit invalid → `REPORT_FORMAT_VERSION_UNSUPPORTED`; crossing legacy request → `REPORT_FEDERATED_FORMAT_REQUIRED`; exact-only boleh legacy selama behavior tidak berubah. Matrix endpoint minimum mencakup journal list/detail, GL, TB, IS, BS, cash-flow/position, clearing, inventory valuation, stock card, piutang aging/open-items/detail/export, opname variance/history, audit export, dan report export. Untuk setiap route dicatat current behavior, server/client owner, default federated, exact-only fallback, crossing error, UI treatment, dan deprecation.
+
+Matrix normatif minimum (route family → behavior):
+
+| Route family | Federated v2 default | Exact-only fallback | Crossing/archive behavior | UI/export treatment |
+|---|---|---|---|---|
+| journal list/detail, GL, TB, IS, BS, cash-flow/position, clearing | server federated keyset/aggregate + provenance | legacy-v1 boleh exact-only bila projection unavailable hanya untuk universe yang terbukti exact | crossing tanpa projection/manifest valid → 409/422 machine code; tidak ada client fallback | badge owner/copy lineage; detail lookup inverse lineage |
+| inventory valuation | server exact rational reconstruction current/as-of | exact-only current boleh sementara; historical intermediate `REPORT_ASOF_UNSUPPORTED` visible | crossing wajib baseline+delta dan digest; tidak ada silent current-state | kontrol tanggal disabled/visible-error sampai final supported |
+| stock card list/export | server keyset `canonicalMovementOrdinal`, scale-6 strings | legacy UTC exact-only compatibility read-only | crossing wajib projection+exact snapshot; export two-phase | timezone dan provenance explicit |
+| piutang aging/open-items/detail/export | server state-set reconstruction current/as-of | exact-only live state boleh bila proof ownership | crossing dedupe invoice/allocation identity; historical final supported | label ancient/copy-forward; export atomic sidecar |
+| opname variance/history | server case-detail precedence exact/live | exact-only live sessions boleh | copied active archive precedence exact, archive provenance only | blind/cost redaction preserved |
+| audit export | server chain-verified federated export | exact-only post-genesis boleh bila query universe exact | pre/cross genesis tanpa audit projection/chain valid → fail-closed | redaction matrix; no partial file |
+| report export files | async/sync job two-phase artifact | exact-only legacy format versioned | crossing requires sidecar manifest | client-generated crossing never success |
+
+
+Export protocol: create job/temp artifact → stream rows dalam consistent snapshot → compute row counts/digests dan reconciliation totals → write sidecar manifest → verify → atomic rename/publish. Failure before/during seal tidak expose partial valid file; temp cleanup/idempotent retry berdasarkan `exportJobId`. UI tidak boleh menawarkan client-generated crossing export sebagai success; label provenance membedakan `servingOwner`, `originOwner`, `partitionClass`, dan copy lineage (“Exact — copy-forward dari arsip tersegel”).
+
+### 0A.8 Index/performance contract
+
+Sebelum implementation planning, logical DDL projection harus lengkap; setiap indexed column ada dan typed. Minimum tambahan: financial lines menyimpan `documentDateLocal,postedAtUtc,journalNo,journalId,lineNo,reversalOfIdentity,correctionOfIdentity,accountId,locationId`; movement deltas menyimpan `canonicalMovementOrdinal,businessDateLocal,createdAtUtc,itemId,locationId`; audit sesuai schema di atas; checkpoint grain mencatat timezone, period kind, account/item/location/counterparty dimensions.
+
+Logical DDL minimum v1 (nama conceptual, types canonical; implementasi boleh menambah columns tetapi tidak boleh mengurangi contract):
+
+```text
+partition_rows(table_name TEXT, canonical_key_json TEXT, key_sha256 TEXT,
+  partition_class TEXT, ingestion_key_json TEXT, origin_owner TEXT,
+  copy_parent_sha256 TEXT NULL, row_digest TEXT)
+financial_lines(canonical_key_json TEXT, journal_id TEXT, line_no INTEGER,
+  account_id TEXT, location_id TEXT, document_date_local TEXT, posted_at_utc TEXT,
+  journal_no TEXT, debit_minor INTEGER, credit_minor INTEGER, source_type TEXT,
+  reversal_of_key_json TEXT NULL, correction_of_key_json TEXT NULL,
+  lineage_json TEXT, reference_snapshot_json TEXT, row_digest TEXT)
+movement_location_deltas(canonical_movement_ordinal INTEGER, canonical_key_json TEXT,
+  item_id TEXT, location_id TEXT, business_date_local TEXT, created_at_utc TEXT,
+  qty_delta_scaled INTEGER, cost_delta_minor INTEGER, unit_cost_minor INTEGER NULL,
+  transfer_group_key TEXT NULL, lineage_json TEXT, reference_snapshot_json TEXT, row_digest TEXT)
+receivable_document_facts(canonical_key_json TEXT, invoice_id TEXT, customer_id TEXT,
+  location_id TEXT, document_date_local TEXT, due_date_local TEXT, status TEXT,
+  original_amount_minor INTEGER, lineage_json TEXT, reference_snapshot_json TEXT, row_digest TEXT)
+receivable_allocation_facts(canonical_key_json TEXT, payment_document_id TEXT, line_no INTEGER,
+  invoice_id TEXT, allocation_sequence INTEGER, received_at_utc TEXT,
+  amount_minor INTEGER, reversal_chain_json TEXT, lineage_json TEXT, row_digest TEXT)
+opname_line_facts(canonical_key_json TEXT, session_id TEXT, line_no INTEGER, item_id TEXT,
+  location_id TEXT, session_created_at_utc TEXT, counted_at_utc TEXT NULL, posted_at_utc TEXT NULL,
+  highwater_ordinal INTEGER, counted_qty_scaled INTEGER NULL, book_qty_scaled INTEGER NULL,
+  variance_qty_scaled INTEGER NULL, variance_amount_minor INTEGER NULL,
+  lineage_json TEXT, reference_snapshot_json TEXT, row_digest TEXT)
+audit_event_facts(event_sequence INTEGER, event_id TEXT, occurred_at_utc TEXT,
+  ingestion_key_json TEXT, actor_id TEXT, device_id TEXT, session_id TEXT, location_id TEXT,
+  action TEXT, entity_type TEXT, entity_key_json TEXT, payload_sha256 TEXT,
+  predecessor_event_id TEXT NULL, predecessor_digest TEXT NULL, boundary_lineage_json TEXT,
+  redaction_class TEXT, attachment_refs_json TEXT, row_digest TEXT)
+reference_snapshots(reference_type TEXT, reference_key TEXT, valid_at_utc TEXT,
+  snapshot_json TEXT, snapshot_digest TEXT)
+baseline_states(family TEXT, grain_key_json TEXT, algorithm_version TEXT,
+  artifact_id TEXT, artifact_sha256 TEXT, payload_json TEXT, state_digest TEXT)
+checkpoints(family TEXT, period_kind TEXT, period_key TEXT, grain_key_json TEXT,
+  payload_json TEXT, checkpoint_digest TEXT)
+```
+
+Semua `*_minor` integer minor units, `*_scaled` integer scale-6 units, digest SHA-256 lowercase hex, dan JSON canonical mengikuti §0A.4.
+
+Matrix query→index minimum: journal keyset `(documentDateLocal desc,postedAtUtc desc,journalNo desc,journalId)`; GL `(accountId,documentDateLocal,postedAtUtc,journalNo,lineNo)`; reversal lookup identity inverse; stock card `(itemId,locationId,canonicalMovementOrdinal)`; receivable open `(customerId,status,dueDateLocal,canonicalIdentity)` plus payment allocation lineage; opname `(sessionId,lineNo)` dan movement ordinal; audit time/actor/entity/location indexes. Exact DB mendapat matrix access-path yang sama; measurement mencatat cold/warm latency, rows examined, temp B-tree/sort, memory, bytes, dan EXPLAIN.
+
+### 0A.9 Oracle expansion dan quarantine
+
+Test matrix wajib memakai test-id explicit. Minimum: `FB-T01` exact-owned backdated pre-only; `FB-T02` archive-owned postdated post-only/reference closure; `FB-T03` exact-`T0` per report family; `FB-T04` midnight UTC↔Asia/Jakarta; `FB-T05` rounding residual/cost conservation; `FB-T06` canonical export bytes/hash; `FB-T07` concurrent exact write during query/export; `FB-T08` active opname precedence; `FB-T09` audit chain pre/post genesis; `FB-T10` permission redaction totals; `FB-T11` artifact TOCTOU/replacement; `FB-T12` quarantine resolution rebuild; `FB-T13` original opening versus migration baseline double-count/suppression; `FB-T14` transfer pair; `FB-T15` reversal/correction exact→archive; `FB-T16` malformed timestamps. Setiap test mencatat attack, input, expected rows/totals/digests/provenance/error exact.
+
+Quarantine state machine: `DETECTED → ACKNOWLEDGED → RESOLUTION_WRITTEN → PROJECTION_REBUILT/RESEALED → VERIFIED_AVAILABLE`. Error copy menyebut report universe, partition class/table, remediation action, dan artifact/resolution digest setelah selesai. Manifest membawa partition counts dan digest per `(table,partitionClass)`, selection counts/digests per leg, dan total deduped output sehingga auditor dapat membedakan hot exact, baseline effect, reference copy, dan archive-only.
+
 ## 1. Evidence aktual di HEAD
 
 ### 1.1 Accounting reports dan export
@@ -522,7 +674,7 @@ Desain ini dianggap cukup untuk implementation planning bila owner/pelaksana dap
 
 1. Union/federation exactly-once punya aturan canonical untuk activity, point-in-time state, state-set piutang, dan case-detail opname.
 2. Baseline tidak pernah activity dan continuity running/as-of dinyatakan eksplisit.
-3. Fail-closed boundary/projection/partition/precision punya error machine-readable.
+3. Fail-closed boundary/projection/partition/precision/snapshot/export punya error machine-readable dan atomic.
 4. API, export, backup/audit, provenance, permission, dan UI behavior tidak ambiguous.
 5. Performance strategy menggunakan projection offline, index, checkpoint, streaming, pushdown, dan measurement evidence yang sesuai 2,9 juta sales/10 tahun.
-6. Test oracle full-history plus negative/tamper fixtures cukup untuk membuktikan exact reporting tanpa mengklaim production GO.
+6. Test oracle full-history plus matrix attack R2 negative/tamper/concurrency/export-byte cukup untuk membuktikan exact reporting tanpa mengklaim production GO.

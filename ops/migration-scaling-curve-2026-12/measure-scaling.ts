@@ -153,19 +153,27 @@ function sumMinor(db: DatabaseSync, sql: string, id: number): number {
 }
 function sanitizeScaleFixtureCashReconciliation(db: DatabaseSync): { closedSessions: number } {
   const sessions = db.prepare('SELECT id,opening_float FROM cash_sessions WHERE closed_at IS NOT NULL ORDER BY id').all() as Array<{ id: number; opening_float: number | bigint }>;
-  const cashSql = `SELECT COALESCE(SUM(COALESCE(exact_evidence.amount_minor,CAST(ROUND(pa.amount*100) AS INTEGER))),0) minor FROM payment_allocations pa JOIN sale_documents sd ON sd.ref_id=pa.sale_ref LEFT JOIN fraud_sale_payment_evidence exact_evidence ON exact_evidence.allocation_id=pa.id WHERE sd.cash_session_id=? AND ((exact_evidence.allocation_id IS NOT NULL AND exact_evidence.posted_affects_cash_drawer=1) OR (exact_evidence.allocation_id IS NULL AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer=1)))`;
-  const changeSql = 'SELECT COALESCE(SUM(change_minor),0) minor FROM sale_documents WHERE cash_session_id=?';
-  const receivableSql = `SELECT COALESCE(SUM((CASE WHEN t.custody='cash_drawer' THEN t.gross_minor ELSE 0 END)-t.change_minor),0) minor FROM receivable_payment_tenders t JOIN receivable_payment_documents pd ON pd.id=t.payment_document_id WHERE pd.cash_session_id=? AND pd.collection_context='counter' AND pd.document_kind='payment'`;
-  const reversalSql = `SELECT COALESCE(SUM((CASE WHEN original_tender.custody='cash_drawer' THEN original_tender.gross_minor ELSE 0 END)-original_tender.change_minor),0) minor FROM receivable_payment_documents reversal_doc JOIN receivable_payment_documents original_doc ON original_doc.id=reversal_doc.reversal_of_payment_id JOIN receivable_payment_tenders original_tender ON original_tender.payment_document_id=original_doc.id WHERE reversal_doc.cash_session_id=? AND reversal_doc.collection_context='counter' AND reversal_doc.document_kind='reversal'`;
-  const refundSql = `SELECT COALESCE(SUM(amount_minor),0) minor FROM refund_allocations WHERE cash_session_id=? AND settlement_kind='drawer_cash_out'`;
-  const returnReversalSql = `SELECT COALESCE(SUM(ra.amount_minor),0) minor FROM sales_return_reversals rr JOIN refund_allocations ra ON ra.return_id=rr.return_id WHERE rr.cash_session_id=? AND ra.settlement_kind='drawer_cash_out'`;
+  const aggregate = (name: string, sql: string): void => {
+    db.exec(`DROP TABLE IF EXISTS ${name}`);
+    db.exec(`CREATE TEMP TABLE ${name} AS ${sql}`);
+  };
+  aggregate('temp_cash_agg', `SELECT sd.cash_session_id AS id, COALESCE(SUM(COALESCE(exact_evidence.amount_minor,CAST(ROUND(pa.amount*100) AS INTEGER))),0) AS minor FROM payment_allocations pa JOIN sale_documents sd ON sd.ref_id=pa.sale_ref LEFT JOIN fraud_sale_payment_evidence exact_evidence ON exact_evidence.allocation_id=pa.id WHERE sd.cash_session_id IS NOT NULL AND ((exact_evidence.allocation_id IS NOT NULL AND exact_evidence.posted_affects_cash_drawer=1) OR (exact_evidence.allocation_id IS NULL AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer=1))) GROUP BY sd.cash_session_id`);
+  aggregate('temp_change_agg', 'SELECT cash_session_id AS id, COALESCE(SUM(change_minor),0) AS minor FROM sale_documents WHERE cash_session_id IS NOT NULL GROUP BY cash_session_id');
+  aggregate('temp_receivable_agg', `SELECT pd.cash_session_id AS id, COALESCE(SUM((CASE WHEN t.custody='cash_drawer' THEN t.gross_minor ELSE 0 END)-t.change_minor),0) AS minor FROM receivable_payment_tenders t JOIN receivable_payment_documents pd ON pd.id=t.payment_document_id WHERE pd.cash_session_id IS NOT NULL AND pd.collection_context='counter' AND pd.document_kind='payment' GROUP BY pd.cash_session_id`);
+  aggregate('temp_reversal_agg', `SELECT reversal_doc.cash_session_id AS id, COALESCE(SUM((CASE WHEN original_tender.custody='cash_drawer' THEN original_tender.gross_minor ELSE 0 END)-original_tender.change_minor),0) AS minor FROM receivable_payment_documents reversal_doc JOIN receivable_payment_documents original_doc ON original_doc.id=reversal_doc.reversal_of_payment_id JOIN receivable_payment_tenders original_tender ON original_tender.payment_document_id=original_doc.id WHERE reversal_doc.cash_session_id IS NOT NULL AND reversal_doc.collection_context='counter' AND reversal_doc.document_kind='reversal' GROUP BY reversal_doc.cash_session_id`);
+  aggregate('temp_refund_agg', `SELECT cash_session_id AS id, COALESCE(SUM(amount_minor),0) AS minor FROM refund_allocations WHERE cash_session_id IS NOT NULL AND settlement_kind='drawer_cash_out' GROUP BY cash_session_id`);
+  aggregate('temp_return_reversal_agg', `SELECT rr.cash_session_id AS id, COALESCE(SUM(ra.amount_minor),0) AS minor FROM sales_return_reversals rr JOIN refund_allocations ra ON ra.return_id=rr.return_id WHERE rr.cash_session_id IS NOT NULL AND ra.settlement_kind='drawer_cash_out' GROUP BY rr.cash_session_id`);
+  const lookup = (table: string, id: number): number => Number((db.prepare(`SELECT minor FROM ${table} WHERE id=?`).get(id) as { minor?: number | bigint } | undefined)?.minor ?? 0);
   const update = db.prepare('UPDATE cash_sessions SET expected_cash=?,counted_cash=?,difference=0 WHERE id=?');
   const trigger = db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='cash_sessions_closed_immutable'").get() as { sql: string } | undefined;
   db.exec('BEGIN IMMEDIATE');
   try {
     if (trigger) db.exec('DROP TRIGGER cash_sessions_closed_immutable');
     for (const session of sessions) {
-      const derived = Math.round(Number(session.opening_float) * 100) + sumMinor(db, cashSql, session.id) - sumMinor(db, changeSql, session.id) + sumMinor(db, receivableSql, session.id) - sumMinor(db, reversalSql, session.id) - sumMinor(db, refundSql, session.id) + sumMinor(db, returnReversalSql, session.id);
+      const derived = Math.round(Number(session.opening_float) * 100)
+        + lookup('temp_cash_agg', session.id) - lookup('temp_change_agg', session.id)
+        + lookup('temp_receivable_agg', session.id) - lookup('temp_reversal_agg', session.id)
+        - lookup('temp_refund_agg', session.id) + lookup('temp_return_reversal_agg', session.id);
       update.run(derived / 100, derived / 100, session.id);
     }
     if (trigger) db.exec(trigger.sql);

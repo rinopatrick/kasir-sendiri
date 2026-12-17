@@ -1,0 +1,107 @@
+{
+  "measurementFormatVersion": 1,
+  "lane": "migration-scaling-curve-2026-12",
+  "scaleSales": 500000,
+  "status": "running",
+  "startedAt": "2026-12-17T07:18:16.133Z",
+  "fixturePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-sc-b575c1bf45d526c9\\ops\\scale-capacity-2026-12\\fixtures\\scale-500000.sqlite",
+  "fixtureMeta": {
+    "metaFormatVersion": 1,
+    "scaleSales": 500000,
+    "mode": "generated",
+    "seedProfile": {
+      "seed": 20760331,
+      "items": 10000,
+      "customers": 500,
+      "sales": 500000,
+      "days": 1429,
+      "startDate": "2025-12-01",
+      "locations": 3,
+      "creditSaleModulo": 12,
+      "opnameSessions": 3,
+      "opnameLinesPerSession": 50,
+      "transferPairs": 1000
+    },
+    "schemaUserVersion": 25,
+    "migrationMs": 72.8202,
+    "seedMs": 451610.3091,
+    "fixturePreparationMs": 485378.7201,
+    "datasetHash": "9d99fe74076e615fd84e937df49f750f362a59b6460b3b9d49b73372c97c2549",
+    "datasetHashMs": 33310.1869,
+    "counts": {
+      "items": 10000,
+      "customers": 500,
+      "sale_documents": 500000,
+      "payment_allocations": 500000,
+      "movements": 739973,
+      "accounting_journal_entries": 525153,
+      "accounting_journal_lines": 2495949,
+      "receivable_documents": 41666,
+      "receivable_payment_documents": 25000,
+      "cash_sessions": 4287,
+      "stock_balance_projection": 30000
+    },
+    "databaseBytes": 1469530112,
+    "identity": {
+      "userId": "usr_capacity_500000",
+      "sessionToken": "[redacted synthetic measurement token]",
+      "deviceSecret": "[redacted synthetic measurement secret]",
+      "csrfToken": "[redacted synthetic measurement token]"
+    },
+    "createdAt": "2026-12-17T07:18:15.681Z",
+    "repoHead": null
+  },
+  "boundary": "Disposable copy only. Operator evidence uses an accelerated injected clock so the fixed 120-second quiet observation floor is not wall-clock measured here; add five minutes per evidence slice separately. All copy/hash/integrity/migration work is real production code on the scaled fixture copy. No production data is touched.",
+  "steps": [
+    {
+      "name": "copy-and-prepare-scaled-fixture",
+      "kind": "io setup",
+      "additiveInChain": false,
+      "durationMs": 1368.841,
+      "status": "pass",
+      "detail": {
+        "databaseBytes": 1469530112
+      }
+    },
+    {
+      "name": "integrity-check-premigration-schema25",
+      "kind": "integrity primitive",
+      "additiveInChain": false,
+      "durationMs": 56743.723,
+      "status": "pass"
+    },
+    {
+      "name": "backup-create-copy-sha256",
+      "kind": "backup primitive",
+      "additiveInChain": false,
+      "durationMs": 2596.304,
+      "status": "pass"
+    },
+    {
+      "name": "backup-verify-restore-copy-integrity",
+      "kind": "backup primitive",
+      "additiveInChain": false,
+      "durationMs": 92077.229,
+      "status": "pass"
+    },
+    {
+      "name": "sanitize-synthetic-cash-reconciliation-not-production-chain",
+      "kind": "fixture sanitation",
+      "additiveInChain": false,
+      "durationMs": 2721.998,
+      "status": "pass"
+    },
+    {
+      "name": "evidence-em6-scale-dependent-real-work",
+      "kind": "evidence slice",
+      "additiveInChain": true,
+      "durationMs": 146213.135,
+      "status": "pass",
+      "detail": {
+        "backupId": "7dd0d116-768c-46bf-b7c1-1268c00415b9",
+        "restoreDrillVerificationId": 1
+      }
+    }
+  ],
+  "signingPublicKeyFingerprint": "73c632d2f880cfa723ed8e877f12ce4774cc4a13db77b1a67522aeed5bef4226"
+}

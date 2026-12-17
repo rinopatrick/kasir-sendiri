@@ -126,6 +126,10 @@ def metric_points(metric, protected=False):
         else:
             doc = load_json(os.path.join(ROOT, f'scale-{scale}-measurement.json'))
             row = step_map(doc).get(metric)
+        if row is None and metric == 'em6-exact-money-conversion':
+            incident = load_json(os.path.join(ROOT, f'scale-{scale}-em6-fatal-oom.json'))
+            if incident is not None:
+                row = {'durationMs': incident['derivedEm6TimeToFatalOomMs'], 'status': 'fatal-oom-derived'}
         if row is None:
             continue
         xs.append(scale)

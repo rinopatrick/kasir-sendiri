@@ -139,19 +139,55 @@ function averageCostWithinRupiah(state: RationalCostState, targetCostRupiah: big
   return difference < thresholdRupiah * state.valueDenominator * state.qtyUnits;
 }
 
+function averageCostDifferenceWithinRupiah(left: RationalCostState, right: RationalCostState, thresholdRupiah: bigint): boolean {
+  if (left.qtyUnits === 0n || right.qtyUnits === 0n) return false;
+  const leftScaled = left.valueNumerator * right.valueDenominator * right.qtyUnits;
+  const rightScaled = right.valueNumerator * left.valueDenominator * left.qtyUnits;
+  const difference = leftScaled > rightScaled ? leftScaled - rightScaled : rightScaled - leftScaled;
+  const denominator = left.valueDenominator * right.valueDenominator * left.qtyUnits * right.qtyUnits;
+  return difference < thresholdRupiah * denominator;
+}
+
 test('archive-cutoff characterization: moving-average convergence is fixture-dependent, not a guaranteed movement horizon', () => {
-  const withinTrace: boolean[] = [];
-  let replenished = rationalState(20n, 8000n);
-  for (let movement = 1; movement <= 40; movement += 1) {
-    replenished = movement % 2 === 1
-      ? applyRationalSale(replenished, 8n)
-      : applyRationalPurchase(replenished, 8n, 9000n);
-    withinTrace.push(averageCostWithinRupiah(replenished, 9000n, 1n));
+  const db = openPostingDb();
+  try {
+    postPurchaseRow(db, 'convergence-buy-opening', 20, 8000);
+    const deltas: number[] = [];
+    for (let movement = 1; movement <= 40; movement += 1) {
+      if (movement % 2 === 1) {
+        postSaleRow(db, `convergence-sale-${movement}`, 8);
+      } else {
+        postPurchaseRow(db, `convergence-buy-${movement}`, 8, 9000);
+      }
+      deltas.push(Math.abs(movementCostEvidence(db).movingAverage - 9000));
+    }
+    const roundedDeltaAt = (movement: number): number => Number(deltas[movement - 1].toFixed(6));
+    const firstMovementBelowOneRupiah = deltas.findIndex((delta) => delta < 1) + 1;
+    assert.equal(firstMovementBelowOneRupiah, 28);
+    assert.deepEqual(deltas.slice(0, 8).map((delta) => Number(delta.toFixed(6))), [1000, 600, 600, 360, 360, 216, 216, 129.6]);
+    assert.equal(roundedDeltaAt(26), 1.306069);
+    assert.equal(roundedDeltaAt(27), 1.306069);
+    assert.equal(roundedDeltaAt(28), 0.783642);
+  } finally {
+    db.close();
   }
-  const firstMovementBelowOneRupiah = withinTrace.findIndex((within) => within) + 1;
-  assert.equal(firstMovementBelowOneRupiah, 28);
-  assert.equal(withinTrace[26], false);
-  assert.equal(withinTrace[27], true);
+
+  let exactBaseline = rationalState(20n, 8000n);
+  let erroneousBaseline = rationalState(20n, 8500n);
+  const baselineErrorTrace: boolean[] = [];
+  for (let movement = 1; movement <= 40; movement += 1) {
+    if (movement % 2 === 1) {
+      exactBaseline = applyRationalSale(exactBaseline, 8n);
+      erroneousBaseline = applyRationalSale(erroneousBaseline, 8n);
+    } else {
+      exactBaseline = applyRationalPurchase(exactBaseline, 8n, 8000n);
+      erroneousBaseline = applyRationalPurchase(erroneousBaseline, 8n, 8000n);
+    }
+    baselineErrorTrace.push(averageCostDifferenceWithinRupiah(erroneousBaseline, exactBaseline, 1n));
+  }
+  assert.equal(baselineErrorTrace.findIndex((within) => within) + 1, 26);
+  assert.equal(baselineErrorTrace[24], false);
+  assert.equal(baselineErrorTrace[25], true);
 
   let salesOnly = rationalState(20n, 8000n);
   for (let movement = 1; movement <= 19; movement += 1) salesOnly = applyRationalSale(salesOnly, 1n);

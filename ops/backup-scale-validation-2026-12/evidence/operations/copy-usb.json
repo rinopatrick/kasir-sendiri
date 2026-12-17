@@ -1,0 +1,36 @@
+{
+  "operation": "copy-usb",
+  "startedAt": "2026-12-17T12:56:36.032Z",
+  "durationMs": 24061.8399,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": 4112.7344,
+  "finalWorkingSetMiB": 2769.1406,
+  "memorySamples": 26,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "status": "pass",
+    "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+    "copyPackageDirectory": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\usb\\kasir-backups\\ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+    "receiptPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\usb\\kasir-backups\\ba8b2f74-80d5-4f8d-b842-613d00a8427a.rotation-receipt.json",
+    "copiedFiles": [
+      {
+        "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.ksbrpkg",
+        "bytes": 1407943657,
+        "sha256": "c9c384f4089775ef3bcf0b9364238574e5b579349a2c8d5c0667d2f58008e912"
+      },
+      {
+        "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.manifest.v2.json",
+        "bytes": 1112,
+        "sha256": "d81381026cc0807f6dd99cf75ae8f09ad3a55f1b4d3330fd36e87b160b98b917"
+      },
+      {
+        "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.sig",
+        "bytes": 88,
+        "sha256": "eaec085b2eabb8ee41c1a6dd12d1d8dfc4efaf349e114850c158f46738288c68"
+      }
+    ]
+  },
+  "stdoutTail": "{\"op\":\"copy-usb\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

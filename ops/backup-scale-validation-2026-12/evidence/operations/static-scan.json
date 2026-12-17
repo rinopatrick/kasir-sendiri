@@ -1,0 +1,57 @@
+{
+  "operation": "static-scan",
+  "startedAt": "2026-12-17T13:12:53.625Z",
+  "durationMs": 1218.9538,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": null,
+  "finalWorkingSetMiB": null,
+  "memorySamples": 0,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "dangerousPidControlMatches": [],
+    "pidReferenceMatches": [
+      {
+        "file": "src/db/exact-money-operator-entrypoint.ts",
+        "line": 305,
+        "text": "writeJson(lockPath, { lockId, windowId: options.executionWindow.id, pid: process.pid, acquiredAt: iso(clock.now()) });"
+      },
+      {
+        "file": "src/db/exact-money-operator-entrypoint.ts",
+        "line": 438,
+        "text": "lockPath, processId: process.pid,"
+      },
+      {
+        "file": "scripts/ops/lib/backup-copy.ts",
+        "line": 216,
+        "text": "const stagingDirectory = join(rotationRoot, `.staging-${backup.backupId}-${process.pid}-${randomUUID()}`);"
+      }
+    ],
+    "scanPatterns": [
+      "/process\\.pid\\s*=/",
+      "/process\\.kill\\s*\\(\\s*process\\.pid/",
+      "/kill\\s*\\(\\s*process\\.pid/",
+      "/pidfile|pid_file|\\.pid\\b/i"
+    ],
+    "restoreLines": {
+      "protectedScratchWrite": "src/backup/restore-drill.ts:184-196",
+      "protectedScratchCleanup": "src/backup/restore-drill.ts:126",
+      "legacyScratchWrite": "src/backup/service.ts:300-311",
+      "legacyScratchCleanup": "src/backup/service.ts:339-340",
+      "exactLockWrite": "src/db/exact-money-operator-entrypoint.ts:299-308",
+      "exactLockProcessArtifact": "src/db/exact-money-operator-entrypoint.ts:437-438",
+      "exactLockCleanup": "src/db/exact-money-operator-entrypoint.ts:546",
+      "fullFileReads": [
+        "src/backup/service.ts:90-95",
+        "src/backup/protected-service.ts:291-307",
+        "src/backup/protected-service.ts:980-982",
+        "src/backup/restore-drill.ts:187",
+        "scripts/ops/lib/backup-copy.ts:71-73",
+        "scripts/ops/lib/backup-copy.ts:164-172",
+        "scripts/ops/lib/backup-integrity.ts:31"
+      ]
+    }
+  },
+  "stdoutTail": "{\"op\":\"static-scan\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

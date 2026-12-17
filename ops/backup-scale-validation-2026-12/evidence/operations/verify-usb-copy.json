@@ -1,0 +1,45 @@
+{
+  "operation": "verify-usb-copy",
+  "startedAt": "2026-12-17T12:57:00.098Z",
+  "durationMs": 4793.2004,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": 2768.6641,
+  "finalWorkingSetMiB": 2768.6641,
+  "memorySamples": 5,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "status": "pass",
+    "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+    "manifestHashMatch": true,
+    "payloadHashMatch": true,
+    "signatureBytesMatch": true,
+    "unexpectedEntries": [],
+    "reasons": [],
+    "fileResults": [
+      {
+        "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.ksbrpkg",
+        "sha256": "c9c384f4089775ef3bcf0b9364238574e5b579349a2c8d5c0667d2f58008e912",
+        "bytes": 1407943657,
+        "actualSha256": "c9c384f4089775ef3bcf0b9364238574e5b579349a2c8d5c0667d2f58008e912",
+        "match": true
+      },
+      {
+        "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.manifest.v2.json",
+        "sha256": "d81381026cc0807f6dd99cf75ae8f09ad3a55f1b4d3330fd36e87b160b98b917",
+        "bytes": 1112,
+        "actualSha256": "d81381026cc0807f6dd99cf75ae8f09ad3a55f1b4d3330fd36e87b160b98b917",
+        "match": true
+      },
+      {
+        "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.sig",
+        "sha256": "eaec085b2eabb8ee41c1a6dd12d1d8dfc4efaf349e114850c158f46738288c68",
+        "bytes": 88,
+        "actualSha256": "eaec085b2eabb8ee41c1a6dd12d1d8dfc4efaf349e114850c158f46738288c68",
+        "match": true
+      }
+    ]
+  },
+  "stdoutTail": "{\"op\":\"verify-usb-copy\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

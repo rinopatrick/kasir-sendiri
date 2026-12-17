@@ -1,0 +1,21 @@
+{
+  "operation": "prepare",
+  "startedAt": "2026-12-17T12:55:46.704Z",
+  "durationMs": 2474.4946,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": 86.707,
+  "finalWorkingSetMiB": 86.707,
+  "memorySamples": 3,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "fixturePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\scale-capacity-2026-12\\fixtures\\scale-500000.sqlite",
+    "workingDbPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\working.sqlite",
+    "fixtureBytes": 1469530112,
+    "workingBytes": 1469530112,
+    "copyMs": 1781.8707,
+    "copyMechanism": "node:fs copyFileSync control measurement; not part of backup wall time"
+  },
+  "stdoutTail": "{\"op\":\"prepare\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

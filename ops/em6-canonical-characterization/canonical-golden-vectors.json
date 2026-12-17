@@ -1,0 +1,969 @@
+{
+  "formatVersion": 1,
+  "artifact": "em6-canonical-golden-vectors",
+  "algorithm": "em6-legacy-canonical-json-sha256-v1",
+  "generatedAt": "2026-12-17T15:57:25.469Z",
+  "nodeVersion": "v26.12.1",
+  "implementationHeadAtGeneration": "3b30058",
+  "observationSeam": "sha256Canonical; stableReportJson is module-private, so byte-exactness is proven by digest equality against independently recorded canonical UTF-8 bytes",
+  "inputEncoding": {
+    "format": "tagged-json-v1",
+    "numberText": "numbers are decoded with Number(text); -0 is preserved as the text \"-0\"",
+    "bigintDecimal": "bigints are decoded with BigInt(decimal)",
+    "sparseArray": "sparse arrays are reconstructed as new Array(length) and only listed indices are assigned",
+    "objectEntries": "objects are reconstructed by assigning every listed key in entries order; absence is significant"
+  },
+  "vectors": [
+    {
+      "id": "key-order-utf16-code-units",
+      "category": "key-ordering-utf16",
+      "description": "Astral and BMP keys sort by UTF-16 code units, not Unicode scalar values; a lone high surrogate is escaped while valid non-ASCII keys remain raw UTF-8.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "￿",
+            "value": {
+              "kind": "number",
+              "text": "1"
+            }
+          },
+          {
+            "key": "",
+            "value": {
+              "kind": "number",
+              "text": "2"
+            }
+          },
+          {
+            "key": "😀",
+            "value": {
+              "kind": "number",
+              "text": "3"
+            }
+          },
+          {
+            "key": "z",
+            "value": {
+              "kind": "number",
+              "text": "4"
+            }
+          },
+          {
+            "key": "a",
+            "value": {
+              "kind": "number",
+              "text": "5"
+            }
+          },
+          {
+            "key": "\ud800",
+            "value": {
+              "kind": "number",
+              "text": "6"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"a\":5,\"z\":4,\"\\ud800\":6,\"😀\":3,\"\":2,\"￿\":1}",
+      "canonicalUtf8Hex": "7b2261223a352c227a223a342c225c7564383030223a362c22f09f9880223a332c22ee8080223a322c22efbfbf223a317d",
+      "canonicalUtf8Bytes": 49,
+      "sha256": "bd991ee687533d1c6520c1d3cd6e4658a76502eb77659e7e6861bb41e8a4b4df"
+    },
+    {
+      "id": "key-order-numeric-like-lexicographic",
+      "category": "key-ordering-utf16",
+      "description": "Integer-like object keys are finally emitted in lexicographic string order, so 10 sorts between 1 and 2.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "1",
+            "value": {
+              "kind": "number",
+              "text": "1"
+            }
+          },
+          {
+            "key": "2",
+            "value": {
+              "kind": "number",
+              "text": "2"
+            }
+          },
+          {
+            "key": "10",
+            "value": {
+              "kind": "number",
+              "text": "10"
+            }
+          },
+          {
+            "key": "a",
+            "value": {
+              "kind": "number",
+              "text": "5"
+            }
+          },
+          {
+            "key": "A",
+            "value": {
+              "kind": "number",
+              "text": "4"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"1\":1,\"10\":10,\"2\":2,\"A\":4,\"a\":5}",
+      "canonicalUtf8Hex": "7b2231223a312c223130223a31302c2232223a322c2241223a342c2261223a357d",
+      "canonicalUtf8Bytes": 33,
+      "sha256": "dcb2cb1cea82e837403778761bcd53c3a195e2bdfae469cb2f18b1a9f0f4beac"
+    },
+    {
+      "id": "unicode-string-escaping-exact",
+      "category": "unicode-escaping",
+      "description": "String values use JSON.stringify exactly: control characters and lone surrogates are escaped, printable non-ASCII and U+2028/U+2029 remain raw UTF-8.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "control",
+            "value": {
+              "kind": "string",
+              "value": "\u0000\u001f"
+            }
+          },
+          {
+            "key": "newlineTab",
+            "value": {
+              "kind": "string",
+              "value": "\n\t"
+            }
+          },
+          {
+            "key": "quoteBackslash",
+            "value": {
+              "kind": "string",
+              "value": "\"\\"
+            }
+          },
+          {
+            "key": "nonAscii",
+            "value": {
+              "kind": "string",
+              "value": "é水😀"
+            }
+          },
+          {
+            "key": "lineSeparator",
+            "value": {
+              "kind": "string",
+              "value": "  "
+            }
+          },
+          {
+            "key": "loneHighSurrogate",
+            "value": {
+              "kind": "string",
+              "value": "\ud800"
+            }
+          },
+          {
+            "key": "loneLowSurrogate",
+            "value": {
+              "kind": "string",
+              "value": "\udfff"
+            }
+          },
+          {
+            "key": "validPair",
+            "value": {
+              "kind": "string",
+              "value": "😀"
+            }
+          },
+          {
+            "key": "otherControls",
+            "value": {
+              "kind": "string",
+              "value": "\b\f\r"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"control\":\"\\u0000\\u001f\",\"lineSeparator\":\"  \",\"loneHighSurrogate\":\"\\ud800\",\"loneLowSurrogate\":\"\\udfff\",\"newlineTab\":\"\\n\\t\",\"nonAscii\":\"é水😀\",\"otherControls\":\"\\b\\f\\r\",\"quoteBackslash\":\"\\\"\\\\\",\"validPair\":\"😀\"}",
+      "canonicalUtf8Hex": "7b22636f6e74726f6c223a225c75303030305c7530303166222c226c696e65536570617261746f72223a22e280a8e280a9222c226c6f6e6548696768537572726f67617465223a225c7564383030222c226c6f6e654c6f77537572726f67617465223a225c7564666666222c226e65776c696e65546162223a225c6e5c74222c226e6f6e4173636969223a22c3a9e6b0b4f09f9880222c226f74686572436f6e74726f6c73223a225c625c665c72222c2271756f74654261636b736c617368223a225c225c5c222c2276616c696450616972223a22f09f9880227d",
+      "canonicalUtf8Bytes": 219,
+      "sha256": "88be924473a3a560eef41948f022c9aabab0e31c69ca3004f23e83838925b059"
+    },
+    {
+      "id": "unicode-key-escaping-exact",
+      "category": "unicode-escaping",
+      "description": "Object keys use the same JSON string escaping rules as string values before the colon separator.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "\u0000",
+            "value": {
+              "kind": "string",
+              "value": "nul-key"
+            }
+          },
+          {
+            "key": "line\nkey",
+            "value": {
+              "kind": "string",
+              "value": "newline-key"
+            }
+          },
+          {
+            "key": "\udfff",
+            "value": {
+              "kind": "string",
+              "value": "lone-low-key"
+            }
+          },
+          {
+            "key": "é水😀",
+            "value": {
+              "kind": "string",
+              "value": "unicode-text-key"
+            }
+          },
+          {
+            "key": "\"",
+            "value": {
+              "kind": "string",
+              "value": "quote-key"
+            }
+          },
+          {
+            "key": "\\",
+            "value": {
+              "kind": "string",
+              "value": "backslash-key"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"\\u0000\":\"nul-key\",\"\\\"\":\"quote-key\",\"\\\\\":\"backslash-key\",\"line\\nkey\":\"newline-key\",\"é水😀\":\"unicode-text-key\",\"\\udfff\":\"lone-low-key\"}",
+      "canonicalUtf8Hex": "7b225c7530303030223a226e756c2d6b6579222c225c22223a2271756f74652d6b6579222c225c5c223a226261636b736c6173682d6b6579222c226c696e655c6e6b6579223a226e65776c696e652d6b6579222c22c3a9e6b0b4f09f9880223a22756e69636f64652d746578742d6b6579222c225c7564666666223a226c6f6e652d6c6f772d6b6579227d",
+      "canonicalUtf8Bytes": 139,
+      "sha256": "66b3b8e48d6dcf1918ed9b94bccf9fa7ed5d7ca25c63565bad283746b6ab94e1"
+    },
+    {
+      "id": "bigint-decimal-strings",
+      "category": "bigint-decimal-string",
+      "description": "Bigints are emitted as JSON strings containing their base-10 representation, including negative and beyond-int64 magnitudes.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "zero",
+            "value": {
+              "kind": "bigint",
+              "decimal": "0"
+            }
+          },
+          {
+            "key": "positive",
+            "value": {
+              "kind": "bigint",
+              "decimal": "9007199254740993"
+            }
+          },
+          {
+            "key": "negative",
+            "value": {
+              "kind": "bigint",
+              "decimal": "-42"
+            }
+          },
+          {
+            "key": "huge",
+            "value": {
+              "kind": "bigint",
+              "decimal": "1234567890123456789012345678901234567890"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"huge\":\"1234567890123456789012345678901234567890\",\"negative\":\"-42\",\"positive\":\"9007199254740993\",\"zero\":\"0\"}",
+      "canonicalUtf8Hex": "7b2268756765223a2231323334353637383930313233343536373839303132333435363738393031323334353637383930222c226e65676174697665223a222d3432222c22706f736974697665223a2239303037313939323534373430393933222c227a65726f223a2230227d",
+      "canonicalUtf8Bytes": 109,
+      "sha256": "fa1fd73fb38ac4d897dd14fa87fd50290218f441f6a0ef23f538537efeb0df75"
+    },
+    {
+      "id": "bigint-root-negative",
+      "category": "bigint-decimal-string",
+      "description": "A root bigint is a decimal JSON string, not a JSON number.",
+      "input": {
+        "kind": "bigint",
+        "decimal": "-90071992547409934567"
+      },
+      "canonicalJson": "\"-90071992547409934567\"",
+      "canonicalUtf8Hex": "222d393030373139393235343734303939333435363722",
+      "canonicalUtf8Bytes": 23,
+      "sha256": "d4c97c56d3a3af7d04b5577bf5d4318cf8ac9ce90453fb561843b50dd1256854"
+    },
+    {
+      "id": "finite-number-shortest-round-trip",
+      "category": "finite-number-serialization",
+      "description": "Finite numbers use JSON.stringify shortest-round-trip formatting, including exponent thresholds and subnormals.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "integer",
+            "value": {
+              "kind": "number",
+              "text": "42"
+            }
+          },
+          {
+            "key": "fraction",
+            "value": {
+              "kind": "number",
+              "text": "0.30000000000000004"
+            }
+          },
+          {
+            "key": "smallFixed",
+            "value": {
+              "kind": "number",
+              "text": "0.000001"
+            }
+          },
+          {
+            "key": "smallExponent",
+            "value": {
+              "kind": "number",
+              "text": "1e-7"
+            }
+          },
+          {
+            "key": "largeExponent",
+            "value": {
+              "kind": "number",
+              "text": "1e+21"
+            }
+          },
+          {
+            "key": "maxSafeInteger",
+            "value": {
+              "kind": "number",
+              "text": "9007199254740991"
+            }
+          },
+          {
+            "key": "maxDouble",
+            "value": {
+              "kind": "number",
+              "text": "1.7976931348623157e+308"
+            }
+          },
+          {
+            "key": "minSubnormal",
+            "value": {
+              "kind": "number",
+              "text": "5e-324"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"fraction\":0.30000000000000004,\"integer\":42,\"largeExponent\":1e+21,\"maxDouble\":1.7976931348623157e+308,\"maxSafeInteger\":9007199254740991,\"minSubnormal\":5e-324,\"smallExponent\":1e-7,\"smallFixed\":0.000001}",
+      "canonicalUtf8Hex": "7b226672616374696f6e223a302e33303030303030303030303030303030342c22696e7465676572223a34322c226c617267654578706f6e656e74223a31652b32312c226d6178446f75626c65223a312e37393736393331333438363233313537652b3330382c226d617853616665496e7465676572223a393030373139393235343734303939312c226d696e5375626e6f726d616c223a35652d3332342c22736d616c6c4578706f6e656e74223a31652d372c22736d616c6c4669786564223a302e3030303030317d",
+      "canonicalUtf8Bytes": 202,
+      "sha256": "fa22baa942198c77e87523ec7e96f6f12dbf8f711dfb5fecebbef764768499b7"
+    },
+    {
+      "id": "finite-number-negative-zero",
+      "category": "finite-number-serialization",
+      "description": "Negative zero serializes as positive zero because JSON.stringify(-0) is 0.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "negativeZero",
+            "value": {
+              "kind": "number",
+              "text": "-0"
+            }
+          },
+          {
+            "key": "positiveZero",
+            "value": {
+              "kind": "number",
+              "text": "0"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"negativeZero\":0,\"positiveZero\":0}",
+      "canonicalUtf8Hex": "7b226e656761746976655a65726f223a302c22706f7369746976655a65726f223a307d",
+      "canonicalUtf8Bytes": 35,
+      "sha256": "b0c2c07db4207dcf5a56bc72cec90fd46bf8c44406ccc432e3a2d67dc39504f1"
+    },
+    {
+      "id": "undefined-property-explicit-omitted",
+      "category": "undefined-omission",
+      "description": "An own enumerable object property whose value is undefined is omitted before key sorting and emission.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "present",
+            "value": {
+              "kind": "number",
+              "text": "1"
+            }
+          },
+          {
+            "key": "omitted",
+            "value": {
+              "kind": "undefined"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"present\":1}",
+      "canonicalUtf8Hex": "7b2270726573656e74223a317d",
+      "canonicalUtf8Bytes": 13,
+      "sha256": "a414585d7be4840c1f499b1eb88b818ad17dadc310c876a11623c6e44efb8875"
+    },
+    {
+      "id": "sparse-object-absent-property-equivalent",
+      "category": "undefined-omission",
+      "description": "The equivalent sparse object simply lacks the property; it must have the same canonical bytes as the explicit-undefined shape.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "present",
+            "value": {
+              "kind": "number",
+              "text": "1"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"present\":1}",
+      "canonicalUtf8Hex": "7b2270726573656e74223a317d",
+      "canonicalUtf8Bytes": 13,
+      "sha256": "a414585d7be4840c1f499b1eb88b818ad17dadc310c876a11623c6e44efb8875"
+    },
+    {
+      "id": "nested-arrays-objects-key-order",
+      "category": "nested-structure",
+      "description": "Arrays preserve input order while objects sort keys independently at every nesting level.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "z",
+            "value": {
+              "kind": "array",
+              "items": [
+                {
+                  "kind": "object",
+                  "entries": [
+                    {
+                      "key": "b",
+                      "value": {
+                        "kind": "number",
+                        "text": "2"
+                      }
+                    },
+                    {
+                      "key": "a",
+                      "value": {
+                        "kind": "number",
+                        "text": "1"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "kind": "array",
+                  "items": [
+                    {
+                      "kind": "object",
+                      "entries": [
+                        {
+                          "key": "d",
+                          "value": {
+                            "kind": "number",
+                            "text": "4"
+                          }
+                        },
+                        {
+                          "key": "c",
+                          "value": {
+                            "kind": "number",
+                            "text": "3"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "key": "a",
+            "value": {
+              "kind": "object",
+              "entries": [
+                {
+                  "key": "z",
+                  "value": {
+                    "kind": "number",
+                    "text": "1"
+                  }
+                },
+                {
+                  "key": "y",
+                  "value": {
+                    "kind": "object",
+                    "entries": [
+                      {
+                        "key": "x",
+                        "value": {
+                          "kind": "number",
+                          "text": "2"
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"a\":{\"y\":{\"x\":2},\"z\":1},\"z\":[{\"a\":1,\"b\":2},[{\"c\":3,\"d\":4}]]}",
+      "canonicalUtf8Hex": "7b2261223a7b2279223a7b2278223a327d2c227a223a317d2c227a223a5b7b2261223a312c2262223a327d2c5b7b2263223a332c2264223a347d5d5d7d",
+      "canonicalUtf8Bytes": 61,
+      "sha256": "b61ca3da7f196127bd9d13cc3af7293c495e304a4b6eb0fe2e0bad5d8225a6d1"
+    },
+    {
+      "id": "nested-empty-containers",
+      "category": "nested-structure",
+      "description": "Empty arrays and objects emit their exact empty punctuation inside parents.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "emptyObject",
+            "value": {
+              "kind": "object",
+              "entries": []
+            }
+          },
+          {
+            "key": "emptyArray",
+            "value": {
+              "kind": "array",
+              "items": []
+            }
+          },
+          {
+            "key": "nested",
+            "value": {
+              "kind": "array",
+              "items": [
+                {
+                  "kind": "object",
+                  "entries": []
+                },
+                {
+                  "kind": "array",
+                  "items": []
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"emptyArray\":[],\"emptyObject\":{},\"nested\":[{},[]]}",
+      "canonicalUtf8Hex": "7b22656d7074794172726179223a5b5d2c22656d7074794f626a656374223a7b7d2c226e6573746564223a5b7b7d2c5b5d5d7d",
+      "canonicalUtf8Bytes": 51,
+      "sha256": "29345bbd48fa6961d2972baa612c62b8065c84a6634d61c8a2014925f571dd4c"
+    },
+    {
+      "id": "array-order-preserved-not-sorted",
+      "category": "nested-structure",
+      "description": "Array entries are never key-sorted even when their contents are objects.",
+      "input": {
+        "kind": "array",
+        "items": [
+          {
+            "kind": "number",
+            "text": "3"
+          },
+          {
+            "kind": "number",
+            "text": "1"
+          },
+          {
+            "kind": "number",
+            "text": "2"
+          },
+          {
+            "kind": "object",
+            "entries": [
+              {
+                "key": "z",
+                "value": {
+                  "kind": "number",
+                  "text": "0"
+                }
+              },
+              {
+                "key": "a",
+                "value": {
+                  "kind": "number",
+                  "text": "0"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "canonicalJson": "[3,1,2,{\"a\":0,\"z\":0}]",
+      "canonicalUtf8Hex": "5b332c312c322c7b2261223a302c227a223a307d5d",
+      "canonicalUtf8Bytes": 21,
+      "sha256": "24dae1087db6a572433f47f29253204f4346da81a28d592db4b84fc146cac1d3"
+    },
+    {
+      "id": "sparse-cross-evidence-sale-split",
+      "category": "sparse-object",
+      "description": "The current EM-6 sale exact-split cross-evidence rejection object omits normal cleansing-row fields instead of serializing them as null.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "table",
+            "value": {
+              "kind": "string",
+              "value": "sale_documents"
+            }
+          },
+          {
+            "key": "column",
+            "value": {
+              "kind": "string",
+              "value": "exact_split"
+            }
+          },
+          {
+            "key": "rowId",
+            "value": {
+              "kind": "string",
+              "value": "sale-ref-1"
+            }
+          },
+          {
+            "key": "outcome",
+            "value": {
+              "kind": "string",
+              "value": "rejected"
+            }
+          },
+          {
+            "key": "sourceValue",
+            "value": {
+              "kind": "null"
+            }
+          },
+          {
+            "key": "exactOutput",
+            "value": {
+              "kind": "null"
+            }
+          },
+          {
+            "key": "rejectionReason",
+            "value": {
+              "kind": "string",
+              "value": "existing exact split facts are partially present rather than one complete fact set"
+            }
+          },
+          {
+            "key": "proposedOwnerAction",
+            "value": {
+              "kind": "string",
+              "value": "manual_correction_required"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"column\":\"exact_split\",\"exactOutput\":null,\"outcome\":\"rejected\",\"proposedOwnerAction\":\"manual_correction_required\",\"rejectionReason\":\"existing exact split facts are partially present rather than one complete fact set\",\"rowId\":\"sale-ref-1\",\"sourceValue\":null,\"table\":\"sale_documents\"}",
+      "canonicalUtf8Hex": "7b22636f6c756d6e223a2265786163745f73706c6974222c2265786163744f7574707574223a6e756c6c2c226f7574636f6d65223a2272656a6563746564222c2270726f706f7365644f776e6572416374696f6e223a226d616e75616c5f636f7272656374696f6e5f7265717569726564222c2272656a656374696f6e526561736f6e223a226578697374696e672065786163742073706c697420666163747320617265207061727469616c6c792070726573656e7420726174686572207468616e206f6e6520636f6d706c657465206661637420736574222c22726f774964223a2273616c652d7265662d31222c22736f7572636556616c7565223a6e756c6c2c227461626c65223a2273616c655f646f63756d656e7473227d",
+      "canonicalUtf8Bytes": 283,
+      "sha256": "56313fa9a35ec758621037bc6a30dc8bddee98e236d79bd022fbda18f64d3da5"
+    },
+    {
+      "id": "sparse-cross-evidence-payment-conflict",
+      "category": "sparse-object",
+      "description": "The current EM-6 payment cross-evidence rejection object is also sparse and canonicalizes only its present keys.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "table",
+            "value": {
+              "kind": "string",
+              "value": "payment_allocations"
+            }
+          },
+          {
+            "key": "column",
+            "value": {
+              "kind": "string",
+              "value": "amount"
+            }
+          },
+          {
+            "key": "rowId",
+            "value": {
+              "kind": "string",
+              "value": "7"
+            }
+          },
+          {
+            "key": "outcome",
+            "value": {
+              "kind": "string",
+              "value": "rejected"
+            }
+          },
+          {
+            "key": "sourceValue",
+            "value": {
+              "kind": "string",
+              "value": "12500"
+            }
+          },
+          {
+            "key": "exactOutput",
+            "value": {
+              "kind": "string",
+              "value": "1250000"
+            }
+          },
+          {
+            "key": "rejectionReason",
+            "value": {
+              "kind": "string",
+              "value": "fraud exact payment evidence conflicts with legacy allocation conversion"
+            }
+          },
+          {
+            "key": "proposedOwnerAction",
+            "value": {
+              "kind": "string",
+              "value": "manual_correction_required"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"column\":\"amount\",\"exactOutput\":\"1250000\",\"outcome\":\"rejected\",\"proposedOwnerAction\":\"manual_correction_required\",\"rejectionReason\":\"fraud exact payment evidence conflicts with legacy allocation conversion\",\"rowId\":\"7\",\"sourceValue\":\"12500\",\"table\":\"payment_allocations\"}",
+      "canonicalUtf8Hex": "7b22636f6c756d6e223a22616d6f756e74222c2265786163744f7574707574223a2231323530303030222c226f7574636f6d65223a2272656a6563746564222c2270726f706f7365644f776e6572416374696f6e223a226d616e75616c5f636f7272656374696f6e5f7265717569726564222c2272656a656374696f6e526561736f6e223a226672617564206578616374207061796d656e742065766964656e636520636f6e666c696374732077697468206c656761637920616c6c6f636174696f6e20636f6e76657273696f6e222c22726f774964223a2237222c22736f7572636556616c7565223a223132353030222c227461626c65223a227061796d656e745f616c6c6f636174696f6e73227d",
+      "canonicalUtf8Bytes": 272,
+      "sha256": "2cf7e04a99752cb8c5a44100278966933a7552b94d8f1126369b6e0506b12eae"
+    },
+    {
+      "id": "null-is-preserved-not-absence",
+      "category": "sparse-object",
+      "description": "null is an explicit JSON value and is not treated like an absent or undefined property.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "presentNull",
+            "value": {
+              "kind": "null"
+            }
+          },
+          {
+            "key": "omittedUndefined",
+            "value": {
+              "kind": "undefined"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"presentNull\":null}",
+      "canonicalUtf8Hex": "7b2270726573656e744e756c6c223a6e756c6c7d",
+      "canonicalUtf8Bytes": 20,
+      "sha256": "2973f473c6082b23e9a8ecf4b30f7d68c5a623471868b85aacf711a154908511"
+    },
+    {
+      "id": "sparse-array-one-hole-invalid-empty-array",
+      "category": "sparse-array",
+      "description": "A one-element hole produces canonical bytes identical to an empty array because Array.prototype.map preserves the hole and join emits nothing.",
+      "input": {
+        "kind": "sparseArray",
+        "length": 1,
+        "items": []
+      },
+      "canonicalJson": "[]",
+      "canonicalUtf8Hex": "5b5d",
+      "canonicalUtf8Bytes": 2,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    {
+      "id": "sparse-array-two-holes-invalid-json",
+      "category": "sparse-array",
+      "description": "Two holes produce the invalid JSON byte sequence [,]; this surprising behavior is part of the current implementation contract.",
+      "input": {
+        "kind": "sparseArray",
+        "length": 2,
+        "items": []
+      },
+      "canonicalJson": "[,]",
+      "canonicalUtf8Hex": "5b2c5d",
+      "canonicalUtf8Bytes": 3,
+      "sha256": "739bac5a700cb6ab872c1a898eeadc6f6d8839f4224a8db0525253efcf2384bd"
+    },
+    {
+      "id": "sparse-array-hole-null-hole-invalid-json",
+      "category": "sparse-array",
+      "description": "A hole/null/hole sparse array emits [,null,], demonstrating that holes become empty join segments rather than null or undefined errors.",
+      "input": {
+        "kind": "sparseArray",
+        "length": 3,
+        "items": [
+          {
+            "index": 1,
+            "value": {
+              "kind": "null"
+            }
+          }
+        ]
+      },
+      "canonicalJson": "[,null,]",
+      "canonicalUtf8Hex": "5b2c6e756c6c2c5d",
+      "canonicalUtf8Bytes": 8,
+      "sha256": "9968c9cf6a0d0f0d1bfa5753dcce09c656fd212825cee0ea3171d73e0f1e7cae"
+    },
+    {
+      "id": "scalar-null-booleans",
+      "category": "nested-structure",
+      "description": "null and boolean scalars use literal JSON tokens.",
+      "input": {
+        "kind": "object",
+        "entries": [
+          {
+            "key": "nullValue",
+            "value": {
+              "kind": "null"
+            }
+          },
+          {
+            "key": "trueValue",
+            "value": {
+              "kind": "boolean",
+              "value": true
+            }
+          },
+          {
+            "key": "falseValue",
+            "value": {
+              "kind": "boolean",
+              "value": false
+            }
+          }
+        ]
+      },
+      "canonicalJson": "{\"falseValue\":false,\"nullValue\":null,\"trueValue\":true}",
+      "canonicalUtf8Hex": "7b2266616c736556616c7565223a66616c73652c226e756c6c56616c7565223a6e756c6c2c227472756556616c7565223a747275657d",
+      "canonicalUtf8Bytes": 54,
+      "sha256": "2bdca68b755e7bf52286c6cae41356746fa3c9628e5b050eeb50fd2b4068e3b3"
+    },
+    {
+      "id": "root-unicode-string",
+      "category": "unicode-escaping",
+      "description": "A root string is JSON-stringified without any object wrapper.",
+      "input": {
+        "kind": "string",
+        "value": "é水😀"
+      },
+      "canonicalJson": "\"é水😀\"",
+      "canonicalUtf8Hex": "22c3a9e6b0b4f09f988022",
+      "canonicalUtf8Bytes": 11,
+      "sha256": "e000b47d37b6c4555142680d9acc0472a772082756c8858e2717a3c3450207c4"
+    },
+    {
+      "id": "error-number-nan",
+      "category": "error-handling",
+      "description": "NaN is rejected before hashing with the exact finite-number error.",
+      "input": {
+        "kind": "number",
+        "text": "NaN"
+      },
+      "error": {
+        "name": "Error",
+        "message": "report numeric value must be finite"
+      }
+    },
+    {
+      "id": "error-number-positive-infinity",
+      "category": "error-handling",
+      "description": "Positive infinity is rejected before hashing with the exact finite-number error.",
+      "input": {
+        "kind": "number",
+        "text": "Infinity"
+      },
+      "error": {
+        "name": "Error",
+        "message": "report numeric value must be finite"
+      }
+    },
+    {
+      "id": "error-number-negative-infinity",
+      "category": "error-handling",
+      "description": "Negative infinity is rejected before hashing with the exact finite-number error.",
+      "input": {
+        "kind": "number",
+        "text": "-Infinity"
+      },
+      "error": {
+        "name": "Error",
+        "message": "report numeric value must be finite"
+      }
+    },
+    {
+      "id": "error-root-undefined",
+      "category": "error-handling",
+      "description": "A root undefined value is not omitted; it throws the deterministic-serializability error.",
+      "input": {
+        "kind": "undefined"
+      },
+      "error": {
+        "name": "Error",
+        "message": "report value is not deterministically serializable"
+      }
+    },
+    {
+      "id": "error-array-explicit-undefined",
+      "category": "error-handling",
+      "description": "An explicit undefined array entry throws rather than becoming null; this differs from sparse array holes.",
+      "input": {
+        "kind": "array",
+        "items": [
+          {
+            "kind": "undefined"
+          }
+        ]
+      },
+      "error": {
+        "name": "Error",
+        "message": "report value is not deterministically serializable"
+      }
+    }
+  ]
+}

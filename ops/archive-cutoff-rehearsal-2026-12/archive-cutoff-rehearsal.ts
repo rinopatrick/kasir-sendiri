@@ -99,6 +99,10 @@ function quoteIdentifier(identifier: string): string {
   return `"${identifier}"`;
 }
 
+function sqlText(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
 interface QuantityAggregateRow {
   location_id: number | bigint | null;
   qty_scaled?: unknown;
@@ -428,9 +432,9 @@ function createSelectionTables(db: DatabaseSync, cutoffBoundary: string, referen
   `).run();
   db.prepare(`
     INSERT OR IGNORE INTO selected_journal_entries(id, inclusion_reason)
-    SELECT e.id, 'selected_sale_lineage'
-    FROM accounting_journal_entries e
-    JOIN selected_sales ss ON e.source_type = 'sale' AND e.source_id = 'sale:' || ss.ref_id
+    SELECT id, 'selected_sale_lineage'
+    FROM accounting_journal_entries
+    WHERE source_type = 'sale' AND source_id IN (SELECT 'sale:' || ref_id FROM selected_sales)
   `).run();
   const journalsSelected = scalarNumber(db, 'SELECT COUNT(*) AS value FROM selected_journal_entries');
 
@@ -502,10 +506,10 @@ function copyForwardSelection(db: DatabaseSync, cutoffBoundary: string, referenc
 
   rows.sale_documents = copyTable(db, 'sale_documents', 'WHERE ref_id IN (SELECT ref_id FROM temp.selected_sales)');
   rows.payment_allocations = copyTable(db, 'payment_allocations', 'WHERE sale_ref IN (SELECT ref_id FROM temp.selected_sales)');
-  rows.movements = copyTable(db, 'movements', `WHERE (created_at >= ${JSON.stringify(cutoffBoundary)} AND created_at < ${JSON.stringify(referenceNow)}) OR ref_id IN (SELECT ref_id FROM temp.selected_sales)`);
+  rows.movements = copyTable(db, 'movements', `WHERE (created_at >= ${sqlText(cutoffBoundary)} AND created_at < ${sqlText(referenceNow)}) OR ref_id IN (SELECT ref_id FROM temp.selected_sales)`);
   rows.fraud_sale_line_evidence = copyTable(db, 'fraud_sale_line_evidence', 'WHERE sale_ref IN (SELECT ref_id FROM temp.selected_sales)');
   rows.fraud_sale_payment_evidence = copyTable(db, 'fraud_sale_payment_evidence', 'WHERE sale_ref IN (SELECT ref_id FROM temp.selected_sales)');
-  rows.cash_sessions = copyTable(db, 'cash_sessions', `WHERE (opened_at < ${JSON.stringify(referenceNow)} AND COALESCE(closed_at, '9999-12-31T00:00:00.000Z') >= ${JSON.stringify(cutoffBoundary)}) OR closed_at IS NULL OR id IN (SELECT cash_session_id FROM main.sale_documents WHERE ref_id IN (SELECT ref_id FROM temp.selected_sales)) OR id IN (SELECT cash_session_id FROM main.receivable_payment_documents WHERE id IN (SELECT id FROM temp.selected_payment_documents))`);
+  rows.cash_sessions = copyTable(db, 'cash_sessions', `WHERE (opened_at < ${sqlText(referenceNow)} AND COALESCE(closed_at, '9999-12-31T00:00:00.000Z') >= ${sqlText(cutoffBoundary)}) OR closed_at IS NULL OR id IN (SELECT cash_session_id FROM main.sale_documents WHERE ref_id IN (SELECT ref_id FROM temp.selected_sales)) OR id IN (SELECT cash_session_id FROM main.receivable_payment_documents WHERE id IN (SELECT id FROM temp.selected_payment_documents))`);
   rows.accounting_journal_entries = copyTable(db, 'accounting_journal_entries', 'WHERE id IN (SELECT id FROM temp.selected_journal_entries)');
   rows.accounting_journal_lines = copyTable(db, 'accounting_journal_lines', 'WHERE journal_id IN (SELECT id FROM temp.selected_journal_entries)');
   rows.receivable_documents = copyTable(db, 'receivable_documents', 'WHERE id IN (SELECT id FROM temp.selected_receivables)');
@@ -514,14 +518,14 @@ function copyForwardSelection(db: DatabaseSync, cutoffBoundary: string, referenc
   rows.receivable_payment_tenders = copyTable(db, 'receivable_payment_tenders', 'WHERE payment_document_id IN (SELECT id FROM temp.selected_payment_documents)');
   rows.receivable_outstanding_projection = copyTable(db, 'receivable_outstanding_projection', 'WHERE receivable_id IN (SELECT id FROM temp.selected_receivables)');
   rows.stock_balance_projection = copyTable(db, 'stock_balance_projection', '');
-  rows.inventory_adjustments = copyTable(db, 'inventory_adjustments', `WHERE created_at >= ${JSON.stringify(cutoffBoundary)} AND created_at < ${JSON.stringify(referenceNow)}`);
-  rows.stock_opname_sessions = copyTable(db, 'stock_opname_sessions', `WHERE (created_at >= ${JSON.stringify(cutoffBoundary)} AND created_at < ${JSON.stringify(referenceNow)}) OR status IN ('draft','counting','in_review','approved')`);
+  rows.inventory_adjustments = copyTable(db, 'inventory_adjustments', `WHERE created_at >= ${sqlText(cutoffBoundary)} AND created_at < ${sqlText(referenceNow)}`);
+  rows.stock_opname_sessions = copyTable(db, 'stock_opname_sessions', `WHERE (created_at >= ${sqlText(cutoffBoundary)} AND created_at < ${sqlText(referenceNow)}) OR status IN ('draft','counting','in_review','approved')`);
   rows.stock_opname_lines = copyTable(db, 'stock_opname_lines', 'WHERE session_id IN (SELECT id FROM out.stock_opname_sessions)');
   rows.stock_opname_count_observations = copyTable(db, 'stock_opname_count_observations', 'WHERE line_id IN (SELECT id FROM out.stock_opname_lines)');
-  rows.sales_return_documents = copyTable(db, 'sales_return_documents', `WHERE (created_at >= ${JSON.stringify(cutoffBoundary)} AND created_at < ${JSON.stringify(referenceNow)}) OR reference_sale_ref IN (SELECT ref_id FROM temp.selected_sales)`);
+  rows.sales_return_documents = copyTable(db, 'sales_return_documents', `WHERE (created_at >= ${sqlText(cutoffBoundary)} AND created_at < ${sqlText(referenceNow)}) OR reference_sale_ref IN (SELECT ref_id FROM temp.selected_sales)`);
   rows.sales_return_lines = copyTable(db, 'sales_return_lines', 'WHERE return_id IN (SELECT id FROM out.sales_return_documents)');
-  rows.audit_events = copyTable(db, 'audit_events', `WHERE occurred_at >= ${JSON.stringify(cutoffBoundary)} AND occurred_at < ${JSON.stringify(referenceNow)}`);
-  rows.posting_requests = copyTable(db, 'posting_requests', `WHERE created_at >= ${JSON.stringify(cutoffBoundary)} AND created_at < ${JSON.stringify(referenceNow)}`);
+  rows.audit_events = copyTable(db, 'audit_events', `WHERE occurred_at >= ${sqlText(cutoffBoundary)} AND occurred_at < ${sqlText(referenceNow)}`);
+  rows.posting_requests = copyTable(db, 'posting_requests', `WHERE created_at >= ${sqlText(cutoffBoundary)} AND created_at < ${sqlText(referenceNow)}`);
   return rows;
 }
 
@@ -534,9 +538,9 @@ function deriveOpeningBaseline(db: DatabaseSync, cutoffBoundary: string): { quan
       CAST(SUM(qty_scaled) AS TEXT) AS qty_scaled,
       COUNT(*) AS source_movement_count,
       MAX(id) AS boundary_highwater_movement_id,
-      ${JSON.stringify(cutoffBoundary)} AS cutoff_boundary
+      ${sqlText(cutoffBoundary)} AS cutoff_boundary
     FROM main.movements
-    WHERE created_at < ${JSON.stringify(cutoffBoundary)}
+    WHERE created_at < ${sqlText(cutoffBoundary)}
     GROUP BY item_id, CASE WHEN qty_scaled < 0 THEN from_loc ELSE to_loc END;
 
     CREATE TABLE out.opening_item_cost_baseline AS
@@ -546,9 +550,9 @@ function deriveOpeningBaseline(db: DatabaseSync, cutoffBoundary: string): { quan
       CAST(SUM(qty_scaled * unit_cost_minor) AS TEXT) AS cost_sum_minor_qty_units,
       COUNT(*) AS source_costed_movement_count,
       MAX(id) AS boundary_highwater_movement_id,
-      ${JSON.stringify(cutoffBoundary)} AS cutoff_boundary
+      ${sqlText(cutoffBoundary)} AS cutoff_boundary
     FROM main.movements
-    WHERE created_at < ${JSON.stringify(cutoffBoundary)} AND unit_cost_minor IS NOT NULL
+    WHERE created_at < ${sqlText(cutoffBoundary)} AND unit_cost_minor IS NOT NULL
     GROUP BY item_id;
 
     CREATE TABLE out.archive_cutoff_boundary_metadata(

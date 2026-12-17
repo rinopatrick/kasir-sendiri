@@ -1,0 +1,1513 @@
+{
+  "schemaVersion": 1,
+  "lane": "validate-backup-longitudinal",
+  "generatedAt": "2026-12-17T02:55:07.260Z",
+  "repo": {
+    "branch": "x/validate-backup-longitudinal",
+    "commit": "8b3e52c2cdb80a75fe4bf5672e576d0363ed9afb"
+  },
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "appVersion": "0.1.0",
+    "simulation": "7 backup-verify-restore cycles, 400 sales per simulated day, intermittent two-media USB rotation"
+  },
+  "disposableEnvironment": {
+    "workRoot": "ephemeral-temp-workroot-not-preserved",
+    "productionDataTouched": false,
+    "productionRestoreActivationAttempted": false,
+    "credentialPolicy": "validation credentials and private keys are ephemeral, never written to evidence, and removed with the temporary workroot",
+    "usbSimulation": "USB-A/USB-B are disposable local directories standing in for removable media; the official usb-rotate.ts lane is used for every rotation"
+  },
+  "fixtureBoundary": "Business growth is deterministic SQL fixture data in real SQLite tables. It validates backup-chain behavior over growing realistic operational rows; it is not a POS UI workflow benchmark.",
+  "cycles": [
+    {
+      "day": 1,
+      "simulatedDate": "2026-12-10",
+      "status": "pass",
+      "durationMs": 3767.12,
+      "growth": {
+        "simulatedDate": "2026-12-10",
+        "rowsInserted": 1209,
+        "durationMs": 96.292,
+        "tableCounts": {
+          "items": 4,
+          "cash_sessions": 1,
+          "sale_documents": 400,
+          "payment_allocations": 400,
+          "movements": 404
+        },
+        "cumulativeBusinessRows": 1209,
+        "dbFileBytesAfterClose": 2019328
+      },
+      "backup": {
+        "backupId": "12416465-2fe4-4f05-86e9-785cd0e1298f",
+        "backupSequence": 1,
+        "snapshotBytes": 2015232,
+        "snapshotSha256": "94f89b55d78a13ca278a38a45ae27a01b0bce3bc2ea48b159e9bcd160f03fdc9",
+        "payloadBytes": 2016230,
+        "payloadSha256": "215185d1fb80f559b431f81b73c84878e0c3baa25fc68503b108831c7ce6fe80",
+        "artifactCoverage": "database_only_no_external_bytes_claimed",
+        "createWallMs": 1205.073,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts create --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-root <disposable-workroot>\\longitudinal\\backup",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1205.073,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-1-backup-create.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-1-backup-create.stderr.txt"
+        }
+      },
+      "verify": {
+        "result": "pass",
+        "wallMs": 1090.861,
+        "payloadHashMatch": true,
+        "manifestHashMatch": true,
+        "signatureValid": true,
+        "catalogAnchorValid": true,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts verify --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id 12416465-2fe4-4f05-86e9-785cd0e1298f",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1090.861,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-1-verify.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-1-verify.stderr.txt"
+        }
+      },
+      "restoreDrill": {
+        "status": "pass",
+        "wallMs": 1331.069,
+        "internalDurationMs": 92,
+        "integrityCheckResult": "pass",
+        "semanticSmokeResult": "pass",
+        "continuityEnforcementResult": "pass",
+        "negativeTamperResult": "pass",
+        "encryptionProved": true,
+        "plaintextSha256Match": true,
+        "productionActivationAttempted": false,
+        "productionDataTouched": false,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts drill --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id 12416465-2fe4-4f05-86e9-785cd0e1298f --scratch-root <disposable-workroot>\\longitudinal\\scratch --recovery-key-file <disposable-workroot>\\longitudinal\\owner-recovery-private.pem",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1331.069,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-1-restore-drill.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-1-restore-drill.stderr.txt"
+        }
+      },
+      "usbRotation": null,
+      "inventory": {
+        "backupCount": 1,
+        "sequences": [
+          1
+        ],
+        "allVerified": true,
+        "packages": [
+          {
+            "backupId": "12416465-2fe4-4f05-86e9-785cd0e1298f",
+            "backupSequence": 1,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2015232,
+            "payloadBytes": 2016230,
+            "packageEntries": [
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.ksbrpkg",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.manifest.v2.json",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sig",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sqlite"
+            ]
+          }
+        ]
+      },
+      "catalog": {
+        "anchorCount": 3,
+        "manifestAnchorCount": 1,
+        "verificationAnchorCount": 2,
+        "sequencesContiguous": true,
+        "previousLinked": true,
+        "allBackupsHaveVerificationAnchor": true,
+        "headAnchorSha256": "74d4e421cf47d495e408a67b09353957db95b57e4f99982d587f9a6d11bafa93",
+        "signingFingerprints": [
+          "6626b7070171d9707d663dbd120d831b45916972573ff84aa827be2688bbfa01"
+        ]
+      },
+      "usb": {
+        "usb-a": {
+          "fileCount": 0,
+          "logicalBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 0,
+          "manifestFileCount": 0,
+          "signatureFileCount": 0,
+          "rotationReceiptCount": 0
+        },
+        "usb-b": {
+          "fileCount": 0,
+          "logicalBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 0,
+          "manifestFileCount": 0,
+          "signatureFileCount": 0,
+          "rotationReceiptCount": 0
+        }
+      }
+    },
+    {
+      "day": 2,
+      "simulatedDate": "2026-12-11",
+      "status": "pass",
+      "durationMs": 4438.045,
+      "growth": {
+        "simulatedDate": "2026-12-11",
+        "rowsInserted": 1209,
+        "durationMs": 125.537,
+        "tableCounts": {
+          "items": 8,
+          "cash_sessions": 2,
+          "sale_documents": 800,
+          "payment_allocations": 800,
+          "movements": 808
+        },
+        "cumulativeBusinessRows": 2418,
+        "dbFileBytesAfterClose": 2027520
+      },
+      "backup": {
+        "backupId": "741a27b4-33b0-407b-8a7a-f94e94669b76",
+        "backupSequence": 2,
+        "snapshotBytes": 2244608,
+        "snapshotSha256": "9679d0aa27f5b605c2785cc734e593efd3fc905b58c61cc1616bae65fcbc4ed2",
+        "payloadBytes": 2245606,
+        "payloadSha256": "4d6e3b7563e3e85ee7efd0544603c0b54ee1d77cc4c0b51dfc0c7f74b04990fc",
+        "artifactCoverage": "database_only_no_external_bytes_claimed",
+        "createWallMs": 1365.46,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts create --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-root <disposable-workroot>\\longitudinal\\backup",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1365.46,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-2-backup-create.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-2-backup-create.stderr.txt"
+        }
+      },
+      "verify": {
+        "result": "pass",
+        "wallMs": 1199.365,
+        "payloadHashMatch": true,
+        "manifestHashMatch": true,
+        "signatureValid": true,
+        "catalogAnchorValid": true,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts verify --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id 741a27b4-33b0-407b-8a7a-f94e94669b76",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1199.365,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-2-verify.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-2-verify.stderr.txt"
+        }
+      },
+      "restoreDrill": {
+        "status": "pass",
+        "wallMs": 1284.168,
+        "internalDurationMs": 92,
+        "integrityCheckResult": "pass",
+        "semanticSmokeResult": "pass",
+        "continuityEnforcementResult": "pass",
+        "negativeTamperResult": "pass",
+        "encryptionProved": true,
+        "plaintextSha256Match": true,
+        "productionActivationAttempted": false,
+        "productionDataTouched": false,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts drill --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id 741a27b4-33b0-407b-8a7a-f94e94669b76 --scratch-root <disposable-workroot>\\longitudinal\\scratch --recovery-key-file <disposable-workroot>\\longitudinal\\owner-recovery-private.pem",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1284.168,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-2-restore-drill.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-2-restore-drill.stderr.txt"
+        }
+      },
+      "usbRotation": {
+        "media": "usb-a",
+        "backupId": "741a27b4-33b0-407b-8a7a-f94e94669b76",
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe scripts/ops/usb-rotate.ts --backup-root <disposable-workroot>\\longitudinal\\backup --usb-root <disposable-workroot>\\longitudinal\\usb-a --backup-id 741a27b4-33b0-407b-8a7a-f94e94669b76 --operator-label backup-longitudinal-day-2",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 319.12,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-2-usb-rotate-usb-a.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-2-usb-rotate-usb-a.stderr.txt"
+        },
+        "targetDelta": {
+          "fileCount": 4,
+          "logicalBytes": 2248416
+        },
+        "targetAfter": {
+          "fileCount": 4,
+          "logicalBytes": 2248416,
+          "sha256": "217a19f3a9c216ad7672996bea6195688c42b5fb6474c37ae442df619a9ed686",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 1,
+          "manifestFileCount": 1,
+          "signatureFileCount": 1,
+          "rotationReceiptCount": 1
+        },
+        "otherMediaUnchanged": true,
+        "plaintextSqliteCopied": false
+      },
+      "inventory": {
+        "backupCount": 2,
+        "sequences": [
+          1,
+          2
+        ],
+        "allVerified": true,
+        "packages": [
+          {
+            "backupId": "12416465-2fe4-4f05-86e9-785cd0e1298f",
+            "backupSequence": 1,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2015232,
+            "payloadBytes": 2016230,
+            "packageEntries": [
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.ksbrpkg",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.manifest.v2.json",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sig",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sqlite"
+            ]
+          },
+          {
+            "backupId": "741a27b4-33b0-407b-8a7a-f94e94669b76",
+            "backupSequence": 2,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2244608,
+            "payloadBytes": 2245606,
+            "packageEntries": [
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.ksbrpkg",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.manifest.v2.json",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sig",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sqlite"
+            ]
+          }
+        ]
+      },
+      "catalog": {
+        "anchorCount": 6,
+        "manifestAnchorCount": 2,
+        "verificationAnchorCount": 4,
+        "sequencesContiguous": true,
+        "previousLinked": true,
+        "allBackupsHaveVerificationAnchor": true,
+        "headAnchorSha256": "30ddbfc16c4229134ae6162249b0697341c2a5a4b66b828c99406aa2a57428db",
+        "signingFingerprints": [
+          "6626b7070171d9707d663dbd120d831b45916972573ff84aa827be2688bbfa01"
+        ]
+      },
+      "usb": {
+        "usb-a": {
+          "fileCount": 4,
+          "logicalBytes": 2248416,
+          "sha256": "217a19f3a9c216ad7672996bea6195688c42b5fb6474c37ae442df619a9ed686",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 1,
+          "manifestFileCount": 1,
+          "signatureFileCount": 1,
+          "rotationReceiptCount": 1
+        },
+        "usb-b": {
+          "fileCount": 0,
+          "logicalBytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 0,
+          "manifestFileCount": 0,
+          "signatureFileCount": 0,
+          "rotationReceiptCount": 0
+        }
+      }
+    },
+    {
+      "day": 3,
+      "simulatedDate": "2026-12-12",
+      "status": "pass",
+      "durationMs": 4698.348,
+      "growth": {
+        "simulatedDate": "2026-12-12",
+        "rowsInserted": 1209,
+        "durationMs": 131.778,
+        "tableCounts": {
+          "items": 12,
+          "cash_sessions": 3,
+          "sale_documents": 1200,
+          "payment_allocations": 1200,
+          "movements": 1212
+        },
+        "cumulativeBusinessRows": 3627,
+        "dbFileBytesAfterClose": 2256896
+      },
+      "backup": {
+        "backupId": "4de2388c-0310-4265-9029-e3e01fc2f603",
+        "backupSequence": 3,
+        "snapshotBytes": 2469888,
+        "snapshotSha256": "2970d320a5b77ec5f543435c3808438bf08737d5c6b182d910db3aaaa433336c",
+        "payloadBytes": 2470886,
+        "payloadSha256": "0d6049e9a41112d9c6cc5fa92446df15cb476ae8e75b781663fbe9d58c08bcd8",
+        "artifactCoverage": "database_only_no_external_bytes_claimed",
+        "createWallMs": 1270.095,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts create --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-root <disposable-workroot>\\longitudinal\\backup",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1270.095,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-3-backup-create.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-3-backup-create.stderr.txt"
+        }
+      },
+      "verify": {
+        "result": "pass",
+        "wallMs": 1406.503,
+        "payloadHashMatch": true,
+        "manifestHashMatch": true,
+        "signatureValid": true,
+        "catalogAnchorValid": true,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts verify --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id 4de2388c-0310-4265-9029-e3e01fc2f603",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1406.503,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-3-verify.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-3-verify.stderr.txt"
+        }
+      },
+      "restoreDrill": {
+        "status": "pass",
+        "wallMs": 1501.531,
+        "internalDurationMs": 127,
+        "integrityCheckResult": "pass",
+        "semanticSmokeResult": "pass",
+        "continuityEnforcementResult": "pass",
+        "negativeTamperResult": "pass",
+        "encryptionProved": true,
+        "plaintextSha256Match": true,
+        "productionActivationAttempted": false,
+        "productionDataTouched": false,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts drill --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id 4de2388c-0310-4265-9029-e3e01fc2f603 --scratch-root <disposable-workroot>\\longitudinal\\scratch --recovery-key-file <disposable-workroot>\\longitudinal\\owner-recovery-private.pem",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1501.531,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-3-restore-drill.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-3-restore-drill.stderr.txt"
+        }
+      },
+      "usbRotation": {
+        "media": "usb-b",
+        "backupId": "4de2388c-0310-4265-9029-e3e01fc2f603",
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe scripts/ops/usb-rotate.ts --backup-root <disposable-workroot>\\longitudinal\\backup --usb-root <disposable-workroot>\\longitudinal\\usb-b --backup-id 4de2388c-0310-4265-9029-e3e01fc2f603 --operator-label backup-longitudinal-day-3",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 298.475,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-3-usb-rotate-usb-b.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-3-usb-rotate-usb-b.stderr.txt"
+        },
+        "targetDelta": {
+          "fileCount": 4,
+          "logicalBytes": 2473696
+        },
+        "targetAfter": {
+          "fileCount": 4,
+          "logicalBytes": 2473696,
+          "sha256": "9a78d8597acc8108871c7f40cba9057794666cf212db9730066e80b001d1b5de",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 1,
+          "manifestFileCount": 1,
+          "signatureFileCount": 1,
+          "rotationReceiptCount": 1
+        },
+        "otherMediaUnchanged": true,
+        "plaintextSqliteCopied": false
+      },
+      "inventory": {
+        "backupCount": 3,
+        "sequences": [
+          1,
+          2,
+          3
+        ],
+        "allVerified": true,
+        "packages": [
+          {
+            "backupId": "12416465-2fe4-4f05-86e9-785cd0e1298f",
+            "backupSequence": 1,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2015232,
+            "payloadBytes": 2016230,
+            "packageEntries": [
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.ksbrpkg",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.manifest.v2.json",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sig",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sqlite"
+            ]
+          },
+          {
+            "backupId": "741a27b4-33b0-407b-8a7a-f94e94669b76",
+            "backupSequence": 2,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2244608,
+            "payloadBytes": 2245606,
+            "packageEntries": [
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.ksbrpkg",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.manifest.v2.json",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sig",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sqlite"
+            ]
+          },
+          {
+            "backupId": "4de2388c-0310-4265-9029-e3e01fc2f603",
+            "backupSequence": 3,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2469888,
+            "payloadBytes": 2470886,
+            "packageEntries": [
+              "4de2388c-0310-4265-9029-e3e01fc2f603.ksbrpkg",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.manifest.v2.json",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.sig",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.sqlite"
+            ]
+          }
+        ]
+      },
+      "catalog": {
+        "anchorCount": 9,
+        "manifestAnchorCount": 3,
+        "verificationAnchorCount": 6,
+        "sequencesContiguous": true,
+        "previousLinked": true,
+        "allBackupsHaveVerificationAnchor": true,
+        "headAnchorSha256": "9c5693452049a4f803ada14dd1500c51553e3adc9a561fc4d85c93c4060e1b26",
+        "signingFingerprints": [
+          "6626b7070171d9707d663dbd120d831b45916972573ff84aa827be2688bbfa01"
+        ]
+      },
+      "usb": {
+        "usb-a": {
+          "fileCount": 4,
+          "logicalBytes": 2248416,
+          "sha256": "217a19f3a9c216ad7672996bea6195688c42b5fb6474c37ae442df619a9ed686",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 1,
+          "manifestFileCount": 1,
+          "signatureFileCount": 1,
+          "rotationReceiptCount": 1
+        },
+        "usb-b": {
+          "fileCount": 4,
+          "logicalBytes": 2473696,
+          "sha256": "9a78d8597acc8108871c7f40cba9057794666cf212db9730066e80b001d1b5de",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 1,
+          "manifestFileCount": 1,
+          "signatureFileCount": 1,
+          "rotationReceiptCount": 1
+        }
+      }
+    },
+    {
+      "day": 4,
+      "simulatedDate": "2026-12-13",
+      "status": "pass",
+      "durationMs": 4124.888,
+      "growth": {
+        "simulatedDate": "2026-12-13",
+        "rowsInserted": 1209,
+        "durationMs": 95.786,
+        "tableCounts": {
+          "items": 16,
+          "cash_sessions": 4,
+          "sale_documents": 1600,
+          "payment_allocations": 1600,
+          "movements": 1616
+        },
+        "cumulativeBusinessRows": 4836,
+        "dbFileBytesAfterClose": 2514944
+      },
+      "backup": {
+        "backupId": "ec235619-f369-426e-afb9-d335ce620a62",
+        "backupSequence": 4,
+        "snapshotBytes": 2707456,
+        "snapshotSha256": "659474fd88ec7ecfe5d98bd6bbad408995f195349c11d66cd32265e07c39226a",
+        "payloadBytes": 2708454,
+        "payloadSha256": "b8b2cad60f5e7edde6bf30ca423d093b41b1d5b79f7087dbef396d69c2d3e7b1",
+        "artifactCoverage": "database_only_no_external_bytes_claimed",
+        "createWallMs": 1334.76,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts create --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-root <disposable-workroot>\\longitudinal\\backup",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1334.76,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-4-backup-create.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-4-backup-create.stderr.txt"
+        }
+      },
+      "verify": {
+        "result": "pass",
+        "wallMs": 1332.155,
+        "payloadHashMatch": true,
+        "manifestHashMatch": true,
+        "signatureValid": true,
+        "catalogAnchorValid": true,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts verify --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id ec235619-f369-426e-afb9-d335ce620a62",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1332.155,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-4-verify.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-4-verify.stderr.txt"
+        }
+      },
+      "restoreDrill": {
+        "status": "pass",
+        "wallMs": 1269.791,
+        "internalDurationMs": 112,
+        "integrityCheckResult": "pass",
+        "semanticSmokeResult": "pass",
+        "continuityEnforcementResult": "pass",
+        "negativeTamperResult": "pass",
+        "encryptionProved": true,
+        "plaintextSha256Match": true,
+        "productionActivationAttempted": false,
+        "productionDataTouched": false,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts drill --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id ec235619-f369-426e-afb9-d335ce620a62 --scratch-root <disposable-workroot>\\longitudinal\\scratch --recovery-key-file <disposable-workroot>\\longitudinal\\owner-recovery-private.pem",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1269.791,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-4-restore-drill.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-4-restore-drill.stderr.txt"
+        }
+      },
+      "usbRotation": null,
+      "inventory": {
+        "backupCount": 4,
+        "sequences": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "allVerified": true,
+        "packages": [
+          {
+            "backupId": "12416465-2fe4-4f05-86e9-785cd0e1298f",
+            "backupSequence": 1,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2015232,
+            "payloadBytes": 2016230,
+            "packageEntries": [
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.ksbrpkg",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.manifest.v2.json",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sig",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sqlite"
+            ]
+          },
+          {
+            "backupId": "741a27b4-33b0-407b-8a7a-f94e94669b76",
+            "backupSequence": 2,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2244608,
+            "payloadBytes": 2245606,
+            "packageEntries": [
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.ksbrpkg",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.manifest.v2.json",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sig",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sqlite"
+            ]
+          },
+          {
+            "backupId": "4de2388c-0310-4265-9029-e3e01fc2f603",
+            "backupSequence": 3,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2469888,
+            "payloadBytes": 2470886,
+            "packageEntries": [
+              "4de2388c-0310-4265-9029-e3e01fc2f603.ksbrpkg",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.manifest.v2.json",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.sig",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.sqlite"
+            ]
+          },
+          {
+            "backupId": "ec235619-f369-426e-afb9-d335ce620a62",
+            "backupSequence": 4,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2707456,
+            "payloadBytes": 2708454,
+            "packageEntries": [
+              "ec235619-f369-426e-afb9-d335ce620a62.ksbrpkg",
+              "ec235619-f369-426e-afb9-d335ce620a62.manifest.v2.json",
+              "ec235619-f369-426e-afb9-d335ce620a62.sig",
+              "ec235619-f369-426e-afb9-d335ce620a62.sqlite"
+            ]
+          }
+        ]
+      },
+      "catalog": {
+        "anchorCount": 12,
+        "manifestAnchorCount": 4,
+        "verificationAnchorCount": 8,
+        "sequencesContiguous": true,
+        "previousLinked": true,
+        "allBackupsHaveVerificationAnchor": true,
+        "headAnchorSha256": "c72f3917487a0b7b32d2323630020aeb3c369a18969fe7cfd2c669d00e9f0b8c",
+        "signingFingerprints": [
+          "6626b7070171d9707d663dbd120d831b45916972573ff84aa827be2688bbfa01"
+        ]
+      },
+      "usb": {
+        "usb-a": {
+          "fileCount": 4,
+          "logicalBytes": 2248416,
+          "sha256": "217a19f3a9c216ad7672996bea6195688c42b5fb6474c37ae442df619a9ed686",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 1,
+          "manifestFileCount": 1,
+          "signatureFileCount": 1,
+          "rotationReceiptCount": 1
+        },
+        "usb-b": {
+          "fileCount": 4,
+          "logicalBytes": 2473696,
+          "sha256": "9a78d8597acc8108871c7f40cba9057794666cf212db9730066e80b001d1b5de",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 1,
+          "manifestFileCount": 1,
+          "signatureFileCount": 1,
+          "rotationReceiptCount": 1
+        }
+      }
+    },
+    {
+      "day": 5,
+      "simulatedDate": "2026-12-14",
+      "status": "pass",
+      "durationMs": 4684.973,
+      "growth": {
+        "simulatedDate": "2026-12-14",
+        "rowsInserted": 1209,
+        "durationMs": 94.754,
+        "tableCounts": {
+          "items": 20,
+          "cash_sessions": 5,
+          "sale_documents": 2000,
+          "payment_allocations": 2000,
+          "movements": 2020
+        },
+        "cumulativeBusinessRows": 6045,
+        "dbFileBytesAfterClose": 2756608
+      },
+      "backup": {
+        "backupId": "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74",
+        "backupSequence": 5,
+        "snapshotBytes": 2957312,
+        "snapshotSha256": "6a2aeaab3649e18cdb3f4d96bd3b22bff4e3e6fca465e6d22977c05ed7bb6004",
+        "payloadBytes": 2958310,
+        "payloadSha256": "f01b79f0a3bb5850aac2d87698eee497a385a65c0ecb3770fd78c86ad026dff5",
+        "artifactCoverage": "database_only_no_external_bytes_claimed",
+        "createWallMs": 1373.185,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts create --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-root <disposable-workroot>\\longitudinal\\backup",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1373.185,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-5-backup-create.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-5-backup-create.stderr.txt"
+        }
+      },
+      "verify": {
+        "result": "pass",
+        "wallMs": 1440.018,
+        "payloadHashMatch": true,
+        "manifestHashMatch": true,
+        "signatureValid": true,
+        "catalogAnchorValid": true,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts verify --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1440.018,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-5-verify.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-5-verify.stderr.txt"
+        }
+      },
+      "restoreDrill": {
+        "status": "pass",
+        "wallMs": 1239.982,
+        "internalDurationMs": 109,
+        "integrityCheckResult": "pass",
+        "semanticSmokeResult": "pass",
+        "continuityEnforcementResult": "pass",
+        "negativeTamperResult": "pass",
+        "encryptionProved": true,
+        "plaintextSha256Match": true,
+        "productionActivationAttempted": false,
+        "productionDataTouched": false,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts drill --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74 --scratch-root <disposable-workroot>\\longitudinal\\scratch --recovery-key-file <disposable-workroot>\\longitudinal\\owner-recovery-private.pem",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1239.982,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-5-restore-drill.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-5-restore-drill.stderr.txt"
+        }
+      },
+      "usbRotation": {
+        "media": "usb-a",
+        "backupId": "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74",
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe scripts/ops/usb-rotate.ts --backup-root <disposable-workroot>\\longitudinal\\backup --usb-root <disposable-workroot>\\longitudinal\\usb-a --backup-id b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74 --operator-label backup-longitudinal-day-5",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 354.45,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-5-usb-rotate-usb-a.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-5-usb-rotate-usb-a.stderr.txt"
+        },
+        "targetDelta": {
+          "fileCount": 4,
+          "logicalBytes": 2961120
+        },
+        "targetAfter": {
+          "fileCount": 8,
+          "logicalBytes": 5209536,
+          "sha256": "2df974bf665c3749a3737d03cc82779325595b61f71a0edb360a7cb148d81fea",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 2,
+          "manifestFileCount": 2,
+          "signatureFileCount": 2,
+          "rotationReceiptCount": 2
+        },
+        "otherMediaUnchanged": true,
+        "plaintextSqliteCopied": false
+      },
+      "inventory": {
+        "backupCount": 5,
+        "sequences": [
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "allVerified": true,
+        "packages": [
+          {
+            "backupId": "12416465-2fe4-4f05-86e9-785cd0e1298f",
+            "backupSequence": 1,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2015232,
+            "payloadBytes": 2016230,
+            "packageEntries": [
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.ksbrpkg",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.manifest.v2.json",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sig",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sqlite"
+            ]
+          },
+          {
+            "backupId": "741a27b4-33b0-407b-8a7a-f94e94669b76",
+            "backupSequence": 2,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2244608,
+            "payloadBytes": 2245606,
+            "packageEntries": [
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.ksbrpkg",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.manifest.v2.json",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sig",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sqlite"
+            ]
+          },
+          {
+            "backupId": "4de2388c-0310-4265-9029-e3e01fc2f603",
+            "backupSequence": 3,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2469888,
+            "payloadBytes": 2470886,
+            "packageEntries": [
+              "4de2388c-0310-4265-9029-e3e01fc2f603.ksbrpkg",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.manifest.v2.json",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.sig",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.sqlite"
+            ]
+          },
+          {
+            "backupId": "ec235619-f369-426e-afb9-d335ce620a62",
+            "backupSequence": 4,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2707456,
+            "payloadBytes": 2708454,
+            "packageEntries": [
+              "ec235619-f369-426e-afb9-d335ce620a62.ksbrpkg",
+              "ec235619-f369-426e-afb9-d335ce620a62.manifest.v2.json",
+              "ec235619-f369-426e-afb9-d335ce620a62.sig",
+              "ec235619-f369-426e-afb9-d335ce620a62.sqlite"
+            ]
+          },
+          {
+            "backupId": "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74",
+            "backupSequence": 5,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2957312,
+            "payloadBytes": 2958310,
+            "packageEntries": [
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.ksbrpkg",
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.manifest.v2.json",
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.sig",
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.sqlite"
+            ]
+          }
+        ]
+      },
+      "catalog": {
+        "anchorCount": 15,
+        "manifestAnchorCount": 5,
+        "verificationAnchorCount": 10,
+        "sequencesContiguous": true,
+        "previousLinked": true,
+        "allBackupsHaveVerificationAnchor": true,
+        "headAnchorSha256": "861259cf25b428c2727d630742589561159426dd8dc57c4536b9bb3eafe134d5",
+        "signingFingerprints": [
+          "6626b7070171d9707d663dbd120d831b45916972573ff84aa827be2688bbfa01"
+        ]
+      },
+      "usb": {
+        "usb-a": {
+          "fileCount": 8,
+          "logicalBytes": 5209536,
+          "sha256": "2df974bf665c3749a3737d03cc82779325595b61f71a0edb360a7cb148d81fea",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 2,
+          "manifestFileCount": 2,
+          "signatureFileCount": 2,
+          "rotationReceiptCount": 2
+        },
+        "usb-b": {
+          "fileCount": 4,
+          "logicalBytes": 2473696,
+          "sha256": "9a78d8597acc8108871c7f40cba9057794666cf212db9730066e80b001d1b5de",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 1,
+          "manifestFileCount": 1,
+          "signatureFileCount": 1,
+          "rotationReceiptCount": 1
+        }
+      }
+    },
+    {
+      "day": 6,
+      "simulatedDate": "2026-12-15",
+      "status": "pass",
+      "durationMs": 4298.581,
+      "growth": {
+        "simulatedDate": "2026-12-15",
+        "rowsInserted": 1209,
+        "durationMs": 102.617,
+        "tableCounts": {
+          "items": 24,
+          "cash_sessions": 6,
+          "sale_documents": 2400,
+          "payment_allocations": 2400,
+          "movements": 2424
+        },
+        "cumulativeBusinessRows": 7254,
+        "dbFileBytesAfterClose": 3010560
+      },
+      "backup": {
+        "backupId": "558b07d6-443a-4f13-9b05-3c87c854b0a3",
+        "backupSequence": 6,
+        "snapshotBytes": 3190784,
+        "snapshotSha256": "46d61cbeb0e8a581e4c2aeb372a99a74b404459e97f65a3feb78b18c6521f1af",
+        "payloadBytes": 3191782,
+        "payloadSha256": "c46275d2667ee2db0e4e1e1cdb0c5203cef4356bbf46aa5890f8a0857f0a3a74",
+        "artifactCoverage": "database_only_no_external_bytes_claimed",
+        "createWallMs": 1243.87,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts create --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-root <disposable-workroot>\\longitudinal\\backup",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1243.87,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-6-backup-create.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-6-backup-create.stderr.txt"
+        }
+      },
+      "verify": {
+        "result": "pass",
+        "wallMs": 1239.375,
+        "payloadHashMatch": true,
+        "manifestHashMatch": true,
+        "signatureValid": true,
+        "catalogAnchorValid": true,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts verify --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id 558b07d6-443a-4f13-9b05-3c87c854b0a3",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1239.375,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-6-verify.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-6-verify.stderr.txt"
+        }
+      },
+      "restoreDrill": {
+        "status": "pass",
+        "wallMs": 1509.149,
+        "internalDurationMs": 148,
+        "integrityCheckResult": "pass",
+        "semanticSmokeResult": "pass",
+        "continuityEnforcementResult": "pass",
+        "negativeTamperResult": "pass",
+        "encryptionProved": true,
+        "plaintextSha256Match": true,
+        "productionActivationAttempted": false,
+        "productionDataTouched": false,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts drill --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id 558b07d6-443a-4f13-9b05-3c87c854b0a3 --scratch-root <disposable-workroot>\\longitudinal\\scratch --recovery-key-file <disposable-workroot>\\longitudinal\\owner-recovery-private.pem",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1509.149,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-6-restore-drill.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-6-restore-drill.stderr.txt"
+        }
+      },
+      "usbRotation": null,
+      "inventory": {
+        "backupCount": 6,
+        "sequences": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "allVerified": true,
+        "packages": [
+          {
+            "backupId": "12416465-2fe4-4f05-86e9-785cd0e1298f",
+            "backupSequence": 1,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2015232,
+            "payloadBytes": 2016230,
+            "packageEntries": [
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.ksbrpkg",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.manifest.v2.json",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sig",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sqlite"
+            ]
+          },
+          {
+            "backupId": "741a27b4-33b0-407b-8a7a-f94e94669b76",
+            "backupSequence": 2,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2244608,
+            "payloadBytes": 2245606,
+            "packageEntries": [
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.ksbrpkg",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.manifest.v2.json",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sig",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sqlite"
+            ]
+          },
+          {
+            "backupId": "4de2388c-0310-4265-9029-e3e01fc2f603",
+            "backupSequence": 3,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2469888,
+            "payloadBytes": 2470886,
+            "packageEntries": [
+              "4de2388c-0310-4265-9029-e3e01fc2f603.ksbrpkg",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.manifest.v2.json",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.sig",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.sqlite"
+            ]
+          },
+          {
+            "backupId": "ec235619-f369-426e-afb9-d335ce620a62",
+            "backupSequence": 4,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2707456,
+            "payloadBytes": 2708454,
+            "packageEntries": [
+              "ec235619-f369-426e-afb9-d335ce620a62.ksbrpkg",
+              "ec235619-f369-426e-afb9-d335ce620a62.manifest.v2.json",
+              "ec235619-f369-426e-afb9-d335ce620a62.sig",
+              "ec235619-f369-426e-afb9-d335ce620a62.sqlite"
+            ]
+          },
+          {
+            "backupId": "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74",
+            "backupSequence": 5,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2957312,
+            "payloadBytes": 2958310,
+            "packageEntries": [
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.ksbrpkg",
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.manifest.v2.json",
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.sig",
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.sqlite"
+            ]
+          },
+          {
+            "backupId": "558b07d6-443a-4f13-9b05-3c87c854b0a3",
+            "backupSequence": 6,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 3190784,
+            "payloadBytes": 3191782,
+            "packageEntries": [
+              "558b07d6-443a-4f13-9b05-3c87c854b0a3.ksbrpkg",
+              "558b07d6-443a-4f13-9b05-3c87c854b0a3.manifest.v2.json",
+              "558b07d6-443a-4f13-9b05-3c87c854b0a3.sig",
+              "558b07d6-443a-4f13-9b05-3c87c854b0a3.sqlite"
+            ]
+          }
+        ]
+      },
+      "catalog": {
+        "anchorCount": 18,
+        "manifestAnchorCount": 6,
+        "verificationAnchorCount": 12,
+        "sequencesContiguous": true,
+        "previousLinked": true,
+        "allBackupsHaveVerificationAnchor": true,
+        "headAnchorSha256": "b0072df7aab22a25e08e9abf871c0d5517dfe53881574e31457c3105fe7a8601",
+        "signingFingerprints": [
+          "6626b7070171d9707d663dbd120d831b45916972573ff84aa827be2688bbfa01"
+        ]
+      },
+      "usb": {
+        "usb-a": {
+          "fileCount": 8,
+          "logicalBytes": 5209536,
+          "sha256": "2df974bf665c3749a3737d03cc82779325595b61f71a0edb360a7cb148d81fea",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 2,
+          "manifestFileCount": 2,
+          "signatureFileCount": 2,
+          "rotationReceiptCount": 2
+        },
+        "usb-b": {
+          "fileCount": 4,
+          "logicalBytes": 2473696,
+          "sha256": "9a78d8597acc8108871c7f40cba9057794666cf212db9730066e80b001d1b5de",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 1,
+          "manifestFileCount": 1,
+          "signatureFileCount": 1,
+          "rotationReceiptCount": 1
+        }
+      }
+    },
+    {
+      "day": 7,
+      "simulatedDate": "2026-12-16",
+      "status": "pass",
+      "durationMs": 4991.544,
+      "growth": {
+        "simulatedDate": "2026-12-16",
+        "rowsInserted": 1209,
+        "durationMs": 143.581,
+        "tableCounts": {
+          "items": 28,
+          "cash_sessions": 7,
+          "sale_documents": 2800,
+          "payment_allocations": 2800,
+          "movements": 2828
+        },
+        "cumulativeBusinessRows": 8463,
+        "dbFileBytesAfterClose": 3252224
+      },
+      "backup": {
+        "backupId": "861a35a5-aead-49b9-b5ca-c3b8fc0f218f",
+        "backupSequence": 7,
+        "snapshotBytes": 3424256,
+        "snapshotSha256": "c3ac1f5565f7dfabd8c8a4fae4b695bccb89bb320310b8721d18e13e92ee3bbb",
+        "payloadBytes": 3425254,
+        "payloadSha256": "a3fc43946b0d175bd3f91764d8b5743d620db2f0b2ab54bc62a7ce827612e488",
+        "artifactCoverage": "database_only_no_external_bytes_claimed",
+        "createWallMs": 1635.368,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts create --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-root <disposable-workroot>\\longitudinal\\backup",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1635.368,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-7-backup-create.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-7-backup-create.stderr.txt"
+        }
+      },
+      "verify": {
+        "result": "pass",
+        "wallMs": 1255.854,
+        "payloadHashMatch": true,
+        "manifestHashMatch": true,
+        "signatureValid": true,
+        "catalogAnchorValid": true,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts verify --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id 861a35a5-aead-49b9-b5ca-c3b8fc0f218f",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1255.854,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-7-verify.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-7-verify.stderr.txt"
+        }
+      },
+      "restoreDrill": {
+        "status": "pass",
+        "wallMs": 1413.648,
+        "internalDurationMs": 126,
+        "integrityCheckResult": "pass",
+        "semanticSmokeResult": "pass",
+        "continuityEnforcementResult": "pass",
+        "negativeTamperResult": "pass",
+        "encryptionProved": true,
+        "plaintextSha256Match": true,
+        "productionActivationAttempted": false,
+        "productionDataTouched": false,
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts drill --db <disposable-workroot>\\longitudinal\\data\\kasir-sendiri.sqlite --username owner --backup-id 861a35a5-aead-49b9-b5ca-c3b8fc0f218f --scratch-root <disposable-workroot>\\longitudinal\\scratch --recovery-key-file <disposable-workroot>\\longitudinal\\owner-recovery-private.pem",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 1413.648,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-7-restore-drill.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-7-restore-drill.stderr.txt"
+        }
+      },
+      "usbRotation": {
+        "media": "usb-b",
+        "backupId": "861a35a5-aead-49b9-b5ca-c3b8fc0f218f",
+        "command": {
+          "command": "C:\\Program Files\\nodejs\\node.exe scripts/ops/usb-rotate.ts --backup-root <disposable-workroot>\\longitudinal\\backup --usb-root <disposable-workroot>\\longitudinal\\usb-b --backup-id 861a35a5-aead-49b9-b5ca-c3b8fc0f218f --operator-label backup-longitudinal-day-7",
+          "exitCode": 0,
+          "expectedExitCode": 0,
+          "durationMs": 343.692,
+          "stdoutTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-7-usb-rotate-usb-b.stdout.txt",
+          "stderrTranscript": "ops\\backup-longitudinal-2026-12\\transcripts\\day-7-usb-rotate-usb-b.stderr.txt"
+        },
+        "targetDelta": {
+          "fileCount": 4,
+          "logicalBytes": 3428064
+        },
+        "targetAfter": {
+          "fileCount": 8,
+          "logicalBytes": 5901760,
+          "sha256": "c6f0e6690ffd40084e4b264e3b896b0d3d7c3f59b075f7f63e78f23bab62c2c4",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 2,
+          "manifestFileCount": 2,
+          "signatureFileCount": 2,
+          "rotationReceiptCount": 2
+        },
+        "otherMediaUnchanged": true,
+        "plaintextSqliteCopied": false
+      },
+      "inventory": {
+        "backupCount": 7,
+        "sequences": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7
+        ],
+        "allVerified": true,
+        "packages": [
+          {
+            "backupId": "12416465-2fe4-4f05-86e9-785cd0e1298f",
+            "backupSequence": 1,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2015232,
+            "payloadBytes": 2016230,
+            "packageEntries": [
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.ksbrpkg",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.manifest.v2.json",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sig",
+              "12416465-2fe4-4f05-86e9-785cd0e1298f.sqlite"
+            ]
+          },
+          {
+            "backupId": "741a27b4-33b0-407b-8a7a-f94e94669b76",
+            "backupSequence": 2,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2244608,
+            "payloadBytes": 2245606,
+            "packageEntries": [
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.ksbrpkg",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.manifest.v2.json",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sig",
+              "741a27b4-33b0-407b-8a7a-f94e94669b76.sqlite"
+            ]
+          },
+          {
+            "backupId": "4de2388c-0310-4265-9029-e3e01fc2f603",
+            "backupSequence": 3,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2469888,
+            "payloadBytes": 2470886,
+            "packageEntries": [
+              "4de2388c-0310-4265-9029-e3e01fc2f603.ksbrpkg",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.manifest.v2.json",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.sig",
+              "4de2388c-0310-4265-9029-e3e01fc2f603.sqlite"
+            ]
+          },
+          {
+            "backupId": "ec235619-f369-426e-afb9-d335ce620a62",
+            "backupSequence": 4,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2707456,
+            "payloadBytes": 2708454,
+            "packageEntries": [
+              "ec235619-f369-426e-afb9-d335ce620a62.ksbrpkg",
+              "ec235619-f369-426e-afb9-d335ce620a62.manifest.v2.json",
+              "ec235619-f369-426e-afb9-d335ce620a62.sig",
+              "ec235619-f369-426e-afb9-d335ce620a62.sqlite"
+            ]
+          },
+          {
+            "backupId": "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74",
+            "backupSequence": 5,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 2957312,
+            "payloadBytes": 2958310,
+            "packageEntries": [
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.ksbrpkg",
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.manifest.v2.json",
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.sig",
+              "b1cf8fae-7d8b-492c-aa5c-26a5e0f93e74.sqlite"
+            ]
+          },
+          {
+            "backupId": "558b07d6-443a-4f13-9b05-3c87c854b0a3",
+            "backupSequence": 6,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 3190784,
+            "payloadBytes": 3191782,
+            "packageEntries": [
+              "558b07d6-443a-4f13-9b05-3c87c854b0a3.ksbrpkg",
+              "558b07d6-443a-4f13-9b05-3c87c854b0a3.manifest.v2.json",
+              "558b07d6-443a-4f13-9b05-3c87c854b0a3.sig",
+              "558b07d6-443a-4f13-9b05-3c87c854b0a3.sqlite"
+            ]
+          },
+          {
+            "backupId": "861a35a5-aead-49b9-b5ca-c3b8fc0f218f",
+            "backupSequence": 7,
+            "authenticityStatus": "verified",
+            "snapshotBytes": 3424256,
+            "payloadBytes": 3425254,
+            "packageEntries": [
+              "861a35a5-aead-49b9-b5ca-c3b8fc0f218f.ksbrpkg",
+              "861a35a5-aead-49b9-b5ca-c3b8fc0f218f.manifest.v2.json",
+              "861a35a5-aead-49b9-b5ca-c3b8fc0f218f.sig",
+              "861a35a5-aead-49b9-b5ca-c3b8fc0f218f.sqlite"
+            ]
+          }
+        ]
+      },
+      "catalog": {
+        "anchorCount": 21,
+        "manifestAnchorCount": 7,
+        "verificationAnchorCount": 14,
+        "sequencesContiguous": true,
+        "previousLinked": true,
+        "allBackupsHaveVerificationAnchor": true,
+        "headAnchorSha256": "a43220a44798163072d4d2732370782cdb1ad626eabbc16a4eb36d308c658d5e",
+        "signingFingerprints": [
+          "6626b7070171d9707d663dbd120d831b45916972573ff84aa827be2688bbfa01"
+        ]
+      },
+      "usb": {
+        "usb-a": {
+          "fileCount": 8,
+          "logicalBytes": 5209536,
+          "sha256": "2df974bf665c3749a3737d03cc82779325595b61f71a0edb360a7cb148d81fea",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 2,
+          "manifestFileCount": 2,
+          "signatureFileCount": 2,
+          "rotationReceiptCount": 2
+        },
+        "usb-b": {
+          "fileCount": 8,
+          "logicalBytes": 5901760,
+          "sha256": "c6f0e6690ffd40084e4b264e3b896b0d3d7c3f59b075f7f63e78f23bab62c2c4",
+          "plaintextSqliteFileCount": 0,
+          "encryptedPayloadFileCount": 2,
+          "manifestFileCount": 2,
+          "signatureFileCount": 2,
+          "rotationReceiptCount": 2
+        }
+      }
+    }
+  ],
+  "analysis": {
+    "dataGrowth": {
+      "rowsPerCycle": [
+        1209,
+        2418,
+        3627,
+        4836,
+        6045,
+        7254,
+        8463
+      ],
+      "insertedRowsPerCycle": [
+        1209,
+        1209,
+        1209,
+        1209,
+        1209,
+        1209,
+        1209
+      ],
+      "constantRowsInsertedPerCycle": true,
+      "saleCountFinal": 2800,
+      "saleCountExpected": 2800
+    },
+    "sizeGrowth": {
+      "snapshotBytes": [
+        2015232,
+        2244608,
+        2469888,
+        2707456,
+        2957312,
+        3190784,
+        3424256
+      ],
+      "payloadBytes": [
+        2016230,
+        2245606,
+        2470886,
+        2708454,
+        2958310,
+        3191782,
+        3425254
+      ],
+      "snapshotIncrements": [
+        229376,
+        225280,
+        237568,
+        249856,
+        233472,
+        233472
+      ],
+      "payloadIncrements": [
+        229376,
+        225280,
+        237568,
+        249856,
+        233472,
+        233472
+      ],
+      "strictlyIncreasingSnapshotBytes": true,
+      "strictlyIncreasingPayloadBytes": true,
+      "snapshotBytesPerInsertedRowRegression": {
+        "slope": 195.16861632990665,
+        "intercept": 1771812.5714285714,
+        "r2": 0.9998312971138359
+      },
+      "payloadBytesPerInsertedRowRegression": {
+        "slope": 195.16861632990665,
+        "intercept": 1772810.5714285714,
+        "r2": 0.9998312971138359
+      },
+      "snapshotLinearPredictable": true,
+      "payloadLinearPredictable": true
+    },
+    "verifyTime": {
+      "wallMs": [
+        1090.861,
+        1199.365,
+        1406.503,
+        1332.155,
+        1440.018,
+        1239.375,
+        1255.854
+      ],
+      "minMs": 1090.861,
+      "maxMs": 1440.018,
+      "maxToMinRatio": 1.3200746932927292,
+      "regressionMsPerMiB": {
+        "slope": 94.95768752690022,
+        "intercept": 1034.6645693011474,
+        "r2": 0.1439388239854947
+      },
+      "boundedUnderMs": 5000,
+      "noRunawayObserved": true,
+      "boundary": "small-fixture operational CLI wall time includes constant Node/process startup, so timing evidence is a bounded longitudinal smoke signal rather than a capacity benchmark"
+    },
+    "restoreTime": {
+      "internalDurationMs": [
+        92,
+        92,
+        127,
+        112,
+        109,
+        148,
+        126
+      ],
+      "maxInternalMs": 148,
+      "regressionMsPerMiB": {
+        "slope": 30.964276491348887,
+        "intercept": 34.95021919846529,
+        "r2": 0.5534087412677824
+      },
+      "noRunawayObserved": true
+    },
+    "catalog": {
+      "finalAnchorCount": 21,
+      "finalManifestAnchorCount": 7,
+      "finalVerificationAnchorCount": 14,
+      "finalHeadAnchorSha256": "a43220a44798163072d4d2732370782cdb1ad626eabbc16a4eb36d308c658d5e",
+      "continuityHeldEveryCycle": true,
+      "everyBackupHasVerificationAnchorEveryCycle": true
+    },
+    "usbRotation": {
+      "rotationDays": [
+        2,
+        3,
+        5,
+        7
+      ],
+      "mediaByDay": {
+        "2": "usb-a",
+        "3": "usb-b",
+        "5": "usb-a",
+        "7": "usb-b"
+      },
+      "noPlaintextSqliteObserved": true,
+      "inactiveMediaUnchangedEveryRotation": true
+    }
+  },
+  "deviations": [
+    {
+      "id": "LONGITUDINAL-SMALL-FIXTURE-TIMING-BOUNDARY",
+      "severity": "validation-scope",
+      "summary": "The fixture grows from roughly 1.7 MiB to a few MiB over seven dense simulated days. Verify wall-clock evidence proves no runaway in this operational smoke range, but it is not a large-store capacity benchmark."
+    },
+    {
+      "id": "LONGITUDINAL-SQL-FIXTURE-BOUNDARY",
+      "severity": "validation-scope",
+      "summary": "Daily growth is deterministic SQL fixture data in real inventory/sale/payment tables, not a browser-driven POS shift. POS end-to-end restore behavior is covered by the existing restore-drill validation lane and is intentionally not duplicated."
+    },
+    {
+      "id": "LONGITUDINAL-DATABASE-ONLY-COVERAGE-BOUNDARY",
+      "severity": "validation-scope",
+      "summary": "The longitudinal chain exercises database-only protected backup packages. External attachment-byte portability over USB remains outside this lane because the existing backup restore audits already documented that implementation gap."
+    }
+  ],
+  "findings": [],
+  "status": "pass",
+  "fullValidationWallClockMs": 32433,
+  "cleanup": {
+    "temporaryWorkRootRemoved": true
+  }
+}

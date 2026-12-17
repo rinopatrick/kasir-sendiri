@@ -1,8 +1,50 @@
 # Owner Execution Playbook — Migrasi Produksi Exact-Money
 
-**Untuk dicetak dan diisi dengan pena.** Dokumen ini membantu owner non-teknis mengambil enam keputusan D1–D6 dari `docs/ops/owner-decision-packet-2026-12.md`, menyiapkan custody fisik, menjalankan drill hardware/power, menjadwalkan window 60–90 menit, dan mengawasi urutan hari-H.
+**Untuk dicetak dan diisi dengan pena.** Dokumen ini memandu owner non-teknis untuk:
 
-Dokumen ini **bukan** pengganti `docs/ops/exact-money-production-migration-runbook.md` dan **bukan** otorisasi otomatis. Dokumen pendamping `docs/runbooks/owner-migration-automation.md` sudah menjelaskan empat script otomasi owner; playbook ini membangun di atasnya, bukan menduplikasinya, dengan fokus pada keputusan D1–D6, custody fisik, template signature, penjadwalan, dan urutan pengawasan hari-H. Bagian teknis yang menyentuh database tetap harus dijalankan operator yang sudah membaca runbook produksi. Peran owner di sini adalah memutuskan, hadir, memberi persetujuan tertulis, memegang key custody, menjadi saksi, dan menghentikan window bila syarat tidak terpenuhi.
+1. memutuskan enam hal D1–D6 dari `docs/ops/owner-decision-packet-2026-12.md`,
+2. menyiapkan USB dan kunci dengan aman,
+3. berlatih mematikan/menghidupkan perangkat,
+4. memilih waktu migrasi 60–90 menit, dan
+5. mengawasi pekerjaan pada hari-H.
+
+Dokumen ini **bukan** pengganti `docs/ops/exact-money-production-migration-runbook.md` dan **bukan** otorisasi otomatis.
+
+Bagian yang menyentuh database tetap dikerjakan operator teknis yang sudah membaca runbook produksi. Peran owner adalah:
+
+- memutuskan,
+- hadir,
+- memberi persetujuan tertulis,
+- memegang key custody,
+- menjadi saksi, dan
+- menghentikan window bila syarat tidak terpenuhi.
+
+Dokumen pendamping `docs/runbooks/owner-migration-automation.md` menjelaskan empat script otomasi owner. Playbook ini membangun di atasnya, bukan menduplikasinya. Fokus playbook ini adalah keputusan D1–D6, custody fisik, template signature, penjadwalan, dan urutan pengawasan hari-H.
+
+## Kamus singkat
+
+- **HEAD**: versi aplikasi persis yang sedang dibahas.
+- **Exact-Money**: nama pekerjaan migrasi pencatatan uang.
+- **Evidence**: bukti digital bahwa suatu langkah benar-benar terjadi.
+- **Artifact/report**: file hasil kerja aplikasi atau script.
+- **Custody**: siapa yang memegang dan menjaga benda penting, misalnya USB atau key.
+- **Signing key**: kunci rahasia untuk menandatangani bukti digital.
+- **Recovery key**: kunci cadangan untuk membuka backup protected.
+- **Window**: jadwal khusus saat toko berhenti menerima transaksi untuk migrasi.
+- **Drill**: latihan nyata untuk membuktikan alat dan prosedur bekerja.
+- **CLI**: perintah yang diketik operator teknis di terminal. Owner tidak harus menjalankannya.
+- **Tamper-evident**: perubahan dapat terlihat, tetapi tidak berarti mustahil diubah.
+- **Residual risk**: sisa risiko yang masih ada setelah pengamanan.
+- **Scope**: batas pemakaian, misalnya hanya untuk user/device/lokasi tertentu.
+- **Fail-closed**: bila ragu atau tidak cocok, sistem menolak demi keamanan.
+- **UTC/ISO-8601**: format waktu standar teknis. Operator yang mengisi bagian ini.
+- **Eskalasi**: laporkan ke owner, admin, operator, atau teknisi yang berwenang; jangan mengarang langkah sendiri.
+- **Plaintext**: bentuk file yang dapat dibaca langsung. Untuk key/database, plaintext sangat sensitif.
+- **DPAPI**: perlindungan Windows untuk data rahasia pada satu akun pengguna Windows. Ini bagian teknis; cukup pahami bahwa metadata key di host tetap berisiko bila host dikuasai penyerang.
+- **Catalog backup**: daftar berantai bukti backup yang membantu memeriksa backup tidak dipalsukan.
+- **Checksum/signature**: sidik jari atau tanda digital untuk memeriksa file tidak berubah.
+
+Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sama dengan aplikasi atau dokumen teknis. Gunakan kamus ini untuk artinya; jangan mengganti tulisan exact itu saat mengisi formulir.
 
 ## 0. Aturan emas
 
@@ -18,18 +60,28 @@ Dokumen ini **bukan** pengganti `docs/ops/exact-money-production-migration-runbo
 
 | Keputusan | Bahasa sederhana | Pilihan owner |
 |---|---|---|
-| D1 — trust boundary | Database dan evidence berada di mesin yang sama. Sistem bisa mendeteksi perubahan, tetapi tidak bisa membuktikan apa pun bila mesin dan key sama-sama dikuasai penyerang. | **A** terima risiko dengan custody key owner yang ketat dan kontrol fisik, atau **B** investasi external anchoring. Rekomendasi agent di decision packet: A untuk toko tunggal bila key custody benar-benar offline; lihat nuansa DPAPI host pada bagian D3 sebelum menandatangani. |
-| D2 — window migration | Migrasi harus dilakukan saat tidak ada penulisan database. Lima evidence slice membawa floor observasi total sekitar 10 menit, belum termasuk backup, drill, troubleshooting, backup final, dan smoke test. | Jadwalkan **minimal 60 menit**, lebih aman **90 menit**, saat toko tutup atau tidak menerima transaksi. |
-| D3 — signing key custody | Signing key Ed25519 adalah tanda tangan owner atas evidence migration. Ia berbeda dari recovery key backup. | Tentukan media, pemegang, lokasi, rotasi, dan respons bila hilang/dicuri. |
-| D4 — WhatsApp piutang | Pada HEAD, tombol **WhatsApp** di menu **Piutang** membuka deep-link `wa.me`; staf tetap menekan kirim manual di aplikasi WhatsApp. | **A** lanjut manual tanpa biaya, atau **B** evaluasi Meta WhatsApp Business API berbayar. Rekomendasi agent: A dulu. |
-| D5 — POS draft recovery | Draft POS dilindungi integrity/scope dan dibersihkan saat logout/abandon, tetapi same-origin JavaScript berbahaya tetap dapat membaca `localStorage`. | Terima residual risk secara tertulis atau tolak fitur draft-recovery. Detail ada di `docs/decisions/0023-pos-cart-draft-recovery-scoping.md`. |
-| D6 — USB rotation + drill fisik | Backup protected sudah punya lane software, tetapi copy USB, lokasi penyimpanan, UPS, dan mesin nyata hanya bisa dibuktikan secara fisik. | Tetapkan custodian dan jadwal; drill fisik harus PASS sebelum window produksi. |
+| D1 — trust boundary | Database dan bukti digital berada pada satu mesin. Bila penyerang menguasai mesin dan key owner sekaligus, bukti tidak bisa dipercaya. | **A** terima sisa risiko dengan penjagaan key owner yang ketat dan kontrol fisik, atau **B** investasi external anchoring. Rekomendasi agent di decision packet: A untuk toko tunggal bila key custody benar-benar offline; lihat nuansa DPAPI host pada bagian D3 sebelum menandatangani. |
+| D2 — window migration | Migrasi hanya boleh dilakukan saat database tidak sedang ditulis. Pemeriksaan lima evidence slice memakai waktu minimal sekitar 10 menit. Backup, drill, perbaikan masalah, backup final, dan smoke test masih di luar waktu itu. | Jadwalkan **minimal 60 menit**, lebih aman **90 menit**, saat toko tutup atau tidak menerima transaksi. |
+| D3 — signing key custody | Signing key Ed25519 adalah tanda tangan digital owner atas evidence migration. Ia berbeda dari recovery key backup. | Tentukan media, pemegang, lokasi, jadwal rotasi, dan langkah bila key hilang/dicuri. |
+| D4 — WhatsApp piutang | Pada HEAD, tombol **WhatsApp** di menu **Piutang** membuka tautan `wa.me`. Staf tetap menekan kirim manual di aplikasi WhatsApp. | **A** lanjut manual tanpa biaya, atau **B** evaluasi Meta WhatsApp Business API berbayar. Rekomendasi agent: A dulu. |
+| D5 — POS draft recovery | Draft POS dilindungi integrity/scope dan dibersihkan saat logout/abandon. Tetapi same-origin JavaScript berbahaya tetap dapat membaca `localStorage`. Artinya, draft belum aman dari serangan browser yang sudah berada di asal aplikasi yang sama. | Terima sisa risiko secara tertulis atau tolak fitur draft-recovery. Detail ada di `docs/decisions/0023-pos-cart-draft-recovery-scoping.md`. |
+| D6 — USB rotation + drill fisik | Backup protected sudah punya jalur software. Tetapi copy USB, lokasi penyimpanan, UPS, dan mesin nyata hanya bisa dibuktikan lewat latihan fisik. | Tetapkan penanggung jawab dan jadwal. Drill fisik harus PASS sebelum window produksi. |
 
 ## 2. Checklist pembelian dan custody USB
 
 ### 2.1 Media yang disarankan
 
-Kebutuhan minimum operasional adalah dua USB backup aktif. Untuk custody key, pisahkan media key dari USB backup. Catalog backup adalah evidence anchor terpisah yang harus sudah dikonfigurasi operator; bila keputusan teknis owner memakai USB removable untuk catalog, tambahkan satu USB khusus `KASIR-CAT`. Default pembelian yang paling sederhana adalah **lima** USB agar kedua recovery copy berbentuk USB; tambah **satu** USB lagi bila catalog memang ditempatkan pada USB removable. `paper_backup` memang storage class yang valid, tetapi HEAD tidak menyediakan prosedur owner-friendly untuk membuat/mencetak/menyalin paper key dengan aman; jangan memilihnya ad hoc. Bila owner dan teknisi punya prosedur paper custody tertulis, hitungan menjadi empat USB plus satu paper backup sebelum tambahan catalog. Semua hitungan ini panduan operasional, bukan syarat jumlah yang divalidasi software.
+Cara paling aman membaca kebutuhan USB adalah langkah demi langkah:
+
+1. Siapkan **dua USB backup aktif**: `KASIR-A` dan `KASIR-B`.
+2. Pisahkan USB signing key dari USB backup. USB key memakai label `KASIR-KEY`.
+3. Siapkan dua copy recovery key yang benar-benar terpisah. Pilihan paling sederhana adalah dua USB tambahan: `KASIR-REC-1` dan `KASIR-REC-2`.
+4. Karena itu default pembelian paling sederhana adalah **lima USB**.
+5. Catalog backup adalah evidence anchor terpisah yang harus sudah dikonfigurasi operator. Bila keputusan teknis owner memakai USB removable untuk catalog, tambahkan **satu USB khusus** `KASIR-CAT`.
+6. `paper_backup` memang storage class yang valid, tetapi HEAD tidak menyediakan prosedur yang mudah dijalankan owner untuk membuat/mencetak/menyalin paper key dengan aman. Jangan memilihnya ad hoc.
+7. Bila owner dan teknisi punya prosedur paper custody tertulis, hitungan menjadi empat USB plus satu paper backup sebelum tambahan catalog.
+
+Semua hitungan ini panduan operasional, bukan syarat jumlah yang divalidasi software.
 
 Praktik paling mudah:
 
@@ -44,7 +96,7 @@ Praktik paling mudah:
 
 Catatan penting:
 
-- Aplikasi tidak memberi kapasitas minimum. Untuk pembelian baru, pilih USB flash drive baru dari merek/penjual tepercaya; **32 GB atau lebih** adalah pilihan operasional prudent, bukan syarat software.
+- Aplikasi tidak memberi kapasitas minimum. Untuk pembelian baru, pilih USB flash drive baru dari merek/penjual tepercaya; **32 GB atau lebih** adalah pilihan operasional yang lebih aman, bukan syarat software.
 - Pilih konektor fisik yang cocok dengan mesin kasir. Jangan memakai USB bekas yang isinya tidak diketahui.
 - `KASIR-A` dan `KASIR-B` adalah copy data backup. `KASIR-KEY` adalah custody signing key. Recovery copy adalah custody recovery key. Jangan mencampur fungsi atau membawanya bersama dalam satu tas/laci. Khusus recovery copy, jangan menyimpan atau membawanya bersama USB backup yang ia buka; bila keduanya hilang/tercuri bersama, pemisahan risiko tidak lagi ada.
 - `storageClass` custody recovery yang valid di runbook adalah `offline_usb`, `paper_backup`, `hardware_token`, atau `owner_controlled_other`. Minimal harus ada dua copy recovery yang benar-benar terpisah secara fisik.
@@ -52,7 +104,9 @@ Catatan penting:
 
 ### 2.2 Format media
 
-Bila owner ragu, bagian ini dilakukan operator/teknisi di depan owner. Format menghapus isi media; jangan memformat USB yang masih menjadi satu-satunya copy backup.
+Bila owner ragu, bagian ini dilakukan operator/teknisi di depan owner. **Format menghapus isi media.** Jangan memformat USB yang masih menjadi satu-satunya copy backup.
+
+Bahasa sederhana untuk pilihan format: USB key harus memakai **NTFS** karena aplikasi perlu membatasi file key hanya untuk pemiliknya. USB exFAT/FAT32 tidak cukup untuk kebutuhan itu. Detail teknisnya tetap di checklist berikut.
 
 - [ ] Semua USB yang akan menyimpan private key (`KASIR-KEY` dan recovery copy berbentuk USB) diformat **NTFS**. Untuk signing key ini syarat nyata pada HEAD karena `export-signing-key` menolak media yang tidak dapat menerapkan ACL owner-only; dokumentasi custody menyebut USB exFAT/FAT32 tidak cukup untuk kebutuhan tersebut.
 - [ ] `KASIR-A` dan `KASIR-B` disiapkan sebagai media khusus backup. HEAD tidak mencantumkan filesystem mandatory untuk rotation USB; bila media hanya dipakai di Windows, memakai NTFS juga adalah keputusan operasional yang konsisten. Catat pilihan owner/operator di log.
@@ -127,14 +181,14 @@ Saya menyetujui:
 
 ### D3 — Signing key custody
 
-Dua pola executable pada HEAD perlu dipahami sebelum memilih:
+Dua pola yang dapat dijalankan pada HEAD perlu dipahami sebelum memilih:
 
 | Pola | Arti sederhana | Konsekuensi operasional |
 |---|---|---|
 | `provision-signing-key` | Aplikasi membuat signing key production. Private key tidak muncul di output; metadata private key dilindungi DPAPI Windows current-user pada host production. Untuk evidence, owner mengekspor copy plaintext ke media NTFS owner; media itu hanya dipasang sementara. | Ini lane yang mendukung host signer untuk protected backup. Risiko host tetap bagian residual D1, sehingga kontrol fisik host dan custody USB tetap wajib. |
 | `register-signing-key` eksternal | Owner membuat key di luar host dan hanya mendaftarkan public key. Private key tetap offline. Command ini hanya untuk keadaan belum ada signing epoch active; bila active epoch sudah ada, lane yang sah adalah rotation. | Lebih kuat untuk custody offline, tetapi runbook custody mencatat protected backup yang membutuhkan host signer memang fail-closed bila active epoch tidak punya DPAPI custody metadata yang cocok. Jangan memilih pola ini tanpa rencana operator/maintainer yang jelas. |
 
-Konsekuensi praktis pada HEAD: `provision-signing-key` adalah pola yang langsung executable ujung-ke-ujung untuk backup protected harian/final plus evidence migration. `register-signing-key` eksternal dapat valid untuk evidence, tetapi bukan rencana production migration yang lengkap bila protected backup final tidak dapat dibuat; jangan menjadwalkan hari-H dengan pola itu tanpa keputusan teknis tertulis tambahan.
+Konsekuensi praktis pada HEAD, dalam bahasa sederhana: `provision-signing-key` adalah pola yang sudah bisa dijalankan ujung-ke-ujung untuk backup protected harian/final plus evidence migration. `register-signing-key` eksternal dapat valid untuk evidence, tetapi bukan rencana production migration yang lengkap bila protected backup final tidak dapat dibuat. Jangan menjadwalkan hari-H dengan pola itu tanpa keputusan teknis tertulis tambahan.
 
 Pola signing key yang dipilih: `[ ] provision-signing-key  [ ] register-signing-key eksternal`  
 Media signing key: `________________________________`  
@@ -156,7 +210,7 @@ Saya menyetujui:
 ### D4 — WhatsApp reminder customer
 
 - [ ] **A — Lanjut wa.me manual.** Staf membuka menu **Piutang**, memakai aksi **WhatsApp** atau **Salin pesan**, memeriksa penerima/pesan, menekan kirim sendiri di WhatsApp, lalu memakai **Catat WA terkirim** hanya setelah pesan benar-benar terkirim.
-- [ ] **B — Evaluasi Meta WhatsApp Business API.** Saya meminta evaluasi biaya, consent opt-in, template approval, dan maintenance compliance sebelum otomasi.
+- [ ] **B — Evaluasi Meta WhatsApp Business API.** Saya meminta evaluasi biaya, izin pelanggan untuk dihubungi, persetujuan template, dan pemeliharaan kepatuhan sebelum otomasi.
 
 Keputusan D4: `A / B`  
 Batas volume manual yang masih dapat diterima per hari: `________________________________`  
@@ -210,7 +264,7 @@ Tanggal/jam: `________________________________`
 
 - [ ] Pilih malam atau hari quiet saat toko benar-benar tutup. Jangan memilih jam yang masih mungkin ada transaksi, update OS, restore job, atau backup writer lain.
 - [ ] Alokasikan **90 menit** bila ini pertama kali dilakukan. Batas minimum adalah **60 menit**; jangan memotong di bawah itu.
-- [ ] Ingat bahwa quiet-writer observation floor saja total sekitar 10 menit untuk lima evidence slice. Backup awal, verifikasi, input EM-8, drill, troubleshooting, backup final, dan smoke test berada di luar floor tersebut.
+- [ ] Ingat bahwa quiet-writer observation floor saja total sekitar 10 menit untuk lima evidence slice. Backup awal, verifikasi, input EM-8, drill, perbaikan masalah, backup final, dan smoke test berada di luar floor tersebut.
 - [ ] Tentukan satu owner actor, satu operator teknis, satu witness/approver, dan satu orang yang mengamankan media fisik. Satu orang boleh merangkap hanya bila identitas `--approved-by` tetap valid sebagai owner aktif sesuai runbook.
 - [ ] Pastikan owner yang menjadi actor sudah login pada device aktif sebelum window; migration memerlukan session/device aktif.
 - [ ] Siapkan UPS terisi, mesin POS nyata, USB custody, buku log, pena, jam yang benar, dan akses fisik ke stopkontak/input UPS.
@@ -218,7 +272,7 @@ Tanggal/jam: `________________________________`
 - [ ] Jangan memakai timestamp masa lalu/masa depan untuk mengelabui validator. Evidence harus benar-benar terjadi setelah `windowStartedAt` dan sebelum `windowEndsAt`.
 - [ ] Bila dataset produksi lebih besar dari dataset rehearsal, hardware lebih lemah, atau operator ragu, pilih 90 menit atau jadwalkan ulang dengan margin lebih besar berdasarkan evidence teknis; 60–90 menit adalah rekomendasi bounded untuk konteks decision packet, bukan janji SLA universal.
 
-Pola penggunaan window yang prudent: awal untuk freeze/preflight/custody, inti window tanpa interupsi untuk evidence dan migration, akhir untuk backup final/smoke/rotasi USB, dan sisa waktu sebagai buffer. Jangan mengisi seluruh window tanpa buffer troubleshooting.
+Pola penggunaan window yang lebih aman: awal untuk freeze/preflight/custody, inti window tanpa interupsi untuk evidence dan migration, akhir untuk backup final/smoke/rotasi USB, dan sisa waktu sebagai buffer. Jangan mengisi seluruh window tanpa buffer perbaikan masalah.
 
 ## 5. Drill hardware/power dengan tanda centang
 
@@ -285,7 +339,9 @@ Checklist hasil:
 
 ### 5.6 Hardware restore drill di mesin cadangan — batas HEAD yang harus dipahami
 
-Pada HEAD, **belum ada prosedur owner-supported** untuk mengambil USB backup, memasangnya di mesin cadangan kosong, lalu mengaktifkan/restore produksi di mesin itu. `scripts/ops/usb-rotate.cmd` membuktikan checksum copy USB; ia bukan pembuktian recovery standalone di mesin cadangan.
+Pada HEAD, **belum ada prosedur owner-supported** untuk mengambil USB backup, memasangnya di mesin cadangan kosong, lalu mengaktifkan/restore produksi di mesin itu.
+
+Bahasa sederhananya: **mesin cadangan belum boleh dianggap siap menyelamatkan toko** hanya karena copy USB sudah diverifikasi. `scripts/ops/usb-rotate.cmd` membuktikan checksum copy USB; ia bukan pembuktian recovery standalone di mesin cadangan.
 
 - [ ] Owner memahami batas ini secara tertulis.
 - [ ] Tidak ada improvisasi copy `.sqlite`, edit database, atau pemindahan key custody ke mesin cadangan.
@@ -308,6 +364,8 @@ if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invali
 ```
 <!-- end-migration-command-guard id="baseline-validation-v1" -->
 
+> **Catatan untuk owner:** blok command di atas untuk operator/teknisi. Owner tidak perlu menghafal atau mengubah isinya.
+>
 > **Anti-drift guard migration commands.** Blok fenced PowerShell yang diberi marker `migration-command-guard` berperan duplicate dan harus tetap byte-identical dengan `docs/ops/exact-money-production-migration-runbook.md`. Bila command berubah, update kedua file pada marker dengan id sama dalam commit yang sama; jangan memperbaiki hanya satu sisi.
 
 - [ ] `npm ci` exact lockfile selesai exit `0` pada mesin migration yang sama.
@@ -401,7 +459,7 @@ scripts/ops/post-migration-smoke.cmd --db $Db --report (Join-Path $Ops "post-mig
 ```
 <!-- end-migration-command-guard id="post-migration-smoke-command-v1" -->
 
-- [ ] Hasil smoke resmi: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Owner memahami script ini structural/database smoke; ia bukan bukti flow bisnis POS end-to-end, sehingga smoke POS owner-approved di atas tetap wajib dicatat.
+- [ ] Hasil smoke resmi: semua item `PASS |`, `HASIL AKHIR: PASS`, exit `0`. Owner memahami artinya dengan bahasa sederhana: script ini memeriksa struktur/database, bukan membuktikan seluruh alur bisnis POS dari awal sampai akhir. Karena itu smoke POS owner-approved di atas tetap wajib dicatat.
 - [ ] Backup final dirotasikan ke `KASIR-A` dan `KASIR-B` melalui `scripts\ops\usb-rotate.cmd`; keduanya PASS.
 - [ ] `KASIR-KEY` dilepas, dikembalikan ke custody terpisah, dan dicatat.
 - [ ] Secret environment dibersihkan oleh operator sesuai runbook backup.
@@ -432,7 +490,13 @@ STOP segera bila salah satu terjadi:
 - [ ] UPS/listrik tidak stabil atau waktu window tidak cukup.
 - [ ] Smoke akhir FAIL atau backup final tidak verify PASS.
 
-Kalau STOP: jangan patch manual, jangan edit evidence, jangan copy plaintext database, jangan paksa lanjut. Bekukan bukti, catat waktu dan pesan exact, lalu eskalasi.
+Kalau STOP, lakukan lima hal ini:
+
+1. Jangan patch manual.
+2. Jangan edit evidence.
+3. Jangan copy plaintext database.
+4. Jangan paksa lanjut.
+5. Bekukan bukti, catat waktu dan pesan exact, lalu eskalasi.
 
 ## 9. Verifikasi referensi pada HEAD lane ini
 

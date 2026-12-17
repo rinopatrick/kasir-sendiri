@@ -4,19 +4,39 @@
 **Berlaku pada:** HEAD `cda1bab7543972058387e7589a914d3402a0e0d8` (`cda1bab`, 2026-12-16).  
 **Dokumen pendamping:** `docs/panduan-operator/panduan-kasir.md`, `docs/panduan-operator/panduan-owner.md`, `docs/panduan-operator/panduan-darurat.md`, `docs/ops/backup-operations-runbook.md`, dan `docs/ops/fraud-operations-runbook.md`.
 
-Runbook ini adalah prosedur kerja harian. Ia tidak menggantikan runbook backup/fraud yang lebih rinci. Bila layar berbeda dari dokumen ini, **berhenti dan eskalasikan**; jangan mengarang langkah di luar aplikasi.
+Runbook ini adalah prosedur kerja harian. Ia tidak menggantikan runbook backup/fraud yang lebih rinci. Bila layar berbeda dari dokumen ini, **berhenti dan laporkan ke owner/admin**; jangan mengarang langkah di luar aplikasi.
+
+## Kamus singkat
+
+- **HEAD**: versi aplikasi persis yang sedang dibahas.
+- **Server lokal**: program KasirSendiri yang berjalan di mesin toko. Kasir tidak bisa menyimpan transaksi tanpa server ini.
+- **Eskalasi**: laporkan ke owner/admin/teknisi yang berwenang. Jangan mencoba akun atau cara lain sendiri.
+- **Posted immutable**: dokumen sudah tersimpan resmi dan tidak bisa diedit/dihapus dari layar kasir.
+- **Reversal/retur**: cara resmi memperbaiki transaksi yang sudah tersimpan, bukan menghapus dokumen lama.
+- **Settlement**: kepastian uang non-tunai benar-benar masuk ke bank/e-money. Bukti foto bukan settlement.
+- **Mutasi**: daftar uang masuk/keluar dari bank atau e-money.
+- **Provider**: penyedia layanan pembayaran, misalnya bank atau penyedia QRIS.
+- **Approval**: persetujuan resmi dari owner/akun yang berwenang.
+- **Scope**: batas pemakaian data, misalnya hanya untuk user/device/lokasi/sesi laci tertentu.
+- **Draft**: isian kasir yang belum disimpan sebagai penjualan.
+- **Variance/selisih**: perbedaan uang tunai fisik dengan jumlah yang menurut sistem seharusnya ada.
+- **Fraud finding**: tanda mencurigakan yang ditemukan sistem. Ini bukan vonis bersalah.
+- **Evidence**: bukti digital atau file pendukung.
+- **Endpoint/API**: alamat teknis untuk operator/programmer. Kasir dan owner non-teknis tidak perlu menjalankannya.
+
+Nama tombol, kolom, path, command, pesan error, dan nilai teknis ditulis exact agar sama dengan aplikasi. Gunakan kamus ini untuk artinya; jangan mengganti tulisan exact di layar.
 
 ## 1. Prinsip utama yang tidak boleh dilanggar
 
 1. **Pakai akun masing-masing.** Menu dan tombol mengikuti izin akun. Jangan memakai akun orang lain.
-2. **Server lokal harus hidup.** Pada HEAD ini tidak ada mode offline yang menyimpan penjualan untuk dikirim nanti.
-3. **Dokumen posted immutable.** Penjualan dan retur yang sudah tersimpan tidak diedit/dihapus dari layar kasir. Koreksi memakai retur/reversal resmi.
+2. **Server lokal harus hidup.** Pada HEAD ini tidak ada mode offline yang menyimpan penjualan untuk dikirim nanti. Bila server mati, berhenti dulu.
+3. **Dokumen posted immutable.** Artinya penjualan dan retur yang sudah tersimpan tidak diedit/dihapus dari layar kasir. Koreksi memakai retur/reversal resmi.
 4. **Tidak ada perbaikan database manual.** Jangan menyalin/mengedit/menghapus file `.sqlite`, `-wal`, `-shm`, `-journal`, backup, manifest, checksum, atau signature.
 5. **Satu keraguan berarti berhenti.** Terutama bila koneksi putus tepat saat menyimpan, jangan input ulang sebelum owner/admin memeriksa riwayat.
 
 ## 2. Peta izin bawaan yang penting
 
-Template role dapat diubah owner, tetapi bawaan HEAD adalah:
+Daftar ini adalah izin awal aplikasi. Owner dapat mengubahnya. Pada HEAD bawaan, isinya adalah:
 
 | Pekerjaan | Cashier bawaan | Admin bawaan | Owner bawaan |
 |---|---:|---:|---:|
@@ -32,7 +52,7 @@ Template role dapat diubah owner, tetapi bawaan HEAD adalah:
 | Memutus selisih kas di **Akuntansi** | Tidak | Tidak bawaan | Ya (`accounting.reconciliation.decide`) |
 | Menu **Backup**, **Fraud**, export akuntansi | Tidak | Terbatas/tidak sesuai modul | Ya |
 
-Akibat praktisnya: **pada template bawaan, retur oleh kasir hampir selalu memerlukan approval** karena kasir tidak memiliki izin settlement refund. Jika owner sudah mengubah permission, tetap server dan kebijakan approval yang menentukan.
+Artinya dalam praktik: **pada izin bawaan, retur oleh kasir hampir selalu memerlukan approval** karena kasir tidak memiliki izin settlement refund. Jika owner sudah mengubah permission, tetap server dan kebijakan approval yang menentukan.
 
 ## 3. Sebelum shift: buka toko dan buka laci
 
@@ -56,7 +76,7 @@ Akibat praktisnya: **pada template bawaan, retur oleh kasir hampir selalu memerl
 6. Isi total pada **Modal awal**, lalu tekan **Buka Laci**.
 7. Setelah berhasil, panel menampilkan `Sesi laci #...`, lokasi, kasir pemilik, dan **Modal awal**.
 
-Jika muncul `Akun ini tidak punya izin membuka laci.` atau `Sesi laci tidak tersedia`, itu masalah izin/scope lokasi/perangkat. Eskalasi; jangan mencoba akun lain.
+Jika muncul `Akun ini tidak punya izin membuka laci.` atau `Sesi laci tidak tersedia`, artinya akun/lokasi/perangkat tidak cocok dengan izin yang diberikan. Laporkan ke owner/admin. Jangan mencoba akun lain.
 
 ## 4. Selama shift: transaksi normal
 
@@ -74,7 +94,7 @@ Batasan penting HEAD:
 - Tidak ada tombol edit/hapus per baris.
 - Jika salah item/qty sebelum disimpan, masukkan item yang sama dengan qty total yang benar, atau kosongkan seluruh draft.
 - Untuk membatalkan seluruh draft, tekan **Kosongkan draft**, lalu tekan lagi **Konfirmasi kosongkan**.
-- Kasir tidak dapat mengubah harga/diskon dari layar Kasir. Kolom harga/diskon tampil di tabel, tetapi nilai berasal dari katalog dan diskon draft adalah `0`. Jangan menjanjikan override harga; hentikan transaksi dan eskalasikan owner/admin.
+- Kasir tidak dapat mengubah harga/diskon dari layar Kasir. Kolom harga/diskon tampil di tabel, tetapi nilai berasal dari katalog dan diskon draft adalah `0`. Jangan menjanjikan harga khusus. Hentikan transaksi dan panggil owner/admin.
 
 ### 4.2 Pembayaran
 
@@ -93,7 +113,7 @@ Batasan penting HEAD:
 Batasan penting:
 
 - Kanal **Kredit/Piutang** tidak ditampilkan sebagai kanal pembayaran kasir pada HEAD karena kanal pembiayaan tidak termasuk daftar pembayaran moneter kasir. Jangan mencatat kredit sebagai Tunai/QRIS/Transfer. Eskalasi owner/admin.
-- Layar Kasir tidak menyediakan pemilihan customer/jatuh tempo untuk penjualan kredit.
+- Layar Kasir tidak menyediakan pemilihan pelanggan/jatuh tempo untuk penjualan kredit.
 
 ### 4.3 Bukti pembayaran non-tunai
 
@@ -102,7 +122,9 @@ Setelah penjualan berhasil dan ada pembayaran non-tunai, panel **Bukti pembayara
 1. Tekan **Pilih file** atau **Foto bukti**.
 2. Foto hanya area bukti pembayaran; hindari wajah/nomor HP yang tidak perlu.
 3. Setelah preview siap, tekan **Upload bukti**.
-4. Pesan **Bukti tersimpan — bukan konfirmasi settlement.** berarti file sudah terhubung, tetapi **bukan bukti uang benar-benar masuk bank/e-money**. Settlement tetap keputusan owner/admin berdasarkan mutasi atau laporan provider.
+4. Pesan **Bukti tersimpan — bukan konfirmasi settlement.** berarti file sudah terhubung, tetapi **bukan bukti uang benar-benar masuk bank/e-money**.
+
+   Bahasa sederhananya: foto hanya bukti pendukung. Uang baru boleh dianggap masuk setelah owner/admin memeriksa mutasi atau laporan provider.
 5. Bila upload gagal, gunakan **Coba lagi** bila tersedia. Jangan menganggap settlement valid hanya karena pelanggan menunjukkan layar berhasil.
 
 ## 5. Draft, parkir, refresh, dan ganti pengguna
@@ -111,9 +133,9 @@ Setelah penjualan berhasil dan ada pembayaran non-tunai, panel **Bukti pembayara
 
 Kasir memiliki **draft otomatis lokal**, bukan fitur parkir struk penuh.
 
-- Draft menyimpan item, qty, nominal pembayaran mentah, pilihan bank, dan key submit untuk scope user/device/lokasi/sesi laci.
+- Draft menyimpan item, qty, nominal pembayaran mentah, pilihan bank, dan key submit. Draft itu hanya berlaku untuk scope `user/device/lokasi/sesi laci` yang sama. Dalam bahasa sederhana: draft milik satu akun, satu perangkat, satu lokasi, dan satu sesi laci.
 - Tidak ada tombol `Parkir`, daftar banyak transaksi terparkir, nama pelanggan untuk draft, atau pemanggilan struk parkir dari server.
-- Jadi jangan menjalankan prosedur “parkir struk” ala POS lain. Pada HEAD hanya ada satu draft aktif per scope, dan ia dimaksudkan untuk recovery/continuity.
+- Jadi jangan menjalankan prosedur “parkir struk” ala POS lain. Pada HEAD hanya ada satu draft aktif per scope. Draft itu dibuat untuk melanjutkan pekerjaan setelah gangguan, bukan untuk menyimpan banyak struk parkir.
 
 ### 5.2 Bila browser refresh atau aplikasi tertutup
 
@@ -149,6 +171,8 @@ Pesan HEAD dapat berbunyi:
 
 > `Koneksi/timeout terputus sebelum status transaksi diketahui. Transaksi mungkin sudah tersimpan di server. Periksa riwayat penjualan sebelum input ulang; bila tidak ada catatan penjualan untuk draft ini, lanjutkan draft yang sama.`
 
+Arti pesan itu sederhana: aplikasi tidak tahu apakah transaksi sudah tersimpan atau belum. Jangan membuat transaksi kedua sebelum riwayat diperiksa.
+
 Ikuti persis:
 
 1. **Jangan input ulang sebagai transaksi baru.**
@@ -162,7 +186,7 @@ Ikuti persis:
 
 ### 7.1 Kapan retur dipakai
 
-Gunakan menu **Retur** bila transaksi sudah tersimpan dan pelanggan mengembalikan barang atau refund harus dicatat. Retur tidak menghapus struk asal; ia membuat dokumen immutable baru.
+Gunakan menu **Retur** bila transaksi sudah tersimpan dan pelanggan mengembalikan barang atau refund harus dicatat. Retur tidak menghapus struk asal. Retur membuat dokumen immutable baru, yaitu catatan resmi baru yang tidak bisa diedit/dihapus.
 
 ### 7.2 Langkah kasir/operator
 
@@ -184,7 +208,7 @@ Bila struk tidak eligible, layar menjelaskan alasan. Berhenti; jangan mencatat r
 
 ### 7.3 Aturan settlement refund
 
-- **Tunai dari laci** memerlukan sesi laci terbuka pada lokasi struk. Server juga memeriksa sesi itu milik user dan device yang sama serta saldo kas cukup. Jangan mencoba refund tunai dari sesi orang lain.
+- **Tunai dari laci** memerlukan sesi laci terbuka pada lokasi struk. Server memeriksa tiga hal: sesi itu milik akun yang sama, perangkat yang sama, dan saldo kas cukup. Jangan mencoba refund tunai dari sesi orang lain.
 - **Non-tunai** menjadi `klaim pembayaran eksternal` sampai owner/admin memverifikasi pembayaran nyata. Ini bukan transfer otomatis ke pelanggan.
 - Refund non-tunai harus ditindaklanjuti di **Retur Admin**, bukan dianggap selesai begitu retur tersimpan.
 
@@ -195,7 +219,7 @@ Bila struk tidak eligible, layar menjelaskan alasan. Berhenti; jangan mencatat r
 3. Beri tahu owner/approver.
 4. Owner membuka menu **Persetujuan**, memilih status **menunggu**, tekan **Detail**, dan memeriksa payload.
 5. Bila setuju, owner memilih **Setujui**, mengisi **Alasan keputusan** dan **Password Anda**, lalu menekan **Simpan keputusan**.
-6. Owner memberikan kode pada panel **Kode approval baru** kepada kasir. Kode hanya tampil sekali; setelah diberikan owner menekan **Sudah diberikan, hapus tampilan kode**. Bila **Approval ID** kosong, cocokkan ID permintaan pada detail approval; jangan menebak.
+6. Owner memberikan kode pada panel **Kode approval baru** kepada kasir. Kode hanya tampil sekali. Setelah diberikan, owner menekan **Sudah diberikan, hapus tampilan kode**. Bila **Approval ID** kosong, cocokkan ID permintaan pada detail approval; jangan menebak.
 7. Kasir mengisi **Kode approval** (dan **Approval ID** bila belum terisi), lalu menekan **Simpan retur dengan approval**.
 8. Jika isian perlu berubah, tekan **Kembali ke isian**, perbaiki, dan ulangi. Jangan memakai approval untuk payload berbeda.
 
@@ -271,7 +295,7 @@ Jadwal persis mengikuti keputusan toko; minimum aman berikut mengacu runbook bac
 2. Tekan **Muat ulang** dan pastikan ada backup terbaru.
 3. Pada backup terbaru tekan **Verifikasi snapshot**. Hasil harus berbunyi `Verifikasi snapshot lulus`. Bila gagal/terblokir, backup itu tidak boleh dianggap aman.
 4. Jalankan **Uji restore file non-produksi** sesuai jadwal owner. Hasil harus lulus. Ini tidak mengganti data produksi, tetapi juga bukan bukti restore produksi sudah aktif.
-5. Periksa rotasi USB/offsite mengikuti `docs/ops/backup-operations-runbook.md`. UI **Backup** pada HEAD tidak menyediakan copy protected ke USB/offsite; tombol **Buat salinan lokal** dapat nonaktif untuk protected v2 karena salinan plaintext memang ditolak. Jangan copy database/package manual.
+5. Periksa rotasi USB/offsite mengikuti `docs/ops/backup-operations-runbook.md`. UI **Backup** pada HEAD tidak menyediakan copy protected ke USB/offsite. Tombol **Buat salinan lokal** dapat nonaktif untuk protected v2 karena salinan plaintext memang ditolak. Bahasa sederhananya: aplikasi sengaja melarang copy yang tidak terlindungi. Jangan copy database/package manual.
 6. Bila tombol **Buat backup manual** nonaktif karena kunci/dependensi belum siap, berhenti dan selesaikan key custody dengan teknisi/implementer.
 
 ### 11.2 Fraud review — mingguan, lebih cepat bila critical
@@ -281,7 +305,7 @@ Jadwal persis mengikuti keputusan toko; minimum aman berikut mengacu runbook bac
 3. Jangan menyimpulkan “bersih” bila state `failed`, `stale`, atau coverage tidak lengkap.
 4. Bila berwenang, tekan **Jalankan scan manual**. Tidak ada bukti scheduler fraud otomatis berjalan pada HEAD.
 5. Centang **Hanya belum direview**.
-6. Untuk setiap temuan, tekan **Detail** dan baca **Rule**, **Severity**, **Observed**, **Threshold**, **Window**, **Evidence source**, dan **Review terakhir**.
+6. Untuk setiap temuan, tekan **Detail** dan baca **Rule**, **Severity**, **Observed**, **Threshold**, **Window**, **Evidence source**, dan **Review terakhir**. Arti cepatnya: aturan apa yang bunyi, seberapa berat, apa yang dilihat sistem, batasnya apa, pada rentang waktu apa, dari bukti apa, dan siapa terakhir meninjaunya.
 7. Isi **Disposition review** dengan `reviewed`, `false-positive`, atau `escalated`; isi **Alasan review** spesifik; tekan **Simpan disposition**.
 8. Ingat: **Hanya belum direview** hanya berarti belum pernah punya review. Temuan yang sudah `escalated` hilang dari filter itu meskipun kasus belum selesai. Untuk eskalasi, gunakan daftar tanpa filter/audit dan catatan follow-up.
 9. Ikuti detail dan jebakan pada `docs/ops/fraud-operations-runbook.md`; jangan menjadikan finding sebagai vonis tanpa evidence.
@@ -312,7 +336,7 @@ Catatan grounding HEAD: export server authoritative tersedia untuk **Neraca sald
 
 - Menu **Piutang** menyediakan **Export CSV** untuk aging/open items sesuai filter lokasi.
 - Menu **Stok** menyediakan **Export CSV** pada **Kartu Stok** setelah item/lokasi dipilih.
-- Menu **Audit** pada HEAD memiliki filter dan detail, tetapi tidak ada tombol export di layar; endpoint `GET /api/audit/export` memang ada untuk izin `audit.export`. Operator non-teknis tidak perlu memakai endpoint manual. Bila owner membutuhkan export audit bulanan, minta teknisi menggunakan jalur resmi dan simpan output sebagai evidence.
+- Menu **Audit** pada HEAD memiliki filter dan detail, tetapi tidak ada tombol export di layar. Endpoint `GET /api/audit/export` memang ada untuk izin `audit.export`; itu bagian teknis. Operator non-teknis tidak perlu memakai endpoint manual. Bila owner membutuhkan export audit bulanan, minta teknisi menggunakan jalur resmi dan simpan output sebagai evidence.
 - `backup.export` masih `reserved-future`; jangan mencoba “export backup” di luar prosedur backup runbook.
 
 ### 12.3 Rekap bulanan minimum owner
@@ -333,7 +357,7 @@ Catatan grounding HEAD: export server authoritative tersedia untuk **Neraca sald
 5. Tidak ada retur tanpa struk untuk operator; `sales_return.unanchored.create` masih reserved/future.
 6. Panel tutup laci tidak menyediakan print/Z-report.
 7. Layar **Audit** tidak menyediakan tombol export meskipun endpoint `audit.export` ada.
-8. UI **Backup** tidak menyediakan restore produksi atau copy protected off-device; runbook backup menjelaskan jalur aman yang tersedia.
+8. UI **Backup** tidak menyediakan restore produksi atau copy protected ke perangkat lain; runbook backup menjelaskan jalur aman yang tersedia.
 9. Draft kasir adalah hardening/continuity lokal, bukan enkripsi kuat. Jangan menyimpan rahasia di catatan pembayaran/draft.
 10. Review fraud immutable; kesalahan disposition dikoreksi dengan review baru, bukan edit.
 

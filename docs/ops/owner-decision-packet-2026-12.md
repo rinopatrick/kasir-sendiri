@@ -28,6 +28,12 @@ Implementation baseline freeze: `762dc17` (lihat runbook final untuk hash lengka
 
 Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sama dengan aplikasi atau dokumen teknis. Gunakan kamus ini untuk artinya; jangan mengganti tulisan exact itu saat mengisi formulir.
 
+## Referensi runbook yang wajib dipakai
+
+- Runbook produksi utama: `docs/ops/exact-money-production-migration-runbook.md`.
+- Timeline menit-demi-menit: `docs/ops/migration-window-minute-by-minute.md`.
+- Constraint EM-9 short-root Windows: ops/scratch root harus pendek dan tidak deeply nested; bentuk rekomendasi `D:\KasirOps\exact-money\$env:COMPUTERNAME` atau `C:\KasirOps\exact-money\$env:COMPUTERNAME`; operator wajib membaca output `continuity snapshot path probe length=...` sebelum window. Target probe harus **di bawah 240 chars**; bila `>=240`, STOP sebelum evidence pertama dan pindahkan root (`docs/reviews/migration-runbook-dryrun-r3-2026-12.md:28`, `docs/reviews/migration-runbook-dryrun-r3-2026-12.md:29`). Constraint ini menutup blocker path-length EM-9 hanya bila short-root dan preflight benar-benar dipakai; production tetap NO-GO bila probe `>=240` atau gate owner/fisik lain belum PASS (`docs/reviews/migration-runbook-dryrun-r3-2026-12.md:133`, `docs/reviews/migration-runbook-dryrun-r3-2026-12.md:135`).
+
 ---
 
 ## D1 — Trust boundary single-host: TERIMA residual risk atau INVESTASI external anchoring?
@@ -57,27 +63,25 @@ Anchor produksi di-sign Ed25519 dan diverifikasi terhadap fingerprint key milik 
 
 ### Hasil ukur yang penting
 
-Pengukuran rehearsal r2/r3 memakai dataset realistis 3.000 sales:
+Pengukuran rehearsal r3 memakai dataset realistis 3.000 sales, bukan production-scale 100k:
 
-- Migration/DDL/activation chain berhasil: sekitar 8 detik.
-- Quiet-writer observation floor: 10 menit (5 x 120 detik). Bagian ini tidak bisa dipotong.
-- Total bounded sampai chain lengkap: sekitar 11 menit pada 3.000 sales.
-- Extrapolasi konservatif untuk 100k sales memakai 33,3x linear sebagai overestimate; detailnya ada pada tabel r2.
+- Wall-clock realistic 3k yang terukur adalah **11m31.963s**; ini mendekati 11,5 menit pada 3.000 sales, bukan janji durasi untuk 100k sales (`ops/migration-timing-analysis-2026-12/README.md:101`).
+- Quiet-observation floor tetap 10 menit karena lima invocation membawa floor `600.000 ms`; pada realistic 3k, variable work non-quiet hanya `82.890,457 ms` (`ops/migration-timing-analysis-2026-12/README.md:65`).
+- Strict-linear sensitivity untuk 100k memberi contingency **84,075 menit** (`ops/migration-timing-analysis-2026-12/README.md:127`). Karena contingency dimulai sekitar T+10, completion jatuh sekitar **T+94,075**, sehingga tidak muat dalam hard gate T+68 maupun window 90 menit (`ops/migration-timing-analysis-2026-12/README.md:132`, `ops/migration-timing-analysis-2026-12/README.md:134`).
+- Analisis timing menyatakan eksplisit: untuk owner target mendekati 100k sales, window 90 menit **tidak evidence-backed** tanpa rehearsal production-scale atau measurement tambahan (`ops/migration-timing-analysis-2026-12/README.md:141`, `ops/migration-timing-analysis-2026-12/README.md:142`).
 
 ### Artinya untuk owner
 
-**Rekomendasi window: minimal 60 menit, lebih aman 90 menit** untuk toko 100k sales pada hardware kelas lane.
+Angka lama “lebih aman 90 menit” tidak boleh lagi dibaca sebagai bukti kesiapan untuk toko mendekati 100k sales. Pilihan owner sekarang harus tertulis sebagai salah satu dari dua jalur:
 
-Jangan memotong di bawah 60 menit. Alasannya:
+| Opsi | Arti sederhana | Konsekuensi |
+|---|---|---|
+| **A — Production-scale rehearsal dulu** | Jalankan rehearsal pada dataset mendekati skala nyata dan hardware kelas produksi. Ukur ulang chain, backup final, smoke, dan restore path sebelum window dikunci. | Rekomendasi agent. Ini satu-satunya jalur yang mengubah timing dari model sensitivity menjadi evidence terukur (`ops/migration-timing-analysis-2026-12/README.md:142`). |
+| **B — Terima risiko tertulis tanpa rehearsal** | Owner tetap memakai window yang dipilih tanpa production-scale measurement. | Harus ditandatangani sebagai accepted risk eksplisit bahwa 90 menit belum terbukti pada skala 100k. Abort/incident criteria tidak boleh dilonggarkan (`ops/migration-timing-analysis-2026-12/README.md:142`). |
 
-1. Quiet-writer floor saja sudah 10 menit.
-2. Backup awal belum termasuk angka itu.
-3. Verifikasi belum termasuk.
-4. Protected backup akhir belum termasuk.
-5. Business smoke post-migration belum termasuk.
-6. Restore contingency harus tetap tersedia selama window.
+Jangan memotong window di bawah 60 menit. Alasannya tetap sama: quiet floor, backup awal, verifikasi, protected backup akhir, business smoke, dan restore contingency berada di luar angka chain internal. Untuk target mendekati 100k sales, hard gate T+68 dan completion contingency sekitar T+94 berarti operator harus siap menghentikan forward progress sesuai runbook, bukan “memaksakan selesai” demi window.
 
-**Keputusan owner:** pilih kapan window dijadwalkan (malam atau mingguan), siapa operator yang hadir, dan pastikan hardware target tidak lebih lemah dari hardware rehearsal.
+**Keputusan owner:** pilih kapan window dijadwalkan, siapa operator yang hadir, apakah memakai jalur A atau B di atas, dan pastikan hardware target tidak lebih lemah dari hardware rehearsal.
 
 ## D3 — Signing key custody operations
 
@@ -148,11 +152,17 @@ Yang sudah berkurang:
 
 Bagian sistem yang mengatur retensi backup sudah masuk untuk memeriksa ulang backup sebelum penghapusan saat command retention dijalankan (OPEN-4 CLOSED). Tetapi pembuatan/penjadwalan backup **belum otomatis**. Tidak ada scheduler/daemon backup pada HEAD.
 
-Artinya, sebagian pekerjaan masih fisik/manual:
+Validasi power-loss software crash-shaped sudah PASS dengan deviasi terdokumentasi, tetapi itu **bukan** bukti kesiapan UPS, listrik, atau hardware POS nyata (`docs/reviews/power-loss-validation-2026-12.md:11`). Dua deviasi harus masuk keputusan owner:
+
+1. **Orphan plaintext backup.** Kill nyata saat plaintext snapshot sedang membesar meninggalkan file `.sqlite` sebesar **136.114.176 byte** di backup root disposable tanpa inventory/catalog/custody context (`docs/reviews/power-loss-validation-2026-12.md:172`, `docs/reviews/power-loss-validation-2026-12.md:180`, `docs/reviews/power-loss-validation-2026-12.md:210`). Masalah utamanya bukan corruption database, melainkan artifact orphan/unreferenced dan belum adanya prosedur cleanup/reconciliation pasca-interruption (`docs/reviews/power-loss-validation-2026-12.md:212`). Runbook backup belum memberi prosedur owner/operator untuk rekonsiliasi ini; rekomendasinya adalah prosedur owner-approved sebelum production (`docs/reviews/power-loss-validation-2026-12.md:252`, `docs/reviews/power-loss-validation-2026-12.md:259`).
+2. **Late-stage kill window belum terbukti.** Percobaan membunuh proses tepat setelah `.sig` muncul kalah cepat dengan implementasi; jendela post-signature/catalog tetap tidak terbukti oleh lane ini (`docs/reviews/power-loss-validation-2026-12.md:20`). Review penutup juga menyatakan lane tidak membuktikan crash window tersebut (`docs/reviews/power-loss-validation-2026-12.md:296`).
+
+Artinya, sebagian pekerjaan masih fisik/manual dan sekarang harus lebih eksplisit:
 
 - Rotasi USB offsite: tentukan jadwal, jumlah copy, dan siapa yang membawa.
 - Hardware drill: verifikasi restore di mesin cadangan. Script drill owner sudah divalidasi melalui lane merge historis `x/validate-owner-drills`; nama itu bukan command owner atau packaged script yang dapat dijalankan.
-- Power drill: membuktikan perilaku UPS/genset saat listrik padam mid-window migration. Rollback drill sudah terdokumentasi, tetapi eksekusi fisik pertama kali butuh owner hadir.
+- Power drill: tetap wajib membuktikan perilaku UPS/genset saat listrik padam mid-window migration pada mesin POS nyata. Software PASS hanya precondition evidence, bukan substitusi hardware drill (`docs/reviews/power-loss-validation-2026-12.md:269`, `docs/reviews/power-loss-validation-2026-12.md:271`).
+- Backup interruption cleanup: owner harus menunjuk siapa yang memeriksa, mengkarantina, dan menghapus/rekonsiliasi orphan plaintext snapshot setelah interruption, dengan bukti tertulis sebelum backup dianggap bersih.
 
 ---
 
@@ -161,10 +171,10 @@ Artinya, sebagian pekerjaan masih fisik/manual:
 | # | Keputusan | Opsi | Rekomendasi agent |
 |---|---|---|---|
 | D1 | Trust boundary | A terima / B external anchoring | A dengan key offline |
-| D2 | Window timing | kapan + durasi | 60-90 menit, malam/mingguan |
+| D2 | Window timing | rehearsal production-scale / accepted risk tertulis | rehearsal dulu; jangan andalkan 90 menit sebagai evidence 100k |
 | D3 | Key custody | lokasi/holder/rotasi | USB offline, owner only |
 | D4 | WhatsApp | A manual / B API otomatis | A dulu, evaluasi volume |
 | D5 | Draft residual risk | terima/tolak fitur | terima |
-| D6 | Rotasi + drill fisik | jadwal | sebelum window produksi |
+| D6 | Rotasi + drill fisik + orphan-backup reconciliation | jadwal + penanggung jawab cleanup | sebelum window produksi; power drill fisik tetap wajib |
 
 **Keputusan akhir:** production verdict tetap **NO-GO** sampai keenam keputusan ini diambil owner secara tertulis **dan** runbook final tervalidasi di HEAD frozen. Dalam bahasa sederhana: aplikasi belum boleh dipakai produksi sebelum dua syarat itu selesai.

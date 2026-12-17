@@ -27,11 +27,34 @@
 - **Unfreeze**: izin tertulis untuk membuka kunci itu pada bagian tertentu saja.
 - **Cutoff**: tanggal batas antara data lama dan data baru.
 - **Archive-cutoff**: hanya data baru dan data yang masih terbuka dipindah ke sistem baru. Data lama disegel sebagai arsip yang tetap bisa dibaca.
+- **Copy-forward**: menyalin data yang masih dibutuhkan ke sistem baru, bukan memindahkan seluruh data lama.
 - **Federated reporting**: laporan menggabungkan data baru dan arsip lama. Laporan harus memberi label dari mana tiap bagian berasal.
+- **Bridge**: penghubung yang membuat laporan bisa membaca data baru dan arsip lama dengan benar.
 - **Rehearsal**: latihan migrasi memakai salinan data toko asli.
+- **Drill**: latihan nyata untuk membuktikan alat dan prosedur bekerja.
+- **Rollback**: kembali ke keadaan lama bila migrasi gagal.
+- **Restore**: memulihkan data dari backup.
 - **Fail-closed**: bila ragu atau tidak cocok, sistem menolak demi keamanan.
 - **Residual risk**: sisa risiko yang masih ada setelah pengamanan dilakukan.
 - **Window**: waktu khusus saat toko berhenti menerima transaksi untuk migrasi.
+- **Signing key**: kunci rahasia untuk menandatangani evidence digital.
+- **Private key**: bagian rahasia dari signing key. Jangan ditulis di formulir ini.
+- **Public key**: bagian yang boleh dilihat untuk memeriksa tanda tangan.
+- **Fingerprint**: tanda singkat yang dipakai untuk memastikan key yang dipakai benar.
+- **Custody**: siapa yang memegang dan menjaga benda penting, misalnya USB atau key.
+- **Artifact**: berkas hasil kerja atau bukti, misalnya laporan atau berkas koreksi.
+- **API**: pintu resmi supaya dua program bisa saling bicara.
+- **Malware**: program jahat.
+- **JavaScript**: program yang berjalan di browser.
+- **Same-origin**: berasal dari alamat aplikasi yang sama.
+- **`localStorage`**: tempat penyimpanan lokal di browser.
+- **Hash**: sidik digital dari isi file atau data. Bila isi berubah, hash berubah.
+- **Offline**: tidak terpasang di komputer atau jaringan saat tidak dipakai.
+- **Dual-control**: dua orang harus sama-sama terlibat, bukan hanya satu orang.
+- **PASS**: lulus pemeriksaan.
+- **Blocker**: masalah yang menghentikan jalan dan harus diperbaiki dulu.
+- **Plaintext**: file atau data yang bisa dibaca langsung karena tidak terlindungi.
+- **Exact**: sama persis, tidak diganti atau dibulatkan.
 - **GO / NO-GO**: boleh lanjut / belum boleh lanjut.
 
 Nama teknis seperti `WS-01`, `WS-02`, `EM6`, `wa.me`, `provision-signing-key`, dan `register-signing-key` ditulis exact agar sama dengan dokumen teknis.
@@ -45,7 +68,7 @@ Nama teknis seperti `WS-01`, `WS-02`, `EM6`, `wa.me`, `provision-signing-key`, d
 5. Pada latihan **500 ribu penjualan**, proses `EM6` mati karena komputer kehabisan memori. Data toko asli jauh lebih besar dari itu.
 6. Bahkan pekerjaan pembuktian saja diperkirakan butuh **81 sampai 84 menit** untuk 2,9 juta penjualan. Waktu aman pada rencana lama hanya **58 menit**. Itu belum termasuk migrasi utama, backup akhir, latihan, dan pemeriksaan manusia.
 7. Ada juga bug biaya barang. Setelah beberapa penjualan, sistem bisa mengunci dirinya sendiri dan menolak penjualan berikutnya. Ini adalah blocker `WS-01`.
-8. Karena itu production migration tetap **NO-GO** sampai semua syarat di program R2 selesai.
+8. Karena itu migrasi produksi tetap **NO-GO** sampai semua syarat di program R2 selesai.
 
 ## Identitas keputusan
 
@@ -75,15 +98,15 @@ Tetapi sistem tidak bisa menjadi **tamper-proof**. Bila penyerang menguasai komp
 
 | Opsi | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
-| **A — Terima residual risk** | Owner menerima sisa risiko ini. Owner wajib menjaga signing key secara offline, membatasi akses fisik ke komputer, dan memakai saksi saat window migration. | Tidak ada biaya pembangunan baru. Tetapi bila komputer dan key sama-sama dikuasai penyerang, evidence tidak bisa dipercaya. |
-| **B — Investasi external custody anchoring** | Hash evidence juga dikirim atau disimpan di luar komputer utama. Misalnya pada komputer kedua, layanan timestamping, atau catatan fisik berkala. | Lebih kuat terhadap serangan pada satu komputer. Tetapi ada biaya, waktu pembangunan, dan prosedur baru. Production migration tidak boleh GO hanya karena opsi ini dipilih; sistem tambahan itu harus benar-benar dibuat dan terbukti. |
+| **A — Terima residual risk** | Owner menerima sisa risiko ini. Owner wajib menjaga signing key secara offline, membatasi akses fisik ke komputer, dan memakai saksi saat window migrasi. | Tidak ada biaya pembangunan baru. Tetapi bila komputer dan key sama-sama dikuasai penyerang, evidence tidak bisa dipercaya. |
+| **B — Investasi penyimpanan bukti di luar komputer (`external custody anchoring`)** | Hash evidence juga dikirim atau disimpan di luar komputer utama. Misalnya pada komputer kedua, layanan penanda waktu resmi (`timestamping`), atau catatan fisik berkala. | Lebih kuat terhadap serangan pada satu komputer. Tetapi ada biaya, waktu pembangunan, dan prosedur baru. Migrasi produksi tidak boleh GO hanya karena opsi ini dipilih; sistem tambahan itu harus benar-benar dibuat dan terbukti. |
 
 **Rekomendasi agent, tidak mengikat:** pilih **A** untuk toko tunggal, asalkan signing key benar-benar offline dan akses fisik komputer dijaga. Pertimbangkan ulang **B** bila toko menjadi multi-cabang atau nilai barang/data naik besar.
 
 ## Isian owner D1
 
 - [ ] **A — Saya menerima residual risk single-host dengan syarat penjagaan ketat.**
-- [ ] **B — Saya meminta external custody anchoring sebelum production GO.**
+- [ ] **B — Saya meminta external custody anchoring sebelum produksi GO.**
 
 **Keputusan D1 (`A` atau `B`):** `________________`
 
@@ -101,7 +124,7 @@ Contoh isi: ruang terkunci, siapa memegang akun admin, lock screen, disk encrypt
 - [ ] Saya paham evidence hanya tamper-evident, bukan tamper-proof.
 - [ ] Saya paham key owner harus offline sesuai isian D3.
 - [ ] Saya paham akses fisik ke host harus dibatasi.
-- [ ] Saya paham window migration memerlukan saksi.
+- [ ] Saya paham window migrasi memerlukan saksi.
 
 ---
 
@@ -109,7 +132,7 @@ Contoh isi: ruang terkunci, siapa memegang akun admin, lock screen, disk encrypt
 
 ## Masalahnya dalam bahasa sederhana
 
-Rencana lama tidak bisa dipakai. Alat migrasi rusak jauh sebelum ukuran data toko asli. Tanda tangan owner tidak bisa membuat program yang crash menjadi selesai.
+Rencana lama tidak bisa dipakai. Alat migrasi rusak jauh sebelum ukuran data toko asli. Tanda tangan owner tidak bisa membuat program yang berhenti mendadak tetap berjalan sampai selesai.
 
 Satu-satunya jalur yang masih masuk akal adalah:
 
@@ -119,11 +142,13 @@ Satu-satunya jalur yang masih masuk akal adalah:
 4. latihan memakai salinan data toko asli;
 5. setelah latihan PASS, owner baru memutuskan GO atau NO-GO.
 
+Migrasi penuh atau chunked hanya menjadi cadangan bila suatu hari terbukti selesai dalam waktu yang owner terima. Saat ini bukti belum ada. Karena itu migrasi penuh bukan pilihan yang sah hari ini.
+
 ## Pilihan besar owner
 
 | Opsi | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
-| **A — Lanjutkan archive-cutoff + rehearsal** | Owner setuju program R2 dilanjutkan. Ini bukan GO produksi dan bukan izin implementasi umum. Detail izin tetap diatur pada D2a sampai D2d. | Pekerjaan persiapan dapat lanjut sesuai batas owner. Production tetap NO-GO sampai seluruh gate hijau. |
+| **A — Lanjutkan archive-cutoff + rehearsal** | Owner setuju program R2 dilanjutkan. Ini bukan GO produksi dan bukan izin implementasi umum. Detail izin tetap diatur pada D2a sampai D2d. | Pekerjaan persiapan dapat lanjut sesuai batas owner. Produksi tetap NO-GO sampai seluruh gate hijau. |
 | **B — Tetap NO-GO / tunda migrasi** | Owner tidak ingin melanjutkan migrasi sekarang. | Tidak ada migrasi. Toko tetap memakai sistem lama. Keputusan bisa dibuka lagi nanti, tetapi seluruh evidence harus diperiksa ulang bila program dilanjutkan. |
 
 **Rekomendasi agent, tidak mengikat:** pilih **A**, karena rencana monolitik sudah terbukti mustahil. Pilihan **B** aman, tetapi tidak menyelesaikan kebutuhan migrasi.
@@ -155,24 +180,28 @@ Pilihan lama **6 bulan, 13 bulan, atau 24 bulan** sudah tidak boleh dipakai. Bah
 
 | Opsi | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
-| **A — Setujui 14 hari kalender sebagai titik awal, plus measurement gate** | Desain awal memakai data 14 hari terakhir, ditambah semua data lama yang masih terbuka atau masih dibutuhkan. Contohnya piutang open/partial, master data, saldo awal barang, saldo akuntansi, dan dokumen lama yang masih dipakai. | Volume awal menjadi jauh lebih kecil. Tetapi ini **bukan** GO. Angka final harus diukur dari salinan data toko asli. Cutoff hanya boleh berubah lewat keputusan tertulis owner setelah measurement produksi dan rehearsal pasca-`EM6` membuktikan aman. |
-| **B — Tolak 14 hari sebagai titik awal** | Owner tidak setuju memakai 14 hari sebagai dasar desain awal. | Program tidak bisa mengunci titik awal cutoff. Owner harus menulis apa yang harus diukur atau diubah. Production tetap NO-GO. |
+| **A — Setujui 14 hari kalender sebagai titik awal, plus measurement gate** | Desain awal memakai data 14 hari terakhir, ditambah semua data lama yang masih terbuka atau masih dibutuhkan. Contohnya piutang yang belum lunas atau baru terbayar sebagian, data master seperti barang dan pelanggan, saldo awal barang, saldo akuntansi, dan dokumen lama yang masih dipakai. | Volume awal menjadi jauh lebih kecil. Tetapi ini **bukan** GO. Angka final harus diukur dari salinan data toko asli. Cutoff hanya boleh berubah lewat keputusan tertulis owner setelah measurement produksi dan rehearsal pasca-`EM6` membuktikan aman. |
+| **B — Tolak 14 hari sebagai titik awal** | Owner tidak setuju memakai 14 hari sebagai dasar desain awal. | Program tidak bisa mengunci titik awal cutoff. Owner harus menulis apa yang harus diukur atau diubah. Produksi tetap NO-GO. |
 
 ### Aturan measurement gate yang tidak boleh dilewati
 
 Measurement gate berarti angka harus diukur dulu, bukan ditebak. Pengukuran dilakukan pada salinan data toko asli. Yang diukur antara lain:
 
 - jumlah penjualan per hari dan per bulan;
-- jumlah movement, payment allocation, journal line, attachment, dan audit event;
-- umur dan jumlah piutang open/partial;
-- clearing lot yang belum selesai;
+- jumlah catatan barang masuk/keluar (`movement`);
+- jumlah rincian pembayaran piutang (`payment allocation`);
+- jumlah baris catatan akuntansi (`journal line`);
+- jumlah lampiran (`attachment`);
+- jumlah catatan kejadian sistem (`audit event`);
+- umur dan jumlah piutang yang belum lunas atau baru terbayar sebagian;
+- kelompok pembayaran yang belum selesai (`clearing lot`);
 - retur atau refund yang masih terbuka;
-- cash session dan opname session yang masih terbuka;
+- sesi kas dan sesi opname yang masih terbuka;
 - volume untuk 14 hari dan untuk ceiling alternatif maksimum 30 hari.
 
 **30 hari hanyalah batas atas alternatif yang boleh diuji.** 30 hari tidak otomatis dipilih. 30 hari hanya boleh dipilih nanti bila measurement produksi dan rehearsal setelah perbaikan `EM6` membuktikan aman.
 
-**Rekomendasi agent, tidak mengikat:** pilih **A**. Alasannya, 14 hari membuat data panas jauh lebih kecil. Kebutuhan laporan bulanan dan tahunan tetap harus dilayani lewat federated reporting pada D2b. Tiga belas bulan tetap penting untuk perbandingan laporan, bukan sebagai data yang harus berada di database operasional baru.
+**Rekomendasi agent, tidak mengikat:** pilih **A**. Alasannya, 14 hari membuat data yang masih dipakai untuk kerja harian jauh lebih kecil. Kebutuhan laporan bulanan dan tahunan tetap harus dilayani lewat federated reporting pada D2b. Tiga belas bulan tetap penting untuk perbandingan laporan, bukan sebagai data yang harus berada di database operasional baru.
 
 ### Isian owner D2a
 
@@ -206,8 +235,8 @@ Contoh: laporan satu tahun tidak boleh hanya membaca 14 hari data baru. Ia harus
 
 | Opsi | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
-| **A — Terima federated reporting sebagai syarat wajib** | Laporan lintas cutoff wajib menggabungkan data baru dan arsip lama dengan benar, memakai label sumber data. | Ada pekerjaan tambahan pada `WS-03e`. Production migration tidak boleh GO sebelum laporan lintas arsip terbukti benar pada rehearsal. Bila bridge belum siap, laporan lintas cutoff harus menolak dengan aman, bukan memberi angka yang kurang. |
-| **B — Tolak federated reporting** | Owner tidak menerima model laporan gabungan ini. | Archive-cutoff tidak boleh dipakai. Production migration tetap NO-GO kecuali ada jalur lain yang benar-benar terbukti. Saat ini jalur monolitik sudah terbukti mustahil. |
+| **A — Terima federated reporting sebagai syarat wajib** | Laporan lintas cutoff wajib menggabungkan data baru dan arsip lama dengan benar, memakai label sumber data. | Ada pekerjaan tambahan pada `WS-03e`. Migrasi produksi tidak boleh GO sebelum laporan lintas arsip terbukti benar pada rehearsal. Bila bridge belum siap, laporan lintas cutoff harus menolak dengan aman, bukan memberi angka yang kurang. |
+| **B — Tolak federated reporting** | Owner tidak menerima model laporan gabungan ini. | Archive-cutoff tidak boleh dipakai. Migrasi produksi tetap NO-GO kecuali ada jalur lain yang benar-benar terbukti. Saat ini jalur monolitik sudah terbukti mustahil. |
 
 Tidak ada opsi aman yang berbunyi “lanjutkan archive-cutoff tetapi abaikan laporan lintas arsip.” Program R2 secara default **tidak menerima** risiko laporan yang kurang atau salah.
 
@@ -234,7 +263,7 @@ Tidak ada opsi aman yang berbunyi “lanjutkan archive-cutoff tetapi abaikan lap
 - [ ] Saya paham laporan lintas cutoff harus menunjukkan sumber data.
 - [ ] Saya paham laporan tidak boleh diam-diam kurang.
 - [ ] Saya paham bila bridge belum siap, laporan harus fail-closed.
-- [ ] Saya paham production GO menunggu bukti laporan lintas arsip PASS.
+- [ ] Saya paham produksi GO menunggu bukti laporan lintas arsip PASS.
 
 **Paraf owner dan tanggal:** `________________`
 
@@ -255,7 +284,7 @@ Tanpa dua perbaikan ini, migrasi tetap **NO-GO**.
 
 | Opsi | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
-| **A — Beri izin unfreeze terbatas hanya untuk `WS-01` dan `WS-02`** | Owner mengizinkan perubahan kode hanya untuk dua blocker itu. Freeze tetap berlaku untuk semua pekerjaan lain. | Pekerjaan perbaikan dapat dimulai sesuai batas tertulis. Estimasi program adalah 8–13 engineer-days untuk `WS-01` dan 12–19 engineer-days untuk `WS-02`. Ini bukan janji tanggal kalender. Implementasi tetap serial. Tidak ada lane post-migration, fitur baru, atau refactor umum yang ikut terbuka. |
+| **A — Beri izin unfreeze terbatas hanya untuk `WS-01` dan `WS-02`** | Owner mengizinkan perubahan kode hanya untuk dua blocker itu. Freeze tetap berlaku untuk semua pekerjaan lain. | Pekerjaan perbaikan dapat dimulai sesuai batas tertulis. Estimasi program adalah 8–13 hari kerja teknisi untuk `WS-01` dan 12–19 hari kerja teknisi untuk `WS-02`. Ini bukan janji tanggal kalender. Implementasi tetap serial. Tidak ada pekerjaan setelah migrasi (`lane post-migration`), fitur baru, atau perubahan besar umum (`refactor`) yang ikut terbuka. |
 | **B — Tolak unfreeze** | Owner tidak memberi izin mengubah kode. | `WS-01` dan `WS-02` tidak bisa diperbaiki. Migrasi tetap NO-GO. |
 
 **Rekomendasi agent, tidak mengikat:** pilih **A**, tetapi tulis batas izin dengan sangat sempit. Izin hanya untuk `WS-01` dan `WS-02`. Jangan membuka freeze umum.
@@ -286,7 +315,7 @@ Bila memilih **A**, isi batas berikut:
 - [ ] Izin ini bukan untuk fitur baru.
 - [ ] Izin ini bukan untuk refactor umum.
 - [ ] Implementasi tetap serial sesuai `AGENTS.md`.
-- [ ] Owner-correction artifact pada `WS-01` tetap memerlukan approval dan hash provenance.
+- [ ] Berkas koreksi biaya dari owner (`owner-correction artifact`) tetap memerlukan persetujuan owner dan sidik digital asal-usul (`hash provenance`).
 - [ ] `npm run verify` harus hijau pada kandidat akhir.
 
 **Paraf owner dan tanggal:** `________________`
@@ -301,7 +330,7 @@ Tanggal migrasi tidak boleh dipilih sekarang. Tanggal hanya boleh dipilih setela
 
 Rehearsal harus menunjukkan:
 
-- berapa lama freeze atau closeout yang nyata;
+- berapa lama toko harus berhenti menerima transaksi selama penutupan akhir;
 - berapa memori dan disk yang dipakai;
 - apakah archive dan backup benar-benar bisa direstore;
 - apakah laporan lintas arsip benar;
@@ -338,7 +367,7 @@ Rehearsal harus menunjukkan:
 **Batas waktu toko tutup/freeze yang masih dapat diterima owner, bila sudah tahu:**
 `____________________________ menit`
 
-**Margin waktu minimum yang owner inginkan, bila sudah tahu:**
+**Waktu cadangan minimum yang owner inginkan, bila sudah tahu:**
 `____________________________ menit`
 
 **Paraf owner dan tanggal:** `________________`
@@ -349,27 +378,27 @@ Rehearsal harus menunjukkan:
 
 ## Masalahnya dalam bahasa sederhana
 
-Signing key adalah tanda tangan digital owner. Key ini menjaga evidence migration. Bila key hilang atau dicuri, evidence lama masih bisa diperiksa. Tetapi evidence baru tidak boleh dibuat dengan key itu sampai rotasi selesai.
+Signing key adalah tanda tangan digital owner. Key ini menjaga evidence migrasi. Bila key hilang atau dicuri, evidence lama masih bisa diperiksa. Tetapi evidence baru tidak boleh dibuat dengan key itu sampai rotasi selesai.
 
 ## Dua pola teknis yang ada
 
 | Pola | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
-| **A — `provision-signing-key`** | Aplikasi membuat signing key production. Private key tidak ditampilkan. Metadata key di host dilindungi DPAPI Windows current-user. Owner tetap menyimpan copy pada media offline dan hanya memasangnya sementara saat evidence dibuat. | Ini pola yang sudah tersambung ujung-ke-ujung pada sistem sekarang untuk backup protected dan evidence. Tetapi host tetap bagian dari risiko D1. Kontrol fisik host dan USB tetap wajib. |
-| **B — `register-signing-key` eksternal** | Owner membuat key di luar host dan hanya mendaftarkan public key. Private key tetap offline. | Lebih kuat untuk custody offline. Tetapi backup protected dapat fail-closed bila host tidak punya metadata signer yang dibutuhkan. Pola ini belum menjadi rencana production lengkap tanpa keputusan teknis tambahan dan bukti bahwa backup final tetap bisa dibuat. |
+| **A — `provision-signing-key`** | Aplikasi membuat signing key produksi. Private key tidak ditampilkan. Data kecil tentang key di host dilindungi fitur Windows untuk akun pengguna yang sedang dipakai (`DPAPI Windows current-user`). Owner tetap menyimpan salinan pada media offline dan hanya memasangnya sementara saat evidence dibuat. | Ini pola yang sudah tersambung dari awal sampai akhir pada sistem sekarang untuk backup terlindungi dan evidence. Tetapi host tetap bagian dari risiko D1. Kontrol fisik host dan USB tetap wajib. |
+| **B — `register-signing-key` eksternal** | Owner membuat key di luar host dan hanya mendaftarkan public key. Private key tetap offline. | Lebih kuat untuk custody offline. Tetapi backup terlindungi dapat fail-closed bila host tidak punya data signer yang dibutuhkan. Pola ini belum menjadi rencana produksi lengkap tanpa keputusan teknis tambahan dan bukti bahwa backup final tetap bisa dibuat. |
 
-**Rekomendasi agent, tidak mengikat:** untuk sistem sekarang, pilih **A** bila tujuannya menyelesaikan jalur backup dan evidence yang sudah ada. Terapkan custody sangat ketat: copy owner pada USB offline, pemegang utama owner, dan fingerprint dicek dari sumber independent. Pilih **B** hanya bila owner juga meminta lane teknis tambahan untuk membuktikan backup protected tetap berfungsi.
+**Rekomendasi agent, tidak mengikat:** untuk sistem sekarang, pilih **A** bila tujuannya menyelesaikan jalur backup dan evidence yang sudah ada. Terapkan custody sangat ketat: salinan owner pada USB offline, pemegang utama owner, dan fingerprint dicek dari sumber terpisah. Pilih **B** hanya bila owner juga meminta lane teknis tambahan untuk membuktikan backup terlindungi tetap berfungsi.
 
 ## Isian owner D3
 
 **Pola signing key yang dipilih (`A` atau `B`):** `________________`
 
-**Media penyimpanan key owner (`USB offline`, `paper backup`, atau cara sah lain):**
+**Media penyimpanan key owner (`USB offline`, cadangan kertas/`paper backup`, atau cara sah lain):**
 `____________________________________________________________________________`
 
 **Label media:** `____________________________________________`
 
-**Fingerprint public key active (64 hex, bukan rahasia):**
+**Fingerprint public key active (64 huruf/angka hex, bukan rahasia):**
 `____________________________________________________________________________`
 
 **Pemegang utama key:** `____________________________________________`
@@ -396,17 +425,17 @@ Signing key adalah tanda tangan digital owner. Key ini menjaga evidence migratio
 **Checklist wajib:**
 
 - [ ] Saya tidak menulis private key di formulir ini.
-- [ ] Copy key owner disimpan offline.
+- [ ] Salinan key owner disimpan offline.
 - [ ] Media key hanya dipasang sementara saat evidence dibuat.
-- [ ] Private key tidak ditinggalkan di host sebagai file plaintext.
-- [ ] Fingerprint dicek dari sumber independent, bukan dari chat atau artifact yang bisa diubah.
+- [ ] Private key tidak ditinggalkan di host sebagai file yang bisa dibaca langsung (`plaintext`).
+- [ ] Fingerprint dicek dari sumber terpisah, bukan dari chat atau artifact yang bisa diubah.
 - [ ] Bila key hilang atau dicurigai dicuri, evidence baru dengan key itu dihentikan dan prosedur rotasi diikuti.
 
 **Paraf owner dan tanggal:** `________________`
 
 ---
 
-# D4 — Reminder WhatsApp piutang
+# D4 — Pengingat WhatsApp piutang
 
 ## Masalahnya dalam bahasa sederhana
 
@@ -416,10 +445,10 @@ Sistem sekarang memakai tautan `wa.me`. Staf klik tombol, WhatsApp terbuka, pesa
 
 | Opsi | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
-| **A — Lanjut `wa.me` manual** | Staf mengirim satu per satu. | Gratis dan tidak butuh API. Cocok bila jumlah reminder masih sedikit. Tetapi butuh waktu staf. Pengiriman tidak otomatis. |
-| **B — Evaluasi Meta WhatsApp Business API** | Pesan bisa otomatis terjadwal setelah sistem dibangun dan disetujui. | Ada biaya per percakapan, setup berhari-hari, template harus disetujui Meta, pelanggan perlu izin untuk dihubungi, dan ada pemeliharaan kepatuhan. |
+| **A — Lanjut `wa.me` manual** | Staf mengirim satu per satu. | Gratis dan tidak butuh API. Cocok bila jumlah pengingat masih sedikit. Tetapi butuh waktu staf. Pengiriman tidak otomatis. |
+| **B — Evaluasi Meta WhatsApp Business API** | Pesan bisa otomatis terjadwal setelah sistem dibangun dan disetujui. | Ada biaya per percakapan, pemasangan berhari-hari, contoh pesan harus disetujui Meta, pelanggan perlu izin untuk dihubungi, dan aturan Meta harus terus dijaga. |
 
-**Rekomendasi agent, tidak mengikat:** pilih **A** dulu. Evaluasi **B** hanya bila volume reminder harian melebihi kemampuan klik manual yang wajar.
+**Rekomendasi agent, tidak mengikat:** pilih **A** dulu. Evaluasi **B** hanya bila jumlah pengingat harian melebihi kemampuan klik manual yang wajar.
 
 ## Isian owner D4
 
@@ -428,7 +457,7 @@ Sistem sekarang memakai tautan `wa.me`. Staf klik tombol, WhatsApp terbuka, pesa
 
 **Keputusan D4 (`A` atau `B`):** `________________`
 
-**Batas jumlah reminder manual per hari yang masih dapat diterima:** `________________`
+**Batas jumlah pengingat manual per hari yang masih dapat diterima:** `________________`
 
 **Tanggal evaluasi ulang, bila ada:** `________________`
 
@@ -458,9 +487,9 @@ Tetapi ada sisa risiko. Bila ada program JavaScript berbahaya dari asal aplikasi
 | Opsi | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
 | **A — Terima residual risk** | Fitur draft-recovery tetap dipakai dengan sisa risiko yang diketahui. | Lebih nyaman untuk kasir. Tetapi risiko browser berbahaya tetap ada. |
-| **B — Tolak fitur draft-recovery** | Owner tidak menerima risiko itu. | Fitur harus dinonaktifkan lewat lane implementasi terpisah sebelum production GO. Ini mengurangi risiko, tetapi mengurangi kenyamanan kasir dan menambah pekerjaan implementasi. |
+| **B — Tolak fitur draft-recovery** | Owner tidak menerima risiko itu. | Fitur harus dinonaktifkan lewat lane implementasi terpisah sebelum produksi GO. Ini mengurangi risiko, tetapi mengurangi kenyamanan kasir dan menambah pekerjaan implementasi. |
 
-**Rekomendasi agent, tidak mengikat:** pilih **A** untuk POS lokal, karena mitigasi yang ada sudah mengurangi pengintipan biasa, perubahan draft oleh pihak lain, dan data yang tertinggal setelah logout.
+**Rekomendasi agent, tidak mengikat:** pilih **A** untuk POS lokal, karena perlindungan yang ada sudah mengurangi pengintipan biasa, perubahan draft oleh pihak lain, dan data yang tertinggal setelah logout.
 
 ## Isian owner D5
 
@@ -474,18 +503,18 @@ Tetapi ada sisa risiko. Bila ada program JavaScript berbahaya dari asal aplikasi
 **Checklist wajib bila memilih A:**
 
 - [ ] Saya paham risiko tidak hilang seluruhnya.
-- [ ] Saya paham draft tidak boleh dianggap aman dari malware browser yang sudah berada di asal aplikasi yang sama.
+- [ ] Saya paham draft tidak boleh dianggap aman dari program jahat browser yang sudah berada di asal aplikasi yang sama.
 - [ ] Saya paham fitur ini bukan tempat menyimpan data rahasia jangka panjang.
 
 **Paraf owner dan tanggal:** `________________`
 
 ---
 
-# D6 — Rotasi USB, drill fisik, dan cleanup backup yang terputus
+# D6 — Rotasi USB, drill fisik, dan pembersihan backup yang terputus
 
 ## Masalahnya dalam bahasa sederhana
 
-Backup belum berjalan otomatis. Belum ada scheduler/daemon backup pada sistem sekarang. Karena itu jadwal manusia tetap penting.
+Backup belum berjalan otomatis. Belum ada program otomatis (`scheduler/daemon`) yang membuat backup sendiri pada sistem sekarang. Karena itu jadwal manusia tetap penting.
 
 Sebagian bukti juga tidak bisa dibuat hanya dengan software. Owner tetap harus membuktikan:
 
@@ -496,22 +525,22 @@ Sebagian bukti juga tidak bisa dibuat hanya dengan software. Owner tetap harus m
 
 Validasi software menemukan dua sisa masalah:
 
-1. **Orphan plaintext backup.** Bila proses backup terbunuh saat plaintext snapshot sedang membesar, file `.sqlite` besar bisa tertinggal tanpa catatan inventory/catalog/custody. File itu harus diperiksa, dikarantina, direkonsiliasi, atau dihapus lewat prosedur yang owner setujui.
-2. **Late-stage kill window belum terbukti.** Belum ada bukti apa yang terjadi bila proses terbunuh tepat setelah `.sig` muncul. Karena itu drill fisik dan prosedur incident tetap wajib.
+1. **File backup plaintext yang tertinggal (`orphan plaintext backup`).** Bila proses backup berhenti saat salinan database yang bisa dibaca langsung sedang membesar, file `.sqlite` besar bisa tertinggal tanpa catatan resmi tentang isi, daftar backup, dan siapa pemegangnya. File itu harus diperiksa, dikarantina, dicocokkan, atau dihapus lewat prosedur yang owner setujui.
+2. **Titik henti akhir yang belum terbukti (`late-stage kill window`).** Belum ada bukti apa yang terjadi bila proses berhenti tepat setelah file `.sig` muncul. Karena itu drill fisik dan prosedur keadaan darurat tetap wajib.
 
 ## Pilihan owner
 
 | Opsi | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
-| **A — Tetapkan jadwal dan penanggung jawab sekarang** | Owner mengisi rotasi USB, jadwal drill, saksi, dan penanggung jawab cleanup backup yang terputus. | Ada pekerjaan fisik dan waktu rutin. Tetapi ini wajib sebelum production migration. |
-| **B — Belum siap menetapkan jadwal/penanggung jawab** | Owner belum mengisi rencana fisik ini. | Production migration tetap NO-GO. |
+| **A — Tetapkan jadwal dan penanggung jawab sekarang** | Owner mengisi rotasi USB, jadwal drill, saksi, dan penanggung jawab pembersihan backup yang terputus. | Ada pekerjaan fisik dan waktu rutin. Tetapi ini wajib sebelum migrasi produksi. |
+| **B — Belum siap menetapkan jadwal/penanggung jawab** | Owner belum mengisi rencana fisik ini. | Migrasi produksi tetap NO-GO. |
 
 **Rekomendasi agent, tidak mengikat:** pilih **A**. Tanpa orang dan jadwal yang jelas, backup tidak bisa dianggap siap untuk migrasi.
 
 ## Isian owner D6
 
 - [ ] **A — Saya menetapkan jadwal dan penanggung jawab sekarang.**
-- [ ] **B — Saya belum siap; production tetap NO-GO.**
+- [ ] **B — Saya belum siap; produksi tetap NO-GO.**
 
 **Keputusan D6 (`A` atau `B`):** `________________`
 
@@ -525,7 +554,7 @@ Validasi software menemukan dua sisa masalah:
 
 **USB-B disimpan di:** `____________________________________________`
 
-**Backup custodian cadangan:** `____________________________________________`
+**Penanggung jawab cadangan backup:** `____________________________________________`
 
 **Jam rotasi harian setelah toko tutup:** `____________________________________________`
 
@@ -537,7 +566,7 @@ Validasi software menemukan dua sisa masalah:
 
 **Tanggal restore drill terakhir yang PASS:** `____________________________________________`
 
-**Tanggal power-loss hardware drill yang PASS:** `____________________________________________`
+**Tanggal latihan listrik padam pada mesin nyata (`power-loss hardware drill`) yang PASS:** `____________________________________________`
 
 **Mesin/label POS yang dipakai drill:** `____________________________________________`
 
@@ -547,28 +576,28 @@ Validasi software menemukan dua sisa masalah:
 
 **Saksi drill:** `____________________________________________`
 
-### Cleanup backup yang terputus
+### Pembersihan backup yang terputus
 
-**Penanggung jawab pemeriksaan orphan plaintext backup:**
+**Penanggung jawab pemeriksaan file backup plaintext yang tertinggal (`orphan plaintext backup`):**
 `____________________________________________________________________________`
 
-**Penanggung jawab karantina/rekonsiliasi/penghapusan orphan plaintext backup:**
+**Penanggung jawab karantina/pencocokan/penghapusan file backup plaintext yang tertinggal:**
 `____________________________________________________________________________`
 
-**Owner decision reference untuk cleanup/reconciliation:**
+**Nomor atau nama keputusan owner untuk pembersihan/pencocokan ini:**
 `____________________________________________________________________________`
 
-**Tanggal pemeriksaan/rekonsiliasi orphan terakhir:** `____________________________`
+**Tanggal pemeriksaan/pencocokan file tertinggal terakhir:** `____________________________`
 
 **Checklist wajib:**
 
 - [ ] USB-A dan USB-B tidak bermalam di lokasi yang sama.
-- [ ] Rotasi tambahan dilakukan sebelum migration window.
-- [ ] Restore drill fisik harus PASS sebelum production migration.
-- [ ] Power drill fisik harus PASS sebelum production migration.
-- [ ] Saya paham validasi software bukan pengganti drill UPS/genset pada mesin POS nyata.
-- [ ] Setelah backup interruption/crash, backup root tidak dianggap bersih sebelum orphan plaintext diperiksa, dikarantina, direkonsiliasi, atau dihapus lewat prosedur owner-approved dengan evidence tertulis.
-- [ ] Saya paham late-stage kill window belum terbukti, sehingga incident drill dan prosedur berhenti tetap wajib.
+- [ ] Rotasi tambahan dilakukan sebelum window migrasi.
+- [ ] Latihan restore fisik harus PASS sebelum migrasi produksi.
+- [ ] Latihan listrik padam fisik harus PASS sebelum migrasi produksi.
+- [ ] Saya paham validasi software bukan pengganti latihan UPS/genset pada mesin POS nyata.
+- [ ] Setelah backup terputus atau berhenti mendadak, folder backup tidak dianggap bersih sebelum file plaintext yang tertinggal diperiksa, dikarantina, dicocokkan, atau dihapus lewat prosedur yang owner setujui dengan evidence tertulis.
+- [ ] Saya paham titik henti akhir (`late-stage kill window`) belum terbukti, sehingga latihan keadaan darurat dan prosedur berhenti tetap wajib.
 
 **Paraf owner dan tanggal:** `________________`
 
@@ -580,16 +609,16 @@ Isi ringkasan ini setelah semua bagian selesai.
 
 | Keputusan | Isi singkat keputusan owner | Tanggal | Paraf |
 |---|---|---|---|
-| D1 — trust boundary | `____________________________` | `__________` | `______` |
+| D1 — batas kepercayaan satu komputer | `____________________________` | `__________` | `______` |
 | D2 — jalur migrasi | `____________________________` | `__________` | `______` |
 | D2a — panjang cutoff | `____________________________` | `__________` | `______` |
 | D2b — federated reporting | `____________________________` | `__________` | `______` |
 | D2c — unfreeze `WS-01`/`WS-02` | `____________________________` | `__________` | `______` |
 | D2d — target kalender | `____________________________` | `__________` | `______` |
-| D3 — signing key custody | `____________________________` | `__________` | `______` |
+| D3 — penjagaan signing key | `____________________________` | `__________` | `______` |
 | D4 — WhatsApp piutang | `____________________________` | `__________` | `______` |
 | D5 — draft POS | `____________________________` | `__________` | `______` |
-| D6 — USB/drill/cleanup | `____________________________` | `__________` | `______` |
+| D6 — USB/drill/pembersihan | `____________________________` | `__________` | `______` |
 
 # Pernyataan akhir owner
 
@@ -597,13 +626,13 @@ Saya menyatakan:
 
 1. Saya membaca fakta dasar dan seluruh keputusan di formulir ini.
 2. Saya memilih sendiri keputusan di atas.
-3. Saya paham production migration tetap **NO-GO** sampai semua syarat berikut selesai:
+3. Saya paham migrasi produksi tetap **NO-GO** sampai semua syarat berikut selesai:
    - semua keputusan owner lengkap tertulis;
    - `WS-01` lane-11 cost fix PASS;
    - `WS-02` `EM6` streaming PASS pada skala besar;
-   - archive-cutoff benar pada fixture dan measurement produksi;
+   - archive-cutoff benar pada data latihan buatan dan pada measurement produksi;
    - federated reporting benar atau program tetap NO-GO;
-   - rehearsal memakai salinan data toko asli PASS end-to-end;
+   - rehearsal memakai salinan data toko asli PASS dari awal sampai akhir;
    - rollback dan restore drill PASS;
    - runbook final archive-cutoff selesai;
    - `npm run verify` PASS pada kandidat akhir;

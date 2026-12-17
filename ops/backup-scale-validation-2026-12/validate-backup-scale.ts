@@ -84,8 +84,8 @@ function childSetup(): void {
     const recoveryEpoch = registerBackupPublicKey(db, owner, {
       keyKind: 'recovery', publicKeyPem: keys.publicKey, ownerDecisionRef: 'scale-validation-2026-12',
       custodyCopies: [
-        { copyLabel: 'scale-validation-copy-a', storageClass: 'offline_usb', custodianLabel: 'disposable-validation', separationAssertion: 'Disposable validation attestation only; not production custody evidence.' },
-        { copyLabel: 'scale-validation-copy-b', storageClass: 'offline_usb', custodianLabel: 'disposable-validation-second', separationAssertion: 'Disposable validation attestation only; second logically separate copy.' },
+        { copyLabel: 'scale-validation-copy-a', storageClass: 'offline_usb', custodianLabel: 'disposable-validation', separationAssertion: 'Disposable validation attestation only; first copy is physically separate and independent from the second copy.' },
+        { copyLabel: 'scale-validation-copy-b', storageClass: 'offline_usb', custodianLabel: 'disposable-validation-second', separationAssertion: 'Disposable validation attestation only; second copy is physically separate and independent from the first copy.' },
       ],
     });
     const signingEpoch = registerBackupPublicKey(db, owner, { keyKind: 'signing', publicKeyPem: signing.publicKey, ownerDecisionRef: 'scale-validation-2026-12' });

@@ -35,7 +35,7 @@ Konteks risiko tetap produksi nyata ±2,9 juta sales/10 tahun. Dokumen scaling t
 ### Fakta kode
 
 - `movements.created_at` hanya `TEXT NOT NULL DEFAULT (strftime(... 'now'))`; tidak ada CHECK ISO-8601, range, monotonicity, atau relasi ke insertion id (`src/db/schema.ts:102-115`). Pola yang sama ada pada `sale_documents.created_at` dan `payment_allocations.created_at` (`src/db/schema.ts:188-207`).
-- Production posting tidak mengisi `created_at`; semua cabang `insertMovement` mengandalkan default database (`src/posting.ts:289-338`). Akibatnya clock host menentukan timestamp bisnis. Credit posting juga mengambil `transactionDate` dari `new Date()` host (`src/payments.ts:725`).
+- Production posting tidak mengisi `created_at`; semua cabang `insertMovement` mengandalkan default database (`src/posting.ts:289-338`). Akibatnya clock host menentukan timestamp bisnis. Credit posting juga mengambil `transactionDate` dari `new Date()` host (`src/payments.ts:725`); journal inventory memakai `documentDate: today()` yang juga berasal dari `new Date()` host (`src/accounting/inventory-posting.ts:23-25`, `src/accounting/inventory-posting.ts:78-83`).
 - Trigger immutable hanya menolak `UPDATE`/`DELETE`, bukan insert timestamp anomali (`src/db/schema.ts:38-43`, `src/db/schema.ts:90-95`). Ini kontrol integritas yang baik, tetapi bukan boundary validation.
 - Desain meminta `T0`, predicate, row count, highwater IDs, dan hash masuk manifest (`docs/ops/archive-cutoff-migration-design-2026-12.md:92-95`), lalu memakai online pre-copy dari low watermark dan freeze delta closeout (`docs/ops/archive-cutoff-migration-design-2026-12.md:152-156`). Yang belum didefinisikan: apa yang terjadi pada row yang **secara fisik masuk setelah low watermark tetapi timestamp-nya dibackdate ke sebelum T0**, atau sebaliknya.
 
@@ -93,14 +93,14 @@ Probe memakai production posting functions, bukan direct SQL:
 2. `postAdjust` +10 @ 20.000;
 3. `postAdjust` -10.
 
-Output committed: `ops/adversarial-round21-2026-12/evidence.json:77-127`.
+Output committed: `ops/adversarial-round21-2026-12/evidence.json:77-142`.
 
 | State | qty | costed qty | cost sum | moving average |
 |---|---:|---:|---:|---:|
 | Sebelum pair adjustment | 10 | 10 | 80.000 | 8.000 |
 | Sesudah pair adjustment | 10 | 10 | 140.000 | 14.000 |
 
-Quantity delta nol, tetapi inventory value naik **60.000** dan moving-average cost naik **6.000** (`evidence.json:90-99`). Rows ketiga adjustment adalah row committed yang sah menurut posting API (`evidence.json:100-122`).
+Quantity delta nol, tetapi inventory value naik **60.000** dan moving-average cost naik **6.000** (`evidence.json:90-99`). Rows ketiga adjustment adalah row committed yang sah menurut posting API (`evidence.json:100-122`). Yang penting, reconciliation existing yang membandingkan movement valuation dengan journal balance (`src/accounting/read-models.ts:1061-1098`) tetap `matched`: movement valuation `14000000` minor, journal balance `14000000` minor, difference `0`, unexplained rows `0` (`evidence.json:127-141`). Jadi kontrol reconciliation yang ada tidak menangkap pola ini; ia hanya membuktikan journal dan movement sama-sama mencerminkan manipulasi.
 
 ### Mengapa ini berbahaya khusus untuk archive-cutoff
 
@@ -111,7 +111,7 @@ Baseline reconciliation hanya dapat membuktikan bahwa baseline **sama dengan sou
 - baseline derivation reconcile;
 - boundary manifest signature valid;
 
-namun opening inventory valuation/COGS masa depan tetap manipulated. Adjustment memang membuat journal/audit dan memerlukan permission plus note, jadi ini bukan invisible write. Titik temuannya adalah bahwa **cryptographic correctness tidak menggantikan forensic/owner review**. Hardening yang perlu ada sebelum baseline sign-off:
+namun opening inventory valuation/COGS masa depan tetap manipulated. Adjustment memang membuat journal/audit dan memerlukan permission plus note, jadi ini bukan invisible write dan bukan serangan cashier default; threat actor-nya adalah insider/operator yang memiliki atau dapat memperoleh `inventory.adjust.create`. Titik temuannya adalah bahwa **cryptographic correctness tidak menggantikan forensic/owner review**. Hardening yang perlu ada sebelum baseline sign-off:
 
 1. exception report untuk positive/negative adjustment pairs dalam N hari/sebelum freeze, revaluation spikes, dan qty-zero value-delta patterns;
 2. invariant over-costed/under-costed yang simetris, bukan hanya unvalued-stock guard;
@@ -125,7 +125,7 @@ namun opening inventory valuation/COGS masa depan tetap manipulated. Adjustment 
 
 Desain benar mengidentifikasi bahwa raw SQL union dilarang dan laporan crossing harus dua-leg deterministic dengan provenance (`docs/ops/archive-cutoff-migration-design-2026-12.md:130-144`). Program R2 juga menempatkan bridge sebagai implementation workstream masa depan (`docs/ops/pre-migration-program-r2-2026-12.md:293-305`).
 
-Namun probe static menemukan **nol** file `src` yang mengimplementasikan `sourceBoundary`, federated exact reporting, atau archive projection (`ops/adversarial-round21-2026-12/evidence.json:155-158`).
+Namun probe static menemukan **nol** file `src` yang mengimplementasikan `sourceBoundary`, federated exact reporting, atau archive projection (`ops/adversarial-round21-2026-12/evidence.json:166-169`).
 
 Read models saat ini bukan boundary-aware:
 
@@ -171,14 +171,15 @@ Kode lain membuktikan SQLite read-only memang tersedia dan sudah dipakai untuk a
 
 ### Evidence executable
 
-Probe membuat SQLite sealed candidate, membuka dengan `readOnly:true` sebagai control, lalu membuka file yang sama lewat production durable opener **tanpa logical write**. Output committed: `ops/adversarial-round21-2026-12/evidence.json:128-154`.
+Probe membandingkan tiga hal: control SQLite read-only, file rollback-journal, dan file yang sudah production-shaped WAL/checkpointed. Output committed: `ops/adversarial-round21-2026-12/evidence.json:143-165`.
 
 Hasil:
 
-- SQLite `{ readOnly: true }` menolak write dan hash file tidak berubah (`evidence.json:130-133`).
-- Production durable opener mengubah SHA-256 file dari `fe91...0954` menjadi `2c31...796c` dan membuat process-lock sidecar (`evidence.json:134-139`).
+- SQLite `{ readOnly: true }` menolak write dan hash file tidak berubah (`evidence.json:144-147`).
+- Pada rollback-journal candidate, production durable opener mengubah SHA-256 walau tidak ada logical write, karena konversi ke WAL sendiri adalah byte-level write; process-lock sidecar juga dibuat (`evidence.json:148-154`).
+- Pada production-shaped WAL candidate, no-op open memang tidak mengubah hash main file (`evidence.json:155-158`). Ini nuansa penting: klaim yang benar bukan “setiap open pasti mengubah main DB”. Klaim yang benar adalah opener **tidak menjanjikan read-only sama sekali**. Ia tetap membuat process-lock sidecar, dan logical write post-seal diterima; write itu mengubah hash (`evidence.json:155-164`).
 
-Artinya, jika future bridge memakai opener durable produksi untuk “membaca” archive, byte-level archive seal dapat rusak pada first open. File permission read-only OS saja belum cukup sebagai design specification karena SQLite WAL/journal/checkpoint semantics membutuhkan write access atau mode immutable/copy-on-read yang eksplisit.
+Artinya, enforcement saat ini bergantung pada prosedur operator/permission luar, bukan pada mode akses arsitektur. File permission read-only OS dapat membuat opener fail, tetapi desain belum mendefinisikan dedicated archive reader, immutable snapshot/copy-on-read, atau hash-before/after gate. Bila future bridge memakai opener durable produksi, archive tidak read-only secara kode.
 
 ### Required control
 
@@ -200,17 +201,17 @@ Artinya, jika future bridge memakai opener durable produksi untuk “membaca” 
 
 ### Evidence executable
 
-Probe menandatangani manifest yang secara eksplisit berisi klaim false (`baselineEquationReconciles:true` sementara `equationHolds:false`). Output committed: `ops/adversarial-round21-2026-12/evidence.json:159-173`.
+Probe menandatangani manifest yang secara eksplisit berisi klaim false (`baselineEquationReconciles:true` sementara `equationHolds:false`). Output committed: `ops/adversarial-round21-2026-12/evidence.json:170-184`.
 
-- Signature atas false semantic claim **valid** (`evidence.json:161`).
-- Signature yang sama atas payload yang diubah **invalid** (`evidence.json:162`).
+- Signature atas false semantic claim **valid** (`evidence.json:172`).
+- Signature yang sama atas payload yang diubah **invalid** (`evidence.json:173`).
 
 Ini membuktikan dua hal sekaligus:
 
 1. attacker tanpa private key tidak bisa mengubah covered bytes setelah signing;
 2. attacker yang mengontrol derivation input, signing oracle, operator invocation, atau approval process dapat menandatangani false semantics dan verification tetap PASS.
 
-Probe juga menunjukkan artifact hash manifest hanya menyimpan basename; dua path berbeda dengan basename/hash yang sama menghasilkan manifest identik (`evidence.json:164-172`). Implementasi memang memakai `basename(reference.path)` (`src/db/exact-money-trust-anchor.ts:47-55`). Ini bukan collision hash dan bukan signature bypass. Risikonya adalah provenance/context ambiguity bila artifact rehearsal dapat dipresentasikan sebagai artifact production dengan nama yang sama; mitigation harus ada di role/context fields dan artifact content, bukan mengandalkan path lokal.
+Probe juga menunjukkan artifact hash manifest hanya menyimpan basename; dua path berbeda dengan basename/hash yang sama menghasilkan manifest identik (`evidence.json:175-183`). Implementasi memang memakai `basename(reference.path)` (`src/db/exact-money-trust-anchor.ts:47-55`). Ini bukan collision hash dan bukan signature bypass. Risikonya adalah provenance/context ambiguity bila artifact rehearsal dapat dipresentasikan sebagai artifact production dengan nama yang sama; mitigation harus ada di role/context fields dan artifact content, bukan mengandalkan path lokal.
 
 ### Apa yang bisa dipalsukan tanpa detection
 

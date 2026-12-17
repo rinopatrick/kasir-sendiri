@@ -8,6 +8,7 @@ import { applyMigrations } from '../../src/db/schema.ts'
 import { openDurableKasirDatabase } from '../../src/db/durability.ts'
 import { exactMoneyArtifactHashManifest } from '../../src/db/exact-money-trust-anchor.ts'
 import { postAdjust, postPurchase } from '../../src/posting.ts'
+import { inventoryValuationReconciliation } from '../../src/accounting/read-models.ts'
 import { createEd25519Signer, ed25519PublicKeyFingerprint, verifyEd25519Payload } from '../../src/backup/signing.ts'
 import { postingActorContext } from '../../tests/helpers/posting-actor-context.ts'
 import { testActor } from '../../tests/helpers/posting-actor.ts'
@@ -153,6 +154,7 @@ function baselineForgeryProbe() {
   }, policy)
   const afterRows = movementRows(db)
   const after = costed(afterRows)
+  const reconciliation = inventoryValuationReconciliation(db, actorContext, { locationId: 1 })
   const result = {
     sequence: [
       'purchase 10 @ 8000 through production postPurchase',
@@ -169,6 +171,19 @@ function baselineForgeryProbe() {
       stockQtyEqualsCostedQtyAfter: qtySum(afterRows) === after.costedQty,
       oneSidedUnvaluedStockGuardWouldPass: !(qtySum(afterRows) - after.costedQty > 0),
     },
+    existingInventoryJournalReconciliation: {
+      status: reconciliation.status,
+      rows: reconciliation.rows.map((row) => ({
+        itemId: row.itemId,
+        locationId: row.locationId,
+        quantity: row.quantity,
+        movementValuationMinor: row.movementValuationMinor,
+        journalBalanceMinor: row.journalBalanceMinor,
+        differenceMinor: row.differenceMinor,
+        status: row.status,
+      })),
+      unexplainedRowCount: reconciliation.totals.unexplainedRowCount,
+    },
   }
   db.close()
   return result
@@ -176,32 +191,66 @@ function baselineForgeryProbe() {
 
 function archiveReadOnlyProbe() {
   const dir = mkdtempSync(path.join(tmpdir(), 'kasir-r21-archive-'))
-  const dbPath = path.join(dir, 'archive-candidate.sqlite')
-  const raw = new DatabaseSync(dbPath)
+
+  const rollbackPath = path.join(dir, 'rollback-archive-candidate.sqlite')
+  const raw = new DatabaseSync(rollbackPath)
   raw.exec('CREATE TABLE evidence(id INTEGER PRIMARY KEY, body TEXT NOT NULL)')
   raw.prepare('INSERT INTO evidence(body) VALUES (?)').run('sealed')
   raw.close()
-  const beforeHash = sha256File(dbPath)
+  const rollbackBeforeHash = sha256File(rollbackPath)
 
   let readOnlyWriteRejected = false
-  const readOnly = new DatabaseSync(dbPath, { readOnly: true })
+  const readOnly = new DatabaseSync(rollbackPath, { readOnly: true })
   try { readOnly.prepare('INSERT INTO evidence(body) VALUES (?)').run('mutation') } catch (error) { readOnlyWriteRejected = /readonly|read-only|attempt to write/i.test(String(error?.message ?? error)) }
   readOnly.close()
-  const afterReadOnlyHash = sha256File(dbPath)
+  const afterReadOnlyHash = sha256File(rollbackPath)
 
-  const handle = openDurableKasirDatabase(dbPath)
-  handle.close()
-  const afterDurableHash = sha256File(dbPath)
-  const sidecarPath = `${dbPath}.process-lock.sqlite`
+  const rollbackHandle = openDurableKasirDatabase(rollbackPath)
+  rollbackHandle.close()
+  const rollbackAfterDurableHash = sha256File(rollbackPath)
+  const rollbackSidecarPath = `${rollbackPath}.process-lock.sqlite`
+
+  const walPath = path.join(dir, 'production-shaped-wal-archive.sqlite')
+  const seedHandle = openDurableKasirDatabase(walPath)
+  seedHandle.db.exec('CREATE TABLE evidence(id INTEGER PRIMARY KEY, body TEXT NOT NULL)')
+  seedHandle.db.prepare('INSERT INTO evidence(body) VALUES (?)').run('sealed')
+  seedHandle.close()
+  const walSealedHash = sha256File(walPath)
+
+  const noopHandle = openDurableKasirDatabase(walPath)
+  noopHandle.close()
+  const walAfterNoopHash = sha256File(walPath)
+
+  const writableHandle = openDurableKasirDatabase(walPath)
+  let logicalWriteAccepted = false
+  try {
+    writableHandle.db.prepare('INSERT INTO evidence(body) VALUES (?)').run('post-seal mutation')
+    logicalWriteAccepted = true
+  } catch {
+    logicalWriteAccepted = false
+  }
+  writableHandle.close()
+  const walAfterWriteHash = sha256File(walPath)
+  const walSidecarPath = `${walPath}.process-lock.sqlite`
+
   const result = {
-    initialHash: beforeHash,
-    sqliteReadOnlyControl: { writeRejected: readOnlyWriteRejected, hashUnchanged: afterReadOnlyHash === beforeHash },
-    productionDurableOpenWithoutLogicalWrites: {
-      hashChanged: afterDurableHash !== beforeHash,
-      beforeHash,
-      afterHash: afterDurableHash,
-      processLockSidecarCreated: existsSync(sidecarPath),
-      walSidecarOrJournalArtifactsPresent: ['-wal', '-shm', '-journal'].map((suffix) => ({ suffix, present: existsSync(`${dbPath}${suffix}`) })),
+    sqliteReadOnlyControl: { writeRejected: readOnlyWriteRejected, hashUnchanged: afterReadOnlyHash === rollbackBeforeHash },
+    rollbackJournalCandidateWithoutLogicalWrites: {
+      beforeHash: rollbackBeforeHash,
+      afterHash: rollbackAfterDurableHash,
+      hashChanged: rollbackAfterDurableHash !== rollbackBeforeHash,
+      processLockSidecarCreated: existsSync(rollbackSidecarPath),
+      interpretation: 'converting a rollback-journal database to WAL is itself a byte-level write',
+    },
+    productionShapedWalCandidate: {
+      sealedHash: walSealedHash,
+      afterNoopOpenHash: walAfterNoopHash,
+      noopMainFileHashChanged: walAfterNoopHash !== walSealedHash,
+      logicalWriteAccepted,
+      afterLogicalWriteHash: walAfterWriteHash,
+      logicalWriteChangedHash: walAfterWriteHash !== walSealedHash,
+      processLockSidecarCreated: existsSync(walSidecarPath),
+      interpretation: 'an already-WAL archive may survive a no-op open byte-identically, but the production opener still creates a lock sidecar and exposes a writable handle',
     },
   }
   rmSync(dir, { recursive: true, force: true })

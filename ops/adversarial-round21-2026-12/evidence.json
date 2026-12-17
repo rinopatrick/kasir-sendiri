@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T11:38:03.882Z",
+  "generatedAt": "2026-12-17T12:06:11.619Z",
   "node": "v26.12.1",
   "platform": "win32",
   "probe": "adversarial-round21 archive-cutoff executable evidence",
@@ -103,53 +103,64 @@
         "type": "purchase",
         "qty": 10,
         "unitCost": 8000,
-        "createdAt": "2026-12-17T11:38:04.281Z"
+        "createdAt": "2026-12-17T12:06:11.864Z"
       },
       {
         "id": 2,
         "type": "adjust",
         "qty": 10,
         "unitCost": 20000,
-        "createdAt": "2026-12-17T11:38:04.301Z"
+        "createdAt": "2026-12-17T12:06:11.877Z"
       },
       {
         "id": 3,
         "type": "adjust",
         "qty": -10,
         "unitCost": 14000,
-        "createdAt": "2026-12-17T11:38:04.305Z"
+        "createdAt": "2026-12-17T12:06:11.883Z"
       }
     ],
     "invariantObserved": {
       "stockQtyEqualsCostedQtyAfter": true,
       "oneSidedUnvaluedStockGuardWouldPass": true
+    },
+    "existingInventoryJournalReconciliation": {
+      "status": "matched",
+      "rows": [
+        {
+          "itemId": 1,
+          "locationId": 1,
+          "quantity": "10",
+          "movementValuationMinor": "14000000",
+          "journalBalanceMinor": "14000000",
+          "differenceMinor": "0",
+          "status": "matched"
+        }
+      ],
+      "unexplainedRowCount": 0
     }
   },
   "archiveReadOnlyEnforcement": {
-    "initialHash": "fe91fd7ed928b036c6958c3e6c64ce45f1386c159225cc3e0b113cbf384d0954",
     "sqliteReadOnlyControl": {
       "writeRejected": true,
       "hashUnchanged": true
     },
-    "productionDurableOpenWithoutLogicalWrites": {
-      "hashChanged": true,
+    "rollbackJournalCandidateWithoutLogicalWrites": {
       "beforeHash": "fe91fd7ed928b036c6958c3e6c64ce45f1386c159225cc3e0b113cbf384d0954",
       "afterHash": "2c3181bc87ad32d7fd369ff0e8ff4023977ab4d0bf979c88fbdb4c94f1c4796c",
+      "hashChanged": true,
       "processLockSidecarCreated": true,
-      "walSidecarOrJournalArtifactsPresent": [
-        {
-          "suffix": "-wal",
-          "present": false
-        },
-        {
-          "suffix": "-shm",
-          "present": false
-        },
-        {
-          "suffix": "-journal",
-          "present": false
-        }
-      ]
+      "interpretation": "converting a rollback-journal database to WAL is itself a byte-level write"
+    },
+    "productionShapedWalCandidate": {
+      "sealedHash": "871ad353f79ad8f2b8a83677ab6afa5062449b4c1ea892e9fa952a5c9839e87c",
+      "afterNoopOpenHash": "871ad353f79ad8f2b8a83677ab6afa5062449b4c1ea892e9fa952a5c9839e87c",
+      "noopMainFileHashChanged": false,
+      "logicalWriteAccepted": true,
+      "afterLogicalWriteHash": "0baeafecd6ca11c11753fcd4c3dce18e9d377379d90536474d19797ec91d7f2d",
+      "logicalWriteChangedHash": true,
+      "processLockSidecarCreated": true,
+      "interpretation": "an already-WAL archive may survive a no-op open byte-identically, but the production opener still creates a lock sidecar and exposes a writable handle"
     }
   },
   "federatedReportSurface": {
@@ -157,7 +168,7 @@
     "implementationAbsent": true
   },
   "signedBoundaryManifest": {
-    "keyFingerprint": "1fbec5d82f9aa7a9c092ed6c38b665b7224fa8a57153a5405069e1428da6eaac",
+    "keyFingerprint": "a9d11798e57ead9dcdfb851307f5bdcfe71b8925e77a650692ea9c909e6e8073",
     "validSignatureOverFalseSemanticClaim": true,
     "tamperedSignatureStillValid": false,
     "interpretation": "Ed25519 detects byte tampering after signing, but it cannot know whether the signed selection/baseline claims are semantically true",

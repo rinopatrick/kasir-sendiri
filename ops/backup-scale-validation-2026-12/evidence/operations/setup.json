@@ -1,0 +1,19 @@
+{
+  "operation": "setup",
+  "startedAt": "2026-12-17T12:55:49.183Z",
+  "durationMs": 7821.2847,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": 88.9453,
+  "finalWorkingSetMiB": 88.9453,
+  "memorySamples": 7,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "recoveryEpochId": "bke_998f5e90-3fa0-4a89-9947-ccff8188c9fb",
+    "signingEpochId": "bke_424d2857-4936-44b6-aa2d-3ee7dab90ec4",
+    "catalogPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\catalog\\backup-catalog.jsonl",
+    "note": "keys are disposable validation keys in ignored runtime/, never committed"
+  },
+  "stdoutTail": "{\"op\":\"setup\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

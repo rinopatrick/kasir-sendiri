@@ -1,0 +1,29 @@
+{
+  "operation": "verify",
+  "startedAt": "2026-12-17T12:56:33.600Z",
+  "durationMs": 2423.9265,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": 1431.2031,
+  "finalWorkingSetMiB": 621.6523,
+  "memorySamples": 3,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+    "verification": {
+      "id": "bpv_6d0875b5-6688-46f1-8218-5660c17816c2",
+      "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+      "copyPackageId": null,
+      "verificationKind": "catalog_anchor",
+      "result": "pass",
+      "payloadHashMatch": true,
+      "manifestHashMatch": true,
+      "signatureValid": true,
+      "catalogAnchorValid": true,
+      "artifactScanResult": null,
+      "reason": null
+    }
+  },
+  "stdoutTail": "{\"op\":\"verify\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

@@ -1,0 +1,22 @@
+{
+  "operation": "integrity",
+  "startedAt": "2026-12-17T12:57:27.373Z",
+  "durationMs": 68282.2805,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": 90.8555,
+  "finalWorkingSetMiB": 90.8398,
+  "memorySamples": 15,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "restoredPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\restored.sqlite",
+    "integrityCheck": "ok",
+    "integrityMs": 60902.9716,
+    "foreignKeyRows": 0,
+    "foreignKeyMs": 6321.4897,
+    "saleCount": 500000,
+    "saleCountMs": 14.379
+  },
+  "stdoutTail": "{\"op\":\"integrity\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

@@ -1,0 +1,25 @@
+{
+  "operation": "manual-restore",
+  "startedAt": "2026-12-17T12:57:04.897Z",
+  "durationMs": 22470.5652,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": 5456.3672,
+  "finalWorkingSetMiB": 5456.3633,
+  "memorySamples": 19,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+    "packageBytes": 1407943657,
+    "plaintextBytes": 1407942656,
+    "plaintextSha256": "772744504a1c529036a9b668781faec530eadb961d872469d07045bf520312cb",
+    "envelopePlaintextSha256": "772744504a1c529036a9b668781faec530eadb961d872469d07045bf520312cb",
+    "restoredPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\restored.sqlite",
+    "readMs": 586.2035,
+    "decryptMs": 3764.8952,
+    "writeMs": 13489.8123,
+    "totalMs": 17840.911
+  },
+  "stdoutTail": "{\"op\":\"manual-restore\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

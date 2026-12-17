@@ -1,0 +1,357 @@
+{
+  "runId": "2026-12-17T12-55-46-700Z",
+  "startedAt": "2026-12-17T12:55:46.701Z",
+  "completedAt": "2026-12-17T13:00:09.594Z",
+  "scale": "500000",
+  "fixturePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\scale-capacity-2026-12\\fixtures\\scale-500000.sqlite",
+  "repoRoot": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690",
+  "status": "complete",
+  "operations": {
+    "prepare": {
+      "operation": "prepare",
+      "startedAt": "2026-12-17T12:55:46.704Z",
+      "durationMs": 2474.4946,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": 86.707,
+      "finalWorkingSetMiB": 86.707,
+      "memorySamples": 3,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "fixturePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\scale-capacity-2026-12\\fixtures\\scale-500000.sqlite",
+        "workingDbPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\working.sqlite",
+        "fixtureBytes": 1469530112,
+        "workingBytes": 1469530112,
+        "copyMs": 1781.8707,
+        "copyMechanism": "node:fs copyFileSync control measurement; not part of backup wall time"
+      },
+      "stdoutTail": "{\"op\":\"prepare\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    },
+    "setup": {
+      "operation": "setup",
+      "startedAt": "2026-12-17T12:55:49.183Z",
+      "durationMs": 7821.2847,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": 88.9453,
+      "finalWorkingSetMiB": 88.9453,
+      "memorySamples": 7,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "recoveryEpochId": "bke_998f5e90-3fa0-4a89-9947-ccff8188c9fb",
+        "signingEpochId": "bke_424d2857-4936-44b6-aa2d-3ee7dab90ec4",
+        "catalogPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\catalog\\backup-catalog.jsonl",
+        "note": "keys are disposable validation keys in ignored runtime/, never committed"
+      },
+      "stdoutTail": "{\"op\":\"setup\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    },
+    "create": {
+      "operation": "create",
+      "startedAt": "2026-12-17T12:55:57.009Z",
+      "durationMs": 36585.4084,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": 8146.0938,
+      "finalWorkingSetMiB": 3897.5,
+      "memorySamples": 41,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+        "id": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+        "installation_id": "c13960c5-951a-4362-9466-7e7fe2340d59",
+        "backup_sequence": 1,
+        "schema_version": 25,
+        "snapshot_path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\backup\\c13960c5-951a-4362-9466-7e7fe2340d59\\ba8b2f74-80d5-4f8d-b842-613d00a8427a.sqlite",
+        "snapshot_bytes": 1407942656,
+        "snapshot_sha256": "772744504a1c529036a9b668781faec530eadb961d872469d07045bf520312cb",
+        "manifest_path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\backup\\c13960c5-951a-4362-9466-7e7fe2340d59\\ba8b2f74-80d5-4f8d-b842-613d00a8427a.manifest.v2.json",
+        "payload_path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\backup\\c13960c5-951a-4362-9466-7e7fe2340d59\\ba8b2f74-80d5-4f8d-b842-613d00a8427a.ksbrpkg",
+        "payload_bytes": 1407943657,
+        "payload_sha256": "c9c384f4089775ef3bcf0b9364238574e5b579349a2c8d5c0667d2f58008e912",
+        "plaintext_bytes": 1407942656,
+        "plaintext_sha256": "772744504a1c529036a9b668781faec530eadb961d872469d07045bf520312cb",
+        "snapshotSha256": "772744504a1c529036a9b668781faec530eadb961d872469d07045bf520312cb"
+      },
+      "stdoutTail": "{\"op\":\"create\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    },
+    "verify": {
+      "operation": "verify",
+      "startedAt": "2026-12-17T12:56:33.600Z",
+      "durationMs": 2423.9265,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": 1431.2031,
+      "finalWorkingSetMiB": 621.6523,
+      "memorySamples": 3,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+        "verification": {
+          "id": "bpv_6d0875b5-6688-46f1-8218-5660c17816c2",
+          "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+          "copyPackageId": null,
+          "verificationKind": "catalog_anchor",
+          "result": "pass",
+          "payloadHashMatch": true,
+          "manifestHashMatch": true,
+          "signatureValid": true,
+          "catalogAnchorValid": true,
+          "artifactScanResult": null,
+          "reason": null
+        }
+      },
+      "stdoutTail": "{\"op\":\"verify\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    },
+    "copy-usb": {
+      "operation": "copy-usb",
+      "startedAt": "2026-12-17T12:56:36.032Z",
+      "durationMs": 24061.8399,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": 4112.7344,
+      "finalWorkingSetMiB": 2769.1406,
+      "memorySamples": 26,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "status": "pass",
+        "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+        "copyPackageDirectory": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\usb\\kasir-backups\\ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+        "receiptPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\usb\\kasir-backups\\ba8b2f74-80d5-4f8d-b842-613d00a8427a.rotation-receipt.json",
+        "copiedFiles": [
+          {
+            "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.ksbrpkg",
+            "bytes": 1407943657,
+            "sha256": "c9c384f4089775ef3bcf0b9364238574e5b579349a2c8d5c0667d2f58008e912"
+          },
+          {
+            "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.manifest.v2.json",
+            "bytes": 1112,
+            "sha256": "d81381026cc0807f6dd99cf75ae8f09ad3a55f1b4d3330fd36e87b160b98b917"
+          },
+          {
+            "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.sig",
+            "bytes": 88,
+            "sha256": "eaec085b2eabb8ee41c1a6dd12d1d8dfc4efaf349e114850c158f46738288c68"
+          }
+        ]
+      },
+      "stdoutTail": "{\"op\":\"copy-usb\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    },
+    "verify-usb-copy": {
+      "operation": "verify-usb-copy",
+      "startedAt": "2026-12-17T12:57:00.098Z",
+      "durationMs": 4793.2004,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": 2768.6641,
+      "finalWorkingSetMiB": 2768.6641,
+      "memorySamples": 5,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "status": "pass",
+        "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+        "manifestHashMatch": true,
+        "payloadHashMatch": true,
+        "signatureBytesMatch": true,
+        "unexpectedEntries": [],
+        "reasons": [],
+        "fileResults": [
+          {
+            "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.ksbrpkg",
+            "sha256": "c9c384f4089775ef3bcf0b9364238574e5b579349a2c8d5c0667d2f58008e912",
+            "bytes": 1407943657,
+            "actualSha256": "c9c384f4089775ef3bcf0b9364238574e5b579349a2c8d5c0667d2f58008e912",
+            "match": true
+          },
+          {
+            "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.manifest.v2.json",
+            "sha256": "d81381026cc0807f6dd99cf75ae8f09ad3a55f1b4d3330fd36e87b160b98b917",
+            "bytes": 1112,
+            "actualSha256": "d81381026cc0807f6dd99cf75ae8f09ad3a55f1b4d3330fd36e87b160b98b917",
+            "match": true
+          },
+          {
+            "fileName": "ba8b2f74-80d5-4f8d-b842-613d00a8427a.sig",
+            "sha256": "eaec085b2eabb8ee41c1a6dd12d1d8dfc4efaf349e114850c158f46738288c68",
+            "bytes": 88,
+            "actualSha256": "eaec085b2eabb8ee41c1a6dd12d1d8dfc4efaf349e114850c158f46738288c68",
+            "match": true
+          }
+        ]
+      },
+      "stdoutTail": "{\"op\":\"verify-usb-copy\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    },
+    "manual-restore": {
+      "operation": "manual-restore",
+      "startedAt": "2026-12-17T12:57:04.897Z",
+      "durationMs": 22470.5652,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": 5456.3672,
+      "finalWorkingSetMiB": 5456.3633,
+      "memorySamples": 19,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+        "packageBytes": 1407943657,
+        "plaintextBytes": 1407942656,
+        "plaintextSha256": "772744504a1c529036a9b668781faec530eadb961d872469d07045bf520312cb",
+        "envelopePlaintextSha256": "772744504a1c529036a9b668781faec530eadb961d872469d07045bf520312cb",
+        "restoredPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\restored.sqlite",
+        "readMs": 586.2035,
+        "decryptMs": 3764.8952,
+        "writeMs": 13489.8123,
+        "totalMs": 17840.911
+      },
+      "stdoutTail": "{\"op\":\"manual-restore\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    },
+    "integrity": {
+      "operation": "integrity",
+      "startedAt": "2026-12-17T12:57:27.373Z",
+      "durationMs": 68282.2805,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": 90.8555,
+      "finalWorkingSetMiB": 90.8398,
+      "memorySamples": 15,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "restoredPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\restored.sqlite",
+        "integrityCheck": "ok",
+        "integrityMs": 60902.9716,
+        "foreignKeyRows": 0,
+        "foreignKeyMs": 6321.4897,
+        "saleCount": 500000,
+        "saleCountMs": 14.379
+      },
+      "stdoutTail": "{\"op\":\"integrity\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    },
+    "official-drill": {
+      "operation": "official-drill",
+      "startedAt": "2026-12-17T12:58:35.677Z",
+      "durationMs": 91392.3774,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": 5464.5703,
+      "finalWorkingSetMiB": 847.8594,
+      "memorySamples": 99,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "drillRunId": "bdr_52221138-5d04-4c49-aba4-c3c7ae7ebde9",
+        "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+        "status": "pass",
+        "startedAt": "2026-12-17T12:58:36.364Z",
+        "completedAt": "2026-12-17T13:00:05.909Z",
+        "durationMs": 89538,
+        "authenticityResult": "pass",
+        "scratchRestoreResult": "pass",
+        "integrityCheckResult": "pass",
+        "semanticSmokeResult": "pass",
+        "artifactScanResult": "pass",
+        "continuityEnforcementResult": "pass",
+        "negativeTamperResult": "pass",
+        "productionActivationAttempted": false,
+        "productionDataTouched": false,
+        "manifestVersionProved": 2,
+        "packageFormatProved": true,
+        "encryptionProved": true,
+        "destinationIsolationProved": true,
+        "schemaCompatibilityResult": "pass",
+        "appCompatibilityResult": "pass",
+        "installationMatchResult": "pass",
+        "plaintextSha256Match": true,
+        "failureReason": null
+      },
+      "stdoutTail": "{\"op\":\"official-drill\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    },
+    "pid-lock-probe": {
+      "operation": "pid-lock-probe",
+      "startedAt": "2026-12-17T13:00:07.079Z",
+      "durationMs": 1505.0134,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": null,
+      "finalWorkingSetMiB": null,
+      "memorySamples": 0,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "preexistingLockPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\pid-lock-probe\\artifacts\\serial-integration-pid-probe-window.lock",
+        "processAliveAfterCatch": true,
+        "error": "exact-money operator entrypoint failed: database file is missing",
+        "lockStillExists": true,
+        "interpretation": "canonical exact-money operator lock acquisition fails closed by throwing before database access; no pid-file restore implementation or process.pid assignment/self-kill path was reached"
+      },
+      "stdoutTail": "{\"op\":\"pid-lock-probe\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    },
+    "static-scan": {
+      "operation": "static-scan",
+      "startedAt": "2026-12-17T13:00:08.588Z",
+      "durationMs": 1001.8162,
+      "exitCode": 0,
+      "signal": null,
+      "peakWorkingSetMiB": null,
+      "finalWorkingSetMiB": null,
+      "memorySamples": 0,
+      "memorySamplingIntervalMs": 125,
+      "output": {
+        "pidAssignmentOrSelfKillMatches": [
+          {
+            "file": "src/db/exact-money-operator-entrypoint.ts",
+            "line": 305,
+            "text": "writeJson(lockPath, { lockId, windowId: options.executionWindow.id, pid: process.pid, acquiredAt: iso(clock.now()) });"
+          },
+          {
+            "file": "src/db/exact-money-operator-entrypoint.ts",
+            "line": 438,
+            "text": "lockPath, processId: process.pid,"
+          },
+          {
+            "file": "scripts/ops/lib/backup-copy.ts",
+            "line": 216,
+            "text": "const stagingDirectory = join(rotationRoot, `.staging-${backup.backupId}-${process.pid}-${randomUUID()}`);"
+          }
+        ],
+        "scanPatterns": [
+          "/process\\.pid\\s*=/",
+          "/process\\.kill\\s*\\(\\s*process\\.pid/",
+          "/kill\\s*\\(\\s*process\\.pid/",
+          "/pidfile|pid_file|\\.pid\\b/i"
+        ],
+        "restoreLines": {
+          "protectedScratchWrite": "src/backup/restore-drill.ts:184-196",
+          "protectedScratchCleanup": "src/backup/restore-drill.ts:126",
+          "legacyScratchWrite": "src/backup/service.ts:299-343",
+          "legacyScratchCleanup": "src/backup/service.ts:342-344",
+          "exactLockWrite": "src/db/exact-money-operator-entrypoint.ts:428-431",
+          "exactLockArtifact": "src/db/exact-money-operator-entrypoint.ts:559-562",
+          "fullFileReads": [
+            "src/backup/service.ts:521-526",
+            "src/backup/protected-service.ts:980-982",
+            "scripts/ops/lib/backup-copy.ts:71-73",
+            "scripts/ops/lib/backup-copy.ts:164-172"
+          ]
+        }
+      },
+      "stdoutTail": "{\"op\":\"static-scan\",\"status\":\"ok\"}\n",
+      "stderrTail": ""
+    }
+  },
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1"
+  },
+  "artifacts": {
+    "runtimeRootIgnored": true,
+    "operationsRoot": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\evidence\\operations"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "operation": "pid-lock-probe",
+  "startedAt": "2026-12-17T13:03:32.951Z",
+  "durationMs": 854.461,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": null,
+  "finalWorkingSetMiB": null,
+  "memorySamples": 0,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "preexistingLockPath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\pid-lock-probe\\artifacts\\serial-integration-pid-probe-window.lock",
+    "processAliveAfterCatch": true,
+    "error": "exact-money operator entrypoint failed: serial integration lock already exists or cannot be acquired",
+    "lockStillExists": true,
+    "interpretation": "canonical exact-money operator lock acquisition fails closed by throwing before database access; no pid-file restore implementation or process.pid assignment/self-kill path was reached"
+  },
+  "stdoutTail": "{\"op\":\"pid-lock-probe\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

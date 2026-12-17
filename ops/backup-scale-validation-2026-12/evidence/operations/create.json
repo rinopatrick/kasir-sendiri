@@ -1,0 +1,30 @@
+{
+  "operation": "create",
+  "startedAt": "2026-12-17T12:55:57.009Z",
+  "durationMs": 36585.4084,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": 8146.0938,
+  "finalWorkingSetMiB": 3897.5,
+  "memorySamples": 41,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "backupId": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+    "id": "ba8b2f74-80d5-4f8d-b842-613d00a8427a",
+    "installation_id": "c13960c5-951a-4362-9466-7e7fe2340d59",
+    "backup_sequence": 1,
+    "schema_version": 25,
+    "snapshot_path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\backup\\c13960c5-951a-4362-9466-7e7fe2340d59\\ba8b2f74-80d5-4f8d-b842-613d00a8427a.sqlite",
+    "snapshot_bytes": 1407942656,
+    "snapshot_sha256": "772744504a1c529036a9b668781faec530eadb961d872469d07045bf520312cb",
+    "manifest_path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\backup\\c13960c5-951a-4362-9466-7e7fe2340d59\\ba8b2f74-80d5-4f8d-b842-613d00a8427a.manifest.v2.json",
+    "payload_path": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-backup-at-sc-debc64c57178e690\\ops\\backup-scale-validation-2026-12\\runtime\\backup\\c13960c5-951a-4362-9466-7e7fe2340d59\\ba8b2f74-80d5-4f8d-b842-613d00a8427a.ksbrpkg",
+    "payload_bytes": 1407943657,
+    "payload_sha256": "c9c384f4089775ef3bcf0b9364238574e5b579349a2c8d5c0667d2f58008e912",
+    "plaintext_bytes": 1407942656,
+    "plaintext_sha256": "772744504a1c529036a9b668781faec530eadb961d872469d07045bf520312cb",
+    "snapshotSha256": "772744504a1c529036a9b668781faec530eadb961d872469d07045bf520312cb"
+  },
+  "stdoutTail": "{\"op\":\"create\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

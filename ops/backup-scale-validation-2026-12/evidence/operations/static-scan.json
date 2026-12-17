@@ -1,0 +1,52 @@
+{
+  "operation": "static-scan",
+  "startedAt": "2026-12-17T13:00:08.588Z",
+  "durationMs": 1001.8162,
+  "exitCode": 0,
+  "signal": null,
+  "peakWorkingSetMiB": null,
+  "finalWorkingSetMiB": null,
+  "memorySamples": 0,
+  "memorySamplingIntervalMs": 125,
+  "output": {
+    "pidAssignmentOrSelfKillMatches": [
+      {
+        "file": "src/db/exact-money-operator-entrypoint.ts",
+        "line": 305,
+        "text": "writeJson(lockPath, { lockId, windowId: options.executionWindow.id, pid: process.pid, acquiredAt: iso(clock.now()) });"
+      },
+      {
+        "file": "src/db/exact-money-operator-entrypoint.ts",
+        "line": 438,
+        "text": "lockPath, processId: process.pid,"
+      },
+      {
+        "file": "scripts/ops/lib/backup-copy.ts",
+        "line": 216,
+        "text": "const stagingDirectory = join(rotationRoot, `.staging-${backup.backupId}-${process.pid}-${randomUUID()}`);"
+      }
+    ],
+    "scanPatterns": [
+      "/process\\.pid\\s*=/",
+      "/process\\.kill\\s*\\(\\s*process\\.pid/",
+      "/kill\\s*\\(\\s*process\\.pid/",
+      "/pidfile|pid_file|\\.pid\\b/i"
+    ],
+    "restoreLines": {
+      "protectedScratchWrite": "src/backup/restore-drill.ts:184-196",
+      "protectedScratchCleanup": "src/backup/restore-drill.ts:126",
+      "legacyScratchWrite": "src/backup/service.ts:299-343",
+      "legacyScratchCleanup": "src/backup/service.ts:342-344",
+      "exactLockWrite": "src/db/exact-money-operator-entrypoint.ts:428-431",
+      "exactLockArtifact": "src/db/exact-money-operator-entrypoint.ts:559-562",
+      "fullFileReads": [
+        "src/backup/service.ts:521-526",
+        "src/backup/protected-service.ts:980-982",
+        "scripts/ops/lib/backup-copy.ts:71-73",
+        "scripts/ops/lib/backup-copy.ts:164-172"
+      ]
+    }
+  },
+  "stdoutTail": "{\"op\":\"static-scan\",\"status\":\"ok\"}\n",
+  "stderrTail": ""
+}

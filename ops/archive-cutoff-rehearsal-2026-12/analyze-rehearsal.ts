@@ -258,8 +258,8 @@ function estimateToJson(fit: Estimate): Record<string, unknown> {
   return {
     targetMs: round4(fit.targetMs),
     targetMinutes: minutes(fit.targetMs),
-    ci95Ms: [round4(fit.ci95Ms[0]), round4(fit.ci95Ms[1])],
-    ci95Minutes: [minutes(fit.ci95Ms[0]), minutes(fit.ci95Ms[1])],
+    ci95Ms: [round4(Math.max(0, fit.ci95Ms[0])), round4(fit.ci95Ms[1])],
+    ci95Minutes: [minutes(Math.max(0, fit.ci95Ms[0])), minutes(fit.ci95Ms[1])],
     residualDf: round4(fit.residualDf),
     variance: round4(fit.variance),
   };
@@ -372,12 +372,12 @@ function estimateProductionScenario(runs: EvidenceRun[], sourceBytesProduction: 
     total: {
       targetMs: round4(combined.targetMs),
       targetMinutes: minutes(combined.targetMs),
-      ci95Ms: [round4(combined.ci95Ms[0]), round4(combined.ci95Ms[1])],
-      ci95Minutes: [minutes(combined.ci95Ms[0]), minutes(combined.ci95Ms[1])],
+      ci95Ms: [round4(Math.max(0, combined.ci95Ms[0])), round4(combined.ci95Ms[1])],
+      ci95Minutes: [minutes(Math.max(0, combined.ci95Ms[0])), minutes(combined.ci95Ms[1])],
       effectiveDf: round4(combined.effectiveDf),
-      conservativeFullyCorrelatedLowerMs: round4(combined.conservativeFullyCorrelatedLowerMs),
+      conservativeFullyCorrelatedLowerMs: round4(Math.max(0, combined.conservativeFullyCorrelatedLowerMs)),
       conservativeFullyCorrelatedUpperMs: round4(combined.conservativeFullyCorrelatedUpperMs),
-      conservativeFullyCorrelatedLowerMinutes: minutes(combined.conservativeFullyCorrelatedLowerMs),
+      conservativeFullyCorrelatedLowerMinutes: minutes(Math.max(0, combined.conservativeFullyCorrelatedLowerMs)),
       conservativeFullyCorrelatedUpperMinutes: minutes(combined.conservativeFullyCorrelatedUpperMs),
     },
   };
@@ -420,10 +420,13 @@ export function analyzeEvidence(evidenceDir: string): Record<string, unknown> {
     },
     fixtureVolumeSummary: volumeRows(runs),
     productionSourceBytesEstimate: {
-      ...estimateToJson(sourceBytesFit),
       bytes: Math.round(sourceBytesProduction),
       gibibytes: round4(sourceBytesProduction / (1024 ** 3)),
-      note: 'linear fixture-size projection only; production bytes/distribution are not measured',
+      ci95Bytes: [Math.round(Math.max(0, sourceBytesFit.ci95Ms[0])), Math.round(sourceBytesFit.ci95Ms[1])],
+      ci95Gibibytes: [round4(Math.max(0, sourceBytesFit.ci95Ms[0]) / (1024 ** 3)), round4(sourceBytesFit.ci95Ms[1] / (1024 ** 3))],
+      bytesPerSaleSlope: round4(sourceBytesFit.slope),
+      residualDf: sourceBytesFit.residualDf,
+      note: 'linear fixture-size projection only; production bytes/distribution are not measured; byte uncertainty is not propagated into stage intervals',
     },
     productionEstimateAssumptions: {
       targetProductionSales: TARGET_PRODUCTION_SALES,

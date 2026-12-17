@@ -1,7 +1,7 @@
 {
   "analysisFormatVersion": 1,
   "lane": "archive-cutoff-rehearsal-2026-12",
-  "generatedAt": "2026-12-17T13:28:09.097Z",
+  "generatedAt": "2026-12-17T13:30:18.514Z",
   "input": {
     "evidenceDir": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-archive-cuto-047ca2f92b6daf3c\\ops\\archive-cutoff-rehearsal-2026-12\\evidence",
     "passingRuns": 12,
@@ -109,21 +109,19 @@
     }
   ],
   "productionSourceBytesEstimate": {
-    "targetMs": 8704843776,
-    "targetMinutes": 145080.7296,
-    "ci95Ms": [
-      7113423550.7522,
-      10296264001.2478
-    ],
-    "ci95Minutes": [
-      118557.0592,
-      171604.4
-    ],
-    "residualDf": 1,
-    "variance": 15686933250310176,
     "bytes": 8704843776,
     "gibibytes": 8.107,
-    "note": "linear fixture-size projection only; production bytes/distribution are not measured"
+    "ci95Bytes": [
+      7113423551,
+      10296264001
+    ],
+    "ci95Gibibytes": [
+      6.6249,
+      9.5891
+    ],
+    "bytesPerSaleSlope": 3001.6703,
+    "residualDf": 1,
+    "note": "linear fixture-size projection only; production bytes/distribution are not measured; byte uncertainty is not propagated into stage intervals"
   },
   "productionEstimateAssumptions": {
     "targetProductionSales": 2900000,
@@ -184,11 +182,11 @@
           "targetMs": 48733.8421,
           "targetMinutes": 0.8122,
           "ci95Ms": [
-            -10266.2776,
+            0,
             107733.9619
           ],
           "ci95Minutes": [
-            -0.1711,
+            0,
             1.7956
           ],
           "residualDf": 10,
@@ -301,11 +299,11 @@
           "targetMs": 49027.8097,
           "targetMinutes": 0.8171,
           "ci95Ms": [
-            -6405.043,
+            0,
             104460.6624
           ],
           "ci95Minutes": [
-            -0.1068,
+            0,
             1.741
           ],
           "residualDf": 10,

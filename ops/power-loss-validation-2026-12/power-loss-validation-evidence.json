@@ -1,0 +1,620 @@
+{
+  "schemaVersion": 1,
+  "lane": "validate-power-loss-drill",
+  "generatedAt": "2026-12-17T01:20:31.889Z",
+  "repo": {
+    "branch": "x/validate-power-loss-drill",
+    "commit": "748586d6c42868c5ba478ea02358ccbc11a1ce26"
+  },
+  "environment": {
+    "platform": "win32",
+    "node": "v26.12.1",
+    "appVersion": "0.1.0",
+    "ownerMigrationAutomationRunbookSha256": "20907029d921b4caa6f7acfbca9073463b4de841dd86c3db89b05e3b570133af",
+    "productionMigrationRunbookSha256": "b8e5bd1b02d20b3ce905a68ee0926d900dafa82f42dc46ca4390ced15d218dd1",
+    "backupOperationsRunbookSha256": "c968a7df54c913d1eff1028f1c05f8da3e5c6c8dc00765f653e9467f781f1f54"
+  },
+  "disposableEnvironment": {
+    "productionDataTouched": false,
+    "productionActivationAttempted": false,
+    "temporaryWorkRootRemoved": true,
+    "credentialPolicy": "all validation users, device secrets, keys, databases, backup roots, and scratch roots are ephemeral and removed with the temporary workroot",
+    "boundary": "process termination drills validate SQLite/application recovery after crash-shaped power loss; they are not physical UPS or mains-power evidence"
+  },
+  "scenarios": {
+    "officialPowerLossPrepareVerify": {
+      "interpretation": "official prepare/verify procedure executed with external writer process termination substituted for physical mains removal; labels explicitly deny hardware attestation",
+      "prepare": {
+        "command": "cmd.exe /c scripts\\ops\\power-loss-drill.cmd --command prepare --work-dir <disposable-workroot>\\official-powerloss-workdir",
+        "exitCode": 0,
+        "signal": null,
+        "error": null,
+        "durationMs": 2753.855,
+        "stdoutTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\official-powerloss-prepare.stdout.txt",
+        "stderrTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\official-powerloss-prepare.stderr.txt"
+      },
+      "writerTermination": {
+        "method": "taskkill /PID /T /F",
+        "pid": 27916,
+        "taskkillExitCode": 0,
+        "stderrTail": "",
+        "terminatedAt": "2026-12-17T01:20:37.162Z"
+      },
+      "verify": {
+        "command": "cmd.exe /c scripts\\ops\\power-loss-drill.cmd --command verify --work-dir <disposable-workroot>\\official-powerloss-workdir --machine-label validation-process-kill-not-pos-hardware --ups-model NOT-A-PHYSICAL-UPS-SIMULATION --battery-age-months 0 --witness automated-validation-lane --power-pulled-at 2026-12-17T01:20:37.162Z --power-restored-at 2026-12-17T01:20:37.417Z --smoke-passed yes",
+        "exitCode": 0,
+        "signal": null,
+        "error": null,
+        "durationMs": 2712.028,
+        "stdoutTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\official-powerloss-verify-after-writer-kill.stdout.txt",
+        "stderrTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\official-powerloss-verify-after-writer-kill.stderr.txt"
+      },
+      "copiedArtifact": "ops\\power-loss-validation-2026-12\\official-power-loss-physical-evidence.process-kill-simulation.json",
+      "artifactReport": {
+        "overallStatus": "PASS",
+        "items": [
+          {
+            "id": "sqlite-recovery",
+            "label": "Recovery SQLite setelah power-loss",
+            "status": "PASS",
+            "detail": "integrity_check=ok; foreign_key_violations=0; journal=wal; synchronous=2"
+          },
+          {
+            "id": "committed-batch-atomicity",
+            "label": "Batch committed tetap utuh",
+            "status": "PASS",
+            "detail": "24 batch committed lengkap 5 rows dan exact_minor cocok"
+          },
+          {
+            "id": "partial-batch-rollback",
+            "label": "Batch in-flight rollback atomic",
+            "status": "PASS",
+            "detail": "partial_rows=0; partial_movements=0"
+          },
+          {
+            "id": "physical-evidence",
+            "label": "Evidence fisik owner/UPS",
+            "status": "PASS",
+            "detail": "attestation fisik lengkap; ini bukti owner, bukan simulasi software"
+          }
+        ],
+        "generatedAt": "2026-12-17T01:20:39.754Z"
+      },
+      "state": {
+        "formatVersion": 1,
+        "phase": "prepared",
+        "workDir": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-power-loss-validation-GWvZhc\\official-powerloss-workdir",
+        "dbPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-power-loss-validation-GWvZhc\\official-powerloss-workdir\\power-loss.sqlite",
+        "writerPid": 27916,
+        "readinessPath": "C:\\Users\\patri\\AppData\\Local\\Temp\\kasir-power-loss-validation-GWvZhc\\official-powerloss-workdir\\power-loss-writer-ready.json",
+        "preparedAt": "2026-12-17T01:20:34.989Z"
+      }
+    },
+    "canonicalSoftwarePowerLossDrill": {
+      "interpretation": "canonical software power-loss drill from migration runbook; includes write-burst process kill plus six externally killed EM-10 migration checkpoints",
+      "command": {
+        "command": "C:\\Program Files\\nodejs\\node.exe scripts/drill/run-drills.ts --drill power-loss --work-dir <disposable-workroot>\\run-drills-power-loss --artifact C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-power-loss-d-fd3c0aea2b710224\\ops\\power-loss-validation-2026-12\\software-power-loss-drill.evidence.json",
+        "exitCode": 0,
+        "signal": null,
+        "error": null,
+        "durationMs": 25360.382,
+        "stdoutTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\software-drill-run-drills-power-loss.stdout.txt",
+        "stderrTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\software-drill-run-drills-power-loss.stderr.txt"
+      },
+      "artifactPath": "ops\\power-loss-validation-2026-12\\software-power-loss-drill.evidence.json",
+      "status": "pass",
+      "productionActivationAttempted": false,
+      "productionDataTouched": false,
+      "writeBurst": {
+        "committedBatchesBeforeKill": 24,
+        "rowsPerCommittedBatch": 5,
+        "inFlightBatch": 25,
+        "partialBatchVisibleAfterRecovery": false
+      },
+      "recovery": {
+        "processLockReacquired": true,
+        "journalMode": "wal",
+        "synchronous": 2,
+        "walPresentAfterKill": true,
+        "walBytesAfterKill": 964112,
+        "integrityCheck": "ok",
+        "foreignKeyViolations": 0,
+        "allCommittedBatchesComplete": true,
+        "exactMinorTotalsConsistent": true,
+        "stockProjectionConsistent": true,
+        "stockProjectionRows": [
+          {
+            "item_id": 1,
+            "location_id": 1,
+            "qty": 360,
+            "movement_highwater_id": 120
+          }
+        ],
+        "stockRecomputedRows": [
+          {
+            "item_id": 1,
+            "location_id": 1,
+            "qty": 360,
+            "movement_highwater_id": 120
+          }
+        ],
+        "batchGroups": [
+          {
+            "batchId": 1,
+            "rows": 5,
+            "exactMinorSum": 5015
+          },
+          {
+            "batchId": 2,
+            "rows": 5,
+            "exactMinorSum": 10015
+          },
+          {
+            "batchId": 3,
+            "rows": 5,
+            "exactMinorSum": 15015
+          },
+          {
+            "batchId": 4,
+            "rows": 5,
+            "exactMinorSum": 20015
+          },
+          {
+            "batchId": 5,
+            "rows": 5,
+            "exactMinorSum": 25015
+          },
+          {
+            "batchId": 6,
+            "rows": 5,
+            "exactMinorSum": 30015
+          },
+          {
+            "batchId": 7,
+            "rows": 5,
+            "exactMinorSum": 35015
+          },
+          {
+            "batchId": 8,
+            "rows": 5,
+            "exactMinorSum": 40015
+          },
+          {
+            "batchId": 9,
+            "rows": 5,
+            "exactMinorSum": 45015
+          },
+          {
+            "batchId": 10,
+            "rows": 5,
+            "exactMinorSum": 50015
+          },
+          {
+            "batchId": 11,
+            "rows": 5,
+            "exactMinorSum": 55015
+          },
+          {
+            "batchId": 12,
+            "rows": 5,
+            "exactMinorSum": 60015
+          },
+          {
+            "batchId": 13,
+            "rows": 5,
+            "exactMinorSum": 65015
+          },
+          {
+            "batchId": 14,
+            "rows": 5,
+            "exactMinorSum": 70015
+          },
+          {
+            "batchId": 15,
+            "rows": 5,
+            "exactMinorSum": 75015
+          },
+          {
+            "batchId": 16,
+            "rows": 5,
+            "exactMinorSum": 80015
+          },
+          {
+            "batchId": 17,
+            "rows": 5,
+            "exactMinorSum": 85015
+          },
+          {
+            "batchId": 18,
+            "rows": 5,
+            "exactMinorSum": 90015
+          },
+          {
+            "batchId": 19,
+            "rows": 5,
+            "exactMinorSum": 95015
+          },
+          {
+            "batchId": 20,
+            "rows": 5,
+            "exactMinorSum": 100015
+          },
+          {
+            "batchId": 21,
+            "rows": 5,
+            "exactMinorSum": 105015
+          },
+          {
+            "batchId": 22,
+            "rows": 5,
+            "exactMinorSum": 110015
+          },
+          {
+            "batchId": 23,
+            "rows": 5,
+            "exactMinorSum": 115015
+          },
+          {
+            "batchId": 24,
+            "rows": 5,
+            "exactMinorSum": 120015
+          }
+        ]
+      },
+      "manualPhysicalBoundary": [
+        {
+          "id": "ups-pull-plug",
+          "automationStatus": "manual_required_not_simulated",
+          "reason": "Physical UPS/power-loss behavior depends on owner hardware, mains power, battery state, and device firmware; software must not fake that evidence.",
+          "ownerSteps": [
+            "Use the real POS machine and production-copy backup media in a maintenance window.",
+            "Start a controlled write burst, physically pull mains power at the UPS input, restore power, and boot.",
+            "Record time, machine, UPS model, battery age, witness, integrity_check, WAL recovery observations, and application smoke-test result.",
+            "Attach signed owner evidence to the drill record before claiming physical power-loss readiness."
+          ]
+        }
+      ],
+      "em10RetirementCrash": {
+        "status": "pass",
+        "partialStateCount": 0,
+        "wrongOutcomeCount": 0,
+        "preOrPostStateOnly": true,
+        "forcedTerminationAllExternal": true,
+        "checkpointOutcomes": [
+          {
+            "checkpoint": "after-legacy-drop",
+            "expectedOutcome": "pre-retirement",
+            "outcome": "pre-retirement",
+            "markerReached": true,
+            "childProcessDeath": true,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "exactRowsPreserved": true
+          },
+          {
+            "checkpoint": "during-copy-back",
+            "expectedOutcome": "pre-retirement",
+            "outcome": "pre-retirement",
+            "markerReached": true,
+            "childProcessDeath": true,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "exactRowsPreserved": true
+          },
+          {
+            "checkpoint": "before-report-insert",
+            "expectedOutcome": "pre-retirement",
+            "outcome": "pre-retirement",
+            "markerReached": true,
+            "childProcessDeath": true,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "exactRowsPreserved": true
+          },
+          {
+            "checkpoint": "after-report-insert",
+            "expectedOutcome": "pre-retirement",
+            "outcome": "pre-retirement",
+            "markerReached": true,
+            "childProcessDeath": true,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "exactRowsPreserved": true
+          },
+          {
+            "checkpoint": "before-commit",
+            "expectedOutcome": "pre-retirement",
+            "outcome": "pre-retirement",
+            "markerReached": true,
+            "childProcessDeath": true,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "exactRowsPreserved": true
+          },
+          {
+            "checkpoint": "after-commit",
+            "expectedOutcome": "post-retirement",
+            "outcome": "post-retirement",
+            "markerReached": true,
+            "childProcessDeath": true,
+            "integrityCheck": "ok",
+            "foreignKeyViolations": 0,
+            "exactRowsPreserved": true
+          }
+        ]
+      }
+    },
+    "midBackupSnapshotProcessKill": {
+      "paddingBytes": 134217728,
+      "trigger": {
+        "phase": "sqlite snapshot VACUUM/write growth",
+        "triggerDescription": "kill after generated plaintext snapshot file exceeds 8 MiB and before backup creation can complete",
+        "retryAfterKill": true,
+        "observedFile": {
+          "path": "80bdcdb0-cf50-476f-8a0e-a3e0343a8911\\3a739953-119a-46cc-b67a-6ee661c03ec7.sqlite",
+          "bytes": 10674176
+        }
+      },
+      "outcomeClass": "interrupted-before-backup-evidence-commit",
+      "cliArgsShape": "node src/backup/cli.ts create --db <disposable-db> --username owner --backup-root <disposable-backup-root>",
+      "durationToTerminationMs": 8284.483,
+      "termination": {
+        "method": "taskkill /PID /T /F",
+        "pid": 23004,
+        "attempted": true,
+        "exit": {
+          "code": 1,
+          "signal": null
+        },
+        "scope": "midbackup-snapshot"
+      },
+      "interruptedStdoutTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\midbackup-snapshot-create-interrupted.stdout.txt",
+      "interruptedStderrTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\midbackup-snapshot-create-interrupted.stderr.txt",
+      "filesAfterKill": [
+        {
+          "path": "80bdcdb0-cf50-476f-8a0e-a3e0343a8911\\3a739953-119a-46cc-b67a-6ee661c03ec7.sqlite",
+          "bytes": 136114176
+        }
+      ],
+      "countsAfterKill": {
+        "backupInventoryRows": 0,
+        "payloadProtectionRows": 0,
+        "catalogAnchorMirrorRows": 0,
+        "custodyEventRows": 0,
+        "backupCreateAuditRows": 0,
+        "integrityCheck": "ok",
+        "foreignKeyViolations": 0,
+        "journalMode": "wal",
+        "synchronous": 2
+      },
+      "plaintextSnapshotOrphans": [
+        {
+          "path": "80bdcdb0-cf50-476f-8a0e-a3e0343a8911\\3a739953-119a-46cc-b67a-6ee661c03ec7.sqlite",
+          "bytes": 136114176
+        }
+      ],
+      "encryptedPackageParts": [],
+      "manifestParts": [],
+      "signatureParts": [],
+      "retryCreateAfterKill": {
+        "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts create --db <disposable-workroot>\\midbackup-snapshot\\data\\kasir-sendiri.sqlite --username owner --backup-root <disposable-workroot>\\midbackup-snapshot\\backup",
+        "exitCode": 0,
+        "signal": null,
+        "error": null,
+        "durationMs": 4274.189,
+        "stdoutTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\midbackup-snapshot-create-after-recovery.stdout.txt",
+        "stderrTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\midbackup-snapshot-create-after-recovery.stderr.txt",
+        "parsedBackupId": "4bcadb1f-94bd-4fbe-849b-b1305fa839a2",
+        "parsedOperationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      },
+      "finalFiles": [
+        {
+          "path": "80bdcdb0-cf50-476f-8a0e-a3e0343a8911\\3a739953-119a-46cc-b67a-6ee661c03ec7.sqlite",
+          "bytes": 136114176
+        },
+        {
+          "path": "80bdcdb0-cf50-476f-8a0e-a3e0343a8911\\4bcadb1f-94bd-4fbe-849b-b1305fa839a2.ksbrpkg",
+          "bytes": 136115176
+        },
+        {
+          "path": "80bdcdb0-cf50-476f-8a0e-a3e0343a8911\\4bcadb1f-94bd-4fbe-849b-b1305fa839a2.manifest.v2.json",
+          "bytes": 1110
+        },
+        {
+          "path": "80bdcdb0-cf50-476f-8a0e-a3e0343a8911\\4bcadb1f-94bd-4fbe-849b-b1305fa839a2.sig",
+          "bytes": 88
+        },
+        {
+          "path": "80bdcdb0-cf50-476f-8a0e-a3e0343a8911\\4bcadb1f-94bd-4fbe-849b-b1305fa839a2.sqlite",
+          "bytes": 136114176
+        }
+      ]
+    },
+    "midBackupSignatureStageProcessKill": {
+      "paddingBytes": 25165824,
+      "trigger": {
+        "phase": "signed package artifact stage",
+        "triggerDescription": "kill as soon as the generated .sig file is visible; this races the subsequent catalog/evidence commit deliberately",
+        "retryAfterKill": true,
+        "observedFile": {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.sig",
+          "bytes": 88
+        }
+      },
+      "outcomeClass": "watcher-too-late-backup-create-completed-before-kill",
+      "cliArgsShape": "node src/backup/cli.ts create --db <disposable-db> --username owner --backup-root <disposable-backup-root>",
+      "durationToTerminationMs": 8249.026,
+      "termination": {
+        "method": "taskkill /PID /T /F",
+        "pid": 88424,
+        "attempted": true,
+        "exit": {
+          "code": 0,
+          "signal": null
+        },
+        "scope": "midbackup-signature-stage"
+      },
+      "interruptedStdoutTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\midbackup-signature-stage-create-interrupted.stdout.txt",
+      "interruptedStderrTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\midbackup-signature-stage-create-interrupted.stderr.txt",
+      "filesAfterKill": [
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.ksbrpkg",
+          "bytes": 26956775
+        },
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.manifest.v2.json",
+          "bytes": 1108
+        },
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.sig",
+          "bytes": 88
+        },
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.sqlite",
+          "bytes": 26955776
+        }
+      ],
+      "countsAfterKill": {
+        "backupInventoryRows": 1,
+        "payloadProtectionRows": 1,
+        "catalogAnchorMirrorRows": 1,
+        "custodyEventRows": 1,
+        "backupCreateAuditRows": 1,
+        "integrityCheck": "ok",
+        "foreignKeyViolations": 0,
+        "journalMode": "wal",
+        "synchronous": 2
+      },
+      "plaintextSnapshotOrphans": [
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.sqlite",
+          "bytes": 26955776
+        }
+      ],
+      "encryptedPackageParts": [
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.ksbrpkg",
+          "bytes": 26956775
+        }
+      ],
+      "manifestParts": [
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.manifest.v2.json",
+          "bytes": 1108
+        }
+      ],
+      "signatureParts": [
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.sig",
+          "bytes": 88
+        }
+      ],
+      "retryCreateAfterKill": {
+        "command": "C:\\Program Files\\nodejs\\node.exe src/backup/cli.ts create --db <disposable-workroot>\\midbackup-signature-stage\\data\\kasir-sendiri.sqlite --username owner --backup-root <disposable-workroot>\\midbackup-signature-stage\\backup",
+        "exitCode": 0,
+        "signal": null,
+        "error": null,
+        "durationMs": 3509.697,
+        "stdoutTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\midbackup-signature-stage-create-after-recovery.stdout.txt",
+        "stderrTranscript": "ops\\power-loss-validation-2026-12\\transcripts\\midbackup-signature-stage-create-after-recovery.stderr.txt",
+        "parsedBackupId": "c2965bcf-f432-4107-a3cb-2ade4b91fa12",
+        "parsedOperationalStatus": {
+          "posture": "fail_closed_local_only",
+          "productionRestoreActive": false,
+          "plaintextExportOffDeviceActive": false,
+          "networkBackupActive": false,
+          "catalogTrustPosture": "owner_attested_not_technically_enforced",
+          "openOwnerGates": [
+            "G1",
+            "G2",
+            "G4",
+            "G5",
+            "G6",
+            "G8",
+            "G13",
+            "G16",
+            "G18"
+          ]
+        }
+      },
+      "finalFiles": [
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.ksbrpkg",
+          "bytes": 26956775
+        },
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.manifest.v2.json",
+          "bytes": 1108
+        },
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.sig",
+          "bytes": 88
+        },
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\33d425f0-2008-4159-b44e-017e20cbc647.sqlite",
+          "bytes": 26955776
+        },
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\c2965bcf-f432-4107-a3cb-2ade4b91fa12.ksbrpkg",
+          "bytes": 26956775
+        },
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\c2965bcf-f432-4107-a3cb-2ade4b91fa12.manifest.v2.json",
+          "bytes": 1108
+        },
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\c2965bcf-f432-4107-a3cb-2ade4b91fa12.sig",
+          "bytes": 88
+        },
+        {
+          "path": "585f69f2-1af8-4a64-bb51-aa88b957cc4b\\c2965bcf-f432-4107-a3cb-2ade4b91fa12.sqlite",
+          "bytes": 26955776
+        }
+      ]
+    }
+  },
+  "deviations": [
+    {
+      "id": "BACKUP-INTERRUPT-ORPHAN-PLAINTEXT-SNAPSHOT",
+      "severity": "medium",
+      "detail": "true mid-backup process kill left an unreferenced plaintext .sqlite snapshot in backupRoot; control plane correctly contained no success evidence, but backup operations documentation has no orphan inspection/reconciliation procedure for this leftover"
+    },
+    {
+      "id": "BACKUP-LATE-STAGE-KILL-WINDOW-NOT-PROVEN",
+      "severity": "info",
+      "detail": "the .sig watcher lost the race: backup create exited 0 before taskkill, so post-signature/catalog interruption is a timing control only and remains unproven in this lane"
+    },
+    {
+      "id": "PHYSICAL-POWER-BOUNDARY-NOT-VALIDATED",
+      "severity": "info",
+      "detail": "all kill drills are crash-shaped process termination in disposable fixtures; they do not satisfy the physical UPS/mains hardware attestation required by the runbooks"
+    }
+  ],
+  "status": "pass-with-documented-deviations",
+  "assertions": {
+    "officialPrepareVerifyPassedOnProcessKillSubstitution": true,
+    "canonicalSoftwareDrillPassed": true,
+    "migrationCrashMatrixPreOrPostOnly": true,
+    "midBackupControlPlaneIntact": true,
+    "midBackupNoFalseSuccessEvidenceInSnapshotKill": true,
+    "backupCreateRetryAfterKillPass": true
+  },
+  "wallClockMs": 56577
+}

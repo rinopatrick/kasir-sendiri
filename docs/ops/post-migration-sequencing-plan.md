@@ -1,0 +1,332 @@
+# Post-Migration Sequencing Plan — exact-money dan hardening operasional
+
+Tanggal validasi: 2026-12-17 UTC  
+HEAD validasi: `8b3e52c2cdb80a75fe4bf5672e576d0363ed9afb`  
+Sifat dokumen: master execution plan read-only/planning. Dokumen ini tidak mengubah implementation surface dan tidak mengeksekusi lane.
+
+## 1. Keputusan sequencing utama
+
+1. **Lane 11 adalah out-of-order blocker, bukan lane pasca-migrasi biasa.** Walaupun berada di `lane-prompts/post-migration/`, promptnya secara eksplisit menyatakan bug cost-evidence harus diperbaiki **sebelum production exact-money migration dimulai** atau paling lambat sebelum evidence EM-6 production di-seal. Jika produksi sudah `user_version=905` dan EM-10 `retired`, lane 11 tidak boleh diterapkan retroaktif; stop dan eskalasi sebagai owner incident/decision.
+2. **Runtime static-debt cleanup harus mendahului schema prune.** Jawaban atas pertanyaan “schema before static-debt?” adalah **tidak** untuk program ini. Urutan yang aman adalah consumers runtime exact-only dulu (`01`–`05`), baru schema/migration compatibility authority (`06`), lalu static-guard closeout (`07`). Menghapus/reclassify compatibility schema sebelum runtime consumers bersih dapat memutus recovery/replay atau menyisakan runtime yang masih membaca kolom retired.
+3. **Input-validation idealnya mendahului concurrency.** Ini bukan hard dependency semantik di semua kasus, tetapi menjadi recommended hard sequencing karena:
+   - `09` menstabilkan primitive validation/boundary input dan schema hygiene;
+   - `10` mengubah transaction boundary, approval consume markers, `/api/sales`, dan schema additive `905 -> 906`;
+   - `10` sendiri memerintahkan implementer membaca/menghormati parser dan boundary dari `09` bila lane itu ada;
+   - `13` kemudian harus memakai primitive `09` dan struktur transaction baru `10`, bukan membuat duplikat atau mengembalikan stale-read pattern.
+4. **Lane 08 adalah high-risk cross-cutting authority.** Business date/timezone mengubah economic recognition di POS, piutang, accounting, inventory, retur, drawer, report, dan nomor dokumen. Jangan menjalankannya bersama exact-only cleanup. Rekomendasi: setelah `07`, sebelum `09`.
+5. **Feature extraction dari unmerged branches bukan bagian nomor 01–14.** Tiga residual — cashier credit UI, fraud detail/digest/policy/redaction surface, dan WhatsApp reminder privacy — harus dijadikan lane prompt tersendiri hanya setelah correctness/core hardening stabil. Snapshot branch lama adalah behavioral checklist, bukan implementation source.
+
+## 2. Sumber yang dibangun, bukan diduplikasi
+
+Dokumen ini membangun di atas audit/review berikut:
+
+- `docs/reviews/static-debt-payoff-plan-2026-12.md` — cluster 66 static-debt entries dan urutan runtime-before-schema.
+- `docs/reviews/em10-legacy-columns-wide-2026-12.md` — audit object retired EM10.
+- `docs/ops/exact-money-production-migration-runbook.md` — final valid state schema `905`, EM-10 retired, smoke/backup final.
+- `docs/reviews/adversarial-round16-2026-12.md` dan `docs/reviews/adversarial-round17-2026-12.md` — input-validation dan adversarial findings yang masih open characterization.
+- `docs/reviews/concurrency-race-audit-2026-12.md` dan probe executable concurrency.
+- `docs/reviews/backup-retention-validation-2026-12.md`, migration dry-run reviews, backup/restore reviews — basis lane 12 dan 14.
+- `docs/reviews/unmerged-branches-audit-2026-12.md` — residual extraction cashier credit UI, fraud surface, WhatsApp privacy.
+- Empat belas lane prompt di `lane-prompts/post-migration/01`–`14`.
+
+Tidak ada review sequencing setara yang sudah menutup kebutuhan master dependency/conflict/batching ini; dokumen ini melengkapi payoff plan, bukan menggandakan audit defect.
+
+## 3. Inventory lane, risk, dan status dependency
+
+| Lane | Scope utama | Risk/severity | Dependency keras dari prompt | Catatan sequencing |
+|---|---|---:|---|---|
+| 11 scale-cost evidence | exact movement cost prevention + repair evidence EM-6/EM-7 | **P0 / high** | harus sebelum production migration/evidence EM-6 sealed | blocker luar urutan numerik |
+| 01 payment drawer | `src/payments.ts` exact-only | high | migration production final | sebelum 04/06; jangan paralel-write dengan 02 |
+| 02 movement posting | `posting`, `sale-posting`, opname exact-only | high | migration production final | sebelum 04/06; ideal sebelum 03 |
+| 03 accounting read-models | accounting/catalog/drawer read exact-only | medium-high | migration final; ideal setelah 02 | sebelum 06 |
+| 04 sales returns | return/reversal exact-only | high | 01 + 02 | sebelum 06 |
+| 05 receivable reminders | outbox amount exact-only | medium | migration final | sebelum 06 |
+| 06 schema compatibility prune | schema/migration authority legacy REAL | very high | 01–05 + owner replayability decision | input wajib ke 07 |
+| 07 static guard closeout | scanner/baseline zero justified | medium | semua cluster lanes / output 06 | gate akhir static-debt |
+| 08 business date timezone | satu authority business date server/location | high | production final; 01–07 selesai/dijadwalkan eksplisit | jadikan hard setelah 07 untuk mengurangi blast radius |
+| 09 input validation | discount approval, Unicode/customer/item, notes/search/schema boundary | high security/data integrity | production final; 01–08 selesai atau owner override | rekomendasi sebelum 10 |
+| 10 concurrency race | checkout identity, transaction boundary, approval markers, sales-return settlement | very high correctness/security | 01–08; owner decisions API/schema/ADR; authority schema dari 06 | setelah 09; sebelum 13 bila mengubah shared transaction structure |
+| 13 edge adversarial batch | calendar date, drawer replay binding, int64 guards, CSV/formula, ledger refs, fraud rolling window | high security/correctness | 01–08; dedup/reuse 09/10 bila ada | rekomendasi setelah 09+10 |
+| 12 retention ENOSPC | owner-initiated retention reconciliation + disk preflight | high destructive/evidence boundary | production final; 01–10 selesai atau owner nonblocking | serial terhadap 14 karena backup overlap |
+| 14 adapter observability | drill/migration diagnostic propagation | medium-high operability | migration final + freeze dibuka | independen secara semantic; konflik file dengan 12 |
+| EX-WA WA privacy | privacy gate `piutang.reminder.view` vs `customer.read` | high privacy, scope kecil | belum ada prompt; bergantung keputusan owner | setelah 05/09; ideal sebelum feature UI besar |
+| EX-CR cashier credit UI | cashier credit sale form end-to-end | high product/correctness | belum ada prompt; depend strongly pada 01,08,09,10 | extraction high priority tetapi implementation besar |
+| EX-FR fraud surface | detail/digest/policy/redaction API+UI | medium-high security/ops | belum ada prompt; depend pada fraud semantics 13 | jangan memakai patch scrap lama |
+
+## 4. Dependency graph
+
+Garis solid adalah precondition keras atau konsekuensi langsung prompt. Garis titik adalah ordering planner yang direkomendasikan untuk mengurangi risk/conflict.
+
+```mermaid
+flowchart TD
+  L11[11 scale-cost evidence hotfix] --> MIG["production exact-money migration selesai<br/>schema 905 + EM10 retired + backup final"]
+  MIG --> L01[01 payment drawer]
+  MIG --> L02[02 movement posting]
+  MIG --> L05[05 receivable reminders]
+  MIG --> L14[14 adapter observability]
+
+  L01 --> L04[04 sales returns]
+  L02 --> L04
+  L02 --> L03[03 accounting read models]
+  L01 --> L06[06 schema compatibility prune]
+  L02 --> L06
+  L03 --> L06
+  L04 --> L06
+  L05 --> L06
+  L06 --> L07[07 static guard closeout]
+  L07 --> L08[08 business date timezone]
+  L08 --> L09[09 input validation]
+  L09 --> L10[10 concurrency race fixes]
+  L10 --> L13[13 edge adversarial batch]
+  L10 --> L12[12 retention ENOSPC reconciliation]
+
+  L09 -. reused primitives .-> L13
+  L13 -. fraud semantics v2 .-> XFR[EX-FR fraud surface]
+  L09 -. customer/input boundary .-> XWA[EX-WA WhatsApp privacy]
+  L05 -. reminder exact outbox .-> XWA
+  L08 -. business date/due semantics .-> XCR[EX-CR cashier credit UI]
+  L09 -. validation/approval boundary .-> XCR
+  L10 -. checkout identity/idempotency .-> XCR
+```
+
+Catatan penting graph:
+
+- `14` tidak memiliki dependency semantic pada `01`–`13`, tetapi tidak boleh paralel-write dengan `12` karena overlap backup/drill surface.
+- `12` hanya mensyaratkan `01`–`10` selesai **atau** owner menyatakan tidak menghalangi. Rekomendasi plan: tunggu `10`, lalu jalankan paralel dengan `13` bila parallel dispatch disetujui.
+- `13` secara prompt hanya berkata “jika `09`/`10` sudah selesai/aktif, hormati outputnya”. Master plan mengubahnya menjadi recommended order `09 -> 10 -> 13` karena overlap file dan primitive reuse.
+
+## 5. Conflict matrix file bersama
+
+Tabel ini adalah matrix konflik praktis berdasarkan ownership yang dideklarasikan prompt plus titik defect yang dinamai eksplisit. Untuk extraction lanes (`EX-*`) sifatnya proyeksi karena prompt resmi belum ada. Semua row berarti **jangan paralel-write** tanpa integrator/owner explicit, meskipun tidak setiap lane pasti mengedit setiap file dalam grup.
+
+| File/permukaan bersama | Lane yang menyentuh | Aturan konflik |
+|---|---|---|
+| `scripts/exact-money-static-baseline.json`, static writer/checker | 01,02,03,04,05,06,07 | semua serial; baseline regenerate hanya lewat writer resmi setelah implementation bersih |
+| `src/payments.ts` | 01,08,09,10 | 01 menang dulu; 08/09/10 tidak paralel |
+| `src/posting.ts` | 02,08,11 | 11 pre-migration; 02 post-migration; 08 setelah closeout |
+| `src/accounting/sale-posting.ts` | 02,08 | serial |
+| `src/accounting/read-models.ts` | 03,08,13 | serial |
+| `src/accounting/drawer-reconciliation.ts` | 03,08,13 | serial |
+| `src/sales-returns/service.ts` | 04,08,10,13 | 04 exact-only dulu; 10 transaction refactor; 13 guard sesudahnya |
+| `src/sales-returns/reversal.ts` | 04,08,10 | serial |
+| `src/receivable-reminders/store.ts` | 05, EX-WA (terutama tests/direct-row assertion) | 05 exact-only dulu |
+| `src/receivable-reminders/service.ts` / `engine.ts` | 08,EX-WA | privacy extraction setelah keputusan permission; jangan parallel dengan business-date resolver |
+| `src/receivables/receivable-service.ts` | 08,EX-CR | serial; EX-CR memakai exposure server-side current |
+| `src/receivables/read-models.ts` / `src/server/receivables-routes.ts` | 08,13,EX-WA,EX-CR | serial; open-items/contact/date boundary beririsan |
+| `src/server/http.ts` | 08,09,10,11,13,EX-WA,EX-CR,EX-FR | conflict hub utama; hindari paralel implementation |
+| `src/db/schema.ts` | 06,09,10 | 06 authority; 09/10 schema evolution harus serial dan owner-approved |
+| runtime/backup-lane schema contract | 06,10,11 | schema awareness additive harus serial |
+| `src/db/exact-money-em7-migration.ts` dan migration authority | 06,11 | 11 pre-migration; 06 post-migration; jangan campur window |
+| `src/identity/approvals.ts` | 09,10 | 09 validation boundary dulu; 10 marker/consume redesign kemudian |
+| `src/customer-credit/service.ts` dan customer routes/client | 08,09,13,EX-CR | EX-CR menunggu hardening dasar |
+| `src/accounting/journal-service.ts` | 08,10,13 | serial |
+| `src/client/screens/kasir*` | 10,EX-CR | EX-CR tidak boleh mulai sebelum checkout identity/idempotency stabil |
+| `src/client/screens/customer/CreditEvaluationPanel.tsx` | 08,EX-CR | EX-CR reuse contract current, bukan snapshot lama |
+| `src/fraud/refund-rules.ts` / `src/fraud/policy.ts` | 13,EX-FR | 13 mengubah semantics rolling window/rule version; EX-FR setelahnya |
+| fraud read/API/client surface | EX-FR, potensi overlap wiring 13 | prompt EX-FR harus rebase pada output 13 |
+| `src/server/report-csv.ts` / shared CSV helper | 13, potensi EX-FR/export lanes | ekstrak satu pure helper; jangan copy implementasi ketiga |
+| `src/backup/retention*.ts`, `src/backup/cli.ts`, retention harness | 12 | owner-initiated destructive-boundary surface; tidak ada lane lain saat aktif |
+| `src/backup/protected-service.ts` | 12,14 | overlap nyata ops track; jangan paralel-write |
+| `src/backup/service.ts` / `restore-drill.ts` | 14 | lane 14 scoped diagnostics |
+| `src/db/exact-money-operator-entrypoint.ts` | 11,14 | 11 pre-migration; 14 post-migration diagnostics |
+| drill adapter/runner/evidence/preflight/runbook | 14, sebagian 11/12 docs-ops | Appendix A byte-copy harus disinkronkan atomic dalam lane 14 |
+| permission registry / navigation / client API wiring | EX-WA,EX-CR,EX-FR, sebagian 09/10 | extraction lanes serial atau wiring dipisah eksplisit |
+
+## 6. Batching aman untuk parallel dispatch
+
+`AGENTS.md` menetapkan implementation serial. Karena itu batch paralel di bawah adalah **opsi hanya bila Patrick secara eksplisit mengizinkan parallel lanes**. Default konservatif tetap serial.
+
+### Batch 0 — sebelum migration production
+
+- `11` sendirian. Tidak ada parallel-write. Wajib owner gate, rehearsal ulang, artifact repair, dan verify.
+- Gate keluar: production migration boleh dijalankan hanya setelah semantics/evidence cost diperbaiki atau owner mendokumentasikan keputusan incident lain.
+
+### Batch M — migration production
+
+Bukan lane implementation repo. Gate: schema `905`, EM-10 retired, smoke pass, backup protected final diverifikasi, freeze implementation dibuka sesuai scope lane.
+
+### Batch A — exact-only/static debt, strict serial
+
+Urutan rekomendasi risk-adjusted:
+
+`01 -> 02 -> 04 -> 03 -> 05 -> 06 -> 07`
+
+Alasan bukan sekadar numerik:
+
+1. `01` membersihkan POS/payment/drawer authority yang dibutuhkan returns.
+2. `02` membersihkan movement/inventory valuation yang dibutuhkan returns dan read models.
+3. `04` high-risk consumer dari dua authority itu.
+4. `03` kemudian read/decision models atas write shape final.
+5. `05` localized outbox cleanup sebelum schema prune.
+6. `06` owner-decision schema/migration compatibility prune.
+7. `07` final zero/justified static baseline.
+
+Tidak ada paralel implementation yang benar-benar aman di batch ini karena shared baseline, financial interfaces, dan regenerasi static guard. Read-only review/exploration boleh paralel; write implementation tidak.
+
+### Batch B — core correctness hardening, strict serial
+
+`08 -> 09 -> 10`
+
+- `08` membuat satu authority business date/timezone.
+- `09` memakai date/business boundary stabil dan membangun input validation primitives.
+- `10` memakai boundary validation stabil sebelum transaction/idempotency/schema `906` refactor.
+
+### Batch C — parallel option setelah 10
+
+Bila owner mengizinkan dua track:
+
+- Track core: `13`
+- Track ops: `12` bila `14` sudah selesai atau belum aktif; jika `14` sedang aktif, tunggu.
+
+`12` dan `13` disjoint secara implementation utama (`backup/*` versus validation/fraud/sales/accounting), sehingga ini adalah pasangan paralel paling aman setelah `10`. Dokumentasi ops tetap harus koordinasi nama file/section.
+
+### Batch D — ops observability
+
+`14` dapat ditarik lebih awal sebagai ops track setelah migration final dan setelah `07`, paralel dengan `08/09/10`, karena surface-nya drill/backup/operator evidence. Syarat:
+
+- tidak aktif bersamaan dengan `12`;
+- tidak menyentuh migration semantic/trust/precondition;
+- integrator memastikan perubahan runbook Appendix A/adapter byte-copy tidak bertabrakan dengan docs lane lain.
+
+Jika memakai batch C/D paralel maksimal, pola yang aman adalah:
+
+```text
+setelah 07:
+  core:  08 -> 09 -> 10 -> 13
+  ops:   14 -> (tunggu 10 selesai) -> 12
+join setelah 13+12+14
+```
+
+### Batch E — extraction lanes dari unmerged audit
+
+Tulis prompt resmi dulu; jangan eksekusi dari scrap branch.
+
+Urutan recommended:
+
+1. **EX-WA WhatsApp privacy hardening** — kecil, privacy-sensitive, current leak/permission-boundary decision. Setelah `05` dan `09`; dapat sebelum/parallel dengan sebagian `13` hanya bila tidak menyentuh `server/http` yang sama, tetapi rekomendasi konservatif setelah join batch D.
+2. **EX-CR cashier credit sale UI** — absent capability paling besar dan high priority menurut unmerged audit. Setelah `01`, `08`, `09`, `10`; ideal setelah EX-WA agar permission/customer-contact boundary sudah diputuskan.
+3. **EX-FR fraud detail/digest/policy/redaction surface** — setelah `13` karena fraud refund-frequency semantics berubah ke rolling window/rule v2. Boleh diprioritaskan sebelum EX-CR bila owner menilai security operations lebih mendesak; keduanya tidak saling bergantung tetapi wiring `server/http`, permissions, navigation, dan client API membuat paralel tidak aman tanpa pemisahan integration.
+
+## 7. Rekomendasi execution order end-to-end
+
+### Mode strict serial (default sesuai AGENTS)
+
+```text
+11
+-> production migration gate
+-> 01 -> 02 -> 04 -> 03 -> 05 -> 06 -> 07
+-> 08 -> 09 -> 10 -> 13 -> 12 -> 14
+-> EX-WA prompt+implementation
+-> EX-CR prompt+implementation
+-> EX-FR prompt+implementation
+```
+
+Catatan: `14` boleh dipindah sebelum `12` bila operator pain drill diagnostics lebih mendesak; jangan paralelkan keduanya.
+
+### Mode parallel owner-approved (maksimum aman)
+
+```text
+11
+-> production migration gate
+-> 01 -> 02 -> 04 -> 03 -> 05 -> 06 -> 07
+-> fork:
+   core: 08 -> 09 -> 10 -> 13
+   ops:  14 -> wait(10) -> 12
+-> join
+-> EX-WA
+-> EX-CR atau EX-FR serial sesuai prioritas owner
+-> lane extraction sisanya
+```
+
+Mode ini menghemat waktu tanpa overlap implementation utama. Risiko integrasi yang tersisa: docs/runbook, permission wiring, test fixtures, dan line-drift pada prompt. Mitigasi: setiap lane rebase serial melalui integrator, `npm run verify` pada final merged state, bukan hanya branch lane.
+
+## 8. Keputusan khusus dependency questions
+
+### Apakah schema work harus sebelum static-debt?
+
+Tidak. Untuk lane 01–07, schema/migration compatibility prune (`06`) adalah **penutup**, bukan pembuka:
+
+- runtime consumers exact-only harus dibersihkan dulu;
+- owner harus memutuskan replayability schema legacy v25;
+- controlled projection `stock_balance_projection.qty REAL` harus direclassify/redesign eksplisit, bukan ikut deletion massal;
+- baru `07` menutup scanner/baseline.
+
+Pengecualian: lane 09/10 dapat menambah schema evolution baru pasca-905, tetapi itu bukan prune compatibility lama. Semua schema evolution harus mengikuti authority/keputusan lane 06.
+
+### Apakah input-validation harus sebelum concurrency?
+
+Recommended yes, terutama dalam repo ini:
+
+- `09` membangun validation primitives dan boundary input;
+- `10` mengubah parser `/api/sales` dengan `checkoutId` required dan mengubah approval validation markers;
+- jika `10` duluan, lane itu berisiko membangun di atas input contracts yang kemudian berubah oleh `09`;
+- jika `09` duluan, `10` dapat memposisikan validation authoritative di dalam transaction boundary baru tanpa rework.
+
+Namun jangan menyatakan hard dependency absolut untuk semua finding: discount approval validation `09` dan logical checkout identity `10` secara teknis orthogonal. Ordering ini adalah risk/conflict sequencing, bukan proof semantic dependency.
+
+## 9. Integrasi temuan unmerged-branches audit
+
+| Candidate | Nilai residual current | Jangan lakukan | Sequencing recommendation |
+|---|---|---|---|
+| cashier credit UI (`backup/scraps-feat-kasir-credit-ui`) | absent user-facing capability: customer selection, advisory evaluation server-side, due-date policy/override, approval, exact financing-vs-tender math, browser QA | jangan cherry-pick/rebase patch lama; security-incompatible karena client-supplied `openDocuments` dan pre-exact cart model | prompt baru setelah 01/08/09/10; high product priority |
+| fraud surface (`backup/scraps-feat-antifraud-api` + UI) | detail/digest/policy endpoints, redaction-aware detail, grouping/filter/deep links, immutable/detective copy | jangan memakai disposition/permission lama; jangan expose cost/list price sebelum owner gate AF-G3 | prompt baru setelah 13; tulis ulang pada `reviewed|false-positive|escalated`, `fraud.scan`, policy lineage current |
+| WhatsApp privacy (`x/feat-reminder-wa-r2`) | privacy gate `piutang.reminder.view` vs `customer.read` masih absent; optional direct immutable-row assertion follow-up | jangan merge utuh; lima dari enam commit superseded dan UX/field current berbeda | prompt kecil setelah 05/09; prioritaskan sebelum feature besar karena privacy boundary current |
+
+Urutan extraction audit asli menaruh cashier credit UI pertama karena nilai produk. Master plan tetap menghormati priority itu, tetapi menempatkan EX-WA lebih dulu sebagai quick security/privacy hardening yang kecil. Owner dapat menukar EX-CR/EX-FR sesuai prioritas; keduanya tetap setelah core correctness.
+
+## 10. Validasi ulang referensi `file:line`
+
+Metode validasi pada HEAD `8b3e52c2cdb80a75fe4bf5672e576d0363ed9afb`:
+
+1. Ekstrak seluruh pola literal `(src|scripts|tests|docs|ops|lane-prompts)/...:<line>` termasuk range dan comma range.
+2. Expand shorthand same-file seperti `` `:495-499` `` atau `` `:99+` `` yang mengikuti referensi file utama pada kalimat yang sama; shorthand tanpa `file:` dihitung sebagai referensi line karena executor akan membacanya sebagai anchor file terakhir.
+3. Cek file ada dan range berada dalam line count.
+4. Cocokkan anchor identifier/function/field dari prompt terhadap isi target ±2 lines.
+5. Untuk referensi tanpa anchor identifier eksplisit, lakukan corroboration token dan manual inspection pada kasus yang tidak ter-corroborate.
+
+Hasil:
+
+| Lane prompt | refs line-level (literal + same-file shorthand) | Status |
+|---|---:|---|
+| 01–07 | 0 | tidak ada referensi line-level literal untuk divalidasi |
+| 08 | 81 | 80 akurat; 1 stale semantic |
+| 09 | 46 | akurat di HEAD |
+| 10 | 50 | akurat di HEAD |
+| 11 | 16 | akurat di HEAD |
+| 12 | 0 | tidak ada referensi line-level literal untuk divalidasi |
+| 13 | 43 | 42 akurat; 1 range end stale/out-of-range |
+| 14 | 45 | akurat di HEAD |
+| **Total** | **281** | **279 akurat penuh, 2 perlu koreksi** |
+
+Koreksi wajib saat lane dieksekusi/prompt direvisi:
+
+| Prompt | Referensi saat ini | Masalah di HEAD | Correct anchor |
+|---|---|---|---|
+| `08-business-date-timezone.md` line 212 | `tests/browser-qa/run.ts:605-607` | lines 605–607 blank; juxtaposition UTC/Jakarta bergeser | `tests/browser-qa/run.ts:608-617` (`piutangDueDaysForH7`) |
+| `13-edge-adversarial-batch.md` line 222 | `tests/adversarial-round17-probe.test.ts:239-256` | file hanya 253 lines; evidence test berakhir line 253 | `tests/adversarial-round17-probe.test.ts:239-253` |
+
+Catatan interpretasi:
+
+- Banyak prompt sendiri menyatakan line numbers adalah anchor investigasi dan harus diverifikasi ulang setelah merge. Temuan di atas membuktikan instruksi itu tetap perlu.
+- Tidak ada referensi 01–07/12 yang berbentuk `file:line`; mereka memakai file ownership dan baseline entry numbers, jadi validasi line-level tidak applicable.
+- Koreksi di atas didokumentasikan di master plan sesuai freeze; prompt lane tidak diubah dalam lane ini.
+
+## 11. Gate eksekusi lintas-lane
+
+Sebelum dispatch lane implementation manapun:
+
+1. Freeze dibuka eksplisit untuk lane itu; implementation bug baru yang ditemukan di luar scope didokumentasikan, bukan diam-diam di-fix.
+2. Owner decisions tercatat: replayability lane 06, schema/API decisions lane 10, privacy permission EX-WA, AF-G3 untuk fraud cost/list visibility, dan product decisions copy/normalisasi WA bila relevan.
+3. Prompt lane diperbarui atau minimal lane report menyebut dua koreksi line anchor di atas.
+4. Tidak ada dua write lanes aktif pada file conflict matrix kecuali Patrick secara eksplisit menerima integrator-managed parallelism.
+5. Setiap lane berhenti di ownership gate Patrick; tidak ada push/merge tanpa instruksi owner.
+6. Verifikasi lane: focused red-green tests, lalu `npm run verify`; untuk lane migrasi/backup juga rehearsal/harness artifacts yang diminta promptnya.
+7. Setelah join paralel, integrator wajib menjalankan `npm run verify` pada merged result, karena verify per-branch tidak membuktikan kombinasi lane.
+
+## 12. Residual planning risk
+
+- Nomor lane tidak sama dengan urutan eksekusi; terutama 11 adalah pre-migration blocker.
+- Beberapa prompt grounding berbasis commit lama (`cda1bab...`, `748586d...`) sedangkan HEAD validasi ini `8b3e52c...`; line drift akan terus terjadi setelah merge lane pertama.
+- Static baseline regeneration adalah shared-resource bottleneck bahkan bila implementation files disjoint.
+- Owner decisions adalah critical path; dispatch paralel tanpa decisions akan berhenti di gate dan membuang window.
+- Extraction lanes belum memiliki prompt resmi. Jangan dispatch implementation dari ringkasan ini saja; buat prompt penuh yang mengacu audit unmerged, current API/spec, dan anti-cherry-pick constraints.

@@ -1,0 +1,11 @@
+
+ROTASI USB BACKUP PROTECTED
+PASS | backup terbaru disalin | 861a35a5-aead-49b9-b5ca-c3b8fc0f218f
+PASS | lokasi paket USB | <disposable-workroot>\longitudinal\usb-b\kasir-backups\861a35a5-aead-49b9-b5ca-c3b8fc0f218f
+PASS | receipt checksum | <disposable-workroot>\longitudinal\usb-b\kasir-backups\861a35a5-aead-49b9-b5ca-c3b8fc0f218f.rotation-receipt.json
+PASS | 861a35a5-aead-49b9-b5ca-c3b8fc0f218f.ksbrpkg | 3425254 bytes | sha256 a3fc43946b0d175bd3f91764d8b5743d620db2f0b2ab54bc62a7ce827612e488
+PASS | 861a35a5-aead-49b9-b5ca-c3b8fc0f218f.manifest.v2.json | 1106 bytes | sha256 25b3dd285a1aecea193c6df21a082bce7f0ec2bf0de318b02fc289ed924a30bd
+PASS | 861a35a5-aead-49b9-b5ca-c3b8fc0f218f.sig | 88 bytes | sha256 2dcf3fe07755bcbf87f131b962b11df0ca3dcfc9485ebafc2481cca9c29272db
+PASS | verifikasi ulang checksum USB | manifest=true payload=true signature=true
+
+BATAS AMAN: tidak ada snapshot .sqlite plaintext yang disalin. Jangan copy file database manual ke USB.

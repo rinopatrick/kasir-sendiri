@@ -1,0 +1,4 @@
+runtime/
+fixtures/
+*.sqlite
+*.sqlite-*

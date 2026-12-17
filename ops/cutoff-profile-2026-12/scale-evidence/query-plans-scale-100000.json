@@ -1,0 +1,380 @@
+{
+  "generatedAt": "2026-12-17T16:48:23.316Z",
+  "fixture": "scale-100000.sqlite",
+  "indexes": {
+    "sale_documents": [
+      {
+        "name": "sale_documents_customer_idx",
+        "sql": "CREATE INDEX sale_documents_customer_idx ON sale_documents(customer_id) WHERE customer_id IS NOT NULL"
+      },
+      {
+        "name": "sqlite_autoindex_sale_documents_1",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_sale_documents_2",
+        "sql": null
+      }
+    ],
+    "movements": [
+      {
+        "name": "movements_created_at_idx",
+        "sql": "CREATE INDEX movements_created_at_idx ON movements(created_at)"
+      },
+      {
+        "name": "movements_item_id_idx",
+        "sql": "CREATE INDEX movements_item_id_idx ON movements(item_id, id)"
+      },
+      {
+        "name": "movements_item_location_idx",
+        "sql": "CREATE INDEX movements_item_location_idx ON movements(item_id, from_loc, to_loc)"
+      },
+      {
+        "name": "movements_one_reversal_idx",
+        "sql": "CREATE UNIQUE INDEX movements_one_reversal_idx ON movements(reversal_of) WHERE reversal_of IS NOT NULL"
+      },
+      {
+        "name": "movements_ref_idx",
+        "sql": "CREATE INDEX movements_ref_idx ON movements(ref_id) WHERE ref_id IS NOT NULL"
+      },
+      {
+        "name": "sqlite_autoindex_movements_1",
+        "sql": null
+      }
+    ],
+    "payment_allocations": [
+      {
+        "name": "payment_allocations_sale_idx",
+        "sql": "CREATE INDEX payment_allocations_sale_idx ON payment_allocations(sale_ref)"
+      },
+      {
+        "name": "sqlite_autoindex_payment_allocations_1",
+        "sql": null
+      }
+    ],
+    "accounting_journal_entries": [
+      {
+        "name": "accounting_journal_document_date_idx",
+        "sql": "CREATE INDEX accounting_journal_document_date_idx ON accounting_journal_entries(document_date)"
+      },
+      {
+        "name": "accounting_journal_one_full_reversal_idx",
+        "sql": "CREATE UNIQUE INDEX accounting_journal_one_full_reversal_idx\n  ON accounting_journal_entries(reversal_of) WHERE reversal_of IS NOT NULL"
+      },
+      {
+        "name": "accounting_journal_posted_at_idx",
+        "sql": "CREATE INDEX accounting_journal_posted_at_idx ON accounting_journal_entries(posted_at)"
+      },
+      {
+        "name": "accounting_journal_source_idx",
+        "sql": "CREATE INDEX accounting_journal_source_idx ON accounting_journal_entries(source_type, source_id)"
+      },
+      {
+        "name": "sqlite_autoindex_accounting_journal_entries_1",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_accounting_journal_entries_2",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_accounting_journal_entries_3",
+        "sql": null
+      }
+    ],
+    "accounting_journal_lines": [
+      {
+        "name": "accounting_journal_lines_account_idx",
+        "sql": "CREATE INDEX accounting_journal_lines_account_idx ON accounting_journal_lines(account_id)"
+      },
+      {
+        "name": "accounting_journal_lines_channel_idx",
+        "sql": "CREATE INDEX accounting_journal_lines_channel_idx ON accounting_journal_lines(payment_channel_code, bank_id) WHERE payment_channel_code IS NOT NULL"
+      },
+      {
+        "name": "accounting_journal_lines_counterparty_idx",
+        "sql": "CREATE INDEX accounting_journal_lines_counterparty_idx ON accounting_journal_lines(counterparty_type, counterparty_id) WHERE counterparty_id IS NOT NULL"
+      },
+      {
+        "name": "accounting_journal_lines_item_idx",
+        "sql": "CREATE INDEX accounting_journal_lines_item_idx ON accounting_journal_lines(item_id) WHERE item_id IS NOT NULL"
+      },
+      {
+        "name": "accounting_journal_lines_location_account_cover_idx",
+        "sql": "CREATE INDEX accounting_journal_lines_location_account_cover_idx\nON accounting_journal_lines(location_id, account_id, journal_id, debit_minor, credit_minor)"
+      },
+      {
+        "name": "accounting_journal_lines_location_idx",
+        "sql": "CREATE INDEX accounting_journal_lines_location_idx ON accounting_journal_lines(location_id)"
+      },
+      {
+        "name": "sqlite_autoindex_accounting_journal_lines_1",
+        "sql": null
+      }
+    ],
+    "attachments": [
+      {
+        "name": "attachments_blob_idx",
+        "sql": "CREATE INDEX attachments_blob_idx ON attachments(blob_sha256)"
+      },
+      {
+        "name": "attachments_status_review_idx",
+        "sql": "CREATE INDEX attachments_status_review_idx ON attachments(status, review_state)"
+      },
+      {
+        "name": "sqlite_autoindex_attachments_1",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_attachments_2",
+        "sql": null
+      }
+    ],
+    "attachment_links": [
+      {
+        "name": "attachment_links_object_idx",
+        "sql": "CREATE INDEX attachment_links_object_idx ON attachment_links(object_type, object_id, purpose)"
+      },
+      {
+        "name": "sqlite_autoindex_attachment_links_1",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_attachment_links_2",
+        "sql": null
+      }
+    ],
+    "audit_events": [
+      {
+        "name": "audit_events_action_idx",
+        "sql": "CREATE INDEX audit_events_action_idx ON audit_events(action, occurred_at)"
+      },
+      {
+        "name": "audit_events_actor_idx",
+        "sql": "CREATE INDEX audit_events_actor_idx ON audit_events(actor_user_id, occurred_at)"
+      },
+      {
+        "name": "audit_events_object_idx",
+        "sql": "CREATE INDEX audit_events_object_idx ON audit_events(object_type, object_id, occurred_at)"
+      }
+    ],
+    "cash_sessions": [
+      {
+        "name": "cash_sessions_one_open_idx",
+        "sql": "CREATE UNIQUE INDEX cash_sessions_one_open_idx ON cash_sessions(location_id, device_id) WHERE closed_at IS NULL"
+      },
+      {
+        "name": "sqlite_autoindex_cash_sessions_1",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_cash_sessions_2",
+        "sql": null
+      }
+    ],
+    "stock_opname_sessions": [
+      {
+        "name": "sqlite_autoindex_stock_opname_sessions_1",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_stock_opname_sessions_2",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_stock_opname_sessions_3",
+        "sql": null
+      },
+      {
+        "name": "stock_opname_one_active_per_location",
+        "sql": "CREATE UNIQUE INDEX stock_opname_one_active_per_location\n  ON stock_opname_sessions(location_id)\n  WHERE status IN ('draft','counting','in_review','approved')"
+      },
+      {
+        "name": "stock_opname_sessions_status_idx",
+        "sql": "CREATE INDEX stock_opname_sessions_status_idx ON stock_opname_sessions(status, location_id, created_at)"
+      }
+    ],
+    "receivable_documents": [
+      {
+        "name": "receivable_documents_customer_due_id_idx",
+        "sql": "CREATE INDEX receivable_documents_customer_due_id_idx ON receivable_documents(customer_id, due_date, id)"
+      },
+      {
+        "name": "receivable_documents_due_id_idx",
+        "sql": "CREATE INDEX receivable_documents_due_id_idx ON receivable_documents(due_date, id)"
+      },
+      {
+        "name": "receivable_documents_due_idx",
+        "sql": "CREATE INDEX receivable_documents_due_idx ON receivable_documents(due_date)"
+      },
+      {
+        "name": "receivable_documents_opening_unique_idx",
+        "sql": "CREATE UNIQUE INDEX receivable_documents_opening_unique_idx ON receivable_documents(opening_balance_batch_id, opening_balance_line_no) WHERE opening_balance_batch_id IS NOT NULL"
+      },
+      {
+        "name": "receivable_documents_origin_due_id_idx",
+        "sql": "CREATE INDEX receivable_documents_origin_due_id_idx ON receivable_documents(origin_location_id, due_date, id)"
+      },
+      {
+        "name": "receivable_documents_origin_idx",
+        "sql": "CREATE INDEX receivable_documents_origin_idx ON receivable_documents(origin_location_id, document_date)"
+      },
+      {
+        "name": "receivable_documents_sale_unique_idx",
+        "sql": "CREATE UNIQUE INDEX receivable_documents_sale_unique_idx ON receivable_documents(sale_ref) WHERE sale_ref IS NOT NULL"
+      },
+      {
+        "name": "sqlite_autoindex_receivable_documents_1",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_receivable_documents_2",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_receivable_documents_3",
+        "sql": null
+      }
+    ],
+    "receivable_payment_documents": [
+      {
+        "name": "receivable_payment_documents_cash_session_idx",
+        "sql": "CREATE INDEX receivable_payment_documents_cash_session_idx ON receivable_payment_documents(cash_session_id) WHERE cash_session_id IS NOT NULL"
+      },
+      {
+        "name": "receivable_payment_documents_customer_idx",
+        "sql": "CREATE INDEX receivable_payment_documents_customer_idx ON receivable_payment_documents(customer_id, received_at)"
+      },
+      {
+        "name": "receivable_payment_documents_location_idx",
+        "sql": "CREATE INDEX receivable_payment_documents_location_idx ON receivable_payment_documents(location_id, received_at)"
+      },
+      {
+        "name": "sqlite_autoindex_receivable_payment_documents_1",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_receivable_payment_documents_2",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_receivable_payment_documents_3",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_receivable_payment_documents_4",
+        "sql": null
+      }
+    ],
+    "receivable_payment_allocations": [
+      {
+        "name": "receivable_payment_allocations_origin_idx",
+        "sql": "CREATE INDEX receivable_payment_allocations_origin_idx ON receivable_payment_allocations(origin_location_id)"
+      },
+      {
+        "name": "receivable_payment_allocations_receivable_idx",
+        "sql": "CREATE INDEX receivable_payment_allocations_receivable_idx ON receivable_payment_allocations(receivable_id, allocation_type)"
+      },
+      {
+        "name": "sqlite_autoindex_receivable_payment_allocations_1",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_receivable_payment_allocations_2",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_receivable_payment_allocations_3",
+        "sql": null
+      }
+    ],
+    "sales_return_documents": [
+      {
+        "name": "sales_return_documents_created_idx",
+        "sql": "CREATE INDEX sales_return_documents_created_idx ON sales_return_documents(created_at, id)"
+      },
+      {
+        "name": "sales_return_documents_sale_idx",
+        "sql": "CREATE INDEX sales_return_documents_sale_idx ON sales_return_documents(reference_sale_ref)"
+      },
+      {
+        "name": "sqlite_autoindex_sales_return_documents_1",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_sales_return_documents_2",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_sales_return_documents_3",
+        "sql": null
+      },
+      {
+        "name": "sqlite_autoindex_sales_return_documents_4",
+        "sql": null
+      }
+    ],
+    "receivable_outstanding_derived": []
+  },
+  "plans": [
+    {
+      "label": "stream.histogram.sales",
+      "plan": [
+        "SCAN sale_documents",
+        "USE TEMP B-TREE FOR GROUP BY"
+      ]
+    },
+    {
+      "label": "stream.minmax.sales",
+      "plan": [
+        "SCAN sale_documents"
+      ]
+    },
+    {
+      "label": "stream.timeRows.sales",
+      "plan": [
+        "SCAN sale_documents"
+      ]
+    },
+    {
+      "label": "closure.sales",
+      "plan": [
+        "SCAN s",
+        "CORRELATED SCALAR SUBQUERY 1",
+        "SEARCH rd USING INDEX receivable_documents_sale_unique_idx (sale_ref=?)",
+        "SEARCH receivable_outstanding_projection USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+        "CORRELATED SCALAR SUBQUERY 2",
+        "SEARCH cs USING INTEGER PRIMARY KEY (rowid=?)"
+      ]
+    },
+    {
+      "label": "closure.paymentAllocations",
+      "plan": [
+        "SEARCH p USING INDEX payment_allocations_sale_idx (sale_ref=?)",
+        "LIST SUBQUERY 4",
+        "SCAN s",
+        "CORRELATED SCALAR SUBQUERY 1",
+        "SEARCH rd USING INDEX receivable_documents_sale_unique_idx (sale_ref=?)",
+        "SEARCH receivable_outstanding_projection USING INDEX sqlite_autoindex_receivable_outstanding_projection_1 (receivable_id=?)",
+        "CORRELATED SCALAR SUBQUERY 2",
+        "SEARCH cs USING INTEGER PRIMARY KEY (rowid=?)"
+      ]
+    },
+    {
+      "label": "closure.journalLines",
+      "plan": [
+        "SEARCH e USING INDEX accounting_journal_source_idx (source_type=? AND source_id=?)",
+        "LIST SUBQUERY 2",
+        "SCAN s",
+        "SEARCH l USING COVERING INDEX sqlite_autoindex_accounting_journal_lines_1 (journal_id=?)"
+      ]
+    },
+    {
+      "label": "openReceivables.total",
+      "plan": [
+        "SCAN receivable_outstanding_projection",
+        "SEARCH rd USING COVERING INDEX sqlite_autoindex_receivable_documents_1 (id=?)"
+      ]
+    }
+  ]
+}

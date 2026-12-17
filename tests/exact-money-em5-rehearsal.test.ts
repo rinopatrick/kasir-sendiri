@@ -19,6 +19,22 @@ function tableExists(db: DatabaseSync, table: string): boolean {
   return db.prepare("SELECT 1 AS found FROM sqlite_master WHERE type='table' AND name=?").get(table) !== undefined;
 }
 
+async function stopChildProcess(child: ReturnType<typeof spawn>): Promise<void> {
+  if (child.exitCode !== null) return;
+  const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()));
+  const wait = (milliseconds: number) => new Promise<void>((resolve) => setTimeout(resolve, milliseconds));
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+  } else {
+    child.kill('SIGTERM');
+  }
+  await Promise.race([exited, wait(2000)]);
+  if (child.exitCode === null) {
+    child.kill('SIGKILL');
+    await Promise.race([exited, wait(2000)]);
+  }
+}
+
 test('EM-5 migration runner runs a lane-local TypeScript migration inside the migration transaction', () => {
   const db = new DatabaseSync(':memory:');
   applyMigrations(db);
@@ -370,7 +386,7 @@ else runtime.close();`;
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('first runtime did not become ready')), 5000);
+      const timeout = setTimeout(() => reject(new Error('first runtime did not become ready')), 15_000);
       holder!.stdout!.on('data', (chunk) => {
         if (String(chunk).includes('runtime-ready')) {
           clearTimeout(timeout);
@@ -384,6 +400,7 @@ else runtime.close();`;
       cwd: process.cwd(),
       env: { ...process.env, KASIR_DB: dbPath, EM5_HOLD: '0' },
       encoding: 'utf8',
+      timeout: 10_000,
     });
     assert.notEqual(second.status, 0);
     assert.match(second.stderr, /database_process_locked/);
@@ -391,18 +408,13 @@ else runtime.close();`;
     const scheduler = spawnSync(process.execPath, ['src/receivable-reminders/cli.ts', '--daily', '--db', dbPath], {
       cwd: process.cwd(),
       encoding: 'utf8',
+      timeout: 10_000,
     });
     assert.notEqual(scheduler.status, 0);
     assert.match(scheduler.stderr, /Sudah ada proses KasirSendiri|database_process_locked/);
   } finally {
-    if (holder && holder.exitCode === null) {
-      holder.kill('SIGTERM');
-      await new Promise<void>((resolve) => {
-        const timeout = setTimeout(resolve, 1500);
-        holder!.once('exit', () => { clearTimeout(timeout); resolve(); });
-      });
-    }
-    rmSync(dir, { recursive: true, force: true });
+    if (holder) await stopChildProcess(holder);
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 

@@ -2,9 +2,9 @@
   "formatVersion": 1,
   "artifact": "em6-small-fixture-digest-baseline",
   "algorithm": "em6-legacy-canonical-json-sha256-v1",
-  "generatedAt": "2026-12-17T15:57:25.526Z",
+  "generatedAt": "2026-12-17T16:14:45.839Z",
   "nodeVersion": "v26.12.1",
-  "implementationHeadAtGeneration": "3b30058",
+  "implementationHeadAtGeneration": "9857566",
   "deterministicClockIso": "2026-12-17T12:00:00.000Z",
   "generationCommand": "node ops/em6-canonical-characterization/generate.ts",
   "fixtureArtifacts": {

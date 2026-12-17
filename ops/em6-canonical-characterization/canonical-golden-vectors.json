@@ -2,9 +2,9 @@
   "formatVersion": 1,
   "artifact": "em6-canonical-golden-vectors",
   "algorithm": "em6-legacy-canonical-json-sha256-v1",
-  "generatedAt": "2026-12-17T15:57:25.469Z",
+  "generatedAt": "2026-12-17T16:14:45.688Z",
   "nodeVersion": "v26.12.1",
-  "implementationHeadAtGeneration": "3b30058",
+  "implementationHeadAtGeneration": "9857566",
   "observationSeam": "sha256Canonical; stableReportJson is module-private, so byte-exactness is proven by digest equality against independently recorded canonical UTF-8 bytes",
   "inputEncoding": {
     "format": "tagged-json-v1",

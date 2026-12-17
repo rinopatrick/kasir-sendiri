@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { sha256Canonical } from '../../src/db/exact-money-conversion.ts';
 import {
   buildExactMoneyDirtyFloatNoiseFixture,
@@ -392,14 +392,37 @@ function writeJsonArtifact(filename: string, value: unknown): void {
   writeFileSync(new URL(`./${filename}`, import.meta.url), `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
+const PINNED_FIXTURE_DEFINITIONS = [
+  ['success', 'em6-pre-migration-clean.sqlite.gz', 'buildExactMoneyPreMigrationFixture', buildExactMoneyPreMigrationFixture],
+  ['conversionFailure', 'em6-pre-migration-dirty-float-noise.sqlite.gz', 'buildExactMoneyDirtyFloatNoiseFixture', buildExactMoneyDirtyFloatNoiseFixture],
+] as const;
+
+function fixtureMetadata(filename: string, builderName: string, compressed: Uint8Array): Record<string, unknown> {
+  const uncompressed = gunzipSync(compressed);
+  return {
+    path: `fixtures/${filename}`,
+    builder: builderName,
+    uncompressedSha256: createHash('sha256').update(uncompressed).digest('hex'),
+    uncompressedBytes: uncompressed.length,
+    compressedSha256: createHash('sha256').update(compressed).digest('hex'),
+    compressedBytes: compressed.length,
+    compression: 'gzip level 9, gzip header mtime 0 as emitted by node:zlib on this runtime',
+  };
+}
+
+function readPinnedFixtureArtifacts(): Record<string, unknown> {
+  const artifacts: Record<string, unknown> = {};
+  for (const [key, filename, builderName] of PINNED_FIXTURE_DEFINITIONS) {
+    const compressed = readFileSync(new URL(`./fixtures/${filename}`, import.meta.url));
+    artifacts[key] = fixtureMetadata(filename, builderName, compressed);
+  }
+  return artifacts;
+}
+
 function writePinnedFixtureArtifacts(): Record<string, unknown> {
   mkdirSync(new URL('./fixtures/', import.meta.url), { recursive: true });
-  const definitions = [
-    ['success', 'em6-pre-migration-clean.sqlite.gz', 'buildExactMoneyPreMigrationFixture', buildExactMoneyPreMigrationFixture],
-    ['conversionFailure', 'em6-pre-migration-dirty-float-noise.sqlite.gz', 'buildExactMoneyDirtyFloatNoiseFixture', buildExactMoneyDirtyFloatNoiseFixture],
-  ] as const;
   const artifacts: Record<string, unknown> = {};
-  for (const [key, filename, builderName, buildFixture] of definitions) {
+  for (const [key, filename, builderName, buildFixture] of PINNED_FIXTURE_DEFINITIONS) {
     const db = new DatabaseSync(':memory:');
     let uncompressed: Uint8Array;
     try {
@@ -410,20 +433,14 @@ function writePinnedFixtureArtifacts(): Record<string, unknown> {
     }
     const compressed = gzipSync(uncompressed, { level: 9 });
     writeFileSync(new URL(`./fixtures/${filename}`, import.meta.url), compressed);
-    artifacts[key] = {
-      path: `fixtures/${filename}`,
-      builder: builderName,
-      uncompressedSha256: createHash('sha256').update(uncompressed).digest('hex'),
-      uncompressedBytes: uncompressed.length,
-      compressedSha256: createHash('sha256').update(compressed).digest('hex'),
-      compressedBytes: compressed.length,
-      compression: 'gzip level 9, gzip header mtime 0 as emitted by node:zlib on this runtime',
-    };
+    artifacts[key] = fixtureMetadata(filename, builderName, compressed);
   }
   return artifacts;
 }
 
-const fixtureArtifacts = writePinnedFixtureArtifacts();
+const fixtureArtifacts = process.argv.includes('--refresh-fixtures')
+  ? writePinnedFixtureArtifacts()
+  : readPinnedFixtureArtifacts();
 const vectors = vectorCases.map(buildVector);
 writeJsonArtifact('canonical-golden-vectors.json', {
   formatVersion: 1,

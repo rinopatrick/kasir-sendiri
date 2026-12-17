@@ -93,7 +93,7 @@ Dengan 800–4.000 write/transaksi per hari, production tidak dapat menunggu bug
 
 Desain itu ditulis sebagai kontingensi karena scaling curve belum ada. Sekarang scaling curve sudah ada dan membuktikan monolithic chain tidak feasible. Karena itu statusnya berubah: **archive-cutoff menjadi path default yang harus diimplementasikan dan dibuktikan**, sedangkan full/chunked migration hanya fallback bila rehearsal nyata membuktikan window owner dapat menampungnya.
 
-Penting: archive-cutoff **tidak menghapus kebutuhan EM6 streaming**. Cutoff provisional 13 bulan dapat berisi sekitar 313 ribu sales pada rata-rata disclosed, dan bisa jauh lebih besar pada periode peak; fixture 100k/250k saja sudah gagal. Jadi streaming redesign tetap P0 meskipun hot dataset diperkecil.
+Penting: archive-cutoff **tidak menghapus kebutuhan EM6 streaming**. Cutoff provisional awal adalah 14 hari; 13 bulan deprecated karena dapat berisi sekitar 313 ribu sales pada rata-rata disclosed dan jauh lebih besar pada periode peak. Streaming redesign tetap P0 meskipun hot dataset diperkecil.
 
 ## 3. Tujuan, non-tujuan, dan prinsip program
 
@@ -236,7 +236,7 @@ Ukur pada copy produksi:
 - unresolved clearing lots;
 - refundable/returnable windows;
 - open cash/opname sessions;
-- data volume per 13 bulan provisional dan alternatif cutoff.
+- data volume per 14 hari provisional, ceiling alternatif 30 hari, dan amendment cutoff lain bila owner memintanya.
 
 Exit gate: owner dapat memilih cutoff dari data, bukan tebakan.
 
@@ -501,7 +501,7 @@ Jika satu gate gagal, default program adalah **NO-GO**, bukan menurunkan thresho
 
 1. **Financial correction semantics lane 11:** rounded half-up compatibility cost dan owner-correction artifact disetujui.
 2. **Digest strategy EM6:** byte-exact v1 tetap wajib; fallback v2 hanya bila owner menyetujui perubahan evidence-chain algorithm.
-3. **Cutoff:** provisional 13 bulan diterima sebagai titik awal atau diganti setelah histogram produksi.
+3. **Cutoff:** provisional 14 hari diterima sebagai titik awal atau diamendemen eksplisit setelah histogram produksi+rehearsal proof.
 4. **Archive access:** siapa boleh query archive, latency yang dapat diterima, retention, dan restore drill cadence.
 5. **Crossing reports:** apakah full federated reporting wajib sebelum cutover — rekomendasi program: ya.
 6. **Copy produksi:** lokasi, encryption, access list, witness, retention, dan destruction evidence.
@@ -519,7 +519,7 @@ Jika satu gate gagal, default program adalah **NO-GO**, bukan menurunkan thresho
 | Reporting bridge double-count/missing rows | laporan lintas tahun salah | two-leg deterministic evaluation, hash/count per leg, fail-closed exports |
 | Streaming digest tidak byte-exact | evidence chain EM7/EM10 tidak kompatibel | golden vector, parity matrix, owner approval wajib untuk v2 |
 | Lane 11 repair mengarang cost | immutable ledger rusak secara finansial | hanya system-derived rows eligible, manual-owner-required untuk input facts, proof per row |
-| Cutoff terlalu pendek | hot dataset masih besar / operasional terganggu | histogram produksi sebelum final cutoff; 13 bulan hanya provisional |
+| Cutoff terlalu pendek | hot dataset masih besar / operasional terganggu | histogram produksi sebelum final cutoff; 14 hari provisional, 30 hari ceiling ber-evidence |
 | Cutoff terlalu panjang | window migrasi membesar | measured scaling + owner tradeoff tertulis |
 | Rehearsal hanya synthetic | false GO | final gate wajib copy produksi nyata |
 | Implementation berubah setelah rehearsal | evidence rehearsal invalid | freeze candidate; repeat rehearsal bila semantic/command surface berubah |

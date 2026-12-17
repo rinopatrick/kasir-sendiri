@@ -96,14 +96,14 @@ Owner harus menulis jawaban untuk empat hal ini. Agent tidak boleh memilih sendi
 
 | Keputusan | Pilihan dan artinya |
 |---|---|
-| **D2a — panjang cutoff** | Pilih **6 bulan**, **13 bulan**, atau **24 bulan**. **6 bulan**: paling sedikit data yang dipindah, rehearsal paling ringan, tetapi laporan lintas arsip lebih sering dibutuhkan. **13 bulan**: pilihan sementara yang paling seimbang; menutup 12 bulan penuh, bulan berjalan, dan perbandingan bulan yang sama tahun lalu. Pada rata-rata disclosed ±795 sales/hari, ini sekitar 313 ribu sale documents atau ±10,8% dari 2,9 juta; distribusi aktual tetap harus diukur. **24 bulan**: paling nyaman untuk operasional, tetapi volume hampir dua kali lipat dari 13 bulan dan manfaat cutoff berkurang. Pilihan akhir harus menunggu hitung distribusi bulanan produksi. |
+| **D2a — panjang cutoff** | Rekomendasi analisis terbaru: **14 hari kalender** sebagai cutoff awal, plus state/reference closure penuh. **30 hari** hanya ceiling alternatif maksimum bila measurement produksi dan rehearsal pasca-EM6 membuktikan aman. Pilihan lama **6/13/24 bulan deprecated**: 13 bulan saja sudah sekitar 313–316 ribu sale documents pada rata-rata disclosed, di atas titik kegagalan EM6 yang terukur. Owner diminta menyetujui/menolak rekomendasi 14 hari dan gate measurement-nya, bukan memilih paket bulanan lama. |
 | **D2b — laporan lintas arsip** | Owner harus menerima atau menolak **federated reporting**. Artinya laporan yang melewati tanggal cutoff menggabungkan data baru dan arsip lama, dengan label sumber data. Jika bridge ini belum siap, laporan lintas cutoff harus menolak dengan aman, bukan memberi angka yang kurang. Jika owner tidak menerima model ini, archive-cutoff tidak boleh dipakai. |
 | **D2c — izin unfreeze untuk dua blocker** | Owner harus memberi izin tertulis untuk membuka freeze hanya pada dua pekerjaan: **(1)** EM6 streaming/chunked report persistence supaya tidak membuat satu string raksasa, dan **(2)** perbaikan lane-11 self-poisoning pada exact inventory cost evidence. Tanpa izin ini, jalur migrasi tetap NO-GO. |
 | **D2d — target kalender** | Owner memilih musim target setelah rehearsal. Hindari musim anak sekolah karena toko sibuk. Pertimbangkan sesudah Lebaran atau periode lain yang benar-benar sepi. Tanggal exact jangan dipilih sebelum rehearsal archive-cutoff PASS. |
 
 ### Rekomendasi agent
 
-Pilih **13 bulan** sebagai titik awal analisis, bukan sebagai keputusan final. Alasannya: 13 bulan menutup kebutuhan laporan bulanan normal dan perbandingan tahun lalu, tetapi tetap memotong sebagian besar volume 10 tahun. Jika owner sering membuka laporan dua tahun, bandingkan dengan 24 bulan sebelum menandatangani.
+Pilih **14 hari kalender** sebagai titik awal desain, bukan sebagai jaminan bahwa migration sudah GO. Alasannya: volume jauh lebih kecil, sedangkan kebutuhan laporan bulanan/tahunan tetap wajib dilayani federated archive bridge. 13 bulan tetap penting sebagai requirement reporting/perbandingan tahunan, bukan sebagai volume yang harus berada di hot operational DB.
 
 ### Bukti yang wajib ada sebelum window disetujui
 

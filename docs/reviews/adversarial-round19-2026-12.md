@@ -6,6 +6,8 @@ Lane: `audit-adversarial-probe-r19`. Implementation freeze dihormati: tidak ada 
 
 Probe executable: `tests/adversarial-round19-probe.test.ts` (6/6 pass saat dijalankan terpisah). Seperti round sebelumnya, kata `FAIL` pada nama test berarti test tersebut mengkarakterisasi perilaku implementation yang undesirable; test dibuat pass agar baseline dapat diverifikasi berulang tanpa memperbaiki implementation.
 
+> **Lifecycle/disposition note 2026-12-17:** dokumen ini sekarang terindeks di `docs/reviews/README.md` dan tercatat sebagai backlog sequencing wave-5 di `docs/ops/post-migration-sequencing-plan.md`. R19-01..R19-05 tetap **OPEN — belum ada lane implementation, amendemen lane, atau accepted-risk owner**. Overlap teknis dengan lane 08/09/12/15/17 tidak dihitung sebagai coverage. Catatan ini lifecycle metadata inbound dan tidak mengubah evidence probe.
+
 Round ini sengaja membangun di atas round 15–18, bukan menduplikatnya:
 
 - R15 menutup strict input/transport/idempotency dasar.

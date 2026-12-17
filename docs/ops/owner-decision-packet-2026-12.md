@@ -1,5 +1,6 @@
 # Owner Decision Packet — Migrasi Produksi Exact-Money — 2026-12
 
+> **STATUS KOREKSI R3/R5:** window migration produksi monolitik **superseded / dilarang**. Evidence scaling di `docs/reviews/migration-scaling-curve-2026-12.md` membuktikan chain EM-6..EM-10 current tidak memiliki completion finite pada skala produksi. Packet ini sudah direvisi untuk keputusan archive-cutoff + rehearsal; runbook/timeline monolitik yang dirujuk hanya evidence historis, bukan instruksi window. Program lanjutan dikuasai `docs/ops/pre-migration-program-r2-2026-12.md`.
 **Status: paket keputusan untuk owner. Bukan otorisasi otomatis.** Dokumen ini berisi enam keputusan yang hanya boleh diputuskan owner. Agent tidak boleh memilih atas nama owner.
 
 Implementation baseline freeze: `762dc17` (lihat runbook final untuk hash lengkap). Semua angka di bawah diukur pada atau sebelum freeze ini.
@@ -32,7 +33,7 @@ Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sam
 
 ## Referensi runbook yang wajib dipakai
 
-- Runbook produksi utama: `docs/ops/exact-money-production-migration-runbook.md`.
+- Runbook produksi monolitik historis (superseded/pending-r2): `docs/ops/exact-money-production-migration-runbook.md`.
 - Timeline menit-demi-menit: `docs/ops/migration-window-minute-by-minute.md`.
 - Bukti scaling baru: `docs/reviews/migration-scaling-curve-2026-12.md`; artefak mentah ada di `ops/migration-scaling-curve-2026-12/`.
 - Desain archive-cutoff: `docs/ops/archive-cutoff-migration-design-2026-12.md`.

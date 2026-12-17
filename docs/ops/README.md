@@ -3,7 +3,7 @@
 **Status:** indeks dokumentasi operator; dibuat pada baseline `caeba6041f1636e9d79ea11df66ec547c31d3d7f` (`2026-12-16`).
 **Batas peran:** hub ini hanya peta baca. Ia **bukan** otorisasi migration, restore, cutover, aktivasi production, atau pengganti keputusan owner; status gate dan hash validitas selalu mengikuti dokumen operasional yang dirujuk.
 
-Hub ini merangkum runbook yang harus dipakai owner/operator untuk migration exact-money, fraud, piutang, backup, custody key, owner execution playbook, minute-by-minute migration window, post-migration sequencing, dan owner decision packet. Dokumen teknis/design dicantumkan hanya bila diperlukan untuk memahami mengapa suatu gate ada, bukan sebagai prosedur harian owner.
+Hub ini merangkum runbook yang harus dipakai owner/operator untuk migration exact-money, fraud, piutang, backup, custody key, owner execution playbook, minute-by-minute migration window, post-migration sequencing, dan owner decision packet. Untuk migration exact-money, baca dulu scaling blocker: runbook minute-by-minute/operator monolitik sekarang `superseded / pending-r2-program`; yang reusable adalah kontrol custody, backup, drill, invariant, dan evidence. Dokumen teknis/design dicantumkan hanya bila diperlukan untuk memahami mengapa suatu gate ada, bukan sebagai prosedur harian owner.
 
 Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/README.md` tetap menjadi lifecycle map adversarial review, sedangkan `docs/reviews/ops-readiness-reconciliation-2026-12.md` adalah evidence reconciliation readiness backup/restore; keduanya dirujuk sebagai konteks keputusan, bukan diubah menjadi prosedur operator.
 
@@ -36,14 +36,16 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 
 ### 4. [Runbook Automasi Owner — Migration Window Exact-Money](../runbooks/owner-migration-automation.md)
 
-**Ringkasan:** Ini adalah execution playbook operator untuk hari-H migration window: pre-flight check, rotasi USB, power-loss hardware drill dua fase, dan post-migration smoke check melalui empat script otomatis. Tujuannya meminimalkan langkah manual yang rawan salah, dengan evidence JSON immutable untuk setiap gate dan aturan STOP pada satu `FAIL`.
-**Kapan dibaca:** setelah owner decision packet ditandatangani tetapi sebelum window dibuka, saat latihan drill di luar jam operasional, selama hari-H migration, dan sebelum POS dibuka kembali.
+**Ringkasan:** Ini adalah playbook kontrol otomatis untuk pre-flight check, rotasi USB, power-loss hardware drill dua fase, dan post-migration smoke check melalui empat script otomatis. Tujuannya meminimalkan langkah manual yang rawan salah, dengan evidence JSON immutable untuk setiap gate dan aturan STOP pada satu `FAIL`.
+**Status scaling:** sebagian superseded / pending-r2-program untuk execution monolitik; script kontrol umum tetap berguna, tetapi tidak boleh dipakai membuka window monolitik.
+**Kapan dibaca:** saat menyiapkan backup/drill/restore controls, saat latihan drill di luar jam operasional, dan nanti setelah program-r2 menerbitkan window migration pengganti.
 **Siapa yang membaca:** owner/operator toko non-teknis yang menjalankan window, dengan teknisi pendamping bila ada `FAIL` atau konfigurasi path non-standar.
 
 ### 5. [Runbook Operator: Migrasi Produksi Exact-Money EM-6..EM-10](exact-money-production-migration-runbook.md)
 
-**Ringkasan:** Runbook ini adalah prosedur migration production exact-money pada frozen implementation baseline, lengkap dengan positive-chain evidence, adversarial disposition, preconditions teknis, urutan literal command, gate owner/fisik/window, dan rollback posture. Ia valid hanya pada implementation surface yang didokumentasikan; perubahan pada surface tersebut membuat runbook invalid sampai diregenerasi dan diverifikasi ulang.
-**Kapan dibaca:** hanya saat merencanakan atau menjalankan migration production exact-money, saat memverifikasi bahwa checkout masih cocok dengan baseline, dan saat menilai apakah semua gate software/owner/fisik benar-benar PASS.
+**Ringkasan:** Runbook ini adalah prosedur historis migration production exact-money monolitik pada frozen implementation baseline, lengkap dengan positive-chain evidence, adversarial disposition, preconditions teknis, urutan literal command, gate owner/fisik/window, dan rollback posture.
+**Status scaling:** superseded / pending-r2-program untuk eksekusi produksi karena chain monolitik gagal deterministic/fatal pada skala 100k–500k dan tidak feasible untuk ±2,9 juta sales.
+**Kapan dibaca:** untuk audit historis, desain program-r2, atau memahami invariant/gate; bukan untuk menjalankan migration production.
 **Siapa yang membaca:** operator migration dan teknisi pelaksana wajib; owner membaca ringkasan gate dan bagian keputusan/persetujuan.
 
 ### 6. [Runbook Operasional Piutang](piutang-operations-runbook.md)
@@ -72,8 +74,10 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 | [Production Cutover Runbook — Toko Pertama KasirSendiri](../design/production-cutover-runbook.md) | Melihat cutover lintas-domain toko pertama, dependency antar-domain, rollback decision tree, dan open-items register. | Bukan pengganti runbook migration exact-money; cek status open-items dan validitasnya sebelum dipakai. |
 | [Panduan Owner](../panduan-operator/panduan-owner.md), [Panduan Kasir](../panduan-operator/panduan-kasir.md), [Panduan Darurat](../panduan-operator/panduan-darurat.md) | Onboarding harian non-teknis untuk pekerjaan POS, approval, opname, piutang, fraud review, backup harian, dan kondisi darurat. | Panduan operasional umum; bila bertentangan dengan runbook gate yang lebih ketat, ikuti runbook gate dan eskalasi. |
 | [Runbook Operasi Shift Kasir](shift-operations-runbook.md) | Alur harian buka shift, transaksi, draft/disconnect, retur dengan approval, tutup shift/handover, dan tugas owner mingguan-bulanan. | Runbook timeline operasional berbasis UI HEAD; untuk detail per modul tetap rujuk panduan operator dan runbook backup/fraud. |
-| [Owner Execution Playbook](owner-execution-playbook.md) | Lembar cetak/isi-tangan owner untuk D1–D6, custody fisik, drill, dan pengawasan hari-H. | Harus dibaca bersama owner decision packet; durasi window hanya turunan keputusan D2, bukan rekomendasi menit independen. |
-| [Migration Window Minute-by-Minute](migration-window-minute-by-minute.md) | Checkpoint menit-per-menit, abort/reschedule, hard gate T+68, dan closeout window 90 menit. | Rencana kontrol untuk window 90 menit; bila D2 menghasilkan durasi lain, operator harus memakai rencana revisi/owner-approved, bukan mengubah checkpoint sendiri. |
+| [Owner Execution Playbook](owner-execution-playbook.md) | Lembar cetak/isi-tangan owner untuk D1–D6, custody fisik, drill, dan pengawasan hari-H. | Bagian hari-H monolitik superseded / pending-r2-program; D2 sekarang keputusan arsitektur program-r2, bukan durasi monolitik. |
+| [Migration Window Minute-by-Minute](migration-window-minute-by-minute.md) | Template historis checkpoint menit-per-menit, abort/reschedule, hard gate T+68, dan closeout window 90 menit. | Superseded untuk production monolitik; jangan dipakai sebagai rencana window nyata. |
+| [Migration scaling curve validation](../reviews/migration-scaling-curve-2026-12.md) | Evidence hard blocker EM-6 pada 100k/250k/500k dan arithmetic lower-bound 2,9M. | Sumber canonical mengapa monolitik current tidak feasible. |
+| [Archive-cutoff migration design](archive-cutoff-migration-design-2026-12.md) | Desain kontingensi copy-forward archive-cutoff untuk ±2,9 juta sales. | Desain kontingensi, belum GO; input utama program-r2. |
 | [Post-Migration Sequencing Plan](post-migration-sequencing-plan.md) | Peta dependency/conflict/execution order lane post-migration 01–17, extraction lanes, dan findings wave-5 yang belum punya lane. | Dokumen planning integrator/teknisi, bukan otorisasi implementation dan bukan prosedur harian owner. |
 | [Conveyor Resume Brief](conveyor-resume-brief.md) | Konteks historis conveyor/status lama. | **Historical exclusion yang disengaja:** bukan status current dan tidak boleh dipakai sebagai gate/runbook aktual. |
 | [Adversarial review index](../reviews/README.md) | Mengetahui verdict security/adversarial mana yang current, historical, atau superseded. | Index review, bukan prosedur operator; jangan mengutip round lama sebagai gate current tanpa membaca status lifecycle. |
@@ -86,12 +90,14 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 4. **[Owner Execution Playbook](owner-execution-playbook.md)** — cetak/isi lembar keputusan dan custody setelah membaca packet; pastikan D2 adalah keputusan evidence/risk terlebih dahulu, bukan memilih angka menit.
 5. **[Backup key custody](../runbooks/backup-key-custody.md)** — pahami custody key sebelum menyetujui migration atau menganggap backup dapat dipakai.
 6. **[Runbook Operasi Backup Harian](backup-operations-runbook.md)** — jalankan disiplin backup/verify/rotasi/restore drill yang menjadi fondasi rollback.
-7. **[Runbook Automasi Owner](../runbooks/owner-migration-automation.md)** — latih pre-flight, USB rotation, power-loss drill, dan smoke check sebelum hari-H. Baca juga [Migration Window Minute-by-Minute](migration-window-minute-by-minute.md) untuk checkpoint abort/reschedule.
-8. **[Runbook Migrasi Produksi Exact-Money](exact-money-production-migration-runbook.md)** — baca gate dan validitas frozen baseline; production tetap NO-GO bila ada gate yang belum PASS.
-9. **[Runbook Operasional Piutang](piutang-operations-runbook.md)** — setelah migration atau dalam operasi normal, jalankan penagihan dengan ekspektasi yang benar tentang WhatsApp/Telegram.
-10. **[Runbook Operasi Fraud](fraud-operations-runbook.md)** — akhiri dengan proses review fraud agar owner tidak salah membaca temuan sebagai vonis atau mengabaikan disposition.
-11. **[Runbook Respons Insiden Produksi](incident-response-runbook.md)** — baca setelah runbook operasional inti agar owner tahu jalur STOP/evidence/eskalasi saat keadaan tidak normal.
-12. **Opsional/teknis:** [Exact Money Migration Execution Plan](../design/exact-money-migration-execution-plan.md) dan [Production Cutover Runbook](../design/production-cutover-runbook.md) — baca hanya bila owner ingin memahami latar teknis dan dependency cutover lintas-domain.
+7. **[Migration scaling curve validation](../reviews/migration-scaling-curve-2026-12.md)** — pahami mengapa window monolitik current tidak boleh dijadwalkan.
+8. **[Archive-cutoff migration design](archive-cutoff-migration-design-2026-12.md)** — baca sebagai desain kontingensi program-r2, bukan keputusan GO.
+9. **[Runbook Automasi Owner](../runbooks/owner-migration-automation.md)** — latih kontrol backup/drill/smoke yang reusable; jangan membuka window monolitik. [Migration Window Minute-by-Minute](migration-window-minute-by-minute.md) hanya template historis.
+10. **[Runbook Migrasi Produksi Exact-Money](exact-money-production-migration-runbook.md)** — baca gate/invariant historis untuk audit/desain pengganti; production monolitik NO-GO independent dari owner gates.
+11. **[Runbook Operasional Piutang](piutang-operations-runbook.md)** — setelah migration pengganti atau dalam operasi normal, jalankan penagihan dengan ekspektasi yang benar tentang WhatsApp/Telegram.
+12. **[Runbook Operasi Fraud](fraud-operations-runbook.md)** — akhiri dengan proses review fraud agar owner tidak salah membaca temuan sebagai vonis atau mengabaikan disposition.
+13. **[Runbook Respons Insiden Produksi](incident-response-runbook.md)** — baca setelah runbook operasional inti agar owner tahu jalur STOP/evidence/eskalasi saat keadaan tidak normal.
+14. **Opsional/teknis:** [Exact Money Migration Execution Plan](../design/exact-money-migration-execution-plan.md) dan [Production Cutover Runbook](../design/production-cutover-runbook.md) — baca hanya bila owner ingin memahami latar teknis dan dependency cutover lintas-domain.
 
 ## Flowchart hubungan antar dokumen
 
@@ -113,12 +119,18 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
                    │ Owner Migration Automation    │
                    │ pre-flight/drill/smoke checks │
                    └──────────────┬───────────────┘
-                                  │ PASS evidence menjadi input gate
+                                  │ PASS evidence menjadi input kontrol umum
+                                  ▼
+                   ┌──────────────────────────────┐
+                   │ Migration Scaling Curve       │
+                   │ hard blocker monolitik 2,9M   │
+                   └──────────────┬───────────────┘
+                                  │ memblokir execution monolitik
                                   ▼
                    ┌──────────────────────────────┐
                    │ Exact-Money Migration Runbook │
-                   │ validitas baseline + gate GO/ │
-                   │ NO-GO + prosedur window       │
+                   │ historis/superseded: invariant│
+                   │ + gate, bukan window produksi │
                    └──────────────┬───────────────┘
                                   │ setelah migration/operasi normal
               ┌───────────────────┴───────────────────┐
@@ -133,7 +145,9 @@ Exact Money Migration Execution Plan ── menjelaskan desain/why ──▶ Mig
 Production Cutover Runbook ─────────── dependency lintas-domain ─▶ Migration Runbook
 Adversarial review index ───────────── status gate historis ─────▶ Migration Runbook
 Owner Execution Playbook ───────────── lembar keputusan/custody ───▶ Owner Decision Packet + Migration Runbook
-Minute-by-minute window ───────────── checkpoint/abort control ────▶ Migration Runbook
+Minute-by-minute window ───────────── template historis superseded ─▶ Migration Runbook
+Migration scaling curve ───────────── hard blocker monolitik ───────▶ keputusan program-r2
+Archive-cutoff design ─────────────── desain kontingensi belum GO ──▶ keputusan program-r2
 Post-Migration Sequencing Plan ────── lane dependency/order ───────▶ integrator pasca-migrasi
 Panduan operator umum ──────────────── onboarding harian ────────▶ semua runbook operasional
 Incident Response Runbook ───────────── STOP/evidence/eskalasi ──▶ memilih runbook resmi saat incident

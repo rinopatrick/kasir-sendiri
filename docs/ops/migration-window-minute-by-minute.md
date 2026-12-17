@@ -1,6 +1,8 @@
 # Rencana Menit-per-Menit Window Migrasi Produksi Exact-Money 90 Menit
 
-**Status: rencana eksekusi operator; bukan otorisasi produksi.** Dokumen ini menurunkan `docs/ops/exact-money-production-migration-runbook.md` menjadi jadwal menit-per-menit untuk satu maintenance window 90 menit. Runbook induk tetap sumber kebenaran command, binding artifact, dan gate. Jika ada konflik, runbook induk menang.
+> **STATUS: superseded / pending-r2-program untuk migration produksi monolitik.** Evidence scaling baru di `docs/reviews/migration-scaling-curve-2026-12.md` membuktikan chain EM-6..EM-10 saat ini **tidak memiliki completion finite** pada skala produksi: EM-6 gagal deterministic `RangeError: Invalid string length` pada fixture 100k/250k sales dan heap-OOM/exit 134 pada 500k. Produksi owner sekitar 2,9 juta sales. Bahkan lower-bound evidence-only sekitar 81–84 menit sudah melampaui budget chain monolitik T+10→T+68 yang hanya 58 menit. Dokumen ini tidak boleh dipakai untuk menjadwalkan atau menjalankan window migration produksi monolitik. Konten dipertahankan sebagai evidence historis/referensi kontrol; keputusan arsitektur pengganti menunggu program-r2, dengan `docs/ops/archive-cutoff-migration-design-2026-12.md` sebagai desain kontingensi yang belum GO.
+
+**Status lama: rencana eksekusi operator; sekarang superseded / pending-r2-program.** Dokumen ini menurunkan `docs/ops/exact-money-production-migration-runbook.md` menjadi jadwal menit-per-menit untuk satu maintenance window 90 menit monolitik. Runbook induk tetap sumber historis command, binding artifact, dan gate frozen HEAD. Jika ada konflik, scaling blocker terbaru menang: rencana ini tidak boleh dipakai untuk produksi.
 
 **Baseline implementasi:** `762dc179d635e6ecc0c2acaf81738f74b40e02c6` atau descendant documentation-only dengan diff kosong pada `src/`, `scripts/`, `package.json`, dan `package-lock.json`, diverifikasi sesuai runbook bagian 1. Satu perbedaan implementation surface membuat rencana ini invalid.
 
@@ -82,10 +84,12 @@ Semua item ini wajib selesai sebelum menit nol. Jika belum selesai, window dibat
 7. Hardware restore drill dan power-loss physical evidence owner lengkap.
 8. Toko dinyatakan tutup; POS server, sync, restore job, backup writer, dan semua SQLite writer lain siap dihentikan.
 9. Owner/approver/witness hadir atau tersedia pada channel keputusan yang disepakati; actor owner, session, dan device aktif.
-10. Untuk target dataset mendekati 100k sale, production-scale timing evidence sudah ada atau owner accepted-risk tertulis menyatakan bahwa window 90 menit belum evidence-backed; tanpa salah satu ini D2 belum lengkap.
+10. **Superseded:** untuk chain monolitik current tidak ada production-scale timing evidence atau accepted-risk yang dapat melengkapi D2. EM-6 gagal deterministic/fatal jauh di bawah produksi ±2,9 juta sales; D2 harus menunggu arsitektur program-r2.
 11. Log hari-H di bagian 8 sudah disiapkan dengan nama operator, approver, witness, window ID, timezone UTC, dan baseline hash.
 
 ## 4. Timeline menit-per-menit 90 menit
+
+> **Boundary scaling:** seluruh timeline T+00→T+90 di bawah adalah template historis chain monolitik. Budget T+10→T+68 sudah tidak valid pada skala produksi karena evidence floor saja 81–84 menit dan EM-6 tidak complete. Jangan mengisi atau mengeksekusi tabel ini sebagai window nyata sebelum program-r2 menghasilkan desain dan validasi baru.
 
 `T+00` adalah waktu mulai window UTC yang ditandatangani owner. “Target” adalah budget operator; “hard gate” adalah keputusan wajib. Setelah recalibration r3, menit pada tabel dibaca sebagai **latest control checkpoints**, bukan waktu tunggu wajib: bila satu lane selesai lebih awal dan gate-nya PASS, operator boleh melanjutkan fase berikutnya lebih awal dengan tetap mencatat actual start/end. T+68 tetap latest hard gate untuk chain completion; slack measured-scale tidak boleh dipakai untuk retry liar, patch artifact, atau kompresi quiet floor.
 
@@ -236,8 +240,8 @@ Witness signature/time:
 
 ## 9. Prinsip operator terakhir
 
-1. Sepuluh menit quiet-writer floor adalah floor arsitektural, bukan target performa.
-2. T+68 adalah latest hard gate, bukan waktu tunggu wajib; operator boleh maju lebih awal hanya setelah chain lengkap dan semua gate pass.
+1. Sepuluh menit quiet-writer floor adalah floor historis chain lama, bukan target performa; pada skala produksi evidence floor total justru melampaui window.
+2. T+68 adalah latest hard gate historis untuk rencana monolitik 90 menit, tetapi rencana itu superseded; tidak ada production GO yang boleh diturunkan darinya.
 3. Slack measured-scale adalah reserve produksi/retry/incident, bukan license kompresi, patch artifact, atau retry liar.
 4. Evidence tidak reusable antar-window, antar-schema, antar-slice, atau antar-owner/installation binding.
 5. Positive-chain PASS pada frozen HEAD bukan izin melewati owner decision atau runtime gate.

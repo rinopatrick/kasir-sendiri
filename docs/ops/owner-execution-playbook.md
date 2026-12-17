@@ -1,5 +1,7 @@
 # Owner Execution Playbook — Migrasi Produksi Exact-Money
 
+> **STATUS: superseded / pending-r2-program untuk migration produksi monolitik.** Evidence scaling baru di `docs/reviews/migration-scaling-curve-2026-12.md` membuktikan chain EM-6..EM-10 saat ini **tidak memiliki completion finite** pada skala produksi: EM-6 gagal deterministic `RangeError: Invalid string length` pada fixture 100k/250k sales dan heap-OOM/exit 134 pada 500k. Produksi owner sekitar 2,9 juta sales. Bahkan lower-bound evidence-only sekitar 81–84 menit sudah melampaui budget chain monolitik T+10→T+68 yang hanya 58 menit. Dokumen ini tidak boleh dipakai untuk menjadwalkan atau menjalankan window migration produksi monolitik. Konten dipertahankan sebagai evidence historis/referensi kontrol; keputusan arsitektur pengganti menunggu program-r2, dengan `docs/ops/archive-cutoff-migration-design-2026-12.md` sebagai desain kontingensi yang belum GO.
+
 **Untuk dicetak dan diisi dengan pena.** Dokumen ini memandu owner non-teknis untuk:
 
 1. memutuskan enam hal D1–D6 dari `docs/ops/owner-decision-packet-2026-12.md`,
@@ -10,7 +12,7 @@
 
 Dokumen ini **bukan** pengganti `docs/ops/exact-money-production-migration-runbook.md` dan **bukan** otorisasi otomatis.
 
-Bagian yang menyentuh database tetap dikerjakan operator teknis yang sudah membaca runbook produksi. Peran owner adalah:
+Bagian yang menyentuh database pada desain pengganti tetap dikerjakan operator teknis yang sudah membaca runbook final program-r2. Runbook monolitik lama hanya referensi historis. Peran owner adalah:
 
 - memutuskan,
 - hadir,
@@ -61,7 +63,7 @@ Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sam
 | Keputusan | Bahasa sederhana | Pilihan owner |
 |---|---|---|
 | D1 — trust boundary | Database dan bukti digital berada pada satu mesin. Bila penyerang menguasai mesin dan key owner sekaligus, bukti tidak bisa dipercaya. | **A** terima sisa risiko dengan penjagaan key owner yang ketat dan kontrol fisik, atau **B** investasi external anchoring. Rekomendasi agent di decision packet: A untuk toko tunggal bila key custody benar-benar offline; lihat nuansa DPAPI host pada bagian D3 sebelum menandatangani. |
-| D2 — window migration | Realistic rehearsal 3k terukur **11m31.963s** (mendekati 11,5 menit), tetapi itu bukan janji production-scale. Strict-linear sensitivity untuk 100k memberi contingency **84,075 menit** dengan completion sekitar **T+94,075**; window 90 menit tidak evidence-backed untuk target mendekati 100k tanpa rehearsal production-scale atau accepted-risk tertulis. | Pilih tertulis **A** production-scale rehearsal dulu atau **B** accepted-risk tertulis sebelum mengisi jadwal/durasi apa pun. Durasi window hanya turunan dari keputusan D2 tersebut. Jangan memotong window di bawah 60 menit karena quiet floor, backup awal/akhir, verifikasi, business smoke, dan restore contingency berada di luar chain internal. |
+| D2 — migration architecture + window | Chain monolitik current tidak feasible pada produksi ±2,9 juta sales: EM-6 `RangeError` pada 100k/250k dan heap-OOM/exit 134 pada 500k; lower-bound evidence-only 81–84 menit melampaui budget chain 58 menit. | Pilih tertulis **A** archive-cutoff setelah proof desain, **B** chunked/streaming full migration setelah implementation baru terbukti completion finite, atau **C** tunda migration. Opsi rehearsal/accepted-risk untuk monolitik adalah `superseded`; tidak ada jadwal/durasi window monolitik yang boleh diisi. |
 | D3 — signing key custody | Signing key Ed25519 adalah tanda tangan digital owner atas evidence migration. Ia berbeda dari recovery key backup. | Tentukan media, pemegang, lokasi, jadwal rotasi, dan langkah bila key hilang/dicuri. |
 | D4 — WhatsApp piutang | Pada HEAD, tombol **WhatsApp** di menu **Piutang** membuka tautan `wa.me`. Staf tetap menekan kirim manual di aplikasi WhatsApp. | **A** lanjut manual tanpa biaya, atau **B** evaluasi Meta WhatsApp Business API berbayar. Rekomendasi agent: A dulu. |
 | D5 — POS draft recovery | Draft POS dilindungi integrity/scope dan dibersihkan saat logout/abandon. Tetapi same-origin JavaScript berbahaya tetap dapat membaca `localStorage`. Artinya, draft belum aman dari serangan browser yang sudah berada di asal aplikasi yang sama. | Terima sisa risiko secara tertulis atau tolak fitur draft-recovery. Detail ada di `docs/decisions/0023-pos-cart-draft-recovery-scoping.md`. |
@@ -152,54 +154,54 @@ Keputusan D1: `A / B`
 Kontrol host yang benar-benar dipakai (lokasi fisik/ruang terkunci, siapa pemegang akun admin OS, lock screen, disk encryption bila ada): `________________________________________________`  
 Catatan owner: `________________________________________________`
 
-### D2 — Maintenance window
+### D2 — Migration architecture dan maintenance window
 
-**Isi bagian ini hanya setelah jalur D2 pada `docs/ops/owner-decision-packet-2026-12.md` dipilih tertulis.** Durasi dan jam di bawah adalah konsekuensi dari keputusan itu, bukan rekomendasi menit yang berdiri sendiri.
+**Status keputusan: pending-r2-program. Monolithic window tidak boleh dipilih.**
 
-Evidence timing yang wajib dibaca owner/operator sebelum memilih:
+Evidence scaling yang wajib dibaca owner/operator sebelum memilih apa pun:
 
-- realistic rehearsal 3k terukur **11m31.963s** (mendekati 11,5 menit) pada 3.000 sales; ini bukan janji durasi untuk production-scale 100k sales;
-- strict-linear sensitivity untuk 100k memberi contingency **84,075 menit**; karena contingency dimulai sekitar T+10, completion jatuh sekitar **T+94,075** dan tidak muat dalam hard gate T+68 maupun window 90 menit;
-- untuk owner target mendekati 100k sales, window 90 menit **tidak evidence-backed** tanpa rehearsal production-scale atau measurement tambahan;
-- jangan memotong window di bawah 60 menit karena quiet floor, backup awal, verifikasi, input/drill, protected backup akhir, business smoke, dan restore contingency berada di luar angka chain internal.
+- produksi nyata sekitar **2,9 juta sales** selama ±10 tahun, jauh di atas fixture rehearsal 3k maupun sensitivity lama 100k;
+- pada fixture **100k dan 250k sales**, EM-6 gagal deterministic dengan `RangeError: Invalid string length` saat membuat canonical report;
+- pada fixture **500k sales**, EM-6 mematikan proses Node dengan heap out-of-memory / exit 134;
+- lower-bound evidence-only pada 2,9 juta sales sekitar **81–84 menit** untuk lima evidence slice + quiet floor, sebelum migration EM-6..EM-10, drill, backup akhir, integrity tambahan, dan gate manusia;
+- budget chain monolitik efektif T+10→T+68 hanya **58 menit**, sehingga bahkan evidence-only lower-bound sudah tidak muat.
 
-Pilihan jalur D2 yang sudah ditandatangani di decision packet:
+Konsekuensi hukum operasional: pilihan lama **A production-scale rehearsal untuk chain monolitik** dan **B accepted-risk tanpa rehearsal** sama-sama `superseded`. Owner tidak boleh menandatangani window monolitik sebagai risiko yang diterima, karena kegagalan EM-6 bukan risiko probabilistik melainkan defect deterministic pada skala yang jauh lebih kecil dari produksi.
 
-- [ ] **A — Production-scale rehearsal dulu.** Window produksi hanya dijadwalkan setelah rehearsal pada dataset mendekati skala nyata dan hardware kelas produksi selesai, dengan hasil ukur chain, backup final, smoke, dan restore path dicatat sebagai evidence.
-- [ ] **B — Accepted-risk tertulis tanpa rehearsal production-scale.** Owner menandatangani secara eksplisit bahwa window yang dipilih belum evidence-backed untuk skala 100k, dan abort/incident criteria tidak boleh dilonggarkan.
+Keputusan yang masih harus diambil setelah program-r2 menghasilkan evidence/desain final:
 
-Keputusan jalur D2: `A / B`  
-Decision reference untuk jalur D2: `________________________________`  
-Tanggal evidence rehearsal production-scale (wajib bila memilih A): `________________________________`  
-Ringkasan hasil rehearsal/accepted risk yang menjadi dasar durasi: `________________________________________________`
+- [ ] **A — Archive-cutoff copy-forward.** Pilih desain kontingensi archive-cutoff (`docs/ops/archive-cutoff-migration-design-2026-12.md`) hanya setelah measurement distribusi produksi, baseline correctness proof, reporting bridge proof, evidence proof, dan rollback drill yang diminta desain itu PASS.
+- [ ] **B — Chunked/streaming full migration.** Pilih full migration hanya setelah EM-6 report persistence direkayasa ulang streaming/chunked dan seluruh chain terbukti completion finite pada skala mendekati produksi dalam window yang owner terima.
+- [ ] **C — Tunda migration.** Tidak melakukan migration exact-money sampai salah satu jalur di atas evidence-backed.
 
-Hari/tanggal lokal: `________________________________`  
-Jam mulai lokal: `________________________________`  
-Jam selesai lokal: `________________________________`  
-Durasi yang disediakan sebagai turunan keputusan D2: `________ menit`  
-Dasar perhitungan durasi: `[ ] hasil rehearsal production-scale  [ ] accepted-risk tertulis  [ ] lainnya: ______`  
+Keputusan arsitektur D2: `A / B / C`  
+Decision reference program-r2: `________________________________`  
+Tanggal evidence program-r2 yang menjadi dasar: `________________________________`  
+Ringkasan evidence yang menjadi dasar keputusan: `________________________________________________`
+
+Hari/tanggal lokal: `belum boleh diisi untuk monolithic chain`  
+Jam mulai lokal: `belum boleh diisi untuk monolithic chain`  
+Jam selesai lokal: `belum boleh diisi untuk monolithic chain`  
+Durasi window final hanya boleh diturunkan dari desain pengganti yang sudah tervalidasi: `________ menit`  
 `windowId`: `MW-________________________`  
 `windowStartedAt` UTC ISO-8601: `________________________`  
 `windowEndsAt` UTC ISO-8601: `________________________`  
-Catat: operator yang mengisi variabel teknis harus mengonversi jam lokal ke UTC. Untuk Bengkulu/WIB (UTC+7), contoh 21.00 WIB menjadi `14:00:00.000Z` pada tanggal yang sama; untuk jam 00.00–06.59 WIB, tanggal UTC dapat mundur satu hari.
 Owner actor user id: `________________________________`  
 Approver/witness (`--approved-by`, harus `auth_users.id` owner aktif, bukan display name): `________________________________`  
 Nama saksi manusia yang hadir fisik: `________________________________`  
 Operator teknis: `________________________________`  
-Catatan validitas window: maksimum 24 jam; durasi aktual harus diturunkan dari keputusan D2 di atas, bukan dari preset menit playbook.  
 Mesin POS target/model CPU-RAM-disk: `________________________________`  
-Bukti perbandingan dengan hardware rehearsal: `________________________________`
+Bukti perbandingan dengan hardware rehearsal/desain baru: `________________________________`
 
 Saya menyetujui:
 
-- [ ] Hardware target sudah dibuktikan operator tidak lebih lemah dari hardware rehearsal; bila tidak dapat dibuktikan, window ini batal atau dijadwalkan ulang dengan margin/keputusan teknis baru.
-- [ ] Toko tutup atau tidak menerima transaksi selama window.
-- [ ] POS server, sinkronisasi, restore job, backup writer, dan SQLite writer lain dihentikan sebelum evidence pertama.
-- [ ] Evidence artifact tidak boleh dipakai ulang di luar window ini.
-- [ ] Restore/continuity contingency tetap tersedia selama window.
-- [ ] Saya membaca/menggunakan `docs/ops/migration-window-minute-by-minute.md` sebagai kontrol abort/reschedule: T+68 adalah latest hard gate untuk chain completion, delay start chain adalah keputusan abort/reschedule, quiet floor tidak boleh dikompresi, dan tidak ada mutation baru setelah T+60 kecuali chain masih berada dalam satu lane sah yang diyakini selesai sebelum T+68.
-- [ ] Window dibatalkan bila writer masih aktif, drill gagal, artifact mismatch, invariant violation, listrik/UPS tidak stabil, atau waktu tersisa tidak cukup.
-- [ ] Untuk target mendekati 100k sales, saya tidak memperlakukan window 90 menit sebagai bukti kesiapan; bila contingency strict-linear muncul, operator menghentikan forward progress sesuai runbook/minute-by-minute alih-alih memaksakan selesai.
+- [ ] Saya memahami chain monolitik EM-6..EM-10 saat ini tidak feasible pada skala produksi dan tidak boleh dijadwalkan.
+- [ ] Saya tidak memakai `docs/ops/migration-window-minute-by-minute.md` sebagai rencana produksi sampai program-r2 menggantinya.
+- [ ] Window apa pun hanya boleh dijadwalkan setelah arsitektur pengganti dipilih tertulis, measurement/baseline/bridge/evidence proof yang diminta selesai, dan rencana menit-per-menit baru disetujui.
+- [ ] Toko tutup atau tidak menerima transaksi selama window final yang sah.
+- [ ] Evidence artifact tidak boleh dipakai ulang di luar window final yang sah.
+- [ ] Restore/continuity contingency tetap tersedia selama window final yang sah.
+- [ ] Window dibatalkan bila writer masih aktif, drill gagal, artifact mismatch, invariant violation, listrik/UPS tidak stabil, atau waktu tersisa tidak cukup menurut rencana pengganti.
 
 ### D3 — Signing key custody
 
@@ -290,18 +292,20 @@ Tanggal/jam: `________________________________`
 
 ## 4. Cara menjadwalkan window setelah keputusan D2
 
-- [ ] Pastikan jalur D2 sudah dipilih tertulis terlebih dahulu: production-scale rehearsal dulu **atau** accepted-risk tertulis. Jangan mengisi durasi/jam sebagai rekomendasi independen.
-- [ ] Pilih malam atau hari quiet saat toko benar-benar tutup. Jangan memilih jam yang masih mungkin ada transaksi, update OS, restore job, atau backup writer lain.
-- [ ] Turunkan durasi dari evidence keputusan D2. Realistic 3k yang terukur sekitar 11,5 menit hanya data skala rehearsal; strict-linear contingency 100k adalah 84,075 menit dengan completion sekitar T+94,075 dan tidak muat dalam window 90 menit.
-- [ ] Batas minimum tetap **60 menit** karena quiet-writer observation floor, backup awal, verifikasi, input EM-8, drill, backup final, business smoke, dan restore contingency berada di luar chain internal. Batas minimum ini bukan bukti bahwa window pendek cukup untuk 100k.
+> **superseded / pending-r2-program:** prosedur di section ini hanya template historis untuk chain monolitik. Tidak ada window produksi yang boleh dijadwalkan sampai D2 baru memilih arsitektur pengganti yang evidence-backed.
+
+- [ ] Pastikan keputusan arsitektur D2 program-r2 sudah dipilih tertulis terlebih dahulu: archive-cutoff, chunked/streaming full migration, atau tunda. Untuk chain monolitik current, jangan mengisi durasi/jam sama sekali.
+- [ ] Pilih malam atau hari quiet saat toko benar-benar tutup hanya setelah runbook pengganti sah ada. Jangan memilih jam yang masih mungkin ada transaksi, update OS, restore job, atau backup writer lain.
+- [ ] Jangan menurunkan durasi dari evidence monolitik lama. Realistic 3k sekitar 11,5 menit dan strict-linear 100k 84,075 menit sekarang hanya evidence historis; scaling curve membuktikan chain current gagal sebelum skala produksi.
+- [ ] Angka minimum **60 menit** pada rencana lama bukan floor yang sah untuk production. Window final hanya boleh diturunkan dari measurement desain pengganti yang tervalidasi.
 - [ ] Tentukan satu owner actor, satu operator teknis, satu witness/approver, dan satu orang yang mengamankan media fisik. Satu orang boleh merangkap hanya bila identitas `--approved-by` tetap valid sebagai owner aktif sesuai runbook.
 - [ ] Pastikan owner yang menjadi actor sudah login pada device aktif sebelum window; migration memerlukan session/device aktif.
 - [ ] Siapkan UPS terisi, mesin POS nyata, USB custody, buku log, pena, jam yang benar, dan akses fisik ke stopkontak/input UPS.
 - [ ] Tulis abort criteria di lembar keputusan sebelum mulai. Waktu tidak cukup adalah alasan sah untuk membatalkan, bukan alasan untuk mempercepat secara berbahaya.
-- [ ] Pakai checkpoint abort/reschedule dari `docs/ops/migration-window-minute-by-minute.md`: T+68 adalah latest hard gate chain completion; delay start chain adalah keputusan abort/reschedule, bukan slack otomatis; quiet floor tidak boleh dikompresi; tidak ada mutation baru setelah T+60 kecuali chain masih berada dalam satu lane sah yang diyakini selesai sebelum T+68; backup/smoke FAIL berarti traffic POS tetap tertutup.
-- [ ] `docs/ops/migration-window-minute-by-minute.md` saat ini adalah rencana kontrol untuk window 90 menit. Bila keputusan D2 menghasilkan durasi lain, STOP dan minta rencana menit-per-menit yang direvisi/disetujui; jangan mengubah checkpoint sendiri.
+- [ ] Jangan memakai checkpoint abort/reschedule dari `docs/ops/migration-window-minute-by-minute.md` sebagai rencana produksi; dokumen itu superseded untuk chain monolitik. Prinsip fail-closed yang tetap berlaku: writer aktif berarti STOP, quiet observation tidak boleh dikompresi dalam desain apa pun, backup/smoke FAIL berarti traffic POS tetap tertutup.
+- [ ] Bila program-r2 menghasilkan durasi/arsitektur baru, STOP dan minta rencana menit-per-menit baru yang direvisi/disetujui; jangan mengubah checkpoint lama sendiri.
 - [ ] Jangan memakai timestamp masa lalu/masa depan untuk mengelabui validator. Evidence harus benar-benar terjadi setelah `windowStartedAt` dan sebelum `windowEndsAt`.
-- [ ] Bila dataset produksi lebih besar dari dataset rehearsal, hardware lebih lemah, atau operator ragu, jangan “menambah menit” berdasarkan intuisi. Jadwalkan ulang berdasarkan production-scale rehearsal atau minta owner memperbarui accepted-risk tertulis.
+- [ ] Bila dataset produksi lebih besar dari dataset validasi desain pengganti, hardware lebih lemah, atau operator ragu, jangan “menambah menit” berdasarkan intuisi. Jadwalkan ulang berdasarkan measurement program-r2 atau batalkan window.
 
 Pola penggunaan window yang lebih aman: awal untuk freeze/preflight/custody, inti window tanpa interupsi untuk evidence dan migration, akhir untuk backup final/smoke/rotasi USB, dan sisa waktu sebagai buffer. Jangan mengisi seluruh window tanpa buffer perbaikan masalah.
 
@@ -381,6 +385,8 @@ Bahasa sederhananya: **mesin cadangan belum boleh dianggap siap menyelamatkan to
 
 ## 6. Persiapan H-7 sampai H-1 sebelum window
 
+> **superseded / pending-r2-program untuk execution monolitik:** item backup/key/drill masih berguna sebagai kontrol umum, tetapi checklist migration EM-6..EM-10 di bawah tidak boleh dijalankan sebagai persiapan production window monolitik.
+
 - [ ] Semua keputusan D1–D6 sudah ditandatangani.
 - [ ] `docs/ops/exact-money-production-migration-runbook.md` dibaca operator teknis, bukan hanya owner.
 - [ ] Implementation identity diverifikasi oleh operator sesuai runbook bagian 1. Command yang dipakai runbook adalah:
@@ -414,6 +420,8 @@ if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invali
 - [ ] Semua orang yang harus hadir sudah tahu lokasi, jam, peran, dan nomor kontak darurat.
 
 ## 7. Urutan hari-H yang terintegrasi dengan runbook migration
+
+> **superseded / pending-r2-program:** urutan hari-H ini mengikuti chain monolitik dan tidak boleh dipakai untuk produksi. Simpan sebagai referensi historis sampai program-r2 menerbitkan runbook pengganti.
 
 Daftar ini adalah ringkasan pengawasan owner. Detail literal dan command lengkap tetap ada di `docs/ops/exact-money-production-migration-runbook.md`; jangan mengganti runbook itu dengan ringkasan ini.
 
@@ -509,7 +517,8 @@ scripts/ops/post-migration-smoke.cmd --db $Db --report (Join-Path $Ops "post-mig
 
 STOP segera bila salah satu terjadi:
 
-- [ ] Owner belum menandatangani D1–D6.
+- [ ] Owner/operator mencoba memakai chain monolitik EM-6..EM-10 untuk produksi; itu superseded / pending-r2-program.
+- [ ] Owner belum menandatangani D1–D6 yang masih berlaku dan keputusan arsitektur D2 program-r2.
 - [ ] Implementation surface berbeda dari baseline runbook.
 - [ ] Node bukan 26.x atau `npm run verify` gagal pada mesin migration.
 - [ ] Preflight memuat satu pun `FAIL`.

@@ -25,6 +25,8 @@ Implementation baseline freeze: `762dc17` (lihat runbook final untuk hash lengka
 - **Scheduler/daemon**: program yang menjalankan pekerjaan otomatis berulang. Pada HEAD belum ada untuk backup.
 - **Prune**: menghapus backup lama sesuai aturan retensi.
 - **Revalidation**: memeriksa ulang backup sebelum dihapus.
+- **Archive-cutoff**: memindahkan hanya data baru dan data yang masih terbuka ke sistem baru. Data lama disimpan sebagai arsip yang masih bisa dibaca.
+- **Federated reporting**: laporan menggabungkan data baru dan arsip lama, lalu memberi tahu dari mana tiap bagian berasal.
 
 Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sama dengan aplikasi atau dokumen teknis. Gunakan kamus ini untuk artinya; jangan mengganti tulisan exact itu saat mengisi formulir.
 
@@ -32,6 +34,9 @@ Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sam
 
 - Runbook produksi utama: `docs/ops/exact-money-production-migration-runbook.md`.
 - Timeline menit-demi-menit: `docs/ops/migration-window-minute-by-minute.md`.
+- Bukti scaling baru: `docs/reviews/migration-scaling-curve-2026-12.md`; artefak mentah ada di `ops/migration-scaling-curve-2026-12/`.
+- Desain archive-cutoff: `docs/ops/archive-cutoff-migration-design-2026-12.md`.
+- Verdict akhir lintas gate: `docs/ops/production-readiness-final-report-2026-12.md`.
 - Constraint EM-9 short-root Windows: ops/scratch root harus pendek dan tidak deeply nested; bentuk rekomendasi `D:\KasirOps\exact-money\$env:COMPUTERNAME` atau `C:\KasirOps\exact-money\$env:COMPUTERNAME`; operator wajib membaca output `continuity snapshot path probe length=...` sebelum window. Target probe harus **di bawah 240 chars**; bila `>=240`, STOP sebelum evidence pertama dan pindahkan root (`docs/reviews/migration-runbook-dryrun-r3-2026-12.md:28`, `docs/reviews/migration-runbook-dryrun-r3-2026-12.md:29`). Constraint ini menutup blocker path-length EM-9 hanya bila short-root dan preflight benar-benar dipakai; production tetap NO-GO bila probe `>=240` atau gate owner/fisik lain belum PASS (`docs/reviews/migration-runbook-dryrun-r3-2026-12.md:133`, `docs/reviews/migration-runbook-dryrun-r3-2026-12.md:135`).
 
 ---
@@ -59,29 +64,56 @@ Anchor produksi di-sign Ed25519 dan diverifikasi terhadap fingerprint key milik 
 
 **Rekomendasi agent (non-binding):** Opsi A proporsional untuk toko tunggal Bengkulu, **dengan syarat** key custody benar-benar offline. Opsi B layak dipertimbangkan ulang hanya jika multi-cabang atau nilai inventory naik signifikan.
 
-## D2 — Maintenance window timing
+## D2 — Jalur migrasi: archive-cutoff + rehearsal, bukan window monolitik
 
-### Hasil ukur yang penting
+### Bukti baru yang mengubah keputusan
 
-Pengukuran rehearsal r3 memakai dataset realistis 3.000 sales, bukan production-scale 100k:
+Ini bukan lagi pertanyaan “berani ambil risiko atau rehearsal dulu”. Bukti scaling baru menunjukkan window monolitik **tidak bisa selesai** pada skala toko:
 
-- Wall-clock realistic 3k yang terukur adalah **11m31.963s**; ini mendekati 11,5 menit pada 3.000 sales, bukan janji durasi untuk 100k sales (`ops/migration-timing-analysis-2026-12/README.md:101`).
-- Quiet-observation floor tetap 10 menit karena lima invocation membawa floor `600.000 ms`; pada realistic 3k, variable work non-quiet hanya `82.890,457 ms` (`ops/migration-timing-analysis-2026-12/README.md:65`).
-- Strict-linear sensitivity untuk 100k memberi contingency **84,075 menit** (`ops/migration-timing-analysis-2026-12/README.md:127`). Karena contingency dimulai sekitar T+10, completion jatuh sekitar **T+94,075**, sehingga tidak muat dalam hard gate T+68 maupun window 90 menit (`ops/migration-timing-analysis-2026-12/README.md:132`, `ops/migration-timing-analysis-2026-12/README.md:134`).
-- Analisis timing menyatakan eksplisit: untuk owner target mendekati 100k sales, window 90 menit **tidak evidence-backed** tanpa rehearsal production-scale atau measurement tambahan (`ops/migration-timing-analysis-2026-12/README.md:141`, `ops/migration-timing-analysis-2026-12/README.md:142`).
+- Produksi nyata sekitar **2,9 juta sales** dari 10 tahun data digital, atau sekitar 800–4.000 transaksi per hari.
+- Pada fixture **100k** dan **250k sales**, langkah EM6 selalu gagal dengan `RangeError: Invalid string length`.
+- Pada fixture **500k sales**, EM6 mematikan proses dengan heap out-of-memory / exit `134`.
+- Produksi 2,9 juta sales jauh lebih besar daripada titik gagal itu. Jadi chain monolitik saat ini **tidak punya waktu selesai yang finite**. Ia berhenti karena error, bukan hanya berjalan lambat.
+- Bahkan jika EM6 nanti diperbaiki, bukti paling ringan saja membutuhkan sekitar **81–84 menit** pada 2,9 juta sales. Budget efektif window lama hanya **58 menit**. Ini masih belum termasuk EM6–EM10, backup akhir, drill, dan pemeriksaan manusia.
+
+Bukti lengkap: `docs/reviews/migration-scaling-curve-2026-12.md`. Artefak mentah: `ops/migration-scaling-curve-2026-12/`. Kesimpulan desain: `docs/ops/archive-cutoff-migration-design-2026-12.md`.
 
 ### Artinya untuk owner
 
-Angka lama “lebih aman 90 menit” tidak boleh lagi dibaca sebagai bukti kesiapan untuk toko mendekati 100k sales. Pilihan owner sekarang harus tertulis sebagai salah satu dari dua jalur:
+Tanda tangan owner tidak dapat membuat proses yang crash menjadi selesai. Karena itu opsi lama “terima risiko tanpa rehearsal” **dihapus**. Satu-satunya jalur yang masih masuk akal adalah:
 
-| Opsi | Arti sederhana | Konsekuensi |
-|---|---|---|
-| **A — Production-scale rehearsal dulu** | Jalankan rehearsal pada dataset mendekati skala nyata dan hardware kelas produksi. Ukur ulang chain, backup final, smoke, dan restore path sebelum window dikunci. | Rekomendasi agent. Ini satu-satunya jalur yang mengubah timing dari model sensitivity menjadi evidence terukur (`ops/migration-timing-analysis-2026-12/README.md:142`). |
-| **B — Terima risiko tertulis tanpa rehearsal** | Owner tetap memakai window yang dipilih tanpa production-scale measurement. | Harus ditandatangani sebagai accepted risk eksplisit bahwa 90 menit belum terbukti pada skala 100k. Abort/incident criteria tidak boleh dilonggarkan (`ops/migration-timing-analysis-2026-12/README.md:142`). |
+1. memakai desain **archive-cutoff copy-forward**,
+2. memperbaiki dua blocker teknis dengan izin unfreeze tertulis,
+3. menjalankan rehearsal pada ukuran cutoff dan hardware yang mewakili toko,
+4. baru memilih tanggal window produksi.
 
-Jangan memotong window di bawah 60 menit. Alasannya tetap sama: quiet floor, backup awal, verifikasi, protected backup akhir, business smoke, dan restore contingency berada di luar angka chain internal. Untuk target mendekati 100k sales, hard gate T+68 dan completion contingency sekitar T+94 berarti operator harus siap menghentikan forward progress sesuai runbook, bukan “memaksakan selesai” demi window.
+Dalam bahasa sederhana: jangan memindahkan seluruh 10 tahun data dalam satu malam. Pindahkan data yang masih dipakai untuk kerja harian. Segel data lama sebagai arsip yang tetap bisa dibuka untuk laporan.
 
-**Keputusan owner:** pilih kapan window dijadwalkan, siapa operator yang hadir, apakah memakai jalur A atau B di atas, dan pastikan hardware target tidak lebih lemah dari hardware rehearsal.
+### Keputusan owner yang harus ditulis
+
+Owner harus menulis jawaban untuk empat hal ini. Agent tidak boleh memilih sendiri.
+
+| Keputusan | Pilihan dan artinya |
+|---|---|
+| **D2a — panjang cutoff** | Pilih **6 bulan**, **13 bulan**, atau **24 bulan**. **6 bulan**: paling sedikit data yang dipindah, rehearsal paling ringan, tetapi laporan lintas arsip lebih sering dibutuhkan. **13 bulan**: pilihan sementara yang paling seimbang; menutup 12 bulan penuh, bulan berjalan, dan perbandingan bulan yang sama tahun lalu. **24 bulan**: paling nyaman untuk operasional, tetapi volume hampir dua kali lipat dan manfaat cutoff berkurang. Pilihan akhir harus menunggu hitung distribusi bulanan produksi. |
+| **D2b — laporan lintas arsip** | Owner harus menerima atau menolak **federated reporting**. Artinya laporan yang melewati tanggal cutoff menggabungkan data baru dan arsip lama, dengan label sumber data. Jika bridge ini belum siap, laporan lintas cutoff harus menolak dengan aman, bukan memberi angka yang kurang. Jika owner tidak menerima model ini, archive-cutoff tidak boleh dipakai. |
+| **D2c — izin unfreeze untuk dua blocker** | Owner harus memberi izin tertulis untuk membuka freeze hanya pada dua pekerjaan: **(1)** EM6 streaming/chunked report persistence supaya tidak membuat satu string raksasa, dan **(2)** perbaikan lane-11 self-poisoning pada exact inventory cost evidence. Tanpa izin ini, jalur migrasi tetap NO-GO. |
+| **D2d — target kalender** | Owner memilih musim target setelah rehearsal. Hindari musim anak sekolah karena toko sibuk. Pertimbangkan sesudah Lebaran atau periode lain yang benar-benar sepi. Tanggal exact jangan dipilih sebelum rehearsal archive-cutoff PASS. |
+
+### Rekomendasi agent
+
+Pilih **13 bulan** sebagai titik awal analisis, bukan sebagai keputusan final. Alasannya: 13 bulan menutup kebutuhan laporan bulanan normal dan perbandingan tahun lalu, tetapi tetap memotong sebagian besar volume 10 tahun. Jika owner sering membuka laporan dua tahun, bandingkan dengan 24 bulan sebelum menandatangani.
+
+### Bukti yang wajib ada sebelum window disetujui
+
+- perbaikan EM6 streaming PASS pada skala besar;
+- perbaikan lane-11 self-poisoning PASS;
+- rehearsal archive-cutoff PASS pada volume cutoff dan hardware kelas produksi;
+- laporan lintas arsip PASS atau fail-closed sesuai desain;
+- runbook final direvisi untuk archive-cutoff;
+- `npm run verify` PASS pada HEAD yang akan dipakai.
+
+**Keputusan owner:** isi tertulis D2a, D2b, D2c, dan D2d, lalu tentukan operator dan approver. Jangan memakai runbook monolitik lama sebagai dasar window produksi.
 
 ## D3 — Signing key custody operations
 
@@ -171,10 +203,10 @@ Artinya, sebagian pekerjaan masih fisik/manual dan sekarang harus lebih eksplisi
 | # | Keputusan | Opsi | Rekomendasi agent |
 |---|---|---|---|
 | D1 | Trust boundary | A terima / B external anchoring | A dengan key offline |
-| D2 | Window timing | rehearsal production-scale / accepted risk tertulis | rehearsal dulu; jangan andalkan 90 menit sebagai evidence 100k |
+| D2 | Jalur migrasi | archive-cutoff + rehearsal / tetap NO-GO | archive-cutoff + rehearsal; monolitik terbukti mustahil |
 | D3 | Key custody | lokasi/holder/rotasi | USB offline, owner only |
 | D4 | WhatsApp | A manual / B API otomatis | A dulu, evaluasi volume |
 | D5 | Draft residual risk | terima/tolak fitur | terima |
 | D6 | Rotasi + drill fisik + orphan-backup reconciliation | jadwal + penanggung jawab cleanup | sebelum window produksi; power drill fisik tetap wajib |
 
-**Keputusan akhir:** production verdict tetap **NO-GO** sampai keenam keputusan ini diambil owner secara tertulis **dan** runbook final tervalidasi di HEAD frozen. Dalam bahasa sederhana: aplikasi belum boleh dipakai produksi sebelum dua syarat itu selesai.
+**Keputusan akhir:** production verdict tetap **NO-GO** sampai keenam keputusan ini diambil owner secara tertulis, dua blocker D2c diperbaiki, rehearsal archive-cutoff PASS, **dan** runbook final archive-cutoff tervalidasi di HEAD frozen. Dalam bahasa sederhana: aplikasi belum boleh dipakai produksi sebelum dua syarat itu selesai.

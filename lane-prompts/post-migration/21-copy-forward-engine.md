@@ -1,14 +1,16 @@
 # Lane 21 — WS-03d copy-forward execution engine production-scale
 
-Kamu lane implementasi `post-migration-21-copy-forward-engine` untuk repo `kasir-sendiri`. Walaupun berada di folder `post-migration/`, lane ini adalah **WS-03d pre-migration implementation lane**. Tugasmu mengimplementasikan desain `docs/ops/copy-forward-engine-design-2026-12.md`: engine copy-forward yang value-preserving, batched, resumable, FK-closed, memory/disk bounded, dan menghasilkan shadow target legacy-shaped yang siap menjadi input EM6 streaming.
+Kamu lane implementasi `post-migration-21-copy-forward-engine` untuk repo `kasir-sendiri`. Walaupun berada di folder `post-migration/`, lane ini adalah **WS-03d pre-migration implementation lane**. Tugasmu mengimplementasikan desain `docs/ops/copy-forward-engine-design-2026-12.md`, dengan **section 20 Amendment R2 sebagai correctness contract authoritative**, menjadi engine copy-forward yang value-preserving, batched, resumable, partition-exact, FK-closed, memory/disk bounded, dan menghasilkan shadow target legacy-shaped plus signed evidence artifacts.
 
 ## PRECONDITION KERAS
 
-1. **Owner gate dulu.** Lane ini hanya boleh mulai setelah Patrick secara eksplisit membuka freeze implementation untuk WS-03d dan menyatakan sequencing terhadap WS-01, WS-02/Lane 18, serta WS-03b/c atau Lane 19. Jika freeze masih aktif atau dependency belum jelas, STOP; jangan mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
+1. **Owner gate dulu.** Lane ini hanya boleh mulai setelah Patrick secara eksplisit membuka freeze implementation untuk WS-03d dan menyatakan sequencing terhadap WS-01, WS-02/Lane 18, WS-03b/c atau Lane 19, WS-03e, WS-04, dan WS-05. Jika freeze masih aktif atau dependency belum jelas, STOP; jangan mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 2. Wajib sebelum apa pun: jalankan `pwd`, `git remote -v`, `git rev-parse --short HEAD`, dan pastikan berada di repo/worktree `kasir-sendiri` yang remote-nya `rinopatrick/kasir-sendiri`. Jika path mengandung artifact/office mismatch atau remote salah, STOP dan laporkan; jangan self-correct dengan clone/copy.
 3. Baca `AGENTS.md`. Invoke skill lifecycle yang relevan. Implementation wajib TDD red-green-refactor dan tetap serial: maksimal satu writing implementation context; tidak ada parallel write subagent. Review/research subagent hanya read-only bila Patrick mengizinkan.
 4. Baca lengkap sebelum coding:
-   - `docs/ops/copy-forward-engine-design-2026-12.md` — source of truth lane ini;
+   - `docs/ops/copy-forward-engine-design-2026-12.md` terutama section 20 — source of truth lane ini;
+   - `docs/reviews/copy-forward-design-adversarial-2026-12.md` — fatal findings yang harus diuji tertutup;
+   - `docs/ops/cross-cutoff-domain-closure-2026-12.md` — atomic closure domain dan measurement tails;
    - `docs/ops/pre-migration-program-r2-2026-12.md` khususnya WS-03d, WS-04, dependency graph, dan gate G3/G5;
    - `docs/ops/archive-cutoff-migration-design-2026-12.md`;
    - `docs/ops/cutoff-window-analysis-2026-12.md`;
@@ -17,188 +19,239 @@ Kamu lane implementasi `post-migration-21-copy-forward-engine` untuk repo `kasir
    - `docs/reviews/migration-scaling-curve-2026-12.md`;
    - `docs/reviews/adversarial-round21-2026-12.md`;
    - `ops/archive-cutoff-rehearsal-2026-12/archive-cutoff-rehearsal.ts` dan `analyze-rehearsal.ts` sebagai prototype volume, bukan template production;
-   - `src/db/schema.ts`, `src/db/exact-money-rehearsal.ts`, `src/db/exact-money-em6-migration.ts`, dan migration/conversion files terkait pada HEAD aktual.
+   - `src/db/schema.ts`, migration files, attachment storage/backup resolver, fraud/receivable/opname/return services, dan exact-money consumer files pada HEAD aktual.
 5. Jangan menambah dependency baru. Node menjalankan TypeScript langsung; tests mengimpor `.ts` dengan ekstensi eksplisit.
 6. Push dilarang kecuali Patrick explicitly memerintahkan. Commit incremental sesuai slice TDD. `npm run verify` wajib hijau sebelum lane dilaporkan selesai.
+7. **Input artifact untuk production-shaped seal** harus ada atau engine harus fail-closed: read-only substrate proof, signed baseline artifact versi benar, owner decisions untuk returnable-sale/active-opname/cash/fraud/closure thresholds, dan partition-aware consumer contract version. Unit/integration implementation boleh memakai synthetic signed fixtures, tetapi tidak boleh menyebut production GO atau production seal valid tanpa artifact nyata.
 
 ## Misi
 
 Implementasikan execution engine yang menyalin rows legacy production-selected ke shadow target dengan schema sama, tanpa exact-money conversion. Engine harus:
 
-- selection dependency graph schema-derived dan closure fixpoint deterministic;
-- topological copy order untuk 111 user tables HEAD, dengan semua tabel terklasifikasi tepat satu kali;
-- temporary indexes hanya di workspace/temp, bukan production source;
-- production copy memakai batched `INSERT SELECT` eksplisit ke schema nyata, bukan CTAS polos;
+- schema-derived inventory, classification, dependency graph, topological order, dan machine-checkable `selection-matrix.v1`;
+- orthogonal ingestion/membership boundary `H` dan canonical business-time boundary `T0` sesuai `CF-TIME-1`;
+- atomic closure groups sale/return/receivable/cash/opname/journal/fraud dan polymorphic resolver `CF-RESOLVER-1`;
+- exactly-once partition assignment dengan signed row-partition manifest dan archive-only complement;
+- mutable selective row-content reconcile pada final closeout, selain append delta/full-reference reconcile/retraction;
+- production copy memakai explicit-column batched `INSERT SELECT` ke schema nyata, bukan CTAS polos;
 - FK/primary key value preservation tanpa remapping;
-- checkpoint batch atomic dan resume aman setelah crash/kill;
-- verification full counts/hashes/FK/integrity/economic conservation;
-- memory tidak tumbuh linear dengan rows; disk/WAL/path-length preflight fail-closed;
-- rollback/cleanup migration-only artifact yang terukur.
+- idempotency registry dan key-highwater manifest seluruh source termasuk archive-only tail;
+- checkpoint batch atomic, finalization journal crash-safe, dan atomic manifest publication;
+- attachment external-file consistency/security/copy manifest mengikuti canonical generated storage dan quarantine resolver;
+- verification full counts/hashes/FK/integrity/schema/economic conservation memakai CFRVE-1 dan baseline-artifact equations;
+- memory tidak tumbuh linear dengan rows; disk/WAL/path-length preflight fail-closed dengan measured proof;
+- rollback/cleanup/data-protection migration-only artifact yang terukur.
 
-Engine bukan archive substrate, bukan EM6 streaming, bukan reporting bridge, dan bukan owner GO decision.
+Engine bukan archive substrate, bukan EM6 streaming, bukan reporting bridge, bukan runtime highwater allocator, dan bukan owner GO decision.
+
+## Dependency contract non-circular
+
+Lane ini tidak boleh memakai downstream acceptance sebagai syarat circular. Gunakan matrix berikut:
+
+| Concern | Lane 21 harus membuktikan sendiri | Input/decision wajib | Downstream hard gate di luar completion Lane 21 |
+|---|---|---|---|
+| selection/copy/reconcile/crash/verification | executable engine, matrix oracle, fixtures, metrics, manifests | schema HEAD, owner implementation gate, read-only proof | production rehearsal WS-04 |
+| baseline economics | verifier equations, artifact binding, negative fixtures | signed `baseline-artifact.v1` grain/version benar | WS-03c signoff; WS-03e federation equivalence |
+| row-partition consumption | manifest generation + independent verification | consumer contract version | boundary-aware EM6/EM7/WS-03e implementation; chain smoke post-integration |
+| key/idempotency/highwater | registry/highwater manifest complete + signed handoff | logical-key overlay/domain owner decisions | final migration/runtime allocator gate + first-write no-reuse proof |
+| returnable sale | measurement, hard stop, implementation of selected copy/evidence behavior | owner strategy: resolver/capsule/copy threshold/max-age | operational resolver/capsule runtime if strategy requires it |
+| fraud coverage | checkpoint clamp/rebind + coverage gate verification | final scan evidence or owner unscanned-tail quarantine | scanner/runtime integration |
+| attachment consistency | streaming copy, resolver, security, inventory/final validation | attachment root snapshot/access policy | archive-object operational bridge if required |
+| EM6 integration | target artifact contract valid dan machine-checkable | boundary-aware consumer contract | chain smoke hanya setelah EM6 owner-authorized; bukan completion criterion tunggal Lane 21 |
+
+Bila input/decision absent, implementasikan fail-closed behavior dan fixture negative-nya. Jangan membangun substitute heuristic sendiri.
 
 ## Keputusan yang tidak boleh dilanggar
 
-1. **Source production tidak dimutasi.** Tidak ada DDL/DML/index/pragma write pada source. Copy engine bekerja pada snapshot/copy read-only.
+1. **Source production tidak dimutasi.** Tidak ada DDL/DML/index/pragma write pada source. Copy engine bekerja pada snapshot/copy read-only yang dibuktikan executable.
 2. **Tidak ada CTAS production artifact.** CTAS hanya scratch/harness. Target harus schema nyata; copy memakai explicit-column batched `INSERT SELECT`.
 3. **Tidak ada key remapping.** IDs/foreign keys harus value-identical. Collision/ambiguity adalah failure, bukan auto-remap.
-4. **Closure fixpoint wajib.** Mandatory FK parent dari copied child harus ikut; parent non-ekonomis menjadi `REFERENCE_COPY`, sedangkan row pre-`T0` yang mempengaruhi opening state/economic equation menjadi `BASELINE_EFFECT`. Polymorphic archive references boleh archive-only hanya bila lineage manifest membuktikan class benar.
-5. **Derived projections tidak copy sebagai authority.** `stock_balance_projection`, `receivable_outstanding_projection`, dan `fraud_checkpoints` dibangun ulang atau direbindar sesuai desain; source projection hanya oracle comparison.
-6. **Checkpoint bersama batch.** `_cf_batch`/control authoritative commit dalam transaction yang sama dengan copied rows. Workspace mirror bukan authority.
-7. **Input binding fail-closed.** Source mutation, schema hash mismatch, classifier/partition oracle mismatch, atau plan digest mismatch menghentikan resume; jangan auto-delete workspace/target.
-8. **Partition oracle tetap authority R21.** Online pre-copy hanya optimization. Final closeout recompute classification pada frozen final snapshot.
-9. **Memory bounded, disk linear.** Tidak ada `.all()` tak terbatas, Map/Set seluruh fact rows, canonical string seukuran table/report, atau row array besar di Node.
-10. **Zero unresolved quarantine.** Mismatch/quarantine tidak boleh diberi label pass manual.
-11. **14 hari bukan safety proof.** Jangan menurunkan acceptance gate hanya karena cutoff pendek.
+4. **Atomic closure wajib.** Partial sale/return/receivable/cash/opname/journal/fraud group adalah failure. FK closure saja tidak cukup; polymorphic resolver wajib.
+5. **Partition exactly-once wajib.** Parent non-ekonomis menjadi `REFERENCE_COPY`; row pre-`T0` yang mempengaruhi opening equation menjadi `BASELINE_EFFECT` dengan reason represented/unrepresented yang benar. Unknown/malformed/conflict masuk quarantine dan seal harus nol quarantine.
+6. **Derived projections tidak copy sebagai authority.** `stock_balance_projection`, `receivable_outstanding_projection`, dan `fraud_checkpoints` dibangun ulang/direbind baseline-aware; source projection hanya oracle comparison.
+7. **Checkpoint bersama batch.** `_cf_batch`/control authoritative commit dalam transaction yang sama dengan copied rows. Workspace mirror bukan authority.
+8. **Finalization punya state machine.** `_cf_*` cleanup dan manifest publication harus mengikuti journal/crash matrix section 20.9. Tidak ada resume berbasis asumsi setelah control objects drop.
+9. **Input binding fail-closed.** Source mutation, schema hash mismatch, classifier/matrix/partition oracle mismatch, baseline artifact mismatch, atau plan digest mismatch menghentikan resume; jangan auto-delete workspace/target.
+10. **Memory bounded, disk linear.** Tidak ada `.all()` tak terbatas, Map/Set seluruh fact rows, canonical string seukuran table/report, row array besar di Node, atau full-file attachment reads.
+11. **Zero unresolved quarantine.** Mismatch/quarantine tidak boleh diberi label pass manual.
+12. **14 hari bukan safety proof.** 14 hari hanya hot activity seed; state/lineage closure tanpa batas umur tetap wajib.
+13. **Returnable-sale adalah hard stop.** Jangan silently mengubah behavior return lama. Strategy harus owner-approved dan measured.
+14. **Fraud checkpoint tidak boleh maju ke `H`** tanpa final scan coverage evidence atau owner unscanned-tail quarantine.
 
 ## Order implementasi yang diwajibkan
 
 Ikuti order ini agar setiap perubahan punya red-green loop. Jangan menulis seluruh arsitektur dalam satu commit besar tanpa tests intermediate.
 
-### 1. Schema inventory dan table classification oracle
+### 1. Schema inventory, classification oracle, dan selection matrix
 
 - Implementasikan inventory 111 user tables dari `sqlite_master`/`PRAGMA` pada schema HEAD.
-- Encode classification `FULL_REFERENCE`, `BOUNDARY_CONFIG_REVIEW`, `SELECT_FACT`, `SELECT_LINEAGE`, `DERIVED_REBUILD`, `NO_COPY_ARCHIVE_EVIDENCE`, `NO_COPY_EPHEMERAL` persis seperti desain.
-- Test pertama: setiap user table terklasifikasi tepat satu kali; tidak ada table baru schema yang silent-unclassified; unknown table fail-closed.
-- Test dependency graph dari `PRAGMA foreign_key_list`: self-edges dicatat, cross-table cycle fail-closed, topological levels deterministic.
+- Encode classification `FULL_REFERENCE`, `BOUNDARY_CONFIG_REVIEW`, `SELECT_FACT`, `SELECT_LINEAGE`, `DERIVED_REBUILD`, `NO_COPY_ARCHIVE_EVIDENCE`, `NO_COPY_EPHEMERAL`; unknown/new table fail-closed.
+- Encode `selection-matrix.v1` machine-readable untuk seluruh 49 selective tables sesuai section 20.4: PK, mutability, business/ingestion time, seed predicate, closure edges, nullable FK policy, resolver references, partition behavior, archive-only negative rule.
+- Validasi matrix terhadap schema introspection: table/column/FK/composite key/partial index/self-edge existence. Schema drift membuat test fail.
+- Emit dependency graph digest, topological levels, self-edge proof/cycle certificate, skipped no-copy nodes, dan matrix digest.
 
-### 2. Workspace schema dan selection model
+### 2. Boundary canonicalization, snapshot membership, dan read-only proof
 
-- Buat workspace SQLite sidecar migration-only dengan session binding, selected object registry, closure queue, scan manifest, dan measurement tables.
-- Implementasikan generalized ingestion boundary: integer highwater untuk integer-monotonic tables; membership count+digest streaming untuk TEXT-PK append-only tables; full reconcile untuk mutable masters.
-- Implementasikan selected object registry `(table_name, object_key, partition, reason_codes, first_seen_phase)` dengan uniqueness dan indexes workspace.
-- Test binding mismatch, malformed boundary, duplicate physical identity, dan deterministic ordering integer/text/composite keys.
+- Implementasikan `CF-TIME-1` parser/comparator canonical, original-string preservation, exact-`T0` inclusive, malformed/postdated/backdated classification.
+- Implementasikan ingestion/membership boundary per table: integer highwater + count/digest bila applicable, canonical key membership digest untuk text/composite keys, full reconcile marker untuk mutable masters.
+- Implementasikan input acceptance untuk read-only substrate proof: hash before/after, no writable fallback, no source side effects.
+- Test exact-boundary, malformed `not-a-date`, `1970`, `9999`, timezone offsets, fractional seconds, backdated/postdated rows, double-count/gap negative oracle, dan source-mutation binding failure.
 
-### 3. Selection seeds dan closure fixpoint
+### 3. Selection seeds, atomic closure fixpoint, dan polymorphic resolver
 
-- Implementasikan hot seeds, open-state seeds, reference seeds, lineage expansion, mandatory FK parent expansion, dan partition assignment exactly-once.
-- Ikuti selection rules desain untuk sales, movements, payments, journals/lines, receivables, cash, opname, approvals, audit, attachments, fraud, reminders.
-- Implementasikan final closeout reconciliation terhadap frozen `S_final`: append-only delta, mutable full-reference reconcile, dan selection retraction/delete pre-seal dalam checkpointed batches. Insert parent-before-child; retraction child-before-parent.
-- Test fixture wajib: backdated sale, postdated rows, exact-`T0`, malformed `not-a-date`, `1970`, `9999`, open/partial receivable lama, reversal chains, return/refund lineage, active opname, reference-closure inflation, state berubah antara online pre-copy dan final freeze.
-- Property test: closure terminate, disjointness, completeness, no double representation, pre-cutoff receivable allocation/cancellation yang mempengaruhi outstanding terklasifikasi `BASELINE_EFFECT` bukan `REFERENCE_COPY`, dan tidak ada online-only extra rows setelah final reconcile.
+- Implementasikan hot seeds, open-state seeds, reference seeds, reverse lineage expansion, mandatory FK parent expansion, atomic group completion, dan partition assignment exactly-once.
+- Implementasikan `CF-RESOLVER-1` untuk audit/attachment/fraud/journal/reminder/approval/posting logical references. Unknown type/reference fail-closed.
+- Implementasikan domain hard stops: potential-returnable strategy absent/inflated, cash partial group, active opname highwater unresolved, fraud coverage absent, baseline artifact absent/mismatch, key highwater incomplete.
+- Test fixture wajib mencakup closure audit edge cases: exact-`T0`, backdated receivable payment, reversal lintas boundary, return pre-`T0` strategy, claim >14 hari, open cash >14 hari, active opname `H0<T0`, transfer lintas lokasi, journal correction chain, clearing partial settlement, unreviewed fraud, audit/approval polymorphic refs, attachment untuk old sale, rowid tail archive-only, `original_amount_unknown`, bundle/composite legacy evidence.
+- Property test: closure terminate, atomic groups complete, disjointness, completeness, no double representation, positive/negative per-table matrix oracle, unknown-table/unknown-reference fail-closed.
 
-### 4. Target initializer dan trigger/projection posture
+### 4. Target initializer dan migration-load schema proof
 
-- Buat shadow target schema dari migration path base yang sama seperti source, dengan schema hash pinned.
+- Buat shadow target schema dari migration path base yang sama seperti source, dengan canonical object inventory pinned.
 - Target harus zero-row sebelum copy pertama meski migration chain mengandung seed/reference DML. Implementasikan schema-only reconstruction atau scrub reverse-topological dengan evidence manifest; dilarang `INSERT OR REPLACE`/`INSERT OR IGNORE` terhadap seed rows.
-- Implementasikan migration-load posture sesuai desain: tables/indexes/views/constraints sama, tetapi seluruh DML triggers absent/suppressed secara terkontrol selama bulk copy/reconcile, lalu direcreate persis sebelum seal. Inventory trigger hash sebelum/sesudah wajib exact.
-- Jangan bergantung pada trigger runtime validation untuk copy historis. Fixture wajib membuktikan historical `bundle_out` dapat di-copy sebagai evidence meski trigger runtime sekarang menolak write baru.
-- Test bahwa copying movements tidak double-apply `stock_balance_projection`; rebuild deterministic di-seed opening baseline `T0` plus hot copied movements, dengan highwater deterministic dan `updated_at` boundary-canonical bukan wall clock, lalu cocok dengan oracle quantity. Receivable outstanding dibangun dari copied receivable facts termasuk full pre-cutoff allocation/cancellation lineage untuk selected receivable.
-- Test verifier counterpart untuk validation triggers yang disuppress: sales return anchor, receivable allocation/tender/reversal/cancellation, fraud lineage, bundle_out historical evidence.
+- Implementasikan migration-load posture: tables/indexes/views/constraints sama, seluruh DML triggers absent selama bulk copy/reconcile, lalu direcreate exact sebelum seal.
+- Catat `migration_load_inventory_hash` dan `expected_final_inventory_hash` sebagai hal berbeda. Test final schema/trigger/index/view inventory exact.
+- Fixture membuktikan historical `bundle_out` dapat di-copy sebagai evidence meski runtime trigger sekarang menolak write baru, dengan verifier counterpart.
 - Test fraud checkpoint rebind: highwater clamp ke final boundary tanpa advance melewati scan evidence, scan-run FK valid/null terdokumentasi, dan tidak ada skip gap hanya karena archive tidak copied.
-- Jika implementation memerlukan schema-building mode baru, tulis test yang membuktikan final schema/trigger/index inventory identical ke baseline.
 
-### 5. Batched `INSERT SELECT` copy executor
+### 5. CFRVE-1 dan batched `INSERT SELECT` copy executor
 
+- Implementasikan canonical row/value encoding CFRVE-1, BigInt-safe reads, REAL bit exactness, TEXT byte preservation, BLOB/NULL, composite keys, collation-aware ordering plus raw-key tie-breaker.
 - Implementasikan explicit-column copy SQL generation dari schema introspection, pinned schema hash.
 - Keyset pagination deterministic per primary key/composite key untuk tabel tanpa self-reference. Text IDs tidak diasumsikan insertion ordered.
 - Untuk self-referencing tables, implementasikan workspace `copy_sequence` topological intra-table parent-before-child dan batching berdasarkan sequence itu; cycle/unknown ordering fail-closed.
-- Batch row/byte cap configurable, default engineering sesuai desain, dan measurement per batch.
-- Satu batch satu target transaction dengan `_cf_batch` commit bersama. Batch digest dihitung streaming row-at-a-time pada key range sama tanpa `.all()`/array batch; insert count harus cocok.
-- Test copy values byte/value-identical untuk INTEGER/BigInt, REAL legacy, TEXT, NULL, BLOB; no implicit conversion; no `SELECT *` production path.
-- Static guard atau test scan untuk melarang CTAS production artifact.
+- Batch row/byte cap configurable dan measured. Satu batch satu target transaction dengan `_cf_batch` commit bersama.
+- Batch digest source dan target re-read digest dihitung streaming row-at-a-time pada key range sama tanpa `.all()`/array batch; insert count harus cocok.
+- Golden vectors type-roundtrip untuk INTEGER termasuk di luar JS safe integer, REAL legacy/signed zero, TEXT Unicode/invalid-edge behavior yang disepakati, NULL, BLOB, composite keys, `COLLATE NOCASE`.
+- Static guard atau test scan untuk melarang CTAS production artifact dan `SELECT *` production path.
 
-### 6. FK preservation, deferment, dan idempotency registry
+### 6. Final closeout mutable selective reconcile dan retraction
 
-- Implementasikan FK-on copy dengan transaction-scoped `PRAGMA defer_foreign_keys=ON` hanya bila dibutuhkan ordering valid. Jika tidak memadai, STOP dan eskalasi; jangan diam-diam FK-off.
-- Implementasikan global idempotency/document uniqueness registry seluruh source sesuai desain sebagai workspace/evidence artifact streaming, bukan application table baru di shadow target pre-conversion.
-- Implementasikan `copyforward_key_highwater_manifest` untuk integer/rowid PK tables: source highwater `H`, copied max key, boundary digest, archive-only tail marker. Test tail archive-only tidak dapat dianggap aman tanpa runtime/final-migration enforcement path.
+- Implementasikan lima reconcile forms section 20.5: final recompute, append delta, mutable selective row-content reconcile, full-reference reconcile, selection retraction.
+- Reconcile selective mutable rows per PK dengan canonical row hash. Mutable lifecycle fields boleh update pre-seal; immutable identity/economic field drift fail-closed.
+- Insert/reconcile parent-before-child; retraction child-before-parent atau deferred batch yang terbukti menutup dependent range. Tidak ada extra rows setelah final reconcile.
+- Test state-change between online pre-copy and final freeze untuk cash close, approval decision/consume/revoke, opname post/cancel/final line update, refund claim verify/cancel, attachment review/tombstone/quarantine, fraud scan completion/failure, reminder delivery/outbox/run status, snooze revoke, opening balance batch approve/post.
+- Test partial retraction kill/resume dan immutable-field drift failure.
+
+### 7. FK preservation, idempotency registry, dan key highwater handoff
+
+- Implementasikan FK-on copy dengan transaction-scoped `PRAGMA defer_foreign_keys=ON` hanya untuk ordering valid dalam transaction. Jika tidak memadai, STOP dan eskalasi; jangan diam-diam FK-off.
+- Generate idempotency registry streaming dari seluruh UNIQUE constraints/indexes plus logical-key overlay versioned. Entry mencakup normalization/collation, composite tuple CFRVE-1, partial-index predicate, SQLite NULL semantics, source partition, collision semantics.
+- Implementasikan `copyforward_key_highwater_manifest` untuk integer/rowid PK tables: source highwater `H`, copied max key, boundary digest, archive-only tail marker, AUTOINCREMENT flag, sqlite_sequence evidence.
 - Test old archive idempotency key tetap terdeteksi walau row tidak copied; document/journal/payment sequence state tidak reset; duplicate/collision fail-closed; final baseline schema hash tidak berubah karena registry.
-- Test self-referencing tables: movements reversal, journal reversal/correction, receivable payment reversal, customer merge/self refs, accounting account parents.
+- Implementasikan signed handoff package untuk downstream final migration/runtime allocator. Jangan mengklaim enforcement first-write sudah dibuktikan di lane ini; buat interface/fixture contract agar lane downstream dapat membuktikannya.
 
-### 7. Checkpoint/resume dan crash matrix
+### 8. Checkpoint/resume, finalization journal, dan crash matrix
 
 - Implementasikan `_cf_session`, `_cf_copy_unit`, `_cf_batch`, `_cf_final_gate` authoritative di target.
-- Implementasikan resume plan yang membaca checkpoint target, bukan mirror workspace.
-- Test kill/resume: sebelum selection, selama closure, mid-batch pre-commit, post-batch/pre-mirror, selama derived rebuild, selama verification, pre/during/post seal, repeated resume.
-- Test source mutation/binding mismatch fail-closed dan tidak auto-delete.
-- Test rollback batch tidak meninggalkan row/checkpoint partial.
+- Implementasikan finalization journal `copyforward-finalization-journal.v1.jsonl` di evidence directory dan state machine section 20.9.
+- Implementasikan atomic manifest publication: unique temp file, fsync file, atomic rename, fsync directory, no overwrite sealed manifest.
+- Test kill/resume: sebelum selection, selama closure, mid-batch pre-commit, post-batch/pre-mirror, selama derived rebuild, selama structural/economic verification, sebelum export, setelah export sebelum verified, selama `_cf_*` drop, setelah drop sebelum manifest, setelah manifest temp sebelum rename, setelah rename, repeated resume.
+- Assert exact recovery state per crash window. Crash setelah `_cf_*` drop tanpa full authority harus `DISCARD_REQUIRED` atau full reverify/reseal; tidak boleh resume berbasis asumsi.
+- Test source mutation/binding mismatch fail-closed dan rollback batch tidak meninggalkan row/checkpoint partial.
 
-### 8. Attachment/blob file copying
+### 9. Attachment/blob external consistency dan file copying
 
-- Implementasikan streaming file copy untuk storage bytes dengan SHA-256, byte count, sparse/missing/quarantine status.
-- Jangan membaca file besar penuh ke memory.
-- Test missing blob, hash mismatch, deep/unicode path, case-normalization, path-length probe, dan resume setelah partial file copy.
-- Partial file target tidak boleh dianggap complete; gunakan temp file + atomic rename.
+- Implementasikan attachment root inventory awal/final: count/bytes/hash streaming, canonical objects, quarantine, orphan/temp shape.
+- Implementasikan canonical storage-key validation, containment, regular-file proof, symlink/junction/reparse refusal, Unicode/case collision detection, hardlink/sparse status, exact failure codes.
+- Implementasikan resolver invariant: canonical object authoritative; active missing fail; quarantined resolution deterministic tepat satu candidate dengan hash/byte size proof; ambiguous/corrupt shape fail-closed.
+- Implementasikan streaming chunked copy + SHA-256 + byte count + temp exclusive file + fsync + atomic rename + final verify. Dilarang full-file `readFileSync` production path.
+- Implementasikan archive-object reference contract sesuai owner decision: tarik object sebagai `REFERENCE_COPY` atau hard-depend bridge/resolver.
+- Test missing blob, hash mismatch, size mismatch, deep/unicode/case path, symlink/reparse refusal, quarantine single/multiple candidates, lifecycle change between pre-copy/final freeze, resume after partial file copy.
 
-### 9. Verification engine
+### 10. Baseline artifact, partition manifest, dan verification engine
 
-- Implementasikan full copied-set verification: counts per table/partition, canonical streaming row hash, batch-chain hash, FK check, integrity check, schema/trigger/index inventory.
-- Implementasikan conservation checks: inventory quantity/cost, journal debit/credit, receivable allocation/outstanding, return/opname lineage, no double representation.
+- Implementasikan `baseline-artifact.v1` reader/binding/validator sesuai section 20.6. Artifact absent, unsigned/unverified, version mismatch, grain incomplete, atau source binding mismatch fail-closed.
+- Implementasikan signed `copyforward-row-partition-manifest.v1` row-level untuk copied rows plus archive-only complement counts/digests/highwater.
+- Implementasikan independent verifier yang recompute selection/completeness/count/digest dari source snapshot dan target, bukan hanya signature check.
+- Implementasikan conservation checks: inventory qty/cost per grain, journal dimension balances, receivable lineage/outstanding, clearing unresolved lots, cash session atomic equation, return/opname lineage, no double representation.
 - Implementasikan oracle `purchase +10`, backdated sale `-4`, valid post-cutoff sale `-2` => final quantity `4`; negative oracle `0` double-count dan `8` gap harus gagal.
 - Verification harus streaming/bounded. Sampling hanya debugging; production gate full copied set.
 
-### 10. Preflight disk/memory/path production
+### 11. Preflight disk/memory/path production dan measurement model
 
-- Implementasikan disk formula desain dengan measured source/target/WAL/workspace/evidence/attachment bytes dan safety margin.
-- Implementasikan memory metrics per phase dan hard budget enforcement. Default engineering `--max-old-space-size=512` atau lebih ketat bila feasible.
-- Implementasikan Windows path-length probe `<240` chars kecuali long-path mode terbukti end-to-end; test deepest SQLite sidecars/evidence/attachment paths.
-- Implementasikan production histogram preflight output: rolling windows, open receivables, unresolved clearing lots, returnable refs, open cash/opname, movement/cost age, malformed dates, attachment distribution.
+- Implementasikan complexity/measurement model section 20.12 per phase. Catat RSS/heap/external/arrayBuffers, cursor lifetime, temp store behavior, workspace bytes/index amplification, SQLite temp btree peak, target WAL peak per wave, evidence bytes, attachment temp peak.
+- Implementasikan disk formula lengkap dengan rollback retention, sparse/compressed behavior, allocation granularity, dan owner safety margin. Peak harus measured, bukan final size saja.
+- Implementasikan Windows path-length probe `<240` chars kecuali long-path mode terbukti end-to-end; test deepest SQLite sidecars/evidence/attachment paths dan atomic rename.
+- Implementasikan production histogram preflight output closure audit section 5: open receivable tails, allocation tails, unverified claims, open cash, active opname highwater gap, unresolved clearing lots, unreviewed fraud, potential-returnable sales, attachment distribution, malformed dates.
+- Implementasikan decision budget output `GO_14D`, `RENEGOTIATE_WINDOW`, `FALLBACK_CHUNKED_FULL_MIGRATION`, `NO_GO` berdasarkan owner thresholds; agent tidak memilih threshold.
 - Preflight gagal harus fail-closed dengan machine-readable reasons.
 
-### 11. Baseline/evidence integration dan cleanup
+### 12. Cleanup, rollback, dan data protection
 
-- Integrasikan output dengan baseline artifacts/partition manifest dari WS-03c/Lane 19 tanpa menduplikasi authority.
-- Export `_cf_*` control evidence, verification results, dependency/selection digests, batch manifests, disk/memory metrics, dan path preflight ke evidence content-addressed.
-- Drop `_cf_*` objects hanya setelah export verified; verify final schema hash/trigger inventory.
-- Modelkan `SEALED` sebagai artifact pair `(shadow target sqlite + external evidence manifest)`: manifest menunjuk content hash target setelah cleanup dan semua gate results. File sqlite tanpa manifest tidak pernah eligible.
-- Implementasikan pre-cutover rollback/discard dan cleanup/disposable-copy tracking. Jangan menghapus archive.
+- Export `_cf_*` control evidence, verification results, dependency/selection digests, batch manifests, disk/memory metrics, path preflight, key highwater/idempotency handoff, row-partition manifest, dan finalization journal ke evidence content-addressed.
+- Drop `_cf_*` objects hanya setelah export verified dan point-of-no-resume journal written; verify final schema/trigger inventory.
+- Modelkan `SEALED` sebagai artifact pair `(shadow target sqlite + external evidence manifest)`: manifest menunjuk content hash target setelah cleanup/checkpoint/close dan semua gate results. File sqlite tanpa manifest tidak pernah eligible.
+- Implementasikan inventory disposable copies, encryption/ACL/retention/destruction evidence, owner witness signature, dan rollback drill artifact.
+- Implementasikan pre-cutover rollback/discard. Jangan menghapus archive.
 
-### 12. Scale harness integration
+### 13. Scale harness integration
 
 - Update/extend ops harness tanpa menghapus evidence lama. Bedakan prototype CTAS lama dan engine production baru.
-- Ukur 100k/250k/500k/1M fixtures bila environment mendukung; jika tidak feasible, STOP dan eskalasi daripada menurunkan gate diam-diam.
-- Catat wall time per wave/table, memory, workspace bytes, target bytes, WAL peak, evidence bytes, batch count/size, resume behavior.
-- Integrate output sebagai input rehearsal EM6 streaming, tetapi jangan implement EM6 dalam lane ini.
+- Ukur 100k/250k/500k/1M fixtures. Bila satu scale tidak dapat dijalankan, dokumentasikan exact environmental failure: OS/hardware/RAM/disk free per volume/filesystem, Node/sqlite versions, command, timeout, error text, highest completed scale, dan measured metrics. Tidak ada frasa generik “environment tidak mendukung”.
+- Catat wall time per wave/table, memory, workspace bytes, target bytes, WAL peak, evidence bytes, batch count/size, resume behavior, closure inflation factor.
+- Integrate output sebagai input rehearsal EM6 streaming hanya bila boundary-aware EM6 implementation owner-authorized tersedia. Jangan implement EM6 dalam lane ini.
 
 ## Test plan minimum
 
 Semua wajib ada/pass sebelum lane dianggap implementation-complete:
 
 1. Schema classification exhaustive 111 tables dan unknown-table fail-closed.
-2. Topological graph deterministic/acyclic lintas table; self-reference strategy tested.
-3. Selection closure dan partition oracle fixtures di atas.
-4. Oracle inventory `+10/-4/-2 => 4`, plus negative double-count/gap detection.
-5. Exact-boundary/malformed/postdated/backdated date matrix.
-6. Copy determinism: repeated run pada snapshot sama menghasilkan row/hash/count identik.
-7. Type preservation test untuk semua SQLite storage classes relevan.
-8. FK check zero dan polymorphic lineage manifest validated.
-9. Projection rebuild baseline-aware tidak double-count dan cocok dengan oracle.
-10. Historical rows yang melanggar current-runtime write trigger, khususnya `bundle_out`, tetap copyable sebagai evidence dan divalidasi verifier counterpart.
-11. Online pre-copy yang berubah sebelum final freeze direconcile exact: append delta, mutable reconcile, dan selection retraction child-before-parent tanpa extra rows.
-12. Idempotency registry covers archive-only keys and prevents reuse conceptually.
-13. Kill/resume matrix complete.
-14. Memory bounded proof pada fixtures besar; tidak ada monolithic `.all()`/Map/string pattern pada hot path.
-15. Disk/WAL/path-length probes pass atau fail-closed dengan exact reasons.
-16. Attachment streaming copy/corruption/resume tests.
-17. Rollback/discard pre-cutover dan cleanup evidence tests.
-18. Target initializer zero-row seed/scrub proof plus final schema/trigger/index/view inventory exact.
-19. Integer/rowid highwater manifest covers archive-only tail dan enforcement boundary fail-closed.
-20. Chain smoke: target sealed menjadi input valid untuk EM6 streaming implementation yang sudah owner-authorized, tanpa mengubah EM6 di lane ini.
-21. `npm run verify` hijau.
+2. Selection matrix covers all 49 selective tables; positive/negative oracle per table.
+3. Topological graph deterministic/acyclic lintas table; self-reference strategy tested.
+4. Polymorphic resolver coverage test untuk audit/attachment/fraud/journal/reminder references; unknown reference fail-closed.
+5. Atomic closure groups sale/return/receivable/cash/opname/journal/fraud complete; partial group negative fixtures fail.
+6. Exact-boundary/malformed/postdated/backdated timestamp matrix; exact-`T0` inclusive hot.
+7. Oracle inventory `+10/-4/-2 => 4`, plus negative double-count `0` and gap `8` detection.
+8. Mutable selective state changes between online pre-copy/final freeze reconcile exact; immutable-field drift fail-closed.
+9. Selection retraction child-before-parent leaves no extra rows and resumes after kill.
+10. Copy determinism: repeated run pada snapshot sama menghasilkan row/hash/count identik.
+11. CFRVE-1 type preservation/golden vectors untuk semua SQLite storage classes dan composite/collation keys.
+12. FK check zero dan final schema/trigger/index/view inventory exact.
+13. Projection rebuild baseline-aware tidak double-count dan cocok dengan oracle.
+14. Historical rows yang melanggar current-runtime write trigger, khususnya `bundle_out`, tetap copyable sebagai evidence dan divalidasi verifier counterpart.
+15. Baseline artifact absent/version mismatch/grain incomplete fail-closed; valid synthetic artifact passes equations.
+16. Row-partition manifest independent verification passes; full-table consumer simulation tanpa partition awareness is rejected.
+17. Idempotency registry covers archive-only keys, composite/partial/NOCASE/NULL semantics; collision fails closed.
+18. Integer/rowid highwater manifest covers archive-only tail; handoff verification fails when downstream enforcement proof absent.
+19. Fraud checkpoint coverage gate: no advance to `H` without final scan evidence or owner unscanned-tail quarantine.
+20. Returnable-sale hard stop tests: strategy absent STOP; copy inflation over owner threshold STOP/NO-GO; selected strategy behavior tested.
+21. Cash atomicity, active-opname highwater, clearing lots, receivable full lineage invariants pass cross-boundary fixtures.
+22. Kill/resume/finalization crash matrix complete dengan exact expected state per window.
+23. Attachment streaming copy/resolver/security/corruption/resume tests pass.
+24. Memory bounded proof pada fixtures besar; tidak ada monolithic `.all()`/Map/string/full-file pattern pada hot path.
+25. Disk/WAL/path-length probes pass atau fail-closed dengan exact machine-readable reasons.
+26. Rollback/discard pre-cutover, disposable-copy inventory, dan cleanup evidence tests.
+27. Scale harness metrics lengkap atau exact environmental failure documented.
+28. `npm run verify` hijau.
 
 ## Acceptance criteria
 
 Lane selesai hanya bila semua benar:
 
-- dependency graph, closure, topological order, dan classification dieksekusi dari schema/evidence, bukan prose;
-- tidak ada production-source mutation;
+- dependency graph, closure, matrix, topological order, dan classification dieksekusi dari schema/evidence, bukan prose;
+- tidak ada production-source mutation dan read-only proof executable;
 - tidak ada CTAS production artifact atau key remapping;
-- batch checkpoint/resume atomic dan terbukti kill-safe;
-- verification full counts/hashes/FK/integrity/economic conservation pass pada fixtures;
+- atomic closure/polymorphic resolver/partition exactly-once terbukti pada fixtures;
+- mutable selective reconcile, retraction, batch checkpoint/resume, dan finalization crash state machine terbukti;
+- verification full counts/hashes/FK/integrity/schema/economic conservation pass pada fixtures;
+- signed row-partition manifest, baseline artifact binding, idempotency registry, dan key highwater handoff lengkap;
+- attachment external consistency/security terbukti;
 - memory bounded dan disk/path/WAL metrics tercatat;
 - migration-only `_cf_*` evidence exported dan cleanup verified;
-- production path-length preflight executable;
-- global idempotency/document uniqueness risk punya executable registry/integration path;
-- rollback/cleanup procedure teruji;
+- rollback/cleanup/data-protection procedure teruji;
+- deviations/input dependencies downstream dinyatakan eksplisit;
 - `npm run verify` hijau;
-- ringkasan final menyebut eksplisit apa yang diukur dan apa yang belum membuktikan production GO.
+- ringkasan final menyebut eksplisit apa yang diukur, scale yang benar-benar dijalankan, exact environmental failures bila ada, dan apa yang belum membuktikan production GO.
+
+Lane **tidak** harus membuktikan sendiri hal berikut sebagai completion criterion tunggal: chain smoke EM6 boundary-aware, first-write runtime highwater enforcement, federated report equivalence WS-03e, operational return resolver/capsule, atau production rehearsal WS-04. Lane wajib memproduksi artifact/handoff/negative gates yang membuat downstream proof itu mungkin dan wajib menyatakan bila downstream artifact belum ada.
 
 ## Out of scope
 
 - Exact-money conversion, streaming digest EM6, atau artifact consumption EM6/EM7–EM10.
 - Cost semantics/self-poisoning fix WS-01.
 - Archive read-only substrate, signed boundary manifest verifier, baseline forensic/economic gate, federated reporting bridge implementation.
+- Runtime/final-migration allocator implementation atau first-write production enforcement proof.
 - Owner decision GO/NO-GO, final migration runbook regenerated, atau production cutover.
 - Copy auth sessions/pairing codes sebagai default.
 - Auto-remap IDs, auto-fix mismatches, manual SQL patches, atau silent quarantine resolution.
@@ -206,12 +259,15 @@ Lane selesai hanya bila semua benar:
 
 ## Risiko khusus
 
-- **HIGH:** closure miss karena polymorphic references/self-FK/backdated rows. Mitigasi: fixpoint + schema-derived FK + lineage fixtures.
+- **HIGH:** closure miss karena polymorphic references/self-FK/backdated rows. Mitigasi: matrix + atomic groups + resolver + closure fixtures.
+- **HIGH:** mutable selective rows stale pada final seal. Mitigasi: row-content reconcile + lifecycle fixtures.
+- **HIGH:** baseline/partition double-count. Mitigasi: artifact equations + manifest reason codes + negative oracle.
+- **HIGH:** selective copy merusak global idempotency/rowid uniqueness. Mitigasi: registry/highwater handoff dan downstream hard gate.
+- **HIGH:** finalization crash setelah `_cf_*` drop menghasilkan false seal. Mitigasi: journal state machine + exact crash matrix.
+- **HIGH:** attachment external file drift/quarantine/path escape. Mitigasi: inventory + resolver invariant + streaming copy/security tests.
 - **HIGH:** projection trigger double-apply. Mitigasi: derived rebuild + trigger inventory proof.
-- **HIGH:** selective copy merusak global idempotency. Mitigasi: registry seluruh source dan runtime integration gate.
-- **HIGH:** checkpoint/row divergence setelah crash. Mitigasi: checkpoint dalam batch transaction dan kill matrix.
-- **HIGH:** FK ordering gagal pada self/cross references. Mitigasi: topological order + scoped deferment + final FK check; eskalasi bila perlu FK-off.
-- **HIGH:** memory/disk/WAL/path gagal pada production meski fixture pass. Mitigasi: production preflight + WS-04 measured rehearsal.
+- **HIGH:** memory/disk/WAL/path gagal pada production meski fixture pass. Mitigasi: production preflight + measured peaks + WS-04 rehearsal.
+- **HIGH:** returnable-sale inflation menghapus benefit cutoff. Mitigasi: hard stop + owner strategy/threshold.
 - **MEDIUM:** compressed/evidence bytes tidak reproducible lintas platform. Mitigasi: uncompressed canonical bytes sebagai logical identity.
 - **MEDIUM:** `sale_documents.created_at` tanpa index menyebabkan scan lambat. Mitigasi: materialize selection sekali dan workspace indexes; jangan mutate source.
 
@@ -219,9 +275,10 @@ Lane selesai hanya bila semua benar:
 
 1. implementation copy-forward engine dan verification engine;
 2. tests lengkap di atas;
-3. ops harness/evidence baru untuk scale/memory/disk/resume/path-length, tanpa menimpa evidence lama;
-4. dokumentasi/runbook amendment yang diperlukan untuk operator preflight dan cleanup;
-5. integration evidence bahwa sealed target valid sebagai input EM6 streaming;
-6. ringkasan `npm run verify` hijau, scale yang benar-benar dijalankan, metrics, deviation, dan explicit note bahwa ini bukan owner GO production migration.
+3. ops harness/evidence baru untuk scale/memory/disk/resume/path-length/closure-inflation, tanpa menimpa evidence lama;
+4. machine-readable artifacts/fixtures untuk selection matrix, row-partition manifest, baseline binding, idempotency registry, key highwater handoff, finalization journal, dan attachment manifest;
+5. dokumentasi/runbook amendment yang diperlukan untuk operator preflight, cleanup, data-protection, dan downstream handoff;
+6. integration evidence **bila tersedia** bahwa sealed target valid sebagai input boundary-aware EM6 streaming; bila belum tersedia, dokumentasikan dependency exact, bukan klaim pass;
+7. ringkasan `npm run verify` hijau, scale yang benar-benar dijalankan, metrics, exact environmental failures, deviation, dan explicit note bahwa ini bukan owner GO production migration.
 
 Lane prompt ini siap dispatch hanya setelah precondition owner gate di awal terpenuhi.

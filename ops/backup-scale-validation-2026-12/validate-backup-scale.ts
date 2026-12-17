@@ -169,10 +169,12 @@ function childPidLockProbe(): void {
   const artifactRoot = join(probeRoot, 'artifacts');
   const lockPath = join(artifactRoot, 'serial-integration-pid-probe-window.lock');
   mkdirSync(artifactRoot, { recursive: true }); writeFileSync(lockPath, '{"preexisting":true}\n', 'utf8');
+  const dbProbePath = join(probeRoot, 'never-opened.sqlite');
+  writeFileSync(dbProbePath, new Uint8Array(), { flag: 'wx' });
   const started = Date.now(); let error: string | null = null;
   try {
     generateExactMoneyOperatorEvidence({
-      dbPath: join(probeRoot, 'never-opened.sqlite'), slice: 'em6', artifactRoot,
+      dbPath: dbProbePath, slice: 'em6', artifactRoot,
       backupRoot: join(probeRoot, 'backup'), scratchRoot: join(probeRoot, 'scratch'), actor: actor(), process: 'pid-lock-probe',
       executionWindow: { id: 'pid-probe-window', startedAt: new Date(started - 1000).toISOString(), endsAt: new Date(started + 60000).toISOString() },
       ownerApproval: { approvedBy: actor().userId, decisionRef: 'scale-validation-pid-probe' },
@@ -264,6 +266,9 @@ if (mode === 'child') {
   }
 } else if (mode === 'run') {
   orchestrate().catch((error) => { console.error(error instanceof Error ? error.stack ?? error.message : String(error)); process.exitCode = 1; });
+} else if (mode === 'one') {
+  const op = process.argv[3] ?? '';
+  runOperation(op).then(() => console.log(JSON.stringify({ status: 'complete', op }))).catch((error) => { console.error(error instanceof Error ? error.stack ?? error.message : String(error)); process.exitCode = 1; });
 } else {
-  console.error('usage: node validate-backup-scale.ts run'); process.exitCode = 2;
+  console.error('usage: node validate-backup-scale.ts run|one <op>'); process.exitCode = 2;
 }

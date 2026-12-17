@@ -4,18 +4,20 @@ import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { tmpdir } from 'node:os';
 import { generateExactMoneyOperatorEvidence, type ExactMoneyOperatorSlice, type ExactMoneyOperatorClock } from '../../src/db/exact-money-operator-entrypoint.ts';
 import { runExactMoneyEm6Migration } from '../../src/db/exact-money-em6-migration.ts';
 import { runExactMoneyEm7Migration } from '../../src/db/exact-money-em7-migration.ts';
 import { runExactMoneyEm8Migration } from '../../src/db/exact-money-credit-policy-migration.ts';
 import { activateExactMoneyAuthority, runExactMoneyEm9CutoverMigration } from '../../src/db/exact-money-em9-cutover.ts';
 import { executeExactMoneyEm10Retirement, runExactMoneyEm10RetirementMigration } from '../../src/db/exact-money-em10-retirement.ts';
+import { openDurableKasirDatabase } from '../../src/db/durability.ts';
 import { createEd25519Signer, ed25519PublicKeyFingerprint } from '../../src/backup/signing.ts';
 import type { ActorContext } from '../../src/identity/types.ts';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, '..', '..');
-const runtimeRoot = join(scriptDir, 'runtime');
+const runtimeRoot = process.platform === 'win32' ? 'C:/tmp/kasir-msc' : join(tmpdir(), 'kasir-msc');
 mkdirSync(runtimeRoot, { recursive: true });
 const scale = Number(process.argv[2]);
 if (!Number.isSafeInteger(scale) || scale <= 0) throw new Error('usage: node measure-scaling.ts <sales>');
@@ -27,7 +29,7 @@ const workRoot = join(runtimeRoot, `scale-${scale}`);
 const dbPath = join(workRoot, 'production.sqlite');
 const backupRoot = join(workRoot, 'backup');
 const scratchRoot = join(workRoot, 'scratch');
-const drillAdapter = join(repoRoot, 'scripts', 'exact-money-drill-command-adapter.mjs');
+const drillAdapter = join(scriptDir, 'drill-command-adapter-debug.mjs');
 const processName = 'migration-scaling-curve-measurement';
 let signingPrivateKeyPem = '';
 const now = () => performance.now();
@@ -52,7 +54,7 @@ const measurement: Record<string, unknown> = {
   status: 'running',
   startedAt: new Date().toISOString(),
   fixturePath,
-  fixtureMeta: JSON.parse(readFileSync(metaPath, 'utf8')),
+  fixtureMeta: (() => { const meta = JSON.parse(readFileSync(metaPath, 'utf8')) as Record<string, unknown>; if (meta.identity && typeof meta.identity === 'object') meta.identity = { ...(meta.identity as Record<string, unknown>), sessionToken: '[redacted synthetic measurement token]', deviceSecret: '[redacted synthetic measurement secret]', csrfToken: '[redacted synthetic measurement token]' }; return meta; })(),
   boundary: 'Disposable copy only. Operator evidence uses an accelerated injected clock so the fixed 120-second quiet observation floor is not wall-clock measured here; add five minutes per evidence slice separately. All copy/hash/integrity/migration work is real production code on the scaled fixture copy. No production data is touched.',
   steps: [] as StepRow[],
 };
@@ -89,6 +91,7 @@ function prepareCopy(): void {
   const fingerprint = ed25519PublicKeyFingerprint(keys.publicKey);
   const db = new DatabaseSync(dbPath);
   try {
+    db.exec('PRAGMA journal_mode=WAL');
     if (!db.prepare('SELECT installation_id FROM installation_identity WHERE id=1').get()) {
       db.prepare('INSERT INTO installation_identity(id,installation_id) VALUES (1,?)').run(`scaling-fixture-${scale}`);
     }
@@ -143,6 +146,34 @@ function backupPrimitives(): void {
   });
   rmSync(dir, { recursive: true, force: true });
 }
+
+function sumMinor(db: DatabaseSync, sql: string, id: number): number {
+  const row = db.prepare(sql).get(id) as { minor: number | bigint | null };
+  return Number(row.minor ?? 0);
+}
+function sanitizeScaleFixtureCashReconciliation(db: DatabaseSync): { closedSessions: number } {
+  const sessions = db.prepare('SELECT id,opening_float FROM cash_sessions WHERE closed_at IS NOT NULL ORDER BY id').all() as Array<{ id: number; opening_float: number | bigint }>;
+  const cashSql = `SELECT COALESCE(SUM(COALESCE(exact_evidence.amount_minor,CAST(ROUND(pa.amount*100) AS INTEGER))),0) minor FROM payment_allocations pa JOIN sale_documents sd ON sd.ref_id=pa.sale_ref LEFT JOIN fraud_sale_payment_evidence exact_evidence ON exact_evidence.allocation_id=pa.id WHERE sd.cash_session_id=? AND ((exact_evidence.allocation_id IS NOT NULL AND exact_evidence.posted_affects_cash_drawer=1) OR (exact_evidence.allocation_id IS NULL AND pa.channel_code IN (SELECT code FROM payment_channels WHERE affects_cash_drawer=1)))`;
+  const changeSql = 'SELECT COALESCE(SUM(change_minor),0) minor FROM sale_documents WHERE cash_session_id=?';
+  const receivableSql = `SELECT COALESCE(SUM((CASE WHEN t.custody='cash_drawer' THEN t.gross_minor ELSE 0 END)-t.change_minor),0) minor FROM receivable_payment_tenders t JOIN receivable_payment_documents pd ON pd.id=t.payment_document_id WHERE pd.cash_session_id=? AND pd.collection_context='counter' AND pd.document_kind='payment'`;
+  const reversalSql = `SELECT COALESCE(SUM((CASE WHEN original_tender.custody='cash_drawer' THEN original_tender.gross_minor ELSE 0 END)-original_tender.change_minor),0) minor FROM receivable_payment_documents reversal_doc JOIN receivable_payment_documents original_doc ON original_doc.id=reversal_doc.reversal_of_payment_id JOIN receivable_payment_tenders original_tender ON original_tender.payment_document_id=original_doc.id WHERE reversal_doc.cash_session_id=? AND reversal_doc.collection_context='counter' AND reversal_doc.document_kind='reversal'`;
+  const refundSql = `SELECT COALESCE(SUM(amount_minor),0) minor FROM refund_allocations WHERE cash_session_id=? AND settlement_kind='drawer_cash_out'`;
+  const returnReversalSql = `SELECT COALESCE(SUM(ra.amount_minor),0) minor FROM sales_return_reversals rr JOIN refund_allocations ra ON ra.return_id=rr.return_id WHERE rr.cash_session_id=? AND ra.settlement_kind='drawer_cash_out'`;
+  const update = db.prepare('UPDATE cash_sessions SET expected_cash=?,counted_cash=?,difference=0 WHERE id=?');
+  const trigger = db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='cash_sessions_closed_immutable'").get() as { sql: string } | undefined;
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    if (trigger) db.exec('DROP TRIGGER cash_sessions_closed_immutable');
+    for (const session of sessions) {
+      const derived = Math.round(Number(session.opening_float) * 100) + sumMinor(db, cashSql, session.id) - sumMinor(db, changeSql, session.id) + sumMinor(db, receivableSql, session.id) - sumMinor(db, reversalSql, session.id) - sumMinor(db, refundSql, session.id) + sumMinor(db, returnReversalSql, session.id);
+      update.run(derived / 100, derived / 100, session.id);
+    }
+    if (trigger) db.exec(trigger.sql);
+    db.exec('COMMIT');
+  } catch (error) { db.exec('ROLLBACK'); throw error; }
+  return { closedSessions: sessions.length };
+}
+
 function buildEm8Inputs(db: DatabaseSync) {
   const hex = (letter: string) => letter.repeat(64);
   const rules = db.prepare("SELECT id,limit_value FROM auth_policy_rules WHERE metric='amount_minor' AND active=1 ORDER BY id").all() as Array<{ id: string; limit_value: string | null }>;
@@ -162,8 +193,10 @@ try {
   const actorContext = actor();
   step('integrity-check-premigration-schema25', 'integrity primitive', false, () => sqliteIntegrity(dbPath));
   backupPrimitives();
-  const db = new DatabaseSync(dbPath);
+  const durable = openDurableKasirDatabase(dbPath, { lockTimeoutMs: 10000 });
+  const db = durable.db;
   try {
+    step('sanitize-synthetic-cash-reconciliation-not-production-chain', 'fixture sanitation', false, () => sanitizeScaleFixtureCashReconciliation(db));
     const ev6root = join(workRoot, 'artifacts-em6');
     const ev6 = step('evidence-em6-scale-dependent-real-work', 'evidence slice', true, () => generateEvidence('em6', ev6root, actorContext), (r) => ({ backupId: r.backupId, restoreDrillVerificationId: r.restoreDrillVerificationId }));
     const em6 = step('em6-exact-money-conversion', 'migration', true, () => runExactMoneyEm6Migration(db, { actor: actorContext.userId, process: processName, preconditions: ev6.evidence }), (r) => ({ rowCount: r.rows.length, rejectedRows: r.rejectedRows, reportHash: r.checksum }));
@@ -183,7 +216,7 @@ try {
     const ev10root = join(workRoot, 'artifacts-em10');
     const ev10 = step('evidence-em10-scale-dependent-real-work-plus-drill', 'evidence slice', true, () => generateEvidence('em10', ev10root, actorContext), (r) => ({ backupId: r.backupId, restoreDrillVerificationId: r.restoreDrillVerificationId }));
     step('em10-retire-legacy-compatibility', 'migration', true, () => executeExactMoneyEm10Retirement(db, { actor: actorContext.userId, process: processName, preconditions: { ...ev10.evidence, em9ActivationReportHash: activation.checksum } }), (r) => ({ rowCount: r.rowCount, rejectedRows: r.rejectedRows, reportHash: r.checksum, retiredObjects: r.retiredObjects.length }));
-  } finally { db.close(); }
+  } finally { durable.close(); }
   step('integrity-check-postmigration-schema905', 'integrity primitive', false, () => sqliteIntegrity(dbPath));
   measurement.status = 'pass';
   measurement.finishedAt = new Date().toISOString();

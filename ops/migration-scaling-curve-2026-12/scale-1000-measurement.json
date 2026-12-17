@@ -1,0 +1,265 @@
+{
+  "measurementFormatVersion": 1,
+  "lane": "migration-scaling-curve-2026-12",
+  "scaleSales": 1000,
+  "status": "pass",
+  "startedAt": "2026-12-17T06:45:32.783Z",
+  "fixturePath": "C:\\Users\\patri\\.t3\\worktrees\\kasir-sendiri\\x-validate-migration-sc-b575c1bf45d526c9\\ops\\scale-capacity-2026-12\\fixtures\\scale-1000.sqlite",
+  "fixtureMeta": {
+    "metaFormatVersion": 1,
+    "scaleSales": 1000,
+    "mode": "generated",
+    "seedProfile": {
+      "seed": 20261331,
+      "items": 10000,
+      "customers": 500,
+      "sales": 1000,
+      "days": 120,
+      "startDate": "2025-12-01",
+      "locations": 3,
+      "creditSaleModulo": 12,
+      "opnameSessions": 3,
+      "opnameLinesPerSession": 50,
+      "transferPairs": 1000
+    },
+    "schemaUserVersion": 25,
+    "migrationMs": 92.57,
+    "seedMs": 8397.7803,
+    "fixturePreparationMs": 9208.4302,
+    "datasetHash": "7a5cc343b53c29493b3b55fa08ef2797460e25a6d73bccd1d34e615492f5d5a1",
+    "datasetHashMs": 543.9771,
+    "counts": {
+      "items": 10000,
+      "customers": 500,
+      "sale_documents": 1000,
+      "payment_allocations": 1000,
+      "movements": 33558,
+      "accounting_journal_entries": 1203,
+      "accounting_journal_lines": 35219,
+      "receivable_documents": 83,
+      "receivable_payment_documents": 50,
+      "cash_sessions": 360,
+      "stock_balance_projection": 30000
+    },
+    "databaseBytes": 25178112,
+    "identity": {
+      "userId": "usr_capacity_1000",
+      "sessionToken": "[redacted synthetic measurement token]",
+      "deviceSecret": "[redacted synthetic measurement secret]",
+      "csrfToken": "[redacted synthetic measurement token]"
+    },
+    "createdAt": "2026-12-17T06:25:10.344Z",
+    "repoHead": null
+  },
+  "boundary": "Disposable copy only. Operator evidence uses an accelerated injected clock so the fixed 120-second quiet observation floor is not wall-clock measured here; add five minutes per evidence slice separately. All copy/hash/integrity/migration work is real production code on the scaled fixture copy. No production data is touched.",
+  "steps": [
+    {
+      "name": "copy-and-prepare-scaled-fixture",
+      "kind": "io setup",
+      "additiveInChain": false,
+      "durationMs": 303.316,
+      "status": "pass",
+      "detail": {
+        "databaseBytes": 25178112
+      }
+    },
+    {
+      "name": "integrity-check-premigration-schema25",
+      "kind": "integrity primitive",
+      "additiveInChain": false,
+      "durationMs": 442.208,
+      "status": "pass"
+    },
+    {
+      "name": "backup-create-copy-sha256",
+      "kind": "backup primitive",
+      "additiveInChain": false,
+      "durationMs": 44.091,
+      "status": "pass"
+    },
+    {
+      "name": "backup-verify-restore-copy-integrity",
+      "kind": "backup primitive",
+      "additiveInChain": false,
+      "durationMs": 444.946,
+      "status": "pass"
+    },
+    {
+      "name": "sanitize-synthetic-cash-reconciliation-not-production-chain",
+      "kind": "fixture sanitation",
+      "additiveInChain": false,
+      "durationMs": 178.688,
+      "status": "pass"
+    },
+    {
+      "name": "evidence-em6-scale-dependent-real-work",
+      "kind": "evidence slice",
+      "additiveInChain": true,
+      "durationMs": 2402.639,
+      "status": "pass",
+      "detail": {
+        "backupId": "dcf8510d-e26b-4335-9626-293b309c1cc7",
+        "restoreDrillVerificationId": 1
+      }
+    },
+    {
+      "name": "em6-exact-money-conversion",
+      "kind": "migration",
+      "additiveInChain": true,
+      "durationMs": 8003.252,
+      "status": "pass",
+      "detail": {
+        "rowCount": 149672,
+        "rejectedRows": 0,
+        "reportHash": "97a23a0b1df3231f8bcdeaa95da2d2a5aaa9f3e00e8cea9a9f954825dcbda7ef"
+      }
+    },
+    {
+      "name": "evidence-em7-scale-dependent-real-work",
+      "kind": "evidence slice",
+      "additiveInChain": true,
+      "durationMs": 2715.156,
+      "status": "pass",
+      "detail": {
+        "backupId": "04247068-6ed1-4513-9d08-3dda5de9104a",
+        "restoreDrillVerificationId": 2
+      }
+    },
+    {
+      "name": "em7-table-rebuild-and-index-rebuild",
+      "kind": "migration",
+      "additiveInChain": true,
+      "durationMs": 6552.996,
+      "status": "pass",
+      "detail": {
+        "rowCount": 35918,
+        "rejectedRows": 0,
+        "reportHash": "96278f543f8ec4521d862651aa09ac8f35c2224873f4c75e275f439f2b6e3309",
+        "tables": [
+          {
+            "table": "movements",
+            "rows": 33558
+          },
+          {
+            "table": "sale_documents",
+            "rows": 1000
+          },
+          {
+            "table": "payment_allocations",
+            "rows": 1000
+          },
+          {
+            "table": "cash_sessions",
+            "rows": 360
+          }
+        ]
+      }
+    },
+    {
+      "name": "reindex-post-em7-primitive",
+      "kind": "index primitive",
+      "additiveInChain": false,
+      "durationMs": 579.493,
+      "status": "pass"
+    },
+    {
+      "name": "evidence-em8-scale-dependent-real-work",
+      "kind": "evidence slice",
+      "additiveInChain": true,
+      "durationMs": 2160.505,
+      "status": "pass",
+      "detail": {
+        "backupId": "baaea963-a529-4c59-b743-58dafa2e95ce",
+        "restoreDrillVerificationId": 3
+      }
+    },
+    {
+      "name": "em8-credit-policy-conversion",
+      "kind": "migration",
+      "additiveInChain": true,
+      "durationMs": 1940.899,
+      "status": "pass",
+      "detail": {
+        "rowCount": 502,
+        "rejectedRows": 0,
+        "reportHash": "66820a98c4d1beec3c10738c8ef7d1c5b71b6002d423fb3378e803f5b14b87d5",
+        "mappedPolicyRules": 0
+      }
+    },
+    {
+      "name": "em9-control-ddl",
+      "kind": "migration control",
+      "additiveInChain": true,
+      "durationMs": 88.173,
+      "status": "pass",
+      "detail": {
+        "applied": true
+      }
+    },
+    {
+      "name": "evidence-em9-scale-dependent-real-work-plus-drill",
+      "kind": "evidence slice",
+      "additiveInChain": true,
+      "durationMs": 22515.547,
+      "status": "pass",
+      "detail": {
+        "backupId": "5c2c8911-7296-4021-b4a2-71221d34ce90",
+        "restoreDrillVerificationId": 4
+      }
+    },
+    {
+      "name": "em9-activate-exact-authority",
+      "kind": "migration",
+      "additiveInChain": true,
+      "durationMs": 1716.477,
+      "status": "pass",
+      "detail": {
+        "activationReportHash": "ec9f07da40a60286fe7e4fd8c45afae6908f7e3dd81527ba62136de930ccb69f"
+      }
+    },
+    {
+      "name": "em10-control-ddl",
+      "kind": "migration control",
+      "additiveInChain": true,
+      "durationMs": 108.845,
+      "status": "pass",
+      "detail": {
+        "applied": true
+      }
+    },
+    {
+      "name": "evidence-em10-scale-dependent-real-work-plus-drill",
+      "kind": "evidence slice",
+      "additiveInChain": true,
+      "durationMs": 22410.679,
+      "status": "pass",
+      "detail": {
+        "backupId": "51038d6a-94a3-45d0-90e7-230cd837cd2f",
+        "restoreDrillVerificationId": 5
+      }
+    },
+    {
+      "name": "em10-retire-legacy-compatibility",
+      "kind": "migration",
+      "additiveInChain": true,
+      "durationMs": 4537.92,
+      "status": "pass",
+      "detail": {
+        "rowCount": 45918,
+        "rejectedRows": 0,
+        "reportHash": "24fc9781062e97d5252b4f3b47f12c56074fb804348211dd10c8bc19c743d091",
+        "retiredObjects": 21
+      }
+    },
+    {
+      "name": "integrity-check-postmigration-schema905",
+      "kind": "integrity primitive",
+      "additiveInChain": false,
+      "durationMs": 364.764,
+      "status": "pass"
+    }
+  ],
+  "signingPublicKeyFingerprint": "2040aadb0441b50972d1b7bee2fc56a99a9441debf60f540a395e014eb47bb0b",
+  "finishedAt": "2026-12-17T06:46:50.373Z",
+  "finalSchemaVersion": 905
+}

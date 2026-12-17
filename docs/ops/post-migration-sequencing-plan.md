@@ -4,9 +4,11 @@ Tanggal validasi: 2026-12-17 UTC
 HEAD validasi awal: `8b3e52c2cdb80a75fe4bf5672e576d0363ed9afb`; amendemen wave-5/6 berbasis HEAD `94a3f89d4a5a6f1e4ce52bfb4cce10ecf0ea0e8a`  
 Sifat dokumen: master execution plan read-only/planning. Dokumen ini tidak mengubah implementation surface dan tidak mengeksekusi lane.
 
+Amendemen R2: gate pre-migration sekarang dikuasai oleh `docs/ops/pre-migration-program-r2-2026-12.md`. Batch 0 lama tidak lagi cukup karena production migration juga menunggu EM6 streaming redesign, implementasi archive-cutoff, dan rehearsal-at-scale memakai copy produksi nyata.
+
 ## 1. Keputusan sequencing utama
 
-1. **Lane 11 adalah out-of-order blocker, bukan lane pasca-migrasi biasa.** Walaupun berada di `lane-prompts/post-migration/`, promptnya secara eksplisit menyatakan bug cost-evidence harus diperbaiki **sebelum production exact-money migration dimulai** atau paling lambat sebelum evidence EM-6 production di-seal. Jika produksi sudah `user_version=905` dan EM-10 `retired`, lane 11 tidak boleh diterapkan retroaktif; stop dan eskalasi sebagai owner incident/decision.
+1. **Lane 11 adalah blocker pre-migration pertama, tetapi bukan satu-satunya blocker.** Walaupun berada di `lane-prompts/post-migration/`, promptnya secara eksplisit menyatakan bug cost-evidence harus diperbaiki **sebelum production exact-money migration dimulai** atau paling lambat sebelum evidence EM-6 production di-seal. Program R2 menempatkannya sebagai WS-01 pada critical path, lalu menambahkan WS-02 EM6 streaming/chunked redesign, WS-03 archive-cutoff implementation, WS-04 rehearsal-at-scale copy produksi, dan WS-05 runbook final sebelum Batch M. Jika produksi sudah `user_version=905` dan EM-10 `retired`, lane 11 tidak boleh diterapkan retroaktif; stop dan eskalasi sebagai owner incident/decision.
 2. **Runtime static-debt cleanup harus mendahului schema prune.** Jawaban atas pertanyaan “schema before static-debt?” adalah **tidak** untuk program ini. Urutan yang aman adalah consumers runtime exact-only dulu (`01`–`05`), baru schema/migration compatibility authority (`06`), lalu static-guard closeout (`07`). Menghapus/reclassify compatibility schema sebelum runtime consumers bersih dapat memutus recovery/replay atau menyisakan runtime yang masih membaca kolom retired.
 3. **Input-validation idealnya mendahului concurrency.** Ini bukan hard dependency semantik di semua kasus, tetapi menjadi recommended hard sequencing karena:
    - `09` menstabilkan primitive validation/boundary input dan schema hygiene;
@@ -20,6 +22,7 @@ Sifat dokumen: master execution plan read-only/planning. Dokumen ini tidak mengu
 
 Dokumen ini membangun di atas audit/review berikut:
 
+- `docs/ops/pre-migration-program-r2-2026-12.md` — master gate R2 untuk lane 11, EM6 streaming, archive-cutoff, rehearsal-at-scale, dan owner GO sebelum Batch M.
 - `docs/reviews/static-debt-payoff-plan-2026-12.md` — cluster 66 static-debt entries dan urutan runtime-before-schema.
 - `docs/reviews/em10-legacy-columns-wide-2026-12.md` — audit object retired EM10.
 - `docs/ops/exact-money-production-migration-runbook.md` — final valid state schema `905`, EM-10 retired, smoke/backup final.
@@ -35,9 +38,21 @@ Tidak ada review sequencing setara yang sudah menutup kebutuhan master dependenc
 
 ## 3. Inventory lane, risk, dan status dependency
 
+Program R2 menambahkan workstream pre-migration yang **bukan lane post-migration** tetapi menguasai kapan Batch M boleh mulai:
+
+| Workstream R2 | Scope utama | Priority | Ordering terhadap Batch M |
+|---|---|---:|---|
+| WS-01 / lane 11 | exact movement cost prevention + repair evidence EM-6/EM-7 | **P0** | pertama pada critical path implementation; wajib sebelum evidence migration production sealed |
+| WS-02 EM6 streaming | streaming/chunked EM6, memory bounded, resume-safe | **P0** | setelah WS-01 dan sebelum implementation/archive integration final |
+| WS-03 archive-cutoff | copy-forward archive, opening baseline, signed boundary manifest, reporting bridge | **P0** | implementation integration setelah WS-02 cukup stabil; wajib sebelum rehearsal final |
+| WS-04 rehearsal-at-scale | end-to-end rehearsal pada copy produksi nyata | **P0 final gate** | setelah WS-01/02/03 candidate freeze; wajib sebelum owner GO |
+| WS-05 final runbook | regenerasi runbook/window/owner packet dari evidence final | high operability | setelah rehearsal, sebelum production window |
+
+Tabel berikut tetap inventory lane post-migration dan extraction; tidak ada lane di tabel ini yang boleh mulai implementation hanya karena pre-migration sedang berjalan.
+
 | Lane | Scope utama | Risk/severity | Dependency keras dari prompt | Catatan sequencing |
 |---|---|---:|---|---|
-| 11 scale-cost evidence | exact movement cost prevention + repair evidence EM-6/EM-7 | **P0 / high** | harus sebelum production migration/evidence EM-6 sealed | blocker luar urutan numerik |
+| 11 scale-cost evidence | exact movement cost prevention + repair evidence EM-6/EM-7 | **P0 / high** | harus sebelum production migration/evidence EM-6 sealed | dipromosikan formal sebagai WS-01 dalam program R2; blocker pertama, bukan lane pasca-migrasi biasa |
 | 01 payment drawer | `src/payments.ts` exact-only | high | migration production final | sebelum 04/06; jangan paralel-write dengan 02 |
 | 02 movement posting | `posting`, `sale-posting`, opname exact-only | high | migration production final | sebelum 04/06; ideal sebelum 03 |
 | 03 accounting read-models | accounting/catalog/drawer read exact-only | medium-high | migration final; ideal setelah 02 | sebelum 06 |
@@ -64,7 +79,11 @@ Garis solid adalah precondition keras atau konsekuensi langsung prompt. Garis ti
 
 ```mermaid
 flowchart TD
-  L11[11 scale-cost evidence hotfix] --> MIG["production exact-money migration selesai<br/>schema 905 + EM10 retired + backup final"]
+  L11[WS-01 / 11 scale-cost evidence hotfix] --> EM6S[WS-02 EM6 streaming/chunked redesign]
+  EM6S --> ARC[WS-03 archive-cutoff copy-forward]
+  ARC --> REH[WS-04 rehearsal-at-scale copy produksi]
+  REH --> RUNBOOK[WS-05 final runbook + owner sign-off]
+  RUNBOOK --> MIG["Batch M production exact-money migration selesai<br/>schema 905 + EM10 retired + backup final"]
   MIG --> L01[01 payment drawer]
   MIG --> L02[02 movement posting]
   MIG --> L05[05 receivable reminders]
@@ -99,6 +118,7 @@ flowchart TD
 
 Catatan penting graph:
 
+- Jalur `WS-01 -> WS-02 -> WS-03 -> WS-04 -> WS-05 -> Batch M` adalah critical path pre-migration dari program R2. Archive-cutoff tidak menghapus kebutuhan EM6 streaming karena hot dataset 13 bulan saja dapat berada di atas skala fixture yang sudah terbukti gagal.
 - `14` tidak memiliki dependency semantic pada `01`–`13`, tetapi tidak boleh paralel-write dengan `12` karena overlap backup/drill surface.
 - `12` hanya mensyaratkan `01`–`10` selesai **atau** owner menyatakan tidak menghalangi. Rekomendasi plan: tunggu `10`, lalu jalankan paralel dengan `13` bila parallel dispatch disetujui.
 - `13` secara prompt hanya berkata “jika `09`/`10` sudah selesai/aktif, hormati outputnya”. Master plan mengubahnya menjadi recommended order `09 -> 10 -> 13` karena overlap file dan primitive reuse.
@@ -150,14 +170,28 @@ Tabel ini adalah matrix konflik praktis berdasarkan ownership yang dideklarasika
 
 `AGENTS.md` menetapkan implementation serial. Karena itu batch paralel di bawah adalah **opsi hanya bila Patrick secara eksplisit mengizinkan parallel lanes**. Default konservatif tetap serial.
 
-### Batch 0 — sebelum migration production
+### Batch 0 — program pre-migration R2
 
-- `11` sendirian. Tidak ada parallel-write. Wajib owner gate, rehearsal ulang, artifact repair, dan verify.
-- Gate keluar: production migration boleh dijalankan hanya setelah semantics/evidence cost diperbaiki atau owner mendokumentasikan keputusan incident lain.
+Batch 0 bukan lagi `11` sendirian. Urutan implementation conservatif mengikuti `docs/ops/pre-migration-program-r2-2026-12.md`:
+
+```text
+11/WS-01 scale-cost evidence fix
+-> WS-02 EM6 streaming/chunked redesign
+-> WS-03 archive-cutoff implementation
+-> WS-04 rehearsal-at-scale copy produksi
+-> WS-05 final runbook + owner packet
+```
+
+- `11/WS-01` pertama karena cost semantics mengubah scan/staging EM6 dan repair artifact. Tidak ada parallel-write dengan WS-02.
+- `WS-02` wajib karena EM6 current gagal deterministic pada 100k/250k dan fatal OOM pada 500k; production sekitar 2,9 juta sales tidak punya completion finite pada implementation lama.
+- `WS-03` wajib karena monolithic window invalid; copy-forward archive-cutoff menjadi path default yang harus dibuktikan, bukan kontingensi dokumen saja.
+- `WS-04` adalah final gate: rehearsal end-to-end memakai copy produksi nyata, bukan hanya fixture synthetic.
+- `WS-05` meregenerasi runbook minute-by-minute dari evidence final sebelum owner diminta GO.
+- Gate keluar: production migration boleh dijadwalkan hanya setelah gate G0–G7 program R2 pass dan owner menandatangani GO tertulis.
 
 ### Batch M — migration production
 
-Bukan lane implementation repo. Gate: schema `905`, EM-10 retired, smoke pass, backup protected final diverifikasi, freeze implementation dibuka sesuai scope lane.
+Bukan lane implementation repo. Batch M hanya boleh mulai setelah seluruh Batch 0/WS-01–WS-05 selesai dan owner GO tertulis ada. End-state yang masih harus dibuktikan sebelum lane post-migration dibuka: schema `905`, EM-10 retired, smoke pass, backup protected final diverifikasi, freeze implementation dibuka sesuai scope lane.
 
 ### Batch A — exact-only/static debt, strict serial
 
@@ -226,8 +260,8 @@ Urutan recommended:
 ### Mode strict serial (default sesuai AGENTS)
 
 ```text
-11
--> production migration gate
+11/WS-01 -> WS-02 -> WS-03 -> WS-04 -> WS-05 -> owner GO tertulis
+-> Batch M production migration
 -> 01 -> 02 -> 04 -> 03 -> 05 -> 06 -> 07
 -> 08 -> 09 -> 10 -> 13 -> 15 -> 12 -> 14 -> 16 -> 17
 -> EX-WA prompt+implementation
@@ -240,8 +274,9 @@ Catatan: `15` ditempatkan sebelum `12` karena residue plaintext sensitif dan pre
 ### Mode parallel owner-approved (maksimum aman)
 
 ```text
-11
--> production migration gate
+pre-migration tetap serial sebagai implementation:
+11/WS-01 -> WS-02 -> WS-03 integration -> WS-04 frozen-candidate rehearsal -> WS-05 -> owner GO tertulis
+-> Batch M production migration
 -> 01 -> 02 -> 04 -> 03 -> 05 -> 06 -> 07
 -> fork:
    core: 08 -> 09 -> 10 -> 13 -> 16
@@ -252,7 +287,21 @@ Catatan: `15` ditempatkan sebelum `12` karena residue plaintext sensitif dan pre
 -> lane extraction sisanya
 ```
 
-Mode ini menghemat waktu tanpa overlap implementation utama. Risiko integrasi yang tersisa: docs/runbook, permission wiring, test fixtures, dan line-drift pada prompt. Mitigasi: setiap lane rebase serial melalui integrator, `npm run verify` pada final merged state, bukan hanya branch lane.
+Mode ini menghemat waktu tanpa overlap implementation utama **setelah Batch M**. Selama pre-migration, yang boleh paralel hanya profiling, design/read-only work, oracle/fixture preparation, dan rehearsal checklist sesuai program R2; write implementation WS-01/WS-02/WS-03 tetap serial karena overlap EM6/migration surface. Risiko integrasi yang tersisa: docs/runbook, permission wiring, test fixtures, dan line-drift pada prompt. Mitigasi: setiap lane rebase serial melalui integrator, `npm run verify` pada final merged state, bukan hanya branch lane.
+
+### Perubahan priority/ordering akibat program R2
+
+| Lane/group | Perubahan R2 | Ordering final |
+|---|---|---|
+| `11` | dipromosikan formal dari blocker out-of-order menjadi WS-01 critical path | sebelum WS-02 dan sebelum evidence migration production sealed |
+| EM6 streaming redesign | dimasukkan sebagai WS-02 P0 walaupun bukan lane 01–17 | setelah WS-01, sebelum archive integration dan Batch M |
+| Archive-cutoff | naik dari desain kontingensi menjadi WS-03 implementation pre-migration | sebelum WS-04 rehearsal final |
+| Rehearsal-at-scale copy produksi | menjadi WS-04 final gate | sebelum WS-05 runbook final, owner GO, dan Batch M |
+| `01`–`07` | tidak berubah ordering internal; start tertunda | hanya setelah Batch M benar-benar selesai |
+| `08`–`10`, `13`, `16`, `17` | tidak ditarik lebih awal | ordering lama setelah batch exact-only/static-debt |
+| `12`/`15` | tidak dipromosikan formal oleh R2, tetapi copy hygiene selama WS-04 wajib secara operasional | tetap post-migration kecuali owner membuat keputusan reprioritas terpisah |
+| `14` | tidak dipromosikan formal; instrumentation migration menjadi bagian WS-02–WS-04 | tetap post-migration closeout/diagnostics |
+| EX-WA/EX-CR/EX-FR | tetap deferred | setelah core correctness sesuai rekomendasi lama |
 
 ## 8. Keputusan khusus dependency questions
 
@@ -324,18 +373,19 @@ Nomor baris prompt adalah anchor investigasi, bukan kontrak immutable. Implement
 
 Sebelum dispatch lane implementation manapun:
 
-1. Freeze dibuka eksplisit untuk lane itu; implementation bug baru yang ditemukan di luar scope didokumentasikan, bukan diam-diam di-fix.
-2. Owner decisions tercatat: replayability lane 06, schema/API decisions lane 10, privacy permission EX-WA, AF-G3 untuk fraud cost/list visibility, dan product decisions copy/normalisasi WA bila relevan.
-3. Prompt lane diperbarui atau minimal lane report menyebut dua koreksi line anchor di atas.
-4. Tidak ada dua write lanes aktif pada file conflict matrix kecuali Patrick secara eksplisit menerima integrator-managed parallelism.
-5. Setiap lane berhenti di ownership gate Patrick; tidak ada push/merge tanpa instruksi owner.
-6. Verifikasi lane: focused red-green tests, lalu `npm run verify`; untuk lane migrasi/backup juga rehearsal/harness artifacts yang diminta promptnya.
-7. Setelah join paralel, integrator wajib menjalankan `npm run verify` pada merged result, karena verify per-branch tidak membuktikan kombinasi lane.
+1. Untuk lane post-migration, Batch M program R2 harus benar-benar selesai; untuk lane pre-migration, posisi lane harus cocok dengan critical path WS-01–WS-05 dan tidak melompat gate.
+2. Freeze dibuka eksplisit untuk lane itu; implementation bug baru yang ditemukan di luar scope didokumentasikan, bukan diam-diam di-fix.
+3. Owner decisions tercatat: decisions pre-migration R2 (copy produksi, cutoff, archive access, digest strategy, rollback/window), replayability lane 06, schema/API decisions lane 10, privacy permission EX-WA, AF-G3 untuk fraud cost/list visibility, dan product decisions copy/normalisasi WA bila relevan.
+4. Prompt lane diperbarui atau minimal lane report menyebut dua koreksi line anchor di atas.
+5. Tidak ada dua write lanes aktif pada file conflict matrix kecuali Patrick secara eksplisit menerima integrator-managed parallelism.
+6. Setiap lane berhenti di ownership gate Patrick; tidak ada push/merge tanpa instruksi owner.
+7. Verifikasi lane: focused red-green tests, lalu `npm run verify`; untuk lane migrasi/backup juga rehearsal/harness artifacts yang diminta promptnya.
+8. Setelah join paralel, integrator wajib menjalankan `npm run verify` pada merged result, karena verify per-branch tidak membuktikan kombinasi lane.
 
 ## 12. Residual planning risk
 
-- Nomor lane tidak sama dengan urutan eksekusi; terutama 11 adalah pre-migration blocker.
-- Beberapa prompt grounding berbasis commit lama (`cda1bab...`, `748586d...`) sedangkan HEAD validasi ini `8b3e52c...`; line drift akan terus terjadi setelah merge lane pertama.
+- Nomor lane tidak sama dengan urutan eksekusi; lane 11 hanyalah WS-01 dari beberapa blocker pre-migration. EM6 streaming, archive-cutoff, rehearsal-at-scale, dan final runbook sekarang mendominasi critical path sebelum Batch M.
+- Beberapa prompt grounding berbasis commit lama (`cda1bab...`, `748586d...`) sedangkan HEAD validasi ini `8b3e52c...`; line drift akan terus terjadi setelah merge lane pertama. Semua anchor lane 01–17 wajib direvalidasi ulang setelah implementation pre-migration karena migration surface berubah besar.
 - Static baseline regeneration adalah shared-resource bottleneck bahkan bila implementation files disjoint.
 - Owner decisions adalah critical path; dispatch paralel tanpa decisions akan berhenti di gate dan membuang window.
 - Extraction lanes belum memiliki prompt resmi. Jangan dispatch implementation dari ringkasan ini saja; buat prompt penuh yang mengacu audit unmerged, current API/spec, dan anti-cherry-pick constraints.

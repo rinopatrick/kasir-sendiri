@@ -4,6 +4,8 @@ Tanggal validasi: 2026-12-17 UTC
 HEAD validasi awal: `8b3e52c2cdb80a75fe4bf5672e576d0363ed9afb`; amendemen wave-5/6 berbasis HEAD `94a3f89d4a5a6f1e4ce52bfb4cce10ecf0ea0e8a`  
 Sifat dokumen: master execution plan read-only/planning. Dokumen ini tidak mengubah implementation surface dan tidak mengeksekusi lane.
 
+> **Scaling boundary 2026-12:** seluruh sequencing pasca-migration di dokumen ini sekarang `pending-r2-program` karena production migration monolitik EM-6..EM-10 tidak feasible pada skala produksi. Jangan membaca Batch M sebagai izin mengeksekusi runbook monolitik. Dependency/ordering tetap berguna setelah arsitektur migration pengganti dipilih dan selesai, tetapi tanggal/scope lane pre/post migration harus direkonsiliasi ulang.
+
 ## 1. Keputusan sequencing utama
 
 1. **Lane 11 adalah out-of-order blocker, bukan lane pasca-migrasi biasa.** Walaupun berada di `lane-prompts/post-migration/`, promptnya secara eksplisit menyatakan bug cost-evidence harus diperbaiki **sebelum production exact-money migration dimulai** atau paling lambat sebelum evidence EM-6 production di-seal. Jika produksi sudah `user_version=905` dan EM-10 `retired`, lane 11 tidak boleh diterapkan retroaktif; stop dan eskalasi sebagai owner incident/decision.

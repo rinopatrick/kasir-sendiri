@@ -1,8 +1,10 @@
 # Runbook Automasi Owner — Migration Window Exact-Money
 
-**Untuk siapa:** owner/operator toko non-teknis yang menjalankan migration window di mesin Windows toko.
+**Untuk siapa:** owner/operator toko non-teknis yang menjalankan kontrol backup/drill/smoke di mesin Windows toko. Dokumen ini bukan izin menjalankan migration window monolitik.
 **Tujuan:** meminimalkan langkah manual. Empat script otomatis menggantikan checklist manual yang rawan salah.
 **Aturan utama:** bila satu output `FAIL`, **STOP**. Jangan patch manual, jangan copy file database dengan Explorer, jangan lanjutkan window. Ikuti kolom "Tindakan" pada output atau hubungi teknisi dengan file evidence JSON yang dihasilkan script.
+
+> **STATUS: sebagian superseded / pending-r2-program.** Script pre-flight, rotasi USB, power-loss drill, dan smoke tetap reusable sebagai kontrol umum, tetapi dokumen ini tidak boleh dipakai untuk membuka atau menjalankan window migration monolitik EM-6..EM-10. Scaling evidence membuktikan chain itu tidak feasible pada produksi ±2,9 juta sales. Tunggu runbook arsitektur pengganti dari program-r2.
 
 ## 0. Empat alat otomatis
 
@@ -133,7 +135,7 @@ scripts\ops\post-migration-smoke.cmd --db D:\KasirSendiriData\kasir.sqlite --rep
 
 ## 7. Batasan yang tidak boleh dilanggar
 
-- Script ini **membaca dan menyalin**, tidak mengubah database produksi; migration itu sendiri tetap lane resmi di runbook produksi (`docs\ops\exact-money-production-migration-runbook.md`).
+- Script ini **membaca dan menyalin**, tidak mengubah database produksi; migration itu sendiri harus menunggu lane/runbook resmi program-r2. Runbook monolitik lama (`docs\ops\exact-money-production-migration-runbook.md`) hanya referensi historis.
 - Jangan copy file `.sqlite` atau folder backup dengan Explorer/robocopy manual — hanya `usb-rotate.cmd` yang sah karena memverifikasi checksum dan tidak membawa plaintext.
 - Evidence JSON output script adalah bukti gate; jangan diedit. Bila salah, ulangi script — file baru ditulis, bukan ditambal.
 - Semua FAIL berarti STOP, bukan "coba lagi sampai berhasil" tanpa memperbaiki penyebab.

@@ -1,0 +1,121 @@
+{
+  "skipLinkFirstStop": {
+    "skipIsFirstTabbable": true,
+    "firstText": "Lewati ke konten utama",
+    "firstClass": "skip-link",
+    "beforeNav": true
+  },
+  "skipLinkActivation": {
+    "tag": "main",
+    "id": "main-content",
+    "className": "app-main",
+    "text": "Lokasi kerjautamaBuka sesi laciModal awalBuka LaciScan / kode itemQtyTambahKodeI",
+    "scanForm": "no"
+  },
+  "scanAnnouncement": "Ditambahkan SP-59. Total Rp12.000,06.",
+  "paymentShortageAnnouncement": "Total bayar Rp10.000. Kurang Rp2.000,06.",
+  "paymentSufficientAnnouncement": "Total bayar Rp12.000,06. Kembali Rp0.",
+  "controlContrast": [
+    {
+      "selector": ".scan-form input",
+      "border": "119,112,95",
+      "surface": "231,226,216",
+      "ratio": 3.812
+    },
+    {
+      "selector": ".payment-table input",
+      "border": "119,112,95",
+      "surface": "255,253,248",
+      "ratio": 4.841
+    },
+    {
+      "selector": ".payment-table select",
+      "border": "119,112,95",
+      "surface": "255,253,248",
+      "ratio": 4.841
+    }
+  ],
+  "routeFocus": {
+    "title": "Piutang — KasirSendiri",
+    "activeElement": {
+      "tag": "main",
+      "id": "main-content",
+      "className": "app-main",
+      "text": "PiutangOpen items dan pengingat piutang harian berbasis data aplikasi. Layar ini",
+      "scanForm": "no"
+    }
+  },
+  "piutangScrollRegions": [
+    {
+      "label": "Open items piutang",
+      "role": "region",
+      "tabIndex": 0,
+      "overflowX": false,
+      "scrollWidth": 348,
+      "clientWidth": 348
+    },
+    {
+      "label": "Dokumen dalam bucket piutang",
+      "role": "region",
+      "tabIndex": 0,
+      "overflowX": true,
+      "scrollWidth": 641,
+      "clientWidth": 348
+    }
+  ],
+  "piutangArrowScrollMoved": true,
+  "drawerOpenFocus": {
+    "tag": "input",
+    "id": "",
+    "className": "",
+    "text": "",
+    "scanForm": "yes"
+  },
+  "drawerCloseFocus": {
+    "tag": "input",
+    "id": "",
+    "className": "",
+    "text": "",
+    "scanForm": "yes"
+  },
+  "relockFocus": {
+    "tag": "button",
+    "id": "",
+    "className": "",
+    "text": "Ganti pengguna",
+    "scanForm": "no"
+  },
+  "multiUserDraftIsolation": {
+    "cashierId": "usr_c60ff1d0-0e56-4c83-8d17-25d3564588e5",
+    "ownerId": "usr_94f4efb4-9451-46d6-bbc5-c6bc0ba1342f",
+    "rolesCompared": [
+      "cashier",
+      "owner"
+    ],
+    "keysBeforeSwitch": [
+      {
+        "key": "kasir-sendiri.cart-draft.v1:usr_c60ff1d0-0e56-4c83-8d17-25d3564588e5:dev_c4bbeda2-649e-42a3-b1c2-450767670d84:1:5",
+        "keyUserId": "usr_c60ff1d0-0e56-4c83-8d17-25d3564588e5",
+        "raw": "{\"version\":2,\"payload\":\"eyJ2ZXJzaW9uIjoxLCJzY29wZSI6eyJ1c2VySWQiOiJ1c3JfYzYwZmYxZDAtMGU1Ni00YzgzLThkMTctMjVkMzU2NDU4OGU1IiwiZGV2aWNlSWQiOiJkZXZfYzRiYmVkYTItNjQ5ZS00MmEzLWIxYzItNDUwNzY3NjcwZDg0IiwibG9jYXRpb25JZCI6MSwiY2FzaFNlc3Npb25JZCI6NX0sImxpbmVzIjpbeyJpdGVtSWQiOjEsInF0eUV4YWN0IjoiMSIsImRpc2NvdW50UGVyY2VudEV4YWN0IjoiMCJ9XSwicGF5bWVudEFtb3VudHMiOnsiY2FzaCI6IjEyMDAwIn0sImJhbmtTZWxlY3Rpb25zIjp7fSwiaWRlbXBvdGVuY3lLZXkiOiI2Zjk2YjE1Mi0yMWI2LTQ2OGItYWMxYS1kNWJmZTEzNGU0OWIiLCJzYXZlZEF0IjoiMjAyNi0xMi0xN1QxNToxMToyOS4wNjhaIn0\",\"integrity\":\"3627b19a7b3b297a17f74d360c68f6ef3048e06d931040940e1b9fd6d901fa93\"}",
+        "value": {
+          "version": 2,
+          "payload": "eyJ2ZXJzaW9uIjoxLCJzY29wZSI6eyJ1c2VySWQiOiJ1c3JfYzYwZmYxZDAtMGU1Ni00YzgzLThkMTctMjVkMzU2NDU4OGU1IiwiZGV2aWNlSWQiOiJkZXZfYzRiYmVkYTItNjQ5ZS00MmEzLWIxYzItNDUwNzY3NjcwZDg0IiwibG9jYXRpb25JZCI6MSwiY2FzaFNlc3Npb25JZCI6NX0sImxpbmVzIjpbeyJpdGVtSWQiOjEsInF0eUV4YWN0IjoiMSIsImRpc2NvdW50UGVyY2VudEV4YWN0IjoiMCJ9XSwicGF5bWVudEFtb3VudHMiOnsiY2FzaCI6IjEyMDAwIn0sImJhbmtTZWxlY3Rpb25zIjp7fSwiaWRlbXBvdGVuY3lLZXkiOiI2Zjk2YjE1Mi0yMWI2LTQ2OGItYWMxYS1kNWJmZTEzNGU0OWIiLCJzYXZlZEF0IjoiMjAyNi0xMi0xN1QxNToxMToyOS4wNjhaIn0",
+          "integrity": "3627b19a7b3b297a17f74d360c68f6ef3048e06d931040940e1b9fd6d901fa93"
+        }
+      }
+    ],
+    "keysAfterOwnerUnlock": [
+      {
+        "key": "kasir-sendiri.cart-draft.v1:usr_c60ff1d0-0e56-4c83-8d17-25d3564588e5:dev_c4bbeda2-649e-42a3-b1c2-450767670d84:1:5",
+        "keyUserId": "usr_c60ff1d0-0e56-4c83-8d17-25d3564588e5",
+        "raw": "{\"version\":2,\"payload\":\"eyJ2ZXJzaW9uIjoxLCJzY29wZSI6eyJ1c2VySWQiOiJ1c3JfYzYwZmYxZDAtMGU1Ni00YzgzLThkMTctMjVkMzU2NDU4OGU1IiwiZGV2aWNlSWQiOiJkZXZfYzRiYmVkYTItNjQ5ZS00MmEzLWIxYzItNDUwNzY3NjcwZDg0IiwibG9jYXRpb25JZCI6MSwiY2FzaFNlc3Npb25JZCI6NX0sImxpbmVzIjpbeyJpdGVtSWQiOjEsInF0eUV4YWN0IjoiMSIsImRpc2NvdW50UGVyY2VudEV4YWN0IjoiMCJ9XSwicGF5bWVudEFtb3VudHMiOnsiY2FzaCI6IjEyMDAwIn0sImJhbmtTZWxlY3Rpb25zIjp7fSwiaWRlbXBvdGVuY3lLZXkiOiI2Zjk2YjE1Mi0yMWI2LTQ2OGItYWMxYS1kNWJmZTEzNGU0OWIiLCJzYXZlZEF0IjoiMjAyNi0xMi0xN1QxNToxMToyOS4wNjhaIn0\",\"integrity\":\"3627b19a7b3b297a17f74d360c68f6ef3048e06d931040940e1b9fd6d901fa93\"}",
+        "value": {
+          "version": 2,
+          "payload": "eyJ2ZXJzaW9uIjoxLCJzY29wZSI6eyJ1c2VySWQiOiJ1c3JfYzYwZmYxZDAtMGU1Ni00YzgzLThkMTctMjVkMzU2NDU4OGU1IiwiZGV2aWNlSWQiOiJkZXZfYzRiYmVkYTItNjQ5ZS00MmEzLWIxYzItNDUwNzY3NjcwZDg0IiwibG9jYXRpb25JZCI6MSwiY2FzaFNlc3Npb25JZCI6NX0sImxpbmVzIjpbeyJpdGVtSWQiOjEsInF0eUV4YWN0IjoiMSIsImRpc2NvdW50UGVyY2VudEV4YWN0IjoiMCJ9XSwicGF5bWVudEFtb3VudHMiOnsiY2FzaCI6IjEyMDAwIn0sImJhbmtTZWxlY3Rpb25zIjp7fSwiaWRlbXBvdGVuY3lLZXkiOiI2Zjk2YjE1Mi0yMWI2LTQ2OGItYWMxYS1kNWJmZTEzNGU0OWIiLCJzYXZlZEF0IjoiMjAyNi0xMi0xN1QxNToxMToyOS4wNjhaIn0",
+          "integrity": "3627b19a7b3b297a17f74d360c68f6ef3048e06d931040940e1b9fd6d901fa93"
+        }
+      }
+    ],
+    "offlineLockUnlockCycle": true
+  }
+}

@@ -5,6 +5,8 @@ Status: **amendment candidate; belum authoritative sampai owner review/ratificat
 
 Dokumen ini menjawab adversarial findings `ADV-01..ADV-19` dari `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` terhadap R3. Ia tidak memutuskan owner gate. Semua pilihan owner di section 15 dinyatakan exact tetapi **undecided**. Bila R4 diratifikasi, registry mesin pendampingnya adalah `docs/ops/cross-design-artifact-registry-v1-2026-12.md`; sebelum ratifikasi keduanya hanya candidate contract.
 
+Integration context update: setelah R4 candidate awal disusun, main repo mengintegrasikan `docs/ops/exact-lineage-migration-design-2026-12.md` untuk XG-22 dan `docs/ops/signing-trust-custody-runbook-2026-12.md` untuk XG-25 beserta review/lane prompts terkait. Amendment ini direvisi untuk mendaftarkan/mengoordinasikan artifact families tersebut melalui registry section 2.5–2.7. Dokumen owner packet, trust, artifact CAS, WS-04, partition specs, exact-lineage, dan custody yang masih memerlukan correction/hard gates tidak diperlakukan sebagai settled authority; konflik dicatat dan diselesaikan hanya sebagai **amendment candidate** yang tetap memerlukan owner/independent ratification.
+
 ## 0. Interpretasi disposition
 
 Disposition dalam dokumen ini berarti status terhadap **contract amendment candidate**, bukan bukti implementation:
@@ -13,6 +15,15 @@ Disposition dalam dokumen ini berarti status terhadap **contract amendment candi
 - `needs-owner-choice`: contract memberi pilihan exact, consequence, dan evidence requirement, tetapi ekonomi/operasional/risk tradeoff adalah keputusan owner dan sengaja tidak dipilih di sini.
 - `deferred-with-explicit-gate`: keputusan/validasi memang tidak mungkin ditutup pada dokumen ini dan ditunda ke gate bernama dengan input/output exact.
 - `rejected-with-proof`: finding ditolak dengan bukti kontradiksi. Tidak ada finding yang memakai disposition ini pada R4.
+
+## 0A. `R4-INTEG-1` — koordinasi artifact XG-22/XG-25 terintegrasi
+
+1. **Exact federation lineage/migration family registered.** `exact-federation-writepath-registry.v1`, `exact-federation-migration-input.v1`, `exact-federation-migration-authorization.v1`, `exact-federation-migration-report.v1`, `exact-federation-first-write-proof.v1`, `exact-federation-activation.v1`, `exact-federation-oracle-report.v1`, dan `exact-federation-artifact-envelope.v1` dikoordinasikan di registry section 2.5. Registry tidak mengambil alih semantic installer/DDL/oracle XG-22.
+2. **Signing/trust custody family registered.** `kasir-sendiri.signing-key-custody-catalog.v1`, `kasir-sendiri.signing-key-ceremony-transcript.v1`, `kasir-sendiri.artifact-custody-event.v1`, dan `kasir-sendiri.signing-trust-verification-report.v1` dikoordinasikan di registry section 2.6 beserta domain separation exact. Mereka adalah evidence companions, bukan pengganti `archive-cutoff-trust-bundle.v1`, native EM6 relocation events, copy governance forms, atau content digest bytes.
+3. **Canonicalization domains dipisah.** Upstream boundary/copy-forward artifact bytes memakai boundary canonicalization; exact federation semantic payloads/envelopes memakai `report-federation-canonical-json-sha256-v1`; custody operational artifacts memakai `kasir-sendiri-canonical-json-sha256-v1`. Verifier yang mencampur domain harus fail-closed.
+4. **Genesis input conflict diselesaikan sebagai candidate amendment.** `migrationArtifactSha256` didefinisikan sebagai digest `exact-federation-migration-input.v1` sesuai section 11. Nama `exact-genesis-binding.v1` dari draft R4 awal tidak lagi registered sebagai authoritative artifact dan tidak boleh menjadi root paralel; ia hanya historical design alias sebelum ratifikasi.
+5. **Deferred correction surface explicit.** Owner packet machine artifact, artifact CAS copy/restore/verification artifacts, WS-04 rehearsal artifact set, independent negative-drill-report schema, resolusi lifecycle/phase split `exact-federation-first-write-proof.v1`, dan final generated partition entries/`tableBindings[]` tetap out of scope registry v1 sampai correction/owner-ratified schema ada. R4 tidak menganggap dokumen-dokumen itu settled.
+6. **Tidak ada gate diputus.** XG-19, XG-22, XG-25, XG-27, XG-28, owner authorization, schema allocation, writepath refactor, rehearsal production-copy, operational cutover, dan production GO tetap terbuka.
 
 ## 1. `R4-TIME-1` — temporal wire dictionary exact
 
@@ -111,7 +122,9 @@ frozen/fenced S_final + schema descriptor + registry + timezone compilation
   -> row partition manifest + archive complement + lineage companion + movement ordinal manifest
   -> control export + pre-drop digest + final target sealed evidence manifest
   -> EM6 streaming -> EM7 -> EM8/EM9/EM10 evidence
-  -> exact-genesis-binding.v1 sebelum first exact write
+  -> exact-federation-migration-input.v1 + signed migration authorization validation
+  -> exact federation genesis/install/verify/seal -> exact-federation-migration-report.v1
+  -> first-write rehearsal/proof + activation evidence barrier
   -> production projection + bridge production evidence
   -> operational cutover/first exact write evidence
   -> closure attestation
@@ -123,7 +136,9 @@ Aturan non-circular:
 2. Copy planner/executor boleh mengkonsumsi baseline artifact, oracle, boundary manifest, selection matrix, resolver inventory, mutable matrix, dependency graph, dan copy/closure plan; ia tidak membutuhkan output copy-final sebagai input.
 3. Row partition/lineage/ordinal adalah **post-copy target-seal inputs**, bukan pre-cutover boundary-signing inputs.
 4. Fixture/synthetic contract construction boleh paralel, tetapi hanya `evidenceClass=contract-fixture` atau `readiness`; tidak pernah production seal.
-5. Owner ratification/unfreeze adalah external precondition dispatch, bukan artifact yang diproduksi oleh lane ini.
+5. `exact-federation-migration-input.v1` immutable dibuat setelah seluruh post-copy/EM6–EM10 production-shaped evidence yang applicable tersedia dan **sebelum genesis install**. Final migration report hanya commit kembali ke input digest itu; ia tidak menggantikannya.
+6. Migration seal, first-write proof, activation evidence, operational cutover approval, dan closure attestation adalah artifact/decision berbeda. Tidak ada satu artifact yang boleh diperlakukan sebagai owner production GO otomatis.
+7. Owner ratification/unfreeze adalah external precondition dispatch, bukan artifact yang diproduksi oleh lane ini.
 
 ## 4. `R4-BRIDGE-1` — dua role artifact bridge yang machine-checkable
 
@@ -330,11 +345,15 @@ preDropDigest  = sha256("cf-control-plane-predrop/v1\0" ||
 4. Setelah `CF_OBJECTS_DROPPED`, rehydrate untuk melanjutkan migration dilarang. Verification hanya memakai export + pre-drop digest + target/schema/economic gates. Bila evidence tidak cukup: `DISCARD_REQUIRED` atau rebuild deterministic dari awal; tidak ada repair manual.
 5. `NO-OVERWRITE/NO-DELETE` tetap absolute untuk sealed final manifest. Corrupt evidence tidak dihapus.
 
-## 11. `R4-GENESIS-1` — authoritative artifact untuk `exactGenesisDigest`
+## 11. `R4-GENESIS-1` — authoritative input artifact untuk `exactGenesisDigest`
 
-`migrationArtifactSha256` pada formula federated lama didefinisikan exact sebagai `payloadSha256` dari `exact-genesis-binding.v1`. Artifact ini diproduksi final migration chain setelah EM10 retirement/readiness evidence dan **sebelum first exact operational write**. Isi critical: boundary manifest digest, row partition digest, baseline artifact digest, movement ordinal digest, schema inventory/final target digest, control export/pre-drop digest, EM6 evidence manifest/report digest, EM7 accepted report digest, EM10 retirement evidence digest, environment, installation/database/incarnation/branch identity, dan first-write-enabled flag false.
+`migrationArtifactSha256` pada formula federated didefinisikan exact sebagai `payloadSha256` dari `exact-federation-migration-input.v1`. Artifact input ini dibuat immutable **sebelum genesis install** dan tidak boleh diganti setelah migration dimulai. Final migration report wajib commit kembali ke input digest yang sama; report tidak pernah menjadi input digest genesis.
 
-`exactGenesisDigest` tidak boleh berasal dari closure attestation karena attestation terbit setelah first write; itu circular. Closure attestation hanya mem-bind digest genesis yang sudah ada. Formula tetap:
+Ini adalah revisi koordinasi terhadap draft R4 awal. Draft awal memakai `exact-genesis-binding.v1`; setelah XG-22 terintegrasi, artifact itu tidak lagi registered sebagai authoritative artifact karena akan membuat root paralel terhadap immutable migration input yang lebih awal, lebih sempit, dan anti-circular. `exact-genesis-binding.v1` hanya historical design alias dalam candidate history dan tidak boleh diproduksi/dikonsumsi sebagai semantic authority bila amendment ini diratifikasi.
+
+Untuk production-shaped full R4 chain, `exact-federation-migration-input.v1` wajib hash-bind minimum: boundary manifest; baseline artifact plus baseline oracle summary/rows; row partition summary+rows; logical lineage companion; movement ordinal summary+rows; key/highwater/idempotency handoff; canonical partition/closure registry plus schema descriptor; archive terminal audit attestation; trust/custody evidence refs; writepath registry; target schema descriptor; migration implementation commit/package digest; environment, installation/database/incarnation/branch identity; migration algorithm version; serta EM6 evidence manifest/report, EM7 accepted report, dan EM10 retirement evidence bila tahap chain itu applicable menurut sequencing production. Pada production full chain ketiga evidence EM6/EM7/EM10 tidak boleh dihilangkan hanya karena XG-22 minimum upstream table tidak menamainya. Fixture/rehearsal boleh memakai subset narrower hanya bila environment tag dan declared fixture scope exact; subset itu tidak pernah production evidence.
+
+`exactGenesisDigest` tidak boleh berasal dari final migration report atau closure attestation. Final migration report terbit setelah genesis install, sedangkan closure attestation terbit setelah first-write/closure chain; karena `exactGenesisDigest` harus dihitung dan ditulis saat genesis install, keduanya circular sebagai input. Closure attestation hanya mem-bind digest genesis yang sudah ada. Formula tetap:
 
 ```text
 exactGenesisDigest = SHA256("report-exact-genesis-v1" || canonicalReportJson({
@@ -342,7 +361,7 @@ exactGenesisDigest = SHA256("report-exact-genesis-v1" || canonicalReportJson({
   movementOrdinalManifestSha256,exactSchemaVersion,migrationArtifactSha256}))
 ```
 
-`migrationArtifactSha256` adalah digest bytes canonical `exact-genesis-binding.v1`, lowercase hex pada JSON tetapi raw32 dalam binary preimage bila formula binary dipakai.
+`migrationArtifactSha256` adalah digest bytes canonical payload `exact-federation-migration-input.v1`, lowercase hex pada JSON tetapi raw32 dalam binary preimage bila formula binary dipakai. Digest final report, closure attestation, activation evidence, atau wrapper transport tidak boleh disubstitusikan.
 
 `exactGenesisAuditEventHash` pada closure chain archive adalah konsep audit-event migration yang berbeda dari `exactGenesisDigest` federated. Yang pertama tetap evidence chain operational genesis sesuai desain archive dan tidak menjadi input logical identity; yang kedua adalah identity root untuk exact-new facts pada bridge. Keduanya tidak boleh disamakan hanya karena nama mirip.
 
@@ -434,11 +453,11 @@ Aturan:
 | Finding | Disposition | Amendment candidate answer |
 |---|---|---|
 | ADV-01 | `needs-owner-choice` | `R4-P0-1` membuat construction objective dan proof artifact; owner harus memilih ODG-P0-01 A/B/C. R4 sengaja tidak memilih karena consequence economic-vs-knowledge adalah risk/semantics owner. |
-| ADV-02 | `closed-by-contract` | `R4-SEQ-1` memisahkan pre-cutover boundary-signing inputs dari post-copy target-seal inputs dan memberi DAG acyclic exact. |
+| ADV-02 | `closed-by-contract` | `R4-SEQ-1` memisahkan pre-cutover boundary-signing inputs, post-copy target-seal inputs, exact federation migration input/report, first-write/activation barrier, production evidence, dan closure dalam DAG acyclic exact. |
 | ADV-03 | `closed-by-contract` | `R4-BRIDGE-1` plus registry membuat `bridge-readiness-evidence.v1` dan `bridge-production-evidence.v1` schema/field/environment/snapshot binding berbeda dengan negative substitution. |
 | ADV-04 | `closed-by-contract` | `R4-TIME-1` memberi exact temporal wire dictionary, type, canonical JSON, golden vector digest, dan rejection cases untuk `E0/E0Utc/B0/P0/H`. |
 | ADV-05 | `closed-by-contract` | Registry section 1 memisahkan schema/role/filename/encoding/content id; `.jsonl` bukan schema suffix; alias lama fail/translation-only. |
-| ADV-06 | `closed-by-contract` | Registry section 2 memberi hard input/output matrix untuk artifact yang diminta, termasuk movement ordering proof, resolver inventory, highwater/idempotency, schema inventory, attachment manifest, finalization journal, control export, scale profile, dependency graph, copy/closure plan, bridge, EM6, genesis, report proof, XG. |
+| ADV-06 | `closed-by-contract` | Registry section 2 memberi hard input/output matrix untuk artifact yang diminta, termasuk movement ordering proof, resolver inventory, highwater/idempotency, schema inventory, attachment manifest, finalization journal, control export, scale profile, dependency graph, copy/closure plan, bridge, EM6, genesis input, report proof, XG, plus koordinasi artifact families XG-22/XG-25 pada section 2.5–2.7. |
 | ADV-07 | `closed-by-contract` | `R4-EFFECT-1` menetapkan effect per `(partition,reasonCode)`; represented baseline zero additional effect sedangkan late-backdated unrepresented apply exactly once. |
 | ADV-08 | `closed-by-contract` | `R4-BPROOF-1` memisahkan `baselineProofNeed` dari partition; economic effect menentukan `BASELINE_EFFECT`, proof-only physical copy adalah `REFERENCE_COPY`. |
 | ADV-09 | `closed-by-contract` | Registry section 4 menetapkan `completenessProofLevel`, kapan row-key stream wajib, aggregate-only rules, set-difference equation, ordering, dan negative substitution. |
@@ -447,7 +466,7 @@ Aturan:
 | ADV-12 | `closed-by-contract` | `R4-COST-1` menjadikan `movement-cost-reconstruction-proof.v1` first-class artifact dengan producer/consumer/binding/application algebra dan XG gate terpisah. |
 | ADV-13 | `closed-by-contract` | `R4-CFCTL-1` memberi `_cf_session` DDL exact, typed/nullability/state enum/boundary/plan/baseline/journal binding serta export schema versioned. |
 | ADV-14 | `closed-by-contract` | `R4-CFCTL-1` menetapkan pre-drop streaming digest independent, equality dengan export, state/recovery exact, one-shot rehydrate criteria, dan post-drop no-resume semantics. |
-| ADV-15 | `closed-by-contract` | `R4-GENESIS-1` mendefinisikan `migrationArtifactSha256` sebagai payload digest `exact-genesis-binding.v1` sebelum first exact write, menghilangkan circular closure-attestation dependency. |
+| ADV-15 | `closed-by-contract` | `R4-GENESIS-1` mendefinisikan `migrationArtifactSha256` sebagai payload digest immutable `exact-federation-migration-input.v1` sebelum genesis/first exact write, menghilangkan circular closure-attestation/final-report dependency dan menolak root paralel `exact-genesis-binding.v1`. |
 | ADV-16 | `closed-by-contract` | `R4-DATEONLY-1` melarang non-midnight untuk fixture/rehearsal yang mencakup date-only entities; non-midnight hanya instant-only dan diberi label non-equivalent. |
 | ADV-17 | `closed-by-contract` | `R4-REPORT-PROOF-1` memberi artifact/version, closed DSL/AST, endpoint/filter binding, producer/verifier role, digest, default crossing, dan negative tests. |
 | ADV-18 | `closed-by-contract` | `R4-XG-1` memberi matrix machine-checkable, applicability enum, artifact/test/rehearsal/production refs, evidence states, owner witness, dan menghapus escape hatch “relevant”. Duplicate lane numbering dicatat sebagai dispatch remediation gate. |
@@ -465,12 +484,15 @@ Aturan:
 8. EM6 evidence missing boundary inputs while claiming boundary-aware fail; partition-agnostic evidence claiming boundary correctness fail.
 9. Cost proof absent/full-history coverage mismatch/unused correction fail; correction double application fail.
 10. Control export missing one table/row, pre-drop digest mismatch, post-drop rehydrate attempt fail/discard exact.
-11. `exactGenesisDigest` built from closure attestation/first-write artifact fail circularity test.
+11. `exactGenesisDigest` built from closure attestation, final migration report, first-write artifact, atau legacy `exact-genesis-binding.v1` parallel root fail circularity/substitution test; migration input digest mismatch juga fail.
 12. Non-midnight fixture with date-only entity fail; instant-only non-midnight artifact promoted as production-equivalent fail.
 13. Constraint proof absent forces crossing; endpoint/filter/proof substitution fail.
 14. Evidence state promotion skipping implemented/rehearsed/production fail; not-applicable without owner witness fail.
 15. Knowledge ordering fallback to PK/insertion order without proof fail; late-backdated insertion into past ordinal fail.
+16. Exact federation artifact recomputed with boundary canonicalization, wrong signature domain, wrapper digest substituted for payload digest, migration report substituted for migration input, or authorization containing private key/secret fail.
+17. Custody catalog sequence/fingerprint rollback, bare-label witness substitution, artifact custody event content mismatch, malformed JSONL digest framing, `pass-with-gaps` outcome, and trusted fingerprint sourced from artifact-root/database-under-verify fail.
+18. Exact oracle fixture PASS or activation evidence promoted as production/cutover GO fail.
 
 ## 18. Batas tegas
 
-R4 tidak membuka implementation freeze, tidak mengubah `src/`, tidak mengubah lane prompts lama, tidak memutuskan ODG-P0-01/ODG-EM6-01/ODG-ORD-01 atau owner gates lama ODG-COST/RET/OPN/CASH/FRD/CLR, dan tidak memberi production GO. Bila owner menolak atau mengubah salah satu module, dokumen ini tetap candidate history dan bukan authoritative contract.
+R4 tidak membuka implementation freeze, tidak mengubah `src/`, tidak mengubah lane prompts lama, tidak memutuskan ODG-P0-01/ODG-EM6-01/ODG-ORD-01, owner gates lama ODG-COST/RET/OPN/CASH/FRD/CLR, XG-19/XG-22/XG-25/XG-27/XG-28, owner migration authorization, schema allocation, writepath refactor scope, operational cutover, atau production GO. Bila owner menolak atau mengubah salah satu module, dokumen ini tetap candidate history dan bukan authoritative contract.

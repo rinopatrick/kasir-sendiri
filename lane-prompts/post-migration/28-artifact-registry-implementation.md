@@ -7,7 +7,8 @@ Semantic authority bila ratifikasi terjadi:
 1. `docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md` versi yang owner ratifikasi;
 2. `docs/ops/cross-design-artifact-registry-v1-2026-12.md` versi yang owner ratifikasi;
 3. owner decision record untuk `ODG-P0-01`, `ODG-EM6-01`, `ODG-ORD-01`, serta owner gates lama yang masih applicable;
-4. dokumen desain upstream WS-01/WS-02/WS-03b/c/d/e yang direferensikan R4.
+4. dokumen desain upstream WS-01/WS-02/WS-03b/c/d/e yang direferensikan R4;
+5. versi ratified atau correction-scoped dari `docs/ops/exact-lineage-migration-design-2026-12.md`, `docs/reviews/exact-lineage-contract-r1-2026-12.md`, `docs/ops/signing-trust-custody-runbook-2026-12.md`, `docs/reviews/signing-trust-custody-r1-2026-12.md`, lane prompts 24/25/27 yang relevan, serta `docs/reviews/migration-test-contract-coverage-2026-12.md` bila ada pada branch implementation.
 
 Bila prompt ini konflik dengan authority ratified, STOP dan minta amendemen. Jangan memilih sendiri.
 
@@ -20,16 +21,18 @@ Bila prompt ini konflik dengan authority ratified, STOP dan minta amendemen. Jan
    - memutuskan `ODG-EM6-01` exact option;
    - memutuskan `ODG-ORD-01` exact option untuk tables/reports yang evidence knowledge ordering-nya insufficient;
    - menetapkan sequencing Lane 28 terhadap Lane 19/20/21/23 dan lane WS-04 rehearsal;
-   - menetapkan compatibility treatment untuk artifact lama/synthetic fixtures.
+   - menetapkan compatibility treatment untuk artifact lama/synthetic fixtures;
+   - meratifikasi atau mengamendemen koordinasi XG-22/XG-25 dalam registry, termasuk `exact-federation-migration-input.v1` sebagai `migrationArtifactSha256`, de-registration `exact-genesis-binding.v1`, canonicalization domain separation, exact envelope wire representation, first-write-proof lifecycle/phase binding atau split, dan deferred surfaces owner-packet/CAS/WS-04/partition `tableBindings[]`;
+   - menetapkan sequencing Lane 28 terhadap Lane 24 exact lineage dan Lane 25 signing/trust custody sehingga tidak ada duplicate schema authority.
 2. Tanpa seluruh precondition itu: **STOP**. Jangan mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 3. Verifikasi repository dan remote sesuai prosedur program. Salah repo/remote => STOP.
 4. Baca `AGENTS.md`; invoke skill lifecycle relevan. Implementation serial dan TDD red-green-refactor. Satu writing implementation context; tidak ada parallel write subagent.
-5. Sebelum coding baca lengkap versi ratified R4/registry dan dokumen wajib upstream: copy-forward engine, archive cutoff boundary/baseline, federated reporting bridge, EM6 streaming redesign, WS-01 scale-cost fix, adversarial R3, dan drift audit yang relevan.
+5. Sebelum coding baca lengkap versi ratified R4/registry dan dokumen wajib upstream: copy-forward engine, archive cutoff boundary/baseline, federated reporting bridge, EM6 streaming redesign, WS-01 scale-cost fix, adversarial R3, drift audit yang relevan, exact-lineage migration design/review, signing-trust custody runbook/review, partition executable spec/review bila applicable, dan migration test contract coverage bila ada.
 6. Jangan menambah dependency baru tanpa owner approval tertulis. Push dilarang kecuali Patrick explicitly memerintahkan. `npm run verify` wajib hijau atau exact failure machine-readable dilaporkan.
 
 ## Misi setelah unblock
 
-Implementasikan machine-checkable artifact identity, envelope, validator, producer/consumer binding, negative substitution tests, dan XG closure matrix sesuai registry ratified. Misi ini bukan membuat production migration GO; ia membuat artifact contract executable dan auditable.
+Implementasikan machine-checkable artifact identity, envelope, validator, producer/consumer binding, negative substitution tests, dan XG closure matrix sesuai registry ratified, termasuk koordinasi exact federation XG-22 dan signing/trust custody XG-25 pada level identity/envelope/reference. Misi ini bukan implementation Lane 24 migration installer, bukan Lane 25 custody operations, bukan production migration GO; ia membuat artifact contract executable dan auditable.
 
 Deliverables implementation yang diharapkan bila owner membuka lane:
 
@@ -44,11 +47,12 @@ Deliverables implementation yang diharapkan bila owner membuka lane:
 9. bridge readiness-vs-production evidence validators dengan negative substitution;
 10. report constraint proof AST/parser/verifier hooks;
 11. control export/pre-drop digest validator;
-12. exact genesis binding validator;
-13. EM6 mode validator sesuai owner choice boundary-aware atau partition-agnostic + downstream verifier;
-14. XG closure matrix parser/validator dan evidence-state machine;
-15. test/golden-vector suite positive-negative lengkap;
-16. integration documentation/machine-readable fixture manifest yang dibutuhkan owner packet.
+12. exact federation artifact identity/envelope validators untuk writepath registry, migration input, migration authorization, migration report, first-write proof, activation evidence, oracle report, dan detached envelope pada level schema/binding/digest — bukan migration installer/oracle semantic implementation Lane 24;
+13. signing/trust custody artifact identity validators untuk custody catalog, key ceremony transcript, artifact custody event JSONL, dan verification report pada level schema/binding/digest/domain — bukan custody operations implementation Lane 25;
+14. EM6 mode validator sesuai owner choice boundary-aware atau partition-agnostic + downstream verifier;
+15. XG closure matrix parser/validator dan evidence-state machine;
+16. test/golden-vector suite positive-negative lengkap;
+17. integration documentation/machine-readable fixture manifest yang dibutuhkan owner packet.
 
 ## Keputusan yang tidak boleh dilanggar
 
@@ -56,7 +60,7 @@ Deliverables implementation yang diharapkan bila owner membuka lane:
 2. **Tidak ada owner decision oleh agent.** ODG-P0/EM6/ORD dan threshold production tetap owner. Implementation memakai decision record; absent => fail-closed/STOP.
 3. **Tidak ada production GO claim.** Passing tests hanya implementation evidence.
 4. **Schema identity exact.** `.jsonl` bukan bagian `artifactSchema`; manifest bervolume besar memakai summary+rows pair sesuai R4. Compatibility translation harus explicit/versioned.
-5. **Digest non-circular.** `artifactContentId` tidak pernah embedded dalam payload yang di-digest sebagai self-reference.
+5. **Digest non-circular.** `artifactContentId` tidak pernah embedded dalam payload yang di-digest sebagai self-reference. `migrationArtifactSha256` hanya digest canonical payload `exact-federation-migration-input.v1`; final report/closure/activation/wrapper tidak pernah substitute.
 6. **Environment tidak substitutable.** Fixture/rehearsal/readiness tidak pernah menjadi production evidence.
 7. **Ordering family tidak dicampur.** Physical canonical-key ordering tidak menjadi economic/knowledge ordering.
 8. **Late-backdated tidak dihapus.** `(partition,reasonCode)` menentukan effect exactly-once.
@@ -65,17 +69,18 @@ Deliverables implementation yang diharapkan bila owner membuka lane:
 
 ## Order implementation wajib setelah unblock
 
-1. **Contract skeleton dan golden tests.** Types, parser, canonical JSON/JSONL, temporal vectors, schema identity/type-confusion negative tests.
+1. **Contract skeleton dan golden tests.** Types, parser, canonical JSON/JSONL untuk `kasir-sendiri` default/boundary domain dan report-federation domain sebagai profile terpisah, temporal vectors, schema identity/type-confusion negative tests. Tidak boleh ada satu flag global yang diam-diam mencampur dialect canonicalization.
 2. **Registry data model.** Machine-readable registry generated dari ratified document atau single source yang owner approve; drift test membuktikan docs/code sinkron.
 3. **Envelope/reference/digest resolver.** Content id, payload/transport digest separation, role/environment/snapshot binding, signature envelope integration test doubles.
 4. **Temporal/boundary artifacts.** `P0/H` typed vector validation, baseline input boundary proof, oracle pair.
 5. **Copy artifact validators.** Selection/resolver/mutable/dependency/copy-plan schema binding lalu row partition/lineage/ordinal/complement/highwater/idempotency/attachment/finalization/control export.
-6. **EM6/genesis validators.** Mode owner-ratified, input inventory mode fields, downstream partition verifier bila applicable, exact genesis binding.
-7. **Bridge/report validators.** Readiness/production evidence separation, projection manifest references, report constraint AST, negative route substitution.
-8. **XG matrix.** Parser, applicability rules, evidence-state transitions, artifact refs/digests, owner witness refs, illegal promotion negative tests.
-9. **Integration fixtures.** Contract fixture, readiness rehearsal-shaped fixture, negative substitution matrix; label evidence class exact.
-10. **Scale/memory guards.** Streaming validators untuk JSONL large artifacts; tidak ada `.all()`/Map total rows pada hot path.
-11. **Final integration review.** Dokumentasikan artifact coverage matrix, owner decisions consumed, unresolved gaps, dan verification evidence.
+6. **EM6/genesis-input validators.** Mode owner-ratified, input inventory mode fields, downstream partition verifier bila applicable, exact federation migration input/authorization/report binding, first-write/activation/oracle identity validation.
+7. **Custody validators.** Catalog/transcript/custody-event/verification-report schemas, sequence/digest chains, signature domain labels, secret-absence checks, trusted-fingerprint source-class validation.
+8. **Bridge/report validators.** Readiness/production evidence separation, projection manifest references, report constraint AST, negative route substitution.
+9. **XG matrix.** Parser, applicability rules, evidence-state transitions, artifact refs/digests, owner witness refs, illegal promotion negative tests.
+10. **Integration fixtures.** Contract fixture, readiness rehearsal-shaped fixture, negative substitution matrix; label evidence class exact.
+11. **Scale/memory guards.** Streaming validators untuk JSONL large artifacts; tidak ada `.all()`/Map total rows pada hot path.
+12. **Final integration review.** Dokumentasikan artifact coverage matrix, owner decisions consumed, unresolved gaps, deferred correction surfaces, dan verification evidence.
 
 ## Test plan minimum
 
@@ -90,11 +95,13 @@ Deliverables implementation yang diharapkan bila owner membuka lane:
 9. Namespace: `ARCHIVE_ONLY` di partition dan `ARCHIVE_ONLY_DETAIL` di reportRoute fail.
 10. EM6 mode: boundary-aware missing inputs fail; partition-agnostic claiming boundary correctness fail; downstream verifier absent fail bila mode memilihnya.
 11. Control evidence: export missing table/row, pre-drop digest mismatch, illegal post-drop resume fail.
-12. Genesis: closure-attestation-derived genesis circular input fail; first write before binding fail.
-13. Constraint proof: absent proof defaults crossing; endpoint/filter/proof substitution fail; free-form SQL/JS AST reject.
-14. XG: illegal state promotion, missing owner witness for not-applicable, artifact ref tanpa digest/environment, duplicate gate id fail.
-15. Kill/resume/scale harness untuk streaming validators pada row partition/ordinal/lineage/control export besar.
-16. `npm run verify` hijau.
+12. Genesis: closure-attestation/final-report/first-write-derived genesis circular input fail; legacy `exact-genesis-binding.v1` parallel root fail; first write before valid migration input/report/activation chain fail.
+13. Exact federation: wrong canonicalization domain, migration report substituted for input, wrapper digest substituted for payload digest, missing authorization, expired/wrong-window authorization, private key/secret present, oracle fixture-as-production promotion fail; first-write rehearsal proof substituted as production first-write/closure evidence fail.
+14. Custody: catalog sequence/fingerprint rollback, multiple/zero active production epoch pass, bare-label witness, artifact custody content mismatch, malformed JSONL framing/digest, wrong signature domain, `pass-with-gaps`, artifact-root/database-under-verify trusted source pass fail.
+15. Constraint proof: absent proof defaults crossing; endpoint/filter/proof substitution fail; free-form SQL/JS AST reject.
+16. XG: illegal state promotion, missing owner witness for not-applicable, artifact ref tanpa digest/environment, duplicate gate id fail.
+17. Kill/resume/scale harness untuk streaming validators pada row partition/ordinal/lineage/control export/artifact custody event besar.
+18. `npm run verify` hijau.
 
 ## Acceptance criteria lane — bukan GO
 
@@ -107,8 +114,8 @@ Lane hanya implementation-complete bila:
 - tidak ada owner decision yang diisi agent;
 - tidak ada klaim production readiness/GO;
 - `npm run verify` hijau;
-- final review menyatakan residual dependency pada owner production evidence, rehearsal production copy, dan WS-04 gates.
+- final review menyatakan residual dependency pada owner production evidence, rehearsal production copy, WS-04 gates, Lane 24 exact-lineage semantic implementation, Lane 25 custody operations implementation, dan deferred correction surfaces owner-packet/CAS/partition `tableBindings[]`.
 
 ## Out of scope keras
 
-Jangan mengubah migration economics, partition semantics, conversion semantics, owner thresholds, signing custody, atau production runtime write path hanya untuk membuat registry pass. Jangan mengedit R4/registry authority tanpa owner amendment lane terpisah. Jangan push. Jangan menandai XG production-verified tanpa production evidence nyata.
+Jangan mengubah migration economics, partition semantics, conversion semantics, owner thresholds, signing custody operations, exact federation installer/runtime mutation semantics, atau production runtime write path hanya untuk membuat registry pass. Lane 28 tidak mengimplementasikan Lane 24/25; ia hanya membuat shared artifact identity/validation substrate sesuai ratified registry. Jangan mengedit R4/registry authority tanpa owner amendment lane terpisah. Jangan push. Jangan menandai XG production-verified tanpa production evidence nyata.

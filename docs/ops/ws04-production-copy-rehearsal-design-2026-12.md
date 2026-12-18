@@ -1055,11 +1055,16 @@ scopeBindings[] {
                    // smoke-rehearsal-target|pre-cutover-rollback|
                    // post-cutover-restore-only-drill
   sourceCopyId,               // copy inventory id sumber package/backup/archive/rollback input
-  executionCopyId,            // copy inventory id tempat operasi berjalan; untuk restore ==
-                              // restoredTargetCopyId setelah restore selesai
+  executionCopyId,            // copy inventory id tempat operasi berjalan
   restoredTargetCopyId?,      // wajib non-null untuk archive-restore/backup-restore; null selainnya
   restoredTargetInventoryRef?,
-  copyRole, mutationOverlay, trackClass, trackId,
+  sourceTaxonomy { copyRole, mutationOverlay, trackClass, trackId },
+  executionTaxonomy { copyRole, mutationOverlay, trackClass, trackId },
+  restoredTargetTaxonomy?,    // wajib non-null IFF restoredTargetCopyId non-null; null selainnya
+                              // bentuk sama { copyRole, mutationOverlay, trackClass, trackId }
+  restoreCompletion?,         // wajib non-null untuk archive-restore/backup-restore; null selainnya
+  //   { completionState, completedAtUtc, completionProofRef, inventoryRegistrationProofRef }
+  //   completionState closed enum single-value: completed
   targetRole, targetOrSnapshotRef, evidenceRefs[]
 }
 referenceSnapshots[] {
@@ -1084,9 +1089,10 @@ reverseMergeScanProofs[] {
   ledgerReconciliationRefs[], quarantineReconciliationRefs[],
   noReverseMergeInvariant, verifierIdentity, verifierResult
 }
-rollbackPhases[] { phaseId, scopeId, operationClass, executionCopyId, copyRole,
+rollbackPhases[] { phaseId, scopeId, operationClass, phaseClass, executionCopyId, copyRole,
                    mutationOverlay, trackClass, trackId, startedAtUtc, completedAtUtc,
                    actorRefs[], witnessRefs[], failureInjectionRefs[], recoveryActionRefs[] }
+// phaseClass closed enum: stop|discard|quarantine|restore|verify|writer-reopen-decision
 smokeSuites[] {
   scopeId, executionCopyId, copyRole, mutationOverlay, trackClass, trackId,
   scriptIds[], scriptVersions[], scriptDigests[], criticalTransactionIds[],
@@ -1099,21 +1105,32 @@ verifierIdentity, verifierResult, evidenceCompleteBoolean
 
 Oracle exact minimum: model yang dipilih adalah **multi-scope rows dalam satu oracle composite** dengan copy identity roles explicit.
 
-**Copy identity roles exact:** `sourceCopyId` adalah copy inventory id sumber package/backup/archive/rollback input; `executionCopyId` adalah copy inventory id tempat operasi berjalan (untuk restore, sama dengan `restoredTargetCopyId` setelah restore selesai); `restoredTargetCopyId` adalah inventory id root hasil restore pada clean approved root dan wajib non-null hanya untuk `archive-restore`/`backup-restore`. Tidak ada field `copyId` generik tanpa role; nested rows memakai `executionCopyId` secara exact.
+**Copy identity roles exact:** `sourceCopyId` adalah copy inventory id sumber package/backup/archive/rollback input; `executionCopyId` adalah copy inventory id tempat operasi berjalan; `restoredTargetCopyId` adalah inventory id root hasil restore pada clean approved root dan wajib non-null hanya untuk `archive-restore`/`backup-restore`. Tidak ada field `copyId` generik tanpa role; nested rows memakai `executionCopyId` secara exact. **Taxonomy per-role exact:** tidak ada satu tuple ambigu — setiap copy identity membawa taxonomy sendiri (`sourceTaxonomy`/`executionTaxonomy`/`restoredTargetTaxonomy`), dan nested-row tuple equality terbind ke `executionTaxonomy` semata karena nested rows mendeskripsikan operasi pada execution copy. **Restore completion machine encoding exact:** untuk restore scopes, `executionCopyId` wajib byte-equal `restoredTargetCopyId` secara unconditional pada oracle evidence — oracle hanya memuat post-completion evidence; completion dibuktikan machine lewat `restoreCompletion` dengan `completionState=completed` (single-value closed enum), `completedAtUtc`, `completionProofRef` machine artifact, dan `inventoryRegistrationProofRef` yang membuktikan `restoredTargetCopyId` terdaftar pada copy inventory authority. Tidak ada invariant temporal-prose; pre-completion staging operations bukan evidence oracle ini.
 
-**Scope uniqueness/consistency invariant exact:** `scopeId` unik per oracle; pair `(operationClass, scopeDiscriminator)` unik; `scopeDiscriminator` wajib non-null registry-safe token sehingga repeated scopes selalu distinguishable. Untuk setiap nested row, tuple `(executionCopyId, copyRole, mutationOverlay, trackClass, trackId)` wajib byte-equal dengan tuple pada `scopeBindings[scopeId]` yang sama — termasuk null==null untuk track fields yang nullable. Model yang dipilih adalah **equality-mandatory**: tidak ada divergence per-row; row dengan tuple berbeda adalah scope mixing dan invalid. `rollbackPhases[].operationClass` wajib equal dengan `scopeBindings[scopeId].operationClass`.
+**Scope uniqueness/consistency invariant exact:** `scopeId` unik per oracle; pair `(operationClass, scopeDiscriminator)` unik; `scopeDiscriminator` wajib non-null registry-safe token sehingga repeated scopes selalu distinguishable. Untuk setiap nested row, tuple `(executionCopyId, copyRole, mutationOverlay, trackClass, trackId)` wajib byte-equal dengan `(executionCopyId, executionTaxonomy.copyRole, executionTaxonomy.mutationOverlay, executionTaxonomy.trackClass, executionTaxonomy.trackId)` pada `scopeBindings[scopeId]` yang sama — termasuk null==null untuk track fields yang nullable. Model yang dipilih adalah **equality-mandatory**: tidak ada divergence per-row; row dengan tuple berbeda adalah scope mixing dan invalid. `rollbackPhases[].operationClass` wajib equal dengan `scopeBindings[scopeId].operationClass`.
 
-**Operation-class legality/nullability matrix exact:**
+**Operation-class legality/nullability matrix exact (per-role taxonomy):**
 
-| operationClass | copyRole legal | mutationOverlay legal | trackClass/trackId | restoredTarget fields |
-|---|---|---|---|---|
-| `archive-restore` | `pristine` atau `controlled-clone`, wajib consistent dengan role `sourceCopyId` pada copyTopology | `none` untuk pristine, `controlled-diagnostic` untuk controlled-clone | both null — bukan measurement track | `restoredTargetCopyId` + `restoredTargetInventoryRef` wajib non-null |
-| `backup-restore` | sama dengan archive-restore | sama | both null | wajib non-null |
-| `smoke-rehearsal-target` | `pristine` atau `controlled-clone` sesuai target smoke | matching overlay | both null — smoke bukan measurement track | both null |
-| `pre-cutover-rollback` | `pristine` | `none` | both null | both null |
-| `post-cutover-restore-only-drill` | `controlled-clone` wajib | `controlled-diagnostic` wajib | `trackClass=controlled-churn-diagnostic` dan `trackId` wajib non-null resolve ke controlled track manifest | both null |
+| operationClass | sourceTaxonomy | executionTaxonomy | restoredTargetTaxonomy |
+|---|---|---|---|
+| `archive-restore` | copyRole/overlay consistent dengan enrollment `sourceCopyId` pada copyTopology; track fields byte-equal enrollment track atau null bila tidak enrolled | byte-equal dengan restoredTargetTaxonomy (execution == restored target post-completion) | copyRole == sourceTaxonomy.copyRole dan mutationOverlay == sourceTaxonomy.mutationOverlay (faithful restore); trackClass/trackId wajib null — restored target bukan measurement track member |
+| `backup-restore` | sama dengan archive-restore | sama | sama |
+| `smoke-rehearsal-target` | sourceCopyId wajib == executionCopyId; taxonomy identical | byte-equal enrollment execution copy pada copyTopology (pure atau controlled sesuai target aktual) | null |
+| `pre-cutover-rollback` | copyRole=pristine, mutationOverlay=none — source copy authority yang tidak disentuh | executionCopyId wajib resolve ke shadow/rehearsal target copy; executionTaxonomy wajib byte-equal enrollment copy itu pada copyTopology pure track (copyRole=pristine, mutationOverlay=none, trackClass=pure-copy-correctness-scale, trackId pure-track non-null) — machine-verified terhadap run manifest, bukan hardcoded assumption | null |
+| `post-cutover-restore-only-drill` | copyRole=controlled-clone, mutationOverlay=controlled-diagnostic | copyRole=controlled-clone, mutationOverlay=controlled-diagnostic, trackClass=controlled-churn-diagnostic, trackId non-null resolve ke controlled track manifest | null |
 
-Consistency lintas-topology: untuk setiap scope, `copyRole`/`mutationOverlay` wajib consistent dengan role `sourceCopyId`/`executionCopyId` pada `copyTopology.tracks[]` bila copy itu anggota track; kombinasi `copyRole`/`mutationOverlay` yang illegal atau mismatch topology invalid.
+Enrollment-binding invariant machine exact: untuk setiap copy identity yang enrolled pada `copyTopology.tracks[]` run manifest, taxonomy per-role copy itu wajib byte-equal taxonomy enrollment-nya pada manifest; untuk copy yang tidak enrolled (restored target), trackClass/trackId wajib null. `restoredTargetTaxonomy` wajib non-null IFF `restoredTargetCopyId` non-null, dan copyRole/mutationOverlay-nya wajib byte-equal `sourceTaxonomy` — faithful restore mempertahankan role identity content. Kombinasi yang melanggar matrix atau enrollment binding invalid; tidak ada taxonomy yang diisi untuk memenuhi matrix tanpa binding machine ke topology/inventory reality.
+
+**Restore lifecycle state exact:** `restoreCompletion` wajib non-null untuk `archive-restore`/`backup-restore` dengan `completionState=completed`, dan wajib null untuk operationClass lain. Equality `executionCopyId == restoredTargetCopyId` adalah invariant unconditional untuk restore scopes pada oracle ini — oracle tidak memuat pre-completion evidence apa pun.
+
+**Rollback phaseClass cardinality/coverage exact:**
+
+| operationClass | phaseClass required minimum | phaseClass forbidden |
+|---|---|---|
+| `pre-cutover-rollback` | >= 1 `stop` + >= 1 `discard` + >= 1 `quarantine` | `restore`, `verify` |
+| `post-cutover-restore-only-drill` | >= 1 `stop` + >= 1 `quarantine` + >= 1 `restore` + >= 1 `verify` | `discard` |
+
+`writer-reopen-decision` optional pada kedua rollback operationClasses. `rollbackPhases` rows forbidden pada `archive-restore`/`backup-restore`/`smoke-rehearsal-target` scopes. Setiap phase row wajib `phaseClass` non-null dari closed enum; `phaseId` bebas tetapi unik per oracle. Coverage "mencakup stop/discard/quarantine" kini machine-constructible: validator menghitung rows per `(scopeId, phaseClass)` terhadap matrix ini.
 
 **Operation-class cardinality/coverage matrix exact:**
 
@@ -1122,14 +1139,14 @@ Consistency lintas-topology: untuk setiap scope, `copyRole`/`mutationOverlay` wa
 | `archive-restore` | >= 1 | exactly 1 `semanticEqualityProofs` row |
 | `backup-restore` | >= 1 | exactly 1 `semanticEqualityProofs` row |
 | `smoke-rehearsal-target` | >= 1 | exactly 1 `smokeSuites` row |
-| `pre-cutover-rollback` | >= 1 | >= 1 `rollbackPhases` rows mencakup stop/discard/quarantine phases |
-| `post-cutover-restore-only-drill` | exactly 1 | exactly 1 `semanticEqualityProofs` row + exactly 1 `postCutoverWriteLedgers` row + exactly 1 `reverseMergeScanProofs` row + >= 1 `rollbackPhases` rows |
+| `pre-cutover-rollback` | >= 1 | `rollbackPhases` rows memenuhi phaseClass matrix (>=1 stop + >=1 discard + >=1 quarantine) |
+| `post-cutover-restore-only-drill` | exactly 1 | exactly 1 `semanticEqualityProofs` row + exactly 1 `postCutoverWriteLedgers` row + exactly 1 `reverseMergeScanProofs` row + `rollbackPhases` rows memenuhi phaseClass matrix (>=1 stop + >=1 quarantine + >=1 restore + >=1 verify) |
 
 Nested-row type hanya legal pada operationClass yang tercantum di matrix: smoke suite row pada archive-restore scope, reverse-merge scan pada scope selain post-cutover drill, atau post-cutover ledger pada scope lain adalah invalid. Setiap nested row wajib merujuk `scopeId` terdaftar; `referenceSnapshotRef` pada semantic equality row wajib terdaftar pada `referenceSnapshots[]` dengan `scopeId` yang sama.
 
 Restore tidak pass hanya karena hash file sama; post-restore semantic equality wajib membandingkan schema/migration state, counts/canonical row digest subset, dan report-oracle subset terhadap reference snapshot yang terdaftar untuk scope yang sama (terminal archive seal untuk archive restore, protected backup untuk backup restore, atau pre-rollback target state untuk rollback drill). Post-cutover writes wajib mempunyai ledger count/digest, entries quarantine exactly-once, replay eligibility/disposition, dan `reverseMergeScanProofs[]` entry pada controlled-clone scope yang memuat scan input/output digest, ledger/quarantine reconciliation refs, verifier result, serta invariant machine-readable bahwa tidak ada reverse merge otomatis. Smoke harus memakai frozen script ids/versions/digests, critical transactions, expected outputs, machine-readable pass/fail counts, dan cleanup/quarantine behavior. Rollback evidence harus memuat timing phases, actor/witness evidence, failure injection during restore, dan criteria kapan production writer boleh/tidak boleh dibuka kembali.
 
-**Negative validator expectations logical contract:** validator wajib menolak oracle bila (1) duplicate `scopeId` atau duplicate pair `(operationClass, scopeDiscriminator)`; (2) nested row merujuk unregistered `scopeId`; (3) tuple `(executionCopyId, copyRole, mutationOverlay, trackClass, trackId)` nested row tidak byte-equal dengan scope binding; (4) mandatory nested row per operationClass absent atau cardinality dilanggar; (5) taxonomy combination illegal menurut legality matrix atau inconsistent dengan copyTopology; (6) `restoredTargetCopyId` non-null pada operation selain restore, atau null pada restore scope; (7) nested-row type muncul pada operationClass yang tidak legal; (8) `post-cutover-restore-only-drill` scope != exactly 1 atau tidak memakai controlled-clone/controlled-churn binding.
+**Negative validator expectations logical contract:** validator wajib menolak oracle bila (1) duplicate `scopeId` atau duplicate pair `(operationClass, scopeDiscriminator)`; (2) nested row merujuk unregistered `scopeId`; (3) tuple `(executionCopyId, copyRole, mutationOverlay, trackClass, trackId)` nested row tidak byte-equal dengan scope binding; (4) mandatory nested row per operationClass absent atau cardinality dilanggar; (5) taxonomy per-role combination illegal menurut legality matrix, tidak byte-equal enrollment manifest untuk copy enrolled, atau track fields non-null untuk copy non-enrolled; (6) `restoredTargetCopyId` non-null pada operation selain restore, atau null pada restore scope; `restoredTargetTaxonomy`/`restoreCompletion` nullability mismatch; (7) nested-row type muncul pada operationClass yang tidak legal; (8) `post-cutover-restore-only-drill` scope != exactly 1 atau tidak memakai controlled-clone/controlled-churn binding; (9) nested tuple tidak byte-equal `executionTaxonomy` scope binding; (10) restore scope dengan `executionCopyId` != `restoredTargetCopyId`, `completionState` bukan completed, atau inventory registration proof absent; (11) phaseClass cardinality/coverage matrix dilanggar — required class absent, forbidden class present, phase row pada non-rollback scope, atau `phaseClass` di luar closed enum; (12) smoke scope dengan `sourceCopyId` != `executionCopyId`; (13) pre-cutover execution copy tidak resolve ke shadow/rehearsal target enrollment pure track.
 
 Evidence incomplete bila scope binding absent/ambiguous, scope mixing terdeteksi, smoke script tidak frozen, semantic equality proof absent, exactly-once quarantine proof absent, atau reverse-merge scan absent.
 

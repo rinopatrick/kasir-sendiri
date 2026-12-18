@@ -144,7 +144,7 @@ Snapshot lanjutan freeze/design-R3. Tetap docs/design-only; implementation freez
 - Keeper HEAD setelah integrasi/nit cleanup/ledger sebelumnya: `19e7013` (`docs(plan): tutup nit integrasi rekonsiliasi WS-03`).
 - `x/plan-ws03-cross-design-reconciliation` tip `8f56c1c` sudah merged pada `645c9c2`; verify lane hijau 1941/1941 dan review integrasi menyatakan READY-INTEGRATE dengan nit kecil.
 - Nit integrasi sudah ditutup pada `19e7013`: lane-19 cutoff prompt kini membaca reconciliation contract dan memakai canon `E0`; lexicon mendefinisikan `E0Utc` sebagai serialized field spelling untuk nilai `E0`; archive header menjadi v1.2/cross-design reconciled.
-- `npm run verify` integration pada base `19e7013` sedang berjalan saat ledger ini ditulis; jangan dianggap PASS sampai output final dicatat.
+- `npm run verify` integration pada base `19e7013` final: **PASS 1941/1941** (duration_ms 133776.5575, exit 0). Freeze-surface diff tetap `0` di `src/`, `scripts/`, `package.json`, dan `package-lock.json`; worktree freeze-surface juga `0`.
 - Enam lane SWE-2.1 Max baru didispatch paralel dari base `19e701389505431dac3f1c26b406c074feaa3093` dengan write-scope disjoint:
   1. `x/audit-ws03-reconciliation-adversarial` — thread `mcp:db84608e-ea62-4709-b08a-74c0e5221d2d`; output tunggal `docs/reviews/ws03-reconciliation-adversarial-2026-12.md`.
   2. `x/plan-owner-packet-r4` — thread `mcp:5fb738c1-a837-4567-a974-5d8cbd70e4df`; output owner packet/playbook plus `docs/reviews/owner-packet-r4-2026-12.md`.
@@ -165,3 +165,6 @@ Snapshot lanjutan freeze/design-R3. Tetap docs/design-only; implementation freez
 | Time (UTC) | Trigger | Decision |
 |---|---|---|
 | 2026-12-18T04:20Z | Reconciliation contract merged; owner packet revision and downstream correctness/scale contracts now unblocked while implementation remains frozen | Dispatched six disjoint SWE-2.1 Max lanes listed above for adversarial verification, owner packet R4, WS-01 streaming contract, WS-04 rehearsal contract, docs drift audit, and EM7+ scale contract. |
+
+Catatan koreksi evidence: verify integration base `19e7013` sudah final PASS 1941/1941; entry sebelumnya yang masih menyebut “sedang berjalan” adalah snapshot saat penulisan ledger, bukan status final. Tidak ada perubahan implementation freeze.
+

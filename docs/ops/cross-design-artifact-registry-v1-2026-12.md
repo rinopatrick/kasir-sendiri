@@ -1,7 +1,7 @@
-# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R6
+# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R8
 
 Tanggal: 2026-12
-Status: **amendment candidate koreksi R6; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
+Status: **amendment candidate koreksi R8; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
 
 Registry ini adalah kandidat single source untuk identitas artifact lintas WS-01/WS-02/WS-03b/c/d/e, chain EM6–EM10, exact federation lineage migration XG-22, dan signing/trust custody XG-25. Ia tidak menggantikan semantic authority domain masing-masing: partition/closure tetap `archive-cutoff-partition-closure-registry.v1`; selection executable tetap `copyforward-selection-matrix.v1`; report semantics tetap kontrak WS-03e; lineage/installer semantics tetap kontrak XG-22; custody/witness semantics tetap runbook XG-25. Registry ini hanya mengikat identitas, role, producer/consumer, binding, dan failure behavior artifact.
 
@@ -14,6 +14,8 @@ R6 correction update: independent review `docs/reviews/ws03-r5-independent-revie
 R7 correction update: independent review `docs/reviews/ws03-r6-independent-review-2026-12.md` (git object `0b6a1328d66440bf8646fa7da5f5dfdeda087fb3`) memberi verdict NEEDS-CHANGES dengan enam blocker R6-01..R6-06. Koreksi staged R7: (C1) R6-01/R6-02 — payload XV-P1 exact ASCII 226 bytes diterbitkan byte-exact beserta positive envelope object dan mutation rules XV-N1..N8; diskriminasi fase `firstWriteProofRef` diganti matrix exact (activation barrier memerlukan `activation-rehearsal-proof`, production closure memerlukan `production-first-write`, rehearsal tidak pernah memuaskan production closure, wrong-phase fail-closed). (C2) R6-03 — `artifactRowModel` v2 memuat per-row `custodyFamily` (versioned rule `custody-family-assignment.v1`, 72/72 covered) dan `artifactRole` machine field byte-exact; sentinel native diganti out-of-map versioned exception `native-evidence-out-of-map.v1`. (C3) R6-04 — deviation wire diputus **byte-preserved upstream** (tanpa semantic loss): row closed shape 22 fields exact per WS04PIN section 5.3 dengan types/nullability/cardinality/enums lengkap upstream-verbatim, inheritance consistency machine, DV-P1 terbit byte-exact (canonical 896 bytes, rowsDigest `b74ee34b5f74d06a84afd780449f2e74fc994b22d54f6924f49d2cf613f8130c`) dan DV-N1..N9 exact. (C4) R6-05 — `blobSha256` dinyatakan sole authoritative pinned digest (`dependency-digest-semantics.v1`); legacy field `sha256` withdrawn setelah terbukti STALE pada 3 dokumen pasca WS-01 round-4 (bukti dual-field berbahaya); fill rule `pinnedSha256` explicit. (C5) R6-06 — false statement CAS dikoreksi: round-3 review terintegrasi at pin NEEDS-CHANGES dengan round-4 dispatched; review evidence digest ditambahkan. (C6) FINAL-REFRESH GATE — pin refresh `9a3e8f6` -> `3f24ddd` (keeper tip authoring-time; nol dependency document berubah di antaranya, mechanical name-status proof), empat review terintegrasi baru (owner round-3, trust round-4, ws04 round-4, ws03-r6) masuk evidence group; state moving lanes exact per keeper ledger; rows upstream belum settle tetap conditional/deferred fail-closed. Tidak ada bagian R7 yang membuka Lane 28 atau production GO.
 
 R8 refresh-only update: final-refresh gate R7 invalid karena pin `3f24ddd` bukan keeper tip saat commit. Koreksi ini murni freshness/identity tanpa mengubah substansi closure R6/R7: (1) identity exact — `registryCandidateRevision` dikoreksi `r8` supersedes `r7` (chain r7 cc48aa8..c6ce19c sebelumnya salah-label r6); (2) pin di-refresh ke keeper tip yang dibaca ulang saat eksekusi dengan loop gate tepat sebelum commit; (3) window pin ini mengandung **semantic movement pertama** terhadap dependency documents — owner-surface round-4 correction (READY-INTEGRATE) landed di keeper dan memodifikasi dokumen owner surface; seluruh blobSha256 direcompute byte-exact di pin baru; movement berada di dalam family yang memang sudah conditional-deferred sehingga tidak ada perubahan posture; (4) tiga review terintegrasi baru masuk evidence group: CAS round-4 NEEDS-CHANGES, WS-04 round-5 NEEDS-CHANGES, owner round-4 READY-INTEGRATE; (5) normalization states sengaja TIDAK diubah dalam refresh-only round — reassessment substance (termasuk dampak READY-INTEGRATE owner) adalah pekerjaan round substansi berikutnya, dan rows tetap conditional/deferred fail-closed. Tidak ada bagian R8 yang membuka Lane 28 atau production GO.
+
+R9 micro-correction (sangat sempit, tanpa substansi): (1) state CAS/WS-04 dikoreksi ke fakta pin exact — ledger pada pin yang sama menyatakan CAS round-5 selesai di `14019bc` dan WS-04 round-6 selesai di `82643f96`, keduanya dengan re-review dispatched tetapi belum terintegrasi; klaim "in flight" sebelumnya stale-at-pin; (2) identity prose disamakan dengan machine (koreksi R8); (3) `dependencyManifestVersion` diputus eksplisit format-version revision-independent `dependency-manifest-format.v1` — literal `r6-pin-2026-12-v1` adalah stale misnomer; (4) pin loop gate ulang. Tidak ada bagian R9 yang membuka Lane 28 atau production GO.
 
 ## 0A. Provenance pin, dependency manifest, dan invalidation machine contract
 
@@ -34,10 +36,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "f0c7d9c8a460234fe430165193f15398f4fb6978",
+    "integrationCommit": "7f7e1c8ca580767106ad8a12800e4d6be62242a1",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes",
-    "refreshNote": "r8 refresh-only: pin advanced 3f24ddd -> f0c7d9c (keeper tip re-read at execution time, not hardcoded). Unlike the r7 refresh, this window CONTAINS semantic movement: owner-surface round-4 correction (READY-INTEGRATE lineage) landed in keeper and modified owner-surface dependency documents; their blobSha256 values are recomputed byte-exact at this pin in this revision. The movement stays inside family owner-packet-machine-artifacts already conditional-deferred fail-closed; no normalization state is upgraded in this refresh-only round."
+    "refreshNote": "r9 micro-refresh: pin advanced f0c7d9c -> 7f7e1c8 (keeper tip re-read at execution with loop gate). Window contains only conveyor-status.md ledger movement — zero dependency document modification or addition — so all pre-existing blobSha256 values remain byte-exact valid; re-verified mechanically in this revision. Prior note: r8 refresh advanced 3f24ddd -> f0c7d9c with owner-surface semantic movement recomputed."
   },
   "selfIdentity": {
     "candidateRevision": "r8",
@@ -105,7 +107,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "ws04 remediation R2 independent review integrated at pin with verdict NEEDS-CHANGES (7 blockers); review rejects transitional dataClass literals production-copy-pure/controlled-write-diagnostic",
         "ws04 remediation R3 independent review integrated at pin with verdict NEEDS-CHANGES (4 blockers R3-01..R3-04)",
         "ws04 remediation round-4 independent review integrated at pin with verdict NEEDS-CHANGES (R3-03 CLOSED-CONTRACT; R4-01/02/03 open)",
-        "ws04 remediation round-5 independent review integrated at pin with verdict NEEDS-CHANGES (substantive improvement; R4-01/02/03 not machine-exactly closed); round-6 correction in flight unintegrated; WS-04 remains NOT_DISPATCHABLE",
+        "ws04 remediation round-5 independent review integrated at pin with verdict NEEDS-CHANGES (substantive improvement; R4-01/02/03 not machine-exactly closed)",
+        "ws04 round-6 correction completed at 82643f96 per keeper ledger at pin (R5-01/02/03 closed contract-level); independent re-review round-6 dispatched but NOT yet integrated at pin; WS-04 remains NOT_DISPATCHABLE",
         "upstream taxonomy unsettled: registry does not standardize any transitional enum; rows explicitly blocked per section 2.7"
       ],
       "stateEvidenceRefs": [
@@ -121,7 +124,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "blockingDependencies": [
         "artifact-cas remediation R2 independent review integrated at pin with verdict NEEDS-CHANGES (7 blockers)",
         "artifact-cas round-3 independent review integrated at pin with verdict NEEDS-CHANGES; round-4 correction dispatched",
-        "artifact-cas round-4 independent review integrated at pin with verdict NEEDS-CHANGES (round-4 correction 00a59e4 substantive but not final); round-5 correction in flight unintegrated",
+        "artifact-cas round-4 independent review integrated at pin with verdict NEEDS-CHANGES (round-4 correction 00a59e4 substantive but not final)",
+        "artifact-cas round-5 correction completed post-pin-review-window at 14019bc per keeper ledger at pin; independent re-review round-5 dispatched but NOT yet integrated at pin",
         "retention/dependency-order registry gate R4-REG-RETENTION-DEPENDENCY-ORDER-GATE unresolved"
       ],
       "stateEvidenceRefs": [
@@ -236,7 +240,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "consumerRule": "Before any authoritative use, parse this block or a ratified machine-generated descendant, verify the complete dependency set, verify the required revalidation artifact, evaluate the trigger enum exactly, and fail closed on the first matching trigger. The provenance pin alone is never a freshness proof.",
   "nonAuthorityRule": "Even when no trigger fires, this registry remains an amendment candidate and is never implementation authorization, implementation readiness, owner approval, production GO, or operational cutover GO.",
-  "dependencyManifestVersion": "r6-pin-2026-12-v1",
+  "dependencyManifestVersion": "dependency-manifest-format.v1",
   "dependencyGroups": [
     {
       "dependencyGroupId": "crossdesign-base-semantic-authority",
@@ -1501,10 +1505,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "note": "the provenance pin is refreshed to the keeper tip re-read at execution time in this r8 refresh-only candidate; documents integrated or modified after this pin are handled exclusively by the revalidation artifact of section 0B, not by this array",
     "documents": [],
     "movingLanePostPinStatesAtRefresh": [
-      "trust-custody: round-9 verified at e1edb1f (protected-metadata defect confirmed fixed, quorum 6/6); 5/8 priorities open fail-closed; round-10 in flight; rows remain conditional-deferred fail-closed",
-      "ws04-rehearsal: round-5 review integrated at pin NEEDS-CHANGES; round-6 correction in flight; rows remain explicitly blocked",
+      "trust-custody: round-9 verified at e1edb1f (protected-metadata defect confirmed fixed, quorum 6/6); 5/8 priorities open fail-closed; round-10 in flight per keeper ledger at pin; rows remain conditional-deferred fail-closed",
+      "ws04-rehearsal: round-5 review integrated at pin NEEDS-CHANGES; round-6 correction completed at 82643f96 per keeper ledger at pin with re-review round-6 dispatched but not yet integrated; rows remain explicitly blocked",
       "owner-packet: round-4 review integrated at pin READY-INTEGRATE with owner-surface semantic movement landed in keeper (digests recomputed); machine closure artifact normalization not reassessed in refresh-only round; rows remain conditional-deferred fail-closed",
-      "artifact-cas: round-4 review integrated at pin NEEDS-CHANGES; round-5 correction in flight; family remains deferred-out-of-scope fail-closed"
+      "artifact-cas: round-4 review integrated at pin NEEDS-CHANGES; round-5 correction completed at 14019bc per keeper ledger at pin with re-review round-5 dispatched but not yet integrated; family remains deferred-out-of-scope fail-closed"
     ]
   },
   "dependencyManifestDigestSemantics": {
@@ -1515,7 +1519,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "uniformShapeRule": "every dependency manifest document object carries exactly {path, blobSha256} plus optional annotation role; no other digest fields permitted; unknown digest fields invalid",
     "precedenceRule": "blobSha256 is the sole authoritative pinned digest for revalidation; revalidation entries[].pinnedSha256 must be filled byte-equal from documents[].blobSha256 for the same path; any consumer that substitutes path-content hashes, tree hashes, or commit ids fails closed",
     "legacyNote": "revisions r5/r6 carried a duplicate field sha256 on 49 original documents. r7 verification against pin blob bytes proved it byte-identical for 46 documents but STALE/WRONG for 3 documents (docs/ops/ws01-scale-cost-fix-design-2026-12.md, docs/reviews/ws01-streaming-contract-r1-2026-12.md, docs/ops/em6-streaming-redesign-2026-12.md — the legacy field was not updated when WS-01 round-4 integration changed those blobs; blobSha256 was correct for all 57). The field is withdrawn in r7 as redundant and demonstrably dangerous: dual digest fields can silently disagree. The 8 review-evidence documents never carried it. Producers must not emit the legacy field; consumers encountering it in pre-r7 revisions must treat blobSha256 as authoritative and the legacy field as non-authoritative annotation"
-  }
+  },
+  "dependencyManifestVersionNote": "explicit decision r9: this field is a FORMAT version of the dependency manifest shape (groups/documents/digest semantics), NOT a pin stamp and NOT a candidate-revision stamp; pin provenance lives in provenancePin.integrationCommit and revision identity in registryCandidateRevision. The prior value r6-pin-2026-12-v1 was a stale misnomer surviving from r6; it is corrected here. Format unchanged since r5 — value remains v1."
 }
 ```
 

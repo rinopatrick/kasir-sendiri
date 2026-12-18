@@ -640,3 +640,21 @@ Incremental scan parent-level atas delta `fb104cf..368e462` (sesuai rule audit b
 - tidak ada kategori disclosure baru.
 
 Ini tetap **hanya backup branch**, bukan merge ke `main`. Merge-main tetap NOT-SAFE sampai blocker audit section 7 (trailing whitespace historis, metadata sanitization disposition, draft NEEDS-CHANGES stabilization, fresh full verify exact candidate) tertutup/disisposisikan.
+
+---
+
+## 2026-12-18T15:25:16Z — milestone batch: WS-01 round-4 terintegrasi; trust/WS-04/CAS round-3 pipeline berjalan
+
+**WS-01 round-4 INTEGRATED (critical-path contract stabilized).** Independent review round-4 verdict **READY-INTEGRATE** (branch `x/review-ws01-round4-independent`, commits `27ff03c`/`801fcb0`). Merge kontrak round-3+round-4 (`x/plan-ws01-streaming-contract` tip `af0f2c6`) membawa effectiveQtyUnits/tiga-state quantity/exact-existing precedence; merge review membawa evidence canonical. Verify pasca-merge kontrak: PASS 1941/1941 (50s). Verify pasca-merge review menunjukkan satu assertion failure pada run pertama, tetapi harness pipe men-mask exit code; rerun bersih tanpa pipe pada HEAD gabungan: **PASS 1941/1941, VERIFY_RC=0, 69.4s** — failure pertama dinilai flake resource di bawah banyak lane paralel, bukan regression (kedua merge docs-only). Catatan integritas: verdict READY-INTEGRATE adalah contract-integration docs-only, **bukan** implementation-ready, bukan owner ratification, bukan production GO; WS-02/implementation tetap blocked.
+
+**Trust custody R3 selesai** di `212233fb528306bcee6901ba6c043579c9fe5438` (scope exact 3 file, 692+/133-, diffcheck clean). Klaim lane: R2-B01..B09 closed-contract, R2-B10 honestly blocked (butuh executable surface). Independent review dibuka: thread `mcp:8ee9ceec-fb4d-4145-8faa-35b33ef6ed71`, branch `x/review-trust-custody-remediation-r3`, watcher `26ce6330`. Belum diintegrasikan.
+
+**WS-04 round-3 correction selesai** di `63ebf6d967064279a797bf1eb3b8e8371e41f48f` (kontinuasi valid atas `15e0383`, 3 file, 250+/50-, diffcheck clean). Klaim closure R2-01..R2-07 dengan R2-06 BLOCKED-UPSTREAM jujur. Independent review round-3 dibuka: thread `mcp:ef375990-0d3a-464e-acf0-99531fd85925`, branch `x/review-ws04-remediation-r3-independent`, watcher `5eebc55c`. WS-04 tetap NOT_DISPATCHABLE.
+
+**CAS review R2 terintegrasi** sebagai evidence pada HEAD `550b19a`: verdict NEEDS-CHANGES, 7 blocker (registry round-5 overlap/stale-by-digest/schema conflicts; replication composite determinism; artifact-pair lifecycle; legal-hold escalation/propagation; required_free formula; drill oracle; STOP matrix machine-readability). Post-merge verify PASS 1941/1941 (71s, VERIFY_RC=0). Correction round-3 dikirim ke lane CAS `mcp:72d2b952-c362-4d1b-b623-03555080f9d0` dengan 8 langkah required correction order; watcher `8866a6e9`. Remediation R2 tidak diintegrasikan sebagai final.
+
+**Owner surface round-2 correction** dikirim ke `mcp:3bed8f1c-45b9-4d2f-9f65-e4ea15c218b5` mengikuti 9 langkah required correction order review `bff0645`; watcher `1fb65af7`. Review owner R1 (`bff0645`, NEEDS-CHANGES, 9 blocker) **belum** dimerge ke keeper — akan diintegrasikan sebagai evidence bersama batch berikutnya.
+
+**R4 round-5 committed** di `2740b7a9e9a8d445e7d5df1993bea95955b8bbd8` pada branch baru `x/plan-ws03-reconciliation-r5` (4 file, 739+/105-, scope exact, diffcheck clean). Lane sempat failed karena error model setelah commit; di-nudge untuk menyelesaikan final report in-thread; watcher `3bebb461`. Registry tetap non-authoritative sampai independent review round-5.
+
+Freeze implementation tetap 0 pada semua lane. Owner gates tetap undecided; tidak ada production GO. Remote backup masih di `368e462`; fast-forward berikutnya menunggu incremental scan batch ini.

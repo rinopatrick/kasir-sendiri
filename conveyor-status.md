@@ -523,3 +523,25 @@ Gate:
 Verdict review: **NEEDS-CHANGES**. B1 exact-existing dinyatakan tertutup contract-level, tetapi blocker baru valid pada quantity model: discovery/eligibility masih memakai `qty_scaled IS NULL` sebagai missing quantity evidence padahal itu pre-migration normal. Parent validation setuju. Correction round-4 telah dikirim ke thread WS-01 original `mcp:34d4ba9d-6980-4068-90d3-8ac8faa0146b` untuk melanjutkan `x/plan-ws01-streaming-contract`; watcher pengganti `33f45e10` aktif.
 
 Required round-4 direction: effective exact quantity = existing `qty_scaled` atau baseline deterministic conversion legacy `qty`; discovery tidak boleh memfilter null-exact rows dengan `qty_scaled IS NOT NULL`; quantity unconvertible barulah outside-lane/missing evidence.
+
+---
+
+## 2026-12-18T14:05:31Z — R4 independent review terintegrasi; registry candidate hanya evidence non-authoritative
+
+Merge HEAD: `c96f526` dari `x/review-r4-registry-independent`.
+
+**Integrity note penting:** branch reviewer berdiri di atas branch R4, sehingga merge ini bukan hanya membawa independent review tetapi juga empat file candidate R4/registry asli. Ini tidak disengaja sebagai ratification. Semua file R4/registry candidate harus dibaca **hanya sebagai evidence/working draft non-authoritative berstatus NEEDS-CHANGES**, bukan amendment ratified, bukan implementation authorization, bukan owner decision, dan bukan production GO. Independent review canonical: `docs/reviews/ws03-r4-independent-review-2026-12.md` verdict **NEEDS-CHANGES** dengan enam blocker: currency/self-invalidation, coverage digest, ADV-06, XG-22 envelope/first-write lifecycle, XG-25 family-kind-role vocabulary, dan WS-04 taxonomy/wire representation.
+
+Gate mechanical merge:
+
+- freeze implementation surface: 0;
+- merge-base diffcheck: bersih;
+- tidak ada perubahan implementation.
+
+Verification nuance:
+
+- full post-merge `npm run verify` run pertama: **1940/1941**, satu failure EM-5 two-process lock dengan output kosong;
+- isolated rerun `node --test tests/exact-money-em5-rehearsal.test.ts`: **PASS 17/17**, termasuk test yang sama;
+- karena merge docs-only, failure dinilai flake resource/timing, tetapi **fresh full verify tetap wajib PASS sebelum push/merge final**.
+
+Correction round-5 registry sudah dibuka: thread `mcp:9e5bd5c8-3531-479f-8406-8ce71573f670`, branch `x/plan-ws03-reconciliation-r5`, watcher `da1eabc6`. R5 wajib memperbaiki atau honestly defer/fail-close enam blocker tanpa fake-normalize upstream trust/CAS/WS-04 yang masih moving.

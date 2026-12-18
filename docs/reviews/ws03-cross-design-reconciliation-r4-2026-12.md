@@ -1,7 +1,7 @@
-# Rekonsiliasi lintas-desain WS-03 — amendment candidate R4
+# Rekonsiliasi lintas-desain WS-03 — amendment candidate R4, koreksi R5
 
 Tanggal: 2026-12
-Status: **amendment candidate; belum authoritative sampai owner review/ratification; bukan implementation authorization, bukan implementation readiness claim, dan bukan production GO**
+Status: **amendment candidate koreksi R5; belum authoritative sampai owner review/ratification; bukan implementation authorization, bukan implementation readiness claim, dan bukan production GO**
 
 Dokumen ini menjawab adversarial findings `ADV-01..ADV-19` dari `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` terhadap R3. Ia tidak memutuskan owner gate. Semua pilihan owner di section 15 dinyatakan exact tetapi **undecided**. Bila R4 diratifikasi, registry mesin pendampingnya adalah `docs/ops/cross-design-artifact-registry-v1-2026-12.md`; sebelum ratifikasi keduanya hanya candidate contract.
 
@@ -24,8 +24,8 @@ Disposition dalam dokumen ini berarti status terhadap **contract amendment candi
 4. **Genesis input conflict diselesaikan sebagai candidate amendment.** `migrationArtifactSha256` didefinisikan sebagai digest `exact-federation-migration-input.v1` sesuai section 11. Nama `exact-genesis-binding.v1` dari draft R4 awal tidak lagi registered sebagai authoritative artifact dan tidak boleh menjadi root paralel; ia hanya historical design alias sebelum ratifikasi.
 5. **WS-01 owner-correction wire identity diperketat, tetapi eligibility semantics belum final.** `movement_cost_owner_corrections` tetap compatibility spelling, tetapi registry sekarang mengikat `formatVersion=1`, validation rules `movement-cost-owner-corrections-validation/v1`, canonical byte label `movement-cost-owner-corrections-artifact-json/v1`, ordering numeric ascending, `artifactContentHash` atas raw canonical bytes, byte budget 1 MiB, dan fail-closed unused/invalid correction. Pada final inspection, WS-01 correction round-3 masih pending untuk precedence/eligibility rows yang sudah mempunyai physical exact cost versus deterministic baseline `rejected` serta pelabelan vector int64; parent validation menegaskan defect valid dan arah koreksi yang diminta adalah fail-closed immutability guard untuk physical exact-existing rows, tetapi koreksi itu belum integrated/ratified. R4 tidak memutuskan literal failure final atau menganggap semantic itu settled. Runtime workspace/accessor WS-01/WS-02 dan eligibility/precedence final tetap implementation/correction contract terpisah, bukan artifact schema registry yang sudah final.
 6. **WS-04 exact rehearsal artifacts registered.** `ws04-rehearsal-run-manifest.v1`, `ws04-rehearsal-deviation-log.v1`, dan `ws04-report-oracle-reconciliation.v1` dikoordinasikan di registry section 2.7 sebagai rehearsal evidence. Mereka tidak menjadi production evidence dan tidak otomatis masuk semantic `migrationArtifactSha256`; WS-04 artifact roles lain yang belum exact tetap deferred.
-7. **Registry currency machine-visible.** Registry section 0A memuat JSON staleness/invalidation contract terhadap `integrate/keeper` commit inspeksi plus sha256 manifest untuk upstream documents yang diobservasi. Commit/status-only movement tidak otomatis mengubah semantic authority, tetapi perubahan salah satu digest dokumen observed, kedatangan amendment/remediasi baru yang menyentuh family, atau kebutuhan consumer atas family yang belum dinormalisasi membuat registry stale/non-authoritative untuk family itu sampai refreshed amendment diratifikasi.
-8. **Deferred correction surface explicit.** Owner packet machine artifact, artifact CAS copy/restore/verification/relocation/retention/destruction artifact schemas, EM7+ proposal formats, WS-04 artifact roles tanpa schema exact, WS-01 owner-correction eligibility/exact-existing precedence round-3, independent negative-drill-report schema, resolusi lifecycle/phase split `exact-federation-first-write-proof.v1`, dan final generated partition entries/`tableBindings[]` tetap out of scope normalization registry v1 sampai correction/owner-ratified schema ada. R4 tidak menganggap dokumen-dokumen itu settled.
+7. **Registry currency machine-visible v2.** Registry section 0A kini memisahkan provenance pin `bf9a3f62a2c5d0dba1013c8f339547a642cd7f30` dari machine currency. Currency adalah dependency manifest digest-exact plus `cross-design-artifact-registry-revalidation.v1` yang wajib ada sebelum ratification/implementation use. Trigger enum versioned, self-exemption candidate R5, metadata-only versus semantic movement, family-normalization states, dan authority/artifact yang menyatakan family affected dinyatakan machine-readable. Commit pin sendiri tidak pernah menjadi proof of freshness.
+8. **Deferred/conditional correction surface explicit.** Owner packet machine artifact, artifact CAS copy/restore/verification/relocation/retention/destruction artifact schemas, EM7+ proposal formats, WS-04 artifact roles tanpa schema exact, WS-01 owner-correction eligibility/exact-existing precedence correction, independent negative-drill-report schema, retention/dependency-order lifecycle registry, dan final generated partition entries/`tableBindings[]` tetap out of scope normalization registry v1 sampai correction/owner-ratified schema ada. XG-25 custody, WS-01 owner-correction wire, dan tiga WS-04 exact artifacts adalah conditional-deferred-upstream-moving pada R5 karena remediation/correction lanes masih bergerak; mereka bukan normalized exact-final. First-write lifecycle tidak lagi ambiguous sebagai contract candidate karena R5 memilih satu schema dengan closed `proofPhase`, tetapi owner/ratifier masih dapat menolak keputusan itu melalui amendment. R5 tidak menganggap dokumen-dokumen moving itu settled.
 9. **Tidak ada gate diputus.** XG-19, XG-22, XG-25, XG-27, XG-28, owner authorization, schema allocation, writepath refactor, rehearsal production-copy, operational cutover, dan production GO tetap terbuka.
 
 ## 1. `R4-TIME-1` — temporal wire dictionary exact
@@ -83,6 +83,8 @@ Untuk row partition dan movement ordinal, artifact authoritative adalah **pair**
 
 Spelling lama yang menyebut `*.v1.jsonl` sebagai schema adalah compatibility prose/transport shorthand, bukan schema identity baru. Reference downstream terhadap “row partition manifest” berarti summary artifact yang digest-nya hash-bound ke rows stream; verifier wajib memvalidasi keduanya.
 
+R5 compatibility decision: matrix ripple exact berada di registry section 2.3A dan menjadi candidate normative bersama dokumen ini. Reference lama `copyforward-row-partition-manifest.v1(.jsonl)` dan movement-ordinal manifest tunggal tidak boleh melahirkan artifact paralel. Consumer yang belum memahami pair summary+rows harus STOP/fail-closed sampai ripple amendment ratified; compatibility hanya reference-resolution, bukan rewrite content atau silent inference.
+
 ## 2. `R4-P0-1` — objective `P0` construction dan semantic baseline
 
 `P0` adalah typed boundary input baseline yang dibuktikan artifact, bukan hasil inferensi ad hoc dari frozen final snapshot. Construction proof wajib:
@@ -127,9 +129,9 @@ frozen/fenced S_final + schema descriptor + registry + timezone compilation
   -> EM6 streaming -> EM7 -> EM8/EM9/EM10 evidence
   -> exact-federation-migration-input.v1 + signed migration authorization validation
   -> exact federation genesis/install/verify/seal -> exact-federation-migration-report.v1
-  -> first-write rehearsal/proof + activation evidence barrier
+  -> activation-rehearsal-proof + activation evidence barrier
   -> production projection + bridge production evidence
-  -> operational cutover/first exact write evidence
+  -> operational cutover approval + production-first-write evidence
   -> closure attestation
 ```
 
@@ -382,6 +384,16 @@ Preimage adalah ASCII/UTF-8 `"report-exact-genesis-v1"` langsung diikuti bytes J
 a4b33f8efca38dc9473880cac503ab4bb3d53e9b6c8b19fb75abd96ff6e1d4be
 ```
 
+## 11A. `R4-XG22-WIRE-1` — exact envelope, first-write lifecycle, dan compatibility ripple
+
+R5 memutuskan tiga contract candidate yang pada R4 masih unresolved:
+
+1. **Envelope representation.** `exact-federation-artifact-envelope.v1` adalah detached metadata envelope. `payloadBytes` adalah decimal string byte count dari canonical payload bytes uncompressed yang di-digest; ia bukan embedded payload, raw/base64 bytes, locator, array bytes, atau row stream. Payload canonical JSON adalah sibling byte/string part terpisah dalam transport/publication container. Embedded payload dalam envelope, absent payload sibling, byte-count mismatch, dan wrapper/container digest substitution fail-closed. Tidak ada parallel root wire representation.
+2. **First-write lifecycle.** Satu schema `exact-federation-first-write-proof.v1` memakai closed field `proofPhase` dengan values `activation-rehearsal-proof` dan `production-first-write`. Phase pertama hanya memenuhi activation rehearsal/fixture barrier pada disposable/copy target; phase kedua adalah satu-satunya bukti actual production first write/closure dan harus terikat production installation/database/incarnation plus migration input/report/activation chain. Unknown/absent `proofPhase` dan promotion rehearsal→production fail-closed.
+3. **Summary+rows compatibility.** Breaking amendment pair untuk row partition dan movement ordinal tidak menghasilkan root paralel. Legacy references resolve hanya sebagai reference translation ke summary+rows pair menurut registry section 2.3A; consumer yang belum compatible fail-closed. XG-22 migration input, WS-04 artifact inventory, EM6/EM7/bridge/reports/verifier, dan lane prompts terkait adalah ripple surface yang harus diratifikasi sebelum implementation.
+
+Keputusan ini tetap amendment candidate, bukan owner ratification dan bukan implementation authorization.
+
 ## 12. `R4-DATEONLY-1` — date-only dan non-midnight fixture/rehearsal
 
 Untuk fixture/rehearsal yang mencakup entity dengan date-only business facts, `E0` wajib local midnight pada `businessTimezone`; non-midnight dilarang bahkan untuk fixture. Non-midnight `EXPLICIT_UTC` hanya boleh untuk fixture yang universe-nya dibatasi pada instant-only entities dan artifact diberi label:
@@ -462,7 +474,7 @@ Aturan:
 | ADV-03 | `closed-by-contract` | `R4-BRIDGE-1` plus registry membuat `bridge-readiness-evidence.v1` dan `bridge-production-evidence.v1` schema/field/environment/snapshot binding berbeda dengan negative substitution. |
 | ADV-04 | `closed-by-contract` | `R4-TIME-1` memberi exact temporal wire dictionary, type, canonical JSON, golden vector digest, dan rejection cases untuk `E0/E0Utc/B0/P0/H`. |
 | ADV-05 | `closed-by-contract` | Registry section 1 memisahkan schema/role/filename/encoding/content id; `.jsonl` bukan schema suffix; alias lama fail/translation-only. |
-| ADV-06 | `closed-by-contract` | Registry section 2 memberi hard input/output matrix untuk artifact yang diminta, termasuk movement ordering proof, resolver inventory, highwater/idempotency, schema inventory, attachment manifest, finalization journal, control export, scale profile, dependency graph, copy/closure plan, bridge, EM6, genesis input, report proof, XG, plus koordinasi artifact families XG-22/XG-25, WS-01 owner-correction identity, dan tiga WS-04 exact rehearsal artifacts pada section 2.2/2.5–2.7. |
+| ADV-06 | `deferred-with-explicit-gate` | Registry section 2 memberi hard input/output matrix untuk artifact yang diminta, tetapi R5 mengakui matrix belum memuat retention class, lifecycle state, dan dependency-order rank per artifact sebagaimana requirement finding. Karena itu disposition diturunkan fail-closed. Gate penutup bernama `R4-REG-RETENTION-DEPENDENCY-ORDER-GATE` didefinisikan di registry section 2.8: versioned artifact lifecycle registry dengan retention/lifecycle/dependency-order machine-readable, memakai input artifact-CAS remediation/owner-ratified schema. Consumer yang memerlukan dimensi itu sebelum gate tertutup harus STOP. |
 | ADV-07 | `closed-by-contract` | `R4-EFFECT-1` menetapkan effect per `(partition,reasonCode)`; represented baseline zero additional effect sedangkan late-backdated unrepresented apply exactly once. |
 | ADV-08 | `closed-by-contract` | `R4-BPROOF-1` memisahkan `baselineProofNeed` dari partition; economic effect menentukan `BASELINE_EFFECT`, proof-only physical copy adalah `REFERENCE_COPY`. |
 | ADV-09 | `closed-by-contract` | Registry section 4 menetapkan `completenessProofLevel`, kapan row-key stream wajib, aggregate-only rules, set-difference equation, ordering, dan negative substitution. |
@@ -497,7 +509,12 @@ Aturan:
 16. Exact federation artifact recomputed with boundary canonicalization, wrong signature domain, wrapper digest substituted for payload digest, migration report substituted for migration input, or authorization containing private key/secret fail.
 17. Custody catalog sequence/fingerprint rollback, wrong previous-epoch digest formula, bare-label witness substitution, artifact custody event content mismatch, malformed JSONL digest framing, wrong action endpoint matrix, private-key copy represented as artifact event/fingerprint-as-content-digest, closed `XG25_*` failure-code/checkId violation, wrong signature domain/preimage, `pass-with-gaps` outcome, and trusted fingerprint sourced from artifact-root/database-under-verify fail.
 18. Exact oracle fixture PASS or activation evidence promoted as production/cutover GO fail.
+19. Exact envelope dengan embedded/inline payload, absent payload sibling, `payloadBytes` bukan decimal byte count atau mismatch, serta wrapper digest substitution fail.
+20. First-write proof dengan `proofPhase` absent/unknown fail; `activation-rehearsal-proof` dipakai sebagai production closure fail; `production-first-write` tanpa production incarnation/input/report/activation binding fail.
+21. Custody `family/kind/role` unknown/deprecated/wrongly mapped, signing-key direpresentasikan sebagai artifact object, packet diberi monolithic content id, atau native schemaRef tanpa machine-readable role fail.
+22. WS-04 artifact dengan `rehearsal-evidence` dipetakan ke generic `readiness`, `evidenceClass`/`artifactPurpose` dual-write conflicting, artifact baru menulis legacy `production-copy`, atau deviation log JSONL/unsorted/zero-row digest mismatch fail.
+23. Registry currency use tanpa revalidation artifact, dependency digest/path mismatch diabaikan, conditional/deferred family diminta sebagai authoritative, atau self-exemption diperluas ke amendment lain fail.
 
 ## 18. Batas tegas
 
-R4 tidak membuka implementation freeze, tidak mengubah `src/`, tidak mengubah lane prompts lama, tidak memutuskan ODG-P0-01/ODG-EM6-01/ODG-ORD-01, owner gates lama ODG-COST/RET/OPN/CASH/FRD/CLR, XG-19/XG-22/XG-25/XG-27/XG-28, owner migration authorization, schema allocation, writepath refactor scope, operational cutover, atau production GO. Bila owner menolak atau mengubah salah satu module, dokumen ini tetap candidate history dan bukan authoritative contract.
+R4/R5 tidak membuka implementation freeze, tidak mengubah `src/`, tidak mengubah lane prompts lama di luar Lane 28 blocked prompt yang termasuk write scope, tidak memutuskan ODG-P0-01/ODG-EM6-01/ODG-ORD-01, owner gates lama ODG-COST/RET/OPN/CASH/FRD/CLR, XG-19/XG-22/XG-25/XG-27/XG-28, owner migration authorization, schema allocation, writepath refactor scope, operational cutover, atau production GO. R5 juga tidak menyelesaikan upstream trust/CAS/WS-04/owner/WS-01 correction lanes; rows yang bergantung padanya tetap conditional/deferred fail-closed. Bila owner menolak atau mengubah salah satu module, dokumen ini tetap candidate history dan bukan authoritative contract.

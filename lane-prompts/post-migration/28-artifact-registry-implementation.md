@@ -1,6 +1,6 @@
-# Lane 28 — implementation artifact registry lintas-desain setelah ratifikasi R4
+# Lane 28 — implementation artifact registry lintas-desain setelah ratifikasi R4/R5
 
-Kamu lane implementation `post-migration-28-artifact-registry-implementation` untuk repo `kasir-sendiri`. Lane ini **blocked**. Prompt ini bukan implementation authorization. Lane hanya boleh mulai setelah owner secara eksplisit meratifikasi amendment R4 dan membuka freeze implementation untuk lane ini.
+Kamu lane implementation `post-migration-28-artifact-registry-implementation` untuk repo `kasir-sendiri`. Lane ini **blocked**. Prompt ini bukan implementation authorization. Lane hanya boleh mulai setelah owner secara eksplisit meratifikasi amendment R4/R5, menyelesaikan/mengesampingkan upstream conditional dependencies yang relevan melalui artifact ratified, dan membuka freeze implementation untuk lane ini.
 
 Semantic authority bila ratifikasi terjadi:
 
@@ -22,7 +22,7 @@ Bila prompt ini konflik dengan authority ratified, STOP dan minta amendemen. Jan
    - memutuskan `ODG-ORD-01` exact option untuk tables/reports yang evidence knowledge ordering-nya insufficient;
    - menetapkan sequencing Lane 28 terhadap Lane 19/20/21/23 dan lane WS-04 rehearsal;
    - menetapkan compatibility treatment untuk artifact lama/synthetic fixtures;
-   - meratifikasi atau mengamendemen koordinasi XG-22/XG-25/WS-01/WS-04 dalam registry, termasuk `exact-federation-migration-input.v1` sebagai `migrationArtifactSha256`, de-registration `exact-genesis-binding.v1`, canonicalization domain separation, exact envelope wire representation, first-write-proof lifecycle/phase binding atau split, WS-01 remediated owner-correction canonical byte contract termasuk final integrated round-3 eligibility/exact-existing precedence correction, tiga WS-04 exact rehearsal artifact schemas, registry currency/invalidation machine contract, dan deferred surfaces owner-packet/CAS/EM7+/WS-04 non-exact roles/partition `tableBindings[]`;
+   - meratifikasi atau mengamendemen koordinasi XG-22/XG-25/WS-01/WS-04 dalam registry, termasuk `exact-federation-migration-input.v1` sebagai `migrationArtifactSha256`, de-registration `exact-genesis-binding.v1`, canonicalization domain separation, detached exact envelope dengan `payloadBytes` decimal byte count, first-write-proof closed `proofPhase` atau split yang owner pilih, WS-01 remediated owner-correction canonical byte contract termasuk final integrated eligibility/exact-existing precedence correction, tiga WS-04 exact rehearsal artifact schemas beserta taxonomy final setelah remediation upstream, registry currency/invalidation v2 dan revalidation artifact, custody controlled vocabulary atau split/family amendment final, `R4-REG-RETENTION-DEPENDENCY-ORDER-GATE`, dan deferred/conditional surfaces owner-packet/CAS/EM7+/WS-04 non-exact roles/partition `tableBindings[]`;
    - menetapkan sequencing Lane 28 terhadap Lane 24 exact lineage, Lane 25 signing/trust custody, WS-01/WS-02 streaming implementation, WS-04 rehearsal, dan lane CAS/EM7+ masa depan sehingga tidak ada duplicate schema authority.
 2. Tanpa seluruh precondition itu: **STOP**. Jangan mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 3. Verifikasi repository dan remote sesuai prosedur program. Salah repo/remote => STOP.
@@ -32,12 +32,12 @@ Bila prompt ini konflik dengan authority ratified, STOP dan minta amendemen. Jan
 
 ## Misi setelah unblock
 
-Implementasikan machine-checkable artifact identity, envelope, validator, producer/consumer binding, negative substitution tests, registry currency/staleness guard, dan XG closure matrix sesuai registry ratified, termasuk koordinasi exact federation XG-22, signing/trust custody XG-25, WS-01 owner-correction artifact identity, dan tiga WS-04 exact rehearsal artifact schemas pada level identity/envelope/reference. Misi ini bukan implementation Lane 24 migration installer, bukan Lane 25 custody operations, bukan WS-01/WS-02 streaming workspace, bukan WS-04 rehearsal executor, dan bukan production migration GO; ia membuat artifact contract executable dan auditable.
+Implementasikan machine-checkable artifact identity, envelope, validator, producer/consumer binding, negative substitution tests, registry currency/revalidation guard, dan XG closure matrix sesuai registry ratified, termasuk koordinasi exact federation XG-22, signing/trust custody XG-25, WS-01 owner-correction artifact identity, dan tiga WS-04 exact rehearsal artifact schemas pada level identity/envelope/reference. Conditional/deferred rows dalam registry hanya boleh diimplementasikan bila revalidation/owner-ratified remediation mengangkat state mereka menjadi exact; bila tidak, validator harus fail-closed. Misi ini bukan implementation Lane 24 migration installer, bukan Lane 25 custody operations, bukan WS-01/WS-02 streaming workspace, bukan WS-04 rehearsal executor, dan bukan production migration GO; ia membuat artifact contract executable dan auditable.
 
 Deliverables implementation yang diharapkan bila owner membuka lane:
 
 1. canonical artifact envelope/types/parser/serializer untuk JSON dan JSONL profiles;
-2. artifact identity registry data/generated constants dengan schema-role-filename-mediaType exact plus registry currency/staleness validator untuk machine contract section 0A;
+2. artifact identity registry data/generated constants dengan schema-role-filename-mediaType exact plus registry currency v2/dependency-manifest/revalidation validator untuk machine contract section 0A, termasuk conditional/deferred fail-closed behavior;
 3. environment/snapshot/evidence-class binding validator;
 4. digest/reference resolver content-addressed, termasuk logical uncompressed digest versus compressed transport digest;
 5. temporal wire validator `crossdesign-temporal-wire.v1` dan golden vectors;
@@ -72,7 +72,7 @@ Deliverables implementation yang diharapkan bila owner membuka lane:
 ## Order implementation wajib setelah unblock
 
 1. **Contract skeleton dan golden tests.** Types, parser, canonical JSON/JSONL untuk `kasir-sendiri` default/boundary domain dan report-federation domain sebagai profile terpisah, temporal vectors, schema identity/type-confusion negative tests. Tidak boleh ada satu flag global yang diam-diam mencampur dialect canonicalization.
-2. **Registry data model.** Machine-readable registry generated dari ratified document atau single source yang owner approve; drift test membuktikan docs/code sinkron, termasuk parsing currency/invalidation block dan fail-closed saat observed upstream digest/invalidation trigger/family applicability tidak sesuai.
+2. **Registry data model.** Machine-readable registry generated dari ratified document atau single source yang owner approve; drift test membuktikan docs/code sinkron, termasuk parsing currency/invalidation v2 block, dependency digest/path validation, revalidation artifact binding, normalization states, dan fail-closed saat trigger/family applicability tidak sesuai.
 3. **Envelope/reference/digest resolver.** Content id, payload/transport digest separation, role/environment/snapshot binding, signature envelope integration test doubles.
 4. **Temporal/boundary artifacts.** `P0/H` typed vector validation, baseline input boundary proof, oracle pair.
 5. **Copy artifact validators.** Selection/resolver/mutable/dependency/copy-plan schema binding lalu row partition/lineage/ordinal/complement/highwater/idempotency/attachment/finalization/control export.
@@ -99,11 +99,11 @@ Deliverables implementation yang diharapkan bila owner membuka lane:
 10. EM6 mode: boundary-aware missing inputs fail; partition-agnostic claiming boundary correctness fail; downstream verifier absent fail bila mode memilihnya.
 11. Control evidence: export missing table/row, pre-drop digest mismatch, illegal post-drop resume fail.
 12. Genesis: closure-attestation/final-report/first-write-derived genesis circular input fail; legacy `exact-genesis-binding.v1` parallel root fail; first write before valid migration input/report/activation chain fail.
-13. Exact federation: wrong canonicalization domain, migration report substituted for input, wrapper digest substituted for payload digest, missing authorization, expired/wrong-window authorization, private key/secret present, oracle fixture-as-production promotion fail; first-write rehearsal proof substituted as production first-write/closure evidence fail.
+13. Exact federation: wrong canonicalization domain, migration report substituted for input, wrapper digest substituted for payload digest, embedded/inline payload envelope, `payloadBytes` byte-count mismatch, missing authorization, expired/wrong-window authorization, private key/secret present, oracle fixture-as-production promotion fail; first-write `proofPhase` absent/unknown atau rehearsal proof substituted as production first-write/closure evidence fail.
 14. Custody: catalog sequence/fingerprint rollback, wrong previous-epoch digest formula/golden vector, multiple/zero active production epoch pass, bare-label witness, artifact custody content mismatch, malformed JSONL framing/digest, wrong action endpoint matrix, private-key copy as artifact event/fingerprint-as-content-digest (`XG25_KEY_COPY_REPRESENTATION_INVALID`), unknown/wrongly ordered checkId or failureCode, non-null failureCode pada passing check, wrong signature domain/preimage/base64, `pass-with-gaps`, artifact-root/database-under-verify trusted source pass fail.
 15. WS-01 owner corrections: generic registry-envelope field injection reject sebagai unknown field, noncanonical whitespace/key order/trailing newline, unsorted `10` sebelum `2`, duplicate movementId, leading-zero/noncanonical scalar, hash mismatch, malformed timestamp/window/owner decision binding, provenance sparse-key leakage, dan unused-correction hook outcome menghasilkan shaped `owner_correction_use_accounting_failed` fail; deep unknown movement/wrong item/already exact/not repair candidate serta exact-existing physical-cost precedence diuji lewat contract fixture/mock interface sesuai final ratified WS-01 round-3 contract, bukan dengan mengimplementasikan WS-01 ingestion lane di sini dan bukan dengan menebak precedence dari candidate registry ini.
 16. WS-04: absent deviation log tidak boleh diartikan zero deviations; owner-pending deviation tanpa written disposition fail; invalidating accepted deviation tidak mencuci evidence; rehearsal manifest/oracle dipromosikan sebagai production fail; locatorHint substitution for content identity fail.
-17. Registry currency: observed upstream document digest mismatch, amendment/remediasi baru yang menyentuh family terkait tetapi belum direfleksikan, family belum dinormalisasi diminta sebagai authoritative, atau trigger invalidation diabaikan harus fail-closed; commit/status-only movement tanpa digest/semantic perubahan tidak boleh diam-diam diperlakukan sebagai proof of freshness.
+17. Registry currency v2: dependency digest/path mismatch, revalidation artifact absent/mismatch, semantic movement declared, conditional/deferred family diminta sebagai authoritative, self-exemption diperluas ke amendment lain, atau trigger invalidation diabaikan harus fail-closed; provenance pin atau commit/status-only movement tidak boleh diperlakukan sebagai proof of freshness.
 18. Constraint proof: absent proof defaults crossing; endpoint/filter/proof substitution fail; free-form SQL/JS AST reject.
 19. XG: illegal state promotion, missing owner witness for not-applicable, artifact ref tanpa digest/environment, duplicate gate id fail.
 20. Kill/resume/scale harness untuk streaming validators pada row partition/ordinal/lineage/control export/artifact custody event besar.
@@ -120,7 +120,7 @@ Lane hanya implementation-complete bila:
 - tidak ada owner decision yang diisi agent;
 - tidak ada klaim production readiness/GO;
 - `npm run verify` hijau;
-- final review menyatakan residual dependency pada owner production evidence, rehearsal production copy, WS-04 gates/executor, WS-01/WS-02 streaming implementation, Lane 24 exact-lineage semantic implementation, Lane 25 custody operations implementation, dan deferred correction surfaces owner-packet/CAS/EM7+/WS-04 non-exact roles/partition `tableBindings[]`.
+- final review menyatakan residual dependency pada owner production evidence, rehearsal production copy, WS-04 gates/executor/remediation taxonomy final, WS-01/WS-02 streaming implementation dan owner-correction correction final, Lane 24 exact-lineage semantic implementation, Lane 25 custody operations/remediation implementation, artifact-CAS retention/lifecycle/dependency-order gate, owner-packet machine artifacts, EM7+ proposal formats, WS-04 non-exact roles, dan partition `tableBindings[]`.
 
 ## Out of scope keras
 

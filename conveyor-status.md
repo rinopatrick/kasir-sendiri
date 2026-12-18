@@ -753,3 +753,11 @@ CAS round-4 run pertama FAILED (provider stall, nol commit); partial uncommitted
 ## 2026-12-18T17:17:46Z — trust round-5 freeze patch; round-6 melanjutkan sisa 12 langkah
 
 Trust round-5 selesai di `7d32a32` sebagai freeze patch sempit (29+/16-, 3 file, scope/diffcheck clean): R4-B01 closed (authority freeze 5.2D.9 machine-readable, mergeByDelta forbidden, implementationGate blocked-until-independent-ready-integrate), R4-B02/B04 terdisposisi. Lane jujur menyatakan 12 langkah section 7 BELUM selesai -- schema registry/ceremony taxonomy/lifecycle/witness/lineage/scan/replication/failure oracle/vectors masih terbuka. Sesuai rekomendasi watcher, round-6 correction dispatched untuk menyelesaikan sisa langkah dengan checkpoint commits wajib (watcher `ecfeb719`); re-review prematur dihindari karena hampir pasti NEEDS-CHANGES. Hard gate R2-B10 tetap.
+
+---
+
+## 2026-12-18T17:36:48Z — WS-04 R4 review terintegrasi; trust round-6 selesai; round-5/round-7 berjalan
+
+WS-04 round-4 independent review (`3f90f197`) terintegrasi; verdict NEEDS-CHANGES: R3-03 CLOSED-CONTRACT (encoding EM7 exact), R3-01/02/04 partial menjadi R4-01/02/03 (proof fields machine-constructibility, ledger third-party checkability, rollback scopeBindings exactness). Verify PASS 1941/1941. WS-04 round-5 correction dispatched (watcher `bf9d09c4`).
+
+Trust round-6 selesai di `f64912c` (3 checkpoint commits, 62+/5-, 3 file, scope/diffcheck clean): langkah 1-9 material tertutup contract-level; L10 vector vacuum TERBUKA (deferred), L11 partial. Orchestrator memilih sequencing (b): round-7 vector publication dulu sesuai tuntutan review round-4, baru re-review -- menghindari siklus review terbuang. Trust round-7 dispatched: byte-exact golden vectors + construction recipe recomputable + fix D.6 literal count (24 vs 25 vs 31) + ND mapping + candidate-not-oracle framing (watcher `7c1e8b70`). Hard gate R2-B10 tetap.

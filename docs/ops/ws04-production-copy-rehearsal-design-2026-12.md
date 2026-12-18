@@ -300,6 +300,16 @@ S_pre { snapshotRef, contentDigest, capturedAtUtc, captureProofRef }
 S_final { snapshotRef, contentDigest, capturedAtUtc, captureProofRef }
 canonicalDigestProfileRef
 sterileWindow { startUtc, endUtc, startProofRef, endProofRef }
+coverageEvidence[] {
+  evidenceRef, evidenceClass,  // closed enum: read-only-substrate|fencing|
+                               // writer-inventory|write-watch
+  coveredCopyId, coverageStartUtc, coverageEndUtc, continuousCoverageResult
+}
+intervalBinding {
+  executionStartUtc, executionEndUtc,
+  coversSpreCaptureResult, coversSfinalCaptureResult,
+  verificationWindowEqualityResult, noGapResult
+}
 readOnlySubstrateProofRefs[], fencingProofRefs[], writerInventoryRefs[], writeWatchEvidenceRefs[]
 digestEquality {
   expectedDigest, actualDigest, equalityResult, recomputationProofRef
@@ -319,6 +329,7 @@ Pure proof fail-closed bila digest mismatch, write-watch/fencing/writer-inventor
 schemaVersion="ws04-clone-derivation-proof.v1"
 proofId, runId, candidateId, migrationMode, environment, dataClass, artifactPurpose
 trackId, trackClass, copyId, copyRole, mutationOverlay
+canonicalDigestProfileRef
 source {
   copyId, inventoryRef, snapshotRef, contentDigest, custodyClass
 }
@@ -402,6 +413,66 @@ mismatchTaxonomy[] { mismatchId, mismatchClass, expectedRef, actualRef, machineR
 ```
 
 Lifecycle event order minimum: `S_PRE_CAPTURE` → pre-copy/staging execution → controlled mutation window open/entries/close bila controlled → drain/quiesce → `S_FINAL_CAPTURE` → closeout recompute. Pure track tidak boleh memiliki mutation events; controlled track wajib memiliki window/ledger linkage. Claim fail-closed bila event merujuk copy lain, ordering tidak lengkap, closeout tidak memakai `S_final` digest yang sama, atau verifier independence absent.
+
+#### 5.1A.1 Relational/coverage/nullability invariant matrix — machine-constructible minimum
+
+Invariant berikut adalah logical validation obligation yang membuat kelima artifact di atas benar-benar proof, bukan envelope refs. "Equal" berarti byte-equal canonical value di bawah canonical digest/comparison profile yang dirujuk. "Resolve" berarti referenced artifact ada, schema/version benar, `runId`/`candidateId`/`environment`/`dataClass`/`artifactPurpose`/`migrationMode` cocok dengan artifact yang menunjuknya. Validator yang tidak dapat memeriksa invariant ini berarti registry/harness dependency belum closed dan evidence tetap incomplete.
+
+**A. Foreign-key/copy/digest equality matrix exact:**
+
+| Artifact | Equality/join wajib |
+|---|---|
+| `ws04-controlled-write-ledger.v1` | `trackId`/`copyId` harus resolve ke exactly one row `copyTopology.tracks[]` pada run manifest dengan nilai sama; `copyId` == `tracks[].S_pre.copyId` == `tracks[].S_final.copyId`; `mutationWindow.startUtc` == `tracks[].mutationWindowStartUtc`; `mutationWindow.endUtc` == `tracks[].mutationWindowEndUtc`; `mutationWindow.S_finalSnapshotRef` == `tracks[].S_final.snapshotRef`; content digest state pada `S_finalCaptureProofRef` == `tracks[].S_final.contentDigest`. |
+| `ws04-pure-nowrite-proof.v1` | `copyId`/`trackId` resolve ke track pure pada manifest; `S_pre.snapshotRef`/`contentDigest` == `tracks[].S_pre`; `S_final.snapshotRef`/`contentDigest` == `tracks[].S_final`; `digestEquality.expectedDigest` == `S_pre.contentDigest`; `digestEquality.actualDigest` == `S_final.contentDigest`; `equalityResult=pass` hanya bila keduanya equal under `canonicalDigestProfileRef`. |
+| `ws04-clone-derivation-proof.v1` | top-level `copyId` == `clone.copyId` == `tracks[].copyId`; `source.copyId` == `clone.derivedFromCopyId` == `tracks[].derivedFromCopyId`; untuk `derivationResult=pass`, `source.contentDigest` == `derivation.copyBytesDigest` == `clone.cloneBaseDigest` == `tracks[].cloneBaseDigest` under `canonicalDigestProfileRef`. |
+| `ws04-premutation-equality-proof.v1` | `copyId`/`trackId` cocok track controlled; `cloneDerivationProofRef` resolve ke derivation proof dengan `clone.copyId` == `copyId` artifact ini; `comparedSnapshots.baseContentDigest` == `clone.cloneBaseDigest` pada derivation proof itu; `comparedSnapshots.spreSnapshotRef`/`spreContentDigest` == `tracks[].S_pre.snapshotRef`/`contentDigest`; `equalityResult=pass` mensyaratkan `baseContentDigest` == `spreContentDigest` under `canonicalComparisonProfileRef`. |
+| `ws04-lifecycle-claim-proof.v1` | `copyId`/`trackId` cocok track; `stateRefs.spreSnapshotRef`/`spreContentDigest` == `tracks[].S_pre`; `stateRefs.sfinalSnapshotRef`/`sfinalContentDigest` == `tracks[].S_final`; `closeoutRecompute.inputSnapshotRef` == `stateRefs.sfinalSnapshotRef`; `closeoutRecompute.inputContentDigest` == `stateRefs.sfinalContentDigest` == `tracks[].S_final.contentDigest`; setiap `events[].copyId` == top-level `copyId`; setiap `proofRefs.*` yang non-null resolve ke artifact dengan `copyId`/`trackId` sama. |
+
+**B. Cardinality dan field-class matrix exact:**
+
+| Artifact | Cardinality/field-class wajib |
+|---|---|
+| ledger `entries[]` | `entryOrdinal` contiguous integer 1..N tanpa gap/duplikat; `entryTotals.entryCount` == N; controlled-churn track mensyaratkan N >= 1; setiap CF-MUT drill yang dieksekusi pada controlled churn matrix wajib mempunyai >= 1 entry `writeClass=cf-mut-drill` dengan `drillRef` menunjuk drill itu; `orderingProof.firstWriteAtUtc` == `entries[ordinal=1].occurredAtUtc`; `orderingProof.lastWriteAtUtc` == `entries[ordinal=N].occurredAtUtc`; setiap `occurredAtUtc` berada dalam `[mutationWindow.startUtc, mutationWindow.endUtc]` dan monotonic non-decreasing terhadap ordinal. |
+| clone `comparisonRows[]` | `fieldClass` closed enum `whole-copy-content`/`table-inventory`/`schema-migration-state`/`custody-manifest`; minimum cardinality: exactly one `whole-copy-content` row, exactly one `table-inventory` row, exactly one `schema-migration-state` row; `derivationResult=pass` mensyaratkan ketiganya `result=pass`; extra rows boleh tetapi tidak menggantikan minimum. |
+| pre-mutation `comparisonRows[]` | `scopeId` closed enum `whole-copy`/`table-inventory`/`schema-migration-state`; minimum exactly one `whole-copy` row; `equalityResult=pass` mensyaratkan semua rows `contentEqualityResult=pass` dan `rowCountEqualityResult=pass` bila applicable. |
+| lifecycle `events[]` | `ordinal` contiguous 1..N; timestamp non-decreasing terhadap ordinal; `dependsOnOrdinals[]` hanya boleh merujuk ordinal lebih kecil; cardinality/order per `claimClass` pada matrix di bawah. |
+
+Lifecycle event cardinality/order matrix per `claimClass`:
+
+| Event class | pure-sterile | controlled-churn |
+|---|---|---|
+| `S_PRE_CAPTURE` | exactly 1, pertama | exactly 1, pertama |
+| `PRE_COPY_START` | exactly 1 | exactly 1 |
+| `PRE_COPY_END` | exactly 1 | exactly 1 |
+| `MUTATION_WINDOW_OPEN` | forbidden (0) | exactly 1, setelah `PRE_COPY_END` |
+| `CONTROLLED_WRITE_BATCH` | forbidden (0) | >= 1; union `evidenceRefs[]` batch events wajib mencakup semua ledger entries exactly once |
+| `MUTATION_WINDOW_CLOSE` | forbidden (0) | exactly 1 |
+| `DRAIN_QUIESCE` | forbidden (0) | exactly 1, setelah window close |
+| `S_FINAL_CAPTURE` | exactly 1 | exactly 1, setelah drain |
+| `CLOSEOUT_RECOMPUTE` | exactly 1, terakhir | exactly 1, terakhir |
+
+**C. Pure no-write continuous coverage invariant exact:**
+
+1. `sterileWindow.startUtc` <= `S_pre.capturedAtUtc` dan <= `intervalBinding.executionStartUtc`; `sterileWindow.endUtc` >= `S_final.capturedAtUtc` dan >= `intervalBinding.executionEndUtc` — window mencakup seluruh pure execution dari sebelum `S_pre` capture sampai sesudah `S_final` capture.
+2. `verification.intervalStartUtc` == `sterileWindow.startUtc` dan `verification.intervalEndUtc` == `sterileWindow.endUtc`; `verificationWindowEqualityResult` wajib pass.
+3. Setiap `coverageEvidence[]` row: `coveredCopyId` == top-level `copyId`; coverage span `[coverageStartUtc, coverageEndUtc]` continuous; untuk evidence class continuous (write-watch) row wajib mencakup seluruh sterileWindow tanpa gap (`continuousCoverageResult=pass`, `noGapResult=pass`).
+4. Cardinality minimum: `writeWatchEvidenceRefs[]` >= 1 dengan continuous coverage penuh; `fencingProofRefs[]` >= 1 aktif sepanjang window; `writerInventoryRefs[]` >= 2 (inventory pada/sebelum window start dan pada/sesudah window end, keduanya same-copy); `readOnlySubstrateProofRefs[]` >= 1. Setiap ref wajib muncul sebagai `coverageEvidence` row dengan `evidenceClass` cocok; refs lain di luar coverageEvidence invalid.
+5. Write apa pun di dalam window — termasuk write-then-revert bit-identical — adalah violation yang meng-invalidate pure track; endpoint digest equality tidak pernah cukup.
+
+**D. Conditional-required/nullability matrix exact:**
+
+| Artifact/field | pure-sterile | controlled-churn |
+|---|---|---|
+| lifecycle `proofRefs.pureNoWriteProofRef` | required non-null | forbidden, wajib null |
+| lifecycle `proofRefs.cloneDerivationProofRef` | forbidden, wajib null | required non-null |
+| lifecycle `proofRefs.preMutationEqualityProofRef` | forbidden, wajib null | required non-null |
+| lifecycle `proofRefs.controlledWriteLedgerRef` | forbidden, wajib null | required non-null |
+| premutation `orderingProof.firstControlledWriteAtUtc` / `ledgerFirstEntryRef` | n/a (artifact tidak ada pada pure) | null hanya sah pada interim pre-write artifact; final artifact yang dirujuk manifest/lifecycle claim wajib non-null |
+| premutation ordering final binding | n/a | `firstControlledWriteAtUtc` == `ledger.entries[ordinal=1].occurredAtUtc` pada ledger yang dirujuk; `ledgerFirstEntryRef` resolve ke entry itu; `proofCompletedAtUtc` (waktu equality check selesai pre-write) < `firstControlledWriteAtUtc` |
+| ledger `orderingProof` first/last fields | n/a | wajib non-null pada final controlled evidence |
+| lifecycle mutation event classes | forbidden | required sesuai cardinality matrix |
+
+**E. Negative validator expectations logical contract:** validator wajib menolak/menandai invalid bila (1) proof ref resolve ke artifact dengan copyId/trackId/runId berbeda; (2) pure coverage evidence hanya mencakup subinterval atau ada gap continuity; (3) writer inventory hanya satu sisi window; (4) comparison row minimum absent atau fieldClass di luar enum; (5) digest chain source/copyBytes/clone base/`S_pre` tidak equal pada artifact yang mengklaim pass; (6) lifecycle event cardinality/order menyimpang dari matrix, mutation event muncul pada pure claim, atau event merujuk copy lain; (7) interim pre-mutation artifact (null first-write binding) dirujuk sebagai final evidence; (8) ledger ordinal gap/duplikat atau entry di luar mutation window; (9) closeout recompute tidak memakai `S_final` digest/copy yang sama. Setiap rejection membuat artifact invalid dan run tidak evidence-complete; tidak ada owner acceptance yang mencuci invalidity ini menjadi pass.
 
 ### 5.2 Artifact roles minimum
 
@@ -1267,7 +1338,7 @@ Lane WS-04 hanya boleh melaporkan `evidence-complete` bila semua benar:
 3. semua minimum metric rows section 8.3 memiliki `measured_value` atau exact `not_measured` failure classification;
 4. failure register tidak memiliki unresolved blocker correctness/evidence/governance/security;
 4a. deviation log `ws04-rehearsal-deviation-log.v1` ada (walau zero rows), schema/version benar, machine-validated cross-references pass, tidak ada row `owner-pending` tanpa disposition written, dan tidak ada deviation `invalidating` yang owner-accepted;
-4b. copy topology valid: setiap lifecycle claim mempunyai `S_pre.copyId == S_final.copyId`; pure dan controlled-churn tracks tidak dicampur; pure track mempunyai digest equality/no-write proof dengan independent verifier; controlled-clone derivation/equality proof, controlled write ledger dengan independent capture/reconciliation/no-unledgered-write scan, dan lifecycle claim proof lengkap;
+4b. copy topology valid: setiap lifecycle claim mempunyai `S_pre.copyId == S_final.copyId`; pure dan controlled-churn tracks tidak dicampur; pure track mempunyai digest equality/no-write proof dengan independent verifier; controlled-clone derivation/equality proof, controlled write ledger dengan independent capture/reconciliation/no-unledgered-write scan, dan lifecycle claim proof lengkap; relational/digest equality, continuous coverage, cardinality, dan conditional nullability invariants §5.1A.1 pass untuk semua proof artifacts;
 4c. production-shape admission `representative` atau semua deviations ditulis dengan impact exact; scale-evidence reconciliation 100k/250k/500k/1M atau exact environmental failure refs ada;
 4d. deterministic replay proof pass untuk required stages dan full end-to-end repeat, atau run tetap incomplete karena invalidating deviation;
 4e. kill/resume/failure-injection matrix upstream mandatory lengkap dengan independent verifier results dan row identity encoding exact §6.6;

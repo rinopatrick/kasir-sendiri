@@ -351,3 +351,22 @@ Kontrak tetap docs-only candidate amendment. Ia tidak meratifikasi XG-03/C-11, t
 ### Boundaries
 
 - No push. Owner gates undecided. Implementation freeze tetap nol untuk lane-lane docs/contract/audit.
+
+---
+
+## 2026-12-18T07:36:03Z — fanout audit adversarial gelombang berikutnya
+
+Base dispatch: `ff20b4f`. Semua docs-only, output review baru saja, tidak edit kontrak, tidak implementation, tidak owner decision, tidak push, tidak buka freeze. Parent verify serial setelah merge. Lima lane SWE-2.1 Max:
+
+| Lane | Thread | Branch | Scope output |
+|---|---|---|---|
+| Trust custody crypto adversarial | `mcp:9fdfbf5d-1a4a-4319-abff-9a7a194b31ee` | `x/audit-trust-custody-crypto-r2` | `docs/reviews/signing-trust-custody-crypto-adversarial-r2-2026-12.md` |
+| Artifact CAS/retention adversarial | `mcp:5ae90b44-2f80-4df0-b6a9-2852b7cf47e0` | `x/audit-artifact-cas-adversarial-r1` | `docs/reviews/artifact-cas-retention-adversarial-r1-2026-12.md` |
+| Cross-design machine-checkability | `mcp:bcf199df-a2a3-4eff-b54c-e1079918f289` | `x/audit-crossdesign-machine-check-r1` | `docs/reviews/crossdesign-machine-checkability-r1-2026-12.md` |
+| WS-04 rehearsal adversarial | `mcp:6abd952e-b470-41b6-89c0-e32a261a5376` | `x/audit-ws04-rehearsal-adversarial-r1` | `docs/reviews/ws04-rehearsal-adversarial-r1-2026-12.md` |
+| Owner-packet surface audit | `mcp:1cf2dc49-4857-43c7-a74c-27b10dc2c062` | `x/audit-owner-packet-surface-r1` | `docs/reviews/owner-packet-surface-audit-r1-2026-12.md` |
+
+Lane lain yang masih aktif/pending:
+
+- WS-01 correction round 3: thread `mcp:34d4ba9d-6980-4068-90d3-8ac8faa0146b`, branch `x/plan-ws01-streaming-contract`
+- R4 artifact registry critical path: thread `mcp:8213d4d7-8f3c-4857-8aa5-18748a89ddee`, branch `x/plan-ws03-reconciliation-r4`

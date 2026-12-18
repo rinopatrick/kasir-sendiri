@@ -2,12 +2,14 @@
 
 > **STATUS: superseded / pending-r2-program untuk migration produksi monolitik.** Evidence scaling baru di `docs/reviews/migration-scaling-curve-2026-12.md` membuktikan chain EM-6..EM-10 saat ini **tidak memiliki completion finite** pada skala produksi: EM-6 gagal deterministic `RangeError: Invalid string length` pada fixture 100k/250k sales dan heap-OOM/exit 134 pada 500k. Produksi owner sekitar 2,9 juta sales. Bahkan lower-bound evidence-only sekitar 81–84 menit sudah melampaui budget chain monolitik T+10→T+68 yang hanya 58 menit. Dokumen ini tidak boleh dipakai untuk menjadwalkan atau menjalankan window migration produksi monolitik. Konten dipertahankan sebagai evidence historis/referensi kontrol; keputusan arsitektur pengganti menunggu program-r2, dengan `docs/ops/archive-cutoff-migration-design-2026-12.md` sebagai desain kontingensi yang belum GO.
 
+> **R4 ROUTING OVERRIDE:** canonical owner gates sekarang adalah **XG-01..XG-28** pada `docs/reviews/owner-packet-r4-2026-12.md`; packet penjelas ada di `docs/ops/owner-decision-packet-2026-12.md`. Semua formulir D1–D6 di playbook ini adalah konteks legacy non-canonical, bukan lembar ratification migration R4. Owner harus mengisi worksheet R4, bukan template D1–D6 lama, untuk keputusan migration. Tidak ada implementation pada `src/`, `scripts/`, `package.json`, atau `package-lock.json` sebelum owner memberi **written unfreeze** exact per lane melalui XG-01/XG-02/XG-04 yang relevan. Playbook ini sendiri bukan written unfreeze dan bukan production GO.
+
 **Untuk dicetak dan diisi dengan pena.** Dokumen ini memandu owner non-teknis untuk:
 
-1. memutuskan enam hal D1–D6 dari `docs/ops/owner-decision-packet-2026-12.md`,
+1. mengisi canonical owner worksheet XG-01..XG-28 di `docs/reviews/owner-packet-r4-2026-12.md`,
 2. menyiapkan USB dan kunci dengan aman,
 3. berlatih mematikan/menghidupkan perangkat,
-4. memilih jalur evidence/risiko D2 terlebih dahulu, lalu menurunkan jadwal window dari keputusan tertulis itu, dan
+4. tidak menjadwalkan window apa pun sebelum evidence rehearsal dan gate XG-18/XG-27/XG-28 diputus tertulis, dan
 5. mengawasi pekerjaan pada hari-H.
 
 Dokumen ini **bukan** pengganti `docs/ops/exact-money-production-migration-runbook.md` dan **bukan** otorisasi otomatis.
@@ -21,7 +23,7 @@ Bagian yang menyentuh database pada desain pengganti tetap dikerjakan operator t
 - menjadi saksi, dan
 - menghentikan window bila syarat tidak terpenuhi.
 
-Dokumen pendamping `docs/runbooks/owner-migration-automation.md` menjelaskan empat script otomasi owner. Playbook ini membangun di atasnya, bukan menduplikasinya. Fokus playbook ini adalah keputusan D1–D6, custody fisik, template signature, penjadwalan, dan urutan pengawasan hari-H.
+Dokumen pendamping `docs/runbooks/owner-migration-automation.md` menjelaskan empat script otomasi owner. Playbook ini membangun di atasnya, bukan menduplikasinya. Fokus playbook ini sekarang adalah mengarahkan owner ke worksheet R4, custody fisik, template signature legacy non-canonical, penjadwalan, dan urutan pengawasan hari-H.
 
 ## Kamus singkat
 
@@ -50,11 +52,12 @@ Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sam
 
 ## 0. Aturan emas
 
-- [ ] Jangan mulai bila salah satu keputusan D1–D6 belum ditandatangani.
+- [ ] Jangan mulai bila gate XG-01..XG-28 yang relevan belum diisi pada worksheet R4; jangan memakai template D1–D6 lama sebagai pengganti ratification R4.
 - [ ] Jangan menulis private key, seed phrase, passphrase, password, device secret, foto key, atau isi file key di dokumen ini, chat, screenshot, atau artifact.
 - [ ] Jangan copy database `.sqlite` plaintext ke USB sebagai “jalan pintas”.
 - [ ] Jangan mengedit artifact, report, evidence JSON, audit anchor, atau database secara manual.
 - [ ] Jangan menjalankan evidence/migration CLI pada database produksi hanya untuk “mencoba”; evidence menulis audit/artifact dan migration memang bermutasi.
+- [ ] Jangan melakukan implementation atau meminta agent mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json` sebelum written unfreeze exact per lane ada; playbook ini bukan unfreeze.
 - [ ] Jangan menjalankan window saat toko masih menerima transaksi.
 - [ ] Satu kegagalan berarti **STOP**. Jangan improvisasi; simpan bukti dan eskalasi ke teknisi/maintainer.
 

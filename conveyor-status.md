@@ -506,3 +506,20 @@ Sesuai `playbook-t3-orchestration.md` (dibaca dari `C:/Users/patri/Projects/offi
 | owner surface remediation R1 | `8b4c8800` |
 
 Watcher tidak boleh modify/commit/push/merge/interrupt dan tidak boleh menjawab owner question sendiri.
+
+---
+
+## 2026-12-18T13:54:56Z — independent review WS-01 round-3 terintegrasi sebagai NEEDS-CHANGES evidence
+
+Merge/review commit sementara HEAD: `a79f389` (merge `x/review-ws01-round3-independent`, artifact `docs/reviews/ws01-streaming-round3-independent-review-2026-12.md`).
+
+Gate:
+
+- exact scope: satu file review baru saja;
+- freeze implementation surface: 0;
+- `git diff --check`: bersih;
+- post-merge `npm run verify`: **PASS 1941/1941**, duration 82.1s.
+
+Verdict review: **NEEDS-CHANGES**. B1 exact-existing dinyatakan tertutup contract-level, tetapi blocker baru valid pada quantity model: discovery/eligibility masih memakai `qty_scaled IS NULL` sebagai missing quantity evidence padahal itu pre-migration normal. Parent validation setuju. Correction round-4 telah dikirim ke thread WS-01 original `mcp:34d4ba9d-6980-4068-90d3-8ac8faa0146b` untuk melanjutkan `x/plan-ws01-streaming-contract`; watcher pengganti `33f45e10` aktif.
+
+Required round-4 direction: effective exact quantity = existing `qty_scaled` atau baseline deterministic conversion legacy `qty`; discovery tidak boleh memfilter null-exact rows dengan `qty_scaled IS NOT NULL`; quantity unconvertible barulah outside-lane/missing evidence.

@@ -1573,7 +1573,7 @@ First-write lifecycle decision R5: satu schema `exact-federation-first-write-pro
 | `activation-rehearsal-proof` | payload `environment` non-production (fixture/rehearsal); `installationId`/`databaseInstanceId` rehearsal/disposable target; `snapshotOrIncarnationRef` mereferensikan rehearsal copy/snapshot, tidak pernah production incarnation | activation barrier rehearsal/fixture sebelum production activation | production first-write, production closure, XG `production-verified` |
 | `production-first-write` | payload `environment=production`; actual production `installationId`/`databaseInstanceId`; `snapshotOrIncarnationRef` production incarnation exact plus migration input/report/activation chain digest binding | actual first exact runtime write/no-reuse/closure evidence | activation rehearsal precondition |
 
-Field `proofPhase` wajib; absent atau unknown value fail-closed. Kedua phase memakai proof ordinal/highwater/commit-group/negative-test shape yang sama, tetapi binding target berbeda exact. Ini menghindari parallel schema tanpa menyamakan evidence. Activation evidence boleh hash-bind hanya `activation-rehearsal-proof`; closure/production evidence wajib hash-bind `production-first-write` yang terjadi pada incarnation production actual. Tidak ada auto-promotion.
+Field `proofPhase` wajib; absent atau unknown value fail-closed. Kedua phase memakai proof ordinal/highwater/commit-group/negative-test shape yang sama, tetapi binding target berbeda exact. Ini menghindari parallel schema tanpa menyamakan evidence. Activation evidence untuk barrier pre-production hash-bind `activation-rehearsal-proof` (bukan production-first-write); closure/production evidence wajib hash-bind `production-first-write` yang terjadi pada incarnation production actual. Matrix exact ada di section 2.5A item 3. Tidak ada auto-promotion.
 
 Authorization note: signature owner pada `exact-federation-migration-authorization.v1` adalah semantic permission evidence. Signature pada generic exact artifact envelope adalah artifact authenticity/custody evidence. Satu tidak menggantikan yang lain; verifier memeriksa keduanya sesuai role.
 
@@ -1583,10 +1583,55 @@ Koreksi R6 atas wire field family XG-22, byte-exact terhadap upstream `docs/ops/
 
 1. **Incarnation reference mapping exact.** Payload common fields upstream memakai `snapshotOrIncarnationRef` (byte-exact, sibling dari `schemaVersion`/`algorithmVersion`/`environment`/`installationId`/`databaseInstanceId`/`createdAtUtcMicros`). Literal `productionIncarnationRef` yang tercetak pada candidate R5 adalah **invensi candidate-local, withdrawn tanpa alias** — pre-ratification tidak ada consumer, jadi tidak ada compatibility translation. Consumer yang menemukan `productionIncarnationRef` pada artifact baru fail-closed sebagai unknown field.
 2. **`proofPhase` placement exact.** `proofPhase` adalah payload root member dari `exact-federation-first-write-proof.v1` canonical payload — sibling dari `schemaVersion`/`environment`/`snapshotOrIncarnationRef`, type closed string enum `activation-rehearsal-proof|production-first-write`, critical: ia berada di dalam canonical payload bytes sehingga tercakup `payloadSha256`; absent/unknown value adalah closed-schema violation fail-closed. Karena belum ada artifact production apa pun (pre-implementation), penambahan payload-critical field ini adalah amendment zero-cost yang tetap memerlukan owner ratification; ia bukan namespaced `extensions` additive dan tidak boleh dipindah ke sana karena extension tidak pernah critical.
-3. **Activation proof reference fields exact.** Payload `exact-federation-activation.v1` yang mereferensikan first-write proof wajib memakai closed object shape `firstWriteProofRef` = tepat `{artifactSchema, contentId, payloadSha256, proofPhase}`: `artifactSchema` byte-equal `exact-federation-first-write-proof.v1`; `contentId` berbentuk `sha256:<64hex>`; `payloadSha256` 64 lowercase hex tanpa prefix; consistency machine hex(`contentId`) == `payloadSha256` modulo prefix; `proofPhase` wajib byte-equal dengan nilai `proofPhase` di dalam payload proof yang direferensikan. Production closure/activation binding ke proof dengan `proofPhase=activation-rehearsal-proof` fail-closed; spoofing phase pada reference atau payload mismatch fail-closed.
+3. **Activation proof reference fields exact.** Payload `exact-federation-activation.v1` yang mereferensikan first-write proof wajib memakai closed object shape `firstWriteProofRef` = tepat `{artifactSchema, contentId, payloadSha256, proofPhase}`: `artifactSchema` byte-equal `exact-federation-first-write-proof.v1`; `contentId` berbentuk `sha256:<64hex>`; `payloadSha256` 64 lowercase hex tanpa prefix; consistency machine hex(`contentId`) == `payloadSha256` modulo prefix; `proofPhase` wajib byte-equal dengan nilai `proofPhase` di dalam payload proof yang direferensikan. Phase discrimination exact menggantikan slash wording:
+
+| consumer/binding | required `proofPhase` | wrong-phase result |
+|---|---|---|
+| `exact-federation-activation.v1` pre-production activation barrier | `activation-rehearsal-proof` | fail-closed |
+| production closure/production-first-write evidence | `production-first-write` | fail-closed |
+| any attempt to satisfy production closure with rehearsal proof | never valid | fail-closed |
+
+Activation evidence **wajib** hash-bind `activation-rehearsal-proof` untuk barrier pre-production (sesuai upstream rehearsal-before-activation); closure/production evidence **wajib** hash-bind `production-first-write` pada incarnation production actual. Spoofing phase pada reference atau payload mismatch fail-closed.
 4. **`evidenceClass` tidak berlaku untuk family XG-22.** Exact federation artifacts tidak memakai generic registry envelope section 1.2 dan tidak memakai `evidenceClass`; satu-satunya envelope wire adalah `exact-federation-artifact-envelope.v1` dengan payload canonical `report-federation-canonical-json-sha256-v1`. Referensi `evidenceClass` yang sebelumnya tercetak pada tabel `proofPhase` R5 withdrawn; environment/phase discrimination sepenuhnya dibawa payload fields upstream plus `proofPhase`.
 5. **Trust/custody references = opaque digest references.** Referensi trust/custody evidence di dalam `exact-federation-migration-input.v1` adalah opaque: bentuk exact `{artifactSchema label, contentId sha256:<hex>}` yang divalidasi well-formedness dan presence-nya sesuai required-ref list upstream, **tanpa** schema validation terhadap artifact custody. Validasi schema XG-25 adalah gate terpisah milik custody lane dan bukan dependency exactness row XG-22. Inilah alasan family `xg22-exact-federation` dapat `contract-exact-candidate` sementara `xg25-signing-trust-custody` tetap conditional-deferred: tidak ada transitive schema dependency. Cryptographic trust-chain verification runtime (`archive-cutoff-trust-bundle.v1`) tetap wajib oleh upstream XG-22 sendiri dan orthogonal terhadap artifact-identity exactness registry ini.
-6. **Golden vectors XG-22** (implementation lane wajib mereproduksi): positive XV-P1 payload exact ASCII berikut length **226** bytes dengan `payloadSha256` **1b6d0d62625439e9049e2d7654f27415ab9525a0104fce6255ea04cfc2859fc4** — envelope valid menyatakan `payloadBytes` decimal string `"226"` dan `payloadSha256` identical; negative exact: XV-N1 payload embedded/inline/base64 dalam envelope; XV-N2 `payloadBytes` mismatch satu byte; XV-N3 wrapper/container digest substituted untuk `payloadSha256`; XV-N4 `proofPhase` absent/unknown; XV-N5 `activation-rehearsal-proof` dipakai memenuhi production closure binding; XV-N6 `productionIncarnationRef` legacy literal present; XV-N7 `contentId`/`payloadSha256` hex inconsistent pada `firstWriteProofRef`; XV-N8 canonicalization domain boundary dipakai untuk payload federation.
+6. **Golden vectors XG-22** — exact, recomputable.
+
+**XV-P1 positive base artifact.** Payload exact ASCII bytes (226 bytes, tidak ada trailing newline, string JSON tunggal persis seperti tercetak):
+
+```text
+{"environment":"rehearsal","proofPhase":"activation-rehearsal-proof","schemaVersion":"exact-federation-first-write-proof.v1","snapshotOrIncarnationRef":"sha256:1111111111111111111111111111111111111111111111111111111111111111"}
+```
+
+Canonical interpretation: byte sequence persis isi fenced block di atas dikurangi newline framing fence; sha256 atas bytes itu wajib `1b6d0d62625439e9049e2d7654f27415ab9525a0104fce6255ea04cfc2859fc4`; decimal byte count `"226"`. Envelope positive object yang valid untuk payload ini (field values exact; canonical serialization envelope mengikuti upstream `report-federation-canonical-json-sha256-v1` — vector ini meminimumkan relasi byte-count/digest/phase, bukan canonicalization envelope):
+
+```json
+{
+  "artifactRole": "first-write-proof",
+  "artifactSchema": "exact-federation-first-write-proof.v1",
+  "artifactVersion": "1",
+  "artifactContentId": "sha256:1b6d0d62625439e9049e2d7654f27415ab9525a0104fce6255ea04cfc2859fc4",
+  "payloadBytes": "226",
+  "payloadSha256": "1b6d0d62625439e9049e2d7654f27415ab9525a0104fce6255ea04cfc2859fc4",
+  "canonicalization": "report-federation-canonical-json-sha256-v1"
+}
+```
+
+Consistency machine yang diuji vector: hex digest pada `artifactContentId` byte-equal `payloadSha256` modulo prefix `sha256:`; `payloadBytes` decimal string byte-equal panjang bytes payload; payload JSON parse menghasilkan object dengan `proofPhase:"activation-rehearsal-proof"` byte-exact.
+
+**XV-N1..N8 exact mutation rules atas base XV-P1** (masing-masing cukup untuk reject):
+
+| id | mutation exact atas base | rejection rule |
+|---|---|---|
+| XV-N1 | payload bytes dimasukkan embedded/inline/base64 sebagai member envelope | representation invalid — envelope adalah detached metadata |
+| XV-N2 | `payloadBytes` diubah `"225"` atau `"227"` | byte-count mismatch |
+| XV-N3 | `payloadSha256` diganti digest wrapper/container atau hex lain | digest mismatch atas payload bytes |
+| XV-N4 | member `proofPhase` dihapus dari payload atau diganti `"production"` | closed-schema violation / unknown enum |
+| XV-N5 | envelope+payload XV-P1 (rehearsal phase) dipakai memenuhi production closure binding | phase mismatch per matrix item 3 |
+| XV-N6 | payload memakai member `productionIncarnationRef` menggantikan `snapshotOrIncarnationRef` | withdrawn literal — unknown field |
+| XV-N7 | `artifactContentId` hex berbeda dari `payloadSha256` modulo prefix | consistency violation |
+| XV-N8 | payload di-canonicalize/digest memakai boundary canonicalization alih-alih `report-federation-canonical-json-sha256-v1` | canonicalization-domain confusion |
+
+Consumer implementation yang tidak reject satu pun mutation invalid.
 
 ### 2.6 Signing/trust custody artifacts XG-25
 

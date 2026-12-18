@@ -436,13 +436,13 @@ PCG tidak lagi berdiri sebagai decision authority independen. Setiap binding ber
 | `PCG-G0-11` | AI/chat/cloud/repository data-handling acknowledgement | governance floor non-optional; owner acknowledgement saja, bukan license membolehkan raw data |
 | `PCG-G0-12` | deviasi dari default dokumen | `AMENDMENT_REQUIRED`; harus exact, risk-bound, expiry-bound, dan tidak boleh melemahkan XG/governance floor |
 
-Tidak ada retention/destruction/copy count yang sah tanpa `canonicalDecisionRef` dan `canonicalDecisionDigestSha256` pada form. Bila refs absent/mismatch, copy operation STOP fail-closed.
+Tidak ada retention/destruction/copy count yang sah tanpa semua row applicable valid pada per-binding canonical decision matrix Form PCG-00-A. Bila parent ref/digest absent/mismatch, copy operation STOP fail-closed.
 
 ## 15. WS-00 exit gate
 
 WS-00 hanya dapat dianggap selesai untuk membuka WS-04 copy access bila:
 
-- form owner sign-off lengkap dan ditandatangani sebelum copy pertama, dengan `canonicalDecisionRef`/`canonicalDecisionDigestSha256` valid untuk semua binding yang memerlukan XG/amendment;
+- form owner sign-off lengkap dan ditandatangani sebelum copy pertama, dengan semua row applicable pada per-binding canonical decision matrix valid untuk binding yang memerlukan XG/amendment;
 - daftar orang/device/media/root/retention/witness/incident contact terisi;
 - protected backup path resmi dipahami dan tidak ada rencana plaintext transport;
 - copy inventory, hash manifest, access log, destruction form, dan orphan reconciliation form siap dipakai;
@@ -542,7 +542,7 @@ Pernyataan owner — semua harus dicentang atau dijelaskan sebagai deviasi:
 | `copyId` |  |
 | `copyType` |  |
 | `ownerDecisionRef` |  |
-| `canonicalDecisionRef` / `canonicalDecisionDigestSha256` |  |
+| `authorizingFormRef` |  |
 | `createdAtUtc` / `createdBy` |  |
 | `sourceBackupId` / `sourceArtifactHash` |  |
 | `contentScope` |  |
@@ -561,7 +561,7 @@ Pernyataan owner — semua harus dicentang atau dijelaskan sebagai deviasi:
 |---|---|
 | `destructionId` / `copyId` |  |
 | `approvedBy` / `ownerDecisionRef` |  |
-| `canonicalDecisionRef` / `canonicalDecisionDigestSha256` |  |
+| `authorizingFormRef` |  |
 | `beforeSha256` / `beforeByteSize` |  |
 | `method` |  |
 | `executedBy` / `witnessedBy` |  |
@@ -569,6 +569,8 @@ Pernyataan owner — semua harus dicentang atau dijelaskan sebagai deviasi:
 | `residualScanSummary` |  |
 | `exceptions` |  |
 | Owner closure signature |  |
+
+`authorizingFormRef` pada Form PCG-00-B/C menunjuk exact satu instance Form PCG-00-A yang sudah ditandatangani. Field itu bukan parent XG/amendment decision digest dan tidak boleh menggantikan per-binding canonical decision matrix; matrix pada instance Form PCG-00-A tetap satu-satunya representation parent binding.
 
 ## 17. Grounding pada runbook existing
 

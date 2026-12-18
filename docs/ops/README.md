@@ -24,7 +24,7 @@ Gunakan tabel ini untuk menjawab: **form mana yang sah untuk keputusan X hari in
 | `docs/ops/owner-decision-packet-2026-12.md` | `LIVE-CANONICAL-EXPLAINER` | penjelasan/routing; tidak ditandatangani sebagai decision log |
 | `docs/ops/owner-decision-worksheet-2026-12.md` | `VOID-FOR-MIGRATION` + `LIVE-OPERATIONAL-NONMIGRATION` terbatas | hanya residue `OPR-D4-WHATSAPP`, `OPR-D5-POS-DRAFT`, `OPR-D6-USB-ROUTINE`; migration OP-D1..OP-D6 non-executable |
 | `docs/ops/owner-execution-playbook.md` | `LIVE-OPERATIONAL-NONMIGRATION` + `SUPERSEDED` untuk migration monolitik | custody/drill/operational guidance; annex migration VOID |
-| `docs/ops/production-copy-governance-2026-12.md` | `LIVE-OPERATIONAL-SUBORDINATE` | PCG operational forms hanya dengan canonicalDecisionRef/digest XG/amendment valid; bukan policy authority independen |
+| `docs/ops/production-copy-governance-2026-12.md` | `LIVE-OPERATIONAL-SUBORDINATE` | PCG operational forms hanya dengan per-binding parent decision digest matrix valid; bukan policy authority independen |
 | `docs/ops/backup-operations-runbook.md` | `LIVE-OPERATIONAL-NONMIGRATION` | backup/verify/USB/restore drill harian; bukan migration approval |
 | `docs/ops/exact-money-production-migration-runbook.md` | `HISTORICAL-EVIDENCE` + `SUPERSEDED` untuk production monolitik | audit/desain pengganti saja; tidak executable untuk production |
 | `docs/ops/migration-window-minute-by-minute.md` | `SUPERSEDED` + `HISTORICAL-EVIDENCE` | template historis; tidak executable untuk window nyata |

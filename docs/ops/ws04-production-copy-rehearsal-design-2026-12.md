@@ -23,6 +23,10 @@ Dokumen ini adalah end-to-end rehearsal contract untuk WS-04 pada copy produksi 
 
 Bila dokumen ini tampak bertentangan dengan authority di atas, rehearsal STOP dan konflik diselesaikan lewat amendment versioned. Lane prompt WS-04 adalah dispatch instruction, bukan semantic authority kedua. Bila suatu semantics masih open menurut adversarial register dan belum ada amendment/owner-frozen binding, WS-04 **tidak** mengisinya sendiri: phase terkait menghasilkan `evidence-incomplete`/`BLOCKED`, bukan interpretasi agent.
 
+Kontrak canonical revisi ini adalah path `docs/ops/ws04-production-copy-rehearsal-design-2026-12.md`. Tidak ada file non-`design` bernama `ws04-production-copy-rehearsal-2026-12.md` yang menjadi authority; referensi dispatch/owner packet ke path lain adalah provenance defect dan harus STOP sampai amendment versioned. Status dibedakan machine-exact menjadi tiga state yang tidak boleh dilompat: (1) `contract-corrected-docs-only`, (2) `implementation/artifact-dependencies-closed`, dan (3) `rehearsal-executed`. Amendemen dokumen ini maksimum membuktikan state pertama; ia tidak membuktikan dua state berikutnya.
+
+Status operasional saat ini tetap **NOT_DISPATCHABLE** sebagai readiness rehearsal sampai seluruh hard dependency pada §4 dan §5.4 tertutup. Tidak ada bagian dokumen ini yang menyatakan READY, implementation-complete, rehearsal pass, XG-27 pass, atau XG-28 GO.
+
 Batas keras:
 
 - Tidak ada bagian dokumen ini yang membuka implementation freeze.
@@ -109,6 +113,17 @@ startedAtUtc/completedAtUtc, actors, witness refs
 
 WS-04 normal adalah `environment=rehearsal`, `dataClass=production-copy`, `artifactPurpose=rehearsal-evidence`. Ia tidak pernah menjadi `production-evidence`.
 
+`dataClass` tidak boleh diperluas prose-only. Revisi ini memakai literal legal di atas tanpa varian baru. Peran copy dan overlay mutasi dibawa field terpisah:
+
+| Field | Nilai legal exact | Makna |
+|---|---|---|
+| `copyRole` | `pristine` / `controlled-clone` | pristine adalah copy intake yang tidak pernah menerima controlled write; controlled-clone adalah clone terinventory turunan pristine untuk mutation/contention drills |
+| `mutationOverlay` | `none` / `controlled-diagnostic` | apakah state memuat controlled writes diagnostik di atas copy produksi |
+| `trackClass` | `pure-copy-correctness-scale` / `controlled-churn-diagnostic` | execution track dalam satu run manifest |
+| `admissibilityClass` | `owner-threshold-input` / `lower-bound-only` / `diagnostic-only` | apakah measurement boleh mengisi measured value owner threshold |
+
+Kombinasi legal dalam revisi ini hanya: (a) `copyRole=pristine`, `mutationOverlay=none`, `trackClass=pure-copy-correctness-scale`; atau (b) `copyRole=controlled-clone`, `mutationOverlay=controlled-diagnostic`, `trackClass=controlled-churn-diagnostic`. Controlled-clone tetap `dataClass=production-copy` karena basis data berasal dari copy produksi, tetapi seluruh measurement-nya default `diagnostic-only`, bukan pure measurement dan bukan lower-bound sterile; lower-bound sterile hanya berasal dari pristine track. Literal lama `production-copy-pure` dan `controlled-write-diagnostic` tidak legal dan harus ditolak validator sebagai unknown enum/alias.
+
 ### 2.2 Temporal dan artifact canon
 
 Semua dokumen/artifact WS-04 memakai canon cross-design:
@@ -131,6 +146,10 @@ Setiap artifact, measurement row, failure row, dan owner packet addendum wajib m
 environment=<fixture|rehearsal|production>
 dataClass=<synthetic|production-copy|production-live>
 artifactPurpose=<contract-fixture|readiness-evidence|rehearsal-evidence|production-evidence|diagnostic>
+copyRole=<pristine|controlled-clone> dan mutationOverlay=<none|controlled-diagnostic> untuk copy-derived artifacts/measurements
+trackClass=<pure-copy-correctness-scale|controlled-churn-diagnostic> dan trackId untuk lifecycle/copy measurements
+admissibilityClass=<owner-threshold-input|lower-bound-only|diagnostic-only> untuk measurement rows
+contentionProfileId/version/digest untuk rows under controlled contention
 runId/candidateId/copyId/snapshotId bila applicable
 ```
 
@@ -139,12 +158,12 @@ Substitution matrix mengikat:
 | Evidence tersedia | Boleh membuktikan | Tidak boleh membuktikan |
 |---|---|---|
 | fixture/synthetic | contract executable, negative tests, implementation regression | XG-27 production-copy rehearsal, production feasibility |
-| rehearsal production-copy | WS-04 rehearsal evidence, readiness/capability evidence, measured inputs untuk owner threshold | production evidence aktual, production GO, XG-28 |
+| rehearsal production-copy | WS-04 rehearsal evidence, readiness/capability evidence, measured inputs sesuai `admissibilityClass` exact | production evidence aktual, production GO, XG-28, owner-threshold numerics dari controlled diagnostic tanpa amendment |
 | production-live post-copy artifact | production evidence gate sebelum operational cutover/closure | tidak meniadakan kebutuhan WS-04 rehearsal sebelumnya |
 
 Artifact dengan environment salah, tag hilang, tag ambiguous, atau rehearsal-as-production harus fail-closed. Signature rehearsal memakai trust/key epoch rehearsal yang jelas terpisah dari production signing custody. Production signing key tidak boleh dipakai untuk rehearsal.
 
-Controlled post-genesis/first-write drill dapat membuat clone turunan yang berisi production-copy rows plus synthetic/controlled writes. Clone itu bukan input production-copy murni dan tidak boleh dipakai untuk scale/copy measurement atau claim pure production-copy. Artifact drill wajib memakai `environment=rehearsal`, `artifactPurpose=diagnostic` atau `readiness-evidence` sesuai fungsi, serta provenance refs yang memisahkan controlled writes dari rows copy. Controlled writes tidak pernah menjadi `production-evidence`.
+Controlled post-genesis/first-write/mutation/contention drill dapat membuat clone turunan yang berisi production-copy rows plus synthetic/controlled writes. Clone itu bukan input production-copy murni dan tidak boleh dipakai untuk scale/copy measurement yang admissible sebagai owner-threshold input atau claim pure production-copy. Artifact drill wajib memakai `environment=rehearsal`, `dataClass=production-copy`, `copyRole=controlled-clone`, `mutationOverlay=controlled-diagnostic`, `artifactPurpose=diagnostic` atau `readiness-evidence` sesuai fungsi, serta provenance refs yang memisahkan controlled writes dari rows copy. Controlled writes tidak pernah menjadi `production-evidence`.
 
 ## 4. Preconditions sebelum copy pertama
 
@@ -163,6 +182,8 @@ WS-04 hanya boleh mulai bila semua precondition berikut terpenuhi; absence bukan
 11. Migration mode explicit dan owner-approved menurut EM7+ scale contract §7.1. **Revisi WS-04 ini hanya mencakup mode `copyforward_archive_cutoff`.** Mode `full_migration_fallback` mempunyai shape evidence/artifact/invariant berbeda (tidak ada boundary/baseline/complement; full-coverage invariant) dan **belum** dicakup kontrak ini: ia memerlukan amendment WS-04 versioned sebelum rehearsal fallback boleh dijalankan. Ini bukan pemilihan mode oleh lane; owner tetap memilih mode, tetapi bila owner memilih fallback, rehearsal STOP sampai amendment ada. Tidak ada mode campuran dalam keadaan apa pun.
 12. Amendment state untuk open adversarial findings yang menyentuh evidence WS-04 ditutup sebelum phase terkait, minimal lewat salah satu: (a) authoritative amendment versioned, atau (b) owner-frozen binding artifact yang explicit. Register minimum: `P0` objective construction/baseline economics-vs-knowledge (ADV-01); temporal wire dictionary exact `E0/P0/B0` (ADV-04); artifact registry spelling/schema-id canonical termasuk `.jsonl` suffix semantics (ADV-05/06); `BASELINE_EFFECT` late-backdated exactly-once semantics (ADV-07); complement proof level per table/report family (ADV-09); EM6 boundary-awareness model atau downstream verifier bernama (ADV-11); WS-01 cost reconstruction proof interface ke baseline (ADV-12); `_cf_session` schema exact plus pre-drop faithful-export control-plane digest (ADV-13/14); date-only non-midnight partition semantics (ADV-16); constraint-proof artifact untuk route classification (ADV-17); ordering families economic/knowledge/physical dan canonical movement ordinal derivation (ADV-19). Bila binding absent, phase terkait `BLOCKED`/`evidence-incomplete`; agent tidak berimprovisasi.
 13. Tidak ada plaintext orphan/unexplained copy lama yang belum owner-closed.
+14. Expected production inventory/shape reference yang owner/WS-00 tandatangani dan content-bound harus tersedia sebelum copy dibuka; absence membuat R1 `BLOCKED`. Scale-evidence binding untuk owner packet juga diverifikasi sebagai input frozen atau exact failure plan: refs content-bound untuk measurement 100k/250k/500k/1M pada mode relevan menurut EM7+ §8.2, atau machine-readable environmental failure rows sesuai EM7+ §8.5. Absence scale refs tidak menghentikan R1 restore teknis, tetapi membuat owner packet/measurement coverage `evidence-incomplete` dan tidak boleh diratakan sebagai deviation `none`.
+15. Machine schema/registry dependency pada §5.4 diverifikasi. Bila canonical artifact registry/schema/golden vector yang menjadi precondition belum ada, WS-04 tetap NOT_DISPATCHABLE sebagai machine-verifiable readiness rehearsal; jangan membuat schema lokal diam-diam sebagai substitute authority.
 
 ## 5. Artifact evidence model
 
@@ -174,7 +195,19 @@ WS-04 hanya boleh mulai bila semua precondition berikut terpenuhi; absence bukan
 schemaVersion="ws04-rehearsal-run-manifest.v1"
 runId, rehearsalId, candidateId, copyId, environment, dataClass, artifactPurpose
 migrationMode  // exact enum EM7+ §7.1; revisi ini hanya "copyforward_archive_cutoff"
-copyTopology { pristineCopyRef, controlledCloneRefs[], mutationWindowRefs[] }
+copyTopology {
+  tracks[] {
+    trackId, trackClass, copyId, copyRole, mutationOverlay,
+    S_pre { copyId, contentDigest, snapshotRef },
+    S_final { copyId, contentDigest, snapshotRef },
+    derivedFromCopyId?, cloneBaseDigest?, preMutationEqualityProofRef?,
+    mutationWindowStartUtc?, mutationWindowEndUtc?, controlledWriteLedgerRef?,
+    lifecycleClaimRef
+  }
+}
+productionShapeAdmissionRef, deterministicReplayProofRef, killResumeFailureMatrixRef,
+contentionProfileRefs[], scaleEvidenceRefs[], reportQueryMatrixRef,
+rollbackRestoreOracleRef
 createdAtUtc, completedAtUtc?, actors[], witnessRefs[]
 candidate { gitCommit, lockfileDigest, runtimeVersions, commandLines[],
             configDigests[], implementationArtifactDigests[] }
@@ -208,6 +241,12 @@ custodyClosureRef, destructionEvidenceRefs[], ownerPacketAddendumRef?
 | projection artifact/manifest/CAS health evidence | WS-03e | bridge readiness/report input | projection/CAS payload yang memuat production-copy rows adalah T-C controlled artifact; manifest/health metadata yang direduksi T-D |
 | bridge readiness evidence | WS-03e | pre-signing capability analog on rehearsal | T-D metadata |
 | report oracle reconciliation evidence | independent oracle harness | correctness evidence | T-D counts/digests/errors; no raw rows |
+| `ws04-production-shape-admission.v1` | WS-04 admission harness + owner/WS-00 shape reference | copy representativeness admission | T-D aggregate/count/digest; no raw rows |
+| `ws04-deterministic-replay-proof.v1` | WS-04 replay harness + independent verifier | deterministic replay correctness evidence | T-D digests/counts/error classes; no raw rows |
+| `ws04-kill-resume-failure-matrix.v1` | WS-04 fault-injection harness + independent verifier | crash/resume/failure injection evidence | T-D state/digest refs; controlled payload T-C bila ada |
+| `ws04-contention-profile.v1` + contention measurement evidence | WS-04 controlled contention harness | controlled performance diagnostics | T-D metadata; diagnostic-only unless owner amendment |
+| `ws04-report-query-matrix.v1` | owner-approved oracle/query-matrix producer + witness | frozen report comparison input | T-D query refs/digests; no raw rows |
+| `ws04-rollback-restore-oracle.v1` | WS-04 operations harness + independent verifier | rollback/restore/smoke oracle evidence | T-D counts/digests/state refs; controlled payload T-C bila ada |
 | memory/disk/WAL/final-lock measurement register | WS-04 harness | XG-27 numeric evidence | T-D metadata |
 | backup/restore/rollback/smoke evidence | WS-04 operations run | operational drill proof | T-D metadata |
 | copy inventory/hash/access/destruction evidence | WS-00 owner/operator | custody closure | T-D metadata |
@@ -244,6 +283,27 @@ Aturan exact:
 
 Bila artifact implementation memuat raw production rows, ia otomatis T-C/controlled evidence, tidak boleh masuk repo, prompt AI, chat, cloud notes, atau ticket. Versi owner-facing harus direduksi menjadi counts/digests/timings/error classes kecuali owner secara tertulis menyetujui excerpt terbatas dalam custody controlled.
 
+### 5.4 Machine artifact registry dependency — fail-closed, bukan substitute authority
+
+WS-04 membutuhkan canonical machine artifacts, bukan logical prose fields. Artifact minimum yang harus punya registry entry/schema/golden vectors sebelum evidence dinyatakan machine-verifiable:
+
+1. `ws04-rehearsal-run-manifest.v1`;
+2. measurement register WS-04;
+3. failure/quarantine register WS-04;
+4. `ws04-rehearsal-deviation-log.v1`;
+5. `ws04-production-shape-admission.v1`;
+6. `ws04-deterministic-replay-proof.v1`;
+7. `ws04-kill-resume-failure-matrix.v1`;
+8. `ws04-contention-profile.v1` dan contention measurement rows;
+9. `ws04-report-query-matrix.v1`;
+10. `ws04-report-oracle-reconciliation.v1`;
+11. `ws04-rollback-restore-oracle.v1`;
+12. custody closure evidence, destruction evidence, deterministic replay refs, dan owner packet addendum.
+
+Untuk setiap artifact di atas, registry/schema authoritative wajib mendefinisikan exact: canonical JSON atau JSONL envelope; closed-object dan unknown-field rejection; required-versus-nullable fields; ordering/cardinality; content-id formula; digest algorithm; canonical empty-set digest; signature/trust/witness requirement; validation `environment/dataClass/artifactPurpose/copyRole/mutationOverlay`; producer/consumer; retention/redaction class; fail-closed behavior; dependency/invalidation edges; dan golden positive/negative vectors. Deviation/failure cross-reference wajib machine-validated. Acceptance owner tidak pernah mengubah `impactOnEvidence=invalidating` menjadi valid; ia hanya dapat menjadi risk acceptance terpisah sementara evidence tetap incomplete/invalid untuk claim readiness.
+
+Dependency upstream exact yang saat ini tetap blocked dan tidak ditutup dokumen ini: `crossdesign-artifact-registry.v1`/R4 artifact registry; canonical spelling `.jsonl` dan schema-id separation (ADV-05); producer/consumer registry lengkap (ADV-06); `_cf_session` schema plus pre-drop faithful-export/control-plane digest (ADV-13/ADV-14); artifact-CAS rows `absent-pending-amendment`; dan validator/golden-vector corpus cross-design. WS-04 tidak membuat registry shadow lokal. Bila dependency itu absent, statusnya adalah **blocked dependency**: run tidak machine-verifiable, owner packet harus menandai evidence binding incomplete, dan rehearsal readiness tidak boleh didispatch sebagai proof.
+
 ## 6. Phase contract end-to-end
 
 Setiap phase mempunyai completion criteria binary. Status phase hanya `PASS`, `FAIL`, `BLOCKED`, atau `NOT_RUN`; tidak ada `PASS_WITH_NOTE` untuk hard requirement. Failure evidence lama tidak pernah ditimpa.
@@ -276,14 +336,37 @@ Setiap phase mempunyai completion criteria binary. Status phase hanya `PASS`, `F
 2. restore ke plaintext working copy T-B pada root encrypted approved;
 3. verify restore manifest/hash/counts dan absence pending `-wal/-shm` sesuai runbook;
 4. bangun production-shape profile: rows per table, sale/business-date histogram, movement/payment/journal ratios, open tails, attachment bytes/count, key types, malformed/backdated/postdated/exact-boundary candidates, closure inflation estimate;
-5. jalankan scan/plan owner-correction artifact pada copy memakai machinery WS-01/frozen candidate; scan/plan hanya menghasilkan candidate/disposition evidence, bukan heuristic baru. Koreksi tidak ditulis manual ke source copy; owner-approved correction artifact versioned menjadi input frozen untuk downstream correction ingestion sesuai WS-01/EM6;
-6. pilih report query hotspot matrix sebelum melihat hasil oracle; jangan cherry-pick setelah hasil diketahui.
+5. terbitkan dan evaluasi `ws04-production-shape-admission.v1` terhadap expected production inventory/shape reference yang owner/WS-00 tandatangani sebelum copy dibuka;
+6. jalankan scan/plan owner-correction artifact pada copy memakai machinery WS-01/frozen candidate; scan/plan hanya menghasilkan candidate/disposition evidence, bukan heuristic baru. Koreksi tidak ditulis manual ke source copy; owner-approved correction artifact versioned menjadi input frozen untuk downstream correction ingestion sesuai WS-01/EM6;
+7. pilih report query hotspot matrix sebelum melihat hasil oracle; jangan cherry-pick setelah hasil diketahui.
 
-**Output:** restore evidence, copy inventory update, `ws04-production-copy-profile` artifact, owner-correction scan/plan evidence, initial disk/memory baseline.
+**Output:** restore evidence, copy inventory update, `ws04-production-copy-profile` artifact, `ws04-production-shape-admission.v1`, owner-correction scan/plan evidence, initial disk/memory baseline.
 
-**Fail-closed:** protected verify fail, plaintext root invalid, scope external bytes tidak sah, copy inventory/hash mismatch, profile tidak lengkap untuk measurement contract, owner-correction scan tidak dapat menyelesaikan inventory manual-required/unexplained rows, atau correction input tidak owner-bound.
+**Fail-closed:** protected verify fail, plaintext root invalid, scope external bytes tidak sah, copy inventory/hash mismatch, profile tidak lengkap untuk measurement contract, shape-admission reference absent/invalid, admission result `not-proven`, atau admission deviation tanpa disposition/impact tertulis exact. Owner correction scan yang tidak dapat menyelesaikan inventory manual-required/unexplained rows, atau correction input tidak owner-bound, juga fail-closed.
 
 **Measurements:** package bytes, restore wall time, database bytes, external bytes, rows/bytes per table, histogram exact, owner-correction scan/plan duration dan counts per disposition, free disk after restore.
+
+`ws04-production-shape-admission.v1` logical minimum:
+
+```text
+schemaVersion="ws04-production-shape-admission.v1"
+runId, candidateId, copyId, environment, dataClass, artifactPurpose
+expectedProductionShapeRef { artifactRef, contentDigest, ownerOrWs00SignoffRef, frozenAtUtc }
+actualCopyProfileRef { artifactRef, contentDigest }
+dimensions[] {
+  dimensionId, expectedRef, actualRef, comparisonResult, toleranceOrPolicyRef?,
+  evidenceRefs[]
+}
+inventoryCoverage { tablesExpected, tablesPresent, missingTableCount, unexpectedTableCount }
+scaleEnvelope { saleDocumentRows, saleYearsCovered, dailyTransactionMinP50Max,
+                attachmentBytes, attachmentCount, openTailCounts, keyTypeDistribution }
+closureInflationEstimate { methodRef, estimatedMultiplier, evidenceRefs[] }
+overallDisposition   // representative|deviation|not-proven
+deviationRefs[]      // cross-reference wajib ke deviation log bila disposition != representative
+actorRefs[], witnessRefs[], admittedAtUtc
+```
+
+Dimension minimum exact: table inventory coverage, rows per critical table, sale/business-date histogram, movement/payment/journal ratios, open receivable/cash/opname/approval/attachment tails, attachment bytes/count, key type distribution, malformed/backdated/postdated/exact-`E0` boundary shapes, dan closure inflation estimate. Profil saja tidak cukup; setiap dimension harus dibandingkan dengan expected reference yang content-bound. `overallDisposition=representative` adalah satu-satunya hasil yang dapat mendukung readiness measurement claim. `deviation` wajib mempunyai deviation rows; `not-proven` membuat production-copy representativeness evidence incomplete.
 
 ### 6.3 R2 — snapshot/freeze rehearsal
 
@@ -352,7 +435,7 @@ Catatan batas klaim: freeze duration pada rehearsal copy adalah measured input u
 **Required execution:**
 
 1. preflight memory/disk/path/attachment/custody;
-2. execute selection/closure/copy waves pada frozen candidate, termasuk online pre-copy dari `S_pre` dan final closeout yang me-recompute selection actual dari `S_final` sesuai engine contract (bukan simulasi);
+2. execute selection/closure/copy waves pada frozen candidate sesuai track manifest: pure track berjalan quiesced/sterile tanpa controlled mutation, sedangkan controlled track menjalankan online pre-copy dari `S_pre`, controlled mutation window, dan final closeout yang me-recompute selection actual dari `S_final` sesuai engine contract (bukan simulasi);
 3. collect batch counts/digests, partition counts/digests, closure inflation actual, mutable reconcile/retraction evidence, pre-copy versus closeout row/byte split;
 4. run kill/resume/fault-injection matrix pada rehearsal scope yang owner-approved, minimal critical phases selection/closure/copy/reconcile/finalization/attachment/evidence export;
 5. finalize `_cf_session`/control export, drop `_cf_*` cleanup, restore triggers/indexes, final FK/integrity/schema inventory;
@@ -360,16 +443,18 @@ Catatan batas klaim: freeze duration pada rehearsal copy adalah measured input u
 7. perlakukan `SEALED` sebagai artifact pair — shadow target sqlite plus external evidence manifest — bukan sekadar SQLite flag. Setiap post-hash write/checkpoint terhadap target meng-invalidate manifest dan mewajibkan re-verification/reseal sesuai copy-forward authority.
 
 
-**State binding exact (B1):**
+**State binding exact (B1 round-2):**
 
-- `S_pre` = snapshot content-hashed dari pristine production copy sebelum controlled mutation apa pun; ia mengikat online pre-copy.
-- Controlled mutation window = satu-satunya interval di mana controlled-write churn boleh terjadi, dan hanya pada controlled clone terinventory, **tidak pernah** pada pristine copy.
-- `S_final` = frozen snapshot final setelah mutation window ditutup; ia satu-satunya input sah untuk final selection recompute closeout.
-- Typed boundary `H` = vector per-table yang diturunkan dari `S_final`, bukan scalar global.
+Revisi ini memakai dua track eksplisit yang tidak boleh dicampur. Dalam setiap lifecycle claim, `S_pre.copyId` wajib sama dengan `S_final.copyId`; artifact yang menyambungkan pre-copy satu copy ke closeout copy lain invalid.
 
-Copy topology revisi ini: **multiple inventoried copies**. Pristine production copy (`dataClass=production-copy-pure`, custody T-B) tidak pernah menerima controlled write; ia dipakai untuk intake/profile/baseline/pure measurements. Controlled-write clone (`dataClass=controlled-write-diagnostic`, custody T-C) adalah copy terinventory terpisah yang menerima mutable churn drills. Online pre-copy berjalan terhadap state `S_pre`; closeout recompute berjalan terhadap `S_final` pada copy final frozen. Manifest run wajib memuat `copyTopology` refs membedakan keduanya.
+1. **Pure-copy correctness/scale track** — `copyRole=pristine`, `mutationOverlay=none`, custody T-B. Execution path sah: `S_pre(copyId=pristine)` → quiesced/sterile copy-forward/chain execution pada copy yang sama → `S_final(copyId=pristine)`. Karena tidak ada controlled mutation, track ini membuktikan correctness/scale sterile dan measurement lower-bound murni; ia **tidak** membuktikan mutable lifecycle, reconcile/retraction behavior, atau production window under churn.
+2. **Controlled-churn diagnostic track** — `copyRole=controlled-clone`, `mutationOverlay=controlled-diagnostic`, custody T-C. Clone harus diturunkan dari pristine/base dengan `derivedFromCopyId`, `cloneBaseDigest`, dan `preMutationEqualityProofRef` yang membuktikan equality content terhadap pristine base sebelum controlled write pertama. Execution path sah: `S_pre(copyId=clone)` → online pre-copy staging dari state clone itu → controlled mutation window pada clone yang sama → mutation window ditutup/frozen → `S_final(copyId=clone)` → final closeout recompute dari `S_final`. Hanya track ini yang dapat menjadi evidence CF-MUT/lifecycle/first-write/contention diagnostics.
 
-**Final closeout recompute proof:** closeout evidence wajib membuktikan final selection recompute dieksekusi dari `S_final` content hash actual — digest `S_final` terbind ke closeout evidence. Evidence yang hanya simulasi/replay tanpa recompute terhadap `S_final` tidak valid untuk correctness gate.
+Run manifest wajib memuat untuk setiap track: `trackId`, `trackClass`, `copyId`, `copyRole`, `mutationOverlay`, `S_pre.copyId`, `S_pre.contentDigest`, `S_final.copyId`, `S_final.contentDigest`, `derivedFromCopyId` untuk clone, `cloneBaseDigest`, `preMutationEqualityProofRef`, `mutationWindowStartUtc`, `mutationWindowEndUtc`, `controlledWriteLedgerRef`, dan `lifecycleClaimRef`. Controlled write ledger harus enumerate/count/digest semua controlled mutations; tidak ada write “operator ad-hoc” di luar ledger.
+
+Typed boundary `H` = vector per-table yang diturunkan dari `S_final` pada track yang sama, bukan scalar global dan bukan state copy lain.
+
+**Final closeout recompute proof:** closeout evidence wajib membuktikan final selection recompute dieksekusi dari `S_final` content hash actual pada copyId yang sama — digest `S_final` terbind ke closeout evidence. Evidence yang hanya simulasi/replay tanpa recompute terhadap `S_final` tidak valid untuk correctness gate. Controlled-churn closeout tidak boleh disebut proof pure production-copy measurement; owner packet harus menyatakan sterile pure measurement sebagai lower-bound/non-representative untuk production window kecuali ada contention evidence yang admissible menurut §8.1A.
 
 **Controlled mutable-churn matrix minimum (positive drills):** seluruh enam forms final-closeout `CF-MUT-1` §21.3 wajib dilatih pada controlled clone:
 
@@ -384,9 +469,30 @@ Copy topology revisi ini: **multiple inventoried copies**. Pristine production c
 
 Negative drills wajib: immutable-field drift (mutation pada kolom non-`mutableColumns` → expect `SOURCE_BINDING_MISMATCH`/`IMMUTABLE_FIELD_DRIFT` fail-closed, engine tidak overwrite); illegal state transition (di luar `allowedTransitions` → fail-closed); attachment lifecycle churn dalam window (review/tombstone/quarantine moves legal pada state machine lifecycle attachments).
 
-**Measurement separation:** measurement rows wajib memisahkan pure production-copy measurements (`dataClass=production-copy-pure`) dari controlled-write diagnostics (`dataClass=controlled-write-diagnostic`). Controlled-write diagnostics tidak boleh menjadi input numeric owner threshold; hanya pure measurements yang dapat mengisi measured values template XG-07/XG-18/XG-27.
+**Measurement separation:** measurement rows wajib memisahkan pure-copy measurements (`dataClass=production-copy`, `copyRole=pristine`, `mutationOverlay=none`) dari controlled-churn diagnostics (`dataClass=production-copy`, `copyRole=controlled-clone`, `mutationOverlay=controlled-diagnostic`). Controlled-churn diagnostics default `admissibilityClass=diagnostic-only` dan tidak boleh menjadi input numeric owner threshold; sterile pure measurements dapat mengisi measured values hanya sebagai `lower-bound-only` kecuali kontrak contention §8.1A dipenuhi dan owner amendment admissibility ada.
 
 **External bytes binding:** bila attachment external bytes dalam scope owner, rehearsal wajib terbind explicit ke evidence `CF-ATT-FREEZE-1` §21.7: pre-scan `A` manifest deterministic, copy pass streaming, final scan `B` comparison, dan write-fence/snapshot attestation dengan fence start/end plus zero-window proof (scan `B` selesai sebelum fence dibuka). Attestation tanpa enforcement evidence adalah rehearsal input saja, bukan production proof.
+
+**Kill/resume/failure-injection matrix mandatory (B5):** matrix ini diimpor dari upstream sebagai minimum yang tidak dapat dikurangi owner/operator. Owner dapat menambah windows, tetapi pengurangan/penghapusan row adalah deviation `invalidating` dan membuat evidence incomplete. Artifact `ws04-kill-resume-failure-matrix.v1` wajib mempunyai stable test id per row dan independent verifier result.
+
+Copy-forward minimum dari §11.4:
+
+| test id prefix | exact window/injection | expected proof minimum |
+|---|---|---|
+| `WS04-KR-CF-01` | process kill sebelum selection selesai | resume valid dari selection/checkpoint authority; no duplicate selection state |
+| `WS04-KR-CF-02` | kill selama closure fixpoint | resume valid atau terminal failure sealed; closure tidak divergen/diam-diam restart incompatible |
+| `WS04-KR-CF-03` | kill mid-batch sebelum commit | rollback seluruh batch; no partial target rows eligible |
+| `WS04-KR-CF-04` | kill setelah batch commit sebelum checkpoint mirror workspace | resume dari `_cf_batch` target; tidak scan/copy ulang dari nol; exactly-once digest tetap |
+| `WS04-KR-CF-05` | kill selama derived rebuild | derived state rebuild deterministic dan tidak setengah-eligible |
+| `WS04-KR-CF-06` | kill selama FK/integrity verification | verification diulang exact; no pass by process survival |
+| `WS04-KR-CF-07` | kill sebelum/dalam/sesudah final seal | finalization state machine exact; sealed artifact pair atau `FAILED_CLOSED`/`DISCARD_REQUIRED` |
+| `WS04-KR-CF-08` | repeated resume dua kali berturut-turut | dua resume berturut valid tanpa duplicate rows/digest drift |
+
+Finalization crash windows dari `CF-FIN-REC-1` wajib dilatih terpisah: sebelum `MANIFEST_RENAME_INTENT`; sesudah intent sebelum rename; selama rename/result unknown; sesudah rename sebelum directory fsync; dan sesudah directory fsync sebelum completion. Recovery harus mengikuti no-overwrite/no-delete, unique temp+fsync+atomic rename+fsync directory, journal hash-chain validation, dan probe exact untuk rename uncertainty.
+
+EM7+ §8.4 minimum berlaku untuk setiap stage scan/rebuild yang masuk scope rehearsal: input inventory/artifact validation; mid-scan batch sebelum checkpoint commit; tepat setelah checkpoint commit; mid-shadow-build batch; archive chunk write/compression; setelah chunk fsync sebelum manifest update; archive replay/verification; sebelum final transaction; di dalam final transaction sebelum commit; setelah final commit sebelum response; evidence export/package copy; dan checkpoint/truncate/rename/fsync. Post-commit pre-response recovery wajib dijalankan pada production-shaped run atau exact environmental failure row sesuai EM7+ §8.5.
+
+Failure-injection classes minimum: process kill; simulated power loss/crash consistency; disk full/`ENOSPC`; filesystem rename/fsync failure atau uncertainty; corrupt/truncated/reordered archive chunk; stale artifact; permission failure; WAL checkpoint failure; dan memory pressure bila harness mendukungnya. Bila harness tidak mendukung memory pressure, exact environmental failure row wajib ada; absence bukan pass. Setiap row matrix wajib memuat injection mechanism, exact crash/fault window, expected state machine state (`resume valid`, `final_committed`, terminal failure sealed, abort pre-seal, `FAILED_CLOSED`, `DISCARD_REQUIRED`, atau quarantine), recovery command, verification query/digest, before/after artifact hashes, actor/witness refs, independent verifier identity/result, dan machine-readable mismatch taxonomy.
 
 **Output:** shadow target rehearsal, copy-final evidence set, crash/resume matrix, cleanup evidence, seal/reseal transcript, controlled churn matrix evidence, `S_final` recompute proof, attachment freeze/scan evidence bila in scope.
 
@@ -396,7 +502,7 @@ Negative drills wajib: immutable-field drift (mutation pada kolom non-`mutableCo
 
 ### 6.7 R6 — EM6 streaming dan EM7 chain
 
-**Input:** finalized shadow target/copy evidence, boundary-aware EM6/EM7 candidate, owner-approved migration mode (`copyforward_archive_cutoff` atau `full_migration_fallback`).
+**Input:** finalized shadow target/copy evidence, boundary-aware EM6/EM7 candidate, owner-approved migration mode exact `copyforward_archive_cutoff` untuk revisi ini. Literal/input `full_migration_fallback` tidak legal sebagai input run sampai amendment WS-04 versioned ada.
 
 **Required execution:**
 
@@ -453,6 +559,28 @@ Negative drills wajib: immutable-field drift (mutation pada kolom non-`mutableCo
 5. repeat representative queries cold/warm dan multi-page cursor;
 6. export audit/report evidence atomically and verify sidecars/registry.
 
+**Machine binding exact (B7):**
+
+`ws04-report-query-matrix.v1` logical minimum:
+
+```text
+schemaVersion="ws04-report-query-matrix.v1"
+queryMatrixId, contentDigest, canonicalArtifactRef, witnessRefs[], signatureRef?
+createdAtUtc, frozenBeforeExecutionProofRef, amendmentLogRefs[]
+runId, candidateId, snapshotRefs[], epochBindingRefs[]
+coverage[] { reportFamily, endpointOrSurface, filterClass, partitionClassCoverage[],
+             paginationCoverage, exportCoverage, errorClassCoverage, hotspotRefs[] }
+oracleIndependence {
+  oracleProducerId, oracleImplementationVersion, oracleImplementationDigest,
+  verifierIdentity, moduleBoundaryRefs[], forbiddenSourceOfTruthDeps[],
+  sharedLibraryExceptions[] { packageOrModuleRef, version, digest, riskStatement }
+}
+```
+
+Independence machine-checkable berarti oracle producer/verifier bukan router producer tunggal yang sama, oracle tidak memakai router federated/projection response sebagai source of truth, dan forbidden dependencies dinyatakan exact. Shared exact-money primitives boleh hanya bila versioned/digest-bound, tercatat dalam `sharedLibraryExceptions`, dan risk-nya terlihat di owner packet. Query matrix berubah setelah freeze tanpa amendment versioned/signature/witness baru membuat oracle evidence invalid.
+
+`ws04-report-oracle-reconciliation.v1` wajib memuat: query matrix id+digest, oracle input snapshot refs/digests, oracle implementation version/digest, router/projection implementation version/digest, coverage proof per owner-declared report family/endpoint/filter class, comparison rows exact, mismatch taxonomy machine-readable, negative drill refs, cold/warm/multi-page performance refs, dan independent verifier result. Tidak ada oracle pass bila coverage matrix tidak lengkap untuk scope owner; missing coverage adalah evidence incomplete, bukan deviation `none`.
+
 **Query matrix minimum:**
 
 - temporal: one microsecond before `E0`, exact `E0`, one microsecond after `E0`, `B0`, freeze date, month-end/month-start, multi-year crossing;
@@ -481,6 +609,33 @@ Negative drills wajib: immutable-field drift (mutation pada kolom non-`mutableCo
 7. drill rollback post-cutover restore-only pada controlled clone: simulate first post-cutover write, restore terminal protected backup, verify write tidak merge otomatis dan masuk quarantine/replay procedure;
 8. drill incident checklist untuk copy loss/exposure tanpa memindahkan raw evidence ke uncontrolled surface.
 
+`ws04-rollback-restore-oracle.v1` logical minimum:
+
+```text
+schemaVersion="ws04-rollback-restore-oracle.v1"
+runId, candidateId, copyId, environment, dataClass, artifactPurpose
+preRestoreDigestSetRef, protectedBackupSnapshotRef, postRestoreStateRefs[]
+semanticEqualityProof {
+  schemaMigrationStateDigests[], tableCountDigestSetRef, canonicalRowDigestSubsetRef,
+  reportOracleSubsetRefs[], comparisonResult, mismatchRefs[]
+}
+postCutoverWriteLedger {
+  ledgerRef, writeCount, canonicalDigest, quarantineEntryCount, quarantineDigest,
+  exactlyOnceReconciliationResult, replayEligibilityRefs[], dispositionRefs[]
+}
+rollbackPhases[] { phaseId, startedAtUtc, completedAtUtc, actorRefs[], witnessRefs[],
+                   failureInjectionRefs[], recoveryActionRefs[] }
+smokeSuite {
+  scriptIds[], scriptVersions[], scriptDigests[], criticalTransactionIds[],
+  expectedOutputRefs[], passCount, failCount, machineReadableResultRef,
+  cleanupOrQuarantineRefs[]
+}
+writerReopenCriteria { allowedStates[], forbiddenStates[], ownerOrRunbookAuthorityRef }
+verifierIdentity, verifierResult, evidenceCompleteBoolean
+```
+
+Oracle exact minimum: restore tidak pass hanya karena hash file sama; post-restore semantic equality wajib membandingkan schema/migration state, counts/canonical row digest subset, dan report-oracle subset terhadap protected backup snapshot. Post-cutover writes wajib mempunyai ledger count/digest, entries quarantine exactly-once, replay eligibility/disposition, dan proof scan tidak ada reverse merge otomatis. Smoke harus memakai frozen script ids/versions/digests, critical transactions, expected outputs, machine-readable pass/fail counts, dan cleanup/quarantine behavior. Rollback evidence harus memuat timing phases, actor/witness evidence, failure injection during restore, dan criteria kapan production writer boleh/tidak boleh dibuka kembali. Evidence incomplete bila smoke script tidak frozen, semantic equality proof absent, exactly-once quarantine proof absent, atau reverse-merge scan absent.
+
 **Output:** archive seal/restore evidence, backup/restore verification evidence, smoke evidence, rollback drill evidence, incident checklist evidence.
 
 **Fail-closed:** archive seal/read-only drill fail, archive restore mismatch, backup verify fail, restore mismatch, smoke critical failure, rollback merge otomatis, post-cutover writes hilang tanpa quarantine evidence, restore-only rule dilanggar.
@@ -499,6 +654,12 @@ Negative drills wajib: immutable-field drift (mutation pada kolom non-`mutableCo
 4. produce owner evidence packet yang hanya berisi metadata/redacted evidence;
 5. present numeric evidence template XG-27/XG-28 dengan threshold kosong untuk owner;
 6. record environmental failures exact bila measurement tidak dapat dijalankan.
+
+Selain itu R10 wajib menutup tiga evidence binds berikut sebelum owner packet dinyatakan lengkap:
+
+1. **Deterministic replay proof.** Terbitkan `ws04-deterministic-replay-proof.v1` untuk minimum dua execution atas deterministic stages dari byte-identical frozen input/candidate/config: owner-correction scan/plan, baseline/oracle build, selection/closure plan, copy-forward manifest generation pada controlled repeatable clone atau full copy bila owner-approved, projection build, dan oracle answers. Bandingkan canonical artifact digests, row/count/equation outputs, target semantic digests, dan error classes setelah whitelist exact yang hanya boleh mencakup timestamp, locator/path diagnostic, dan process identity. Semua mismatch adalah correctness failure, bukan measurement noise. Full end-to-end repeat wajib satu kali; bila cost membuat repeat tidak feasible, catat deviation `invalidating` explicit dan owner packet tetap incomplete untuk deterministic replay — acceptance owner tidak mengubahnya menjadi pass.
+2. **Scale reconciliation.** Owner packet wajib memuat `scaleEvidenceRefs[]` content-bound untuk matrix 100k/250k/500k/1M pada mode relevan atau exact environmental failure rows EM7+ §8.5, dipisahkan dari production-copy refs. Packet harus menunjukkan posisi production-copy measurement relatif terhadap scaling curve, variance/repetition yang tersedia, dan bagian yang tetap extrapolation. Tidak ada klaim representativeness dari profil atau satu titik production-copy saja.
+3. **Contention admissibility.** Packet harus memisahkan sterile lower-bound measurements dari controlled contention diagnostics sesuai §8.1A dan menyatakan apakah ada owner amendment yang membuat contention measurement admissible sebagai owner-threshold input. Tanpa amendment, XG-18/freeze-window interpretation tetap lower-bound plus diagnostic evidence, bukan production window proof.
 
 **Output:** consolidated measurement evidence, owner packet addendum, XG-27/XG-28 numeric evidence template.
 
@@ -547,12 +708,36 @@ Bila binary gate gagal, output adalah failure evidence dan owner disposition req
 
 ### 8.1 Prinsip
 
-Setiap measurement row wajib memuat `migrationMode` exact selain environment/dataClass/artifactPurpose; rows tanpa mode tidak valid. Pure production-copy measurements (`dataClass=production-copy-pure`) dipisahkan dari controlled-write diagnostics (`dataClass=controlled-write-diagnostic`); hanya pure measurements yang boleh menjadi measured values input owner threshold.
+Setiap measurement row wajib memuat `migrationMode`, `copyRole`, `mutationOverlay`, `trackClass`, `admissibilityClass`, dan `contentionProfileId` bila applicable selain environment/dataClass/artifactPurpose; rows tanpa mode/role/admissibility tidak valid. Pure-copy measurements (`copyRole=pristine`, `mutationOverlay=none`) dipisahkan dari controlled-churn diagnostics (`copyRole=controlled-clone`, `mutationOverlay=controlled-diagnostic`). Controlled-churn diagnostics default tidak boleh menjadi measured values input owner threshold. Sterile pure measurements hanya `lower-bound-only` untuk production window kecuali admissibility contention diputuskan sesuai §8.1A.
 
 - **Measured evidence** adalah angka aktual dari run: counts, durations, bytes, ratios, memory peaks, WAL, disk, latency, throughput, retry/resume time.
 - **Design input/control** adalah angka yang dipakai implementation/harness untuk menjaga boundedness, misalnya heap budget atau batch caps. Ia bukan production acceptance threshold sampai owner ratifikasi.
 - **Owner threshold** adalah batas acceptable yang hanya owner/program isi setelah evidence. Agent tidak memilih threshold, tidak membulatkan menjadi rekomendasi binding, dan tidak menyamarkan design input sebagai owner acceptance.
 - **Not measured** wajib berisi exact environmental/correctness reason. Tidak ada klaim feasibility dari missing measurement.
+
+### 8.1A Controlled contention dan admissibility measurement
+
+Controlled contention harness berjalan pada controlled-clone terpisah dan harus frozen/versioned sebelum execution. Artifact `ws04-contention-profile.v1` logical minimum:
+
+```text
+schemaVersion="ws04-contention-profile.v1"
+contentionProfileId, version, contentDigest, frozenAtUtc, ownerOrProgramApprovalRef?
+trackId, copyId, copyRole, mutationOverlay
+concurrentReaders, concurrentWriters, writeRateRowsPerSec, readQueryMixRefs[],
+productionRateBasisRefs[], reportQueryPressureRefs[], backupOrCheckpointOverlap, ioPressureProfile,
+operatorDelayInjection, cacheColdWarmPolicy, filesystemCacheBaselineRef,
+safetyBounds { maxWriteRateRowsPerSec, stopConditions[], isolationGuaranteeRefs[] }
+startUtc/endUtc, actorRefs[], witnessRefs[]
+```
+
+Measurement rows under contention wajib memuat `contentionProfileId/version/digest`, `concurrentReaders`, `concurrentWriters`, `writeRateRowsPerSec`, `readQueryMix`, `lockWaitMs`, `checkpointOverlap`, cache/IO baseline refs, dan exact start/stop window. Harness wajib mencakup production-rate write/read mix yang diturunkan dari owner-approved production shape/operations profile dan content-bound dalam `productionRateBasisRefs[]`, concurrent report queries, backup/checkpoint/IO background pressure, dan optional operator-delay injection sepanjang scope owner. Tidak ada controlled writes pada pristine copy.
+
+Admissibility exact:
+
+1. Pure sterile measurements adalah `lower-bound-only` untuk freeze/closeout production window; mereka valid sebagai measurement murni tetapi bukan bukti window operasional.
+2. Controlled contention measurements default `diagnostic-only`; mereka wajib ada untuk mengungkap lock wait/checkpoint overlap/operator sensitivity, tetapi tidak otomatis mengisi owner threshold.
+3. Owner/program dapat mengubah admissibility hanya lewat written amendment versioned sebelum run yang menyatakan measurement family, bounds, dan risk treatment. Amendment setelah melihat hasil tidak retroaktif.
+4. XG-18/freeze-window evidence tidak boleh dianggap complete tanpa minimum satu contention measurement pada controlled-clone atau exact inability/environmental failure classification. Inability adalah evidence incomplete untuk window proof, bukan pass implisit.
 
 ### 8.2 Minimum owner threshold decisions yang hanya owner/program isi
 
@@ -627,6 +812,9 @@ Minimum metric register:
 | WS04-RESTORE-002 | R9 | protected backup restore duration and bytes throughput | duration_ms/bytes_per_sec | ya | ya |
 | WS04-SMOKE-001 | R9 | smoke suite duration and critical pass/fail counts | duration_ms/count | ya | ya untuk operational fit |
 | WS04-RESUME-001 | R5/R6 | kill/resume recovery time per crash point | duration_ms | ya | ya |
+| WS04-CONT-001 | R5/R6 | concurrent readers/writers/write-rate active during controlled contention windows | count/rows_per_sec | ya, diagnostic-only default | tidak default; hanya owner amendment |
+| WS04-CONT-002 | R5/R6 | lock wait and checkpoint overlap observed under controlled contention | duration_ms/count | ya, diagnostic-only default | tidak default; hanya owner amendment |
+| WS04-REPLAY-001 | R10 | deterministic replay pairwise artifact/result digest equality across required stages | count/boolean | ya | tidak owner-negotiable |
 | WS04-CUSTODY-001 | R11 | plaintext/copy retention elapsed time until destruction evidence | duration_ms | ya | ya berdasarkan retention deadline |
 
 ### 8.4 XG-27/XG-28 interpretation
@@ -718,7 +906,15 @@ Lane WS-04 hanya boleh melaporkan `evidence-complete` bila semua benar:
 2. semua binary correctness gates section 7 pass;
 3. semua minimum metric rows section 8.3 memiliki `measured_value` atau exact `not_measured` failure classification;
 4. failure register tidak memiliki unresolved blocker correctness/evidence/governance/security;
-4a. deviation log `ws04-rehearsal-deviation-log.v1` ada (walau zero rows), schema/version benar, tidak ada row `owner-pending` tanpa disposition written, dan tidak ada deviation `invalidating` yang owner-accepted;
+4a. deviation log `ws04-rehearsal-deviation-log.v1` ada (walau zero rows), schema/version benar, machine-validated cross-references pass, tidak ada row `owner-pending` tanpa disposition written, dan tidak ada deviation `invalidating` yang owner-accepted;
+4b. copy topology valid: setiap lifecycle claim mempunyai `S_pre.copyId == S_final.copyId`; pure dan controlled-churn tracks tidak dicampur; controlled-clone derivation/equality proof dan controlled write ledger lengkap;
+4c. production-shape admission `representative` atau semua deviations ditulis dengan impact exact; scale-evidence reconciliation 100k/250k/500k/1M atau exact environmental failure refs ada;
+4d. deterministic replay proof pass untuk required stages dan full end-to-end repeat, atau run tetap incomplete karena invalidating deviation;
+4e. kill/resume/failure-injection matrix upstream mandatory lengkap dengan independent verifier results;
+4f. contention measurement minimum atau exact inability failure ada, dan admissibility owner-threshold dinyatakan exact;
+4g. report query matrix/oracle independence/coverage proof machine-bound lengkap;
+4h. rollback/restore/smoke oracle semantic equality, quarantine exactly-once, frozen smoke, dan reverse-merge scan proof lengkap;
+4i. machine artifact registry/schema/golden-vector dependencies pada §5.4 closed; bila tidak, evidence hanya prose-coordinated dan tetap incomplete sebagai machine-verifiable readiness proof;
 5. owner numeric evidence template lengkap dengan owner threshold/verdict kosong;
 6. custody closure/destruction/residual scan evidence lengkap atau owner-approved active custody state documented;
 7. final run manifest digest terbuat setelah semua artifact refs tervalidasi;
@@ -738,7 +934,9 @@ Dokumen ini tidak menutup dan tidak boleh dipakai untuk menutup:
 6. signing key custody/production trust acceptance;
 7. production evidence aktual post-copy/pre-cutover;
 8. runbook WS-05 final;
-9. authoritative amendments/owner-frozen bindings untuk open findings adversarial `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` (ADV-01..ADV-19) yang menyentuh semantics artifact, temporal, ordering, bridge schema, EM6 boundary-awareness, dan control-plane faithfulness. Register precondition §4 item 12 adalah daftar minimum, bukan closure.
+9. authoritative amendments/owner-frozen bindings untuk open findings adversarial `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` (ADV-01..ADV-19) yang menyentuh semantics artifact, temporal, ordering, bridge schema, EM6 boundary-awareness, dan control-plane faithfulness. Register precondition §4 item 12 adalah daftar minimum, bukan closure;
+10. `crossdesign-artifact-registry.v1`, machine schemas, validator implementations, dan golden-vector corpus untuk artifact WS-04 pada §5.4. Dokumen ini sengaja menandai dependency itu blocked; ia tidak mendeklarasikan machine-verifiable readiness hanya dari prose contract;
+11. executable contention/fault-injection/deterministic-replay/rollback-oracle harnesses dan frozen smoke scripts. Contract round-2 mendefinisikan requirement exact, tetapi harness implementation belum dibuktikan ada oleh dokumen ini.
 
 ## 13. Verification dokumen lane ini
 

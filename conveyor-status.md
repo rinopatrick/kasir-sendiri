@@ -803,3 +803,9 @@ R4 round-6 independent review (`0b6a132`) terintegrasi; NEEDS-CHANGES dengan 6 b
 ## 2026-12-18T18:11:09Z — trust round-8 kemajuan material + defect baru ditemukan; round-9 berjalan
 
 Trust round-8 selesai di `f70079e` (2 checkpoints): root-family vectors unsigned+signed terbit, watcher recompute canonical/Ed25519/hashes cocok. TETAPI watcher menemukan defect tidak diakui lane: protected metadata digest tidak recomputable dari documented field set (signerIdentityAssertionDigest diam-diam dieksklusi). Gap tersisa: quorum suite, lifecycle transitions, mutation negatives, scan topology, serialized failure baseline. Round-9 correction dispatched: freeze field set authoritative + regenerate + self-recompute-verify wajib + lengkapi suites (watcher `9e176ed8`).
+
+---
+
+## 2026-12-18T18:30:49Z — trust round-9 terverifikasi; round-10 berjalan
+
+Trust round-9 di `e1edb1f` (3 checkpoints): protected-metadata defect TERKONFIRMASI DIPERBAIKI via independent recompute (10-field exact, regenerasi genuine), quorum suite 6/6 PASS recompute. Skor 2/8 prioritas selesai, P8 partial, 5/8 terbuka fail-closed jujur. Round-10 dispatched: P2 baseline cross-linked, P4 lifecycle transitions, P5 mutation packages, P6 scan topology, P7 serialized failure output, P8 per-ND exact + fix editorial stale D.12/D.14 (watcher `1253ca0a`).

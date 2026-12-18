@@ -1192,17 +1192,19 @@ Dependency entry fields exact, semuanya required:
 | `directDependencyIds[]` | sorted unique dependency ids; bila diawali `DEP-` harus ada sebagai entry pada object yang sama |
 | `transitiveDependencyIds[]` | sorted unique requirement ids; bila diawali `DEP-` harus ada sebagai entry pada object yang sama; requirement ids upstream seperti `ADV-*`, `WS04-B*`, `XG-*`, `C-*` boleh menunjuk proof requirements eksternal dan tidak dianggap missing rows |
 | `status` | closed status enum v1 di bawah |
-| `proofKind` | closed proofKind enum di bawah |
+| `proofKinds[]` | sorted unique closed proofKind enum di bawah; `NONE` hanya boleh menjadi satu-satunya entry dan berarti belum ada proof |
 | `proofArtifacts[]` | array object refs; cardinality mengikuti closure rules section D |
 | `ownerDecisionRefs[]` | array object refs |
 | `validatorRefs[]` | array object refs |
 | `goldenVectorRefs[]` | array object refs |
+| `measurementEvidenceRefs[]` | array object refs |
+| `independentAcceptanceRefs[]` | array object refs |
 | `acceptanceRequirements` | object exact booleans `ownerDecisionRequired`, `measurementRequired`, `validatorRequired`, `goldenVectorRequired`, `independentAcceptanceRequired`; machine field ini menentukan gate mana yang wajib, bukan prose “bila diminta” |
 | `blockingActivities[]` | sorted unique closed activity enum: `ARTIFACT_SPECIFIC_IMPLEMENTATION`, `SEMANTIC_STORAGE_DRILL`, `WS04_REHEARSAL`, `PRODUCTION_SHAPED_ACCEPTANCE`, `NUMERIC_OWNER_CONFIGURATION`, `PRODUCTION_SIGNING`, `PRODUCTION_GO`, `GENERIC_FIXTURE_PREPARATION` |
 | `exactStopToken` | one STOP token exact section 15 |
 | `finalReportStatus` | enum `CLOSED/STILL_BLOCKED` computed oleh section D |
 
-Closed status enum v1: `CLOSED_MACHINE_EXACT`, `CORRECT_STORAGE_FLOOR_ONLY`, `CONDITIONAL_DEFERRED_UPSTREAM_MOVING`, `HONESTLY_BLOCKED_UPSTREAM`, `OWNER_DECISION_ABSENT`, `MEASUREMENT_EVIDENCE_ABSENT`, `SCHEMA_OR_VALIDATOR_ABSENT`, `NOT_APPLICABLE`. Closed proofKind enum: `RATIFIED_AMENDMENT`, `OWNER_DECISION_RECORD`, `VALIDATOR_PASS_ARTIFACT`, `GOLDEN_VECTOR_PASS_ARTIFACT`, `MEASUREMENT_EVIDENCE_ARTIFACT`, `INDEPENDENT_REVIEW_ACCEPTANCE`, `ABSENCE_PROOF`, `NONE`.
+Closed status enum v1: `CLOSED_MACHINE_EXACT`, `CORRECT_STORAGE_FLOOR_ONLY`, `CONDITIONAL_DEFERRED_UPSTREAM_MOVING`, `HONESTLY_BLOCKED_UPSTREAM`, `OWNER_DECISION_ABSENT`, `MEASUREMENT_EVIDENCE_ABSENT`, `SCHEMA_OR_VALIDATOR_ABSENT`, `NOT_APPLICABLE`. Closed proofKind enum: `RATIFIED_AMENDMENT`, `OWNER_DECISION_RECORD`, `VALIDATOR_PASS_ARTIFACT`, `GOLDEN_VECTOR_PASS_ARTIFACT`, `MEASUREMENT_EVIDENCE_ARTIFACT`, `INDEPENDENT_REVIEW_ACCEPTANCE`, `ABSENCE_PROOF`, `NONE`. `proofKinds` array sorted unique; non-empty proof evidence harus konsisten dengan kinds yang dideklarasikan.
 
 #### C. Canonical transitive closure digest algorithm exact
 
@@ -1231,7 +1233,7 @@ Algorithm validation: duplicate dependency id invalid; duplicate id dalam satu a
 
 | finalReportStatus | Necessary and sufficient machine condition |
 |---|---|
-| `CLOSED` | semua kondisi true: status `CLOSED_MACHINE_EXACT`; proofArtifacts nonempty dan digest/version valid; proofKind bukan `NONE`; untuk setiap boolean true pada `acceptanceRequirements`, evidence jenis itu ada valid (`ownerDecisionRefs`, measurement artifact dalam `proofArtifacts`, `validatorRefs`, `goldenVectorRefs`, independent review acceptance dalam `proofArtifacts`); direct/transitive requirements semuanya closed/not-applicable dengan proof refs atau explicitly `NOT_APPLICABLE`; registry authoritative bila dependency memerlukan registry; artifact shape valid |
+| `CLOSED` | semua kondisi true: status `CLOSED_MACHINE_EXACT`; proofArtifacts nonempty dan digest/version valid; `proofKinds` tidak boleh hanya `NONE`; untuk setiap boolean true pada `acceptanceRequirements`, evidence jenis itu ada valid pada field exact (`ownerDecisionRefs`, `measurementEvidenceRefs`, `validatorRefs`, `goldenVectorRefs`, `independentAcceptanceRefs`); direct/transitive requirements semuanya closed/not-applicable dengan proof refs atau explicitly `NOT_APPLICABLE`; registry authoritative bila dependency memerlukan registry; artifact shape valid |
 | `STILL_BLOCKED` | semua status lain, proof missing/invalid, transitive dependency non-closed/unknown, registry non-authoritative/stale, owner/measurement absent, acceptance requirement evidence absent, artifact shape invalid, atau artifact cannot be evaluated |
 
 Tidak ada nilai ketiga. `CORRECT_STORAGE_FLOOR_ONLY` berarti dokumen storage benar tetapi upstream semantic belum closed; ia selalu map ke `STILL_BLOCKED` untuk implementation dispatch. Registry candidate/non-authoritative/stale selalu map ke `STILL_BLOCKED` walau rows terlihat cocok.
@@ -1289,11 +1291,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1309,7 +1312,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_ADV11_EM6_BOUNDARY_AWARENESS_ABSENT",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-ADV12-01",
@@ -1322,11 +1328,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "SCHEMA_OR_VALIDATOR_ABSENT",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1342,7 +1349,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_ADV12_COST_RECONSTRUCTION_INTERFACE_ABSENT",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-ADV1314-01",
@@ -1357,11 +1367,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1377,7 +1388,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-ADV15-01",
@@ -1390,11 +1404,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1410,7 +1425,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_ADV15_GENESIS_DIGEST_BINDING_ABSENT",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-ADV17-01",
@@ -1423,11 +1441,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1443,7 +1462,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_ADV17_ROUTE_CONSTRAINT_PROOF_ABSENT",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-ADV19-01",
@@ -1456,11 +1478,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1476,7 +1499,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_ADV19_MOVEMENT_ORDERING_UNRESOLVED",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-CONSUME-01",
@@ -1489,11 +1515,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "SCHEMA_OR_VALIDATOR_ABSENT",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1509,7 +1536,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_CONSUMPTION_BINDING_SCHEMA_ABSENT",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-EM7P-01",
@@ -1522,11 +1552,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1542,7 +1573,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_EM7PLUS_PROPOSAL_UNRATIFIED",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-ENV-01",
@@ -1555,11 +1589,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1575,7 +1610,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_UNRESOLVED_DETACHED_ENVELOPE_TRANSPORT",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-OWNER-XG-01",
@@ -1591,11 +1629,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "OWNER_DECISION_ABSENT",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": true,
         "measurementRequired": true,
@@ -1610,7 +1649,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "PRODUCTION_SIGNING"
       ],
       "exactStopToken": "STOP_OWNER_GATE_OR_MEASUREMENT_EVIDENCE_ABSENT",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-REG-01",
@@ -1628,11 +1670,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "R4-REG-RETENTION-DEPENDENCY-ORDER-GATE"
       ],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1648,7 +1691,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_CROSSDESIGN_REGISTRY_NOT_RATIFIED_OR_STALE",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-TAX-01",
@@ -1662,11 +1708,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1682,7 +1729,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_UNRESOLVED_ENVIRONMENT_TAXONOMY_MAPPING",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-WS04-01",
@@ -1719,11 +1769,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04-B9"
       ],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1739,7 +1790,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_WS04_CONTRACT_NOT_DISPATCHABLE",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-XG25-01",
@@ -1753,11 +1807,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "OWNER_DECISION_ABSENT",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": true,
         "measurementRequired": false,
@@ -1773,7 +1828,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_XG25_CUSTODY_CONTRACT_OR_DECISION_ABSENT",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     },
     {
       "dependencyId": "DEP-XM-ANCHOR-01",
@@ -1786,11 +1844,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "directDependencyIds": [],
       "transitiveDependencyIds": [],
       "status": "SCHEMA_OR_VALIDATOR_ABSENT",
-      "proofKind": "NONE",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
       "validatorRefs": [],
       "goldenVectorRefs": [],
+      "measurementEvidenceRefs": [],
+      "independentAcceptanceRefs": [],
       "acceptanceRequirements": {
         "ownerDecisionRequired": false,
         "measurementRequired": false,
@@ -1806,7 +1865,10 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04_REHEARSAL"
       ],
       "exactStopToken": "STOP_XM_ANCHOR_BINDING_SCHEMA_ABSENT",
-      "finalReportStatus": "STILL_BLOCKED"
+      "finalReportStatus": "STILL_BLOCKED",
+      "proofKinds": [
+        "NONE"
+      ]
     }
   ],
   "transitiveClosureDigest": "e06bc6de8ed5edb106cb126f14c13799c8a581ad91d7b347ae387234ad3d4fc0",

@@ -6,9 +6,19 @@ Batas lane: dokumen ini tidak mengubah `src/`, `scripts/`, `package.json`, atau 
 
 Dokumen ini adalah rewrite authoritative menyeluruh. Ia menggantikan seluruh kontrak federated bridge sebelumnya, termasuk overlay §0A R2 dan semua prose lama yang bertentangan. Tidak ada appendix lama yang normatif. Bila dokumen lain masih memakai istilah lama, mapping di section 2–3 yang menentukan interpretasi; bila mapping tidak cukup, implementation STOP fail-closed.
 
+## 0A. Amendemen rekonsiliasi lintas-desain 2026-12
+
+Subsection ini normatif dan mempertajam mapping R3 tanpa mengubah arsitektur bridge.
+
+1. `E0` adalah simbol canonical economic/business-effect cutoff UTC lintas program. `T0econUtc` dalam wire/provenance federated-v2 adalah spelling alias exact untuk nilai `E0`; keduanya tidak pernah berbeda. Referensi upstream `T0`/`T0Utc` adalah alias historis yang harus diterjemahkan ke `E0` sebelum comparison. `H_T` tetap typed ingestion/membership boundary per table; comparison timestamp↔ingestion boundary dilarang.
+2. Federated-v2 tidak memakai `COPY_FORWARD_ACTIVITY` atau `QUARANTINED` sebagai partition class. Bila label itu muncul pada compatibility/read-model lama, translation satu-satunya adalah `COPY_FORWARD_ACTIVITY := physically copied EXACT_ACTIVITY_COPY` dan `QUARANTINED := REJECT_QUARANTINED`; label tersebut tidak pernah menjadi output upstream, tidak disimpan sebagai authoritative partition, dan tidak mengubah exactly-once semantics.
+3. Dependency artifact exact yang diverifikasi sebelum crossing adalah: boundary manifest, `copyforward-baseline-artifact.v1`, membership oracle refs bila dipakai verifier, `copyforward-row-partition-manifest.v1`, `copyforward-logical-lineage-companion.v1`, `copyforward-movement-ordinal-manifest.v1`, registry/canonicalization/schema refs, dan projection manifest. Absence/version/hash mismatch => scope report terdampak fail-closed.
+4. Manifest ordinal diproduksi dalam dua peran non-circular: WS-03c memproduksi semantic movement-ordering proof atas archive universe; WS-03d mem-finalize dan men-sign `copyforward-movement-ordinal-manifest.v1` terhadap snapshot/copy/key registry. Runtime exact allocator memulai ordinal berikutnya pada `N+1` dan enforcement proof berada di luar bridge.
+5. Sebelum artifact upstream nyata ada, lane bridge hanya boleh membangun parser, oracle, fixture, projection contract, router contract, dan synthetic signed fixtures. Itu implementation/fixture evidence, bukan production bridge evidence. Production evidence harus terikat pada production frozen snapshot/copy/provenance dan menjadi gate operational cutover/closure attestation, bukan input circular pre-cutover boundary signature.
+
 Sumber normatif lintas workstream yang dikonsumsi tanpa diedit:
 
-- `docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md` v1.1, khususnya canonical boundary `T0`, partition registry, baseline artifacts, manifest, dan production bridge requirement;
+- `docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md` v1.1, khususnya canonical boundary `E0`, partition registry, baseline artifacts, manifest, dan production bridge requirement;
 - `docs/ops/copy-forward-engine-design-2026-12.md` section 20, khususnya `CF-TIME-1`, ingestion/membership boundary `H`, partition manifest, baseline equations, key/highwater registry, dan finalization journal;
 - `docs/ops/cross-cutoff-domain-closure-2026-12.md` untuk closure grain accounting/inventory/clearing/receivable/cash/opname;
 - `docs/reviews/federated-bridge-adversarial-r2-2026-12.md` sebagai daftar serangan yang ditutup oleh kontrak ini.
@@ -43,10 +53,10 @@ Keputusan inti:
 
 | Istilah R3 | Type | Definisi exact | Relasi upstream |
 |---|---|---|---|
-| `T0econUtc` | instant UTC integer microseconds | business/effect cutoff inclusive-exact. Row dengan canonical business/effect time tepat nilai ini masuk exact/copy-forward candidate, bukan opening baseline. | sama persis dengan `T0` pada archive-boundary dan copy-forward |
+| `T0econUtc` | instant UTC integer microseconds | business/effect cutoff inclusive-exact. Row dengan canonical business/effect time tepat nilai ini masuk exact/copy-forward candidate, bukan opening baseline. | byte-equal dengan `E0` pada archive-boundary dan copy-forward |
 | `B0` | business calendar date ordinal dalam `businessTimezone` (ISO date ordinal, bukan instant) | business date boundary hasil timezone compiler | sama dengan `B0` boundary manifest |
 | `H_T` | typed boundary vector entry per table `T` | ingestion/membership evidence pada frozen snapshot `S_final`: integer highwater, membership digest, tuple membership digest, atau mutable full refresh sesuai boundary union | sama dengan `H`/per-table boundary pada copy-forward/boundary |
-| `E0` | instant UTC integer microseconds | economic continuity instant untuk baseline genesis. **Dalam v2 `E0 := T0econUtc`.** Tidak ada transformasi baseline terpisah. | menunjuk langsung baseline `T0` upstream |
+| `E0` | instant UTC integer microseconds | economic continuity instant untuk baseline genesis. **Dalam v2 `E0 := T0econUtc`.** Tidak ada transformasi baseline terpisah. | menunjuk langsung baseline `E0` upstream |
 | `economicAtUtc` | instant/date ordinal canonical per entity | waktu efek bisnis menurut `CF-TIME-1` dan temporal precedence table | sama dengan business/effect time upstream |
 | `postedAtUtc` | instant canonical/null | waktu posting domain bila berbeda dari effect time | upstream temporal evidence |
 | `ingestionPosition` | typed key dalam ordering/membership table | posisi physical/ingestion untuk ordering atau membership, bukan instant UTC | bagian `H_T`, registry key/highwater |
@@ -130,7 +140,7 @@ Default report adalah retrospective economic state as known at query snapshot: s
 
 ### 4.2 Baseline continuity
 
-`E0 := T0econUtc`; baseline upstream pada `T0econUtc` adalah satu-satunya migration genesis. Tidak ada transformasi baseline terpisah. Reconstruction bersifat forward-only; state transition tidak pernah diinvert dengan mengurangkan baseline `T0`.
+`E0 := T0econUtc`; baseline upstream pada `T0econUtc` adalah satu-satunya migration genesis. Tidak ada transformasi baseline terpisah. Reconstruction bersifat forward-only; state transition tidak pernah diinvert dengan mengurangkan baseline `E0`.
 
 ```text
 bila A >= T0econUtc:

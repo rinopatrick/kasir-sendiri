@@ -6,10 +6,21 @@ Status: **design-only amended v1.1; authoritative integration contract; belum im
 
 Dokumen ini merinci WS-03b/c dari `docs/ops/pre-migration-program-r2-2026-12.md`. Ia mengikat desain induk `docs/ops/archive-cutoff-migration-design-2026-12.md`, hardening R21 `docs/ops/cutoff-security-hardening-2026-12.md`, EM6 streaming `docs/ops/em6-streaming-redesign-2026-12.md`, copy-forward WS-03d `docs/ops/copy-forward-engine-design-2026-12.md`, dan federated bridge WS-03e `docs/ops/federated-reporting-bridge-design-2026-12.md`. Amendemen v1.1 ini menutup review adversarial `docs/reviews/archive-boundary-design-adversarial-2026-12.md` dan audit closure `docs/ops/cross-cutoff-domain-closure-2026-12.md`. Owner belum membuka freeze implementation; dokumen ini tidak mengubah `src/`, tidak mengubah desain WS-03d/e, dan tidak membuka production GO.
 
+## 0A. Amendemen rekonsiliasi lintas-desain 2026-12
+
+Subsection ini normatif dan menang atas prose v1.1 yang lebih longgar. Tujuannya menghilangkan divergence lintas WS-02/WS-03b/c/d/e tanpa membuka implementation freeze.
+
+1. **Temporal canon.** `E0` adalah satu-satunya simbol authoritative untuk economic/business-effect cutoff instant UTC. Dalam dokumen ini, spelling lama `T0`/`T0Utc` adalah alias historis exact untuk `E0` dan tidak boleh dipakai pada artifact, field, kode, atau prose baru; pembaca harus men-substitusi `E0`. Field federated-v2 `T0econUtc` adalah wire/provenance alias yang juga byte-equal terhadap nilai `E0`; ia bukan cutoff kedua. `B0` adalah business-date ordinal pada `businessTimezone` production `Asia/Jakarta` yang memuat `E0`. Exact-at-`E0` inclusive berada di sisi exact/copy-forward dan tidak masuk baseline effect.
+2. **Boundary fisik bukan scalar.** `H_T` adalah typed ingestion/membership boundary per table pada frozen snapshot `S_final`; `H` adalah koleksi/vector `{H_T}`. `P0_T` adalah typed baseline-input boundary per table pada input yang benar-benar menurunkan baseline; `P0` adalah koleksi `{P0_T}`. `H.utc` hanya timestamp observasi freeze dan tidak pernah dibandingkan dengan business/effect time. Highwater domain seperti opname `H0`, movement ordinal highwater, atau fraud checkpoint bukan freeze boundary `H`.
+3. **Baseline artifact canonical.** Artifact baseline yang diproduksi WS-03c bernama schema `copyforward-baseline-artifact.v1`. Spelling `baseline-artifact.v1` di dokumen lain adalah shorthand historis saja, bukan schema reader yang sah. Artifact wajib memuat `economicCutoffE0`, timezone/compiler evidence, `baselineInputBoundaryP0`, membership oracle refs, effect algebra ref, per-grain input/output/count/digest refs, exception rows, source boundary refs, equation version, dan movement ordinal highwater reference.
+4. **Output oracle wajib.** WS-03c juga memproduksi pair content-addressed `copyforward-baseline-membership-oracle-manifest.v1` dan `copyforward-baseline-membership-oracle-rows.v1.jsonl`, serta ordering proof inventory movement yang menjadi input bagi manifest ordinal final WS-03d. Artifact production-shaped copy-forward tanpa pair oracle atau proof ini fail-closed.
+5. **Production bridge evidence dipisah.** Pre-signing gate memakai **bridge readiness evidence** dari rehearsal production-shaped yang membuktikan projection/router/report-family implementation valid terhadap artifact contract. Evidence ini tidak perlu terikat pada production frozen snapshot yang belum ada. Setelah copy-forward/EM6 produksi, **bridge production evidence** yang terikat pada production snapshot/copy/partition/projection wajib sebelum operational cutover dan masuk closure attestation. Meminta production evidence sebagai input pre-cutover signed manifest adalah circular dan bukan interpretasi sah.
+6. **Satu registry.** `archive-cutoff-partition-closure-registry.v1` tetap satu-satunya semantic authority closure/partition. `copyforward-selection-matrix.v1` adalah executable derived binding WS-03d terhadap registry/schema/snapshot, bukan authority semantik kedua. Hash/version mismatch registry pada boundary/copy/projection fail-closed.
+
 ## 0. Keputusan desain amended
 
 1. Archive-cutoff memakai satu frozen snapshot `S`, satu canonical partition/closure registry v1, satu canonical partition function v1, satu pre-cutover boundary manifest v1 yang disigning Ed25519, satu post-cutover closure attestation v1, dan opening baselines genesis yang fully-evidenced.
-2. `T0` adalah timestamp UTC inclusive-exact hasil timezone/cutoff compiler v1. Row dengan canonical business/effect time tepat `T0` masuk exact/copy-forward, bukan archive-only/baseline effect.
+2. `E0` adalah timestamp UTC inclusive-exact hasil timezone/cutoff compiler v1. Row dengan canonical business/effect time tepat `E0` masuk exact/copy-forward, bukan archive-only/baseline effect.
 3. Untuk production, cutoff policy harus compile ke local midnight dalam `businessTimezone`; dengan demikian date-only business fields pada/after boundary date `B0` tidak ambiguous. Explicit non-midnight UTC hanya boleh untuk fixture/rehearsal kecuali owner menandatangani amendment temporal tambahan.
 4. Baseline adalah genesis state/proof, bukan activity row dan bukan transaksi historis palsu. Row fact yang physically copied tetapi berpartition `BASELINE_EFFECT` atau `REFERENCE_COPY` tidak boleh dihitung ulang sebagai activity.
 5. Manifest tidak berisi klaim boolean semantik. Semua klaim harus berupa measurement, equation, count, digest, artifact identity, approval/witness id, policy artifact content id, atau owner decision reference yang dapat direcompute verifier.
@@ -267,7 +278,7 @@ Ketentuan:
 
 ```text
 snapshotId, installationId, environment, databaseInstanceId
-T0Utc, B0, businessTimezone, timezoneDatabaseVersion, cutoffCompiler
+E0Utc, B0, businessTimezone, timezoneDatabaseVersion, cutoffCompiler
 freezeStartedUtc, freezeCompletedUtc, freezeActor, fencingProofRef
 schemaDescriptorRef, appVersion, gitCommit
 selectionVersion, conversionVersion, reportVersion, baselineAlgorithmVersions
@@ -297,19 +308,19 @@ input:
   ownerDecisionRef
 
 output:
-  T0Utc
-  B0                         -- business date berisi T0Utc
+  E0Utc
+  B0                         -- business date berisi E0Utc
   localMidnightOffsetMinutes
   compilationDigest
   compatibilityNotes[]
   temporalRuleBindingsDigest
 ```
 
-Untuk production, satu-satunya mode default adalah `LOCAL_MIDNIGHT_DAYS_BEFORE_FREEZE`. Compiler mengambil business date freeze planned di timezone IANA, mundur `days` calendar days dari tanggal itu, lalu mengambil local midnight pada tanggal hasil mundur sebagai awal business date cutoff dan mengonversinya ke UTC. Dengan demikian hot window mencakup `days` tanggal kalender penuh plus bagian freeze date setelah midnight; instant exact tetap disimpan sebagai `T0Utc`. Contoh invariant bentuk: bila `T0Local=2026-12-01T00:00:00+07:00`, maka `T0Utc=2026-11-30T17:00:00Z` dan `B0=2026-12-01`. Angka contoh ini bukan tanggal production.
+Untuk production, satu-satunya mode default adalah `LOCAL_MIDNIGHT_DAYS_BEFORE_FREEZE`. Compiler mengambil business date freeze planned di timezone IANA, mundur `days` calendar days dari tanggal itu, lalu mengambil local midnight pada tanggal hasil mundur sebagai awal business date cutoff dan mengonversinya ke UTC. Dengan demikian hot window mencakup `days` tanggal kalender penuh plus bagian freeze date setelah midnight; instant exact tetap disimpan sebagai `E0Utc`. Contoh invariant bentuk: bila `T0Local=2026-12-01T00:00:00+07:00`, maka `E0Utc=2026-11-30T17:00:00Z` dan `B0=2026-12-01`. Angka contoh ini bukan tanggal production.
 
 `EXPLICIT_UTC` hanya boleh untuk fixture/rehearsal dan harus menyatakan environment yang diizinkan. Production dengan explicit non-midnight harus reject kecuali owner temporal amendment baru menetapkan bagaimana date-only facts pada `B0` dipartisi.
 
-Compiler tidak boleh memakai host timezone, host locale, floating arithmetic, atau parsing implementasi-dependent. Semua golden vectors Asia/Jakarta harus pass, termasuk exact midnight, UTC previous day, exact-`T0`, one second before/after, malformed date, date-only boundary, dan host timezone non-Jakarta.
+Compiler tidak boleh memakai host timezone, host locale, floating arithmetic, atau parsing implementasi-dependent. Semua golden vectors Asia/Jakarta harus pass, termasuk exact midnight, UTC previous day, exact-`E0`, one second before/after, malformed date, date-only boundary, dan host timezone non-Jakarta.
 
 ### 4.2 Temporal precedence per entity
 
@@ -317,11 +328,11 @@ Registry menyimpan temporal contract per table. Binding minimum yang authoritati
 
 | Domain/table | Business/effect time | Ingestion/identity time | Semantics wajib |
 |---|---|---|---|
-| `sale_documents` | `created_at` instant UTC | membership `ref_id` | exact-`T0` inclusive hot |
-| `movements` | `created_at` instant UTC | integer `id` boundary bila registry append-only | backdated business effect tetap baseline-effect bila `<T0` |
+| `sale_documents` | `created_at` instant UTC | membership `ref_id` | exact-`E0` inclusive hot |
+| `movements` | `created_at` instant UTC | integer `id` boundary bila registry append-only | backdated business effect tetap baseline-effect bila `<E0` |
 | `sales_return_documents` | `created_at` instant UTC | membership id | closure atomic original sale/movement/payment |
-| `receivable_documents` | `document_date` business date | ingestion/row membership; `created_at` diagnostic | date-only exact karena production `T0` local midnight |
-| `receivable_payment_documents` | `received_at` business instant/date sesuai schema canonical | `created_at` ingestion | backdated `received_at<T0` adalah baseline-effect walau dibuat setelah `T0` |
+| `receivable_documents` | `document_date` business date | ingestion/row membership; `created_at` diagnostic | date-only exact karena production `E0` local midnight |
+| `receivable_payment_documents` | `received_at` business instant/date sesuai schema canonical | `created_at` ingestion | backdated `received_at<E0` adalah baseline-effect walau dibuat setelah `E0` |
 | journal entries | `document_date` business date | `posted_at` ingestion | reversal/correction closure recursive; `document_date=B0` post-cutoff hanya valid karena midnight invariant |
 | settlement evidence | `settled_at` business instant | `created_at`/journal ingestion | clearing lot aging memakai journal line date/FIFO, bukan net total |
 | cash sessions | interval `opened_at`/`closed_at` | session id | bukan point classifier; atomic closure group menentukan partition |
@@ -409,8 +420,8 @@ Output tepat satu partisi:
 
 1. `REJECT_QUARANTINED` — timestamp malformed/impossible, critical conversion impossible, boundary/registry inconsistency, atau unresolved critical closure break.
 2. `REFERENCE_COPY` — row lama yang dibutuhkan untuk FK/evidence/open-state closure tetapi tidak mempengaruhi opening equation secara langsung.
-3. `EXACT_ACTIVITY_COPY` — canonical business/effect time `>=T0` dan eligible hot/copy-forward.
-4. `BASELINE_EFFECT` — canonical business/effect time `<T0` dan economic effect-nya terwakili dalam opening baseline atau wajib physically copied sebagai fact lineage baseline-proof.
+3. `EXACT_ACTIVITY_COPY` — canonical business/effect time `>=E0` dan eligible hot/copy-forward.
+4. `BASELINE_EFFECT` — canonical business/effect time `<E0` dan economic effect-nya terwakili dalam opening baseline atau wajib physically copied sebagai fact lineage baseline-proof.
 5. `ARCHIVE_ONLY_DETAIL` — historis closed/terminal, tidak live-referenced, tidak memengaruhi opening state.
 
 Truth table tie-breaker wajib:
@@ -418,9 +429,9 @@ Truth table tie-breaker wajib:
 | Kondisi | Partisi |
 |---|---|
 | critical malformed/quarantine | `REJECT_QUARANTINED` |
-| business/effect `>=T0` dan eligible hot | `EXACT_ACTIVITY_COPY` |
-| business/effect `<T0` dan mempengaruhi opening equation | `BASELINE_EFFECT` |
-| business/effect `<T0`, tidak mempengaruhi opening equation, tetapi ditarik lineage/FK live | `REFERENCE_COPY` |
+| business/effect `>=E0` dan eligible hot | `EXACT_ACTIVITY_COPY` |
+| business/effect `<E0` dan mempengaruhi opening equation | `BASELINE_EFFECT` |
+| business/effect `<E0`, tidak mempengaruhi opening equation, tetapi ditarik lineage/FK live | `REFERENCE_COPY` |
 | closed terminal, tidak live-linked, tidak mempengaruhi opening | `ARCHIVE_ONLY_DETAIL` |
 
 `REFERENCE_COPY` tidak boleh menjadi aktivitas ekonomi kedua. `BASELINE_EFFECT` boleh physically copied untuk lineage/proof, tetapi projection/federation harus memperlakukannya sebagai baseline-proof, bukan exact hot activity.
@@ -470,7 +481,7 @@ versions { app, gitCommit, schemaDescriptor, selection, conversion,
            timezoneCompiler, inventoryBaseline, accountingBaseline,
            openStateBaseline, fraudClosureRegistry, trustBundle,
            keyIdempotencyRegistry, schemaDescriptorAlgorithm }
-boundary { cutoffPolicy, T0Utc, B0, businessTimezone,
+boundary { cutoffPolicy, E0Utc, B0, businessTimezone,
            timezoneDatabaseVersion, compilationDigest,
            selectionPredicateHash, compatibilityNotesDigest }
 snapshot { snapshotId, freezeIdentity, databaseInstanceId,
@@ -542,7 +553,7 @@ Untuk mode default, baseline memiliki dua grain:
 
 ```text
 itemId
-qtyScaled                       -- sum signed qty_scaled semua movement effect <T0
+qtyScaled                       -- sum signed qty_scaled semua movement effect <E0
 costedQtyScaled                 -- denominator exact moving-average state
 costSumMinorUnits               -- numerator exact sum(qtyScaled * unitCostMinor);
                                  -- unit adalah minor x scaled qty, bukan saldo minor biasa
@@ -577,7 +588,7 @@ Aturan derivation:
 2. urutkan canonical berdasarkan business/effect time lalu ingestion key/row identity tie-breaker;
 3. expand movement location deltas memakai registry dengan rule HEAD canonical: signed qty negatif memengaruhi `from_loc`, signed qty positif memengaruhi `to_loc`; transfer out/in adalah pasangan rows ber-unit-cost sama yang net-zero company tetapi mengubah decomposition lokasi; satu fact transfer tidak boleh di-split menjadi dua economic effects atau double-count;
 4. hitung state exact sesuai conversion version WS-01/WS-02 yang berlaku sebagai aggregate signed costed movements (`sum(qtyScaled)` dan `sum(qtyScaled*unitCostMinor)`), dengan tie/order digest deterministic untuk evidence walau aggregate commutative;
-5. jangan memasukkan movement `>=T0` ke baseline;
+5. jangan memasukkan movement `>=E0` ke baseline;
 6. jangan menyalin movement lama sebagai activity exact hanya untuk valuation;
 7. jangan menyimpan rounded moving-average unit cost sebagai state authority;
 8. conserve `sum(company qty)` dan `sum(location qty)` serta numerator/denominator cost terhadap aggregate archive;
@@ -633,7 +644,7 @@ exceptionStatus
 baselineRowHash
 ```
 
-Clearing tidak boleh netted. Settlement evidence tidak menunjuk sale/payment origin; registry tidak boleh mengklaim direct sale lineage yang tidak ada. Replay memakai journal lines account `1020` per `(location,channel,bank)` sampai `T0`, ordered `document_date,posted_at,journal_no,line_no`, debit membentuk lot, credit consume FIFO, credit excess disimpan terpisah. Post-cutover replay exact dimulai dari baseline lots ini.
+Clearing tidak boleh netted. Settlement evidence tidak menunjuk sale/payment origin; registry tidak boleh mengklaim direct sale lineage yang tidak ada. Replay memakai journal lines account `1020` per `(location,channel,bank)` sampai `E0`, ordered `document_date,posted_at,journal_no,line_no`, debit membentuk lot, credit consume FIFO, credit excess disimpan terpisah. Post-cutover replay exact dimulai dari baseline lots ini.
 
 ### 7.4 Receivable/credit baseline
 
@@ -698,7 +709,7 @@ expectedDrawerCashMinor =
 + drawerCashRefundReversalsMinor
 ```
 
-Bila mode full atomic copy dipilih, baseline ini adalah proof/conservation artifact, bukan sumber double-count. Bila mode session-grain baseline dipilih, baseline menjadi genesis input dan decomposition per source type tetap wajib. Selector hanya `opened_at>=T0 OR closed_at>=T0` tidak pernah cukup.
+Bila mode full atomic copy dipilih, baseline ini adalah proof/conservation artifact, bukan sumber double-count. Bila mode session-grain baseline dipilih, baseline menjadi genesis input dan decomposition per source type tetap wajib. Selector hanya `opened_at>=E0 OR closed_at>=E0` tidak pernah cukup.
 
 ### 7.6 Opname active-session baseline
 
@@ -712,7 +723,7 @@ initialMovementHighwaterId H0
 bookQtyScaledAtH0
 companyCostedQtyScaledAtH0
 companyCostSumMinorUnitsAtH0
-movementDeltaDigest H0..T0
+movementDeltaDigest H0..E0
 interimMovementDigest
 observationDigest
 adjustmentLineageDigest
@@ -721,7 +732,7 @@ exceptionStatus
 baselineRowHash
 ```
 
-Baseline inventory tunggal pada `T0` menggabungkan movement `(H0,T0)` sehingga tidak boleh dipakai sebagai book qty pada `H0`. Tidak ada opsi silent “biarkan saja”.
+Baseline inventory tunggal pada `E0` menggabungkan movement `(H0,E0)` sehingga tidak boleh dipakai sebagai book qty pada `H0`. Tidak ada opsi silent “biarkan saja”.
 
 ### 7.7 Returnable-sale boundary artifact
 
@@ -732,7 +743,7 @@ Returnable-sale strategy dipilih owner gate. Manifest wajib menyimpan `returnabl
 3. `OWNER_MAX_RETURN_AGE` — policy artifact content id, max age, effective date, owner decision digest, enforcement/error contract.
 4. `FULL_RETURNABLE_COPY` — selector digest, count/byte measurement, inflation proof, owner acceptance; ini hampir selalu tidak layak pada production scale dan tidak boleh default.
 
-Tanpa salah satu artifact/mode, return pasca-cutover untuk sale pre-`T0` harus fail-closed dengan error eksplisit; migration production tetap NO-GO karena operational closure tidak lengkap.
+Tanpa salah satu artifact/mode, return pasca-cutover untuk sale pre-`E0` harus fail-closed dengan error eksplisit; migration production tetap NO-GO karena operational closure tidak lengkap.
 
 ## 8. Fraud closure registry v1 dan forensic closure
 
@@ -785,7 +796,7 @@ Exception/fraud forensic gate minimal tetap: adjustment pairs berlawanan dalam f
 
 Critical exception wajib resolution `accepted-explained`, `corrected-before-freeze`, atau `excluded-by-domain-rule` dengan actor/owner witness. Technical hash approval dan economic baseline approval terpisah; keduanya wajib. Dua adjustment legitimate yang menaikkan valuation 60.000 pada qty sama boleh reconcile secara hash, tetapi tetap exception dan menolak signing sampai economic approval eksplisit.
 
-Post-cutover equivalence fixture wajib membuktikan scan hot+federated archive menghasilkan findings/checkpoint equivalent dengan scan full-history untuk rolling window relevan. Fixture minimum mencakup pola yang mulai 15–30 hari sebelum `T0` dan berlanjut sesudah `T0`.
+Post-cutover equivalence fixture wajib membuktikan scan hot+federated archive menghasilkan findings/checkpoint equivalent dengan scan full-history untuk rolling window relevan. Fixture minimum mencakup pola yang mulai 15–30 hari sebelum `E0` dan berlanjut sesudah `E0`.
 
 ## 9. External trust bundle v1, approvals, dan key epoch
 
@@ -975,16 +986,16 @@ Manifest harus menyatakan file mana authoritative archive dan bagaimana working 
 
 ### 11.3 Production tail closure measurement
 
-Sebelum freeze/signing production, artifact `closure-tail-measurement` version `archive-cutoff-tail-measurement.v1` wajib dibuat dari frozen production snapshot atau snapshot rehearsal production-copy yang owner tentukan, lalu diwitness. Artifact berisi query/version, parameter `T0/H`, counts, age histogram, sums exact, digest row-set bila row-set menjadi closure input, estimasi bytes, dan owner/quarantine consequence. Measurement minimum:
+Sebelum freeze/signing production, artifact `closure-tail-measurement` version `archive-cutoff-tail-measurement.v1` wajib dibuat dari frozen production snapshot atau snapshot rehearsal production-copy yang owner tentukan, lalu diwitness. Artifact berisi query/version, parameter `E0/H`, counts, age histogram, sums exact, digest row-set bila row-set menjadi closure input, estimasi bytes, dan owner/quarantine consequence. Measurement minimum:
 
 1. open/partial receivable tail: count per derived status, oldest document date, max due date, sum outstanding;
-2. allocations/payment documents pre-`T0` yang ditarik open receivables: allocation count, distinct payment docs, min/max `received_at`, row-set digest;
+2. allocations/payment documents pre-`E0` yang ditarik open receivables: allocation count, distinct payment docs, min/max `received_at`, row-set digest;
 3. unverified refund claims tail: count, age range, sum amount;
 4. open cash sessions tail: count, age range, associated row-count/byte estimate untuk atomic group;
-5. active opname sessions: count, min/max `initial_movement_highwater_id`, gap distribution `H0` terhadap `T0`;
-6. unresolved clearing lots hasil replay account `1020` sampai `T0`: count lots per `(location,channel,bank)`, oldest lot date, remaining minor, credit excess minor;
+5. active opname sessions: count, min/max `initial_movement_highwater_id`, gap distribution `H0` terhadap `E0`;
+6. unresolved clearing lots hasil replay account `1020` sampai `E0`: count lots per `(location,channel,bank)`, oldest lot date, remaining minor, credit excess minor;
 7. unreviewed fraud findings tail: count, min/max detected time, unresolved source lineage digest;
-8. potentially returnable pre-`T0` sales menurut selector closure audit: count, digest, estimasi bytes dan expansion row counts bila full-copy dipilih.
+8. potentially returnable pre-`E0` sales menurut selector closure audit: count, digest, estimasi bytes dan expansion row counts bila full-copy dipilih.
 
 Bila tail besar atau closure strategy menghasilkan copy inflation, engine tidak boleh tetap GO hanya karena hot window 14 hari. Hasil harus masuk owner decision/quarantine dan digest measurement masuk `validation.closureMeasurementDigest`.
 
@@ -1131,7 +1142,7 @@ Tanpa keputusan: STOP. Implementer tidak boleh memilih berdasarkan convenience.
 
 ### ODG-RET-01 — returnable-sale lintas boundary
 
-Pilih satu mode section 7.7: federated operational resolver, signed returnable capsule, owner max return age, atau full returnable copy dengan measurement/acceptance. Tanpa keputusan: return pre-`T0` fail-closed dan production NO-GO.
+Pilih satu mode section 7.7: federated operational resolver, signed returnable capsule, owner max return age, atau full returnable copy dengan measurement/acceptance. Tanpa keputusan: return pre-`E0` fail-closed dan production NO-GO.
 
 ### ODG-OPN-01 — active opname straddling cutoff
 
@@ -1142,7 +1153,7 @@ Pilih satu:
 - **C — copy movement delta dan state yang diperlukan untuk reconstruct `H0`**;
 - **D — quarantine migration/no-go** bila active straddler tidak dapat ditutup aman.
 
-Tidak ada opsi memakai baseline `T0` untuk book qty `H0`.
+Tidak ada opsi memakai baseline `E0` untuk book qty `H0`.
 
 ### ODG-CASH-01 — cash session atomicity/stale open sessions
 
@@ -1221,7 +1232,7 @@ Minimum test matrix implementasi:
 8. signature valid atas payload berbeda fail;
 9. partition overlap/gap/highwater/membership/mutable-refresh/snapshot mismatch fail;
 10. TEXT non-monotonic key, composite key, null component, `NOCASE` logical duplicate, hidden rowid ambiguity fail sesuai kontrak;
-11. malformed `not-a-date`, `1970`, `9999`, exact-`T0`, one second before/after, postdated, backdated oracle pass/fail sesuai kontrak;
+11. malformed `not-a-date`, `1970`, `9999`, exact-`E0`, one second before/after, postdated, backdated oracle pass/fail sesuai kontrak;
 12. Asia/Jakarta local midnight compile benar pada host timezone non-Jakarta; explicit non-midnight production fail;
 13. baseline qty/value/GL/clearing/receivable/cash/opname mismatch fail;
 14. rounded moving-average baseline divergence setelah 1/100 post-cutover movements fail;
@@ -1239,10 +1250,10 @@ Minimum test matrix implementasi:
 26. same `user_version` dengan DDL/trigger/index/collation drift fail;
 27. registry hash pada boundary manifest vs `_cf_session` vs projection mismatch fail;
 28. physically copied `BASELINE_EFFECT`/`REFERENCE_COPY` dihitung ulang sebagai hot exact activity fail;
-29. potential returnable sale pre-`T0` tanpa resolution artifact fail-closed;
+29. potential returnable sale pre-`E0` tanpa resolution artifact fail-closed;
 30. memory/fault injection mid-partition/mid-baseline/mid-verify/mid-signing tidak menghasilkan artifact yang tampak valid;
 31. key/idempotency registry hilang/mismatch atau integer/business key archive-only direuse fail;
-32. closure tail measurement hilang/tampered/parameter `T0-H` salah untuk production signing fail;
+32. closure tail measurement hilang/tampered/parameter `E0-H` salah untuk production signing fail;
 33. bundle/composite legacy movement shape yang unsupported runtime tetapi evidence historis tidak boleh membuat baseline/return closure salah atau silently quarantined noncritical.
 
 ## 18. Acceptance criteria design-to-implementation

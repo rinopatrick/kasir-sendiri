@@ -12,6 +12,7 @@ Catatan sequencing: file ini berada di folder `post-migration` karena histori la
    - `docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md` amended v1.1;
    - `docs/reviews/archive-boundary-design-adversarial-2026-12.md`;
    - `docs/reviews/archive-boundary-amendments-r2-2026-12.md`;
+   - `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` — lexicon, artifact matrix, sequencing, dan gate register lintas desain;
    - `docs/ops/cross-cutoff-domain-closure-2026-12.md`;
    - `docs/ops/copy-forward-engine-design-2026-12.md`;
    - `docs/ops/federated-reporting-bridge-design-2026-12.md`;
@@ -28,7 +29,7 @@ Catatan sequencing: file ini berada di folder `post-migration` karena histori la
 
 ## TUJUAN AKHIR
 
-Pre-cutover boundary manifest v1 dapat dibangun, disigning, dan diverifikasi independent dari trusted fingerprint eksternal. Frozen snapshot memakai typed boundary union; partition/closure registry v1 menghasilkan exactly-once partition. Opening inventory/accounting/clearing/receivable/cash/opname baselines reconcile ke archive pada `T0` dengan continuation exact, bukan sekadar net saldo. Fraud scan coverage, returnable-sale resolution, freeze fencing, schema descriptor, trust bundle, rollback/incarnation, production bridge evidence, dan EM6 compatibility mode terbukti. Post-cutover closure attestation menghubungkan genesis→EM6/EM7→first post-cutover evidence tanpa circular temporal dependency. Semua negative tests fail-closed. Production tetap NO-GO sampai rehearsal copy produksi dan owner gates lengkap.
+Pre-cutover boundary manifest v1 dapat dibangun, disigning, dan diverifikasi independent dari trusted fingerprint eksternal. WS-03c juga memproduksi `copyforward-baseline-artifact.v1`, pair `copyforward-baseline-membership-oracle-manifest.v1` + `copyforward-baseline-membership-oracle-rows.v1.jsonl`, dan movement-ordering proof yang menjadi input final ordinal manifest WS-03d. Frozen snapshot memakai typed boundary union; partition/closure registry v1 menghasilkan exactly-once partition. Opening inventory/accounting/clearing/receivable/cash/opname baselines reconcile ke archive pada `E0` dengan continuation exact, bukan sekadar net saldo. Fraud scan coverage, returnable-sale resolution, freeze fencing, schema descriptor, trust bundle, rollback/incarnation, production bridge evidence, dan EM6 compatibility mode terbukti. Post-cutover closure attestation menghubungkan genesis→EM6/EM7→first post-cutover evidence tanpa circular temporal dependency. Semua negative tests fail-closed. Production tetap NO-GO sampai rehearsal copy produksi dan owner gates lengkap.
 
 ## WORKSTREAM A — Canonicalization suite, schema descriptor, timezone compiler
 
@@ -36,17 +37,17 @@ Implementasikan `archive-cutoff-canonicalization-suite-v1` sesuai desain: canoni
 
 Implementasikan `archive-cutoff-schema-descriptor-v1`: normalized sqlite master object inventory untuk table/index/trigger/view, columns/constraints/collation/type affinity, relevant PRAGMAs, migration-chain labels/digest, EM6–EM10 markers, runtime coherence classification, source/target preload/final schema hashes, dan registry-schema reconciliation. `user_version` integer saja tidak cukup.
 
-Implementasikan `archive-cutoff-timezone-compiler-v1`: production `LOCAL_MIDNIGHT_DAYS_BEFORE_FREEZE` dalam `Asia/Jakarta`, `T0Utc`, `B0`, timezone database version, host-timezone independence, explicit-UTC fixture/rehearsal mode, malformed/date-only/interval semantics, dan compatibility notes terhadap UTC-date lama.
+Implementasikan `archive-cutoff-timezone-compiler-v1`: production `LOCAL_MIDNIGHT_DAYS_BEFORE_FREEZE` dalam `Asia/Jakarta`, `E0Utc`, `B0`, timezone database version, host-timezone independence, explicit-UTC fixture/rehearsal mode, malformed/date-only/interval semantics, dan compatibility notes terhadap UTC-date lama.
 
-Tests: canonical golden vectors pass; `NULL`/absent, bigint, REAL legacy, Unicode unnormalized, BLOB, composite/null key, `NOCASE` logical duplicate, duplicate JSON key, trailing newline, optional presence; DDL drift pada `user_version` sama fail; Asia/Jakarta midnight pass pada host timezone non-Jakarta; exact-`T0` inclusive; explicit non-midnight production fail.
+Tests: canonical golden vectors pass; `NULL`/absent, bigint, REAL legacy, Unicode unnormalized, BLOB, composite/null key, `NOCASE` logical duplicate, duplicate JSON key, trailing newline, optional presence; DDL drift pada `user_version` sama fail; Asia/Jakarta midnight pass pada host timezone non-Jakarta; exact-`E0` inclusive; explicit non-midnight production fail.
 
 ## WORKSTREAM B — Frozen snapshot, typed boundary union, freeze fencing
 
-Implementasikan descriptor `S`: installation/environment/database instance, compiled `T0Utc/B0`, timezone metadata, freeze identity/window/actor/fencing proof, schema descriptor refs, app/git/conversion/selection/report/baseline versions, partition registry/canonicalization refs, semantic snapshot checksum+algorithm, fraud payment input digest+algorithm, archive byte digest/size, dan per-table typed boundaries.
+Implementasikan descriptor `S`: installation/environment/database instance, compiled `E0Utc/B0`, timezone metadata, freeze identity/window/actor/fencing proof, schema descriptor refs, app/git/conversion/selection/report/baseline versions, partition registry/canonicalization refs, semantic snapshot checksum+algorithm, fraud payment input digest+algorithm, archive byte digest/size, dan per-table typed boundaries.
 
 Implementasikan typed boundary union: `INTEGER_HIGHWATER_V1`, `MEMBERSHIP_DIGEST_V1`, `TUPLE_MEMBERSHIP_DIGEST_V1`, `MUTABLE_FULL_REFRESH_V1`. TEXT keys tidak monotonic; composite keys tuple; mutable masters full refresh. Boundary union harus mencakup seluruh rows archive final.
 
-Implementasikan freeze/fencing protocol dan `freeze-reconciliation` artifact: stop-writer/maintenance proof, fencing token/witness, snapshot/copy ordering, no pending `-wal`/`-shm`, per-table archive scan count/digest vs declared universe, authoritative archive vs working copy refs, outside-declared rows fail-closed. Implementasikan juga `archive-cutoff-tail-measurement.v1`: tail open/partial receivable, allocation/payment pre-`T0`, unverified refund claims, open cash sessions, active opname highwater gap, unresolved clearing lots, unreviewed fraud findings, dan potentially returnable pre-`T0` sales dengan counts/age/sums/digest/byte estimates yang diwitness.
+Implementasikan freeze/fencing protocol dan `freeze-reconciliation` artifact: stop-writer/maintenance proof, fencing token/witness, snapshot/copy ordering, no pending `-wal`/`-shm`, per-table archive scan count/digest vs declared universe, authoritative archive vs working copy refs, outside-declared rows fail-closed. Implementasikan juga `archive-cutoff-tail-measurement.v1`: tail open/partial receivable, allocation/payment pre-`E0`, unverified refund claims, open cash sessions, active opname highwater gap, unresolved clearing lots, unreviewed fraud findings, dan potentially returnable pre-`E0` sales dengan counts/age/sums/digest/byte estimates yang diwitness.
 
 Tests: highwater/membership/snapshot mismatch fail; TEXT non-monotonic key benar; composite/null key benar; mutable full reconcile menangkap update/delete; writer race selama freeze terdeteksi; row outside declared universe fail; locator tidak menjadi identity; measurement tail hilang/tampered/parameter salah fail; key registry mismatch atau reuse archive-only key fail.
 
@@ -66,7 +67,7 @@ Implementasikan inventory baseline sesuai owner gate ODG-COST. Default teknis ko
 
 Implementasikan `inventory_company_cost_baseline_v1` per item: `qtyScaled`, `costedQtyScaled`, `costSumMinorUnits` numerator exact (`minor × scaled qty`, bukan saldo minor), state flags depleted/zero/negative denominator/unvalued stock, source movement count/digest/highwater, movement expansion digest, company state hash.
 
-Implementasikan `inventory_location_quantity_baseline_v1` per `(item,location)`: qty/costed qty/cost sum decomposition, source digest, partition contributions, conservation linkage, exception status, row hash. Derivation replay deterministic atas `BASELINE_EFFECT` saja. Movement `>=T0` tidak masuk baseline; baseline bukan movement/journal tiruan; rounded unit cost tidak boleh menjadi authority.
+Implementasikan `inventory_location_quantity_baseline_v1` per `(item,location)`: qty/costed qty/cost sum decomposition, source digest, partition contributions, conservation linkage, exception status, row hash. Derivation replay deterministic atas `BASELINE_EFFECT` saja. Movement `>=E0` tidak masuk baseline; baseline bukan movement/journal tiruan; rounded unit cost tidak boleh menjadi authority.
 
 Tests: oracle multi-tahun reconcile; conservation `sum(location)==company`; transfer satu row tidak double-count; depleted-to-zero dan impossible denominator terdeteksi; unvalued stock exact; rounded-unit-cost trap red; continuation setelah 1 dan 100 post-cutover movements sama dengan full-history oracle termasuk purchase/sale/transfer/reversal/adjustment.
 
@@ -78,10 +79,10 @@ Implementasikan baseline schema v1 per domain sesuai desain:
 - Clearing unresolved FIFO lots per `(location,channel,bank)`, lot date/remaining/credit excess/source lineage/digest. Jangan net saldo saja; jangan klaim direct sale lineage.
 - Receivable open/partial positions dengan initial outstanding, net allocation/reversal/cancellation, last payment times, due date, status, credit policy/hold/evaluation state, journal/allocation/cancellation lineage digest. Open state tanpa batas umur.
 - Cash session closure/baseline decomposition per source type dengan expected drawer equation exact. Atomic cash-session group atau owner-approved baseline mode; selector tanggal saja invalid.
-- Opname active-session baseline bila owner memilih mode itu: book qty/cost pada `H0`, delta digest `H0..T0`, observations/interim/adjustment lineage. Baseline `T0` tidak boleh dipakai untuk book qty `H0`.
+- Opname active-session baseline bila owner memilih mode itu: book qty/cost pada `H0`, delta digest `H0..E0`, observations/interim/adjustment lineage. Baseline `E0` tidak boleh dipakai untuk book qty `H0`.
 - Returnable-sale boundary artifact sesuai ODG-RET: federated operational resolver, signed capsule, owner max-age policy, atau full copy dengan measurement acceptance.
 
-Tests: backdated receivable payment exactly-once; reversal lintas boundary; clearing debit lot pre-`T0` dikonsumsi credit post-`T0`; open cash session >14 hari; active opname straddler; return pre-`T0` tanpa resolution fail-closed; physically copied baseline/reference rows tidak double-count di crossing/as-of report; tamper satu qty/value mengubah baseline hash.
+Tests: backdated receivable payment exactly-once; reversal lintas boundary; clearing debit lot pre-`E0` dikonsumsi credit post-`E0`; open cash session >14 hari; active opname straddler; return pre-`E0` tanpa resolution fail-closed; physically copied baseline/reference rows tidak double-count di crossing/as-of report; tamper satu qty/value mengubah baseline hash.
 
 ## WORKSTREAM F — Fraud closure registry dan forensic/economic closure
 
@@ -91,7 +92,7 @@ Implementasikan scan coverage declaration tepat satu: final complete scan-to-`H`
 
 Implementasikan deterministic exception report dan resolution workflow. Detector minimum sesuai desain: adjustment pairs, qty-zero value-delta, revaluation anomalies, denominator anomalies, per-location mismatch, manual adjustments, depleted-cost anomaly, timestamp clusters, allocation reversal anomaly, cash closure inconsistency, clearing FIFO anomaly, returnable/open-state lineage putus.
 
-Tests: rolling 30-day pattern mulai pre-`T0` tetap equivalent post-cutover; unresolved findings dan full review chain closure; checkpoint tidak false-advance; dua adjustment legitimate menaikkan valuation 60.000 reconcile tetapi signing ditolak sampai economic approval eksplisit.
+Tests: rolling 30-day pattern mulai pre-`E0` tetap equivalent post-cutover; unresolved findings dan full review chain closure; checkpoint tidak false-advance; dua adjustment legitimate menaikkan valuation 60.000 reconcile tetapi signing ditolak sampai economic approval eksplisit.
 
 ## WORKSTREAM G — Immutable archive enforcement
 

@@ -10,6 +10,7 @@ Kamu lane implementasi `post-migration-21-copy-forward-engine` untuk repo `kasir
 4. Baca lengkap sebelum coding:
    - `docs/ops/copy-forward-engine-design-2026-12.md` terutama section 21 Amendment R3 — source of truth lane ini, dengan section 20 R2 sebagai konteks;
    - `docs/reviews/copy-forward-adversarial-r2-2026-12.md` dan `docs/reviews/copy-forward-amendments-r3-2026-12.md` — verdict/traceability R3;
+   - `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` — lexicon, artifact matrix, sequencing, dan gate register lintas desain;
    - `docs/reviews/copy-forward-design-adversarial-2026-12.md` — fatal findings yang harus diuji tertutup;
    - `docs/ops/cross-cutoff-domain-closure-2026-12.md` — atomic closure domain dan measurement tails;
    - `docs/ops/pre-migration-program-r2-2026-12.md` khususnya WS-03d, WS-04, dependency graph, dan gate G3/G5;
@@ -39,7 +40,7 @@ Implementasikan execution engine yang menyalin rows legacy production-selected k
 - idempotency registry dan key-highwater manifest seluruh source termasuk archive-only tail;
 - checkpoint batch atomic, finalization journal crash-safe, dan atomic manifest publication;
 - attachment external-file consistency/security/copy manifest mengikuti canonical generated storage dan quarantine resolver;
-- verification full counts/hashes/FK/integrity/schema/economic conservation memakai CFRVE-1 dan baseline-artifact equations;
+- verification full counts/hashes/FK/integrity/schema/economic conservation memakai CFRVE-1 dan `copyforward-baseline-artifact.v1` equations;
 - memory tidak tumbuh linear dengan rows; disk/WAL/path-length preflight fail-closed dengan measured proof;
 - rollback/cleanup/data-protection migration-only artifact yang terukur.
 
@@ -52,7 +53,7 @@ Lane ini tidak boleh memakai downstream acceptance sebagai syarat circular. Guna
 | Concern | Lane 21 harus membuktikan sendiri | Input/decision wajib | Downstream hard gate di luar completion Lane 21 |
 |---|---|---|---|
 | selection/copy/reconcile/crash/verification | executable engine, matrix oracle, fixtures, metrics, manifests | schema HEAD, owner implementation gate, read-only proof | production rehearsal WS-04 |
-| baseline economics | verifier equations, artifact binding, negative fixtures | signed `baseline-artifact.v1` grain/version benar | WS-03c signoff; WS-03e federation equivalence |
+| baseline economics | verifier equations, artifact binding, negative fixtures | signed `copyforward-baseline-artifact.v1` grain/version benar | WS-03c signoff; WS-03e federation equivalence |
 | row-partition consumption | manifest generation + independent verification | consumer contract version | boundary-aware EM6/EM7/WS-03e implementation; chain smoke post-integration |
 | key/idempotency/highwater | registry/highwater manifest complete + signed handoff | logical-key overlay/domain owner decisions | final migration/runtime allocator gate + first-write no-reuse proof |
 | returnable sale | measurement, hard stop, implementation of selected copy/evidence behavior | owner strategy: resolver/capsule/copy threshold/max-age | operational resolver/capsule runtime if strategy requires it |
@@ -177,8 +178,10 @@ Ikuti order ini agar setiap perubahan punya red-green loop. Jangan menulis selur
 
 ### 10. Baseline artifact, partition manifest, dan verification engine
 
-- Implementasikan `baseline-artifact.v1` reader/binding/validator sesuai section 21.2: `E0/P0`, row-level membership oracle stream+manifest, effect algebra refs, grain equations. Artifact absent, unsigned/unverified, oracle missing/incomplete, version mismatch, grain incomplete, atau source binding mismatch fail-closed.
+- Implementasikan `copyforward-baseline-artifact.v1` reader/binding/validator sesuai section 21.2: `E0/P0`, row-level membership oracle stream+manifest, effect algebra refs, grain equations. Artifact absent, unsigned/unverified, oracle missing/incomplete, version mismatch, grain incomplete, atau source binding mismatch fail-closed.
 - Implementasikan signed `copyforward-row-partition-manifest.v1` row-level untuk copied rows plus archive-only complement counts/digests/highwater.
+- Implementasikan `copyforward-logical-lineage-companion.v1` satu-ke-satu dengan row partition manifest: logical fact identity, original/physical identity, lineage parent, partition/reason, baseline equation ref, dan closure path digest.
+- Implementasikan final signed `copyforward-movement-ordinal-manifest.v1` memakai WS-03c movement-ordering proof: canonical movement key→dense ordinal `1..N`, highwater `N`, digest, key/highwater registry binding, dan allocator handoff proof `N+1`.
 - Implementasikan independent verifier yang recompute selection/completeness/count/digest dari source snapshot dan target, bukan hanya signature check.
 - Implementasikan conservation checks: inventory qty/cost per grain, journal dimension balances, receivable lineage/outstanding, clearing unresolved lots, cash session atomic equation, return/opname lineage, no double representation.
 - Implementasikan oracle `purchase +10`, backdated sale `-4`, valid post-cutoff sale `-2` => final quantity `4`; negative oracle `0` double-count dan `8` gap harus gagal.
@@ -292,7 +295,7 @@ Lane **tidak** harus membuktikan sendiri hal berikut sebagai completion criterio
 1. implementation copy-forward engine dan verification engine;
 2. tests lengkap di atas;
 3. ops harness/evidence baru untuk scale/memory/disk/resume/path-length/closure-inflation, tanpa menimpa evidence lama;
-4. machine-readable artifacts/fixtures untuk selection matrix, row-partition manifest, baseline binding, idempotency registry, key highwater handoff, finalization journal, dan attachment manifest;
+4. machine-readable artifacts/fixtures untuk selection matrix, row-partition manifest, logical lineage companion, movement ordinal manifest, baseline binding, idempotency registry, key highwater handoff, finalization journal, dan attachment manifest;
 5. dokumentasi/runbook amendment yang diperlukan untuk operator preflight, cleanup, data-protection, dan downstream handoff;
 6. integration evidence **bila tersedia** bahwa sealed target valid sebagai input boundary-aware EM6 streaming; bila belum tersedia, dokumentasikan dependency exact, bukan klaim pass;
 7. ringkasan `npm run verify` hijau, scale yang benar-benar dijalankan, metrics, exact environmental failures, deviation, dan explicit note bahwa ini bukan owner GO production migration.

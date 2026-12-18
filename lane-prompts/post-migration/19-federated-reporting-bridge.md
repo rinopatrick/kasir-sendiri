@@ -7,12 +7,13 @@ Prompt ini adalah dispatch fokus WS-03e. Ia tidak menghapus parent `lane-prompts
 ## PRECONDITION KERAS
 
 1. **Owner gate dulu.** Lane ini hanya boleh mulai setelah Patrick eksplisit membuka freeze implementation WS-03e, meratifikasi OD-1..OD-6/R3 owner gates, dan menyatakan sequencing terhadap WS-03a–WS-03d serta parent cutoff-security lane. Jika belum, STOP; jangan mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
-2. **Upstream artifact gate dulu.** Sebelum inventory/kartu stok/opname implementation, signed `copyforward-movement-ordinal-manifest.v1` dan allocator highwater proof harus ada. Sebelum partition federation, signed `copyforward-row-partition-manifest.v1`, logical lineage companion manifest (OG-FB-03), boundary manifest, baseline artifact, dan registry hash yang cocok harus ada. Bila artifact belum ada, bangun hanya fixture/contract/oracle atau STOP sesuai owner sequencing; jangan invent semantics upstream.
+2. **Upstream artifact gate dulu.** Sebelum inventory/kartu stok/opname implementation, signed `copyforward-movement-ordinal-manifest.v1` dan allocator highwater proof harus ada. Sebelum partition federation, signed `copyforward-row-partition-manifest.v1`, `copyforward-logical-lineage-companion.v1` (OG-FB-03), boundary manifest, `copyforward-baseline-artifact.v1`, dan registry hash yang cocok harus ada. Bila artifact belum ada, bangun hanya fixture/contract/oracle atau STOP sesuai owner sequencing; jangan invent semantics upstream.
 3. Wajib jalankan `git remote -v` dan pastikan `rinopatrick/kasir-sendiri`; mismatch => STOP.
 4. Baca `AGENTS.md`. Invoke skill lifecycle yang relevan. Implementation wajib TDD red-green-refactor dan serial: maksimal satu writing implementation context; tidak ada parallel write subagent. Review/research subagent read-only bila Patrick mengizinkan.
 5. Baca lengkap sebelum coding:
    - `docs/ops/federated-reporting-bridge-design-2026-12.md` — satu-satunya source of truth lane ini;
    - `docs/reviews/federated-bridge-amendments-r3-2026-12.md` — traceability dan residual owner gates;
+   - `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` — lexicon, artifact matrix, sequencing, dan gate register lintas desain;
    - `docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md` terutama canonicalization, registry, manifest, baseline, production bridge requirement;
    - `docs/ops/copy-forward-engine-design-2026-12.md` section 20 terutama CF-TIME-1, partition manifest, baseline equations, key/highwater, finalization;
    - `docs/ops/cross-cutoff-domain-closure-2026-12.md`;
@@ -30,10 +31,10 @@ Implementasikan federated exact reporting bridge sesuai R3: sealed archive read-
 
 ## Keputusan R3 yang tidak boleh dilanggar
 
-1. **Temporal lexicon sinkron.** `T0econUtc` adalah business/effect cutoff upstream `T0`; `H_T` adalah ingestion/membership boundary vector per table; `E0:=T0econUtc` untuk v2. Tidak ada comparison lintas type timestamp↔ingestion position.
+1. **Temporal lexicon sinkron.** `E0` adalah canonical economic/business-effect cutoff UTC. `T0econUtc` adalah wire/provenance alias exact untuk `E0`; upstream `T0`/`T0Utc` adalah alias historis yang harus diterjemahkan ke `E0`. `H_T` adalah ingestion/membership boundary vector per table. Tidak ada comparison lintas type timestamp↔ingestion position.
 2. **Partition vocabulary upstream pass-through.** Gunakan `EXACT_ACTIVITY_COPY`, `BASELINE_EFFECT`, `REFERENCE_COPY`, `ARCHIVE_ONLY_DETAIL`, `REJECT_QUARANTINED`, plus exact-side `EXACT_NEW`. Jangan memakai `COPY_FORWARD_ACTIVITY`/`QUARANTINED` pada implementation v2.
 3. **Exactly-once logical identity.** Dedupe pada `logicalFactIdentity` setelah actor filter dan sebelum totals/pagination. `BASELINE_EFFECT` represented dan `REFERENCE_COPY` tidak menjadi activity baru; late-backdated apply once.
-4. **Baseline bukan activity.** Baseline genesis adalah typed state/proof pada `T0`; tidak pernah tampil/dihitung sebagai journal/movement/payment activity.
+4. **Baseline bukan activity.** Baseline genesis adalah typed state/proof pada `E0`; tidak pernah tampil/dihitung sebagai journal/movement/payment activity.
 5. **Non-additive algebra per family.** Running balance, moving average, clearing FIFO, receivable state, cash position, inventory valuation, opname variance direkonstruksi sesuai R3; tidak menjumlahkan saldo final legs.
 6. **Exact leg mutable epoch.** Semua exact reads satu snapshot; multi-page cursor revalidates epoch/artifact digests; mismatch => `REPORT_SNAPSHOT_INCONSISTENT`.
 7. **Export atomic.** Immutable generation directory + registry compare-and-swap adalah satu-satunya publish authority. Data+sidecar bukan pair atomic hanya karena dua rename.

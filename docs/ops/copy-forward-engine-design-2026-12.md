@@ -7,6 +7,17 @@ Scope: desain execution engine untuk menyalin subset hot/state/closure dari data
 
 **Amendment authority:** section 20 adalah correctness contract R2; section 21 adalah authoritative R3 implementation contract-pack berdasarkan adversarial re-review R2. Bila prose lama di section 1–20 lebih longgar atau bertentangan, section 21 menang.
 
+## 0A. Amendemen rekonsiliasi lintas-desain 2026-12
+
+Subsection ini normatif dan menang atas prose lama section 1–21 yang lebih longgar, selama tidak mengubah contract-pack R3.
+
+1. Semua bare `T0` di section 1–20 adalah alias historis untuk `E0`; semua bare `H` adalah koleksi typed boundary `{H_T}`, bukan scalar integer/timestamp. Reader/implementer wajib memakai `E0`, `P0`, dan `H_T` sesuai §21.1. Field/wire lama hanya boleh dibaca melalui translation explicit; tidak ada artifact baru yang menulis bare `T0`.
+2. Semua referensi `baseline-artifact.v1` di section 1–20 dan lane prompt adalah shorthand historis. Schema reader authoritative adalah `copyforward-baseline-artifact.v1` sesuai §21.2/§21.5. Artifact dengan hanya final-highwater digest atau tanpa membership oracle rows bukan input valid.
+3. `COPY_FORWARD_ACTIVITY`, `ARCHIVE_ONLY`, dan `QUARANTINED` bukan output migration partition. Mereka hanya label compatibility/read-model melalui `CF-BRIDGE-VISIBILITY-MAP-V1`. Authoritative crossing/federated-v2 memakai pass-through enum upstream `EXACT_ACTIVITY_COPY`, `BASELINE_EFFECT`, `REFERENCE_COPY`, `ARCHIVE_ONLY_DETAIL`, `REJECT_QUARANTINED` plus exact-side `EXACT_NEW`.
+4. Finalization WS-03d wajib memproduksi dua companion artifact yang sebelumnya hanya implicit downstream assumption: `copyforward-logical-lineage-companion.v1` dan signed `copyforward-movement-ordinal-manifest.v1`. Ordering proof semantic berasal dari WS-03c; WS-03d mem-finalize/publish mapping terhadap snapshot/copy set. Keduanya hash-bound satu-ke-satu dengan row partition manifest/key registry.
+5. `_cf_session` dan export evidence-nya memakai binding canonical berikut: `control_schema_version`, `session_id`, `source_schema_descriptor_ref/source_schema_hash`, `target_migration_load_inventory_hash`, `expected_final_inventory_hash` (artinya final target schema inventory setelah trigger restore/cleanup; bukan digest economic baseline artifact), snapshot identity/content digest, boundary candidate/manifest refs, `E0/B0/businessTimezone/timezoneDbVersion/compilerVersion`, `P0` digest, `H` digest, classifier/partition registry version+content digest, selection matrix/closure plan/copy plan digests, baseline artifact ref+digest, owner approval refs, dan status/state digest. Field `baseline inventory` pada prose lama berarti schema inventory final target kecuali secara eksplisit disebut `baselineArtifactHash`.
+6. Production-shaped seal memakai artifact production/rehearsal nyata yang content/signature-valid. Synthetic signed fixtures hanya membuktikan contract/oracle/fixture implementation dan tidak pernah menghasilkan production seal, production boundary signature, atau production GO.
+
 ---
 
 ## 1. Keputusan inti
@@ -46,7 +57,7 @@ Keputusan yang mengikat:
   - 800/hari dengan closure mean fixture: ±451.974 selected core rows, ±811.340 copied rows total;
   - 4.000/hari dengan closure mean fixture: ±2.259.870 selected core rows, ±4.056.702 copied rows total.
 - Angka di atas berasal dari harness CTAS/no-index dan tidak boleh diperlakukan sebagai wall-clock production commitment.
-- Cutoff analysis merekomendasikan cutoff awal 14 calendar days sebelum exact UTC `T0` plus full state/reference closure; 30 hari hanya ceiling negosiasi jika histogram dan rehearsal membuktikan aman.
+- Cutoff analysis merekomendasikan cutoff awal 14 calendar days sebelum exact UTC `E0` plus full state/reference closure; 30 hari hanya ceiling negosiasi jika histogram dan rehearsal membuktikan aman.
 - Oracle wajib R21: purchase `+10`, backdated sale `-4`, valid post-cutoff sale `-2` harus menghasilkan final quantity oracle `4`; regression ke double-count `0` atau gap `8` adalah failure.
 
 ---
@@ -55,7 +66,7 @@ Keputusan yang mengikat:
 
 ### 3.1 Istilah
 
-- `T0`: exact UTC cutoff boundary, bukan tanggal lokal toko.
+- `E0`: exact UTC cutoff boundary, bukan tanggal lokal toko.
 - `H`: final ingestion boundary pada frozen final snapshot.
 - `L`: lower boundary/starting snapshot untuk online pre-copy.
 - `S_final`: frozen snapshot final yang menjadi satu-satunya authority untuk closeout classification.
@@ -90,7 +101,7 @@ Delta immutable dilakukan dengan anti-join primary key pada snapshot, bukan asum
 
 Checkpoint batch authoritative harus commit bersama row-copy batch. Karena itu control tables `_cf_*` berada di **shadow target**, bukan hanya workspace terpisah:
 
-- `_cf_session`: session binding, source schema hash, target migration-load inventory hash, expected final baseline inventory hash, control schema version, snapshot identity, cutoff, classifier version, owner approval reference, status. Hash target tidak boleh memakai satu nama “schema hash” yang ambigu karena triggers memang absent selama load dan direstore sebelum seal.
+- `_cf_session`: session binding, source schema hash, target migration-load inventory hash, expected final target schema inventory hash, control schema version, snapshot identity, cutoff, classifier version, owner approval reference, status. Hash target tidak boleh memakai satu nama “schema hash” yang ambigu karena triggers memang absent selama load dan direstore sebelum seal.
 - `_cf_copy_unit`: table/copy-unit order, selection digest, source count, target count, status.
 - `_cf_batch`: unit, ordinal, key range, row count, bytes estimate, row hash, status, transaction token.
 - `_cf_final_gate`: hasil FK/integrity/count/hash/economic verification dan status transient `INCOMPLETE|FAILED_CLOSED|GATES_PASSED`. Status `SEALED` bukan flag sqlite; ia hanya valid pada artifact pair setelah `_cf_*` dibersihkan dan manifest eksternal menunjuk content hash target final.
@@ -143,7 +154,7 @@ Reverse/live-state closure yang wajib:
 Engine harus mengimplementasikan fixpoint closure. Pseudo-model:
 
 ```text
-seed_hot_rows(T0, H)
+seed_hot_rows(E0, H)
 seed_open_state(H)              -- open/partial receivable, open cash, active opname, pending/outbox state
 seed_reference_tables()         -- masters/config/sequences
 repeat
@@ -156,14 +167,14 @@ reject_unresolved_quarantine()
 
 Rules ringkas berikut hanya baseline historis. Contract seleksi authoritative adalah atomic closure groups, polymorphic resolver, dan per-table canonical selection matrix pada section 20.3–20.4; tidak ada implementer discretion di luar matrix itu:
 
-1. `sale_documents`: hot canonical `created_at>=T0` plus closure dari receivable, return/refund, payment, journal, attachments/audit lineage.
+1. `sale_documents`: hot canonical `created_at>=E0` plus closure dari receivable, return/refund, payment, journal, attachments/audit lineage.
 2. `movements`: hot window plus `ref_id` selected sale/return lineage plus reversal ancestry plus opname/inventory adjustment lineage plus mandatory item/location reference.
 3. `payment_allocations`: selected sale atau refund lineage; bukan hanya date window.
-4. `accounting_journal_entries`: hot canonical business `document_date>=T0`, dengan `posted_at` sebagai ingestion evidence, plus `source_type/source_id` lineage ke selected documents plus `reversal_of`/`correction_of` closure plus rows yang direferensikan dokumen lain.
+4. `accounting_journal_entries`: hot canonical business `document_date>=E0`, dengan `posted_at` sebagai ingestion evidence, plus `source_type/source_id` lineage ke selected documents plus `reversal_of`/`correction_of` closure plus rows yang direferensikan dokumen lain.
 5. `accounting_journal_lines`: semua lines untuk selected journal; tidak pernah partial per journal.
 6. `receivable_documents`: hot/open/partial state plus selected sale/opening-balance lineage.
 7. `receivable_payment_documents`: hot plus allocation/receivable lineage plus reversal chain.
-8. `receivable_payment_allocations`: payment/receivable lineage; total allocation tidak boleh partial dalam satu payment document. Untuk receivable yang selected, seluruh allocation/cancellation lineage historis wajib ikut tanpa mempedulikan business-date window, karena outstanding saat ini adalah `initial_outstanding - net payment allocation - cancellation`. Men-copy receivable lama tanpa pre-cutoff allocation lineage akan meng-overstate outstanding. Pre-cutoff rows yang ikut dalam equation itu ber-partition `BASELINE_EFFECT`; post-`T0` rows tetap `EXACT_ACTIVITY_COPY`.
+8. `receivable_payment_allocations`: payment/receivable lineage; total allocation tidak boleh partial dalam satu payment document. Untuk receivable yang selected, seluruh allocation/cancellation lineage historis wajib ikut tanpa mempedulikan business-date window, karena outstanding saat ini adalah `initial_outstanding - net payment allocation - cancellation`. Men-copy receivable lama tanpa pre-cutoff allocation lineage akan meng-overstate outstanding. Pre-cutoff rows yang ikut dalam equation itu ber-partition `BASELINE_EFFECT`; post-`E0` rows tetap `EXACT_ACTIVITY_COPY`.
 9. `cash_sessions`: open at `H`, overlap window, atau referenced by selected sale/payment/refund/journal line.
 10. `stock_opname_sessions`: active/in window; semua lines/observations/interim untuk selected session.
 11. `approvals`: pending/open state plus approval_id lineage dari selected rows.
@@ -171,10 +182,10 @@ Rules ringkas berikut hanya baseline historis. Contract seleksi authoritative ad
 13. `attachments`: active review/quarantine plus links ke selected object; blob metadata/bytes untuk selected attachment; events/links closure.
 14. `fraud_*`: policy/current config plus findings/reviews/evidence yang mereferensikan selected movement/payment/sale atau masih unresolved.
 15. `receivable_reminder_*`: recipient/config/scope full; delivery/outbox/runs/snooze hot/pending/invoice-lineage; pairing code tidak ikut default.
-16. Rows yang di-copy hanya untuk memenuhi FK dan tidak mempengaruhi opening state/economic equation diberi partition `REFERENCE_COPY`, bukan `EXACT_ACTIVITY_COPY`. Row pre-`T0` yang mempengaruhi opening state tetap `BASELINE_EFFECT` walau juga diperlukan untuk closure.
+16. Rows yang di-copy hanya untuk memenuhi FK dan tidak mempengaruhi opening state/economic equation diberi partition `REFERENCE_COPY`, bukan `EXACT_ACTIVITY_COPY`. Row pre-`E0` yang mempengaruhi opening state tetap `BASELINE_EFFECT` walau juga diperlukan untuk closure.
 17. `REFERENCE_COPY` tidak boleh silently override klasifikasi `NO_COPY_ARCHIVE_EVIDENCE`, `NO_COPY_EPHEMERAL`, atau `BOUNDARY_CONFIG_REVIEW`. Bila copied child punya mandatory FK ke tabel/row kelas itu, engine fail-closed untuk owner decision; tidak ada override otomatis demi FK closure.
 
-Malformed/postdated business dates (`not-a-date`, `1970`, `9999`, exact-`T0`, backdated/postdated rows) tetap harus masuk fixture classification oracle. Untuk rows tanpa tanggal valid, engine tidak boleh silent exclude; ia masuk quarantine atau lineage/physical identity class sesuai partition oracle.
+Malformed/postdated business dates (`not-a-date`, `1970`, `9999`, exact-`E0`, backdated/postdated rows) tetap harus masuk fixture classification oracle. Untuk rows tanpa tanggal valid, engine tidak boleh silent exclude; ia masuk quarantine atau lineage/physical identity class sesuai partition oracle.
 
 ### 5.4 Online pre-copy versus final closeout reconciliation
 
@@ -218,7 +229,7 @@ Rationale: konfigurasi backup mungkin harus melanjutkan proteksi pasca-cutover, 
 
 `stock_balance_projection`, `receivable_outstanding_projection`, `fraud_checkpoints`.
 
-Rationale: projections/checkpoints harus dibangun ulang secara deterministic. `stock_balance_projection` tidak boleh hanya menjumlah copied hot movements karena gerakan pre-cutoff sengaja tidak ikut; ia harus di-seed dari opening quantity baseline pada `T0` lalu menerapkan hot copied movements. `movement_highwater_id` harus highwater processing deterministic (maksimum movement source yang sudah direpresentasikan baseline/copy sesuai boundary), bukan `0` atau wall-clock-dependent value. `receivable_outstanding_projection` dibangun dari copied receivable facts/state closure, termasuk full allocation/cancellation lineage historis untuk receivable selected. `fraud_checkpoints` tidak copy mentah: highwater per input table di-clamp maksimum ke final ingestion boundary tanpa pernah memajukan checkpoint melewati evidence scan yang benar-benar ada; `last_successful_scan_run_id` direbind ke copied scan run atau `NULL` dengan evidence; `non_integer_checkpoint_json` direconcile terhadap membership boundary. Checkpoint tidak boleh dimajukan ke `H` hanya karena archive sengaja tidak di-copy.
+Rationale: projections/checkpoints harus dibangun ulang secara deterministic. `stock_balance_projection` tidak boleh hanya menjumlah copied hot movements karena gerakan pre-cutoff sengaja tidak ikut; ia harus di-seed dari opening quantity baseline pada `E0` lalu menerapkan hot copied movements. `movement_highwater_id` harus highwater processing deterministic (maksimum movement source yang sudah direpresentasikan baseline/copy sesuai boundary), bukan `0` atau wall-clock-dependent value. `receivable_outstanding_projection` dibangun dari copied receivable facts/state closure, termasuk full allocation/cancellation lineage historis untuk receivable selected. `fraud_checkpoints` tidak copy mentah: highwater per input table di-clamp maksimum ke final ingestion boundary tanpa pernah memajukan checkpoint melewati evidence scan yang benar-benar ada; `last_successful_scan_run_id` direbind ke copied scan run atau `NULL` dengan evidence; `non_integer_checkpoint_json` direconcile terhadap membership boundary. Checkpoint tidak boleh dimajukan ke `H` hanya karena archive sengaja tidak di-copy.
 
 `updated_at` pada derived rows tidak boleh wall clock rebuild. Gunakan deterministic boundary timestamp `H` atau value canonical yang ditetapkan plan digest; wall clock aktual hanya masuk evidence metadata. Perbandingan dengan source projection memakai semantic fields (`qty`, highwater/equation, allocation/outstanding/status), bukan timestamp trigger yang memang nondeterministic. Source projection boleh dibandingkan sebagai oracle/evidence tetapi tidak menjadi row authority. Ini juga menghindari double-apply trigger projection.
 
@@ -463,8 +474,8 @@ Risiko reuse juga berlaku untuk **integer/rowid primary keys**, bukan hanya busi
 `_cf_session` mem-bind:
 
 - source snapshot identity/content digest dan boundary identity;
-- target migration-load inventory hash, expected final baseline inventory hash, control schema version, dan application/schema version;
-- cutoff `T0`, timezone/UTC representation, selection algorithm version;
+- target migration-load inventory hash, expected final target schema inventory hash, control schema version, dan application/schema version;
+- cutoff `E0`, timezone/UTC representation, selection algorithm version;
 - partition oracle version/hash;
 - copy plan digest, dependency graph digest, git commit/build hash;
 - owner approval/copy-handling evidence reference.
@@ -538,8 +549,8 @@ Verification production wajib full untuk copied set; sampling hanya debugging ta
 
 Equation authoritative ada di section 20.6. Ringkasannya:
 
-1. Quantity conservation per `(item_id,location_id)`: `baseline_qty_at_T0 + effect(EXACT_ACTIVITY_COPY) + effect(LATE_BACKDATED_NOT_IN_T0_BASELINE) == source_qty_at_H`; rows `ALREADY_REPRESENTED_IN_T0_BASELINE` dan `REFERENCE_COPY` berkontribusi nol effect tambahan. Oracle `+10/-4/-2 => 4` wajib, dan negative double-count/gap wajib gagal.
-2. Cost conservation memakai `baseline-artifact.v1` moving-average representation yang versioned: costed qty/cost sum/numerator/denominator sesuai WS-01 pada cost grain yang disetujui; mismatch atau artifact absent/version mismatch fail-closed.
+1. Quantity conservation per `(item_id,location_id)`: `baseline_qty_at_E0 + effect(EXACT_ACTIVITY_COPY) + effect(LATE_BACKDATED_NOT_IN_T0_BASELINE) == source_qty_at_H`; rows `ALREADY_REPRESENTED_IN_T0_BASELINE` dan `REFERENCE_COPY` berkontribusi nol effect tambahan. Oracle `+10/-4/-2 => 4` wajib, dan negative double-count/gap wajib gagal.
+2. Cost conservation memakai `copyforward-baseline-artifact.v1` moving-average representation yang versioned: costed qty/cost sum/numerator/denominator sesuai WS-01 pada cost grain yang disetujui; mismatch atau artifact absent/version mismatch fail-closed.
 3. Journal conservation: debit/credit balance per selected journal dan dimension-aware baseline grain; tidak cukup company-wide aggregate.
 4. Receivable conservation: initial outstanding, allocation/cancellation/payment reversal lineage, dan partition reason codes konsisten exactly-once per document. Tidak ada allocation yatim, payment partial, atau pre-cutoff payment yang diam-diam diperlakukan sebagai `REFERENCE_COPY` non-ekonomis.
 5. Inventory/return/opname lineage: return lines menunjuk original/inventory movement closure yang benar; opname adjustments dan interim movement tidak double-count; active-opname highwater strategy section 20.3 terpenuhi.
@@ -625,7 +636,7 @@ Production data preflight juga wajib memuat:
 - inventory movement histogram per item/location;
 - age/cost-affecting movement distribution;
 - depleted-item behavior;
-- costed quantity/cost sums at exact `T0`;
+- costed quantity/cost sums at exact `E0`;
 - payment channel/bank/cash session anomalies;
 - attachment byte distribution dan missing/blob quarantine counts;
 - malformed/postdated/exact-boundary date counts.
@@ -675,7 +686,7 @@ Engine harus STOP/fail-closed, bukan lanjut best-effort, bila:
 11. partition-aware consumer contract/version absent atau downstream masih full-scan tanpa manifest awareness; untuk production GO, boundary-aware EM6/EM7 acceptance juga wajib, tetapi itu downstream gate non-circular sesuai section 20.16;
 12. owner approval/copy-handling authority tidak lengkap;
 13. returnable-sale strategy belum diputuskan atau copy inflation melebihi owner threshold;
-14. active opname `H0<T0` belum punya close/cancel/per-session-baseline/delta-copy decision;
+14. active opname `H0<E0` belum punya close/cancel/per-session-baseline/delta-copy decision;
 15. cash session atomic group tidak lengkap atau stale/open session tidak punya approved disposition;
 16. fraud scan coverage gate tidak punya `scannedThroughH=true` atau unscanned-tail owner quarantine;
 17. baseline artifact absent/version mismatch/grain incomplete;
@@ -689,7 +700,7 @@ Minimum implementation test nanti:
 
 1. Dependency graph derived dari schema HEAD; semua 111 tables terklasifikasi tepat satu kali.
 2. Topological order acyclic lintas table; self-reference handling terbukti.
-3. Selection closure fixtures: backdated sale, postdated rows, exact-`T0`, malformed `not-a-date`, `1970`, `9999`, open receivable, reversal chains, opname active, return/refund lineage.
+3. Selection closure fixtures: backdated sale, postdated rows, exact-`E0`, malformed `not-a-date`, `1970`, `9999`, open receivable, reversal chains, opname active, return/refund lineage.
 4. Oracle inventory `+10/-4/-2 => 4`.
 5. Partition disjointness/completeness/no-double-representation.
 6. CTAS guard: production code path tidak memakai CTAS untuk target tables.
@@ -754,10 +765,10 @@ Kata kunci **wajib**, **dilarang**, dan **fail-closed** bersifat normatif. Fail-
 
 Physical row identity adalah `(table_name, primary_key_canonical)` pada `S_final`; tidak ada identity berbasis timestamp atau positional scan. `primary_key_canonical` memakai encoding CFRVE-1 di section 20.11. Setiap row source pada tabel selective harus berada tepat satu partition berikut:
 
-1. `EXACT_ACTIVITY_COPY`: row activity/fact dengan canonical business/effect time `>=T0` yang belum terwakili baseline `T0`.
-2. `BASELINE_EFFECT`: row `<T0` atau late-backdated yang mempengaruhi opening/economic equation. Reason code wajib membedakan:
+1. `EXACT_ACTIVITY_COPY`: row activity/fact dengan canonical business/effect time `>=E0` yang belum terwakili baseline `E0`.
+2. `BASELINE_EFFECT`: row `<E0` atau late-backdated yang mempengaruhi opening/economic equation. Reason code wajib membedakan:
    - `ALREADY_REPRESENTED_IN_T0_BASELINE`: effect row sudah termasuk baseline artifact; row boleh physically copied untuk lineage tetapi effect-nya **tidak** dihitung lagi;
-   - `LATE_BACKDATED_NOT_IN_T0_BASELINE`: row ada pada ingestion snapshot tetapi business/effect time `<T0` dan belum termasuk baseline `T0`; effect-nya harus dihitung tepat satu kali sebagai adjustment sesudah baseline.
+   - `LATE_BACKDATED_NOT_IN_T0_BASELINE`: row ada pada ingestion snapshot tetapi business/effect time `<E0` dan belum termasuk baseline `E0`; effect-nya harus dihitung tepat satu kali sebagai adjustment sesudah baseline.
 3. `REFERENCE_COPY`: row yang dibutuhkan sebagai parent/FK/evidence/live-state anchor tetapi tidak memiliki economic effect langsung pada equation yang diverifikasi.
 4. `ARCHIVE_ONLY_DETAIL`: row terminal/closed yang tidak dibutuhkan operational state, mutation lineage, atau live audit; tetap authoritative di archive/projection.
 5. `REJECT_QUARANTINED`: row unknown/malformed/conflicting/unresolved. Jumlah partition ini pada final seal **harus nol**.
@@ -792,7 +803,7 @@ count(EXACT_ACTIVITY_COPY)
 Ada dua boundary orthogonal yang tidak boleh dicampur:
 
 1. **Ingestion/membership boundary `H`**: physical presence pada frozen `S_final`. Boundary ini menjawab “row apa yang ada pada snapshot” dan memakai highwater integer atau membership digest canonical key. Ia tidak memakai ordering timestamp dan tidak mengasumsikan PK monotonic.
-2. **Business/effect boundary `T0`**: classification ekonomi. Ia menjawab “effect row termasuk opening baseline atau activity sesudah cutoff”. Ia memakai canonical business time per entity, bukan physical insertion order.
+2. **Business/effect boundary `E0`**: classification ekonomi. Ia menjawab “effect row termasuk opening baseline atau activity sesudah cutoff”. Ia memakai canonical business time per entity, bukan physical insertion order.
 
 Canonical timestamp contract `CF-TIME-1`:
 
@@ -815,7 +826,7 @@ Canonical time minimum per entity:
 | `accounting_journal_entries` | `document_date` | `posted_at` + membership |
 | `accounting_journal_lines` | parent journal `document_date` | parent journal `posted_at` + composite key membership |
 | `accounting_settlement_evidence` | `settled_at` | `created_at` + membership |
-| `cash_sessions` | interval mulai `opened_at` sampai `closed_at`, atau unbounded selama open; overlap dinilai terhadap `T0` dan state dinilai pada `H` | membership + state fields |
+| `cash_sessions` | interval mulai `opened_at` sampai `closed_at`, atau unbounded selama open; overlap dinilai terhadap `E0` dan state dinilai pada `H` | membership + state fields |
 | `stock_opname_sessions/lines/observations` | session/line lifecycle timestamps; observation `counted_at` | membership + movement highwater fields |
 | `approvals` | `requested_at` plus lifecycle transition times | membership |
 | `audit_events` | `occurred_at` | integer highwater + membership digest |
@@ -825,11 +836,11 @@ Canonical time minimum per entity:
 
 Exactly-once rules:
 
-1. Row tepat `T0` adalah hot/exact candidate; tidak masuk opening baseline. Oracle exact-`T0` wajib pass.
-2. Row valid `>=T0` yang economically active menjadi `EXACT_ACTIVITY_COPY`, walau ingestion key tidak time-ordered.
-3. Row `<T0` yang physically copied untuk lineage tetapi sudah termasuk baseline menjadi `BASELINE_EFFECT` + `ALREADY_REPRESENTED_IN_T0_BASELINE`; consumer tidak menghitung effect-nya lagi.
-4. Row late-backdated (`business<T0`, ingestion evidence menunjukkan write sesudah baseline cut) menjadi `BASELINE_EFFECT` + `LATE_BACKDATED_NOT_IN_T0_BASELINE`; consumer menghitungnya tepat satu kali sebagai post-baseline adjustment.
-5. Row `<T0` yang hanya parent/evidence dan tidak mempengaruhi equation menjadi `REFERENCE_COPY`.
+1. Row tepat `E0` adalah hot/exact candidate; tidak masuk opening baseline. Oracle exact-`E0` wajib pass.
+2. Row valid `>=E0` yang economically active menjadi `EXACT_ACTIVITY_COPY`, walau ingestion key tidak time-ordered.
+3. Row `<E0` yang physically copied untuk lineage tetapi sudah termasuk baseline menjadi `BASELINE_EFFECT` + `ALREADY_REPRESENTED_IN_T0_BASELINE`; consumer tidak menghitung effect-nya lagi.
+4. Row late-backdated (`business<E0`, ingestion evidence menunjukkan write sesudah baseline cut) menjadi `BASELINE_EFFECT` + `LATE_BACKDATED_NOT_IN_T0_BASELINE`; consumer menghitungnya tepat satu kali sebagai post-baseline adjustment.
+5. Row `<E0` yang hanya parent/evidence dan tidak mempengaruhi equation menjadi `REFERENCE_COPY`.
 6. Bila ingestion timing tidak dapat dibuktikan untuk row economically material, engine tidak boleh menebak represented/unrepresented; row masuk quarantine dan final seal STOP.
 7. Aggregate oracle saja tidak cukup. Verification wajib row-detail exact: negative fixture double-count `0` dan gap `8` harus gagal meskipun aggregate kebetulan benar pada skenario lain.
 
@@ -870,9 +881,9 @@ Polymorphic resolver `CF-RESOLVER-1` wajib declarative/versioned. Minimal mappin
 Resolver berlaku untuk `attachment_links.object_type/object_id`, `audit_events.object_type/object_id`, `fraud_finding_sources.source_type/source_id`, journal `source_type/source_id`, reminder/followup `invoice_id`, approval payload reference bila payload schema menyatakan object id, dan logical references di `posting_requests.result_json` yang didefinisikan overlay. Unknown reference type atau known type tanpa resolver **fail-closed**. Resolver menghasilkan canonical object identity, reverse closure edge, existence status (`selected`, `archive_only`, `missing`, `ambiguous`), dan digest. Missing target untuk attachment active atau mandatory audit/fraud evidence adalah quarantine; archive-only target hanya boleh bila contract akses section 20.10 dipenuhi.
 Hard stops domain:
 
-1. **Returnable-sale hard stop.** Selector potential-returnable pre-`T0` di closure audit section 3.1 wajib diukur. Lane 21 STOP bila strategy belum owner-approved sebagai salah satu: federated operational resolver, signed returnable evidence capsule, copy closure dengan owner threshold, atau owner max-return-age policy. Tidak ada silent behavior change. Bila copy strategy dipilih dan inflasi melebihi threshold owner, STOP/NO-GO, bukan memperbesar window diam-diam.
+1. **Returnable-sale hard stop.** Selector potential-returnable pre-`E0` di closure audit section 3.1 wajib diukur. Lane 21 STOP bila strategy belum owner-approved sebagai salah satu: federated operational resolver, signed returnable evidence capsule, copy closure dengan owner threshold, atau owner max-return-age policy. Tidak ada silent behavior change. Bila copy strategy dipilih dan inflasi melebihi threshold owner, STOP/NO-GO, bukan memperbesar window diam-diam.
 2. **Cash atomicity hard stop.** Open/stale cash session yang tidak dapat ditutup/direconcile sebelum freeze hanya boleh lanjut bila full atomic rows tersedia atau owner-approved signed per-session baseline/decomposition ada. Selector partial dilarang.
-3. **Active opname hard stop.** Active session dengan `initial_movement_highwater_id<T0` harus diselesaikan oleh salah satu: close/cancel sebelum freeze, per-session signed baseline pada highwater, atau delta copy terukur. Baseline inventory `T0` saja dilarang.
+3. **Active opname hard stop.** Active session dengan `initial_movement_highwater_id<E0` harus diselesaikan oleh salah satu: close/cancel sebelum freeze, per-session signed baseline pada highwater, atau delta copy terukur. Baseline inventory `E0` saja dilarang.
 4. **Fraud scan coverage gate.** Final seal memerlukan either `scannedThroughH=true` dengan scan-run evidence lengkap atau `unscannedArchiveTail=quarantined` + owner acceptance. Checkpoint fraud tidak boleh maju ke `H` tanpa salah satu evidence itu.
 5. **Baseline artifact hard stop.** Artifact WS-03c absent, version mismatch, unsigned/unverified, atau tidak memuat grain yang diminta section 20.6 => WS-03d STOP.
 6. **Key highwater hard stop.** Manifest key highwater/idempotency yang incomplete atau final handoff verification gagal => no seal.
@@ -883,13 +894,13 @@ Matrix ini adalah normative minimum untuk seluruh 30 `SELECT_FACT` dan 19 `SELEC
 
 Legend:
 
-- `hot(col)` berarti row physically present di `S_final` dan canonical business time `col>=T0`; exact-`T0` inclusive.
+- `hot(col)` berarti row physically present di `S_final` dan canonical business time `col>=E0`; exact-`E0` inclusive.
 - `state@H` berarti state pada frozen snapshot, tanpa batas umur.
 - `NFK standard`: nullable FK yang `NULL` tidak menarik apa pun; nullable FK non-`NULL` wajib resolve selected/reference/archive sesuai contract. Non-null mandatory FK selalu menarik parent.
 - `archive terminal` berarti row lama closed/terminal yang tidak live-linked, tidak unresolved, dan tidak dibutuhkan audit/operational lineage; complement digest tetap wajib.
 - Partition assignment memakai precedence section 20.1. Semua group expansion tunduk atomic groups section 20.3.
 
-Logical machine schema `selection-matrix.v1` wajib memuat field terpisah berikut per table, walau tabel dokumentasi di bawah mengompresnya menjadi prose: primary/composite key definition, mutability class, business time columns, ingestion evidence columns, boundary inclusivity (`T0` inclusive; membership `H` inclusive pada frozen snapshot), seed/state predicate AST, forward lineage edges, reverse closure edges, nullable FK policy, polymorphic resolver reference IDs, atomic group IDs, precedence overrides (kosong berarti global precedence section 20.1), archive-only rationale, positive fixture ID, dan negative fixture ID. Nilai default berlaku konservatif: non-null mandatory FK menarik parent; nullable FK `NULL` tidak menarik; nullable FK non-null yang missing/ambiguous adalah quarantine; unknown resolver/reference type fail-closed. Tidak ada implementer discretion untuk mengisi field yang kosong.
+Logical machine schema `selection-matrix.v1` wajib memuat field terpisah berikut per table, walau tabel dokumentasi di bawah mengompresnya menjadi prose: primary/composite key definition, mutability class, business time columns, ingestion evidence columns, boundary inclusivity (`E0` inclusive; membership `H` inclusive pada frozen snapshot), seed/state predicate AST, forward lineage edges, reverse closure edges, nullable FK policy, polymorphic resolver reference IDs, atomic group IDs, precedence overrides (kosong berarti global precedence section 20.1), archive-only rationale, positive fixture ID, dan negative fixture ID. Nilai default berlaku konservatif: non-null mandatory FK menarik parent; nullable FK `NULL` tidak menarik; nullable FK non-null yang missing/ambiguous adalah quarantine; unknown resolver/reference type fail-closed. Tidak ada implementer discretion untuk mengisi field yang kosong.
 
 | Table | Mutability + canonical time | Seed predicate pada `S_final` | Closure expansion / reverse closure wajib | Archive-only negative rule |
 |---|---|---|---|---|
@@ -900,7 +911,7 @@ Logical machine schema `selection-matrix.v1` wajib memuat field terpisah berikut
 | `accounting_opening_balance_lines` | immutable; inherits batch | `batch_id` selected | composite `(batch_id,line_no)` complete per batch; account parent; receivable opening reverse link | lines whose batch archive-only |
 | `accounting_settlement_evidence` | immutable; business `settled_at`, ingestion `created_at` | `hot(settled_at)` OR journal selected OR evidence contributes to unresolved clearing lot baseline | journal group; channel/bank parents; clearing lot dimension reverse closure; NFK standard | settled old evidence not part of unresolved lots or live journal lineage |
 | `approvals` | limited-transition mutable; `requested_at`, decision/consume/revoke times | pending/unconsumed/valid `state@H` OR id referenced by selected row OR `hot(requested_at)` | requester/approver auth parents; audit/correlation links; payload object refs through resolver when schema-declared | expired/consumed terminal approvals not referenced by selected facts |
-| `cash_sessions` | one-way open→close mutable; interval `opened_at/closed_at` | open `state@H` any age OR `opened_at>=T0` OR `closed_at>=T0` OR referenced by selected sale/payment/refund/return/journal line | cash session atomic group; all financial rows naming session; drawer decisions; journal lines; reverse to location/device | closed old sessions not referenced and fully represented in baseline/archive |
+| `cash_sessions` | one-way open→close mutable; interval `opened_at/closed_at` | open `state@H` any age OR `opened_at>=E0` OR `closed_at>=E0` OR referenced by selected sale/payment/refund/return/journal line | cash session atomic group; all financial rows naming session; drawer decisions; journal lines; reverse to location/device | closed old sessions not referenced and fully represented in baseline/archive |
 | `inventory_adjustment_reversals` | immutable; `created_at` | `hot(created_at)` OR adjustment selected OR reversal movement/journal selected | parent adjustment; reversal movement; journal; approval; one-per-adjustment chain | old reversal chains not live-linked |
 | `inventory_adjustments` | immutable evidence though journal_state transition can change; `created_at` | `hot(created_at)` OR opname line/session selected OR movement/journal selected OR reversal selected | opname group; movement; journal; approval; reversal child closure; item/location parents | old closed manual adjustments not live-linked |
 | `movements` | immutable append-only; `created_at` | `hot(created_at)` OR `ref_id` sale/return selected OR reversal chain selected OR opname/inventory adjustment lineage selected | sale/return/opname groups; recursive `reversal_of`; item/location mandatory parents; fraud line evidence; attachment/audit reverse evidence | archive-only movements closed/terminal, not live-linked, represented in baseline |
@@ -920,7 +931,7 @@ Logical machine schema `selection-matrix.v1` wajib memuat field terpisah berikut
 | `stock_opname_count_observations` | immutable observation evidence; `counted_at`, `created_at` | line/session selected OR `hot(counted_at)` for observation linked to active/hot session | opname group; parent line; movement highwater evidence; idempotency registry | observations for old terminal sessions not live-linked |
 | `stock_opname_interim_movements` | immutable link rows; `detected_at` | line/session selected OR movement selected by opname group | composite `(line_id,movement_id,detection_phase)` complete; movement closure | rows for archive-only sessions not live-linked |
 | `stock_opname_lines` | limited lifecycle mutable with `state/version/final_*`; `created_at/updated_at` | session selected OR adjustment/observation reverse link | opname group complete per session; item parent; final observation; adjustments reverse closure | lines for posted/cancelled old sessions not live-linked |
-| `stock_opname_sessions` | limited lifecycle mutable; `created_at/posted_at/cancelled_at` | active status `state@H` any age OR any lifecycle timestamp hot OR adjustment/journal reverse link | opname atomic group; highwater strategy hard stop; location parent; lines/observations/interim/adjustments complete | terminal old sessions not live-linked; active pre-`T0` unresolved is stop not archive |
+| `stock_opname_sessions` | limited lifecycle mutable; `created_at/posted_at/cancelled_at` | active status `state@H` any age OR any lifecycle timestamp hot OR adjustment/journal reverse link | opname atomic group; highwater strategy hard stop; location parent; lines/observations/interim/adjustments complete | terminal old sessions not live-linked; active pre-`E0` unresolved is stop not archive |
 | `fraud_sale_line_evidence` | immutable conversion evidence; `created_at` | movement/sale selected OR finding source reverse link | sale group; movement and sale mandatory coherence; item parent; no copy without parent movement/sale | evidence for archive-only movement/sale not live-linked |
 | `fraud_sale_payment_evidence` | immutable conversion evidence; `created_at` | allocation/sale selected OR finding source reverse link | sale/cash group; allocation and sale coherence; no copy without parent allocation/sale | evidence for archive-only allocation/sale not live-linked |
 | `attachment_blobs` | limited state/quarantine mutable; `first_seen_at/quarantined_at` | blob referenced by selected attachment OR active/quarantined state `state@H` linked to live object | blob bytes/file manifest closure; attachments reverse; storage key uniqueness; no FK target assumption | blobs only linked to archive-only terminal attachments and not live evidence |
@@ -965,11 +976,11 @@ Fixture wajib mengubah minimal satu row per class antara online pre-copy dan fin
 
 ### 20.6 Baseline artifact schema dan economic equations
 
-WS-03d mengkonsumsi `baseline-artifact.v1` dari WS-03c sebagai input first-class. Artifact harus content-addressed/signature-verifiable dan memuat minimum:
+WS-03d mengkonsumsi `copyforward-baseline-artifact.v1` dari WS-03c sebagai input first-class. Artifact harus content-addressed/signature-verifiable dan memuat minimum:
 
 ```text
 artifact_version, algorithm_version, artifact_id, source_snapshot_identity,
-T0, ingestion_membership_digest_at_T0, source_highwaters_at_T0,
+E0, ingestion_membership_digest_at_P0, source_highwaters_at_P0,
 inventory_items[item_id,location_id,qty_scaled,costed_qty_scaled,
   cost_sum_minor,moving_average_representation,movement_highwater,
   row_aggregate_hash],
@@ -996,7 +1007,7 @@ Formal invariant per grain, dengan `effect()` adalah fungsi signed domain-specif
 
 ```text
 state_source(item,location,H)
-= baseline_qty(item,location,T0)
+= baseline_qty(item,location,E0)
 + sum effect_qty(EXACT_ACTIVITY_COPY rows at H)
 + sum effect_qty(BASELINE_EFFECT rows tagged LATE_BACKDATED_NOT_IN_T0_BASELINE)
 + zero effect_qty(rows tagged ALREADY_REPRESENTED_IN_T0_BASELINE)
@@ -1041,7 +1052,7 @@ Consumer contract normatif:
 1. Tidak ada downstream consumer yang boleh full-table scan lalu menganggap semua copied rows sebagai activity. Setiap consumer wajib resolve row ke manifest melalui canonical key.
 2. Exact-money conversion meng-copy/transform representation seluruh copied rows value-preservingly, tetapi economic rebuild/projection hanya menerapkan effect dari `EXACT_ACTIVITY_COPY` plus `BASELINE_EFFECT` yang ber-reason `LATE_BACKDATED_NOT_IN_T0_BASELINE`; rows `ALREADY_REPRESENTED_IN_T0_BASELINE` dan `REFERENCE_COPY` tidak di-apply ulang.
 3. Runtime/derived projections di-seed dari baseline artifact lalu menerapkan effective rows sesuai equation ref. Source projection hanya oracle comparison.
-4. Federated reporting WS-03e mendedupe exact/archive berdasarkan partition manifest. Rows pre-`T0` physically copied tidak boleh muncul dua kali dalam union report; archive-only complement tetap dibaca dari archive.
+4. Federated reporting WS-03e mendedupe exact/archive berdasarkan partition manifest. Rows pre-`E0` physically copied tidak boleh muncul dua kali dalam union report; archive-only complement tetap dibaca dari archive.
 5. Audit/attachment/evidence consumers boleh membaca `REFERENCE_COPY`/`BASELINE_EFFECT` untuk lineage, tetapi harus mempertahankan label provenance.
 6. Jika EM6/EM7 implementation masih full-table consumer tanpa partition awareness, sealed target **bukan input valid** untuk chain itu. Chain smoke menjadi post-integration acceptance setelah consumer boundary-aware owner-authorized, bukan completion criterion circular Lane 21.
 7. Alternatif physical separation activity-only tables versus evidence namespace boleh dievaluasi lane arsitektur berikutnya, tetapi tidak boleh menyamar sebagai schema-identical tanpa manifest authoritative.
@@ -1196,7 +1207,7 @@ Disposable-copy/data-protection inventory wajib memuat archive copy, workspace, 
 
 ### 20.15 Production measurement dan closure-inflation decision budget
 
-Selain histogram lama, preflight production wajib menghasilkan signed/witnessed counts dan age histogram untuk tails berikut: open/partial receivable beserta pre-`T0` allocation/payment lineage, unverified refund claims, open cash sessions, active opname highwater gap, unresolved clearing lots per dimension, unreviewed fraud findings, potentially returnable pre-`T0` sales, attachment missing/quarantine/byte distribution, malformed/postdated/exact-boundary timestamps, dan closure inflation estimate per atomic group.
+Selain histogram lama, preflight production wajib menghasilkan signed/witnessed counts dan age histogram untuk tails berikut: open/partial receivable beserta pre-`E0` allocation/payment lineage, unverified refund claims, open cash sessions, active opname highwater gap, unresolved clearing lots per dimension, unreviewed fraud findings, potentially returnable pre-`E0` sales, attachment missing/quarantine/byte distribution, malformed/postdated/exact-boundary timestamps, dan closure inflation estimate per atomic group.
 
 Output preflight harus memberi decision budget eksplisit:
 
@@ -1214,7 +1225,7 @@ Lane 21 hanya boleh acceptance terhadap artefak yang dapat dibuktikan dalam boun
 | Concern | WS-03d/Lane 21 proves itself | Required input artifact/decision | Downstream hard gate, outside Lane 21 completion |
 |---|---|---|---|
 | selection/closure/copy/crash/verification | executable engine, matrix oracle, fixtures, metrics, signed manifests | schema HEAD, owner implementation gate, read-only substrate proof | production rehearsal WS-04 |
-| baseline economics | verifier equations and fail-closed artifact binding | signed `baseline-artifact.v1` WS-03c with correct grain/version | WS-03c owner signoff; federated report equivalence WS-03e |
+| baseline economics | verifier equations and fail-closed artifact binding | signed `copyforward-baseline-artifact.v1` WS-03c with correct grain/version | WS-03c owner signoff; federated report equivalence WS-03e |
 | row-partition consumption | manifest generation/verification | agreed consumer contract version | boundary-aware EM6/EM7 and WS-03e implementation; chain smoke post-integration |
 | key/idempotency | registry/highwater manifest complete and handoff signed | logical-key overlay owner/domain decisions | runtime/final-migration allocator and first-write no-reuse proof |
 | returnable sale | measurement/hard stop/copy according to selected strategy | owner strategy decision: resolver/capsule/copy threshold/max-age | operational resolver or capsule implementation if strategy requires it |
@@ -1275,7 +1286,7 @@ Row-partition manifest wajib memuat `partitionEnumVersion="CF-PARTITION-ENUM-V1"
 
 ### 21.2 `CF-BMO-1` — baseline timing dan row-level membership oracle
 
-`baseline-artifact.v1` valid untuk Lane 21 hanya bila memuat `economicCutoff=E0`, timezone/compiler evidence, dan `baselineInputBoundary=P0` typed per table. Oracle wajib terdiri dari pair content-addressed:
+`copyforward-baseline-artifact.v1` valid untuk Lane 21 hanya bila memuat `economicCutoff=E0`, timezone/compiler evidence, dan `baselineInputBoundary=P0` typed per table. Oracle wajib terdiri dari pair content-addressed:
 
 - `baseline-membership-oracle-manifest.v1`: canonical JSON berisi schema/version, source snapshot identity, `P0`, per-table boundary kind/key columns/count/key digest/row digest, ordering proof, chunk count/bytes/digests, totals, inclusion count per grain, algorithm versions, signature envelope.
 - `baseline-membership-oracle-rows.v1.jsonl`: canonical JSONL sorted lexicographically by `(tableName, primaryKey.tupleHex)`. Setiap row pada typed universe `P0` muncul tepat satu kali; digest-only aggregate tidak cukup.
@@ -1394,6 +1405,8 @@ Schema machine minimum wajib ada sebelum implementation dispatch:
 7. `copyforward-schema-inventory.v1`/schema signature artifact: canonical schema descriptor 21.9, migration-load hash, expected final hash, object SQL digests, trigger omission/restoration proof, zero-row/scrub refs, sqlite library version.
 8. `copyforward-attachment-manifest.v1`: scan/copy entries dan freeze proof refs 21.7.
 9. `copyforward-scale-profile.v1`: fixture profile input/output 21.8.
+10. `copyforward-logical-lineage-companion.v1`: one canonical row per copied logical fact dengan `logicalFactIdentity`, `originalSourceIdentity`, `physicalCopyIdentity`, `lineageParentIdentity|null`, upstream partition class, reason codes, baseline equation ref/null, closure group/path digest, source row digest, row partition manifest binding, dan artifact content digest. Row count/digest harus reconcile exact dengan `copyforward-row-partition-manifest.v1.jsonl`; missing/extra/mismatched lineage fail-closed.
+11. `copyforward-movement-ordinal-manifest.v1`: algorithm/order proof version, source snapshot identity, canonical movement key→dense ordinal `1..N`, count/highwater `N`, per-table digest, total digest, WS-03c movement-ordering-proof ref, key/highwater registry binding, signature/witness refs. Manifest ini consumer contract untuk inventory valuation/kartu stok/opname dan allocator proof `N+1` pasca-cutover.
 
 Semua schema wajib punya golden positive/negative vectors: missing critical field, unknown version, duplicate key JSON, wrong typed value representation, key tuple mismatch, signature/domain mismatch, digest mismatch, compatibility rejection.
 

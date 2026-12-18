@@ -1,0 +1,177 @@
+# Review WS-04 rehearsal contract R1 — 2026-12
+
+Tanggal: 2026-12-18
+Lane: `plan-ws04-rehearsal-contract`
+Repo/worktree: `kasir-sendiri`, worktree `x-plan-ws04-rehearsal-c-569f023054893aab`
+Base/anchor terverifikasi: `19e701389505431dac3f1c26b406c074feaa3093`
+Design reviewed: `docs/ops/ws04-production-copy-rehearsal-design-2026-12.md`
+Lane prompt reviewed: `lane-prompts/post-migration/22-production-copy-rehearsal.md`
+
+Status: **desk review docs-only; bukan independent implementation review; bukan owner approval; bukan XG-27 decision; bukan production GO**
+
+## 1. Scope dan batas review
+
+Review ini memeriksa apakah dua artifact baru WS-04 menutup contract yang diminta lane desain:
+
+- snapshot/freeze rehearsal;
+- baseline + oracle build;
+- boundary candidate;
+- copy-forward execution;
+- EM6/EM7 chain;
+- federated projection/bridge readiness + pemisahan production evidence;
+- rollback/restore/smoke;
+- memory/disk/WAL/final-lock measurements;
+- report oracle reconciliation;
+- artifact custody/retention/cleanup;
+- failure/quarantine taxonomy;
+- environment tagging `fixture/rehearsal/production`;
+- numeric evidence template XG-27/XG-28;
+- pemisahan measured evidence versus owner threshold.
+
+Review tidak mengeksekusi rehearsal, tidak menjalankan migration engine, tidak memeriksa implementation source, dan tidak membuktikan artifact production nyata ada. Tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
+
+## 2. Authority yang dipakai
+
+Review membaca dan memakai precedence berikut:
+
+1. `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` sebagai cross-design authority;
+2. program R2 WS-00/WS-04/WS-05;
+3. desain archive-boundary/baseline, copy-forward, EM6 streaming, federated bridge;
+4. production-copy governance dan owner checklist WS-00;
+5. lane prompts 18–21 sebagai konvensi dispatch.
+
+Karena lane ini menulis design dan review dalam satu workstream, review R1 adalah self/desk review, bukan fresh-context independent adversarial review. Keterbatasan ini sengaja dicatat agar tidak diperlakukan sebagai owner sign-off atau independent assurance.
+
+## 3. Traceability coverage terhadap scope wajib
+
+| Scope wajib | Lokasi design WS-04 | Lokasi lane prompt | Verdict R1 |
+|---|---|---|---|
+| snapshot/freeze rehearsal | §6.3, binary gate §7 | R2 | **covered** |
+| owner-correction scan/plan pada copy | §6.2, metric `WS04-CORR-001` | R1, output 4 | **covered as consumption/scan contract; semantics remain WS-01/owner** |
+| baseline + oracle build | §6.4, binary gate §7 | R3 | **covered** |
+| boundary candidate | §6.5, artifact roles §5.2 | R4 | **covered** |
+| copy-forward execution, exact artifact names, dan seal artifact-pair/reseal rule | §5.2, §6.6, measurement §8.3 | R5 | **covered** |
+| EM6/EM7 chain + owner-declared EM7–EM10/selection-aware-equivalent/operational-continuation scope | §4 precondition 10, §6.7, binary gate §7 | precondition 4, R6 | **covered; scope equivalence and continuation inclusion remain owner/frozen artifacts** |
+| federated projection/bridge readiness, termasuk conditional exact genesis/first-write continuity | §3, §6.7–§6.8, §10 | R6/R7 | **covered; controlled writes remain rehearsal/diagnostic evidence** |
+| production evidence separation | §3, §10, §12 | hard rule 6, output note | **covered at contract level** |
+| archive seal/restore + rollback/restore/smoke | §6.10, binary gate §7, metric `WS04-ARCHREST-001` | R9 | **covered** |
+| memory/disk/WAL/I-O/final-lock measurements | §6.6–§6.9, §8.3 | R5/R6/R10 | **covered** |
+| report oracle reconciliation | §6.9 | R8 | **covered** |
+| artifact custody/retention/cleanup | §5, §6.12 | R11, output section | **covered** |
+| failure/quarantine taxonomy | §9 | failure section | **covered** |
+| environment tagging fixture/rehearsal/production | §2–§3 | hard rule 1 | **covered** |
+| numeric evidence template XG-27/XG-28 | §8.3–§8.4 | R10 | **covered** |
+| measured vs owner threshold separation | §8.1–§8.4 | hard rule 3 | **covered** |
+| no production number without measurement | §0, §8.1, §11 | hard rule 4 | **covered** |
+
+## 4. Konsistensi dengan cross-design authority
+
+| Check | Hasil review |
+|---|---|
+| Temporal lexicon | Design memakai `E0/B0/P0/H` sesuai reconciliation dan melarang comparison lintas type. Tidak ditemukan alias `T0` sebagai authority baru. |
+| Partition vocabulary | Design memakai upstream enum `EXACT_ACTIVITY_COPY`, `BASELINE_EFFECT`, `REFERENCE_COPY`, `ARCHIVE_ONLY_DETAIL`, `REJECT_QUARANTINED`, plus `EXACT_NEW` exact-side. Tidak menjadikan compatibility label authoritative. |
+| Artifact producer boundary | WS-04 tidak mengambil alih producer authority WS-03b/c/d/e atau EM6; ia mengorkestrasikan consumption/evidence. |
+| Non-circular bridge evidence | Design memisahkan readiness evidence rehearsal dari production evidence post-copy/pre-cutover. Tidak ada klaim WS-04 dapat menghasilkan production evidence aktual. |
+| Owner gate routing | Design §8.4 menyalin verbatim canonical rows XG-07/XG-18/XG-27/XG-28. Measurement hanya input XG-07/XG-18; lane hanya melaporkan evidence completeness untuk penilaian XG-27 dan tidak mengklaim XG-28. |
+| Environment substitution | Matrix fixture/rehearsal/production dan dataClass production-copy/production-live mencegah rehearsal-as-production substitution. |
+| EM6 trust model | EM6 tetap streaming/chained evidence; boundary/copy artifacts tetap trust/signature territory. Tidak ada conflation baru. |
+| Copy governance | Custody lifecycle, retention, destruction, orphan reconciliation, dan raw-data minimization ditarik dari WS-00 tanpa menggantikan authority WS-00. |
+
+Tidak ditemukan konflik semantic langsung dengan reconciliation pada level dokumen. Implementation nanti tetap harus membuktikan schema/artifact machine-readable benar-benar menegakkan kontrak ini.
+
+## 5. Adversarial self-check dan disposition
+
+| Finding | Risiko | Disposition R1 |
+|---|---|---|
+| F-R1-01: Rehearsal evidence bisa dipakai sebagai production evidence oleh reader downstream. | Circular gate kembali melalui interpretasi longgar. | **mitigated spec-level**: design §3/§10, lane hard rule 6, dan acceptance report memakai label eksplisit. Residual: schema implementation harus enforce, bukan hanya prose. |
+| F-R1-02: Numeric metric families dapat ditulis sebagai satu row agregat sehingga phase-specific peak hilang. | Owner melihat angka rata-rata yang menyembunyikan spike. | **fixed in draft**: design §8.3 sekarang mewajibkan expand ke row measurement atomic dengan suffix phase/metric stabil. |
+| F-R1-03: Oracle production-copy full-history bisa mahal; operator tergoda mengganti dengan sampling. | Correctness evidence turun tanpa terlihat. | **accepted explicit cost / mitigated**: design §6.9 menyatakan oracle independent exact atas frozen query matrix; sampling rows bukan substitute. Bila cost tidak feasible, itu measurement/environment failure, bukan silent pass. |
+| F-R1-04: Freeze rehearsal pada copy tidak membuktikan production operational writer-stop. | Owner bisa salah membaca duration sebagai downtime production. | **mitigated spec-level**: design §6.3 mencatat batas klaim; production window tetap owner/runbook WS-05 decision. |
+| F-R1-05: Smoke scripts belum didefinisikan exact di kontrak. | Smoke dapat menjadi vague/manual tanpa reproducibility. | **residual open precondition**: lane prompt mewajibkan scripts/versions frozen dan owner-approved. Kontrak tidak mengarang script sebelum command surface final. |
+| F-R1-06: Evidence yang perlu untuk debugging dapat memuat raw rows. | Privacy/custody conflict. | **mitigated spec-level**: artifact roles dan WS-00 memaksa klasifikasi T-B/T-C/T-D, repo/prompt prohibition, dan controlled custody. Residual operational discipline tetap owner/operator. |
+| F-R1-07: External attachment bytes dapat membuat copy scope blocked. | Rehearsal terlihat impossible bila scope salah. | **explicit fail-closed**: preconditions R0/R1 mewarisi WS-00; tidak boleh copy manual sebagai workaround. |
+| F-R1-08: `evidence-complete` bisa dibaca sebagai XG-27 pass. | Lane overclaim. | **mitigated spec-level**: design §11 dan lane acceptance format memisahkan evidence completeness dari owner assessment. |
+| F-R1-09: Owner thresholds belum ada, sehingga template mungkin kosong saat packet selesai. | Packet terlihat tidak actionable. | **intended**: template adalah input owner; lane dilarang memilih threshold. Owner packet harus meminta keputusan eksplisit. |
+| F-R1-10: Contract panjang dan bergantung pada banyak artifact upstream yang belum implementation-complete. | Dispatch terlalu dini dapat berhenti di mana-mana. | **intentional hard dependency**: preconditions dan fail-closed STOP lebih aman daripada rehearsal palsu. Ini bukan implementation-ready claim. |
+| F-R1-11: Program R2 menyebut EM7–EM10 chain atau selection-aware equivalent, sedangkan cross-design sequencing menyebut EM6 streaming/EM7 chain. | Agent bisa diam-diam memilih subset dan mengklaim scope program selesai. | **fixed in draft**: design §4/§6.7 dan lane precondition 4/R6 mewajibkan owner-declared scope plus frozen equivalence artifact; minimum EM6+EM7 tetap wajib. Residual: owner tetap harus memutuskan scope sebelum dispatch. |
+| F-R1-12: Controlled first-write drill mencampur synthetic writes dengan production-copy rows. | Hybrid clone bisa salah dipakai sebagai scale/copy evidence atau production evidence. | **fixed in draft**: design §3 menyatakan clone turunan bukan input production-copy murni, tidak valid untuk scale/copy measurement, dan controlled writes tidak pernah menjadi production evidence. Residual: schema implementation harus membawa provenance refs machine-readable. |
+| F-R1-13: Shadow target, EM6 payload, dan projection/CAS payload dapat memuat production-copy rows tetapi berisiko dilabeli evidence metadata biasa. | Retention/destruction T-C bisa dilewati dan raw rows survive sebagai “metadata”. | **fixed in draft**: design §5.2 memisahkan payload T-C controlled artifact dari owner-facing refs/digests/timings T-D; R11 tetap mewajibkan classify/destroy/reconcile semua artifact. Residual: implementasi inventory harus machine-readable, bukan prose. |
+
+## 6. Residual gaps yang sengaja tidak ditutup
+
+1. Implementation WS-01/WS-02/WS-03b/c/d/e belum dibuktikan oleh dokumen ini.
+2. Owner decisions upstream dan numeric thresholds tetap terbuka.
+3. Production trust/signing custody belum dinilai.
+4. Smoke script exact menunggu frozen command surface/owner approval.
+5. Owner-correction semantics/artifact tetap milik WS-01/owner; WS-04 hanya scan/plan/consume frozen input.
+6. Scope full EM7–EM10 versus selection-aware equivalent plus inclusion operational continuation exact-genesis/first-write proof tetap owner-declared sebelum run; dokumen ini tidak memilih.
+7. Production evidence aktual tetap hanya dapat dibuat pada production-live chain, bukan WS-04.
+8. Independent adversarial review implementation/artifact nyata masih diperlukan setelah implementation ada.
+9. XG-27 dan XG-28 tetap keputusan owner/program.
+
+## 7. Verdict R1
+
+Pada level dokumen, kontrak WS-04 **menutup scope yang diminta** dan konsisten dengan cross-design authority. Lane prompt cukup ketat untuk mencegah substitution rehearsal-as-production, threshold fabrication, oracle sampling substitution, dan cleanup/custody dilupakan.
+
+Verdict exact: **DESIGN CONTRACT COVERED AT DOCS LEVEL — OPEN FOR OWNER-GATED DISPATCH REVIEW ONLY**.
+
+Ini bukan klaim implementation-ready, bukan production readiness, bukan XG-27 pass, bukan XG-28 GO, dan bukan independent assurance atas implementation yang belum ada.
+
+## 7A. Koreksi integrasi pass kedua — 2026-12
+
+Pass pertama kontrak ini berbasis cross-design authority pada state base lane (`19e70138`). Setelah pass pertama, integration line `integrate/keeper` bergerak maju: kontrak exact lineage XG-22, redesain scale EM7–EM10, owner packet R4, audit migration-docs-drift, audit test-contract-coverage, dan **audit adversarial terhadap rekonsiliasi WS-03** sendiri. Koreksi integrasi ini men-align tiga artifact WS-04 terhadap state upstream baru. Ia tetap docs-only, tidak memutuskan owner gate, dan tidak mengubah verdict batas R1.
+
+Perubahan integrasi yang dilakukan:
+
+1. **Authority list diperluas** (design §0): `exact-lineage-migration-design-2026-12.md` (authority XG-22), `em7plus-scale-redesign-2026-12.md` (migration modes, boundary-aware invariant algebra, evidence classes, §12.3 rehearsal requirements), `owner-decision-packet-2026-12.md` + worksheet R4 (canonical gate index), dan `ws03-reconciliation-adversarial-2026-12.md` sebagai register open findings — bukan semantic authority baru, tetapi daftar blocker.
+2. **Aturan fail-closed baru**: semantics yang masih open menurut adversarial register tidak boleh diisi interpretasi agent WS-04; phase terkait menghasilkan `evidence-incomplete`/`BLOCKED` sampai authoritative amendment atau owner-frozen binding ada (design §0, precondition §4 item 12, prompt item 4b).
+3. **Migration mode explicit** owner-approved (`copyforward_archive_cutoff`/`full_migration_fallback`) menjadi precondition dan input R6; boundary-aware/selection-aware invariant algebra EM7+ §7.2 menggantikan invariant full-table pada archive-cutoff mode.
+4. **Koreksi exact genesis binding** mengikuti XG-22: `migrationArtifactSha256` adalah content digest `exact-federation-migration-input.v1` immutable bundle (XL-AM-01 anti-circular); genesis audit event `mutation_sequence=1` vs runtime `>1`; `federation_ordinal_allocator` highwater+1; write-path coverage registry; first-write proof per XG-22 §7.2. Wording lama yang hanya menyebut "migration artifact" generik diganti di design §6.7 dan prompt R6.
+5. **ADV findings dipetakan sebagai blocker bernama** pada phase terkait: ADV-16 date-only non-midnight (R3), ADV-12 WS-01 cost proof interface (R3), ADV-19 ordering families (R3/R5), ADV-11 EM6 boundary-awareness (R6), ADV-17 constraint proof router (R7), ADV-03 machine-checkable readiness-vs-production schema roles (R7), plus register penuh ADV-01..ADV-19 sebagai residual gate (design §12 item 9).
+6. **XG-22 dicatat di interpretasi gate** §8.4 sebagai upstream implementation gate dengan authority kontrak exact lineage; evidence operational-continuation rehearsal hanya sah mengikuti contract/oracle XG-22.
+7. Reading list lane prompt diperluas dengan keempat dokumen upstream baru.
+
+Yang **tidak** dilakukan koreksi ini: tidak ada amendment semantics upstream yang ditulis lane ini (ADV findings tetap open milik lane amendment/owner yang berwenang); tidak ada numeric threshold diisi; artifact names copy-forward yang dipakai kontrak ini tidak diubah karena ADV-05 menunjuk upstream sendiri belum konsisten — closure spelling canonical adalah bagian register blocker, bukan keputusan lane ini.
+
+Verdict R1 tidak berubah: **DESIGN CONTRACT COVERED AT DOCS LEVEL — OPEN FOR OWNER-GATED DISPATCH REVIEW ONLY**. Koreksi integrasi memperkuat fail-closed posture kontrak terhadap semantics upstream yang belum settled; ia tidak menaikkan readiness claim apa pun.
+
+## 7B. Koreksi blocker NEEDS-CHANGES — pass ketiga (B1/B2/B3)
+
+Independent review atas pass kedua memberi verdict **NEEDS-CHANGES** dengan tiga blocker. Pass ketiga ini menutupnya secara implementable, tetap docs-only dalam write scope yang sama.
+
+**B1 — copy-forward choreography.** Design §6.6 sekarang mendefinisikan state binding exact: `S_pre` (pristine copy content-hashed), controlled mutation window khusus controlled clone, `S_final` (frozen final snapshot, satu-satunya input recompute closeout), dan `H` vector per-table dari `S_final`. Copy topology dinyatakan explicit: **multiple inventoried copies** — pristine (`dataClass=production-copy-pure`, T-B, tidak pernah menerima controlled write) vs controlled-write clone (`dataClass=controlled-write-diagnostic`, T-C), dibedakan custody/tag dan refs `copyTopology` di run manifest. Positive controlled mutable-churn matrix mencakup seluruh enam forms `CF-MUT-1` final closeout (recompute, immutable append-only delta, inserted-mutable-row delta, mutable selective reconcile, mutable full-reference reconcile, selection retraction) plus negative drills immutable-field drift/illegal transition/attachment lifecycle. Final closeout evidence wajib membuktikan recompute actual dari `S_final` content hash — simulasi tidak valid. Measurement rows wajib memisahkan pure production-copy measurements dari controlled-write diagnostics; hanya pure measurements yang boleh mengisi measured values owner threshold. External bytes terbind explicit ke protocol `CF-ATT-FREEZE-1` scan-`A`/copy/scan-`B`/fence dengan zero-window proof.
+
+**B2 — migration mode.** Dipilih cabang scope-limitation yang diizinkan review: **revisi WS-04 ini hanya mencakup `copyforward_archive_cutoff`**; `full_migration_fallback` memerlukan amendment WS-04 versioned sebelum rehearsal (precondition §4 item 11, prompt 4a, R6). Ini bukan pemilihan mode owner — owner tetap memutuskan mode, tetapi fallback STOP sampai amendment ada. `migrationMode` menjadi field wajib exact pada run manifest (§5.1), measurement rows (§8.1), dan deviation log.
+
+**B3 — deviation log.** Ditambahkan artifact versioned `ws04-rehearsal-deviation-log.v1` (design §5.3) distinct dari failure/quarantine register: logical fields exact, zero-row behavior (log wajib ada walau kosong; absent = evidence-incomplete), custody T-D/no raw rows, relasi disjoint-ke-failure-register dengan cross-reference hanya untuk failure yang owner-dispositioned sebagai accepted deviation, lane outputs (prompt section DEVIATION LOG WAJIB), dan kriteria evidence-completeness (row `owner-pending` tanpa disposition atau deviation `invalidating` owner-accepted → tidak evidence-complete). Log ini lane-local dan tidak menjadi artifact-registry authority; gap canonical schema/golden-vector registry dibiarkan ke amendment R4/upstream berwenang.
+
+**Status dispatchability transparent:** WS-04 **belum dispatchable** sampai (a) R4 artifact registry/amendments upstream land menutup open findings adversarial yang menyentuh semantics artifact/temporal/ordering/bridge/EM6/control-plane, dan (b) owner gates tertulis ada (threshold numeric, migration mode, chain scope, custody acceptance). Verdict R1 tidak berubah: **DESIGN CONTRACT COVERED AT DOCS LEVEL — OPEN FOR OWNER-GATED DISPATCH REVIEW ONLY**. Separasi measured-vs-owner-threshold dipertahankan: lane hanya mengisi measured values pure production-copy dan klasifikasi `not_measured` exact; tidak ada numeric threshold yang diisi pass ini.
+
+## 8. Verification lane docs-only
+
+`npm run verify` dijalankan pada worktree ini setelah dependency workspace lokal dipasang dengan `npm ci --ignore-scripts` (manifest/lockfile tidak diubah), diulang setelah substantive contract edits final pass pertama, dan diulang lagi setelah substantive integration-correction edits final pass kedua, dan diulang lagi setelah substantive blocker-correction edits final pass ketiga (B1/B2/B3); pencatatan angka duration di bawah adalah satu-satunya perubahan dokumenter setelah run tersebut. Ringkasan output akhir exact (run pass ketiga):
+
+```text
+> kasir-sendiri@0.1.0 verify
+> npm run typecheck && npm run check:exact-money-static && npm test
+
+> kasir-sendiri@0.1.0 typecheck
+> tsc --noEmit
+
+> kasir-sendiri@0.1.0 check:exact-money-static
+> node scripts/check-exact-money-static.ts
+[checker melaporkan hanya entri "baselined debt" yang sudah ada; command tidak gagal]
+
+ℹ tests 1941
+ℹ suites 0
+ℹ pass 1941
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 58891.8658
+
+exit code: 0
+```
+
+Interpretasi terbatas: hasil ini membuktikan verification baseline implementation repo pada worktree docs-only ini. Ia **bukan** WS-04 rehearsal evidence, bukan measurement production-copy, dan bukan production readiness.

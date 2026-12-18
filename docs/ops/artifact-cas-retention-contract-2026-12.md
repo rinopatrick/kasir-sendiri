@@ -30,7 +30,7 @@ Kontrak storage/CAS/retention tidak boleh mencampur trust model. Inventory di ba
 |---|---|---|---|---|---|
 | **F-EM6** — EM6 streaming evidence package internals | `em6-row-evidence/` chunks (`jsonl-gzip-chunked-v1`), sidecars canonical `input-inventory.json`, `conversion-spec.json`, `execution-contract.json`, `relocation-events.jsonl` bila ada, `manifest.json` | immutable DB metadata hash-lock + manifest hash + logical/artifact chains + whole-payload hash. **Bukan owner-signed artifact.** | content hash/chains; locator path bukan identity dan tidak masuk data binding | immutable; mismatch setelah seal fail-closed; tidak ada overwrite silent | `em6-streaming-redesign-2026-12.md` R3-02/04/09/11/12, §4 |
 | **F-XM** — exact-money per-slice operator evidence packages (EM6–EM10) | canonical artifact files pada root per slice (`artifacts-em6`…`artifacts-em10`): core package `semantic_snapshot`, `maintenance_window_attestation`, `stopped_process_list`, `two_process_writer_rehearsal`, `continuity_procedure`, `owner_downtime_acceptance`, `serial_integration_lock`, `sale_split_owner_corrections`/`movement_cost_owner_corrections` bila ada; per-slice tambahan — EM8: `active_policy_rules_export`, `pending_approvals_export`, `customer_credit_export_review`, `customer_credit_digit_preservation_certification`; EM9: `drill_evidence_bundle`; EM10: `owner_read_retirement_approval`, `no_supported_consumer_evidence`, `audit_export_archive`, `migration_report_archive`, `strict_static_guard_evidence`; migration report chain. EM8/EM10 export artifacts memakai contract `streaming-row-digest` — commitment count/hash/bytes, bukan embedded rows | database-durable audit anchor (migrationActor/approvedBy/ownerDecisionRef/execution window/backup+restore-drill binding/hash seluruh artifact bytes) + Ed25519 evidence signature diverifikasi terhadap `--trusted-evidence-signing-key-fingerprint` yang dibaca dari custody owner eksternal. Boundary same-host **tamper-evident, not tamper-proof** — diakui eksplisit runbook | audit anchor rows + artifact byte hashes + signature; locator path bukan identity | canonical names no-overwrite; perubahan pasca-seal mismatch terhadap audit anchor — no-overwrite di sini bukan OS immutability melainkan coherence terhadap anchor | `exact-money-production-migration-runbook.md` threat boundary/artifact root rules/evidence signing; `em7plus-scale-redesign-2026-12.md` §2.3 |
-| **F-BND** — signed boundary/copy-forward artifacts | boundary manifest, `copyforward-baseline-artifact.v1`, membership oracle manifest+rows, `copyforward-selection-matrix.v1`, `copyforward-row-partition-manifest.v1` summary + `copyforward-row-partition-rows.v1` stream, `copyforward-archive-only-complement.v1`, `copyforward-movement-ordinal-manifest.v1`, `copyforward-logical-lineage-companion.v1`, `copyforward-resolver-inventory.v1`, `copyforward-key-highwater-manifest.v1`+idempotency registry, `copyforward-schema-inventory.v1`, `copyforward-attachment-manifest.v1`, `copyforward-scale-profile.v1`, `copyforward-finalization-journal.v1.jsonl`, `_cf_*` control export evidence, closure attestation | per-artifact sesuai registry section 1.2: canonical content id + Ed25519 domain-separated signature + witness terhadap `archive-cutoff-trust-bundle.v1` untuk artifact envelope-signed (`copyforward-artifact-envelope.v1`); digest binding ke signed artifacts untuk evidence files append-only/hash-chained | content id + signature envelope; triplet `(environment,dataClass,artifactPurpose)` wajib | immutable; rotation key epoch hanya sah melalui trust bundle monotonic custody catalog | `archive-cutoff-boundary-baseline-design-2026-12.md` §6/§9; `copy-forward-engine-design-2026-12.md` §20/§21; reconciliation matrix §3 |
+| **F-BND** — signed boundary/copy-forward artifacts | boundary manifest, `copyforward-baseline-artifact.v1`, membership oracle manifest+rows, `copyforward-selection-matrix.v1`, `copyforward-row-partition-manifest.v1` summary + `copyforward-row-partition-rows.v1` stream, `copyforward-archive-only-complement.v1`, `copyforward-movement-ordinal-manifest.v1`, `copyforward-logical-lineage-companion.v1`, `copyforward-resolver-inventory.v1`, `copyforward-key-highwater-manifest.v1`+idempotency registry, `copyforward-schema-inventory.v1`, `copyforward-attachment-manifest.v1`, `copyforward-scale-profile.v1`, `copyforward-finalization-journal.v1`, `_cf_*` control export evidence, closure attestation | per-artifact sesuai registry section 1.2: canonical content id + Ed25519 domain-separated signature + witness terhadap `archive-cutoff-trust-bundle.v1` untuk artifact envelope-signed (`copyforward-artifact-envelope.v1`); digest binding ke signed artifacts untuk evidence files append-only/hash-chained | content id + signature envelope; triplet `(environment,dataClass,artifactPurpose)` wajib | immutable; rotation key epoch hanya sah melalui trust bundle monotonic custody catalog | `archive-cutoff-boundary-baseline-design-2026-12.md` §6/§9; `copy-forward-engine-design-2026-12.md` §20/§21; reconciliation matrix §3 |
 | **F-PROJ** — federated projection/export artifacts | projection artifact+manifest typed tables, export generation directories `exports/tmp`/`sealed`, export registry rows | content-addressed SHA-256; registry compare-and-swap publish authority; CAS replication state machine | content hash; generation immutable | immutable per generation; publish hanya `SEALED→PUBLISHED` CAS | `federated-reporting-bridge-design-2026-12.md` §6/§9/§11 |
 | **F-BKP** — protected backup packages | `.ksbrpkg` payload terenkripsi, `.manifest.v2.json`, `.sig`, evidence external-byte coverage bila ada | payload encryption + signature + verify `pass`; catalog/custody owner | backup id + hash evidence | immutable; rotation USB copy protected-only | `backup-operations-runbook.md`; `production-copy-governance-2026-12.md` |
 | **C-CTL** — control/workspace diagnostic classes | `_cf_session` live rows, copy-forward workspace SQLite, EM6 workspace sidecar (`*.em6-workspace.sqlite`), fence sidecar `em6-write-fence.sqlite`, `em7plus-stage-workspace/v1` (proposal) migration-only workspace, temp/scratch files | **bukan trust anchor** — live mutable selama run; trust anchor hanya export final hash-bound (dengan dependency unresolved ADV-14, lihat section 2.5/13) | diagnostic binding only | mutable selama run; export final immutable | copy-forward §4/§11; EM6 R3-02; EM7+ §5.1/§5.3; reconciliation §4/C-16 |
@@ -69,7 +69,7 @@ Status schema authority exact:
 | 8 | `copyforward-logical-lineage-companion.v1` | F-BND | signature envelope | schema-defined (§21.5 item 10); residual semantics ADV-15 (`exactGenesisDigest` input) adalah upstream issue, storage tidak dapat menutupnya | envelope verify; reconcile exact terhadap row partition manifest |
 | 9 | `copyforward-resolver-inventory.v1` | F-BND | signature envelope / digest binding sesuai envelope final | schema-defined (§21.4/§21.5) — generated machine artifact dari static scan HEAD + distinct values snapshot | envelope/digest verify; generation/version + resolver rule digest presence |
 | 10 | `copyforward-key-highwater-manifest.v1` + idempotency registry | F-BND | signature envelope untuk manifest; registry JSONL entries typed digest-bound | schema-defined (§21.5 item 5) | envelope verify; enforcement handoff digest presence; composite key `CfKey` shape |
-| 11 | `copyforward-finalization-journal.v1.jsonl` | F-BND (evidence file) | **append-only hash-chained journal**, head digest ter-bind ke signed artifacts/anchor; journal sendiri bukan envelope-signed object | schema-defined (§21.5 item 6/§21.6) | chain continuity + monotonic sequence + no-rewrite; storage wajib mempertahankan ordering dan tidak pernah menulis ulang; correction hanya terminal state baru |
+| 11 | `copyforward-finalization-journal.v1` (schema logical; canonical media filename memakai `.jsonl`) | F-BND (evidence stream) | **append-only hash-chained journal**, head digest ter-bind ke signed artifacts/anchor; journal sendiri bukan envelope-signed object | schema-defined (§21.5 item 6/§21.6) | chain continuity + monotonic sequence + no-rewrite; storage wajib mempertahankan ordering dan tidak pernah menulis ulang; correction hanya terminal state baru |
 | 12 | `copyforward-schema-inventory.v1` | F-BND | signature envelope | schema-defined (§21.5 item 7/§21.9) | envelope verify; dua hash berbeda (`migration_load_inventory_hash` vs `expected_final_inventory_hash`) tidak boleh tertukar |
 | 13 | `copyforward-attachment-manifest.v1` | F-BND | signature envelope | schema-defined (§21.5 item 8/§21.7) | envelope verify; freeze proof refs presence |
 | 14 | `copyforward-scale-profile.v1` | F-BND | signature envelope / digest binding | schema-defined (§21.5 item 9/§21.8) | envelope/digest verify; fixture profile input/output coherence |
@@ -128,7 +128,7 @@ Tabel section 1.2 adalah **storage-scope inventory contract**, bukan `crossdesig
 
 ### 1.2.2 Rekonsiliasi central registry R5 dan invalidation effect amendment ini
 
-Registry R5 yang dibaca untuk remediasi ini adalah object exact `2740b7a9e9a8d445e7d5df1993bea95955b8bbd8:docs/ops/cross-design-artifact-registry-v1-2026-12.md`; independent review R4 yang dikutip adalah `integrate/keeper:docs/reviews/ws03-r4-independent-review-2026-12.md` verdict NEEDS-CHANGES. Registry R5 memperbaiki sebagian blocker R4, tetapi tetap hanya candidate dan menyatakan `artifact-cas-retention` = `deferred-out-of-scope` dengan blocking dependencies “artifact-cas remediation-r2 active/unintegrated” serta `R4-REG-RETENTION-DEPENDENCY-ORDER-GATE` unresolved. Disposition artifact-CAS terhadap registry itu exact:
+Registry R5 yang dibaca untuk remediasi ini adalah object exact `2740b7a9e9a8d445e7d5df1993bea95955b8bbd8:docs/ops/cross-design-artifact-registry-v1-2026-12.md`. Independent review R4 registry yang dikutip bukan moving branch/path reference; ia dipin sebagai immutable git blob `91d34d3cc373f1a7447042cac81bdaa30ce8eef3` dengan sha256-over-blob-bytes `0ef71d3826f0596b24ff36fb7d02b73eb05c4964d4bb2566bdef6b75d95cdf52`, verdict NEEDS-CHANGES. Registry R5 memperbaiki sebagian blocker R4, tetapi tetap hanya candidate dan menyatakan `artifact-cas-retention` = `deferred-out-of-scope` dengan blocking dependencies “artifact-cas remediation-r2 active/unintegrated” serta `R4-REG-RETENTION-DEPENDENCY-ORDER-GATE` unresolved. Disposition artifact-CAS terhadap registry itu exact:
 
 | Surface | Disposition R3 | Aturan exact |
 |---|---|---|
@@ -140,6 +140,16 @@ Registry R5 yang dibaca untuk remediasi ini adalah object exact `2740b7a9e9a8d44
 | control export/control-plane digest | `requires-central-and-copyforward-amendment` | registry R5 mendaftarkan `copyforward-control-export.v1` dan `copyforward-control-plane-predrop-digest.v1` sebagai candidate. Itu tidak menutup ADV-13/ADV-14/C-16; storage tetap memakai `controlExportFaithfulness="UNRESOLVED-ADV14"` sampai amendment copy-forward authoritative + validator/golden vector ada |
 | taxonomy environment/evidence | `conditional-deferred-upstream-moving` | registry R5 memetakan `artifactPurpose` untuk WS-04 dan generic `evidenceClass`, tetapi rows WS-04 conditional-deferred. Storage tetap memakai triplet WS-04 legal aslinya dan tidak mempromosikan controlled-clone/fixture |
 | retention/dependency-order | `requires-central-amendment` | `HOUT` registry bukan retention contract. Storage sections 10/13/15 adalah input kandidat untuk `R4-REG-RETENTION-DEPENDENCY-ORDER-GATE`, bukan closure gate itu |
+
+Invalidation/currency matrix per pinned artifact yang berubah exact:
+
+| Pinned artifact pada registry R5 | Dependency group / invalidation effect registry | Digest pin lama | Effect amendment artifact-CAS R2/R3/R4 |
+|---|---|---|---|
+| `docs/ops/artifact-cas-retention-contract-2026-12.md` | `artifact-cas-retention-contract` / `family-fail-closed` untuk family `artifact-cas-retention` | `02ed6a26a523fcad5cfe1fed25b3ea6a1f27b7f4b82e133da21cd0f893af4576` | konten sudah berubah; trigger `DEPENDENCY_DIGEST_MISMATCH` untuk artifact ini dan dependency group true; family artifact-CAS pada registry candidate fail-closed sampai refreshed registry amendment + revalidation artifact owner-dispositioned ada |
+| `docs/reviews/artifact-cas-retention-r1-2026-12.md` | `artifact-cas-retention-contract` / `family-fail-closed` untuk family `artifact-cas-retention` | `cb06c536031815069d8d216c14175198f293553ac9cc019dabb0618c82eb27bc` | konten sudah berubah; trigger digest mismatch yang sama. Self-review tidak boleh dipakai registry consumer sebagai evidence current; family tetap fail-closed sampai revalidation |
+| `lane-prompts/post-migration/26-artifact-cas-retention.md` | `lane-hard-gate-context` / `revalidation-required` untuk family `lane-dispatch-context` | `b159ecf1cd77b7637acbe4d88a5df954095672abeb6d8102f5ff5054cdb4a5d5` | konten sudah berubah; pinned lane context stale dan memerlukan revalidation. Ini tidak membuka dispatch lane; sebaliknya implementation dispatch tetap blocked sampai lane context/registry revalidated dan hard dependencies lain closed |
+
+Schema-versus-filename rule exact: `artifactSchema` adalah logical schema identifier dan tidak pernah memakai suffix filename/media seperti `.json` atau `.jsonl`. `copyforward-finalization-journal.v1` adalah schema logical untuk stream hash-chained; `.jsonl` hanya canonical filename/media shorthand. Rule yang sama berlaku untuk semua stream artifacts rows/logical-lineage/key-highwater/idempotency/attachment/control-export. Consumer yang menemukan spelling lama `copyforward-finalization-journal.v1` harus memperlakukannya sebagai filename/media shorthand pre-amendment, bukan schema identity baru; bila binding digest schema logical tidak ada, consumer fail-closed.
 
 Aturan anti-moving-target: bila central registry berubah lagi sebelum ratification, artifact-CAS tidak silently mengikuti. Implementer wajib membandingkan registry revision/content digest pada dependency-status artifact section 15.1; mismatch berarti `STILL_BLOCKED`, bukan pemilihan nama terbaru.
 
@@ -223,7 +233,7 @@ Aturan exact:
 
 ### 1.6A Artifact-pair entity/generation machine normalization
 
-`RESEALED_GENERATION` pada prose di atas **bukan state**. R3 menormalkan empat entity berbeda:
+Reseal **bukan state** dan tidak ada token state tambahan di luar enum generation di bawah. R4 menormalkan empat entity berbeda:
 
 | Entity | Identity exact | State/evidence |
 |---|---|---|
@@ -232,22 +242,43 @@ Aturan exact:
 | `resealEvent` | unique event id + digest dalam hash-chain journal | actor/reason redacted, predecessor generation digest, incident/quarantine refs, verifier evidence |
 | `consumptionBinding` | upstream final transaction/marker object | saat ini `HONESTLY-BLOCKED-UPSTREAM`; storage tidak boleh mengisi/infer |
 
-State generation closed enum: `UNSEALED_PREPARE`, `PRESEAL_VERIFYING`, `SEALED`, `SEALED_SUPERSEDED_RETAINED`, `CONSUMED_OR_ACTIVATED`, `FAILED_CLOSED`, `QUARANTINED`, `DISCARD_REQUIRED`, `DESTROYED_EVIDENCED`. Initial state selalu `UNSEALED_PREPARE` pada generation ordinal `"1"` atau generation baru hasil reseal. Terminal-for-consumption: `CONSUMED_OR_ACTIVATED`, `FAILED_CLOSED`, `DISCARD_REQUIRED`, `DESTROYED_EVIDENCED`; `SEALED_SUPERSEDED_RETAINED` retained/non-consumable. `DESTROYED_EVIDENCED` hanya metadata terminal setelah destruction evidence section 13 valid; bytes tidak lagi authoritative.
+State generation closed enum v1: `UNSEALED_PREPARE`, `PRESEAL_VERIFYING`, `SEALED`, `SEALED_SUPERSEDED_RETAINED`, `CONSUMED_OR_ACTIVATED`, `FAILED_CLOSED`, `QUARANTINED`, `DISCARD_REQUIRED`, `DESTROYED_EVIDENCED`. Initial state selalu `UNSEALED_PREPARE` pada generation ordinal `"1"` atau generation baru hasil reseal. Terminality dipisah exact: **lifecycle-terminal** hanya `DESTROYED_EVIDENCED`; **consumption-terminal** adalah `CONSUMED_OR_ACTIVATED` karena pair generation itu tidak boleh kembali menjadi sealed/unused; **resealable-after-disposition** hanya `FAILED_CLOSED` dan `QUARANTINED`; **destruction-pending** adalah `DISCARD_REQUIRED`, yang non-consumable dan bukan direct reseal source; `SEALED_SUPERSEDED_RETAINED` retained/non-consumable. `DISCARD_REQUIRED` bukan lifecycle-terminal sampai destruction evidence valid mengubahnya menjadi `DESTROYED_EVIDENCED`. `DESTROYED_EVIDENCED` hanya metadata terminal setelah destruction evidence section 13 valid; bytes tidak lagi authoritative.
 
-Transition matrix minimum `(from,event,guard,to,evidence)`:
+Event closed enum v1: `SEAL_VERIFICATION_START`, `SEAL_VERIFICATION_PASS`, `SEMANTIC_VERIFICATION_FAIL`, `POSTHASH_MUTATION_BEFORE_SEAL`, `POSTHASH_MUTATION_AFTER_SEAL`, `CRASH_OR_TIMEOUT_RECOVERY_FAIL`, `RESEAL_APPROVED`, `CONSUMPTION_BINDING_VERIFIED`, `INCONSISTENCY_DETECTED`, `QUARANTINE_DISPOSITIONED_FOR_RESEAL`, `DESTRUCTION_COMPLETED`, `RETENTION_METADATA_CLOSE`. Actor/idempotency rule: setiap event mempunyai `eventId` unique, actor identity non-secret, attempt id, input/output digest refs, dan journal compare-and-swap sequence. Event duplicate dengan `eventId` sama dan payload byte-identical adalah idempotent no-op; `eventId` sama dengan payload berbeda adalah fork/fail-closed. Interleaving dua writer diselesaikan hanya oleh single-writer journal compare-and-swap; losing writer tidak active dan wajib quarantine/incident.
+
+Transition table exhaustive `(from,event,guard,to,evidenceSchema)`; setiap kombinasi `(from,event)` yang tidak tercantum adalah **illegal transition** dan menghasilkan immutable failure evidence, bukan warning. Notasi slash pada sel `from` adalah Cartesian expansion atas state yang disebut, bukan outcome alternatif. Frasa `any nonterminal state` pada table ini expands exactly ke `UNSEALED_PREPARE`, `PRESEAL_VERIFYING`, `SEALED`, `SEALED_SUPERSEDED_RETAINED`, `FAILED_CLOSED`; `QUARANTINED` sudah berada pada quarantine sehingga event inconsistency tambahan hanya append evidence tanpa state transition, sedangkan `DISCARD_REQUIRED`, `CONSUMED_OR_ACTIVATED`, dan `DESTROYED_EVIDENCED` tidak bertransisi ke quarantine:
 
 | from | event | guard exact | to | evidence wajib |
 |---|---|---|---|---|
-| UNSEALED_PREPARE | seal verification start | preflight/gates/journal refs complete | PRESEAL_VERIFYING | attempt id, start time, input digests |
-| PRESEAL_VERIFYING | final hash+manifest publish | post-checkpoint/close hash match, manifest unique-temp fsync rename, journal head valid | SEALED | manifest digest, target hash, publish proof |
-| PRESEAL_VERIFYING | post-hash mutation detected | mutation terjadi sebelum SEALED commit | FAILED_CLOSED | mutation class, old/new hash bila ada, journal refs |
-| SEALED | post-hash mutation detected | mutation setelah SEALED commit | DISCARD_REQUIRED | same evidence plus incident disposition required |
-| SEALED/FAILED_CLOSED/QUARANTINED | reseal approved | predecessor digest+chain valid; hanya satu active generation compare-and-swap journal; tidak ada fork | new generation UNSEALED_PREPARE; old generation SEALED_SUPERSEDED_RETAINED atau tetap FAILED_CLOSED/QUARANTINED sesuai status lama | resealEvent digest, predecessor refs, quarantine/incident refs |
-| SEALED | consumption binding verified | upstream consumption marker schema+final transaction proof valid — saat ini absent | CONSUMED_OR_ACTIVATED | binding digest/transaction refs; blocked upstream |
-| any nonterminal | inconsistency/fork/custody uncertainty | hard contradiction or unknown critical evidence | QUARANTINED | reason enum, evidence refs, no auto-repair |
-| DISCARD_REQUIRED | destruction completed | legal-hold/dependency/replication checks pass | DESTROYED_EVIDENCED | destruction/residual-scan evidence |
+| UNSEALED_PREPARE | SEAL_VERIFICATION_START | preflight/gates/journal refs complete; exactly one active verification attempt per generation | PRESEAL_VERIFYING | `artifact-cas-pair-seal-attempt.v1` |
+| PRESEAL_VERIFYING | SEAL_VERIFICATION_PASS | post-checkpoint/close hash match; manifest unique-temp fsync rename; journal head valid; composite refs required present or explicitly blocked | SEALED | `artifact-cas-pair-transition-evidence.v1` |
+| PRESEAL_VERIFYING | SEMANTIC_VERIFICATION_FAIL | gate/schema/count/journal/verification failure selain mutation | FAILED_CLOSED | `artifact-cas-pair-transition-evidence.v1` |
+| PRESEAL_VERIFYING | POSTHASH_MUTATION_BEFORE_SEAL | mutation terjadi setelah target hash dan sebelum SEALED commit | FAILED_CLOSED | `artifact-cas-pair-transition-evidence.v1` |
+| PRESEAL_VERIFYING | CRASH_OR_TIMEOUT_RECOVERY_FAIL | crash window tidak dapat dibuktikan clean oleh journal/reread hash | FAILED_CLOSED | `artifact-cas-pair-transition-evidence.v1` |
+| SEALED | POSTHASH_MUTATION_AFTER_SEAL | mutation setelah SEALED commit | DISCARD_REQUIRED | `artifact-cas-pair-transition-evidence.v1` |
+| SEALED | CONSUMPTION_BINDING_VERIFIED | upstream consumption marker schema+final transaction proof valid; saat ini schema absent sehingga row ini blocked dan tidak boleh disimulasikan sebagai pass | CONSUMED_OR_ACTIVATED | `artifact-cas-pair-consumption-evidence.v1` |
+| SEALED | INCONSISTENCY_DETECTED | fork/custody/anchor/root/binding uncertainty atau unknown critical evidence | QUARANTINED | `artifact-cas-pair-transition-evidence.v1` |
+| SEALED | RESEAL_APPROVED | predecessor digest+chain valid; incident/quarantine refs bila ada; single-writer compare-and-swap menang | old `SEALED_SUPERSEDED_RETAINED`; new generation `UNSEALED_PREPARE` | `artifact-cas-reseal-event.v1` |
+| FAILED_CLOSED | QUARANTINE_DISPOSITIONED_FOR_RESEAL | disposition valid, predecessor evidence lengkap, compare-and-swap menang | old tetap `FAILED_CLOSED`; new generation `UNSEALED_PREPARE` | `artifact-cas-reseal-event.v1` |
+| QUARANTINED | QUARANTINE_DISPOSITIONED_FOR_RESEAL | disposition valid, predecessor evidence lengkap, compare-and-swap menang | old tetap `QUARANTINED`; new generation `UNSEALED_PREPARE` | `artifact-cas-reseal-event.v1` |
+| DISCARD_REQUIRED | DESTRUCTION_COMPLETED | legal-hold scan/propagation pass, dependency graph proof pass, replication residual scan pass | DESTROYED_EVIDENCED | `artifact-cas-pair-destruction-evidence.v1` |
+| CONSUMED_OR_ACTIVATED | RETENTION_METADATA_CLOSE | retention/destruction lifecycle selesai sesuai section 10/13 | DESTROYED_EVIDENCED | `artifact-cas-pair-destruction-evidence.v1` |
+| any nonterminal state | INCONSISTENCY_DETECTED | hard contradiction or unknown critical evidence | QUARANTINED | `artifact-cas-pair-transition-evidence.v1` |
+| QUARANTINED | INCONSISTENCY_DETECTED | hard contradiction or unknown critical evidence baru saat sudah quarantined | QUARANTINED (no state change; append-only evidence) | `artifact-cas-pair-transition-evidence.v1` |
 
 Illegal always: overwrite target/manifest final, delete corrupt/uncertain final, manual SQLite repair, two active generations, reseal tanpa predecessor digest, forked concurrent reseal, `DISCARD_REQUIRED→SEALED`, `CONSUMED_OR_ACTIVATED→SEALED` pada generation sama. Concurrent reseal diselesaikan hanya oleh single-writer journal compare-and-swap; losing writer tidak menjadikan generation-nya active dan wajib quarantine/incident. Generation lama tetap queryable sebagai retained evidence tetapi tidak consumable.
+
+Versioned evidence schemas minimum:
+
+| Schema | Required typed fields exact |
+|---|---|
+| `artifact-cas-pair-seal-attempt.v1` | `schema` const, `attemptId`, `pairId`, `generationOrdinal` decimal string u64, `actorId` non-secret, `startedAtUtcMicros` decimal string u64, `inputDigestRefs[]` sorted object refs `{schemaName,schemaVersion,objectRef,sha256}`, `environment,dataClass,artifactPurpose` triplet |
+| `artifact-cas-pair-transition-evidence.v1` | `schema` const, `eventId`, `event` enum v1, `fromState/toState` enum v1, `pairId`, `generationOrdinal`, `actorId`, `occurredAtUtcMicros`, `oldTargetSha256/newTargetSha256` tagged presence object, `manifestDigest`, `journalHeadDigest`, `failureClass` closed enum atau `NONE`, `evidenceRefs[]` sorted |
+| `artifact-cas-reseal-event.v1` | `schema` const, `resealEventId`, `pairId`, `predecessorGenerationOrdinal`, `newGenerationOrdinal`, `predecessorTargetSha256`, `predecessorManifestDigest`, `reasonClass` enum `POST_HASH_MUTATION/QUARANTINE_DISPOSITION/CUSTODY_RECOVERY/OPERATOR_DISPOSITION_OTHER`, `incidentRefs[]`, `quarantineRefs[]`, `compareAndSwapJournalRef`, `actorId`, `occurredAtUtcMicros` |
+| `artifact-cas-pair-consumption-evidence.v1` | `schema` const, `pairId`, `generationOrdinal`, `consumptionMarkerDigest`, `finalTransactionDigest`, `activationBoundaryDigest`, `occurredAtUtcMicros`; schema upstream marker/transaction masih absent sehingga object ini tidak dapat valid diproduksi sekarang |
+| `artifact-cas-pair-destruction-evidence.v1` | `schema` const, `pairId`, `generationOrdinal`, `destructionEventId`, `legalHoldPropagationRefs[]`, `dependencyGraphProofRef`, `residualScanDigest`, `destructionMethod`, `occurredAtUtcMicros` |
+
+Tagged presence object representation exact: `{"present":false}` atau `{"present":true,"value":"<decimal-or-hex-string>"}`; tidak ada null, omitted ambiguous field, atau prose placeholder.
 
 
 ## 2. Storage invariants yang bukan owner-optional
@@ -434,7 +465,8 @@ Publish object baru mengikuti: temp write → file fsync → atomic rename → p
 
 | Crash window | Expected recovery exact |
 |---|---|
-| copy1 sealed, copy2 belum mulai/selesai | copy1 tidak menjadi availability claim; aggregate `DEGRADED` atau `UNVERIFIED`; replication resume dengan copy1 reread hash sebelum digunakan sebagai source |
+| copy1 sealed + publish visibility committed, copy2 belum mulai/selesai | copy1 `AVAILABLE_COPY` tunggal; aggregate exactly `DEGRADED`; replication resume dengan copy1 reread hash sebelum digunakan sebagai source; tidak ada availability-dependent consumption |
+| copy1 sealed tetapi publish visibility belum committed/unknown, copy2 belum mulai/selesai | aggregate exactly `UNVERIFIED`; copy1 tidak dihitung quorum sampai publish proof+reread hash valid; recovery reconcile journal/index |
 | copy2 temp partial | temp tidak authoritative; verify sidecar/journal; overwrite temp baru boleh hanya pada unique temp name/generation; tidak ada adopt partial |
 | copy2 rename unknown | reopen path final/temp, reread bytes dan compare digest; match+parent fsync evidence valid => adopt verification, mismatch/uncertain => `QUARANTINED` |
 | registry publish pending setelah copies verified | copies tidak visible; recovery reconcile journal/index; commit ulang hanya setelah digest/copy ids cocok; crash bukan bukti publish |
@@ -472,11 +504,20 @@ Schema logical: `artifact-cas-replication-evidence.v1`. Unknown critical field, 
 | `trustInputAvailable` | enum `YES/NO/UNKNOWN/NOT_APPLICABLE` | required | custody/fingerprint/transcript/currentness input status |
 | `availabilityUnitState` | enum `UNVERIFIED/DEGRADED/AVAILABLE/UNAVAILABLE/FAIL_CLOSED/BLOCKED_UPSTREAM` | required | hasil deterministic aggregation di bawah |
 | `compositeBlockers` | array unique sorted lexicographically of closed enum | required, may be `[]`, never null | blocker exact yang menyebabkan non-AVAILABLE |
-| `copyStates` | array sorted by `replicaDomainId` | required, length >=1 untuk inventory object | per-copy evidence refs |
+| `copyStates` | array of copy-entry objects sorted lexicographically by `(replicaDomainId,copyId)` | required, length >=1 untuk inventory object; duplicate `(replicaDomainId,copyId)` invalid | per-copy evidence complete schema di bawah |
+| `requiredQuorum` | decimal integer string u64 >= `"2"` | required | quorum yang dievaluasi; owner decision dapat menaikkan ke `"3"` atau lebih, tidak boleh di-infer |
+| `quorumOwnerDecisionRef` | tagged object ref `{present:false}` atau `{present:true,value:{schemaName,schemaVersion,objectRef,sha256}}` | required | owner decision binding untuk requiredQuorum; absent pada fixture harus tetap explicit |
+| `familyId` | enum `F-EM6/F-XM/F-BND/F-PROJ/F-DB/F-TRC/F-OPS/F-BKP/F-XPORT` | required | family inventory exact; tidak di-infer dari path |
+| `artifactCriticality` | enum `TRUST_CRITICAL/COMPOSITE_CRITICAL/NONCRITICAL_OPERATIONAL/FIXTURE_DIAGNOSTIC` | required | nilai typed dari registry/inventory row; implementer tidak mengklasifikasi dari prose. Registry/inventory absent berarti dependency blocked, bukan inference |
+| `dependencyCriticality` | enum `PRODUCTION_TRUST_CRITICAL/FIXTURE_DIAGNOSTIC_ONLY/NOT_APPLICABLE` | required | nilai typed dari dependency applicability rule section 15.1; implementer tidak mengklasifikasi dari prose |
+
+Integer comparison rule: semua decimal integer strings dibandingkan sebagai integer u64 setelah canonical decimal validation (no sign, no leading zero kecuali `"0"`), tidak pernah lexical string compare. `bytesAvailable >= requiredQuorum` berarti comparison integer itu.
 | `dependencyStatusRef` | object refs+digest ke artifact section 15.1 | required saat dependency matrix dievaluasi | status/proof binding |
 | `evidenceRefs` | array unique refs/digests | required, may be empty only for synthetic fixture declared | verification/publish/deadline/custody refs |
 
-Closed `compositeBlockers` enum v1: `ANCHOR_BINDING_SCHEMA_ABSENT`, `ANCHOR_UNAVAILABLE`, `ANCHOR_STALE`, `ARTIFACT_ROOT_UNAVAILABLE`, `CUSTODY_INPUT_UNAVAILABLE`, `CUSTODY_CATALOG_FORKED`, `CUSTODY_CATALOG_ROLLED_BACK`, `CUSTODY_EPOCH_COMPROMISED`, `CONSUMPTION_BINDING_SCHEMA_ABSENT`, `CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED`, `CENTRAL_REGISTRY_NOT_AUTHORITATIVE`, `ENVIRONMENT_TAXONOMY_UNRESOLVED`, `WS04_CONTRACT_NOT_DISPATCHABLE`, `OWNER_MEASUREMENT_OR_DECISION_ABSENT`, `SCHEMA_AMENDMENT_ABSENT`, `UNKNOWN_CRITICAL_EVIDENCE`. Tidak ada ellipsis/custom string; blocker baru memerlukan schema version baru.
+Copy-entry object schema exact: `replicaDomainId` dan `copyId` lowercase ASCII stable identifiers; `copyState` enum per-copy section 5.2b; `contentSha256` lowercase hex64; `verificationEvidenceRefs[]`, `publishEvidenceRefs[]`, `independenceEvidenceRefs[]`, `mediaEvidenceRefs[]`, `custodyBindingRefs[]` masing-masing array sorted object refs `{schemaName,schemaVersion,objectRef,sha256}`; `staleMarker` enum `NONE/STALE/FORKED/UNKNOWN`; `lagSequenceGap` tagged decimal-string object `{present:false}` atau `{present:true,value:"<u64 decimal>"}`; `lastVerifiedAtUtcMicros` decimal string u64; `mediaState` enum `ONLINE/OFFLINE/OFFSITE/UNKNOWN`. Evidence ref array boleh kosong hanya untuk state `UNVERIFIED`; `AVAILABLE_COPY` wajib verification+publish+independence evidence nonempty. `staleMarker=FORKED` adalah hard contradiction input; `UNKNOWN` membuat copy tidak dapat dihitung quorum.
+
+Closed `compositeBlockers` enum v1: `NO_VERIFIED_COPY`, `INSUFFICIENT_COPY_QUORUM`, `COPY_STALE_OR_FORKED`, `PUBLISH_PROOF_MISSING`, `REPLICATION_DEADLINE_EXPIRED`, `ANCHOR_BINDING_SCHEMA_ABSENT`, `ANCHOR_UNAVAILABLE`, `ANCHOR_STALE`, `ARTIFACT_ROOT_UNAVAILABLE`, `CUSTODY_INPUT_UNAVAILABLE`, `CUSTODY_CATALOG_FORKED`, `CUSTODY_CATALOG_ROLLED_BACK`, `CUSTODY_EPOCH_COMPROMISED`, `CONSUMPTION_BINDING_SCHEMA_ABSENT`, `CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED`, `CENTRAL_REGISTRY_NOT_AUTHORITATIVE`, `ENVIRONMENT_TAXONOMY_UNRESOLVED`, `WS04_CONTRACT_NOT_DISPATCHABLE`, `OWNER_MEASUREMENT_OR_DECISION_ABSENT`, `SCHEMA_AMENDMENT_ABSENT`, `UNKNOWN_CRITICAL_EVIDENCE`. Tidak ada ellipsis/custom string; blocker baru memerlukan schema version baru.
 
 #### B. Deterministic aggregation function
 
@@ -485,13 +526,41 @@ Input dievaluasi dalam order berikut; first match menang. Tidak ada judgement pr
 | order | condition exact | output |
 |---|---|---|
 | 1 | dependency authority yang diperlukan absent, conditional-deferred, non-authoritative registry dipakai seolah authority, schema amendment absent, atau required dependency proof invalid | `BLOCKED_UPSTREAM` |
-| 2 | evidence object invalid/incomplete/unknown critical field, copy state belum pernah dievaluasi, atau input timestamp/verification refs tidak cukup untuk klasifikasi lain | `UNVERIFIED` |
-| 3 | hard contradiction true: custody catalog fork/rollback/loss tanpa disposition, compromised epoch exposure, post-hash mutation pada sealed pair, two active generations, replica fork dengan conflicting digest, only copies quarantined/corrupt, anchor/binding contradictory | `FAIL_CLOSED` |
-| 4 | `bytesAvailable="0"` tanpa hard contradiction | `UNAVAILABLE` |
-| 5 | critical composite dependency missing/stale/not-current tetapi tidak ada contradictory fork/compromise — misalnya anchor unavailable/stale, custody input unavailable, artifact root missing | `FAIL_CLOSED` untuk trust-critical production dependency; untuk fixture diagnostic bila schema ada tetapi object belum tersedia, tetap `UNAVAILABLE` dan blocker exact dicatat |
-| 6 | `bytesAvailable="1"` atau composite noncritical degraded/deadline active | `DEGRADED` |
-| 7 | `bytesAvailable` memenuhi quorum owner (minimum `"2"`) dan `anchorAvailable`,`trustInputAvailable` adalah `YES` atau `NOT_APPLICABLE` sah, tanpa blocker critical | `AVAILABLE` |
+| 2 | evidence object invalid/incomplete/unknown critical field, copy state belum pernah dievaluasi, input timestamp/verification refs tidak cukup, atau `quorumOwnerDecisionRef` absent pada production/rehearsal evaluation | `UNVERIFIED` |
+| 3 | hard contradiction true: custody catalog fork/rollback/loss tanpa disposition, compromised epoch exposure, post-hash mutation pada sealed pair, two active generations, replica fork dengan conflicting digest, `staleMarker=FORKED`, only copies quarantined/corrupt, anchor/binding contradictory | `FAIL_CLOSED` |
+| 4 | `bytesAvailable="0"` atau tidak ada copy `AVAILABLE_COPY` tanpa hard contradiction | `UNAVAILABLE` |
+| 5a | critical composite dependency missing/stale/not-current tetapi tidak ada contradictory fork/compromise, dan `dependencyCriticality=PRODUCTION_TRUST_CRITICAL` atau (`artifactCriticality` adalah `TRUST_CRITICAL/COMPOSITE_CRITICAL` dan bukan fixture diagnostic) | `FAIL_CLOSED` |
+| 5b | critical composite dependency missing/stale/not-current tetapi tidak ada contradictory fork/compromise, dan `environment=fixture`, `artifactPurpose=contract-fixture`, `dependencyCriticality=FIXTURE_DIAGNOSTIC_ONLY` | `UNAVAILABLE` dengan blocker exact |
+| 5c | critical composite dependency missing/stale/not-current pada kombinasi selain 5a/5b | `FAIL_CLOSED` konservatif |
+| 6 | `bytesAvailable="1"` atau kurang dari `requiredQuorum`, atau composite noncritical degraded/deadline active | `DEGRADED` |
+| 7 | `bytesAvailable >= requiredQuorum` dan `anchorAvailable`,`trustInputAvailable` adalah `YES` atau `NOT_APPLICABLE` sah, tanpa blocker critical | `AVAILABLE` |
 | 8 | semua kondisi lain | `UNVERIFIED` |
+
+`compositeBlockers[]` deterministic population rules; semua applicable blocker dimasukkan, sorted unique:
+
+| blocker | population rule exact |
+|---|---|
+| `NO_VERIFIED_COPY` | tidak ada copy `AVAILABLE_COPY` |
+| `INSUFFICIENT_COPY_QUORUM` | jumlah copy `AVAILABLE_COPY` `< requiredQuorum` |
+| `COPY_STALE_OR_FORKED` | ada copy `staleMarker=STALE/FORKED/UNKNOWN` |
+| `PUBLISH_PROOF_MISSING` | copy yang diklaim `AVAILABLE_COPY` tidak mempunyai publish evidence valid |
+| `REPLICATION_DEADLINE_EXPIRED` | deadline state `EXPIRED/FAILED_CLOSED` untuk unit yang sama |
+| `ANCHOR_BINDING_SCHEMA_ABSENT` | family memerlukan anchor manifest tetapi schema/validator absent |
+| `ANCHOR_UNAVAILABLE` | schema valid tersedia tetapi object anchor/binding absent/unreadable |
+| `ANCHOR_STALE` | anchor ada tetapi bukan current head/binding untuk artifact generation |
+| `ARTIFACT_ROOT_UNAVAILABLE` | artifact root/locator domain required offline/unreadable |
+| `CUSTODY_INPUT_UNAVAILABLE` | custody/fingerprint/transcript input required absent/unreadable |
+| `CUSTODY_CATALOG_FORKED` | dua current heads conflicting atau rejoin fork terdeteksi |
+| `CUSTODY_CATALOG_ROLLED_BACK` | current head lebih tua dari pinned historical head |
+| `CUSTODY_EPOCH_COMPROMISED` | artifact/input berada pada exposure/compromised epoch |
+| `CONSUMPTION_BINDING_SCHEMA_ABSENT` | pair consumption wajib tetapi marker/final transaction schema absent |
+| `CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED` | control export termasuk availability/verification dependency dan marker tetap unresolved |
+| `CENTRAL_REGISTRY_NOT_AUTHORITATIVE` | registry absent/stale/non-authoritative untuk artifact row yang dievaluasi |
+| `ENVIRONMENT_TAXONOMY_UNRESOLVED` | artifact memerlukan taxonomy/copyRole/mutationOverlay mapping yang belum authoritative |
+| `WS04_CONTRACT_NOT_DISPATCHABLE` | rehearsal evidence semantic bergantung WS-04 corrections yang belum closed |
+| `OWNER_MEASUREMENT_OR_DECISION_ABSENT` | numeric/owner decision required absent |
+| `SCHEMA_AMENDMENT_ABSENT` | amendment upstream generic absent selain kasus lebih spesifik di atas |
+| `UNKNOWN_CRITICAL_EVIDENCE` | unknown/missing critical evidence selain kategori spesifik |
 
 `anchorAvailable=UNKNOWN`, `trustInputAvailable=UNKNOWN`, atau missing dependency proof selalu menghasilkan blocker `UNKNOWN_CRITICAL_EVIDENCE` bila family composite memerlukannya. Consumption permission tetap matrix section 6.1; state `DEGRADED` tidak pernah production availability.
 
@@ -512,7 +581,21 @@ Input dievaluasi dalam order berikut; first match menang. Tidak ada judgement pr
 2. W1: write success return hanya setelah minimal dua independent domain mempunyai `AVAILABLE_COPY` dan evidence aggregate dapat dievaluasi tanpa blocker critical. Crash sebelum itu tidak visible untuk consumer production-shaped.
 3. W2: copy pertama boleh visible diagnostic dengan `DEGRADED`; replication domain kedua boleh observe/copy source hanya setelah copy pertama reread hash dan publish proof valid. Availability-dependent consumption tetap dilarang sampai aggregate `AVAILABLE`.
 4. Independent registry/index per domain direconcile lewat same content id/copy id/journal refs; digest mismatch antar-domain adalah fork hard contradiction (`FAIL_CLOSED`), bukan newest-wins.
-5. Deadline states closed enum: `TIMER_NOT_STARTED`, `RUNNING`, `WARNING_EMITTED`, `EXPIRED`, `DEVIATION_ACTIVE`, `RESOLVED`, `FAILED_CLOSED`. Transisi: start saat DEGRADED/copy-first visibility commit; `RUNNING→WARNING_EMITTED` pada owner warning threshold bila ada; `RUNNING/WARNING_EMITTED→EXPIRED` saat elapsed > deadline tanpa deviation sah; `EXPIRED→DEVIATION_ACTIVE` hanya bila deviation ditulis sebelum expiry dan scope cocok; `*`→`RESOLVED` saat aggregate AVAILABLE; post-deadline tanpa deviation sah => `FAILED_CLOSED`. Pause/reset manual dilarang; reset hanya RESOLVED/terminal quarantine.
+5. Deadline states closed enum: `TIMER_NOT_STARTED`, `RUNNING`, `WARNING_EMITTED`, `EXPIRED`, `DEVIATION_ACTIVE`, `RESOLVED`, `FAILED_CLOSED`. Transition table exhaustive; kombinasi yang tidak tercantum illegal/no-op-invalid:
+
+| from | event/guard exact | to | evidence effect |
+|---|---|---|---|
+| `TIMER_NOT_STARTED` | copy-first diagnostic visibility commit atau aggregate masuk `DEGRADED` | `RUNNING` | timerStart recorded |
+| `RUNNING` | elapsed >= owner warning threshold dan belum expired | `WARNING_EMITTED` | warning immutable |
+| `RUNNING/WARNING_EMITTED` | valid deviation accepted **before** deadline instant, scope object cocok, expiry/review date valid | `DEVIATION_ACTIVE` | deviation ref + acceptance time before deadline proof |
+| `RUNNING/WARNING_EMITTED` | elapsed > deadline dan tidak ada valid deviation pada deadline instant | `EXPIRED` | violation evidence immutable |
+| `EXPIRED` | valid deviation kemudian ditemukan tetapi cryptographic/journal evidence membuktikan ia ditulis sebelum deadline instant dan scope cocok | `DEVIATION_ACTIVE` | transition hanya koreksi observability; `lateObservedDeviation=true`, violation evidence tetap ada dan tidak retroaktif terhapus |
+| `EXPIRED` | tidak ada valid deviation dan post-deadline action enforcement dimulai | `FAILED_CLOSED` | incident/escalation refs; repair hanya quarantine/incident disposition |
+| `DEVIATION_ACTIVE` | deviation expiry/review deadline lewat tanpa renewal valid | `EXPIRED` | new violation evidence; deviation lama tidak menghapusnya |
+| `RUNNING/WARNING_EMITTED/DEVIATION_ACTIVE` | aggregate kembali `AVAILABLE` dengan evidence valid | `RESOLVED` | resolution proof; prior warnings/violations tetap immutable |
+| `EXPIRED/FAILED_CLOSED` | aggregate kembali `AVAILABLE` setelah incident disposition sah | `RESOLVED` | resolution proof + disposition refs; violation evidence tetap immutable |
+
+Pause/reset manual dilarang; reset hanya melalui `RESOLVED` atau terminal quarantine/disposition. Tidak ada deadlock: deviation yang valid sebelum deadline langsung masuk `DEVIATION_ACTIVE`; deviation yang valid tetapi late-observed dapat meninggalkan `EXPIRED` tanpa menghapus violation evidence; deviation yang ditulis setelah expiry tidak pernah memenuhi guard.
 
 
 ## 6. XG-23b — degraded mode policy
@@ -715,7 +798,7 @@ Retention/destruction tidak pernah dinilai per file sendirian. Setiap cleanup ca
 
 ### 10.5 Legal-hold/delete/destruction evidence dan conflict precedence
 
-Retention mempunyai axis ketiga overlay: legal/incident hold. Storage object lifecycle fields minimum: `holdState ∈ {HOLD_NONE,HOLD_ACTIVE,HOLD_RELEASED}`, `holdScopeRefs[]`, `holdAuthorityRef`, `holdReasonRedacted`, `holdStartUtc`, `holdReviewDeadlineUtc`, `holdReleaseApprovalRef`, `holdReleaseWitnessRef`, dan `holdEvidenceRefs[]`. Reason tidak memuat secret/legal advice/raw personal data; cukup redacted category/reference.
+Retention mempunyai axis ketiga overlay: legal/incident hold. Storage object lifecycle fields minimum: `holdState` enum v1 `HOLD_NONE/HOLD_ACTIVE/REVIEW_OVERDUE/RELEASE_PENDING_VERIFICATION/HOLD_RELEASED`, `holdScopeRefs[]`, `holdAuthorityRef`, `holdReasonRedacted`, `holdStartUtc`, `holdReviewDeadlineUtc`, `holdReleaseApprovalRef`, `holdReleaseWitnessRef`, `priorBlockingState` tagged presence object saat `RELEASE_PENDING_VERIFICATION`, dan `holdEvidenceRefs[]`. Reason tidak memuat secret/legal advice/raw personal data; cukup redacted category/reference. Enum v1 ini adalah satu-satunya machine vocabulary; tidak ada machine output lama tiga nilai.
 
 Precedence exact:
 
@@ -724,29 +807,48 @@ Precedence exact:
 3. Legal/incident hold tidak mengubah content validity atau trust eligibility; ia hanya melarang destruction/alteration. Artifact compromised/quarantined tetap compromised/quarantined walau held.
 4. MIN-R/MAX-R validation tetap berlaku saat hold dibuat/direview. Hold tidak dapat dipakai untuk menghindari privacy decision: setelah `HOLD_RELEASED`, destruction deadline yang sudah lewat menjadi immediately due atau memerlukan owner deviation sah.
 5. Propagation wajib ke semua replicas, backup copies, extracted copies, detached payloads, custody events, key material whose destruction would crypto-erase the object, dan derived plaintext copies yang diketahui. Key destruction dilarang selama hold bila efeknya crypto-erase object dalam scope.
-6. Cleanup/destruction evidence fields wajib memuat `holdCheck`: refs hold registry scan, outcome `none-active|released|blocked-active`, timestamp, dan verifier identity. Missing `holdCheck` membuat cleanup/destruction evidence invalid.
+6. Cleanup/destruction evidence fields wajib memuat `holdCheck` object typed: refs hold registry scan, outcome enum v1 section 10.5A, timestamp decimal string u64, verifier identity, dan propagation refs. Missing/invalid `holdCheck` membuat cleanup/destruction evidence invalid.
 7. Negative tests wajib: deletion attempt selama HOLD_ACTIVE ditolak; crypto-erase/key destruction attempt ditolak; replica/backup/derived copy cleanup tidak bypass; release tanpa approval/witness invalid; hold tidak mengubah corrupt/quarantined artifact menjadi valid; expired MAX-R setelah release tidak silently disappear.
 
 
 
-### 10.5A Legal-hold lifecycle machine dan propagation proof R3
+### 10.5A Legal-hold lifecycle machine dan propagation proof R4
 
-Section ini menutup expired-review gap sebagai machine floor. Ia tidak memberi legal/owner authority baru; actor/legal authority tetap upstream/owner evidence.
+Section ini adalah machine-exact refinement dari section 10.5. Bila prose lama berbeda, enum/table di sini menang. Ia tidak memberi legal/owner authority baru; actor/legal authority tetap upstream/owner evidence.
 
-Hold state closed enum: `HOLD_NONE`, `HOLD_ACTIVE`, `REVIEW_OVERDUE`, `RELEASE_PENDING_VERIFICATION`, `HOLD_RELEASED`. Initial object state `HOLD_NONE`. Placement valid => `HOLD_ACTIVE`. Scan/evaluation wajib continuous-event exact:
+Hold state closed enum v1 adalah satu-satunya machine vocabulary: `HOLD_NONE`, `HOLD_ACTIVE`, `REVIEW_OVERDUE`, `RELEASE_PENDING_VERIFICATION`, `HOLD_RELEASED`. Initial object state `HOLD_NONE`. Transition table exhaustive; kombinasi lain illegal dan destruction tetap blocked:
 
-| condition/event | transition/effect exact |
+| from | event/guard exact | to | evidence effect |
+|---|---|---|---|
+| `HOLD_NONE` | placement valid: authority, scope/content refs, digest, deadline, witness/legal refs valid | `HOLD_ACTIVE` | placement event immutable |
+| `HOLD_ACTIVE` | evaluation pada `now > holdReviewDeadlineUtc` tanpa release/renewal valid | `REVIEW_OVERDUE` | escalation event wajib sebelum operasi destruction apa pun; blocking penuh tetap |
+| `REVIEW_OVERDUE` | renewal valid: authority, scope/content refs, new deadline, digest, witness/legal refs valid | `HOLD_ACTIVE` | overdue interval tetap immutable evidence |
+| `HOLD_ACTIVE/REVIEW_OVERDUE` | release request well-formed | `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` wajib recorded exact sebagai state asal; destruction tetap blocked |
+| `RELEASE_PENDING_VERIFICATION` | release valid: authority, digest, scope match, approval+witness valid | `HOLD_RELEASED` | post-release MIN-R/MAX-R due state dievaluasi ulang; expired MAX-R menjadi due tetapi tetap memerlukan fresh scan/propagation proof |
+| `RELEASE_PENDING_VERIFICATION` | release invalid/unknown/forked | recorded `priorBlockingState` | incident evidence; destruction blocked |
+| `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` missing/corrupt/unknown | `HOLD_ACTIVE` | conservative state-memory recovery; incident evidence; destruction blocked |
+| `HOLD_RELEASED` | new valid placement | `HOLD_ACTIVE` | new placement event; release lama tidak dipakai |
+
+`holdCheck` outcome enum v1: `NONE_ACTIVE`, `RELEASED_VALID`, `BLOCKED_ACTIVE`, `BLOCKED_REVIEW_OVERDUE`, `SCAN_UNKNOWN`, `SCAN_FAILED`, `HOLD_REGISTRY_FORKED`, `RELEASE_INVALID`. Unknown/failed/forked/invalid semuanya fail-closed. Tidak ada outcome prose lain dan tidak ada lowercase compatibility value pada machine output.
+
+Per-copy propagation object logical `artifact-cas-legal-hold-propagation.v1` schema typed exact:
+
+| Field | Type/rule exact |
 |---|---|
-| `now <= holdReviewDeadlineUtc` while active | tetap `HOLD_ACTIVE`; destruction/crypto-erase/key destruction/backup replica deletion blocked |
-| `now > holdReviewDeadlineUtc` dan belum release/renewal valid | `HOLD_ACTIVE→REVIEW_OVERDUE` pada first evaluation after expiry; escalation event wajib ditulis sebelum operasi destruction apa pun; hold tetap blocking penuh |
-| renewal valid pada `REVIEW_OVERDUE` | `REVIEW_OVERDUE→HOLD_ACTIVE` hanya bila authority, scope/content refs, new deadline, digest, witness/legal refs valid; overdue interval tetap immutable evidence |
-| release request | masuk `RELEASE_PENDING_VERIFICATION`; destruction tetap blocked sampai validation selesai |
-| release valid | `RELEASE_PENDING_VERIFICATION→HOLD_RELEASED`; post-release MIN-R/MAX-R due state dievaluasi ulang. Bila MAX-R sudah expired, destruction menjadi due tetapi tetap memerlukan fresh scan dan propagation proof |
-| release invalid/unknown/forked | kembali/tetap blocking state semula plus incident evidence; destruction blocked |
+| `schema` | const `"artifact-cas-legal-hold-propagation.v1"` |
+| `holdId` | lowercase ASCII stable id, required |
+| `objectRefs` | array sorted object refs `{schemaName,schemaVersion,objectRef,sha256}`, min length 1 |
+| `replicaDomainId`,`copyId` | lowercase ASCII stable ids |
+| `locatorDigest` | lowercase hex64 digest of normalized locator; raw optional locator tidak disimpan |
+| `mediaState` | enum `ONLINE/OFFLINE/OFFSITE/UNKNOWN` |
+| `scanOutcome` | `holdCheck` outcome enum v1 |
+| `propagationState` | enum `APPLIED/NOT_APPLICABLE/UNREACHABLE/UNKNOWN/FORKED` |
+| `notApplicableReason` | enum `NONE/COPY_OUTSIDE_HOLD_SCOPE/COPY_ALREADY_EVIDENCED_DESTROYED/COPY_WORM_NO_DELETE_CAPABILITY/DERIVED_TRANSIENT_ALREADY_EXPIRED`; wajib `NONE` kecuali propagationState `NOT_APPLICABLE` |
+| `scanStartedUtcMicros`,`scanCompletedUtcMicros` | decimal integer string u64; completed >= started |
+| `residualScanDigest` | lowercase hex64 atau tagged absent `{present:false}` hanya bila scan incomplete; complete scan tidak boleh absent |
+| `evidenceRefs` | array sorted object refs/digests |
 
-`holdCheck` outcome enum v1: `NONE_ACTIVE`, `RELEASED_VALID`, `BLOCKED_ACTIVE`, `BLOCKED_REVIEW_OVERDUE`, `SCAN_UNKNOWN`, `SCAN_FAILED`, `HOLD_REGISTRY_FORKED`, `RELEASE_INVALID`. Unknown/failed/forked/invalid semuanya fail-closed. Tidak ada outcome prose lain; migration dari spelling lowercase lama hanya compatibility display, machine output memakai enum ini.
-
-Per-copy propagation object logical `artifact-cas-legal-hold-propagation.v1` wajib untuk destruction/deletion evidence: `holdId`, object content refs+digests, `replicaDomainId`, `copyId`, locator digest/redacted locator, media state enum `ONLINE/OFFLINE/OFFSITE/UNKNOWN`, scan outcome enum, propagation state enum `APPLIED/NOT_APPLICABLE/UNREACHABLE/UNKNOWN/FORKED`, `scanStartedUtcMicros`, `scanCompletedUtcMicros`, residual scan digest, evidence refs. Known-copy inventory closure: destruction hanya sah bila semua known copies `APPLIED` atau `NOT_APPLICABLE` dengan alasan closed enum; `UNREACHABLE/UNKNOWN/FORKED` mem-block. Offline/offsite media yang belum ter-scan tidak dapat dianggap clean. Scan incomplete tidak pernah diubah menjadi released.
+Canonicalization/digest propagation proof memakai `kasir-sendiri-canonical-json-sha256-v1` exact dari copy-forward §20.19: key sort UTF-16, duplicate key reject, no trailing newline untuk single object, bigint/integer decimal string, non-finite reject, strings byte-preserving tanpa Unicode normalization; digest adalah lowercase hex sha256 atas canonical bytes. Unknown critical field, duplicate key, missing required field, wrong enum/type, negative/overflow, atau inconsistent `notApplicableReason` membuat object invalid. Known-copy inventory closure: destruction hanya sah bila semua known copies `APPLIED` atau `NOT_APPLICABLE` dengan reason enum sah; `UNREACHABLE/UNKNOWN/FORKED` mem-block. Offline/offsite media yang belum ter-scan tidak dapat dianggap clean. Scan incomplete tidak pernah diubah menjadi released.
 
 ## 11. Chain-of-custody relocation
 
@@ -806,7 +908,6 @@ required_free =
 + rehearsal_operational_evidence_bytes[domain]    (WS-04 manifests/measurement/failure/deviation/oracle/custody closure/owner addendum, termasuk zero-row logs canonical)
 + control_export_and_interface_bytes[domain]      (`_cf_*` exports, WS-01 owner-correction artifact, cost-reconstruction proof bila amendment ada; tidak mengasumsikan schema absent)
 + cas_index_refcount_inventory_bytes[domain]      (CAS index/refcount, artifact inventory, relocation/custody journals, verification/deadline evidence; small-file granularity dihitung)
-+ replication_independent_domain_required_free[d] (required_free dihitung per domain d; replication menambah independent copies, bukan mengalikan sembarang root tunggal)
 + quarantine_repair_reseal_headroom[domain]       (ruang untuk copy repair penuh, quarantine preservation, dan reseal generation baru tanpa overwrite/delete final)
 + relocation_temp_bytes_peak[domain]              (verify-before-copy/rename temp window, termasuk detached payload+envelope pair yang masih unresolved upstream)
 + drill_scratch_bytes[domain]                     (restore/rebuild drill pada scratch memerlukan ruang penuh chain restore order section 2.4 item 6 tanpa menyentuh production)
@@ -896,6 +997,8 @@ Worked golden vector v1 (fixture, bukan owner value): domain `d1` menjalankan en
 
 Expected exact: `program_required_free_bytes="6250"`; `program_worst_single_domain_required_free="4050"`. Validator yang menghasilkan angka lain untuk input ini invalid. Measurement table tetap membedakan `owner-input-required`, `fixture-output`, dan `post-implementation-evidence`; golden vector ini tidak mengisi capacity production.
 
+Negative validator vector NV-MEAS-001: bila input/evaluator memuat field atau term `replication_independent_domain_required_free[d]`, formula recursive lama, atau menjumlahkan required-free domain lain ke dalam `domain_required_free[d]`, validator wajib menolak dengan exact error `MEASUREMENT_FORMULA_RECURSIVE_TERM_REJECTED` dan tidak menghasilkan numeric capacity output. Section 12.1 menggantikan seluruh additive interpretation section 12 untuk measurement machine; section 12 yang tersisa hanya inventory term, bukan license menghidupkan term recursive yang sudah dihapus.
+
 ## 13. Cleanup evidence contract
 
 Floor (copy-forward §15.3, EM6 R3-02/R3-10):
@@ -934,7 +1037,7 @@ Kontrak cleanup evidence minimum yang berlaku untuk semua family (bukan owner-op
 | `retentionClassCheck` | pembuktian object tidak termasuk class yang dilarang cleanup (archive read-only, trust anchors dalam retention window) |
 | `environment` / `dataClass` / `artifactPurpose` | triplet WS-04 exact; missing/invalid => evidence invalid |
 | `controlExportFaithfulness` | wajib `"UNRESOLVED-ADV14"` untuk object/evidence `_cf_*` sesuai section 13.1; unknown/missing fail-closed |
-| `holdCheck` | scan legal/incident hold: refs, outcome `none-active` / `released` / `blocked-active`, verifier identity, timestamp |
+| `holdCheck` | scan legal/incident hold: refs, outcome enum v1 (`NONE_ACTIVE`/`RELEASED_VALID`/`BLOCKED_ACTIVE`/`BLOCKED_REVIEW_OVERDUE`/`SCAN_UNKNOWN`/`SCAN_FAILED`/`HOLD_REGISTRY_FORKED`/`RELEASE_INVALID`), verifier identity, timestamp decimal string u64, propagation refs |
 | `dependencyGraphCheck` | refs composite/rebuild dependencies section 10.2A yang membuktikan cleanup aman, atau outcome no-cleanup |
 | `replicationStateRefs` | copy/domain/quorum/composite state sebelum cleanup sehingga independence tidak diam-diam rusak |
 | `method` / `toolVersion` | cara persis |

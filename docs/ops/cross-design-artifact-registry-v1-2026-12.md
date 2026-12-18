@@ -674,7 +674,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         {
           "path": "docs/reviews/artifact-cas-round4-independent-review-2026-12.md",
           "blobSha256": "575baf559bd27e84f91efe95131b37bd71031ca45e48347a0bdc19b04ff6983f",
-          "role": "artifact-CAS round-4 independent review NEEDS-CHANGES integrated at pin; round-5 correction in flight"
+          "role": "artifact-CAS round-4 independent review NEEDS-CHANGES integrated at pin"
         },
         {
           "path": "docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md",
@@ -739,7 +739,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         {
           "path": "docs/reviews/ws04-remediation-r5-independent-review-2026-12.md",
           "blobSha256": "fb3a368b2c2e923d0575413a04e520e7280ddd663ded7a03f63b495929fa7b2e",
-          "role": "ws04 remediation round-5 independent review NEEDS-CHANGES integrated at pin; substantive improvement but R4-01/02/03 not machine-exactly closed; round-6 correction in flight"
+          "role": "ws04 remediation round-5 independent review NEEDS-CHANGES integrated at pin; substantive improvement but R4-01/02/03 not machine-exactly closed"
         }
       ],
       "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored"

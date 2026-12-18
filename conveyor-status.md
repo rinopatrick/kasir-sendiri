@@ -438,3 +438,16 @@ Catatan ini tidak mengubah status integrasi; WS-01 tetap **integrated but defect
 - Post-merge verify: **PASS 1941/1941**, exit 0
 - Audit verdict: **NEEDS-CHANGES; registry/composite availability/lifecycle/replication blockers**
 - Interpretation: evidence adversarial masuk keeper; ini bukan approval contract, bukan owner ratification, bukan implementation authorization, dan production/cutover tetap NO-GO default sampai blocker ditutup dengan amendment yang direview.
+
+---
+
+## 2026-12-18T09:24:53Z — integrasi audit WS-04 rehearsal adversarial
+
+- Merge: `4551953` (`docs(reviews): integrasikan audit WS-04 rehearsal adversarial`)
+- Source branch/tip: `x/audit-ws04-rehearsal-adversarial-r1` / `35dbc5d`
+- Exact scope: `docs/reviews/ws04-rehearsal-adversarial-r1-2026-12.md` saja
+- Freeze implementation: 0 file (`src/`, `scripts/`, package surface kosong)
+- Pre-merge diffcheck: PASS
+- Post-merge verify: **PASS 1941/1941**, exit 0
+- Audit verdict: **NEEDS-CHANGES; 10 rehearsal-evidence blockers**
+- Interpretation: evidence adversarial masuk keeper; ini bukan approval contract, bukan owner ratification, bukan implementation authorization, dan production/cutover tetap NO-GO default sampai blocker ditutup dengan amendment yang direview.

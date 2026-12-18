@@ -7,7 +7,7 @@ Prompt ini adalah dispatch implementation untuk storage layer operasional. Ia ti
 ## PRECONDITION KERAS
 
 1. **Owner gates dulu.** Lane ini hanya boleh mulai setelah Patrick secara tertulis:
-   - mengisi keputusan XG-16 (approved artifact root/path ceiling/filesystem behavior), XG-17 (retention/encryption/destruction), dan XG-23 (CAS/backup operational acceptance) melalui worksheet/packet entries yang dirujuk contract section 14 — termasuk angka eksplisit `restoreWindowMinutes`, retention durations per class, replication independence definition, degraded policy, verification interval/depth, drill cadence;
+   - mengisi keputusan XG-16 (approved artifact root/path ceiling/filesystem behavior), XG-17 (retention/encryption/destruction), dan XG-23 (CAS/backup operational acceptance) pada entries canonical `docs/reviews/owner-packet-r4-2026-12.md` — termasuk angka eksplisit `restoreWindowMinutes`, retention MIN-R/MAX-R durations per class, replication independence definition, degraded policy, verification interval/depth, drill cadence. Worksheet legacy D1-D6 **bukan** ratification path; label D7-D9a bila ditemukan di dokumen lama hanyalah historical alias non-canonical untuk entries R4 ini. Scope EM6 relocation/cleanup mengikuti entry XG-06 packet yang sama;
    - membuka freeze implementation untuk scope storage layer ini.
    Bila salah satu belum ada, STOP. Jangan mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`. Jangan memilih opsi untuk owner; absence of decision berarti lane belum dispatchable.
 2. **Numeric measurements dulu.** Angka owner-open yang bergantung measurement (restore window feasibility, replication lag deadline, degraded time-box) hanya implementable setelah measurement rehearsal production-copy WS-04 ada. Bila owner mengisi angka tanpa measurement ref, surface itu sebagai deviation ke owner; jangan silently accept.
@@ -16,14 +16,18 @@ Prompt ini adalah dispatch implementation untuk storage layer operasional. Ia ti
 5. Baca lengkap sebelum coding:
    - `docs/ops/artifact-cas-retention-contract-2026-12.md` — satu-satunya source of truth lane ini;
    - `docs/reviews/artifact-cas-retention-r1-2026-12.md` — self-review, adversarial notes, residual items;
-   - `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` — lexicon, artifact matrix §3, sequencing §5, gate register §6, contradiction register §7 (khususnya C-16/C-17);
+   - `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` — lexicon, artifact matrix §3, sequencing §5, gate register §6, contradiction register §7;
+   - `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` — ADV-06 hard inputs/outputs registry, ADV-13/ADV-14 control export faithfulness/recovery unresolved (C-16 not closed), ADV-15, closure matrix C-01..C-20;
+   - `docs/ops/em7plus-scale-redesign-2026-12.md` — §2.3 artifact inventory chain per slice, §5.1/§5.3 workspace/evidence artifact proposals (proposal-pending-ratification);
+   - `docs/reviews/owner-packet-r4-2026-12.md` — canonical entries XG-16/XG-17/XG-23 (+XG-06 untuk relocation/cleanup EM6) yang harus sudah terisi owner;
+   - `docs/reviews/migration-test-contract-coverage-2026-12.md` — coverage status exact; evidence backup-domain bukan substitusi evidence artifact-family;
    - `docs/ops/em6-streaming-redesign-2026-12.md` — R3-02, R3-04, R3-09, R3-10, §4 artifact layout/write order/path portability/crash reconciliation;
    - `docs/ops/federated-reporting-bridge-design-2026-12.md` — §9 export publish authority, §11 artifact availability/CAS/backup exact;
    - `docs/ops/copy-forward-engine-design-2026-12.md` — §13 disk/memory, §14 path-length/environment preflight, §15 rollback/cleanup, §20.10 attachment/path security, §20.12 measurement model, §20.14 data-protection contract;
    - `docs/ops/production-copy-governance-2026-12.md` — copy lifecycle, inventory, hash custody, access logging, retention/destruction;
    - `docs/ops/backup-operations-runbook.md` — rotasi USB, drill cadence, retention policy existing;
    - `docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md` §9 — trust bundle/custody/signature verification boundary;
-   - keputusan owner tertulis (worksheet/packet entries D7–D9a atau naming final mereka).
+   - keputusan owner tertulis pada owner-packet R4 entries XG-16/XG-17/XG-23 (dan XG-06 untuk scope relocation/cleanup EM6).
 6. Re-check HEAD aktual untuk line references. Jangan menyalin klaim line lama tanpa verifikasi.
 7. Jangan menambah dependency tanpa persetujuan Patrick. Node menjalankan TypeScript langsung; tests mengimpor `.ts` dengan ekstensi eksplisit.
 8. Jangan membocorkan private key material, secret, raw production rows, attachment bytes, HPP exact ke actor tidak berhak, atau internal path operator-facing. AI/LLM minimization governance §10.6 berlaku untuk evidence yang kamu tangani.
@@ -31,7 +35,7 @@ Prompt ini adalah dispatch implementation untuk storage layer operasional. Ia ti
 
 ## Misi
 
-Implementasikan storage layer operasional untuk seluruh artifact family (F-EM6, F-BND, F-PROJ, F-BKP integration points, C-CTL diagnostic classes):
+Implementasikan storage layer operasional untuk seluruh artifact family (F-EM6, F-XM exact-money operator evidence packages, F-BND, F-PROJ, F-BKP integration points, C-CTL diagnostic classes) sesuai registry trust-anchor-per-class contract section 1.2 — termasuk placeholder absent-pending-amendment yang tidak boleh diimplementasikan/diklaim covered:
 
 1. approved artifact root layout sesuai keputusan owner dengan preflight filesystem probes executable (create/write/read/rename/delete, worst-case path `<240` atau long-path proof end-to-end, symlink/junction/reparse refusal, Unicode/case collision detection);
 2. content-addressed storage sesuai opsi owner (unified/per-family/manifest-centric) dengan write-once temp+fsync+atomic-rename semantics, no-overwrite, verify-then-adopt/quarantine recovery;
@@ -39,7 +43,7 @@ Implementasikan storage layer operasional untuk seluruh artifact family (F-EM6, 
 4. periodic verification scheduler dalam interval/depth owner, inventory-driven (bukan hardcoded lists), dengan machine-readable verification evidence;
 5. restore/rebuild drill harness yang menghasilkan drill artifact exact (restore order, wall time, byte counts, verification depth, failure/repair matrix) tanpa pernah menyentuh production data;
 6. relocation command/sidecar chain-of-custody sesuai model owner, content-hash-only verification;
-7. retention enforcement sesuai opsi owner (manual checklist atau dry-run+execute sweep) dengan cleanup evidence fields contract section 13 dan trust-anchor/archive-read-only protection;
+7. retention enforcement dua sumbu (MIN-R forensic minimum vs MAX-R privacy/destruction ceiling, contract section 10) sesuai opsi owner (manual checklist atau dry-run+execute sweep) dengan cleanup evidence fields contract section 13 dan trust-anchor/archive-read-only protection;
 8. storage measurement instrumentation (per-family byte accounting, replication cost, sweep cost, growth rate) yang menjadi input rehearsal WS-04.
 
 Lane ini **tidak** mengimplementasikan EM6 streaming engine, copy-forward engine, federated bridge, atau backup system itu sendiri; ia membangun storage/CAS/retention layer yang dipakai families tersebut melalui integration boundaries yang sudah ada atau disepakati owner.
@@ -49,7 +53,7 @@ Lane ini **tidak** mengimplementasikan EM6 streaming engine, copy-forward engine
 1. **Trust models tidak pernah dicampur.** EM6 hash-lock, F-BND Ed25519 envelope, F-PROJ content-addressing diverifikasi masing-masing sesuai family. Relocation/inventory/cleanup evidence bukan trust anchor dan tidak dapat mengesahkan content mismatch.
 2. **Path bukan identity.** Artifact root tidak pernah masuk data binding/manifest content identity; locator normalization exact (NFC, forward slash, no absolute, no `..`, no symlink escape, case-collision ditolak).
 3. **Write-once immutable.** Temp write → fsync → atomic rename same-volume → fsync parent → reread verify. Tidak ada overwrite silent; recovery hanya verify-then-adopt atau quarantine.
-4. **Failure evidence immutable.** Tidak pernah ditimpa atau auto-cleaned. Cleanup sebelum verified export menginvalidasi seal (C-16).
+4. **Failure evidence immutable.** Tidak pernah ditimpa atau auto-cleaned. Cleanup sebelum verified export menginvalidasi seal — tetapi C-16 tidak settled: faithfulness export pasca-drop unresolved (ADV-14); cleanup evidence untuk class `_cf_*` wajib membawa dependency marker sesuai contract section 13, dan tidak ada klaim seal validity berdasar export semata.
 5. **Archive read-only tidak pernah dihapus** oleh cleanup apa pun.
 6. **Degraded/fail-closed exact** sesuai federated §11 floor dan opsi owner; tidak ada silent fallback ke copy unverified.
 7. **Environment tag exact** (`production`/`rehearsal`/`fixture`) pada seluruh artifact/evidence; fixture tidak pernah disajikan sebagai production.
@@ -99,8 +103,8 @@ Ikuti order ini; setiap slice punya red-green loop jelas.
 
 ### 7. Retention/cleanup enforcement
 
-- Sesuai opsi owner: manual checklist evidence tooling, atau dry-run+execute sweep dengan revalidation.
-- Protection hard rules executable: archive read-only, trust anchors dalam retention window, failure evidence immutable, unverified exports.
+- Sesuai opsi owner: manual checklist evidence tooling, atau dry-run+execute sweep dengan revalidation. Enforcement dua sumbu exact: MAX-R deadline enforcement (privacy) terpisah dari MIN-R protection (forensic) — sweep tidak pernah membersihkan object dalam MIN-R window, dan tidak pernah menahan object melewati MAX-R tanpa deviation tertulis.
+- Protection hard rules executable: archive read-only, trust anchors dalam MIN-R window, failure evidence immutable, unverified exports.
 - Cleanup evidence writer dengan fields contract section 13 lengkap; residual scan integration.
 
 ### 8. Measurement instrumentation dan rehearsal integration
@@ -118,7 +122,7 @@ Semua wajib pass sebelum implementation-complete:
 4. Verification: bit corruption satu byte pada random chunk terdeteksi; interval scheduling benar; depth recording exact; sweep tidak melewati object inventory.
 5. Restore drill: full chain order; wall time/bytes tercatat; rebuild byte-equal; negative partial-replication/detached artifact fail.
 6. Relocation: event canonical, sequence monotonic, content-mismatch tetap fail, sidecar ikut package.
-7. Retention/cleanup: protected classes tidak pernah ter-clean; dry-run/execute separation; cleanup evidence lengkap; residual scan mendeteksi sisa.
+7. Retention/cleanup: protected classes tidak pernah ter-clean; dry-run/execute separation; cleanup evidence lengkap termasuk dependency marker ADV-14 untuk control export class; residual scan mendeteksi sisa; MIN-R/MAX-R axis enforcement diverifikasi terpisah.
 8. Integration contract tests terhadap EM6/federated/copy-forward fixture artifacts: storage layer melayani layout mereka tanpa mengubah trust verification masing-masing.
 9. Scale rehearsal fixture: evidence besar (multi-GB synthetic berlabel fixture) sweep/replication/restore dalam memory/disk bounds terukur.
 10. `npm run verify` hijau.

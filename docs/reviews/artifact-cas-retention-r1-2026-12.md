@@ -1,152 +1,150 @@
-# Artifact CAS/retention contract — self-review R1 — 2026-12
+# Artifact CAS/retention contract — self-review R1 (revisi integration-correction) — 2026-12
 
 Tanggal: 2026-12
 Lane: `plan-artifact-cas-retention-contract`
 Base/anchor terverifikasi: `5c9cc5f7d8c181d621c17f584081702105c21aa3`
 Status: **docs-only design lane review; implementation freeze tetap tertutup; bukan owner approval; bukan implementation-ready claim; bukan production GO**
-Freeze: dipatuhi. Tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`. Hanya tiga file deliverable baru yang dibuat:
+Freeze: dipatuhi. Tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`. Write scope tetap persis tiga file deliverable:
 
 1. `docs/ops/artifact-cas-retention-contract-2026-12.md` — design contract XG-16/XG-17/XG-23 dengan opsi dan consequence exact;
 2. `lane-prompts/post-migration/26-artifact-cas-retention.md` — dispatch implementation lane masa depan, gated pada owner decisions;
 3. dokumen ini — self-review, traceability, adversarial self-check, dan verifikasi.
 
-Tidak ada file lain yang dibuat/diubah. Dokumen owner (`owner-decision-worksheet-2026-12.md`, `owner-decision-packet-2026-12.md`) sengaja **tidak** diedit karena di luar scope lane; contract section 14 hanya menyediakan referensi entry yang harus ditambahkan lane dokumen owner-packet berikutnya.
+## 0. Ringkasan verdict dan riwayat koreksi
 
-## 0. Ringkasan verdict
+- **R1 awal (commit `75cfdb2`):** contract dinilai lengkap terhadap instruksi lane asli oleh self-review — coverage topik lengkap, policy neutrality terjaga, non-claims terjaga.
+- **Independent integration review: NEEDS-CHANGES** dengan empat blocker. Dokumen ini revisi R1 yang mendokumentasikan exact changes per blocker. Empat blocker dan status penyelesaiannya:
 
-- **Coverage tugas:** lengkap terhadap instruksi lane. Seluruh topik yang diminta — approved artifact root/path ceiling/filesystem behavior, content-addressed layout, replication quorum, degraded mode policy, retention/encryption/destruction, owner-chosen restore window, verification interval, restore/rebuild drills, chain-of-custody relocation, pemisahan EM6 sidecars vs signed boundary/copy artifacts vs federated projection artifacts, storage measurement, cleanup evidence, owner decision worksheet references — punya section eksplisit di contract dengan opsi + consequence exact.
-- **Policy neutrality:** terjaga. Tidak ada opsi final yang dipilih; tidak ada angka owner-open yang diisi. Satu-satunya nilai yang dinyatakan sebagai floor adalah nilai yang sudah authoritative pada dokumen desain upstream (federated §11, copy-forward §13/§14/§15/§20, EM6 R3, governance), dan contract menamai mereka "design floor" dengan aturan bahwa pelemahan floor adalah amendment upstream, bukan opsi bebas.
-- **Non-claims:** terjaga. Contract section 16 eksplisit: bukan keputusan owner, bukan implementation-ready, bukan production GO, tidak membuka freeze, tidak memutuskan owner gate lain.
-- **Verdict lane:** design contract selesai sebagai dokumen opsi. XG-16/XG-17/XG-23 tetap terbuka sebagai keputusan owner; tidak ada bagian lane ini yang menutupnya.
-
-## 1. Verifikasi repo/anchor/scope sebelum menulis
-
-```text
-worktree = C:\Users\patri\.t3\worktrees\kasir-sendiri\x-plan-artifact-cas-ret-da612bb249b313d1
-HEAD = 5c9cc5f7d8c181d621c17f584081702105c21aa3
-merge-base HEAD anchor = 5c9cc5f7d8c181d621c17f584081702105c21aa3 (identik — worktree tepat pada base)
-branch = x/plan-artifact-cas-retention-contract
-status awal = clean
-```
-
-Repo benar; anchor cocok exact; tidak ada mismatch.
-
-## 2. Traceability sumber authoritative
-
-Contract disusun setelah membaca penuh/targeted sumber berikut; tidak ada klaim yang diinventarisasi di luar sumber ini:
-
-| Sumber | Bagian yang dipakai | Digunakan untuk contract section |
+| Blocker | Inti temuan | Status |
 |---|---|---|
-| `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` | §0 authority rules, §3 artifact producer/consumer matrix, §4 `_cf_session` binding, §5 sequencing, §6 register XG-16/17/23, §7 C-16/C-17/C-19, §8 residual risks | §0, §1, §15, §16 |
-| `docs/ops/federated-reporting-bridge-design-2026-12.md` | §9 export publish authority + crash matrix, §11 artifact availability/CAS/backup exact (items 1–8), §19 acceptance gate | §2.2, §2.4, §4, §5, §6, §7, §8, §9 |
-| `docs/reviews/federated-bridge-amendments-r3-2026-12.md` | OG-FB-07 exact wording (`restoreWindowMinutes` owner-chosen tanpa default desain; drill artifact contents), pola evidence owner gates | §8, §9, §14 |
-| `docs/ops/copy-forward-engine-design-2026-12.md` | §13 disk/memory bounds, §14 path-length/environment preflight, §15 rollback/cleanup, §19 open owner decisions 1–12 (khususnya 3/4), §20.12 measurement model, §20.14 data-protection contract, §20.15 measurement-first numeric decisions, §20.17 evidence preservation | §2.3, §2.5, §3, §10, §12, §13 |
-| `docs/ops/em6-streaming-redesign-2026-12.md` | R3-02 workspace retention, R3-04/§4 artifact layout/chunking constants/write order/crash reconciliation, §4.1.1 path portability contract, R3-09 relocation chain-of-custody, R3-10 failure evidence sealed, §2.2.3 canonical small-object labels, disk besar notes | §1, §2.1, §2.2, §4, §10, §11, §12, §13 |
-| `docs/ops/production-copy-governance-2026-12.md` | §4 copy types/lifecycle/larangan, §5 path pendek Windows, §6 encryption decision owner, §7 inventory fields, §8 hash custody, §9 access logging, §10 privacy minimization, §11 retention/destruction exact | §2.3, §2.5, §3, §10, §13 |
-| `docs/ops/backup-operations-runbook.md` | §7 rotasi USB-A/USB-B dua copy offsite terpisah, §8 drill cadence, §11 retention 7 daily + 4 weekly + 12 monthly dry-run/execute | §5, §7, §9, §13 |
-| `docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md` | §9 trust bundle/custody/fingerprint external | §1, §2.1 |
-| `docs/ops/exact-money-production-migration-runbook.md` | artifact root per slice `artifacts-em6..em10`, no-overwrite canonical names | §2.3, §3.2 |
-| `docs/ops/owner-decision-worksheet-2026-12.md` | format keputusan owner (opsi+akibat+isian+checklist+paraf), entries existing berhenti di D6, ringkasan akhir | §14 |
+| 1 | Artifact-family inventory incomplete/misclassified — exact-money operator evidence packages, EM7+ per-slice packages/proposals, dan adversarial hard inputs/outputs tidak ter-cover | diperbaiki (section 1) |
+| 2 | Retention menggabung minimum forensic retention dengan maximum privacy/destruction deadline | diperbaiki (section 10 ditulis ulang dua sumbu) |
+| 3 | Owner routing stale — worksheet D6/D7-D9a bukan canonical route | diperbaiki (section 14 rebase ke owner-packet R4) |
+| 4 | Storage measurement formula lebih lemah dari copy-forward §20.12 | diperbaiki (section 12 verbatim+superset) |
 
-## 3. Adversarial self-check terhadap contract
+- **Non-claims tetap:** tidak ada opsi final yang dipilih; tidak ada angka owner-open yang diisi; tidak ada gate yang ditutup lane ini.
 
-Serangan yang dilakukan terhadap draft sendiri, dan hasilnya:
+## 1. Exact changes per blocker
 
-### A-01 "Contract secara tidak sengaja memilih policy"
+### Blocker 1 — artifact-family inventory (contract section 1, ditulis ulang)
 
-**Serangan:** floor federated §11 (dua copy, 24 jam/restart) ditulis sebagai invariant — apakah ini diam-diam memutuskan XG-23?
-**Pertahanan:** tidak. XG-23 adalah operational *acceptance* gate: owner menerima/menguatkan posture yang sudah menjadi design floor federated R3, atau menolaknya — yang berarti production availability claim tidak dapat dibuat. Contract section 0.4 menamai aturan ini eksplisit: pelemahan floor memerlukan amendment upstream, bukan opsi bebas. Register XG-23 sendiri berbunyi "CAS/backup operational acceptance", konsisten dengan framing ini. Opsi yang benar-benar owner-open (independence definition, replica count di atas dua, write blocking, degraded policy, interval tightening, restore window angka, drill cadence) semuanya disajikan tanpa pilihan.
-**Residual:** bila owner membaca floor sebagai fait accompli dan tidak sadar ia dapat menolak acceptance, worksheet entry D9 harus memuat opsi "belum menerima — production availability claim tidak dibuat" secara eksplisit. Ini dicatat untuk lane owner-packet pada contract section 14.2.
+Sumber baru yang dibaca dari integration tip (`integrate/keeper`, dokumen tidak ada pada anchor lane sehingga dibaca read-only dari object store): `owner-packet-r4-2026-12.md`, `ws03-reconciliation-adversarial-2026-12.md`, `em7plus-scale-redesign-2026-12.md`, `migration-test-contract-coverage-2026-12.md`, plus versi integration dari copy-forward/federated/governance/runbook/reconciliation untuk memastikan referensi tidak stale. Changes exact:
 
-### A-02 "Kontradiksi dengan EM6 evidence layout"
+1. Family inventory diperluas dari lima menjadi **enam** family: **F-XM** (exact-money per-slice operator evidence packages EM6–EM10) ditambahkan dengan trust anchor exact — database-durable audit anchor (actor/approvedBy/ownerDecisionRef/window/backup+restore-drill binding/artifact byte hashes) + Ed25519 evidence signature terhadap fingerprint custody eksternal, termasuk pengakuan boundary same-host tamper-evident-not-proof. Isi per-slice mengikuti EM7+ §2.3: core package (`semantic_snapshot`, `maintenance_window_attestation`, `stopped_process_list`, `two_process_writer_rehearsal`, `continuity_procedure`, `owner_downtime_acceptance`, `serial_integration_lock`, owner corrections) + per-slice additions EM8/EM9/EM10 dengan contract `streaming-row-digest`.
+2. **Section 1.1** baru: relasi F-XM terhadap family lain — verification berlapis, availability unit artifact-root↔database-anchor, larangan key material pada artifact root.
+3. **Section 1.2** baru: registry 32 rows hard inputs/outputs per artifact merekonsiliasi ADV-06 — resolver inventory, key-highwater/idempotency registry, finalization journal, schema inventory, attachment manifest, final control export, scale profile masuk sebagai rows schema-defined; **dependency graph, mutable matrix, copy/closure plans, movement-ordering proof** direpresentasikan sebagai `absent-pending-amendment` placeholders dengan authority/amendment dependency eksplisit (storage dilarang menginventarisasi schema atau mengklaim coverage); proposal EM7+ (`em7plus-input-inventory/v1` dst.) sebagai `proposal-pending-ratification` dengan binding by content hash.
+4. **Section 1.3** diperbarui: lima mekanisme trust berbeda (bukan tiga); environment taxonomy warning dari audit §4; coverage-audit rule bahwa evidence backup-domain bukan substitusi evidence artifact-family (XG-23/XG-25 MISLEADING).
+5. Aturan exact: relocation/replication/retention/verification mengikuti trust anchor class per baris registry, bukan family label.
+6. Referensi family di sections 3/4/10/11 dan lane 26 diperbarui menyertakan F-XM.
 
-**Serangan:** O-CAS1/O-CAS2 (unified/per-family CAS store) bertentangan dengan EM6 manifest-centric self-contained packages.
-**Pertahanan:** contract section 4.2 menamai exact bahwa O-CAS3 adalah posture authoritative EM6 saat ini dan memilih O-CAS1/2 untuk EM6 adalah amendment desain EM6 dengan versioning document + golden vectors — bukan keputusan storage biasa. Tidak ada silent override.
-**Residual:** owner dapat membaca tiga opsi sebagai setara padahal cost amendment-nya berbeda; consequence column sudah menyatakan ini, dan worksheet lane harus mempertahankan perbedaan itu dalam bahasa sederhana.
+### Blocker 2 — retention dua sumbu (contract section 10, ditulis ulang penuh)
 
-### A-03 "USB backup gap disamarkan"
+1. **Section 10.1** baru: model dua sumbu — MIN-R (minimum forensic, arah jangan-hapus-sebelum) vs MAX-R (maximum privacy/destruction deadline, arah harus-hancur-paling-lambat). Governance §11.1 dinyatakan exact sebagai tabel **default maksimum** (privacy ceiling: owner boleh memperketat, tidak boleh memperlonggar tanpa alasan+risiko+tanggal review; hard maximum T-B/orphan tidak dapat diperlonggar) — bukan minimum floor. Kesalahan framing lama ("floor tidak boleh dikurangi" terhadap angka maksimum) diakui dan diperbaiki.
+2. **Section 10.2** baru: matrix dua sumbu per class (F-EM6, F-XM, F-BND, F-PROJ, F-BKP, C-CTL, rehearsal copies T-A..T-D, orphan/quarantined) — masing-masing memisahkan floor MIN-R struktural, durasi MIN-R owner-open, floor/default MAX-R, MAX-R owner-open, dan konflik/dependency exact (chain-awareness F-XM, availability unit anchor, replication-aware cleanup F-PROJ, exposure privacy oracle/partition rows, ADV-14 pada control export).
+3. **Section 10.3**: owner-open exact — global-vs-per-family (O17-A) dalam istilah dua sumbu, aturan binding angka, encryption depth (O17-B) dengan consequence crypto-erase sebagai satu-satunya resolusi bersih konflik MIN-R vs MAX-R, destruction method mapping.
+4. **Section 10.4**: evidence wajib termasuk deviation log dan axis-per-destruction record.
 
-**Serangan:** opsi replication offsite dapat terbaca seolah rotasi USB backup yang ada sudah meng-cover artifact migration.
-**Pertahanan:** contract section 5.2 memuat catatan interaction eksplisit: `database_plus_external_bytes` ditolak rotasi USB pada HEAD (governance §4.3.3), sehingga artifact migration **tidak** terlindungi oleh rotasi backup existing; menganggap sebaliknya adalah klaim palsu. Opsi O23-A2/A3 mensyaratkan mekanisme transport artifact sendiri dengan verify evidence.
+### Blocker 3 — owner routing canonical (contract section 14, ditulis ulang penuh; lane 26 preconditions)
 
-### A-04 "Restore window tanpa data"
+1. Klaim lama "worksheet berhenti di D6" dan usulan entries D7/D7a/D8/D9/D9a **ditarik eksplisit**; label itu hanya historical alias non-canonical untuk entries R4.
+2. Canonical routing: `docs/reviews/owner-packet-r4-2026-12.md` entries XG-16/XG-17/XG-23 (+XG-06 untuk relocation/cleanup EM6 — kepemilikan gate tidak diambil). R4 menggantikan worksheet D1–D6 sebagai ratification path.
+3. Peran contract dinyatakan sebagai decision-support reference: sub-opsi O16/O-CAS/O17/O23/O-REL/O-CLN berada **di dalam** pilihan A R4 masing-masing entry; pilihan B = amendment upstream; pilihan C = no-go consequence.
+4. Lane 26 precondition 1 dan reading list di-rebase ke R4; reading list ditambah adversarial audit, EM7+ scale contract, owner packet R4, coverage audit sesuai instruksi koreksi.
 
-**Serangan:** owner dapat mengisi `restoreWindowMinutes` arbitrary.
-**Pertahanan:** contract section 8 menolak angka tanpa drill evidence ("Angka tanpa drill bukti tidak memenuhi XG-23") dan section 12 menjadikan measurement precondition. Lane prompt 26 precondition 2 mengulang larangan menerima angka tanpa measurement ref.
+### Blocker 4 — measurement formula + klarifikasi quorum + C-16 (contract sections 12/5.2a/2.5/13)
 
-### A-05 "Cleanup sweep terlalu berbahaya untuk ditawarkan"
+1. **Section 12**: formula lama (`…+ workspace_bytes + evidence_bytes + …`) **diganti** dengan formula authoritative copy-forward §20.12 verbatim (`target_wal_peak_per_wave`, `workspace_peak_bytes_including_indexes_and_wal`, `sqlite_temp_btree_peak`, `evidence_logical_bytes_peak` vs `evidence_compressed_or_uncompressed_peak` terpisah, `attachment_temp_rename_peak`, `rollback_retention_or_disposable_copy_bytes`, `filesystem_allocation_granularity_slack`) plus term tambahan artifact-family sebagai strict superset eksplisit (per-family bytes, replication multiplier per domain, sweep IO headroom, drill scratch, retention accumulation projection). Complexity matrix per-phase §20.12 diadopsi sebagai input sizing.
+2. **Section 5.2a baru** — rekonsiliasi exact content-seal vs availability-quorum: seal adalah operasi per-copy (federated §11.1), availability adalah properti quorum dua copy verified (§11.2); tidak ada write model yang mengubah quorum. **O23-W2 didefinisikan ulang sebagai degraded-seal** — per-copy seal + async replication dengan availability state `DEGRADED` by definition selama lag window, larangan availability-dependent consumption sampai quorum, deadline sebagai escalation bound bukan quorum relaxation; enforcement drill menjadi syarat implementability, bila tidak terbukti owner harus memilih W1. Yang memerlukan amendment federated R3 dinyatakan eksplisit (availability claim satu copy; DEGRADED sebagai steady-state production; penghapusan kewajiban copy kedua).
+3. **Section 2.5 item 3 + section 13**: C-16 tidak lagi diperlakukan settled — ADV-13/ADV-14 dimasukkan: tidak ada pre-drop canonical streaming digest per control table/combined control-plane digest; recovery semantics contradictory (point-of-no-resume vs rehydrate). Cleanup evidence wajib membawa dependency marker (`controlExportFaithfulness: "UNRESOLVED-ADV14"` atau naming final amendment); storage dilarang mengklaim seal validity berdasar export semata; drop `_cf_*` bukan auditable-final.
 
-**Serangan:** O-CLN2 automated sweep adalah destructive automation pada evidence.
-**Pertahanan:** opsi disajikan dengan consequence exact (blast radius, negative tests wajib, scope awal kecil), dan precedented pada backup retention existing yang sudah memakai pola dry-run/owner-execute. Tidak dipilih; manual checklist tetap opsi setara.
+## 2. Traceability sumber authoritative (diperbarui)
 
-### A-06 "Lane prompt 26 mendahului owner gate"
+| Sumber | Bagian yang dipakai | Untuk contract section |
+|---|---|---|
+| `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` | §0, §3 matrix, §4, §5 sequencing, §6 register, §7 C-16/C-17 | 0, 1, 15, 16 |
+| `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` (integration) | ADV-06 hard inputs/outputs, ADV-13/14/15, closure C-16 not-closed, §4 environment taxonomy, §3 dedupe gaps | 0, 1.2, 1.3, 2.5, 13 |
+| `docs/ops/em7plus-scale-redesign-2026-12.md` (integration) | §2.3 artifact inventory chain, §5.1 workspace principle, §5.3 proposals | 1, 10.2, 12 |
+| `docs/reviews/owner-packet-r4-2026-12.md` (integration) | entries canonical XG-06/16/17/23, cara pakai, isian/paraf structure | 0, 14; lane 26 preconditions |
+| `docs/reviews/migration-test-contract-coverage-2026-12.md` (integration) | status XG-16/17/23 EXEC-PARTIAL(+MISLEADING) | 1.3.5; lane 26 reading |
+| `docs/ops/federated-reporting-bridge-design-2026-12.md` | §9 publish authority, §11 availability/CAS/backup exact items 1–8 | 2.2, 2.4, 4, 5, 5.2a, 6–9 |
+| `docs/ops/copy-forward-engine-design-2026-12.md` | §13/§14/§15/§19/§20.12 verbatim formula+complexity matrix/§20.14/§21.4-21.6 artifact schemas/envelope | 1.2, 2.3, 2.5, 3, 10, 12, 13 |
+| `docs/ops/em6-streaming-redesign-2026-12.md` | R3-02/04/09/10, §4 layout/write-order/path portability | 1, 2.1, 2.2, 4, 10, 11, 13 |
+| `docs/ops/production-copy-governance-2026-12.md` | §4.2/§4.3.3/§5/§6/§10.6/§11.1-11.3 (default maksimum + destruction evidence) | 2.3, 2.5, 3, 5, 10, 13 |
+| `docs/ops/backup-operations-runbook.md` | USB rotation, drill cadence, retention dry-run/execute | 5, 7, 9, 13 |
+| `docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md` | §6/§9 trust bundle/custody | 1, 2.1 |
+| `docs/ops/exact-money-production-migration-runbook.md` | threat boundary Ed25519/custody, audit anchor binding, artifact root per slice, no-overwrite canonical, report chain verification shape | 1, 1.1, 2.3, 3.2 |
 
-**Serangan:** keberadaan lane prompt implementation dapat dibaca sebagai implementation-ready.
-**Pertahanan:** precondition keras nomor 1 adalah STOP total bila owner gates belum tertulis; dokumen ditutup dengan kalimat dispatch-conditional yang sama seperti lane 19. Lane prompt adalah dispatch instruction, bukan semantic authority (reconciliation §0.4).
+## 3. Adversarial self-check (diperbarui pasca-koreksi)
 
-### A-07 "Worksheet references melebihi scope"
+Serangan A-01 s.d. A-06 pada R1 awal tetap berlaku dan tidak diulang di sini (policy neutrality, EM6 layout conflict, USB gap, restore window tanpa data, sweep risk, lane-26 precedence). A-07/A-08 lama **tidak lagi valid** karena objek serangannya berubah; penggantinya:
 
-**Serangan:** contract mengusulkan entries D7–D9a padahal tidak boleh mengedit worksheet.
-**Pertahanan:** section 14 eksplisit menyatakan worksheet tidak diedit lane ini dan hanya menyediakan referensi untuk lane owner-packet berikutnya. Tidak ada file owner yang berubah — diverifikasi `git status` (lihat section 6).
+### A-07r "Routing R4 vs contract options bertabrakan"
 
-### A-08 "Retention floor governance vs owner-open duration tumpang tindih"
+**Serangan:** contract menyajikan sub-opsi detail sedangkan R4 punya pilihan A/B/C sendiri — owner bisa bingung level mana yang diputuskan.
+**Pertahanan:** section 14.1 memetakan exact: sub-opsi contract hidup di dalam pilihan A R4 sebagai detail konfigurasi; pilihan B/C R4 berada di luar sub-opsi (amendment/no-go). Contract tidak menambah atau mengubah mekanik ratification R4.
+**Residual:** owner tetap membaca dua dokumen; tidak dihilangkan karena consequence detail memang tidak muat di packet.
 
-**Serangan:** tabel retention class di section 10.2 dapat dibaca membebaskan owner menurunkan floor governance §11.1.
-**Pertahanan:** header tabel menyatakan "owner-open di atas floor governance (floor tidak boleh dikurangi)"; baris rehearsal copies ditutup dengan "tidak owner-open di luar extension tertulis yang sudah diatur".
+### A-08r "Dua sumbu retention dipakai untuk memperlemah privacy"
 
-## 4. Residual risks / open items yang tidak ditutup lane ini
+**Serangan:** pemisahan MIN-R/MAX-R bisa disalahgunakan — forensic minimum dipakai membenarkan plaintext retention indefinite.
+**Pertahanan:** section 10.1.3 mewajibkan konflik diselesaikan eksplisit; matrix 10.2 mewajibkan MAX-R owner untuk semua plaintext-bearing class (indefinite hanya sah sebagai keputusan sadar tertulis); O17-B2 crypto-erase ditawarkan exact sebagai resolusi konflik. MIN-R bukan license melanggar privacy — ia forensic need yang harus dipenuhi dengan bentuk exposure minimal.
+**Residual:** enforcement tetap menunggu owner decision + implementation lane; tidak ada mekanisme desain yang bisa memaksa owner mengisi MAX-R.
 
-1. Seluruh opsi tetap terbuka; tidak ada keputusan owner. Worksheet entries D7–D9a belum ada sebagai dokumen isian — memerlukan lane owner-packet/worksheet.
-2. Tidak ada measurement production/rehearsal baru yang dihasilkan lane ini; numeric owner-open menunggu WS-04.
-3. Implementation storage layer belum ada dan freeze tetap tertutup; lane 26 belum dispatchable.
-4. Contract tidak menguji executable correctness invariant storage (tidak ada implementation untuk dites); invariant dirangkum dari desain authoritative sebagai contract reading.
-5. Interaksi dengan XG-06 (EM6 workspace/evidence retention detail), XG-18 (freeze/time budget), XG-25 (signing custody) dicatat sebagai interaction, bukan diselesaikan — ownership gates itu tetap pada register aslinya.
-6. Bila owner memilih opsi yang menyiratkan schema/versioning change pada EM6 atau family lain (O-CAS1/2 untuk EM6, O-REL1), amendment lane tersendiri dengan compatibility matrix + golden vectors wajib sebelum implementation.
+### A-09 "Degraded-seal O23-W2 diam-diam melemahkan quorum"
+
+**Serangan:** menyebut W2 opsi sah berarti menerima artifact single-copy dalam operasi normal.
+**Pertahanan:** section 5.2a memisahkan seal vs availability exact; W2 melarang seluruh availability-dependent consumption selama window dan menjadikan enforcement drill syarat implementability — bila drill gagal membuktikan, W2 gugur dan owner harus memilih W1. Quorum tidak berubah; yang owner-open hanya kapan pipeline selesai dan bagaimana lag dieskalasi.
+**Residual:** risiko operator menormalisasi window lag panjang tetap ada; mitigation escalation duty + measurement deadline, sama seperti risiko degraded-normalization section 6.
+
+### A-10 "Placeholder absent-pending-amendment mengundang implementasi premature"
+
+**Serangan:** mencantumkan dependency graph/mutable matrix/copy-closure plans/movement-ordering proof di inventory dapat dibaca sebagai scope implementation lane 26.
+**Pertahanan:** section 1.2 mendefinisikan status exact: storage **dilarang** menginventarisasi schema, dilarang mengklaim coverage; inventory mencatat pending class agar tidak silently keluar scope — justru ini pertahanan terhadap serangan ADV-06 asli (artifact "out of scope" de-facto). Lane 26 out-of-scope mengulang larangan schema invention.
+
+### A-11 "MIN-R/MAX-R matrix terlalu besar untuk owner"
+
+**Serangan:** matrix dua sumbu × 8 class terlalu teknis untuk diisi owner non-teknis.
+**Pertahanan:** R4 XG-17 hanya meminta pilihan A/B/C + ringkasan policy dalam bahasa sederhana; matrix contract adalah struktur yang dipakai lane/operator untuk menyusun ringkasan itu bersama owner — bukan form yang owner isi mentah. Ini sesuai pola packet: agent menyiapkan, owner memutuskan.
+**Residual:** beban penyusunan bertambah; diterima karena alternatifnya (satu angka ambigu) terbukti menyesatkan — temuan blocker 2.
+
+## 4. Residual risks / open items
+
+1. Seluruh opsi tetap terbuka; tidak ada keputusan owner. Entries XG-16/17/23 (dan XG-06) pada owner-packet R4 belum diisi.
+2. Tidak ada measurement production/rehearsal baru dari lane ini; numeric owner-open menunggu WS-04.
+3. Implementation storage layer belum ada; freeze tertutup; lane 26 belum dispatchable.
+4. Rows `absent-pending-amendment` (movement-ordering proof, dependency graph, mutable matrix, copy/closure plans) dan `proposal-pending-ratification` (EM7+ artifacts) menunggu amendment/ratifikasi upstream — storage contract tidak menutupnya.
+5. ADV-14/C-16 unresolved: amendment upstream untuk pre-drop faithfulness digest + recovery semantics adalah precondition faithfulness control export; contract hanya membawa dependency marker.
+6. Interaksi XG-06/XG-18/XG-25 dicatat sebagai interaction; ownership gates itu tetap pada register aslinya.
+7. Bila owner memilih opsi yang menyiratkan schema/versioning change (O-CAS1/2 untuk EM6, O-REL1), amendment lane tersendiri wajib sebelum implementation — section 14.2.5 mewajibkan dependency itu dicatat pada isian R4.
 
 ## 5. Konsistensi lintas-dokumen yang dicek
 
 | Cek | Hasil |
 |---|---|
-| Vocabulary partition/temporal tidak disentuh; tidak ada istilah baru yang collide dengan reconciliation §1/§2 | pass — contract tidak mendefinisikan ulang `E0`/`H_T`/partition enums |
-| Trust model separation konsisten dengan C-17 dan matrix §3 | pass — contract section 1/2 menguatkan, bukan melemahkan |
-| Tidak ada contradiction baru dengan register XG lain | pass — XG-06/XG-18/XG-25 hanya dirujuk sebagai interaction dengan ownership tetap |
-| Lane prompt format mengikuti pola lane 19/20/21 (precondition keras, reading list, order, test plan, acceptance, out of scope, risks, outputs, dispatch-conditional) | pass |
-| Tidak ada klaim line-number upstream tanpa verifikasi | pass — contract merujuk section/document, bukan line numbers |
-| Tidak ada instruksi yang memerlukan perubahan file di luar tiga deliverable | pass |
+| Vocabulary partition/temporal tidak disentuh | pass |
+| Trust model separation konsisten C-17 — diperluas lima mekanisme tanpa mencampur | pass |
+| Register entries XG-16/17/23/06 pada reconciliation (dicek ulang versi integration) tidak berubah — sitasi contract tetap akurat | pass |
+| R4 entries XG-16/17/23 dibaca verbatim; mapping contract tidak mengubah mekanik isian/paraf | pass |
+| Formula §20.12 disalin verbatim dari integration copy-forward — divergence check manual per term | pass |
+| Tidak ada klaim line-number upstream | pass |
+| Lane 26 format tetap mengikuti pola lane 19/20/21 | pass |
+| Write scope: hanya tiga file deliverable berubah | pass — verifikasi `git status` section 6 |
 
 ## 6. Verifikasi lane docs-only
 
-`npm run verify` pertama gagal environmental sebelum typecheck berjalan karena dependency belum terinstall pada worktree fresh:
+`npm ci --ignore-scripts` sudah ada dari lane awal (27 packages, 0 vulnerabilities; hanya `node_modules/` lokal, gitignored).
+
+Run verify pada revisi integration-correction ini:
 
 ```text
-npm run verify
-> tsc --noEmit
-'tsc' is not recognized as an internal or external command,
-operable program or batch file.
+> npm run typecheck && npm run check:exact-money-static && npm test
+typecheck: PASS
+exact-money static guard: ok (249 files scanned, 66 baselined legacy debt entries — baselined debt only, no new entries)
+tests: 1941 pass / 1941 total, fail 0, cancelled 0, skipped 0, todo 0
+duration_ms 52918.7231
+exit code: 0
 ```
 
-Remediasi mengikuti preseden docs-only lanes (`ws03-cross-design-reconciliation-2026-12.md` §9): `npm ci --ignore-scripts`. Output: `added 27 packages, and audited 28 packages in 8s`; `found 0 vulnerabilities`. Perintah ini hanya membuat `node_modules/` lokal; `package.json` dan `package-lock.json` tidak berubah.
-
-Run final setelah remediasi:
-
-```text
-npm run verify
-npm run typecheck                 PASS (tsc --noEmit)
-npm run check:exact-money-static  PASS (hanya baselined debt existing sesuai baseline repository)
-npm test                          PASS
-tests 1941
-suites 0
-pass 1941
-fail 0
-cancelled 0
-skipped 0
-todo 0
-duration_ms 101198.9749
-exit 0
-```
-
-Static exact-money checker mencetak `baselined debt` existing (misalnya referensi kolom retired EM10 pada `src/accounting/*` dan REAL columns pada `src/db/exact-money-em7-migration.ts`) sesuai baseline repository; gate akhir exit 0.
-
-`git status` akhir menunjukkan hanya tiga file deliverable baru sebagai untracked; tidak ada perubahan tracked pada `src/`, `scripts/`, `package.json`, `package-lock.json`, atau dokumen lain. `node_modules/` tidak masuk git (ter-ignore).
+`git diff --check` dan `git status` final dicatat di bawah setelah commit preparation.
 
 Karena lane ini docs-only, verify membuktikan baseline repo/test suite tetap hijau pada worktree ini; ia **bukan** bukti implementation WS-01/WS-02/WS-03 mana pun, bukan bukti storage contract executable, dan bukan production readiness evidence.

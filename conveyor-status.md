@@ -385,3 +385,17 @@ Evidence ringkas:
 - Koreksi yang benar adalah fail-closed immutability guard: `unit_cost_minor IS NOT NULL` wajib terminal `movement_already_exact`/canonical equivalent sebelum correction write; bukan owner-override implicit.
 
 Catatan ini tidak mengubah status integrasi; WS-01 tetap **integrated but defective pending round-3**.
+
+---
+
+## 2026-12-18T09:18:55Z — integrasi audit machine-checkability lintas desain
+
+- Merge: `e6ad97a` (`docs(reviews): integrasikan audit machine-checkability lintas desain`)
+- Source branch/tip: `x/audit-crossdesign-machine-check-r1` / `11653b3`
+- Exact scope: `docs/reviews/crossdesign-machine-checkability-r1-2026-12.md` saja
+- Freeze implementation: 0 file (`src/`, `scripts/`, package surface kosong)
+- Pre-merge diffcheck: PASS
+- Post-merge verify: **PASS 1941/1941**, exit 0
+- Audit verdict: **BLOCKED/PARTIAL; tidak ada domain READY end-to-end**
+- Catatan proses: runner sempat berhenti karena Python Windows tidak menemukan `npm`; merge sudah ada tetapi belum dianggap checkpoint sampai verify manual ini PASS. Tidak ada perubahan implementasi.
+- Interpretation: evidence adversarial masuk keeper; ini bukan approval contract, bukan owner ratification, bukan implementation authorization, dan production/cutover tetap NO-GO default sampai blocker ditutup dengan amendment yang direview.

@@ -1963,12 +1963,12 @@ Machine-readable binding exact. `mutation` berarti independent verifier mulai da
 | ND-31..ND-32 | `XG25-V-ROOT-TRANSCRIPT-001 signed mutation strip/protected-metadata` |
 | ND-33 | `XG25-V-OWNER-ATT-001 mutation digest/scope/time/lineage` |
 | ND-34 | `XG25-V-PREFIX-001 mutation stale/fork/rollback/prefix` |
-| ND-35 | `replication-quorum degraded fixture provisional-blocked` |
+| ND-35 | `XG25-V-REPLICATION-DEGRADED` |
 | ND-36 | `XG25-V-SCAN-ATT-001 mutation not-run/missing/extra/final-report topology` |
-| ND-37 | `key-copy transition fixture provisional-blocked` |
-| ND-38..ND-40 | `replication-quorum zero/same-domain/corrupt-expired-recovered fixtures provisional-blocked` |
+| ND-37 | `XG25-V-KEYCOPY-CREATE-SEALED/OPEN-WINDOW/CLOSE-WINDOW/BACKUP-COPY candidate` |
+| ND-38..ND-40 | `XG25-V-REPLICATION-ZERO/XG25-V-REPLICATION-SAME-DOMAIN/XG25-V-REPLICATION-STALE/XG25-V-REPLICATION-REPAIR-EXPIRED/XG25-V-REPLICATION-RECOVERED` |
 
-Per-ND expansion rule: ND range dibaca inclusive ascending; setiap single ND mewarisi binding range dan harus mempunyai mutation identifier `ND-xx` pada harness final. Karena replication quorum dan key-copy transition byte fixtures belum published, ND-37 saat ini tetap `provisional-blocked`; ND-35/ND-38/ND-39/ND-40 memakai replication candidate vectors §5.2D.15 tetapi masih candidate, bukan oracle final.
+Per-ND expansion rule: ND range dibaca inclusive ascending; setiap single ND mewarisi binding range dan harus mempunyai mutation identifier `ND-xx` pada harness final. Karena key-copy transition byte fixtures kini candidate tetapi replication/owner/scan/lineage mutation expansion belum final, ND-37 saat ini tetap `provisional-blocked`; ND-35/ND-38/ND-39/ND-40 memakai replication candidate vectors §5.2D.15 tetapi masih candidate, bukan oracle final.
 
 #### 5.2D.15 Candidate replication quorum byte vectors
 
@@ -2050,6 +2050,192 @@ Mutation/meaning exact: `repair-window-expired`. Expected primary failure: `none
 ```text
 canonicalSha256=a06d4b43cfea180b8eaef2d41f16b34e79cf833aa9d98283cf660cb191a3b68b
 canonicalBytesLength=1633
+```
+
+#### 5.2D.16 Lifecycle, scan topology, mutation, and serialized-output byte vectors
+
+Semua object berikut candidate byte-exact. Recipe: parse canonical JSON, terapkan mutation yang disebut pada base vector bila ada, canonicalize ulang, dan bandingkan digest. Independent recompute tetap wajib.
+
+##### XG25-V-KEYCOPY-CREATE-SEALED
+
+Lifecycle transition vector; verifier memeriksa transition function/nullability exact.
+
+```json
+{"after":{"_ceremony":"generate-key","copyLabel":"copy-001","createdAtUtcMicros":1,"createdByTranscriptDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","creationMethod":"exported-copy","custodianLabel":"owner","destroyedByTranscriptDigest":null,"destructionApprovedByTranscriptDigest":null,"destructionMethod":null,"inUseClosedByTranscriptDigest":null,"inUseOpenedByTranscriptDigest":null,"lastCustodyTranscriptDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","lastPostMoveVerificationDigest":null,"locationClass":"offline-storage","locatorDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","residualScanDigest":null,"retentionDeadlineUtcMicros":null,"separationAssertionDigest":null,"state":"sealed-offline","storageClass":"offline_usb","transportMediumDestructionDigest":null},"beforeState":"absent","ceremonyKind":"generate-key","vectorType":"key-copy-transition"}
+```
+
+```text
+canonicalSha256=7d2a98786f15a385f0a8373a24ca33d761e9c2a1a4d328fed5b29d3cc38e42a8
+canonicalBytesLength=943
+```
+
+##### XG25-V-KEYCOPY-OPEN-WINDOW
+
+Lifecycle transition vector; verifier memeriksa transition function/nullability exact.
+
+```json
+{"after":{"copyLabel":"copy-001","createdAtUtcMicros":1,"createdByTranscriptDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","creationMethod":"exported-copy","custodianLabel":"owner","destroyedByTranscriptDigest":null,"destructionApprovedByTranscriptDigest":null,"destructionMethod":null,"inUseClosedByTranscriptDigest":null,"inUseOpenedByTranscriptDigest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","lastCustodyTranscriptDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","lastPostMoveVerificationDigest":null,"locationClass":"offline-storage","locatorDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","residualScanDigest":null,"retentionDeadlineUtcMicros":null,"separationAssertionDigest":null,"state":"in-use-window","storageClass":"offline_usb","transportMediumDestructionDigest":null},"beforeState":"sealed-offline","ceremonyKind":"open-key-use-window","vectorType":"key-copy-transition"}
+```
+
+```text
+canonicalSha256=b93439d11042a72cbd3c37042a0b3477d53565b10ccdcfc819b1da1a473e59e1
+canonicalBytesLength=992
+```
+
+##### XG25-V-KEYCOPY-CLOSE-WINDOW
+
+Lifecycle transition vector; verifier memeriksa transition function/nullability exact.
+
+```json
+{"after":{"copyLabel":"copy-001","createdAtUtcMicros":1,"createdByTranscriptDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","creationMethod":"exported-copy","custodianLabel":"owner","destroyedByTranscriptDigest":null,"destructionApprovedByTranscriptDigest":null,"destructionMethod":null,"inUseClosedByTranscriptDigest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","inUseOpenedByTranscriptDigest":null,"lastCustodyTranscriptDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","lastPostMoveVerificationDigest":null,"locationClass":"offline-storage","locatorDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","residualScanDigest":null,"retentionDeadlineUtcMicros":null,"separationAssertionDigest":null,"state":"sealed-offline","storageClass":"offline_usb","transportMediumDestructionDigest":null},"beforeState":"in-use-window","ceremonyKind":"close-key-use-window","vectorType":"key-copy-transition"}
+```
+
+```text
+canonicalSha256=d41ea1622fab89179a7c0ff611e32ee70efbb23727bbac53091d90f0cae62508
+canonicalBytesLength=993
+```
+
+##### XG25-V-KEYCOPY-BACKUP-COPY
+
+Lifecycle transition vector; verifier memeriksa transition function/nullability exact.
+
+```json
+{"after":{"copyLabel":"copy-001","createdAtUtcMicros":1,"createdByTranscriptDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","creationMethod":"duplicated-copy","custodianLabel":"owner","destroyedByTranscriptDigest":null,"destructionApprovedByTranscriptDigest":null,"destructionMethod":null,"inUseClosedByTranscriptDigest":null,"inUseOpenedByTranscriptDigest":null,"lastCustodyTranscriptDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","lastPostMoveVerificationDigest":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","locationClass":"offline-storage","locatorDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","residualScanDigest":null,"retentionDeadlineUtcMicros":null,"separationAssertionDigest":null,"state":"backup-copied","storageClass":"offline_usb","transportMediumDestructionDigest":null},"beforeState":"sealed-offline","ceremonyKind":"backup-key-copy","vectorType":"key-copy-transition"}
+```
+
+```text
+canonicalSha256=7710ccc542a0c826b8afbe1153fad88fa81b46736dbdcf95944b152d563f9b25
+canonicalBytesLength=990
+```
+
+##### XG25-V-MACHINE-SCOPE-001
+
+Machine-scope extraction input object authoritative untuk owner attestation vector.
+
+```json
+{"applicabilityScope":"environment","artifactDigestsSha256":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"artifactRefs":[{"byteSize":17,"contentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}],"blockingExceptionsNormalized":"NONE","chosenOptionDigestSha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","chosenOptionId":"approve","decisionDigestSha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","decisionRef":"XG-25/D3/owner","notAfterUtcMicros":null,"notBeforeUtcMicros":1767225600000000,"scopeArtifactContentId":null,"scopeArtifactKind":null,"scopeBranchSequence":1,"scopeCeremonyKind":null,"scopeEnvironment":"rehearsal","scopeIncarnationId":"inc-001","scopeInstallationId":"install-001"}
+```
+
+```text
+canonicalSha256=206f7899435f15aa3a7b243583a87be980bdc054102cc491be6d0fc410e3d2b4
+canonicalBytesLength=869
+```
+
+##### XG25-V-SCAN-TOPOLOGY-001
+
+Non-empty scan topology fixture; closure digest adalah SHA-256 canonical array scannedRefs.
+
+```json
+{"attestationDigest":"7271671dff6e500970b442c9aef571ecfa0ed8a813b143546565946a9af37426","attestationId":"scan-topology-001","attestedAtUtcMicros":1767225603000000,"consumerIntakeRef":null,"scan":{"canaryNegativeDrillRef":{"byteSize":5,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","kind":"negative-drill","schemaRef":null},"coverageClosureDigest":"a1c123a045a9688f93473476ee4f43189f767b1e8c6fe563e99ea2bc393ce2d8","negativeControlRef":{"byteSize":5,"contentId":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","digest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","kind":"negative-control","schemaRef":null},"positiveControlRef":{"byteSize":5,"contentId":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","kind":"positive-control","schemaRef":null},"result":"pass","ruleSetRef":{"byteSize":5,"contentId":"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","digest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","kind":"scanner-ruleset","schemaRef":null},"scannedAtUtcMicros":1767225602000000,"scannedRefs":[{"byteSize":17,"contentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},{"byteSize":9,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"byteSize":11,"contentId":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","digest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}],"scanner":"xg25-fixture-scanner","scannerImplementationRef":{"byteSize":5,"contentId":"sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","digest":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","kind":"scanner-implementation","schemaRef":null},"scannerVersion":"0"},"schemaVersion":"kasir-sendiri.scan-attestation.v1","subjectKind":"scan-attestation","subjectRef":{"byteSize":42,"contentId":"sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","digest":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}}
+```
+
+```text
+canonicalSha256=dc5cceca501a7aa3ba73c6da043d90e462bf26dd4e4371a70df9fa94d7fbf1fb
+canonicalBytesLength=2431
+```
+
+##### XG25-V-MUTATION-OWNER-REPLAY-ENV
+
+Mutation byte package descriptor; apply `scopeMutation` then context-compare owner attestation.
+
+```json
+{"baseVectorId":"XG25-V-OWNER-ATT-001","expectedFailureCode":"XG25_OWNER_DECISION_REPLAYED","mutationId":"OWNER-REPLAY-ENV","scopeMutation":{"scopeEnvironment":"production"}}
+```
+
+```text
+canonicalSha256=fbf7d9c4498af23fc7504b0b31efe8ed1b72a36ffc91690ee4cdb89628f19cd5
+canonicalBytesLength=174
+```
+
+##### XG25-V-MUTATION-OWNER-INVALID-CLOSURE
+
+Mutation byte package descriptor; apply `scopeMutation` then context-compare owner attestation.
+
+```json
+{"baseVectorId":"XG25-V-OWNER-ATT-001","expectedFailureCode":"XG25_OWNER_DECISION_INVALID","mutationId":"OWNER-INVALID-CLOSURE","scopeMutation":{"closureExtractDigestSha256":"9999999999999999999999999999999999999999999999999999999999999999"}}
+```
+
+```text
+canonicalSha256=2a0f934a75d59b2325fba249e0ea38fb83811c3c4ea27310c3e56e451a1a4461
+canonicalBytesLength=242
+```
+
+##### XG25-V-MUTATION-OWNER-LINEAGE-MISMATCH
+
+Mutation byte package descriptor; apply `scopeMutation` then context-compare owner attestation.
+
+```json
+{"baseVectorId":"XG25-V-OWNER-ATT-001","expectedFailureCode":"XG25_OWNER_DECISION_REPLAYED","mutationId":"OWNER-LINEAGE-MISMATCH","scopeMutation":{"scopeIncarnationId":"inc-002"}}
+```
+
+```text
+canonicalSha256=d159fe9a1f6cc91eb2c5ed4b3a39881cc0919ca86da971182e02645d914683f4
+canonicalBytesLength=179
+```
+
+##### XG25-V-MUTATION-OWNER-TIME-EXPIRED
+
+Mutation byte package descriptor; apply `scopeMutation` then context-compare owner attestation.
+
+```json
+{"baseVectorId":"XG25-V-OWNER-ATT-001","expectedFailureCode":"XG25_OWNER_DECISION_INVALID","mutationId":"OWNER-TIME-EXPIRED","scopeMutation":{"notAfterUtcMicros":1767225600000000}}
+```
+
+```text
+canonicalSha256=f23843cf46c394d7f5fa0d0fa8245bff171aa756302f2ae07fa332f15e52459f
+canonicalBytesLength=180
+```
+
+##### XG25-V-SERIALIZED-FAILURE-001
+
+Expected serialized `checks`/`failureReasons` output object byte-exact.
+
+```json
+{"checks":[{"applicabilityProof":null,"checkId":"domain-signature","evidenceRef":null,"failureCode":"XG25_DOMAIN_MISMATCH","result":"fail","severity":"critical"}],"failureReasons":["XG25_DOMAIN_MISMATCH"]}
+```
+
+```text
+canonicalSha256=446d4a552d46ab06f9fbd5c1a58b154c391ac909ff59749179e61da7a90f7954
+canonicalBytesLength=205
+```
+
+##### XG25-V-SERIALIZED-FAILURE-002
+
+Expected serialized `checks`/`failureReasons` output object byte-exact.
+
+```json
+{"checks":[{"applicabilityProof":null,"checkId":"catalog-chain","evidenceRef":null,"failureCode":"XG25_CHAIN_HEAD_STALE","result":"fail","severity":"critical"},{"applicabilityProof":null,"checkId":"domain-signature","evidenceRef":null,"failureCode":"XG25_SIGNATURE_INVALID","result":"fail","severity":"critical"}],"failureReasons":["XG25_CHAIN_HEAD_STALE","XG25_SIGNATURE_INVALID"]}
+```
+
+```text
+canonicalSha256=55252db5cb3de0156988e1e3902c71b81dd114e7f325c1b50a3497c69e798d76
+canonicalBytesLength=382
+```
+
+##### XG25-V-SERIALIZED-FAILURE-003
+
+Expected serialized `checks`/`failureReasons` output object byte-exact.
+
+```json
+{"checks":[{"applicabilityProof":null,"checkId":"custody-chain","evidenceRef":null,"failureCode":"XG25_CHAIN_HEAD_STALE","result":"fail","severity":"critical"},{"applicabilityProof":null,"checkId":"replication-quorum","evidenceRef":null,"failureCode":"XG25_REPLICATION_DEGRADED","result":"fail","severity":"critical"}],"failureReasons":["XG25_CHAIN_HEAD_STALE","XG25_REPLICATION_DEGRADED"]}
+```
+
+```text
+canonicalSha256=527a84976279448b3d8fe598832bd2d8663a484a67ef6343a4b84178d65fe351
+canonicalBytesLength=390
+```
+
+##### XG25-V-SERIALIZED-FAILURE-004
+
+Expected serialized `checks`/`failureReasons` output object byte-exact.
+
+```json
+{"checks":[{"applicabilityProof":null,"checkId":"canonical-schema","evidenceRef":null,"failureCode":"XG25_SCHEMA_INVALID","result":"fail","severity":"critical"},{"applicabilityProof":{"environment":"fixture","evidenceRef":null,"ruleId":"cascade/schema-invalid","subjectKind":"verification-report"},"checkId":"domain-signature","evidenceRef":null,"failureCode":null,"result":"not-applicable","severity":"critical"}],"failureReasons":["XG25_SCHEMA_INVALID"]}
+```
+
+```text
+canonicalSha256=2c4fdf4bd2cd4447345f1096376ec242e53e926650b6e5644f3103a26efc7896
+canonicalBytesLength=456
 ```
 
 

@@ -185,3 +185,23 @@ Total lane paralel aktif setelah dua gelombang: 11. Enam lane gelombang pertama 
 | Time (UTC) | Trigger | Decision |
 |---|---|---|
 | 2026-12-18T04:32Z | Owner/rehearsal blockers selain enam lane pertama masih disjoint dan mahal jika salah | Dispatched five additional SWE-2.1 Max docs-only lanes for exact lineage, trust custody, artifact CAS/retention, executable partition registry, and migration test-contract coverage. |
+
+## Iteration — 2026-12-18T04:38Z — watcher correction
+
+Playbook T3 mengharuskan satu watcher per lane. Watcher global awal (`agent_id=1f3b4296`) bersifat read-only tetapi terlalu kasar; sebagai koreksi, watcher per lane dipasang untuk 11 lane aktif. Watcher tidak boleh edit/commit/push/merge/interrupt dan hanya melapor saat terminal/owner-gate.
+
+| Lane | Watcher |
+|---|---|
+| audit-recon | `21b984a7` |
+| owner-r4 | `0f404511` |
+| ws01-contract | `27a25e7b` |
+| ws04-contract | `0ad2fe04` |
+| docs-drift | `6cad13ff` |
+| em7plus | `1c15c357` |
+| exact-lineage | `9b056775` |
+| trust-custody | `5f8cc5cf` |
+| artifact-cas | `cef40751` |
+| partition-spec | `05ffa733` |
+| test-coverage | `a33e8d37` |
+
+Pada saat watcher dipasang, 11 lane masih aktif (`running`/`starting`), belum ada commit lane di atas base masing-masing, dan tidak ada perubahan freeze-surface. Merge tetap menunggu terminal evidence plus review diff/docs-only/verify.

@@ -232,27 +232,22 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/ws03-cross-design-reconciliation-2026-12.md",
-          "sha256": "01e0efcd216083028ffcd9b029e4656b96bc5ab6beba417900ab2a4e226518a4",
           "blobSha256": "01e0efcd216083028ffcd9b029e4656b96bc5ab6beba417900ab2a4e226518a4"
         },
         {
           "path": "docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md",
-          "sha256": "ce333c220f59a4db805c9fe4b233c3f58384e7c9fb5a4b3c21faa56c72e47b83",
           "blobSha256": "ce333c220f59a4db805c9fe4b233c3f58384e7c9fb5a4b3c21faa56c72e47b83"
         },
         {
           "path": "docs/ops/copy-forward-engine-design-2026-12.md",
-          "sha256": "70a756589abd5076450e25a117f280a77c46fad9f573f6b91e0e488a5db6d8bf",
           "blobSha256": "70a756589abd5076450e25a117f280a77c46fad9f573f6b91e0e488a5db6d8bf"
         },
         {
           "path": "docs/ops/federated-reporting-bridge-design-2026-12.md",
-          "sha256": "19dce917f10bc3c27f367de974bd4783c74f7ea7cfe4d92ffc93756424483a7e",
           "blobSha256": "19dce917f10bc3c27f367de974bd4783c74f7ea7cfe4d92ffc93756424483a7e"
         },
         {
           "path": "docs/ops/pre-migration-program-r2-2026-12.md",
-          "sha256": "837238decd2a3515fd8df15ce3923b8a645b48f85f7c4727dd9b8478bee06fca",
           "blobSha256": "837238decd2a3515fd8df15ce3923b8a645b48f85f7c4727dd9b8478bee06fca"
         }
       ]
@@ -267,7 +262,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/ws03-reconciliation-adversarial-2026-12.md",
-          "sha256": "a41bdaacc50bd6d06029531fb5f2b26401bfe6a933b3a8ede5e0964c0a73b547",
           "blobSha256": "a41bdaacc50bd6d06029531fb5f2b26401bfe6a933b3a8ede5e0964c0a73b547"
         }
       ]
@@ -282,7 +276,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/exact-lineage-migration-design-2026-12.md",
-          "sha256": "992ddb39e80e49cf72c36eceabea6586d784e1851f41b3fc1e15e1fc51980689",
           "blobSha256": "992ddb39e80e49cf72c36eceabea6586d784e1851f41b3fc1e15e1fc51980689"
         }
       ]
@@ -297,7 +290,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/exact-lineage-contract-r1-2026-12.md",
-          "sha256": "5e9d18c556209137f32975ad953033a2492176c17f0c0bc97cd42bfd25d38a6f",
           "blobSha256": "5e9d18c556209137f32975ad953033a2492176c17f0c0bc97cd42bfd25d38a6f"
         }
       ]
@@ -313,7 +305,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/signing-trust-custody-runbook-2026-12.md",
-          "sha256": "16dabed3ceece4387965e134835de0f4f5e1e44886730d90dd933ef7a853dbe6",
           "blobSha256": "16dabed3ceece4387965e134835de0f4f5e1e44886730d90dd933ef7a853dbe6"
         }
       ]
@@ -329,7 +320,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/signing-trust-custody-r1-2026-12.md",
-          "sha256": "1106d138cc5a163a36b8006c9d78fe091664660ac440045727c0392cd14fd2ea",
           "blobSha256": "1106d138cc5a163a36b8006c9d78fe091664660ac440045727c0392cd14fd2ea"
         }
       ]
@@ -344,7 +334,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/ws01-scale-cost-fix-design-2026-12.md",
-          "sha256": "25781e0e9cc49c9694ff2c871f52876961dfdb9e9d7c7d757030e50bcacfc2e1",
           "blobSha256": "bd04a8e575e2a713077fb9d147b0c592d6b4e476e9ba718ff6f4c6fd35b3d55a"
         }
       ]
@@ -359,7 +348,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/ws01-streaming-contract-r1-2026-12.md",
-          "sha256": "be4cf500b7620ea8117c2b1d916f51c44dac535025fd37a326492ff559ed4d7e",
           "blobSha256": "9e6e96417c3f651e642b037f0f5fa51fec5198a819b181c7999e0d570fc49915"
         }
       ]
@@ -374,7 +362,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/em6-streaming-redesign-2026-12.md",
-          "sha256": "ba5daf774b1bb2ff7985f8ac654ce2902f54bcff03409a7f7367c197e076b256",
           "blobSha256": "d7c29d3a93cfd3a0b03187865bc939e30812f214f11ac18cb8046478333fd783"
         }
       ]
@@ -389,7 +376,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/ws04-production-copy-rehearsal-design-2026-12.md",
-          "sha256": "a88d23d8efb649923ce97d0f112ee4e6521740e5e357414fdbbc4e0cdda4d340",
           "blobSha256": "a88d23d8efb649923ce97d0f112ee4e6521740e5e357414fdbbc4e0cdda4d340"
         }
       ]
@@ -404,7 +390,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/ws04-rehearsal-contract-r1-2026-12.md",
-          "sha256": "75f7b338bb40458398efbf54210b5e98a8a1c4b1fbc01dc2d327b450b3d7758d",
           "blobSha256": "75f7b338bb40458398efbf54210b5e98a8a1c4b1fbc01dc2d327b450b3d7758d"
         }
       ]
@@ -420,7 +405,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/partition-closure-registry-executable-spec-2026-12.md",
-          "sha256": "d10ea4f08880f0d9244c944b37a052d9e9dc17be48d77f8acdd14f76df8ddf0e",
           "blobSha256": "d10ea4f08880f0d9244c944b37a052d9e9dc17be48d77f8acdd14f76df8ddf0e"
         }
       ]
@@ -435,7 +419,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/partition-registry-spec-r1-2026-12.md",
-          "sha256": "79a1f0888f4ce6389a06805191ba0d2116dc10e366009cf99a3e1c3fdf2ae014",
           "blobSha256": "79a1f0888f4ce6389a06805191ba0d2116dc10e366009cf99a3e1c3fdf2ae014"
         }
       ]
@@ -450,7 +433,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/em7plus-scale-redesign-2026-12.md",
-          "sha256": "1b24309f13a57487bc641f0532aa11874a9b3b5822a3599cdc64aa0f52e80e54",
           "blobSha256": "1b24309f13a57487bc641f0532aa11874a9b3b5822a3599cdc64aa0f52e80e54"
         }
       ]
@@ -465,7 +447,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/em7plus-scale-contract-r1-2026-12.md",
-          "sha256": "770615893c2398ab833e3847868ae20c6f59e48e6886d74a0fb3a5579fceff5f",
           "blobSha256": "770615893c2398ab833e3847868ae20c6f59e48e6886d74a0fb3a5579fceff5f"
         }
       ]
@@ -481,12 +462,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/artifact-cas-retention-contract-2026-12.md",
-          "sha256": "02ed6a26a523fcad5cfe1fed25b3ea6a1f27b7f4b82e133da21cd0f893af4576",
           "blobSha256": "02ed6a26a523fcad5cfe1fed25b3ea6a1f27b7f4b82e133da21cd0f893af4576"
         },
         {
           "path": "docs/reviews/artifact-cas-retention-r1-2026-12.md",
-          "sha256": "cb06c536031815069d8d216c14175198f293553ac9cc019dabb0618c82eb27bc",
           "blobSha256": "cb06c536031815069d8d216c14175198f293553ac9cc019dabb0618c82eb27bc"
         }
       ]
@@ -501,27 +480,22 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/owner-decision-packet-2026-12.md",
-          "sha256": "869d2c9c7f07dc0e2c2a6d3a8d786746123ab441bae65c6eeec3492e7fcab71c",
           "blobSha256": "869d2c9c7f07dc0e2c2a6d3a8d786746123ab441bae65c6eeec3492e7fcab71c"
         },
         {
           "path": "docs/ops/owner-decision-worksheet-2026-12.md",
-          "sha256": "1e2a6cee51a24f38eeebfb9eea3dcf215e630415795dec3cc3b2244074da3783",
           "blobSha256": "1e2a6cee51a24f38eeebfb9eea3dcf215e630415795dec3cc3b2244074da3783"
         },
         {
           "path": "docs/ops/owner-execution-playbook.md",
-          "sha256": "a6b6366dc821ad4d6ea8a4852aa7682512493b01f041d34ef0dd14575be1fcef",
           "blobSha256": "a6b6366dc821ad4d6ea8a4852aa7682512493b01f041d34ef0dd14575be1fcef"
         },
         {
           "path": "docs/ops/production-copy-governance-2026-12.md",
-          "sha256": "4bf68b9ec677438a48eba2400c039c624785e62952bfd14ad3ead8be3695feff",
           "blobSha256": "4bf68b9ec677438a48eba2400c039c624785e62952bfd14ad3ead8be3695feff"
         },
         {
           "path": "docs/ops/production-copy-owner-checklist-2026-12.md",
-          "sha256": "d64897b3ba69326e3788bbe4da0fd61f6f18da5a82a59844d2154d3cb65adc60",
           "blobSha256": "d64897b3ba69326e3788bbe4da0fd61f6f18da5a82a59844d2154d3cb65adc60"
         }
       ]
@@ -536,22 +510,18 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/owner-packet-r3-2026-12.md",
-          "sha256": "fe1fc5841c067d60c3558f1dbe5f706f2c330f4ff42feed0cd0d6a0fa5b5d008",
           "blobSha256": "fe1fc5841c067d60c3558f1dbe5f706f2c330f4ff42feed0cd0d6a0fa5b5d008"
         },
         {
           "path": "docs/reviews/owner-packet-r4-2026-12.md",
-          "sha256": "1f2907765bdd210cd2f47021043a40c2dfd8740372d7d63d07c01a332d714890",
           "blobSha256": "1f2907765bdd210cd2f47021043a40c2dfd8740372d7d63d07c01a332d714890"
         },
         {
           "path": "docs/reviews/owner-decision-worksheet-r1-2026-12.md",
-          "sha256": "f200772163a1650096f2ef8c0a02f1188949868f4966911c467b41ec5ecf0ccc",
           "blobSha256": "f200772163a1650096f2ef8c0a02f1188949868f4966911c467b41ec5ecf0ccc"
         },
         {
           "path": "docs/reviews/owner-packet-evidence-update-2026-12.md",
-          "sha256": "431764a1f9c83ef0c82bbb2c3fca55c397579da9e6f02564f97b2bf0b09df89a",
           "blobSha256": "431764a1f9c83ef0c82bbb2c3fca55c397579da9e6f02564f97b2bf0b09df89a"
         }
       ]
@@ -564,57 +534,46 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "lane-prompts/post-migration/18-em6-streaming-fix.md",
-          "sha256": "449a8cc7ab8a28367a582d2a6e68eacb55ab4078dea8a436125688f349a628ba",
           "blobSha256": "449a8cc7ab8a28367a582d2a6e68eacb55ab4078dea8a436125688f349a628ba"
         },
         {
           "path": "lane-prompts/post-migration/19-cutoff-security-implementation.md",
-          "sha256": "70449b433e182e69615ece7e83a3901a7ee164d6405330fefd1b02f41fb7ecb7",
           "blobSha256": "70449b433e182e69615ece7e83a3901a7ee164d6405330fefd1b02f41fb7ecb7"
         },
         {
           "path": "lane-prompts/post-migration/19-federated-reporting-bridge.md",
-          "sha256": "5cd150c2c9e55a6cba73077b39d9def70206af1031f408b1a190f245180fac75",
           "blobSha256": "5cd150c2c9e55a6cba73077b39d9def70206af1031f408b1a190f245180fac75"
         },
         {
           "path": "lane-prompts/post-migration/20-archive-boundary-baseline.md",
-          "sha256": "529447bc49f917acb8f5fd6ebbec28f152cf2918c5894db3a6e403dcaeec7bda",
           "blobSha256": "529447bc49f917acb8f5fd6ebbec28f152cf2918c5894db3a6e403dcaeec7bda"
         },
         {
           "path": "lane-prompts/post-migration/21-copy-forward-engine.md",
-          "sha256": "171539c8c9437bf225283ff8bb677ce483bf7fe175aa2683e4f49c34aafe27d7",
           "blobSha256": "171539c8c9437bf225283ff8bb677ce483bf7fe175aa2683e4f49c34aafe27d7"
         },
         {
           "path": "lane-prompts/post-migration/22-production-copy-rehearsal.md",
-          "sha256": "4a6bbf10b1febe2a4f54e0250e8fa527ea2b6b6916a5d6c1d538292160964d9d",
           "blobSha256": "4a6bbf10b1febe2a4f54e0250e8fa527ea2b6b6916a5d6c1d538292160964d9d"
         },
         {
           "path": "lane-prompts/post-migration/23-em7plus-scale-redesign.md",
-          "sha256": "f8bf590f85fa4e2379d0e62ce5304b7df6d0b684d05922a64d3cf745893708bb",
           "blobSha256": "f8bf590f85fa4e2379d0e62ce5304b7df6d0b684d05922a64d3cf745893708bb"
         },
         {
           "path": "lane-prompts/post-migration/24-exact-lineage-migration.md",
-          "sha256": "b82c3536af31316c4b1382d97ce7f2fac0516a090f5f779a85ffdb857ef25ecd",
           "blobSha256": "b82c3536af31316c4b1382d97ce7f2fac0516a090f5f779a85ffdb857ef25ecd"
         },
         {
           "path": "lane-prompts/post-migration/25-signing-trust-custody.md",
-          "sha256": "008b1eaf0397d89ba05f09fff619ca2ec972f4d49e9ddeba357409d65df97462",
           "blobSha256": "008b1eaf0397d89ba05f09fff619ca2ec972f4d49e9ddeba357409d65df97462"
         },
         {
           "path": "lane-prompts/post-migration/26-artifact-cas-retention.md",
-          "sha256": "b159ecf1cd77b7637acbe4d88a5df954095672abeb6d8102f5ff5054cdb4a5d5",
           "blobSha256": "b159ecf1cd77b7637acbe4d88a5df954095672abeb6d8102f5ff5054cdb4a5d5"
         },
         {
           "path": "lane-prompts/post-migration/27-partition-registry-spec.md",
-          "sha256": "3ef0239cf72fb72d0b9b5dcd3ea1e4d2e1ae3406474bb0e990a5f28b7e76d313",
           "blobSha256": "3ef0239cf72fb72d0b9b5dcd3ea1e4d2e1ae3406474bb0e990a5f28b7e76d313"
         }
       ],
@@ -630,37 +589,30 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/archive-boundary-amendments-r2-2026-12.md",
-          "sha256": "d548dcf1e7041fc154d564a4fdc6e61967a17fd641d4b8455edd4d8ad6af95bb",
           "blobSha256": "d548dcf1e7041fc154d564a4fdc6e61967a17fd641d4b8455edd4d8ad6af95bb"
         },
         {
           "path": "docs/reviews/copy-forward-amendments-r2-2026-12.md",
-          "sha256": "330306672b95ab13083106ca79778df95fec9f9b5bdc9f066536084c9c320db7",
           "blobSha256": "330306672b95ab13083106ca79778df95fec9f9b5bdc9f066536084c9c320db7"
         },
         {
           "path": "docs/reviews/copy-forward-amendments-r3-2026-12.md",
-          "sha256": "846329d7ee6ff1838d7643abea2316c22fec4722bc424e77be93afbb976cd2bc",
           "blobSha256": "846329d7ee6ff1838d7643abea2316c22fec4722bc424e77be93afbb976cd2bc"
         },
         {
           "path": "docs/reviews/federated-bridge-amendments-r2-2026-12.md",
-          "sha256": "71cdbeef5e6266d9a692d8f802b761f7937cb9068443c56616f7d53354e9c563",
           "blobSha256": "71cdbeef5e6266d9a692d8f802b761f7937cb9068443c56616f7d53354e9c563"
         },
         {
           "path": "docs/reviews/federated-bridge-amendments-r3-2026-12.md",
-          "sha256": "1c7ad016a38ec06e4cc9274c3ccfbe27f882d77fa5fd88d8dbccd29cf8491325",
           "blobSha256": "1c7ad016a38ec06e4cc9274c3ccfbe27f882d77fa5fd88d8dbccd29cf8491325"
         },
         {
           "path": "docs/reviews/em6-design-amendments-r2-2026-12.md",
-          "sha256": "46562fe1937a78bcdb1ce6e14acf62f2408ff7f74fda6007bff65ca703c012a0",
           "blobSha256": "46562fe1937a78bcdb1ce6e14acf62f2408ff7f74fda6007bff65ca703c012a0"
         },
         {
           "path": "docs/reviews/em6-design-amendments-r3-2026-12.md",
-          "sha256": "0c36cacef4b9b079fd7a788904a5dd7aa506796bbfb93b314fd520e7103125d2",
           "blobSha256": "0c36cacef4b9b079fd7a788904a5dd7aa506796bbfb93b314fd520e7103125d2"
         }
       ]
@@ -673,7 +625,6 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/migration-test-contract-coverage-2026-12.md",
-          "sha256": "7f302bd1660d72b9c136b8b0c029a14ab2a75c5628ba71602259c7aac8a1e055",
           "blobSha256": "7f302bd1660d72b9c136b8b0c029a14ab2a75c5628ba71602259c7aac8a1e055"
         }
       ],
@@ -1493,6 +1444,15 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "role": "informational-only-non-normative",
     "note": "the provenance pin is refreshed to the keeper tip at authoring time in this r6 candidate; documents integrated after this pin are handled exclusively by the revalidation artifact of section 0B, not by this array",
     "documents": []
+  },
+  "dependencyManifestDigestSemantics": {
+    "semanticsVersion": "dependency-digest-semantics.v1",
+    "authoritativeDigestField": "blobSha256",
+    "valueShape": "64 lowercase hex chars, no prefix",
+    "byteSemantics": "sha256 over the exact git blob bytes of documents[].path at the pinned integration commit provenancePin.commit; byte-content digest, not a git object id",
+    "uniformShapeRule": "every dependency manifest document object carries exactly {path, blobSha256} plus optional annotation role; no other digest fields permitted; unknown digest fields invalid",
+    "precedenceRule": "blobSha256 is the sole authoritative pinned digest for revalidation; revalidation entries[].pinnedSha256 must be filled byte-equal from documents[].blobSha256 for the same path; any consumer that substitutes path-content hashes, tree hashes, or commit ids fails closed",
+    "legacyNote": "revisions r5/r6 carried a duplicate field sha256 on 49 original documents. r7 verification against pin blob bytes proved it byte-identical for 46 documents but STALE/WRONG for 3 documents (docs/ops/ws01-scale-cost-fix-design-2026-12.md, docs/reviews/ws01-streaming-contract-r1-2026-12.md, docs/ops/em6-streaming-redesign-2026-12.md — the legacy field was not updated when WS-01 round-4 integration changed those blobs; blobSha256 was correct for all 57). The field is withdrawn in r7 as redundant and demonstrably dangerous: dual digest fields can silently disagree. The 8 review-evidence documents never carried it. Producers must not emit the legacy field; consumers encountering it in pre-r7 revisions must treat blobSha256 as authoritative and the legacy field as non-authoritative annotation"
   }
 }
 ```
@@ -1541,7 +1501,7 @@ Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak bol
 1. Cardinality exact: `len(entries)` == jumlah dokumen dalam dependency manifest registry yang dievaluasi. Kurang/lebih invalid.
 2. Setiap entry closed object tepat `{path, pinnedSha256, currentSha256, status, classification}`; unknown/missing field invalid.
 3. `path` unik; entries wajib sorted ascending UTF-16 by `path`; setiap path manifest tercakup tepat sekali.
-4. `pinnedSha256`/`currentSha256` 64 lowercase hex tanpa prefix; `currentSha256` null hanya bila `status:"missing"`.
+4. `pinnedSha256`/`currentSha256` 64 lowercase hex tanpa prefix; `currentSha256` null hanya bila `status:"missing"`. `pinnedSha256` mechanically fillable: wajib byte-equal `documents[].blobSha256` pada dependency manifest registry untuk `path` yang sama (authoritative digest field, lihat `dependencyManifestDigestSemantics`); `currentSha256` adalah sha256 atas blob bytes dokumen itu pada tree yang dievaluasi.
 5. `status` enum `unchanged|digest-changed|missing`; consistency: `unchanged` ⇒ pinned==current; `digest-changed` ⇒ pinned!=current dan current non-null.
 6. `classification` enum `not-required|metadata-only|semantic`; consistency: `unchanged` ⇒ `not-required`; `digest-changed`/`missing` ⇒ `metadata-only` atau `semantic`.
 7. `metadata-only` pada entry milik dependency group `crossdesign-base-semantic-authority`, `xg22-exact-lineage-semantic-authority`, `xg25-signing-trust-custody-semantic-authority`, `ws01-scale-cost-semantic-authority`, `ws04-rehearsal-semantic-authority`, `em6-streaming-semantic-authority`, atau `partition-registry-semantic-authority` **hanya valid bila `decision.kind` == `owner-ratified`**; pada lane-attested artifact ia invalid (semantic-authority byte change adalah semantic, tanpa kecuali self-attested).

@@ -3,6 +3,8 @@
 > **STATUS: superseded / pending-r2-program untuk migration produksi monolitik.** Evidence scaling baru di `docs/reviews/migration-scaling-curve-2026-12.md` membuktikan chain EM-6..EM-10 saat ini **tidak memiliki completion finite** pada skala produksi: EM-6 gagal deterministic `RangeError: Invalid string length` pada fixture 100k/250k sales dan heap-OOM/exit 134 pada 500k. Produksi owner sekitar 2,9 juta sales. Bahkan lower-bound evidence-only sekitar 81–84 menit sudah melampaui budget chain monolitik T+10→T+68 yang hanya 58 menit. Dokumen ini tidak boleh dipakai untuk menjadwalkan atau menjalankan window migration produksi monolitik. Konten dipertahankan sebagai evidence historis/referensi kontrol; keputusan arsitektur pengganti menunggu program-r2, dengan `docs/ops/archive-cutoff-migration-design-2026-12.md` sebagai desain kontingensi yang belum GO.
 
 > **R4 ROUTING OVERRIDE:** canonical owner gates sekarang adalah **XG-01..XG-28** pada `docs/reviews/owner-packet-r4-2026-12.md`; packet penjelas ada di `docs/ops/owner-decision-packet-2026-12.md`. Semua formulir D1–D6 di playbook ini adalah konteks legacy non-canonical, bukan lembar ratification migration R4. Owner harus mengisi worksheet R4, bukan template D1–D6 lama, untuk keputusan migration. Tidak ada implementation pada `src/`, `scripts/`, `package.json`, atau `package-lock.json` sebelum owner memberi **written unfreeze** exact per lane melalui XG-01/XG-02/XG-04 yang relevan. Playbook ini sendiri bukan written unfreeze dan bukan production GO.
+>
+> **Two-layer rule:** bagian migration dari D1/D2/D3/D6 hanya konteks historis dan harus dipetakan ke XG. D4 WhatsApp, D5 POS draft, serta bagian D6 operasional rutin dapat tetap menjadi keputusan non-migration bila owner masih membutuhkannya, tetapi keputusan itu tidak membuka freeze, tidak mengizinkan implementation, tidak memilih cutoff/cutover, dan tidak memberi production GO.
 
 **Untuk dicetak dan diisi dengan pena.** Dokumen ini memandu owner non-teknis untuk:
 
@@ -23,7 +25,7 @@ Bagian yang menyentuh database pada desain pengganti tetap dikerjakan operator t
 - menjadi saksi, dan
 - menghentikan window bila syarat tidak terpenuhi.
 
-Dokumen pendamping `docs/runbooks/owner-migration-automation.md` menjelaskan empat script otomasi owner. Playbook ini membangun di atasnya, bukan menduplikasinya. Fokus playbook ini sekarang adalah mengarahkan owner ke worksheet R4, custody fisik, template signature legacy non-canonical, penjadwalan, dan urutan pengawasan hari-H.
+Dokumen pendamping `docs/runbooks/owner-migration-automation.md` menjelaskan empat script otomasi owner. Playbook ini membangun di atasnya, bukan menduplikasinya. Fokus playbook ini sekarang adalah mengarahkan owner ke worksheet R4, custody fisik, dan pengawasan operasional. Template D1–D6 di bawah bukan signature template migration aktif; ia hanya annex legacy/non-migration yang dibatasi oleh two-layer rule di atas.
 
 ## Kamus singkat
 
@@ -140,11 +142,13 @@ Isi sebelum window dan perbarui setiap kali media berpindah.
 
 STOP bila USB hilang, tertukar, ditemukan di tempat tidak terkendali, atau chain of custody tidak dapat dijelaskan. Ikuti lane compromise/rotation di `docs/runbooks/backup-key-custody.md`.
 
-## 3. Template lembar keputusan owner untuk ditandatangani
+## 3. Annex legacy D1–D6 — bukan signature template migration
 
-Cetak bagian ini. Isi dengan pena. Satu keputusan boleh dicoret hanya bila perubahan diberi paraf owner dan saksi.
+> **Batas wajib:** jangan menandatangani annex ini sebagai keputusan migration. Migration/cutoff/copy-forward/EM6/federated/EM7+ hanya diratifikasi pada worksheet R4 XG-01..XG-28. D1, D2/D2a–D2d, D3, dan bagian D6 yang terkait migration/cutover/evidence adalah konteks historis/non-canonical. D4, D5, dan bagian D6 operasional rutin boleh diisi hanya sebagai keputusan non-migration bila memang masih relevan; tanda tangan pada annex itu tidak membuka freeze, tidak mengizinkan implementation, tidak memilih cutoff/cutover, dan tidak memberi production GO.
 
-**Decision reference utama:** `________________________________`  
+Cetak bagian ini hanya bila owner memang memakai residue non-migration. Isi dengan pena hanya field/opsi non-migration yang masih relevan; semua opsi atau decision lines migration/cutoff/unfreeze/cutover/GO pada D1, D2/D2a–D2d, D3, dan bagian D6 migration harus dibiarkan kosong dan dijawab di worksheet R4. Satu keputusan non-migration boleh dicoret hanya bila perubahan diberi paraf owner dan saksi.
+
+**Legacy/non-migration decision reference utama:** `________________________________`
 **Tanggal keputusan lokal:** `________________________________`  
 **Lokasi/toko:** `________________________________`
 
@@ -279,7 +283,9 @@ Saya menyetujui:
 - [ ] Setelah backup interruption/crash, backup root tidak dianggap bersih sebelum penanggung jawab yang saya tunjuk memeriksa, mengkarantina, merekonsiliasi, dan bila memang diputuskan menghapus orphan plaintext melalui prosedur owner-approved dengan evidence tertulis.
 - [ ] Saya memahami HEAD belum menyediakan prosedur owner-supported untuk restore produksi di mesin cadangan kosong; saya tidak mengklaim disaster recovery mesin cadangan siap tanpa lane validasi terpisah.
 
-### Tanda tangan
+### Tanda tangan — hanya untuk residue non-migration
+
+Tanda tangan di bawah, bila annex legacy ini dipakai, hanya mengikat keputusan non-migration yang memang masih relevan seperti D4/D5 atau kontrol operasional rutin D6. Tanda tangan ini **tidak** meratifikasi migration gate mana pun, tidak written unfreeze, bukan approval implementation, dan bukan production GO. Migration ratification harus ditandatangani pada worksheet R4.
 
 Owner nama lengkap: `________________________________`  
 Tanda tangan owner: `________________________________`  
@@ -293,11 +299,11 @@ Operator teknis nama lengkap: `________________________________`
 Tanda tangan operator: `________________________________`  
 Tanggal/jam: `________________________________`
 
-## 4. Cara menjadwalkan window setelah keputusan D2
+## 4. Cara menjadwalkan window setelah gate XG-18/XG-27/XG-28
 
-> **superseded / pending-r2-program:** prosedur di section ini hanya template historis untuk chain monolitik. Tidak ada window produksi yang boleh dijadwalkan sampai D2 baru memilih arsitektur pengganti yang evidence-backed.
+> **superseded / pending-r2-program:** prosedur di section ini hanya template historis untuk chain monolitik. Tidak ada window produksi yang boleh dijadwalkan sampai cutoff/budget dinilai pada XG-18, rehearsal production-copy PASS pada XG-27, dan owner secara terpisah memilih GO pada XG-28.
 
-- [ ] Pastikan keputusan arsitektur D2 program-r2 sudah dipilih tertulis terlebih dahulu: archive-cutoff, chunked/streaming full migration, atau tunda. Untuk chain monolitik current, jangan mengisi durasi/jam sama sekali.
+- [ ] Pastikan routing migration canonical sudah diputus pada worksheet R4: unfreeze/implementation gates yang relevan, budget cutoff pada XG-18, rehearsal PASS pada XG-27, dan final GO pada XG-28. Untuk chain monolitik current, jangan mengisi durasi/jam sama sekali.
 - [ ] Pilih malam atau hari quiet saat toko benar-benar tutup hanya setelah runbook pengganti sah ada. Jangan memilih jam yang masih mungkin ada transaksi, update OS, restore job, atau backup writer lain.
 - [ ] Jangan menurunkan durasi dari evidence monolitik lama. Realistic 3k sekitar 11,5 menit dan strict-linear 100k 84,075 menit sekarang hanya evidence historis; scaling curve membuktikan chain current gagal sebelum skala produksi.
 - [ ] Angka minimum **60 menit** pada rencana lama bukan floor yang sah untuk production. Window final hanya boleh diturunkan dari measurement desain pengganti yang tervalidasi.

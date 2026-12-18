@@ -13,15 +13,29 @@
 - `docs/ops/owner-decision-packet-2026-12.md`
 - `docs/ops/pre-migration-program-r2-2026-12.md`
 
+## Peta dua layer sebelum mengisi
+
+| Legacy surface | Migration routing canonical | Non-migration residue |
+|---|---|---|
+| D1 trust boundary | XG-25 untuk migration signing/trust evidence. | Kontrol host-risk harian saja. |
+| D2/D2a–D2d | XG-01..XG-04, XG-18, XG-21/XG-24, XG-27, XG-28 sesuai packet R4. | Tidak ada residue migration. |
+| D3 signing key | XG-25 untuk production signing/custody migration. | Backup-key custody rutin mengikuti runbook operasional; tidak membuka migration. |
+| D4 WhatsApp | Bukan gate migration XG. | Masih dapat menjadi keputusan produk/operasional non-migration bila relevan. |
+| D5 POS draft | Bukan gate migration XG. | Masih dapat menjadi keputusan produk/security non-migration bila relevan. |
+| D6 USB/drill/cleanup | Bagian migration evidence/backup/rehearsal masuk XG-17/XG-23/XG-27. | Rotasi USB/drill rutin non-migration saja. |
+
+Formulir ini tidak boleh dipakai sebagai shortcut saat dokumen lain masih merujuk “packet D1–D6”. Ikuti peta di atas: migration ke worksheet R4, residue non-migration hanya pada konteks operasionalnya.
+
 ## Cara memakai formulir ini
 
-1. Cetak formulir ini, atau salin ke dokumen yang bisa diisi.
+1. Cetak formulir ini, atau salin ke dokumen yang bisa diisi, hanya untuk residue non-migration yang memang masih dipakai.
 2. Owner mengisi sendiri. Agent atau operator boleh menjelaskan, tetapi tidak boleh memilih untuk owner.
-3. Pilih **satu** opsi pada setiap keputusan, kecuali bila ada instruksi lain.
-4. Isi semua garis kosong yang diminta. Bila kosong, keputusan itu dianggap **belum selesai**.
-5. Bila ada coretan, owner dan saksi harus membubuhkan paraf di samping coretan.
-6. Jangan menulis private key, password, seed phrase, device secret, foto key, atau isi file key di formulir ini.
-7. Tanda tangan di akhir berarti owner sudah membaca seluruh isi. Tanda tangan **tidak** berarti migrasi produksi boleh mulai.
+3. Jangan mengisi bagian migration D1/D2/D2a–D2d/D3 atau bagian D6 migration/cutover/evidence sebagai keputusan migration; bagian itu konteks legacy non-canonical dan harus dijawab di worksheet R4.
+4. Pilih **satu** opsi pada keputusan non-migration yang memang masih relevan, kecuali bila ada instruksi lain.
+5. Isi semua garis kosong yang diminta untuk residue non-migration yang dipakai. Bila kosong, keputusan itu dianggap **belum selesai**.
+6. Bila ada coretan, owner dan saksi harus membubuhkan paraf di samping coretan.
+7. Jangan menulis private key, password, seed phrase, device secret, foto key, atau isi file key di formulir ini.
+8. Tanda tangan di akhir berarti owner sudah membaca seluruh isi. Tanda tangan **tidak** berarti migrasi produksi boleh mulai.
 
 ## Kata-kata penting
 

@@ -3,6 +3,10 @@
 > **Status: worksheet owner kosong. Implementation freeze tetap tertutup. Ini bukan owner approval, bukan klaim implementation-ready, dan bukan production GO.**
 >
 > Canonical index: `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` §6. Packet penjelas: `docs/ops/owner-decision-packet-2026-12.md`. Worksheet ini menggantikan worksheet D1–D6 lama untuk migration. Jangan mengisi worksheet lama sebagai ratification R4.
+>
+> **Post-merge semantic caveat:** XG-01..XG-28 adalah owner-decision surface canonical, bukan artifact registry lengkap dan bukan bukti technical contract sudah implementable. Jawaban “setuju” tidak mengubah artifact yang absent menjadi ada dan tidak meng-override cross-design contract/artifact registry/amendment R4. Technical precondition tambahan tetap blocking walau tidak berupa owner choice baru.
+>
+> **Exact lane reference rule:** nomor lane saja ambiguous. Referensi harus memakai filename exact. Lane lama yang dirujuk worksheet ini adalah `lane-prompts/post-migration/18-em6-streaming-fix.md`, `lane-prompts/post-migration/19-cutoff-security-implementation.md`, `lane-prompts/post-migration/19-federated-reporting-bridge.md`, `lane-prompts/post-migration/20-archive-boundary-baseline.md`, dan `lane-prompts/post-migration/21-copy-forward-engine.md`. Dua prompt berawalan `19` adalah lane berbeda; shorthand `lane 19` tidak valid.
 
 ## Cara memakai worksheet
 
@@ -12,6 +16,25 @@
 4. Bila ingin opsi lain, tulis `AMENDMENT REQUIRED`; lane terkait STOP sampai amendment versioned ada.
 5. `Blocking stage` adalah stage paling awal yang terhenti: `dispatch`, `implementation`, `rehearsal`, `cutover`, atau `GO`. Evidence operational dapat diminta ulang pada stage berikutnya.
 6. Hanya XG-28 yang dapat menjadi production migration GO. Semua jawaban lain bukan GO.
+
+## Boundary closure field schema v1 untuk XG-08..XG-13
+
+Schema ini adalah extraction contract untuk worksheet owner, bukan implementasi database dan bukan artifact registry final. Satu gate boundary hanya boleh dianggap `CLOSED` bila semua field berikut terisi exact dan evidence yang dirujuk benar-benar ada:
+
+- `boundaryClosureVersion` — harus `xg-boundary-closure-v1` sampai amendment versioned berikutnya.
+- `chosenOptionId` — opsi exact yang dipilih owner.
+- `decisionRef` — referensi keputusan owner yang dapat dicari.
+- `decisionDigestSha256` — digest canonical decision text/artifact keputusan.
+- `artifactRefs` — daftar artifact evidence pendukung.
+- `artifactDigestsSha256` — digest untuk setiap artifact evidence.
+- `witnessTranscriptId` — id witness/custody transcript bila diminta gate.
+- `evidenceEnvironment` — salah satu `FIXTURE`, `REHEARSAL`, `PRODUCTION_COPY`, atau `PRODUCTION`.
+- `closureState` — salah satu `OPEN`, `BLOCKED`, atau `CLOSED`.
+- `closureEvidenceComplete` — salah satu `YES` atau `NO`; bila `NO`, state tidak boleh `CLOSED`.
+- `blockingExceptions` — `NONE` atau daftar exception exact.
+- `closedAtUtc` — timestamp UTC ISO-8601 saat closure ditandatangani; kosong bila belum closed.
+
+Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah terisi. Closure fields tidak membuat artifact/schema implementation menjadi sah; ia hanya membuat keputusan owner dapat diekstrak dan diaudit.
 
 ## Identitas packet
 
@@ -27,7 +50,7 @@
 
 - Kelas: `OWNER`
 - Blocking stage: `dispatch`
-- Sumber/mapping: legacy D2c; lane prompts 18/19/20/21; program R2
+- Sumber/mapping: legacy D2c; exact lane prompts `18-em6-streaming-fix.md`, `19-cutoff-security-implementation.md`, `19-federated-reporting-bridge.md`, `20-archive-boundary-baseline.md`, `21-copy-forward-engine.md`; program R2
 
 **Konteks:** kode production frozen. Owner dapat membuka freeze hanya per lane, dengan scope dan urutan tertulis. WS-01 mendahului WS-02. WS-03b/c/d/e boleh membangun fixture/contract/oracle hanya bila owner membuka scope itu. Izin satu lane tidak membuka lane lain.
 
@@ -222,6 +245,18 @@
 **Rekomendasi desain (bukan keputusan owner):** desain menyatakan A technically compatible dengan HEAD; itu fakta desain, bukan pilihan owner.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- boundaryClosureVersion: `xg-boundary-closure-v1`
+- chosenOptionId: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-08 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -250,6 +285,18 @@
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - Bila C: max return age `________`; effective date `________`
+- boundaryClosureVersion: `xg-boundary-closure-v1`
+- chosenOptionId: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-09 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -260,7 +307,7 @@
 - Blocking stage: `implementation`
 - Sumber/mapping: boundary ODG-OPN-01; copy-forward owner decision 8
 
-**Konteks:** opname aktif mempunyai count pada waktu fisik `H0` yang tidak boleh direkonstruksi seolah-olah dari baseline `E0`. Owner harus memilih apakah opname ditutup sebelum freeze atau evidence delta/baseline khusus dibuat.
+**Konteks:** opname aktif mempunyai count pada waktu fisik `H0` yang tidak boleh direkonstruksi seolah-olah dari baseline `E0`. `H0` di sini adalah waktu fisik count/session tertentu, bukan freeze boundary `H`; cross-design memakai `H={H_T}` sebagai typed vector per table/domain, bukan scalar global. Owner harus memilih apakah opname ditutup sebelum freeze atau evidence delta/baseline khusus dibuat. Sampai amendment R4/state machine exact untuk opname lintas-cutoff merged, pilihan ini hanya disposition policy/evidence acceptance, bukan otorisasi implementasi state machine menurut interpretasi implementer.
 
 **Pilihan owner dan consequence exact:**
 
@@ -276,6 +323,18 @@
 **Rekomendasi desain (bukan keputusan owner):** A adalah preferred operational precondition bila feasible; ini rekomendasi desain/operasional, bukan jawaban owner.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- boundaryClosureVersion: `xg-boundary-closure-v1`
+- chosenOptionId: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-10 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -302,6 +361,18 @@
 **Rekomendasi desain (bukan keputusan owner):** A preferred bila feasible; C hanya dengan owner acceptance eksplisit atas kehilangan detail.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- boundaryClosureVersion: `xg-boundary-closure-v1`
+- chosenOptionId: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-11 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -312,7 +383,7 @@
 - Blocking stage: `implementation`
 - Sumber/mapping: boundary ODG-FRD-01; copy-forward owner decision 10
 
-**Konteks:** fraud scan/checkpoint tidak boleh maju seolah tail arsip sudah diperiksa bila belum. Owner harus memilih scan final, quarantine tail, atau federated equivalence.
+**Konteks:** fraud scan/checkpoint tidak boleh maju seolah tail arsip sudah diperiksa bila belum. `H` pada scan-to-`H` bukan scalar global; evidence harus menyatakan typed vector/checkpoint `{H_T}` atau coverage domain exact yang discan. Owner harus memilih scan final, quarantine tail, atau federated equivalence.
 
 **Pilihan owner dan consequence exact:**
 
@@ -328,6 +399,18 @@
 **Rekomendasi desain (bukan keputusan owner):** tidak ada default yang mengorbankan correctness; A paling sederhana secara evidence bila freeze budget memungkinkan.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- boundaryClosureVersion: `xg-boundary-closure-v1`
+- chosenOptionId: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-12 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -354,6 +437,18 @@
 **Rekomendasi desain (bukan keputusan owner):** B adalah default correctness-compatible dalam desain; owner tetap harus memilih.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- boundaryClosureVersion: `xg-boundary-closure-v1`
+- chosenOptionId: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-13 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -675,7 +770,7 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 
 - Kelas: `IMPL-GATE`
 - Blocking stage: `implementation`
-- Sumber/mapping: lane prompts 19/20/21; cross-design matrix §3; OG-FB-03/04
+- Sumber/mapping: exact lane prompts `19-cutoff-security-implementation.md`, `19-federated-reporting-bridge.md`, `20-archive-boundary-baseline.md`, `21-copy-forward-engine.md`; cross-design matrix §3; OG-FB-03/04
 
 **Konteks:** bridge/copy-forward tidak aman bila artifact upstream hilang atau tidak cocok. Fixture boleh dibangun lebih dulu dalam scope owner, tetapi fixture bukan production artifact dan tidak boleh dipakai untuk production signing.
 
@@ -687,7 +782,7 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 
 **Consequence bila tidak dijawab/evidence absent:** artifact yang hilang, schema/hash mismatch, unreconciled partition/lineage/ordinal, atau synthetic fixture yang dipresentasikan sebagai production membuat STOP/fail closed.
 
-**Evidence required:** artifact producer/schema/hash binding untuk boundary manifest, baseline artifact, membership oracle rows, selection matrix, row partition manifest, movement ordinal manifest, logical lineage companion, control export, EM6 evidence package; hash equality/row count reconciliation; negative mismatch/rename/missing-lineage tests.
+**Evidence required:** artifact producer/schema/hash binding minimum untuk boundary candidate/manifest, baseline artifact typed, membership oracle rows, selection matrix, row partition manifest, movement ordinal manifest, logical lineage companion, control export, dan EM6 evidence package; hash equality/row count reconciliation; negative mismatch/rename/missing-lineage tests. Bila artifact registry/cross-design amendment merged mewajibkan artifact families tambahan — misalnya WS-01 cost reconstruction proof, movement-ordering proof, resolver inventory, mutable matrix, key-highwater/idempotency registry, schema inventory, attachment manifest, finalization journal, scale profile, dependency graph, atau copy/closure plan — evidence untuk family itu juga wajib. Worksheet ini bukan artifact registry dan tidak menyatakan artifact tersebut sudah ada.
 
 **Rekomendasi desain (bukan keputusan owner):** tidak ada partial artifact yang boleh dianggap production-complete.
 

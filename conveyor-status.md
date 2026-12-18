@@ -215,3 +215,7 @@ Recovery: pesan retry dikirim ke thread yang sama; run ordinal 2 `run:thread:mcp
 ## Iteration — 2026-12-18T05:20Z — merge docs drift audit
 
 Lane `x/audit-migration-docs-drift` terminal completed dan direview independen READY-INTEGRATE. Evidence lane: satu commit `f1111ea36c588397f5326811ca309c855ad75aff`, hanya menambah `docs/reviews/migration-docs-drift-2026-12.md`, freeze-surface diff `0`, verify lane PASS 1941/1941. Merge integration dilakukan serial dengan `--no-ff`; merge-tree tidak menunjukkan konflik. Post-merge `npm run verify` PASS 1941/1941. Temuan audit tidak membuka freeze/owner gate dan tidak mengubah production readiness; severe/medium cluster menjadi input governance untuk owner packet/desain berikutnya.
+
+## Iteration — 2026-12-18T05:31Z — partition spec scope correction
+
+Pre-merge inspection menemukan `x/plan-partition-registry-executable-spec` melanggar write-scope karena commit lane `e87c701587e3595f3d5f109196f14a1fa8e3ab30` ikut mengubah `conveyor-status.md`; prompt lane hanya mengizinkan tiga deliverable (`docs/ops/partition-closure-registry-executable-spec-2026-12.md`, `docs/reviews/partition-registry-spec-r1-2026-12.md`, `lane-prompts/post-migration/27-partition-registry-spec.md`). Lane tidak di-merge. Pesan scope-correction dikirim ke thread yang sama sebagai run ordinal 2; watcher pengganti dipasang. Ini koreksi operasional scope, bukan keputusan substantif owner.

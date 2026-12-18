@@ -1,10 +1,10 @@
-# Lembar Isian Keputusan Owner — Migrasi Exact-Money — 2026-12
+# Lembar Isian Legacy Owner — VOID for migration; residue non-migration — 2026-12
 
 > **R4 ROUTING NOTICE — BACA SEBELUM MENGISI.**
 >
-> Keputusan migration, cutoff, copy-forward, EM6, federated reporting/bridge, dan EM7+ **hanya sah** bila diratifikasi melalui `docs/reviews/owner-packet-r4-2026-12.md` canonical **XG-01..XG-28**. Worksheet legacy ini bukan lembar ratification untuk keputusan migration tersebut. Bagian D1, D2, D2a–D2d, D3, dan bagian D6 yang terkait migration/cutover/evidence adalah konteks legacy non-canonical.
+> Keputusan migration, cutoff, copy-forward, EM6, federated reporting/bridge, dan EM7+ **hanya sah** bila diratifikasi melalui `docs/reviews/owner-packet-r4-2026-12.md` canonical `owner-decision-register-r1` (core **XG-01..XG-28** plus supplemental rows). Worksheet legacy ini bukan lembar ratification untuk keputusan migration tersebut. Namespace canonical: `OP-D1..OP-D6` adalah VOID for migration; residue non-migration memakai `OPR-D4-WHATSAPP`, `OPR-D5-POS-DRAFT`, `OPR-D6-USB-ROUTINE`. `[VOID]` berarti sealed/non-executable, bukan jawaban owner. Bagian OP-D1, OP-D2, OP-D2a–OP-D2d, OP-D3, dan bagian OP-D6 yang terkait migration/cutover/evidence adalah konteks legacy non-canonical.
 >
-> Worksheet ini hanya tersisa untuk non-migration surface yang memang masih relevan, misalnya D4 WhatsApp, D5 POS draft recovery, dan bagian D6 operasional non-migration sebagaimana applicable. Worksheet ini **tidak boleh** dipakai untuk membuka freeze, memulai atau mengizinkan implementation, memilih cutoff production, menjadwalkan cutover, atau memberi production GO. Tidak ada implementation pada `src/`, `scripts/`, `package.json`, atau `package-lock.json` sebelum written unfreeze exact per lane melalui XG-01/XG-02/XG-04 yang relevan. Production GO hanya dapat diputuskan pada XG-28 worksheet R4.
+> Worksheet ini hanya tersisa untuk non-migration surface yang memang masih relevan, misalnya OPR-D4-WHATSAPP, OPR-D5-POS-DRAFT, dan bagian OPR-D6-USB-ROUTINE operasional non-migration sebagaimana applicable. Worksheet ini **tidak boleh** dipakai untuk membuka freeze, memulai atau mengizinkan implementation, memilih cutoff production, menjadwalkan cutover, atau memberi production GO. Tidak ada implementation pada `src/`, `scripts/`, `package.json`, atau `package-lock.json` sebelum written unfreeze exact per lane melalui XG-01/XG-02/XG-04 yang relevan. Production GO hanya dapat diputuskan pada XG-28 worksheet R4.
 
 **Status:** formulir keputusan owner legacy dengan routing terbatas seperti notice di atas. Dokumen ini **bukan** izin untuk memakai sistem baru di produksi. Dokumen ini juga **bukan** izin umum untuk mengubah kode aplikasi.
 
@@ -17,20 +17,20 @@
 
 | Legacy surface | Migration routing canonical | Non-migration residue |
 |---|---|---|
-| D1 trust boundary | XG-25 untuk migration signing/trust evidence. | Kontrol host-risk harian saja. |
-| D2/D2a–D2d | XG-01..XG-04, XG-18, XG-21/XG-24, XG-27, XG-28 sesuai packet R4. | Tidak ada residue migration. |
-| D3 signing key | XG-25 untuk production signing/custody migration. | Backup-key custody rutin mengikuti runbook operasional; tidak membuka migration. |
-| D4 WhatsApp | Bukan gate migration XG. | Masih dapat menjadi keputusan produk/operasional non-migration bila relevan. |
-| D5 POS draft | Bukan gate migration XG. | Masih dapat menjadi keputusan produk/security non-migration bila relevan. |
-| D6 USB/drill/cleanup | Bagian migration evidence/backup/rehearsal masuk XG-17/XG-23/XG-27. | Rotasi USB/drill rutin non-migration saja. |
+| OP-D1 trust boundary | XG-25 untuk migration signing/trust evidence. | Kontrol host-risk harian saja. |
+| OP-D2/OP-D2a–OP-D2d | XG-01..XG-04, XG-18, XG-21/XG-24, XG-27, XG-28 sesuai packet R4. | Tidak ada residue migration. |
+| OP-D3 signing key | XG-25 untuk production signing/custody migration. | Backup-key custody rutin mengikuti runbook operasional; tidak membuka migration. |
+| OPR-D4-WHATSAPP | Bukan gate migration XG. | Masih dapat menjadi keputusan produk/operasional non-migration bila relevan. |
+| OPR-D5-POS-DRAFT | Bukan gate migration XG. | Masih dapat menjadi keputusan produk/security non-migration bila relevan. |
+| OP-D6/OPR-D6-USB-ROUTINE | Bagian migration evidence/backup/rehearsal masuk XG-17/XG-23/XG-27. | Rotasi USB/drill rutin non-migration saja. |
 
-Formulir ini tidak boleh dipakai sebagai shortcut saat dokumen lain masih merujuk “packet D1–D6”. Ikuti peta di atas: migration ke worksheet R4, residue non-migration hanya pada konteks operasionalnya.
+Formulir ini tidak boleh dipakai sebagai shortcut saat dokumen lain masih merujuk “packet OP-D1–OP-D6”. Ikuti peta di atas: migration ke worksheet R4, residue non-migration hanya pada konteks operasionalnya.
 
 ## Cara memakai formulir ini
 
 1. Cetak formulir ini, atau salin ke dokumen yang bisa diisi, hanya untuk residue non-migration yang memang masih dipakai.
 2. Owner mengisi sendiri. Agent atau operator boleh menjelaskan, tetapi tidak boleh memilih untuk owner.
-3. Jangan mengisi bagian migration D1/D2/D2a–D2d/D3 atau bagian D6 migration/cutover/evidence sebagai keputusan migration; bagian itu konteks legacy non-canonical dan harus dijawab di worksheet R4.
+3. Jangan mengisi bagian migration OP-D1/OP-D2/OP-D2a–OP-D2d/OP-D3 atau bagian OP-D6 migration/cutover/evidence sebagai keputusan migration; bagian itu konteks legacy non-canonical dan harus dijawab di worksheet R4.
 4. Pilih **satu** opsi pada keputusan non-migration yang memang masih relevan, kecuali bila ada instruksi lain.
 5. Isi semua garis kosong yang diminta untuk residue non-migration yang dipakai. Bila kosong, keputusan itu dianggap **belum selesai**.
 6. Bila ada coretan, owner dan saksi harus membubuhkan paraf di samping coretan.
@@ -98,7 +98,7 @@ Nama teknis seperti `WS-01`, `WS-02`, `EM6`, `wa.me`, `provision-signing-key`, d
 
 **Tanggal keputusan lokal:** `____________________________________________`
 
-**Decision reference utama:** `____________________________________________`
+**Residue non-migration decision reference (bukan migration ref):** `____________________________________________`
 
 **Nama saksi:** `____________________________________________`
 
@@ -106,7 +106,7 @@ Nama teknis seperti `WS-01`, `WS-02`, `EM6`, `wa.me`, `provision-signing-key`, d
 
 ---
 
-# D1 — Batas kepercayaan satu komputer
+# OP-D1 — Batas kepercayaan satu komputer (VOID for migration)
 
 ## Masalahnya dalam bahasa sederhana
 
@@ -123,35 +123,35 @@ Tetapi sistem tidak bisa menjadi **tamper-proof**. Bila penyerang menguasai komp
 
 **Rekomendasi agent, tidak mengikat:** pilih **A** untuk toko tunggal, asalkan signing key benar-benar offline dan akses fisik komputer dijaga. Pertimbangkan ulang **B** bila toko menjadi multi-cabang atau nilai barang/data naik besar.
 
-## Isian owner D1
+## Isian owner OP-D1 — VOID
 
 > **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
-- [ ] **A — Saya menerima residual risk single-host dengan syarat penjagaan ketat.**
-- [ ] **B — Saya meminta external custody anchoring sebelum produksi GO.**
+- [VOID] **A — Saya menerima residual risk single-host dengan syarat penjagaan ketat.**
+- [VOID] **B — Saya meminta external custody anchoring sebelum produksi GO.**
 
-**Keputusan D1 (`A` atau `B`):** `________________`
+**Keputusan OP-D1 (`A` atau `B`):** `VOID — jangan diisi`
 
-**Alasan owner:** `____________________________________________________________`
+**Alasan owner:** `VOID — jangan diisi`
 
 **Cara owner menjaga komputer host:**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
 Contoh isi: ruang terkunci, siapa memegang akun admin, lock screen, disk encryption.
 
-**Paraf owner dan tanggal:** `________________`
+**Paraf owner dan tanggal:** `VOID — jangan diisi`
 
 **Checklist wajib bila memilih A:**
 
-- [ ] Saya paham evidence hanya tamper-evident, bukan tamper-proof.
-- [ ] Saya paham key owner harus offline sesuai isian D3.
-- [ ] Saya paham akses fisik ke host harus dibatasi.
-- [ ] Saya paham window migrasi memerlukan saksi.
+- [VOID] Saya paham evidence hanya tamper-evident, bukan tamper-proof.
+- [VOID] Saya paham key owner harus offline sesuai isian OP-D3.
+- [VOID] Saya paham akses fisik ke host harus dibatasi.
+- [VOID] Saya paham window migrasi memerlukan saksi.
 
 ---
 
-# D2 — Jalur migrasi
+# OP-D2 — Jalur migrasi (VOID for migration)
 
 ## Masalahnya dalam bahasa sederhana
 
@@ -171,30 +171,30 @@ Migrasi penuh atau chunked hanya menjadi cadangan bila suatu hari terbukti seles
 
 | Opsi | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
-| **A — Lanjutkan archive-cutoff + rehearsal** | Owner setuju program R2 dilanjutkan. Ini bukan GO produksi dan bukan izin implementasi umum. Detail izin tetap diatur pada D2a sampai D2d. | Pekerjaan persiapan dapat lanjut sesuai batas owner. Produksi tetap NO-GO sampai seluruh gate hijau. |
+| **A — Lanjutkan archive-cutoff + rehearsal** | Owner setuju program R2 dilanjutkan. Ini bukan GO produksi dan bukan izin implementasi umum. Detail izin tetap diatur pada OP-D2a sampai OP-D2d. | Pekerjaan persiapan dapat lanjut sesuai batas owner. Produksi tetap NO-GO sampai seluruh gate hijau. |
 | **B — Tetap NO-GO / tunda migrasi** | Owner tidak ingin melanjutkan migrasi sekarang. | Tidak ada migrasi. Toko tetap memakai sistem lama. Keputusan bisa dibuka lagi nanti, tetapi seluruh evidence harus diperiksa ulang bila program dilanjutkan. |
 
 **Rekomendasi agent, tidak mengikat:** pilih **A**, karena rencana monolitik sudah terbukti mustahil. Pilihan **B** aman, tetapi tidak menyelesaikan kebutuhan migrasi.
 
-## Isian owner D2
+## Isian owner OP-D2 — VOID
 
 > **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
-- [ ] **A — Saya melanjutkan program archive-cutoff + rehearsal.**
-- [ ] **B — Saya memilih tetap NO-GO / tunda migrasi.**
+- [VOID] **A — Saya melanjutkan program archive-cutoff + rehearsal.**
+- [VOID] **B — Saya memilih tetap NO-GO / tunda migrasi.**
 
-**Keputusan D2 (`A` atau `B`):** `________________`
+**Keputusan OP-D2 (`A` atau `B`):** `VOID — jangan diisi`
 
-**Alasan owner:** `____________________________________________________________`
+**Alasan owner:** `VOID — jangan diisi`
 
-**Paraf owner dan tanggal:** `________________`
+**Paraf owner dan tanggal:** `VOID — jangan diisi`
 
-Bila owner memilih **B**, tulis `TUNDA` pada D2a sampai D2d. Bila program dibuka lagi nanti, owner harus mengisi ulang D2a sampai D2d berdasarkan evidence terbaru.
+Instruksi historis lama berikut juga VOID: dahulu owner diminta menulis `TUNDA` pada OP-D2a sampai OP-D2d dan mengisi ulang saat program dibuka lagi. Jangan melakukan itu di form ini; jawaban canonical hanya pada worksheet/register R4 berdasarkan evidence terbaru.
 
 ---
 
-## D2a — Panjang cutoff
+## OP-D2a — Panjang cutoff (VOID for migration)
 
 ### Masalahnya dalam bahasa sederhana
 
@@ -229,30 +229,30 @@ Measurement gate berarti angka harus diukur dulu, bukan ditebak. Pengukuran dila
 
 **Rekomendasi agent, tidak mengikat:** pilih **A**. Alasannya, 14 hari membuat data yang masih dipakai untuk kerja harian jauh lebih kecil. Kebutuhan laporan bulanan dan tahunan tetap harus dilayani lewat federated reporting pada D2b. Tiga belas bulan tetap penting untuk perbandingan laporan, bukan sebagai data yang harus berada di database operasional baru.
 
-### Isian owner D2a
+### Isian owner OP-D2a — VOID
 
 > **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
-- [ ] **A — Saya setuju 14 hari kalender sebagai titik awal, dengan measurement gate.**
-- [ ] **B — Saya menolak 14 hari sebagai titik awal.**
+- [VOID] **A — Saya setuju 14 hari kalender sebagai titik awal, dengan measurement gate.**
+- [VOID] **B — Saya menolak 14 hari sebagai titik awal.**
 
-**Keputusan D2a (`A` atau `B`):** `________________`
+**Keputusan OP-D2a (`A` atau `B`):** `VOID — jangan diisi`
 
-**Interpretasi tanggal bisnis yang dipakai (`Asia/Jakarta` atau lainnya):** `________________`
+**Interpretasi tanggal bisnis yang dipakai (`Asia/Jakarta` atau lainnya):** `VOID — jangan diisi`
 
 **Bila memilih B, apa yang harus diukur atau diubah:**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
 **Saya paham bahwa cutoff bukan hanya tanggal. Data lama yang masih terbuka tetap harus ikut.**
 
-- [ ] Ya, saya paham.
+- [VOID] Ya, saya paham.
 
-**Paraf owner dan tanggal:** `________________`
+**Paraf owner dan tanggal:** `VOID — jangan diisi`
 
 ---
 
-## D2b — Laporan lintas arsip
+## OP-D2b — Laporan lintas arsip (VOID for migration)
 
 ### Masalahnya dalam bahasa sederhana
 
@@ -271,37 +271,37 @@ Tidak ada opsi aman yang berbunyi “lanjutkan archive-cutoff tetapi abaikan lap
 
 **Rekomendasi agent, tidak mengikat:** pilih **A**. Laporan bulanan, tahunan, dan perbandingan lintas tahun adalah kebutuhan nyata toko.
 
-### Isian owner D2b
+### Isian owner OP-D2b — VOID
 
 > **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
-- [ ] **A — Saya menerima federated reporting sebagai syarat wajib.**
-- [ ] **B — Saya menolak federated reporting.**
+- [VOID] **A — Saya menerima federated reporting sebagai syarat wajib.**
+- [VOID] **B — Saya menolak federated reporting.**
 
-**Keputusan D2b (`A` atau `B`):** `________________`
+**Keputusan OP-D2b (`A` atau `B`):** `VOID — jangan diisi`
 
 **Siapa yang boleh membaca arsip lama:**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
 **Lama menunggu laporan arsip yang masih dapat diterima:**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
 **Catatan owner tentang kebutuhan laporan:**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
 **Checklist wajib bila memilih A:**
 
-- [ ] Saya paham laporan lintas cutoff harus menunjukkan sumber data.
-- [ ] Saya paham laporan tidak boleh diam-diam kurang.
-- [ ] Saya paham bila bridge belum siap, laporan harus fail-closed.
-- [ ] Saya paham produksi GO menunggu bukti laporan lintas arsip PASS.
+- [VOID] Saya paham laporan lintas cutoff harus menunjukkan sumber data.
+- [VOID] Saya paham laporan tidak boleh diam-diam kurang.
+- [VOID] Saya paham bila bridge belum siap, laporan harus fail-closed.
+- [VOID] Saya paham produksi GO menunggu bukti laporan lintas arsip PASS.
 
-**Paraf owner dan tanggal:** `________________`
+**Paraf owner dan tanggal:** `VOID — jangan diisi`
 
 ---
 
-## D2c — Izin unfreeze terbatas untuk `WS-01` dan `WS-02`
+## OP-D2c — Izin unfreeze terbatas untuk `WS-01` dan `WS-02` (VOID for migration)
 
 ### Masalahnya dalam bahasa sederhana
 
@@ -321,43 +321,43 @@ Tanpa dua perbaikan ini, migrasi tetap **NO-GO**.
 
 **Rekomendasi agent, tidak mengikat:** pilih **A**, tetapi tulis batas izin dengan sangat sempit. Izin hanya untuk `WS-01` dan `WS-02`. Jangan membuka freeze umum.
 
-### Isian owner D2c
+### Isian owner OP-D2c — VOID
 
 > **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
-- [ ] **A — Saya memberi izin unfreeze terbatas hanya untuk `WS-01` dan `WS-02`.**
-- [ ] **B — Saya menolak unfreeze.**
+- [VOID] **A — Saya memberi izin unfreeze terbatas hanya untuk `WS-01` dan `WS-02`.**
+- [VOID] **B — Saya menolak unfreeze.**
 
-**Keputusan D2c (`A` atau `B`):** `________________`
+**Keputusan OP-D2c (`A` atau `B`):** `VOID — jangan diisi`
 
 Bila memilih **A**, isi batas berikut:
 
-**Tanggal izin mulai:** `________________`
+**Tanggal izin mulai:** `VOID — jangan diisi`
 
-**Tanggal izin berakhir, bila ada:** `________________`
+**Tanggal izin berakhir, bila ada:** `VOID — jangan diisi`
 
 **Branch/worktree/lane yang boleh dipakai, bila sudah ditentukan:**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
 **Syarat tambahan owner:**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
 **Checklist wajib bila memilih A:**
 
-- [ ] Izin ini hanya untuk `WS-01` dan `WS-02`.
-- [ ] Izin ini bukan untuk lane post-migration 01–17.
-- [ ] Izin ini bukan untuk fitur baru.
-- [ ] Izin ini bukan untuk refactor umum.
-- [ ] Implementasi tetap serial sesuai `AGENTS.md`.
-- [ ] Berkas koreksi biaya dari owner (`owner-correction artifact`) tetap memerlukan persetujuan owner dan sidik digital asal-usul (`hash provenance`).
-- [ ] `npm run verify` harus hijau pada kandidat akhir.
+- [VOID] Izin ini hanya untuk `WS-01` dan `WS-02`.
+- [VOID] Izin ini bukan untuk lane post-migration 01–17.
+- [VOID] Izin ini bukan untuk fitur baru.
+- [VOID] Izin ini bukan untuk refactor umum.
+- [VOID] Implementasi tetap serial sesuai `AGENTS.md`.
+- [VOID] Berkas koreksi biaya dari owner (`owner-correction artifact`) tetap memerlukan persetujuan owner dan sidik digital asal-usul (`hash provenance`).
+- [VOID] `npm run verify` harus hijau pada kandidat akhir.
 
-**Paraf owner dan tanggal:** `________________`
+**Paraf owner dan tanggal:** `VOID — jangan diisi`
 
 ---
 
-## D2d — Target kalender
+## OP-D2d — Target kalender (VOID for migration)
 
 ### Masalahnya dalam bahasa sederhana
 
@@ -380,39 +380,37 @@ Rehearsal harus menunjukkan:
 
 **Rekomendasi agent, tidak mengikat:** pilih **A**. Untuk musim target, hindari musim anak sekolah karena toko sibuk. Pertimbangkan sesudah Lebaran atau periode lain yang benar-benar sepi. Bila ragu, pilih “belum ada target”.
 
-### Isian owner D2d
+### Isian owner OP-D2d — VOID
 
 > **VOID — non-executable historical reference.** Seluruh opsi dan field pada section ini adalah migration surface (migration/cutoff/unfreeze/copy-forward/evidence/cutover/GO). Jangan mengisi, mencoret, memaraf, atau menandatangani apa pun di section ini; jawaban yang ditulis di sini tidak sah dan dapat bertentangan dengan worksheet R4. Ratification hanya pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28 sesuai peta dua layer. Section ini disisakan hanya sebagai rekam historis pertanyaan yang pernah diajukan.
 
 
-- [ ] **A — Saya setuju tanggal exact hanya dipilih setelah rehearsal PASS.**
-- [ ] **B — Saya memaksa memilih tanggal sekarang, dengan akibat tanggal itu tidak sah sebagai izin migrasi.**
+- [VOID] **A — Saya setuju tanggal exact hanya dipilih setelah rehearsal PASS.**
+- [VOID] **B — Saya memaksa memilih tanggal sekarang, dengan akibat tanggal itu tidak sah sebagai izin migrasi.**
 
-**Keputusan D2d (`A` atau `B`):** `________________`
+**Keputusan OP-D2d (`A` atau `B`):** `VOID — jangan diisi`
 
 **Musim target setelah rehearsal — pilih satu bila sudah tahu:**
 
-- [ ] Sesudah Lebaran.
-- [ ] Musim sepi lain: `____________________________________________`
-- [ ] Belum ada target musim.
+- [VOID] Sesudah Lebaran.
+- [VOID] Musim sepi lain: `VOID — jangan diisi`
+- [VOID] Belum ada target musim.
 
-**Perkiraan bulan target, bukan tanggal exact:** `____________________________`
+**Perkiraan bulan target, bukan tanggal exact:** `VOID — jangan diisi`
 
-**Tanggal exact migrasi:** tulis `BELUM ADA` sampai rehearsal PASS.
-
-**Tanggal exact migrasi:** `____________________________`
+**Tanggal exact migrasi:** `VOID — jangan diisi`
 
 **Batas waktu toko tutup/freeze yang masih dapat diterima owner, bila sudah tahu:**
-`____________________________ menit`
+`VOID — jangan diisi`
 
 **Waktu cadangan minimum yang owner inginkan, bila sudah tahu:**
-`____________________________ menit`
+`VOID — jangan diisi`
 
-**Paraf owner dan tanggal:** `________________`
+**Paraf owner dan tanggal:** `VOID — jangan diisi`
 
 ---
 
-# D3 — Cara menjaga signing key
+# OP-D3 — Cara menjaga signing key (VOID for migration)
 
 ## Masalahnya dalam bahasa sederhana
 
@@ -427,56 +425,56 @@ Signing key adalah tanda tangan digital owner. Key ini menjaga evidence migrasi.
 
 **Rekomendasi agent, tidak mengikat:** untuk sistem sekarang, pilih **A** bila tujuannya menyelesaikan jalur backup dan evidence yang sudah ada. Terapkan custody sangat ketat: salinan owner pada USB offline, pemegang utama owner, dan fingerprint dicek dari sumber terpisah. Pilih **B** hanya bila owner juga meminta lane teknis tambahan untuk membuktikan backup terlindungi tetap berfungsi.
 
-## Isian owner D3
+## Isian owner OP-D3 — VOID
 
 > **VOID untuk migration — non-executable historical reference.** Migration signing-key custody hanya diratifikasi pada XG-25 worksheet R4; jangan mengisi field section ini sebagai keputusan migration. Yang masih boleh berjalan di luar worksheet ini hanyalah custody backup-key rutin non-migration sesuai `docs/runbooks/backup-key-custody.md` — itu kontrol operasional, bukan keputusan migration, dan tidak dicatat sebagai ratification di sini.
 
 
-**Pola signing key yang dipilih (`A` atau `B`):** `________________`
+**Pola signing key yang dipilih (`A` atau `B`):** `VOID — jangan diisi`
 
 **Media penyimpanan key owner (`USB offline`, cadangan kertas/`paper backup`, atau cara sah lain):**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
-**Label media:** `____________________________________________`
+**Label media:** `VOID — jangan diisi`
 
 **Fingerprint public key active (64 huruf/angka hex, bukan rahasia):**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
-**Pemegang utama key:** `____________________________________________`
+**Pemegang utama key:** `VOID — jangan diisi`
 
-**Apakah dual-control dipakai (`YA` atau `TIDAK`):** `________________`
+**Apakah dual-control dipakai (`YA` atau `TIDAK`):** `VOID — jangan diisi`
 
-**Nama pemegang kedua, bila dual-control:** `____________________________________________`
+**Nama pemegang kedua, bila dual-control:** `VOID — jangan diisi`
 
-**Lokasi penyimpanan normal:** `____________________________________________`
+**Lokasi penyimpanan normal:** `VOID — jangan diisi`
 
-**Orang yang boleh memasang media saat window:** `____________________________________________`
+**Orang yang boleh memasang media saat window:** `VOID — jangan diisi`
 
-**Saksi custody:** `____________________________________________`
+**Saksi custody:** `VOID — jangan diisi`
 
 **Tanggal atau pemicu rotasi berikutnya:**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
 **Cara fingerprint baru dibagikan setelah rotasi:**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
 **Langkah bila key hilang atau dicuri:**
-`____________________________________________________________________________`
+`VOID — jangan diisi`
 
 **Checklist wajib:**
 
-- [ ] Saya tidak menulis private key di formulir ini.
-- [ ] Salinan key owner disimpan offline.
-- [ ] Media key hanya dipasang sementara saat evidence dibuat.
-- [ ] Private key tidak ditinggalkan di host sebagai file yang bisa dibaca langsung (`plaintext`).
-- [ ] Fingerprint dicek dari sumber terpisah, bukan dari chat atau artifact yang bisa diubah.
-- [ ] Bila key hilang atau dicurigai dicuri, evidence baru dengan key itu dihentikan dan prosedur rotasi diikuti.
+- [VOID] Saya tidak menulis private key di formulir ini.
+- [VOID] Salinan key owner disimpan offline.
+- [VOID] Media key hanya dipasang sementara saat evidence dibuat.
+- [VOID] Private key tidak ditinggalkan di host sebagai file yang bisa dibaca langsung (`plaintext`).
+- [VOID] Fingerprint dicek dari sumber terpisah, bukan dari chat atau artifact yang bisa diubah.
+- [VOID] Bila key hilang atau dicurigai dicuri, evidence baru dengan key itu dihentikan dan prosedur rotasi diikuti.
 
-**Paraf owner dan tanggal:** `________________`
+**Paraf owner dan tanggal:** `VOID — jangan diisi`
 
 ---
 
-# D4 — Pengingat WhatsApp piutang
+# OPR-D4-WHATSAPP — Pengingat WhatsApp piutang
 
 ## Masalahnya dalam bahasa sederhana
 
@@ -491,7 +489,7 @@ Sistem sekarang memakai tautan `wa.me`. Staf klik tombol, WhatsApp terbuka, pesa
 
 **Rekomendasi agent, tidak mengikat:** pilih **A** dulu. Evaluasi **B** hanya bila jumlah pengingat harian melebihi kemampuan klik manual yang wajar.
 
-## Isian owner D4
+## Isian owner OPR-D4-WHATSAPP
 
 > Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
 
@@ -499,7 +497,7 @@ Sistem sekarang memakai tautan `wa.me`. Staf klik tombol, WhatsApp terbuka, pesa
 - [ ] **A — Saya memilih lanjut `wa.me` manual.**
 - [ ] **B — Saya meminta evaluasi Meta WhatsApp Business API.**
 
-**Keputusan D4 (`A` atau `B`):** `________________`
+**Keputusan OPR-D4-WHATSAPP (`A` atau `B`):** `________________`
 
 **Batas jumlah pengingat manual per hari yang masih dapat diterima:** `________________`
 
@@ -518,7 +516,7 @@ Sistem sekarang memakai tautan `wa.me`. Staf klik tombol, WhatsApp terbuka, pesa
 
 ---
 
-# D5 — Risiko draft POS
+# OPR-D5-POS-DRAFT — Risiko draft POS
 
 ## Masalahnya dalam bahasa sederhana
 
@@ -535,7 +533,7 @@ Tetapi ada sisa risiko. Bila ada program JavaScript berbahaya dari asal aplikasi
 
 **Rekomendasi agent, tidak mengikat:** pilih **A** untuk POS lokal, karena perlindungan yang ada sudah mengurangi pengintipan biasa, perubahan draft oleh pihak lain, dan data yang tertinggal setelah logout.
 
-## Isian owner D5
+## Isian owner OPR-D5-POS-DRAFT
 
 > Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
 
@@ -543,7 +541,7 @@ Tetapi ada sisa risiko. Bila ada program JavaScript berbahaya dari asal aplikasi
 - [ ] **A — Saya menerima residual risk draft POS.**
 - [ ] **B — Saya menolak fitur draft-recovery.**
 
-**Keputusan D5 (`A` atau `B`):** `________________`
+**Keputusan OPR-D5-POS-DRAFT (`A` atau `B`):** `________________`
 
 **Catatan owner:** `____________________________________________________________`
 
@@ -557,7 +555,7 @@ Tetapi ada sisa risiko. Bila ada program JavaScript berbahaya dari asal aplikasi
 
 ---
 
-# D6 — Rotasi USB, drill fisik, dan pembersihan backup yang terputus
+# OPR-D6-USB-ROUTINE — Rotasi USB, drill fisik, dan pembersihan backup yang terputus
 
 ## Masalahnya dalam bahasa sederhana
 
@@ -579,20 +577,20 @@ Validasi software menemukan dua sisa masalah:
 
 | Opsi | Arti sederhana | Akibat bila dipilih |
 |---|---|---|
-| **A — Tetapkan jadwal dan penanggung jawab sekarang** | Owner mengisi rotasi USB, jadwal drill, saksi, dan penanggung jawab pembersihan backup yang terputus. | Ada pekerjaan fisik dan waktu rutin. Tetapi ini wajib sebelum migrasi produksi. |
-| **B — Belum siap menetapkan jadwal/penanggung jawab** | Owner belum mengisi rencana fisik ini. | Migrasi produksi tetap NO-GO. |
+| **A — Tetapkan jadwal dan penanggung jawab operasional rutin sekarang** | Owner mengisi rotasi USB, jadwal drill rutin, saksi, dan penanggung jawab pembersihan backup yang terputus. | Ada pekerjaan fisik dan waktu rutin. Ini kontrol backup operasional non-migration; evidence migration tetap hanya melalui XG canonical. |
+| **B — Belum siap menetapkan jadwal/penanggung jawab rutin** | Owner belum mengisi rencana fisik operasional ini. | Kontrol backup rutin tetap incomplete; ini bukan keputusan migration dan tidak mengubah NO-GO production yang sudah ada. |
 
-**Rekomendasi agent, tidak mengikat:** pilih **A**. Tanpa orang dan jadwal yang jelas, backup tidak bisa dianggap siap untuk migrasi.
+**Rekomendasi agent, tidak mengikat:** pilih **A**. Tanpa orang dan jadwal yang jelas, backup operasional tidak dapat dianggap terkendali; kesiapan migration dinilai terpisah pada XG-17/XG-23/XG-27.
 
-## Isian owner D6
+## Isian owner OPR-D6-USB-ROUTINE
 
 > Routing R4 dua-layer: bagian migration/evidence/cutover pada section ini **VOID — jangan diisi**; bagian itu hanya sah pada worksheet R4 (XG-17/XG-23/XG-27). Hanya field residue operasional rutin non-migration — jadwal rotasi USB harian dan drill rutin di luar window migration — yang boleh diisi di sini, dan isian itu bukan keputusan migration, tidak membuka freeze, dan bukan GO.
 
 
 - [ ] **A — Saya menetapkan jadwal dan penanggung jawab sekarang.**
-- [ ] **B — Saya belum siap; produksi tetap NO-GO.**
+- [ ] **B — Saya belum siap menetapkan kontrol rutin ini; ini bukan keputusan migration.**
 
-**Keputusan D6 (`A` atau `B`):** `________________`
+**Keputusan OPR-D6-USB-ROUTINE (`A` atau `B`):** `________________`
 
 ### Rotasi USB
 
@@ -642,9 +640,9 @@ Validasi software menemukan dua sisa masalah:
 **Checklist wajib:**
 
 - [ ] USB-A dan USB-B tidak bermalam di lokasi yang sama.
-- [ ] Rotasi tambahan dilakukan sebelum window migrasi.
-- [ ] Latihan restore fisik harus PASS sebelum migrasi produksi.
-- [ ] Latihan listrik padam fisik harus PASS sebelum migrasi produksi.
+- [VOID] Rotasi tambahan sebelum window migrasi — migration-specific; jawab hanya melalui XG-17/XG-23/XG-27/XG-28 pada R4.
+- [VOID] Latihan restore fisik sebagai evidence migration — migration-specific; acceptance hanya melalui XG-23/XG-27.
+- [VOID] Latihan listrik padam sebagai evidence migration — migration-specific; acceptance hanya melalui XG-23/XG-27.
 - [ ] Saya paham validasi software bukan pengganti latihan UPS/genset pada mesin POS nyata.
 - [ ] Setelah backup terputus atau berhenti mendadak, folder backup tidak dianggap bersih sebelum file plaintext yang tertinggal diperiksa, dikarantina, dicocokkan, atau dihapus lewat prosedur yang owner setujui dengan evidence tertulis.
 - [ ] Saya paham titik henti akhir (`late-stage kill window`) belum terbukti, sehingga latihan keadaan darurat dan prosedur berhenti tetap wajib.
@@ -653,46 +651,36 @@ Validasi software menemukan dua sisa masalah:
 
 ---
 
-# Ringkasan keputusan owner
+# Arsip migration VOID — non-executable
 
-Isi ringkasan ini setelah semua bagian selesai.
+## OP-D6 — VOID migration archive
 
-| Keputusan | Isi singkat keputusan owner | Tanggal | Paraf |
+Bagian migration/cutover/evidence legacy `OP-D6` adalah **VOID — jangan diisi**. Section ini hanya menamai arsip non-executable agar referensi canonical `OP-D6-MIGRATION` resolvable; ia tidak menambah form, checkbox, blank, atau signature path. Residue rutin non-migration tetap hanya pada `OPR-D6-USB-ROUTINE`.
+
+Rows `OP-D1`, `OP-D2`, `OP-D2a–OP-D2d`, `OP-D3`, dan bagian migration/cutover/evidence dari `OP-D6` adalah historical archive **VOID for migration**. Tidak ada ringkasan, checkbox, garis paraf, atau signature path pada worksheet ini yang boleh dimaknai sebagai ratification migration. Migration answers hanya pada `docs/reviews/owner-packet-r4-2026-12.md` melalui rows canonical `owner-decision-register-r1`.
+
+# Ringkasan residue non-migration
+
+Ringkasan ini hanya untuk residue non-migration yang memang masih dipakai. Mengisi atau tidak mengisi rows ini tidak membuka freeze, tidak mengizinkan implementation, tidak memilih cutoff/cutover, tidak meratifikasi copy-forward/EM6/federated/EM7+, dan tidak memberi production GO.
+
+| Residue decision ID | Isi singkat keputusan owner | Tanggal | Paraf |
 |---|---|---|---|
-| D1 — batas kepercayaan satu komputer | `____________________________` | `__________` | `______` |
-| D2 — jalur migrasi | `____________________________` | `__________` | `______` |
-| D2a — panjang cutoff | `____________________________` | `__________` | `______` |
-| D2b — federated reporting | `____________________________` | `__________` | `______` |
-| D2c — unfreeze `WS-01`/`WS-02` | `____________________________` | `__________` | `______` |
-| D2d — target kalender | `____________________________` | `__________` | `______` |
-| D3 — penjagaan signing key | `____________________________` | `__________` | `______` |
-| D4 — WhatsApp piutang | `____________________________` | `__________` | `______` |
-| D5 — draft POS | `____________________________` | `__________` | `______` |
-| D6 — USB/drill/pembersihan | `____________________________` | `__________` | `______` |
+| `OPR-D4-WHATSAPP` | `____________________________` | `__________` | `______` |
+| `OPR-D5-POS-DRAFT` | `____________________________` | `__________` | `______` |
+| `OPR-D6-USB-ROUTINE` | `____________________________` | `__________` | `______` |
 
-# Pernyataan akhir owner
+# Pernyataan akhir residue non-migration
 
 Saya menyatakan:
 
-1. Saya membaca fakta dasar dan seluruh keputusan di formulir ini.
-2. Saya memilih sendiri keputusan di atas.
-3. Saya paham migrasi produksi tetap **NO-GO** sampai semua syarat berikut selesai:
-   - semua keputusan owner lengkap tertulis;
-   - `WS-01` lane-11 cost fix PASS;
-   - `WS-02` `EM6` streaming PASS pada skala besar;
-   - archive-cutoff benar pada data latihan buatan dan pada measurement produksi;
-   - federated reporting benar atau program tetap NO-GO;
-   - rehearsal memakai salinan data toko asli PASS dari awal sampai akhir;
-   - rollback dan restore drill PASS;
-   - runbook final archive-cutoff selesai;
-   - `npm run verify` PASS pada kandidat akhir;
-   - owner memberi keputusan GO/NO-GO final yang terpisah setelah membaca evidence rehearsal.
-4. Saya paham formulir ini **bukan** keputusan GO final.
-5. Saya paham tanggal exact migrasi hanya boleh dipilih setelah rehearsal PASS.
+1. Saya membaca bagian residue non-migration yang saya isi.
+2. Saya memilih sendiri keputusan residue tersebut, atau sengaja membiarkannya kosong.
+3. Saya memahami form ini bukan migration decision form dan tidak mempunyai efek migration apa pun.
+4. Saya memahami keputusan migration hanya sah pada worksheet R4 canonical dan production migration tetap **NO-GO** kecuali owner nanti memilih GO pada gate final canonical berdasarkan evidence yang sah.
 
 **Nama lengkap owner:** `____________________________________________`
 
-**Tanda tangan owner:** `____________________________________________`
+**Tanda tangan owner (hanya residue non-migration):** `____________________________________________`
 
 **Tanggal dan jam:** `____________________________________________`
 

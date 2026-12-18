@@ -14,12 +14,132 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 3. **Hash/validitas internal menang.** Bila dokumen menyebut frozen HEAD, implementation baseline, atau rentang validitas, syarat itu harus dicek sebelum prosedur dijalankan.
 4. **Owner decision tidak boleh digantikan agent/operator.** Dokumen dapat memberi rekomendasi, tetapi keputusan yang dimiliki owner harus tertulis dan final sebelum gate terkait dianggap siap.
 
+## Owner-facing document lifecycle index R1
+
+Gunakan tabel ini untuk menjawab: **form mana yang sah untuk keputusan X hari ini?** Status lifecycle adalah machine-auditable governance label, bukan klaim evidence/readiness.
+
+| Dokumen | lifecycle exact | Yang boleh ditandatangani/dipakai hari ini |
+|---|---|---|
+| `docs/reviews/owner-packet-r4-2026-12.md` | `LIVE-CANONICAL` | satu-satunya migration owner worksheet/register canonical; semua field tetap kosong sampai owner mengisi; bukan implementation-ready/prod GO |
+| `docs/ops/owner-decision-packet-2026-12.md` | `LIVE-CANONICAL-EXPLAINER` | penjelasan/routing; tidak ditandatangani sebagai decision log |
+| `docs/ops/owner-decision-worksheet-2026-12.md` | `VOID-FOR-MIGRATION` + `LIVE-OPERATIONAL-NONMIGRATION` terbatas | hanya residue `OPR-D4-WHATSAPP`, `OPR-D5-POS-DRAFT`, `OPR-D6-USB-ROUTINE`; migration OP-D1..OP-D6 non-executable |
+| `docs/ops/owner-execution-playbook.md` | `LIVE-OPERATIONAL-NONMIGRATION` + `SUPERSEDED` untuk migration monolitik | custody/drill/operational guidance; annex migration VOID |
+| `docs/ops/production-copy-governance-2026-12.md` | `LIVE-OPERATIONAL-SUBORDINATE` | PCG operational forms hanya dengan per-binding parent decision digest matrix valid; bukan policy authority independen |
+| `docs/ops/backup-operations-runbook.md` | `LIVE-OPERATIONAL-NONMIGRATION` | backup/verify/USB/restore drill harian; bukan migration approval |
+| `docs/ops/exact-money-production-migration-runbook.md` | `HISTORICAL-EVIDENCE` + `SUPERSEDED` untuk production monolitik | audit/desain pengganti saja; tidak executable untuk production |
+| `docs/ops/migration-window-minute-by-minute.md` | `SUPERSEDED` + `HISTORICAL-EVIDENCE` | template historis; tidak executable untuk window nyata |
+| `docs/ops/production-readiness-final-report-2026-12.md` | `POINT-IN-TIME` + harus diperlakukan `VOID-FOR-MIGRATION` sampai upstream banner amendment | **blocked dependency:** file di luar lane ini belum diamendemen; jangan menandatangani OP-D1–OP-D6/cutoff 6/13/24 bulan dari surface itu |
+| `docs/ops/pre-migration-program-r2-2026-12.md` | `LIVE-PROGRAM-NONOWNERFORM` | program/routing evidence; bukan signature form |
+| `docs/ops/production-copy-owner-checklist-2026-12.md` | `LIVE-OPERATIONAL-SUBORDINATE` tetapi sync dependency | subordinate ke production-copy governance/register; bila belum sinkron, register menang |
+
+### Decision-level canonical form index R1
+
+Index ini menjawab form sah per decision ID. Ia bukan klaim decision/evidence sudah ada; CP-12 tetap blocked sampai upstream artifact/input-cost gap diselesaikan.
+
+| decisionId exact | form/canonical home sah | status |
+|---|---|---|
+| `XG-01` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-01` | live canonical; kosong |
+| `XG-02` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-02` | live canonical; kosong |
+| `XG-03` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-03` | live canonical; kosong |
+| `XG-04` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-04` | live canonical; kosong |
+| `XG-05` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-05` | live canonical; kosong |
+| `XG-06` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-06` | live canonical; kosong |
+| `XG-07` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-07` | live canonical; kosong |
+| `XG-08` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-08` | live canonical; kosong |
+| `XG-09` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-09` | live canonical; kosong |
+| `XG-10` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-10` | live canonical; kosong |
+| `XG-11` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-11` | live canonical; kosong |
+| `XG-12` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-12` | live canonical; kosong |
+| `XG-13` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-13` | live canonical; kosong |
+| `XG-14` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-14` | live canonical; kosong |
+| `XG-15` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-15` | live canonical; kosong |
+| `XG-16` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-16` | live canonical; kosong |
+| `XG-17` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-17` | live canonical; kosong |
+| `XG-18` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-18` | live canonical; kosong |
+| `XG-19` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-19` | live canonical; kosong |
+| `XG-20` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-20` | live canonical; kosong |
+| `XG-21` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-21` | live canonical; kosong |
+| `XG-22` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-22` | live canonical; kosong |
+| `XG-23` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-23` | live canonical; kosong |
+| `XG-24` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-24` | live canonical; kosong |
+| `XG-25` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-25` | live canonical; kosong |
+| `XG-26` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-26` | live canonical; kosong |
+| `XG-27` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-27` | live canonical; kosong |
+| `XG-28` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-28` | live canonical; kosong |
+| `XG-S04-OPEN` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-OPEN` | live canonical; kosong |
+| `XG-S04-COPY-SCOPE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-COPY-SCOPE` | live canonical; kosong |
+| `XG-S04-MIGRATION-MODE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-MIGRATION-MODE` | live canonical; kosong |
+| `XG-S04-CHAIN-SCOPE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-CHAIN-SCOPE` | live canonical; kosong |
+| `XG-S04-CONTINUATION-SCOPE` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-CONTINUATION-SCOPE` | live canonical; kosong |
+| `XG-S04-ROSTER-ABORT` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-S04-ROSTER-ABORT` | live canonical; kosong |
+| `XG-ARCH-BUSINESS-ACCESS` | `docs/reviews/owner-packet-r4-2026-12.md` section `XG-ARCH-BUSINESS-ACCESS` | live canonical; kosong |
+| `EM7P-SUP-01` | `owner-decision-register-r1` row `EM7P-SUP-01` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-02` | `owner-decision-register-r1` row `EM7P-SUP-02` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-03` | `owner-decision-register-r1` row `EM7P-SUP-03` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-04` | `owner-decision-register-r1` row `EM7P-SUP-04` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-05` | `owner-decision-register-r1` row `EM7P-SUP-05` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-06` | `owner-decision-register-r1` row `EM7P-SUP-06` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-07A` | `owner-decision-register-r1` row `EM7P-SUP-07A` + amendment/closure refs | structure only; amendment/undecided |
+| `EM7P-SUP-07B` | `owner-decision-register-r1` row `EM7P-SUP-07B` + amendment/closure refs | structure only; amendment/undecided |
+| `PCG-G0-01` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-02` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-03` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-04` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-05` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-06` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-07` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-08` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-09` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-10` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-11` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-G0-12` | Form PCG-00-A per-binding matrix dalam `production-copy-governance-2026-12.md` | subordinate; parent digest wajib |
+| `PCG-RULE-AI-DATA-HANDLING` | register row `PCG-RULE-AI-DATA-HANDLING` + PCG exact section | non-decision governance/amendment rule |
+| `PCG-RULE-DEVIATION-AMENDMENT` | register row `PCG-RULE-DEVIATION-AMENDMENT` + PCG exact section | non-decision governance/amendment rule |
+| `OPR-D4-WHATSAPP` | legacy worksheet residue section `OPR-D4-WHATSAPP` | non-migration operational only |
+| `OPR-D5-POS-DRAFT` | legacy worksheet residue section `OPR-D5-POS-DRAFT` | non-migration operational only |
+| `OPR-D6-USB-ROUTINE` | legacy worksheet residue section `OPR-D6-USB-ROUTINE` | non-migration operational only |
+| `OP-D1` | legacy worksheet historical section `OP-D1` | VOID — jangan diisi |
+| `OP-D2` | legacy worksheet historical section `OP-D2` | VOID — jangan diisi |
+| `OP-D2a` | legacy worksheet historical section `OP-D2a` | VOID — jangan diisi |
+| `OP-D2b` | legacy worksheet historical section `OP-D2b` | VOID — jangan diisi |
+| `OP-D2c` | legacy worksheet historical section `OP-D2c` | VOID — jangan diisi |
+| `OP-D2d` | legacy worksheet historical section `OP-D2d` | VOID — jangan diisi |
+| `OP-D3` | legacy worksheet historical section `OP-D3` | VOID — jangan diisi |
+| `OP-D6-MIGRATION` | `docs/ops/owner-decision-worksheet-2026-12.md` section `OP-D6` | VOID — jangan diisi |
+| `EMX-D1` | ADR source document + register row `EMX-D1` | approved precedent, bukan re-vote |
+| `EMX-D2` | ADR source document + register row `EMX-D2` | approved precedent, bukan re-vote |
+| `EMX-D3` | ADR source document + register row `EMX-D3` | approved precedent, bukan re-vote |
+| `EMX-D4` | ADR source document + register row `EMX-D4` | approved precedent, bukan re-vote |
+| `EMX-D5` | ADR source document + register row `EMX-D5` | approved precedent, bukan re-vote |
+| `EMX-D6` | ADR source document + register row `EMX-D6` | approved precedent, bukan re-vote |
+| `EMX-D7` | ADR source document + register row `EMX-D7` | approved precedent, bukan re-vote |
+| `EMX-D8` | ADR source document + register row `EMX-D8` | approved precedent, bukan re-vote |
+| `EMX-LOCK-001` | ADR source document + register row `EMX-LOCK-001` | approved precedent, bukan re-vote |
+| `BR-G18` | ADR source document + register row `BR-G18` | approved precedent, bukan re-vote |
+| `BR-G16` | ADR source document + register row `BR-G16` | approved precedent, bukan re-vote |
+| `AF-G7` | ADR source document + register row `AF-G7` | approved precedent, bukan re-vote |
+| `BR-G5` | ADR source document + register row `BR-G5` | approved precedent, bukan re-vote |
+| `BR-G4` | ADR source document + register row `BR-G4` | approved precedent, bukan re-vote |
+| `BR-G1` | ADR source document + register row `BR-G1` | approved precedent, bukan re-vote |
+| `BR-G2` | ADR source document + register row `BR-G2` | approved precedent, bukan re-vote |
+| `BR-G8` | ADR source document + register row `BR-G8` | approved precedent, bukan re-vote |
+| `BR-G6` | ADR source document + register row `BR-G6` | approved precedent, bukan re-vote |
+| `BR-G13A` | ADR source document + register row `BR-G13A` | approved precedent, bukan re-vote |
+| `ATT-G8` | ADR source document + register row `ATT-G8` | approved precedent, bukan re-vote |
+| `BR-G13B` | ADR source document + register row `BR-G13B` | approved precedent, bukan re-vote |
+| `X-AF-G6` | ADR source document + register row `X-AF-G6` | approved precedent, bukan re-vote |
+| `X-RR-G13` | ADR source document + register row `X-RR-G13` | approved precedent, bukan re-vote |
+| `BR-NG1` | ADR source document + register row `BR-NG1` | approved precedent, bukan re-vote |
+| `WS01-MANUAL-INPUT-COST-GAP` | register row fail-closed | blocked; tidak ada form owner sah untuk mengarang input-cost facts |
+
+Bila dokumen tidak ada pada index ini atau statusnya tidak jelas, perlakukan sebagai non-authoritative untuk owner decision dan eskalasi sebelum mengisi/menandatangani apa pun.
+
 ## Indeks runbook inti
 
 ### 1. [Owner Decision Packet — Migrasi Produksi Exact-Money — 2026-12](owner-decision-packet-2026-12.md)
 
-**Ringkasan:** Packet ini adalah penjelas canonical owner-gate index **XG-01..XG-28** untuk program migration R4. Worksheet isian owner yang sah adalah [`docs/reviews/owner-packet-r4-2026-12.md`](../reviews/owner-packet-r4-2026-12.md). Legacy D1–D6 bukan satu formulir migration aktif: bagian migration dipetakan ke XG, sedangkan residue non-migration seperti D4 WhatsApp, D5 POS draft, dan kontrol USB/drill rutin tetap hanya keputusan operasional non-migration.
-**Kapan dibaca:** pertama kali saat owner mempertimbangkan migration production, lagi sebelum maintenance window/cutover apa pun dijadwalkan, dan setiap kali dokumen lama menyebut packet D1–D6 agar pembaca memakai routing dua-layer yang benar.
+**Ringkasan:** Packet ini adalah penjelas canonical owner-gate index **XG-01..XG-28** untuk program migration R4. Worksheet isian owner yang sah adalah [`docs/reviews/owner-packet-r4-2026-12.md`](../reviews/owner-packet-r4-2026-12.md). Legacy OP-D1–OP-D6 bukan satu formulir migration aktif: bagian migration dipetakan ke XG, sedangkan residue non-migration seperti OPR-D4-WHATSAPP, OPR-D5-POS-DRAFT, dan kontrol OPR-D6-USB-ROUTINE tetap hanya keputusan operasional non-migration.
+**Kapan dibaca:** pertama kali saat owner mempertimbangkan migration production, lagi sebelum maintenance window/cutover apa pun dijadwalkan, dan setiap kali dokumen lama menyebut packet OP-D1–OP-D6 agar pembaca memakai routing dua-layer yang benar.
 **Siapa yang membaca:** owner wajib; operator/teknisi membaca agar tidak melampaui keputusan owner.
 
 ### 2. [Runbook: Backup key custody](../runbooks/backup-key-custody.md)
@@ -74,7 +194,7 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 | [Production Cutover Runbook — Toko Pertama KasirSendiri](../design/production-cutover-runbook.md) | Melihat cutover lintas-domain toko pertama, dependency antar-domain, rollback decision tree, dan open-items register. | Bukan pengganti runbook migration exact-money; cek status open-items dan validitasnya sebelum dipakai. |
 | [Panduan Owner](../panduan-operator/panduan-owner.md), [Panduan Kasir](../panduan-operator/panduan-kasir.md), [Panduan Darurat](../panduan-operator/panduan-darurat.md) | Onboarding harian non-teknis untuk pekerjaan POS, approval, opname, piutang, fraud review, backup harian, dan kondisi darurat. | Panduan operasional umum; bila bertentangan dengan runbook gate yang lebih ketat, ikuti runbook gate dan eskalasi. |
 | [Runbook Operasi Shift Kasir](shift-operations-runbook.md) | Alur harian buka shift, transaksi, draft/disconnect, retur dengan approval, tutup shift/handover, dan tugas owner mingguan-bulanan. | Runbook timeline operasional berbasis UI HEAD; untuk detail per modul tetap rujuk panduan operator dan runbook backup/fraud. |
-| [Owner Execution Playbook](owner-execution-playbook.md) | Panduan owner untuk worksheet R4 XG-01..XG-28, custody fisik, drill, dan pengawasan hari-H; annex D1–D6 hanya legacy/non-migration. | Bagian hari-H monolitik superseded / pending-r2-program; tidak ada window sebelum XG-18/XG-27/XG-28 sah. |
+| [Owner Execution Playbook](owner-execution-playbook.md) | Panduan owner untuk worksheet R4 XG-01..XG-28, custody fisik, drill, dan pengawasan hari-H; annex OP-D1–OP-D6 hanya legacy/non-migration. | Bagian hari-H monolitik superseded / pending-r2-program; tidak ada window sebelum XG-18/XG-27/XG-28 sah. |
 | [Migration Window Minute-by-Minute](migration-window-minute-by-minute.md) | Template historis checkpoint menit-per-menit, abort/reschedule, hard gate T+68, dan closeout window 90 menit. | Superseded untuk production monolitik; jangan dipakai sebagai rencana window nyata. |
 | [Migration scaling curve validation](../reviews/migration-scaling-curve-2026-12.md) | Evidence hard blocker EM-6 pada 100k/250k/500k dan arithmetic lower-bound 2,9M. | Sumber canonical mengapa monolitik current tidak feasible. |
 | [Archive-cutoff migration design](archive-cutoff-migration-design-2026-12.md) | Desain kontingensi copy-forward archive-cutoff untuk ±2,9 juta sales. | Desain kontingensi, belum GO; input utama program-r2. |
@@ -86,8 +206,8 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 
 1. **[Panduan Owner](../panduan-operator/panduan-owner.md)** — pahami pekerjaan harian dan batas peran owner sebelum masuk materi migration.
 2. **[Runbook Operasi Shift Kasir](shift-operations-runbook.md)** — pakai sebagai timeline harian kasir/operator dan checklist mingguan-bulanan owner sebelum masuk runbook teknis.
-3. **[Owner Decision Packet](owner-decision-packet-2026-12.md)** — pahami canonical gate XG-01..XG-28 dan pemetaan dua-layer legacy D1–D6; jangan menandatangani apa pun sebelum pertanyaan operasional terjawab.
-4. **[Owner Packet R4 worksheet](../reviews/owner-packet-r4-2026-12.md)** — gunakan hanya worksheet ini untuk ratification migration; worksheet/annex D1–D6 lama bukan pengganti.
+3. **[Owner Decision Packet](owner-decision-packet-2026-12.md)** — pahami canonical gate XG-01..XG-28 dan pemetaan dua-layer legacy OP-D1–OP-D6; jangan menandatangani apa pun sebelum pertanyaan operasional terjawab.
+4. **[Owner Packet R4 worksheet](../reviews/owner-packet-r4-2026-12.md)** — gunakan hanya worksheet ini untuk ratification migration; worksheet/annex OP-D1–OP-D6 lama bukan pengganti.
 5. **[Owner Execution Playbook](owner-execution-playbook.md)** — pakai untuk custody, drill, dan pengawasan operasional setelah membaca packet; jangan memilih angka menit/window sebelum XG-18/XG-27/XG-28.
 6. **[Backup key custody](../runbooks/backup-key-custody.md)** — pahami custody key sebelum menyetujui migration atau menganggap backup dapat dipakai.
 7. **[Runbook Operasi Backup Harian](backup-operations-runbook.md)** — jalankan disiplin backup/verify/rotasi/restore drill yang menjadi fondasi rollback.
@@ -106,7 +226,7 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
                          ┌──────────────────────────────┐
                          │ Owner Decision Packet R4     │
                          │ XG-01..XG-28 canonical;       │
-                         │ residue D4/D5/D6 non-migration│
+                         │ residue OPR-D4/OPR-D5/OPR-D6 non-migration│
                          └──────────────┬───────────────┘
                                         │ memberi batas/otorisasi manusia
                                         ▼

@@ -1,9 +1,9 @@
 # Governance copy produksi untuk rehearsal migration — WS-00
 
-Tanggal: 2026-12  
-Lane: `plan-copy-governance-ws00`  
-Status: **desain governance siap diputuskan owner; belum memberi izin membuat copy produksi**  
-Baseline dokumen: HEAD lane ini dibuat dari commit integrasi `3b3005802be6125f225f034ddd9a52e1d3519fd3`  
+Tanggal: 2026-12
+Lane: `plan-copy-governance-ws00`
+Status: **LIVE-OPERATIONAL subordinate governance; bukan authority owner-policy independen; belum memberi izin membuat copy produksi**
+Baseline dokumen: HEAD lane ini dibuat dari commit integrasi `3b3005802be6125f225f034ddd9a52e1d3519fd3`
 Batas lane: dokumen ini tidak mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 
 Dokumen pendamping yang dapat dicetak owner: `docs/ops/production-copy-owner-checklist-2026-12.md`.
@@ -21,7 +21,7 @@ Karena itu aturan dasarnya sangat sederhana:
 5. AI agent, chat, ticket, repository, screenshot, dan cloud notes tidak boleh menerima raw production rows, database copy, private key, password, atau dump tidak teredaksi.
 6. Satu penyimpangan berarti **STOP**. Jangan menghapus jejak, membuat copy pengganti diam-diam, atau melanjutkan rehearsal sebelum owner menilai incident.
 
-Dokumen ini menetapkan kontrol minimum WS-00. Ia tidak memilih orang, device, lokasi, atau tanggal untuk owner; bagian itu harus diisi owner pada form sign-off di akhir dokumen.
+Dokumen ini menetapkan kontrol minimum WS-00. Ia tidak memilih orang, device, lokasi, atau tanggal untuk owner; bagian itu harus diisi owner pada form sign-off di akhir dokumen. Pada remediation R1, forms PCG-00-A/B/C adalah **operational instance** subordinate terhadap canonical owner-policy rows pada `owner-decision-register-r1`; mereka bukan authority kedua. Retention/destruction/root/copy policy harus menyalin `decisionRef` dan `decisionDigestSha256` XG/amendment yang sah. Default dokumen ini adalah proposed operational default non-binding bila berpotensi konflik dengan XG.
 
 Istilah cepat untuk owner: **plaintext** berarti file/data yang dapat dibaca langsung tanpa membuka encryption; **hash** adalah sidik jari digital suatu file sehingga perubahan byte dapat terlihat; **custody** adalah siapa yang memegang dan bertanggung jawab atas media/device pada suatu waktu.
 
@@ -338,7 +338,7 @@ Evidence power-loss historis menunjukkan risiko nyata: kill/interruption saat pl
 2. Root harus kosong atau hanya berisi entry inventory yang masih active sebelum rehearsal baru dimulai.
 3. Buat plaintext-root manifest yang mengikat `copyId` ke root dan file/folder expected.
 4. Tidak ada proses ad hoc yang menulis database/export di luar root itu.
-5. Copy operator dan witness harus tahu siapa yang memeriksa orphan setelah interruption. Pada owner decision packet lama ini adalah bagian dari D6; pada routing R4 bagian migration evidence/backup/rehearsal dipetakan ke XG-17/XG-23/XG-27, dan dokumen ini menjadikannya wajib untuk WS-04.
+5. Copy operator dan witness harus tahu siapa yang memeriksa orphan setelah interruption. Pada owner decision packet lama ini adalah bagian dari OP-D6; pada routing R4 bagian migration evidence/backup/rehearsal dipetakan ke XG-17/XG-23/XG-27, dan dokumen ini menjadikannya wajib untuk WS-04.
 
 ### 12.2 Selama rehearsal
 
@@ -417,28 +417,32 @@ Incident baru dapat ditutup bila owner memiliki:
 6. corrective action untuk mencegah recurrence;
 7. update inventory, access log, destruction evidence, dan owner decision reference.
 
-## 14. Owner decisions yang harus diisi sebelum copy pertama
+## 14. Owner/operator bindings yang harus diisi sebelum copy pertama
 
-Owner harus memutuskan secara tertulis:
+PCG tidak lagi berdiri sebagai decision authority independen. Setiap binding berikut adalah operational instance dari canonical row; bila canonical policy belum ada, field terkait tidak boleh diisi sebagai keputusan sah.
 
-1. rehearsal ID dan tujuan copy;
-2. nama copy operator, rehearsal operator, protected-media custodian, witness, dan technician/security responder;
-3. device dan media yang approved, termasuk encryption evidence;
-4. apakah copy scope database-only atau database+external attachment bytes; bila external bytes belum punya jalur protected portable yang sah, copy tidak boleh dilanjutkan dengan copy manual;
-5. jumlah maksimum copy per tipe;
-6. root path pendek Windows dan volume terenkripsi;
-7. retention deadline per tipe copy;
-8. destruction method dan witness;
-9. incident contact order;
-10. apakah teknisi eksternal/remote access diizinkan — default tidak;
-11. larangan AI/chat/cloud/repository untuk raw data dipahami dan diterima;
-12. deviasi apa pun dari default dokumen ini beserta alasan/risiko.
+| PCG binding ID | operational field | canonical authority/subordination exact |
+|---|---|---|
+| `PCG-G0-01` | rehearsal ID dan tujuan copy | `XG-S04-OPEN` decisionRef/digest wajib |
+| `PCG-G0-02` | copy operator/rehearsal operator/custodian/witness/responder roster | `XG-S04-ROSTER-ABORT` decisionRef/digest wajib; XG-25 untuk custody signing bila relevant |
+| `PCG-G0-03` | device/media/encryption evidence | operational binding ke XG-16/XG-17; bukan policy baru |
+| `PCG-G0-04` | scope database-only vs database+external bytes | `XG-S04-COPY-SCOPE` decisionRef/digest wajib |
+| `PCG-G0-05` | jumlah maksimum copy per tipe | privacy-minimization operational binding ke XG-17; harus konsisten matrix retention/destruction |
+| `PCG-G0-06` | root path pendek/volume terenkripsi | XG-16 structured answers + preflight probe refs |
+| `PCG-G0-07` | retention deadline per tipe copy | XG-17 structured retention matrix decisionRef/digest wajib |
+| `PCG-G0-08` | destruction method dan witness | XG-17 destruction matrix + XG-23 drill/verification evidence bila artifact CAS terkait |
+| `PCG-G0-09` | incident contact order dan abort/no-GO authority | `XG-S04-ROSTER-ABORT` decisionRef/digest wajib |
+| `PCG-G0-10` | teknisi eksternal/remote access | operational authorization di bawah `XG-S04-ROSTER-ABORT`; default tetap dilarang; pengecualian harus explicit dan expiry-bound |
+| `PCG-G0-11` | AI/chat/cloud/repository data-handling acknowledgement | governance floor non-optional; owner acknowledgement saja, bukan license membolehkan raw data |
+| `PCG-G0-12` | deviasi dari default dokumen | `AMENDMENT_REQUIRED`; harus exact, risk-bound, expiry-bound, dan tidak boleh melemahkan XG/governance floor |
+
+Tidak ada retention/destruction/copy count yang sah tanpa semua row applicable valid pada per-binding canonical decision matrix Form PCG-00-A. Bila parent ref/digest absent/mismatch, copy operation STOP fail-closed.
 
 ## 15. WS-00 exit gate
 
 WS-00 hanya dapat dianggap selesai untuk membuka WS-04 copy access bila:
 
-- form owner sign-off lengkap dan ditandatangani sebelum copy pertama;
+- form owner sign-off lengkap dan ditandatangani sebelum copy pertama, dengan semua row applicable pada per-binding canonical decision matrix valid untuk binding yang memerlukan XG/amendment;
 - daftar orang/device/media/root/retention/witness/incident contact terisi;
 - protected backup path resmi dipahami dan tidak ada rencana plaintext transport;
 - copy inventory, hash manifest, access log, destruction form, dan orphan reconciliation form siap dipakai;
@@ -458,6 +462,7 @@ Gunakan form ini apa adanya atau salin ke lembar cetak. Satu form per rehearsal 
 |---|---|
 | Rehearsal ID |  |
 | Owner decision reference |  |
+| `decisionClosureVersion` | `xg-decision-closure-v2` atau amendment later |
 | Tanggal/jam keputusan |  |
 | Tujuan copy |  |
 | Implementation/rehearsal candidate yang diuji |  |
@@ -477,6 +482,27 @@ Gunakan form ini apa adanya atau salin ke lembar cetak. Satu form per rehearsal 
 | Witness destruction |  |
 | Orphan reconciliation owner/operator |  |
 | Incident contact order |  |
+
+Per-binding canonical decision matrix — satu row per parent exact; wajib valid semua sebelum copy. Satu form tidak boleh memakai satu digest untuk parent berbeda. Tidak ada singular top-level `canonicalDecisionRef`/`canonicalDecisionDigestSha256`; matrix ini adalah satu-satunya representation parent binding pada form.
+
+| bindingId | parentRefType | parentRef | parentBindingType | parentBindingValue | parentState |
+|---|---|---|---|---|---|
+| `PCG-G0-01` | `XG_DECISION` | `XG-S04-OPEN` |  |  |  |
+| `PCG-G0-02` | `XG_DECISION` | `XG-S04-ROSTER-ABORT` |  |  |  |
+| `PCG-G0-03` | `XG_DECISION` | `XG-16` |  |  |  |
+| `PCG-G0-03` | `XG_DECISION` | `XG-17` |  |  |  |
+| `PCG-G0-04` | `XG_DECISION` | `XG-S04-COPY-SCOPE` |  |  |  |
+| `PCG-G0-05` | `XG_DECISION` | `XG-17` |  |  |  |
+| `PCG-G0-06` | `XG_DECISION` | `XG-16` |  |  |  |
+| `PCG-G0-07` | `XG_DECISION` | `XG-17` |  |  |  |
+| `PCG-G0-08` | `XG_DECISION` | `XG-17` |  |  |  |
+| `PCG-G0-08` | `XG_DECISION` | `XG-23` |  |  |  |
+| `PCG-G0-09` | `XG_DECISION` | `XG-S04-ROSTER-ABORT` |  |  |  |
+| `PCG-G0-10` | `XG_DECISION` | `XG-S04-ROSTER-ABORT` |  |  |  |
+| `PCG-G0-11` | `NON_DECISION_RULE` | `PCG-RULE-AI-DATA-HANDLING` |  |  |  |
+| `PCG-G0-12` | `NON_DECISION_RULE` | `PCG-RULE-DEVIATION-AMENDMENT` |  |  |  |
+
+Type union exact pada matrix: `parentRefType` hanya `XG_DECISION` atau `NON_DECISION_RULE`. `parentBindingType`/`parentBindingValue` final valid hanya salah satu pasangan berikut: `XG_DECISION_DIGEST_SHA256` + lowercase hex SHA-256 64 karakter dari field `decisionDigestSha256` pada closure parent exact; `NON_DECISION_RULE_NULL` + exact token `null` setelah owner acknowledgement pada form ini; `NO_DEVIATION_NULL` + exact token `null` bila tidak ada deviasi; atau `AMENDMENT_DECISION_DIGEST_SHA256` + lowercase hex SHA-256 64 karakter dari field `decisionDigestSha256` pada closure amendment versioned bila ada deviasi. Relasi exact: row `XG_DECISION` hanya boleh memakai `XG_DECISION_DIGEST_SHA256` dan copy tidak valid kecuali `parentState=CLOSED`; row `PCG-G0-11` hanya boleh memakai `NON_DECISION_RULE_NULL` dengan `parentState=NOT_APPLICABLE_NON_DECISION`; row `PCG-G0-12` memakai `NO_DEVIATION_NULL` dengan `parentState=NOT_APPLICABLE_NON_DECISION` atau `AMENDMENT_DECISION_DIGEST_SHA256` dengan `parentState=CLOSED` atas amendment closure. Blank berarti belum diisi dan form belum valid; string `NOT_APPLICABLE-*` atau sentinel non-hex lain dilarang dalam kolom value. `parentState` memakai `CLOSED`, `OPEN`, `BLOCKED`, atau `NOT_APPLICABLE_NON_DECISION`. Rule tidak boleh dipakai melemahkan XG.
 
 Personnel approved:
 
@@ -516,6 +542,7 @@ Pernyataan owner — semua harus dicentang atau dijelaskan sebagai deviasi:
 | `copyId` |  |
 | `copyType` |  |
 | `ownerDecisionRef` |  |
+| `authorizingFormRef` |  |
 | `createdAtUtc` / `createdBy` |  |
 | `sourceBackupId` / `sourceArtifactHash` |  |
 | `contentScope` |  |
@@ -534,6 +561,7 @@ Pernyataan owner — semua harus dicentang atau dijelaskan sebagai deviasi:
 |---|---|
 | `destructionId` / `copyId` |  |
 | `approvedBy` / `ownerDecisionRef` |  |
+| `authorizingFormRef` |  |
 | `beforeSha256` / `beforeByteSize` |  |
 | `method` |  |
 | `executedBy` / `witnessedBy` |  |
@@ -542,14 +570,18 @@ Pernyataan owner — semua harus dicentang atau dijelaskan sebagai deviasi:
 | `exceptions` |  |
 | Owner closure signature |  |
 
+`authorizingFormRef` pada Form PCG-00-B/C menunjuk exact satu instance Form PCG-00-A yang sudah ditandatangani. Field itu bukan parent XG/amendment decision digest dan tidak boleh menggantikan per-binding canonical decision matrix; matrix pada instance Form PCG-00-A tetap satu-satunya representation parent binding.
+
 ## 17. Grounding pada runbook existing
+
+**Out-of-scope synchronization dependency:** `docs/ops/production-copy-owner-checklist-2026-12.md` berada di luar file-scope remediation R1. Sampai checklist itu disinkronkan upstream, dokumen ini dan `owner-decision-register-r1` menang; checklist tidak boleh dipakai sebagai authority independen atau untuk mengisi retention/destruction/copy count tanpa XG refs.
 
 Dokumen ini sengaja tidak mengganti prosedur executable yang sudah ada:
 
 - `docs/runbooks/backup-key-custody.md` — boundary secret, signing/recovery key custody, export plaintext key terbatas, rotation, retirement, compromise, owner death/unavailability, dan evidence retention.
 - `docs/ops/backup-operations-runbook.md` — aturan backup harian, protected backup verification, larangan copy manual/plaintext `copy`, rotasi USB, restore drill, key custody, retention, serta response saat verify gagal/tampering.
 - `docs/ops/incident-response-runbook.md` — prinsip incident-first, evidence freeze, decision tree, larangan penyebaran secret, skenario owner key hilang/compromise, dan closure checklist.
-- `docs/ops/owner-decision-packet-2026-12.md` — packet penjelas canonical R4 dan pemetaan dua-layer legacy D1–D6. Untuk migration/rehearsal, keputusan owner diratifikasi pada `docs/reviews/owner-packet-r4-2026-12.md` XG-01..XG-28; key custody migration masuk XG-25, sedangkan USB/hardware drill dan orphan-backup reconciliation dipetakan ke XG-17/XG-23/XG-27 sepanjang terkait migration evidence.
+- `docs/ops/owner-decision-packet-2026-12.md` — packet penjelas canonical R4 dan pemetaan dua-layer legacy OP-D1–OP-D6. Untuk migration/rehearsal, keputusan owner diratifikasi pada `docs/reviews/owner-packet-r4-2026-12.md` `owner-decision-register-r1` (core XG-01..XG-28 plus supplemental rows); key custody migration masuk XG-25, sedangkan USB/hardware drill dan orphan-backup reconciliation dipetakan ke XG-17/XG-23/XG-27 sepanjang terkait migration evidence.
 - `docs/ops/pre-migration-program-r2-2026-12.md` — WS-00 sebagai governance precondition dan WS-04 sebagai rehearsal-at-scale final gate.
 - `docs/ops/em6-streaming-redesign-2026-12.md` — kebutuhan rehearsal skala produksi yang menjadi alasan copy nyata diperlukan.
 - `docs/ops/exact-money-production-migration-runbook.md` — invariant migration, signing boundary, larangan plaintext copy, dan constraint short-root Windows/probe `<240` karakter yang diwarisi dokumen ini.

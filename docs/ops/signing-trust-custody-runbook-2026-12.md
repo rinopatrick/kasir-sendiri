@@ -1968,7 +1968,89 @@ Machine-readable binding exact. `mutation` berarti independent verifier mulai da
 | ND-37 | `key-copy transition fixture provisional-blocked` |
 | ND-38..ND-40 | `replication-quorum zero/same-domain/corrupt-expired-recovered fixtures provisional-blocked` |
 
-Per-ND expansion rule: ND range dibaca inclusive ascending; setiap single ND mewarisi binding range dan harus mempunyai mutation identifier `ND-xx` pada harness final. Karena replication quorum dan key-copy transition byte fixtures belum published, ND-35, ND-37, ND-38, ND-39, ND-40 saat ini tetap `provisional-blocked`.
+Per-ND expansion rule: ND range dibaca inclusive ascending; setiap single ND mewarisi binding range dan harus mempunyai mutation identifier `ND-xx` pada harness final. Karena replication quorum dan key-copy transition byte fixtures belum published, ND-37 saat ini tetap `provisional-blocked`; ND-35/ND-38/ND-39/ND-40 memakai replication candidate vectors §5.2D.15 tetapi masih candidate, bukan oracle final.
+
+#### 5.2D.15 Candidate replication quorum byte vectors
+
+Construction recipe: parse each canonical quorum object; recompute state derivation from copy freshness/independence/count; compare object `quorumState` and expected failure class. These are candidate vectors under §5.2D.9, not self-certified oracle evidence.
+
+##### XG25-V-REPLICATION-RECOVERED
+
+Mutation/meaning exact: `available-two-fresh-independent`. Expected primary failure: `none` for RECOVERED, `XG25_REPLICATION_DEGRADED` for DEGRADED, otherwise `XG25_REPLICATION_QUORUM_FAIL`.
+
+```json
+{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","availabilityBoundary":"availability-valid","copies":[{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","copyId":"copy-a","copyState":"AVAILABLE","independenceClass":"offsite","independenceProofRef":{"byteSize":5,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","repairState":"not-required","replicaDomain":"offsite-a","verification":{"byteCount":17,"method":"full-hash","methodVersion":"1","nativeEvidenceRefs":[],"recomputedContentDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result":"pass","verifiedAtUtcMicros":1900}},{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","copyId":"copy-b","copyState":"AVAILABLE","independenceClass":"offsite","independenceProofRef":{"byteSize":5,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","repairState":"not-required","replicaDomain":"offsite-b","verification":{"byteCount":17,"method":"full-hash","methodVersion":"1","nativeEvidenceRefs":[],"recomputedContentDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result":"pass","verifiedAtUtcMicros":1900}}],"degradedSinceUtcMicros":null,"evaluatedAtUtcMicros":2000,"maxVerificationAgeMicros":1000,"policyRef":{"byteSize":5,"contentId":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},"quorumState":"AVAILABLE","repairRequiredByUtcMicros":null,"requiredIndependentCopies":2,"restoreWindowMinutes":null,"verifiedIndependentCopyCount":2,"writeOutcomeProofRef":{"byteSize":5,"contentId":"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","digest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","kind":"write-outcome","schemaRef":null},"writeQuorum":2}
+```
+
+```text
+canonicalSha256=335bce0aa9cafeae7ed7e1e3d3d4236b74e26a99d329f3837584a0f8885b5919
+canonicalBytesLength=2425
+```
+
+##### XG25-V-REPLICATION-DEGRADED
+
+Mutation/meaning exact: `one-fresh-independent-degraded`. Expected primary failure: `none` for RECOVERED, `XG25_REPLICATION_DEGRADED` for DEGRADED, otherwise `XG25_REPLICATION_QUORUM_FAIL`.
+
+```json
+{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","availabilityBoundary":"content-valid-degraded","copies":[{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","copyId":"copy-a","copyState":"AVAILABLE","independenceClass":"offsite","independenceProofRef":{"byteSize":5,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","repairState":"not-required","replicaDomain":"offsite-a","verification":{"byteCount":17,"method":"full-hash","methodVersion":"1","nativeEvidenceRefs":[],"recomputedContentDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result":"pass","verifiedAtUtcMicros":1900}}],"degradedSinceUtcMicros":1500,"evaluatedAtUtcMicros":2000,"maxVerificationAgeMicros":1000,"policyRef":{"byteSize":5,"contentId":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},"quorumState":"DEGRADED","repairRequiredByUtcMicros":3600001500,"requiredIndependentCopies":2,"restoreWindowMinutes":60,"verifiedIndependentCopyCount":1,"writeOutcomeProofRef":{"byteSize":5,"contentId":"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","digest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","kind":"write-outcome","schemaRef":null},"writeQuorum":2}
+```
+
+```text
+canonicalSha256=73fdfa641bc12966a692757afbbfbb8f981163bf92206b9f9a18664e5a2adc0c
+canonicalBytesLength=1637
+```
+
+##### XG25-V-REPLICATION-ZERO
+
+Mutation/meaning exact: `zero-verified-copies`. Expected primary failure: `none` for RECOVERED, `XG25_REPLICATION_DEGRADED` for DEGRADED, otherwise `XG25_REPLICATION_QUORUM_FAIL`.
+
+```json
+{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","availabilityBoundary":"unavailable","copies":[],"degradedSinceUtcMicros":null,"evaluatedAtUtcMicros":2000,"maxVerificationAgeMicros":1000,"policyRef":{"byteSize":5,"contentId":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},"quorumState":"UNAVAILABLE","repairRequiredByUtcMicros":null,"requiredIndependentCopies":2,"restoreWindowMinutes":null,"verifiedIndependentCopyCount":0,"writeOutcomeProofRef":{"byteSize":5,"contentId":"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","digest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","kind":"write-outcome","schemaRef":null},"writeQuorum":2}
+```
+
+```text
+canonicalSha256=d4b9b538cbd31c88e9e9afc1a12f37498cee5766ba31d092ed985ad051829071
+canonicalBytesLength=831
+```
+
+##### XG25-V-REPLICATION-SAME-DOMAIN
+
+Mutation/meaning exact: `same-volume-not-independent`. Expected primary failure: `none` for RECOVERED, `XG25_REPLICATION_DEGRADED` for DEGRADED, otherwise `XG25_REPLICATION_QUORUM_FAIL`.
+
+```json
+{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","availabilityBoundary":"unavailable","copies":[{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","copyId":"copy-a","copyState":"AVAILABLE","independenceClass":"same-volume","independenceProofRef":{"byteSize":5,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","repairState":"not-required","replicaDomain":"same-volume","verification":{"byteCount":17,"method":"full-hash","methodVersion":"1","nativeEvidenceRefs":[],"recomputedContentDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result":"pass","verifiedAtUtcMicros":1900}},{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","copyId":"copy-b","copyState":"AVAILABLE","independenceClass":"same-volume","independenceProofRef":{"byteSize":5,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","repairState":"not-required","replicaDomain":"same-volume","verification":{"byteCount":17,"method":"full-hash","methodVersion":"1","nativeEvidenceRefs":[],"recomputedContentDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result":"pass","verifiedAtUtcMicros":1900}}],"degradedSinceUtcMicros":null,"evaluatedAtUtcMicros":2000,"maxVerificationAgeMicros":1000,"policyRef":{"byteSize":5,"contentId":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},"quorumState":"UNAVAILABLE","repairRequiredByUtcMicros":null,"requiredIndependentCopies":2,"restoreWindowMinutes":null,"verifiedIndependentCopyCount":0,"writeOutcomeProofRef":{"byteSize":5,"contentId":"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","digest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","kind":"write-outcome","schemaRef":null},"writeQuorum":2}
+```
+
+```text
+canonicalSha256=3c2c67e684bab5db0dd17ba51505369005df45a0e6bc1eb16e9fac1f9cd66eab
+canonicalBytesLength=2432
+```
+
+##### XG25-V-REPLICATION-STALE
+
+Mutation/meaning exact: `verification-stale`. Expected primary failure: `none` for RECOVERED, `XG25_REPLICATION_DEGRADED` for DEGRADED, otherwise `XG25_REPLICATION_QUORUM_FAIL`.
+
+```json
+{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","availabilityBoundary":"unavailable","copies":[{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","copyId":"copy-a","copyState":"AVAILABLE","independenceClass":"offsite","independenceProofRef":{"byteSize":5,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","repairState":"not-required","replicaDomain":"offsite-a","verification":{"byteCount":17,"method":"full-hash","methodVersion":"1","nativeEvidenceRefs":[],"recomputedContentDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result":"pass","verifiedAtUtcMicros":100}},{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","copyId":"copy-b","copyState":"AVAILABLE","independenceClass":"offsite","independenceProofRef":{"byteSize":5,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","repairState":"not-required","replicaDomain":"offsite-b","verification":{"byteCount":17,"method":"full-hash","methodVersion":"1","nativeEvidenceRefs":[],"recomputedContentDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result":"pass","verifiedAtUtcMicros":100}}],"degradedSinceUtcMicros":null,"evaluatedAtUtcMicros":2000,"maxVerificationAgeMicros":1000,"policyRef":{"byteSize":5,"contentId":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},"quorumState":"UNAVAILABLE","repairRequiredByUtcMicros":null,"requiredIndependentCopies":2,"restoreWindowMinutes":null,"verifiedIndependentCopyCount":0,"writeOutcomeProofRef":{"byteSize":5,"contentId":"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","digest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","kind":"write-outcome","schemaRef":null},"writeQuorum":2}
+```
+
+```text
+canonicalSha256=831d8aa0a49c390a7ee7565b0787fee8fe6c2e47563a550d78939e4ac8c4d2b2
+canonicalBytesLength=2418
+```
+
+##### XG25-V-REPLICATION-REPAIR-EXPIRED
+
+Mutation/meaning exact: `repair-window-expired`. Expected primary failure: `none` for RECOVERED, `XG25_REPLICATION_DEGRADED` for DEGRADED, otherwise `XG25_REPLICATION_QUORUM_FAIL`.
+
+```json
+{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","availabilityBoundary":"content-valid-degraded","copies":[{"artifactContentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","copyId":"copy-a","copyState":"AVAILABLE","independenceClass":"offsite","independenceProofRef":{"byteSize":5,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","kind":"independence-proof","schemaRef":null},"lastWriteOutcomeDigest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","repairState":"not-required","replicaDomain":"offsite-a","verification":{"byteCount":17,"method":"full-hash","methodVersion":"1","nativeEvidenceRefs":[],"recomputedContentDigest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","result":"pass","verifiedAtUtcMicros":1900}}],"degradedSinceUtcMicros":100,"evaluatedAtUtcMicros":2000,"maxVerificationAgeMicros":1000,"policyRef":{"byteSize":5,"contentId":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"},"quorumState":"DEGRADED","repairRequiredByUtcMicros":60000100,"requiredIndependentCopies":2,"restoreWindowMinutes":1,"verifiedIndependentCopyCount":1,"writeOutcomeProofRef":{"byteSize":5,"contentId":"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","digest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","kind":"write-outcome","schemaRef":null},"writeQuorum":2}
+```
+
+```text
+canonicalSha256=a06d4b43cfea180b8eaef2d41f16b34e79cf833aa9d98283cf660cb191a3b68b
+canonicalBytesLength=1633
+```
 
 
 ### 5.3 Domain separation signature

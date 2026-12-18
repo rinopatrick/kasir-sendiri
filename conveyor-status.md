@@ -205,3 +205,9 @@ Playbook T3 mengharuskan satu watcher per lane. Watcher global awal (`agent_id=1
 | test-coverage | `a33e8d37` |
 
 Pada saat watcher dipasang, 11 lane masih aktif (`running`/`starting`), belum ada commit lane di atas base masing-masing, dan tidak ada perubahan freeze-surface. Merge tetap menunggu terminal evidence plus review diff/docs-only/verify.
+
+## Iteration — 2026-12-18T04:49Z — ws01 operational retry
+
+Lane `x/plan-ws01-streaming-contract` terminal `failed` pada run ordinal 1 dengan error exact “The model ended its turn without a response. Send a message to continue.” Evidence watcher `27a25e7b`: branch tetap di base `19e701389505431dac3f1c26b406c074feaa3093`, worktree bersih, diff kosong total, tidak ada artifact, tidak ada verify lane. Ini failure operasional/no-op, bukan keputusan substantif owner.
+
+Recovery: pesan retry dikirim ke thread yang sama; run ordinal 2 `run:thread:mcp%3A34d4ba9d-6980-4068-90d3-8ac8faa0146b:ordinal:2` dimulai. Steering menegaskan deliverable wajib commit ke branch, scope hanya `docs/ops/ws01-scale-cost-fix-design-2026-12.md` + `docs/reviews/ws01-streaming-contract-r1-2026-12.md`, freeze implementation tetap, dan `npm run verify`/exact failure wajib. Watcher pengganti per-lane dipasang sesuai playbook.

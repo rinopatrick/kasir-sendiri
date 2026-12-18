@@ -73,7 +73,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "normalizationState": "contract-exact-candidate",
       "blockingDependencies": [],
       "stateEvidenceRefs": [
-        "ws01 round-4 contract integrated at pin: effectiveQtyUnits effective exact quantity, three-state quantity model quantity_exact_existing/quantity_legacy_convertible/missing-unconvertible, exact-existing precedence terminal invalid movement_already_exact, null-exact defined as unit_cost_minor IS NULL",
+        "ws01 round-4 contract integrated at pin: effectiveQtyUnits effective exact quantity, three-state quantity model quantity_exact_existing/quantity_legacy_convertible/quantity_missing_or_unconvertible, exact-existing precedence terminal invalid movement_already_exact, null-exact defined as unit_cost_minor IS NULL",
         "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md verdict READY-INTEGRATE integrated at pin",
         "integration is contract-level only; not implementation readiness"
       ]
@@ -109,11 +109,13 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "normalizationState": "deferred-out-of-scope",
       "blockingDependencies": [
         "artifact-cas remediation R2 independent review integrated at pin with verdict NEEDS-CHANGES (7 blockers)",
-        "artifact-cas correction round-3 completed on branch but re-review open and nothing integrated at pin",
+        "artifact-cas correction round-3 completed on branch and its round-3 independent review INTEGRATED at pin with verdict NEEDS-CHANGES; keeper ledger at pin records round-4 correction dispatched (pin parent dd5729f7e544a578b6fe7cabed229874ef64ada1)",
+        "artifact-cas correction round-4 completed post-pin on branch x/plan-artifact-cas-remediation-r2 at 00a59e4 with re-review in flight; nothing round-4 integrated at pin",
         "retention/dependency-order registry gate R4-REG-RETENTION-DEPENDENCY-ORDER-GATE unresolved"
       ],
       "stateEvidenceRefs": [
-        "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md pinned digest-exact"
+        "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md pinned digest-exact",
+        "docs/reviews/artifact-cas-round3-independent-review-2026-12.md pinned digest-exact in moving-lane-integrated-review-evidence"
       ]
     },
     {
@@ -642,29 +644,14 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       ],
       "documents": [
         {
-          "path": "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md",
-          "blobSha256": "c03d63da4a15d67b8dae583ef38a4e7eaae5f1a4f736fa36dd85b928ea389362",
-          "role": "ws01 round-4 independent review READY-INTEGRATE; contract semantics integrated"
-        },
-        {
-          "path": "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
-          "blobSha256": "ecf90badd6f9fb54ad1347746d7aa9c05486e3a54bed579318ee131515e75bf1",
-          "role": "ws04 remediation R2 review NEEDS-CHANGES 7 blockers; rejects transitional dataClass literals"
-        },
-        {
-          "path": "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
-          "blobSha256": "8b415ef6e5aa9740f5dd88dde8e071cad273b0623c5e775cfbcacd0103ef76c3",
-          "role": "ws04 remediation R3 review NEEDS-CHANGES 4 blockers R3-01..04"
-        },
-        {
           "path": "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md",
           "blobSha256": "bdc93c69c17eeea1a1d3e315c1fafaea53dfd49fae5db1adb971f504fe5272ae",
           "role": "artifact-CAS R2 review NEEDS-CHANGES 7 blockers incl cross-lane naming conflicts"
         },
         {
-          "path": "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
-          "blobSha256": "733794dc97f3246c1795b4069c49fc73c05cf3b5ab43c8685d02af2626624a02",
-          "role": "trust-custody R3 review NEEDS-CHANGES 8 blockers R3-B01..B08"
+          "path": "docs/reviews/artifact-cas-round3-independent-review-2026-12.md",
+          "blobSha256": "4966036d2062eaf92ef7966b76938e7ffb3bf6034f8a71864657bf7fbed0018c",
+          "role": "artifact-CAS round-3 independent review NEEDS-CHANGES integrated at pin (git blob 367c0011e75e7b9735eb9c5e21120b313ebdfd71); round-4 correction dispatched at pin"
         },
         {
           "path": "docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md",
@@ -677,9 +664,29 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
           "role": "owner round-2 review NEEDS-CHANGES blockers R2-B-01..04"
         },
         {
+          "path": "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
+          "blobSha256": "733794dc97f3246c1795b4069c49fc73c05cf3b5ab43c8685d02af2626624a02",
+          "role": "trust-custody R3 review NEEDS-CHANGES 8 blockers R3-B01..B08"
+        },
+        {
+          "path": "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md",
+          "blobSha256": "c03d63da4a15d67b8dae583ef38a4e7eaae5f1a4f736fa36dd85b928ea389362",
+          "role": "ws01 round-4 independent review READY-INTEGRATE; contract semantics integrated"
+        },
+        {
           "path": "docs/reviews/ws03-r5-independent-review-2026-12.md",
           "blobSha256": "f762c29add20905cf2bb2283406e088361be92f2dd706ce06361f371cf989bda",
           "role": "registry R5 independent review NEEDS-CHANGES blockers R5-01..04; this candidate correction input"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
+          "blobSha256": "ecf90badd6f9fb54ad1347746d7aa9c05486e3a54bed579318ee131515e75bf1",
+          "role": "ws04 remediation R2 review NEEDS-CHANGES 7 blockers; rejects transitional dataClass literals"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
+          "blobSha256": "8b415ef6e5aa9740f5dd88dde8e071cad273b0623c5e775cfbcacd0103ef76c3",
+          "role": "ws04 remediation R3 review NEEDS-CHANGES 4 blockers R3-01..04"
         }
       ],
       "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored"

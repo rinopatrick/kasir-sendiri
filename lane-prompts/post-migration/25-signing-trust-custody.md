@@ -179,7 +179,7 @@ Lane selesai hanya bila semua benar untuk scope yang dibuka Patrick:
 - domain-separated signer/verifier aman terhadap wrong-domain/wrong-payload/key-substitution fixtures;
 - relocation/backup/destruction evidence binding terbukti pada fixture artifacts;
 - verification report tidak dapat memberi `pass` saat critical check fail, signature final absent/stripped, chain head stale, replication quorum production degraded/unavailable, atau secret scan not-run/incomplete;
-- negative drills ND-01..ND-40 applicable ada dan pass sebagai expected failures, termasuk executable multi-defect oracle vectors §5.2D.8;
+- negative drills ND-01..ND-40 applicable ada dan pass sebagai expected failures, tetapi hanya setelah independent recompute vector byte-exact admissible menurut §5.2D.9; implementation tidak boleh self-certify oracle;
 - tidak ada private key/secret material pada repo, artifacts, logs, errors, tests, transcripts, atau evidence reports;
 - docs yang diubah hanya implemented truth dan disetujui scope;
 - `npm run verify` PASS;

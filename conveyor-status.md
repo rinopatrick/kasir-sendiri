@@ -658,3 +658,13 @@ Ini tetap **hanya backup branch**, bukan merge ke `main`. Merge-main tetap NOT-S
 **R4 round-5 committed** di `2740b7a9e9a8d445e7d5df1993bea95955b8bbd8` pada branch baru `x/plan-ws03-reconciliation-r5` (4 file, 739+/105-, scope exact, diffcheck clean). Lane sempat failed karena error model setelah commit; di-nudge untuk menyelesaikan final report in-thread; watcher `3bebb461`. Registry tetap non-authoritative sampai independent review round-5.
 
 Freeze implementation tetap 0 pada semua lane. Owner gates tetap undecided; tidak ada production GO. Remote backup masih di `368e462`; fast-forward berikutnya menunggu incremental scan batch ini.
+
+---
+
+## 2026-12-18T15:28:00Z — owner R1 review terintegrasi; R4 round-5 review dibuka
+
+Owner-surface R1 independent review (`bff0645`, NEEDS-CHANGES, 9 blocker) terintegrasi sebagai evidence pada HEAD `9efc66f`. Post-merge verify PASS 1941/1941 (76s, VERIFY_RC=0).
+
+R4 round-5 (`2740b7a`) terminal bersih dengan final report lengkap: verifikasi narrow lane PASS (JSON currency valid, 49/49 digest byte-exact vs pin, scope 4 file exact, diffcheck zero); closure map enam blocker — 2 contract-exact-candidate, sisanya conditional-deferred/fail-closed-downgrade tanpa fake-normalize. Independent review round-5 dibuka: thread `mcp:03634b3e-2cc2-4185-b6b3-89e8c3b6617a`, branch `x/review-r4-round5-independent`, watcher `8184a332`. Reviewer diinstruksikan khusus menguji self-exemption loophole, pin-vs-currency separation, conditional-deferred fail-closed readability, XG-22 proofPhase semantics, dan rekonsiliasi terhadap WS-01 round-4 yang kini sudah terintegrasi.
+
+Lane aktif saat ini (semua SWE-2.1 Max): trust R3 review, WS-04 R3 review, R4 round-5 review, CAS round-3 correction, owner round-2 correction. Lima watcher read-only terpasang.

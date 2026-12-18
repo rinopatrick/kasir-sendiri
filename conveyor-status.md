@@ -545,3 +545,18 @@ Verification nuance:
 - karena merge docs-only, failure dinilai flake resource/timing, tetapi **fresh full verify tetap wajib PASS sebelum push/merge final**.
 
 Correction round-5 registry sudah dibuka: thread `mcp:9e5bd5c8-3531-479f-8406-8ce71573f670`, branch `x/plan-ws03-reconciliation-r5`, watcher `da1eabc6`. R5 wajib memperbaiki atau honestly defer/fail-close enam blocker tanpa fake-normalize upstream trust/CAS/WS-04 yang masih moving.
+
+---
+
+## 2026-12-18T14:07:34Z — WS-04 remediation R2 selesai; independent review dibuka sebelum integrasi
+
+Lane `x/plan-ws04-rehearsal-remediation-r2` terminal commit `15e0383be68f8a6f798c1481e2cd73cf160f7059`, parent `5b72bc8`. Scope exact tiga file yang diizinkan; freeze implementation 0; lane diffcheck bersih menurut watcher. Klaim lane: B1–B7/B9 closed-contract, B8 blocked-upstream, B10 closed-contract tetapi WS-04 tetap **NOT_DISPATCHABLE** dan bukan production GO.
+
+Karena perubahan besar dan langsung memengaruhi R4 taxonomy/artifact registry, correction ini **belum diintegrasikan**. Independent git-aware review dibuka:
+
+- thread `mcp:f12def37-f596-4bed-8096-78608a07c9f8`
+- branch `x/review-ws04-remediation-r2-independent`
+- output `docs/reviews/ws04-remediation-r2-independent-review-2026-12.md`
+- watcher `pending`
+
+Watcher menyebut owner gate; parent menilai itu bukan owner decision baru. Integrasi adalah conveyor correctness decision, sedangkan owner gates/production copy/mode/threshold tetap undecided.

@@ -1,8 +1,8 @@
 # Contract review R1 — EM7–EM10 production-scale redesign
 
-Tanggal: 2026-12  
-Status: **docs-only contract review; implementation freeze tetap tertutup; bukan owner approval; bukan production GO**  
-Baseline review: commit `19e701389505431dac3f1c26b406c074feaa3093` plus artifact lane ini yang belum menjadi baseline upstream  
+Tanggal: 2026-12
+Status: **docs-only contract review; implementation freeze tetap tertutup; bukan owner approval; bukan production GO**
+Baseline review: commit `19e701389505431dac3f1c26b406c074feaa3093` plus artifact lane ini yang belum menjadi baseline upstream
 Object review:
 - `docs/ops/em7plus-scale-redesign-2026-12.md` (“desain EM7+”)
 - `lane-prompts/post-migration/23-em7plus-scale-redesign.md` (“lane 23”)

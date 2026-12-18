@@ -1,10 +1,10 @@
 # Redesain scale contract EM7–EM10 setelah EM6 streaming
 
-Tanggal: 2026-12  
-Status: **contract evaluation/redesign docs-only; bukan implementation-ready; implementation freeze tetap tertutup; bukan production GO**  
-Baseline evaluasi: commit `19e701389505431dac3f1c26b406c074feaa3093`  
-Lane dispatch contract: `lane-prompts/post-migration/23-em7plus-scale-redesign.md`  
-Contract review pendamping: `docs/reviews/em7plus-scale-contract-r1-2026-12.md`  
+Tanggal: 2026-12
+Status: **contract evaluation/redesign docs-only; bukan implementation-ready; implementation freeze tetap tertutup; bukan production GO**
+Baseline evaluasi: commit `19e701389505431dac3f1c26b406c074feaa3093`
+Lane dispatch contract: `lane-prompts/post-migration/23-em7plus-scale-redesign.md`
+Contract review pendamping: `docs/reviews/em7plus-scale-contract-r1-2026-12.md`
 Cross-design authority: `docs/reviews/ws03-cross-design-reconciliation-2026-12.md`
 
 Dokumen ini hanya mengevaluasi dan merancang kontrak. Ia tidak mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`; tidak membuka freeze implementation; tidak memutuskan owner gate; tidak menyatakan desain siap implementasi sebelum owner ratification; dan tidak menyatakan production migration boleh GO.

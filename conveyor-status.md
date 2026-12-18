@@ -690,3 +690,11 @@ Independent re-review round-2 dibuka: thread `mcp:f51603e0-7741-4c76-8420-f1b927
 Artifact CAS correction round-3 terminal di `500927a4ad20a4c8d53d4affe92a2041f3d47aac` (kontinuasi valid atas `5052a77`, 3 file exact, diffcheck clean diverifikasi watcher). Coverage delapan required correction steps terlihat di blob: rekonsiliasi registry R5/non-authoritative + invalidation effect + row-partition/cost-proof/control-export disposition (contract lines 121-144), machine-readable dependency/STOP artifact + fixture output (:1021-1053), closure map konservatif tiga label (review lines 155-176).
 
 Independent re-review round-3 dibuka: thread `mcp:ccbfd660-280f-4820-ac01-90b3ff0e7982`, branch `x/review-artifact-cas-round3-independent`, watcher aktif. Correction **belum diintegrasikan** — menunggu verdict.
+
+---
+
+## 2026-12-18T16:06:07Z — trust R3 review terintegrasi; correction round-4 berjalan
+
+Trust custody R3 independent review (`d99f2cf`) terintegrasi sebagai evidence pada HEAD `1a9be43`. Verdict **NEEDS-CHANGES**, 8 blocker R3-B01..B08: schema v2 tidak self-contained (undefined type storageClass/ordering arrays/budget ambigu), key-copy lifecycle prose-oracle, witness/attestation binding tidak machine-verifiable, incarnation/chain-head tidak terikat lineage, secret-scan coverage tidak dapat dikonstruksi, replication quorum tidak freshness-safe + copy proof replayable, failure oracle kontradiktif/multi-defect vectors non-executable, registry v1 vs amendment v2 tanpa disposition exact. Klaim lane R2-B01..B09 dinilai **overclaim**; hanya R2-B10 exact/honest blocked. Golden vector arithmetic recompute cocok. Post-merge verify PASS 1941/1941 (69.5s, VERIFY_RC=0).
+
+Correction round-4 dikirim ke lane trust `mcp:8ed5fa0b-028a-4a7f-b43d-5e545def99d6` mengikuti 8 langkah required correction order (schema v2 dulu, lalu evidence predicates, lineage/chain, scan+replication, failure oracle, upstream reconcile, regenerate vectors); watcher `b3233f04`. Remediation R3 **tidak diintegrasikan**.

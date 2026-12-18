@@ -252,7 +252,65 @@ python whitespace/secret scan atas tiga file target:
 
 Interpretasi verify untuk lane docs-only: PASS pada run pertama berarti baseline typecheck/static/tests sempat hijau pada executable surface yang sama. FAIL pada fresh run kedua berarti lane tidak boleh melaporkan verify final sebagai hijau. Tidak ada satupun hasil ini yang menjadi bukti implementation contract, custody production, rehearsal evidence, atau production readiness/GO.
 
-## 10. Kesimpulan R1
+## 10. Post-merge remediation R1.1 — contract defects corrected
+
+Setelah commit lane awal `a7737dc67a8b8b8649828006afb5e3b1bd6c33db` diintegrasikan, independent review yang lebih ketat menemukan substantive contract defects. Remediation docs-only ini mengoreksi tiga file yang sama tanpa mengubah implementation surface.
+
+### 10.1 Koreksi schema implementation-exact
+
+Runbook sekarang mempunyai §5.2A sebagai schema contract normatif v1, bukan hanya requirement tables:
+
+- type notation exact untuk required vs nullable vs optional-absent, bounded strings, arrays, integer/time/digest/base64, closed objects, duplicate logical identity, dan enum byte-exact;
+- nested object shapes untuk `issuer`, `ownerDecisionRefs`, `externallyCapturedFingerprint`, `policyRefs`, `participants`, `subject`, `procedure`, `executionContext`, `artifacts`, `deviations`, `secretScan`, `witness`, `artifactObject`, `custodyEndpoint`/`fromCustody`/`toCustody`, `verification`, `nativeEvidenceRefs`, `trustedFingerprintSource`, `checks`, `signature`, `custodyCopies`, dan `keyEpochEntry`;
+- root object shapes exact untuk catalog, transcript, artifact custody event, dan verification report;
+- signature object exact (`algorithm`, domain-label payload encoding, fingerprint/key epoch, canonical payload hash, strict base64 signature);
+- severity/result/outcome enums exact. Report machine outcome tetap hanya `pass`/`fail-closed`/`quarantined`; `pass-with-gaps` tetap invalid;
+- failure-code closed registry `XG25_*` plus additive versioning rule dan deterministic ordering berdasarkan first occurrence dalam `checks[]`;
+- root digest input bytes exact: strip hanya root digest property dan root `signature`, tanpa recursive stripping;
+- `previousCatalogDigest`/`previousTranscriptDigest`/`previousEventDigest` sebagai exact-copy digest sequence sebelumnya yang direcompute verifier;
+- `previousEpochDigest` canonical input bytes exact: domain-separated SHA-256 atas canonical bytes `keyEpochEntry` historical lengkap sebagaimana pertama kali dipublikasikan, bukan hash fingerprint dan bukan entry yang diedit ulang;
+- artifact custody chain head exact memakai domain-separated genesis/link labels dan `raw32` byte decoding;
+- action endpoint matrix exact untuk `create`, `verify`, `relocate`, `backup`, `restore-verify`, `approve-destruction`, `destroy`, `quarantine`.
+
+Action enum v1 sengaja ditutup ke delapan action tersebut. `seal` adalah signing/boundary ceremony concern, bukan custody movement; loss/incident/closure direpresentasikan lewat `quarantine` plus incident transcript/report/owner evidence, bukan artifact-action tambahan. Ini menghilangkan dialect lama `transfer/replicate/access/seal/loss/incident/closure` yang dapat diimplementasikan berbeda.
+
+### 10.2 Koreksi private-key-copy representation
+
+Ambiguity private-key-copy sekarang diputuskan secara canonical: private-key copies **dikecualikan** dari `artifact-custody-event.v1`. Copy tidak memiliki `contentDigest`/`byteSize`; public fingerprint tidak pernah boleh menjadi fake content digest. Movement/backup/destruction copy hanya direpresentasikan melalui transcript `subject.kind:"signing-key"` plus `copyLabel` dan `keyEpochEntry.custodyCopies[]` catalog dengan `lastCustodyTranscriptDigest`.
+
+Konsekuensi sudah dipropagasikan: transcript `artifacts[]` tidak boleh memuat key copy; destruction ceremony membedakan content-bearing artifact event dari key-copy transcript/catalog evidence; lane prompt mewajibkan validator menolak artifact-event key-copy/private-key hash/fingerprint-as-content-digest; ND-18/ND-22 diperjelas; larangan retention kini melarang hash atau encrypted blob private key tanpa loophole “diperlukan”.
+
+### 10.3 Koreksi dependency WS-03/R4/artifact registry
+
+Runbook dan lane prompt tidak lagi memperlakukan WS-03 R3 sequencing/artifact registry/XG closure sebagai settled. `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` dicatat sebagai required dependency warning, bukan amendment authority. Downstream boundary/copy/federated adapters yang kelak dibangun Lane 25 hanyalah contract fixture/provisional sampai pending R4 amendment dan artifact-registry contract owner-approved menyelesaikan schema identity, artifact roles, sequencing, dan closure matrix. STOP condition prompt kini explicit bila lane diminta mengklaim integration tanpa contract itu.
+
+### 10.4 Verification remediation
+
+Riwayat verify lane awal di §9 tetap dipertahankan exact: satu run pass 1941/1941 dan satu fresh run fail 1934/1939 dengan allocator/resource evidence. Fakta post-merge baru dari parent integration: `npm run verify` pada integration merge `c3d0438` dilaporkan parent dispatcher PASS 1941/1941. Karena executable surface yang diintegrasikan sama, environmental-flake concern pada baseline integration dianggap satisfied oleh evidence parent tersebut; lane ini tetap tidak memakai fakta itu untuk menghapus riwayat failure lokal awal.
+
+Fresh lane verify setelah remediation docs-only ini dijalankan ulang pada worktree yang sama:
+
+```text
+npm run verify
+typecheck: PASS / exit 0
+check:exact-money-static: PASS / exit 0, dengan baselined debt warnings existing
+npm test: tests 1941; pass 1941; fail 0; cancelled 0; skipped 0; todo 0; duration_ms 52917.0868
+overall: PASS / exit 0
+```
+
+PASS ini hanya memverifikasi executable baseline repo saat ini. Ia bukan bukti schema Lane 25 sudah diimplementasikan, bukan owner approval, bukan rehearsal/production evidence, dan bukan production GO.
+
+### 10.5 Residual gaps setelah remediation
+
+1. §5.2A adalah normative schema notation dalam dokumen, belum executable JSON Schema/golden vectors; implementasi Lane 25 tetap harus membuktikan dua-path byte compatibility lewat vectors.
+2. Artifact family/kind upstream tetap menunggu WS-03/R4 artifact registry; shape v1 exact, tetapi production acceptance registry belum ada.
+3. Boundary/copy integration belum settled dan tidak boleh diklaim production integration.
+4. Tidak ada implementation code, golden vectors, independent verifier, negative-drill harness, atau fixture evidence nyata pada lane docs-only ini.
+5. Owner gates/policies tetap terbuka: D3 custody, witness mode production, XG-15/XG-16/XG-17/XG-28, copy count, retention, encryption, destruction method, artifact root, dan incident disposition.
+6. Physical custody, host/binary integrity, dan witness truth tetap residual operational trust boundary.
+7. Outcome aggregation semantic detail untuk setiap consumer check masih harus diuji dalam implementation Lane 25; contract hanya mengunci enum, failure registry, dan larangan downgrade/pass-with-gaps.
+
+## 11. Kesimpulan R1
 
 Paket ini memberi kontrak operational/machine-checkable yang cukup untuk direview owner dan dipakai sebagai dasar implementation lane XG-25. Ia sengaja konservatif: fingerprint external tetap root operational, catalog/transcript/ledger hanya evidence, artifact native contracts tidak digandakan, dan owner policy tidak diputuskan agent.
 

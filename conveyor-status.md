@@ -267,3 +267,9 @@ Freeze implementation tetap `0`; tidak ada push; tidak ada owner gate yang diput
 ADV-12 tetap terbuka: cost-reconstruction proof first-class untuk interface WS-01→WS-03 bukan gate yang diklaim tertutup oleh kontrak ini. R4 artifact registry/amendment tetap harus menyelesaikannya sebelum implementation/rehearsal/production.
 
 Koreksi kualitas tambahan: EM7+ diminta post-merge whitespace cleanup karena watcher menemukan trailing whitespace pada dua file yang sudah terintegrasi. Itu nit artifact, bukan perubahan substansi/owner decision.
+
+## Iteration — 2026-12-18T06:30Z — partition registry spec integrated as blocked candidate
+
+`x/plan-partition-registry-executable-spec` tip `1d32881` diintegrasikan pada merge `a3bce19`. Independent re-review verdict READY-INTEGRATE sebagai **docs-only conditional/blocked candidate**, bukan executable clearance. Koreksi lane menambahkan overlay normatif §1A yang membuat ADV-01/ADV-04/ADV-08/ADV-16/ADV-19, resolver vocabulary conflict, temporal wire dictionary, typed-boundary mapping, archive-only complement algebra, dan baseline digest formula menjadi hard dependency/STOP atau exact contract tambahan. Post-merge `npm run verify` **PASS 1941/1941**.
+
+Catatan integrasi: lane prompt 27 memiliki nit non-blocking—workstream AST enumeration belum menyebut `BOUNDARY_TIME` yang ditambahkan spec §1A. Karena lane 27 hard-STOP sampai adversarial audit/R4 artifact registry/owner gates tersedia, nit ini tidak menghalangi merge dokumentasi, tetapi wajib diperbaiki sebelum dispatch implementation apa pun. Spec tetap bukan semantic authority kedua dan defer ke R4 cross-design artifact registry.

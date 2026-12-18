@@ -2239,6 +2239,65 @@ canonicalSha256=2c4fdf4bd2cd4447345f1096376ec242e53e926650b6e5644f3103a26efc7896
 canonicalBytesLength=456
 ```
 
+#### 5.2D.17 Full mutation byte packages
+
+Setiap package memuat full mutated canonical target object, evaluation time exact, target path exact, dan expected primary failure. Independent verifier parse base vector, membandingkan mutation diff, canonicalize mutated target, dan recompute digest.
+
+##### XG25-V-FULLMUT-OWNERDECISIONWITNESSATTESTATION-ENVIRONMENT
+
+```json
+{"baseVectorId":"XG25-V-OWNER-ATT-001","canonicalMutatedTarget":{"attestationArtifactKind":"electronic-signoff-object","attestationDigest":"e51a459387a40a0e9937c49c4259da985194dfba33cb1945735e9fc3ffac612f","attestationId":"att-001","attestationMethod":"electronic-signoff","attestedAtUtcMicros":1767225601000000,"branchSequence":1,"chosenOptionDigestSha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","closureExtractDigestSha256":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","decisionDocumentDigestSha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","decisionRef":"XG-25/D3/owner","environment":"production","incarnationId":"inc-001","installationId":"install-001","machineScopeExtractionDigestSha256":"206f7899435f15aa3a7b243583a87be980bdc054102cc491be6d0fc410e3d2b4","notAfterUtcMicros":null,"notBeforeUtcMicros":1767225600000000,"physicalAttestationTranscriptDigest":null,"ratifiedAtUtcMicros":1767225600000000,"ratifierName":"Patrick","schemaVersion":"kasir-sendiri.owner-decision-witness-attestation.v1","witnessIdentityAssertionDigest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","witnessLabel":"Witness A"},"evaluationTimeUtcMicros":1767225604000000,"expectedFailureCode":"XG25_OWNER_DECISION_REPLAYED","targetObject":"ownerDecisionWitnessAttestation.environment"}
+```
+
+```text
+canonicalSha256=48176a081ff79f360e9d530703a846fe3ef79833bc52d8a268d4072934712a72
+canonicalBytesLength=1363
+```
+
+##### XG25-V-FULLMUT-OWNERDECISIONWITNESSATTESTATION-CLOSUREEXTRACTDIGESTSHA256
+
+```json
+{"baseVectorId":"XG25-V-OWNER-ATT-001","canonicalMutatedTarget":{"attestationArtifactKind":"electronic-signoff-object","attestationDigest":"e51a459387a40a0e9937c49c4259da985194dfba33cb1945735e9fc3ffac612f","attestationId":"att-001","attestationMethod":"electronic-signoff","attestedAtUtcMicros":1767225601000000,"branchSequence":1,"chosenOptionDigestSha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","closureExtractDigestSha256":"9999999999999999999999999999999999999999999999999999999999999999","decisionDocumentDigestSha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","decisionRef":"XG-25/D3/owner","environment":"rehearsal","incarnationId":"inc-001","installationId":"install-001","machineScopeExtractionDigestSha256":"206f7899435f15aa3a7b243583a87be980bdc054102cc491be6d0fc410e3d2b4","notAfterUtcMicros":null,"notBeforeUtcMicros":1767225600000000,"physicalAttestationTranscriptDigest":null,"ratifiedAtUtcMicros":1767225600000000,"ratifierName":"Patrick","schemaVersion":"kasir-sendiri.owner-decision-witness-attestation.v1","witnessIdentityAssertionDigest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","witnessLabel":"Witness A"},"evaluationTimeUtcMicros":1767225604000000,"expectedFailureCode":"XG25_OWNER_DECISION_INVALID","targetObject":"ownerDecisionWitnessAttestation.closureExtractDigestSha256"}
+```
+
+```text
+canonicalSha256=a5fc37eb0c488f3d4148e2860412deaad0085cf2f8e037892ec8363c44205d29
+canonicalBytesLength=1376
+```
+
+##### XG25-V-FULLMUT-OWNERDECISIONWITNESSATTESTATION-NOTAFTERUTCMICROS
+
+```json
+{"baseVectorId":"XG25-V-OWNER-ATT-001","canonicalMutatedTarget":{"attestationArtifactKind":"electronic-signoff-object","attestationDigest":"e51a459387a40a0e9937c49c4259da985194dfba33cb1945735e9fc3ffac612f","attestationId":"att-001","attestationMethod":"electronic-signoff","attestedAtUtcMicros":1767225601000000,"branchSequence":1,"chosenOptionDigestSha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","closureExtractDigestSha256":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","decisionDocumentDigestSha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","decisionRef":"XG-25/D3/owner","environment":"rehearsal","incarnationId":"inc-001","installationId":"install-001","machineScopeExtractionDigestSha256":"206f7899435f15aa3a7b243583a87be980bdc054102cc491be6d0fc410e3d2b4","notAfterUtcMicros":1767225600000000,"notBeforeUtcMicros":1767225600000000,"physicalAttestationTranscriptDigest":null,"ratifiedAtUtcMicros":1767225600000000,"ratifierName":"Patrick","schemaVersion":"kasir-sendiri.owner-decision-witness-attestation.v1","witnessIdentityAssertionDigest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","witnessLabel":"Witness A"},"evaluationTimeUtcMicros":1767225604000000,"expectedFailureCode":"XG25_OWNER_DECISION_INVALID","targetObject":"ownerDecisionWitnessAttestation.notAfterUtcMicros"}
+```
+
+```text
+canonicalSha256=b4e48933ac83e05ea0b72b3ee15a79a86632c14feef4bf05428aa1d58cd960c8
+canonicalBytesLength=1379
+```
+
+##### XG25-V-FULLMUT-HISTORICALPREFIXPROOF-EXTERNALCHAINHEADDIGEST
+
+```json
+{"baseVectorId":"XG25-V-PREFIX-001","canonicalMutatedTarget":{"externalChainHeadDigest":"8888888888888888888888888888888888888888888888888888888888888888","fromSequence":2,"ledgerId":"artifact-custody/evidence/sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ledgerKind":"artifact-custody","proofDigest":"f820b4d98c42bffa83b6742691658cb17434bf7c6680378800040455ac5f4efe","rangeObjectRefs":[{"byteSize":11,"contentId":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","digest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}],"recomputedChainHeadDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","throughSequence":2},"evaluationTimeUtcMicros":1767225604000000,"expectedFailureCode":"XG25_CHAIN_HEAD_STALE","targetObject":"historicalPrefixProof.externalChainHeadDigest"}
+```
+
+```text
+canonicalSha256=fe41d45e57b066f2d0daeb23d58ea292d1e0b6dcf399551d1fdd8726c8547e76
+canonicalBytesLength=862
+```
+
+##### XG25-V-FULLMUT-SCANATTESTATION-SCAN-RESULT
+
+```json
+{"baseVectorId":"XG25-V-SCAN-TOPOLOGY-001","canonicalMutatedTarget":{"attestationDigest":"9c146879b506f23578cabd97fade868a71216a97ef874b07f1dbbb8440a9d138","attestationId":"scan-topology-001","attestedAtUtcMicros":1767225603000000,"consumerIntakeRef":null,"scan":{"canaryNegativeDrillRef":{"byteSize":5,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","kind":"negative-drill","schemaRef":null},"coverageClosureDigest":"d4f7d40b36109829da455f5b21ae2893161e82626184e1ad82008984112eea7e","negativeControlRef":{"byteSize":5,"contentId":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","digest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","kind":"negative-control","schemaRef":null},"positiveControlRef":{"byteSize":5,"contentId":"sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","kind":"positive-control","schemaRef":null},"result":"not-run","ruleSetRef":{"byteSize":5,"contentId":"sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","digest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","kind":"scanner-ruleset","schemaRef":null},"scannedAtUtcMicros":1767225602000000,"scannedRefs":[{"byteSize":17,"contentId":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},{"byteSize":9,"contentId":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},{"byteSize":11,"contentId":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","digest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}],"scanner":"xg25-fixture-scanner","scannerImplementationRef":{"byteSize":5,"contentId":"sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","digest":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","kind":"scanner-implementation","schemaRef":null},"scannerVersion":"0"},"schemaVersion":"kasir-sendiri.scan-attestation.v1","subjectKind":"scan-attestation","subjectRef":{"byteSize":42,"contentId":"sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","digest":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}},"evaluationTimeUtcMicros":1767225604000000,"expectedFailureCode":"XG25_SECRET_SCAN_INCOMPLETE","targetObject":"scanAttestation.scan.result"}
+```
+
+```text
+canonicalSha256=69a75d8ca41ec832ba8d68fd92d3a7271c6e2e51876661187e60c2c2bd85779b
+canonicalBytesLength=2643
+```
+
 
 ### 5.3 Domain separation signature
 

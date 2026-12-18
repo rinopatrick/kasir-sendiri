@@ -457,7 +457,7 @@ Round-9 mengoreksi defect recompute baru: `signerIdentityAssertionDigest` sekara
 
 ### 12.10 Round-10 vector expansion checkpoint
 
-Round-10 menerbitkan candidate byte vectors tambahan: key-copy lifecycle create/open/close/backup, machine-scope extraction input, non-empty scan topology, owner mutation descriptors, dan serialized failure outputs. Editorial stale replication/ND text dikoreksi. Namun valid baseline bundle cross-linked non-placeholder belum selesai; owner/scan/lineage mutation packages masih descriptor-level; dan per-ND expansion belum byte-package per drill. Semua gap tersebut tetap fail-closed. Tidak ada implementation/production GO.
+Round-10 menerbitkan candidate byte vectors tambahan: key-copy lifecycle create/open/close/backup, machine-scope extraction input, non-empty scan topology, owner mutation descriptors, dan serialized failure outputs. Sebagian editorial stale replication/ND text dikoreksi; sisanya tetap fail-closed sampai independent review. Namun valid baseline bundle cross-linked non-placeholder belum selesai; owner/scan/lineage mutation packages masih descriptor-level; dan per-ND expansion belum byte-package per drill. Semua gap tersebut tetap fail-closed. Tidak ada implementation/production GO.
 
 ## 13. Kesimpulan R1
 

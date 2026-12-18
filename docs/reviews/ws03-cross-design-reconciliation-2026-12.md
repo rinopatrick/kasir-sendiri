@@ -39,6 +39,7 @@ Amendemen yang sudah dimasukkan pada lane ini:
 |---|---|---|---|
 | `E0` | instant UTC integer microseconds | Economic/business-effect cutoff. Row dengan canonical business/effect time `== E0` inclusive berada di sisi exact/copy-forward; tidak masuk opening baseline effect. | Canonical symbol tunggal. |
 | `T0econUtc` | instant UTC integer microseconds | Spelling wire/provenance federated-v2 untuk nilai yang sama. | `T0econUtc == E0` byte/value-equal. Bukan cutoff kedua. |
+| `E0Utc` | field/property spelling UTC dalam schema WS-03b/c | Representasi serialized UTC dari nilai `E0`. | `E0Utc == E0` byte/value-equal. Bukan cutoff kedua dan bukan lisensi memakai bare `T0`. |
 | `T0`, `T0Utc` | legacy spelling | Alias historis pada dokumen R2/v1.1 lama. | Harus diterjemahkan ke `E0`; dilarang pada artifact/field/code/prose baru kecuali sedang mendokumentasikan compatibility literal. |
 | `B0` | business-date ordinal/date pada `businessTimezone` | Tanggal bisnis yang memuat `E0`, diproduksi timezone compiler. | Date-only fields dibandingkan terhadap `B0` memakai entity rule; instant fields terhadap `E0`. Production timezone `Asia/Jakarta`. |
 | `P0_T` | typed boundary per table `T` | Physical baseline-input membership boundary pada input yang benar-benar menurunkan signed baseline artifact. | `P0` adalah koleksi/vector `{P0_T}`; bukan timestamp dan bukan scalar global. |

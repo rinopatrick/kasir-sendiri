@@ -2,9 +2,9 @@
 
 Tanggal: 2026-12  
 Lane: `plan-archive-cutoff-boundary`  
-Status: **design-only amended v1.1; authoritative integration contract; belum implementation**
+Status: **design-only amended v1.2/cross-design reconciled; authoritative integration contract; belum implementation**
 
-Dokumen ini merinci WS-03b/c dari `docs/ops/pre-migration-program-r2-2026-12.md`. Ia mengikat desain induk `docs/ops/archive-cutoff-migration-design-2026-12.md`, hardening R21 `docs/ops/cutoff-security-hardening-2026-12.md`, EM6 streaming `docs/ops/em6-streaming-redesign-2026-12.md`, copy-forward WS-03d `docs/ops/copy-forward-engine-design-2026-12.md`, dan federated bridge WS-03e `docs/ops/federated-reporting-bridge-design-2026-12.md`. Amendemen v1.1 ini menutup review adversarial `docs/reviews/archive-boundary-design-adversarial-2026-12.md` dan audit closure `docs/ops/cross-cutoff-domain-closure-2026-12.md`. Owner belum membuka freeze implementation; dokumen ini tidak mengubah `src/`, tidak mengubah desain WS-03d/e, dan tidak membuka production GO.
+Dokumen ini merinci WS-03b/c dari `docs/ops/pre-migration-program-r2-2026-12.md`. Ia mengikat desain induk `docs/ops/archive-cutoff-migration-design-2026-12.md`, hardening R21 `docs/ops/cutoff-security-hardening-2026-12.md`, EM6 streaming `docs/ops/em6-streaming-redesign-2026-12.md`, copy-forward WS-03d `docs/ops/copy-forward-engine-design-2026-12.md`, dan federated bridge WS-03e `docs/ops/federated-reporting-bridge-design-2026-12.md`. Amendemen v1.1 menutup review adversarial `docs/reviews/archive-boundary-design-adversarial-2026-12.md` dan audit closure `docs/ops/cross-cutoff-domain-closure-2026-12.md`; amendemen v1.2/§0A menyelaraskan dokumen ini ke `docs/reviews/ws03-cross-design-reconciliation-2026-12.md`. Owner belum membuka freeze implementation; dokumen ini tidak mengubah `src/`, tidak mengubah desain WS-03d/e, dan tidak membuka production GO.
 
 ## 0A. Amendemen rekonsiliasi lintas-desain 2026-12
 
@@ -316,7 +316,7 @@ output:
   temporalRuleBindingsDigest
 ```
 
-Untuk production, satu-satunya mode default adalah `LOCAL_MIDNIGHT_DAYS_BEFORE_FREEZE`. Compiler mengambil business date freeze planned di timezone IANA, mundur `days` calendar days dari tanggal itu, lalu mengambil local midnight pada tanggal hasil mundur sebagai awal business date cutoff dan mengonversinya ke UTC. Dengan demikian hot window mencakup `days` tanggal kalender penuh plus bagian freeze date setelah midnight; instant exact tetap disimpan sebagai `E0Utc`. Contoh invariant bentuk: bila `T0Local=2026-12-01T00:00:00+07:00`, maka `E0Utc=2026-11-30T17:00:00Z` dan `B0=2026-12-01`. Angka contoh ini bukan tanggal production.
+Untuk production, satu-satunya mode default adalah `LOCAL_MIDNIGHT_DAYS_BEFORE_FREEZE`. Compiler mengambil business date freeze planned di timezone IANA, mundur `days` calendar days dari tanggal itu, lalu mengambil local midnight pada tanggal hasil mundur sebagai awal business date cutoff dan mengonversinya ke UTC. Dengan demikian hot window mencakup `days` tanggal kalender penuh plus bagian freeze date setelah midnight; instant exact tetap disimpan sebagai `E0Utc`. Contoh invariant bentuk: bila local midnight pada `B0` adalah `2026-12-01T00:00:00+07:00`, maka `E0Utc=2026-11-30T17:00:00Z` dan `B0=2026-12-01`. Angka contoh ini bukan tanggal production.
 
 `EXPLICIT_UTC` hanya boleh untuk fixture/rehearsal dan harus menyatakan environment yang diizinkan. Production dengan explicit non-midnight harus reject kecuali owner temporal amendment baru menetapkan bagaimana date-only facts pada `B0` dipartisi.
 

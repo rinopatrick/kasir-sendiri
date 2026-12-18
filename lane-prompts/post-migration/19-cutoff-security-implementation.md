@@ -6,7 +6,7 @@ Kamu lane implementasi `post-migration-19-cutoff-security-implementation` untuk 
 
 1. Lane ini berjalan hanya setelah Patrick eksplisit membuka freeze implementation archive-cutoff. Jika freeze masih aktif, berhenti; jangan mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 2. Implementation serial. Tidak ada parallel write subagent; review/research subagents read-only saja.
-3. Baca sebelum coding: desain hardening, adversarial R21, archive-cutoff design, cutoff-window analysis, program R2, migration scaling curve, ADR signing boundary `docs/decisions/0021-exact-money-evidence-signing-boundary.md`, dan `ops/adversarial-round21-2026-12/evidence.json`.
+3. Baca sebelum coding: desain hardening, adversarial R21, archive-cutoff design, cutoff-window analysis, program R2, migration scaling curve, ADR signing boundary `docs/decisions/0021-exact-money-evidence-signing-boundary.md`, `docs/reviews/ws03-cross-design-reconciliation-2026-12.md`, dan `ops/adversarial-round21-2026-12/evidence.json`.
 4. Re-check `git rev-parse HEAD` dan line references saat mulai. Jangan menyalin klaim line lama tanpa verifikasi HEAD.
 5. TDD red-green-refactor wajib untuk setiap kontrol. Focused tests dulu, implementation sempit, lalu `npm run verify`.
 6. Jangan menambah dependency tanpa persetujuan Patrick. Node menjalankan TypeScript langsung; tests mengimpor `.ts` dengan ekstensi eksplisit.
@@ -14,6 +14,9 @@ Kamu lane implementasi `post-migration-19-cutoff-security-implementation` untuk 
 8. Jangan melonggarkan fail-closed, signing trust boundary, approval semantics, migration pass/fail, atau precondition owner demi green tests.
 9. Evidence Ketoko teardown hanya behavioral reference; jangan menyalin implementation decompiled.
 10. Commit bertahap per workstream kecil. Jangan push.
+
+
+Catatan temporal: spelling `T0` pada dokumen sumber lama adalah legacy alias exact untuk `E0` menurut `docs/reviews/ws03-cross-design-reconciliation-2026-12.md`. Artifact, field, kode, dan prose baru lane ini wajib memakai canon `E0`; `E0Utc` hanya spelling field schema UTC untuk nilai yang sama, bukan cutoff kedua.
 
 ## TUJUAN AKHIR
 
@@ -23,11 +26,11 @@ Semua kontrol berikut executable, bukan prose: canonical partition function v1; 
 
 Implementasikan pure deterministic partition module dan fixtures.
 
-Kontrak minimum: input frozen snapshot descriptor berisi exact `T0`, freeze identity, per-table ingestion highwater, selection/schema/conversion versions. Classifier mengeluarkan tepat satu partition per row: `REJECT_QUARANTINED`, `REFERENCE_COPY`, `EXACT_ACTIVITY_COPY`, `BASELINE_EFFECT`, atau `ARCHIVE_ONLY_DETAIL`. Online pre-copy hanya staging; final closeout selalu recompute pada frozen snapshot yang sama.
+Kontrak minimum: input frozen snapshot descriptor berisi exact `E0`, freeze identity, per-table ingestion highwater, selection/schema/conversion versions. Classifier mengeluarkan tepat satu partition per row: `REJECT_QUARANTINED`, `REFERENCE_COPY`, `EXACT_ACTIVITY_COPY`, `BASELINE_EFFECT`, atau `ARCHIVE_ONLY_DETAIL`. Online pre-copy hanya staging; final closeout selalu recompute pada frozen snapshot yang sama.
 
 Invariants executable: disjointness, completeness, no double representation, conservation totals, deterministic ordering/hash, snapshot pinning, zero unresolved quarantine untuk GO. Timestamp malformed/impossible fail/quarantine, bukan silent correction.
 
-Tests wajib mereproduksi oracle R21: purchase `+10`, sale backdated `-4`, sale valid `-2`, oracle qty `4`; tidak boleh double-count `0` atau gap `8`. Uji exact-`T0`, postdated, `not-a-date`, `1970`, `9999`, reference-closure lama, hash determinism, dan snapshot/highwater mismatch.
+Tests wajib mereproduksi oracle R21: purchase `+10`, sale backdated `-4`, sale valid `-2`, oracle qty `4`; tidak boleh double-count `0` atau gap `8`. Uji exact-`E0`, postdated, `not-a-date`, `1970`, `9999`, reference-closure lama, hash determinism, dan snapshot/highwater mismatch.
 
 ## WORKSTREAM B — Baseline forensic/economic gate (R21-02, P0)
 
@@ -57,7 +60,7 @@ Oracle acceptance: fixture multi-tahun before/after boundary; crossing GL, inven
 
 ## WORKSTREAM E — Canonical signed boundary manifest (R21-05, P1 tetapi wajib sebelum GO)
 
-Implementasikan schema, builder, canonical serialization, signer integration, dan independent verifier sesuai desain. Manifest v1 minimal memuat environment/installation/execution window, actor/approver, versions, exact `T0` + timezone interpretation, canonical selection predicate, ingestion keys/highwaters, row counts/digests, archive/exact/projection artifact ids, baseline input/output/exception/resolution digests, validation artifacts, fingerprint/key epoch/witness transcript, owner decision reference, rollback/quarantine policy.
+Implementasikan schema, builder, canonical serialization, signer integration, dan independent verifier sesuai desain. Manifest v1 minimal memuat environment/installation/execution window, actor/approver, versions, exact `E0` + timezone interpretation, canonical selection predicate, ingestion keys/highwaters, row counts/digests, archive/exact/projection artifact ids, baseline input/output/exception/resolution digests, validation artifacts, fingerprint/key epoch/witness transcript, owner decision reference, rollback/quarantine policy.
 
 Aturan keras: tidak ada semantic boolean self-assertion tanpa machine-checkable evidence; artifact identity content-addressed + role-labelled; basename diagnostic saja; verifier recompute independently sebelum verify signature; signing hanya setelah validation pass; missing critical/unknown schema/wrong environment/role/fingerprint mismatch fail-closed; rehearsal artifact tidak bisa dipresentasikan sebagai production.
 
@@ -65,7 +68,7 @@ Tests wajib: valid pass; byte tamper fail; false semantic claim fail; missing cr
 
 ## WORKSTREAM F — Governance dan integration evidence (R21-06, P1)
 
-Pastikan docs/runbook/owner-facing decision state konsisten: 14 hari kalender cutoff awal; 30 hari ceiling alternatif hanya dengan measurement+rehearsal proof; 6/13/24 bulan deprecated sebagai cutoff migration choices; 13 bulan hanya reporting federation requirement. Jangan memilih cutoff final sendiri; manifest menyimpan exact UTC `T0` dan owner decision reference.
+Pastikan docs/runbook/owner-facing decision state konsisten: 14 hari kalender cutoff awal; 30 hari ceiling alternatif hanya dengan measurement+rehearsal proof; 6/13/24 bulan deprecated sebagai cutoff migration choices; 13 bulan hanya reporting federation requirement. Jangan memilih cutoff final sendiri; manifest menyimpan exact UTC `E0` (field schema `E0Utc` bila dipakai) dan owner decision reference.
 
 ## URUTAN EKSEKUSI
 

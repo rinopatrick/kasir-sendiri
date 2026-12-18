@@ -5,6 +5,10 @@
 > Canonical gate index untuk program migration sekarang adalah **XG-01..XG-28** dari `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` §6. Worksheet isian owner yang sah untuk round R4 adalah `docs/reviews/owner-packet-r4-2026-12.md`. Dokumen ini menjelaskan index, sumber, pemetaan legacy, dan konsekuensi gate; **tidak mengisi jawaban owner**.
 >
 > **Post-merge semantic caveat:** XG-01..XG-28 adalah owner-decision surface canonical, bukan artifact registry lengkap dan bukan bukti bahwa semua technical contract sudah implementable. Owner dapat memilih policy atau meratifikasi evidence, tetapi cross-design contract, artifact registry, dan amendment R4 dapat menambah technical precondition yang tetap blocking walau owner memilih opsi “setuju”. Bila ada ketidakcocokan, implementer tidak boleh memilih interpretasi; lane fail closed sampai amendment/versioned contract jelas.
+>
+> **EM7+ supplemental gates:** index XG-01..XG-28 canonical tetapi **incomplete untuk implementation dispatch** — integrated EM7+ surface memuat supplemental owner gates di luar XG-01..XG-28 yang sengaja tidak diputuskan/dinomori di packet ini. Supplemental gates itu hanya dapat masuk lewat owner-packet amendment/canonical register versioned; tidak ada lane dispatch, termasuk lane 23/EM7+, yang boleh menganggap packet/worksheet round ini otorisasi lengkap.
+>
+> **Completeness konservatif:** machine-checkable sekarang terbatas pada struktur/kekosongan closure fields, status checkbox, dan conformance enum pada worksheet. Artifact registry R4 final, disposition ADV-01..ADV-19, supplemental EM7+ gates, dan keberadaan evidence nyata tetap pending; tidak ada bagian packet ini yang mengklaim sebaliknya.
 
 ## 0. Authority dan aturan pakai
 
@@ -161,7 +165,7 @@ Enam boundary gate ini wajib mempunyai closure fields machine-checkable minimum:
 | ODG-FRD-01 | XG-12 | Final complete scan-to-`H`, archive tail unscanned quarantined, atau federated post-cutover scan equivalence. |
 | ODG-CLR-01 | XG-13 | Settle/reconcile tail, signed unresolved-lot baseline FIFO, copy supplemental settlement rows, atau owner exception/quarantine. |
 
-Catatan lexical penting: `H0` pada opname adalah waktu fisik count/session tertentu, bukan freeze boundary `H`. Cross-design memakai `H={H_T}` sebagai typed vector per table/domain, bukan satu scalar global. Sampai amendment R4/state machine exact untuk open sessions/opname merged, opsi XG-10..XG-13 hanya memilih disposition policy dan evidence acceptance; opsi itu tidak mengotorisasi implementer membangun state machine lintas-cutoff menurut interpretasi sendiri.
+Catatan lexical penting: `H0` pada opname adalah movement highwater/ordinal domain opname — posisi dalam movement ordering pada saat count/session itu, **bukan waktu fisik** dan bukan freeze boundary `H`. Cross-design memakai `H={H_T}` sebagai typed vector per table/domain, bukan satu scalar global. Sampai amendment R4/state machine exact untuk open sessions/opname merged, opsi XG-10..XG-13 hanya memilih disposition policy dan evidence acceptance; opsi itu tidak mengotorisasi implementer membangun state machine lintas-cutoff menurut interpretasi sendiri.
 
 ## 8. Urutan non-circular yang tidak boleh dilompati
 

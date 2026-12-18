@@ -6,7 +6,7 @@
 >
 > **Two-layer rule:** bagian migration dari D1/D2/D3/D6 hanya konteks historis dan harus dipetakan ke XG. D4 WhatsApp, D5 POS draft, serta bagian D6 operasional rutin dapat tetap menjadi keputusan non-migration bila owner masih membutuhkannya, tetapi keputusan itu tidak membuka freeze, tidak mengizinkan implementation, tidak memilih cutoff/cutover, dan tidak memberi production GO.
 
-**Untuk dicetak dan diisi dengan pena.** Dokumen ini memandu owner non-teknis untuk:
+**Hanya bagian operasional/custody/drill playbook ini yang boleh dicetak dan diisi dengan pena; tidak ada field keputusan migration yang sah diisi di dokumen ini** — semua ratification migration hanya pada worksheet R4. Dokumen ini memandu owner non-teknis untuk:
 
 1. mengisi canonical owner worksheet XG-01..XG-28 di `docs/reviews/owner-packet-r4-2026-12.md`,
 2. menyiapkan USB dan kunci dengan aman,
@@ -64,6 +64,8 @@ Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sam
 - [ ] Satu kegagalan berarti **STOP**. Jangan improvisasi; simpan bukti dan eskalasi ke teknisi/maintainer.
 
 ## 1. Keputusan yang harus dipahami owner
+
+> Tabel ini orientasi historis/educational, bukan formulir keputusan. Ratification migration hanya sah pada worksheet R4 XG-01..XG-28; residue non-migration mengikuti two-layer rule di atas.
 
 | Keputusan | Bahasa sederhana | Pilihan owner |
 |---|---|---|
@@ -181,24 +183,12 @@ Keputusan yang masih harus diambil setelah program-r2 menghasilkan evidence/desa
 - [ ] **B — Chunked/streaming full migration.** Pilih full migration hanya setelah EM-6 report persistence direkayasa ulang streaming/chunked dan seluruh chain terbukti completion finite pada skala mendekati produksi dalam window yang owner terima.
 - [ ] **C — Tunda migration.** Tidak melakukan migration exact-money sampai salah satu jalur di atas evidence-backed.
 
-Keputusan arsitektur D2: `A / B / C`  
-Decision reference program-r2: `________________________________`  
-Tanggal evidence program-r2 yang menjadi dasar: `________________________________`  
-Ringkasan evidence yang menjadi dasar keputusan: `________________________________________________`
-
-Hari/tanggal lokal: `belum boleh diisi untuk monolithic chain`  
-Jam mulai lokal: `belum boleh diisi untuk monolithic chain`  
-Jam selesai lokal: `belum boleh diisi untuk monolithic chain`  
-Durasi window final hanya boleh diturunkan dari desain pengganti yang sudah tervalidasi: `________ menit`  
-`windowId`: `MW-________________________`  
-`windowStartedAt` UTC ISO-8601: `________________________`  
-`windowEndsAt` UTC ISO-8601: `________________________`  
-Owner actor user id: `________________________________`  
-Approver/witness (`--approved-by`, harus `auth_users.id` owner aktif, bukan display name): `________________________________`  
-Nama saksi manusia yang hadir fisik: `________________________________`  
-Operator teknis: `________________________________`  
-Mesin POS target/model CPU-RAM-disk: `________________________________`  
-Bukti perbandingan dengan hardware rehearsal/desain baru: `________________________________`
+> **FIELD VOID — non-executable historical reference.** Seluruh isian arsitektur/window D2 legacy di bawah tidak boleh diisi, diparaf, atau ditandatangani. Keputusan arsitektur/unfreeze dijawab pada XG-01/XG-04; cutoff/budget pada XG-18; rehearsal acceptance pada XG-27; window/cutover/GO pada XG-28 — semuanya hanya pada worksheet R4. Daftar ini disisakan agar owner tahu informasi apa yang dulu diminta, bukan sebagai formulir:
+>
+> - keputusan arsitektur (opsi lama A/B/C) → canonical: XG-01/XG-04/XG-18/XG-27/XG-28
+> - decision reference program-r2, tanggal dan ringkasan evidence dasar → closure fields worksheet R4
+> - hari/jam mulai/selesai, durasi window, `windowId`, `windowStartedAt`/`windowEndsAt` UTC → XG-18/XG-28 setelah desain pengganti tervalidasi; tidak ada nilai yang sah diambil dari template monolitik
+> - owner actor id, approver/witness, saksi fisik, operator teknis, mesin target, bukti perbandingan hardware → evidence fields pada gate XG terkait
 
 Saya menyetujui:
 
@@ -421,7 +411,7 @@ if ($LASTEXITCODE -ne 0) { throw "implementation surface differs; runbook invali
 - [ ] Backup protected harian terbaru dibuat dan verify memuat `verification.result = pass`.
 - [ ] Rotasi USB-A dan USB-B dilakukan lewat `scripts\ops\usb-rotate.cmd`; keduanya PASS dan checksum USB valid.
 - [ ] Dua recovery copies terpisah sudah tercatat di custody attestation.
-- [ ] Signing key active sudah disiapkan melalui lane `docs/runbooks/backup-key-custody.md`; fingerprint public non-secret dicatat di lembar D3.
+- [ ] Signing key active sudah disiapkan melalui lane `docs/runbooks/backup-key-custody.md`; fingerprint public non-secret dicatat pada custody evidence yang diratifikasi di XG-25 worksheet R4, bukan lembar legacy D3.
 - [ ] File input EM-8 yang diminta runbook (`em8-policy-mappings.json` dan `em8-approval-transitions.json`) sudah disiapkan operator dan disetujui owner.
 - [ ] Drill adapter `exact-money-drill-adapter.mjs` sudah disiapkan operator persis dari Appendix A migration runbook.
 - [ ] Power-loss hardware drill fisik sudah PASS.
@@ -470,7 +460,7 @@ scripts/ops/preflight-check.cmd --db $Db --ops-root $Ops --backup-root $BackupRo
 
 - [ ] Owner sendiri atau orang yang disebut di D3 memasang `KASIR-KEY`.
 - [ ] Operator mengikuti `docs/runbooks/backup-key-custody.md` untuk export signing key melalui `src/backup/cli.ts` bila export memang diperlukan pada window ini.
-- [ ] Fingerprint public key active dibaca ulang dari custody/catalog independent dan dicocokkan dengan lembar D3.
+- [ ] Fingerprint public key active dibaca ulang dari custody/catalog independent dan dicocokkan dengan custody evidence XG-25, bukan lembar legacy D3.
 - [ ] Tidak ada key yang disalin ke repo, artifact root, backup root, chat, screenshot, atau cloud notes.
 
 ### 7.5 Evidence dan migration berurutan

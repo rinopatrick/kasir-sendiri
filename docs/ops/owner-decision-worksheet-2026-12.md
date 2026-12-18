@@ -125,6 +125,9 @@ Tetapi sistem tidak bisa menjadi **tamper-proof**. Bila penyerang menguasai komp
 
 ## Isian owner D1
 
+> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+
+
 - [ ] **A — Saya menerima residual risk single-host dengan syarat penjagaan ketat.**
 - [ ] **B — Saya meminta external custody anchoring sebelum produksi GO.**
 
@@ -174,6 +177,9 @@ Migrasi penuh atau chunked hanya menjadi cadangan bila suatu hari terbukti seles
 **Rekomendasi agent, tidak mengikat:** pilih **A**, karena rencana monolitik sudah terbukti mustahil. Pilihan **B** aman, tetapi tidak menyelesaikan kebutuhan migrasi.
 
 ## Isian owner D2
+
+> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+
 
 - [ ] **A — Saya melanjutkan program archive-cutoff + rehearsal.**
 - [ ] **B — Saya memilih tetap NO-GO / tunda migrasi.**
@@ -225,6 +231,9 @@ Measurement gate berarti angka harus diukur dulu, bukan ditebak. Pengukuran dila
 
 ### Isian owner D2a
 
+> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+
+
 - [ ] **A — Saya setuju 14 hari kalender sebagai titik awal, dengan measurement gate.**
 - [ ] **B — Saya menolak 14 hari sebagai titik awal.**
 
@@ -263,6 +272,9 @@ Tidak ada opsi aman yang berbunyi “lanjutkan archive-cutoff tetapi abaikan lap
 **Rekomendasi agent, tidak mengikat:** pilih **A**. Laporan bulanan, tahunan, dan perbandingan lintas tahun adalah kebutuhan nyata toko.
 
 ### Isian owner D2b
+
+> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+
 
 - [ ] **A — Saya menerima federated reporting sebagai syarat wajib.**
 - [ ] **B — Saya menolak federated reporting.**
@@ -310,6 +322,9 @@ Tanpa dua perbaikan ini, migrasi tetap **NO-GO**.
 **Rekomendasi agent, tidak mengikat:** pilih **A**, tetapi tulis batas izin dengan sangat sempit. Izin hanya untuk `WS-01` dan `WS-02`. Jangan membuka freeze umum.
 
 ### Isian owner D2c
+
+> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+
 
 - [ ] **A — Saya memberi izin unfreeze terbatas hanya untuk `WS-01` dan `WS-02`.**
 - [ ] **B — Saya menolak unfreeze.**
@@ -367,6 +382,9 @@ Rehearsal harus menunjukkan:
 
 ### Isian owner D2d
 
+> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+
+
 - [ ] **A — Saya setuju tanggal exact hanya dipilih setelah rehearsal PASS.**
 - [ ] **B — Saya memaksa memilih tanggal sekarang, dengan akibat tanggal itu tidak sah sebagai izin migrasi.**
 
@@ -410,6 +428,9 @@ Signing key adalah tanda tangan digital owner. Key ini menjaga evidence migrasi.
 **Rekomendasi agent, tidak mengikat:** untuk sistem sekarang, pilih **A** bila tujuannya menyelesaikan jalur backup dan evidence yang sudah ada. Terapkan custody sangat ketat: salinan owner pada USB offline, pemegang utama owner, dan fingerprint dicek dari sumber terpisah. Pilih **B** hanya bila owner juga meminta lane teknis tambahan untuk membuktikan backup terlindungi tetap berfungsi.
 
 ## Isian owner D3
+
+> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+
 
 **Pola signing key yang dipilih (`A` atau `B`):** `________________`
 
@@ -472,6 +493,9 @@ Sistem sekarang memakai tautan `wa.me`. Staf klik tombol, WhatsApp terbuka, pesa
 
 ## Isian owner D4
 
+> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+
+
 - [ ] **A — Saya memilih lanjut `wa.me` manual.**
 - [ ] **B — Saya meminta evaluasi Meta WhatsApp Business API.**
 
@@ -512,6 +536,9 @@ Tetapi ada sisa risiko. Bila ada program JavaScript berbahaya dari asal aplikasi
 **Rekomendasi agent, tidak mengikat:** pilih **A** untuk POS lokal, karena perlindungan yang ada sudah mengurangi pengintipan biasa, perubahan draft oleh pihak lain, dan data yang tertinggal setelah logout.
 
 ## Isian owner D5
+
+> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+
 
 - [ ] **A — Saya menerima residual risk draft POS.**
 - [ ] **B — Saya menolak fitur draft-recovery.**
@@ -558,6 +585,9 @@ Validasi software menemukan dua sisa masalah:
 **Rekomendasi agent, tidak mengikat:** pilih **A**. Tanpa orang dan jadwal yang jelas, backup tidak bisa dianggap siap untuk migrasi.
 
 ## Isian owner D6
+
+> Routing R4: migration surface pada isian ini hanya sah bila dijawab pada worksheet R4 XG sesuai peta dua layer; isian di sini hanya untuk residue non-migration yang masih relevan.
+
 
 - [ ] **A — Saya menetapkan jadwal dan penanggung jawab sekarang.**
 - [ ] **B — Saya belum siap; produksi tetap NO-GO.**

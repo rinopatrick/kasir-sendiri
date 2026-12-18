@@ -7,6 +7,10 @@
 > **Post-merge semantic caveat:** XG-01..XG-28 adalah owner-decision surface canonical, bukan artifact registry lengkap dan bukan bukti technical contract sudah implementable. Jawaban “setuju” tidak mengubah artifact yang absent menjadi ada dan tidak meng-override cross-design contract/artifact registry/amendment R4. Technical precondition tambahan tetap blocking walau tidak berupa owner choice baru.
 >
 > **Exact lane reference rule:** nomor lane saja ambiguous. Referensi harus memakai filename exact. Lane lama yang dirujuk worksheet ini adalah `lane-prompts/post-migration/18-em6-streaming-fix.md`, `lane-prompts/post-migration/19-cutoff-security-implementation.md`, `lane-prompts/post-migration/19-federated-reporting-bridge.md`, `lane-prompts/post-migration/20-archive-boundary-baseline.md`, dan `lane-prompts/post-migration/21-copy-forward-engine.md`. Dua prompt berawalan `19` adalah lane berbeda; shorthand `lane 19` tidak valid.
+>
+> **EM7+ supplemental gates caveat:** worksheet ini canonical untuk XG-01..XG-28, tetapi **incomplete untuk implementation dispatch**. Integrated EM7+ surface memuat supplemental owner gates di luar XG-01..XG-28; gates itu sengaja tidak diputuskan dan tidak dinomori di sini. Sampai supplemental EM7+ gates dimasukkan lewat owner-packet amendment/canonical register versioned, tidak ada dispatch lane — termasuk lane 23 atau lane EM7+ mana pun — yang boleh menganggap worksheet ini otorisasi lengkap. Lane 23 tidak dead-end: routing-nya adalah amendment/canonical register berikutnya, bukan worksheet versi ini.
+>
+> **Completeness konservatif:** yang machine-checkable sekarang hanyalah (a) struktur dan kekosongan closure fields per gate, (b) status checkbox ratification, (c) conformance enum/schema pada isian bila sudah ada. Yang tetap pending dan tidak boleh diklaim lengkap: artifact registry R4 final, disposition ADV-01..ADV-19, supplemental EM7+ gates, dan keberadaan nyata evidence yang nanti dirujuk field. Tidak ada bagian worksheet ini yang menyatakan artifact/evidence sudah ada.
 
 ## Cara memakai worksheet
 
@@ -17,17 +21,23 @@
 5. `Blocking stage` adalah stage paling awal yang terhenti: `dispatch`, `implementation`, `rehearsal`, `cutover`, atau `GO`. Evidence operational dapat diminta ulang pada stage berikutnya.
 6. Hanya XG-28 yang dapat menjadi production migration GO. Semua jawaban lain bukan GO.
 
-## Boundary closure field schema v1 untuk XG-08..XG-13
+## Decision closure field schema v1 untuk semua gate XG-01..XG-28
 
-Schema ini adalah extraction contract untuk worksheet owner, bukan implementasi database dan bukan artifact registry final. Satu gate boundary hanya boleh dianggap `CLOSED` bila semua field berikut terisi exact dan evidence yang dirujuk benar-benar ada:
+Schema `xg-decision-closure-v1` adalah extraction contract machine-checkable untuk worksheet owner — bukan implementasi database, bukan artifact registry, dan bukan bukti artifact/evidence ada. Ia menggantikan schema boundary-only `xg-boundary-closure-v1` dan berlaku konsisten untuk semua decision-class gate XG-01..XG-28, selaras dengan WS-03 C-12 (gate owner wajib mengutip canonical ID dan chosen option digest) dan ADV-18. R4 artifact registry tetap wajib dan terpisah; schema ini tidak menggantikannya. Satu gate hanya boleh dianggap `CLOSED` bila semua field terisi exact dan evidence yang dirujuk benar-benar ada.
 
-- `boundaryClosureVersion` — harus `xg-boundary-closure-v1` sampai amendment versioned berikutnya.
+- `decisionClosureVersion` — harus `xg-decision-closure-v1` sampai amendment versioned berikutnya.
+- `decisionStatus` — salah satu `UNDECIDED`, `DECIDED`, atau `AMENDMENT_REQUIRED`. Nilai awal selalu `UNDECIDED` dan hanya owner yang boleh mengubahnya melalui ratification tertulis; nilai awal ini bukan jawaban owner.
 - `chosenOptionId` — opsi exact yang dipilih owner.
+- `chosenOptionDigestSha256` — digest canonical text opsi yang dipilih.
 - `decisionRef` — referensi keputusan owner yang dapat dicari.
 - `decisionDigestSha256` — digest canonical decision text/artifact keputusan.
 - `artifactRefs` — daftar artifact evidence pendukung.
 - `artifactDigestsSha256` — digest untuk setiap artifact evidence.
 - `witnessTranscriptId` — id witness/custody transcript bila diminta gate.
+- `ratifierName` / `ratifiedAtUtc` / `ratifiedTimezone` — identitas peratif, waktu UTC ISO-8601, dan timezone civilitas keputusan.
+- `decisionScope` — lingkup exact yang dicakup keputusan (lane/environment/periode).
+- `decisionExpiry` — batas berlaku keputusan, atau `NONE` bila tidak ada.
+- `decisionBinding` — hal yang diikat keputusan: window/installation/owner/artifact digest/artifact registry version.
 - `evidenceEnvironment` — salah satu `FIXTURE`, `REHEARSAL`, `PRODUCTION_COPY`, atau `PRODUCTION`.
 - `closureState` — salah satu `OPEN`, `BLOCKED`, atau `CLOSED`.
 - `closureEvidenceComplete` — salah satu `YES` atau `NO`; bila `NO`, state tidak boleh `CLOSED`.
@@ -69,6 +79,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - Lane yang dibuka owner: [ ] WS-01  [ ] WS-02  [ ] WS-03b/c  [ ] WS-03d  [ ] WS-03e
 - Batas scope exact: `________________________________________________`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-01 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -94,6 +124,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** gunakan exact integer authority di semua mode transisional; floating compatibility REAL bukan sumber kebenaran.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-02 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -119,6 +169,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** tidak ada opsi lebih longgar; contract ini precondition keras.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-03 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -144,6 +214,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** initial scan-validation model dan digest v1 byte-exact dipilih desain untuk menjaga compatibility evidence chain.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-04 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -169,6 +259,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** tidak ada default yang menghapus kebutuhan evidence; cheap final checks bukan cryptographic freshness proof.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-05 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -195,6 +305,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - Retention workspace owner `________`; archive/evidence owner `________`; cleanup boleh terjadi `________`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-06 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -221,6 +351,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - Final write-lock threshold `________`; WAL/checkpoint/rollback threshold `________`; window slack `________`; memory/RSS ceiling bila berbeda `________`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-07 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -245,13 +395,21 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** desain menyatakan A technically compatible dengan HEAD; itu fakta desain, bukan pilihan owner.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
-- boundaryClosureVersion: `xg-boundary-closure-v1`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
 - artifactRefs: `________________________`
 - artifactDigestsSha256: `________________________`
 - witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
@@ -285,13 +443,21 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - Bila C: max return age `________`; effective date `________`
-- boundaryClosureVersion: `xg-boundary-closure-v1`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
 - artifactRefs: `________________________`
 - artifactDigestsSha256: `________________________`
 - witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
@@ -307,7 +473,7 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 - Blocking stage: `implementation`
 - Sumber/mapping: boundary ODG-OPN-01; copy-forward owner decision 8
 
-**Konteks:** opname aktif mempunyai count pada waktu fisik `H0` yang tidak boleh direkonstruksi seolah-olah dari baseline `E0`. `H0` di sini adalah waktu fisik count/session tertentu, bukan freeze boundary `H`; cross-design memakai `H={H_T}` sebagai typed vector per table/domain, bukan scalar global. Owner harus memilih apakah opname ditutup sebelum freeze atau evidence delta/baseline khusus dibuat. Sampai amendment R4/state machine exact untuk opname lintas-cutoff merged, pilihan ini hanya disposition policy/evidence acceptance, bukan otorisasi implementasi state machine menurut interpretasi implementer.
+**Konteks:** opname aktif mempunyai count position pada domain movement highwater/ordinal `H0` yang tidak boleh direkonstruksi seolah-olah dari baseline `E0`. `H0` adalah movement highwater/ordinal domain opname — posisi dalam movement ordering pada saat count/session itu, **bukan waktu fisik** dan bukan freeze boundary `H`; cross-design memakai `H={H_T}` sebagai typed vector per table/domain, bukan scalar global. Owner harus memilih apakah opname ditutup sebelum freeze atau evidence delta/baseline khusus dibuat. Sampai amendment R4/state machine exact untuk opname lintas-cutoff merged, pilihan ini hanya disposition policy/evidence acceptance, bukan otorisasi implementasi state machine menurut interpretasi implementer.
 
 **Pilihan owner dan consequence exact:**
 
@@ -323,13 +489,21 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** A adalah preferred operational precondition bila feasible; ini rekomendasi desain/operasional, bukan jawaban owner.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
-- boundaryClosureVersion: `xg-boundary-closure-v1`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
 - artifactRefs: `________________________`
 - artifactDigestsSha256: `________________________`
 - witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
@@ -361,13 +535,21 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** A preferred bila feasible; C hanya dengan owner acceptance eksplisit atas kehilangan detail.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
-- boundaryClosureVersion: `xg-boundary-closure-v1`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
 - artifactRefs: `________________________`
 - artifactDigestsSha256: `________________________`
 - witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
@@ -399,13 +581,21 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** tidak ada default yang mengorbankan correctness; A paling sederhana secara evidence bila freeze budget memungkinkan.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
-- boundaryClosureVersion: `xg-boundary-closure-v1`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
 - artifactRefs: `________________________`
 - artifactDigestsSha256: `________________________`
 - witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
@@ -437,13 +627,21 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** B adalah default correctness-compatible dalam desain; owner tetap harus memilih.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
-- boundaryClosureVersion: `xg-boundary-closure-v1`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
 - chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
 - decisionRef: `________`
 - decisionDigestSha256: `________`
 - artifactRefs: `________________________`
 - artifactDigestsSha256: `________________________`
 - witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
 - evidenceEnvironment: `________`
 - closureState: `________`
 - closureEvidenceComplete: `________`
@@ -474,6 +672,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** tidak copy/force re-auth adalah default desain.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-14 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -499,6 +717,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - Matrix reuse/rotate owner: `________________________________________________`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-15 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -526,6 +764,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - Approved roots exact: `________________________________________________`
 - Path ceiling owner: `________`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-16 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -552,6 +810,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - Matrix/ringkasan policy owner: `________________________________________________`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-17 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -579,6 +857,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - Hot cutoff owner setelah evidence: `________` hari; target window/freeze budget `________________`; closure threshold exact `________________`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-18 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -604,6 +902,26 @@ Enum di atas adalah nilai yang boleh dipilih, bukan jawaban owner yang sudah ter
 **Rekomendasi desain (bukan keputusan owner):** desain tidak menyatakan existing service cukup; itu harus dibuktikan.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-19 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -635,6 +953,26 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 
 **Isian owner:** pilihan temporal `________`; pilihan attachment `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - Entity allowlist/matrix exact: `________________________________________________`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-20 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -660,6 +998,26 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 **Rekomendasi desain (bukan keputusan owner):** program merekomendasikan federated reporting wajib sebelum cutover; outage crossing report bukan posture default.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan/amendment exact `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-21 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -684,6 +1042,26 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 **Rekomendasi desain (bukan keputusan owner):** tanpa migration ini federated exact correctness tidak dapat dicapai; desain tidak memilih authorization bagi owner.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-22 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -710,6 +1088,26 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
 - `restoreWindowMinutes` owner: `________`; verification interval owner: `________`
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-23 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -736,6 +1134,26 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 **Rekomendasi desain (bukan keputusan owner):** label yang diusulkan desain meliputi “Exact — copy-forward dari arsip tersegel”.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; copy final/amendment `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-24 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -762,6 +1180,26 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 **Rekomendasi desain/ops (bukan keputusan owner):** packet lama merekomendasikan offline USB owner-only untuk single store; ini non-binding dan harus owner putuskan.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; custody procedure exact `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-25 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -782,11 +1220,31 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 
 **Consequence bila tidak dijawab/evidence absent:** artifact yang hilang, schema/hash mismatch, unreconciled partition/lineage/ordinal, atau synthetic fixture yang dipresentasikan sebagai production membuat STOP/fail closed.
 
-**Evidence required:** artifact producer/schema/hash binding minimum untuk boundary candidate/manifest, baseline artifact typed, membership oracle rows, selection matrix, row partition manifest, movement ordinal manifest, logical lineage companion, control export, dan EM6 evidence package; hash equality/row count reconciliation; negative mismatch/rename/missing-lineage tests. Bila artifact registry/cross-design amendment merged mewajibkan artifact families tambahan — misalnya WS-01 cost reconstruction proof, movement-ordering proof, resolver inventory, mutable matrix, key-highwater/idempotency registry, schema inventory, attachment manifest, finalization journal, scale profile, dependency graph, atau copy/closure plan — evidence untuk family itu juga wajib. Worksheet ini bukan artifact registry dan tidak menyatakan artifact tersebut sudah ada.
+**Evidence required:** artifact producer/schema/hash binding minimum untuk boundary candidate/manifest, baseline artifact typed, membership oracle rows, selection matrix, row partition manifest, movement ordinal manifest, logical lineage companion, control export, dan EM6 evidence package; membership oracle meliputi manifest+rows canonical `copyforward-baseline-membership-oracle-manifest.v1` dan `copyforward-baseline-membership-oracle-rows.v1.jsonl` untuk kedua half sisi boundary sesuai canonical matrix; archive-only complement rows untuk exactly-once partition assignment; exported `_cf_session` control evidence final yang hash-bound ke finalization journal/manifest sesuai WS-03 §4 — live `_cf_session` row mutable dan bukan trust anchor; hash equality/row count reconciliation; negative mismatch/rename/missing-lineage tests. Bila artifact registry/cross-design amendment merged mewajibkan artifact families tambahan — misalnya WS-01 cost reconstruction proof, movement-ordering proof, resolver inventory, mutable matrix, key-highwater/idempotency registry, schema inventory, attachment manifest, finalization journal, scale profile, dependency graph, atau copy/closure plan — evidence untuk family itu juga wajib. Worksheet ini bukan artifact registry dan tidak menyatakan artifact tersebut sudah ada; closure XG-26 tidak boleh diklaim selama R4 artifact registry masih pending.
 
 **Rekomendasi desain (bukan keputusan owner):** tidak ada partial artifact yang boleh dianggap production-complete.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; catatan `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-26 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -813,6 +1271,26 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 **Rekomendasi desain (bukan keputusan owner):** PASS rehearsal hanya membuka evaluasi final; tidak pernah otomatis menjadi production GO.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal `________`; evidence refs `________________________`; gap/deviation owner `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-27 secara tertulis. Paraf owner `________`; saksi `________`
 
 ---
@@ -838,6 +1316,26 @@ Owner boleh memilih satu opsi temporal (A/B/C) dan satu opsi attachment (D/E/F).
 **Rekomendasi desain (bukan keputusan owner):** tidak ada rekomendasi GO. Desain/program tidak boleh memutuskan production GO.
 
 **Isian owner:** pilihan `________`; decision ref `________`; tanggal/jam `________`; final runbook hash/version `________________`; evidence refs `________________________`; catatan `________________________`.
+- decisionClosureVersion: `xg-decision-closure-v1`
+- decisionStatus: `UNDECIDED`
+- chosenOptionId: `________`
+- chosenOptionDigestSha256: `________`
+- decisionRef: `________`
+- decisionDigestSha256: `________`
+- artifactRefs: `________________________`
+- artifactDigestsSha256: `________________________`
+- witnessTranscriptId: `________`
+- ratifierName: `________`
+- ratifiedAtUtc: `________`
+- ratifiedTimezone: `________`
+- decisionScope: `________`
+- decisionExpiry: `________`
+- decisionBinding: `________________________`
+- evidenceEnvironment: `________`
+- closureState: `________`
+- closureEvidenceComplete: `________`
+- blockingExceptions: `________`
+- closedAtUtc: `________`
 - [ ] Owner meratifikasi XG-28 secara tertulis sebagai keputusan final. Paraf owner `________`; saksi `________`
 
 ---

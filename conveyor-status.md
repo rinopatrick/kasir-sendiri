@@ -240,3 +240,22 @@ Dua lane terminal-valid diintegrasikan serial setelah review/evidence memadai; k
 2. `x/audit-migration-test-contract-coverage` tip `5a73870` diintegrasikan pada merge `256ba10`. Konten: audit point-in-time `docs/reviews/migration-test-contract-coverage-2026-12.md` yang memetakan contract-vs-tests dan menunjukkan banyak gate/artifact oracle masih `MISSING`/`PROSE-ONLY`. Koreksi lane memperbaiki tanggal audit menjadi `2026-12-18`, membersihkan trailing whitespace, serta mendokumentasikan remediation environment-only `npm ci --ignore-scripts` tanpa mengubah package files; verify lane PASS 1941/1941. Post-merge `npm run verify` **PASS 1941/1941**.
 
 Freeze-surface tetap nol untuk kedua merge (`src/`, `scripts/`, `package.json`, `package-lock.json`). Tidak ada push, tidak ada owner gate yang diputuskan, dan tidak ada production GO/implementation-ready claim. Merge berikutnya tetap menunggu review/inspection WS-01, WS-04, trust-custody, artifact-CAS, partition corrected, exact-lineage, dan R4 amendment.
+
+## Iteration — 2026-12-18T06:15Z — exact-lineage/trust integrated; correction wave opened
+
+Integrasi serial berikutnya dilakukan hanya setelah mechanical/review gate:
+
+1. `x/plan-exact-lineage-migration-contract` tip `77bbc95` diintegrasikan pada merge `db7b7f2`. Independent review verdict READY-INTEGRATE. Konten: exact DB mutation/lineage migration contract XG-22, lane prompt 24, review. Post-merge `npm run verify` **PASS 1941/1941**. Residual upstream: R4 artifact registry harus meregistrasi/mengkoordinasikan artifact exact-side baru; lane 24 tetap tidak dispatchable tanpa owner gates.
+2. `x/plan-trust-custody-evidence` tip `a7737dc` diintegrasikan pada merge `c3d0438`. Initial conditional review + parent secret/freeze/gating check lolos; post-merge `npm run verify` **PASS 1941/1941**. Namun independent review kedua kemudian menemukan cacat kontrak substantif: machine-checkable schema belum byte-exact dan representasi custody private-key-copy ambiguous. Karena merge sudah terjadi, lane dikirim **post-merge remediation**; integrated doc sementara harus dibaca sebagai contract candidate dengan defect terbuka, bukan final executable schema.
+
+Correction wave yang sedang berjalan/terkirim:
+
+- `owner-packet-r4`: post-merge remediation untuk playbook legacy sealing, closure fields machine-checkable, exact lane refs, EM7+ supplemental gates, XG-26 completeness, lexicon H0, dan live routing references.
+- `artifact-cas`: NEEDS-CHANGES; correction diminta untuk artifact-family inventory/trust anchors, min-vs-max retention, canonical XG routing, measurement formula, quorum/degraded semantics, dan C-16 dependency.
+- `ws04`: NEEDS-CHANGES; correction diminta untuk copy-forward online pre-copy/final-closeout controlled churn, migration-mode explicitness, dan XG-27 deviation log.
+- `partition-spec`: NEEDS-CHANGES; deep review menemukan spec pre-adversarial dan cacat executable semantics (P0 circularity, temporal wire/DSL, resolver conflict, typed boundary mapping, archive-only complement, ADV-08/19, digest formula). Lane dikirim correction; tidak merge.
+- `trust-custody`: post-merge remediation seperti di atas.
+
+Operational note: `t3 thread send` memotong payload multiline pada newline pertama. Beberapa correction awal hanya terkirim sebagai header; payload kemudian dikirim ulang sebagai satu baris utuh. Jangan menilai lane artifact/ws04/owner dari respons terhadap pesan header yang kosong.
+
+Freeze implementation tetap `0`; tidak ada push; tidak ada owner gate yang diputuskan. R4 amendment lane masih berjalan dan sudah diberi context update bahwa exact-lineage/trust artifact families harus dikoordinasikan dalam registry v1.

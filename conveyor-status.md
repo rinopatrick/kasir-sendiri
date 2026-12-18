@@ -596,3 +596,18 @@ Public readiness audit kini terintegrasi pada HEAD `dc92414` sebagai `docs/revie
 Post-merge `npm run verify` pada integrasi audit ini: **PASS 1941/1941**, duration 74.9s. Freeze implementation tetap 0.
 
 Local keeper kini bergerak melampaui remote backup pin karena ledger/review/correction integration berlanjut. Remote backup **tidak boleh** di-fast-forward sampai incremental scan/pin ulang dilakukan. `main` tetap tidak boleh dimerge.
+
+---
+
+## 2026-12-18T14:40:59Z — owner surface remediation R1 selesai; independent review dibuka
+
+Lane `x/plan-owner-surface-remediation-r1` terminal commit `b25e556488ad52c0868d8eb3c6486fb7f8f85eac`, parent `5b72bc8`. Scope exact sembilan owner-facing files; freeze implementation 0; lane diffcheck bersih menurut watcher; tidak ada checkbox owner terisi. Klaim lane: CP-02–CP-11/CP-13 structural closure, CP-01 honestly blocked, CP-12 fail-closed blocker, 82 machine rows/82 unique IDs dan 35 closure-v2 blocks.
+
+Correction ini besar (1153 insertions/407 deletions) dan **belum diintegrasikan**. Skill `code-review-and-quality` telah di-invoke; implementasi gate-nya dijalankan sebagai independent git-aware review:
+
+- thread `mcp:b1042d18-aa26-4e61-a276-3526152e5c0d`
+- branch `x/review-owner-surface-remediation-r1`
+- output `docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md`
+- watcher aktif
+
+Tidak ada owner decision baru. Semua owner gates tetap undecided; tidak ada implementation/migration/production GO authorization.

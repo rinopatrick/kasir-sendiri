@@ -231,3 +231,12 @@ Owner-r4 dikembalikan untuk koreksi scope/sealing kecil: worksheet legacy harus 
 ## Iteration — 2026-12-18T05:58Z — dispatch R4 amendment lane
 
 Lane baru `x/plan-ws03-reconciliation-r4` didispatch dari base `1fbd926981bd9701d0b074f81bb1d7bac2ad338a`, thread `mcp:8213d4d7-8f3c-4857-8aa5-18748a89ddee`. Scope write dibatasi empat file: R4 reconciliation amendment candidate, cross-design artifact registry v1, review amendment, dan lane prompt 28. Tugasnya menjawab ADV-01..ADV-19 satu per satu sebagai contract implementable/artifact registry machine-checkable; tetap docs-only, freeze tertutup, owner choices dibiarkan undecided, dan lane 28 bukan authorization implementation.
+
+## Iteration — 2026-12-18T06:05Z — owner-r4 and coverage integration
+
+Dua lane terminal-valid diintegrasikan serial setelah review/evidence memadai; keduanya docs-only dan tidak membuka freeze implementation.
+
+1. `x/plan-owner-packet-r4` tip `1d87fc2` diintegrasikan pada merge `9000151`. Konten: owner decision packet/playbook yang direvisi, canonical XG-01..XG-28 worksheet R4, plus ROUTING NOTICE pada worksheet legacy yang menegaskan bahwa worksheet legacy bukan surface ratifikasi migration dan tidak dapat membuka freeze/cutover/GO. Independent review awal menemukan blocker B1 routing legacy; correction lane menutup blocker itu secara exact. Post-merge `npm run verify` **PASS 1941/1941**.
+2. `x/audit-migration-test-contract-coverage` tip `5a73870` diintegrasikan pada merge `256ba10`. Konten: audit point-in-time `docs/reviews/migration-test-contract-coverage-2026-12.md` yang memetakan contract-vs-tests dan menunjukkan banyak gate/artifact oracle masih `MISSING`/`PROSE-ONLY`. Koreksi lane memperbaiki tanggal audit menjadi `2026-12-18`, membersihkan trailing whitespace, serta mendokumentasikan remediation environment-only `npm ci --ignore-scripts` tanpa mengubah package files; verify lane PASS 1941/1941. Post-merge `npm run verify` **PASS 1941/1941**.
+
+Freeze-surface tetap nol untuk kedua merge (`src/`, `scripts/`, `package.json`, `package-lock.json`). Tidak ada push, tidak ada owner gate yang diputuskan, dan tidak ada production GO/implementation-ready claim. Merge berikutnya tetap menunggu review/inspection WS-01, WS-04, trust-custody, artifact-CAS, partition corrected, exact-lineage, dan R4 amendment.

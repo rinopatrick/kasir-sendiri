@@ -87,7 +87,7 @@ Serangan A-01 s.d. A-06 pada R1 awal tetap berlaku dan tidak diulang di sini (po
 ### A-08r "Dua sumbu retention dipakai untuk memperlemah privacy"
 
 **Serangan:** pemisahan MIN-R/MAX-R bisa disalahgunakan — forensic minimum dipakai membenarkan plaintext retention indefinite.
-**Pertahanan:** section 10.1.3 mewajibkan konflik diselesaikan eksplisit; matrix 10.2 mewajibkan MAX-R owner untuk semua plaintext-bearing class (indefinite hanya sah sebagai keputusan sadar tertulis); O17-B2 crypto-erase ditawarkan exact sebagai resolusi konflik. MIN-R bukan license melanggar privacy — ia forensic need yang harus dipenuhi dengan bentuk exposure minimal.
+**Pertahanan:** section 10.1 item 3 mewajibkan konflik diselesaikan eksplisit; matrix 10.2 mewajibkan MAX-R owner untuk semua plaintext-bearing class (indefinite hanya sah sebagai keputusan sadar tertulis); O17-B2 crypto-erase ditawarkan exact sebagai resolusi konflik. MIN-R bukan license melanggar privacy — ia forensic need yang harus dipenuhi dengan bentuk exposure minimal.
 **Residual:** enforcement tetap menunggu owner decision + implementation lane; tidak ada mekanisme desain yang bisa memaksa owner mengisi MAX-R.
 
 ### A-09 "Degraded-seal O23-W2 diam-diam melemahkan quorum"
@@ -115,7 +115,7 @@ Serangan A-01 s.d. A-06 pada R1 awal tetap berlaku dan tidak diulang di sini (po
 4. Rows `absent-pending-amendment` (movement-ordering proof, dependency graph, mutable matrix, copy/closure plans) dan `proposal-pending-ratification` (EM7+ artifacts) menunggu amendment/ratifikasi upstream — storage contract tidak menutupnya.
 5. ADV-14/C-16 unresolved: amendment upstream untuk pre-drop faithfulness digest + recovery semantics adalah precondition faithfulness control export; contract hanya membawa dependency marker.
 6. Interaksi XG-06/XG-18/XG-25 dicatat sebagai interaction; ownership gates itu tetap pada register aslinya.
-7. Bila owner memilih opsi yang menyiratkan schema/versioning change (O-CAS1/2 untuk EM6, O-REL1), amendment lane tersendiri wajib sebelum implementation — section 14.2.5 mewajibkan dependency itu dicatat pada isian R4.
+7. Bila owner memilih opsi yang menyiratkan schema/versioning change (O-CAS1/2 untuk EM6, O-REL1), amendment lane tersendiri wajib sebelum implementation — section 14.2 item 5 mewajibkan dependency itu dicatat pada isian R4.
 
 ## 5. Konsistensi lintas-dokumen yang dicek
 
@@ -152,7 +152,7 @@ Karena lane ini docs-only, verify membuktikan baseline repo/test suite tetap hij
 
 ## 7. Round-2 adversarial remediation record — canonical audit NEEDS-CHANGES
 
-Tanggal remediation: 2026-12. Input canonical: `docs/reviews/artifact-cas-retention-adversarial-r1-2026-12.md` verdict **NEEDS-CHANGES** dengan 12 blocker. Ini adalah addendum docs-only round-2, bukan re-audit independent dan bukan ratification. Status round-2 lama `CLOSED-IN-CONTRACT-SCOPE` terlalu longgar dan **tidak lagi authoritative**. Round-3 memakai tiga label konservatif:
+Tanggal remediation: 2026-12. Input canonical: `docs/reviews/artifact-cas-retention-adversarial-r1-2026-12.md` verdict **NEEDS-CHANGES** dengan 12 blocker. Ini adalah addendum docs-only round-2, bukan re-audit independent dan bukan ratification. Status round-2 lama `CLOSED-IN-CONTRACT-SCOPE` terlalu longgar dan **tidak lagi authoritative**. Round-4 memakai tiga label konservatif:
 
 - **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE** — contract schema/state/oracle dalam tiga file lane cukup exact untuk dua implementer/validator independen pada storage scope; tetap bukan implementation pass, owner closure, upstream ratification, atau production evidence.
 - **CORRECT-STORAGE-FLOOR-ONLY** — arah/floor storage benar tetapi end-to-end semantic masih bergantung upstream atau belum machine-complete.
@@ -160,20 +160,20 @@ Tanggal remediation: 2026-12. Input canonical: `docs/reviews/artifact-cas-retent
 
 ### 7.1 Closure map per blocker canonical
 
-| Audit blocker | Conservative status round-3 | Exact closure / residual dependency |
+|| Audit blocker | Conservative status round-4 | Exact closure / residual dependency |
 |---|---|---|
-| **B1 — registry/inventory** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | Sembilan family tetap perbaikan storage inventory. R3 merekonsiliasi central registry R5: candidate exists/non-authoritative/pre-review, artifact-CAS deferred-out-of-scope, dan amendment ini memicu digest refresh/family fail-closed pada registry candidate. Tidak ada closure central registry atau ADV-06 retention/dependency-order gate. |
-| **B2 — composite availability/F-XM** | **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE untuk evidence/aggregation schema; HONESTLY-BLOCKED-UPSTREAM untuk anchor end-to-end** | `artifact-cas-replication-evidence.v1`, closed blocker enum, deterministic aggregation, dan consumption boundary ditulis exact. `xm-anchor-binding-manifest`/validator tetap absent sehingga F-XM production composite tetap STOP. |
+| **B1 — registry/inventory** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | R4 memperbaiki reconciliation exact: registry R5 immutable object dipakai, independent review R4 dipin sebagai blob immutable, invalidation/currency matrix mencakup ketiga pinned artifact (contract, self-review, lane prompt), dan schema-vs-filename/encoding stream artifacts dipisah. Tetap tidak ada closure central registry, artifact-CAS normalization, atau ADV-06 retention/dependency-order gate. |
+| **B2 — composite availability/F-XM** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | `artifact-cas-replication-evidence.v1` kini lebih lengkap: copy-entry schema, quorum/owner-decision input, criticality typed input, blocker population rules, deterministic aggregation, dan crash-row tie-break. End-to-end composite F-XM masih bergantung `xm-anchor-binding-manifest`/validator/upstream registry, sehingga label machine-exact tidak dipakai. |
 | **B3 — trust custody** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | Storage floor epoch/catalog-loss/fork/compromise dipertahankan dan drill rows dipisah. Lane-25/XG-25 remediation, owner disposition, executable verifier/vectors tetap upstream blocked. |
-| **B4 — artifact-pair lifecycle** | **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE untuk entity/generation/reseal machine; HONESTLY-BLOCKED-UPSTREAM untuk consumption binding** | R3 memisahkan pair identity, generation, reseal event, consumption binding; `RESEALED_GENERATION` bukan state; transition/illegal/fork/concurrency matrix exact. Consumption marker/final transaction schema tetap absent. |
-| **B5 — replication/W1/W2** | **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE untuk contract oracle; implementation evidence absent** | Enum dipisah, slash-state dihapus, simple-vs-extended mapping, cross-domain visibility W1/W2, deadline state machine, deterministic precedence, dan drill timing rows ada. Belum ada implementation/fault-injection output. |
+| **B4 — artifact-pair lifecycle** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | R4 menghapus stale token, memisahkan lifecycle-terminal/consumption-terminal/resealable/destruction-pending, menulis exhaustive-by-default transition table, actor/idempotency/interleaving rules, dan versioned evidence schemas. Consumption marker/final transaction schema tetap absent. |
+| **B5 — replication/W1/W2** | **CORRECT-STORAGE-FLOOR-ONLY** | Enum dipisah, slash-state dihapus, simple-vs-extended mapping, cross-domain visibility W1/W2, exhaustive deadline transition table, deterministic precedence, copy evidence schema, quorum/criticality inputs, dan blocker population rules ditulis. Label machine-exact tidak dipakai karena belum ada implementation/fault-injection evidence dan composite inputs tetap upstream-dependent. |
 | **B6 — taxonomy** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | Storage tetap memakai triplet WS-04 asli dan fail-closed. R5 taxonomy mapping dibaca sebagai conditional-deferred, bukan resolution; tidak ada label copyRole/mutationOverlay atau promotion yang dikarang. |
-| **B7 — MIN-R/MAX-R** | **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE untuk conflict precedence** | Invalid-by-construction, form splitting, axis amendment, dan dependency-graph cleanup tetap exact. Measurement numeric bukan bagian closure ini. |
-| **B8 — legal hold** | **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE untuk lifecycle/propagation oracle; authority/legal inputs upstream** | `REVIEW_OVERDUE`, escalation, release validation, scan unknown/failed/forked, per-copy propagation/residual proof, dan drill negative rows ditambahkan. External legal/owner authority dan real media inventory belum dibuktikan. |
-| **B9 — measurement** | **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE untuk algebra/golden vector; MEASUREMENT-EVIDENCE-ABSENT untuk production numbers** | Formula non-rekursif `domain_required_free[d]`, `program_required_free_bytes`, worst-domain metric, u64 decimal strings, double-count rules, dan worked vector 4050/2200/6250 ditulis. Production-copy measurement tetap dependency. |
+| **B7 — MIN-R/MAX-R** | **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE untuk conflict precedence** | Invalid-by-construction, form splitting, axis amendment, dan dependency-graph cleanup tetap exact. Label ini dibatasi hanya pada precedence logic storage scope; numeric owner values/measurement bukan bagian closure ini. |
+| **B8 — legal hold** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | Enum v1 sekarang satu-satunya machine vocabulary; lowercase outcome lama dihapus, release-validation transition exhaustive, state-memory rule exact, propagation object typed/canonicalized, dan NOT_APPLICABLE reason enum ada. External legal/owner authority dan real media inventory tetap upstream/evidence dependency. |
+| **B9 — measurement** | **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE untuk algebra/golden vector; MEASUREMENT-EVIDENCE-ABSENT untuk production numbers** | Recursive term lama dihapus dari additive inventory, precedence section 12.1 exact, negative validator vector `MEASUREMENT_FORMULA_RECURSIVE_TERM_REJECTED` ditambahkan, dan worked vector 4050/2200/6250 tetap. Production-copy measurement tetap dependency. |
 | **B10 — control export** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | Required-on propagation matrix dan singleton `"UNRESOLVED-ADV14"` dipertahankan/diperluas. Registry rows candidate tidak menutup ADV-13/14/C-16; upstream amendment+validator/vectors wajib. |
-| **B11 — drill oracle** | **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE untuk matrix/schema; implementation evidence absent** | CAS-DR-001..030 one-fault parameterized rows, output schema, outcome enum, quantitative evidence, forbidden action count, canonical missing scenarios ditulis. Belum ada harness/execution pass. |
-| **B12 — hard dependency STOP** | **CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE untuk status schema/mapping; overall STILL_BLOCKED** | `artifact-cas-dependency-status.v1`, closed status/proof enums, transitive closure WS-04/ADV, final report mapping `CLOSED`/`STILL_BLOCKED`, fixture output object, registry stale/non-authoritative rule ditulis. Dependencies aktual tetap blocked. |
+| **B11 — drill oracle** | **CORRECT-STORAGE-FLOOR-ONLY** | CAS-DR-001..031 sekarang one-input-case/one-expected-outcome dengan closed outcome/fault/assertion catalogs, seed hex64 exact, fixture registry requirement, state-ref schema, verificationDepth enum, dan split anchor schema-vs-object cases. Label machine-exact tidak dipakai karena fixture registry/harness/execution evidence belum ada. |
+| **B12 — hard dependency STOP** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | `artifact-cas-dependency-status.v1` sekarang strict/computable: tagged presence exact, canonical serialization, proof cardinality, acceptance requirement booleans, canonical transitive closure digest dengan golden digest, machine applicability matrix, fixture output strict, dan embedded pre-dispatch object semua `STILL_BLOCKED`. Ini menutup schema computability dalam docs scope, tetapi dependency aktual tetap blocked/upstream/owner/measurement. |
 ### 7.2 Lane-prompt synchronization exact
 
 `lane-prompts/post-migration/26-artifact-cas-retention.md` disinkronkan sempit tetapi substantif:
@@ -181,7 +181,7 @@ Tanggal remediation: 2026-12. Input canonical: `docs/reviews/artifact-cas-retent
 1. precondition **2A** hard dependencies: artifact-specific implementation untuk rows absent/partial/blocked STOP; hanya generic fixture synthetic `(environment=fixture,dataClass=synthetic,artifactPurpose=contract-fixture)` yang boleh, dan outputnya bukan rehearsal/readiness/production evidence;
 2. reading list ditambah canonical audit, machine-check audit, WS-01 owner-correction/cost interface, WS-04 design+adversarial, copy-forward R3 amendments, signing custody runbook+R2 adversarial;
 3. mission diperluas ke F-DB/F-TRC/F-OPS dan lifecycle families baru;
-4. replication/state machine drill, composite availability, artifact-pair lifecycle, environment triplet, custody boundary, legal-hold/dependency graph, controlExportFaithfulness, measurement per-domain, STOP matrix acceptance dimasukkan ke order implementasi/test plan/acceptance criteria.
+4. replication copy evidence/quorum/criticality, artifact-pair exhaustive transition/evidence schemas, drill CAS-DR-001..031 exactly-one-outcome catalogs, dependency-status canonical digest/applicability validation, legal-hold enum v1/propagation proof, measurement non-recursive algebra, environment triplet, custody boundary, controlExportFaithfulness, dan STOP matrix acceptance dimasukkan ke order implementasi/test plan/acceptance criteria.
 
 ### 7.3 Upstream evidence read cross-check round-2
 
@@ -228,3 +228,25 @@ Input round-3: independent review git object `8b111719a4394630145e7cc6e96c620a1d
 ### 8.2 Hal yang sengaja tidak diklaim
 
 Tidak ada klaim implementation pass, validator pass, owner acceptance, registry ratification, WS-04 dispatchability, custody closure, control-export faithfulness, atau production readiness. Central registry R5 tetap upstream moving; bila registry berubah, dependency-status artifact wajib membandingkan revision/digest dan default `STILL_BLOCKED`. Semua blocked dependencies pada section 15 tetap berlaku; perubahan spelling cost proof/row partition adalah conditional candidate reconciliation, bukan ratification upstream.
+
+
+
+## 9. Round-4 independent-review remediation record
+
+Input round-4: independent review canonical git object `d7316978d2f844ca52a3852959f2344d402ac8de:docs/reviews/artifact-cas-round3-independent-review-2026-12.md`, verdict **NEEDS-CHANGES** dengan delapan blocker R3-B1..R3-B8 dan required correction order tujuh langkah. Dokumen ini adalah self-remediation record, bukan pembatalan verdict itu. Verdict round-3 **tidak** terbatalkan oleh update self-review atau lane prompt; independent re-review ulang wajib membaca final git object/commit range baru.
+
+### 9.1 Required correction order coverage round-4
+
+| Required step | Round-4 disposition |
+|---|---|
+| 1 registry reconciliation exact | Contract section 1.2.2 sekarang memakai immutable blob pin untuk independent review R4, invalidation/currency matrix per pinned artifact contract/self-review/lane prompt, serta schema-vs-filename/encoding exact untuk finalization journal dan stream artifacts. |
+| 2 dependency-status computable | Contract section 15.1 ditulis ulang: strict data model, tagged presence exact, canonical serialization, proof cardinality, acceptance booleans, canonical closure digest algorithm dengan golden digest, machine applicability matrix, validation rules, dan embedded pre-dispatch object semua `STILL_BLOCKED`. |
+| 3 replication/artifact-pair machine schemas | Contract sections 1.6A dan 5.2c diperbaiki: copyStates entry schema, quorum/owner-decision input, criticality typed, blocker population, crash tie-break, exhaustive deadline transitions, artifact-pair terminality/events/idempotency/interleaving/evidence schemas. |
+| 4 legal-hold + measurement | Sections 10.5/10.5A menyatukan enum v1, typed propagation schema/canonicalization/state-memory; section 12/12.1 menghapus recursive term dan menambah precedence+negative vector. |
+| 5 drill oracle residual | Section 9 sekarang closed outcome/fault/assertion catalogs, exact fixture/seed/state schemas, verificationDepth enum, exactly-one outcome rows CAS-DR-001..031, dan anchor schema/object split. |
+| 6 closure map konservatif | Section 7.1 round-4 menurunkan B2/B4/B5/B8/B11/B12 dari label machine-exact; hanya B7 precedence dan B9 algebra yang tetap machine-exact dalam scope sempit karena tidak lagi contradictory. Dead refs dan lane enum mismatch diperbaiki. |
+| 7 independent re-review | Belum dilakukan dan memang tidak boleh dilakukan oleh lane remediation ini. Reviewer independent harus menilai final commit/range, evidence blob, schema consistency, closure digest recompute, drill catalog exactness, dan apakah label konservatif bertahan. |
+
+### 9.2 Hal yang sengaja tidak diklaim round-4
+
+Tidak ada klaim implementation pass, validator pass, owner acceptance, registry ratification, WS-04 dispatchability, custody closure, control-export faithfulness, production readiness, atau production GO. Dependency-status embedded object adalah negative golden pre-dispatch vector semua `STILL_BLOCKED`; ia bukan evidence runtime. XG-16/XG-17/XG-23/XG-25 tetap blocked/open sesuai contract. Semua upstream dependencies section 15 tetap fail-closed sampai proof exact ada.

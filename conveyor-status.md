@@ -783,3 +783,11 @@ Trust round-7 di `22f1e5f` (2 checkpoints): count failure fixed 25+6=31 exact, D
 Lane aktif sekarang: (1) R4 round-6 independent review thread `mcp:6b68cdcc` — draft NEEDS-CHANGES ada uncommitted di worktree (R5-01/R5-04 CLOSED, R5-02/03 partial, R4-4/4-5/4-6 tidak/partial closed, 6 blocker baru R6-01..06: XV-P1 non-recomputable, phase discrimination ambiguous, artifactRole prose-only, DV-P1 incomplete, dependency digest shape, CAS state false at pin); nudge commit-reminder terkirim, watcher rescue `6cca662f`; rencana: integrasikan review, lalu correction round-7 ke lane `mcp:9e5bd5c8` dari `4cca7ad` per correction order lines 229-238 + final-refresh. (2) WS-04 round-5 correction (watcher `bf9d09c4`). (3) trust round-8 vector completion (watcher `9c961079`). (4) owner round-4 correction sempit (watcher `6b1b99ec`). (5) CAS round-4 independent review thread `mcp:254051c6` (watcher `1a9db6ef`).
 
 Keeper/remote: backup `origin/integrate/keeper` terakhir `dd5729f`; local keeper sudah beberapa ledger+merge commits di atasnya — scan+fast-forward batch pending. Merge `main` TETAP BLOCKED. Freeze implementation 0 sepanjang sesi. Verify PASS 1941/1941 di setiap merge evidence.
+
+---
+
+## 2026-12-18T17:56:38Z — owner/WS-04 correction selesai; dua re-review berjalan
+
+Owner round-4 correction selesai di `d348cad` (1 file, evidenceEnvironment lowercase pinned, decisionBinding dua-state exact, watcher recompute 4 vector byte-exact MATCH, regression boundary utuh). Re-review round-4 dispatched: thread `mcp:76c74a83-065a-4274-8ca9-1e0f4ea13846`, branch `x/review-owner-surface-round4-independent`, watcher `1539a820`.
+
+WS-04 round-5 correction selesai di `3d1b8f5` (4 checkpoints, 3 file, 222+/29-: invariant proof matrix, ledger independence invariant, rollback legality/nullability+cardinality matrices). Re-review round-5 dispatched: thread `mcp:43fbb7b9-53a7-42f2-889d-8ec22ad5540c`, branch `x/review-ws04-remediation-r5-independent`, watcher `5aa74629`.

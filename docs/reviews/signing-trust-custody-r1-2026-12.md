@@ -332,8 +332,8 @@ Semua property dalam object signature required sesuai presence marker; root `sig
 `ownerDecisionRef` sekarang mempunyai schema object exact di §5.2A.2/§5.2B.1/§5.2B.2:
 
 - `decisionId` machine-stable dan `decisionRef` locator non-secret;
-- `documentRef` content-addressed final decision document plus `decisionDigest` yang harus exact copy `documentRef.digest`; digest input bytes adalah final canonical/native artifact bytes sesuai artifact class, bukan prose pilihan bebas;
-- `chosenOptionId` dan/atau `chosenOptionTextHash` dengan null rules explicit; text hash input adalah UTF-8 exact option text tanpa trailing newline tambahan/normalisasi;
+- `documentRef` content-addressed final decision document plus `decisionDigestSha256` yang harus exact copy `documentRef.digest`; digest input bytes adalah final canonical/native artifact bytes sesuai artifact class, bukan prose pilihan bebas;
+- `chosenOptionId` dan/atau `chosenOptionDigestSha256` dengan null rules explicit; text hash input adalah UTF-8 exact option text tanpa trailing newline tambahan/normalisasi;
 - `witnessTranscriptRef` nullable dengan applicability rule;
 - `applicabilityScope` closed enum `global|environment|installation|artifact|ceremony` plus matrix exact untuk `scopeEnvironment`, `scopeInstallationId`, `scopeArtifactKind`, dan `scopeCeremonyKind`;
 - `artifactRefs[]` supporting exhibits only, deterministic ordering, no duplicate `documentRef`.
@@ -397,8 +397,40 @@ PASS ini tetap hanya baseline verification. Ia bukan bukti schema Lane 25 sudah 
 6. Physical custody truth, host/binary integrity, witness truth, dan owner/key compromise tetap operational trust boundary yang tidak dapat dibuktikan oleh schema JSON.
 7. Consumer semantic checks boundary/copy/EM6 tetap harus diadaptasi sebagai evidence input sesuai registry; lane docs ini tidak menyelesaikan semantic upstream itu.
 
-## 12. Kesimpulan R1
+## 12. Post-merge remediation round 3 — crypto-adversarial R2 correction lane
+
+Round 3 ini menanggapi audit canonical `docs/reviews/signing-trust-custody-crypto-adversarial-r2-2026-12.md` (NEEDS-CHANGES). Round 1/2 di atas tetap historis; bila shape/semantics v1 di sana bertentangan dengan runbook §5.2C, §5.2C v2 yang authoritative. Tidak ada implementation code, owner gate decision, production evidence, atau production GO dalam lane ini.
+
+### 12.1 Closure map per blocker
+
+| Blocker | Status round 3 | Koreksi kontrak exact |
+|---|---|---|
+| R2-B01 digest identity circular | **closed at contract level** | Runbook §5.2/§5.2C.3-4 memaksa root object Lane-25 memakai root digest `stripForRootDigest` sebagai satu-satunya `evidenceRef.digest/contentId/contentDigest`; small JSON non-Lane memakai exact canonical file bytes; native artifact memakai final immutable bytes; serialized signed container hash hanya diagnostik. §5.2C.4 kini memuat full unsigned canonical bytes, root digest, full signed serialized canonical bytes, serialization hash diagnostik, dan authoritative `evidenceRef` fixture. |
+| R2-B02 canonical JSON not byte-exact | **closed for Lane-25 contract; upstream reconciliation blocked** | Runbook §5.2 mendefinisikan `kasir-sendiri-canonical-json-sha256-xg25-v1`: Unicode scalar validity, UTF-16 key ordering, duplicate-preserving lexical parser, escape table exact, integer-only number grammar/range, bigint rejection, resource budgets, JSONL framing, byte-compare validation, dan golden accept/reject vectors. Ia tidak mengklaim amend archive canonicalization; interoperabilitas archive/R4 tetap dependency fail-closed sampai upstream amendment. Helper `src/lib/canonical-json.ts` tetap non-authoritative. |
+| R2-B03 signature strippable / metadata unbound | **closed at contract level** | §5.2C.3-4: signature wajib pada final evidence semua environment; absent hanya draft pre-signing dan selalu `XG25_SIGNATURE_INVALID`; strip test ND-31. Signer label, key epoch, trusted/public fingerprint, signing time, transcript ref, payload hash masuk protected metadata digest dan preimage v2; ceremony binding memakai transcript step `xg25-signature-binding`. |
+| R2-B04 ownerDecisionRef forgeable/replayable | **closed at contract level** | §5.2C.2/5 menambahkan `xg-decision-closure-v1` extract digest-bound dengan nama field R4 exact (`decisionDigestSha256`, `artifactDigestsSha256`, `ratifierName`, `ratifiedAtUtc`, `decisionScope/Expiry/Binding`, `blockingExceptions`, `closedAtUtc`), gate id, closure state/evidence, ratifier/time validity, incarnation/branch scope, artifact refs, witness transcript requirement, dan exact invalid/replayed/missing codes. Format civil-date ambigu tetap invalid untuk machine use sampai R4 amendment. |
+| R2-B05 rollback/truncation resistance | **closed at contract level** | §5.2C.1/3/6 menambahkan incarnation/branch scope, presented-vs-external chain head assertions, digest-bound checkpoint, current-production equality requirement, historical prefix rule, stale/fork failure semantics, dan ND-34. Tidak ada automatic winner. |
+| R2-B06 key-copy lifecycle inconsistent/not machine-checkable | **closed at contract level** | §5.2C.2/7 menambahkan `backup-copied`, exact custodyCopy fields, creation-method mapping, transition matrix, evidence digest requirements, terminal incident states, duplicate/same-custodian invalidity, dan larangan private-key bytes/hash tetap. ND-37 ditambahkan. |
+| R2-B07 secret scan vacuous | **closed at contract level** | §5.2C.2/8 menambahkan scanner/version/implementation/ruleset digest, exact coverage closure over required refs, positive/negative controls, canary drill, recursive archive/depth/size rules, opaque-binary boundary, no-skip floor, dan `XG25_SECRET_SCAN_INCOMPLETE`. ND-36 ditambahkan. |
+| R2-B08 replication quorum/degraded floor absent | **closed at contract level** | §5.2C.2/9 menambahkan replication quorum objects, minimum two independent verified copies, degraded one-copy semantics, zero-copy fail-closed, quarantine/repair/full-hash restore, owner restore window, independence classes, dan check `replication-quorum`. ND-35 plus ND-38..ND-40 untuk zero-copy, independence misclassification, corrupt replica, dan premature repair ditambahkan. |
+| R2-B09 failure precedence / not-applicable nondeterministic | **closed at contract level** | §5.2C.10 menambahkan applicability proof rules, cascade suppressor tunggal `canonical-schema`, per-check ordered precedence, deterministic `failureReasons`, new failure codes, dan multi-defect golden scenarios. Missing signature final evidence never not-applicable. |
+| R2-B10 XG-25 not machine-hard-gated executable | **honestly blocked dependency** | Tidak dapat ditutup dalam docs-only 3-file scope karena lane dilarang mengedit `src/`, `scripts/`, `package.json`, `package-lock.json`. §5.2C.12 menulis fail-closed requirement exact: executable release/verify harus load registry v2, exit non-zero pada critical failure/applicability invalid, tidak ada production bypass, dan sampai itu ada setiap production signing/sealing/GO invalid. Ini bukan closure executable. |
+
+### 12.2 Residual dependencies setelah round 3
+
+1. **Implementation executable hard-gate XG-25** pada `src/`/`scripts/`/release surface — blocked dependency exact R2-B10.
+2. **Upstream archive/R4 canonicalization amendment** untuk interoperabilitas suite Lane-25 dengan `kasir-sendiri-canonical-json-sha256-v1` cross-artifact.
+3. **WS-03/R4 artifact registry/boundary sequencing** tetap unsettled; mapping Lane-25 tetap provisional dan tidak boleh diklaim production integration.
+4. Owner gates tetap terbuka: custody decision XG-25/D3 (dengan terminologi owner-approved, bukan legacy packet ambiguity), witness mode production, XG-15/XG-16/XG-17/XG-28, replication restore window, artifact root, retention/encryption/destruction, dan incident disposition.
+5. Physical custody truth, host/binary integrity, witness truth, dan owner/key compromise tetap operational trust boundary yang tidak dapat dibuktikan schema JSON.
+6. Belum ada implementation, executable negative-drill harness, fixture/rehearsal evidence nyata, independent verifier, production ceremony, owner approval, atau production GO.
+
+### 12.3 Verification round 3
+
+Lane ini docs-only dan tidak menjalankan `npm run verify` penuh sesuai batas dispatch. Verification lane adalah exact file-scope check dan `git diff --check` sebelum commit; hasilnya dilaporkan pada final lane report/commit evidence, bukan dianggap executable verification.
+
+## 13. Kesimpulan R1
 
 Paket ini memberi kontrak operational/machine-checkable yang cukup untuk direview owner dan dipakai sebagai dasar implementation lane XG-25. Ia sengaja konservatif: fingerprint external tetap root operational, catalog/transcript/ledger hanya evidence, artifact native contracts tidak digandakan, dan owner policy tidak diputuskan agent.
 
-Status tetap: **bukan implementation-ready claim, bukan owner approval, bukan production GO**.
+Status tetap: **bukan implementation-ready claim, bukan owner approval, bukan production GO**. Round 3 menutup defect kontrak R2-B01..R2-B09 pada level dokumen, tetapi R2-B10 tetap blocked sampai executable hard-gate implementation ada; karena itu status ini tidak berubah.

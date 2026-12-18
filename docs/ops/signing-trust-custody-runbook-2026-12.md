@@ -1509,7 +1509,11 @@ Section ini adalah satu-satunya schema/evidence oracle authoritative untuk Lane-
 
 #### 5.2D.1 Primitive types, enum union, budget, dan array ordering
 
-Primitive notation sama dengan §5.2A.1 kecuali bila diganti di sini. `storageClass` bukan type bebas: dalam `custodyCopy` ia exact alias `keyCopyStorageClass`; dalam `custodyEndpoint` ia tetap bounded string artifact-media class. Enum tambahan/perubahan authoritative:
+Primitive types authoritative, dicetak lengkap di sini: `str(N)` UTF-8 1..N byte tanpa control/leading-trailing whitespace; `hex64` lowercase hex 64; `contentId` `sha256:`+hex64; `micros`/`uint` integer 0..2^53-1; `seq` integer 1..2^53-1; `b64sig64` regex `^[A-Za-z0-9+/]{86}==$` decode 64 byte; `pemPublicKey` exact Ed25519 SPKI PEM LF-only. Objects closed; required nullable harus ada; optional absent tidak pernah null; array ordered; enum byte-exact. `storageClass` dalam custodyCopy exact alias `keyCopyStorageClass`; dalam custodyEndpoint bounded artifact-media string.
+
+Enum final authoritative lengkap: `environment=fixture|rehearsal|production`; `participantRole=owner|operator|witness|custodian|verifier|agent`; `presence=local-physical|local-console|remote-observed|not-present`; `networkClass=offline|loopback-only|trusted-local|online|unknown`; `checkResult=pass|fail|not-applicable`; `severity=critical|major|info`; `witnessMode=independent-witness|owner-solo-approved-deviation|not-required-fixture`; `attestationMethod=physical-signoff|electronic-signoff|owner-approved-deviation|not-required-fixture`; `keyEpochStatus=active|retired|compromised`; `artifactAction=create|verify|relocate|backup|restore-verify|approve-destruction|destroy|quarantine`; `reportOutcome=pass|fail-closed|quarantined`; `ownerDecisionScope=global|environment|installation|artifact|ceremony`; `sourceClass=owner-controlled-custody-record|write-protected-catalog|offsite-catalog|owner-controlled-other-approved|artifact-root|database-under-verify`; `keyCopyStorageClass=host_protected_storage|offline_usb|hardware_token|paper_backup|owner_controlled_other`; `keyCopyState=sealed-offline|in-use-window|relocated|backup-copied|separated-copy|destruction-approved|destroyed|lost|stolen|unexplained`; `chainLedgerKind=catalog|transcript|artifact-custody`; `verificationMode=production-current|historical-evidence|fixture-only`; `trustedFingerprintSource` shape final `{sourceClass:sourceClass,fingerprint:hex64,keyEpochId:str(120),capturedAtUtcMicros:micros,captureWitnessDigest:hex64,ownerDecisionDigest:hex64|null}`.
+
+Enum tambahan/perubahan authoritative:
 
 ```text
 ceremonyKind = generate-key | capture-fingerprint | register-key | activate-key |
@@ -1520,7 +1524,7 @@ ceremonyKind = generate-key | capture-fingerprint | register-key | activate-key 
   post-move-verify | separate-key-copy | approve-key-copy-destruction |
   complete-key-copy-destruction | declare-key-copy-incident |
   owner-decision-ratification | final-report-scan-attestation
-stepKind = inventory-pass | inventory-fail | open-window | close-window |
+stepKind = generate-key-material | export-private-key | import-key-copy | register-key-epoch | activate-key-epoch | rotate-key-epoch | retire-key-epoch | sign-artifact-operation | verify-artifact-operation | backup-object | relocate-object | destroy-object | quarantine-object | inventory-pass | inventory-fail | open-window | close-window |
   residue-scan-pass | residue-scan-fail | post-move-verification-pass |
   post-move-verification-fail | separation-assertion-pass | separation-assertion-fail |
   destruction-approval | destruction-execution | incident-attestation |
@@ -1549,11 +1553,41 @@ Ordering authoritative untuk semua array baru dan array logical-set:
 | `replicationQuorum.copies[]` | sort `copyId` |
 | `ownerDecisionRefs[]` | sort `(gateId,decisionId)` |
 | `artifactRefs[]`, `nativeEvidenceRefs[]`, `negativeDrillRefs[]`, `scannedRefs[]` | sort `(contentId,digest,byteSize)` |
-| `participants[]` | order ceremony significance, harus unik `(role,label)` |
+| `participants[]` | sort `(role,label)`; harus unik pair itu |
 | `steps[]` | strictly increasing `sequence` tanpa gap |
 | `checks[]` | canonical check order registry; duplicate checkId invalid |
 | `keyEpochs[]` | strictly increasing `epochOrdinal` |
 | `custodyCopies[]` | sort `copyLabel` |
+| `issuer.roles[]` | fixed enum-declaration order |
+| `step.evidenceRefs[]`, `scanAttestationRefs[]`, `verification.nativeEvidenceRefs[]` | sort `(contentId,digest,byteSize)` |
+| `artifactDigestsSha256[]` | sort hex string |
+| `artifacts[]` | sort `(contentDigest,contentId,kind)` |
+| `deviations[]` | sort `deviationId` |
+| `historicalPrefixProofs[]` | sort `(ledgerKind,ledgerId,fromSequence)` |
+
+XG25 ordering comparison semantics executable: strings dibandingkan sebagai UTF-8 byte strings pada canonical unescaped representation; integers numerically; tuple dibandingkan lexicographically field-by-field kiri-ke-kanan. Tidak ada locale/collation/NFKC. Equality sort tidak menghapus duplicate; duplicate logical key invalid.
+
+Ceremony→step registry constructible minimum; unknown mapping invalid. Exact sequence adalah union operational step wajib lalu proof step wajib berurutan seperti tercantum:
+
+| ceremonyKind | required stepKind sequence |
+|---|---|
+| generate-key | generate-key-material, inventory-pass, owner-decision-binding bila applicable |
+| register-key | import-key-copy, register-key-epoch, inventory-pass |
+| activate-key/rotate-key/retire-key | activate-key-epoch/rotate-key-epoch/retire-key-epoch, inventory-pass |
+| export-key/open-key-use-window | export-private-key, open-window |
+| sign-artifact | sign-artifact-operation, xg25-signature-binding |
+| verify-artifact | verify-artifact-operation, replication-copy-verification bila replica input |
+| backup-key-copy/backup-artifact | backup-object, replication-write-outcome, replication-copy-verification |
+| relocate-key-copy/relocate-artifact | relocate-object, post-move-verification-pass, inventory-pass |
+| separate-key-copy | backup-object, separation-assertion-pass |
+| approve-key-copy-destruction | destruction-approval |
+| complete-key-copy-destruction | destruction-execution, residue-scan-pass, inventory-pass |
+| destroy-artifact | destroy-object, residue-scan-pass, inventory-pass |
+| incident-review/declare-key-copy-incident | incident-attestation, owner-decision-binding bila owner disposition required |
+| owner-decision-ratification | owner-decision-binding, witness-identity-proof |
+| final-report-scan-attestation | final-report-scan |
+
+Operational step adalah procedure action; proof step adalah evidence predicate. Satu transcript dapat memuat optional deviations, tetapi required sequence di atas tidak boleh hilang/reorder.
 
 #### 5.2D.2 Complete final shape registry
 

@@ -160,7 +160,7 @@ Tanggal remediation: 2026-12. Input canonical: `docs/reviews/artifact-cas-retent
 
 ### 7.1 Closure map per blocker canonical
 
-|| Audit blocker | Conservative status round-4 | Exact closure / residual dependency |
+| Audit blocker | Conservative status round-4 | Exact closure / residual dependency |
 |---|---|---|
 | **B1 — registry/inventory** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | R4 memperbaiki reconciliation exact: registry R5 immutable object dipakai, independent review R4 dipin sebagai blob immutable, invalidation/currency matrix mencakup ketiga pinned artifact (contract, self-review, lane prompt), dan schema-vs-filename/encoding stream artifacts dipisah. Tetap tidak ada closure central registry, artifact-CAS normalization, atau ADV-06 retention/dependency-order gate. |
 | **B2 — composite availability/F-XM** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | `artifact-cas-replication-evidence.v1` kini lebih lengkap: copy-entry schema, quorum/owner-decision input, criticality typed input, blocker population rules, deterministic aggregation, dan crash-row tie-break. End-to-end composite F-XM masih bergantung `xm-anchor-binding-manifest`/validator/upstream registry, sehingga label machine-exact tidak dipakai. |
@@ -174,6 +174,7 @@ Tanggal remediation: 2026-12. Input canonical: `docs/reviews/artifact-cas-retent
 | **B10 — control export** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | Required-on propagation matrix dan singleton `"UNRESOLVED-ADV14"` dipertahankan/diperluas. Registry rows candidate tidak menutup ADV-13/14/C-16; upstream amendment+validator/vectors wajib. |
 | **B11 — drill oracle** | **CORRECT-STORAGE-FLOOR-ONLY** | CAS-DR-001..031 sekarang one-input-case/one-expected-outcome dengan closed outcome/fault/assertion catalogs, seed hex64 exact, fixture registry requirement, state-ref schema, verificationDepth enum, dan split anchor schema-vs-object cases. Label machine-exact tidak dipakai karena fixture registry/harness/execution evidence belum ada. |
 | **B12 — hard dependency STOP** | **CORRECT-STORAGE-FLOOR-ONLY + HONESTLY-BLOCKED-UPSTREAM** | `artifact-cas-dependency-status.v1` sekarang strict/computable: tagged presence exact, canonical serialization, proof cardinality, acceptance requirement booleans, canonical transitive closure digest dengan golden digest, machine applicability matrix, fixture output strict, dan embedded pre-dispatch object semua `STILL_BLOCKED`. Ini menutup schema computability dalam docs scope, tetapi dependency aktual tetap blocked/upstream/owner/measurement. |
+
 ### 7.2 Lane-prompt synchronization exact
 
 `lane-prompts/post-migration/26-artifact-cas-retention.md` disinkronkan sempit tetapi substantif:

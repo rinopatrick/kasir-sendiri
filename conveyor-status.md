@@ -451,3 +451,23 @@ Catatan ini tidak mengubah status integrasi; WS-01 tetap **integrated but defect
 - Post-merge verify: **PASS 1941/1941**, exit 0
 - Audit verdict: **NEEDS-CHANGES; 10 rehearsal-evidence blockers**
 - Interpretation: evidence adversarial masuk keeper; ini bukan approval contract, bukan owner ratification, bukan implementation authorization, dan production/cutover tetap NO-GO default sampai blocker ditutup dengan amendment yang direview.
+
+---
+
+## 2026-12-18T09:29:29Z — fanout correction lanes pasca-audit
+
+Base dispatch: `5b72bc8`. R4 registry sengaja ditahan sebagai final integrator karenaWS-01/trust/CAS/WS-04/owner-surface corrections akan mengubah digest/semantics upstream; mengintegrasikan R4 sekarang akan membuatnya langsung stale. Empat correction lane SWE-2.1 Max berjalan paralel dengan file-scope disjoint:
+
+| Lane | Thread | Branch | Scope utama |
+|---|---|---|---|
+| Trust custody remediation R3 | `mcp:8ed5fa0b-028a-4a7f-b43d-5e545def99d6` | `x/plan-trust-custody-remediation-r3` | runbook/review/prompt lane 25 |
+| Artifact CAS remediation R2 | `mcp:72d2b952-c362-4d1b-b623-03555080f9d0` | `x/plan-artifact-cas-remediation-r2` | contract/review/prompt lane 26 |
+| WS-04 rehearsal remediation R2 | `mcp:8cdc0177-3fa8-4416-8f8a-2f06f75499d0` | `x/plan-ws04-rehearsal-remediation-r2` | design/review/prompt lane 22 |
+| Owner surface remediation R1 | `mcp:3bed8f1c-45b9-4d2f-9f65-e4ea15c218b5` | `x/plan-owner-surface-remediation-r1` | sembilan owner-facing files |
+
+Independent review lanes yang masih berjalan:
+
+- WS-01 round-3: `mcp:fbbc578a-c2ee-43b4-a636-240cb0eb1235`, branch `x/review-ws01-round3-independent`
+- R4 registry: `mcp:4cb7fe6a-5118-4ecd-ae51-f5c43b820a8d`, branch `x/review-r4-registry-independent`
+
+Sequencing constraint: WS-01 round-3 harus stabilize/integrate lebih dulu, lalu R4 refresh digest/status, baru R4 final dapat dinilai. Correction lanes lain boleh paralel karena mereka adalah upstream moving parts yang nanti harus diserap final R4.

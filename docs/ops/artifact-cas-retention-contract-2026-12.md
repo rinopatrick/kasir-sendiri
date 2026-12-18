@@ -283,7 +283,7 @@ Versioned evidence schemas minimum:
 | `artifact-cas-pair-consumption-evidence.v1` | `schema` const, `pairId`, `generationOrdinal`, `consumptionMarkerDigest`, `finalTransactionDigest`, `activationBoundaryDigest`, `occurredAtUtcMicros`; schema upstream marker/transaction masih absent sehingga object ini tidak dapat valid diproduksi sekarang |
 | `artifact-cas-pair-destruction-evidence.v1` | `schema` const, `pairId`, `generationOrdinal`, `destructionEventId`, `legalHoldPropagationRefs[]`, `dependencyGraphProofRef`, `residualScanDigest`, `destructionMethod`, `occurredAtUtcMicros` |
 
-Tagged presence object representation exact: `{"present":false}` atau `{"present":true,"value":"<decimal-or-hex-string>"}`; tidak ada null, omitted ambiguous field, atau prose placeholder.
+Tagged hash presence object representation exact: `{"present":false}` atau `{"present":true,"value":{"algorithm":"sha256","hex":"<lowercase hex64>"}}`; tidak ada null, decimal ambiguity, omitted ambiguous field, uppercase hex, atau prose placeholder. Closed `failureClass` enum v1: `HASH_MISMATCH`, `SIZE_MISMATCH`, `TRUNCATED`, `POST_HASH_MUTATION`, `MANIFEST_MISSING`, `TARGET_MISSING`, `CONSUMPTION_BINDING_INVALID`, `CUSTODY_FORK`, `CUSTODY_ROLLBACK`, `ANCHOR_UNAVAILABLE`, `WRITE_CRASH_UNKNOWN`, `SCHEMA_INVALID`, `DEPENDENCY_BLOCKED`, `LEGAL_HOLD_BLOCKED`, `UNKNOWN_CRITICAL_EVIDENCE`. Validation vectors wajib menolak failureClass unknown, hash uppercase/panjang salah, tagged hash null, scalar/copy count inconsistency, dan transition pair tidak terdaftar.
 
 
 ## 2. Storage invariants yang bukan owner-optional
@@ -451,6 +451,26 @@ State machine dibagi dua level. Tidak ada state aggregate yang boleh disimpulkan
 
 Transisi yang tidak sah: `CORRUPT→AVAILABLE_COPY` tanpa `QUARANTINED`, `REPAIRING` + full-hash verify; `UNVERIFIED→AVAILABLE_COPY` tanpa verification evidence; mengedit bit copy corrupt in-place; menjadikan rename-unknown success tanpa reread/digest proof. Semua transisi gagal menulis immutable failure evidence.
 
+Per-copy transition machine memakai closed event enum v1: `DISCOVERED`, `WRITE_COMPLETED`, `VERIFY_START`, `VERIFY_PASS`, `VERIFY_FAIL`, `CORRUPTION_DETECTED`, `QUARANTINE_APPLIED`, `REPAIR_START`, `REPAIR_VERIFY_PASS`, `REPAIR_VERIFY_FAIL`, `PUBLISH_COMMITTED`, `PUBLISH_ROLLBACK_OR_UNKNOWN`, `MEDIA_OR_COPY_LOST`, `STALE_OR_FORK_DETECTED`, `DISPOSITIONED_RETIRE`. Matrix valid exact:
+
+| from | event | guard | to |
+|---|---|---|---|
+| initial/none | `DISCOVERED`/`WRITE_COMPLETED` | locator normalized | `UNVERIFIED` |
+| `UNVERIFIED` | `VERIFY_START` | read-only open | `VERIFYING` |
+| `VERIFYING` | `VERIFY_PASS` | full required verification evidence valid | `VERIFIED` |
+| `VERIFYING` | `VERIFY_FAIL`/`CORRUPTION_DETECTED` | failure evidence immutable | `CORRUPT` |
+| `CORRUPT` | `QUARANTINE_APPLIED` | incident/quarantine refs | `QUARANTINED` |
+| `QUARANTINED` | `REPAIR_START` | independent verified source, disposition valid | `REPAIRING` |
+| `REPAIRING` | `REPAIR_VERIFY_PASS` | full rehash/reread pass | `VERIFIED` |
+| `REPAIRING` | `REPAIR_VERIFY_FAIL` | mismatch/uncertain | `QUARANTINED` |
+| `VERIFIED` | `PUBLISH_COMMITTED` | registry/index transaction + parent fsync valid | `AVAILABLE_COPY` |
+| `VERIFIED`/`AVAILABLE_COPY` | `PUBLISH_ROLLBACK_OR_UNKNOWN` | publish proof absent/uncertain | `UNAVAILABLE_COPY` |
+| any nonterminal | `MEDIA_OR_COPY_LOST` | copy/media unavailable | `UNAVAILABLE_COPY` |
+| any nonterminal | `STALE_OR_FORK_DETECTED` | stale/fork evidence | `QUARANTINED` |
+| any state | `DISPOSITIONED_RETIRE` | retention/destruction authority valid | terminal retired copy evidence |
+
+Semua state×event pairs yang tidak terdaftar illegal-by-default dan menghasilkan failure evidence, bukan silent no-op. `VERIFY_START` bersifat idempotent hanya bila attemptId sama; attempt baru membuat generation evidence baru. Slash pada sel from/event di atas adalah Cartesian expansion exact atas enum yang disebut.
+
 #### B. Aggregate availability-unit states
 
 | Aggregate | Definisi exact | Consumption authority |
@@ -515,14 +535,16 @@ Schema logical: `artifact-cas-replication-evidence.v1`. Unknown critical field, 
 | `familyId` | enum `F-EM6/F-XM/F-BND/F-PROJ/F-DB/F-TRC/F-OPS/F-BKP/F-XPORT` | required | family inventory exact; tidak di-infer dari path |
 | `artifactCriticality` | enum `TRUST_CRITICAL`, `COMPOSITE_CRITICAL`, `NONCRITICAL_OPERATIONAL`, `FIXTURE_DIAGNOSTIC` | required | nilai typed dari registry/inventory row; implementer tidak mengklasifikasi dari prose. Registry/inventory absent berarti dependency blocked, bukan inference |
 | `dependencyCriticality` | enum `PRODUCTION_TRUST_CRITICAL`, `FIXTURE_DIAGNOSTIC_ONLY`, `NOT_APPLICABLE` | required | nilai typed dari dependency applicability rule section 15.1; implementer tidak mengklasifikasi dari prose |
+| `dependencyStatusRef` | object refs+digest ke artifact section 15.1 | required saat dependency matrix dievaluasi | status/proof binding |
+| `evidenceRefs` | array unique refs/digests | required, may be empty only for synthetic fixture declared | verification/publish/deadline/custody refs |
 
 Integer comparison rule: semua decimal integer strings dibandingkan sebagai integer u64 setelah canonical decimal validation (no sign, no leading zero kecuali `"0"`), tidak pernah lexical string compare. `bytesAvailable >= requiredQuorum` berarti comparison integer itu.
 
 Criticality validation deterministic: validator tidak mempercayai prose classifier. Untuk dependency yang sedang dinilai, expected `dependencyCriticality` adalah `FIXTURE_DIAGNOSTIC_ONLY` hanya bila triplet object exact `environment=fixture,dataClass=synthetic,artifactPurpose=contract-fixture`; selain itu expected value `PRODUCTION_TRUST_CRITICAL`. `NOT_APPLICABLE` sah hanya bila registry/inventory row typed menyatakan family/artifact tidak mempunyai composite dependency yang sedang dievaluasi; registry absent berarti dependency blocked, bukan inference. Evidence dengan criticality yang tidak cocok dengan derivation ini invalid.
-| `dependencyStatusRef` | object refs+digest ke artifact section 15.1 | required saat dependency matrix dievaluasi | status/proof binding |
-| `evidenceRefs` | array unique refs/digests | required, may be empty only for synthetic fixture declared | verification/publish/deadline/custody refs |
 
 Copy-entry object schema exact: `replicaDomainId` dan `copyId` lowercase ASCII stable identifiers; `copyState` enum per-copy section 5.2b; `contentSha256` lowercase hex64; `verificationEvidenceRefs[]`, `publishEvidenceRefs[]`, `independenceEvidenceRefs[]`, `mediaEvidenceRefs[]`, `custodyBindingRefs[]` masing-masing array sorted object refs `{schemaName,schemaVersion,objectRef,sha256}`; `staleMarker` enum `NONE`, `STALE`, `FORKED`, `UNKNOWN`; `lagSequenceGap` tagged decimal-string object `{present:false}` atau `{present:true,value:"<u64 decimal>"}`; `lastVerifiedAtUtcMicros` decimal string u64; `mediaState` enum `ONLINE`, `OFFLINE`, `OFFSITE`, `UNKNOWN`. Evidence ref array boleh kosong hanya untuk state `UNVERIFIED`; `AVAILABLE_COPY` wajib verification+publish+independence evidence nonempty. `staleMarker=FORKED` adalah hard contradiction input; `UNKNOWN` membuat copy tidak dapat dihitung quorum.
+
+Consistency invariant exact: `bytesAvailable` harus sama persis sebagai integer u64 dengan count unique `replicaDomainId` pada `copyStates` yang memenuhi semua kondisi `copyState=AVAILABLE_COPY`, verification evidence valid, publish evidence valid, independence proof valid, `staleMarker=NONE`, dan `contentSha256` sama dengan content digest object yang dievaluasi. Bila scalar berbeda, evidence invalid dengan exact error `REPLICATION_COPY_COUNT_INCONSISTENT`; aggregation tidak boleh melanjutkan ke AVAILABLE/DEGRADED. `copiesVerified` juga harus sama dengan count copyStates yang verification evidence-nya valid; mismatch error `REPLICATION_VERIFIED_COUNT_INCONSISTENT`. Negative vectors wajib: scalar too-high, scalar too-low, duplicate replicaDomainId, same content digest but missing publish proof.
 
 Closed `compositeBlockers` enum v1: `NO_VERIFIED_COPY`, `INSUFFICIENT_COPY_QUORUM`, `COPY_STALE_OR_FORKED`, `PUBLISH_PROOF_MISSING`, `REPLICATION_DEADLINE_EXPIRED`, `ANCHOR_BINDING_SCHEMA_ABSENT`, `ANCHOR_UNAVAILABLE`, `ANCHOR_STALE`, `ARTIFACT_ROOT_UNAVAILABLE`, `CUSTODY_INPUT_UNAVAILABLE`, `CUSTODY_CATALOG_FORKED`, `CUSTODY_CATALOG_ROLLED_BACK`, `CUSTODY_EPOCH_COMPROMISED`, `CONSUMPTION_BINDING_SCHEMA_ABSENT`, `CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED`, `CENTRAL_REGISTRY_NOT_AUTHORITATIVE`, `ENVIRONMENT_TAXONOMY_UNRESOLVED`, `WS04_CONTRACT_NOT_DISPATCHABLE`, `OWNER_MEASUREMENT_OR_DECISION_ABSENT`, `SCHEMA_AMENDMENT_ABSENT`, `UNKNOWN_CRITICAL_EVIDENCE`. Tidak ada ellipsis/custom string; blocker baru memerlukan schema version baru.
 

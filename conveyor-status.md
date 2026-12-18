@@ -136,3 +136,32 @@ Snapshot ini menggantikan gap ledger setelah 2026-12-13 untuk fase migration red
 | Time (UTC) | Trigger | Decision |
 |---|---|---|
 | 2026-12-18T02:57Z | EM6 R3 dan copy-forward R3 sama-sama terminal-valid tetapi lintas desain belum memiliki single authoritative vocabulary/artifact matrix | Dispatched `x/plan-ws03-cross-design-reconciliation` as `mcp:12ce2e40-fd49-4d95-9ea0-fd2d31d366fc` from base `06a61a7`. |
+
+## Iteration — 2026-12-18T04:21Z — reconciliation merged and six-lane fanout
+
+Snapshot lanjutan freeze/design-R3. Tetap docs/design-only; implementation freeze tertutup; tidak ada owner gate yang diputuskan agent; tidak ada push.
+
+- Keeper HEAD setelah integrasi/nit cleanup/ledger sebelumnya: `19e7013` (`docs(plan): tutup nit integrasi rekonsiliasi WS-03`).
+- `x/plan-ws03-cross-design-reconciliation` tip `8f56c1c` sudah merged pada `645c9c2`; verify lane hijau 1941/1941 dan review integrasi menyatakan READY-INTEGRATE dengan nit kecil.
+- Nit integrasi sudah ditutup pada `19e7013`: lane-19 cutoff prompt kini membaca reconciliation contract dan memakai canon `E0`; lexicon mendefinisikan `E0Utc` sebagai serialized field spelling untuk nilai `E0`; archive header menjadi v1.2/cross-design reconciled.
+- `npm run verify` integration pada base `19e7013` sedang berjalan saat ledger ini ditulis; jangan dianggap PASS sampai output final dicatat.
+- Enam lane SWE-2.1 Max baru didispatch paralel dari base `19e701389505431dac3f1c26b406c074feaa3093` dengan write-scope disjoint:
+  1. `x/audit-ws03-reconciliation-adversarial` — thread `mcp:db84608e-ea62-4709-b08a-74c0e5221d2d`; output tunggal `docs/reviews/ws03-reconciliation-adversarial-2026-12.md`.
+  2. `x/plan-owner-packet-r4` — thread `mcp:5fb738c1-a837-4567-a974-5d8cbd70e4df`; output owner packet/playbook plus `docs/reviews/owner-packet-r4-2026-12.md`.
+  3. `x/plan-ws01-streaming-contract` — thread `mcp:34d4ba9d-6980-4068-90d3-8ac8faa0146b`; amend WS-01 streaming/count/hash/accessor contract plus review doc.
+  4. `x/plan-ws04-rehearsal-contract` — thread `mcp:65845626-91ef-41c0-9a13-4aeddbe2ce8e`; desain WS-04 production-copy rehearsal, lane prompt 22, review doc.
+  5. `x/audit-migration-docs-drift` — thread `mcp:9db99f5e-...` (lihat output dispatch terakhir bila perlu; thread id tidak boleh ditebak). output tunggal docs drift audit.
+  6. `x/plan-em7plus-scale-contract` — thread `mcp:...` (lihat output dispatch terakhir bila perlu; thread id tidak boleh ditebak). output desain EM7+ scale redesign, lane prompt 23, review doc.
+
+### Integration log — reconciliation additions
+
+| Time (UTC) | Lane | Result | Main/keeper commit |
+|---|---|---|---|
+| 2026-12-18T04:03Z | `x/plan-ws03-cross-design-reconciliation` tip `8f56c1c` | merged docs-only; merge-tree preflight clean; no push | `645c9c2` (`merge: x/plan-ws03-cross-design-reconciliation — kontrak lintas WS-03`) |
+| 2026-12-18T04:19Z | integration nit cleanup | docs-only temporal/lane-prompt cleanup; no push | `19e7013` (`docs(plan): tutup nit integrasi rekonsiliasi WS-03`) |
+
+### Refill log — reconciliation additions
+
+| Time (UTC) | Trigger | Decision |
+|---|---|---|
+| 2026-12-18T04:20Z | Reconciliation contract merged; owner packet revision and downstream correctness/scale contracts now unblocked while implementation remains frozen | Dispatched six disjoint SWE-2.1 Max lanes listed above for adversarial verification, owner packet R4, WS-01 streaming contract, WS-04 rehearsal contract, docs drift audit, and EM7+ scale contract. |

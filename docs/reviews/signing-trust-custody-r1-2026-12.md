@@ -451,6 +451,10 @@ Round-7 menerbitkan candidate byte-exact vectors untuk owner attestation, scan a
 
 Round-8 menerbitkan candidate unsigned+signed root-family byte vectors untuk catalog, transcript, artifact custody event, dan verification report, termasuk signature preimage recipe recomputable. Per-ND binding registry menambahkan vector IDs atau `provisional-blocked` exact. Namun replication quorum byte suite, key-copy transition byte vectors, mutation-byte packages owner/scan/lineage, dan full serialized checks/failureReasons baselines masih belum complete; semuanya fail-closed untuk independent re-review. Tidak ada implementation atau production GO.
 
+### 12.9 Round-9 protected-metadata correction
+
+Round-9 mengoreksi defect recompute baru: `signerIdentityAssertionDigest` sekarang eksplisit termasuk authoritative protected-metadata field set, dan keempat root signature/digest vectors diregenerate serta self-recompute-verified. Replication quorum candidate byte vectors untuk recovered/degraded/zero/same-domain/stale/repair-expired diterbitkan. Gap tersisa tetap fail-closed: baseline cross-linked, key-copy transition bytes, owner/scan/lineage mutation byte packages, scan topology meaningful, serialized full checks/failureReasons, dan per-ND fixture expansion. Tidak ada implementation/production GO.
+
 ## 13. Kesimpulan R1
 
 Paket ini memberi kontrak operational/machine-checkable yang cukup untuk direview owner dan dipakai sebagai dasar implementation lane XG-25. Ia sengaja konservatif: fingerprint external tetap root operational, catalog/transcript/ledger hanya evidence, artifact native contracts tidak digandakan, dan owner policy tidak diputuskan agent.

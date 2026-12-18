@@ -259,3 +259,11 @@ Correction wave yang sedang berjalan/terkirim:
 Operational note: `t3 thread send` memotong payload multiline pada newline pertama. Beberapa correction awal hanya terkirim sebagai header; payload kemudian dikirim ulang sebagai satu baris utuh. Jangan menilai lane artifact/ws04/owner dari respons terhadap pesan header yang kosong.
 
 Freeze implementation tetap `0`; tidak ada push; tidak ada owner gate yang diputuskan. R4 amendment lane masih berjalan dan sudah diberi context update bahwa exact-lineage/trust artifact families harus dikoordinasikan dalam registry v1.
+
+## Iteration — 2026-12-18T06:25Z — WS-01 streaming contract integrated
+
+`x/plan-ws01-streaming-contract` tip `a9de4f8` diintegrasikan pada merge `be4f90f` sebagai **candidate amendment** XG-03/C-11, bukan ratifikasi owner dan bukan izin WS-02. Independent focused review verdict READY-INTEGRATE; parent-side checks menutup caveat review: exact diff hanya `docs/ops/ws01-scale-cost-fix-design-2026-12.md` dan `docs/reviews/ws01-streaming-contract-r1-2026-12.md`, `git diff --check` clean, freeze-surface diff `0`, dan commit/final report lane mencatat verify PASS 1941/1941. Post-merge `npm run verify` **PASS 1941/1941**.
+
+ADV-12 tetap terbuka: cost-reconstruction proof first-class untuk interface WS-01→WS-03 bukan gate yang diklaim tertutup oleh kontrak ini. R4 artifact registry/amendment tetap harus menyelesaikannya sebelum implementation/rehearsal/production.
+
+Koreksi kualitas tambahan: EM7+ diminta post-merge whitespace cleanup karena watcher menemukan trailing whitespace pada dua file yang sudah terintegrasi. Itu nit artifact, bukan perubahan substansi/owner decision.

@@ -455,6 +455,10 @@ Round-8 menerbitkan candidate unsigned+signed root-family byte vectors untuk cat
 
 Round-9 mengoreksi defect recompute baru: `signerIdentityAssertionDigest` sekarang eksplisit termasuk authoritative protected-metadata field set, dan keempat root signature/digest vectors diregenerate serta self-recompute-verified. Replication quorum candidate byte vectors untuk recovered/degraded/zero/same-domain/stale/repair-expired diterbitkan. Gap tersisa tetap fail-closed: baseline cross-linked, key-copy transition bytes, owner/scan/lineage mutation byte packages, scan topology meaningful, serialized full checks/failureReasons, dan per-ND fixture expansion. Tidak ada implementation/production GO.
 
+### 12.10 Round-10 vector expansion checkpoint
+
+Round-10 menerbitkan candidate byte vectors tambahan: key-copy lifecycle create/open/close/backup, machine-scope extraction input, non-empty scan topology, owner mutation descriptors, dan serialized failure outputs. Editorial stale replication/ND text dikoreksi. Namun valid baseline bundle cross-linked non-placeholder belum selesai; owner/scan/lineage mutation packages masih descriptor-level; dan per-ND expansion belum byte-package per drill. Semua gap tersebut tetap fail-closed. Tidak ada implementation/production GO.
+
 ## 13. Kesimpulan R1
 
 Paket ini memberi kontrak operational/machine-checkable yang cukup untuk direview owner dan dipakai sebagai dasar implementation lane XG-25. Ia sengaja konservatif: fingerprint external tetap root operational, catalog/transcript/ledger hanya evidence, artifact native contracts tidak digandakan, dan owner policy tidak diputuskan agent.

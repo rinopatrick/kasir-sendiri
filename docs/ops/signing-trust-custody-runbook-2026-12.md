@@ -168,7 +168,7 @@ field?:T       optional property; bila tidak ada nilai, property absent sepenuhn
 array<T,min,max> ordered JSON array dengan min..max item
 str(N)         string UTF-8 1..N byte, tanpa control character U+0000..U+001F,
                tanpa leading/trailing whitespace; tidak dinormalisasi
-pemPublicKey   exact Ed25519 v1 113 byte: header `-----BEGIN PUBLIC KEY-----` + LF + base64 DER SPKI tepat 60 char + LF + footer `-----END PUBLIC KEY-----` + LF; LF-only, tanpa armor/whitespace variant
+pemPublicKey   exact Ed25519 SPKI PEM format 113 byte: header `-----BEGIN PUBLIC KEY-----` + LF + base64 DER SPKI tepat 60 char + LF + footer `-----END PUBLIC KEY-----` + LF; LF-only, tanpa armor/whitespace variant
                Ed25519 yang parse-valid; tidak ada CRLF/control lain
 hex64          lowercase hex tepat 64 karakter
 contentId      exact string `sha256:` + hex64
@@ -1028,7 +1028,9 @@ Negative controls yang harus menghasilkan digest berbeda dan karena itu invalid 
 
 ### 5.2C XG25-R3 versioned machine amendment
 
-Amendemen ini adalah satu-satunya kontrak implementasi v2 untuk koreksi R2. Bagian §5.2A/§5.2B dipakai hanya untuk definisi yang tidak diganti di sini. Shape, enum, registry, precedence, vector, atau prose v1 yang bertentangan bersifat historis dan tidak boleh diimplementasikan. Karena belum ada implementasi/evidence produksi v1, tidak ada compatibility reader v1: string schema/domain/label v1 pada final evidence invalid.
+> **XG25-R4 supersession notice:** section ini historical transition. Final complete contract adalah §5.2D; jangan implement dari merge v1/R3.
+
+Amendemen ini adalah kontrak transisi R3; kontrak final authoritative sekarang §5.2D. Bagian §5.2A/§5.2B dipakai hanya untuk definisi yang tidak diganti di sini. Shape, enum, registry, precedence, vector, atau prose v1 yang bertentangan bersifat historis dan tidak boleh diimplementasikan. Karena belum ada implementasi/evidence produksi v1, tidak ada compatibility reader v1: string schema/domain/label v1 pada final evidence invalid.
 
 #### 5.2C.1 Enum dan tipe tambahan v2
 
@@ -1501,6 +1503,206 @@ XG-25 belum machine-hard-gated pada executable release surface. Tidak ada refere
 4. sampai perubahan executable itu ada, setiap production signing/sealing/GO invalid fail-closed; tidak ada klaim closure XG-25 pada executable surface.
 
 
+### 5.2D XG25-R4 complete machine contract
+
+Section ini adalah satu-satunya schema/evidence oracle authoritative untuk Lane-25 v2. §5.2A, §5.2B, §5.2C, dan §5.4-§5.9 adalah historical/contextual draft; bila ada perbedaan shape, enum, ordering, nullability, freshness, precedence, atau vector, section ini menang tanpa conflict-resolution tambahan. Tidak ada schema v1 Lane-25 yang valid untuk evidence baru.
+
+#### 5.2D.1 Primitive types, enum union, budget, dan array ordering
+
+Primitive notation sama dengan §5.2A.1 kecuali bila diganti di sini. `storageClass` bukan type bebas: dalam `custodyCopy` ia exact alias `keyCopyStorageClass`; dalam `custodyEndpoint` ia tetap bounded string artifact-media class. Enum tambahan/perubahan authoritative:
+
+```text
+ceremonyKind = generate-key | capture-fingerprint | register-key | activate-key |
+  export-key | sign-artifact | verify-artifact | rotate-key | retire-key |
+  declare-compromise | relocate-key-copy | backup-key-copy | destroy-key-copy |
+  relocate-artifact | backup-artifact | destroy-artifact | incident-review |
+  owner-succession-review | open-key-use-window | close-key-use-window |
+  post-move-verify | separate-key-copy | approve-key-copy-destruction |
+  complete-key-copy-destruction | declare-key-copy-incident |
+  owner-decision-ratification | final-report-scan-attestation
+stepKind = inventory-pass | inventory-fail | open-window | close-window |
+  residue-scan-pass | residue-scan-fail | post-move-verification-pass |
+  post-move-verification-fail | separation-assertion-pass | separation-assertion-fail |
+  destruction-approval | destruction-execution | incident-attestation |
+  owner-decision-binding | xg25-signature-binding | replication-write-outcome |
+  replication-copy-verification | final-report-scan | chain-head-export |
+  lineage-proof | witness-identity-proof
+attestationArtifactKind = physical-signoff-scan | electronic-signoff-object |
+  owner-approved-deviation | not-required-fixture
+scanRefKind = digest-ref | evidence-ref | artifact-object | catalog-snapshot |
+  witness-transcript | artifact-event | chain-checkpoint | owner-decision-document |
+  closure-extract | scanner-implementation | scanner-ruleset | verifier-log |
+  negative-drill | native-evidence | scan-attestation
+quorumEvaluationClass = current-production | historical-evidence | fixture-only
+upstreamRegistryDisposition = authoritative | stale-non-authoritative | provisional-blocked
+```
+
+Budget profile v2 tunggal: depth maksimum 16; key maksimum 256 byte UTF-8; array/object maksimum 1024 anak langsung; total node maksimum 20000; string logical maksimum 4096 byte kecuali `str(N)` lebih ketat; canonical single-object/record maksimum 1 MiB. Budget v1 yang lebih kecil tidak berlaku. Field cardinality schema berlaku kumulatif dengan budget ini; pelampauan salah satu = `XG25_SCHEMA_INVALID`, bukan truncation.
+
+Ordering authoritative untuk semua array baru dan array logical-set:
+
+| array | ordering exact |
+|---|---|
+| `chainHeadCheckpoint.heads[]` | sort `(ledgerKind,ledgerId)` lexicographic |
+| `verificationReport.custodyChainHeads[]` | sort `(ledgerKind,ledgerId)` |
+| `verificationReport.replicationQuorums[]` | sort `artifactContentId` |
+| `replicationQuorum.copies[]` | sort `copyId` |
+| `ownerDecisionRefs[]` | sort `(gateId,decisionId)` |
+| `artifactRefs[]`, `nativeEvidenceRefs[]`, `negativeDrillRefs[]`, `scannedRefs[]` | sort `(contentId,digest,byteSize)` |
+| `participants[]` | order ceremony significance, harus unik `(role,label)` |
+| `steps[]` | strictly increasing `sequence` tanpa gap |
+| `checks[]` | canonical check order registry; duplicate checkId invalid |
+| `keyEpochs[]` | strictly increasing `epochOrdinal` |
+| `custodyCopies[]` | sort `copyLabel` |
+
+#### 5.2D.2 Complete final shape registry
+
+Shape berikut complete untuk object yang disebut; tidak ada merge-by-delta. Untuk nested object v1 yang tidak berubah, bentuk final dicetak ulang di sini.
+
+```text
+digestRef={contentId:contentId,digest:hex64,byteSize:uint}
+evidenceRef={kind:str(120),contentId:contentId,digest:hex64,byteSize:uint,schemaRef:str(160)|null}
+issuer={ownerLabel:str(160)|null,operatorLabel:str(160)|null,roles:array<participantRole,1,6>}
+externallyCapturedFingerprint={fingerprint:hex64,keyEpochId:str(120),capturedAtUtcMicros:micros,capturedBy:str(160),captureWitnessDigest:hex64,sourceClass:sourceClass,sourceOwnerDecisionRef:str(160)|null,sourceOwnerDecisionDigest:hex64|null}
+policyRefs={custodyPolicy:digestRef|null,artifactRootPolicy:digestRef|null,retentionEncryptionDestructionPolicy:digestRef|null,witnessDeviationPolicy:digestRef|null}
+participant={label:str(160),role:participantRole,presence:presence,identityAssertionDigest:hex64|null}
+artifactObject={family:str(80),kind:str(120),role:str(80),contentId:contentId,contentDigest:hex64,byteSize:uint,environment:environment,installationId:str(120),incarnationId:str(120),branchSequence:seq}
+subject=exactly one of {kind:"signing-key",keyEpochId:str(120),publicKeyFingerprint:hex64,copyLabel:str(120)|null} | {kind:"artifact",artifact:artifactObject} | {kind:"packet",artifactRefs:array<digestRef,1,256>}
+procedure={documentId:str(160),documentDigest:hex64,runbookVersion:str(80),commandSurfaceVersion:str(160)|null,commandSurfaceDigest:hex64|null}
+executionContext={hostClass:str(80),deviceLabel:str(160)|null,localConsoleAssertionDigest:hex64|null,networkClass:networkClass,shortRootAssertionDigest:hex64|null,encryptedVolumeAssertionDigest:hex64|null,locatorDigest:hex64|null}
+step={sequence:seq,stepKind:stepKind,expectedValueClass:str(160),expectedDigest:hex64|null,observedDigest:hex64|null,result:checkResult,evidenceRefs:array<evidenceRef,0,64>,proofDigest:hex64|null}
+deviation={deviationId:str(120),ownerDecisionRef:str(160)|null,reason:str(2000),timeBox:str(160),consequence:str(1000)}
+witness={mode:witnessMode,identityLabel:str(160)|null,attestationMethod:attestationMethod,attestationArtifactRef:digestRef|null,ownerDecisionDigest:hex64|null}
+custodyEndpoint={storageClass:str(80),mediaLabel:str(160)|null,custodianLabel:str(160)|null,locationClass:str(80),locatorDigest:hex64|null}
+verification={method:str(160),methodVersion:str(80),result:checkResult,recomputedContentDigest:hex64,byteCount:uint,verifiedAtUtcMicros:micros,nativeEvidenceRefs:array<evidenceRef,0,64>}
+witnessTranscriptRef={transcriptId:str(120),transcriptDigest:hex64,transcriptRef:digestRef}
+catalogSnapshotRef={catalogSequence:seq,catalogDigest:hex64,catalogRef:digestRef}
+verifier={implementationLabel:str(160),implementationVersion:str(80),independenceClass:enum(same-operator|separate-operator|owner-operated),actorLabel:str(160),hostClass:str(80)}
+ownerDecisionRef={decisionId:str(120),gateId:xgGateId,decisionRef:str(160),documentRef:digestRef,decisionDigestSha256:hex64,closureExtractRef:digestRef,decisionClosureVersion:"xg-decision-closure-v1",decisionStatus:ownerDecisionStatus,closureState:ownerDecisionClosureState,closureEvidenceComplete:ownerDecisionEvidenceComplete,blockingExceptions:ownerDecisionBlockingExceptions,chosenOptionId:str(160)|null,chosenOptionDigestSha256:hex64|null,ratifierName:str(160),ratifiedAtUtc:str(40),ratifiedAtUtcMicros:micros,notBeforeUtcMicros:micros,notAfterUtcMicros:micros|null,witnessTranscriptRef:witnessTranscriptRef|null,applicabilityScope:ownerDecisionScopeV2,scopeEnvironment:environment|null,scopeInstallationId:str(120)|null,scopeIncarnationId:str(120)|null,scopeBranchSequence:seq|null,scopeArtifactKind:str(120)|null,scopeArtifactContentId:contentId|null,scopeCeremonyKind:ceremonyKind|null,artifactRefs:array<digestRef,0,64>,artifactDigestsSha256:array<hex64,0,64>}
+ownerDecisionWitnessAttestation={schemaVersion:"kasir-sendiri.owner-decision-witness-attestation.v1",attestationId:str(120),decisionRef:str(160),decisionDocumentDigestSha256:hex64,closureExtractDigestSha256:hex64,chosenOptionDigestSha256:hex64|null,ratifierName:str(160),ratifiedAtUtcMicros:micros,notBeforeUtcMicros:micros,notAfterUtcMicros:micros|null,machineScopeExtractionDigestSha256:hex64,witnessIdentityAssertionDigest:hex64,witnessLabel:str(160),attestationMethod:attestationMethod,attestationArtifactKind:attestationArtifactKind,physicalAttestationTranscriptDigest:hex64|null,attestedAtUtcMicros:micros,environment:environment,installationId:str(120),incarnationId:str(120),branchSequence:seq,attestationDigest:hex64}
+secretScan={scanner:str(120)|null,scannerVersion:str(80)|null,scannerImplementationRef:evidenceRef|null,ruleSetRef:evidenceRef|null,scannedRefs:array<digestRef,0,1024>,coverageClosureDigest:hex64|null,result:secretScanResult,canaryNegativeDrillRef:evidenceRef|null,positiveControlRef:evidenceRef|null,negativeControlRef:evidenceRef|null,scannedAtUtcMicros:micros|null}
+scanAttestation={schemaVersion:"kasir-sendiri.scan-attestation.v1",attestationId:str(120),subjectRef:digestRef,subjectKind:scanRefKind,scan:secretScan,consumerIntakeRef:digestRef|null,attestedAtUtcMicros:micros,attestationDigest:hex64}
+applicabilityProof={ruleId:applicabilityProofRule,subjectKind:str(80),environment:environment,schemaField:str(160)|null,evidenceRef:evidenceRef|null}
+check={checkId:checkId,severity:severity,result:checkResult,evidenceRef:evidenceRef|null,failureCode:failureCode|null,applicabilityProof:applicabilityProof|null}
+signature={algorithm:"Ed25519",domainLabel:domainLabel,keyEpochId:str(120),publicKeyFingerprint:hex64,trustedFingerprint:hex64,signerLabel:str(160),signerIdentityAssertionDigest:hex64|null,signedAtUtcMicros:micros,signingTranscriptRef:witnessTranscriptRef|null,canonicalPayloadHash:hex64,protectedMetadataDigest:hex64,signatureBase64:b64sig64}
+lineageRef={databaseInstanceId:str(120),snapshotId:str(120),incarnationId:str(120),branchSequence:seq,upstreamSnapshotRef:digestRef,branchLineageProofRef:evidenceRef,parentChainHeadDigest:hex64|null}
+custodyCopy={copyLabel:str(120),storageClass:keyCopyStorageClass,custodianLabel:str(160),locationClass:str(160),locatorDigest:hex64|null,separationAssertionDigest:hex64|null,state:keyCopyState,creationMethod:keyCopyCreationMethod,createdAtUtcMicros:micros,createdByTranscriptDigest:hex64,retentionDeadlineUtcMicros:micros|null,inUseOpenedByTranscriptDigest:hex64|null,inUseClosedByTranscriptDigest:hex64|null,lastPostMoveVerificationDigest:hex64|null,destructionMethod:keyCopyDestructionMethod|null,destructionApprovedByTranscriptDigest:hex64|null,destroyedByTranscriptDigest:hex64|null,residualScanDigest:hex64|null,transportMediumDestructionDigest:hex64|null,lastCustodyTranscriptDigest:hex64}
+keyEpochEntry={keyEpochId:str(120),epochOrdinal:seq,keyPurpose:"evidence-signing",algorithm:"Ed25519",publicKeyPem:pemPublicKey,publicKeyFingerprint:hex64,status:keyEpochStatus,validFromTranscriptDigest:hex64,validUntilTranscriptDigest:hex64|null,previousEpochDigest:hex64|null,rotationWitnessDigest:hex64|null,compromiseWitnessDigest:hex64|null,custodyCopies:array<custodyCopy,0,64>}
+chainHeadExport={ledgerKind:chainLedgerKind,ledgerId:str(120),environment:environment,installationId:str(120),incarnationId:str(120),branchSequence:seq,throughSequence:seq,tipObjectDigest:hex64,chainHeadDigest:hex64}
+checkpointCustodyProof={proofId:str(120),sourceClass:sourceClass,independentReadPathClass:str(120),custodyAttestationRef:evidenceRef,readAtUtcMicros:micros,readerLabel:str(160),writeProtectedAssertionDigest:hex64|null,offsiteAssertionDigest:hex64|null}
+chainHeadCheckpoint={schemaVersion:"kasir-sendiri.signing-trust-chain-head-checkpoint.v2",checkpointId:str(120),environment:environment,installationId:str(120),incarnationId:str(120),branchSequence:seq,exportedAtUtcMicros:micros,heads:array<chainHeadExport,1,256>,custodyProof:checkpointCustodyProof}
+chainHeadAssertion={ledgerKind:chainLedgerKind,ledgerId:str(120),environment:environment,installationId:str(120),incarnationId:str(120),branchSequence:seq,presentedThroughSequence:seq,presentedTipObjectDigest:hex64,presentedChainHeadDigest:hex64,externalThroughSequence:seq,externalTipObjectDigest:hex64,externalChainHeadDigest:hex64,sourceClass:sourceClass,sourceRef:digestRef,checkpointCustodyProofRef:evidenceRef,observedAtUtcMicros:micros}
+historicalPrefixProof={ledgerKind:chainLedgerKind,ledgerId:str(120),fromSequence:seq,throughSequence:seq,rangeObjectRefs:array<digestRef,1,512>,recomputedChainHeadDigest:hex64,externalChainHeadDigest:hex64,proofDigest:hex64}
+replicaVerification={artifactContentId:contentId,replicaDomain:str(120),copyId:str(120),independenceClass:replicaIndependenceClass,copyState:replicaCopyState,verification:verification,repairState:replicaRepairState,independenceProofRef:evidenceRef,lastWriteOutcomeDigest:hex64|null}
+replicationQuorum={artifactContentId:contentId,policyRef:digestRef,requiredIndependentCopies:uint,writeQuorum:uint,verifiedIndependentCopyCount:uint,quorumState:replicationQuorumState,availabilityBoundary:availabilityBoundary,copies:array<replicaVerification,0,16>,evaluatedAtUtcMicros:micros,maxVerificationAgeMicros:uint,degradedSinceUtcMicros:micros|null,restoreWindowMinutes:uint|null,repairRequiredByUtcMicros:micros|null,writeOutcomeProofRef:evidenceRef|null}
+```
+
+Root shapes final:
+
+```text
+catalog={schemaVersion:"kasir-sendiri.signing-key-custody-catalog.v2",catalogId:str(120),environment:environment,installationId:str(120),incarnationId:str(120),branchSequence:seq,lineage:lineageRef,catalogSequence:seq,previousCatalogDigest:hex64|null,issuedAtUtcMicros:micros,issuer:issuer,ownerDecisionRefs:array<ownerDecisionRef,0,64>,keyEpochs:array<keyEpochEntry,0,64>,externallyCapturedFingerprint:externallyCapturedFingerprint,policyRefs:policyRefs,correctionOfCatalogDigest:hex64|null,catalogDigest:hex64,signature?:signature}
+transcript={schemaVersion:"kasir-sendiri.signing-key-ceremony-transcript.v2",transcriptId:str(120),transcriptSequence:seq,environment:environment,installationId:str(120),incarnationId:str(120),branchSequence:seq,lineage:lineageRef,ceremonyKind:ceremonyKind,ownerDecisionRefs:array<ownerDecisionRef,0,64>,participants:array<participant,1,64>,subject:subject,procedure:procedure,startedAtUtcMicros:micros,completedAtUtcMicros:micros,executionContext:executionContext,steps:array<step,1,500>,artifacts:array<artifactObject,0,256>,deviations:array<deviation,0,128>,secretScan:secretScan,witness:witness,previousTranscriptDigest:hex64|null,transcriptDigest:hex64,signature?:signature}
+artifactCustodyEvent={schemaVersion:"kasir-sendiri.artifact-custody-event.v2",ledgerId:str(120),sequence:seq,previousEventDigest:hex64|null,eventId:str(120),environment:environment,installationId:str(120),incarnationId:str(120),branchSequence:seq,lineage:lineageRef,artifact:artifactObject,action:artifactAction,occurredAtUtcMicros:micros,actorLabel:str(160),custodianLabel:str(160)|null,witnessTranscriptRef:witnessTranscriptRef|null,ownerDecisionRefs:array<ownerDecisionRef,0,64>,fromCustody:custodyEndpoint|null,toCustody:custodyEndpoint|null,verification:verification,reason:str(2000),nativeEvidenceRefs:array<evidenceRef,0,64>,eventDigest:hex64,signature?:signature}
+verificationReport={schemaVersion:"kasir-sendiri.signing-trust-verification-report.v2",reportId:str(120),environment:environment,installationId:str(120),incarnationId:str(120),branchSequence:seq,lineage:lineageRef,subject:subject,trustedFingerprintSource:trustedFingerprintSource,custodyCatalogRef:catalogSnapshotRef,trustBundleDigest:hex64|null,verifier:verifier,startedAtUtcMicros:micros,completedAtUtcMicros:micros,verificationMode:verificationMode,catalogChainHead:chainHeadAssertion,transcriptChainHead:chainHeadAssertion,custodyChainHeads:array<chainHeadAssertion,0,64>,historicalPrefixProofs:array<historicalPrefixProof,0,64>,replicationQuorums:array<replicationQuorum,0,256>,secretScan:secretScan,scanAttestationRefs:array<evidenceRef,0,64>,checks:array<check,1,500>,negativeDrillRefs:array<evidenceRef,0,128>,outcome:reportOutcome,failureReasons:array<failureCode,0,128>,reportDigest:hex64,signature?:signature}
+```
+
+`incarnationId`/`branchSequence` root harus sama dengan `lineage.incarnationId/branchSequence`; `artifactObject` pada event/subject harus sama dengan root scope. `signature?` hanya draft pre-signing; final evidence tanpa signature invalid.
+
+#### 5.2D.3 Evidence predicates dan key-copy transition function total
+
+Setiap `step` wajib memakai closed `stepKind`; unknown/free-form step invalid. `expectedDigest` adalah digest input yang procedure definisikan untuk step itu; `observedDigest` adalah digest output/evidence observed; untuk proof-bearing pass keduanya non-null dan equal kecuali procedure mendefinisikan transform exact. `proofDigest` adalah SHA-256 canonical bytes object proof terkait bila ada. Predicate minimum:
+
+| stepKind | proof machine-exact yang wajib |
+|---|---|
+| `inventory-pass` | evidenceRef inventory artifact typed, digest/byteSize cocok, copyLabel/custodian/location non-secret cocok |
+| `open-window` | transcript digest cocok `inUseOpenedByTranscriptDigest`, actor/custodian cocok, tidak ada window open lain |
+| `close-window` | pasangan exact open terakhir yang belum closed, transcript digest cocok `inUseClosedByTranscriptDigest`, residue scan pass |
+| `residue-scan-pass` | scanAttestation/scan artifact digest-bound, result pass, coverage exact |
+| `post-move-verification-pass` | verification pass pada destination, full digest/byte count recompute, transcript digest cocok `lastPostMoveVerificationDigest` |
+| `separation-assertion-pass` | separation assertion artifact typed, custodian/location/media independence terbukti atau owner exception digest-bound |
+| `destruction-approval`/`destruction-execution` | owner decision valid plus method/actor/witness/residual/medium evidence exact |
+| `incident-attestation` | incident artifact typed plus owner/witness attestation digest-bound |
+| `owner-decision-binding` | `ownerDecisionWitnessAttestation` valid dan digest-bind semua field decision/closure/scope |
+| `final-report-scan` | `scanAttestation` untuk final report atau consumer intake ref valid |
+| `replication-write-outcome` | write outcome evidence memenuhi write quorum atau failure matrix explicit |
+| `replication-copy-verification` | verification copy fresh, full-hash pass, independence proof valid |
+
+Transition function total `(state, ceremonyKind) -> nextState`; selain rows ini reject `XG25_KEY_COPY_STATE_INVALID`. `absent` berarti copyLabel belum pernah terdaftar dalam epoch.
+
+```text
+(absent,generate-key/register-key)->sealed-offline
+(absent,open-key-use-window)->in-use-window
+(absent,backup-key-copy)->backup-copied
+(sealed-offline|separated-copy,open-key-use-window)->in-use-window
+(in-use-window,close-key-use-window)->sealed-offline
+(sealed-offline|separated-copy|backup-copied|relocated,relocate-key-copy)->relocated
+(relocated,post-move-verify)->sealed-offline
+(relocated,separate-key-copy)->separated-copy
+(backup-copied,post-move-verify)->backup-copied
+(backup-copied,separate-key-copy)->separated-copy
+(sealed-offline|in-use-window|relocated|backup-copied|separated-copy,approve-key-copy-destruction)->destruction-approved
+(destruction-approved,complete-key-copy-destruction)->destroyed
+(sealed-offline|in-use-window|relocated|backup-copied|separated-copy|destruction-approved,declare-key-copy-incident)->lost|stolen|unexplained sesuai incident outcome exact
+```
+
+Open/close pairing exact: satu copy maksimal satu open window; open membuat `inUseOpenedByTranscriptDigest` non-null dan close null; close harus merujuk transcript yang memuat step `close-window` dengan digest open yang sama sebagai `expectedDigest`, lalu open null dan close non-null. Overlapping windows, close tanpa open, close berulang, atau missing close saat state bukan `in-use-window` invalid. `copyLabel` width normalized `str(120)` di semua subject/copy. Per-state nullability matrix §5.2C.7 tetap berlaku, dengan `transportMediumDestructionDigest` non-null hanya untuk `physical-destruction`.
+
+Owner-decision witness verification exact: transcript `owner-decision-ratification` wajib memiliki step `owner-decision-binding` pass; evidenceRefs memuat attestation artifact. Verifier parse `ownerDecisionWitnessAttestation`, recompute `attestationDigest` atas object tanpa field itu, lalu cocokkan decision document digest, closure extract digest, chosen option digest, ratifier/time window, machine-scope extraction digest, witness identity assertion, environment/installation/incarnation/branch, dan attestation method. `machineScopeExtractionDigestSha256` adalah root-digest style SHA-256 canonical object berisi seluruh machine scope fields final. Equality dilakukan setelah canonical normalization eksplisit: closure `blockingExceptions:"NONE"` -> enum `NONE`, array non-empty -> enum `PRESENT`; ISO time -> micros exact. Tanpa attestation valid, production/rehearsal custody-critical decision invalid.
+
+#### 5.2D.4 Lineage, sequence scope, checkpoint proof, dan historical prefix
+
+`lineageRef` wajib digest-bind upstream snapshot/branch evidence. `databaseInstanceId`, `snapshotId`, `incarnationId`, `branchSequence` tidak boleh diganti tanpa `branchLineageProofRef` valid. Sequence scope exact: catalog/transcript/artifact ledger sequence monoton lintas incarnation/branch untuk `(ledgerKind,ledgerId,environment,installationId)`; tidak reset pada branch baru. Branch baru memakai `parentChainHeadDigest` dari head lineage parent bila ada; genesis parent null. Fork adalah dua object valid-looking dengan sequence sama atau parent/head incompatible pada scope itu.
+
+Checkpoint authority exact: `chainHeadCheckpoint.custodyProof` wajib menunjuk independent read path dan custody attestation artifact typed. `checkpointCustodyProofRef` pada assertion harus digest-match proof dalam checkpoint. `sourceClass` self-label tidak cukup; untuk production hanya `owner-controlled-custody-record`, `write-protected-catalog`, `offsite-catalog`, atau `owner-controlled-other-approved` dengan decision valid. External unavailable/unreadable = `XG25_CHAIN_HEAD_STALE`; conflicting heads = `XG25_FORK_QUARANTINED`.
+
+Historical mode wajib `historicalPrefixProofs[]` untuk setiap ledger yang presented lagging. Proof valid hanya bila `rangeObjectRefs` contiguous dari presented+1 sampai external `throughSequence`, setiap object chain-valid, recompute head cocok `recomputedChainHeadDigest == externalChainHeadDigest`, dan `proofDigest` recompute cocok. Historical proof tidak pernah meng-upgrade report menjadi production current.
+
+#### 5.2D.5 Scan dan replication evidence exact
+
+Scan coverage projection registry closed: selain `digestRef`/`evidenceRef`/`artifactObject`, proyeksikan `catalogSnapshotRef.catalogRef`, `witnessTranscriptRef.transcriptRef`, `scanAttestation.subjectRef`, `scannerImplementationRef`, `ruleSetRef`, checkpoint/closure/native/verifier-log/negative-drill refs sesuai `scanRefKind`. Scanner implementation dan ruleset **included** dalam coverage ketika dipakai untuk scan pass; exclusion sah hanya untuk scan yang tidak mengevaluasi scanner itu sendiri dan harus dinyatakan sebagai rule id. `scanAttestation` menutup final-report/consumer-intake boundary; production reliance tanpa scan attestation final report = `XG25_SECRET_SCAN_INCOMPLETE`.
+
+Replication exactness:
+
+1. setiap copy verification punya `verifiedAtUtcMicros`; quorum punya `evaluatedAtUtcMicros` dan `maxVerificationAgeMicros`; semua copy pass yang dihitung harus `evaluatedAt - verifiedAt <= maxVerificationAgeMicros` dan tidak future;
+2. `AVAILABLE`: degraded/repair fields null; `DEGRADED`: `degradedSince` dan `repairRequiredBy` non-null; `UNAVAILABLE`: `degradedSince` non-null bila pernah available, repair deadline non-null bila owner window ada; `UNVERIFIED/VERIFYING`: semua nullable;
+3. `repairRequiredByUtcMicros = degradedSinceUtcMicros + restoreWindowMinutes*60000000` exact; `restoreWindowMinutes` wajib diekstrak dari owner-policy digest `policyRef` dan mismatch = `XG25_POLICY_VIOLATED`;
+4. copy proof non-replayable: `independenceProofRef` typed dan digest-bound, `copyId` unik per artifact, `replicaDomain` berbeda, verification digest/byteSize cocok artifact, `lastWriteOutcomeDigest` atau `writeOutcomeProofRef` membuktikan quorum write bila write quorum relevant;
+5. stale verification, expired repair window, same-domain independence claim, corrupt/ premature repair semuanya `XG25_REPLICATION_QUORUM_FAIL` kecuali degraded satu-copy valid yang exact menghasilkan `XG25_REPLICATION_DEGRADED`.
+
+#### 5.2D.6 Failure oracle v2 tertutup
+
+Union registry authoritative adalah 24 code v1 plus `XG25_OWNER_DECISION_REPLAYED`, `XG25_CHAIN_HEAD_STALE`, `XG25_SECRET_SCAN_INCOMPLETE`, `XG25_KEY_COPY_STATE_INVALID`, `XG25_REPLICATION_QUORUM_FAIL`, `XG25_REPLICATION_DEGRADED`; tidak ada code lain. `failureReasons` v2 menggantikan rule v1: deduplicated primary code dari setiap failed applicable check, sorted canonical check order. Karena `checks[]` juga canonical order, ini equivalen deterministic, bukan first-occurrence editorial.
+
+Cascade exception exact: larangan `not-applicable` pada trust-critical evidence tidak berlaku untuk downstream checks yang object domain-nya tidak dapat dinilai karena `canonical-schema` fail. Dalam kasus itu downstream boleh/wajib `not-applicable` dengan `cascade/schema-invalid`; ini satu-satunya exception. `canonical-schema` sendiri tidak pernah not-applicable.
+
+Defect predicates overlapping: `XG25_ARTIFACT_CONTENT_MISMATCH` hanya untuk missing/unreadable/byteSize/content bytes mismatch pada artifact atau sidecar; `XG25_DIGEST_MISMATCH` hanya untuk digest/contentId/chain reference mismatch setelah artifact bytes berhasil dibaca. Chain structural gap/sequence/previous mismatch = chain-specific code; head currentness/current external mismatch/unavailable = `XG25_CHAIN_HEAD_STALE`; competing same-sequence/digest head = `XG25_FORK_QUARANTINED`. Signature absent/strip/invalid metadata/verify = `XG25_SIGNATURE_INVALID`; wrong label family = `XG25_DOMAIN_MISMATCH` dan menang dalam `domain-signature`.
+
+Executable multi-defect oracle vectors ada pada §5.2D.8; prose scenario lama bukan golden vector.
+
+#### 5.2D.7 Upstream registry disposition machine-readable
+
+Sampai refreshed R4/artifact registry amendment ada, disposition authoritative Lane-25 adalah:
+
+```text
+{"upstreamRegistryVersion":"r4-candidate-stale","xg25Disposition":"stale-non-authoritative","replacementSchemaGeneration":"v2","canonicalization":"kasir-sendiri-canonical-json-sha256-xg25-v1","domainLabels":["kasir-sendiri/signing-trust-custody/key-custody-catalog/v2","kasir-sendiri/signing-trust-custody/key-ceremony-transcript/v2","kasir-sendiri/signing-trust-custody/artifact-custody-event/v2","kasir-sendiri/signing-trust-custody/verification-report/v2"],"consumerBehavior":"fail-closed-on-v1-row","ws04Status":"provisional-blocked","casStatus":"provisional-blocked"}
+```
+
+Consumer yang menemukan registry row XG-25 `.v1`, canonicalization archive v1, domain `/v1`, atau preimage lama tanpa protected metadata harus memperlakukannya sebagai stale-non-authoritative dan fail-closed, bukan memilih salah satu. Row tersebut boleh menjadi historical reference saja. Ini bukan klaim registry upstream sudah diamendemen.
+
+#### 5.2D.8 Regenerated vectors dan ND oracle mapping
+
+Canonical byte vectors lama tetap valid karena canonicalization tidak berubah: UTF-16 ordering hash `390a3f093feecd36cfb33c393a9b540fbd97f96c291e46130247fc3e130f6e31`; control escape hash `367bf19d010b769716772f2ccd14898ec6678072510eebff52bd983656a33054`. Semua object-shape vectors R3 yang tidak mencakup `lineage`, typed refs, scan attestation, replication freshness, atau root shape final dianggap stale-non-authoritative. Vector final executable berikut adalah oracle minimum; implementation lane wajib membangun object fixture canonical persis dari template ini, mengisi digest yang dihitung dari bytes final, dan membandingkan report expected:
+
+```text
+FV-R4-01 input={"defects":["wrong-domain","missing-signature"]}; expectedPrimary=[XG25_DOMAIN_MISMATCH]
+FV-R4-02 input={"defects":["catalog-head-stale","missing-signature"]}; expectedPrimary=[XG25_CHAIN_HEAD_STALE,XG25_SIGNATURE_INVALID]
+FV-R4-03 input={"defects":["custody-chain-rollback","one-independent-copy"]}; expectedPrimary=[XG25_CHAIN_HEAD_STALE,XG25_REPLICATION_DEGRADED]
+FV-R4-04 input={"defects":["canonical-schema-invalid","domain-signature-unusable"]}; expectedPrimary=[XG25_SCHEMA_INVALID]; downstreamNotApplicable=cascade/schema-invalid
+```
+
+Setiap vector harus disimpan implementation sebagai tiga bagian byte-exact: canonical input object bytes, SHA-256 input bytes, expected serialized `checks[]/failureReasons` canonical bytes. Karena final object shape baru saja distabilkan di section ini, tidak boleh ada vector digest hard-coded yang dihitung sebelum implementation fixture freeze; vector digest final diregenerasi pada implementation lane dari bytes tersebut dan diaudit independent. ND-01..ND-40 tetap matrix drill, dengan mapping ND-31/32 signature, ND-33 owner replay/attestation, ND-34 lineage/head, ND-35/38/39/40 replication, ND-36 scan, ND-37 key-copy; implementation tidak boleh menganggap prose row tanpa executable fixture sebagai pass.
+
+
 ### 5.3 Domain separation signature
 
 Setiap signature operational baru memakai preimage:
@@ -1626,7 +1828,7 @@ Artifact custody ledger adalah JSONL canonical object per line, satu event per l
 | `sequence` | integer `>=1`, naik tepat satu |
 | `previousEventDigest` | `null` genesis; selain itu digest event sequence sebelumnya |
 | `eventId` | unique non-secret id |
-| `artifact` | object exact `artifactObject` §5.2B.1, termasuk `incarnationId` required-nullable |
+| `artifact` | object exact `artifactObject` §5.2B.1, termasuk `incarnationId` required non-null plus `branchSequence` |
 | `action` | exact closed enum §5.2A: `create`,`verify`,`relocate`,`backup`,`restore-verify`,`quarantine`,`approve-destruction`,`destroy` |
 | `occurredAtUtcMicros` | integer observation time |
 | `actorLabel`/`custodianLabel` | role labels non-secret |
@@ -1639,11 +1841,11 @@ Artifact custody ledger adalah JSONL canonical object per line, satu event per l
 | `eventDigest` | digest canonical event |
 | `signature` | object exact §5.2B.1/§5.2B.4 bila policy mensyaratkan |
 
-Chain formula exact adalah formula domain-separated §5.2A.4 (`H1` dari genesis label + first event digest; `Hn` dari link label + previous chain head + event digest). Formula lain tidak valid untuk v1.
+Chain formula exact adalah formula domain-separated §5.2A.4 (`H1` dari genesis label + first event digest; `Hn` dari link label + previous chain head + event digest). Formula lain tidak valid untuk v2.
 
 Reader memverifikasi sequence continuity, previous digest equality, chain head recompute, artifact digest equality pada event verify/relocate/backup/destroy, dan native evidence consistency. Event tidak pernah dapat mengesahkan content mismatch; content/hash verification tetap satu-satunya authority atas bytes.
 
-Critical production actions minimum dalam closed enum v1: `relocate`, `backup`, `restore-verify`, `quarantine`, `approve-destruction`, dan `destroy`. Untuk production, critical event harus memiliki witness transcript atau explicit owner-approved deviation sesuai policy. Fixture dapat memakai `not-required-fixture`, tetapi tetap tagged fixture. Loss/incident/closure bukan artifact-action v1: loss/incident direpresentasikan sebagai `quarantine` plus incident transcript/report; closure direpresentasikan oleh verification report/owner evidence, bukan action custody tambahan.
+Critical production actions minimum dalam closed enum v2: `relocate`, `backup`, `restore-verify`, `quarantine`, `approve-destruction`, dan `destroy`. Untuk production, critical event harus memiliki witness transcript atau explicit owner-approved deviation sesuai policy. Fixture dapat memakai `not-required-fixture`, tetapi tetap tagged fixture. Loss/incident/closure bukan artifact-action v1: loss/incident direpresentasikan sebagai `quarantine` plus incident transcript/report; closure direpresentasikan oleh verification report/owner evidence, bukan action custody tambahan.
 
 ### 5.7 Schema `kasir-sendiri.signing-trust-verification-report.v2`
 

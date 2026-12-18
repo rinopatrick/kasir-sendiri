@@ -429,8 +429,14 @@ Round 3 ini menanggapi audit canonical `docs/reviews/signing-trust-custody-crypt
 
 Lane ini docs-only dan tidak menjalankan `npm run verify` penuh sesuai batas dispatch. Verification lane adalah exact file-scope check dan `git diff --check` sebelum commit; hasilnya dilaporkan pada final lane report/commit evidence, bukan dianggap executable verification.
 
+### 12.4 Round-4 correction terhadap independent review R3
+
+Independent review R3 (`docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md`, git object `d99f2cfe6201ba4a108fea329edfe6ac92020138`) menilai klaim round-3 overbroad. Round-4 tidak mempertahankan klaim closure broad itu. Koreksi dipindahkan ke runbook §5.2D sebagai complete machine contract self-contained: full shape registry, closed enum/types, one budget profile, ordering arrays, evidence predicates, transition function total key-copy, owner-decision attestation schema, lineage/checkpoint/prefix proof, scan attestation, replication freshness/state proof, closed failure oracle, dan upstream registry stale disposition machine-readable.
+
+Status per blocker R3 pada level dokumen: R3-B01..B08 diberi correction contract dalam §5.2D; tidak satupun dianggap executable-closed. R2-B10 tetap blocked dependency exact. Golden byte vectors yang bergantung shape lama dinyatakan stale-non-authoritative; vector final harus diregenerasi implementation lane dari final bytes dan direview independent. Tidak ada implementation, owner decision, production evidence, atau production GO.
+
 ## 13. Kesimpulan R1
 
 Paket ini memberi kontrak operational/machine-checkable yang cukup untuk direview owner dan dipakai sebagai dasar implementation lane XG-25. Ia sengaja konservatif: fingerprint external tetap root operational, catalog/transcript/ledger hanya evidence, artifact native contracts tidak digandakan, dan owner policy tidak diputuskan agent.
 
-Status tetap: **bukan implementation-ready claim, bukan owner approval, bukan production GO**. Round 3 menutup defect kontrak R2-B01..R2-B09 pada level dokumen, tetapi R2-B10 tetap blocked sampai executable hard-gate implementation ada; karena itu status ini tidak berubah.
+Status tetap: **bukan implementation-ready claim, bukan owner approval, bukan production GO**. Round 4 mengoreksi overclaim round-3: R2-B01/canonicalization/signature memiliki kemajuan kuat, tetapi closure final sekarang bergantung pada §5.2D dan independent review ulang; R2-B10 tetap blocked sampai executable hard-gate implementation ada. Status ini tetap bukan implementation-ready claim.

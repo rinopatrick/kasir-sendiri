@@ -117,9 +117,27 @@ Verdict exact: **DESIGN CONTRACT COVERED AT DOCS LEVEL — OPEN FOR OWNER-GATED 
 
 Ini bukan klaim implementation-ready, bukan production readiness, bukan XG-27 pass, bukan XG-28 GO, dan bukan independent assurance atas implementation yang belum ada.
 
+## 7A. Koreksi integrasi pass kedua — 2026-12
+
+Pass pertama kontrak ini berbasis cross-design authority pada state base lane (`19e70138`). Setelah pass pertama, integration line `integrate/keeper` bergerak maju: kontrak exact lineage XG-22, redesain scale EM7–EM10, owner packet R4, audit migration-docs-drift, audit test-contract-coverage, dan **audit adversarial terhadap rekonsiliasi WS-03** sendiri. Koreksi integrasi ini men-align tiga artifact WS-04 terhadap state upstream baru. Ia tetap docs-only, tidak memutuskan owner gate, dan tidak mengubah verdict batas R1.
+
+Perubahan integrasi yang dilakukan:
+
+1. **Authority list diperluas** (design §0): `exact-lineage-migration-design-2026-12.md` (authority XG-22), `em7plus-scale-redesign-2026-12.md` (migration modes, boundary-aware invariant algebra, evidence classes, §12.3 rehearsal requirements), `owner-decision-packet-2026-12.md` + worksheet R4 (canonical gate index), dan `ws03-reconciliation-adversarial-2026-12.md` sebagai register open findings — bukan semantic authority baru, tetapi daftar blocker.
+2. **Aturan fail-closed baru**: semantics yang masih open menurut adversarial register tidak boleh diisi interpretasi agent WS-04; phase terkait menghasilkan `evidence-incomplete`/`BLOCKED` sampai authoritative amendment atau owner-frozen binding ada (design §0, precondition §4 item 12, prompt item 4b).
+3. **Migration mode explicit** owner-approved (`copyforward_archive_cutoff`/`full_migration_fallback`) menjadi precondition dan input R6; boundary-aware/selection-aware invariant algebra EM7+ §7.2 menggantikan invariant full-table pada archive-cutoff mode.
+4. **Koreksi exact genesis binding** mengikuti XG-22: `migrationArtifactSha256` adalah content digest `exact-federation-migration-input.v1` immutable bundle (XL-AM-01 anti-circular); genesis audit event `mutation_sequence=1` vs runtime `>1`; `federation_ordinal_allocator` highwater+1; write-path coverage registry; first-write proof per XG-22 §7.2. Wording lama yang hanya menyebut "migration artifact" generik diganti di design §6.7 dan prompt R6.
+5. **ADV findings dipetakan sebagai blocker bernama** pada phase terkait: ADV-16 date-only non-midnight (R3), ADV-12 WS-01 cost proof interface (R3), ADV-19 ordering families (R3/R5), ADV-11 EM6 boundary-awareness (R6), ADV-17 constraint proof router (R7), ADV-03 machine-checkable readiness-vs-production schema roles (R7), plus register penuh ADV-01..ADV-19 sebagai residual gate (design §12 item 9).
+6. **XG-22 dicatat di interpretasi gate** §8.4 sebagai upstream implementation gate dengan authority kontrak exact lineage; evidence operational-continuation rehearsal hanya sah mengikuti contract/oracle XG-22.
+7. Reading list lane prompt diperluas dengan keempat dokumen upstream baru.
+
+Yang **tidak** dilakukan koreksi ini: tidak ada amendment semantics upstream yang ditulis lane ini (ADV findings tetap open milik lane amendment/owner yang berwenang); tidak ada numeric threshold diisi; artifact names copy-forward yang dipakai kontrak ini tidak diubah karena ADV-05 menunjuk upstream sendiri belum konsisten — closure spelling canonical adalah bagian register blocker, bukan keputusan lane ini.
+
+Verdict R1 tidak berubah: **DESIGN CONTRACT COVERED AT DOCS LEVEL — OPEN FOR OWNER-GATED DISPATCH REVIEW ONLY**. Koreksi integrasi memperkuat fail-closed posture kontrak terhadap semantics upstream yang belum settled; ia tidak menaikkan readiness claim apa pun.
+
 ## 8. Verification lane docs-only
 
-`npm run verify` dijalankan pada worktree ini setelah dependency workspace lokal dipasang dengan `npm ci --ignore-scripts` (manifest/lockfile tidak diubah) dan diulang setelah substantive contract edits final; pencatatan angka duration di bawah adalah satu-satunya perubahan dokumenter setelah run tersebut. Ringkasan output akhir exact:
+`npm run verify` dijalankan pada worktree ini setelah dependency workspace lokal dipasang dengan `npm ci --ignore-scripts` (manifest/lockfile tidak diubah), diulang setelah substantive contract edits final pass pertama, dan diulang lagi setelah substantive integration-correction edits final pass kedua; pencatatan angka duration di bawah adalah satu-satunya perubahan dokumenter setelah run tersebut. Ringkasan output akhir exact (run pass kedua):
 
 ```text
 > kasir-sendiri@0.1.0 verify
@@ -139,7 +157,7 @@ Ini bukan klaim implementation-ready, bukan production readiness, bukan XG-27 pa
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 143758.3824
+ℹ duration_ms 99535.5237
 
 exit code: 0
 ```

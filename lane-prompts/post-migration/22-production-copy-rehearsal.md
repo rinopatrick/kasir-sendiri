@@ -10,6 +10,8 @@ Prompt ini dispatch instruction, bukan semantic authority. Authority lintas desa
 2. **WS-00 copy governance pass dulu.** Form sign-off, copy inventory, hash custody, access log, retention/destruction form, orphan reconciliation form, approved device/media/root, encryption evidence, dan incident contact harus lengkap sebelum copy pertama.
 3. **Candidate frozen.** Tidak ada implementation lane aktif yang mengubah semantic/command surface selama rehearsal. Perubahan implementation, schema, config, input copy, atau owner decision meng-invalidate run terkait.
 4. **Chain scope owner-declared.** Patrick harus menyatakan tertulis sebelum run apakah WS-04 menjalankan full EM7–EM10 chain pada copy atau selection-aware equivalent yang memenuhi program R2, dan apakah operational continuation exact-genesis/first-write proof termasuk scope. Cross-design sequencing mewajibkan minimum EM6 streaming/EM7 chain. Jika equivalent dipakai, equivalence artifact dan rationale harus frozen sebelum run; agent tidak boleh menyatakan equivalence sendiri.
+4a. **Migration mode explicit.** Patrick harus menyatakan migration mode owner-approved per EM7+ scale contract §7.1: `copyforward_archive_cutoff` atau `full_migration_fallback`. Tidak ada mode campuran.
+4b. **Amendment state adversarial findings.** Sebelum phase terkait, verify open findings ADV-01..ADV-19 yang menyentuh evidence run sudah ditutup authoritative amendment versioned atau owner-frozen binding explicit — register minimum sama dengan design §4 item 12 (P0 objective construction, temporal wire dictionary, artifact registry spelling, BASELINE_EFFECT late-backdated semantics, complement proof level, EM6 boundary-awareness, WS-01 cost proof interface, `_cf_session` schema+faithful export, date-only non-midnight semantics, constraint proof, ordering families). Binding absent → phase `BLOCKED`/`evidence-incomplete`; jangan improvisasi semantics sendiri.
 5. Wajib sebelum apa pun: jalankan `pwd`, `git remote -v`, `git rev-parse --short HEAD`, dan pastikan berada di repo/worktree `kasir-sendiri` yang remote-nya `rinopatrick/kasir-sendiri`. Jika path mengandung artifact/office mismatch atau remote salah, STOP dan laporkan; jangan self-correct dengan clone/copy.
 6. Baca `AGENTS.md`. Invoke skill lifecycle yang relevan. Lane ini rehearsal/evidence execution, bukan implementation. Review/research subagent hanya read-only bila Patrick mengizinkan; tidak ada parallel write subagent.
 7. Baca lengkap sebelum eksekusi:
@@ -21,6 +23,10 @@ Prompt ini dispatch instruction, bukan semantic authority. Authority lintas desa
    - `docs/ops/copy-forward-engine-design-2026-12.md` terutama sections 12–17, 20.12–20.16, 21.5–21.9;
    - `docs/ops/em6-streaming-redesign-2026-12.md` terutama R3-04..R3-14, sections 3.6, 5, 7;
    - `docs/ops/federated-reporting-bridge-design-2026-12.md` terutama sections 9–16;
+   - `docs/ops/exact-lineage-migration-design-2026-12.md` (authority XG-22: ledger/lineage/audit chain, ordinal allocator, exact genesis, first-write proof);
+   - `docs/ops/em7plus-scale-redesign-2026-12.md` terutama sections 7, 8, 12.3 (migration modes, boundary-aware invariant algebra, evidence classes, rehearsal requirements);
+   - `docs/ops/owner-decision-packet-2026-12.md` dan worksheet R4 (canonical gate index);
+   - `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` (register open findings ADV-01..ADV-19);
    - runbook backup/incident/migration terbaru yang dirujuk WS-00.
 8. Jangan mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`. Bila rehearsal menemukan implementation defect, seal failure evidence dan STOP/escalate; jangan memperbaiki implementation di lane ini kecuali Patrick membuka lane terpisah.
 9. Jangan memasukkan raw production rows, database copy, secret, private key, attachment bytes, atau unredacted export ke prompt AI/chat/cloud/ticket/repo. Evidence owner-facing memakai counts, hashes, timings, error classes, artifact refs, dan excerpt yang sudah owner/operator review.
@@ -90,8 +96,9 @@ Ikuti order ini. Setiap phase menghasilkan artifact refs, measurement rows, dan 
 
 ### R3 — baseline + oracle build
 
-- Compile `E0/B0` sesuai timezone compiler; explicit non-midnight hanya rehearsal-tagged.
-- Build `copyforward-baseline-artifact.v1` sebagai genesis state/proof, bukan activity rows replayable; pertahankan distinction ini di manifest/verification evidence. Build membership oracle manifest+rows JSONL dan movement-ordering proof.
+- Compile `E0/B0` sesuai timezone compiler; explicit non-midnight hanya rehearsal-tagged. Catatan ADV-16: non-midnight tidak dapat mem-partisi date-only facts exact — tanpa owner temporal binding per entity, hasil partisi date-only dicatat `not-proven`/`evidence-incomplete`.
+- Verify WS-01 full-history cost reconstruction proof interface content-bound tersedia sebelum baseline cost derivation (ADV-12); absent → baseline cost evidence `BLOCKED`, jangan fallback raw legacy replay diam-diam.
+- Build `copyforward-baseline-artifact.v1` sebagai genesis state/proof, bukan activity rows replayable; pertahankan distinction ini di manifest/verification evidence. Build membership oracle manifest+rows JSONL dan movement-ordering proof sesuai binding ordering families (ADV-19): economic vs knowledge/posting vs physical membership ordering tidak boleh dicampur.
 - Verify oracle counts/digests/dispositions/source boundary refs.
 - Reconcile baseline ke independent archive oracle untuk semua domain scope owner.
 - Build witnessed closure-tail measurement artifact.
@@ -115,13 +122,15 @@ Ikuti order ini. Setiap phase menghasilkan artifact refs, measurement rows, dan 
 
 ### R6 — EM6 streaming + EM7 chain
 
+- Verify migration mode binding dan artifact inputs cocok EM7+ §7.1. Pada `copyforward_archive_cutoff` pakai boundary-aware/selection-aware invariant algebra EM7+ §7.2; archive-only omission bukan corruption. Pada `full_migration_fallback` complement archive-only explicit kosong/full-coverage.
+- Verify EM6 boundary-awareness contract per binding ADV-11 (input inventory memuat boundary/baseline/partition/complement digests + selective completeness equations, atau model partition-agnostic + downstream verifier bernama). Tanpa binding: chain evidence `BLOCKED`.
 - Jalankan EM6 streaming/chunked/resumable; legacy/non-streaming tidak valid untuk production-shaped rehearsal.
 - Verify archive replay, canonical byte proof, chunk sequence/counts, logical/artifact chains, whole-payload hash, immutable metadata.
 - Catat pre-final validation outside final transaction dan minimized final transaction metrics, termasuk final-lock duration, final WAL bytes, checkpoint time, rollback time, dan commit-to-response gap.
 - Jalankan forced rollback dan post-commit recovery drills pada scope yang aman.
 - Jalankan EM7 structural committed-evidence gate.
 - Jalankan owner-declared chain scope: full EM7–EM10 pada copy atau selection-aware equivalent yang frozen. Verifikasi equivalence artifact bila equivalent dipakai; jangan menyatakan equivalence sendiri.
-- Untuk scope yang mencakup operational continuation, jalankan exact genesis/federation lineage initialization dan first-write/no-reuse proof memakai runtime exact pada controlled rehearsal clone/target mode yang ditentukan implementation. Buktikan exact genesis digest mengikat boundary manifest, row partition manifest, baseline artifact, movement ordinal manifest, exact schema version, dan migration artifact. Jangan memutasi sealed copy artifact pair; evidence controlled write tetap rehearsal-tagged.
+- Untuk scope yang mencakup operational continuation, jalankan exact genesis/federation lineage initialization dan first-write/no-reuse proof memakai runtime exact pada controlled rehearsal clone/target mode, mengikuti authority XG-22 `docs/ops/exact-lineage-migration-design-2026-12.md`. Verifikasi binding exact: `exact-federation-migration-input.v1` immutable bundle ada dan content digest-nya menjadi `migrationArtifactSha256` dalam `exactGenesisDigest` (XL-AM-01; final migration report bukan input genesis); genesis audit event `mutation_sequence=1` vs operational/runtime audit `>1`; `federation_ordinal_allocator`/key-highwater handoff membuat first write mulai highwater+1; write-path coverage registry machine-checkable; first-write proof per XG-22 §7.2. Jangan memutasi sealed copy artifact pair; evidence controlled write tetap rehearsal-tagged.
 - Package chunks/sidecars/metadata dalam custody-controlled evidence package.
 
 ### R7 — federated projection + bridge readiness
@@ -129,8 +138,9 @@ Ikuti order ini. Setiap phase menghasilkan artifact refs, measurement rows, dan 
 - Build projection streaming; verify manifest/counts/digests/completeness/partition continuity.
 - Verify boundary/copy/baseline/lineage/ordinal/schema/registry hash equality.
 - Bila operational continuation proof ada, verify audit/provenance continuity canonical: archive terminal/signed seal → pre-cutover boundary manifest → exact operational genesis audit event → EM6 streaming report/checksum → EM7 hash-lock → controlled first post-genesis evidence; jangan memperlakukan controlled write sebagai production evidence.
+- Verify constraint-proof artifact machine-checkable untuk endpoint/filter yang diklaim `ARCHIVE_ONLY`/`EXACT_ONLY` (ADV-17); tanpa proof valid router `CROSSING` dan crossing incomplete fail-closed.
 - Jalankan crossing negative drills: missing projection, wrong environment, manipulated partition count, ordinal gap/reuse, stale artifact, incomplete CAS copy.
-- Terbitkan bridge readiness evidence bertag rehearsal/readiness, bukan production evidence.
+- Terbitkan bridge readiness evidence bertag rehearsal/readiness, bukan production evidence. Schema/artifact-role/environment binding readiness-vs-production wajib machine-checkable per binding ADV-03.
 
 ### R8 — report oracle reconciliation
 

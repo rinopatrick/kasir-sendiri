@@ -1,7 +1,7 @@
 # Desain rekayasa ulang EM6 streaming/chunked untuk skala produksi
 
 Tanggal: 2026-12
-Status: **desain diamendemen r2 setelah adversarial NO-GO; belum ada implementasi**
+Status: **desain diamendemen r3 setelah adversarial r2 NO-GO; belum ada implementasi; implementation freeze tetap tertutup sampai owner gate Patrick**
 Prioritas: **P0 pre-migration blocker**
 Batas lane ini: desain saja. Tidak ada perubahan pada `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 
@@ -22,6 +22,161 @@ EM6 harus diubah dari pipeline monolitik menjadi pipeline **streaming, chunked, 
 11. **Acceptance lane ini EM6-only.** EM7/EM8/EM9/EM10 chain small-fixture harus tetap valid, tetapi desain ini tidak mengklaim downstream production-scale feasible atau memberi production GO.
 
 Desain ini tetap dibutuhkan walaupun owner memilih archive-cutoff. Analisis cutoff merekomendasikan **14 hari kalender** sebagai hot window awal, tetapi pada envelope tinggi tetap menghasilkan ±56k sale documents dan ±562k core rows; itu jauh di atas success proof 3k dan masih memerlukan EM6 yang memory-safe. Archive-cutoff mengurangi volume, bukan menghapus blocker correctness streaming.
+
+## 0.1 Amendemen r3 authoritative — kontrak exact yang menutup review r2
+
+Subsection ini adalah bagian normatif desain, bukan changelog. Jika prose lama di section lain tampak lebih longgar, subsection ini menang untuk hal yang diamendemen. Traceability review lengkap ada di `docs/reviews/em6-design-amendments-r3-2026-12.md`.
+
+### R3-01. Renewal/checksum semantics: initial scan-validation model dipilih
+
+Report root field legacy `preconditionEvidenceHash` **dibekukan pada preflight scan-validation pertama** yang membangun workspace/data binding. Field ini berarti hash evidence artifact yang pertama kali memvalidasi scan dan content binding; ia bukan hash artifact current/final setelah renewal. Nama field tidak diubah karena digest v1 byte-exact.
+
+Definisi tambahan yang wajib dipakai di seluruh workspace/manifest/metadata/result:
+
+- `initialPreconditionEvidenceHash`: nilai yang masuk report root `preconditionEvidenceHash` dan tidak berubah oleh renewal;
+- `currentPreconditionEvidenceHash`: hash artifact current yang benar-benar divalidasi/dikonsumsi pada attempt final;
+- `initialExecutionBindingHash` dan `currentExecutionBindingHash`: binding execution yang dihitung dari evidence current pada saat initial/renewal-final sesuai algorithm label yang sama.
+
+`em6_execution_binding_hash` tanpa qualifier di prose lama berarti **current** execution binding hash. Renewal hanya legal bila `em6_data_binding_hash` byte-equal dan row payload/archive digest tidak berubah. Manifest wajib menyimpan initial dan current precondition/execution binding hash plus append-only renewal events. Immutable DB metadata wajib menyimpan keduanya. Final transaction wajib memeriksa tiga equality terpisah: report/manifest initial precondition hash sama, current precondition artifact hash sama dengan manifest current, dan current execution binding hash sama dengan token pre-final. Dengan model ini klaim invariance report checksum across renewal benar karena checksum memakai initial hash, sedangkan audit final execution memakai manifest/current binding/metadata.
+
+### R3-02. Post-commit trust chain dan workspace retention
+
+Post-commit trust anchor adalah **immutable database report + immutable streaming metadata + sealed archive**, bukan live recompute dan bukan workspace. Setelah `final_committed`:
+
+1. live recompute `em6_data_binding_hash` dari database yang sudah dimigrasi **dilarang** sebagai recovery test karena input pre-migration memang telah berubah;
+2. recovery membaca immutable report row dan metadata streaming, lalu memverifikasi `report_hash`, `manifest_hash`, logical/artifact/whole-payload chain, counts, byte totals, `em6_data_binding_hash`, initial/current execution binding hash, dan initial/current precondition evidence hash;
+3. manifest diverifikasi terhadap metadata immutable; chunks diverifikasi terhadap manifest/chain; artifact consumption marker diverifikasi terhadap current execution binding pada final commit dan current precondition evidence hash;
+4. workspace boleh dibaca hanya sebagai diagnostic cross-check. Workspace absent sesudah immutable DB+archive valid **tidak** menggagalkan `final_committed`; workspace corrupt setelah evidence committed lengkap dicatat sebagai diagnostic quarantine-review tetapi tidak mengubah committed success response. Sebelum commit, workspace tetap required recovery state dan corrupt/absent berarti fail-closed;
+5. jika immutable report, metadata, manifest/chunks, consumption marker, atau binding inconsistent, state adalah `quarantined`; tidak ada fallback live-scan, repair, atau delete otomatis.
+
+Workspace pre/post-commit harus diretain sampai evidence package final (manifest, chunks, inventory/spec/execution-contract sidecars, relocation sidecar bila ada, dan backup/package verification) selesai diverifikasi. Setelah itu workspace hanya diagnostic besar dan boleh dihapus hanya melalui operator/owner-approved cleanup manual; ia bukan trust anchor post-commit. Retention workspace tidak boleh menggantikan retention archive.
+
+### R3-03. Archive replay digest equation exact
+
+Archive replay authority merekonstruksi logical report v1 dari sumber berikut; tidak ada field yang boleh diisi ad hoc dari session memory:
+
+| report field/group | authoritative derivation untuk replay |
+|---|---|
+| `formatVersion`, `laneLocalSchemaVersion`, `sliceId` | constant conversion-engine versioned yang hash-bound oleh `conversion-spec.json`/`input-inventory.json` sidecar dan manifest algorithm labels |
+| `schemaVersionBefore` | nilai source `user_version` yang divalidasi preflight dan disimpan dalam execution contract/manifest; final transaction harus byte-equal atau abort |
+| `schemaVersionAfter` | `901` untuk success; byte-equal `schemaVersionBefore` untuk conversion/cross failure, sesuai legacy scalar contract |
+| `status` | `pass` hanya bila tidak ada conversion/cross rejection dan projected staging coverage complete; selain itu `failed_closed` |
+| `foreignKeyCheckPassed` | `true` untuk success projected final; `false` untuk failure report sesuai legacy scalar contract |
+| `stagingCounts` | untuk success, projected dari validated `group_projection` counts per table dengan invariant `stagingRows=sourceRows`; final transaction mengukur actual counts dan harus byte-equal atau rollback/quarantine. Untuk failure, `{}` exact |
+| `preconditionEvidenceHash` | `initialPreconditionEvidenceHash` dari manifest/execution contract sesuai R3-01 |
+| per-column spec fields (`table`, `column`, `rowIdColumn`, `targetColumn`, `mutable`) | conversion-spec object hash-bound pada `conversion-spec.json` sidecar; report `mutable` berarti `reportMutableEffective` (termasuk override cash sessions), bukan raw spec `mutable`, dan tidak boleh diambil dari mutable implementation singleton tanpa memverifikasi hash |
+| per-column counters | recompute independent dari archive rows per column range, termasuk owner-corrected count pasca-WS-01 |
+| `exactOutputHash` per column | recompute streaming dari archive rows memakai logical entry shape legacy exact; hash ini masuk report digest v1. `sourceHash` untuk persistence/evidence metadata juga direcompute dari rows, tetapi tidak masuk report digest kecuali baseline canonical column object memang memuatnya |
+| `rows` pada `columns[*]` dan top-level `rows` | archive canonical rows pada sequence ranges, dengan duplikasi logical v1 dipertahankan |
+| cross rows | suffix archive sequence menurut row type/cross sequence manifest |
+| `rejectedRows` | recompute sebagai jumlah conversion+cross rows dengan outcome rejected sesuai logical report |
+
+`conversion-spec.json` dan `input-inventory.json` adalah small canonical sidecars wajib dalam evidence archive; manifest menyimpan SHA-256 byte hash keduanya. Execution contract kecil immutable yang memuat scalar replay prefinal (`schemaVersionBefore`, projected staging counts, data/input/spec binding hashes, initial precondition/execution binding hash, initial validation timestamp/fencing epoch) juga disimpan sebagai canonical sidecar `execution-contract.json` dan hash-bound oleh manifest. Ia tidak memuat current renewal/final mutable validation state; current execution context berada pada append-only events di manifest. Jika salah satu sidecar hilang/berbeda, archive incomplete dan replay fail closed. Negative tests wajib membuktikan tampering scalar, spec field, column summary, owner-corrected count, dan staging count terdeteksi; bukan hanya row ordering.
+
+### R3-04. Fencing/writer-stop protocol exact
+
+Fencing teknis memakai sidecar persistent terpisah, misalnya `<artifact-root>/em6-write-fence.sqlite`, plus workspace `session_meta`. Sidecar mempunyai single-row `fence_state` dan append-only `fence_events`:
+
+```text
+fence_state(fence_format_version, fence_epoch INTEGER monotonic, owner_run_token_hash,
+            data_binding_hash, state, acquired_at, last_verified_at, release_epoch)
+fence_events(event_seq, fence_epoch, event, owner_run_token_hash, data_binding_hash,
+             reason, actor/process diagnostic, created_at)
+```
+
+Protokol mengikat:
+
+1. preflight acquire durable main DB lock dan exclusive workspace lock, lalu acquire fence dalam satu transaksi sidecar `BEGIN IMMEDIATE`: jika state bukan free/compatible, abort; increment `fence_epoch`, tulis owner token hash/data binding/state `acquired`. Sidecar missing/corrupt pada run baru boleh diinisialisasi hanya bila belum ada workspace/archive/data-binding state untuk run itu; sidecar missing/corrupt sementara workspace/archive/binding events sudah ada adalah quarantine mandatory, bukan reset silent;
+2. token owner random per run disimpan di workspace, tetapi hanya hash/token fingerprint yang ditulis ke fence/events; token tidak masuk report/digest;
+3. setiap batch checkpoint, resume, renewal, pre-final validation, dan immediately sebelum `BEGIN IMMEDIATE` memverifikasi epoch/token masih sama; renewal/final begin menulis event tanpa menghapus history. Kehilangan lock, epoch berubah, token mismatch, atau event foreign adalah quarantine;
+4. release normal menulis `release_epoch` dan state free hanya setelah terminal success/failure/quarantine decision; crash tidak menulis release. Resume mengambil fence kembali dengan epoch increment dan event `resume_acquire`;
+5. fence mendeteksi EM6/process-lock actors yang memakai protocol. Ia **tidak** dapat membuktikan negative fact tentang writer aplikasi/host yang tidak memakai protocol. Karena itu operational writer-stop tetap correctness boundary non-cryptographic: seluruh writer aplikasi harus dihentikan sebelum preflight dan tetap berhenti melalui crash gap/resume/final commit. Bukti acceptable untuk gap adalah writer inventory/deployment-controller serial evidence yang menunjukkan tidak ada writer aktif/berwenang dari pre-stop sampai resume acquire, ditambah data binding byte-equal dan fence/lock continuity. Jika evidence itu tidak tersedia, quarantine mandatory;
+6. validation token dan cheap equality checks di final transaction adalah consistency checks terhadap bukti pre-final, bukan freshness proof cryptographic. Dokumen/operator tidak boleh menyebut mereka sebagai bukti tidak ada writer noncompliant.
+
+### R3-05. Final transaction cost classification dan owner threshold
+
+Istilah “cheap” berarti **tidak ada full scan/validation ulang yang dapat dipindahkan ke pre-final**, bukan constant-time. Klasifikasi mengikat:
+
+| langkah final transaction | cost class | kontrak |
+|---|---|---|
+| cheap marker/token/binding/manifest equality | constant dalam jumlah kolom/binding fixed | wajib sebelum mutation |
+| artifact consumption + audit marker | constant/small artifact metadata | rollback bersama migration |
+| DDL EM6 | constant terhadap row count, linear terhadap jumlah object schema fixed | tidak boleh scan evidence |
+| mutable conversion writeback | linear terhadap rows yang memang dimutasi | SQL set-based/keyset batched; tidak ada JS materialization |
+| staging insert | linear terhadap staging rows | `INSERT ... SELECT`/batched SQL indexed |
+| staging coverage/FK validation | linear terhadap rows terkait | hanya commit-time correctness check yang tidak dapat dibuktikan sebelum write; query plan wajib indexed |
+| report/column/metadata summary writes | constant dalam 14 kolom fixed | memakai archive replay/manifest values |
+
+Gate measurable lane: harness wajib melaporkan final write-lock duration, per-table mutation/insert time, coverage/FK time, WAL bytes, checkpoint time, rollback time, commit-to-response gap, dan window slack pada 100k/250k/500k/1M. Tidak ada angka production yang boleh dianggap accepted hanya karena test pass. Owner harus meratifikasi threshold production setelah measurement 1M dan production-copy rehearsal; sebelum ratifikasi itu, lane hanya boleh menyatakan measurement complete, bukan operasional feasible. Regression static tetap melarang full semantic scan dalam final write transaction.
+
+### R3-06. Query/index memory contract
+
+Query shape final/staging harus dirancang agar native temporary memory bounded meskipun disk/IO linear. Kontrak minimum:
+
+1. `conversion_evidence` memiliki covering writeback index per conversion column: `(column_ordinal, row_kind, row_key)` yang mencakup typed row id, outcome, exact units/output string/hash, dan presence bits yang dibutuhkan writeback;
+2. logical evidence iterator memakai `conversion_evidence` sebagai `WITHOUT ROWID` clustered primary key `(column_ordinal, table_row_ordinal)` yang covering seluruh emission fields;
+3. `group_projection` disimpan sebagai empat logical projection tables exact sesuai §3.3. Typed row key primary key masing-masing adalah unique lookup index final/cross dan row projection memuat covering fields join/validation. Payment fraud evidence memakai source index/ordering `allocation_id`; sale/payment cross lookup memakai projection key, bukan scan nested loop;
+4. final mutation untuk satu conversion column harus berbentuk keyset/update join yang memakai index di atas. Expected plan: outer scan source atau workspace dalam index order dan inner lookup unique index; tidak ada per-row full scan dan tidak ada `USE TEMP B-TREE` untuk join/order utama;
+5. staging `INSERT ... SELECT` join source rows ke projection memakai source primary-key order atau projection row-key order plus unique lookup pasangan. `ORDER BY` besar yang membutuhkan transient B-tree dilarang kecuali terbukti temp-store file bounded dan menjadi measurement exception owner-approved;
+6. static tests dan `EXPLAIN QUERY PLAN` golden tests wajib gagal bila plan berubah menjadi scan per-row tanpa index, temp B-tree join utama, atau query shape yang membaca `.all()`/materializes rows. SQLite `temp_store=FILE`, `mmap_size=0`, cache capped, dan native/temp byte metrics dicatat.
+
+### R3-07. Canonical inventory/binding versioning exact
+
+Semua small objects inventory/spec/binding memakai algorithm label `em6-canonical-json-small/v1`: key object disortir dengan comparator UTF-16 JavaScript; undefined object properties dihilangkan; array order stabil dan tidak boleh hole/undefined element; bigint ditulis JSON string decimal; number finite shortest-round-trip `JSON.stringify`; string escaping exact `JSON.stringify`; hard cap canonical bytes 1 MiB. SHA-256 dihitung atas UTF-8 canonical bytes object yang memuat root `algorithm`/`formatVersion` sendiri. Label binding exact:
+
+- `em6-input-inventory/v1`;
+- `em6-conversion-spec/v1`;
+- `em6-data-binding/v1`;
+- `em6-execution-binding/v1`;
+- `em6-execution-contract/v1`;
+- `em6-execution-binding-event/v1`;
+- `em6-relocation-event/v1`.
+
+Inventory v1 wajib memuat runtime/environment policy: Node.js version, V8 version, SQLite library version yang dilaporkan driver, driver/package version bila tersedia, SQLite compile/collation capabilities yang dipakai ordering, platform/libc diagnostic, zlib version untuk gzip diagnostics, conversion engine source version/build provenance, schema/app versions, semantic snapshot/fraud/input artifact digests, dan algorithm labels. Runtime version bukan volatile timestamp/path; ia adalah input binding. Resume lintas runtime/SQLite version yang berbeda fail closed dan memerlukan workspace baru/owner decision.
+
+Unknown input fail-closed: inventory builder memakai allowlist schema explicit; implementation yang menambah artifact, pragma, collation, conversion override, atau runtime dependency yang dapat memengaruhi output harus menambah field schema/test sebelum boleh mempengaruhi migration. Extension additive tidak boleh diam-diam masuk v1. `em6-input-inventory/v2` memerlukan owner-approved versioning document, compatibility matrix, dan golden vectors; reader yang melihat unknown version/field wajib fail closed. Archive wajib menyimpan `input-inventory.json` dan `conversion-spec.json` canonical sebagai sidecars inspectable; manifest hanya menyimpan hash tidak cukup.
+
+### R3-08. WS-01 coupling decision
+
+Keputusan program r3: **WS-01 harus diamendemen menjadi streaming/count/hash/accessor contract sebelum WS-02 implementation**. Ukuran artifact 1 MiB adalah budget input artifact, tetapi tidak dijadikan lisensi untuk materialisasi `ReadonlyMap` total pada path EM6 production-scale. Validator boleh mempertahankan map hanya untuk small-fixture/legacy compatibility yang explicitly bounded oleh test harness; interface produksi yang dipakai WS-02 adalah streaming ingestion callback/accessor yang menulis correction tervalidasi ke workspace per batch dan mengembalikan count, artifact byte hash, validation-rules version, dan lookup/index contract. Lane WS-02 tidak boleh STOP di runtime untuk menegosiasikan ini; precondition sequencing adalah WS-01 contract amendment selesai/terratifikasi terlebih dahulu.
+
+### R3-09. Relocation audit home
+
+Relocation post-commit adalah packaging operation eksternal; immutable DB metadata tidak berubah. Chain-of-custody dicatat di versioned sidecar `relocation-events.jsonl` dalam evidence package root/artifact root, satu canonical JSON object per line dengan `formatVersion:1`, sequence monotonic, old/new logical locator, manifest hash, whole-payload hash, artifact chain, actor/reason/timestamp, dan verification result. Sidecar ikut evidence package/backup. Verification evidence tetap content-hash-only: event bukan trust anchor dan tidak dapat mengesahkan content mismatch. Workspace boleh mirror event diagnostic selama retained, tetapi absence workspace tidak menghilangkan audit sidecar.
+
+### R3-10. Failure evidence states dan retry lifecycle
+
+State machine diperluas dengan `conversion_failed_evidence_sealed`, `cross_failed_evidence_sealed`, dan `preflight_failed`. Failure conversion/cross yang sudah menulis archive diagnostic men-transisikan workspace ke state failure sealed terminal untuk run itu. Archive failure adalah diagnostic uncommitted evidence: immutable, tidak boleh ditimpa, ikut evidence package operator bila diminta audit, tetapi tidak menjadi committed DB metadata. Retry setelah owner correction/input change menghasilkan data binding baru dan oleh karena itu workspace/archive baru; tidak ada reuse scan lama. Retry tanpa input change hanya boleh untuk crash/resume sebelum terminal failure, bukan setelah failure semantic sealed. Cleanup failure workspace/archive manual dan harus mempertahankan audit minimum sesuai operator policy.
+
+### R3-11. Canonical byte proof untuk JSONL
+
+Archive replay/accessor wajib mem-parse setiap JSONL row dan me-re-emit row itu melalui schema-specific canonical emitter v1, lalu membandingkan `emitCanonicalRow(row) + "\n"` byte-per-byte dengan raw line asli termasuk newline. Valid JSON yang semantically parse-equivalent tetapi berbeda whitespace/key order/number spelling adalah corruption format dan fail closed. Artifact byte chain dan whole-payload hash selalu memakai raw stored bytes; logical report digest memakai canonical re-emission. Karena raw line harus byte-equal canonical emission, pada archive valid keduanya mengacu byte sequence yang sama; pada archive invalid tidak ada digest success yang boleh dihasilkan.
+
+### R3-12. Zero rows/zero chunks contract
+
+Zero total rows adalah archive valid secara format bila seluruh input conversion/cross memang kosong. Dalam kasus itu tidak ada chunk file, `chunkCount=0`, `chunkDescriptors=[]`, conversion/cross/total row count nol, logical chain dan artifact chain sama dengan `chain0` domain masing-masing, dan whole-payload hash adalah SHA-256 atas domain payload tanpa row bytes. Report digest tetap dihitung normal atas arrays kosong. Per-column/cross range kosong diserialkan dengan `rowCount:0` dan tanpa properties `firstSeq`/`lastSeq`; range non-kosong wajib memiliki keduanya sebagai integer zero-based. Chunk pertama bila ada bernama `chunk-000000.jsonl.gz` dan first sequence chunk pertama adalah `0`. Semantic preflight masih boleh menolak database kosong sebagai input production tidak sah, tetapi itu keputusan input validation terpisah dari format archive. Golden test zero-row/zero-chunk wajib ada.
+
+### R3-13. Runtime API contract exact
+
+Transport runtime adalah JSON-compatible small object versioned `exact-money-em6-run-result/v1`. Section 6.4 di bawah berisi interface TypeScript exact yang mengikat. Descriptor serialization memakai camelCase field names exact, tidak ada optional ambiguity untuk `archive` (selalu present sebagai object atau `null`), dan unknown `resultFormatVersion`/descriptor format/algorithm fail closed. Compatibility tests wajib mencakup serialized JSON, bukan hanya compile type.
+
+### R3-14. EM7 archive validation boundary
+
+EM7 wajib menjalankan **structural committed-evidence gate** sebelum dual-write ketika metadata streaming ada: baca immutable metadata, verifikasi algorithm/format/count/binding/manifest hash, buka manifest, verifikasi sidecars hash, chunk presence, compressed byte counts/hashes, logical/artifact chain final, dan whole-payload hash. EM7 tidak wajib me-replay seluruh rows menjadi report digest karena gate itu sudah dilakukan EM6 pre-commit dan full committed verification adalah tugas verifier/backup audit; namun EM7 tidak boleh melanjutkan bila archive/sidecar/chunk missing atau structurally corrupt.
+
+Decision table mengikat:
+
+| observed EM6 evidence state | EM7 behavior |
+|---|---|
+| metadata streaming present + archive/sidecars/chunks structurally valid + report hash valid | lanjut sesuai EM7 normal |
+| metadata streaming present + archive/sidecar/chunk missing/corrupt/chain mismatch | fail closed; tidak dual-write |
+| metadata streaming absent + layout legacy valid + report hash valid | lanjut melalui legacy compatibility path existing, dengan scope legacy yang sama |
+| metadata unknown/corrupt/algorithm unknown | fail closed; tidak silent fallback |
+| metadata absent tetapi schema/result mengklaim streaming/chunked | fail closed sebagai inconsistent state |
+
+### R3-15. Canonical baseline authority
+
+Pinned JSON artifact `ops/em6-canonical-characterization/em6-small-fixture-digest-baseline.json` adalah satu-satunya authority machine-readable untuk scalar baseline. Prose characterization harus cocok dengannya: success fixture `schemaVersionBefore=25`, `schemaVersionAfter=901`; conversion failure `25/25`. Lane implementation wajib menambahkan static consistency test yang membaca pinned artifact dan membandingkan scalar prose/table expectation atau, bila prose table dihapus/diperkecil, tetap membandingkan golden implementation langsung terhadap artifact. Tidak boleh ada dua authority berbeda.
 
 ## 1. Evidence masalah di HEAD
 
@@ -91,7 +246,7 @@ Kontrak shape row yang berlaku:
 2. Pada baseline pasca-WS-01, outcome `owner_corrected` wajib membawa `ownerCorrectionEvidenceHash` dan `reconstructionEvidenceHash` sebagai present-value lowercase SHA-256 hex. Untuk outcome lain kedua key itu **absent**, bukan `null`. Column report pasca-WS-01 selalu memiliki `ownerCorrectedCount` numeric.
 3. Cross rejection rows adalah sparse heterogeneous objects dan tidak masuk `columns[*].rows`. Sale exact-split rejection memakai exact key set `table`, `column`, `rowId`, `outcome`, `sourceValue`, `exactOutput`, `rejectionReason`, `proposedOwnerAction`; payment fraud-conflict rejection memakai key set yang sama pada baseline saat ini. Menambah/menghilangkan key adalah perubahan digest v1 dan memerlukan owner-approved baseline baru.
 4. Array menjaga urutan. Explicit `undefined` sebagai array element melempar `report value is not deterministically serializable`, sama seperti baseline. Array hole adalah edge case characterization: primitive canonicalization lama menghasilkan byte invalid-JSON yang byte-defined, tetapi shape report EM6 tidak boleh memuat sparse array. Schema-specific emitter EM6 wajib memvalidasi tidak ada array hole sebelum emission; primitive writer boleh mempertahankan perilaku byte-level lama hanya untuk golden vector primitive, bukan sebagai payload EM6 sah.
-5. Failure report conversion/cross exact scalar: `schemaVersionAfter=schemaVersionBefore`, `status='failed_closed'`, `foreignKeyCheckPassed=false`, `stagingCounts={}`. Success exact: `schemaVersionAfter=901`, `status='pass'`, `rejectedRows=0`, `foreignKeyCheckPassed=true`, dan `stagingCounts` aktual.
+5. Failure report conversion/cross exact scalar: `schemaVersionAfter=schemaVersionBefore`, `status='failed_closed'`, `foreignKeyCheckPassed=false`, `stagingCounts={}`. Success exact: `schemaVersionAfter=901`, `status='pass'`, `rejectedRows=0`, `foreignKeyCheckPassed=true`, dan `stagingCounts` projected pre-final yang wajib byte-equal dengan actual final atau transaction abort.
 6. Manifest canonicalization menghilangkan hanya root property `manifestHash`; nested property kebetulan bernama sama tetap diserialkan.
 7. Golden vectors wajib mencakup `owner_corrected`, `rejected`, `already_exact`, `null_preserved`, absent optional provenance, explicit-null core field, sale cross sparse row, dan payment cross sparse row.
 
@@ -102,14 +257,17 @@ Sebelum scan, pipeline membangun canonical input inventory dengan format version
 | input | metode binding exact |
 |---|---|
 | installation/content identity | `installation_id` plus canonical database content identity yang diturunkan dari semantic snapshot, fraud digest, schema/app/conversion versions; identity ini bukan filesystem path |
-| schema/app/conversion engine versions | schema version source, application version, conversion engine source version/commit atau build provenance yang tersedia |
+| schema/app/conversion engine versions | schema version source, application version, conversion engine source version/commit atau build provenance; unavailable provenance direpresentasikan explicit `null`, bukan absent atau volatile timestamp |
 | conversion specs | `conversion_spec_hash` |
 | semantic snapshot tables | semantic snapshot formatVersion 2 checksum dan table checksums existing |
 | `fraud_sale_payment_evidence` | `fraud_payment_input_digest` terpisah karena table tidak tercakup semantic snapshot |
 | owner-correction artifact movement cost | absent/present flag, artifact format version/kind, validation-rules version, byte content hash, dan count setelah ingest bila artifact ada |
+| runtime/language engine | Node.js version dan V8 version exact; keduanya required strings |
+| SQLite runtime/driver | SQLite library version, driver/package name+version, dan compile options yang memengaruhi collation/ordering; unavailable diagnostic direpresentasikan explicit `null`, bukan absent |
+| platform/compression diagnostics | platform/libc diagnostic dan zlib version untuk audit gzip; tidak memakai volatile timestamp/path |
 | digest/algorithm labels | report digest, row encoding, chain format, workspace/archive format versions |
 
-`conversion_spec_hash` adalah SHA-256 canonical atas object small `formatVersion:1`, `algorithm:'em6-conversion-spec/v1'`, dan array specs dalam logical `ALL_COLUMNS` order. Setiap entry memuat `table`, `column`, `rowIdColumn`, `targetColumn`, `semantic`, `targetScale`, `nullable`, `legacyRepresentation`, raw `mutable` dari spec, `reportMutableEffective`, `writebackMutableEffective`, `existingExactColumn` absent/present+value, serta `ownerCorrectionSemanticsVersion` untuk kolom yang dapat dipengaruhi WS-01. Ini wajib menangkap override cash sessions saat ini: raw spec cash `mutable:true`, tetapi report/writeback effective `mutable:false` karena EM6 sengaja tidak mengisi cash exact columns. Jangan hanya men-hash raw array specs bila orchestration mempunyai override behavioral.
+`conversion_spec_hash` adalah SHA-256 canonical atas object small `formatVersion:1`, `algorithm:'em6-conversion-spec/v1'`, `laneLocalSchemaVersion`, `sliceId`, dan array specs dalam logical `ALL_COLUMNS` order. Setiap entry memuat `columnOrdinal`, `table`, `column`, `rowIdColumn`, `targetColumn`, `semantic`, `targetScale`, `nullable`, `legacyRepresentation`, raw `mutable` dari spec, `reportMutableEffective`, `writebackMutableEffective`, `existingExactColumn` absent/present+value, serta `ownerCorrectionSemanticsVersion` untuk kolom yang dapat dipengaruhi WS-01. Ini wajib menangkap override cash sessions saat ini: raw spec cash `mutable:true`, tetapi report/writeback effective `mutable:false` karena EM6 sengaja tidak mengisi cash exact columns. Jangan hanya men-hash raw array specs bila orchestration mempunyai override behavioral.
 
 `fraud_payment_input_digest` memakai domain dan row chain exact berikut:
 
@@ -122,6 +280,16 @@ digest = checksumExactMoneyRows(domain, rows).checksum
 `allocation_id` adalah integer primary key sehingga ordering numeric SQLite deterministic. Row encoding adalah `canonicalExactMoneyDatabaseRow` yang sama dengan semantic snapshot: object keys disortir UTF-16, null/number/string exact, dan bigint ditulis `{"bigint":"decimal"}`. Setiap row canonical UTF-8 di-hash SHA-256 raw 32 byte lalu dimasukkan berurutan ke domain hash; tidak ada decimal concatenation ambiguity. Digest result disertai row count, canonical bytes, dan max row bytes sebagai metadata diagnostic, tetapi hanya checksum yang masuk binding.
 
 `em6_input_inventory_hash` adalah SHA-256 canonical inventory object di atas. `em6_data_binding_hash` menghash object small berisi inventory hash, installation/content identity, schema/app/conversion engine versions, dan algorithm labels. Ia tidak berisi execution window timestamps, artifact locator, backup/drill timestamps, atau actor/process name.
+
+### 2.2.3 Canonical small-object algorithm dan archive provenance sidecars
+
+`em6-canonical-json-small/v1` adalah satu-satunya canonicalizer yang boleh dipakai untuk input inventory, conversion-spec object, data binding, execution binding, execution contract, dan relocation event object. Aturan byte sama dengan canonical v1 report untuk JSON types: object keys UTF-16 sorted, undefined object properties omitted, arrays ordered tanpa holes/undefined elements, bigint decimal strings, finite numbers shortest-round-trip `JSON.stringify`, string escaping exact `JSON.stringify`, null/boolean literal. Hard cap canonical object bytes adalah 1 MiB; melewati cap adalah bug desain/input, bukan alasan streaming partial object.
+
+Hash binding small object adalah `sha256_utf8(em6-canonical-json-small/v1(object))` dengan root object memuat `algorithm` dan `formatVersion` exact. Root algorithm labels yang sah adalah `em6-input-inventory/v1`, `em6-conversion-spec/v1`, `em6-data-binding/v1`, `em6-execution-binding/v1`, `em6-execution-contract/v1`, `em6-execution-binding-event/v1`, dan `em6-relocation-event/v1`. Unknown algorithm/version/field fail closed.
+
+Inventory v1 memuat runtime/environment versions sesuai R3-07: Node.js, V8, SQLite library/driver, SQLite compile/collation capabilities yang dipakai, platform/libc diagnostic, zlib version diagnostic, schema/app/conversion-engine provenance, semantic snapshot/fraud/input artifact digests, conversion-spec hash, dan algorithm labels. Field ini bukan volatile timestamp/path. Upgrade runtime/SQLite di tengah run mengubah binding dan membuat resume fail closed.
+
+Archive evidence package wajib memuat small sidecars canonical `input-inventory.json`, `conversion-spec.json`, dan `execution-contract.json` selain chunks/manifest. Manifest menyimpan SHA-256 byte hash sidecars. Hash commitment tanpa object inspectable tidak cukup untuk audit provenance. `conversion-spec.json` adalah object exact yang didefinisikan di §2.2.2, termasuk `laneLocalSchemaVersion`, `sliceId`, raw/effective mutability, owner-correction semantics version, optional `existingExactColumn`, dan logical `columnOrdinal`. Dengan demikian scalar report version/slice dan effective mutable override cash sessions hash-bound, bukan implementation memory.
 
 ### 2.3 Ordering invariant deterministic
 
@@ -174,7 +342,7 @@ Implementasi memerlukan modul baru sekelas `src/lib/canonical-json-stream.ts` at
 
 Untuk menghindari duplikasi disk yang tidak perlu, high-volume conversion rows **tidak** menyimpan canonical JSON terpisah di workspace. Workspace menyimpan structured typed fields plus presence metadata; emitter schema-specific merekonstruksi canonical bytes satu row pada demand. Parity emitter dibuktikan golden/differential test.
 
-Cross evidence, fraud evidence, owner corrections, dan correction provenance harus diperlakukan unbounded `O(N)` kecuali owner memberi hard bound numerik yang ditulis eksplisit di precondition. Tidak ada array/map total untuk kategori tersebut di JS heap. Cross evidence ditulis ke workspace dalam transaksi batch yang sama yang memproduksinya dan referensi batch dirilis setelah commit. Owner-correction artifact tidak boleh divalidasi menjadi `ReadonlyMap` total pada path WS-02: parser streaming memasukkan corrections ke table workspace SQLite ber-index per `movementId`, lalu lookup dilakukan per key/batch. Jika implementasi WS-01 final tetap mengekspos hanya `ReadonlyMap` total untuk input yang dapat tumbuh dengan `N`, WS-02 blocked sampai interface itu diamendemen. Sparse cross evidence boleh menyimpan canonical bytes exact per row di workspace karena satu row bounded; yang dilarang adalah akumulasi seluruh rows di heap.
+Cross evidence, fraud evidence, owner corrections, dan correction provenance harus diperlakukan unbounded `O(N)` untuk memory design meskipun artifact byte budget 1 MiB tetap divalidasi sebagai input bound. Tidak ada array/map total untuk kategori tersebut di JS heap. Cross evidence ditulis ke workspace dalam transaksi batch yang sama yang memproduksinya dan referensi batch dirilis setelah commit. Owner-correction artifact tidak boleh divalidasi menjadi `ReadonlyMap` total pada path WS-02: parser streaming memasukkan corrections ke table workspace SQLite ber-index per `movementId`, lalu lookup dilakukan per key/batch. Jika implementasi WS-01 final tetap mengekspos hanya `ReadonlyMap` total untuk input yang dapat tumbuh dengan `N`, WS-02 blocked sampai interface itu diamendemen. Sparse cross evidence boleh menyimpan canonical bytes exact per row di workspace karena satu row bounded; yang dilarang adalah akumulasi seluruh rows di heap.
 
 Emission row array menjadi:
 
@@ -203,8 +371,8 @@ Bentuk logical entries hash kolom pada baseline saat ini harus dipertahankan per
 Pada baseline saat ini canonical object-key order yang terlihat adalah:
 
 - report root input (tanpa `checksum`, karena checksum dihitung sebelum properti itu ditambahkan): `columns`, `foreignKeyCheckPassed`, `formatVersion`, `laneLocalSchemaVersion`, `preconditionEvidenceHash`, `rejectedRows`, `rows`, `schemaVersionAfter`, `schemaVersionBefore`, `sliceId`, `stagingCounts`, `status`;
-- column report: `alreadyExactCount`, `column`, `convertedCount`, `exactOutputHash`, `mutable`, `nullPreservedCount`, `rejectedCount`, `rowIdColumn`, `rows`, `scannedCount`, `table`, `targetColumn`;
-- cleansing row report: `column`, `exactOutput`, `exactOutputHash`, `outcome`, `proposedOwnerAction`, `rejectionReason`, `rowId`, `scaleViolation`, `shortestRoundTripEvidence`, `sourceRepresentation`, `sourceValue`, `table`, `unconvertibleValue`.
+- column report: `alreadyExactCount`, `column`, `convertedCount`, `exactOutputHash`, `mutable`, `nullPreservedCount`, `ownerCorrectedCount`, `rejectedCount`, `rowIdColumn`, `rows`, `scannedCount`, `table`, `targetColumn`; `ownerCorrectedCount` wajib present pada baseline pasca-WS-01;
+- cleansing row report: `column`, `exactOutput`, `exactOutputHash`, `outcome`, `ownerCorrectionEvidenceHash`, `proposedOwnerAction`, `reconstructionEvidenceHash`, `rejectionReason`, `rowId`, `scaleViolation`, `shortestRoundTripEvidence`, `sourceRepresentation`, `sourceValue`, `table`, `unconvertibleValue`. Dua provenance keys owner-correction conditional-present hanya untuk outcome `owner_corrected`; untuk outcome lain keys absent sesuai sparse contract, bukan null.
 
 Ordering tersebut adalah contoh derivatif untuk membantu implementer, bukan lisensi hardcode yang mengabaikan WS-01. Golden differential test terhadap baseline implementation tetap authority.
 
@@ -216,7 +384,7 @@ Sebelum scan:
 
 1. acquire durable process lock migration dan exclusive workspace lock. Main database harus dibuka melalui durable open path production (`openDurableKasirDatabase`) atau caller harus membuktikan handle existing lewat `isDurableKasirDatabaseHandle`; workspace memakai lock sidecar exclusive terpisah dengan primitive lock SQLite/owner-token yang sama ketatnya. Selama process hidup keduanya dipertahankan sampai terminal state atau quarantine. Crash melepaskan OS/file handle, tetapi resume hanya boleh melanjutkan setelah lock re-acquire dan logical writer-stop continuity dibuktikan ulang;
 2. validasi precondition lengkap dengan `consumeArtifact:false` pada window aktif;
-3. hitung `preconditionEvidenceHash` deterministic yang nanti dikonsumsi final;
+3. hitung `preconditionEvidenceHash` deterministic initial scan-validation yang dibekukan untuk report sesuai R3-01; current precondition hash dikelola terpisah di execution binding/manifest/metadata;
 4. recompute/verify semantic snapshot live sesuai validator existing;
 5. hitung `fraud_payment_input_digest` streaming sesuai section 2.2.2;
 6. bangun `em6-input-inventory/v1`, `conversion_spec_hash`, dan ingest owner-correction artifact bila ada melalui parser streaming ke workspace;
@@ -227,7 +395,7 @@ Sebelum scan:
 Binding dipisah tegas:
 
 - `em6_data_binding_hash` berisi installation/content identity, schema/app/conversion-engine version, semantic snapshot checksum, fraud payment input digest, seluruh input evidence/content digests yang memengaruhi conversion termasuk owner-correction artifact content digest bila ada, conversion-spec hash, input inventory hash, algorithm labels, dan canonical database content identity. Ia **tidak** berisi execution window timestamps, artifact file locator, backup/drill timestamps, actor/process name, atau filesystem path.
-- `em6_execution_binding_hash` berisi `preconditionEvidenceHash`, execution window id/start/end, backup/drill identifiers+timestamps, artifact byte hashes, actor/process/policy version, database file instance diagnostic, dan logical archive/workspace locator diagnostic. Ia membuktikan konteks eksekusi, bukan identity data.
+- `em6_execution_binding_hash` current berisi `currentPreconditionEvidenceHash`, execution window id/start/end, backup/drill identifiers+timestamps, artifact byte hashes, actor/process/policy version, database file instance diagnostic, dan logical archive/workspace locator diagnostic. Initial execution binding memakai initial precondition hash dengan formula/label sama tetapi disimpan/dibedakan explicit sesuai R3-01. Ia membuktikan konteks eksekusi, bukan identity data.
 
 Workspace key diturunkan deterministic dari `em6_data_binding_hash` plus workspace format version. Workspace resume hanya memerlukan data binding sama. Execution binding boleh berubah hanya melalui renewal protocol berikut:
 
@@ -244,6 +412,10 @@ Locator path bukan identity dan tidak masuk data binding. Artifact root/path han
 
 Batas threat model: writer-stop/serial lock tetap operational boundary. Binding dapat mendeteksi net change antara preflight dan final, tetapi tidak dapat membuktikan serangan revert-to-identical-state oleh host attacker yang sangat kuat. Kontrol positif minimum adalah logical writer-stop continuity: process lock dipertahankan selama process hidup, re-acquired pada resume, writer inventory diperiksa ulang pada resume/renewal/pre-final, fencing/ownership diverifikasi, dan run abort/quarantine bila bukti continuity hilang atau writer baru terdeteksi. Crash itu sendiri tidak otomatis membatalkan resume; crash plus data/ownership/writer evidence yang tidak dapat dibuktikan adalah quarantine.
 
+#### 3.1.1 Persistent fencing protocol dan batas freshness proof
+
+Fencing teknis wajib mengikuti R3-04 section 0.1. Implementasi tidak boleh hanya memakai nama “fencing epoch” sebagai flag in-memory. Epoch/token harus persistent di `em6-write-fence.sqlite`, monotonic, dan diverifikasi ulang pada batch checkpoint, resume, renewal, pre-final validation, dan immediately sebelum final transaction. Writer inventory/deployment-controller evidence adalah kontrol operational writer-stop yang tetap non-cryptographic; cheap equality/final token adalah consistency check, bukan freshness proof terhadap writer noncompliant. Jika bukti writer-stop untuk gap crash/resume tidak lengkap, quarantine mandatory.
+
 ### 3.2 Fase 1 — scan conversion row-major, evidence column-major
 
 Scan conversion dilakukan sekali per table, bukan sekali per kolom, tetapi tetap merupakan **scan sempit conversion fields**. Ini penting untuk parity failure behavior: implementasi lama tidak membaca/men-hash full source row sebelum conversion scan bersih, sehingga desain baru juga tidak boleh memasukkan pekerjaan staging yang dapat throw/mengubah outcome saat conversion rejection ada.
@@ -255,7 +427,7 @@ Scan conversion dilakukan sekali per table, bukan sekali per kolom, tetapi tetap
 - cash sessions tetap memakai override report `mutable:false` seperti EM6 sekarang;
 - evidence per conversion column ditulis normalized ke workspace.
 
-Owner-correction ingestion terjadi sebelum conversion scan pertama dan tidak memakai map total. Parser streaming membaca envelope/artifact bytes bounded oleh budget artifact, memvalidasi satu correction pada satu waktu, men-write batch ke `owner_corrections` workspace dalam transaksi yang sama dengan checkpoint ingestion, lalu merilis referensi object. Validator WS-02 tidak mengembalikan `ReadonlyMap` total; ia mengembalikan count, artifact content hash, validation-rules version, dan workspace lookup accessor. Correction unknown/duplicate/wrong-item/tampered/unused/already-exact tetap migration gagal sesuai WS-01.
+Owner-correction ingestion terjadi sebelum conversion scan pertama dan tidak memakai map total. Parser streaming membaca envelope/artifact bytes bounded oleh budget artifact, memvalidasi satu correction pada satu waktu, men-write batch ke `owner_corrections` workspace dalam transaksi yang sama dengan checkpoint ingestion, lalu merilis referensi object. Validator WS-02 tidak mengembalikan `ReadonlyMap` total pada path production-scale; sesuai keputusan R3-08, WS-01 wajib menyediakan streaming/count/hash/accessor contract sebelum WS-02. Validator mengembalikan count, artifact content hash, validation-rules version, dan workspace lookup accessor. Correction unknown/duplicate/wrong-item/tampered/unused/already-exact tetap migration gagal sesuai WS-01.
 
 Setiap batch menulis dalam satu transaksi workspace:
 
@@ -283,10 +455,12 @@ Tabel minimal:
 
    Jangan menyimpan `canonical_row_json` untuk high-volume conversion rows; canonical bytes direkonstruksi deterministic oleh emitter. Diagnostic row hash/byte count boleh ada hanya bila fixed-size kecil.
 4. `owner_corrections` — correction sequence, canonical movement/item ids, corrected minor units, artifact byte hash, reconstruction evidence hash, validation state, dan small canonical correction row/proof reference. Index unik `movement_id` wajib. Lookup scan memakai index per key/batch, bukan heap map.
-5. `group_projection` per logical table atau satu schema wide-equivalent, diisi hanya setelah conversion scan terbukti bersih:
-   - typed outputs/source evidence untuk semua conversion fields satu business row;
-   - `conversion_status`, `source_row_hash`, `exact_row_hash`;
-   - validation inputs kecil seperti sale exact split values dan payment fraud amount.
+5. `group_projection` disimpan sebagai empat logical tables exact, bukan satu blob polymorphic, dan diisi hanya setelah conversion scan terbukti bersih. Primary key typed row key juga adalah unique lookup index final/cross:
+   - `group_movement_projection(movement_id typed PK, qty_exact_units, unit_cost_exact_units, unit_price_exact_units, discount_percent_exact_units, conversion_status, source_row_hash, exact_row_hash)`;
+   - `group_sale_projection(sale_ref typed PK, total_exact_units, total_paid_exact_units, change_amount_exact_units, existing_total_tendered_minor, existing_total_financed_minor, existing_change_minor, conversion_status, source_row_hash, exact_row_hash)`;
+   - `group_payment_projection(payment_allocation_id typed PK, amount_exact_units, fraud_evidence_amount_minor, fraud_evidence_presence, conversion_status, source_row_hash, exact_row_hash)`;
+   - `group_cash_projection(cash_session_id typed PK, opening_float_exact_units, expected_cash_exact_units, counted_cash_exact_units, difference_exact_units, conversion_status, source_row_hash, exact_row_hash)`.
+   Nullability/presence mengikuti conversion spec legacy exact. Typed names di atas logical-normative; implementation boleh memakai physical snake_case one-to-one tetapi tidak boleh mengubah key type, uniqueness, atau access-path contract.
 6. `cross_evidence` — canonical sparse rejection object bytes, row type enum (`sale_exact_split` atau `payment_fraud_conflict` pada baseline), detection sequence, table/column/row key, phase, presence/schema version.
 7. `column_summary` — counters, source hash, exact output hash, owner-corrected count pasca-WS-01, completed digest flags.
 8. `archive_state` — chunk count, payload/file hashes, logical/artifact chain digests, manifest hash, sealed flag, chunking constants, reconciliation status.
@@ -295,17 +469,23 @@ Tabel minimal:
 Index minimum yang mengikat:
 
 ```sql
-CREATE UNIQUE INDEX conversion_evidence_logical_idx
-  ON conversion_evidence(column_ordinal, table_row_ordinal);
+-- conversion_evidence itself is a WITHOUT ROWID table with
+-- PRIMARY KEY(column_ordinal, table_row_ordinal); that clustered primary key
+-- is the logical emission order and covers all payload fields.
 CREATE UNIQUE INDEX conversion_evidence_table_key_idx
   ON conversion_evidence(column_ordinal, row_kind, row_key);
 CREATE UNIQUE INDEX owner_corrections_movement_idx
   ON owner_corrections(movement_id);
 CREATE UNIQUE INDEX cross_evidence_seq_idx
   ON cross_evidence(cross_seq);
+-- Writeback index is covering for final mutation; logical field names are normative even if physical storage names differ one-to-one.
+CREATE UNIQUE INDEX conversion_evidence_writeback_idx
+  ON conversion_evidence(column_ordinal, row_kind, row_key, outcome, exact_units, presence_bits);
+-- Each group_*_projection table uses its typed row key as PRIMARY KEY;
+-- that primary key is the required unique lookup index for final/cross joins.
 ```
 
-Logical iterator harus dapat memakai covering index `(column_ordinal, table_row_ordinal)`; bila row width membuat covering penuh tidak layak, desain implementation harus menyatakan exact index plus bounded primary-key lookup dan tetap membuktikan memory/ordering contract. Scan checkpoint per table memakai typed keyset index, bukan offset.
+`conversion_evidence` wajib menjadi `WITHOUT ROWID` table dengan `PRIMARY KEY(column_ordinal, table_row_ordinal)`; karena scan source memproses row order monotonic per table, insert adalah append monotonic dalam masing-masing column ordinal dengan working set hanya jumlah kolom fixed. Logical iterator memakai clustered primary key range scan yang covering seluruh payload row; tidak ada implementer freedom untuk mengganti ordering/index authority ini tanpa amendemen format workspace. Scan checkpoint per table memakai typed keyset index, bukan offset. Query/index contract final adalah bagian correctness/memory proof sesuai R3-06: tidak ada nested-loop full scan per row, tidak ada temp B-tree join utama yang unbounded, dan `EXPLAIN QUERY PLAN` golden/static tests wajib gagal bila plan menyimpang.
 
 Concurrency dan lifecycle:
 
@@ -373,14 +553,14 @@ Cross validation sale/payment dapat menghasilkan `O(N)` rows pada adversarial fi
 
 Jika cross rejection ada, failure report digest adalah conversion rows + cross rows dalam urutan invariant. Jika bersih, pipeline lanjut ke archive/final.
 
-### 3.6 Fase 4 — archive replay seal, pre-final validation, final cheap transaction, dan recovery state machine
+### 3.6 Fase 4 — archive replay seal, pre-final validation, minimized atomic final transaction, dan recovery state machine
 
-Archive harus sealed dan diverifikasi **sebelum** final transaction. Archive adalah authoritative row-level evidence setelah seal; workspace hanya scratch/recovery state dan diagnostic cross-check. Urutan seal mengikat:
+Archive harus sealed dan diverifikasi **sebelum** final transaction. Archive adalah authoritative row-level evidence setelah seal; workspace adalah required pre-commit scratch/recovery state dan post-commit diagnostic cross-check, bukan trust anchor. Urutan seal mengikat:
 
-1. scan/cross validation selesai dan column summaries final;
+1. scan/cross validation selesai, column summaries final, dan projected staging counts tervalidasi; canonical immutable `execution-contract.json` ditulis dengan temp-write/fsync/atomic rename sebelum chunks final dimanifestkan;
 2. tulis seluruh chunk JSONL gzip dari logical evidence order dengan temp-write/fsync/atomic rename/checkpoint, tetapi jangan tulis manifest final dulu;
 3. **archive replay gate wajib**: baca ulang seluruh chunks dari disk secara streaming, decompress gzip, parse setiap JSONL line, validasi row schema/type enum, sequence continuity, per-column ranges/counts, chunk boundaries, dan total counts;
-4. selama replay yang sama, recompute report digest v1 memakai duplikasi logical rows persis seperti digest report: pass `columns[*].rows` berdasarkan per-column ranges dan pass top-level `rows` berdasarkan conversion+cross sequence. Digest hasil replay archive adalah report checksum authority;
+4. selama replay yang sama, recompute report digest v1 memakai scalar/spec/staging equation R3-03 plus duplikasi logical rows persis seperti digest report: pass `columns[*].rows` berdasarkan per-column ranges dan pass top-level `rows` berdasarkan conversion+cross sequence. Digest hasil replay archive adalah report checksum authority;
 5. workspace-derived checksum boleh dihitung sebagai diagnostic cross-check, tetapi mismatch apa pun fail closed/quarantine. Workspace tidak boleh menjadi authority yang mengesahkan archive;
 6. tulis manifest final berisi report checksum hasil archive replay, logical/artifact chain digests, counts, binding, chunk descriptors, dan chunking constants;
 7. verifikasi manifest small artifact, root hash, binding, algorithm labels, dan consistency terhadap chunk descriptors. Bila file sealed berubah setelah itu, reconciliation byte-for-byte wajib fail closed;
@@ -392,18 +572,18 @@ Chunk final yang sudah verified tidak boleh ditulis ulang pada renewal execution
 
 1. renewal protocol section 3.1 pass dan `renewal_event` ditulis di workspace;
 2. semua chunk existing diverifikasi ulang terhadap hash/sequence/count/chains; row payload tidak berubah, sehingga archive replay digest tidak boleh berubah;
-3. manifest baru dibentuk dengan `em6_data_binding_hash` yang sama, `currentExecutionBindingHash`/precondition evidence/window/backup/drill identifiers yang baru, initial execution binding tetap, dan `executionBindingEvents` append-only berisi event renewal;
+3. manifest baru dibentuk dengan `em6_data_binding_hash` yang sama, `currentExecutionBindingHash`/`currentPreconditionEvidenceHash`/window/backup/drill identifiers yang baru, initial execution/precondition binding tetap, dan `executionBindingEvents` append-only berisi event renewal; chunks dan immutable `execution-contract.json` tidak ditulis ulang;
 4. `manifestHash` canonical baru dihitung dan file manifest diganti lewat temp-write/fsync/atomic rename; workspace `archive_state` menyimpan manifest revision dan hash baru dalam transaksi checkpoint yang sama;
 5. bila salah satu verification/rename/checkpoint gagal, state menjadi quarantine atau recovery verify-then-adopt sesuai section 4.1.2; tidak ada mixed silent state.
 
-Setelah final transaction dimulai, manifest dan execution binding menjadi immutable untuk migration itu. `manifest_hash` yang disimpan di DB adalah nilai `manifestHash` canonical final/current pada saat final commit. Renewal tidak mengubah report checksum, logical row chain, artifact byte chain, whole-payload hash, row counts, atau chunk descriptors.
+Setelah final transaction dimulai, manifest dan execution binding menjadi immutable untuk migration itu. `manifest_hash` yang disimpan di DB adalah nilai `manifestHash` canonical final/current pada saat final commit. Renewal tidak mengubah report checksum karena report memakai initial scan-validation precondition hash sesuai R3-01; renewal juga tidak mengubah logical row chain, artifact byte chain, whole-payload hash, row counts, atau chunk descriptors.
 
-Full semantic/fraud/content validation terakhir dilakukan **pre-final sebelum `BEGIN IMMEDIATE`**, setelah archive seal, sedekat mungkin dengan final transaction, dan di bawah writer-stop/process-lock continuity. Validation ini boleh memakai scan live/full yang mahal karena berada di luar write transaction. Hasilnya disimpan sebagai small validation token in-memory/session-scoped berisi data binding hash, precondition evidence hash, input inventory hash, validation timestamp, dan fencing epoch. Token tidak portable antar-proses; resume harus mengulang pre-final validation.
+Full semantic/fraud/content validation terakhir dilakukan **pre-final sebelum `BEGIN IMMEDIATE`**, setelah archive seal, sedekat mungkin dengan final transaction, dan di bawah writer-stop/process-lock continuity. Validation ini boleh memakai scan live/full yang mahal karena berada di luar write transaction. Hasilnya disimpan sebagai small validation token in-memory/session-scoped berisi data binding hash, initial/current precondition evidence hash, initial/current execution binding hash, input inventory hash, validation timestamp, dan fencing epoch. Token tidak portable antar-proses; resume harus mengulang pre-final validation.
 
-Di dalam `applyMigrations` final transaction hanya ada consumption dan cheap equality/state checks; full scan tidak boleh berada dalam write transaction:
+Di dalam `applyMigrations` final transaction hanya ada consumption dan consistency/state checks; full scan tidak boleh berada dalam write transaction:
 
-1. verify cheap markers: `user_version` masih source version, workspace state `archive_sealed_pre_final`, validation token/fencing epoch cocok, `em6_data_binding_hash` dan `preconditionEvidenceHash` byte-equal dengan workspace/manifest, artifact references byte-equal, dan tidak ada consumption marker sebelumnya;
-2. consume precondition artifact dengan audit marker sehingga consumption rollback bersama migration rollback;
+1. verify cheap markers: `user_version` masih source version, workspace state `archive_sealed_pre_final`, validation token/fencing epoch cocok, `em6_data_binding_hash` byte-equal, report initial `preconditionEvidenceHash` byte-equal dengan manifest initial, current precondition artifact hash byte-equal dengan manifest current, current execution binding byte-equal dengan pre-final token, artifact references byte-equal, dan tidak ada consumption marker sebelumnya;
+2. consume precondition artifact dengan audit marker yang memuat artifact hashes, `currentPreconditionEvidenceHash`, dan `currentExecutionBindingHash` sehingga consumption rollback bersama migration rollback;
 3. attach/verify workspace sudah dilakukan sebelum transaction sesuai lifecycle section 3.3;
 4. jalankan DDL EM6;
 5. apply mutable conversions dengan SQL set-based atau batched iterator yang membaca typed outputs workspace;
@@ -414,29 +594,37 @@ Di dalam `applyMigrations` final transaction hanya ada consumption dan cheap equ
 
 Jika owner menolak pemisahan freshness ini, desain/implementation harus berhenti dan merevisi klaim scaling secara eksplisit; tidak boleh diam-diam menaruh full semantic scan dalam final write transaction.
 
+#### 3.6.0a Final transaction cost contract
+
+“Cheap” dalam dokumen ini berarti minimized write transaction sesuai klasifikasi R3-05, bukan constant-time. Full semantic/fraud/content scan tidak boleh berada dalam final transaction. Mutable conversion, staging insert, coverage/FK validation tetap linear terhadap rows yang memang ditulis/divalidasi dan harus memakai query/index contract R3-06. Measurement length/lock/WAL wajib dilaporkan; threshold operasional production tetap owner-ratified setelah 1M/production-copy rehearsal.
+
 #### 3.6.1 Crash/recovery state machine
 
-State legal minimum di workspace: `initialized`, `scanning`, `conversion_evaluated`, `staging_projection`, `archive_writing`, `archive_sealed_pre_final`, `final_committed`, `quarantined`. `final_committed` dan `quarantined` terminal. Transisi dicatat atomically bersama batch/checkpoint yang menyebabkannya.
+State legal minimum di workspace: `initialized`, `scanning`, `conversion_evaluated`, `staging_projection`, `archive_writing`, `archive_sealed_pre_final`, `conversion_failed_evidence_sealed`, `cross_failed_evidence_sealed`, `preflight_failed`, `final_committed`, `quarantined`. `final_committed`, failure evidence sealed states, dan `quarantined` terminal. Transisi dicatat atomically bersama batch/checkpoint yang menyebabkannya.
 
 Resume selalu dimulai dengan **recovery reconcile sebelum precondition artifact validation**:
 
 1. baca `PRAGMA user_version` main database;
-2. baca immutable report row `slice_id='em6'`, report metadata streaming, manifest/chain seal, artifact consumption audit marker, workspace binding/state/fencing, dan filesystem archive state;
-3. verifikasi logical/artifact chain dan binding sesuai state yang diklaim;
+2. baca immutable report row `slice_id='em6'`, immutable streaming metadata, manifest/sidecars/chunk seal, artifact consumption audit marker, workspace binding/state/fencing bila ada, dan filesystem archive state;
+3. verifikasi logical/artifact chain, sidecar hashes, binding, dan consumption marker sesuai state yang diklaim;
 4. baru pilih mode resume.
+
+Post-commit trust chain mengikuti R3-02. Setelah `final_committed`, data binding **tidak** direcompute live dari database yang sudah dimigrasi. Equality yang diperiksa adalah immutable DB metadata ↔ manifest ↔ chunks ↔ consumption marker. Workspace bukan trust anchor pada cabang ini.
 
 Decision table mengikat:
 
 | observed state | action |
 |---|---|
-| `user_version=901`, immutable report+metadata valid, archive manifest/chain valid, consumption marker valid, data binding sama | masuk `final_committed`; jangan consume ulang artifact, jangan scan ulang, jangan DDL ulang; baca committed report/metadata dan kembalikan small success descriptor yang sama seperti response sukses |
-| `user_version=901` tetapi report/metadata/archive/consumption/binding incomplete atau mismatch | fail closed ke `quarantined` dengan reason exact; tidak ada retry/destructive cleanup |
+| `user_version=901`, immutable report+metadata valid, archive manifest/sidecars/chains valid, consumption marker valid, initial/current binding hashes konsisten | masuk `final_committed`; jangan consume ulang artifact, jangan scan ulang, jangan DDL ulang; baca committed report/metadata dan kembalikan small success descriptor yang sama seperti response sukses. Workspace boleh absent atau hanya diagnostic |
+| `user_version=901` tetapi report/metadata/archive/sidecar/consumption/binding incomplete atau mismatch | fail closed ke `quarantined` dengan reason exact; tidak ada retry/destructive cleanup/live recompute substitute |
+| `user_version=901`, immutable DB+archive complete tetapi workspace absent | tetap `final_committed`; catat diagnostic workspace-missing, jangan quarantine hanya karena scratch hilang |
 | `user_version<901`, tidak ada consumption marker, workspace `archive_sealed_pre_final` valid | lakukan pre-final validation ulang lalu resume final transaction memakai archive sealed |
 | `user_version<901`, ada consumption marker | state impossible/corrupt karena consumption seharusnya rollback bersama transaction; quarantine |
 | `user_version<901`, state scan/projection/archive lebih awal valid | resume dari checkpoint terakhir sesuai state; batch yang tidak committed diulang |
-| workspace absent/corrupt atau binding mismatch | fail closed; operator harus memutuskan quarantine/discard manual |
+| `user_version<901`, workspace absent/corrupt atau binding mismatch sebelum commit | fail closed; operator harus memutuskan quarantine/discard manual |
+| terminal `conversion_failed_evidence_sealed`/`cross_failed_evidence_sealed` | tidak resume sebagai migration success; archive diagnostic immutable/retained, retry memerlukan input/data binding baru dan workspace baru sesuai R3-10 |
 
-Crash sebelum/di dalam final transaction: SQLite rollback membuat artifact consumption ikut rollback; resume mengulang final transaction setelah pre-final validation ulang. Crash setelah commit tetapi sebelum response/operator output masuk cabang `final_committed` di atas. Fault-injection test wajib mencakup kedua kasus tersebut secara terpisah.
+Crash sebelum/di dalam final transaction: SQLite rollback membuat artifact consumption ikut rollback; resume mengulang final transaction setelah pre-final validation ulang. Crash setelah commit tetapi sebelum response/operator output masuk cabang `final_committed` di atas. Fault-injection test wajib mencakup kedua kasus tersebut secara terpisah, termasuk kasus workspace intentionally removed after committed evidence package complete.
 
 ### 3.7 Model disk production yang harus dipreflight
 
@@ -463,6 +651,10 @@ em6-row-evidence/
   chunk-000000.jsonl.gz
   chunk-000001.jsonl.gz
   ...
+  input-inventory.json
+  conversion-spec.json
+  execution-contract.json
+  relocation-events.jsonl   // ada hanya bila relocation pernah terjadi
   manifest.json
 ```
 
@@ -473,7 +665,7 @@ Setiap JSONL line adalah tepat satu emitted canonical row object plus `\n`. Logi
 
 Tidak ada envelope per line karena row object sendiri sudah canonical dan manifest memakai count/boundary. Untuk `jsonl-gzip-chunked-v1`, chunking constants fixed dan bukan operator-selectable: chunk ditutup sebelum row berikutnya bila menambah row itu akan melebihi **100.000 lines** atau **64 MiB uncompressed**, mana yang lebih dulu. Satu row yang sendiri lebih besar dari 64 MiB tetap menjadi satu-chunk row lalu chunk ditutup; ia tidak boleh dipotong karena chunk boundary bukan input digest. Constants ditulis di manifest dan `archive_state`; mengubahnya berarti workspace/archive format baru. Cross row global sequence adalah `conversion_row_count + cross_seq`, dengan `cross_seq` zero-based dalam detection order.
 
-Setiap chunk ditulis ke temporary file, flush/fsync, rename atomic, lalu checkpoint workspace. Manifest ditulis terakhir dengan pola temp+rename yang sama. Artifact mismatch setelah seal harus fail closed, bukan ditimpa otomatis.
+Write order exact: `input-inventory.json` dan `conversion-spec.json` ditulis canonical segera setelah preflight/binding seal karena inputnya immutable; `execution-contract.json` ditulis setelah staging projection/cross validation menghasilkan scalar replay prefinal dan sebelum manifest; chunks ditulis selama archive phase; `manifest.json` selalu terakhir. Setiap chunk/sidecar/manifest ditulis ke temporary file, flush/fsync, rename atomic, lalu checkpoint workspace. Tidak ada overwrite silent; bila immutable sidecar sudah ada, recovery hanya verify byte-equal atau quarantine. Artifact mismatch setelah seal harus fail closed, bukan ditimpa otomatis. Replay/accessor wajib membuktikan setiap uncompressed line byte-equal dengan canonical re-emission schema-specific sesuai R3-11; parse-equivalent JSON noncanonical adalah corruption format. Zero rows/zero chunks mengikuti contract total R3-12, termasuk chain0 dan empty-range serialization exact.
 
 #### 4.1.1 Path/artifact-root portability contract
 
@@ -486,7 +678,7 @@ Archive locator adalah logical relative path dari artifact root dan bukan identi
 - case policy: spelling case dinormalisasi NFC tetapi tidak di-fold; pada filesystem case-insensitive, dua locator yang berbeda hanya case dianggap collision dan ditolak;
 - nama file chunk/manifest mengikuti format fixed pada manifest format version.
 
-Database/archive locator yang tersimpan hanya diagnostic execution binding. Relokasi database/archive diperbolehkan melalui command `relocate-evidence`: command membaca manifest/chunks dari lokasi baru, verify byte-for-byte content/hash/data binding, lalu menulis relocation event append-only di workspace/evidence metadata diagnostic. Scan/resume tidak otomatis gagal hanya karena spelling path berubah; sebaliknya content/hash mismatch tetap fail closed. Desain ini explicitly memilih content-hash portability, bukan hard-pin path.
+Database/archive locator yang tersimpan hanya diagnostic execution binding. Relokasi database/archive diperbolehkan melalui command `relocate-evidence`: command membaca manifest/sidecars/chunks dari lokasi baru, verify byte-for-byte content/hash/data binding, lalu menulis canonical event append-only ke `relocation-events.jsonl` versioned sidecar sesuai R3-09. Workspace boleh mirror event diagnostic selama retained, tetapi immutable DB metadata tidak berubah dan event bukan trust anchor. Scan/resume tidak otomatis gagal hanya karena spelling path berubah; sebaliknya content/hash mismatch tetap fail closed. Desain ini explicitly memilih content-hash portability, bukan hard-pin path.
 
 #### 4.1.2 Archive manifest/state reconciliation
 
@@ -552,9 +744,9 @@ Ia disimpan terpisah dari report checksum. Report checksum adalah digest logical
 
 Manifest kecil berisi:
 
-- format/algorithm labels, ordering label, chunking constants;
+- format/algorithm labels, ordering label, chunking constants, dan SHA-256 sidecar hashes untuk `input-inventory.json`, `conversion-spec.json`, `execution-contract.json`;
 - installation/content binding: `em6_data_binding_hash`, input inventory hash, conversion spec hash;
-- diagnostic execution binding: initial/current precondition evidence hash, initial/current window+backup/drill identifiers, execution binding events append-only, logical archive locator;
+- diagnostic execution binding: initial/current precondition evidence hash, initial/current execution binding hash, initial/current window+backup/drill identifiers, execution binding events append-only, logical archive locator;
 - report checksum, report digest algorithm;
 - conversion row count, cross row count, total canonical row count;
 - per-column counts/hashes dan sequence ranges plus cross row type ranges;
@@ -576,6 +768,7 @@ EM6 DDL harus menambah table metadata terpisah, misalnya `exact_money_migration_
 - conversion/cross/total row counts;
 - chunk count;
 - `manifest_hash`, `logical_row_chain_digest`, `artifact_byte_chain_digest`, `whole_payload_uncompressed_sha256`;
+- `em6_data_binding_hash`, `initial_execution_binding_hash`, `current_execution_binding_hash`, `initial_precondition_evidence_hash`, `current_precondition_evidence_hash`, input inventory/conversion-spec hashes;
 - byte totals;
 - archive locator logical/relative, dengan catatan path bukan identity;
 - timestamp metadata.
@@ -619,7 +812,7 @@ Invariant komponen:
 
 1. scan hanya menyimpan batch sumber dan batch evidence sebelum commit workspace;
 2. tidak ada `WorkRow[]` total, `column.report.rows` total, `outputs[]` total, `Map` seluruh conversion/fraud/owner-correction evidence, array `crossEvidenceRejected` total, atau `flatMap` rows;
-3. owner-correction artifact di-ingest streaming ke workspace; validator tidak mengembalikan `ReadonlyMap` total. Jika owner memberi hard bound numerik correction count di precondition, bound itu tetap ditulis dan diverifikasi, tetapi desain tidak bergantung pada bound implisit ukuran JSON;
+3. owner-correction artifact di-ingest streaming ke workspace; sesuai R3-08 validator production-scale tidak mengembalikan `ReadonlyMap` total. Hard bound 1 MiB artifact tetap diverifikasi sebagai input budget, tetapi bukan lisensi heap map pada path WS-02;
 4. canonical row ditulis per-row; writer tidak membuat string array total atau string seukuran report;
 5. digest dua pass dan archive replay membaca storage streaming, menaikkan IO linear tetapi bukan heap;
 6. archive gzip/JSONL memakai stream bounded;
@@ -636,6 +829,17 @@ Negative static invariants yang harus dijaga:
 - tidak ada array fragment/hash input yang tumbuh dengan `N` di JS heap.
 
 SQLite/native budget explicit: `--max-old-space-size` hanya membatasi V8 heap; ia tidak membatasi RSS native SQLite/zlib. Karena itu implementation harus men-set/mencatat PRAGMA memory posture untuk main+workspace. Baseline desain: `cache_size=-65536` (sekitar 64 MiB per connection), `temp_store=FILE`, `mmap_size=0`, busy timeout bounded, dan tidak ada unbounded temp B-tree in-memory. Deviasi harus ditulis di measurement evidence dengan alasan dan tetap punya numeric cap.
+
+Access-path matrix mengikat:
+
+| operasi | outer stream wajib | inner lookup wajib | larangan plan |
+|---|---|---|---|
+| mutable conversion writeback per column | source table dalam `rowIdColumn` order/keyset atau evidence range scan satu `column_ordinal` | sisi lain unique primary-key/`conversion_evidence_writeback_idx` lookup | nested loop yang inner-nya full scan/table scan per row |
+| movement/sale/payment/cash `INSERT ... SELECT` | source business table dalam row-key order/keyset | corresponding `group_*_projection` typed primary-key lookup | join reorder yang menghasilkan scan projection per source row atau temp B-tree join utama unbounded |
+| sale/payment cross validation | projection scan dalam row-key order | fraud/validation fields sudah covering di projection row | evidence `Map` total atau nested source rescans |
+| logical archive emission | `conversion_evidence` range scan `(column_ordinal, table_row_ordinal)` | tidak ada join per row untuk emission fields | reorder/hash join yang materializes column rows total |
+
+Query-shape proof tambahan sesuai R3-06: implementation harus mempublish exact SQL untuk mutable conversion writeback, staging projection join, dan `INSERT ... SELECT` per business table. Golden `EXPLAIN QUERY PLAN` tests harus menunjukkan unique-index lookup pada `conversion_evidence`/`group_projection`, bukan scan per-row tanpa index, serta tidak ada temp B-tree untuk join/order utama. SQLite temporary state boleh linear di disk melalui `temp_store=FILE` hanya bila query memang memerlukan sorting/agregasi terbatas yang didokumentasikan; memory native tetap harus berada di bawah ceiling. Plan regression adalah failure correctness/memory, bukan sekadar optimization warning.
 
 Acceptance proof wajib mencakup semua berikut, bukan hanya happy path:
 
@@ -668,53 +872,330 @@ Verifier tidak boleh mempercayai path archive sebagai provenance. Lokasi archive
 
 ### 6.3 Integrasi EM7/EM10/backup
 
-- EM7 tetap hash-lock ke `report_hash`; tambahan descriptor archive hanya metadata reference, bukan artifact single-use dan bukan payload besar.
+- EM7 tetap hash-lock ke `report_hash`; sebelum dual-write ia wajib menjalankan structural committed-evidence gate sesuai R3-14. Descriptor archive adalah metadata reference/versioned evidence contract, bukan artifact single-use dan bukan payload besar; archive missing/corrupt pada streaming layout menggagalkan EM7, sedangkan legacy valid tetap mengikuti compatibility path.
 - EM10/migration report archive boleh menyimpan descriptor/hash/count/bytes external row evidence, bukan embedded rows. Ini konsisten dengan ADR 0026 bahwa artifact root kecil adalah commitment, sedangkan backup byte-level tetap evidence utama.
 - Protected backup/migration artifact packaging harus memastikan `manifest.json` dan semua chunks ikut tersalin byte-identical. Verification package harus gagal bila chunk hilang meskipun manifest hash cocok.
 - Hash chain membuktikan bytes tidak berubah; ia tidak membuktikan conversion semantics benar. Correctness semantik tetap dibuktikan oleh golden vector, differential tests, semantic recalculation, dan rehearsal. Ini selaras dengan temuan adversarial R21 bahwa signature/hash tidak menggantikan kebenaran semantik.
 
 ### 6.4 Runtime API compatibility contract
 
-Perubahan return/error shape adalah breaking API internal yang disengaja dan harus di-versioning, bukan ditemukan implementer di tengah refactor. Consumer HEAD yang harus diupdate adalah production migration orchestrator, operator entrypoint/CLI, scale harness, canonical small-fixture harness, chain integration helper/tests, dan verifier/reporting callers.
+Perubahan return/error shape adalah breaking API internal yang disengaja dan harus di-versioning, bukan ditemukan implementer di tengah refactor. Caller inventory file-level pada HEAD yang wajib diaudit/dimigrasikan adalah:
 
-Kontrak baru:
+- direct runtime callers: `src/db/exact-money-production-migration.ts`, `ops/em6-canonical-characterization/em6-small-fixture-harness.ts`, `ops/migration-scaling-curve-2026-12/measure-scaling.ts`, `tests/helpers/exact-money-chain.ts`;
+- direct test callers: `tests/exact-money-em6-migration.test.ts`, `tests/exact-money-em7-migration.test.ts`, `tests/exact-money-em8-migration.test.ts`, `tests/exact-money-em9-cutover.test.ts`, `tests/exact-money-em10-runtime.test.ts`, `tests/exact-money-em10-retirement.test.ts`, `tests/exact-money-chain-integration.test.ts`, `tests/exact-money-r11-trust-anchor.test.ts`, `tests/exact-money-operator-entrypoint.test.ts`;
+- downstream operator/reporting surfaces: `src/db/exact-money-operator-entrypoint.ts`, backup/package inspection tooling yang membaca migration report archive, serta verifier/evidence helpers di `src/db/backup-lane-schema.ts` yang membaca persisted EM6 rows;
+- chain consumers immutable hash-lock: `src/db/exact-money-em7-migration.ts` dan downstream EM8/EM9/EM10 helpers yang membaca `exact_money_migration_reports` (mereka tidak boleh membaca runtime `.rows`, tetapi compatibility test tetap wajib).
+
+Inventory ini bukan lisensi membatasi audit hanya pada file tersebut; implementer wajib menjalankan `rg` compile-time fresh untuk `runExactMoneyEm6Migration`, `ExactMoneyEm6MigrationError`, `report.rows`, dan `insertReportEvidence` sebelum final compatibility signoff.
+
+Type aliases dan interfaces berikut adalah contract exact untuk `exact-money-em6-run-result/v1`:
 
 ```ts
+type Sha256Hex = string; // lowercase 64-char hex
+
+interface ExactMoneyEm6ColumnSummary {
+  readonly table: string;
+  readonly column: string;
+  readonly rowIdColumn: string;
+  readonly targetColumn: string;
+  readonly mutable: boolean;
+  readonly scannedCount: number;
+  readonly alreadyExactCount: number;
+  readonly convertedCount: number;
+  readonly nullPreservedCount: number;
+  readonly rejectedCount: number;
+  readonly ownerCorrectedCount: number;
+  readonly exactOutputHash: Sha256Hex;
+  readonly sourceHash: Sha256Hex;
+  readonly firstSeq?: number; // zero-based global sequence; absent untuk empty range
+  readonly lastSeq?: number;  // zero-based global sequence; absent untuk empty range
+}
+
+interface ExactMoneyEm6EvidenceArchiveDescriptor {
+  readonly descriptorFormatVersion: 1;
+  readonly archiveFormat: 'jsonl-gzip-chunked-v1';
+  readonly ordering: 'em6-logical-column-major-v1';
+  readonly logicalLocator: string;
+  readonly manifestHash: Sha256Hex;
+  readonly inputInventoryHash: Sha256Hex;
+  readonly conversionSpecHash: Sha256Hex;
+  readonly executionContractHash: Sha256Hex;
+  readonly logicalRowChainDigest: Sha256Hex;
+  readonly artifactByteChainDigest: Sha256Hex;
+  readonly wholePayloadUncompressedSha256: Sha256Hex;
+  readonly conversionRowCount: number;
+  readonly crossRowCount: number;
+  readonly totalRowCount: number;
+  readonly chunkCount: number;
+  readonly uncompressedByteCount: number;
+  readonly compressedByteCount: number;
+}
+
+interface ExactMoneyEm6WorkspaceDiagnosticDescriptor {
+  readonly descriptorFormatVersion: 1;
+  readonly logicalLocator: string;
+  readonly workspaceFormatVersion: 1;
+  readonly state: 'initialized' | 'scanning' | 'conversion_evaluated' | 'staging_projection' |
+    'archive_writing' | 'archive_sealed_pre_final' | 'conversion_failed_evidence_sealed' |
+    'cross_failed_evidence_sealed' | 'preflight_failed' | 'final_committed' | 'quarantined';
+  readonly fencingEpoch: number;
+  readonly retainedUntilEvidencePackageVerified: boolean;
+}
+
+interface ExactMoneyEm6StagingCountPair {
+  readonly sourceRows: number;
+  readonly stagingRows: number;
+}
+
+interface ExactMoneyEm6StagingCounts {
+  readonly movements: ExactMoneyEm6StagingCountPair;
+  readonly sale_documents: ExactMoneyEm6StagingCountPair;
+  readonly payment_allocations: ExactMoneyEm6StagingCountPair;
+  readonly cash_sessions: ExactMoneyEm6StagingCountPair;
+}
+
+type ExactMoneyEm6EmptyStagingCounts = { readonly [key: string]: never }; // serialized exact `{}` pada failure report
+type ExactMoneyEm6StagingCountsResult = ExactMoneyEm6StagingCounts | ExactMoneyEm6EmptyStagingCounts;
+
 interface ExactMoneyEm6RunResult {
   readonly resultFormatVersion: 1;
   readonly status: 'pass' | 'failed_closed';
   readonly recoveryState: 'new' | 'resumed' | 'final_committed';
   readonly schemaVersionBefore: number;
   readonly schemaVersionAfter: number;
-  readonly reportHash: string;
-  readonly preconditionEvidenceHash: string;
-  readonly dataBindingHash: string;
-  readonly executionBindingHash: string;
+  readonly reportHash: Sha256Hex;
+  readonly preconditionEvidenceHash: Sha256Hex; // initial scan-validation hash, R3-01
+  readonly initialPreconditionEvidenceHash: Sha256Hex;
+  readonly currentPreconditionEvidenceHash: Sha256Hex;
+  readonly dataBindingHash: Sha256Hex;
+  readonly initialExecutionBindingHash: Sha256Hex;
+  readonly executionBindingHash: Sha256Hex; // current binding pada attempt final
   readonly rejectedRows: number;
   readonly conversionRowCount: number;
   readonly crossRowCount: number;
   readonly totalRowCount: number;
-  readonly stagingCounts: Record<string, { readonly sourceRows: number; readonly stagingRows: number }>;
-  readonly columns: readonly ExactMoneyEm6ColumnSummary[]; // tanpa rows
+  readonly stagingCounts: ExactMoneyEm6StagingCountsResult;
+  readonly columns: readonly ExactMoneyEm6ColumnSummary[];
   readonly archive: ExactMoneyEm6EvidenceArchiveDescriptor | null;
   readonly workspace?: ExactMoneyEm6WorkspaceDiagnosticDescriptor;
 }
 ```
 
-`ExactMoneyEm6ColumnSummary` memuat counters/hash per kolom tetapi tidak pernah `rows`. `executionBindingHash` pada result adalah current/final execution binding hash yang dipakai final commit atau failure evidence; initial/renewal history tetap dapat dibaca dari manifest/binding events. Archive descriptor memuat logical/artifact chain, manifest hash, whole-payload hash, counts, byte totals, chunk count, algorithm labels, dan logical relative locator. Pada success maupun conversion/cross failure yang sudah menulis evidence archive, `archive` non-null. Pada failure preflight/binding sebelum evidence archive ada, `archive` harus explicit `null`, bukan absent ambiguity. Workspace descriptor hanya diagnostic dan tidak wajib ada pada response production final.
+`recoveryState` exact: `new` untuk invocation terminal pertama pada run itu, `resumed` untuk terminal completion setelah crash/resume, dan `final_committed` untuk idempotent post-commit recovery response. `runExactMoneyEm6Migration` mengembalikan `ExactMoneyEm6RunResult` kecil. Pada success/post-commit, `reportHash` adalah nilai yang sama dengan legacy report `checksum`/immutable `exact_money_migration_reports.report_hash`; pada conversion/cross failure ia adalah checksum failure report canonical yang tidak committed. Status `failed_closed` hanya muncul pada summary failure error; invocation success selalu `pass`. `stagingCounts` adalah empat key fixed pada success dan serialized exact `{}` pada failure sesuai legacy scalar contract. `columns` adalah runtime/evidence summary superset yang memuat `sourceHash` dan sequence ranges; ia bukan berarti field tambahan itu masuk report digest v1 kecuali shape baseline canonical memang memuatnya. Tidak ada `rows` pada success result maupun failure error. `archive` selalu present sebagai object atau explicit `null`; pada failure preflight/binding sebelum evidence archive ada nilainya `null`. Workspace descriptor hanya diagnostic dan tidak wajib ada pada response production final; bila absent ia omitted, bukan null.
 
-`runExactMoneyEm6Migration` mengembalikan `ExactMoneyEm6RunResult` kecil. `reportHash` adalah nilai yang sama dengan legacy report `checksum`/immutable `exact_money_migration_reports.report_hash`. Tidak ada `rows` pada success result maupun failure error. `ExactMoneyEm6MigrationError` diganti/di-versioning menjadi error dengan `summary: ExactMoneyEm6RunResult` (atau subset failure descriptor yang sama) plus accessor streaming; field lama `error.report.rows` sengaja dihapus. State `quarantined` tidak dikembalikan sebagai result sukses/gagal biasa; ia memakai error quarantine terpisah berisi reason, binding/state hashes, dan recovery descriptor kecil. Accessor resmi minimal:
+Error contract exact:
 
-- `openEm6EvidenceRows(descriptor)` — `AsyncIterable` streaming seluruh rows dalam logical sequence;
-- `openEm6ColumnRows(descriptor, table, column)` — `AsyncIterable` streaming per column range;
-- `openEm6RejectedRows(descriptor)` — `AsyncIterable` streaming conversion/cross rejected rows;
-- `readEm6EvidenceManifest(descriptor)` — promise atas small manifest object yang sudah diverifikasi.
+```ts
+interface ExactMoneyEm6FailureErrorEnvelope {
+  readonly name: 'ExactMoneyEm6MigrationFailureError';
+  readonly failureFormatVersion: 1;
+}
 
-Accessor tidak boleh materialisasi total rows, harus memverifikasi hash/sequence incrementally sesuai manifest, dan harus fail closed pada truncation/corruption. Caller production boleh mensequentialkan consumption; tidak ada requirement random-access semua rows di heap.
+interface ExactMoneyEm6EvidenceFailureErrorShape extends ExactMoneyEm6FailureErrorEnvelope {
+  readonly failureKind: 'conversion_rejected' | 'cross_rejected';
+  readonly summary: ExactMoneyEm6RunResult; // evidence failure selalu sudah sealed archive
+}
 
-Untuk golden/small fixture tests, helper test-only boleh mematerialkan logical report lama dengan hard cap eksplisit (misalnya ≤100k rows) lalu membandingkan checksum baseline. Helper itu tidak boleh dipakai production runtime/scale harness. Scale harness memakai `totalRowCount`, `conversionRowCount`, dan `crossRowCount`, bukan `report.rows.length`.
+interface ExactMoneyEm6PreflightFailureSummary {
+  readonly resultFormatVersion: 1;
+  readonly status: 'failed_closed';
+  readonly schemaVersionBefore: number | null; // null bila user_version belum dapat dibaca
+  readonly schemaVersionAfter: null;
+  readonly reportHash: null;
+  readonly preconditionEvidenceHash: null;
+  readonly dataBindingHash: null;
+  readonly executionBindingHash: null;
+  readonly archive: null;
+  readonly workspace: ExactMoneyEm6WorkspaceDiagnosticDescriptor | null;
+}
 
-`resultFormatVersion` harus dicek caller. Unknown version/format/algorithm fail closed. Dokumen operator harus menyebut bahwa digest report tidak berubah, tetapi runtime transport shape berubah dari report object besar menjadi descriptor+accessor streaming.
+interface ExactMoneyEm6PreflightFailureErrorShape extends ExactMoneyEm6FailureErrorEnvelope {
+  readonly failureKind: 'preflight_failed';
+  readonly summary: ExactMoneyEm6PreflightFailureSummary;
+}
+
+type ExactMoneyEm6FailureErrorShape =
+  | ExactMoneyEm6EvidenceFailureErrorShape
+  | ExactMoneyEm6PreflightFailureErrorShape;
+
+interface ExactMoneyEm6QuarantineErrorShape {
+  readonly name: 'ExactMoneyEm6QuarantineError';
+  readonly quarantineFormatVersion: 1;
+  readonly reason: string;
+  readonly recoveryState: 'quarantined';
+  readonly userVersionObserved: number | null;
+  readonly dataBindingHash: Sha256Hex | null;
+  readonly executionBindingHash: Sha256Hex | null;
+  readonly archive: ExactMoneyEm6EvidenceArchiveDescriptor | null;
+  readonly workspace: ExactMoneyEm6WorkspaceDiagnosticDescriptor | null;
+}
+```
+
+Accessor resmi minimal:
+
+```ts
+interface ExactMoneyEm6EvidenceAccessorOptions {
+  readonly verifyIncremental?: boolean; // default true; false hanya test diagnostic explicit
+  readonly batchSizeHint?: number;      // bounded positive integer, bukan correctness input
+}
+
+type ExactMoneyEm6Outcome = 'converted' | 'already_exact' | 'null_preserved' | 'rejected' | 'owner_corrected';
+type ExactMoneyEm6SourceRepresentation = 'existing_exact_integer' | 'integer_scale0' | 'null' | 'real_shortest_round_trip' | 'unsupported';
+
+interface ExactMoneyEm6ExecutionBindingEvent {
+  readonly algorithm: 'em6-execution-binding-event/v1';
+  readonly eventFormatVersion: 1;
+  readonly sequence: number;
+  readonly event: 'initial_seal' | 'renewal_reseal';
+  readonly dataBindingHash: Sha256Hex;
+  readonly initialPreconditionEvidenceHash: Sha256Hex;
+  readonly previousCurrentPreconditionEvidenceHash: Sha256Hex | null;
+  readonly newCurrentPreconditionEvidenceHash: Sha256Hex;
+  readonly initialExecutionBindingHash: Sha256Hex;
+  readonly previousCurrentExecutionBindingHash: Sha256Hex | null;
+  readonly newCurrentExecutionBindingHash: Sha256Hex;
+  readonly artifactHashes: { readonly [artifactKind: string]: Sha256Hex };
+  readonly executionWindowId: string;
+  readonly executionWindowStart: string;
+  readonly executionWindowEnd: string;
+  readonly backupId: string;
+  readonly backupCreatedAt: string;
+  readonly restoreDrillId: string;
+  readonly restoreDrillVerifiedAt: string;
+  readonly processPolicyVersion: string;
+  readonly reason: string;
+  readonly actor: string;
+  readonly approvedBy: string;
+  readonly createdAt: string; // ISO-8601 UTC execution audit timestamp
+}
+
+interface ExactMoneyEm6CleansingEvidenceRow {
+  readonly table: string;
+  readonly column: string;
+  readonly rowId: string;
+  readonly outcome: ExactMoneyEm6Outcome;
+  readonly sourceRepresentation: ExactMoneyEm6SourceRepresentation;
+  readonly sourceValue: string | null;
+  readonly shortestRoundTripEvidence: string | null;
+  readonly scaleViolation: boolean;
+  readonly exactOutput: string | null;
+  readonly exactOutputHash: Sha256Hex | null;
+  readonly unconvertibleValue: string | null;
+  readonly rejectionReason: string | null;
+  readonly proposedOwnerAction: 'none' | 'manual_correction_required';
+  readonly ownerCorrectionEvidenceHash?: Sha256Hex; // present hanya owner_corrected
+  readonly reconstructionEvidenceHash?: Sha256Hex;  // present hanya owner_corrected
+}
+
+interface ExactMoneyEm6SaleSplitCrossEvidenceRow {
+  readonly table: 'sale_documents';
+  readonly column: 'exact_split';
+  readonly rowId: string;
+  readonly outcome: 'rejected';
+  readonly sourceValue: null;
+  readonly exactOutput: null;
+  readonly rejectionReason: string;
+  readonly proposedOwnerAction: 'manual_correction_required';
+}
+
+interface ExactMoneyEm6PaymentConflictCrossEvidenceRow {
+  readonly table: 'payment_allocations';
+  readonly column: 'amount';
+  readonly rowId: string;
+  readonly outcome: 'rejected';
+  readonly sourceValue: string | null;
+  readonly exactOutput: string | null;
+  readonly rejectionReason: string;
+  readonly proposedOwnerAction: 'manual_correction_required';
+}
+
+type ExactMoneyEm6EvidenceRow =
+  | ExactMoneyEm6CleansingEvidenceRow
+  | ExactMoneyEm6SaleSplitCrossEvidenceRow
+  | ExactMoneyEm6PaymentConflictCrossEvidenceRow;
+
+interface ExactMoneyEm6SequenceRange {
+  readonly rowCount: number;
+  readonly firstSeq?: number; // absent bila rowCount=0
+  readonly lastSeq?: number;  // absent bila rowCount=0
+}
+
+interface ExactMoneyEm6ChunkDescriptor {
+  readonly chunkIndex: number;
+  readonly logicalLocator: string;
+  readonly firstSeq: number;
+  readonly lastSeq: number;
+  readonly rowCount: number;
+  readonly uncompressedSha256: Sha256Hex;
+  readonly compressedSha256: Sha256Hex;
+  readonly uncompressedByteCount: number;
+  readonly compressedByteCount: number;
+}
+
+interface ExactMoneyEm6EvidenceManifest {
+  readonly manifestFormatVersion: 1;
+  readonly archiveFormat: 'jsonl-gzip-chunked-v1';
+  readonly ordering: 'em6-logical-column-major-v1';
+  readonly chunking: {
+    readonly maxLinesPerChunk: 100000;
+    readonly maxUncompressedBytesPerChunk: 67108864;
+  };
+  readonly em6DataBindingHash: Sha256Hex;
+  readonly inputInventoryHash: Sha256Hex;
+  readonly conversionSpecHash: Sha256Hex;
+  readonly executionContractHash: Sha256Hex;
+  readonly initialPreconditionEvidenceHash: Sha256Hex;
+  readonly currentPreconditionEvidenceHash: Sha256Hex;
+  readonly initialExecutionBindingHash: Sha256Hex;
+  readonly currentExecutionBindingHash: Sha256Hex;
+  readonly executionBindingEvents: readonly ExactMoneyEm6ExecutionBindingEvent[];
+  readonly reportHash: Sha256Hex;
+  readonly reportDigestAlgorithm: 'em6-legacy-canonical-json-sha256-v1';
+  readonly conversionRowCount: number;
+  readonly crossRowCount: number;
+  readonly totalRowCount: number;
+  readonly columnRanges: readonly (ExactMoneyEm6SequenceRange & {
+    readonly table: string;
+    readonly column: string;
+    readonly scannedCount: number;
+    readonly convertedCount: number;
+    readonly alreadyExactCount: number;
+    readonly nullPreservedCount: number;
+    readonly rejectedCount: number;
+    readonly ownerCorrectedCount: number;
+    readonly exactOutputHash: Sha256Hex;
+    readonly sourceHash: Sha256Hex;
+  })[];
+  readonly crossRanges: readonly (ExactMoneyEm6SequenceRange & {
+    readonly rowType: 'sale_exact_split' | 'payment_fraud_conflict';
+  })[];
+  readonly chunkCount: number;
+  readonly chunkDescriptors: readonly ExactMoneyEm6ChunkDescriptor[];
+  readonly logicalRowChainDigest: Sha256Hex;
+  readonly artifactByteChainDigest: Sha256Hex;
+  readonly wholePayloadUncompressedSha256: Sha256Hex;
+  readonly totalCanonicalUncompressedByteCount: number;
+  readonly totalCompressedByteCount: number;
+  readonly gzipSettings: {
+    readonly mtime: 0;
+    readonly originalFilename: false;
+    readonly compressionLevel: number;
+  };
+  readonly logicalLocator: string;
+  readonly manifestHash: Sha256Hex;
+}
+
+interface ExactMoneyEm6EvidenceAccessors {
+  openEm6EvidenceRows(descriptor: ExactMoneyEm6EvidenceArchiveDescriptor, options?: ExactMoneyEm6EvidenceAccessorOptions): AsyncIterable<ExactMoneyEm6EvidenceRow>;
+  openEm6ColumnRows(descriptor: ExactMoneyEm6EvidenceArchiveDescriptor, table: string, column: string, options?: ExactMoneyEm6EvidenceAccessorOptions): AsyncIterable<ExactMoneyEm6CleansingEvidenceRow>;
+  openEm6RejectedRows(descriptor: ExactMoneyEm6EvidenceArchiveDescriptor, options?: ExactMoneyEm6EvidenceAccessorOptions): AsyncIterable<ExactMoneyEm6EvidenceRow>;
+  readEm6EvidenceManifest(descriptor: ExactMoneyEm6EvidenceArchiveDescriptor): Promise<ExactMoneyEm6EvidenceManifest>;
+}
+```
+
+Row union di atas adalah transport exact untuk baseline pasca-WS-01; conditional provenance keys tetap absent untuk outcome selain `owner_corrected`, bukan `undefined` serialized/null. `executionBindingEvents` memakai event object canonical exact di atas; sequence zero-based contiguous dengan event `0` selalu `initial_seal` (`previousCurrent*`=null), setiap renewal berikutnya `renewal_reseal` dengan previous hash byte-equal current event sebelumnya, dan `createdAt` berformat ISO-8601 UTC `YYYY-MM-DDTHH:mm:ss.sssZ`. Reader harus menolak event malformed/unknown version, unknown artifact kind menurut inventory/spec, sequence gap, wrong initial/previous shape, atau hash continuity mismatch. Accessor tidak boleh materialisasi total rows, harus memverifikasi canonical bytes/hash/sequence incrementally sesuai manifest, dan harus fail closed pada truncation/corruption. `openEm6ColumnRows` wajib fail closed bila `(table,column)` tidak ada dalam conversion-spec/manifest atau bila range yang diminta adalah cross range. Caller production boleh mensequentialkan consumption; tidak ada requirement random-access semua rows di heap.
+
+Serialization compatibility: serialized result/descriptor/manifest/sidecar JSON memakai camelCase exact di atas plus root version/algorithm field yang relevan. SQLite immutable metadata memakai snake_case SQL column names untuk nilai logical yang sama; mapping camelCase JSON ↔ snake_case SQL adalah exact satu-satu dan bukan semantic versioning terpisah. Serialized result/descriptor JSON memakai camelCase exact di atas plus root version field. Reader wajib menolak unknown `resultFormatVersion`, descriptor format, algorithm, missing required field, atau type mismatch. Migration compatibility tests wajib membuktikan serialized JSON output, failure error, quarantine error, dan accessors bekerja untuk success/conversion failure/cross failure/post-commit recovery. Untuk golden/small fixture tests, helper test-only boleh mematerialkan logical report lama dengan hard cap eksplisit ≤100k rows; helper itu tidak boleh dipakai production runtime/scale harness. Scale harness memakai counts, bukan `report.rows.length`.
 
 ## 7. Test strategy untuk 2,9M tanpa fixture penuh
 
@@ -738,9 +1219,13 @@ Strategi tidak bergantung pada satu fixture raksasa yang brittle. correctness di
 - artifact consumption rollback ikut rollback saat final transaction gagal;
 - final DB tanpa archive metadata tidak boleh dianggap chunked-valid;
 - chunk valid secara gzip/hash tetapi row ordering salah atau cross range salah harus gagal pada archive replay gate sebelum final commit;
-- window expiry diikuti renewal valid dengan data binding unchanged harus resume; renewal setelah data change harus quarantine;
+- window expiry diikuti renewal valid dengan data binding unchanged harus resume; report checksum tetap karena initial precondition hash frozen, sedangkan manifest/metadata current binding berubah; renewal setelah data change harus quarantine;
 - dua invocation workspace dengan binding sama tidak dapat menulis bersamaan; lock loss/fencing mismatch quarantine;
-- ATTACH lifecycle failure harus terjadi sebelum final transaction dan tidak meninggalkan consumption marker.
+- ATTACH lifecycle failure harus terjadi sebelum final transaction dan tidak meninggalkan consumption marker;
+- scalar/spec/summary/staging-count tampering pada replay inputs harus gagal, bukan hanya row ordering tampering;
+- JSONL valid-parse tetapi noncanonical bytes harus gagal byte-equality validation;
+- zero rows/zero chunks golden manifest/chain/report digest harus pass;
+- post-commit recovery dengan workspace intentionally absent tetapi immutable DB+archive complete harus masuk `final_committed`.
 
 ### 7.3 Resume/fault-injection
 
@@ -760,7 +1245,7 @@ Gunakan batch/chunk kecil agar banyak boundary tercakup tanpa data besar:
 1. CI/regression routine: synthetic kecil dengan chunk size sangat kecil + existing EM6/EM7/EM8/EM9/EM10 chain tests.
 2. Scale harness ops: 100k, 250k, 500k, dan 1M sales. 500k adalah regression minimum karena di situlah fatal OOM terjadi; 1M adalah headroom menuju 2,9M.
 3. Jalankan memory acceptance dengan `--max-old-space-size=512`; catat `heapUsed`, `heapTotal`, `external`, `arrayBuffers`, `rss` per phase, throughput, disk workspace/archive/WAL, max canonical row bytes, SQLite cache/temp posture, dan peak ratio 1M/500k.
-4. Ukur final transaction/lock/WAL eksplisit: final write-lock duration, semantic/fraud revalidation time outside transaction, cheap in-transaction validation time, WAL bytes, checkpoint time, `INSERT ... SELECT` time per staging table, rollback time on forced failure, commit-to-response gap, dan maximum artifact/window slack.
+4. Ukur final transaction/lock/WAL eksplisit: final write-lock duration, semantic/fraud revalidation time outside transaction, in-transaction consistency-check time, WAL bytes, checkpoint time, `INSERT ... SELECT` time per staging table, rollback time on forced failure, commit-to-response gap, dan maximum artifact/window slack.
 5. Jalankan adversarial memory fixtures cross-rejection rate 100% dan owner-correction saturation sesuai section 5.
 6. Scaling proof compositional: karena tidak ada cross-row state selain counters/hash state yang konstan, correctness pada boundary plus ordering tests mencakup arbitrary `N`; fixture 2,9M tidak perlu committed ke repo.
 7. Production-copy rehearsal tetap wajib sebelum owner GO karena shape data nyata, distribusi string/null/rejection, IO disk, dan operational packaging tidak dapat digantikan synthetic fixture.
@@ -795,7 +1280,7 @@ Estimasi effort tetap konsisten dengan program R2: **10–15 engineer-days imple
 3. **Final transaction tetap besar.** Chunking tidak menghapus atomic write final; ia menghindari scan/hash/staging preparation diulang. WAL/disk final harus diukur.
 4. **Gzip byte reproducibility.** Logical identity ada pada uncompressed canonical bytes; compressed hash hanya integrity byte artifact. Jangan mengklaim compressed bytes portable deterministic lintas zlib/platform.
 5. **Digest v1 mahal secara logical karena rows diduplikasi.** Ini harga backward compatibility. V2 hanya melalui owner decision.
-6. **WS-01 dependency.** Owner-correction semantics dapat mengubah row report shape/counts. Implementasi WS-02 harus memakai baseline pasca-WS-01 atau owner harus explicitly authorize sequencing lain.
+6. **WS-01 dependency.** Owner-correction semantics dapat mengubah row report shape/counts. R3-08 menetapkan WS-01 streaming/count/hash/accessor contract harus selesai/terratifikasi sebelum WS-02 implementation; tidak ada negosiasi interface di runtime lane.
 7. **Archive loss.** Karena rows tidak embedded di DB, kehilangan chunks menurunkan verifiability evidence. Packaging/backup artifact adalah control wajib.
 
 ### Acceptance criteria implementasi
@@ -806,15 +1291,15 @@ Lane implementasi hanya selesai bila semua benar:
 - 100k/250k/500k/1M complete tanpa `RangeError` atau heap OOM;
 - memory bounded acceptance pass pada budget heap/RSS yang ditetapkan, termasuk adversarial cross/owner-correction fixtures;
 - kill/resume matrix pass tanpa duplicate/gap, tanpa artifact consumption prematur, dan dengan post-commit/pre-response recovery `final_committed`;
-- archive replay membuktikan rows dapat direkonstruksi menjadi report checksum yang sama sebelum seal/final; negative corruption/order tests pass;
+- archive replay membuktikan rows plus scalar/spec/staging equation merekonstruksi report checksum yang sama sebelum seal/final; negative corruption/order/scalar/canonical-byte tests pass;
 - logical row chain dan artifact byte chain diverifikasi terpisah;
-- execution-window renewal dengan unchanged data binding pass; renewal after data change quarantine;
+- execution-window renewal dengan unchanged data binding pass under initial-precondition checksum semantics; renewal after data change quarantine;
 - workspace concurrency/lock/fencing dan ATTACH lifecycle tests pass;
-- runtime API result/error kecil diverifikasi tidak memuat rows dan seluruh consumer yang terdaftar sudah migrasi;
+- runtime API result/error/descriptor/accessor versioned exact diverifikasi tidak memuat rows dan seluruh consumer yang terdaftar sudah migrasi;
 - EM7 tetap menerima valid EM6 dan menolak metadata/algorithm invalid;
-- verifier tidak lagi monolithic dan legacy absence discriminator eksplisit;
+- verifier tidak lagi monolithic, canonical byte proof/zero-row edge cases pass, dan legacy absence discriminator eksplisit;
 - final transaction artifact consumption rollback terbukti atomic;
-- final write-lock, pre-final validation, WAL bytes, checkpoint, insert-select, rollback, dan window slack measured;
+- final write-lock, pre-final validation, WAL bytes, checkpoint, insert-select, rollback, commit-to-response gap, query plans, dan window slack measured; owner production threshold residual tetap explicit sebelum cutover;
 - disk/memory/time scaling artifacts disimpan di `ops/`;
 - `npm run verify` hijau;
 - ringkasan final menyatakan EM6-only: production migration chain belum terbukti feasible karena EM7+ masih memerlukan measurement/redesign downstream;

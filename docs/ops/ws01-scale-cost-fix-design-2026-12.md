@@ -7,6 +7,8 @@ Sifat dokumen: design-only. Dokumen ini tidak mengubah `src/`, `scripts/`, `pack
 Program induk: `docs/ops/pre-migration-program-r2-2026-12.md` workstream **WS-01** (critical path pertama), gate **G1**.
 Lane prompt dispatch: `lane-prompts/post-migration/11-scale-cost-evidence-r2.md`.
 
+Amendemen r3 EM6/WS-02 coupling: interface owner-correction production-scale harus streaming/count/hash/accessor sebelum WS-02. `MAX_ARTIFACT_BYTES` 1 MiB tetap input budget, tetapi bukan lisensi materialisasi `ReadonlyMap` total pada path EM6 production-scale. Lihat `docs/ops/em6-streaming-redesign-2026-12.md` R3-08; subsection 7.4 dokumen ini diamendemen sesuai keputusan itu.
+
 ## 0. Ringkasan untuk owner dalam bahasa sederhana
 
 Ada bug pada cara sistem menghitung harga modal barang (cost). Komputer menghitung rata-rata modal dengan angka desimal yang tidak presisi. Kadang hasilnya tidak bisa ditulis tepat sebagai rupiah (misalnya `9973.619999999999` — lebih dari dua angka di belakang koma). Sistem lalu gagal menulis bukti exact untuk baris penjualan itu, dan penjualan berikutnya untuk barang yang sama **ditolak total** dengan error `exact inventory cost evidence unavailable`. Satu baris kotor mengunci satu barang selamanya sampai dimigrasi.
@@ -201,7 +203,7 @@ Setiap correction row:
 ### 7.4 Provenance hash integration
 
 - Kind `'movement_cost_owner_corrections'` ditambahkan ke union `Kind` di `src/db/exact-money-precondition-artifacts.ts:23`.
-- Validator mengembalikan `ownerMovementCostCorrections: ReadonlyMap<movementId, correction>` pada `ValidatedExactMoneyExecutionArtifacts` (interface existing line 17-19) bersama `preconditionEvidenceHash`; setiap correction record membawa `evidenceHash` = byte hash artifact (pola sama seperti `evidenceHash` sale split di line 265-267).
+- Validator production-scale WS-01 harus menyediakan streaming/count/hash/accessor contract: parser memvalidasi satu correction pada satu waktu, memanggil ingestion callback/accessor yang menulis batch ke workspace WS-02, dan mengembalikan correction count, artifact byte/content hash, validation-rules version, serta lookup/index contract. Setiap correction record membawa `evidenceHash` = byte hash artifact (pola sama seperti `evidenceHash` sale split di line 265-267). `ownerMovementCostCorrections: ReadonlyMap<movementId, correction>` boleh ada hanya sebagai compatibility helper small-fixture/test yang explicitly bounded; ia tidak boleh dipakai path EM6 production-scale WS-02. Ini amendemen r3 terhadap interface existing line 17-19 dan precondition sequencing WS-02.
 - `artifactHashes.movement_cost_owner_corrections = a.hash` masuk ke canonical object `preconditionEvidenceHash` (pola line 269/272-277), sehingga evidence hash EM-6 berubah **secara eksplisit** ketika correction berubah. Ini fitur: artifact berbeda → evidence chain berbeda → tidak bisa diselundupkan.
 - Dilarang membuat contoh artifact ber-placeholder di repo; generator tool (section 8) mengisi seluruh nilai aktual dari backup/window/installation berjalan.
 
@@ -287,7 +289,7 @@ Tidak ada tabel baru runtime, tidak ada kolom baru runtime, tidak ada bump `user
 | `ExactMoneyCleansingColumnReport` | tambah field `ownerCorrectedCount` | |
 | `exact_money_migration_column_reports` | kolom `owner_corrected_count` (DDL **sudah ada** di `src/db/exact-money-em6-migration.ts` ±line 116, indikasi channel ini memang direncanakan) akhirnya **diisi** oleh insert reporting | bukan DDL change — utilization |
 | `exact_money_em6_movement_staging` | `conversion_status='owner_corrected'` untuk rows ter-correct; `unit_cost_minor` dari correction; `source_row_hash` tetap hash row sumber apa adanya; `exact_row_hash` dibangun dari exact output corrected | `conversion_status` TEXT tanpa enum constraint — tidak ada DDL change |
-| `src/db/exact-money-precondition-artifacts.ts` | kind union + validator + `ownerMovementCostCorrections` map + artifactHashes wiring | artifact type extension backward-compatible (optional field) |
+| `src/db/exact-money-precondition-artifacts.ts` | kind union + streaming/count/hash/accessor validator + artifactHashes wiring; compatibility `ownerMovementCostCorrections` map hanya small-fixture/test bounded | artifact type extension backward-compatible untuk small fixtures, production WS-02 memakai accessor |
 
 ## 10. Integrasi EM-6 (scan/staging/report)
 

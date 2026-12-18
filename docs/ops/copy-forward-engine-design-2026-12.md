@@ -1,11 +1,11 @@
 # Desain WS-03d — Copy-Forward Execution Engine
 
-Tanggal: 2026-12-17; **Amendment R2: 2026-12-18**
-Status: **DESIGN ONLY — R2 correctness contract authoritative; belum ada implementation authorization**
+Tanggal: 2026-12-17; **Amendment R2/R3: 2026-12-18**
+Status: **DESIGN ONLY — R3 implementation contract-pack authoritative; belum ada implementation authorization**
 Lane sumber: `plan-copy-forward-engine` dari integration commit `3b30058`; amendemen lane `plan-copyforward-amendments-r2`
 Scope: desain execution engine untuk menyalin subset hot/state/closure dari database legacy production ke shadow target pre-conversion. Dokumen ini bukan izin mengubah `src/`.
 
-**Amendment authority:** section 20 adalah correctness contract authoritative yang menyelesaikan adversarial findings CF-F1..CF-F8 dan closure amendments WS-03d. Bila prose lama di section 1–19 lebih longgar atau bertentangan, section 20 menang.
+**Amendment authority:** section 20 adalah correctness contract R2; section 21 adalah authoritative R3 implementation contract-pack berdasarkan adversarial re-review R2. Bila prose lama di section 1–20 lebih longgar atau bertentangan, section 21 menang.
 
 ---
 
@@ -1237,15 +1237,274 @@ Amendment nonfatal dari adversarial review tetap normatif:
 
 ---
 
-## 21. Ringkasan implementability
+## 21. Amendment R3 — authoritative implementation contract pack
 
-Desain ini feasible karena:
+Tanggal amendment: 2026-12-18. Sumber normatif: `docs/reviews/copy-forward-adversarial-r2-2026-12.md`. Section ini adalah **authoritative overlay di atas section 20**; bila prose lama berbeda, section 21 menang. Ini tetap bukan izin implementasi dan tidak membuka owner gate. Sinkronisasi memakai dokumen WS-03c/archive boundary dan WS-03e/federated bridge yang tersedia pada HEAD base ini; lane ini tidak mengedit file mereka. Bila lane lain belum meratifikasi mapping/artifact contract yang sama, artifact mereka bukan input production-valid Lane 21.
 
-- copy adalah value-preserving pre-conversion, bukan transformasi monolitik;
-- batching `INSERT SELECT` menjaga memory bounded;
-- checkpoint authoritative bersama batch membuat resume aman;
-- closure graph schema-derived dan partition-exact menjaga correctness;
-- projection rebuild menghindari trigger double-apply;
-- verification full dan conservation oracle mencegah silent drift.
+### 21.1 `CF-LANG-1` — dual-clock vocabulary dan enum mapping
 
-Tetapi desain ini **belum membuktikan production GO**. Dengan amendment R2, correctness contract sekarang implementable sebagai specification; ia tetap harus diimplementasikan serial, diuji kill/resume/crash-finalization dan scale/adversarial closure fixtures, dikomposisikan dengan Lane 18/Lane 19 serta consumer boundary-aware, lalu dibuktikan pada copy produksi nyata di WS-04 sebelum owner dapat memutuskan GO/NO-GO.
+Bare `T0` dilarang dalam artifact/implementasi baru karena sudah berarti dua hal berbeda.
+
+| Symbol | Meaning exact | Legacy alias mapping |
+|---|---|---|
+| `E0` | economic/business-effect cutoff instant UTC; date-only `B0` dievaluasi timezone compiler | copy-forward R2 `T0`; archive `T0Utc`; federated `E0` |
+| `P0` | physical baseline-input membership cut: typed boundary vector per table pada input yang benar-benar menurunkan signed baseline artifact | tidak ada di R2; R2 mengaburkannya sebagai `T0`/digest |
+| `H` | final freeze membership/ownership boundary: typed boundary vector per table pada `S_final`; `H.utc` hanya timestamp observasi freeze | copy-forward R2 `H`; federated bridge `T0` ingestion cutoff |
+
+`H` bukan satu integer/timestamp bisnis. Untuk setiap table `T`, `H_T` memakai typed boundary union WS-03c (`INTEGER_HIGHWATER`, `MEMBERSHIP_DIGEST`, `TUPLE_MEMBERSHIP_DIGEST`, atau `MUTABLE_FULL_REFRESH`). `P0_T` memakai union sama tetapi menunjuk input baseline. Nilai `P0_T` dan `H_T` dapat kebetulan sama pada freeze quiet, tetapi role/label tidak boleh disamakan. Physical ownership tidak diputuskan dengan membandingkan business timestamp terhadap `H.utc`.
+
+Partition migration authoritative tetap `CF-PARTITION-ENUM-V1`:
+
+```text
+EXACT_ACTIVITY_COPY | BASELINE_EFFECT | REFERENCE_COPY |
+ARCHIVE_ONLY_DETAIL | REJECT_QUARANTINED
+```
+
+`COPY_FORWARD_ACTIVITY` dan `EXACT_NEW` bukan migration partition output Lane 21; keduanya visibility/origin class consumer. Translation normatif `CF-BRIDGE-VISIBILITY-MAP-V1`:
+
+| migration partition / row origin | bridge visibility/provenance |
+|---|---|
+| `EXACT_ACTIVITY_COPY` physically copied dari archive/source pre-migration | `COPY_FORWARD_ACTIVITY` |
+| row baru pertama kali ditulis runtime exact setelah cutover | `EXACT_NEW` |
+| `BASELINE_EFFECT` | tetap `BASELINE_EFFECT`, `not_activity` walau physically copied |
+| `REFERENCE_COPY` | tetap `REFERENCE_COPY`, `not_activity` walau physically copied |
+| `ARCHIVE_ONLY_DETAIL` | `ARCHIVE_ONLY` pada visibility bridge |
+| `REJECT_QUARANTINED` | `QUARANTINED` pada visibility bridge |
+
+Row-partition manifest wajib memuat `partitionEnumVersion="CF-PARTITION-ENUM-V1"`; projection/bridge artifact yang menerjemahkannya wajib memuat `visibilityMapVersion="CF-BRIDGE-VISIBILITY-MAP-V1"`. Consumer yang memakai enum lain tanpa translation manifest fail-closed.
+
+### 21.2 `CF-BMO-1` — baseline timing dan row-level membership oracle
+
+`baseline-artifact.v1` valid untuk Lane 21 hanya bila memuat `economicCutoff=E0`, timezone/compiler evidence, dan `baselineInputBoundary=P0` typed per table. Oracle wajib terdiri dari pair content-addressed:
+
+- `baseline-membership-oracle-manifest.v1`: canonical JSON berisi schema/version, source snapshot identity, `P0`, per-table boundary kind/key columns/count/key digest/row digest, ordering proof, chunk count/bytes/digests, totals, inclusion count per grain, algorithm versions, signature envelope.
+- `baseline-membership-oracle-rows.v1.jsonl`: canonical JSONL sorted lexicographically by `(tableName, primaryKey.tupleHex)`. Setiap row pada typed universe `P0` muncul tepat satu kali; digest-only aggregate tidak cukup.
+
+Setiap oracle row memakai canonical sorted keys:
+
+```text
+artifactSchema="kasir-sendiri.copyforward-baseline-membership-row.v1"
+tableName:string
+primaryKey:CfKey
+boundaryPosition:CfTypedValue|null
+baselineMembership:"INCLUDED_IN_BASELINE"|"PRESENT_AT_P0_NO_BASELINE_EFFECT"
+baselineGrainRefs:string[]
+baselineRowDigests:hex-sha256[]
+economicEffectRuleId:string
+sourceRowDigest:hex-sha256
+```
+
+Manifest mereconcile stream count terhadap typed boundary `P0` per table. `PRESENT_AT_P0_NO_BASELINE_EFFECT` berarti row ada tetapi tidak mempunyai economic effect pada grain baseline; ia bukan late-backdated. Absence berarti tidak ada pada input baseline, bukan “sengaja excluded”.
+
+Truth table exact:
+
+| economically material? | effect vs `E0` | oracle membership | result |
+|---|---|---|---|
+| no | any | any | `REFERENCE_COPY`/`ARCHIVE_ONLY_DETAIL` sesuai closure |
+| yes | `>=E0` | any | `EXACT_ACTIVITY_COPY`; apply effect once post-baseline |
+| yes | `<E0` | `INCLUDED_IN_BASELINE` | `BASELINE_EFFECT` + represented |
+| yes | `<E0` | absent / not present at `P0` | `BASELINE_EFFECT` + `LATE_BACKDATED_NOT_IN_T0_BASELINE`; apply once as post-baseline adjustment |
+| yes | `<E0` | `PRESENT_AT_P0_NO_BASELINE_EFFECT` | contradiction; quarantine/STOP |
+| unknown/malformed | any | any | quarantine/STOP |
+
+Reason literal R2 `ALREADY_REPRESENTED_IN_T0_BASELINE`/`LATE_BACKDATED_NOT_IN_T0_BASELINE` dipertahankan untuk compatibility v1 tetapi semantik authoritative-nya adalah `E0/P0`. Minor additive version boleh menambah canonical names berbasis `P0` asal translation exact tersedia.
+
+`effect()` harus machine-readable sebagai `effect-algebra.v1`. Minimum movement rules HEAD: `sale` qty negatif pada `from_loc` dengan cost evidence; `purchase` qty positif pada `to_loc`; `transfer` satu fact transfer negatif/positif pada dua lokasi dengan cost basis sama dan tanpa double-count; `adjust` signed qty satu location dengan valued/unvalued/source explicit; `bundle_out` qty negatif pada `from_loc` dengan cost exception explicit; reversal/adjustment/opname inverse/signed effect hanya melalui explicit linkage, bukan inferensi sign. Unknown movement/effect rule membuat engine STOP. Accounting, receivable, clearing, cash, dan opname algebra memakai grain WS-03c; Lane 21 memverifikasi input digest, oracle row digest, grain refs, dan algorithm versions, bukan menulis ulang economics.
+
+### 21.3 `CF-MUT-1` — mutable selective matrix dan reconcile algebra
+
+Final closeout mempunyai enam forms. Form baru mengisi hole mutable rows yang pertama kali masuk selection setelah online pre-copy:
+
+1. final selection recompute dari `S_final`;
+2. immutable append-only delta;
+3. **inserted-mutable-row delta**: row mutable selective baru/pertama kali selected pada `S_final` dimasukkan bila PK belum ada di target dan atomic closure group lengkap. Row disalin pada state final, bukan state online cache; row-content verification tetap berjalan;
+4. mutable selective row-content reconcile;
+5. mutable full-reference reconcile;
+6. selection retraction.
+
+`selection-matrix.v1`/mutable artifact wajib per table memuat `primaryKey`, `initialStates[]`, `terminalStates[]`, `mutableColumns[]`, `immutableColumns[]`, `allowedTransitions[]=(fromState,toState,writableColumns,guardRuleId)`, `immutableAfterTerminal`, `insertedMutableRowBehavior`, `driftPolicy`. Kolom yang tidak ada dalam `mutableColumns` immutable by default; wildcard dilarang.
+
+Whitelist normatif minimum HEAD:
+
+| table | mutable columns / transition contract ringkas |
+|---|---|
+| `accounting_drawer_variance_decisions` | hanya `status`; `active→superseded` dengan successor valid `supersedes_decision_id`; semua economic/payload/journal/idempotency immutable. Wajib fixture. |
+| `approvals` | `status`, approver/decision, `wrong_attempts`, consume, revoke fields. Legal: `pending→approved/rejected/expired/cancelled/revoked`; `approved→expired/revoked/consumed`; terminal immutable. Payload/requester/request/expires/code material immutable. |
+| `cash_sessions` | close lifecycle `closed_at,expected_cash,counted_cash,difference,close_note,closed_by,close_idempotency_key`; open/unclosed→closed exactly once. Identity/opening/location/cashier/open idempotency immutable. |
+| `stock_opname_sessions` | lifecycle `status,version,review_payload_hash,approved_by_user_id,approved_at,posted_at,posting_idempotency_key,cancelled_at,cancelled_by_user_id,cancel_reason,updated_at`; state machine domain only; posted/cancelled terminal. Identity/document/location/count_mode/highwater/creation immutable. |
+| `stock_opname_lines` | `state,version,final_observation_id,final_variance_qty_scaled,final_unit_cost_minor,final_variance_amount_minor,reason_code,review_note,updated_at`; pending/counted/recount/accepted/excluded→posted sesuai session; posted immutable. `(session_id,item_id,line_no)`, unit snapshot, creation identity immutable. |
+| `refund_repayment_claims` | `status`, verification, cancellation, `updated_at`; `unverified→verified/cancelled`; terminal immutable. Amount/refund/return identity immutable. |
+| `attachments` | `status,review_state,reviewed_at,reviewed_by,review_reason,tombstoned_at,tombstoned_by,tombstone_reason`; review/tombstone/quarantine lifecycle only. Blob linkage/file metadata/uploader/upload/idempotency immutable. Tombstoned terminal; quarantined bukan license byte mutation. |
+| `attachment_blobs` | `state,quarantined_at,quarantined_by,quarantine_reason`; `active→quarantined` only melalui controlled move. Hash/storage key/bytes/mime/first-seen immutable. |
+| `fraud_scan_runs` | `status,completed_at,*_highwater*,coverage,error_summary`; `running→complete/failed` only. Trigger menjadikan non-running immutable. Identity/policy/rule/trigger/start/generation immutable. |
+| `receivable_reminder_deliveries` | `status,error,retry_count,sent_at,updated_at`; delivery lifecycle only; recipient/channel/business date/message identity immutable. |
+| `receivable_reminder_outbox_items` | `status,error,updated_at`; outbox lifecycle only; delivery/invoice/bucket/recipient/channel/amount identity immutable. |
+| `receivable_reminder_runs` | `status,finished_at,error,documents_count,candidates_count,deliveries_created,sent_count`; run completion lifecycle only; trigger/business date/start/actor immutable. |
+| `receivable_reminder_snoozes` | `revoked_at,revoked_by,revoke_reason`; active/unrevoked→revoked only; target/window/reason/creator immutable. |
+| `accounting_opening_balance_batches` | `status,journal_id,approved_by,approval_id,posting_idempotency_key,updated_at`; `draft→approved→posted`; posted terminal. Canonical hash/evidence/source/cutover/creation/idempotency immutable. |
+| `fraud_policy_active` | singleton current-state `policy_version_id,activated_at,activated_by_user_id,activation_audit_id`; replace/reconcile harus membuktikan activation audit lineage. |
+| `inventory_adjustments` | immutable pada schema HEAD karena trigger melarang update/delete; `journal_state` tidak boleh overwrite. Legacy pre-trigger mismatch adalah evidence mismatch fail-closed. |
+
+Immutable-field drift adalah `SOURCE_BINDING_MISMATCH`/`IMMUTABLE_FIELD_DRIFT` dan fail-closed; engine tidak overwrite. Update mutable fields hanya sah bila transition guard cocok dan final row hash equal source canonical row hash.
+
+### 21.4 `CF-RES-2` — resolver inventory generated from HEAD
+
+Resolver inventory adalah generated machine artifact, bukan prose. `copyforward-resolver-inventory.v1` dibuat dari static scan HEAD dan distinct values aktual snapshot fixture untuk audit object types, attachment link object types, fraud source types, journal source types, approval payload references, reminder `target_type`, dan posting payload identities. Entry wajib memuat reference type, storage surface, target kind (`ENTITY_ROW|DERIVED_OR_LOGICAL|NON_ENTITY_EVENT|EXTERNAL_ARTIFACT|UNKNOWN_FORBIDDEN`), canonical target/key bila entity, id type/collation/nullability, copy eligibility, reverse closure edge, non-entity behavior, evidence path, generation/version, resolver rule digest.
+
+Minimum HEAD seed wajib ada atau validation fail:
+
+- entity audit object types: `accounting_account`, `accounting_channel_custody`, `accounting_journal`, `accounting_opening_balance_batch`, `accounting_posting_rule_set`, `accounting_settlement_evidence`, `approval`, `auth_device`, `auth_device_enrollment`, `auth_role`, `auth_user`, `backup`, `backup_copy`, `backup_key_epoch`, `cash_session`, `fraud_finding`, `fraud_policy_version`, `fraud_scan_run`, `inventory_item`, `payment_bank`, `receivable_payment`, `receivable_reminder_recipient`, `refund_repayment_claim`, `restore_incarnation`, `sale_document`, `sales_return_document`, `sales_return_reversal`, `stock_opname_session`, `transaction_attachment`.
+- logical/config/non-entity audit object types: `auth_config`, `auth_login`, `auth_session`, `backup_catalog_config`, `customer_merge`, `exact_money_operator_evidence`, `fraud_finding_list`, `fraud_scan`, `http_route`, `movement_ref`, `receivable_invoice`, `receivable_reminder_config`. Entry menyatakan apakah audit row cukup evidence copy, menarik logical entity dari payload canonical, atau keduanya. `object_id NULL` legal hanya bila `nullObjectIdPolicy="EVENT_SCOPE"`; selain itu NULL/missing quarantine.
+- fraud source types minimum: `cash_session`, `sale_line`, `sale_document`, `movement`, `sales_return_document`, `refund_allocation`, `audit_event`, `sales_return_line`, `refund_repayment_claim`; generation current `unanchored-baseline`, tetapi inventory versioned untuk generation baru.
+- attachment links: `sale_document→sale_documents.ref_id` exact TEXT; `payment_allocation→payment_allocations.id` canonical integer decimal. Audit object type `transaction_attachment→attachments.id`; jangan samakan dengan link target.
+- journal/posting source types minimum: `sale`, `purchase`, `transfer`, `adjustment`, `inventory_reversal`, `sales_return`, `sales_return_refund_clearing`, `refund_repayment_claim`, `receivable_payment`, `receivable_payment_reversal`, `opening_balance`, `settlement`, `drawer_variance`. Setiap posting payload/action identity wajib schema ref.
+
+Canonical object id rules: storage TEXT byte-exact; no trim/case-fold/Unicode normalization. Integer target memakai canonical decimal ASCII tanpa plus/leading zero dalam int64. Composite/logical id memakai `CfKey`. Numeric-looking TEXT untuk TEXT PK tetap TEXT. Ambiguity `"001"` vs `1` quarantine kecuali registry eksplisit legacy alias. Unknown type/generation/missing target/ambiguous target/
+payload tanpa schema fail-closed. Resolver existence output exact: `SELECTED|ARCHIVE_ONLY|MISSING|AMBIGUOUS|NON_ENTITY|QUARANTINED`.
+
+### 21.5 `CF-SCHEMA-SET-1` — machine artifact schemas dan canonical envelope
+
+Canonical JSON copy-forward adalah `kasir-sendiri-canonical-json-sha256-v1` boundary suite: key sort UTF-16, no trailing newline, duplicate key reject, bigint decimal string, non-finite reject, strings byte-preserving tanpa Unicode normalization. JSONL adalah sequence canonical JSON values, satu `\n` terminator per line, digest streaming atas bytes exact. Federated wire/display JSON tidak boleh menggantikan envelope ini.
+
+Common types:
+
+```text
+CfHex32      = 64 lowercase hex chars sha256 digest
+CfTypedValue = {"t":"null"}
+             | {"t":"integer","v":"decimal-int64"}
+             | {"t":"real","bits":"16 lowercase hex IEEE754 bits"}
+             | {"t":"text","hex":"lowercase hex UTF-8 bytes exact"}
+             | {"t":"blob","hex":"lowercase hex raw bytes"}
+CfKeyPart    = {"name":string,"value":CfTypedValue,"collation":string|null}
+CfKey        = {"keyVersion":1,"parts":CfKeyPart[],"tupleHex":lowercase hex}
+```
+
+`tupleHex` adalah hex canonical tuple bytes boundary suite. TEXT invalid UTF-8 tidak boleh dibaca lewat replacement character. Implementation wajib byte-exact blob/hex reflection atau driver binary access; bila tidak mungkin, row quarantine `CFRVE_TEXT_BYTE_ACCESS_UNAVAILABLE`. `CFRVE-1` section 20.11 diamendemen menjadi profile boundary canonicalization suite: length prefix TEXT/BLOB memakai `u32be` sesuai WS-03c, bukan uint64 prose R2. Belum ada production artifact CFRVE R2, jadi tidak ada migration artifact lama; fixture eksperimental R2 invalid.
+
+Signature envelope `copyforward-artifact-envelope.v1` memuat `artifactRole`, `artifactSchema`, `artifactVersion`, `artifactContentId`, `payloadBytes`, `payloadSha256`, `canonicalization`, `producer`, `sourceSnapshotIdentity`, `schemaDescriptorRef`, `boundaryManifestRef`, `signerKeyEpoch`, `signatureAlgorithm`, `signaturePayloadDomain`, `signature`, `witnessRefs[]`. Cryptography/trust chain persis memakai `archive-cutoff-trust-bundle.v1`; Lane 21 tidak memilih algoritma sendiri. Unknown critical field/version fail. Compatibility: major change wajib schema/version baru; minor additive hanya field non-critical dalam `extensions` namespaced dan tidak mengubah digest/semantics; consumer v1 boleh reject minor unknown.
+
+Schema machine minimum wajib ada sebelum implementation dispatch:
+
+1. `copyforward-selection-matrix.v1`: matrix metadata/digest, schema binding, `E0/P0/H`, partition enum version, entries seluruh 111 tables plus selective entries 49 tables. Entry selective memuat key, mutation class, `CF-MUT-1` ref, temporal rule, seed predicate AST, forward/reverse edges, resolver refs, nullable FK policy, atomic group, precedence integer, archive rationale, positive/negative fixture ids. Predicate AST closed-set `AND|OR|NOT|COMPARE_TIME|STATE_AT|IN_STATE|RESOLVES_TO|FK_EXISTS|GROUP_MEMBER|MEMBERSHIP_PRESENT|LITERAL|COLUMN_REF`; free-form SQL/JavaScript dilarang.
+2. `copyforward-baseline-artifact.v1` reader contract: fields R2 plus `economicCutoffE0`, `baselineInputBoundaryP0`, `membershipOracleManifestRef`, `membershipOracleRowsRef`, `effectAlgebraRef`, per-grain input/output/count/digest refs, exception rows, source boundary refs. Artifact WS-03c yang hanya final-highwater digest tanpa oracle bukan input valid.
+3. `copyforward-row-partition-manifest.v1.jsonl`: one row per copied row dengan `tableName`, `primaryKey:CfKey`, `partition`, `partitionEnumVersion`, `reasonCodes[]`, `closureGroupId`, `closurePathDigest`, `baselineEquationRef|null`, `baselineMembershipRef|null`, `sourceRowDigest`, `selectionMatrixDigest`, `selectionAlgorithmVersion`, `lineageOrigin`, `artifactSchema`.
+4. `copyforward-archive-only-complement.v1`: canonical entries per `(table,partition)` berisi source row count, canonical key digest, row digest bila required, first/last key bila meaningful, typed boundary ref, exclusion rationale, complement stream refs bila key-level proof diperlukan. Completeness equation direcompute.
+5. `copyforward-key-highwater-manifest.v1` + idempotency registry: JSONL entries typed, key columns/types/collation, boundary kind, highwater/sequence typed values, archive tail presence, key membership digest, row count, unique/partial predicate representation, sqlite_sequence evidence, enforcement handoff digest. Composite keys memakai `CfKey`; concatenation dilarang.
+6. `copyforward-finalization-journal.v1.jsonl`: schema 21.6.
+7. `copyforward-schema-inventory.v1`/schema signature artifact: canonical schema descriptor 21.9, migration-load hash, expected final hash, object SQL digests, trigger omission/restoration proof, zero-row/scrub refs, sqlite library version.
+8. `copyforward-attachment-manifest.v1`: scan/copy entries dan freeze proof refs 21.7.
+9. `copyforward-scale-profile.v1`: fixture profile input/output 21.8.
+
+Semua schema wajib punya golden positive/negative vectors: missing critical field, unknown version, duplicate key JSON, wrong typed value representation, key tuple mismatch, signature/domain mismatch, digest mismatch, compatibility rejection.
+
+### 21.6 `CF-FIN-REC-1` — finalization hash-chain dan recovery rename window
+
+Journal line canonical fields:
+
+```text
+artifactSchema="kasir-sendiri.copyforward-finalization-journal-line.v1"
+sequence:int decimal string monotonic +1
+state:string
+timestampUtc:string canonical instant
+targetPathIdentity:string
+targetSha256:CfHex32|null
+manifestTempPathIdentity:string|null
+manifestFinalPathIdentity:string|null
+manifestPayloadSha256:CfHex32|null
+planDigest:CfHex32
+controlExportDigest:CfHex32|null
+processIdentity:string
+fsyncEvidence:{fileFsynced:boolean,directoryFsynced:boolean}
+recoveryAction:string|null
+prevLineSha256:CfHex32   -- genesis 64 zeros
+lineSha256:CfHex32       -- sha256 canonical JSON line without this field
+```
+
+Ordering publication final manifest wajib: tulis unique temp + fsync file; append+fsync intent `MANIFEST_RENAME_INTENT`; atomic rename no-overwrite; fsync directory; append+fsync completion `SEALED_MANIFEST_RENAMED`.
+
+Recovery reconcile exact:
+
+| observed state | action |
+|---|---|
+| final exists, hash/signature/sidecar valid, target hash unchanged | adopt as sealed; append missing completion idempotently |
+| final exists tetapi hash/signature/sidecar mismatch atau target hash changed | `FAILED_CLOSED`/`DISCARD_REQUIRED`; jangan overwrite/delete/rename final; operator quarantine required |
+| final absent, temp exists/hash equals intent, target unchanged | verify temp lalu retry atomic rename once; fsync directory/completion |
+| final absent, temp missing/corrupt/intent absent | discard/ignore temp, re-open/re-hash target read-only, publish new unique temp from verified state |
+| journal truncated, sequence gap, hash-chain mismatch, contradictory lines | STOP `JOURNAL_CORRUPT`; no adoption/rewrite/repair-by-deletion |
+| rename result unknown karena crash syscall | probe final exactly as above; never assume success/failure |
+
+`NO-OVERWRITE`/`NO-DELETE` absolute untuk final sealed artifact. Recovery boleh membuat artifact generation baru unique, tetapi tidak menghapus bukti corrupt/uncertain; disposition operator dicatat. Kill matrix wajib crash sebelum intent, sesudah intent sebelum rename, selama rename, sesudah rename sebelum directory fsync, dan sesudah directory fsync sebelum completion.
+
+### 21.7 `CF-ATT-FREEZE-1` — attachment freeze/scan protocol
+
+Database freeze tidak membekukan filesystem. Attachment root valid hanya dengan salah satu mode evidence:
+
+1. `FS_SNAPSHOT`: filesystem snapshot/read-only frozen view dengan proof technology-specific; atau
+2. `COPY_PLUS_ATTESTED_FREEZE`: streaming pre-copy + final rescan dengan signed write-fence attestation bahwa create/update/delete/rename/quarantine moves pada root dilarang sejak fence sampai final scan selesai. Attestation tanpa enforcement evidence hanya rehearsal input, bukan production GO.
+
+Protocol wajib: pre-scan `A` deterministic lexicographic canonical relative paths regular files only; catat storage class (`object|quarantine|orphan|temp`), size, sha256 streaming, hardlink/sparse/reparse/ACL/case/unicode properties, root identity; mtime diagnostic only. Copy pass streaming chunked active/quarantined objects yang dibutuhkan metadata `S_final`: incremental read/write hash, byte count, temp exclusive, fsync, atomic rename, final re-read. Final scan `B` setelah `S_final` dan selama fence membandingkan scan manifests. Added object yang dibutuhkan rows final boleh delta-copy hanya bila tercakup scan `B` sebelum copy delta dan fence tetap aktif sampai verify selesai. Removed active object fail; changed object/hash/size fail; quarantine move valid hanya bila DB final metadata/state dan exactly-one controlled candidate cocok.
+
+Zero-window proof: scan `B` harus selesai sebelum fence dibuka; manifest mencatat fence start/end, scan start/end, actor, root, enforcement evidence. Scan-to-scan tidak membuktikan temporary mutation; write fence/snapshot adalah precondition. Retry policy: target write/hash verification transient boleh retry tepat satu kali setelah temp dibersihkan; source hash mismatch, source size mutation, missing active object, containment/symlink violation, ambiguous quarantine, atau scan-manifest mismatch STOP tanpa retry. Retry kedua dilarang.
+
+Canonical object id attachment mengikuti 21.4. Archive-object access contract `ArchiveAttachmentAccess.v1` bila owner memilih bridge/resolver harus menyediakan logical operation `resolveArchiveObject(objectType,canonicalObjectId)` yang mengembalikan `ARCHIVE_ONLY_RESOLVABLE` + owner/location/permission proof + byte availability class, atau fail-closed `ARCHIVE_OBJECT_UNAVAILABLE`; generic throw/404 tanpa provenance tidak valid. Contract version, evidence artifact, permission/redaction matrix harus owner-ratified sebelum production seal. Tanpa itu engine menarik target object sebagai `REFERENCE_COPY` atau STOP sesuai owner strategy.
+
+### 21.8 `CF-SCALE-PROD-1` — production-shaped scale fixture contract
+
+Scale acceptance memakai `adversarial-floor` deterministic minimum dan `production-shaped` generated dari signed production histogram/preflight. Production fixture harus cocok measured shape dalam tolerance owner atau deviation exact dicatat; uniform fixture tidak cukup.
+
+Input profile wajib memuat scale sale count, rows per table, closure inflation per atomic group, lineage depth distribution, mutable churn pre-copy/freeze, audit volume, attachment count/bytes distribution, malformed/backdated/postdated rates, key types/composite ratio, archive-only tail ratio, hardware/OS/filesystem envelope, memory/disk budget inputs, random seed. Output harness wajib actual histograms, bukan hanya totals.
+
+Adversarial-floor minimum pada setiap scale 100k/250k/500k/1M sale documents:
+
+| dimension | floor shape |
+|---|---|
+| base ratios evidence current | movements/sale mean 1.73895; payment allocations/sale 1.0; journal entries/sale 1.05153; journal lines/sale 5.23793; core rows/sale 10.02841 |
+| closure inflation | scenarios 1x, mean fixture ±4x hot rows, adversarial 8x pada 1% sale clusters; closure groups 1/10/100/1000-row fanout |
+| lineage depth | reversal/correction chains depth 0 dominant plus depth 1,2,5,10,64; recursive fraud review chains depth ≥32 |
+| mutable churn | ≥1% copied selective rows legal mutable changes antara pre-copy/freeze; 0.1% immutable drift negative; inserted-mutable rows ≥0.1% per mutable table class |
+| audit/evidence | ≥3 audit events per sale-equivalent hot window plus 10-year archive tail; polymorphic non-entity events included |
+| attachments | 50% 50–250 KiB, 40% 250KiB–2MiB, 9% 2–8MiB, 1% 8–32MiB; unicode/NFC-NFD lookalike, case-collision probe, deep near-240-char paths, quarantine candidates single/multiple/missing |
+| boundary cases | exact-`E0`, one microsecond before/after, ingestion-new backdated rows, malformed/postdated dates, TEXT/composite/integer explicit-id holes |
+| memory/disk | measure per phase RSS/heap/external/arrayBuffers, workspace bytes/index amplification, SQLite temp btree peak, WAL peak per wave, attachment temp peak, wall time/CPU, filesystem slack. `--max-old-space-size=512` initial input only |
+| failure injection | kill/resume critical phases, rename/journal crash windows, attachment corruption, disk full/path too long, schema drift, resolver unknown, oracle missing/digest mismatch |
+
+Production-shaped fixture wajib percentiles P50/P90/P99/max untuk closure group size, lineage depth, attachment bytes/count per object, audit rows per entity, mutable churn, open tails, closure inflation. Angka threshold owner tidak dipilih agent. Bila scale tidak dapat dijalankan, failure report machine-readable memuat exact OS/hardware/RAM/free disk per volume/filesystem, Node/SQLite versions, command, timeout, stderr/error text, highest completed scale, measured metrics, missing measurement, dan environmental-vs-correctness classification.
+
+### 21.9 `CF-SCHEMA-NORM-1` — schema inventory normalization exact
+
+`CF-SCHEMA-NORM-1` adalah structured canonical schema descriptor, bukan normalisasi whitespace ad hoc. Setiap schema artifact memuat:
+
+```text
+schemaDescriptorVersion="CF-SCHEMA-NORM-1"
+sqliteVersion, userVersion, applicationSchemaVersion, migrationPathIdentity
+tables[]: name exact, type, sqlSha256, sqlBytes, rootPage diagnostic,
+  columns[] from PRAGMA table_xinfo {cid,name,declaredType,notNull,
+    defaultValueExact,pkOrdinal,hidden/generatedKind,collation/affinity derived},
+  foreignKeys[] ordered from PRAGMA foreign_key_list,
+  checks/unique/generated constraints structured when available
+indexes[]: name,table,origin,partial,unique,sqlSha256/sqlBytes,
+  columns[] from PRAGMA index_xinfo {seqno,cid,name,descending,collseqno,key,expressionMarker}
+triggers[]/views[]: name,table,type,sqlSha256,sqlBytes,dependencyNames
+sqliteSequenceState optional evidence
+```
+
+Comparison authoritative memakai structured descriptor. Raw object SQL tetap required byte-exact evidence/recreate source. Karena migration-load target dikontrol penuh, target harus recreate DDL byte-identical untuk trigger/index/view objects yang dimaksud; whitespace-equivalent tetapi byte-berbeda adalah mismatch konservatif fail-closed. `PRAGMA index_xinfo` wajib, bukan hanya `index_info`, sehingga descending/collation/key-vs-auxiliary/expression marker tidak hilang. Untuk partial/expression indexes, `sqlBytes/sqlSha256` plus structured extraction harus cocok; extractor yang tidak mendukung grammar object fail-closed. Collation, CHECK, default exact expression, generated/hidden columns, FK actions/deferrability, partial predicates critical.
+
+Migration-load fixture matrix minimum:
+
+| fixture class | required proof |
+|---|---|
+| clean current schema target | zero-row/scrub evidence, migration-load inventory hash, final inventory hash after trigger restore |
+| historical `bundle_out` evidence | copy accepted karena DML trigger absent during load; verifier validates evidence class; final trigger restored exact |
+| EM7 intermediate objects `*_em7_new` | known-object classification or fail-closed; no accidental production copy |
+| EM10 intermediate objects `*_em10_new` | same |
+| `movements_v2`/rehearsal/staging artifacts | explicit no-copy/ephemeral/rehearsal classification; unknown production occurrence STOP |
+| unknown future table/index/trigger/view/column/collation/partial predicate | build fail-closed and matrix regeneration required |
+
+Golden vectors wajib mencakup collation `NOCASE`, descending index component, partial index, expression marker, generated/hidden column, composite FK, trigger whitespace byte sensitivity, sqlite_sequence presence/absence, schema version mismatch.
+
+### 21.10 Ringkasan implementability R3
+
+R2 membuat desain jauh lebih konkret, tetapi verdict adversarialnya benar: klaim lama bahwa correctness contract sudah implementable-as-specification terlalu kuat. Dengan amendment ini, Lane 21 mempunyai contract-pack machine-checkable untuk vocabulary, baseline membership oracle, mutable matrix, resolver inventory, artifact schemas, finalization recovery, attachment freeze/scan, scale fixture, dan schema normalization. Ini adalah **implementation-ready specification boundary**, bukan production readiness dan bukan owner GO.
+
+Lane 21 boleh mulai implementasi hanya setelah owner gate section 19 dibuka, sequencing dependency disetujui, dan input artifact/negative fixtures yang diratifikasi tersedia. Bila artifact WS-03c/WS-03e belum mengimplementasikan oracle/translation contract ini, engine tetap dapat dibangun dan diuji terhadap signed synthetic fixtures, tetapi production seal harus fail-closed.

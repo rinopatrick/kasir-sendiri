@@ -611,3 +611,15 @@ Correction ini besar (1153 insertions/407 deletions) dan **belum diintegrasikan*
 - watcher aktif
 
 Tidak ada owner decision baru. Semua owner gates tetap undecided; tidak ada implementation/migration/production GO authorization.
+
+---
+
+## 2026-12-18T14:49:27Z — WS-04 R2 review terintegrasi; correction round-3 berjalan
+
+Independent review WS-04 remediation R2 (`c770b9224b6f830913733819aba1312cacae6cfa`, blob artifact `517eba0750989c465093c7481aef42723137bc97`) terintegrasi sebagai evidence canonical pada HEAD `15ef7e7`. Verdict **NEEDS-CHANGES** dengan tujuh blocker R2-01..R2-07: topology/identity execution model, taxonomy propagation, deterministic replay oracle structure, kill/resume stable ids, contention/ledger integration, B8 blocked-boundary exactness, rollback reverse-merge proof field. Bagian yang benar (canonical path, mode scope, shape admission, contention direction, oracle freeze, B8 non-fake-closed, NOT_DISPATCHABLE visible) wajib dipertahankan.
+
+Post-merge `npm run verify`: **PASS 1941/1941** (67.4s). Freeze implementation 0.
+
+Correction round-3 dikirim ke lane WS-04 original `mcp:8cdc0177-3fa8-4416-8f8a-2f06f75499d0` dengan instruksi melanjutkan branch `x/plan-ws04-rehearsal-remediation-r2` (bukan fork), scope tetap tiga file, urutan koreksi mengikuti required correction order review. Watcher baru dipasang.
+
+Remediation R2 **tidak** diintegrasikan sebagai final. WS-04 tetap **NOT_DISPATCHABLE**; B8 tetap **BLOCKED-UPSTREAM**; tidak ada production GO.

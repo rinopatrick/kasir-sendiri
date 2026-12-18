@@ -1705,7 +1705,7 @@ Replication exactness:
 
 #### 5.2D.6 Failure oracle v2 tertutup
 
-Union registry authoritative adalah 24 code v1 plus `XG25_OWNER_DECISION_REPLAYED`, `XG25_CHAIN_HEAD_STALE`, `XG25_SECRET_SCAN_INCOMPLETE`, `XG25_KEY_COPY_STATE_INVALID`, `XG25_REPLICATION_QUORUM_FAIL`, `XG25_REPLICATION_DEGRADED`; tidak ada code lain. `failureReasons` v2 menggantikan rule v1: deduplicated primary code dari setiap failed applicable check, sorted canonical check order. Karena `checks[]` juga canonical order, ini equivalen deterministic, bukan first-occurrence editorial.
+Union registry authoritative adalah 25 literal v1 plus `XG25_OWNER_DECISION_REPLAYED`, `XG25_CHAIN_HEAD_STALE`, `XG25_SECRET_SCAN_INCOMPLETE`, `XG25_KEY_COPY_STATE_INVALID`, `XG25_REPLICATION_QUORUM_FAIL`, `XG25_REPLICATION_DEGRADED`; tidak ada code lain. `failureReasons` v2 menggantikan rule v1: deduplicated primary code dari setiap failed applicable check, sorted canonical check order. Karena `checks[]` juga canonical order, ini equivalen deterministic, bukan first-occurrence editorial.
 
 Cascade exception exact: larangan `not-applicable` pada trust-critical evidence tidak berlaku untuk downstream checks yang object domain-nya tidak dapat dinilai karena `canonical-schema` fail. Dalam kasus itu downstream boleh/wajib `not-applicable` dengan `cascade/schema-invalid`; ini satu-satunya exception. `canonical-schema` sendiri tidak pernah not-applicable.
 
@@ -1762,6 +1762,120 @@ Scan closure constructible: field-path projection registry exact `artifactObject
 Replication executable: `verifiedIndependentCopyCount` counts only pass,fresh,independent,non-replay copy proofs; state derivation: 0=`UNAVAILABLE`, >=required=`AVAILABLE`, otherwise `DEGRADED`; report/external freshness anchor `evaluatedAtUtcMicros` harus within `[startedAtUtcMicros,completedAtUtcMicros]`, copy verification no older than `maxVerificationAgeMicros`; stale/replay same `copyId+verifiedAt` rejected. Independence proof schema `{copyId,replicaDomain,independenceClass,assertedAtUtcMicros,evidenceDigest,assertionDigest}`; write outcome schema `{artifactContentId,writeQuorum,acknowledgedCopyIds,failedCopyIds,writeWitnessDigest,outcomeDigest}`.
 
 Failure defect predicates final: classifier first detects structural/schema before domain; artifact bytes missing/unreadable/size/content mismatch = artifact-content, otherwise digest pointer mismatch = digest; unavailable/stale external head = chain-head-stale; fork competing = fork-quarantined; degraded valid-one-copy = replication-degraded, otherwise replication-quorum-fail; scan uncovered input = secret-scan-incomplete, detected canary/secret = positive. Cascade exception remains sole `canonical-schema`.
+
+#### 5.2D.11 Candidate byte-exact vectors published by docs lane
+
+Status exact: ini **candidate vectors** yang diterbitkan lane agar independent review tidak menunggu satu siklus. Mereka bukan oracle evidence final dan tidak mengubah admissibility fail-closed §5.2D.9. Independent verifier wajib membangun ulang canonical bytes dari object JSON literal, menghitung strip input, dan membandingkan digest/length. JSON di bawah sudah canonical byte-exact UTF-8 tanpa insignificant whitespace.
+
+##### XG25-V-OWNER-ATT-001
+
+Construction recipe: parse object JSON literal berikut dengan duplicate-preserving parser; canonicalize memakai `kasir-sendiri-canonical-json-sha256-xg25-v1`; untuk terminal digest `attestationDigest`, strip hanya field itu lalu recompute digest; restore nilai digest pada object final; SHA-256 canonical final bytes juga diberikan untuk byte pinning. Tidak ada recursive strip.
+
+```json
+{"attestationArtifactKind":"electronic-signoff-object","attestationDigest":"e51a459387a40a0e9937c49c4259da985194dfba33cb1945735e9fc3ffac612f","attestationId":"att-001","attestationMethod":"electronic-signoff","attestedAtUtcMicros":1767225601000000,"branchSequence":1,"chosenOptionDigestSha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","closureExtractDigestSha256":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd","decisionDocumentDigestSha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","decisionRef":"XG-25/D3/owner","environment":"rehearsal","incarnationId":"inc-001","installationId":"install-001","machineScopeExtractionDigestSha256":"206f7899435f15aa3a7b243583a87be980bdc054102cc491be6d0fc410e3d2b4","notAfterUtcMicros":null,"notBeforeUtcMicros":1767225600000000,"physicalAttestationTranscriptDigest":null,"ratifiedAtUtcMicros":1767225600000000,"ratifierName":"Patrick","schemaVersion":"kasir-sendiri.owner-decision-witness-attestation.v1","witnessIdentityAssertionDigest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","witnessLabel":"Witness A"}
+```
+
+```text
+canonicalBytesLength=1140
+finalCanonicalBytesSha256=f2028d5dffda13aa1dbdab5575c435a1821f446668b2d5065d72dd35a759b182
+strippedInputSha256=e51a459387a40a0e9937c49c4259da985194dfba33cb1945735e9fc3ffac612f
+```
+
+##### XG25-V-SCAN-ATT-001
+
+Construction recipe: parse object JSON literal berikut dengan duplicate-preserving parser; canonicalize memakai `kasir-sendiri-canonical-json-sha256-xg25-v1`; untuk terminal digest `attestationDigest`, strip hanya field itu lalu recompute digest; restore nilai digest pada object final; SHA-256 canonical final bytes juga diberikan untuk byte pinning. Tidak ada recursive strip.
+
+```json
+{"attestationDigest":"bb3bf5a220fa978de5c1d07e70c4b44d0fd0e1dbf69cf5aab6151e4b768cfbc6","attestationId":"scan-001","attestedAtUtcMicros":1767225603000000,"consumerIntakeRef":null,"scan":{"canaryNegativeDrillRef":null,"coverageClosureDigest":null,"negativeControlRef":null,"positiveControlRef":null,"result":"pass","ruleSetRef":null,"scannedAtUtcMicros":1767225602000000,"scannedRefs":[],"scanner":"xg25-fixture-scanner","scannerImplementationRef":null,"scannerVersion":"0"},"schemaVersion":"kasir-sendiri.scan-attestation.v1","subjectKind":"scan-attestation","subjectRef":{"byteSize":42,"contentId":"sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff","digest":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"}}
+```
+
+```text
+canonicalBytesLength=750
+finalCanonicalBytesSha256=15240f5b0902bf90f822e7944c6abac470c6cccce719d23c59b20669e3176658
+strippedInputSha256=bb3bf5a220fa978de5c1d07e70c4b44d0fd0e1dbf69cf5aab6151e4b768cfbc6
+```
+
+##### XG25-V-PREFIX-001
+
+Construction recipe: parse object JSON literal berikut dengan duplicate-preserving parser; canonicalize memakai `kasir-sendiri-canonical-json-sha256-xg25-v1`; untuk terminal digest `proofDigest`, strip hanya field itu lalu recompute digest; restore nilai digest pada object final; SHA-256 canonical final bytes juga diberikan untuk byte pinning. Tidak ada recursive strip.
+
+```json
+{"externalChainHeadDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","fromSequence":2,"ledgerId":"artifact-custody/evidence/sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","ledgerKind":"artifact-custody","proofDigest":"f820b4d98c42bffa83b6742691658cb17434bf7c6680378800040455ac5f4efe","rangeObjectRefs":[{"byteSize":11,"contentId":"sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","digest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"}],"recomputedChainHeadDigest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","throughSequence":2}
+```
+
+```text
+canonicalBytesLength=648
+finalCanonicalBytesSha256=0625cdf187efa464acde913fab581bd012f5e805ec26a0f18b573f6c26b8b930
+strippedInputSha256=f820b4d98c42bffa83b6742691658cb17434bf7c6680378800040455ac5f4efe
+```
+
+##### XG25-V-FAILURE-001
+
+Mutation list exact: inject `wrong-domain` lalu inject `missing-signature` pada valid baseline; run all applicable checks; dedupe primary codes in canonical check order.
+
+```json
+{"defects":["wrong-domain","missing-signature"]}
+```
+
+```json
+{"downstreamNotApplicable":null,"expectedPrimaryFailureReasons":["XG25_DOMAIN_MISMATCH"]}
+```
+
+```text
+inputSha256=1577152528fdcd998c0eb29ac1239f27a448270f982171e6792df005025a40a6
+expectedOutputSha256=db39f2b407dc18b11ceeddd89e8ca55513fb0d72d71c1930d245916f23bfb753
+```
+
+##### XG25-V-FAILURE-002
+
+Mutation list exact: inject `catalog-head-stale` lalu inject `missing-signature` pada valid baseline; run all applicable checks; dedupe primary codes in canonical check order.
+
+```json
+{"defects":["catalog-head-stale","missing-signature"]}
+```
+
+```json
+{"downstreamNotApplicable":null,"expectedPrimaryFailureReasons":["XG25_CHAIN_HEAD_STALE","XG25_SIGNATURE_INVALID"]}
+```
+
+```text
+inputSha256=70c548db36e9789751e35b3c2c0cad97269876abe457d5c17798bbe0057eb9c5
+expectedOutputSha256=0e2a3e7428871c52505bf4be56cfdd518983f3a43d7d1a6953d329f245e56f58
+```
+
+##### XG25-V-FAILURE-003
+
+Mutation list exact: inject `custody-chain-rollback` lalu inject `one-independent-copy` pada valid baseline; run all applicable checks; dedupe primary codes in canonical check order.
+
+```json
+{"defects":["custody-chain-rollback","one-independent-copy"]}
+```
+
+```json
+{"downstreamNotApplicable":null,"expectedPrimaryFailureReasons":["XG25_CHAIN_HEAD_STALE","XG25_REPLICATION_DEGRADED"]}
+```
+
+```text
+inputSha256=675b922e932b2e296143db293eaae05ef35c0fbd3f7f2a52098de98182307cac
+expectedOutputSha256=bb7e810910865942b636b5fcd269285e816adb113755bd5a5452968f5af11adc
+```
+
+##### XG25-V-FAILURE-004
+
+Mutation list exact: inject `canonical-schema-invalid` lalu inject `domain-signature-unusable` pada valid baseline; run all applicable checks; dedupe primary codes in canonical check order.
+
+```json
+{"defects":["canonical-schema-invalid","domain-signature-unusable"]}
+```
+
+```json
+{"downstreamNotApplicable":"cascade/schema-invalid","expectedPrimaryFailureReasons":["XG25_SCHEMA_INVALID"]}
+```
+
+```text
+inputSha256=43284a491ec0ce62c83d78dd5d021c97f02fb3e083d03128e73244885849008b
+expectedOutputSha256=224d555dae4a01dffed0077c3a04cf43933e5922867217e3570cbbedf19b59cb
+```
 
 
 ### 5.3 Domain separation signature

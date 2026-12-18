@@ -1949,6 +1949,27 @@ signedSha256=3e155ba3a2412ae082b7080fb615b0afac730cf766f743225fa603086bbfc298
 signaturePreimageHex=6b617369722d73656e646972692f7369676e696e672d74727573742d637573746f64792f766572696669636174696f6e2d7265706f72742f7632003e7539918da2fa74ca8b8270c6459048259c36d4709863776c1010c4473632724fc6041389ccae9804964a40ea8f77b2eeb2fd31b95e056ac98152230fdf9e3b
 ```
 
+#### 5.2D.14 Per-ND vector binding registry
+
+Machine-readable binding exact. `mutation` berarti independent verifier mulai dari byte-exact candidate vector ID, menerapkan satu mutation atomic yang tertera pada drill setup, lalu membandingkan expected failure. `provisional-blocked` berarti fixture byte-exact belum ada dan drill fail-closed; tidak boleh dianggap pass atau not-applicable.
+
+| ND range | binding exact |
+|---|---|
+| ND-01..ND-05 | `XG25-V-ROOT-CATALOG-001 + XG25-V-ROOT-VERIFICATION-REPORT-001 mutation fingerprint/trust/epoch` |
+| ND-06..ND-10 | `XG25-V-ROOT-CATALOG-001 mutation epoch/catalog/witness` |
+| ND-11..ND-17 | `XG25-V-ROOT-TRANSCRIPT-001 mutation environment/domain/signature/artifact` |
+| ND-18..ND-22 | `XG25-V-ROOT-ARTIFACT-EVENT-001 mutation custody/native/policy/destruction` |
+| ND-23..ND-30 | `XG25-V-ROOT-TRANSCRIPT-001 mutation witness/policy/owner/schema/compromise` |
+| ND-31..ND-32 | `XG25-V-ROOT-TRANSCRIPT-001 signed mutation strip/protected-metadata` |
+| ND-33 | `XG25-V-OWNER-ATT-001 mutation digest/scope/time/lineage` |
+| ND-34 | `XG25-V-PREFIX-001 mutation stale/fork/rollback/prefix` |
+| ND-35 | `replication-quorum degraded fixture provisional-blocked` |
+| ND-36 | `XG25-V-SCAN-ATT-001 mutation not-run/missing/extra/final-report topology` |
+| ND-37 | `key-copy transition fixture provisional-blocked` |
+| ND-38..ND-40 | `replication-quorum zero/same-domain/corrupt-expired-recovered fixtures provisional-blocked` |
+
+Per-ND expansion rule: ND range dibaca inclusive ascending; setiap single ND mewarisi binding range dan harus mempunyai mutation identifier `ND-xx` pada harness final. Karena replication quorum dan key-copy transition byte fixtures belum published, ND-35, ND-37, ND-38, ND-39, ND-40 saat ini tetap `provisional-blocked`.
+
 
 ### 5.3 Domain separation signature
 

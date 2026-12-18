@@ -447,6 +447,10 @@ Round-6 melanjutkan correction order review round-4: schema primitive/enum/order
 
 Round-7 menerbitkan candidate byte-exact vectors untuk owner attestation, scan attestation, historical prefix proof, dan multi-defect oracle di runbook §5.2D.11, dengan construction recipe exact. Statusnya candidate, bukan oracle final: independent verifier wajib recompute bytes/digests sesuai §5.2D.9. Kontradiksi failure-count dikoreksi menjadi 25 literal v1 plus 6 literal baru = 31 union. ND-01..ND-40 dipetakan ke fixture families; upstream-dependent replication/artifact fixtures yang belum ada tetap provisional-blocked/fail-closed. Ini menyiapkan independent re-review round-5, bukan READY-INTEGRATE.
 
+### 12.8 Round-8 root vector completion checkpoint
+
+Round-8 menerbitkan candidate unsigned+signed root-family byte vectors untuk catalog, transcript, artifact custody event, dan verification report, termasuk signature preimage recipe recomputable. Per-ND binding registry menambahkan vector IDs atau `provisional-blocked` exact. Namun replication quorum byte suite, key-copy transition byte vectors, mutation-byte packages owner/scan/lineage, dan full serialized checks/failureReasons baselines masih belum complete; semuanya fail-closed untuk independent re-review. Tidak ada implementation atau production GO.
+
 ## 13. Kesimpulan R1
 
 Paket ini memberi kontrak operational/machine-checkable yang cukup untuk direview owner dan dipakai sebagai dasar implementation lane XG-25. Ia sengaja konservatif: fingerprint external tetap root operational, catalog/transcript/ledger hanya evidence, artifact native contracts tidak digandakan, dan owner policy tidak diputuskan agent.

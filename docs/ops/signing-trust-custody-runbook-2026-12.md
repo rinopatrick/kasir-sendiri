@@ -1734,7 +1734,7 @@ FV-R4-03 input={"defects":["custody-chain-rollback","one-independent-copy"]}; ex
 FV-R4-04 input={"defects":["canonical-schema-invalid","domain-signature-unusable"]}; expectedPrimary=[XG25_SCHEMA_INVALID]; downstreamNotApplicable=cascade/schema-invalid
 ```
 
-Setiap vector harus disimpan implementation sebagai tiga bagian byte-exact: canonical input object bytes, SHA-256 input bytes, expected serialized `checks[]/failureReasons` canonical bytes. Karena final object shape baru saja distabilkan di section ini, tidak boleh ada vector digest hard-coded yang dihitung sebelum implementation fixture freeze; vector digest final diregenerasi pada implementation lane dari bytes tersebut dan diaudit independent. ND-01..ND-40 tetap matrix drill, dengan mapping ND-31/32 signature, ND-33 owner replay/attestation, ND-34 lineage/head, ND-35/38/39/40 replication, ND-36 scan, ND-37 key-copy; implementation tidak boleh menganggap prose row tanpa executable fixture sebagai pass.
+Setiap vector harus berisi canonical input object bytes, SHA-256 input bytes, mutation list, dan expected serialized output bytes. Candidate byte-exact vectors yang diterbitkan docs lane ada di §5.2D.11; implementation tidak boleh menjadikannya oracle final tanpa independent recompute identity sesuai §5.2D.9. ND-01..ND-40 tetap matrix drill, dengan mapping ND-31/32 signature, ND-33 owner replay/attestation, ND-34 lineage/head, ND-35/38/39/40 replication, ND-36 scan, ND-37 key-copy; implementation tidak boleh menganggap prose row tanpa executable fixture sebagai pass.
 
 #### 5.2D.9 XG25-R5 authority freeze, digest construction, dan vector recipe
 
@@ -1876,6 +1876,10 @@ Mutation list exact: inject `canonical-schema-invalid` lalu inject `domain-signa
 inputSha256=43284a491ec0ce62c83d78dd5d021c97f02fb3e083d03128e73244885849008b
 expectedOutputSha256=224d555dae4a01dffed0077c3a04cf43933e5922867217e3570cbbedf19b59cb
 ```
+
+#### 5.2D.12 ND executable coverage disposition
+
+ND-01..ND-40 tetap executable requirement, tetapi statusnya tidak pass-by-prose. Mapping fixture oracle: ND-01..05 fingerprint/trust/epoch; ND-06..10 catalog/witness/zero-active; ND-11..17 environment/domain/signature/artifact content; ND-18..22 custody/native/policy/destruction; ND-23..30 witness/policy/owner/schema/compromise; ND-31..32 memakai signature mutation branch pada candidate vector family; ND-33 owner replay/attestation memakai `XG25-V-OWNER-ATT-001` plus mutation digest/scope/time/lineage; ND-34 lineage stale/fork/prefix memakai `XG25-V-PREFIX-001` plus mutation chain head/range; ND-35/38/39/40 replication memakai quorum fixture yang masih harus diterbitkan sebelum conformance; ND-36 scan memakai `XG25-V-SCAN-ATT-001` plus missing/extra/not-run mutation; ND-37 key-copy lifecycle transition/nullability mutation. Multi-defect ordering memakai `XG25-V-FAILURE-001..004`. Upstream-dependent drills yang fixture artifact/CAS/backup belum tersedia adalah `provisional-blocked` dan fail-closed, bukan applicable-pass.
 
 
 ### 5.3 Domain separation signature

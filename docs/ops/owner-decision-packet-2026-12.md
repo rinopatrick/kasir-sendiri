@@ -1,213 +1,183 @@
-# Owner Decision Packet — Migrasi Produksi Exact-Money — 2026-12
+# Owner Decision Packet R4 — Migrasi Produksi Exact-Money — 2026-12
 
-> **STATUS KOREKSI R3/R5:** window migration produksi monolitik **superseded / dilarang**. Evidence scaling di `docs/reviews/migration-scaling-curve-2026-12.md` membuktikan chain EM-6..EM-10 current tidak memiliki completion finite pada skala produksi. Packet ini sudah direvisi untuk keputusan archive-cutoff + rehearsal; runbook/timeline monolitik yang dirujuk hanya evidence historis, bukan instruksi window. Program lanjutan dikuasai `docs/ops/pre-migration-program-r2-2026-12.md`.
-**Status: paket keputusan untuk owner. Bukan otorisasi otomatis.** Dokumen ini berisi enam keputusan yang hanya boleh diputuskan owner. Agent tidak boleh memilih atas nama owner.
+> **Status R4: canonical owner-gate packet; implementation freeze tetap tertutup; bukan owner approval; bukan klaim implementation-ready; bukan production GO.**
+>
+> Canonical gate index untuk program migration sekarang adalah **XG-01..XG-28** dari `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` §6. Worksheet isian owner yang sah untuk round R4 adalah `docs/reviews/owner-packet-r4-2026-12.md`. Dokumen ini menjelaskan index, sumber, pemetaan legacy, dan konsekuensi gate; **tidak mengisi jawaban owner**.
 
-Implementation baseline freeze: `762dc17` (lihat runbook final untuk hash lengkap). Semua angka di bawah diukur pada atau sebelum freeze ini.
+## 0. Authority dan aturan pakai
 
-## Kamus singkat
+Precedence yang dipakai packet ini:
 
-- **Implementation baseline freeze**: versi aplikasi yang menjadi patokan. Angka dan hasil uji di dokumen ini berlaku untuk versi itu.
-- **HEAD**: versi aplikasi yang sedang dibahas.
-- **Evidence**: bukti digital bahwa suatu langkah benar-benar terjadi.
-- **Host**: mesin/komputer tempat aplikasi dan database berjalan.
-- **Signing key**: kunci rahasia untuk menandatangani bukti digital.
-- **Custody**: siapa yang memegang dan menjaga benda penting, misalnya USB atau kunci.
-- **Tamper-evident**: perubahan dapat terlihat. Ini tidak sama dengan mustahil diubah.
-- **Tamper-proof**: mustahil diubah. Sistem satu host tidak bisa memberi janji ini.
-- **Residual risk**: sisa risiko yang masih ada setelah pengamanan dilakukan.
-- **Window**: jadwal khusus saat toko berhenti menerima transaksi untuk migrasi.
-- **Drill**: latihan nyata untuk membuktikan alat dan prosedur bekerja.
-- **Smoke test**: pemeriksaan cepat setelah perubahan untuk memastikan bagian utama masih hidup.
-- **CLI**: perintah yang diketik operator teknis di terminal. Owner tidak harus menjalankannya.
-- **Fail-closed**: bila ragu atau tidak cocok, sistem menolak demi keamanan.
-- **Same-origin JS**: program JavaScript berbahaya yang berjalan dari asal aplikasi yang sama di browser.
-- **`localStorage`**: tempat penyimpanan lokal browser. Draft kasir memakai tempat ini.
-- **Scheduler/daemon**: program yang menjalankan pekerjaan otomatis berulang. Pada HEAD belum ada untuk backup.
-- **Prune**: menghapus backup lama sesuai aturan retensi.
-- **Revalidation**: memeriksa ulang backup sebelum dihapus.
-- **Archive-cutoff**: memindahkan hanya data baru dan data yang masih terbuka ke sistem baru. Data lama disimpan sebagai arsip yang masih bisa dibaca.
-- **Federated reporting**: laporan menggabungkan data baru dan arsip lama, lalu memberi tahu dari mana tiap bagian berasal.
+1. Owner decision tertulis dan program R2 berada di atas semua dokumen desain.
+2. `docs/reviews/ws03-cross-design-reconciliation-2026-12.md` adalah cross-design authority untuk vocabulary, artifact boundary, sequencing, dan canonical gate routing XG-01..XG-28.
+3. Detail internal workstream mengikuti dokumen desain authoritative masing-masing selama tidak bertentangan dengan reconciliation contract.
+4. Lane prompt adalah dispatch instruction, bukan semantic authority kedua.
+5. Tidak ada bagian packet ini yang membuka freeze, memilih opsi owner, atau memberi production GO.
 
-Nama tombol, path, command, pesan error, dan nilai teknis ditulis exact agar sama dengan aplikasi atau dokumen teknis. Gunakan kamus ini untuk artinya; jangan mengganti tulisan exact itu saat mengisi formulir.
+Aturan pengisian:
 
-## Referensi runbook yang wajib dipakai
+- Owner hanya mengisi worksheet R4. Agent tidak boleh mengisi, memilih default, atau “mewakili” owner.
+- Tulisan **Rekomendasi desain** adalah rekomendasi teknis/desain non-binding. Tulisan **Keputusan owner** hanya sah setelah owner menulis/menandatangani pilihan di worksheet.
+- Gate berkelas `IMPL-GATE` atau `PROD-GATE` bukan kebebasan implementer. Ia tetap dicatat di worksheet agar owner dapat meratifikasi/menolak evidence yang disajikan.
+- Semua jawaban owner harus punya `decision reference`, tanggal, pilihan exact, evidence/artifact refs bila diminta, paraf/tanda tangan owner, dan witness bila gate memintanya.
+- Bila evidence belum ada, owner tidak boleh mengisi seolah evidence ada. Isi `BELUM ADA EVIDENCE` atau tunggu; jangan menganggap gate hijau.
 
-- Runbook produksi monolitik historis (superseded/pending-r2): `docs/ops/exact-money-production-migration-runbook.md`.
-- Timeline menit-demi-menit: `docs/ops/migration-window-minute-by-minute.md`.
-- Bukti scaling baru: `docs/reviews/migration-scaling-curve-2026-12.md`; artefak mentah ada di `ops/migration-scaling-curve-2026-12/`.
-- Desain archive-cutoff: `docs/ops/archive-cutoff-migration-design-2026-12.md`.
-- Verdict akhir lintas gate: `docs/ops/production-readiness-final-report-2026-12.md`.
-- Constraint EM-9 short-root Windows: ops/scratch root harus pendek dan tidak deeply nested; bentuk rekomendasi `D:\KasirOps\exact-money\$env:COMPUTERNAME` atau `C:\KasirOps\exact-money\$env:COMPUTERNAME`; operator wajib membaca output `continuity snapshot path probe length=...` sebelum window. Target probe harus **di bawah 240 chars**; bila `>=240`, STOP sebelum evidence pertama dan pindahkan root (`docs/reviews/migration-runbook-dryrun-r3-2026-12.md:28`, `docs/reviews/migration-runbook-dryrun-r3-2026-12.md:29`). Constraint ini menutup blocker path-length EM-9 hanya bila short-root dan preflight benar-benar dipakai; production tetap NO-GO bila probe `>=240` atau gate owner/fisik lain belum PASS (`docs/reviews/migration-runbook-dryrun-r3-2026-12.md:133`, `docs/reviews/migration-runbook-dryrun-r3-2026-12.md:135`).
+## 1. Ringkasan bahasa sederhana untuk owner
 
----
+Rencana migration monolitik lama tidak dapat dipakai. Pada skala fixture yang jauh lebih kecil dari produksi, chain lama gagal deterministic; produksi toko sekitar 2,9 juta sales. Program R2 mengganti jalur menjadi:
 
-## D1 — Trust boundary single-host: TERIMA residual risk atau INVESTASI external anchoring?
+1. perbaiki blocker cost `WS-01` dan streaming `WS-02/EM6`;
+2. bangun archive-cutoff copy-forward `WS-03b/c/d` dan reporting bridge `WS-03e`;
+3. buktikan semuanya pada rehearsal memakai copy produksi nyata `WS-04`;
+4. regenerasi runbook final `WS-05`;
+5. baru owner memutuskan GO atau NO-GO pada XG-28.
 
-### Masalahnya dalam bahasa sederhana
+Archive-cutoff berarti data lama disegel sebagai arsip read-only, sedangkan data operasional yang masih dibutuhkan dipindah exact. Laporan yang melewati cutoff harus memakai federated reporting atau fail-closed. Empat belas hari hanya titik awal desain hot window, bukan tanggal produksi dan bukan bukti safety.
 
-Database dan seluruh evidence chain (audit anchor, semantic snapshot, operator evidence) berada di satu host yang sama. Sistem sudah dibuat **tamper-evident**: bila bukti diubah, perubahan itu dapat terlihat.
+## 2. Canonical gate index XG-01..XG-28
 
-Namun ada batas penting. Bila penyerang menguasai **host dan custody signing key** sekaligus, penyerang dapat membuat evidence palsu yang tampak konsisten. Tidak ada perbaikan software yang menghilangkan batas ini. Evidence di satu host tidak bisa **tamper-proof**; ia hanya bisa **tamper-evident**.
+`Blocking stage` adalah stage paling awal yang terhenti bila gate belum terselesaikan. Beberapa gate juga diverifikasi ulang pada stage berikutnya.
 
-Serangan round-13/14/15 (clone-replay, trigger-drop forgery, cross-user collusion, policy lineage bypass) semuanya CLOSED di HEAD frozen. Itu menutup serangan yang diuji, tetapi tidak mengubah batas satu host di atas.
+| ID | Kelas | Keputusan/gate canonical | Blocking stage | Sumber authoritative |
+|---|---|---|---|---|
+| XG-01 | OWNER | Pembukaan freeze implementation dan sequencing tertulis untuk setiap lane WS-01/WS-02/WS-03b/c/WS-03d/WS-03e. | dispatch | lane prompts 18/19/20/21; program R2 |
+| XG-02 | OWNER | WS-01 approval: unified exact moving-average cost, freeze dibuka sempit, rehearsal/runbook exact-money diulang. | dispatch | WS-01 §2/§3 |
+| XG-03 | IMPL-GATE | WS-01 streaming/count/hash/accessor contract selesai/terratifikasi sebelum coding WS-02. | implementation | EM6 R3-08; WS-01 §12.1 amended |
+| XG-04 | OWNER | Ratifikasi EM6 R3: initial scan-validation checksum, persistent fence/writer-stop boundary, sidecar/trust chain, WS-01 coupling; dispatch WS-02. | dispatch | EM6 amendments G-R3-A/B |
+| XG-05 | OP-EVIDENCE | Writer-stop/deployment-controller evidence untuk preflight, resume/crash gap, pre-final. | implementation | EM6 R3-04/G-R3-C |
+| XG-06 | OWNER+OP-EVIDENCE | EM6 workspace/archive/sidecar retention, evidence package contents, relocation chain-of-custody, cleanup policy. | implementation | EM6 G-R3-D/R3-09 |
+| XG-07 | PROD-GATE+OWNER | Numeric thresholds final write-lock/WAL/checkpoint/rollback/window slack setelah measurement 100k–1M dan production-copy rehearsal. | cutover | EM6 G-R3-E |
+| XG-08 | OWNER | ODG-COST inventory cost semantics: company-wide authority + location decomposition vs per-location authority. | implementation | boundary ODG-COST; baseline design |
+| XG-09 | OWNER | ODG-RET returnable-sale strategy: federated resolver/capsule/max-age/full-copy threshold. | implementation | boundary ODG-RET; copy-forward owner decision 7 |
+| XG-10 | OWNER | ODG-OPN active opname straddling cutoff. | implementation | boundary ODG-OPN; copy-forward owner decision 8 |
+| XG-11 | OWNER | ODG-CASH cash session atomicity/stale open sessions. | implementation | boundary ODG-CASH; copy-forward owner decision 9 |
+| XG-12 | OWNER | ODG-FRD fraud scan coverage vs quarantined tail vs federated equivalence. | implementation | boundary ODG-FRD; copy-forward owner decision 10 |
+| XG-13 | OWNER | ODG-CLR clearing unresolved tail policy. | implementation | boundary ODG-CLR |
+| XG-14 | OWNER | Auth sessions/pairing codes copy disposition. | implementation | copy-forward owner decision 1 |
+| XG-15 | OWNER | Backup key epochs/config reuse vs rotation post-cutover. | implementation | copy-forward owner decision 2 |
+| XG-16 | OWNER+OP-EVIDENCE | Approved artifact root/path ceiling/filesystem behavior untuk evidence/copy packages. | implementation | copy-forward owner decision 3 |
+| XG-17 | OWNER+OP-EVIDENCE | Retention/encryption/destruction policy untuk production copies/evidence; artifact family tetap dicatat terpisah walau satu policy global dipilih. | implementation | copy-forward owner decision 4; EM6 G-R3-D |
+| XG-18 | OWNER | Freeze/closeout time budget plus closure-inflation GO/RENEGOTIATE/FALLBACK/NO-GO thresholds berdasarkan rehearsal. | rehearsal | copy-forward owner decisions 5+11 |
+| XG-19 | OWNER+IMPL-GATE | Runtime ownership/remediation untuk global idempotency registry, rowid/highwater allocator, first-write no-reuse proof. | implementation | copy-forward owner decision 6; federated OG-FB-02/06 |
+| XG-20 | OWNER | Future/postdated/malformed business-date entity policy dan archive-object attachment access strategy. | implementation | copy-forward owner decision 12; federated consumption semantics |
+| XG-21 | OWNER | Ratifikasi federated OD-1..OD-6/R3: historical as-of scope, timezone, export authority, ownership physical/lineage, quarantine conservative, CAS/restore posture, knowledge/application-order semantics, `E0` equality. | implementation | federated OG-FB-01 |
+| XG-22 | OWNER+IMPL-GATE | Authorization exact DB mutation/lineage migration: `federation_mutation_ledger`, `federation_lineage`, `federation_audit_chain`, ordinal allocator, write-path coverage. | implementation | federated OG-FB-06 |
+| XG-23 | OWNER+OP-EVIDENCE | CAS/backup operational acceptance: replication quorum, degraded policy, verification interval, owner-chosen restore window, drill evidence. | rehearsal | federated OG-FB-07 |
+| XG-24 | OWNER | Product/UI provenance labels/copy acceptance bila UI masuk scope. | GO | federated OG-FB-08 |
+| XG-25 | OP-EVIDENCE | Signing key custody, trusted fingerprint external, witness transcript, key epoch monotonicity/rotation/compromise evidence. | cutover | boundary trust bundle ABR2-09 |
+| XG-26 | IMPL-GATE | Artifact upstream implementation-complete: boundary candidate, baseline/oracle, copy partition/lineage/ordinal, projection contract, EM6 streaming compatibility. Fixture boleh dulu; production artifact sesuai sequencing cross-design. | implementation | lane prompts 19/20/21; matrix §3 |
+| XG-27 | PROD-GATE | WS-04 rehearsal production-copy lengkap: scale/memory/disk/crash/final-lock/bridge/EM6/chain evidence. | rehearsal | program R2; semua lane acceptance |
+| XG-28 | PROD-GATE+OWNER | Production migration/cutover GO. Hanya owner/program decision setelah XG-01..XG-27 relevan terpenuhi. Tidak ada lane yang boleh mengklaim GO. | GO | program R2; EM6 G-R3-F |
 
-### Pengaman yang sudah ada
+## 3. Pemetaan legacy D2a–D2d
 
-Anchor produksi di-sign Ed25519 dan diverifikasi terhadap fingerprint key milik owner. Selama private key tidak dikuasai attacker host, forgery ditolak. Ini terbukti exit 1 di adversarial round-14.
+Legacy D2a–D2d tidak lagi menjadi index terpisah. Jangan menandatangani worksheet lama sebagai keputusan migration final.
 
-### Pilihan owner
-
-| Opsi | Arti sederhana | Biaya/risiko |
+| Legacy | Canonical R4 mapping | Catatan exact |
 |---|---|---|
-| **A — Terima residual risk** | Key owner disimpan offline pada USB terpisah, bukan di host. Akses fisik ke host dibatasi. Window migration dijalankan dengan dual-control. | Rp0. Sisa risiko: bila host dan key sama-sama dikuasai penyerang, evidence tidak bisa dipercaya. |
-| **B — External custody anchoring** | Anchor hash dikirim ke sistem eksternal, misalnya host kedua, layanan timestamping, atau print fisik berkala. Dengan begitu, mengubah host saja tidak cukup. | Ada biaya pembangunan dan operasional baru. Untuk toko tunggal kemungkinan terlalu rumit untuk kebutuhannya. |
+| D2a — panjang cutoff | **XG-18**, dievaluasi lagi pada **XG-27** dan final **XG-28** | 14 hari kalender tetap titik awal desain hot seed; 30 hari hanya ceiling alternatif yang boleh diukur. State/lineage closure tanpa batas umur tetap wajib. Tidak ada tanggal produksi sebelum rehearsal PASS. |
+| D2b — laporan lintas arsip | **XG-21** untuk semantics federated; **XG-24** hanya untuk UI/copy label bila UI masuk scope | Program merekomendasikan federated reporting wajib. Bila bridge belum siap, crossing report harus fail-closed; archive-cutoff tidak boleh menghasilkan laporan yang diam-diam kurang. |
+| D2c — izin unfreeze blocker | **XG-01** untuk pembukaan freeze per lane; **XG-02/XG-03** untuk WS-01; **XG-04** untuk WS-02 | Izin harus sempit per lane. Worksheet lama yang hanya menyebut WS-01/WS-02 tidak cukup untuk WS-03b/c/d/e. Tidak ada implementation sebelum written unfreeze exact. |
+| D2d — target kalender | **XG-18** untuk budget/threshold; **XG-27** untuk rehearsal proof; **XG-28** untuk final GO/cutover | Target kalender tidak boleh diisi sebelum evidence rehearsal. XG-28 tetap keputusan final terpisah. |
 
-**Rekomendasi agent (non-binding):** Opsi A proporsional untuk toko tunggal Bengkulu, **dengan syarat** key custody benar-benar offline. Opsi B layak dipertimbangkan ulang hanya jika multi-cabang atau nilai inventory naik signifikan.
+Legacy D1/D3/D6 terpetakan sebagai berikut: trust boundary dan signing custody masuk **XG-25**; copy/evidence retention, USB/backup posture, dan drill fisik masuk **XG-17/XG-23/XG-27** sepanjang terkait migration evidence. Legacy D4 WhatsApp dan D5 POS draft bukan gate migration XG; keduanya tidak diratifikasi oleh worksheet R4 dan bila masih perlu keputusan produk harus memakai packet terpisah.
 
-## D2 — Jalur migrasi: archive-cutoff + rehearsal, bukan window monolitik
+## 4. Copy-forward owner decisions 1–12 yang diteruskan
 
-### Bukti baru yang mengubah keputusan
+Daftar ini berasal dari `docs/ops/copy-forward-engine-design-2026-12.md` §19. Nomor lama dipertahankan hanya untuk traceability; canonical ID adalah XG.
 
-Ini bukan lagi pertanyaan “berani ambil risiko atau rehearsal dulu”. Bukti scaling baru menunjukkan window monolitik **tidak bisa selesai** pada skala toko:
+| Copy-forward # | Pertanyaan lama | Canonical XG |
+|---:|---|---|
+| 1 | Apakah active auth sessions tetap tidak copy (default desain: tidak copy/force re-auth). | XG-14 |
+| 2 | Apakah backup key epochs/config reuse atau rotate total pasca-cutover. | XG-15 |
+| 3 | Root artifact production dan path panjang yang owner-approved. | XG-16 |
+| 4 | Retention/encryption/destruction policy untuk copy produksi. | XG-17 |
+| 5 | Budget freeze/closeout dan margin waktu berdasarkan rehearsal aktual. | XG-18 |
+| 6 | Remediation runtime untuk global idempotency registry dan rowid/highwater allocator bila existing runtime service tidak cukup. | XG-19 |
+| 7 | Returnable-sale strategy: federated operational resolver, signed evidence capsule, copy closure dengan threshold, atau max-return-age policy. | XG-09 |
+| 8 | Active-opname precondition: close/cancel, per-session baseline, atau delta copy. | XG-10 |
+| 9 | Stale/open cash session disposition dan apakah per-session signed baseline pernah diizinkan. | XG-11 |
+| 10 | Final fraud scan coverage versus unscanned-archive-tail quarantine acceptance. | XG-12 |
+| 11 | Closure-inflation GO/RENEGOTIATE/FALLBACK/NO-GO thresholds dan freeze-time budget. | XG-18 |
+| 12 | Future/postdated business-date entity policy dan archive-object attachment access strategy. | XG-20 |
 
-- Produksi nyata sekitar **2,9 juta sales** dari 10 tahun data digital, atau sekitar 800–4.000 transaksi per hari.
-- Pada fixture **100k** dan **250k sales**, langkah EM6 selalu gagal dengan `RangeError: Invalid string length`.
-- Pada fixture **500k sales**, EM6 mematikan proses dengan heap out-of-memory / exit `134`.
-- Produksi 2,9 juta sales jauh lebih besar daripada titik gagal itu. Jadi chain monolitik saat ini **tidak punya waktu selesai yang finite**. Ia berhenti karena error, bukan hanya berjalan lambat.
-- Bahkan jika EM6 nanti diperbaiki, bukti paling ringan saja membutuhkan sekitar **81–84 menit** pada 2,9 juta sales. Budget efektif window lama hanya **58 menit**. Ini masih belum termasuk EM6–EM10, backup akhir, drill, dan pemeriksaan manusia.
+Catatan dedupe cross-design: copy-forward 5 dan 11 digabung menjadi XG-18 karena keduanya satu tradeoff freeze time, copy volume, dan closure inflation. Copy-forward 7–10 adalah restatement downstream dari boundary ODG-RET/OPN/CASH/FRD, bukan keputusan terpisah.
 
-Bukti lengkap: `docs/reviews/migration-scaling-curve-2026-12.md`. Artefak mentah: `ops/migration-scaling-curve-2026-12/`. Kesimpulan desain: `docs/ops/archive-cutoff-migration-design-2026-12.md`.
+## 5. EM6 G-R3-A..F yang diteruskan
 
-### Artinya untuk owner
-
-Tanda tangan owner tidak dapat membuat proses yang crash menjadi selesai. Karena itu opsi lama “terima risiko tanpa rehearsal” **dihapus**. Satu-satunya jalur yang masih masuk akal adalah:
-
-1. memakai desain **archive-cutoff copy-forward**,
-2. memperbaiki dua blocker teknis dengan izin unfreeze tertulis,
-3. menjalankan rehearsal pada ukuran cutoff dan hardware yang mewakili toko,
-4. baru memilih tanggal window produksi.
-
-Dalam bahasa sederhana: jangan memindahkan seluruh 10 tahun data dalam satu malam. Pindahkan data yang masih dipakai untuk kerja harian. Segel data lama sebagai arsip yang tetap bisa dibuka untuk laporan.
-
-### Keputusan owner yang harus ditulis
-
-Owner harus menulis jawaban untuk empat hal ini. Agent tidak boleh memilih sendiri.
-
-| Keputusan | Pilihan dan artinya |
-|---|---|
-| **D2a — panjang cutoff** | Rekomendasi analisis terbaru: **14 hari kalender** sebagai cutoff awal, plus state/reference closure penuh. **30 hari** hanya ceiling alternatif maksimum bila measurement produksi dan rehearsal pasca-EM6 membuktikan aman. Pilihan lama **6/13/24 bulan deprecated**: 13 bulan saja sudah sekitar 313–316 ribu sale documents pada rata-rata disclosed, di atas titik kegagalan EM6 yang terukur. Owner diminta menyetujui/menolak rekomendasi 14 hari dan gate measurement-nya, bukan memilih paket bulanan lama. |
-| **D2b — laporan lintas arsip** | Owner harus menerima atau menolak **federated reporting**. Artinya laporan yang melewati tanggal cutoff menggabungkan data baru dan arsip lama, dengan label sumber data. Jika bridge ini belum siap, laporan lintas cutoff harus menolak dengan aman, bukan memberi angka yang kurang. Jika owner tidak menerima model ini, archive-cutoff tidak boleh dipakai. |
-| **D2c — izin unfreeze untuk dua blocker** | Owner harus memberi izin tertulis untuk membuka freeze hanya pada dua pekerjaan: **(1)** EM6 streaming/chunked report persistence supaya tidak membuat satu string raksasa, dan **(2)** perbaikan lane-11 self-poisoning pada exact inventory cost evidence. Tanpa izin ini, jalur migrasi tetap NO-GO. |
-| **D2d — target kalender** | Owner memilih musim target setelah rehearsal. Hindari musim anak sekolah karena toko sibuk. Pertimbangkan sesudah Lebaran atau periode lain yang benar-benar sepi. Tanggal exact jangan dipilih sebelum rehearsal archive-cutoff PASS. |
-
-### Rekomendasi agent
-
-Pilih **14 hari kalender** sebagai titik awal desain, bukan sebagai jaminan bahwa migration sudah GO. Alasannya: volume jauh lebih kecil, sedangkan kebutuhan laporan bulanan/tahunan tetap wajib dilayani federated archive bridge. 13 bulan tetap penting sebagai requirement reporting/perbandingan tahunan, bukan sebagai volume yang harus berada di hot operational DB.
-
-### Bukti yang wajib ada sebelum window disetujui
-
-- perbaikan EM6 streaming PASS pada skala besar;
-- perbaikan lane-11 self-poisoning PASS;
-- rehearsal archive-cutoff PASS pada volume cutoff dan hardware kelas produksi;
-- laporan lintas arsip PASS atau fail-closed sesuai desain;
-- runbook final direvisi untuk archive-cutoff;
-- `npm run verify` PASS pada HEAD yang akan dipakai.
-
-**Keputusan owner:** isi tertulis D2a, D2b, D2c, dan D2d, lalu tentukan operator dan approver. Jangan memakai runbook monolitik lama sebagai dasar window produksi.
-
-## D3 — Signing key custody operations
-
-Key Ed25519 owner adalah satu-satunya penjaga boundary D1. Owner harus memutuskan cara menjaganya:
-
-- Di mana private key disimpan: USB offline, print paper backup, atau cara lain yang sah.
-- Siapa yang boleh memegangnya: owner saja atau dual-control dengan orang kedua.
-- Kapan key dirotasi.
-- Bagaimana fingerprint baru didistribusikan setelah rotasi.
-- Apa yang dilakukan bila key hilang atau dicuri.
-
-Bila key hilang/dicuri, evidence lama masih verifiable. Tetapi anchor baru tidak bisa di-sign sampai rotasi dilakukan.
-
-Tanpa keputusan ini, gate owner di runbook section 10 tidak bisa PASS.
-
-## D4 — WhatsApp reminder customer: wa.me manual vs Meta Business API
-
-### Yang sudah terbangun
-
-Di layar Piutang ada alur tautan langsung `wa.me`. Saat staf klik, WhatsApp terbuka dengan pesan reminder yang sudah terformat:
-
-- nomor ternormalisasi ke format +62,
-- template pesan sopan,
-- amount exact,
-- due date exact.
-
-Cara ini tanpa biaya, tidak butuh API, dan bekerja di perangkat apapun. Pesan juga bisa disalin manual.
-
-### Kekurangannya
-
-Ini masih klik manual. Owner/staff tetap menekan kirim satu per satu. Audit reminder-delivery menemukan belum ada pengiriman otomatis ke pelanggan.
-
-### Pilihan owner
-
-| Opsi | Arti sederhana | Biaya |
+| EM6 gate | Isi exact | Canonical XG |
 |---|---|---|
-| **A — wa.me manual (cara saat ini)** | Staff klik per pelanggan. Pencegahan kirim ganda harian dilakukan lewat catatan tindak lanjut. | Rp0. Cocok untuk volume piutang puluhan per hari. |
-| **B — Meta WhatsApp Business API** | Pesan dapat terkirim otomatis terjadwal. Template harus disetujui Meta. Pelanggan perlu memberi izin untuk dihubungi. | Berbayar per percakapan, setup berhari-hari, dan ada pemeliharaan kepatuhan. |
+| G-R3-A | Implementation dispatch WS-02: Patrick harus tertulis meratifikasi amendemen R3, khususnya initial scan-validation checksum semantics, persistent fence + operational writer-stop boundary, archive sidecar/trust-chain layout, dan keputusan WS-01 streaming/count/hash/accessor. | XG-04 |
+| G-R3-B | WS-01 streaming/count/hash/accessor contract harus selesai atau minimal terratifikasi sebagai contract amendment sebelum coding WS-02. `ReadonlyMap` total tidak boleh menjadi production interface. | XG-03 |
+| G-R3-C | Owner/operator harus menyetujui prosedur writer-stop dan evidence inventory/deployment-controller yang dipakai untuk crash gap. Fence tidak membuktikan negative fact terhadap writer noncompliant. | XG-05 |
+| G-R3-D | Owner/operator harus meratifikasi retention workspace/archive, sidecars evidence package, relocation chain-of-custody, dan kapan cleanup manual boleh terjadi. | XG-06, dengan dedupe copy/evidence policy di XG-17 |
+| G-R3-E | Owner harus menilai measurement 100k/250k/500k/1M plus production-copy rehearsal dan menetapkan/menerima numeric final write-lock, rollback, WAL, checkpoint, dan window slack threshold sebelum cutover. | XG-07 |
+| G-R3-F | Production migration chain belum GO walau WS-02 implementation hijau; production GO menunggu EM7+ production-scale dan seluruh gate program diputuskan Patrick. | XG-28 |
 
-**Rekomendasi agent:** mulai dengan A. Evaluasi B hanya jika volume reminder harian melebihi kapasitas klik manual yang wajar.
+Keputusan tambahan yang harus terlihat dalam isian XG-04/XG-06/XG-07:
 
-## D5 — POS draft residual risk acceptance
+- **Renewal semantics:** `preconditionEvidenceHash` pada report v1 adalah initial scan-validation hash; renewal hanya legal bila data binding byte-equal dan row payload/archive digest tidak berubah; manifest/DB metadata menyimpan initial dan current precondition/execution binding hash.
+- **Relocation:** relocation post-commit adalah packaging operation eksternal. Chain-of-custody berada pada versioned `relocation-events.jsonl`; event bukan trust anchor dan tidak dapat mengesahkan content mismatch.
+- **Memory:** heap JavaScript harus bounded; disk boleh linear. Measurement harus membuktikan memory posture, bukan hanya test pass. Baseline desain EM6 memakai `--max-old-space-size=512`, peak heap di bawah 80% budget, dan RSS ceiling desain 1 GiB untuk scan/archive/verifier-only serta 2 GiB untuk process final transaction kecuali owner meratifikasi amendment numerik.
+- **WS-01 sequencing:** WS-01 implementation serial dan amendment streaming/count/hash/accessor harus selesai/terratifikasi sebelum coding WS-02; rehearsal lama invalid setelah migration semantics berubah.
 
-### Yang sudah diperbaiki
+## 6. Federated OG-FB-01..08 yang diteruskan
 
-Mitigasi yang sudah masuk (OPEN-5 CLOSED):
+| Federated gate | Isi exact | Canonical XG |
+|---|---|---|
+| OG-FB-01 | Ratifikasi owner OD-1..OD-6/R3: historical as-of inventory/piutang in-scope final; timezone `Asia/Jakarta`; export canonical generation-directory+registry; backdate/postdate ownership physical/lineage; quarantine fail-universe conservative; projection CAS dua copy + restore/rebuild drill; retrospective economic state as known at query snapshot; application order physical/versioned; `E0:=T0econUtc`. | XG-21 |
+| OG-FB-02 | Signed `copyforward-movement-ordinal-manifest.v1` dan runtime allocator proof: first ordinal `N+1`, no reuse/gap/collision. | XG-19 |
+| OG-FB-03 | Logical lineage companion output upstream, one-to-one dengan row partition manifest. | XG-26 |
+| OG-FB-04 | Baseline artifact typed confirmation pada `E0/T0econUtc`. | XG-26 |
+| OG-FB-05 | Upstream operational closure decisions tetap milik boundary/copy-forward, bukan bridge. | XG-08..XG-13 |
+| OG-FB-06 | Authorization exact DB mutation/lineage migration: `federation_mutation_ledger`, `federation_lineage`, `federation_audit_chain`, ordinal allocator, write-path coverage. | XG-22 |
+| OG-FB-07 | CAS/backup operational acceptance: replication quorum dua copy, degraded policy, verification interval, owner-chosen `restoreWindowMinutes`, drill evidence. | XG-23 |
+| OG-FB-08 | Final UI/copy acceptance untuk provenance labels. Blocks UI release only; tidak menahan backend/oracle implementation. | XG-24 |
 
-- draft v2 envelope integrity-tagged scope-bound (draft diberi tanda keutuhan dan dibatasi scope),
-- payload diminimalkan (`unitPriceMinor` tidak lagi disimpan),
-- auto-clear saat logout/abandon (draft dibersihkan otomatis),
-- foreign-modified draft ditolak fail-closed.
+## 7. Boundary ODG-COST/RET/OPN/CASH/FRD/CLR yang diteruskan
 
-### Sisa risiko yang tidak bisa dihilangkan
+Enam boundary gate ini wajib mempunyai decision reference, decision digest, chosen option, artifact refs, dan witness transcript sebelum production boundary manifest signed.
 
-Dokumentasi jujur ada di `docs/decisions/0023-pos-cart-draft-recovery-scoping.md`.
+| Boundary gate | Canonical XG | Inti pilihan |
+|---|---|---|
+| ODG-COST-01 | XG-08 | Company-wide cost authority + per-location decomposition, atau per-location cost authority sebagai semantic migration eksplisit. |
+| ODG-RET-01 | XG-09 | Federated operational resolver, signed returnable capsule, owner max return age, atau full returnable copy. |
+| ODG-OPN-01 | XG-10 | Close/cancel/reconcile active opname, signed per-session baseline pada `H0`, delta copy, atau quarantine/no-go. |
+| ODG-CASH-01 | XG-11 | Close/reconcile stale/open sessions, copy full atomic group, session-grain signed baseline, atau quarantine/no-go. |
+| ODG-FRD-01 | XG-12 | Final complete scan-to-`H`, archive tail unscanned quarantined, atau federated post-cutover scan equivalence. |
+| ODG-CLR-01 | XG-13 | Settle/reconcile tail, signed unresolved-lot baseline FIFO, copy supplemental settlement rows, atau owner exception/quarantine. |
 
-Dalam bahasa sederhana: bila ada same-origin JS berbahaya di browser yang sama, ia tetap bisa membaca `localStorage`. Enkripsi client-side saja tidak menyelesaikan masalah itu tanpa key management eksternal.
+## 8. Urutan non-circular yang tidak boleh dilompati
 
-Yang sudah berkurang:
+Ringkasan dari cross-design authority:
 
-- pengintipan biasa,
-- perubahan atau pemulihan draft oleh pihak yang tidak sah,
-- data tertinggal setelah logout.
+1. WS-01 implementation + streaming/count/hash/accessor amendment selesai/terratifikasi.
+2. WS-02/EM6 implementation streaming dimulai hanya setelah precondition WS-01 itu. Secara paralel hanya bila owner membuka scope, WS-03b/c/d/e boleh membangun contract/oracle/fixture implementation.
+3. WS-03b/c membangun canonicalization/timezone/schema/registry/baseline/oracle/ordering-proof machinery.
+4. WS-03d membangun copy planner/executor/verifier/finalization/artifacts terhadap fixtures.
+5. WS-03e membangun projection/router/report/export/audit/performance terhadap synthetic artifact chain.
+6. WS-04 rehearsal production-copy membuktikan freeze, baseline/oracle, boundary payload, copy-forward, EM6/EM7 chain, bridge readiness, scale/memory/disk/final-lock/report performance.
+7. Owner menilai rehearsal evidence dan mengisi/menolak domain/numeric/production gates.
+8. Production freeze/cutover hanya setelah owner/program gates.
+9. Production migration GO tetap keputusan owner/program pada XG-28; tidak ada lane yang mengklaim GO sendiri.
 
-**Keputusan owner:** terima sisa risiko ini secara tertulis (rekomendasi agent: proporsional untuk POS lokal) atau tolak fitur draft-recovery sama sekali.
+Fixture/contract oracle boleh dibangun sebelum upstream artifact nyata hanya bila owner freeze lane terkait dibuka. Output fixture bukan production artifact, bukan production seal, dan tidak boleh dipakai untuk production signing.
 
-## D6 — USB backup rotation + hardware/power drill fisik
+## 9. Cara membaca worksheet R4
 
-Bagian sistem yang mengatur retensi backup sudah masuk untuk memeriksa ulang backup sebelum penghapusan saat command retention dijalankan (OPEN-4 CLOSED). Tetapi pembuatan/penjadwalan backup **belum otomatis**. Tidak ada scheduler/daemon backup pada HEAD.
+Worksheet `docs/reviews/owner-packet-r4-2026-12.md` memakai format tetap per gate:
 
-Validasi power-loss software crash-shaped sudah PASS dengan deviasi terdokumentasi, tetapi itu **bukan** bukti kesiapan UPS, listrik, atau hardware POS nyata (`docs/reviews/power-loss-validation-2026-12.md:11`). Dua deviasi harus masuk keputusan owner:
+- konteks bahasa sederhana;
+- opsi jawaban;
+- consequence exact per opsi dan consequence bila tidak dijawab;
+- evidence required;
+- rekomendasi desain bila ada;
+- blocking stage;
+- isian owner kosong;
+- checkbox ratification kosong.
 
-1. **Orphan plaintext backup.** Kill nyata saat plaintext snapshot sedang membesar meninggalkan file `.sqlite` sebesar **136.114.176 byte** di backup root disposable tanpa inventory/catalog/custody context (`docs/reviews/power-loss-validation-2026-12.md:172`, `docs/reviews/power-loss-validation-2026-12.md:180`, `docs/reviews/power-loss-validation-2026-12.md:210`). Masalah utamanya bukan corruption database, melainkan artifact orphan/unreferenced dan belum adanya prosedur cleanup/reconciliation pasca-interruption (`docs/reviews/power-loss-validation-2026-12.md:212`). Runbook backup belum memberi prosedur owner/operator untuk rekonsiliasi ini; rekomendasinya adalah prosedur owner-approved sebelum production (`docs/reviews/power-loss-validation-2026-12.md:252`, `docs/reviews/power-loss-validation-2026-12.md:259`).
-2. **Late-stage kill window belum terbukti.** Percobaan membunuh proses tepat setelah `.sig` muncul kalah cepat dengan implementasi; jendela post-signature/catalog tetap tidak terbukti oleh lane ini (`docs/reviews/power-loss-validation-2026-12.md:20`). Review penutup juga menyatakan lane tidak membuktikan crash window tersebut (`docs/reviews/power-loss-validation-2026-12.md:296`).
+Owner dapat menjawab tanpa membaca semua dokumen desain. Bila owner ingin memeriksa sumber, packet ini memberi referensi authoritative. Bila worksheet dan desain tampak bertentangan, STOP dan minta amendment; jangan memilih interpretasi sendiri.
 
-Artinya, sebagian pekerjaan masih fisik/manual dan sekarang harus lebih eksplisit:
+## 10. Status akhir packet
 
-- Rotasi USB offsite: tentukan jadwal, jumlah copy, dan siapa yang membawa.
-- Hardware drill: verifikasi restore di mesin cadangan. Script drill owner sudah divalidasi melalui lane merge historis `x/validate-owner-drills`; nama itu bukan command owner atau packaged script yang dapat dijalankan.
-- Power drill: tetap wajib membuktikan perilaku UPS/genset saat listrik padam mid-window migration pada mesin POS nyata. Software PASS hanya precondition evidence, bukan substitusi hardware drill (`docs/reviews/power-loss-validation-2026-12.md:269`, `docs/reviews/power-loss-validation-2026-12.md:271`).
-- Backup interruption cleanup: owner harus menunjuk siapa yang memeriksa, mengkarantina, dan menghapus/rekonsiliasi orphan plaintext snapshot setelah interruption, dengan bukti tertulis sebelum backup dianggap bersih.
-
----
-
-## Ringkasan untuk signature owner
-
-| # | Keputusan | Opsi | Rekomendasi agent |
-|---|---|---|---|
-| D1 | Trust boundary | A terima / B external anchoring | A dengan key offline |
-| D2 | Jalur migrasi | archive-cutoff + rehearsal / tetap NO-GO | archive-cutoff + rehearsal; monolitik terbukti mustahil |
-| D3 | Key custody | lokasi/holder/rotasi | USB offline, owner only |
-| D4 | WhatsApp | A manual / B API otomatis | A dulu, evaluasi volume |
-| D5 | Draft residual risk | terima/tolak fitur | terima |
-| D6 | Rotasi + drill fisik + orphan-backup reconciliation | jadwal + penanggung jawab cleanup | sebelum window produksi; power drill fisik tetap wajib |
-
-**Keputusan akhir:** production verdict tetap **NO-GO** sampai keenam keputusan ini diambil owner secara tertulis, dua blocker D2c diperbaiki, rehearsal archive-cutoff PASS, **dan** runbook final archive-cutoff tervalidasi di HEAD frozen. Dalam bahasa sederhana: aplikasi belum boleh dipakai produksi sebelum semua syarat itu selesai.
+Packet ini adalah index dan instruksi pengisian. Ia bukan decision log yang sudah terisi. Sampai worksheet R4 lengkap, evidence implementation/rehearsal valid, runbook final regenerated, dan XG-28 ditandatangani owner secara terpisah, status production migration tetap **NO-GO**.

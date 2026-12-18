@@ -10,7 +10,7 @@ Prompt ini dispatch instruction, bukan semantic authority. Authority lintas desa
 2. **WS-00 copy governance pass dulu.** Form sign-off, copy inventory, hash custody, access log, retention/destruction form, orphan reconciliation form, approved device/media/root, encryption evidence, dan incident contact harus lengkap sebelum copy pertama.
 3. **Candidate frozen.** Tidak ada implementation lane aktif yang mengubah semantic/command surface selama rehearsal. Perubahan implementation, schema, config, input copy, atau owner decision meng-invalidate run terkait.
 4. **Chain scope owner-declared.** Patrick harus menyatakan tertulis sebelum run apakah WS-04 menjalankan full EM7–EM10 chain pada copy atau selection-aware equivalent yang memenuhi program R2, dan apakah operational continuation exact-genesis/first-write proof termasuk scope. Cross-design sequencing mewajibkan minimum EM6 streaming/EM7 chain. Jika equivalent dipakai, equivalence artifact dan rationale harus frozen sebelum run; agent tidak boleh menyatakan equivalence sendiri.
-4a. **Migration mode explicit.** Patrick harus menyatakan migration mode owner-approved per EM7+ scale contract §7.1: `copyforward_archive_cutoff` atau `full_migration_fallback`. Tidak ada mode campuran.
+4a. **Migration mode explicit dan scope limit.** Revisi WS-04 ini hanya mencakup `copyforward_archive_cutoff`. `full_migration_fallback` memerlukan amendment WS-04 versioned sebelum rehearsal; bila Patrick memilih fallback, STOP sampai amendment ada. Ini bukan pemilihan mode oleh lane. Tidak ada mode campuran. Setiap run manifest/measurement/evidence row wajib memuat `migrationMode` exact.
 4b. **Amendment state adversarial findings.** Sebelum phase terkait, verify open findings ADV-01..ADV-19 yang menyentuh evidence run sudah ditutup authoritative amendment versioned atau owner-frozen binding explicit — register minimum sama dengan design §4 item 12 (P0 objective construction, temporal wire dictionary, artifact registry spelling, BASELINE_EFFECT late-backdated semantics, complement proof level, EM6 boundary-awareness, WS-01 cost proof interface, `_cf_session` schema+faithful export, date-only non-midnight semantics, constraint proof, ordering families). Binding absent → phase `BLOCKED`/`evidence-incomplete`; jangan improvisasi semantics sendiri.
 5. Wajib sebelum apa pun: jalankan `pwd`, `git remote -v`, `git rev-parse --short HEAD`, dan pastikan berada di repo/worktree `kasir-sendiri` yang remote-nya `rinopatrick/kasir-sendiri`. Jika path mengandung artifact/office mismatch atau remote salah, STOP dan laporkan; jangan self-correct dengan clone/copy.
 6. Baca `AGENTS.md`. Invoke skill lifecycle yang relevan. Lane ini rehearsal/evidence execution, bukan implementation. Review/research subagent hanya read-only bila Patrick mengizinkan; tidak ada parallel write subagent.
@@ -113,16 +113,20 @@ Ikuti order ini. Setiap phase menghasilkan artifact refs, measurement rows, dan 
 ### R5 — copy-forward execution
 
 - Preflight memory/disk/path/attachments/custody.
-- Execute selection/closure/copy/reconcile/finalization pada frozen candidate, termasuk online pre-copy dan delta closeout simulation sesuai engine contract.
+- Bind states exact: `S_pre` (pristine copy snapshot content-hashed sebelum mutation apa pun) mengikat online pre-copy; controlled mutation window hanya pada controlled clone terinventory, tidak pernah pristine copy; `S_final` (frozen snapshot final) satu-satunya input final selection recompute; `H` vector per-table dari `S_final`. Topology: multiple inventoried copies — pristine (`dataClass=production-copy-pure`, T-B) untuk pure measurements, controlled clone (`dataClass=controlled-write-diagnostic`, T-C) untuk churn drills.
+- Execute selection/closure/copy/reconcile/finalization pada frozen candidate, termasuk online pre-copy dari `S_pre` dan final closeout yang me-recompute selection actual dari `S_final` (bukan simulasi); digest `S_final` terbind ke closeout evidence.
 - Capture batch/table/partition counts+digests, closure actuals, mutable reconcile/retraction evidence, dan pre-copy versus closeout row/byte split.
 - Jalankan kill/resume/fault-injection minimum pada critical phases sesuai owner-approved scope.
 - Export `_cf_session`/control evidence, drop `_cf_*`, restore triggers/indexes, final FK/integrity/schema inventory.
 - Publish `copyforward-selection-matrix.v1`, `copyforward-row-partition-manifest.v1.jsonl`, `copyforward-archive-only-complement.v1`, `copyforward-logical-lineage-companion.v1`, `copyforward-movement-ordinal-manifest.v1`, dan `copyforward-finalization-journal.v1.jsonl` plus final evidence dengan tags benar.
+- Jalankan controlled mutable-churn matrix positive drills untuk seluruh enam forms `CF-MUT-1` final closeout: (1) recompute dari `S_final`, (2) immutable append-only delta, (3) inserted-mutable-row delta, (4) mutable selective row-content reconcile, (5) mutable full-reference reconcile, (6) selection retraction. Negative drills wajib: immutable-field drift → `SOURCE_BINDING_MISMATCH`/`IMMUTABLE_FIELD_DRIFT` fail-closed; illegal state transition fail-closed; attachment lifecycle churn legal dalam window.
+- Bila attachment external bytes in scope: bind explicit evidence `CF-ATT-FREEZE-1` — pre-scan `A`, copy pass streaming, final scan `B` comparison, write-fence attestation dengan fence start/end dan zero-window proof.
+- Pisahkan measurement rows: pure production-copy (`production-copy-pure`) vs controlled-write diagnostics (`controlled-write-diagnostic`); diagnostics tidak boleh menjadi input owner threshold.
 - Perlakukan `SEALED` sebagai artifact pair (shadow target sqlite + external evidence manifest), bukan SQLite flag. Post-hash write/checkpoint invalidates manifest → re-verification/reseal wajib.
 
 ### R6 — EM6 streaming + EM7 chain
 
-- Verify migration mode binding dan artifact inputs cocok EM7+ §7.1. Pada `copyforward_archive_cutoff` pakai boundary-aware/selection-aware invariant algebra EM7+ §7.2; archive-only omission bukan corruption. Pada `full_migration_fallback` complement archive-only explicit kosong/full-coverage.
+- Verify migration mode `copyforward_archive_cutoff` explicit pada run manifest dan artifact inputs cocok EM7+ §7.1. Pakai boundary-aware/selection-aware invariant algebra EM7+ §7.2; archive-only omission bukan corruption. Fallback di luar scope revisi ini.
 - Verify EM6 boundary-awareness contract per binding ADV-11 (input inventory memuat boundary/baseline/partition/complement digests + selective completeness equations, atau model partition-agnostic + downstream verifier bernama). Tanpa binding: chain evidence `BLOCKED`.
 - Jalankan EM6 streaming/chunked/resumable; legacy/non-streaming tidak valid untuk production-shaped rehearsal.
 - Verify archive replay, canonical byte proof, chunk sequence/counts, logical/artifact chains, whole-payload hash, immutable metadata.
@@ -192,6 +196,10 @@ Untuk semantic correctness failure:
 3. klasifikasikan failure;
 4. jangan overwrite workspace/artifact;
 5. laporkan owner disposition request.
+
+## DEVIATION LOG WAJIB
+
+Terbitkan `ws04-rehearsal-deviation-log.v1` pada setiap run, walau zero rows (manifest explicit `rowCount=0` + empty-set digest; absent log = evidence-incomplete). Fields exact mengikuti design §5.3: deviationId, runId, candidateId, migrationMode, phaseId, contractRef, deviationClass, descriptionRedacted, reason, actor/witness refs, timestamps, affected artifact/measurement refs, impactOnEvidence, disposition, environment/dataClass/artifactPurpose. Distinct dari failure/quarantine register; cross-reference by id hanya bila failure owner-dispositioned sebagai accepted deviation. Jangan memindahkan failure blocker ke deviation. Row `owner-pending` tanpa disposition written atau deviation `invalidating` owner-accepted membuat run tidak evidence-complete.
 
 ## OUTPUT WAJIB COMMIT/RETENTION
 

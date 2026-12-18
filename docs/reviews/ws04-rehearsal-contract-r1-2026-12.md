@@ -135,9 +135,21 @@ Yang **tidak** dilakukan koreksi ini: tidak ada amendment semantics upstream yan
 
 Verdict R1 tidak berubah: **DESIGN CONTRACT COVERED AT DOCS LEVEL — OPEN FOR OWNER-GATED DISPATCH REVIEW ONLY**. Koreksi integrasi memperkuat fail-closed posture kontrak terhadap semantics upstream yang belum settled; ia tidak menaikkan readiness claim apa pun.
 
+## 7B. Koreksi blocker NEEDS-CHANGES — pass ketiga (B1/B2/B3)
+
+Independent review atas pass kedua memberi verdict **NEEDS-CHANGES** dengan tiga blocker. Pass ketiga ini menutupnya secara implementable, tetap docs-only dalam write scope yang sama.
+
+**B1 — copy-forward choreography.** Design §6.6 sekarang mendefinisikan state binding exact: `S_pre` (pristine copy content-hashed), controlled mutation window khusus controlled clone, `S_final` (frozen final snapshot, satu-satunya input recompute closeout), dan `H` vector per-table dari `S_final`. Copy topology dinyatakan explicit: **multiple inventoried copies** — pristine (`dataClass=production-copy-pure`, T-B, tidak pernah menerima controlled write) vs controlled-write clone (`dataClass=controlled-write-diagnostic`, T-C), dibedakan custody/tag dan refs `copyTopology` di run manifest. Positive controlled mutable-churn matrix mencakup seluruh enam forms `CF-MUT-1` final closeout (recompute, immutable append-only delta, inserted-mutable-row delta, mutable selective reconcile, mutable full-reference reconcile, selection retraction) plus negative drills immutable-field drift/illegal transition/attachment lifecycle. Final closeout evidence wajib membuktikan recompute actual dari `S_final` content hash — simulasi tidak valid. Measurement rows wajib memisahkan pure production-copy measurements dari controlled-write diagnostics; hanya pure measurements yang boleh mengisi measured values owner threshold. External bytes terbind explicit ke protocol `CF-ATT-FREEZE-1` scan-`A`/copy/scan-`B`/fence dengan zero-window proof.
+
+**B2 — migration mode.** Dipilih cabang scope-limitation yang diizinkan review: **revisi WS-04 ini hanya mencakup `copyforward_archive_cutoff`**; `full_migration_fallback` memerlukan amendment WS-04 versioned sebelum rehearsal (precondition §4 item 11, prompt 4a, R6). Ini bukan pemilihan mode owner — owner tetap memutuskan mode, tetapi fallback STOP sampai amendment ada. `migrationMode` menjadi field wajib exact pada run manifest (§5.1), measurement rows (§8.1), dan deviation log.
+
+**B3 — deviation log.** Ditambahkan artifact versioned `ws04-rehearsal-deviation-log.v1` (design §5.3) distinct dari failure/quarantine register: logical fields exact, zero-row behavior (log wajib ada walau kosong; absent = evidence-incomplete), custody T-D/no raw rows, relasi disjoint-ke-failure-register dengan cross-reference hanya untuk failure yang owner-dispositioned sebagai accepted deviation, lane outputs (prompt section DEVIATION LOG WAJIB), dan kriteria evidence-completeness (row `owner-pending` tanpa disposition atau deviation `invalidating` owner-accepted → tidak evidence-complete). Log ini lane-local dan tidak menjadi artifact-registry authority; gap canonical schema/golden-vector registry dibiarkan ke amendment R4/upstream berwenang.
+
+**Status dispatchability transparent:** WS-04 **belum dispatchable** sampai (a) R4 artifact registry/amendments upstream land menutup open findings adversarial yang menyentuh semantics artifact/temporal/ordering/bridge/EM6/control-plane, dan (b) owner gates tertulis ada (threshold numeric, migration mode, chain scope, custody acceptance). Verdict R1 tidak berubah: **DESIGN CONTRACT COVERED AT DOCS LEVEL — OPEN FOR OWNER-GATED DISPATCH REVIEW ONLY**. Separasi measured-vs-owner-threshold dipertahankan: lane hanya mengisi measured values pure production-copy dan klasifikasi `not_measured` exact; tidak ada numeric threshold yang diisi pass ini.
+
 ## 8. Verification lane docs-only
 
-`npm run verify` dijalankan pada worktree ini setelah dependency workspace lokal dipasang dengan `npm ci --ignore-scripts` (manifest/lockfile tidak diubah), diulang setelah substantive contract edits final pass pertama, dan diulang lagi setelah substantive integration-correction edits final pass kedua; pencatatan angka duration di bawah adalah satu-satunya perubahan dokumenter setelah run tersebut. Ringkasan output akhir exact (run pass kedua):
+`npm run verify` dijalankan pada worktree ini setelah dependency workspace lokal dipasang dengan `npm ci --ignore-scripts` (manifest/lockfile tidak diubah), diulang setelah substantive contract edits final pass pertama, dan diulang lagi setelah substantive integration-correction edits final pass kedua, dan diulang lagi setelah substantive blocker-correction edits final pass ketiga (B1/B2/B3); pencatatan angka duration di bawah adalah satu-satunya perubahan dokumenter setelah run tersebut. Ringkasan output akhir exact (run pass ketiga):
 
 ```text
 > kasir-sendiri@0.1.0 verify
@@ -157,7 +169,7 @@ Verdict R1 tidak berubah: **DESIGN CONTRACT COVERED AT DOCS LEVEL — OPEN FOR O
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 99535.5237
+ℹ duration_ms 58891.8658
 
 exit code: 0
 ```

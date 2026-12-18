@@ -560,3 +560,18 @@ Karena perubahan besar dan langsung memengaruhi R4 taxonomy/artifact registry, c
 - watcher `pending`
 
 Watcher menyebut owner gate; parent menilai itu bukan owner decision baru. Integrasi adalah conveyor correctness decision, sedangkan owner gates/production copy/mode/threshold tetap undecided.
+
+---
+
+## 2026-12-18T14:17:32Z — artifact CAS remediation R2 selesai; independent review dibuka sebelum integrasi
+
+Lane `x/plan-artifact-cas-remediation-r2` terminal commit `5052a7784ffd0ecd0cc188bf0c0dab05ff16d194`, parent `5b72bc8`. Scope exact tiga file; freeze implementation 0; diffcheck lane bersih menurut watcher. Klaim lane: B1–B12 closed-contract, sementara 16 dependency upstream tetap blocked fail-closed (central artifact registry, taxonomy, ADV items, XG-25, xm-anchor schema, WS-04, owner gates, measurement evidence).
+
+Correction ini **belum diintegrasikan**. Independent git-aware review dibuka:
+
+- thread `mcp:1ffea6ce-7e1e-490d-ae7e-98a88f597192`
+- branch `x/review-artifact-cas-remediation-r2`
+- output `docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md`
+- watcher aktif
+
+Watcher menyebut owner gate; parent menilai tidak ada owner decision baru. Integrasi tetap conveyor correctness decision, sedangkan owner gates numeric/custody/mode tetap undecided.

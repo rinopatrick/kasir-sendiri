@@ -14,12 +14,32 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 3. **Hash/validitas internal menang.** Bila dokumen menyebut frozen HEAD, implementation baseline, atau rentang validitas, syarat itu harus dicek sebelum prosedur dijalankan.
 4. **Owner decision tidak boleh digantikan agent/operator.** Dokumen dapat memberi rekomendasi, tetapi keputusan yang dimiliki owner harus tertulis dan final sebelum gate terkait dianggap siap.
 
+## Owner-facing document lifecycle index R1
+
+Gunakan tabel ini untuk menjawab: **form mana yang sah untuk keputusan X hari ini?** Status lifecycle adalah machine-auditable governance label, bukan klaim evidence/readiness.
+
+| Dokumen | lifecycle exact | Yang boleh ditandatangani/dipakai hari ini |
+|---|---|---|
+| `docs/reviews/owner-packet-r4-2026-12.md` | `LIVE-CANONICAL` | satu-satunya migration owner worksheet/register canonical; semua field tetap kosong sampai owner mengisi; bukan implementation-ready/prod GO |
+| `docs/ops/owner-decision-packet-2026-12.md` | `LIVE-CANONICAL-EXPLAINER` | penjelasan/routing; tidak ditandatangani sebagai decision log |
+| `docs/ops/owner-decision-worksheet-2026-12.md` | `VOID-FOR-MIGRATION` + `LIVE-OPERATIONAL-NONMIGRATION` terbatas | hanya residue `OPR-D4-WHATSAPP`, `OPR-D5-POS-DRAFT`, `OPR-D6-USB-ROUTINE`; migration OP-D1..OP-D6 non-executable |
+| `docs/ops/owner-execution-playbook.md` | `LIVE-OPERATIONAL-NONMIGRATION` + `SUPERSEDED` untuk migration monolitik | custody/drill/operational guidance; annex migration VOID |
+| `docs/ops/production-copy-governance-2026-12.md` | `LIVE-OPERATIONAL-SUBORDINATE` | PCG operational forms hanya dengan canonicalDecisionRef/digest XG/amendment valid; bukan policy authority independen |
+| `docs/ops/backup-operations-runbook.md` | `LIVE-OPERATIONAL-NONMIGRATION` | backup/verify/USB/restore drill harian; bukan migration approval |
+| `docs/ops/exact-money-production-migration-runbook.md` | `HISTORICAL-EVIDENCE` + `SUPERSEDED` untuk production monolitik | audit/desain pengganti saja; tidak executable untuk production |
+| `docs/ops/migration-window-minute-by-minute.md` | `SUPERSEDED` + `HISTORICAL-EVIDENCE` | template historis; tidak executable untuk window nyata |
+| `docs/ops/production-readiness-final-report-2026-12.md` | `POINT-IN-TIME` + harus diperlakukan `VOID-FOR-MIGRATION` sampai upstream banner amendment | **blocked dependency:** file di luar lane ini belum diamendemen; jangan menandatangani OP-D1–OP-D6/cutoff 6/13/24 bulan dari surface itu |
+| `docs/ops/pre-migration-program-r2-2026-12.md` | `LIVE-PROGRAM-NONOWNERFORM` | program/routing evidence; bukan signature form |
+| `docs/ops/production-copy-owner-checklist-2026-12.md` | `LIVE-OPERATIONAL-SUBORDINATE` tetapi sync dependency | subordinate ke production-copy governance/register; bila belum sinkron, register menang |
+
+Bila dokumen tidak ada pada index ini atau statusnya tidak jelas, perlakukan sebagai non-authoritative untuk owner decision dan eskalasi sebelum mengisi/menandatangani apa pun.
+
 ## Indeks runbook inti
 
 ### 1. [Owner Decision Packet — Migrasi Produksi Exact-Money — 2026-12](owner-decision-packet-2026-12.md)
 
-**Ringkasan:** Packet ini adalah penjelas canonical owner-gate index **XG-01..XG-28** untuk program migration R4. Worksheet isian owner yang sah adalah [`docs/reviews/owner-packet-r4-2026-12.md`](../reviews/owner-packet-r4-2026-12.md). Legacy D1–D6 bukan satu formulir migration aktif: bagian migration dipetakan ke XG, sedangkan residue non-migration seperti D4 WhatsApp, D5 POS draft, dan kontrol USB/drill rutin tetap hanya keputusan operasional non-migration.
-**Kapan dibaca:** pertama kali saat owner mempertimbangkan migration production, lagi sebelum maintenance window/cutover apa pun dijadwalkan, dan setiap kali dokumen lama menyebut packet D1–D6 agar pembaca memakai routing dua-layer yang benar.
+**Ringkasan:** Packet ini adalah penjelas canonical owner-gate index **XG-01..XG-28** untuk program migration R4. Worksheet isian owner yang sah adalah [`docs/reviews/owner-packet-r4-2026-12.md`](../reviews/owner-packet-r4-2026-12.md). Legacy OP-D1–OP-D6 bukan satu formulir migration aktif: bagian migration dipetakan ke XG, sedangkan residue non-migration seperti OPR-D4-WHATSAPP, OPR-D5-POS-DRAFT, dan kontrol OPR-D6-USB-ROUTINE tetap hanya keputusan operasional non-migration.
+**Kapan dibaca:** pertama kali saat owner mempertimbangkan migration production, lagi sebelum maintenance window/cutover apa pun dijadwalkan, dan setiap kali dokumen lama menyebut packet OP-D1–OP-D6 agar pembaca memakai routing dua-layer yang benar.
 **Siapa yang membaca:** owner wajib; operator/teknisi membaca agar tidak melampaui keputusan owner.
 
 ### 2. [Runbook: Backup key custody](../runbooks/backup-key-custody.md)
@@ -74,7 +94,7 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 | [Production Cutover Runbook — Toko Pertama KasirSendiri](../design/production-cutover-runbook.md) | Melihat cutover lintas-domain toko pertama, dependency antar-domain, rollback decision tree, dan open-items register. | Bukan pengganti runbook migration exact-money; cek status open-items dan validitasnya sebelum dipakai. |
 | [Panduan Owner](../panduan-operator/panduan-owner.md), [Panduan Kasir](../panduan-operator/panduan-kasir.md), [Panduan Darurat](../panduan-operator/panduan-darurat.md) | Onboarding harian non-teknis untuk pekerjaan POS, approval, opname, piutang, fraud review, backup harian, dan kondisi darurat. | Panduan operasional umum; bila bertentangan dengan runbook gate yang lebih ketat, ikuti runbook gate dan eskalasi. |
 | [Runbook Operasi Shift Kasir](shift-operations-runbook.md) | Alur harian buka shift, transaksi, draft/disconnect, retur dengan approval, tutup shift/handover, dan tugas owner mingguan-bulanan. | Runbook timeline operasional berbasis UI HEAD; untuk detail per modul tetap rujuk panduan operator dan runbook backup/fraud. |
-| [Owner Execution Playbook](owner-execution-playbook.md) | Panduan owner untuk worksheet R4 XG-01..XG-28, custody fisik, drill, dan pengawasan hari-H; annex D1–D6 hanya legacy/non-migration. | Bagian hari-H monolitik superseded / pending-r2-program; tidak ada window sebelum XG-18/XG-27/XG-28 sah. |
+| [Owner Execution Playbook](owner-execution-playbook.md) | Panduan owner untuk worksheet R4 XG-01..XG-28, custody fisik, drill, dan pengawasan hari-H; annex OP-D1–OP-D6 hanya legacy/non-migration. | Bagian hari-H monolitik superseded / pending-r2-program; tidak ada window sebelum XG-18/XG-27/XG-28 sah. |
 | [Migration Window Minute-by-Minute](migration-window-minute-by-minute.md) | Template historis checkpoint menit-per-menit, abort/reschedule, hard gate T+68, dan closeout window 90 menit. | Superseded untuk production monolitik; jangan dipakai sebagai rencana window nyata. |
 | [Migration scaling curve validation](../reviews/migration-scaling-curve-2026-12.md) | Evidence hard blocker EM-6 pada 100k/250k/500k dan arithmetic lower-bound 2,9M. | Sumber canonical mengapa monolitik current tidak feasible. |
 | [Archive-cutoff migration design](archive-cutoff-migration-design-2026-12.md) | Desain kontingensi copy-forward archive-cutoff untuk ±2,9 juta sales. | Desain kontingensi, belum GO; input utama program-r2. |
@@ -86,8 +106,8 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
 
 1. **[Panduan Owner](../panduan-operator/panduan-owner.md)** — pahami pekerjaan harian dan batas peran owner sebelum masuk materi migration.
 2. **[Runbook Operasi Shift Kasir](shift-operations-runbook.md)** — pakai sebagai timeline harian kasir/operator dan checklist mingguan-bulanan owner sebelum masuk runbook teknis.
-3. **[Owner Decision Packet](owner-decision-packet-2026-12.md)** — pahami canonical gate XG-01..XG-28 dan pemetaan dua-layer legacy D1–D6; jangan menandatangani apa pun sebelum pertanyaan operasional terjawab.
-4. **[Owner Packet R4 worksheet](../reviews/owner-packet-r4-2026-12.md)** — gunakan hanya worksheet ini untuk ratification migration; worksheet/annex D1–D6 lama bukan pengganti.
+3. **[Owner Decision Packet](owner-decision-packet-2026-12.md)** — pahami canonical gate XG-01..XG-28 dan pemetaan dua-layer legacy OP-D1–OP-D6; jangan menandatangani apa pun sebelum pertanyaan operasional terjawab.
+4. **[Owner Packet R4 worksheet](../reviews/owner-packet-r4-2026-12.md)** — gunakan hanya worksheet ini untuk ratification migration; worksheet/annex OP-D1–OP-D6 lama bukan pengganti.
 5. **[Owner Execution Playbook](owner-execution-playbook.md)** — pakai untuk custody, drill, dan pengawasan operasional setelah membaca packet; jangan memilih angka menit/window sebelum XG-18/XG-27/XG-28.
 6. **[Backup key custody](../runbooks/backup-key-custody.md)** — pahami custody key sebelum menyetujui migration atau menganggap backup dapat dipakai.
 7. **[Runbook Operasi Backup Harian](backup-operations-runbook.md)** — jalankan disiplin backup/verify/rotasi/restore drill yang menjadi fondasi rollback.
@@ -106,7 +126,7 @@ Hub ini tidak menduplikat index review/audit yang sudah ada. `docs/reviews/READM
                          ┌──────────────────────────────┐
                          │ Owner Decision Packet R4     │
                          │ XG-01..XG-28 canonical;       │
-                         │ residue D4/D5/D6 non-migration│
+                         │ residue OPR-D4/OPR-D5/OPR-D6 non-migration│
                          └──────────────┬───────────────┘
                                         │ memberi batas/otorisasi manusia
                                         ▼

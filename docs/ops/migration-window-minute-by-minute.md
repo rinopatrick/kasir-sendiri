@@ -60,16 +60,16 @@ Slack ini nyata pada measured scale, tetapi **bukan waktu kosong**. Ia adalah re
 
 ## 2. Owner gates canonical R4 yang harus sudah tertulis
 
-Window tidak boleh dibuka. Dokumen ini sendiri superseded untuk chain monolitik, dan pada R4 owner approval migration tidak lagi diratifikasi sebagai enam keputusan D1–D6. Routing canonical adalah worksheet `docs/reviews/owner-packet-r4-2026-12.md` **XG-01..XG-28**; packet penjelas `docs/ops/owner-decision-packet-2026-12.md` hanya memetakan legacy D1–D6 ke dua layer migration/non-migration. Tabel di bawah adalah pemetaan historis, bukan formulir isian.
+Window tidak boleh dibuka. Dokumen ini lifecycle R1 `SUPERSEDED`/`HISTORICAL-EVIDENCE` untuk chain monolitik, dan pada R4 owner approval migration tidak lagi diratifikasi sebagai enam keputusan legacy `OP-D1..OP-D6` yang VOID. Routing canonical adalah worksheet/register `docs/reviews/owner-packet-r4-2026-12.md` `owner-decision-register-r1` (core XG-01..XG-28 plus supplemental rows); packet penjelas `docs/ops/owner-decision-packet-2026-12.md` hanya memetakan legacy OP-D1–OP-D6 ke dua layer migration/non-migration. Tabel di bawah adalah pemetaan historis, bukan formulir isian.
 
 | Decision | Isi yang harus ada sebelum T+00 | Dampak pada jadwal |
 |---|---|---|
-| D1 trust boundary (legacy) | canonical: XG-25 untuk migration signing/trust evidence; residue host-risk harian bukan migration gate terpisah | tanpa XG-25/evidence custody yang sah, Gate 1/7/10 STOP |
-| D2 window timing (legacy) | canonical: XG-18 untuk cutoff/budget, XG-27 untuk rehearsal production-copy PASS, XG-28 untuk final GO/cutover | `$WindowStartedAt`/`$WindowEndsAt` tidak boleh diisi dari template 90m monolitik ini; evidence tidak reusable di luar window yang sah |
-| D3 signing-key custody (legacy) | canonical: XG-25 untuk production signing/custody migration; backup-key custody rutin tetap non-migration operational control | key/fingerprint harus dibuktikan dari custody independent; tidak boleh improvisasi saat evidence berjalan |
-| D4 WhatsApp reminder (legacy) | bukan gate migration XG; bila masih relevan hanya keputusan produk/operasional non-migration | tidak boleh menahan atau membuka window migration |
-| D5 POS draft residual (legacy) | bukan gate migration XG; bila masih relevan hanya keputusan produk/security non-migration | tidak boleh dipakai sebagai accepted-risk migration |
-| D6 USB/hardware/power drill (legacy) | bagian migration evidence/backup/rehearsal masuk XG-17/XG-23/XG-27; rotasi/drill rutin sisanya non-migration | evidence fisik migration harus mengikuti artifact/rehearsal gate XG, bukan checklist legacy saja; power drill tidak boleh dipalsukan software |
+| OP-D1 trust boundary (legacy) | canonical: XG-25 untuk migration signing/trust evidence; residue host-risk harian bukan migration gate terpisah | tanpa XG-25/evidence custody yang sah, Gate 1/7/10 STOP |
+| OP-D2 window timing (legacy) | canonical: XG-18 untuk cutoff/budget, XG-27 untuk rehearsal production-copy PASS, XG-28 untuk final GO/cutover | `$WindowStartedAt`/`$WindowEndsAt` tidak boleh diisi dari template 90m monolitik ini; evidence tidak reusable di luar window yang sah |
+| OP-D3 signing-key custody (legacy) | canonical: XG-25 untuk production signing/custody migration; backup-key custody rutin tetap non-migration operational control | key/fingerprint harus dibuktikan dari custody independent; tidak boleh improvisasi saat evidence berjalan |
+| OPR-D4-WHATSAPP reminder (legacy) | bukan gate migration XG; bila masih relevan hanya keputusan produk/operasional non-migration | tidak boleh menahan atau membuka window migration |
+| OPR-D5-POS-DRAFT residual (legacy) | bukan gate migration XG; bila masih relevan hanya keputusan produk/security non-migration | tidak boleh dipakai sebagai accepted-risk migration |
+| OP-D6/OPR-D6-USB-ROUTINE USB/hardware/power drill (legacy) | bagian migration evidence/backup/rehearsal masuk XG-17/XG-23/XG-27; rotasi/drill rutin sisanya non-migration | evidence fisik migration harus mengikuti artifact/rehearsal gate XG, bukan checklist legacy saja; power drill tidak boleh dipalsukan software |
 
 ## 3. Prasyarat sebelum T+00 — tidak memakan window
 
@@ -80,11 +80,11 @@ Semua item ini wajib selesai sebelum menit nol. Jika belum selesai, window dibat
 3. Variabel PowerShell runbook bagian 6.1 sudah benar; artifact root EM-6/7/8/9/10 berbeda dan kosong; input EM-8 `PolicyMappingFile` serta `ApprovalTransitionFile` parse-check pass.
 4. Adapter drill Appendix A tersimpan persis sebagai `$DrillAdapter`; command drill tidak diubah.
 5. Signing key diprovision/register/rotate melalui `docs/runbooks/backup-key-custody.md`; private key hanya di media owner; fingerprint dibaca ulang dari custody/catalog independent.
-6. Backup protected pre-window ada, coherent, dan verified; USB rotation serta recovery copies sesuai D6 selesai.
+6. Backup protected pre-window ada, coherent, dan verified; USB rotation serta recovery copies sesuai kontrol OPR-D6-USB-ROUTINE dan evidence XG-17/XG-23/XG-27 yang relevan selesai.
 7. Hardware restore drill dan power-loss physical evidence owner lengkap.
 8. Toko dinyatakan tutup; POS server, sync, restore job, backup writer, dan semua SQLite writer lain siap dihentikan.
 9. Owner/approver/witness hadir atau tersedia pada channel keputusan yang disepakati; actor owner, session, dan device aktif.
-10. **Superseded:** untuk chain monolitik current tidak ada production-scale timing evidence atau accepted-risk yang dapat melengkapi D2. EM-6 gagal deterministic/fatal jauh di bawah produksi ±2,9 juta sales; D2 harus menunggu arsitektur program-r2.
+10. **Superseded:** untuk chain monolitik current tidak ada production-scale timing evidence atau accepted-risk yang dapat melengkapi keputusan window XG-18/XG-27/XG-28. EM-6 gagal deterministic/fatal jauh di bawah produksi ±2,9 juta sales; keputusan window canonical XG-18/XG-27/XG-28 harus menunggu arsitektur program-r2.
 11. Log hari-H di bagian 8 sudah disiapkan dengan nama operator, approver, witness, window ID, timezone UTC, dan baseline hash.
 
 ## 4. Timeline menit-per-menit 90 menit
@@ -186,7 +186,7 @@ Operator:
 Owner actor user id:
 Approved by:
 Witness:
-Owner decision refs D1/D2/D3/D4/D5/D6:
+Owner decision refs OP-D1/OP-D2/OP-D3/OPR-D4/OPR-D5/OPR-D6 (historical/VOID mapping only):
 Artifact roots EM6/EM7/EM8/EM9/EM10:
 Backup pre-window ID/hash:
 Trusted evidence signing key fingerprint source:

@@ -6,21 +6,21 @@
 >
 > **Post-merge semantic caveat:** XG-01..XG-28 adalah owner-decision surface canonical, bukan artifact registry lengkap dan bukan bukti bahwa semua technical contract sudah implementable. Owner dapat memilih policy atau meratifikasi evidence, tetapi cross-design contract, artifact registry, dan amendment R4 dapat menambah technical precondition yang tetap blocking walau owner memilih opsi “setuju”. Bila ada ketidakcocokan, implementer tidak boleh memilih interpretasi; lane fail closed sampai amendment/versioned contract jelas.
 >
-> **EM7+ supplemental gates:** index XG-01..XG-28 canonical tetapi **incomplete untuk implementation dispatch** — integrated EM7+ surface memuat supplemental owner gates di luar XG-01..XG-28 yang sengaja tidak diputuskan/dinomori di packet ini. Supplemental gates itu hanya dapat masuk lewat owner-packet amendment/canonical register versioned; tidak ada lane dispatch, termasuk lane 23/EM7+, yang boleh menganggap packet/worksheet round ini otorisasi lengkap.
+> **EM7+ supplemental gates:** index XG-01..XG-28 canonical tetapi tetap **incomplete untuk implementation dispatch** sampai rows supplemental ditutup. Structured undecided register canonical sekarang ada sebagai `owner-decision-register-r1` pada `docs/reviews/owner-packet-r4-2026-12.md`; register itu membuat struktur/authority exact, bukan keputusan. Tidak ada lane dispatch, termasuk lane 23/EM7+, yang boleh menganggap packet/worksheet ini otorisasi lengkap.
 
-**Pemetaan supplemental EM7+ adjudications (undecided — bukan keputusan):** tabel ini mencegah dead-end tanpa memutuskan apa pun. Overlap XG hanya konteks, bukan jawaban. Setiap item menunggu owner-packet amendment versioned `EM7+ supplemental gates` (forthcoming; belum ada sebagai dokumen; bukan worksheet/packet round ini).
+**Pemetaan supplemental EM7+ adjudications (undecided — bukan keputusan):** tabel ini mencegah dead-end tanpa memutuskan apa pun. Overlap XG hanya konteks, bukan jawaban. Setiap item menunggu closure rows `EM7P-SUP-*` pada `owner-decision-register-r1`; struktur canonical ada, keputusan/design amendment belum ada.
 
 | Supplemental owner adjudication | Overlap konteks XG (bukan keputusan) | Routing canonical |
 |---|---|---|
-| shadow-target/blue-green architecture | XG-18/XG-28 konteks cutover | amendment `EM7+ supplemental gates` forthcoming — undecided |
-| evidence cadence | XG-05/XG-06 konteks evidence operasional | amendment forthcoming — undecided |
-| artifact/format names | XG-26 konteks artifact inventory | amendment forthcoming — undecided |
-| schema/publication strategy | XG-22/XG-26 konteks artifact/authorization | amendment forthcoming — undecided |
-| direct in-place fallback | XG-18/XG-28 konteks fallback/GO | amendment forthcoming — undecided |
-| downtime/multi-window policy | XG-18/XG-27/XG-28 konteks window | amendment forthcoming — undecided |
-| EM6 staging/lineage retention | XG-06 konteks retention EM6 | amendment forthcoming — undecided |
+| shadow-target/blue-green architecture | XG-18/XG-28 konteks cutover | register `EM7P-SUP-*` — undecided |
+| evidence cadence | XG-05/XG-06 konteks evidence operasional | register `EM7P-SUP-*` — undecided |
+| artifact/format names | XG-26 konteks artifact inventory | register `EM7P-SUP-*` — undecided |
+| schema/publication strategy | XG-22/XG-26 konteks artifact/authorization | register `EM7P-SUP-*` — undecided |
+| direct in-place fallback | XG-18/XG-28 konteks fallback/GO | register `EM7P-SUP-*` — undecided |
+| downtime/multi-window policy | XG-18/XG-27/XG-28 konteks window | register `EM7P-SUP-*` — undecided |
+| EM6 staging/lineage retention | XG-06 konteks retention EM6 | register `EM7P-SUP-*` — undecided |
 >
-> **Completeness konservatif:** machine-checkable sekarang terbatas pada struktur/kekosongan closure fields, status checkbox, dan conformance enum pada worksheet. Artifact registry R4 final, disposition ADV-01..ADV-19, supplemental EM7+ gates, dan keberadaan evidence nyata tetap pending; tidak ada bagian packet ini yang mengklaim sebaliknya.
+> **Completeness konservatif:** machine-checkable sekarang terbatas pada struktur/kekosongan closure fields, status checkbox, dan conformance enum pada worksheet. Artifact registry R4 final, disposition ADV-01..ADV-19, closure/amendment rows `EM7P-SUP-*`, dan keberadaan evidence nyata tetap pending; tidak ada bagian packet ini yang mengklaim sebaliknya.
 
 ## 0. Authority dan aturan pakai
 
@@ -40,6 +40,29 @@ Aturan pengisian:
 - Gate berkelas `IMPL-GATE` atau `PROD-GATE` bukan kebebasan implementer. Ia tetap dicatat di worksheet agar owner dapat meratifikasi/menolak evidence yang disajikan.
 - Semua jawaban owner harus punya `decision reference`, tanggal, pilihan exact, evidence/artifact refs bila diminta, paraf/tanda tangan owner, dan witness bila gate memintanya.
 - Bila evidence belum ada, owner tidak boleh mengisi seolah evidence ada. Isi `BELUM ADA EVIDENCE` atau tunggu; jangan menganggap gate hijau.
+
+## 0A. Register canonical R1, precedence, dan blocked dependencies
+
+Mulai remediation R1, satu canonical index machine-oriented adalah `owner-decision-register-r1` pada `docs/reviews/owner-packet-r4-2026-12.md`. Packet ini tetap penjelas; tidak ada keputusan owner yang diisi di sini.
+
+**Precedence exact:**
+
+1. Owner decision tertulis pada worksheet/register canonical berada di atas dokumen desain, tetapi tidak dapat mengubah technical verdict atau membuat artifact/evidence absent menjadi ada.
+2. Approved precedent ADR 0017/0019/0020 diakui sebagai `APPROVED-PRECEDENT` dalam register. Mereka tidak diputus ulang secara terselubung; bila konflik dengan architecture baru muncul, lane harus membuat conflict/amendment register explicit.
+3. `EMX-D7` maintenance-window/single-writer tetap binding sebagai execution safety posture lintas architecture; `EMX-D8` backup-restore-only rollback tetap binding dengan preconditionsnya, sementara copy-forward menambah phase pre-seal discard/quarantine tanpa membuka reverse SQL.
+4. ADR 0019 backup/media/authenticity/continuity decisions dipetakan ke XG-15/XG-17/XG-23/XG-25/XG-28 sesuai register. ADR 0020 serial lock owner+installation+window adalah implementation-boundary precedent dan tidak membuka ulang EMX-D7.
+5. Worksheet legacy `OP-D1..OP-D6` adalah VOID for migration. Residue non-migration memakai namespace `OPR-D4-WHATSAPP`, `OPR-D5-POS-DRAFT`, dan `OPR-D6-USB-ROUTINE`; residue itu tidak membuka freeze/implementation/cutoff/cutover/GO.
+
+**Structured supplemental rows yang sekarang canonical tetapi belum diputuskan:**
+
+- `XG-S04-OPEN`, `XG-S04-COPY-SCOPE`, `XG-S04-MIGRATION-MODE`, `XG-S04-CHAIN-SCOPE`, `XG-S04-CONTINUATION-SCOPE`, `XG-S04-ROSTER-ABORT` untuk WS-04 opening/scope/mode/chain/continuation/roster.
+- `XG-ARCH-BUSINESS-ACCESS` untuk archive business access actors, latency, retention, dan restore drill cadence; ini berbeda dari evidence retention XG-17/XG-23.
+- `EM7P-SUP-01..07B` untuk supplemental EM7+. Rows `DESIGN-AUTHORITATIVE` memerlukan design amendment/versioned artifact, bukan owner signature; rows owner-business/risk tetap kosong sampai owner memutuskan.
+- `WS01-MANUAL-INPUT-COST-GAP` adalah fail-closed hard blocker: purchase/positive-adjust invalid input-cost facts dan downstream blocked rows tidak punya audited owner-certified artifact path pada contract current. Artifact replay `movement_cost_owner_corrections` tidak boleh dipakai untuk mengarang input facts.
+
+**Blocked dependency yang tidak boleh disamarkan:** `docs/ops/production-readiness-final-report-2026-12.md` berada di luar file-scope remediation ini dan belum menerima banner VOID/superseded upstream. Ia harus diperlakukan sebagai point-in-time/VOID-for-migration sampai amendment file itu ada; tidak ada instruksi OP-D1–OP-D6 atau cutoff 6/13/24 bulan dari dokumen itu yang sah.
+
+**Machine-checkability:** closure baru memakai `xg-decision-closure-v2` pada worksheet R4. Composite XG-16/XG-17/XG-20/XG-21/XG-23 mempunyai structured axes; numeric decisions measurement-bound; technical verdict dipisah dari owner disposition; digest memakai canonicalization byte-exact `xg-option-digest-v1`/closure v2. Independent verifier implementation tetap upstream dependency.
 
 ## 1. Ringkasan bahasa sederhana untuk owner
 
@@ -67,19 +90,19 @@ Archive-cutoff berarti data lama disegel sebagai arsip read-only, sedangkan data
 | XG-06 | OWNER+OP-EVIDENCE | EM6 workspace/archive/sidecar retention, evidence package contents, relocation chain-of-custody, cleanup policy. | implementation | EM6 G-R3-D/R3-09 |
 | XG-07 | PROD-GATE+OWNER | Numeric thresholds final write-lock/WAL/checkpoint/rollback/window slack setelah measurement 100k–1M dan production-copy rehearsal. | cutover | EM6 G-R3-E |
 | XG-08 | OWNER | ODG-COST inventory cost semantics: company-wide authority + location decomposition vs per-location authority. | implementation | boundary ODG-COST; baseline design |
-| XG-09 | OWNER | ODG-RET returnable-sale strategy: federated resolver/capsule/max-age/full-copy threshold. | implementation | boundary ODG-RET; copy-forward owner decision 7 |
-| XG-10 | OWNER | ODG-OPN active opname straddling cutoff. | implementation | boundary ODG-OPN; copy-forward owner decision 8 |
-| XG-11 | OWNER | ODG-CASH cash session atomicity/stale open sessions. | implementation | boundary ODG-CASH; copy-forward owner decision 9 |
-| XG-12 | OWNER | ODG-FRD fraud scan coverage vs quarantined tail vs federated equivalence. | implementation | boundary ODG-FRD; copy-forward owner decision 10 |
+| XG-09 | OWNER | ODG-RET returnable-sale strategy: federated resolver/capsule/max-age/full-copy threshold. | implementation | boundary ODG-RET; CF-OD-07 |
+| XG-10 | OWNER | ODG-OPN active opname straddling cutoff. | implementation | boundary ODG-OPN; CF-OD-08 |
+| XG-11 | OWNER | ODG-CASH cash session atomicity/stale open sessions. | implementation | boundary ODG-CASH; CF-OD-09 |
+| XG-12 | OWNER | ODG-FRD fraud scan coverage vs quarantined tail vs federated equivalence. | implementation | boundary ODG-FRD; CF-OD-10 |
 | XG-13 | OWNER | ODG-CLR clearing unresolved tail policy. | implementation | boundary ODG-CLR |
-| XG-14 | OWNER | Auth sessions/pairing codes copy disposition. | implementation | copy-forward owner decision 1 |
-| XG-15 | OWNER | Backup key epochs/config reuse vs rotation post-cutover. | implementation | copy-forward owner decision 2 |
-| XG-16 | OWNER+OP-EVIDENCE | Approved artifact root/path ceiling/filesystem behavior untuk evidence/copy packages. | implementation | copy-forward owner decision 3 |
-| XG-17 | OWNER+OP-EVIDENCE | Retention/encryption/destruction policy untuk production copies/evidence; artifact family tetap dicatat terpisah walau satu policy global dipilih. | implementation | copy-forward owner decision 4; EM6 G-R3-D |
-| XG-18 | OWNER | Freeze/closeout time budget plus closure-inflation GO/RENEGOTIATE/FALLBACK/NO-GO thresholds berdasarkan rehearsal. | rehearsal | copy-forward owner decisions 5+11 |
-| XG-19 | OWNER+IMPL-GATE | Runtime ownership/remediation untuk global idempotency registry, rowid/highwater allocator, first-write no-reuse proof. | implementation | copy-forward owner decision 6; federated OG-FB-02/06 |
-| XG-20 | OWNER | Future/postdated/malformed business-date entity policy dan archive-object attachment access strategy. | implementation | copy-forward owner decision 12; federated consumption semantics |
-| XG-21 | OWNER | Ratifikasi federated OD-1..OD-6/R3: historical as-of scope, timezone, export authority, ownership physical/lineage, quarantine conservative, CAS/restore posture, knowledge/application-order semantics, `E0` equality. | implementation | federated OG-FB-01 |
+| XG-14 | OWNER | Auth sessions/pairing codes copy disposition. | implementation | CF-OD-01 |
+| XG-15 | OWNER | Backup key epochs/config reuse vs rotation post-cutover. | implementation | CF-OD-02 |
+| XG-16 | OWNER+OP-EVIDENCE | Approved artifact root/path ceiling/filesystem behavior untuk evidence/copy packages. | implementation | CF-OD-03 |
+| XG-17 | OWNER+OP-EVIDENCE | Retention/encryption/destruction policy untuk production copies/evidence; artifact family tetap dicatat terpisah walau satu policy global dipilih. | implementation | CF-OD-04; EM6 G-R3-D |
+| XG-18 | OWNER | Freeze/closeout time budget plus closure-inflation GO/RENEGOTIATE/FALLBACK/NO-GO thresholds berdasarkan rehearsal. | rehearsal | CF-OD-05+CF-OD-11 |
+| XG-19 | OWNER+IMPL-GATE | Runtime ownership/remediation untuk global idempotency registry, rowid/highwater allocator, first-write no-reuse proof. | implementation | CF-OD-06; federated OG-FB-02/06 |
+| XG-20 | OWNER | Future/postdated/malformed business-date entity policy dan archive-object attachment access strategy. | implementation | CF-OD-12; federated consumption semantics |
+| XG-21 | OWNER | Ratifikasi federated FED-OD-1..FED-OD-6/R3: historical as-of scope, timezone, export authority, ownership physical/lineage, quarantine conservative, CAS/restore posture, knowledge/application-order semantics, `E0` equality. | implementation | federated OG-FB-01 |
 | XG-22 | OWNER+IMPL-GATE | Authorization exact DB mutation/lineage migration: `federation_mutation_ledger`, `federation_lineage`, `federation_audit_chain`, ordinal allocator, write-path coverage. | implementation | federated OG-FB-06 |
 | XG-23 | OWNER+OP-EVIDENCE | CAS/backup operational acceptance: replication quorum, degraded policy, verification interval, owner-chosen restore window, drill evidence. | rehearsal | federated OG-FB-07 |
 | XG-24 | OWNER | Product/UI provenance labels/copy acceptance bila UI masuk scope. | GO | federated OG-FB-08 |
@@ -88,31 +111,31 @@ Archive-cutoff berarti data lama disegel sebagai arsip read-only, sedangkan data
 | XG-27 | PROD-GATE | WS-04 rehearsal production-copy lengkap: scale/memory/disk/crash/final-lock/bridge/EM6/chain evidence. | rehearsal | program R2; semua lane acceptance |
 | XG-28 | PROD-GATE+OWNER | Production migration/cutover GO. Hanya owner/program decision setelah XG-01..XG-27 relevan terpenuhi. Tidak ada lane yang boleh mengklaim GO. | GO | program R2; EM6 G-R3-F |
 
-## 3. Pemetaan legacy D2a–D2d
+## 3. Pemetaan legacy OP-D2a–OP-D2d
 
-Legacy D2a–D2d tidak lagi menjadi index terpisah. Jangan menandatangani worksheet lama sebagai keputusan migration final.
+Legacy OP-D2a–OP-D2d tidak lagi menjadi index terpisah. Jangan menandatangani worksheet lama sebagai keputusan migration final.
 
 | Legacy | Canonical R4 mapping | Catatan exact |
 |---|---|---|
-| D2a — panjang cutoff | **XG-18**, dievaluasi lagi pada **XG-27** dan final **XG-28** | 14 hari kalender tetap titik awal desain hot seed; 30 hari hanya ceiling alternatif yang boleh diukur. State/lineage closure tanpa batas umur tetap wajib. Tidak ada tanggal produksi sebelum rehearsal PASS. |
-| D2b — laporan lintas arsip | **XG-21** untuk semantics federated; **XG-24** hanya untuk UI/copy label bila UI masuk scope | Program merekomendasikan federated reporting wajib. Bila bridge belum siap, crossing report harus fail-closed; archive-cutoff tidak boleh menghasilkan laporan yang diam-diam kurang. |
-| D2c — izin unfreeze blocker | **XG-01** untuk pembukaan freeze per lane; **XG-02/XG-03** untuk WS-01; **XG-04** untuk WS-02 | Izin harus sempit per lane. Worksheet lama yang hanya menyebut WS-01/WS-02 tidak cukup untuk WS-03b/c/d/e. Tidak ada implementation sebelum written unfreeze exact. |
-| D2d — target kalender | **XG-18** untuk budget/threshold; **XG-27** untuk rehearsal proof; **XG-28** untuk final GO/cutover | Target kalender tidak boleh diisi sebelum evidence rehearsal. XG-28 tetap keputusan final terpisah. |
+| OP-D2a — panjang cutoff | **XG-18**, dievaluasi lagi pada **XG-27** dan final **XG-28** | 14 hari kalender tetap titik awal desain hot seed; 30 hari hanya ceiling alternatif yang boleh diukur. State/lineage closure tanpa batas umur tetap wajib. Tidak ada tanggal produksi sebelum rehearsal PASS. |
+| OP-D2b — laporan lintas arsip | **XG-21** untuk semantics federated; **XG-24** hanya untuk UI/copy label bila UI masuk scope | Program merekomendasikan federated reporting wajib. Bila bridge belum siap, crossing report harus fail-closed; archive-cutoff tidak boleh menghasilkan laporan yang diam-diam kurang. |
+| OP-D2c — izin unfreeze blocker | **XG-01** untuk pembukaan freeze per lane; **XG-02/XG-03** untuk WS-01; **XG-04** untuk WS-02 | Izin harus sempit per lane. Worksheet lama yang hanya menyebut WS-01/WS-02 tidak cukup untuk WS-03b/c/d/e. Tidak ada implementation sebelum written unfreeze exact. |
+| OP-D2d — target kalender | **XG-18** untuk budget/threshold; **XG-27** untuk rehearsal proof; **XG-28** untuk final GO/cutover | Target kalender tidak boleh diisi sebelum evidence rehearsal. XG-28 tetap keputusan final terpisah. |
 
-Legacy D1–D6 harus dibaca sebagai **dua layer**, bukan satu formulir migration aktif:
+Legacy OP-D1–OP-D6 harus dibaca sebagai **dua layer**, bukan satu formulir migration aktif:
 
 | Legacy surface | Migration routing canonical | Non-migration residue yang masih boleh relevan |
 |---|---|---|
-| D1 trust boundary | Migration signing/trust evidence masuk **XG-25**; bukan owner approval implementation. | Residual host-risk operasional tetap kontrol keamanan harian, tetapi tidak menjadi migration gate terpisah. |
-| D2/D2a–D2d migration architecture/cutoff/unfreeze/calendar | Seluruhnya masuk **XG-01..XG-04, XG-18, XG-21/XG-24, XG-27, XG-28** sesuai tabel di atas. | Tidak ada residue migration yang sah di formulir lama. |
-| D3 signing key custody | Migration production signing/custody masuk **XG-25**. | Backup-key custody rutin tetap mengikuti runbook backup operasional, tetapi tidak membuka migration/cutover. |
-| D4 WhatsApp | Bukan gate migration XG. | Bila masih relevan, ia adalah keputusan produk/operasional non-migration terpisah. |
-| D5 POS draft | Bukan gate migration XG. | Bila masih relevan, ia adalah keputusan produk/security non-migration terpisah. |
-| D6 USB rotation/drill/cleanup | Bagian migration evidence/backup/rehearsal masuk **XG-17/XG-23/XG-27**. | Rotasi USB dan drill rutin non-migration tetap dapat berlaku sebagai kontrol operasional, tetapi tidak membuka freeze/implementation/GO. |
+| OP-D1 trust boundary | Migration signing/trust evidence masuk **XG-25**; bukan owner approval implementation. | Residual host-risk operasional tetap kontrol keamanan harian, tetapi tidak menjadi migration gate terpisah. |
+| OP-D2/OP-D2a–OP-D2d migration architecture/cutoff/unfreeze/calendar | Seluruhnya masuk **XG-01..XG-04, XG-18, XG-21/XG-24, XG-27, XG-28** sesuai tabel di atas. | Tidak ada residue migration yang sah di formulir lama. |
+| OP-D3 signing key custody | Migration production signing/custody masuk **XG-25**. | Backup-key custody rutin tetap mengikuti runbook backup operasional, tetapi tidak membuka migration/cutover. |
+| OPR-D4-WHATSAPP | Bukan gate migration XG. | Bila masih relevan, ia adalah keputusan produk/operasional non-migration terpisah. |
+| OPR-D5-POS-DRAFT | Bukan gate migration XG. | Bila masih relevan, ia adalah keputusan produk/security non-migration terpisah. |
+| OP-D6/OPR-D6-USB-ROUTINE USB rotation/drill/cleanup | Bagian migration evidence/backup/rehearsal masuk **XG-17/XG-23/XG-27**. | Rotasi USB dan drill rutin non-migration tetap dapat berlaku sebagai kontrol operasional, tetapi tidak membuka freeze/implementation/GO. |
 
-Dengan model ini, referensi lama ke “packet D1–D6” tidak menjadi dead-end: pembaca harus memetakan bagian migration ke XG canonical dan hanya memakai residue non-migration pada konteks operasionalnya. Worksheet legacy tetap bukan surface ratification migration.
+Dengan model ini, referensi lama ke “packet OP-D1–OP-D6” tidak menjadi dead-end: pembaca harus memetakan bagian migration ke XG canonical dan hanya memakai residue non-migration pada konteks operasionalnya. Worksheet legacy tetap bukan surface ratification migration.
 
-## 4. Copy-forward owner decisions 1–12 yang diteruskan
+## 4. Copy-forward CF-OD-01..CF-OD-12 yang diteruskan
 
 Daftar ini berasal dari `docs/ops/copy-forward-engine-design-2026-12.md` §19. Nomor lama dipertahankan hanya untuk traceability; canonical ID adalah XG.
 
@@ -155,7 +178,7 @@ Keputusan tambahan yang harus terlihat dalam isian XG-04/XG-06/XG-07:
 
 | Federated gate | Isi exact | Canonical XG |
 |---|---|---|
-| OG-FB-01 | Ratifikasi owner OD-1..OD-6/R3: historical as-of inventory/piutang in-scope final; timezone `Asia/Jakarta`; export canonical generation-directory+registry; backdate/postdate ownership physical/lineage; quarantine fail-universe conservative; projection CAS dua copy + restore/rebuild drill; retrospective economic state as known at query snapshot; application order physical/versioned; `E0:=T0econUtc`. | XG-21 |
+| OG-FB-01 | Ratifikasi owner FED-OD-1..FED-OD-6/R3: historical as-of inventory/piutang in-scope final; timezone `Asia/Jakarta`; export canonical generation-directory+registry; backdate/postdate ownership physical/lineage; quarantine fail-universe conservative; projection CAS dua copy + restore/rebuild drill; retrospective economic state as known at query snapshot; application order physical/versioned; `E0:=T0econUtc`. | XG-21 |
 | OG-FB-02 | Signed `copyforward-movement-ordinal-manifest.v1` dan runtime allocator proof: first ordinal `N+1`, no reuse/gap/collision. | XG-19 |
 | OG-FB-03 | Logical lineage companion output upstream, one-to-one dengan row partition manifest. | XG-26 |
 | OG-FB-04 | Baseline artifact typed confirmation pada `E0/T0econUtc`. | XG-26 |

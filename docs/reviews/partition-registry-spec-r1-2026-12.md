@@ -1,9 +1,9 @@
 # R1 self-review — partition/closure registry executable specification
 
-Tanggal: 2026-12  
-Lane: `x/plan-partition-registry-executable-spec`  
-Target review: `docs/ops/partition-closure-registry-executable-spec-2026-12.md`  
-Companion implementation prompt: `lane-prompts/post-migration/27-partition-registry-spec.md`  
+Tanggal: 2026-12
+Lane: `x/plan-partition-registry-executable-spec`
+Target review: `docs/ops/partition-closure-registry-executable-spec-2026-12.md`
+Companion implementation prompt: `lane-prompts/post-migration/27-partition-registry-spec.md`
 Status: **R1 self-review; specification conditional-pass; bukan implementation-ready verdict; bukan production GO**
 
 ## 1. Verdict ringkas

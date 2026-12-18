@@ -1,7 +1,7 @@
 # Executable specification: partition/closure registry WS-03b/c — 2026-12
 
-Tanggal: 2026-12  
-Lane: `x/plan-partition-registry-executable-spec`  
+Tanggal: 2026-12
+Lane: `x/plan-partition-registry-executable-spec`
 Status: **specification-only; implementation freeze tetap tertutup; bukan owner approval; bukan implementation-ready verdict; bukan production GO**
 
 Dokumen ini menurunkan registry WS-03b/c menjadi kontrak yang dapat dieksekusi oleh implementation lane berikutnya. Ia **bukan implementation**, bukan schema/semantics amendment baru, dan bukan semantic authority kedua. Authority lintas-desain tetap `docs/reviews/ws03-cross-design-reconciliation-2026-12.md`; authority internal WS-03b/c tetap `docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md`; binding turunan WS-03d tetap `docs/ops/copy-forward-engine-design-2026-12.md` section 20/21. Bila dokumen ini bertentangan dengan dokumen-dokumen itu, dokumen ini kalah dan lane harus STOP untuk amendment, bukan menafsirkan sendiri.

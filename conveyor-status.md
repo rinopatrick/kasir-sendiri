@@ -321,3 +321,33 @@ Kontrak ini tetap docs-only. Artifact yang absent-pending-amendment tidak boleh 
 Independent reviewer non-git sempat mengembalikan NEEDS-CHANGES tetapi terbukti membaca state pre-tip/main checkout dan mengaku tidak dapat inspect `a9de4f8..039f11c`; parent validation terhadap blob branch exact menunjukkan blocker sudah tertutup. Reviewer git-aware tambahan masih berjalan saat integrasi; jika nanti menemukan defect baru, ia harus ditangani sebagai post-merge remediation lagi.
 
 Kontrak tetap docs-only candidate amendment. Ia tidak meratifikasi XG-03/C-11, tidak menutup ADV-12/cost-reconstruction first-class artifact gate, tidak mengizinkan WS-02 dispatch, tidak memilih owner numerics, dan tidak membuka freeze/production GO.
+
+---
+
+## 2026-12-18T07:33:39Z — checkpoint trust remediation + WS-01 post-merge defect
+
+### Trust/custody round 2 integrated, dengan catatan proses
+
+- Merge: `e3dc9b3` (`docs(ops): integrasikan remediasi kontrak custody signing`)
+- Source branch tip: `048f82c`
+- Post-merge verify: **PASS 1941/1941**, exit 0
+- Freeze implementation: tetap 0 file berubah; docs-only
+- Catatan integritas proses: independent foreground review gagal karena rate-limit operasional; parent melakukan validasi blob-exact terhadap schema signature, domain separation, custody-copy exclusion, object-shape registry, failure codes, owner-open XG-25, dan hard-gate lane 25 sebelum merge. Ini tetap kandidat kontrak, bukan owner ratification/GO.
+
+### WS-01 post-merge defect valid — correction round 3 dispatched
+
+- Independent reviewer `fd9dd96e` akhirnya selesai dan valid secara blob-exact.
+- Defect post-merge: eligibility owner-correction dapat menimpa row dengan physical `unit_cost_minor IS NOT NULL` bila baseline conversion rejected; kontrak belum mendefinisikan precedence exact-existing guard vs baseline outcome.
+- Nit terkait: vector `artifact-int64-safe-plus-one-v1` salah label; `9007199254740993` adalah MAX_SAFE+2/first unrepresentable positive integer, sedangkan MAX_SAFE+1 representable.
+- Correction round-3 dikirim ke thread WS-01 `mcp:34d4ba9d-6980-4068-90d3-8ac8faa0146b` dengan semantics fail-closed: exact-existing rows tidak eligible, tidak boleh staging overwrite, exact machine-code precedence wajib, vector int64 harus direname/dilabel ulang konsisten.
+- Status kontrak WS-01: **integrated but defective pending round-3 correction**; bukan implementation authorization.
+
+### R4 artifact registry critical path
+
+- Thread: `mcp:8213d4d7-8f3c-4857-8aa5-18748a89ddee`, masih running ordinal 3
+- Branch head terakhir: `1bb4b2c`
+- Lane sedang refresh terhadap keeper `e3dc9b3` karena trust remediation mengubah digest/artifact surface XG-25; ini sesuai invalidation steering, belum terminal/mergeable.
+
+### Boundaries
+
+- No push. Owner gates undecided. Implementation freeze tetap nol untuk lane-lane docs/contract/audit.

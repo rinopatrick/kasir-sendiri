@@ -1196,8 +1196,9 @@ Dependency entry fields exact, semuanya required:
 | `dependencyId` | stable lowercase/uppercase token exact dari section 15 |
 | `sourceFindings[]` | sorted unique finding ids |
 | `requiredArtifactKinds[]` | sorted unique enum `AMENDMENT_OR_RATIFIED_SCHEMA`, `OWNER_DECISION_RECORD`, `MEASUREMENT_EVIDENCE`, `VALIDATOR_ARTIFACT`, `GOLDEN_VECTOR_ARTIFACT`, `INDEPENDENT_REVIEW_ACCEPTANCE` |
-| `directDependencyIds[]` | sorted unique dependency ids; bila diawali `DEP-` harus ada sebagai entry pada object yang sama |
-| `transitiveDependencyIds[]` | sorted unique requirement ids; bila diawali `DEP-` harus ada sebagai entry pada object yang sama; requirement ids upstream seperti `ADV-*`, `WS04-B*`, `XG-*`, `C-*` boleh menunjuk proof requirements eksternal dan tidak dianggap missing rows |
+| `directDependencyIds[]` | sorted unique **DEP-only** dependency object ids; setiap id harus ada sebagai entry pada object yang sama |
+| `transitiveDependencyIds[]` | sorted unique **DEP-only** transitive dependency object ids; setiap id harus ada sebagai entry pada object yang sama; non-`DEP-*` dilarang di closure fields |
+| `upstreamRequirementIds[]` | sorted unique upstream evidence/provenance ids seperti `ADV-*`, `WS04-B*`, `XG-*`, `C-*`; opaque provenance, bukan closure node, dan tidak boleh memakai range shorthand |
 | `status` | closed status enum v1 di bawah |
 | `proofKinds[]` | sorted unique closed proofKind enum di bawah; `NONE` hanya boleh menjadi satu-satunya entry dan berarti belum ada proof |
 | `proofArtifacts[]` | array object refs; cardinality mengikuti closure rules section D |
@@ -1237,7 +1238,9 @@ Byte-layout normative exact: pseudocode di atas adalah grammar, bukan literal wh
 
 Canonical object digest tidak ditambahkan sebagai self-referential field pada `artifact-cas-dependency-status.v1`; digest object runtime adalah digest canonical bytes artifact yang disimpan pada envelope/objectRef storage, bukan field dalam object itu sendiri. Embedded documentation vector hanya membuktikan closure digest, bukan artifact storage digest.
 
-Algorithm validation: duplicate dependency id invalid; duplicate id dalam satu array invalid; unsorted array dinormalisasi hanya untuk digest setelah object shape validation, tetapi artifact serialization wajib sudah sorted; id `DEP-*` yang hilang dari entries invalid; requirement upstream non-`DEP-*` tidak dianggap hilang tetapi tetap masuk digest. Digest output lowercase hex64. Embedded golden vector di section G mempunyai expected digest exact `e06bc6de8ed5edb106cb126f14c13799c8a581ad91d7b347ae387234ad3d4fc0`; validator yang menghasilkan nilai lain untuk object itu invalid.
+Namespace/closure semantics exact: closure graph hanya berisi `DEP-*` entries. `upstreamRequirementIds[]` dan `sourceFindings[]` adalah provenance/evidence obligations yang dimiliki oleh dependency entry tersebut; mereka tidak membentuk recursive node tambahan. Requirement upstream dianggap `SATISFIED` untuk satu dependency hanya bila dependency owner-nya `CLOSED` dengan proof artifacts yang coverage-nya menyebut requirement id itu; selain itu `BLOCKED`. Karena semua proof coverage refs tetap object refs typed, tidak ada evaluasi prose. `sourceFindings[]` encoding exact adalah id individual uppercase/lowercase stable token; range notation seperti `WS04-B1..B10` dilarang dalam machine object dan harus sudah diexpand sebelum serialization.
+
+Algorithm validation: duplicate dependency id invalid; duplicate id dalam satu array invalid; unsorted array dinormalisasi hanya untuk digest setelah object shape validation, tetapi artifact serialization wajib sudah sorted; id `DEP-*` yang hilang dari entries invalid; requirement upstream non-`DEP-*` tidak dianggap hilang tetapi tetap masuk digest. Digest output lowercase hex64. Embedded golden vector di section G mempunyai expected digest exact `2e1ab8dbfa3091d0efb3df2dd1280ac2eff0c33d4d1b5746c16f813b9b502117`; validator yang menghasilkan nilai lain untuk object itu invalid.
 
 #### D. Final-report closure computation exact
 
@@ -1247,6 +1250,8 @@ Algorithm validation: duplicate dependency id invalid; duplicate id dalam satu a
 |---|---|
 | `CLOSED` | semua kondisi true: status `CLOSED_MACHINE_EXACT`; proofArtifacts nonempty dan digest/version valid; `proofKinds` tidak boleh hanya `NONE`; untuk setiap boolean true pada `acceptanceRequirements`, evidence jenis itu ada valid pada field exact (`ownerDecisionRefs`, `measurementEvidenceRefs`, `validatorRefs`, `goldenVectorRefs`, `independentAcceptanceRefs`); direct/transitive requirements semuanya closed/not-applicable dengan proof refs atau explicitly `NOT_APPLICABLE`; registry authoritative bila dependency memerlukan registry; artifact shape valid |
 | `STILL_BLOCKED` | semua status lain, proof missing/invalid, transitive dependency non-closed/unknown, registry non-authoritative/stale, owner/measurement absent, acceptance requirement evidence absent, artifact shape invalid, atau artifact cannot be evaluated |
+
+Positive/mixed validation vectors wajib untuk implementation validator: `GV-DEP-NEG-001` adalah embedded object ini dan expected all `STILL_BLOCKED` plus digest embedded; `GV-DEP-POS-001` synthetic object valid dengan satu dependency `CLOSED_MACHINE_EXACT`, proof refs lengkap, transitive DEP-only refs closed, expected `CLOSED`; `GV-DEP-MIX-001` sama tetapi satu transitive DEP ref tetap blocked, expected `STILL_BLOCKED`; `GV-DEP-BAD-001` memakai non-DEP id pada closure field atau range shorthand pada `sourceFindings`, expected schema invalid. Vector objects adalah test fixtures, bukan production evidence.
 
 Tidak ada nilai ketiga. `CORRECT_STORAGE_FLOOR_ONLY` berarti dokumen storage benar tetapi upstream semantic belum closed; ia selalu map ke `STILL_BLOCKED` untuk implementation dispatch. Registry candidate/non-authoritative/stale selalu map ke `STILL_BLOCKED` walau rows terlihat cocok.
 
@@ -1259,8 +1264,8 @@ Artifact scope enum: `ARTIFACT_SPECIFIC`, `PRODUCTION_SHAPED`, `REHEARSAL_EVIDEN
 | APP-001 | `ALL_BLOCKED_DEPENDENCIES` | `ARTIFACT_SPECIFIC` | each `blockingActivities[]` entry | `ANY` | `BLOCKS_DISPATCH` |
 | APP-002 | `ALL_BLOCKED_DEPENDENCIES` | `PRODUCTION_SHAPED` | each `blockingActivities[]` entry | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
 | APP-003 | `ALL_BLOCKED_DEPENDENCIES` | `REHEARSAL_EVIDENCE` | `SEMANTIC_STORAGE_DRILL`, `WS04_REHEARSAL` bila ada pada entry | `rehearsal` | `BLOCKS_ACCEPTANCE` |
-| APP-004 | semua dependency kecuali `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `GENERIC_FIXTURE_PREPARATION` yang tidak tercakup `blockingActivities[]` dan terbatas generic primitives | `fixture` | `PERMITTED_FIXTURE_ONLY` |
-| APP-005 | `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `SEMANTIC_STORAGE_DRILL` generic synthetic tanpa production-shaped numeric acceptance | `fixture` | `PERMITTED_FIXTURE_ONLY` |
+| APP-004 | semua dependency kecuali `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `GENERIC_FIXTURE_PREPARATION` yang tidak tercakup `blockingActivities[]` dengan triplet exact `fixture/synthetic/contract-fixture` | `fixture` | `PERMITTED_FIXTURE_ONLY` |
+| APP-005 | `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `SEMANTIC_STORAGE_DRILL` dengan triplet exact `fixture/synthetic/contract-fixture` dan tanpa activity `PRODUCTION_SHAPED_ACCEPTANCE` atau `NUMERIC_OWNER_CONFIGURATION` | `fixture` | `PERMITTED_FIXTURE_ONLY` |
 | APP-006 | `DEP-OWNER-XG-01` | `PRODUCTION_SHAPED` | `PRODUCTION_SHAPED_ACCEPTANCE`, `NUMERIC_OWNER_CONFIGURATION`, `PRODUCTION_SIGNING`, `PRODUCTION_GO` | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
 | APP-007 | dependency dengan `finalReportStatus=CLOSED` | any | activity yang tidak lagi tercakup blockingActivities | `ANY` | `NOT_APPLICABLE` |
 
@@ -1327,7 +1332,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-ADV12-01",
@@ -1364,7 +1370,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-ADV1314-01",
@@ -1403,7 +1410,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-ADV15-01",
@@ -1440,7 +1448,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-ADV17-01",
@@ -1477,7 +1486,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-ADV19-01",
@@ -1514,7 +1524,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-CONSUME-01",
@@ -1551,7 +1562,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-EM7P-01",
@@ -1588,7 +1600,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-ENV-01",
@@ -1625,7 +1638,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-OWNER-XG-01",
@@ -1664,7 +1678,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-REG-01",
@@ -1676,11 +1691,7 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "AMENDMENT_OR_RATIFIED_SCHEMA"
       ],
       "directDependencyIds": [],
-      "transitiveDependencyIds": [
-        "ADV-05",
-        "ADV-06",
-        "R4-REG-RETENTION-DEPENDENCY-ORDER-GATE"
-      ],
+      "transitiveDependencyIds": [],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
@@ -1706,6 +1717,11 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
+      ],
+      "upstreamRequirementIds": [
+        "ADV-05",
+        "ADV-06",
+        "R4-REG-RETENTION-DEPENDENCY-ORDER-GATE"
       ]
     },
     {
@@ -1744,31 +1760,12 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-WS04-01",
       "sourceFindings": [
-        "WS04-B1..B10"
-      ],
-      "requiredArtifactKinds": [
-        "AMENDMENT_OR_RATIFIED_SCHEMA"
-      ],
-      "directDependencyIds": [],
-      "transitiveDependencyIds": [
-        "ADV-01",
-        "ADV-04",
-        "ADV-05",
-        "ADV-06",
-        "ADV-07",
-        "ADV-09",
-        "ADV-11",
-        "ADV-12",
-        "ADV-13",
-        "ADV-14",
-        "ADV-16",
-        "ADV-17",
-        "ADV-19",
         "WS04-B1",
         "WS04-B10",
         "WS04-B2",
@@ -1780,6 +1777,11 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
         "WS04-B8",
         "WS04-B9"
       ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
       "status": "HONESTLY_BLOCKED_UPSTREAM",
       "proofArtifacts": [],
       "ownerDecisionRefs": [],
@@ -1805,12 +1807,46 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
+      ],
+      "upstreamRequirementIds": [
+        "ADV-01",
+        "ADV-04",
+        "ADV-05",
+        "ADV-06",
+        "ADV-07",
+        "ADV-09",
+        "ADV-11",
+        "ADV-12",
+        "ADV-13",
+        "ADV-14",
+        "ADV-16",
+        "ADV-17",
+        "ADV-19",
+        "WS04-B1",
+        "WS04-B10",
+        "WS04-B2",
+        "WS04-B3",
+        "WS04-B4",
+        "WS04-B5",
+        "WS04-B6",
+        "WS04-B7",
+        "WS04-B8",
+        "WS04-B9"
       ]
     },
     {
       "dependencyId": "DEP-XG25-01",
       "sourceFindings": [
-        "LANE25-R2-B01..B10",
+        "LANE25-R2-B01",
+        "LANE25-R2-B02",
+        "LANE25-R2-B03",
+        "LANE25-R2-B04",
+        "LANE25-R2-B05",
+        "LANE25-R2-B06",
+        "LANE25-R2-B07",
+        "LANE25-R2-B08",
+        "LANE25-R2-B09",
+        "LANE25-R2-B10",
         "XG-25"
       ],
       "requiredArtifactKinds": [
@@ -1843,7 +1879,8 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     },
     {
       "dependencyId": "DEP-XM-ANCHOR-01",
@@ -1880,10 +1917,11 @@ Object berikut adalah documentation golden vector, bukan runtime evidence dan bu
       "finalReportStatus": "STILL_BLOCKED",
       "proofKinds": [
         "NONE"
-      ]
+      ],
+      "upstreamRequirementIds": []
     }
   ],
-  "transitiveClosureDigest": "e06bc6de8ed5edb106cb126f14c13799c8a581ad91d7b347ae387234ad3d4fc0",
+  "transitiveClosureDigest": "2e1ab8dbfa3091d0efb3df2dd1280ac2eff0c33d4d1b5746c16f813b9b502117",
   "overallFixtureOutput": {
     "schema": "artifact-cas-fixture-output.v1",
     "coverageState": "UPSTREAM_BLOCKED",

@@ -435,6 +435,10 @@ Independent review R3 (`docs/reviews/trust-custody-remediation-r3-independent-re
 
 Status per blocker R3 pada level dokumen: R3-B01..B08 diberi correction contract dalam §5.2D; tidak satupun dianggap executable-closed. R2-B10 tetap blocked dependency exact. Golden byte vectors yang bergantung shape lama dinyatakan stale-non-authoritative; vector final harus diregenerasi implementation lane dari final bytes dan direview independent. Tidak ada implementation, owner decision, production evidence, atau production GO.
 
+### 12.5 Round-5 authority freeze
+
+Round-5 membaca independent review round-4 dan membekukan authority map: §5.2D sole normative oracle; historical sections tidak merge-by-delta; implementation/R2-B10 hard gate tetap blocked sampai independent READY-INTEGRATE. Digest construction proof/attestation dan vector construction recipe anti-self-certification ditulis di §5.2D.9. Semua full-object vector lama stale-non-authoritative dan absence vector adalah fail-closed defect, bukan pass. Ini tetap docs-only dan bukan production GO.
+
 ## 13. Kesimpulan R1
 
 Paket ini memberi kontrak operational/machine-checkable yang cukup untuk direview owner dan dipakai sebagai dasar implementation lane XG-25. Ia sengaja konservatif: fingerprint external tetap root operational, catalog/transcript/ledger hanya evidence, artifact native contracts tidak digandakan, dan owner policy tidak diputuskan agent.

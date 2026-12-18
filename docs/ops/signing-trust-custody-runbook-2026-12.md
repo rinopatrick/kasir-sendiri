@@ -149,11 +149,11 @@ Identity digest authoritative:
 - native/binary artifact: identity SHA-256 final immutable bytes;
 - hash serialized signed container tidak pernah identity. Ia hanya diagnostik non-authoritative bila disimpan di luar field identity. Verifier harus parse, strip, canonicalize, dan recompute root digest.
 
-Input tak dikenal mengikuti aturan §5.2A/§5.2B yang tidak diganti §5.2C: schema/versi/field/enum tak dikenal reject; v2 tidak mempunyai migrasi evidence v1; struktur eksternal length/digest-bound; truncation, corruption, dan konflik sumber fail-closed tanpa winner otomatis.
+Input tak dikenal mengikuti authority freeze XG25-R4 §5.2D saja: schema/versi/field/enum tak dikenal reject; v2 tidak mempunyai migrasi evidence v1; struktur eksternal length/digest-bound; truncation, corruption, dan konflik sumber fail-closed tanpa winner otomatis.
 
 ### 5.2A Implementation-exact nested object contract
 
-> **XG25-R3 supersession:** bagian ini adalah draft v1 historis. Untuk implementasi, amandemen v2 di §5.2C adalah otoritas tunggal; bagian ini hanya dipakai untuk definisi yang tidak diganti eksplisit di sana.
+> **XG25-R3 supersession:** bagian ini adalah draft v1 historis. Untuk implementasi, amandemen v2 di §5.2C adalah otoritas tunggal; bagian ini tidak authority implementasi; semua definisi final harus diekstrak dari §5.2D.
 
 
 Subsection ini adalah schema contract draft v1 historis yang banyak diamendemen oleh §5.2C. Tabel di §5.4–§5.7 adalah penjelasan semantic; bila ada perbedaan detail shape/type/nullability, §5.2C yang menang untuk implementasi v2. Tujuannya: dua implementer independen yang diberi logical object yang sama harus menghasilkan canonical bytes, digest, dan signature preimage yang byte-compatible.
@@ -689,7 +689,7 @@ Private-key copy **dikecualikan** dari `artifact-custody-event.v2`. Ini satu-sat
 
 ### 5.2B Normative object-shape registry dan golden vectors
 
-> **XG25-R3 supersession:** bagian ini adalah draft v1 historis. Untuk implementasi, amandemen v2 di §5.2C adalah otoritas tunggal; bagian ini hanya dipakai untuk definisi yang tidak diganti eksplisit di sana.
+> **XG25-R3 supersession:** bagian ini adalah draft v1 historis. Untuk implementasi, amandemen v2 di §5.2C adalah otoritas tunggal; bagian ini tidak authority implementasi; semua definisi final harus diekstrak dari §5.2D.
 
 
 Subsection ini adalah registry property-level normatif untuk semua nested object v1. Blok type di §5.2A.2 adalah indeks ringkas; root shape di §5.2A.3 dan registry ini adalah satu kontrak yang sama. Bila implementer menemukan perbedaan apa pun di antara keduanya, implementer tidak boleh memilih interpretasi: STOP sebagai documentation defect sampai amendment owner-approved. Unknown property pada setiap object fail-closed.
@@ -1030,7 +1030,7 @@ Negative controls yang harus menghasilkan digest berbeda dan karena itu invalid 
 
 > **XG25-R4 supersession notice:** section ini historical transition. Final complete contract adalah §5.2D; jangan implement dari merge v1/R3.
 
-Amendemen ini adalah kontrak transisi R3; kontrak final authoritative sekarang §5.2D. Bagian §5.2A/§5.2B dipakai hanya untuk definisi yang tidak diganti di sini. Shape, enum, registry, precedence, vector, atau prose v1 yang bertentangan bersifat historis dan tidak boleh diimplementasikan. Karena belum ada implementasi/evidence produksi v1, tidak ada compatibility reader v1: string schema/domain/label v1 pada final evidence invalid.
+Amendemen ini adalah kontrak transisi R3; kontrak final authoritative sekarang §5.2D. Bagian §5.2A/§5.2B tidak authority implementasi. Shape, enum, registry, precedence, vector, atau prose v1 yang bertentangan bersifat historis dan tidak boleh diimplementasikan. Karena belum ada implementasi/evidence produksi v1, tidak ada compatibility reader v1: string schema/domain/label v1 pada final evidence invalid.
 
 #### 5.2C.1 Enum dan tipe tambahan v2
 
@@ -1645,7 +1645,7 @@ Transition function total `(state, ceremonyKind) -> nextState`; selain rows ini 
 (sealed-offline|in-use-window|relocated|backup-copied|separated-copy|destruction-approved,declare-key-copy-incident)->lost|stolen|unexplained sesuai incident outcome exact
 ```
 
-Open/close pairing exact: satu copy maksimal satu open window; open membuat `inUseOpenedByTranscriptDigest` non-null dan close null; close harus merujuk transcript yang memuat step `close-window` dengan digest open yang sama sebagai `expectedDigest`, lalu open null dan close non-null. Overlapping windows, close tanpa open, close berulang, atau missing close saat state bukan `in-use-window` invalid. `copyLabel` width normalized `str(120)` di semua subject/copy. Per-state nullability matrix §5.2C.7 tetap berlaku, dengan `transportMediumDestructionDigest` non-null hanya untuk `physical-destruction`.
+Open/close pairing exact: satu copy maksimal satu open window; open membuat `inUseOpenedByTranscriptDigest` non-null dan close null; close harus merujuk transcript yang memuat step `close-window` dengan digest open yang sama sebagai `expectedDigest`, lalu open null dan close non-null. Overlapping windows, close tanpa open, close berulang, atau missing close saat state bukan `in-use-window` invalid. `copyLabel` width normalized `str(120)` di semua subject/copy. Per-state nullability matrix v2 tetap berlaku sebagaimana dicetak final dalam §5.2D, dengan `transportMediumDestructionDigest` non-null hanya untuk `physical-destruction`.
 
 Owner-decision witness verification exact: transcript `owner-decision-ratification` wajib memiliki step `owner-decision-binding` pass; evidenceRefs memuat attestation artifact. Verifier parse `ownerDecisionWitnessAttestation`, recompute `attestationDigest` atas object tanpa field itu, lalu cocokkan decision document digest, closure extract digest, chosen option digest, ratifier/time window, machine-scope extraction digest, witness identity assertion, environment/installation/incarnation/branch, dan attestation method. `machineScopeExtractionDigestSha256` adalah root-digest style SHA-256 canonical object berisi seluruh machine scope fields final. Equality dilakukan setelah canonical normalization eksplisit: closure `blockingExceptions:"NONE"` -> enum `NONE`, array non-empty -> enum `PRESENT`; ISO time -> micros exact. Tanpa attestation valid, production/rehearsal custody-critical decision invalid.
 
@@ -1702,6 +1702,14 @@ FV-R4-04 input={"defects":["canonical-schema-invalid","domain-signature-unusable
 
 Setiap vector harus disimpan implementation sebagai tiga bagian byte-exact: canonical input object bytes, SHA-256 input bytes, expected serialized `checks[]/failureReasons` canonical bytes. Karena final object shape baru saja distabilkan di section ini, tidak boleh ada vector digest hard-coded yang dihitung sebelum implementation fixture freeze; vector digest final diregenerasi pada implementation lane dari bytes tersebut dan diaudit independent. ND-01..ND-40 tetap matrix drill, dengan mapping ND-31/32 signature, ND-33 owner replay/attestation, ND-34 lineage/head, ND-35/38/39/40 replication, ND-36 scan, ND-37 key-copy; implementation tidak boleh menganggap prose row tanpa executable fixture sebagai pass.
 
+#### 5.2D.9 XG25-R5 authority freeze, digest construction, dan vector recipe
+
+Authority freeze machine-readable: `{"soleNormativeOracle":"5.2D","historicalSections":["5.2A","5.2B","5.2C","5.4","5.5","5.6","5.7","5.8","5.9"],"mergeByDelta":"forbidden","implementationGate":"blocked-until-independent-ready-integrate"}`. Tidak ada instruction implementation yang boleh dijalankan sebelum independent review ulang READY-INTEGRATE; §5.2D adalah contract, bukan authorization implementation.
+
+Digest construction exact untuk semua proof/attestation object adalah root-digest style Lane-25: canonicalize object under suite `kasir-sendiri-canonical-json-sha256-xg25-v1`, remove only its own terminal digest field (`attestationDigest` atau `proofDigest`) and any signature field if present, serialize canonical bytes, then SHA-256 those exact bytes. Tidak ada recursive stripping. `machineScopeExtractionDigestSha256` memakai formula sama atas object closed `{decisionRef,decisionDigestSha256,chosenOptionId,chosenOptionDigestSha256,applicabilityScope,scopeEnvironment,scopeInstallationId,scopeIncarnationId,scopeBranchSequence,scopeArtifactKind,scopeArtifactContentId,scopeCeremonyKind,artifactRefs,artifactDigestsSha256,blockingExceptionsNormalized,notBeforeUtcMicros,notAfterUtcMicros}`. Unknown/nullability exact mengikuti owner decision source.
+
+Vector recipe anti-self-certification: implementation lane tidak boleh menjadi oracle pertama. Independent verifier membangun fixture dari §5.2D shapes, menghitung canonical bytes/digest/signature/chain/proof digests secara independen, lalu membandingkan exact fixture bytes, input digest, expected check order, expected failure union, dan ND outcome. Semua full-object vector pra-R5 stale-non-authoritative. Vector minimum wajib mencakup valid catalog/transcript/event/report, signature-strip/metadata-mutation, owner replay/missing/invalid witness, lineage mismatch/fork/stale/prefix-valid, scan missing/extra/ref-order/final-report attestation, replication stale/degraded/zero/same-domain/expired/recovered, dan FV-R4-01..04 multi-defect. Karena round-5 tetap docs-only, vector byte-exact belum diklaim final sampai recipe ini dieksekusi independent; absence vector adalah fail-closed defect, bukan pass.
+
 
 ### 5.3 Domain separation signature
 
@@ -1732,7 +1740,7 @@ Signature pada custody catalog/transcript/event/report adalah tamper-evidence op
 
 ### 5.4 Schema `kasir-sendiri.signing-key-custody-catalog.v2`
 
-> Tabel berikut adalah semantic summary yang diamendemen. Exact v2 shape, field tambahan incarnation/branch/chain-head/replication/secret-scan, nullability, dan invariant authoritative berada di §5.2C.
+> Tabel berikut adalah semantic summary yang diamendemen. Exact v2 shape, field tambahan incarnation/branch/chain-head/replication/secret-scan, nullability, dan invariant authoritative berada di §5.2D.
 
 
 Catalog adalah append-only/versioned external custody record. Koreksi dilakukan dengan menerbitkan sequence baru, bukan mengedit sequence lama.
@@ -1785,7 +1793,7 @@ Invariants catalog:
 
 ### 5.5 Schema `kasir-sendiri.signing-key-ceremony-transcript.v2`
 
-> Tabel berikut adalah semantic summary yang diamendemen. Exact v2 shape, field tambahan incarnation/branch/chain-head/replication/secret-scan, nullability, dan invariant authoritative berada di §5.2C.
+> Tabel berikut adalah semantic summary yang diamendemen. Exact v2 shape, field tambahan incarnation/branch/chain-head/replication/secret-scan, nullability, dan invariant authoritative berada di §5.2D.
 
 
 Witness transcript adalah satu canonical object per ceremony atau per ceremony session yang lengkap. Ia menghubungkan manusia, prosedur, artifact, key, dan hasil.
@@ -1816,7 +1824,7 @@ Transcript harus cukup bagi verifier untuk menjawab: siapa melakukan apa, pada k
 
 ### 5.6 Schema `kasir-sendiri.artifact-custody-event.v2`
 
-> Tabel berikut adalah semantic summary yang diamendemen. Exact v2 shape, field tambahan incarnation/branch/chain-head/replication/secret-scan, nullability, dan invariant authoritative berada di §5.2C.
+> Tabel berikut adalah semantic summary yang diamendemen. Exact v2 shape, field tambahan incarnation/branch/chain-head/replication/secret-scan, nullability, dan invariant authoritative berada di §5.2D.
 
 
 Artifact custody ledger adalah JSONL canonical object per line, satu event per line, sequence monotonic, dengan chain head. Byte canonical object untuk `eventDigest` tidak memakai trailing newline sesuai §5.2; newline LF (`0x0a`) hanya transport/framing JSONL antar-line dan tidak ikut digest event. Ledger reader reject CRLF ambiguity, blank line, trailing partial line, atau line yang tidak canonical exact. Ia melengkapi native artifact-specific sidecars; tidak menggantikan `em6-relocation-event/v1` atau copy governance forms.
@@ -1849,7 +1857,7 @@ Critical production actions minimum dalam closed enum v2: `relocate`, `backup`, 
 
 ### 5.7 Schema `kasir-sendiri.signing-trust-verification-report.v2`
 
-> Tabel berikut adalah semantic summary yang diamendemen. Exact v2 shape, field tambahan incarnation/branch/chain-head/replication/secret-scan, nullability, dan invariant authoritative berada di §5.2C.
+> Tabel berikut adalah semantic summary yang diamendemen. Exact v2 shape, field tambahan incarnation/branch/chain-head/replication/secret-scan, nullability, dan invariant authoritative berada di §5.2D.
 
 
 Verification report adalah output independent verifier. Outcome machine-checkable hanya boleh `pass`, `fail-closed`, atau `quarantined`; tidak ada `pass-with-gaps` machine outcome.

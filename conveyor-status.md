@@ -698,3 +698,16 @@ Independent re-review round-3 dibuka: thread `mcp:ccbfd660-280f-4820-ac01-90b3ff
 Trust custody R3 independent review (`d99f2cf`) terintegrasi sebagai evidence pada HEAD `1a9be43`. Verdict **NEEDS-CHANGES**, 8 blocker R3-B01..B08: schema v2 tidak self-contained (undefined type storageClass/ordering arrays/budget ambigu), key-copy lifecycle prose-oracle, witness/attestation binding tidak machine-verifiable, incarnation/chain-head tidak terikat lineage, secret-scan coverage tidak dapat dikonstruksi, replication quorum tidak freshness-safe + copy proof replayable, failure oracle kontradiktif/multi-defect vectors non-executable, registry v1 vs amendment v2 tanpa disposition exact. Klaim lane R2-B01..B09 dinilai **overclaim**; hanya R2-B10 exact/honest blocked. Golden vector arithmetic recompute cocok. Post-merge verify PASS 1941/1941 (69.5s, VERIFY_RC=0).
 
 Correction round-4 dikirim ke lane trust `mcp:8ed5fa0b-028a-4a7f-b43d-5e545def99d6` mengikuti 8 langkah required correction order (schema v2 dulu, lalu evidence predicates, lineage/chain, scan+replication, failure oracle, upstream reconcile, regenerate vectors); watcher `b3233f04`. Remediation R3 **tidak diintegrasikan**.
+
+---
+
+## 2026-12-18T16:21:10Z — batch integrasi review + fanout round berikutnya
+
+Terintegrasi sebagai evidence pada keeper: independent review R4 round-5 (`f512570`, NEEDS-CHANGES: blocker R5-01 row/family machine linkage absent, R5-02 revalidation oracle undefined, R5-03 moving-upstream boundary stale, R5-04 XG-22 transitive boundary; candidate round-5 TETAP non-authoritative, tidak boleh menggantikan working draft) dan independent review WS-04 R3 (`f66f3ed`, NEEDS-CHANGES: R3-01 proof artifacts black-box, R3-02 ledger self-attested, R3-03 stableTestId encoding ambigu, R3-04 rollback binding per-scope; R2-02/R2-03 CLOSED-CONTRACT at docs level, R2-06 confirmed BLOCKED-UPSTREAM exact). Verify PASS 1941/1941 (66s, VERIFY_RC=0) pada HEAD `82bedde` — satu run ini mencakup kedua merge docs-only single-file tersebut.
+
+Fanout baru (semua SWE-2.1 Max):
+- trust round-4 independent review: thread `mcp:6e9369c7-3953-4bf0-9ed2-1728300cbc9c`, branch `x/review-trust-custody-round4-independent`, watcher `4ecf06a4` — target koreksi `42bde0c` (schema v2 stabilized 5.2D, overclaim dicabut);
+- WS-04 round-4 correction: lane `mcp:8cdc0177-3fa8-4416-8f8a-2f06f75499d0` melanjutkan `x/plan-ws04-rehearsal-remediation-r2` dari `63ebf6d`, watcher `9e371122` — tutup R3-01..R3-04;
+- R4 round-6 correction: lane `mcp:9e5bd5c8-3531-479f-8406-8ce71573f670` melanjutkan `x/plan-ws03-reconciliation-r5` dari `2740b7a`, watcher `aec27371` — 9 langkah correction order + FINAL-REFRESH GATE wajib terhadap keeper tip tepat sebelum commit.
+
+Masih berjalan dari batch sebelumnya: owner round-2 independent review (thread `mcp:f51603e0`, watcher `ae9f74f6`), CAS round-3 independent review (thread `mcp:ccbfd660`, watcher `5852eee2`).

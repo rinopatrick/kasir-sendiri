@@ -471,3 +471,20 @@ Independent review lanes yang masih berjalan:
 - R4 registry: `mcp:4cb7fe6a-5118-4ecd-ae51-f5c43b820a8d`, branch `x/review-r4-registry-independent`
 
 Sequencing constraint: WS-01 round-3 harus stabilize/integrate lebih dulu, lalu R4 refresh digest/status, baru R4 final dapat dinilai. Correction lanes lain boleh paralel karena mereka adalah upstream moving parts yang nanti harus diserap final R4.
+
+---
+
+## 2026-12-18T09:33:01Z — public push/merge readiness gate dibuka
+
+Fresh verify HEAD `49b21c7`: **PASS 1941/1941**. Freeze production surface `src/`, `scripts/`, `package.json`, `package-lock.json` pada `origin/main..HEAD` = **0 file**.
+
+Namun push/merge belum dinyatakan aman karena repo GitHub adalah **public** dan range `origin/main..HEAD` memuat 123 file non-docs/eksekutable/artifacts sekitar 7.8MB (`ops/`, beberapa `tests/`), plus trailing whitespace historis pada range penuh. Initial spot-check: browser QA password/device secret tampak fixture test-only dan string password memang sudah ada di `origin/main`; CSV/screenshots tampak fixture QA, tetapi belum cukup untuk clearance publik.
+
+Audit lane dibuka:
+
+- Thread: `mcp:12ff72a3-efe1-475f-8729-0c5edeb69c36`
+- Branch: `x/audit-public-push-readiness-r1`
+- Output: `docs/reviews/public-push-readiness-r1-2026-12.md`
+- Pertanyaan exact: `PUSH-BACKUP-SAFE/NOT-SAFE` dan `MERGE-MAIN-SAFE/NOT-SAFE` + blockers/surgical recommendation.
+
+Sampai audit itu selesai, tidak ada push. Ini bukan penolakan permanen; ini gate public-disclosure yang harus dibuktikan.

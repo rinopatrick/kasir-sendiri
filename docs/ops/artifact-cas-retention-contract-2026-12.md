@@ -279,7 +279,7 @@ Versioned evidence schemas minimum:
 |---|---|
 | `artifact-cas-pair-seal-attempt.v1` | `schema` const, `attemptId`, `pairId`, `generationOrdinal` decimal string u64, `actorId` non-secret, `startedAtUtcMicros` decimal string u64, `inputDigestRefs[]` sorted object refs `{schemaName,schemaVersion,objectRef,sha256}`, `environment,dataClass,artifactPurpose` triplet |
 | `artifact-cas-pair-transition-evidence.v1` | `schema` const, `eventId`, `event` enum v1, `fromState/toState` enum v1, `pairId`, `generationOrdinal`, `actorId`, `occurredAtUtcMicros`, `oldTargetSha256/newTargetSha256` tagged presence object, `manifestDigest`, `journalHeadDigest`, `failureClass` closed enum atau `NONE`, `evidenceRefs[]` sorted |
-| `artifact-cas-reseal-event.v1` | `schema` const, `resealEventId`, `pairId`, `predecessorGenerationOrdinal`, `newGenerationOrdinal`, `predecessorTargetSha256`, `predecessorManifestDigest`, `reasonClass` enum `POST_HASH_MUTATION/QUARANTINE_DISPOSITION/CUSTODY_RECOVERY/OPERATOR_DISPOSITION_OTHER`, `incidentRefs[]`, `quarantineRefs[]`, `compareAndSwapJournalRef`, `actorId`, `occurredAtUtcMicros` |
+| `artifact-cas-reseal-event.v1` | `schema` const, `resealEventId`, `pairId`, `predecessorGenerationOrdinal`, `newGenerationOrdinal`, `predecessorTargetSha256`, `predecessorManifestDigest`, `reasonClass` enum `POST_HASH_MUTATION`, `QUARANTINE_DISPOSITION`, `CUSTODY_RECOVERY`, `OPERATOR_DISPOSITION_OTHER`, `incidentRefs[]`, `quarantineRefs[]`, `compareAndSwapJournalRef`, `actorId`, `occurredAtUtcMicros` |
 | `artifact-cas-pair-consumption-evidence.v1` | `schema` const, `pairId`, `generationOrdinal`, `consumptionMarkerDigest`, `finalTransactionDigest`, `activationBoundaryDigest`, `occurredAtUtcMicros`; schema upstream marker/transaction masih absent sehingga object ini tidak dapat valid diproduksi sekarang |
 | `artifact-cas-pair-destruction-evidence.v1` | `schema` const, `pairId`, `generationOrdinal`, `destructionEventId`, `legalHoldPropagationRefs[]`, `dependencyGraphProofRef`, `residualScanDigest`, `destructionMethod`, `occurredAtUtcMicros` |
 
@@ -449,7 +449,7 @@ State machine dibagi dua level. Tidak ada state aggregate yang boleh disimpulkan
 | `AVAILABLE_COPY` | copy verified dan publish registry committed | publish/index transaction commit + parent fsync; visibility flag atomically true | publish evidence; eligible untuk quorum count |
 | `UNAVAILABLE_COPY` | copy hilang, media offline, publish rollback, verification expired/gagal, atau replication dependency absent | tidak dihitung quorum; consumer tidak boleh memilihnya | unavailable reason + last known verified evidence |
 
-Transisi yang tidak sah: `CORRUPT→AVAILABLE_COPY` tanpa `QUARANTINED/REPAIRING` + full-hash verify; `UNVERIFIED→AVAILABLE_COPY` tanpa verification evidence; mengedit bit copy corrupt in-place; menjadikan rename-unknown success tanpa reread/digest proof. Semua transisi gagal menulis immutable failure evidence.
+Transisi yang tidak sah: `CORRUPT→AVAILABLE_COPY` tanpa `QUARANTINED`, `REPAIRING` + full-hash verify; `UNVERIFIED→AVAILABLE_COPY` tanpa verification evidence; mengedit bit copy corrupt in-place; menjadikan rename-unknown success tanpa reread/digest proof. Semua transisi gagal menulis immutable failure evidence.
 
 #### B. Aggregate availability-unit states
 
@@ -505,16 +505,16 @@ Schema logical: `artifact-cas-replication-evidence.v1`. Unknown critical field, 
 | `environment`,`dataClass`,`artifactPurpose` | string enum WS-04 legal | required | triplet binding |
 | `evaluatedAtUtcMicros` | decimal integer string u64 | required | evaluation time monotonic clock source ref terpisah |
 | `bytesAvailable` | decimal integer string u64 | required, normal quorum expectation `"0"`,`"1"`,`"2"` atau lebih sesuai owner | jumlah independent replica domain dengan copy `AVAILABLE_COPY`; bukan byte size |
-| `anchorAvailable` | enum `YES/NO/UNKNOWN/NOT_APPLICABLE` | required | database anchor/binding status; `UNKNOWN` tidak pernah pass |
-| `trustInputAvailable` | enum `YES/NO/UNKNOWN/NOT_APPLICABLE` | required | custody/fingerprint/transcript/currentness input status |
-| `availabilityUnitState` | enum `UNVERIFIED/DEGRADED/AVAILABLE/UNAVAILABLE/FAIL_CLOSED/BLOCKED_UPSTREAM` | required | hasil deterministic aggregation di bawah |
+| `anchorAvailable` | enum `YES`, `NO`, `UNKNOWN`, `NOT_APPLICABLE` | required | database anchor/binding status; `UNKNOWN` tidak pernah pass |
+| `trustInputAvailable` | enum `YES`, `NO`, `UNKNOWN`, `NOT_APPLICABLE` | required | custody/fingerprint/transcript/currentness input status |
+| `availabilityUnitState` | enum `UNVERIFIED`, `DEGRADED`, `AVAILABLE`, `UNAVAILABLE`, `FAIL_CLOSED`, `BLOCKED_UPSTREAM` | required | hasil deterministic aggregation di bawah |
 | `compositeBlockers` | array unique sorted lexicographically of closed enum | required, may be `[]`, never null | blocker exact yang menyebabkan non-AVAILABLE |
 | `copyStates` | array of copy-entry objects sorted lexicographically by `(replicaDomainId,copyId)` | required, length >=1 untuk inventory object; duplicate `(replicaDomainId,copyId)` invalid | per-copy evidence complete schema di bawah |
 | `requiredQuorum` | decimal integer string u64 >= `"2"` | required | quorum yang dievaluasi; owner decision dapat menaikkan ke `"3"` atau lebih, tidak boleh di-infer |
 | `quorumOwnerDecisionRef` | tagged object ref `{present:false}` atau `{present:true,value:{schemaName,schemaVersion,objectRef,sha256}}` | required | owner decision binding untuk requiredQuorum; absent pada fixture harus tetap explicit |
 | `familyId` | enum `F-EM6/F-XM/F-BND/F-PROJ/F-DB/F-TRC/F-OPS/F-BKP/F-XPORT` | required | family inventory exact; tidak di-infer dari path |
-| `artifactCriticality` | enum `TRUST_CRITICAL/COMPOSITE_CRITICAL/NONCRITICAL_OPERATIONAL/FIXTURE_DIAGNOSTIC` | required | nilai typed dari registry/inventory row; implementer tidak mengklasifikasi dari prose. Registry/inventory absent berarti dependency blocked, bukan inference |
-| `dependencyCriticality` | enum `PRODUCTION_TRUST_CRITICAL/FIXTURE_DIAGNOSTIC_ONLY/NOT_APPLICABLE` | required | nilai typed dari dependency applicability rule section 15.1; implementer tidak mengklasifikasi dari prose |
+| `artifactCriticality` | enum `TRUST_CRITICAL`, `COMPOSITE_CRITICAL`, `NONCRITICAL_OPERATIONAL`, `FIXTURE_DIAGNOSTIC` | required | nilai typed dari registry/inventory row; implementer tidak mengklasifikasi dari prose. Registry/inventory absent berarti dependency blocked, bukan inference |
+| `dependencyCriticality` | enum `PRODUCTION_TRUST_CRITICAL`, `FIXTURE_DIAGNOSTIC_ONLY`, `NOT_APPLICABLE` | required | nilai typed dari dependency applicability rule section 15.1; implementer tidak mengklasifikasi dari prose |
 
 Integer comparison rule: semua decimal integer strings dibandingkan sebagai integer u64 setelah canonical decimal validation (no sign, no leading zero kecuali `"0"`), tidak pernah lexical string compare. `bytesAvailable >= requiredQuorum` berarti comparison integer itu.
 
@@ -522,7 +522,7 @@ Criticality validation deterministic: validator tidak mempercayai prose classifi
 | `dependencyStatusRef` | object refs+digest ke artifact section 15.1 | required saat dependency matrix dievaluasi | status/proof binding |
 | `evidenceRefs` | array unique refs/digests | required, may be empty only for synthetic fixture declared | verification/publish/deadline/custody refs |
 
-Copy-entry object schema exact: `replicaDomainId` dan `copyId` lowercase ASCII stable identifiers; `copyState` enum per-copy section 5.2b; `contentSha256` lowercase hex64; `verificationEvidenceRefs[]`, `publishEvidenceRefs[]`, `independenceEvidenceRefs[]`, `mediaEvidenceRefs[]`, `custodyBindingRefs[]` masing-masing array sorted object refs `{schemaName,schemaVersion,objectRef,sha256}`; `staleMarker` enum `NONE/STALE/FORKED/UNKNOWN`; `lagSequenceGap` tagged decimal-string object `{present:false}` atau `{present:true,value:"<u64 decimal>"}`; `lastVerifiedAtUtcMicros` decimal string u64; `mediaState` enum `ONLINE/OFFLINE/OFFSITE/UNKNOWN`. Evidence ref array boleh kosong hanya untuk state `UNVERIFIED`; `AVAILABLE_COPY` wajib verification+publish+independence evidence nonempty. `staleMarker=FORKED` adalah hard contradiction input; `UNKNOWN` membuat copy tidak dapat dihitung quorum.
+Copy-entry object schema exact: `replicaDomainId` dan `copyId` lowercase ASCII stable identifiers; `copyState` enum per-copy section 5.2b; `contentSha256` lowercase hex64; `verificationEvidenceRefs[]`, `publishEvidenceRefs[]`, `independenceEvidenceRefs[]`, `mediaEvidenceRefs[]`, `custodyBindingRefs[]` masing-masing array sorted object refs `{schemaName,schemaVersion,objectRef,sha256}`; `staleMarker` enum `NONE`, `STALE`, `FORKED`, `UNKNOWN`; `lagSequenceGap` tagged decimal-string object `{present:false}` atau `{present:true,value:"<u64 decimal>"}`; `lastVerifiedAtUtcMicros` decimal string u64; `mediaState` enum `ONLINE`, `OFFLINE`, `OFFSITE`, `UNKNOWN`. Evidence ref array boleh kosong hanya untuk state `UNVERIFIED`; `AVAILABLE_COPY` wajib verification+publish+independence evidence nonempty. `staleMarker=FORKED` adalah hard contradiction input; `UNKNOWN` membuat copy tidak dapat dihitung quorum.
 
 Closed `compositeBlockers` enum v1: `NO_VERIFIED_COPY`, `INSUFFICIENT_COPY_QUORUM`, `COPY_STALE_OR_FORKED`, `PUBLISH_PROOF_MISSING`, `REPLICATION_DEADLINE_EXPIRED`, `ANCHOR_BINDING_SCHEMA_ABSENT`, `ANCHOR_UNAVAILABLE`, `ANCHOR_STALE`, `ARTIFACT_ROOT_UNAVAILABLE`, `CUSTODY_INPUT_UNAVAILABLE`, `CUSTODY_CATALOG_FORKED`, `CUSTODY_CATALOG_ROLLED_BACK`, `CUSTODY_EPOCH_COMPROMISED`, `CONSUMPTION_BINDING_SCHEMA_ABSENT`, `CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED`, `CENTRAL_REGISTRY_NOT_AUTHORITATIVE`, `ENVIRONMENT_TAXONOMY_UNRESOLVED`, `WS04_CONTRACT_NOT_DISPATCHABLE`, `OWNER_MEASUREMENT_OR_DECISION_ABSENT`, `SCHEMA_AMENDMENT_ABSENT`, `UNKNOWN_CRITICAL_EVIDENCE`. Tidak ada ellipsis/custom string; blocker baru memerlukan schema version baru.
 
@@ -536,7 +536,7 @@ Input dievaluasi dalam order berikut; first match menang. Tidak ada judgement pr
 | 2 | evidence object invalid/incomplete/unknown critical field, copy state belum pernah dievaluasi, input timestamp/verification refs tidak cukup, atau `quorumOwnerDecisionRef` absent pada production/rehearsal evaluation | `UNVERIFIED` |
 | 3 | hard contradiction true: custody catalog fork/rollback/loss tanpa disposition, compromised epoch exposure, post-hash mutation pada sealed pair, two active generations, replica fork dengan conflicting digest, `staleMarker=FORKED`, only copies quarantined/corrupt, anchor/binding contradictory | `FAIL_CLOSED` |
 | 4 | `bytesAvailable="0"` atau tidak ada copy `AVAILABLE_COPY` tanpa hard contradiction | `UNAVAILABLE` |
-| 5a | critical composite dependency missing/stale/not-current tetapi tidak ada contradictory fork/compromise, dan `dependencyCriticality=PRODUCTION_TRUST_CRITICAL` atau (`artifactCriticality` adalah `TRUST_CRITICAL/COMPOSITE_CRITICAL` dan bukan fixture diagnostic) | `FAIL_CLOSED` |
+| 5a | critical composite dependency missing/stale/not-current tetapi tidak ada contradictory fork/compromise, dan `dependencyCriticality=PRODUCTION_TRUST_CRITICAL` atau (`artifactCriticality` adalah `TRUST_CRITICAL`, `COMPOSITE_CRITICAL` dan bukan fixture diagnostic) | `FAIL_CLOSED` |
 | 5b | critical composite dependency missing/stale/not-current tetapi tidak ada contradictory fork/compromise, dan `environment=fixture`, `artifactPurpose=contract-fixture`, `dependencyCriticality=FIXTURE_DIAGNOSTIC_ONLY` | `UNAVAILABLE` dengan blocker exact |
 | 5c | critical composite dependency missing/stale/not-current pada kombinasi selain 5a/5b | `FAIL_CLOSED` konservatif |
 | 6 | `bytesAvailable="1"` atau kurang dari `requiredQuorum`, atau composite noncritical degraded/deadline active | `DEGRADED` |
@@ -551,7 +551,7 @@ Input dievaluasi dalam order berikut; first match menang. Tidak ada judgement pr
 | `INSUFFICIENT_COPY_QUORUM` | jumlah copy `AVAILABLE_COPY` `< requiredQuorum` |
 | `COPY_STALE_OR_FORKED` | ada copy `staleMarker=STALE/FORKED/UNKNOWN` |
 | `PUBLISH_PROOF_MISSING` | copy yang diklaim `AVAILABLE_COPY` tidak mempunyai publish evidence valid |
-| `REPLICATION_DEADLINE_EXPIRED` | deadline state `EXPIRED/FAILED_CLOSED` untuk unit yang sama |
+| `REPLICATION_DEADLINE_EXPIRED` | deadline state `EXPIRED`, `FAILED_CLOSED` untuk unit yang sama |
 | `ANCHOR_BINDING_SCHEMA_ABSENT` | family memerlukan anchor manifest tetapi schema/validator absent |
 | `ANCHOR_UNAVAILABLE` | schema valid tersedia tetapi object anchor/binding absent/unreadable |
 | `ANCHOR_STALE` | anchor ada tetapi bukan current head/binding untuk artifact generation |
@@ -594,13 +594,13 @@ Input dievaluasi dalam order berikut; first match menang. Tidak ada judgement pr
 |---|---|---|---|
 | `TIMER_NOT_STARTED` | copy-first diagnostic visibility commit atau aggregate masuk `DEGRADED` | `RUNNING` | timerStart recorded |
 | `RUNNING` | elapsed >= owner warning threshold dan belum expired | `WARNING_EMITTED` | warning immutable |
-| `RUNNING/WARNING_EMITTED` | valid deviation accepted **before** deadline instant, scope object cocok, expiry/review date valid | `DEVIATION_ACTIVE` | deviation ref + acceptance time before deadline proof |
-| `RUNNING/WARNING_EMITTED` | elapsed > deadline dan tidak ada valid deviation pada deadline instant | `EXPIRED` | violation evidence immutable |
+| `RUNNING`, `WARNING_EMITTED` | valid deviation accepted **before** deadline instant, scope object cocok, expiry/review date valid | `DEVIATION_ACTIVE` | deviation ref + acceptance time before deadline proof |
+| `RUNNING`, `WARNING_EMITTED` | elapsed > deadline dan tidak ada valid deviation pada deadline instant | `EXPIRED` | violation evidence immutable |
 | `EXPIRED` | valid deviation kemudian ditemukan tetapi cryptographic/journal evidence membuktikan ia ditulis sebelum deadline instant dan scope cocok | `DEVIATION_ACTIVE` | transition hanya koreksi observability; `lateObservedDeviation=true`, violation evidence tetap ada dan tidak retroaktif terhapus |
 | `EXPIRED` | tidak ada valid deviation dan post-deadline action enforcement dimulai | `FAILED_CLOSED` | incident/escalation refs; repair hanya quarantine/incident disposition |
 | `DEVIATION_ACTIVE` | deviation expiry/review deadline lewat tanpa renewal valid | `EXPIRED` | new violation evidence; deviation lama tidak menghapusnya |
-| `RUNNING/WARNING_EMITTED/DEVIATION_ACTIVE` | aggregate kembali `AVAILABLE` dengan evidence valid | `RESOLVED` | resolution proof; prior warnings/violations tetap immutable |
-| `EXPIRED/FAILED_CLOSED` | aggregate kembali `AVAILABLE` setelah incident disposition sah | `RESOLVED` | resolution proof + disposition refs; violation evidence tetap immutable |
+| `RUNNING`, `WARNING_EMITTED`, `DEVIATION_ACTIVE` | aggregate kembali `AVAILABLE` dengan evidence valid | `RESOLVED` | resolution proof; prior warnings/violations tetap immutable |
+| `EXPIRED`, `FAILED_CLOSED` | aggregate kembali `AVAILABLE` setelah incident disposition sah | `RESOLVED` | resolution proof + disposition refs; violation evidence tetap immutable |
 
 Pause/reset manual dilarang; reset hanya melalui `RESOLVED` atau terminal quarantine/disposition. Tidak ada deadlock: deviation yang valid sebelum deadline langsung masuk `DEVIATION_ACTIVE`; deviation yang valid tetapi late-observed dapat meninggalkan `EXPIRED` tanpa menghapus violation evidence; deviation yang ditulis setelah expiry tidak pernah memenuhi guard.
 
@@ -688,9 +688,9 @@ Machine output schema logical `artifact-cas-drill-result.v1` R4. Unknown critica
 | `negativeAssertions` | array sorted by `assertionId` of `{assertionId,result,evidenceRefs[]}`; `result` enum `pass/fail`; `evidenceRefs[]` sorted object refs exact; assertion ids harus exact baseline+row set |
 | `forbiddenActionCount` | decimal integer string u64; pass hanya `"0"` |
 | `dependencyStatusRef` | object ref `{schemaName,schemaVersion,objectRef,sha256}` ke artifact section 15.1; missing/invalid => `DRILL_INVALID` atau `BLOCKED_UPSTREAM` sesuai cause |
-| `outcome` | enum `PASS/FAIL_EXACT/DRILL_INVALID/BLOCKED_UPSTREAM` |
+| `outcome` | enum `PASS`, `FAIL_EXACT`, `DRILL_INVALID`, `BLOCKED_UPSTREAM` |
 
-State-ref object exact: `{schemaName,schemaVersion,objectRef,sha256,stateRole}`; `stateRole` enum `FIXTURE_INPUT/SYSTEM_STATE/REGISTRY/EVIDENCE/OUTPUT`; array sorted by `(schemaName,schemaVersion,objectRef,sha256,stateRole)`. Quantitative object exact: `bytesRead`, `bytesWritten`, `objectsVerified`, `copiesVerified`, `wallTimeMicros` decimal integer strings u64, plus `verificationDepth` enum `FULL_BYTES_PLUS_STRUCTURAL/FULL_BYTES_ONLY/STRUCTURAL_ONLY/MANIFEST_ONLY/NOT_RUN`. `verificationDepth` bukan integer.
+State-ref object exact: `{schemaName,schemaVersion,objectRef,sha256,stateRole}`; `stateRole` enum `FIXTURE_INPUT`, `SYSTEM_STATE`, `REGISTRY`, `EVIDENCE`, `OUTPUT`; array sorted by `(schemaName,schemaVersion,objectRef,sha256,stateRole)`. Quantitative object exact: `bytesRead`, `bytesWritten`, `objectsVerified`, `copiesVerified`, `wallTimeMicros` decimal integer strings u64, plus `verificationDepth` enum `FULL_BYTES_PLUS_STRUCTURAL`, `FULL_BYTES_ONLY`, `STRUCTURAL_ONLY`, `MANIFEST_ONLY`, `NOT_RUN`. `verificationDepth` bukan integer.
 
 Fixture registry logical `artifact-cas-drill-fixture-registry.v1` wajib mendefinisikan per fixture: `fixtureId`, `seed` lowercase hex64, immutable object refs+digests, initial state refs, fault-injection parameters, toolchain whitelist/denylist bila relevan, scratch capacity/path ceiling fixture, dan environment triplet. Registry fixture saat ini adalah contract requirement, bukan implementation artifact; drill tanpa registry valid => `DRILL_INVALID`, bukan pass.
 
@@ -839,7 +839,7 @@ Retention/destruction tidak pernah dinilai per file sendirian. Setiap cleanup ca
 
 ### 10.5 Legal-hold/delete/destruction evidence dan conflict precedence
 
-Retention mempunyai axis ketiga overlay: legal/incident hold. Storage object lifecycle fields minimum: `holdState` enum v1 `HOLD_NONE/HOLD_ACTIVE/REVIEW_OVERDUE/RELEASE_PENDING_VERIFICATION/HOLD_RELEASED`, `holdScopeRefs[]`, `holdAuthorityRef`, `holdReasonRedacted`, `holdStartUtc`, `holdReviewDeadlineUtc`, `holdReleaseApprovalRef`, `holdReleaseWitnessRef`, `priorBlockingState` tagged presence object saat `RELEASE_PENDING_VERIFICATION`, dan `holdEvidenceRefs[]`. Reason tidak memuat secret/legal advice/raw personal data; cukup redacted category/reference. Enum v1 ini adalah satu-satunya machine vocabulary; tidak ada machine output lama tiga nilai.
+Retention mempunyai axis ketiga overlay: legal/incident hold. Storage object lifecycle fields minimum: `holdState` enum v1 `HOLD_NONE`, `HOLD_ACTIVE`, `REVIEW_OVERDUE`, `RELEASE_PENDING_VERIFICATION`, `HOLD_RELEASED`, `holdScopeRefs[]`, `holdAuthorityRef`, `holdReasonRedacted`, `holdStartUtc`, `holdReviewDeadlineUtc`, `holdReleaseApprovalRef`, `holdReleaseWitnessRef`, `priorBlockingState` tagged presence object saat `RELEASE_PENDING_VERIFICATION`, dan `holdEvidenceRefs[]`. Reason tidak memuat secret/legal advice/raw personal data; cukup redacted category/reference. Enum v1 ini adalah satu-satunya machine vocabulary; tidak ada machine output lama tiga nilai.
 
 Precedence exact:
 
@@ -864,7 +864,7 @@ Hold state closed enum v1 adalah satu-satunya machine vocabulary: `HOLD_NONE`, `
 | `HOLD_NONE` | placement valid: authority, scope/content refs, digest, deadline, witness/legal refs valid | `HOLD_ACTIVE` | placement event immutable |
 | `HOLD_ACTIVE` | evaluation pada `now > holdReviewDeadlineUtc` tanpa release/renewal valid | `REVIEW_OVERDUE` | escalation event wajib sebelum operasi destruction apa pun; blocking penuh tetap |
 | `REVIEW_OVERDUE` | renewal valid: authority, scope/content refs, new deadline, digest, witness/legal refs valid | `HOLD_ACTIVE` | overdue interval tetap immutable evidence |
-| `HOLD_ACTIVE/REVIEW_OVERDUE` | release request well-formed | `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` wajib recorded exact sebagai state asal; destruction tetap blocked |
+| `HOLD_ACTIVE`, `REVIEW_OVERDUE` | release request well-formed | `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` wajib recorded exact sebagai state asal; destruction tetap blocked |
 | `RELEASE_PENDING_VERIFICATION` | release valid: authority, digest, scope match, approval+witness valid | `HOLD_RELEASED` | post-release MIN-R/MAX-R due state dievaluasi ulang; expired MAX-R menjadi due tetapi tetap memerlukan fresh scan/propagation proof |
 | `RELEASE_PENDING_VERIFICATION` | release invalid/unknown/forked | recorded `priorBlockingState` | incident evidence; destruction blocked |
 | `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` missing/corrupt/unknown | `HOLD_ACTIVE` | conservative state-memory recovery; incident evidence; destruction blocked |
@@ -881,15 +881,15 @@ Per-copy propagation object logical `artifact-cas-legal-hold-propagation.v1` sch
 | `objectRefs` | array sorted object refs `{schemaName,schemaVersion,objectRef,sha256}`, min length 1 |
 | `replicaDomainId`,`copyId` | lowercase ASCII stable ids |
 | `locatorDigest` | lowercase hex64 digest of normalized locator; raw optional locator tidak disimpan |
-| `mediaState` | enum `ONLINE/OFFLINE/OFFSITE/UNKNOWN` |
+| `mediaState` | enum `ONLINE`, `OFFLINE`, `OFFSITE`, `UNKNOWN` |
 | `scanOutcome` | `holdCheck` outcome enum v1 |
-| `propagationState` | enum `APPLIED/NOT_APPLICABLE/UNREACHABLE/UNKNOWN/FORKED` |
-| `notApplicableReason` | enum `NONE/COPY_OUTSIDE_HOLD_SCOPE/COPY_ALREADY_EVIDENCED_DESTROYED/COPY_WORM_NO_DELETE_CAPABILITY/DERIVED_TRANSIENT_ALREADY_EXPIRED`; wajib `NONE` kecuali propagationState `NOT_APPLICABLE` |
+| `propagationState` | enum `APPLIED`, `NOT_APPLICABLE`, `UNREACHABLE`, `UNKNOWN`, `FORKED` |
+| `notApplicableReason` | enum `NONE`, `COPY_OUTSIDE_HOLD_SCOPE`, `COPY_ALREADY_EVIDENCED_DESTROYED`, `COPY_WORM_NO_DELETE_CAPABILITY`, `DERIVED_TRANSIENT_ALREADY_EXPIRED`; wajib `NONE` kecuali propagationState `NOT_APPLICABLE` |
 | `scanStartedUtcMicros`,`scanCompletedUtcMicros` | decimal integer string u64; completed >= started |
 | `residualScanDigest` | tagged digest object exact `{"present":false}` atau `{"present":true,"value":"<lowercase hex64>"}`; `{present:false}` hanya sah bila scan incomplete; complete scan wajib present true |
 | `evidenceRefs` | array sorted object refs/digests |
 
-Canonicalization/digest propagation proof memakai `kasir-sendiri-canonical-json-sha256-v1` exact dari copy-forward §20.19: key sort UTF-16, duplicate key reject, no trailing newline untuk single object, bigint/integer decimal string, non-finite reject, strings byte-preserving tanpa Unicode normalization; digest adalah lowercase hex sha256 atas canonical bytes. Unknown critical field, duplicate key, missing required field, wrong enum/type, negative/overflow, atau inconsistent `notApplicableReason` membuat object invalid. Known-copy inventory closure: destruction hanya sah bila semua known copies `APPLIED` atau `NOT_APPLICABLE` dengan reason enum sah; `UNREACHABLE/UNKNOWN/FORKED` mem-block. Offline/offsite media yang belum ter-scan tidak dapat dianggap clean. Scan incomplete tidak pernah diubah menjadi released.
+Canonicalization/digest propagation proof memakai `kasir-sendiri-canonical-json-sha256-v1` exact dari copy-forward §20.19: key sort UTF-16, duplicate key reject, no trailing newline untuk single object, bigint/integer decimal string, non-finite reject, strings byte-preserving tanpa Unicode normalization; digest adalah lowercase hex sha256 atas canonical bytes. Unknown critical field, duplicate key, missing required field, wrong enum/type, negative/overflow, atau inconsistent `notApplicableReason` membuat object invalid. Known-copy inventory closure: destruction hanya sah bila semua known copies `APPLIED` atau `NOT_APPLICABLE` dengan reason enum sah; `UNREACHABLE`, `UNKNOWN`, `FORKED` mem-block. Offline/offsite media yang belum ter-scan tidak dapat dianggap clean. Scan incomplete tidak pernah diubah menjadi released.
 
 ## 11. Chain-of-custody relocation
 
@@ -1184,7 +1184,7 @@ Matrix section 15 adalah human-readable coordination table. Gate dispatch implem
 | `generatedAtUtcMicros` | decimal integer string u64; `"0"` hanya reserved untuk embedded documentation golden vector, artifact runtime wajib real evaluation timestamp |
 | `evaluatedCommit` | tagged commit object exact |
 | `evaluatedIntegrationCommit` | tagged commit object exact |
-| `registryReference` | object exact dengan fields `path` string, `gitObject` lowercase sha1 hex40, `blobSha256` lowercase hex64, `authorityState` enum `RATIFIED_AUTHORITATIVE/AMENDMENT_CANDIDATE_NON_AUTHORITATIVE/ABSENT/SUPERSEDED_OR_REJECTED`; tidak ada revision/commit duplicate representation |
+| `registryReference` | object exact dengan fields `path` string, `gitObject` lowercase sha1 hex40, `blobSha256` lowercase hex64, `authorityState` enum `RATIFIED_AUTHORITATIVE`, `AMENDMENT_CANDIDATE_NON_AUTHORITATIVE`, `ABSENT`, `SUPERSEDED_OR_REJECTED`; tidak ada revision/commit duplicate representation |
 | `dependencies` | array dependency entries sorted lexicographically by `dependencyId` |
 | `transitiveClosureDigest` | lowercase hex64 computed exactly oleh algorithm section C |
 | `overallFixtureOutput` | object `artifact-cas-fixture-output.v1` strict di section F |
@@ -1195,7 +1195,7 @@ Dependency entry fields exact, semuanya required:
 |---|---|
 | `dependencyId` | stable lowercase/uppercase token exact dari section 15 |
 | `sourceFindings[]` | sorted unique finding ids |
-| `requiredArtifactKinds[]` | sorted unique enum `AMENDMENT_OR_RATIFIED_SCHEMA/OWNER_DECISION_RECORD/MEASUREMENT_EVIDENCE/VALIDATOR_ARTIFACT/GOLDEN_VECTOR_ARTIFACT/INDEPENDENT_REVIEW_ACCEPTANCE` |
+| `requiredArtifactKinds[]` | sorted unique enum `AMENDMENT_OR_RATIFIED_SCHEMA`, `OWNER_DECISION_RECORD`, `MEASUREMENT_EVIDENCE`, `VALIDATOR_ARTIFACT`, `GOLDEN_VECTOR_ARTIFACT`, `INDEPENDENT_REVIEW_ACCEPTANCE` |
 | `directDependencyIds[]` | sorted unique dependency ids; bila diawali `DEP-` harus ada sebagai entry pada object yang sama |
 | `transitiveDependencyIds[]` | sorted unique requirement ids; bila diawali `DEP-` harus ada sebagai entry pada object yang sama; requirement ids upstream seperti `ADV-*`, `WS04-B*`, `XG-*`, `C-*` boleh menunjuk proof requirements eksternal dan tidak dianggap missing rows |
 | `status` | closed status enum v1 di bawah |
@@ -1209,7 +1209,7 @@ Dependency entry fields exact, semuanya required:
 | `acceptanceRequirements` | object exact booleans `ownerDecisionRequired`, `measurementRequired`, `validatorRequired`, `goldenVectorRequired`, `independentAcceptanceRequired`; machine field ini menentukan gate mana yang wajib, bukan prose “bila diminta” |
 | `blockingActivities[]` | sorted unique closed activity enum: `ARTIFACT_SPECIFIC_IMPLEMENTATION`, `SEMANTIC_STORAGE_DRILL`, `WS04_REHEARSAL`, `PRODUCTION_SHAPED_ACCEPTANCE`, `NUMERIC_OWNER_CONFIGURATION`, `PRODUCTION_SIGNING`, `PRODUCTION_GO`, `GENERIC_FIXTURE_PREPARATION` |
 | `exactStopToken` | one STOP token exact section 15 |
-| `finalReportStatus` | enum `CLOSED/STILL_BLOCKED` computed oleh section D |
+| `finalReportStatus` | enum `CLOSED`, `STILL_BLOCKED` computed oleh section D |
 
 Closed status enum v1: `CLOSED_MACHINE_EXACT`, `CORRECT_STORAGE_FLOOR_ONLY`, `CONDITIONAL_DEFERRED_UPSTREAM_MOVING`, `HONESTLY_BLOCKED_UPSTREAM`, `OWNER_DECISION_ABSENT`, `MEASUREMENT_EVIDENCE_ABSENT`, `SCHEMA_OR_VALIDATOR_ABSENT`, `NOT_APPLICABLE`. Closed proofKind enum: `RATIFIED_AMENDMENT`, `OWNER_DECISION_RECORD`, `VALIDATOR_PASS_ARTIFACT`, `GOLDEN_VECTOR_PASS_ARTIFACT`, `MEASUREMENT_EVIDENCE_ARTIFACT`, `INDEPENDENT_REVIEW_ACCEPTANCE`, `ABSENCE_PROOF`, `NONE`. `proofKinds` array sorted unique; non-empty proof evidence harus konsisten dengan kinds yang dideklarasikan.
 
@@ -1253,17 +1253,17 @@ Artifact scope enum: `ARTIFACT_SPECIFIC`, `PRODUCTION_SHAPED`, `REHEARSAL_EVIDEN
 |---|---|---|---|---|---|
 | APP-001 | `ALL_BLOCKED_DEPENDENCIES` | `ARTIFACT_SPECIFIC` | each `blockingActivities[]` entry | `ANY` | `BLOCKS_DISPATCH` |
 | APP-002 | `ALL_BLOCKED_DEPENDENCIES` | `PRODUCTION_SHAPED` | each `blockingActivities[]` entry | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
-| APP-003 | `ALL_BLOCKED_DEPENDENCIES` | `REHEARSAL_EVIDENCE` | `SEMANTIC_STORAGE_DRILL/WS04_REHEARSAL` bila ada pada entry | `rehearsal` | `BLOCKS_ACCEPTANCE` |
+| APP-003 | `ALL_BLOCKED_DEPENDENCIES` | `REHEARSAL_EVIDENCE` | `SEMANTIC_STORAGE_DRILL`, `WS04_REHEARSAL` bila ada pada entry | `rehearsal` | `BLOCKS_ACCEPTANCE` |
 | APP-004 | semua dependency kecuali `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `GENERIC_FIXTURE_PREPARATION` yang tidak tercakup `blockingActivities[]` dan terbatas generic primitives | `fixture` | `PERMITTED_FIXTURE_ONLY` |
 | APP-005 | `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `SEMANTIC_STORAGE_DRILL` generic synthetic tanpa production-shaped numeric acceptance | `fixture` | `PERMITTED_FIXTURE_ONLY` |
-| APP-006 | `DEP-OWNER-XG-01` | `PRODUCTION_SHAPED` | `PRODUCTION_SHAPED_ACCEPTANCE/NUMERIC_OWNER_CONFIGURATION/PRODUCTION_SIGNING/PRODUCTION_GO` | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
+| APP-006 | `DEP-OWNER-XG-01` | `PRODUCTION_SHAPED` | `PRODUCTION_SHAPED_ACCEPTANCE`, `NUMERIC_OWNER_CONFIGURATION`, `PRODUCTION_SIGNING`, `PRODUCTION_GO` | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
 | APP-007 | dependency dengan `finalReportStatus=CLOSED` | any | activity yang tidak lagi tercakup blockingActivities | `ANY` | `NOT_APPLICABLE` |
 
 Precedence exact: `BLOCKS_DISPATCH` mengalahkan `BLOCKS_ACCEPTANCE`; keduanya mengalahkan `PERMITTED_FIXTURE_ONLY`; `NOT_APPLICABLE` hanya berlaku bila tidak ada blocking rule match. Output fixture yang permitted tidak pernah menjadi rehearsal/readiness/production evidence. Artifact-specific schema/inventory/enforcement untuk dependency rows STOP sampai authoritative binding ada; “bytes/hash cocok” tidak menutup dependency.
 
 #### F. Fixture output object strict
 
-`artifact-cas-fixture-output.v1` fields exact: `schema` const; `coverageState` enum `FIXTURE_COVERAGE_ONLY/UPSTREAM_BLOCKED/NOT_IMPLEMENTED/PRODUCTION_FORBIDDEN`; `productionEvidenceClaim=false` const; `environment="fixture"`; `dataClass="synthetic"`; `artifactPurpose="contract-fixture"`; `blockedDependencies[]` sorted unique; `exactStopTokens[]` sorted unique; `testEvidenceRefs[]` object refs. Exit semantic: implementation fixture hanya boleh exit pass bila expected scope adalah generic primitives dan output object valid; artifact-specific/production-shaped output harus `UPSTREAM_BLOCKED` atau `PRODUCTION_FORBIDDEN`, bukan pass.
+`artifact-cas-fixture-output.v1` fields exact: `schema` const; `coverageState` enum `FIXTURE_COVERAGE_ONLY`, `UPSTREAM_BLOCKED`, `NOT_IMPLEMENTED`, `PRODUCTION_FORBIDDEN`; `productionEvidenceClaim=false` const; `environment="fixture"`; `dataClass="synthetic"`; `artifactPurpose="contract-fixture"`; `blockedDependencies[]` sorted unique; `exactStopTokens[]` sorted unique; `testEvidenceRefs[]` object refs. Exit semantic: implementation fixture hanya boleh exit pass bila expected scope adalah generic primitives dan output object valid; artifact-specific/production-shaped output harus `UPSTREAM_BLOCKED` atau `PRODUCTION_FORBIDDEN`, bukan pass.
 
 #### G. Embedded canonical pre-dispatch golden object (all rows conservative)
 

@@ -98,6 +98,8 @@ Sebelum R4 boleh menjadi authoritative, reviewer/owner minimal harus menjawab/me
 
 ## 7. Verifikasi lane
 
+Catatan required-reading: `docs/reviews/migration-test-contract-coverage-2026-12.md` tidak ada pada base `1fbd926981bd9701d0b074f81bb1d7bac2ad338a`, sehingga tidak dapat dibaca dan tidak dipakai sebagai evidence. Semua dokumen wajib lain yang tersedia di base dibaca/ditelusuri sebagai input lane.
+
 Verifikasi repository yang relevan dicatat di akhir lane. Hasil exact harus dibaca bersama status freeze: lane ini docs-only dan tidak mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
 
 - Initial `npm run verify` sebelum dependency environment tersedia gagal exact pada `tsc --noEmit` dengan error `'tsc' is not recognized as an internal or external command` karena `node_modules` absent.

@@ -12,6 +12,23 @@ serta prompt blocked `lane-prompts/post-migration/28-artifact-registry-implement
 
 Karena reviewer adalah lane yang sama dengan penulis, hasilnya tidak boleh diperlakukan sebagai independent adversarial approval. Ia hanya memeriksa cakupan, konsistensi internal, dan residual risk sebelum owner/independent review.
 
+
+## 0. R6 honest self-review update
+
+Review independent R5 ber-verdict NEEDS-CHANGES (blocker R5-01..R5-04 plus penilaian ulang bahwa blocker 4/5/6 R4 belum closed). Self-review jujur R6:
+
+| Blocker | Disposition R6 | Evidence exact |
+|---|---|---|
+| R5-01 row/family machine linkage absent | `closed-by-machine-model` | `artifactRowModel` v1: 72 rows, key `artifactSchema` unik, per-row `familyId`+`normalizationState` byte-copy family state; pseudo-families diformalkan `contextScopes`; drill-report terhubung edges; `custodyToCurrencyFamilyMap` versioned. Consumer machine kini dapat resolve row→family→state tanpa prose. |
+| R5-02 revalidation oracle undefined | `closed-by-full-specification` | Section 0B: canonicalization, closed shapes, cardinality/sorting, digest formulas, decision tiers+witness/owner validation, golden vectors RV-P1/N1..N10. Tanpa artifact valid, currency closure masih dilarang — spec ada, artifact belum diproduksi. |
+| R5-03 moving-upstream boundary stale/false | `closed-by-keeper-reconciliation` | Pin refresh; WS-01 round-4 incorporated dan family upgraded contract-level; false statement WS-04 dikoreksi — R2/R3 reviews terintegrasi NEEDS-CHANGES, round-4 correction bergerak; trust/CAS/owner states exact per review terintegrasi. |
+| R5-04 XG-22 transitive boundary | `closed-by-opaque-digest-decision` | Trust/custody refs dalam migration input = opaque digest refs; exactness XG-22 tidak bergantung schema validation XG-25; dinyatakan eksplisit dua arah (bukan schema-validated). |
+| R4-4 XG-22 wire exactness gaps | `closed-by-wire-exactness-r6` | `snapshotOrIncarnationRef` byte-exact; `proofPhase` path/type/criticality exact; `firstWriteProofRef` closed shape; `evidenceClass` dihapus dari family; golden vectors XV-P1/N1..N8. |
+| R4-5 XG-25 vocabulary gaps | `closed-by-machine-vocabulary` | JSON `custody-artifact-vocabulary.v1` versioned, native schemaRef inventory, byte-exact kind/role rules, rowTableRef machine-generated; rows tetap conditional-deferred — vocabulary tidak fake-normalize. |
+| R4-6 WS-04 taxonomy/wire | `corrected-to-explicitly-blocked` | Transitional enum withdrawn (upstream-rejected); rows explicitly blocked; deviation wire schema completed dengan golden vectors DV-P0/P1/N1..N9. R6 mengakui disposition R5 di sini **keliru** dan memperbaikinya. |
+
+Pengakuan jujur yang tetap: (a) revalidation artifact belum pernah diproduksi — currency closure belum dapat diklaim sampai ada; (b) rows conditional/deferred tidak boleh dinormalisasi sebelum upstream settle; (c) independent review baru dapat menguji machine consumption end-to-end — row model/0B spec dirancang agar tidak butuh prose judgement; (d) candidate tetap non-authoritative progress evidence dan tidak menggantikan keeper working draft.
+
 ## 1. Verdict ringkas
 
 **Verdict self-review R5:** R4/R5 candidate layak diajukan ulang sebagai **amendment candidate untuk owner/independent review**, dengan syarat statusnya tetap non-authoritative sampai ratifikasi. Enam blocker independent ditutup pada level contract candidate atau fail-closed deferral exact sesuai closure map section 1A. Candidate tetap belum implementation-ready karena owner choices belum diputus, upstream trust/CAS/WS-04/owner/WS-01 correction lanes masih moving, rows conditional/deferred tidak boleh dipakai sebagai normalized exact-final, dan ripple ratification lintas consumer masih wajib.

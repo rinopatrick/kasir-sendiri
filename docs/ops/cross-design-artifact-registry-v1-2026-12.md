@@ -1,13 +1,15 @@
-# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R5
+# Registry artifact lintas-desain v1 — amendment candidate R4, koreksi R6
 
 Tanggal: 2026-12
-Status: **amendment candidate koreksi R5; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
+Status: **amendment candidate koreksi R6; belum authoritative sampai owner review/ratification; bukan implementation authorization dan bukan production GO**
 
 Registry ini adalah kandidat single source untuk identitas artifact lintas WS-01/WS-02/WS-03b/c/d/e, chain EM6–EM10, exact federation lineage migration XG-22, dan signing/trust custody XG-25. Ia tidak menggantikan semantic authority domain masing-masing: partition/closure tetap `archive-cutoff-partition-closure-registry.v1`; selection executable tetap `copyforward-selection-matrix.v1`; report semantics tetap kontrak WS-03e; lineage/installer semantics tetap kontrak XG-22; custody/witness semantics tetap runbook XG-25. Registry ini hanya mengikat identitas, role, producer/consumer, binding, dan failure behavior artifact.
 
 Integration context update: `docs/ops/exact-lineage-migration-design-2026-12.md` dan `docs/ops/signing-trust-custody-runbook-2026-12.md` sudah terintegrasi di main repo setelah base lane ini. Steering final dan refresh terakhir menunjukkan `integrate/keeper` telah bergerak ke WS-01 remediated streaming contract, partition registry blocked candidate, WS-04 rehearsal contract, EM7+ whitespace/scale contract cleanup, artifact CAS/retention correction, serta remediasi implementation-exact signing/trust custody evidence contract. Registry candidate ini mendaftarkan/mengoordinasikan family XG-22/XG-25 di section 2.5–2.6, memperketat WS-01 owner-correction identity di section 2.2, dan mendaftarkan tiga artifact WS-04 yang mempunyai schema exact di section 2.7. Karena owner packet, artifact CAS, WS-04 non-exact schemas, partition generated registry, EM7+ proposal formats, exact-lineage, custody, dan family correction-scoped lain masih subject hard gates/owner ratification, tidak ada row di sini yang boleh dibaca sebagai settled implementation authority sebelum owner/independent ratification.
 
 R5 correction update: independent review `docs/reviews/ws03-r4-independent-review-2026-12.md` pada branch review memberi verdict NEEDS-CHANGES dengan enam blocker. Revisi ini menutupnya sebisa mungkin pada level contract: currency/invalidation dipisah dari provenance, dependency coverage diperluas dan scope claim dibatasi, ADV-06 diturunkan ke gate explicit, XG-22 envelope/first-write/compatibility diputus sebagai candidate exact, XG-25 diberi controlled vocabulary tetapi rows tetap conditional-deferred karena remediation upstream bergerak, dan WS-04 diberi rekonsiliasi pin-faithful tetapi rows tetap conditional-deferred karena remediation R2 upstream belum terintegrasi/diratifikasi. Tidak ada bagian R5 yang membuka Lane 28 atau production GO.
+
+R6 correction update: independent review `docs/reviews/ws03-r5-independent-review-2026-12.md` (git object `f512570558aceaddcfd41d5bdd9115667201c323`) memberi verdict NEEDS-CHANGES dengan empat blocker baru R5-01..R5-04. Koreksi ini: (1) row/family machine model dipasang — `artifactRowModel` berisi 72 rows dengan `rowId` stabil, `artifactSchema` key unik, `familyId` exact, dan `normalizationState` per-row byte-copy dari family state; pseudo-family `lane-dispatch-context`/`test-contract-context` diformalkan sebagai `contextScopes` di luar affectedFamilies; `independent-negative-drill-report` terhubung ke dependency edges artifact-CAS/XG-25; mapping versioned custody↔currency family namespace dipasang. (2) `cross-design-artifact-registry-revalidation.v1` kini fully-specified di section 0B — canonicalization, closed schema, cardinality/ordering, digest formulas, decision tiers, witness rules, golden vectors — tanpa artifact valid yang memenuhinya currency closure tetap dilarang. (3) Keeper direconcile pada pin baru: WS-01 round-4 (`effectiveQtyUnits`/three-state quantity/exact-existing precedence) sudah terintegrasi dan family wire WS-01 di-upgrade; pernyataan R5 yang false tentang review WS-04 dikoreksi; state trust/WS-04/CAS/owner mencerminkan review terintegrasi terbaru. (4) XG-22 wire exactness: `snapshotOrIncarnationRef` byte-exact menggantikan invensi `productionIncarnationRef`, `proofPhase` ditempatkan exact, activation proof reference fields dinyatakan, `evidenceClass` dihapus dari family XG-22, trust/custody refs diputus opaque digest references. (5) XG-25 vocabulary machine-readable dengan native schemaRef inventory. (6) WS-04: transitional enum TIDAK distandardisasi — rows explicitly blocked; deviation-log wire schema dilengkapi dengan golden vectors. (7) Rekonsiliasi naming lintas-lane diputus per konflik. Tidak ada bagian R6 yang membuka Lane 28 atau production GO.
 
 ## 0A. Provenance pin, dependency manifest, dan invalidation machine contract
 
@@ -21,20 +23,20 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
 
 ```json
 {
-  "schema": "cross-design-artifact-registry-currency.v2",
+  "schema": "cross-design-artifact-registry-currency.v3",
   "registryCandidateId": "ws03-r5-cross-design-artifact-registry-v1",
   "registryDocumentPath": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
-  "registryCandidateRevision": "r5",
+  "registryCandidateRevision": "r6",
   "authorityState": "amendment-candidate-not-authoritative",
   "provenancePin": {
     "integrationBranch": "integrate/keeper",
-    "integrationCommit": "bf9a3f62a2c5d0dba1013c8f339547a642cd7f30",
+    "integrationCommit": "9a3e8f66714801810086db7852b0834e8e47f348",
     "role": "provenance-only-point-in-time-inspection-not-currency",
     "digestAlgorithm": "sha256-over-git-blob-bytes"
   },
   "selfIdentity": {
-    "candidateRevision": "r5",
-    "supersedesCandidateRevision": "r4",
+    "candidateRevision": "r6",
+    "supersedesCandidateRevision": "r5",
     "selfExemption": "integration, review, status movement, or ratification of this exact candidate revision is not dependency movement and never invalidates this candidate; only owner rejection or a newer ratified/superseding amendment triggers REGISTRY_SUPERSEDED_OR_REJECTED"
   },
   "coverageScope": {
@@ -52,50 +54,78 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     {
       "familyId": "pre-existing-r4-cross-design-rows",
       "normalizationState": "contract-exact-candidate",
-      "blockingDependencies": []
+      "blockingDependencies": [],
+      "stateEvidenceRefs": [
+        "integrated semantic authority documents pinned digest-exact in groups crossdesign-base-semantic-authority/em6-streaming-semantic-authority/ratified-amendment-chain-history"
+      ]
     },
     {
       "familyId": "xg22-exact-federation",
       "normalizationState": "contract-exact-candidate",
-      "blockingDependencies": []
+      "blockingDependencies": [],
+      "stateEvidenceRefs": [
+        "docs/ops/exact-lineage-migration-design-2026-12.md pinned digest-exact",
+        "trust/custody references inside migration input are opaque digest references per section 2.5A decision; their schema validation is not a dependency of xg22 row identity exactness"
+      ]
+    },
+    {
+      "familyId": "ws01-owner-correction-wire",
+      "normalizationState": "contract-exact-candidate",
+      "blockingDependencies": [],
+      "stateEvidenceRefs": [
+        "ws01 round-4 contract integrated at pin: effectiveQtyUnits effective exact quantity, three-state quantity model quantity_exact_existing/quantity_legacy_convertible/missing-unconvertible, exact-existing precedence terminal invalid movement_already_exact, null-exact defined as unit_cost_minor IS NULL",
+        "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md verdict READY-INTEGRATE integrated at pin",
+        "integration is contract-level only; not implementation readiness"
+      ]
     },
     {
       "familyId": "xg25-signing-trust-custody",
       "normalizationState": "conditional-deferred-upstream-moving",
       "blockingDependencies": [
-        "trust-custody-remediation-r3 active/unintegrated at R5 inspection",
+        "trust-custody remediation R3 independent review integrated at pin with verdict NEEDS-CHANGES (8 blockers R3-B01..B08; lane claims R2-B01..B09 judged overclaim)",
+        "trust-custody correction round-4 in flight unintegrated at pin",
         "signing-trust-custody crypto adversarial r2 owner disposition absent"
-      ]
-    },
-    {
-      "familyId": "ws01-owner-correction-wire",
-      "normalizationState": "conditional-deferred-upstream-moving",
-      "blockingDependencies": [
-        "ws01 round-3 independent review NEEDS-CHANGES and round-4 quantity/eligibility correction in flight"
+      ],
+      "stateEvidenceRefs": [
+        "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md pinned digest-exact in group moving-lane-integrated-review-evidence"
       ]
     },
     {
       "familyId": "ws04-rehearsal-exact-artifacts",
       "normalizationState": "conditional-deferred-upstream-moving",
       "blockingDependencies": [
-        "ws04-remediation-r2 commit 15e0383be68f8a6f798c1481e2cd73cf160f7059 completed on branch but not integrated/ratified at R5 inspection",
-        "ws04 remediation independent review still in flight"
+        "ws04 remediation R2 independent review integrated at pin with verdict NEEDS-CHANGES (7 blockers); review rejects transitional dataClass literals production-copy-pure/controlled-write-diagnostic in favor of copyRole/mutationOverlay/trackClass/admissibilityClass axes",
+        "ws04 remediation R3 independent review integrated at pin with verdict NEEDS-CHANGES (4 blockers R3-01..R3-04)",
+        "ws04 correction round-4 in flight unintegrated at pin; WS-04 remains NOT_DISPATCHABLE",
+        "upstream taxonomy unsettled: registry does not standardize any transitional enum; rows explicitly blocked per section 2.7"
+      ],
+      "stateEvidenceRefs": [
+        "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md pinned digest-exact",
+        "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md pinned digest-exact"
       ]
     },
     {
       "familyId": "artifact-cas-retention",
       "normalizationState": "deferred-out-of-scope",
       "blockingDependencies": [
-        "artifact-cas remediation-r2 active/unintegrated",
-        "retention/dependency-order registry gate unresolved"
+        "artifact-cas remediation R2 independent review integrated at pin with verdict NEEDS-CHANGES (7 blockers)",
+        "artifact-cas correction round-3 completed on branch but re-review open and nothing integrated at pin",
+        "retention/dependency-order registry gate R4-REG-RETENTION-DEPENDENCY-ORDER-GATE unresolved"
+      ],
+      "stateEvidenceRefs": [
+        "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md pinned digest-exact"
       ]
     },
     {
       "familyId": "owner-packet-machine-artifacts",
       "normalizationState": "conditional-deferred-upstream-moving",
       "blockingDependencies": [
-        "owner-surface-remediation-r1 active/unintegrated",
+        "owner-surface round-2 independent review integrated at pin with verdict NEEDS-CHANGES (blockers R2-B-01..04)",
+        "owner round-3 correction in flight unintegrated at pin",
         "owner packet machine closure artifacts not schema-normalized"
+      ],
+      "stateEvidenceRefs": [
+        "docs/reviews/owner-surface-round2-independent-review-2026-12.md pinned digest-exact"
       ]
     },
     {
@@ -103,21 +133,24 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "normalizationState": "deferred-out-of-scope",
       "blockingDependencies": [
         "owner supplemental gates and artifact-specific amendment absent"
-      ]
+      ],
+      "stateEvidenceRefs": []
     },
     {
       "familyId": "partition-generated-registry-tablebindings",
       "normalizationState": "deferred-out-of-scope",
       "blockingDependencies": [
         "generated registry entries and final tableBindings shape not ratified"
-      ]
+      ],
+      "stateEvidenceRefs": []
     },
     {
       "familyId": "independent-negative-drill-report",
       "normalizationState": "deferred-out-of-scope",
       "blockingDependencies": [
-        "independent artifact schema absent"
-      ]
+        "independent artifact schema absent; connected to dependency groups artifact-cas-retention-contract and xg25 custody groups because drill evidence validation depends on those upstream schemas settling"
+      ],
+      "stateEvidenceRefs": []
     }
   ],
   "movementClassification": {
@@ -126,25 +159,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     "unclassifiedMovementRule": "if a movement cannot be classified solely by digest equality plus a valid revalidation artifact, treat it as semantic movement and fail closed",
     "familyAffectingDeclarationAuthority": {
       "artifactSchema": "cross-design-artifact-registry-revalidation.v1",
-      "acceptedAuthorityRefs": [
-        "owner-ratified R5 amendment",
-        "owner-ratified domain correction/remediation amendment",
-        "owner-dispositioned independent/adversarial review"
-      ],
-      "requiredFields": [
-        "schema",
-        "registryCandidateId",
-        "registryRevision",
-        "registryContentDigest",
-        "evaluatedIntegrationCommit",
-        "dependencySetDigest",
-        "entries",
-        "familyEffects",
-        "decision",
-        "ownerDecisionRefs",
-        "createdUtcMicros",
-        "witnessRefs"
-      ],
+      "specificationSection": "0B",
+      "specificationBinding": "the only valid revalidation artifact is one satisfying every machine rule of registry section 0B byte-exactly; the flat field list formerly here is withdrawn and is not the schema",
       "familyEffectEnum": [
         "unchanged",
         "metadata-only",
@@ -152,10 +168,10 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "superseded",
         "deferred"
       ],
-      "decisionEnum": [
-        "ratify",
-        "amend",
-        "reject"
+      "decisionKindEnum": [
+        "lane-attested",
+        "owner-ratified",
+        "owner-rejected"
       ]
     }
   },
@@ -204,7 +220,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
   },
   "consumerRule": "Before any authoritative use, parse this block or a ratified machine-generated descendant, verify the complete dependency set, verify the required revalidation artifact, evaluate the trigger enum exactly, and fail closed on the first matching trigger. The provenance pin alone is never a freshness proof.",
   "nonAuthorityRule": "Even when no trigger fires, this registry remains an amendment candidate and is never implementation authorization, implementation readiness, owner approval, production GO, or operational cutover GO.",
-  "dependencyManifestVersion": "r5-pin-2026-12-v1",
+  "dependencyManifestVersion": "r6-pin-2026-12-v1",
   "dependencyGroups": [
     {
       "dependencyGroupId": "crossdesign-base-semantic-authority",
@@ -216,23 +232,28 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/ws03-cross-design-reconciliation-2026-12.md",
-          "sha256": "01e0efcd216083028ffcd9b029e4656b96bc5ab6beba417900ab2a4e226518a4"
+          "sha256": "01e0efcd216083028ffcd9b029e4656b96bc5ab6beba417900ab2a4e226518a4",
+          "blobSha256": "01e0efcd216083028ffcd9b029e4656b96bc5ab6beba417900ab2a4e226518a4"
         },
         {
           "path": "docs/ops/archive-cutoff-boundary-baseline-design-2026-12.md",
-          "sha256": "ce333c220f59a4db805c9fe4b233c3f58384e7c9fb5a4b3c21faa56c72e47b83"
+          "sha256": "ce333c220f59a4db805c9fe4b233c3f58384e7c9fb5a4b3c21faa56c72e47b83",
+          "blobSha256": "ce333c220f59a4db805c9fe4b233c3f58384e7c9fb5a4b3c21faa56c72e47b83"
         },
         {
           "path": "docs/ops/copy-forward-engine-design-2026-12.md",
-          "sha256": "70a756589abd5076450e25a117f280a77c46fad9f573f6b91e0e488a5db6d8bf"
+          "sha256": "70a756589abd5076450e25a117f280a77c46fad9f573f6b91e0e488a5db6d8bf",
+          "blobSha256": "70a756589abd5076450e25a117f280a77c46fad9f573f6b91e0e488a5db6d8bf"
         },
         {
           "path": "docs/ops/federated-reporting-bridge-design-2026-12.md",
-          "sha256": "19dce917f10bc3c27f367de974bd4783c74f7ea7cfe4d92ffc93756424483a7e"
+          "sha256": "19dce917f10bc3c27f367de974bd4783c74f7ea7cfe4d92ffc93756424483a7e",
+          "blobSha256": "19dce917f10bc3c27f367de974bd4783c74f7ea7cfe4d92ffc93756424483a7e"
         },
         {
           "path": "docs/ops/pre-migration-program-r2-2026-12.md",
-          "sha256": "837238decd2a3515fd8df15ce3923b8a645b48f85f7c4727dd9b8478bee06fca"
+          "sha256": "837238decd2a3515fd8df15ce3923b8a645b48f85f7c4727dd9b8478bee06fca",
+          "blobSha256": "837238decd2a3515fd8df15ce3923b8a645b48f85f7c4727dd9b8478bee06fca"
         }
       ]
     },
@@ -246,7 +267,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/ws03-reconciliation-adversarial-2026-12.md",
-          "sha256": "a41bdaacc50bd6d06029531fb5f2b26401bfe6a933b3a8ede5e0964c0a73b547"
+          "sha256": "a41bdaacc50bd6d06029531fb5f2b26401bfe6a933b3a8ede5e0964c0a73b547",
+          "blobSha256": "a41bdaacc50bd6d06029531fb5f2b26401bfe6a933b3a8ede5e0964c0a73b547"
         }
       ]
     },
@@ -260,7 +282,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/exact-lineage-migration-design-2026-12.md",
-          "sha256": "992ddb39e80e49cf72c36eceabea6586d784e1851f41b3fc1e15e1fc51980689"
+          "sha256": "992ddb39e80e49cf72c36eceabea6586d784e1851f41b3fc1e15e1fc51980689",
+          "blobSha256": "992ddb39e80e49cf72c36eceabea6586d784e1851f41b3fc1e15e1fc51980689"
         }
       ]
     },
@@ -274,7 +297,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/exact-lineage-contract-r1-2026-12.md",
-          "sha256": "5e9d18c556209137f32975ad953033a2492176c17f0c0bc97cd42bfd25d38a6f"
+          "sha256": "5e9d18c556209137f32975ad953033a2492176c17f0c0bc97cd42bfd25d38a6f",
+          "blobSha256": "5e9d18c556209137f32975ad953033a2492176c17f0c0bc97cd42bfd25d38a6f"
         }
       ]
     },
@@ -283,12 +307,14 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "disposition": "semantic-authority",
       "invalidationEffect": "family-fail-closed",
       "affectedFamilies": [
-        "xg25-signing-trust-custody"
+        "xg25-signing-trust-custody",
+        "independent-negative-drill-report"
       ],
       "documents": [
         {
           "path": "docs/ops/signing-trust-custody-runbook-2026-12.md",
-          "sha256": "16dabed3ceece4387965e134835de0f4f5e1e44886730d90dd933ef7a853dbe6"
+          "sha256": "16dabed3ceece4387965e134835de0f4f5e1e44886730d90dd933ef7a853dbe6",
+          "blobSha256": "16dabed3ceece4387965e134835de0f4f5e1e44886730d90dd933ef7a853dbe6"
         }
       ]
     },
@@ -297,12 +323,14 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "disposition": "adversarial-review",
       "invalidationEffect": "revalidation-required",
       "affectedFamilies": [
-        "xg25-signing-trust-custody"
+        "xg25-signing-trust-custody",
+        "independent-negative-drill-report"
       ],
       "documents": [
         {
           "path": "docs/reviews/signing-trust-custody-r1-2026-12.md",
-          "sha256": "1106d138cc5a163a36b8006c9d78fe091664660ac440045727c0392cd14fd2ea"
+          "sha256": "1106d138cc5a163a36b8006c9d78fe091664660ac440045727c0392cd14fd2ea",
+          "blobSha256": "1106d138cc5a163a36b8006c9d78fe091664660ac440045727c0392cd14fd2ea"
         }
       ]
     },
@@ -316,7 +344,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/ws01-scale-cost-fix-design-2026-12.md",
-          "sha256": "25781e0e9cc49c9694ff2c871f52876961dfdb9e9d7c7d757030e50bcacfc2e1"
+          "sha256": "25781e0e9cc49c9694ff2c871f52876961dfdb9e9d7c7d757030e50bcacfc2e1",
+          "blobSha256": "bd04a8e575e2a713077fb9d147b0c592d6b4e476e9ba718ff6f4c6fd35b3d55a"
         }
       ]
     },
@@ -330,7 +359,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/ws01-streaming-contract-r1-2026-12.md",
-          "sha256": "be4cf500b7620ea8117c2b1d916f51c44dac535025fd37a326492ff559ed4d7e"
+          "sha256": "be4cf500b7620ea8117c2b1d916f51c44dac535025fd37a326492ff559ed4d7e",
+          "blobSha256": "9e6e96417c3f651e642b037f0f5fa51fec5198a819b181c7999e0d570fc49915"
         }
       ]
     },
@@ -344,7 +374,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/em6-streaming-redesign-2026-12.md",
-          "sha256": "ba5daf774b1bb2ff7985f8ac654ce2902f54bcff03409a7f7367c197e076b256"
+          "sha256": "ba5daf774b1bb2ff7985f8ac654ce2902f54bcff03409a7f7367c197e076b256",
+          "blobSha256": "d7c29d3a93cfd3a0b03187865bc939e30812f214f11ac18cb8046478333fd783"
         }
       ]
     },
@@ -358,7 +389,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/ws04-production-copy-rehearsal-design-2026-12.md",
-          "sha256": "a88d23d8efb649923ce97d0f112ee4e6521740e5e357414fdbbc4e0cdda4d340"
+          "sha256": "a88d23d8efb649923ce97d0f112ee4e6521740e5e357414fdbbc4e0cdda4d340",
+          "blobSha256": "a88d23d8efb649923ce97d0f112ee4e6521740e5e357414fdbbc4e0cdda4d340"
         }
       ]
     },
@@ -372,7 +404,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/ws04-rehearsal-contract-r1-2026-12.md",
-          "sha256": "75f7b338bb40458398efbf54210b5e98a8a1c4b1fbc01dc2d327b450b3d7758d"
+          "sha256": "75f7b338bb40458398efbf54210b5e98a8a1c4b1fbc01dc2d327b450b3d7758d",
+          "blobSha256": "75f7b338bb40458398efbf54210b5e98a8a1c4b1fbc01dc2d327b450b3d7758d"
         }
       ]
     },
@@ -387,7 +420,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/partition-closure-registry-executable-spec-2026-12.md",
-          "sha256": "d10ea4f08880f0d9244c944b37a052d9e9dc17be48d77f8acdd14f76df8ddf0e"
+          "sha256": "d10ea4f08880f0d9244c944b37a052d9e9dc17be48d77f8acdd14f76df8ddf0e",
+          "blobSha256": "d10ea4f08880f0d9244c944b37a052d9e9dc17be48d77f8acdd14f76df8ddf0e"
         }
       ]
     },
@@ -401,7 +435,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/partition-registry-spec-r1-2026-12.md",
-          "sha256": "79a1f0888f4ce6389a06805191ba0d2116dc10e366009cf99a3e1c3fdf2ae014"
+          "sha256": "79a1f0888f4ce6389a06805191ba0d2116dc10e366009cf99a3e1c3fdf2ae014",
+          "blobSha256": "79a1f0888f4ce6389a06805191ba0d2116dc10e366009cf99a3e1c3fdf2ae014"
         }
       ]
     },
@@ -415,7 +450,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/em7plus-scale-redesign-2026-12.md",
-          "sha256": "1b24309f13a57487bc641f0532aa11874a9b3b5822a3599cdc64aa0f52e80e54"
+          "sha256": "1b24309f13a57487bc641f0532aa11874a9b3b5822a3599cdc64aa0f52e80e54",
+          "blobSha256": "1b24309f13a57487bc641f0532aa11874a9b3b5822a3599cdc64aa0f52e80e54"
         }
       ]
     },
@@ -429,7 +465,8 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/em7plus-scale-contract-r1-2026-12.md",
-          "sha256": "770615893c2398ab833e3847868ae20c6f59e48e6886d74a0fb3a5579fceff5f"
+          "sha256": "770615893c2398ab833e3847868ae20c6f59e48e6886d74a0fb3a5579fceff5f",
+          "blobSha256": "770615893c2398ab833e3847868ae20c6f59e48e6886d74a0fb3a5579fceff5f"
         }
       ]
     },
@@ -438,16 +475,19 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "disposition": "correction-required",
       "invalidationEffect": "family-fail-closed",
       "affectedFamilies": [
-        "artifact-cas-retention"
+        "artifact-cas-retention",
+        "independent-negative-drill-report"
       ],
       "documents": [
         {
           "path": "docs/ops/artifact-cas-retention-contract-2026-12.md",
-          "sha256": "02ed6a26a523fcad5cfe1fed25b3ea6a1f27b7f4b82e133da21cd0f893af4576"
+          "sha256": "02ed6a26a523fcad5cfe1fed25b3ea6a1f27b7f4b82e133da21cd0f893af4576",
+          "blobSha256": "02ed6a26a523fcad5cfe1fed25b3ea6a1f27b7f4b82e133da21cd0f893af4576"
         },
         {
           "path": "docs/reviews/artifact-cas-retention-r1-2026-12.md",
-          "sha256": "cb06c536031815069d8d216c14175198f293553ac9cc019dabb0618c82eb27bc"
+          "sha256": "cb06c536031815069d8d216c14175198f293553ac9cc019dabb0618c82eb27bc",
+          "blobSha256": "cb06c536031815069d8d216c14175198f293553ac9cc019dabb0618c82eb27bc"
         }
       ]
     },
@@ -461,23 +501,28 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/ops/owner-decision-packet-2026-12.md",
-          "sha256": "869d2c9c7f07dc0e2c2a6d3a8d786746123ab441bae65c6eeec3492e7fcab71c"
+          "sha256": "869d2c9c7f07dc0e2c2a6d3a8d786746123ab441bae65c6eeec3492e7fcab71c",
+          "blobSha256": "869d2c9c7f07dc0e2c2a6d3a8d786746123ab441bae65c6eeec3492e7fcab71c"
         },
         {
           "path": "docs/ops/owner-decision-worksheet-2026-12.md",
-          "sha256": "1e2a6cee51a24f38eeebfb9eea3dcf215e630415795dec3cc3b2244074da3783"
+          "sha256": "1e2a6cee51a24f38eeebfb9eea3dcf215e630415795dec3cc3b2244074da3783",
+          "blobSha256": "1e2a6cee51a24f38eeebfb9eea3dcf215e630415795dec3cc3b2244074da3783"
         },
         {
           "path": "docs/ops/owner-execution-playbook.md",
-          "sha256": "a6b6366dc821ad4d6ea8a4852aa7682512493b01f041d34ef0dd14575be1fcef"
+          "sha256": "a6b6366dc821ad4d6ea8a4852aa7682512493b01f041d34ef0dd14575be1fcef",
+          "blobSha256": "a6b6366dc821ad4d6ea8a4852aa7682512493b01f041d34ef0dd14575be1fcef"
         },
         {
           "path": "docs/ops/production-copy-governance-2026-12.md",
-          "sha256": "4bf68b9ec677438a48eba2400c039c624785e62952bfd14ad3ead8be3695feff"
+          "sha256": "4bf68b9ec677438a48eba2400c039c624785e62952bfd14ad3ead8be3695feff",
+          "blobSha256": "4bf68b9ec677438a48eba2400c039c624785e62952bfd14ad3ead8be3695feff"
         },
         {
           "path": "docs/ops/production-copy-owner-checklist-2026-12.md",
-          "sha256": "d64897b3ba69326e3788bbe4da0fd61f6f18da5a82a59844d2154d3cb65adc60"
+          "sha256": "d64897b3ba69326e3788bbe4da0fd61f6f18da5a82a59844d2154d3cb65adc60",
+          "blobSha256": "d64897b3ba69326e3788bbe4da0fd61f6f18da5a82a59844d2154d3cb65adc60"
         }
       ]
     },
@@ -491,19 +536,23 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/owner-packet-r3-2026-12.md",
-          "sha256": "fe1fc5841c067d60c3558f1dbe5f706f2c330f4ff42feed0cd0d6a0fa5b5d008"
+          "sha256": "fe1fc5841c067d60c3558f1dbe5f706f2c330f4ff42feed0cd0d6a0fa5b5d008",
+          "blobSha256": "fe1fc5841c067d60c3558f1dbe5f706f2c330f4ff42feed0cd0d6a0fa5b5d008"
         },
         {
           "path": "docs/reviews/owner-packet-r4-2026-12.md",
-          "sha256": "1f2907765bdd210cd2f47021043a40c2dfd8740372d7d63d07c01a332d714890"
+          "sha256": "1f2907765bdd210cd2f47021043a40c2dfd8740372d7d63d07c01a332d714890",
+          "blobSha256": "1f2907765bdd210cd2f47021043a40c2dfd8740372d7d63d07c01a332d714890"
         },
         {
           "path": "docs/reviews/owner-decision-worksheet-r1-2026-12.md",
-          "sha256": "f200772163a1650096f2ef8c0a02f1188949868f4966911c467b41ec5ecf0ccc"
+          "sha256": "f200772163a1650096f2ef8c0a02f1188949868f4966911c467b41ec5ecf0ccc",
+          "blobSha256": "f200772163a1650096f2ef8c0a02f1188949868f4966911c467b41ec5ecf0ccc"
         },
         {
           "path": "docs/reviews/owner-packet-evidence-update-2026-12.md",
-          "sha256": "431764a1f9c83ef0c82bbb2c3fca55c397579da9e6f02564f97b2bf0b09df89a"
+          "sha256": "431764a1f9c83ef0c82bbb2c3fca55c397579da9e6f02564f97b2bf0b09df89a",
+          "blobSha256": "431764a1f9c83ef0c82bbb2c3fca55c397579da9e6f02564f97b2bf0b09df89a"
         }
       ]
     },
@@ -511,55 +560,65 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "dependencyGroupId": "lane-hard-gate-context",
       "disposition": "informational-only",
       "invalidationEffect": "revalidation-required",
-      "affectedFamilies": [
-        "lane-dispatch-context"
-      ],
+      "affectedFamilies": [],
       "documents": [
         {
           "path": "lane-prompts/post-migration/18-em6-streaming-fix.md",
-          "sha256": "449a8cc7ab8a28367a582d2a6e68eacb55ab4078dea8a436125688f349a628ba"
+          "sha256": "449a8cc7ab8a28367a582d2a6e68eacb55ab4078dea8a436125688f349a628ba",
+          "blobSha256": "449a8cc7ab8a28367a582d2a6e68eacb55ab4078dea8a436125688f349a628ba"
         },
         {
           "path": "lane-prompts/post-migration/19-cutoff-security-implementation.md",
-          "sha256": "70449b433e182e69615ece7e83a3901a7ee164d6405330fefd1b02f41fb7ecb7"
+          "sha256": "70449b433e182e69615ece7e83a3901a7ee164d6405330fefd1b02f41fb7ecb7",
+          "blobSha256": "70449b433e182e69615ece7e83a3901a7ee164d6405330fefd1b02f41fb7ecb7"
         },
         {
           "path": "lane-prompts/post-migration/19-federated-reporting-bridge.md",
-          "sha256": "5cd150c2c9e55a6cba73077b39d9def70206af1031f408b1a190f245180fac75"
+          "sha256": "5cd150c2c9e55a6cba73077b39d9def70206af1031f408b1a190f245180fac75",
+          "blobSha256": "5cd150c2c9e55a6cba73077b39d9def70206af1031f408b1a190f245180fac75"
         },
         {
           "path": "lane-prompts/post-migration/20-archive-boundary-baseline.md",
-          "sha256": "529447bc49f917acb8f5fd6ebbec28f152cf2918c5894db3a6e403dcaeec7bda"
+          "sha256": "529447bc49f917acb8f5fd6ebbec28f152cf2918c5894db3a6e403dcaeec7bda",
+          "blobSha256": "529447bc49f917acb8f5fd6ebbec28f152cf2918c5894db3a6e403dcaeec7bda"
         },
         {
           "path": "lane-prompts/post-migration/21-copy-forward-engine.md",
-          "sha256": "171539c8c9437bf225283ff8bb677ce483bf7fe175aa2683e4f49c34aafe27d7"
+          "sha256": "171539c8c9437bf225283ff8bb677ce483bf7fe175aa2683e4f49c34aafe27d7",
+          "blobSha256": "171539c8c9437bf225283ff8bb677ce483bf7fe175aa2683e4f49c34aafe27d7"
         },
         {
           "path": "lane-prompts/post-migration/22-production-copy-rehearsal.md",
-          "sha256": "4a6bbf10b1febe2a4f54e0250e8fa527ea2b6b6916a5d6c1d538292160964d9d"
+          "sha256": "4a6bbf10b1febe2a4f54e0250e8fa527ea2b6b6916a5d6c1d538292160964d9d",
+          "blobSha256": "4a6bbf10b1febe2a4f54e0250e8fa527ea2b6b6916a5d6c1d538292160964d9d"
         },
         {
           "path": "lane-prompts/post-migration/23-em7plus-scale-redesign.md",
-          "sha256": "f8bf590f85fa4e2379d0e62ce5304b7df6d0b684d05922a64d3cf745893708bb"
+          "sha256": "f8bf590f85fa4e2379d0e62ce5304b7df6d0b684d05922a64d3cf745893708bb",
+          "blobSha256": "f8bf590f85fa4e2379d0e62ce5304b7df6d0b684d05922a64d3cf745893708bb"
         },
         {
           "path": "lane-prompts/post-migration/24-exact-lineage-migration.md",
-          "sha256": "b82c3536af31316c4b1382d97ce7f2fac0516a090f5f779a85ffdb857ef25ecd"
+          "sha256": "b82c3536af31316c4b1382d97ce7f2fac0516a090f5f779a85ffdb857ef25ecd",
+          "blobSha256": "b82c3536af31316c4b1382d97ce7f2fac0516a090f5f779a85ffdb857ef25ecd"
         },
         {
           "path": "lane-prompts/post-migration/25-signing-trust-custody.md",
-          "sha256": "008b1eaf0397d89ba05f09fff619ca2ec972f4d49e9ddeba357409d65df97462"
+          "sha256": "008b1eaf0397d89ba05f09fff619ca2ec972f4d49e9ddeba357409d65df97462",
+          "blobSha256": "008b1eaf0397d89ba05f09fff619ca2ec972f4d49e9ddeba357409d65df97462"
         },
         {
           "path": "lane-prompts/post-migration/26-artifact-cas-retention.md",
-          "sha256": "b159ecf1cd77b7637acbe4d88a5df954095672abeb6d8102f5ff5054cdb4a5d5"
+          "sha256": "b159ecf1cd77b7637acbe4d88a5df954095672abeb6d8102f5ff5054cdb4a5d5",
+          "blobSha256": "b159ecf1cd77b7637acbe4d88a5df954095672abeb6d8102f5ff5054cdb4a5d5"
         },
         {
           "path": "lane-prompts/post-migration/27-partition-registry-spec.md",
-          "sha256": "3ef0239cf72fb72d0b9b5dcd3ea1e4d2e1ae3406474bb0e990a5f28b7e76d313"
+          "sha256": "3ef0239cf72fb72d0b9b5dcd3ea1e4d2e1ae3406474bb0e990a5f28b7e76d313",
+          "blobSha256": "3ef0239cf72fb72d0b9b5dcd3ea1e4d2e1ae3406474bb0e990a5f28b7e76d313"
         }
-      ]
+      ],
+      "groupRole": "context-scope-no-artifact-family-effect"
     },
     {
       "dependencyGroupId": "ratified-amendment-chain-history",
@@ -571,31 +630,38 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "documents": [
         {
           "path": "docs/reviews/archive-boundary-amendments-r2-2026-12.md",
-          "sha256": "d548dcf1e7041fc154d564a4fdc6e61967a17fd641d4b8455edd4d8ad6af95bb"
+          "sha256": "d548dcf1e7041fc154d564a4fdc6e61967a17fd641d4b8455edd4d8ad6af95bb",
+          "blobSha256": "d548dcf1e7041fc154d564a4fdc6e61967a17fd641d4b8455edd4d8ad6af95bb"
         },
         {
           "path": "docs/reviews/copy-forward-amendments-r2-2026-12.md",
-          "sha256": "330306672b95ab13083106ca79778df95fec9f9b5bdc9f066536084c9c320db7"
+          "sha256": "330306672b95ab13083106ca79778df95fec9f9b5bdc9f066536084c9c320db7",
+          "blobSha256": "330306672b95ab13083106ca79778df95fec9f9b5bdc9f066536084c9c320db7"
         },
         {
           "path": "docs/reviews/copy-forward-amendments-r3-2026-12.md",
-          "sha256": "846329d7ee6ff1838d7643abea2316c22fec4722bc424e77be93afbb976cd2bc"
+          "sha256": "846329d7ee6ff1838d7643abea2316c22fec4722bc424e77be93afbb976cd2bc",
+          "blobSha256": "846329d7ee6ff1838d7643abea2316c22fec4722bc424e77be93afbb976cd2bc"
         },
         {
           "path": "docs/reviews/federated-bridge-amendments-r2-2026-12.md",
-          "sha256": "71cdbeef5e6266d9a692d8f802b761f7937cb9068443c56616f7d53354e9c563"
+          "sha256": "71cdbeef5e6266d9a692d8f802b761f7937cb9068443c56616f7d53354e9c563",
+          "blobSha256": "71cdbeef5e6266d9a692d8f802b761f7937cb9068443c56616f7d53354e9c563"
         },
         {
           "path": "docs/reviews/federated-bridge-amendments-r3-2026-12.md",
-          "sha256": "1c7ad016a38ec06e4cc9274c3ccfbe27f882d77fa5fd88d8dbccd29cf8491325"
+          "sha256": "1c7ad016a38ec06e4cc9274c3ccfbe27f882d77fa5fd88d8dbccd29cf8491325",
+          "blobSha256": "1c7ad016a38ec06e4cc9274c3ccfbe27f882d77fa5fd88d8dbccd29cf8491325"
         },
         {
           "path": "docs/reviews/em6-design-amendments-r2-2026-12.md",
-          "sha256": "46562fe1937a78bcdb1ce6e14acf62f2408ff7f74fda6007bff65ca703c012a0"
+          "sha256": "46562fe1937a78bcdb1ce6e14acf62f2408ff7f74fda6007bff65ca703c012a0",
+          "blobSha256": "46562fe1937a78bcdb1ce6e14acf62f2408ff7f74fda6007bff65ca703c012a0"
         },
         {
           "path": "docs/reviews/em6-design-amendments-r3-2026-12.md",
-          "sha256": "0c36cacef4b9b079fd7a788904a5dd7aa506796bbfb93b314fd520e7103125d2"
+          "sha256": "0c36cacef4b9b079fd7a788904a5dd7aa506796bbfb93b314fd520e7103125d2",
+          "blobSha256": "0c36cacef4b9b079fd7a788904a5dd7aa506796bbfb93b314fd520e7103125d2"
         }
       ]
     },
@@ -603,65 +669,617 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "dependencyGroupId": "migration-test-contract-coverage-context",
       "disposition": "informational-only",
       "invalidationEffect": "revalidation-required",
-      "affectedFamilies": [
-        "test-contract-context"
-      ],
+      "affectedFamilies": [],
       "documents": [
         {
           "path": "docs/reviews/migration-test-contract-coverage-2026-12.md",
-          "sha256": "7f302bd1660d72b9c136b8b0c029a14ab2a75c5628ba71602259c7aac8a1e055"
+          "sha256": "7f302bd1660d72b9c136b8b0c029a14ab2a75c5628ba71602259c7aac8a1e055",
+          "blobSha256": "7f302bd1660d72b9c136b8b0c029a14ab2a75c5628ba71602259c7aac8a1e055"
         }
-      ]
+      ],
+      "groupRole": "context-scope-no-artifact-family-effect"
+    },
+    {
+      "dependencyGroupId": "moving-lane-integrated-review-evidence",
+      "invalidationEffect": "revalidation-required",
+      "affectedFamilies": [
+        "xg25-signing-trust-custody",
+        "ws04-rehearsal-exact-artifacts",
+        "artifact-cas-retention",
+        "owner-packet-machine-artifacts",
+        "ws01-owner-correction-wire"
+      ],
+      "documents": [
+        {
+          "path": "docs/reviews/ws01-streaming-round4-independent-review-2026-12.md",
+          "blobSha256": "c03d63da4a15d67b8dae583ef38a4e7eaae5f1a4f736fa36dd85b928ea389362",
+          "role": "ws01 round-4 independent review READY-INTEGRATE; contract semantics integrated"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r2-independent-review-2026-12.md",
+          "blobSha256": "ecf90badd6f9fb54ad1347746d7aa9c05486e3a54bed579318ee131515e75bf1",
+          "role": "ws04 remediation R2 review NEEDS-CHANGES 7 blockers; rejects transitional dataClass literals"
+        },
+        {
+          "path": "docs/reviews/ws04-remediation-r3-independent-review-2026-12.md",
+          "blobSha256": "8b415ef6e5aa9740f5dd88dde8e071cad273b0623c5e775cfbcacd0103ef76c3",
+          "role": "ws04 remediation R3 review NEEDS-CHANGES 4 blockers R3-01..04"
+        },
+        {
+          "path": "docs/reviews/artifact-cas-remediation-r2-independent-review-2026-12.md",
+          "blobSha256": "bdc93c69c17eeea1a1d3e315c1fafaea53dfd49fae5db1adb971f504fe5272ae",
+          "role": "artifact-CAS R2 review NEEDS-CHANGES 7 blockers incl cross-lane naming conflicts"
+        },
+        {
+          "path": "docs/reviews/trust-custody-remediation-r3-independent-review-2026-12.md",
+          "blobSha256": "733794dc97f3246c1795b4069c49fc73c05cf3b5ab43c8685d02af2626624a02",
+          "role": "trust-custody R3 review NEEDS-CHANGES 8 blockers R3-B01..B08"
+        },
+        {
+          "path": "docs/reviews/owner-surface-remediation-r1-independent-review-2026-12.md",
+          "blobSha256": "4b86169f2d7a0fed7da15fb72f7a24ddf63dc3333da39322ac70ab21a5bffcbe",
+          "role": "owner surface R1 review NEEDS-CHANGES 9 blockers"
+        },
+        {
+          "path": "docs/reviews/owner-surface-round2-independent-review-2026-12.md",
+          "blobSha256": "dcd506f3b35cc73d215cec958f0e7d879d5e74d5d0495dbb4f57af356d5f6f7f",
+          "role": "owner round-2 review NEEDS-CHANGES blockers R2-B-01..04"
+        },
+        {
+          "path": "docs/reviews/ws03-r5-independent-review-2026-12.md",
+          "blobSha256": "f762c29add20905cf2bb2283406e088361be92f2dd706ce06361f371cf989bda",
+          "role": "registry R5 independent review NEEDS-CHANGES blockers R5-01..04; this candidate correction input"
+        }
+      ],
+      "groupNote": "integrated independent review evidence for moving upstream lanes; byte movement here is evidence movement requiring revalidation, never silently ignored"
     }
   ],
-  "postPinObservations": {
-    "observedIntegrationBranch": "integrate/keeper",
-    "observedIntegrationCommit": "368e4620494d6bd8267835f750bab9a21101720f",
-    "role": "probe-only-evidence-of-moving-upstream-not-a-freshness-requirement",
-    "documents": [
+  "contextScopes": [
+    {
+      "contextScopeId": "lane-dispatch-context",
+      "meaning": "lane prompt/hard-gate documents constrain dispatch preconditions only; their byte movement never fails any artifact family closed by itself, but ratification must re-check gate preconditions",
+      "formalizationVersion": "registry-context-scopes.v1"
+    },
+    {
+      "contextScopeId": "test-contract-context",
+      "meaning": "test contract coverage documents constrain validator/negative-test expectations only; their byte movement never fails any artifact family closed by itself",
+      "formalizationVersion": "registry-context-scopes.v1"
+    }
+  ],
+  "artifactRowModel": {
+    "rowModelVersion": "registry-row-model.v1",
+    "rowKeyRule": "artifactSchema is the unique machine key identifying exactly one matrix row; rowId is a stable uppercase alias that never changes across registry revisions; consumers must key on artifactSchema, never on rowId casing variants or filenames",
+    "rowCount": 72,
+    "familyAssignmentRuleVersion": "registry-row-family-assignment.v1",
+    "rows": [
       {
-        "path": "docs/reviews/crossdesign-machine-checkability-r1-2026-12.md",
-        "sha256": "585f13fd6e053a9f708dc2c0534f191be15fd1b9fbd764820b695faba1edb469",
-        "disposition": "adversarial-review",
-        "invalidationEffect": "owner-disposition-required-before-ratification"
+        "rowId": "ARCHIVE-CUTOFF-PARTITION-CLOSURE-REGISTRY-V1",
+        "artifactSchema": "archive-cutoff-partition-closure-registry.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
       },
       {
-        "path": "docs/reviews/owner-packet-surface-audit-r1-2026-12.md",
-        "sha256": "1cafbac74e3e135a5b57c82c4e8643f7edf4bb31f2960406efb2f47c1cad900b",
-        "disposition": "adversarial-review",
-        "invalidationEffect": "owner-disposition-required-before-ratification"
+        "rowId": "ARCHIVE-CUTOFF-SCHEMA-DESCRIPTOR-V1",
+        "artifactSchema": "archive-cutoff-schema-descriptor.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
       },
       {
-        "path": "docs/reviews/signing-trust-custody-crypto-adversarial-r2-2026-12.md",
-        "sha256": "85a1d6409b8dbdcb3e9128cd1aa4542700e182f23b2c3384276bfdc6c3efb43b",
-        "disposition": "adversarial-review",
-        "invalidationEffect": "owner-disposition-required-before-ratification"
+        "rowId": "ARCHIVE-CUTOFF-CANONICALIZATION-SUITE-V1",
+        "artifactSchema": "archive-cutoff-canonicalization-suite.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
       },
       {
-        "path": "docs/reviews/artifact-cas-retention-adversarial-r1-2026-12.md",
-        "sha256": "e851dab4b7e51a3d15f14778e2b65ca70d3bfadef37de6d353d4e1fbabddcd23",
-        "disposition": "adversarial-review",
-        "invalidationEffect": "owner-disposition-required-before-ratification"
+        "rowId": "ARCHIVE-CUTOFF-TIMEZONE-COMPILATION-V1",
+        "artifactSchema": "archive-cutoff-timezone-compilation.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
       },
       {
-        "path": "docs/reviews/ws04-rehearsal-adversarial-r1-2026-12.md",
-        "sha256": "7006b0d6c90bf72196880a4f13ee6fd24a62ce08d9f8e50061ccf7fc93f905ae",
-        "disposition": "adversarial-review",
-        "invalidationEffect": "owner-disposition-required-before-ratification"
+        "rowId": "ARCHIVE-CUTOFF-FREEZE-RECONCILIATION-V1",
+        "artifactSchema": "archive-cutoff-freeze-reconciliation.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
       },
       {
-        "path": "docs/reviews/ws01-streaming-round3-independent-review-2026-12.md",
-        "sha256": "be11c815a6a5651f727adc745423ac32581027c3f4c1d731ef0d7c88ecbd26af",
-        "disposition": "correction-required",
-        "invalidationEffect": "owner-disposition-required-before-ratification"
+        "rowId": "ARCHIVE-CUTOFF-KEY-IDEMPOTENCY-REGISTRY-V1",
+        "artifactSchema": "archive-cutoff-key-idempotency-registry.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
       },
       {
-        "path": "docs/reviews/ws03-r4-independent-review-2026-12.md",
-        "sha256": "0ef71d3826f0596b24ff36fb7d02b73eb05c4964d4bb2566bdef6b75d95cdf52",
-        "disposition": "correction-required",
-        "invalidationEffect": "owner-disposition-required-before-ratification"
+        "rowId": "ARCHIVE-CUTOFF-FRAUD-CLOSURE-REGISTRY-V1",
+        "artifactSchema": "archive-cutoff-fraud-closure-registry.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
+      },
+      {
+        "rowId": "ARCHIVE-CUTOFF-TAIL-MEASUREMENT-V1",
+        "artifactSchema": "archive-cutoff-tail-measurement.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
+      },
+      {
+        "rowId": "ARCHIVE-CUTOFF-ARCHIVE-SEAL-V1",
+        "artifactSchema": "archive-cutoff-archive-seal.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
+      },
+      {
+        "rowId": "ARCHIVE-CUTOFF-BOUNDARY-MANIFEST-V1",
+        "artifactSchema": "archive-cutoff-boundary-manifest.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
+      },
+      {
+        "rowId": "ARCHIVE-CUTOVER-CLOSURE-ATTESTATION-V1",
+        "artifactSchema": "archive-cutover-closure-attestation.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
+      },
+      {
+        "rowId": "ARCHIVE-CUTOFF-TRUST-BUNDLE-V1",
+        "artifactSchema": "archive-cutoff-trust-bundle.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.1"
+      },
+      {
+        "rowId": "COPYFORWARD-BASELINE-ARTIFACT-V1",
+        "artifactSchema": "copyforward-baseline-artifact.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.2"
+      },
+      {
+        "rowId": "COPYFORWARD-BASELINE-INPUT-BOUNDARY-PROOF-V1",
+        "artifactSchema": "copyforward-baseline-input-boundary-proof.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.2"
+      },
+      {
+        "rowId": "COPYFORWARD-BASELINE-MEMBERSHIP-ORACLE-MANIFEST-V1",
+        "artifactSchema": "copyforward-baseline-membership-oracle-manifest.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.2"
+      },
+      {
+        "rowId": "COPYFORWARD-BASELINE-MEMBERSHIP-ORACLE-ROWS-V1",
+        "artifactSchema": "copyforward-baseline-membership-oracle-rows.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.2"
+      },
+      {
+        "rowId": "COPYFORWARD-MOVEMENT-ORDERING-PROOF-V1",
+        "artifactSchema": "copyforward-movement-ordering-proof.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.2"
+      },
+      {
+        "rowId": "COPYFORWARD-EFFECT-ALGEBRA-V1",
+        "artifactSchema": "copyforward-effect-algebra.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.2"
+      },
+      {
+        "rowId": "MOVEMENT-COST-RECONSTRUCTION-PROOF-V1",
+        "artifactSchema": "movement-cost-reconstruction-proof.v1",
+        "familyId": "ws01-owner-correction-wire",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.2"
+      },
+      {
+        "rowId": "MOVEMENT-COST-OWNER-CORRECTIONS",
+        "artifactSchema": "movement_cost_owner_corrections",
+        "familyId": "ws01-owner-correction-wire",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.2"
+      },
+      {
+        "rowId": "COPYFORWARD-SELECTION-MATRIX-V1",
+        "artifactSchema": "copyforward-selection-matrix.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-RESOLVER-INVENTORY-V1",
+        "artifactSchema": "copyforward-resolver-inventory.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-MUTABLE-SELECTIVE-MATRIX-V1",
+        "artifactSchema": "copyforward-mutable-selective-matrix.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-DEPENDENCY-GRAPH-V1",
+        "artifactSchema": "copyforward-dependency-graph.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-CLOSURE-PLAN-V1",
+        "artifactSchema": "copyforward-closure-plan.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-COPY-PLAN-V1",
+        "artifactSchema": "copyforward-copy-plan.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-SCHEMA-INVENTORY-V1",
+        "artifactSchema": "copyforward-schema-inventory.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-ROW-PARTITION-MANIFEST-V1",
+        "artifactSchema": "copyforward-row-partition-manifest.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-ROW-PARTITION-ROWS-V1",
+        "artifactSchema": "copyforward-row-partition-rows.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-LOGICAL-LINEAGE-COMPANION-V1",
+        "artifactSchema": "copyforward-logical-lineage-companion.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-MOVEMENT-ORDINAL-MANIFEST-V1",
+        "artifactSchema": "copyforward-movement-ordinal-manifest.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-MOVEMENT-ORDINAL-ROWS-V1",
+        "artifactSchema": "copyforward-movement-ordinal-rows.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-ARCHIVE-ONLY-COMPLEMENT-V1",
+        "artifactSchema": "copyforward-archive-only-complement.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-ARCHIVE-ONLY-COMPLEMENT-KEYS-V1",
+        "artifactSchema": "copyforward-archive-only-complement-keys.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-KEY-HIGHWATER-MANIFEST-V1",
+        "artifactSchema": "copyforward-key-highwater-manifest.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-IDEMPOTENCY-REGISTRY-V1",
+        "artifactSchema": "copyforward-idempotency-registry.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-ATTACHMENT-MANIFEST-V1",
+        "artifactSchema": "copyforward-attachment-manifest.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-SCALE-PROFILE-V1",
+        "artifactSchema": "copyforward-scale-profile.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-FINALIZATION-JOURNAL-V1",
+        "artifactSchema": "copyforward-finalization-journal.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-CONTROL-EXPORT-V1",
+        "artifactSchema": "copyforward-control-export.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-CONTROL-PLANE-PREDROP-DIGEST-V1",
+        "artifactSchema": "copyforward-control-plane-predrop-digest.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "COPYFORWARD-SEALED-TARGET-EVIDENCE-MANIFEST-V1",
+        "artifactSchema": "copyforward-sealed-target-evidence-manifest.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.3"
+      },
+      {
+        "rowId": "EM6-INPUT-INVENTORY-V1",
+        "artifactSchema": "em6-input-inventory/v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "EM6-INPUT-INVENTORY-V2",
+        "artifactSchema": "em6-input-inventory/v2",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "EM6-CONVERSION-SPEC-V1",
+        "artifactSchema": "em6-conversion-spec/v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "EM6-EXECUTION-CONTRACT-V1",
+        "artifactSchema": "em6-execution-contract/v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "EM6-EVIDENCE-MANIFEST-V1",
+        "artifactSchema": "em6-evidence-manifest.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "COPYFORWARD-PARTITION-VERIFIER-V1",
+        "artifactSchema": "copyforward-partition-verifier.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "EM7-ACCEPTED-REPORT-V1",
+        "artifactSchema": "em7-accepted-report.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "EM10-RETIREMENT-EVIDENCE-V1",
+        "artifactSchema": "em10-retirement-evidence.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "BRIDGE-READINESS-EVIDENCE-V1",
+        "artifactSchema": "bridge-readiness-evidence.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "BRIDGE-PRODUCTION-EVIDENCE-V1",
+        "artifactSchema": "bridge-production-evidence.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "REPORT-CONSTRAINT-PROOF-V1",
+        "artifactSchema": "report-constraint-proof.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "FEDERATED-PROJECTION-MANIFEST-V1",
+        "artifactSchema": "federated-projection-manifest.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "FEDERATED-REPORT-COVERAGE-EVIDENCE-V1",
+        "artifactSchema": "federated-report-coverage-evidence.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "XG-CLOSURE-MATRIX-V1",
+        "artifactSchema": "xg-closure-matrix.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "XG-CLOSURE-EVIDENCE-BUNDLE-V1",
+        "artifactSchema": "xg-closure-evidence-bundle.v1",
+        "familyId": "pre-existing-r4-cross-design-rows",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.4"
+      },
+      {
+        "rowId": "EXACT-FEDERATION-WRITEPATH-REGISTRY-V1",
+        "artifactSchema": "exact-federation-writepath-registry.v1",
+        "familyId": "xg22-exact-federation",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.5"
+      },
+      {
+        "rowId": "EXACT-FEDERATION-MIGRATION-INPUT-V1",
+        "artifactSchema": "exact-federation-migration-input.v1",
+        "familyId": "xg22-exact-federation",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.5"
+      },
+      {
+        "rowId": "EXACT-FEDERATION-MIGRATION-AUTHORIZATION-V1",
+        "artifactSchema": "exact-federation-migration-authorization.v1",
+        "familyId": "xg22-exact-federation",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.5"
+      },
+      {
+        "rowId": "EXACT-FEDERATION-MIGRATION-REPORT-V1",
+        "artifactSchema": "exact-federation-migration-report.v1",
+        "familyId": "xg22-exact-federation",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.5"
+      },
+      {
+        "rowId": "EXACT-FEDERATION-FIRST-WRITE-PROOF-V1",
+        "artifactSchema": "exact-federation-first-write-proof.v1",
+        "familyId": "xg22-exact-federation",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.5"
+      },
+      {
+        "rowId": "EXACT-FEDERATION-ACTIVATION-V1",
+        "artifactSchema": "exact-federation-activation.v1",
+        "familyId": "xg22-exact-federation",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.5"
+      },
+      {
+        "rowId": "EXACT-FEDERATION-ORACLE-REPORT-V1",
+        "artifactSchema": "exact-federation-oracle-report.v1",
+        "familyId": "xg22-exact-federation",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.5"
+      },
+      {
+        "rowId": "EXACT-FEDERATION-ARTIFACT-ENVELOPE-V1",
+        "artifactSchema": "exact-federation-artifact-envelope.v1",
+        "familyId": "xg22-exact-federation",
+        "normalizationState": "contract-exact-candidate",
+        "registrySection": "2.5"
+      },
+      {
+        "rowId": "KASIR-SENDIRI-SIGNING-KEY-CUSTODY-CATALOG-V1",
+        "artifactSchema": "kasir-sendiri.signing-key-custody-catalog.v1",
+        "familyId": "xg25-signing-trust-custody",
+        "normalizationState": "conditional-deferred-upstream-moving",
+        "registrySection": "2.6"
+      },
+      {
+        "rowId": "KASIR-SENDIRI-SIGNING-KEY-CEREMONY-TRANSCRIPT-V1",
+        "artifactSchema": "kasir-sendiri.signing-key-ceremony-transcript.v1",
+        "familyId": "xg25-signing-trust-custody",
+        "normalizationState": "conditional-deferred-upstream-moving",
+        "registrySection": "2.6"
+      },
+      {
+        "rowId": "KASIR-SENDIRI-ARTIFACT-CUSTODY-EVENT-V1",
+        "artifactSchema": "kasir-sendiri.artifact-custody-event.v1",
+        "familyId": "xg25-signing-trust-custody",
+        "normalizationState": "conditional-deferred-upstream-moving",
+        "registrySection": "2.6"
+      },
+      {
+        "rowId": "KASIR-SENDIRI-SIGNING-TRUST-VERIFICATION-REPORT-V1",
+        "artifactSchema": "kasir-sendiri.signing-trust-verification-report.v1",
+        "familyId": "xg25-signing-trust-custody",
+        "normalizationState": "conditional-deferred-upstream-moving",
+        "registrySection": "2.6"
+      },
+      {
+        "rowId": "WS04-REHEARSAL-RUN-MANIFEST-V1",
+        "artifactSchema": "ws04-rehearsal-run-manifest.v1",
+        "familyId": "ws04-rehearsal-exact-artifacts",
+        "normalizationState": "conditional-deferred-upstream-moving",
+        "registrySection": "2.7"
+      },
+      {
+        "rowId": "WS04-REHEARSAL-DEVIATION-LOG-V1",
+        "artifactSchema": "ws04-rehearsal-deviation-log.v1",
+        "familyId": "ws04-rehearsal-exact-artifacts",
+        "normalizationState": "conditional-deferred-upstream-moving",
+        "registrySection": "2.7"
+      },
+      {
+        "rowId": "WS04-REPORT-ORACLE-RECONCILIATION-V1",
+        "artifactSchema": "ws04-report-oracle-reconciliation.v1",
+        "familyId": "ws04-rehearsal-exact-artifacts",
+        "normalizationState": "conditional-deferred-upstream-moving",
+        "registrySection": "2.7"
       }
     ]
+  },
+  "custodyToCurrencyFamilyMap": {
+    "mapVersion": "custody-currency-family-map.v1",
+    "direction": "each custody-artifact-vocabulary.v1 family value maps to exactly one registry currency familyId; unmapped or reverse-mapped values fail closed",
+    "map": {
+      "archive-boundary": "pre-existing-r4-cross-design-rows",
+      "copyforward": "pre-existing-r4-cross-design-rows",
+      "em6-em10": "pre-existing-r4-cross-design-rows",
+      "bridge-report": "pre-existing-r4-cross-design-rows",
+      "exact-federation": "xg22-exact-federation",
+      "signing-trust-custody": "xg25-signing-trust-custody",
+      "ws01-owner-correction": "ws01-owner-correction-wire",
+      "ws04-rehearsal": "ws04-rehearsal-exact-artifacts",
+      "owner-packet": "owner-packet-machine-artifacts",
+      "artifact-cas": "artifact-cas-retention",
+      "partition-registry": "partition-generated-registry-tablebindings",
+      "native-domain-evidence": "resolved-per-row-via-artifactRowModel-familyId-else-fail-closed"
+    }
+  },
+  "postPinObservations": {
+    "role": "informational-only-non-normative",
+    "note": "the provenance pin is refreshed to the keeper tip at authoring time in this r6 candidate; documents integrated after this pin are handled exclusively by the revalidation artifact of section 0B, not by this array",
+    "documents": []
   }
 }
 ```
@@ -669,6 +1287,93 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
 Rule normative: consumer implementation tidak boleh hanya membaca heading dokumen atau membandingkan commit pin. Ia wajib memparse block ini atau machine-generated descendant yang diratifikasi, memverifikasi seluruh dependency set, memverifikasi `cross-design-artifact-registry-revalidation.v1` yang required sebelum authority use, lalu mengevaluasi trigger enum persis. Metadata-only movement hanya berarti digest seluruh dependency tetap byte-identical dan tidak ada family-effect semantic yang dideklarasikan. Setiap byte digest berubah, path hilang/rename, atau deklarasi semantic movement valid adalah semantic movement. Bila classifier tidak dapat memutuskan hanya dari bukti machine-readable, movement diperlakukan semantic dan fail-closed.
 
 Manifest ini sengaja **tidak** mengklaim complete program semantic inventory. Ia adalah inventory dependency yang dipakai rows identity registry ini. Scope claim itu adalah pembatasan explicit, bukan loophole: family yang berada pada `conditional-deferred-upstream-moving` atau `deferred-out-of-scope` tidak boleh dipakai sebagai authoritative implementation contract sampai remediation/owner-ratified revalidation menyelesaikannya. Enam belas digest awal R4 plus `owner-packet-r4` yang telah diverifikasi independent 17/17 dipertahankan byte-exact dalam grup baru; coverage diperluas ke semantic roots, owner surface, lane hard gates, amendment chain, dan post-pin audit observations. Audit post-pin bukan semantic authority otomatis; ia adalah evidence moving-target yang memerlukan owner disposition/revalidation.
+
+## 0B. `cross-design-artifact-registry-revalidation.v1` — specification machine-complete
+
+Section ini adalah satu-satunya specification authority untuk revalidation artifact. Flat field list R5 **withdrawn** dan bukan schema. Artifact yang gagal satu pun rule di sini **bukan** revalidation artifact valid; consumer harus memperlakukannya sama dengan artifact absent (trigger `RATIFICATION_REVALIDATION_ABSENT`).
+
+### 0B.1 Canonicalization `crossdesign-canonical-json.v1`
+
+1. Byte output adalah UTF-8 JSON text tanpa insignificant whitespace (tidak ada spasi/newline di luar string) dan tanpa trailing newline.
+2. Object member keys di-sort ascending oleh UTF-16 code unit per key (perbandingan per unit, bukan locale, bukan NFC-dependent).
+3. Array order signifikan dan dipertahankan persis seperti tertulis.
+4. String escaping minimal: hanya `"` menjadi `\"`, `\` menjadi `\\`, dan control character U+0000–U+001F menjadi `\u00xx` lowercase hex; semua karakter lain literal UTF-8. Solidus `/` tidak di-escape.
+5. **Numbers forbidden**: setiap nilai numeric dalam artifact family ini wajib decimal string canonical (`-?(0|[1-9][0-9]*)`); boolean/null lowercase literal. Implementasi yang menemukan bare number invalid.
+6. Canonicalization ini dipakai untuk revalidation artifact, deviation-log rows, dan setiap artifact registry-generated; ia **bukan** `report-federation-canonical-json-sha256-v1` milik XG-22 dan bukan canonicalization boundary. Mencampur domain canonicalization invalid.
+
+### 0B.2 Root schema closed
+
+Root object wajib memuat tepat fields berikut — tidak boleh missing, tidak boleh ada unknown field:
+
+| field | type/nullability | rule exact |
+|---|---|---|
+| `schema` | string | byte-equal constant `cross-design-artifact-registry-revalidation.v1` |
+| `revalidationId` | string(1..160) | unique per artifact; reuse invalid |
+| `registryCandidateId` | string | byte-equal `registryCandidateId` pada currency block yang dievaluasi |
+| `registryRevision` | string | byte-equal `registryCandidateRevision` yang dievaluasi (misal `r6`) |
+| `registryContentDigest` | string | `sha256:` + 64 lowercase hex sha256 atas **exact bytes file markdown registry** yang dievaluasi; mismatch berarti artifact tidak terikat candidate ini |
+| `evaluatedIntegrationBranch` | string | branch yang dievaluasi, misal `integrate/keeper` |
+| `evaluatedIntegrationCommit` | string | 40 lowercase hex commit yang dievaluasi |
+| `dependencySetDigest` | string | formula section 0B.5; recompute wajib byte-equal |
+| `entries` | array | section 0B.3; cardinality exact |
+| `addedPaths` | array (boleh kosong) | closed objects `{path, currentSha256, note}` untuk dokumen ada di tree evaluated tetapi tidak ada di manifest; sorted ascending UTF-16 by `path` |
+| `familyEffects` | object | section 0B.4; key coverage exact |
+| `decision` | object | section 0B.6 |
+| `ownerDecisionRefs` | array (boleh kosong) | closed objects `{artifactSchema, contentId, role}`; `contentId` wajib `sha256:`+64hex |
+| `createdUtcMicros` | string | decimal string microseconds UTC |
+| `witnessRefs` | array (boleh kosong) | closed objects `{witnessId, witnessKind, evidenceRef}`; `witnessKind` enum `lane-author\|independent-reviewer\|owner\|operator`; `evidenceRef` nullable, bila ada `sha256:`+64hex |
+
+### 0B.3 `entries` rules machine-decidable
+
+1. Cardinality exact: `len(entries)` == jumlah dokumen dalam dependency manifest registry yang dievaluasi. Kurang/lebih invalid.
+2. Setiap entry closed object tepat `{path, pinnedSha256, currentSha256, status, classification}`; unknown/missing field invalid.
+3. `path` unik; entries wajib sorted ascending UTF-16 by `path`; setiap path manifest tercakup tepat sekali.
+4. `pinnedSha256`/`currentSha256` 64 lowercase hex tanpa prefix; `currentSha256` null hanya bila `status:"missing"`.
+5. `status` enum `unchanged|digest-changed|missing`; consistency: `unchanged` ⇒ pinned==current; `digest-changed` ⇒ pinned!=current dan current non-null.
+6. `classification` enum `not-required|metadata-only|semantic`; consistency: `unchanged` ⇒ `not-required`; `digest-changed`/`missing` ⇒ `metadata-only` atau `semantic`.
+7. `metadata-only` pada entry milik dependency group `crossdesign-base-semantic-authority`, `xg22-exact-lineage-semantic-authority`, `xg25-signing-trust-custody-semantic-authority`, `ws01-scale-cost-semantic-authority`, `ws04-rehearsal-semantic-authority`, `em6-streaming-semantic-authority`, atau `partition-registry-semantic-authority` **hanya valid bila `decision.kind` == `owner-ratified`**; pada lane-attested artifact ia invalid (semantic-authority byte change adalah semantic, tanpa kecuali self-attested).
+8. `addedPaths` tidak mengubah cardinality rule entries dan tidak pernah menjadi dependency authority; ia hanya disclosure.
+
+### 0B.4 `familyEffects` rules
+
+1. Keys object tepat himpunan `familyId` pada `familyNormalizationStates` registry yang dievaluasi — tidak kurang, tidak lebih, tidak unknown.
+2. Setiap value closed object tepat `{effect, evidenceEntryPaths, note}`; `note` nullable string(0..400); `evidenceEntryPaths` array string yang subset dari `entries[].path`.
+3. `effect` enum `unchanged|metadata-only|semantic-updated|superseded|deferred`.
+4. Consistency machine: `effect:"unchanged"` invalid bila ada entry dalam `evidenceEntryPaths` (atau dalam group yang affectedFamilies-nya memuat family itu) ber-status `digest-changed`/`missing` dengan `classification:"semantic"`.
+
+### 0B.5 Digest formulas exact
+
+1. `registryContentDigest` = `"sha256:"` + lowercase hex sha256 atas byte exact file `docs/ops/cross-design-artifact-registry-v1-2026-12.md` yang dievaluasi (blob bytes apa adanya; bukan canonicalized).
+2. `dependencySetDigest` = `"sha256:"` + lowercase hex sha256 atas concatenation: `ascii("crossdesign-registry-dep-set/v1") || 0x00 || u64be(len(entries)) ||` untuk setiap entry dalam canonical order: `u64be(byteLength(canon(entry))) || canon(entry)` — di mana `canon(entry)` adalah byte UTF-8 canonical entry object menurut `crossdesign-canonical-json.v1`. Tidak ada formula lain; rounding/encoding/ordering berbeda invalid.
+
+### 0B.6 Decision semantics, owner/ratifier validation, witness rules
+
+1. `decision` closed object tepat `{kind, decisionUtcMicros}`; `kind` enum `lane-attested|owner-ratified|owner-rejected`; `decisionUtcMicros` decimal string.
+2. `lane-attested`: self-attested observation lane. Ia **boleh** menyatakan movement/deferral arah konservatif (`semantic-updated`, `superseded`, `deferred`, `metadata-only` bila digest unchanged). Ia **tidak pernah** boleh (a) meng-upgrade normalizationState family menjadi exact, (b) mengklasifikasi byte-change pada semantic-authority group sebagai `metadata-only`, atau (c) menghapus blocking dependency. Violation salah satu = artifact invalid.
+3. `owner-ratified` valid hanya bila: `ownerDecisionRefs` non-empty; setiap ref closed shape valid; **dan** minimal satu `witnessRefs` entry dengan `witnessKind` `owner` atau `independent-reviewer` yang `evidenceRef` non-null. Ref yang bytes-nya tidak dapat di-resolve/diverifikasi digest oleh consumer membuat artifact invalid, bukan silent downgrade.
+4. `owner-rejected` valid dengan syarat sama seperti owner-ratified; efeknya trigger `REGISTRY_SUPERSEDED_OR_REJECTED` untuk seluruh candidate.
+5. Kehadiran artifact valid dengan `owner-ratified` tidak pernah auto-refresh registry; ia hanya evidence disposition sampai refreshed registry amendment teratifikasi.
+
+### 0B.7 Validation order machine
+
+Consumer wajib: (1) parse canonical; reject unknown/missing root field; (2) verify schema/candidate/revision byte-equal; (3) recompute `registryContentDigest`; (4) verify entries cardinality/sorting/uniqueness/coverage/consistency; (5) recompute `dependencySetDigest`; (6) verify familyEffects key coverage dan consistency; (7) verify decision tier rules; (8) baru kemudian mengevaluasi family effects terhadap trigger enum section 0A. Kegagalan langkah mana pun = artifact invalid total; tidak ada partial validity.
+
+### 0B.8 Golden vectors
+
+**Positive vector RV-P1** (synthetic minimal, lane-attested, 2 entries). Entries canonical order:
+
+- entry[0]: `{"classification":"not-required","currentSha256":"aaaa…(32x aa)","path":"docs/ops/alpha.md","pinnedSha256":"aaaa…(32x aa)","status":"unchanged"}` canonical bytes length **246**
+- entry[1]: path `docs/ops/beta.md`, pinned `bb…(32x)`, current `cc…(32x)`, status `digest-changed`, classification `semantic`
+
+`dependencySetDigest` wajib byte-equal:
+
+```text
+sha256:065c097db5aaecaf05b092aeecda925e2ca47a49e1f969e14e8e94ef0229d349
+```
+
+digest input pre-image length **548** bytes. Consumer implementation yang menghitung nilai berbeda invalid.
+
+**Negative vectors** (masing-masing cukup untuk invalid total): RV-N1 entries tidak sorted; RV-N2 cardinality kurang/lebih dari manifest; RV-N3 unknown root/entry/familyEffect field; RV-N4 `metadata-only` pada semantic-authority entry dalam lane-attested artifact; RV-N5 `owner-ratified` tanpa ownerDecisionRefs atau tanpa witness qualified; RV-N6 `registryContentDigest` mismatch terhadap file registry; RV-N7 effect `unchanged` sementara entry semantic digest-changed dalam family itu; RV-N8 `proofPhase`-style decimal integer ditulis sebagai bare number JSON; RV-N9 `dependencySetDigest` dihitung dengan ordering/encoding/framing berbeda; RV-N10 revalidationId reuse.
 
 ## 1. Model identitas yang exact
 
@@ -768,7 +1473,7 @@ R5 regression note untuk ADV-06: matrix ini masih **belum** memuat retention cla
 | `movement-cost-reconstruction-proof.v1` | cost-reconstruction-proof HOUT / `.json` JSON | WS-01 tool → WS-03c baseline/EM6/owner packet | full-history scan binding, correction artifact hash/null, per-row proof digest, journal corroboration digest, replay algorithm version | correction/proof mismatch STOP |
 | `movement_cost_owner_corrections` | owner-correction input / `.json` JSON | owner+WS-01 evidence tool → EM6 input inventory/scan, WS-01/WS-02 workspace/accessor, WS-03c proof | `formatVersion=1`, validation rules `movement-cost-owner-corrections-validation/v1`, canonical byte label `movement-cost-owner-corrections-artifact-json/v1`, installation/schema/app/backup/execution-window/owner-decision bindings, corrections numeric-ascending unique movementId, per-row reconstruction evidence hash, `artifactContentHash` sha256 atas raw canonical bytes, max 1 MiB | noncanonical/unknown field/hash mismatch/unsorted/duplicate/wrong item/unknown movement/unused correction STOP |
 
-`movement_cost_owner_corrections` adalah artifact kind existing EM6 envelope dan sengaja belum mengikuti pola `*.v1`; registry mempertahankan spelling itu untuk compatibility v1. Consumer baru wajib menerima exact kind ini dan tidak menggantinya dengan spelling alternatif. Canonicalization row ini override default registry ke label artifact WS-01 `movement-cost-owner-corrections-artifact-json/v1`; label itu kompatibel untuk plain JSON dengan canonical small-object EM6 tetapi bukan root binding object `em6-canonical-json-small/v1` dan bukan license untuk total `ReadonlyMap` production. Artifact ini **tidak** memakai generic registry envelope section 1.2: `artifactKind=movement_cost_owner_corrections` adalah identity wire, `formatVersion=1` adalah version wire, dan label canonicalization adalah contract external, bukan field payload. Menyuntikkan `artifactSchema`, `artifactRole`, `artifactVersion`, `canonicalization`, `mediaType`, `producer`, `environment`, `evidenceClass`, atau field registry-envelope lain ke file artifact adalah `artifact_unknown_field`/invalid. Environment/evidence class dan producer binding harus dibawa oleh `ExactMoneyArtifactReference`, EM6 input inventory/execution evidence, atau wrapper custody eksternal; mereka tidak boleh mengubah canonical payload WS-01. Integration defect note: pada final inspection `integrate/keeper`, conveyor status mencatat WS-01 correction round-3 masih pending untuk eligibility/precedence rows yang sudah mempunyai physical exact cost (`unit_cost_minor IS NOT NULL`) versus deterministic baseline `rejected`, plus pelabelan vector int64. Parent validation kemudian menegaskan defect itu valid dan arah koreksi yang diminta adalah fail-closed immutability guard `movement_already_exact`/canonical equivalent untuk `unit_cost_minor IS NOT NULL`, tetapi koreksi itu belum terintegrasi sebagai contract. Registry ini **tidak** menyelesaikan defect itu, tidak memilih literal failure final, dan tidak menganggap semantic eligibility WS-01 final. Row `movement_cost_owner_corrections` di atas hanya coordination candidate untuk artifact wire identity/canonical bytes/hash/order/sparse-provenance/failure naming; consumer atau Lane 28 tidak boleh menganggap precedence/eligibility correction semantics authoritative sampai round-3 correction terintegrasi, direview, dan diratifikasi. Bila round-3 mengubah artifact bytes/validationRulesVersion/failure codes, row ini menjadi stale untuk family WS-01 sesuai section 0A. Demikian pula `em6-input-inventory/v1`, `em6-conversion-spec/v1`, dan `em6-execution-contract/v1` mempertahankan slash-form algorithm/schema spelling authoritative EM6; registry tidak menormalisasikannya menjadi dot-form.
+`movement_cost_owner_corrections` adalah artifact kind existing EM6 envelope dan sengaja belum mengikuti pola `*.v1`; registry mempertahankan spelling itu untuk compatibility v1. Consumer baru wajib menerima exact kind ini dan tidak menggantinya dengan spelling alternatif. Canonicalization row ini override default registry ke label artifact WS-01 `movement-cost-owner-corrections-artifact-json/v1`; label itu kompatibel untuk plain JSON dengan canonical small-object EM6 tetapi bukan root binding object `em6-canonical-json-small/v1` dan bukan license untuk total `ReadonlyMap` production. Artifact ini **tidak** memakai generic registry envelope section 1.2: `artifactKind=movement_cost_owner_corrections` adalah identity wire, `formatVersion=1` adalah version wire, dan label canonicalization adalah contract external, bukan field payload. Menyuntikkan `artifactSchema`, `artifactRole`, `artifactVersion`, `canonicalization`, `mediaType`, `producer`, `environment`, `evidenceClass`, atau field registry-envelope lain ke file artifact adalah `artifact_unknown_field`/invalid. Environment/evidence class dan producer binding harus dibawa oleh `ExactMoneyArtifactReference`, EM6 input inventory/execution evidence, atau wrapper custody eksternal; mereka tidak boleh mengubah canonical payload WS-01. Integration resolution note R6: defect eligibility/precedence round-3 kini **terselesaikan pada level contract** — WS-01 round-4 terintegrasi di `integrate/keeper` pada pin R6 dengan independent review verdict READY-INTEGRATE. Semantics exact yang kini berlaku: (a) physical exact-presence guard mempunyai precedence tertinggi — setiap row dengan `unit_cost_minor IS NOT NULL` terminal invalid sebagai `movement_already_exact` walaupun legacy `unit_cost` dirty/overscale/conflict membuat baseline conversion `rejected`; owner correction tidak pernah menimpa exact-existing evidence; (b) `null-exact` berarti exact `unit_cost_minor IS NULL` dan tidak menyiratkan apa pun tentang `qty_scaled`; (c) three-state quantity model: `quantity_exact_existing` (physical `qty_scaled IS NOT NULL` bigint/int64 nonzero), `quantity_legacy_convertible` (`qty_scaled IS NULL` dan deterministic baseline conversion legacy `movements.qty` menghasilkan `converted`), dan missing/unconvertible sebagai state terminal ineligible; (d) `effectiveQtyUnits` adalah physical `qty_scaled` bila existing valid, atau exact units hasil deterministic baseline conversion bila `qty_scaled IS NULL`; sign/shape eligibility dinilai dari effective quantity, bukan presence mentah; (e) discovery filter sengaja superset (`unit_cost_minor IS NOT NULL OR unit_cost IS NOT NULL` tanpa proxy `qty_scaled`) dan bukan eligibility proof. Row `movement_cost_owner_corrections` di atas kini coordination candidate yang konsisten dengan semantics itu pada level artifact wire identity/canonical bytes/hash/order/sparse-provenance/failure naming. Batas tegas tetap: integrasi ini contract-level docs-only — **bukan** implementation readiness, bukan owner ratification, bukan production GO; bila amendment owner/ratifier mengubah artifact bytes/validationRulesVersion/failure codes, row ini menjadi stale untuk family WS-01 sesuai section 0A. Demikian pula `em6-input-inventory/v1`, `em6-conversion-spec/v1`, dan `em6-execution-contract/v1` mempertahankan slash-form algorithm/schema spelling authoritative EM6; registry tidak menormalisasikannya menjadi dot-form.
 
 ### 2.3 Copy-forward planning/control/copy artifacts
 
@@ -810,6 +1515,18 @@ Perubahan row partition dan movement ordinal menjadi pair summary+rows adalah br
 | `copyforward-logical-lineage-companion.v1` | `copyforward-logical-lineage-companion.v1` JSONL stream | tetap satu stream; tidak di-split | sama: suffix transport tidak masuk schema | installer exact federation/bridge/audit |
 
 Translation ini adalah reference-resolution compatibility, bukan rewrite content. Bila consumer upstream belum diamendemen untuk memahami pair, consumer itu tetap incompatible dan harus STOP sampai ripple ratified. Validator tidak boleh membuat artifact parallel lama hanya untuk compatibility.
+
+### 2.3B Cross-lane schema naming reconciliation R6
+
+Disposition exact per konflik naming yang ditemukan independent review artifact-CAS R2; registry adalah central naming authority candidate dan tidak ada parallel root:
+
+| Konflik | Disposition | Rule exact |
+|---|---|---|
+| `copyforward-row-partition-manifest.v1(.jsonl)` pada CAS storage contract vs pair `copyforward-row-partition-manifest.v1` `.json` + `copyforward-row-partition-rows.v1` `.jsonl` | `adopt-central-pair` | Pair summary+rows adalah satu-satunya bentuk registry-canonical. Spelling `.v1.jsonl` sebagai schema identity invalid; referensi lama resolve hanya sebagai reference translation input-only dan artifact baru tidak boleh menulisnya. Konsisten dengan disposition `adopt-central-name-conditional` pada CAS correction round-3 branch. |
+| `movement-cost-reconstruction-proof.v1` vs `ws01-cost-reconstruction-proof.v1` | `adopt-central-name` | `movement-cost-reconstruction-proof.v1` adalah schema identity canonical (byte-equal row matrix section 2.2). `ws01-cost-reconstruction-proof.v1` adalah spelling lokal yang **withdrawn, bukan alias** — tidak ada translation mapping; consumer yang menemukannya fail-closed sebagai unknown schema. Tidak ada dokumen WS-01 authoritative yang memakai spelling ws01- tersebut. |
+| `copyforward-control-export.v1`/`copyforward-control-plane-predrop-digest.v1` vs CAS `_cf_*` faithful export inventory | `requires-central-and-copyforward-amendment` | Kedua rows terdaftar sebagai candidate pada section 2.3, tetapi faithfulness/control-plane coverage adalah `UNRESOLVED-ADV14`; tidak ada duplicate artifact root; storage-scope inventory CAS boleh mereferensikan logical artifacts yang sama tanpa membuat schema baru; closure memerlukan amendment copy-forward authoritative plus validator/golden vectors. |
+
+Anti-moving-target rule: consumer wajib membandingkan registry revision/content digest terhadap dependency-status artifact; mismatch berarti `STILL_BLOCKED`, bukan pemilihan nama terbaru.
 
 ### 2.4 EM6/EM7/EM10, genesis, bridge, reports, XG
 
@@ -853,12 +1570,23 @@ First-write lifecycle decision R5: satu schema `exact-federation-first-write-pro
 
 | `proofPhase` | Legal binding | Evidence yang dipenuhi | Evidence yang tidak dipenuhi |
 |---|---|---|---|
-| `activation-rehearsal-proof` | `environment=fixture|rehearsal`; disposable/copy target binding; `evidenceClass=contract-fixture|readiness`; `productionIncarnationRef` absent/not-applicable | activation barrier rehearsal/fixture sebelum production activation | production first-write, production closure, XG `production-verified` |
-| `production-first-write` | `environment=production`; `evidenceClass=production`; actual production installation/database/incarnation plus migration input/report/activation chain binding | actual first exact runtime write/no-reuse/closure evidence | activation rehearsal precondition |
+| `activation-rehearsal-proof` | payload `environment` non-production (fixture/rehearsal); `installationId`/`databaseInstanceId` rehearsal/disposable target; `snapshotOrIncarnationRef` mereferensikan rehearsal copy/snapshot, tidak pernah production incarnation | activation barrier rehearsal/fixture sebelum production activation | production first-write, production closure, XG `production-verified` |
+| `production-first-write` | payload `environment=production`; actual production `installationId`/`databaseInstanceId`; `snapshotOrIncarnationRef` production incarnation exact plus migration input/report/activation chain digest binding | actual first exact runtime write/no-reuse/closure evidence | activation rehearsal precondition |
 
 Field `proofPhase` wajib; absent atau unknown value fail-closed. Kedua phase memakai proof ordinal/highwater/commit-group/negative-test shape yang sama, tetapi binding target berbeda exact. Ini menghindari parallel schema tanpa menyamakan evidence. Activation evidence boleh hash-bind hanya `activation-rehearsal-proof`; closure/production evidence wajib hash-bind `production-first-write` yang terjadi pada incarnation production actual. Tidak ada auto-promotion.
 
 Authorization note: signature owner pada `exact-federation-migration-authorization.v1` adalah semantic permission evidence. Signature pada generic exact artifact envelope adalah artifact authenticity/custody evidence. Satu tidak menggantikan yang lain; verifier memeriksa keduanya sesuai role.
+
+### 2.5A XG-22 wire exactness R6
+
+Koreksi R6 atas wire field family XG-22, byte-exact terhadap upstream `docs/ops/exact-lineage-migration-design-2026-12.md`:
+
+1. **Incarnation reference mapping exact.** Payload common fields upstream memakai `snapshotOrIncarnationRef` (byte-exact, sibling dari `schemaVersion`/`algorithmVersion`/`environment`/`installationId`/`databaseInstanceId`/`createdAtUtcMicros`). Literal `productionIncarnationRef` yang tercetak pada candidate R5 adalah **invensi candidate-local, withdrawn tanpa alias** — pre-ratification tidak ada consumer, jadi tidak ada compatibility translation. Consumer yang menemukan `productionIncarnationRef` pada artifact baru fail-closed sebagai unknown field.
+2. **`proofPhase` placement exact.** `proofPhase` adalah payload root member dari `exact-federation-first-write-proof.v1` canonical payload — sibling dari `schemaVersion`/`environment`/`snapshotOrIncarnationRef`, type closed string enum `activation-rehearsal-proof|production-first-write`, critical: ia berada di dalam canonical payload bytes sehingga tercakup `payloadSha256`; absent/unknown value adalah closed-schema violation fail-closed. Karena belum ada artifact production apa pun (pre-implementation), penambahan payload-critical field ini adalah amendment zero-cost yang tetap memerlukan owner ratification; ia bukan namespaced `extensions` additive dan tidak boleh dipindah ke sana karena extension tidak pernah critical.
+3. **Activation proof reference fields exact.** Payload `exact-federation-activation.v1` yang mereferensikan first-write proof wajib memakai closed object shape `firstWriteProofRef` = tepat `{artifactSchema, contentId, payloadSha256, proofPhase}`: `artifactSchema` byte-equal `exact-federation-first-write-proof.v1`; `contentId` berbentuk `sha256:<64hex>`; `payloadSha256` 64 lowercase hex tanpa prefix; consistency machine hex(`contentId`) == `payloadSha256` modulo prefix; `proofPhase` wajib byte-equal dengan nilai `proofPhase` di dalam payload proof yang direferensikan. Production closure/activation binding ke proof dengan `proofPhase=activation-rehearsal-proof` fail-closed; spoofing phase pada reference atau payload mismatch fail-closed.
+4. **`evidenceClass` tidak berlaku untuk family XG-22.** Exact federation artifacts tidak memakai generic registry envelope section 1.2 dan tidak memakai `evidenceClass`; satu-satunya envelope wire adalah `exact-federation-artifact-envelope.v1` dengan payload canonical `report-federation-canonical-json-sha256-v1`. Referensi `evidenceClass` yang sebelumnya tercetak pada tabel `proofPhase` R5 withdrawn; environment/phase discrimination sepenuhnya dibawa payload fields upstream plus `proofPhase`.
+5. **Trust/custody references = opaque digest references.** Referensi trust/custody evidence di dalam `exact-federation-migration-input.v1` adalah opaque: bentuk exact `{artifactSchema label, contentId sha256:<hex>}` yang divalidasi well-formedness dan presence-nya sesuai required-ref list upstream, **tanpa** schema validation terhadap artifact custody. Validasi schema XG-25 adalah gate terpisah milik custody lane dan bukan dependency exactness row XG-22. Inilah alasan family `xg22-exact-federation` dapat `contract-exact-candidate` sementara `xg25-signing-trust-custody` tetap conditional-deferred: tidak ada transitive schema dependency. Cryptographic trust-chain verification runtime (`archive-cutoff-trust-bundle.v1`) tetap wajib oleh upstream XG-22 sendiri dan orthogonal terhadap artifact-identity exactness registry ini.
+6. **Golden vectors XG-22** (implementation lane wajib mereproduksi): positive XV-P1 payload exact ASCII berikut length **226** bytes dengan `payloadSha256` **1b6d0d62625439e9049e2d7654f27415ab9525a0104fce6255ea04cfc2859fc4** — envelope valid menyatakan `payloadBytes` decimal string `"226"` dan `payloadSha256` identical; negative exact: XV-N1 payload embedded/inline/base64 dalam envelope; XV-N2 `payloadBytes` mismatch satu byte; XV-N3 wrapper/container digest substituted untuk `payloadSha256`; XV-N4 `proofPhase` absent/unknown; XV-N5 `activation-rehearsal-proof` dipakai memenuhi production closure binding; XV-N6 `productionIncarnationRef` legacy literal present; XV-N7 `contentId`/`payloadSha256` hex inconsistent pada `firstWriteProofRef`; XV-N8 canonicalization domain boundary dipakai untuk payload federation.
 
 ### 2.6 Signing/trust custody artifacts XG-25
 
@@ -884,6 +1612,28 @@ Controlled vocabulary candidate `custody-artifact-vocabulary.v1` untuk nested `a
 6. Packet composition: `subject.kind:"packet"` memakai ordered `artifactRefs[]` berisi `digestRef` 1–256 untuk artifact anggota packet. Packet tidak mempunyai satu `artifactContentId` monolitik pada vocabulary v1, tidak memiliki `artifactObject` root, dan validity dievaluasi dari member refs+digests plus artifact evidence companions.
 7. Unknown family/kind/role, deprecated alias, unbounded/empty string, registry-covered schema yang diberi family salah, native schemaRef tanpa domain role machine-readable, atau packet yang menyuntikkan artifact root monolitik => fail-closed. Vocabulary ini candidate R5 dan tidak menjadi production acceptance selama rows custody conditional-deferred.
 
+Namespace dua-bentuk exact R6 (menutup ambiguity byte): **artifact schema name** custody memakai dotted form `kasir-sendiri.signing-key-custody-catalog.v1` persis seperti upstream runbook; **signature domain label** memakai path form `kasir-sendiri/signing-trust-custody/key-custody-catalog/v1`. Keduanya namespace berbeda untuk purpose berbeda; keduanya upstream-exact; tidak ada normalization/toggling di antara keduanya, dan menggunakan salah satu pada posisi yang lain invalid. `kind` pada vocabulary byte-equal dengan **dotted artifactSchema** row registry. Machine vocabulary versioned:
+
+```json
+{
+  "schema": "custody-artifact-vocabulary.v1",
+  "vocabularyVersion": "r6-2026-12-v1",
+  "familyEnum": ["archive-boundary","copyforward","em6-em10","bridge-report","exact-federation","signing-trust-custody","ws01-owner-correction","ws04-rehearsal","owner-packet","artifact-cas","partition-registry","native-domain-evidence"],
+  "kindRule": "byte-equal artifactSchema row registry untuk artifact registry-covered; byte-equal native schemaRef untuk native-domain-evidence",
+  "roleRule": "byte-equal artifactRole kolom role matrix row registry; native evidence tanpa role machine-readable pada domain contract tidak boleh menjadi production custody evidence",
+  "contentIdRule": "prefix sha256: hanya pada contentId; contentDigest lowercase hex tanpa prefix",
+  "rowTableRef": "currency block artifactRowModel.rows adalah machine-generated row table authoritative untuk family/kind/normalizationState mapping; drift antara tabel prose dan artifactRowModel invalid",
+  "nativeSchemaRefInventory": [
+    {"nativeSchemaRef": "em6-relocation-event/v1", "domain": "em6-streaming", "roleStatus": "native-role-prose-only-not-machine-enum"},
+    {"nativeSchemaRef": "kasir-sendiri/signing-trust-custody/artifact-custody-chain-link/v1", "domain": "signing-trust-custody", "roleStatus": "chain-internal-not-artifact-row"},
+    {"nativeSchemaRef": "kasir-sendiri/signing-trust-custody/artifact-custody-chain-genesis/v1", "domain": "signing-trust-custody", "roleStatus": "chain-internal-not-artifact-row"},
+    {"nativeSchemaRef": "archive-cutoff-trust-bundle.v1", "domain": "archive-boundary", "roleStatus": "registry-row-exists-use-row-not-native"}
+  ],
+  "inventoryRule": "native-domain-evidence kind harus byte-equal salah satu nativeSchemaRef di atas atau schemaRef yang dinyatakan machine-readable pada domain contract ratified; selain itu fail-closed",
+  "rowsConditionalNote": "empat rows custody tetap conditional-deferred-upstream-moving sampai trust remediation dan owner disposition settle; vocabulary ini tidak mengubah state rows"
+}
+```
+
 | artifactSchema | role / canonical filename-mediaType | producer → consumer | digest/binding wajib | failure behavior |
 |---|---|---|---|---|
 | `kasir-sendiri.signing-key-custody-catalog.v1` | key-custody-catalog external evidence / `.json` JSON | owner/custodian evidence process → trust-bundle adapter/verifier/owner packet/closure | exact closed root/nested object shape §5.2A/§5.2B, environment/installation, catalog sequence+previous digest, epoch ordinal monotonic, public key/fingerprint recompute, exactly-one-active production epoch, valid-from/until transcript digests, previous-epoch digest formula/golden vector, externally captured fingerprint/source class, ownerDecisionRefs/policyRefs/correctionOfCatalogDigest, custody copy entries; no private key/hash private key | chain gap/rollback/fork, fingerprint reuse, wrong source class, zero/multiple active operational pass, secret present STOP |
@@ -904,8 +1654,8 @@ R5 normalization state: tiga rows di bawah adalah **conditional-deferred-upstrea
 R5 candidate taxonomy reconciliation pada pin:
 
 1. Untuk WS-04 rows, `artifactPurpose` adalah field equivalent authoritative yang menggantikan generic `evidenceClass`; writer artifact WS-04 baru tidak menulis `evidenceClass` ganda. Compatibility mapping one-way untuk consumer lintas registry: `contract-fixture`↔`contract-fixture`, `readiness`↔`readiness-evidence`, `production`↔`production-evidence`, `diagnostic`↔`diagnostic`. `rehearsal-evidence` tidak mempunyai padanan dalam generic `evidenceClass` dan tidak boleh dipetakan ke `readiness`; consumer lama yang tidak memahami `artifactPurpose` harus fail-closed.
-2. Closed transitional `dataClass` candidate enum pada pin adalah `synthetic|production-copy-pure|controlled-write-diagnostic|production-live`. Legacy literal `production-copy` adalah compatibility input only: ia boleh diterjemahkan ke `production-copy-pure` hanya bila artifact membuktikan copy tidak pernah menerima controlled write; bila controlled write ada, value wajib `controlled-write-diagnostic`; bila tidak dapat dibuktikan, fail-closed. Artifact WS-04 baru tidak boleh menulis legacy `production-copy`.
-3. WS-04 remediation R2 yang belum terintegrasi diketahui menolak literal `production-copy-pure`/`controlled-write-diagnostic` dan menggantinya dengan axis orthogonal `copyRole/mutationOverlay/trackClass/admissibilityClass`. Karena perubahan itu belum ratified/integrated, R5 tidak mengadopsinya diam-diam; tetapi karena arah upstream dapat berubah, rows tetap conditional-deferred dan revalidation artifact wajib memilih taxonomy final sebelum implementation/ratification use.
+2. **R6 reversal — transitional enum TIDAK distandardisasi.** Keputusan R5 yang mencetak transitional enum `synthetic|production-copy-pure|controlled-write-diagnostic|production-live` **withdrawn**: independent review WS-04 remediation R2 (terintegrasi pada pin) menolak literal `production-copy-pure`/`controlled-write-diagnostic` dan menggantinya dengan axis orthogonal `copyRole`/`mutationOverlay`/`trackClass`/`admissibilityClass`, sementara pinned upstream design masih memuat literal transitional itu dan remediation final belum terintegrasi. Karena taxonomy upstream unsettled, registry **tidak memilih dan tidak menstandardisasi enum mana pun** untuk dimensi copy/mutation: tiga rows WS-04 adalah **explicitly blocked** — identity inventory saja, fail-closed untuk setiap consumption, sampai remediation taxonomy terintegrasi/diratifikasi dan revalidation artifact owner-dispositioned memilih taxonomy final.
+3. Rule sementara yang machine-safe: artifact WS-04 yang ditulis terhadap pinned upstream taxonomy (`synthetic|production-copy|production-live` plus literal transitional yang ada pada pin) **tidak** memperoleh acceptance dari registry ini; writer baru tidak boleh menulis apa pun atas otoritas registry; remediation-direction axes (`copyRole`/`mutationOverlay`/`trackClass`/`admissibilityClass`) dicatat sebagai arah upstream non-normatif, bukan schema registry. `artifactPurpose` tetap authoritative untuk rows sesuai pinned upstream dan mapping one-way pada item 1 tetap valid pada level identity.
 
 | artifactSchema | role / canonical filename-mediaType | producer → consumer | digest/binding wajib | failure behavior |
 |---|---|---|---|---|
@@ -913,7 +1663,9 @@ R5 candidate taxonomy reconciliation pada pin:
 | `ws04-rehearsal-deviation-log.v1` | rehearsal-deviation-log mandatory HOUT / `.json` JSON object berisi `rows[]` | WS-04 harness/operator → run manifest/owner packet/XG-27 evidence reviewer | run/candidate/migration mode/phase binding, contractRef, deviation class, redacted description, actor/witness/timestamps, affected artifact/measurement refs, impact, owner disposition refs; explicit zero-row artifact plus empty-set digest when no deviations | absent log never means zero deviations; owner-pending row without written disposition, invalidating accepted deviation, raw production rows, or failure disguised as deviation STOP |
 | `ws04-report-oracle-reconciliation.v1` | rehearsal-report-oracle-reconciliation HOUT / `.json` JSON | independent WS-04 oracle harness → run manifest/owner packet/bridge readiness assessment | frozen query matrix refs/digests, oracle artifact refs, router artifact refs, comparison results, exact mismatch/provenance counts/digests, snapshot/phase/environment/dataClass binding, performance measurements | non-independent oracle, changed query matrix without amendment, sampling substitution, numeric/provenance/error mismatch, mixed epoch, partial export STOP |
 
-Deviation representation decision R5 (pin-faithful candidate): `ws04-rehearsal-deviation-log.v1` adalah canonical JSON object berisi `rows[]`, bukan JSONL/row-stream. Root wajib memuat `artifactSchema`, `artifactRole`, `artifactVersion`, `canonicalization`, `mediaType`, `producer`, `environment`, `dataClass`, `artifactPurpose`, `runId`, `candidateId`, `migrationMode`, `rowCount` decimal string, `rowsDigest`, dan `rows`. Setiap row mempertahankan `schemaVersion="ws04-rehearsal-deviation-log.v1"` persis sama dengan root schema version untuk compatibility dengan logical row contract upstream. `rows[]` canonical order adalah ascending UTF-16 by `deviationId`; duplicate/missing ordering fail-closed. `rowsDigest` exact adalah lowercase hex sha256 atas byte concatenation `ascii("ws04-rehearsal-deviation-log-rows/v1") || 0x00 || concat(u64be(byteLength(canonicalRowBytes)) || canonicalRowBytes)` untuk setiap row dalam canonical order; untuk zero rows concatenation row kosong sehingga `rowCount="0"`, `rows=[]`, dan `rowsDigest` wajib constant exact `f23c06057f12b1030245e490cea8312d5e1183af951c01c4bfb34f912572d080`. JSONL newline stream, absent log, rowCount mismatch, row-level schemaVersion mismatch, unsorted rows, atau empty rows tanpa constant digest fail-closed/evidence-incomplete. Golden-vector direction wajib mencakup positive zero-row object, positive multi-row sorted object, negative JSONL representation, negative absent-log-as-zero, negative row schema mismatch, negative owner-pending without written disposition, dan negative invalidating-deviation-as-valid. Keputusan ini tetap conditional-deferred bersama rows WS-04 sampai remediation taxonomy/wire upstream diratifikasi.
+Deviation representation decision R5 (pin-faithful candidate): `ws04-rehearsal-deviation-log.v1` adalah canonical JSON object berisi `rows[]`, bukan JSONL/row-stream. Root wajib memuat `artifactSchema`, `artifactRole`, `artifactVersion`, `canonicalization`, `mediaType`, `producer`, `environment`, `dataClass`, `artifactPurpose`, `runId`, `candidateId`, `migrationMode`, `rowCount` decimal string, `rowsDigest`, dan `rows`. Setiap row mempertahankan `schemaVersion="ws04-rehearsal-deviation-log.v1"` persis sama dengan root schema version untuk compatibility dengan logical row contract upstream. `rows[]` canonical order adalah ascending UTF-16 by `deviationId`; duplicate/missing ordering fail-closed. `rowsDigest` exact adalah lowercase hex sha256 atas byte concatenation `ascii("ws04-rehearsal-deviation-log-rows/v1") || 0x00 || concat(u64be(byteLength(canonicalRowBytes)) || canonicalRowBytes)` untuk setiap row dalam canonical order; untuk zero rows concatenation row kosong sehingga `rowCount="0"`, `rows=[]`, dan `rowsDigest` wajib constant exact `f23c06057f12b1030245e490cea8312d5e1183af951c01c4bfb34f912572d080`. JSONL newline stream, absent log, rowCount mismatch, row-level schemaVersion mismatch, unsorted rows, atau empty rows tanpa constant digest fail-closed/evidence-incomplete. Wire schema completion R6 (candidate exact, tetap blocked bersama rows): row object closed tepat `{deviationId, phaseId, deviationClass, descriptionRedacted, actorRef, witnessRefs, createdUtcMicros, affectedArtifactRefs, affectedMeasurementRefs, impact, ownerDisposition}` — unknown/missing field invalid. `deviationId` string unique dalam log; `deviationClass` closed string mengikuti registry kelas deviation pada WS-04 design pin; `actorRef`/`witnessRefs[i]`/refs affected berbentuk `sha256:`+64hex atau null sesuai redaction class; `createdUtcMicros` decimal string; `ownerDisposition` closed object tepat `{state, decisionRef, dispositionUtcMicros}` dengan consistency machine: `state:"pending"` ⇒ `decisionRef` null dan `dispositionUtcMicros` null; `state:"accepted"|"rejected"` ⇒ keduanya non-null. Canonical row bytes adalah `crossdesign-canonical-json.v1` (section 0B.1) atas row object. `rowsDigest` formula persis seperti teks di atas dengan u64be length framing per row dalam canonical order ascending UTF-16 by `deviationId`.
+
+Golden vectors exact: DV-P0 zero-row object: `rowCount="0"`, `rows=[]`, `rowsDigest` wajib constant `f23c06057f12b1030245e490cea8312d5e1183af951c01c4bfb34f912572d080` (recompute-verified terhadap formula pada R6). DV-P1 one-row synthetic: row canonical bytes length **519** menghasilkan `rowsDigest` `b52fdae8f06d613d036a709328f7edc3c724154ea386bce462fa2c84f008b8f9`. Negative exact: DV-N1 JSONL/row-stream representation; DV-N2 absent log dibaca sebagai zero deviations; DV-N3 rows tidak sorted/duplicate deviationId; DV-N4 row schemaVersion mismatch root; DV-N5 `state:"pending"` dengan decisionRef non-null atau sebaliknya; DV-N6 rowCount mismatch; DV-N7 zero-row rows tanpa constant digest; DV-N8 unknown row field; DV-N9 invalidating deviation diterima sebagai valid. Keputusan ini tetap conditional-deferred/blocked bersama rows WS-04 sampai remediation taxonomy/wire upstream diratifikasi.
 
 WS-04 rows tidak menjadi production evidence karena signed atau schema-valid. `environment`/`dataClass`/`artifactPurpose` adalah critical binding; promoting controlled rehearsal evidence into production seal, activation, operational cutover, XG `production-verified`, atau migration input semantic authority harus fail-closed.
 

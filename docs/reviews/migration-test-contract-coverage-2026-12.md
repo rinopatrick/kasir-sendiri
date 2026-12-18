@@ -1,8 +1,8 @@
 # Audit Coverage Contract-vs-Tests Migration — Desember 2026
 
-Tanggal audit: 2026-12-23  
-Lane: audit read-only coverage contract-vs-tests  
-HEAD/anchor: `5c9cc5f7d8c181d621c17f584081702105c21aa3`  
+Tanggal audit: 2026-12-18
+Lane: audit read-only coverage contract-vs-tests
+HEAD/anchor: `5c9cc5f7d8c181d621c17f584081702105c21aa3`
 Write scope: hanya file ini
 
 ## 1. Status dan batasan tegas
@@ -219,29 +219,46 @@ Repo verification dilakukan sebelum audit:
 - Worktree: `C:/Users/patri/.t3/worktrees/kasir-sendiri/x-audit-migration-test--a42b61f551a4778b`
 - Remote: `rinopatrick/kasir-sendiri`
 - Branch: `x/audit-migration-test-contract-coverage`
-- HEAD persis anchor `5c9cc5f7d8c181d621c17f584081702105c21aa3`
+- HEAD awal persis anchor `5c9cc5f7d8c181d621c17f584081702105c21aa3`
 - Working tree bersih sebelum file ini dibuat
 
-`npm run verify` dijalankan pada lane ini dan gagal sebelum typecheck karena dependency worktree belum terinstal:
+`npm run verify` pertama dijalankan sebelum dependency remediation dan gagal sebelum typecheck karena dependency worktree belum terinstal:
 
 ```text
-> kasir-sendiri@0.1.0 verify
-> npm run typecheck && npm run check:exact-money-static && npm test
-
-> kasir-sendiri@0.1.0 typecheck
-> tsc --noEmit
-
 'tsc' is not recognized as an internal or external command,
 operable program or batch file.
 ```
 
-Exit code: 1. `npm ci` tidak dijalankan karena write scope lane tunggal hanya memperbolehkan pembuatan file review ini; menginstal `node_modules` akan menulis banyak file lain di worktree. Karena itu tidak ada klaim test-pass atau typecheck-pass dari lane ini. Baseline historis pada anchor yang tercatat di evidence sebelumnya adalah 1941 passing tests, tetapi lane ini tidak memverifikasi ulang angka tersebut.
+Exit code run pertama: 1.
+
+Setelah koreksi scope/quality lane ini mengizinkan remediation environment-only, command berikut dijalankan:
+
+```text
+npm ci --ignore-scripts
+added 27 packages, and audited 28 packages in 3s
+found 0 vulnerabilities
+```
+
+Remediation ini tidak mengubah `package.json` atau `package-lock.json`. Setelah itu `npm run verify` dijalankan ulang dan **PASS** dengan exit code 0. Ringkasan exact terminal:
+
+```text
+ℹ tests 1941
+ℹ suites 0
+ℹ pass 1941
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 81013.6359
+```
+
+`npm run typecheck` dan `npm run check:exact-money-static` juga selesai sebagai bagian chain verify. Static checker masih mencetak entries `baselined debt` yang memang ter-baseline, tetapi command chain berhenti dengan exit code 0.
 
 ## 13. Yang tidak dibuktikan audit ini
 
 - Tidak membuktikan implementation-ready.
 - Tidak membuktikan production GO/NO-GO.
 - Tidak memutuskan owner gate mana pun.
-- Tidak menjalankan ulang test suite karena dependency absent dan write-scope restriction.
+- Tidak membuktikan bahwa hasil verify otomatis berlaku di worktree atau host lain tanpa environment remediation yang sama.
 - Tidak membuktikan bahwa artifact design final bebas defect; audit ini hanya coverage contract-vs-tests.
 - Tidak membuktikan semua test existing stabil pada mesin lain; evidence test di sini adalah inventory/static semantics plus review evidence yang dikutip.

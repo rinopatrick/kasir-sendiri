@@ -255,3 +255,7 @@ Tidak ada klaim implementation pass, validator pass, owner acceptance, registry 
 ## 10. Round-5 closure-map honesty correction
 
 Round-5 menurunkan B7 dari `CLOSED-MACHINE-EXACT-IN-STORAGE-SCOPE` menjadi `CORRECT-STORAGE-FLOOR-ONLY` karena precedence prose tidak sama dengan typed machine algebra. Klaim dead-reference repair dibatasi pada references yang memang diperbaiki mechanical spot-check; independent reviewer tetap harus menjalankan audit referensi menyeluruh. Typo schema-versus-filename dan orphan replication rows diperbaiki pada contract round-5.
+
+### 10.1 Independent re-review preparation round-5
+
+Independent re-review ulang wajib dan belum dilakukan oleh lane ini. Reviewer berikut harus membaca final git objects/commit range round-5, recompute canonical/closure digest baru, parse fixture registry 31 entries dan drill bindings, memeriksa per-copy/artifact-pair consistency vectors, legal-hold equality/renewal vectors, serta memvalidasi bahwa closure map round-5 tidak lagi overclaim. Verdict round-4 `NEEDS-CHANGES` tidak terbatalkan oleh self-remediation record ini.

@@ -250,6 +250,20 @@ schemaVersion="ws04-controlled-write-ledger.v1"
 ledgerId, runId, candidateId, migrationMode, environment, dataClass, artifactPurpose
 trackId, trackClass, copyId, copyRole, mutationOverlay
 ownerOrProgramApprovalRef
+participants {
+  ledgerProducerIdentity, ledgerHarnessIdentity, ledgerWitnessIdentity,
+  actorIdentities[],
+  captureProducerIdentity, reconciliationVerifierIdentity, scanVerifierIdentity
+}
+separationOfDuties {
+  pairwiseDistinctnessMatrixRef,
+  ledgerVsIndependentDistinctResult,
+  independentPairwiseDistinctResult,
+  identityResolutionResult,
+  exceptionRef?,                 // owner-frozen versioned pre-run exception; satu-satunya
+                                 // path sah untuk identity overlap apa pun
+  result
+}
 mutationWindow {
   startUtc, endUtc, startProofRef, endProofRef,
   drainQuiesceProofRef, S_finalSnapshotRef, S_finalCaptureProofRef
@@ -272,7 +286,17 @@ orderingProof {
 }
 independentCapture {
   captureMethodClass,           // write-watch|cdc|journal|state-delta|equivalent-amended
-  captureProducerIdentity, captureProofRefs[], captureCoverageProofRef,
+  captureMethodAmendmentRef?,   // mandatory non-null IFF captureMethodClass=equivalent-amended;
+                                // wajib null untuk method lain; harus versioned pre-run amendment
+  captureProducerIdentity,
+  scope {
+    copyId, trackId, windowStartUtc, windowEndUtc,
+    mutationSurfaceDigestRef,   // redacted digest seluruh mutation surface controlled clone
+    coversFullMutationWindowResult, coversFullMutationSurfaceResult,
+    drainLinkageProofRef, sfinalLinkageProofRef, coverageEqualityResult
+  }
+  continuity { noGapResult, gapRefs[], continuityProofRef }
+  captureProofRefs[], captureCoverageProofRef,
   capturedWriteCount, capturedCanonicalDigest
 }
 reconciliation {
@@ -282,13 +306,31 @@ reconciliation {
   result, verifierIdentity, verifierResult, verifiedAtUtc
 }
 unknownWriteScan {
+  scanProducerIdentity,
+  scope {
+    copyId, trackId, scanWindowStartUtc, scanWindowEndUtc,
+    scanSurfaceDigestRef,
+    coversMutationWindowResult, coversMutationSurfaceResult,
+    includesDrainIntervalResult, sfinalCaptureCoverageResult,
+    coverageEqualityResult
+  }
+  continuity { noGapResult, continuityProofRef }
   scanProofRefs[], scanInputDigest, scanOutputDigest,
   noUnledgeredWriteInvariant, scanVerifierIdentity, verifierResult
 }
 mismatchTaxonomy[] { mismatchId, mismatchClass, expectedRef, actualRef, machineReadableDisposition }
 ```
 
-Ledger fail-closed semantics: unknown `writeClass`, entry tanpa canonical digest, ordering violation, drain/`S_final` linkage absent, independent capture absent, count/digest mismatch, missing/extra/misclassified entry, atau scan omission membuat controlled track invalid. Enum tiga class bersifat closed-world untuk revisi ini; extension hanya sah lewat amendment versioned pre-run yang mengubah validator dan profile, tidak retroaktif. Witness/harness self-attestation tidak pernah cukup sebagai completeness proof.
+Ledger fail-closed semantics: unknown `writeClass`, entry tanpa canonical digest, ordering violation, drain/`S_final` linkage absent, independent capture absent, count/digest mismatch, missing/extra/misclassified entry, atau scan omission membuat controlled track invalid. Enum tiga class bersifat closed-world dan exhaustive untuk revisi ini — hanya `cf-mut-drill`, `contention-load`, `operator-injected`; extension hanya sah lewat amendment versioned pre-run yang mengubah validator dan profile, tidak retroaktif. Witness/harness self-attestation tidak pernah cukup sebagai completeness proof.
+
+Ledger independence/coverage invariant exact:
+
+1. **Identity resolution:** setiap identity pada `participants` wajib resolve ke run actor/witness/custody registry entry atau owner-frozen identity; unresolvable/unknown identity invalid (`identityResolutionResult` wajib pass). `independentCapture.captureProducerIdentity` == `participants.captureProducerIdentity`; `reconciliation.verifierIdentity` == `participants.reconciliationVerifierIdentity`; `unknownWriteScan.scanVerifierIdentity` == `participants.scanVerifierIdentity`; setiap `entries[].actorRef`/`harnessRef` resolve ke `participants.actorIdentities[]`/`ledgerHarnessIdentity`.
+2. **Separation-of-duties machine-checkable:** ledger-side identities (`ledgerProducerIdentity`, `ledgerHarnessIdentity`, `ledgerWitnessIdentity`, semua `actorIdentities[]`) wajib pairwise distinct dari independent-side identities (`captureProducerIdentity`, `reconciliationVerifierIdentity`, `scanVerifierIdentity`), dan ketiga independent-side identities wajib pairwise distinct satu sama lain; `pairwiseDistinctnessMatrixRef` menunjuk matrix per-pair machine-readable dan `ledgerVsIndependentDistinctResult`/`independentPairwiseDistinctResult` wajib pass. Overlap apa pun hanya sah bila `exceptionRef` menunjuk owner-frozen versioned pre-run exception yang enumerate exact pairs yang dikecualikan; tanpa exception itu overlap membuat ledger invalid.
+3. **Capture scope equality exact:** `independentCapture.scope.copyId` == ledger `copyId`; `scope.trackId` == ledger `trackId`; `scope.windowStartUtc` == `mutationWindow.startUtc`; `scope.windowEndUtc` == `mutationWindow.endUtc`; `mutationSurfaceDigestRef` wajib digest atas seluruh mutation surface controlled clone (semua table/classification surface yang dapat ditulis, bukan hanya tabel yang benar-benar ditulis), sama-copy dan consistent dengan target inventory digest; `coversFullMutationWindowResult`/`coversFullMutationSurfaceResult`/`coverageEqualityResult` wajib pass; `drainLinkageProofRef`/`sfinalLinkageProofRef` mengikat capture sampai drain/quiesce complete dan `S_final` capture.
+4. **Scan scope equality exact:** `unknownWriteScan.scope.copyId`/`trackId` sama dengan ledger; `scanWindowStartUtc` <= `mutationWindow.startUtc`; `scanWindowEndUtc` >= timestamp `S_final` capture (mencakup seluruh mutation window, drain interval, sampai `S_final`); `scanSurfaceDigestRef` == `independentCapture.scope.mutationSurfaceDigestRef` (full same-copy surface); `coversMutationWindowResult`/`coversMutationSurfaceResult`/`includesDrainIntervalResult`/`sfinalCaptureCoverageResult`/`coverageEqualityResult` wajib pass.
+5. **Continuous/no-gap proof minimum:** `independentCapture.continuity.noGapResult` dan `unknownWriteScan.continuity.noGapResult` wajib pass dengan continuity proof refs machine-readable; gap apa pun dalam capture/scan selama window invalid walau count/digest reconciliation equal. Capture/scan yang hanya mencakup subwindow atau subscope adalah invalid sekalipun internally consistent.
+6. **Negative validator expectations tambahan:** validator wajib menolak ledger bila (a) identity overlap tanpa exceptionRef valid; (b) identity tidak resolve; (c) capture/scan scope copy/track/window/surface mismatch; (d) scan window berakhir sebelum drain/`S_final`; (e) continuity gap; (f) `captureMethodClass=equivalent-amended` tanpa `captureMethodAmendmentRef` versioned pre-run, atau amendment ref non-null untuk method non-equivalent; (g) capture/scan/ledger diproduksi instrumentation yang sama tanpa separation proof sah.
 
 `ws04-pure-nowrite-proof.v1` logical minimum:
 
@@ -1153,7 +1195,7 @@ Measurement rows under contention wajib memuat `contentionProfileId/version/dige
 Ledger/window integration exact:
 
 1. Controlled-contention writes pada controlled clone adalah controlled mutations dan wajib masuk `ws04-controlled-write-ledger.v1` pada track yang sama. Tidak ada contention write di luar ledger.
-2. Ledger entry wajib mempunyai `writeClass` exact minimum `cf-mut-drill`, `contention-load`, atau `operator-injected`, plus actor/harness ref, timestamp, table/classification redacted, before/after digest refs, dan linkage ke drill/profile row.
+2. Ledger entry wajib mempunyai `writeClass` dari closed-world exhaustive enum revisi ini — `cf-mut-drill`, `contention-load`, atau `operator-injected`; tidak ada class lain dan unknown class wajib rejected, extension hanya lewat amendment versioned pre-run — plus actor/harness ref yang resolve ke participants ledger, timestamp, table/classification redacted, before/after digest refs, dan linkage ke drill/profile row.
 3. CF-MUT drills dan contention-load writes boleh berada dalam satu controlled mutation window atau subwindow berurutan, tetapi keduanya wajib berada di dalam `mutationWindowStartUtc..mutationWindowEndUtc` yang sama untuk lifecycle claim yang memakai `S_final` tersebut.
 4. `mutationWindowStartUtc` harus sebelum controlled write pertama dari class apa pun; `mutationWindowEndUtc` hanya boleh ditetapkan setelah write drain/quiesce verification. `S_final` harus captured setelah window end. Write controlled apa pun setelah `S_final` meng-invalidate snapshot itu untuk closeout dan mewajibkan mutation window plus `S_final` baru.
 5. Contention measurement hanya dapat menjadi diagnostic lifecycle/window evidence bila write/read pressure overlap terhadap window sebelum `S_final`; measurement setelah closeout adalah post-closeout diagnostic terpisah dan tidak boleh mengklaim freeze/closeout window.

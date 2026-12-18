@@ -809,3 +809,11 @@ Trust round-8 selesai di `f70079e` (2 checkpoints): root-family vectors unsigned
 ## 2026-12-18T18:30:49Z — trust round-9 terverifikasi; round-10 berjalan
 
 Trust round-9 di `e1edb1f` (3 checkpoints): protected-metadata defect TERKONFIRMASI DIPERBAIKI via independent recompute (10-field exact, regenerasi genuine), quorum suite 6/6 PASS recompute. Skor 2/8 prioritas selesai, P8 partial, 5/8 terbuka fail-closed jujur. Round-10 dispatched: P2 baseline cross-linked, P4 lifecycle transitions, P5 mutation packages, P6 scan topology, P7 serialized failure output, P8 per-ND exact + fix editorial stale D.12/D.14 (watcher `1253ca0a`).
+
+---
+
+## 2026-12-18T18:50:45Z — MILESTONE: owner surface READY-INTEGRATE terintegrasi penuh
+
+Independent review owner round-4 (`a2366bf`) verdict **READY-INTEGRATE** -- lane kedua setelah WS-01: R2-B-01 CLOSED, 22/22 digest vector recompute pass, regression sweep bersih (register 93/93, closure 35/35 unstable/undecided, zero checkbox, CP-01/CP-12 boundary, tanpa blocker baru). Integrasi serial: review evidence merged (verify PASS 1941/1941), lalu remediation lane `d348cad` merged -- 9 owner-facing files, 1476+/546- (verify PASS 1941/1941). Owner surface kini canonical di keeper. Integrasi TIDAK berarti owner approval/registry completion/verifier implementation/production GO -- CP-01/CP-12 tetap honestly blocked upstream.
+
+CAS round-5 correction selesai di `14019bc` (7 checkpoints, 2 file, 1355+/55-, scope/diffcheck clean). Independent re-review round-5 dispatched: thread baru, branch `x/review-artifact-cas-round5-independent`.

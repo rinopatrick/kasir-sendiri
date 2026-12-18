@@ -277,3 +277,9 @@ Catatan integrasi: lane prompt 27 memiliki nit non-blocking—workstream AST enu
 ## Iteration — 2026-12-18T06:34Z — EM7+ whitespace cleanup integrated
 
 Post-merge quality correction `x/plan-em7plus-scale-contract` tip `c4c7732` diintegrasikan pada merge `2764bb8`. Diff koreksi terbukti whitespace-only (`git diff -w` kosong), membersihkan trailing whitespace header dua file EM7+; `git diff --check` lane kini exit `0`. Post-merge `npm run verify` **PASS 1941/1941**. Tidak ada perubahan substansi: EM7+ tetap contract evaluation/redesign candidate, implementation freeze tetap tertutup, owner adjudications/open parameters belum diputuskan, dan production GO tetap tidak diberikan.
+
+## Iteration — 2026-12-18T06:38Z — WS-01 post-merge remediation dispatched
+
+Review WS-01 pertama yang semula tampak stuck akhirnya selesai setelah merge dan mengembalikan **NEEDS-CHANGES** substantif. Temuan utama: repair-candidate eligibility masih terlalu luas dan dapat mencakup ordinary-convertible/manual-input rows; `correction_unused` tidak dapat dipetakan begitu saja ke EM6 `preflight_failed`; checkpoint/resume transaction/state machine belum implementation-exact; int64 decimal-string/BigInt binding belum memadai. Karena merge sudah terjadi, status WS-01 sekarang adalah **integrated but defective candidate amendment**, bukan owner-ratifiable XG-03 evidence dan bukan dasar dispatch implementation. Koreksi post-merge exact sudah dikirim ke `x/plan-ws01-streaming-contract` sebagai run lanjutan; ADV-12 tetap terbuka terpisah.
+
+Ini tidak mengubah fakta verify integration tetap hijau, tetapi verify hijau hanya membuktikan docs-only integration tidak merusak suite existing. Ia bukan bukti semantic closure WS-01.

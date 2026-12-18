@@ -1121,39 +1121,708 @@ Aturan scope:
 
 
 
-### 15.1 Dependency-status dan STOP artifact machine-readable R3
+### 15.1 Dependency-status dan STOP artifact machine-readable R4
 
-Matrix section 15 adalah human-readable coordination table. Gate dispatch implementation wajib juga membaca artifact logical `artifact-cas-dependency-status.v1` dengan shape berikut. Pada lane docs-only ini artifact tersebut **belum ada sebagai implementation output**; shape ini adalah requirement fail-closed, bukan klaim artifact sudah dibuat.
+Matrix section 15 adalah human-readable coordination table. Gate dispatch implementation wajib membaca artifact logical `artifact-cas-dependency-status.v1` yang **computable sebelum dispatch**. Lane docs-only ini tidak mengimplementasikan artifact runtime, tetapi section ini memberikan data model strict, canonical closure digest algorithm, applicability matrix, validation rules, dan embedded golden pre-dispatch object yang semuanya `STILL_BLOCKED`. Karena itu evaluator independent dapat menghitung ulang digest sekarang tanpa menebak representation.
+
+#### A. Tagged presence dan common types exact
+
+1. Tagged commit/decoration representation adalah object exact `{"present":false}` atau `{"present":true,"value":"<lowercase hex sha1 40 chars>"}`. Field selalu present; tidak ada null, omitted ambiguous field, empty string, atau prose seperti “or absent”.
+2. Object ref canonical adalah object exact `{"schemaName":"<string>","schemaVersion":"<string>","objectRef":"<string>","sha256":"<lowercase hex64>"}`; array object refs disortir lexicographically by `(schemaName,schemaVersion,objectRef,sha256)` dan duplicate exact row invalid.
+3. Decimal integer string u64 memakai canonical decimal ASCII tanpa sign dan tanpa leading zero kecuali `"0"`.
+4. Lowercase hex digest wajib exact length; uppercase/mixed case invalid.
+5. Canonical serialization untuk artifact exchange/digest memakai `kasir-sendiri-canonical-json-sha256-v1` exact dari copy-forward §20.19: key sort UTF-16, duplicate key reject, no trailing newline untuk single object, bigint/integer decimal string, non-finite reject, strings byte-preserving tanpa Unicode normalization. Pretty JSON embedded di section G adalah human-readable representation dari logical object yang sama; validator wajib parse lalu re-canonicalize, bukan mendigest whitespace markdown.
+6. Unknown critical field, missing required field, wrong type, wrong enum, duplicate object key, duplicate dependency id, unsorted required array, atau negative/overflow integer membuat artifact invalid. Artifact invalid tidak pernah menghasilkan `CLOSED`.
+
+#### B. Dependency-status object schema strict
 
 | Field | Type/rule exact |
 |---|---|
-| `schema` | const `"artifact-cas-dependency-status.v1"` |
-| `statusSchemaVersion` | decimal string `"1"` |
-| `generatedAtUtcMicros` | decimal integer string u64 |
-| `evaluatedCommit`,`evaluatedIntegrationCommit` | lowercase hex sha1 commit strings or absent tagged presence; never prose |
-| `registryReference` | object `{path,revision,commit,sha256,authorityState}`; authorityState enum `RATIFIED_AUTHORITATIVE/AMENDMENT_CANDIDATE_NON_AUTHORITATIVE/ABSENT/SUPERSEDED_OR_REJECTED` |
-| `dependencies` | array sorted by `dependencyId` |
-| `transitiveClosureDigest` | lowercase hex64 over canonical dependency closure representation |
-| `overallFixtureOutput` | fixture output object di bawah |
+| `schema` | string const `"artifact-cas-dependency-status.v1"` |
+| `statusSchemaVersion` | decimal string const `"1"` |
+| `generatedAtUtcMicros` | decimal integer string u64; `"0"` hanya reserved untuk embedded documentation golden vector, artifact runtime wajib real evaluation timestamp |
+| `evaluatedCommit` | tagged commit object exact |
+| `evaluatedIntegrationCommit` | tagged commit object exact |
+| `registryReference` | object exact dengan fields `path` string, `gitObject` lowercase sha1 hex40, `blobSha256` lowercase hex64, `authorityState` enum `RATIFIED_AUTHORITATIVE/AMENDMENT_CANDIDATE_NON_AUTHORITATIVE/ABSENT/SUPERSEDED_OR_REJECTED`; tidak ada revision/commit duplicate representation |
+| `dependencies` | array dependency entries sorted lexicographically by `dependencyId` |
+| `transitiveClosureDigest` | lowercase hex64 computed exactly oleh algorithm section C |
+| `overallFixtureOutput` | object `artifact-cas-fixture-output.v1` strict di section F |
 
-Dependency entry fields exact: `dependencyId`, `sourceFindings[]`, `requiredArtifactKinds[]`, `directDependencyIds[]`, `transitiveDependencyIds[]`, `status`, `proofKind`, `proofArtifacts[]` (`path/objectRef`,`commit`,`sha256`,`schemaVersion`), `ownerDecisionRefs[]`, `validatorRefs[]`, `goldenVectorRefs[]`, `blockingActivities[]`, `exactStopToken`, `finalReportStatus`.
+Dependency entry fields exact, semuanya required:
+
+| Field | Type/rule exact |
+|---|---|
+| `dependencyId` | stable lowercase/uppercase token exact dari section 15 |
+| `sourceFindings[]` | sorted unique finding ids |
+| `requiredArtifactKinds[]` | sorted unique enum `AMENDMENT_OR_RATIFIED_SCHEMA/OWNER_DECISION_RECORD/MEASUREMENT_EVIDENCE/VALIDATOR_ARTIFACT/GOLDEN_VECTOR_ARTIFACT/INDEPENDENT_REVIEW_ACCEPTANCE` |
+| `directDependencyIds[]` | sorted unique dependency ids; bila diawali `DEP-` harus ada sebagai entry pada object yang sama |
+| `transitiveDependencyIds[]` | sorted unique requirement ids; bila diawali `DEP-` harus ada sebagai entry pada object yang sama; requirement ids upstream seperti `ADV-*`, `WS04-B*`, `XG-*`, `C-*` boleh menunjuk proof requirements eksternal dan tidak dianggap missing rows |
+| `status` | closed status enum v1 di bawah |
+| `proofKind` | closed proofKind enum di bawah |
+| `proofArtifacts[]` | array object refs; cardinality mengikuti closure rules section D |
+| `ownerDecisionRefs[]` | array object refs |
+| `validatorRefs[]` | array object refs |
+| `goldenVectorRefs[]` | array object refs |
+| `acceptanceRequirements` | object exact booleans `ownerDecisionRequired`, `measurementRequired`, `validatorRequired`, `goldenVectorRequired`, `independentAcceptanceRequired`; machine field ini menentukan gate mana yang wajib, bukan prose “bila diminta” |
+| `blockingActivities[]` | sorted unique closed activity enum: `ARTIFACT_SPECIFIC_IMPLEMENTATION`, `SEMANTIC_STORAGE_DRILL`, `WS04_REHEARSAL`, `PRODUCTION_SHAPED_ACCEPTANCE`, `NUMERIC_OWNER_CONFIGURATION`, `PRODUCTION_SIGNING`, `PRODUCTION_GO`, `GENERIC_FIXTURE_PREPARATION` |
+| `exactStopToken` | one STOP token exact section 15 |
+| `finalReportStatus` | enum `CLOSED/STILL_BLOCKED` computed oleh section D |
 
 Closed status enum v1: `CLOSED_MACHINE_EXACT`, `CORRECT_STORAGE_FLOOR_ONLY`, `CONDITIONAL_DEFERRED_UPSTREAM_MOVING`, `HONESTLY_BLOCKED_UPSTREAM`, `OWNER_DECISION_ABSENT`, `MEASUREMENT_EVIDENCE_ABSENT`, `SCHEMA_OR_VALIDATOR_ABSENT`, `NOT_APPLICABLE`. Closed proofKind enum: `RATIFIED_AMENDMENT`, `OWNER_DECISION_RECORD`, `VALIDATOR_PASS_ARTIFACT`, `GOLDEN_VECTOR_PASS_ARTIFACT`, `MEASUREMENT_EVIDENCE_ARTIFACT`, `INDEPENDENT_REVIEW_ACCEPTANCE`, `ABSENCE_PROOF`, `NONE`.
 
-Mapping final-report exact:
+#### C. Canonical transitive closure digest algorithm exact
 
-| finalReportStatus | Necessary and sufficient condition |
+Input digest **bukan** digest JSON pretty-print. Ia adalah sha256 atas byte sequence UTF-8 berikut, dengan `
+` terminator pada setiap line termasuk line terakhir:
+
+```text
+artifact-cas-dependency-closure/v1
+
+for each dependency entry sorted byte-lexicographically by dependencyId:
+  dependencyId
+
+  status
+
+  directDependencyIds sorted byte-lexicographically, joined by ASCII comma with no spaces
+
+  transitiveDependencyIds sorted byte-lexicographically, joined by ASCII comma with no spaces
+
+```
+
+Algorithm validation: duplicate dependency id invalid; duplicate id dalam satu array invalid; unsorted array dinormalisasi hanya untuk digest setelah object shape validation, tetapi artifact serialization wajib sudah sorted; id `DEP-*` yang hilang dari entries invalid; requirement upstream non-`DEP-*` tidak dianggap hilang tetapi tetap masuk digest. Digest output lowercase hex64. Embedded golden vector di section G mempunyai expected digest exact `e06bc6de8ed5edb106cb126f14c13799c8a581ad91d7b347ae387234ad3d4fc0`; validator yang menghasilkan nilai lain untuk object itu invalid.
+
+#### D. Final-report closure computation exact
+
+`finalReportStatus` adalah computed field, bukan claim prose:
+
+| finalReportStatus | Necessary and sufficient machine condition |
 |---|---|
-| `CLOSED` | status `CLOSED_MACHINE_EXACT`; proofArtifacts nonempty dengan digest/commit/version valid; validator+golden vector bila schema machine; owner decision bila owner-open; independent acceptance bila diminta gate; transitive dependencies semuanya `CLOSED` atau `NOT_APPLICABLE` |
-| `STILL_BLOCKED` | semua status lain, proof missing/invalid, transitive dependency non-closed, registry non-authoritative/stale, owner/measurement absent, atau artifact cannot be evaluated |
+| `CLOSED` | semua kondisi true: status `CLOSED_MACHINE_EXACT`; proofArtifacts nonempty dan digest/version valid; proofKind bukan `NONE`; untuk setiap boolean true pada `acceptanceRequirements`, evidence jenis itu ada valid (`ownerDecisionRefs`, measurement artifact dalam `proofArtifacts`, `validatorRefs`, `goldenVectorRefs`, independent review acceptance dalam `proofArtifacts`); direct/transitive requirements semuanya closed/not-applicable dengan proof refs atau explicitly `NOT_APPLICABLE`; registry authoritative bila dependency memerlukan registry; artifact shape valid |
+| `STILL_BLOCKED` | semua status lain, proof missing/invalid, transitive dependency non-closed/unknown, registry non-authoritative/stale, owner/measurement absent, acceptance requirement evidence absent, artifact shape invalid, atau artifact cannot be evaluated |
 
-Tidak ada nilai ketiga. `CORRECT_STORAGE_FLOOR_ONLY` berarti dokumen storage benar tetapi upstream semantic belum closed; ia selalu map ke `STILL_BLOCKED` untuk implementation dispatch.
+Tidak ada nilai ketiga. `CORRECT_STORAGE_FLOOR_ONLY` berarti dokumen storage benar tetapi upstream semantic belum closed; ia selalu map ke `STILL_BLOCKED` untuk implementation dispatch. Registry candidate/non-authoritative/stale selalu map ke `STILL_BLOCKED` walau rows terlihat cocok.
 
-Transitive closure WS-04 exact untuk DEP-WS04-01 minimal mencakup `ADV-01`, `ADV-04`, `ADV-05`, `ADV-06`, `ADV-07`, `ADV-09`, `ADV-11`, `ADV-12`, `ADV-13`, `ADV-14`, `ADV-16`, `ADV-17`, `ADV-19`, plus `WS04-B1..B10` dispatchability corrections. Aggregation rule: dependency parent `CLOSED_MACHINE_EXACT` hanya bila setiap transitive id closed/not-applicable dengan proof refs; satu missing/unknown menjadikan parent `STILL_BLOCKED`. Row DEP-ADV1314-01 adalah aggregate explicit atas dua finding; counting memakai `sourceFindings`, bukan jumlah row prose.
+#### E. Machine applicability matrix sebelum dispatch
 
-Fixture output object `artifact-cas-fixture-output.v1` wajib membedakan: `coverageState` enum `FIXTURE_COVERAGE_ONLY`, `UPSTREAM_BLOCKED`, `NOT_IMPLEMENTED`, `PRODUCTION_FORBIDDEN`; `productionEvidenceClaim=false` const; `artifactPurpose="contract-fixture"`; `dataClass="synthetic"`; `environment="fixture"`; `blockedDependencies[]`; `exactStopTokens[]`; `testEvidenceRefs[]`. Exit semantic: implementation fixture hanya boleh exit pass bila expected scope adalah generic primitives dan output object valid; artifact-specific/production-shaped output harus `UPSTREAM_BLOCKED` atau `PRODUCTION_FORBIDDEN`, bukan pass.
+Artifact scope enum: `ARTIFACT_SPECIFIC`, `PRODUCTION_SHAPED`, `REHEARSAL_EVIDENCE`, `GENERIC_SYNTHETIC_FIXTURE`, `DIAGNOSTIC_ONLY`. Environment selector enum: `fixture`, `rehearsal`, `production`, `ANY`. Effect enum: `BLOCKS_DISPATCH`, `BLOCKS_ACCEPTANCE`, `PERMITTED_FIXTURE_ONLY`, `NOT_APPLICABLE`. Matrix berikut adalah machine rule; `ALL_BLOCKED_DEPENDENCIES` expands exactly ke semua dependency rows dengan `blockingActivities[]` nonempty pada artifact status yang dievaluasi, dan `each blockingActivities[] entry` artinya Cartesian expansion deterministic atas array sorted itu. Slash notation pada `activitySelector` berarti union enum exact yang di-expand satu-per-satu; `ANY` pada environment expands exactly ke `fixture`, `rehearsal`, `production`. Expansion tuple canonical disortir by `(dependencyId,artifactScope,activity,environment)` sehingga validator tidak memilih ordering sendiri:
 
-DEP-REG current precondition R3 exact: registry R5 candidate reference boleh dicatat dengan `authorityState=AMENDMENT_CANDIDATE_NON_AUTHORITATIVE`; finalReportStatus wajib `STILL_BLOCKED`. Digest artifact-CAS lama yang dipin registry tidak lagi current setelah amendment ini; refresh registry/revalidation artifact adalah prerequisite proof, bukan optional note.
+| ruleId | dependencySelector | artifactScope | activitySelector | environment | effect |
+|---|---|---|---|---|---|
+| APP-001 | `ALL_BLOCKED_DEPENDENCIES` | `ARTIFACT_SPECIFIC` | each `blockingActivities[]` entry | `ANY` | `BLOCKS_DISPATCH` |
+| APP-002 | `ALL_BLOCKED_DEPENDENCIES` | `PRODUCTION_SHAPED` | each `blockingActivities[]` entry | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
+| APP-003 | `ALL_BLOCKED_DEPENDENCIES` | `REHEARSAL_EVIDENCE` | `SEMANTIC_STORAGE_DRILL/WS04_REHEARSAL` bila ada pada entry | `rehearsal` | `BLOCKS_ACCEPTANCE` |
+| APP-004 | semua dependency kecuali `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `GENERIC_FIXTURE_PREPARATION` yang tidak tercakup `blockingActivities[]` dan terbatas generic primitives | `fixture` | `PERMITTED_FIXTURE_ONLY` |
+| APP-005 | `DEP-OWNER-XG-01` | `GENERIC_SYNTHETIC_FIXTURE` | `SEMANTIC_STORAGE_DRILL` generic synthetic tanpa production-shaped numeric acceptance | `fixture` | `PERMITTED_FIXTURE_ONLY` |
+| APP-006 | `DEP-OWNER-XG-01` | `PRODUCTION_SHAPED` | `PRODUCTION_SHAPED_ACCEPTANCE/NUMERIC_OWNER_CONFIGURATION/PRODUCTION_SIGNING/PRODUCTION_GO` | `rehearsal/production` | `BLOCKS_ACCEPTANCE` |
+| APP-007 | dependency dengan `finalReportStatus=CLOSED` | any | activity yang tidak lagi tercakup blockingActivities | `ANY` | `NOT_APPLICABLE` |
+
+Precedence exact: `BLOCKS_DISPATCH` mengalahkan `BLOCKS_ACCEPTANCE`; keduanya mengalahkan `PERMITTED_FIXTURE_ONLY`; `NOT_APPLICABLE` hanya berlaku bila tidak ada blocking rule match. Output fixture yang permitted tidak pernah menjadi rehearsal/readiness/production evidence. Artifact-specific schema/inventory/enforcement untuk dependency rows STOP sampai authoritative binding ada; “bytes/hash cocok” tidak menutup dependency.
+
+#### F. Fixture output object strict
+
+`artifact-cas-fixture-output.v1` fields exact: `schema` const; `coverageState` enum `FIXTURE_COVERAGE_ONLY/UPSTREAM_BLOCKED/NOT_IMPLEMENTED/PRODUCTION_FORBIDDEN`; `productionEvidenceClaim=false` const; `environment="fixture"`; `dataClass="synthetic"`; `artifactPurpose="contract-fixture"`; `blockedDependencies[]` sorted unique; `exactStopTokens[]` sorted unique; `testEvidenceRefs[]` object refs. Exit semantic: implementation fixture hanya boleh exit pass bila expected scope adalah generic primitives dan output object valid; artifact-specific/production-shaped output harus `UPSTREAM_BLOCKED` atau `PRODUCTION_FORBIDDEN`, bukan pass.
+
+#### G. Embedded canonical pre-dispatch golden object (all rows conservative)
+
+Object berikut adalah documentation golden vector, bukan runtime evidence dan bukan implementation output. Ia sengaja memakai `generatedAtUtcMicros="0"` serta tagged absent commits. Semua rows `STILL_BLOCKED`; object ini membuktikan schema/digest computable dan menjadi negative baseline dispatch. Implementation lane tidak boleh dispatch artifact-specific work hanya karena object ini valid; ia harus regenerate object dengan evaluated commit/registry real dan tetap mematuhi blocking matrix.
+
+```json
+{
+  "schema": "artifact-cas-dependency-status.v1",
+  "statusSchemaVersion": "1",
+  "generatedAtUtcMicros": "0",
+  "evaluatedCommit": {
+    "present": false
+  },
+  "evaluatedIntegrationCommit": {
+    "present": false
+  },
+  "registryReference": {
+    "path": "docs/ops/cross-design-artifact-registry-v1-2026-12.md",
+    "gitObject": "2740b7a9e9a8d445e7d5df1993bea95955b8bbd8",
+    "blobSha256": "90311bb9337e0528672ad9e64d0afcde4f0851ce27dc11d3086544b3276f9dc5",
+    "authorityState": "AMENDMENT_CANDIDATE_NON_AUTHORITATIVE"
+  },
+  "dependencies": [
+    {
+      "dependencyId": "DEP-ADV11-01",
+      "sourceFindings": [
+        "ADV-11"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "HONESTLY_BLOCKED_UPSTREAM",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_ADV11_EM6_BOUNDARY_AWARENESS_ABSENT",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-ADV12-01",
+      "sourceFindings": [
+        "ADV-12"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "SCHEMA_OR_VALIDATOR_ABSENT",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_ADV12_COST_RECONSTRUCTION_INTERFACE_ABSENT",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-ADV1314-01",
+      "sourceFindings": [
+        "ADV-13",
+        "ADV-14",
+        "C-16"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "HONESTLY_BLOCKED_UPSTREAM",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-ADV15-01",
+      "sourceFindings": [
+        "ADV-15"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "HONESTLY_BLOCKED_UPSTREAM",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_ADV15_GENESIS_DIGEST_BINDING_ABSENT",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-ADV17-01",
+      "sourceFindings": [
+        "ADV-17"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "HONESTLY_BLOCKED_UPSTREAM",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_ADV17_ROUTE_CONSTRAINT_PROOF_ABSENT",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-ADV19-01",
+      "sourceFindings": [
+        "ADV-19"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "HONESTLY_BLOCKED_UPSTREAM",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_ADV19_MOVEMENT_ORDERING_UNRESOLVED",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-CONSUME-01",
+      "sourceFindings": [
+        "CAS-B4"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "SCHEMA_OR_VALIDATOR_ABSENT",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_CONSUMPTION_BINDING_SCHEMA_ABSENT",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-EM7P-01",
+      "sourceFindings": [
+        "EM7PLUS-RATIFICATION"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "HONESTLY_BLOCKED_UPSTREAM",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_EM7PLUS_PROPOSAL_UNRATIFIED",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-ENV-01",
+      "sourceFindings": [
+        "C-ENV-TRANSPORT"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "HONESTLY_BLOCKED_UPSTREAM",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_UNRESOLVED_DETACHED_ENVELOPE_TRANSPORT",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-OWNER-XG-01",
+      "sourceFindings": [
+        "XG-16",
+        "XG-17",
+        "XG-23"
+      ],
+      "requiredArtifactKinds": [
+        "MEASUREMENT_EVIDENCE",
+        "OWNER_DECISION_RECORD"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "OWNER_DECISION_ABSENT",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": true,
+        "measurementRequired": true,
+        "validatorRequired": false,
+        "goldenVectorRequired": false,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "NUMERIC_OWNER_CONFIGURATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SHAPED_ACCEPTANCE",
+        "PRODUCTION_SIGNING"
+      ],
+      "exactStopToken": "STOP_OWNER_GATE_OR_MEASUREMENT_EVIDENCE_ABSENT",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-REG-01",
+      "sourceFindings": [
+        "ADV-05",
+        "ADV-06"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [
+        "ADV-05",
+        "ADV-06",
+        "R4-REG-RETENTION-DEPENDENCY-ORDER-GATE"
+      ],
+      "status": "HONESTLY_BLOCKED_UPSTREAM",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": true
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_CROSSDESIGN_REGISTRY_NOT_RATIFIED_OR_STALE",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-TAX-01",
+      "sourceFindings": [
+        "MACHINE-CHECK-TAXONOMY",
+        "WS04-B2"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "HONESTLY_BLOCKED_UPSTREAM",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_UNRESOLVED_ENVIRONMENT_TAXONOMY_MAPPING",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-WS04-01",
+      "sourceFindings": [
+        "WS04-B1..B10"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [
+        "ADV-01",
+        "ADV-04",
+        "ADV-05",
+        "ADV-06",
+        "ADV-07",
+        "ADV-09",
+        "ADV-11",
+        "ADV-12",
+        "ADV-13",
+        "ADV-14",
+        "ADV-16",
+        "ADV-17",
+        "ADV-19",
+        "WS04-B1",
+        "WS04-B10",
+        "WS04-B2",
+        "WS04-B3",
+        "WS04-B4",
+        "WS04-B5",
+        "WS04-B6",
+        "WS04-B7",
+        "WS04-B8",
+        "WS04-B9"
+      ],
+      "status": "HONESTLY_BLOCKED_UPSTREAM",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": true
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_WS04_CONTRACT_NOT_DISPATCHABLE",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-XG25-01",
+      "sourceFindings": [
+        "LANE25-R2-B01..B10",
+        "XG-25"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "OWNER_DECISION_ABSENT",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": true,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": true
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_XG25_CUSTODY_CONTRACT_OR_DECISION_ABSENT",
+      "finalReportStatus": "STILL_BLOCKED"
+    },
+    {
+      "dependencyId": "DEP-XM-ANCHOR-01",
+      "sourceFindings": [
+        "CAS-B2"
+      ],
+      "requiredArtifactKinds": [
+        "AMENDMENT_OR_RATIFIED_SCHEMA"
+      ],
+      "directDependencyIds": [],
+      "transitiveDependencyIds": [],
+      "status": "SCHEMA_OR_VALIDATOR_ABSENT",
+      "proofKind": "NONE",
+      "proofArtifacts": [],
+      "ownerDecisionRefs": [],
+      "validatorRefs": [],
+      "goldenVectorRefs": [],
+      "acceptanceRequirements": {
+        "ownerDecisionRequired": false,
+        "measurementRequired": false,
+        "validatorRequired": true,
+        "goldenVectorRequired": true,
+        "independentAcceptanceRequired": false
+      },
+      "blockingActivities": [
+        "ARTIFACT_SPECIFIC_IMPLEMENTATION",
+        "PRODUCTION_GO",
+        "PRODUCTION_SIGNING",
+        "SEMANTIC_STORAGE_DRILL",
+        "WS04_REHEARSAL"
+      ],
+      "exactStopToken": "STOP_XM_ANCHOR_BINDING_SCHEMA_ABSENT",
+      "finalReportStatus": "STILL_BLOCKED"
+    }
+  ],
+  "transitiveClosureDigest": "e06bc6de8ed5edb106cb126f14c13799c8a581ad91d7b347ae387234ad3d4fc0",
+  "overallFixtureOutput": {
+    "schema": "artifact-cas-fixture-output.v1",
+    "coverageState": "UPSTREAM_BLOCKED",
+    "productionEvidenceClaim": false,
+    "environment": "fixture",
+    "dataClass": "synthetic",
+    "artifactPurpose": "contract-fixture",
+    "blockedDependencies": [
+      "DEP-ADV11-01",
+      "DEP-ADV12-01",
+      "DEP-ADV1314-01",
+      "DEP-ADV15-01",
+      "DEP-ADV17-01",
+      "DEP-ADV19-01",
+      "DEP-CONSUME-01",
+      "DEP-EM7P-01",
+      "DEP-ENV-01",
+      "DEP-OWNER-XG-01",
+      "DEP-REG-01",
+      "DEP-TAX-01",
+      "DEP-WS04-01",
+      "DEP-XG25-01",
+      "DEP-XM-ANCHOR-01"
+    ],
+    "exactStopTokens": [
+      "STOP_ADV11_EM6_BOUNDARY_AWARENESS_ABSENT",
+      "STOP_ADV12_COST_RECONSTRUCTION_INTERFACE_ABSENT",
+      "STOP_ADV1314_CONTROL_EXPORT_FAITHFULNESS_UNRESOLVED",
+      "STOP_ADV15_GENESIS_DIGEST_BINDING_ABSENT",
+      "STOP_ADV17_ROUTE_CONSTRAINT_PROOF_ABSENT",
+      "STOP_ADV19_MOVEMENT_ORDERING_UNRESOLVED",
+      "STOP_CONSUMPTION_BINDING_SCHEMA_ABSENT",
+      "STOP_CROSSDESIGN_REGISTRY_NOT_RATIFIED_OR_STALE",
+      "STOP_EM7PLUS_PROPOSAL_UNRATIFIED",
+      "STOP_OWNER_GATE_OR_MEASUREMENT_EVIDENCE_ABSENT",
+      "STOP_UNRESOLVED_DETACHED_ENVELOPE_TRANSPORT",
+      "STOP_UNRESOLVED_ENVIRONMENT_TAXONOMY_MAPPING",
+      "STOP_WS04_CONTRACT_NOT_DISPATCHABLE",
+      "STOP_XG25_CUSTODY_CONTRACT_OR_DECISION_ABSENT",
+      "STOP_XM_ANCHOR_BINDING_SCHEMA_ABSENT"
+    ],
+    "testEvidenceRefs": []
+  }
+}
+```
+
+DEP-REG current precondition R4 exact: registry R5 candidate reference boleh dicatat dengan `authorityState=AMENDMENT_CANDIDATE_NON_AUTHORITATIVE`; finalReportStatus wajib `STILL_BLOCKED`. Digest artifact-CAS lama yang dipin registry tidak lagi current setelah amendment ini; refresh registry/revalidation artifact adalah prerequisite proof, bukan optional note.
 
 ## 16. Gate traceability matrix
 

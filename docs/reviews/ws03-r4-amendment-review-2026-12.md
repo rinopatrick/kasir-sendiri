@@ -1,0 +1,109 @@
+# Review/self-audit amendment candidate R4 — 2026-12
+
+Tanggal: 2026-12  
+Status: **self-review lane; bukan independent review, bukan owner ratification, bukan implementation readiness, bukan production GO**
+
+Dokumen ini menilai dua artifact candidate yang ditulis lane yang sama:
+
+1. `docs/reviews/ws03-cross-design-reconciliation-r4-2026-12.md` (“R4 candidate”);
+2. `docs/ops/cross-design-artifact-registry-v1-2026-12.md` (“registry candidate”);
+
+serta prompt blocked `lane-prompts/post-migration/28-artifact-registry-implementation.md`.
+
+Karena reviewer adalah lane yang sama dengan penulis, hasilnya tidak boleh diperlakukan sebagai independent adversarial approval. Ia hanya memeriksa cakupan, konsistensi internal, dan residual risk sebelum owner/independent review.
+
+## 1. Verdict ringkas
+
+**Verdict self-review:** R4 candidate layak diajukan sebagai **amendment candidate untuk owner/independent review**, dengan syarat statusnya tetap non-authoritative sampai ratifikasi. Ia menjawab semua ADV-01..ADV-19 satu per satu. Namun ia belum implementation-ready karena tiga owner choice sengaja dibiarkan undecided dan karena beberapa perubahan schema identity memerlukan ratifikasi ripple lintas dokumen/consumer.
+
+Tidak ada klaim production GO. Tidak ada owner gate yang diputuskan lane ini.
+
+## 2. Cakupan ADV-01..ADV-19
+
+| Finding | Disposition dalam R4 | Self-review |
+|---|---|---|
+| ADV-01 | `needs-owner-choice` | Cukup sebagai candidate: construction proof objective dan tiga opsi owner exact. Tidak diputuskan, sesuai instruksi. Risk: owner harus memahami consequence economic-vs-knowledge sebelum ratification. |
+| ADV-02 | `closed-by-contract` | DAG acyclic jelas; row partition/lineage/ordinal dipindah ke post-copy seal inputs. Tidak ada circular dependency langsung yang terlihat. |
+| ADV-03 | `closed-by-contract` | Readiness dan production evidence dipisah schema/environment/snapshot binding. Substitution-negative dinyatakan. |
+| ADV-04 | `closed-by-contract` | Temporal dictionary exact dengan canonical vector digest nyata. `E0` authoritative integer decimal string; `E0Utc` redundant tapi consistency-checked. |
+| ADV-05 | `closed-by-contract` | Schema/role/filename/encoding/content-id dipisah. Pair summary+rows menutup ambiguity manifest besar. Catatan ripple pada section 5. |
+| ADV-06 | `closed-by-contract` | Registry mencakup artifact minimum yang diminta assignment, termasuk control export, cost proof, resolver inventory, dependency graph, copy/closure plan, scale profile, report proof, XG. |
+| ADV-07 | `closed-by-contract` | Effect semantics per `(partition,reasonCode)` mempertahankan late-backdated unrepresented exactly-once. |
+| ADV-08 | `closed-by-contract` | `baselineProofNeed` orthogonal dari partition menyelesaikan kontradiksi tanpa menghapus lineage proof. |
+| ADV-09 | `closed-by-contract` | Completeness proof level dan set-difference equations exact; negative substitution tertulis. |
+| ADV-10 | `closed-by-contract` | Type namespace partition/reportRoute/visibility dipisah; literal compatibility dibungkus translation object. |
+| ADV-11 | `needs-owner-choice` | Dua model exact disajikan. Tidak dipilih karena coupling/rework dan claim boundary adalah arsitektur/owner decision. |
+| ADV-12 | `closed-by-contract` | Cost reconstruction proof menjadi first-class artifact/gate. Interface full-history dan correction-vs-baseline algebra dinyatakan. |
+| ADV-13 | `closed-by-contract` | `_cf_session` DDL exact dan export schema diberikan. Residual implementation risk dibahas section 5. |
+| ADV-14 | `closed-by-contract` | Pre-drop digest independent dan recovery/drop state semantics lebih exact daripada prose lama. |
+| ADV-15 | `closed-by-contract` | `migrationArtifactSha256` didefinisikan sebagai digest `exact-genesis-binding.v1` pre-first-write; circular closure-attestation ditolak. |
+| ADV-16 | `closed-by-contract` | Non-midnight dilarang untuk date-only fixtures/rehearsal; instant-only label non-equivalent jelas. |
+| ADV-17 | `closed-by-contract` | Constraint proof artifact/closed AST/producer-verifier/negative tests diberikan. |
+| ADV-18 | `closed-by-contract` | XG matrix machine-checkable dengan evidence states dan applicability rules. Duplicate lane 19 dicatat sebagai dispatch remediation, tidak diedit diam-diam. |
+| ADV-19 | `needs-owner-choice` | Tiga ordering families dipisah; late-backdated positioning exact. Owner choice tetap untuk insufficient legacy evidence. |
+
+Tidak ada `rejected-with-proof`; itu bukan kekurangan karena tidak ada finding yang terbukti false. Tidak ada `deferred-with-explicit-gate` sebagai disposition utama karena gap dokumen dapat dijawab contract, tetapi evidence implementation/rehearsal/production tetap deferred secara facto melalui XG states.
+
+## 3. Konsistensi internal yang dicek
+
+Self-check manual/mechanical lane menemukan dan memperbaiki issue berikut sebelum review ini ditulis:
+
+1. **Self-embedded artifact digest circular.** Draft registry awal memuat `artifactContentId`/`payloadSha256` di canonical envelope. Ini circular. Final registry menyatakan content id adalah derived identity eksternal dan self-embedding dilarang.
+2. **Binary digest framing control-plane.** Formula `tableDigest` diperbaiki memakai `text32(T)` dan `u64be(rowCount)` agar tidak ada variable-length framing ambiguity atau batas count 32-bit.
+3. **Manifest bervolume besar.** Draft awal membiarkan row partition/ordinal sebagai `.jsonl` tunggal/ambiguous. Final memakai summary+rows pair: `copyforward-row-partition-manifest.v1` + `copyforward-row-partition-rows.v1`, dan `copyforward-movement-ordinal-manifest.v1` + `copyforward-movement-ordinal-rows.v1`.
+4. **Control-plane digest fixed-point.** Review menemukan digest pre-drop dapat circular bila `_cf_session` digest/export/bookkeeping fields yang berubah ikut di-hash. Final R4 memperkenalkan snapshot point `S_ctl`, immutable semantic columns, whitelist post-snapshot bookkeeping mutation, dan equality berbasis snapshot+journal chain.
+5. **Schema spelling compatibility.** Registry diperbaiki untuk mempertahankan slash-form authoritative EM6 (`em6-input-inventory/v1`, `em6-conversion-spec/v1`, `em6-execution-contract/v1`) dan spelling legacy `movement_cost_owner_corrections`; dot-form hanya untuk schema baru yang memang dinamai demikian.
+6. **Plan identity.** Copy plan dan closure plan dipisah mengikuti `_cf_session` binding upstream; tidak lagi digabung menjadi satu artifact ambigu.
+
+Mechanical keyword check lane: semua literal `ADV-01` sampai `ADV-19` ada di R4; artifact kunci berikut ada di registry: baseline input boundary proof, row partition rows, movement ordinal rows, partition verifier, bridge readiness/production, report constraint proof, XG matrix, control pre-drop digest, cost reconstruction proof.
+
+## 4. Hal yang kuat dalam candidate
+
+1. **Owner decisions tidak dicuri.** ODG-P0-01, ODG-EM6-01, ODG-ORD-01 exact tetapi undecided.
+2. **Sequencing non-circular.** Pre-cutover signing tidak lagi meminta artifact yang hanya dapat ada setelah copy/EM6/first write.
+3. **Environment substitution sulit.** Readiness vs production dipisah pada schema, environment, evidenceClass, snapshot binding, dan negative tests.
+4. **Late-backdated tidak hilang.** Effect algebra bergantung pada partition+reason, bukan label “not activity”.
+5. **Ordering families eksplisit.** Physical key ordering tidak lagi dapat menyamar sebagai economic/knowledge order.
+6. **Registry cukup implementable sebagai target.** Setiap artifact punya schema, role, media type, producer/consumer, binding, dan failure behavior minimum.
+
+## 5. Residual risk/kelemahan yang harus dinilai reviewer/owner
+
+1. **Perubahan schema identity adalah breaking amendment.** Pair summary+rows untuk row partition/ordinal tidak sama dengan prose/expectation lama yang menyebut satu `.jsonl` atau satu manifest. Consumer federated/copy-forward/lane prompts harus diamendemen atau diberi translation contract setelah ratifikasi. Tanpa ripple amendment, implementation akan menemukan incompatibility.
+2. **DDL `_cf_session` sangat ketat.** Banyak digest nullable pada awal state tetapi production-final wajib non-null. Validator harus memodelkan state-dependent requiredness; DDL saja tidak cukup. Ini disengaja untuk exactness, tetapi implementation harus membuktikan transition matrix.
+3. **Owner choices belum ada.** R4 tidak dapat menjadi implementation-ready selama ODG-P0-01/ODG-EM6-01/ODG-ORD-01 kosong. Ini bukan defect, tetapi blocker keras.
+4. **Model A `FINAL_SNAPSHOT_ECONOMIC_BASELINE` dapat menyembunyikan posting provenance individual dalam baseline.** R4 menyatakan consequence, tetapi owner harus sadar tradeoff audit/reporting.
+5. **Model C `E0_KNOWLEDGE_RECONSTRUCTION` mungkin tidak feasible pada evidence legacy.** Jika coverage proof gagal luas, owner mungkin hanya punya pilihan fail/quarantine atau forensic reconstruction. R4 tidak menyembunyikan hal itu.
+6. **Boundary-aware EM6 v2 adalah major interface change.** Biaya/rework WS-02 belum diestimasi di R4; owner perlu evidence implementasi/scale sebelum memilih.
+7. **Control-plane rehydrate one-shot kompleks.** Ia lebih aman daripada prose kontradiktif, tetapi harus diuji crash-matrix detail. Bila terlalu kompleks, owner dapat memilih discard-always, tetapi itu akan menjadi amendment baru.
+8. **Temporal golden vector hanya satu positive vector.** Cukup untuk contract seed, belum cukup implementation. Lane 28 harus menambah vectors host timezone, DST/tzdb, malformed/range, date-only, dan boundary vector typing.
+9. **Registry masih logical contract, bukan JSON Schema/machine-generated artifact.** Lane 28 harus membuat executable schemas/validators dan drift test docs↔code.
+10. **XG matrix belum diisi.** R4 hanya schema/closure rules; ia tidak menilai status XG aktual.
+11. **Lane numbering duplicate tetap ada di repo.** R4 mencatat tetapi tidak memperbaiki karena write scope lane ini terbatas.
+12. **Tidak ada independent adversarial review.** Self-review tidak dapat membuktikan tidak ada circularity tersembunyi; reviewer independen tetap wajib.
+
+## 6. Checklist ratifikasi minimum untuk owner/independent reviewer
+
+Sebelum R4 boleh menjadi authoritative, reviewer/owner minimal harus menjawab/meratifikasi:
+
+1. Apakah summary+rows pair untuk row partition/ordinal diterima sebagai breaking schema amendment? Jika ya, dokumen/consumer mana yang wajib diubah.
+2. ODG-P0-01: pilih A/B/C atau amend; evidence requirement mana yang wajib untuk production.
+3. ODG-EM6-01: pilih boundary-aware EM6 v2 atau partition-agnostic EM6 + downstream verifier.
+4. ODG-ORD-01: pilih fail/quarantine, owner-signed forensic reconstruction, atau economic-order substitution terbatas untuk insufficient knowledge evidence.
+5. Apakah `_cf_session` DDL/state-dependent requiredness dapat diterima sebagai control schema v1, atau perlu v1 amendment sebelum implementation.
+6. Apakah control drop recovery one-shot rehydrate diterima, atau owner memilih discard-always.
+7. Apakah pembatasan non-midnight date-only fixture mengharuskan regenerasi/invalidasi fixture lama.
+8. Apakah XG closure matrix states cukup granular atau perlu state tambahan.
+9. Apakah Lane 28 boleh dibuka setelah ratifikasi, dan sequencing-nya terhadap Lane 19/20/21/23/WS-04.
+10. Apakah independent adversarial review menemukan circularity atau semantic erasure yang masih tersisa.
+
+## 7. Verifikasi lane
+
+Verifikasi repository yang relevan dicatat di akhir lane. Hasil exact harus dibaca bersama status freeze: lane ini docs-only dan tidak mengubah `src/`, `scripts/`, `package.json`, atau `package-lock.json`.
+
+- Initial `npm run verify` sebelum dependency environment tersedia gagal exact pada `tsc --noEmit` dengan error `'tsc' is not recognized as an internal or external command` karena `node_modules` absent.
+- `npm ci --ignore-scripts` kemudian dijalankan sebagai environment-only remediation; ia memasang dependency sesuai lockfile dan tidak dimaksudkan mengubah `package.json`/`package-lock.json`.
+- Final `npm run verify` setelah `npm ci --ignore-scripts`: **PASS**; rangkaian menjalankan typecheck, static exact-money check, dan test suite dengan hasil `tests 1941`, `pass 1941`, `fail 0`, `duration_ms 60618.9512`. Static check mencetak baselined-debt notices existing tetapi exit gate keseluruhan 0.
+
+## 8. Kesimpulan self-review
+
+R4/registry candidate konsisten sebagai **design amendment candidate** dan menjawab seluruh ADV findings pada level contract. Mereka belum authoritative, belum implementation-ready, dan belum production evidence. Rekomendasi self-review: ajukan ke independent adversarial/owner review dengan fokus pada residual risks section 5 dan decision checklist section 6. Jangan membuka Lane 28 sebelum owner unfreeze/ratification eksplisit.

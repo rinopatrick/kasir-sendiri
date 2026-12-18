@@ -1,0 +1,476 @@
+# Rekonsiliasi lintas-desain WS-03 — amendment candidate R4
+
+Tanggal: 2026-12  
+Status: **amendment candidate; belum authoritative sampai owner review/ratification; bukan implementation authorization, bukan implementation readiness claim, dan bukan production GO**
+
+Dokumen ini menjawab adversarial findings `ADV-01..ADV-19` dari `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` terhadap R3. Ia tidak memutuskan owner gate. Semua pilihan owner di section 15 dinyatakan exact tetapi **undecided**. Bila R4 diratifikasi, registry mesin pendampingnya adalah `docs/ops/cross-design-artifact-registry-v1-2026-12.md`; sebelum ratifikasi keduanya hanya candidate contract.
+
+## 0. Interpretasi disposition
+
+Disposition dalam dokumen ini berarti status terhadap **contract amendment candidate**, bukan bukti implementation:
+
+- `closed-by-contract`: gap desain dijawab dengan contract implementable di R4/registry; implementation, rehearsal, dan production evidence tetap gate terpisah.
+- `needs-owner-choice`: contract memberi pilihan exact, consequence, dan evidence requirement, tetapi ekonomi/operasional/risk tradeoff adalah keputusan owner dan sengaja tidak dipilih di sini.
+- `deferred-with-explicit-gate`: keputusan/validasi memang tidak mungkin ditutup pada dokumen ini dan ditunda ke gate bernama dengan input/output exact.
+- `rejected-with-proof`: finding ditolak dengan bukti kontradiksi. Tidak ada finding yang memakai disposition ini pada R4.
+
+## 1. `R4-TIME-1` — temporal wire dictionary exact
+
+### 1.1 Field authoritative
+
+Profil wire baru bernama `crossdesign-temporal-wire.v1`. Field berikut canonical untuk artifact JSON/JWT-like envelope dan provenance report:
+
+| Symbol | JSON field authoritative | Type canonical | Makna / validasi |
+|---|---|---|---|
+| `E0` | `E0` | string decimal integer microseconds since Unix epoch UTC, int64, no sign plus/no leading zero | satu-satunya nilai comparison/digest economic cutoff; exact-at-`E0` inclusive exact/copy-forward |
+| `E0Utc` | `E0Utc` | string RFC3339 UTC canonical `YYYY-MM-DDTHH:MM:SS.ffffffZ` tepat 6 digit fractional | rendering UTC dari instant yang sama; bukan cutoff kedua |
+| `B0` | `B0` | string ISO calendar date `YYYY-MM-DD` valid Gregorian | tanggal bisnis pada `businessTimezone` yang memuat `E0`; internal date ordinal tidak diserialkan sebagai `B0` |
+| `businessTimezone` | `businessTimezone` | string IANA TZ, production `Asia/Jakarta` | bersama `timezoneDatabaseVersion` menentukan compiler |
+| `P0` | `baselineInputBoundaryP0` | array typed boundary entries, sorted ascending by `table` UTF-16 | vector per-table input baseline; bukan scalar/timestamp |
+| `H` | `finalMembershipBoundaryH` | array typed boundary entries, sorted ascending by `table` UTF-16 | vector per-table membership pada frozen `S_final`; bukan scalar/timestamp |
+
+Konsistensi wajib: `instantMicros(E0Utc) == integer(E0)` dan `businessDateAt(E0Utc,businessTimezone,tzdbVersion)==B0`. Kedua field `E0` dan `E0Utc` wajib ada pada boundary/snapshot artifact; redundancy bukan authority ganda karena `E0` satu-satunya comparison value dan mismatch fail-closed.
+
+Typed boundary entry:
+
+```text
+{table, boundaryKind:"INTEGER_HIGHWATER|MEMBERSHIP_DIGEST|TUPLE_MEMBERSHIP_DIGEST|MUTABLE_FULL_REFRESH",
+ keyColumns[], highwater?:CfTypedValue, countInUniverse/rowCount:string decimal int64,
+ keyDigest/membershipDigest/fullRowDigest/reconcileDigest:CfHex32,
+ ordering:"canonical-key-v1", schemaDescriptorRef, schemaDescriptorDigest}
+```
+
+`P0`/`H` tidak boleh scalar integer, scalar timestamp, object map ber-key table yang order-dependent, atau array unsorted. Duplicate table invalid. `H.utc` bila ada hanya diagnostic observasi freeze dan tidak pernah masuk comparison.
+
+### 1.2 Canonical JSON dan golden vector
+
+Canonical artifact JSON tetap `kasir-sendiri-canonical-json-sha256-v1`: object keys UTF-16 sorted, no whitespace, decimal int64 sebagai string, duplicate key reject, string byte-preserving, non-finite reject.
+
+Golden vector positive `TW-GV-01`:
+
+```json
+{"B0":"2026-12-19","E0":"1797613200000000","E0Utc":"2026-12-18T17:00:00.000000Z","businessTimezone":"Asia/Jakarta"}
+```
+
+Canonical bytes adalah persis satu line di atas tanpa trailing newline; `sha256` UTF-8 bytes:
+
+```text
+1eda573b459395c6e52b2ee87722937f4ffa232633063eeda6259eafaaac8b4d
+```
+
+Golden negative minimum: `E0` sebagai number reject; `E0Utc` offset `+07:00` reject sebagai canonical field; fractional digit selain 6 reject; `E0Utc` mismatch `E0` reject; `B0` mismatch timezone reject; date-only `2026-12-19T00:00:00Z` pada field `B0` reject; `P0`/`H` scalar reject; array boundary unsorted atau duplicate table reject.
+
+### 1.3 Schema identity untuk manifest bervolume besar
+
+Untuk row partition dan movement ordinal, artifact authoritative adalah **pair** summary+rows:
+
+- `copyforward-row-partition-manifest.v1` adalah canonical JSON summary yang mem-bind `copyforward-row-partition-rows.v1` JSONL; rows stream berisi tepat satu line per copied row.
+- `copyforward-movement-ordinal-manifest.v1` adalah canonical JSON summary yang mem-bind `copyforward-movement-ordinal-rows.v1` JSONL; rows stream berisi mapping dense canonical movement key→ordinal.
+
+Spelling lama yang menyebut `*.v1.jsonl` sebagai schema adalah compatibility prose/transport shorthand, bukan schema identity baru. Reference downstream terhadap “row partition manifest” berarti summary artifact yang digest-nya hash-bound ke rows stream; verifier wajib memvalidasi keduanya.
+
+## 2. `R4-P0-1` — objective `P0` construction dan semantic baseline
+
+`P0` adalah typed boundary input baseline yang dibuktikan artifact, bukan hasil inferensi ad hoc dari frozen final snapshot. Construction proof wajib:
+
+```text
+copyforward-baseline-input-boundary-proof.v1:
+  proofAlgorithmVersion, environment, snapshotBinding,
+  perTable P0 entries, derivationMode, writerStop/fencing refs,
+  ingestionEvidenceRefs, sourceSnapshotIdentity,
+  equalityToH:boolean exact, derivationDigests, ownerDecisionRef bila production
+```
+
+`P0` objective berarti verifier dapat recompute entry per table dari artifact input yang sama dan menentukan apakah equality terhadap `H` dibuktikan. Nilai `P0_T` boleh kebetulan sama dengan `H_T`, tetapi role tidak boleh dicampur.
+
+### ODG-P0-01 — owner choice undecided
+
+Owner harus memilih tepat satu sebelum production-shaped sealing:
+
+| Opsi | Contract exact | Consequence | Evidence requirement |
+|---|---|---|---|
+| **A — `FINAL_SNAPSHOT_ECONOMIC_BASELINE`** | `P0_T := H_T` untuk semua table pada `S_final`; baseline economic-as-of-`E0` memakai semua row economically material `<E0` yang physically present pada final snapshot | backdated rows yang sudah ada sebelum freeze terwakili dalam baseline; tidak ada class migration late-backdated untuk rows tersebut; provenance adjustment individual kurang terlihat sebagai post-baseline effect | proof `P0==H` per table; zero writer gap/fencing; oracle rows complete; owner menerima knowledge-final corrected baseline |
+| **B — `SIGNED_P0_THEN_H_CLOSEOUT`** | baseline diturunkan pada signed `P0` yang lebih awal dari/atau sama dengan `H`; rows economically material `<E0` pada `H\P0` menjadi post-baseline adjustment exactly-once | mempertahankan knowledge distinction antara input baseline dan pengetahuan final; lebih banyak artifact/control dan risk window `P0..H` | signed `P0` independent; writer-stop/fencing evidence `P0..H`; set-difference stream/digest; ordinal adjustment proof |
+| **C — `E0_KNOWLEDGE_RECONSTRUCTION`** | baseline merepresentasikan pengetahuan operational pada `E0`; rows dengan effect `<E0` tetapi posting/knowledge setelah `E0` menjadi adjustment ber-order knowledge/posting | paling faithful pada “as known at E0”, tetapi menuntut evidence posting/ingestion legacy yang mungkin tidak ada; tidak boleh menggunakan PK/timestamp bisnis sebagai proxy tanpa proof | per-table posting evidence coverage proof; ordering proof `R4-ORD-1`; owner policy untuk insufficient evidence; fallback rows quarantine atau owner-signed reconstruction |
+
+Tidak ada default agent. Baseline economic semantics dan knowledge/posting semantics dipisah: baseline adalah state/proof genesis pada semantic owner yang dipilih; knowledge/posting order tidak mengubah inclusion economic `<E0`, tetapi menentukan kapan unrepresented effect diapply setelah anchor.
+
+## 3. `R4-SEQ-1` — production/copy sequencing non-circular
+
+Dependency graph production-shaped yang sah:
+
+```text
+frozen/fenced S_final + schema descriptor + registry + timezone compilation
+  -> freeze reconciliation + typed H + key/idempotency registry + tail measurement
+  -> cost reconstruction proof + movement ordering proof + effect algebra
+  -> baseline input boundary proof + baseline artifact + membership oracle pair
+  -> selection matrix + resolver inventory + mutable matrix + dependency graph + copy/closure plan
+  -> bridge readiness evidence (rehearsal/production-shaped only)
+  -> pre-cutover boundary manifest signing
+  -> copy-forward execution/reconcile/verification
+  -> row partition manifest + archive complement + lineage companion + movement ordinal manifest
+  -> control export + pre-drop digest + final target sealed evidence manifest
+  -> EM6 streaming -> EM7 -> EM8/EM9/EM10 evidence
+  -> exact-genesis-binding.v1 sebelum first exact write
+  -> production projection + bridge production evidence
+  -> operational cutover/first exact write evidence
+  -> closure attestation
+```
+
+Aturan non-circular:
+
+1. Pre-cutover manifest tidak boleh membutuhkan row partition, lineage companion, movement ordinal final, control export, EM6/EM7 output, atau bridge production evidence karena artifact itu memang belum ada.
+2. Copy planner/executor boleh mengkonsumsi baseline artifact, oracle, boundary manifest, selection matrix, resolver inventory, mutable matrix, dependency graph, dan copy/closure plan; ia tidak membutuhkan output copy-final sebagai input.
+3. Row partition/lineage/ordinal adalah **post-copy target-seal inputs**, bukan pre-cutover boundary-signing inputs.
+4. Fixture/synthetic contract construction boleh paralel, tetapi hanya `evidenceClass=contract-fixture` atau `readiness`; tidak pernah production seal.
+5. Owner ratification/unfreeze adalah external precondition dispatch, bukan artifact yang diproduksi oleh lane ini.
+
+## 4. `R4-BRIDGE-1` — dua role artifact bridge yang machine-checkable
+
+Dua schema berbeda dan tidak substitutable:
+
+- `bridge-readiness-evidence.v1`: `environment=rehearsal`, `evidenceClass=readiness`; membuktikan implementation contract router/projection/report-family terhadap rehearsal production-shaped snapshot/artifact set. Field production-critical seperti `productionSnapshotId`, `productionCopyDigest`, `productionPartitionDigest` harus absent, bukan diisi rehearsal.
+- `bridge-production-evidence.v1`: `environment=production`, `evidenceClass=production`; terikat exact pada production frozen snapshot/copy/partition/baseline/projection/report coverage dan menjadi input operational cutover/closure attestation.
+
+Readiness evidence adalah input sah untuk pre-signing validation hanya pada field `validation.bridgeReadinessEvidenceDigest`. Production evidence adalah input sah untuk post-copy/operational cutover hanya pada field `validation.bridgeProductionEvidenceDigest`. Generic `federatedBridgeDigest` dilarang pada artifact baru. Negative substitution test: readiness dipakai sebagai production fail; production dipakai sebagai readiness tidak invalid secara cryptographic tetapi tidak memenuhi pre-signing chronology dan harus ditandai non-circular violation bila dijadikan precondition.
+
+## 5. `R4-EFFECT-1` — effect semantics per `(partition,reasonCode)`
+
+Canonical reason names tetap memakai spelling authoritative existing; R4 tidak me-rename enum alasan:
+
+```text
+ALREADY_REPRESENTED_IN_T0_BASELINE
+LATE_BACKDATED_NOT_IN_T0_BASELINE
+EXACT_HOT_EFFECT
+REFERENCE_NO_ECONOMIC_EFFECT
+ARCHIVE_ONLY_NO_EXACT_EFFECT
+POSTDATED_ACCEPTED
+EXACT_NEW_BACKDATED_POSTING
+```
+
+Walaupun mengandung suffix historis `T0`, dua reason baseline di atas adalah spelling wire compatibility yang harus dipertahankan pada artifact v1. Jika owner nanti memilih rename migration-wide, itu amendment enum terpisah dengan translation version; R4 tidak melakukannya unilateral.
+
+Truth table effect:
+
+| partition / reason | additional economic effect after migration baseline |
+|---|---|
+| `EXACT_ACTIVITY_COPY` / `EXACT_HOT_EFFECT` | apply exactly once post-baseline |
+| `EXACT_ACTIVITY_COPY` / `POSTDATED_ACCEPTED` | apply exactly once according to entity rule, never silently corrected |
+| `BASELINE_EFFECT` / `ALREADY_REPRESENTED_IN_T0_BASELINE` | zero additional effect; physical copy is lineage/proof |
+| `BASELINE_EFFECT` / `LATE_BACKDATED_NOT_IN_T0_BASELINE` | apply exactly once as post-baseline adjustment in knowledge/posting ordering proof |
+| `REFERENCE_COPY` / any | zero economic effect |
+| `ARCHIVE_ONLY_DETAIL` / any | no exact-side effect; archive projection effect only per report algebra |
+| `REJECT_QUARANTINED` / any | fail-closed; no effect application |
+| exact runtime `EXACT_NEW` / `EXACT_NEW_BACKDATED_POSTING` | apply exactly once after migration highwater in exact mutation/knowledge order, regardless `economicAt<E0` |
+
+“not activity” bukan reason code authoritative dan tidak boleh menghapus late-backdated adjustment. Consumer yang mengabaikan `reasonCodes` atau menggunakan partition saja untuk effect fail validation.
+
+## 6. `R4-BPROOF-1` — baseline-proof predicate dan closure copy
+
+Predikat exact:
+
+```text
+economicallyMaterial(row) = effect(row) != 0 pada opening equation versi effect-algebra
+baselineMembership(row) = INCLUDED_IN_BASELINE menurut oracle pada P0
+BASELINE_EFFECT(row) iff economicallyMaterial(row) AND economicAt(row)<E0
+baselineProofNeed(row) = row dibutuhkan verifier/lineage untuk mereproduce baseline/equation/exception
+```
+
+`baselineProofNeed` adalah copy-eligibility/provenance flag orthogonal, bukan partition. Row non-economic yang physically copied untuk proof/lineage adalah `REFERENCE_COPY` dengan `baselineProofNeed=true`; row economic pre-`E0` tetap `BASELINE_EFFECT` walau tidak physically copied. Ini menghilangkan kontradiksi “baseline-proof lineage” tanpa menghapus evidence.
+
+## 7. `R4-NS-1` — namespace collision `ARCHIVE_ONLY`
+
+Literal partition `ARCHIVE_ONLY_DETAIL` dan report route/visibility compatibility dipisah sesuai registry section 3. Field `partition` hanya menerima enum upstream `CF-PARTITION-ENUM-V1`. Field `reportRoute` memakai `REPORT_ROUTE_*`; wire compatibility lama hanya translation object bertanda `translationMapVersion`. Type confusion negative tests mandatory.
+
+## 8. `R4-EM6-1` — EM6 model, owner choice undecided
+
+### ODG-EM6-01 — owner choice undecided
+
+| Opsi | Contract exact | Consequence | Evidence requirement |
+|---|---|---|---|
+| **A — boundary-aware EM6** | `em6-input-inventory/v2` memuat boundary manifest digest, baseline artifact digest, row partition digest, selection matrix digest, complement digest, effect algebra ref, environment/snapshot binding; scan/final equations memvalidasi selective copy completeness | satu engine conversion ikut membuktikan boundary correctness; coupling lebih kuat dan rework WS-02 lebih besar | schema migration exact v1->v2; golden vectors; selective fixture; memory proof; owner-approved interface WS-03d |
+| **B — partition-agnostic EM6 + named downstream verifier** | EM6 tetap conversion engine physical rows; input inventory hanya menyatakan `boundaryModel:"PARTITION_AGNOSTIC"`; artifact baru `copyforward-partition-verifier.v1` memvalidasi partition/effect/completeness sebelum EM7/closure | EM6 lebih sederhana/stabil, tetapi EM6 sendiri tidak boleh diklaim boundary-aware; gate downstream wajib dan tambahan artifact/verifier | verifier schema/producer/consumer exact; negative omission tests; closure attestation menuntut verifier digest |
+
+Tidak ada opsi implicit hybrid. Klaim “boundary-aware EM6” tanpa salah satu model ini invalid.
+
+## 9. `R4-COST-1` — WS-01 cost reconstruction proof interface
+
+`movement-cost-reconstruction-proof.v1` adalah hard input WS-03c baseline derivation dan hard input/validation reference EM6 bila correction artifact ada. Producer WS-01 tool; consumer WS-03c baseline builder, EM6 verifier, owner packet, dan XG cost gate. Binding minimum: full-history movement scan universe, snapshot/content identity, correction artifact hash/tagged absent, per-row reconstruction proof digest, transfer-pair consistency digest, journal corroboration digest, deterministic replay algorithm version, manual-owner-required rows, dan output cost state digest.
+
+Application algebra dipisah:
+
+1. `owner_corrected` EM6 mengganti exact representation row conversion; ia tidak menulis archive.
+2. Baseline cost derivation memakai proof replay full-history untuk menurunkan opening moving-average/rational state.
+3. Correction post-baseline tidak boleh double-applied; equation ref menyatakan apakah row correction termasuk baseline input atau conversion-only representation.
+
+XG memiliki gate terpisah untuk cost proof; ia tidak boleh dilipat dalam generic baseline gate.
+
+## 10. `R4-CFCTL-1` — `_cf_session`, export, pre-drop digest, recovery/drop
+
+### 10.1 DDL canonical candidate
+
+```sql
+CREATE TABLE _cf_session(
+  session_id TEXT PRIMARY KEY,
+  control_schema_version TEXT NOT NULL CHECK(control_schema_version='cf-session.v1'),
+  state TEXT NOT NULL CHECK(state IN(
+    'INIT','SELECTION_READY','COPYING','RECONCILING','DERIVED_REBUILD_COMPLETE',
+    'STRUCTURAL_VERIFICATION_COMPLETE','ECONOMIC_VERIFICATION_COMPLETE',
+    'TRIGGERS_RESTORED_INVENTORY_VERIFIED','FINAL_GATE_WRITTEN','CONTROL_EXPORT_WRITTEN',
+    'CONTROL_EXPORT_VERIFIED','CF_DROP_POINT_OF_NO_RESUME_RECORDED','CF_OBJECTS_DROPPED',
+    'FINAL_SCHEMA_HASH_VERIFIED','TARGET_CHECKPOINTED_CLOSED_HASHED',
+    'MANIFEST_TEMP_WRITTEN_FSYNCED','SEALED_MANIFEST_RENAMED','FAILED_CLOSED','DISCARD_REQUIRED')),
+  environment TEXT NOT NULL CHECK(environment IN('fixture','rehearsal','production')),
+  evidence_class TEXT NOT NULL CHECK(evidence_class IN('contract-fixture','readiness','production','diagnostic')),
+  installation_id TEXT NOT NULL,
+  database_instance_id TEXT NOT NULL,
+  snapshot_id TEXT NOT NULL,
+  freeze_identity TEXT NOT NULL,
+  incarnation_id TEXT NULL,
+  branch_sequence TEXT NULL,
+  source_schema_descriptor_ref TEXT NOT NULL,
+  source_schema_descriptor_digest TEXT NOT NULL,
+  target_migration_load_inventory_hash TEXT NOT NULL,
+  expected_final_inventory_hash TEXT NOT NULL,
+  snapshot_content_digest TEXT NOT NULL,
+  read_only_proof_digest TEXT NOT NULL,
+  freeze_reconciliation_digest TEXT NOT NULL,
+  boundary_manifest_ref TEXT NULL,
+  boundary_manifest_digest TEXT NULL,
+  e0 TEXT NOT NULL,
+  e0_utc TEXT NOT NULL,
+  b0 TEXT NOT NULL,
+  business_timezone TEXT NOT NULL,
+  timezone_database_version TEXT NOT NULL,
+  timezone_compiler_version TEXT NOT NULL,
+  timezone_compilation_digest TEXT NOT NULL,
+  explicit_time_mode TEXT NOT NULL CHECK(explicit_time_mode IN('LOCAL_MIDNIGHT','EXPLICIT_UTC_FIXTURE','EXPLICIT_UTC_REHEARSAL')),
+  p0_vector_digest TEXT NOT NULL,
+  h_vector_digest TEXT NOT NULL,
+  baseline_input_boundary_proof_digest TEXT NOT NULL,
+  partition_registry_ref TEXT NOT NULL,
+  partition_registry_digest TEXT NOT NULL,
+  partition_enum_version TEXT NOT NULL CHECK(partition_enum_version='CF-PARTITION-ENUM-V1'),
+  canonicalization_suite_version TEXT NOT NULL,
+  canonicalization_suite_digest TEXT NOT NULL,
+  selection_matrix_digest TEXT NOT NULL,
+  selection_algorithm_version TEXT NOT NULL,
+  resolver_inventory_digest TEXT NOT NULL,
+  mutable_matrix_digest TEXT NOT NULL,
+  closure_plan_digest TEXT NOT NULL,
+  dependency_graph_digest TEXT NOT NULL,
+  copy_plan_digest TEXT NOT NULL,
+  baseline_artifact_ref TEXT NULL,
+  baseline_artifact_digest TEXT NULL,
+  membership_oracle_manifest_digest TEXT NULL,
+  membership_oracle_rows_digest TEXT NULL,
+  effect_algebra_ref TEXT NULL,
+  effect_algebra_digest TEXT NULL,
+  movement_ordering_proof_digest TEXT NULL,
+  cost_reconstruction_proof_digest TEXT NULL,
+  owner_decision_refs_json TEXT NOT NULL,
+  owner_approval_refs_json TEXT NOT NULL,
+  trust_bundle_ref TEXT NULL,
+  trust_bundle_digest TEXT NULL,
+  app_version TEXT NOT NULL,
+  git_commit TEXT NOT NULL,
+  build_digest TEXT NOT NULL,
+  copy_engine_version TEXT NOT NULL,
+  conversion_version TEXT NOT NULL,
+  journal_head_digest TEXT NOT NULL,
+  journal_sequence TEXT NOT NULL,
+  control_plane_predrop_digest TEXT NULL,
+  control_export_digest TEXT NULL,
+  created_at_utc_micros TEXT NOT NULL,
+  updated_at_utc_micros TEXT NOT NULL
+) STRICT;
+```
+
+Semua integer/microseconds disimpan canonical decimal string; digest lowercase hex sesuai profile. Null berarti belum applicable pada state awal; final production verification menuntut critical refs non-null sesuai state. Export canonical JSON mempertahankan typed storage/null exact, bukan DDL text dump.
+
+Sebagai amendemen exact, shorthand state lama `COPYING/RECONCILING` dipisah menjadi dua state machine values `COPYING` dan `RECONCILING`. Journal/finalization artifact baru wajib memakai dua literal itu; gabungan dengan slash hanya compatibility prose lama dan bukan enum valid.
+
+### 10.2 Export dan pre-drop digest
+
+Control-plane mempunyai snapshot point exact `S_ctl` pada state `FINAL_GATE_WRITTEN`, setelah semantic copy-unit/batch/final-gate rows complete dan sebelum export/digest bookkeeping mutation. Pada `S_ctl`:
+
+1. `_cf_copy_unit`, `_cf_batch`, dan `_cf_final_gate` menjadi immutable; mutation apa pun setelah snapshot invalid.
+2. `_cf_session` semantic columns juga immutable. Hanya bookkeeping columns berikut boleh berubah setelah snapshot: `state`, `journal_head_digest`, `journal_sequence`, `control_plane_predrop_digest`, `control_export_digest`, dan `updated_at_utc_micros`.
+3. Post-snapshot mutation bookkeeping tidak masuk equality pre-drop; ia harus tercatat sebagai finalization journal events. Ini mencegah circular fixed-point karena digest/export fields sendiri berubah setelah digest dihitung.
+4. Bila implementation membutuhkan column bookkeeping baru, schema version harus major amendment; extension silent dilarang.
+
+`copyforward-control-export.v1` adalah immutable snapshot export JSONL canonical ordered fixed pada `S_ctl`: seluruh rows `_cf_session`, lalu `_cf_copy_unit`, lalu `_cf_batch`, lalu `_cf_final_gate`. Setiap line:
+
+```text
+artifactSchema="copyforward-control-export.v1"
+tableName, sequenceWithinTable, rowPayloadCanonical, rowDigest
+```
+
+`artifactSchema` pada setiap line adalah schema stream tempat row itu berada, bukan schema artifact independent per-line. `sequenceWithinTable` adalah ordinal zero-based pada canonical primary-key ordering table tersebut menurut schema inventory, bukan SQLite rowid/insertion order. `rowPayloadCanonicalBytes` adalah canonical JSON object seluruh column typed values. `rowDigest` exact:
+
+```text
+rowDigest(T,seq,payloadBytes) = sha256("cf-control-row/v1\0" || text32(T) || u64be(seq) || lp32(payloadBytes))
+```
+
+`copyforward-control-plane-predrop-digest.v1` dihitung independent dari live control rows tepat pada `S_ctl`, sebelum export/digest bookkeeping mutation pertama:
+
+```text
+tableDigest(T) = sha256("cf-control-table/v1\0" || text32(T) || u64be(rowCount(T)) || concat(raw32(rowDigest)))
+preDropDigest  = sha256("cf-control-plane-predrop/v1\0" ||
+                 concat(tableDigest untuk _cf_session,_cf_copy_unit,_cf_batch,_cf_final_gate))
+```
+
+`lp32/u64be/raw32` mengikuti boundary canonicalization suite. Export wajib mereproduce digest `S_ctl` yang sama dari snapshot rows exported; verifier tidak membandingkan payload snapshot dengan post-snapshot bookkeeping mutation `_cf_session`. Artifact final yang hanya menyimpan digest pasca-drop tanpa pre-drop digest invalid.
+
+### 10.3 Recovery/drop exact
+
+1. Sebelum `CF_DROP_POINT_OF_NO_RESUME_RECORDED`, recovery normal boleh memakai `_cf_*` live.
+2. Pada state itu, export dan pre-drop digest harus sudah verified; setelahnya copy resume lama dilarang.
+3. Crash selama drop: recovery boleh tepat satu kali melakukan verified rehydrate-and-continue-drop hanya bila control export valid, `S_ctl` pre-drop digest cocok dari export, seluruh semantic columns/rows yang masih ada cocok dengan export snapshot, post-snapshot bookkeeping mutation hanya berada pada whitelist dan justified oleh journal hash-chain contiguous, schema/object inventory dapat dibawa kembali exact ke pre-drop object set, target data verification lengkap pass, dan journal mencatat recovery action. Jika salah satu gagal: `DISCARD_REQUIRED`.
+4. Setelah `CF_OBJECTS_DROPPED`, rehydrate untuk melanjutkan migration dilarang. Verification hanya memakai export + pre-drop digest + target/schema/economic gates. Bila evidence tidak cukup: `DISCARD_REQUIRED` atau rebuild deterministic dari awal; tidak ada repair manual.
+5. `NO-OVERWRITE/NO-DELETE` tetap absolute untuk sealed final manifest. Corrupt evidence tidak dihapus.
+
+## 11. `R4-GENESIS-1` — authoritative artifact untuk `exactGenesisDigest`
+
+`migrationArtifactSha256` pada formula federated lama didefinisikan exact sebagai `payloadSha256` dari `exact-genesis-binding.v1`. Artifact ini diproduksi final migration chain setelah EM10 retirement/readiness evidence dan **sebelum first exact operational write**. Isi critical: boundary manifest digest, row partition digest, baseline artifact digest, movement ordinal digest, schema inventory/final target digest, control export/pre-drop digest, EM6 evidence manifest/report digest, EM7 accepted report digest, EM10 retirement evidence digest, environment, installation/database/incarnation/branch identity, dan first-write-enabled flag false.
+
+`exactGenesisDigest` tidak boleh berasal dari closure attestation karena attestation terbit setelah first write; itu circular. Closure attestation hanya mem-bind digest genesis yang sudah ada. Formula tetap:
+
+```text
+exactGenesisDigest = SHA256("report-exact-genesis-v1" || canonicalReportJson({
+  boundaryManifestSha256,rowPartitionManifestSha256,baselineArtifactSha256,
+  movementOrdinalManifestSha256,exactSchemaVersion,migrationArtifactSha256}))
+```
+
+`migrationArtifactSha256` adalah digest bytes canonical `exact-genesis-binding.v1`, lowercase hex pada JSON tetapi raw32 dalam binary preimage bila formula binary dipakai.
+
+`exactGenesisAuditEventHash` pada closure chain archive adalah konsep audit-event migration yang berbeda dari `exactGenesisDigest` federated. Yang pertama tetap evidence chain operational genesis sesuai desain archive dan tidak menjadi input logical identity; yang kedua adalah identity root untuk exact-new facts pada bridge. Keduanya tidak boleh disamakan hanya karena nama mirip.
+
+Golden vector candidate `GEN-GV-01` memakai canonical report JSON compact UTF-8 berikut, tanpa whitespace/trailing newline, dengan nilai zero/one digest illustrative dan `exactSchemaVersion` number `901`:
+
+```json
+{"baselineArtifactSha256":"0000000000000000000000000000000000000000000000000000000000000000","boundaryManifestSha256":"0000000000000000000000000000000000000000000000000000000000000000","exactSchemaVersion":901,"migrationArtifactSha256":"1111111111111111111111111111111111111111111111111111111111111111","movementOrdinalManifestSha256":"0000000000000000000000000000000000000000000000000000000000000000","rowPartitionManifestSha256":"0000000000000000000000000000000000000000000000000000000000000000"}
+```
+
+Preimage adalah ASCII/UTF-8 `"report-exact-genesis-v1"` langsung diikuti bytes JSON di atas; expected digest:
+
+```text
+a4b33f8efca38dc9473880cac503ab4bb3d53e9b6c8b19fb75abd96ff6e1d4be
+```
+
+## 12. `R4-DATEONLY-1` — date-only dan non-midnight fixture/rehearsal
+
+Untuk fixture/rehearsal yang mencakup entity dengan date-only business facts, `E0` wajib local midnight pada `businessTimezone`; non-midnight dilarang bahkan untuk fixture. Non-midnight `EXPLICIT_UTC` hanya boleh untuk fixture yang universe-nya dibatasi pada instant-only entities dan artifact diberi label:
+
+```text
+dateOnlyCoverage="INSTANT_ONLY_NOT_BOUNDARY_EQUIVALENT"
+```
+
+Artifact semacam itu tidak valid untuk rehearse production partition end-to-end, tidak membuktikan date-only behavior, dan tidak boleh dipromosikan. Jika owner ingin production non-midnight, diperlukan owner temporal amendment per entity yang menetapkan day-granularity exact; R4 tidak memutuskan itu.
+
+## 13. `R4-REPORT-PROOF-1` — report route constraint proof
+
+`report-constraint-proof.v1` memiliki closed DSL/AST, tanpa SQL/free-form JavaScript:
+
+```text
+proofVersion, endpointId, endpointVersion, reportFamily,
+queryParametersCanonicalDigest, filterAst,
+semanticUniverseRef, requiredPartitionFields[],
+proofResult:"ARCHIVE_ONLY_POSSIBLE|EXACT_ONLY_POSSIBLE|CROSSING_REQUIRED",
+negativeSpaceProofDigest, generatedBy, inputSchemaDigests, fixtureIds[]
+```
+
+Node AST closed-set: `AND|OR|NOT|COMPARE_DATE|COMPARE_INSTANT|FIELD_EQ|FIELD_IN|DIMENSION_BOUNDARY|PARTITION_UNIVERSE|LITERAL|PARAM_REF`. Router default `CROSSING_REQUIRED` bila proof absent/mismatch. `ARCHIVE_ONLY_POSSIBLE`/`EXACT_ONLY_POSSIBLE` valid hanya bila negative space membuktikan leg lain tidak dapat memuat serving facts dalam universe query. Negative substitution tests mengubah endpoint/filter/proof artifact dan harus fail.
+
+## 14. `R4-ORD-1` — ordering families dan insufficient knowledge evidence
+
+Tiga ordering family dipisah:
+
+1. **Economic ordering** `economic-order.v1`: ordering effect berdasarkan canonical `economicAt` per entity, date ordinal untuk date-only, lalu tie-breaker domain versioned dan canonical fact identity. Dipakai untuk baseline economic state dan range economic reports.
+2. **Knowledge/posting ordering** `knowledge-posting-order.v1`: ordering saat fact menjadi diketahui/posted/committed. Untuk exact-new, exact mutation sequence authoritative. Untuk archive-source rows, harus diturunkan dari evidence field posting/ingestion yang dinyatakan per table; PK integer tidak otomatis menjadi knowledge order tanpa proof append-only monotonic.
+3. **Physical membership ordering** `canonical-key-v1`: ordering canonical key untuk boundary/digest/stream. Ia tidak mempunyai economic/knowledge meaning.
+
+`copyforward-movement-ordering-proof.v1` wajib menyimpan family mana yang diturunkan, per-table rule, evidence coverage, tie-breakers, late-backdated positions, gap/collision handling, dan ordinal family yang dipakai `copyforward-movement-ordinal-manifest.v1`. `canonicalMovementOrdinal` untuk valuation/kartu stok adalah knowledge/posting order bila evidence cukup; inclusion economic tetap memakai `economicAt`. Backdated exact-new tidak disisipkan ke ordinal masa lalu: ia menerima ordinal berikutnya setelah highwater tetapi effect economic-nya diapply sebagai adjustment.
+
+### ODG-ORD-01 — owner choice undecided bila evidence legacy insufficient
+
+| Opsi | Contract exact | Consequence | Evidence requirement |
+|---|---|---|---|
+| **A — fail/quarantine** | table/report yang tidak punya knowledge evidence cukup tidak production-valid | paling konservatif; dapat memblokir migration sampai data/evidence remediation | coverage matrix menunjukkan rows/tables affected; owner accepts remediation/no-go risk |
+| **B — owner-signed forensic reconstruction** | ordering direkonstruksi dari evidence input enumerated, assumptions content-addressed dan owner-signed | migration dapat lanjut tetapi ordering menjadi semantic reconstruction, bukan fakta legacy murni | input inventory, per-row derivation proof, contradiction report, owner witness |
+| **C — economic-order authoritative substitution** | untuk scope terbatas, owner menyatakan economic order sebagai authoritative semantic migration order; knowledge-order reports yang membutuhkan posting fidelity fail-closed | deterministic tetapi mengubah knowledge semantics; tidak sah bila owner mengharapkan “as posted” historical reconstruction | scope exact per table/report, consequence disclosure, negative tests proving no hidden fallback |
+
+Tidak ada silent fallback ke insertion order/PK.
+
+## 15. `R4-XG-1` — XG closure matrix machine-checkable
+
+`xg-closure-matrix.v1` minimum per gate:
+
+```text
+gateId, gateClass:"OWNER|OP-EVIDENCE|IMPL-GATE|PROD-GATE",
+title, scope, sourceDecisionRefs[],
+applicability:{status:"applicable|not-applicable-pending|not-applicable-approved",
+               reasonCode, scopeExact, ownerDecisionRef?},
+requiredArtifactRefs[], actualArtifactRefs[],
+requiredTestIds[], actualTestEvidenceRefs[],
+requiredRehearsalRefs[], actualRehearsalEvidenceRefs[],
+requiredProductionRefs[], actualProductionEvidenceRefs[],
+ownerWitnessRefs[],
+environment:"fixture|rehearsal|production|cross-environment",
+evidenceState:"unresolved|resolved-doc|implemented|rehearsed|production-verified|not-applicable-approved",
+blockingReasons[], lastUpdatedUtcMicros
+```
+
+Aturan:
+
+1. Tidak ada kata “relevant” bebas. Applicability harus enum + reason + owner witness bila not applicable.
+2. `resolved-doc` tidak memenuhi requirement `implemented`; `implemented` tidak memenuhi `rehearsed`; `rehearsed` tidak memenuhi `production-verified`.
+3. Setiap artifact ref memakai schema/role/content digest/environment dari registry; bukan path atau markdown link.
+4. Dispatch hygiene: lane number unique; duplicate lane 19 harus diperbaiki dalam dispatch index terpisah sebelum implementation dispatch. R4 tidak mengedit lane prompt lama.
+5. XG-28 implementation lane hanya boleh dibuka setelah owner ratification/unfreeze; closure XG-28 memerlukan seluruh applicable gates `production-verified` atau `not-applicable-approved` dengan witness.
+
+## 16. Disposition ADV-01..ADV-19
+
+| Finding | Disposition | Amendment candidate answer |
+|---|---|---|
+| ADV-01 | `needs-owner-choice` | `R4-P0-1` membuat construction objective dan proof artifact; owner harus memilih ODG-P0-01 A/B/C. R4 sengaja tidak memilih karena consequence economic-vs-knowledge adalah risk/semantics owner. |
+| ADV-02 | `closed-by-contract` | `R4-SEQ-1` memisahkan pre-cutover boundary-signing inputs dari post-copy target-seal inputs dan memberi DAG acyclic exact. |
+| ADV-03 | `closed-by-contract` | `R4-BRIDGE-1` plus registry membuat `bridge-readiness-evidence.v1` dan `bridge-production-evidence.v1` schema/field/environment/snapshot binding berbeda dengan negative substitution. |
+| ADV-04 | `closed-by-contract` | `R4-TIME-1` memberi exact temporal wire dictionary, type, canonical JSON, golden vector digest, dan rejection cases untuk `E0/E0Utc/B0/P0/H`. |
+| ADV-05 | `closed-by-contract` | Registry section 1 memisahkan schema/role/filename/encoding/content id; `.jsonl` bukan schema suffix; alias lama fail/translation-only. |
+| ADV-06 | `closed-by-contract` | Registry section 2 memberi hard input/output matrix untuk artifact yang diminta, termasuk movement ordering proof, resolver inventory, highwater/idempotency, schema inventory, attachment manifest, finalization journal, control export, scale profile, dependency graph, copy/closure plan, bridge, EM6, genesis, report proof, XG. |
+| ADV-07 | `closed-by-contract` | `R4-EFFECT-1` menetapkan effect per `(partition,reasonCode)`; represented baseline zero additional effect sedangkan late-backdated unrepresented apply exactly once. |
+| ADV-08 | `closed-by-contract` | `R4-BPROOF-1` memisahkan `baselineProofNeed` dari partition; economic effect menentukan `BASELINE_EFFECT`, proof-only physical copy adalah `REFERENCE_COPY`. |
+| ADV-09 | `closed-by-contract` | Registry section 4 menetapkan `completenessProofLevel`, kapan row-key stream wajib, aggregate-only rules, set-difference equation, ordering, dan negative substitution. |
+| ADV-10 | `closed-by-contract` | `R4-NS-1` dan registry section 3 memisahkan migration partition, report route, compatibility visibility labels, serta negative type-confusion tests. |
+| ADV-11 | `needs-owner-choice` | `R4-EM6-1` memberi ODG-EM6-01: boundary-aware EM6 v2 atau partition-agnostic EM6 + `copyforward-partition-verifier.v1`; R4 tidak memilih. |
+| ADV-12 | `closed-by-contract` | `R4-COST-1` menjadikan `movement-cost-reconstruction-proof.v1` first-class artifact dengan producer/consumer/binding/application algebra dan XG gate terpisah. |
+| ADV-13 | `closed-by-contract` | `R4-CFCTL-1` memberi `_cf_session` DDL exact, typed/nullability/state enum/boundary/plan/baseline/journal binding serta export schema versioned. |
+| ADV-14 | `closed-by-contract` | `R4-CFCTL-1` menetapkan pre-drop streaming digest independent, equality dengan export, state/recovery exact, one-shot rehydrate criteria, dan post-drop no-resume semantics. |
+| ADV-15 | `closed-by-contract` | `R4-GENESIS-1` mendefinisikan `migrationArtifactSha256` sebagai payload digest `exact-genesis-binding.v1` sebelum first exact write, menghilangkan circular closure-attestation dependency. |
+| ADV-16 | `closed-by-contract` | `R4-DATEONLY-1` melarang non-midnight untuk fixture/rehearsal yang mencakup date-only entities; non-midnight hanya instant-only dan diberi label non-equivalent. |
+| ADV-17 | `closed-by-contract` | `R4-REPORT-PROOF-1` memberi artifact/version, closed DSL/AST, endpoint/filter binding, producer/verifier role, digest, default crossing, dan negative tests. |
+| ADV-18 | `closed-by-contract` | `R4-XG-1` memberi matrix machine-checkable, applicability enum, artifact/test/rehearsal/production refs, evidence states, owner witness, dan menghapus escape hatch “relevant”. Duplicate lane numbering dicatat sebagai dispatch remediation gate. |
+| ADV-19 | `needs-owner-choice` | `R4-ORD-1` memisahkan economic/knowledge-posting/physical membership ordering dan late-backdated positioning; ODG-ORD-01 tetap owner choice untuk insufficient legacy knowledge evidence. |
+
+## 17. Negative test additions wajib bila R4 diratifikasi
+
+1. Temporal golden positive/negative section 1, termasuk exact-at-`E0`, one microsecond before/after, noncanonical `E0Utc`, date-only mismatch, scalar `P0/H`.
+2. Rehearsal bridge evidence as production and production evidence as pre-signing input fail.
+3. `.jsonl` schema suffix, `baseline-artifact.v1`, basename collision, wrong role/environment/snapshot substitution fail.
+4. Row partition consumer ignoring reason codes fails; late-backdated unrepresented erased as “not activity” fails.
+5. `baselineProofNeed` tidak boleh mengubah partition; proof-only row misclassified `BASELINE_EFFECT` fail.
+6. Aggregate-only complement substitution where row-key stream required fail; reverse substitution invalid fail.
+7. `ARCHIVE_ONLY` pada partition field dan `ARCHIVE_ONLY_DETAIL` pada reportRoute fail.
+8. EM6 evidence missing boundary inputs while claiming boundary-aware fail; partition-agnostic evidence claiming boundary correctness fail.
+9. Cost proof absent/full-history coverage mismatch/unused correction fail; correction double application fail.
+10. Control export missing one table/row, pre-drop digest mismatch, post-drop rehydrate attempt fail/discard exact.
+11. `exactGenesisDigest` built from closure attestation/first-write artifact fail circularity test.
+12. Non-midnight fixture with date-only entity fail; instant-only non-midnight artifact promoted as production-equivalent fail.
+13. Constraint proof absent forces crossing; endpoint/filter/proof substitution fail.
+14. Evidence state promotion skipping implemented/rehearsed/production fail; not-applicable without owner witness fail.
+15. Knowledge ordering fallback to PK/insertion order without proof fail; late-backdated insertion into past ordinal fail.
+
+## 18. Batas tegas
+
+R4 tidak membuka implementation freeze, tidak mengubah `src/`, tidak mengubah lane prompts lama, tidak memutuskan ODG-P0-01/ODG-EM6-01/ODG-ORD-01 atau owner gates lama ODG-COST/RET/OPN/CASH/FRD/CLR, dan tidak memberi production GO. Bila owner menolak atau mengubah salah satu module, dokumen ini tetap candidate history dan bukan authoritative contract.

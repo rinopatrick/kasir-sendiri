@@ -168,3 +168,20 @@ Snapshot lanjutan freeze/design-R3. Tetap docs/design-only; implementation freez
 
 Catatan koreksi evidence: verify integration base `19e7013` sudah final PASS 1941/1941; entry sebelumnya yang masih menyebut “sedang berjalan” adalah snapshot saat penulisan ledger, bukan status final. Tidak ada perubahan implementation freeze.
 
+## Iteration — 2026-12-18T04:32Z — second wave five-lane fanout
+
+Gelombang kedua docs-only SWE-2.1 Max didispatch dari base `5c9cc5f7d8c181d621c17f584081702105c21aa3` setelah verify base `19e7013` final PASS 1941/1941. Freeze implementation tetap tertutup; semua lane dilarang mengubah `src/`, `scripts/`, `package.json`, `package-lock.json`, dilarang push, dan tidak boleh memutuskan owner gate.
+
+1. `x/plan-exact-lineage-migration-contract` — thread `mcp:52fe9f1d-c957-4814-9a9e-93e3f3bddfcd`; output desain exact DB mutation/lineage migration, lane prompt 24, review doc.
+2. `x/plan-trust-custody-evidence` — thread `mcp:f7eddff1-a151-4261-bb3e-fb00731e642e`; output signing/trust custody runbook, lane prompt 25, review doc.
+3. `x/plan-artifact-cas-retention-contract` — thread `mcp:ada1c542-9f53-489d-99aa-b563205a1468`; output artifact CAS/retention contract, lane prompt 26, review doc.
+4. `x/plan-partition-registry-executable-spec` — thread `mcp:fc32dfbd-e62d-4b35-9960-2b7800cf8194`; output executable partition/closure registry spec, lane prompt 27, review doc.
+5. `x/audit-migration-test-contract-coverage` — thread `mcp:b84c5655-c5c1-4616-a956-07cc41e49ad9`; output tunggal audit matrix contract-vs-tests.
+
+Total lane paralel aktif setelah dua gelombang: 11. Enam lane gelombang pertama tetap seperti tercatat pada iterasi 04:21Z. Watcher read-only dipasang untuk status transition, tetapi verdict merge tetap hanya setelah terminal evidence, diff scope, dan verify diperiksa langsung.
+
+### Refill log — second wave additions
+
+| Time (UTC) | Trigger | Decision |
+|---|---|---|
+| 2026-12-18T04:32Z | Owner/rehearsal blockers selain enam lane pertama masih disjoint dan mahal jika salah | Dispatched five additional SWE-2.1 Max docs-only lanes for exact lineage, trust custody, artifact CAS/retention, executable partition registry, and migration test-contract coverage. |

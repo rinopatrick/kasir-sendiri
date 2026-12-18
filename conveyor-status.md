@@ -488,3 +488,21 @@ Audit lane dibuka:
 - Pertanyaan exact: `PUSH-BACKUP-SAFE/NOT-SAFE` dan `MERGE-MAIN-SAFE/NOT-SAFE` + blockers/surgical recommendation.
 
 Sampai audit itu selesai, tidak ada push. Ini bukan penolakan permanen; ini gate public-disclosure yang harus dibuktikan.
+
+---
+
+## 2026-12-18T13:43:47Z — watcher read-only dipasang untuk lane aktif
+
+Sesuai `playbook-t3-orchestration.md` (dibaca dari `C:/Users/patri/Projects/office/playbook-t3-orchestration.md`), satu watcher per lane kini aktif. Semuanya read-only, polling maksimum 60 detik, batas 45 menit, dan hanya melapor saat terminal/owner-gate:
+
+| Target | Watcher agent |
+|---|---|
+| WS-01 round-3 independent review | `e66efd3c` |
+| R4 registry independent review | `58774406` |
+| public push readiness audit | `5a5f4e4a` |
+| trust custody remediation R3 | `caabc3b8` |
+| artifact CAS remediation R2 | `c57ab83c` |
+| WS-04 rehearsal remediation R2 | `20b2aaa3` |
+| owner surface remediation R1 | `8b4c8800` |
+
+Watcher tidak boleh modify/commit/push/merge/interrupt dan tidak boleh menjawab owner question sendiri.

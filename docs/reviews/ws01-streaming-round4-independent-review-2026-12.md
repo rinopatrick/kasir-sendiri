@@ -124,7 +124,7 @@ Tidak ada blocker integration yang ditemukan pada evidence round-4.
 7. **Scan/staging/use-accounting tidak membuka overwrite exact evidence.** `assertAllUsed()` tetap post-scan/pre-staging, dan staging corrected hanya sah untuk physical null-exact rows.
 8. **EM6 streaming/memory posture tidak berubah.** Tidak ada total `ReadonlyMap` production path baru; workspace/accessor tetap streaming dan indexed.
 9. **Vector minimum baru menutup regression blocker.** T34 adalah positive legacy-convertible quantity vector yang sebelumnya hilang; T35 adalah negative unconvertible quantity vector.
-10. **Dokumentasi verification round-4 jujur.** R1 verification note lines 881-884 sekarang menyatakan evidence `npm run verify` adalah evidence round-3 pada commit `96af696...` dan round-4 hanya memakai exact file-scope inspection plus `git diff --check`; tidak ada klaim verification implementation palsu.
+10. **Dokumentasi verification round-4 jujur.** R1 verification note line 884 sekarang menyatakan evidence `npm run verify` adalah evidence round-3 pada commit `96af696...` dan round-4 hanya memakai exact file-scope inspection plus `git diff --check`; tidak ada klaim verification implementation palsu.
 
 ## 7. Observasi non-blocking
 

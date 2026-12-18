@@ -2107,13 +2107,17 @@ Hold state closed enum v1 adalah satu-satunya machine vocabulary: `HOLD_NONE`, `
 | from | event/guard exact | to | evidence effect |
 |---|---|---|---|
 | `HOLD_NONE` | placement valid: authority, scope/content refs, digest, deadline, witness/legal refs valid | `HOLD_ACTIVE` | placement event immutable |
+| `HOLD_ACTIVE` | evaluation pada `now == holdReviewDeadlineUtc` tanpa release/renewal valid | `HOLD_ACTIVE` | equality boundary exact: deadline adalah inclusive last-valid instant; belum overdue |
 | `HOLD_ACTIVE` | evaluation pada `now > holdReviewDeadlineUtc` tanpa release/renewal valid | `REVIEW_OVERDUE` | escalation event wajib sebelum operasi destruction apa pun; blocking penuh tetap |
-| `REVIEW_OVERDUE` | renewal valid: authority, scope/content refs, new deadline, digest, witness/legal refs valid | `HOLD_ACTIVE` | overdue interval tetap immutable evidence |
+| `HOLD_ACTIVE` | early/on-time renewal valid: authority, scope/content refs, new deadline `> holdReviewDeadlineUtc`, digest, witness/legal refs valid, received `now <= holdReviewDeadlineUtc` | `HOLD_ACTIVE` | renewal event immutable; deadline berubah hanya setelah evidence commit |
+| `REVIEW_OVERDUE` | late renewal valid: authority, scope/content refs, new deadline, digest, witness/legal refs valid | `HOLD_ACTIVE` | overdue interval tetap immutable evidence |
 | `HOLD_ACTIVE`, `REVIEW_OVERDUE` | release request well-formed | `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` wajib recorded exact sebagai state asal; destruction tetap blocked |
 | `RELEASE_PENDING_VERIFICATION` | release valid: authority, digest, scope match, approval+witness valid | `HOLD_RELEASED` | post-release MIN-R/MAX-R due state dievaluasi ulang; expired MAX-R menjadi due tetapi tetap memerlukan fresh scan/propagation proof |
 | `RELEASE_PENDING_VERIFICATION` | release invalid/unknown/forked | recorded `priorBlockingState` | incident evidence; destruction blocked |
 | `RELEASE_PENDING_VERIFICATION` | `priorBlockingState` missing/corrupt/unknown | `HOLD_ACTIVE` | conservative state-memory recovery; incident evidence; destruction blocked |
 | `HOLD_RELEASED` | new valid placement | `HOLD_ACTIVE` | new placement event; release lama tidak dipakai |
+
+Lifecycle validation vectors wajib: `LH-EQUALITY-001` pada `now == holdReviewDeadlineUtc` tetap `HOLD_ACTIVE`; `LH-EARLY-RENEW-001` renewal valid sebelum deadline tetap `HOLD_ACTIVE` dengan deadline baru; `LH-LATE-RENEW-001` renewal setelah overdue tetap mempertahankan immutable overdue evidence; `LH-BAD-RENEW-001` deadline baru <= deadline lama invalid dan tidak mengubah state; destruction pada semua renewal invalid/unknown tetap blocked.
 
 `holdCheck` outcome enum v1: `NONE_ACTIVE`, `RELEASED_VALID`, `BLOCKED_ACTIVE`, `BLOCKED_REVIEW_OVERDUE`, `SCAN_UNKNOWN`, `SCAN_FAILED`, `HOLD_REGISTRY_FORKED`, `RELEASE_INVALID`. Unknown/failed/forked/invalid semuanya fail-closed. Tidak ada outcome prose lain dan tidak ada lowercase compatibility value pada machine output.
 

@@ -747,7 +747,7 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
     }
   ],
   "artifactRowModel": {
-    "rowModelVersion": "registry-row-model.v1",
+    "rowModelVersion": "registry-row-model.v2",
     "rowKeyRule": "artifactSchema is the unique machine key identifying exactly one matrix row; rowId is a stable uppercase alias that never changes across registry revisions; consumers must key on artifactSchema, never on rowId casing variants or filenames",
     "rowCount": 72,
     "familyAssignmentRuleVersion": "registry-row-family-assignment.v1",
@@ -757,510 +757,718 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
         "artifactSchema": "archive-cutoff-partition-closure-registry.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "semantic-registry"
       },
       {
         "rowId": "ARCHIVE-CUTOFF-SCHEMA-DESCRIPTOR-V1",
         "artifactSchema": "archive-cutoff-schema-descriptor.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "schema-descriptor"
       },
       {
         "rowId": "ARCHIVE-CUTOFF-CANONICALIZATION-SUITE-V1",
         "artifactSchema": "archive-cutoff-canonicalization-suite.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "canonicalization-suite"
       },
       {
         "rowId": "ARCHIVE-CUTOFF-TIMEZONE-COMPILATION-V1",
         "artifactSchema": "archive-cutoff-timezone-compilation.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "temporal-compilation"
       },
       {
         "rowId": "ARCHIVE-CUTOFF-FREEZE-RECONCILIATION-V1",
         "artifactSchema": "archive-cutoff-freeze-reconciliation.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "freeze-reconciliation"
       },
       {
         "rowId": "ARCHIVE-CUTOFF-KEY-IDEMPOTENCY-REGISTRY-V1",
         "artifactSchema": "archive-cutoff-key-idempotency-registry.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "key-idempotency-registry"
       },
       {
         "rowId": "ARCHIVE-CUTOFF-FRAUD-CLOSURE-REGISTRY-V1",
         "artifactSchema": "archive-cutoff-fraud-closure-registry.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "fraud-closure-registry"
       },
       {
         "rowId": "ARCHIVE-CUTOFF-TAIL-MEASUREMENT-V1",
         "artifactSchema": "archive-cutoff-tail-measurement.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "closure-tail-measurement"
       },
       {
         "rowId": "ARCHIVE-CUTOFF-ARCHIVE-SEAL-V1",
         "artifactSchema": "archive-cutoff-archive-seal.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "archive-seal"
       },
       {
         "rowId": "ARCHIVE-CUTOFF-BOUNDARY-MANIFEST-V1",
         "artifactSchema": "archive-cutoff-boundary-manifest.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "boundary-manifest"
       },
       {
         "rowId": "ARCHIVE-CUTOVER-CLOSURE-ATTESTATION-V1",
         "artifactSchema": "archive-cutover-closure-attestation.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "closure-attestation"
       },
       {
         "rowId": "ARCHIVE-CUTOFF-TRUST-BUNDLE-V1",
         "artifactSchema": "archive-cutoff-trust-bundle.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.1"
+        "registrySection": "2.1",
+        "custodyFamily": "archive-boundary",
+        "artifactRole": "trust-bundle external input"
       },
       {
         "rowId": "COPYFORWARD-BASELINE-ARTIFACT-V1",
         "artifactSchema": "copyforward-baseline-artifact.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.2"
+        "registrySection": "2.2",
+        "custodyFamily": "copyforward",
+        "artifactRole": "baseline-artifact HOUT"
       },
       {
         "rowId": "COPYFORWARD-BASELINE-INPUT-BOUNDARY-PROOF-V1",
         "artifactSchema": "copyforward-baseline-input-boundary-proof.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.2"
+        "registrySection": "2.2",
+        "custodyFamily": "copyforward",
+        "artifactRole": "baseline-input-boundary-proof HOUT"
       },
       {
         "rowId": "COPYFORWARD-BASELINE-MEMBERSHIP-ORACLE-MANIFEST-V1",
         "artifactSchema": "copyforward-baseline-membership-oracle-manifest.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.2"
+        "registrySection": "2.2",
+        "custodyFamily": "copyforward",
+        "artifactRole": "baseline-oracle-manifest HOUT"
       },
       {
         "rowId": "COPYFORWARD-BASELINE-MEMBERSHIP-ORACLE-ROWS-V1",
         "artifactSchema": "copyforward-baseline-membership-oracle-rows.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.2"
+        "registrySection": "2.2",
+        "custodyFamily": "copyforward",
+        "artifactRole": "baseline-oracle-rows HOUT"
       },
       {
         "rowId": "COPYFORWARD-MOVEMENT-ORDERING-PROOF-V1",
         "artifactSchema": "copyforward-movement-ordering-proof.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.2"
+        "registrySection": "2.2",
+        "custodyFamily": "copyforward",
+        "artifactRole": "movement-ordering-proof HOUT"
       },
       {
         "rowId": "COPYFORWARD-EFFECT-ALGEBRA-V1",
         "artifactSchema": "copyforward-effect-algebra.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.2"
+        "registrySection": "2.2",
+        "custodyFamily": "copyforward",
+        "artifactRole": "effect-algebra HOUT"
       },
       {
         "rowId": "MOVEMENT-COST-RECONSTRUCTION-PROOF-V1",
         "artifactSchema": "movement-cost-reconstruction-proof.v1",
         "familyId": "ws01-owner-correction-wire",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.2"
+        "registrySection": "2.2",
+        "custodyFamily": "ws01-owner-correction",
+        "artifactRole": "cost-reconstruction-proof HOUT"
       },
       {
         "rowId": "MOVEMENT-COST-OWNER-CORRECTIONS",
         "artifactSchema": "movement_cost_owner_corrections",
         "familyId": "ws01-owner-correction-wire",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.2"
+        "registrySection": "2.2",
+        "custodyFamily": "ws01-owner-correction",
+        "artifactRole": "owner-correction input"
       },
       {
         "rowId": "COPYFORWARD-SELECTION-MATRIX-V1",
         "artifactSchema": "copyforward-selection-matrix.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "selection-matrix HOUT"
       },
       {
         "rowId": "COPYFORWARD-RESOLVER-INVENTORY-V1",
         "artifactSchema": "copyforward-resolver-inventory.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "resolver-inventory HOUT"
       },
       {
         "rowId": "COPYFORWARD-MUTABLE-SELECTIVE-MATRIX-V1",
         "artifactSchema": "copyforward-mutable-selective-matrix.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "mutable-matrix HOUT"
       },
       {
         "rowId": "COPYFORWARD-DEPENDENCY-GRAPH-V1",
         "artifactSchema": "copyforward-dependency-graph.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "dependency-graph HOUT"
       },
       {
         "rowId": "COPYFORWARD-CLOSURE-PLAN-V1",
         "artifactSchema": "copyforward-closure-plan.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "closure-plan HOUT"
       },
       {
         "rowId": "COPYFORWARD-COPY-PLAN-V1",
         "artifactSchema": "copyforward-copy-plan.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "copy-plan HOUT"
       },
       {
         "rowId": "COPYFORWARD-SCHEMA-INVENTORY-V1",
         "artifactSchema": "copyforward-schema-inventory.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "schema-inventory HOUT"
       },
       {
         "rowId": "COPYFORWARD-ROW-PARTITION-MANIFEST-V1",
         "artifactSchema": "copyforward-row-partition-manifest.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "row-partition-summary HOUT"
       },
       {
         "rowId": "COPYFORWARD-ROW-PARTITION-ROWS-V1",
         "artifactSchema": "copyforward-row-partition-rows.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "row-partition-rows HOUT"
       },
       {
         "rowId": "COPYFORWARD-LOGICAL-LINEAGE-COMPANION-V1",
         "artifactSchema": "copyforward-logical-lineage-companion.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "logical-lineage-companion HOUT"
       },
       {
         "rowId": "COPYFORWARD-MOVEMENT-ORDINAL-MANIFEST-V1",
         "artifactSchema": "copyforward-movement-ordinal-manifest.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "movement-ordinal-summary HOUT"
       },
       {
         "rowId": "COPYFORWARD-MOVEMENT-ORDINAL-ROWS-V1",
         "artifactSchema": "copyforward-movement-ordinal-rows.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "movement-ordinal-rows HOUT"
       },
       {
         "rowId": "COPYFORWARD-ARCHIVE-ONLY-COMPLEMENT-V1",
         "artifactSchema": "copyforward-archive-only-complement.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "archive-only-complement HOUT"
       },
       {
         "rowId": "COPYFORWARD-ARCHIVE-ONLY-COMPLEMENT-KEYS-V1",
         "artifactSchema": "copyforward-archive-only-complement-keys.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "complement-key-stream conditional HOUT"
       },
       {
         "rowId": "COPYFORWARD-KEY-HIGHWATER-MANIFEST-V1",
         "artifactSchema": "copyforward-key-highwater-manifest.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "key-highwater-manifest HOUT"
       },
       {
         "rowId": "COPYFORWARD-IDEMPOTENCY-REGISTRY-V1",
         "artifactSchema": "copyforward-idempotency-registry.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "idempotency-registry HOUT"
       },
       {
         "rowId": "COPYFORWARD-ATTACHMENT-MANIFEST-V1",
         "artifactSchema": "copyforward-attachment-manifest.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "attachment-manifest HOUT"
       },
       {
         "rowId": "COPYFORWARD-SCALE-PROFILE-V1",
         "artifactSchema": "copyforward-scale-profile.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "scale-profile evidence"
       },
       {
         "rowId": "COPYFORWARD-FINALIZATION-JOURNAL-V1",
         "artifactSchema": "copyforward-finalization-journal.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "finalization-journal HOUT"
       },
       {
         "rowId": "COPYFORWARD-CONTROL-EXPORT-V1",
         "artifactSchema": "copyforward-control-export.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "control-export HOUT"
       },
       {
         "rowId": "COPYFORWARD-CONTROL-PLANE-PREDROP-DIGEST-V1",
         "artifactSchema": "copyforward-control-plane-predrop-digest.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "control-predrop-digest HOUT"
       },
       {
         "rowId": "COPYFORWARD-SEALED-TARGET-EVIDENCE-MANIFEST-V1",
         "artifactSchema": "copyforward-sealed-target-evidence-manifest.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.3"
+        "registrySection": "2.3",
+        "custodyFamily": "copyforward",
+        "artifactRole": "sealed-target-evidence HOUT"
       },
       {
         "rowId": "EM6-INPUT-INVENTORY-V1",
         "artifactSchema": "em6-input-inventory/v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "em6-em10",
+        "artifactRole": "em6-input-inventory HOUT"
       },
       {
         "rowId": "EM6-INPUT-INVENTORY-V2",
         "artifactSchema": "em6-input-inventory/v2",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "em6-em10",
+        "artifactRole": "conditional boundary-aware input inventory"
       },
       {
         "rowId": "EM6-CONVERSION-SPEC-V1",
         "artifactSchema": "em6-conversion-spec/v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "em6-em10",
+        "artifactRole": "conversion-spec HOUT"
       },
       {
         "rowId": "EM6-EXECUTION-CONTRACT-V1",
         "artifactSchema": "em6-execution-contract/v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "em6-em10",
+        "artifactRole": "execution-contract HOUT"
       },
       {
         "rowId": "EM6-EVIDENCE-MANIFEST-V1",
         "artifactSchema": "em6-evidence-manifest.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "em6-em10",
+        "artifactRole": "em6-evidence-manifest HOUT"
       },
       {
         "rowId": "COPYFORWARD-PARTITION-VERIFIER-V1",
         "artifactSchema": "copyforward-partition-verifier.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "copyforward",
+        "artifactRole": "partition-verifier conditional HOUT"
       },
       {
         "rowId": "EM7-ACCEPTED-REPORT-V1",
         "artifactSchema": "em7-accepted-report.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "em6-em10",
+        "artifactRole": "em7-accepted-report HOUT"
       },
       {
         "rowId": "EM10-RETIREMENT-EVIDENCE-V1",
         "artifactSchema": "em10-retirement-evidence.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "em6-em10",
+        "artifactRole": "em10-retirement-evidence HOUT"
       },
       {
         "rowId": "BRIDGE-READINESS-EVIDENCE-V1",
         "artifactSchema": "bridge-readiness-evidence.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "bridge-report",
+        "artifactRole": "bridge-readiness evidence"
       },
       {
         "rowId": "BRIDGE-PRODUCTION-EVIDENCE-V1",
         "artifactSchema": "bridge-production-evidence.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "bridge-report",
+        "artifactRole": "bridge-production evidence"
       },
       {
         "rowId": "REPORT-CONSTRAINT-PROOF-V1",
         "artifactSchema": "report-constraint-proof.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "bridge-report",
+        "artifactRole": "report-constraint-proof HOUT"
       },
       {
         "rowId": "FEDERATED-PROJECTION-MANIFEST-V1",
         "artifactSchema": "federated-projection-manifest.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "bridge-report",
+        "artifactRole": "projection-manifest HOUT"
       },
       {
         "rowId": "FEDERATED-REPORT-COVERAGE-EVIDENCE-V1",
         "artifactSchema": "federated-report-coverage-evidence.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "bridge-report",
+        "artifactRole": "report-coverage evidence"
       },
       {
         "rowId": "XG-CLOSURE-MATRIX-V1",
         "artifactSchema": "xg-closure-matrix.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "bridge-report",
+        "artifactRole": "XG closure matrix HOUT"
       },
       {
         "rowId": "XG-CLOSURE-EVIDENCE-BUNDLE-V1",
         "artifactSchema": "xg-closure-evidence-bundle.v1",
         "familyId": "pre-existing-r4-cross-design-rows",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.4"
+        "registrySection": "2.4",
+        "custodyFamily": "bridge-report",
+        "artifactRole": "XG evidence bundle HOUT"
       },
       {
         "rowId": "EXACT-FEDERATION-WRITEPATH-REGISTRY-V1",
         "artifactSchema": "exact-federation-writepath-registry.v1",
         "familyId": "xg22-exact-federation",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.5"
+        "registrySection": "2.5",
+        "custodyFamily": "exact-federation",
+        "artifactRole": "writepath-registry HIN/HOUT"
       },
       {
         "rowId": "EXACT-FEDERATION-MIGRATION-INPUT-V1",
         "artifactSchema": "exact-federation-migration-input.v1",
         "familyId": "xg22-exact-federation",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.5"
+        "registrySection": "2.5",
+        "custodyFamily": "exact-federation",
+        "artifactRole": "migration-input HIN/HOUT"
       },
       {
         "rowId": "EXACT-FEDERATION-MIGRATION-AUTHORIZATION-V1",
         "artifactSchema": "exact-federation-migration-authorization.v1",
         "familyId": "xg22-exact-federation",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.5"
+        "registrySection": "2.5",
+        "custodyFamily": "exact-federation",
+        "artifactRole": "migration-authorization HIN"
       },
       {
         "rowId": "EXACT-FEDERATION-MIGRATION-REPORT-V1",
         "artifactSchema": "exact-federation-migration-report.v1",
         "familyId": "xg22-exact-federation",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.5"
+        "registrySection": "2.5",
+        "custodyFamily": "exact-federation",
+        "artifactRole": "migration-report HOUT"
       },
       {
         "rowId": "EXACT-FEDERATION-FIRST-WRITE-PROOF-V1",
         "artifactSchema": "exact-federation-first-write-proof.v1",
         "familyId": "xg22-exact-federation",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.5"
+        "registrySection": "2.5",
+        "custodyFamily": "exact-federation",
+        "artifactRole": "first-write-proof HOUT"
       },
       {
         "rowId": "EXACT-FEDERATION-ACTIVATION-V1",
         "artifactSchema": "exact-federation-activation.v1",
         "familyId": "xg22-exact-federation",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.5"
+        "registrySection": "2.5",
+        "custodyFamily": "exact-federation",
+        "artifactRole": "activation-evidence conditional HOUT"
       },
       {
         "rowId": "EXACT-FEDERATION-ORACLE-REPORT-V1",
         "artifactSchema": "exact-federation-oracle-report.v1",
         "familyId": "xg22-exact-federation",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.5"
+        "registrySection": "2.5",
+        "custodyFamily": "exact-federation",
+        "artifactRole": "oracle-report HOUT"
       },
       {
         "rowId": "EXACT-FEDERATION-ARTIFACT-ENVELOPE-V1",
         "artifactSchema": "exact-federation-artifact-envelope.v1",
         "familyId": "xg22-exact-federation",
         "normalizationState": "contract-exact-candidate",
-        "registrySection": "2.5"
+        "registrySection": "2.5",
+        "custodyFamily": "exact-federation",
+        "artifactRole": "detached exact artifact envelope"
       },
       {
         "rowId": "KASIR-SENDIRI-SIGNING-KEY-CUSTODY-CATALOG-V1",
         "artifactSchema": "kasir-sendiri.signing-key-custody-catalog.v1",
         "familyId": "xg25-signing-trust-custody",
         "normalizationState": "conditional-deferred-upstream-moving",
-        "registrySection": "2.6"
+        "registrySection": "2.6",
+        "custodyFamily": "signing-trust-custody",
+        "artifactRole": "key-custody-catalog external evidence"
       },
       {
         "rowId": "KASIR-SENDIRI-SIGNING-KEY-CEREMONY-TRANSCRIPT-V1",
         "artifactSchema": "kasir-sendiri.signing-key-ceremony-transcript.v1",
         "familyId": "xg25-signing-trust-custody",
         "normalizationState": "conditional-deferred-upstream-moving",
-        "registrySection": "2.6"
+        "registrySection": "2.6",
+        "custodyFamily": "signing-trust-custody",
+        "artifactRole": "key-ceremony-transcript witness evidence"
       },
       {
         "rowId": "KASIR-SENDIRI-ARTIFACT-CUSTODY-EVENT-V1",
         "artifactSchema": "kasir-sendiri.artifact-custody-event.v1",
         "familyId": "xg25-signing-trust-custody",
         "normalizationState": "conditional-deferred-upstream-moving",
-        "registrySection": "2.6"
+        "registrySection": "2.6",
+        "custodyFamily": "signing-trust-custody",
+        "artifactRole": "artifact-custody-event ledger"
       },
       {
         "rowId": "KASIR-SENDIRI-SIGNING-TRUST-VERIFICATION-REPORT-V1",
         "artifactSchema": "kasir-sendiri.signing-trust-verification-report.v1",
         "familyId": "xg25-signing-trust-custody",
         "normalizationState": "conditional-deferred-upstream-moving",
-        "registrySection": "2.6"
+        "registrySection": "2.6",
+        "custodyFamily": "signing-trust-custody",
+        "artifactRole": "signing-trust-verification-report HOUT"
       },
       {
         "rowId": "WS04-REHEARSAL-RUN-MANIFEST-V1",
         "artifactSchema": "ws04-rehearsal-run-manifest.v1",
         "familyId": "ws04-rehearsal-exact-artifacts",
         "normalizationState": "conditional-deferred-upstream-moving",
-        "registrySection": "2.7"
+        "registrySection": "2.7",
+        "custodyFamily": "ws04-rehearsal",
+        "artifactRole": "rehearsal-run-manifest HOUT"
       },
       {
         "rowId": "WS04-REHEARSAL-DEVIATION-LOG-V1",
         "artifactSchema": "ws04-rehearsal-deviation-log.v1",
         "familyId": "ws04-rehearsal-exact-artifacts",
         "normalizationState": "conditional-deferred-upstream-moving",
-        "registrySection": "2.7"
+        "registrySection": "2.7",
+        "custodyFamily": "ws04-rehearsal",
+        "artifactRole": "rehearsal-deviation-log mandatory HOUT"
       },
       {
         "rowId": "WS04-REPORT-ORACLE-RECONCILIATION-V1",
         "artifactSchema": "ws04-report-oracle-reconciliation.v1",
         "familyId": "ws04-rehearsal-exact-artifacts",
         "normalizationState": "conditional-deferred-upstream-moving",
-        "registrySection": "2.7"
+        "registrySection": "2.7",
+        "custodyFamily": "ws04-rehearsal",
+        "artifactRole": "rehearsal-report-oracle-reconciliation HOUT"
       }
-    ]
+    ],
+    "custodyFamilyAssignmentRule": {
+      "ruleVersion": "custody-family-assignment.v1",
+      "rule": "exact-match table first, then longest-prefix-match ordered table; no match fail-closed; the per-row custodyFamily values in this row model are the machine output and the prose matrix must not drift from them",
+      "exactMap": {
+        "movement-cost-reconstruction-proof.v1": "ws01-owner-correction",
+        "movement_cost_owner_corrections": "ws01-owner-correction"
+      },
+      "prefixTableOrdered": [
+        {
+          "prefix": "archive-cutoff-",
+          "custodyFamily": "archive-boundary"
+        },
+        {
+          "prefix": "archive-cutover-",
+          "custodyFamily": "archive-boundary"
+        },
+        {
+          "prefix": "copyforward-",
+          "custodyFamily": "copyforward"
+        },
+        {
+          "prefix": "em6-",
+          "custodyFamily": "em6-em10"
+        },
+        {
+          "prefix": "em7-",
+          "custodyFamily": "em6-em10"
+        },
+        {
+          "prefix": "em10-",
+          "custodyFamily": "em6-em10"
+        },
+        {
+          "prefix": "bridge-",
+          "custodyFamily": "bridge-report"
+        },
+        {
+          "prefix": "report-",
+          "custodyFamily": "bridge-report"
+        },
+        {
+          "prefix": "federated-",
+          "custodyFamily": "bridge-report"
+        },
+        {
+          "prefix": "xg-closure-",
+          "custodyFamily": "bridge-report"
+        },
+        {
+          "prefix": "exact-federation-",
+          "custodyFamily": "exact-federation"
+        },
+        {
+          "prefix": "kasir-sendiri.",
+          "custodyFamily": "signing-trust-custody"
+        },
+        {
+          "prefix": "ws04-",
+          "custodyFamily": "ws04-rehearsal"
+        }
+      ],
+      "rationale": "bridge/report/federated/xg-closure artifacts form the report-and-closure evidence family bridge-report; em6/em7/em10 chain artifacts form em6-em10; copyforward-partition-verifier is a copyforward artifact by prefix even though partition-registry remains reserved-deferred for generated entries"
+    },
+    "artifactRoleRule": "artifactRole byte-equals the matrix row pre-slash cell text as published in this revision; HIN/HOUT/conditional/evidence annotations are part of the published v1 role text and byte-significant; a future amendment may split direction labels into a separate machine field but must keep byte-exact drift checking"
   },
   "custodyToCurrencyFamilyMap": {
-    "mapVersion": "custody-currency-family-map.v1",
-    "direction": "each custody-artifact-vocabulary.v1 family value maps to exactly one registry currency familyId; unmapped or reverse-mapped values fail closed",
+    "mapVersion": "custody-currency-family-map.v2",
+    "direction": "each custody-artifact-vocabulary.v1 family value except native-domain-evidence maps to exactly one registry currency familyId; unmapped or reverse-mapped values fail closed; native-domain-evidence is governed by the versioned out-of-map rule below, not by this map",
     "map": {
       "archive-boundary": "pre-existing-r4-cross-design-rows",
       "copyforward": "pre-existing-r4-cross-design-rows",
@@ -1272,8 +1480,13 @@ Block JSON berikut adalah contract machine-readable. Ia bukan owner decision, bu
       "ws04-rehearsal": "ws04-rehearsal-exact-artifacts",
       "owner-packet": "owner-packet-machine-artifacts",
       "artifact-cas": "artifact-cas-retention",
-      "partition-registry": "partition-generated-registry-tablebindings",
-      "native-domain-evidence": "resolved-per-row-via-artifactRowModel-familyId-else-fail-closed"
+      "partition-registry": "partition-generated-registry-tablebindings"
+    },
+    "outOfMapRules": {
+      "native-domain-evidence": {
+        "ruleVersion": "native-evidence-out-of-map.v1",
+        "rule": "native-domain-evidence asserts no registry currency familyId; resolution is per native contract schemaRef against the domain authoritative document; if the native schemaRef is absent from the inventory or the domain contract does not state it machine-readably, the artifact object fails closed; this is an explicit versioned exception, not a family mapping"
+      }
     }
   },
   "postPinObservations": {
@@ -1650,8 +1863,8 @@ R5 normalization state: empat rows custody di bawah adalah **conditional-deferre
 Controlled vocabulary candidate `custody-artifact-vocabulary.v1` untuk nested `artifactObject`/subject:
 
 1. `family` adalah closed enum exact berikut, tanpa alias: `archive-boundary`, `copyforward`, `em6-em10`, `bridge-report`, `exact-federation`, `signing-trust-custody`, `ws01-owner-correction`, `ws04-rehearsal`, `owner-packet`, `artifact-cas`, `partition-registry`, `native-domain-evidence`.
-2. Family mapping: `archive-boundary` untuk rows section 2.1; `copyforward` untuk rows section 2.2–2.3 kecuali `movement_cost_owner_corrections`; `em6-em10` dan `bridge-report` untuk rows section 2.4 sesuai schema prefix/role; `exact-federation` untuk section 2.5; `signing-trust-custody` untuk section 2.6; `ws01-owner-correction` untuk `movement_cost_owner_corrections`; `ws04-rehearsal` untuk section 2.7; `owner-packet`, `artifact-cas`, dan `partition-registry` adalah reserved-deferred sampai family machine artifacts dinormalisasi; `native-domain-evidence` hanya untuk native evidence yang mempunyai schemaRef exact pada domain contract tetapi belum menjadi registry artifact row.
-3. Untuk artifact yang mempunyai row registry, `kind` wajib byte-equal dengan `artifactSchema` registry row, dan `role` wajib byte-equal dengan `artifactRole` row itu. Tidak ada synonyms atau normalized casing. Untuk native evidence tanpa row registry, `kind` wajib byte-equal dengan native `schemaRef` exact pada domain contract dan `role` wajib role native exact; bila domain contract tidak menyatakan role machine-readable, artifact itu belum boleh dipakai sebagai production custody evidence.
+2. Family mapping machine-exact: per-row custody family adalah machine field `custodyFamily` pada `artifactRowModel.rows[]`, dihasilkan oleh versioned rule `custody-family-assignment.v1` (exact-match table + longest-prefix ordered table; lihat currency block). Prose ringkasnya: `archive-boundary` untuk rows `archive-cutoff-*`/`archive-cutover-*`; `copyforward` untuk rows `copyforward-*` kecuali cost/owner-correction artifacts; `em6-em10` untuk rows `em6-*`/`em7-*`/`em10-*`; `bridge-report` untuk rows `bridge-*`/`report-*`/`federated-*`/`xg-closure-*`; `exact-federation` untuk `exact-federation-*`; `signing-trust-custody` untuk `kasir-sendiri.*`; `ws01-owner-correction` untuk `movement-cost-reconstruction-proof.v1` dan `movement_cost_owner_corrections`; `ws04-rehearsal` untuk `ws04-*`; `owner-packet`, `artifact-cas`, dan `partition-registry` reserved-deferred sampai family machine artifacts dinormalisasi; `native-domain-evidence` diatur oleh out-of-map versioned exception pada currency block (bukan family mapping).
+3. Untuk artifact yang mempunyai row registry, `kind` wajib byte-equal dengan `artifactSchema` registry row, dan `role` wajib byte-equal dengan machine field `artifactRole` pada `artifactRowModel.rows[]` untuk schema itu. Tidak ada synonyms atau normalized casing. Untuk native evidence tanpa row registry, `kind` wajib byte-equal dengan native `schemaRef` exact pada domain contract dan `role` wajib role native exact; bila domain contract tidak menyatakan role machine-readable, artifact itu belum boleh dipakai sebagai production custody evidence.
 4. `contentId`/`contentDigest` mengikuti digest rule registry: untuk canonical JSON/JSONL registry-covered artifacts, content identity adalah digest logical uncompressed payload menurut artifact contract; untuk native/non-JSON artifact, native internal digest tidak menggantikan external reference digest yang dinyatakan digest override note. Prefix `sha256:` hanya pada `contentId`; `contentDigest` lowercase hex tanpa prefix.
 5. Signing-key exception: `subject.kind:"signing-key"` tidak memakai `artifactObject`, tidak memiliki `family/kind/role/contentId` artifact, dan tidak boleh merepresentasikan private-key copy sebagai artifact. Public fingerprint tetap key evidence, bukan artifact content digest.
 6. Packet composition: `subject.kind:"packet"` memakai ordered `artifactRefs[]` berisi `digestRef` 1–256 untuk artifact anggota packet. Packet tidak mempunyai satu `artifactContentId` monolitik pada vocabulary v1, tidak memiliki `artifactObject` root, dan validity dievaluasi dari member refs+digests plus artifact evidence companions.
@@ -1665,9 +1878,9 @@ Namespace dua-bentuk exact R6 (menutup ambiguity byte): **artifact schema name**
   "vocabularyVersion": "r6-2026-12-v1",
   "familyEnum": ["archive-boundary","copyforward","em6-em10","bridge-report","exact-federation","signing-trust-custody","ws01-owner-correction","ws04-rehearsal","owner-packet","artifact-cas","partition-registry","native-domain-evidence"],
   "kindRule": "byte-equal artifactSchema row registry untuk artifact registry-covered; byte-equal native schemaRef untuk native-domain-evidence",
-  "roleRule": "byte-equal artifactRole kolom role matrix row registry; native evidence tanpa role machine-readable pada domain contract tidak boleh menjadi production custody evidence",
+  "roleRule": "byte-equal artifactRowModel.rows[].artifactRole machine field untuk artifact registry-covered (bukan prose matrix cell); native evidence tanpa role machine-readable pada domain contract tidak boleh menjadi production custody evidence",
   "contentIdRule": "prefix sha256: hanya pada contentId; contentDigest lowercase hex tanpa prefix",
-  "rowTableRef": "currency block artifactRowModel.rows adalah machine-generated row table authoritative untuk family/kind/normalizationState mapping; drift antara tabel prose dan artifactRowModel invalid",
+  "rowTableRef": "currency block artifactRowModel.rows adalah machine-generated row table authoritative untuk family/kind/role/normalizationState/custodyFamily mapping; drift antara tabel prose matrix dan artifactRowModel invalid dan drift-checked mechanically per revision",
   "nativeSchemaRefInventory": [
     {"nativeSchemaRef": "em6-relocation-event/v1", "domain": "em6-streaming", "roleStatus": "native-role-prose-only-not-machine-enum"},
     {"nativeSchemaRef": "kasir-sendiri/signing-trust-custody/artifact-custody-chain-link/v1", "domain": "signing-trust-custody", "roleStatus": "chain-internal-not-artifact-row"},

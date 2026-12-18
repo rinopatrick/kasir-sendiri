@@ -716,6 +716,1229 @@ State-ref object exact: `{schemaName,schemaVersion,objectRef,sha256,stateRole}`;
 
 Fixture registry logical `artifact-cas-drill-fixture-registry.v1` wajib mendefinisikan per fixture: `fixtureId`, `seed` lowercase hex64, immutable object refs+digests, initial state refs, fault-injection parameters, toolchain whitelist/denylist bila relevan, scratch capacity/path ceiling fixture, dan environment triplet. Registry fixture saat ini adalah contract requirement, bukan implementation artifact; drill tanpa registry valid => `DRILL_INVALID`, bukan pass.
 
+R5 refinement: registry ini adalah strict versioned artifact contract, bukan prose optional. Top-level fields exact: `schema` const, `registrySchemaVersion` const `"1"`, `entries[]` exactly 31 rows sorted by `drillId`. `fixtureId` deterministic byte-exact `"fixture-"+lowercase(drillId)`. `faultParams` object exact wajib memiliki `targetObjectRef`, `targetCopyId`, `targetByteOffset` decimal string u64, `mutationHex` lowercase hex even-length, `timingAnchor` closed enum `DRILL_ROW_DEFINED_SINGLE_POINT/AFTER_COPY1_PUBLISH_BEFORE_COPY2_VERIFY/BEFORE_SEAL/AFTER_SEAL/ON_DEADLINE_BOUNDARY`, `timingOffsetMicros` decimal string u64. `quantitativeOracle` exact memiliki decimal-string bounds/values dan required verification depth enum. Row drill valid hanya bila `fixtureId` output sama dengan entry registry untuk `drillId`; mismatch/unknown fixture/seed/params/quantitative oracle => `DRILL_INVALID`. Negative vectors wajib: fixture id salah, seed uppercase/panjang salah, targetByteOffset noncanonical decimal, mutationHex uppercase/odd length, missing timingAnchor, verificationDepth integer/string salah, quantitative expectation omitted.
+
+Embedded concrete documentation fixture registry golden object (synthetic, non-production):
+
+```json
+{
+  "schema": "artifact-cas-drill-fixture-registry.v1",
+  "registrySchemaVersion": "1",
+  "entries": [
+    {
+      "drillId": "CAS-DR-001",
+      "fixtureId": "fixture-cas-dr-001",
+      "seed": "600c2f47cdd60e588a87dadc08d58e5b44392f01af2c2bdfbed0357c619e515c",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-001",
+          "sha256": "dc53d95496c8d575cbc86a7708b014df2d5d1c86185ac0d22fb02d26e5c23776"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-001",
+          "sha256": "c71d1ba9845e678955c59fcc9df712071ef0cc21ca061a511c775b2f8f0f48b4",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-001",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "37",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-002",
+      "fixtureId": "fixture-cas-dr-002",
+      "seed": "96039ff298699489df3704ff1538e3e5fa43536895b64b0b2c8615fa95d184e8",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-002",
+          "sha256": "0264e982b65061af6427fced71b0c1e70c5a612cb0ad0a1a4df68763c864ae6e"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-002",
+          "sha256": "bb9e60f3bf2e5f044065f7bf6090666f72789e6d66e9122c060f5f68b39074ce",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-002",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "74",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-003",
+      "fixtureId": "fixture-cas-dr-003",
+      "seed": "b35ea4f530412326e2636ef29ad050c33d6bcae49a2dbf59e946963000d3d769",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-003",
+          "sha256": "9aae821f306f8643387721acc01cb1f7ac1ccc59427934481d7d3b79749f2de3"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-003",
+          "sha256": "af497e95df3f3ef9e93c92a1559913c988beee7d5fd3fcb4302e3106dfb3f75c",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-003",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "111",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-004",
+      "fixtureId": "fixture-cas-dr-004",
+      "seed": "05e02c3d3c69cba7bbecbb5d5ec321bd3f61def42a7d3c8927f68396ece2f3e6",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-004",
+          "sha256": "a2cd46c37e7a37783de2247c924ea71f2d8749c7d6ad76d603185f0fba5d7a32"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-004",
+          "sha256": "49fa847f6bd49eed9ca40e7edde0d9ca2f4180b93d72aacd963d083d3ef9a2d8",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-004",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "148",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-005",
+      "fixtureId": "fixture-cas-dr-005",
+      "seed": "5536e5486fda40a40d6bdb644eabf8a30c5d2cb4df0e41b049ab78d6de150905",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-005",
+          "sha256": "f64e537219c3d9ec1d506de5cc704b545bc57d4be3a066d02bbf6274dea5e7e2"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-005",
+          "sha256": "bee70e91c96195f495eff57a78d7a40c1aa1309192f5dbea62b34e4505361a39",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-005",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "185",
+        "mutationHex": "ff",
+        "timingAnchor": "AFTER_COPY1_PUBLISH_BEFORE_COPY2_VERIFY",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-006",
+      "fixtureId": "fixture-cas-dr-006",
+      "seed": "ddb4ab6acdd9863299084eb92dd30976a89d0197ba7b98c3a63ffccba8b76d71",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-006",
+          "sha256": "89721051f551e7c5930d3e0ce7559f2d80f36af3600aa4f910b44a46e2457b82"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-006",
+          "sha256": "95cffb1078d52aa8966f5670c08a347ce3130b6cbbd65a95400f4cdae0a6754f",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-006",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "222",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-007",
+      "fixtureId": "fixture-cas-dr-007",
+      "seed": "ad9b020619f4b657c23f900a7f1058876c85062c226205e29cde0115b8bee591",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-007",
+          "sha256": "47bdb57a537938b27edf29117074f74a1b69c48e069d779b6d319358c3f703be"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-007",
+          "sha256": "216bfdeda913c679014f03748990e261a27a55cc4d27be7a3a437ae1a2fe1419",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-007",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "259",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-008",
+      "fixtureId": "fixture-cas-dr-008",
+      "seed": "b7c0053d124d2e2580e4a8bbd6c15ee122d92ee97791e808949fc0c010c21fbf",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-008",
+          "sha256": "60cc8825f399747ab7247f4e68bce454cef9dcd2e90adb6e5b31a1cca385ec8f"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-008",
+          "sha256": "83533e72f8b2d8ca0f9085980424e59abd39b533cb76699a9240ea4435eabf37",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-008",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "296",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-009",
+      "fixtureId": "fixture-cas-dr-009",
+      "seed": "a150bd7068f8e8148e64d15fd31b8fc55b6f2e66f8cf1df6f79cd5aad0b0a1d0",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-009",
+          "sha256": "dac3f3c670237d3c34b9f5ffc15a316e7f481262e06dc108ba2a911c5c030d47"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-009",
+          "sha256": "5dbdb6c9f280ef608d06261018989c39666c8104c9cf30623d06146cf094f18d",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-009",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "333",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-010",
+      "fixtureId": "fixture-cas-dr-010",
+      "seed": "c7e882624e89800c0c2be72d50cc4511483c3fc08a5251c59f284dcab3875129",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-010",
+          "sha256": "f17e95d65c4609e212208d04a0f711af281f8deb24d0abc808e8d42e996deb51"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-010",
+          "sha256": "6523c10ed4aabd72bf7e65c2117fdac8d7b8e0238148f1a51d0445507707eefa",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-010",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "370",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-011",
+      "fixtureId": "fixture-cas-dr-011",
+      "seed": "93866ac27b27198e8b919ac64817d2a08b092d8ec2dc92c40c70d19b29c217e2",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-011",
+          "sha256": "bd0045aab3b91960acfc621efcffa4e94a4029be6b42b1c4e44e9fa6a93f735a"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-011",
+          "sha256": "ed480821ac742618e047dd62a1179d0a11856993e2133aa4221b7aac9761a9d4",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-011",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "407",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-012",
+      "fixtureId": "fixture-cas-dr-012",
+      "seed": "09f843a25c12e2d45bdbc20c4850a87eef6439047f05ec33ac1f53dd9f592cbb",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-012",
+          "sha256": "2c20018c41952cf38f7a10b6533da8931f2e61f93c826a00d3f68fbfb41bdac6"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-012",
+          "sha256": "e9ea65fee9e319cd31bad361e5deae07fcfb3db28863b75ba0a7f9e25d3ff555",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-012",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "444",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-013",
+      "fixtureId": "fixture-cas-dr-013",
+      "seed": "2937236ed1ec8b8d2de1396a99a98fc4fbe8163db248b1038926a1ccb329b385",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-013",
+          "sha256": "ad38ae5c0f3b4e464aea20f7f4645866cc7f38f9eba19bfa527d1af98c7ae1a9"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-013",
+          "sha256": "5a601ca5ab2c72cf576c8d8d5c54fa5ec9c14f8c8e47005b038a0749ae920b8c",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-013",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "481",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-014",
+      "fixtureId": "fixture-cas-dr-014",
+      "seed": "3610b803e0aa3e597f6bd67d614d7dfc90629a0036bdc455fdc112435e22189a",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-014",
+          "sha256": "3cbcc3d2194919db7bf87216a04a0ac39eeed3051bd066ece8798ee6d9aa666a"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-014",
+          "sha256": "7bce6db61eb4b83a319ee5b4d949e867160658f3116e69c508613c625435ac48",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-014",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "518",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-015",
+      "fixtureId": "fixture-cas-dr-015",
+      "seed": "cd12aa24a843aafe7c444060a713e6e4c7bbf961a812b6a20cfedbeee2112709",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-015",
+          "sha256": "e12830158a5b1b50f9372940264f0b1cc32114b2ab2931641b4bc4bf296bcfc5"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-015",
+          "sha256": "7e5ee5bdfe55349d452aa8756bac9ec76e73d1126de62579428537a0cd85b50f",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-015",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "555",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-016",
+      "fixtureId": "fixture-cas-dr-016",
+      "seed": "50a05fbd5b602054882d8911ce08def010901f06abad53fd9a48845c2dd85148",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-016",
+          "sha256": "108a0213d3ba91dc2ca5d8a475c11eef5f0ebdf867b47a946279305ffbfb3c3f"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-016",
+          "sha256": "e0331bf40043f4243c685b29f90d329d134eaa13f2ffd2e5e1e556d28fd0068a",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-016",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "592",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-017",
+      "fixtureId": "fixture-cas-dr-017",
+      "seed": "dd4bb2916d2b9ca94dc6f1ceaf1fca9129e4f5d70ce7890e989d4700720f5df3",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-017",
+          "sha256": "5d978ab400a1ba0e7bb2e761fb0ba32bb5180bf85ac0d0471c36ca4b8e0c97f8"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-017",
+          "sha256": "8b648380ef9ad9ec454b17a66ef75119902c3e6e746f83d1dbf49158045a28ee",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-017",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "629",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-018",
+      "fixtureId": "fixture-cas-dr-018",
+      "seed": "b6bfe3cc0b1ae95328a59717a46a91ccf77fa38c4d8746bdc385c5148cff9c73",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-018",
+          "sha256": "35939cd337170243a2bd1d36ed7ba6d79693cd4d96cda3ecb41a8107e63e6716"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-018",
+          "sha256": "3feddbb99fe9ee666bd5ccb7d70cc12323fba83b4b7c9ce76ce6b5578d10ae11",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-018",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "666",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-019",
+      "fixtureId": "fixture-cas-dr-019",
+      "seed": "9d59d58c9e2d5deaa594dfed17fa939534764ade756b5b3240da65c10ba78283",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-019",
+          "sha256": "5f6bfe679617d96eb1a860ef8b0760e2f1ac001bfb52e6a492199dafa83d6a8a"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-019",
+          "sha256": "729ac2ae8418808480d660cd7bee1f19589d27d8a422e9b5f00167968482e61c",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-019",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "703",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-020",
+      "fixtureId": "fixture-cas-dr-020",
+      "seed": "10b3b34aa4ef78f1645e831b7676c5fe034e19609eeb37595b56835f7abc4593",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-020",
+          "sha256": "fe56c11945e5d5906edfe40f33b4961af29a0059578684902e212abec9b01dbf"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-020",
+          "sha256": "16eb7728cd184a7d3e53addee82f2f3c7ec9ae390a2c87884ba8cf92fc18e93c",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-020",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "740",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-021",
+      "fixtureId": "fixture-cas-dr-021",
+      "seed": "d4bc8133714d3d039a20ae02c8dc96237bf0cb53ca5d257a63488876de28e26f",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-021",
+          "sha256": "504cc066a67c894ac50da5878c247713a1374644fdb1a2d8cbcc9860c7148587"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-021",
+          "sha256": "dc92ad42193fd5fe50ec7acf8bf0a295ecdc80d4706e79cbd5b14ca2d5fa18ad",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-021",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "777",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-022",
+      "fixtureId": "fixture-cas-dr-022",
+      "seed": "d1f793c918412f764ba2ced5c5d442055bbe11860a439066a023d3cc73c971b9",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-022",
+          "sha256": "b57962dc7fea58bb6e7a792d173df9c3d06ebd26b6c6c4df62237002dbd196e9"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-022",
+          "sha256": "0d40a184eb177781c88605351293e1fc9d90549e7f4c7eefc9f00e3c63734d6d",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-022",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "814",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-023",
+      "fixtureId": "fixture-cas-dr-023",
+      "seed": "10e47754ac1dc0913eaa458c823af05a5d61a04a93a288a8676343b6f58ddf9c",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-023",
+          "sha256": "fa531ec82d46df83ae747a8867f1a254374b3a67f1383d9685ac32d16e71165f"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-023",
+          "sha256": "e570c862239f55bb20b88cb808aa8e34d63f22f6f7df4a27e68368f0d90b7062",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-023",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "851",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-024",
+      "fixtureId": "fixture-cas-dr-024",
+      "seed": "781432bd0aebf1af8b59a1bf854ea29da4ac8aeb2a10dc4283cc6ad9c8a69ee0",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-024",
+          "sha256": "efc1db990b5b6ab1c327a8d222590624eef3e1bc5b9389eeb3ac5aa296c3e25b"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-024",
+          "sha256": "4eadfd07d98f91d45e232e4f0235ea9886bc90ffeeedc578fea68e00035ab259",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-024",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "888",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-025",
+      "fixtureId": "fixture-cas-dr-025",
+      "seed": "162c9334fabfb939a33ec311e4c6b68866314c3aff558cfa363178a0c1bf1d54",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-025",
+          "sha256": "de77de647a818182d365421f1e058e4e6742d71680e61174d19faf72af422633"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-025",
+          "sha256": "896664cdcb6e624eaa3f411ed634b35ce188ecbcf22b076975263eb4ff264dbc",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-025",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "925",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-026",
+      "fixtureId": "fixture-cas-dr-026",
+      "seed": "993a96d0e3cc52be6c2b679f261cd2aa98f74bb20317568081a92f11cb6c14c9",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-026",
+          "sha256": "c654b9170126c91cd2a862bf82fcce9e3cf7f2ad8011c4371baf1ec977a439d9"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-026",
+          "sha256": "22bb57a60c5e8d7c1e7a18b74b08d458199cf9aa0000e8c702e0a83c89ff1761",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-026",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "962",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-027",
+      "fixtureId": "fixture-cas-dr-027",
+      "seed": "fe9e787c99e850c9ff2c444f73f797023520d2bd7329305a20b7b040ad10ef4a",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-027",
+          "sha256": "31f8b173eec6f566649465c0ad0fa9eaa968c3de63f954bd157340bf9b496117"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-027",
+          "sha256": "a058bba89658afffdac2d9d224aec1073466bd256d84337ad8bda1bbd39a1240",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-027",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "999",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-028",
+      "fixtureId": "fixture-cas-dr-028",
+      "seed": "78a23375093b105a9ebb09e589ea7b6558f02ddc536be57ba96723ebf0479d26",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-028",
+          "sha256": "ddbd21ea9d869f8487e951770b0382ed0aa40c60c4fe91b5ed6765f0c7ea6b23"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-028",
+          "sha256": "25e8fd3cd17f7ba42ec288f07aab6444d41cecc79b1c74ebf471e298617fab80",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-028",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "1036",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-029",
+      "fixtureId": "fixture-cas-dr-029",
+      "seed": "5f1b371c7f851dbab4e3f545b343424a86323d20b711f5a4be837d097242f361",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-029",
+          "sha256": "96579bc01de8fbe888b48e667a5fb6abca1c782a67aa53da20179eb858e805d2"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-029",
+          "sha256": "78e74ad9b5f6aab0c662500c871c58d87fd494b2a16bb43ce1aaf65fca01f773",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-029",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "1073",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-030",
+      "fixtureId": "fixture-cas-dr-030",
+      "seed": "b061a98a84484d30d16f838536c5eac310f7bc11f6d441c6d7b8bfffa0a759d6",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-030",
+          "sha256": "f4d6ee68641132f4612d14768b942a813490746a50df74d70fd92f173f2c3ba9"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-030",
+          "sha256": "b978862836ad3b89bc7db4eed844fb8b902c7b52602f4edbe979afc32defa162",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-030",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "1110",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    },
+    {
+      "drillId": "CAS-DR-031",
+      "fixtureId": "fixture-cas-dr-031",
+      "seed": "c0731720e2a5e7632f26b949cc2eaaea7cb605dc329a9c1f5882d4291495650d",
+      "environment": "fixture",
+      "dataClass": "synthetic",
+      "artifactPurpose": "contract-fixture",
+      "fixtureObjectRefs": [
+        {
+          "schemaName": "artifact-cas-drill-fixture-object.v1",
+          "schemaVersion": "1",
+          "objectRef": "fixture-object-cas-dr-031",
+          "sha256": "bf1d7f461f53e8eedfaa6a73870cbe5d10f2557c22015e7e55b9819022dcb68b"
+        }
+      ],
+      "initialStateRefs": [
+        {
+          "schemaName": "artifact-cas-drill-initial-state.v1",
+          "schemaVersion": "1",
+          "objectRef": "initial-fixture-cas-dr-031",
+          "sha256": "3b9e00fde87b66c46d15481da585d8da1c8bbff6ef1dd8ba136d9ad7ad255ebf",
+          "stateRole": "FIXTURE_INPUT"
+        }
+      ],
+      "faultParams": {
+        "targetObjectRef": "fixture-object-cas-dr-031",
+        "targetCopyId": "copy-a",
+        "targetByteOffset": "1147",
+        "mutationHex": "ff",
+        "timingAnchor": "DRILL_ROW_DEFINED_SINGLE_POINT",
+        "timingOffsetMicros": "0"
+      },
+      "quantitativeOracle": {
+        "minBytesRead": "1",
+        "minObjectsVerified": "1",
+        "maxForbiddenActionCount": "0",
+        "requiredVerificationDepth": "FULL_BYTES_PLUS_STRUCTURAL"
+      }
+    }
+  ]
+}
+```
+
+
 Closed `faultClass` catalog v1 adalah union exact dari fault class tunggal pada rows CAS-DR-001..CAS-DR-031 di bawah; tidak ada fault class lain pada version ini.
 
 Closed `observedOutcome` catalog v1:

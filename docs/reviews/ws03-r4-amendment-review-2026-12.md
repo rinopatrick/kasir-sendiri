@@ -13,6 +13,10 @@ serta prompt blocked `lane-prompts/post-migration/28-artifact-registry-implement
 Karena reviewer adalah lane yang sama dengan penulis, hasilnya tidak boleh diperlakukan sebagai independent adversarial approval. Ia hanya memeriksa cakupan, konsistensi internal, dan residual risk sebelum owner/independent review.
 
 
+## 0. R8 refresh-only honest note
+
+R7 menutup substansi R6-01..06 tetapi final-refresh gate invalid (pin `3f24ddd` bukan keeper tip saat commit — tip aktual sudah bergerak). R8 murni freshness/identity: revision literal dikoreksi `r8` supersedes `r7` (r7 chain `cc48aa8..c6ce19c` sebelumnya salah-label r6 — defect diakui); pin di-refresh dengan loop gate sampai sama dengan keeper tip saat commit; semantic movement owner-surface round-4 (READY-INTEGRATE) yang landed di keeper direcompute digest-exact (5 dokumen berubah — `owner-decision-packet-2026-12.md`, `owner-decision-worksheet-2026-12.md`, `owner-execution-playbook.md`, `production-copy-governance-2026-12.md`, `owner-packet-r4-2026-12.md` — seluruhnya dalam family yang sudah conditional-deferred); tiga review baru (CAS r4 NEEDS-CHANGES, WS-04 r5 NEEDS-CHANGES, owner r4 READY-INTEGRATE) masuk evidence group. Normalization states sengaja tidak diubah — reassessment dampak READY-INTEGRATE owner adalah substance round berikutnya. Klaim R7 di bawah tetap berlaku pada level substansi; freshness/identity-nya disupersede bagian ini.
+
 ## 0. R7 honest self-review update
 
 Review independent R6 ber-verdict NEEDS-CHANGES (blocker R6-01..R6-06; progress diakui: R5-01/R5-04 CLOSED, RV-P1 recompute exact, 57/57 blobSha256 byte-exact, machine row/family consumption PASS). Self-review jujur R7:

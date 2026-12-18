@@ -1,7 +1,7 @@
 # Kontrak implementasi WS-01 streaming/count/hash/accessor untuk owner correction movement cost (r1)
 
 Tanggal: 2026-12-15
-Status: **draft kontrak untuk ratifikasi owner; bukan keputusan owner gate, bukan klaim implementation-ready, dan bukan production GO**
+Status: **draft kontrak r1 remediated untuk ratifikasi owner; bukan keputusan owner gate, bukan klaim implementation-ready, dan bukan production GO. Remediasi post-merge ini menutup defect review B1-B4; ia tidak menutup ADV-12 dan tidak membuka freeze implementation.**
 Scope: amendment implementasi terhadap `docs/ops/ws01-scale-cost-fix-design-2026-12.md` untuk artifact `movement_cost_owner_corrections`
 Authority pembacaan: `docs/reviews/ws03-cross-design-reconciliation-2026-12.md`, khususnya XG-03/C-11, bersama `docs/ops/em6-streaming-redesign-2026-12.md` amendemen r3, terutama R3-08 dan R3-15
 
@@ -179,7 +179,7 @@ export class ExactMoneyMovementCostOwnerCorrectionValidationError extends Error 
 }
 ```
 
-`correction_unused` tidak dilempar oleh parser awal karena pemakaian hanya diketahui setelah scan; ia dilempar oleh `assertAllUsed()` pada accessor. Semua failure lain yang terdeteksi saat validation/ingestion dilempar sebagai `ExactMoneyMovementCostOwnerCorrectionValidationError`.
+`correction_unused` tidak dilempar oleh parser awal karena pemakaian hanya diketahui setelah scan; ia dilempar oleh `assertAllUsed()` pada accessor. Ia juga bukan public runtime failure mentah: EM6 wajib menangkapnya dan mengubahnya menjadi shaped error `owner_correction_use_accounting_failed` sesuai amendemen additive di `docs/ops/em6-streaming-redesign-2026-12.md`. Semua failure lain yang terdeteksi saat validation/ingestion dilempar sebagai `ExactMoneyMovementCostOwnerCorrectionValidationError`.
 
 ### 3.2 Correction value object
 
@@ -198,6 +198,8 @@ export interface ExactMoneyMovementCostOwnerCorrection {
 
 `evidenceHash` diisi validator dan wajib sama dengan `artifactContentHash`. Inilah nilai yang menjadi `ownerCorrectionEvidenceHash` pada row evidence EM6. `reconstructionEvidenceHash` tetap field proof per-row dan tidak diganti oleh artifact hash.
 
+**Int64 typed binding exact.** `movementId`, `itemId`, dan `unitCostMinor` adalah canonical decimal string pada wire/API object. Sebelum SQLite insert/lookup, validator/accessor mengonversi sekali dengan `BigInt(decimalString)` setelah validasi canonical/range dan mengikat parameter sebagai bigint typed value. Query SQLite yang membaca `movement_id`, `item_id`, `unit_cost_minor`, `qty_scaled`, atau `reversal_of` wajib memakai bigint read mode/accessor typed equivalent. Dilarang memakai `Number(...)`, unary plus, `parseInt`, atau floating arithmetic di seluruh movementId/itemId/unitCostMinor/qty int64 path. `correctionSequence`, batch sequence, dan count boleh `number` karena dibatasi oleh artifact byte cap, tetapi binding SQL tetap memakai integer exact. Comparator ordering decimal-string canonical dapat memakai `(length, lexicographic)` atau `BigInt`; keduanya harus equivalent untuk string canonical tanpa leading zero.
+
 ### 3.3 Workspace port, sink, batch, accessor
 
 ```ts
@@ -213,7 +215,8 @@ export type ExactMoneyMovementCostOwnerCorrectionIngestionState =
   | 'not_started'
   | 'ingesting'
   | 'validated'
-  | 'validation_failed';
+  | 'validation_failed'
+  | 'failed';
 
 export interface ExactMoneyMovementCostOwnerCorrectionIngestionSession {
   readonly artifactContentHash: string;
@@ -224,8 +227,8 @@ export interface ExactMoneyMovementCostOwnerCorrectionIngestionSession {
 export interface ExactMoneyMovementCostOwnerCorrectionIngestionPosition {
   readonly state: ExactMoneyMovementCostOwnerCorrectionIngestionState;
   readonly correctionsIngested: number;
-  readonly lastCommittedCorrectionSequence: number;
-  readonly correctionChainHash: string | null;
+  readonly lastCommittedCorrectionSequence: number | null;
+  readonly correctionChainHash: string;
 }
 
 export interface ExactMoneyMovementCostOwnerCorrectionIngestionBatch {
@@ -248,6 +251,7 @@ export interface ExactMoneyMovementCostOwnerCorrectionIngestionSummary {
 }
 
 export interface ExactMoneyMovementCostOwnerCorrectionIngestionFailure {
+  readonly failureClass: 'validation' | 'operational';
   readonly code: ExactMoneyMovementCostOwnerCorrectionValidationFailureCode;
   readonly message: string;
   readonly correctionSequence?: number;
@@ -280,8 +284,8 @@ Ketentuan exact:
 
 - `corrections.length` dalam satu batch maksimum `MOVEMENT_COST_OWNER_CORRECTIONS_INGEST_BATCH_SIZE` (`512`).
 - `firstCorrectionSequence`, `lastCorrectionSequence`, `ingestionBatchSequence`, dan `correctionsIngested` memakai zero-based monotonic integers tanpa gap.
-- Sink tidak memiliki hak membuat nested transaction baru jika caller sudah berada dalam transaction; kepemilikan transaction dinyatakan di section 5.
-- `markUsed()` adalah update workspace low-level dan wajib dipanggil dalam transaction batch scan yang sama dengan evidence rows/checkpoint scan. Ia tidak boleh memulai transaction tersendiri.
+- Kepemilikan transaction ingestion dinyatakan exact di section 5. Validator tidak boleh membungkus `prepareIngestion`/`writeBatch`/`completeIngestion`/`failIngestion` dalam outer transaction; sink implementation adalah transaction owner untuk setiap ingestion method.
+- `markUsed()` adalah update workspace low-level dan wajib dipanggil dalam transaction batch scan yang sama dengan evidence rows/checkpoint scan. Ia tidak boleh memulai transaction tersendiri; scan batch owner adalah EM6 scan checkpoint writer.
 - `assertAllUsed()` melakukan aggregate SQL/count, bukan materialisasi semua correction. Bila ada yang belum dipakai, ia melempar `ExactMoneyMovementCostOwnerCorrectionValidationError` dengan code `correction_unused` dan diagnostic count yang bounded.
 - `getByMovementId()` hanya menerima canonical positive integer string. Pelanggaran caller contract adalah programmer error, bukan artifact validation failure.
 
@@ -375,18 +379,32 @@ Validator mengikuti ordering deterministic berikut:
 6. **Correction semantic streaming:** setiap correction divalidasi ulang shape/order/scalar, lalu semantic validation indexed terhadap database sumber:
    - row `movements.id` harus ada;
    - `movements.item_id` harus sama dengan `itemId`;
-   - row harus memenuhi predicate repair candidate exact `unit_cost IS NOT NULL AND qty_scaled IS NOT NULL AND unit_cost_minor IS NULL`;
-   - row already exact (`unit_cost_minor IS NOT NULL`) invalid;
+   - row harus memenuhi deterministic repair-candidate classification section 4.2: baseline conversion `rejected`, berada pada `scale_or_conflict_repair_candidate`, dan business/system-derived eligible; raw dirty predicate saja tidak cukup;
+   - row baseline `converted`, `already_exact`, atau `null_preserved` invalid; manual-input/type/sign/reversal ineligible juga invalid;
    - `approvedBy` harus user aktif dengan role owner yang valid.
 7. **Batch write:** setelah maksimum 512 correction terakumulasi, atau pada akhir array, sink `writeBatch()` menulis rows+checkpoint dalam satu transaction.
 8. **Completion:** setelah correction terakhir, validator menghitung count/chain/hash akhir dan memanggil `completeIngestion()`. Hanya result dengan `ingestionComplete: true` yang dapat dipakai scan. Inventory archived final byte-identical dengan inventory pre-ingestion karena count memang diperoleh dari survey deterministic; bila ingestion gagal tidak ada success inventory/archive state.
 9. **Failure write:** bila failure terdeteksi setelah ingestion dimulai, validator memanggil `failIngestion()` best-effort lalu melempar error. Failure sebelum workspace prepare tidak menulis workspace.
 
-### 4.2 Duplicate detection tanpa map
+### 4.2 Deterministic repair-candidate classification exact
+
+Raw predicate `unit_cost IS NOT NULL AND qty_scaled IS NOT NULL AND unit_cost_minor IS NULL` hanya discovery filter. Ia tidak boleh menjadi eligibility proof karena row ordinary-convertible juga memenuhi predicate itu. Validator semantic dan scan runtime wajib memakai ordering berikut:
+
+1. **Baseline conversion/classification first.** Evaluasi `movements.unit_cost` dengan deterministic conversion semantics yang sama seperti scan EM6. Hasil baseline yang relevant adalah `converted`, `already_exact`, `null_preserved`, atau `rejected`.
+2. **Non-rejected terminal.** Baseline `converted`, `already_exact`, atau `null_preserved` bukan owner-correction domain. Scan memakai outcome baseline apa adanya, tidak memanggil correction lookup, dan artifact apa pun yang menarget row itu invalid semasa validation.
+3. **Rejected is necessary but not sufficient.** Hanya baseline `rejected` yang dapat masuk classification cost repair. Dari row `rejected`, validator menentukan `scale_or_conflict_repair_candidate` hanya bila kegagalan berada pada domain cost legacy/conflict yang dapat direkonstruksi deterministic dari moving-average evidence; malformed structural evidence, missing quantity evidence, unsupported movement shape, atau input-cost fact manual bukan repair candidate automatic.
+4. **Business eligibility v1.** Dengan `reconstructionMethod='moving_average_replay'`, cost harus system-derived:
+   - eligible bila dibuktikan replay: `sale` outbound negative; `adjust` dengan `qty_scaled < 0`; `transfer` outbound/inbound dengan pair cost sama; `reversal` yang mereversal movement yang sendiri eligible;
+   - tidak eligible/manual-owner-required: `purchase`; `adjust` dengan `qty_scaled > 0`; `bundle_out` (transformation cost memerlukan evidence model terpisah dan berada di luar `moving_average_replay` v1); reversal dari purchase/positive-adjust/manual-input-cost row; reversal tanpa `reversal_of` valid; row downstream `blocked_by_manual_input_cost`; row dengan missing quantity evidence; row yang ordinary-convertible;
+   - type/sign/shape exact: row harus memenuhi CHECK schema movement. `sale` eligible hanya outbound negative (`qty_scaled < 0`, `from_loc` ada, `to_loc` null); negative `adjust` memakai shape outbound yang sama. `transfer` eligible hanya outbound negative atau inbound positive yang dapat dipair deterministic pada `(item_id, ref_id)` dengan counterpart transfer berlawanan sign dan cost evidence sama. `reversal` harus memiliki `reversal_of` valid ke satu source movement dan shape sign/location yang sah menurut schema; eligibility cost reversal diwarisi dari source yang direversal. Shape type/sign/location yang melanggar CHECK atau pair transfer yang missing/ambiguous adalah structural failure, bukan cost-repair candidate.
+5. **Artifact targeting rule.** Correction untuk row yang tidak memenuhi kedua syarat — baseline `rejected` dan business/system-derived eligible — gagal dengan `movement_not_cost_repair_candidate`. Detail diagnostic boleh menyebut kelas spesifik, tetapi machine code v1 tetap satu.
+6. **Scan order invariant.** Scan baseline-first sama seperti validation. Correction lookup hanya untuk baseline `rejected` + eligible. Ordinary conversion tetap `converted`, tidak pernah `owner_corrected`; manual-input row tanpa correction tetap ordinary conversion `rejected` dan tidak dapat diselamatkan artifact v1.
+
+### 4.3 Duplicate detection tanpa map
 
 Karena array wajib sorted numeric ascending oleh `movementId`, duplicate movementId akan adjacent. Validator menyimpan hanya previous `movementId` dan previous sequence. Numeric comparison wajib memakai `BigInt` atau comparator decimal-string exact; `Number` tidak boleh dipakai karena int64 dapat melebihi `Number.MAX_SAFE_INTEGER`. Ordering violation menghasilkan `correction_order_invalid`; duplicate menghasilkan `correction_duplicate_movement_id`. Tidak ada `Set`/`Map` seluruh movementId.
 
-### 4.3 Resume/checkpoint validation
+### 4.4 Resume/checkpoint validation
 
 Crash setelah batch commit tetapi sebelum completion tidak boleh menyebabkan duplicate ingestion:
 
@@ -396,7 +414,7 @@ Crash setelah batch commit tetapi sebelum completion tidak boleh menyebabkan dup
 4. Untuk sequence setelah committed terakhir, semantic lookup penuh dan batch write dilanjutkan.
 5. Bila stored chain/count berbeda, failure `ingestion_checkpoint_mismatch` atau `ingestion_chain_mismatch`; workspace harus diperlakukan suspect/quarantined oleh EM6 dan migration fail closed.
 
-### 4.4 Validation failure states
+### 4.5 Validation failure states
 
 | Stage | Code exact | Efek migration |
 |---|---|---|
@@ -408,7 +426,7 @@ Crash setelah batch commit tetapi sebelum completion tidak boleh menyebabkan dup
 | semantic row | `movement_not_found`, `movement_item_mismatch`, `movement_already_exact`, `movement_not_cost_repair_candidate` | validation gagal; scan tidak mulai |
 | workspace ingestion | `ingestion_workspace_missing`, `ingestion_state_conflict`, `ingestion_checkpoint_mismatch`, `ingestion_count_mismatch`, `ingestion_chain_mismatch` | fail closed; workspace suspect/quarantined sesuai state EM6; scan tidak boleh memakai partial rows |
 | fixture misuse | `fixture_map_budget_exceeded` | helper fixture gagal; production path tidak boleh fallback |
-| post-scan use accounting | `correction_unused` | migration gagal sebagai `preflight_failed` sebelum archive seal/final write; artifact tidak dikonsumsi; tidak ada conversion/cross failure digest khusus untuk condition ini |
+| post-scan use accounting | `correction_unused` | migration gagal sebagai shaped EM6 failure `owner_correction_use_accounting_failed` pada transisi `conversion_evaluated -> owner_correction_use_accounting_failed`; artifact tidak dikonsumsi; `reportHash=null`; `archive=null`; workspace terminal menyimpan diagnostic use-accounting |
 
 Row dirty yang tidak memiliki correction **bukan** validation failure artifact. Ia tetap conversion row rejection normal (`rejected`) dan migration fail closed sesuai posture EM6. Beda ini penting: artifact sah tidak menyelamatkan row yang tidak tercakup.
 
@@ -442,12 +460,14 @@ CREATE TABLE owner_correction_ingestion_state (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   artifact_content_hash TEXT NOT NULL CHECK (length(artifact_content_hash) = 64),
   validation_rules_version TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('ingesting', 'validated', 'validation_failed')),
+  state TEXT NOT NULL CHECK (state IN ('ingesting', 'validated', 'validation_failed', 'failed')),
   corrections_ingested INTEGER NOT NULL CHECK (corrections_ingested >= 0),
   last_correction_sequence INTEGER,
-  correction_chain_hash TEXT,
+  correction_chain_hash TEXT NOT NULL CHECK (length(correction_chain_hash) = 64),
   started_at TEXT NOT NULL,
   completed_at TEXT,
+  failed_at TEXT,
+  failure_class TEXT CHECK (failure_class IS NULL OR failure_class IN ('validation', 'operational')),
   failure_code TEXT,
   failure_detail TEXT
 );
@@ -464,18 +484,37 @@ CREATE TABLE owner_correction_ingestion_checkpoints (
 );
 ```
 
+Logical diagnostic table untuk post-scan use-accounting failure:
+
+```sql
+CREATE TABLE owner_correction_use_accounting_failure (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  artifact_content_hash TEXT NOT NULL CHECK (length(artifact_content_hash) = 64),
+  validation_rules_version TEXT NOT NULL,
+  correction_count INTEGER NOT NULL,
+  used_correction_count INTEGER NOT NULL,
+  unused_correction_count INTEGER NOT NULL,
+  first_unused_movement_id INTEGER NOT NULL,
+  diagnostic_hash TEXT NOT NULL CHECK (length(diagnostic_hash) = 64),
+  created_at TEXT NOT NULL
+);
+```
+
+Invariant table diagnostic: `correction_count = used_correction_count + unused_correction_count`, `unused_correction_count > 0`, dan `first_unused_movement_id` adalah `movement_id` terkecil dalam `ORDER BY correction_sequence` yang masih `scan_use_state='pending'`. `diagnostic_hash` mengikat canonical object `em6-owner-correction-use-accounting-diagnostic/v1` dengan field yang sama dalam bentuk camelCase; table adalah forensic detail, bukan archive/report authority.
+
 Invariant:
 
-- Tidak adanya row singleton di `owner_correction_ingestion_state` berarti logical state `not_started`; row singleton hanya menyimpan persistent states `ingesting`, `validated`, atau `validation_failed`.
+- Tidak adanya row singleton di `owner_correction_ingestion_state` berarti logical state `not_started`; row singleton hanya menyimpan persistent states `ingesting`, `validated`, `validation_failed`, atau `failed`.
 - `movement_id` unique secara fisik dan juga sudah dibuktikan sorted/no-duplicate secara streaming.
 - `canonical_correction_json` adalah canonical byte/object correction persis seperti di artifact, tanpa `evidenceHash` tambahan. Field ini disimpan untuk audit/replay, bukan untuk re-materialisasi heap production.
 - `correction_row_hash = sha256_hex(canonical_correction_json bytes)`.
-- `chain_0` adalah state sebelum correction apa pun: `sha256_hex(bytes UTF-8 dari string exact 'movement-cost-owner-corrections-chain/v1\0')`.
-- Untuk correction zero-based sequence `s >= 0`, state setelah correction itu adalah `chain_{s+1} = sha256_hex(chain_s concat correction_row_hash_s)` dengan kedua hash sebagai 64-char lowercase hex string. `correctionChainHash` yang disimpan pada checkpoint/summary adalah `chain_{correctionsIngested}`.
-- `checkpoint_hash` adalah `sha256Canonical()` atas object logical berikut, tanpa timestamps volatile:
+- `chain_0` adalah state sebelum correction apa pun: `sha256_hex(bytes UTF-8 dari string exact 'movement-cost-owner-corrections-chain/v1\0')`; nilai lowercase hex exact-nya adalah `9f4e667d5c983bd2439658cb3f095b78bf9a55f0793888415e03a7fd57b6fd34`. SQL/TS initial state memakai `correctionChainHash=chain_0` dan `lastCommittedCorrectionSequence=null` ketika belum ada batch committed.
+- Untuk correction zero-based sequence `s >= 0`, state setelah correction itu adalah `chain_{s+1} = sha256_hex(bytes UTF-8 dari chain_s concatenated dengan bytes UTF-8 dari correction_row_hash_s)`. Baik `chain_s` maupun `correction_row_hash_s` dimasukkan sebagai **64-byte ASCII/UTF-8 lowercase hex text** (total input 128 byte), bukan decoded raw digest bytes. `correctionChainHash` yang disimpan pada checkpoint/summary adalah `chain_{correctionsIngested}` dalam lowercase hex.
+- `checkpoint_hash` adalah `sha256_hex` atas canonical UTF-8 bytes `movement-cost-owner-corrections-checkpoint-json/v1` dari object logical berikut, tanpa timestamps volatile. Canonicalizer ini memakai aturan byte yang sama dengan artifact v1 (UTF-16 key ordering, no insignificant whitespace, JSON.stringify number/string escaping, no trailing newline), dengan root `algorithm` sebagai domain separator:
 
 ```ts
 {
+  algorithm: 'movement-cost-owner-corrections-checkpoint-json/v1',
   formatVersion: 1,
   checkpointSequence,
   artifactContentHash,
@@ -492,16 +531,39 @@ Invariant:
 - Partial rows tanpa checkpoint/singleton update dianggap corruption; accessor tidak boleh menganggap ingestion complete.
 - Workspace rows tidak dihapus selama run. Retention/quarantine mengikuti EM6 R3-02/R3-03.
 
+### 5.1 Transaction ownership exact
+
+1. `prepareIngestion(session)` adalah ingestion transaction owner untuk initialization/transition. Method ini tidak dipanggil di dalam outer transaction. Bila state absent, ia membuka satu short write transaction yang men-insert singleton `ingesting` (`corrections_ingested=0`, `last_correction_sequence=NULL`, `correction_chain_hash=chain_0`) lalu commit. Bila state ada, method melakukan verification dan transisi legal pada transaction yang sama bila transisi diperlukan.
+2. `writeBatch(batch)` adalah transaction owner untuk satu batch. Caller tidak boleh berada dalam transaction. Rows batch + checkpoint row + singleton update wajib commit/rollback bersama. Bila batch yang sama persis sudah committed (crash-after-commit/before-observe), method idempotently no-op setelah membuktikan row/checkpoint/chain equality; sequence sama dengan content berbeda adalah `ingestion_checkpoint_mismatch`.
+3. `completeIngestion(summary)` adalah transaction owner untuk completion. Ia membuktikan count, no-gap sequence, last committed row, final checkpoint chain, artifact hash, dan validation-rules version. Pada `validated` dengan summary byte-equal ia idempotent no-op; mismatch adalah `ingestion_count_mismatch`/`ingestion_chain_mismatch`/`ingestion_state_conflict` sesuai field. Hanya completion sukses yang mengubah state menjadi `validated` dan mengisi `completed_at`.
+4. `failIngestion(failure)` adalah best-effort transaction owner. `failureClass='validation'` menulis `validation_failed`; `failureClass='operational'` menulis `failed`; keduanya mengisi `failed_at`, `failure_class`, `failure_code`, dan detail bounded. Method tidak menghapus committed rows/checkpoints. Bila state sudah `validated`, ia conflict dan tidak boleh menurunkan state. Bila write failure itu sendiri gagal, workspace tetap suspect dan caller fail closed.
+5. Accessor scan `markUsed()` berbeda ownership: ia **bukan** transaction owner dan wajib dipanggil di dalam transaction batch scan EM6. `assertAllUsed()` adalah aggregate read-only; EM6 owner yang men-transisikan workspace terminal `owner_correction_use_accounting_failed` bersama diagnostic row.
+
+### 5.2 Ingestion state-machine exact
+
+`same validationRulesVersion` berarti byte-equal dengan session. Untuk artifact canonical v1, `validationRulesVersion` adalah bagian byte artifact, sehingga kombinasi same artifact hash + different validationRulesVersion seharusnya impossible; bila terobservasi, itu implementation/binding corruption dan fail closed, bukan compatibility path.
+
+| Existing state | same hash / same rules | same hash / different rules | different hash / same rules | different hash / different rules |
+|---|---|---|---|---|
+| absent (`not_started`) | initialize `ingesting` dan lanjutkan validation | initialize `ingesting` dan lanjutkan validation (tidak ada previous rules untuk dibandingkan) | initialize `ingesting` dan lanjutkan validation | initialize `ingesting` dan lanjutkan validation |
+| `ingesting` | verify committed prefix/checkpoint/chain, lanjutkan sequence berikutnya | impossible-by-content; `ingestion_state_conflict` | `ingestion_state_conflict`; workspace tidak boleh diganti artifact | `ingestion_state_conflict`; workspace tidak boleh diganti artifact |
+| `validated` | re-read artifact penuh untuk hash/canonical proof, verify count/chain, idempotent success tanpa reinsert | impossible-by-content; `ingestion_state_conflict` | `ingestion_state_conflict` | `ingestion_state_conflict` |
+| `validation_failed` | terminal deterministic validation failure; no retry dalam workspace yang sama | impossible-by-content; `ingestion_state_conflict` | `ingestion_state_conflict`; artifact baru memerlukan data binding/workspace baru | `ingestion_state_conflict`; artifact baru memerlukan data binding/workspace baru |
+| `failed` | verify committed prefix/checkpoint/chain; transisi kembali `ingesting` dan resume operational retry | impossible-by-content; `ingestion_state_conflict` | `ingestion_state_conflict`; artifact baru memerlukan data binding/workspace baru | `ingestion_state_conflict`; artifact baru memerlukan data binding/workspace baru |
+
+Invariant tambahan: state absent tetapi rows/checkpoints orphan ada adalah corruption (`ingestion_state_conflict` atau quarantine EM6), bukan fresh start. `validation_failed` terminal karena artifact/input invalid deterministic. `failed` operational dapat di-resume hanya untuk hash/rules yang sama setelah chain verification; ia bukan silent retry unlimited dan setiap attempt tetap tunduk workspace locking/fencing EM6.
+
 ## 6. Interaction exact dengan EM6 scan, staging, report, dan digest
 
 ### 6.1 Ordering pipeline
 
 1. Artifact reference hash dipakai sebagai pending input digest saat workspace/data-binding bootstrapping. Validator kemudian wajib membuktikan actual byte hash sama; mismatch membuat binding/workspace invalid.
 2. Ingestion owner-correction selesai sebelum conversion scan dimulai.
-3. Scan `movements` berjalan row-major `ORDER BY id`. Untuk row `movements.unit_cost` yang memenuhi predicate dirty WS-01, scan melakukan indexed lookup `accessor.getByMovementId(canonicalMovementId)`.
-4. Bila correction ada, scan memakai correction, mengisi outcome `owner_corrected`, dan memanggil `markUsed(movementId, scanBatchSequence)` dalam transaction batch scan yang sama.
-5. Bila correction tidak ada, row diproses conversion baseline; dirty unit cost tetap `rejected` dan EM6 fail closed.
-6. Setelah scan selesai dan sebelum archive seal/final write, `accessor.assertAllUsed()` wajib dipanggil. `correction_unused` menggagalkan migration.
+3. Scan `movements` berjalan row-major `ORDER BY id` dan menjalankan baseline conversion/classification `movements.unit_cost` terlebih dahulu untuk setiap row. Lookup owner-correction hanya terjadi bila baseline outcome `rejected` dan row eligible menurut section 4.2.
+4. Bila baseline `converted`/`already_exact`/`null_preserved`, scan memakai outcome baseline itu dan tidak melakukan lookup. Ordinary conversion tetap `converted`, tidak pernah `owner_corrected`.
+5. Bila baseline `rejected` + eligible dan correction ada, scan memakai correction, mengisi outcome `owner_corrected`, dan memanggil `markUsed(movementId, scanBatchSequence)` dalam transaction batch scan yang sama.
+6. Bila baseline `rejected` + eligible tetapi correction tidak ada, row tetap `rejected` dan EM6 fail closed. Bila baseline `rejected` tetapi manual-input/type/sign/reversal ineligible, row juga tetap ordinary conversion `rejected`; artifact tidak boleh mencakupnya.
+7. Setelah conversion scan selesai dan sebelum staging projection/archive writing/final write, `accessor.assertAllUsed()` wajib dipanggil. `correction_unused` menggagalkan migration sebagai `owner_correction_use_accounting_failed`.
 
 ### 6.2 Outcome/report shape exact
 
@@ -523,7 +585,7 @@ readonly ownerCorrectionEvidenceHash?: string;
 readonly reconstructionEvidenceHash?: string;
 ```
 
-Ketentuan sparse exact: kedua property **harus ada** hanya ketika `conversionOutcome === 'owner_corrected'`; untuk semua outcome lain kedua key harus absent, bukan `null` dan bukan `undefined` serialized. Nilai `ownerCorrectionEvidenceHash` adalah artifact content hash, sedangkan `reconstructionEvidenceHash` adalah proof hash per-row.
+Ketentuan sparse exact: kedua property **harus ada** hanya ketika field report exact `outcome === 'owner_corrected'`; untuk semua outcome lain kedua key harus absent, bukan `null` dan bukan `undefined` serialized. Nilai `ownerCorrectionEvidenceHash` adalah artifact content hash, sedangkan `reconstructionEvidenceHash` adalah proof hash per-row.
 
 `ExactMoneyCleansingColumnReport` memperoleh required field:
 
@@ -577,6 +639,19 @@ Ketentuan:
 - `artifactContentHash` di inventory adalah byte hash artifact yang sama dengan key `artifactHashes.movement_cost_owner_corrections`.
 - Karena shape ini sudah dinyatakan dalam amendment kontrak, implementasi tidak boleh menambah field inventory lain yang memengaruhi migration tanpa owner-approved versioning/golden-vector amendment sesuai R3-07.
 - Pada conversion-spec `em6-conversion-spec/v1`, kolom `movements.unit_cost` membawa `ownerCorrectionSemanticsVersion='movement-cost-owner-corrections-validation/v1'`. Kolom lain mengikuti shape serializer conversion-spec existing; amendment ini tidak mengubah nilai mereka.
+
+### 6.6 Post-scan owner-correction use-accounting failure exact
+
+`correction_unused` adalah invariant failure internal/input-consistency, bukan row conversion rejection. Mapping terminalnya mengikuti amendemen additive EM6:
+
+1. Detection terjadi tepat setelah conversion scan bersih dan sebelum staging projection/archive writing. Implementation yang baru mengecek setelah archive writing adalah architecture violation; bila partial archive sudah ada karena violation itu, failure menjadi quarantine, bukan normal use-accounting class.
+2. Workspace transition exact `conversion_evaluated -> owner_correction_use_accounting_failed`; state ini terminal.
+3. Tidak ada canonical migration failure report untuk condition ini. `reportHash=null`; tidak ada report digest conversion/cross; implementation dilarang mensintesis row palsu agar digest ada.
+4. Tidak ada evidence archive/manifest yang ditulis atau diseal untuk condition ini. Error summary `archive=null`. Diagnostic evidence adalah workspace terminal plus row singleton `owner_correction_use_accounting_failure`.
+5. Error public exact adalah `ExactMoneyEm6MigrationFailureError` envelope dengan `failureKind='owner_correction_use_accounting_failed'` dan summary fields pada amendemen EM6 section 6.4. Raw `ExactMoneyMovementCostOwnerCorrectionValidationError` tidak boleh escape ke caller production.
+6. Artifact tidak dikonsumsi. Retry setelah terminal failure memerlukan artifact/input berubah sehingga data binding dan workspace baru. Crash sebelum terminal state write mengulang `assertAllUsed()` deterministic; crash setelah terminal state write mengembalikan shaped failure yang sama tanpa melanjutkan scan/archive.
+
+Scope exact amendemen additive EM6 yang diizinkan untuk menutup taxonomy ini hanya: penambahan failure kind/state `owner_correction_use_accounting_failed`, transition terminal `conversion_evaluated -> owner_correction_use_accounting_failed`, error summary/envelope shape untuk class itu, referensi logical diagnostic workspace table, dan fault-injection expectation terkait. Amendemen itu **tidak** mengubah conversion algorithm, report digest algorithm, archive canonical/chunking format, final transaction semantics, artifact consumption semantics, scale harness thresholds, atau owner gate.
 
 ## 7. Memory dan complexity contract
 
@@ -637,6 +712,10 @@ Katalog minimum exact:
 | `scan-no-correction-report-v1` | fixture tanpa artifact; semua `ownerCorrectedCount=0`; provenance keys absent pada seluruh rows |
 | `scan-dirty-unrejected-report-v1` | row dirty tanpa correction tetap `rejected`; failure report digest baseline post-WS-01 |
 | `workspace-resume-v1` | dua batch committed, simulated crash sebelum completion, resume tidak duplicate/gap dan chain/checkpoint parity exact |
+| `artifact-int64-safe-plus-one-v1` | `movementId='9007199254740993'` (`Number.MAX_SAFE_INTEGER + 1`), `itemId='9007199254740994'`; insert/lookup/order exact tanpa precision drift |
+| `artifact-int64-max-cost-v1` | `unitCostMinor='9223372036854775807'` valid pada wire/canonical hash dan tersimpan bigint exact |
+| `validation-rejects-ordinary-convertible-v1` | artifact mencakup row baseline `converted`; validation gagal `movement_not_cost_repair_candidate` |
+| `validation-rejects-manual-input-cost-v1` | artifact mencakup purchase atau positive adjust/manual-input-cost row; validation gagal `movement_not_cost_repair_candidate` |
 
 Generator vector harus menyimpan input JSON literal atau generator deterministic yang cukup untuk mereproduksi byte, hash, dan expected report. Digest pre-WS-01 tidak boleh dipakai sebagai expected post-WS-01 kecuali test compatibility membuktikan perbedaan shape yang disengaja.
 
@@ -659,15 +738,16 @@ Minimum wajib:
 13. unknown movement -> `movement_not_found`;
 14. wrong item -> `movement_item_mismatch`;
 15. target row already exact -> `movement_already_exact`;
-16. target row tidak memenuhi predicate repair candidate -> `movement_not_cost_repair_candidate`;
+16. target row ordinary-convertible, already-exact/null-preserved, purchase, positive adjust/manual-input-cost, reversal dari manual-input row, atau downstream blocked manual input -> `movement_not_cost_repair_candidate`;
 17. crash mid-batch -> rollback batch penuh, tidak ada partial row tanpa checkpoint;
 18. crash after committed checkpoint sebelum completion -> resume skip committed rows tanpa duplicate dan chain parity;
 19. tamper workspace correction row/checkpoint/state -> `ingestion_checkpoint_mismatch` atau `ingestion_chain_mismatch` dan scan tidak boleh lanjut;
-20. correction validated tetapi tidak digunakan scan -> `correction_unused` sebelum seal/final write;
+20. correction validated tetapi tidak digunakan scan -> `correction_unused` dibungkus sebagai `owner_correction_use_accounting_failed` sebelum staging/archive/final write; reportHash/archive null dan tidak ada raw exception escape;
 21. fixture helper >1024 rows -> `fixture_map_budget_exceeded`;
 22. static scan/guard membuktikan production runtime tidak membuat total movement-cost `ReadonlyMap`;
 23. accessor/verifier truncation/corruption mengikuti posture EM6: fail closed, bukan silent partial read;
-24. sparse provenance negative: key `ownerCorrectionEvidenceHash`/`reconstructionEvidenceHash` harus absent pada outcome non-`owner_corrected` dan tidak muncul sebagai null/undefined dalam canonical bytes.
+24. sparse provenance negative: key `ownerCorrectionEvidenceHash`/`reconstructionEvidenceHash` harus absent pada outcome non-`owner_corrected` dan tidak muncul sebagai null/undefined dalam canonical bytes;
+25. int64 boundary: ordering/insert/lookup untuk movement/item/cost di atas `Number.MAX_SAFE_INTEGER` tidak memakai `Number` dan tidak precision-drifting; reversed pair `9007199254740994` sebelum `9007199254740993` gagal ordering exact.
 
 ## 11. Acceptance measurements
 
@@ -731,7 +811,26 @@ Nama/key yang harus konsisten lintas implementasi:
 | fixture helper | `createBoundedMovementCostOwnerCorrectionFixtureWorkspace` |
 | fixture cap constant | `MOVEMENT_COST_OWNER_CORRECTIONS_FIXTURE_MAP_MAX_ROWS` |
 | ingestion batch constant | `MOVEMENT_COST_OWNER_CORRECTIONS_INGEST_BATCH_SIZE` |
+| checkpoint canonical label | `movement-cost-owner-corrections-checkpoint-json/v1` |
+| use-accounting failure kind | `owner_correction_use_accounting_failed` |
+| use-accounting diagnostic label | `em6-owner-correction-use-accounting-diagnostic/v1` |
+| ingestion operational failure state | `failed` |
+| chain initial domain string | `movement-cost-owner-corrections-chain/v1 ` |
 
 ## 15. Verification lane dokumentasi ini
 
-Lane ini documentation-only. Tidak ada perubahan `src/`, `scripts/`, `package.json`, atau `package-lock.json`. Hasil `npm run verify` untuk worktree lane dicatat pada final report/commit; bila gagal, exact failure harus disalin, bukan diringkas menjadi klaim hijau.
+Lane ini documentation-only. Tidak ada perubahan `src/`, `scripts/`, `package.json`, atau `package-lock.json`. Evidence exact machine-summary `npm run verify` untuk remediation post-merge ini:
+
+```text
+verify_exit=0
+ℹ tests 1941
+ℹ suites 0
+ℹ pass 1941
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 64527.1745
+```
+
+Catatan evidence lengkap: run verify pertama pada remediation ini gagal pada timing-sensitive performance smoke `trial balance general ledger and journal list stay bounded on 1000 journals times four lines` dengan assertion exact `list p95 451.8765999999996ms exceeds 250ms memory-db smoke bound`; rerun identical source tree menghasilkan exit `0` dan summary hijau di atas. Tidak ada perubahan `src/`, `scripts/`, `package.json`, atau `package-lock.json` di antara kedua run. Evidence ini bukan klaim implementation-ready, bukan owner gate decision, dan bukan production GO.

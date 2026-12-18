@@ -717,3 +717,9 @@ Masih berjalan dari batch sebelumnya: owner round-2 independent review (thread `
 ## 2026-12-18T16:24:41Z — owner round-2 review terintegrasi; round-3 correction berjalan
 
 Independent review owner surface round-2 (`e430a84`) terintegrasi sebagai evidence; verdict NEEDS-CHANGES: B-02/B-05/B-06/B-08 CLOSED (B-08 structurally sebagai downgrade ke proposal), 4 blocker baru R2-B-01 severe (digest/numeric representation), R2-B-02 high (register bukan satu table machine-stable), R2-B-03 (PCG matrix type/geometry), R2-B-04 (referential defects). Verify PASS 1941/1941 pada `9846d38`. Correction round-3 dispatched ke lane owner (watcher `1906b435`).
+
+---
+
+## 2026-12-18T16:31:15Z — CAS round-3 review terintegrasi; round-4 correction berjalan
+
+Independent review CAS round-3 (`d731697`) terintegrasi sebagai evidence; verdict NEEDS-CHANGES: 7 blocker R2 semua PARTIAL/NOT-CLOSED + 8 blocker baru R3-B1..R3-B8 (2 critical: dependency-status computability, closure-map overclaim). Endpoint `500927a` tetap substantial-progress draft, bukan closed contract. Verify PASS 1941/1941. Correction round-4 dispatched ke lane `mcp:72d2b952` (watcher `4b44bc1d`) dengan 7 langkah correction order review.

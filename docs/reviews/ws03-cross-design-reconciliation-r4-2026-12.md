@@ -1,6 +1,6 @@
 # Rekonsiliasi lintas-desain WS-03 — amendment candidate R4
 
-Tanggal: 2026-12  
+Tanggal: 2026-12
 Status: **amendment candidate; belum authoritative sampai owner review/ratification; bukan implementation authorization, bukan implementation readiness claim, dan bukan production GO**
 
 Dokumen ini menjawab adversarial findings `ADV-01..ADV-19` dari `docs/reviews/ws03-reconciliation-adversarial-2026-12.md` terhadap R3. Ia tidak memutuskan owner gate. Semua pilihan owner di section 15 dinyatakan exact tetapi **undecided**. Bila R4 diratifikasi, registry mesin pendampingnya adalah `docs/ops/cross-design-artifact-registry-v1-2026-12.md`; sebelum ratifikasi keduanya hanya candidate contract.

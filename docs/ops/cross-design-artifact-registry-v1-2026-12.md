@@ -1,6 +1,6 @@
 # Registry artifact lintas-desain v1 — amendment candidate R4
 
-Tanggal: 2026-12  
+Tanggal: 2026-12
 Status: **amendment candidate; belum authoritative sampai owner review/ratification R4; bukan implementation authorization dan bukan production GO**
 
 Registry ini adalah kandidat single source untuk identitas artifact lintas WS-01/WS-02/WS-03b/c/d/e, chain EM6–EM10, exact federation lineage migration XG-22, dan signing/trust custody XG-25. Ia tidak menggantikan semantic authority domain masing-masing: partition/closure tetap `archive-cutoff-partition-closure-registry.v1`; selection executable tetap `copyforward-selection-matrix.v1`; report semantics tetap kontrak WS-03e; lineage/installer semantics tetap kontrak XG-22; custody/witness semantics tetap runbook XG-25. Registry ini hanya mengikat identitas, role, producer/consumer, binding, dan failure behavior artifact.
